@@ -5,7 +5,7 @@ import { drawing } from './ticked.ts';
 
 const art = drawing();
 const page = readFileSync(new URL('../../../../pages/_lists-key-3.mdx', import.meta.url), 'utf8');
-const piece = readFileSync(new URL('./ticked-anatomy.tsrx', import.meta.url), 'utf8');
+const piece = readFileSync(new URL('./ticked-anatomy.tsui', import.meta.url), 'utf8');
 
 describe('two phones showing one to-do list', () => {
 	it('moves one job and shifts the jobs between', () => {
@@ -64,7 +64,7 @@ describe('two phones showing one to-do list', () => {
 	});
 
 	it('is on the trial page', () => {
-		expect(page).toContain("import TickedAnatomy from '../components/figures/lists2/ticked/ticked-anatomy.tsrx';");
+		expect(page).toContain("import TickedAnatomy from '../components/figures/lists2/ticked/ticked-anatomy.tsui';");
 		expect(page).toContain('<TickedAnatomy />');
 	});
 });

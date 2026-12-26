@@ -1,8 +1,8 @@
-import PageMeta from '../../components/page-meta.tsrx';
-import Collapsible from '../../components/docs/collapsible.tsrx';
-import SiteNavbar from '../../components/docs/navbar/site-navbar.tsrx';
-import Sidebar from '../../components/docs/sidebar.tsrx';
-import Subtitle from '../../components/docs/subtitle.tsrx';
+import PageMeta from '../../components/page-meta.tsui';
+import Collapsible from '../../components/docs/collapsible.tsui';
+import SiteNavbar from '../../components/docs/navbar/site-navbar.tsui';
+import Sidebar from '../../components/docs/sidebar.tsui';
+import Subtitle from '../../components/docs/subtitle.tsui';
 
 <SiteNavbar />
 <Sidebar />
@@ -13,7 +13,7 @@ import Subtitle from '../../components/docs/subtitle.tsrx';
 
 <Subtitle text="A page reads its address and loads what it names." />
 
-```tsrx title="pages/teas/[name].tsrx"
+```tsui title="pages/teas/[name].tsui"
 import { computed } from '@markless/core';
 import { Link, type PageProps } from '@markless/router';
 import { brew } from '../../src/kettle.ts';
@@ -45,9 +45,9 @@ Each address needs its own data, and one slow answer shouldn't leave the page bl
 Drag the ship to another planet. Its name and close-up show at once, and the scan arrives a moment later.
 
 <Code bleed resultSize={40} lines={19} address="/planets/kettle" steps={[{ label: 'Fly the ship to the planet with the rings.', shows: 'Penguins, sliding round the ring.' }, { label: 'Type /planets/pluto into the address bar above the planets.', shows: 'Nothing. Not even a planet.' }]}>
-```tsrx title="pages/planets/[name].tsrx"
+```tsui title="pages/planets/[name].tsui"
 import { computed } from '@markless/core';
-import { System } from '../../system.tsrx';
+import { System } from '../../system.tsui';
 import { scan } from '../../sky.ts';
 
 export default function Planet({
@@ -66,7 +66,7 @@ export default function Planet({
 	</System>
 }
 ```
-```tsrx title="system.tsrx"
+```tsui title="system.tsui"
 import { state } from '@markless/core';
 import type { Children } from '@markless/core';
 import { navigate } from '@markless/router';
@@ -490,9 +490,9 @@ A search kept in state is gone after a reload, and a friend you send the link to
 Turn the blade and light a rune, then press the reload button above it. It opens the way you left it.
 
 <Code bleed resultSize={40} lines={18} address="/cleaver" steps={[{ label: 'Light the snowflake rune and turn the blade. Then press reload above it.', shows: 'Frost lit' }, { label: 'In the address bar, change frost to storm.', shows: 'Storm lit' }]}>
-```tsrx title="pages/cleaver.tsrx"
+```tsui title="pages/cleaver.tsui"
 import { navigate } from '@markless/router';
-import { Menu } from '../menu.tsrx';
+import { Menu } from '../menu.tsui';
 
 export default function Cleaver({
 	url,
@@ -512,7 +512,7 @@ export default function Cleaver({
 	/>
 }
 ```
-```tsrx title="menu.tsrx"
+```tsui title="menu.tsui"
 import { state } from '@markless/core';
 import { drag, grab, moved } from './blade.ts';
 import { addressOf, litOf } from './blade.ts';

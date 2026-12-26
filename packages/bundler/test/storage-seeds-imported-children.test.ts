@@ -7,7 +7,7 @@ import type { StorageSeedMetadata } from '@markless/serializer';
 import { markless } from '../src/vite/index.ts';
 import { marklessSourceAliases } from './helpers.ts';
 
-// A .tsrx page is the artifact the document host reads storage seeds off, so a
+// A .tsui page is the artifact the document host reads storage seeds off, so a
 // storage() call in a component it imports has to reach the page's own list.
 
 vi.setConfig({ testTimeout: 30_000 });
@@ -40,8 +40,8 @@ export function Toolbar() @{
 `;
 
 const page = `
-import { Toolbar } from './toolbar.tsrx';
-import { ModeToggle } from './toggle.tsrx';
+import { Toolbar } from './toolbar.tsui';
+import { ModeToggle } from './toggle.tsui';
 export default function Page() @{
 	<main>
 		<Toolbar />
@@ -56,10 +56,10 @@ async function startFixture(entrySource: string) {
 	const src = join(fixtureRoot, 'src');
 	await mkdir(src, { recursive: true });
 	await writeFile(join(fixtureRoot, 'index.html'), '<html><head></head><body></body></html>');
-	await writeFile(join(src, 'toggle.tsrx'), toggle);
-	await writeFile(join(src, 'index.ts'), `export * from './toggle.tsrx';\n`);
-	await writeFile(join(src, 'toolbar.tsrx'), toolbar);
-	const entry = join(src, 'page.tsrx');
+	await writeFile(join(src, 'toggle.tsui'), toggle);
+	await writeFile(join(src, 'index.ts'), `export * from './toggle.tsui';\n`);
+	await writeFile(join(src, 'toolbar.tsui'), toolbar);
+	const entry = join(src, 'page.tsui');
 	await writeFile(entry, entrySource);
 	vi.stubEnv('MARKLESS_PRERENDER', '1');
 	const server = await createServer({
@@ -108,7 +108,7 @@ test('a page carries the storage seeds of the components it imports, nested ones
 test('a page with its own storage() keeps its seed first and adds the children after it', async () => {
 	const { entry, server } = await startFixture(`
 import { storage } from '@markless/core';
-import { ModeToggle } from './toggle.tsrx';
+import { ModeToggle } from './toggle.tsui';
 export default function Page() @{
 	let font = storage('font-scale', 'normal');
 	<main data-font={font}><ModeToggle /></main>

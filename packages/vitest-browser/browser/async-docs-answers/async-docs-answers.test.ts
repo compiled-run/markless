@@ -1,8 +1,8 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import HandlerReject from './handler-reject.tsrx';
-import HandlerRejectNoCatch from './handler-reject-no-catch.tsrx';
-import TryOnly from './try-only.tsrx';
+import HandlerReject from './handler-reject.tsui';
+import HandlerRejectNoCatch from './handler-reject-no-catch.tsui';
+import TryOnly from './try-only.tsui';
 
 afterEach(() => cleanup());
 

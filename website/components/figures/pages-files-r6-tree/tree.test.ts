@@ -13,7 +13,7 @@ describe('the pages tree asks the router', () => {
 		expect(answer(START, '/about/')).toEqual({ id: 'about', found: true, status: 200 });
 	});
 
-	test('an address with no file shows 404.tsrx, and without it the bare not found', () => {
+	test('an address with no file shows 404.tsui, and without it the bare not found', () => {
 		expect(answer(START, '/boots')).toEqual({ id: 'missing', found: false, status: 404 });
 		expect(answer(START, '/shop')).toEqual({ id: 'missing', found: false, status: 404 });
 		expect(answer(moved(START, 'missing', { place: 'loose' }), '/boots')).toEqual({ id: '', found: false, status: 404 });
@@ -39,22 +39,22 @@ describe('the pages tree asks the router', () => {
 	});
 
 	test('the router and the folder refuse what a real project would', () => {
-		expect(refusal(START, { ...get(START, 'front'), place: 'root' })).toBe('pages already has index.tsrx');
-		expect(refusal(START, { ...get(START, 'missing'), place: 'shop' })).toBe('404.tsrx only works in pages');
+		expect(refusal(START, { ...get(START, 'front'), place: 'root' })).toBe('pages already has index.tsui');
+		expect(refusal(START, { ...get(START, 'missing'), place: 'shop' })).toBe('404.tsui only works in pages');
 		const front = moved(START, 'front', { place: 'shop' });
 		expect(refusal(front, { ...get(front, 'about'), name: 'shop' })).toBe('/shop would have two files');
 		expect(refusal(START, { ...get(START, 'boots'), place: 'shop' })).toBe('');
 		expect(addressOf(get(START, 'missing'))).toBe('');
 	});
 
-	test('a page that breaks shows 500.tsrx, and without it the bare error text', () => {
+	test('a page that breaks shows 500.tsui, and without it the bare error text', () => {
 		expect(brokenAddress(START)).toBe('/broken');
 		expect(answer(START, '/broken')).toEqual({ id: 'error', found: true, status: 500 });
 		const bare = answer(moved(START, 'error', { place: 'loose' }), '/broken');
 		expect(bare).toEqual({ id: '', found: true, status: 500 });
 		expect(bareText(bare.status)).toBe('Internal Server Error');
 		expect(answer(moved(START, 'broken', { name: 'cart' }), '/cart').status).toBe(500);
-		expect(refusal(START, { ...get(START, 'error'), place: 'shop' })).toBe('500.tsrx only works in pages');
+		expect(refusal(START, { ...get(START, 'error'), place: 'shop' })).toBe('500.tsui only works in pages');
 	});
 
 	test('the tree lists folders first, then names in order', () => {

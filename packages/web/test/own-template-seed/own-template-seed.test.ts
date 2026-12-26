@@ -10,9 +10,9 @@ import type { PrerenderDataDefinition, PrerenderDataSurface } from '../../src/pr
 // so the client pass has to reach it too — through every composed link down to
 // the child's own `children`, whether or not that link roots a widget.
 
-const OUTER = 'shared:src/nested.tsrx#outerState';
+const OUTER = 'shared:src/nested.tsui#outerState';
 const OUTER_NODE = `${OUTER}/state:outer`;
-const NESTED = 'shared:src/nested.tsrx#nestedState';
+const NESTED = 'shared:src/nested.tsui#nestedState';
 
 function rooting(name: string, definitionId: string): PrerenderDataDefinition {
 	return {
@@ -170,4 +170,58 @@ test('the nested root’s own pass leaves that write to the outer instance', asy
 	expect(seeded?.has(OUTER_NODE)).toBe(false);
 	expect(loadedIds).toEqual([]);
 	expect(seeded?.get(marklessWidgetInstanceKey(NESTED))).toBe('c1:');
+});
+
+test('a component that wraps its children in a wrapper of its own reaches the writer two templates down', async () => {
+	installMarklessSharedSeedPass();
+	const own = surface();
+	const [outside, inside] = own.renderData.chunks.filter(({ componentName }) => componentName === 'Nested');
+	const wrapper = (chunk: typeof outside, id: string) => ({
+		...chunk!,
+		id: chunk!.id.replace('Nested', 'Wrapper').replace('ne0', 'we0'),
+		componentName: 'Wrapper',
+		slots: chunk!.slots.map((slot) =>
+			slot.kind === 'child-component' ? { ...slot, componentEdgeId: id, projectionChunkId: 'proj:we0' } : slot,
+		),
+	});
+	const wrapped = {
+		...own,
+		renderData: {
+			...own.renderData,
+			chunks: [...own.renderData.chunks, wrapper(outside, 'we0'), wrapper(inside, 'we0')],
+		},
+		components: {
+			...own.components,
+			Wrapper: {
+				...writer,
+				name: 'Wrapper',
+				rootChunkId: 'template:Wrapper',
+				initialValues: [],
+				edges: [{ ...nested.edges![0]!, id: 'we0', childComponentName: 'Nested', hostPrefix: 'w0:', symbolPrefix: 'w0:' }],
+			},
+		},
+	} as unknown as PrerenderDataSurface;
+	const loadedIds: string[] = [];
+	const page = {
+		...pageDefinition,
+		edges: pageDefinition.edges!.map((edge) => (edge.id === 'e1' ? { ...edge, childComponentName: 'Wrapper' } : edge)),
+	};
+	const seeded = await sharedSeedPass()!(
+		{
+			surface: wrapped,
+			symbolPrefix: '',
+			idPrefix: '',
+			loadSymbol(symbolId: string) {
+				loadedIds.push(symbolId);
+				return ({ read }: { read: (graphNodeId: string) => unknown }) => ({ count: read('prop:index') });
+			},
+		},
+		page,
+		{ componentEdgeId: 'e0', projectionChunkId: 'proj:e0' },
+		() => undefined,
+		undefined,
+	);
+
+	expect(loadedIds).toEqual(['c1:w0:n0:symbol:7']);
+	expect(seeded?.get(OUTER_NODE)).toEqual({ count: 2 });
 });

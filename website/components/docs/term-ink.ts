@@ -304,7 +304,7 @@ function pointer(from: P, to: P, seed: number) {
 	);
 }
 
-/** The pages folder as a tree, menu.tsrx and shop/hats.tsrx inside it, each file's arrow pointing at the address it makes. */
+/** The pages folder as a tree, menu.tsui and shop/hats.tsui inside it, each file's arrow pointing at the address it makes. */
 function pagesFolder(): Sketch {
 	const rows = [18, 46, 74, 102];
 	const pages = folder(2, rows[0]! - 7, 17, 13, 1001);
@@ -327,9 +327,9 @@ function pagesFolder(): Sketch {
 			pointer([110, rows[3]!], [128, rows[3]!], 1053),
 		labels: [
 			tilt('pages', 23, rows[0]! + 4, 'pages', -2),
-			tilt('menu', 31, rows[1]! + 4, 'menu.tsrx', 1),
+			tilt('menu', 31, rows[1]! + 4, 'menu.tsui', 1),
 			tilt('shop', 36, rows[2]! + 4, 'shop', -1),
-			tilt('hats', 46, rows[3]! + 4, 'hats.tsrx', 1),
+			tilt('hats', 46, rows[3]! + 4, 'hats.tsui', 1),
 			tilt('menu-address', 146, rows[1]! + 2, '/menu', -3),
 			tilt('hats-address', 134, rows[3]! + 2, '/shop/hats', -2),
 		],

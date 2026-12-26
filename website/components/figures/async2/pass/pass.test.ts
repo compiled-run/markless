@@ -5,7 +5,7 @@ import { drawing } from './pass.ts';
 
 const art = drawing();
 const page = readFileSync(new URL('../../../../pages/_async-newest-1.mdx', import.meta.url), 'utf8');
-const piece = readFileSync(new URL('./pass-anatomy.tsrx', import.meta.url), 'utf8');
+const piece = readFileSync(new URL('./pass-anatomy.tsui', import.meta.url), 'utf8');
 
 afterEach(() => {
 	vi.useRealTimers();
@@ -81,7 +81,7 @@ describe('a kitchen pass where only the newest ticket reaches your table', () =>
 	});
 
 	it('is on the trial page', () => {
-		expect(page).toContain("import PassAnatomy from '../components/figures/async2/pass/pass-anatomy.tsrx';");
+		expect(page).toContain("import PassAnatomy from '../components/figures/async2/pass/pass-anatomy.tsui';");
 		expect(page).toContain('<PassAnatomy />');
 	});
 });

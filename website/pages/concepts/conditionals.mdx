@@ -1,10 +1,10 @@
-import PageMeta from '../../components/page-meta.tsrx';
-import Subtitle from '../../components/docs/subtitle.tsrx';
-import MineAnatomy from '../../components/figures/conditionals2/mine/mine-anatomy.tsrx';
-import RoomAnatomy from '../../components/figures/conditionals2/room/room-anatomy.tsrx';
-import Collapsible from '../../components/docs/collapsible.tsrx';
-import SiteNavbar from '../../components/docs/navbar/site-navbar.tsrx';
-import Sidebar from '../../components/docs/sidebar.tsrx';
+import PageMeta from '../../components/page-meta.tsui';
+import Subtitle from '../../components/docs/subtitle.tsui';
+import MineAnatomy from '../../components/figures/conditionals2/mine/mine-anatomy.tsui';
+import RoomAnatomy from '../../components/figures/conditionals2/room/room-anatomy.tsui';
+import Collapsible from '../../components/docs/collapsible.tsui';
+import SiteNavbar from '../../components/docs/navbar/site-navbar.tsui';
+import Sidebar from '../../components/docs/sidebar.tsui';
 
 <SiteNavbar />
 <Sidebar />
@@ -15,7 +15,7 @@ import Sidebar from '../../components/docs/sidebar.tsrx';
 
 <Subtitle text="@if shows its elements while a condition is true, and takes them off the screen when it isn't." terms="elements" />
 
-```tsrx title="lava.tsrx"
+```tsui title="lava.tsui"
 import { state } from '@markless/core';
 
 export default function Lava() @{
@@ -41,7 +41,7 @@ export default function Lava() @{
 A condition is a question with a yes or no answer. One side is on the screen for yes, the other for no.
 
 <Code steps={[{ label: 'Press Fight until one of them is down, then Run.', shows: 'She waves goodbye.' }, { label: 'Press Fight: they come back, and whoever was down is still down.', shows: 'The archer is down.' }, { label: 'Give her one point: in fight.ts, change `99 * bar` to `1`, then press Fight.', source: 'const full = 1;' }]}>
-```tsrx title="boss-fight.tsrx"
+```tsui title="boss-fight.tsui"
 import { computed, state } from '@markless/core';
 import {
 	act, bars, look, moves, next, say, start,
@@ -563,7 +563,7 @@ When the condition is false, the elements inside aren't hidden. They are taken o
 
 To keep something, declare it above the `@if`:
 
-```tsrx
+```tsui
 let note = state('');
 
 @if (open) {
@@ -582,7 +582,7 @@ let note = state('');
 
 <MineAnatomy />
 
-```tsrx
+```tsui
 @if (firstLever) {
 	<Gold />
 } @else if (secondLever) {
@@ -597,7 +597,7 @@ let note = state('');
 `@switch` compares one value with each `@case` and shows the first that matches. `@default` shows when none does.
 
 <Code steps={[{ label: "Win the fight: find the move a leaf creature can't stand.", shows: "The wild Sprig fainted!" }, { label: "Press wiggle. No case is named for it, so `@default` plays.", shows: "But nothing happened!" }, { label: "Teach Pip a fifth move: add `'snowball'` to `moves` in rules.ts, and `@case 'snowball': { <i class=\"snow\" /> }` above `@default`. Then press snowball.", source: "@case 'snowball'" }, { label: "Misspell a case: change `@case 'fireball':` to `@case 'firebal':`, then press fireball. No case matches, so `@default` plays and the fireball never lands.", source: "@case 'firebal':" }]}>
-```tsrx title="battle.tsrx"
+```tsui title="battle.tsui"
 import { computed, state } from '@markless/core';
 import {
 	again, hp, kind, land, moves,
@@ -1190,7 +1190,7 @@ export function again(fight: Fight) {
 
 Yes. Write `true` as the value, and each `@case` becomes a question of its own:
 
-```tsrx
+```tsui
 @switch (true) {
 	@case hp < 20: {
 		<p>Run!</p>

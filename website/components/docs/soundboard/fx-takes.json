@@ -10755,6 +10755,204 @@
 			]
 		},
 		{
+			"event": "reading-tsui-cool-2-raspberry",
+			"range": [
+				500,
+				1400
+			],
+			"takes": [
+				{
+					"take": "a",
+					"says": "The balloon flapping empty: real balloons let go (hareball101, Ow.ethan.james)",
+					"variations": [
+						{
+							"file": "reading-tsui-cool-2-raspberry-a-1.mp3",
+							"ms": 1064,
+							"lufs": -31,
+							"dbtp": -20.5
+						},
+						{
+							"file": "reading-tsui-cool-2-raspberry-a-2.mp3",
+							"ms": 1052,
+							"lufs": -31,
+							"dbtp": -15
+						},
+						{
+							"file": "reading-tsui-cool-2-raspberry-a-3.mp3",
+							"ms": 1060,
+							"lufs": -30.9,
+							"dbtp": -20.3
+						}
+					]
+				}
+			]
+		},
+		{
+			"event": "reading-tsui-cool-2-stroke",
+			"range": [
+				120,
+				600
+			],
+			"takes": [
+				{
+					"take": "a",
+					"says": "One push on a hand pump: air squeezed out of a real one (Jofae), three strokes",
+					"variations": [
+						{
+							"file": "reading-tsui-cool-2-stroke-a-1.mp3",
+							"ms": 340,
+							"lufs": -33,
+							"dbtp": -25
+						},
+						{
+							"file": "reading-tsui-cool-2-stroke-a-2.mp3",
+							"ms": 308,
+							"lufs": -33,
+							"dbtp": -24.3
+						},
+						{
+							"file": "reading-tsui-cool-2-stroke-a-3.mp3",
+							"ms": 302,
+							"lufs": -32.9,
+							"dbtp": -23.2
+						}
+					]
+				}
+			]
+		},
+		{
+			"event": "reading-tsui-steps-6-crash",
+			"range": [
+				400,
+				1100
+			],
+			"takes": [
+				{
+					"take": "a",
+					"says": "A named move: the same kit's real crash cymbal, cut to about a second, as he throws his wings out",
+					"variations": [
+						{
+							"file": "reading-tsui-steps-6-crash-a-1.mp3",
+							"ms": 979,
+							"lufs": -31,
+							"dbtp": -24.6
+						},
+						{
+							"file": "reading-tsui-steps-6-crash-a-2.mp3",
+							"ms": 981,
+							"lufs": -31,
+							"dbtp": -23.8
+						},
+						{
+							"file": "reading-tsui-steps-6-crash-a-3.mp3",
+							"ms": 979,
+							"lufs": -31,
+							"dbtp": -24.7
+						}
+					]
+				}
+			]
+		},
+		{
+			"event": "reading-tsui-steps-6-kick",
+			"range": [
+				90,
+				300
+			],
+			"takes": [
+				{
+					"take": "a",
+					"says": "Down arrow: one real kick drum (johnnydekk's acoustic kit), as the flamingo drops into his squat",
+					"variations": [
+						{
+							"file": "reading-tsui-steps-6-kick-a-1.mp3",
+							"ms": 260,
+							"lufs": -31.1,
+							"dbtp": -15.4
+						},
+						{
+							"file": "reading-tsui-steps-6-kick-a-2.mp3",
+							"ms": 262,
+							"lufs": -31,
+							"dbtp": -15.4
+						},
+						{
+							"file": "reading-tsui-steps-6-kick-a-3.mp3",
+							"ms": 258,
+							"lufs": -31,
+							"dbtp": -15.3
+						}
+					]
+				}
+			]
+		},
+		{
+			"event": "reading-tsui-steps-6-snare",
+			"range": [
+				90,
+				320
+			],
+			"takes": [
+				{
+					"take": "a",
+					"says": "Left arrow: one real snare hit from the same kit, as he lunges",
+					"variations": [
+						{
+							"file": "reading-tsui-steps-6-snare-a-1.mp3",
+							"ms": 280,
+							"lufs": -30.9,
+							"dbtp": -19
+						},
+						{
+							"file": "reading-tsui-steps-6-snare-a-2.mp3",
+							"ms": 283,
+							"lufs": -31,
+							"dbtp": -18.8
+						},
+						{
+							"file": "reading-tsui-steps-6-snare-a-3.mp3",
+							"ms": 282,
+							"lufs": -31,
+							"dbtp": -18.9
+						}
+					]
+				}
+			]
+		},
+		{
+			"event": "reading-tsui-value-2-on",
+			"range": [
+				60,
+				400
+			],
+			"takes": [
+				{
+					"take": "a",
+					"says": "Sunglasses landing on the face: real glasses being put on, the arms and frame knocking home (JHazen; kyles for the other two)",
+					"variations": [
+						{
+							"file": "reading-tsui-value-2-on-a-1.mp3",
+							"ms": 101,
+							"lufs": -31,
+							"dbtp": -6.7
+						},
+						{
+							"file": "reading-tsui-value-2-on-a-2.mp3",
+							"ms": 104,
+							"lufs": -31,
+							"dbtp": -6.8
+						},
+						{
+							"file": "reading-tsui-value-2-on-a-3.mp3",
+							"ms": 100,
+							"lufs": -31,
+							"dbtp": -4.8
+						}
+					]
+				}
+			]
+		},
+		{
 			"event": "reel-cast",
 			"range": [
 				50,
@@ -13434,7 +13632,7 @@
 			]
 		},
 		{
-			"event": "start-reading-tsrx-doorway-arrive",
+			"event": "start-reading-tsui-doorway-arrive",
 			"range": [
 				150,
 				600
@@ -13445,19 +13643,19 @@
 					"says": "The round door opens: a real wooden door unlatched and swung open, about 400 ms, as the next guest fills the doorway",
 					"variations": [
 						{
-							"file": "start-reading-tsrx-doorway-arrive-a-1.mp3",
+							"file": "start-reading-tsui-doorway-arrive-a-1.mp3",
 							"ms": 218,
 							"lufs": -31,
 							"dbtp": -12
 						},
 						{
-							"file": "start-reading-tsrx-doorway-arrive-a-2.mp3",
+							"file": "start-reading-tsui-doorway-arrive-a-2.mp3",
 							"ms": 227,
 							"lufs": -31,
 							"dbtp": -12.4
 						},
 						{
-							"file": "start-reading-tsrx-doorway-arrive-a-3.mp3",
+							"file": "start-reading-tsui-doorway-arrive-a-3.mp3",
 							"ms": 220,
 							"lufs": -31,
 							"dbtp": -12.5
@@ -13467,7 +13665,7 @@
 			]
 		},
 		{
-			"event": "start-reading-tsrx-doorway-grandalf",
+			"event": "start-reading-tsui-doorway-grandalf",
 			"range": [
 				300,
 				800
@@ -13478,19 +13676,19 @@
 					"says": "Grandalf arrives last: the real wooden door opening, then a real heavy thump on hollow wood 260 ms later, his staff on the floor",
 					"variations": [
 						{
-							"file": "start-reading-tsrx-doorway-grandalf-a-1.mp3",
+							"file": "start-reading-tsui-doorway-grandalf-a-1.mp3",
 							"ms": 419,
 							"lufs": -31,
 							"dbtp": -16.8
 						},
 						{
-							"file": "start-reading-tsrx-doorway-grandalf-a-2.mp3",
+							"file": "start-reading-tsui-doorway-grandalf-a-2.mp3",
 							"ms": 449,
 							"lufs": -31,
 							"dbtp": -18.3
 						},
 						{
-							"file": "start-reading-tsrx-doorway-grandalf-a-3.mp3",
+							"file": "start-reading-tsui-doorway-grandalf-a-3.mp3",
 							"ms": 398,
 							"lufs": -31,
 							"dbtp": -16.5
@@ -13500,7 +13698,7 @@
 			]
 		},
 		{
-			"event": "start-reading-tsrx-rsvp-sparkle",
+			"event": "start-reading-tsui-rsvp-sparkle",
 			"range": [
 				200,
 				800
@@ -13511,19 +13709,19 @@
 					"says": "Sparkles around Grandalf: a real shake of small chime balls, cut to about 550 ms, as he lights up with stars",
 					"variations": [
 						{
-							"file": "start-reading-tsrx-rsvp-sparkle-a-1.mp3",
+							"file": "start-reading-tsui-rsvp-sparkle-a-1.mp3",
 							"ms": 582,
 							"lufs": -31,
 							"dbtp": -19.5
 						},
 						{
-							"file": "start-reading-tsrx-rsvp-sparkle-a-2.mp3",
+							"file": "start-reading-tsui-rsvp-sparkle-a-2.mp3",
 							"ms": 576,
 							"lufs": -31,
 							"dbtp": -17.4
 						},
 						{
-							"file": "start-reading-tsrx-rsvp-sparkle-a-3.mp3",
+							"file": "start-reading-tsui-rsvp-sparkle-a-3.mp3",
 							"ms": 595,
 							"lufs": -31,
 							"dbtp": -23.5
@@ -13533,7 +13731,7 @@
 			]
 		},
 		{
-			"event": "start-reading-tsrx-stencil-sheet",
+			"event": "start-reading-tsui-stencil-sheet",
 			"range": [
 				250,
 				700
@@ -13544,19 +13742,19 @@
 					"says": "Long slide: 600 ms of a real paper slide, rising and cut as the sheet settles",
 					"variations": [
 						{
-							"file": "start-reading-tsrx-stencil-sheet-b-1.mp3",
+							"file": "start-reading-tsui-stencil-sheet-b-1.mp3",
 							"ms": 600,
 							"lufs": -31,
 							"dbtp": -24.4
 						},
 						{
-							"file": "start-reading-tsrx-stencil-sheet-b-2.mp3",
+							"file": "start-reading-tsui-stencil-sheet-b-2.mp3",
 							"ms": 604,
 							"lufs": -31.1,
 							"dbtp": -24.3
 						},
 						{
-							"file": "start-reading-tsrx-stencil-sheet-b-3.mp3",
+							"file": "start-reading-tsui-stencil-sheet-b-3.mp3",
 							"ms": 592,
 							"lufs": -31,
 							"dbtp": -24.2
@@ -14778,6 +14976,105 @@
 							"ms": 321,
 							"lufs": -31.1,
 							"dbtp": -16.5
+						}
+					]
+				}
+			]
+		},
+		{
+			"event": "reading-tsui-mat-2-aww",
+			"range": [
+				700,
+				1800
+			],
+			"takes": [
+				{
+					"take": "a",
+					"says": "The round is lost: a real crowd, sorry for it",
+					"variations": [
+						{
+							"file": "reading-tsui-mat-2-aww-a-1.mp3",
+							"ms": 1169,
+							"lufs": -31,
+							"dbtp": -21.8
+						},
+						{
+							"file": "reading-tsui-mat-2-aww-a-2.mp3",
+							"ms": 1219,
+							"lufs": -31,
+							"dbtp": -21.3
+						},
+						{
+							"file": "reading-tsui-mat-2-aww-a-3.mp3",
+							"ms": 1138,
+							"lufs": -31,
+							"dbtp": -22
+						}
+					]
+				}
+			]
+		},
+		{
+			"event": "reading-tsui-mat-2-fall",
+			"range": [
+				150,
+				700
+			],
+			"takes": [
+				{
+					"take": "a",
+					"says": "The flamingo flaps and lands on its beak: a real wing flap (_stubb), then a soft heavy thud (Kenney)",
+					"variations": [
+						{
+							"file": "reading-tsui-mat-2-fall-a-1.mp3",
+							"ms": 483,
+							"lufs": -31,
+							"dbtp": -15.9
+						},
+						{
+							"file": "reading-tsui-mat-2-fall-a-2.mp3",
+							"ms": 540,
+							"lufs": -31,
+							"dbtp": -14.7
+						},
+						{
+							"file": "reading-tsui-mat-2-fall-a-3.mp3",
+							"ms": 563,
+							"lufs": -31,
+							"dbtp": -15.9
+						}
+					]
+				}
+			]
+		},
+		{
+			"event": "reading-tsui-mat-2-slap",
+			"range": [
+				25,
+				220
+			],
+			"takes": [
+				{
+					"take": "a",
+					"says": "A webbed foot coming down on the mat: a real skin slap (CrownieYT), three hits",
+					"variations": [
+						{
+							"file": "reading-tsui-mat-2-slap-a-1.mp3",
+							"ms": 49,
+							"lufs": -32.8,
+							"dbtp": -6.6
+						},
+						{
+							"file": "reading-tsui-mat-2-slap-a-2.mp3",
+							"ms": 48,
+							"lufs": -33.2,
+							"dbtp": -7.3
+						},
+						{
+							"file": "reading-tsui-mat-2-slap-a-3.mp3",
+							"ms": 33,
+							"lufs": -33,
+							"dbtp": -4
 						}
 					]
 				}

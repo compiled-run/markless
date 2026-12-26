@@ -6,7 +6,7 @@ import { compactArt } from '../ink/compact-path.ts';
 
 const sceneArt = drawing();
 const page = readFileSync(new URL('../../../pages/how-it-works/compiler.mdx', import.meta.url), 'utf8');
-const piece = readFileSync(new URL('./explorer-anatomy.tsrx', import.meta.url), 'utf8');
+const piece = readFileSync(new URL('./explorer-anatomy.tsui', import.meta.url), 'utf8');
 
 describe('the compiler figure', () => {
 	it('draws the same arrow every time', () => {
@@ -37,7 +37,7 @@ describe('the compiler figure', () => {
 	});
 
 	it('is on the compiler page', () => {
-		expect(page).toContain("from '../../components/figures/compiler/explorer-anatomy.tsrx';");
+		expect(page).toContain("from '../../components/figures/compiler/explorer-anatomy.tsui';");
 	});
 });
 

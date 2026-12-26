@@ -629,7 +629,7 @@ async function start(box: HTMLElement, starters: readonly CodeFile[]): Promise<C
 	// Loaded only by a block with a pieces panel; it waits for the editors, which the first compile may beat.
 	async function showPieces(outcome: CompileOutcome, current: readonly CodeFile[]): Promise<void> {
 		piecesView ??= editorsReady.then(async () => {
-			const entry = current.find((file) => file.name.endsWith('.tsrx'));
+			const entry = current.find((file) => file.name.endsWith('.tsui'));
 			const editor = entry && editors.get(entry.name);
 			const input = entry && box.querySelector<HTMLTextAreaElement>(`[data-code-file="${CSS.escape(entry.name)}"] textarea`);
 			if (!piecesPanel || !editor || !input) return undefined;

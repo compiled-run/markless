@@ -8,7 +8,7 @@ import { spriteArt } from '../ink/sprite.ts';
 const art = drawing();
 
 const page = readFileSync(new URL('../../../pages/index.mdx', import.meta.url), 'utf8');
-const piece = readFileSync(new URL('./name-anatomy.tsrx', import.meta.url), 'utf8');
+const piece = readFileSync(new URL('./name-anatomy.tsui', import.meta.url), 'utf8');
 const plain = (row: readonly (readonly [string, string])[]) => row.map(([t]) => t).join('');
 
 describe('the marked-up sheet', () => {
@@ -146,7 +146,7 @@ describe('the marked-up sheet', () => {
 	});
 
 	it('puts the chosen order between the eraser challenge and its explanation', () => {
-		expect(page).toContain("import Order from '../components/figures/home-name-round/order.tsrx';");
+		expect(page).toContain("import Order from '../components/figures/home-name-round/order.tsui';");
 		const section = page.indexOf('## Why the name Markless?');
 		const at = page.indexOf('<Order paper="house" />');
 		expect(section).toBeGreaterThan(0);

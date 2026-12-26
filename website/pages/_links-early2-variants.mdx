@@ -1,4 +1,4 @@
-import SiteNavbar from '../components/docs/navbar/site-navbar.tsrx';
+import SiteNavbar from '../components/docs/navbar/site-navbar.tsui';
 
 <SiteNavbar />
 
@@ -12,10 +12,10 @@ Rest the pointer on a level until its flag pops up, then click it: the board is 
 
 <iframe src="/_links-early2-1" title="Take 1: The level map" width="100%" height="480" loading="lazy" frameborder="0" />
 
-```tsrx title="pages/_links-early2-1/index.tsrx"
+```tsui title="pages/_links-early2-1/index.tsui"
 import { state } from '@markless/core';
 import type { PageProps } from '@markless/router';
-import TrialSound from '../../components/figures/elements2/trial-sound.tsrx';
+import TrialSound from '../../components/figures/elements2/trial-sound.tsui';
 import {
 	fetchedFor,
 	noteClick,
@@ -76,12 +76,12 @@ export default function LevelMap({ url }: PageProps) @{
 }
 ```
 
-```tsrx title="pages/_links-early2-1/[level].tsrx"
+```tsui title="pages/_links-early2-1/[level].tsui"
 import { computed, state } from '@markless/core';
 import type { PageProps } from '@markless/router';
 import { sinceClick } from '../../components/figures/links-rounds2/arrivals.ts';
 import { SWEET_NAMES, deal } from '../../components/figures/links-early2-levels/levels.ts';
-import Shop from '../../components/figures/links-early2-levels/shop.tsrx';
+import Shop from '../../components/figures/links-early2-levels/shop.tsui';
 
 const INK = '/examples/ink/links-early2-levels-';
 
@@ -133,10 +133,10 @@ Rest the pointer on a sign until its lantern lights, then click it: the dish is 
 
 <iframe src="/_links-early2-2" title="Take 2: The night market" width="100%" height="800" loading="lazy" frameborder="0" />
 
-```tsrx title="pages/_links-early2-2/index.tsrx"
+```tsui title="pages/_links-early2-2/index.tsui"
 import { state } from '@markless/core';
 import type { PageProps } from '@markless/router';
-import TrialSound from '../../components/figures/elements2/trial-sound.tsrx';
+import TrialSound from '../../components/figures/elements2/trial-sound.tsui';
 import {
 	fetchedFor,
 	noteClick,
@@ -291,10 +291,10 @@ export default function Market({ url }: PageProps) @{
 }
 ```
 
-```tsrx title="pages/_links-early2-2/[dish].tsrx"
+```tsui title="pages/_links-early2-2/[dish].tsui"
 import { computed, state } from '@markless/core';
 import type { PageProps } from '@markless/router';
-import TrialSound from '../../components/figures/elements2/trial-sound.tsrx';
+import TrialSound from '../../components/figures/elements2/trial-sound.tsui';
 import { sinceClick } from '../../components/figures/links-rounds2/arrivals.ts';
 import { plate } from '../../components/figures/links-early2-market/market.ts';
 
@@ -508,10 +508,10 @@ Rest the pointer on a design until a purple stencil is pinned beside it, then cl
 
 <iframe src="/_links-early2-3" title="Take 3: The flash wall" width="100%" height="640" loading="lazy" frameborder="0" />
 
-```tsrx title="pages/_links-early2-3/[design].tsrx"
+```tsui title="pages/_links-early2-3/[design].tsui"
 import { computed, state } from '@markless/core';
 import type { PageProps } from '@markless/router';
-import TrialSound from '../../components/figures/elements2/trial-sound.tsrx';
+import TrialSound from '../../components/figures/elements2/trial-sound.tsui';
 import { sinceClick } from '../../components/figures/links-rounds2/arrivals.ts';
 import {
 	WALL,
@@ -572,10 +572,10 @@ export default function DesignPage({
 }
 ```
 
-```tsrx title="pages/_links-early2-3/index.tsrx"
+```tsui title="pages/_links-early2-3/index.tsui"
 import { state } from '@markless/core';
 import type { PageProps } from '@markless/router';
-import TrialSound from '../../components/figures/elements2/trial-sound.tsrx';
+import TrialSound from '../../components/figures/elements2/trial-sound.tsui';
 import {
 	fetchedFor,
 	noteClick,
@@ -637,10 +637,10 @@ Rest the pointer on a run's sign until its lamp says OPEN, then click: the run i
 
 <iframe src="/_links-early2-4" title="Take 4: The trail map" width="100%" height="990" loading="lazy" frameborder="0" />
 
-```tsrx title="pages/_links-early2-4/index.tsrx"
+```tsui title="pages/_links-early2-4/index.tsui"
 import { state } from '@markless/core';
 import type { PageProps } from '@markless/router';
-import TrialSound from '../../components/figures/elements2/trial-sound.tsrx';
+import TrialSound from '../../components/figures/elements2/trial-sound.tsui';
 import {
 	fetchedFor,
 	noteClick,
@@ -798,10 +798,10 @@ export default function TrailMap({ url }: PageProps) @{
 }
 ```
 
-```tsrx title="pages/_links-early2-4/[run].tsrx"
+```tsui title="pages/_links-early2-4/[run].tsui"
 import { computed, state } from '@markless/core';
 import type { PageProps } from '@markless/router';
-import TrialSound from '../../components/figures/elements2/trial-sound.tsrx';
+import TrialSound from '../../components/figures/elements2/trial-sound.tsui';
 import { sinceClick } from '../../components/figures/links-rounds2/arrivals.ts';
 import { snowReport } from '../../components/figures/links-early2-trail/trail.ts';
 

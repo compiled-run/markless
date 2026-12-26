@@ -1,4 +1,4 @@
-// Two editor sheets, profile.tsrx and product.tsrx, each with its own .card rule, above the shop page holding the two cards they make.
+// Two editor sheets, profile.tsui and product.tsui, each with its own .card rule, above the shop page holding the two cards they make.
 import { editorArt } from './editor.ts';
 import type { Scopes } from './model.ts';
 import { pageArt } from './page.ts';

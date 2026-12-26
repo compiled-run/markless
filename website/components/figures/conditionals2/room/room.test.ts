@@ -5,7 +5,7 @@ import { drawing } from './room.ts';
 
 const art = drawing();
 const page = readFileSync(new URL('../../../../pages/_conditionals-figure-variants.mdx', import.meta.url), 'utf8');
-const piece = readFileSync(new URL('./room-anatomy.tsrx', import.meta.url), 'utf8');
+const piece = readFileSync(new URL('./room-anatomy.tsui', import.meta.url), 'utf8');
 
 describe('a room that is on the page only while you are inside', () => {
 	it('says what leaving took away and what coming back built', () => {
@@ -44,7 +44,7 @@ describe('a room that is on the page only while you are inside', () => {
 	});
 
 	it('is on the trial page', () => {
-		expect(page).toContain("import RoomAnatomy from '../components/figures/conditionals2/room/room-anatomy.tsrx';");
+		expect(page).toContain("import RoomAnatomy from '../components/figures/conditionals2/room/room-anatomy.tsui';");
 		expect(page).toContain('<RoomAnatomy />');
 	});
 });

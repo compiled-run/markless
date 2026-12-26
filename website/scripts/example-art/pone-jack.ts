@@ -109,7 +109,7 @@ function chicken(): string {
 	return finish(s, JACK, [], marks);
 }
 
-// What 404.tsrx puts on the spring: a little sign on a stick.
+// What 404.tsui puts on the spring: a little sign on a stick.
 function sign(): string {
 	const s = sheet(7411);
 	draw(s, [[80, 68], [80, 58]], 1.5);

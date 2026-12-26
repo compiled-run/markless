@@ -7,7 +7,7 @@ import { compiled, scopes as compileScopes } from './scopes.ts';
 const scopes = await compileScopes();
 const art = drawing(scopes);
 const page = readFileSync(new URL('../../../../pages/_styling-files2-3.mdx', import.meta.url), 'utf8');
-const piece = readFileSync(new URL('./built-css-anatomy.tsrx', import.meta.url), 'utf8');
+const piece = readFileSync(new URL('./built-css-anatomy.tsui', import.meta.url), 'utf8');
 
 describe('two files that both write .card, before and after the build', () => {
 	it('shows the class the compiler really adds for each file, and the rule exactly as it ships', async () => {
@@ -30,7 +30,7 @@ describe('two files that both write .card, before and after the build', () => {
 		expect(next('profile', 'escape')).toBe('built');
 		expect(next('built', 'escape')).toBe('source');
 		expect(next('profile', 'build')).toBe('built');
-		expect(say('profile', scopes)).toBe(`The rule .card.${scopes.profile} came from profile.tsrx. It styles only the profile card, whose class is card ${scopes.profile}.`);
+		expect(say('profile', scopes)).toBe(`The rule .card.${scopes.profile} came from profile.tsui. It styles only the profile card, whose class is card ${scopes.profile}.`);
 		expect(say('built', scopes)).toContain(`.card.${scopes.product} and colours only the product card`);
 	});
 
@@ -57,7 +57,7 @@ describe('two files that both write .card, before and after the build', () => {
 	});
 
 	it('is on its trial page', () => {
-		expect(page).toContain("import BuiltCssAnatomy from '../components/figures/styling/built-css/built-css-anatomy.tsrx';");
+		expect(page).toContain("import BuiltCssAnatomy from '../components/figures/styling/built-css/built-css-anatomy.tsui';");
 		expect(page).toContain('<BuiltCssAnatomy />');
 	});
 });

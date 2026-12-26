@@ -7,7 +7,7 @@ import { drawing } from './two-files.ts';
 const scopes = await scopesOfFiles();
 const art = drawing(scopes);
 const page = readFileSync(new URL('../../../../pages/_styling-files2-1.mdx', import.meta.url), 'utf8');
-const piece = readFileSync(new URL('./two-files-anatomy.tsrx', import.meta.url), 'utf8');
+const piece = readFileSync(new URL('./two-files-anatomy.tsui', import.meta.url), 'utf8');
 
 describe('two files that both write .card, above the page they make', () => {
 	it('shows the class the compiler really adds, one per file', () => {
@@ -23,7 +23,7 @@ describe('two files that both write .card, above the page they make', () => {
 		expect(colourOf('profile', COLOURS.profile.length)).toBe('pink');
 		for (const colour of COLOURS.profile) expect(COLOURS.product).not.toContain(colour);
 		expect(describeEdit('product', 1, 0, scopes)).toBe(
-			`product.tsrx now says background: palegreen. The product card is palegreen and the profile card stays pink, because Markless ends this rule with .${scopes.product}, a class only the product card has.`,
+			`product.tsui now says background: palegreen. The product card is palegreen and the profile card stays pink, because Markless ends this rule with .${scopes.product}, a class only the product card has.`,
 		);
 	});
 
@@ -52,7 +52,7 @@ describe('two files that both write .card, above the page they make', () => {
 	});
 
 	it('is on its trial page', () => {
-		expect(page).toContain("import TwoFilesAnatomy from '../components/figures/styling/two-files/two-files-anatomy.tsrx';");
+		expect(page).toContain("import TwoFilesAnatomy from '../components/figures/styling/two-files/two-files-anatomy.tsui';");
 		expect(page).toContain('<TwoFilesAnatomy />');
 		expect(page).toContain(scopes.profile);
 		expect(page).toContain(scopes.product);

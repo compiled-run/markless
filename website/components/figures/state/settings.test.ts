@@ -3,7 +3,7 @@ import { describe as group, expect, it } from 'vitest';
 import { describe, drawing, times } from './settings.ts';
 
 const drawn = drawing();
-const demo = readFileSync(new URL('./settings-demo.tsrx', import.meta.url), 'utf8');
+const demo = readFileSync(new URL('./settings-demo.tsui', import.meta.url), 'utf8');
 
 group('the settings demo', () => {
 	it('says what changed and how often each function ran', () => {

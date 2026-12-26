@@ -1,11 +1,11 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import GuardedForwarded from './forwarded-row-callback/guarded-forwarded.tsrx';
-import GuardedRenamed from './forwarded-row-callback/guarded-renamed.tsrx';
-import GuardedRow from './forwarded-row-callback/guarded-row.tsrx';
-import OneLevel from './forwarded-row-callback/one-level.tsrx';
-import ThreeLevels from './forwarded-row-callback/three-levels.tsrx';
-import TwoLevels from './forwarded-row-callback/two-levels.tsrx';
+import GuardedForwarded from './forwarded-row-callback/guarded-forwarded.tsui';
+import GuardedRenamed from './forwarded-row-callback/guarded-renamed.tsui';
+import GuardedRow from './forwarded-row-callback/guarded-row.tsui';
+import OneLevel from './forwarded-row-callback/one-level.tsui';
+import ThreeLevels from './forwarded-row-callback/three-levels.tsui';
+import TwoLevels from './forwarded-row-callback/two-levels.tsui';
 
 // A callback prop a component forwards into its keyed rows' imported children runs for the row clicked.
 afterEach(cleanup);

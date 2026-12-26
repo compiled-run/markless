@@ -5,7 +5,7 @@ import { drawing } from './form.ts';
 import { compactArt } from '../ink/compact-path.ts';
 
 const formArt = drawing();
-const piece = readFileSync(new URL('./form-anatomy.tsrx', import.meta.url), 'utf8');
+const piece = readFileSync(new URL('./form-anatomy.tsui', import.meta.url), 'utf8');
 
 describe('a form that keeps the page only with preventDefault()', () => {
 	it('types sample emails and says what each submit did', () => {

@@ -5,7 +5,7 @@ import { drawing } from './scene.ts';
 
 const art = drawing();
 const page = readFileSync(new URL('../../../../pages/_elements-gone2-2.mdx', import.meta.url), 'utf8');
-const piece = readFileSync(new URL('./wish-counter-anatomy.tsrx', import.meta.url), 'utf8');
+const piece = readFileSync(new URL('./wish-counter-anatomy.tsui', import.meta.url), 'utf8');
 
 describe('a wish packet on the counter whose stick is on the page only while it is whole', () => {
 	it('snaps a whole stick, and says a press with no stick does nothing', () => {
@@ -31,7 +31,7 @@ describe('a wish packet on the counter whose stick is on the page only while it 
 	});
 
 	it('is on the trial page', () => {
-		expect(page).toContain("import WishCounterAnatomy from '../components/figures/elements2/wish-counter/wish-counter-anatomy.tsrx';");
+		expect(page).toContain("import WishCounterAnatomy from '../components/figures/elements2/wish-counter/wish-counter-anatomy.tsui';");
 		expect(page).toContain('<WishCounterAnatomy />');
 	});
 });

@@ -7,8 +7,8 @@ import {
 	findTsrxOnlyNodeType,
 	parseEmissionSource,
 	printEmittedModule,
-	type EmissionNode,
 } from '../src/passes/emit-codegen.ts';
+import { withUnloweredComponent } from './unlowered-emission.ts';
 import {
 	buildDomBindingEmission,
 	emitDomBindingModuleNodes,
@@ -20,7 +20,7 @@ import { compileTsrxModule } from '../src/index.ts';
 
 type DomUpdateSymbol = Extract<PlannedSymbol, { readonly kind: 'dom-update' }>;
 
-const SOURCE_FILE_NAME = '/workspace/app/src/App.tsrx';
+const SOURCE_FILE_NAME = '/workspace/app/src/App.tsui';
 
 type Fixture = {
 	readonly name: string;
@@ -373,20 +373,13 @@ test('every printed module carries a non-null source map naming the authored fil
 	}
 });
 
-test('the TSRX-node assertion is live at this site', () => {
+test('the TSUI-node assertion is live at this site', () => {
 	const paths = bothPaths(FIXTURES[0]!);
 	const clean = buildDomBindingEmission(paths.input);
 
 	expect(findTsrxOnlyNodeType(clean.program)).toBeNull();
 
-	const program = clean.program as unknown as { readonly body: EmissionNode[] };
-	const poisoned = {
-		...clean,
-		program: {
-			...program,
-			body: [...program.body, { type: 'JSXCodeBlock' } as EmissionNode],
-		} as unknown as EmissionNode,
-	};
+	const poisoned = withUnloweredComponent(clean);
 
 	expect(() => printEmittedModule(poisoned)).toThrowError(EmissionDiagnosticError);
 	try {

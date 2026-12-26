@@ -1,10 +1,10 @@
-import PageMeta from '../../components/page-meta.tsrx';
-import Subtitle from '../../components/docs/subtitle.tsrx';
-import SiteNavbar from '../../components/docs/navbar/site-navbar.tsrx';
-import Sidebar from '../../components/docs/sidebar.tsrx';
-import PassList from '../../components/figures/compiler/pass-list.tsrx';
-import ExplorerAnatomy from '../../components/figures/compiler/explorer-anatomy.tsrx';
-import KitchenPass from '../../components/figures/compiler-passes/kitchen.tsrx';
+import PageMeta from '../../components/page-meta.tsui';
+import Subtitle from '../../components/docs/subtitle.tsui';
+import SiteNavbar from '../../components/docs/navbar/site-navbar.tsui';
+import Sidebar from '../../components/docs/sidebar.tsui';
+import PassList from '../../components/figures/compiler/pass-list.tsui';
+import ExplorerAnatomy from '../../components/figures/compiler/explorer-anatomy.tsui';
+import KitchenPass from '../../components/figures/compiler-passes/kitchen.tsui';
 
 <SiteNavbar />
 <Sidebar />
@@ -26,9 +26,9 @@ Running a whole component again on every change would redo every calculation and
 Drag the water, the stone, the fire or the air. Only the part you move is marked in yellow.
 
 <Code pieces showUpdates bleed resultSize={34} lines={26} steps={[{ label: 'Let the wind feed the fire: on line 22, change `${fire}` to `${fire + air}`, then sweep the air.', source: 'fire + air' }]}>
-```tsrx title="bending.tsrx"
+```tsui title="bending.tsui"
 import { state } from '@markless/core';
-import { Temple } from './temple.tsrx';
+import { Temple } from './temple.tsui';
 import { bent } from './bend.ts';
 
 export default function Bending() @{
@@ -54,7 +54,7 @@ export default function Bending() @{
 	</section>
 }
 ```
-```tsrx title="temple.tsrx"
+```tsui title="temple.tsui"
 import { HANDLES } from './bend.ts';
 
 export function Temple() @{

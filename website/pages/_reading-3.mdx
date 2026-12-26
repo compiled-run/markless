@@ -1,10 +1,10 @@
-import SiteNavbar from '../components/docs/navbar/site-navbar.tsrx';
-import Sidebar from '../components/docs/sidebar.tsrx';
+import SiteNavbar from '../components/docs/navbar/site-navbar.tsui';
+import Sidebar from '../components/docs/sidebar.tsui';
 
 <SiteNavbar />
 <Sidebar />
 
-[← Reading a .tsrx file](/start/reading-tsrx)
+[← Reading a .tsui file](/start/reading-tsui)
 
 # 3. The bog choir
 
@@ -15,7 +15,7 @@ import Sidebar from '../components/docs/sidebar.tsrx';
 The whole pond is asleep. For now. Who sings bass?
 
 <Code bleed resultSize={40} lines={14} steps={[{ label: "Tap Start singing. Watch the picture and the button label change.", shows: "Quiet, please" }, { label: "Change `state(false)` to `state(true)` to start at the end.", source: "state(true)" }]}>
-```tsrx title="choir.tsrx"
+```tsui title="choir.tsui"
 import { state } from '@markless/core';
 import './style.css';
 
@@ -74,7 +74,7 @@ export default function Choir() @{
 Bring in one voice at a time. The inner block counts who’s still asleep.
 
 <Code bleed resultSize={40} lines={17} steps={[{ label: "Wake the three frogs one by one. Tap again for silence.", shows: "Trio · 0 asleep" }, { label: "Try `state(2)` to start one tap from the end.", source: "state(2)" }]}>
-```tsrx title="rehearsal.tsrx"
+```tsui title="rehearsal.tsui"
 import { state } from '@markless/core';
 import { voices } from './voices.ts';
 import './style.css';

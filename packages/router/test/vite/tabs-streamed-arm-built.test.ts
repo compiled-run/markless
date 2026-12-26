@@ -75,8 +75,8 @@ import { ui } from '@markless/ui/vite';
 
 export default { plugins: [ui(), markless(), router()] };
 `,
-		'document.tsrx': document,
-		'pages/index.tsrx': job,
+		'document.tsui': document,
+		'pages/index.tsui': job,
 	};
 	for (const [path, source] of Object.entries(files)) {
 		await mkdir(dirname(join(root, path)), { recursive: true });

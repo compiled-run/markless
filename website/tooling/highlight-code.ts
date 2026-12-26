@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { createHighlighter, type LanguageRegistration, type HighlighterGeneric } from 'shiki';
 import { liveInk } from '../components/docs/card-ink-picks.ts';
-import { docForToken, knownTokens, tooltipLabel, tooltipTitle } from './tsrx-docs.ts';
+import { docForToken, knownTokens, tooltipLabel, tooltipTitle } from './tsui-docs.ts';
 import {
 	createQuickInfoService,
 	hasQuickInfo,
@@ -10,7 +10,7 @@ import {
 	type QuickInfoService,
 } from './twoslash-quickinfo.ts';
 import { sharedFencePool } from './fence-pool.ts';
-import { DARK_THEME, LIGHT_THEME, siteDarkTheme, useSiteSurface } from './shiki-surface.ts';
+import { DARK_THEME, LIGHT_THEME, NO_TIME_LIMIT, siteDarkTheme, useSiteSurface } from './shiki-surface.ts';
 
 /** Fence language -> the language shiki is asked for. */
 const FENCE_ALIASES: Readonly<Record<string, string>> = {
@@ -25,7 +25,7 @@ const FENCE_ALIASES: Readonly<Record<string, string>> = {
 };
 
 /** Read by `getHighlighter` from disk rather than imported, so the fence cache lists it by hand. */
-export const TSRX_GRAMMAR_URL = new URL('./tsrx.tmLanguage.json', import.meta.url);
+export const TSUI_GRAMMAR_URL = new URL('./tsui.tmLanguage.json', import.meta.url);
 
 let highlighterPromise: Promise<HighlighterGeneric<string, string>> | undefined;
 let quickInfoService: QuickInfoService | undefined;
@@ -39,7 +39,7 @@ function quickInfo(): QuickInfoService {
 export function getHighlighter(): Promise<HighlighterGeneric<string, string>> {
 	highlighterPromise ??= (async () => {
 		const grammar = JSON.parse(
-			await readFile(fileURLToPath(TSRX_GRAMMAR_URL), 'utf8'),
+			await readFile(fileURLToPath(TSUI_GRAMMAR_URL), 'utf8'),
 		) as LanguageRegistration;
 		return createHighlighter({
 			themes: [LIGHT_THEME, siteDarkTheme],
@@ -54,7 +54,7 @@ export function getHighlighter(): Promise<HighlighterGeneric<string, string>> {
 				'shellscript',
 				'markdown',
 				'mdx',
-				{ ...grammar, embeddedLangs: ['jsx', 'tsx', 'css'], name: 'tsrx' },
+				{ ...grammar, embeddedLangs: ['jsx', 'tsx', 'css'], name: 'tsui' },
 			],
 		}) as Promise<HighlighterGeneric<string, string>>;
 	})();
@@ -109,7 +109,7 @@ function escapeText(text: string): string {
 
 /**
  * The site's one hover shape: `data-doc-title` is the line shown first,
- * `data-doc` the sentence under it, and the inline `.tsrx-tip` is what a reader
+ * `data-doc` the sentence under it, and the inline `.tsui-tip` is what a reader
  * without a pointer sees. A token with no sentence gets a title-only tip rather
  * than an empty padded strip. `titleHtml` is the title as markup, already escaped.
  */
@@ -124,13 +124,13 @@ function hoverMarkup(
 ): string {
 	const attribute = escape === escapeText ? escapeAttribute : escape;
 	return [
-		'<span class="tsrx-hover" tabindex="0" role="img"',
+		'<span class="tsui-hover" tabindex="0" role="img"',
 		` aria-label="${attribute(label)}"`,
 		` data-doc-title="${attribute(title)}" data-doc="${attribute(doc)}">`,
 		rendered,
-		ink ? `<span class="tsrx-tip" aria-hidden="true" data-ink="${ink}">` : '<span class="tsrx-tip" aria-hidden="true">',
-		`<span class="tsrx-tip-title">${titleHtml}</span>`,
-		`<span class="tsrx-tip-body">${docHtml(doc, escape)}</span>`,
+		ink ? `<span class="tsui-tip" aria-hidden="true" data-ink="${ink}">` : '<span class="tsui-tip" aria-hidden="true">',
+		`<span class="tsui-tip-title">${titleHtml}</span>`,
+		`<span class="tsui-tip-body">${docHtml(doc, escape)}</span>`,
 		'</span></span>',
 	].join('');
 }
@@ -139,12 +139,12 @@ function hoverMarkup(
 function docHtml(doc: string, escape: (text: string) => string = escapeText): string {
 	return doc
 		.split('`')
-		.map((piece, index) => (index % 2 === 1 ? `<span class="tsrx-tip-code">${escape(piece)}</span>` : escape(piece)))
+		.map((piece, index) => (index % 2 === 1 ? `<span class="tsui-tip-code">${escape(piece)}</span>` : escape(piece)))
 		.join('');
 }
 
 /**
- * The explained-token markup around `rendered`, or undefined when `tsrx-docs.ts` has no doc for `token`.
+ * The explained-token markup around `rendered`, or undefined when `tsui-docs.ts` has no doc for `token`.
  * `escape` turns plain text into text safe where the markup lands: HTML for fences, MDX for prose.
  */
 export function tokenHover(
@@ -155,7 +155,7 @@ export function tokenHover(
 	const doc = docForToken(token);
 	if (!doc) return undefined;
 	const title = tooltipTitle(token, doc);
-	const titleHtml = `<span class="tsrx-tip-code">${escape(token)}</span>${escape(title.slice(token.length))}`;
+	const titleHtml = `<span class="tsui-tip-code">${escape(token)}</span>${escape(title.slice(token.length))}`;
 	return hoverMarkup(rendered, title, titleHtml, doc.doc, tooltipLabel(token, doc), escape, liveInk(token));
 }
 
@@ -169,11 +169,11 @@ const TOKEN_PATTERN = knownTokens()
 	.join('|');
 
 /**
- * Wraps the TSRX tokens shiki produced in `.tsrx-hover` spans. A token only
+ * Wraps the TSUI tokens shiki produced in `.tsui-hover` spans. A token only
  * qualifies when it is the entire text of one shiki span, so a word that merely
  * appears inside a longer run of code is left alone.
  */
-export function addTsrxHovers(html: string): string {
+export function addTsuiHovers(html: string): string {
 	// `@else if` is scoped as two adjacent spans with identical styling. Fuse
 	// them so the hover target is the whole phrase rather than half of it.
 	const fused = html.replace(
@@ -204,8 +204,8 @@ const WHOLE_TOKEN = /^[\w$.]+$/;
  * The span's text is matched against the fence source by walking the rendered
  * HTML and counting decoded text, which is exact because shiki emits the code
  * verbatim; a span holding anything but one bare word is left alone, as is any
- * token `tsrx-docs.ts` already explains — those keep the hand-written prose and
- * are wrapped afterwards by `addTsrxHovers`.
+ * token `tsui-docs.ts` already explains — those keep the hand-written prose and
+ * are wrapped afterwards by `addTsuiHovers`.
  *
  * For a span like `accordion.root`, the hover shows the type of the part the
  * span ends on, which is what an editor shows with the caret on `root`.
@@ -243,7 +243,7 @@ export function addQuickInfoHovers(
 			escapeText(token),
 			title,
 			info.kind
-				? `<span class="tsrx-tip-code">${escapeText(info.signature)}</span>${escapeText(` · ${info.kind}`)}`
+				? `<span class="tsui-tip-code">${escapeText(info.signature)}</span>${escapeText(` · ${info.kind}`)}`
 				: paint(info.signature),
 			info.doc,
 			info.doc ? `${title}. ${info.doc.replaceAll('`', '')}` : title,
@@ -291,6 +291,7 @@ export function signaturePainter(
 			highlighter.codeToHtml(signature, {
 				lang: 'typescript',
 				themes: { light: LIGHT_THEME, dark: DARK_THEME },
+				...NO_TIME_LIMIT,
 				defaultColor: 'light',
 			}),
 			light,
@@ -299,7 +300,7 @@ export function signaturePainter(
 		const line = /<code><span class="line">([\s\S]*)<\/span><\/code>/.exec(html)?.[1];
 		return line === undefined
 			? escapeText(signature)
-			: line.replaceAll('<span style="', '<span class="tsrx-tip-code" style="');
+			: line.replaceAll('<span style="', '<span class="tsui-tip-code" style="');
 	};
 }
 
@@ -337,12 +338,13 @@ export async function renderFence(
 	const rendered = highlighter.codeToHtml(code, {
 		lang: language,
 		themes: { light: LIGHT_THEME, dark: DARK_THEME },
+		...NO_TIME_LIMIT,
 		// The light colour stays the span's `color`, so the light output is the
 		// single-theme output with one extra custom property beside it.
 		defaultColor: 'light',
 	});
 	// Real types first: the quick-info pass reads the rendered code by counting
-	// characters, and the tooltip text `addTsrxHovers` injects is not code.
+	// characters, and the tooltip text `addTsuiHovers` injects is not code.
 	const typed = addQuickInfoHovers(
 		useSiteSurface(
 			rendered,
@@ -353,7 +355,7 @@ export async function renderFence(
 		hasQuickInfo(fenceLanguage) ? quickInfo().queryFence(code, fenceLanguage) : [],
 		signaturePainter(highlighter),
 	);
-	return addTsrxHovers(typed).replace(
+	return addTsuiHovers(typed).replace(
 		'<pre class="shiki',
 		`<pre data-lang="${fenceLanguage}" class="shiki`,
 	);

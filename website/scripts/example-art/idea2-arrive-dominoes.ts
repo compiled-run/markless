@@ -5,7 +5,7 @@ import type { P } from '../../components/figures/ink/ink.ts';
 import { roundRect } from '../../components/figures/ink/desk.ts';
 import { finish, onAccent } from './computed-name-kit.ts';
 
-// Must match chain.tsrx in pages/_idea2-arrive-1.mdx: height 23 * 1.37 ** n, width 0.34 of it.
+// Must match chain.tsui in pages/_idea2-arrive-1.mdx: height 23 * 1.37 ** n, width 0.34 of it.
 const COUNT = 5;
 const IVORY = '#fbf4e1';
 const EDGES = ['#f2917f', '#ffd84d', '#a8d58e', '#9fd3e0', '#c9b6e4'];

@@ -19,5 +19,5 @@ export async function scopeOf(filename: string): Promise<string> {
 
 /** The two files both figures draw, keyed by the card each one makes. */
 export async function scopesOfFiles() {
-	return { profile: await scopeOf('src/profile.tsrx'), product: await scopeOf('src/product.tsrx') };
+	return { profile: await scopeOf('src/profile.tsui'), product: await scopeOf('src/product.tsui') };
 }

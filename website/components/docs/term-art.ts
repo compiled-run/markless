@@ -143,7 +143,7 @@ export const art: ReturnType<typeof drawing> = {
 				"key": "menu",
 				"x": 31,
 				"y": 50,
-				"text": "menu.tsrx",
+				"text": "menu.tsui",
 				"tilt": 1
 			},
 			{
@@ -157,7 +157,7 @@ export const art: ReturnType<typeof drawing> = {
 				"key": "hats",
 				"x": 46,
 				"y": 106,
-				"text": "hats.tsrx",
+				"text": "hats.tsui",
 				"tilt": 1
 			},
 			{

@@ -1,5 +1,5 @@
-import TrialSound from '../components/figures/elements2/trial-sound.tsrx';
-import TwoAppsFold from '../components/demos/build/two-apps-fold.tsrx';
+import TrialSound from '../components/figures/elements2/trial-sound.tsui';
+import TwoAppsFold from '../components/demos/build/two-apps-fold.tsui';
 
 <TrialSound />
 
@@ -11,7 +11,7 @@ Two apps built separately, such as a shop and a chat widget from another team, c
 
 Put the shared state in a package both apps install:
 
-```tsrx title="roll.tsrx"
+```tsui title="roll.tsui"
 import { shared, state } from '@markless/core';
 
 export const roll = shared(() => {

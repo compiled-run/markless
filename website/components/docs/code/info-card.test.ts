@@ -76,12 +76,12 @@ describe('the card a token shows', () => {
 	});
 
 	it('says where a name is declared, and the module an import comes from', () => {
-		expect(cardOf({ start: 0, end: 4, token: 'cart', kind: 'Watched value', doc: '', declared: { file: 'cart.tsrx', line: 4 }, fromLastGood: false }).body).toBe(
-			'Declared in `cart.tsrx`, line 4.',
+		expect(cardOf({ start: 0, end: 4, token: 'cart', kind: 'Watched value', doc: '', declared: { file: 'cart.tsui', line: 4 }, fromLastGood: false }).body).toBe(
+			'Declared in `cart.tsui`, line 4.',
 		);
 		expect(
-			cardOf({ start: 0, end: 4, token: 'Badge', kind: 'import', doc: '', from: './badge.tsrx', declared: { file: 'badge.tsrx', line: 1 }, fromLastGood: false }).body,
-		).toBe('Imported from `./badge.tsrx`. Declared in `badge.tsrx`, line 1.');
+			cardOf({ start: 0, end: 4, token: 'Badge', kind: 'import', doc: '', from: './badge.tsui', declared: { file: 'badge.tsui', line: 1 }, fromLastGood: false }).body,
+		).toBe('Imported from `./badge.tsui`. Declared in `badge.tsui`, line 1.');
 	});
 });
 

@@ -14,9 +14,9 @@ import type { CompilerDiagnostic } from '../../../../packages/compiler/src/index
 
 export { importSites } from './import-sites.ts';
 
-/** The file a block runs: its first `.tsrx`, whose default export is the component shown. */
+/** The file a block runs: its first `.tsui`, whose default export is the component shown. */
 export function entryFile(files: readonly CodeFile[]): CodeFile | undefined {
-	return files.find((file) => file.name.endsWith('.tsrx'));
+	return files.find((file) => file.name.endsWith('.tsui'));
 }
 
 function diagnosticsOf(error: unknown, file: string): CodeDiagnostic[] {
@@ -68,7 +68,7 @@ export type BlockCompiler = {
 	readonly lastBuild: BuildReport;
 	/** The compile and emitted manifest of the entry file, from the last build of `files`. */
 	entryCompile(files: readonly CodeFile[]): ReturnType<BlockBuilder['compiled']>;
-	/** The warnings the last build of `files` raised in the block's `.tsrx` files, each at the span it names. */
+	/** The warnings the last build of `files` raised in the block's `.tsui` files, each at the span it names. */
 	warnings(files: readonly CodeFile[]): CodeDiagnostic[];
 };
 
@@ -84,7 +84,7 @@ export function createBlockCompiler(host: SourceHost, buildId: string): BlockCom
 		},
 		warnings(files) {
 			return files.flatMap((file) =>
-				file.name.endsWith('.tsrx')
+				file.name.endsWith('.tsui')
 					? builder.warnings(`${host.codeDir}${file.name}`).map((warning) => warningAt(warning, file, `${host.codeDir}${file.name}`))
 					: [],
 			);
@@ -100,7 +100,7 @@ export function createBlockCompiler(host: SourceHost, buildId: string): BlockCom
 							line: 1,
 							column: 1,
 							message:
-								'A Code block needs one .tsrx file whose default export is the component to show.',
+								'A Code block needs one .tsui file whose default export is the component to show.',
 						},
 					],
 				};

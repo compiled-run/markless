@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 import { elementHover } from './html-elements.ts';
 import { compileToVolarMappings } from '@markless/compiler/editor';
+import { isMarklessSourceFile } from '@markless/compiler/source-files';
 
 const require = createRequire(import.meta.url);
 
@@ -70,7 +71,7 @@ export type QuickInfoService = {
 const SITE_ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 
 /** Fence language -> the extension its virtual file gets. Anything else is skipped. */
-const FENCE_EXTENSION: Readonly<Record<string, string>> = { tsrx: '.tsrx' };
+const FENCE_EXTENSION: Readonly<Record<string, string>> = { tsui: '.tsui' };
 
 /** Whether a fence of this language has types to ask for, before paying for the program. */
 export function hasQuickInfo(language: string): boolean {
@@ -160,12 +161,12 @@ function flatten(text: string): string {
 	return text.replace(/\s+/g, ' ').trim();
 }
 
-const TSRX_LANGUAGE_ID = 'markless-tsrx';
+const TSUI_LANGUAGE_ID = 'markless-tsui';
 
-/** The TSX the editor compiler makes of one `.tsrx` file, in the shape Volar serves. */
-class TsrxVirtualCode {
+/** The TSX the editor compiler makes of one `.tsui` file, in the shape Volar serves. */
+class TsuiVirtualCode {
 	readonly id = 'root';
-	readonly languageId = TSRX_LANGUAGE_ID;
+	readonly languageId = TSUI_LANGUAGE_ID;
 	snapshot = ts.ScriptSnapshot.fromString('');
 	mappings: ReturnType<typeof compileToVolarMappings>['mappings'] = [];
 	sourceAst: unknown;
@@ -195,20 +196,20 @@ class TsrxVirtualCode {
 function marklessLanguagePlugin(): unknown {
 	return {
 		getLanguageId: (scriptId: string) =>
-			scriptId.endsWith('.tsrx') ? TSRX_LANGUAGE_ID : undefined,
+			isMarklessSourceFile(scriptId) ? TSUI_LANGUAGE_ID : undefined,
 		createVirtualCode: (scriptId: string, languageId: string, snapshot: ts.IScriptSnapshot) =>
-			languageId === TSRX_LANGUAGE_ID ? new TsrxVirtualCode(scriptId, snapshot) : undefined,
+			languageId === TSUI_LANGUAGE_ID ? new TsuiVirtualCode(scriptId, snapshot) : undefined,
 		updateVirtualCode(
 			_scriptId: string,
-			virtualCode: TsrxVirtualCode,
+			virtualCode: TsuiVirtualCode,
 			snapshot: ts.IScriptSnapshot,
-		): TsrxVirtualCode {
+		): TsuiVirtualCode {
 			virtualCode.update(snapshot);
 			return virtualCode;
 		},
 		typescript: {
 			extraFileExtensions: [
-				{ extension: 'tsrx', isMixedContent: true, scriptKind: ts.ScriptKind.Deferred },
+				{ extension: 'tsui', isMixedContent: true, scriptKind: ts.ScriptKind.Deferred },
 			],
 			// Mapping offsets include Volar’s blanked authored-source prefix.
 			getServiceScript(root: unknown) {
@@ -395,7 +396,7 @@ function createService(): {
 		readFile: disk.readFile,
 		// Resolve pnpm aliases to one document-registry identity.
 		realpath: disk.realpath,
-		// Volar only decorates a resolver the host already has, and its `.tsrx`
+		// Volar only decorates a resolver the host already has, and its `.tsui`
 		// resolution is the whole point of this service, so a plain one is required.
 		resolveModuleNameLiterals: (literals, containingFile, redirected, options, containing) =>
 			literals.map((literal) =>

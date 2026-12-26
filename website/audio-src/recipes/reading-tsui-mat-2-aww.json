@@ -1,0 +1,43 @@
+{
+	"event": "reading-tsui-mat-2-aww",
+	"range": [
+		700,
+		1800
+	],
+	"loudness": 0,
+	"takes": [
+		{
+			"take": "a",
+			"says": "The round is lost: a real crowd, sorry for it",
+			"vary": {
+				"pitch": 0.4,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/324897.mp3@1040+1400",
+						"freesound/324897.mp3@7300+1400",
+						"freesound/324897.mp3@11620+1300"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 110
+						}
+					],
+					"env": {
+						"attack": 15,
+						"hold": 900,
+						"decay": 450
+					},
+					"gain": 0
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 80
+			}
+		}
+	]
+}

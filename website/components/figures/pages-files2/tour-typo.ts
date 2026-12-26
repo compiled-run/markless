@@ -7,7 +7,7 @@ export const POSTER = '/tour';
 /** A file name as an editor would keep it: lower case, dashes for spaces, no slashes. */
 export const cleaned = (typed: string) => typed.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9\-[\].]/g, '');
 
-const files = (name: string) => ['index.tsrx', name + '.tsrx', 'tickets.tsrx', '404.tsrx'];
+const files = (name: string) => ['index.tsui', name + '.tsui', 'tickets.tsui', '404.tsui'];
 
 const TAKEN = ['index', 'tickets', '404'];
 
@@ -16,19 +16,19 @@ export function shown(name: string) {
 	if (TAKEN.includes(name)) return { view: 'taken', error: '' };
 	const { file, error } = answer(files(name), POSTER);
 	if (error) return { view: 'error', error };
-	return { view: file === name + '.tsrx' ? 'tour' : 'lost', error: '' };
+	return { view: file === name + '.tsui' ? 'tour' : 'lost', error: '' };
 }
 
 export function answers(name: string) {
 	if (!name) return 'is not a page yet';
-	const address = addressOf(name + '.tsrx');
+	const address = addressOf(name + '.tsui');
 	return address ? 'answers ' + address : 'is not a page';
 }
 
 export function say(name: string) {
 	const { view, error } = shown(name);
 	if (view === 'error') return `The build stops: ${error}`;
-	if (view === 'taken') return `A file called ${name}.tsrx is already in pages/.`;
-	if (view === 'tour') return `The file is ${name}.tsrx, so /tour shows the tour dates.`;
-	return `The file is ${name}.tsrx, so /tour is still not found.`;
+	if (view === 'taken') return `A file called ${name}.tsui is already in pages/.`;
+	if (view === 'tour') return `The file is ${name}.tsui, so /tour shows the tour dates.`;
+	return `The file is ${name}.tsui, so /tour is still not found.`;
 }

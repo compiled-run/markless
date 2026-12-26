@@ -5,7 +5,7 @@ import { drawing } from './scene.ts';
 
 const art = drawing();
 const page = readFileSync(new URL('../../../../pages/_lists-key-1.mdx', import.meta.url), 'utf8');
-const piece = readFileSync(new URL('./number-three-anatomy.tsrx', import.meta.url), 'utf8');
+const piece = readFileSync(new URL('./number-three-anatomy.tsui', import.meta.url), 'utf8');
 
 describe('one lineup, two slips', () => {
 	it('swaps two men and nobody else', () => {
@@ -75,7 +75,7 @@ describe('one lineup, two slips', () => {
 	});
 
 	it('is on the trial page', () => {
-		expect(page).toContain("import NumberThreeAnatomy from '../components/figures/lists2/number-three/number-three-anatomy.tsrx';");
+		expect(page).toContain("import NumberThreeAnatomy from '../components/figures/lists2/number-three/number-three-anatomy.tsui';");
 		expect(page).toContain('<NumberThreeAnatomy />');
 	});
 });

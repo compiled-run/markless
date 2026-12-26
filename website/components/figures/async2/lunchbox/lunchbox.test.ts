@@ -5,7 +5,7 @@ import { drawing } from './lunchbox.ts';
 
 const art = drawing();
 const page = readFileSync(new URL('../../../../pages/_async-first-4.mdx', import.meta.url), 'utf8');
-const piece = readFileSync(new URL('./lunchbox-anatomy.tsrx', import.meta.url), 'utf8');
+const piece = readFileSync(new URL('./lunchbox-anatomy.tsui', import.meta.url), 'utf8');
 
 describe('a lunch cooked at home, and every helping after it cooked at the canteen counter', () => {
 	it('counts a lifted or tapped plate as held out, and keeps a dragged plate inside the drawing', () => {
@@ -59,7 +59,7 @@ describe('a lunch cooked at home, and every helping after it cooked at the cante
 	});
 
 	it('is on the trial page', () => {
-		expect(page).toContain("import LunchboxAnatomy from '../components/figures/async2/lunchbox/lunchbox-anatomy.tsrx';");
+		expect(page).toContain("import LunchboxAnatomy from '../components/figures/async2/lunchbox/lunchbox-anatomy.tsui';");
 		expect(page).toContain('<LunchboxAnatomy />');
 	});
 });

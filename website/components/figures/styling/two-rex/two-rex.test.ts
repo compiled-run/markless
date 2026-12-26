@@ -4,10 +4,10 @@ import { describeCall, ruleOf, tagOf } from './model.ts';
 import { drawing } from './rex.ts';
 import { scopeOf } from './scopes.ts';
 
-const scopes = { ann: await scopeOf('src/ann.tsrx'), bo: await scopeOf('src/bo.tsrx') };
+const scopes = { ann: await scopeOf('src/ann.tsui'), bo: await scopeOf('src/bo.tsui') };
 const art = drawing(scopes);
 const page = readFileSync(new URL('../../../../pages/_styling-files-2.mdx', import.meta.url), 'utf8');
-const piece = readFileSync(new URL('./two-rex-anatomy.tsrx', import.meta.url), 'utf8');
+const piece = readFileSync(new URL('./two-rex-anatomy.tsui', import.meta.url), 'utf8');
 
 describe('two dogs called Rex, one owner from each file', () => {
 	it('shows the class the compiler really adds, one per file', () => {
@@ -45,7 +45,7 @@ describe('two dogs called Rex, one owner from each file', () => {
 	});
 
 	it('is on its trial page', () => {
-		expect(page).toContain("import TwoRexAnatomy from '../components/figures/styling/two-rex/two-rex-anatomy.tsrx';");
+		expect(page).toContain("import TwoRexAnatomy from '../components/figures/styling/two-rex/two-rex-anatomy.tsui';");
 		expect(page).toContain('<TwoRexAnatomy />');
 	});
 });

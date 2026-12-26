@@ -1,4 +1,4 @@
-import SiteNavbar from '../components/docs/navbar/site-navbar.tsrx';
+import SiteNavbar from '../components/docs/navbar/site-navbar.tsui';
 
 <SiteNavbar />
 
@@ -12,8 +12,8 @@ Idea test: one `island` holds the rain and who is held, wet or dizzy; every part
 
 Pick someone up and drop them in the sea, throw them, or stand one on another's head. Tap the cloud, the palm, the sea or the crab.
 
-<Code bleed resultSize={50} lines={15} entry="beach.tsrx" steps={[{ label: 'Pick up an islander and drop them in the sea.', shows: 'Brrr!' }, { label: 'In island.tsrx, change `raining: false` to `raining: true`.', source: 'raining: true' }]}>
-```tsrx title="island.tsrx"
+<Code bleed resultSize={50} lines={15} entry="beach.tsui" steps={[{ label: 'Pick up an islander and drop them in the sea.', shows: 'Brrr!' }, { label: 'In island.tsui, change `raining: false` to `raining: true`.', source: 'raining: true' }]}>
+```tsui title="island.tsui"
 import {
 	shared, state,
 } from '@markless/core';
@@ -29,9 +29,9 @@ export const island = shared(() => {
 	return world;
 });
 ```
-```tsrx title="beach.tsrx"
+```tsui title="beach.tsui"
 import { computed, state } from '@markless/core';
-import { island } from './island.tsrx';
+import { island } from './island.tsui';
 import {
 	atEdge, backRow, carry, folk, grab, letGo,
 	nearest, nudge, placeOf, shelterOf,
@@ -1145,8 +1145,8 @@ Idea test: one `isle` holds the night, the rain and the ghost story; every islan
 
 Drag the sun into the sea for night, tap the campfire for a ghost story, and pick up anyone who is asleep.
 
-<Code bleed resultSize={40} lines={13} entry="camp.tsrx" steps={[{ label: 'Drag the sun down into the sea, then tap the campfire.', shows: 'Eek!' }, { label: 'In isle.tsrx, change `night: false` to `night: true`.', source: 'night: true' }]}>
-```tsrx title="isle.tsrx"
+<Code bleed resultSize={40} lines={13} entry="camp.tsui" steps={[{ label: 'Drag the sun down into the sea, then tap the campfire.', shows: 'Eek!' }, { label: 'In isle.tsui, change `night: false` to `night: true`.', source: 'night: true' }]}>
+```tsui title="isle.tsui"
 import {
 	shared, state,
 } from '@markless/core';
@@ -1161,12 +1161,12 @@ export const isle = shared(() => {
 	return world;
 });
 ```
-```tsrx title="camp.tsrx"
+```tsui title="camp.tsui"
 import {
 	computed, state,
 } from '@markless/core';
-import { isle } from './isle.tsrx';
-import { Fire, Sea, Sky } from './bay.tsrx';
+import { isle } from './isle.tsui';
+import { Fire, Sea, Sky } from './bay.tsui';
 import {
 	folk, grab, hold, nameOf, next,
 	tapped, toss,
@@ -1313,9 +1313,9 @@ function Islander({ name, mode }: {
 	</div>
 }
 ```
-```tsrx title="bay.tsrx"
+```tsui title="bay.tsui"
 import { state } from '@markless/core';
-import { isle } from './isle.tsrx';
+import { isle } from './isle.tsui';
 
 // Drag the sun into the sea, or tap it.
 export function Sky() @{

@@ -1,8 +1,8 @@
-import PageMeta from '../../components/page-meta.tsrx';
-import SiteNavbar from '../../components/docs/navbar/site-navbar.tsrx';
-import Sidebar from '../../components/docs/sidebar.tsrx';
-import Subtitle from '../../components/docs/subtitle.tsrx';
-import Collapsible from '../../components/docs/collapsible.tsrx';
+import PageMeta from '../../components/page-meta.tsui';
+import SiteNavbar from '../../components/docs/navbar/site-navbar.tsui';
+import Sidebar from '../../components/docs/sidebar.tsui';
+import Subtitle from '../../components/docs/subtitle.tsui';
+import Collapsible from '../../components/docs/collapsible.tsui';
 
 <SiteNavbar />
 <Sidebar />
@@ -49,7 +49,7 @@ Pick the ducks. **Verify** sends your picks in a `POST` to `/api/verify`.
 import type {
 	EndpointHttpContext,
 } from '@markless/router';
-import type { Tile } from '../check.tsrx';
+import type { Tile } from '../check.tsui';
 
 const ducks = ['mallard', 'duckling'];
 
@@ -64,11 +64,11 @@ export default async function post({
 	return Response.json({ human });
 }
 ```
-```tsrx title="pages/index.tsrx"
+```tsui title="pages/index.tsui"
 import {
 	RobotCheck,
 	type Tile,
-} from '../check.tsrx';
+} from '../check.tsui';
 
 type Verdict = { human: boolean };
 
@@ -89,7 +89,7 @@ export default function Page() @{
 	<RobotCheck verify={verify} />
 }
 ```
-```tsrx title="check.tsrx"
+```tsui title="check.tsui"
 import { computed, state } from '@markless/core';
 
 const kinds = [
@@ -515,7 +515,7 @@ export default async function polish({
 	return Response.redirect(to, 303);
 }
 ```
-```tsrx title="pages/index.tsrx"
+```tsui title="pages/index.tsui"
 const teeth = ['1', '2', '3', '4'];
 
 export default function Dentist() @{
@@ -539,7 +539,7 @@ export default function Dentist() @{
 	</div>
 }
 ```
-```tsrx title="pages/clean/[tooth].tsrx"
+```tsui title="pages/clean/[tooth].tsui"
 export default function Clean({
 	params,
 }: { params: { tooth: string } }) @{

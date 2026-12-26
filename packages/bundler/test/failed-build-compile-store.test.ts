@@ -32,7 +32,7 @@ afterAll(() => {
 });
 
 const files: Record<string, string> = {
-	'components/Broken.tsrx': [
+	'components/Broken.tsui': [
 		"import { state } from '@markless/core';",
 		'export function Broken() @{',
 		"\tconst s = state({ picked: 'mon' });",
@@ -41,16 +41,16 @@ const files: Record<string, string> = {
 		'\t<ol>@for (const day of days; key day) { <li data-picked={s.picked}>{day}</li> }</ol>',
 		'}',
 	].join('\n'),
-	'components/Fine.tsrx': [
+	'components/Fine.tsui': [
 		"import { state } from '@markless/core';",
 		'export function Fine() @{',
 		'\tlet count = state(0);',
 		'\t<button onClick={() => count++}>{count}</button>',
 		'}',
 	].join('\n'),
-	'pages/index.tsrx': [
-		"import { Fine } from '../components/Fine.tsrx';",
-		"import { Broken } from '../components/Broken.tsrx';",
+	'pages/index.tsui': [
+		"import { Fine } from '../components/Fine.tsui';",
+		"import { Broken } from '../components/Broken.tsui';",
 		'export default function Home() @{',
 		'\t<main><Fine /><Broken /></main>',
 		'}',
@@ -110,10 +110,10 @@ test(
 			'index.html': '<div id="app"></div><script type="module" src="/main.ts"></script>',
 			'main.ts': [
 				"import { render } from '@markless/core';",
-				"import { Fine } from './components/Fine.tsrx';",
+				"import { Fine } from './components/Fine.tsui';",
 				"await render(Fine, { target: document.querySelector('#app')! });",
 			].join('\n'),
-			'components/Fine.tsrx': files['components/Fine.tsrx']!,
+			'components/Fine.tsui': files['components/Fine.tsui']!,
 		});
 		try {
 			await build({

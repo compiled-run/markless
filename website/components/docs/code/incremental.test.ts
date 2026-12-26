@@ -49,7 +49,7 @@ describe('incremental compiles', () => {
 
 	it('rebuilds what a parent links from a child or constant it imports', async () => {
 		const card = `import { state } from '@markless/core';
-import Badge from './badge.tsrx';
+import Badge from './badge.tsui';
 import { label } from './label.ts';
 
 export default function Card() @{
@@ -77,8 +77,8 @@ export default function Card() @{
 		const mismatches: string[] = [];
 		for (const [index, [badge, label]] of steps.entries()) {
 			const files = [
-				{ name: 'card.tsrx', code: card },
-				{ name: 'badge.tsrx', code: badge },
+				{ name: 'card.tsui', code: card },
+				{ name: 'badge.tsui', code: badge },
 				{ name: 'label.ts', code: `export const label = '${label}';\n` },
 			];
 			const incremental = await compiler.compile(files);
@@ -87,13 +87,13 @@ export default function Card() @{
 				await compileFiles(files, BUILD_ID, nodeSourceHost(folder)),
 			);
 			if (difference) mismatches.push(`step ${index}: ${difference}`);
-			if (index > 0) expect(compiler.lastBuild.transformed).toContain(`${folder}/card.tsrx`);
+			if (index > 0) expect(compiler.lastBuild.transformed).toContain(`${folder}/card.tsui`);
 		}
 		expect(mismatches).toEqual([]);
 	}, 120_000);
 
 	it('rebuilds a file whose transform failed when the next edit is to another file', async () => {
-		const card = (child: string) => `import Badge from './badge.tsrx';
+		const card = (child: string) => `import Badge from './badge.tsui';
 
 export default function Card() @{
 	<section>${child}</section>
@@ -112,8 +112,8 @@ export default function Card() @{
 		const mismatches: string[] = [];
 		for (const [index, [entry, child]] of steps.entries()) {
 			const files = [
-				{ name: 'card.tsrx', code: entry },
-				{ name: 'badge.tsrx', code: child },
+				{ name: 'card.tsui', code: entry },
+				{ name: 'badge.tsui', code: child },
 			];
 			const incremental = await compiler.compile(files);
 			const difference = firstDifference(
@@ -128,9 +128,9 @@ export default function Card() @{
 
 	it('builds a page again when an edit to a .ts its child imports drops the page\'s resolver', async () => {
 		const files = (steps: string) => [
-			{ name: 'pages/manual/[...rest].tsrx', code: "import Binder from '../../binder.tsrx';\n\nexport default function Manual({ params }: { params: { rest: string } }) @{\n\t<Binder rest={params.rest} />\n}\n" },
+			{ name: 'pages/manual/[...rest].tsui', code: "import Binder from '../../binder.tsui';\n\nexport default function Manual({ params }: { params: { rest: string } }) @{\n\t<Binder rest={params.rest} />\n}\n" },
 			{
-				name: 'binder.tsrx',
+				name: 'binder.tsui',
 				code: "import { state } from '@markless/core';\nimport { steps } from './manual.ts';\n\nexport default function Binder({ rest }: { rest: string }) @{\n\tlet at = state(0);\n\t<button onClick={() => at++}>{rest} {steps[at]}</button>\n}\n",
 			},
 			{ name: 'manual.ts', code: `export const steps = ${steps};\n` },

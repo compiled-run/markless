@@ -16,7 +16,7 @@ export function withoutTrialPages(code: string): string | undefined {
 }
 
 export function publishedPages(dir: string = PAGES_DIR): Plugin {
-	const trials = (readdirSync(dir, { recursive: true }) as string[]).filter((file) => /\.(?:mdx|tsrx)$/.test(file) && isTrialPage(file));
+	const trials = (readdirSync(dir, { recursive: true }) as string[]).filter((file) => /\.(?:mdx|tsui)$/.test(file) && isTrialPage(file));
 	return {
 		name: 'compiled-website:published-pages',
 		apply: 'build',

@@ -1,4 +1,4 @@
-// Two identical cards on a picture ledge, each with its file tab and class label, a tin of yellow paint from left.tsrx on the table below, and the brush resting in it.
+// Two identical cards on a picture ledge, each with its file tab and class label, a tin of yellow paint from left.tsui on the table below, and the brush resting in it.
 import { at, box, curve, ellipse, hatch, line, outline, shape, stroke, wash } from '../../conditionals2/pen.ts';
 import type { P } from '../../conditionals2/pen.ts';
 import type { Card, Face, Scopes } from './model.ts';

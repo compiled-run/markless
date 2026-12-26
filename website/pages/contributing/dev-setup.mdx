@@ -1,10 +1,10 @@
-import Collapsible from '../../components/docs/collapsible.tsrx';
-import InkCards from '../../components/docs/ink-cards.tsrx';
-import Subtitle from '../../components/docs/subtitle.tsrx';
-import PageMeta from '../../components/page-meta.tsrx';
-import SiteNavbar from '../../components/docs/navbar/site-navbar.tsrx';
-import Sidebar from '../../components/docs/sidebar.tsrx';
-import TerminalFigure from '../../components/figures/dev-setup/terminal-figure.tsrx';
+import Collapsible from '../../components/docs/collapsible.tsui';
+import InkCards from '../../components/docs/ink-cards.tsui';
+import Subtitle from '../../components/docs/subtitle.tsui';
+import PageMeta from '../../components/page-meta.tsui';
+import SiteNavbar from '../../components/docs/navbar/site-navbar.tsui';
+import Sidebar from '../../components/docs/sidebar.tsui';
+import TerminalFigure from '../../components/figures/dev-setup/terminal-figure.tsui';
 
 <SiteNavbar />
 <Sidebar />
@@ -46,7 +46,7 @@ Each script runs a part of CI on your machine, so a failure shows up before you 
 
 <InkCards label="Scripts you'll use" cards={[
 	{ icon: 'checklist', name: "CI's fast checks", line: 'Type checks, agent files, and the tests your change reaches.', command: 'pnpm ci:local --affected' },
-	{ icon: 'typecheck', name: 'Type check', line: 'TypeScript, with .tsrx files included.', command: 'pnpm run typecheck' },
+	{ icon: 'typecheck', name: 'Type check', line: 'TypeScript, with .tsui files included.', command: 'pnpm run typecheck' },
 	{ icon: 'flask', name: 'One test file', line: 'Add --project ui for the @markless/ui tests.', command: 'pnpm exec vp test <file>' },
 	{ icon: 'brush', name: 'Lint', line: 'The commit hook runs it too, and also fails on warnings.', command: 'pnpm lint' },
 	{ icon: 'book', name: 'Agent rules', line: 'Rebuilds the agent files from .ruler/.', command: 'pnpm rules' },
@@ -57,12 +57,14 @@ Skip `pnpm test`. It also runs the slow app checks and benchmarks, which CI runs
 
 <Collapsible sprite="bulb" summary="Why pnpm run typecheck and not plain tsc?">
 
-Plain `tsc` can't read `.tsrx` files. `pnpm run typecheck` runs TypeScript 7.1, which reads them through `@tsrx/content-mapper`. A `.tsrx` file that doesn't parse fails the run:
+Plain `tsc` can't read `.tsui` files. `pnpm run typecheck` can, and a `.tsui` file that doesn't parse fails the run:
 
 ```text
-packages/core/src/broken.tsrx(4,1): error TSRX771000: TSRX1001: Unclosed tag '<main>'. Expected '</main>' before end of template.
-packages/core/src/app.tsrx(4,7): error TS2322: Type 'number' is not assignable to type 'string'.
+packages/core/src/broken.tsui(4,1): error TSUI771000: TSUI1001: Unclosed tag '<main>'. Expected '</main>' before end of template.
+packages/core/src/app.tsui(4,7): error TS2322: Type 'number' is not assignable to type 'string'.
 ```
+
+It runs TypeScript 7.1 with `--runExternalCode`, which lets it start `@markless/compiler` to read `.tsui` files.
 
 </Collapsible>
 

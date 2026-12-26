@@ -29,7 +29,7 @@ export const HOME = [
 	{
 		steps: ['=== typecheck :: Typecheck', '$ pnpm typecheck'],
 		pass: ['  passed  typecheck  17s'],
-		fail: ["app.tsrx(4,7): error TS2322: Type 'number' is not", "assignable to type 'string'.", '  failed  typecheck  failed at typecheck :: Typecheck'],
+		fail: ["app.tsui(4,7): error TS2322: Type 'number' is not", "assignable to type 'string'.", '  failed  typecheck  failed at typecheck :: Typecheck'],
 	},
 	{
 		steps: ['=== website-boxes :: Run website tooling tests', '$ pnpm --dir website exec vp test run \\', '    --config vitest.tooling.config.ts'],

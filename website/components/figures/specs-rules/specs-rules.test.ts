@@ -4,7 +4,7 @@ import { COMMAND, OPENED, OUTPUTS, RAIL, SAME_PR, SOURCE, SPECS, STAMP, STEPS } 
 
 const at = (path: string) => new URL('../../../../' + path, import.meta.url);
 const read = (path: string) => readFileSync(at(path), 'utf8');
-const toy = readFileSync(new URL('./explorer-figure.tsrx', import.meta.url), 'utf8');
+const toy = readFileSync(new URL('./explorer-figure.tsui', import.meta.url), 'utf8');
 
 describe('specs and rules step-through', () => {
 	it('opens a real spec, and shows its real first lines', () => {

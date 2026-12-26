@@ -1,10 +1,10 @@
-import PageMeta from '../../components/page-meta.tsrx';
-import Subtitle from '../../components/docs/subtitle.tsrx';
-import SiteNavbar from '../../components/docs/navbar/site-navbar.tsrx';
-import Sidebar from '../../components/docs/sidebar.tsrx';
-import SourceAnatomy from '../../components/figures/payload/source-anatomy.tsrx';
-import Collapsible from '../../components/docs/collapsible.tsrx';
-import PayloadStill from '../../components/figures/payload-still/still.tsrx';
+import PageMeta from '../../components/page-meta.tsui';
+import Subtitle from '../../components/docs/subtitle.tsui';
+import SiteNavbar from '../../components/docs/navbar/site-navbar.tsui';
+import Sidebar from '../../components/docs/sidebar.tsui';
+import SourceAnatomy from '../../components/figures/payload/source-anatomy.tsui';
+import Collapsible from '../../components/docs/collapsible.tsui';
+import PayloadStill from '../../components/figures/payload-still/still.tsui';
 
 <SiteNavbar />
 <Sidebar />
@@ -15,7 +15,7 @@ import PayloadStill from '../../components/figures/payload-still/still.tsrx';
 
 <Subtitle text="A page arrives with a payload: its values, written inside it. The browser starts from them without running your components first." terms="payload" />
 
-```tsrx title="calendar.tsrx"
+```tsui title="calendar.tsui"
 import { state } from '@markless/core';
 
 export default function Calendar() @{
@@ -44,9 +44,9 @@ A Markless page shows in full before any of its code runs, so it is never blank 
 The payload carries every `state()` value as it was when the page was made. Each crate in this ship is one: press the planet with the pink ring to fly there.
 
 <Code payload resultSize={42} lines={16} steps={[{ label: 'Fly the route and drop off every crate.', shows: 'Route done' }, { label: 'Change `state(4)` to `state(6)`. The page arrives with six ducks aboard.', source: 'ducks = state(6)' }]}>
-```tsrx title="delivery.tsrx"
+```tsui title="delivery.tsui"
 import { state } from '@markless/core';
-import { Ship } from './ship.tsrx';
+import { Ship } from './ship.tsui';
 
 export default function Delivery() @{
 	let at = state('Depot');
@@ -76,7 +76,7 @@ export default function Delivery() @{
 	</section>
 }
 ```
-```tsrx title="ship.tsrx"
+```tsui title="ship.tsui"
 import {
 	computed,
 	type Children,
@@ -604,9 +604,9 @@ This is the `<body>` of the calendar in the figure above, from a production buil
 Anyone can read every value in state with View Source, even one nothing on screen shows. This dealer keeps the ball's cup in state: find it in *What the page ships*, then lift that cup.
 
 <Code payload resultSize={42} lines={16} steps={[{ label: 'Find the ball in the list below, then lift that cup.', shows: 'Hey! Again?' }, { label: 'Move `ball = hide();` from `again()` to the top of `lift()`. Now the list can’t give the ball away.', source: 'lift(cup: Cup) { ball = hide();' }]}>
-```tsrx title="shell-game.tsrx"
+```tsui title="shell-game.tsui"
 import { state } from '@markless/core';
-import { Street } from './street.tsrx';
+import { Street } from './street.tsui';
 import { hide } from './cups.ts';
 import type { Cup } from './cups.ts';
 
@@ -637,7 +637,7 @@ export default function ShellGame() @{
 	/>
 }
 ```
-```tsrx title="street.tsrx"
+```tsui title="street.tsui"
 import {
 	computed,
 } from '@markless/core';

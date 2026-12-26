@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { storageAttributeName, storageCookieAssignment } from '../../../../packages/serializer/src/storage-slot.ts';
+import { storageAttributeName, storageCookieAssignment } from '../../../../packages/serializer/src/storage/slot.ts';
 import { compileFiles } from './compile.ts';
 import { nodeSourceHost } from './node-sources.ts';
 import type { CompiledModule } from './protocol.ts';
@@ -14,7 +14,7 @@ import {
 } from './stored-values.ts';
 
 const banner = `import { storage } from '@markless/core';
-import { Settings } from './settings.tsrx';
+import { Settings } from './settings.tsui';
 
 export default function Banner() @{
 	let cookies = storage('crumb-cookies', 'ask');
@@ -45,8 +45,8 @@ describe('storedValues', () => {
 	it("reads each storage() key of the block's own files and its starting value from the compiled payload", async () => {
 		const outcome = await compileFiles(
 			[
-				{ name: 'banner.tsrx', code: banner },
-				{ name: 'settings.tsrx', code: settings },
+				{ name: 'banner.tsui', code: banner },
+				{ name: 'settings.tsui', code: settings },
 			],
 			'test',
 			nodeSourceHost(),

@@ -1,10 +1,10 @@
-import PageMeta from '../../components/page-meta.tsrx';
-import Subtitle from '../../components/docs/subtitle.tsrx';
-import Collapsible from '../../components/docs/collapsible.tsrx';
-import SiteNavbar from '../../components/docs/navbar/site-navbar.tsrx';
-import Sidebar from '../../components/docs/sidebar.tsrx';
-import PlanesAnatomy from '../../components/figures/async2/planes/planes-anatomy.tsrx';
-import CurtainAnatomy from '../../components/figures/async2/curtain/curtain-anatomy.tsrx';
+import PageMeta from '../../components/page-meta.tsui';
+import Subtitle from '../../components/docs/subtitle.tsui';
+import Collapsible from '../../components/docs/collapsible.tsui';
+import SiteNavbar from '../../components/docs/navbar/site-navbar.tsui';
+import Sidebar from '../../components/docs/sidebar.tsui';
+import PlanesAnatomy from '../../components/figures/async2/planes/planes-anatomy.tsui';
+import CurtainAnatomy from '../../components/figures/async2/curtain/curtain-anatomy.tsui';
 
 <SiteNavbar />
 <Sidebar />
@@ -15,7 +15,7 @@ import CurtainAnatomy from '../../components/figures/async2/curtain/curtain-anat
 
 <Subtitle text="Some data takes time to load. You choose what the screen shows while it waits." />
 
-```tsrx title="park.tsrx"
+```tsui title="park.tsui"
 import { computed, state } from '@markless/core';
 import { fetchStick } from './dog.ts';
 
@@ -43,7 +43,7 @@ export default function Park() @{
 Slow data never holds up the rest of the screen. Put what to show while it loads in `@pending`, and everything around it works as normal.
 
 <Code steps={[{ label: 'Walk the knight into the red door with the arrow keys, or hold the arrows under the scene.', shows: "The Dragon's Hoard" }, { label: 'Walk him back out and into the red door again: no loading this time. Then try the blue door.', shows: 'The Royal Privy' }, { label: "In rooms.ts, change the blue door's tip to `Tip: knock first.`", source: 'Tip: knock first.' }]}>
-```tsrx title="corridor.tsrx"
+```tsui title="corridor.tsui"
 import { computed, state } from '@markless/core';
 import * as rooms from './rooms.ts';
 import * as walk from './walk.ts';
@@ -552,7 +552,7 @@ Ask again, and the last answer stays on screen until the new one arrives.
 Call base twice. While you wait, the old reply has `aria-busy="true"`, and the CSS uses that to fade it.
 
 <Code steps={[{ label: 'Hold to talk, then let go. Your message shows at once, and base’s last answer stays, crackling, until the new one comes through.', shows: 'Copy. Ask nicely. Over.' }, { label: 'In `base.ts`, change `500` to `100`. Base answers sooner, so the crackle is shorter.', source: 'sent * 100' }]}>
-```tsrx title="walkie.tsrx"
+```tsui title="walkie.tsui"
 import { computed, state } from '@markless/core';
 import { answer, say } from './base.ts';
 
@@ -835,7 +835,7 @@ Press the planes to throw both. Plane 1 is thrown first and arrives last, so the
 
 To stop the older request as well, pass `signal` to `fetch`. It is the browser's [`AbortSignal`](https://developer.mozilla.org/docs/Web/API/AbortSignal), and Markless cancels it when a newer request starts:
 
-```tsrx
+```tsui
 const forecast = computed(async ({ signal }) => {
 	const response = await fetch(
 		`/api/forecast?city=${city}`,
@@ -850,7 +850,7 @@ const forecast = computed(async ({ signal }) => {
 When loading fails, the reader sees what you put in `@catch` and keeps the last answer. Call **`reset`** to try again.
 
 <Code steps={[{ label: 'Steer the claw over the toast and press Drop.', shows: 'It slipped!' }, { label: 'Press Insert coin until the toast is yours. The duck stays in the chute until then.', shows: 'Toast' }, { label: 'In machine.ts, change `goes % 3` to `goes % 2`: the claw holds on every other go.', source: 'goes % 2' }]}>
-```tsrx title="claw.tsrx"
+```tsui title="claw.tsui"
 import { computed, state } from '@markless/core';
 import * as machine from './machine.ts';
 import * as steer from './steer.ts';
@@ -1556,7 +1556,7 @@ export function key(
 
 No. Say the weather loads in one second and the news in three. Give each its own `@try`:
 
-```tsrx
+```tsui
 @try {
 	<p>{weather}</p>
 } @pending {
@@ -1596,7 +1596,7 @@ return <p>Rex brought back {stick}</p>;
 
 Here:
 
-```tsrx title="Markless"
+```tsui title="Markless"
 const stick = computed(async () =>
 	fetchStick(throws));
 

@@ -6,7 +6,7 @@ import corePackage from '../../../../packages/core/package.json' with { type: 'j
 import {
 	PROTOCOL_SHARED_INSTANCES_PROPERTY,
 	type ProtocolSharedInstances,
-} from '../../../../packages/serializer/src/protocol-shared-instances.ts';
+} from '../../../../packages/serializer/src/protocol/shared-instances.ts';
 import { exportTarget, packageFile } from './package-exports.ts';
 import { runtimePackages } from './source-packages.ts';
 

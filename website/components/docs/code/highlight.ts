@@ -10,8 +10,8 @@ import { createJavaScriptRegexEngine } from 'shiki/engine/javascript';
 import css from 'shiki/langs/css.mjs';
 import githubLight from 'shiki/themes/github-light.mjs';
 // Kept beside github-light: it brings github-dark, and the two themes gzip well only when adjacent in the chunk.
-import { DARK_THEME, LIGHT_THEME, foldRuns, siteDarkTheme, useSiteSurface } from '../../../tooling/shiki-surface.ts';
-import tsrxGrammar from '../../../tooling/tsrx.tmLanguage.json';
+import { DARK_THEME, LIGHT_THEME, NO_TIME_LIMIT, foldRuns, siteDarkTheme, useSiteSurface } from '../../../tooling/shiki-surface.ts';
+import tsuiGrammar from '../../../tooling/tsui.tmLanguage.json';
 import { languageOf } from './languages.ts';
 
 type ShikiInternal = Awaited<ReturnType<typeof createShikiInternal>>;
@@ -41,6 +41,7 @@ function fromInternal(internal: ShikiInternal): Highlighter {
 				tokens = codeToTokens(internal, code, {
 					lang: languageOf(file),
 					themes: { light: LIGHT_THEME, dark: DARK_THEME },
+					...NO_TIME_LIMIT,
 					defaultColor: 'light',
 				}).tokens;
 			} catch {
@@ -71,10 +72,10 @@ export async function loadHighlighter(files: readonly string[]): Promise<Highlig
 		langs: [
 			css,
 			{
-				...(tsrxGrammar as unknown as LanguageRegistration),
-				// The tsrx grammar includes no grammar but source.css.
+				...(tsuiGrammar as unknown as LanguageRegistration),
+				// The tsui grammar includes no grammar but source.css.
 				embeddedLangs: ['css'],
-				name: 'tsrx',
+				name: 'tsui',
 			},
 		],
 		engine: createJavaScriptRegexEngine({ forgiving: true }),

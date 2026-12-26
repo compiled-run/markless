@@ -1,0 +1,103 @@
+{
+	"event": "start-reading-tsui-doorway-arrive",
+	"range": [
+		150,
+		600
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "The round door opens: a real wooden door unlatched and swung open, about 400 ms, as the next guest fills the doorway",
+			"vary": {
+				"pitch": 0.8,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/607911.mp3@25+420",
+						"freesound/607911.mp3@25+420",
+						"freesound/607911.mp3@25+420"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 80
+						}
+					],
+					"env": {
+						"points": [
+							[
+								0,
+								0
+							],
+							[
+								5,
+								1
+							],
+							[
+								300,
+								0.7
+							],
+							[
+								420,
+								0
+							]
+						]
+					}
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 40
+			}
+		},
+		{
+			"take": "b",
+			"says": "A door handle turned: a real handle opening with a short creak, about 500 ms",
+			"vary": {
+				"pitch": 0.6,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/547024.mp3@40+520",
+						"freesound/547024.mp3@40+520",
+						"freesound/547024.mp3@40+520"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 100
+						}
+					],
+					"env": {
+						"points": [
+							[
+								0,
+								0
+							],
+							[
+								5,
+								1
+							],
+							[
+								400,
+								0.7
+							],
+							[
+								520,
+								0
+							]
+						]
+					}
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 40
+			}
+		}
+	]
+}

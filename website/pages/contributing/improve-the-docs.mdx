@@ -1,12 +1,12 @@
-import Subtitle from '../../components/docs/subtitle.tsrx';
-import InkCards from '../../components/docs/ink-cards.tsrx';
-import SubtitlesNotes from '../../components/figures/docs-guide/subtitles-notes.tsrx';
-import DocsExplorerFigure from '../../components/figures/docs-guide/explorer-figure.tsrx';
-import PuzzleFigure from '../../components/figures/improve-the-docs-puzzle/puzzle.tsrx';
-import PageMeta from '../../components/page-meta.tsrx';
-import SiteNavbar from '../../components/docs/navbar/site-navbar.tsrx';
-import Sidebar from '../../components/docs/sidebar.tsrx';
-import Collapsible from '../../components/docs/collapsible.tsrx';
+import Subtitle from '../../components/docs/subtitle.tsui';
+import InkCards from '../../components/docs/ink-cards.tsui';
+import SubtitlesNotes from '../../components/figures/docs-guide/subtitles-notes.tsui';
+import DocsExplorerFigure from '../../components/figures/docs-guide/explorer-figure.tsui';
+import PuzzleFigure from '../../components/figures/improve-the-docs-puzzle/puzzle.tsui';
+import PageMeta from '../../components/page-meta.tsui';
+import SiteNavbar from '../../components/docs/navbar/site-navbar.tsui';
+import Sidebar from '../../components/docs/sidebar.tsui';
+import Collapsible from '../../components/docs/collapsible.tsui';
 
 <SiteNavbar />
 <Sidebar />
@@ -42,7 +42,7 @@ A new page also needs an entry in `website/nav.ts`, so it shows in the sidebar.
 
 ## Every page has the same shape
 
-A reader who has learned one page knows where to look on the next. Open `website/pages/start/reading-tsrx.mdx` beside your page and match its shape:
+A reader who has learned one page knows where to look on the next. Open `website/pages/start/reading-tsui.mdx` beside your page and match its shape:
 
 - a plain title, then a subtitle that says what the thing does
 - a small, real example first, with its parts in **bold**
@@ -52,10 +52,10 @@ A reader who has learned one page knows where to look on the next. Open `website
 
 Readers open the docs to see an idea work, so each one gets a toy with one line that teaches. Tap to run, swipe up or press ↑ to jump a gap, and swipe down or press ↓ to duck a washing line.
 
-<Code bleed resultSize={40} lines={12} entry="roof-run.tsrx" steps={[{ label: 'Run 100 m. Jump the gaps, duck the washing lines.', shows: '100 m' }, { label: 'Make it faster: in style.css, change `--beat: 0.5s` to `0.35s`.', source: '--beat: 0.35s' }, { label: 'Try breaking it: delete `state<Move>(` and its `)`, so `move` is a plain variable.', fails: 'MARKLESS_HANDLER_READS_RENDER_LOCAL' }]}>
-```tsrx title="roof-run.tsrx"
+<Code bleed resultSize={40} lines={12} entry="roof-run.tsui" steps={[{ label: 'Run 100 m. Jump the gaps, duck the washing lines.', shows: '100 m' }, { label: 'Make it faster: in style.css, change `--beat: 0.5s` to `0.35s`.', source: '--beat: 0.35s' }, { label: 'Try breaking it: delete `state<Move>(` and its `)`, so `move` is a plain variable.', fails: 'MARKLESS_HANDLER_READS_RENDER_LOCAL' }]}>
+```tsui title="roof-run.tsui"
 import { state } from '@markless/core';
-import { Rooftops } from './rooftops.tsrx';
+import { Rooftops } from './rooftops.tsui';
 import {
 	after, check, crashed, pressed,
 	type Move,
@@ -90,7 +90,7 @@ export default function RoofRun() @{
 	</section>
 }
 ```
-```tsrx title="rooftops.tsrx"
+```tsui title="rooftops.tsui"
 import {
 	near, say, tileAt, type Move,
 } from './run.ts';

@@ -4,7 +4,7 @@ import type { File, Scopes } from '../two-files/model.ts';
 export type { File, Scopes };
 export type Pick = File | 'none';
 
-export const FILES: Record<File, string> = { profile: 'profile.tsrx', product: 'product.tsrx' };
+export const FILES: Record<File, string> = { profile: 'profile.tsui', product: 'product.tsui' };
 /** The line of each file the .card rule starts on. */
 export const LINE = 4;
 /** The colour each file's .card rule gives its card. */

@@ -1,11 +1,11 @@
-import PageMeta from '../../components/page-meta.tsrx';
-import SiteNavbar from '../../components/docs/navbar/site-navbar.tsrx';
-import Sidebar from '../../components/docs/sidebar.tsrx';
-import Subtitle from '../../components/docs/subtitle.tsrx';
-import Collapsible from '../../components/docs/collapsible.tsrx';
-import TwoAppsFold from '../../components/demos/build/two-apps-fold.tsrx';
-import Pending from '../../components/docs/pending.tsrx';
-import WhatGoesIn from '../../components/figures/shared-what-goes-in/what-goes-in.tsrx';
+import PageMeta from '../../components/page-meta.tsui';
+import SiteNavbar from '../../components/docs/navbar/site-navbar.tsui';
+import Sidebar from '../../components/docs/sidebar.tsui';
+import Subtitle from '../../components/docs/subtitle.tsui';
+import Collapsible from '../../components/docs/collapsible.tsui';
+import TwoAppsFold from '../../components/demos/build/two-apps-fold.tsui';
+import Pending from '../../components/docs/pending.tsui';
+import WhatGoesIn from '../../components/figures/shared-what-goes-in/what-goes-in.tsui';
 
 <SiteNavbar />
 <Sidebar />
@@ -16,7 +16,7 @@ import WhatGoesIn from '../../components/figures/shared-what-goes-in/what-goes-i
 
 <Subtitle text="When several components need the same state, shared state lets them all use it, with no props in between." terms="shared" />
 
-```tsrx title="score.tsrx"
+```tsui title="score.tsui"
 import { shared, state } from '@markless/core';
 
 export const score = shared(() => {
@@ -39,8 +39,8 @@ function Scoreboard() @{
 
 Change it in one place, and everything that reads it follows.
 
-<Code bleed resultSize={40} lines={13} entry="camp.tsrx" steps={[{ label: 'Drag the sun down into the sea, then tap the campfire.', shows: 'Eek!' }, { label: 'In isle.tsrx, change `night: false` to `night: true`.', source: 'night: true' }]}>
-```tsrx title="isle.tsrx"
+<Code bleed resultSize={40} lines={13} entry="camp.tsui" steps={[{ label: 'Drag the sun down into the sea, then tap the campfire.', shows: 'Eek!' }, { label: 'In isle.tsui, change `night: false` to `night: true`.', source: 'night: true' }]}>
+```tsui title="isle.tsui"
 import {
 	shared, state,
 } from '@markless/core';
@@ -55,12 +55,12 @@ export const isle = shared(() => {
 	return world;
 });
 ```
-```tsrx title="camp.tsrx"
+```tsui title="camp.tsui"
 import {
 	computed, state,
 } from '@markless/core';
-import { isle } from './isle.tsrx';
-import { Fire, Sea, Sky } from './bay.tsrx';
+import { isle } from './isle.tsui';
+import { Fire, Sea, Sky } from './bay.tsui';
 import {
 	folk, grab, hold, nameOf, next,
 	tapped, toss,
@@ -207,9 +207,9 @@ function Islander({ name, mode }: {
 	</div>
 }
 ```
-```tsrx title="bay.tsrx"
+```tsui title="bay.tsui"
 import { state } from '@markless/core';
-import { isle } from './isle.tsrx';
+import { isle } from './isle.tsui';
 
 // Drag the sun into the sea, or tap it.
 export function Sky() @{
@@ -821,8 +821,8 @@ Put the debug settings in shared state, and every part of the game reads the sam
 
 Move a slider in the debug panel, or drag the house to turn the camera.
 
-<Code bleed resultSize={33} lines={18} entry="scene.tsrx" steps={[{ label: 'Drag Sun to 90°.', shows: 'Sun 90°' }, { label: 'In settings.tsrx, change `camera: 30` to `camera: 200`.', source: 'camera: 200' }]}>
-```tsrx title="settings.tsrx"
+<Code bleed resultSize={33} lines={18} entry="scene.tsui" steps={[{ label: 'Drag Sun to 90°.', shows: 'Sun 90°' }, { label: 'In settings.tsui, change `camera: 30` to `camera: 200`.', source: 'camera: 200' }]}>
+```tsui title="settings.tsui"
 import { shared, state } from '@markless/core';
 
 export const debug = shared(() => {
@@ -841,9 +841,9 @@ export function Stats() @{
 	</p>
 }
 ```
-```tsrx title="scene.tsrx"
-import { Stats, debug } from './settings.tsrx';
-import { Panel } from './panel.tsrx';
+```tsui title="scene.tsui"
+import { Stats, debug } from './settings.tsui';
+import { Panel } from './panel.tsui';
 
 const faces = [
 	'front', 'back', 'left', 'right',
@@ -883,8 +883,8 @@ export default function Viewport() @{
 	</section>
 }
 ```
-```tsrx title="panel.tsrx"
-import { debug } from './settings.tsrx';
+```tsui title="panel.tsui"
+import { debug } from './settings.tsui';
 
 export function Panel() @{
 	<div class="panel">
@@ -1250,8 +1250,8 @@ Return functions from `shared()` along with the values. Every component then cha
 
 Pick a part of the sword, then a texture.
 
-<Code resultSize={36} lines={20} entry="forge-room.tsrx" steps={[{ label: 'Give the blade a texture, then press Surprise me.', shows: 'Uncommon' }, { label: "In wear(), change `texture` to `'crystal'` in the `set` line. Now every control gives crystal.", source: "set(part, 'crystal')" }]}>
-```tsrx title="forge.tsrx"
+<Code resultSize={36} lines={20} entry="forge-room.tsui" steps={[{ label: 'Give the blade a texture, then press Surprise me.', shows: 'Uncommon' }, { label: "In wear(), change `texture` to `'crystal'` in the `set` line. Now every control gives crystal.", source: "set(part, 'crystal')" }]}>
+```tsui title="forge.tsui"
 import {
 	computed, shared, state,
 } from '@markless/core';
@@ -1284,9 +1284,9 @@ export const forge = shared(() => {
 	};
 });
 ```
-```tsrx title="forge-room.tsrx"
+```tsui title="forge-room.tsui"
 import { state } from '@markless/core';
-import { forge } from './forge.tsrx';
+import { forge } from './forge.tsui';
 import { parts, textures } from './textures.ts';
 
 function pick(list: string[]) {
@@ -1699,7 +1699,7 @@ Only a reload resets it.
 Take the music to the party: press play, then follow the signs.
 
 <Code bleed resultSize={44} address="/street" steps={[{ label: 'Press play, then press the signs to carry the music to the party.', shows: 'Party on!' }, { label: 'Press the reload button above the result. The tape rewinds and the party goes quiet.', shows: 'No music...' }]}>
-```tsrx title="tape.tsrx"
+```tsui title="tape.tsui"
 import {
 	shared,
 	state,
@@ -1714,11 +1714,11 @@ export const tape = shared(() => {
 	return deck;
 });
 ```
-```tsrx title="pages/[place].tsrx"
+```tsui title="pages/[place].tsui"
 import { computed, state } from '@markless/core';
 import { navigate } from '@markless/router';
-import { Boombox } from '../boombox.tsrx';
-import { tape } from '../tape.tsrx';
+import { Boombox } from '../boombox.tsui';
+import { tape } from '../tape.tsui';
 
 const route = ['street', 'park', 'party'];
 
@@ -1805,8 +1805,8 @@ export default function Place({
 	</div>
 }
 ```
-```tsrx title="boombox.tsrx"
-import { tape } from './tape.tsrx';
+```tsui title="boombox.tsui"
+import { tape } from './tape.tsui';
 
 const pushed = (event: Event) =>
 	!(event instanceof KeyboardEvent) ||
@@ -2093,8 +2093,8 @@ No. Pick by who needs the value:
 
 Shared state is one value for the whole app, so every day below changes together. Pass **`{ scope: 'subtree' }`** as the second argument to `shared()` and each day keeps its own.
 
-<Code resultSize={50} lines={14} entry="year.tsrx" steps={[{ label: "Press any day. Every day bruises at once.", rewrites: 30 }, { label: "In toe.tsrx, add `{ scope: 'subtree' },` on a new line under line 11. Now press a day. Only that day bruises.", source: "scope: 'subtree'", apply: "{ scope: 'subtree' },", applyIn: 'toe.tsrx', applyUnder: 11 }]}>
-```tsrx title="toe.tsrx"
+<Code resultSize={50} lines={14} entry="year.tsui" steps={[{ label: "Press any day. Every day bruises at once.", rewrites: 30 }, { label: "In toe.tsui, add `{ scope: 'subtree' },` on a new line under line 11. Now press a day. Only that day bruises.", source: "scope: 'subtree'", apply: "{ scope: 'subtree' },", applyIn: 'toe.tsui', applyUnder: 11 }]}>
+```tsui title="toe.tsui"
 import {
 	shared, state,
 } from '@markless/core';
@@ -2108,9 +2108,9 @@ export const toe = shared(
 	},
 );
 ```
-```tsrx title="year.tsrx"
+```tsui title="year.tsui"
 import { element } from '@markless/core';
-import { toe } from './toe.tsrx';
+import { toe } from './toe.tsui';
 import {
 	blame, days, hop, months,
 } from './days.ts';
@@ -2522,7 +2522,7 @@ Two apps on one page, such as a camera and a photo album from another team, can 
 
 Put the shared state in a package both apps install:
 
-```tsrx title="roll.tsrx"
+```tsui title="roll.tsui"
 import { shared, state } from '@markless/core';
 
 export const roll = shared(() => {
@@ -2574,8 +2574,8 @@ function Header() {
 
 In Markless you import the shared state and use it:
 
-```tsrx title="Markless"
-import { account } from './account.tsrx';
+```tsui title="Markless"
+import { account } from './account.tsui';
 
 function Header() @{
 	<p>{account.name}</p>

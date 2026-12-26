@@ -64,8 +64,8 @@ export default box(
 			await block.getByRole('tab', { name: 'rooms.ts', exact: true }).click();
 			const rooms = block.getByRole('textbox', { name: /^rooms\.ts,/ });
 			await rooms.fill((await rooms.inputValue()) + SLOW_SOURCE);
-			await block.getByRole('tab', { name: 'corridor.tsrx', exact: true }).click();
-			await block.getByRole('textbox', { name: /^corridor\.tsrx,/ }).fill(REVIEWS);
+			await block.getByRole('tab', { name: 'corridor.tsui', exact: true }).click();
+			await block.getByRole('textbox', { name: /^corridor\.tsui,/ }).fill(REVIEWS);
 			await expect(result.locator('body')).toContainText('Lovely and lemony', { timeout: 30_000 });
 
 			for (const wait of [300, 400, 500]) {

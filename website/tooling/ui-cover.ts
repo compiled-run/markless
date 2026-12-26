@@ -36,9 +36,9 @@ export function coverUnfinishedPage(source: string, file: string, deployed: bool
 function sign(depth: number, tag: string): string {
 	const root = '../'.repeat(depth);
 	return [
-		`import SiteNavbar from '${root}components/docs/navbar/site-navbar.tsrx';`,
-		`import Sidebar from '${root}components/docs/sidebar.tsrx';`,
-		`import UiWip from '${root}components/docs/ui-wip.tsrx';`,
+		`import SiteNavbar from '${root}components/docs/navbar/site-navbar.tsui';`,
+		`import Sidebar from '${root}components/docs/sidebar.tsui';`,
+		`import UiWip from '${root}components/docs/ui-wip.tsui';`,
 		'',
 		'<SiteNavbar />',
 		'<Sidebar />',

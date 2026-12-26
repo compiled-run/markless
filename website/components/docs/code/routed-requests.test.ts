@@ -5,7 +5,7 @@ import { answerRequest, createCookieJar, keepResponseCookies, requestFiles, resp
 type Handler = (http: MiddlewareHttpContext & { readonly params?: Record<string, string> }) => unknown;
 const site = 'https://example.test';
 
-function block(handlers: Record<string, Handler>, pages: readonly string[] = ['pages/index.tsrx', 'pages/signin.tsrx', 'pages/404.tsrx']) {
+function block(handlers: Record<string, Handler>, pages: readonly string[] = ['pages/index.tsui', 'pages/signin.tsui', 'pages/404.tsui']) {
 	const files = requestFiles([...pages, ...Object.keys(handlers)]);
 	const loaded: string[] = [];
 	const load: LoadFile = async (file) => {
@@ -37,7 +37,7 @@ describe('a routed block with middleware/ files', () => {
 		const shown = await visit(files, load, at('/?x=1'), createCookieJar());
 		expect(shown.kind).toBe('page');
 		if (shown.kind !== 'page') return;
-		expect(shown.file).toBe('pages/index.tsrx');
+		expect(shown.file).toBe('pages/index.tsui');
 		expect(shown.http.locals).toEqual({ order: ['10-ten', '9-nine', 'a-first', 'b-gate', 'sub/c-nested'] });
 		expect(shown.http.url.href).toBe(`${site}/?x=1`);
 		expect(shown.http.request.url).toBe(`${site}/?x=1`);
@@ -46,7 +46,7 @@ describe('a routed block with middleware/ files', () => {
 	it('runs before the 404 page too, which gets status 404', async () => {
 		const { files, load } = block({ 'middleware/user.ts': (http) => void ((http.locals as { seen?: string }).seen = http.url.pathname) });
 		const shown = await visit(files, load, at('/nowhere'), createCookieJar());
-		expect(shown).toMatchObject({ kind: 'page', file: 'pages/404.tsrx', status: 404, http: { locals: { seen: '/nowhere' } } });
+		expect(shown).toMatchObject({ kind: 'page', file: 'pages/404.tsui', status: 404, http: { locals: { seen: '/nowhere' } } });
 	});
 
 	it('stops at the first Response: no later file and no page runs, and a redirect is followed with the cookies it set', async () => {
@@ -62,12 +62,12 @@ describe('a routed block with middleware/ files', () => {
 		});
 		const jar = createCookieJar();
 		const shown = await visit(files, load, at('/'), jar);
-		expect(shown).toMatchObject({ kind: 'page', file: 'pages/signin.tsrx', http: { locals: { user: 'tried=1' } } });
+		expect(shown).toMatchObject({ kind: 'page', file: 'pages/signin.tsui', http: { locals: { user: 'tried=1' } } });
 		expect(shown.url.pathname).toBe('/signin');
 		expect(loaded.slice(0, 2)).toEqual(['middleware/a-gate.ts', 'middleware/a-gate.ts']);
 		jar.store(['user=ada']);
 		const inside = await visit(files, load, at('/'), jar);
-		expect(inside).toMatchObject({ kind: 'page', file: 'pages/index.tsrx', http: { locals: { user: 'tried=1; user=ada' } } });
+		expect(inside).toMatchObject({ kind: 'page', file: 'pages/index.tsui', http: { locals: { user: 'tried=1; user=ada' } } });
 	});
 
 	it('shows any other answer middleware returns, with the headers an earlier file wrote, and a plain value as JSON', async () => {
@@ -125,7 +125,7 @@ describe('a routed block with middleware/ files', () => {
 	});
 
 	it('answers 500 when a middleware file has no default function', async () => {
-		const files = requestFiles(['pages/index.tsrx', 'middleware/empty.ts']);
+		const files = requestFiles(['pages/index.tsui', 'middleware/empty.ts']);
 		const shown = await visit(files, async () => ({}), at('/'), createCookieJar());
 		expect(shown.kind === 'answer' && (await responseText(shown.response))).toMatch(/middleware\/empty\.ts must default export a function/);
 	});

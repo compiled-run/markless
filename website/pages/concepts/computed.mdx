@@ -1,9 +1,9 @@
-import PageMeta from '../../components/page-meta.tsrx';
-import Subtitle from '../../components/docs/subtitle.tsrx';
-import Collapsible from '../../components/docs/collapsible.tsrx';
-import LevelAnatomy from '../../components/figures/computed/level/level-anatomy.tsrx';
-import SiteNavbar from '../../components/docs/navbar/site-navbar.tsrx';
-import Sidebar from '../../components/docs/sidebar.tsrx';
+import PageMeta from '../../components/page-meta.tsui';
+import Subtitle from '../../components/docs/subtitle.tsui';
+import Collapsible from '../../components/docs/collapsible.tsui';
+import LevelAnatomy from '../../components/figures/computed/level/level-anatomy.tsui';
+import SiteNavbar from '../../components/docs/navbar/site-navbar.tsui';
+import Sidebar from '../../components/docs/sidebar.tsui';
 
 <SiteNavbar />
 <Sidebar />
@@ -14,7 +14,7 @@ import Sidebar from '../../components/docs/sidebar.tsrx';
 
 <Subtitle text="A computed value is one Markless calculates for you from your state, like a total or a price per person. When the state changes, it is calculated again." terms="computed values" />
 
-```tsrx title="bill.tsrx"
+```tsui title="bill.tsui"
 import { computed, state } from '@markless/core';
 
 export default function Bill() @{
@@ -45,7 +45,7 @@ The bubble is calculated from the tilt, so it is always right. Try pushing it to
 Everything on the screen that shows a computed value changes with it.
 
 <Code steps={[{ label: 'Press 2 kg four times. Mochi goes up.', shows: '8 kg' }, { label: 'Add a 5 kg button: copy the 2 kg button and change both 2s to 5.', source: 'weights.push(5)' }, { label: 'On line 6, change `sum + kg` to `sum + kg * 2`. Every weight now counts double.', source: 'kg * 2' }]}>
-```tsrx title="cat-scale.tsrx"
+```tsui title="cat-scale.tsui"
 import { computed, state } from '@markless/core';
 
 export default function CatScale() @{
@@ -205,7 +205,7 @@ export default function CatScale() @{
 A computed value can be used to calculate another one, and that one stays up to date too.
 
 <Code steps={[{ label: 'Press Add a log until the marshmallow catches fire.', shows: 'Marshmallow: burnt' }, { label: 'On line 8, change `750` to `950`. It stays golden for one more log.', source: 'heat < 950' }]}>
-```tsrx title="campfire.tsrx"
+```tsui title="campfire.tsui"
 import { computed, state } from '@markless/core';
 
 export default function Campfire() @{
@@ -386,7 +386,7 @@ export default function Campfire() @{
 Each swing is stored. The best score isn't: it is calculated from the swings, so there is no second number to keep in step.
 
 <Code steps={[{ label: 'Hold the mallet and let go, three times. The flag stays at your best.', shows: 'Swings: 3' }, { label: 'Show the best in words too: on line 28, add `, best {best}` after the count.', source: 'best {best}' }]}>
-```tsrx title="striker.tsrx"
+```tsui title="striker.tsui"
 import { computed, state } from '@markless/core';
 import { Press, slam, wind } from './swing.ts';
 
@@ -719,7 +719,7 @@ export function slam(event: Press) {
 
 **A list.** The songs that match a search:
 
-```tsrx
+```tsui
 const shown = computed(() =>
 	songs.filter((song) => song.title.includes(query)),
 );
@@ -729,7 +729,7 @@ const shown = computed(() =>
 
 <p id="weather-example" style="scroll-margin-block-start: max(16vh, var(--navbar-clear) + var(--space-s))"><strong>An answer you wait for.</strong> Today's weather, fetched from a server:</p>
 
-```tsrx
+```tsui
 type Weather = { city: string; degrees: number };
 
 const weather = computed(async () => {

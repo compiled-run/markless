@@ -7,7 +7,7 @@ import { compactArt } from '../ink/compact-path.ts';
 const boardArt = drawing();
 
 const page = readFileSync(new URL('../../../pages/how-it-works/resuming.mdx', import.meta.url), 'utf8');
-const piece = readFileSync(new URL('./resume-anatomy.tsrx', import.meta.url), 'utf8');
+const piece = readFileSync(new URL('./resume-anatomy.tsui', import.meta.url), 'utf8');
 const sorted = (squares: string[]) => [...squares].sort();
 
 describe('the move generator', () => {
@@ -84,7 +84,7 @@ describe('the chess toy', () => {
 	});
 
 	it('sits on the Resuming page under its heading', () => {
-		expect(page).toContain("import ResumeAnatomy from '../../components/figures/resuming/resume-anatomy.tsrx';");
+		expect(page).toContain("import ResumeAnatomy from '../../components/figures/resuming/resume-anatomy.tsui';");
 		expect(page.indexOf('## Opening a page runs none of your code')).toBeLessThan(page.indexOf('<ResumeAnatomy />'));
 	});
 });

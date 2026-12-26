@@ -3,15 +3,15 @@ import { coverUiPage, coverUnfinishedPage } from './ui-cover.ts';
 import { fillPageProps } from './page-props.ts';
 
 const page = (path: string) => `/site/website/pages${path}`;
-const source = "import Callout from '../../components/docs/callout.tsrx';\n\n# select\n\n## Keyboard\n\nText.\n";
+const source = "import Callout from '../../components/docs/callout.tsui';\n\n# select\n\n## Keyboard\n\nText.\n";
 
 describe('coverUiPage', () => {
 	it('swaps a UI page for the sign, with the navbar and sidebar the UI pages use', () => {
 		const covered = coverUiPage(source, page('/ui/select.mdx'), true);
 		expect(covered).not.toContain('Keyboard');
-		expect(covered).toContain("import SiteNavbar from '../../components/docs/navbar/site-navbar.tsrx';");
-		expect(covered).toContain("import Sidebar from '../../components/docs/sidebar.tsrx';");
-		expect(covered).toContain("import UiWip from '../../components/docs/ui-wip.tsrx';");
+		expect(covered).toContain("import SiteNavbar from '../../components/docs/navbar/site-navbar.tsui';");
+		expect(covered).toContain("import Sidebar from '../../components/docs/sidebar.tsui';");
+		expect(covered).toContain("import UiWip from '../../components/docs/ui-wip.tsui';");
 		expect(covered).toContain('\n# Work in progress\n\n<UiWip />\n');
 		expect(covered.match(/^#/gm)).toHaveLength(1);
 	});
@@ -30,7 +30,7 @@ describe('coverUiPage', () => {
 		expect(coverUiPage(source, page('/concepts/state.mdx'), true)).toBe(source);
 		expect(coverUiPage(source, page('/router/pages.mdx'), true)).toBe(source);
 		expect(coverUiPage(source, page('/ui-notes.mdx'), true)).toBe(source);
-		expect(coverUiPage(source, '/site/website/components/demos/ui/select/basic.tsrx', true)).toBe(source);
+		expect(coverUiPage(source, '/site/website/components/demos/ui/select/basic.tsui', true)).toBe(source);
 	});
 
 	it('leaves every page as written when the flag is off', () => {
@@ -46,8 +46,8 @@ describe('coverUnfinishedPage', () => {
 			expect(covered).not.toContain('Keyboard');
 			expect(covered).toContain('\n# Work in progress\n\n<UiWip docs />\n');
 		}
-		expect(coverUnfinishedPage(source, page('/tooling/testing.mdx'), true)).toContain("from '../../components/docs/ui-wip.tsrx';");
-		expect(coverUnfinishedPage(source, page('/mascot.mdx'), true)).toContain("from '../components/docs/ui-wip.tsrx';");
+		expect(coverUnfinishedPage(source, page('/tooling/testing.mdx'), true)).toContain("from '../../components/docs/ui-wip.tsui';");
+		expect(coverUnfinishedPage(source, page('/mascot.mdx'), true)).toContain("from '../components/docs/ui-wip.tsui';");
 	});
 
 	it('leaves the pages before Deploying, and History, alone', () => {

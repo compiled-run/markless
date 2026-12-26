@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { codePane, type CodeLine } from '../../../tooling/code-blocks.ts';
 import { loadHighlighter } from './highlight.ts';
 
@@ -52,10 +52,10 @@ function runsOf(markup: string): { text: string; style?: string }[] {
 
 // A cold shiki start takes 2 to 3.3 s on an M-series Mac and passed 5 s on CI's runner.
 describe('browser highlighter', { timeout: 20_000 }, () => {
-	it('paints each line of a .tsrx file as the build does, and returns one entry per line', async () => {
-		const highlighter = await loadHighlighter(['counter.tsrx']);
-		const pane = await codePane({ name: 'counter.tsrx', code: counter });
-		const lines = highlighter.lines(pane.code, 'counter.tsrx');
+	it('paints each line of a .tsui file as the build does, and returns one entry per line', async () => {
+		const highlighter = await loadHighlighter(['counter.tsui']);
+		const pane = await codePane({ name: 'counter.tsui', code: counter });
+		const lines = highlighter.lines(pane.code, 'counter.tsui');
 		expect(lines).toHaveLength(pane.code.split('\n').length);
 		expect(lines.map((line) => painted(runsOf(line)))).toEqual(
 			pane.lines.map((line) => painted(paneRuns(line))),
@@ -74,5 +74,18 @@ describe('browser highlighter', { timeout: 20_000 }, () => {
 		expect(highlighter.lines(pane.code, 'pair.ts').map((line) => painted(runsOf(line)))).toEqual(
 			pane.lines.map((line) => painted(paneRuns(line))),
 		);
+	});
+
+	it('paints the same colours when the machine is slow', async () => {
+		const code = 'export type Pair = [number, string];';
+		const highlighter = await loadHighlighter(['pair.ts']);
+		const quick = [highlighter.lines(code, 'pair.ts'), (await codePane({ name: 'pair.ts', code })).lines];
+		let now = Date.now();
+		const clock = vi.spyOn(Date, 'now').mockImplementation(() => (now += 600));
+		try {
+			expect([highlighter.lines(code, 'pair.ts'), (await codePane({ name: 'pair.ts', code })).lines]).toEqual(quick);
+		} finally {
+			clock.mockRestore();
+		}
 	});
 });

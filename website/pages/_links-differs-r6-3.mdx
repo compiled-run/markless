@@ -1,13 +1,13 @@
-import TrialSound from '../components/figures/elements2/trial-sound.tsrx';
+import TrialSound from '../components/figures/elements2/trial-sound.tsui';
 
 <TrialSound />
 
 Lather his face with the brush, then pick a haircut from the wall.
 
-<Code bleed resultSize={50} lines={11} entry="cut.tsrx" steps={[{ label: 'Drag the brush across his face, then press the Mohawk card.', shows: 'mohawk cut' }, { label: 'In cut.tsrx, change `<Customer />` to `<Customer cut={params.cut} />`, then pick another cut.', source: 'Customer cut={params.cut}' }]}>
-```tsrx title="cut.tsrx"
+<Code bleed resultSize={50} lines={11} entry="cut.tsui" steps={[{ label: 'Drag the brush across his face, then press the Mohawk card.', shows: 'mohawk cut' }, { label: 'In cut.tsui, change `<Customer />` to `<Customer cut={params.cut} />`, then pick another cut.', source: 'Customer cut={params.cut}' }]}>
+```tsui title="cut.tsui"
 import { state } from '@markless/core';
-import Customer from './customer.tsrx';
+import Customer from './customer.tsui';
 
 // The page at /cut/[cut].
 function Cut({
@@ -40,7 +40,7 @@ export default function Barber() @{
 	</div>
 }
 ```
-```tsrx title="customer.tsrx"
+```tsui title="customer.tsui"
 import { computed, state } from '@markless/core';
 import { dab, hand, mood, mug } from './brush.ts';
 import type { Dab } from './brush.ts';

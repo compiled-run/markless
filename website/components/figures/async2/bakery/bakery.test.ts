@@ -5,7 +5,7 @@ import { drawing } from './bakery.ts';
 
 const art = drawing();
 const page = readFileSync(new URL('../../../../pages/_async-first-1.mdx', import.meta.url), 'utf8');
-const piece = readFileSync(new URL('./bakery-anatomy.tsrx', import.meta.url), 'utf8');
+const piece = readFileSync(new URL('./bakery-anatomy.tsui', import.meta.url), 'utf8');
 
 describe('a cake that comes baked from the bakery, and the next ones baked in your oven from the same card', () => {
 	it('starts with the first cake already on the table and says what each press did', () => {
@@ -49,7 +49,7 @@ describe('a cake that comes baked from the bakery, and the next ones baked in yo
 	});
 
 	it('is on the trial page', () => {
-		expect(page).toContain("import BakeryAnatomy from '../components/figures/async2/bakery/bakery-anatomy.tsrx';");
+		expect(page).toContain("import BakeryAnatomy from '../components/figures/async2/bakery/bakery-anatomy.tsui';");
 		expect(page).toContain('<BakeryAnatomy />');
 	});
 });

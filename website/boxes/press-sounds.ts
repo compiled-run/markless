@@ -163,7 +163,7 @@ const drivers: Record<string, (page: Page) => Promise<void>> = {
 			step.setAttribute('data-done', '');
 		}),
 	error: (page) =>
-		page.locator('.code-block', { hasText: 'class="doorway"' }).evaluate((block) => {
+		page.locator('.code-block', { hasText: 'class="mat"' }).evaluate((block) => {
 			block.toggleAttribute('data-code-edited', true);
 			block.setAttribute('data-code', 'ready');
 			block.setAttribute('data-code', 'error');

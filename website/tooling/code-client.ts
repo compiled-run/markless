@@ -88,13 +88,14 @@ const BUNDLER_SWAPS: Readonly<Record<string, string>> = {
 	vite: `${CODE_DIR}bundler-shims.ts`,
 	'vite/module-runner': `${CODE_DIR}bundler-shims.ts`,
 	'rolldown/experimental': `${CODE_DIR}oxc-transform.ts`,
+	'rolldown/utils': `${CODE_DIR}oxc-transform.ts`,
 };
 
 // Every source the swap answers; any other import never leaves rolldown.
 const BUNDLER_SWAP_SOURCE = new RegExp(
 	`^(?:${[...Object.keys(BUNDLER_SWAPS), 'node:path']
 		.map((source) => source.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&'))
-		.join('|')})$|(?:^|/)event-loop\\.ts$`,
+		.join('|')})$`,
 );
 
 // The playground compiles for the browser only, so the bundler never builds a server page's inline scripts there.
@@ -154,7 +155,6 @@ export function codeCompilerSwaps(): Plugin {
 				// The bundler's hooks run in the worker over an in-memory copy of the block's source.
 				if (source === 'node:path')
 					return (await this.resolve('pathe', importer, { skipSelf: true }))?.id ?? null;
-				if (/(?:^|\/)event-loop\.ts$/.test(source)) return `${CODE_DIR}bundler-shims.ts`;
 				return BUNDLER_SWAPS[source] ?? null;
 			},
 		},
@@ -167,33 +167,33 @@ export function codeCompilerSwaps(): Plugin {
 	};
 }
 
-const TSRX_YUKU_ENTRY = createRequire(import.meta.url).resolve('@tsrx/yuku');
-const YUKU_ENTRY = createRequire(TSRX_YUKU_ENTRY).resolve('yuku');
-const TSRX_PARSER_FILE = createRequire(import.meta.url).resolve('@tsrx/yuku/yuku-tsrx.wasm');
+const TSUI_YUKU_ENTRY = createRequire(import.meta.url).resolve('@markless/yuku');
+const YUKU_ENTRY = createRequire(TSUI_YUKU_ENTRY).resolve('yuku');
+const TSUI_PARSER_FILE = createRequire(import.meta.url).resolve('@markless/yuku/yuku-tsui.wasm');
 const PARSER_WASM = `${CODE_DIR}parser-wasm.ts`;
 const PARSER_URL_MODULE = 'virtual:code-parser-url';
 const PARSER_IDS: Readonly<Record<string, string>> = {
 	'#wasm': '\0markless:yuku-wasm',
-	'#core': '\0markless:tsrx-core',
+	'#core': '\0markless:tsui-core',
 	[PARSER_URL_MODULE]: `\0${PARSER_URL_MODULE}`,
 };
 const PARSER_MODULES: Readonly<Record<string, (url: string) => string>> = {
 	'\0markless:yuku-wasm': () => `export { parserModule as default } from ${JSON.stringify(PARSER_WASM)};\n`,
-	'\0markless:tsrx-core': () =>
-		`import { Core } from ${JSON.stringify(YUKU_ENTRY)};\nimport { parserModule } from ${JSON.stringify(PARSER_WASM)};\nexport const tsrx = new Core({ wasm: parserModule });\n`,
+	'\0markless:tsui-core': () =>
+		`import { Core } from ${JSON.stringify(YUKU_ENTRY)};\nimport { parserModule } from ${JSON.stringify(PARSER_WASM)};\nexport const dialect = new Core({ wasm: parserModule });\n`,
 	[`\0${PARSER_URL_MODULE}`]: (url) => `export default ${JSON.stringify(url)};\n`,
 };
 
-/** The TSRX parser binary as the site ships it: its own hashed file, which both playground workers download. */
-export function tsrxParserAsset(assetsDir: string): { readonly fileName: string; readonly source: Uint8Array } {
-	const source = readFileSync(TSRX_PARSER_FILE);
+/** The TSUI parser binary as the site ships it: its own hashed file, which both playground workers download. */
+export function tsuiParserAsset(assetsDir: string): { readonly fileName: string; readonly source: Uint8Array } {
+	const source = readFileSync(TSUI_PARSER_FILE);
 	const hash = createHash('sha256').update(source).digest('base64url').slice(0, 8);
-	return { fileName: `${assetsDir}/yuku-tsrx-${hash}.wasm`, source };
+	return { fileName: `${assetsDir}/yuku-tsui-${hash}.wasm`, source };
 }
 
 /**
- * The playground workers parse and print on the TSRX core alone, compiled from the binary at `parserUrl()`:
- * @tsrx/yuku's `#core` and yuku's `#wasm` both take that one module, so no base64 copy of any parser is built in.
+ * The playground workers parse and print on the TSUI core alone, compiled from the binary at `parserUrl()`:
+ * @markless/yuku's `#core` and yuku's `#wasm` both take that one module, so no base64 copy of any parser is built in.
  */
 export function codeParserCore(parserUrl: () => string): Plugin {
 	return {
@@ -204,12 +204,12 @@ export function codeParserCore(parserUrl: () => string): Plugin {
 			handler(source, importer) {
 				if (this.environment?.config.consumer === 'server') return null;
 				if (source === '#wasm' && importer !== YUKU_ENTRY) return null;
-				if (source === '#core' && importer !== TSRX_YUKU_ENTRY) return null;
+				if (source === '#core' && importer !== TSUI_YUKU_ENTRY) return null;
 				return PARSER_IDS[source] ?? null;
 			},
 		},
 		load: {
-			filter: { id: /^\0(?:markless:yuku-wasm|markless:tsrx-core|virtual:code-parser-url)$/ },
+			filter: { id: /^\0(?:markless:yuku-wasm|markless:tsui-core|virtual:code-parser-url)$/ },
 			handler(id) {
 				return PARSER_MODULES[id]?.(parserUrl()) ?? null;
 			},
@@ -240,7 +240,7 @@ export function codeClient(): Plugin[] {
 	let assetsDir = 'assets';
 	let parserFile = '';
 	const parserUrl = () => {
-		if (!parserFile) throw new Error('A playground worker is built before the browser build emitted the TSRX parser binary');
+		if (!parserFile) throw new Error('A playground worker is built before the browser build emitted the TSUI parser binary');
 		return `${base}${parserFile}`;
 	};
 	return [
@@ -284,7 +284,7 @@ export function codeClient(): Plugin[] {
 				runtimeSources = siteRuntimeSources();
 				runtimeSources.catch(() => {});
 				frameRef = this.emitFile({ type: 'chunk', id: FRAME_ENTRY, name: 'code-frame' });
-				const parser = tsrxParserAsset(assetsDir);
+				const parser = tsuiParserAsset(assetsDir);
 				parserFile = parser.fileName;
 				this.emitFile({ type: 'asset', fileName: parser.fileName, source: parser.source });
 				for (const font of fontFiles)

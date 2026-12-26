@@ -2,7 +2,7 @@ import { render } from '@markless/vitest-browser';
 import { afterEach, expect, test } from 'vitest';
 import { missingFacts, readUntil, type Conveys } from '../../test-support/driver.ts';
 import { virtualDriver } from '../../test-support/virtual-driver.ts';
-import Rich from './scenarios/rich.tsrx';
+import Rich from './scenarios/rich.tsui';
 
 // Rows assert the facts an announcement must convey - role, name, state - never a reader product's wording.
 const sr = virtualDriver;
@@ -38,7 +38,7 @@ function content() {
 }
 
 afterEach(async () => {
-	await sr.stop().catch(() => {});
+	await sr.stop();
 	// The overlay stack is page-wide, so a row that leaves a surface enlisted leaves the next row's page inert.
 	for (let unwind = 0; unwind < 4; unwind++) {
 		document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));

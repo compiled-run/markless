@@ -6,8 +6,8 @@ export const art: ReturnType<typeof drawing> = {
 	"height": 150,
 	"view": "0 23 250 127",
 	"scopes": {
-		"ann": "mk-1v8tetb",
-		"bo": "mk-1t2gaer"
+		"ann": "mk-is3qjr",
+		"bo": "mk-wfbryb"
 	},
 	"park": {
 		"sky": "M0 0L250 0L250 129L0 129Z",

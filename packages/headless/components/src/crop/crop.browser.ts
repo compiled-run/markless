@@ -18,14 +18,14 @@ import {
 	SHIFT_STEP,
 } from './crop-math.ts';
 import type { CropRect } from './crop-types.ts';
-import Aspect from './scenarios/aspect.tsrx';
-import Basic from './scenarios/basic.tsrx';
-import Controlled from './scenarios/controlled.tsrx';
-import Disabled from './scenarios/disabled.tsrx';
-import Fixed from './scenarios/fixed.tsrx';
-import Form from './scenarios/form.tsrx';
-import Picture from './scenarios/image.tsrx';
-import MultiEmbed from './scenarios/multi-embed.tsrx';
+import Aspect from './scenarios/aspect.tsui';
+import Basic from './scenarios/basic.tsui';
+import Controlled from './scenarios/controlled.tsui';
+import Disabled from './scenarios/disabled.tsui';
+import Fixed from './scenarios/fixed.tsui';
+import Form from './scenarios/form.tsui';
+import Picture from './scenarios/image.tsui';
+import MultiEmbed from './scenarios/multi-embed.tsui';
 
 // A refusal is only proved by time passing: a gesture crosses the driver, the
 // dispatch and the family's demand load before anything it moved can be read.

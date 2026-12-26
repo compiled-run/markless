@@ -3,8 +3,8 @@ import type { drawing } from './two-files.ts';
 
 export const art: ReturnType<typeof drawing> = {
 	"scopes": {
-		"profile": "mk-11cqnd9",
-		"product": "mk-1k48ysz"
+		"profile": "mk-1gyxdxd",
+		"product": "mk-1ueomjf"
 	},
 	"files": [
 		{

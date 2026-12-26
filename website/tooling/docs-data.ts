@@ -118,9 +118,9 @@ export async function prepareDocsData(
 				continue;
 			const imported = resolve(dirname(file), statement.source.value),
 				kind =
-					imported === resolve(root, 'components/docs/api-table.tsrx')
+					imported === resolve(root, 'components/docs/api-table.tsui')
 						? 'api'
-						: imported === resolve(root, 'components/docs/anatomy-table.tsrx')
+						: imported === resolve(root, 'components/docs/anatomy-table.tsui')
 							? 'anatomy'
 							: undefined;
 			if (kind)
@@ -200,12 +200,12 @@ export async function prepareDocsData(
 			generated = resolve(
 				root,
 				'components/docs/generated-data',
-				binding.kind + '-' + hash + '.tsrx',
+				binding.kind + '-' + hash + '.tsui',
 			);
 		const view = resolve(
 				root,
 				'components/docs',
-				binding.kind === 'api' ? 'api-table-view.tsrx' : 'anatomy-table-view.tsrx',
+				binding.kind === 'api' ? 'api-table-view.tsui' : 'anatomy-table-view.tsui',
 			),
 			prop = binding.kind === 'api' ? 'painted' : 'data';
 		const json = JSON.stringify(prepared)

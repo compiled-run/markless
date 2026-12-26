@@ -1,2 +1,0 @@
-
-import{iz as e}from"@markless/c/zPFHYt1k";function t(e,t){return{state:e.state,view:e.view,stateScript:n(`markless/state`,e.state,t),viewScript:n(`markless/view`,e.view,t)}}function n(e,t,n){let i=n?n(e,t):t;return`<script type="${e}">${r(JSON.stringify(i))}<\/script>`}function r(e){return e.replace(/<(?=[/!])/g,`\\u003C`)}function i(){return(i=e((()=>{})))()}var a;function o(){return(o=e((()=>{a={version:1,root:null,records:[]}})))()}export{a as zp,i as $M,o as $Z,t as XR};

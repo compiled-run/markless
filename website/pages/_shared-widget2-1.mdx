@@ -1,4 +1,4 @@
-import TrialSound from '../components/figures/elements2/trial-sound.tsrx';
+import TrialSound from '../components/figures/elements2/trial-sound.tsui';
 
 <TrialSound />
 
@@ -8,8 +8,8 @@ Anchor: the owner's own idea (2026-12-04), a year of days as a grid of small squ
 
 Every day is the same small widget. Press a day to stub a toe on it.
 
-<Code resultSize={50} lines={14} entry="year.tsrx" steps={[{ label: "In toe.tsrx, delete the `{ scope: 'subtree' },` line, then press any day. Every day turns the same pink at once. Undo to get each day back.", rewrites: 30 }]}>
-```tsrx title="toe.tsrx"
+<Code resultSize={50} lines={14} entry="year.tsui" steps={[{ label: "In toe.tsui, delete the `{ scope: 'subtree' },` line, then press any day. Every day turns the same pink at once. Undo to get each day back.", rewrites: 30 }]}>
+```tsui title="toe.tsui"
 import {
 	shared, state,
 } from '@markless/core';
@@ -24,12 +24,12 @@ export const toe = shared(
 	{ scope: 'subtree' },
 );
 ```
-```tsrx title="year.tsrx"
+```tsui title="year.tsui"
 import {
 	computed,
 	element,
 } from '@markless/core';
-import { toe } from './toe.tsrx';
+import { toe } from './toe.tsui';
 import {
 	blame, days, hop, months,
 } from './days.ts';

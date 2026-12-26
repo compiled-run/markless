@@ -5,7 +5,7 @@ import { drawing } from './curtain.ts';
 
 const art = drawing();
 const page = readFileSync(new URL('../../../../pages/_async-first-2.mdx', import.meta.url), 'utf8');
-const piece = readFileSync(new URL('./curtain-anatomy.tsrx', import.meta.url), 'utf8');
+const piece = readFileSync(new URL('./curtain-anatomy.tsui', import.meta.url), 'utf8');
 
 describe('a first scene set behind the curtain, and every later one changed on stage', () => {
 	it('opens on scene 1 already set and goes round the set pieces in order', () => {
@@ -53,7 +53,7 @@ describe('a first scene set behind the curtain, and every later one changed on s
 	});
 
 	it('is on the trial page', () => {
-		expect(page).toContain("import CurtainAnatomy from '../components/figures/async2/curtain/curtain-anatomy.tsrx';");
+		expect(page).toContain("import CurtainAnatomy from '../components/figures/async2/curtain/curtain-anatomy.tsui';");
 		expect(page).toContain('<CurtainAnatomy />');
 	});
 });

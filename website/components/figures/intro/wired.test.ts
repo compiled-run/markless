@@ -7,7 +7,7 @@ import { compactArt } from '../ink/compact-path.ts';
 const cupArt = drawing();
 
 const page = readFileSync(new URL('../../../pages/index.mdx', import.meta.url), 'utf8');
-const piece = readFileSync(new URL('./intro-anatomy.tsrx', import.meta.url), 'utf8');
+const piece = readFileSync(new URL('./intro-anatomy.tsui', import.meta.url), 'utf8');
 const between = (from: string, to: string) => {
 	const at = piece.indexOf(from);
 	return piece.slice(at, piece.indexOf(to, at));
@@ -77,12 +77,12 @@ describe('the Beanshop cup', () => {
 	});
 
 	it('follows the homepage hero and precedes the breakfast playground', () => {
-		expect(page).toContain("import IntroAnatomy from '../components/figures/intro/intro-anatomy.tsrx';");
+		expect(page).toContain("import IntroAnatomy from '../components/figures/intro/intro-anatomy.tsui';");
 		const at = page.indexOf('<IntroAnatomy />');
 		const hero = page.indexOf('</LandingHero>');
 		expect(hero).toBeGreaterThan(0);
 		expect(at).toBeGreaterThan(hero);
-		expect(at).toBeLessThan(page.indexOf('title="breakfast.tsrx"'));
+		expect(at).toBeLessThan(page.indexOf('title="breakfast.tsui"'));
 	});
 
 	it('inks every part: the cup, the doodle, the boxes, the sticker and the steam', () => {

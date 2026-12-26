@@ -1,10 +1,10 @@
-import PageMeta from '../../components/page-meta.tsrx';
-import Subtitle from '../../components/docs/subtitle.tsrx';
-import Collapsible from '../../components/docs/collapsible.tsrx';
-import SiteNavbar from '../../components/docs/navbar/site-navbar.tsrx';
-import Sidebar from '../../components/docs/sidebar.tsrx';
-import InspectorAnatomy from '../../components/figures/styling/inspector/inspector-anatomy.tsrx';
-import SnowGlobeAnatomy from '../../components/figures/styling/snow-globe/snow-globe-anatomy.tsrx';
+import PageMeta from '../../components/page-meta.tsui';
+import Subtitle from '../../components/docs/subtitle.tsui';
+import Collapsible from '../../components/docs/collapsible.tsui';
+import SiteNavbar from '../../components/docs/navbar/site-navbar.tsui';
+import Sidebar from '../../components/docs/sidebar.tsui';
+import InspectorAnatomy from '../../components/figures/styling/inspector/inspector-anatomy.tsui';
+import SnowGlobeAnatomy from '../../components/figures/styling/snow-globe/snow-globe-anatomy.tsui';
 
 <SiteNavbar />
 <Sidebar />
@@ -13,9 +13,9 @@ import SnowGlobeAnatomy from '../../components/figures/styling/snow-globe/snow-g
 
 <PageMeta time="4 min" assumes="state, events" />
 
-<Subtitle text="A .tsrx file can hold its own CSS, and those rules style only the elements in that file." />
+<Subtitle text="A .tsui file can hold its own CSS, and those rules style only the elements in that file." />
 
-```tsrx title="laundry.tsrx"
+```tsui title="laundry.tsui"
 import { state } from '@markless/core';
 
 export default function Laundry() @{
@@ -57,7 +57,7 @@ Markless makes it from the file's path, so every file gets a different one. It a
 Put state in `class`, or in an attribute of your own like `data-costume`, and the look changes whenever the state does.
 
 <Code steps={[{ label: 'Pull the curtain across the booth. He comes back out as the cow.', shows: 'Now playing: the cow' }, { label: 'Keep pulling it until the ghost comes out.', shows: 'Now playing: the ghost' }, { label: "In the `<style>` block, change the cow's `--look: 1` to `--look: 3`. The cow now comes out in a sheet.", source: "[data-costume='cow'] { --look: 3" }]}>
-```tsrx title="quick-change.tsrx"
+```tsui title="quick-change.tsui"
 import { element, state } from '@markless/core';
 import { next } from './costumes.ts';
 import type { Costume } from './costumes.ts';
@@ -318,7 +318,7 @@ export function close(booth: Booth) {
 When a look depends on a number, like how bright or how far, pass the number to your CSS as a variable: `style={'--light:' + light + '%'}`. Your CSS reads it with `var(--light)`.
 
 <Code steps={[{ label: 'Slide the lights all the way down.', shows: 'Lights: 0%' }, { label: 'In the `<style>` block, change `brightness` to `saturate`. Now the slider drains the color from the room instead.', source: 'saturate(var(--light))' }]}>
-```tsrx title="cantina.tsrx"
+```tsui title="cantina.tsui"
 import { state } from '@markless/core';
 
 export default function Cantina() @{
@@ -541,7 +541,7 @@ export default function Cantina() @{
 
 Yes. Write property names in camelCase. A bare number gets `px` unless the property takes plain numbers, like `opacity`. `--name` keys stay as they are, and `null` leaves a property out.
 
-```tsrx
+```tsui
 <p style={{ marginTop: 8, opacity: faded ? 0.5 : 1, '--hue': hue }} />
 ```
 
@@ -549,15 +549,15 @@ Yes. Write property names in camelCase. A bare number gets `px` unless the prope
 
 ## Styles for every page go in a CSS file
 
-For styles the whole site shares, like fonts and colors, write an ordinary `.css` file and import it once in `document.tsrx`:
+For styles the whole site shares, like fonts and colors, write an ordinary `.css` file and import it once in `document.tsui`:
 
-```tsrx title="document.tsrx"
+```tsui title="document.tsui"
 import './global.css';
 ```
 
 ## Another file's elements keep their own look
 
-Santa comes from another file, `santa.tsrx`. Two things in the globe's CSS treat him differently:
+Santa comes from another file, `santa.tsui`. Two things in the globe's CSS treat him differently:
 
 - **A rule stops at the file's own elements.** `.roof` paints the cottage blue and leaves Santa's workshop alone.
 - **A CSS variable passes through.** `--snow` reaches Santa too.

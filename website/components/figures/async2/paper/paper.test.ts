@@ -5,7 +5,7 @@ import { drawing } from './paper.ts';
 
 const art = drawing();
 const page = readFileSync(new URL('../../../../pages/_async-first-3.mdx', import.meta.url), 'utf8');
-const piece = readFileSync(new URL('./paper-anatomy.tsrx', import.meta.url), 'utf8');
+const piece = readFileSync(new URL('./paper-anatomy.tsui', import.meta.url), 'utf8');
 
 describe('a front page printed at the press, and every later headline written on the phone', () => {
 	it('brings the headlines in order, round again, and gives the screen less the further it is pulled', () => {
@@ -58,7 +58,7 @@ describe('a front page printed at the press, and every later headline written on
 	});
 
 	it('is on the trial page', () => {
-		expect(page).toContain("import PaperAnatomy from '../components/figures/async2/paper/paper-anatomy.tsrx';");
+		expect(page).toContain("import PaperAnatomy from '../components/figures/async2/paper/paper-anatomy.tsui';");
 		expect(page).toContain('<PaperAnatomy />');
 	});
 });

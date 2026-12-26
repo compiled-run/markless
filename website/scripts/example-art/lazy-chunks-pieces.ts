@@ -1,6 +1,6 @@
 // A code file on a green cutting mat, its four pieces marked as coupons to cut out; a pink tag for each piece and a pair of scissors. Wide and narrow layouts.
 // Run from website/: node --experimental-strip-types scripts/example-art/lazy-chunks-pieces.ts
-// The numbers here are the ones the figure's CSS places its parts with (components/figures/lazy-chunks-pieces/pieces.tsrx).
+// The numbers here are the ones the figure's CSS places its parts with (components/figures/lazy-chunks-pieces/pieces.tsui).
 import { line, outline, pathOf } from '../../components/figures/ink/ink.ts';
 import type { P } from '../../components/figures/ink/ink.ts';
 import { ellipse, roundRect } from '../../components/figures/ink/desk.ts';

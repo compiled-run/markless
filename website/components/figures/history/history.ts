@@ -78,7 +78,7 @@ const WRITTEN = {
 			{
 				name: 'Ripple and TSRX',
 				small: 'the syntax',
-				art: 'tsrx',
+				art: 'tsui',
 				story: 'Dominic Gannaway’s language for writing UI: markup and JavaScript together, with real control flow. Markless is written in it.',
 			},
 			{

@@ -58,7 +58,7 @@ export function requestFiles(files: readonly string[]): RequestFiles {
 		else if (parsed.kind === 'middleware') middleware.push(file);
 	}
 	assertNoEndpointConflicts(pages, endpoints.map((endpoint) => endpoint.file));
-	const endpointRoutes = buildRouteManifestFromFileIds([...new Set(endpoints.map((endpoint) => `pages${endpoint.pattern}.tsrx`))]);
+	const endpointRoutes = buildRouteManifestFromFileIds([...new Set(endpoints.map((endpoint) => `pages${endpoint.pattern}.tsui`))]);
 	return { pages, endpoints, endpointRoutes, middleware: middleware.toSorted((a, b) => a.localeCompare(b)) };
 }
 

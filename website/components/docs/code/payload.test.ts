@@ -25,7 +25,7 @@ export default function Aisle() @{
 
 async function payloadOf(code: string) {
 	const compiler = createBlockCompiler(nodeSourceHost(), 'payload-test');
-	const files: CodeFile[] = [{ name: 'aisle.tsrx', code }];
+	const files: CodeFile[] = [{ name: 'aisle.tsui', code }];
 	const outcome = await compiler.compile(files);
 	if (!outcome.ok) throw new Error(outcome.diagnostics.map((d) => d.message).join('\n'));
 	const module = entryPayloadModule(outcome.modules, outcome.entry);

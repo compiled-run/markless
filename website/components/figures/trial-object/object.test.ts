@@ -6,7 +6,7 @@ import { compactArt } from '../ink/compact-path.ts';
 import { spriteArt } from '../ink/sprite.ts';
 
 const objectArt = drawing();
-const piece = readFileSync(new URL('./object-anatomy.tsrx', import.meta.url), 'utf8');
+const piece = readFileSync(new URL('./object-anatomy.tsui', import.meta.url), 'utf8');
 const page = readFileSync(new URL('../../../pages/concepts/state.mdx', import.meta.url), 'utf8');
 
 const birthdays = (view: View, n: number) => Array.from({ length: n }).reduce<View>((v, _, i) => press(v, 'age', 10_000 * (i + 1), 0), view);
@@ -79,7 +79,7 @@ group('an object changes field by field', () => {
 	});
 
 	it('is placed on the State page', () => {
-		expect(page).toContain("import ObjectAnatomy from '../../components/figures/trial-object/object-anatomy.tsrx';");
+		expect(page).toContain("import ObjectAnatomy from '../../components/figures/trial-object/object-anatomy.tsui';");
 		expect(page).toContain('<ObjectAnatomy variant="alias-two" />');
 	});
 });

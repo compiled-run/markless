@@ -8,7 +8,7 @@ import { spriteArt } from '../ink/sprite.ts';
 const art = drawing();
 
 const page = readFileSync(new URL('../../../pages/index.mdx', import.meta.url), 'utf8');
-const piece = readFileSync(new URL('./devices-anatomy.tsrx', import.meta.url), 'utf8');
+const piece = readFileSync(new URL('./devices-anatomy.tsui', import.meta.url), 'utf8');
 
 describe('one API, every device', () => {
 	it('draws the same pipeline twice: wide for the prose column, tall for phones', () => {
@@ -97,14 +97,14 @@ describe('one API, every device', () => {
 	});
 
 	it('shows Coffee Bird and distinguishes the native previews before the breakfast playground', () => {
-		expect(page).toContain("import Flight from '../components/figures/home-flight/flight.tsrx';");
+		expect(page).toContain("import Flight from '../components/figures/home-flight/flight.tsui';");
 		const at = page.indexOf('<Flight />');
 		const heading = page.indexOf('## One function, three devices');
 		expect(heading).toBeGreaterThan(page.indexOf('<IntroAnatomy />'));
 		expect(page.slice(heading, at)).toContain('**Coffee Bird**');
-		expect(page.slice(at, page.indexOf('title="breakfast.tsrx"'))).toContain('You can build for the web today. [Native iOS and Android support](/how-it-works/native-targets) is in development. The Mac is a concept.');
+		expect(page.slice(at, page.indexOf('title="breakfast.tsui"'))).toContain('You can build for the web today. [Native iOS and Android support](/how-it-works/native-targets) is in development. The Mac is a concept.');
 		expect(at).toBeGreaterThan(heading);
-		expect(at).toBeLessThan(page.indexOf('title="breakfast.tsrx"'));
+		expect(at).toBeLessThan(page.indexOf('title="breakfast.tsui"'));
 	});
 
 	it('draws the same scene every time', () => {

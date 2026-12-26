@@ -28,7 +28,7 @@ export default function Page() @{
 
 // The route table resolves an instance path one edge at a time and keeps one row per inner edge, so the callback is named by its own instance's row.
 test('a callback two components deep is invoked through the row of its own instance', async () => {
-	const result = await compileTsrxModule({ filename: 'src/Page.tsrx', source: DEEP_CHAIN, symbols: [] });
+	const result = await compileTsrxModule({ filename: 'src/Page.tsui', source: DEEP_CHAIN, symbols: [] });
 	const rows = result.captureAnalysis.boundResolverRows ?? [];
 	const callback = result.symbolResolver.symbols.find((symbol) => symbol.kind === 'callback-prop')!;
 	const callbackRows = new Map(

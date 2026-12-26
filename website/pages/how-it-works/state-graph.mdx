@@ -1,9 +1,9 @@
-import PageMeta from '../../components/page-meta.tsrx';
-import Subtitle from '../../components/docs/subtitle.tsrx';
-import Collapsible from '../../components/docs/collapsible.tsrx';
-import GraphAnatomy from '../../components/figures/state-graph/graph-anatomy.tsrx';
-import SiteNavbar from '../../components/docs/navbar/site-navbar.tsrx';
-import Sidebar from '../../components/docs/sidebar.tsrx';
+import PageMeta from '../../components/page-meta.tsui';
+import Subtitle from '../../components/docs/subtitle.tsui';
+import Collapsible from '../../components/docs/collapsible.tsui';
+import GraphAnatomy from '../../components/figures/state-graph/graph-anatomy.tsui';
+import SiteNavbar from '../../components/docs/navbar/site-navbar.tsui';
+import Sidebar from '../../components/docs/sidebar.tsui';
 
 <SiteNavbar />
 <Sidebar />
@@ -14,7 +14,7 @@ import Sidebar from '../../components/docs/sidebar.tsrx';
 
 <Subtitle text="Before your page runs, Markless knows which parts of it show each value." />
 
-```tsrx title="player.tsrx"
+```tsui title="player.tsui"
 import { computed, state } from '@markless/core';
 
 export default function Player() @{
@@ -51,7 +51,7 @@ The right side is the *state graph*: each line goes from a value to what is calc
 
 <Collapsible sprite="bulb" summary="Which code makes the music page above?">
 
-```tsrx title="player.tsrx"
+```tsui title="player.tsui"
 import { computed, state } from '@markless/core';
 
 const SONGS = ['Harbour Lights', 'Slow Train', 'Northbound'];
@@ -104,10 +104,10 @@ Text that arrives a word at a time, like a chat reply, changes the page several 
 Drag a question card to the mirror. Yellow marks each part of the page that updates.
 
 <Code bleed showUpdates resultSize={36} lines={13} steps={[{ label: 'Hold the 2 + 2 card up to the mirror.', shows: '22. I checked it twice.' }, { label: 'Put `{answer.length}` inside `<b class="plaque">`, then ask again. The plaque counts every letter.', source: '<b class="plaque">{answer.length}</b>' }]}>
-```tsrx title="mirror.tsrx"
+```tsui title="mirror.tsui"
 import { state } from '@markless/core';
 import { ask, hello } from './answers.ts';
-import { Cards, Glass } from './wall.tsrx';
+import { Cards, Glass } from './wall.tsui';
 
 export default function Mirror() @{
 	let answer = state(hello);
@@ -130,7 +130,7 @@ export default function Mirror() @{
 	</section>
 }
 ```
-```tsrx title="wall.tsrx"
+```tsui title="wall.tsui"
 import { cards } from './answers.ts';
 
 export function Glass({ asked }: {
@@ -373,10 +373,10 @@ A `computed()` can do slow work, like adding up a long list. Changes to values i
 Take a stage off the rocket, then press the sign to rename it. Every weighing prints a ticket with a new number.
 
 <Code bleed showUpdates resultSize={33} lines={12} steps={[{ label: 'Tap the bottom stage to take it off.', shows: '166 t' }, { label: 'Press the sign to rename the rocket Gerald. The ticket keeps its number.', shows: 'Gerald' }, { label: 'Weigh the paint too: change `weigh(stages)` to `weigh(stages, name)`, then rename it again.', source: 'weigh(stages, name)' }]}>
-```tsrx title="rocket.tsrx"
+```tsui title="rocket.tsui"
 import { computed, state } from '@markless/core';
 import { STAGES, weigh } from './weigh.ts';
-import { Pad } from './pad.tsrx';
+import { Pad } from './pad.tsui';
 
 export default function Rocket() @{
 	let stages = state(STAGES.slice(0, 3));
@@ -405,7 +405,7 @@ export default function Rocket() @{
 	</section>
 }
 ```
-```tsrx title="pad.tsrx"
+```tsui title="pad.tsui"
 import { STAGES, lying } from './weigh.ts';
 
 const NAMES = ['Plucky', 'Gerald', 'Dot', 'Bob'];

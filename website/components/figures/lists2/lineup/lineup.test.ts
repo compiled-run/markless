@@ -7,8 +7,8 @@ import { drawing as choiceDrawing } from './choice.ts';
 const art = drawing();
 const choiceArt = choiceDrawing();
 const page = readFileSync(new URL('../../../../pages/_lists-lineup.mdx', import.meta.url), 'utf8');
-const piece = readFileSync(new URL('./lineup-anatomy.tsrx', import.meta.url), 'utf8');
-const choice = readFileSync(new URL('./key-choice.tsrx', import.meta.url), 'utf8');
+const piece = readFileSync(new URL('./lineup-anatomy.tsui', import.meta.url), 'utf8');
+const choice = readFileSync(new URL('./key-choice.tsui', import.meta.url), 'utf8');
 
 describe('a lineup whose sticker goes wherever the page takes its row', () => {
 	it('moves one man and shuffles everyone between', () => {
@@ -80,7 +80,7 @@ describe('a lineup whose sticker goes wherever the page takes its row', () => {
 	});
 
 	it('is on the trial page', () => {
-		expect(page).toContain("import LineupAnatomy from '../components/figures/lists2/lineup/lineup-anatomy.tsrx';");
+		expect(page).toContain("import LineupAnatomy from '../components/figures/lists2/lineup/lineup-anatomy.tsui';");
 		expect(page).toContain('<LineupAnatomy />');
 	});
 });

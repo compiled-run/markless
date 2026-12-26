@@ -1,6 +1,6 @@
-// Explains the first TSRX construct named in each section of an .mdx page, reading inline code from the MDX tree.
+// Explains the first TSUI construct named in each section of an .mdx page, reading inline code from the MDX tree.
 import { tokenHover } from './highlight-code.ts';
-import { constructInProse } from './tsrx-docs.ts';
+import { constructInProse } from './tsui-docs.ts';
 import { siteOrigin } from '../nav.ts';
 
 type Node = {

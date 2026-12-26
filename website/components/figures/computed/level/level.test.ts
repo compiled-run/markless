@@ -5,7 +5,7 @@ import { drawing } from './level.ts';
 
 const art = drawing();
 const page = readFileSync(new URL('../../../../pages/_computed-figure-variants.mdx', import.meta.url), 'utf8');
-const piece = readFileSync(new URL('./level-anatomy.tsrx', import.meta.url), 'utf8');
+const piece = readFileSync(new URL('./level-anatomy.tsui', import.meta.url), 'utf8');
 
 describe('a board and the spirit level on it', () => {
 	it('works the bubble out from the tilt alone', () => {
@@ -53,7 +53,7 @@ describe('a board and the spirit level on it', () => {
 	});
 
 	it('is on the trial page', () => {
-		expect(page).toContain("import LevelAnatomy from '../components/figures/computed/level/level-anatomy.tsrx';");
+		expect(page).toContain("import LevelAnatomy from '../components/figures/computed/level/level-anatomy.tsui';");
 		expect(page).toContain('<LevelAnatomy />');
 	});
 });

@@ -104,13 +104,13 @@ export type BlockBuilder = {
 	/** Compiles `files` and every module they reach; throws a `ModuleBuildError` on failure. */
 	build(files: readonly CodeFile[]): Promise<CompiledModule[]>;
 	readonly lastBuild: BuildReport;
-	/** The compile the last build made of the `.tsrx` file at `path`, and what it emitted. */
+	/** The compile the last build made of the `.tsui` file at `path`, and what it emitted. */
 	compiled(path: string): Promise<{ readonly result: CompileTsrxModuleResult; readonly manifest: MarklessTransformManifest } | undefined>;
-	/** The warnings the last build's transform of the `.tsrx` file at `path` raised that no `markless-allow` comment suppressed. */
+	/** The warnings the last build's transform of the `.tsui` file at `path` raised that no `markless-allow` comment suppressed. */
 	warnings(path: string): ReadonlyArray<CompilerDiagnostic>;
 };
 
-const TSRX_FILE = /\.tsrx$/;
+const TSUI_FILE = /\.tsui$/;
 
 function moduleFile(id: string): string {
 	return splitQuery(keyOf(id))[0];
@@ -180,7 +180,7 @@ export function createBlockBuilder(host: SourceHost, buildId: string): BlockBuil
 		const own = new Set([...graph].flatMap(([id, imports]) => (moduleFile(id) === parent ? imports : [])));
 		for (const [id, imports] of graph) {
 			const file = moduleFile(id);
-			if (file !== parent && TSRX_FILE.test(file) && imports.some((key) => dropped.has(key) && !own.has(key)))
+			if (file !== parent && TSUI_FILE.test(file) && imports.some((key) => dropped.has(key) && !own.has(key)))
 				await invalidateAll(file, done);
 		}
 	}
@@ -191,13 +191,13 @@ export function createBlockBuilder(host: SourceHost, buildId: string): BlockBuil
 		for (const file of files) await invalidateAll(file);
 	}
 
-	// What a dev server calls on save: an edited `.tsrx` itself, else the `.tsrx` files importing the edit.
+	// What a dev server calls on save: an edited `.tsui` itself, else the `.tsui` files importing the edit.
 	async function invalidateEdits(files: readonly CodeFile[]): Promise<void> {
 		const next = new Map(files.map((file) => [`${host.codeDir}${file.name}`, file.code]));
 		for (const path of new Set([...placed.keys(), ...next.keys()])) {
 			const code = next.get(path);
 			if (placed.get(path) === code) continue;
-			if (TSRX_FILE.test(path) && code !== undefined) {
+			if (TSUI_FILE.test(path) && code !== undefined) {
 				let ids: string[];
 				try {
 					ids = await invalidateEditedGeneratedModules(ctx, path, 'client', code);
@@ -210,10 +210,10 @@ export function createBlockBuilder(host: SourceHost, buildId: string): BlockBuil
 				forget(ids, []);
 				continue;
 			}
-			if (TSRX_FILE.test(path)) await invalidateAll(path);
+			if (TSUI_FILE.test(path)) await invalidateAll(path);
 			const importers = new Set<string>();
 			for (const [id, trace] of traces)
-				if (trace.files.has(path) && TSRX_FILE.test(moduleFile(id)))
+				if (trace.files.has(path) && TSUI_FILE.test(moduleFile(id)))
 					importers.add(moduleFile(id));
 			for (const importer of importers) await invalidateAll(importer);
 		}

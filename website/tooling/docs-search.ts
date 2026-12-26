@@ -96,7 +96,7 @@ export function htmlPartsOf(code: string): string[] | undefined {
 
 /**
  * Every page the sidebars list, in sidebar order, with the facts gathered for it. A page written in
- * .tsrx is indexed by its sidebar title and description; an .mdx page with no facts throws.
+ * .tsui is indexed by its sidebar title and description; an .mdx page with no facts throws.
  */
 export function searchIndex(
 	facts: ReadonlyMap<string, PageFacts>,

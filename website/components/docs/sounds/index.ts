@@ -61,7 +61,7 @@ import routerMiddleware from './router-middleware.ts';
 import site from './site.ts';
 import startMigrate from './start-migrate.ts';
 import startNewApp from './start-new-app.ts';
-import startReadingTsrx from './start-reading-tsrx.ts';
+import startReadingTsui from './start-reading-tsui.ts';
 import toolingDiagnostics from './tooling-diagnostics.ts';
 import toolingEditorSetup from './tooling-editor-setup.ts';
 import toolingTesting from './tooling-testing.ts';
@@ -105,7 +105,7 @@ export const PAGES: readonly PageSounds[] = [
 	sharedApps23,
 	sharedGodVariants,
 	sharedSpaceDebug,
-	startReadingTsrx,
+	startReadingTsui,
 	toolingDiagnostics,
 	toolingTesting,
 	toolingEditorSetup,

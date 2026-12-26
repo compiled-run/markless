@@ -23,13 +23,13 @@ export default function Metronome() @{
 
 async function piecesFor(code: string) {
 	const compiler = createBlockCompiler(nodeSourceHost(), 'pieces-test');
-	const files: CodeFile[] = [{ name: 'metronome.tsrx', code }];
+	const files: CodeFile[] = [{ name: 'metronome.tsui', code }];
 	const outcome = await compiler.compile(files);
 	if (!outcome.ok) return { outcome, pieces: undefined };
 	const before = compileRuns();
 	const compiled = await compiler.entryCompile(files);
 	expect(compileRuns(), 'the pieces come from the build compile, not a second one').toBe(before);
-	return { outcome, pieces: piecesOf(compiled!.result, compiled!.manifest, 'metronome.tsrx') };
+	return { outcome, pieces: piecesOf(compiled!.result, compiled!.manifest, 'metronome.tsui') };
 }
 
 const spanText = (code: string, piece: { start?: number; end?: number }) => (piece.start === undefined ? undefined : code.slice(piece.start, piece.end));

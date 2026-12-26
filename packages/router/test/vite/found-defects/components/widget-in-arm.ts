@@ -19,7 +19,7 @@ export default function InArm() @{
 `;
 
 const files: Record<string, string> = {
-	'pages/accordion-in-arm.tsrx': inArm(
+	'pages/accordion-in-arm.tsui': inArm(
 		'accordion',
 		`<accordion.root>
 				<accordion.item value="one">
@@ -30,7 +30,7 @@ const files: Record<string, string> = {
 				</accordion.item>
 			</accordion.root>`,
 	),
-	'components/picks.tsrx': `import { shared, state } from '@markless/core';
+	'components/picks.tsui': `import { shared, state } from '@markless/core';
 
 export const picksState = shared(
 	() => {
@@ -63,8 +63,8 @@ export function PicksItem({ value, children }: { readonly value: string; readonl
 	</button>
 }
 `,
-	'pages/picks-in-arm.tsrx': `import { state } from '@markless/core';
-import { PicksItem, PicksRoot } from '../components/picks.tsrx';
+	'pages/picks-in-arm.tsui': `import { state } from '@markless/core';
+import { PicksItem, PicksRoot } from '../components/picks.tsui';
 
 export default function PicksInArm() @{
 	let shown = state(false);
@@ -80,8 +80,8 @@ export default function PicksInArm() @{
 	</main>
 }
 `,
-	'pages/picks-around-arm.tsrx': `import { state } from '@markless/core';
-import { PicksItem, PicksRoot } from '../components/picks.tsrx';
+	'pages/picks-around-arm.tsui': `import { state } from '@markless/core';
+import { PicksItem, PicksRoot } from '../components/picks.tsui';
 
 export default function PicksAroundArm() @{
 	let shown = state(false);
@@ -97,14 +97,14 @@ export default function PicksAroundArm() @{
 	</main>
 }
 `,
-	'pages/collapsible-in-arm.tsrx': inArm(
+	'pages/collapsible-in-arm.tsui': inArm(
 		'collapsible',
 		`<collapsible.root>
 				<collapsible.trigger data-testid="trigger">More</collapsible.trigger>
 				<collapsible.content data-testid="content">Hidden text</collapsible.content>
 			</collapsible.root>`,
 	),
-	'pages/pagination-in-arm.tsrx': inArm(
+	'pages/pagination-in-arm.tsui': inArm(
 		'pagination',
 		`<section>
 				<pagination.root count={3} page={page} onChange={(next: number) => (page = next)}>

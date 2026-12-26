@@ -1,7 +1,7 @@
-import AnatomyTable from '../../components/docs/anatomy-table.tsrx';
-import SiteNavbar from '../../components/docs/navbar/site-navbar.tsrx';
-import Sidebar from '../../components/docs/sidebar.tsrx';
-import Callout from '../../components/docs/callout.tsrx';
+import AnatomyTable from '../../components/docs/anatomy-table.tsui';
+import SiteNavbar from '../../components/docs/navbar/site-navbar.tsui';
+import Sidebar from '../../components/docs/sidebar.tsui';
+import Callout from '../../components/docs/callout.tsui';
 
 <SiteNavbar />
 <Sidebar />
@@ -34,7 +34,7 @@ checkbox for the form to read.
 `checked` on the root is the starting value. Leave it out and the box starts off. Each click calls
 `onChange` with the new value, so your own state can follow it.
 
-```tsrx
+```tsui
 <checkbox.root>…</checkbox.root>
 <checkbox.root checked>…</checkbox.root>
 ```
@@ -62,7 +62,7 @@ so mixed only comes from your `checked` prop.
 `disabled` on the root disables the trigger button, so a click does nothing and Tab skips it. The
 root and the trigger both get `ui-disabled`.
 
-```tsrx
+```tsui
 <checkbox.root checked disabled>
 	<checkbox.trigger>
 		<checkbox.indicator>✓</checkbox.indicator>
@@ -92,7 +92,7 @@ checkbox. An unticked box and a mixed box send nothing.
 `checkbox.description` is a hint. `checkbox.error` says what went wrong. The trigger lists both in
 `aria-describedby`, the error first, wherever you place them.
 
-```tsrx
+```tsui
 <checkbox.root required>
 	<checkbox.trigger>
 		<checkbox.indicator>✓</checkbox.indicator>

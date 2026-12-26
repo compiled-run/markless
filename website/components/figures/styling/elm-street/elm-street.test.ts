@@ -5,7 +5,7 @@ import { drawing, frozen } from './elm-street.ts';
 
 const art = drawing();
 const page = readFileSync(new URL('../../../../pages/_styling-files-4.mdx', import.meta.url), 'utf8');
-const piece = readFileSync(new URL('./elm-street-anatomy.tsrx', import.meta.url), 'utf8');
+const piece = readFileSync(new URL('./elm-street-anatomy.tsui', import.meta.url), 'utf8');
 
 describe('a letter to 12 Elm Street in two towns', () => {
 	it('delivers in the postcode that matches and returns from the other', () => {
@@ -46,7 +46,7 @@ describe('a letter to 12 Elm Street in two towns', () => {
 	});
 
 	it('is on the trial page', () => {
-		expect(page).toContain("import ElmStreetAnatomy from '../components/figures/styling/elm-street/elm-street-anatomy.tsrx';");
+		expect(page).toContain("import ElmStreetAnatomy from '../components/figures/styling/elm-street/elm-street-anatomy.tsui';");
 		expect(page).toContain('<ElmStreetAnatomy />');
 	});
 });

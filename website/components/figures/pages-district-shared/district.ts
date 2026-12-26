@@ -1,8 +1,8 @@
-// One file, pages/district/[number].tsrx, answers every /district/<n>; it sets status 404 itself when the number is not a district.
+// One file, pages/district/[number].tsui, answers every /district/<n>; it sets status 404 itself when the number is not a district.
 import { match } from '../pages-files2/routes.ts';
 
-export const FILES = ['index.tsrx', 'district/[number].tsrx', '404.tsrx'] as const;
-export const PAGE_FILE = 'district/[number].tsrx';
+export const FILES = ['index.tsui', 'district/[number].tsui', '404.tsui'] as const;
+export const PAGE_FILE = 'district/[number].tsui';
 
 export const TRADES: Readonly<Record<string, string>> = {
 	'1': 'Luxury goods',
@@ -40,7 +40,7 @@ export const addressOf = (number: string) => '/district/' + number;
 
 export type Answer = {
 	readonly address: string;
-	/** The file in pages/ the router picks, or '404.tsrx' when none fits. */
+	/** The file in pages/ the router picks, or '404.tsui' when none fits. */
 	readonly file: string;
 	readonly number: string;
 	readonly trade: string;
@@ -56,15 +56,15 @@ export function visit(address: string): Answer {
 		const trade = TRADES[number] ?? '';
 		return { address, file, number, trade, line: LINES[number] ?? '', status: trade ? 200 : 404 };
 	}
-	if (file === 'index.tsrx') return { address, file, number, trade: '', line: '', status: 200 };
-	return { address, file: '404.tsrx', number, trade: '', line: '', status: 404 };
+	if (file === 'index.tsui') return { address, file, number, trade: '', line: '', status: 200 };
+	return { address, file: '404.tsui', number, trade: '', line: '', status: 404 };
 }
 
 /** The heading the user reads on that page. */
 export function heading(answer: Answer): string {
 	if (answer.trade) return 'District ' + answer.number;
 	if (answer.file === PAGE_FILE) return 'There is no District ' + answer.number + '.';
-	if (answer.file === 'index.tsrx') return 'The twelve districts';
+	if (answer.file === 'index.tsui') return 'The twelve districts';
 	return 'No such page.';
 }
 

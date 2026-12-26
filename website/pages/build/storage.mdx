@@ -1,9 +1,9 @@
-import PageMeta from '../../components/page-meta.tsrx';
-import Subtitle from '../../components/docs/subtitle.tsrx';
-import Collapsible from '../../components/docs/collapsible.tsrx';
-import SiteNavbar from '../../components/docs/navbar/site-navbar.tsrx';
-import Sidebar from '../../components/docs/sidebar.tsrx';
-import FlashSlow from '../../components/figures/storage-flash-slow/flash-slow.tsrx';
+import PageMeta from '../../components/page-meta.tsui';
+import Subtitle from '../../components/docs/subtitle.tsui';
+import Collapsible from '../../components/docs/collapsible.tsui';
+import SiteNavbar from '../../components/docs/navbar/site-navbar.tsui';
+import Sidebar from '../../components/docs/sidebar.tsui';
+import FlashSlow from '../../components/figures/storage-flash-slow/flash-slow.tsui';
 
 <SiteNavbar />
 <Sidebar />
@@ -14,7 +14,7 @@ import FlashSlow from '../../components/figures/storage-flash-slow/flash-slow.ts
 
 <Subtitle text="Storage keeps a choice after a reload, and the next time the user comes back." terms="storage" />
 
-```tsrx title="intro.tsrx"
+```tsui title="intro.tsui"
 import { storage } from '@markless/core';
 
 export default function Intro() @{
@@ -43,7 +43,7 @@ Read and change `seen` like any state.
 
 <Collapsible sprite="bulb" summary="Can I leave the storage key out?">
 
-```tsrx title="keys.tsrx"
+```tsui title="keys.tsui"
 import { storage } from '@markless/core';
 
 export default function Checkout() @{
@@ -70,7 +70,7 @@ Reloading a page starts it over. What happens to a value depends on how you made
 Play Snake, then reload this page. The score is gone, and the best is still there.
 
 <Code steps={[{ label: 'Play until you set a best score.', shows: 'New best, saved to the memory card.' }, { label: 'Reload this page to switch the console off and on: the score is gone, the best is still on the card.', shows: 'Your best is still on the memory card.' }]}>
-```tsrx title="memory-card.tsrx"
+```tsui title="memory-card.tsui"
 import {
 	element, state, storage,
 } from '@markless/core';
@@ -699,7 +699,7 @@ Nothing is saved until the user changes the value. After that, every visit opens
 This radio is new, so it is on its factory station. Tune it to a station, then press Reset to make it new again.
 
 <Code steps={[{ label: 'Turn the tuning knob to 94.2, Harbour Jazz.', shows: '94.2 FM: Harbour Jazz' }, { label: 'Press Reset. The radio is back on its factory station, as on a first visit.', presses: 'Reset' }]}>
-```tsrx title="car-radio.tsrx"
+```tsui title="car-radio.tsui"
 import { state, storage } from '@markless/core';
 import * as radio from './stations.ts';
 import * as knob from './knob.ts';
@@ -999,7 +999,7 @@ Press Play. The left page uses `storage()`; the right one reads too late.
 
 Use it like any other value. Here it is a class name:
 
-```tsrx
+```tsui
 let mode = storage('mode', 'day');
 
 <main class={mode}>
@@ -1023,10 +1023,10 @@ A value saved on one page can be read on any other page. Use the same key.
 
 Both pages of this newspaper ask about cookies with the same key. Press Accept, then open Sport: it does not ask again.
 
-<Code steps={[{ label: 'Accept on the front page, then open Sport: no banner.', presses: 'Accept' }, { label: "In pages.tsrx, change `Sport`'s key to `'sport-cookies'`. Press Cookies: ask again, accept on the front page, then open Sport: it asks again.", source: "storage('sport-cookies'" }]}>
-```tsrx title="pondside.tsrx"
+<Code steps={[{ label: 'Accept on the front page, then open Sport: no banner.', presses: 'Accept' }, { label: "In pages.tsui, change `Sport`'s key to `'sport-cookies'`. Press Cookies: ask again, accept on the front page, then open Sport: it asks again.", source: "storage('sport-cookies'" }]}>
+```tsui title="pondside.tsui"
 import { state } from '@markless/core';
-import { Front, Sport } from './pages.tsrx';
+import { Front, Sport } from './pages.tsui';
 
 const titles = {
 	front: 'Front page',
@@ -1068,9 +1068,9 @@ export default function Pondside() @{
 	</section>
 }
 ```
-```tsrx title="pages.tsrx"
+```tsui title="pages.tsui"
 import { storage } from '@markless/core';
-import Banner from './banner.tsrx';
+import Banner from './banner.tsui';
 
 export function Front() @{
 	let cookies =
@@ -1104,7 +1104,7 @@ export function Sport() @{
 	</article>
 }
 ```
-```tsrx title="banner.tsrx"
+```tsui title="banner.tsui"
 export default function Banner({
 	shown,
 	onAnswer,
@@ -1336,7 +1336,7 @@ useEffect(() => {
 
 Here:
 
-```tsrx title="Markless"
+```tsui title="Markless"
 let mode = storage('mode', 'day');
 ```
 

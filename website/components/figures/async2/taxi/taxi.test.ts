@@ -5,7 +5,7 @@ import { drawing, SPOTS, START } from './taxi.ts';
 
 const art = drawing();
 const page = readFileSync(new URL('../../../../pages/_async-newest-2.mdx', import.meta.url), 'utf8');
-const piece = readFileSync(new URL('./taxi-anatomy.tsrx', import.meta.url), 'utf8');
+const piece = readFileSync(new URL('./taxi-anatomy.tsui', import.meta.url), 'utf8');
 
 afterEach(() => {
 	vi.useRealTimers();
@@ -93,7 +93,7 @@ describe('two taxis where only the one for your newest corner picks you up', () 
 	});
 
 	it('is on the trial page', () => {
-		expect(page).toContain("import TaxiAnatomy from '../components/figures/async2/taxi/taxi-anatomy.tsrx';");
+		expect(page).toContain("import TaxiAnatomy from '../components/figures/async2/taxi/taxi-anatomy.tsui';");
 		expect(page).toContain('<TaxiAnatomy />');
 	});
 });

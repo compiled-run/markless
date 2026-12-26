@@ -5,8 +5,8 @@ import { drawing } from './snow-globe.ts';
 
 const art = drawing();
 const page = readFileSync(new URL('../../../../pages/_styling-inside-2.mdx', import.meta.url), 'utf8');
-const globe = readFileSync(new URL('./snow-globe-anatomy.tsrx', import.meta.url), 'utf8');
-const santa = readFileSync(new URL('./santa.tsrx', import.meta.url), 'utf8');
+const globe = readFileSync(new URL('./snow-globe-anatomy.tsui', import.meta.url), 'utf8');
+const santa = readFileSync(new URL('./santa.tsui', import.meta.url), 'utf8');
 const shake = readFileSync(new URL('./shake.ts', import.meta.url), 'utf8');
 
 describe('a snow globe whose snow reaches Santa while its blue roof paint does not', () => {
@@ -25,14 +25,14 @@ describe('a snow globe whose snow reaches Santa while its blue roof paint does n
 	});
 
 	it('is two real files: the globe sets --snow around Santa and paints only its own .roof', () => {
-		expect(globe).toContain("import Santa from './santa.tsrx';");
+		expect(globe).toContain("import Santa from './santa.tsui';");
 		expect(globe).toContain("style={'--snow:' + snow}");
 		expect(globe).toMatch(/\.roof \{\n\t+fill: color-mix\(in srgb, color-mix\(in oklch, var\(--purple\)/);
 		expect(santa).toMatch(/\.roof,\n\t+\.hut,\n\t+\.stand \{\n\t+fill: var\(--wood\);/);
 		expect(santa).toContain('var(--snow, 0)');
 		expect(santa).not.toContain('@markless/core');
-		expect(globe).toContain('globe.tsrx</text>');
-		expect(santa).toContain('santa.tsrx</text>');
+		expect(globe).toContain('globe.tsui</text>');
+		expect(santa).toContain('santa.tsui</text>');
 	});
 
 	it('is accessible and still until the reader acts', () => {
@@ -58,7 +58,7 @@ describe('a snow globe whose snow reaches Santa while its blue roof paint does n
 	});
 
 	it('is on the trial page', () => {
-		expect(page).toContain("import SnowGlobeAnatomy from '../components/figures/styling/snow-globe/snow-globe-anatomy.tsrx';");
+		expect(page).toContain("import SnowGlobeAnatomy from '../components/figures/styling/snow-globe/snow-globe-anatomy.tsui';");
 		expect(page).toContain('<SnowGlobeAnatomy />');
 	});
 });

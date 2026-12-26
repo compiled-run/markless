@@ -4,8 +4,8 @@ import { showcaseApps } from './apps.data.ts';
 import { appView, cards, dayName, type RowMark, statsOf } from './view.ts';
 import type { ShowcaseApp } from './types.ts';
 
-const grid = readFileSync(new URL('./showcase-grid.tsrx', import.meta.url), 'utf8');
-const page = readFileSync(new URL('./app-page.tsrx', import.meta.url), 'utf8');
+const grid = readFileSync(new URL('./showcase-grid.tsui', import.meta.url), 'utf8');
+const page = readFileSync(new URL('./app-page.tsui', import.meta.url), 'utf8');
 const sprite = readFileSync(new URL('../../../public/ink-marks.svg', import.meta.url), 'utf8');
 const sample = showcaseApps.find((app) => app.pages && app.javascript)!;
 const counted = (moved: number, total: number): ShowcaseApp => ({ ...sample, pages: { ...sample.pages!, moved, total } });

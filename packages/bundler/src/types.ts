@@ -365,12 +365,14 @@ export type MarklessRolldownPluginApi = {
 	/** Per component file of a route: the child files it imports only for arms no caller on the route renders. */
 	unreachableChildren: import('./build/interaction-closures.ts').UnreachableChildren;
 	/** The server reads in child components that a caller breaks, once the client graph is complete. */
+	/** Compiles again the components of the client graph whose callers, all known now, decide their code otherwise. */
+	relinkCallerDecided: (busy: boolean, prepare: () => Promise<string | undefined>) => Promise<void>;
 	refusedChildReads: (
 		graph: import('./child-server-reads.ts').ChildReadGraph,
 	) => Promise<ReadonlyArray<import('./prop-flow.ts').ChildReadRefusal>>;
 	/** The style modules a compiled source and the components it imports bring, in the order its imports run. */
 	styleOrder: (source: string) => Iterable<string> | undefined;
-	/** A host plugin names the components a non-TSRX page renders (an MDX page), each with props fixed at build time. */
+	/** A host plugin names the components a non-TSUI page renders (an MDX page), each with props fixed at build time. */
 	recordLiteralComponentInstances: (
 		source: string,
 		instances: ReadonlyArray<import('./prop-flow.ts').LiteralComponentInstance>,
@@ -388,4 +390,5 @@ export type ClientBuildHandoff = {
 	readonly prerenderWakeCapabilities: ReadonlyArray<readonly [string, boolean]>;
 	readonly styleClosures: ReadonlyArray<readonly [string, ReadonlyArray<string>]>;
 	readonly changingProps: ReadonlyArray<readonly [string, ChangingProps]>;
+	readonly printedWarnings: import('./compiler-warnings.ts').PrintedCompilerWarnings;
 };

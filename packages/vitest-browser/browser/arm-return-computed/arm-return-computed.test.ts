@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import Page from './page.tsrx';
+import Page from './page.tsui';
 
 // A value changes while the @if hides its reader; back on the page, the reader follows the change that undoes it.
 

@@ -1,10 +1,10 @@
-import SiteNavbar from '../components/docs/navbar/site-navbar.tsrx';
-import Sidebar from '../components/docs/sidebar.tsrx';
+import SiteNavbar from '../components/docs/navbar/site-navbar.tsui';
+import Sidebar from '../components/docs/sidebar.tsui';
 
 <SiteNavbar />
 <Sidebar />
 
-[← Reading a .tsrx file](/start/reading-tsrx)
+[← Reading a .tsui file](/start/reading-tsui)
 
 # 6. Say boo!
 
@@ -15,7 +15,7 @@ import Sidebar from '../components/docs/sidebar.tsrx';
 Nobody stood in front of the camera. So who’s in the photo?
 
 <Code bleed resultSize={40} lines={14} steps={[{ label: "Tap Take a photo. Watch the picture and the button label change.", shows: "Try again" }, { label: "Change `state(false)` to `state(true)` to start at the end.", source: "state(true)" }]}>
-```tsrx title="camera.tsrx"
+```tsui title="camera.tsui"
 import { state } from '@markless/core';
 import './style.css';
 
@@ -74,7 +74,7 @@ export default function Camera() @{
 Develop the photo in five-second steps. Each step reveals another clue.
 
 <Code bleed resultSize={40} lines={17} steps={[{ label: "Advance the clock three times. What appears on the film?", shows: "15s · A ghost!" }, { label: "Try `state(2)` to start one tap from the end.", source: "state(2)" }]}>
-```tsrx title="darkroom.tsrx"
+```tsui title="darkroom.tsui"
 import { state } from '@markless/core';
 import { film } from './film.ts';
 import './style.css';

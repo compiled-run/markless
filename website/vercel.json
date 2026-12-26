@@ -5,6 +5,11 @@
 	"buildCommand": "NITRO_PRESET=vercel pnpm run build",
 	"redirects": [
 		{
+			"source": "/start/reading-tsrx",
+			"destination": "/start/reading-tsui",
+			"permanent": true
+		},
+		{
 			"source": "/start/first-app",
 			"destination": "/start/new-app",
 			"permanent": true

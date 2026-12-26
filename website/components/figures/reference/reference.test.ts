@@ -5,7 +5,11 @@ import { compactArt } from '../ink/compact-path.ts';
 
 const art = drawing();
 const manifest = (name: string) => JSON.parse(readFileSync(new URL('../../../../packages/' + name + '/package.json', import.meta.url), 'utf8')) as { dependencies?: Record<string, string> };
-const needs = (name: string) => Object.keys(manifest(name).dependencies ?? {}).filter((dep) => dep.startsWith('@markless/')).map((dep) => dep.slice('@markless/'.length)).sort();
+const needs = (name: string) =>
+	Object.entries(manifest(name).dependencies ?? {})
+		.filter(([dep, range]) => dep.startsWith('@markless/') && range.startsWith('workspace:'))
+		.map(([dep]) => dep.slice('@markless/'.length))
+		.sort();
 
 describe('packages figure', () => {
 	it('draws the same scene twice', () => {

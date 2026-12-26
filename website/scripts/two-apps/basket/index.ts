@@ -1,1 +1,1 @@
-export { basket } from './basket.tsrx';
+export { basket } from './basket.tsui';

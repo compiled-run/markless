@@ -1,8 +1,8 @@
-import PageMeta from '../../components/page-meta.tsrx';
-import SiteNavbar from '../../components/docs/navbar/site-navbar.tsrx';
-import Sidebar from '../../components/docs/sidebar.tsrx';
-import Subtitle from '../../components/docs/subtitle.tsrx';
-import Collapsible from '../../components/docs/collapsible.tsrx';
+import PageMeta from '../../components/page-meta.tsui';
+import SiteNavbar from '../../components/docs/navbar/site-navbar.tsui';
+import Sidebar from '../../components/docs/sidebar.tsui';
+import Subtitle from '../../components/docs/subtitle.tsui';
+import Collapsible from '../../components/docs/collapsible.tsui';
 
 <SiteNavbar />
 <Sidebar />
@@ -13,7 +13,7 @@ import Collapsible from '../../components/docs/collapsible.tsrx';
 
 <Subtitle text="A component is a function that returns elements and state. Write it once, then use it in as many places as you like." terms="component" />
 
-```tsrx title="post.tsrx"
+```tsui title="post.tsui"
 function Avatar({ name }: { name: string }) @{
 	<img
 		src={`/faces/${name}.jpg`}
@@ -40,11 +40,11 @@ State inside a component belongs to that one copy. Use `<Toy />` three times and
 
 Turn the robot's pink key clockwise, then let go. Only the robot walks.
 
-`Toy` is in its own file, `toy.tsrx`. Import it wherever you want to use it.
+`Toy` is in its own file, `toy.tsui`. Import it wherever you want to use it.
 
-<Code steps={[{ label: "Turn the robot's key clockwise three full turns, then let go. The mouse and the frog stay put.", shows: 'Turns: 3' }, { label: 'In nursery.tsrx, add a second `<Toy kind="frog" />` below the first. The new frog has its own key and its own turns.', source: '<Toy kind="frog" /> <Toy kind="frog" />' }]}>
-```tsrx title="nursery.tsrx"
-import Toy from './toy.tsrx';
+<Code steps={[{ label: "Turn the robot's key clockwise three full turns, then let go. The mouse and the frog stay put.", shows: 'Turns: 3' }, { label: 'In nursery.tsui, add a second `<Toy kind="frog" />` below the first. The new frog has its own key and its own turns.', source: '<Toy kind="frog" /> <Toy kind="frog" />' }]}>
+```tsui title="nursery.tsui"
+import Toy from './toy.tsui';
 
 export default function Nursery() @{
 	<section class="nursery">
@@ -56,7 +56,7 @@ export default function Nursery() @{
 	</section>
 }
 ```
-```tsrx title="toy.tsrx"
+```tsui title="toy.tsui"
 import { state } from '@markless/core';
 import * as wind from './wind.ts';
 
@@ -459,10 +459,10 @@ Pass state to a component like any other value. Change it once, and every spot t
 
 Tap Biscuit's photo under Switch account.
 
-<Code steps={[{ label: "Tap Biscuit's photo under Switch account. The top bar, the profile card and the comment all show the cat.", shows: 'Biscuit' }, { label: "Tag yourself in the lake photo: in feed.tsrx, add `<Avatar name={me} />` on its own line just above `<p class=\"comment\">`. The new one switches with the other three.", source: '<Avatar name={me} /> <p class="comment">' }]}>
-```tsrx title="feed.tsrx"
+<Code steps={[{ label: "Tap Biscuit's photo under Switch account. The top bar, the profile card and the comment all show the cat.", shows: 'Biscuit' }, { label: "Tag yourself in the lake photo: in feed.tsui, add `<Avatar name={me} />` on its own line just above `<p class=\"comment\">`. The new one switches with the other three.", source: '<Avatar name={me} /> <p class="comment">' }]}>
+```tsui title="feed.tsui"
 import { state } from '@markless/core';
-import Avatar from './avatar.tsrx';
+import Avatar from './avatar.tsui';
 import { pick } from './accounts.ts';
 
 export default function Feed() @{
@@ -496,7 +496,7 @@ export default function Feed() @{
 	</section>
 }
 ```
-```tsrx title="avatar.tsrx"
+```tsui title="avatar.tsui"
 import { photoOf } from './accounts.ts';
 
 type AvatarProps = { name: string };
@@ -687,10 +687,10 @@ A function is passed in like any other value. Inside the component, call it at t
 
 Light the gold rocket.
 
-<Code steps={[{ label: 'Light the gold rocket. When it bursts, the crowd counts it.', shows: 'Oohs: 1' }, { label: 'Light the red one and the green one. Every rocket calls the same function, so they all add to one count.', shows: 'Oohs: 3' }, { label: "In fireworks.tsrx, copy the green rocket's line and change `green` to `silver`. The new rocket counts too.", source: 'color="silver"' }]}>
-```tsrx title="fireworks.tsrx"
+<Code steps={[{ label: 'Light the gold rocket. When it bursts, the crowd counts it.', shows: 'Oohs: 1' }, { label: 'Light the red one and the green one. Every rocket calls the same function, so they all add to one count.', shows: 'Oohs: 3' }, { label: "In fireworks.tsui, copy the green rocket's line and change `green` to `silver`. The new rocket counts too.", source: 'color="silver"' }]}>
+```tsui title="fireworks.tsui"
 import { state } from '@markless/core';
-import Rocket from './rocket.tsrx';
+import Rocket from './rocket.tsui';
 
 export default function Fireworks() @{
 	let oohs = state(0);
@@ -721,7 +721,7 @@ export default function Fireworks() @{
 	</section>
 }
 ```
-```tsrx title="rocket.tsrx"
+```tsui title="rocket.tsui"
 import { state } from '@markless/core';
 
 type RocketProps = {
@@ -1005,8 +1005,8 @@ Whatever you write between a component's tags arrives inside it as **`children`*
 
 Swipe the screen sideways.
 
-<Code entry="app.tsrx" steps={[{ label: 'Swipe to the next screen. The status bar, title and home bar stay; what is between the tags of that `<Screen>` changes.', shows: 'Photos' }, { label: "In app.tsrx, write a new screen after Music: `<Screen title=\"Notes\"><p>Buy milk</p></Screen>`. Then swipe to it.", source: '<Screen title="Notes">' }]}>
-```tsrx title="screen.tsrx"
+<Code entry="app.tsui" steps={[{ label: 'Swipe to the next screen. The status bar, title and home bar stay; what is between the tags of that `<Screen>` changes.', shows: 'Photos' }, { label: "In app.tsui, write a new screen after Music: `<Screen title=\"Notes\"><p>Buy milk</p></Screen>`. Then swipe to it.", source: '<Screen title="Notes">' }]}>
+```tsui title="screen.tsui"
 import { element, state } from '@markless/core';
 import type { Children } from '@markless/core';
 import * as swipe from './swipe.ts';
@@ -1094,13 +1094,13 @@ export function Phone({
 	</div>
 }
 ```
-```tsrx title="app.tsrx"
+```tsui title="app.tsui"
 import Screen, {
 	Bubble,
 	Phone,
 	Song,
 	Tile,
-} from './screen.tsrx';
+} from './screen.tsui';
 
 export default function App() @{
 	<Phone>
@@ -1521,7 +1521,7 @@ export function tap(
 
 Yes. Write it in the parameter list:
 
-```tsrx
+```tsui
 function Stars({ size = 3 }: { size?: number }) @{
 	<p>{size} stars</p>
 }
@@ -1535,13 +1535,13 @@ function Stars({ size = 3 }: { size?: number }) @{
 
 Yes, as one object. The component calls your function with a single value, so put the values in an object:
 
-```tsrx
+```tsui
 onBang({ color, height });
 ```
 
 Your function takes the object apart:
 
-```tsrx
+```tsui
 <Rocket onBang={({ color, height }) => …} />
 ```
 

@@ -58,19 +58,19 @@ describe('press sounds', () => {
 		const files = readdirSync(new URL('./sounds/', import.meta.url)).filter(
 			(file) => !['index.ts', 'types.ts', 'things.ts', 'sheet.ts', 'README.md'].includes(file),
 		);
-		// A take made of several .tsrx pages in one folder names all of them in the file named for that folder.
+		// A take made of several .tsui pages in one folder names all of them in the file named for that folder.
 		const nameOf = (page: string) => {
 			const own = (page === '*' ? 'site' : page === '/' ? 'home' : page.slice(1).replaceAll('/', '-')) + '.ts';
 			return files.includes(own) ? own : `${page.split('/')[1]}.ts`;
 		};
 		expect(files.sort()).toEqual([...new Set(PAGES.map(({ page }) => nameOf(page)))].sort());
-		// A route is served by `pages<route>.mdx` or `.tsrx`, by its folder's `index`, or by a `[param].tsrx` beside it; `/` is `pages/index.mdx`.
+		// A route is served by `pages<route>.mdx` or `.tsui`, by its folder's `index`, or by a `[param].tsui` beside it; `/` is `pages/index.mdx`.
 		const pages = new URL('../../pages', import.meta.url).pathname;
 		const served = (route: string) => {
 			const folder = `${pages}${route.slice(0, route.lastIndexOf('/'))}`;
 			return (
-				['.mdx', '.tsrx', '/index.mdx', '/index.tsrx'].some((end) => existsSync(`${pages}${route}${end}`)) ||
-				(existsSync(folder) && readdirSync(folder).some((file) => /^\[\w+\]\.tsrx$/.test(file)))
+				['.mdx', '.tsui', '/index.mdx', '/index.tsui'].some((end) => existsSync(`${pages}${route}${end}`)) ||
+				(existsSync(folder) && readdirSync(folder).some((file) => /^\[\w+\]\.tsui$/.test(file)))
 			);
 		};
 		for (const { page } of PAGES) {

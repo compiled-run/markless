@@ -16,8 +16,8 @@ const error = (id: string): MarklessDevErrorPayload => ({
 	diagnostics: [],
 	details: 'broken',
 });
-const shown = error('/app/App.tsrx');
-const other = error('/app/Other.tsrx');
+const shown = error('/app/App.tsui');
+const other = error('/app/Other.tsui');
 const edit = (source: string): SourceEdit => ({ source, verdict: Promise.resolve(undefined) });
 const previous = edit('previous');
 const saved = edit('saved');

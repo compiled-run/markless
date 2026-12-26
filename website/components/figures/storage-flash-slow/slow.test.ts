@@ -5,7 +5,7 @@ import { END, SNAP, clampTime, phaseAt, sayAt } from './model.ts';
 
 const art = drawing();
 const page = readFileSync(new URL('../../../pages/build/storage.mdx', import.meta.url), 'utf8');
-const piece = readFileSync(new URL('./flash-slow.tsrx', import.meta.url), 'utf8');
+const piece = readFileSync(new URL('./flash-slow.tsui', import.meta.url), 'utf8');
 
 describe('slow motion', () => {
 	it('covers the first half-second, with the usual page snapping at 300 ms', () => {
@@ -47,7 +47,7 @@ describe('slow motion', () => {
 	});
 
 	it('is on the Storage page', () => {
-		expect(page).toContain("import FlashSlow from '../../components/figures/storage-flash-slow/flash-slow.tsrx';");
+		expect(page).toContain("import FlashSlow from '../../components/figures/storage-flash-slow/flash-slow.tsui';");
 		expect(page).toContain('<FlashSlow />');
 	});
 });

@@ -52,7 +52,7 @@ const LOOSE_H = 24;
 const LOOSE_GAP = 32;
 export const SCENE_H = 150;
 
-export const fileOf = (file: File) => `pages/${file.place === 'shop' ? 'shop/' : ''}${file.name}.tsrx`;
+export const fileOf = (file: File) => `pages/${file.place === 'shop' ? 'shop/' : ''}${file.name}.tsui`;
 const inPages = (files: readonly File[]) => files.filter((file) => file.place !== 'loose');
 const byName = (a: File, b: File) => a.name.localeCompare(b.name);
 
@@ -75,7 +75,7 @@ export interface Answer {
 /** The one page that throws while it is prepared, whatever it is called and wherever it sits. */
 export const BROKEN: Id = 'broken';
 
-/** What answers `address`: the file whose route fits, pages/500.tsrx when that page throws, pages/404.tsrx when none fits, else the router's bare text. */
+/** What answers `address`: the file whose route fits, pages/500.tsui when that page throws, pages/404.tsui when none fits, else the router's bare text. */
 export function answer(files: readonly File[], address: string): Answer {
 	const tree = inPages(files);
 	const manifest = buildRouteManifestFromFileIds(tree.map(fileOf));
@@ -96,13 +96,13 @@ export const isStatusPage = (file: File) => file.place === 'root' && (file.name 
 /** The address of the page that throws, or '' while it is out of pages. */
 export const brokenAddress = (files: readonly File[]) => addressOf(fileById(files, BROKEN));
 
-/** The address a file in pages answers, or '' for a loose file or a status page such as 404.tsrx. */
+/** The address a file in pages answers, or '' for a loose file or a status page such as 404.tsui. */
 export function addressOf(file: File): string {
 	if (file.place === 'loose') return '';
 	return buildRouteManifestFromFileIds([fileOf(file)]).routes[0]?.pathname ?? '';
 }
 
-/** An address no file answers, for opening 404.tsrx. */
+/** An address no file answers, for opening 404.tsui. */
 export function strayAddress(files: readonly File[]): string {
 	for (const address of ['/socks', '/shop/socks', '/nope'])
 		if (!answer(files, address).found) return address;
@@ -114,13 +114,13 @@ export function refusal(files: readonly File[], next: File): string {
 	if (next.place === 'loose') return roomAt(files, next) ? '' : 'No room left on the paper';
 	const folder = next.place === 'shop' ? 'shop' : 'pages';
 	if (files.some((other) => other.id !== next.id && other.place === next.place && other.name === next.name))
-		return `${folder} already has ${next.name}.tsrx`;
+		return `${folder} already has ${next.name}.tsui`;
 	try {
 		buildRouteManifestFromFileIds(inPages(files.map((file) => (file.id === next.id ? next : file))).map(fileOf));
 		return '';
 	} catch (error) {
 		const message = error instanceof Error ? error.message : '';
-		if (message.includes('Nested status pages')) return `${next.name}.tsrx only works in pages`;
+		if (message.includes('Nested status pages')) return `${next.name}.tsui only works in pages`;
 		if (message.includes('Route conflict')) return `${addressOf(next)} would have two files`;
 		return 'The router refuses it';
 	}

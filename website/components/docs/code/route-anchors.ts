@@ -19,7 +19,7 @@ export function lowerRouteAnchors(
 	}
 	const problems: CodeDiagnostic[] = [];
 	const lowered = files.map((file) => {
-		if (!file.name.endsWith('.tsrx')) return file;
+		if (!file.name.endsWith('.tsui')) return file;
 		let ast: ReturnType<typeof parseTsrxModule>;
 		try {
 			ast = parseTsrxModule(file.code);

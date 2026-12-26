@@ -1,10 +1,10 @@
-import PageMeta from '../../components/page-meta.tsrx';
-import SiteNavbar from '../../components/docs/navbar/site-navbar.tsrx';
-import Sidebar from '../../components/docs/sidebar.tsrx';
-import Subtitle from '../../components/docs/subtitle.tsrx';
-import Collapsible from '../../components/docs/collapsible.tsrx';
-import WishHandsAnatomy from '../../components/figures/elements2/wish-hands/wish-hands-anatomy.tsrx';
-import TermParagraph from '../../components/docs/term-paragraph.tsrx';
+import PageMeta from '../../components/page-meta.tsui';
+import SiteNavbar from '../../components/docs/navbar/site-navbar.tsui';
+import Sidebar from '../../components/docs/sidebar.tsui';
+import Subtitle from '../../components/docs/subtitle.tsui';
+import Collapsible from '../../components/docs/collapsible.tsui';
+import WishHandsAnatomy from '../../components/figures/elements2/wish-hands/wish-hands-anatomy.tsui';
+import TermParagraph from '../../components/docs/term-paragraph.tsui';
 
 <SiteNavbar />
 <Sidebar />
@@ -15,7 +15,7 @@ import TermParagraph from '../../components/docs/term-paragraph.tsrx';
 
 <Subtitle text="Focus an input, play a video or open a modal from your code." />
 
-```tsrx title="lesson.tsrx"
+```tsui title="lesson.tsui"
 import { element } from '@markless/core';
 
 export default function Lesson() @{
@@ -40,7 +40,7 @@ Any function the browser gives an element works this way: `focus()` on an input,
 Tap the girl to swing. Each swing calls `animate()` on the stick and on the piñata.
 
 <Code steps={[{ label: 'Swing five times. The piñata bursts, then swing again at the empty rope.', shows: 'Sweets!' }, { label: 'Make it swing harder: in swing.ts, change `18deg` to `40deg`.', source: '40deg' }]}>
-```tsrx title="party.tsrx"
+```tsui title="party.tsui"
 import { element, state } from '@markless/core';
 import { cheer, strike, sway } from './swing.ts';
 
@@ -214,7 +214,7 @@ export function cheer(hits: number) {
 
 An element inside an `@if` isn't always on the page. Add `| undefined` to its type and write `?.` before the function, and a call while the element is gone does nothing. Leave out `| undefined` and the build tells you.
 
-```tsrx
+```tsui
 const note = element<HTMLTextAreaElement | undefined>();
 
 @if (writing) {
@@ -237,8 +237,8 @@ The variable is the real DOM element, so anything the browser lets you do with a
 
 <TermParagraph text="Pull the plunger, then press a flipper as the ball reaches it." terms="plunger flipper" />
 
-<Code steps={[{ label: 'Pull the plunger back and let go: the longer you hold it, the harder it shoots. Then hit the ball with a flipper as it comes down. A hit scores +500.', shows: '+500' }, { label: 'Make a flipper hit worth more: in pinball.tsrx, change `scored(500)` to `scored(5000)`, then hit the ball again.', source: 'scored(5000)' }]}>
-```tsrx title="pinball.tsrx"
+<Code steps={[{ label: 'Pull the plunger back and let go: the longer you hold it, the harder it shoots. Then hit the ball with a flipper as it comes down. A hit scores +500.', shows: '+500' }, { label: 'Make a flipper hit worth more: in pinball.tsui, change `scored(500)` to `scored(5000)`, then hit the ball again.', source: 'scored(5000)' }]}>
+```tsui title="pinball.tsui"
 import { element, state } from '@markless/core';
 import * as table from './table.ts';
 
@@ -1374,7 +1374,7 @@ export function launch(table: Table) {
 
 A label has to know which input it belongs to. Put the same variable on both:
 
-```tsrx
+```tsui
 <label for={rain}>Rain</label>
 <input el={rain} type="range" />
 ```
@@ -1383,8 +1383,8 @@ That connects them. You never write an id.
 
 Press a word on the mixer, then move its slider with the arrow keys.
 
-<Code steps={[{ label: 'Press the word Cat, then hold the up arrow. Her cat starts to purr.', shows: 'Playing: a purring cat.' }, { label: 'Make the cat a label too: in study-stream.tsrx, change `<i class="cat"` to `<label class="cat" for={cat}`, then press the cat.', source: '<label class="cat" for={cat}' }]}>
-```tsrx title="study-stream.tsrx"
+<Code steps={[{ label: 'Press the word Cat, then hold the up arrow. Her cat starts to purr.', shows: 'Playing: a purring cat.' }, { label: 'Make the cat a label too: in study-stream.tsui, change `<i class="cat"` to `<label class="cat" for={cat}`, then press the cat.', source: '<label class="cat" for={cat}' }]}>
+```tsui title="study-stream.tsui"
 import { element, state } from '@markless/core';
 import { quiet, read, say } from './mixer.ts';
 
@@ -1688,7 +1688,7 @@ export function say(mix: Mix) {
 
 An `@for` makes many elements. To get all of them, add `[]` to the type:
 
-```tsrx
+```tsui
 const fans = element<HTMLButtonElement[]>();
 
 @for (const fan of crowd; key fan.seat) {
@@ -1701,7 +1701,7 @@ Now `fans` is an array of every button, in the order they are on the page.
 Tap any fan to start a wave.
 
 <Code steps={[{ label: 'Tap Diego, the last fan in the front row. The wave rolls all the way to the other end.', shows: 'Diego started the wave.' }, { label: 'Make the wave slower: in wave.ts, change `70` to `200`, then tap a fan in the middle.', source: '* 200' }]}>
-```tsrx title="stand.tsrx"
+```tsui title="stand.tsui"
 import { element, state } from '@markless/core';
 import { crowd } from './crowd.ts';
 import { wave } from './wave.ts';
@@ -1846,7 +1846,7 @@ export const crowd = names.map((name, seat) => ({
 
 Give the element `attach` and a function. Markless calls it with the element once the page has loaded and the browser is idle, or sooner if an event on it or inside it happens first. Add `onVisible`, as here, and it waits until the element scrolls into view. An element an `@if` shows later gets it straight away. Return a function, and Markless calls that one when the element leaves the page.
 
-```tsrx
+```tsui
 <canvas attach={(canvas) => drawChart(canvas)} onVisible={() => {}} />
 ```
 

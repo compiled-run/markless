@@ -5,7 +5,7 @@ import { drawing } from './planes.ts';
 
 const art = drawing();
 const page = readFileSync(new URL('../../../../pages/_async-newest-3.mdx', import.meta.url), 'utf8');
-const piece = readFileSync(new URL('./planes-anatomy.tsrx', import.meta.url), 'utf8');
+const piece = readFileSync(new URL('./planes-anatomy.tsui', import.meta.url), 'utf8');
 
 describe('two paper planes, and a window that keeps only the newest', () => {
 	it('numbers each throw as a looping plane then a straight one, with fixed flight times', () => {
@@ -44,7 +44,7 @@ describe('two paper planes, and a window that keeps only the newest', () => {
 	});
 
 	it('is on the trial page', () => {
-		expect(page).toContain("import PlanesAnatomy from '../components/figures/async2/planes/planes-anatomy.tsrx';");
+		expect(page).toContain("import PlanesAnatomy from '../components/figures/async2/planes/planes-anatomy.tsui';");
 		expect(page).toContain('<PlanesAnatomy />');
 	});
 });

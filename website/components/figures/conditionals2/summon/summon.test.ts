@@ -5,7 +5,7 @@ import { drawing } from './summon.ts';
 
 const art = drawing();
 const page = readFileSync(new URL('../../../../pages/_conditionals-figure-variants.mdx', import.meta.url), 'utf8');
-const piece = readFileSync(new URL('./summon-anatomy.tsrx', import.meta.url), 'utf8');
+const piece = readFileSync(new URL('./summon-anatomy.tsui', import.meta.url), 'utf8');
 
 describe('a summoning circle whose familiar exists only while the crystal is in', () => {
 	it('powers the circle only near the socket, and says what was removed', () => {
@@ -44,7 +44,7 @@ describe('a summoning circle whose familiar exists only while the crystal is in'
 	});
 
 	it('is on the trial page', () => {
-		expect(page).toContain("import SummonAnatomy from '../components/figures/conditionals2/summon/summon-anatomy.tsrx';");
+		expect(page).toContain("import SummonAnatomy from '../components/figures/conditionals2/summon/summon-anatomy.tsui';");
 		expect(page).toContain('<SummonAnatomy />');
 	});
 });

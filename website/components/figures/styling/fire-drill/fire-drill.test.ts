@@ -5,7 +5,7 @@ import { drawing } from './fire-drill.ts';
 
 const art = drawing();
 const page = readFileSync(new URL('../../../../pages/_styling-inside-3.mdx', import.meta.url), 'utf8');
-const piece = readFileSync(new URL('./fire-drill-anatomy.tsrx', import.meta.url), 'utf8');
+const piece = readFileSync(new URL('./fire-drill-anatomy.tsui', import.meta.url), 'utf8');
 
 describe('an office block where the alarm reaches the tenant and the landlord’s paint does not', () => {
 	it('swaps between the landlord’s two coats and says what each change did', () => {
@@ -27,7 +27,7 @@ describe('an office block where the alarm reaches the tenant and the landlord’
 
 	it('names only the two files and the two things that cross or stop', () => {
 		const words = [...piece.matchAll(/<text[^>]*>([^<]*)<\/text>/g)].map((m) => m[1]);
-		expect(words).toEqual(['building.tsrx', 'tenant.tsrx', '.door', '--alarm']);
+		expect(words).toEqual(['building.tsui', 'tenant.tsui', '.door', '--alarm']);
 	});
 
 	it('keeps every animation behind the reduced-motion guard, with names of its own', () => {
@@ -55,7 +55,7 @@ describe('an office block where the alarm reaches the tenant and the landlord’
 	});
 
 	it('is on the trial page', () => {
-		expect(page).toContain("import FireDrillAnatomy from '../components/figures/styling/fire-drill/fire-drill-anatomy.tsrx';");
+		expect(page).toContain("import FireDrillAnatomy from '../components/figures/styling/fire-drill/fire-drill-anatomy.tsui';");
 		expect(page).toContain('<FireDrillAnatomy />');
 	});
 });

@@ -1,44 +1,41 @@
-import Subtitle from '../../components/docs/subtitle.tsrx';
-import PageMeta from '../../components/page-meta.tsrx';
-import SiteNavbar from '../../components/docs/navbar/site-navbar.tsrx';
-import Sidebar from '../../components/docs/sidebar.tsrx';
-import EditorFigure from '../../components/figures/editor-setup/editor-figure.tsrx';
-import Collapsible from '../../components/docs/collapsible.tsrx';
+import Subtitle from '../../components/docs/subtitle.tsui';
+import PageMeta from '../../components/page-meta.tsui';
+import SiteNavbar from '../../components/docs/navbar/site-navbar.tsui';
+import Sidebar from '../../components/docs/sidebar.tsui';
+import EditorFigure from '../../components/figures/editor-setup/editor-figure.tsui';
+import Collapsible from '../../components/docs/collapsible.tsui';
 
 <SiteNavbar />
 <Sidebar />
 
 # Editor setup
 
-<PageMeta time="2 min" assumes="reading-tsrx" />
+<PageMeta time="2 min" assumes="reading-tsui" />
 
-<Subtitle text="Set up two pieces once, and your editor suggests code and underlines mistakes in .tsrx files as you type." />
+<Subtitle text="Set up two pieces once, and your editor suggests code and underlines mistakes in .tsui files as you type." />
 
 ```json title="tsconfig.json"
 {
-	"contentMappers": [{ "package": "@tsrx/content-mapper", "extensions": [".tsrx"] }],
-	"tsrx": {
-		"compiler": "@markless/compiler/editor"
-	}
+	"contentMappers": [{ "package": "@markless/compiler", "extensions": [".tsui"] }]
 }
 ```
 
 The two pieces:
 
-- **The TSRX Syntax extension** colors `.tsrx` files in your editor.
-- **TypeScript 7.1** suggests code and underlines mistakes. These lines let it read `.tsrx` files.
+- **The TSUI extension** colors `.tsui` files in your editor.
+- **TypeScript 7.1** suggests code and underlines mistakes. This line lets it read `.tsui` files through the Markless compiler.
 
 A new app from `npm create markless` already has these lines.
 
 ## Your editor checks as you type
 
-Without TypeScript, a misspelled name shows up only when the page breaks. With it, your editor underlines the mistake as you type.
+Without this setup, a misspelled name shows up only when the page breaks. With it, your editor underlines the mistake as you type.
 
 Send the balloons, then add a tower where they get through.
 
-<Code bleed resultSize={36} lines={8} entry="defense.tsrx" steps={[{ label: 'Press Send wave 1 on the signpost. Three balloons get away.', shows: 'Got away: 3' }, { label: 'Under the cannon, add `<Bow at={oak} />`, then send the next wave.', shows: 'Popped: 6' }, { label: 'Change `oak` to `oka`.', source: '{oka}' }]}>
-```tsrx title="defense.tsrx"
-import { Bow, Cannon, Park } from './park.tsrx';
+<Code bleed resultSize={36} lines={8} entry="defense.tsui" steps={[{ label: 'Press Send wave 1 on the signpost. Three balloons get away.', shows: 'Got away: 3' }, { label: 'Under the cannon, add `<Bow at={oak} />`, then send the next wave.', shows: 'Popped: 6' }, { label: 'Change `oak` to `oka`.', source: '{oka}' }]}>
+```tsui title="defense.tsui"
+import { Bow, Cannon, Park } from './park.tsui';
 import { brook, mill, oak } from './map.ts';
 
 export default function Defense() @{
@@ -47,7 +44,7 @@ export default function Defense() @{
 	</Park>
 }
 ```
-```tsrx title="park.tsrx"
+```tsui title="park.tsui"
 import { computed, state } from '@markless/core';
 import type { Children } from '@markless/core';
 import { fly, mood, spots } from './map.ts';
@@ -641,9 +638,9 @@ export function mood(
 ```
 </Code>
 
-On a computer, typing `<` lists your components. `oka` is underlined because no import or variable has that name. Your editor does both in every `.tsrx` file, once you type a letter after `<`.
+On a computer, typing `<` lists your components. `oka` is underlined because no import or variable has that name. Your editor does both in every `.tsui` file.
 
-<Collapsible sprite="bulb" summary="What else does TypeScript show in my editor?">
+<Collapsible sprite="bulb" summary="What else shows up in my editor?">
 
 - Inside a tag, it lists that component's props and the values each one takes.
 - Point at a name to see its type: `let name: string`.
@@ -657,52 +654,45 @@ In VS Code it is one press. Press Install, and the code turns to color.
 
 <EditorFigure />
 
-- **VS Code, Cursor or Windsurf.** Install [TSRX Syntax](https://marketplace.visualstudio.com/items?itemName=TSRX.tsrx-vscode-plugin). Cursor and Windsurf get it [from Open VSX](https://open-vsx.org/extension/TSRX/tsrx-vscode-plugin). A new app makes the editor offer it when you open the folder.
-- **VS Code** also needs [TypeScript (Native Preview)](https://marketplace.visualstudio.com/items?itemName=TypeScriptTeam.native-preview), which runs TypeScript 7. A new app offers it too. When VS Code asks to use the workspace's TypeScript and to run external code, allow both.
-- **Zed.** Nothing to install. A new app's `.zed/settings.json` installs the extension that colors the file. Zed can't run TypeScript 7 on `.tsrx` files yet.
+- **VS Code.** Install [TSUI](https://marketplace.visualstudio.com/items?itemName=compiled.tsui), and [TypeScript (Native Preview)](https://marketplace.visualstudio.com/items?itemName=TypeScriptTeam.native-preview), which runs TypeScript 7. A new app makes the editor offer both when you open the folder. When VS Code asks to use the workspace's TypeScript and to run external code, allow both.
+- **Cursor or Windsurf.** They install from Open VSX, where TSUI isn't published yet.
+- **Zed.** There's no extension for `.tsui` files yet, so they open as plain text.
 - **Any other editor** that runs TypeScript 7.1's own language server (`tsc --lsp --stdio`) reads the same `tsconfig.json` lines.
 
 From a terminal:
 
 ```bash
-code --install-extension TSRX.tsrx-vscode-plugin
+code --install-extension compiled.tsui
 code --install-extension TypeScriptTeam.native-preview
 ```
-
-Uninstall the older `ripple-ts.ripple-ts-vscode-plugin` if you have it, or the two fight over `.tsrx` files.
 
 <Collapsible sprite="bulb" summary="What does each line in a new app's tsconfig.json do?">
 
 ```json title="tsconfig.json"
 {
-	"contentMappers": [{ "package": "@tsrx/content-mapper", "extensions": [".tsrx"] }],
-	"tsrx": {
-		"compiler": "@markless/compiler/editor"
-	},
+	"contentMappers": [{ "package": "@markless/compiler", "extensions": [".tsui"] }],
 	"compilerOptions": {
 		"jsx": "preserve"
 	}
 }
 ```
 
-- `tsrx.compiler` makes the TSRX tools read `.tsrx` files with the Markless compiler.
-- `contentMappers` sends every `.tsrx` file to `@tsrx/content-mapper`, so suggestions, errors and imports of `.tsrx` files work.
+- `contentMappers` sends every `.tsui` file to the Markless compiler, so hovers, suggestions, errors and `.tsui` imports work.
+- `jsx` tells TypeScript to accept the elements the compiler hands it.
 
-Not sure a line is right? Compare your `tsconfig.json` with the block above. Without the `contentMappers` line, hovering a name in a `.tsrx` file shows nothing.
+Not sure a line is right? Compare your `tsconfig.json` with the block above. Without the `contentMappers` line, hovering a name in a `.tsui` file shows nothing.
 
 </Collapsible>
 
 <Collapsible sprite="bulb" summary="What can't TypeScript 7.1 do yet?">
 
-Markless needs TypeScript 7.1. Hover, go to definition, suggestions and type errors work. These don't yet:
+Markless needs TypeScript 7.1; TypeScript 5.9 isn't supported. Hover, go to definition, suggestions and type errors work. These don't yet:
 
 - Markless warnings in the editor. The dev server and the build print them.
 - Tag suggestions straight after a bare `<`. Type one letter first.
 - An auto-import that adds a new `import` line ([microsoft/TypeScript#64119](https://github.com/microsoft/TypeScript/issues/64119)).
 - Rename, in some files ([microsoft/TypeScript#63879](https://github.com/microsoft/TypeScript/issues/63879)).
 - Find File References and Go to Source Definition.
-
-[tsrx-org/tsrx#136](https://github.com/tsrx-org/tsrx/issues/136) tracks every known gap.
 
 </Collapsible>
 

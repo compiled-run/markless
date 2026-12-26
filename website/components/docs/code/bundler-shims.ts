@@ -28,8 +28,3 @@ export const ssrExportAllKey = '__vite_ssr_exportAll__';
 export const ssrExportNameKey = '__vite_ssr_exportName__';
 export const ssrImportMetaKey = '__vite_ssr_import_meta__';
 export const ssrModuleExportsKey = '__vite_ssr_exports__';
-
-/** The bundler's yield between module compiles; the worker has no `setImmediate`. */
-export function yieldToEventLoop(): Promise<void> {
-	return new Promise<void>((resolve) => setTimeout(resolve, 0));
-}

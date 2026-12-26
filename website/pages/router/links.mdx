@@ -1,11 +1,11 @@
-import PageMeta from '../../components/page-meta.tsrx';
-import SiteNavbar from '../../components/docs/navbar/site-navbar.tsrx';
-import Sidebar from '../../components/docs/sidebar.tsrx';
-import Subtitle from '../../components/docs/subtitle.tsrx';
-import Collapsible from '../../components/docs/collapsible.tsrx';
-import RouteKey from '../../components/figures/route-key/route-key.tsrx';
-import Caddie from '../../components/figures/links-early-caddie-clean-1/caddie-clean.tsrx';
-import LinksPrefetchOff from '../../components/figures/links-prefetch-off-1/prefetch-off.tsrx';
+import PageMeta from '../../components/page-meta.tsui';
+import SiteNavbar from '../../components/docs/navbar/site-navbar.tsui';
+import Sidebar from '../../components/docs/sidebar.tsui';
+import Subtitle from '../../components/docs/subtitle.tsui';
+import Collapsible from '../../components/docs/collapsible.tsui';
+import RouteKey from '../../components/figures/route-key/route-key.tsui';
+import Caddie from '../../components/figures/links-early-caddie-clean-1/caddie-clean.tsui';
+import LinksPrefetchOff from '../../components/figures/links-prefetch-off-1/prefetch-off.tsui';
 
 <SiteNavbar />
 <Sidebar />
@@ -16,7 +16,7 @@ import LinksPrefetchOff from '../../components/figures/links-prefetch-off-1/pref
 
 <Subtitle text={'A link between your pages is plain HTML, like `<a href="/menu">`.'} terms="route" />
 
-```tsrx title="pages/lesson.tsrx"
+```tsui title="pages/lesson.tsui"
 export default function Lesson() @{
 	<article>
 		<h1>White belt, lesson one</h1>
@@ -46,13 +46,13 @@ Try both keys in the door.
 
 The check works on a link written with the file's [brackets](/router/pages#a-variable-in-the-address):
 
-```tsrx
+```tsui
 <a href="/belts/[color]" params={{ color: 'black' }}>
 	Skip to black belt
 </a>
 ```
 
-- **`href`** matches your folders and files: `pages/belts/[color].tsrx`
+- **`href`** matches your folders and files: `pages/belts/[color].tsui`
 - **`params`** says which belt you are pointing to, so the link opens `/belts/black`
 
 Writing the plain address opens the same page with no check.
@@ -63,10 +63,10 @@ Most sites load a whole new page on every click. Here, what both pages share sta
 
 Lather his face with the brush, then pick a haircut from the wall.
 
-<Code bleed resultSize={42} lines={11} entry="cut.tsrx" steps={[{ label: 'Drag the brush across his face, then press the Mohawk card.', shows: 'mohawk cut' }, { label: 'In cut.tsrx, change `<Customer />` to `<Customer cut={params.cut} />`, then pick another cut.', source: 'Customer cut={params.cut}' }]}>
-```tsrx title="cut.tsrx"
+<Code bleed resultSize={42} lines={11} entry="cut.tsui" steps={[{ label: 'Drag the brush across his face, then press the Mohawk card.', shows: 'mohawk cut' }, { label: 'In cut.tsui, change `<Customer />` to `<Customer cut={params.cut} />`, then pick another cut.', source: 'Customer cut={params.cut}' }]}>
+```tsui title="cut.tsui"
 import { state } from '@markless/core';
-import Customer from './customer.tsrx';
+import Customer from './customer.tsui';
 
 // The page at /cut/[cut].
 function Cut({
@@ -99,7 +99,7 @@ export default function Barber() @{
 	</div>
 }
 ```
-```tsrx title="customer.tsrx"
+```tsui title="customer.tsui"
 import { computed, state } from '@markless/core';
 import { dab, hand, mood, mug } from './brush.ts';
 import type { Dab } from './brush.ts';
@@ -497,7 +497,7 @@ Links to other sites, downloads and new-tab clicks work as they always do.
 
 Pass the page's address, `url.pathname`, to your menu as `path`. Then set `aria-current` on the link that matches:
 
-```tsrx
+```tsui
 <Link
 	href="/shop"
 	aria-current={path === '/shop' ? 'page' : 'false'}
@@ -522,7 +522,7 @@ Some links should wait for the click, like one that signs you out. Add **`prefet
 
 <LinksPrefetchOff />
 
-```tsrx
+```tsui
 <Link href="/logout" prefetch={false}>Log out</Link>
 ```
 
@@ -536,7 +536,7 @@ Three things can start an early load:
 
 Set one for a single link:
 
-```tsrx
+```tsui
 <Link href="/pricing" prefetch="viewport">Pricing</Link>
 ```
 
@@ -556,8 +556,8 @@ A link opens a page only when someone clicks it. To open one when something else
 
 Slide a stone lid toward you. One of them hides a mummy.
 
-<Code bleed resultSize={40} lines={18} address="/tomb" steps={[{ label: 'Slide a lid aside, then sneak back in and try another.', shows: 'Sneak back in' }, { label: "In pages/tomb.tsrx, change `'/run'` to `'/gold'`, then wake the mummy.", source: "'mummy' ? '/gold'" }]}>
-```tsrx title="pages/tomb.tsrx"
+<Code bleed resultSize={40} lines={18} address="/tomb" steps={[{ label: 'Slide a lid aside, then sneak back in and try another.', shows: 'Sneak back in' }, { label: "In pages/tomb.tsui, change `'/run'` to `'/gold'`, then wake the mummy.", source: "'mummy' ? '/gold'" }]}>
+```tsui title="pages/tomb.tsui"
 import {
 	computed,
 	state,
@@ -601,7 +601,7 @@ export default function Tomb() @{
 	</div>
 }
 ```
-```tsrx title="pages/[way].tsrx"
+```tsui title="pages/[way].tsui"
 import { exits } from '../lids.ts';
 
 export default function Way({
@@ -1067,7 +1067,7 @@ export async function placeOrder() {
 - **Back and Forward** return to the spot where you left it.
 - **`scroll={false}`** keeps the spot you are at now, for tabs inside one page:
 
-```tsrx
+```tsui
 <Link href="/shop/bikes" scroll={false}>Bikes</Link>
 ```
 

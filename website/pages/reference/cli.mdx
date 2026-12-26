@@ -1,10 +1,10 @@
-import Subtitle from '../../components/docs/subtitle.tsrx';
-import MarkedList from '../../components/docs/marked-list.tsrx';
-import DefList from '../../components/docs/def-list.tsrx';
-import PageMeta from '../../components/page-meta.tsrx';
-import SiteNavbar from '../../components/docs/navbar/site-navbar.tsrx';
-import Sidebar from '../../components/docs/sidebar.tsrx';
-import CliTerminal from '../../components/figures/cli-terminal/terminal.tsrx';
+import Subtitle from '../../components/docs/subtitle.tsui';
+import MarkedList from '../../components/docs/marked-list.tsui';
+import DefList from '../../components/docs/def-list.tsui';
+import PageMeta from '../../components/page-meta.tsui';
+import SiteNavbar from '../../components/docs/navbar/site-navbar.tsui';
+import Sidebar from '../../components/docs/sidebar.tsui';
+import CliTerminal from '../../components/figures/cli-terminal/terminal.tsui';
 
 <SiteNavbar />
 <Sidebar />
@@ -65,13 +65,13 @@ Options take a value as `--starter app` or `--starter=app`. An unknown option st
 Every starter is an app with pages, built on `@markless/router` and Nitro.
 
 <DefList items={[
-	{ term: 'minimal', on: 'Learn Markless', text: '`document.tsrx` and `pages/index.tsrx`, a page with a counter button.' },
-	{ term: 'app', on: 'Build an app', text: 'The same, plus `pages/404.tsrx` and `pages/500.tsrx`.' },
+	{ term: 'minimal', on: 'Learn Markless', text: '`document.tsui` and `pages/index.tsui`, a page with a counter button.' },
+	{ term: 'app', on: 'Build an app', text: 'The same, plus `pages/404.tsui` and `pages/500.tsui`.' },
 	{ term: 'full-stack', on: 'Full-stack app', text: 'The same as `app`, plus `api/health.ts`, `middleware/request.ts` and `test/health.test.ts`.' },
-	{ term: 'docs', on: 'Write docs', text: '`document.tsrx`, three MDX pages (`pages/index.mdx`, `pages/docs/index.mdx` and `pages/docs/[...slug].mdx`), and `Article.tsrx` and `Nav.tsrx` under `components/docs/`.' },
+	{ term: 'docs', on: 'Write docs', text: '`document.tsui`, three MDX pages (`pages/index.mdx`, `pages/docs/index.mdx` and `pages/docs/[...slug].mdx`), and `Article.tsui` and `Nav.tsui` under `components/docs/`.' },
 ]} />
 
-Every starter also gets `package.json`, `tsconfig.json`, `vite.config.ts`, `README.md`, `.gitignore`, `public/` and `scripts/route-types.mjs`, plus `.vscode/` or `.zed/` for the editor you pick.
+Every starter also gets `package.json`, `tsconfig.json`, `vite.config.ts`, `README.md`, `.gitignore`, `public/` and `scripts/route-types.mjs`, plus `.vscode/` if you pick VS Code.
 
 ## A new app's scripts
 
@@ -80,7 +80,7 @@ Every starter also gets `package.json`, `tsconfig.json`, `vite.config.ts`, `READ
 | `dev` | `vp dev` | Starts the dev server on `http://localhost:3000`. |
 | `build` | `vp build` | Builds the app and its server into `.output/`. |
 | `preview` | `vp preview` | Serves the build. |
-| `check` | `vp check && vp run typecheck` | Checks formatting and lint, then type-checks `.ts` and `.tsrx` files. |
+| `check` | `vp check && vp run typecheck` | Checks formatting and lint, then type-checks `.ts` and `.tsui` files. |
 | `fmt` | `vp fmt` | Formats the code. |
 | `test` | `vp test run` | Runs Vitest. |
 

@@ -1,7 +1,6 @@
 import { expect, test } from 'vitest';
 import { compileTsrxModule } from '../../src/index.ts';
 import { parseModule } from '../../src/js-ast.ts';
-import { asNodes, type AnyNode } from '../../src/ast/nodes.ts';
 import { collectModuleImports } from '../../src/passes/semantic-graph/imports.ts';
 
 // A type-only binding is erased before anything runs, so a symbol module that
@@ -13,7 +12,7 @@ type Compiled = Awaited<ReturnType<typeof compileTsrxModule>>;
 
 function compile(source: string) {
 	return compileTsrxModule({
-		filename: 'src/seed.tsrx',
+		filename: 'src/seed.tsui',
 		source,
 		buildId: 'build',
 		resolverId: 'resolver',
@@ -233,9 +232,7 @@ test('collectModuleImports flags every type-only shape and leaves value records 
 		'',
 	].join('\n');
 
-	expect(
-		collectModuleImports(asNodes(parseModule(source, 'x.ts').body as unknown as AnyNode)),
-	).toEqual([
+	expect(collectModuleImports(parseModule(source, 'x.ts').body)).toEqual([
 		{
 			localName: 'Limit',
 			importedName: 'Limit',

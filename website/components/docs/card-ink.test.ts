@@ -34,7 +34,7 @@ describe('keyword card drawings', () => {
 	});
 
 	it('paints each keyword sheet from global.css by its file, never through a variable', () => {
-		for (const keyword of keywords) expect(css).toContain(`.tsrx-tip[data-ink='${inkName(keyword)}'] > .tsrx-tip-title::before {\n\tmask-image: url(/card-ink/${inkName(keyword)}.svg);`);
+		for (const keyword of keywords) expect(css).toContain(`.tsui-tip[data-ink='${inkName(keyword)}'] > .tsui-tip-title::before {\n\tmask-image: url(/card-ink/${inkName(keyword)}.svg);`);
 		for (const declaration of css.match(/[^;{}]*url\(\/card-ink[^;]*;/g) ?? []) expect(declaration).not.toContain('var(');
 	});
 

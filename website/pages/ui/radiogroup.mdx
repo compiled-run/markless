@@ -1,7 +1,7 @@
-import AnatomyTable from '../../components/docs/anatomy-table.tsrx';
-import SiteNavbar from '../../components/docs/navbar/site-navbar.tsrx';
-import Sidebar from '../../components/docs/sidebar.tsrx';
-import Callout from '../../components/docs/callout.tsrx';
+import AnatomyTable from '../../components/docs/anatomy-table.tsui';
+import SiteNavbar from '../../components/docs/navbar/site-navbar.tsui';
+import Sidebar from '../../components/docs/sidebar.tsui';
+import Callout from '../../components/docs/callout.tsui';
 
 <SiteNavbar />
 <Sidebar />
@@ -13,7 +13,7 @@ import Callout from '../../components/docs/callout.tsrx';
 `radiogroup` is a set of choices where a person picks exactly one. Use it for a short list that
 fits on screen, such as a billing period or a shipping speed.
 
-```tsrx
+```tsui
 import { radiogroup } from '@markless/ui';
 
 export default function Billing() @{
@@ -78,7 +78,7 @@ unless `loop` is `false`. The arrows of the other axis do nothing. An arrow with
 Set `name` once on the root. Every option's input submits under it, and only the chosen option is
 sent. Set `required` on the root when the form needs a choice.
 
-```tsrx
+```tsui
 <radiogroup.root name="plan" required>
 ```
 

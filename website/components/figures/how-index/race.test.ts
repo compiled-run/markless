@@ -6,7 +6,7 @@ import { compactArt } from '../ink/compact-path.ts';
 
 const sceneArt = drawing();
 const page = readFileSync(new URL('../../../pages/how-it-works/index.mdx', import.meta.url), 'utf8');
-const piece = readFileSync(new URL('./race-anatomy.tsrx', import.meta.url), 'utf8');
+const piece = readFileSync(new URL('./race-anatomy.tsui', import.meta.url), 'utf8');
 const readme = readFileSync(new URL('../../../../README.md', import.meta.url), 'utf8');
 
 describe('the shadcn/ui race', () => {
@@ -28,7 +28,7 @@ describe('the shadcn/ui race', () => {
 	it('links both live previews as work in progress, cites the source, and draws the same scene every time', () => {
 		expect(piece).toContain('work-in-progress previews, not official shadcn/ui sites');
 		expect(piece).toContain('href={SOURCE}');
-		expect(page).toContain("from '../../components/figures/how-index/race-anatomy.tsrx';");
+		expect(page).toContain("from '../../components/figures/how-index/race-anatomy.tsui';");
 		expect(JSON.stringify(drawing())).toBe(JSON.stringify(sceneArt));
 	});
 });

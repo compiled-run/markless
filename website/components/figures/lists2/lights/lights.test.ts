@@ -6,7 +6,7 @@ import { drawing } from './lights.ts';
 
 const art = drawing();
 const page = readFileSync(new URL('../../../../pages/_lists-lineup-2.mdx', import.meta.url), 'utf8');
-const piece = readFileSync(new URL('./lights-anatomy.tsrx', import.meta.url), 'utf8');
+const piece = readFileSync(new URL('./lights-anatomy.tsui', import.meta.url), 'utf8');
 
 describe('a lineup where the lights go out and the witness keeps pointing', () => {
 	it('moves every man to a new spot in each blackout', () => {
@@ -29,7 +29,7 @@ describe('a lineup where the lights go out and the witness keeps pointing', () =
 		expect(piece).toContain('@for (const suspect of line; index i; key i) {');
 		expect(piece.match(/<input type="radio"/g)).toHaveLength(2);
 		expect(piece).not.toMatch(/\schecked=/);
-		expect(piece).toContain("import KeyChoice from '../lineup/key-choice.tsrx';");
+		expect(piece).toContain("import KeyChoice from '../lineup/key-choice.tsui';");
 		expect(piece).toContain('<KeyChoice value={key} onChoose={choose} />');
 	});
 
@@ -47,7 +47,7 @@ describe('a lineup where the lights go out and the witness keeps pointing', () =
 	});
 
 	it('is on its trial page', () => {
-		expect(page).toContain("import LightsAnatomy from '../components/figures/lists2/lights/lights-anatomy.tsrx';");
+		expect(page).toContain("import LightsAnatomy from '../components/figures/lists2/lights/lights-anatomy.tsui';");
 		expect(page).toContain('<LightsAnatomy />');
 	});
 });

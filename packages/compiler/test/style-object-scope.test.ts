@@ -15,7 +15,7 @@ import { createStyleConstResolver } from '../src/passes/semantic-graph/style-obj
 const HEADER = "import { state } from '@markless/core';\n";
 
 function resolverFor(source: string) {
-	return createStyleConstResolver(source, 'src/Scoped.tsrx');
+	return createStyleConstResolver(source, 'src/Scoped.tsui');
 }
 
 /** Offset of the `n`th occurrence of `needle`, counting from 1. */
@@ -426,12 +426,9 @@ test('scope resolution answers the same questions the span index did', () => {
 	});
 
 	expect(answers).toEqual([
-		// A function or class expression's own name is deliberately not bound
-		// here: the const it shadows is still what an inner `box` resolves to, so
-		// the self-reference is charged against the const. That is wrong by JS
-		// scoping rules and is pinned only to keep this migration behaviour-free.
-		'named function expression whose name shadows the const | the const `box`, which is aliased into another binding or value, so the compiler cannot prove it stays unchanged | null | true',
-		'named class expression whose name shadows the const | the const `box`, which is aliased into another binding or value, so the compiler cannot prove it stays unchanged | null | true',
+		// A function or class expression's own name shadows the const inside it.
+		'named function expression whose name shadows the const | null | null | false',
+		'named class expression whose name shadows the const | null | null | false',
 		'class declaration body between the usage and the const | the const `box`, which is aliased into another binding or value, so the compiler cannot prove it stays unchanged | null | true',
 		'for-loop head binding shadowing the const | null | null | false',
 		'for-of head binding shadowing the const | null | null | false',

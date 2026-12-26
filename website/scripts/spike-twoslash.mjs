@@ -1,4 +1,4 @@
-// Spike witness: prove the plugin's Volar layer answers quick info for a `.tsrx`
+// Spike witness: prove the plugin's Volar layer answers quick info for a `.tsui`
 // code string that imports `@markless/ui`, with no tsconfig anywhere in the loop.
 // Run: node scripts/spike-twoslash.mjs
 import { createQuickInfoService } from '../tooling/twoslash-quickinfo.ts';
@@ -15,7 +15,7 @@ export default function Faq() @{
 `;
 
 const started = Date.now();
-const infos = createQuickInfoService().queryFence(SOURCE, 'tsrx');
+const infos = createQuickInfoService().queryFence(SOURCE, 'tsui');
 const at = (token) => SOURCE.indexOf(token) + token.lastIndexOf('.') + 1;
 
 const failures = [];

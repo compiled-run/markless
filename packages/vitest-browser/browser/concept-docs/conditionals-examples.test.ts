@@ -2,9 +2,9 @@ import { afterEach, expect, test } from 'vitest';
 import page from '../../../../website/pages/concepts/conditionals.mdx?raw';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
 import { press, textOf } from '../async-recipes/support.ts';
-import Battle from './conditionals/battle.tsrx';
-import BossFight from './conditionals/boss-fight.tsrx';
-import Lava from './conditionals/lava.tsrx';
+import Battle from './conditionals/battle.tsui';
+import BossFight from './conditionals/boss-fight.tsui';
+import Lava from './conditionals/lava.tsui';
 import { stylesOf, wear } from './page-blocks.ts';
 
 let undress = () => {};
@@ -21,7 +21,7 @@ const mounts = {
 const shows = (selector: string) => expect.poll(() => textOf(selector), { timeout: 5_000 });
 
 for (const mode of ['CSR', 'SSR'] as const) {
-	test(`${mode}: lava.tsrx shows one side of its @if at a time`, async () => {
+	test(`${mode}: lava.tsui shows one side of its @if at a time`, async () => {
 		await mounts.lava[mode]();
 		const shown = () => [...document.querySelectorAll('section p')].map((line) => line.textContent);
 		await expect.poll(shown).toEqual(['Level 1']);
@@ -29,8 +29,8 @@ for (const mode of ['CSR', 'SSR'] as const) {
 		await expect.poll(shown).toEqual(['Game over']);
 	});
 
-	test(`${mode}: boss-fight.tsrx takes the party off the screen on Run, and brings it back with whoever was down still down`, async () => {
-		undress = wear(stylesOf(page, 'boss-fight.tsrx'));
+	test(`${mode}: boss-fight.tsui takes the party off the screen on Run, and brings it back with whoever was down still down`, async () => {
+		undress = wear(stylesOf(page, 'boss-fight.tsui'));
 		await mounts.boss[mode]();
 		await shows('.boss b').toBe('x99');
 		press('Fight');
@@ -45,8 +45,8 @@ for (const mode of ['CSR', 'SSR'] as const) {
 		await shows('.boss output').toBe('The archer is down.');
 	});
 
-	test(`${mode}: battle.tsrx shows the move's own @case, @default for a move without one, and is won by fire`, async () => {
-		undress = wear(stylesOf(page, 'battle.tsrx'));
+	test(`${mode}: battle.tsui shows the move's own @case, @default for a move without one, and is won by fire`, async () => {
+		undress = wear(stylesOf(page, 'battle.tsui'));
 		await mounts.battle[mode]();
 		await shows('.battle output').toBe('What will Pip do?');
 		press('wiggle');

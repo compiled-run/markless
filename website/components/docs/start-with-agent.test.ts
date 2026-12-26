@@ -6,7 +6,7 @@ import { dropPending } from '../../tooling/pending.ts';
 import { ASK, COMMAND, LINKS, PROMPT } from './start-links.ts';
 
 const slip = drawing();
-const piece = readFileSync(new URL('./start-with-agent.tsrx', import.meta.url), 'utf8');
+const piece = readFileSync(new URL('./start-with-agent.tsui', import.meta.url), 'utf8');
 const page = dropPending(readFileSync(new URL('../../pages/index.mdx', import.meta.url), 'utf8'));
 const turn = page.slice(page.indexOf('## Start your first app'));
 
@@ -40,7 +40,7 @@ describe('the Beanshop order slip', () => {
 		expect(piece).toContain('aria-label={\'Copy the command: \' + COMMAND}');
 		expect(COMMAND).toBe('npm create markless@latest');
 		expect(piece).toMatch(/aria-live="polite"/);
-		expect(existsSync(new URL('./copy-command.tsrx', import.meta.url))).toBe(false);
+		expect(existsSync(new URL('./copy-command.tsui', import.meta.url))).toBe(false);
 	});
 
 	it('is the only thing in the section between one short line and the link to Create an app, with no small print on the slip', () => {

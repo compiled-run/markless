@@ -6,7 +6,7 @@ import { compactArt } from '../ink/compact-path.ts';
 import { spriteArt } from '../ink/sprite.ts';
 
 const art = drawing();
-const piece = readFileSync(new URL('./keeper-anatomy.tsrx', import.meta.url), 'utf8');
+const piece = readFileSync(new URL('./keeper-anatomy.tsui', import.meta.url), 'utf8');
 const page = readFileSync(new URL('../../../pages/concepts/state.mdx', import.meta.url), 'utf8');
 const shots = (n: number) => Array.from({ length: n }).reduce<typeof START>((v) => shoot(v, ...nextPoint(v)), START);
 const GROUND = 246;
@@ -103,7 +103,7 @@ group('the goalkeeper', () => {
 	});
 
 	it('is placed on the State page', () => {
-		expect(page).toContain("import KeeperAnatomy from '../../components/figures/trial-build/keeper-anatomy.tsrx';");
+		expect(page).toContain("import KeeperAnatomy from '../../components/figures/trial-build/keeper-anatomy.tsui';");
 		expect(page).toContain('<KeeperAnatomy />');
 	});
 });

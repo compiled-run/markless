@@ -4,7 +4,7 @@ import { describe, move, nearest, next, START, step, verdictOf } from './move-mo
 import { drawing, PLACES, rowY } from './move.ts';
 
 const art = drawing();
-const piece = readFileSync(new URL('./move-anatomy.tsrx', import.meta.url), 'utf8');
+const piece = readFileSync(new URL('./move-anatomy.tsui', import.meta.url), 'utf8');
 const page = readFileSync(new URL('../../../pages/_build-catches-variants.mdx', import.meta.url), 'utf8');
 const rows = { top: rowY(PLACES.top.row), body: rowY(PLACES.body.row), handler: rowY(PLACES.handler.row) };
 
@@ -52,7 +52,7 @@ group('move the line', () => {
 	});
 
 	it('is placed on the variants page', () => {
-		expect(page).toContain("import MoveAnatomy from '../components/figures/trial-build/move-anatomy.tsrx';");
+		expect(page).toContain("import MoveAnatomy from '../components/figures/trial-build/move-anatomy.tsui';");
 		expect(page).toContain('<MoveAnatomy />');
 	});
 });

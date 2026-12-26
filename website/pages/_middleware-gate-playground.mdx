@@ -1,4 +1,4 @@
-import TrialSound from '../components/figures/elements2/trial-sound.tsrx';
+import TrialSound from '../components/figures/elements2/trial-sound.tsui';
 
 <TrialSound />
 
@@ -24,9 +24,9 @@ export default function dojo(
 	);
 }
 ```
-```tsrx title="pages/[place].tsrx"
+```tsui title="pages/[place].tsui"
 import { navigate } from '@markless/router';
-import { Dojo } from '../dojo.tsrx';
+import { Dojo } from '../dojo.tsui';
 
 type Props = {
 	params: { place: string };
@@ -53,7 +53,7 @@ export default function Place({
 	/>
 }
 ```
-```tsrx title="dojo.tsrx"
+```tsui title="dojo.tsui"
 import { state, storage } from '@markless/core';
 
 type Hand = 'rock' | 'paper' | 'scissors';

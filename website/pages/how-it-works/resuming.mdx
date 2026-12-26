@@ -1,9 +1,9 @@
-import PageMeta from '../../components/page-meta.tsrx';
-import Subtitle from '../../components/docs/subtitle.tsrx';
-import SiteNavbar from '../../components/docs/navbar/site-navbar.tsrx';
-import Sidebar from '../../components/docs/sidebar.tsrx';
-import Collapsible from '../../components/docs/collapsible.tsrx';
-import ResumeAnatomy from '../../components/figures/resuming/resume-anatomy.tsrx';
+import PageMeta from '../../components/page-meta.tsui';
+import Subtitle from '../../components/docs/subtitle.tsui';
+import SiteNavbar from '../../components/docs/navbar/site-navbar.tsui';
+import Sidebar from '../../components/docs/sidebar.tsui';
+import Collapsible from '../../components/docs/collapsible.tsui';
+import ResumeAnatomy from '../../components/figures/resuming/resume-anatomy.tsui';
 
 <SiteNavbar />
 <Sidebar />
@@ -14,7 +14,7 @@ import ResumeAnatomy from '../../components/figures/resuming/resume-anatomy.tsrx
 
 <Subtitle text="A Markless page can resume: the first press works at once, and nothing that ran before the page was shown runs again." terms="resume" />
 
-```tsrx title="like.tsrx"
+```tsui title="like.tsui"
 import { state } from '@markless/core';
 
 export default function Like() @{
@@ -57,11 +57,11 @@ Run a random pick again as the page opens, and it can come out different, changi
 
 Scratch the foil with the coin.
 
-<Code bleed resultSize={40} lines={18} entry="shop.tsrx" steps={[{ label: 'Scratch the silver off one box with the coin.', shows: '1 of 9 uncovered' }, { label: 'In shop.tsrx, change `printCard(9)` to `printCard(12)`. A new card comes out, with a new time on it.', source: 'printCard(12)' }]}>
-```tsrx title="shop.tsrx"
+<Code bleed resultSize={40} lines={18} entry="shop.tsui" steps={[{ label: 'Scratch the silver off one box with the coin.', shows: '1 of 9 uncovered' }, { label: 'In shop.tsui, change `printCard(9)` to `printCard(12)`. A new card comes out, with a new time on it.', source: 'printCard(12)' }]}>
+```tsui title="shop.tsui"
 import { state } from '@markless/core';
 import { printCard } from './card.ts';
-import { Counter } from './counter.tsrx';
+import { Counter } from './counter.tsui';
 
 export default function Shop() @{
 	// Printed before the page was shown.
@@ -70,7 +70,7 @@ export default function Shop() @{
 	<Counter card={card} />
 }
 ```
-```tsrx title="counter.tsrx"
+```tsui title="counter.tsui"
 import { state } from '@markless/core';
 import type { Card } from './card.ts';
 import {

@@ -5,7 +5,7 @@ import { drawing, frozen } from './walkie.ts';
 
 const art = drawing();
 const page = readFileSync(new URL('../../../../pages/_styling-files-3.mdx', import.meta.url), 'utf8');
-const piece = readFileSync(new URL('./walkie-anatomy.tsrx', import.meta.url), 'utf8');
+const piece = readFileSync(new URL('./walkie-anatomy.tsui', import.meta.url), 'utf8');
 
 describe('two base radios on two channels', () => {
 	it('turns between the two channels and remembers each one heard once', () => {
@@ -47,7 +47,7 @@ describe('two base radios on two channels', () => {
 	});
 
 	it('is on the trial page', () => {
-		expect(page).toContain("import WalkieAnatomy from '../components/figures/styling/walkie/walkie-anatomy.tsrx';");
+		expect(page).toContain("import WalkieAnatomy from '../components/figures/styling/walkie/walkie-anatomy.tsui';");
 		expect(page).toContain('<WalkieAnatomy />');
 	});
 });

@@ -5,7 +5,7 @@ import { drawing } from './scene.ts';
 
 const art = drawing();
 const page = readFileSync(new URL('../../../../pages/_elements-gone2-4.mdx', import.meta.url), 'utf8');
-const piece = readFileSync(new URL('./wish-desk-anatomy.tsrx', import.meta.url), 'utf8');
+const piece = readFileSync(new URL('./wish-desk-anatomy.tsui', import.meta.url), 'utf8');
 
 describe('a stick between finger and thumb that is on the page only while it is whole', () => {
 	it('snaps a whole stick, and says a press on a broken one does nothing', () => {
@@ -33,7 +33,7 @@ describe('a stick between finger and thumb that is on the page only while it is 
 	});
 
 	it('is on the trial page', () => {
-		expect(page).toContain("import WishDeskAnatomy from '../components/figures/elements2/wish-desk/wish-desk-anatomy.tsrx';");
+		expect(page).toContain("import WishDeskAnatomy from '../components/figures/elements2/wish-desk/wish-desk-anatomy.tsui';");
 		expect(page).toContain('<WishDeskAnatomy />');
 	});
 });

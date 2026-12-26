@@ -148,7 +148,7 @@ export const ENTRIES: readonly GlossaryEntry[] = [
 		"parts": [
 			{
 				"prose": "The build step that reads your ",
-				"code": ".tsrx",
+				"code": ".tsui",
 				"key": 0
 			},
 			{
@@ -173,7 +173,7 @@ export const ENTRIES: readonly GlossaryEntry[] = [
 		"parts": [
 			{
 				"prose": "A function in a ",
-				"code": ".tsrx",
+				"code": ".tsui",
 				"key": 0
 			},
 			{
@@ -193,8 +193,8 @@ export const ENTRIES: readonly GlossaryEntry[] = [
 				"title": "Components"
 			},
 			{
-				"href": "/start/reading-tsrx",
-				"title": "Reading a .tsrx file"
+				"href": "/start/reading-tsui",
+				"title": "Reading a .tsui file"
 			}
 		],
 		"key": 7
@@ -337,8 +337,8 @@ export const ENTRIES: readonly GlossaryEntry[] = [
 		],
 		"usedIn": [
 			{
-				"href": "/start/reading-tsrx",
-				"title": "Reading a .tsrx file"
+				"href": "/start/reading-tsui",
+				"title": "Reading a .tsui file"
 			},
 			{
 				"href": "/tooling/testing",
@@ -406,8 +406,8 @@ export const ENTRIES: readonly GlossaryEntry[] = [
 		],
 		"usedIn": [
 			{
-				"href": "/start/reading-tsrx",
-				"title": "Reading a .tsrx file"
+				"href": "/start/reading-tsui",
+				"title": "Reading a .tsui file"
 			}
 		],
 		"key": 16
@@ -528,7 +528,7 @@ export const ENTRIES: readonly GlossaryEntry[] = [
 		"parts": [
 			{
 				"prose": "An iPhone or Android phone that Markless builds your ",
-				"code": ".tsrx",
+				"code": ".tsui",
 				"key": 0
 			},
 			{
@@ -1045,7 +1045,7 @@ export const ENTRIES: readonly GlossaryEntry[] = [
 		"parts": [
 			{
 				"prose": "The error code your editor and type check show for a ",
-				"code": ".tsrx",
+				"code": ".tsui",
 				"key": 0
 			},
 			{
@@ -1063,8 +1063,8 @@ export const ENTRIES: readonly GlossaryEntry[] = [
 		"key": 40
 	},
 	{
-		"id": "tsrx",
-		"term": "TSRX",
+		"id": "tsui",
+		"term": "TSUI",
 		"icon": "editor",
 		"sketch": "",
 		"parts": [
@@ -1091,8 +1091,8 @@ export const ENTRIES: readonly GlossaryEntry[] = [
 		],
 		"usedIn": [
 			{
-				"href": "/start/reading-tsrx",
-				"title": "Reading a .tsrx file"
+				"href": "/start/reading-tsui",
+				"title": "Reading a .tsui file"
 			},
 			{
 				"href": "/tooling/editor-setup",
@@ -1115,8 +1115,8 @@ export const ENTRIES: readonly GlossaryEntry[] = [
 		],
 		"usedIn": [
 			{
-				"href": "/start/reading-tsrx",
-				"title": "Reading a .tsrx file"
+				"href": "/start/reading-tsui",
+				"title": "Reading a .tsui file"
 			}
 		],
 		"key": 42

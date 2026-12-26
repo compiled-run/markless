@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import DirectApp from './fixtures/optional-prop-direct.tsrx';
-import BarrelApp from './fixtures/optional-prop-barrel.tsrx';
+import DirectApp from './fixtures/optional-prop-direct.tsui';
+import BarrelApp from './fixtures/optional-prop-barrel.tsui';
 
 // A prop the invocation site never passes has no route in the parent's prop
 // table. The child already rendered its final (absent) value, so composition

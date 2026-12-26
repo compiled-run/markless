@@ -8,7 +8,7 @@ export const HEIGHT = 196;
 
 const KEY = { x: 100, y: 24, w: 150, h: 140 };
 const HAND = { x: 372, y: 104 };
-/** Where the event card starts under the key, where it peaks in flight, and where it rests in the hand. The keyframes in keycard-anatomy.tsrx use these numbers. */
+/** Where the event card starts under the key, where it peaks in flight, and where it rests in the hand. The keyframes in keycard-anatomy.tsui use these numbers. */
 export const CARD = { w: 150, h: 78, fromX: 104, fromY: 104, midX: 262, midY: 14, midTurn: -6, restX: 390, restY: 58, restTurn: -3 };
 
 function keyArt() {

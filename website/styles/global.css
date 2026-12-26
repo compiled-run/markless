@@ -509,7 +509,7 @@ markless-outline { display: contents; }
 	.prose .on-this-page .on-this-page-heading { display: none; }
 }
 
-/* Too narrow for the rail beside a playground; document.tsrx gives its track to the article. */
+/* Too narrow for the rail beside a playground; document.tsui gives its track to the article. */
 @media (min-width: 70.01rem) {
 	@container docs (max-width: 89.99rem) {
 		.on-this-page { display: none; }
@@ -782,12 +782,12 @@ markless-outline { display: contents; }
 	scrollbar-color: color-mix(in oklch, var(--ink) 55%, transparent) transparent;
 }
 
-.prose .tsrx-tip,
-.prose .tsrx-tip span {
+.prose .tsui-tip,
+.prose .tsui-tip span {
 	font-family: var(--tip-font);
 }
 
-.prose .tsrx-tip .tsrx-tip-code {
+.prose .tsui-tip .tsui-tip-code {
 	font-family: var(--font-mono);
 }
 
@@ -806,7 +806,7 @@ pre *:where(:not(.code-stage *)) {
 
 /* Each span carries its light colour inline and its dark one in `--shiki-dark`;
    only `!important` outranks an inline colour. The hover doc is not code. */
-html.dark .shiki span:not(.tsrx-tip):not(.tsrx-tip-title):not(.tsrx-tip-body) {
+html.dark .shiki span:not(.tsui-tip):not(.tsui-tip-title):not(.tsui-tip-body) {
 	color: var(--shiki-dark) !important;
 }
 
@@ -896,7 +896,7 @@ html.dark .shiki span:not(.tsrx-tip):not(.tsrx-tip-title):not(.tsrx-tip-body) {
 	display: none;
 }
 
-/* The editor repaints these spans at run time, so they carry no scope class for code-files.tsrx to match. */
+/* The editor repaints these spans at run time, so they carry no scope class for code-files.tsui to match. */
 .code-block .highlight span {
 	font-family: var(--font-mono);
 }
@@ -1270,29 +1270,29 @@ html.dark .prose .torn-strip {
 }
 
 /* ---------------------------------------------------------------------------
-   Hover docs on TSRX tokens. No script: the tooltip is a child of the token and
+   Hover docs on TSUI tokens. No script: the tooltip is a child of the token and
    CSS shows it on hover and on keyboard focus. The token carries the same text
    as an aria-label, so a screen reader gets it without the visual box.
    --------------------------------------------------------------------------- */
 
-.tsrx-hover {
+.tsui-hover {
 	position: relative;
 	border-bottom: 1px dashed color-mix(in oklch, currentColor 32%, transparent);
 	cursor: help;
 	outline-offset: 2px;
 }
 
-.tsrx-hover:focus-visible {
+.tsui-hover:focus-visible {
 	border-radius: 3px;
 	outline: 2px solid var(--ink);
 }
 
 /* A code chip in prose that explains itself stays a chip, marked like a glossary word. */
-.tsrx-hover:has(> code) {
+.tsui-hover:has(> code) {
 	border-bottom: 0;
 }
 
-.tsrx-hover > code {
+.tsui-hover > code {
 	cursor: help;
 	text-decoration: underline dotted var(--ink);
 	text-decoration-thickness: 1.5px;
@@ -1304,7 +1304,7 @@ html.dark .prose .torn-strip {
    so where the browser supports anchor positioning the box is taken out to the
    viewport and pinned to the token; without it the box is placed against the token
    and a token on the first line has its doc clipped by the block's top edge. */
-.tsrx-tip {
+.tsui-tip {
 	position: absolute;
 	left: 0;
 	bottom: calc(100% + 0.4rem);
@@ -1330,43 +1330,43 @@ html.dark .prose .torn-strip {
 }
 
 /* Bridges the gap to the token, so a pointer crossing it never leaves the hover. */
-.tsrx-tip::before {
+.tsui-tip::before {
 	content: '';
 	position: absolute;
 	inset: -0.6rem 0;
 	z-index: -1;
 }
 
-.tsrx-hover:hover > .tsrx-tip {
+.tsui-hover:hover > .tsui-tip {
 	display: block;
-	animation: tsrx-tip-wait 1ms var(--tip-delay) backwards;
+	animation: tsui-tip-wait 1ms var(--tip-delay) backwards;
 }
 
 /* Keyboard focus shows the doc at once; a mouse press must not pin one open beside the next hover. */
-.tsrx-hover:focus-visible > .tsrx-tip {
+.tsui-hover:focus-visible > .tsui-tip {
 	display: block;
 	animation: none;
 }
 
-@keyframes tsrx-tip-wait {
+@keyframes tsui-tip-wait {
 	from,
 	to {
 		visibility: hidden;
 	}
 }
 
-@supports (anchor-scope: --tsrx-token) {
-	.tsrx-hover {
-		anchor-name: --tsrx-token;
+@supports (anchor-scope: --tsui-token) {
+	.tsui-hover {
+		anchor-name: --tsui-token;
 		/* Scoped to this token's own subtree, so every doc finds its own token
 		   rather than the last one on the page. */
-		anchor-scope: --tsrx-token;
+		anchor-scope: --tsui-token;
 	}
 
 	/* anchor() insets, not position-area: when no area fits, the area form slides the doc over its token. */
-	.tsrx-tip {
+	.tsui-tip {
 		position: fixed;
-		position-anchor: --tsrx-token;
+		position-anchor: --tsui-token;
 		inset: auto;
 		bottom: anchor(top);
 		left: anchor(left);
@@ -1375,33 +1375,33 @@ html.dark .prose .torn-strip {
 			flip-block,
 			flip-inline,
 			flip-block flip-inline,
-			--tsrx-tip-above-edge,
-			--tsrx-tip-below-edge;
+			--tsui-tip-above-edge,
+			--tsui-tip-below-edge;
 	}
 }
 
-@position-try --tsrx-tip-above-edge {
+@position-try --tsui-tip-above-edge {
 	left: 1rem;
 }
 
-@position-try --tsrx-tip-below-edge {
+@position-try --tsui-tip-below-edge {
 	bottom: auto;
 	top: anchor(bottom);
 	left: 1rem;
 	margin: 0.4rem 0 0;
 }
 
-.tsrx-tip-title {
+.tsui-tip-title {
 	display: block;
 	font-weight: 700;
 	overflow-wrap: anywhere;
 }
 
-.tsrx-tip-code {
+.tsui-tip-code {
 	font-weight: 500;
 }
 
-.tsrx-tip-body {
+.tsui-tip-body {
 	display: block;
 	margin-block-start: 0.45rem;
 	padding-block-start: 0.4rem;
@@ -1411,18 +1411,18 @@ html.dark .prose .torn-strip {
 
 /* A token with no sentence gets a title-only tip rather than an empty padded
    strip. The panel always draws the element, so the emptiness is decided here. */
-.tsrx-tip-body:empty {
+.tsui-tip-body:empty {
 	display: none;
 }
 
 /* A keyword card with a drawing (components/docs/card-ink.ts): one mask sheet per keyword, fetched when its card first opens.
    The sheet's left half is the line work, painted in --ink; its right half is the pink wash. */
-.tsrx-tip[data-ink] {
+.tsui-tip[data-ink] {
 	width: min(15rem, calc(100vw - 2rem));
 }
 
-.tsrx-tip[data-ink] > .tsrx-tip-title::before,
-.tsrx-tip[data-ink]::after {
+.tsui-tip[data-ink] > .tsui-tip-title::before,
+.tsui-tip[data-ink]::after {
 	content: '';
 	display: block;
 	aspect-ratio: 200 / 128;
@@ -1430,14 +1430,14 @@ html.dark .prose .torn-strip {
 	mask-repeat: no-repeat;
 }
 
-.tsrx-tip[data-ink] > .tsrx-tip-title::before {
+.tsui-tip[data-ink] > .tsui-tip-title::before {
 	margin-block-end: 0.4rem;
 	background: var(--pink);
 	opacity: var(--card-wash-opacity);
 	mask-position: 100% 0;
 }
 
-.tsrx-tip[data-ink]::after {
+.tsui-tip[data-ink]::after {
 	position: absolute;
 	top: 0.6rem;
 	right: 0.75rem;
@@ -1549,99 +1549,99 @@ html.dark .prose .torn-strip {
 	mask-image: url(/card-ink/term-handle.svg);
 }
 
-.tsrx-tip[data-ink='pending'] > .tsrx-tip-title::before {
+.tsui-tip[data-ink='pending'] > .tsui-tip-title::before {
 	mask-image: url(/card-ink/pending.svg);
 }
 
-.tsrx-tip[data-ink='pending']::after {
+.tsui-tip[data-ink='pending']::after {
 	mask-image: url(/card-ink/pending.svg);
 }
 
-.tsrx-tip[data-ink='try'] > .tsrx-tip-title::before {
+.tsui-tip[data-ink='try'] > .tsui-tip-title::before {
 	mask-image: url(/card-ink/try.svg);
 }
 
-.tsrx-tip[data-ink='try']::after {
+.tsui-tip[data-ink='try']::after {
 	mask-image: url(/card-ink/try.svg);
 }
 
-.tsrx-tip[data-ink='catch'] > .tsrx-tip-title::before {
+.tsui-tip[data-ink='catch'] > .tsui-tip-title::before {
 	mask-image: url(/card-ink/catch.svg);
 }
 
-.tsrx-tip[data-ink='catch']::after {
+.tsui-tip[data-ink='catch']::after {
 	mask-image: url(/card-ink/catch.svg);
 }
 
-.tsrx-tip[data-ink='block'] > .tsrx-tip-title::before {
+.tsui-tip[data-ink='block'] > .tsui-tip-title::before {
 	mask-image: url(/card-ink/block.svg);
 }
 
-.tsrx-tip[data-ink='block']::after {
+.tsui-tip[data-ink='block']::after {
 	mask-image: url(/card-ink/block.svg);
 }
 
-.tsrx-tip[data-ink='if'] > .tsrx-tip-title::before {
+.tsui-tip[data-ink='if'] > .tsui-tip-title::before {
 	mask-image: url(/card-ink/if.svg);
 }
 
-.tsrx-tip[data-ink='if']::after {
+.tsui-tip[data-ink='if']::after {
 	mask-image: url(/card-ink/if.svg);
 }
 
-.tsrx-tip[data-ink='else'] > .tsrx-tip-title::before {
+.tsui-tip[data-ink='else'] > .tsui-tip-title::before {
 	mask-image: url(/card-ink/else.svg);
 }
 
-.tsrx-tip[data-ink='else']::after {
+.tsui-tip[data-ink='else']::after {
 	mask-image: url(/card-ink/else.svg);
 }
 
-.tsrx-tip[data-ink='else-if'] > .tsrx-tip-title::before {
+.tsui-tip[data-ink='else-if'] > .tsui-tip-title::before {
 	mask-image: url(/card-ink/else-if.svg);
 }
 
-.tsrx-tip[data-ink='else-if']::after {
+.tsui-tip[data-ink='else-if']::after {
 	mask-image: url(/card-ink/else-if.svg);
 }
 
-.tsrx-tip[data-ink='for'] > .tsrx-tip-title::before {
+.tsui-tip[data-ink='for'] > .tsui-tip-title::before {
 	mask-image: url(/card-ink/for.svg);
 }
 
-.tsrx-tip[data-ink='for']::after {
+.tsui-tip[data-ink='for']::after {
 	mask-image: url(/card-ink/for.svg);
 }
 
-.tsrx-tip[data-ink='empty'] > .tsrx-tip-title::before {
+.tsui-tip[data-ink='empty'] > .tsui-tip-title::before {
 	mask-image: url(/card-ink/empty.svg);
 }
 
-.tsrx-tip[data-ink='empty']::after {
+.tsui-tip[data-ink='empty']::after {
 	mask-image: url(/card-ink/empty.svg);
 }
 
-.tsrx-tip[data-ink='switch'] > .tsrx-tip-title::before {
+.tsui-tip[data-ink='switch'] > .tsui-tip-title::before {
 	mask-image: url(/card-ink/switch.svg);
 }
 
-.tsrx-tip[data-ink='switch']::after {
+.tsui-tip[data-ink='switch']::after {
 	mask-image: url(/card-ink/switch.svg);
 }
 
-.tsrx-tip[data-ink='case'] > .tsrx-tip-title::before {
+.tsui-tip[data-ink='case'] > .tsui-tip-title::before {
 	mask-image: url(/card-ink/case.svg);
 }
 
-.tsrx-tip[data-ink='case']::after {
+.tsui-tip[data-ink='case']::after {
 	mask-image: url(/card-ink/case.svg);
 }
 
-.tsrx-tip[data-ink='default'] > .tsrx-tip-title::before {
+.tsui-tip[data-ink='default'] > .tsui-tip-title::before {
 	mask-image: url(/card-ink/default.svg);
 }
 
-.tsrx-tip[data-ink='default']::after {
+.tsui-tip[data-ink='default']::after {
 	mask-image: url(/card-ink/default.svg);
 }
 

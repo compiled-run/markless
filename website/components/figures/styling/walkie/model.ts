@@ -1,7 +1,7 @@
 // Two campsites whose radios are both labelled base; the class each file adds is the channel it listens on.
 export const CAMPS = [
-	{ id: 'lake', file: 'lake.tsrx', scope: 'mk-1aofz8i' },
-	{ id: 'hill', file: 'hill.tsrx', scope: 'mk-1c99aem' },
+	{ id: 'lake', file: 'lake.tsui', scope: 'mk-1aofz8i' },
+	{ id: 'hill', file: 'hill.tsui', scope: 'mk-1c99aem' },
 ] as const;
 
 export type Channel = (typeof CAMPS)[number]['id'];

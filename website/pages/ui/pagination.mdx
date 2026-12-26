@@ -1,7 +1,7 @@
-import AnatomyTable from '../../components/docs/anatomy-table.tsrx';
-import SiteNavbar from '../../components/docs/navbar/site-navbar.tsrx';
-import Sidebar from '../../components/docs/sidebar.tsrx';
-import Callout from '../../components/docs/callout.tsrx';
+import AnatomyTable from '../../components/docs/anatomy-table.tsui';
+import SiteNavbar from '../../components/docs/navbar/site-navbar.tsui';
+import Sidebar from '../../components/docs/sidebar.tsui';
+import Callout from '../../components/docs/callout.tsui';
 
 <SiteNavbar />
 <Sidebar />
@@ -13,7 +13,7 @@ import Callout from '../../components/docs/callout.tsrx';
 `pagination` is a row of page numbers with back and next controls. Use it when a list or a table
 splits its rows across pages.
 
-```tsrx
+```tsui
 import { pagination } from '@markless/ui';
 
 export default function Pages() @{
@@ -65,7 +65,7 @@ Every control is a native button or link, so the browser's own keys work.
 Twenty buttons do not fit in a row. `pagination.entries(page, count, siblingCount)` returns the pages
 to draw, with gaps where pages are left out. You loop over that list and draw each entry yourself:
 
-```tsrx
+```tsui
 const entries = computed(() => pagination.entries(nav.page, 20, 1));
 
 @for (const entry of entries; key entry.key) {

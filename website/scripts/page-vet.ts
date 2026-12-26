@@ -183,7 +183,7 @@ async function wholePage(browser: Browser, theme: Theme, width: number) {
 			const label = await locator.evaluate((el) => {
 				const box = el.closest('.code-block') ?? el;
 				const file = box
-					.querySelector('[data-code-file$=".tsrx"]')
+					.querySelector('[data-code-file$=".tsui"]')
 					?.getAttribute('data-code-file');
 				return (
 					file ??

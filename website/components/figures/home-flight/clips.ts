@@ -4,7 +4,7 @@ export const passes = [
 	{ id: 3, name: 'Spoon tap', fx: 'middleware-locals-r6-3-clink', take: 'a' },
 	{ id: 4, name: 'Pinball', fx: 'build-elements-pinball-score', take: 'a' },
 	{ id: 5, name: 'Soft chime', fx: 'build-shared-far-cabin-chime', take: 'b' },
-	{ id: 6, name: 'Sparkle', fx: 'start-reading-tsrx-rsvp-sparkle', take: 'a' },
+	{ id: 6, name: 'Sparkle', fx: 'start-reading-tsui-rsvp-sparkle', take: 'a' },
 ];
 
 export const misses = [

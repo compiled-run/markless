@@ -11,7 +11,7 @@ export default {
 			'components/docs/search/*.test.ts',
 			'components/docs/ink-card/*.test.ts',
 		],
-		// kit.test.ts server-renders a .tsrx component, which needs the Markless plugin this config leaves out; run it with the site's own config.
+		// kit.test.ts server-renders a .tsui component, which needs the Markless plugin this config leaves out; run it with the site's own config.
 		exclude: ['components/figures/kit/**', '**/node_modules/**'],
 	},
 };

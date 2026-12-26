@@ -4,7 +4,7 @@ import { describe, left, MISTAKES, poke, POKED, press, START, verdictOf } from '
 import { drawing } from './squiggle.ts';
 
 const art = drawing();
-const piece = readFileSync(new URL('./squiggle-anatomy.tsrx', import.meta.url), 'utf8');
+const piece = readFileSync(new URL('./squiggle-anatomy.tsui', import.meta.url), 'utf8');
 const page = readFileSync(new URL('../../../pages/_build-catches-variants.mdx', import.meta.url), 'utf8');
 
 group('the squiggle', () => {
@@ -50,7 +50,7 @@ group('the squiggle', () => {
 	});
 
 	it('is placed on the variants page', () => {
-		expect(page).toContain("import SquiggleAnatomy from '../components/figures/trial-build/squiggle-anatomy.tsrx';");
+		expect(page).toContain("import SquiggleAnatomy from '../components/figures/trial-build/squiggle-anatomy.tsui';");
 		expect(page).toContain('<SquiggleAnatomy />');
 	});
 });

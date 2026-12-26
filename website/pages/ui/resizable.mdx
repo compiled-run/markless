@@ -1,7 +1,7 @@
-import AnatomyTable from '../../components/docs/anatomy-table.tsrx';
-import SiteNavbar from '../../components/docs/navbar/site-navbar.tsrx';
-import Sidebar from '../../components/docs/sidebar.tsrx';
-import Callout from '../../components/docs/callout.tsrx';
+import AnatomyTable from '../../components/docs/anatomy-table.tsui';
+import SiteNavbar from '../../components/docs/navbar/site-navbar.tsui';
+import Sidebar from '../../components/docs/sidebar.tsui';
+import Callout from '../../components/docs/callout.tsui';
 
 <SiteNavbar />
 <Sidebar />
@@ -40,7 +40,7 @@ Set `orientation="vertical"` and the panels stack, with the dividers across them
 the group. Up and down move a divider in a vertical group. Left and right move it in a horizontal
 one.
 
-```tsrx
+```tsui
 <resizable.root orientation="vertical" defaultSizes={{ top: 60, bottom: 40 }}>
 ```
 
@@ -52,7 +52,7 @@ panels and dividers inside it. A divider in the inner group moves only its own p
 Give a divider `collapsible`. **Enter** then folds its panel down to `collapsedSize`. The next
 **Enter** puts back the size the panel had before it folded.
 
-```tsrx
+```tsui
 <resizable.thumb value="files" min={15} max={55} collapsible collapsedSize={5} aria-label="Resize files" />
 ```
 
@@ -63,7 +63,7 @@ Nothing moves until your new record comes back in. `onChangeEnd` fires once the 
 when the pointer lifts, or after a key press. Pass `defaultSizes` instead to let the widget keep its
 own record.
 
-```tsrx
+```tsui
 <resizable.root sizes={held} onChange={setHeld} onChangeEnd={save}>
 ```
 

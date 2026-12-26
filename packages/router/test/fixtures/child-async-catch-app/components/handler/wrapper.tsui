@@ -1,0 +1,7 @@
+import Saver from './saver.tsui';
+
+export default function Wrapper() @{
+	<section>
+		<Saver />
+	</section>
+}

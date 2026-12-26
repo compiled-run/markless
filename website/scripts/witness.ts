@@ -9,7 +9,7 @@ import { flatNav, headFor, nav, siteOrigin } from '../nav.ts';
 import { findError } from '../components/docs/errors/lookup.ts';
 import { errorIndex } from '../components/docs/errors/errors-index.ts';
 import { defaultCompilerPasses } from '../../packages/compiler/src/pass-registry.ts';
-import { storageCookieName } from '../../packages/serializer/src/storage-slot.ts';
+import { STORAGE_SLOT_SYMBOL_KEY, storageCookieName } from '../../packages/serializer/src/storage/slot.ts';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const shotsDir =
@@ -182,7 +182,7 @@ try {
 		'state page carries its prose',
 	);
 	check(
-		!stateHtml.includes('<pre><code class="language-tsrx">'),
+		!stateHtml.includes('<pre><code class="language-tsui">'),
 		'no code fence was left unhighlighted in the served HTML',
 	);
 
@@ -334,12 +334,12 @@ try {
 		// compiler inferred and `data-doc` is empty, which is what the very first
 		// token on this page is. The two-line tooltip is what is under test, so the
 		// checks run on the first token that really carries a sentence.
-		const documented = page.locator('pre.shiki .tsrx-hover[data-doc]:not([data-doc=""])');
+		const documented = page.locator('pre.shiki .tsui-hover[data-doc]:not([data-doc=""])');
 		const documentedCount = await documented.count();
 		check(
 			documentedCount > 0,
 			'the page serves at least one token with a doc sentence of its own',
-			`${documentedCount} of ${await page.locator('pre.shiki .tsrx-hover').count()} hover tokens`,
+			`${documentedCount} of ${await page.locator('pre.shiki .tsui-hover').count()} hover tokens`,
 		);
 		const hover = documented.first();
 		await hover.waitFor();
@@ -350,7 +350,7 @@ try {
 			'the token declares a title and a doc',
 			String(expectedTitle),
 		);
-		const tip = hover.locator('.tsrx-tip');
+		const tip = hover.locator('.tsui-tip');
 		check(!(await tooltipIsVisible(tip)), 'the tooltip is hidden before anything points at it');
 		// The block that has to hold still is the one the token sits in, which is
 		// not always the page's first fence.
@@ -376,7 +376,7 @@ try {
 		// The doc is a popover above the token, so its foot sits above the token's head.
 		const anchored = await hover.evaluate((node) => {
 			const token = (node as HTMLElement).getBoundingClientRect();
-			const doc = (node as HTMLElement).querySelector('.tsrx-tip')?.getBoundingClientRect();
+			const doc = (node as HTMLElement).querySelector('.tsui-tip')?.getBoundingClientRect();
 			return doc ? { above: doc.bottom <= token.top + 1, width: doc.width } : undefined;
 		});
 		check(Boolean(anchored?.above), 'the tooltip is anchored above the token it explains');
@@ -386,12 +386,12 @@ try {
 			`${anchored?.width ?? 0}px wide`,
 		);
 		check(
-			(await tip.locator('.tsrx-tip-title').textContent())?.trim() === expectedTitle,
+			(await tip.locator('.tsui-tip-title').textContent())?.trim() === expectedTitle,
 			'the tooltip shows the expected title',
-			String(await tip.locator('.tsrx-tip-title').textContent()),
+			String(await tip.locator('.tsui-tip-title').textContent()),
 		);
 		check(
-			(await tip.locator('.tsrx-tip-body').textContent())?.trim() === expectedDoc,
+			(await tip.locator('.tsui-tip-body').textContent())?.trim() === expectedDoc,
 			'the tooltip shows the expected sentence',
 		);
 		await page.screenshot({ path: `${shotsDir}/T010-tooltip.png`, fullPage: true });
@@ -413,7 +413,7 @@ try {
 			await placement.setViewportSize({ width, height: 800 });
 			for (const path of ['/concepts/state', '/build/elements', '/router/pages', '/ui/accordion']) {
 				await placement.goto(`${origin}${path}`, { waitUntil: 'load' });
-				const tokens = placement.locator('.tsrx-hover:visible');
+				const tokens = placement.locator('.tsui-hover:visible');
 				const count = await tokens.count();
 				for (const index of new Set([0, Math.floor(count / 2), count - 1])) {
 					for (const edge of ['top', 'middle', 'bottom'] as const) {
@@ -423,7 +423,7 @@ try {
 							if (edge === 'top') scrollBy(0, start.top - 70);
 							if (edge === 'bottom') scrollBy(0, start.bottom - innerHeight + 4);
 							(node as HTMLElement).focus({ preventScroll: true });
-							const docs = [node.querySelector('.tsrx-tip'), ...document.querySelectorAll('.cp-doc')];
+							const docs = [node.querySelector('.tsui-tip'), ...document.querySelectorAll('.cp-doc')];
 							const doc = docs.find((one) => one && getComputedStyle(one).display !== 'none');
 							if (!doc) return { shown: false };
 							const a = node.getBoundingClientRect();
@@ -662,7 +662,7 @@ try {
 		{
 			const codePage = await browser.newPage({ viewport: { width: 1280, height: 900 } });
 			await codePage.goto(`${origin}/concepts/state`, { waitUntil: 'networkidle' });
-			const block = codePage.locator('.code-block', { hasText: 'cart.tsrx' }).first();
+			const block = codePage.locator('.code-block', { hasText: 'cart.tsui' }).first();
 			// A block runs nothing at load: prefetch links in the page download its boot, the first press or focus boots it.
 			const states = await codePage
 				.locator('[data-code]')
@@ -902,8 +902,8 @@ try {
 		);
 		await page.screenshot({ path: `${shotsDir}/T005-pace-after.png`, fullPage: true });
 
-		// --- widgets on the reading-tsrx page ------------------------------------
-		await page.goto(`${origin}/start/reading-tsrx`, { waitUntil: 'load' });
+		// --- widgets on the reading-tsui page ------------------------------------
+		await page.goto(`${origin}/start/reading-tsui`, { waitUntil: 'load' });
 		check((await page.locator('figure.anatomy').count()) === 1, 'the marked-up printout is on the reading page');
 		check((await page.locator('figure.sketch').count()) === 2, 'the values and instructions sketches are on the reading page');
 		const readingDemos = page.locator('.code-block [data-code-stage]');
@@ -936,15 +936,16 @@ try {
 		await blocks.getByRole('button', { name: 'Add' }).click();
 		await settleText(blocks.locator('.list'), (text) => text.includes('Ada') && !text.includes('No one yet'), 'Add brings a row back and hides the @if line');
 		await page.screenshot({
-			path: `${shotsDir}/T005-reading-tsrx-after.png`,
+			path: `${shotsDir}/T005-reading-tsui-after.png`,
 			fullPage: true,
 		});
 
 		await page.goto(`${origin}/concepts/state`, { waitUntil: 'load' });
-		const headSeed = await page.evaluate(() =>
+		const headSeed = await page.evaluate((key) =>
 			[...document.head.querySelectorAll('script:not([src])')].some((node) =>
-				node.textContent?.includes('tsrx.storage/1'),
+				node.textContent?.includes(key),
 			),
+			STORAGE_SLOT_SYMBOL_KEY,
 		);
 		check(headSeed, 'the storage seed script is in the head, so the theme cannot flash');
 
@@ -1833,7 +1834,7 @@ try {
 
 		// --- widget: the sign-up form on the events page ---------------------------
 		await page.goto(`${origin}/concepts/events`, { waitUntil: 'load' });
-		const signupStage = page.locator('.code-block', { hasText: 'waitlist.tsrx' }).first().locator('[data-code-stage]');
+		const signupStage = page.locator('.code-block', { hasText: 'waitlist.tsui' }).first().locator('[data-code-stage]');
 		const emailField = signupStage.locator('input[name="email"]').first();
 		const joinedLine = signupStage.locator('p').first();
 		await emailField.waitFor();
@@ -1878,7 +1879,7 @@ try {
 		// --- widget: the sign Melon buys on the conditionals page ----------------
 		// The page's claim: the field leaves the page with the branch, and the name
 		// survives because it is declared above the branch.
-		const signBlock = page.locator('.code-block', { hasText: 'sign.tsrx' }).first();
+		const signBlock = page.locator('.code-block', { hasText: 'sign.tsui' }).first();
 		const signPanel = signBlock.locator('[data-code-stage]').first();
 		const sell = signPanel.getByRole('button', { name: 'Sell to Melon' });
 		const signField = signPanel.locator('input');
@@ -2120,9 +2121,9 @@ try {
 			`${JSON.stringify(looksAtRest)} then ${JSON.stringify(looksFlipped)}`,
 		);
 
-		const paperTab = page.locator('.code-block [data-code-tab="precious.tsrx"]').first();
+		const paperTab = page.locator('.code-block [data-code-tab="precious.tsui"]').first();
 		await paperTab.click();
-		const paperPane = page.locator('.code-block [data-code-file="precious.tsrx"]').first();
+		const paperPane = page.locator('.code-block [data-code-file="precious.tsui"]').first();
 		for (let attempt = 0; attempt < 40; attempt += 1) {
 			if (await paperPane.isVisible()) break;
 			await new Promise((done) => setTimeout(done, 100));

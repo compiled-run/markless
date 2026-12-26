@@ -3,8 +3,8 @@ import type { drawing } from './inspector.ts';
 
 export const art: ReturnType<typeof drawing> = {
 	"scopes": {
-		"profile": "mk-11cqnd9",
-		"product": "mk-1k48ysz"
+		"profile": "mk-1gyxdxd",
+		"product": "mk-1ueomjf"
 	},
 	"page": {
 		"width": 620,

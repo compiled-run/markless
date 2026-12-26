@@ -1,4 +1,4 @@
-import { parseSync } from 'rolldown/experimental';
+import { parseSync } from 'rolldown/utils';
 import { expect, test, vi } from 'vitest';
 import { transformMdxRoute } from '../../src/vite/mdx.ts';
 import { mdxSymbolLoader } from '../../src/vite/runtime/mdx-route.ts';
@@ -30,8 +30,8 @@ async function entry(source: string, load: (specifier: string) => Promise<Runtim
 }
 
 test.each([
-	"import Meter from './Meter.tsrx';\n\n<Meter />",
-	"import Branch from './Branch.tsrx';\n\n# Controls\n\n<Branch />\n\n<Branch />",
+	"import Meter from './Meter.tsui';\n\n<Meter />",
+	"import Branch from './Branch.tsui';\n\n# Controls\n\n<Branch />\n\n<Branch />",
 ])('MDX loads fallback code once while dispatching each root independently: %s', async (source) => {
 	const dispatch = vi.fn();
 	const resumeFromPayloadDocument = vi
@@ -70,7 +70,7 @@ test('MDX retries a rejected fallback import and retains it after a dispatch err
 		.fn()
 		.mockRejectedValueOnce(importError)
 		.mockResolvedValue({ resumeFromPayloadDocument: () => ({ runtime: { dispatch } }) });
-	const resume = await entry("import Control from './Control.tsrx';\n\n<Control />", load);
+	const resume = await entry("import Control from './Control.tsui';\n\n<Control />", load);
 	const root = {};
 	await expect(resume({ root, event: {} })).rejects.toBe(importError);
 	await expect(resume({ root, event: {} })).rejects.toBe(dispatchError);
@@ -91,7 +91,7 @@ test('MDX dispatches with the policy and the stop the boot actually applied', as
 			return { runtime: { dispatch } };
 		},
 	});
-	const resume = await entry("import Control from './Control.tsrx';\n\n<Control />", load);
+	const resume = await entry("import Control from './Control.tsui';\n\n<Control />", load);
 	const event = {};
 	await resume({
 		root: {},
@@ -114,7 +114,7 @@ test('MDX dispatches with the policy and the stop the boot actually applied', as
 test('MDX records a log-only event without loading the runtime until the runtime has started', async () => {
 	const dispatch = vi.fn();
 	const load = vi.fn().mockResolvedValue({ resumeFromPayloadDocument: () => ({ runtime: { dispatch } }) });
-	const resume = await entry("import Control from './Control.tsrx';\n\n<Control />", load);
+	const resume = await entry("import Control from './Control.tsui';\n\n<Control />", load);
 	const root: Record<string, unknown> = {};
 	await resume({ root, event: {}, logOnly: true });
 	expect(load).not.toHaveBeenCalled();

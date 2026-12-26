@@ -1,13 +1,13 @@
 import { renderToString, type SsrRenderable } from '@markless/core';
 import { describe, expect, it } from 'vitest';
 import { codePane } from '../../tooling/code-blocks.ts';
-import CodeFiles from './code-files.tsrx';
+import CodeFiles from './code-files.tsui';
 
 const code = "import { state } from '@markless/core';\n\nexport default function A() @{\n\t<p class=\"x\">{1 < 2}</p>\n}\n";
 
 describe('CodeFiles', () => {
 	it('draws plain-coloured text as bare text in the line, so a line holds only its coloured spans', async () => {
-		const pane = await codePane({ name: 'A.tsrx', code });
+		const pane = await codePane({ name: 'A.tsui', code });
 		const html = await renderToString(CodeFiles as unknown as SsrRenderable, { props: { panes: [pane] } });
 		const pre = /<pre[^>]*>([\s\S]*?)<\/pre>/.exec(html)?.[1] ?? '';
 		const lines = [...pre.matchAll(/<span class="line[^"]*">((?:(?!<span class="line)[\s\S])*?)<\/span>(?=<span class="line|$)/g)].map((match) => match[1]!);

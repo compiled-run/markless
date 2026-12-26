@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { COMPONENT, FAILURE, HANDLER, TEST } from './coin.ts';
 
 const page = readFileSync(new URL('../../../pages/tooling/testing.mdx', import.meta.url), 'utf8');
-const toy = readFileSync(new URL('./runner-figure.tsrx', import.meta.url), 'utf8');
+const toy = readFileSync(new URL('./runner-figure.tsui', import.meta.url), 'utf8');
 const pkg = JSON.parse(readFileSync(new URL('../../../../packages/vitest-browser/package.json', import.meta.url), 'utf8')) as { name: string; exports: Record<string, unknown> };
 
 describe('testing runner figure', () => {

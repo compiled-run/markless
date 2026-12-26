@@ -4,8 +4,8 @@ import { behind, describe as say, DURATION, gapOf, leaving, MOTIONS, moveOf, MOV
 import { CONTROLS, drawing } from './stencil.ts';
 
 const drawn = drawing();
-const piece = readFileSync(new URL('./stencil-anatomy.tsrx', import.meta.url), 'utf8');
-const page = readFileSync(new URL('../../../pages/start/reading-tsrx.mdx', import.meta.url), 'utf8');
+const piece = readFileSync(new URL('./stencil-anatomy.tsui', import.meta.url), 'utf8');
+const page = readFileSync(new URL('../../../pages/start/reading-tsui.mdx', import.meta.url), 'utf8');
 const variants = readFileSync(new URL('../../../pages/_stencil-variants.mdx', import.meta.url), 'utf8');
 
 describe('a card with brace windows over sheets of different kinds', () => {
@@ -88,7 +88,7 @@ describe('a card with brace windows over sheets of different kinds', () => {
 	});
 
 	it('sits under the values heading on the reading page', () => {
-		expect(page).toContain("import StencilAnatomy from '../../components/figures/stencil/stencil-anatomy.tsrx';");
+		expect(page).toContain("import StencilAnatomy from '../../components/figures/stencil/stencil-anatomy.tsui';");
 		expect(page.indexOf('<StencilAnatomy motion="fan" />')).toBeGreaterThan(page.indexOf('holds a value'));
 	});
 });

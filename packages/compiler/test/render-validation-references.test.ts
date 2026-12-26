@@ -2,7 +2,6 @@ import { expect, test } from 'vitest';
 import { parseModule } from '../src/js-ast.ts';
 import { selectPublicRenderRoot } from '../src/passes/public-render/plan.ts';
 import { collectUndeclaredTemplateReadDiagnostics } from '../src/passes/public-render/validation.ts';
-import type { AnyNode } from '../src/ast/nodes.ts';
 
 /**
  * `collectUndeclaredTemplateReadDiagnostics` used to answer "which name in this
@@ -18,19 +17,15 @@ import type { AnyNode } from '../src/ast/nodes.ts';
  * the regex scan returned, because that difference is a behavior change and not
  * a refactor.
  */
-const filename = 'src/Probe.tsrx';
+const filename = 'src/Probe.tsui';
 
 function undeclaredRead(
 	source: string,
 ): { readonly name: string; readonly start: number; readonly end: number } | null {
-	const ast = parseModule(source, filename) as unknown as AnyNode;
-	const selected = selectPublicRenderRoot(ast);
+	const selected = selectPublicRenderRoot(parseModule(source, filename));
 	if (!selected) throw new Error('probe source has no public render root');
 	const [diagnostic] = collectUndeclaredTemplateReadDiagnostics({
-		ast,
-		component: selected.component,
 		filename,
-		moduleImports: [],
 		root: selected.root,
 		source,
 	});
@@ -67,6 +62,29 @@ test('the first unresolved read in template order wins', () => {
 	const source = `export function App() @{ <main><p>{firstMissing}</p><p>{secondMissing}</p></main> }`;
 
 	expect(undeclaredRead(source)?.name).toBe('firstMissing');
+});
+
+test('an undeclared name in the list of a @for is reported against the whole list', () => {
+	const source = `export function App() @{ <ul>@for (const row of missing.filter(Boolean); key row) { <li>{row}</li> }</ul> }`;
+
+	expect(undeclaredRead(source)).toEqual({
+		name: 'missing',
+		start: source.indexOf('missing.filter(Boolean)'),
+		end: source.indexOf('missing.filter(Boolean)') + 'missing.filter(Boolean)'.length,
+	});
+	expect(
+		undeclaredRead(
+			`export function App({ rows }) @{ <ul>@for (const row of rows.concat(extra); key row) { <li>{row}</li> } @empty { <App /> }</ul> }`,
+		)?.name,
+	).toBe('extra');
+});
+
+test('a @for list of declared names and known globals is not reported', () => {
+	expect(
+		undeclaredRead(
+			`export function App({ rows }) @{ <ul>@for (const row of Array.from(rows); key row) { <li>{row}</li> } @empty { <App /> }</ul> }`,
+		),
+	).toBeNull();
 });
 
 test('a name declared in the component body is not reported', () => {

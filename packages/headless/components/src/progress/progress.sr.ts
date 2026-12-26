@@ -2,12 +2,12 @@ import { render } from '@markless/vitest-browser';
 import { afterEach, expect, test } from 'vitest';
 import { missingFacts, readUntil, type Conveys } from '../../test-support/driver.ts';
 import { virtualDriver } from '../../test-support/virtual-driver.ts';
-import Basic from './scenarios/basic.tsrx';
-import Complete from './scenarios/complete.tsrx';
-import CustomRange from './scenarios/custom-range.tsrx';
-import Indeterminate from './scenarios/indeterminate.tsrx';
-import OwnName from './scenarios/own-name.tsrx';
-import OwnText from './scenarios/own-text.tsrx';
+import Basic from './scenarios/basic.tsui';
+import Complete from './scenarios/complete.tsui';
+import CustomRange from './scenarios/custom-range.tsui';
+import Indeterminate from './scenarios/indeterminate.tsui';
+import OwnName from './scenarios/own-name.tsui';
+import OwnText from './scenarios/own-text.tsui';
 
 // Rows assert the facts an announcement must convey - role, name, value - never a reader product's wording.
 const sr = virtualDriver;
@@ -18,7 +18,7 @@ async function open(component: Parameters<typeof render>[0]) {
 }
 
 afterEach(async () => {
-	await sr.stop().catch(() => {});
+	await sr.stop();
 });
 
 function expectConveys(phrase: string, conveys: Conveys) {

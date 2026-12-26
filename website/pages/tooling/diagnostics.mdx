@@ -1,10 +1,10 @@
-import Subtitle from '../../components/docs/subtitle.tsrx';
-import PageMeta from '../../components/page-meta.tsrx';
-import SiteNavbar from '../../components/docs/navbar/site-navbar.tsrx';
-import Sidebar from '../../components/docs/sidebar.tsrx';
-import MugSpot from '../../components/mascot/mug-spot.tsrx';
-import OverlayFigure from '../../components/figures/diagnostics/overlay-figure.tsrx';
-import Collapsible from '../../components/docs/collapsible.tsrx';
+import Subtitle from '../../components/docs/subtitle.tsui';
+import PageMeta from '../../components/page-meta.tsui';
+import SiteNavbar from '../../components/docs/navbar/site-navbar.tsui';
+import Sidebar from '../../components/docs/sidebar.tsui';
+import MugSpot from '../../components/mascot/mug-spot.tsui';
+import OverlayFigure from '../../components/figures/diagnostics/overlay-figure.tsui';
+import Collapsible from '../../components/docs/collapsible.tsui';
 
 <SiteNavbar />
 <Sidebar />
@@ -16,16 +16,16 @@ import Collapsible from '../../components/docs/collapsible.tsrx';
 <Subtitle text="Markless tells you what is wrong with your code, where it is, and how to fix it." />
 
 ```text title="npm run build"
-MARKLESS_COMPILE_BLOCKED: pages/list.tsrx has 1 compiler error(s).
+MARKLESS_COMPILE_BLOCKED: pages/list.tsui has 1 compiler error(s).
 
-MARKLESS_REPEAT_KEY_REQUIRED: @for (const item of items) repeats reactive state without a key. When items changes, the rows of this list have no identity to update, reorder, or resume by. (pages/list.tsrx:8:4)
+MARKLESS_REPEAT_KEY_REQUIRED: @for (const item of items) repeats reactive state without a key. When items changes, the rows of this list have no identity to update, reorder, or resume by. (pages/list.tsui:8:4)
 ```
 
 Each problem Markless reports has three parts:
 
 - **`MARKLESS_REPEAT_KEY_REQUIRED`** is its code. Every code has [its own page](/errors/MARKLESS_REPEAT_KEY_REQUIRED).
 - The sentence after the code says what broke.
-- **`pages/list.tsrx:8:4`** is the file, line and column.
+- **`pages/list.tsui:8:4`** is the file, line and column.
 
 ## While you work, an error shows over your page
 
@@ -39,9 +39,9 @@ Press **Add key**, then **No key**.
 
 An error names the exact line, so you never hunt for it. Press a roof to send the kid there, and press her to bring her back.
 
-<Code bleed entry="afterimages.tsrx" resultSize={35} lines={17} steps={[{ label: 'Press a roof. She dashes there and leaves outline 3 where she stood.', shows: '3' }, { label: 'Delete `; key mark.id` from the `@for` line, and the error takes the place of the result.', fails: 'MARKLESS_REPEAT_KEY_REQUIRED' }]}>
-```tsrx title="afterimages.tsrx"
-import { Alley, kid } from './alley.tsrx';
+<Code bleed entry="afterimages.tsui" resultSize={35} lines={17} steps={[{ label: 'Press a roof. She dashes there and leaves outline 3 where she stood.', shows: '3' }, { label: 'Delete `; key mark.id` from the `@for` line, and the error takes the place of the result.', fails: 'MARKLESS_REPEAT_KEY_REQUIRED' }]}>
+```tsui title="afterimages.tsui"
+import { Alley, kid } from './alley.tsui';
 
 export default function Afterimages() @{
 	<section class="chalk-alley">
@@ -58,7 +58,7 @@ export default function Afterimages() @{
 	</section>
 }
 ```
-```tsrx title="alley.tsrx"
+```tsui title="alley.tsui"
 import { shared, state } from '@markless/core';
 import { aim } from './roofs.ts';
 
@@ -298,9 +298,9 @@ Some mistakes still build, and only go wrong once someone uses the page. Markles
 
 Drag a card to another column.
 
-<Code warnings bleed entry="schemes.tsrx" resultSize={30} lines={21} steps={[{ label: 'Drag Steal the moon to Doing.', presses: 'Steal the moon' }, { label: 'In schemes.tsrx, change `onDocumentPointerDown` to `onPointerDown`. The warning goes, and only the card you hold moves.', source: 'onPointerDown={() => grab(job)}' }]}>
-```tsrx title="schemes.tsrx"
-import { Villain, lair } from './den.tsrx';
+<Code warnings bleed entry="schemes.tsui" resultSize={30} lines={21} steps={[{ label: 'Drag Steal the moon to Doing.', presses: 'Steal the moon' }, { label: 'In schemes.tsui, change `onDocumentPointerDown` to `onPointerDown`. The warning goes, and only the card you hold moves.', source: 'onPointerDown={() => grab(job)}' }]}>
+```tsui title="schemes.tsui"
+import { Villain, lair } from './den.tsui';
 
 export default function Schemes() @{
 	function grab(job: { name: string }) {
@@ -321,7 +321,7 @@ export default function Schemes() @{
 	</section>
 }
 ```
-```tsrx title="den.tsrx"
+```tsui title="den.tsui"
 import {
 	element, shared, state,
 } from '@markless/core';
@@ -722,7 +722,7 @@ export function move(
 
 Write `// markless-allow`, the warning's code and a reason on the line above it:
 
-```tsrx
+```tsui
 // markless-allow MARKLESS_REPEAT_KEY_IS_INDEX: a fixed list
 @for (const item of items; index i; key i) {
 ```

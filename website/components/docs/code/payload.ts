@@ -1,5 +1,5 @@
 // The saved values a render of the entry component would write into its markless/state script, encoded as the serializer encodes a render's values.
-import { serializeRuntimeStateCells } from '../../../../packages/serializer/src/protocol-state.ts';
+import { serializeRuntimeStateCells } from '../../../../packages/serializer/src/protocol/state.ts';
 import type { ProtocolStatePayload, ProtocolViewPayload } from '../../../../packages/serializer/src/protocol.ts';
 import { moduleKey } from './link.ts';
 import type { CompiledModule, PayloadCell } from './protocol.ts';

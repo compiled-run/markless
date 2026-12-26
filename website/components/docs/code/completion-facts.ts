@@ -1,5 +1,5 @@
 // What may be typed at the caret of a block file, read from the yuku analyzer's tree, scopes and exports; runs in the compile worker.
-import { core, type JSXCodeBlock, type JSXForExpression, type JSXIfExpression, type JSXSwitchExpression, type JSXTryExpression } from '@tsrx/yuku';
+import { core, type JSXCodeBlock, type JSXForExpression, type JSXIfExpression, type JSXSwitchExpression, type JSXTryExpression } from '@markless/yuku';
 import { BindingFlags, Project, type Binding, type Node, type SourceFile as Module } from '../../../../packages/compiler/node_modules/yuku/dist/index.js';
 import { analyzeModule as analyze, findAll } from '../../../../packages/compiler/src/js-ast.ts';
 import { findAll as findAllCss } from '../../../../packages/compiler/node_modules/yuku-css/dist/ast.js';
@@ -8,7 +8,7 @@ import { VOID_TAG_NAMES } from '../../../../packages/compiler/src/passes/semanti
 import coreEntry from '../../../../packages/core/src/index.browser.ts?raw';
 import uiEntry from '../../../../packages/headless/components/src/index.ts?raw';
 import { HTML_ELEMENTS, SVG_ELEMENTS } from '../../../tooling/html-elements.ts';
-import { CONSTRUCT_DOCS, HANDLER_DOC, IDENTIFIER_DOCS, type TokenDoc } from '../../../tooling/tsrx-docs.ts';
+import { CONSTRUCT_DOCS, HANDLER_DOC, IDENTIFIER_DOCS, type TokenDoc } from '../../../tooling/tsui-docs.ts';
 import type { CodeFile, CompletionAnswer, CompletionRow, CompletionWant, InfoAnswer, Place, RenameAnswer, RenameSite, TypingEdit } from './protocol.ts';
 import { definitionAt, renameAt, renameSiteAt } from './symbol-facts.ts';
 import { BLOCK_PACKAGES, CORE_PACKAGE } from './source-packages.ts';
@@ -398,7 +398,7 @@ function between(before: Node | null | undefined, after: Node | null | undefined
 }
 const elseToken = (alternate: Node) => (alternate.type === 'IfStatement' ? '@else if' : '@else');
 
-/** The TSRX keyword at `offset` of the innermost node holding it. */
+/** The TSUI keyword at `offset` of the innermost node holding it. */
 function keywordAt(node: Node, offset: number): Keyword | undefined {
 	const { start } = span(node);
 	const own = (token: string) => (offset < start + token.length ? keyword(token, start) : undefined);
@@ -507,7 +507,7 @@ export function createCompleter(): {
 
 	// The project holds only versions that parse: setting a path again retires the module it held.
 	function parsed(file: string, code: string): Module | undefined {
-		if (!file.endsWith('.tsrx') && !file.endsWith('.ts')) return undefined;
+		if (!file.endsWith('.tsui') && !file.endsWith('.ts')) return undefined;
 		const good = lastGood.get(file);
 		if (good?.source === code && good.isCurrent) return good;
 		if (analyze(code, { path: `/${file}` }).diagnostics.length > 0) return undefined;
@@ -622,7 +622,7 @@ export function createCompleter(): {
 	function current(file: string, given: readonly CodeFile[]): Module | undefined {
 		for (const entry of given) files.set(entry.name, entry.code);
 		const modules = given.map((entry) => [entry.name, parsed(entry.name, entry.code)] as const);
-		if (modules.some(([name, module]) => !module && (name.endsWith('.tsrx') || name.endsWith('.ts')))) return undefined;
+		if (modules.some(([name, module]) => !module && (name.endsWith('.tsui') || name.endsWith('.ts')))) return undefined;
 		return modules.find(([name]) => name === file)?.[1];
 	}
 
@@ -643,7 +643,7 @@ export function createCompleter(): {
 			return renameAt(project, module, offset, name, resolve);
 		},
 		infoAt(file, source, offset) {
-			if (!file.endsWith('.tsrx') && !file.endsWith('.ts')) return null;
+			if (!file.endsWith('.tsui') && !file.endsWith('.ts')) return null;
 			const whole = parsed(file, source);
 			if (whole) {
 				const info = infoIn(whole, offset);
@@ -662,13 +662,13 @@ export function createCompleter(): {
 			return { ...kept, start: info.start + shift, end: info.end + shift, fromLastGood: true };
 		},
 		syntaxErrors(file, source) {
-			if (!file.endsWith('.tsrx') && !file.endsWith('.ts')) return [];
+			if (!file.endsWith('.tsui') && !file.endsWith('.ts')) return [];
 			return analyze(source, { path: `/${file}` })
 				.diagnostics.filter((entry) => entry.severity === 'error')
 				.map((entry) => ({ start: entry.start, message: entry.message, end: visible(source, entry.start, entry.end)[1] }));
 		},
 		problemSpan(file, source, offset) {
-			if (!file.endsWith('.tsrx') && !file.endsWith('.ts')) return undefined;
+			if (!file.endsWith('.tsui') && !file.endsWith('.ts')) return undefined;
 			const module = analyze(source, { path: `/${file}` });
 			const lineStart = source.lastIndexOf('\n', offset - 1) + 1;
 			const lineEnd = source.indexOf('\n', offset);
@@ -681,7 +681,7 @@ export function createCompleter(): {
 			return clip(node && span(node).start === offset ? [offset, span(node).end] : visible(source, offset, offset));
 		},
 		afterTyping(file, source, caret) {
-			if (!file.endsWith('.tsrx') || source[caret - 1] !== '>' || parsed(file, source)) return null;
+			if (!file.endsWith('.tsui') || source[caret - 1] !== '>' || parsed(file, source)) return null;
 			return closingTag(file, source, caret);
 		},
 		observe(next) {
@@ -694,7 +694,7 @@ export function createCompleter(): {
 		},
 		complete(file, source, caret) {
 			const typed = source[caret - 1] ?? '';
-			if (!file.endsWith('.tsrx') && !file.endsWith('.ts')) return null;
+			if (!file.endsWith('.tsui') && !file.endsWith('.ts')) return null;
 			if (typed === '@' || typed === '<') {
 				const found = without(file, source, caret - 1, caret);
 				if (!found) return null;

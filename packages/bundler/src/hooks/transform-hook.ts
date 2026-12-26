@@ -5,6 +5,7 @@ import {
 	isReExportOnlyModule,
 	overlayBarrelInterfaces,
 } from '@markless/compiler';
+import { refuseOldEnding } from '@markless/compiler/source-files';
 import type { TransformPluginContext } from 'rolldown';
 import { importedModuleConstants, missingConstantSources } from './module-constants.ts';
 import { normalize } from 'pathe';
@@ -42,8 +43,10 @@ import {
 	pathname,
 	serverSharedSourceRequest,
 } from '../virtual-ids.ts';
+import { type CompiledRequest, deliverCompile } from './caller-decided.ts';
 import type { MarklessHookContext } from './hook-context.ts';
 import {
+	emitChunks,
 	emitClientRouteArtifact,
 	emitTransformResult,
 	recordLinkedTransform,
@@ -84,12 +87,14 @@ export async function transformHook(
 ) {
 	const currentEnvironment = ctx.getEnvironment(pluginContext);
 	const virtualId = normalizeVirtualId(id);
+	refuseOldEnding(pathname(id));
 	if (!TSRX_SOURCE_FILE.test(id) || STRING_EXPORT_QUERY.test(id)) {
 		return transformNonTsrxModule(ctx, pluginContext, code, id, currentEnvironment);
 	}
 	if (virtualId.startsWith(MARKLESS_VIRTUAL_PREFIX)) {
 		return null;
 	}
+	ctx.internalOptions.callerDecided?.gate.expect(id);
 	const sharedServerSource =
 		ctx.internalOptions.dev === true ? undefined : serverSharedSourceRequest(id, currentEnvironment);
 	// Importers read named exports only; a second compile would ship the module twice.
@@ -100,15 +105,33 @@ export async function transformHook(
 		currentEnvironment === 'client'
 			? await ctx.internalOptions.buildResults?.(pluginContext, pathname(id), code)
 			: undefined;
-	const request = planTransformHookRequest(
-		ctx,
-		pluginContext,
-		code,
-		id,
-		currentEnvironment,
-		buildResults,
-		await scriptRenderedExportsFor(ctx, pluginContext, pathname(id)),
-	);
+	const scriptRenderedExports = await scriptRenderedExportsFor(ctx, pluginContext, pathname(id));
+	const compile = () =>
+		compileRequest(
+			ctx,
+			planTransformHookRequest(
+				ctx,
+				pluginContext,
+				code,
+				id,
+				currentEnvironment,
+				buildResults,
+				scriptRenderedExports,
+			),
+		);
+	const first = await compile();
+	const compiled = first.transformed
+		? await deliverCompile(ctx, pluginContext, id, pathname(id), first, compile)
+		: first;
+	emitChunks(ctx, pluginContext, pathname(id), compiled.chunks);
+	return compiled.module as Awaited<ReturnType<typeof emitTransformResult>>;
+}
+
+async function compileRequest(
+	ctx: MarklessHookContext,
+	request: TransformRequest,
+): Promise<CompiledRequest> {
+	const { currentEnvironment } = request;
 	const { plan, source } = request;
 	const { manifestSource } = plan;
 	if (tracksSourcePublication(request)) {
@@ -135,7 +158,7 @@ export async function transformHook(
 	}
 }
 
-async function runTransformSteps(request: TransformRequest) {
+async function runTransformSteps(request: TransformRequest): Promise<CompiledRequest> {
 	const { clientRouteArtifact, currentEnvironment } = request;
 	const firstPass = await runFirstPassTransform(request);
 	let transformed = firstPass.result;
@@ -143,7 +166,7 @@ async function runTransformSteps(request: TransformRequest) {
 	const reusedLinkedTransform = firstPass.reused;
 	// This compile is unlinked, so an import it cannot see reads as a fault; the page's linked compiles report its warnings.
 	if (currentEnvironment === 'client' && clientRouteArtifact) {
-		return await emitClientRouteArtifact(request, transformed);
+		return { module: await emitClientRouteArtifact(request, transformed), chunks: [], links: [] };
 	}
 	let barrelComponents: Awaited<ReturnType<typeof linkBarrelComponentInterfaces>> | undefined;
 	if (!reusedLinkedTransform) {
@@ -176,7 +199,9 @@ async function runTransformSteps(request: TransformRequest) {
 	registerFinalTransformArtifacts(request, transformed);
 	reportCompilerWarnings(request, transformed);
 	recordLinkedTransform(request, transformed, linkedTransformInput, linked);
-	return await emitTransformResult(request, transformed, linked.resolvedChildren);
+	const chunks: Array<TransformTsrxModuleResult['virtualModules'][number]> = [];
+	const module = await emitTransformResult(request, transformed, linked.resolvedChildren, chunks);
+	return { module, chunks, transformed, links: linked.linkedSources };
 }
 
 function reportCompilerWarnings(request: TransformRequest, transformed: TransformTsrxModuleResult) {
@@ -192,7 +217,7 @@ function reportCompilerWarnings(request: TransformRequest, transformed: Transfor
 	);
 }
 
-// Non-TSRX modules never compile, but the client build still accounts and hooks
+// Non-TSUI modules never compile, but the client build still accounts and hooks
 // them for the execution log.
 function transformNonTsrxModule(
 	ctx: MarklessHookContext,
@@ -434,7 +459,12 @@ function serverImportsOf(
 	const envDir = config?.envDir === false ? undefined : normalize(config?.envDir ?? root ?? '');
 	const walk = ctx.internalOptions.serverModuleImports;
 	return walk
-		? walk(pluginContext, source, moduleImports, { root, envDir, packages: ctx.state.packageVerdicts })
+		? walk(pluginContext, source, moduleImports, {
+				root,
+				envDir,
+				packages: ctx.state.packageVerdicts,
+				targets: ctx.state.appImportTargets,
+			})
 		: Promise.resolve([]);
 }
 

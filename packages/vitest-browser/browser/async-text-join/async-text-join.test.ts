@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import ArmPage from './arm-page.tsrx';
-import Page from './atj-page.tsrx';
+import ArmPage from './arm-page.tsui';
+import Page from './atj-page.tsui';
 
 afterEach(cleanup);
 

@@ -96,7 +96,7 @@ function sentence(text: string, scope: readonly string[]): Node[] {
 	return text.split('`').map((piece, index) => {
 		if (index % 2 === 0) return document.createTextNode(piece);
 		const code = document.createElement('span');
-		code.classList.add('tsrx-tip-code', ...scope);
+		code.classList.add('tsui-tip-code', ...scope);
 		code.textContent = piece;
 		return code;
 	});
@@ -121,10 +121,10 @@ export function createCard(input: HTMLTextAreaElement) {
 			return;
 		}
 		const title = document.createElement('span');
-		title.classList.add('tsrx-tip-title', ...scope);
+		title.classList.add('tsui-tip-title', ...scope);
 		title.append(...sentence(look !== 'token' ? content.title : `\`${content.title}\`${content.kind ? ` · ${content.kind}` : ''}`, scope));
 		const body = document.createElement('span');
-		body.classList.add('tsrx-tip-body', ...scope);
+		body.classList.add('tsui-tip-body', ...scope);
 		body.append(...sentence(content.body, scope));
 		card.replaceChildren(title, ...(content.body ? [body] : []));
 		card.toggleAttribute('data-problem', look === 'problem');
@@ -184,7 +184,7 @@ export function createRenameBox(input: HTMLTextAreaElement, on: { submit(name: s
 	field.autocapitalize = 'off';
 	field.setAttribute('aria-label', 'New name. Enter renames it everywhere in this block; Escape cancels.');
 	const note = document.createElement('span');
-	note.classList.add('tsrx-tip-body', ...scope);
+	note.classList.add('tsui-tip-body', ...scope);
 	note.setAttribute('role', 'status');
 	box.append(field, note);
 	input.parentElement!.append(box);

@@ -1,16 +1,16 @@
 import { readFileSync } from 'node:fs';
 import { renderToString, type SsrRenderable } from '@markless/core';
 import { describe, expect, it } from 'vitest';
-import Subtitle from './subtitle.tsrx';
-import Term from './term.tsrx';
-import TermParagraph from './term-paragraph.tsrx';
+import Subtitle from './subtitle.tsui';
+import Term from './term.tsui';
+import TermParagraph from './term-paragraph.tsui';
 import { GLOSSARY, PICTURES, PLACES } from './term-glossary.ts';
 import { drawing } from './term-ink.ts';
 import { splitTerms } from './term-split.ts';
 import { spriteArt } from '../figures/ink/sprite.ts';
 
 const sketches = drawing();
-const source = readFileSync(new URL('./term.tsrx', import.meta.url), 'utf8');
+const source = readFileSync(new URL('./term.tsui', import.meta.url), 'utf8');
 const page = readFileSync(new URL('../../pages/index.mdx', import.meta.url), 'utf8');
 
 // The compiled module is an SSR artifact; its editor type is the authored component.
@@ -151,8 +151,8 @@ describe('Subtitle', () => {
 	});
 
 	it('explains values and instructions on the reading page', async () => {
-		const reading = readFileSync(new URL('../../pages/start/reading-tsrx.mdx', import.meta.url), 'utf8');
-		expect(reading).toContain('<Subtitle text="Every .tsrx file is made of two things: values and instructions." terms="values instructions" />');
+		const reading = readFileSync(new URL('../../pages/start/reading-tsui.mdx', import.meta.url), 'utf8');
+		expect(reading).toContain('<Subtitle text="TSUI is TypeScript with user interface elements. A .tsui file is made of two things: values and instructions." terms="values instructions" />');
 		for (const word of ['values', 'instructions'] as const) {
 			const html = await render(Term, { word });
 			expect(html).toContain(GLOSSARY[word]);
@@ -186,7 +186,7 @@ describe('Subtitle', () => {
 	});
 
 	it('draws the pages folder with only its file names and the addresses they make', () => {
-		expect(sketches.pagesFolder.labels.map((label) => label.text)).toEqual(['pages', 'menu.tsrx', 'shop', 'hats.tsrx', '/menu', '/shop/hats']);
+		expect(sketches.pagesFolder.labels.map((label) => label.text)).toEqual(['pages', 'menu.tsui', 'shop', 'hats.tsui', '/menu', '/shop/hats']);
 		expect(sketches.pagesFolder.ink.length).toBeGreaterThan(500);
 		expect(sketches.pagesFolder.pink).toBe('');
 	});

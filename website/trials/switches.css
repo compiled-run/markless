@@ -1,4 +1,4 @@
-/* Trials for Safari, only in the local docs (document.tsrx): switches.js turns each on. The published styles are in styles/global.css. */
+/* Trials for Safari, only in the local docs (document.tsui): switches.js turns each on. The published styles are in styles/global.css. */
 
 /* Grain: `a` bakes a WebKit raster from scripts/grain-tiles.mjs under the ink, `b` draws the two layers viewport-sized; `f` is what Safari gets. */
 @supports (font: -apple-system-body) {

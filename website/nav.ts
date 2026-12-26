@@ -60,12 +60,12 @@ export const nav: readonly NavSection[] = [
 					'Your coding agent moves your app to Markless one page at a time, and Markless Migrate checks each page against the original before it switches over.',
 			},
 			{
-				title: 'Reading a .tsrx file',
-				href: '/start/reading-tsrx',
+				title: 'Reading a .tsui file',
+				href: '/start/reading-tsui',
 				icon: 'lens',
 				number: '4',
 				description:
-					'Every part of a .tsrx file, line by line, then the other files in a starter app.',
+					'Every part of a .tsui file, line by line, then the other files in a starter app.',
 			},
 		],
 	},
@@ -233,7 +233,7 @@ export const nav: readonly NavSection[] = [
 				icon: 'editor',
 				number: '1',
 				description:
-					'An editor extension colors .tsrx files; a TypeScript plugin named in tsconfig.json adds Markless suggestions, hints and errors.',
+					'An editor extension colors .tsui files; a TypeScript plugin named in tsconfig.json adds Markless suggestions, hints and errors.',
 			},
 			{
 				title: 'Type checking',
@@ -241,7 +241,7 @@ export const nav: readonly NavSection[] = [
 				icon: 'typecheck',
 				number: '2',
 				description:
-					'Your editor checks each .tsrx file with TypeScript as you type, and marks each mistake on the line you wrote.',
+					'Your editor checks each .tsui file with TypeScript as you type, and marks each mistake on the line you wrote.',
 			},
 			{
 				title: 'Testing',
@@ -287,7 +287,7 @@ export const nav: readonly NavSection[] = [
 				icon: 'gear',
 				number: '3',
 				description:
-					'What the compiler writes for a .tsrx file: its state nodes and symbols, each tied to a source line, compiled live in the browser.',
+					'What the compiler writes for a .tsui file: its state nodes and symbols, each tied to a source line, compiled live in the browser.',
 			},
 			{
 				title: 'The payload',
@@ -327,7 +327,7 @@ export const nav: readonly NavSection[] = [
 				icon: 'phone',
 				number: '8',
 				description:
-					'The same .tsrx files as iOS and Android apps: what works today, and what is not ready for your apps yet.',
+					'The same .tsui files as iOS and Android apps: what works today, and what is not ready for your apps yet.',
 			},
 		],
 	},
@@ -515,7 +515,7 @@ export function pagerFor(pathname: string): Pager {
  */
 export const concepts: Readonly<Record<string, NavEntry>> = {
 	'first-app': { title: 'your first app', href: '/start/new-app' },
-	'reading-tsrx': { title: 'reading a .tsrx file', href: '/start/reading-tsrx' },
+	'reading-tsui': { title: 'reading a .tsui file', href: '/start/reading-tsui' },
 	async: { title: 'async', href: '/concepts/async' },
 	computed: { title: 'computed', href: '/concepts/computed' },
 	conditionals: { title: 'conditionals', href: '/concepts/conditionals' },

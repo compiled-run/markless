@@ -217,7 +217,7 @@ async function budget(block: Locator): Promise<Check> {
 	);
 	const notes: string[] = [];
 	let pass = true;
-	const entry = files.find((file) => file.name.endsWith('.tsrx'));
+	const entry = files.find((file) => file.name.endsWith('.tsui'));
 	if (entry) {
 		const lines = entry.code.split('\n').filter((line) => line.trim() !== '').length;
 		if (lines > 30) pass = false;
@@ -303,7 +303,7 @@ async function runTheme(browser: Browser, path: string, theme: Theme, results: B
 		for (let index = 0; index < count; index += 1) {
 			const block = blocks.nth(index);
 			const entry =
-				(await block.locator('[data-code-file$=".tsrx"]').first().getAttribute('data-code-file')) ?? '?';
+				(await block.locator('[data-code-file$=".tsui"]').first().getAttribute('data-code-file')) ?? '?';
 			const result = (results[index] ??= {
 				block: `${index + 1} ${entry}`,
 				visual: {} as Record<Theme, Check>,

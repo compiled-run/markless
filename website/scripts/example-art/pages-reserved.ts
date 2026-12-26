@@ -1,4 +1,4 @@
-// The two reserved pages, each a small file with an arrow to a browser window holding a painted scene: 404.tsrx a lost traveler at a signpost, 500.tsrx a car broken down at the roadside. The parts that move on hover are their own layers on the same box.
+// The two reserved pages, each a small file with an arrow to a browser window holding a painted scene: 404.tsui a lost traveler at a signpost, 500.tsui a car broken down at the roadside. The parts that move on hover are their own layers on the same box.
 // Run from website/: node --experimental-strip-types scripts/example-art/pages-reserved.ts
 import { line, outline, pathOf, stroke } from '../../components/figures/ink/ink.ts';
 import type { P } from '../../components/figures/ink/ink.ts';

@@ -1,4 +1,4 @@
-import TrialSound from '../components/figures/elements2/trial-sound.tsrx';
+import TrialSound from '../components/figures/elements2/trial-sound.tsui';
 
 <TrialSound />
 
@@ -8,8 +8,8 @@ Idea test: what lies under the lid decides the page, and that is exactly `naviga
 
 Slide a stone lid toward you. One of them hides a mummy.
 
-<Code bleed resultSize={40} lines={18} address="/tomb" steps={[{ label: 'Slide a lid aside, then sneak back in and try another.', shows: 'Sneak back in' }, { label: "In pages/tomb.tsrx, change `'/run'` to `'/gold'`, then wake the mummy.", source: "'mummy' ? '/gold'" }]}>
-```tsrx title="pages/tomb.tsrx"
+<Code bleed resultSize={40} lines={18} address="/tomb" steps={[{ label: 'Slide a lid aside, then sneak back in and try another.', shows: 'Sneak back in' }, { label: "In pages/tomb.tsui, change `'/run'` to `'/gold'`, then wake the mummy.", source: "'mummy' ? '/gold'" }]}>
+```tsui title="pages/tomb.tsui"
 import { computed, state } from '@markless/core';
 import { navigate } from '@markless/router';
 import { foundIn, shove, tomb } from '../lids.ts';
@@ -45,7 +45,7 @@ export default function Tomb() @{
 	</div>
 }
 ```
-```tsrx title="pages/[way].tsrx"
+```tsui title="pages/[way].tsui"
 import { exits } from '../lids.ts';
 
 export default function Way({

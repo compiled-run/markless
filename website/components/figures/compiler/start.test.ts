@@ -3,7 +3,7 @@ import { compileTsrxModule } from '../../../../packages/compiler/src/index.ts';
 import { START_SOURCE } from './model.ts';
 import { piecesOf } from './pieces.ts';
 
-const explored = piecesOf(await compileTsrxModule({ filename: '/chat.tsrx', source: START_SOURCE, symbols: [] }), START_SOURCE);
+const explored = piecesOf(await compileTsrxModule({ filename: '/chat.tsui', source: START_SOURCE, symbols: [] }), START_SOURCE);
 
 describe('the compiler figure starts from a real compile', () => {
 	it('lists the state, the update and the handler in source order, each tied to its line', () => {
@@ -30,7 +30,7 @@ export const START: Explored = ${JSON.stringify(explored, null, '\t')};
 
 	it('loses the state cell and its update, and reports the handler, once state() is removed', async () => {
 		const plain = START_SOURCE.replace("state('Hi')", "'Hi'");
-		const result = piecesOf(await compileTsrxModule({ filename: '/chat.tsrx', source: plain, symbols: [] }), plain);
+		const result = piecesOf(await compileTsrxModule({ filename: '/chat.tsui', source: plain, symbols: [] }), plain);
 		expect(result.pieces.map((p) => p.id)).toEqual(['symbol:0']);
 		expect(result.errors).toContain('MARKLESS_HANDLER_READS_RENDER_LOCAL');
 	});

@@ -1,9 +1,9 @@
-import PageMeta from '../../components/page-meta.tsrx';
-import Subtitle from '../../components/docs/subtitle.tsrx';
-import SiteNavbar from '../../components/docs/navbar/site-navbar.tsrx';
-import Sidebar from '../../components/docs/sidebar.tsrx';
-import Collapsible from '../../components/docs/collapsible.tsrx';
-import SeatAnatomy from '../../components/figures/big-idea/seat-anatomy.tsrx';
+import PageMeta from '../../components/page-meta.tsui';
+import Subtitle from '../../components/docs/subtitle.tsui';
+import SiteNavbar from '../../components/docs/navbar/site-navbar.tsui';
+import Sidebar from '../../components/docs/sidebar.tsui';
+import Collapsible from '../../components/docs/collapsible.tsui';
+import SeatAnatomy from '../../components/figures/big-idea/seat-anatomy.tsui';
 
 <SiteNavbar />
 <Sidebar />
@@ -14,7 +14,7 @@ import SeatAnatomy from '../../components/figures/big-idea/seat-anatomy.tsrx';
 
 <Subtitle text="Your page arrives finished, and your code runs only when someone uses it." />
 
-```tsrx title="seatmap.tsrx"
+```tsui title="seatmap.tsui"
 import { state } from '@markless/core';
 
 export default function SeatMap() @{
@@ -32,10 +32,10 @@ A page that builds itself in the browser stays blank until its code runs. A Mark
 
 Tap through this robot vacuum's year.
 
-<Code bleed resultSize={40} lines={16} entry="year.tsrx" steps={[{ label: "Tap through Dusty's year to the last card.", shows: 'Tap to watch again' }, { label: 'In runs.ts, change `365` to `30`. The page opens with one month already counted.', source: 'length: 30' }]}>
-```tsrx title="year.tsrx"
+<Code bleed resultSize={40} lines={16} entry="year.tsui" steps={[{ label: "Tap through Dusty's year to the last card.", shows: 'Tap to watch again' }, { label: 'In runs.ts, change `365` to `30`. The page opens with one month already counted.', source: 'length: 30' }]}>
+```tsui title="year.tsui"
 import { state } from '@markless/core';
-import { Card } from './cards.tsrx';
+import { Card } from './cards.tsui';
 import { RUNS, tally } from './runs.ts';
 
 const CARDS = [0, 1, 2, 3, 4];
@@ -63,7 +63,7 @@ export default function Year() @{
 	</section>
 }
 ```
-```tsrx title="cards.tsrx"
+```tsui title="cards.tsui"
 import type { Year } from './runs.ts';
 
 const socksOf = (year: Year) => [
@@ -543,8 +543,8 @@ A page that runs all its components again as it opens makes every visitor wait, 
 
 Dig a block, or fill a hole.
 
-<Code showUpdates bleed resultSize={36} lines={14} entry="world.tsrx" steps={[{ label: 'Dig one block.', shows: 'Code run so far: 1' }, { label: "In dig.ts, change `'planks'` to `'gold'`. Now every block you place is gold.", source: "return 'gold'" }]}>
-```tsrx title="world.tsrx"
+<Code showUpdates bleed resultSize={36} lines={14} entry="world.tsui" steps={[{ label: 'Dig one block.', shows: 'Code run so far: 1' }, { label: "In dig.ts, change `'planks'` to `'gold'`. Now every block you place is gold.", source: "return 'gold'" }]}>
+```tsui title="world.tsui"
 import { state } from '@markless/core';
 import { next } from './dig.ts';
 import { WORLD } from './world.ts';
@@ -733,7 +733,7 @@ Drag the file onto each screen, then pick a seat.
 Here is the whole seat map, running in your browser.
 
 <Code steps={[{ label: 'Press B4. You sit next to Wren, who takes both armrests.', shows: 'Wren: both armrests are mine now.' }, { label: 'Start at `B1` instead of `A2`.', source: "state('B1')" }, { label: "Add a seat: in cabin.ts, put `'C1'` at the end of `SEATS`. It lands on a new row, with nobody beside it yet.", source: "'C1']" }]}>
-```tsrx title="seatmap.tsrx"
+```tsui title="seatmap.tsui"
 import { state } from '@markless/core';
 import { SAYS, SEATS } from './cabin.ts';
 

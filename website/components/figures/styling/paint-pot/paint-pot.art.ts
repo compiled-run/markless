@@ -5,8 +5,8 @@ export const art: ReturnType<typeof drawing> = {
 	"width": 220,
 	"height": 146,
 	"scopes": {
-		"left": "mk-n9et6f",
-		"right": "mk-ivecg"
+		"left": "mk-12xcvkb",
+		"right": "mk-xidh74"
 	},
 	"wall": {
 		"wall": "M0 0L220 0L220 132L0 132Z",

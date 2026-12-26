@@ -41,7 +41,7 @@ export function NestItems({ testid }) @{
 
 async function compileRow(rowBody: string) {
 	return compileTsrxModule({
-		filename: 'src/nest.tsrx',
+		filename: 'src/nest.tsui',
 		source: widgetSource(rowBody),
 		symbols: [],
 	});
@@ -90,7 +90,7 @@ test('a row whose widget read only rendering produces is refused, loudly', async
 
 test('a row calling a module function on the widget read mints from the lifted node', async () => {
 	const compiled = await compileTsrxModule({
-		filename: 'src/nest.tsrx',
+		filename: 'src/nest.tsui',
 		source: widgetSource(`<span>{loud(n.label)}{item.id}</span>`).replace(
 			'export function NestItems',
 			'function loud(value: string) { return String(value).toUpperCase(); }\n\nexport function NestItems',
@@ -151,7 +151,7 @@ test('the refusal is the widget read alone: the same row without it mints', asyn
 // slot and never reaches the refusal at all.
 test('an unfillable read inside one row leaves its twin over the same cell mintable', async () => {
 	const compiled = await compileTsrxModule({
-		filename: 'src/nest.tsrx',
+		filename: 'src/nest.tsui',
 		source: `import { shared, state } from '@markless/core';
 
 export const nest = shared(

@@ -106,7 +106,7 @@ function addElement(code: string): string | undefined {
 function editOther(file: CodeFile): string {
 	if (file.name.endsWith('.css')) return `${file.code}\n.incremental-edit { color: red; }\n`;
 	// A plain module has no markup text; `=> void) {` only looks like some.
-	const edited = file.name.endsWith('.tsrx') ? editText(file.code) : editLiteral(file.code);
+	const edited = file.name.endsWith('.tsui') ? editText(file.code) : editLiteral(file.code);
 	return edited ?? `${file.code}\nexport const incrementalEdit = 1;\n`;
 }
 

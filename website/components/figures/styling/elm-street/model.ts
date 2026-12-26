@@ -1,7 +1,7 @@
 // Two towns that both have a 12 Elm Street; each town's postcode is the class its file adds, and the letter carries Oakby's.
 export const TOWNS = [
-	{ id: 'oakby', file: 'oakby.tsrx', scope: 'mk-2bf0mf' },
-	{ id: 'fenwick', file: 'fenwick.tsrx', scope: 'mk-13h8h4y' },
+	{ id: 'oakby', file: 'oakby.tsui', scope: 'mk-2bf0mf' },
+	{ id: 'fenwick', file: 'fenwick.tsui', scope: 'mk-13h8h4y' },
 ] as const;
 
 export type Town = (typeof TOWNS)[number]['id'];

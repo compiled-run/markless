@@ -1,4 +1,4 @@
-// The owner's trials, only in the local docs (document.tsrx): `?grain=a` turns one on for this tab, `?grain=off` turns it off. Runs after theme.js and before first paint; the styles are in switches.css.
+// The owner's trials, only in the local docs (document.tsui): `?grain=a` turns one on for this tab, `?grain=off` turns it off. Runs after theme.js and before first paint; the styles are in switches.css.
 (() => {
 	const html = document.documentElement;
 	/** What the address asks for, kept for the tab. */

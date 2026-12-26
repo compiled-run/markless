@@ -2,7 +2,7 @@
 import {
 	storageAttributeName,
 	storageCookieAssignment,
-} from '../../../../packages/serializer/src/storage-slot.ts';
+} from '../../../../packages/serializer/src/storage/slot.ts';
 import { deserializeGraphValue, type SerializedGraphPayload } from '../../../../packages/serializer/src/value-decode.ts';
 import type { ProtocolStatePayload } from '../../../../packages/serializer/src/protocol.ts';
 import type { CompiledModule, StoredValue } from './protocol.ts';

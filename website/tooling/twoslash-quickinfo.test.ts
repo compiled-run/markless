@@ -10,7 +10,7 @@ import { createQuickInfoService, readableSignature } from './twoslash-quickinfo.
 const fences = (file: string) =>
 	[
 		...readFileSync(new URL(file, import.meta.url), 'utf8').matchAll(
-			/^```tsrx\n([\s\S]*?)^```/gm,
+			/^```tsui\n([\s\S]*?)^```/gm,
 		),
 	].map((match) => match[1]!.replace(/\n+$/, ''));
 const cups = fences('./fixtures/state-cups.mdx').find((text) => text.includes('function Cups()'))!;
@@ -23,17 +23,17 @@ const wrap = gridlist.find((text) => text.startsWith('<gridlist.root wrap'))!;
 beforeAll(() => {
 	createQuickInfoService().queryFence(
 		"import { state } from '@markless/core';\nimport { gridlist } from '@markless/ui';\nexport const warm = [state, gridlist];",
-		'tsrx',
+		'tsui',
 	);
 }, 60_000);
 
 test.each([cups, files])('incomplete fences do not reuse the preceding document: %s', (prior) => {
 	const service = createQuickInfoService();
-	expect(service.queryFence(prior, 'tsrx').length).toBeGreaterThan(0);
-	const first = service.queryFence(multiple, 'tsrx');
+	expect(service.queryFence(prior, 'tsui').length).toBeGreaterThan(0);
+	const first = service.queryFence(multiple, 'tsui');
 	expect(first).toEqual([]);
-	expect(service.queryFence(wrap, 'tsrx')).toEqual([]);
-	expect(service.queryFence(multiple, 'tsrx')).toBe(first);
+	expect(service.queryFence(wrap, 'tsui')).toEqual([]);
+	expect(service.queryFence(multiple, 'tsui')).toBe(first);
 });
 
 test('different incomplete tags and two callers keep their own fence results', () => {
@@ -44,16 +44,16 @@ export default function Thermometer() @{
  let temperature=cell(23);
  <output>{temperature}</output>
 }`;
-	const expected = first.queryFence(source, 'tsrx');
+	const expected = first.queryFence(source, 'tsui');
 	expect(expected.some((info) => info.signature.includes('Thermometer'))).toBe(true);
-	expect(second.queryFence('<weather.reading degrees={temperature}>', 'tsrx')).toEqual([]);
-	expect(first.queryFence(source, 'tsrx')).toEqual(expected);
-	expect(second.queryFence(source, 'tsrx')).toEqual(expected);
+	expect(second.queryFence('<weather.reading degrees={temperature}>', 'tsui')).toEqual([]);
+	expect(first.queryFence(source, 'tsui')).toEqual(expected);
+	expect(second.queryFence(source, 'tsui')).toEqual(expected);
 });
 
 test('valid imported property documentation and source spans remain available', () => {
 	const service = createQuickInfoService();
-	const infos = service.queryFence(files, 'tsrx');
+	const infos = service.queryFence(files, 'tsui');
 	const info = infos.find(
 		(entry) => files.slice(entry.start, entry.start + entry.length) === 'multiple',
 	);
@@ -71,8 +71,8 @@ test('valid imported property documentation and source spans remain available', 
 test('a previous synthetic root cannot supply a global to another fence', () => {
 	const first = createQuickInfoService(),
 		second = createQuickInfoService();
-	first.queryFence('const priorFenceOnly = 73;', 'tsrx');
-	const infos = second.queryFence('priorFenceOnly;', 'tsrx');
+	first.queryFence('const priorFenceOnly = 73;', 'tsui');
+	const infos = second.queryFence('priorFenceOnly;', 'tsui');
 	expect(infos.some((info) => info.signature.includes('73'))).toBe(false);
 	expect(infos.some((info) => info.signature.includes('const priorFenceOnly'))).toBe(false);
 });
@@ -81,10 +81,10 @@ test('explicit global declarations remain isolated to their fence', () => {
 	const service = createQuickInfoService();
 	const original = service.queryFence(
 		'export {}; declare global { var declaredFenceValue: "fence-only"; } declaredFenceValue;',
-		'tsrx',
+		'tsui',
 	);
 	expect(original.some((info) => info.signature.includes('fence-only'))).toBe(true);
-	const next = service.queryFence('declaredFenceValue;', 'tsrx');
+	const next = service.queryFence('declaredFenceValue;', 'tsui');
 	expect(next.some((info) => info.signature.includes('fence-only'))).toBe(false);
 });
 
@@ -103,13 +103,13 @@ test('switching fences retains parsed imported type documents', () => {
 	try {
 		service.queryFence(
 			"import { state } from '@markless/core';\nexport const score = state(2);",
-			'tsrx',
+			'tsui',
 		);
-		service.queryFence('const unrelatedValue = 10;', 'tsrx');
+		service.queryFence('const unrelatedValue = 10;', 'tsui');
 		const before = timing.getCount('beforeParse');
 		const infos = service.queryFence(
 			"import { state } from '@markless/core';\nexport const temperature = state(3);",
-			'tsrx',
+			'tsui',
 		);
 		expect(infos.some((info) => info.signature.includes('temperature'))).toBe(true);
 		expect(timing.getCount('beforeParse') - before).toBeLessThan(10);
@@ -144,7 +144,7 @@ export default function Visitor() @{
 }`;
 
 test('every hover is a whole type, and a tag hover names the element instead of its attribute type', () => {
-	const infos = createQuickInfoService().queryFence(elements, 'tsrx');
+	const infos = createQuickInfoService().queryFence(elements, 'tsui');
 	const byText = (text: string) =>
 		infos.filter((info) => elements.slice(info.start, info.start + info.length) === text);
 	for (const info of infos) expect(isWholeType(info.signature), info.signature).toBe(true);
@@ -173,7 +173,7 @@ test('every tag written in a site code sample has an element line', () => {
 	const pages = shippedPages().map((page) => readFileSync(join(PAGES_DIR, page), 'utf8'));
 	const known = { ...HTML_ELEMENTS, ...SVG_ELEMENTS } as Readonly<Record<string, string>>;
 	for (const page of pages)
-		for (const fence of page.matchAll(/^```tsrx[^\n]*\n([\s\S]*?)^```/gm))
+		for (const fence of page.matchAll(/^```tsui[^\n]*\n([\s\S]*?)^```/gm))
 			for (const element of findAll(analyze(fence[1]!).program, 'JSXOpeningElement') as unknown as Array<{ name: { type: string; name?: string } }>) {
 				const tag = element.name.type === 'JSXIdentifier' ? element.name.name! : '';
 				if (/^[a-z][A-Za-z0-9]*$/.test(tag)) expect(known, tag).toHaveProperty(tag);
@@ -182,7 +182,7 @@ test('every tag written in a site code sample has an element line', () => {
 
 test('a fragment that leaves out its @markless/core import still gets real types', () => {
 	const code = "let birthday = state(new Date('2026-11-05T00:00'));\n<p>{birthday.toDateString()}</p>\n";
-	const infos = createQuickInfoService().queryFence(code, 'tsrx');
+	const infos = createQuickInfoService().queryFence(code, 'tsui');
 	const signatureOf = (word: string): string | undefined =>
 		infos.find((info) => code.slice(info.start, info.start + info.length) === word)?.signature;
 	expect(signatureOf('birthday')).toBe('let birthday: Date');

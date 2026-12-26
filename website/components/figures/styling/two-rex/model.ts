@@ -5,8 +5,8 @@ export type Owner = 'ann' | 'bo';
 export type Scopes = { readonly ann: string; readonly bo: string };
 
 export const OWNERS: Record<Owner, { readonly file: string; readonly name: string; readonly side: string }> = {
-	ann: { file: 'ann.tsrx', name: 'Ann', side: 'left' },
-	bo: { file: 'bo.tsrx', name: 'Bo', side: 'right' },
+	ann: { file: 'ann.tsui', name: 'Ann', side: 'left' },
+	bo: { file: 'bo.tsui', name: 'Bo', side: 'right' },
 };
 
 /** The owner's rule as her file writes it, and as Markless ships it once you have heard it. */

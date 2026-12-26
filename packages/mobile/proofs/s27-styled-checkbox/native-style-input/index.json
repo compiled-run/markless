@@ -8,7 +8,7 @@
 			"element": "main",
 			"parent": null,
 			"attributes": {
-				"class": "pinning mk-1xj0skx"
+				"class": "pinning mk-6720kh"
 			}
 		},
 		{
@@ -17,7 +17,7 @@
 			"element": "label",
 			"parent": "h0",
 			"attributes": {
-				"class": "check mk-1xj0skx"
+				"class": "check mk-6720kh"
 			}
 		},
 		{
@@ -28,7 +28,7 @@
 			"attributes": {
 				"type": "checkbox",
 				"name": "pinned",
-				"class": "mk-1xj0skx"
+				"class": "mk-6720kh"
 			}
 		},
 		{
@@ -43,7 +43,7 @@
 			"element": "p",
 			"parent": "h0",
 			"attributes": {
-				"class": "mk-1xj0skx"
+				"class": "mk-6720kh"
 			}
 		},
 		{
@@ -67,7 +67,7 @@
 			]
 		}
 	],
-	"css": "@font-face {\n\tfont-family: 'Harbour Lato';\n\tsrc: url('./fonts/Lato-Regular.woff2') format('woff2');\n\tfont-weight: 400;\n}\n\n* {\n\tbox-sizing: border-box;\n}\n\nbody {\n\tmargin: 0;\n\tfont-family: 'Harbour Lato';\n\tcolor: #1d2a24;\n\tbackground: #f6f3ea;\n}\n\ninput {\n\tfont: inherit;\n\tcolor: inherit;\n}\n\n.pinning.mk-1xj0skx {\n\t\t\t\tpadding: 24px;\n\t\t\t}\n\t\t\t.check.mk-1xj0skx {\n\t\t\t\tdisplay: flex;\n\t\t\t\talign-items: center;\n\t\t\t\tgap: 10px;\n\t\t\t\tmin-height: 44px;\n\t\t\t}\n\t\t\t.check input.mk-1xj0skx {\n\t\t\t\twidth: 22px;\n\t\t\t\theight: 22px;\n\t\t\t\taccent-color: #c2410c;\n\t\t\t}",
+	"css": "@font-face {\n\tfont-family: 'Harbour Lato';\n\tsrc: url('./fonts/Lato-Regular.woff2') format('woff2');\n\tfont-weight: 400;\n}\n\n* {\n\tbox-sizing: border-box;\n}\n\nbody {\n\tmargin: 0;\n\tfont-family: 'Harbour Lato';\n\tcolor: #1d2a24;\n\tbackground: #f6f3ea;\n}\n\ninput {\n\tfont: inherit;\n\tcolor: inherit;\n}\n\n.pinning.mk-6720kh {\n\t\t\t\tpadding: 24px;\n\t\t\t}\n\t\t\t.check.mk-6720kh {\n\t\t\t\tdisplay: flex;\n\t\t\t\talign-items: center;\n\t\t\t\tgap: 10px;\n\t\t\t\tmin-height: 44px;\n\t\t\t}\n\t\t\t.check input.mk-6720kh {\n\t\t\t\twidth: 22px;\n\t\t\t\theight: 22px;\n\t\t\t\taccent-color: #c2410c;\n\t\t\t}",
 	"states": [
 		{
 			"cell": "state:pinned",

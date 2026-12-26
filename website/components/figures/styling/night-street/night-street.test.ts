@@ -5,7 +5,7 @@ import { drawing } from './night-street.ts';
 
 const art = drawing();
 const page = readFileSync(new URL('../../../../pages/_styling-inside-4.mdx', import.meta.url), 'utf8');
-const piece = readFileSync(new URL('./night-street-anatomy.tsrx', import.meta.url), 'utf8');
+const piece = readFileSync(new URL('./night-street-anatomy.tsui', import.meta.url), 'utf8');
 
 describe('a street whose class night is answered by the cottage’s own rule', () => {
 	it('says what switching the lamp did', () => {
@@ -23,7 +23,7 @@ describe('a street whose class night is answered by the cottage’s own rule', (
 
 	it('names only the two files and the street’s classes', () => {
 		const words = [...piece.matchAll(/<text[^>]*>([^<]*)<\/text>/g)].map((m) => m[1]);
-		expect(words).toEqual(['street.tsrx', 'cottage.tsrx', 'street', 'night']);
+		expect(words).toEqual(['street.tsui', 'cottage.tsui', 'street', 'night']);
 	});
 
 	it('keeps every animation and transition behind the reduced-motion guard, with names of its own', () => {
@@ -51,7 +51,7 @@ describe('a street whose class night is answered by the cottage’s own rule', (
 	});
 
 	it('is on the trial page', () => {
-		expect(page).toContain("import NightStreetAnatomy from '../components/figures/styling/night-street/night-street-anatomy.tsrx';");
+		expect(page).toContain("import NightStreetAnatomy from '../components/figures/styling/night-street/night-street-anatomy.tsui';");
 		expect(page).toContain('<NightStreetAnatomy />');
 	});
 });

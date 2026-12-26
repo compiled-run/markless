@@ -8,7 +8,7 @@ import { spriteArt } from '../ink/sprite.ts';
 const wiredArt = drawing();
 
 const page = readFileSync(new URL('../../../pages/concepts/state.mdx', import.meta.url), 'utf8');
-const piece = readFileSync(new URL('./state-anatomy.tsrx', import.meta.url), 'utf8');
+const piece = readFileSync(new URL('./state-anatomy.tsui', import.meta.url), 'utf8');
 
 describe('the wired shop page', () => {
 	it('starts with three bags and adds one per press, wrapping after 99', () => {
@@ -59,7 +59,7 @@ describe('the wired shop page', () => {
 	});
 
 	it('is on the State page', () => {
-		expect(page).toContain("import StateAnatomy from '../../components/figures/state/state-anatomy.tsrx';");
+		expect(page).toContain("import StateAnatomy from '../../components/figures/state/state-anatomy.tsui';");
 		expect(page).toContain('<StateAnatomy />');
 	});
 

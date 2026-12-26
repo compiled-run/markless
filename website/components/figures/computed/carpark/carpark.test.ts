@@ -5,7 +5,7 @@ import { drawing } from './carpark.ts';
 
 const art = drawing();
 const page = readFileSync(new URL('../../../../pages/_computed-figure-variants.mdx', import.meta.url), 'utf8');
-const piece = readFileSync(new URL('./carpark-anatomy.tsrx', import.meta.url), 'utf8');
+const piece = readFileSync(new URL('./carpark-anatomy.tsui', import.meta.url), 'utf8');
 
 describe('a two-deck car park and its free sign', () => {
 	it('works each deck’s free count out from that deck’s bays alone', () => {
@@ -46,7 +46,7 @@ describe('a two-deck car park and its free sign', () => {
 	});
 
 	it('is on the trial page', () => {
-		expect(page).toContain("import CarparkAnatomy from '../components/figures/computed/carpark/carpark-anatomy.tsrx';");
+		expect(page).toContain("import CarparkAnatomy from '../components/figures/computed/carpark/carpark-anatomy.tsui';");
 		expect(page).toContain('<CarparkAnatomy />');
 	});
 });

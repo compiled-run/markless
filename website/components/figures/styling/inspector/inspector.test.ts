@@ -7,7 +7,7 @@ import { describePick } from './model.ts';
 const scopes = await scopesOfFiles();
 const art = drawing(scopes);
 const page = readFileSync(new URL('../../../../pages/_styling-files2-2.mdx', import.meta.url), 'utf8');
-const piece = readFileSync(new URL('./inspector-anatomy.tsrx', import.meta.url), 'utf8');
+const piece = readFileSync(new URL('./inspector-anatomy.tsui', import.meta.url), 'utf8');
 
 describe('the element inspector under a page with two .card elements', () => {
 	it('shows the class the compiler really adds, one per file', () => {
@@ -18,9 +18,9 @@ describe('the element inspector under a page with two .card elements', () => {
 
 	it('says what the inspector shows for each pick', () => {
 		expect(describePick('profile', scopes)).toBe(
-			`Picked the profile card. The inspector shows <div class="card ${scopes.profile}">, and the one rule on it is .card.${scopes.profile}, from profile.tsrx line 4: background pink.`,
+			`Picked the profile card. The inspector shows <div class="card ${scopes.profile}">, and the one rule on it is .card.${scopes.profile}, from profile.tsui line 4: background pink.`,
 		);
-		expect(describePick('product', scopes)).toContain(`.card.${scopes.product}, from product.tsrx line 4`);
+		expect(describePick('product', scopes)).toContain(`.card.${scopes.product}, from product.tsui line 4`);
 	});
 
 	it('lists both cards in the tree and one rule for the picked element, with its file', () => {
@@ -49,7 +49,7 @@ describe('the element inspector under a page with two .card elements', () => {
 	});
 
 	it('is on its trial page', () => {
-		expect(page).toContain("import InspectorAnatomy from '../components/figures/styling/inspector/inspector-anatomy.tsrx';");
+		expect(page).toContain("import InspectorAnatomy from '../components/figures/styling/inspector/inspector-anatomy.tsui';");
 		expect(page).toContain('<InspectorAnatomy />');
 		expect(page).toContain(scopes.profile);
 		expect(page).toContain(scopes.product);

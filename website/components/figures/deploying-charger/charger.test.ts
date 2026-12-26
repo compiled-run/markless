@@ -24,7 +24,7 @@ describe('the charging counter', () => {
 	});
 
 	it('is on the Deploying page under its own heading', () => {
-		expect(page).toContain("import ChargingCounter from '../../components/figures/deploying-charger/charger.tsrx';");
+		expect(page).toContain("import ChargingCounter from '../../components/figures/deploying-charger/charger.tsui';");
 		expect(page.indexOf('## The same code builds for any host')).toBeLessThan(page.indexOf('<ChargingCounter />'));
 	});
 });

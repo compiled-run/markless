@@ -10,8 +10,8 @@ export type Action = 'build' | 'escape' | File;
 export type Scopes = Readonly<Record<File, string>>;
 
 export const FILES = {
-	profile: { path: 'src/profile.tsrx', tab: 'profile.tsrx', colour: 'gold', card: 'profile card' },
-	product: { path: 'src/product.tsrx', tab: 'product.tsrx', colour: 'plum', card: 'product card' },
+	profile: { path: 'src/profile.tsui', tab: 'profile.tsui', colour: 'gold', card: 'profile card' },
+	product: { path: 'src/product.tsui', tab: 'product.tsui', colour: 'plum', card: 'product card' },
 } as const;
 
 /** The stylesheet a real build of these two files wrote, and the order it wrote their rules in. */
@@ -36,7 +36,7 @@ export function next(view: View, action: Action): View {
 export function describe(view: View, scopes: Scopes): string {
 	if (view === 'source') return 'Back before the build. Both files say .card, and the built stylesheet is empty.';
 	if (view === 'built') {
-		return `Built. The rule from profile.tsrx is now .card.${scopes.profile} and colours only the profile card; the rule from product.tsrx is now .card.${scopes.product} and colours only the product card.`;
+		return `Built. The rule from profile.tsui is now .card.${scopes.profile} and colours only the profile card; the rule from product.tsui is now .card.${scopes.product} and colours only the product card.`;
 	}
 	const { tab, card } = FILES[view];
 	return `The rule .card.${scopes[view]} came from ${tab}. It styles only the ${card}, whose class is card ${scopes[view]}.`;

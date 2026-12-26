@@ -2,14 +2,16 @@
 
 ## Styling components
 
-TSRX supports a co-located `<style>` tag inside `.tsrx` components, and its
+TSUI supports a co-located `<style>` tag inside `.tsui` components, and its
 selectors are scoped to the component. Component-specific styles belong there,
 not in `styles/global.css`. Reach for `global.css` only for what one component
 cannot own: tokens on `:root` or `html`, typography for MDX prose, markup emitted
 by tooling, and classes several components share.
 
+A rule whose subject element is rendered by exactly one component belongs in a `<style>` block inside that component's `.tsui` (its rules reach only that component's elements, never another component's, even in the same file), not in `website/styles/global.css` or `brand.css`. The global stylesheets keep only what one component cannot own: tokens on `:root`/`html`, typography for MDX prose, markup emitted by tooling or generated playground modules, and classes several components share. Before adding a global rule, name the file that renders its subject; if there is one, put the rule there.
+
 A live demo on a page is a textbook column (built on
-`components/figures/ink/margin-notes.tsrx`) or an ink figure in
+`components/figures/ink/margin-notes.tsui`) or an ink figure in
 `components/figures/<page>/` (see README "Visuals"). `PreviewCard` is being
 retired, so don't copy it. Global tokens (`var(--ink)`, `var(--step--1)`, the
 space scale) resolve inside scoped styles as usual.
@@ -29,8 +31,8 @@ so reset what they set when it shows.
 
 ## Demo code panels
 
-When a demo renders a code panel that claims to be a `.tsrx` file (the front
-page's `mug-card.tsrx`, for instance), the panel shows the smallest honest
+When a demo renders a code panel that claims to be a `.tsui` file (the front
+page's `mug-card.tsui`, for instance), the panel shows the smallest honest
 version of that file. The demo component's own `<style>` tag is deliberately
 omitted from the displayed code: the panel teaches the feature under
 discussion, not the demo's cosmetics. Keep displayed code truthful about

@@ -19,7 +19,7 @@ export default function Shelf() @{
 
 async function warningsOf(code: string) {
 	const compiler = createBlockCompiler(nodeSourceHost(), 'warnings-test');
-	const files: CodeFile[] = [{ name: 'shelf.tsrx', code }];
+	const files: CodeFile[] = [{ name: 'shelf.tsui', code }];
 	const outcome = await compiler.compile(files);
 	const before = compileRuns();
 	const warnings = outcome.ok ? compiler.warnings(files) : [];
@@ -36,7 +36,7 @@ describe('the warnings a block build raises', () => {
 		expect(outcome, 'a block that does not ask for warnings gets the outcome it always did').not.toHaveProperty('warnings');
 		expect(codes(warnings)).toEqual(['MARKLESS_REPEAT_KEY_IS_INDEX']);
 		const [warning] = warnings;
-		expect(warning).toMatchObject({ file: 'shelf.tsrx', line: 7, severity: 'warning' });
+		expect(warning).toMatchObject({ file: 'shelf.tsui', line: 7, severity: 'warning' });
 		expect(shelf.slice(warning!.start, warning!.end)).toContain('@for');
 	});
 

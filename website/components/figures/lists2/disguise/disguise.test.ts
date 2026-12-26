@@ -6,7 +6,7 @@ import { drawing } from './disguise.ts';
 
 const art = drawing();
 const page = readFileSync(new URL('../../../../pages/_lists-lineup-3.mdx', import.meta.url), 'utf8');
-const piece = readFileSync(new URL('./disguise-anatomy.tsrx', import.meta.url), 'utf8');
+const piece = readFileSync(new URL('./disguise-anatomy.tsui', import.meta.url), 'utf8');
 
 describe('a lineup where the disguise goes wherever the page takes its row', () => {
 	it('brings every man back to a new spot, and five trips go round every order of the cycle', () => {
@@ -34,7 +34,7 @@ describe('a lineup where the disguise goes wherever the page takes its row', () 
 		expect(piece).toContain('@for (const suspect of line; index i; key i) {');
 		expect(piece.match(/<input type="checkbox"/g)).toHaveLength(2);
 		expect(piece).not.toMatch(/\schecked=/);
-		expect(piece).toContain("import KeyChoice from '../lineup/key-choice.tsrx';");
+		expect(piece).toContain("import KeyChoice from '../lineup/key-choice.tsui';");
 		expect(piece).toContain('<KeyChoice value={key} onChoose={choose} />');
 		expect(piece).toContain('onPointerDown={lift}');
 	});
@@ -53,7 +53,7 @@ describe('a lineup where the disguise goes wherever the page takes its row', () 
 	});
 
 	it('is on its trial page', () => {
-		expect(page).toContain("import DisguiseAnatomy from '../components/figures/lists2/disguise/disguise-anatomy.tsrx';");
+		expect(page).toContain("import DisguiseAnatomy from '../components/figures/lists2/disguise/disguise-anatomy.tsui';");
 		expect(page).toContain('<DisguiseAnatomy />');
 	});
 });

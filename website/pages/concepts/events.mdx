@@ -1,10 +1,10 @@
-import PageMeta from '../../components/page-meta.tsrx';
-import Subtitle from '../../components/docs/subtitle.tsrx';
-import KeycardAnatomy from '../../components/figures/events/keycard-anatomy.tsrx';
-import FormAnatomy from '../../components/figures/events/form-anatomy.tsrx';
-import SiteNavbar from '../../components/docs/navbar/site-navbar.tsrx';
-import Sidebar from '../../components/docs/sidebar.tsrx';
-import Collapsible from '../../components/docs/collapsible.tsrx';
+import PageMeta from '../../components/page-meta.tsui';
+import Subtitle from '../../components/docs/subtitle.tsui';
+import KeycardAnatomy from '../../components/figures/events/keycard-anatomy.tsui';
+import FormAnatomy from '../../components/figures/events/form-anatomy.tsui';
+import SiteNavbar from '../../components/docs/navbar/site-navbar.tsui';
+import Sidebar from '../../components/docs/sidebar.tsui';
+import Collapsible from '../../components/docs/collapsible.tsui';
 
 <SiteNavbar />
 <Sidebar />
@@ -15,7 +15,7 @@ import Collapsible from '../../components/docs/collapsible.tsrx';
 
 <Subtitle text="To react to clicks, key presses and other browser events, give the element a function. It runs when the event happens." terms="events" />
 
-```tsrx title="skip-ad.tsrx"
+```tsui title="skip-ad.tsui"
 import { state } from '@markless/core';
 
 export default function SkipAd() @{
@@ -40,7 +40,7 @@ export default function SkipAd() @{
 To pass a value, wrap the call in an arrow function: `onClick={() => go(3)}`. A function that needs no value can be given by name, as `ground` is here.
 
 <Code steps={[{ label: 'Press 3. `go` gets 3, the car rides up to the top floor, and the panel reads Floor 3.', shows: 'Floor 3' }, { label: 'Send the G button through `go` instead: change its `onClick` to `() => go(0)`.', source: 'onClick={() => go(0)}' }, { label: 'Try breaking it: take the arrow off one button, `onClick={go(2)}`. The build stops, because that runs `go` once while the page is set up and gives `onClick` its result instead of a function.', fails: 'MARKLESS_EVENT_HANDLER_NOT_A_FUNCTION' }]}>
-```tsrx title="lift.tsrx"
+```tsui title="lift.tsui"
 import { state } from '@markless/core';
 
 export default function Lift() @{
@@ -193,7 +193,7 @@ Press a key on the drawing, or type on your own keyboard.
 `event.key` is the name of the key that was pressed: `'Enter'`, `'Escape'`, `'a'`, `'1'`.
 
 <Code steps={[{ label: 'Click the safe and type 1 9 4, the code on the sticky note, or press it on the keypad.', shows: 'Open!' }, { label: "Let Enter shut it again: inside `dial`, add `if (key === 'Enter') code = '';`.", source: "key === 'Enter'" }]}>
-```tsrx title="safe.tsrx"
+```tsui title="safe.tsui"
 import { element, state } from '@markless/core';
 import {
 	CAPS, KEYS, SECRET, rattle,
@@ -396,7 +396,7 @@ Give a control its value from state, and write the new value back in your functi
 - **Radio:** `onChange`, and set the value that radio stands for.
 
 <Code steps={[{ label: 'Drag Wind right, tick Rain and choose Night. The tree bends, rain falls and the moon comes up. Then press Fair weather: every control jumps back with the sky.', shows: 'Wind 0' }, { label: 'Add a Storm button that sets `wind = 50` and `rain = true`.', source: 'wind = 50' }]}>
-```tsrx title="weather.tsrx"
+```tsui title="weather.tsui"
 import { state } from '@markless/core';
 
 export default function Weather() @{
@@ -605,7 +605,7 @@ Submitting a form loads a new page unless your `onSubmit` function calls `event.
 <FormAnatomy />
 
 <Code steps={[{ label: 'Press Join the waitlist, or type your name and press Enter. The toast pops up with your name burnt in.', shows: 'Toast for Robin is on the list.' }, { label: 'The form finds the field by its `name`. Rename the input to `name="guest"`, change `data.get(\'name\')` to match, and press Join the waitlist again.', source: "data.get('guest')" }]}>
-```tsrx title="toaster.tsrx"
+```tsui title="toaster.tsui"
 import { state } from '@markless/core';
 
 export default function Toaster() @{
@@ -835,7 +835,7 @@ export default function Toaster() @{
 A click on the tag also reaches the box it hangs on, so both functions run. Call `event.stopPropagation()` in the tag's function to keep the click on the tag.
 
 <Code steps={[{ label: 'Press the tag to read it. The box opens too.', shows: 'Too soon!' }, { label: "Add `event.stopPropagation();` above `turned = !turned;`. Now only the tag turns.", source: 'event.stopPropagation()' }]}>
-```tsrx title="gift.tsrx"
+```tsui title="gift.tsui"
 import { state } from '@markless/core';
 
 export default function Gift() @{
@@ -1024,7 +1024,7 @@ There is no shortcut like `onClick|once`. You write the call, as in plain JavaSc
 `onVisible` and `onIdle` are given a function like `onClick`, but no person starts them. `onVisible` runs it the first time the element scrolls into view.
 
 <Code bleed steps={[{ label: 'Scroll down the well. `wake` has run 0 times until the frog comes into view.', shows: 'Ribbit!' }, { label: 'Scroll up and down again. It stays at 1: `onVisible` runs once. Then swap it for `onClick={wake}`, and the frog sleeps until you press it.', source: 'onClick={wake}' }]}>
-```tsrx title="well.tsrx"
+```tsui title="well.tsui"
 import { state } from '@markless/core';
 
 export default function Well() @{
@@ -1146,7 +1146,7 @@ export default function Well() @{
 
 `onIdle` runs your function once the page has loaded and the browser has nothing else to do. Use it for work nobody has asked for yet, like loading a chat widget, so it never slows down the first look or the first press:
 
-```tsrx
+```tsui
 <button onIdle={connectChat}>Chat with us</button>
 ```
 
@@ -1157,7 +1157,7 @@ export default function Well() @{
 Wake the owl, then move your pointer around the screen.
 
 <Code bleed steps={[{ label: 'Press the owl to wake it. Then move your pointer to the far left of this page: its eyes follow, and it says Looking left.', shows: 'Looking left' }, { label: 'Change `onDocumentPointerMove` to `onDocumentPointerDown`. Now the owl only looks where you press.', source: 'onDocumentPointerDown={' }]}>
-```tsrx title="owl.tsrx"
+```tsui title="owl.tsui"
 import { element, state } from '@markless/core';
 import { aim } from './owl.ts';
 
@@ -1348,7 +1348,7 @@ Every event has these two forms: `onDocumentKeyDown`, `onWindowScroll`, `onWindo
 
 Here Escape closes the dialog wherever focus is on the screen:
 
-```tsrx
+```tsui
 <dialog
 	onDocumentKeyDown={(event) => {
 		if (event.key === 'Escape') open = false;
@@ -1366,7 +1366,7 @@ Your component runs once, to set up the screen. The functions you give to events
 
 Pass an array, and they run in order. If one throws an error, the ones after it don't run.
 
-```tsrx
+```tsui
 <button onClick={[send, clearDraft]}>Send</button>
 ```
 
@@ -1376,7 +1376,7 @@ Pass an array, and they run in order. If one throws an error, the ones after it 
 
 Your function can be `async`. If something it awaits fails, catch the error and keep a message in state:
 
-```tsrx
+```tsui
 <button
 	onClick={async () => {
 		try {

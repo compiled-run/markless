@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { findCodeBlocks } from '../../../tooling/code-blocks.ts';
 import { PAGES_DIR, shippedPages } from '../../../tooling/docs-pages.ts';
 import { HTML_ELEMENTS } from '../../../tooling/html-elements.ts';
-import { CONSTRUCT_DOCS } from '../../../tooling/tsrx-docs.ts';
+import { CONSTRUCT_DOCS } from '../../../tooling/tsui-docs.ts';
 import { acceptRow, filterRows, insertTemplate, tagKeyAction, transitionMenu, MENU_ASKING, MENU_CLOSED, MENU_OPEN } from './completion-list.ts';
 import { createCompleter, REASONS } from './completion-facts.ts';
 import { applyEdit, closingPairText, type EditState } from './edit-commands.ts';
@@ -15,7 +15,7 @@ import type { CodeFile, CompletionRow } from './protocol.ts';
 type Spanned = Node & { start: number; end: number };
 
 /** `|` marks the caret, just after the character the reader typed. */
-function complete(marked: string, files: readonly CodeFile[] = [], file = 'a.tsrx') {
+function complete(marked: string, files: readonly CodeFile[] = [], file = 'a.tsui') {
 	const completer = createCompleter();
 	if (files.length > 0) completer.observe(files);
 	const caret = marked.indexOf('|');
@@ -47,7 +47,7 @@ ${inner}
 const BASE = ['@if', '@for', '@switch', '@try', '@{'];
 
 const statePage = readFileSync(new URL('../../../pages/concepts/state.mdx', import.meta.url), 'utf8');
-const cart = findCodeBlocks(statePage, 'state.mdx')[0]!.files.find((file) => file.name.endsWith('.tsrx'))!.code;
+const cart = findCodeBlocks(statePage, 'state.mdx')[0]!.files.find((file) => file.name.endsWith('.tsui'))!.code;
 
 /** Every place between an element's children: after its opening tag, before and after each child, before its closing tag. */
 function childBoundaries(source: string): number[] {
@@ -151,10 +151,10 @@ describe('@ completions at every place a block may start', () => {
 	it('falls back to the last version that parsed when the code does not parse, and says so', () => {
 		const completer = createCompleter();
 		const good = component('\t\t@if (open) {\n\t\t\t<p>a</p>\n\t\t}\n\t\t');
-		completer.observe([{ name: 'a.tsrx', code: good }]);
+		completer.observe([{ name: 'a.tsui', code: good }]);
 		const broken = good.replace('<section>', '<section class=>');
 		const marked = typedAt(broken, broken.indexOf('\n\t</section>'), '@');
-		const answer = completer.complete('a.tsrx', marked.replace('|', ''), marked.indexOf('|'));
+		const answer = completer.complete('a.tsui', marked.replace('|', ''), marked.indexOf('|'));
 		expect(answer?.fromLastGood).toBe(true);
 		expect(answer?.rows.map((row) => row.label)).toEqual(['@else if', '@else', ...BASE]);
 	});
@@ -183,10 +183,10 @@ describe('tag completions', () => {
 	});
 
 	it('offers the components the file declares or imports, and no other capitalised name', () => {
-		const source = `import Badge from './badge.tsrx';\nconst LATE = ['a'];\nconst Card = () => <b />;\nfunction Note() @{\n\t<p>n</p>\n}\nexport default function A() @{\n\t<div>\n\t\t<|\n\t</div>\n}\n`;
+		const source = `import Badge from './badge.tsui';\nconst LATE = ['a'];\nconst Card = () => <b />;\nfunction Note() @{\n\t<p>n</p>\n}\nexport default function A() @{\n\t<div>\n\t\t<|\n\t</div>\n}\n`;
 		const files = [
-			{ name: 'a.tsrx', code: source.replace('|', '') },
-			{ name: 'badge.tsrx', code: 'export default function Badge() @{\n\t<b>1</b>\n}\n' },
+			{ name: 'a.tsui', code: source.replace('|', '') },
+			{ name: 'badge.tsui', code: 'export default function Badge() @{\n\t<b>1</b>\n}\n' },
 		];
 		const rows = complete(source, files)!.rows;
 		expect(rows.filter((row) => row.kind === 'component').map((row) => row.label)).toEqual(['Badge', 'Card', 'Note']);
@@ -233,10 +233,10 @@ describe('attribute completions', () => {
 
 	it('offers a component’s declared props, from this file or another', () => {
 		const badge = `export default function Badge({ value, tone }: { value: number; tone?: string; size?: number }) @{\n\t<b>{value}</b>\n}\n`;
-		const app = `import Badge from './badge.tsrx';\nexport default function A() @{\n\t<Badge value={1} |/>\n}\n`;
+		const app = `import Badge from './badge.tsui';\nexport default function A() @{\n\t<Badge value={1} |/>\n}\n`;
 		const files = [
-			{ name: 'a.tsrx', code: app.replace('|', '') },
-			{ name: 'badge.tsrx', code: badge },
+			{ name: 'a.tsui', code: app.replace('|', '') },
+			{ name: 'badge.tsui', code: badge },
 		];
 		expect(labels(app, files)).toEqual(['tone', 'size']);
 	});
@@ -245,7 +245,7 @@ describe('attribute completions', () => {
 describe('class name completions', () => {
 	const css = '.wizvite { display: grid; }\n.wizvite img { width: 6rem; }\n.yes, .maybe:hover { color: red; }\n';
 	const files = (code: string) => [
-		{ name: 'a.tsrx', code },
+		{ name: 'a.tsui', code },
 		{ name: 'style.css', code: css },
 	];
 
@@ -258,7 +258,7 @@ describe('class name completions', () => {
 
 	it('reads classes from a <style> element in the file too', () => {
 		const source = `export default function A() @{\n\t<div>\n\t\t<p class="|">x</p>\n\t\t<style>.note { color: red; }</style>\n\t</div>\n}\n`;
-		expect(labels(source, [{ name: 'a.tsrx', code: source.replace('|', '') }])).toEqual(['note']);
+		expect(labels(source, [{ name: 'a.tsui', code: source.replace('|', '') }])).toEqual(['note']);
 	});
 
 	it('offers nothing in another attribute’s string', () => {
@@ -269,14 +269,14 @@ describe('class name completions', () => {
 
 describe('import completions', () => {
 	const files = [
-		{ name: 'a.tsrx', code: '' },
-		{ name: 'badge.tsrx', code: 'export const tone = 1;\nexport default function Badge() @{\n\t<b>b</b>\n}\n' },
+		{ name: 'a.tsui', code: '' },
+		{ name: 'badge.tsui', code: 'export const tone = 1;\nexport default function Badge() @{\n\t<b>b</b>\n}\n' },
 		{ name: 'style.css', code: '.a { color: red; }' },
 	];
 
 	it('offers the block’s other files and the packages in an import string', () => {
-		expect(labels("import '|';\n", files)).toEqual(['./badge.tsrx', './style.css', '@markless/core', '@markless/ui', '@markless/web', '@markless/router']);
-		expect(labels("import { state } from '|';\n", files)?.[0]).toBe('./badge.tsrx');
+		expect(labels("import '|';\n", files)).toEqual(['./badge.tsui', './style.css', '@markless/core', '@markless/ui', '@markless/web', '@markless/router']);
+		expect(labels("import { state } from '|';\n", files)?.[0]).toBe('./badge.tsui');
 	});
 
 	it('offers what a package or a block file exports, leaving out the names imported', () => {
@@ -284,7 +284,7 @@ describe('import completions', () => {
 		expect(core).toContain('shared');
 		expect(core).toContain('storage');
 		expect(core).not.toContain('state');
-		expect(labels("import {|} from './badge.tsrx';\n", files)).toEqual(['tone']);
+		expect(labels("import {|} from './badge.tsui';\n", files)).toEqual(['tone']);
 		expect(labels("import { state, |} from '@markless/core';\n")).toContain('computed');
 		expect(labels("import X |from '@markless/core';\n")).toBeNull();
 	});
@@ -499,7 +499,7 @@ describe('typing > at the end of an opening tag', () => {
 	const edit = (marked: string) => {
 		const completer = createCompleter();
 		const caret = marked.indexOf('|');
-		return completer.afterTyping('a.tsrx', marked.replace('|', ''), caret);
+		return completer.afterTyping('a.tsui', marked.replace('|', ''), caret);
 	};
 
 	it('inserts the closing tag when the element has none, the caret staying in its content', () => {
@@ -563,7 +563,7 @@ describe('a tag typed by hand, then its attributes', () => {
 
 	it('offers the stylesheet’s classes after class="', () => {
 		const state = type(typedTag(), 'class="');
-		const files = [{ name: 'a.tsrx', code: state.value }, { name: 'style.css', code: css }];
+		const files = [{ name: 'a.tsui', code: state.value }, { name: 'style.css', code: css }];
 		expect(labels(at(state), files)).toEqual(['wizvite', 'yes']);
 	});
 
@@ -579,9 +579,9 @@ describe('editing an opening tag’s name', () => {
 	it('leaves the closing tag to the reader, for typed keys and deletions alike', () => {
 		const base = component('\t\t<div class="a">x</div>');
 		const completer = createCompleter();
-		completer.observe([{ name: 'a.tsrx', code: base }]);
+		completer.observe([{ name: 'a.tsui', code: base }]);
 		for (const typed of [base.replace('<div class', '<divs class'), base.replace('<div class', '<di class'), base.replace('<div class', '< class')])
-			expect(completer.afterTyping('a.tsrx', typed, typed.indexOf('class') - 1)).toBeNull();
+			expect(completer.afterTyping('a.tsui', typed, typed.indexOf('class') - 1)).toBeNull();
 	});
 });
 
@@ -589,7 +589,7 @@ describe('@ and < at every markup start of every <Code> sample on the site', () 
 	const pages = shippedPages();
 	const samples = pages.flatMap((page) =>
 		findCodeBlocks(readFileSync(join(PAGES_DIR, page), 'utf8'), page).flatMap((block, index) =>
-			block.files.filter((file) => file.name.endsWith('.tsrx')).map((file) => ({ where: `${page} #${index} ${file.name}`, file, block })),
+			block.files.filter((file) => file.name.endsWith('.tsui')).map((file) => ({ where: `${page} #${index} ${file.name}`, file, block })),
 		),
 	);
 

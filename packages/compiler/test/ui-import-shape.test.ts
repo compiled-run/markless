@@ -11,7 +11,7 @@ async function diagnostics(importLine: string) {
 	const source = `
 ${importLine}
 ${component}`;
-	const graph = await buildSemanticGraph({ filename: 'src/App.tsrx', source });
+	const graph = await buildSemanticGraph({ filename: 'src/App.tsui', source });
 	return graph.diagnostics.filter((item) => item.code === 'MARKLESS_UI_IMPORT_SHAPE');
 }
 
@@ -25,7 +25,7 @@ test('a value import from a @markless/ui subpath is an error with the root impor
 		message: expect.stringContaining(
 			"Line 2 imports from `@markless/ui/select` with an unsupported shape; use `import { select } from '@markless/ui'`.",
 		),
-		primarySpan: { filename: 'src/App.tsrx' },
+		primarySpan: { filename: 'src/App.tsui' },
 	});
 });
 
@@ -58,7 +58,7 @@ test('a type-only import from a @markless/ui subpath is allowed because it erase
 
 test('compileTsrxModule surfaces the import-shape diagnostic', async () => {
 	const compiled = await compileTsrxModule({
-		filename: 'src/App.tsrx',
+		filename: 'src/App.tsui',
 		source: `import { select } from '@markless/ui/select';${component}`,
 		symbols: [],
 	});

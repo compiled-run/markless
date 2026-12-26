@@ -5,7 +5,7 @@ export type Aim = Card | 'none';
 /** The class Markless adds to each file's elements, as the compiler made it for that file. */
 export type Scopes = { readonly left: string; readonly right: string };
 
-export const FILES: Record<Card, string> = { left: 'left.tsrx', right: 'right.tsrx' };
+export const FILES: Record<Card, string> = { left: 'left.tsui', right: 'right.tsui' };
 
 /** A card's face in viewBox units. */
 export type Face = { readonly x0: number; readonly y0: number; readonly x1: number; readonly y1: number };

@@ -39,7 +39,7 @@ export function withMarks(phone: boolean): readonly (readonly Tok[])[] {
 }
 
 export const ORDER_FS = 11;
-export const FILE = 'order.tsrx';
+export const FILE = 'order.tsui';
 /** Type sizes in sheet units: the code, the writing on the tabs, and the name. */
 export const CODE_FS = 15;
 export const FLAG_FS = 12;
@@ -86,7 +86,7 @@ export const BANNER_FS = 16;
 
 /** The eraser's run, in ms after the cleaning starts: it leaves its spot, rubs out each pencil stop, and comes back. */
 export const ERASER = { start: 300, duration: 2500 } as const;
-/** Each pencil stop as a fraction of the eraser's run, matching the eraser keyframes in name-anatomy.tsrx. */
+/** Each pencil stop as a fraction of the eraser's run, matching the eraser keyframes in name-anatomy.tsui. */
 export const STOPS = [
 	[0.14, 0.24],
 	[0.32, 0.4],

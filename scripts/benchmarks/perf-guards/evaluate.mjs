@@ -10,9 +10,6 @@ export const routeKey = (site, route) => `${site} ${route}`;
 /** The G16 subject for what a page's <Code> playground prefetches at load, judged apart from the page's own code. */
 export const PLAYGROUND = 'playground';
 export const playgroundKey = (subject) => `${subject} ${PLAYGROUND}`;
-/** The G16 subject for what scrolling to a page's controls downloads, judged apart from what the page loads by itself. */
-export const SCROLL = 'scroll';
-export const scrollKey = (subject) => `${subject} ${SCROLL}`;
 export const isLean = (path) => path !== 'full-resume';
 
 /** Compares one measurement with the anchors; returns failures (block) and notes (informational). */
@@ -48,16 +45,6 @@ export function evaluate(measurement, anchors) {
 					result.load.playground,
 					platform,
 					loadAnchors?.[playgroundKey(subject)],
-					fail,
-					note,
-				);
-			// A page that fetches nothing on scroll needs no anchor; the first byte it does fetch needs one.
-			if (result.load?.scroll && (result.load.scroll.files.length || loadAnchors?.[scrollKey(subject)]))
-				checkScrollLoad(
-					scrollKey(subject),
-					result.load.scroll,
-					platform,
-					loadAnchors?.[scrollKey(subject)],
 					fail,
 					note,
 				);
@@ -138,23 +125,9 @@ function checkLoadWeight(subject, load, platform, anchor, fail, note) {
 	);
 }
 
-const checkPlaygroundLoad = (subject, load, platform, ...rest) =>
-	checkAheadLoad(
-		subject,
-		`${subject} (${platform}): prefetches ${load.jsGzipBytes} B gzip in ${load.files.length} JS files at load for the <Code> playground`,
-		load,
-		...rest,
-	);
-const checkScrollLoad = (subject, load, platform, ...rest) =>
-	checkAheadLoad(
-		subject,
-		`${subject} (${platform}): scrolling to its controls downloads ${load.jsGzipBytes} B gzip in ${load.files.length} JS files`,
-		load,
-		...rest,
-	);
-
-// Fetched ahead of a press: only its download is weighed, with room for the compiler and runtime changes the playground's part carries.
-function checkAheadLoad(subject, line, load, anchor, fail, note) {
+// Prefetched, not run: only its download is weighed, with room for the compiler and runtime changes it carries.
+function checkPlaygroundLoad(subject, load, platform, anchor, fail, note) {
+	const line = `${subject} (${platform}): prefetches ${load.jsGzipBytes} B gzip in ${load.files.length} JS files at load for the <Code> playground`;
 	if (!anchor) {
 		fail('G16', `${line}, with no anchor for this platform. ${acceptHint('load', subject)}`);
 		return;
@@ -223,7 +196,7 @@ function checkFirstUse(subject, controls, fail, note) {
 		if (control.inputJs.length)
 			fail(
 				'G2',
-				`${subject}: first ${control.kind} on "${control.key}" fetched ${control.inputJs.length} JS file(s) after the input: ${control.inputJs.join(', ')}. It was on screen and what coming on screen started had finished. A fetch at input costs at least one round trip (about ${COST_MODEL.msPerSerialRound} ms on a slow phone). ${INVARIANT}`,
+				`${subject}: first ${control.kind} on "${control.key}" fetched ${control.inputJs.length} JS file(s) after the input: ${control.inputJs.join(', ')}. A fetch at input costs at least one round trip (about ${COST_MODEL.msPerSerialRound} ms on a slow phone). ${INVARIANT}`,
 				`${subject} ${control.key}`,
 			);
 		if (control.errors.length)

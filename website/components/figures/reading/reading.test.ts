@@ -9,8 +9,8 @@ import { compactArt } from '../ink/compact-path.ts';
 // The site's fence renderer runs in a child process: shiki's wasm engine loads under Node but not under the test runner.
 const fences = JSON.parse(execFileSync(process.execPath, [new URL('./fence-colours.ts', import.meta.url).pathname], { encoding: 'utf8' })) as { figure: Token[][]; page: Token[][][] };
 const tokens = fences.figure;
-const page = readFileSync(new URL('../../../pages/start/reading-tsrx.mdx', import.meta.url), 'utf8');
-const printout = readFileSync(new URL('./printout-anatomy.tsrx', import.meta.url), 'utf8');
+const page = readFileSync(new URL('../../../pages/start/reading-tsui.mdx', import.meta.url), 'utf8');
+const printout = readFileSync(new URL('./printout-anatomy.tsui', import.meta.url), 'utf8');
 const art = drawing(tokens);
 
 /** Each character of a line with the light and dark colour it is painted in. */

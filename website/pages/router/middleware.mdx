@@ -1,9 +1,9 @@
-import PageMeta from '../../components/page-meta.tsrx';
-import Collapsible from '../../components/docs/collapsible.tsrx';
-import SiteNavbar from '../../components/docs/navbar/site-navbar.tsrx';
-import Sidebar from '../../components/docs/sidebar.tsrx';
-import Subtitle from '../../components/docs/subtitle.tsrx';
-import ComicStrip from '../../components/figures/middleware-handoff/strip.tsrx';
+import PageMeta from '../../components/page-meta.tsui';
+import Collapsible from '../../components/docs/collapsible.tsui';
+import SiteNavbar from '../../components/docs/navbar/site-navbar.tsui';
+import Sidebar from '../../components/docs/sidebar.tsui';
+import Subtitle from '../../components/docs/subtitle.tsui';
+import ComicStrip from '../../components/figures/middleware-handoff/strip.tsui';
 
 <SiteNavbar />
 <Sidebar />
@@ -55,9 +55,9 @@ export default function dojo(
 	);
 }
 ```
-```tsrx title="pages/[place].tsrx"
+```tsui title="pages/[place].tsui"
 import { navigate } from '@markless/router';
-import { Dojo } from '../dojo.tsrx';
+import { Dojo } from '../dojo.tsui';
 
 type Props = {
 	params: { place: string };
@@ -84,7 +84,7 @@ export default function Place({
 	/>
 }
 ```
-```tsrx title="dojo.tsrx"
+```tsui title="dojo.tsui"
 import { state, storage } from '@markless/core';
 
 type Hand = 'rock' | 'paper' | 'scissors';
@@ -816,9 +816,9 @@ export default async function check(http: MiddlewareHttpContext) {
 
 Everyone sees the first two panels. The page includes the last one only when `http.locals.member` is `true`.
 
-```tsrx title="pages/comic.tsrx"
+```tsui title="pages/comic.tsui"
 import type { PageProps } from '@markless/router';
-import { Preview, Ending } from '../panels.tsrx';
+import { Preview, Ending } from '../panels.tsui';
 
 export default function Comic({ http }: PageProps) @{
 	<Preview />

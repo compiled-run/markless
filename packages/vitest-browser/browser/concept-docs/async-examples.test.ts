@@ -2,10 +2,10 @@ import { afterEach, expect, test } from 'vitest';
 import page from '../../../../website/pages/concepts/async.mdx?raw';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
 import { press, textOf } from '../async-recipes/support.ts';
-import Claw from './async/claw.tsrx';
-import Corridor from './async/corridor.tsrx';
-import Park from './async/park.tsrx';
-import Walkie from './async/walkie.tsrx';
+import Claw from './async/claw.tsui';
+import Corridor from './async/corridor.tsui';
+import Park from './async/park.tsui';
+import Walkie from './async/walkie.tsui';
 import { stylesOf, wear } from './page-blocks.ts';
 
 let undress = () => {};
@@ -25,15 +25,15 @@ const key = (selector: string, type: string, name: string) =>
 	document.querySelector(selector)!.dispatchEvent(new KeyboardEvent(type, { key: name, bubbles: true, cancelable: true }));
 
 for (const mode of ['CSR', 'SSR'] as const) {
-	test(`${mode}: park.tsrx shows each stick when it arrives`, async () => {
+	test(`${mode}: park.tsui shows each stick when it arrives`, async () => {
 		await mounts.park[mode]();
 		await shows('section p').toBe('Rex brought back a twig');
 		press('Throw it again');
 		await shows('section p').toBe('Rex brought back a branch');
 	});
 
-	test(`${mode}: corridor.tsrx loads the room behind a door, shows it again without loading, and loads the other door's`, async () => {
-		undress = wear(stylesOf(page, 'corridor.tsrx'));
+	test(`${mode}: corridor.tsui loads the room behind a door, shows it again without loading, and loads the other door's`, async () => {
+		undress = wear(stylesOf(page, 'corridor.tsui'));
 		await mounts.corridor[mode]();
 		await shows('.said').toBe('In the corridor');
 		const seen: string[] = [];
@@ -69,8 +69,8 @@ for (const mode of ['CSR', 'SSR'] as const) {
 		watch.disconnect();
 	});
 
-	test(`${mode}: walkie.tsrx keeps base's last answer, marked busy, until the new one comes`, async () => {
-		undress = wear(stylesOf(page, 'walkie.tsrx'));
+	test(`${mode}: walkie.tsui keeps base's last answer, marked busy, until the new one comes`, async () => {
+		undress = wear(stylesOf(page, 'walkie.tsui'));
 		await mounts.walkie[mode]();
 		await shows('.base-says').toBe('Base here. Over.');
 		press('Talk');
@@ -83,8 +83,8 @@ for (const mode of ['CSR', 'SSR'] as const) {
 
 	// machine.ts keeps its goes and prizes for as long as the page lives, so each mode wins a toy of its own.
 	const toy = { CSR: { name: 'Toast', right: 0 }, SSR: { name: 'Cactus', right: 1 } }[mode];
-	test(`${mode}: claw.tsrx slips twice, each coin tries again, and the third go wins the toy`, async () => {
-		undress = wear(stylesOf(page, 'claw.tsrx'));
+	test(`${mode}: claw.tsui slips twice, each coin tries again, and the third go wins the toy`, async () => {
+		undress = wear(stylesOf(page, 'claw.tsui'));
 		await mounts.claw[mode]();
 		const slider = () => document.querySelector('[role="slider"]')!.getAttribute('aria-valuetext');
 		await expect.poll(slider).toBe('Toast');

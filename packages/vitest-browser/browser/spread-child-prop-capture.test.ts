@@ -1,10 +1,10 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import Arm from './spread-child-prop-capture/arm.tsrx';
-import ComputedProp from './spread-child-prop-capture/computed-prop.tsrx';
-import DataOnly from './spread-child-prop-capture/data-only.tsrx';
-import Page from './spread-child-prop-capture/page.tsrx';
-import Single from './spread-child-prop-capture/single.tsrx';
+import Arm from './spread-child-prop-capture/arm.tsui';
+import ComputedProp from './spread-child-prop-capture/computed-prop.tsui';
+import DataOnly from './spread-child-prop-capture/data-only.tsui';
+import Page from './spread-child-prop-capture/page.tsui';
+import Single from './spread-child-prop-capture/single.tsui';
 
 afterEach(() => cleanup());
 

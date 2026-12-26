@@ -5,7 +5,7 @@ import { drawing } from './mine.ts';
 
 const art = drawing();
 const page = readFileSync(new URL('../../../../pages/_conditionals-figure-variants.mdx', import.meta.url), 'utf8');
-const piece = readFileSync(new URL('./mine-anatomy.tsrx', import.meta.url), 'utf8');
+const piece = readFileSync(new URL('./mine-anatomy.tsui', import.meta.url), 'utf8');
 
 describe('a mine-cart track where the first thrown lever wins', () => {
 	it('asks lever one before lever two, and runs to the end with neither', () => {
@@ -43,7 +43,7 @@ describe('a mine-cart track where the first thrown lever wins', () => {
 	});
 
 	it('is on the trial page', () => {
-		expect(page).toContain("import MineAnatomy from '../components/figures/conditionals2/mine/mine-anatomy.tsrx';");
+		expect(page).toContain("import MineAnatomy from '../components/figures/conditionals2/mine/mine-anatomy.tsui';");
 		expect(page).toContain('<MineAnatomy />');
 	});
 });

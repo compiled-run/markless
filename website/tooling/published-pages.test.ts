@@ -8,16 +8,16 @@ test("the router's page globs leave out trial pages and trial folders, and every
 	expect(withoutTrialPages("const a = import.meta.glob('/pages/**/*.mdx', { query: '?x' });")).toBe(
 		"const a = import.meta.glob(['/pages/**/*.mdx', '!/pages/**/_*', '!/pages/**/_*/**'], { query: '?x' });",
 	);
-	expect(withoutTrialPages("import.meta.glob(['/pages/**/*.tsrx', '/pages/**/*.mdx'])")).toBe(
-		"import.meta.glob(['/pages/**/*.tsrx', '/pages/**/*.mdx', '!/pages/**/_*', '!/pages/**/_*/**'])",
+	expect(withoutTrialPages("import.meta.glob(['/pages/**/*.tsui', '/pages/**/*.mdx'])")).toBe(
+		"import.meta.glob(['/pages/**/*.tsui', '/pages/**/*.mdx', '!/pages/**/_*', '!/pages/**/_*/**'])",
 	);
-	expect(withoutTrialPages("import.meta.glob(['/document.tsrx'])")).toBeUndefined();
+	expect(withoutTrialPages("import.meta.glob(['/document.tsui'])")).toBeUndefined();
 });
 
 test('only a build leaves them out, it says how many, and a trial page that still gets in stops it', () => {
 	const dir = mkdtempSync(join(tmpdir(), 'trial-pages-'));
 	try {
-		for (const file of ['index.mdx', '_one.mdx', '_two.tsrx']) writeFileSync(join(dir, file), '');
+		for (const file of ['index.mdx', '_one.mdx', '_two.tsui']) writeFileSync(join(dir, file), '');
 		const plugin = publishedPages(dir);
 		expect(plugin.apply).toBe('build');
 		const generate = (ids: string[]) => {

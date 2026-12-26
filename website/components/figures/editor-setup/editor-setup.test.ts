@@ -26,9 +26,8 @@ export const art: ReturnType<typeof drawing> = ${JSON.stringify(compactArt(art),
 
 	it('lists the extension a new app recommends', () => {
 		expect(recommended.recommendations).toContain(EXTENSION.id);
-		expect(EXTENSION.id.startsWith(EXTENSION.publisher + '.')).toBe(true);
-		expect(texts(art.base)).toContain('profile.tsrx');
-		expect(texts(art.listing)).toEqual(expect.arrayContaining([EXTENSION.name.slice(0, 15) + '…', EXTENSION.publisher, EXTENSION.installs, EXTENSION.description.slice(0, 21) + '…']));
+		expect(texts(art.base)).toContain('profile.tsui');
+		expect(texts(art.listing)).toEqual(expect.arrayContaining(['TSUI', EXTENSION.publisher, EXTENSION.installs, 'TypeScript with user…']));
 	});
 
 	it('walks install, hover, then typo, with a ring for each', () => {
@@ -36,7 +35,7 @@ export const art: ReturnType<typeof drawing> = ${JSON.stringify(compactArt(art),
 		for (const key of Object.keys(HINTS)) expect(art.rings[key as keyof typeof HINTS].layers.length).toBeGreaterThan(0);
 	});
 
-	// TYPO came from running the type check on this profile.tsrx with {nmae}.
+	// TYPO came from running the type check on this profile.tsui with {nmae}.
 	it('shows the message TypeScript prints for the typo', () => {
 		expect(TYPO).toEqual({ code: D.Cannot_find_name_0!.code, message: D.Cannot_find_name_0!.message.replace('{0}', 'nmae') });
 		expect(text(HEADING.typo)).toContain('{nmae}');

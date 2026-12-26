@@ -1,9 +1,9 @@
-import Subtitle from '../../components/docs/subtitle.tsrx';
-import PageMeta from '../../components/page-meta.tsrx';
-import SiteNavbar from '../../components/docs/navbar/site-navbar.tsrx';
-import Sidebar from '../../components/docs/sidebar.tsrx';
-import Collapsible from '../../components/docs/collapsible.tsrx';
-import EditorFigure from '../../components/figures/type-checking/editor-figure.tsrx';
+import Subtitle from '../../components/docs/subtitle.tsui';
+import PageMeta from '../../components/page-meta.tsui';
+import SiteNavbar from '../../components/docs/navbar/site-navbar.tsui';
+import Sidebar from '../../components/docs/sidebar.tsui';
+import Collapsible from '../../components/docs/collapsible.tsui';
+import EditorFigure from '../../components/figures/type-checking/editor-figure.tsui';
 
 <SiteNavbar />
 <Sidebar />
@@ -14,8 +14,8 @@ import EditorFigure from '../../components/figures/type-checking/editor-figure.t
 
 <Subtitle text="TypeScript points out each mistake in your components, with its line, before anyone opens the page." terms="component" />
 
-```tsrx title="card.tsrx"
-import Avatar from './avatar.tsrx';
+```tsui title="card.tsui"
+import Avatar from './avatar.tsui';
 
 export default function Card() @{
 	<article>
@@ -42,9 +42,9 @@ The build does not check types, so a wrong type reaches your users unless TypeSc
 
 One price in this shop is text, not a number. Buy the sword.
 
-<Code bleed resultSize={42} lines={14} entry="shop.tsrx" steps={[{ label: 'Drag the sword onto the counter, then drag your purse to the shopkeeper.', shows: '12 + 3 = 123' }, { label: "In shop.tsrx, change `'12'` to `12`, then buy the sword again.", shows: '12 + 3 = 15' }]}>
-```tsrx title="shop.tsrx"
-import { Counter } from './counter.tsrx';
+<Code bleed resultSize={42} lines={14} entry="shop.tsui" steps={[{ label: 'Drag the sword onto the counter, then drag your purse to the shopkeeper.', shows: '12 + 3 = 123' }, { label: "In shop.tsui, change `'12'` to `12`, then buy the sword again.", shows: '12 + 3 = 15' }]}>
+```tsui title="shop.tsui"
+import { Counter } from './counter.tsui';
 
 export default function Shop() @{
 	<Counter
@@ -58,7 +58,7 @@ export default function Shop() @{
 	/>
 }
 ```
-```tsrx title="counter.tsrx"
+```tsui title="counter.tsui"
 import {
 	computed, element, state,
 } from '@markless/core';
@@ -602,9 +602,9 @@ export const coins = (paid: number) =>
 ```
 </Code>
 
-The sword cost 123 gold because `'12' + 3` joins the two as text instead of adding them. The playground builds like `npm run build`, so it showed no error. `npm run check` on the same files reports line 8 of `shop.tsrx`: `Type 'string' is not assignable to type 'number'.`
+The sword cost 123 gold because `'12' + 3` joins the two as text instead of adding them. The playground builds like `npm run build`, so it showed no error. `npm run check` on the same files reports line 8 of `shop.tsui`: `Type 'string' is not assignable to type 'number'.`
 
-<Collapsible sprite="bulb" summary="Which mistakes in a .tsrx file does TypeScript catch?">
+<Collapsible sprite="bulb" summary="Which mistakes in a .tsui file does TypeScript catch?">
 
 - **A prop of the wrong type.** `<Avatar size="large" />` gets `Type 'string' is not assignable to type 'number'.`
 - **A misspelled name.** `{titel}`, when the state is called `title`, gets `Cannot find name 'titel'. Did you mean 'title'?` The build stops this one too.
@@ -623,8 +623,8 @@ Your editor checks only the files you open. `npm run check` checks every file in
 $ npm run check
 pass: All 8 files are correctly formatted (346ms, 18 threads)
 pass: Found no warnings or lint errors in 2 files (299ms, 18 threads)
-pages/card.tsrx(5,11): error TS2322: Type 'string' is not assignable to type 'number'.
-pages/shop.tsrx(8,21): error TS2322: Type 'string' is not assignable to type 'number'.
+pages/card.tsui(5,11): error TS2322: Type 'string' is not assignable to type 'number'.
+pages/shop.tsui(8,21): error TS2322: Type 'string' is not assignable to type 'number'.
 ```
 
 - Each error starts with its file, then its line and column in brackets.

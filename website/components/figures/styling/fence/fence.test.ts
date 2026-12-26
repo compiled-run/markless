@@ -5,8 +5,8 @@ import { drawing } from './fence.ts';
 
 const art = drawing();
 const page = readFileSync(new URL('../../../../pages/_styling-inside-1.mdx', import.meta.url), 'utf8');
-const yard = readFileSync(new URL('./fence-anatomy.tsrx', import.meta.url), 'utf8');
-const nextDoor = readFileSync(new URL('./next-door.tsrx', import.meta.url), 'utf8');
+const yard = readFileSync(new URL('./fence-anatomy.tsui', import.meta.url), 'utf8');
+const nextDoor = readFileSync(new URL('./next-door.tsui', import.meta.url), 'utf8');
 
 describe('a fence your sprinkler stops at and the sunset crosses', () => {
 	it('moves the sun along its path and keeps --sky between 0 and 1', () => {
@@ -26,15 +26,15 @@ describe('a fence your sprinkler stops at and the sunset crosses', () => {
 	});
 
 	it('is two real files: the yard sets --sky around the neighbour and wets only its own .lawn', () => {
-		expect(yard).toContain("import NextDoor from './next-door.tsrx';");
+		expect(yard).toContain("import NextDoor from './next-door.tsui';");
 		expect(yard).toContain("style={'--sky:' + sky}");
 		expect(yard).toContain(".fence[data-sprinkler='on'] .lawn {");
 		expect(nextDoor).toContain('.lawn {');
 		expect(nextDoor).toContain('var(--sky, 0)');
 		expect(nextDoor).not.toContain('sprinkler');
 		expect(nextDoor).not.toContain('@markless/core');
-		expect(yard).toContain('yard.tsrx</text>');
-		expect(nextDoor).toContain('next-door.tsrx</text>');
+		expect(yard).toContain('yard.tsui</text>');
+		expect(nextDoor).toContain('next-door.tsui</text>');
 	});
 
 	it('is accessible and still until the reader acts', () => {
@@ -57,7 +57,7 @@ describe('a fence your sprinkler stops at and the sunset crosses', () => {
 	});
 
 	it('is on the trial page', () => {
-		expect(page).toContain("import FenceAnatomy from '../components/figures/styling/fence/fence-anatomy.tsrx';");
+		expect(page).toContain("import FenceAnatomy from '../components/figures/styling/fence/fence-anatomy.tsui';");
 		expect(page).toContain('<FenceAnatomy />');
 	});
 });

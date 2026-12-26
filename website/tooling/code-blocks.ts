@@ -19,10 +19,10 @@ import { foldRuns, type PaintedRun } from './shiki-surface.ts';
 import { ColourTable, DocRegistry, highlightHtml, paneLines } from './ui-code-runs.ts';
 
 export const CODE_GENERATED_DIR = 'components/docs/code/generated';
-const CODE_COMPONENT = 'components/docs/code.tsrx';
+const CODE_COMPONENT = 'components/docs/code.tsui';
 /** The in-page frame of a routed block's starter, beside `CODE_COMPONENT`. */
-const ROUTED_STAGE = 'code/routed-stage.tsrx';
-const FIRST_PRESS = 'code/first-press.tsrx';
+const ROUTED_STAGE = 'code/routed-stage.tsui';
+const FIRST_PRESS = 'code/first-press.tsui';
 const STARTER_HTTP = 'code/starter-http.ts';
 // A `payload` attribute as written, bare or `={true}`.
 const PAYLOAD = /(?:^|\s)payload(?:=\{true\})?(?=\s|$)/;
@@ -44,7 +44,7 @@ const FENCE = /^(`{3,})([\w-]*)(.*)$/;
 const TITLE = /\btitle="([^"]+)"/;
 const ENTRY = /(?:^|\s+)entry="([^"]*)"/;
 const ADDRESS = /(?:^|\s+)address="([^"]*)"/;
-const MODULE_NAME = 'block.tsrx';
+const MODULE_NAME = 'block.tsui';
 // The site's router reads any path with a `pages/` folder as a route of the site itself.
 const PAGES_ON_DISK = '_pages/';
 
@@ -57,17 +57,17 @@ export function fileOnDisk(name: string): string {
 export function inkSheetName(cssName: string): string {
 	return `${cssName.slice(0, -'.css'.length)}.ink.css`;
 }
-const FILE_NAME = /^[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*\.(tsrx|ts|css)$/;
-// A file in a folder, as an app's pages/fighters/[name].tsrx or api/scores.post.ts; the router decides what each one answers.
-const FOLDER_FILE = /^(?:[A-Za-z0-9_$.[\]-]+\/)+[A-Za-z0-9_$.[\]-]+\.(tsrx|ts|css)$/;
-const LANGUAGES: Readonly<Record<string, string>> = { tsrx: 'tsrx', ts: 'ts', css: 'css' };
+const FILE_NAME = /^[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*\.(tsui|ts|css)$/;
+// A file in a folder, as an app's pages/fighters/[name].tsui or api/scores.post.ts; the router decides what each one answers.
+const FOLDER_FILE = /^(?:[A-Za-z0-9_$.[\]-]+\/)+[A-Za-z0-9_$.[\]-]+\.(tsui|ts|css)$/;
+const LANGUAGES: Readonly<Record<string, string>> = { tsui: 'tsui', ts: 'ts', css: 'css' };
 
 export type CodeBlockFile = { readonly name: string; readonly code: string };
 
 export type CodeBlock = {
 	/** The `<Code ...>` attributes, passed on to the component as written. */
 	readonly attributes: string;
-	/** The `.tsrx` file the Result pane runs: `entry="..."` if given, else the first `.tsrx` fence. */
+	/** The `.tsui` file the Result pane runs: `entry="..."` if given, else the first `.tsui` fence. */
 	readonly entry: string;
 	readonly files: readonly CodeBlockFile[];
 	/** 0-based lines of the block's `<Code>` and `</Code>` in the page. */
@@ -110,7 +110,7 @@ export type CodePane = {
 	readonly lines: readonly CodeLine[];
 };
 
-/** code.tsrx opens on this literal: tabs resume only from an arrival value the compiler can see. */
+/** code.tsui opens on this literal: tabs resume only from an arrival value the compiler can see. */
 export const FIRST_TAB = 'first';
 
 function fail(file: string, line: number, message: string): never {
@@ -154,8 +154,8 @@ export function routeOpened(
 	}
 	const match = matchRouteManifest(starterUrl(opens).pathname, manifest);
 	const page = match?.route.file ?? manifest.statusPages.notFound;
-	if (!page) return problem(`No pages/ file answers the address "${opens}", and there is no pages/404.tsrx.`);
-	if (!page.endsWith('.tsrx')) return problem(`"${page}" is not a .tsrx page.`);
+	if (!page) return problem(`No pages/ file answers the address "${opens}", and there is no pages/404.tsui.`);
+	if (!page.endsWith('.tsui')) return problem(`"${page}" is not a .tsui page.`);
 	const route = { address: opens, params: match?.params ?? {}, status: match ? 200 : 404 };
 	const lowered = lowerRouteAnchors(files);
 	return 'problems' in lowered ? { route, problems: lowered.problems } : { route, entry: page, starters: lowered.files };
@@ -188,7 +188,7 @@ export async function openThroughMiddleware(block: CodeBlock, load: LoadFile): P
 	const address = here(shows.url);
 	if (shows.kind === 'answer')
 		return { ...block, route: { address, params: {}, status: shows.response.status, answer: await responseText(shows.response) } };
-	if (!shows.file.endsWith('.tsrx')) return refused(`"${shows.file}" is not a .tsrx page.`);
+	if (!shows.file.endsWith('.tsui')) return refused(`"${shows.file}" is not a .tsui page.`);
 	const locals = JSON.parse(JSON.stringify(shows.http.locals)) as Record<string, unknown>;
 	return { ...block, entry: shows.file, route: { address, params: shows.params, status: shows.status, locals } };
 }
@@ -225,10 +225,10 @@ export function findCodeBlocks(source: string, file: string): CodeBlock[] {
 			if (!head) fail(file, at, 'only titled code fences may sit inside <Code>.');
 			const title = TITLE.exec(head[3])?.[1];
 			if (!title)
-				fail(file, at, 'a fence inside <Code> needs title="name.tsrx" (or .ts, .css).');
+				fail(file, at, 'a fence inside <Code> needs title="name.tsui" (or .ts, .css).');
 			const kind = (FILE_NAME.exec(title) ?? FOLDER_FILE.exec(title))?.[1];
 			if (!kind || title.split('/').some((part) => part === '.' || part === '..'))
-				fail(file, at, `"${title}" is not a file name ending in .tsrx, .ts or .css.`);
+				fail(file, at, `"${title}" is not a file name ending in .tsui, .ts or .css.`);
 			if (title === MODULE_NAME)
 				fail(
 					file,
@@ -245,13 +245,13 @@ export function findCodeBlocks(source: string, file: string): CodeBlock[] {
 			files.push({ name: title, code: `${body.join('\n')}\n` });
 		}
 		if (endLine < 0) fail(file, startLine, '<Code> is never closed with </Code>.');
-		const tsrx = files.filter((entry) => entry.name.endsWith('.tsrx'));
-		if (tsrx.length === 0) fail(file, startLine, '<Code> needs at least one .tsrx fence.');
+		const tsui = files.filter((entry) => entry.name.endsWith('.tsui'));
+		if (tsui.length === 0) fail(file, startLine, '<Code> needs at least one .tsui fence.');
 		const written = open[1]?.trim() ?? '';
 		const named = ENTRY.exec(written)?.[1];
-		if (named !== undefined && !tsrx.some((entry) => entry.name === named))
-			fail(file, startLine, `entry="${named}" names no .tsrx fence in this <Code>.`);
-		let entry = named ?? tsrx[0]!.name;
+		if (named !== undefined && !tsui.some((entry) => entry.name === named))
+			fail(file, startLine, `entry="${named}" names no .tsui fence in this <Code>.`);
+		let entry = named ?? tsui[0]!.name;
 		const opened = routeOpened(files, ADDRESS.exec(written)?.[1], (message) => fail(file, startLine, message));
 		if (opened && named !== undefined)
 			fail(file, startLine, 'a <Code> with pages/ files runs the page its address opens; drop entry= and set address= instead.');
@@ -302,7 +302,7 @@ export async function codePane(file: CodeBlockFile, index = 0): Promise<CodePane
 		lines: lines.map((line) =>
 			paneLine(
 				line.id,
-				line.runs.map((run) => ({ text: run.text, style: run.class?.replace(/^tsrx-hover ?/, '') })),
+				line.runs.map((run) => ({ text: run.text, style: run.class?.replace(/^tsui-hover ?/, '') })),
 			),
 		),
 	};
@@ -365,7 +365,7 @@ export function codeBlockModule(input: {
 	readonly inked?: ReadonlySet<string>;
 }): string {
 	const { block, panes, moduleFile, componentFile, page, inked } = input;
-	// The engine runs the first .tsrx in `files`; the tabs keep the page's order.
+	// The engine runs the first .tsui in `files`; the tabs keep the page's order.
 	const ordered = [
 		...block.files.filter((file) => file.name === block.entry),
 		...block.files.filter((file) => file.name !== block.entry),

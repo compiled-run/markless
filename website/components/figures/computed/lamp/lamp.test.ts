@@ -5,7 +5,7 @@ import { drawing } from './lamp.ts';
 
 const art = drawing();
 const page = readFileSync(new URL('../../../../pages/_computed-figure-variants.mdx', import.meta.url), 'utf8');
-const piece = readFileSync(new URL('./lamp-anatomy.tsrx', import.meta.url), 'utf8');
+const piece = readFileSync(new URL('./lamp-anatomy.tsui', import.meta.url), 'utf8');
 
 describe('a lamp, a mug and its shadow', () => {
 	it('works the shadow out from where the lamp stands', () => {
@@ -54,7 +54,7 @@ describe('a lamp, a mug and its shadow', () => {
 	});
 
 	it('is on the trial page', () => {
-		expect(page).toContain("import LampAnatomy from '../components/figures/computed/lamp/lamp-anatomy.tsrx';");
+		expect(page).toContain("import LampAnatomy from '../components/figures/computed/lamp/lamp-anatomy.tsui';");
 		expect(page).toContain('<LampAnatomy />');
 	});
 });

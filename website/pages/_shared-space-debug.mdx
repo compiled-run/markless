@@ -1,4 +1,4 @@
-import TrialSound from '../components/figures/elements2/trial-sound.tsrx';
+import TrialSound from '../components/figures/elements2/trial-sound.tsui';
 
 <TrialSound />
 
@@ -8,8 +8,8 @@ Put a game's debug settings in one shared value, and every part of the game read
 
 Move a slider in the debug panel, or drag the house to turn the camera.
 
-<Code bleed resultSize={33} lines={18} entry="scene.tsrx" steps={[{ label: 'Drag Sun to 90° in the debug panel. The house is lit from its other side, the sun on the minimap moves, and the stats in the far corner read Sun 90°.', shows: 'Sun 90°' }, { label: 'In scene.tsrx, label the minimap too: add `<p class="caption">Camera {debug.camera}°</p>` after it.', source: '<p class="caption">Camera {debug.camera}°</p>' }]}>
-```tsrx title="settings.tsrx"
+<Code bleed resultSize={33} lines={18} entry="scene.tsui" steps={[{ label: 'Drag Sun to 90° in the debug panel. The house is lit from its other side, the sun on the minimap moves, and the stats in the far corner read Sun 90°.', shows: 'Sun 90°' }, { label: 'In scene.tsui, label the minimap too: add `<p class="caption">Camera {debug.camera}°</p>` after it.', source: '<p class="caption">Camera {debug.camera}°</p>' }]}>
+```tsui title="settings.tsui"
 import { shared, state } from '@markless/core';
 
 export const debug = shared(() => {
@@ -28,9 +28,9 @@ export function Stats() @{
 	</p>
 }
 ```
-```tsrx title="scene.tsrx"
-import { Stats, debug } from './settings.tsrx';
-import { Panel } from './panel.tsrx';
+```tsui title="scene.tsui"
+import { Stats, debug } from './settings.tsui';
+import { Panel } from './panel.tsui';
 
 const faces = [
 	'front', 'back', 'left', 'right',
@@ -70,8 +70,8 @@ export default function Viewport() @{
 	</section>
 }
 ```
-```tsrx title="panel.tsrx"
-import { debug } from './settings.tsrx';
+```tsui title="panel.tsui"
+import { debug } from './settings.tsui';
 
 export function Panel() @{
 	<div class="panel">

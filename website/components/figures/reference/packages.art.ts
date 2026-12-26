@@ -835,7 +835,7 @@ export const art: ReturnType<typeof drawing> = {
 		{
 			"key": 4,
 			"name": "compiler",
-			"does": "reads .tsrx files",
+			"does": "reads .tsui files",
 			"shown": {
 				"paths": [
 					{

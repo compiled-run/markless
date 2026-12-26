@@ -8,7 +8,7 @@ export function blocksOf(mdx: string, language: string, title: string): string[]
 
 /** The style.css shown with the example whose first block has this title. */
 export const stylesOf = (mdx: string, title: string): string =>
-	blocksOf(mdx.slice(mdx.indexOf(`\`\`\`tsrx title="${title}"`)), 'css', 'style.css')[0]!;
+	blocksOf(mdx.slice(mdx.indexOf(`\`\`\`tsui title="${title}"`)), 'css', 'style.css')[0]!;
 
 /** Puts an example's CSS on the page and plays its animations at eight times their speed; returns what undoes both. */
 export function wear(css: string): () => void {

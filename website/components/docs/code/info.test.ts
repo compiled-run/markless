@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { HTML_ELEMENTS } from '../../../tooling/html-elements.ts';
-import { CONSTRUCT_DOCS, HANDLER_DOC, IDENTIFIER_DOCS } from '../../../tooling/tsrx-docs.ts';
+import { CONSTRUCT_DOCS, HANDLER_DOC, IDENTIFIER_DOCS } from '../../../tooling/tsui-docs.ts';
 import { createCompleter } from './completion-facts.ts';
 import type { CodeFile } from './protocol.ts';
 
 const blocks = `import { state, computed as derived } from '@markless/core';
-import Badge from './badge.tsrx';
+import Badge from './badge.tsui';
 
 export default function Shelf({ title }: { title: string }) @{
 	let open = state(true);
@@ -53,8 +53,8 @@ export default function Shelf({ title }: { title: string }) @{
 `;
 const badge = `export default function Badge({ value }: { value: number }) @{\n\t<b>{value}</b>\n}\n`;
 const files: CodeFile[] = [
-	{ name: 'shelf.tsrx', code: blocks },
-	{ name: 'badge.tsrx', code: badge },
+	{ name: 'shelf.tsui', code: blocks },
+	{ name: 'badge.tsui', code: badge },
 ];
 
 function infoAt(needle: string, delta = 0, nth = 0, source = blocks) {
@@ -63,10 +63,10 @@ function infoAt(needle: string, delta = 0, nth = 0, source = blocks) {
 	let at = -1;
 	for (let index = 0; index <= nth; index++) at = source.indexOf(needle, at + 1);
 	if (at < 0) throw new Error(`${needle} is not in the source`);
-	return completer.infoAt('shelf.tsrx', source, at + delta);
+	return completer.infoAt('shelf.tsui', source, at + delta);
 }
 
-describe('hover info for TSRX constructs', () => {
+describe('hover info for TSUI constructs', () => {
 	const construct = (needle: string, token: string, delta = 1) => {
 		const info = infoAt(needle, delta);
 		expect(info, needle).toMatchObject({ token, kind: CONSTRUCT_DOCS[token]!.kind, doc: CONSTRUCT_DOCS[token]!.doc });
@@ -110,17 +110,17 @@ describe('hover info for TSRX constructs', () => {
 
 describe('hover info for names, from the analyzer', () => {
 	it('says what each name is and where it is declared', () => {
-		expect(infoAt('open ?', 1)).toMatchObject({ token: 'open', kind: IDENTIFIER_DOCS.state!.kind, declared: { file: 'shelf.tsrx', line: 5 } });
-		expect(infoAt('twice) {', 1)).toMatchObject({ token: 'twice', kind: IDENTIFIER_DOCS.computed!.kind, declared: { file: 'shelf.tsrx', line: 6 } });
-		expect(infoAt('LIMIT}', 1)).toMatchObject({ token: 'LIMIT', kind: 'constant', declared: { file: 'shelf.tsrx', line: 7 } });
-		expect(infoAt('flip}', 1)).toMatchObject({ token: 'flip', kind: 'function', declared: { file: 'shelf.tsrx', line: 8 } });
-		expect(infoAt('{title}', 1)).toMatchObject({ token: 'title', kind: 'parameter', declared: { file: 'shelf.tsrx', line: 4 } });
-		expect(infoAt('{x}', 1)).toMatchObject({ token: 'x', declared: { file: 'shelf.tsrx', line: 20 } });
+		expect(infoAt('open ?', 1)).toMatchObject({ token: 'open', kind: IDENTIFIER_DOCS.state!.kind, declared: { file: 'shelf.tsui', line: 5 } });
+		expect(infoAt('twice) {', 1)).toMatchObject({ token: 'twice', kind: IDENTIFIER_DOCS.computed!.kind, declared: { file: 'shelf.tsui', line: 6 } });
+		expect(infoAt('LIMIT}', 1)).toMatchObject({ token: 'LIMIT', kind: 'constant', declared: { file: 'shelf.tsui', line: 7 } });
+		expect(infoAt('flip}', 1)).toMatchObject({ token: 'flip', kind: 'function', declared: { file: 'shelf.tsui', line: 8 } });
+		expect(infoAt('{title}', 1)).toMatchObject({ token: 'title', kind: 'parameter', declared: { file: 'shelf.tsui', line: 4 } });
+		expect(infoAt('{x}', 1)).toMatchObject({ token: 'x', declared: { file: 'shelf.tsui', line: 20 } });
 	});
 
 	it('follows an import from another block file to its declaration, and names a package import’s source', () => {
-		expect(infoAt('<Badge', 2)).toMatchObject({ token: 'Badge', kind: 'import', from: './badge.tsrx', declared: { file: 'badge.tsrx', line: 1 } });
-		expect(infoAt('Badge from', 1)).toMatchObject({ token: 'Badge', from: './badge.tsrx' });
+		expect(infoAt('<Badge', 2)).toMatchObject({ token: 'Badge', kind: 'import', from: './badge.tsui', declared: { file: 'badge.tsui', line: 1 } });
+		expect(infoAt('Badge from', 1)).toMatchObject({ token: 'Badge', from: './badge.tsui' });
 	});
 
 	it('covers the whole name, wherever in it the offset falls', () => {
@@ -147,7 +147,7 @@ describe('hover info for names, from the analyzer', () => {
 describe('the span a diagnostic names', () => {
 	const span = (source: string, offset: number) => {
 		const completer = createCompleter();
-		const range = completer.problemSpan('shelf.tsrx', source, offset);
+		const range = completer.problemSpan('shelf.tsui', source, offset);
 		return range && source.slice(range[0], range[1]);
 	};
 

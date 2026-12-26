@@ -1,7 +1,7 @@
 import { render } from '@markless/vitest-browser';
 import { afterEach, expect, test } from 'vitest';
 import { virtualDriver } from '../../test-support/virtual-driver.ts';
-import Basic from './scenarios/basic.tsrx';
+import Basic from './scenarios/basic.tsui';
 
 // Rows assert the facts an announcement must convey - role, name, state - never a
 // reader product's wording.
@@ -72,7 +72,7 @@ async function readBarOpened(itemId: string, panelId: string) {
 }
 
 afterEach(async () => {
-	await sr.stop().catch(() => {});
+	await sr.stop();
 	for (let unwind = 0; unwind < 4; unwind++) {
 		document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
 		await new Promise((resolve) => setTimeout(resolve, 0));

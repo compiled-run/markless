@@ -5,7 +5,7 @@ import { drawing } from './newcomer.ts';
 
 const art = drawing();
 const page = readFileSync(new URL('../../../../pages/_lists-lineup-4.mdx', import.meta.url), 'utf8');
-const piece = readFileSync(new URL('./newcomer-anatomy.tsrx', import.meta.url), 'utf8');
+const piece = readFileSync(new URL('./newcomer-anatomy.tsui', import.meta.url), 'utf8');
 
 describe('a lineup that takes one more suspect at the front', () => {
 	it('brings the newcomer in at the front and sends him back out', () => {
@@ -39,7 +39,7 @@ describe('a lineup that takes one more suspect at the front', () => {
 		expect(piece).toContain('@for (const suspect of line; index i; key i) {');
 		expect(piece.match(/<input[^>]*type="checkbox"/g)).toHaveLength(2);
 		expect(piece).not.toMatch(/\schecked=/);
-		expect(piece).toContain("import KeyChoice from '../lineup/key-choice.tsrx';");
+		expect(piece).toContain("import KeyChoice from '../lineup/key-choice.tsui';");
 		expect(piece).toContain('<KeyChoice value={key} onChoose={choose} />');
 	});
 
@@ -58,7 +58,7 @@ describe('a lineup that takes one more suspect at the front', () => {
 	});
 
 	it('is on the trial page', () => {
-		expect(page).toContain("import NewcomerAnatomy from '../components/figures/lists2/newcomer/newcomer-anatomy.tsrx';");
+		expect(page).toContain("import NewcomerAnatomy from '../components/figures/lists2/newcomer/newcomer-anatomy.tsui';");
 		expect(page).toContain('<NewcomerAnatomy />');
 	});
 });

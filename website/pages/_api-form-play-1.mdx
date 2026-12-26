@@ -1,4 +1,4 @@
-import TrialSound from '../components/figures/elements2/trial-sound.tsrx';
+import TrialSound from '../components/figures/elements2/trial-sound.tsui';
 
 <TrialSound />
 
@@ -24,7 +24,7 @@ export default async function polish({
 	return Response.redirect(to, 303);
 }
 ```
-```tsrx title="pages/index.tsrx"
+```tsui title="pages/index.tsui"
 const teeth = ['1', '2', '3', '4'];
 
 export default function Dentist() @{
@@ -48,7 +48,7 @@ export default function Dentist() @{
 	</div>
 }
 ```
-```tsrx title="pages/clean/[tooth].tsrx"
+```tsui title="pages/clean/[tooth].tsui"
 export default function Clean({
 	params,
 }: { params: { tooth: string } }) @{

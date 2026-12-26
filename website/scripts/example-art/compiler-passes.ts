@@ -97,7 +97,7 @@ write(
 	}),
 );
 
-// The order ticket on its clip: chat.tsrx, three lines washed in the colors of its three pieces.
+// The order ticket on its clip: chat.tsui, three lines washed in the colors of its three pieces.
 write(
 	`${NAME}-ticket`,
 	drawn(71201, `0 0 ${TICKET.width} ${TICKET.height}`, (l) => {

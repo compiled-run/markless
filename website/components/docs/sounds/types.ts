@@ -83,7 +83,7 @@ export type MomentSound = Shared & {
 	readonly seek?: { readonly by: number };
 	/** A trim on the take's level, 1 as designed. */
 	readonly volume?: number;
-	/** The example or figure a sound round embeds for `fx`, by its name in `soundboard/trials.tsrx`. */
+	/** The example or figure a sound round embeds for `fx`, by its name in `soundboard/trials.tsui`. */
 	readonly example?: string;
 };
 

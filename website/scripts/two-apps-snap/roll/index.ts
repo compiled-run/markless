@@ -1,1 +1,1 @@
-export { roll } from './roll.tsrx';
+export { roll } from './roll.tsui';

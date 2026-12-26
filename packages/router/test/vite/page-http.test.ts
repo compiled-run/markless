@@ -271,7 +271,7 @@ test('a read of middleware locals in an arm that settles after the headers went 
 test('a page whose browser code reads http does not build', async () => {
 	const root = await fixtureCopy();
 	await writeFile(
-		join(root, 'pages/leak.tsrx'),
+		join(root, 'pages/leak.tsui'),
 		`import type { PageProps } from '@markless/router';
 
 export default function Leak({ http }: PageProps) @{
@@ -284,7 +284,7 @@ export default function Leak({ http }: PageProps) @{
 }, 240_000);
 
 test('the page the docs open with builds and loads what its address names', async () => {
-	expect([...(await docsAppFiles()).keys()]).toEqual(['pages/teas/[name].tsrx']);
+	expect([...(await docsAppFiles()).keys()]).toEqual(['pages/teas/[name].tsui']);
 	const html = await (await fetch(`${origin}/teas/green`)).text();
 	expect(html.replace(/<!--.*?-->/g, '')).toContain('2 minutes at 80°C');
 	expect(html).toContain('href="/teas/builders"');

@@ -6,7 +6,7 @@ import { compactArt } from '../ink/compact-path.ts';
 
 const keyArt = drawing();
 const page = readFileSync(new URL('../../../pages/concepts/events.mdx', import.meta.url), 'utf8');
-const piece = readFileSync(new URL('./keycard-anatomy.tsrx', import.meta.url), 'utf8');
+const piece = readFileSync(new URL('./keycard-anatomy.tsui', import.meta.url), 'utf8');
 
 describe('a key, its event card and the hand', () => {
 	it('puts the event’s real key on the card', () => {
@@ -59,7 +59,7 @@ describe('a key, its event card and the hand', () => {
 	});
 
 	it('is on the Events page under its own heading', () => {
-		expect(page).toContain("import KeycardAnatomy from '../../components/figures/events/keycard-anatomy.tsrx';");
+		expect(page).toContain("import KeycardAnatomy from '../../components/figures/events/keycard-anatomy.tsui';");
 		const heading = page.indexOf("## Your function gets the browser's event");
 		expect(heading).toBeGreaterThan(-1);
 		expect(heading).toBeLessThan(page.indexOf('<KeycardAnatomy />'));

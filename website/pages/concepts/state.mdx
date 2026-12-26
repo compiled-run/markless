@@ -1,23 +1,23 @@
-import PageMeta from '../../components/page-meta.tsrx';
-import StateAnatomy from '../../components/figures/state/state-anatomy.tsrx';
-import ObjectAnatomy from '../../components/figures/trial-object/object-anatomy.tsrx';
-import TilesAnatomy from '../../components/figures/trial-array/tiles-anatomy.tsrx';
-import KeeperAnatomy from '../../components/figures/trial-build/keeper-anatomy.tsrx';
-import Subtitle from '../../components/docs/subtitle.tsrx';
-import Collapsible from '../../components/docs/collapsible.tsrx';
-import SiteNavbar from '../../components/docs/navbar/site-navbar.tsrx';
-import Sidebar from '../../components/docs/sidebar.tsrx';
+import PageMeta from '../../components/page-meta.tsui';
+import StateAnatomy from '../../components/figures/state/state-anatomy.tsui';
+import ObjectAnatomy from '../../components/figures/trial-object/object-anatomy.tsui';
+import TilesAnatomy from '../../components/figures/trial-array/tiles-anatomy.tsui';
+import KeeperAnatomy from '../../components/figures/trial-build/keeper-anatomy.tsui';
+import Subtitle from '../../components/docs/subtitle.tsui';
+import Collapsible from '../../components/docs/collapsible.tsui';
+import SiteNavbar from '../../components/docs/navbar/site-navbar.tsui';
+import Sidebar from '../../components/docs/sidebar.tsui';
 
 <SiteNavbar />
 <Sidebar />
 
 # State
 
-<PageMeta time="6 min" assumes="reading-tsrx" />
+<PageMeta time="6 min" assumes="reading-tsui" />
 
 <Subtitle text="State is one of your values that the page watches: change it, and every spot that shows it updates." terms="values" />
 
-```tsrx title="profile.tsrx"
+```tsui title="profile.tsui"
 import { state } from '@markless/core';
 
 export default function Profile() @{
@@ -55,7 +55,7 @@ Press **Add to cart** again.
 - The component function never runs again. It ran once, to set up the page.
 
 <Code steps={[{ label: 'Press Add to cart. A bag leaves the shelf, and the badge, the count and the total change with it.', shows: '1' }, { label: 'Make each press add two bags: `cart += 2`.', source: 'cart += 2' }, { label: "Try breaking it: change `state(0)` to a plain `0`. The build stops, because the page would never show the change.", fails: 'MARKLESS_HANDLER_READS_RENDER_LOCAL' }]}>
-```tsrx title="cart.tsrx"
+```tsui title="cart.tsui"
 import { state } from '@markless/core';
 
 export default function Cart() @{
@@ -169,7 +169,7 @@ Markless gives you the same fine-grained updates and works out the spots at comp
 Any assignment counts: adding, counting up or down, flipping true to false, or changing text. The player below skips ahead with `seconds += 10` and pauses with `playing = !playing`.
 
 <Code steps={[{ label: 'Press Skip 10s twice.', presses: 'Skip 10s', times: 2 }, { label: 'Add a Back 10s button that runs `seconds -= 10`.', source: 'seconds -= 10' }, { label: 'Show `{playing}` on its own line, and press Play or pause.', source: '{playing}</' }]}>
-```tsrx title="player.tsrx"
+```tsui title="player.tsui"
 import { state } from '@markless/core';
 
 export default function Player() @{
@@ -277,7 +277,7 @@ The card below is one object with a name and an age. Press **Go undercover**, th
 <ObjectAnatomy variant="alias-two" />
 
 <Code steps={[{ label: 'Press 20 years later a few times. Sam grows up and grows old; the name is never touched.', shows: 'Age 48' }, { label: "Add a Rename button that runs `person.name = 'Ada'`.", source: "person.name = 'Ada'" }, { label: 'Add `<p>{person.name} is {person.age}</p>`, and press the button again.', source: '<p>{person.name} is {person.age}</p>' }]}>
-```tsrx title="person.tsrx"
+```tsui title="person.tsui"
 import { state } from '@markless/core';
 import { motto } from './mottos.ts';
 
@@ -362,7 +362,7 @@ export function motto(age: number) {
 
 A field inside a field works the same way, at any depth:
 
-```tsrx
+```tsui
 let person = state({ name: 'Jack', address: { city: 'Austin' } });
 
 <button onClick={() => (person.address.city = 'Denver')}>Move</button>
@@ -373,7 +373,7 @@ let person = state({ name: 'Jack', address: { city: 'Austin' } });
 All three buttons below update the page. Pick the one that says what you mean: a new hero, a copy with one change, or new values for some fields.
 
 <Code steps={[{ label: 'Press Copy as mage. The name stays and the class changes.', shows: 'Jack the mage' }, { label: 'Press New hero, then Make healer. New hero replaces everything; Make healer assigns only the class.', shows: 'Zed the healer' }]}>
-```tsrx title="hero.tsrx"
+```tsui title="hero.tsui"
 import { state } from '@markless/core';
 
 export default function Hero() @{
@@ -445,7 +445,7 @@ You don't have to copy an object to change it. Changing it in place updates the 
 
 A field can be missing at first. The page shows it as soon as you write it.
 
-```tsrx
+```tsui
 let person = state<{ name: string; nickname?: string }>({ name: 'Jack' });
 
 <p>{person.nickname ?? 'no nickname'}</p>
@@ -456,7 +456,7 @@ let person = state<{ name: string; nickname?: string }>({ name: 'Jack' });
 
 `const { name, age } = person` is ordinary destructuring, and it doesn't copy the values. `age` keeps reading the state, so the page shows the new age after a birthday.
 
-```tsrx
+```tsui
 let person = state({ name: 'Jack', age: 24 });
 const { name, age } = person;
 
@@ -475,7 +475,7 @@ The rack below holds an array of letter tiles that spells STOP. Press **reverse*
 The hand of cards below is an array too. Draw puts a card on the end with `push`, Discard takes the last one off with `pop`, and Reverse turns the hand round. The [`@for` block](/concepts/lists) draws one card for each item.
 
 <Code steps={[{ label: 'Press Draw. A fourth card lands at the end of your hand.', shows: '4 cards' }, { label: 'Add a Sort button that runs `glide(() => hand.sort())`.', source: 'hand.sort()' }, { label: 'Discard from the front instead: change `hand.pop()` to `hand.shift()`.', source: 'hand.shift()' }]}>
-```tsrx title="hand.tsrx"
+```tsui title="hand.tsui"
 import { state } from '@markless/core';
 import { glide } from './glide.ts';
 
@@ -696,7 +696,7 @@ export function glide(change: () => void) {
 Tonight's seats arrive as an array of objects in `tonight.ts`, each with an `id`, whether it is `sold`, and whether you have `picked` it. `state(tonight)` makes that array the component's state. The `@for` block draws one seat for each item. A seat's own button changes only that item: `seat.picked = !seat.picked`. A loop that clears your seats works too.
 
 <Code steps={[{ label: 'Pick A2 and B4. Only those two seats and the price line change.', shows: '2 seats · $24' }, { label: 'Pick B1 for a friend with a button that runs `seats[4].picked = true`.', source: 'seats[4].picked = true' }, { label: 'Let Clear my seats free the sold seats too: in its loop, add `s.sold = false`.', source: 's.sold = false' }]}>
-```tsrx title="seats.tsrx"
+```tsui title="seats.tsui"
 import { state } from '@markless/core';
 import { tonight } from './tonight.ts';
 
@@ -927,7 +927,7 @@ A [`Map`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Glob
 The vending machine below keeps its stock in one: each slot code holds a snack and how many are left. Buying one sets a lower count, and buying the last one deletes the slot. The snack drops into the tray; push the flap to take it.
 
 <Code steps={[{ label: 'Buy the last cookie in A2. The slot is deleted, and the stocked count drops to 5.', shows: 'Slots stocked: 5' }, { label: "Restock A2: add a button that runs `stock.set('A2', { snack: 'cookie', left: 3 })`.", source: "stock.set('A2'" }, { label: 'The owner empties it for the night: add a button that runs `stock.clear()`.', source: 'stock.clear()' }]}>
-```tsrx title="vending.tsrx"
+```tsui title="vending.tsui"
 import { state } from '@markless/core';
 import { SLOTS, START } from './machine.ts';
 import { drop, take } from './drop.ts';
@@ -1404,7 +1404,7 @@ A [`Set`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Glob
 The gauntlet below holds its gems in one. Drag a gem on and it is added; drag a second gem of the same color and nothing changes, because the Set already has it. With all six in, Snap runs `clear()`.
 
 <Code steps={[{ label: 'Drag both reds onto the glove. Only one goes in: 1 of 6.', shows: '1 of 6' }, { label: 'Add a button that pops one out: `glove.delete(\'red\')`.', source: "glove.delete('red')" }]}>
-```tsrx title="glove.tsrx"
+```tsui title="glove.tsui"
 import { element, state } from '@markless/core';
 import * as drag from './drag.ts';
 import * as gems from './gems.ts';
@@ -1896,7 +1896,7 @@ export function land(
 
 Call a `set` method on the date, or assign a new date. Both update the page.
 
-```tsrx
+```tsui
 let birthday = state(new Date('2026-11-05T00:00'));
 
 <p>{birthday.toDateString()}</p>
@@ -1912,7 +1912,7 @@ let birthday = state(new Date('2026-11-05T00:00'));
 
 Yes. `state()` takes any value, so this works the same:
 
-```tsrx
+```tsui
 const start = new Date('2026-11-05T00:00');
 let birthday = state(start);
 ```
@@ -1930,7 +1930,7 @@ A handler can change state after an `await` or inside a timer. The page shows ea
 Casting below writes three times: once at the press, once when the fish bites two seconds later, and once more for the count.
 
 <Code steps={[{ label: 'Cast twice. Each time the float bobs, then a fish bites.', shows: 'Caught: 2' }, { label: 'A slow day: change 2000 to 5000.', source: 'wait(5000)' }]}>
-```tsrx title="fishing.tsrx"
+```tsui title="fishing.tsui"
 import { state } from '@markless/core';
 
 function wait(ms: number) {
@@ -2187,7 +2187,7 @@ export default function Fishing() @{
 
 Pass `person` to a function, and the function's change reaches the page:
 
-```tsrx
+```tsui
 function birthday(p: { age: number }) {
 	p.age++;
 }
@@ -2199,7 +2199,7 @@ function birthday(p: { age: number }) {
 
 TypeScript takes the type from the starting value. When the starting value is narrower than what the state will hold, pass the type: `state<T>(initial: T): T`.
 
-```tsrx
+```tsui
 type Sort = 'newest' | 'oldest';
 
 let sort = state<Sort>('newest');
@@ -2221,6 +2221,6 @@ Markless checks every `state()` while it builds. Each mistake below stops the bu
 - A field changed on an object you read out of a Map or a Set. Put a new object back with `votes.set(...)` instead.
 - An instance of your own class kept in state, such as `state(new Counter())`. State is saved with the page as data, and a class's methods can't be saved that way. Keep a plain object in state instead.
 
-`state()` works in `.tsrx` files only.
+`state()` works in `.tsui` files only.
 
 [Events](/concepts/events) shows the handlers that make these changes.

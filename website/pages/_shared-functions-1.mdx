@@ -1,4 +1,4 @@
-import TrialSound from '../components/figures/elements2/trial-sound.tsrx';
+import TrialSound from '../components/figures/elements2/trial-sound.tsui';
 
 <TrialSound />
 
@@ -6,8 +6,8 @@ import TrialSound from '../components/figures/elements2/trial-sound.tsrx';
 
 Press a part of the sword, then a texture. Surprise me picks both for you.
 
-<Code resultSize={36} lines={20} entry="forge-room.tsrx" steps={[{ label: 'Give the blade a texture, then press Surprise me.', shows: 'Uncommon' }, { label: "In wear(), change `texture` to `'crystal'` in the `set` line. Now every control gives crystal.", source: "set(part, 'crystal')" }]}>
-```tsrx title="forge.tsrx"
+<Code resultSize={36} lines={20} entry="forge-room.tsui" steps={[{ label: 'Give the blade a texture, then press Surprise me.', shows: 'Uncommon' }, { label: "In wear(), change `texture` to `'crystal'` in the `set` line. Now every control gives crystal.", source: "set(part, 'crystal')" }]}>
+```tsui title="forge.tsui"
 import {
 	computed, shared, state,
 } from '@markless/core';
@@ -35,9 +35,9 @@ export const forge = shared(() => {
 	};
 });
 ```
-```tsrx title="forge-room.tsrx"
+```tsui title="forge-room.tsui"
 import { state } from '@markless/core';
-import { forge } from './forge.tsrx';
+import { forge } from './forge.tsui';
 import { parts, textures } from './textures.ts';
 
 function pick(list: string[]) {

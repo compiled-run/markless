@@ -3,10 +3,10 @@ import { afterEach, expect, test } from 'vitest';
 import { virtualDriver } from '../../test-support/virtual-driver.ts';
 import { parseColor } from './colorpicker-math.ts';
 import { colorName } from './colorpicker-names.ts';
-import Alpha from './scenarios/alpha.tsrx';
-import Basic from './scenarios/basic.tsrx';
-import Swatches from './scenarios/swatches.tsrx';
-import TypedEntry from './scenarios/typed-entry.tsrx';
+import Alpha from './scenarios/alpha.tsui';
+import Basic from './scenarios/basic.tsui';
+import Swatches from './scenarios/swatches.tsui';
+import TypedEntry from './scenarios/typed-entry.tsui';
 
 // Rows assert the facts an announcement must convey - role, name, value, state - never a reader product's wording.
 const sr = virtualDriver;
@@ -53,7 +53,7 @@ async function open(component: Parameters<typeof render>[0]) {
 }
 
 afterEach(async () => {
-	await sr.stop().catch(() => {});
+	await sr.stop();
 });
 
 // An empty phrase is a reader with no word for the fact, not a fact it omitted.

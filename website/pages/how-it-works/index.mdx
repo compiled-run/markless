@@ -1,9 +1,9 @@
-import PageMeta from '../../components/page-meta.tsrx';
-import Subtitle from '../../components/docs/subtitle.tsrx';
-import Collapsible from '../../components/docs/collapsible.tsrx';
-import SiteNavbar from '../../components/docs/navbar/site-navbar.tsrx';
-import Sidebar from '../../components/docs/sidebar.tsrx';
-import RaceAnatomy from '../../components/figures/how-index/race-anatomy.tsrx';
+import PageMeta from '../../components/page-meta.tsui';
+import Subtitle from '../../components/docs/subtitle.tsui';
+import Collapsible from '../../components/docs/collapsible.tsui';
+import SiteNavbar from '../../components/docs/navbar/site-navbar.tsui';
+import Sidebar from '../../components/docs/sidebar.tsui';
+import RaceAnatomy from '../../components/figures/how-index/race-anatomy.tsui';
 
 <SiteNavbar />
 <Sidebar />
@@ -14,7 +14,7 @@ import RaceAnatomy from '../../components/figures/how-index/race-anatomy.tsrx';
 
 <Subtitle text="Why Markless works the way it does: what you get, and what it asks of your code." />
 
-```tsrx title="weather.tsrx"
+```tsui title="weather.tsui"
 import { state } from '@markless/core';
 
 export default function Weather() @{
@@ -32,10 +32,10 @@ Many frameworks run your code again after every change, just to find what to upd
 
 Press a spray can. A ring marks each place that updated.
 
-<Code showUpdates bleed resultSize={42} lines={18} entry="sneaker.tsrx" steps={[{ label: 'Spray the shoe grape.', presses: 'grape' }, { label: 'The toe cap stays white. In sneaker.tsrx, change its `"white"` to `{dye}`, then spray again.', source: 'class="toe" data-dye={dye}' }]}>
-```tsrx title="sneaker.tsrx"
+<Code showUpdates bleed resultSize={42} lines={18} entry="sneaker.tsui" steps={[{ label: 'Spray the shoe grape.', presses: 'grape' }, { label: 'The toe cap stays white. In sneaker.tsui, change its `"white"` to `{dye}`, then spray again.', source: 'class="toe" data-dye={dye}' }]}>
+```tsui title="sneaker.tsui"
 import { state } from '@markless/core';
-import { Cans } from './cans.tsrx';
+import { Cans } from './cans.tsui';
 
 export default function Sneaker() @{
 	let dye = state('white');
@@ -53,7 +53,7 @@ export default function Sneaker() @{
 	</section>
 }
 ```
-```tsrx title="cans.tsrx"
+```tsui title="cans.tsui"
 type Props = {
 	onSpray: (paint: string) => void;
 };
@@ -257,7 +257,7 @@ Four places show `dye`: three parts of the shoe and the label on the box. The to
 
 <Collapsible sprite="bulb" summary="How does Markless find every place that shows a value?">
 
-When it builds your app, Markless reads each `.tsrx` file once. For every value, it notes the markup that shows it and the code each event runs. It joins those notes into one map of the app, and puts each page's JavaScript together from that map.
+When it builds your app, Markless reads each `.tsui` file once. For every value, it notes the markup that shows it and the code each event runs. It joins those notes into one map of the app, and puts each page's JavaScript together from that map.
 
 </Collapsible>
 
@@ -288,10 +288,10 @@ To skip running your code when the page arrives, Markless writes your state into
 
 Press what the puppy should go for. **What the page ships** shows its list of achievements as the page carries it.
 
-<Code payload bleed resultSize={40} lines={24} entry="puppy.tsrx" steps={[{ label: 'Let the puppy chew the slipper.', shows: 'Slipper snack' }, { label: 'Change `([])` to `(() => [])` to start the list from a function. The build stops on that line.', fails: 'MARKLESS_STATE_FUNCTION_UNSERIALIZABLE' }]}>
-```tsrx title="puppy.tsrx"
+<Code payload bleed resultSize={40} lines={24} entry="puppy.tsui" steps={[{ label: 'Let the puppy chew the slipper.', shows: 'Slipper snack' }, { label: 'Change `([])` to `(() => [])` to start the list from a function. The build stops on that line.', fails: 'MARKLESS_STATE_FUNCTION_UNSERIALIZABLE' }]}>
+```tsui title="puppy.tsui"
 import { state } from '@markless/core';
-import { Hall } from './hall.tsrx';
+import { Hall } from './hall.tsui';
 
 export default function Puppy() @{
 	let deeds = state<string[]>([]);
@@ -315,7 +315,7 @@ export default function Puppy() @{
 	</section>
 }
 ```
-```tsrx title="hall.tsrx"
+```tsui title="hall.tsui"
 import { state } from '@markless/core';
 
 type Props = {
@@ -860,7 +860,7 @@ The functions you give to events have one rule too: they read state, props and i
 
 Two more costs:
 
-- Components live in `.tsrx` files, which need the Markless compiler, and TypeScript 7.1 to check them.
+- Components live in `.tsui` files, which need the Markless compiler, and TypeScript 7.1 to check them.
 - Native phone apps are an early experiment. Web pages are what Markless ships today.
 
 <Collapsible sprite="balance" summary="How does Markless compare with other frameworks?">

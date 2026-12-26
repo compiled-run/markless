@@ -72,7 +72,7 @@ A control that must stay silent even though it looks like a button:
 { control: '.party .pinata', fx: 'pinata-whack', when: { attribute: 'style' }, example: 'pinata' }
 ```
 
-`example` names the example or figure the sound round embeds, from `HEIGHTS` in `../soundboard/trials.tsrx`.
+`example` names the example or figure the sound round embeds, from `HEIGHTS` in `../soundboard/trials.tsui`.
 
 Every take has three variations; each play picks one at random, never the same twice in a row. To pool the variations of several takes, give a list:
 

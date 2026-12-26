@@ -5,7 +5,7 @@ import { drawing } from './postmark.ts';
 
 const art = drawing();
 const page = readFileSync(new URL('../../../../pages/_async-newest-4.mdx', import.meta.url), 'utf8');
-const piece = readFileSync(new URL('./postmark-anatomy.tsrx', import.meta.url), 'utf8');
+const piece = readFileSync(new URL('./postmark-anatomy.tsui', import.meta.url), 'utf8');
 
 describe('two letters, and a doormat that keeps the newest postmark', () => {
 	it('numbers each posting and gives each road a fixed time', () => {
@@ -61,7 +61,7 @@ describe('two letters, and a doormat that keeps the newest postmark', () => {
 	});
 
 	it('is on the trial page', () => {
-		expect(page).toContain("import PostmarkAnatomy from '../components/figures/async2/postmark/postmark-anatomy.tsrx';");
+		expect(page).toContain("import PostmarkAnatomy from '../components/figures/async2/postmark/postmark-anatomy.tsui';");
 		expect(page).toContain('<PostmarkAnatomy />');
 	});
 });

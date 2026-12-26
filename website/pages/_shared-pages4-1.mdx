@@ -1,9 +1,9 @@
-import TrialSound from '../components/figures/elements2/trial-sound.tsrx';
+import TrialSound from '../components/figures/elements2/trial-sound.tsui';
 
 <TrialSound />
 
 <Code bleed resultSize={44} address="/street" steps={[{ label: 'Press play, then press the signs to carry the music to the party.', shows: 'Party on!' }, { label: 'Press the reload button above the result. The tape rewinds and the party goes quiet.', shows: 'No music...' }]}>
-```tsrx title="tape.tsrx"
+```tsui title="tape.tsui"
 import {
 	shared,
 	state,
@@ -18,11 +18,11 @@ export const tape = shared(() => {
 	return deck;
 });
 ```
-```tsrx title="pages/[place].tsrx"
+```tsui title="pages/[place].tsui"
 import { computed, state } from '@markless/core';
 import { navigate } from '@markless/router';
-import { Boombox } from '../boombox.tsrx';
-import { tape } from '../tape.tsrx';
+import { Boombox } from '../boombox.tsui';
+import { tape } from '../tape.tsui';
 
 const route = ['street', 'park', 'party'];
 
@@ -109,8 +109,8 @@ export default function Place({
 	</div>
 }
 ```
-```tsrx title="boombox.tsrx"
-import { tape } from './tape.tsrx';
+```tsui title="boombox.tsui"
+import { tape } from './tape.tsui';
 
 const pushed = (event: Event) =>
 	!(event instanceof KeyboardEvent) ||

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { lowerRouteAnchors } from './route-anchors.ts';
 
-const post = { name: 'pages/blog/[slug].tsrx', code: 'export default function Post({ params }: { params: { slug: string } }) @{\n\t<p>{params.slug}</p>\n}\n' };
-const home = (link: string) => ({ name: 'pages/index.tsrx', code: `export default function Home() @{\n\t${link}\n}\n` });
+const post = { name: 'pages/blog/[slug].tsui', code: 'export default function Post({ params }: { params: { slug: string } }) @{\n\t<p>{params.slug}</p>\n}\n' };
+const home = (link: string) => ({ name: 'pages/index.tsui', code: `export default function Home() @{\n\t${link}\n}\n` });
 
 describe('lowerRouteAnchors', () => {
 	it("lowers a link to one of the block's own pages to its address, keeping the file's lines", () => {
@@ -13,7 +13,7 @@ describe('lowerRouteAnchors', () => {
 
 	it("refuses a pattern none of the block's pages has, in the file that links to it", () => {
 		expect(lowerRouteAnchors([home(`<a href="/blgo/[slug]" params={{ slug: 'x' }}>Post</a>`), post])).toEqual({
-			problems: [{ file: 'pages/index.tsrx', line: 0, column: 0, message: 'Typed route error: /blgo/[slug] does not match any route in pages/.' }],
+			problems: [{ file: 'pages/index.tsui', line: 0, column: 0, message: 'Typed route error: /blgo/[slug] does not match any route in pages/.' }],
 		});
 	});
 

@@ -5,7 +5,7 @@ import { drawing } from './wheel.ts';
 
 const art = drawing();
 const page = readFileSync(new URL('../../../../pages/_conditionals-figure-variants.mdx', import.meta.url), 'utf8');
-const piece = readFileSync(new URL('./wheel-anatomy.tsrx', import.meta.url), 'utf8');
+const piece = readFileSync(new URL('./wheel-anatomy.tsui', import.meta.url), 'utf8');
 
 describe('a dialogue wheel where what you say picks the one reply', () => {
 	it('reads the stick by direction, and keeps it in its well', () => {
@@ -43,7 +43,7 @@ describe('a dialogue wheel where what you say picks the one reply', () => {
 	});
 
 	it('is on the trial page', () => {
-		expect(page).toContain("import WheelAnatomy from '../components/figures/conditionals2/wheel/wheel-anatomy.tsrx';");
+		expect(page).toContain("import WheelAnatomy from '../components/figures/conditionals2/wheel/wheel-anatomy.tsui';");
 		expect(page).toContain('<WheelAnatomy />');
 	});
 });

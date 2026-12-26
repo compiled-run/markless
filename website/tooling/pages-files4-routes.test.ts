@@ -18,13 +18,13 @@ type Routes = {
 };
 
 const FILES = [
-	['index.tsrx'],
-	['index.tsrx', 'volt.tsrx'],
-	['level-1.tsrx', 'level-2.tsrx'],
-	['index.tsrx', '2026.tsrx'],
-	['index.tsrx', 'wrapped/2026.tsrx'],
-	['index.tsrx', 'shop/index.tsrx', 'shop/hats.tsrx'],
-	['index.tsrx', 'Volt.tsrx'],
+	['index.tsui'],
+	['index.tsui', 'volt.tsui'],
+	['level-1.tsui', 'level-2.tsui'],
+	['index.tsui', '2026.tsui'],
+	['index.tsui', 'wrapped/2026.tsui'],
+	['index.tsui', 'shop/index.tsui', 'shop/hats.tsui'],
+	['index.tsui', 'Volt.tsui'],
 ];
 const TYPED = ['/', '', 'volt', '/volt/', 'Volt', '/level-2', '2026', '/wrapped/2026', 'wrapped/2026/', '/shop', '/shop/hats', '/nope'];
 

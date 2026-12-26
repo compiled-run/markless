@@ -5,7 +5,7 @@ import { drawing } from './pair.ts';
 
 const art = drawing();
 const page = readFileSync(new URL('../../../../pages/_lists-lineup-5.mdx', import.meta.url), 'utf8');
-const piece = readFileSync(new URL('./pair-anatomy.tsrx', import.meta.url), 'utf8');
+const piece = readFileSync(new URL('./pair-anatomy.tsui', import.meta.url), 'utf8');
 
 describe('two lineups of the same list, side by side', () => {
 	it('moves one man and shuffles everyone between', () => {
@@ -70,7 +70,7 @@ describe('two lineups of the same list, side by side', () => {
 	});
 
 	it('is on the trial page', () => {
-		expect(page).toContain("import PairAnatomy from '../components/figures/lists2/pair/pair-anatomy.tsrx';");
+		expect(page).toContain("import PairAnatomy from '../components/figures/lists2/pair/pair-anatomy.tsui';");
 		expect(page).toContain('<PairAnatomy />');
 	});
 });

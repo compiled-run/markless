@@ -4,7 +4,7 @@ import { add, describe, nearest, other, place, shared, START, verdictOf } from '
 import { drawing } from './visitors.ts';
 
 const art = drawing();
-const piece = readFileSync(new URL('./visitors-anatomy.tsrx', import.meta.url), 'utf8');
+const piece = readFileSync(new URL('./visitors-anatomy.tsui', import.meta.url), 'utf8');
 const page = readFileSync(new URL('../../../pages/_build-catches-variants.mdx', import.meta.url), 'utf8');
 
 group('why it is caught', () => {
@@ -49,7 +49,7 @@ group('why it is caught', () => {
 	});
 
 	it('is placed on the variants page', () => {
-		expect(page).toContain("import VisitorsAnatomy from '../components/figures/trial-build/visitors-anatomy.tsrx';");
+		expect(page).toContain("import VisitorsAnatomy from '../components/figures/trial-build/visitors-anatomy.tsui';");
 		expect(page).toContain('<VisitorsAnatomy />');
 	});
 });

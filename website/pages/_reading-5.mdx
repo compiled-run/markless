@@ -1,10 +1,10 @@
-import SiteNavbar from '../components/docs/navbar/site-navbar.tsrx';
-import Sidebar from '../components/docs/sidebar.tsrx';
+import SiteNavbar from '../components/docs/navbar/site-navbar.tsui';
+import Sidebar from '../components/docs/sidebar.tsui';
 
 <SiteNavbar />
 <Sidebar />
 
-[← Reading a .tsrx file](/start/reading-tsrx)
+[← Reading a .tsui file](/start/reading-tsui)
 
 # 5. The last train
 
@@ -15,7 +15,7 @@ import Sidebar from '../components/docs/sidebar.tsrx';
 The driver is ready. Where are the passengers? Who gets a window seat?
 
 <Code bleed resultSize={40} lines={14} steps={[{ label: "Tap All aboard. Watch the picture and the button label change.", shows: "End of the line" }, { label: "Change `state(false)` to `state(true)` to start at the end.", source: "state(true)" }]}>
-```tsrx title="express.tsrx"
+```tsui title="express.tsui"
 import { state } from '@markless/core';
 import './style.css';
 
@@ -74,7 +74,7 @@ export default function Express() @{
 Every new passenger gets a window seat. The guest list lives in `riders.ts`.
 
 <Code bleed resultSize={40} lines={17} steps={[{ label: "Pick up the rabbit, the bear and the frog. Count the seats left.", shows: "Frog aboard · 0 free" }, { label: "Try `state(2)` to start one tap from the end.", source: "state(2)" }]}>
-```tsrx title="station.tsrx"
+```tsui title="station.tsui"
 import { state } from '@markless/core';
 import { riders } from './riders.ts';
 import './style.css';

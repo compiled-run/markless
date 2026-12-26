@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
 import { aborted, loads, resetLoads, settleAll, waitingFor } from './api.ts';
-import NestedRowsPage from './nested-rows-page.tsrx';
-import OwnedRowsPage from './owned-rows-page.tsrx';
-import PlainRowsPage from './plain-rows-page.tsrx';
+import NestedRowsPage from './nested-rows-page.tsui';
+import OwnedRowsPage from './owned-rows-page.tsui';
+import PlainRowsPage from './plain-rows-page.tsui';
 
 // A component in a @for row runs only while its row stands: a removed row's values stop, and a returning key starts fresh.
 beforeEach(resetLoads);
@@ -49,6 +49,8 @@ for (const mode of ['CSR', 'SSR'] as const) {
 		await settle('row1', 1);
 		click('[data-back]');
 		await expect.poll(() => panel('row2')).toBe('Loading');
+		// The aborted load still counts as waiting, so the second one is the row's own.
+		await expect.poll(() => waitingFor('row2', 1)).toBe(2);
 		await settle('row2', 1);
 		await expect.poll(() => panel('row2')).toBe('row2 1');
 		await passes();

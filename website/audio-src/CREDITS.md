@@ -543,7 +543,7 @@ Each recording's own Freesound page says Creative Commons 0. Freesound serves a 
 | `freesound/866808/866808.mp3` | Test-Open Lid 4 | https://freesound.org/people/CAT-FOX_ALEX/sounds/866808/ | CAT-FOX_ALEX | CC0 1.0 | 2026-11-24 | gift-lid c |
 | `freesound/173079/173079.mp3` | bold-pen-stroke.wav | https://freesound.org/people/deameon1427/sounds/173079/ | deameon1427 | CC0 1.0 | 2026-11-25 | lists-lineup-arrow c, home-intro-tick a, home-intro-strike a |
 | `freesound/428338/428338.mp3` | Underlining Stroke on Paper | https://freesound.org/people/zembacraftworks/sounds/428338/ | zembacraftworks | CC0 1.0 | 2026-11-25 | lists-lineup-arrow a, home-intro-tick a, home-intro-tick b, site-menu-concepts-strike a |
-| `freesound/632477/632477.mp3` | Pencil writing on paper (4 strokes) | https://freesound.org/people/ani_music/sounds/632477/ | ani_music | CC0 1.0 | 2026-11-25 | lists-lineup-arrow b, concepts-state-anatomy-strike a, start-reading-tsrx-printout-mark b, tooling-testing-runner-pass a, home-popup-tie a |
+| `freesound/632477/632477.mp3` | Pencil writing on paper (4 strokes) | https://freesound.org/people/ani_music/sounds/632477/ | ani_music | CC0 1.0 | 2026-11-25 | lists-lineup-arrow b, concepts-state-anatomy-strike a, start-reading-tsui-printout-mark b, tooling-testing-runner-pass a, home-popup-tie a |
 | `freesound/536757/536757.mp3` | GaspM.ogg | https://freesound.org/people/egomassive/sounds/536757/ | egomassive | CC0 1.0 | 2026-11-25 | lists-lineup-gasp a |
 | `freesound/344415/344415.mp3` | Male Gasp 4.wav | https://freesound.org/people/jawbutch/sounds/344415/ | jawbutch | CC0 1.0 | 2026-11-25 | lists-lineup-gasp b |
 | `freesound/427430/427430.mp3` | andyGasp.wav | https://freesound.org/people/ecbhappyinc/sounds/427430/ | ecbhappyinc | CC0 1.0 | 2026-11-25 | lists-lineup-gasp c |
@@ -573,7 +573,7 @@ Each recording's own Freesound page says Creative Commons 0. Freesound serves a 
 | `freesound/446634/446634.mp3` | ThumbTack | https://freesound.org/people/Nicolas4677/sounds/446634/ | Nicolas4677 | CC0 1.0 | 2026-11-25 | concepts-async-planes-pin a, router-pages-district-pin a, payload2-secret-sweets-pin a, diagnostics-warn-lair-lift a, diagnostics-warn-lair-pin a, api-form-r6-6-pin a |
 | `freesound/536476/536476.mp3` | Sleeping Dragon.wav | https://freesound.org/people/BaDoink/sounds/536476/ | BaDoink | CC0 1.0 | 2026-11-25 | concepts-async-corridor-dragon a |
 | `freesound/565086/565086.mp3` | Sash Window Open and Close | https://freesound.org/people/jamesdrake89/sounds/565086/ | jamesdrake89 | CC0 1.0 | 2026-11-25 | concepts-async-planes-sash a, concepts-async-planes-pin a |
-| `freesound/607911/607911.mp3` | Wooden Door Open and Close | https://freesound.org/people/IENBA/sounds/607911/ | IENBA | CC0 1.0 | 2026-11-25 | concepts-async-corridor-door a, start-reading-tsrx-doorway-arrive a, start-reading-tsrx-doorway-grandalf a |
+| `freesound/607911/607911.mp3` | Wooden Door Open and Close | https://freesound.org/people/IENBA/sounds/607911/ | IENBA | CC0 1.0 | 2026-11-25 | concepts-async-corridor-door a, start-reading-tsui-doorway-arrive a, start-reading-tsui-doorway-grandalf a |
 | `freesound/770083/770083.mp3` | Footsteps Knight team - Walk & run, castle hall | https://freesound.org/people/Vrymaa/sounds/770083/ | Vrymaa | CC0 1.0 | 2026-11-25 | concepts-async-corridor-steps a |
 | `freesound/825859/825859.mp3` | Hourglass - Sand flow light | https://freesound.org/people/Vrymaa/sounds/825859/ | Vrymaa | CC0 1.0 | 2026-11-25 | concepts-async-corridor-hourglass b |
 | `freesound/467299/467299.mp3` | Elevator Ding.wav | https://freesound.org/people/XfiXy8/sounds/467299/ | XfiXy8 | CC0 1.0 | 2026-11-25 | concepts-events-lift-arrive a |
@@ -620,7 +620,7 @@ Each recording's own Freesound page says Creative Commons 0. Freesound serves a 
 | `freesound/261267/261267.mp3` | Soccer Kick.wav | https://freesound.org/people/musita182/sounds/261267/ | musita182 | CC0 1.0 | 2026-11-25 | concepts-state-keeper-kick a |
 | `freesound/164536/164536.mp3` | Glove Catch 12 FF003.aif | https://freesound.org/people/martinimeniscus/sounds/164536/ | martinimeniscus | CC0 1.0 | 2026-11-25 | concepts-state-keeper-catch a |
 | `freesound/514989/514989.mp3` | BallCatch.wav | https://freesound.org/people/ToastHatter/sounds/514989/ | ToastHatter | CC0 1.0 | 2026-11-25 | concepts-state-keeper-catch a |
-| `freesound/683424/683424.mp3` | Pencil_Draw_Line_1.wav | https://freesound.org/people/SholeColtis/sounds/683424/ | SholeColtis | CC0 1.0 | 2026-11-25 | concepts-state-anatomy-strike a, start-reading-tsrx-printout-mark a, home-popup-tie a |
+| `freesound/683424/683424.mp3` | Pencil_Draw_Line_1.wav | https://freesound.org/people/SholeColtis/sounds/683424/ | SholeColtis | CC0 1.0 | 2026-11-25 | concepts-state-anatomy-strike a, start-reading-tsui-printout-mark a, home-popup-tie a |
 | `freesound/82027/82027.mp3` | Body Fall Over.wav | https://freesound.org/people/raubana/sounds/82027/ | raubana | CC0 1.0 | 2026-11-25 | concepts-conditionals-battle-faint a, router-api-routes-janken-kneel a |
 | `freesound/136542/136542.mp3` | ELECTRIC_ZAP_001.wav | https://freesound.org/people/JoelAudio/sounds/136542/ | JoelAudio | CC0 1.0 | 2026-11-25 | concepts-conditionals-boss-bolt a, router-data-cleaver-storm a |
 | `freesound/171246/171246.mp3` | MetalClank2 | https://freesound.org/people/Oddworld/sounds/171246/ | Oddworld | CC0 1.0 | 2026-11-25 | concepts-computed-catscale-takeoff a |
@@ -644,14 +644,14 @@ Each recording's own Freesound page says Creative Commons 0. Freesound serves a 
 | `freesound/435711/435711.mp3` | orecart_move_1.wav | https://freesound.org/people/Amusquiz99/sounds/435711/ | Amusquiz99 | CC0 1.0 | 2026-11-25 | concepts-conditionals-mine-cart a |
 | `freesound/442872/442872.mp3` | Fire Magic | https://freesound.org/people/qubodup/sounds/442872/ | qubodup | CC0 1.0 | 2026-11-25 | concepts-conditionals-battle-fireball a |
 | `freesound/446624/446624.mp3` | explosion2.wav | https://freesound.org/people/IdkMrGarcia/sounds/446624/ | IdkMrGarcia | CC0 1.0 | 2026-11-25 | concepts-conditionals-boss-boom b |
-| `freesound/464302/464302.mp3` | PaperSlide.wav | https://freesound.org/people/eyesonlegs/sounds/464302/ | eyesonlegs | CC0 1.0 | 2026-11-25 | start-reading-tsrx-stencil-sheet b, home-popup-slide a, site-menu-migrate-page a, start-new-app-create-peek a, diagnostics-warn-lair-lift a |
-| `freesound/495453/495453.mp3` | Magic Spell 05.wav | https://freesound.org/people/LilMati/sounds/495453/ | LilMati | CC0 1.0 | 2026-11-25 | concepts-conditionals-boss-magic a, start-reading-tsrx-rsvp-sparkle b |
+| `freesound/464302/464302.mp3` | PaperSlide.wav | https://freesound.org/people/eyesonlegs/sounds/464302/ | eyesonlegs | CC0 1.0 | 2026-11-25 | start-reading-tsui-stencil-sheet b, home-popup-slide a, site-menu-migrate-page a, start-new-app-create-peek a, diagnostics-warn-lair-lift a |
+| `freesound/495453/495453.mp3` | Magic Spell 05.wav | https://freesound.org/people/LilMati/sounds/495453/ | LilMati | CC0 1.0 | 2026-11-25 | concepts-conditionals-boss-magic a, start-reading-tsui-rsvp-sparkle b |
 | `freesound/506665/506665.mp3` | Wood Creak Single V10 | https://freesound.org/people/Rudmer_Rotteveel/sounds/506665/ | Rudmer_Rotteveel | CC0 1.0 | 2026-11-25 | concepts-computed-level-creak a, router-pages-files3-map-bridge a |
 | `freesound/521552/521552.mp3` | Arrow Impact | https://freesound.org/people/omerbhatti34/sounds/521552/ | omerbhatti34 | CC0 1.0 | 2026-11-25 | concepts-conditionals-boss-arrow a |
 | `freesound/531031/531031.mp3` | bell8.wav | https://freesound.org/people/creeeeak/sounds/531031/ | creeeeak | CC0 1.0 | 2026-11-25 | concepts-computed-striker-bell a |
 | `freesound/572645/572645.mp3` | Wood Floor Creak | https://freesound.org/people/sthran/sounds/572645/ | sthran | CC0 1.0 | 2026-11-25 | concepts-computed-level-creak b |
 | `freesound/615761/615761.mp3` | whip and crack sound | https://freesound.org/people/JayRom01/sounds/615761/ | JayRom01 | CC0 1.0 | 2026-11-25 | concepts-conditionals-battle-thorns a |
-| `freesound/648387/648387.mp3` | SlidePaperOnPaper.mp3 | https://freesound.org/people/Korczu/sounds/648387/ | Korczu | CC0 1.0 | 2026-11-25 | start-reading-tsrx-stencil-sheet a, pages-files-r6-4-slide a, pages-slice-4-give a |
+| `freesound/648387/648387.mp3` | SlidePaperOnPaper.mp3 | https://freesound.org/people/Korczu/sounds/648387/ | Korczu | CC0 1.0 | 2026-11-25 | start-reading-tsui-stencil-sheet a, pages-files-r6-4-slide a, pages-slice-4-give a |
 | `freesound/696746/696746.mp3` | lever.wav | https://freesound.org/people/Krokulator/sounds/696746/ | Krokulator | CC0 1.0 | 2026-11-25 | concepts-conditionals-mine-lever b |
 | `freesound/714257/714257.mp3` | Puff of Smoke | https://freesound.org/people/qubodup/sounds/714257/ | qubodup | CC0 1.0 | 2026-11-25 | concepts-conditionals-boss-magic a, concepts-conditionals-boss-magic c |
 | `freesound/723568/723568.mp3` | wood drop | https://freesound.org/people/CosmoX45/sounds/723568/ | CosmoX45 | CC0 1.0 | 2026-11-25 | concepts-computed-level-knock a |
@@ -679,7 +679,7 @@ Each recording's own Freesound page says Creative Commons 0. Freesound serves a 
 | `freesound/632483/632483.mp3` | Inserting a key into a steel padlock (Take A) | https://freesound.org/people/ani_music/sounds/632483/ | ani_music | CC0 1.0 | 2026-11-25 | router-links-key-turn b, router-links-key-balk b |
 | `freesound/787499/787499.mp3` | Key in a lock | https://freesound.org/people/RealSquink/sounds/787499/ | RealSquink | CC0 1.0 | 2026-11-25 | router-links-key-turn b |
 | `freesound/202099/202099.mp3` | Jiggle Key.wav | https://freesound.org/people/spookymodem/sounds/202099/ | spookymodem | CC0 1.0 | 2026-11-25 | router-links-key-balk a |
-| `freesound/547024/547024.mp3` | Door_handle_opening_creak.wav | https://freesound.org/people/bouncyballblue/sounds/547024/ | bouncyballblue | CC0 1.0 | 2026-11-25 | router-links-door-open b, start-reading-tsrx-doorway-arrive b |
+| `freesound/547024/547024.mp3` | Door_handle_opening_creak.wav | https://freesound.org/people/bouncyballblue/sounds/547024/ | bouncyballblue | CC0 1.0 | 2026-11-25 | router-links-door-open b, start-reading-tsui-doorway-arrive b |
 | `freesound/461809/461809.mp3` | 1_Highlighter.wav | https://freesound.org/people/15GPanskaZacekSamuel/sounds/461809/ | 15GPanskaZacekSamuel | CC0 1.0 | 2026-11-25 | start-migrate-report-live a, home-intro-wash a, home-popup-wash a |
 | `freesound/577935/577935.mp3` | Writing Checkmarks with Different Tools | https://freesound.org/people/AO-SoundPawz/sounds/577935/ | AO-SoundPawz | CC0 1.0 | 2026-11-25 | start-migrate-report-tick a, start-try-tick a, build-elements-todo-tick a, api-form-r6-2-tick a |
 | `freesound/755450/755450.mp3` | Marker pen scratchy zipping writing sounds on textured paper sheet set | https://freesound.org/people/rmacalandag/sounds/755450/ | rmacalandag | CC0 1.0 | 2026-11-25 | start-migrate-report-cross a |
@@ -695,10 +695,10 @@ Each recording's own Freesound page says Creative Commons 0. Freesound serves a 
 | `freesound/676730/676730.mp3` | Wooden Impacts.aiff | https://freesound.org/people/obbus/sounds/676730/ | obbus | CC0 1.0 | 2026-11-25 | concepts-computed-level-creak c, concepts-computed-level-creak f, concepts-computed-level-knock c |
 | `freesound/482636/482636.mp3` | Wood Scrape 1_3 | https://freesound.org/people/Joao_Janz/sounds/482636/ | Joao_Janz | CC0 1.0 | 2026-11-25 | concepts-computed-level-creak d, idea2-tower-pull a, pages-catchall-r6-6-lift a |
 | `freesound/857862/857862.mp3` | wood plank impact ground hits forest bouncing | https://freesound.org/people/unfa/sounds/857862/ | unfa | CC0 1.0 | 2026-11-25 | concepts-computed-level-creak d, concepts-computed-level-knock c |
-| `freesound/481106/481106.mp3` | R28-55-Thumps on Large Hollow Wooden Surface.wav | https://freesound.org/people/craigsmith/sounds/481106/ | craigsmith | CC0 1.0 | 2026-11-25 | concepts-computed-level-creak e, start-reading-tsrx-doorway-grandalf a |
+| `freesound/481106/481106.mp3` | R28-55-Thumps on Large Hollow Wooden Surface.wav | https://freesound.org/people/craigsmith/sounds/481106/ | craigsmith | CC0 1.0 | 2026-11-25 | concepts-computed-level-creak e, start-reading-tsui-doorway-grandalf a |
 | `freesound/797803/797803.mp3` | beads in glass bottle | https://freesound.org/people/blueshrimp1235/sounds/797803/ | blueshrimp1235 | CC0 1.0 | 2026-11-25 | snow-globe-shake e, snow-globe-shake h |
 | `freesound/502525/502525.mp3` | Small rattling sounds - Christmas ornaments | https://freesound.org/people/RavenWolfProds/sounds/502525/ | RavenWolfProds | CC0 1.0 | 2026-11-25 | snow-globe-shake f |
-| `freesound/874643/874643.mp3` | Chime Ball Pendant Sparkle Shakes Long 02 | https://freesound.org/people/loganzsound/sounds/874643/ | loganzsound | CC0 1.0 | 2026-11-25 | snow-globe-shake g, snow-globe-shake h, start-reading-tsrx-rsvp-sparkle a |
+| `freesound/874643/874643.mp3` | Chime Ball Pendant Sparkle Shakes Long 02 | https://freesound.org/people/loganzsound/sounds/874643/ | loganzsound | CC0 1.0 | 2026-11-25 | snow-globe-shake g, snow-globe-shake h, start-reading-tsui-rsvp-sparkle a |
 | `freesound/806465/806465.mp3` | Woodlands Europe Spring Birdsong | https://freesound.org/people/rosshutton/sounds/806465/ | rosshutton | CC0 1.0 | 2026-11-25 | concepts-state-player-bed a, concepts-state-player-bed d |
 | `freesound/567730/567730.mp3` | 200620 Brook, Stream, flowing water, close, gentle, Mineral Springs Rd, Hamilton, 3pm.flac | https://freesound.org/people/TRP/sounds/567730/ | TRP | CC0 1.0 | 2026-11-25 | concepts-state-player-bed b |
 | `freesound/434822/434822.mp3` | Vinyl Crackle (Real).mp3 | https://freesound.org/people/beautifuldaymonster1968/sounds/434822/ | beautifuldaymonster1968 | CC0 1.0 | 2026-11-25 | concepts-state-player-bed c, concepts-state-player-bed d, concepts-state-player-scrub a, build-elements-mixer-vinyl a |
@@ -1659,3 +1659,206 @@ The site's audio tools generate the arcade tones in `home-flight-point` and `hom
 | [Wing Flap 2.wav](https://freesound.org/people/_stubb/sounds/389633/) | _stubb | home-flight-flap a, b and home-flight-lost a |
 | [Light Wing Flap](https://freesound.org/people/TurboFool/sounds/561009/) | TurboFool | home-flight-flap c, d |
 | [Wren song close](https://freesound.org/people/Sacha.Julien/sounds/734533/) | Sacha.Julien | home-flight-chirp a |
+
+### Freesound, added for the Reading a .tsui file dance mat (2026-12-25)
+
+The dance mat's other drums (581461, 581469, 581471, 581473) and Steady hand's recordings (724414, 35032, 442772, Kenney's light metal impacts) are already listed above.
+
+| File | Title | Page | Author | Licence | Fetched | Used in |
+| --- | --- | --- | --- | --- | --- | --- |
+| `freesound/581472/581472.mp3` | Fractanimal_Acoustic_Drum_Kit_Cymbal_Ride_Crash.wav | https://freesound.org/people/johnnydekk/sounds/581472/ | johnnydekk | CC0 1.0 | 2026-12-25 | reading-tsui-steps-6-crash a |
+
+Reused for the squeeze toy and the marble run on Reading a .tsui file (2026-12-25), nothing new fetched, recordings listed above: LamaMakesMusic's `freesound/403507` (reading-tsui-value-3-squeeze a, reading-tsui-value-3-refill a), KaleidacousticsAudio's `freesound/628994` (reading-tsui-steps-3-land a, -knock a) and `freesound/629001` (-roll a, -roll b), Dvideoguy's `freesound/207781` (-pour a), BenDrain's `freesound/487810` (-brush a), Artistic_Dragonborn's `freesound/831458` (-hat a), Anthousai's `freesound/448334` (-bowl a), Joao_Janz's `freesound/482636` (-pin a), Kenney light wood impacts (-pin-home a).
+
+## Freesound, added for the amp and the airport scanner on Reading a .tsui file
+
+| File | Title | Source | Author | Licence | Fetched | Used |
+| --- | --- | --- | --- | --- | --- | --- |
+| `freesound/49281/49281.mp3` | g-sharp-powerchord.WAV | https://freesound.org/people/stomachache/sounds/49281/ | stomachache | CC0 1.0 | 2026-12-25 | reading-tsui-value-4-chord a |
+| `freesound/454082/454082.mp3` | metal rollers conveyor belt with no belt to bring boxes to store basement normal and slow prickly gritty movement.flac | https://freesound.org/people/kyles/sounds/454082/ | kyles | CC0 1.0 | 2026-12-25 | reading-tsui-steps-4-belt a |
+
+Reused for the amp, nothing new fetched: squidge316's `freesound/404922` (reading-tsui-value-4-cup a).
+
+## Freesound, added for the foil pack and the mask on Reading a .tsui file
+
+| File | Title | Source | Author | Licence | Fetched | Used |
+| --- | --- | --- | --- | --- | --- | --- |
+| `freesound/835829/835829.mp3` | ripping-off-aluminium-foil | https://freesound.org/people/BogumilaMerc/sounds/835829/ | BogumilaMerc | CC0 1.0 | 2026-12-25 | reading-tsui-value-1-rip a |
+| `freesound/431219/431219.mp3` | sound aluminum foil unroll tear wrap put down - homemade.wav | https://freesound.org/people/buzzatsea/sounds/431219/ | buzzatsea | CC0 1.0 | 2026-12-25 | reading-tsui-value-1-land a |
+| `freesound/731645/731645.mp3` | Rubber Stretch sound effect | https://freesound.org/people/Megashot12/sounds/731645/ | Megashot12 | CC0 1.0 | 2026-12-25 | reading-tsui-steps-1-stretch a |
+| `freesound/755343/755343.mp3` | putting on latex glove manipulated | https://freesound.org/people/wgwgsa/sounds/755343/ | wgwgsa | CC0 1.0 | 2026-12-25 | reading-tsui-steps-1-slap a |
+
+Reused, nothing new fetched: Qvantor's `freesound/882279` (reading-tsui-steps-1-snap a) and Kenney's `impactWood_heavy_000` to `002` (reading-tsui-steps-1-sit a).
+
+### Freesound, added for the Reading a .tsui file capybara and fruit robot (2026-12-25)
+
+| File | Title | Page | Author | Licence | Fetched | Used in |
+| --- | --- | --- | --- | --- | --- | --- |
+| `freesound/450806/450806.mp3` | eyeglasses remove take off or put on plastic various all you ever need.wav | https://freesound.org/people/kyles/sounds/450806/ | kyles | CC0 1.0 | 2026-12-25 | reading-tsui-value-2-lift a, reading-tsui-value-2-on a, reading-tsui-value-2-peg a |
+| `freesound/679118/679118.mp3` | glasses on.wav | https://freesound.org/people/JHazen/sounds/679118/ | JHazen | CC0 1.0 | 2026-12-25 | reading-tsui-value-2-on a |
+| `freesound/398757/398757.mp3` | apple - bite & chew.wav | https://freesound.org/people/Anthousai/sounds/398757/ | Anthousai | CC0 1.0 | 2026-12-25 | reading-tsui-steps-2-chew a |
+| `freesound/655357/655357.mp3` | Someone biting into an apple and then chewing it OWI.wav | https://freesound.org/people/jadevelloza/sounds/655357/ | jadevelloza | CC0 1.0 | 2026-12-25 | reading-tsui-steps-2-chew a |
+| `freesound/531755/531755.mp3` | Gulp - Hard Swallow | https://freesound.org/people/magnuswaker/sounds/531755/ | magnuswaker | CC0 1.0 | 2026-12-25 | reading-tsui-steps-2-gulp a |
+| `freesound/829847/829847.mp3` | Swallow Gulp Sound | https://freesound.org/people/haus.the.child/sounds/829847/ | haus.the.child | CC0 1.0 | 2026-12-25 | reading-tsui-steps-2-gulp a |
+| `freesound/415657/415657.mp3` | gulp.wav | https://freesound.org/people/relachi/sounds/415657/ | relachi | CC0 1.0 | 2026-12-25 | reading-tsui-steps-2-gulp a |
+| `freesound/546605/546605.mp3` | Label Printer - Printing a Label | https://freesound.org/people/Philip_Berger/sounds/546605/ | Philip_Berger | CC0 1.0 | 2026-12-25 | reading-tsui-steps-2-spell a |
+
+Reused, listed above: gpag1's `freesound/520514` (reading-tsui-steps-2-hand a), Kenney's light wood impacts (reading-tsui-value-2-peg a, reading-tsui-steps-2-land a) and medium soft impacts (reading-tsui-steps-2-land a).
+
+| File | Title | Page | Author | Licence | Fetched | Used in |
+| --- | --- | --- | --- | --- | --- | --- |
+| `freesound/329557/329557.mp3` | FXLM cups dishes kitchen close rattling shaking tinkling earthquake vari M.wav | https://freesound.org/people/LudwigMueller/sounds/329557/ | LudwigMueller | CC0 1.0 | 2026-12-25 | reading-tsui-value-5-yank a |
+| `freesound/181918/181918.mp3` | Jelly Wobbling on Plate 2.wav | https://freesound.org/people/lolamadeus/sounds/181918/ | lolamadeus | CC0 1.0 | 2026-12-25 | reading-tsui-value-5-set a |
+| `freesound/543575/543575.mp3` | puttingdownaglass.wav | https://freesound.org/people/BiancaDrey/sounds/543575/ | BiancaDrey | CC0 1.0 | 2026-12-25 | reading-tsui-value-5-set a |
+| `freesound/389642/389642.mp3` | Human_Male_Crazy Mumbles_1.wav | https://freesound.org/people/SilentStrikeZ/sounds/389642/ | SilentStrikeZ | CC0 1.0 | 2026-12-25 | reading-tsui-steps-5-hmm a, reading-tsui-steps-5-mutter a, reading-tsui-steps-5-grunt a |
+
+Reused for the tablecloth and the talking hat, each listed above: zembacraftworks's `freesound/428336` and `freesound/428337` (reading-tsui-value-5-yank a), renrenrenrenren's `freesound/722675` (reading-tsui-value-5-slide a), Nox_Sound's `freesound/495390` (reading-tsui-value-5-slip a, -lay a), Anthousai's `freesound/447699`, nebulasnails's `freesound/495117` and `freesound/495118`, anna_bliss's `freesound/810043` (reading-tsui-value-5-crash a), and Kenney's light wood, light plate, soft and carpet recordings (reading-tsui-value-5-crash a, -set a, reading-tsui-steps-5-land a, -feet a, -stool a).
+
+Reused for the capybara's crank on Reading a .tsui file (2026-12-25), nothing new fetched, recordings listed above: monotraum's `freesound/376195` (reading-tsui-cool-3-tick a), JHazen's `freesound/679118` and kyles's `freesound/450806` (reading-tsui-cool-3-on a).
+
+Reused for the capybara's cool meter on Reading a .tsui file (2026-12-25), nothing new fetched, recordings listed above: Sauli's `freesound/642748` (reading-tsui-cool-1-wind a) and lmbubec's `freesound/119794` (reading-tsui-cool-1-quiver a).
+
+Reused for the knife switch, each listed above, nothing new fetched: `freesound/131599` and `freesound/512471` (reading-tsui-cool-5-slam a), `freesound/723999` (reading-tsui-cool-5-arm a), `freesound/552026` (reading-tsui-cool-5-strain a).
+
+For the garden thermometer on Reading a .tsui file:
+
+| File | Title | Page | Author | Licence | Fetched | Used |
+| --- | --- | --- | --- | --- | --- | --- |
+| `freesound/323002/323002.mp3` | Glass bowl slides across countertop.wav | https://freesound.org/people/asagatov/sounds/323002/ | asagatov | CC0 1.0 | 2026-12-25 | reading-tsui-cool-4-slide a |
+| `freesound/342546/342546.mp3` | Ice cracking | https://freesound.org/people/timbreknight/sounds/342546/ | timbreknight | CC0 1.0 | 2026-12-25 | reading-tsui-cool-4-ice a |
+
+For the capybara's tyre pump on Reading a .tsui file (landing glasses reuse reading-tsui-value-2-on, listed above):
+
+| File | Title | Page | Author | Licence | Fetched | Used |
+| --- | --- | --- | --- | --- | --- | --- |
+| `freesound/361771/361771.mp3` | Hand Pump | https://freesound.org/people/Jofae/sounds/361771/ | Jofae | CC0 1.0 | 2026-12-25 | reading-tsui-cool-2-stroke a |
+| `freesound/326756/326756.mp3` | balloon deflate | https://freesound.org/people/hareball101/sounds/326756/ | hareball101 | CC0 1.0 | 2026-12-25 | reading-tsui-cool-2-raspberry a |
+| `freesound/765811/765811.mp3` | Balloon Deflate | https://freesound.org/people/Ow.ethan.james/sounds/765811/ | Ow.ethan.james | CC0 1.0 | 2026-12-25 | reading-tsui-cool-2-raspberry a |
+## Freesound, added for the talking hat whose tip you tug
+Every cut but the creak goes through one hall echo, made by `recipes/reading-tsui-hat-1-hall.sh`.
+| `freesound/170776/170776.mp3` | hmmm question.wav | https://freesound.org/people/esperar/sounds/170776/ | esperar | CC0 1.0 | 2026-12-25 | reading-tsui-hat-1-hmm a, reading-tsui-hat-1-what a |
+| `freesound/170779/170779.mp3` | OneHmm-question.wav | https://freesound.org/people/esperar/sounds/170779/ | esperar | CC0 1.0 | 2026-12-25 | reading-tsui-hat-1-hmm a |
+| `freesound/867879/867879.mp3` | Hmm RTS Select Male NPC | https://freesound.org/people/VSE00/sounds/867879/ | VSE00 | CC0 1.0 | 2026-12-25 | reading-tsui-hat-1-hmm a |
+| `freesound/818157/818157.mp3` | Sadiquecat MKE600 - Hesitant - Hmm suspicious | https://freesound.org/people/Sadiquecat/sounds/818157/ | Sadiquecat | CC0 1.0 | 2026-12-25 | reading-tsui-hat-1-what a |
+| `freesound/565866/565866.mp3` | Clearing throat.wav | https://freesound.org/people/tgerginov/sounds/565866/ | tgerginov | CC0 1.0 | 2026-12-25 | reading-tsui-hat-1-mutter a, reading-tsui-hat-1-what a, reading-tsui-hat-1-poke a |
+| `freesound/569568/569568.mp3` | Sigh - man - voice - breath in nose - breath out mouth.wav | https://freesound.org/people/ValentinPetiteau/sounds/569568/ | ValentinPetiteau | CC0 1.0 | 2026-12-25 | reading-tsui-hat-1-sigh a |
+| `freesound/859347/859347.mp3` | Yelling Eyoh in Empty Parking Garage | https://freesound.org/people/qubodup/sounds/859347/ | qubodup | CC0 1.0 | 2026-12-25 | reading-tsui-hat-1-shout a |
+| `freesound/557375/557375.mp3` | Voice_Man_hey_calling_far_away_shout.wav | https://freesound.org/people/ValentinPetiteau/sounds/557375/ | ValentinPetiteau | CC0 1.0 | 2026-12-25 | reading-tsui-hat-1-shout a |
+| `freesound/559003/559003.mp3` | Slow Leather Stretch | https://freesound.org/people/OldCouches/sounds/559003/ | OldCouches | CC0 1.0 | 2026-12-25 | reading-tsui-hat-1-creak a |
+| `freesound/536187/536187.mp3` | Leather Creak / Stretching | https://freesound.org/people/IENBA/sounds/536187/ | IENBA | CC0 1.0 | 2026-12-25 | reading-tsui-hat-1-creak a |
+Reused, listed above: SilentStrikeZ's `freesound/389642` (mutter a, poke a), CHallSmith's `freesound/870655` and jahjahjahjah's `freesound/805297` (goose a), Stevedrums's `freesound/393402` (raccoon a), noah0189's `freesound/264499` (moth a), OwlStorm's `freesound/151219` (clap a), magnuswaker's `freesound/531755`, haus.the.child's `freesound/829847` and relachi's `freesound/415657` (gulp a), zembacraftworks's `freesound/428336` and `freesound/428337` (snap a), j1987's `freesound/237047` (land a), and Kenney's soft impacts (land a) and wooden footsteps (feet a); each event is `reading-tsui-hat-1-` and that name.
+### Freesound, added for the talking hat, take 3, the puppet (2026-12-25)
+| `freesound/536967/536967.mp3` | Indistinct deep male mumble | https://freesound.org/people/dynamique/sounds/536967/ | dynamique | CC0 1.0 | 2026-12-25 | reading-tsui-hat-3-hmm a, reading-tsui-hat-3-mutter a, reading-tsui-hat-3-grunt a |
+| `freesound/843333/843333.mp3` | Man Roar in anger or pain | https://freesound.org/people/SPAudiobooks/sounds/843333/ | SPAudiobooks | CC0 1.0 | 2026-12-25 | reading-tsui-hat-3-shout a |
+| `freesound/530127/530127.mp3` | A Hundred Year Old Man's Cough.wav | https://freesound.org/people/FullMetalJedi/sounds/530127/ | FullMetalJedi | CC0 1.0 | 2026-12-25 | reading-tsui-hat-3-cough a |
+| `freesound/693457/693457.mp3` | moth1.wav | https://freesound.org/people/HYPERBLOODHELL/sounds/693457/ | HYPERBLOODHELL | CC0 1.0 | 2026-12-25 | reading-tsui-hat-3-wings a, reading-tsui-hat-3-moth a |
+| `freesound/637445/637445.mp3` | racoon gecker.wav | https://freesound.org/people/h_sylvan/sounds/637445/ | h_sylvan | CC0 1.0 | 2026-12-25 | reading-tsui-hat-3-raccoon a |
+| `freesound/740196/740196.mp3` | Goose Honks - Multiple | https://freesound.org/people/el_boss/sounds/740196/ | el_boss | CC0 1.0 | 2026-12-25 | reading-tsui-hat-3-goose a |
+| `freesound/863035/863035.mp3` | Small Audience Cheer | https://freesound.org/people/Robo9418/sounds/863035/ | Robo9418 | CC0 1.0 | 2026-12-25 | reading-tsui-hat-3-goose a |
+| `freesound/353923/353923.mp3` | yay.wav | https://freesound.org/people/dr_skitz/sounds/353923/ | dr_skitz | CC0 1.0 | 2026-12-25 | reading-tsui-hat-3-raccoon a |
+| `freesound/274510/274510.mp3` | 3 Men Cheering | https://freesound.org/people/jbeetle/sounds/274510/ | jbeetle | CC0 1.0 | 2026-12-25 | reading-tsui-hat-3-raccoon a |
+| `freesound/536187/536187.mp3` | Leather Creak / Stretching | https://freesound.org/people/IENBA/sounds/536187/ | IENBA | CC0 1.0 | 2026-12-25 | reading-tsui-hat-3-creak a |
+Reused, each listed above: `freesound/531755`, `829847` and `415657` (reading-tsui-hat-3-gulp a), `freesound/393402` (reading-tsui-hat-3-raccoon a), `freesound/151219` (reading-tsui-hat-3-sloth a), `freesound/870651` (reading-tsui-hat-3-moth a), Kenney's `impactSoft_medium_000`, `002`, `004` (reading-tsui-hat-3-slap a) and `footstep_wood_000` to `002` (reading-tsui-hat-3-steps a). Every cut went through one light stone-hall echo made with ffmpeg by `raw/hat-3-hall/hall.sh`.
+### Freesound, added for the hat you hold down on Reading a .tsui file (2026-12-25)
+Every recording for `/_reading-tsui-hat-5` first goes through one hall echo, `scripts/audio/reading-tsui-hat-5-hall.sh`.
+| `freesound/528895/528895.mp3` | ManYell.wav | https://freesound.org/people/1368aa/sounds/528895/ | 1368aa | CC0 1.0 | 2026-12-25 | reading-tsui-hat-5-shout a |
+| `freesound/527737/527737.mp3` | Angry frustrated and disappointed - Male - Various Sounds.wav | https://freesound.org/people/khenshom/sounds/527737/ | khenshom | CC0 1.0 | 2026-12-25 | reading-tsui-hat-5-blurt a |
+| `freesound/464676/464676.mp3` | MaleDeepGrunt_full.wav | https://freesound.org/people/BranndyBottle/sounds/464676/ | BranndyBottle | CC0 1.0 | 2026-12-25 | reading-tsui-hat-5-strain a |
+| `freesound/464678/464678.mp3` | MaleDeepGrunt2.wav | https://freesound.org/people/BranndyBottle/sounds/464678/ | BranndyBottle | CC0 1.0 | 2026-12-25 | reading-tsui-hat-5-strain a |
+| `freesound/464681/464681.mp3` | MaleGrunt1.wav | https://freesound.org/people/BranndyBottle/sounds/464681/ | BranndyBottle | CC0 1.0 | 2026-12-25 | reading-tsui-hat-5-strain a |
+| `freesound/210431/210431.mp3` | Hem & Throat-Clearing | https://freesound.org/people/qubodup/sounds/210431/ | qubodup | CC0 1.0 | 2026-12-25 | reading-tsui-hat-5-hem a |
+| `freesound/57204/57204.mp3` | Men Shouting Hey.wav | https://freesound.org/people/Jace/sounds/57204/ | Jace | CC0 1.0 | 2026-12-25 | reading-tsui-hat-5-goose a |
+| `freesound/740196/740196.mp3` | Goose Honks - Multiple | https://freesound.org/people/el_boss/sounds/740196/ | el_boss | CC0 1.0 | 2026-12-25 | reading-tsui-hat-5-goose a |
+| `freesound/868092/868092.mp3` | Finger Snap x9 | https://freesound.org/people/KINIT%C3%98.dev/sounds/868092/ | KINITØ.dev | CC0 1.0 | 2026-12-25 | reading-tsui-hat-5-moth a |
+| `freesound/536187/536187.mp3` | Leather Creak / Stretching | https://freesound.org/people/IENBA/sounds/536187/ | IENBA | CC0 1.0 | 2026-12-25 | reading-tsui-hat-5-creak a |
+| `freesound/584396/584396.mp3` | belt leather creaking | https://freesound.org/people/breadparticles/sounds/584396/ | breadparticles | CC0 1.0 | 2026-12-25 | reading-tsui-hat-5-creak a, reading-tsui-hat-5-land a |
+| `freesound/338213/338213.mp3` | leather creaking 2.wav | https://freesound.org/people/unreadpages/sounds/338213/ | unreadpages | CC0 1.0 | 2026-12-25 | reading-tsui-hat-5-stretch a |
+Reused, listed above: SilentStrikeZ's `freesound/389642` (reading-tsui-hat-5-clue a, -habit a), Stevedrums's `freesound/393402` (-raccoon a), florian_reinke's `freesound/63530` and OwlStorm's `freesound/151219` (-sloth a), deleted_user_2104797's `freesound/324897` (-ouch a), magnuswaker's `freesound/531755`, haus.the.child's `freesound/829847` and relachi's `freesound/415657` (-gulp a), Crinkem's `freesound/501015` (-squash a), j1987's `freesound/237047` (-squash a, -tug a), Kenney's soft and carpet impacts (-land a, -steps a).
+Fetched for the slingshot hat, take 6 of the talking hat (2026-12-25), Freesound previews. Every clip is put in one stone hall with ffmpeg:
+| `freesound/680092/680092.mp3` | Grumbling.wav | https://freesound.org/people/Belizarius/sounds/680092/ | Belizarius | CC0 1.0 | 2026-12-25 | reading-tsui-hat-6-hmm a, reading-tsui-hat-6-mutter a |
+| `freesound/394231/394231.mp3` | Hmm reflexion male voice thinking | https://freesound.org/people/daalvinz/sounds/394231/ | daalvinz | CC0 1.0 | 2026-12-25 | reading-tsui-hat-6-hmm a |
+| `freesound/452860/452860.mp3` | ClearingThroat.WAV | https://freesound.org/people/jrsevers3/sounds/452860/ | jrsevers3 | CC0 1.0 | 2026-12-25 | reading-tsui-hat-6-hmm a |
+| `freesound/623441/623441.mp3` | "HA!" - NO reverb.wav | https://freesound.org/people/WelvynZPorterSamples/sounds/623441/ | WelvynZPorterSamples | CC0 1.0 | 2026-12-25 | reading-tsui-hat-6-shout a |
+| `freesound/213232/213232.mp3` | Huh-haaa! (dry) | https://freesound.org/people/unfa/sounds/213232/ | unfa | CC0 1.0 | 2026-12-25 | reading-tsui-hat-6-shout a |
+| `freesound/859347/859347.mp3` | Yelling Eyoh in Empty Parking Garage | https://freesound.org/people/qubodup/sounds/859347/ | qubodup | CC0 1.0 | 2026-12-25 | reading-tsui-hat-6-shout a |
+| `freesound/863035/863035.mp3` | Small Audience Cheer | https://freesound.org/people/Robo9418/sounds/863035/ | Robo9418 | CC0 1.0 | 2026-12-25 | reading-tsui-hat-6-raccoon a |
+| `freesound/400590/400590.mp3` | Small crowd cheering | https://freesound.org/people/misjoc/sounds/400590/ | misjoc | CC0 1.0 | 2026-12-25 | reading-tsui-hat-6-raccoon a |
+| `freesound/498068/498068.mp3` | hey_cheers2.wav | https://freesound.org/people/16H_Panska_Stejskal_David/sounds/498068/ | 16H_Panska_Stejskal_David | CC0 1.0 | 2026-12-25 | reading-tsui-hat-6-raccoon a |
+| `freesound/334209/334209.mp3` | Eating Crisps | https://freesound.org/people/WasabiWielder/sounds/334209/ | WasabiWielder | CC0 1.0 | 2026-12-25 | reading-tsui-hat-6-raccoon a |
+Reused for the slingshot hat, no new download: Crinkem's `freesound/501015` (reading-tsui-hat-6-grab a, -stretch a, -home a), Megashot12's `freesound/731645` (-stretch a), Mikes-MultiMedia's `freesound/368711`, magnuswaker's `freesound/531755` and haus.the.child's `freesound/829847` (-gulp a), Qvantor's `freesound/882279` and deleted_user_6479820's `freesound/393811`, `393814`, `394101` (-launch a), zembacraftworks's `freesound/428336` and `428337` (-land a, -home a), Krokulator's `freesound/653911` (-candle a), Stevedrums's `freesound/393402`, CHallSmith's `freesound/870655`, zut50's `freesound/162395` and jahjahjahjah's `freesound/805297` (-goose a), OwlStorm's `freesound/151219` (-sloth a), noah0189's `freesound/264499` (-moth a), balloonhead's `freesound/362335` (-ow a), deleted_user_2104797's `freesound/324897` (-ouch a), SilentStrikeZ's `freesound/389642` (-grumble a), and Kenney's soft and wood impacts and wood footsteps (-land a, -candle a, -feet a).
+Fetched for the endless list on Reading a .tsui file (2026-12-25), Freesound previews, CC0 1.0, each licence read on its own page. Every cut was put through one stone hall echo with ffmpeg (a 0.9 s decay, about 20 dB under the recording) and saved in `reading-tsui-hat-2-hall/`:
+| File | Source | Page | Author | Licence | Fetched | Used |
+| `freesound/680092/680092.mp3` | Grumbling.wav | https://freesound.org/people/Belizarius/sounds/680092/ | Belizarius | CC0 1.0 | 2026-12-25 | reading-tsui-hat-2-hmm a, reading-tsui-hat-2-mutter a |
+| `freesound/867879/867879.mp3` | Hmm RTS Select Male NPC | https://freesound.org/people/VSE00/sounds/867879/ | VSE00 | CC0 1.0 | 2026-12-25 | reading-tsui-hat-2-hmm a |
+| `freesound/850702/850702.mp3` | Male Inhale And Sigh | https://freesound.org/people/IENBA/sounds/850702/ | IENBA | CC0 1.0 | 2026-12-25 | reading-tsui-hat-2-breath a |
+| `freesound/859347/859347.mp3` | Yelling Eyoh in Empty Parking Garage | https://freesound.org/people/qubodup/sounds/859347/ | qubodup | CC0 1.0 | 2026-12-25 | reading-tsui-hat-2-shout a |
+| `freesound/527740/527740.mp3` | Hey - Men Shouting together - Jewish Wedding | https://freesound.org/people/khenshom/sounds/527740/ | khenshom | CC0 1.0 | 2026-12-25 | reading-tsui-hat-2-shout a |
+| `freesound/220820/220820.mp3` | Awful shout man.wav | https://freesound.org/people/EricSueiro/sounds/220820/ | EricSueiro | CC0 1.0 | 2026-12-25 | reading-tsui-hat-2-shout a |
+| `freesound/264377/264377.mp3` | small crowd cheering | https://freesound.org/people/HowardV/sounds/264377/ | HowardV | CC0 1.0 | 2026-12-25 | reading-tsui-hat-2-goose a |
+| `freesound/859009/859009.mp3` | Small Auditorium Crowd Applause and Cheering | https://freesound.org/people/ElevatorFan2020/sounds/859009/ | ElevatorFan2020 | CC0 1.0 | 2026-12-25 | reading-tsui-hat-2-raccoon a |
+| `freesound/870651/870651.mp3` | Group Ooh 2 | https://freesound.org/people/CHallSmith/sounds/870651/ | CHallSmith | CC0 1.0 | 2026-12-25 | reading-tsui-hat-2-moth a |
+| `freesound/202107/202107.mp3` | Unrolling Scroll.wav | https://freesound.org/people/spookymodem/sounds/202107/ | spookymodem | CC0 1.0 | 2026-12-25 | reading-tsui-hat-2-run a |
+| `freesound/753282/753282.mp3` | Parchment - Unroll | https://freesound.org/people/Vrymaa/sounds/753282/ | Vrymaa | CC0 1.0 | 2026-12-25 | reading-tsui-hat-2-tick a |
+| `freesound/852536/852536.mp3` | EarlyFiles-TSR-Yell-Male Yell 1-Group Yell | https://freesound.org/people/CAT-FOX_ALEX/sounds/852536/ | CAT-FOX_ALEX | CC0 1.0 | 2026-12-25 | no |
+Also used for the endless list, same recordings as listed above: `freesound/805297` jahjahjahjah (reading-tsui-hat-2-goose a), `freesound/151219` OwlStorm (-sloth a), `freesound/531755` magnuswaker and `freesound/368711` Mikes-MultiMedia (-gulp a), `freesound/501015` Crinkem (-leap a), `freesound/435534` vintage2005 (-drop a), and Kenney's `footstep_carpet_000-002.ogg` (-feet a, -away a), `impactSoft_medium_000-002.ogg` (-drop a, -stool a), `impactWood_light_000, 001, 003.ogg` (-stool a).
+## Freesound, added for the wand take of the talking hat on Reading a .tsui file
+Each licence was read on the sound's own page. `reading-tsui-hat-4/make.sh` cuts them as listed in `cuts.txt` and adds one echo, the same for every file, so they share a hall.
+| `freesound/221546/221546.mp3` | Yell EEEH | https://freesound.org/people/joseppujol/sounds/221546/ | joseppujol | CC0 1.0 | 2026-12-25 | reading-tsui-hat-4-shout a |
+| `freesound/859347/859347.mp3` | Yelling Eyoh in Empty Parking Garage | https://freesound.org/people/qubodup/sounds/859347/ | qubodup | CC0 1.0 | 2026-12-25 | reading-tsui-hat-4-shout a |
+| `freesound/328842/328842.mp3` | hey_give_it_back.wav | https://freesound.org/people/deleted_user_958643/sounds/328842/ | deleted_user_958643 | CC0 1.0 | 2026-12-25 | reading-tsui-hat-4-shout a |
+| `freesound/394231/394231.mp3` | Hmm reflexion male voice thinking | https://freesound.org/people/daalvinz/sounds/394231/ | daalvinz | CC0 1.0 | 2026-12-25 | reading-tsui-hat-4-hmm a |
+| `freesound/680092/680092.mp3` | Grumbling.wav | https://freesound.org/people/Belizarius/sounds/680092/ | Belizarius | CC0 1.0 | 2026-12-25 | reading-tsui-hat-4-hmm a, reading-tsui-hat-4-mutter a |
+| `freesound/447496/447496.mp3` | to clear one's throat | https://freesound.org/people/florianreichelt/sounds/447496/ | florianreichelt | CC0 1.0 | 2026-12-25 | reading-tsui-hat-4-hmm a |
+| `freesound/545203/545203.mp3` | Disapproving male grunt | https://freesound.org/people/zeteny_zpx/sounds/545203/ | zeteny_zpx | CC0 1.0 | 2026-12-25 | reading-tsui-hat-4-sulk a |
+| `freesound/801415/801415.mp3` | Doubt - hmm tst not convinced | https://freesound.org/people/Sadiquecat/sounds/801415/ | Sadiquecat | CC0 1.0 | 2026-12-25 | reading-tsui-hat-4-sulk a |
+| `freesound/464677/464677.mp3` | MaleDeepGrunt3.wav | https://freesound.org/people/BranndyBottle/sounds/464677/ | BranndyBottle | CC0 1.0 | 2026-12-25 | reading-tsui-hat-4-sulk a |
+| `freesound/852097/852097.mp3` | Heavy Cheering from Students in a School Auditorium | https://freesound.org/people/ElevatorFan2020/sounds/852097/ | ElevatorFan2020 | CC0 1.0 | 2026-12-25 | reading-tsui-hat-4-goose a |
+| `freesound/149192/149192.mp3` | geese honking | https://freesound.org/people/videog/sounds/149192/ | videog | CC0 1.0 | 2026-12-25 | reading-tsui-hat-4-goose a |
+| `freesound/480738/480738.mp3` | R02-15-Small Group Cheering and Clapping.wav | https://freesound.org/people/craigsmith/sounds/480738/ | craigsmith | CC0 1.0 | 2026-12-25 | reading-tsui-hat-4-raccoon a |
+| `freesound/264377/264377.mp3` | small crowd cheering | https://freesound.org/people/HowardV/sounds/264377/ | HowardV | CC0 1.0 | 2026-12-25 | reading-tsui-hat-4-raccoon a |
+| `freesound/870651/870651.mp3` | Group Ooh 2 | https://freesound.org/people/CHallSmith/sounds/870651/ | CHallSmith | CC0 1.0 | 2026-12-25 | reading-tsui-hat-4-moth a |
+| `freesound/752711/752711.mp3` | Voice_Crowd_Small_Expression_Laugh_Stereo | https://freesound.org/people/Nox_Sound/sounds/752711/ | Nox_Sound | CC0 1.0 | 2026-12-25 | reading-tsui-hat-4-laugh a |
+| `freesound/678668/678668.mp3` | AF Crowd Small Laugh.wav | https://freesound.org/people/mglennsound/sounds/678668/ | mglennsound | CC0 1.0 | 2026-12-25 | reading-tsui-hat-4-laugh a |
+| `freesound/789991/789991.mp3` | Single clap | https://freesound.org/people/randbsoundbites/sounds/789991/ | randbsoundbites | CC0 1.0 | 2026-12-25 | reading-tsui-hat-4-sloth a |
+| `freesound/559079/559079.mp3` | Foley_Leather_Stress_Mono.wav | https://freesound.org/people/Nox_Sound/sounds/559079/ | Nox_Sound | CC0 1.0 | 2026-12-25 | reading-tsui-hat-4-creak a |
+Reused for the wand hat, each listed above: `freesound/264499` (reading-tsui-hat-4-moth a), `freesound/151219` (reading-tsui-hat-4-sloth a), `freesound/465697` and `freesound/528623` (reading-tsui-hat-4-owl a), `freesound/368711`, `freesound/531755` and `freesound/829847` (reading-tsui-hat-4-gulp a), `freesound/393811`, `freesound/393814` and `freesound/394101` (reading-tsui-hat-4-swish a), `freesound/855844` and `freesound/855286` (reading-tsui-hat-4-whip a), `freesound/428336`, `freesound/428337` and `freesound/495390` (reading-tsui-hat-4-off a), `freesound/494797` and `freesound/495390` (reading-tsui-hat-4-land a), and Kenney soft, wood and carpet impacts (reading-tsui-hat-4-land a, reading-tsui-hat-4-seat a, reading-tsui-hat-4-wood a, reading-tsui-hat-4-feet a).
+| `freesound/706208/706208.mp3` | Notepad page flips | https://freesound.org/people/Alimen6/sounds/706208/ | Alimen6 | CC0 1.0 | 2026-11-27 | build-storage-notebook-turn b, build-storage-notebook-turn-back b, pages-catchall-r6-5-tab a, reading-tsui-sort-3-page a |
+Reused for the scarf on `/_reading-tsui-sort-5`, no new download, each listed above: renrenrenrenren's `freesound/722675` (reading-tsui-sort-5-slide a), j1987's `freesound/237047` and Kenney's soft impacts (reading-tsui-sort-5-knot a).
+## Freesound, added for the school bag take of /start/reading-tsui (sort-4)
+Each licence was read on the sound's own page. `reading-tsui-sort-4/make.sh` cuts them as listed in `cuts.txt` and puts them in the same hall as the wand hat.
+| `freesound/374125/374125.mp3` | Trumpet - staccato - E#5 | https://freesound.org/people/sgossner/sounds/374125/ | sgossner | CC0 1.0 | 2026-12-25 | reading-tsui-sort-4-trumpet a |
+| `freesound/369912/369912.mp3` | trumpet-E4 | https://freesound.org/people/germanio/sounds/369912/ | germanio | CC0 1.0 | 2026-12-25 | reading-tsui-sort-4-trumpet a |
+| `freesound/258107/258107.mp3` | overall quality of single note - trumpet - B5 | https://freesound.org/people/fuannnakimochi/sounds/258107/ | fuannnakimochi | CC0 1.0 | 2026-12-25 | reading-tsui-sort-4-trumpet a |
+| `freesound/743963/743963.mp3` | Twin Bell Alarm Clock Continuous Ringing | https://freesound.org/people/cryptidcat/sounds/743963/ | cryptidcat | CC0 1.0 | 2026-12-25 | reading-tsui-sort-4-clock a, reading-tsui-sort-4-ring a |
+| `freesound/594517/594517.mp3` | Pillow falling 21100214.wav | https://freesound.org/people/werrie.f_/sounds/594517/ | werrie.f_ | CC0 1.0 | 2026-12-25 | reading-tsui-sort-4-pillow a |
+| `freesound/640869/640869.mp3` | pillow punch | https://freesound.org/people/CaptainYulef/sounds/640869/ | CaptainYulef | CC0 1.0 | 2026-12-25 | reading-tsui-sort-4-pillow a |
+| `freesound/707325/707325.mp3` | Hitting table with pillow, aggressively and softly.wav | https://freesound.org/people/mht23SD/sounds/707325/ | mht23SD | CC0 1.0 | 2026-12-25 | reading-tsui-sort-4-pillow a |
+Reused for the school bag, each listed above: `freesound/151216` (reading-tsui-sort-4-burger a), `freesound/637099` (reading-tsui-sort-4-lantern a), `freesound/188044` (reading-tsui-sort-4-zip a), and the hall's `reading-tsui-hat-4` voices, crowds, feet, seat and landing.
+`reading-tsui-sort-2` plays the `reading-tsui-hat-2` sounds listed above. Its one own sound, `reading-tsui-sort-2-step`, is a single footstep from the same `reading-tsui-hat-2-hall/footstep_carpet` cuts (Kenney Impact Sounds, CC0 1.0).
+Also used for the sheep cannon, take 2 of the six new ideas for Reading a .tsui file (2026-12-25), no new downloads; each source is credited above: `freesound/162455` (reading-tsui-new-2-boom a), `414541` (-baa a), `495117` and `495118` (-splat a), `585744` (-splash a), `520146` (-stuck a), `802697` (-rope a), `193058` (-click a), `393811` (-hop a)
+## Freesound, added for the barbell take of /start/reading-tsui (new-1)
+Each licence was read on the sound's own page. `freesound/442772` (Slime Squish, listed above) is also used, in reading-tsui-new-1-flat a.
+| File | Title | Page | Author | Licence | Date | Used |
+| `freesound/210145/210145.mp3` | 20131202_Hantelscheiben_H2nXY.wav | https://freesound.org/people/Soundscape_Leuphana/sounds/210145/ | Soundscape_Leuphana | CC0 1.0 | 2026-12-25 | reading-tsui-new-1-clank a |
+| `freesound/766862/766862.mp3` | OBJGym-Int_GymPlatesDrop_Zus_OwSfx_Hard | https://freesound.org/people/ZusIsKing/sounds/766862/ | ZusIsKing | CC0 1.0 | 2026-12-25 | reading-tsui-new-1-floor a |
+| `freesound/766863/766863.mp3` | OBJGym-Int_WeightRerack_Zus_OwSfx_Hard | https://freesound.org/people/ZusIsKing/sounds/766863/ | ZusIsKing | CC0 1.0 | 2026-12-25 | reading-tsui-new-1-rack a |
+| `freesound/610741/610741.mp3` | BarbellDrop.wav | https://freesound.org/people/Silvia0008/sounds/610741/ | Silvia0008 | CC0 1.0 | 2026-12-25 | reading-tsui-new-1-flat a |
+| `freesound/435748/435748.mp3` | Guineapig | https://freesound.org/people/RICHERlandTV/sounds/435748/ | RICHERlandTV | CC0 1.0 | 2026-12-25 | reading-tsui-new-1-up a, reading-tsui-new-1-strain a |
+| `freesound/815243/815243.mp3` | hamster Squeak， animal sound ， | https://freesound.org/people/lusania/sounds/815243/ | lusania | CC0 1.0 | 2026-12-25 | reading-tsui-new-1-flag a |
+Reused for the card dates of /start/reading-tsui (new-3), no new download, each listed above: Kenney's `card-slide-1`, `4`, `6` (reading-tsui-new-3-throw a), `impactMetal_heavy_000`, `002`, `004` and `impactPlate_heavy_000` to `002` (-clang a); `freesound/353233` and `freesound/393402` (-married a), `freesound/403773` (-sniff a), `freesound/136542` (-sparks a), `freesound/168712` (-ice a), `freesound/324538` (-bang a), `freesound/424871` (-crickets a), `freesound/706532` (-breeze a); and the `reading-tsui-hat-5-hall/cloth` cuts (-hat a).
+| `freesound/813120/813120.mp3` | Tiny Dog Bark | https://freesound.org/people/qubodup/sounds/813120/ | qubodup | CC0 1.0 | 2026-11-28 | build-shared-fetching-yip a, reading-tsui-new-6-yip a |
+| `freesound/208111/208111.mp3` | Poof of Smoke | https://freesound.org/people/Planman/sounds/208111/ | Planman | CC0 1.0 | 2026-12-06 | links-navigate-r6-lamp-poof a, reading-tsui-new-6-poof a |
+Reused for the falling arrows on Reading a .tsui file (2026-12-25), nothing new fetched, recordings listed above: CrownieYT's `freesound/445673` (reading-tsui-mat-2-slap a), _stubb's `freesound/389634` and Kenney impact `impactSoft_heavy_000` to `002` (reading-tsui-mat-2-fall a), deleted_user_2104797's `freesound/324897` (reading-tsui-mat-2-aww a); reused events `reading-tsui-steps-6-kick`, `-snare`, `-crash` and `shared-god-cheer` a.
+Reused for the flamingo whose foot you hold on Reading a .tsui file (2026-12-25), nothing new fetched, recordings listed above: `freesound/445673` (reading-tsui-mat-3-slap a), `freesound/389634` (reading-tsui-mat-3-wings a), Megashot12's `freesound/731645` (reading-tsui-mat-3-stretch a) and Qvantor's `freesound/882279` (reading-tsui-mat-3-twang a).
+Reused for the three wheels on Reading a .tsui file (2026-12-25), nothing new fetched, recordings listed above, CC0 1.0: leocb's `freesound/752284` (reading-tsui-mat-5-roll a), GammaGool's `freesound/855313` (reading-tsui-mat-5-stop a), CrownieYT's `freesound/445673` (reading-tsui-mat-5-foot a), _stubb's `freesound/389634` and the crash cymbal `freesound/581472` (reading-tsui-mat-5-tada a), Sonicquinn's `freesound/528419` and raubana's `freesound/82027` (reading-tsui-mat-5-banana a), deleted_user_2104797's `freesound/164557`, MTJohnson's `freesound/444430` and domrodrig's `freesound/119107` with the same cymbal (reading-tsui-mat-5-toast a). The drums are the dance mat's own, reading-tsui-steps-6.
+Fetched for the dance-off on Reading a .tsui file, licence read on each page:
+| `freesound/825293/825293.mp3` | Haigur-1 | https://freesound.org/people/inspire153/sounds/825293/ | inspire153 | CC0 1.0 | 2026-12-25 | reading-tsui-mat-6-croak a |
+| `freesound/561020/561020.mp3` | Light, slow uncomfortable clapping | https://freesound.org/people/TurboFool/sounds/561020/ | TurboFool | CC0 1.0 | 2026-12-25 | reading-tsui-mat-6-clap a |
+| `freesound/657827/657827.mp3` | metal coffee cup clangs.flac | https://freesound.org/people/breadparticles/sounds/657827/ | breadparticles | CC0 1.0 | 2026-12-25 | reading-tsui-mat-6-cup a |
+Reused events: the drums `reading-tsui-steps-6-*`, `reading-tsui-mat-1-foot`, `reading-tsui-mat-1-wings` and `shared-god-cheer` a.
+For the whispering tower on Reading a .tsui file:
+| `freesound/584650/584650.mp3` | Short Whisper | https://freesound.org/people/LisadiKaprio/sounds/584650/ | LisadiKaprio | CC0 1.0 | 2026-12-25 | reading-tsui-new-5-whisper a |
+| `freesound/876917/876917.mp3` | Rubber stretch 2 | https://freesound.org/people/ottoojala/sounds/876917/ | ottoojala | CC0 1.0 | 2026-12-25 | reading-tsui-new-5-stretch a |
+Reused for it, listed above: craigsmith's `freesound/479814` (reading-tsui-new-5-shout a), baidonovan's `freesound/187354` (reading-tsui-new-5-snap a) and Kenney's medium soft impacts (reading-tsui-new-5-land a).
+Reused for the king under three pins on Reading a .tsui file (2026-12-25), nothing new fetched, recordings listed above: qubodup's `freesound/743259` (reading-tsui-new-4-pin a), harrisonlace's `freesound/829499` (-home a), Dvideoguy's `freesound/207781` (-water a), LilMati's `freesound/506505` (-lava a), ekfink's `freesound/235487` (-gold a) and Ekrcoaster's `freesound/666290` (-steam a).
+Reused for the puppet strings on Reading a .tsui file, nothing new fetched, recordings listed above: the drums and crash `reading-tsui-steps-6-*`, `reading-tsui-mat-1-foot` a, `reading-tsui-mat-1-wings` a and `concepts-computed-level-creak` c.

@@ -52,7 +52,7 @@ export function marklessReadsAfterWrite<T extends HandlerContext>(
 				read,
 			});
 		const value = valueFrom(shown ? through(shown) : graph.read);
-		const write = (next: { readonly value: unknown }) => graph.write({ graphNodeId: id, value: next.value });
+		const write = (next: { readonly value: unknown }) => graph.write({ graphNodeId: id, value: next.value, derived: true });
 		const hold = graph.paintHold?.();
 		if (!hold) return void write({ value });
 		void hold.derived(

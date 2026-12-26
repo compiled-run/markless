@@ -101,7 +101,7 @@ describe('the drawings', () => {
 
 	it('the figures call the real methods and speak after each press', () => {
 		for (const file of ['tracklist', 'queue', 'train', 'shelf', 'tiles']) {
-			const piece = readFileSync(new URL(`./${file}-anatomy.tsrx`, import.meta.url), 'utf8');
+			const piece = readFileSync(new URL(`./${file}-anatomy.tsui`, import.meta.url), 'utf8');
 			expect(piece).toContain('aria-live="polite"');
 			expect(piece).toContain('prefers-reduced-motion: reduce');
 			expect(piece).toContain("'Escape'");

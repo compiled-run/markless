@@ -1,10 +1,10 @@
-import PageMeta from '../../components/page-meta.tsrx';
-import Subtitle from '../../components/docs/subtitle.tsrx';
-import SiteNavbar from '../../components/docs/navbar/site-navbar.tsrx';
-import Sidebar from '../../components/docs/sidebar.tsrx';
-import Collapsible from '../../components/docs/collapsible.tsrx';
-import GalleryAnatomy from '../../components/figures/lazy-chunks/gallery-anatomy.tsrx';
-import LazyPieces from '../../components/figures/lazy-chunks-pieces/pieces.tsrx';
+import PageMeta from '../../components/page-meta.tsui';
+import Subtitle from '../../components/docs/subtitle.tsui';
+import SiteNavbar from '../../components/docs/navbar/site-navbar.tsui';
+import Sidebar from '../../components/docs/sidebar.tsui';
+import Collapsible from '../../components/docs/collapsible.tsui';
+import GalleryAnatomy from '../../components/figures/lazy-chunks/gallery-anatomy.tsui';
+import LazyPieces from '../../components/figures/lazy-chunks-pieces/pieces.tsui';
 
 <SiteNavbar />
 <Sidebar />
@@ -15,7 +15,7 @@ import LazyPieces from '../../components/figures/lazy-chunks-pieces/pieces.tsrx'
 
 <Subtitle text="A page's code downloads with it, in a few files called chunks. The code for each part runs only when someone first uses that part." terms="chunk" />
 
-```tsrx title="gallery.tsrx"
+```tsui title="gallery.tsui"
 import { state } from '@markless/core';
 
 export default function Gallery() @{
@@ -43,10 +43,10 @@ Most pages have parts few users touch, like a map or a share menu. Until someone
 
 Pick up a book. Its label turns to **ran** when its code runs.
 
-<Code bleed resultSize={42} lines={18} entry="bookshop.tsrx" steps={[{ label: 'Pick up The Fox, then drag it to turn it in the lamp light.', shows: 'ran' }, { label: "In book.tsrx, change `onClick` to `onPointerEnter`. Now a book's code runs as soon as the pointer passes over it.", source: 'onPointerEnter' }]}>
-```tsrx title="bookshop.tsrx"
+<Code bleed resultSize={42} lines={18} entry="bookshop.tsui" steps={[{ label: 'Pick up The Fox, then drag it to turn it in the lamp light.', shows: 'ran' }, { label: "In book.tsui, change `onClick` to `onPointerEnter`. Now a book's code runs as soon as the pointer passes over it.", source: 'onPointerEnter' }]}>
+```tsui title="bookshop.tsui"
 import { state } from '@markless/core';
-import { Book } from './book.tsrx';
+import { Book } from './book.tsui';
 
 const books = [
 	'Whale Song', 'Red Planet',
@@ -75,7 +75,7 @@ export default function Bookshop() @{
 	</ul>
 }
 ```
-```tsrx title="book.tsrx"
+```tsui title="book.tsui"
 import {
 	computed, element, state,
 } from '@markless/core';
@@ -419,13 +419,13 @@ Your function runs later than the rest of the component, so it can use only what
 
 Drag the slider until the tower is barely visible.
 
-<Code bleed resultSize={37} lines={13} entry="brightness.tsrx" steps={[{ label: 'Drag the slider until the screen says Just right.', shows: 'Just right' }, { label: "Change `element<HTMLInputElement>()` to `document.querySelector('input')`. The build stops and says why.", fails: 'MARKLESS_EVENT_HANDLER_EMIT_UNSUPPORTED' }]}>
-```tsrx title="brightness.tsrx"
+<Code bleed resultSize={37} lines={13} entry="brightness.tsui" steps={[{ label: 'Drag the slider until the screen says Just right.', shows: 'Just right' }, { label: "Change `element<HTMLInputElement>()` to `document.querySelector('input')`. The build stops and says why.", fails: 'MARKLESS_EVENT_HANDLER_EMIT_UNSUPPORTED' }]}>
+```tsui title="brightness.tsui"
 import {
 	element,
 	state,
 } from '@markless/core';
-import { Dusk } from './dusk.tsrx';
+import { Dusk } from './dusk.tsui';
 
 export default function Brightness() @{
 	const slider =
@@ -451,7 +451,7 @@ export default function Brightness() @{
 	</section>
 }
 ```
-```tsrx title="dusk.tsrx"
+```tsui title="dusk.tsui"
 import {
 	computed,
 } from '@markless/core';

@@ -1,6 +1,6 @@
 import { cleanup, render, renderSSR } from '@markless/vitest-browser';
 import { afterEach, expect, test } from 'vitest';
-import SiblingComputedPage from './page.tsrx';
+import SiblingComputedPage from './page.tsui';
 
 // A factory computed that composes a sibling computed. computed() answers with
 // the derived VALUE, so the sibling is read by name and the lowering rewrites

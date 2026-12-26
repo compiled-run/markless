@@ -397,7 +397,7 @@ export const art: ReturnType<typeof drawing> = {
 		{
 			"key": 0,
 			"name": "core",
-			"says": "map.tsrx imports state from core. Core also brings the Vite plugin that hands the file to the compiler.",
+			"says": "map.tsui imports state from core. Core also brings the Vite plugin that hands the file to the compiler.",
 			"move": "translate(0px, 0px)",
 			"hit": "M50.6 94l83.5-.6-1.4 63.5-84.2.6z",
 			"here": {
@@ -497,7 +497,7 @@ export const art: ReturnType<typeof drawing> = {
 		{
 			"key": 1,
 			"name": "compiler",
-			"says": "The compiler turns map.tsrx into small pieces of JavaScript: its state, what updates the page, and what each click runs.",
+			"says": "The compiler turns map.tsui into small pieces of JavaScript: its state, what updates the page, and what each click runs.",
 			"move": "translate(143.1px, -1.1px)",
 			"hit": "M193.8 93l83.5-.7-.4 63.6-84.1.6z",
 			"here": {
@@ -697,7 +697,7 @@ export const art: ReturnType<typeof drawing> = {
 		{
 			"key": 3,
 			"name": "router",
-			"says": "When someone opens /map, the router finds pages/map.tsrx and makes its HTML before the page is shown.",
+			"says": "When someone opens /map, the router finds pages/map.tsui and makes its HTML before the page is shown.",
 			"move": "translate(429.2px, -3.2px)",
 			"hit": "M480.2 90.8l83.5-.6 1.6 63.5-84.1.6z",
 			"here": {
@@ -867,7 +867,7 @@ export const art: ReturnType<typeof drawing> = {
 					},
 					{
 						"key": 2,
-						"text": "protocol-client.ts",
+						"text": "protocol/client.ts",
 						"cls": "mono",
 						"style": "",
 						"matrix": "matrix(1.549 0.015 -0.05 1.48 195.885 444.029)"
@@ -878,7 +878,7 @@ export const art: ReturnType<typeof drawing> = {
 		{
 			"key": 5,
 			"name": "web",
-			"says": "On the first click, web picks up from that saved state, without running map.tsrx again.",
+			"says": "On the first click, web picks up from that saved state, without running map.tsui again.",
 			"move": "translate(286.1px, 114.3px)",
 			"hit": "M337 208.6l84.6-.7.6 65.2-85.2.6z",
 			"here": {
@@ -1060,14 +1060,14 @@ export const art: ReturnType<typeof drawing> = {
 					},
 					{
 						"key": 2,
-						"text": "graph-computed.ts",
+						"text": "graph/computed.ts",
 						"cls": "mono",
 						"style": "",
 						"matrix": "matrix(1.549 0.015 -0.05 1.48 195.885 444.029)"
 					},
 					{
 						"key": 3,
-						"text": "graph-scheduler.ts",
+						"text": "graph/scheduler.ts",
 						"cls": "mono",
 						"style": "",
 						"matrix": "matrix(1.554 0.015 -0.05 1.489 194.931 472.237)"
@@ -1206,7 +1206,7 @@ export const art: ReturnType<typeof drawing> = {
 		"texts": [
 			{
 				"key": 0,
-				"text": "map.tsrx",
+				"text": "map.tsui",
 				"cls": "bold",
 				"style": "",
 				"matrix": "matrix(1.488 -0.011 -0.043 1.364 52.871 68.009)"

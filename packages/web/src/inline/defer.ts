@@ -1,17 +1,17 @@
 import {
 	PROTOCOL_IDLE_EVENT_NAME,
 	PROTOCOL_VISIBLE_EVENT_NAME,
-} from '../../../serializer/src/protocol-event-names.ts';
-import { PROTOCOL_LOCATOR_PATHS_ATTRIBUTE } from '../../../serializer/src/protocol-locator-paths.ts';
-import { PROTOCOL_EVENT_HOST_ATTRIBUTE } from '../../../serializer/src/protocol-event-host.ts';
+} from '../../../serializer/src/protocol/event-names.ts';
+import { PROTOCOL_LOCATOR_PATHS_ATTRIBUTE } from '../../../serializer/src/protocol/locator-paths.ts';
+import { PROTOCOL_EVENT_HOST_ATTRIBUTE } from '../../../serializer/src/protocol/event-host.ts';
 
 // The attribute name as a CSS attribute selector spells it: its `:` escaped.
 const PROTOCOL_EVENT_HOST_SELECTOR = PROTOCOL_EVENT_HOST_ATTRIBUTE.replace(':', '\\:');
 import {
 	PROTOCOL_CONTAINER_END_COMMENT,
 	PROTOCOL_CONTAINER_START_COMMENT,
-} from '../../../serializer/src/protocol-page-markers.ts';
-import { PROTOCOL_STREAM_OPEN_PROPERTY } from '../../../serializer/src/protocol-stream-open.ts';
+} from '../../../serializer/src/protocol/page-markers.ts';
+import { PROTOCOL_STREAM_OPEN_PROPERTY } from '../../../serializer/src/protocol/stream-open.ts';
 import { RUNTIME_ERROR_REPORTED } from '../runtime-error-reporting.ts';
 
 /** Test seam: a root (or its prototype) may carry a clock that replaces the browser's frame and idle scheduling. */

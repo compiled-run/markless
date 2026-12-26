@@ -1,0 +1,8 @@
+import Counter from '../components/counter.tsui';
+
+export default function Home() @{
+	<main>
+		<h1>Markless Nitro Fixture</h1>
+		<Counter />
+	</main>
+}

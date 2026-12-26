@@ -4,12 +4,12 @@ import { cardAt, classOf, describeStroke, ruleOf } from './model.ts';
 import { drawing } from './pot.ts';
 import { scopeOf } from './scopes.ts';
 
-const scopes = { left: await scopeOf('src/left.tsrx'), right: await scopeOf('src/right.tsrx') };
+const scopes = { left: await scopeOf('src/left.tsui'), right: await scopeOf('src/right.tsui') };
 const art = drawing(scopes);
 const page = readFileSync(new URL('../../../../pages/_styling-files-1.mdx', import.meta.url), 'utf8');
-const piece = readFileSync(new URL('./paint-pot-anatomy.tsrx', import.meta.url), 'utf8');
+const piece = readFileSync(new URL('./paint-pot-anatomy.tsui', import.meta.url), 'utf8');
 
-describe('a pot of paint from left.tsrx and two cards called .card', () => {
+describe('a pot of paint from left.tsui and two cards called .card', () => {
 	it('shows the class the compiler really adds, one per file', () => {
 		expect(scopes.left).toMatch(/^mk-[0-9a-z]{5,7}$/);
 		expect(scopes.right).toMatch(/^mk-[0-9a-z]{5,7}$/);
@@ -42,7 +42,7 @@ describe('a pot of paint from left.tsrx and two cards called .card', () => {
 	});
 
 	it('is on its trial page', () => {
-		expect(page).toContain("import PaintPotAnatomy from '../components/figures/styling/paint-pot/paint-pot-anatomy.tsrx';");
+		expect(page).toContain("import PaintPotAnatomy from '../components/figures/styling/paint-pot/paint-pot-anatomy.tsui';");
 		expect(page).toContain('<PaintPotAnatomy />');
 	});
 });

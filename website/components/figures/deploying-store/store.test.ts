@@ -18,7 +18,7 @@ describe('the game store and its library', () => {
 	});
 
 	it('is on the Deploying page under its own heading', () => {
-		expect(page).toContain("import GameStore from '../../components/figures/deploying-store/store.tsrx';");
+		expect(page).toContain("import GameStore from '../../components/figures/deploying-store/store.tsui';");
 		expect(page.indexOf('## Build a page once when it is the same for everyone')).toBeLessThan(page.indexOf('<GameStore />'));
 	});
 });

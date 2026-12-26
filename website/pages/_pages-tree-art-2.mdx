@@ -1,17 +1,17 @@
-import TrialSound from '../components/figures/elements2/trial-sound.tsrx';
+import TrialSound from '../components/figures/elements2/trial-sound.tsui';
 
 <TrialSound />
 
 Point along the branch and press. The saw cuts at the nearest slash.
 
-<Code bleed resultSize={44} lines={23} address="/tree/bough/branch/twig/leaf" steps={[{ label: 'Saw off the branch between the man and the tree.', shows: "'bough'" }, { label: 'In the address bar, type `/tree/a/b/c` and press Enter.', shows: "'a/b/c'" }, { label: 'In `pages/tree/[...rest].tsrx`, change `split(\'/\')` to `split(\'/\', 2)`.', source: "split('/', 2)" }]}>
-```tsrx title="pages/tree/[...rest].tsrx"
+<Code bleed resultSize={44} lines={23} address="/tree/bough/branch/twig/leaf" steps={[{ label: 'Saw off the branch between the man and the tree.', shows: "'bough'" }, { label: 'In the address bar, type `/tree/a/b/c` and press Enter.', shows: "'a/b/c'" }, { label: 'In `pages/tree/[...rest].tsui`, change `split(\'/\')` to `split(\'/\', 2)`.', source: "split('/', 2)" }]}>
+```tsui title="pages/tree/[...rest].tsui"
 import type {
 	PageProps,
 } from '@markless/router';
 import {
 	Branch,
-} from '../../branch.tsrx';
+} from '../../branch.tsui';
 
 export default function Tree({
 	params,
@@ -30,7 +30,7 @@ export default function Tree({
 	</div>
 }
 ```
-```tsrx title="branch.tsrx"
+```tsui title="branch.tsui"
 import {
 	shared, state,
 } from '@markless/core';

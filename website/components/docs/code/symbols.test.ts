@@ -8,7 +8,7 @@ import { createCompleter } from './completion-facts.ts';
 import type { CodeFile, RenameAnswer } from './protocol.ts';
 
 const app = `import { state } from '@markless/core';
-import Badge, { tone, size as big } from './badge.tsrx';
+import Badge, { tone, size as big } from './badge.tsui';
 
 export default function App() @{
 	let count = state(0);
@@ -31,8 +31,8 @@ export default function Badge({ value }: { value: number }) @{
 }
 `;
 const files: CodeFile[] = [
-	{ name: 'app.tsrx', code: app },
-	{ name: 'badge.tsrx', code: badge },
+	{ name: 'app.tsui', code: app },
+	{ name: 'badge.tsui', code: badge },
 ];
 
 const at = (source: string, needle: string, delta = 0, nth = 0) => {
@@ -66,79 +66,79 @@ describe('go to definition', () => {
 		found && files.find((file) => file.name === found.file)!.code.slice(found.start, found.end);
 
 	it('jumps from a use to the name’s declaration in the same file', () => {
-		const found = definition('app.tsrx', at(app, 'count}', 1));
-		expect(found).toMatchObject({ file: 'app.tsrx', start: at(app, 'count = state') });
+		const found = definition('app.tsui', at(app, 'count}', 1));
+		expect(found).toMatchObject({ file: 'app.tsui', start: at(app, 'count = state') });
 		expect(text(found)).toBe('count');
 	});
 
 	it('reads the inner declaration where one name shadows another', () => {
-		expect(definition('app.tsrx', at(app, 'count}</i>', 1))).toMatchObject({ start: at(app, 'count of') });
+		expect(definition('app.tsui', at(app, 'count}</i>', 1))).toMatchObject({ start: at(app, 'count of') });
 	});
 
 	it('follows an import into the block file that declares it, through an alias too', () => {
-		expect(definition('app.tsrx', at(app, '<Badge', 2))).toMatchObject({ file: 'badge.tsrx', start: at(badge, 'Badge(') });
-		expect(definition('app.tsrx', at(app, 'tone +', 1))).toMatchObject({ file: 'badge.tsrx', start: at(badge, 'tone =') });
-		expect(definition('app.tsrx', at(app, 'big;', 1))).toMatchObject({ file: 'badge.tsrx', start: at(badge, 'size =') });
+		expect(definition('app.tsui', at(app, '<Badge', 2))).toMatchObject({ file: 'badge.tsui', start: at(badge, 'Badge(') });
+		expect(definition('app.tsui', at(app, 'tone +', 1))).toMatchObject({ file: 'badge.tsui', start: at(badge, 'tone =') });
+		expect(definition('app.tsui', at(app, 'big;', 1))).toMatchObject({ file: 'badge.tsui', start: at(badge, 'size =') });
 	});
 
 	it('stops at the import for a package’s name, and answers nothing off a name', () => {
-		expect(definition('app.tsrx', at(app, 'state(0)', 1))).toMatchObject({ file: 'app.tsrx', start: at(app, 'state }') });
-		expect(definition('app.tsrx', at(app, '<div>', 1))).toBeNull();
+		expect(definition('app.tsui', at(app, 'state(0)', 1))).toMatchObject({ file: 'app.tsui', start: at(app, 'state }') });
+		expect(definition('app.tsui', at(app, '<div>', 1))).toBeNull();
 	});
 });
 
 describe('rename', () => {
 	it('renames a local and every use of it, leaving a shadowing name alone', () => {
-		const out = applied(rename('app.tsrx', at(app, 'count++', 1), 'clicks'));
-		expect(out['app.tsrx']).toContain('let clicks = state(0);');
-		expect(out['app.tsrx']).toContain('<Badge value={clicks} />');
-		expect(out['app.tsrx']).toContain('{label} {clicks}</button>');
-		expect(out['app.tsrx']).toContain('@for (const count of [1, 2]; key count)');
-		expect(out['app.tsrx']).toContain('<i>{count}</i>');
-		expect(out['badge.tsrx']).toBe(badge);
+		const out = applied(rename('app.tsui', at(app, 'count++', 1), 'clicks'));
+		expect(out['app.tsui']).toContain('let clicks = state(0);');
+		expect(out['app.tsui']).toContain('<Badge value={clicks} />');
+		expect(out['app.tsui']).toContain('{label} {clicks}</button>');
+		expect(out['app.tsui']).toContain('@for (const count of [1, 2]; key count)');
+		expect(out['app.tsui']).toContain('<i>{count}</i>');
+		expect(out['badge.tsui']).toBe(badge);
 	});
 
 	it('writes one edit per file, so the editor makes one undo step per file', () => {
-		const answer = rename('badge.tsrx', at(badge, 'tone ='), 'hue');
+		const answer = rename('badge.tsui', at(badge, 'tone ='), 'hue');
 		if (!('edits' in answer)) throw new Error(answer.refused);
-		expect(answer.edits.map((edit) => edit.file).sort()).toEqual(['app.tsrx', 'badge.tsrx']);
+		expect(answer.edits.map((edit) => edit.file).sort()).toEqual(['app.tsui', 'badge.tsui']);
 	});
 
 	it('renames an export and the files that import it by that name, from either end', () => {
 		for (const [file, offset] of [
-			['badge.tsrx', at(badge, 'tone =')],
-			['app.tsrx', at(app, 'tone +')],
+			['badge.tsui', at(badge, 'tone =')],
+			['app.tsui', at(app, 'tone +')],
 		] as const) {
 			const out = applied(rename(file, offset, 'hue'));
-			expect(out['badge.tsrx']).toContain("export const hue = 'red';");
-			expect(out['badge.tsrx']).toContain('<b class={hue}>');
-			expect(out['app.tsrx']).toContain("import Badge, { hue, size as big } from './badge.tsrx';");
-			expect(out['app.tsrx']).toContain('const label = hue + big;');
+			expect(out['badge.tsui']).toContain("export const hue = 'red';");
+			expect(out['badge.tsui']).toContain('<b class={hue}>');
+			expect(out['app.tsui']).toContain("import Badge, { hue, size as big } from './badge.tsui';");
+			expect(out['app.tsui']).toContain('const label = hue + big;');
 		}
 	});
 
 	it('keeps an alias: renaming the export changes only the imported name, renaming the alias only the local', () => {
-		const exported = applied(rename('badge.tsrx', at(badge, 'size ='), 'scale'));
-		expect(exported['app.tsrx']).toContain('{ tone, scale as big }');
-		expect(exported['app.tsrx']).toContain('tone + big');
-		const alias = applied(rename('app.tsrx', at(app, 'big;'), 'large'));
-		expect(alias['app.tsrx']).toContain('{ tone, size as large }');
-		expect(alias['app.tsrx']).toContain('tone + large');
-		expect(alias['badge.tsrx']).toBe(badge);
+		const exported = applied(rename('badge.tsui', at(badge, 'size ='), 'scale'));
+		expect(exported['app.tsui']).toContain('{ tone, scale as big }');
+		expect(exported['app.tsui']).toContain('tone + big');
+		const alias = applied(rename('app.tsui', at(app, 'big;'), 'large'));
+		expect(alias['app.tsui']).toContain('{ tone, size as large }');
+		expect(alias['app.tsui']).toContain('tone + large');
+		expect(alias['badge.tsui']).toBe(badge);
 	});
 
 	it('renames a default import’s local name only', () => {
-		const out = applied(rename('app.tsrx', at(app, '<Badge', 1), 'Pill'));
-		expect(out['app.tsrx']).toContain("import Pill, { tone, size as big } from './badge.tsrx';");
-		expect(out['app.tsrx']).toContain('<Pill value={count} />');
-		expect(out['badge.tsrx']).toBe(badge);
+		const out = applied(rename('app.tsui', at(app, '<Badge', 1), 'Pill'));
+		expect(out['app.tsui']).toContain("import Pill, { tone, size as big } from './badge.tsui';");
+		expect(out['app.tsui']).toContain('<Pill value={count} />');
+		expect(out['badge.tsui']).toBe(badge);
 	});
 
 	it('refuses a package’s name, a name that is not one, and a name that would change what other code reads', () => {
-		expect(rename('app.tsrx', at(app, 'state(0)', 1), 'watch')).toHaveProperty('refused');
-		expect(rename('app.tsrx', at(app, 'count++', 1), '2x')).toHaveProperty('refused');
-		expect(rename('app.tsrx', at(app, 'count++', 1), 'label')).toHaveProperty('refused');
-		expect(rename('app.tsrx', at(app, '<div>', 1), 'x')).toHaveProperty('refused');
+		expect(rename('app.tsui', at(app, 'state(0)', 1), 'watch')).toHaveProperty('refused');
+		expect(rename('app.tsui', at(app, 'count++', 1), '2x')).toHaveProperty('refused');
+		expect(rename('app.tsui', at(app, 'count++', 1), 'label')).toHaveProperty('refused');
+		expect(rename('app.tsui', at(app, '<div>', 1), 'x')).toHaveProperty('refused');
 	});
 
 	it('refuses a name that would capture another name’s uses, though the result parses', () => {
@@ -164,15 +164,15 @@ describe('rename', () => {
 	});
 
 	it('refuses a name that is also a property key, as in { value }, rather than change which property it names', () => {
-		expect(rename('badge.tsrx', at(badge, 'value}'), 'amount')).toEqual({ refused: expect.stringContaining('property name') });
+		expect(rename('badge.tsui', at(badge, 'value}'), 'amount')).toEqual({ refused: expect.stringContaining('property name') });
 	});
 
 	it('says where a rename would start, and that a tag, an attribute or a keyword cannot be renamed', () => {
 		const completer = createCompleter();
 		completer.observe(files);
-		expect(completer.renameable('app.tsrx', at(app, 'count++', 2), files)).toMatchObject({ start: at(app, 'count++'), end: at(app, 'count++') + 5, name: 'count' });
+		expect(completer.renameable('app.tsui', at(app, 'count++', 2), files)).toMatchObject({ start: at(app, 'count++'), end: at(app, 'count++') + 5, name: 'count' });
 		for (const offset of [at(app, '<div>', 2), at(app, 'onClick', 2), at(app, 'export default', 2), at(app, 'state(0)', 1)])
-			expect(completer.renameable('app.tsrx', offset, files)).toHaveProperty('refused');
+			expect(completer.renameable('app.tsui', offset, files)).toHaveProperty('refused');
 	});
 });
 
@@ -194,7 +194,7 @@ describe('rename of every name in every <Code> sample on the site', () => {
 			files: block.files.map((file) => ({ name: file.name, code: file.code })),
 		})),
 	);
-	const script = (name: string) => name.endsWith('.tsrx') || name.endsWith('.ts');
+	const script = (name: string) => name.endsWith('.tsui') || name.endsWith('.ts');
 	// Refusals that are right: a package's name, and a name that is also a property key.
 	const RIGHTLY_REFUSED = ['comes from', 'property name'];
 
@@ -227,7 +227,7 @@ describe('rename of every name in every <Code> sample on the site', () => {
 		let renamed = 0;
 		let fresh = 0;
 		for (const { where, files: given } of blocks) {
-			if (!given.some((file) => file.name.endsWith('.tsrx'))) continue;
+			if (!given.some((file) => file.name.endsWith('.tsui'))) continue;
 			for (const file of given.filter((entry) => script(entry.name))) {
 				const module = analyze(file.code, { path: `/${file.name}` });
 				if (module.diagnostics.length > 0) continue;

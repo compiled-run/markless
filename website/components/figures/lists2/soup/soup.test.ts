@@ -5,7 +5,7 @@ import { drawing } from './scene.ts';
 
 const art = drawing();
 const page = readFileSync(new URL('../../../../pages/_lists-key-2.mdx', import.meta.url), 'utf8');
-const piece = readFileSync(new URL('./soup-anatomy.tsrx', import.meta.url), 'utf8');
+const piece = readFileSync(new URL('./soup-anatomy.tsui', import.meta.url), 'utf8');
 
 describe('one café table, remembered two ways', () => {
 	it('swaps two diners and nobody else', () => {
@@ -83,7 +83,7 @@ describe('one café table, remembered two ways', () => {
 	});
 
 	it('is on the trial page', () => {
-		expect(page).toContain("import SoupAnatomy from '../components/figures/lists2/soup/soup-anatomy.tsrx';");
+		expect(page).toContain("import SoupAnatomy from '../components/figures/lists2/soup/soup-anatomy.tsui';");
 		expect(page).toContain('<SoupAnatomy />');
 	});
 });

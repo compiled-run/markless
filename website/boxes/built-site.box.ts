@@ -64,7 +64,7 @@ export default box(
 			rules.findLast((rule) => rule.pattern.test(path))?.cacheControl ?? WORKERS_DEFAULT_CACHE;
 
 		const html = readFileSync(join(out, 'index.html'), 'utf8');
-		// theme.js adds the faces from its script's data-fonts, which document.tsrx fills from styles/fonts.ts.
+		// theme.js adds the faces from its script's data-fonts, which document.tsui fills from styles/fonts.ts.
 		const fontsAttribute = /<script src="[^"]*theme\.js"[^>]*data-fonts="([^"]+)"/.exec(html)?.[1];
 		if (!fontsAttribute) throw new Error('The home page has no theme.js script carrying data-fonts.');
 		const declared = JSON.parse(

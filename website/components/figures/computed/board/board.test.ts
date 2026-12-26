@@ -5,7 +5,7 @@ import { drawing } from './board.ts';
 
 const art = drawing();
 const page = readFileSync(new URL('../../../../pages/_computed-figure-variants.mdx', import.meta.url), 'utf8');
-const piece = readFileSync(new URL('./board-anatomy.tsrx', import.meta.url), 'utf8');
+const piece = readFileSync(new URL('./board-anatomy.tsui', import.meta.url), 'utf8');
 
 describe('a departures board with two trains', () => {
 	it('works each due time out from its own train alone', () => {
@@ -51,7 +51,7 @@ describe('a departures board with two trains', () => {
 	});
 
 	it('is on the trial page', () => {
-		expect(page).toContain("import BoardAnatomy from '../components/figures/computed/board/board-anatomy.tsrx';");
+		expect(page).toContain("import BoardAnatomy from '../components/figures/computed/board/board-anatomy.tsui';");
 		expect(page).toContain('<BoardAnatomy />');
 	});
 });

@@ -5,7 +5,7 @@ import { drawing } from './scene.ts';
 
 const art = drawing();
 const page = readFileSync(new URL('../../../../pages/_elements-gone2-1.mdx', import.meta.url), 'utf8');
-const piece = readFileSync(new URL('./wish-hands-anatomy.tsrx', import.meta.url), 'utf8');
+const piece = readFileSync(new URL('./wish-hands-anatomy.tsui', import.meta.url), 'utf8');
 
 describe('a wish stick in your hands that is on the page only while it is whole', () => {
 	it('snaps a whole stick, and says bending with no stick closes on nothing', () => {
@@ -40,7 +40,7 @@ describe('a wish stick in your hands that is on the page only while it is whole'
 	});
 
 	it('is on the trial page', () => {
-		expect(page).toContain("import WishHandsAnatomy from '../components/figures/elements2/wish-hands/wish-hands-anatomy.tsrx';");
+		expect(page).toContain("import WishHandsAnatomy from '../components/figures/elements2/wish-hands/wish-hands-anatomy.tsui';");
 		expect(page).toContain('<WishHandsAnatomy />');
 	});
 });

@@ -1,9 +1,9 @@
-import PageMeta from '../../components/page-meta.tsrx';
-import Subtitle from '../../components/docs/subtitle.tsrx';
-import Collapsible from '../../components/docs/collapsible.tsrx';
-import SiteNavbar from '../../components/docs/navbar/site-navbar.tsrx';
-import Sidebar from '../../components/docs/sidebar.tsrx';
-import NumberThreeAnatomy from '../../components/figures/lists2/number-three/number-three-anatomy.tsrx';
+import PageMeta from '../../components/page-meta.tsui';
+import Subtitle from '../../components/docs/subtitle.tsui';
+import Collapsible from '../../components/docs/collapsible.tsui';
+import SiteNavbar from '../../components/docs/navbar/site-navbar.tsui';
+import Sidebar from '../../components/docs/sidebar.tsui';
+import NumberThreeAnatomy from '../../components/figures/lists2/number-three/number-three-anatomy.tsui';
 
 <SiteNavbar />
 <Sidebar />
@@ -14,7 +14,7 @@ import NumberThreeAnatomy from '../../components/figures/lists2/number-three/num
 
 <Subtitle text="@for repeats an element once for every item in a list." />
 
-```tsrx title="weekend.tsrx"
+```tsui title="weekend.tsui"
 import { state } from '@markless/core';
 
 export default function Weekend() @{
@@ -50,7 +50,7 @@ Drag any man to another spot, and see who each slip points at.
 Key items by their position and a like lands on the wrong post as soon as a new one arrives. Like the engagement, then show the new post.
 
 <Code steps={[{ label: 'Like “We got engaged!!”, then press Show 1 post. Look at which post your like is on now.', shows: 'RIP Bubbles, the best goldfish a boy could have.' }, { label: 'Change `index i; key i` to `key post.id` and run it again. Like the engagement, then press Show 1 post: your like stays on the engagement.', source: 'key post.id' }]}>
-```tsrx title="feed.tsrx"
+```tsui title="feed.tsui"
 import { state } from '@markless/core';
 import { glide } from './glide.ts';
 import * as feed from './posts.ts';
@@ -329,8 +329,8 @@ Show a list sorted or filtered without changing it, and the copy keeps itself up
 
 Tap a snail to cheer it on.
 
-<Code steps={[{ label: 'Cheer Pebble, the pink snail, all the way to the lettuce.', shows: 'Pebble wins!' }, { label: 'Put the last snail on top: in race.tsrx, change `b.distance - a.distance` to `a.distance - b.distance`, then race again.', source: 'a.distance - b.distance' }, { label: 'Show only the podium: add `.slice(0, 3)` after the sort, then race. Watch a snail drop off the board and come back.', source: '.slice(0, 3)' }]}>
-```tsrx title="race.tsrx"
+<Code steps={[{ label: 'Cheer Pebble, the pink snail, all the way to the lettuce.', shows: 'Pebble wins!' }, { label: 'Put the last snail on top: in race.tsui, change `b.distance - a.distance` to `a.distance - b.distance`, then race again.', source: 'a.distance - b.distance' }, { label: 'Show only the podium: add `.slice(0, 3)` after the sort, then race. Watch a snail drop off the board and come back.', source: '.slice(0, 3)' }]}>
+```tsui title="race.tsui"
 import {
 	computed, element, state,
 } from '@markless/core';
@@ -734,7 +734,7 @@ Change a list once, and every place that shows part of it updates: make each pla
 Drag a shape into a hole.
 
 <Code steps={[{ label: 'Drag the square into the square hole. Then try the star in the square hole too.', shows: 'On the tray: 4' }, { label: 'Push all six through the square hole. The other three holes still show their cobweb: that is `@empty`.', shows: 'On the tray: 0' }, { label: 'Fix the toy: in rules.ts, make `fits` return `hole === shape.kind;`, then try the star on the square hole again.', source: 'return hole === shape.kind;' }]}>
-```tsrx title="sorter.tsrx"
+```tsui title="sorter.tsui"
 import {
 	computed, element, state,
 } from '@markless/core';
@@ -1282,7 +1282,7 @@ No mouse? Focus a shape, press 1 to 4 to choose a hole, then Enter.
 
 Add `index` to the loop. It counts from 0 and follows the order on the screen:
 
-```tsrx
+```tsui
 @for (const runner of board; index place; key runner.id) {
 	<li>{place + 1}. {runner.name}</li>
 }

@@ -1,9 +1,9 @@
-import Collapsible from '../../components/docs/collapsible.tsrx';
-import Subtitle from '../../components/docs/subtitle.tsrx';
-import PageMeta from '../../components/page-meta.tsrx';
-import SiteNavbar from '../../components/docs/navbar/site-navbar.tsrx';
-import Sidebar from '../../components/docs/sidebar.tsrx';
-import RunnerFigure from '../../components/figures/testing/runner-figure.tsrx';
+import Collapsible from '../../components/docs/collapsible.tsui';
+import Subtitle from '../../components/docs/subtitle.tsui';
+import PageMeta from '../../components/page-meta.tsui';
+import SiteNavbar from '../../components/docs/navbar/site-navbar.tsui';
+import Sidebar from '../../components/docs/sidebar.tsui';
+import RunnerFigure from '../../components/figures/testing/runner-figure.tsui';
 
 <SiteNavbar />
 <Sidebar />
@@ -18,7 +18,7 @@ import RunnerFigure from '../../components/figures/testing/runner-figure.tsrx';
 import { render } from '@markless/vitest-browser';
 import { expect, test } from 'vite-plus/test';
 import { page } from 'vite-plus/test/browser';
-import CoinBlock from './coin-block.tsrx';
+import CoinBlock from './coin-block.tsui';
 
 test('a bump pops one coin', async () => {
 	await render(CoinBlock);
@@ -40,17 +40,17 @@ A broken button looks like a working one until someone presses it. A test presse
 
 This robot runs `test.ts` on the Skip ad button from [Events](/concepts/events). Press the button on its chest.
 
-<Code bleed resultSize={45} lines={9} entry="robot.tsrx" steps={[{ label: "Press the button on the robot's chest.", shows: 'Failed: expected “starts in 0 seconds”, found “Your video starts in 10 seconds. Skip ad”' }, { label: 'In skip-ad.tsrx, change `seconds += 5` to `seconds = 0`, then press the robot again.', source: 'seconds = 0' }]}>
+<Code bleed resultSize={45} lines={9} entry="robot.tsui" steps={[{ label: "Press the button on the robot's chest.", shows: 'Failed: expected “starts in 0 seconds”, found “Your video starts in 10 seconds. Skip ad”' }, { label: 'In skip-ad.tsui, change `seconds += 5` to `seconds = 0`, then press the robot again.', source: 'seconds = 0' }]}>
 ```ts title="test.ts"
 import type { Robot }
-	from './robot.tsrx';
+	from './robot.tsui';
 
 export function test(robot: Robot) {
 	robot.press('Skip ad');
 	robot.expect('starts in 0 seconds');
 }
 ```
-```tsrx title="skip-ad.tsrx"
+```tsui title="skip-ad.tsui"
 import { state } from '@markless/core';
 
 export default function SkipAd() @{
@@ -72,13 +72,13 @@ export default function SkipAd() @{
 	</section>
 }
 ```
-```tsrx title="robot.tsrx"
+```tsui title="robot.tsui"
 import {
 	computed,
 	element,
 	state,
 } from '@markless/core';
-import SkipAd from './skip-ad.tsrx';
+import SkipAd from './skip-ad.tsui';
 import { test } from './test.ts';
 
 export type Robot = {
@@ -547,12 +547,12 @@ The robot did what a test does: it pressed Skip ad by its name, then read the sc
 
 ## You test the component you ship
 
-A test of a stand-in built only for testing can pass while the real component is broken. The test at the top of this page renders `coin-block.tsrx`, the same file this level uses.
+A test of a stand-in built only for testing can pass while the real component is broken. The test at the top of this page renders `coin-block.tsui`, the same file this level uses.
 
 Bump the coin block.
 
-<Code bleed resultSize={45} lines={13} entry="level.tsrx" steps={[{ label: 'Bump the coin block.', shows: 'found “Coins: 1”' }, { label: 'In coin-block.tsrx, change `coins++` to `coins += 5`, then bump the block.', source: 'coins += 5' }]}>
-```tsrx title="coin-block.tsrx"
+<Code bleed resultSize={45} lines={13} entry="level.tsui" steps={[{ label: 'Bump the coin block.', shows: 'found “Coins: 1”' }, { label: 'In coin-block.tsui, change `coins++` to `coins += 5`, then bump the block.', source: 'coins += 5' }]}>
+```tsui title="coin-block.tsui"
 import { state } from '@markless/core';
 
 export default function CoinBlock() @{
@@ -579,14 +579,14 @@ export default function CoinBlock() @{
 	</div>
 }
 ```
-```tsrx title="level.tsrx"
+```tsui title="level.tsui"
 import {
 	computed,
 	element,
 	state,
 } from '@markless/core';
 import CoinBlock
-	from './coin-block.tsrx';
+	from './coin-block.tsui';
 
 // What the test at the top expects.
 const expected = 'Coins: 1';
@@ -949,7 +949,7 @@ export default defineProject({
 });
 ```
 
-Put `coin-block.tsrx` and `coin-block.browser.ts` in `src/`, then run `npx vp test run --config vitest.config.ts`. Vitest shows each test as a row: green when it passes, red when it fails.
+Put `coin-block.tsui` and `coin-block.browser.ts` in `src/`, then run `npx vp test run --config vitest.config.ts`. Vitest shows each test as a row: green when it passes, red when it fails.
 
 <RunnerFigure />
 
@@ -965,7 +965,7 @@ Markless turns the component into HTML and puts that HTML on the page. Your test
 <Collapsible sprite="bulb" summary="Why does renderSSR() throw “was not transformed”?">
 
 - **`testSSR()` is missing** from the config's `plugins`.
-- **`renderSSR` was not called by name.** Write `renderSSR(CoinBlock)` with a component from its own `.tsrx` file and no props. A helper that is handed `renderSSR` as a value throws the same error.
+- **`renderSSR` was not called by name.** Write `renderSSR(CoinBlock)` with a component from its own `.tsui` file and no props. A helper that is handed `renderSSR` as a value throws the same error.
 
 </Collapsible>
 

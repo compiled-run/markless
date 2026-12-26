@@ -1,1 +1,1 @@
-export { pepper } from './pepper.tsrx';
+export { pepper } from './pepper.tsui';

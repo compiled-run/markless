@@ -1,4 +1,4 @@
-import SiteNavbar from '../components/docs/navbar/site-navbar.tsrx';
+import SiteNavbar from '../components/docs/navbar/site-navbar.tsui';
 
 <SiteNavbar />
 
@@ -8,22 +8,22 @@ import SiteNavbar from '../components/docs/navbar/site-navbar.tsrx';
 
 In every take you work the real thing: a `pages/` list and an address bar. The file you name or move decides which address opens your page, and an address with no file shows not found.
 
-Idea test 1: the sneaker's file gets the name you type, and that name is the address that opens it, exactly `volt.tsrx` answering `/volt`.
+Idea test 1: the sneaker's file gets the name you type, and that name is the address that opens it, exactly `volt.tsui` answering `/volt`.
 
-Idea test 2: the level-1 door leads to `/level-2`, which shows not found until you make `level-2.tsrx`, exactly a page existing because its file does.
+Idea test 2: the level-1 door leads to `/level-2`, which shows not found until you make `level-2.tsui`, exactly a page existing because its file does.
 
-Idea test 3: dragging `2026.tsrx` into `wrapped/` moves its page from `/2026` to `/wrapped/2026`, exactly a folder adding a part to the address.
+Idea test 3: dragging `2026.tsui` into `wrapped/` moves its page from `/2026` to `/wrapped/2026`, exactly a folder adding a part to the address.
 
-Idea test 4: renaming `hull-212.tsrx` moves the ship's page to the new name and leaves `/hull-212` not found, exactly the file name being the address.
+Idea test 4: renaming `hull-212.tsui` moves the ship's page to the new name and leaves `/hull-212` not found, exactly the file name being the address.
 
 ## 1. The sneaker drop
 
 Name a file in `pages/`, and its name is its address.
 
-<Code bleed resultSize={50} lines={16} entry="shop.tsrx" steps={[{ label: 'Name the new file, then press Save and open.', shows: 'Volt Runner' }, { label: 'Type an address no file has, and press Enter.', shows: 'no file answers' }]}>
-```tsrx title="shop.tsrx"
+<Code bleed resultSize={50} lines={16} entry="shop.tsui" steps={[{ label: 'Name the new file, then press Save and open.', shows: 'Volt Runner' }, { label: 'Type an address no file has, and press Enter.', shows: 'no file answers' }]}>
+```tsui title="shop.tsui"
 import { computed, state } from '@markless/core';
-import { Home, Sneaker } from './pages.tsrx';
+import { Home, Sneaker } from './pages.tsui';
 import { addressOf, field, fileAt, tidy } from './routes.ts';
 
 // Plays the router: the page shown is the file
@@ -33,7 +33,7 @@ export default function Shop() @{
 	let saved = state('');
 
 	const files = computed(() =>
-		saved ? ['index.tsrx', saved] : ['index.tsrx']);
+		saved ? ['index.tsui', saved] : ['index.tsui']);
 	const shown = computed(() => fileAt(files, address));
 
 	function visit(event: SubmitEvent) {
@@ -43,7 +43,7 @@ export default function Shop() @{
 
 	function save(event: SubmitEvent) {
 		event.preventDefault();
-		saved = `${field(event, 'name')}.tsrx`;
+		saved = `${field(event, 'name')}.tsui`;
 		address = addressOf(saved);
 	}
 
@@ -55,7 +55,7 @@ export default function Shop() @{
 		</form>
 
 		<div class="floor">
-			@if (shown === 'index.tsrx') {
+			@if (shown === 'index.tsui') {
 				<Home />
 			} @else if (shown) {
 				<Sneaker />
@@ -66,7 +66,7 @@ export default function Shop() @{
 
 		<form class="tree" onSubmit={save}>
 			<b>pages/</b>
-			<span>index.tsrx</span>
+			<span>index.tsui</span>
 			<label>
 				<input
 					name="name"
@@ -77,15 +77,15 @@ export default function Shop() @{
 					title="Small letters and numbers, with - between words"
 					autocomplete="off"
 				/>
-				.tsrx
+				.tsui
 			</label>
 			<button>Save and open</button>
 		</form>
 	</div>
 }
 ```
-```tsrx title="pages.tsrx"
-// pages/index.tsrx: the shop's front page.
+```tsui title="pages.tsui"
+// pages/index.tsui: the shop's front page.
 export function Home() @{
 	<div class="home">
 		<i class="shoebox" />
@@ -103,10 +103,10 @@ export function Sneaker() @{
 ```
 ```ts title="routes.ts"
 // The router's rule: a file's path in pages/,
-// without .tsrx, is its address, and a file
+// without .tsui, is its address, and a file
 // named index answers its folder.
 export function addressOf(file: string) {
-	const path = file.replace(/\.tsrx$/, '');
+	const path = file.replace(/\.tsui$/, '');
 	return `/${path.replace(/(^|\/)index$/, '')}`;
 }
 
@@ -265,23 +265,23 @@ export const tidy = (typed: string) =>
 ```
 </Code>
 
-In an app, `Home` is `pages/index.tsrx` and the sneaker is the file you named, each with `export default`.
+In an app, `Home` is `pages/index.tsui` and the sneaker is the file you named, each with `export default`.
 
 ## 2. The missing level
 
 An address with no file shows not found until you add the file.
 
-<Code bleed resultSize={50} lines={16} entry="game.tsrx" steps={[{ label: 'Go through the door.', shows: 'no file answers' }, { label: 'Make level-2.tsrx in pages/.', shows: 'New level' }]}>
-```tsrx title="game.tsrx"
+<Code bleed resultSize={50} lines={16} entry="game.tsui" steps={[{ label: 'Go through the door.', shows: 'no file answers' }, { label: 'Make level-2.tsui in pages/.', shows: 'New level' }]}>
+```tsui title="game.tsui"
 import { computed, state } from '@markless/core';
-import { LevelOne, NewLevel } from './pages.tsrx';
+import { LevelOne, NewLevel } from './pages.tsui';
 import { field, fileAt, tidy } from './routes.ts';
 
 // Plays the router: the page shown is the file
 // in pages/ whose name is the address.
 export default function Game() @{
 	let address = state('/level-1');
-	let files = state(['level-1.tsrx']);
+	let files = state(['level-1.tsui']);
 	const shown = computed(() => fileAt(files, address));
 
 	function visit(event: SubmitEvent) {
@@ -291,7 +291,7 @@ export default function Game() @{
 
 	function create(event: SubmitEvent) {
 		event.preventDefault();
-		const file = `${field(event, 'name')}.tsrx`;
+		const file = `${field(event, 'name')}.tsui`;
 		if (!files.includes(file)) files.push(file);
 	}
 
@@ -303,7 +303,7 @@ export default function Game() @{
 		</form>
 
 		<div class="world">
-			@if (shown === 'level-1.tsrx') {
+			@if (shown === 'level-1.tsui') {
 				<LevelOne go={(to) => (address = to)} />
 			} @else if (shown) {
 				<NewLevel />
@@ -330,15 +330,15 @@ export default function Game() @{
 					title="Small letters and numbers, with - between words"
 					autocomplete="off"
 				/>
-				.tsrx
+				.tsui
 			</label>
 			<button>New file</button>
 		</form>
 	</div>
 }
 ```
-```tsrx title="pages.tsrx"
-// pages/level-1.tsrx: its door links to /level-2.
+```tsui title="pages.tsui"
+// pages/level-1.tsui: its door links to /level-2.
 export function LevelOne(props: {
 	go: (to: string) => void;
 }) @{
@@ -363,10 +363,10 @@ export function NewLevel() @{
 ```
 ```ts title="routes.ts"
 // The router's rule: a file's path in pages/,
-// without .tsrx, is its address, and a file
+// without .tsui, is its address, and a file
 // named index answers its folder.
 export function addressOf(file: string) {
-	const path = file.replace(/\.tsrx$/, '');
+	const path = file.replace(/\.tsui$/, '');
 	return `/${path.replace(/(^|\/)index$/, '')}`;
 }
 
@@ -567,10 +567,10 @@ In an app, each level is its own file in `pages/` with `export default`, and the
 
 A folder adds its name to the address of each file in it.
 
-<Code bleed resultSize={50} lines={16} entry="desk.tsrx" steps={[{ label: 'Drag 2026.tsrx into wrapped/.', shows: 'no file answers' }, { label: 'Press its new address.', presses: '/wrapped/2026' }]}>
-```tsrx title="desk.tsrx"
+<Code bleed resultSize={50} lines={16} entry="desk.tsui" steps={[{ label: 'Drag 2026.tsui into wrapped/.', shows: 'no file answers' }, { label: 'Press its new address.', presses: '/wrapped/2026' }]}>
+```tsui title="desk.tsui"
 import { computed, state } from '@markless/core';
-import { Home, Year } from './pages.tsrx';
+import { Home, Year } from './pages.tsui';
 import { addressOf, field, fileAt, tidy } from './routes.ts';
 
 // Plays the router: the page shown is the file
@@ -579,9 +579,9 @@ export default function Desk() @{
 	let address = state('/2026');
 	let folder = state('');
 
-	const year = computed(() => `${folder}2026.tsrx`);
+	const year = computed(() => `${folder}2026.tsui`);
 	const shown = computed(() =>
-		fileAt(['index.tsrx', year], address));
+		fileAt(['index.tsui', year], address));
 
 	function visit(event: SubmitEvent) {
 		event.preventDefault();
@@ -596,7 +596,7 @@ export default function Desk() @{
 		</form>
 
 		<div class="desk">
-			@if (shown === 'index.tsrx') {
+			@if (shown === 'index.tsui') {
 				<Home />
 			} @else if (shown) {
 				<Year />
@@ -614,27 +614,27 @@ export default function Desk() @{
 				<button
 					class="name"
 					draggable="true"
-					aria-label="Move 2026.tsrx in or out of wrapped/"
+					aria-label="Move 2026.tsui in or out of wrapped/"
 					onDragStart={(event) =>
 						event.dataTransfer?.setData('text/plain', year)}
 					onClick={() => (folder = folder ? '' : 'wrapped/')}
 				>
-					2026.tsrx
+					2026.tsui
 				</button>
 				<button onClick={() => (address = addressOf(year))}>
 					{addressOf(year)}
 				</button>
 			</p>
 			<p class="file">
-				index.tsrx
+				index.tsui
 				<button onClick={() => (address = '/')}>/</button>
 			</p>
 		</div>
 	</div>
 }
 ```
-```tsrx title="pages.tsrx"
-// pages/index.tsrx: the front page.
+```tsui title="pages.tsui"
+// pages/index.tsui: the front page.
 export function Home() @{
 	<div class="home">
 		<i class="calendar" />
@@ -642,7 +642,7 @@ export function Home() @{
 	</div>
 }
 
-// pages/2026.tsrx: the year on one card.
+// pages/2026.tsui: the year on one card.
 export function Year() @{
 	<div class="card">
 		<b>Your 2026</b>
@@ -654,10 +654,10 @@ export function Year() @{
 ```
 ```ts title="routes.ts"
 // The router's rule: a file's path in pages/,
-// without .tsrx, is its address, and a file
+// without .tsui, is its address, and a file
 // named index answers its folder.
 export function addressOf(file: string) {
-	const path = file.replace(/\.tsrx$/, '');
+	const path = file.replace(/\.tsui$/, '');
 	return `/${path.replace(/(^|\/)index$/, '')}`;
 }
 
@@ -851,16 +851,16 @@ export const tidy = (typed: string) =>
 ```
 </Code>
 
-In an app, `Home` is `pages/index.tsrx`, the card is `pages/wrapped/2026.tsrx` once you move it, and each has `export default`.
+In an app, `Home` is `pages/index.tsui`, the card is `pages/wrapped/2026.tsui` once you move it, and each has `export default`.
 
 ## 4. The shipyard
 
 Rename a file, and its address moves with it.
 
-<Code bleed resultSize={50} lines={16} entry="yard.tsrx" steps={[{ label: 'Rename hull-212.tsrx and press Enter.', shows: 'no file answers' }, { label: 'Rename it sea-otter, then press /sea-otter.', presses: '/sea-otter' }]}>
-```tsrx title="yard.tsrx"
+<Code bleed resultSize={50} lines={16} entry="yard.tsui" steps={[{ label: 'Rename hull-212.tsui and press Enter.', shows: 'no file answers' }, { label: 'Rename it sea-otter, then press /sea-otter.', presses: '/sea-otter' }]}>
+```tsui title="yard.tsui"
 import { computed, state } from '@markless/core';
-import { Home, Ship } from './pages.tsrx';
+import { Home, Ship } from './pages.tsui';
 import { addressOf, field, fileAt, tidy } from './routes.ts';
 
 // Plays the router: the page shown is the file
@@ -869,9 +869,9 @@ export default function Yard() @{
 	let address = state('/hull-212');
 	let name = state('hull-212');
 
-	const ship = computed(() => `${name}.tsrx`);
+	const ship = computed(() => `${name}.tsui`);
 	const shown = computed(() =>
-		fileAt(['index.tsrx', ship], address));
+		fileAt(['index.tsui', ship], address));
 
 	function visit(event: SubmitEvent) {
 		event.preventDefault();
@@ -891,7 +891,7 @@ export default function Yard() @{
 		</form>
 
 		<div class="slipway">
-			@if (shown === 'index.tsrx') {
+			@if (shown === 'index.tsui') {
 				<Home />
 			} @else if (shown) {
 				<Ship />
@@ -903,7 +903,7 @@ export default function Yard() @{
 		<div class="tree">
 			<b>pages/</b>
 			<p>
-				index.tsrx
+				index.tsui
 				<button onClick={() => (address = '/')}>/</button>
 			</p>
 			<form onSubmit={rename}>
@@ -916,7 +916,7 @@ export default function Yard() @{
 					title="Small letters and numbers, with - between words"
 					autocomplete="off"
 				/>
-				.tsrx
+				.tsui
 				<button
 					type="button"
 					onClick={() => (address = addressOf(ship))}
@@ -928,8 +928,8 @@ export default function Yard() @{
 	</div>
 }
 ```
-```tsrx title="pages.tsrx"
-// pages/index.tsrx: the yard's front page.
+```tsui title="pages.tsui"
+// pages/index.tsui: the yard's front page.
 export function Home() @{
 	<div class="home">
 		<b>Harbour Yard</b>
@@ -948,10 +948,10 @@ export function Ship() @{
 ```
 ```ts title="routes.ts"
 // The router's rule: a file's path in pages/,
-// without .tsrx, is its address, and a file
+// without .tsui, is its address, and a file
 // named index answers its folder.
 export function addressOf(file: string) {
-	const path = file.replace(/\.tsrx$/, '');
+	const path = file.replace(/\.tsui$/, '');
 	return `/${path.replace(/(^|\/)index$/, '')}`;
 }
 
@@ -1107,4 +1107,4 @@ export const tidy = (typed: string) =>
 ```
 </Code>
 
-In an app, `Home` is `pages/index.tsrx` and the ship is a file in `pages/` with `export default`, whatever you name it.
+In an app, `Home` is `pages/index.tsui` and the ship is a file in `pages/` with `export default`, whatever you name it.

@@ -70,7 +70,7 @@ export function createLinker(modules: readonly CompiledModule[], host: LinkHost)
 		if (!module)
 			return Promise.reject(
 				new Error(
-					`Cannot import "${specifier}". A Code block can import @markless/core, @markless/ui and the block's own .tsrx, .ts and .css files.`,
+					`Cannot import "${specifier}". A Code block can import @markless/core, @markless/ui and the block's own .tsui, .ts and .css files.`,
 				),
 			);
 		linked = linkModule(module);

@@ -37,7 +37,7 @@ export const FIRST_SECTION: Readonly<Record<string, string>> = {
 	'/router/pages': 'add-a-page-by-adding-a-file',
 	'/start/migrate': 'how-it-works',
 	'/start/new-app': 'create-your-app',
-	'/start/reading-tsrx': 'point-at-a-line',
+	'/start/reading-tsui': 'point-at-a-line',
 	'/tooling/diagnostics': 'while-you-work-an-error-shows-over-your-page',
 	'/tooling/editor-setup': 'your-editor-checks-as-you-type',
 	'/tooling/testing': 'a-test-catches-a-broken-button-before-your-users-do',

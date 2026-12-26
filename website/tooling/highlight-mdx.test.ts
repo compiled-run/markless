@@ -66,7 +66,7 @@ test('a table without a header row, or with one column, is left as it was', () =
 
 test('highlighting preserves the element order used by client navigation', async () => {
 	const code = await transformMdxRoute(
-		'import Note from "./note.tsrx";\n\n# Title\n\n<Note />\n\n## First\n\n```text\nplain\n```\n\n## Second\n',
+		'import Note from "./note.tsui";\n\n# Title\n\n<Note />\n\n## First\n\n```text\nplain\n```\n\n## Second\n',
 		'/page.mdx',
 	);
 	const transform = highlightMdx().transform as {
@@ -125,7 +125,7 @@ function childrenOf(code: string): { html: string[]; tags: string[][] } {
 
 test('a fence in markdown between a component’s tags is highlighted and framed like a top-level one', async () => {
 	const source =
-		'import Note from "./note.tsrx";\n\n# Title\n\n<Note title="Why">\n\nCall `state` once.\n\n```ts\nconst count: number = 1;\n```\n\n</Note>\n\n## After\n';
+		'import Note from "./note.tsui";\n\n# Title\n\n<Note title="Why">\n\nCall `state` once.\n\n```ts\nconst count: number = 1;\n```\n\n</Note>\n\n## After\n';
 	const transform = highlightMdx().transform as {
 		handler: (code: string, id: string) => Promise<{ code: string } | undefined>;
 	};
@@ -161,13 +161,13 @@ import { transformMdxRoute } from ${JSON.stringify(new URL('../../packages/route
 const gridPath = ${JSON.stringify(new URL('./fixtures/gridlist.mdx', import.meta.url).pathname)};
 const statePath = ${JSON.stringify(new URL('./fixtures/state-cups.mdx', import.meta.url).pathname)};
 const source = fs.readFileSync(gridPath, 'utf8');
-const fences = text => [...text.matchAll(/^\x60\x60\x60tsrx\\n([\\s\\S]*?)^\x60\x60\x60/gm)].map(match=>match[1].replace(/\\n+$/,''));
+const fences = text => [...text.matchAll(/^\x60\x60\x60tsui\\n([\\s\\S]*?)^\x60\x60\x60/gm)].map(match=>match[1].replace(/\\n+$/,''));
 const grid = fences(source), state = fences(fs.readFileSync(statePath, 'utf8'));
 const prior = process.argv[1] === 'cups' ? state.find(text=>text.includes('function Cups()')) : grid.find(text=>text.includes('function Files()'));
 const service = createQuickInfoService();
-const priorInfo = service.queryFence(prior, 'tsrx');
+const priorInfo = service.queryFence(prior, 'tsui');
 const incomplete = grid.filter(text=>text.startsWith('<gridlist.root multiple')||text.startsWith('<gridlist.root wrap'));
-const infos = incomplete.map(text=>service.queryFence(text, 'tsrx'));
+const infos = incomplete.map(text=>service.queryFence(text, 'tsui'));
 const code = await transformMdxRoute(source,gridPath);
 const transformed = await highlightMdx().transform.handler(code,gridPath);
 process.stdout.write(JSON.stringify({priorInfo,infos,code:transformed.code}));
@@ -201,8 +201,8 @@ process.stdout.write(JSON.stringify({priorInfo,infos,code:transformed.code}));
 		expect(html).toContain(
 			'Several rows can be picked at once. Writing it also makes the list selectable.',
 		);
-		expect(html).toContain('class="tsrx-hover" tabindex="0" role="img" aria-label=');
-		expect(html).toContain('class="tsrx-tip" aria-hidden="true"');
+		expect(html).toContain('class="tsui-hover" tabindex="0" role="img" aria-label=');
+		expect(html).toContain('class="tsui-tip" aria-hidden="true"');
 		if (process.env.MARKLESS_FENCE_EVIDENCE) {
 			mkdirSync(process.env.MARKLESS_FENCE_EVIDENCE, { recursive: true });
 			writeFileSync(join(process.env.MARKLESS_FENCE_EVIDENCE, name + '.json'), stdout);

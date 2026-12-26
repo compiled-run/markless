@@ -1,12 +1,12 @@
-import PageMeta from '../../components/page-meta.tsrx';
-import Collapsible from '../../components/docs/collapsible.tsrx';
-import SiteNavbar from '../../components/docs/navbar/site-navbar.tsrx';
-import Sidebar from '../../components/docs/sidebar.tsrx';
-import Subtitle from '../../components/docs/subtitle.tsrx';
-import DistrictWall from '../../components/figures/pages-district-wall/wall.tsrx';
-import MarkdownGuide from '../../components/figures/pages-markdown3/guide.tsrx';
-import PagesTree from '../../components/figures/pages-files-r6-tree/tree.tsrx';
-import PagesReserved from '../../components/figures/pages-reserved/reserved.tsrx';
+import PageMeta from '../../components/page-meta.tsui';
+import Collapsible from '../../components/docs/collapsible.tsui';
+import SiteNavbar from '../../components/docs/navbar/site-navbar.tsui';
+import Sidebar from '../../components/docs/sidebar.tsui';
+import Subtitle from '../../components/docs/subtitle.tsui';
+import DistrictWall from '../../components/figures/pages-district-wall/wall.tsui';
+import MarkdownGuide from '../../components/figures/pages-markdown3/guide.tsui';
+import PagesTree from '../../components/figures/pages-files-r6-tree/tree.tsui';
+import PagesReserved from '../../components/figures/pages-reserved/reserved.tsui';
 
 <SiteNavbar />
 <Sidebar />
@@ -17,7 +17,7 @@ import PagesReserved from '../../components/figures/pages-reserved/reserved.tsrx
 
 <Subtitle text="Every address in your app, like `/menu`, is a file in the pages folder." terms={['pages folder']} />
 
-```tsrx title="pages/menu.tsrx"
+```tsui title="pages/menu.tsui"
 import { state } from '@markless/core';
 
 export default function Menu() @{
@@ -35,7 +35,7 @@ export default function Menu() @{
 }
 ```
 
-This file is **`pages/menu.tsrx`**, so it is the page at **`/menu`**. A user there sees the component it exports with **`export default`**.
+This file is **`pages/menu.tsui`**, so it is the page at **`/menu`**. A user there sees the component it exports with **`export default`**.
 
 ## Add a page by adding a file
 
@@ -45,30 +45,30 @@ Drag a pink file into `pages` or `shop`. Drag one out, or press a file twice to 
 
 <PagesTree />
 
-Press `broken.tsrx` too. Its page throws an error, so the window shows `500.tsrx`.
+Press `broken.tsui` too. Its page throws an error, so the window shows `500.tsui`.
 
-Every `.tsrx` and `.mdx` file in `pages` is a page, so keep your other components in another folder.
+Every `.tsui` and `.mdx` file in `pages` is a page, so keep your other components in another folder.
 
 ## 404 and 500 pages
 
-**`404.tsrx`** shows when no file fits the address. **`500.tsrx`** shows when a page throws an error.
+**`404.tsui`** shows when no file fits the address. **`500.tsui`** shows when a page throws an error.
 
 <PagesReserved />
 
 - Put both straight in `pages`. An app has one of each.
 - Skip them, and your visitor gets a bare line of text: "Not found" or "Internal Server Error".
-- While you develop, a broken page shows the error itself. Only your visitors see `500.tsrx`.
+- While you develop, a broken page shows the error itself. Only your visitors see `500.tsui`.
 
 ## A variable in the address
 
-A shop with 300 products should not need 300 page files. Name one file `[name].tsrx`, and it is the page for all of them.
+A shop with 300 products should not need 300 page files. Name one file `[name].tsui`, and it is the page for all of them.
 
 Pick a fighter. The address in the bar changes, and the file stays the same until you reach the boss.
 
 <Code bleed resultSize={50} lines={13} address="/fighters/mara" steps={[{ label: 'Press the right arrow until the boss steps up.', shows: 'Final battle' }, { label: 'Change `Fight!` to `{params.name} wins!`.', source: '{params.name} wins!' }]}>
-```tsrx title="pages/fighters/[name].tsrx"
+```tsui title="pages/fighters/[name].tsui"
 import { Wheel } from
-	'../../wheel.tsrx';
+	'../../wheel.tsui';
 
 export default function Fighter({
 	params,
@@ -80,17 +80,17 @@ export default function Fighter({
 	</Wheel>
 }
 ```
-```tsrx title="pages/fighters/boss.tsrx"
+```tsui title="pages/fighters/boss.tsui"
 import { Wheel } from
-	'../../wheel.tsrx';
+	'../../wheel.tsui';
 
 export default function Boss() @{
-	<Wheel at="boss" file="boss.tsrx">
+	<Wheel at="boss" file="boss.tsui">
 		<p class="call">Final battle</p>
 	</Wheel>
 }
 ```
-```tsrx title="wheel.tsrx"
+```tsui title="wheel.tsui"
 import { state } from '@markless/core';
 import type { Children } from '@markless/core';
 import { navigate } from '@markless/router';
@@ -106,7 +106,7 @@ export function Wheel({ at, file, children }: {
 	children: Children;
 }) @{
 	let pick = state(names.indexOf(at));
-	const lair = file === 'boss.tsrx';
+	const lair = file === 'boss.tsui';
 
 	function go(name: string) {
 		pick = names.indexOf(name);
@@ -152,7 +152,7 @@ export function Wheel({ at, file, children }: {
 
 		<p class="card">
 			<span>
-				pages/fighters/{file ?? '[name].tsrx'}
+				pages/fighters/{file ?? '[name].tsui'}
 			</span>
 			<b>
 				{lair
@@ -366,7 +366,7 @@ export function Wheel({ at, file, children }: {
 ```
 </Code>
 
-Every fighter but the boss shares one file, `pages/fighters/[name].tsrx`. It reads **`params.name`** to know which one the address asked for.
+Every fighter but the boss shares one file, `pages/fighters/[name].tsui`. It reads **`params.name`** to know which one the address asked for.
 
 ### Addresses of any length
 
@@ -374,14 +374,14 @@ Brackets take one part of the address. Put three dots inside them, and the file 
 
 Point along the branch and press. The saw cuts at the nearest slash.
 
-<Code bleed resultSize={44} lines={23} address="/tree/bough/branch/twig/leaf" steps={[{ label: 'Saw off the branch between the man and the tree.', shows: "'bough'" }, { label: 'In the address bar, type `/tree/a/b/c` and press Enter.', shows: "'a/b/c'" }, { label: 'In `pages/tree/[...rest].tsrx`, change `split(\'/\')` to `split(\'/\', 2)`.', source: "split('/', 2)" }]}>
-```tsrx title="pages/tree/[...rest].tsrx"
+<Code bleed resultSize={44} lines={23} address="/tree/bough/branch/twig/leaf" steps={[{ label: 'Saw off the branch between the man and the tree.', shows: "'bough'" }, { label: 'In the address bar, type `/tree/a/b/c` and press Enter.', shows: "'a/b/c'" }, { label: 'In `pages/tree/[...rest].tsui`, change `split(\'/\')` to `split(\'/\', 2)`.', source: "split('/', 2)" }]}>
+```tsui title="pages/tree/[...rest].tsui"
 import type {
 	PageProps,
 } from '@markless/router';
 import {
 	Branch,
-} from '../../branch.tsrx';
+} from '../../branch.tsui';
 
 export default function Tree({
 	params,
@@ -400,7 +400,7 @@ export default function Tree({
 	</div>
 }
 ```
-```tsrx title="branch.tsrx"
+```tsui title="branch.tsui"
 import {
 	shared, state,
 } from '@markless/core';
@@ -995,7 +995,7 @@ One file was the page for every address you cut.
 
 ## When the thing is missing
 
-A file with brackets fits every address, even one for a thing you don't have. Your `404.tsrx` never shows there, so the page says it is missing itself.
+A file with brackets fits every address, even one for a thing you don't have. Your `404.tsui` never shows there, so the page says it is missing itself.
 
 Press a district to open its page. Then press the patch that has no number.
 
@@ -1003,7 +1003,7 @@ Press a district to open its page. Then press the patch that has no number.
 
 The patch opens `/district/13`. One line marks that page as missing:
 
-```tsrx title="pages/district/[number].tsrx"
+```tsui title="pages/district/[number].tsui"
 export default function District({ params, http }) @{
 	const district = findDistrict(params.number);
 	if (!district) http.response.status = 404;
@@ -1014,7 +1014,7 @@ export default function District({ params, http }) @{
 
 ## Write a page in Markdown
 
-A page file ends in **`.tsrx`** or **`.mdx`**. Use `.mdx` for a page that is mostly words: you write plain text, and add a component where the page needs one.
+A page file ends in **`.tsui`** or **`.mdx`**. Use `.mdx` for a page that is mostly words: you write plain text, and add a component where the page needs one.
 
 Drag the lens over the page, and poke the beetle.
 
@@ -1023,7 +1023,7 @@ Drag the lens over the page, and poke the beetle.
 This is *Markdown*: `# Heading` and `**bold**` just work. The page you are reading is written in Markdown.
 
 ```mdx title="pages/ferry.mdx"
-import Timetable from '../components/timetable.tsrx';
+import Timetable from '../components/timetable.tsui';
 
 # Island ferry
 
@@ -1038,20 +1038,20 @@ A plain `.md` file is not a page.
 
 The more exact file wins. A plain name beats square brackets, and square brackets beat three dots:
 
-- **`/fighters/boss`** shows `pages/fighters/boss.tsrx`
-- **`/fighters/mara`** shows `pages/fighters/[name].tsrx`
-- **`/fighters/mara/moves`** shows `pages/fighters/[...rest].tsrx`
+- **`/fighters/boss`** shows `pages/fighters/boss.tsui`
+- **`/fighters/mara`** shows `pages/fighters/[name].tsui`
+- **`/fighters/mara/moves`** shows `pages/fighters/[...rest].tsui`
 
-Put `about.tsrx` beside `about/index.tsrx` and both have the very same address, so they stop the build. The message names both files.
+Put `about.tsui` beside `about/index.tsui` and both have the very same address, so they stop the build. The message names both files.
 
 </Collapsible>
 
 <Collapsible sprite="balance" summary="Coming from Next.js or SvelteKit?">
 
 - **No layout file.** A page imports its navbar the way it imports any component.
-- **No loader to export.** A `.tsrx` page only needs to export its component. It loads data with `computed(async …)`, as on [Async](/concepts/async).
+- **No loader to export.** A `.tsui` page only needs to export its component. It loads data with `computed(async …)`, as on [Async](/concepts/async).
 - **`[...rest]` gives text.** `params.rest` is `'bough/branch'`, not a list.
-- **One `404.tsrx` and one `500.tsrx`.** Both sit at the top of the `pages` folder, not one per folder.
+- **One `404.tsui` and one `500.tsui`.** Both sit at the top of the `pages` folder, not one per folder.
 
 </Collapsible>
 

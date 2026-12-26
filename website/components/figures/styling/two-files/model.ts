@@ -4,7 +4,7 @@ export type File = 'profile' | 'product';
 /** The class Markless adds to each file's elements, as the compiler made it for that file's path. */
 export type Scopes = { readonly profile: string; readonly product: string };
 
-export const FILES: Record<File, string> = { profile: 'profile.tsrx', product: 'product.tsrx' };
+export const FILES: Record<File, string> = { profile: 'profile.tsui', product: 'product.tsui' };
 
 /** The values a swatch press writes into each file's rule, in order; real CSS colour names, and no colour appears in both files. */
 export const COLOURS = {

@@ -32,7 +32,7 @@ function editor(complete?: Parameters<typeof createEditor>[1]['complete']) {
 	const input = new FakeInput();
 	const output = { firstElementChild: null, children: [], append() {} };
 	const host = { querySelector: (selector: string) => (selector === 'textarea' ? input : output) };
-	createEditor(host as unknown as HTMLElement, { file: 'a.tsrx', highlighter, onChange() {}, complete });
+	createEditor(host as unknown as HTMLElement, { file: 'a.tsui', highlighter, onChange() {}, complete });
 	return input;
 }
 
@@ -170,7 +170,7 @@ describe('loading a saved edit over the starter', () => {
 		input.value = 'let a = 1;\nlet b = 2;';
 		input.selectionStart = input.selectionEnd = 15;
 		const host = { querySelector: (selector: string) => (selector === 'textarea' ? input : { firstElementChild: null, children: [], append() {} }) };
-		const loaded = createEditor(host as unknown as HTMLElement, { file: 'a.tsrx', highlighter, onChange() {} });
+		const loaded = createEditor(host as unknown as HTMLElement, { file: 'a.tsui', highlighter, onChange() {} });
 		loaded.load('let a = 100;\nlet b = 2;\n');
 		expect(input.value).toBe('let a = 100;\nlet b = 2;');
 		expect(input.selectionEnd).toBe(17);
@@ -202,7 +202,7 @@ describe('highlighting', () => {
 		const highlighted: string[] = [];
 		const counting = { lines: (code: string) => (highlighted.push(code), []) } as unknown as Highlighter;
 		const host = { querySelector: (selector: string) => (selector === 'textarea' ? input : { firstElementChild: null, children: [], append() {} }) };
-		const shown = createEditor(host as unknown as HTMLElement, { file: 'a.tsrx', highlighter: counting, onChange() {} });
+		const shown = createEditor(host as unknown as HTMLElement, { file: 'a.tsui', highlighter: counting, onChange() {} });
 		shown.showProblems([]);
 		expect(highlighted, 'the server-rendered starter lines stay').toEqual([]);
 		shown.load('let ab');

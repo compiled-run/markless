@@ -20,7 +20,7 @@ const generatedSpellings = [
 ];
 
 const pageSource = (name: string) => `
-import { Badge } from './Badge.tsrx';
+import { Badge } from './Badge.tsui';
 
 function Local({ label }: { label: string }) @{
 	const ${name} = label + '!';
@@ -51,7 +51,7 @@ export default function Page({ heading }: { heading: string }) @{
 `;
 
 const wholePropsSource = `
-import { Badge } from './Badge.tsrx';
+import { Badge } from './Badge.tsui';
 
 export default function Page(props: { heading: string }) @{
 	const html = props.heading + '-html';
@@ -64,7 +64,7 @@ export default function Page(props: { heading: string }) @{
 type SsrRenderOutput = { readonly html: string };
 
 async function renderPage(source: string, props: Record<string, unknown>) {
-	const page = await compileTsrxModule({ filename: 'src/Page.tsrx', source, symbols: [] });
+	const page = await compileTsrxModule({ filename: 'src/Page.tsui', source, symbols: [] });
 	expect(
 		collectTsrxModuleDiagnostics(page).filter((diagnostic) => diagnostic.severity === 'error'),
 	).toEqual([]);
