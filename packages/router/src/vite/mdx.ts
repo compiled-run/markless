@@ -301,7 +301,7 @@ function parseMdxRoute(source: string, id: string): MdxRoute {
 			importCollector,
 			resolveHastSubscriptions(importCollector),
 			source,
-			id,
+			undefined,
 		);
 		root = materializeHastTree(new HastReader(serializeHandle(handle)));
 	} finally {
@@ -572,7 +572,7 @@ function componentProp(attribute: MdxJsxAttributeNode, id: string): MdxProp {
 }
 
 function literalSafeExpressionValue(source: string, id: string): unknown {
-	const program = parseMdxExpressionValue(source, id);
+	const program = parseMdxExpressionValue(source);
 	if (!program) {
 		throw new Error(
 			`Markless Router MDX only supports literal-safe expressions in attributes and markdown: ${id}`,
@@ -592,7 +592,7 @@ function isEmptyMdxExpression(source: string): boolean {
 	return source.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, '').trim() === '';
 }
 
-function parseMdxExpressionValue(source: string, id: string): EstreeProgram | null {
+function parseMdxExpressionValue(source: string): EstreeProgram | null {
 	const handle = createMdxHastHandle(`{${source}}`);
 	let program: EstreeProgram | null = null;
 	try {
@@ -610,7 +610,7 @@ function parseMdxExpressionValue(source: string, id: string): EstreeProgram | nu
 			expressionParser,
 			resolveHastSubscriptions(expressionParser),
 			`{${source}}`,
-			id,
+			undefined,
 		);
 		return program;
 	} finally {
