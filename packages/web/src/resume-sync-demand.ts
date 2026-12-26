@@ -69,12 +69,6 @@ export function wireSyncComputedDemandRecordsWithoutLoadingCapability(input: {
 		loadSymbol: input.loadSymbol,
 		elementHandles: input.elementHandles,
 	});
-	const derive = async (computed: DemandRecord) => {
-		const module = (syncComputedModule ??= await import('./resume-sync-computed.ts'));
-		return batches && computed.deriveOnRead
-			? module.refreshWhenShown(at(module, computed), onReadBatches.get(graph)!)
-			: module.refreshSyncComputed(at(module, computed));
-	};
 	for (const computed of records) {
 		for (const dependency of computed.dependencies ?? []) {
 			input.storeContainerSubscription(
@@ -84,33 +78,16 @@ export function wireSyncComputedDemandRecordsWithoutLoadingCapability(input: {
 					path: dependency.path,
 					async run() {
 						const done = graph.asyncPlane?.()?.startDerive(computed.graphNodeId);
-						await derive(computed).finally(done);
+						const module = (syncComputedModule ??=
+							await import('./resume-sync-computed.ts'));
+						await (batches && computed.deriveOnRead
+							? module.refreshWhenShown(at(module, computed), onReadBatches.get(graph)!)
+							: module.refreshSyncComputed(at(module, computed))
+						).finally(done);
 					},
 				}),
 			);
 		}
-	}
-	// One nothing carries or derives yet: the first render after the start that reads it derives it, waits and runs again. A read while the page starts leaves it: what it derives from is not followed yet.
-	for (const computed of batches ? records : []) {
-		const id = computed.graphNodeId;
-		const unserved = () => graph.read(id, []) === undefined;
-		if (!('async' in computed) || computed.deriveOnRead || !unserved()) continue;
-		let deriving: Promise<void> | undefined;
-		let armed = false;
-		input.storeContainerSubscription(
-			graph.subscribeWrite?.({
-				graphNodeId: id,
-				settle() {
-					if (!armed && !graph.holds?.(id))
-						graph.pullBeforeRead!(id, () => {
-							if (unserved()) deriving = derive(computed).catch(() => {});
-						});
-					armed = true;
-					return [deriving, (deriving = undefined)][0];
-				},
-				run() {},
-			}) ?? (() => {}),
-		);
 	}
 	// A value the page does not carry (a module constant, or a computed of a component the browser built) waits for no write: its first read derives it.
 	const constant =
