@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { ASKING, COMMAND, CHIPS, DONE, drawing, FLAGS } from './session.ts';
+import { compactArt } from '../ink/compact-path.ts';
 
 const art = drawing();
 const source = readFileSync(new URL('../../../../packages/cli/src/index.ts', import.meta.url), 'utf8');
@@ -17,7 +18,7 @@ describe('cli session figure', () => {
 		const module = `// Written by cli.test.ts from session.ts. Refresh with the figure tests and -u.
 import type { drawing } from './session.ts';
 
-export const art: ReturnType<typeof drawing> = ${JSON.stringify(art, null, '\t')};
+export const art: ReturnType<typeof drawing> = ${JSON.stringify(compactArt(art), null, '\t')};
 `;
 		await expect(module).toMatchFileSnapshot('./session.art.ts');
 	});

@@ -1,0 +1,41 @@
+{
+	"event": "deploying-ready-drop",
+	"range": [
+		150,
+		400
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "The player drops their game pad: a real plastic gamepad dropped on a wooden surface (frosthardr), about 300 ms",
+			"vary": {
+				"pitch": 0.4,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/346635.mp3@4860+300",
+						"freesound/346635.mp3@4110+300",
+						"freesound/346635.mp3@6500+300"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 70
+						}
+					],
+					"env": {
+						"attack": 1,
+						"hold": 160,
+						"decay": 130
+					}
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 20
+			}
+		}
+	]
+}

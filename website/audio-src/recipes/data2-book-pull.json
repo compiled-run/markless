@@ -1,0 +1,19 @@
+{
+	"event": "data2-book-pull",
+	"range": [200, 600],
+	"takes": [
+		{
+			"take": "a",
+			"says": "A book slid out of a full bookcase: a real pull of a book from a shelf (Caitlin_100), cardboard on wood, about 450 ms",
+			"vary": { "pitch": 0.4, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/365527.mp3@300+520"],
+					"filters": [{ "type": "highpass", "freq": 70 }],
+					"env": { "attack": 3, "hold": 300, "decay": 180 }
+				}
+			],
+			"bus": { "tail": -46, "fade": 20 }
+		}
+	]
+}

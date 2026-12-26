@@ -1,0 +1,20 @@
+{
+	"event": "concepts-events-toaster-lever",
+	"range": [40, 400],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Lever pushed down: a real toaster's lever pressed down and catching, about 200 ms, as the toast sinks back and the lever drops in 250 ms",
+			"vary": { "pitch": 0.4, "gain": 1 },
+			"layers": [{ "files": ["freesound/489725.mp3@5600+260"], "env": { "points": [[0, 1], [180, 0.8], [260, 0]] }, "gain": 0 }],
+			"bus": { "tail": -46, "fade": 20 }
+		},
+		{
+			"take": "b",
+			"says": "Button Sounds: sd-distorted press, unprocessed apart from level; the site's heavy lever going down",
+			"vary": { "gain": 0 },
+			"layers": [{ "files": ["buttons/sd-distorted#down1", "buttons/sd-distorted#down2", "buttons/sd-distorted#down3"], "gain": 0 }],
+			"bus": { "tail": -50, "fade": 10 }
+		}
+	]
+}

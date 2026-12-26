@@ -96,7 +96,7 @@ export default function AccordionExamples() @{
 		</div>
 
 		<div class="example">
-			<InkScreen url="beanshop.dev/help" label="Live example: a searchable help page">
+			<InkScreen url="beanshop.example/help" label="Live example: a searchable help page">
 				<div class="page">
 					<h3 class="page-title">Beanshop help</h3>
 					<label class="search">

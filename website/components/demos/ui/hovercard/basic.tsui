@@ -29,9 +29,9 @@ export default function HovercardBasic() @{
 				color: var(--ink);
 				font-family: 'Shantell Sans', system-ui, sans-serif;
 				text-decoration: underline;
-				text-decoration-color: var(--pink);
-				text-decoration-thickness: 2px;
-				text-underline-offset: 0.2em;
+				text-decoration-color: var(--link-underline);
+				text-decoration-thickness: 0.1em;
+				text-underline-offset: 0.16em;
 			}
 
 			.link:hover {

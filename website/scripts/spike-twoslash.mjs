@@ -15,7 +15,7 @@ export default function Faq() @{
 `;
 
 const started = Date.now();
-const infos = await createQuickInfoService().queryFence(SOURCE, 'tsrx');
+const infos = await createQuickInfoService().queryFence(SOURCE, 'tsui');
 const at = (token) => SOURCE.indexOf(token) + token.lastIndexOf('.') + 1;
 
 const failures = [];

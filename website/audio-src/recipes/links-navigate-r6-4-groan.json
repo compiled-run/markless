@@ -1,0 +1,20 @@
+{
+	"event": "links-navigate-r6-4-groan",
+	"range": [600, 1000],
+	"loudness": -4,
+	"takes": [
+		{
+			"take": "a",
+			"says": "The mummy sits up: a real human voice groaning like the walking dead (OwNathan), a little under a second",
+			"vary": { "pitch": 0.6, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/754438.mp3@80+900", "freesound/754441.mp3@80+760", "freesound/754438.mp3@80+900"],
+					"filters": [{ "type": "highpass", "freq": 90 }, { "type": "lowpass", "freq": 5000 }],
+					"env": { "attack": 20, "hold": 500, "decay": 300 }
+				}
+			],
+			"bus": { "tail": -50, "fade": 120 }
+		}
+	]
+}

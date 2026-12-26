@@ -1,0 +1,43 @@
+{
+	"event": "reading-tsui-value-2-on",
+	"range": [
+		60,
+		400
+	],
+	"loudness": 0,
+	"takes": [
+		{
+			"take": "a",
+			"says": "Sunglasses landing on the face: real glasses being put on, the arms and frame knocking home (JHazen; kyles for the other two)",
+			"vary": {
+				"pitch": 0.4,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/679118.mp3@85+200",
+						"freesound/450806.mp3@1485+190",
+						"freesound/450806.mp3@8165+190"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 130
+						}
+					],
+					"env": {
+						"attack": 0.3,
+						"hold": 60,
+						"decay": 130
+					},
+					"gain": 0
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 20
+			}
+		}
+	]
+}

@@ -1,0 +1,144 @@
+import SiteNavbar from '../components/docs/navbar/site-navbar.tsui';
+import Sidebar from '../components/docs/sidebar.tsui';
+
+<SiteNavbar />
+<Sidebar />
+
+[← Reading a .tsui file](/start/reading-tsui)
+
+# 5. The last train
+
+[1. Midnight catch](/_reading-variants) · [2. One more scoop](/_reading-2) · [3. The bog choir](/_reading-3) · [4. Unidentified flying cow](/_reading-4) · **5. The last train** · [6. Say boo!](/_reading-6)
+
+## Text, attributes and handlers
+
+The driver is ready. Where are the passengers? Who gets a window seat?
+
+<Code bleed resultSize={40} lines={14} steps={[{ label: "Tap All aboard. Watch the picture and the button label change.", shows: "End of the line" }, { label: "Change `state(false)` to `state(true)` to start at the end.", source: "state(true)" }]}>
+```tsui title="express.tsui"
+import { state } from '@markless/core';
+import './style.css';
+
+export default function Express() @{
+	let aboard = state(false);
+
+	<button
+		class="train"
+		aria-pressed={aboard}
+		onClick={() => aboard = !aboard}
+	>
+		{aboard ? 'End of the line' : 'All aboard'}
+	</button>
+}
+```
+```css title="style.css"
+.train {
+	display: grid;
+	justify-items: center;
+	width: 100%;
+	margin: 4% auto;
+	border: 0;
+	padding: 0;
+	color: inherit;
+	background: none;
+	font: 700 1.05rem 'Shantell Sans', sans-serif;
+	cursor: pointer;
+}
+
+.train::before {
+	content: '';
+	width: 100%;
+	aspect-ratio: 320 / 216;
+	background: url(/examples/ink/reading-train.svg)
+		left center / 400% 100% no-repeat;
+}
+
+.train[aria-pressed=true]::before {
+	background-position-x: 100%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.train[aria-pressed=true]::before {
+		animation: train-play .5s steps(3);
+	}
+	@keyframes train-play {
+		from { background-position-x: 0%; }
+		to { background-position-x: 100%; }
+	}
+}
+```
+</Code>
+
+## Instructions, one step at a time
+
+Every new passenger gets a window seat. The guest list lives in `riders.ts`.
+
+<Code bleed resultSize={40} lines={17} steps={[{ label: "Pick up the rabbit, the bear and the frog. Count the seats left.", shows: "Frog aboard · 0 free" }, { label: "Try `state(2)` to start one tap from the end.", source: "state(2)" }]}>
+```tsui title="station.tsui"
+import { state } from '@markless/core';
+import { riders } from './riders.ts';
+import './style.css';
+
+export default function Station() @{
+	let cars = state(0);
+	const lastStep = riders.length - 1;
+
+	<section>
+		@{
+			const last = riders[cars];
+			const seats = 3 - cars;
+			const done = cars === lastStep;
+			<button
+				class="train-steps"
+				style={'--step:' + cars}
+				onClick={() => {
+					cars = done ? 0 : cars + 1;
+				}}
+			>
+				{last} aboard · {seats} free
+				<span>{done ? 'Start over' : 'Next stop'}</span>
+			</button>
+		}
+	</section>
+}
+```
+```ts title="riders.ts"
+export const riders = [
+	'Dog',
+	'Rabbit',
+	'Bear',
+	'Frog',
+];
+```
+```css title="style.css"
+.train-steps {
+	display: grid;
+	justify-items: center;
+	width: 100%;
+	margin: 4% auto;
+	border: 0;
+	padding: 0;
+	color: inherit;
+	background: none;
+	font: 700 1.05rem 'Shantell Sans', sans-serif;
+	cursor: pointer;
+}
+
+.train-steps::before {
+	content: '';
+	width: 100%;
+	aspect-ratio: 320 / 216;
+	background: url(/examples/ink/reading-train.svg)
+		left center / 400% 100% no-repeat;
+	background-position-x: calc(var(--step) * 100% / 3);
+}
+
+.train-steps span {
+	margin-top: .3em;
+	font-size: .85em;
+	font-weight: 500;
+}
+```
+</Code>
+
+[1. Midnight catch](/_reading-variants) · [2. One more scoop](/_reading-2) · [3. The bog choir](/_reading-3) · [4. Unidentified flying cow](/_reading-4) · **5. The last train** · [6. Say boo!](/_reading-6)

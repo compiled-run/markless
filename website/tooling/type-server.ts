@@ -1,4 +1,4 @@
-// TypeScript's language server over stdio, for the one question the docs ask it: what a hover shows.
+// TypeScript's language server over stdio, for the docs: what a hover shows, and what the code gets wrong.
 import { type ChildProcessWithoutNullStreams, spawn } from 'node:child_process';
 import type { Socket } from 'node:net';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -11,11 +11,16 @@ type Message = {
 	readonly error?: { readonly message: string };
 };
 
-type Position = { readonly line: number; readonly character: number };
+export type Position = { readonly line: number; readonly character: number };
 
 export type Hover = {
 	readonly contents: { readonly value: string };
 	readonly range?: { readonly start: Position; readonly end: Position };
+};
+
+export type Problem = {
+	readonly code?: number | string;
+	readonly range: { readonly start: Position; readonly end: Position };
 };
 
 const TSC = fileURLToPath(new URL('../bin/tsc', import.meta.resolve('typescript')));
@@ -79,6 +84,13 @@ export class TypeServer {
 			textDocument: { uri: this.#uri },
 			position,
 		})) as Hover | null;
+	}
+
+	async problems(): Promise<readonly Problem[]> {
+		const report = (await this.#request('textDocument/diagnostic', {
+			textDocument: { uri: this.#uri },
+		})) as { readonly items?: readonly Problem[] } | null;
+		return report?.items ?? [];
 	}
 
 	#request(method: string, params: object): Promise<unknown> {

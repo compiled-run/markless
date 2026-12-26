@@ -1,0 +1,53 @@
+{
+	"event": "how-it-works-native-targets-layers-apart",
+	"range": [
+		300,
+		700
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Sheets fanned out: Kenney's real card fan, the ticks building as the five layers spread over half a second",
+			"vary": {
+				"pitch": 1.5,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"casino/card-fan-1.ogg@20+560",
+						"casino/card-fan-1.ogg@20+560",
+						"casino/card-fan-2.ogg@560+540"
+					],
+					"env": {
+						"points": [
+							[
+								0,
+								1
+							],
+							[
+								480,
+								1
+							],
+							[
+								560,
+								0
+							]
+						]
+					},
+					"gain": 0,
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 120
+						}
+					]
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 20
+			}
+		}
+	]
+}

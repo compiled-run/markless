@@ -1,0 +1,41 @@
+{
+	"event": "concepts-state-vending-drop",
+	"range": [
+		50,
+		300
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Snack lands in the tray: a real candy bar dropped, the hit and its own small bounce, about 200 ms; fired when the falling snack first reaches the tray",
+			"vary": {
+				"pitch": 0.5,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/573197.mp3@395+220",
+						"freesound/573197.mp3@1895+260",
+						"freesound/573197.mp3@3095+200"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 120
+						}
+					],
+					"env": {
+						"attack": 0.3,
+						"hold": 30,
+						"decay": 220
+					}
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 25
+			}
+		}
+	]
+}

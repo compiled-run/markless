@@ -1,0 +1,41 @@
+{
+	"event": "concepts-state-fishing-bite",
+	"range": [
+		150,
+		450
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Fish yanked out: the loudest 300 ms of a real fish splashing at the surface, fast attack, for the hook jerking up out of the water",
+			"vary": {
+				"pitch": 0.5,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/507091.mp3@1060+320",
+						"freesound/507092.mp3@1515+320",
+						"freesound/507094.mp3@1210+320"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 150
+						}
+					],
+					"env": {
+						"attack": 2,
+						"hold": 80,
+						"decay": 260
+					}
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 30
+			}
+		}
+	]
+}

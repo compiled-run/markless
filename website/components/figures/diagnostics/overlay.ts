@@ -1,6 +1,6 @@
-// What the diagnostics figure shows: the dev overlay for the page's list with no key, and the editor's warnings for the index-keyed variant, all as the compiler emits them.
+// What the Diagnostics page shows: the dev overlay for a list with no key, and the warnings its markless-allow note describes, as the compiler emits them.
 
-/** The page's list, lines 6 to 10, with the @for header written three ways. */
+/** The figure's list, lines 6 to 10, with the @for header written three ways. */
 export const FOR = {
 	none: '@for (const item of items) {',
 	keyed: '@for (const item of items; key item) {',
@@ -23,7 +23,7 @@ export const ERROR = {
 	docs: 'https://markless.dev/errors/MARKLESS_REPEAT_KEY_REQUIRED',
 };
 
-/** The warnings the editor shows for the index-keyed list. */
+/** The warnings for the index-keyed list, behind the page's markless-allow note. */
 export const WARN = {
 	index: { code: 'MARKLESS_REPEAT_KEY_IS_INDEX', message: 'key i identifies each row of items by its position, not by its data.' },
 	reason: { code: 'MARKLESS_ALLOW_REASON_REQUIRED', message: 'Use `// markless-allow CODE: reason`; for this site, write `// markless-allow MARKLESS_REPEAT_KEY_IS_INDEX: reason`.' },

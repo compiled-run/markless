@@ -1,0 +1,60 @@
+{
+	"event": "shared-god-night-rooster",
+	"range": [
+		1800,
+		2600
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "The sun comes back up: a real rooster crowing",
+			"vary": {
+				"pitch": 0.3,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/556913.mp3@2100+2400",
+						"freesound/556913.mp3@2100+2300",
+						"freesound/556913.mp3@2100+2400"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 150
+						},
+						{
+							"type": "lowpass",
+							"freq": 10000
+						}
+					],
+					"env": {
+						"points": [
+							[
+								0,
+								0
+							],
+							[
+								10,
+								1
+							],
+							[
+								2200,
+								0.9
+							],
+							[
+								2400,
+								0
+							]
+						]
+					}
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 80
+			}
+		}
+	]
+}

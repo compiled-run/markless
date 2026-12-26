@@ -1,0 +1,28 @@
+{
+	"event": "how-it-works-resuming-scratch-coins",
+	"range": [200, 600],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Two pound coins pushed down onto the wooden counter: one real coin set down on a wooden top (nicoproson), twice, a beat apart",
+			"layers": [
+				{
+					"files": ["freesound/776504.mp3@1280+460"],
+					"filters": [{ "type": "highpass", "freq": 220 }],
+					"env": { "attack": 1, "hold": 120, "decay": 260 },
+					"vary": { "pitch": 1.2, "gain": 1.5, "at": 6 }
+				},
+				{
+					"files": ["freesound/776504.mp3@1280+460"],
+					"at": 45,
+					"pitch": 2,
+					"filters": [{ "type": "highpass", "freq": 220 }],
+					"env": { "attack": 1, "hold": 120, "decay": 260 },
+					"gain": -3,
+					"vary": { "pitch": 1.2, "gain": 1.5, "at": 8 }
+				}
+			],
+			"bus": { "tail": -50, "fade": 30 }
+		}
+	]
+}

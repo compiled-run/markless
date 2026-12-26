@@ -5,19 +5,25 @@
  */
 
 import type { Plugin } from 'vite';
+import type {
+	ArrowFunctionExpression,
+	FunctionExpression,
+	JSXAttribute,
+	JSXElement,
+	JSXSpreadAttribute,
+	Node,
+	SourceFile,
+	Span,
+} from '@markless/yuku/yuku';
+import { unwrap } from '@markless/yuku/yuku/utils';
+import { jsxName, parseSource } from './tsrx-ast.ts';
 
 const HELPER = '__marklessRouterHtmlAttributes';
 const SAFE_GLOBALS = new Set(['String', 'Number', 'Boolean', 'Math', 'JSON']);
 const DOCUMENT_FILE_LABEL = 'document.tsx or document.jsx';
 const DOCUMENT_FILE_FILTER = /(?:^|\/)document\.[tj]sx(?:$|\?)/;
 
-type Node = {
-	readonly type?: string;
-	readonly start?: number;
-	readonly end?: number;
-	readonly range?: readonly [number, number];
-	readonly [key: string]: unknown;
-};
+type DocumentFunction = ArrowFunctionExpression | FunctionExpression;
 
 export function htmlTransformPlugin(): Plugin {
 	return {
@@ -28,38 +34,18 @@ export function htmlTransformPlugin(): Plugin {
 				id: DOCUMENT_FILE_FILTER,
 			},
 			handler(code, id) {
-				const ast = this.parse(code, {
-					astType: 'ts',
-					lang: id.includes('document.jsx') ? 'jsx' : 'tsx',
-					range: true,
-				}) as unknown as Node;
-
-				return transformHtmlSource(code, ast);
+				return transformHtmlSource(code, parseSource(code, id));
 			},
 		},
 	};
 }
 
-export function transformHtmlSource(code: string, astInput: unknown) {
-	const ast = node(astInput);
-	if (!ast) {
-		fail(`MarklessRouter could not read ${DOCUMENT_FILE_LABEL}. Check it for syntax errors.`);
-	}
-
-	const fn = findDefaultDocumentFunction(ast);
-	if (fn?.type !== 'ArrowFunctionExpression' && fn?.type !== 'FunctionExpression') {
-		fail(
-			`MarklessRouter needs to see your document body in ${DOCUMENT_FILE_LABEL}. Write \`export default (props) => <Html>...</Html>\` instead of passing a named function.`,
-		);
-	}
-
-	const props = first(nodes(fn.params));
-	const propsName = props?.type === 'Identifier' ? string(props.name) : undefined;
+export function transformHtmlSource(code: string, file: SourceFile) {
+	const fn = findDefaultDocumentFunction(file);
+	const [props] = fn.params;
 	const propsSource = props ? slice(code, props) : '';
 	const html = findReturnedHtml(fn);
-	const attrs = nodes(node(html.openingElement)?.attributes).map((attr) =>
-		htmlAttr(code, attr, propsName),
-	);
+	const attrs = html.openingElement.attributes.map((attr) => htmlAttr(code, file, fn, attr));
 
 	const body = attrs.length
 		? `{\n${attrs.map(([name, value]) => `    ${JSON.stringify(name)}: ${value}`).join(',\n')}\n  }`
@@ -69,19 +55,15 @@ export function transformHtmlSource(code: string, astInput: unknown) {
 	return code.endsWith('\n') ? `${code}\n${helper}` : `${code}\n\n${helper}`;
 }
 
-function findDefaultDocumentFunction(ast: Node) {
-	for (const statement of nodes(ast.body)) {
-		const declaration = node(statement.declaration);
-		if (statement.type !== 'ExportDefaultDeclaration') {
-			continue;
-		}
-
+function findDefaultDocumentFunction(file: SourceFile): DocumentFunction {
+	for (const statement of file.program.body) {
+		if (statement.type !== 'ExportDefaultDeclaration') continue;
+		const declaration = unwrap(statement.declaration);
 		if (
-			declaration?.type === 'ArrowFunctionExpression' ||
-			declaration?.type === 'FunctionExpression'
-		) {
+			declaration.type === 'ArrowFunctionExpression' ||
+			declaration.type === 'FunctionExpression'
+		)
 			return declaration;
-		}
 	}
 
 	fail(
@@ -89,15 +71,11 @@ function findDefaultDocumentFunction(ast: Node) {
 	);
 }
 
-function findReturnedHtml(fn: Node) {
-	const body = unwrap(node(fn.body));
+function findReturnedHtml(fn: DocumentFunction): JSXElement {
+	const body = unwrap(fn.body);
 	const returned =
 		body?.type === 'BlockStatement'
-			? unwrap(
-					node(
-						nodes(body.body).find((item) => item.type === 'ReturnStatement')?.argument,
-					),
-				)
+			? unwrap(body.body.find((item) => item.type === 'ReturnStatement')?.argument)
 			: body;
 
 	if (returned?.type !== 'JSXElement') {
@@ -106,7 +84,7 @@ function findReturnedHtml(fn: Node) {
 		);
 	}
 
-	if (jsxName(node(node(returned.openingElement)?.name)) !== 'Html') {
+	if (jsxName(returned.openingElement.name) !== 'Html') {
 		fail(
 			`MarklessRouter expected ${DOCUMENT_FILE_LABEL} to return <Html> at the top level. Put <head> and <body> inside \`<Html>...</Html>\`.`,
 		);
@@ -115,21 +93,26 @@ function findReturnedHtml(fn: Node) {
 	return returned;
 }
 
-function htmlAttr(code: string, attr: Node, propsName: string | undefined) {
+function htmlAttr(
+	code: string,
+	file: SourceFile,
+	fn: DocumentFunction,
+	attr: JSXAttribute | JSXSpreadAttribute,
+) {
 	if (attr.type === 'JSXSpreadAttribute') {
 		fail(
 			'MarklessRouter does not support spreading props onto <Html> yet. Write each html attribute directly, like `<Html lang="en">`.',
 		);
 	}
 
-	const name = jsxName(node(attr.name));
+	const name = jsxName(attr.name);
 	if (!name) {
 		fail(
 			'MarklessRouter found an unsupported <Html> attribute name. Use plain html attributes like `lang`, `class`, or `data-theme`.',
 		);
 	}
 
-	const value = node(attr.value);
+	const { value } = attr;
 	if (!value) {
 		return [name, 'true'] as const;
 	}
@@ -144,14 +127,14 @@ function htmlAttr(code: string, attr: Node, propsName: string | undefined) {
 		);
 	}
 
-	const expression = unwrap(node(value.expression));
-	if (!expression || expression.type === 'JSXEmptyExpression') {
+	const expression = unwrap(value.expression);
+	if (expression.type === 'JSXEmptyExpression') {
 		fail(
 			`MarklessRouter found an empty <Html> "${name}" attribute expression. Add a value or remove the attribute.`,
 		);
 	}
 
-	const ref = unsupportedIdentifier(expression, propsName);
+	const ref = unsupportedName(file, fn, expression);
 	if (ref) {
 		fail(
 			`MarklessRouter cannot use "${ref}" in <Html ${name}={...}> because html attributes are read before Markless renders ${DOCUMENT_FILE_LABEL}. Use props directly, like \`${name}={props.url.pathname}\`, or a literal value.`,
@@ -161,91 +144,23 @@ function htmlAttr(code: string, attr: Node, propsName: string | undefined) {
 	return [name, slice(code, expression)] as const;
 }
 
-function unsupportedIdentifier(root: Node, propsName: string | undefined) {
-	const stack: unknown[] = [root];
-
-	while (stack.length > 0) {
-		const current = node(stack.pop());
-		if (!current) {
-			continue;
-		}
-
-		if (current.type === 'Identifier') {
-			const name = string(current.name);
-			if (name && name !== propsName && !SAFE_GLOBALS.has(name)) {
-				return name;
-			}
-			continue;
-		}
-
-		if (current.type === 'MemberExpression') {
-			stack.push(current.object);
-			if (current.computed === true) {
-				stack.push(current.property);
-			}
-			continue;
-		}
-
-		if (current.type === 'Property') {
-			stack.push(current.value);
-			if (current.computed === true) {
-				stack.push(current.key);
-			}
-			continue;
-		}
-
-		for (const child of Object.values(current)) {
-			if (Array.isArray(child)) {
-				stack.push(...child);
-			} else {
-				stack.push(child);
-			}
-		}
-	}
-
-	return undefined;
+// The helper has the document function's parameters and nothing else of the module.
+function unsupportedName(file: SourceFile, fn: DocumentFunction, expression: Node) {
+	return file.references.find(({ node, name, binding, inTypePosition }) => {
+		if (inTypePosition || !within(expression, node)) return false;
+		if (!binding) return !SAFE_GLOBALS.has(name);
+		return !binding.declarations.some((declaration) =>
+			[...fn.params, expression].some((owner) => within(owner, declaration)),
+		);
+	})?.name;
 }
 
-function jsxName(name: Node | undefined): string | undefined {
-	return name?.type === 'JSXIdentifier' ? string(name.name) : undefined;
+function within(outer: Span, inner: Span) {
+	return outer.start <= inner.start && inner.end <= outer.end;
 }
 
-function unwrap(value: Node | undefined): Node | undefined {
-	let current = value;
-	while (
-		current?.type === 'ParenthesizedExpression' ||
-		current?.type === 'TSAsExpression' ||
-		current?.type === 'TSNonNullExpression'
-	) {
-		current = node(current.expression);
-	}
-
-	return current;
-}
-
-function slice(code: string, value: Node) {
-	const range = value.range;
-	if (range) {
-		return code.slice(range[0], range[1]);
-	}
-
-	return code.slice(value.start, value.end);
-}
-
-function nodes(value: unknown): Node[] {
-	return Array.isArray(value) ? value.filter((item): item is Node => !!node(item)) : [];
-}
-
-function node(value: unknown): Node | undefined {
-	return typeof value === 'object' && value !== null ? (value as Node) : undefined;
-}
-
-function first<T>(items: readonly T[]) {
-	return items[0];
-}
-
-function string(value: unknown) {
-	return typeof value === 'string' ? value : undefined;
+function slice(code: string, { start, end }: Span) {
+	return code.slice(start, end);
 }
 
 function fail(message: string): never {

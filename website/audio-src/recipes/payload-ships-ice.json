@@ -1,0 +1,13 @@
+{
+	"event": "payload-ships-ice",
+	"range": [60, 400],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Dusty gets its ice: cubes clinking as they land on its skyline (Kenney glass impacts, light)",
+			"vary": { "pitch": 0.5, "gain": 1 },
+			"layers": [{ "files": ["impact/impactGlass_light_000.ogg", "impact/impactGlass_light_002.ogg", "impact/impactGlass_light_004.ogg"], "env": { "attack": 1, "hold": 120, "decay": 200 }, "gain": 0 }],
+			"bus": { "tail": -46, "fade": 30 }
+		}
+	]
+}

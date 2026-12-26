@@ -5,20 +5,61 @@
 Each file is a server-rendered `<textarea readonly>` over the build's highlighted `<pre>`, both in
 one grid cell (`../code-files.tsui`): the `<pre>` sets the size, the textarea is transparent text
 with a visible caret, and the pane around both scrolls. A reader's first point at or focus into the
-block calls `bootCodeBlock` (`session.ts`), the one entry point every trigger uses. It wires the
-header's Run again, Reset, line numbers, edit and full screen buttons, loads the
-highlighter, and removes `readonly`.
+block calls `bootCodeBlock` (`session.ts`), the one entry point every trigger uses. It loads the
+highlighter and removes `readonly`. A press on the header's Run again, Reset, line numbers, edit or
+full screen button is a framework `onClick` on the block, so it is kept when it lands before the
+block's handlers load; `pressTool` (`press.ts`) boots the session if it has not started and runs the
+action once the session is ready, so the first press counts, once.
 
 `editor.ts` repaints the `<pre>` on each input with `highlight.ts`: shiki's core on its JavaScript
-regex engine, with the same github-light/markless-dark pair, the site's `tsrx` grammar and the same
+regex engine, with the same github-light/markless-dark pair, the site's `tsui` grammar and the same
 surface pass (`tooling/shiki-surface.ts`) as the build. It writes each line's spans from shiki's
 tokens the way shiki's HTML output does, so no HTML serializer ships, and only a block with a `.ts`
 file loads the TypeScript grammar (`typescript-grammar.ts`, its own chunk). Dark mode stays a CSS swap. Tab, Shift+Tab,
 Enter, Backspace and closing pairs are pure functions in `edit-commands.ts`, ported from shikicode
 (MIT, https://github.com/magic-akari/shikicode); the editor applies them through
 `execCommand('insertText')`, so the browser's own undo keeps every edit. Escape then Tab leaves
-the editor. A build error marks its line and prints its first sentence at the line's end; the
-problem list under the result jumps to the line with `setSelectionRange`.
+the editor. Each typed character in a `.tsui` or `.ts` file asks the compile worker what may go
+at the caret (`completion-facts.ts`): `@` blocks, tags, attributes and component props, class names
+from the block's CSS, import paths and exports, and names in scope. The worker reads the yuku
+analyzer's tree, scopes and cross-file exports for the place, with every block file analyzed
+together, and falls back to the last version of the file that parsed. The editor shows the answer
+as a listbox popover (`completion-list.ts`) whose rows insert through the same `insertText` path.
+Descriptions come from `CONSTRUCT_DOCS` (`tooling/tsui-docs.ts`) and `HTML_ELEMENTS`
+(`tooling/html-elements.ts`). With the tag list open, a space, `>` or `/` after a tag name writes the
+whole tag (`<p |></p>`, `<p>|</p>`, `<img />`), and accepting a tag row leaves the caret where its
+attributes go (`<span|></span>`). After a typed `>` the worker adds the closing tag an element or `<>`
+lacks (read from the file with that `>` as `/>`, kept only when the result parses), tied to the exact
+text and caret it was asked about. One rule governs all of this (`ahead.ts`): text the editor wrote for
+the reader may be typed over (its `>`, its closing tag character by character, a `<` then `/` starting
+it), and nothing else changes what the reader typed; the editor forgets that text once the caret leaves
+it. A block with a header (`@if`, `@for`, `@switch`, `@case`, `@else if`) selects its placeholder first,
+and Tab or Enter in the header moves the caret into its body. Undo and redo of any edit the editor made
+put the selection back where the reader had it. A closing tag never follows an edit of its opening
+tag's name: the browser's undo could not keep the two in step, so that was removed. After the element a
+`@{ }` body or block arm shows, `@` and `<` still complete, with the reason it will not build yet under
+the rows; before the setup lines a single row says why markup cannot go there.
+
+F1, or resting the pointer on a token for `--tip-delay`, shows a card (`info-card.ts`): a construct, tag
+or documented name gets the sentence the static blocks show; any other name gets what the analyzer says
+it is and where it is declared (no line while the answer comes from the last version that parsed).
+Ctrl/Cmd+B or Ctrl/Cmd+click jumps to a name's declaration, switching file tabs; F2 renames a name
+across the block's files (`symbol-facts.ts`): it opens only on a name the block declares, each edit is
+the name's own span (never a type annotation), a name that is also a property key (`{ value }`) is
+refused, every file must parse afterwards and every reference must read the same declaration as before,
+and each file takes its edit as one `insertText`, so one undo step. `symbols.test.ts` renames every
+name in every `<Code>` sample on the site and back, byte for byte. Each card, the rename box and the
+list is one state value changed by one transition function. They follow their place on scroll and
+resize while it stays in the code pane on screen, close when it leaves, and never draw outside the pane;
+the list keeps the side it opened on.
+
+A build error marks its line, and the worker adds the span it names: the parser's own span for a syntax
+error, else the analyzer node the compiler's span starts at (compile diagnostics carry only their start).
+A build error with no place in a file, such as a `.ts` file whose types could not be stripped, gives way to
+the parser's own errors in that file, with their lines and spans.
+The editor underlines it with the CSS Custom Highlight API, keeps it on its code while the reader types,
+and shows its message while the caret is in it. The problem list under the result jumps to the line with
+`setSelectionRange`.
 
 ## The compiler
 
@@ -58,6 +99,9 @@ A block may hold several `.tsui` files. The engine runs the first `.tsui` in the
 given; `tooling/code-blocks.ts` puts the page's entry there (the first `.tsui` fence, or the one
 `<Code entry="name.tsui">` names) and writes every file beside the generated block module, so
 the site build prerenders the entry with its relative imports resolved.
+A sample that raises a warning on purpose says so on its fence, `allow="23 MARKLESS_REPEAT_KEY_IS_INDEX: why
+it stays"`, with the line, the code and the reason. The site build reads it as a `markless-allow` comment
+at the end of that line; the tab and the reader's own compile never do, so the reader still gets the warning.
 Every block keeps its own result frame. The session reports compile errors itself and posts the
 compiled modules to the frame (`code:modules`); `frame.ts` links every module to a Blob URL,
 renders the entry, and reports runtime errors and its height back; each `import()`, computed ones
@@ -67,6 +111,11 @@ component's handler and update code, marked `generated`), and a load of a module
 answers in the caller's own task (`$mlNow`, `packages/web/src/fns/resident-load.ts`), as a build's
 packed code does, so the first write after Run again or an edit reaches the DOM before the
 writer returns.
+Each run also reports the `storage()` keys its own files declare, with their starting values,
+read from the `state` export of the compiler's payload module for each block file
+(`stored-values.ts`). Reset saves each of those keys' starting value where the storage plane saves
+a write (localStorage, its cookie and its `<html>` attribute), for the keys every run since the last
+reset declared and, before it renders, for the first run compiled after the reset.
 
 `@markless/ui` families compile from the package source the worker bundles as text
 (`worker-sources.ts`); the bundler reads it through the in-memory `source-fs.ts`. Import a

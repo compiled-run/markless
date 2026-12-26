@@ -49,7 +49,7 @@ code opens the dialog through `open`, focus goes back where it was when the dial
 
 Render `modal.title` and it names the dialog: the content points `aria-labelledby` at it, with no prop. VoiceOver and NVDA both read that name, on focus and on a walk, wherever the surface sits on the page. Use `aria-label` on `modal.content` only when there is no title. With a title rendered, `aria-labelledby` outranks `aria-label` in the accessible name, so an `aria-label` beside a title changes nothing.
 
-```tsrx
+```tsui
 <modal.content>
 	<modal.title>Edit delivery address</modal.title>
 </modal.content>
@@ -65,7 +65,7 @@ Set `alert` on the root for a dialog that asks a person to confirm something. Th
 writes `role="alertdialog"`. A press on the backdrop does not close it, but **Escape** does. Focus
 goes to `modal.close` when it opens.
 
-```tsrx
+```tsui
 <modal.root alert>
 ```
 

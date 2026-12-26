@@ -1,4 +1,4 @@
-// One seatmap.tsui and three hosts: drag the file onto the browser, the phone or the server, and each draws the same plan in its own way.
+// One seatmap.tsui and three places: drag the file onto the browser, the phone or the HTML written ahead, and each shows it in its own way.
 import { computed, state } from '@markless/core';
 import { describeHost, describeSeat, type Host, HOST_NOTE, ONE_FILE, SEATS, START_SAID, TAKEN } from './model.ts';
 import { nearestTarget } from '../how/toy.ts';
@@ -12,7 +12,6 @@ export default function SeatAnatomy() @{
 	let seatP = state('A2');
 	let said = state(START_SAID);
 	let hover = state('');
-	let touched = state(false);
 	let held = state(false);
 	let dragX = state(0);
 	let dragY = state(0);
@@ -23,10 +22,10 @@ export default function SeatAnatomy() @{
 	let wobble = state('rest');
 	const fileStyle = computed(() => 'transform:translate(' + (held ? dragX : 0) + 'px,' + (held ? dragY : 0) + 'px)');
 	const caption = computed(() => {
-		if (hover === 'file') return 'seatmap.tsui: one file, planned at compile time for every host';
-		if (hover === 'browser' || hover === 'phone' || hover === 'terminal') return HOST_NOTE[hover as Host] + ((hover === 'browser' ? onBrowser : hover === 'phone' ? onPhone : onTerminal) ? ', the same plan' : ', waiting for the plan');
+		if (hover === 'file') return 'seatmap.tsui: one file for every place';
+		if (hover === 'browser' || hover === 'phone' || hover === 'terminal') return HOST_NOTE[hover as Host] + ((hover === 'browser' ? onBrowser : hover === 'phone' ? onPhone : onTerminal) ? '' : ', waiting for the file');
 		if (hover.startsWith('b:') || hover.startsWith('p:')) return TAKEN.includes(hover.slice(2) as 'A3') ? 'seat ' + hover.slice(2) + ' is taken' : 'seat ' + hover.slice(2) + ': press to pick it';
-		return 'Drag the file onto a host, or press. Then pick a seat.';
+		return 'Drag the file onto a screen, or press one. Then pick a seat.';
 	});
 	const deliver = (host: Host) => {
 		if (host === 'browser') onBrowser = true;
@@ -38,7 +37,7 @@ export default function SeatAnatomy() @{
 		if (!onBrowser) deliver('browser');
 		else if (!onPhone) deliver('phone');
 		else if (!onTerminal) deliver('terminal');
-		else said = 'All three hosts have the same plan. Pick a seat in the browser or on the phone.';
+		else said = 'All three places have the file. Pick a seat in the browser or on the phone.';
 	};
 	const pick = (key: string) => {
 		const seat = key.slice(2);
@@ -65,33 +64,13 @@ export default function SeatAnatomy() @{
 	};
 	const keyOf = (target: EventTarget | null) => (target as Element | null)?.closest?.('[data-key]')?.getAttribute('data-key') ?? '';
 
-	<figure
-		class="anatomy"
-		onVisible={(event) => {
-			const host = event.target as Element;
-			if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-			let seen = true;
-			const watcher = new IntersectionObserver((entries) => {
-				seen = Boolean(entries.at(-1)?.isIntersecting);
-			});
-			watcher.observe(host);
-			const timer = setInterval(() => {
-				if (!seen || touched) return;
-				hover = hover === 'file' ? '' : 'file';
-			}, 1800);
-			return () => {
-				clearInterval(timer);
-				watcher.disconnect();
-			};
-		}}
-	>
+	<figure class="anatomy">
 		<button
 			type="button"
 			class="stage"
-			aria-label="One seat-map file and three hosts. Drag the file onto a host or press to send it to the next one; then press a seat. Keys 1, 2 and 3 send it to the browser, phone and server; left and right arrows pick a browser seat, up and down a phone seat; Escape starts again."
+			aria-label="One seat-map file and three places. Drag the file onto one or press to send it to the next one; then press a seat. Keys 1, 2 and 3 send it to the browser, the phone and the HTML written ahead; left and right arrows pick a browser seat, up and down a phone seat; Escape starts again."
 			onClick={(event) => {
 				if (Date.now() - dropped < 400) return;
-				touched = true;
 				const key = keyOf(event.target);
 				if (key === 'file') {
 					said = ONE_FILE;
@@ -101,7 +80,6 @@ export default function SeatAnatomy() @{
 				else next();
 			}}
 			onKeyDown={(event) => {
-				touched = true;
 				if (event.key === '1') deliver('browser');
 				if (event.key === '2') deliver('phone');
 				if (event.key === '3') deliver('terminal');
@@ -124,13 +102,11 @@ export default function SeatAnatomy() @{
 				viewBox={'0 0 ' + art.width + ' ' + art.height}
 				aria-hidden="true"
 				onPointerover={(event) => {
-					touched = true;
 					const key = keyOf(event.target);
 					if (key) hover = key;
 				}}
 				onPointerdown={(event) => {
 					if (keyOf(event.target) !== 'file') return;
-					touched = true;
 					held = true;
 					fromX = event.clientX;
 					fromY = event.clientY;
@@ -149,7 +125,7 @@ export default function SeatAnatomy() @{
 					if (Math.hypot(dragX, dragY) > 6) {
 						const target = nearestTarget(art.targets, art.fileAnchor[0] + dragX, art.fileAnchor[1] + dragY, 160);
 						if (target === 'browser' || target === 'phone' || target === 'terminal') deliver(target);
-						else said = 'Drop the file on a host: the browser, the phone or the server.';
+						else said = 'Drop the file on the browser, the phone or the HTML written ahead.';
 						dropped = Date.now();
 					}
 					held = false;
@@ -192,7 +168,7 @@ export default function SeatAnatomy() @{
 						</g>
 					}
 				</g>
-				<text class="pencil-text waiting" data-on={onBrowser ? 'yes' : 'no'} x={art.empty.browser.x} y={art.empty.browser.y}>waiting for the plan</text>
+				<text class="pencil-text waiting" data-on={onBrowser ? 'yes' : 'no'} x={art.empty.browser.x + 8} y={art.empty.browser.y}>drop the file here</text>
 				<g class="host" data-on={onPhone ? 'yes' : 'no'}>
 					<text class="print title small" x={art.titles.phone.x} y={art.titles.phone.y}>Seats</text>
 					@for (const seat of art.phoneSeats; key seat.key) {
@@ -204,14 +180,14 @@ export default function SeatAnatomy() @{
 						</g>
 					}
 				</g>
-				<text class="pencil-text waiting" data-on={onPhone ? 'yes' : 'no'} x={art.empty.phone.x} y={art.empty.phone.y}>waiting</text>
+				<text class="pencil-text waiting" data-on={onPhone ? 'yes' : 'no'} x={art.empty.phone.x - 2} y={art.empty.phone.y}>drop here</text>
 				<g class="host" data-on={onTerminal ? 'yes' : 'no'}>
 					<text class="code term" x={art.terminalLines[0]!.x} y={art.terminalLines[0]!.y}>{'<section class="seats">'}</text>
 					<text class="code term" x={art.terminalLines[1]!.x} y={art.terminalLines[1]!.y}>{'  <button>A1</button> …'}</text>
 					<text class="code term" x={art.terminalLines[2]!.x} y={art.terminalLines[2]!.y}>{'  <button disabled>A3</button>'}</text>
 					<text class="code term" x={art.terminalLines[3]!.x} y={art.terminalLines[3]!.y}>{'</section>'}</text>
 				</g>
-				<text class="pencil-text waiting" data-on={onTerminal ? 'yes' : 'no'} x={art.empty.terminal.x} y={art.empty.terminal.y}>waiting for the plan</text>
+				<text class="pencil-text waiting on-dark" data-on={onTerminal ? 'yes' : 'no'} x={art.empty.terminal.x + 8} y={art.empty.terminal.y}>drop the file here</text>
 				<g class="file" onTouchmove={(event) => event.preventDefault()} data-held={held ? 'yes' : 'no'} data-hover={hover === 'file' ? 'yes' : 'no'} style={fileStyle}>
 					<g class="lift">
 						@for (const layer of art.file.layers; key layer.key) {
@@ -227,11 +203,11 @@ export default function SeatAnatomy() @{
 		</button>
 		<p class="hover-caption" aria-hidden="true">{caption}</p>
 		<figcaption class="sr">
-			A pen-and-ink drawing of one file, seatmap.tsui, beside three hosts: a browser window, a phone marked early proof, and a server
-			terminal. Drag the file onto a host, press a host, or press 1, 2 or 3: the browser draws the seat map as a web page, the phone draws
-			the same seats as native buttons, and the server prints the HTML it sends. Then press a seat in the browser or on the phone to pick
-			it; seats A3 and B1 are taken. Press the file itself and it wobbles: there is one file, planned at compile time for every host.
-			Escape starts again.
+			A drawing of one file, seatmap.tsui, above three places on a blue sky: a browser window, a phone marked not ready yet, and a window
+			holding the HTML written ahead. Drag the file onto one, press one, or press 1, 2 or 3: the browser shows the seat map as a web page,
+			the phone shows the same seats as native buttons, and the third window shows the HTML the page arrives with. Then press a seat in
+			the browser or on the phone to pick it; seats A3 and B1 are taken. Press the file itself and it wobbles: there is one file for
+			every place. Escape starts again.
 		</figcaption>
 		<p class="sr" aria-live="polite">{said}</p>
 		<style>
@@ -262,14 +238,25 @@ export default function SeatAnatomy() @{
 				width: 100%;
 				height: auto;
 				overflow: visible;
-				--sheet: color-mix(in oklch, var(--paper) 50%, white);
-				--sheet-ink: var(--ink);
-				--shade-fill: color-mix(in oklch, var(--ink) 20%, transparent);
+				--sheet: #fbf6ea;
+				--sheet-ink: #2d2a24;
+				--shade-fill: rgb(45 42 36 / 0.28);
+			}
 
-				html.dark & {
-					--sheet: var(--figure-sheet);
-					--shade-fill: var(--figure-shade);
-				}
+			.backdrop {
+				fill: #a9d4ef;
+			}
+
+			.screen-browser {
+				fill: #ffdcbc;
+			}
+
+			.screen-phone {
+				fill: #cfe8c2;
+			}
+
+			.screen-term {
+				fill: #2c3a34;
 			}
 
 			.paper {
@@ -318,16 +305,12 @@ export default function SeatAnatomy() @{
 			.wash {
 				stroke-width: 1.2;
 				mix-blend-mode: multiply;
-
-				html.dark & {
-					mix-blend-mode: normal;
-				}
 			}
 
 			.yellow {
-				fill: var(--yellow);
-				stroke: var(--yellow);
-				opacity: 0.85;
+				fill: #f6d23f;
+				stroke: #f6d23f;
+				opacity: 0.9;
 			}
 
 			.pool {
@@ -377,7 +360,11 @@ export default function SeatAnatomy() @{
 			.pencil-text {
 				font-family: 'Joy Elia', system-ui, sans-serif;
 				font-size: 4.6px;
-				fill: var(--pencil);
+				fill: #9c2f57;
+			}
+
+			.pencil-text.on-dark {
+				fill: #ffc9dc;
 			}
 
 			.note {
@@ -483,18 +470,19 @@ export default function SeatAnatomy() @{
 
 			.scene .code.term {
 				font-size: 10px;
+				fill: #d8f5bd;
 			}
 
 			.link-dash {
 				fill: none;
-				stroke: var(--ink);
+				stroke: #2d2a24;
 				stroke-width: 1;
 				stroke-dasharray: 3 4;
 				opacity: 0.55;
 			}
 
 			.link-ink {
-				fill: var(--ink);
+				fill: #2d2a24;
 				opacity: 0;
 				transition: opacity 400ms ease;
 			}
@@ -510,7 +498,7 @@ export default function SeatAnatomy() @{
 			.scene .host-label {
 				font-size: 14px;
 				font-weight: 800;
-				fill: var(--ink);
+				fill: #2d2a24;
 			}
 
 			.url {
@@ -621,21 +609,6 @@ export default function SeatAnatomy() @{
 				}
 			}
 
-			html.dark .scene {
-				.wash.yellow:not(.glow, .dot, .pick) {
-					opacity: 1;
-				}
-
-				.wash.pink {
-					fill: color-mix(in srgb, var(--pink) 60%, color-mix(in oklch, var(--cream) 50%, white));
-					stroke: color-mix(in srgb, var(--pink) 60%, color-mix(in oklch, var(--cream) 50%, white));
-					opacity: 1;
-				}
-
-				.seat[data-picked='yes'] .label {
-					fill: var(--on-accent);
-				}
-			}
 		</style>
 	</figure>
 }

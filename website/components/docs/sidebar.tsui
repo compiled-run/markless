@@ -39,6 +39,13 @@ function slide(write: () => void, focusId: string) {
 	});
 }
 
+function closeDrawer() {
+	const pages = document.querySelector<HTMLDetailsElement>('#docs-sidebar .sidebar-disclosure');
+	if (!pages?.open) return false;
+	pages.open = false;
+	return true;
+}
+
 function withSection(list: string, token: string, open: boolean) {
 	const rest = list.split(' ').filter((part) => part !== '' && part !== token);
 	return (open ? [...rest, token] : rest).join(' ');
@@ -151,10 +158,10 @@ function PageLink({ entry }: { readonly entry: SidebarEntry }) @{
 export default function Sidebar({ pathname }: { readonly pathname: string }) @{
 	const here = modeFor(pathname);
 	const prefix = here.key === 'ui' ? 'u' : 'f';
-	const sections = sidebarFor(pathname).map((section, index) => ({
+	const sections = sidebarFor(pathname).map((section, index, all) => ({
 		...section,
 		token: prefix + (index + 1),
-		expanded: section.entries.some((entry) => entry.active),
+		expanded: all.length === 1 || section.entries.some((entry) => entry.active),
 	}));
 	// Sections the reader keeps open, as mode-and-position tokens ("f2 u1"); the stylesheet shows them on the first paint.
 	let opened = storage('sidebar-sections', '');
@@ -168,7 +175,9 @@ export default function Sidebar({ pathname }: { readonly pathname: string }) @{
 		aria-label="Documentation"
 		onClick={(event) => {
 			// The tree has toggled the section by the time the press reaches the nav.
-			const branch = (event.target as Element).closest('.branch-trigger')?.closest('.branch');
+			const target = event.target as Element;
+			if (target.closest('a[href], .sidebar-backdrop')) closeDrawer();
+			const branch = target.closest('.branch-trigger')?.closest('.branch');
 			const token = branch?.getAttribute('data-section');
 			if (token) opened = withSection(opened, token, branch?.getAttribute('aria-expanded') === 'true');
 		}}
@@ -181,6 +190,7 @@ export default function Sidebar({ pathname }: { readonly pathname: string }) @{
 				if (kept.includes(branch.dataset.section ?? '')) branch.querySelector<HTMLElement>('.branch-trigger')?.click();
 		}}
 		onKeydown={(event) => {
+			if (event.key === 'Escape' && closeDrawer()) document.getElementById('mobile-sidebar-toggle')?.focus();
 			const row = event.target as HTMLElement;
 			const token = row.getAttribute('data-section');
 			if (token) opened = withSection(opened, token, row.getAttribute('aria-expanded') === 'true');
@@ -206,7 +216,8 @@ export default function Sidebar({ pathname }: { readonly pathname: string }) @{
 				<use href={marks + 'sidebar-panel'} />
 			</svg>
 		</button>
-		<div class="sidebar-scroll">
+		<button type="button" class="sidebar-backdrop" aria-label="Close sidebar" tabindex={-1}></button>
+		<div id="docs-sidebar-scroll" class="sidebar-scroll">
 			<div class="sidebar-head">
 				<ModeSelect mode={here.key} />
 				<button
@@ -239,6 +250,7 @@ export default function Sidebar({ pathname }: { readonly pathname: string }) @{
 								level={1}
 								aria-label={section.title}
 								data-section={section.token}
+								style={'--pages: ' + section.entries.length}
 							>
 								<tree.itemtrigger class="branch-trigger">
 									<tree.itemindicator class="branch-indicator" aria-hidden="true">
@@ -278,10 +290,7 @@ export default function Sidebar({ pathname }: { readonly pathname: string }) @{
 		</div>
 
 		<style>
-			/* The nav list is inside a <details> with no `open` attribute, so a phone gets
-			   one line of navigation instead of nineteen and the article's h1 is in the
-			   first screenful. Above 70rem the column sits beside the prose, so the
-			   disclosure is opened here and its summary is not painted. */
+			/* The disclosure's `open` is the phone drawer's one state; its content is always laid out and the drawer slides it in. */
 			.sidebar-summary {
 				display: none;
 			}
@@ -292,33 +301,8 @@ export default function Sidebar({ pathname }: { readonly pathname: string }) @{
 				overflow: visible;
 			}
 
-			@media (max-width: 70rem) {
-				.sidebar-summary {
-					display: block;
-					padding: 0.35em 0.7em;
-					border: 2px solid var(--ink);
-					border-radius: 8px;
-					background: var(--raised);
-					font-size: var(--step--1);
-					font-weight: 700;
-					cursor: pointer;
-				}
-
-				.sidebar-disclosure[open] .sidebar-summary {
-					margin-bottom: var(--space-xs);
-				}
-
-				.sidebar-disclosure::details-content {
-					content-visibility: hidden;
-					block-size: 0;
-					overflow: hidden;
-				}
-
-				.sidebar-disclosure[open]::details-content {
-					content-visibility: visible;
-					block-size: auto;
-					overflow: visible;
-				}
+			.sidebar-backdrop {
+				display: none;
 			}
 
 			/* The nav slides as one piece; the list inside it scrolls, so nothing the slide moves is clipped. */
@@ -330,12 +314,16 @@ export default function Sidebar({ pathname }: { readonly pathname: string }) @{
 				font-size: var(--step--1);
 			}
 
+			/* The padding past the negative margin is room for the picker's outset focus ring inside the scroller's clip. */
 			.sidebar-scroll {
-				max-height: calc(100vh - var(--header-height) - var(--space-s));
+				box-sizing: border-box;
+				max-height: calc(100vh - var(--header-height) - var(--space-s) + 0.25rem);
+				margin: -0.25rem -0.75rem 0;
 				overflow-y: auto;
 				overscroll-behavior: contain;
 				scrollbar-width: none;
-				padding-block: 0.5rem 1rem;
+				padding: 0.75rem 0.75rem 1rem;
+				scroll-padding-block: 0.5rem;
 			}
 
 			.sidebar-scroll::-webkit-scrollbar {
@@ -346,14 +334,58 @@ export default function Sidebar({ pathname }: { readonly pathname: string }) @{
 				.sidebar {
 					position: static;
 					width: auto;
-					max-width: 68ch;
-					margin-inline: auto;
 				}
 
 				.sidebar-scroll {
+					position: fixed;
+					inset-block: var(--header-height) 0;
+					inset-inline-start: 0;
+					z-index: 60;
+					box-sizing: border-box;
+					width: min(20rem, 86vw);
 					max-height: none;
-					overflow: visible;
-					padding-block: var(--space-s) 0;
+					margin: 0;
+					padding: var(--space-s) var(--space-s) var(--space-l);
+					background: var(--paper);
+					border-inline-end: 1px solid color-mix(in oklch, var(--ink) 18%, transparent);
+					translate: -100% 0;
+					visibility: hidden;
+					transition: translate 220ms cubic-bezier(0.4, 0, 0.2, 1), visibility 0s 220ms;
+				}
+
+				.sidebar-backdrop {
+					display: block;
+					position: fixed;
+					inset: var(--header-height) 0 0;
+					z-index: 59;
+					padding: 0;
+					border: 0;
+					background: rgb(0 0 0 / 0.4);
+					opacity: 0;
+					visibility: hidden;
+					transition: opacity 220ms ease, visibility 0s 220ms;
+					-webkit-tap-highlight-color: transparent;
+					/* The page stays put behind the drawer without a lock on html: any style change there makes WebKit repaint the whole document, grain and all. */
+					touch-action: none;
+				}
+
+				.sidebar:has(.sidebar-disclosure[open]) .sidebar-scroll {
+					translate: 0 0;
+					visibility: visible;
+					transition-delay: 0s;
+				}
+
+				.sidebar:has(.sidebar-disclosure[open]) .sidebar-backdrop {
+					opacity: 1;
+					visibility: visible;
+					transition-delay: 0s;
+				}
+			}
+
+			@media (max-width: 70rem) and (prefers-reduced-motion: reduce) {
+				.sidebar-scroll,
+				.sidebar-backdrop {
+					transition: none;
 				}
 			}
 
@@ -370,6 +402,20 @@ export default function Sidebar({ pathname }: { readonly pathname: string }) @{
 			.branch {
 				position: relative;
 				padding-block-end: var(--branch-gap);
+			}
+
+			/* Focus scrolls a row's own header into view, not the open section it wraps, and the list's top brings the picker with it. */
+			.branch[aria-expanded='true'] {
+				scroll-margin-block-end: calc((var(--pages) + 1) * var(--page-height) * -1);
+			}
+
+			.branch[aria-expanded='true']:last-child {
+				scroll-margin-block-end: calc(var(--pages) * var(--page-height) * -1);
+			}
+
+			.page-tree,
+			.branch:first-child {
+				scroll-margin-block-start: 5rem;
 			}
 
 			.branch-trigger {
@@ -581,6 +627,25 @@ export default function Sidebar({ pathname }: { readonly pathname: string }) @{
 
 				& > .branch-trigger .branch-connector {
 					display: none;
+				}
+			}
+
+			/* Beside the article the page list rests dimmed, all but the section being read, until the reader reaches for it. */
+			@media (min-width: 70.01rem) {
+				.page-tree .branch {
+					opacity: 0.4;
+					transition: opacity 250ms ease;
+				}
+
+				.page-tree .branch:has([aria-current='page']),
+				.sidebar:is(:hover, :has(:focus-visible)) .branch {
+					opacity: 1;
+				}
+			}
+
+			@media (prefers-reduced-motion: reduce) {
+				.page-tree .branch {
+					transition: none;
 				}
 			}
 

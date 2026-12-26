@@ -3,6 +3,7 @@ import { computed, state } from '@markless/core';
 import { keep } from '../ink/keys.ts';
 import { capOf, cardText, describeKey, flip, ignoredKey } from './keycard-model.ts';
 import { art } from './keycard.art.ts';
+import { THINGS } from '../../docs/sound.ts';
 
 export default function KeycardAnatomy() @{
 	let key = state('a');
@@ -45,6 +46,11 @@ export default function KeycardAnatomy() @{
 				<path class="ink" d={art.hand.ink} />
 			</g>
 
+			<g class="ghost" aria-hidden="true">
+				<path class="pencil" d={art.ghost.card} />
+				<path class="pencil-ink" d={art.ghost.arrow} />
+			</g>
+
 			<g class="card">
 				<path class="card-paper" d={art.card.paper} />
 				<path class="wash" d={art.card.wash} />
@@ -55,6 +61,8 @@ export default function KeycardAnatomy() @{
 
 			<g
 				class="key"
+				data-sound={THINGS.singleKey}
+				data-sound-keys="page"
 				tabindex="0"
 				role="button"
 				aria-label="Press the key, or type any key while it is focused"
@@ -65,6 +73,10 @@ export default function KeycardAnatomy() @{
 				onKeyDown={(event) => {
 					if (event.key === 'Tab') return;
 					event.preventDefault();
+					if (event.key === 'Escape') {
+						beat = 'rest';
+						return;
+					}
 					key = event.key;
 					beat = flip(beat);
 				}}
@@ -78,9 +90,9 @@ export default function KeycardAnatomy() @{
 		</svg>
 		<p class="hint" aria-hidden="true">type any key</p>
 		<figcaption class="sr">
-			An ink drawing of one keyboard key, an empty open hand, and nothing between them. Press the key, or focus it and type any key on
+			An ink drawing of one keyboard key and an empty open hand, with a faint pencil sketch of a card arcing from the key into the hand. Press the key, or focus it and type any key on
 			your own keyboard: the key sinks, and a card labelled event slides out to land in the hand, reading which key it was. With no press,
-			no card arrives.
+			no card arrives. Escape on the focused key empties the hand.
 		</figcaption>
 		<p class="sr" aria-live="polite">{said}</p>
 		<style>
@@ -96,9 +108,11 @@ export default function KeycardAnatomy() @{
 				user-select: none;
 				--shade: color-mix(in oklch, var(--ink) 22%, transparent);
 				--sheet: color-mix(in oklch, var(--paper) 55%, white);
+				--ghost: 0.6;
 
 				html.dark & {
 					--sheet: var(--figure-sheet);
+					--ghost: 0.5;
 				}
 			}
 
@@ -197,9 +211,29 @@ export default function KeycardAnatomy() @{
 				font-weight: 700;
 			}
 
+			.pencil {
+				fill: none;
+				stroke: var(--pencil);
+				stroke-width: 0.7;
+				stroke-linecap: round;
+			}
+
+			.pencil-ink {
+				fill: var(--pencil);
+			}
+
+			.ghost {
+				opacity: var(--ghost);
+				transition: opacity 240ms ease-out;
+			}
+
+			.scene:not([data-beat='rest']) .ghost {
+				opacity: 0;
+			}
+
 			.card {
 				opacity: 0;
-				transform: translate(448px, 104px) rotate(-3deg);
+				transform: translate(390px, 58px) rotate(-3deg);
 			}
 
 			.scene[data-beat='odd'] .card {
@@ -221,7 +255,7 @@ export default function KeycardAnatomy() @{
 			@keyframes drop-a {
 				0% {
 					opacity: 0;
-					transform: translate(44px, 150px) rotate(4deg) scale(0.8);
+					transform: translate(104px, 104px) rotate(4deg) scale(0.8);
 				}
 
 				25% {
@@ -229,19 +263,19 @@ export default function KeycardAnatomy() @{
 				}
 
 				55% {
-					transform: translate(260px, 40px) rotate(-6deg);
+					transform: translate(262px, 14px) rotate(-6deg);
 				}
 
 				100% {
 					opacity: 1;
-					transform: translate(448px, 104px) rotate(-3deg);
+					transform: translate(390px, 58px) rotate(-3deg);
 				}
 			}
 
 			@keyframes drop-b {
 				0% {
 					opacity: 0;
-					transform: translate(44px, 150px) rotate(4deg) scale(0.8);
+					transform: translate(104px, 104px) rotate(4deg) scale(0.8);
 				}
 
 				25% {
@@ -249,12 +283,12 @@ export default function KeycardAnatomy() @{
 				}
 
 				55% {
-					transform: translate(260px, 40px) rotate(-6deg);
+					transform: translate(262px, 14px) rotate(-6deg);
 				}
 
 				100% {
 					opacity: 1;
-					transform: translate(448px, 104px) rotate(-3deg);
+					transform: translate(390px, 58px) rotate(-3deg);
 				}
 			}
 

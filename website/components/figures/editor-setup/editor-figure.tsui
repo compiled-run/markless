@@ -1,21 +1,18 @@
-// A VS Code-style window with profile.tsui: install the TSUI extension and the code inks into colour; then hover name and its type shows under the window, and click {name} to misspell it and watch the red line arrive.
+// A VS Code-style window with profile.tsui: press Install and the code turns to color; hover name for its type, click {name} for a red line.
 import { computed, state } from '@markless/core';
 import Part from './part.tsui';
 import { art } from './editor.art.ts';
-import { HINTS, MATCHES } from './editor.ts';
+import { HINTS } from './editor.ts';
 
 export default function EditorFigure() @{
 	let installed = state(false);
 	let typo = state(false);
 	let pin = state(0);
 	let over = state(0);
-	let query = state('');
 	let seen = state(false);
 	let said = state('');
-	const found = computed(() => query.trim() !== '' && MATCHES.includes(query.trim().toLowerCase()));
-	const listed = computed(() => found || installed);
-	const stage = computed(() => (!listed ? 'search' : !installed ? 'install' : !seen ? 'hover' : !typo ? 'typo' : 'done'));
-	const dials = computed(() => '--inst:' + (installed ? 1 : 0) + ';--typo:' + (typo ? 1 : 0) + ';--list:' + (listed ? 1 : 0) + ';--none:' + (!listed && query.trim() !== '' ? 1 : 0));
+	const stage = computed(() => (!installed ? 'install' : !seen ? 'hover' : !typo ? 'typo' : 'done'));
+	const dials = computed(() => '--inst:' + (installed ? 1 : 0) + ';--typo:' + (typo ? 1 : 0));
 	const searchAt = 'left:' + ((art.hits.search.x / art.width) * 100) + '%;top:' + ((art.hits.search.y / art.height) * 100) + '%;width:' + ((art.hits.search.w / art.width) * 100) + '%;height:' + ((art.hits.search.h / art.height) * 100) + '%';
 	const shown = computed(() => {
 		const at = over || pin;
@@ -30,14 +27,13 @@ export default function EditorFigure() @{
 	};
 
 	const install = () => {
-		if (!listed) return;
 		installed = !installed;
 		pin = 0;
-		said = installed ? 'TSUI is installed. profile.tsui is in colour, and hovers and red lines work.' : 'Uninstalled. profile.tsui is plain text again: no colours, no hovers, no red lines.';
+		said = installed ? 'TSUI is installed. profile.tsui is in color, and hovers and red lines work.' : 'Uninstalled. profile.tsui is plain text again: no colors, no hovers, no red lines.';
 	};
 	const misspell = () => {
 		typo = !typo;
-		pin = 0;
+		pin = typo && installed ? 2 : 0;
 		if (!installed) said = typo ? 'Line 7 now reads {nmae}. Nothing marks it: the extension is not installed.' : 'Line 7 reads {name} again.';
 		else said = typo ? "Line 7 now reads {nmae}. A red line: Cannot find name 'nmae'." : 'Line 7 reads {name} again, and the red line is gone.';
 	};
@@ -52,26 +48,20 @@ export default function EditorFigure() @{
 	<figure
 		class="anatomy toy"
 		tabindex={0}
-		aria-label="A code editor with profile.tsui and the Extensions sidebar. Type in the search box to find the TSUI extension. Enter searches tsui, then installs or uninstalls it; H shows the hover on name, T misspells name on line 7, Escape resets."
+		aria-label="A code editor with profile.tsui and the Extensions sidebar, which lists the TSUI extension. Enter installs or uninstalls it; H shows the hover on name, T misspells name on line 7, Escape resets."
 		onKeyDown={(event) => {
-			const typing = (event.target as Element).tagName === 'INPUT';
-			if (typing && event.key !== 'Escape') return;
 			const key = event.key.toLowerCase();
 			if (event.key === 'Escape') {
 				installed = false;
 				typo = false;
 				pin = 0;
-				query = '';
 				seen = false;
 				said = 'Back to the start: the extension is not installed.';
 				return;
 			}
 			if (event.key === 'Enter' || event.key === ' ') {
 				event.preventDefault();
-				if (!listed) {
-					query = 'tsui';
-					said = 'Searched tsui: TSUI is listed.';
-				} else install();
+				install();
 				return;
 			}
 			if (key === 'h') hover(typo ? 2 : 1);
@@ -83,6 +73,8 @@ export default function EditorFigure() @{
 			class="scene"
 			viewBox={art.view}
 			data-stage={stage}
+			data-installed={installed ? 'yes' : 'no'}
+			data-typo={typo ? 'yes' : 'no'}
 			style={dials}
 			aria-hidden="true"
 			onPointerMove={(event) => {
@@ -125,12 +117,6 @@ export default function EditorFigure() @{
 			<g class="listing">
 				<Part art={art.listing} />
 			</g>
-			<g class="empty">
-				<Part art={art.empty} />
-			</g>
-			<g class="ring r-search">
-				<Part art={art.rings.search} />
-			</g>
 			<g class="ring r-install">
 				<Part art={art.rings.install} />
 			</g>
@@ -153,22 +139,11 @@ export default function EditorFigure() @{
 				<rect class="hit use" data-hit="use" x={art.hits.use.x} y={art.hits.use.y} width={art.hits.use.w} height={art.hits.use.h} rx="3" />
 			</g>
 		</svg>
-		<input
-			class="search"
-			style={searchAt}
-			type="search"
-			placeholder="Search extensions"
-			aria-label="Search extensions"
-			value={query}
-			onInput={(event) => {
-				query = (event.target as HTMLInputElement).value;
-				said = query.trim() === '' ? '' : found ? 'TSUI is listed.' : 'No extensions found.';
-			}}
-		/>
+		<span class="search" style={searchAt} aria-hidden="true">tsui</span>
 		</div>
 		<p class={lineClass} aria-live="off">{lineText}</p>
 		<figcaption class="sr">
-			A pen-and-ink drawing of a code editor. The Extensions sidebar lists TSUI by compiled.run with an Install button, and profile.tsui is open: let name = state('Ada'), and a section with an h2 that shows name. Before the install the code is plain grey. After it, the code is in colour, hovering name shows let name: string, and misspelling name as nmae draws a red line with the message Cannot find name 'nmae'.
+			A pen-and-ink drawing of a code editor. The Extensions sidebar lists TSUI by compiled.run with an Install button, and profile.tsui is open: let name = state('Ada'), and a section with an h2 that shows name. Before the install the code is plain gray. After it, the code is in color, hovering name shows let name: string, and misspelling name as nmae draws a red line with the message Cannot find name 'nmae'.
 		</figcaption>
 		<p class="sr" aria-live="polite">{said}</p>
 		<style>
@@ -241,20 +216,7 @@ export default function EditorFigure() @{
 			}
 
 			.btn-install {
-				opacity: calc(var(--list) * (1 - var(--inst)));
-			}
-
-			.listing {
-				opacity: var(--list);
-				transition: opacity 200ms ease;
-			}
-
-			.empty {
-				opacity: var(--none);
-			}
-
-			.scene[data-stage='search'] .press {
-				pointer-events: none;
+				opacity: calc(1 - var(--inst));
 			}
 
 			.ring {
@@ -262,22 +224,15 @@ export default function EditorFigure() @{
 				pointer-events: none;
 			}
 
-			.scene[data-stage='search'] .r-search,
 			.scene[data-stage='install'] .r-install,
 			.scene[data-stage='hover'] .r-hover,
 			.scene[data-stage='typo'] .r-typo {
 				opacity: 1;
-				animation: nudge 1600ms ease-in-out infinite;
-			}
-
-			@keyframes nudge {
-				50% {
-					opacity: 0.35;
-				}
 			}
 
 			.frame {
 				position: relative;
+				container-type: inline-size;
 			}
 
 			html.dark :is(.btn-install, .btn-uninstall) {
@@ -287,28 +242,14 @@ export default function EditorFigure() @{
 
 			.search {
 				position: absolute;
+				display: flex;
+				align-items: center;
 				box-sizing: border-box;
-				margin: 0;
 				padding: 0 0.4em;
-				border: 0;
-				background: transparent;
-				font: 500 clamp(9px, 1.4vw, 0.8rem) / 1 var(--font-mono);
+				font: 500 1.5cqw / 1 var(--font-mono);
 				color: var(--ink);
-				outline: none;
-				-webkit-appearance: none;
-				appearance: none;
-			}
-
-			.search::placeholder {
-				font-family: 'Joy Elia', system-ui, sans-serif;
-				letter-spacing: 0.04em;
-				color: color-mix(in oklch, var(--ink) 45%, transparent);
-			}
-
-			.search:focus-visible {
-				outline: 2px dashed var(--ink);
-				outline-offset: 2px;
-				border-radius: 4px;
+				user-select: none;
+				pointer-events: none;
 			}
 
 			.btn-uninstall {
@@ -329,12 +270,14 @@ export default function EditorFigure() @{
 				pointer-events: none;
 			}
 
-			.tokens:has(.press:hover) .entry,
-			.use:hover {
-				fill: color-mix(in oklch, var(--yellow) 30%, transparent);
+			@media (hover: hover) {
+				.tokens:has(.press:hover) .entry,
+				.use:hover {
+					fill: color-mix(in oklch, var(--yellow) 30%, transparent);
 
-				html.dark & {
-					fill: color-mix(in oklch, var(--ink) 10%, transparent);
+					html.dark & {
+						fill: color-mix(in oklch, var(--ink) 10%, transparent);
+					}
 				}
 			}
 

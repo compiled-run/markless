@@ -2,162 +2,1087 @@ import PageMeta from '../../components/page-meta.tsui';
 import SiteNavbar from '../../components/docs/navbar/site-navbar.tsui';
 import Sidebar from '../../components/docs/sidebar.tsui';
 import Subtitle from '../../components/docs/subtitle.tsui';
-import LinkAnatomy from '../../components/figures/links/link-anatomy.tsui';
+import Collapsible from '../../components/docs/collapsible.tsui';
 import RouteKey from '../../components/figures/route-key/route-key.tsui';
+import Caddie from '../../components/figures/links-early-caddie-clean-1/caddie-clean.tsui';
+import LinksPrefetchOff from '../../components/figures/links-prefetch-off-1/prefetch-off.tsui';
 
 <SiteNavbar />
 <Sidebar />
 
 # Links
 
-<PageMeta time="2 min" assumes="routes" />
+<PageMeta time="3 min" assumes="routes" />
 
-<Subtitle text="A link points at a route in your app, and the build checks that the route exists." terms="route" />
+<Subtitle text={'A link between your pages is plain HTML, like `<a href="/menu">`.'} terms="route" />
 
-```tsrx title="pages/index.tsui"
-import { Link } from '@markless/router';
+```tsui title="pages/lesson.tsui"
+export default function Lesson() @{
+	<article>
+		<h1>White belt, lesson one</h1>
+		<p>Bow before you step on the mat.</p>
 
-export default function Home() @{
-	<nav>
-		<Link href="/about">About</Link>
-		<Link href="/blog/[slug]" params={{ slug: 'hello' }}>
-			First post
-		</Link>
-	</nav>
+		<nav>
+			<a href="/belts">Every belt</a>
+			<a href="/belts/black">Skip to black belt</a>
+			<a href="https://example.com">Buy a belt</a>
+		</nav>
+	</article>
 }
 ```
 
-**`Link`** renders a real `<a>`. **`params`** fills the brackets, so the build writes the second link as `href="/blog/hello"`.
+A link is a plain `<a>` tag. There is nothing to import.
 
-## The build checks every link
+- The first two links open pages of your app.
+- The third opens another site, so it has the full address.
 
-`/blog/[slug]` is a *route pattern*: a file path in `pages/`, with brackets for the parts that change.
+## Catch a mistyped link
 
-- A pattern that matches no file in `pages/` stops the build.
-- A pattern without its `params` stops the build and names them.
-- A plain address like `/about` isn't checked by the build. Your editor flags its typos.
-- A query after the path, as in `href="/jobs?state=open"` or `href="/blog/[slug]?tab=notes"`, is kept as written; the path is checked as above, and the query is not.
+A mistyped link is usually found by a visitor. Markless can find it first.
 
 Try both keys in the door.
 
 <RouteKey />
 
-The typo key is the build error you'd see:
+The check works on a link written with the file's [brackets](/router/pages#a-variable-in-the-address):
 
-```txt
-Typed route error: /blgo/[slug] does not match any route in pages/.
+```tsui
+<a href="/belts/[color]" params={{ color: 'black' }}>
+	Skip to black belt
+</a>
 ```
 
-## A click swaps in only the page
+- **`href`** matches your folders and files: `pages/belts/[color].tsui`
+- **`params`** says which belt you are pointing to, so the link opens `/belts/black`
 
-An *in-place navigation* keeps the page you're on and swaps in only its middle.
+Writing the plain address opens the same page with no check.
 
-- The address changes when the new middle lands, not at the click.
-- Back and Forward bring back each page and its scroll. Back pressed before the new middle lands keeps you where you are.
-- Plain `<a>` links to your pages do the same.
+## A click changes only what differs
 
-Swap the sheet, then try to pull the clip off.
+Most sites load a whole new page on every click. Here, what both pages share stays as it is.
 
-<LinkAnatomy />
+Lather his face with the brush, then pick a haircut from the wall.
 
-## A GET form goes like a link
+<Code bleed resultSize={42} lines={11} entry="cut.tsui" steps={[{ label: 'Drag the brush across his face, then press the Mohawk card.', shows: 'mohawk cut' }, { label: 'In cut.tsui, change `<Customer />` to `<Customer cut={params.cut} />`, then pick another cut.', source: 'Customer cut={params.cut}' }]}>
+```tsui title="cut.tsui"
+import { state } from '@markless/core';
+import Customer from './customer.tsui';
 
-```tsrx title="pages/jobs.tsui"
-import type { PageProps } from '@markless/router';
+// The page at /cut/[cut].
+function Cut({
+	params,
+}: { params: { cut: string } }) @{
+	<div class="shop">
+		<Customer />
+		<p class="hair" data-cut={params.cut}>
+			{params.cut} cut
+		</p>
+	</div>
+}
 
-export default function Jobs({ url }: PageProps) @{
-	const chosen = url.searchParams.get('state') ?? '';
+// Plays the router: a card is a link.
+export default function Barber() @{
+	let params = state({ cut: 'quiff' });
 
-	<form method="get" action="/jobs">
-		<select name="state">
-			<option value="" selected={chosen === ''}>Any</option>
-			<option value="open" selected={chosen === 'open'}>Open</option>
-		</select>
-		<input name="q" />
-		<button>Show jobs</button>
-	</form>
+	function follow(event: MouseEvent) {
+		const card = event.target;
+		if (!(card instanceof HTMLAnchorElement)) {
+			return;
+		}
+		event.preventDefault();
+		const path = card.pathname;
+		params.cut = path.replace('/cut/', '');
+	}
+
+	<div class="barber-chair" onClick={follow}>
+		<Cut params={params} />
+	</div>
 }
 ```
+```tsui title="customer.tsui"
+import { computed, state } from '@markless/core';
+import { dab, hand, mood, mug } from './brush.ts';
+import type { Dab } from './brush.ts';
 
-A form whose `method` is `get`, or that has no `method`, is a link whose query the reader fills in. Choosing **Open** and pressing **Show jobs** opens `/jobs?state=open` in place, as a click on that link would:
+const cuts = [
+	'quiff', 'mohawk', 'mullet', 'bowl',
+];
 
-- Empty fields stay out of the address: `q` is left out above, and **Any** opens `/jobs`.
-- The page renders for the new address, so everything that reads `url` shows the new query. State the page holds starts over, as after any link.
-- One submit adds one history entry. Back and Forward bring back the address, the page and its fields together.
-- A button with `formmethod="get"` sends its form the same way.
-- Letters typed while the results load stay, with the cursor. A field nobody touched since shows the server's value.
-- Without JavaScript, the browser sends the form itself, empty fields included, so read an empty value as absent.
+// A new key replaces it, as the router would.
+export default function Customer({
+	cut = '',
+}: { cut?: string }) @{
+	<div class="customer">
+		@for (const visit of [cut]; key visit) {
+			<Visit />
+		}
+	</div>
+}
 
-The form stays the browser's when it has an `onSubmit` on it or on an element around it, a `target` other than `_self`, `rel="external"`, or an `action` on another site, and when your own `submit` listener calls `event.preventDefault()`. Only a page with such a form carries the check that decides this, about 750 bytes compressed.
+function Visit() @{
+	let foam = state<Dab[]>([]);
+	let brush = state(mug);
 
-## Early fetches are real requests
+	const look = computed(() => mood(brush, foam));
 
-A pointer resting on a link, a focus or a press starts fetching the next page before the click. That fetch is a real `GET`, so turn it off for a link that does something:
+	function drag(event: PointerEvent) {
+		const at = hand(event, brush);
+		if (!at) return;
+		foam.push(...dab(foam, at, brush));
+		brush = at;
+	}
 
-```tsrx
+	// Enter on the brush lathers one stroke.
+	function stroke(event: MouseEvent) {
+		if (!event.detail) foam.push(...dab(foam));
+	}
+
+	<div
+		class="visit"
+		data-mood={look}
+		onPointerDown={drag} onPointerMove={drag}
+		onPointerUp={drag} onPointerCancel={drag}
+	>
+		@for (const dab of foam; key dab.n) {
+			<i
+				class="foam"
+				style={{ '--x': dab.x, '--y': dab.y }}
+			/>
+		}
+		<button
+			class="brush"
+			aria-label="Shaving brush"
+			data-held={brush.held}
+			style={{ '--x': brush.x, '--y': brush.y }}
+			onClick={stroke}
+		/>
+		<i class="mug" />
+
+		<nav class="wall">
+			@for (const cut of cuts; key cut) {
+				<a class="card" href={`/cut/${cut}`}>
+					{cut}
+				</a>
+			}
+		</nav>
+	</div>
+}
+```
+```ts title="brush.ts"
+type Spot = { x: number; y: number };
+type Brush = Spot & { held: boolean };
+export type Dab = Spot & { n: number };
+
+// The brush rests in its mug; x, y is its tip.
+export const mug = {
+	x: 181, y: 136, held: false,
+};
+
+// Where the brush tip is now, in scene units.
+export function hand(
+	event: PointerEvent,
+	brush: Brush,
+) {
+	const { currentTarget: area, target } = event;
+	if (!(area instanceof Element)) return null;
+	const box = area.getBoundingClientRect();
+	const unit = box.width / 200;
+	const x = (event.clientX - box.left) / unit;
+	const y = (event.clientY - box.top) / unit;
+	if (event.type === 'pointerdown') {
+		if (!(target instanceof HTMLButtonElement)) {
+			return null;
+		}
+		const { pointerId, pointerType } = event;
+		// A finger already keeps its target.
+		if (pointerType !== 'touch') {
+			target.setPointerCapture(pointerId);
+		}
+	} else if (!brush.held) return null;
+	if (!event.buttons) return mug;
+	// The bristles come up under the hand.
+	return { x, y: y + 6, held: true };
+}
+
+// His face below the eyes, with a little give.
+function onFace({ x, y }: Spot) {
+	const across = (x - 124) / 20;
+	const down = (y - 96) / 15;
+	return across ** 2 + down ** 2 < 1;
+}
+
+// Dabs along the bristles' path, or by key a row.
+export function dab(
+	foam: Dab[],
+	to?: Brush,
+	from = to,
+) {
+	const n = foam.length;
+	if (!to || !from) {
+		const y = 88 + ((n / 5) % 5) * 4.5;
+		const xs = [112, 118, 124, 130, 136];
+		return xs.map((x, i) => ({ x, y, n: n + i }));
+	}
+	const start = from.held ? from : to;
+	const dx = to.x - start.x;
+	const dy = to.y - start.y;
+	const far = Math.hypot(dx, dy);
+	if (n > 140) return [];
+	if (from.held && far < 2) return [];
+	const length = Math.ceil(far / 5) || 1;
+	const path = Array.from({ length }, (_, i) => {
+		const t = (i + 1) / length;
+		const x = start.x + dx * t;
+		const y = start.y + dy * t - 5;
+		return { x, y };
+	});
+	const bare = (spot: Spot) =>
+		!foam.some((old) =>
+			Math.abs(old.x - spot.x) < 3 &&
+			Math.abs(old.y - spot.y) < 3);
+	return path
+		.filter(onFace)
+		.filter(bare)
+		.map((spot, i) => ({ ...spot, n: n + i }));
+}
+
+export function mood(brush: Brush, foam: Dab[]) {
+	if (brush.held && onFace(brush)) {
+		return 'tickled';
+	}
+	return foam.length > 30 ? 'pleased' : 'calm';
+}
+```
+```css title="style.css"
+/* The scene is 200 x 172 units. */
+.barber-chair {
+	container-type: inline-size;
+	font-family: 'Shantell Sans', sans-serif;
+	user-select: none;
+	-webkit-user-select: none;
+}
+
+.barber-chair .shop {
+	--u: calc(100cqw / 200);
+	position: relative;
+	aspect-ratio: 200 / 172;
+	overflow: hidden;
+	background: url(
+		/examples/ink/links-barber-shop.svg
+	) 0 0 / 100% 100% no-repeat;
+}
+
+.barber-chair .customer,
+.barber-chair .visit {
+	position: absolute;
+	inset: 0;
+}
+
+.barber-chair .visit {
+	background: url(
+		/examples/ink/links-barber-cape.svg
+	) 0 0 / 100% 100% no-repeat;
+}
+
+.barber-chair .visit::before,
+.barber-chair .visit > *,
+.barber-chair .hair,
+.barber-chair .card {
+	position: absolute;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	background: 0 0 / 100% 100% no-repeat;
+}
+
+/* His face: calm, tickled, pleased. */
+.barber-chair .visit::before {
+	content: '';
+	left: calc(96 * var(--u));
+	top: calc(56 * var(--u));
+	width: calc(56 * var(--u));
+	height: calc(60 * var(--u));
+	background: url(
+		/examples/ink/links-barber-face.svg
+	) 0 0 / 300% 100% no-repeat;
+}
+
+.barber-chair [data-mood='tickled']::before {
+	background-position-x: 50%;
+}
+
+.barber-chair [data-mood='pleased']::before {
+	background-position-x: 100%;
+}
+
+.barber-chair .foam {
+	left: calc((var(--x) - 7) * var(--u));
+	top: calc((var(--y) - 7) * var(--u));
+	width: calc(14 * var(--u));
+	height: calc(14 * var(--u));
+	background: url(
+		/examples/ink/links-barber-foam.svg
+	) 0 0 / 300% 100% no-repeat;
+	pointer-events: none;
+}
+
+.barber-chair .foam:nth-child(3n + 2) {
+	background-position-x: 50%;
+}
+
+.barber-chair .foam:nth-child(3n) {
+	background-position-x: 100%;
+}
+
+/* The page's hair, named for screen readers. */
+.barber-chair .hair {
+	left: calc(88 * var(--u));
+	top: calc(32 * var(--u));
+	width: calc(72 * var(--u));
+	height: calc(72 * var(--u));
+	background: url(
+		/examples/ink/links-barber-hair.svg
+	) 0 0 / 400% 100% no-repeat;
+	font-size: 0;
+	pointer-events: none;
+}
+
+/* Two notes: the page's own part, and the
+   part both pages share. */
+.barber-chair .shop::before,
+.barber-chair .customer::after {
+	position: absolute;
+	color: var(--ink);
+	font-size: calc(10 * var(--u));
+	font-weight: 700;
+	line-height: 1;
+	white-space: nowrap;
+	pointer-events: none;
+}
+
+.barber-chair .shop::before {
+	content: 'this page';
+	left: calc(96 * var(--u));
+	top: calc(4 * var(--u));
+	rotate: -3deg;
+}
+
+.barber-chair .customer::after {
+	content: 'both pages';
+	left: calc(6 * var(--u));
+	top: calc(149 * var(--u));
+	rotate: 3deg;
+}
+
+.barber-chair .brush {
+	z-index: 2;
+	left: calc((var(--x) - 10) * var(--u));
+	top: calc((var(--y) - 44) * var(--u));
+	width: calc(20 * var(--u));
+	height: calc(45 * var(--u));
+	background-image: url(
+		/examples/ink/links-barber-brush.svg
+	);
+	cursor: grab;
+	touch-action: none;
+	-webkit-tap-highlight-color: transparent;
+}
+
+.barber-chair .brush[data-held='true'] {
+	cursor: grabbing;
+}
+
+.barber-chair .mug {
+	z-index: 3;
+	left: calc(170 * var(--u));
+	top: calc(122 * var(--u));
+	width: calc(24 * var(--u));
+	height: calc(22 * var(--u));
+	background-image: url(
+		/examples/ink/links-barber-mug.svg
+	);
+	pointer-events: none;
+}
+
+/* The haircut cards, pinned two by two. */
+.barber-chair .wall {
+	position: absolute;
+	left: calc(2 * var(--u));
+	top: calc(8 * var(--u));
+	display: grid;
+	grid-template-columns: repeat(2, auto);
+	gap: calc(6 * var(--u));
+	padding: calc(4 * var(--u));
+	background: url(
+		/examples/ink/links-barber-mark.svg
+	) 0 0 / calc(42 * var(--u)) auto no-repeat;
+}
+
+/* The yellow wash sits behind the card of
+   the page you are on. */
+.barber-chair:has([data-cut='mohawk']) .wall,
+.barber-chair:has([data-cut='bowl']) .wall {
+	background-position-x: calc(40 * var(--u));
+}
+
+.barber-chair:has([data-cut='mullet']) .wall,
+.barber-chair:has([data-cut='bowl']) .wall {
+	background-position-y: calc(47 * var(--u));
+}
+
+.barber-chair .card {
+	position: relative;
+	display: grid;
+	place-items: end center;
+	width: calc(34 * var(--u));
+	height: calc(41 * var(--u));
+	padding-bottom: calc(2.6 * var(--u));
+	box-sizing: border-box;
+	background: url(
+		/examples/ink/links-barber-cards.svg
+	) 0 0 / 400% 100% no-repeat;
+	color: #2d2a24;
+	font-size: calc(6 * var(--u));
+	font-weight: 700;
+	line-height: 1;
+	text-decoration: none;
+	text-transform: capitalize;
+	rotate: -3deg;
+	transition: rotate 0.15s, translate 0.15s;
+}
+
+.barber-chair .card:nth-child(even) {
+	rotate: 2deg;
+}
+
+.barber-chair .card:active {
+	translate: 0 calc(1 * var(--u));
+}
+
+.barber-chair .brush:focus-visible,
+.barber-chair .card:focus-visible {
+	outline: calc(0.8 * var(--u)) solid var(--pink);
+	outline-offset: calc(0.6 * var(--u));
+}
+
+/* One frame per cut, on the hair and its card. */
+.barber-chair [data-cut='mohawk'],
+.barber-chair .card:nth-child(2) {
+	background-position-x: 33.333%;
+}
+
+.barber-chair [data-cut='mullet'],
+.barber-chair .card:nth-child(3) {
+	background-position-x: 66.667%;
+}
+
+.barber-chair [data-cut='bowl'],
+.barber-chair .card:nth-child(4) {
+	background-position-x: 100%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.barber-chair .brush:not([data-held='true']) {
+		transition: left 0.3s, top 0.3s;
+	}
+}
+```
+</Code>
+
+The card in yellow is the page you are on, and only its hair comes over. **`<Customer />`** is on both pages, so he stays, lather and all.
+
+Links to other sites, downloads and new-tab clicks work as they always do.
+
+<Collapsible sprite="bulb" summary="How do I highlight the menu link for the current page?">
+
+Pass the page's address, `url.pathname`, to your menu as `path`. Then set `aria-current` on the link that matches:
+
+```tsui
+<Link
+	href="/shop"
+	aria-current={path === '/shop' ? 'page' : 'false'}
+>
+	Shop
+</Link>
+```
+
+</Collapsible>
+
+## Pages load before the click
+
+When you point at a link, Markless starts loading its page. By the time you click, it is ready.
+
+Each club is a link. Point at one and watch the caddie, then click it.
+
+<Caddie />
+
+He had the club in his hand before you clicked.
+
+Some links should wait for the click, like one that signs you out. Add **`prefetch={false}`** to those:
+
+<LinksPrefetchOff />
+
+```tsui
 <Link href="/logout" prefetch={false}>Log out</Link>
 ```
 
-- The router never fetches other sites or `/api/` paths early.
-- Links with `download`, a `target` or `rel="external"` aren't fetched early either.
-- `router({ prefetch: false })` in `vite.config.ts` turns early fetches off everywhere.
-- Nothing is fetched early when the browser asks to save data, or while the tab is hidden. A mouse press still fetches its page: the click has started.
-- A click cancels the other early fetches still arriving, so they don't slow down the page you asked for.
+<Collapsible sprite="bulb" summary="Can I choose when pages load early?">
 
-## Choose when pages are fetched early
+Three things can start an early load:
 
-There are three triggers. Each one runs on `'all'` networks, only on `'fast'` ones, or `'none'`:
+- **`intent`**: the pointer rests on a link, or the link gets focus. On by default.
+- **`idle`**: the page has nothing else to do. On by default for fast connections.
+- **`viewport`**: the link is on screen. Off by default.
 
-```ts title="vite.config.ts"
-router({
-	prefetch: {
-		intent: 'all', // a resting pointer, a focus or a press
-		viewport: 'none', // every page link while it's on screen
-		idle: 'fast', // once the page is idle, up to six links on screen
-		concurrency: 6, // viewport and idle fetches in flight at once
-		budget: 2 * 1024 * 1024, // bytes viewport and idle may spend per page
-	},
-});
-```
+Set one for a single link:
 
-These are the defaults. A *fast* network is one the page's own downloads crossed at 1.6 Mbit/s or better, on a browser that doesn't report a slower one. Turn `viewport` on for sites whose readers jump around a big menu; every link on screen then costs a request.
-
-One link can choose too. `prefetch="intent"` keeps it out of the viewport and idle triggers, and `prefetch="viewport"` fetches it while it's on screen even when `viewport` is off:
-
-```tsrx
+```tsui
 <Link href="/pricing" prefetch="viewport">Pricing</Link>
 ```
 
-## `navigate()` is a click from code
+Or for every link, in `vite.config.ts`. Each takes `'all'`, `'fast'` or `'none'`, and `prefetch: false` turns them all off:
 
-```tsrx title="checkout.tsui"
+```ts
+router({
+	prefetch: { viewport: 'fast' },
+});
+```
+
+</Collapsible>
+
+## Your function can change the page
+
+A link opens a page only when someone clicks it. To open one when something else happens, like a payment going through, call **`navigate()`** from your function with the address.
+
+Slide a stone lid toward you. One of them hides a mummy.
+
+<Code bleed resultSize={40} lines={18} address="/tomb" steps={[{ label: 'Slide a lid aside, then sneak back in and try another.', shows: 'Sneak back in' }, { label: "In pages/tomb.tsui, change `'/run'` to `'/gold'`, then wake the mummy.", source: "'mummy' ? '/gold'" }]}>
+```tsui title="pages/tomb.tsui"
+import {
+	computed,
+	state,
+} from '@markless/core';
+import { navigate } from '@markless/router';
+import {
+	foundIn,
+	shove,
+	tomb,
+} from '../lids.ts';
+
+export default function Tomb() @{
+	let lids = state(tomb);
+	const found = computed(() =>
+		foundIn(lids));
+	const moved = computed(() =>
+		lids.some((lid) => lid.slid > 0));
+
+	function push(event: Event) {
+		lids = shove(event, lids);
+	}
+
+	const seen = () => navigate(
+		found === 'mummy' ? '/run' : '/gold',
+	);
+
+	<div
+		class="tomb"
+		data-moved={moved}
+		onPointerMove={push} onKeyDown={push}
+		onAnimationEnd={seen}
+	>
+		@for (const lid of lids; key lid.at) {
+			<button
+				class="sarcophagus"
+				aria-label="Stone lid"
+				data-found={lid.slid === 1 && lid.holds}
+				style={{ '--slid': lid.slid }}
+			/>
+		}
+	</div>
+}
+```
+```tsui title="pages/[way].tsui"
+import { exits } from '../lids.ts';
+
+export default function Way({
+	params,
+}: { params: { way: string } }) @{
+	<div class="tomb" data-way={params.way}>
+		<a class="door" href="/tomb">
+			{exits[params.way]}
+		</a>
+		<i class="explorer" />
+		@if (params.way === 'run') {
+			<i class="mummy" />
+		} @else {
+			<i class="coins" />
+		}
+	</div>
+}
+```
+```ts title="lids.ts"
+type Found = 'gold' | 'mummy';
+
+type Lid = {
+	at: number;
+	holds: Found;
+	slid: number;
+};
+
+// What lies under each lid, left to right.
+const under: Found[] = ['gold', 'mummy', 'gold'];
+
+// A lid slides from 0, shut, to 1, off.
+export const tomb = under.map(
+	(holds, at): Lid => ({ at, holds, slid: 0 }),
+);
+
+export function foundIn(lids: Lid[]) {
+	const off = lids.find((lid) => lid.slid === 1);
+	return off ? off.holds : null;
+}
+
+export const exits: Record<string, string> = {
+	run: 'Sneak back in',
+	gold: 'Back for more',
+};
+
+type Grip = {
+	lid: Lid;
+	id: number;
+	from: number;
+};
+
+let grip: Grip | null = null;
+
+export function shove(event: Event, lids: Lid[]) {
+	const tomb = event.currentTarget;
+	if (!(tomb instanceof HTMLElement)) return lids;
+	if (foundIn(lids)) return lids;
+	const lid = lids[lidAt(event, tomb)];
+	if (lid && event instanceof KeyboardEvent)
+		return slide(lids, lid, nudge(event));
+	if (!(event instanceof PointerEvent))
+		return lids;
+	if (event.buttons === 0) grip = null;
+	else if (grip?.id === event.pointerId) {
+		// Off once it has come 80 units toward you.
+		const travel = (tomb.clientWidth / 200) * 80;
+		const moved = event.clientY - grip.from;
+		return slide(lids, grip.lid, moved / travel);
+	} else if (lid) {
+		const id = event.pointerId;
+		tomb.setPointerCapture(id);
+		grip = { lid, id, from: event.clientY };
+	}
+	return lids;
+}
+
+const clamp = (slid: number) =>
+	Math.min(1, Math.max(0, slid));
+
+function slide(all: Lid[], lid: Lid, by: number) {
+	const slid = clamp(lid.slid + by);
+	return all.with(lid.at, { ...lid, slid });
+}
+
+// The three stand in thirds of the tomb.
+function lidAt(event: Event, tomb: HTMLElement) {
+	const lid = event.target;
+	if (!(lid instanceof HTMLButtonElement))
+		return -1;
+	const box = lid.getBoundingClientRect();
+	const room = tomb.getBoundingClientRect();
+	const middle = box.x + box.width / 2 - room.x;
+	return Math.floor((middle / room.width) * 3);
+}
+
+// A key shoves a lid a quarter of the way.
+const pushes: Record<string, number> = {
+	ArrowDown: 0.25,
+	Enter: 0.25,
+	' ': 0.25,
+	ArrowUp: -0.25,
+};
+
+function nudge(event: KeyboardEvent) {
+	const by = pushes[event.key] ?? 0;
+	if (by) event.preventDefault();
+	return by;
+}
+```
+```css title="style.css"
+/* The tomb is 200 x 280 units, so a unit is
+   0.5cqw. The page changes when --lit is 1. */
+@property --lit {
+	syntax: '<number>';
+	inherits: true;
+	initial-value: 0;
+}
+
+.tomb {
+	container-type: inline-size;
+	position: relative;
+	aspect-ratio: 200 / 280;
+	overflow: clip;
+	background: url(
+		/examples/ink/links-tomb-hall.svg
+	) 0 0 / 100% 100% no-repeat;
+	font-family: 'Shantell Sans', sans-serif;
+	user-select: none;
+	-webkit-user-select: none;
+	-webkit-touch-callout: none;
+}
+
+.tomb > * {
+	position: absolute;
+	margin: 0;
+}
+
+.tomb:has([data-found]) {
+	animation: tomb-lit 1.2s 0.3s linear both;
+}
+
+/* Two torch flames on the wall. */
+.tomb:not([data-way])::before,
+.tomb:not([data-way])::after {
+	content: '';
+	position: absolute;
+	top: 3.5cqw;
+	left: 31cqw;
+	width: 6cqw;
+	height: 8.25cqw;
+	background: url(
+		/examples/ink/links-tomb-flame.svg
+	) 0 0 / 200% 100% no-repeat;
+}
+
+.tomb:not([data-way])::after {
+	left: 63cqw;
+	background-position-x: 100%;
+}
+
+/* Each button is a shut lid, 56 x 128 units. */
+.tomb .sarcophagus {
+	all: unset;
+	position: absolute;
+	top: 34cqw;
+	left: 4cqw;
+	width: 28cqw;
+	height: 64cqw;
+	color: transparent;
+	font-size: 0;
+	cursor: grab;
+	touch-action: none;
+	-webkit-tap-highlight-color: transparent;
+}
+
+.tomb .sarcophagus:nth-of-type(2) {
+	left: 36cqw;
+}
+
+.tomb .sarcophagus:nth-of-type(3) {
+	left: 68cqw;
+}
+
+.sarcophagus::before,
+.sarcophagus::after {
+	content: '';
+	position: absolute;
+	left: 0;
+	top: 0;
+	width: 28cqw;
+	height: 64cqw;
+}
+
+/* The lid: slid toward you, then tipped off. */
+.sarcophagus::after {
+	background: url(
+		/examples/ink/links-tomb-lid.svg
+	) 0 0 / 200% 100% no-repeat;
+	translate: 0 calc(var(--slid) * 40cqw);
+}
+
+.sarcophagus:focus-visible {
+	outline: 0.6cqw dashed var(--pink);
+	outline-offset: 0.5cqw;
+}
+
+.sarcophagus:active {
+	cursor: grabbing;
+}
+
+.sarcophagus[data-found]::after {
+	background-position-x: 100%;
+	translate: 0 40cqw;
+}
+
+/* Until a lid moves: an arrow under the first. */
+.tomb:not([data-moved='true'])
+	.sarcophagus:first-of-type::before {
+	z-index: 1;
+	left: 8cqw;
+	top: 77cqw;
+	width: 12cqw;
+	height: 17cqw;
+	background: url(
+		/examples/ink/links-tomb-hint.svg
+	) 0 0 / 100% 100% no-repeat;
+	opacity: 1;
+}
+
+.tomb:has(.sarcophagus[data-found]) {
+	pointer-events: none;
+}
+
+/* What was under it, lit as --lit rises. */
+.sarcophagus::before {
+	left: 1.5cqw;
+	top: -6cqw;
+	width: 25cqw;
+	height: 63cqw;
+	opacity: min(1, calc(var(--lit) * 3));
+}
+
+.sarcophagus[data-found='gold']::before {
+	background: url(
+		/examples/ink/links-tomb-gold.svg
+	) 2cqw 10cqw / 21cqw 53cqw no-repeat;
+}
+
+.sarcophagus[data-found='mummy']::before {
+	background:
+		url(/examples/ink/links-tomb-riser.svg)
+			0 0 / 25cqw 48cqw no-repeat,
+		url(/examples/ink/links-tomb-legs.svg)
+			2cqw 10cqw / 21cqw 53cqw no-repeat;
+}
+
+/* Outside: the door back in, the explorer, the
+   mummy held by its own bandage, or the coins. */
+.tomb[data-way] {
+	background: url(
+		/examples/ink/links-tomb-outside.svg
+	) 0 0 / 100% 100% no-repeat;
+}
+
+.tomb .door {
+	left: 2cqw;
+	top: 44cqw;
+	width: 50cqw;
+	height: 56cqw;
+	color: #2d2a24;
+	font-size: 5.8cqw;
+	font-weight: 700;
+	line-height: 11cqw;
+	text-align: center;
+	text-decoration: none;
+	white-space: nowrap;
+}
+
+.tomb .door:hover,
+.tomb .door:focus-visible {
+	outline: none;
+	filter: drop-shadow(0 0 4px var(--pink));
+}
+
+.tomb .explorer,
+.tomb .mummy {
+	inset: 0;
+	pointer-events: none;
+}
+
+.tomb[data-way='run'] .explorer {
+	background: url(
+		/examples/ink/links-tomb-flee.svg
+	) 0 0 / 200% 100% no-repeat;
+}
+
+.tomb[data-way='gold'] .explorer {
+	background: url(
+		/examples/ink/links-tomb-haul.svg
+	) 100% 0 / 300% 100% no-repeat;
+	transform-origin: 60% 88.5%;
+}
+
+.tomb .mummy {
+	background: url(
+		/examples/ink/links-tomb-mummy.svg
+	) 100% 0 / 300% 100% no-repeat;
+}
+
+/* The bandage, caught in the doorway. */
+.tomb[data-way='run']::before {
+	content: '';
+	position: absolute;
+	inset: 0;
+	background: url(
+		/examples/ink/links-tomb-snag.svg
+	) 0 0 / 100% 100% no-repeat;
+}
+
+.tomb .coins {
+	left: 31cqw;
+	top: 121cqw;
+	width: 30cqw;
+	height: 5cqw;
+	background: url(
+		/examples/ink/links-tomb-coins.svg
+	) 0 0 / 100% 100% no-repeat;
+}
+
+@keyframes tomb-lit {
+	from { --lit: 0; }
+	to { --lit: 1; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.tomb:not([data-way])::before,
+	.tomb:not([data-way])::after {
+		animation: tomb-flicker 0.5s steps(1)
+			infinite;
+	}
+
+	.tomb:not([data-way])::after {
+		animation-delay: -0.2s;
+	}
+
+	.sarcophagus::after {
+		transition: translate 0.3s
+			cubic-bezier(0.2, 0.7, 0.3, 1);
+	}
+
+	/* It sits up as the light comes in. */
+	.sarcophagus[data-found='mummy']::before {
+		--up: min(1, calc(0.4 + var(--lit) * 1.2));
+		background-size:
+			25cqw calc(48cqw * var(--up)),
+			21cqw 53cqw;
+		background-position:
+			0 calc(48cqw * (1 - var(--up))),
+			2cqw 10cqw;
+	}
+
+	.tomb[data-way='run'] .explorer {
+		animation:
+			tomb-flee 1.6s ease-out backwards,
+			tomb-legs 0.2s 8 steps(1);
+	}
+
+	.tomb .mummy {
+		animation:
+			tomb-chase 1.3s 0.35s ease-in backwards,
+			tomb-shuffle 0.32s 0.35s 4 steps(1);
+	}
+
+	.tomb[data-way='run']::before {
+		animation: tomb-unroll 1.3s 0.35s ease-in
+			backwards;
+	}
+
+	.tomb[data-way='gold'] .explorer {
+		animation:
+			tomb-haul 1.8s ease-in-out backwards,
+			tomb-wobble 0.3s 6 steps(1);
+	}
+
+	.tomb .coins {
+		animation: tomb-drop 1.8s ease-in-out
+			backwards;
+	}
+}
+
+@keyframes tomb-flicker {
+	from { background-position-x: 0%; }
+	50% { background-position-x: 100%; }
+}
+
+@keyframes tomb-flee {
+	from { translate: -38.5cqw 0; }
+}
+
+@keyframes tomb-legs {
+	from { background-position-x: 0%; }
+	50%, to { background-position-x: 100%; }
+}
+
+@keyframes tomb-chase {
+	from { translate: -23cqw 0; }
+	88% { translate: 1.5cqw 0; }
+}
+
+@keyframes tomb-shuffle {
+	from { background-position-x: 0%; }
+	50%, to { background-position-x: 50%; }
+}
+
+@keyframes tomb-unroll {
+	from { clip-path: inset(0 79% 0 0); }
+	88% { clip-path: inset(0 54.5% 0 0); }
+}
+
+@keyframes tomb-haul {
+	from { translate: -32cqw 0; }
+}
+
+@keyframes tomb-wobble {
+	from {
+		background-position-x: 0%;
+		rotate: -2deg;
+	}
+	50%, to {
+		background-position-x: 50%;
+		rotate: 2deg;
+	}
+}
+
+@keyframes tomb-drop {
+	from { clip-path: inset(0 100% 0 0); }
+}
+```
+</Code>
+
+No link was clicked. Once the lid is off, your function calls `navigate('/run')` for the mummy and `navigate('/gold')` for the treasure.
+
+<Collapsible sprite="bulb" summary="How do I make Back skip a page?">
+
+Pass **`replace: true`**. The new page takes the place of the one you are on, so Back skips it. A finished checkout is the usual case:
+
+```ts title="checkout.ts"
 import { navigate } from '@markless/router';
 
-export default function Checkout() @{
-	<button
-		onClick={async () => {
-			await fetch('/api/orders', { method: 'POST' });
-			await navigate('/orders', { replace: true });
-		}}
-	>
-		Place order
-	</button>
+export async function placeOrder() {
+	await fetch('/api/orders', { method: 'POST' });
+	await navigate('/orders', { replace: true });
 }
 ```
 
-**`navigate()`** resolves once the new page is in place. **`replace`** swaps the current history entry instead of adding one, on `navigate()` and on `Link`.
+`await navigate()` is done once the new page is showing.
 
-`prefetch={false}` belongs on a link, or on a component that passes it to one ([why anywhere else stops the build](/errors/MARKLESS_ELEMENT_ONLY_ATTRIBUTE_MISPLACED)).
+</Collapsible>
 
-## A link to this page reads it again
+<Collapsible sprite="bulb" summary="Where does a page scroll to?">
 
-Link to the address you're on and the page loads again, as it does in any browser: new values, the top of the page, no new history entry. Here it happens in place. So a refresh button is a link, or one line:
+- **A link** opens the page at its top.
+- **Back and Forward** return to the spot where you left it.
+- **`scroll={false}`** keeps the spot you are at now, for tabs inside one page:
 
-```tsrx title="orders.tsui"
-<a href="">Refresh</a>
-<button onClick={() => navigate(location.pathname + location.search, { scroll: false })}>Refresh, stay here</button>
+```tsui
+<Link href="/shop/bikes" scroll={false}>Bikes</Link>
 ```
 
-The old values stay on screen until the new ones arrive. A link with a `#` only scrolls, so leave the `#` out of `navigate()` when you want new values.
+</Collapsible>
 
-Pages often need data from somewhere slow. [Load it in the page](/router/data).
+<Collapsible sprite="balance" summary="Coming from Next.js or React Router?">
+
+| There | Here |
+| --- | --- |
+| `<Link>` | `<a>`, or `Link` for the editor check |
+| `router.push()`, `useNavigate()` | `navigate()` |
+| an active `NavLink` | `aria-current`, as in the header above |
+| a hook for the address | the page's `url` prop |
+| a layout file for a shared header | nothing. What two pages share stays |
+
+</Collapsible>
+
+Some requests want data, not a page. [Answer them with API routes](/router/api-routes).

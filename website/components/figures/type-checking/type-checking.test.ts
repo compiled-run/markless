@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { messages, STRICT_OPTIONS, typeDiagnostics } from '../../../../scripts/test-utils/typescript.ts';
 import { CHECK, drawing, ERRORS, VARIANTS, wrap } from './editor.ts';
+import { compactArt } from '../ink/compact-path.ts';
 
 const art = drawing();
 const page = readFileSync(new URL('../../../pages/tooling/type-checking.mdx', import.meta.url), 'utf8');
@@ -23,7 +24,7 @@ describe('type checking figure', () => {
 		const module = `// Written by type-checking.test.ts from editor.ts. Refresh with the figure tests and -u.
 import type { drawing } from './editor.ts';
 
-export const art: ReturnType<typeof drawing> = ${JSON.stringify(art, null, '\t')};
+export const art: ReturnType<typeof drawing> = ${JSON.stringify(compactArt(art), null, '\t')};
 `;
 		await expect(module).toMatchFileSnapshot('./editor.art.ts');
 	});

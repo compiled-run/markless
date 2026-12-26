@@ -1,0 +1,81 @@
+{
+	"event": "concepts-conditionals-room-pot",
+	"range": [
+		250,
+		750
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Pot smashed: a real pot breaking, the crack and the shards, about 600 ms",
+			"vary": {
+				"pitch": 1,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/810043.mp3@740+600"
+					],
+					"env": {
+						"points": [
+							[
+								0,
+								1
+							],
+							[
+								400,
+								0.5
+							],
+							[
+								600,
+								0
+							]
+						]
+					},
+					"gain": 0
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 50
+			}
+		},
+		{
+			"take": "b",
+			"says": "Vase smashed: a real ceramic vase breaking, brighter and more shards, about 550 ms",
+			"vary": {
+				"pitch": 1,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/214336.mp3@20+550"
+					],
+					"env": {
+						"points": [
+							[
+								0,
+								1
+							],
+							[
+								350,
+								0.5
+							],
+							[
+								550,
+								0
+							]
+						]
+					},
+					"gain": 0
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 50
+			}
+		}
+	]
+}

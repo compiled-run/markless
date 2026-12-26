@@ -1,0 +1,29 @@
+{
+	"event": "concepts-computed-catscale-weight",
+	"range": [100, 450],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Weight on the pan: a real single metal clonk, a block of iron set down on a metal pan, about 350 ms, at the press as the block appears in the pan",
+			"vary": { "pitch": 1, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/362506.mp3@10+350"],
+					"filters": [{ "type": "highpass", "freq": 120 }],
+					"env": { "points": [[0, 1], [250, 0.4], [350, 0]] },
+					"gain": 0
+				}
+			],
+			"bus": { "tail": -46, "fade": 30 }
+		},
+		{
+			"take": "b",
+			"says": "Iron on brass: a Kenney metal-plate hit, a heavier, ringing pan clank, about 400 ms",
+			"vary": { "pitch": 1, "gain": 1 },
+			"layers": [
+				{ "files": ["impact/impactPlate_medium_000.ogg", "impact/impactPlate_medium_001.ogg", "impact/impactPlate_medium_002.ogg"], "env": { "attack": 0.3, "decay": 450 }, "gain": 0 }
+			],
+			"bus": { "tail": -46, "fade": 30 }
+		}
+	]
+}

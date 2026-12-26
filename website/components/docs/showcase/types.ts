@@ -1,101 +1,57 @@
-/** A byte count before (old app) and after (Markless), as a range when a route covers several pages. */
-export type BytesRange = { readonly min: number; readonly max: number };
-export type BeforeAfter = { readonly before: BytesRange; readonly after: BytesRange };
-
-/** One role's view of one route pattern, from the published check report. */
-export type ShowcaseRow = {
-	/** `null` when the app has no sign-in. */
-	readonly role: string | null;
-	readonly pages: number;
-	readonly green: number;
-	/** Checks (the report's dimensions) summed over every page of the pattern. */
-	readonly checksPassed: number;
-	readonly checksTotal: number;
-	readonly redChecks: readonly string[];
-	/** JavaScript downloaded, measured as `ShowcaseApp.downloadedBasis` says. */
-	readonly downloaded: BeforeAfter | null;
-	/** JavaScript run at load (Chromium coverage, uncompressed). */
-	readonly runAtLoad: BeforeAfter | null;
+/** Where a figure was read: a line quoted from a file of markless-migrate at one commit, under a dated heading. */
+export type ShowcaseSource = {
+	readonly file: string;
+	readonly commit: string;
+	readonly heading: string;
+	readonly quote: string;
 };
 
-export type ShowcaseRoute = {
-	readonly pattern: string;
-	readonly kind: 'page' | 'not-found' | 'slash-redirect';
-	readonly switched: boolean;
-	/** Set when the route was switched to the new app while its checks were still red. */
-	readonly forcedReason: string | null;
-	readonly rows: readonly ShowcaseRow[];
+/** One recorded result: the number first (`786 of 1026`), then what it counts, with the day it was measured. */
+export type ShowcaseFigure = {
+	readonly figure: string;
+	readonly label: string;
+	readonly on: string;
+	readonly source: ShowcaseSource;
 };
 
-export type ShowcaseAccepted = {
-	readonly reason: string;
-	readonly by: string;
-	readonly count: number;
-	readonly checks: readonly string[];
-	readonly routes: readonly string[];
-};
-
-export type ShowcaseGap = { readonly title: string; readonly detail: string };
-
-/** How many routes of the old site the new app has, from the coverage run. */
-export type ShowcaseCoverage = {
-	readonly ported: number;
-	readonly total: number;
-	/** Routes the new app lacks, when the report lists them. */
-	readonly missing: readonly string[];
-	/** The run checked only part of the site, or some routes did not answer. */
-	readonly partial: boolean;
-	/** Only signed-out routes were counted, on an app that has sign-in. */
-	readonly signedOutOnly: boolean;
-	readonly measuredAt: string;
+/** One short plain sentence, with the day it was written. */
+export type ShowcaseNote = {
+	readonly text: string;
+	readonly on: string;
+	readonly source: ShowcaseSource;
 };
 
 export type ShowcaseApp = {
 	readonly slug: string;
 	readonly name: string;
 	readonly builtWith: string;
-	readonly access: 'source' | 'url-only';
-	readonly signIn: boolean;
-	/** `done` only when every route is ported, every check is green (or accepted) and every page is switched. */
-	readonly status: 'done' | 'in-progress';
-	/** `null` when no coverage run has been recorded. */
-	readonly coverage: ShowcaseCoverage | null;
-	readonly checkedAt: string;
-	readonly pagesGreen: number;
-	readonly pagesChecked: number;
-	readonly routes: readonly ShowcaseRoute[];
-	/** Each check (a report dimension) counted over every page the report checked. */
-	readonly checks: readonly {
-		readonly name: string;
-		readonly passed: number;
-		readonly failed: number;
-		readonly skipped: number;
-	}[];
-	/** Paths sent to the new app that are not pages, so the check has nothing to compare. */
-	readonly switchedWithoutCheck: readonly { readonly route: string; readonly reason: string }[];
-	readonly accepted: readonly ShowcaseAccepted[];
-	/** Failures nobody accepted, one entry per route and check, with the first failure as an example. */
-	readonly red: readonly {
-		readonly route: string;
-		readonly check: string;
-		readonly count: number;
-		readonly example: string;
-	}[];
-	readonly gaps: readonly ShowcaseGap[];
-	readonly downloadedBasis: string;
-	/** `null` when the check measured no JavaScript on the home page. */
-	readonly headline: { readonly route: string; readonly before: number; readonly after: number } | null;
+	/** The old site's pages and how many the port has; `null` for a one-page app or when the log has no count. */
+	readonly pages: {
+		readonly moved: number;
+		readonly total: number;
+		readonly on: string;
+		readonly source: ShowcaseSource;
+	} | null;
+	/** The latest check results the log records, newest first; the first is the one the card shows. */
+	readonly checks: readonly ShowcaseFigure[];
+	/** JavaScript run while one page loads, old site then Markless; `null` when the log has no like-for-like pair. */
+	readonly javascript: {
+		readonly before: string;
+		readonly after: string;
+		readonly page: string;
+		readonly on: string;
+		readonly source: ShowcaseSource;
+	} | null;
+	/** What is still open, in one plain sentence; `null` when the figures already say it. */
+	readonly left: ShowcaseNote | null;
 	readonly links: {
-		/** `null` once the front door is no longer hosted. */
-		readonly frontDoor: string | null;
-		/** `null` once the old app is no longer hosted. */
-		readonly old: string | null;
-		readonly markless: string;
-		/** `null` with the front door that served it. */
-		readonly report: string | null;
+		/** The deployment people are sent to try; `null` until one is chosen. */
+		readonly preview: string | null;
 		readonly port: string;
+		/** The migration log at the commit the figures were read from. */
+		readonly log: string;
+		readonly original: string | null;
 		readonly originalRepo: string | null;
-		readonly originalSite: string | null;
 		readonly licence: string | null;
 	};
 	readonly shot: string;

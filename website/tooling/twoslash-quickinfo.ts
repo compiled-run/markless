@@ -14,7 +14,8 @@ import { fileURLToPath } from 'node:url';
 import { serverFS } from 'typescript/fs';
 import { API, type Snapshot } from 'typescript/sync';
 import { compileToVolarMappings } from '@markless/compiler/editor';
-import { type Hover, TypeServer } from './type-server.ts';
+import { elementHover } from './html-elements.ts';
+import { type Hover, type Position, TypeServer } from './type-server.ts';
 
 /** The editor compile marks an element `unclosed` when it closed the tag for the author. */
 function hasUnclosedElement(node: unknown, seen = new Set<unknown>()): boolean {
@@ -35,6 +36,8 @@ export type QuickInfo = {
 	readonly signature: string;
 	/** The symbol's doc comment on one line, or empty when it has none. */
 	readonly doc: string;
+	/** Set for a tag, whose title is the tag in the code face and then this word, like `HTML element`. */
+	readonly kind?: string;
 };
 
 export type QuickInfoService = {
@@ -46,7 +49,7 @@ const SITE_ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 
 /** Whether a fence of this language has types to ask for, before paying for the program. */
 export function hasQuickInfo(language: string): boolean {
-	return language === 'tsrx';
+	return language === 'tsui';
 }
 
 const PROJECT = join(SITE_ROOT, 'node_modules', '.cache', 'markless-hovers');
@@ -181,21 +184,75 @@ class InputReader {
 	}
 }
 
-/** The first line of the signature and the doc under it, without its tags, out of a hover's markdown. */
+const READABLE_SIGNATURE_LENGTH = 90;
+
+/** Folds the largest `{ ... }` body to `{ … }` until the line fits, so a type is shortened but never cut mid-way. */
+export function readableSignature(text: string): string {
+	let line = text;
+	while (line.length > READABLE_SIGNATURE_LENGTH) {
+		const largest = largestObjectBody(line);
+		if (!largest) break;
+		line = `${line.slice(0, largest.open + 1)} … ${line.slice(largest.close)}`;
+	}
+	return line;
+}
+
+function largestObjectBody(line: string): { open: number; close: number } | undefined {
+	const opens: number[] = [];
+	let largest: { open: number; close: number } | undefined;
+	for (let at = 0; at < line.length; at++) {
+		if (line[at] === '{') opens.push(at);
+		else if (line[at] === '}' && opens.length > 0) {
+			const open = opens.pop()!;
+			if (line.slice(open + 1, at).trim() === '…') continue;
+			if (!largest || at - open > largest.close - largest.open) largest = { open, close: at };
+		}
+	}
+	return largest;
+}
+
+/** The signature on one line, without an alias's trailing import line, and the doc under it, without its tags, out of a hover's markdown. */
 function readHover(hover: Hover): { readonly signature: string; readonly doc: string } | undefined {
 	const block = /^```\w*\n([\s\S]*?)\n```/.exec(hover.contents.value);
 	if (!block) return undefined;
 	return {
-		signature: flatten(block[1]!.split('\n', 1)[0]!),
+		signature: readableSignature(flatten(block[1]!.replace(/\n(?:import|export) [^\n]*$/, ''))),
 		doc: plainDoc(hover.contents.value.slice(block[0].length).split(/\n\*@\w/, 1)[0]!),
 	};
 }
 
-async function askFence(server: TypeServer, code: string): Promise<readonly QuickInfo[]> {
+function lineStartsOf(code: string): readonly number[] {
+	return [0, ...[...code.matchAll(/\n/g)].map((match) => match.index + 1)];
+}
+
+const CANNOT_FIND_NAME = 2304;
+
+/** Shows the server the fence. A fragment leaves out its `@markless/core` import, and without one every value it derives is `any`. */
+async function showWithCoreImports(server: TypeServer, code: string): Promise<string> {
 	await server.show(code);
-	const lineStarts = [0, ...[...code.matchAll(/\n/g)].map((match) => match.index + 1)];
-	const offsetOf = (position: { line: number; character: number }) =>
-		lineStarts[position.line]! + position.character;
+	const lineStarts = lineStartsOf(code);
+	const offsetOf = ({ line, character }: Position) => lineStarts[line]! + character;
+	const missing = new Set<string>();
+	for (const { code: problem, range } of await server.problems())
+		if (Number(problem) === CANNOT_FIND_NAME)
+			missing.add(code.slice(offsetOf(range.start), offsetOf(range.end)));
+	if (missing.size === 0) return code;
+	const imported = `${code}\nimport { ${[...missing].sort().join(', ')} } from '@markless/core';\n`;
+	await server.show(imported);
+	return imported;
+}
+
+/** A tag name written straight after `<` or `</`, which the checker reads as a property of the element table. */
+function isIntrinsicTag(code: string, start: number, length: number, signature: string): boolean {
+	if (!signature.startsWith('(property) ')) return false;
+	const before = code.slice(Math.max(0, start - 2), start);
+	return (before.endsWith('<') || before === '</') && code[start + length] !== '.';
+}
+
+/** Every hover in the fence the server shows; an import added behind it is not asked about. */
+async function askFence(server: TypeServer, code: string): Promise<readonly QuickInfo[]> {
+	const lineStarts = lineStartsOf(code);
+	const offsetOf = ({ line, character }: Position) => lineStarts[line]! + character;
 	let line = 0;
 	const answers = await Promise.all(
 		[...code.matchAll(IDENTIFIER)].map(({ index }) => {
@@ -211,6 +268,11 @@ async function askFence(server: TypeServer, code: string): Promise<readonly Quic
 		const start = offsetOf(answer.range.start);
 		const length = offsetOf(answer.range.end) - start;
 		if (length <= 0 || found.has(start)) continue;
+		if (isIntrinsicTag(code, start, length, info.signature)) {
+			const element = elementHover(code.slice(start, start + length));
+			if (element) found.set(start, { ...element, length, start });
+			continue;
+		}
 		// A module's own signature is its path on the build machine.
 		const signature = info.signature.startsWith('(alias) module ')
 			? `import ${code.slice(start, start + length)}`
@@ -258,8 +320,9 @@ export function createQuickInfoService(): QuickInfoService {
 				answer = hasNoTypes(code)
 					? Promise.resolve([])
 					: service.turn.then(async () => {
+							const shown = await showWithCoreImports(service.server, code);
 							const asked = askFence(service.server, code);
-							if (recorder) (service.inputs ??= new InputReader()).read(code);
+							if (recorder) (service.inputs ??= new InputReader()).read(shown);
 							return asked;
 						});
 				service.turn = answer.catch(() => {});

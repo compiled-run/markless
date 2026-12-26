@@ -1,0 +1,32 @@
+{
+	"event": "concepts-computed-campfire-ignite",
+	"range": [150, 600],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Marshmallow catches: the first 450 ms of a real match flaring up without the strike, a soft fwoosh, as the marshmallow turns black and smokes",
+			"vary": { "pitch": 1, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/398448.mp3@0+450"],
+					"env": { "points": [[0, 0.5], [40, 1], [300, 0.7], [450, 0]] },
+					"gain": 0
+				}
+			],
+			"bus": { "tail": -46, "fade": 40 }
+		},
+		{
+			"take": "b",
+			"says": "Lighter catch: the flick-and-flame of a real lighter, about 250 ms, sharper than a",
+			"vary": { "pitch": 1, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/787500.mp3@235+260"],
+					"env": { "points": [[0, 0.6], [45, 1], [180, 0.4], [260, 0]] },
+					"gain": 0
+				}
+			],
+			"bus": { "tail": -46, "fade": 40 }
+		}
+	]
+}

@@ -1,0 +1,36 @@
+{
+	"event": "start-new-app-create-folder",
+	"range": [
+		150,
+		500
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Folder cover flipped open: three real document-folder openings, the card flap swinging over and slapping down",
+			"vary": {
+				"pitch": 0.8,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/511699.mp3@170+380",
+						"freesound/511699.mp3@2600+380",
+						"freesound/511699.mp3@5040+380"
+					],
+					"env": {
+						"attack": 1,
+						"hold": 200,
+						"decay": 180
+					},
+					"gain": 0
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 20
+			}
+		}
+	]
+}

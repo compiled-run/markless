@@ -12,7 +12,9 @@ import { promisify } from 'node:util';
 import type { Plugin } from 'vite';
 import type { CodePrefetchManifest } from '../components/docs/code/prefetch.ts';
 import { codePrefetchManifest, type PrefetchBundle } from './code-prefetch.ts';
-import { BRAND_FONT_PRELOADS, brandFontMode, type BrandFontMode } from './brand-font.ts';
+import { BRAND_FONT_FACES, brandFontMode, type BrandFontMode } from './brand-font.ts';
+import { INK_PALETTE } from '../components/docs/code/ink-paths.ts';
+import { asset } from '../site-base.ts';
 
 const RUNTIME_SOURCES_SCRIPT = fileURLToPath(new URL('./code-runtime-sources.ts', import.meta.url));
 
@@ -49,6 +51,12 @@ const BROWSER_ENTRIES: Readonly<Record<string, { readonly file: string; readonly
 		name: 'code-live',
 	},
 };
+/** Loaded only at a press, so without a scan at start the dev server finds their packages then, prepares them and reloads the page. */
+const PRESS_ENTRIES = [
+	...Object.values(BROWSER_ENTRIES).map(({ file }) => file),
+	`${CODE_DIR}compile-worker.ts`,
+	fileURLToPath(new URL('../components/docs/sound.ts', import.meta.url)),
+];
 /** The server render reads the prefetch lists from this module; the browser gets empty lists. */
 export const CODE_PREFETCH_MODULE = 'virtual:code-prefetch';
 /** Where the browser build writes the lists, in its output dir; the server build, which follows it, reads them from there. */
@@ -56,19 +64,23 @@ export const CODE_PREFETCH_FILE = '_code-prefetch.json';
 const EMPTY_MANIFEST: CodePrefetchManifest = { session: [], live: [], cache: [], blocks: {} };
 const FONT_DIR = fileURLToPath(new URL('../styles/fonts/', import.meta.url));
 const BODY_FONT = 'ShantellSans-latin-variable.woff2';
-/** Each font file the frame loads, by file name, at the URL it is served from. */
+const CODE_FONT = 'Recursive-upright-300-800.woff2';
 type FrameFonts = Readonly<Record<string, string>>;
 
 function frameFontFiles(mode: BrandFontMode): readonly string[] {
-	return mode === 'brand' ? [BODY_FONT, ...BRAND_FONT_PRELOADS] : [BODY_FONT];
+	const brand = mode === 'brand' ? BRAND_FONT_FACES.map(({ woff2 }) => woff2) : [];
+	return [BODY_FONT, ...brand, CODE_FONT];
 }
 
-function frameBrandFaces(fonts: FrameFonts): string {
-	const [regular, bold] = BRAND_FONT_PRELOADS.map((file) => fonts[file]);
-	if (!regular || !bold)
-		return `@font-face{font-family:'Joy Elia';font-weight:400 700;font-display:swap;src:url('${fonts[BODY_FONT]}') format('woff2')}`;
-	return `@font-face{font-family:'Joy Elia';font-weight:400;font-display:swap;src:url('${regular}') format('woff2')}@font-face{font-family:'Joy Elia';font-weight:700;font-display:swap;src:url('${bold}') format('woff2')}`;
+function frameFontFaces(fonts: FrameFonts): string {
+	const face = (family: string, weight: string, url: string | undefined) =>
+		`@font-face{font-family:'${family}';font-weight:${weight};font-display:swap;src:url('${url}') format('woff2')}`;
+	const brand = BRAND_FONT_FACES.every(({ woff2 }) => fonts[woff2])
+		? BRAND_FONT_FACES.map(({ weight, woff2 }) => face('Joy Elia', weight, fonts[woff2]))
+		: [face('Joy Elia', '400 700', fonts[BODY_FONT])];
+	return [face('Shantell Sans', '400 700', fonts[BODY_FONT]), ...brand, face('Recursive', '300 800', fonts[CODE_FONT])].join('');
 }
+
 const BUNDLER_SWAPS: Readonly<Record<string, string>> = {
 	'node:fs': `${CODE_DIR}source-fs.ts`,
 	'node:fs/promises': `${CODE_DIR}source-fs.ts`,
@@ -113,7 +125,8 @@ export function codeFrameHtml(
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title>Code result</title>
-<style>@font-face{font-family:'Shantell Sans';font-style:normal;font-weight:400 700;font-display:swap;src:url('${fonts[BODY_FONT]}') format('woff2')}${frameBrandFaces(fonts)}html{background:transparent;color-scheme:light}html.dark{color-scheme:dark}body{margin:0;color:CanvasText;font-family:system-ui,sans-serif}</style>
+<style>${frameFontFaces(fonts)}html{background:transparent;color-scheme:light;overflow:clip;-webkit-tap-highlight-color:transparent}html.dark{color-scheme:dark}body{margin:0;color:CanvasText;font-family:system-ui,sans-serif}</style>
+<link rel="stylesheet" href="${asset(INK_PALETTE)}">
 ${preloads.map((href) => `<link rel="modulepreload" href="${href}">`).join('\n')}
 <script type="module" src="${script}"></script>
 </head>
@@ -155,26 +168,26 @@ export function codeCompilerSwaps(): Plugin {
 	};
 }
 
-const TSRX_YUKU_ENTRY = createRequire(import.meta.url).resolve('@markless/yuku');
-const YUKU_ENTRY = createRequire(TSRX_YUKU_ENTRY).resolve('yuku');
-const TSRX_PARSER_FILE = createRequire(import.meta.url).resolve('@markless/yuku/yuku-tsui.wasm');
+const TSUI_YUKU_ENTRY = createRequire(import.meta.url).resolve('@markless/yuku');
+const YUKU_ENTRY = createRequire(TSUI_YUKU_ENTRY).resolve('yuku');
+const TSUI_PARSER_FILE = createRequire(import.meta.url).resolve('@markless/yuku/yuku-tsui.wasm');
 const PARSER_WASM = `${CODE_DIR}parser-wasm.ts`;
 const PARSER_URL_MODULE = 'virtual:code-parser-url';
 const PARSER_IDS: Readonly<Record<string, string>> = {
 	'#wasm': '\0markless:yuku-wasm',
-	'#core': '\0markless:tsrx-core',
+	'#core': '\0markless:tsui-core',
 	[PARSER_URL_MODULE]: `\0${PARSER_URL_MODULE}`,
 };
 const PARSER_MODULES: Readonly<Record<string, (url: string) => string>> = {
 	'\0markless:yuku-wasm': () => `export { parserModule as default } from ${JSON.stringify(PARSER_WASM)};\n`,
-	'\0markless:tsrx-core': () =>
+	'\0markless:tsui-core': () =>
 		`import { Core } from ${JSON.stringify(YUKU_ENTRY)};\nimport { parserModule } from ${JSON.stringify(PARSER_WASM)};\nexport const dialect = new Core({ wasm: parserModule });\n`,
 	[`\0${PARSER_URL_MODULE}`]: (url) => `export default ${JSON.stringify(url)};\n`,
 };
 
 /** The TSUI parser binary as the site ships it: its own hashed file, which both playground workers download. */
-export function tsrxParserAsset(assetsDir: string): { readonly fileName: string; readonly source: Uint8Array } {
-	const source = readFileSync(TSRX_PARSER_FILE);
+export function tsuiParserAsset(assetsDir: string): { readonly fileName: string; readonly source: Uint8Array } {
+	const source = readFileSync(TSUI_PARSER_FILE);
 	const hash = createHash('sha256').update(source).digest('base64url').slice(0, 8);
 	return { fileName: `${assetsDir}/yuku-tsui-${hash}.wasm`, source };
 }
@@ -192,12 +205,12 @@ export function codeParserCore(parserUrl: () => string): Plugin {
 			handler(source, importer) {
 				if (this.environment?.config.consumer === 'server') return null;
 				if (source === '#wasm' && importer !== YUKU_ENTRY) return null;
-				if (source === '#core' && importer !== TSRX_YUKU_ENTRY) return null;
+				if (source === '#core' && importer !== TSUI_YUKU_ENTRY) return null;
 				return PARSER_IDS[source] ?? null;
 			},
 		},
 		load: {
-			filter: { id: /^\0(?:markless:yuku-wasm|markless:tsrx-core|virtual:code-parser-url)$/ },
+			filter: { id: /^\0(?:markless:yuku-wasm|markless:tsui-core|virtual:code-parser-url)$/ },
 			handler(id) {
 				return PARSER_MODULES[id]?.(parserUrl()) ?? null;
 			},
@@ -215,20 +228,6 @@ function devPrefetchManifest(base: string): CodePrefetchManifest {
 		blocks: {},
 	};
 }
-
-// Found only at the first Run, these would be bundled again in dev, and Vite would reload the page the reader is editing.
-const PLAYGROUND_PACKAGES = [
-	'shiki/core',
-	'shiki/engine/javascript',
-	'shiki/langs/css.mjs',
-	'shiki/langs/typescript.mjs',
-	'shiki/themes/github-dark.mjs',
-	'shiki/themes/github-light.mjs',
-	'@markless/yuku',
-	'@markless/yuku/yuku',
-	'@markless/yuku/yuku/utils',
-	'@markless/compiler > yuku-css',
-];
 
 export function codeClient(): Plugin[] {
 	let base = '/';
@@ -251,8 +250,8 @@ export function codeClient(): Plugin[] {
 			name: 'compiled-website:code-frame',
 			config() {
 				return {
-					optimizeDeps: { include: PLAYGROUND_PACKAGES },
 					define: COMPILE_WORKER_DEFINE,
+					optimizeDeps: { entries: PRESS_ENTRIES },
 					worker: { format: 'es' as const, plugins: () => [codeCompilerSwaps(), codeParserCore(parserUrl)] },
 				};
 			},
@@ -286,7 +285,7 @@ export function codeClient(): Plugin[] {
 				runtimeSources = siteRuntimeSources();
 				runtimeSources.catch(() => {});
 				frameRef = this.emitFile({ type: 'chunk', id: FRAME_ENTRY, name: 'code-frame' });
-				const parser = tsrxParserAsset(assetsDir);
+				const parser = tsuiParserAsset(assetsDir);
 				parserFile = parser.fileName;
 				this.emitFile({ type: 'asset', fileName: parser.fileName, source: parser.source });
 				for (const font of fontFiles)

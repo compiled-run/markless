@@ -1,0 +1,487 @@
+import TrialSound from '../components/figures/elements2/trial-sound.tsui';
+
+<TrialSound />
+
+# Your function can change the page: three sarcophagi
+
+Idea test: what lies under the lid decides the page, and that is exactly `navigate(found === 'mummy' ? '/run' : '/gold')`.
+
+Slide a stone lid toward you. One of them hides a mummy.
+
+<Code bleed resultSize={40} lines={18} address="/tomb" steps={[{ label: 'Slide a lid aside, then sneak back in and try another.', shows: 'Sneak back in' }, { label: "In pages/tomb.tsui, change `'/run'` to `'/gold'`, then wake the mummy.", source: "'mummy' ? '/gold'" }]}>
+```tsui title="pages/tomb.tsui"
+import { computed, state } from '@markless/core';
+import { navigate } from '@markless/router';
+import { foundIn, shove, tomb } from '../lids.ts';
+
+export default function Tomb() @{
+	let lids = state(tomb);
+	const found = computed(() => foundIn(lids));
+	const moved = computed(() =>
+		lids.some((lid) => lid.slid > 0));
+
+	function push(event: Event) {
+		lids = shove(event, lids);
+	}
+
+	const seen = () => navigate(
+		found === 'mummy' ? '/run' : '/gold',
+	);
+
+	<div
+		class="tomb"
+		data-moved={moved}
+		onPointerMove={push} onKeyDown={push}
+		onAnimationEnd={seen}
+	>
+		@for (const lid of lids; key lid.at) {
+			<button
+				class="sarcophagus"
+				aria-label="Stone lid"
+				data-found={lid.slid === 1 && lid.holds}
+				style={{ '--slid': lid.slid }}
+			/>
+		}
+	</div>
+}
+```
+```tsui title="pages/[way].tsui"
+import { exits } from '../lids.ts';
+
+export default function Way({
+	params,
+}: { params: { way: string } }) @{
+	<div class="tomb" data-way={params.way}>
+		<a class="door" href="/tomb">
+			{exits[params.way]}
+		</a>
+		<i class="explorer" />
+		@if (params.way === 'run') {
+			<i class="mummy" />
+		} @else {
+			<i class="coins" />
+		}
+	</div>
+}
+```
+```ts title="lids.ts"
+type Found = 'gold' | 'mummy';
+
+type Lid = {
+	at: number;
+	holds: Found;
+	slid: number;
+};
+
+// What lies under each lid, left to right.
+const under: Found[] = ['gold', 'mummy', 'gold'];
+
+// A lid slides from 0, shut, to 1, off.
+export const tomb = under.map(
+	(holds, at): Lid => ({ at, holds, slid: 0 }),
+);
+
+export function foundIn(lids: Lid[]) {
+	const off = lids.find((lid) => lid.slid === 1);
+	return off ? off.holds : null;
+}
+
+export const exits: Record<string, string> = {
+	run: 'Sneak back in',
+	gold: 'Back for more',
+};
+
+type Grip = {
+	lid: Lid;
+	id: number;
+	from: number;
+};
+
+let grip: Grip | null = null;
+
+export function shove(event: Event, lids: Lid[]) {
+	const tomb = event.currentTarget;
+	if (!(tomb instanceof HTMLElement)) return lids;
+	if (foundIn(lids)) return lids;
+	const lid = lids[lidAt(event, tomb)];
+	if (lid && event instanceof KeyboardEvent)
+		return slide(lids, lid, nudge(event));
+	if (!(event instanceof PointerEvent))
+		return lids;
+	if (event.buttons === 0) grip = null;
+	else if (grip?.id === event.pointerId) {
+		// Off once it has come 80 units toward you.
+		const travel = (tomb.clientWidth / 200) * 80;
+		const moved = event.clientY - grip.from;
+		return slide(lids, grip.lid, moved / travel);
+	} else if (lid) {
+		const id = event.pointerId;
+		tomb.setPointerCapture(id);
+		grip = { lid, id, from: event.clientY };
+	}
+	return lids;
+}
+
+const clamp = (slid: number) =>
+	Math.min(1, Math.max(0, slid));
+
+function slide(all: Lid[], lid: Lid, by: number) {
+	const slid = clamp(lid.slid + by);
+	return all.with(lid.at, { ...lid, slid });
+}
+
+// The three stand in thirds of the tomb.
+function lidAt(event: Event, tomb: HTMLElement) {
+	const lid = event.target;
+	if (!(lid instanceof HTMLButtonElement))
+		return -1;
+	const box = lid.getBoundingClientRect();
+	const room = tomb.getBoundingClientRect();
+	const middle = box.x + box.width / 2 - room.x;
+	return Math.floor((middle / room.width) * 3);
+}
+
+// A key shoves a lid a quarter of the way.
+const pushes: Record<string, number> = {
+	ArrowDown: 0.25,
+	Enter: 0.25,
+	' ': 0.25,
+	ArrowUp: -0.25,
+};
+
+function nudge(event: KeyboardEvent) {
+	const by = pushes[event.key] ?? 0;
+	if (by) event.preventDefault();
+	return by;
+}
+```
+```css title="style.css"
+/* The tomb is 200 x 280 units, so a unit is
+   0.5cqw. The page changes when --lit is 1. */
+@property --lit {
+	syntax: '<number>';
+	inherits: true;
+	initial-value: 0;
+}
+
+.tomb {
+	container-type: inline-size;
+	position: relative;
+	aspect-ratio: 200 / 280;
+	overflow: clip;
+	background: url(
+		/examples/ink/links-tomb-hall.svg
+	) 0 0 / 100% 100% no-repeat;
+	font-family: 'Shantell Sans', sans-serif;
+	user-select: none;
+	-webkit-user-select: none;
+	-webkit-touch-callout: none;
+}
+
+.tomb > * {
+	position: absolute;
+	margin: 0;
+}
+
+.tomb:has([data-found]) {
+	animation: tomb-lit 1.2s 0.3s linear both;
+}
+
+/* Two torch flames on the wall. */
+.tomb:not([data-way])::before,
+.tomb:not([data-way])::after {
+	content: '';
+	position: absolute;
+	top: 3.5cqw;
+	left: 31cqw;
+	width: 6cqw;
+	height: 8.25cqw;
+	background: url(
+		/examples/ink/links-tomb-flame.svg
+	) 0 0 / 200% 100% no-repeat;
+}
+
+.tomb:not([data-way])::after {
+	left: 63cqw;
+	background-position-x: 100%;
+}
+
+/* Each button is a shut lid, 56 x 128 units. */
+.tomb .sarcophagus {
+	all: unset;
+	position: absolute;
+	top: 34cqw;
+	left: 4cqw;
+	width: 28cqw;
+	height: 64cqw;
+	color: transparent;
+	font-size: 0;
+	cursor: grab;
+	touch-action: none;
+	-webkit-tap-highlight-color: transparent;
+}
+
+.tomb .sarcophagus:nth-of-type(2) {
+	left: 36cqw;
+}
+
+.tomb .sarcophagus:nth-of-type(3) {
+	left: 68cqw;
+}
+
+.sarcophagus::before,
+.sarcophagus::after {
+	content: '';
+	position: absolute;
+	left: 0;
+	top: 0;
+	width: 28cqw;
+	height: 64cqw;
+}
+
+/* The lid: slid toward you, then tipped off. */
+.sarcophagus::after {
+	background: url(
+		/examples/ink/links-tomb-lid.svg
+	) 0 0 / 200% 100% no-repeat;
+	translate: 0 calc(var(--slid) * 40cqw);
+}
+
+.sarcophagus:focus-visible {
+	outline: 0.6cqw dashed var(--pink);
+	outline-offset: 0.5cqw;
+}
+
+.sarcophagus:active {
+	cursor: grabbing;
+}
+
+.sarcophagus[data-found]::after {
+	background-position-x: 100%;
+	translate: 0 40cqw;
+}
+
+/* Until a lid moves: an arrow under the first. */
+.tomb:not([data-moved='true'])
+	.sarcophagus:first-of-type::before {
+	z-index: 1;
+	left: 8cqw;
+	top: 77cqw;
+	width: 12cqw;
+	height: 17cqw;
+	background: url(
+		/examples/ink/links-tomb-hint.svg
+	) 0 0 / 100% 100% no-repeat;
+	opacity: 1;
+}
+
+.tomb:has(.sarcophagus[data-found]) {
+	pointer-events: none;
+}
+
+/* What was under it, lit as --lit rises. */
+.sarcophagus::before {
+	left: 1.5cqw;
+	top: -6cqw;
+	width: 25cqw;
+	height: 63cqw;
+	opacity: min(1, calc(var(--lit) * 3));
+}
+
+.sarcophagus[data-found='gold']::before {
+	background: url(
+		/examples/ink/links-tomb-gold.svg
+	) 2cqw 10cqw / 21cqw 53cqw no-repeat;
+}
+
+.sarcophagus[data-found='mummy']::before {
+	background:
+		url(/examples/ink/links-tomb-riser.svg)
+			0 0 / 25cqw 48cqw no-repeat,
+		url(/examples/ink/links-tomb-legs.svg)
+			2cqw 10cqw / 21cqw 53cqw no-repeat;
+}
+
+/* Outside: the door back in, the explorer, the
+   mummy held by its own bandage, or the coins. */
+.tomb[data-way] {
+	background: url(
+		/examples/ink/links-tomb-outside.svg
+	) 0 0 / 100% 100% no-repeat;
+}
+
+.tomb .door {
+	left: 2cqw;
+	top: 44cqw;
+	width: 50cqw;
+	height: 56cqw;
+	color: #2d2a24;
+	font-size: 5.8cqw;
+	font-weight: 700;
+	line-height: 11cqw;
+	text-align: center;
+	text-decoration: none;
+	white-space: nowrap;
+}
+
+.tomb .door:hover,
+.tomb .door:focus-visible {
+	outline: none;
+	filter: drop-shadow(0 0 4px var(--pink));
+}
+
+.tomb .explorer,
+.tomb .mummy {
+	inset: 0;
+	pointer-events: none;
+}
+
+.tomb[data-way='run'] .explorer {
+	background: url(
+		/examples/ink/links-tomb-flee.svg
+	) 0 0 / 200% 100% no-repeat;
+}
+
+.tomb[data-way='gold'] .explorer {
+	background: url(
+		/examples/ink/links-tomb-haul.svg
+	) 100% 0 / 300% 100% no-repeat;
+	transform-origin: 60% 88.5%;
+}
+
+.tomb .mummy {
+	background: url(
+		/examples/ink/links-tomb-mummy.svg
+	) 100% 0 / 300% 100% no-repeat;
+}
+
+/* The bandage, caught in the doorway. */
+.tomb[data-way='run']::before {
+	content: '';
+	position: absolute;
+	inset: 0;
+	background: url(
+		/examples/ink/links-tomb-snag.svg
+	) 0 0 / 100% 100% no-repeat;
+}
+
+.tomb .coins {
+	left: 31cqw;
+	top: 121cqw;
+	width: 30cqw;
+	height: 5cqw;
+	background: url(
+		/examples/ink/links-tomb-coins.svg
+	) 0 0 / 100% 100% no-repeat;
+}
+
+@keyframes tomb-lit {
+	from { --lit: 0; }
+	to { --lit: 1; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.tomb:not([data-way])::before,
+	.tomb:not([data-way])::after {
+		animation: tomb-flicker 0.5s steps(1)
+			infinite;
+	}
+
+	.tomb:not([data-way])::after {
+		animation-delay: -0.2s;
+	}
+
+	.sarcophagus::after {
+		transition: translate 0.3s
+			cubic-bezier(0.2, 0.7, 0.3, 1);
+	}
+
+	/* It sits up as the light comes in. */
+	.sarcophagus[data-found='mummy']::before {
+		--up: min(1, calc(0.4 + var(--lit) * 1.2));
+		background-size:
+			25cqw calc(48cqw * var(--up)),
+			21cqw 53cqw;
+		background-position:
+			0 calc(48cqw * (1 - var(--up))),
+			2cqw 10cqw;
+	}
+
+	.tomb[data-way='run'] .explorer {
+		animation:
+			tomb-flee 1.6s ease-out backwards,
+			tomb-legs 0.2s 8 steps(1);
+	}
+
+	.tomb .mummy {
+		animation:
+			tomb-chase 1.3s 0.35s ease-in backwards,
+			tomb-shuffle 0.32s 0.35s 4 steps(1);
+	}
+
+	.tomb[data-way='run']::before {
+		animation: tomb-unroll 1.3s 0.35s ease-in
+			backwards;
+	}
+
+	.tomb[data-way='gold'] .explorer {
+		animation:
+			tomb-haul 1.8s ease-in-out backwards,
+			tomb-wobble 0.3s 6 steps(1);
+	}
+
+	.tomb .coins {
+		animation: tomb-drop 1.8s ease-in-out
+			backwards;
+	}
+}
+
+@keyframes tomb-flicker {
+	from { background-position-x: 0%; }
+	50% { background-position-x: 100%; }
+}
+
+@keyframes tomb-flee {
+	from { translate: -38.5cqw 0; }
+}
+
+@keyframes tomb-legs {
+	from { background-position-x: 0%; }
+	50%, to { background-position-x: 100%; }
+}
+
+@keyframes tomb-chase {
+	from { translate: -23cqw 0; }
+	88% { translate: 1.5cqw 0; }
+}
+
+@keyframes tomb-shuffle {
+	from { background-position-x: 0%; }
+	50%, to { background-position-x: 50%; }
+}
+
+@keyframes tomb-unroll {
+	from { clip-path: inset(0 79% 0 0); }
+	88% { clip-path: inset(0 54.5% 0 0); }
+}
+
+@keyframes tomb-haul {
+	from { translate: -32cqw 0; }
+}
+
+@keyframes tomb-wobble {
+	from {
+		background-position-x: 0%;
+		rotate: -2deg;
+	}
+	50%, to {
+		background-position-x: 50%;
+		rotate: 2deg;
+	}
+}
+
+@keyframes tomb-drop {
+	from { clip-path: inset(0 100% 0 0); }
+}
+```
+</Code>

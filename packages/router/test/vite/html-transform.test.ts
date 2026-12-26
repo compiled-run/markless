@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { parseAst } from 'vite';
 import { transformHtmlSource } from '../../src/vite/html-transform.ts';
+import { parseSource } from '../../src/vite/tsrx-ast.ts';
 
 describe('html transform', () => {
 	it('appends html attribute helper from document.tsx root Html props', () => {
@@ -47,7 +47,7 @@ export default (props) => {
 };
 `;
 
-		const transformed = transform(source, 'jsx', '/project/document.jsx');
+		const transformed = transform(source, '/project/document.jsx');
 
 		expect(transformed).toContain('export function __marklessRouterHtmlAttributes(props)');
 		expect(transformed).toContain('"data-path": props.url.pathname');
@@ -89,6 +89,15 @@ export default (props) => {
 		).toThrow('MarklessRouter cannot use "section" in <Html data-section={...}>');
 	});
 
+	it('allows Html attributes that name their own locals, types and destructured props', () => {
+		const transformed = transform(`export default ({ url, tags }: PageProps) => (
+  <Html lang={String(url.lang as Lang)} data-tags={tags.map((tag) => tag.id).join()}><body /></Html>
+);
+`);
+		expect(transformed).toContain('"lang": String(url.lang as Lang)');
+		expect(transformed).toContain('"data-tags": tags.map((tag) => tag.id).join()');
+	});
+
 	it('rejects Html spread attributes', () => {
 		expect(() =>
 			transform(
@@ -109,6 +118,6 @@ export default (props) => {
 	});
 });
 
-function transform(source: string, lang: 'jsx' | 'tsx' = 'tsx', id = '/project/document.tsx') {
-	return transformHtmlSource(source, parseAst(source, { astType: 'ts', lang, range: true }, id));
+function transform(source: string, id = '/project/document.tsx') {
+	return transformHtmlSource(source, parseSource(source, id));
 }

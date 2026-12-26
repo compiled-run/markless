@@ -4,6 +4,7 @@ import SiteNavbar from '../../components/docs/navbar/site-navbar.tsui';
 import Sidebar from '../../components/docs/sidebar.tsui';
 import PassList from '../../components/figures/compiler/pass-list.tsui';
 import ExplorerAnatomy from '../../components/figures/compiler/explorer-anatomy.tsui';
+import KitchenPass from '../../components/figures/compiler-passes/kitchen.tsui';
 
 <SiteNavbar />
 <Sidebar />
@@ -12,46 +13,355 @@ import ExplorerAnatomy from '../../components/figures/compiler/explorer-anatomy.
 
 <PageMeta time="2 min" assumes="state, events" />
 
-<Subtitle text="When you compile a .tsui file, it becomes small pieces with stable IDs, before the page runs anywhere." terms="compile" />
-
-```tsrx title="chat.tsui"
-import { state } from '@markless/core';
-
-export default function Chat() @{
-	let draft = state('Hi');
-
-	<>
-		<p>Typing: {draft}</p>
-		<input
-			onInput={(e) => (draft = e.target.value)}
-		/>
-	</>
-}
-```
-
-**`draft`** becomes the node `state:draft`. **`{draft}`** becomes `symbol:1`, a small function that sets that one line's text when `draft` changes. **`onInput`** becomes `symbol:0`.
-
-## Every line becomes named pieces
-
-A *symbol* is one small function with a stable ID, in a module of its own:
-
-- each `state()` becomes a node, like `state:draft`
-- each handler becomes a symbol, like `symbol:0`
-- each spot that shows a value becomes an update symbol, like `symbol:1`
-
-Each colour joins a span of the source to the piece it became. Hover one, then press **Edit** and change the code. The compiler runs in your browser:
+<Subtitle text="Your component runs once. After that, a change runs only the small piece of code that shows it." terms="compile" />
 
 <ExplorerAnatomy />
 
-- Each piece points back at the line it came from.
-- Change `state('Hi')` to a plain `'Hi'`: the node and its update disappear, and the build names the handler that still writes it.
+Each slip is one *piece* the compiler cut from this file. Typing runs only `symbol:0`, which saves the text, and `symbol:1`, which rewrites the `<p>`. Nothing else in the file runs again.
 
-## The pieces are planned by a chain of passes
+## A change runs only the piece that shows it
 
-A *pass* is one small step with named inputs and outputs. The first one runs the analyzer and writes the *semantic graph*: every value, element, read and write in the file. The 16 passes, in the order they run:
+Running a whole component again on every change would redo every calculation and random pick in it. Markless runs only the pieces that read what changed.
+
+Drag the water, the stone, the fire or the air. Only the part you move is marked in yellow.
+
+<Code pieces showUpdates bleed resultSize={34} lines={26} steps={[{ label: 'Let the wind feed the fire: on line 22, change `${fire}` to `${fire + air}`, then sweep the air.', source: 'fire + air' }]}>
+```tsui title="bending.tsui"
+import { state } from '@markless/core';
+import { Temple } from './temple.tsui';
+import { bent } from './bend.ts';
+
+export default function Bending() @{
+	let water = state(0);
+	let earth = state(0);
+	let fire = state(0);
+	let air = state(0);
+
+	function bend(event: Event) {
+		const { name, at } = bent(event);
+		if (name === 'water') water = at;
+		if (name === 'earth') earth = at;
+		if (name === 'fire') fire = at;
+		if (name === 'air') air = at;
+	}
+
+	<section class="bending" onInput={bend}>
+		<i class="water" style={`--at: ${water}`} />
+		<i class="earth" style={`--at: ${earth}`} />
+		<i class="fire" style={`--at: ${fire}`} />
+		<i class="air" style={`--at: ${air}`} />
+		<Temple />
+	</section>
+}
+```
+```tsui title="temple.tsui"
+import { HANDLES } from './bend.ts';
+
+export function Temple() @{
+	<div class="temple">
+		<i class="monk" />
+		@for (const handle of HANDLES; key handle.name) {
+			<input
+				type="range"
+				name={handle.name}
+				max={handle.max}
+				step={handle.step}
+				value="0"
+				aria-label={handle.label}
+			/>
+		}
+	</div>
+}
+```
+```ts title="bend.ts"
+// What the monk can bend, and how far.
+export const HANDLES = [
+	{ name: 'water', max: 100, step: 10, label: 'Water' },
+	{ name: 'earth', max: 3, step: 1, label: 'Earth' },
+	{ name: 'fire', max: 100, step: 20, label: 'Fire' },
+	{ name: 'air', max: 100, step: 20, label: 'Air' },
+];
+
+// Which element moved, and how far it is now.
+export function bent(event: Event) {
+	const handle = event.target;
+	if (!(handle instanceof HTMLInputElement)) {
+		return { name: '', at: 0 };
+	}
+	return { name: handle.name, at: handle.valueAsNumber };
+}
+```
+```css title="style.css"
+/* The terrace is 320 units wide and 800 tall. */
+.bending {
+	--u: calc(100cqw / 320);
+	position: relative;
+	overflow: hidden;
+	container-type: inline-size;
+	aspect-ratio: 320 / 800;
+	background: url(/examples/ink/compiler-bend-terrace.svg)
+		0 0 / 100% 100% no-repeat;
+	-webkit-user-select: none;
+	user-select: none;
+}
+
+/* The pond's front stones and the lip of the
+   stone's hole, over the water and the stone. */
+.bending::after {
+	content: '';
+	position: absolute;
+	inset: 0;
+	z-index: 3;
+	pointer-events: none;
+	background: url(/examples/ink/compiler-bend-front.svg)
+		0 0 / 100% 100% no-repeat;
+}
+
+.bending :is(.temple, .monk, .water, .earth, .fire, .air) {
+	position: absolute;
+	pointer-events: none;
+}
+
+.bending .temple {
+	inset: 0;
+}
+
+.bending .monk {
+	left: calc(76 * var(--u));
+	top: calc(476 * var(--u));
+	width: calc(168 * var(--u));
+	height: calc(210 * var(--u));
+	z-index: 1;
+	background: url(/examples/ink/compiler-bend-monk.svg)
+		0 0 / 500% 100% no-repeat;
+}
+
+/* He strikes the pose of whatever you bend. */
+.bending:has([name='water']:is(:active, :focus-visible)) .monk {
+	background-position-x: 25%;
+}
+
+.bending:has([name='earth']:is(:active, :focus-visible)) .monk {
+	background-position-x: 50%;
+}
+
+.bending:has([name='fire']:is(:active, :focus-visible)) .monk {
+	background-position-x: 75%;
+}
+
+.bending:has([name='air']:is(:active, :focus-visible)) .monk {
+	background-position-x: 100%;
+}
+
+/* Water and stone rise out of the floor; each
+   box ends at the floor and hides what is under. */
+.bending :is(.water, .earth) {
+	overflow: hidden;
+	z-index: 2;
+}
+
+.bending :is(.water, .earth)::before,
+.bending .earth::after {
+	content: '';
+	position: absolute;
+	left: 0;
+	top: 0;
+}
+
+.bending .water {
+	left: calc(16 * var(--u));
+	top: calc((700 - 3.3 * var(--at)) * var(--u));
+	width: calc(100 * var(--u));
+	height: calc((42 + 3.3 * var(--at)) * var(--u));
+}
+
+.bending .water::before {
+	width: 100%;
+	height: calc(360 * var(--u));
+	background: url(/examples/ink/compiler-bend-water.svg)
+		0 0 / 100% 100% no-repeat;
+}
+
+.bending .earth {
+	left: calc(214 * var(--u));
+	top: calc((686 - 72 * var(--at)) * var(--u));
+	width: calc(76 * var(--u));
+	height: calc((66 + 72 * var(--at)) * var(--u));
+}
+
+.bending .earth::before {
+	width: 100%;
+	top: calc(54 * var(--u));
+	height: calc(260 * var(--u));
+	background: url(/examples/ink/compiler-bend-pillar.svg)
+		0 0 / 100% 100% no-repeat;
+}
+
+/* The lemur rides the stone, more alarmed
+   with every stage. */
+.bending .earth::after {
+	left: calc(6 * var(--u));
+	width: calc(64 * var(--u));
+	height: calc(60 * var(--u));
+	background: url(/examples/ink/compiler-bend-lemur.svg)
+		0 0 / 400% 100% no-repeat;
+	background-position-x: calc(var(--at) * 100% / 3);
+}
+
+/* Six fires, embers to blaze; --at picks one. */
+.bending .fire {
+	left: calc(225 * var(--u));
+	top: calc(88 * var(--u));
+	width: calc(90 * var(--u));
+	height: calc(200 * var(--u));
+	z-index: 1;
+	transform-origin: 50% 100%;
+	background: url(/examples/ink/compiler-bend-fire.svg)
+		0 0 / 600% 100% no-repeat;
+	background-position-x: calc(min(var(--at), 100) * 1%);
+}
+
+/* The air ball grows and turns as you sweep it. */
+.bending .air {
+	left: calc((-20 + 1.3 * var(--at)) * var(--u));
+	top: calc(170 * var(--u));
+	width: calc(120 * var(--u));
+	height: calc(120 * var(--u));
+	z-index: 2;
+	scale: calc(0.4 + var(--at) * 0.009);
+	rotate: calc(var(--at) * 7.2deg);
+	background: url(/examples/ink/compiler-bend-air.svg)
+		0 0 / 100% 100% no-repeat;
+}
+
+/* Each slider's thumb is the thing you grab. */
+.bending input {
+	--glow: var(--yellow);
+	--blur: 6px;
+	position: absolute;
+	z-index: 4;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	appearance: none;
+	background: none;
+	cursor: grab;
+	touch-action: none;
+	pointer-events: auto;
+	filter: drop-shadow(0 0 1px var(--glow))
+		drop-shadow(0 0 1px var(--glow))
+		drop-shadow(0 0 var(--blur) var(--glow));
+}
+
+.bending input:is(:hover, :focus-visible) {
+	--glow: var(--pink);
+	--blur: 9px;
+	outline: none;
+}
+
+.bending input:active {
+	cursor: grabbing;
+}
+
+.bending input:not([name='air']) {
+	writing-mode: vertical-lr;
+	direction: rtl;
+}
+
+.bending [name='water'] {
+	left: calc(42 * var(--u));
+	top: calc(376 * var(--u));
+	width: calc(60 * var(--u));
+	height: calc(378 * var(--u));
+}
+
+.bending [name='earth'] {
+	--frame: 33.33%;
+	left: calc(214 * var(--u));
+	top: calc(508 * var(--u));
+	width: calc(76 * var(--u));
+	height: calc(264 * var(--u));
+}
+
+.bending [name='fire'] {
+	--frame: 66.67%;
+	left: calc(240 * var(--u));
+	top: calc(98 * var(--u));
+	width: calc(60 * var(--u));
+	height: calc(208 * var(--u));
+}
+
+.bending [name='air'] {
+	--frame: 100%;
+	left: calc(16 * var(--u));
+	top: calc(200 * var(--u));
+	width: calc(178 * var(--u));
+	height: calc(60 * var(--u));
+}
+
+.bending input::-webkit-slider-runnable-track {
+	background: none;
+}
+
+.bending input::-webkit-slider-thumb {
+	appearance: none;
+	width: calc(48 * var(--u));
+	height: calc(48 * var(--u));
+	border: 0;
+	background: url(/examples/ink/compiler-bend-handles.svg)
+		0 0 / 400% 100% no-repeat;
+	background-position-x: var(--frame, 0%);
+}
+
+.bending input::-moz-range-thumb {
+	width: calc(48 * var(--u));
+	height: calc(48 * var(--u));
+	border: 0;
+	border-radius: 0;
+	background: url(/examples/ink/compiler-bend-handles.svg)
+		0 0 / 400% 100% no-repeat;
+	background-position-x: var(--frame, 0%);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.bending .water {
+		transition: top 100ms ease-out, height 100ms ease-out;
+	}
+
+	.bending .earth {
+		transition-property: top, height;
+		transition-duration: 320ms;
+		transition-timing-function: cubic-bezier(0.3, 1.6, 0.5, 1);
+	}
+
+	.bending .air {
+		transition: left 200ms ease-out, scale 200ms ease-out,
+			rotate 300ms ease-out;
+	}
+
+	.bending .fire {
+		animation: bending-flicker 0.9s ease-in-out infinite;
+	}
+}
+
+@keyframes bending-flicker {
+	50% {
+		scale: 1.03 0.97;
+	}
+}
+```
+</Code>
+
+Point at a line of code, and **What the compiler made** lists the pieces it became.
+
+## The compiler works in a chain of small steps
+
+Before the page is shown, your file goes through a fixed chain of small steps called *passes*. Point at the kitchen, or press it, to send a file through.
+
+<KitchenPass />
+
+The ticket is your file. Each lamp is one pass, lit in the order they run, and the three plates are the three pieces from the top of this page.
 
 <PassList />
 
-For a component this simple, the browser module is a *direct module*: it keeps `state:draft` in a plain `Map` and puts the listener on the input itself. Props, child components, a scoped `<style>` or a `computed()` send a component down the general path instead.
-
-[The payload](/how-it-works/payload) shows what a server sends with these pieces.
+[The payload](/how-it-works/payload) shows the values that arrive with these pieces.

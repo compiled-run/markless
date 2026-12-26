@@ -2,6 +2,7 @@ import { box } from '@async/witness';
 import { chromium, expect, type Page } from '@playwright/test';
 import { SEARCH_INDEX_FILE } from '../components/docs/search/search-load.ts';
 import { asset } from '../site-base.ts';
+import { unwatched } from '../../scripts/test-utils/unwatched-box.ts';
 
 // The dialog's handlers, the families it is built from, and the index: none may load before the first open.
 const OPEN_COST = /search-index\.json|markless:symbol:[^?]*(?:components%2Fdocs%2Fsearch|modal%2Fmodal\.tsui|combobox%2Fcombobox\.tsui)/;
@@ -19,9 +20,7 @@ export default box(
 		modes: ['dev'],
 	},
 	async ({ pipeline, receipt }) => {
-		const server = await pipeline.dev({
-			config: (config) => ({ ...config, server: { ...config.server, watch: null } }),
-		});
+		const server = await pipeline.dev({ config: unwatched });
 		// A page's first compile writes its code-block modules, and a new module file reloads open pages; the index renders every page.
 		for (const route of ['/concepts/state', '/build/shared', asset(SEARCH_INDEX_FILE)])
 			expect((await fetch(new URL(route, server.url))).status, `${route} answers before the browser opens`).toBe(200);
@@ -32,9 +31,27 @@ export default box(
 			page.on('pageerror', (error) => errors.push(String(error)));
 			const requested: string[] = [];
 			page.on('request', (request) => requested.push(request.url()));
+			// Which module or script asked for each file, so a file that comes too early names what fetched it.
+			const askedBy = new Map<string, string>();
+			const network = await page.context().newCDPSession(page);
+			await network.send('Network.enable');
+			network.on('Network.requestWillBeSent', ({ request, initiator }) => {
+				askedBy.set(request.url, initiator.stack?.callFrames[0]?.url || initiator.url || initiator.type);
+			});
+			const trail = (url: string) => {
+				const files = [url];
+				for (let by = askedBy.get(url); by && !files.includes(by); by = askedBy.get(by)) files.push(by);
+				return files.join('\n    asked for by ');
+			};
+			// Chromium on Linux hovers the page's top left corner by itself, which wakes the navbar there with no reader at all.
+			await page.addInitScript(() => {
+				for (const type of ['pointerover', 'pointermove', 'pointerout', 'mouseover', 'mousemove', 'mouseout'])
+					addEventListener(type, (event) => event.stopImmediatePropagation(), { capture: true });
+			});
 			await page.goto(new URL('/concepts/state', server.url).href, { waitUntil: 'networkidle' });
 
-			expect(requested.filter((url) => OPEN_COST.test(url)), 'no dialog code runs and no index is fetched with the page').toEqual([]);
+			const early = requested.filter((url) => OPEN_COST.test(url)).map(trail);
+			expect(early, 'no dialog code runs and no index is fetched with the page').toEqual([]);
 			await expect(dialog(page)).toBeHidden();
 
 			await page.keyboard.press('ControlOrMeta+k');
@@ -75,23 +92,21 @@ export default box(
 			await page.keyboard.press('Escape');
 			await expect(dialog(page)).toBeHidden();
 
-			// The navbar's search button shows on the wide bar, from 80rem.
+			// The navbar has no search button for now, so the keys are the way in on the wide bar too, from 80rem.
 			const fresh = await browser.newPage({ viewport: { width: 1300, height: 900 } });
-			const warmed: string[] = [];
-			fresh.on('request', (request) => warmed.push(request.url()));
+			fresh.on('pageerror', (error) => errors.push(String(error)));
 			await fresh.goto(new URL('/concepts/state', server.url).href, { waitUntil: 'networkidle' });
-			const button = fresh.getByRole('button', { name: 'Search the docs' });
-			await button.hover();
-			await expect.poll(() => warmed.some((url) => url.includes('search-index.json')), { message: 'hovering the button loads the index' }).toBe(true);
-			await button.click();
+			const home = fresh.locator('.nav-pill .brand-link');
+			await home.focus();
+			await fresh.keyboard.press('ControlOrMeta+k');
 			await expect(dialog(fresh)).toBeVisible(COLD);
-			await expect(dialog(fresh).getByRole('combobox')).toBeFocused();
+			await expect(dialog(fresh).getByRole('combobox')).toBeFocused(COLD);
 			await fresh.keyboard.press('Escape');
 			await expect(dialog(fresh)).toBeHidden();
-			await expect(button).toBeFocused();
+			await expect(home, 'closing the search gives focus back to where the reader was').toBeFocused();
 
 			expect(errors).toEqual([]);
-			await receipt.capture('Cmd K and the button open the search; typing, arrows and Enter land on a heading anchor; the dialog code runs and the index loads only on open or hover');
+			await receipt.capture('Cmd K opens the search on both bars and Escape gives focus back; typing, arrows and Enter land on a heading anchor; the dialog code runs and the index loads only on open');
 		} finally {
 			await browser.close();
 		}

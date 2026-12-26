@@ -1,0 +1,54 @@
+{
+	"event": "site-menu-repo-badge",
+	"range": [
+		60,
+		260
+	],
+	"loudness": -8,
+	"takes": [
+		{
+			"take": "a",
+			"says": "Badge slide: a playing card slid a short way on felt, about 130 ms, as the arrow badge slides up and out",
+			"vary": {
+				"pitch": 0.5,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"casino/card-slide-2.ogg@45+130",
+						"casino/card-slide-3.ogg@55+130",
+						"casino/card-slide-5.ogg@95+130"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 250
+						}
+					],
+					"env": {
+						"points": [
+							[
+								0,
+								1
+							],
+							[
+								65,
+								0.55
+							],
+							[
+								130,
+								0
+							]
+						]
+					},
+					"gain": 0
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 20
+			}
+		}
+	]
+}

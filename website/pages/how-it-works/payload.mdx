@@ -3,104 +3,983 @@ import Subtitle from '../../components/docs/subtitle.tsui';
 import SiteNavbar from '../../components/docs/navbar/site-navbar.tsui';
 import Sidebar from '../../components/docs/sidebar.tsui';
 import SourceAnatomy from '../../components/figures/payload/source-anatomy.tsui';
+import Collapsible from '../../components/docs/collapsible.tsui';
+import PayloadStill from '../../components/figures/payload-still/still.tsui';
 
 <SiteNavbar />
 <Sidebar />
 
-# What a server sends
+# The payload
 
-<PageMeta time="2 min" assumes="state, events" />
+<PageMeta time="3 min" assumes="state, events" />
 
-<Subtitle text="When a server renders a page, it sends finished HTML plus a small payload of data, so the browser can carry on without running your components." terms="payload" />
+<Subtitle text="A page arrives with a payload: its values, written inside it. The browser starts from them without running your components first." terms="payload" />
 
-```tsrx title="calendar.tsui"
+```tsui title="calendar.tsui"
 import { state } from '@markless/core';
 
 export default function Calendar() @{
 	let day = state(13);
 
-	<p>Booked: March {day}</p>
+	<section>
+		<p>Booked: March {day}</p>
+		<button onClick={() => day++}>Next day</button>
+	</section>
 }
 ```
 
-**`<p>Booked: March 13</p>`** arrives as plain HTML. **`day`** arrives as data, so the browser knows `13` is a value that can change.
+The page arrives with **`<p>Booked: March 13</p>`** already in it. **`day`** comes along as data, so the browser knows `13` can change. That data is the page's *payload*.
 
-## The page is real HTML
+## The page arrives finished
 
-The page and its View Source share colours. Hover one, then press a day:
+A Markless page shows in full before any of its code runs, so it is never blank on a slow phone. Hover the calendar or its View Source (the page exactly as it arrived), then press a day.
 
 <SourceAnatomy />
 
-- Every element is plain HTML, so the page shows in full before any code runs.
-- An element with a handler carries `m:on`, naming its handler's record.
-- The first click fetches one small chunk of click code. The data itself never runs.
+- A button with a function carries `m:on`, which names that function in the payload.
+- The code for each press downloads quietly while the page loads. It runs only when someone presses.
 
-## The two blocks are data
+## The values travel with the page
 
-Everything the server adds to your HTML is the *payload*. It's two script tags that hold JSON, not code:
+The payload carries every `state()` value as it was when the page was made. Each crate in this ship is one: press the planet with the pink ring to fly there.
 
-- **`markless/state`** holds the values: `state:day` is `13`.
-- **`markless/view`** says which element does what: the paragraph shows `state:day`, and each button's click runs its own symbol.
+<Code payload resultSize={42} lines={16} steps={[{ label: 'Fly the route and drop off every crate.', shows: 'Route done' }, { label: 'Change `state(4)` to `state(6)`. The page arrives with six ducks aboard.', source: 'ducks = state(6)' }]}>
+```tsui title="delivery.tsui"
+import { state } from '@markless/core';
+import { Ship } from './ship.tsui';
 
-Here is the real response of `renderToString()` for the full calendar, laid out across lines, with the inline scripts, file names and some fields cut to `…`:
+export default function Delivery() @{
+	let at = state('Depot');
+	let ice = state(3);
+	let ducks = state(4);
+	let donuts = state(2);
+
+	function unload() {
+		if (at === 'Dusty') ice = 0;
+		if (at === 'Tub') ducks = 0;
+		if (at === 'Gulp') donuts = 0;
+	}
+
+	<section
+		class="delivery"
+		data-at={at}
+	>
+		<Ship
+			at={at}
+			onFly={(to) => (at = to)}
+			onArrive={unload}
+		>
+			<b data-ice={ice} />
+			<b data-ducks={ducks} />
+			<b data-donuts={donuts} />
+		</Ship>
+	</section>
+}
+```
+```tsui title="ship.tsui"
+import {
+	computed,
+	type Children,
+} from '@markless/core';
+import {
+	next,
+	placeOf,
+	stops,
+} from './stops.ts';
+
+type ShipProps = {
+	at: string;
+	onFly: (to: string) => void;
+	onArrive: () => void;
+	children?: Children;
+};
+
+// The planets, the ship and its hold.
+export function Ship({
+	at,
+	onFly,
+	onArrive,
+	children,
+}: ShipProps) @{
+	const ahead = computed(() =>
+		next(at),
+	);
+	const sign = computed(() =>
+		ahead
+			? `Next: ${ahead.name}`
+			: 'Route done',
+	);
+
+	<div class="freighter">
+		@for (
+			const stop of stops;
+			key stop.name
+		) {
+			<button
+				class="stop"
+				data-wants={stop.wants}
+				data-place={placeOf(stop, at)}
+				disabled={
+					placeOf(stop, at) !== 'ahead'
+				}
+				aria-label={
+					`Fly to ${stop.name}`
+				}
+				onClick={() => onFly(stop.name)}
+			/>
+		}
+		<i
+			class="wants"
+			data-good={ahead?.wants}
+		/>
+		<div class="ship">
+			<i
+				class="flame"
+				onAnimationEnd={onArrive}
+			/>
+			<div class="hold">{children}</div>
+			<p class="sign">{sign}</p>
+		</div>
+	</div>
+}
+```
+```ts title="stops.ts"
+export const stops = [
+	{ name: 'Depot', wants: '' },
+	{ name: 'Dusty', wants: 'ice' },
+	{ name: 'Tub', wants: 'ducks' },
+	{ name: 'Gulp', wants: 'donuts' },
+];
+
+const indexOf = (name: string) =>
+	stops.findIndex((stop) => stop.name === name);
+
+export type Stop = (typeof stops)[number];
+
+export const next = (at: string) =>
+	stops[indexOf(at) + 1];
+
+// Where a planet is drawn, seen from the ship.
+export function placeOf(stop: Stop, at: string) {
+	const gap = indexOf(stop.name) - indexOf(at);
+	if (gap < 0) return 'gone';
+	if (gap === 0) return 'here';
+	return gap === 1 ? 'ahead' : 'later';
+}
+```
+```css title="style.css"
+/* The scene is 240 x 282 units: the ship at the
+   top, the planet it is over at the bottom. */
+.freighter {
+	--u: calc(100cqw / 240);
+	position: relative;
+	aspect-ratio: 240 / 282;
+	overflow: hidden;
+	background-image: url(/examples/ink/payload-ships-sky.svg);
+	background-size: calc(240 * var(--u)) 100%;
+	background-repeat: repeat-x;
+	font-family: 'Shantell Sans', sans-serif;
+}
+
+.delivery {
+	container-type: inline-size;
+	max-width: 32rem;
+	margin: 0 auto;
+}
+
+.delivery[data-at='Dusty'] .freighter {
+	background-position-x: calc(-90 * var(--u));
+}
+
+.delivery[data-at='Tub'] .freighter {
+	background-position-x: calc(-180 * var(--u));
+}
+
+.delivery[data-at='Gulp'] .freighter {
+	background-position-x: calc(-270 * var(--u));
+}
+
+/* Each planet is 220 units wide; only its top
+   shows while the ship is over it. */
+.freighter .stop {
+	position: absolute;
+	left: calc(10 * var(--u));
+	top: calc(186 * var(--u));
+	width: calc(220 * var(--u));
+	height: calc(220 * var(--u));
+	margin: 0;
+	padding: 0;
+	border: 0;
+	border-radius: 50%;
+	box-shadow: none;
+	background-color: transparent;
+	background-size: 200% 100%;
+	background-repeat: no-repeat;
+}
+
+.freighter .stop:nth-of-type(1) {
+	background-image: url(/examples/ink/payload-ships-depot.svg);
+}
+
+.freighter [data-wants='ice'] {
+	background-image: url(/examples/ink/payload-ships-dusty.svg);
+}
+
+.freighter [data-wants='ducks'] {
+	background-image: url(/examples/ink/payload-ships-tub.svg);
+}
+
+.freighter [data-wants='donuts'] {
+	background-image: url(/examples/ink/payload-ships-gulp.svg);
+}
+
+.freighter .stop[data-place='ahead'] {
+	translate:
+		calc(92 * var(--u))
+		calc(-146 * var(--u));
+	scale: 0.24;
+	outline: calc(10 * var(--u)) dashed #f7a8c4;
+	outline-offset: calc(12 * var(--u));
+	cursor: pointer;
+}
+
+.freighter .stop[data-place='later'] {
+	translate:
+		calc(160 * var(--u))
+		calc(-150 * var(--u));
+	scale: 0.12;
+}
+
+.freighter .stop[data-place='gone'] {
+	translate: calc(-250 * var(--u)) 0;
+}
+
+.freighter .stop:focus-visible {
+	outline: calc(14 * var(--u)) solid #ffd84d;
+}
+
+/* A planet whose crate is off the ship is fed. */
+.freighter:has([data-ice='0'])
+	[data-wants='ice'],
+.freighter:has([data-ducks='0'])
+	[data-wants='ducks'],
+.freighter:has([data-donuts='0'])
+	[data-wants='donuts'] {
+	background-position: 100% 0;
+}
+
+/* The thought bubble of the planet ahead. */
+.freighter .wants {
+	position: absolute;
+	left: calc(148 * var(--u));
+	top: calc(128 * var(--u));
+	width: calc(40 * var(--u));
+	height: calc(34 * var(--u));
+	background: url(/examples/ink/payload-ships-wants.svg)
+		0 0 / 300% 100% no-repeat;
+}
+
+.freighter .wants[data-good='ducks'] {
+	background-position-x: 50%;
+}
+
+.freighter .wants[data-good='donuts'] {
+	background-position-x: 100%;
+}
+
+.freighter .wants:not([data-good]),
+.freighter:has([data-ice='0'])
+	[data-good='ice'],
+.freighter:has([data-ducks='0'])
+	[data-good='ducks'],
+.freighter:has([data-donuts='0'])
+	[data-good='donuts'] {
+	opacity: 0;
+}
+
+/* The ship, 208 x 118: the hold, the crates in
+   it, then the hull with its window in front. */
+.freighter .ship {
+	position: absolute;
+	left: calc(22 * var(--u));
+	top: calc(8 * var(--u));
+	width: calc(208 * var(--u));
+	height: calc(118 * var(--u));
+	background: url(/examples/ink/payload-ships-hold.svg)
+		0 0 / 100% 100% no-repeat;
+}
+
+.freighter .ship::after {
+	content: '';
+	position: absolute;
+	inset: 0;
+	z-index: 2;
+	background: url(/examples/ink/payload-ships-hull.svg)
+		0 0 / 100% 100% no-repeat;
+	pointer-events: none;
+}
+
+.freighter .hold {
+	position: absolute;
+	left: calc(32 * var(--u));
+	top: calc(40 * var(--u));
+	display: grid;
+	grid-template-columns: repeat(3, 1fr);
+	width: calc(124 * var(--u));
+	gap: calc(2 * var(--u));
+	align-items: end;
+	height: calc(54 * var(--u));
+}
+
+.freighter .hold > b {
+	width: calc(40 * var(--u));
+	height: calc(44 * var(--u));
+	background-size: 600% 100%;
+	background-position-x: 100%;
+	background-repeat: no-repeat;
+	color: #2d2a24;
+	font-size: calc(8.5 * var(--u));
+	line-height: calc(10 * var(--u));
+	text-align: center;
+}
+
+/* Each crate's count is stencilled on its lid. */
+.freighter [data-ice]::before {
+	content: attr(data-ice);
+}
+
+.freighter [data-ducks]::before {
+	content: attr(data-ducks);
+}
+
+.freighter [data-donuts]::before {
+	content: attr(data-donuts);
+}
+
+.freighter [data-ice] {
+	background-image: url(/examples/ink/payload-ships-ice.svg);
+}
+
+.freighter [data-ducks] {
+	background-image: url(/examples/ink/payload-ships-ducks.svg);
+}
+
+.freighter [data-donuts] {
+	background-image: url(/examples/ink/payload-ships-doughnuts.svg);
+}
+
+/* One to six goods show through the glass. */
+.freighter [data-ice='1'],
+.freighter [data-ducks='1'],
+.freighter [data-donuts='1'] {
+	background-position-x: 0%;
+}
+
+.freighter [data-ice='2'],
+.freighter [data-ducks='2'],
+.freighter [data-donuts='2'] {
+	background-position-x: 20%;
+}
+
+.freighter [data-ice='3'],
+.freighter [data-ducks='3'],
+.freighter [data-donuts='3'] {
+	background-position-x: 40%;
+}
+
+.freighter [data-ice='4'],
+.freighter [data-ducks='4'],
+.freighter [data-donuts='4'] {
+	background-position-x: 60%;
+}
+
+.freighter [data-ice='5'],
+.freighter [data-ducks='5'],
+.freighter [data-donuts='5'] {
+	background-position-x: 80%;
+}
+
+/* An empty crate has gone down to the planet. */
+.freighter [data-ice='0'],
+.freighter [data-ducks='0'],
+.freighter [data-donuts='0'] {
+	translate: 0 calc(116 * var(--u));
+	rotate: 14deg;
+	opacity: 0;
+}
+
+.freighter .sign {
+	position: absolute;
+	left: calc(40 * var(--u));
+	top: calc(14 * var(--u));
+	z-index: 3;
+	width: calc(110 * var(--u));
+	margin: 0;
+	color: #ffd84d;
+	font-size: calc(8 * var(--u));
+	line-height: calc(13 * var(--u));
+	text-align: center;
+	text-transform: uppercase;
+	letter-spacing: 0.08em;
+}
+
+.freighter .flame {
+	position: absolute;
+	left: calc(-31 * var(--u));
+	top: calc(56 * var(--u));
+	width: calc(34 * var(--u));
+	height: calc(24 * var(--u));
+	background: url(/examples/ink/payload-ships-flame.svg)
+		0 0 / 100% 100% no-repeat;
+	transform-origin: right;
+	opacity: 0;
+}
+
+/* Each flight burns, then the ship has arrived.
+   Two names, so every flight starts it again. */
+.delivery:is([data-at='Dusty'], [data-at='Gulp'])
+	.flame {
+	animation: freighter-burn-a 1.2s;
+}
+
+.delivery[data-at='Tub'] .flame {
+	animation: freighter-burn-b 1.2s;
+}
+
+.delivery:is([data-at='Dusty'], [data-at='Gulp'])
+	:is(.wants, .sign) {
+	animation: freighter-wait-a 1.3s;
+}
+
+.delivery[data-at='Tub'] :is(.wants, .sign) {
+	animation: freighter-wait-b 1.3s;
+}
+
+/* No pressing a planet still on its way. */
+.delivery:not([data-at='Depot'])
+	[data-place='ahead'] {
+	animation: freighter-approach 1.2s;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.freighter {
+		transition:
+			background-position-x 1.2s ease-in-out;
+	}
+
+	.freighter .stop {
+		transition:
+			translate 1.2s ease-in-out,
+			scale 1.2s ease-in-out,
+			background-position 0s 0.7s;
+	}
+
+	/* It falls holding what it held. */
+	.freighter [data-ice='0'],
+	.freighter [data-ducks='0'],
+	.freighter [data-donuts='0'] {
+		color: transparent;
+		transition:
+			translate 0.7s ease-in,
+			rotate 0.7s,
+			opacity 0.2s 0.5s,
+			background-position 0s 1s;
+	}
+
+	.freighter:has([data-ice='0'])
+		[data-wants='ice'][data-place='here'],
+	.freighter:has([data-ducks='0'])
+		[data-wants='ducks'][data-place='here'],
+	.freighter:has([data-donuts='0'])
+		[data-wants='donuts'][data-place='here'] {
+		animation: freighter-cheer 0.5s 0.7s;
+	}
+}
+
+@keyframes freighter-burn-a {
+	10%,
+	85% {
+		opacity: 1;
+	}
+}
+
+@keyframes freighter-burn-b {
+	10%,
+	85% {
+		opacity: 1;
+	}
+}
+
+@keyframes freighter-wait-a {
+	0%,
+	90% {
+		opacity: 0;
+	}
+}
+
+@keyframes freighter-wait-b {
+	0%,
+	90% {
+		opacity: 0;
+	}
+}
+
+@keyframes freighter-approach {
+	0%,
+	100% {
+		pointer-events: none;
+	}
+}
+
+@keyframes freighter-cheer {
+	40% {
+		translate: 0 calc(-8 * var(--u));
+	}
+}
+```
+</Code>
+
+*What the page ships*, under the ship, is this page's payload. Each delivery empties a crate in the ship and in that list.
+
+The payload is two `<script>` blocks of plain data that the browser never runs:
+
+- **`markless/state`** holds the values. On the calendar, `day` is `13`.
+- **`markless/view`** says which element shows each value, and which function each press runs.
+
+<Collapsible sprite="bulb" summary="What does the calendar's payload look like?">
+
+This is the `<body>` of the calendar in the figure above, from a production build, with some fields cut to `…`:
 
 ```html title="response"
-<link rel="modulepreload" href="/build/chunk-….js"
-  crossorigin="anonymous" fetchpriority="high">
-<script>…</script>
-<div data-async-container data-markless-paths="…">
-  <section>
-    <h2>March</h2>
-    <p>Booked: March 13</p>
-    <button m:on="click:0">13</button>
-    <button m:on="click:1">14</button>
-    <button m:on="click:2">15</button>
-  </section>
-  <script type="markless/state">
-    {
-      "version": 1,
-      "cells": [
-        {
-          "graphNodeId": "state:day",
-          "name": "day",
-          "value": { "version": 1, "root": 13, "records": [] },
-          …
-        }
-      ],
+<section>
+  <h2>March</h2>
+  <p>Booked: March 13</p>
+  <button m:on="click:0">13</button>
+  <button m:on="click:1">14</button>
+  <button m:on="click:2">15</button>
+</section>
+<script type="markless/state">
+  {
+    "version": 1,
+    "cells": [
+      {
+        "graphNodeId": "state:day",
+        "name": "day",
+        "valueKind": "scalar",
+        "value": { "version": 1, "root": 13, "records": [] }
+      },
       …
-    }
-  </script>
-  <script type="markless/view">
-    {
-      "version": 1,
-      "events": [
-        {
-          "hostNodeId": "h3",
-          "eventName": "click",
-          "symbolIds": ["symbol:0"]
-        },
-        …
-      ],
-      "domUpdates": [
-        {
-          "hostNodeId": "h2",
-          "graphNodeId": "state:day",
-          "symbolId": "symbol:3",
-          …
-        }
-      ],
+    ],
+    …
+  }
+</script>
+<script type="markless/view">
+  {
+    "version": 1,
+    "events": [
+      {
+        "hostNodeId": "h3",
+        "eventName": "click",
+        "symbolIds": ["symbol:0"]
+      },
       …
-    }
-  </script>
-  <script data-async-resumer
-    data-markless-resume-module="/build/chunk-….js">…</script>
-</div>
+    ],
+    "domUpdates": [
+      {
+        "hostNodeId": "h2",
+        "graphNodeId": "state:day",
+        "target": { "kind": "text", "prefix": "Booked: March " },
+        "symbolId": "symbol:3"
+      }
+    ],
+    …
+  }
+</script>
 ```
 
-## Only pages that can react get a payload
+</Collapsible>
 
-- Values must be data, so a function can't be sent this way.
-- A page with nothing to react to gets no scripts at all, just `<div data-async-container>` and its HTML.
-- In the browser alone, `render()` keeps the same records in memory and writes none of these scripts.
+## Everything in state is in the page
 
-[Resuming](/how-it-works/resuming) shows what the browser does with them on the first press.
+Anyone can read every value in state with View Source, even one nothing on screen shows. This dealer keeps the ball's cup in state: find it in *What the page ships*, then lift that cup.
+
+<Code payload resultSize={42} lines={16} steps={[{ label: 'Find the ball in the list below, then lift that cup.', shows: 'Hey! Again?' }, { label: 'Move `ball = hide();` from `again()` to the top of `lift()`. Now the list can’t give the ball away.', source: 'lift(cup: Cup) { ball = hide();' }]}>
+```tsui title="shell-game.tsui"
+import { state } from '@markless/core';
+import { Street } from './street.tsui';
+import { hide } from './cups.ts';
+import type { Cup } from './cups.ts';
+
+export default function ShellGame() @{
+	let ball = state<Cup>('left');
+	let lifted = state<Cup | ''>('');
+	let wins = state(0);
+	let rounds = state(0);
+
+	function lift(cup: Cup) {
+		lifted = cup;
+		if (cup === ball) wins++;
+	}
+
+	function again() {
+		ball = hide();
+		lifted = '';
+		rounds++;
+	}
+
+	<Street
+		ball={ball}
+		lifted={lifted}
+		wins={wins}
+		rounds={rounds}
+		onLift={lift}
+		onAgain={again}
+	/>
+}
+```
+```tsui title="street.tsui"
+import {
+	computed,
+} from '@markless/core';
+import {
+	cups,
+	lineOf,
+	moodOf,
+	type Cup,
+} from './cups.ts';
+
+type StreetProps = {
+	ball: Cup;
+	lifted: Cup | '';
+	wins: number;
+	rounds: number;
+	onLift: (cup: Cup) => void;
+	onAgain: () => void;
+};
+
+// The dealer, three cups and the ball.
+export function Street({
+	ball,
+	lifted,
+	wins,
+	rounds,
+	onLift,
+	onAgain,
+}: StreetProps) @{
+	const mood = computed(() =>
+		moodOf(ball, lifted, wins),
+	);
+
+	<section
+		class="street"
+		data-round={rounds}
+		data-mood={mood}
+	>
+		<i class="dealer" />
+		<button
+			class="said"
+			disabled={lifted === ''}
+			onClick={onAgain}
+		>
+			{lineOf(mood, lifted)}
+		</button>
+		<i class="ball" data-at={ball} />
+		@for (const cup of cups; key cup) {
+			<button
+				class="cup"
+				data-at={cup}
+				data-ball={ball === cup}
+				data-picked={lifted === cup}
+				disabled={lifted !== ''}
+				aria-label={
+					`Lift the ${cup} cup`
+				}
+				onClick={() => onLift(cup)}
+			/>
+		}
+	</section>
+}
+```
+```ts title="cups.ts"
+export const cups = [
+	'left',
+	'middle',
+	'right',
+] as const;
+export type Cup = (typeof cups)[number];
+type Lifted = Cup | '';
+
+export const hide = (): Cup =>
+	cups[Math.floor(Math.random() * 3)] ?? 'middle';
+
+const lines = {
+	sly: 'Where’s the ball?',
+	smug: 'Too slow! Again?',
+	shocked: 'Hey! Again?',
+	sweating: 'How?! Again?',
+};
+type Mood = keyof typeof lines;
+
+// He only likes it when you lose.
+export function moodOf(
+	ball: Cup,
+	lifted: Lifted,
+	wins: number,
+): Mood {
+	const lost = lifted !== '' && lifted !== ball;
+	if (lost) return 'smug';
+	if (wins > 1) return 'sweating';
+	return lifted === '' ? 'sly' : 'shocked';
+}
+
+export function lineOf(
+	mood: Mood,
+	lifted: Lifted,
+) {
+	if (lifted === '') return lines.sly;
+	return lines[mood];
+}
+```
+```css title="style.css"
+/* The street is 240 x 296 units: the box's top
+   at y 172, the cups on it. */
+.street {
+	--u: calc(100cqw / 240);
+	position: relative;
+	aspect-ratio: 240 / 296;
+	container-type: inline-size;
+	max-width: 32rem;
+	margin: 0 auto;
+	overflow: hidden;
+	background: url(/examples/ink/payload-secret-street.svg)
+		0 0 / 100% 100% no-repeat;
+	font-family: 'Shantell Sans', sans-serif;
+}
+
+.street .dealer,
+.street .dealer::after {
+	position: absolute;
+	left: calc(60 * var(--u));
+	top: calc(32 * var(--u));
+	width: calc(120 * var(--u));
+	height: calc(140 * var(--u));
+	background: url(/examples/ink/payload-secret-dealer.svg)
+		0 0 / 100% 100% no-repeat;
+}
+
+/* His face: four frames, picked by his mood. */
+.street .dealer::after {
+	content: '';
+	left: calc(28 * var(--u));
+	top: calc(-18 * var(--u));
+	width: calc(64 * var(--u));
+	height: calc(70 * var(--u));
+	background: url(/examples/ink/payload-secret-faces.svg)
+		0 0 / 400% 100% no-repeat;
+}
+
+.street[data-mood='smug'] .dealer::after {
+	background-position-x: 33.33%;
+}
+
+.street[data-mood='shocked'] .dealer::after {
+	background-position-x: 66.67%;
+}
+
+.street[data-mood='sweating'] .dealer::after {
+	background-position-x: 100%;
+}
+
+.street .said {
+	position: absolute;
+	left: calc(146 * var(--u));
+	top: calc(4 * var(--u));
+	width: calc(90 * var(--u));
+	height: calc(46 * var(--u));
+	margin: 0;
+	padding: 0 calc(6 * var(--u));
+	padding-bottom: calc(10 * var(--u));
+	border: 0;
+	border-radius: 0;
+	box-shadow: none;
+	background: url(/examples/ink/payload-secret-bubble.svg)
+		0 0 / 100% 100% no-repeat;
+	color: #2d2a24;
+	font: inherit;
+	font-size: calc(9.5 * var(--u));
+	line-height: 1.2;
+	user-select: none;
+}
+
+.street .said:disabled {
+	color: #2d2a24;
+	cursor: default;
+	opacity: 1;
+}
+
+.street .said:enabled {
+	cursor: pointer;
+	text-decoration: underline 2px #f7a8c4;
+	text-underline-offset: 0.2em;
+}
+
+.street .ball {
+	position: absolute;
+	top: calc(158 * var(--u));
+	width: calc(14 * var(--u));
+	height: calc(14 * var(--u));
+	background: url(/examples/ink/payload-secret-ball.svg)
+		0 0 / 100% 100% no-repeat;
+	opacity: 0;
+}
+
+/* Once you pick, he shows where the ball was. */
+.street:has([data-picked='true']) .ball {
+	opacity: 1;
+}
+
+.street .ball[data-at='left'] {
+	left: calc(63 * var(--u));
+}
+
+.street .ball[data-at='middle'] {
+	left: calc(113 * var(--u));
+}
+
+.street .ball[data-at='right'] {
+	left: calc(163 * var(--u));
+}
+
+.street .cup {
+	position: absolute;
+	top: calc(126 * var(--u));
+	width: calc(40 * var(--u));
+	height: calc(46 * var(--u));
+	margin: 0;
+	padding: 0;
+	border: 0;
+	border-radius: 0;
+	box-shadow: none;
+	background: url(/examples/ink/payload-secret-cup.svg)
+		0 0 / 100% 100% no-repeat;
+	cursor: pointer;
+}
+
+.street .cup:disabled {
+	cursor: default;
+}
+
+.street .cup[data-at='left'] {
+	left: calc(50 * var(--u));
+}
+
+.street .cup[data-at='middle'] {
+	left: calc(100 * var(--u));
+}
+
+.street .cup[data-at='right'] {
+	left: calc(150 * var(--u));
+}
+
+.street .cup[data-picked='true'],
+.street:has([data-picked='true'])
+	[data-ball='true'] {
+	translate: 0 calc(-36 * var(--u));
+	rotate: -8deg;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.street .cup {
+		transition:
+			translate 0.25s ease-out,
+			rotate 0.25s;
+	}
+
+	.street:has([data-picked='true'])
+		[data-ball='true']:not([data-picked]) {
+		transition-delay: 0.45s;
+	}
+
+	.street:has([data-picked='true']) .ball {
+		transition: opacity 0s 0.45s;
+	}
+
+	/* A new round: he shuffles the cups. */
+	.street:not([data-round='0']):not(
+			:has([data-picked='true'])
+		)
+		.cup {
+		animation: street-shuffle 1.2s ease-in-out;
+	}
+
+	.street:not([data-round='0']):not(
+			:has([data-picked='true'])
+		)
+		.cup[data-at='middle'] {
+		animation-name: street-shuffle-middle;
+	}
+
+	.street:not([data-round='0']):not(
+			:has([data-picked='true'])
+		)
+		.cup[data-at='right'] {
+		animation-name: street-shuffle-right;
+	}
+}
+
+@keyframes street-shuffle {
+	35% {
+		translate:
+			calc(100 * var(--u))
+			calc(4 * var(--u));
+	}
+	70% {
+		translate:
+			calc(50 * var(--u))
+			calc(-4 * var(--u));
+	}
+}
+
+@keyframes street-shuffle-middle {
+	35% {
+		translate:
+			calc(-50 * var(--u))
+			calc(-4 * var(--u));
+	}
+	70% {
+		translate:
+			calc(50 * var(--u))
+			calc(4 * var(--u));
+	}
+}
+
+@keyframes street-shuffle-right {
+	35% {
+		translate: calc(-50 * var(--u)) 0;
+	}
+	70% {
+		translate: calc(-100 * var(--u)) 0;
+	}
+}
+```
+</Code>
+
+The ball's cup was in the page before you pressed anything. So keep secrets, like a quiz answer or another user's details, out of state. Ask an [API route](/router/api-routes), a file that answers with data, for them when they are needed.
+
+## Only pages that can change get a payload
+
+A page where nothing can change gets no payload. Press the Next day sticker to take it off the calendar.
+
+<PayloadStill />
+
+With no button, nothing can change `day`, so the page arrives as HTML plus about 300 bytes of the router's own scripts, with no values written in.
+
+<Collapsible sprite="bulb" summary="What can a payload hold?">
+
+Only data the build can write down: text, numbers, true or false, lists and plain objects. A function can't be written down, so [the build refuses a function in state](/how-it-works#what-it-costs).
+
+A page drawn in the browser by `render()` from `@markless/core`, with no HTML sent first, has no payload either. It keeps the same values in memory.
+
+</Collapsible>
+
+[Resuming](/how-it-works/resuming) shows what the browser does with the payload on the first press.

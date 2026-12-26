@@ -9,7 +9,7 @@ export default function PackagesFigure() @{
 	let deleted = state(-1);
 	let touched = state(false);
 	let hovered = state(-1);
-	const hint = computed(() => (hovered >= 0 ? '@markless/' + art.rows[hovered]!.name + ': ' + art.rows[hovered]!.does : 'Hover a package to see what it does.'));
+	const hint = computed(() => (hovered >= 0 ? '@markless/' + art.rows[hovered]!.name + ': ' + art.rows[hovered]!.does : ''));
 	let said = state('');
 	const missAt = (row: (typeof art.rows)[number]) => (deleted >= 0 ? row.missing.findIndex((miss) => miss.dep === art.rows[deleted]!.name) : -1);
 
@@ -157,9 +157,18 @@ export default function PackagesFigure() @{
 				}
 			</g>
 		</svg>
-		<p class="hint" aria-hidden="true">{hint}</p>
+		<p class="hint" aria-hidden="true">
+			@if (hint !== '') {
+				<span>{hint}</span>
+			} @else {
+				<>
+					<span class="mouse">Hover a package to see what it does.</span>
+					<span class="touch">Tap a package to delete it.</span>
+				</>
+			}
+		</p>
 		<figcaption class="sr">
-			A pen-and-ink terminal runs npm install @markless/core, and a file explorer below fills node_modules/@markless with core, bundler, router, web, compiler, serializer and runtime, in dependency order. Delete web and core, bundler and router turn red: each is missing @markless/web.
+			A pen-and-ink terminal runs npm install @markless/core, and a file explorer below fills node_modules/@markless with core, bundler, router, web, compiler, serializer and runtime, in dependency order. Delete web and core, bundler, router and compiler turn red: each is missing @markless/web.
 		</figcaption>
 		<p class="sr" aria-live="polite">{said}</p>
 		<style>
@@ -440,6 +449,24 @@ export default function PackagesFigure() @{
 				font-size: var(--step--1, 0.85rem);
 				color: color-mix(in oklch, var(--ink) 70%, transparent);
 				text-align: center;
+			}
+
+			.hint span {
+				font: inherit;
+			}
+
+			.touch {
+				display: none;
+			}
+
+			@media (hover: none) {
+				.mouse {
+					display: none;
+				}
+
+				.touch {
+					display: inline;
+				}
 			}
 
 			.overlay {

@@ -1,111 +1,159 @@
-import JumpNote from '../components/docs/jump-note.tsui';
 import StartWithAgent from '../components/docs/start-with-agent.tsui';
-import OutcomeLine from '../components/docs/outcome-line.tsui';
-import PageMeta from '../components/page-meta.tsui';
-import Subtitle from '../components/docs/subtitle.tsui';
-import MarklessMug from '../components/mascot/markless-mug.tsui';
-import Sticker from '../components/sticker.tsui';
+import LandingHero from '../components/docs/landing-hero.tsui';
 import SiteNavbar from '../components/docs/navbar/site-navbar.tsui';
 import Sidebar from '../components/docs/sidebar.tsui';
 import IntroAnatomy from '../components/figures/intro/intro-anatomy.tsui';
-import DevicesAnatomy from '../components/figures/devices/devices-anatomy.tsui';
-import PopupAnatomy from '../components/figures/popup/popup-anatomy.tsui';
-import NameAnatomy from '../components/figures/name/name-anatomy.tsui';
+import Flight from '../components/figures/home-flight/flight.tsui';
+import Pool from '../components/figures/home-build-round/pool.tsui';
+import Order from '../components/figures/home-name-round/order.tsui';
 
 <SiteNavbar />
 <Sidebar />
 
-<Sticker name="shooting-star" size="6rem" spot="hero" />
-
-<MarklessMug variant="hero" size="10rem" mood="hello" />
+<LandingHero time="3 min" assumes="nothing" subtitle="Why write the same app three times? Markless turns the elements, events and CSS you already know into web pages and native screens." terms="elements events">
 
 # Build for any device, the web way.
 
-<PageMeta time="4 min" assumes="nothing" />
-
-<Subtitle text="Write elements and events in JavaScript. Markless is designed to compile them to any device." terms="elements events" />
+</LandingHero>
 
 <IntroAnatomy />
 
-## Fast pages, plain code, any device
+## One function, three devices
 
-<OutcomeLine icon="js" title="Ready on the first click." text="A tap while the page is still loading still works. Markless answered all 270 early taps in our benchmark, and six of the eight other frameworks dropped some." link="See the benchmark." href="https://github.com/compiled-run/markless/tree/main/demos/interaction-benchmark/results/first-click-2026-10-13" />
+Get **Coffee Bird** past three stacks of cups. Then switch devices and beat your score.
 
-<OutcomeLine icon="agent" title="Code your agent picks up in one read." text="Plain variables, few rules, and errors that name the line and the fix." />
+<Flight />
 
-<OutcomeLine icon="devices" title="One API, every device." text="Markless reads what your screen means, not just how it looks, so each device can draw it in its own way. The browser, server rendering and tests work today, and iOS and macOS already drive real native buttons." link="Help us reach yours." href="/contributing" />
+One `onClick` makes the bird flap in each preview. You can build for the web today. [Native iOS and Android support](/how-it-works/native-targets) is in development. The Mac is a concept.
 
-<DevicesAnatomy />
+## Coffee Bird laid an egg!
 
-<JumpNote lead="Ready to try it?" link="Start your first app ↓" href="#start-your-first-app" />
+Crack the egg. See who lands in the pan.
 
-## Change one line, watch one line change
-
-Here is an order like the one in the drawing, as code. Press **Mark ready**, and watch which part of the page changes. Then change the code, and watch the order change with it.
-
-<Code steps={[{ label: 'Rename `Mark ready 🔔` to `Done 🎉`.', shows: 'Done 🎉' }, { label: "Start the order at `'Queued 📋'` instead of `'Brewing ⏳'`.", source: "state('Queued 📋')" }, { label: 'Under line 9, add `<p>Again: {status}</p>`. Press the button, and both lines update.', rewrites: 2 }]}>
-```tsrx title="order.tsui"
+<Code bleed resultSize={42} lines={15} steps={[{ label: 'Crack the egg. Tap again for a fresh one.', shows: 'Another egg' }, { label: 'Change `state(false)` to `state(true)` to start with breakfast ready.', source: 'state(true)' }]}>
+```tsui title="breakfast.tsui"
 import { state } from '@markless/core';
 import './style.css';
 
-export default function Order() @{
-	let status = state('Brewing ⏳');
+export default function Breakfast() @{
+	let cracked = state(false);
 
-	<section class="ticket">
-		<p>☕ Latte for Marcus</p>
-		<p>Status: {status}</p>
-		<button onClick={() => {
-			status = 'Ready for pickup ✅';
-		}}>
-			Mark ready 🔔
-		</button>
-	</section>
+	<button
+		class="skillet"
+		aria-pressed={cracked}
+		onClick={() => cracked = !cracked}
+	>
+		{cracked ? 'Another egg' : 'Crack me'}
+	</button>
 }
 ```
 ```css title="style.css"
-.ticket {
-	font-family: 'Shantell Sans', sans-serif;
-	color: light-dark(#2d2a24, #ebe7e0);
-}
-
-.ticket p {
-	margin: 0 0 0.5rem;
-}
-
-.ticket button {
-	padding: 0.35em 1em;
-	border: 1.5px solid currentColor;
-	border-radius: 6px;
-	background: transparent;
-	color: inherit;
-	font: inherit;
+.skillet {
+	position: relative;
+	display: grid;
+	place-items: end center;
+	width: 100%;
+	aspect-ratio: 320 / 252;
+	margin: 6% auto;
+	border: 0;
+	padding: 0;
 	cursor: pointer;
+	color: inherit;
+	font: 750 1rem 'Shantell Sans', sans-serif;
+	background: url(/examples/ink/home-six-skillet.svg)
+		center / contain no-repeat;
+}
+
+.skillet::before,
+.skillet::after {
+	content: '';
+	position: absolute;
+	inset: 0;
+	background-repeat: no-repeat;
+}
+
+@media (min-width: 42rem) {
+	.skillet { margin-block: max(1rem, 12rem - 39%); }
+}
+
+.skillet::before {
+	background-image: url(/examples/ink/home-six-sunny.svg),
+		url(/examples/ink/home-six-white.svg);
+	background-position: center, 42% 59%;
+	background-size: 100% auto, 0% auto;
+	transform-origin: 42% 50%;
+	translate: 0 -22%;
+	scale: .8;
+}
+
+.skillet::after {
+	top: -25%;
+	background-image: url(/examples/ink/home-six-shell.svg),
+		url(/examples/ink/home-six-shell-base.svg);
+	background-size: 38.75% auto;
+	background-position: 36% 35.3%, 36% 35.3%;
+}
+
+.skillet[aria-pressed=true]::before {
+	background-size: 100% auto, 100% auto;
+	translate: 0 0;
+	scale: 1;
+}
+
+.skillet[aria-pressed=true]::after {
+	background-position: 36% 18.5%, 36% 58.3%;
+	translate: 0 8%;
+	opacity: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.skillet::before {
+		transition: background-size .22s ease-in,
+			translate .45s .06s cubic-bezier(.4,0,.25,1.25),
+			scale .28s .1s;
+	}
+
+	.skillet::after {
+		transition: opacity .1s .12s,
+			background-position .26s .14s ease-in,
+			translate .22s .34s cubic-bezier(.2,.8,.4,1.4);
+	}
+
+	.skillet[aria-pressed=true]::before {
+		transition: translate .31s cubic-bezier(.5,0,.45,1.3),
+			scale .32s, background-size .28s .16s;
+	}
+
+	.skillet[aria-pressed=true]::after {
+		transition: translate .12s ease-in,
+			background-position .24s .1s, opacity .13s .19s;
+	}
 }
 ```
 </Code>
 
-`status` is a plain variable. `state()` gives it a starting value, and you change it by assigning to it.
+Tap **Another egg** to put it back together. One variable, `cracked`, changes both the drawing and the words on the button.
 
-`Order` runs once, to set up the page. A click runs only the code in `onClick`, and only the text showing `status` changes.
+## Call your shot
 
-## Markless reads your code first
+Can you sink the nine off the far cushion? Drag the **cue** to aim. Hold for power and release to shoot.
 
-Most tools figure out how your page fits together by running your code in the visitor's browser. **Markless finds out while it builds your app, before anyone visits.** The browser gets the finished map, so nothing has to run to create it.
+<Pool />
 
-<PopupAnatomy />
+You can see the path before you shoot. At build time, Markless traces a path through your code, too. It finds what to update when `gap` changes.
 
 ## Why the name Markless?
 
-Many frameworks ask you to mark your code for them: a special prefix, a `$` sign, a `.value` to read through, a hook with its rules. Every mark is one more rule to remember, for you and your agent, instead of your product. We want you both focused on what you are building.
+We put a few frameworks’ rules into one made-up example. **Erase the marks** to see the same order in Markless.
 
-Markless reads plain code instead. A value is a `let`, a change is a plain assignment, and the compiler works out the rest on its own. No marks needed. That is the name.
+<Order paper="house" />
 
-<NameAnatomy />
+You declare `status` with `state`, read it as `status`, and change it with&nbsp;`=`. No&nbsp;special syntax for you or your coding agent to&nbsp;remember.
 
 ## Start your first app
 
-Pick an assistant. It opens a new chat asking it to read the Markless docs and walk you through your first app. You just press send.
+Pick an assistant to start a chat, or tear off the receipt to copy the terminal command.
 
 <StartWithAgent />
 
-Prefer to set it up yourself? See [Create an app →](/start/new-app)
+[Follow the setup guide →](/start/new-app)

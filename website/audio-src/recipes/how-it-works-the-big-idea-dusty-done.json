@@ -1,0 +1,36 @@
+{
+	"event": "how-it-works-the-big-idea-dusty-done",
+	"range": [
+		1600,
+		2000
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "The real Roomba's docking tune from the same recording: Dusty's year, finished",
+			"vary": {
+				"pitch": 0.15,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/495547.mp3@36550+1850",
+						"freesound/495547.mp3@36550+1850",
+						"freesound/495547.mp3@36550+1850"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 200
+						}
+					]
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 40
+			}
+		}
+	]
+}

@@ -1,6 +1,8 @@
 // A small editor with card.tsui and two type errors as red squiggles: a string passed to a number prop, and a misspelt state name. Each fix is its own part, so the figure can clear one squiggle at a time.
-import { desk, type Run, type SheetSpec } from '../ink/sheets.ts';
-import { ADV, band, boxOf, part, PITCH, squiggle } from '../editor-setup/ui.ts';
+import { roundRect } from '../ink/desk.ts';
+import { pathOf, resample, stroke } from '../ink/ink.ts';
+import { desk, type P, type Run, type SheetSpec } from '../ink/sheets.ts';
+import { ADV, band, boxOf, part, PITCH, tooltip, type Kit } from '../editor-setup/ui.ts';
 
 /** The messages the checker printed for card.tsui, as an editor shows them on hover. */
 export const ERRORS = {
@@ -74,13 +76,26 @@ const T_ROWS = 1 + CHECK.pass.reduce((n, l) => n + wrap(l).length, 0) + CHECK.er
 const TERM: SheetSpec = { key: 'term', x: 0.3, y: ED.h + 1, w: W - 0.3, h: trow(T_ROWS) + 0.2, bar: 'terminal', curl: false };
 const TU = 1.4;
 
+/** A red wavy line under columns c0 to c1, drawn thicker than the shared one so it reads at phone width. */
+function squiggle(k: Kit, key: string, c0: number, c1: number, v: number, seed: number) {
+	const pts: P[] = [];
+	for (let c = c0; c <= c1 + 0.001; c += 0.2) pts.push(k.raw.proj(k.raw.at(key, U + c * ADV, v + 0.2 + Math.sin(((c - c0) / 1.05) * Math.PI) * 0.09, 0.02)));
+	k.raw.path(stroke(resample(pts, 1.5), { w: 2, seed, over: 0, wobble: 0.15 }), 'squiggle');
+}
+
+/** Each message as the editor's hover box shows it, split in two rows to fit the window. */
+export const TIPS = {
+	size: ["Type 'string' is not assignable to", "type 'number'. ts(" + ERRORS.size.code + ')'],
+	titel: ["Cannot find name 'titel'.", "Did you mean 'title'? ts(" + ERRORS.titel.code + ')'],
+};
+
 const scene = () => desk(680, [ED, TERM], [], { elevation: 72 });
 const draw = (fn: (k: ReturnType<typeof scene>) => void) => part(scene, fn);
 
 /** The editor half of the figure. */
 function editorParts() {
 	const k = scene();
-	const at = (col: number, line: number, len: number) => boxOf(k, 'ed', U + col * ADV - 0.1, row(line) - 0.62, U + (col + len) * ADV + 0.1, row(line) + 0.32);
+	const at = (col: number, line: number, len: number, up: number, down: number) => boxOf(k, 'ed', U + col * ADV - 0.1, row(line) - up, U + (col + len) * ADV + 0.1, row(line) + down);
 	return {
 		base: draw((k) => {
 			k.lay();
@@ -92,18 +107,22 @@ function editorParts() {
 		size: {
 			wrong: draw((k) => {
 				k.print('ed', U, row(7), VARIANTS.size.wrong);
-				squiggle(k, 'ed', U, SIZE_COL, SIZE_COL + 4, row(7), 3800);
+				squiggle(k, 'ed', SIZE_COL, SIZE_COL + 4, row(7), 3800);
 			}),
 			right: draw((k) => k.print('ed', U, row(7), VARIANTS.size.right)),
-			hits: { name: at(SIZE_COL, 7, 4), value: at(VALUE_COL, 7, 7) },
+			hits: { name: at(SIZE_COL, 7, 4, 0.95, 0.18), value: at(VALUE_COL, 7, 7, 0.95, 0.18) },
 		},
 		titel: {
 			wrong: draw((k) => {
 				k.print('ed', U, row(8), VARIANTS.titel.wrong);
-				squiggle(k, 'ed', U, TITEL_COL, TITEL_COL + 5, row(8), 3820);
+				squiggle(k, 'ed', TITEL_COL, TITEL_COL + 5, row(8), 3820);
 			}),
 			right: draw((k) => k.print('ed', U, row(8), VARIANTS.titel.right)),
-			hits: { name: at(TITEL_COL, 8, 5) },
+			hits: { name: at(TITEL_COL, 8, 5, 0.6, 0.6) },
+		},
+		tips: {
+			size: draw((k) => tooltip(k, 'ed', U + (SIZE_COL - 1) * ADV, row(7) + 0.45, TIPS.size.map((t) => [{ t }]), 3850)),
+			titel: draw((k) => tooltip(k, 'ed', U + (TITEL_COL - 1) * ADV, row(8) + 0.45, TIPS.titel.map((t) => [{ t }]), 3860)),
 		},
 		bands: [7, 8].map((line, i) => ({ key: i, art: draw((k) => band(k, 'ed', U - 0.2, row(line) - 0.62, U + 24 * ADV, row(line) + 0.28, 3840 + i)) })),
 		view: k.build().view,
@@ -128,6 +147,7 @@ function terminalParts() {
 	const b = k.raw.proj(k.raw.at('term', TU, trow(errors[1]!.rows[0]!.r)));
 	return {
 		base: draw((k) => {
+			k.raw.path(pathOf(k.raw.on('term', roundRect(0.1, 1.56, TERM.w - 0.1, TERM.h - 0.1, 0.12, 3), 0.01), true), 'sheet-paper');
 			k.row('term', 0.8, trow(0), '$', 'dim');
 			k.row('term', TU, trow(0), CHECK.command, 'bold');
 			pass.flat().forEach((p) => k.row('term', TU, trow(p.r), p.t, 'mono'));

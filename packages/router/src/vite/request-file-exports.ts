@@ -1,5 +1,7 @@
 import { normalize, relative } from 'pathe';
 import { withoutLeadingSlash } from 'ufo';
+import type { MemberExpression, Node } from '@markless/yuku/yuku';
+import { is, unwrap } from '@markless/yuku/yuku/utils';
 import { analyzeModule, type AnalyzedModule } from '@markless/compiler';
 import {
 	HTTP_METHODS,
@@ -10,7 +12,6 @@ import {
 	type RequestFileParseResult,
 } from '../request-files.ts';
 
-type Node = { readonly type: string; readonly [key: string]: unknown };
 type Export = AnalyzedModule['exports'][number];
 type Binding = NonNullable<Export['local']>;
 type Import = NonNullable<Binding['import']>;
@@ -112,12 +113,6 @@ import { endpointHandler } from ${runtime('request-handler')};
 export default endpointHandler(handler);
 `;
 }
-
-const FUNCTION_TYPES = new Set([
-	'ArrowFunctionExpression',
-	'FunctionDeclaration',
-	'FunctionExpression',
-]);
 
 // Packages whose calls return a handler Nitro runs as it is.
 const NITRO_HANDLER_PACKAGES = new Set(['nitro', 'h3']);
@@ -242,9 +237,8 @@ function exportOrigin(module: AnalyzedModule, name: string): ExportOrigin {
 	if (entry.kind !== 'named')
 		return { kind: 'refused', why: 'is a whole module, not a function' };
 	if (entry.local) return bindingOrigin(module, entry.local, new Set());
-	const exported = view(entry.node);
-	return exported.type === 'ExportDefaultDeclaration'
-		? valueOrigin(module, exported.declaration as Node, new Set())
+	return entry.node.type === 'ExportDefaultDeclaration'
+		? valueOrigin(module, entry.node.declaration, new Set())
 		: { kind: 'refused', why: 'is not a function' };
 }
 
@@ -263,35 +257,29 @@ function importOrigin(entry: Import): ExportOrigin {
 		: { kind: 'import', specifier: entry.specifier, name: entry.name };
 }
 
-const TYPE_WRAPPERS = new Set(['TSAsExpression', 'TSSatisfiesExpression', 'TSNonNullExpression']);
-
 function valueOrigin(module: AnalyzedModule, node: Node, seen: Set<Binding>): ExportOrigin {
-	let value = withoutParens(node);
-	while (TYPE_WRAPPERS.has(value.type)) value = withoutParens(value.expression as Node);
-	if (FUNCTION_TYPES.has(value.type)) {
-		const [first] = value.params as readonly Node[];
+	const value = unwrap(node);
+	if (is.Function(value)) {
+		const [first] = value.params;
 		return {
 			kind: 'function',
-			parameterName: first?.type === 'Identifier' ? (first.name as string) : undefined,
+			parameterName: first?.type === 'Identifier' ? first.name : undefined,
 		};
 	}
 	if (value.type === 'Identifier') {
-		const binding = module.referenceOf(value as never)?.binding;
+		const binding = module.referenceOf(value)?.binding;
 		return binding
 			? bindingOrigin(module, binding, seen)
 			: { kind: 'refused', why: 'is not a function' };
 	}
-	if (value.type === 'MemberExpression' && !value.computed) {
-		const namespace = importOf(module, value.object as Node);
-		if (namespace?.kind === 'namespace' && !namespace.typeOnly)
-			return {
-				kind: 'import',
-				specifier: namespace.specifier,
-				name: (value.property as Node).name as string,
-			};
+	if (value.type === 'MemberExpression') {
+		const namespace = importOf(module, value.object);
+		const name = memberName(value);
+		if (namespace?.kind === 'namespace' && !namespace.typeOnly && name !== undefined)
+			return { kind: 'import', specifier: namespace.specifier, name };
 	}
 	if (value.type === 'CallExpression') {
-		const callee = importOf(module, value.callee as Node);
+		const callee = importOf(module, value.callee);
 		return callee && NITRO_HANDLER_PACKAGES.has(packageName(callee.specifier))
 			? { kind: 'nitro' }
 			: {
@@ -302,9 +290,16 @@ function valueOrigin(module: AnalyzedModule, node: Node, seen: Set<Binding>): Ex
 	return { kind: 'refused', why: 'is not a function' };
 }
 
+function memberName({ computed, property }: MemberExpression): string | undefined {
+	if (!computed) return property.type === 'Identifier' ? property.name : undefined;
+	return is.StringLiteral(property) ? property.value : undefined;
+}
+
 function importOf(module: AnalyzedModule, node: Node): Import | null {
-	if (node.type !== 'Identifier') return null;
-	return module.referenceOf(node as never)?.binding?.import ?? null;
+	const value = unwrap(node);
+	return value.type === 'Identifier'
+		? (module.referenceOf(value)?.binding?.import ?? null)
+		: null;
 }
 
 const packageName = (specifier: string) =>
@@ -317,31 +312,26 @@ const packageName = (specifier: string) =>
 function declaredValue(module: AnalyzedModule, binding: Binding): Node | undefined {
 	const name = binding.declarations[0];
 	if (!name) return undefined;
-	const found = module.parentOf(name);
-	if (!found) return undefined;
-	const declaration = view(found);
-	if (declaration.type === 'VariableDeclarator')
-		return (declaration.init as Node | null) ?? undefined;
-	return declaration;
+	const declaration = module.parentOf(name);
+	return declaration?.type === 'VariableDeclarator'
+		? (declaration.init ?? undefined)
+		: (declaration ?? undefined);
 }
 
 function cacheMetadata(module: AnalyzedModule, entry: Export): ApiRequestFileCache | undefined {
 	const name = entry.local?.declarations[0];
-	const found = name && module.parentOf(name);
-	if (!found || view(found).type !== 'VariableDeclarator') return undefined;
-	const declarator = view(found);
-	const statement = module.parentOf(found);
-	if (!statement || view(statement).kind !== 'const') return undefined;
-	const init = declarator.init ? withoutParens(declarator.init as Node) : undefined;
+	const declarator = name && module.parentOf(name);
+	if (declarator?.type !== 'VariableDeclarator') return undefined;
+	const statement = module.parentOf(declarator);
+	if (statement?.type !== 'VariableDeclaration' || statement.kind !== 'const') return undefined;
+	const init = unwrap(declarator.init);
 	if (init?.type !== 'ObjectExpression') return undefined;
-	const [property, ...rest] = init.properties as readonly Node[];
-	if (!property || rest.length > 0 || property.type !== 'Property' || property.computed)
-		return undefined;
-	const key = property.key as Node;
-	const keyName = key.type === 'Identifier' ? key.name : key.value;
-	const value = withoutParens(property.value as Node);
-	if (keyName !== 'maxAge' || value.type !== 'Literal' || typeof value.value !== 'number')
-		return undefined;
+	const [property, ...rest] = init.properties;
+	if (property?.type !== 'Property' || property.computed || rest.length > 0) return undefined;
+	const { key } = property;
+	const keyName = key.type === 'Identifier' ? key.name : is.StringLiteral(key) && key.value;
+	const value = unwrap(property.value);
+	if (keyName !== 'maxAge' || !is.NumericLiteral(value)) return undefined;
 	return value.value >= 0 ? { maxAge: value.value } : undefined;
 }
 
@@ -353,14 +343,6 @@ function httpMethodExports(names: Iterable<string>): RequestFileDiagnostic[] {
 			code: 'http-method-export' as const,
 			message: `Do not export ${method}; the HTTP method comes from the filename.`,
 		}));
-}
-
-const view = (node: object): Node => node as unknown as Node;
-
-function withoutParens(node: Node): Node {
-	let current = node;
-	while (current.type === 'ParenthesizedExpression') current = current.expression as Node;
-	return current;
 }
 
 /** A scanned handler's request file id (`api/...` or `middleware/...`) under the app root or another scan dir. */

@@ -1,0 +1,36 @@
+{
+	"event": "how-it-works-the-big-idea-plan-land",
+	"range": [
+		60,
+		300
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Sheet laid down: the snap of a real playing card laid on a table (Kenney), as the plan reaches a host",
+			"vary": {
+				"pitch": 1,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"casino/card-place-1.ogg@115+150",
+						"casino/card-place-4.ogg@275+130",
+						"casino/card-place-2.ogg@160+90"
+					],
+					"env": {
+						"attack": 1,
+						"hold": 40,
+						"decay": 90
+					},
+					"gain": 0
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 20
+			}
+		}
+	]
+}

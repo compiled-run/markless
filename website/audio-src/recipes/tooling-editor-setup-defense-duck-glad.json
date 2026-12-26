@@ -1,0 +1,27 @@
+{
+	"event": "tooling-editor-setup-defense-duck-glad",
+	"range": [150, 700],
+	"takes": [
+		{
+			"take": "a",
+			"says": "All six popped and the duck flaps its wings and quacks once: a real wing flap (_stubb) under one real quack (Mikes-MultiMedia), about 450 ms",
+			"vary": { "pitch": 0.5, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/389634.mp3@90+420", "freesound/389634.mp3@90+420", "freesound/389634.mp3@90+420"],
+					"filters": [{ "type": "highpass", "freq": 120 }],
+					"env": { "points": [[0, 0.7], [300, 0.5], [420, 0]] },
+					"gain": -4
+				},
+				{
+					"files": ["freesound/418509.mp3@0+130", "freesound/418509.mp3@0+130", "freesound/418509.mp3@0+130"],
+					"filters": [{ "type": "highpass", "freq": 150 }],
+					"env": { "points": [[0, 1], [100, 0.8], [130, 0]] },
+					"at": 120,
+					"gain": 0
+				}
+			],
+			"bus": { "tail": -46, "fade": 40 }
+		}
+	]
+}

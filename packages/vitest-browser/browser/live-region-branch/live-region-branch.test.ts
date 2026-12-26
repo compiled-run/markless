@@ -83,8 +83,8 @@ for (const mode of ['csr', 'ssr'] as const) {
 			await click('retitle', regions);
 			expect(el('live-branch').textContent).toBe('September 2026');
 			expect(el('live-flip').textContent).toBe('September 2026');
-			expect(regions.branch.counts().childList).toBeGreaterThan(0);
-			expect(regions.flip.counts().childList).toBeGreaterThan(0);
+			expect(regions.branch.total()).toBeGreaterThan(0);
+			expect(regions.flip.total()).toBeGreaterThan(0);
 			expect(regions.slot.counts()).toEqual(SILENT);
 		} finally {
 			regions.stop();

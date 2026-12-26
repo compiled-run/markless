@@ -19,8 +19,6 @@ export function describe(cart: number, added: boolean): string {
 	return added && cart > 0 ? `Added a bag. ${now}` : now;
 }
 
-/** What the idle tour does on each beat while nobody touches the figure. */
-export const TOUR = ['add', 'add', 'rest', 'rest', 'reset'] as const;
 
 /** The most beans the unplugged jar holds before it empties and starts again. */
 export const JAR_CAP = 9;

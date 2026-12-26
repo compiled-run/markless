@@ -97,8 +97,17 @@ describe('navbar drawings', () => {
 		await expect(sprite()).toMatchFileSnapshot(`../../../public/${NAV_DECOR}`);
 	});
 
-	it('freezes the sun and moon into a module the theme toggle inlines (run with -u after editing)', async () => {
-		await expect(module('art', '{ readonly sun: Drawing; readonly moon: Drawing; readonly magnifier: Drawing }', { sun: frozen(theme.sun), moon: frozen(theme.moon), magnifier: frozen(theme.magnifier) })).toMatchFileSnapshot('./theme-art.art.ts');
+	it('freezes the toggle drawings into a module the navbar inlines (run with -u after editing)', async () => {
+		await expect(
+			module('art', '{ readonly sun: Drawing; readonly moon: Drawing; readonly magnifier: Drawing; readonly soundOn: Drawing; readonly soundOff: Drawing; readonly github: Drawing }', {
+				sun: frozen(theme.sun),
+				moon: frozen(theme.moon),
+				magnifier: frozen(theme.magnifier),
+				soundOn: frozen(theme.soundOn),
+				soundOff: frozen(theme.soundOff),
+				github: frozen(theme.github),
+			}),
+		).toMatchFileSnapshot('./theme-art.art.ts');
 	});
 
 });

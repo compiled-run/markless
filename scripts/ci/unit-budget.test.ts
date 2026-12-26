@@ -1136,6 +1136,33 @@ describe("the suite's own test files as the yardstick", () => {
 		});
 	});
 
+	test("the committed margin refuses a test set just heavier than it against main's median", () => {
+		const committed = JSON.parse(readFileSync(resolve(import.meta.dirname, 'unit-budget.json'), 'utf8'));
+		const { files } = committed.margin.suite;
+		const cpuModel = 'AMD EPYC 7763 64-Core Processor';
+		const anchors = committed.anchors.shards as Record<string, { suite: number; peakRssMb: number }>;
+		const heavier = (by: number): Shard[] =>
+			Object.entries(anchors).map(([shard, anchor]) => ({
+				shard,
+				cpuModel,
+				cpuS: anchor.suite * committed.suite.pace[cpuModel] * (1 + by),
+				calibrationS: committed.models.calibrationS[cpuModel],
+				peakRssMb: anchor.peakRssMb,
+				fileMs: committed.suite.files,
+			}));
+		const main = mainDir(Array.from({ length: 10 }, () => heavier(0)));
+
+		const passed = checkAgainstMain(committed, heavier(files - 0.001), main);
+		expect(passed.output).toContain("CPU by the shards' own test files");
+		expect(passed.output).toContain("against main's median");
+		expect(passed.status).toBe(0);
+		const refused = checkAgainstMain(committed, heavier(files + 0.001), main);
+		expect(refused.status).toBe(1);
+		expect(refused.output.match(/over budget: .*?(?= [\d.]+ CPU-s)/g)).toEqual([
+			"over budget: CPU by the shards' own test files",
+		]);
+	});
+
 	test('anchors accepted with another suite reference are stale', () => {
 		const result = check({ ...budget, suite: { ...suite, pace: { 'test cpu': 1.1 } } }, [
 			{ shard: '1/2', cpuS: 100, peakRssMb: 2000, fileMs: timed(1000) },

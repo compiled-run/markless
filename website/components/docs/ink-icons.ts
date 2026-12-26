@@ -114,12 +114,6 @@ function turn<S extends Shape>(shape: S, deg: number, cx = 12, cy = 12): S {
 
 const isRing = (shape: Shape): shape is Ring => typeof shape[0]![0] === 'number';
 
-/** The side of a drum between two of its rims, each rim the near half of an ellipse. */
-function drumBand(cx: number, top: number, bottom: number, rx: number, ry: number): Ring {
-	const rim = (cy: number, from: number, to: number) => arc(cx, cy, rx, from, to).map(([x, y]): P => [x, cy + ((y - cy) * ry) / rx]);
-	return [...rim(top, 180, 0), ...rim(bottom, 0, 180)];
-}
-
 /** A leaf from `a` to `b`, `w` across at its widest. */
 function leaf(a: P, b: P, w: number, n = 18): Ring {
 	const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
@@ -178,7 +172,6 @@ export const ICONS = {
 	tag: path([[2, 12], [8, 5], [21.5, 5], [21.5, 19], [8, 19]], circle(8.6, 12, 1.7), bar([[11.6, 10], [18.5, 10]], 1.4), bar([[11.6, 14], [16.5, 14]], 1.4)),
 	folder: path(band([[2, 4], [9, 4], [11, 6.5], [22, 6.5], [22, 20.5], [2, 20.5]], 1.6), rect(3.6, 9.2, 16.8, 1.3)),
 	chain: path(turn(band(rect(1.5, 8.5, 12.5, 7, 3.5), 1.7), -40, 7.75, 12), turn(band(rect(10, 8.5, 12.5, 7, 3.5), 1.7), -40, 16.25, 12)),
-	database: path([ellipse(12, 4.6, 8.5, 2.8), ellipse(12, 4.6, 6.6, 1.5)], drumBand(12, 5.8, 9.6, 8.5, 2.8), drumBand(12, 10.8, 14.6, 8.5, 2.8), drumBand(12, 15.8, 19.6, 8.5, 2.8)),
 	braces: path(bar([[9.5, 2.5], [7.6, 3], [7, 5], [7, 9.6], [4.6, 12], [7, 14.4], [7, 19], [7.6, 21], [9.5, 21.5]], 1.9), bar([[14.5, 2.5], [16.4, 3], [17, 5], [17, 9.6], [19.4, 12], [17, 14.4], [17, 19], [16.4, 21], [14.5, 21.5]], 1.9), circle(12, 12, 1.3)),
 	'cloud-up': path(band(blob(12.5, 13, (x, y) => inCircle(x, y, 6, 14.5, 4) || inCircle(x, y, 10.5, 10, 5.2) || inCircle(x, y, 16.5, 11, 4.4) || inCircle(x, y, 19, 15.2, 3.5) || inRect(x, y, 6, 12, 13, 6.7), 90), 1.6), [[12.5, 9.6], [16, 13.2], [13.7, 13.2], [13.7, 16.4], [11.3, 16.4], [11.3, 13.2], [9, 13.2]]),
 	editor: path(frame(2, 3, 20, 18, 1.6, 1.5), circle(5.6, 6.6, 0.9), circle(8.4, 6.6, 0.9), rect(5, 10, 6, 1.6, 0.8), rect(7.6, 13.2, 7, 1.6, 0.8), rect(7.6, 16.4, 4.6, 1.6, 0.8), bar([[16.6, 12.6], [16.6, 18]], 1.4)),
@@ -208,6 +201,8 @@ export const ICONS = {
 	ruler: path(turn([...band(rect(0.5, 7.5, 23, 9, 0.8), 1.4), rect(4, 9.4, 1.3, 3.6), rect(7.6, 9.4, 1.3, 2.2), rect(11.2, 9.4, 1.3, 3.6), rect(14.8, 9.4, 1.3, 2.2), rect(18.4, 9.4, 1.3, 3.6)], -30)),
 	pencil: path(turn([rect(1, 9.4, 2.6, 5.2, 0.8), rect(4.4, 9.4, 11.8, 5.2), [[17, 9.4], [22.8, 12], [17, 14.6]]], -45)),
 	parcel: path(rect(1.5, 2.6, 21, 4.2, 0.8), [rect(3, 7.6, 18, 14.6, 0.6), rect(10.5, 9.2, 3, 5, 0.3), rect(5.4, 16.2, 6, 3.6, 0.3)]),
+	gate: path(rect(2.5, 6.5, 4.6, 16, 1), circle(4.8, 3.6, 2), [rect(8, 9, 14.5, 3.6, 1.2), rect(10.8, 10, 2.6, 1.6, 0.3), rect(15.8, 10, 2.6, 1.6, 0.3)], rect(18.8, 14.6, 2.6, 7.9, 0.8)),
+	scroll: path(rect(2.5, 2.4, 19, 3.4, 1.7), band(rect(5, 6.8, 14, 10.6, 0.6), 1.5), rect(8, 9.5, 8, 1.5, 0.7), rect(8, 12.7, 5.6, 1.5, 0.7), rect(2.5, 18.4, 19, 3.4, 1.7)),
 	book: path([rect(4, 2, 16.5, 20, 1.4), rect(8, 3.6, 10.8, 12.4, 0.4), rect(8, 17.6, 10.8, 2.8, 0.4)], rect(10.2, 6.4, 6.4, 1.6, 0.6), rect(10.2, 9.4, 4.4, 1.6, 0.6)),
 	terminal: path(frame(1.5, 3.5, 21, 17, 1.6, 1.5), bar([[6, 9], [9.6, 12], [6, 15]], 1.9), rect(11, 14, 6.4, 1.9, 0.5)),
 	stop: path(band(turn(ellipse(12, 12, 10.8, 10.8, 8), 22.5), 1.6), turn(plus(12, 12, 10, 2.4), 45)),
@@ -243,7 +238,9 @@ export const ICONS = {
 	copy: path(bar([[5.8, 16.6], [4, 16.6], [2.6, 15.2], [2.6, 3.4], [4, 2], [13.4, 2], [14.8, 3.4], [14.8, 5]], 1.7), frame(8, 7, 14, 15.6, 1.7, 1.6), rect(11, 11.4, 8, 1.7, 0.85), rect(11, 15.4, 5.6, 1.7, 0.85)),
 	copied: path(bar([[2.6, 12.6], [5.6, 15.2], [8.8, 18.8], [12, 13.6], [16.2, 8.4], [21.4, 4.4]], 3.2)),
 	'sidebar-panel': path(frame(1.5, 3, 21, 18, 1.5, 1.4), rect(3.8, 5.3, 5.4, 13.4, 0.6)),
+	'tick-box': path(frame(2.5, 2.5, 19, 19, 1.8, 3)),
+	'step-bolt': path([[13.6, 1.5], [9.3, 7.9], [4.4, 13.6], [10.8, 13.6], [9.4, 22.5], [14.2, 16.4], [19.6, 9.6], [12.6, 9.6]]),
 };
 
 /** Marks a control shows rather than a page, so no `nav.ts` entry names them. */
-export const BUTTON_MARKS = ['copy', 'copied', 'sidebar-panel'] as const satisfies readonly (keyof typeof ICONS)[];
+export const BUTTON_MARKS = ['copy', 'copied', 'sidebar-panel', 'tick-box', 'step-bolt'] as const satisfies readonly (keyof typeof ICONS)[];

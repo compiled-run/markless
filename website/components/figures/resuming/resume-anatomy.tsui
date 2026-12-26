@@ -1,6 +1,6 @@
-// A chess game left mid-game, beside its score sheet. Drag any piece of the side to move to a dotted square, or press Next move: the side to move replies from where the game stands, and nothing replays from move one.
+// A chess game left mid-game. Drag a white piece to a dotted square and black replies from where the game stands; nothing replays from move one.
 import { computed, state } from '@markless/core';
-import { after, describeMove, describeRefusal, describeTurn, isWhite, legal, movesOf, nameOf, nearestSquare, noteOf, PIECES, placeOf, type Position, reply, sheetLines, START, START_SAID, whiteToMove } from './model.ts';
+import { after, describeMove, describeRefusal, describeTurn, isWhite, legal, movesOf, nameOf, nearestSquare, PIECES, placeOf, type Position, reply, SAME_GAME, START, START_SAID, whiteToMove, whoIsOn } from './model.ts';
 import { art } from './board.art.ts';
 
 const ART = Object.fromEntries(art.pieces.map((piece) => [piece.id, piece]));
@@ -9,7 +9,9 @@ const IDS = PIECES.map((piece) => piece.id);
 
 export default function ResumeAnatomy() @{
 	let pos = state<Position>(START);
-	let notes = state<string[]>([]);
+	let plies = state(0);
+	let replied = state('');
+	let late = state('');
 	let said = state(START_SAID);
 	let hover = state('');
 	let pointed = state('');
@@ -23,25 +25,22 @@ export default function ResumeAnatomy() @{
 	let ratio = state(1);
 	let dropped = state(0);
 	let touched = state(false);
-	const white = computed(() => whiteToMove(notes.length));
+	const white = computed(() => whiteToMove(plies));
 	const targets = computed(() => {
 		const id = held || picked;
 		return id && pos[id] ? movesOf(pos, id) : [];
 	});
 	const dotsPath = computed(() => targets.map((square) => art.dots[square]).join(''));
 	const aimPath = computed(() => (aim && targets.includes(aim) ? art.dots[aim]! : ''));
-	const places = computed(() => Object.fromEntries(IDS.map((id) => [id, placeOf(art.squares, id, pos[id] ?? '', held === id ? dragX : 0, held === id ? dragY : 0)])));
+	const places = computed(() => Object.fromEntries(IDS.map((id) => [id, placeOf(art.squares, id, pos[id] ?? (id === late ? pos[replied] ?? '' : ''), held === id ? dragX : 0, held === id ? dragY : 0)])));
 	const caption = computed(() => {
 		const id = held || hover || picked || pointed;
 		if (id && pos[id]) {
 			const n = movesOf(pos, id).length;
 			return nameOf(id) + ' on ' + pos[id] + ': ' + (n === 1 ? '1 legal move' : n + ' legal moves');
 		}
-		return (white ? 'White' : 'Black') + ' to move. Drag a piece to a dotted square, or press Next move.';
+		return (white ? 'White' : 'Black') + ' to move. Drag a piece to a dotted square.';
 	});
-	const lines = computed(() => sheetLines(notes, 4));
-	const fresh = computed(() => (notes.length > 0 ? 'yes' : 'no'));
-	const turnLabel = computed(() => (white ? 'white to move' : 'black to move'));
 
 	const play = (id: string, to: string) => {
 		if (!pos[id]) return;
@@ -53,9 +52,14 @@ export default function ResumeAnatomy() @{
 			said = describeRefusal(id, to || 'off the board');
 			return;
 		}
-		said = describeMove(pos, id, to);
-		notes = [...notes, noteOf(pos, id, to)];
-		pos = after(pos, id, to);
+		const played = after(pos, id, to);
+		const answer = reply(played, !white);
+		const other = white ? 'Black' : 'White';
+		said = describeMove(pos, id, to) + ' ' + (answer ? other + ' replied. ' + describeMove(played, answer.id, answer.to) + ' ' + SAME_GAME : other + ' has no legal move left. Press Escape to set the board back.');
+		replied = answer ? answer.id : '';
+		late = answer ? whoIsOn(played, answer.to) : '';
+		plies = plies + (answer ? 2 : 1);
+		pos = answer ? after(played, answer.id, answer.to) : played;
 		picked = '';
 		aim = '';
 	};
@@ -67,7 +71,9 @@ export default function ResumeAnatomy() @{
 	};
 	const reset = () => {
 		pos = START;
-		notes = [];
+		plies = 0;
+		replied = '';
+		late = '';
 		held = '';
 		picked = '';
 		aim = '';
@@ -98,7 +104,7 @@ export default function ResumeAnatomy() @{
 		<button
 			type="button"
 			class="stage"
-			aria-label="Chess board, left mid-game. Enter plays the next move for the side to move. Left and right arrows choose a piece, up and down choose a square for it, Enter plays it; Escape sets the board back."
+			aria-label="Chess board, left mid-game. You play white and black replies. Left and right arrows choose a piece, up and down choose a square for it, Enter plays it; Enter with no piece chosen plays a move for you. Escape sets the board back."
 			onClick={(event) => {
 				if (Date.now() - dropped < 400) return;
 				touched = true;
@@ -203,26 +209,13 @@ export default function ResumeAnatomy() @{
 				<path class="dots" d={dotsPath} />
 				<path class="aim" d={aimPath} />
 
-				<path class="shadow-wash" d={art.sheet.cast} />
-				<path class="paper" d={art.sheet.paper} />
-				<path class="ink" d={art.sheet.ink} />
-				<g class="newest" data-on={fresh}>
-					<path class="wash yellow" d={art.sheet.spot.wash} />
-					<path class="wash yellow pool" d={art.sheet.spot.pool} />
-				</g>
-				<text class="hand-text score" transform={art.sheet.lines[0]}>{lines[0]}</text>
-				<text class="hand-text score" transform={art.sheet.lines[1]}>{lines[1]}</text>
-				<text class="hand-text score" transform={art.sheet.lines[2]}>{lines[2]}</text>
-				<text class="hand-text score" transform={art.sheet.lines[3]}>{lines[3]}</text>
-				<text class="pencil-text crossed" transform={art.sheet.crossed.matrix}>set up again from 1. e4?</text>
-				<path class="strike" d={art.sheet.crossed.strike} />
-
 				<g
 					class="piece"
 					data-side="black"
 					onTouchmove={(event) => event.preventDefault()}
 					data-piece="br"
-					data-gone={pos.br ? 'no' : 'yes'}
+					data-gone={pos.br ? 'no' : late === 'br' ? 'late' : 'yes'}
+					data-reply={replied === 'br' ? 'yes' : 'no'}
 					data-hover={hover === 'br' ? 'yes' : 'no'}
 					data-held={held === 'br' ? 'yes' : 'no'}
 					data-picked={picked === 'br' ? 'yes' : 'no'}
@@ -249,7 +242,8 @@ export default function ResumeAnatomy() @{
 					data-side="black"
 					onTouchmove={(event) => event.preventDefault()}
 					data-piece="bk"
-					data-gone={pos.bk ? 'no' : 'yes'}
+					data-gone={pos.bk ? 'no' : late === 'bk' ? 'late' : 'yes'}
+					data-reply={replied === 'bk' ? 'yes' : 'no'}
 					data-hover={hover === 'bk' ? 'yes' : 'no'}
 					data-held={held === 'bk' ? 'yes' : 'no'}
 					data-picked={picked === 'bk' ? 'yes' : 'no'}
@@ -276,7 +270,8 @@ export default function ResumeAnatomy() @{
 					data-side="black"
 					onTouchmove={(event) => event.preventDefault()}
 					data-piece="bn"
-					data-gone={pos.bn ? 'no' : 'yes'}
+					data-gone={pos.bn ? 'no' : late === 'bn' ? 'late' : 'yes'}
+					data-reply={replied === 'bn' ? 'yes' : 'no'}
 					data-hover={hover === 'bn' ? 'yes' : 'no'}
 					data-held={held === 'bn' ? 'yes' : 'no'}
 					data-picked={picked === 'bn' ? 'yes' : 'no'}
@@ -303,7 +298,8 @@ export default function ResumeAnatomy() @{
 					data-side="black"
 					onTouchmove={(event) => event.preventDefault()}
 					data-piece="bb"
-					data-gone={pos.bb ? 'no' : 'yes'}
+					data-gone={pos.bb ? 'no' : late === 'bb' ? 'late' : 'yes'}
+					data-reply={replied === 'bb' ? 'yes' : 'no'}
 					data-hover={hover === 'bb' ? 'yes' : 'no'}
 					data-held={held === 'bb' ? 'yes' : 'no'}
 					data-picked={picked === 'bb' ? 'yes' : 'no'}
@@ -330,7 +326,8 @@ export default function ResumeAnatomy() @{
 					data-side="black"
 					onTouchmove={(event) => event.preventDefault()}
 					data-piece="bp"
-					data-gone={pos.bp ? 'no' : 'yes'}
+					data-gone={pos.bp ? 'no' : late === 'bp' ? 'late' : 'yes'}
+					data-reply={replied === 'bp' ? 'yes' : 'no'}
 					data-hover={hover === 'bp' ? 'yes' : 'no'}
 					data-held={held === 'bp' ? 'yes' : 'no'}
 					data-picked={picked === 'bp' ? 'yes' : 'no'}
@@ -357,7 +354,8 @@ export default function ResumeAnatomy() @{
 					data-side="white"
 					onTouchmove={(event) => event.preventDefault()}
 					data-piece="wb"
-					data-gone={pos.wb ? 'no' : 'yes'}
+					data-gone={pos.wb ? 'no' : late === 'wb' ? 'late' : 'yes'}
+					data-reply={replied === 'wb' ? 'yes' : 'no'}
 					data-hover={hover === 'wb' ? 'yes' : 'no'}
 					data-held={held === 'wb' ? 'yes' : 'no'}
 					data-picked={picked === 'wb' ? 'yes' : 'no'}
@@ -384,7 +382,8 @@ export default function ResumeAnatomy() @{
 					data-side="white"
 					onTouchmove={(event) => event.preventDefault()}
 					data-piece="wp"
-					data-gone={pos.wp ? 'no' : 'yes'}
+					data-gone={pos.wp ? 'no' : late === 'wp' ? 'late' : 'yes'}
+					data-reply={replied === 'wp' ? 'yes' : 'no'}
 					data-hover={hover === 'wp' ? 'yes' : 'no'}
 					data-held={held === 'wp' ? 'yes' : 'no'}
 					data-picked={picked === 'wp' ? 'yes' : 'no'}
@@ -411,7 +410,8 @@ export default function ResumeAnatomy() @{
 					data-side="white"
 					onTouchmove={(event) => event.preventDefault()}
 					data-piece="wn"
-					data-gone={pos.wn ? 'no' : 'yes'}
+					data-gone={pos.wn ? 'no' : late === 'wn' ? 'late' : 'yes'}
+					data-reply={replied === 'wn' ? 'yes' : 'no'}
 					data-hover={hover === 'wn' ? 'yes' : 'no'}
 					data-held={held === 'wn' ? 'yes' : 'no'}
 					data-picked={picked === 'wn' ? 'yes' : 'no'}
@@ -438,7 +438,8 @@ export default function ResumeAnatomy() @{
 					data-side="white"
 					onTouchmove={(event) => event.preventDefault()}
 					data-piece="wr"
-					data-gone={pos.wr ? 'no' : 'yes'}
+					data-gone={pos.wr ? 'no' : late === 'wr' ? 'late' : 'yes'}
+					data-reply={replied === 'wr' ? 'yes' : 'no'}
 					data-hover={hover === 'wr' ? 'yes' : 'no'}
 					data-held={held === 'wr' ? 'yes' : 'no'}
 					data-picked={picked === 'wr' ? 'yes' : 'no'}
@@ -465,7 +466,8 @@ export default function ResumeAnatomy() @{
 					data-side="white"
 					onTouchmove={(event) => event.preventDefault()}
 					data-piece="wk"
-					data-gone={pos.wk ? 'no' : 'yes'}
+					data-gone={pos.wk ? 'no' : late === 'wk' ? 'late' : 'yes'}
+					data-reply={replied === 'wk' ? 'yes' : 'no'}
 					data-hover={hover === 'wk' ? 'yes' : 'no'}
 					data-held={held === 'wk' ? 'yes' : 'no'}
 					data-picked={picked === 'wk' ? 'yes' : 'no'}
@@ -492,17 +494,12 @@ export default function ResumeAnatomy() @{
 				<text class="hand" x={art.note.x} y={art.note.y}>LEFT MID-GAME</text>
 			</svg>
 		</button>
-		<div class="controls">
-			<span class="turn">{turnLabel}</span>
-			<button type="button" class="next" onClick={next}>Next move</button>
-		</div>
 		<p class="hover-caption" aria-hidden="true">{caption}</p>
 		<figcaption class="sr">
-			A pen-and-ink drawing of a chess board on a desk, left mid-game with ten pieces, beside a score sheet that starts at move 9. In
-			pencil at the foot of the sheet, "set up again from 1. e4?" is crossed out. Drag any piece of the side to move: ink dots mark its
-			legal squares, a legal move is played and written on the sheet, and an illegal one slides back. Press Next move, or the board, and
-			the side to move replies from the position as it stands: its first capture, otherwise a knight or bishop stepping toward the
-			centre. Nothing ever replays from move one. Escape sets the board back.
+			A pen-and-ink drawing of a chess board on a desk, left mid-game with ten pieces. You play white. Drag a white piece: ink dots
+			mark its legal squares, a legal move is played, and an illegal one slides back. Black then replies from the position as it
+			stands: its first capture, otherwise a knight or bishop stepping toward the center. Pressing the board, or Enter with no piece
+			chosen, plays a move for you. Nothing ever replays from move one. Escape sets the board back.
 		</figcaption>
 		<p class="sr" aria-live="polite">{said}</p>
 		<style>
@@ -531,6 +528,8 @@ export default function ResumeAnatomy() @{
 				touch-action: pan-y;
 				display: block;
 				width: 100%;
+				max-width: 36rem;
+				margin-inline: auto;
 				height: auto;
 				overflow: visible;
 				--sheet: color-mix(in oklch, var(--paper) 50%, white);
@@ -592,56 +591,6 @@ export default function ResumeAnatomy() @{
 				fill: var(--wood);
 				stroke: var(--wood);
 				opacity: 0.35;
-			}
-
-			.yellow {
-				fill: var(--yellow);
-				stroke: var(--yellow);
-				opacity: 0.85;
-			}
-
-			.pool {
-				fill: var(--marker);
-				stroke: none;
-				opacity: 0.5;
-			}
-
-			.pencil {
-				fill: none;
-				stroke: var(--pencil);
-				stroke-width: 0.8;
-				stroke-linecap: round;
-				stroke-dasharray: 2 3;
-				opacity: 0.7;
-			}
-
-			.rim-text,
-			.sheet-title {
-				font-family: 'Shantell Sans', system-ui, sans-serif;
-				font-size: 4.4px;
-				font-weight: 700;
-				fill: var(--sheet-ink);
-			}
-
-			.sheet-title {
-				font-size: 5.2px;
-			}
-
-			.hand-text {
-				font-family: 'Joy Elia', system-ui, sans-serif;
-				font-size: 4.6px;
-				fill: var(--sheet-ink);
-			}
-
-			.score {
-				font-size: 10px;
-			}
-
-			.pencil-text {
-				font-family: 'Joy Elia', system-ui, sans-serif;
-				font-size: 4.2px;
-				fill: var(--pencil);
-				opacity: 0.85;
 			}
 
 			.hand {
@@ -720,43 +669,15 @@ export default function ResumeAnatomy() @{
 				display: none;
 			}
 
-			.crossed {
-				font-size: 4.6px;
+			.piece[data-reply='yes'] {
+				transition-delay: 460ms;
 			}
 
-			.strike {
-				fill: var(--pencil);
-			}
-
-			.controls {
-				display: flex;
-				align-items: center;
-				justify-content: center;
-				gap: 0.9rem;
-				margin-top: 0.3rem;
-				font-family: 'Shantell Sans', system-ui, sans-serif;
-			}
-
-			.turn {
-				font-size: 0.9rem;
-				opacity: 0.85;
-			}
-
-			.next {
-				padding: 0.2rem 0.9rem;
-				border: 1.5px solid var(--ink);
-				border-radius: 0.7rem;
-				background: var(--yellow);
-				color: oklch(24% 0.01 70);
-				font: inherit;
-				font-weight: 700;
-				box-shadow: 2px 2px 0 var(--ink);
-				cursor: pointer;
-			}
-
-			.next:active {
-				translate: 1px 1px;
-				box-shadow: 1px 1px 0 var(--ink);
+			/* Taken by black's reply: stays until the replying piece lands on it. */
+			.piece[data-gone='late'] {
+				visibility: hidden;
+				pointer-events: none;
+				transition: visibility 0s 820ms;
 			}
 
 			.hover-caption {
@@ -770,27 +691,6 @@ export default function ResumeAnatomy() @{
 
 			.piece[data-picked='yes'] .ink {
 				fill: color-mix(in srgb, var(--pink) 70%, #c0403c);
-			}
-
-			.newest {
-				opacity: 0;
-				transition: opacity 300ms ease;
-			}
-
-			.newest[data-on='yes'] {
-				opacity: 1;
-			}
-
-			html.dark .scene {
-				.wash.yellow:not(.glow, .dot, .pick) {
-					opacity: 1;
-				}
-
-				.wash.pink {
-					fill: color-mix(in srgb, var(--pink) 60%, color-mix(in oklch, var(--cream) 50%, white));
-					stroke: color-mix(in srgb, var(--pink) 60%, color-mix(in oklch, var(--cream) 50%, white));
-					opacity: 1;
-				}
 			}
 
 			html.dark .piece[data-side='white'] {
@@ -809,14 +709,6 @@ export default function ResumeAnatomy() @{
 				.tone {
 					stroke: color-mix(in oklch, var(--cream) 45%, var(--slab));
 				}
-			}
-
-			html.dark .newest[data-on='yes'] + .score {
-				fill: var(--on-accent);
-				stroke: var(--yellow);
-				stroke-width: 4px;
-				stroke-linejoin: round;
-				paint-order: stroke;
 			}
 		</style>
 	</figure>

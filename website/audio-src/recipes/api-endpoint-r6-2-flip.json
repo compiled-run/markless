@@ -1,0 +1,13 @@
+{
+	"event": "api-endpoint-r6-2-flip",
+	"range": [60, 300],
+	"takes": [
+		{
+			"take": "a",
+			"says": "One picture square turning over: the flutter and little slap of a real card flipped (Splashdust), cut to about 200 ms; nine in a row, 50 ms apart, make the riffle of the grid turning",
+			"vary": { "pitch": 0.8, "gain": 1.5 },
+			"layers": [{ "files": ["freesound/84322.mp3@410+200"], "filters": [{ "type": "highpass", "freq": 200 }], "env": { "points": [[0, 1], [140, 0.7], [200, 0]] }, "gain": 0 }],
+			"bus": { "tail": -46, "fade": 20 }
+		}
+	]
+}
