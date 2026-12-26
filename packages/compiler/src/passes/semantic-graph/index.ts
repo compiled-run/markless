@@ -42,6 +42,7 @@ import {
 import {
 	componentsWithBehaviorCallbacks, componentsWithBehaviors,
 	componentsWithBlocks,
+	componentsWithEditRecords,
 	componentsWithIdleRecords,
 	componentsWithLiveShared,
 	componentsWithOverlays,
@@ -404,6 +405,7 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 	const rejectingHandlers = componentsWithRejectingHandlers(graph, input.importedModuleInterfaces);
 	const planes = moduleAsyncPlanes(graph, input.importedModuleInterfaces);
 	const idleComponents = componentsWithIdleRecords(graph, input.importedModuleInterfaces);
+	const editComponents = componentsWithEditRecords(graph, input.importedModuleInterfaces);
 	const overlayComponents = componentsWithOverlays(graph, input.importedModuleInterfaces);
 	const blockComponents = componentsWithBlocks(graph, input.importedModuleInterfaces);
 	const pendingArmComponents = componentsWithPendingArms(graph, input.importedModuleInterfaces);
@@ -444,6 +446,7 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 		...(otherExports.length > 0 ? { otherExports } : {}),
 		...(planes ? { asyncPlanes: planes } : {}),
 		...(idleComponents.size > 0 ? { idleRecords: true as const } : {}),
+		...(editComponents.size > 0 ? { editRecords: true as const } : {}),
 		...(overlayComponents.size > 0 ? { overlayRecords: true as const } : {}),
 		...(pendingArmComponents.size > 0 ? { pendingArms: true as const } : {}),
 		...(placesComponentWithBlocks(graph, input.importedModuleInterfaces) ? { placedBlocks: true as const } : {}),
@@ -515,6 +518,7 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 						...armMaterialField(graph, component.name, chunks),
 						...(rejectingHandlers.has(component.name) ? { rejectingHandlers: true as const } : {}),
 						...(idleComponents.has(component.name) ? { idleRecords: true as const } : {}),
+						...(editComponents.has(component.name) ? { editRecords: true as const } : {}),
 						...(overlayComponents.has(component.name) ? { overlayRecords: true as const } : {}),
 						...(pendingArmComponents.has(component.name) ? { pendingArms: true as const } : {}),
 						...(blockComponents.has(component.name) ? { blocks: true as const } : {}),

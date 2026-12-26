@@ -1071,6 +1071,8 @@ export function resumeModule(input: {
 	/** The page follows a navigation that changes only its query in place (the analyzer's `pageQueryInPlace`). */
 	readonly followsPageUrl?: boolean;
 	readonly hasIdleEvents?: boolean;
+	/** This module or a component it renders handles a field's edits (the analyzer's `editRecords`). */
+	readonly handlesEdits?: boolean;
 	/** This module or a component it renders carries an `overlay` mark (the analyzer's `overlayRecords`). */
 	readonly rendersOverlay?: boolean;
 	/** This module or a component it renders has an `attach` or `onVisible` (the analyzer's `behaviorRecords`). */
@@ -1234,6 +1236,12 @@ export function resumeModule(input: {
 			? emitStoragePlaneLoaderInstall()
 			: null,
 		input.hasIdleEvents ? emitIdleTriggerInstall() : null,
+		input.handlesEdits
+			? [
+					"import { installMarklessQueuedEdits } from '@markless/web/fns/queued-edits';",
+					'installMarklessQueuedEdits();',
+				].join('\n')
+			: null,
 		input.followsPageUrl
 			? [
 					"import { marklessFollowPageUrl as marklessWritePageUrl } from '@markless/web/fns/page-url';",

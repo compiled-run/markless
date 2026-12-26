@@ -1,0 +1,61 @@
+{
+	"changes": [
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"web/fns/queued-edits"
+			],
+			"set": 1031,
+			"reason": "text typed while a served page handles its first press is kept; only pages that handle input or change load the check",
+			"date": "2026-12-26"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /",
+				"jsGzipBytes"
+			],
+			"delta": 260,
+			"reason": "text typed while a served page handles its first press is kept; only pages that handle input or change load the check",
+			"date": "2026-12-26"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /records",
+				"jsGzipBytes"
+			],
+			"delta": 260,
+			"reason": "text typed while a served page handles its first press is kept; only pages that handle input or change load the check",
+			"date": "2026-12-26"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /settings",
+				"jsGzipBytes"
+			],
+			"delta": 260,
+			"reason": "text typed while a served page handles its first press is kept; only pages that handle input or change load the check",
+			"date": "2026-12-26"
+		},
+		{
+			"surface": "build-scale",
+			"path": [
+				"budgets",
+				"clientModules",
+				"value"
+			],
+			"delta": 1,
+			"reason": "one new client module, web/fns/queued-edits, keeps text typed ahead of the first press; only pages that handle input or change load it, a page with only a button never downloads it (+1 measured on CI run 51924574284 and by diffing the client graph against main)",
+			"date": "2026-12-26"
+		}
+	]
+}
