@@ -88,7 +88,7 @@ export default function Layer${index}() @{
 
 // Each page also has controls of its own, as a converted site's pages do: their handlers are this page's alone.
 function pageSource(page, widgets, ownControls) {
-	const imports = widgets.map((w) => `import Widget${w} from '../components/widget-${w}.tsrx';`);
+	const imports = widgets.map((w) => `import Widget${w} from '../components/widget-${w}.tsui';`);
 	const uses = widgets.map((w) => `\t\t<Widget${w} label="Page ${page}" />`);
 	const controls = Array.from(
 		{ length: ownControls },
@@ -119,7 +119,7 @@ ${controls.join('\n')}
 function bodyExtrasSource(layers) {
 	const imports = Array.from(
 		{ length: layers },
-		(_, i) => `import Layer${i} from './layers/layer-${i}.tsrx';`,
+		(_, i) => `import Layer${i} from './layers/layer-${i}.tsui';`,
 	);
 	const cases = Array.from(
 		{ length: layers },
@@ -140,7 +140,7 @@ ${cases.join('\n')}
 
 const documentSource = `import type { Children } from '@markless/core';
 import { Html } from '@markless/router';
-import BodyExtras from './components/body-extras.tsrx';
+import BodyExtras from './components/body-extras.tsui';
 
 export default function Document({ url, children }: { readonly url?: { readonly pathname: string }; readonly children?: Children }) @{
 	<Html lang="en">
@@ -175,20 +175,20 @@ export async function generateBuildScaleApp(options) {
 		join(dir, 'package.json'),
 		JSON.stringify({ name: 'markless-build-scale', private: true, type: 'module' }, null, '\t'),
 	);
-	await writeFile(join(dir, 'document.tsrx'), documentSource);
-	await writeFile(join(dir, 'components/body-extras.tsrx'), bodyExtrasSource(layers));
+	await writeFile(join(dir, 'document.tsui'), documentSource);
+	await writeFile(join(dir, 'components/body-extras.tsui'), bodyExtrasSource(layers));
 	await writeFile(join(dir, 'components/widget-helpers.ts'), widgetHelpersSource);
 	for (let i = 0; i < components; i++)
-		await writeFile(join(dir, `components/widget-${i}.tsrx`), componentSource(i));
+		await writeFile(join(dir, `components/widget-${i}.tsui`), componentSource(i));
 	for (let i = 0; i < layers; i++)
-		await writeFile(join(dir, `components/layers/layer-${i}.tsrx`), layerSource(i, layerBytes));
+		await writeFile(join(dir, `components/layers/layer-${i}.tsui`), layerSource(i, layerBytes));
 	await writeFile(
-		join(dir, 'pages/index.tsrx'),
+		join(dir, 'pages/index.tsui'),
 		pageSource('home', pick(-1, perPage, components), ownControls),
 	);
 	for (let i = 0; i < pages - 1; i++)
 		await writeFile(
-			join(dir, `pages/p${i}.tsrx`),
+			join(dir, `pages/p${i}.tsui`),
 			pageSource(i, pick(i, perPage, components), ownControls),
 		);
 	return { dir, pages, components, perPage, layers, layerBytes, ownControls };

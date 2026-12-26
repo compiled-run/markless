@@ -5,7 +5,7 @@ import { compileTsrxModule } from '../src/index.ts';
 // the render either, so each slot reading a `const` declared in one carries that
 // const's definition instead.
 async function compile(source: string) {
-	const result = await compileTsrxModule({ filename: 'src/nested.tsrx', source, symbols: [] });
+	const result = await compileTsrxModule({ filename: 'src/nested.tsui', source, symbols: [] });
 	expect(result.semanticGraph.diagnostics).toEqual([]);
 	return result;
 }

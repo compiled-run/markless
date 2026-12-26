@@ -20,6 +20,9 @@ import { parse } from 'yaml';
 
 export const repoRoot = resolve(fileURLToPath(import.meta.url), '../../..');
 
+/** Our packages that another repository releases, so they are pinned by version here. */
+export const RELEASED_ELSEWHERE = new Set(['@markless/yuku', '@markless/oxc']);
+
 /** Every package.json selected by pnpm-workspace.yaml, in path order. */
 export function workspacePackages(root = repoRoot) {
 	const workspace = parse(readFileSync(resolve(root, 'pnpm-workspace.yaml'), 'utf8'));

@@ -1,15 +1,15 @@
 import { render, renderSSR } from '@markless/vitest-browser';
 import { page, userEvent } from 'vite-plus/test/browser';
 import { afterEach, beforeEach, expect, test } from 'vitest';
-import Basic from './scenarios/basic.tsrx';
-import BesideMenu from './scenarios/beside-menu.tsrx';
-import IconButton from './scenarios/icon-button.tsrx';
-import InsidePopover from './scenarios/inside-popover.tsrx';
-import Reversed from './scenarios/reversed.tsrx';
-import ServedOpen from './scenarios/served-open.tsrx';
-import Toolbar from './scenarios/toolbar.tsrx';
-import TwoTooltips from './scenarios/two-tooltips.tsrx';
-import WithOnChange from './scenarios/with-onchange.tsrx';
+import Basic from './scenarios/basic.tsui';
+import BesideMenu from './scenarios/beside-menu.tsui';
+import IconButton from './scenarios/icon-button.tsui';
+import InsidePopover from './scenarios/inside-popover.tsui';
+import Reversed from './scenarios/reversed.tsui';
+import ServedOpen from './scenarios/served-open.tsui';
+import Toolbar from './scenarios/toolbar.tsui';
+import TwoTooltips from './scenarios/two-tooltips.tsui';
+import WithOnChange from './scenarios/with-onchange.tsui';
 
 const Background = page.getByTestId('background');
 const Root = page.getByTestId('root');

@@ -107,7 +107,7 @@ we write and hope about.
 
 **But our `collapsible` family does not ship any of it.** The charter says
 "MUST support hidden-until-found like collapsible"; the shipped
-`collapsible.tsrx` writes `hidden={collapsible.open !== true}` and has no
+`collapsible.tsui` writes `hidden={collapsible.open !== true}` and has no
 `disableUntilFound` prop and no `onBeforematch`. The design exists only in
 `research-collapsible.md`. So accordion is the **first** family with find-in-page
 support, this note is the evidence that the shape works, and **backporting it to
@@ -189,7 +189,7 @@ that has to beat the browser must be readable before the handler symbol loads
    of a node from the node's own prop, while here the openness lives on the root
    and only the section's *name* comes from the item.
 2. **A keyed `@for` whose rows root a widget works here, seed and handler
-   included.** `scenarios/from-data.tsrx` renders three sections from a
+   included.** `scenarios/from-data.tsui` renders three sections from a
    `computed()` array; clicking a row's trigger runs `accordion.toggle(item.value)`
    with the value the row was seeded with, and the right section opens, in CSR and
    SSR. Carousel's note records `MARKLESS_CAPTURE_OPAQUE_PROP` for what reads like
@@ -202,7 +202,7 @@ that has to beat the browser must be readable before the handler symbol loads
    inside a nested widget.** `accordion.triggerEls` lives on `accordionState` and
    is bound by `accordion.itemtrigger`, which sits inside the section's own widget
    instance. The walk reads every trigger of its own accordion and none of the
-   other one's (`scenarios/two-accordions.tsrx` asserts both halves).
+   other one's (`scenarios/two-accordions.tsui` asserts both halves).
 4. **A three-valued `hidden` survives SSR and resume**, as above.
 5. **Multi-parameter shared methods and a consumer callback both work** —
    `onChange` fires once per change and the family's rule runs before the

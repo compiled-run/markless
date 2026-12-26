@@ -3,7 +3,7 @@ import { checkReports, pagesReport, type GuardRecord, type GuardReport } from '.
 import type { ScreenResult } from '../apps/measure.ts';
 
 const screen = (route: string, over: Partial<ScreenResult> = {}): ScreenResult => ({
-	page: `pages${route === '/' ? '/index' : route}.tsrx`,
+	page: `pages${route === '/' ? '/index' : route}.tsui`,
 	route,
 	builds: true,
 	refusals: [],

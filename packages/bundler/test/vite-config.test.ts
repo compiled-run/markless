@@ -199,7 +199,7 @@ describe('Vite config integration', () => {
 		});
 	});
 
-	test('adds the SSR TSRX artifact as a client symbol root', () => {
+	test('adds the SSR TSUI artifact as a client symbol root', () => {
 		const plugin = getMarklessPlugin();
 		const config = {
 			build: {
@@ -211,7 +211,7 @@ describe('Vite config integration', () => {
 				ssr: {
 					build: {
 						rolldownOptions: {
-							input: 'src/App.tsrx',
+							input: 'src/App.tsui',
 						},
 					},
 				},
@@ -222,18 +222,18 @@ describe('Vite config integration', () => {
 
 		expect(config.build.rolldownOptions.input).toEqual({
 			index: 'index.html',
-			symbols: 'src/App.tsrx?markless-symbols',
+			symbols: 'src/App.tsui?markless-symbols',
 		});
 	});
 
-	test('defaults SSR environment output from only the TSRX artifact input', () => {
+	test('defaults SSR environment output from only the TSUI artifact input', () => {
 		const plugin = getMarklessPlugin();
 
 		expect(
 			callConfigEnvironment(plugin, 'ssr', {
 				build: {
 					rolldownOptions: {
-						input: 'src/root.tsrx',
+						input: 'src/root.tsui',
 					},
 				},
 			}),
@@ -241,7 +241,7 @@ describe('Vite config integration', () => {
 			build: {
 				outDir: 'dist/server',
 				rolldownOptions: {
-					input: 'src/root.tsrx',
+					input: 'src/root.tsui',
 					output: {
 						entryFileNames: '[name].js',
 						chunkFileNames: 'chunk-[hash].js',
@@ -259,7 +259,7 @@ describe('Vite config integration', () => {
 			callConfigEnvironment(plugin, 'edge', {
 				build: {
 					rolldownOptions: {
-						input: 'src/root.tsrx',
+						input: 'src/root.tsui',
 					},
 				},
 			}),
@@ -267,7 +267,7 @@ describe('Vite config integration', () => {
 			build: {
 				outDir: 'dist/server',
 				rolldownOptions: {
-					input: 'src/root.tsrx',
+					input: 'src/root.tsui',
 					output: {
 						entryFileNames: '[name].js',
 						chunkFileNames: 'chunk-[hash].js',

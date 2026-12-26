@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, renderSSR } from '../src/index.ts';
-import KeydownPreventDefault from './fixtures/keydown-prevent-default.tsrx';
+import KeydownPreventDefault from './fixtures/keydown-prevent-default.tsui';
 
 afterEach(() => cleanup());
 

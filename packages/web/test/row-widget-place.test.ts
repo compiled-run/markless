@@ -3,7 +3,7 @@ import { assertRowWidgetsResolved } from '../src/fns/row-component-mint.ts';
 
 const repeat = { id: 'repeat:0' } as never;
 const state = {
-	sharedDefinitions: [{ id: 'shared:/bar.tsrx#bar', scope: 'subtree', graphNodeIds: [] }],
+	sharedDefinitions: [{ id: 'shared:/bar.tsui#bar', scope: 'subtree', graphNodeIds: [] }],
 } as never;
 
 test('a row part outside every widget of its family is drawn, as the server draws it', () => {
@@ -17,7 +17,7 @@ test('a row whose place among the live widgets is unknown is refused, for the wi
 	expect(() =>
 		assertRowWidgetsResolved(repeat, state, {
 			instancePath: '',
-			roots: new Map([['shared:/bar.tsrx#bar', '']]),
+			roots: new Map([['shared:/bar.tsui#bar', '']]),
 			unplaced: true,
 		}),
 	).not.toThrow();

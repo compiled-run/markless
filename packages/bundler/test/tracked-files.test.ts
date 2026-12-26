@@ -34,18 +34,18 @@ describe('the file record', () => {
 	// Two shapes of one structure: a file the page's boot code reads, one only a control reads, one nothing reaches.
 	test.each([
 		{
-			page: 'pages/files.tsrx',
+			page: 'pages/files.tsui',
 			boot: ['/app/media/level.glb', 'media/level.glb'],
 			control: ['/app/media/chime.mp3', 'media/chime.mp3'],
 			unreached: ['/app/media/later.bin?url', 'media/later.bin'],
-			action: 'action:pages/files.tsrx#h3:click',
+			action: 'action:pages/files.tsui#h3:click',
 		},
 		{
-			page: 'pages/shop/cart.tsrx',
+			page: 'pages/shop/cart.tsui',
 			boot: ['/app/data/prices.csv?url', 'data/prices.csv'],
 			control: ['/app/sounds/sold.ogg', 'sounds/sold.ogg'],
 			unreached: ['/app/data/table.json?url', 'data/table.json'],
-			action: 'action:pages/shop/cart.tsrx#h9:pointerdown',
+			action: 'action:pages/shop/cart.tsui#h9:pointerdown',
 		},
 	])('$page: when each file is fetched follows the closures that reach it', (shape) => {
 		const record = trackedFilesRecord({
@@ -60,7 +60,7 @@ describe('the file record', () => {
 					['render', 'render', [shape.boot[0]!, shape.control[0]!]],
 					[shape.action, 'action', ['/app/lib/b.ts', shape.control[0]!]],
 				]),
-				route('pages/plain.tsrx', [['boot', 'boot', ['/app/lib/a.ts']]]),
+				route('pages/plain.tsui', [['boot', 'boot', ['/app/lib/a.ts']]]),
 			],
 		})!;
 		const file = (source: string) => record.files.find((f) => f.file === source)!;
@@ -75,7 +75,7 @@ describe('the file record', () => {
 		expect(file(shape.control[1]!).firstLoadBytes).toEqual({ [shape.page]: 0 });
 		expect(file(shape.unreached[1]!).fetched).toEqual({ '*': [FILE_FETCHED.importerRuns] });
 		expect(
-			record.files.some((f) => f.usedBy.some(({ route }) => route === 'pages/plain.tsrx')),
+			record.files.some((f) => f.usedBy.some(({ route }) => route === 'pages/plain.tsui')),
 		).toBe(false);
 	});
 
@@ -83,7 +83,7 @@ describe('the file record', () => {
 		expect(
 			trackedFilesRecord({
 				fileModules: new Map(),
-				closures: [route('pages/index.tsrx', [['boot', 'boot', ['/app/lib/a.ts']]])],
+				closures: [route('pages/index.tsui', [['boot', 'boot', ['/app/lib/a.ts']]])],
 			}),
 		).toBeUndefined();
 	});
@@ -95,13 +95,13 @@ describe('the file record', () => {
 				['/app/type/face.woff2', 'type/face.woff2', 9],
 			),
 			closures: [
-				route('pages/index.tsrx', [
+				route('pages/index.tsui', [
 					['boot', 'boot', ['/app/art/poster.svg', '/app/type/face.woff2']],
-					['action:pages/index.tsrx#h1:click', 'action', ['/app/art/poster.svg']],
+					['action:pages/index.tsui#h1:click', 'action', ['/app/art/poster.svg']],
 				]),
 			],
 		});
-		expect(record!.files.map((f) => [f.as, f.fetched['pages/index.tsrx']])).toEqual([
+		expect(record!.files.map((f) => [f.as, f.fetched['pages/index.tsui']])).toEqual([
 			['image', [FILE_FETCHED.byBrowser]],
 			['font', [FILE_FETCHED.importerRuns]],
 		]);
@@ -124,11 +124,11 @@ describe('what a page fetches ahead', () => {
 			['/app/a/later.bin', 'a/later.bin', 3],
 		),
 		closures: [
-			route('pages/world.tsrx', [
+			route('pages/world.tsui', [
 				['boot', 'boot', ['/app/a/terrain.glb']],
-				['action:pages/world.tsrx#h2:click', 'action', ['/app/a/later.bin']],
+				['action:pages/world.tsui#h2:click', 'action', ['/app/a/later.bin']],
 				[
-					'action:pages/world.tsrx#h1:click',
+					'action:pages/world.tsui#h1:click',
 					'action',
 					['/app/a/door.bin', '/app/a/later.bin'],
 				],
@@ -138,7 +138,7 @@ describe('what a page fetches ahead', () => {
 
 	test('the head preloads what the first render reads, as a fetch, low priority', () => {
 		expect(routeFilePreloads(record, '/base/')).toEqual({
-			'pages/world.tsrx': [
+			'pages/world.tsui': [
 				{
 					href: '/base/build/assets/terrain.glb',
 					as: 'fetch',
@@ -151,7 +151,7 @@ describe('what a page fetches ahead', () => {
 
 	test('idle fetches what only controls read, once each, in the order the page lists its controls', () => {
 		expect(routeIdleFiles(record, '/')).toEqual({
-			'pages/world.tsrx': [
+			'pages/world.tsui': [
 				['/build/assets/later.bin', 3],
 				['/build/assets/door.bin', 7],
 			],

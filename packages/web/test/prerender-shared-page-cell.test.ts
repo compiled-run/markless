@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 import { armRender, evaluatePrerenderDataComponent } from '../src/prerender/evaluator.ts';
 
 // One component an arm places afresh that reads a shared() node: the build lists app-scoped nodes as page cells, never subtree-scoped ones.
-const user = 'shared:components/account.tsrx#accountState/state:user';
+const user = 'shared:components/account.tsui#accountState/state:user';
 
 function surfaceFor(scope: 'app' | 'subtree' | undefined) {
 	return {
@@ -38,7 +38,7 @@ function surfaceFor(scope: 'app' | 'subtree' | undefined) {
 					computed: [],
 					sharedDefinitions: [
 						{
-							id: 'shared:components/account.tsrx#accountState',
+							id: 'shared:components/account.tsui#accountState',
 							name: 'accountState',
 							exportedName: 'accountState',
 							...(scope ? { scope } : {}),

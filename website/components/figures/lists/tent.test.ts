@@ -5,7 +5,7 @@ import { drawing } from './tent.ts';
 
 const tentArt = drawing();
 const page = readFileSync(new URL('../../../pages/concepts/lists.mdx', import.meta.url), 'utf8');
-const piece = readFileSync(new URL('./tent-anatomy.tsrx', import.meta.url), 'utf8');
+const piece = readFileSync(new URL('./tent-anatomy.tsui', import.meta.url), 'utf8');
 
 describe('three keyed name cards', () => {
 	it('reverses, swaps and ticks by guest, not by slot', () => {
@@ -32,7 +32,7 @@ describe('three keyed name cards', () => {
 	});
 
 	it('is on the Lists page under its own heading', () => {
-		expect(page).toContain("import TentAnatomy from '../../components/figures/lists/tent-anatomy.tsrx';");
+		expect(page).toContain("import TentAnatomy from '../../components/figures/lists/tent-anatomy.tsui';");
 		expect(page.indexOf('## Reverse the cards')).toBeLessThan(page.indexOf('<TentAnatomy />'));
 	});
 });

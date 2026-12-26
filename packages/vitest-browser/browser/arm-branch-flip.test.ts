@@ -1,8 +1,8 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, renderSSR } from '../src/index.ts';
-import ArmBranchEscalate from './fixtures/arm-branch-escalate.tsrx';
-import ArmBranchFlip from './fixtures/arm-branch-flip.tsrx';
-import ArmBranchFlipFirstFail from './fixtures/arm-branch-flip-first-fail.tsrx';
+import ArmBranchEscalate from './fixtures/arm-branch-escalate.tsui';
+import ArmBranchFlip from './fixtures/arm-branch-flip.tsui';
+import ArmBranchFlipFirstFail from './fixtures/arm-branch-flip-first-fail.tsui';
 import { resetPanelRenders } from './fixtures/panel-render-probe.ts';
 
 // T104: @if/@switch INSIDE async boundary arms get real flip machinery (D1

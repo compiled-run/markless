@@ -31,7 +31,7 @@ const FIXTURES: ReadonlyArray<Fixture> = [
 	{
 		// The plainest runner: one state dependency, an awaited body.
 		name: 'single-dependency',
-		filename: '/workspace/app/src/AsyncComputed.tsrx',
+		filename: '/workspace/app/src/AsyncComputed.tsui',
 		source: `
 import { computed, state } from '@markless/core';
 
@@ -60,7 +60,7 @@ export function App() @{
 		// A runner whose dependency is a member path: the trailing-member
 		// arithmetic in the dependency binding has to agree across both paths.
 		name: 'member-path-dependency',
-		filename: '/workspace/app/src/MemberPath.tsrx',
+		filename: '/workspace/app/src/MemberPath.tsui',
 		source: `
 import { computed, state } from '@markless/core';
 
@@ -88,7 +88,7 @@ export function App() @{
 		// Two runners, the downstream one depending on the upstream computed: the
 		// chained shape `chained-async-transport.test.ts` pins.
 		name: 'chained-runner',
-		filename: '/workspace/app/src/CeramicLedger.tsrx',
+		filename: '/workspace/app/src/CeramicLedger.tsui',
 		graphNodeId: 'computed:archiveLabel',
 		source: `
 import { computed, state } from '@markless/core';
@@ -123,7 +123,7 @@ export function CeramicLedger() @{
 		// The upstream half of the same fixture: a runner with no member path on
 		// its dependency and a multi-statement body.
 		name: 'chained-runner-upstream',
-		filename: '/workspace/app/src/CeramicLedgerUpstream.tsrx',
+		filename: '/workspace/app/src/CeramicLedgerUpstream.tsui',
 		graphNodeId: 'computed:kilnSensor',
 		source: `
 import { computed, state } from '@markless/core';
@@ -156,7 +156,7 @@ export function CeramicLedger() @{
 		// A runner that uses its `signal`, so the emitted call's object argument
 		// is actually consumed rather than merely present.
 		name: 'signal-consuming-runner',
-		filename: '/workspace/app/src/SignalRunner.tsrx',
+		filename: '/workspace/app/src/SignalRunner.tsui',
 		source: `
 import { computed, state } from '@markless/core';
 
@@ -490,7 +490,7 @@ test('every printed module carries a non-null source map naming the authored fil
 	}
 });
 
-test('the TSRX-node assertion is live at this site', async () => {
+test('the TSUI-node assertion is live at this site', async () => {
 	const fixture = FIXTURES[0]!;
 	const paths = await bothPaths(fixture);
 	const clean = buildAsyncComputedRunnerEmission(paths.input);

@@ -5,7 +5,7 @@ import {
 } from '../../src/vite/runtime/create-server-entry.ts';
 import { fragmentRequestUrl } from '../../src/vite/fragment-navigation.ts';
 
-// A document.tsrx that writes <html> itself is served with that one root, never a second around it.
+// A document.tsui that writes <html> itself is served with that one root, never a second around it.
 
 const shells = {
 	authored:
@@ -28,11 +28,11 @@ function entry(shell: string, options: Partial<ServerEntryOptions> = {}) {
 			},
 		}),
 		pageModuleLoaders: {
-			'pages/index.tsrx': async () => ({
+			'pages/index.tsui': async () => ({
 				default: { renderSsr: () => ({ html: '<h1 data-page>Home</h1>' }) },
 			}),
 		},
-		routeFileIds: ['/pages/index.tsrx'],
+		routeFileIds: ['/pages/index.tsui'],
 		...options,
 	});
 }

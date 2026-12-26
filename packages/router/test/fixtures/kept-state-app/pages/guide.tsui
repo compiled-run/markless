@@ -1,0 +1,20 @@
+import SideNav from '../src/side-nav.tsui';
+import PressCounter from '../src/press-counter.tsui';
+import Shell from '../src/shell.tsui';
+import Note from '../src/note.tsui';
+import { VisitButton } from '../src/visits.tsui';
+
+export default function Page() @{
+	<>
+		<SideNav path="/guide" />
+		<main data-main="guide">
+			<h1 data-title>{'Guide page'}</h1>
+			<p>{'The guide page has its own content, which a navigation replaces.'}</p>
+		</main>
+		<PressCounter />
+		<VisitButton />
+		<Shell>
+			<Note />
+		</Shell>
+	</>
+}

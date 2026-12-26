@@ -1,0 +1,11 @@
+import Banner from '../src/banner.tsui';
+import Footer from '../src/footer.tsui';
+import Hero from '../src/hero.tsui';
+
+export default function StaticPage() @{
+	<div data-page="static">
+		<Hero />
+		<Banner title="Only markup here" />
+		<Footer />
+	</div>
+}

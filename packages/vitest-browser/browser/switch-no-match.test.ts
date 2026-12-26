@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import CardPage from './switch-no-match/card.tsrx';
+import CardPage from './switch-no-match/card.tsui';
 
 afterEach(() => cleanup());
 

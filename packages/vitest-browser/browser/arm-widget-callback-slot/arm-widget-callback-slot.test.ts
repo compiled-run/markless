@@ -1,8 +1,8 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import NestedPage from './awcs-nested-page.tsrx';
-import Page from './awcs-page.tsrx';
-import RowsPage from './awcs-rows-page.tsrx';
+import NestedPage from './awcs-nested-page.tsui';
+import Page from './awcs-page.tsui';
+import RowsPage from './awcs-rows-page.tsui';
 
 // A widget an `@if` arm renders in the browser is as rendered as one the page served: an empty callback slot is a no-op, not an unresolved instance.
 afterEach(() => cleanup());

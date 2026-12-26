@@ -1,17 +1,17 @@
 import { cleanup, render, renderSSR } from '@markless/vitest-browser';
 import { page } from 'vite-plus/test/browser';
 import { afterEach, expect, test } from 'vitest';
-import Basic from './scenarios/basic.tsrx';
-import Complete from './scenarios/complete.tsrx';
-import CustomRange from './scenarios/custom-range.tsrx';
-import Indeterminate from './scenarios/indeterminate.tsrx';
-import Live from './scenarios/live.tsrx';
-import Measurement from './scenarios/measurement.tsrx';
-import Moving from './scenarios/moving.tsrx';
-import OutOfRange from './scenarios/out-of-range.tsrx';
-import OwnName from './scenarios/own-name.tsrx';
-import OwnText from './scenarios/own-text.tsrx';
-import Transitions from './scenarios/transitions.tsrx';
+import Basic from './scenarios/basic.tsui';
+import Complete from './scenarios/complete.tsui';
+import CustomRange from './scenarios/custom-range.tsui';
+import Indeterminate from './scenarios/indeterminate.tsui';
+import Live from './scenarios/live.tsui';
+import Measurement from './scenarios/measurement.tsui';
+import Moving from './scenarios/moving.tsui';
+import OutOfRange from './scenarios/out-of-range.tsui';
+import OwnName from './scenarios/own-name.tsui';
+import OwnText from './scenarios/own-text.tsui';
+import Transitions from './scenarios/transitions.tsui';
 
 const Root = page.getByTestId('root');
 const Label = page.getByTestId('label');

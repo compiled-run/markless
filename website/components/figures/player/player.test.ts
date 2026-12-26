@@ -6,7 +6,7 @@ import { drawing } from './player.ts';
 const playerArt = drawing();
 
 const page = readFileSync(new URL('../../../pages/build/shared.mdx', import.meta.url), 'utf8');
-const piece = readFileSync(new URL('./player-anatomy.tsrx', import.meta.url), 'utf8');
+const piece = readFileSync(new URL('./player-anatomy.tsui', import.meta.url), 'utf8');
 
 describe('two players, one shared track', () => {
 	it('moves one progress for both, and keeps each volume its own', () => {
@@ -52,7 +52,7 @@ describe('two players, one shared track', () => {
 	});
 
 	it('is on the Shared page under its own heading', () => {
-		expect(page).toContain("import PlayerAnatomy from '../../components/figures/player/player-anatomy.tsrx';");
+		expect(page).toContain("import PlayerAnatomy from '../../components/figures/player/player-anatomy.tsui';");
 		expect(page.indexOf('## Two components read one copy')).toBeLessThan(page.indexOf('<PlayerAnatomy />'));
 	});
 });

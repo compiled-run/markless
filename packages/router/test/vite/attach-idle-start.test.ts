@@ -24,7 +24,7 @@ import { router } from '@markless/router/vite';
 
 export default { plugins: [markless(), router()] };
 `,
-	'document.tsrx': `import type { Children } from '@markless/core';
+	'document.tsui': `import type { Children } from '@markless/core';
 import { Html } from '@markless/router';
 
 export default function Document({ children }: { readonly children?: Children }) @{
@@ -41,7 +41,7 @@ export default function Document({ children }: { readonly children?: Children })
 	counts[name] = (counts[name] ?? 0) + 1;
 }
 `,
-	'pages/index.tsrx': `import { state } from '@markless/core';
+	'pages/index.tsui': `import { state } from '@markless/core';
 import { count } from '../src/count.ts';
 
 export default function Home() @{
@@ -72,7 +72,7 @@ export default function Home() @{
 	</main>
 }
 `,
-	'pages/other.tsrx': `import { state } from '@markless/core';
+	'pages/other.tsui': `import { state } from '@markless/core';
 import { count } from '../src/count.ts';
 
 export default function Other() @{

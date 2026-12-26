@@ -6,7 +6,7 @@ const BUTTON = '<button onClick={() => t.go()}>{t.at}</button>';
 
 async function errors(input: { locals?: string; members: string; markup?: string; module?: string; more?: string }) {
 	const result = await compileTsrxModule({
-		filename: 'src/tally.tsrx',
+		filename: 'src/tally.tsui',
 		source: `
 import { computed, shared, state } from '@markless/core';
 ${input.module ?? ''}

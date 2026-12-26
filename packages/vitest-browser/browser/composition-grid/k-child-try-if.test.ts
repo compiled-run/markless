@@ -1,7 +1,7 @@
 import { beforeEach, test } from 'vitest';
 import { render, renderSSR } from '../../src/index.ts';
-import OpenPage from './k-child-try-if-open-page.tsrx';
-import ClosedPage from './k-child-try-if-closed-page.tsrx';
+import OpenPage from './k-child-try-if-open-page.tsui';
+import ClosedPage from './k-child-try-if-closed-page.tsui';
 import { installServer, resetServer, type Board } from './grid-server.ts';
 import { fullTimeline, type Shape } from './timeline.ts';
 

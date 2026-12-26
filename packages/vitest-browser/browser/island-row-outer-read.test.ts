@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, renderCsrIslands, renderSSRIslands } from '../src/index.ts';
-import StrokeFigure from './constant-row-outer-read/crr-island.tsrx';
-import Rows from './row-outer-read/ror-page.tsrx';
+import StrokeFigure from './constant-row-outer-read/crr-island.tsui';
+import Rows from './row-outer-read/ror-page.tsui';
 
 afterEach(() => cleanup());
 

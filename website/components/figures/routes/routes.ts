@@ -32,7 +32,7 @@ function fileIcon(x: number, y: number, seed: number) {
 	return outline(page, { w: 0.9, heavy: 0.5, seed }) + line([[x + 9, y - 12], [x + 9, y - 8], [x + 13, y - 8]], { w: 0.7, seed: seed + 1, over: 0 });
 }
 
-/** The editor window: title bar, the pages/ tree with index.tsrx fixed in it, and dashed slots where files can land. */
+/** The editor window: title bar, the pages/ tree with index.tsui fixed in it, and dashed slots where files can land. */
 function editorArt() {
 	const { x0, y0, x1, y1 } = EDITOR;
 	const sheet = rect(x0, y0, x1, y1);

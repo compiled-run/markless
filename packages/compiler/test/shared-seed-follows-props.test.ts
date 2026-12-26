@@ -44,8 +44,8 @@ async function statePayload(filename: string, source: string) {
 }
 
 test('a shared seed read from props declares the prop reads its node follows', async () => {
-	const { state, symbolResolver } = await statePayload('src/box.tsrx', familySource);
-	const node = 'shared:src/box.tsrx#boxState/state:box';
+	const { state, symbolResolver } = await statePayload('src/box.tsui', familySource);
+	const node = 'shared:src/box.tsui#boxState/state:box';
 	const seeds = (state.sharedSeeds ?? []).filter((seed) => seed.graphNodeId === node);
 
 	// Before composition the route and the read the seed makes are one and the
@@ -76,7 +76,7 @@ test('a shared seed read from props declares the prop reads its node follows', a
 });
 
 test('a shared seed that reads no prop declares no follow record', async () => {
-	const { state, symbolResolver } = await statePayload('src/box.tsrx', familySource);
+	const { state, symbolResolver } = await statePayload('src/box.tsui', familySource);
 	const constantSeed = symbolResolver.symbols.find(
 		(symbol) => symbol.kind === 'shared-seed' && symbol.name === 'box.tag',
 	);
@@ -90,7 +90,7 @@ test('a shared seed that reads no prop declares no follow record', async () => {
 // Hardcoding resistance: same structure, different family/prop/component names.
 test('the follow records are read from structure, not from names', async () => {
 	const { state } = await statePayload(
-		'src/panel.tsrx',
+		'src/panel.tsui',
 		`
 import { shared, state } from '@markless/core';
 
@@ -116,7 +116,7 @@ export function PanelSurface({ open = false, children }) @{
 		})),
 	).toEqual([
 		{
-			graphNodeId: 'shared:src/panel.tsrx#panelState/state:panel',
+			graphNodeId: 'shared:src/panel.tsui#panelState/state:panel',
 			dependencies: [
 				{
 					graphNodeId: 'prop:props',

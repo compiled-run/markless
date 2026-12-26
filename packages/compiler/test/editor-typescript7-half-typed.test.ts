@@ -26,7 +26,7 @@ afterAll(async () => {
 });
 
 function open(marked: string) {
-	const file = join(project, `probe-${++probe}.tsrx`);
+	const file = join(project, `probe-${++probe}.tsui`);
 	const { text, position } = cursorAt(marked);
 	server.show(file, text);
 	return { file, position };
@@ -82,9 +82,9 @@ describe('a bare <', () => {
 
 	test('is left to the strict entry as the author wrote it', () => {
 		const text = page('\t<p>5 < 6</p>');
-		expect(compileToVolarMappings(text, 'page.tsrx').code).toContain('< b/>');
-		expect(strictEditor.compileToVolarMappings(text, 'page.tsrx').code).not.toContain('< b/>');
-		expect(() => strictEditor.compileToVolarMappings(page('\t<p>ok</p>\n\t<'), 'page.tsrx')).toThrow(
+		expect(compileToVolarMappings(text, 'page.tsui').code).toContain('< b/>');
+		expect(strictEditor.compileToVolarMappings(text, 'page.tsui').code).not.toContain('< b/>');
+		expect(() => strictEditor.compileToVolarMappings(page('\t<p>ok</p>\n\t<'), 'page.tsui')).toThrow(
 			'Expected a JSX element name',
 		);
 	});

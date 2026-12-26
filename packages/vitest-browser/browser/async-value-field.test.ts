@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import Evaluated from './fixtures/async-value-field-evaluated.tsrx';
-import Ledger from './fixtures/async-value-field-ledger.tsrx';
+import Evaluated from './fixtures/async-value-field-evaluated.tsui';
+import Ledger from './fixtures/async-value-field-ledger.tsui';
 
 afterEach(() => cleanup());
 

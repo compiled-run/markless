@@ -2,7 +2,7 @@ import { afterEach, expect, test, vi } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
 import { answer, requested, resetCalls } from '../async-recipes/gate.ts';
 import { fakeClock, listOf, press, timeoutsOf, until } from '../async-recipes/support.ts';
-import RetryLater from './retry-later.tsrx';
+import RetryLater from './retry-later.tsui';
 
 afterEach(async () => {
 	vi.useRealTimers();

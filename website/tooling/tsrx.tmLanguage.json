@@ -5,8 +5,8 @@
 		"Once accepted there, we are happy to receive an update request."
 	],
 	"version": "https://github.com/microsoft/TypeScript-TmLanguage/commit/48f608692aa6d6ad7bd65b478187906c798234a8",
-	"name": "TSRX",
-	"scopeName": "source.tsrx",
+	"name": "TSUI",
+	"scopeName": "source.tsui",
 	"patterns": [
 		{
 			"include": "#directives"
@@ -260,14 +260,14 @@
 					"include": "#tsrx-template-try-directive"
 				},
 				{
-					"name": "keyword.control.directive.tsrx",
+					"name": "keyword.control.directive.tsui",
 					"match": "(@)(if|for|switch|try)(?![_$[:alnum:]])",
 					"captures": {
 						"0": {
-							"name": "keyword.control.directive.tsrx"
+							"name": "keyword.control.directive.tsui"
 						},
 						"1": {
-							"name": "keyword.control.directive.tsrx"
+							"name": "keyword.control.directive.tsui"
 						}
 					}
 				}
@@ -284,21 +284,21 @@
 			]
 		},
 		"tsrx-template-block-directive": {
-			"name": "meta.directive.block.tsrx",
-			"contentName": "source.js.embedded.tsrx-isolated",
+			"name": "meta.directive.block.tsui",
+			"contentName": "source.js.embedded.tsui-isolated",
 			"begin": "(@)(\\{)",
 			"beginCaptures": {
 				"1": {
-					"name": "keyword.control.directive.tsrx punctuation.definition.block.tsrx punctuation.definition.block.js"
+					"name": "keyword.control.directive.tsui punctuation.definition.block.tsui punctuation.definition.block.js"
 				},
 				"2": {
-					"name": "keyword.control.directive.tsrx punctuation.definition.block.tsrx punctuation.definition.block.js"
+					"name": "keyword.control.directive.tsui punctuation.definition.block.tsui punctuation.definition.block.js"
 				}
 			},
 			"end": "(\\})",
 			"endCaptures": {
 				"1": {
-					"name": "keyword.control.directive.tsrx punctuation.definition.block.tsrx punctuation.definition.block.js"
+					"name": "keyword.control.directive.tsui punctuation.definition.block.tsui punctuation.definition.block.js"
 				}
 			},
 			"patterns": [
@@ -308,17 +308,17 @@
 			]
 		},
 		"tsrx-template-inline-conditional-directive": {
-			"name": "meta.directive.if.tsrx",
+			"name": "meta.directive.if.tsui",
 			"begin": "(@)(if)(?![_$[:alnum:]])(?=\\s*(\\(([^\\(\\)]|(\\(([^\\(\\)]|\\([^\\(\\)]*\\))*\\)))*\\))(?!\\s*\\{))",
 			"beginCaptures": {
 				"0": {
-					"name": "keyword.control.directive.tsrx"
+					"name": "keyword.control.directive.tsui"
 				},
 				"1": {
-					"name": "keyword.control.directive.tsrx"
+					"name": "keyword.control.directive.tsui"
 				},
 				"2": {
-					"name": "keyword.control.directive.tsrx"
+					"name": "keyword.control.directive.tsui"
 				}
 			},
 			"end": "(?=$|(?=\\s+@?else\\b)|(?=\\}))",
@@ -335,14 +335,14 @@
 			]
 		},
 		"tsrx-template-switch-case-block": {
-			"name": "meta.directive.switch.case.tsrx",
+			"name": "meta.directive.switch.case.tsui",
 			"begin": "(@)(case|default)(?![_$[:alnum:]])(?=[^\\n{}]*:\\s*\\{)",
 			"beginCaptures": {
 				"1": {
-					"name": "keyword.control.directive.tsrx"
+					"name": "keyword.control.directive.tsui"
 				},
 				"2": {
-					"name": "keyword.control.directive.tsrx"
+					"name": "keyword.control.directive.tsui"
 				}
 			},
 			"end": "(?<=\\})",
@@ -363,18 +363,18 @@
 			]
 		},
 		"tsrx-template-switch-case-body": {
-			"name": "meta.directive.block.tsrx",
-			"contentName": "source.js.embedded.tsrx-isolated",
+			"name": "meta.directive.block.tsui",
+			"contentName": "source.js.embedded.tsui-isolated",
 			"begin": "\\{",
 			"beginCaptures": {
 				"0": {
-					"name": "punctuation.definition.block.tsrx punctuation.definition.block.js"
+					"name": "punctuation.definition.block.tsui punctuation.definition.block.js"
 				}
 			},
 			"end": "\\}",
 			"endCaptures": {
 				"0": {
-					"name": "punctuation.definition.block.tsrx punctuation.definition.block.js"
+					"name": "punctuation.definition.block.tsui punctuation.definition.block.js"
 				}
 			},
 			"patterns": [
@@ -384,17 +384,17 @@
 			]
 		},
 		"tsrx-template-conditional-directive": {
-			"name": "meta.directive.if.tsrx",
+			"name": "meta.directive.if.tsui",
 			"begin": "(@)(if)(?![_$[:alnum:]])",
 			"beginCaptures": {
 				"0": {
-					"name": "keyword.control.directive.tsrx"
+					"name": "keyword.control.directive.tsui"
 				},
 				"1": {
-					"name": "keyword.control.directive.tsrx"
+					"name": "keyword.control.directive.tsui"
 				},
 				"2": {
-					"name": "keyword.control.directive.tsrx"
+					"name": "keyword.control.directive.tsui"
 				}
 			},
 			"end": "(?<=\\})(?!\\s*@?else(?![_$[:alnum:]])(?=\\s*(?:\\(|\\{|[^\\n{}]+\\{)))",
@@ -414,17 +414,17 @@
 			]
 		},
 		"tsrx-template-loop-directive": {
-			"name": "meta.directive.for.tsrx",
+			"name": "meta.directive.for.tsui",
 			"begin": "(@)(for)(?![_$[:alnum:]])",
 			"beginCaptures": {
 				"0": {
-					"name": "keyword.control.directive.tsrx"
+					"name": "keyword.control.directive.tsui"
 				},
 				"1": {
-					"name": "keyword.control.directive.tsrx"
+					"name": "keyword.control.directive.tsui"
 				},
 				"2": {
-					"name": "keyword.control.directive.tsrx"
+					"name": "keyword.control.directive.tsui"
 				}
 			},
 			"end": "(?<=\\})(?!\\s*@empty(?![_$[:alnum:]])(?=\\s*(?:\\{|[^\\n{}]+\\{)))",
@@ -444,17 +444,17 @@
 			]
 		},
 		"tsrx-template-switch-directive": {
-			"name": "meta.directive.switch.tsrx",
+			"name": "meta.directive.switch.tsui",
 			"begin": "(@)(switch)(?![_$[:alnum:]])",
 			"beginCaptures": {
 				"0": {
-					"name": "keyword.control.directive.tsrx"
+					"name": "keyword.control.directive.tsui"
 				},
 				"1": {
-					"name": "keyword.control.directive.tsrx"
+					"name": "keyword.control.directive.tsui"
 				},
 				"2": {
-					"name": "keyword.control.directive.tsrx"
+					"name": "keyword.control.directive.tsui"
 				}
 			},
 			"end": "(?<=\\})",
@@ -471,17 +471,17 @@
 			]
 		},
 		"tsrx-template-switch-directive-block": {
-			"name": "meta.directive.block.tsrx",
+			"name": "meta.directive.block.tsui",
 			"begin": "\\{",
 			"beginCaptures": {
 				"0": {
-					"name": "punctuation.definition.block.tsrx punctuation.definition.block.js"
+					"name": "punctuation.definition.block.tsui punctuation.definition.block.js"
 				}
 			},
 			"end": "\\}",
 			"endCaptures": {
 				"0": {
-					"name": "punctuation.definition.block.tsrx punctuation.definition.block.js"
+					"name": "punctuation.definition.block.tsui punctuation.definition.block.js"
 				}
 			},
 			"patterns": [
@@ -494,17 +494,17 @@
 			]
 		},
 		"tsrx-template-try-directive": {
-			"name": "meta.directive.try.tsrx",
+			"name": "meta.directive.try.tsui",
 			"begin": "(@)(try)(?![_$[:alnum:]])",
 			"beginCaptures": {
 				"0": {
-					"name": "keyword.control.directive.tsrx"
+					"name": "keyword.control.directive.tsui"
 				},
 				"1": {
-					"name": "keyword.control.directive.tsrx"
+					"name": "keyword.control.directive.tsui"
 				},
 				"2": {
-					"name": "keyword.control.directive.tsrx"
+					"name": "keyword.control.directive.tsui"
 				}
 			},
 			"end": "(?<=\\})(?!\\s*@(pending|catch)(?![_$[:alnum:]])(?=\\s*(?:\\(|\\{|[^\\n{}]+\\{)))",
@@ -521,20 +521,20 @@
 			]
 		},
 		"tsrx-template-branch-directive": {
-			"name": "meta.directive.branch.tsrx",
+			"name": "meta.directive.branch.tsui",
 			"begin": "(?:(@)(else|empty|pending|catch)|(else|catch))(?![_$[:alnum:]])(?:\\s+(if))?(?=\\s*(?:\\(|\\{|[^\\n{}]+\\{))",
 			"beginCaptures": {
 				"1": {
-					"name": "keyword.control.directive.tsrx"
+					"name": "keyword.control.directive.tsui"
 				},
 				"2": {
-					"name": "keyword.control.directive.tsrx"
+					"name": "keyword.control.directive.tsui"
 				},
 				"3": {
-					"name": "keyword.control.directive.tsrx"
+					"name": "keyword.control.directive.tsui"
 				},
 				"4": {
-					"name": "keyword.control.directive.tsrx"
+					"name": "keyword.control.directive.tsui"
 				}
 			},
 			"end": "(?<=\\})",
@@ -554,11 +554,11 @@
 			]
 		},
 		"tsrx-template-branch-if-directive": {
-			"name": "meta.directive.if.tsrx",
+			"name": "meta.directive.if.tsui",
 			"begin": "(if)(?![_$[:alnum:]])",
 			"beginCaptures": {
 				"1": {
-					"name": "keyword.control.directive.tsrx"
+					"name": "keyword.control.directive.tsui"
 				}
 			},
 			"end": "(?<=\\})",
@@ -575,7 +575,7 @@
 			]
 		},
 		"tsrx-template-directive-header": {
-			"name": "meta.directive.header.tsrx",
+			"name": "meta.directive.header.tsui",
 			"begin": "\\(",
 			"beginCaptures": {
 				"0": {
@@ -609,18 +609,18 @@
 			]
 		},
 		"tsrx-template-directive-block": {
-			"name": "meta.directive.block.tsrx",
-			"contentName": "source.js.embedded.tsrx-isolated",
+			"name": "meta.directive.block.tsui",
+			"contentName": "source.js.embedded.tsui-isolated",
 			"begin": "\\{",
 			"beginCaptures": {
 				"0": {
-					"name": "punctuation.definition.block.tsrx punctuation.definition.block.js"
+					"name": "punctuation.definition.block.tsui punctuation.definition.block.js"
 				}
 			},
 			"end": "\\}",
 			"endCaptures": {
 				"0": {
-					"name": "punctuation.definition.block.tsrx punctuation.definition.block.js"
+					"name": "punctuation.definition.block.tsui punctuation.definition.block.js"
 				}
 			},
 			"patterns": [
@@ -6766,7 +6766,7 @@
 					"name": "punctuation.definition.tag.begin.js"
 				},
 				"4": {
-					"name": "meta.embedded.expression.js source.js.embedded.tsrx support.class.component.js"
+					"name": "meta.embedded.expression.js source.js.embedded.tsui support.class.component.js"
 				},
 				"5": {
 					"name": "punctuation.definition.tag.end.js"
@@ -6781,7 +6781,7 @@
 					"name": "punctuation.definition.tag.begin.js"
 				},
 				"9": {
-					"name": "meta.embedded.expression.js source.js.embedded.tsrx",
+					"name": "meta.embedded.expression.js source.js.embedded.tsui",
 					"patterns": [
 						{
 							"include": "#expression"
@@ -6816,7 +6816,7 @@
 									"name": "punctuation.definition.tag.end.js"
 								}
 							},
-							"contentName": "meta.embedded.expression.js source.js.embedded.tsrx",
+							"contentName": "meta.embedded.expression.js source.js.embedded.tsui",
 							"patterns": [
 								{
 									"match": "\\G\\s*([[:upper:]][_$[:alnum:]]*(?:\\.[_$[:alpha:]][_$[:alnum:]]*)*)\\s*(?=\\})",
@@ -6977,7 +6977,7 @@
 			]
 		},
 		"jsx-evaluated-code": {
-			"contentName": "meta.embedded.expression.js source.js.embedded.tsrx",
+			"contentName": "meta.embedded.expression.js source.js.embedded.tsui",
 			"begin": "\\{",
 			"end": "\\}",
 			"beginCaptures": {

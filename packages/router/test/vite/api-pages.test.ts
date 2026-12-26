@@ -189,7 +189,7 @@ test('the build stops when a page and an endpoint answer one address', async () 
 		'api/index.ts': 'export default function index() {\n\treturn Response.json({});\n}\n',
 	});
 	await expect(buildFixture({ root })).rejects.toThrow(
-		'Route conflict: /api is answered by both a page and an endpoint:\n- pages/api/index.tsrx\n- api/index.ts',
+		'Route conflict: /api is answered by both a page and an endpoint:\n- pages/api/index.tsui\n- api/index.ts',
 	);
 });
 

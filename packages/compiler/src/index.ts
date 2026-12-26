@@ -121,6 +121,7 @@ export {
 } from './passes/render-data/manifest.ts';
 export {
 	createRuntimeDemandMap,
+	REFRESH_MARKS,
 	RUNTIME_CAPABILITY_MODULE_IDS,
 } from './passes/runtime-demand-map.ts';
 export { createTriggerGroups } from './passes/trigger-groups.ts';

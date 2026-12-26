@@ -1,4 +1,4 @@
-import type { JSXForExpression } from '@tsrx/yuku';
+import type { JSXForExpression } from '@markless/yuku';
 import type { JSXElement, Node } from 'yuku';
 import {
 	childNodes,

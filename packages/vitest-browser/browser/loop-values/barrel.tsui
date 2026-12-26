@@ -1,0 +1,6 @@
+export { default as Card } from './card.tsui';
+export { Badge } from './card.tsui';
+
+export function Own() @{
+	<em data-testid="own">own part</em>
+}

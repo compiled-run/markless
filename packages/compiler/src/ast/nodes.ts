@@ -1,4 +1,4 @@
-import type { JSXCodeBlock } from '@tsrx/yuku';
+import type { JSXCodeBlock } from '@markless/yuku';
 import {
 	walk,
 	type ArrowFunctionExpression,

@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import FixedJob from './fixed-job.tsrx';
-import JobRows from './job-rows.tsrx';
-import OneJob from './one-job.tsrx';
-import SameFile from './same-file.tsrx';
+import FixedJob from './fixed-job.tsui';
+import JobRows from './job-rows.tsui';
+import OneJob from './one-job.tsui';
+import SameFile from './same-file.tsui';
 
 // A child's markup expression that reads a field of an object prop through a call, a template
 // literal or an object literal follows the caller's value, as a plain `{job.title}` does.

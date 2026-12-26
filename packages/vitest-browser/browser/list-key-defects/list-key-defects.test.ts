@@ -1,10 +1,10 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import ArmOwned from './lkd-arm-owned.tsrx';
-import CallbackProp from './lkd-callback-prop.tsrx';
-import IndexKeyed from './lkd-index-key.tsrx';
-import ProjectedCallback from './lkd-projected-callback.tsrx';
-import Resurrect from './lkd-resurrect.tsrx';
+import ArmOwned from './lkd-arm-owned.tsui';
+import CallbackProp from './lkd-callback-prop.tsui';
+import IndexKeyed from './lkd-index-key.tsui';
+import ProjectedCallback from './lkd-projected-callback.tsui';
+import Resurrect from './lkd-resurrect.tsui';
 
 afterEach(cleanup);
 
