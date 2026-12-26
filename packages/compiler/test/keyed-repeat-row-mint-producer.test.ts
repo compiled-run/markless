@@ -15,6 +15,10 @@ function Cell({ label }) @{
 	<span>{label}</span>
 }
 
+function Frame({ children }) @{
+	<div>{children}</div>
+}
+
 // A bare call: the read collector cannot see inside it, so it mints no computed
 // and the value exists only where rendering produced it.
 function shout(value: string) { return String(value).toUpperCase(); }
@@ -89,6 +93,57 @@ test('a row calling a method on that cell mints from the expression and stays si
 	]);
 });
 
+test('an @if passed as children mints when the row item decides it, and warns when page state does', async () => {
+	const pass = (test: string, shown: string) =>
+		compilePage(
+			`<ul>@for (const row of rows; key row.id) { <li><Frame>@if (${test}) { <em>${shown}</em> }</Frame></li> }</ul>`,
+		);
+	const byItem = await pass('row.on', '{row.label}');
+	expect(rowMintWarnings(byItem)).toEqual([]);
+	expect(rowRecord(byItem)?.rowComponent).toBeDefined();
+	for (const byPage of [await pass(`chosen === 'a'`, 'on'), await pass('row.on', '{chosen}')]) {
+		expect(rowMintWarnings(byPage)).toEqual([['warning', expect.stringContaining('<Frame>')]]);
+		expect(rowRecord(byPage)?.rowComponent).toBeUndefined();
+	}
+});
+
+test('the warning for such an @if says first which rows keep the old content, and names only fixes that work there', async () => {
+	const warn = async (row: string) => {
+		const compiled = await compilePage(`<ul>@for (const row of rows; key row.id) { ${row} }</ul>`);
+		const found = compiled.publicRenderPlan.diagnostics.filter(
+			(entry) => entry.code === KEYED_REPEAT_ROW_MINT_UNSUPPORTED_CODE,
+		);
+		expect(found).toHaveLength(1);
+		return { message: found[0]!.message, fix: found[0]!.suggestions![0]!.message };
+	};
+	const own = 'Move the @if into a component of its own';
+	const around = 'Or put the @if around <Frame>';
+
+	const byPage = await warn(`<li><Frame>@if (chosen === 'a') { <em>on</em> } @else { <b>off</b> }</Frame></li>`);
+	expect(byPage.message).toMatch(
+		/^When `chosen === 'a'` changes, only the last row of this @for over row changes, and the other rows keep showing the old content of the @if \(chosen === 'a'\) inside <Frame>\. /,
+	);
+	expect(byPage.message).toContain('silently ignore every new one');
+	expect(byPage.fix).toContain(own);
+	expect(byPage.fix).toContain(around);
+
+	const byBoth = await warn(`<li><Frame>@if (row.id === chosen) { <em>on</em> } @else { <b>off</b> }</Frame></li>`);
+	expect(byBoth.message).toMatch(/^When `row\.id === chosen` or a value it shows changes, every row of this @for over row keeps showing the old content /);
+	expect(byBoth.fix).toContain(around);
+
+	for (const [row, start] of [
+		[`<li><Frame>@if (row.on) { <em>{chosen}</em> } @else { <b>off</b> }</Frame></li>`, 'When `row.on`'],
+		[`<li><Frame>@if (row.on) { <button onClick={() => chosen = row.id}>on</button> } @else { <b>off</b> }</Frame></li>`, 'When `row.on`'],
+		[`<Frame>@if (chosen === 'a') { <em>on</em> } @else { <b>off</b> }</Frame>`, "When `chosen === 'a'` changes, only the last row"],
+		[`<li><Frame><q>@if (chosen === 'a') { <em>on</em> } @else { <b>off</b> }</q></Frame><Cell label={row.label} /></li>`, "When `chosen === 'a'` changes, only the last row"],
+	] as const) {
+		const warned = await warn(row);
+		expect(warned.message.startsWith(start)).toBe(true);
+		expect(warned.fix).toContain(own);
+		expect(warned.fix).not.toContain(around);
+	}
+});
+
 // A test over page state flips per row from the row template, so the row can grow too.
 test('a row holding an @if over page state mints and stays silent', async () => {
 	const compiled = await compilePage(
@@ -159,7 +214,7 @@ test('a wrapper whose value the owner reads from page state builds around its co
 
 // A wrapper holding a construct is refused by the same clause for the same
 // reason: its anchors were counted once, for the rows the page served.
-test('a wrapper holding an item-only branch beside a component renders its whole row chunk', async () => {
+test('a wrapper holding an item-only branch beside a component renders its whole row chunk, and draws that arm by itself', async () => {
 	const compiled = await compilePage(
 		`<ul>@for (const row of rows; key row.id) { <li>@if (row.on) { <em>on</em> }<Cell label={row.label} /></li> }</ul>`,
 	);
@@ -169,7 +224,12 @@ test('a wrapper holding an item-only branch beside a component renders its whole
 		componentName: 'App',
 		rowChunkId: 'repeat:repeat:0:row',
 	});
-	expect(rowRecord(compiled)?.rowTemplate).toBeUndefined();
+	expect(rowRecord(compiled)?.rowTemplate?.branchSlots).toEqual([
+		expect.objectContaining({
+			arms: [{ html: '<em>on</em>' }, { html: '' }],
+			drawnArms: [expect.any(String), expect.any(String)],
+		}),
+	]);
 });
 
 test('a wrapper holding a page-state branch beside a component flips that branch in its rendered row', async () => {

@@ -27,6 +27,7 @@ each('a city picked from the old list during the wait: once the new cities land 
 	await expect.poll(() => busy(container, '[data-city]'), poll).toBe(true);
 	await settle();
 	pick(container, '[data-city]', 'Kisumu');
+	await expect.poll(() => text(container, '[data-selection]'), poll).toContain('Kisumu');
 	await settle();
 	expect(text(container, '[data-selection]'), 'the country stays matched to the cities shown').toBe('Selection: Kisumu, Kenya');
 	const before = asked.length;

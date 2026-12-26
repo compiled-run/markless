@@ -49,42 +49,87 @@ const QUIET_CHECKS_COMPILING = 40;
 // Few enough ids to ask the resolver whether each is external, which the module graph does not say.
 const EXTERNAL_CHECK_LIMIT = 8;
 
+const deferred = <T>() => {
+	let resolve!: (value: T) => void;
+	let reject!: (error: unknown) => void;
+	const promise = new Promise<T>((yes, no) => ((resolve = yes), (reject = no)));
+	// A build that already failed leaves nobody waiting.
+	promise.catch(() => {});
+	return { promise, resolve, reject };
+};
+
 /**
- * Holds the runtime modules that read a part's constant until every other module of the graph is parsed, then decides
- * the parts once. A guess it had to make early is safe: the build compares it with the finished graph's facts.
+ * Holds the modules whose code depends on the whole graph until every other module of it is parsed. The components some
+ * caller decides go first, and may add modules; then the runtime modules that read a part's constant, once. A guess it
+ * had to make early is safe: the build compares it with the finished graph's facts.
  * Nothing may leave a held module waiting, so a decision that fails is told to `failed` and ships no part.
  */
-export function createRuntimePartsGate(
+export function createClientGraphGate(
 	decide: () => RuntimeParts,
+	/** Compiles again the delayed modules a caller decides otherwise; `busy` when compiles were still running. */
+	relink: (busy: boolean) => Promise<void>,
 	failed: (error: unknown) => void,
 ) {
 	const parsed = new Set<string>();
 	const pending = new Set<string>();
 	const held = new Set<string>();
+	const delayed = new Set<string>();
+	const published = new Map<string, ReturnType<typeof deferred<void>>>();
 	const askedExternal = new Set<string>();
+	let round = deferred<void>();
+	let relinking = false;
+	let closed = false;
 	let entriesKnown: Promise<void> | undefined;
 	let entriesPending = true;
 	let decided: RuntimeParts | undefined;
 	let news = 0;
 	let compiling = 0;
 	let watch: ReturnType<typeof setInterval> | undefined;
-	let open!: (parts: RuntimeParts) => void;
-	const parts = new Promise<RuntimeParts>((resolve) => (open = resolve));
+	const parts = deferred<RuntimeParts>();
 
 	const settle = () => {
 		if (decided) return;
-		clearInterval(watch);
 		try {
 			decided = decide();
 		} catch (error) {
 			decided = NO_RUNTIME_PARTS;
 			failed(error);
 		} finally {
-			open(decided ?? NO_RUNTIME_PARTS);
+			parts.resolve(decided ?? NO_RUNTIME_PARTS);
 		}
 	};
+	/** Names a module the graph will parse. */
 	const expect = (id: string) => {
-		if (!parsed.has(id) && !held.has(id)) pending.add(id);
+		if (!parsed.has(id) && !held.has(id) && !delayed.has(id)) pending.add(id);
+	};
+	const waiting = () => delayed.size > 0 || (held.size > 0 && !decided);
+	const publication = (id: string) => {
+		const known = published.get(id) ?? deferred<void>();
+		published.set(id, known);
+		return known;
+	};
+	const release = async (resolve: Resolve) => {
+		relinking = true;
+		const ids = [...delayed];
+		const released = round;
+		round = deferred();
+		try {
+			await relink(compiling > 0);
+			released.resolve();
+		} catch (error) {
+			released.reject(error);
+		}
+		for (const id of ids) {
+			delayed.delete(id);
+			expect(id);
+		}
+		relinking = false;
+		news++;
+		check(resolve);
+	};
+	const proceed = (resolve: Resolve) => {
+		if (delayed.size > 0) void release(resolve);
+		else settle();
 	};
 	const dropExternals = (resolve: Resolve) => {
 		for (const id of pending) {
@@ -99,18 +144,28 @@ export function createRuntimePartsGate(
 		}
 	};
 	// Counted in ticks, not by the clock: a thread kept busy for seconds spends one tick, not all of them.
-	const watchForQuiet = () => {
+	const watchForQuiet = (resolve: Resolve) => {
+		if (closed) return;
 		let seen = news;
 		let quiet = 0;
 		watch ??= setInterval(() => {
+			if (!waiting()) {
+				clearInterval(watch);
+				watch = undefined;
+				return;
+			}
+			if (relinking) return;
 			quiet = news === seen ? quiet + 1 : 0;
 			seen = news;
-			if (quiet >= (compiling > 0 ? QUIET_CHECKS_COMPILING : QUIET_CHECKS)) settle();
+			if (quiet >= (compiling > 0 ? QUIET_CHECKS_COMPILING : QUIET_CHECKS)) {
+				quiet = 0;
+				proceed(resolve);
+			}
 		}, QUIET_CHECK_MS);
 	};
 	const check = (resolve: Resolve) => {
-		if (decided || held.size === 0 || entriesPending) return;
-		if (pending.size === 0) return settle();
+		if (closed || entriesPending || relinking || !waiting()) return;
+		if (pending.size === 0) return proceed(resolve);
 		if (pending.size <= EXTERNAL_CHECK_LIMIT) dropExternals(resolve);
 	};
 
@@ -118,6 +173,13 @@ export function createRuntimePartsGate(
 		expect,
 		decided: () => decided,
 		settle,
+		/** Lets everything go once the build is over, a failed one included. */
+		close() {
+			closed = true;
+			clearInterval(watch);
+			settle();
+			round.resolve();
+		},
 		/** Entries are named before they are resolved, so nothing is settled until each has its module id. */
 		enter(entries: readonly string[], resolve: Resolve) {
 			entriesKnown ??= Promise.all(entries.map((entry) => resolve(entry).catch(() => null))).then(
@@ -148,11 +210,29 @@ export function createRuntimePartsGate(
 		async hold(id: string, resolve: Resolve): Promise<RuntimeParts> {
 			held.add(id);
 			pending.delete(id);
-			if (!decided) watchForQuiet();
+			watchForQuiet(resolve);
 			check(resolve);
-			return await parts;
+			return await parts.promise;
 		},
+		/** Waits, with the module's code not yet handed to the graph, until its callers are compiled. */
+		async delay(id: string, resolve: Resolve, options: { readonly compiled: boolean }): Promise<void> {
+			const released = round;
+			delayed.add(id);
+			pending.delete(id);
+			publication(id).resolve();
+			if (options.compiled) compiling--;
+			news++;
+			watchForQuiet(resolve);
+			check(resolve);
+			try {
+				await released.promise;
+			} finally {
+				if (options.compiled) compiling++;
+			}
+		},
+		/** Settles once a delayed module's first compile is registered, although the graph has no code of it yet. */
+		published: (id: string) => publication(id).promise,
 	};
 }
 
-export type RuntimePartsGate = ReturnType<typeof createRuntimePartsGate>;
+export type ClientGraphGate = ReturnType<typeof createClientGraphGate>;

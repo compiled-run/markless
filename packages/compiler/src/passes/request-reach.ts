@@ -1,5 +1,4 @@
 import type { SemanticGraphBinding } from '../artifacts.ts';
-import type { AnalyzedModule } from '../js-ast.ts';
 import { callReachOfModule } from './semantic-graph/call-reach-module.ts';
 import type {
 	CallReachHostRead,
@@ -27,7 +26,7 @@ export function requestReach(input: {
 		input.graphBindings.filter(({ kind }) => kind === 'state' || kind === 'computed').map(({ name }) => name),
 	);
 	return (functionStart) => {
-		facts ??= callReachOfModule(moduleSemantics(input.source, input.filename) as unknown as AnalyzedModule);
+		facts ??= callReachOfModule(moduleSemantics(input.source, input.filename));
 		const start = facts.units.findIndex((unit) => unit.kind === 'function' && unit.offset === functionStart);
 		return start < 0 || sends(facts, start, graphNames);
 	};

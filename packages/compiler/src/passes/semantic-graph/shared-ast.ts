@@ -1,16 +1,18 @@
+import type { Expression, Node } from 'yuku';
+import { is } from 'yuku/utils';
 import {
 	analyzeModule,
-	parseJavaScriptModule,
 	parseModule,
 	parserLanguageFor,
 	type AnalyzedModule,
+	type Program,
 } from '../../js-ast.ts';
 
 /** Scopes, bindings and references for one TSRX module, as the analyzer reports them. */
 export type ModuleSemantics = AnalyzedModule;
-import type { AnyNode } from '../../ast/nodes.ts';
+import type { FunctionNode } from '../../ast/nodes.ts';
 
-type OwnedAst = { readonly source: string; readonly filename: string; readonly ast: AnyNode };
+type OwnedAst = { readonly source: string; readonly filename: string; readonly ast: Program };
 
 const ownedAsts = new WeakMap<object, OwnedAst>();
 
@@ -23,43 +25,11 @@ const ownedAsts = new WeakMap<object, OwnedAst>();
  * Every reader shares one tree. A caller that writes to the nodes it gets back
  * must keep its own `parseModule` call instead of using this.
  */
-export function ownedModuleAst(owner: object, source: string, filename: string): AnyNode {
+export function ownedProgram(owner: object, source: string, filename: string): Program {
 	const owned = ownedAsts.get(owner);
 	if (owned && owned.source === source && owned.filename === filename) return owned.ast;
-	const ast = parseModule(source, filename) as unknown as AnyNode;
+	const ast = parseModule(source, filename);
 	ownedAsts.set(owner, { source, filename, ast });
-	return ast;
-}
-
-const ownedOptionalAsts = new WeakMap<object, OptionalOwnedAst>();
-
-type OptionalOwnedAst = {
-	readonly source: string;
-	readonly filename: string;
-	readonly ast: AnyNode | null;
-};
-
-/**
- * `ownedModuleAst` for a source the parser may reject. The refusal is remembered
- * as `null`, so a second reader of the same owner does not pay for the failed
- * parse again, and it carries no error — a caller that needs the parse
- * diagnostic must call `parseModule` itself.
- */
-export function ownedModuleAstOrNull(
-	owner: object,
-	source: string,
-	filename: string,
-): AnyNode | null {
-	const owned = ownedOptionalAsts.get(owner);
-	if (owned && owned.source === source && owned.filename === filename) return owned.ast;
-	let ast: AnyNode | null;
-	try {
-		// Printed modules are one-shot sources: parse uncached so they never fill the memo.
-		ast = parseJavaScriptModule(source, filename) as unknown as AnyNode;
-	} catch {
-		ast = null;
-	}
-	ownedOptionalAsts.set(owner, { source, filename, ast });
 	return ast;
 }
 
@@ -108,4 +78,87 @@ export function moduleSemantics(source: string, filename: string): ModuleSemanti
 	return moduleSemanticsMemo(filename, source, () =>
 		analyzeModule(source, parserLanguageFor(filename)),
 	);
+}
+
+export type ModuleBinding = ModuleSemantics['bindings'][number];
+
+const symbolsByDeclaration = new WeakMap<ModuleSemantics, ReadonlyMap<number, number>>();
+
+/** The binding one of whose declarations is the name at `offset`. */
+export function declaredSymbolAt(semantic: ModuleSemantics, offset: number): number | null {
+	let byOffset = symbolsByDeclaration.get(semantic);
+	if (!byOffset) {
+		const index = new Map<number, number>();
+		for (const binding of semantic.bindings)
+			for (const { start } of binding.declarations)
+				if (!index.has(start)) index.set(start, binding.id);
+		symbolsByDeclaration.set(semantic, (byOffset = index));
+	}
+	return byOffset.get(offset) ?? null;
+}
+
+/** The binding whose first declaration is the name at `start`. */
+export function bindingDeclaredAt(
+	semantic: ModuleSemantics,
+	start: number,
+): ModuleBinding | undefined {
+	const symbolId = declaredSymbolAt(semantic, start);
+	const binding = symbolId === null ? undefined : semantic.bindings[symbolId];
+	return binding?.declarations[0]?.start === start ? binding : undefined;
+}
+
+/** The initializer of the `const` a binding is; null for any other binding and for a destructured one. */
+export function constInitializer(
+	binding: ModuleBinding,
+	semantic: ModuleSemantics,
+): Expression | null {
+	for (const name of binding.declarations) {
+		const declarator = semantic.parentOf(name);
+		if (declarator?.type !== 'VariableDeclarator' || declarator.id !== name) continue;
+		const declaration = semantic.parentOf(declarator);
+		if (declaration?.type === 'VariableDeclaration' && declaration.kind === 'const')
+			return declarator.init;
+	}
+	return null;
+}
+
+/** The function or initializer written at a declared name; null for a parameter and for a destructured name. */
+export function declaredValue(
+	name: Node,
+	semantic: ModuleSemantics,
+): FunctionNode | Expression | null {
+	const parent = semantic.parentOf(name);
+	if (parent?.type === 'FunctionDeclaration' && parent.id === name) return parent;
+	return parent?.type === 'VariableDeclarator' && parent.id === name ? parent.init : null;
+}
+
+/** The function or initializer a name stands for that is declared once and never written again. */
+export function soleDefinition(
+	{ declarations, references }: ModuleBinding,
+	semantic: ModuleSemantics,
+): FunctionNode | Expression | null {
+	const [declared] = declarations;
+	return declared && declarations.length === 1 && !references.some(({ isWrite }) => isWrite)
+		? declaredValue(declared, semantic)
+		: null;
+}
+
+/** A node with the casts and parentheses around it, which leave it the same value, and what holds the result. */
+export function usedAs(
+	semantic: ModuleSemantics,
+	node: Node,
+	throughChain = false,
+): { readonly value: Node; readonly parent: Node | null } {
+	let value = node;
+	let parent = semantic.parentOf(value);
+	while (
+		(is.Wrapper(parent) ||
+			parent?.type === 'TSInstantiationExpression' ||
+			(throughChain && parent?.type === 'ChainExpression')) &&
+		parent.expression === value
+	) {
+		value = parent;
+		parent = semantic.parentOf(value);
+	}
+	return { value, parent };
 }

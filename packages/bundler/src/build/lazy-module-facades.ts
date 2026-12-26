@@ -6,15 +6,14 @@ import {
 	chunkLocalExportSpecifiers,
 	mayContainDynamicImport,
 	parseChunkCode,
-	prefetchChunkParses,
 	readChunkDynamicImports,
 	readChunkLocalExportSpecifiers,
 	rememberChunkDynamicImports,
 	rememberChunkLocalExportSpecifiers,
 	spansAnyOffset,
-	textOffsets,
 } from './chunk-ast.ts';
 import { RolldownMagicString, type Plugin } from 'rolldown';
+import { isValidIdentifier } from 'yuku/utils';
 import { everyChunkArrived, watchRenderChunkFailures } from './render-barrier.ts';
 import { CHUNK_WORKER_MIN_CODE_LENGTH, runChunkTask } from './chunk-workers.ts';
 import {
@@ -171,14 +170,7 @@ export function lazyModuleFacadesPlugin(
 						pending.clear();
 					}
 				};
-				void Promise.all([
-					prefetchChunkParses(
-						Object.values(chunks).filter(
-							(item) => !item.moduleIds.length || mayContainDynamicImport(item.code),
-						),
-					),
-					prefetchFacadeChunkFacts(Object.values(chunks)),
-				]).then(
+				void prefetchFacadeChunkFacts(Object.values(chunks)).then(
 					() => {
 						collapse();
 						clearFacadeChunkFacts();
@@ -337,7 +329,7 @@ export function collapseLazyModuleFacades(
 	};
 	for (const chunk of chunks.values()) {
 		const expressions = mayContainDynamicImport(chunk.code)
-			? (chunkDynamicImports(chunk.fileName, chunk.code) ?? dynamicImportsFromTree(chunk))
+			? (chunkDynamicImports(chunk.fileName, chunk.code) ?? [])
 			: [];
 		imports.set(chunk.fileName, expressions);
 		const resolved = new Set<string>();
@@ -455,9 +447,7 @@ export function collapseLazyModuleFacades(
 		exports.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
 		let targetBindings = exportBindings.get(target.fileName);
 		if (!targetBindings) {
-			targetBindings =
-				chunkLocalExportSpecifiers(target.fileName, target.code) ??
-				exportSpecifiersFromTree(target);
+			targetBindings = chunkLocalExportSpecifiers(target.fileName, target.code) ?? new Map();
 			exportBindings.set(target.fileName, targetBindings);
 		}
 		if (
@@ -660,7 +650,8 @@ export function collapseLazyModuleFacades(
 				: []),
 			...(replacements.some(
 				({ source }) =>
-					source.startsWith(PACK_RESIDENT_LOAD) || (lookup && source.startsWith(PACK_LOAD)),
+					source.startsWith(PACK_RESIDENT_LOAD) ||
+					(lookup && source.startsWith(PACK_LOAD)),
 			)
 				? [PACK_RESIDENT_LOAD_SOURCE]
 				: []),
@@ -987,7 +978,9 @@ function createPackedNamespace(bindings: Record<string, unknown>): object {
 	Object.preventExtensions(target);
 	return new Proxy(target, {
 		get(target, key) {
-			return Object.hasOwn(bindings, key) ? Reflect.get(bindings, key) : Reflect.get(target, key);
+			return Object.hasOwn(bindings, key)
+				? Reflect.get(bindings, key)
+				: Reflect.get(target, key);
 		},
 		getOwnPropertyDescriptor(target, key) {
 			const descriptor = Reflect.getOwnPropertyDescriptor(target, key);
@@ -996,7 +989,8 @@ function createPackedNamespace(bindings: Record<string, unknown>): object {
 			return descriptor;
 		},
 		defineProperty(target, key, descriptor) {
-			if (!Object.hasOwn(bindings, key)) return Reflect.defineProperty(target, key, descriptor);
+			if (!Object.hasOwn(bindings, key))
+				return Reflect.defineProperty(target, key, descriptor);
 			return (
 				descriptor.configurable !== true &&
 				descriptor.enumerable !== false &&
@@ -1054,48 +1048,6 @@ const HASH_ALPHABET = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstu
 
 function compareText(a: string, b: string): number {
 	return a < b ? -1 : a > b ? 1 : 0;
-}
-
-function dynamicImportsFromTree(chunk: Chunk): ChunkDynamicImport[] {
-	const expressions: ChunkDynamicImport[] = [];
-	const program = parseChunkCode(chunk.fileName, chunk.code).program;
-	walk(program, textOffsets(chunk.code, 'import'), (node) => {
-		if (node.type !== 'ImportExpression') return;
-		const value = importSource(node);
-		expressions.push({
-			start: node.start!,
-			end: node.end!,
-			specifier: typeof value === 'string' ? value : undefined,
-			plain: !(node.options || (node.phase && node.phase !== 'evaluation')),
-		});
-	});
-	return expressions;
-}
-
-function exportSpecifiersFromTree(chunk: Chunk): Map<string, string> {
-	const bindings = new Map<string, string>();
-	for (const node of parseChunkCode(chunk.fileName, chunk.code).program.body) {
-		if (node.type !== 'ExportNamedDeclaration' || node.source) continue;
-		for (const specifier of node.specifiers) {
-			if (specifier.local.type !== 'Identifier') continue;
-			bindings.set(
-				specifier.exported.type === 'Identifier'
-					? specifier.exported.name
-					: specifier.exported.value,
-				specifier.local.name,
-			);
-		}
-	}
-	return bindings;
-}
-
-function importSource(node: Syntax): unknown {
-	const source = node.source as Syntax;
-	return source.type === 'Literal'
-		? source.value
-		: source.type === 'TemplateLiteral' && (source.expressions as unknown[]).length === 0
-			? ((source.quasis as Syntax[])[0]?.value as { cooked?: string })?.cooked
-			: undefined;
 }
 
 function resolve(importer: string, source: string): string {
@@ -1177,8 +1129,7 @@ function collectNamespaceLoads(
 		if (!exportsOf.has(chunk.fileName))
 			exportsOf.set(
 				chunk.fileName,
-				chunkLocalExportSpecifiers(chunk.fileName, chunk.code) ??
-					exportSpecifiersFromTree(chunk),
+				chunkLocalExportSpecifiers(chunk.fileName, chunk.code) ?? new Map(),
 			);
 		return exportsOf.get(chunk.fileName);
 	};
@@ -1378,7 +1329,7 @@ function namespaceObjectEdits(
 		byTarget.set(target, edit);
 		const namespace = namespacesOf(target).get(local)!;
 		for (const [, value] of namespace.entries)
-			if (/^[A-Za-z_$][\w$]*$/.test(value)) edit.added.add(value);
+			if (isValidIdentifier(value)) edit.added.add(value);
 		const init = initOf.get(key);
 		if (init) edit.added.add(init);
 		if (!NAMESPACE_NAME_EXACT.test(local)) continue;
@@ -1452,10 +1403,15 @@ function namespaceObjectEdits(
 							.length,
 				);
 		}
-		if (dropped.length && countIn(target, NAMESPACE_HELPER) === dropped.length + 1) {
+		if (dropped.length) {
 			const helper = [...target.code.matchAll(HELPER_IMPORT_STATEMENT)].at(-1);
-			if (helper) {
-				const kept = helper[1]!.split(', ').filter((name) => name !== NAMESPACE_HELPER);
+			const imported = helper?.[1]!.split(', ').find((name) => HELPER_SPECIFIER.test(name));
+			if (
+				helper &&
+				countIn(target, imported ? specifierExportName(imported) : NAMESPACE_HELPER) ===
+					dropped.length + 1
+			) {
+				const kept = helper[1]!.split(', ').filter((name) => name !== imported);
 				const open = helper.index + 'import { '.length;
 				if (kept.length < helper[1]!.split(', ').length)
 					helperImporters
@@ -1495,9 +1451,11 @@ function namespaceObjectEdits(
 	return edits;
 }
 
-const NAMESPACE_NAME = /(?<![\w$])(?:[A-Za-z_$][\w$]*_exports(?:\$\d+)?|__exportAll)(?![\w$])/g;
+const NAMESPACE_NAME =
+	/(?<![\w$])(?:[A-Za-z_$][\w$]*_exports(?:\$\d+)?|__exportAll(?:\$\d+)?)(?![\w$])/g;
 const NAMESPACE_NAME_EXACT = /^[A-Za-z_$][\w$]*_exports(?:\$\d+)?$/;
 const EXPORT_STATEMENT = /^export \{ ([^}]*) \};$/gm;
+const HELPER_SPECIFIER = /^__exportAll(?: as [\w$]+)?$/;
 const HELPER_IMPORT_STATEMENT = /^import \{ ([^}]*\b__exportAll\b[^}]*) \} from ("[^"\n]+");$/gm;
 
 // The names each static import or re-export in a chunk takes from each quoted source.

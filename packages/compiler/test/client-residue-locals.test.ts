@@ -42,6 +42,32 @@ test.each([
 	},
 );
 
+test.each(['export function Counter()', 'export const Counter = () =>'])(
+	'`%s` reads its state from the page, not from the initial value',
+	async (head) => {
+		const result = await compileTsrxModule({
+			filename: 'src/Counter.tsrx',
+			source: `import { state } from '@markless/core';
+${head} @{
+	const count = state(1);
+	const step = 3;
+	<div><button onClick={() => { count++; }}>Add</button>@if (count + step > 5) { <p>Many</p> }</div>
+}`,
+			symbols: [],
+		});
+		const definition = result.publicRenderModule.componentDefinitions.find(
+			({ name }) => name === 'Counter',
+		)!;
+		const reader = new Function(`return (${definition.residueReaderSource});`)();
+		const countId = result.semanticGraph.graphBindings.find(({ name }) => name === 'count')!.id;
+		const context = (count: number) => ({
+			read: (id: string) => (id === countId ? count : undefined),
+		});
+		expect(reader({ source: 'count + step > 5' }, context(1))).toBe(false);
+		expect(reader({ source: 'count + step > 5' }, context(4))).toBe(true);
+	},
+);
+
 test('client render evaluates local and nested repeat collections', async () => {
 	const result = await compileTsrxModule({
 		filename: '/groups.tsrx',

@@ -241,3 +241,18 @@ export function Main() @{
 		{ source: panel, sources: [main, panel] },
 	]);
 });
+
+test('a prop never changes only while every caller, up to one nobody renders, passes it a fixed value', () => {
+	const middle: ModulePropFlow = {
+		components: [{ name: 'Page', exportNames: ['default'] }],
+		decided: [],
+		edges: [{ ...withWord.edges[0]!, props: { word: { kind: 'forwarded', props: ['term'], source: 'term' } } }],
+	};
+	const never = (pages: Record<string, ModulePropFlow>) => registry(pages).neverChanges(caption, 'Caption', ['word']);
+	expect(never({ '/app/pages/a.tsrx': withWord })).toBe(true);
+	expect(never({ '/app/pages/a.tsrx': withWord, '/app/pages/b.tsrx': textOnly })).toBe(true);
+	expect(never({})).toBe(false);
+	expect(never({ '/app/pages/a.tsrx': middle })).toBe(false);
+	for (const kind of ['changing', 'unknown'] as const)
+		expect(never({ '/app/pages/a.tsrx': withWord, '/app/pages/b.tsrx': page({ word: { kind, source: 'w' } }) })).toBe(false);
+});

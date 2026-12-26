@@ -408,19 +408,9 @@ export function App() @{
 			],
 		}),
 	);
-	expect(rows).toEqual([
-		expect.objectContaining({
-			componentEdgePath: ['component-edge:0'],
-			captureSlots: [
-				expect.objectContaining({
-					route: expect.objectContaining({
-						kind: 'graph-reference',
-						graphNodeId: 'state:sidebarOpen',
-					}),
-				}),
-			],
-		}),
-	]);
+	// The write is handed its value, so no place needs code of its own.
+	expect(rows).toEqual([]);
+
 });
 
 test('a named component-local arrow classifies as a callback and captures its body', async () => {

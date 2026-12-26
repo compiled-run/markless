@@ -1,6 +1,7 @@
-import type { AnyNode } from '../../ast/nodes.ts';
+import type { Node } from 'yuku';
 import { sourceSpan } from '../../ast/source.ts';
 import type { CompilerDiagnostic } from '../../diagnostics.ts';
+import type { StaleChildrenBranch } from '../row-mint.ts';
 import { DEBUGGING_PLAYBOOK_HINT } from '../../debugging-playbook.ts';
 
 // The public render plan pass owns these diagnostic contract values. Tests and
@@ -14,7 +15,7 @@ export const PUBLIC_RENDER_UNSUPPORTED_CONSTRUCT_CODE =
 export function gatePlanDisagreementDiagnostic(input: {
 	readonly label: '@try' | '@if' | '@switch' | '@for';
 	readonly message: string;
-	readonly node: AnyNode;
+	readonly node: Node;
 	readonly filename: string;
 	readonly suggestion: string;
 }): CompilerDiagnostic {
@@ -39,7 +40,7 @@ export function gatePlanDisagreementDiagnostic(input: {
 export function unsupportedRenderConstructDiagnostic(input: {
 	readonly label: string;
 	readonly message: string;
-	readonly node: AnyNode;
+	readonly node: Node;
 	readonly filename: string;
 	readonly suggestion: string;
 	readonly severity?: 'warning' | 'error';
@@ -64,7 +65,7 @@ export function unsupportedRenderConstructDiagnostic(input: {
 // still server-renders, but it cannot update in the browser after settle.
 export function asyncArmRenderUnsupportedDiagnostic(input: {
 	readonly message: string;
-	readonly node: AnyNode;
+	readonly node: Node;
 	readonly filename: string;
 	readonly suggestion: string;
 	readonly severity?: 'warning' | 'error';
@@ -104,6 +105,7 @@ export const KEYED_REPEAT_ROW_MINT_UNSUPPORTED_CODE =
 export type KeyedRepeatRowMintRefusal =
 	| { readonly kind: 'component'; readonly componentName: string }
 	| { readonly kind: 'component-content'; readonly componentName: string }
+	| ({ readonly kind: 'children-branch' } & StaleChildrenBranch)
 	| { readonly kind: 'component-root-boundary'; readonly componentName: string }
 	| { readonly kind: 'nested-construct'; readonly label: string }
 	| { readonly kind: 'attribute'; readonly attributeName: string }
@@ -126,7 +128,7 @@ export type KeyedRepeatRowMintRefusal =
 export function keyedRepeatRowMintUnsupportedDiagnostic(input: {
 	readonly itemName: string;
 	readonly refusal: KeyedRepeatRowMintRefusal;
-	readonly node: AnyNode;
+	readonly node: Node;
 	readonly filename: string;
 }): CompilerDiagnostic {
 	const cause = refusalCause(input.itemName, input.refusal);
@@ -165,7 +167,7 @@ export function keyedRepeatRowValueUnpaintedDiagnostic(input: {
 	readonly source: string;
 	readonly attributeName?: string;
 	readonly cause: KeyedRepeatRowValueUnpaintedCause;
-	readonly node: AnyNode;
+	readonly node: Node;
 	readonly filename: string;
 }): CompilerDiagnostic {
 	const value = input.attributeName
@@ -202,7 +204,7 @@ function constantListValueDiagnostic(input: {
 	readonly itemName: string;
 	readonly value: string;
 	readonly unplaced: { readonly read: string; readonly cause: 'beside-text' | 'uncounted' } | null;
-	readonly node: AnyNode;
+	readonly node: Node;
 	readonly filename: string;
 }): CompilerDiagnostic {
 	const { unplaced } = input;
@@ -239,7 +241,7 @@ function constantListValueDiagnostic(input: {
 function textBesideNodesDiagnostic(input: {
 	readonly itemName: string;
 	readonly value: string;
-	readonly node: AnyNode;
+	readonly node: Node;
 	readonly filename: string;
 }): CompilerDiagnostic {
 	return {
@@ -265,7 +267,7 @@ export function rowBranchFlipUnsupportedDiagnostic(input: {
 	readonly branchLabel: string;
 	readonly testSource: string;
 	readonly refusal: KeyedRepeatRowMintRefusal;
-	readonly node: AnyNode;
+	readonly node: Node;
 	readonly filename: string;
 }): CompilerDiagnostic {
 	const cause = refusalCause(input.itemName, input.refusal);
@@ -286,7 +288,7 @@ export function rowBranchFlipUnsupportedDiagnostic(input: {
 
 export function keyedRepeatRowsUnplacedDiagnostic(input: {
 	readonly itemName: string;
-	readonly node: AnyNode;
+	readonly node: Node;
 	readonly filename: string;
 }): CompilerDiagnostic {
 	return {
@@ -314,7 +316,7 @@ export function keyedRepeatRowNotOneElementDiagnostic(input: {
 	readonly rowShape: string;
 	readonly reason: string;
 	readonly innerFor?: { readonly itemName: string; readonly collectionSource: string };
-	readonly node: AnyNode;
+	readonly node: Node;
 	readonly filename: string;
 }): CompilerDiagnostic {
 	return {
@@ -343,7 +345,7 @@ export function keyedRepeatRowCanBeEmptyDiagnostic(input: {
 	readonly collectionSource: string;
 	readonly branchLabel: string;
 	readonly testSource: string;
-	readonly node: AnyNode;
+	readonly node: Node;
 	readonly filename: string;
 }): CompilerDiagnostic {
 	const filter =
@@ -386,6 +388,20 @@ function refusalCause(
 				message: `This @for row renders <${refusal.componentName}>, and something <${refusal.componentName}> renders cannot be built in the browser for a new row.`,
 				suggestion: `Keep <${refusal.componentName}> to elements, text, attributes and components that read only its props, or move <${refusal.componentName}> outside the @for.`,
 			};
+		case 'children-branch': {
+			const { componentName, branchLabel, testSource } = refusal;
+			const content = `the old content of the ${branchLabel} (${testSource}) inside <${componentName}>`;
+			return {
+				message: refusal.lastRowChanges
+					? `When \`${testSource}\` changes, only the last row of this @for over ${itemName} changes, and the other rows keep showing ${content}.`
+					: `When \`${testSource}\` or a value it shows changes, every row of this @for over ${itemName} keeps showing ${content}.`,
+				suggestion: `Move the ${branchLabel} into a component of its own, pass it what it reads as props, and render that component inside <${componentName}>.${
+					refusal.worksAround
+						? ` Or put the ${branchLabel} around <${componentName}>, with a <${componentName}> in each arm, which starts fresh each time the arm changes.`
+						: ''
+				}`,
+			};
+		}
 		case 'component-root-boundary':
 			return {
 				message: `This @for row is <${refusal.componentName}>, and <${refusal.componentName}> renders a @try at its top level, outside every element. The browser adds and moves a row as one element, so the @try's place in the page would be left behind.`,
@@ -441,7 +457,7 @@ function refusalCause(
 export function repeatRowStateScopeUnsupportedDiagnostic(input: {
 	readonly apiName: 'state' | 'computed' | 'storage';
 	readonly name: string;
-	readonly node: AnyNode;
+	readonly node: Node;
 	readonly filename: string;
 }): CompilerDiagnostic {
 	return {
@@ -469,7 +485,7 @@ export function repeatRowStateScopeUnsupportedDiagnostic(input: {
 // row readers share one scope, so the name would have to mean two things at once.
 export function repeatBindingNameConflictDiagnostic(input: {
 	readonly name: string;
-	readonly node: AnyNode;
+	readonly node: Node;
 	readonly filename: string;
 }): CompilerDiagnostic {
 	return {
@@ -494,7 +510,7 @@ export function repeatBindingNameConflictDiagnostic(input: {
 // Spec 01-tsrx-host-contract: children are an opaque compiler-owned template
 // projection. Inspecting or transforming them React-style is diagnosed.
 export function childrenOpacityDiagnostic(input: {
-	readonly node: AnyNode;
+	readonly node: Node;
 	readonly filename: string;
 }): CompilerDiagnostic {
 	return {
@@ -553,7 +569,7 @@ export function serverDeriveUnreachableDiagnostic(input: {
 
 export function unsupportedRenderRootDiagnostic(input: {
 	readonly message: string;
-	readonly node: AnyNode;
+	readonly node: Node;
 	readonly filename: string;
 	readonly suggestion: string;
 }): CompilerDiagnostic {
@@ -573,7 +589,7 @@ export function unsupportedRenderRootDiagnostic(input: {
 }
 
 export function noRenderableRootDiagnostic(input: {
-	readonly node: AnyNode;
+	readonly node: Node;
 	readonly filename: string;
 }): CompilerDiagnostic {
 	return {
@@ -598,7 +614,7 @@ export function noRenderableRootDiagnostic(input: {
 }
 
 export function unsupportedRenderBodyDiagnostic(input: {
-	readonly node: AnyNode;
+	readonly node: Node;
 	readonly filename: string;
 	readonly message: string;
 	readonly suggestion: string;
@@ -620,7 +636,7 @@ export function unsupportedRenderBodyDiagnostic(input: {
 
 export function undeclaredTemplateReadDiagnostic(input: {
 	readonly name: string;
-	readonly node: AnyNode;
+	readonly node: Node;
 	readonly filename: string;
 }): CompilerDiagnostic {
 	const message = `${input.name} would throw ReferenceError when the render module runs because no prop, body declaration, module declaration, or import with that name is in scope.`;
@@ -644,7 +660,7 @@ export function undeclaredTemplateReadDiagnostic(input: {
 }
 
 export function conditionalComponentRootDiagnostic(input: {
-	readonly node: AnyNode;
+	readonly node: Node;
 	readonly filename: string;
 	readonly componentName: string;
 }): CompilerDiagnostic {
@@ -669,7 +685,7 @@ export function conditionalComponentRootDiagnostic(input: {
 }
 
 export function elementGuardReturnUnsupportedDiagnostic(input: {
-	readonly node: AnyNode;
+	readonly node: Node;
 	readonly filename: string;
 	readonly componentName: string;
 }): CompilerDiagnostic {

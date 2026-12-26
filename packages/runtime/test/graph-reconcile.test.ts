@@ -14,8 +14,8 @@ const createRuntimeGraph = (input: RuntimeGraphInput) =>
 		reconcile: createDerivedReconcilePlane,
 	});
 
-// Derived reconciliation (specs/framework/03-state-graph.md "Derived
-// reconciliation", specs/framework/06-runtime-resumer.md flush bullet): a
+// Derived reconciliation (docs/specs/framework/03-state-graph.md "Derived
+// reconciliation", docs/specs/framework/06-runtime-resumer.md flush bullet): a
 // recomputed derived value is compared structurally with the node's previous
 // value, and only the changed graph paths invalidate. The oracle for the whole
 // feature is `demos/derived-reconcile`, which counts DOM-expression re-checks;

@@ -1,5 +1,7 @@
-import { asNodes, childNodes, getIdentifierName, type AnyNode } from '../../ast/nodes.ts';
-import { getElementAttributes, unwrapExpressionContainer } from '../../ast/tsrx.ts';
+import type { JSXForExpression } from '@tsrx/yuku';
+import type { JSXAttributeItem, Node } from 'yuku';
+import { childNodes, getIdentifierName } from '../../ast/nodes.ts';
+import { isSpreadAttribute, unwrapExpressionContainer } from '../../ast/tsrx.ts';
 import {
 	graphBindingMap,
 	resolveGraphPath,
@@ -9,6 +11,7 @@ import {
 import { repeatRowBindsName } from './collect-repeat.ts';
 import { resolveSharedInstanceGraphPath } from './collect-shared.ts';
 import { pureCompositeReadSources } from './composite-reads.ts';
+import { repeatItemPattern } from './repeat-item-binding.ts';
 import type { WalkState } from './types.ts';
 
 export type ReactiveRowRead = {
@@ -31,7 +34,7 @@ const ROW_READ_OPTIONS = { methodCalls: true, unaryOperators: true, throughTypeA
  * repeat, are per-row bindings and never count.
  */
 export function firstReactiveRowRead(
-	forNode: AnyNode,
+	forNode: JSXForExpression,
 	state: WalkState,
 	rowNames: ReadonlySet<string>,
 ): ReactiveRowRead | null {
@@ -40,14 +43,14 @@ export function firstReactiveRowRead(
 		...rowScopeMaps(state),
 		found: null,
 	};
-	scanRowNode(forNode.body as AnyNode | undefined, rowNames, scan);
-	scanRowNode(forNode.empty as AnyNode | undefined, rowNames, scan);
+	scanRowNode(forNode.body, rowNames, scan);
+	scanRowNode(forNode.empty, rowNames, scan);
 	return scan.found;
 }
 
 /** The first read in a `@for` collection expression that a later write can move. */
 export function firstReactiveCollectionRead(
-	collectionNode: AnyNode,
+	collectionNode: Node,
 	state: WalkState,
 ): ReactiveRowRead | null {
 	const scan: Scan = {
@@ -75,7 +78,7 @@ type Scan = {
 	found: ReactiveRowRead | null;
 };
 
-function scanRowNode(node: AnyNode | undefined, rowNames: ReadonlySet<string>, scan: Scan): void {
+function scanRowNode(node: Node | null | undefined, rowNames: ReadonlySet<string>, scan: Scan): void {
 	if (!node || scan.found) return;
 
 	switch (node.type) {
@@ -85,32 +88,29 @@ function scanRowNode(node: AnyNode | undefined, rowNames: ReadonlySet<string>, s
 		case 'FunctionExpression':
 		case 'FunctionDeclaration':
 			return;
-		case 'Element':
-		case 'JSXElement': {
-			for (const attribute of getElementAttributes(node)) {
-				scanAttribute(attribute, rowNames, scan);
-			}
-			for (const child of asNodes(node.children)) scanRowNode(child, rowNames, scan);
+		case 'JSXElement':
+			for (const attribute of node.openingElement.attributes) scanAttribute(attribute, rowNames, scan);
+			for (const child of node.children) scanRowNode(child, rowNames, scan);
 			return;
-		}
 		case 'JSXExpressionContainer':
-			scanRowNode(node.expression as AnyNode | undefined, rowNames, scan);
+			scanRowNode(node.expression, rowNames, scan);
 			return;
 		case 'JSXForExpression': {
 			// The nested collection is read by the row around it, so the outer names
 			// still bind there; only the nested body sees the nested item.
-			scanRowNode(node.right as AnyNode | undefined, rowNames, scan);
+			scanRowNode(node.right, rowNames, scan);
 			const nested = new Set(rowNames);
-			for (const name of [nestedItemName(node), getIdentifierName(node.index as AnyNode)]) {
+			for (const bound of [repeatItemPattern(node), node.index]) {
+				const name = getIdentifierName(bound);
 				if (name) nested.add(name);
 			}
-			scanRowNode(node.body as AnyNode | undefined, nested, scan);
-			scanRowNode(node.empty as AnyNode | undefined, nested, scan);
+			scanRowNode(node.body, nested, scan);
+			scanRowNode(node.empty, nested, scan);
 			return;
 		}
 	}
 
-	const sources = pureCompositeReadSources(node, scan.state, ROW_READ_OPTIONS);
+	const sources = pureCompositeReadSources(node,scan.state, ROW_READ_OPTIONS);
 	if (sources) {
 		for (const { source } of sources) classifyRowRead(source, rowNames, scan);
 		return;
@@ -123,12 +123,11 @@ function scanRowNode(node: AnyNode | undefined, rowNames: ReadonlySet<string>, s
 	}
 }
 
-function scanAttribute(attribute: AnyNode, rowNames: ReadonlySet<string>, scan: Scan): void {
-	const name = getIdentifierName(attribute.name as AnyNode | undefined);
+function scanAttribute(attribute: JSXAttributeItem, rowNames: ReadonlySet<string>, scan: Scan): void {
+	if (isSpreadAttribute(attribute)) return scanRowNode(attribute.argument, rowNames, scan);
+	const name = getIdentifierName(attribute.name);
 	if (name && /^on[A-Za-z]/.test(name)) return;
-
-	const value = unwrapExpressionContainer(attribute.value as AnyNode | undefined);
-	scanRowNode(value ?? (attribute.argument as AnyNode | undefined), rowNames, scan);
+	scanRowNode(unwrapExpressionContainer(attribute.value), rowNames, scan);
 }
 
 function classifyRowRead(source: string, rowNames: ReadonlySet<string>, scan: Scan): void {
@@ -147,19 +146,6 @@ function classifyRowRead(source: string, rowNames: ReadonlySet<string>, scan: Sc
 	scan.found = { source, kind };
 }
 
-function nestedItemName(node: AnyNode): string | null {
-	const left = node.left as AnyNode | undefined;
-	if (!left) return null;
-	if (left.type !== 'VariableDeclaration') return getIdentifierName(left);
-
-	const [declaration] = asNodes(left.declarations);
-	return getIdentifierName(declaration?.id as AnyNode | undefined);
-}
-
-function isPropertyKey(parent: AnyNode, child: AnyNode): boolean {
-	return (
-		(parent.type === 'Property' || parent.type === 'ObjectProperty') &&
-		parent.computed !== true &&
-		child === (parent.key as AnyNode | undefined)
-	);
+function isPropertyKey(parent: Node, child: Node): boolean {
+	return parent.type === 'Property' && !parent.computed && child === parent.key;
 }

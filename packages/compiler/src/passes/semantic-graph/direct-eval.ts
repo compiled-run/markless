@@ -1,99 +1,90 @@
+import { walk, type CallExpression, type Node, type Program } from 'yuku';
 import { parseJavaScriptModule } from '../../js-ast.ts';
-import { asNodes, isNode, type AnyNode } from '../../ast/nodes.ts';
+import { isFunctionNode, type FunctionNode } from '../../ast/nodes.ts';
+import { patternIdentifiers } from '../../ast/patterns.ts';
 import { sourceSpan } from '../../ast/source.ts';
 import type { SemanticGraphDiagnostic } from '../../artifacts.ts';
 
 // A direct eval inside a component runs in an extracted handler or render module, where the
 // component's own names are not in scope; refuse the ones that name them or cannot be read.
 export function collectDirectEvalDiagnostics(input: {
-	readonly ast: AnyNode;
-	readonly component: AnyNode;
+	readonly program: Program;
+	readonly component: FunctionNode;
 	readonly componentName: string;
 	readonly filename: string;
 }): SemanticGraphDiagnostic[] {
 	let moduleNames: Set<string> | undefined;
 	const diagnostics: SemanticGraphDiagnostic[] = [];
-	walkAll(input.component, (node) => {
-		if (node.type !== 'CallExpression' || node.optional) return;
-		const callee = node.callee as AnyNode | undefined;
-		if (callee?.type !== 'Identifier' || callee.name !== 'eval') return;
-		const code = staticEvalSource(asNodes(node.arguments)[0]);
-		moduleNames ??= declaredNames(input.ast);
-		const named = code === undefined ? undefined : evalNamesBinding(code, moduleNames);
-		if (named === null) return;
-		diagnostics.push(directEvalDiagnostic({ ...input, call: node, named }));
+	walk(input.component, {
+		CallExpression(node) {
+			const { callee } = node;
+			if (node.optional || callee.type !== 'Identifier' || callee.name !== 'eval') return;
+			const code = staticEvalSource(node.arguments[0]);
+			moduleNames ??= declaredNames(input.program);
+			const named = code === undefined ? undefined : evalNamesBinding(code, moduleNames);
+			if (named === null) return;
+			diagnostics.push(directEvalDiagnostic({ ...input, call: node, named }));
+		},
 	});
 	return diagnostics;
 }
 
-function staticEvalSource(argument: AnyNode | undefined): string | undefined {
+function staticEvalSource(argument: Node | undefined): string | undefined {
 	if (argument?.type === 'Literal' && typeof argument.value === 'string') return argument.value;
-	if (argument?.type === 'TemplateLiteral' && asNodes(argument.expressions).length === 0)
-		return asNodes(argument.quasis)
-			.map((quasi) => (quasi.value as { readonly cooked?: string }).cooked ?? '')
-			.join('');
+	if (argument?.type === 'TemplateLiteral' && argument.expressions.length === 0)
+		return argument.quasis.map((quasi) => quasi.value.cooked ?? '').join('');
 	return undefined;
 }
 
 // The first file-declared name the eval code reads, `undefined` when it does not parse, `null` when it names none.
 function evalNamesBinding(code: string, names: ReadonlySet<string>): string | null | undefined {
-	let program: AnyNode;
+	let program: Program;
 	try {
-		program = parseJavaScriptModule(code, 'eval.js') as unknown as AnyNode;
+		program = parseJavaScriptModule(code, 'eval.js');
 	} catch {
 		return undefined;
 	}
-	const skipped = new Set<AnyNode>();
+	const skipped = new Set<Node>();
 	let found: string | null = null;
-	walkAll(program, (node) => {
-		if (found) return;
-		if (node.type === 'MemberExpression' && !node.computed && isNode(node.property))
-			skipped.add(node.property);
-		if (node.type === 'Property' && !node.computed && !node.shorthand && isNode(node.key))
-			skipped.add(node.key);
-		if (node.type === 'Identifier' && !skipped.has(node) && names.has(node.name as string))
-			found = node.name as string;
+	walk(program, {
+		enter(node, path) {
+			if (node.type === 'MemberExpression' && !node.computed) skipped.add(node.property);
+			if (node.type === 'Property' && !node.computed && !node.shorthand) skipped.add(node.key);
+			if (node.type !== 'Identifier' || skipped.has(node) || !names.has(node.name)) return;
+			found = node.name;
+			path.stop();
+		},
 	});
 	return found;
 }
 
-function declaredNames(ast: AnyNode): Set<string> {
+function declaredNames(program: Program): Set<string> {
 	const names = new Set<string>();
-	const addPattern = (pattern: unknown): void => {
-		if (!isNode(pattern)) return;
-		if (pattern.type === 'Identifier') names.add(pattern.name as string);
-		else if (pattern.type === 'ObjectPattern')
-			for (const property of asNodes(pattern.properties))
-				addPattern(property.type === 'RestElement' ? property.argument : property.value);
-		else if (pattern.type === 'ArrayPattern')
-			for (const item of asNodes(pattern.elements)) addPattern(item);
-		else if (pattern.type === 'AssignmentPattern') addPattern(pattern.left);
-		else if (pattern.type === 'RestElement') addPattern(pattern.argument);
-		else if (pattern.type === 'TSParameterProperty') addPattern(pattern.parameter);
+	const addPattern = (pattern: Node | null | undefined): void => {
+		const bound = pattern?.type === 'TSParameterProperty' ? pattern.parameter : pattern;
+		for (const { name } of patternIdentifiers(bound)) names.add(name);
 	};
-	walkAll(ast, (node) => {
-		if (node.type === 'VariableDeclarator') addPattern(node.id);
-		else if (
-			node.type === 'FunctionDeclaration' ||
-			node.type === 'FunctionExpression' ||
-			node.type === 'ArrowFunctionExpression'
-		) {
-			addPattern(node.id);
-			for (const param of asNodes(node.params)) addPattern(param);
-		} else if (node.type === 'ClassDeclaration') addPattern(node.id);
-		else if (node.type === 'CatchClause') addPattern(node.param);
-		else if (
-			node.type === 'ImportSpecifier' ||
-			node.type === 'ImportDefaultSpecifier' ||
-			node.type === 'ImportNamespaceSpecifier'
-		)
-			addPattern(node.local);
+	walk(program, {
+		enter(node) {
+			if (node.type === 'VariableDeclarator' || node.type === 'ClassDeclaration')
+				addPattern(node.id);
+			else if (isFunctionNode(node)) {
+				addPattern(node.id);
+				node.params.forEach(addPattern);
+			} else if (node.type === 'CatchClause') addPattern(node.param);
+			else if (
+				node.type === 'ImportSpecifier' ||
+				node.type === 'ImportDefaultSpecifier' ||
+				node.type === 'ImportNamespaceSpecifier'
+			)
+				addPattern(node.local);
+		},
 	});
 	return names;
 }
 
 function directEvalDiagnostic(input: {
-	readonly call: AnyNode;
+	readonly call: CallExpression;
 	readonly componentName: string;
 	readonly filename: string;
 	readonly named: string | undefined;
@@ -118,18 +109,4 @@ function directEvalDiagnostic(input: {
 		],
 		docsUrl: 'https://markless.dev/errors/MARKLESS_DIRECT_EVAL_UNSUPPORTED',
 	};
-}
-
-const skippedKeys = new Set(['loc', 'metadata', 'parent', 'range']);
-
-// Unlike walkNode, reaches markup attributes, where handlers live.
-function walkAll(node: AnyNode, visit: (node: AnyNode) => void): void {
-	visit(node);
-	for (const key in node) {
-		if (skippedKeys.has(key)) continue;
-		const value = node[key];
-		if (Array.isArray(value)) {
-			for (const item of value) if (isNode(item)) walkAll(item, visit);
-		} else if (isNode(value)) walkAll(value, visit);
-	}
 }

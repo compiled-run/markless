@@ -1,14 +1,12 @@
+import type { JSXForExpression } from '@tsrx/yuku';
+import type { Identifier, Node } from 'yuku';
+import { is } from 'yuku/utils';
 import { PROTOCOL_CONTAINER_HOST_NODE_ID } from '@markless/serializer';
 import { collectRowLocalReads } from './row-local-reads.ts';
 import type { ProtocolRepeatKeyParts } from '@markless/serializer';
-import {
-	asNodes,
-	getIdentifierName,
-	unwrapTypeAssertion,
-	walkNode,
-	type AnyNode,
-} from '../../ast/nodes.ts';
+import { unwrapTypeAssertion, walkNode } from '../../ast/nodes.ts';
 import { expressionSource, sourceSpan } from '../../ast/source.ts';
+import { tsrxNode } from '../../ast/tsrx.ts';
 import {
 	graphBindingMap,
 	resolveGraphPath,
@@ -18,6 +16,8 @@ import {
 import type { SemanticGraphDiagnostic } from '../../artifacts.ts';
 import { findSharedInstance, resolveSharedInstanceGraphPath } from './collect-shared.ts';
 import { resolvedSymbolAt } from './collect-expressions.ts';
+import { constantPropValue, mutatedModuleNames } from './constant-props.ts';
+import { constInitializer } from './shared-ast.ts';
 import {
 	repeatCollectionUndeclaredDiagnostic,
 	repeatCollectionUnreadableDiagnostic,
@@ -45,13 +45,12 @@ import {
 import type { WalkState } from './types.ts';
 import { NATIVE_FACTS, nativeCollectors } from './native-facts-flag.ts';
 
-export function collectKeyedRepeat(node: AnyNode, state: WalkState): number | null {
+export function collectKeyedRepeat(node: JSXForExpression, state: WalkState): number | null {
 	const binding = repeatItemBinding(node);
-	const collectionNode = node.right as AnyNode | undefined;
-	const keyNode = node.key as AnyNode | undefined;
+	const { right: collectionNode, key: keyNode } = node;
 	if (!binding) {
 		const pattern = repeatItemPattern(node);
-		if (pattern && collectionNode)
+		if (pattern)
 			state.graph.diagnostics.push(
 				repeatItemPatternUnsupportedDiagnostic({
 					pattern,
@@ -62,7 +61,6 @@ export function collectKeyedRepeat(node: AnyNode, state: WalkState): number | nu
 		return null;
 	}
 	const { itemName, aliases } = binding;
-	if (!collectionNode) return null;
 
 	const collectionSource = expressionSource(collectionNode, state.source);
 	// No readable source means no graph path can resolve from it either, so the
@@ -92,7 +90,7 @@ export function collectKeyedRepeat(node: AnyNode, state: WalkState): number | nu
 	const keySource = expressionSource(keyNode, state.source);
 	if (!keySource) return null;
 
-	const indexName = getIdentifierName(node.index as AnyNode | undefined);
+	const indexName = node.index?.name;
 	const itemPath = (source: string) =>
 		itemKeyPath(itemName, source) ?? aliasedItemPath(aliases, source);
 	const keyPath = itemPath(keySource);
@@ -111,7 +109,7 @@ export function collectKeyedRepeat(node: AnyNode, state: WalkState): number | nu
 		);
 		return null;
 	}
-	if (isIndexKey && indexName) {
+	if (isIndexKey && indexName && !isFixedCollection(collectionNode, collectionSource, state)) {
 		state.graph.diagnostics.push(
 			repeatKeyIsIndexDiagnostic({
 				node,
@@ -181,6 +179,7 @@ export function collectKeyedRepeat(node: AnyNode, state: WalkState): number | nu
 		return null;
 	}
 
+	const forNode = node as Node as JSXForExpression;
 	const enclosing = enclosingKeyedRepeat(state);
 	const enclosingItemPath =
 		enclosing && !resolvedCollection ? enclosingRowItemPath(collectionSource, enclosing) : null;
@@ -188,10 +187,10 @@ export function collectKeyedRepeat(node: AnyNode, state: WalkState): number | nu
 	if (enclosing && !resolvedCollection && !enclosingItemPath && collectionNode)
 		collectRowLocalReads(collectionNode, state);
 	const rowHandlerCollection =
-		(enclosing ? nestedRowHandlers(node, enclosing) : null) ??
+		(enclosing ? nestedRowHandlers(forNode, enclosing) : null) ??
 		(resolvedCollection || enclosingItemPath
 			? null
-			: liftRowHandlerCollection(node, collectionNode, itemName, state));
+			: liftRowHandlerCollection(forNode, forNode.right, itemName, state));
 	if (rowHandlerCollection?.kind === 'unliftable') {
 		state.graph.diagnostics.push(
 			repeatRowHandlersUnwiredDiagnostic({
@@ -216,7 +215,7 @@ export function collectKeyedRepeat(node: AnyNode, state: WalkState): number | nu
 	// collection is lifted onto the graph so those rows reconcile like any other.
 	if (!collection && !enclosingItemPath) {
 		const reactiveRead = firstReactiveRowRead(
-			node,
+			forNode,
 			state,
 			new Set(
 				rowBoundNames({
@@ -228,10 +227,10 @@ export function collectKeyedRepeat(node: AnyNode, state: WalkState): number | nu
 		);
 		// A collection that itself reads movable state changes which rows exist, so it is lifted too.
 		const movesRows =
-			!reactiveRead && !enclosing && firstReactiveCollectionRead(collectionNode, state);
+			!reactiveRead && !enclosing && firstReactiveCollectionRead(forNode.right, state);
 		const lifted =
 			(reactiveRead || movesRows) && !enclosing
-				? liftStaticCollection(node, collectionNode, itemName, state)
+				? liftStaticCollection(forNode, forNode.right, itemName, state)
 				: null;
 		if (lifted?.kind === 'lifted') collection = { graphNodeId: lifted.graphNodeId, path: [] };
 		else if (reactiveRead) {
@@ -272,7 +271,7 @@ export function collectKeyedRepeat(node: AnyNode, state: WalkState): number | nu
 		collectionSource,
 		...(NATIVE_FACTS && state.nativeFacts
 			? {
-					collectionExpression: nativeCollectors(state.nativeFacts).expression(collectionNode as never),
+					collectionExpression: nativeCollectors(state.nativeFacts).expression(collectionNode),
 					...(collectionSpan ? { collectionSpan } : {}),
 				}
 			: {}),
@@ -295,14 +294,14 @@ export function collectKeyedRepeat(node: AnyNode, state: WalkState): number | nu
 }
 
 export function attachKeyedRepeatRowHost(
-	node: AnyNode,
+	node: JSXForExpression,
 	state: WalkState,
 	repeatIndex: number | null,
 ): void {
 	if (repeatIndex === null) return;
 
-	const row = firstRepeatRow(node);
-	const rowHostNodeId = row ? state.hostIds.get(row) : undefined;
+	const row = node.body.body[0] && tsrxNode(node.body.body[0]);
+	const rowHostNodeId = row?.type === 'JSXElement' ? state.hostIds.get(row) : undefined;
 	if (!rowHostNodeId) return;
 
 	const repeat = state.graph.keyedRepeats[repeatIndex];
@@ -338,7 +337,7 @@ function unresolvedSharedInstanceRoot(collectionSource: string, state: WalkState
 // source of rows it could evaluate. The text is specific to the shared-instance
 // receiver so the fix is the one the author actually needs.
 function sharedInstanceRepeatUnresolvedDiagnostic(input: {
-	readonly node: AnyNode;
+	readonly node: Node;
 	readonly itemName: string;
 	readonly collectionSource: string;
 	readonly filename: string;
@@ -364,6 +363,22 @@ function sharedInstanceRepeatUnresolvedDiagnostic(input: {
 	};
 }
 
+// Constant data, or a module `const` nothing in the module writes through: its rows never move.
+function isFixedCollection(node: Node, source: string, state: WalkState): boolean {
+	if (repeatRowBindsName(source, state)) return false;
+	if (constantPropValue(node, state).value.ok) return true;
+	const root = staticRootIdentifier(node);
+	if (!root) return false;
+	const semantic = state.semantic();
+	const symbolId = resolvedSymbolAt(semantic, root.start);
+	const binding = symbolId === null ? undefined : semantic.bindings[symbolId];
+	return (
+		binding?.scope.kind === 'module' &&
+		!mutatedModuleNames(state).has(root.name) &&
+		constInitializer(binding, semantic) !== null
+	);
+}
+
 /**
  * The root identifier of a collection that reached no graph cell and resolves to
  * no binding at all. Such a name is re-emitted into the server render module,
@@ -377,28 +392,21 @@ function sharedInstanceRepeatUnresolvedDiagnostic(input: {
  * index into something computed - has no binding to judge and is left alone.
  */
 function undeclaredCollectionRoot(
-	collectionNode: AnyNode,
+	collectionNode: Node,
 	collectionSource: string,
 	state: WalkState,
 ): string | null {
 	if (repeatRowBindsName(collectionSource, state)) return null;
 
 	const root = staticRootIdentifier(collectionNode);
-	const rootName = getIdentifierName(root);
-	if (!root || !rootName || typeof root.start !== 'number') return null;
-
-	return resolvedSymbolAt(state.semantic(), root.start) === null ? rootName : null;
+	return root && resolvedSymbolAt(state.semantic(), root.start) === null ? root.name : null;
 }
 
 /** The identifier a static member chain is rooted in, or null for any other shape. */
-function staticRootIdentifier(node: AnyNode): AnyNode | null {
-	let current = unwrapTypeAssertion(node);
-
-	while (current?.type === 'MemberExpression' && current.computed !== true) {
-		current = unwrapTypeAssertion(current.object as AnyNode | undefined);
-	}
-
-	return current?.type === 'Identifier' ? current : null;
+export function staticRootIdentifier(node: Node): Identifier | null {
+	let current: Node = unwrapTypeAssertion(node);
+	while (is.StaticMemberExpression(current)) current = unwrapTypeAssertion(current.object);
+	return current.type === 'Identifier' ? current : null;
 }
 
 function itemKeyPath(itemName: string, keySource: string): ReadonlyArray<string> | null {
@@ -416,30 +424,28 @@ type KeyPieces = {
 
 // A template literal or string `+` join whose every value is a path on the row item, as text and path pieces.
 function itemKeyParts(
-	keyNode: AnyNode,
+	keyNode: Node,
 	source: string,
 	itemPath: (source: string) => ReadonlyArray<string> | null,
 ): ProtocolRepeatKeyParts | null {
-	const piecesOf = (candidate: AnyNode | undefined): KeyPieces | null => {
+	const piecesOf = (candidate: Node): KeyPieces | null => {
 		const node = unwrapTypeAssertion(candidate);
-		if (!node) return null;
-		if (node.type === 'Literal')
-			return typeof node.value === 'string' ? { pieces: [node.value], text: true } : null;
+		if (is.StringLiteral(node)) return { pieces: [node.value], text: true };
 		if (node.type === 'TemplateLiteral') {
-			const expressions = asNodes(node.expressions);
 			const pieces: Array<string | ReadonlyArray<string>> = [];
-			for (const [at, quasi] of asNodes(node.quasis).entries()) {
-				pieces.push((quasi.value as { cooked?: string } | undefined)?.cooked ?? '');
-				if (at >= expressions.length) continue;
-				const inner = piecesOf(expressions[at]);
+			for (const [at, quasi] of node.quasis.entries()) {
+				pieces.push(quasi.value.cooked ?? '');
+				const expression = node.expressions[at];
+				if (!expression) continue;
+				const inner = piecesOf(expression);
 				if (!inner) return null;
 				pieces.push(...inner.pieces);
 			}
 			return { pieces, text: true };
 		}
 		if (node.type === 'BinaryExpression' && node.operator === '+') {
-			const left = piecesOf(node.left as AnyNode | undefined);
-			const right = left && piecesOf(node.right as AnyNode | undefined);
+			const left = piecesOf(node.left);
+			const right = left && piecesOf(node.right);
 			return right && (left.text || right.text)
 				? { pieces: [...left.pieces, ...right.pieces], text: true }
 				: null;
@@ -457,13 +463,6 @@ function itemKeyParts(
 		else parts.push(piece);
 	}
 	return parts;
-}
-
-function firstRepeatRow(node: AnyNode): AnyNode | undefined {
-	const [row] = asNodes((node.body as AnyNode | undefined)?.body);
-	if (!row || (row.type !== 'Element' && row.type !== 'JSXElement')) return undefined;
-
-	return row;
 }
 
 /**
@@ -492,7 +491,7 @@ export function repeatRowBindsName(source: string, state: WalkState): boolean {
 }
 
 // True when an enclosing row's item shadows a graph binding's name and the expression reads no other graph name.
-export function readsShadowingRowItem(expression: AnyNode, state: WalkState): boolean {
+export function readsShadowingRowItem(expression: Node, state: WalkState): boolean {
 	if (state.currentKeyedRepeatScopeIds.length === 0) return false;
 	const semantic = state.semantic();
 	const bindings = graphBindingMap(
@@ -503,8 +502,8 @@ export function readsShadowingRowItem(expression: AnyNode, state: WalkState): bo
 	let shadowed = false;
 	let graphBound = false;
 	walkNode(expression, (node) => {
-		const name = getIdentifierName(node);
-		if (node.type !== 'Identifier' || !name || typeof node.start !== 'number') return;
+		if (node.type !== 'Identifier') return;
+		const { name } = node;
 		if (resolvedSymbolAt(semantic, node.start) === null || !bindings.has(name)) return;
 		if (repeatRowBindsName(name, state)) shadowed = true;
 		else graphBound = true;

@@ -1,4 +1,4 @@
-import { transformSync } from 'rolldown/experimental';
+import { transformSync } from 'rolldown/utils';
 import { expect, test } from 'vitest';
 import { compileTsrxModule } from '../src/compile-module.ts';
 

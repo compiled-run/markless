@@ -1,3 +1,5 @@
+import { walk, type Node, type Program } from 'yuku';
+import { is } from 'yuku/utils';
 import type {
 	PublicRenderModuleInput,
 	SemanticGraphDependency,
@@ -6,7 +8,7 @@ import type {
 	SemanticSharedModuleDeclaration,
 } from '../artifacts.ts';
 import type { CompilerDiagnostic } from '../diagnostics.ts';
-import { asNodes, isNode, type AnyNode } from '../ast/nodes.ts';
+import { patternIdentifiers } from '../ast/patterns.ts';
 import { parseModule } from '../js-ast.ts';
 import { PUBLIC_RENDER_PLAN_PASS_ID } from './public-render/diagnostics.ts';
 import {
@@ -350,9 +352,8 @@ export function computedReadCallRefusals(input: {
 function calledSourceTexts(source: string): ReadonlySet<string> {
 	const called = new Set<string>();
 	const bound = new Set<string>();
-	walkParsedNodes(`(${source})`, (node) => {
-		if (BINDING_PARENT_TYPES.has(String(node.type))) collectPatternNames(node.id, bound);
-		for (const parameter of asNodes(node.params)) collectPatternNames(parameter, bound);
+	walkValues(`(${source})`, (node) => {
+		addBoundNames(node, bound);
 		if (node.type !== 'CallExpression' && node.type !== 'NewExpression') return;
 		const text = staticCalleeText(node.callee);
 		if (text !== null) called.add(text);
@@ -361,15 +362,11 @@ function calledSourceTexts(source: string): ReadonlySet<string> {
 }
 
 /** `loud` or `b.loud`, spelled the way a recorded read spells it; null for anything else. */
-function staticCalleeText(node: unknown): string | null {
-	if (!isNode(node)) return null;
-	if (node.type === 'Identifier') return typeof node.name === 'string' ? node.name : null;
-	if (node.type !== 'MemberExpression' || node.computed === true || node.optional === true) {
-		return null;
-	}
+function staticCalleeText(node: Node): string | null {
+	if (node.type === 'Identifier') return node.name;
+	if (!is.StaticMemberExpression(node) || node.optional) return null;
 	const object = staticCalleeText(node.object);
-	const property = isNode(node.property) ? staticCalleeText(node.property) : null;
-	return object !== null && property !== null ? `${object}.${property}` : null;
+	return object === null ? null : `${object}.${node.property.name}`;
 }
 
 function isRelativeSpecifier(specifier: string): boolean {
@@ -447,67 +444,39 @@ function freeDeclarationNames(source: string): ReadonlySet<string> {
 function freeNamesOfParse(source: string): ReadonlySet<string> {
 	const bound = new Set<string>();
 	const referenced = new Set<string>();
-	walkParsedNodes(source, (node) => {
-		if (node.type === 'Identifier') {
-			if (typeof node.name === 'string') referenced.add(node.name);
-			return;
-		}
-		if (BINDING_PARENT_TYPES.has(String(node.type))) collectPatternNames(node.id, bound);
-		for (const parameter of asNodes(node.params)) collectPatternNames(parameter, bound);
+	walkValues(source, (node) => {
+		if (node.type === 'Identifier') referenced.add(node.name);
+		else addBoundNames(node, bound);
 	});
 	return new Set([...referenced].filter((name) => !bound.has(name)));
 }
 
 /** Every value-position node of `source`, once each, parents before children. */
-function walkParsedNodes(source: string, visit: (node: AnyNode) => void): void {
-	let ast: AnyNode;
+function walkValues(source: string, visit: (node: Node) => void): void {
+	let program: Program;
 	try {
-		ast = parseModule(source, 'generated.ts') as unknown as AnyNode;
+		program = parseModule(source, 'generated.ts');
 	} catch {
 		// Text the compiler just built and cannot reparse is a different defect;
 		// it is no evidence of this one, so claim nothing.
 		return;
 	}
-	const seen = new Set<object>();
-	const stack: unknown[] = [ast];
-	while (stack.length > 0) {
-		const value = stack.pop();
-		if (!value || typeof value !== 'object' || seen.has(value)) continue;
-		seen.add(value);
-		if (Array.isArray(value)) {
-			for (const item of value) stack.push(item);
-			continue;
-		}
-		const node = value as AnyNode;
-		visit(node);
-		if (node.type === 'Identifier') continue;
-		for (const [key, child] of Object.entries(node)) {
-			if (WALK_IGNORED_KEYS.has(key)) continue;
-			if (node.computed !== true && key === 'property' && node.type === 'MemberExpression')
-				continue;
-			if (node.computed !== true && key === 'key' && node.type === 'Property') continue;
-			stack.push(child);
-		}
-	}
+	walk(program, {
+		enter(node, path) {
+			const { parent, key } = path;
+			if (
+				(key !== null && TYPE_FIELDS.has(key)) ||
+				(key === 'property' && parent?.type === 'MemberExpression' && !parent.computed) ||
+				(key === 'key' && parent?.type === 'Property' && !parent.computed)
+			)
+				return path.skip();
+			visit(node);
+		},
+	});
 }
 
-const BINDING_PARENT_TYPES: ReadonlySet<string> = new Set([
-	'VariableDeclarator',
-	'FunctionDeclaration',
-	'FunctionExpression',
-	'ClassDeclaration',
-	'ClassExpression',
-]);
-
-// Side tables, back-pointers, and the type positions, which name types rather
-// than values a copied expression has to find while the page is served.
-const WALK_IGNORED_KEYS: ReadonlySet<string> = new Set([
-	'parent',
-	'loc',
-	'range',
-	'leadingComments',
-	'trailingComments',
-	'comments',
+// Fields that name types rather than values a copied expression has to find while the page is served.
+const TYPE_FIELDS: ReadonlySet<string> = new Set([
 	'typeAnnotation',
 	'returnType',
 	'typeParameters',
@@ -515,23 +484,14 @@ const WALK_IGNORED_KEYS: ReadonlySet<string> = new Set([
 	'superTypeArguments',
 ]);
 
-/** Every name a binding pattern introduces, destructuring included. */
-function collectPatternNames(pattern: unknown, into: Set<string>): void {
-	if (!isNode(pattern)) return;
-	if (pattern.type === 'Identifier' && typeof pattern.name === 'string') {
-		into.add(pattern.name);
-		return;
+/** Adds the names a declaration, class or function binds, destructuring included. */
+function addBoundNames(node: Node, bound: Set<string>): void {
+	const add = (pattern: Node | null) => {
+		for (const { name } of patternIdentifiers(pattern)) bound.add(name);
+	};
+	if (node.type === 'VariableDeclarator' || is.Class(node)) add(node.id);
+	else if (is.Function(node)) {
+		add(node.id);
+		node.params.forEach(add);
 	}
-	if (pattern.type === 'AssignmentPattern') return collectPatternNames(pattern.left, into);
-	if (pattern.type === 'RestElement') return collectPatternNames(pattern.argument, into);
-	if (pattern.type === 'ArrayPattern') {
-		for (const element of asNodes(pattern.elements)) collectPatternNames(element, into);
-		return;
-	}
-	if (pattern.type === 'ObjectPattern')
-		for (const property of asNodes(pattern.properties))
-			collectPatternNames(
-				property.type === 'RestElement' ? property.argument : property.value,
-				into,
-			);
 }

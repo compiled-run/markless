@@ -1,15 +1,16 @@
 import { expect, test } from 'vitest';
+import { b } from 'yuku';
 import {
 	buildSemanticGraph,
 	collectTsrxModuleDiagnostics,
 	compileTsrxModule,
 } from '../src/index.ts';
-import type { AnyNode } from '../src/ast/nodes.ts';
 import { collectKeyedRepeat } from '../src/passes/semantic-graph/collect-repeat.ts';
 import {
 	createMutableSemanticGraphArtifact,
 	createWalkState,
 } from '../src/passes/semantic-graph/types.ts';
+import { parsedNodes } from './parsed-nodes.ts';
 
 const moduleScopeSource = `
 import { state, computed } from '@markless/core';
@@ -1839,21 +1840,11 @@ test('a repeat with neither a graph node nor a readable collection expression fa
 	state.currentHostNodeId = 'h0';
 	// A collection node without a source range: the walk can neither resolve a
 	// graph path from it nor read its authored text back.
-	const node = {
-		type: 'ForOfStatement',
-		start: source.indexOf('@for'),
-		end: source.lastIndexOf('}'),
-		left: { type: 'Identifier', name: 'entry' },
-		right: { type: 'Identifier', name: 'nav' },
-		key: {
-			type: 'MemberExpression',
-			start: source.indexOf('entry.href'),
-			end: source.indexOf('entry.href') + 'entry.href'.length,
-		},
-		body: { type: 'BlockStatement', body: [] },
-	} as unknown as AnyNode;
+	const [loop] = parsedNodes(source, 'JSXForExpression');
 
-	expect(collectKeyedRepeat(node, state)).toBeNull();
+	expect(
+		collectKeyedRepeat({ ...loop, right: b.Identifier({ name: 'nav' }) }, state),
+	).toBeNull();
 	expect(graph.keyedRepeats).toEqual([]);
 	expect(graph.diagnostics).toEqual([
 		expect.objectContaining({

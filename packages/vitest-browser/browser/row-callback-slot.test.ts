@@ -42,6 +42,13 @@ async function componentRowsWriteTheirOwnInstance(root: Root) {
 	expect(text(root, '[data-picked="south"]')).toBe('south/d=true');
 }
 
+async function rowsOfOneNameStayApart(root: Root) {
+	click(root, '[data-hook="d"]');
+	await expect.poll(() => text(root, '[data-hung="south"]')).toBe('south/d=true');
+	click(root, '[data-hook="a"]');
+	await expect.poll(() => text(root, '[data-hung="north"]')).toBe('north/a=true');
+}
+
 async function quietly(run: () => Promise<void>) {
 	const errors = vi.spyOn(console, 'error');
 	await run();
@@ -71,3 +78,9 @@ test('CSR: a toggle root in a component row writes that component instance', () 
 
 test('SSR: a toggle root in a component row writes that component instance', () =>
 	quietly(async () => componentRowsWriteTheirOwnInstance((await renderSSR(Shapes)).container)));
+
+test('CSR: a toggle root in a component row reads that component when both rows have one name', () =>
+	quietly(async () => rowsOfOneNameStayApart((await render(Shapes)).container)));
+
+test('SSR: a toggle root in a component row reads that component when both rows have one name', () =>
+	quietly(async () => rowsOfOneNameStayApart((await renderSSR(Shapes)).container)));

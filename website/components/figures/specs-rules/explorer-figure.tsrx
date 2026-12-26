@@ -66,7 +66,7 @@ export default function ExplorerFigure() @{
 	>
 		<div class="stage" data-step={step} data-open={opened ? 'yes' : 'no'} data-check={check}>
 			<div class="pane specs">
-				<InkScreen url="specs/" label="The specs folder">
+				<InkScreen url="docs/specs/" label="The specs folder">
 					<div class="drawer">
 						<ul class="files">
 							<li><span class="file">{SPECS[0]}</span></li>

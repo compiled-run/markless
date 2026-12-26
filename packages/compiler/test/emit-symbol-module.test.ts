@@ -11,9 +11,9 @@ import {
 	findTsrxOnlyNodeType,
 	moduleProgramNode,
 	printEmittedModule,
-	type EmissionNode,
 	type EmissionPrintInput,
 } from '../src/passes/emit-codegen.ts';
+import { withUnloweredComponent } from './unlowered-emission.ts';
 import { moduleScopeLines } from '../src/passes/public-render/shared.ts';
 import {
 	buildSymbolModuleEmission,
@@ -232,14 +232,7 @@ test('the TSRX-node assertion is live at the value site', () => {
 	const clean = valueModule(ast!);
 	expect(findTsrxOnlyNodeType(clean.program)).toBeNull();
 
-	const program = clean.program as unknown as { readonly body: EmissionNode[] };
-	const poisoned: EmissionPrintInput = {
-		...clean,
-		program: {
-			...program,
-			body: [...program.body, { type: 'JSXCodeBlock' } as EmissionNode],
-		} as unknown as EmissionNode,
-	};
+	const poisoned = withUnloweredComponent(clean);
 
 	expect(() => printEmittedModule(poisoned)).toThrowError(EmissionDiagnosticError);
 	try {

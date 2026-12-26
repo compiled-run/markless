@@ -559,6 +559,8 @@ describe('server env reads', () => {
 		'export const mode = process.env.NODE_ENV;',
 		"export const key = typeof process !== 'undefined' ? process.env.API_KEY : undefined;",
 		"process.env.API_KEY = 'set';",
+		"[process.env.API_KEY] = ['set'];",
+		"for (process.env.API_KEY of ['set']);",
 		'export function own(process) { return process.env.API_KEY; }',
 	])('%s is not a read', (code) => {
 		expect(serverEnvReads(code)).toEqual([]);

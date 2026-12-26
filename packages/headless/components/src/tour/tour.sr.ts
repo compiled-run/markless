@@ -42,7 +42,7 @@ async function startTour() {
 }
 
 afterEach(async () => {
-	await sr.stop().catch(() => {});
+	await sr.stop();
 	// The overlay stack is page-wide, so a row that leaves a card enlisted leaves the next row's page inert.
 	for (let unwind = 0; unwind < 6; unwind++) {
 		document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));

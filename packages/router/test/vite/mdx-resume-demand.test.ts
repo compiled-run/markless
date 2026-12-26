@@ -1,4 +1,4 @@
-import { parseSync } from 'rolldown/experimental';
+import { parseSync } from 'rolldown/utils';
 import { expect, test, vi } from 'vitest';
 import { transformMdxRoute } from '../../src/vite/mdx.ts';
 import { mdxSymbolLoader } from '../../src/vite/runtime/mdx-route.ts';

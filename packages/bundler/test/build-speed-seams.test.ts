@@ -35,9 +35,38 @@ describe('module-record readers answer without the chunk tree', () => {
 		]);
 	});
 
-	test('hands a specifier it cannot read back to the tree', () => {
-		expect(chunkDynamicImports('chunk.js', 'import("./a" + ".js");')).toBeUndefined();
-		expect(chunkDynamicImports('chunk.js', 'import("./\\u0061.js");')).toBeUndefined();
+	test('every dynamic import is listed once, in source order, with its phase', () => {
+		clearParsedChunkCode();
+		const list = (code: string) =>
+			chunkDynamicImports('chunk.js', code)!.map(({ start, end, specifier, plain }) => [
+				code.slice(start, end),
+				specifier,
+				plain,
+			]);
+		expect(list('a?(b=()=>import("./a.js")):c')).toEqual([
+			['import("./a.js")', './a.js', true],
+		]);
+		expect(list('import(import("./a.js"))')).toEqual([
+			['import(import("./a.js"))', undefined, true],
+			['import("./a.js")', './a.js', true],
+		]);
+		expect(list('import.defer(x);import.source("./a.js")')).toEqual([
+			['import.defer(x)', undefined, false],
+			['import.source("./a.js")', './a.js', false],
+		]);
+		expect(list('import("./\\u0061.js")')).toEqual([
+			['import("./\\u0061.js")', './a.js', true],
+		]);
+		expect(list('const text="import(x)"')).toEqual([]);
+	});
+
+	test('a computed specifier has no address, an escaped one is decoded, a broken chunk has no list', () => {
+		expect(chunkDynamicImports('chunk.js', 'import("./a" + ".js");')).toEqual([
+			{ start: 0, end: 21, specifier: undefined, plain: true },
+		]);
+		expect(chunkDynamicImports('chunk.js', 'import("./\\u0061.js");')).toEqual([
+			{ start: 0, end: 21, specifier: './a.js', plain: true },
+		]);
 		expect(chunkDynamicImports('chunk.js', 'import(')).toBeUndefined();
 	});
 

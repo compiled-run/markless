@@ -203,6 +203,8 @@ for (const mode of ['CSR', 'SSR'] as const)
 			try {
 				const { container } = await (mode === 'CSR' ? render(Nested) : renderSSR(Nested));
 				await poll(() => text(container, '[data-days]')).toBe('9');
+				// The inner @try's code can arrive after the outer one shows.
+				await poll(() => container.querySelector(selector)).not.toBeNull();
 
 				click(container, selector);
 				await poll(() => text(container, '[data-inner-failed]')).toBe('could not save 9');
@@ -235,6 +237,7 @@ for (const mode of ['CSR', 'SSR'] as const)
 					? render(UnknownHandlers)
 					: renderSSR(UnknownHandlers));
 				await poll(() => text(container, '[data-days]')).toBe('9');
+				await poll(() => container.querySelector(selector)).not.toBeNull();
 
 				click(container, selector);
 				await poll(() => text(container, failed)).toBe('could not save 9');

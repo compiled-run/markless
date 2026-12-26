@@ -1,14 +1,15 @@
+import type { JSXForExpression } from '@tsrx/yuku';
+import type { JSXElement, Node } from 'yuku';
 import {
-	asNodes,
 	childNodes,
 	getIdentifierName,
+	isFunctionExpressionNode,
 	unwrapTypeAssertion,
-	type AnyNode,
 } from '../../ast/nodes.ts';
 import {
-	getElementAttributes,
 	getElementTagName,
 	isHostTagName,
+	isSpreadAttribute,
 	unwrapExpressionContainer,
 } from '../../ast/tsrx.ts';
 import {
@@ -58,11 +59,11 @@ export function enclosingRowItemPath(
 // Each enclosing row wires its own instance of a nested repeat, found through the enclosing
 // row, so a nested repeat whose enclosing rows have no record cannot be wired at all.
 export function nestedRowHandlers(
-	forNode: AnyNode,
+	forNode: JSXForExpression,
 	enclosing: SemanticKeyedRepeat,
 ): RowHandlerCollection | null {
 	if (enclosing.collectionGraphNodeId || enclosing.enclosingItemPath) return null;
-	const handlerName = firstRowHandlerName(forNode.body as AnyNode | undefined);
+	const handlerName = firstRowHandlerName(forNode.body);
 	return handlerName
 		? {
 				kind: 'unliftable',
@@ -73,18 +74,16 @@ export function nestedRowHandlers(
 }
 
 export function liftRowHandlerCollection(
-	forNode: AnyNode,
-	collectionNode: AnyNode,
+	forNode: JSXForExpression,
+	collectionNode: Node,
 	itemName: string,
 	state: WalkState,
 ): RowHandlerCollection {
 	const handlerName =
-		firstRowHandlerName(forNode.body as AnyNode | undefined) ??
-		rowChildHandlerName(forNode, itemName, state);
+		firstRowHandlerName(forNode.body) ?? rowChildHandlerName(forNode, itemName, state);
 	if (!handlerName) {
 		// A row-bound element() handle walks the repeat's rows, and a row's attach starts per row, so both need a graph collection too.
-		const body = forNode.body as AnyNode | undefined;
-		if (!rowHostBinds(body, 'el') && !rowHostBinds(body, 'attach'))
+		if (!rowHostBinds(forNode.body, 'el') && !rowHostBinds(forNode.body, 'attach'))
 			return { kind: 'no-row-handlers' };
 		const lifted = liftStaticCollection(forNode, collectionNode, itemName, state);
 		return lifted.kind === 'lifted' ? lifted : { kind: 'no-row-handlers' };
@@ -100,16 +99,15 @@ export type LiftedCollection =
 
 // An off-graph collection as a synthetic computed, so its rows get the records a graph-backed repeat's rows get.
 export function liftStaticCollection(
-	forNode: AnyNode,
-	collectionNode: AnyNode,
+	forNode: JSXForExpression,
+	collectionNode: Node,
 	itemName: string,
 	state: WalkState,
 ): LiftedCollection {
 	// Writing into a plain array's row has no graph element to land on; the symbol
 	// modules pass already refuses that, naming the row rather than a lifted node.
-	if (writesName(forNode.body as AnyNode | undefined, itemName))
-		return { kind: 'writes-row-item' };
-	const collection = unwrapTypeAssertion(collectionNode) ?? collectionNode;
+	if (writesName(forNode.body, itemName)) return { kind: 'writes-row-item' };
+	const collection = unwrapTypeAssertion(collectionNode);
 	const inlined = inlineRenderLocals(collection, state);
 	if (inlined.kind !== 'inlined')
 		return {
@@ -142,79 +140,57 @@ export function liftStaticCollection(
 }
 
 function dependencySources(
-	nodes: ReadonlyArray<AnyNode>,
+	nodes: ReadonlyArray<Node>,
 	state: WalkState,
 ): ReadonlyArray<GraphReadSource> {
 	return joinReadSources(nodes.map((node) => collectGraphDependencies(node, state)))!;
 }
 
-function firstRowHandlerName(node: AnyNode | undefined): string | null {
-	if (!node) return null;
-	if (node.type === 'ArrowFunctionExpression' || node.type === 'FunctionExpression') return null;
-	if (node.type === 'Element' || node.type === 'JSXElement') {
-		const tagName = getElementTagName(node);
-		if (tagName && isHostTagName(tagName))
-			for (const attribute of getElementAttributes(node)) {
-				const name = getIdentifierName(attribute.name as AnyNode | undefined);
-				if (
-					name &&
-					/^on[A-Z]/.test(name) &&
-					unwrapExpressionContainer(attribute.value as AnyNode | undefined)
-				)
-					return name;
-			}
-		for (const child of asNodes(node.children)) {
-			const found = firstRowHandlerName(child);
-			if (found) return found;
-		}
-		return null;
+/** The name of the first attribute with a value on a host element of the row that `matches`. */
+function rowHostAttribute(node: Node, matches: (name: string) => boolean): string | null {
+	if (isFunctionExpressionNode(node)) return null;
+	if (node.type === 'JSXElement') {
+		const own = hostAttributeNames(node).find(matches);
+		if (own) return own;
 	}
-	for (const child of childNodes(node)) {
-		const found = firstRowHandlerName(child);
+	for (const child of node.type === 'JSXElement' ? node.children : childNodes(node)) {
+		const found = rowHostAttribute(child, matches);
 		if (found) return found;
 	}
 	return null;
 }
 
-function rowHostBinds(node: AnyNode | undefined, attributeName: 'el' | 'attach'): boolean {
-	if (!node) return false;
-	if (node.type === 'ArrowFunctionExpression' || node.type === 'FunctionExpression') return false;
-	if (node.type === 'Element' || node.type === 'JSXElement') {
-		const tagName = getElementTagName(node);
-		if (
-			tagName &&
-			isHostTagName(tagName) &&
-			getElementAttributes(node).some(
-				(attribute) =>
-					getIdentifierName(attribute.name as AnyNode | undefined) === attributeName &&
-					unwrapExpressionContainer(attribute.value as AnyNode | undefined),
-			)
-		)
-			return true;
-		return asNodes(node.children).some((child) => rowHostBinds(child, attributeName));
-	}
-	return childNodes(node).some((child) => rowHostBinds(child, attributeName));
+function hostAttributeNames(element: JSXElement): string[] {
+	const tagName = getElementTagName(element);
+	if (!tagName || !isHostTagName(tagName)) return [];
+	return element.openingElement.attributes.flatMap((attribute) => {
+		if (isSpreadAttribute(attribute) || !unwrapExpressionContainer(attribute.value)) return [];
+		return getIdentifierName(attribute.name) ?? [];
+	});
 }
 
-function writesName(node: AnyNode | undefined, name: string): boolean {
-	if (!node) return false;
+const firstRowHandlerName = (body: Node) => rowHostAttribute(body, (name) => /^on[A-Z]/.test(name));
+
+const rowHostBinds = (body: Node, attribute: 'el' | 'attach') =>
+	rowHostAttribute(body, (name) => name === attribute) !== null;
+
+function writesName(node: Node, name: string): boolean {
 	const target =
 		node.type === 'AssignmentExpression'
-			? (node.left as AnyNode | undefined)
+			? node.left
 			: node.type === 'UpdateExpression'
-				? (node.argument as AnyNode | undefined)
-				: undefined;
+				? node.argument
+				: null;
 	if (target && rootName(target) === name) return true;
-	const attributeValues =
-		node.type === 'Element' || node.type === 'JSXElement'
-			? getElementAttributes(node).map((attribute) => attribute.value as AnyNode | undefined)
-			: [];
-	return [...attributeValues, ...childNodes(node)].some((child) => writesName(child, name));
+	if (node.type === 'JSXElement')
+		for (const attribute of node.openingElement.attributes)
+			if (!isSpreadAttribute(attribute) && attribute.value && writesName(attribute.value, name))
+				return true;
+	return childNodes(node).some((child) => writesName(child, name));
 }
 
-function rootName(node: AnyNode): string | null {
-	let current: AnyNode | undefined = unwrapTypeAssertion(node);
-	while (current?.type === 'MemberExpression')
-		current = unwrapTypeAssertion(current.object as AnyNode | undefined);
+function rootName(node: Node): string | null {
+	let current = unwrapTypeAssertion(node);
+	while (current.type === 'MemberExpression') current = unwrapTypeAssertion(current.object);
 	return getIdentifierName(current);
 }

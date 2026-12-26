@@ -1,3 +1,15 @@
+import {
+	walk,
+	type BinaryExpression,
+	type CallExpression,
+	type ChainExpression,
+	type Expression,
+	type MemberExpression,
+	type NewExpression,
+	type Node,
+} from 'yuku';
+import { is, type Wrapper } from 'yuku/utils';
+import { isFunctionNode, staticKey } from '../ast/nodes.ts';
 import { analyzeModule, findAll, unresolvedReferences, type AnalyzedModule as Module } from '../js-ast.ts';
 import { createSourceMemo } from './semantic-graph/shared-ast.ts';
 
@@ -132,8 +144,8 @@ function symbolSourceSemantics(source: string): SymbolSourceSemantics {
 	const module = analyzeSymbolSource(source);
 	if (!module) return UNANALYZABLE_SOURCE;
 
-	const calleeSources = calleeSourceText(module);
-	const argumentSources = argumentSourceText(module);
+	const value = symbolValue(module);
+	const { callees: calleeSources, passed: argumentSources } = callSourceText(module);
 	const absentUses = new Map<string, AbsentUse | null>();
 
 	return {
@@ -142,15 +154,21 @@ function symbolSourceSemantics(source: string): SymbolSourceSemantics {
 		invokes: (expression) => calleeSources.has(expression),
 		passesToCall: (expression) => argumentSources.has(expression),
 		staticMemberKeys: (name) => staticMemberKeys(module, name),
-		ownTurnSource: ownTurnSource(module, source),
+		ownTurnSource: ownTurnSource(module, value, source),
 		renamed: (names) => renamedSource(module, source, names),
 		absentUse(name, key) {
 			const cacheKey = `${name}\0${key ?? ''}`;
 			if (!absentUses.has(cacheKey)) absentUses.set(cacheKey, firstAbsentUse(module, name, key));
 			return absentUses.get(cacheKey)!;
 		},
-		memberChain: memberChain(module),
+		memberChain: memberChain(value),
 	};
+}
+
+/** The symbol's own expression: what the wrapping declaration is set to. */
+function symbolValue({ program }: Module): Expression | null {
+	const [statement] = program.body;
+	return statement?.type === 'VariableDeclaration' ? statement.declarations[0].init : null;
 }
 
 function renamedSource(module: Module, source: string, names: ReadonlyMap<string, string>): string {
@@ -158,9 +176,9 @@ function renamedSource(module: Module, source: string, names: ReadonlyMap<string
 	for (const reference of unresolvedReferences(module)) {
 		const name = reference.inTypePosition ? undefined : names.get(reference.name);
 		if (!name) continue;
-		const { start, end } = reference.node as unknown as AstNode;
-		const parent = module.parentOf(reference.node) as { readonly type?: string; readonly shorthand?: boolean } | null;
-		const shorthand = parent?.type === 'Property' && parent.shorthand === true;
+		const { start, end } = reference.node;
+		const parent = module.parentOf(reference.node);
+		const shorthand = parent?.type === 'Property' && parent.shorthand;
 		edits.set(start - SYMBOL_SOURCE_PREFIX.length, {
 			end: end - SYMBOL_SOURCE_PREFIX.length,
 			text: shorthand ? `${reference.name}: ${name}` : name,
@@ -174,12 +192,8 @@ function renamedSource(module: Module, source: string, names: ReadonlyMap<string
 
 const FUNCTION_NODES = ['ArrowFunctionExpression', 'FunctionExpression', 'FunctionDeclaration'] as const;
 
-function ownTurnSource(module: Module, source: string): string | undefined {
-	const outer = (findAll(module.program, 'VariableDeclarator')[0] as { init?: unknown } | undefined)?.init as
-		| { readonly type?: string; readonly start: number; readonly end: number }
-		| null
-		| undefined;
-	if (!outer || !(FUNCTION_NODES as ReadonlyArray<string>).includes(outer.type ?? '')) return undefined;
+function ownTurnSource(module: Module, outer: Expression | null, source: string): string | undefined {
+	if (!isFunctionNode(outer)) return undefined;
 	let own = module.source;
 	for (const nested of findAll(module.program, FUNCTION_NODES)) {
 		if (nested.start <= outer.start || nested.end > outer.end) continue;
@@ -214,22 +228,22 @@ function freeValueNames(module: Module): ReadonlySet<string> {
 	return names;
 }
 
-function calleeSourceText(module: Module): ReadonlySet<string> {
+// The code each call calls, and what is passed to a call or `new`, as written.
+function callSourceText(module: Module) {
 	const callees = new Set<string>();
-	for (const call of findAll(module.program, 'CallExpression') as Array<{ callee?: { start?: number; end?: number } }>) {
-		const callee = call.callee;
-		if (typeof callee?.start !== 'number' || typeof callee.end !== 'number') continue;
-		callees.add(module.source.slice(callee.start, callee.end));
-	}
-
-	return callees;
-}
-
-function argumentSourceText(module: Module): ReadonlySet<string> {
 	const passed = new Set<string>();
-	for (const call of findAll(module.program, ['CallExpression', 'NewExpression']) as unknown as Array<{ arguments: ReadonlyArray<{ start: number; end: number }> }>)
-		for (const argument of call.arguments) passed.add(module.source.slice(argument.start, argument.end));
-	return passed;
+	const written = ({ start, end }: Node) => module.source.slice(start, end);
+	const passes = (call: CallExpression | NewExpression) => {
+		for (const argument of call.arguments) passed.add(written(argument));
+	};
+	walk(module.program, {
+		CallExpression(call) {
+			callees.add(written(call.callee));
+			passes(call);
+		},
+		NewExpression: passes,
+	});
+	return { callees, passed };
 }
 
 function staticMemberKeys(module: Module, name: string): ReadonlySet<string> | null {
@@ -237,9 +251,8 @@ function staticMemberKeys(module: Module, name: string): ReadonlySet<string> | n
 	for (const reference of unresolvedReferences(module)) {
 		if (reference.inTypePosition || reference.name !== name) continue;
 		if (reference.isWrite) return null;
-		const member = module.parentOf(reference.node) as MemberNode | null;
-		if (!member || member.type !== 'MemberExpression' || member.object !== reference.node)
-			return null;
+		const member = module.parentOf(reference.node);
+		if (member?.type !== 'MemberExpression' || member.object !== reference.node) return null;
 		const key = staticMemberKey(member);
 		if (key === null || isAssignmentTarget(module, member)) return null;
 		keys.add(key);
@@ -247,178 +260,133 @@ function staticMemberKeys(module: Module, name: string): ReadonlySet<string> | n
 	return keys;
 }
 
-type MemberNode = {
-	readonly type: string;
-	readonly object?: unknown;
-	readonly property?: { readonly type?: string; readonly name?: string; readonly value?: unknown };
-	readonly computed?: boolean;
-};
+const staticMemberKey = ({ property, computed }: MemberExpression) => staticKey(property, computed);
 
-function staticMemberKey(member: MemberNode): string | null {
-	const property = member.property;
-	if (!property) return null;
-	if (!member.computed) return property.type === 'Identifier' && property.name ? property.name : null;
-	return (property.type === 'Literal' || property.type === 'StringLiteral') &&
-		typeof property.value === 'string'
-		? property.value
-		: null;
+function isAssignmentTarget(module: Module, member: MemberExpression): boolean {
+	const parent = module.parentOf(member);
+	if (parent?.type === 'AssignmentExpression') return parent.left === member;
+	return (
+		parent?.type === 'UpdateExpression' ||
+		(parent?.type === 'UnaryExpression' && parent.operator === 'delete')
+	);
 }
 
-function isAssignmentTarget(module: Module, member: MemberNode): boolean {
-	const parent = module.parentOf(member as never) as {
-		readonly type?: string;
-		readonly left?: unknown;
-		readonly argument?: unknown;
-	} | null;
-	if (!parent) return false;
-	if (parent.type === 'AssignmentExpression') return parent.left === member;
-	if (parent.type === 'UpdateExpression') return parent.argument === member;
-	return parent.type === 'UnaryExpression' && (parent as { operator?: string }).operator === 'delete';
+/** Syntax that gives the value of the expression inside it. */
+const isTransparent = (node: Node): node is Wrapper | ChainExpression =>
+	is.Wrapper(node) || node.type === 'ChainExpression';
+
+function valueOf(node: Node): Node {
+	let current = node;
+	while (isTransparent(current)) current = current.expression;
+	return current;
 }
 
-type AstNode = {
-	readonly type: string;
-	readonly start: number;
-	readonly end: number;
-	readonly [field: string]: unknown;
-};
-
-const asAst = (value: unknown): AstNode | undefined =>
-	typeof value === 'object' && value !== null && typeof (value as AstNode).type === 'string'
-		? (value as AstNode)
-		: undefined;
-
-const TRANSPARENT = new Set([
-	'ParenthesizedExpression',
-	'ChainExpression',
-	'TSNonNullExpression',
-	'TSAsExpression',
-	'TSSatisfiesExpression',
-	'TSTypeAssertion',
-]);
-
-function memberChain(module: Module): SymbolSourceSemantics['memberChain'] {
-	let node = asAst((findAll(module.program, 'VariableDeclarator')[0] as { init?: unknown } | undefined)?.init);
+function memberChain(value: Expression | null): SymbolSourceSemantics['memberChain'] {
+	if (!value) return null;
 	const keys: string[] = [];
-	while (node && (TRANSPARENT.has(node.type) || node.type === 'MemberExpression')) {
-		if (node.type === 'MemberExpression') {
-			const key = staticMemberKey(node as unknown as MemberNode);
-			if (key === null) return null;
-			keys.unshift(key);
-			node = asAst(node.object);
-		} else node = asAst(node.expression);
+	let node = valueOf(value);
+	while (node.type === 'MemberExpression') {
+		const key = staticMemberKey(node);
+		if (key === null) return null;
+		keys.unshift(key);
+		node = valueOf(node.object);
 	}
-	return node?.type === 'Identifier' ? { root: String(node.name), keys } : null;
+	return node.type === 'Identifier' ? { root: node.name, keys } : null;
+}
+
+const isUndefined = (node: Node) => node.type === 'Identifier' && node.name === 'undefined';
+
+function exits(statement: Node | undefined): boolean {
+	if (statement?.type === 'BlockStatement') return exits(statement.body.at(-1));
+	return statement?.type === 'ReturnStatement' || statement?.type === 'ThrowStatement';
 }
 
 function firstAbsentUse(module: Module, name: string, key: string | undefined): AbsentUse | null {
-	const parentOf = (node: AstNode) => asAst(module.parentOf(node as never));
 	const unresolved = unresolvedReferences(module);
-	const roots = new Set<AstNode>();
-	for (const reference of unresolved) {
-		if (reference.inTypePosition || reference.name !== name) continue;
-		const node = reference.node as unknown as AstNode;
+	const roots = new Set<Node>();
+	for (const { inTypePosition, name: used, node } of unresolved) {
+		if (inTypePosition || used !== name) continue;
 		if (key === undefined) {
 			roots.add(node);
 			continue;
 		}
-		const member = parentOf(node);
-		if (member?.type === 'MemberExpression' && member.object === node && staticMemberKey(member as unknown as MemberNode) === key)
+		const member = module.parentOf(node);
+		if (member?.type === 'MemberExpression' && member.object === node && staticMemberKey(member) === key)
 			roots.add(member);
 	}
-	const valueOf = (node: AstNode | undefined): AstNode | undefined => {
-		let current = node;
-		while (current && TRANSPARENT.has(current.type)) current = asAst(current.expression);
-		return current;
-	};
-	const isRoot = (node: AstNode | undefined) => {
+	const isRoot = (node: Node) => roots.has(valueOf(node));
+	// The value itself, or a member read through it.
+	const readsRoot = (node: Node): boolean => {
 		const value = valueOf(node);
-		return value !== undefined && roots.has(value);
+		return roots.has(value) || (value.type === 'MemberExpression' && readsRoot(value.object));
 	};
-	const rootOf = (node: AstNode | undefined): AstNode | undefined => {
-		let current = valueOf(node);
-		while (current?.type === 'MemberExpression' && !roots.has(current)) current = valueOf(asAst(current.object));
-		return current;
-	};
-	const isNullish = (node: AstNode | undefined) =>
-		(node?.type === 'Identifier' && node.name === 'undefined') || (node?.type === 'Literal' && node.value === null);
-	const isUndefinedLiteral = (node: AstNode | undefined) => node?.type === 'Identifier' && node.name === 'undefined';
-	const isTypeofRoot = (node: AstNode | undefined) =>
-		node?.type === 'UnaryExpression' && node.operator === 'typeof' && isRoot(asAst(node.argument));
-	const comparesNullish = (node: AstNode, loose: boolean) => {
-		const left = valueOf(asAst(node.left));
-		const right = valueOf(asAst(node.right));
-		const pair = (a: AstNode | undefined, b: AstNode | undefined) =>
-			(isRoot(a) && (loose ? isNullish(b) : isUndefinedLiteral(b))) ||
-			(isTypeofRoot(a) && b?.type === 'Literal' && b.value === 'undefined');
+	const isTypeofRoot = (node: Node) =>
+		node.type === 'UnaryExpression' && node.operator === 'typeof' && isRoot(node.argument);
+	const comparesNullish = (node: BinaryExpression, loose: boolean) => {
+		const pair = (a: Node, b: Node) =>
+			(isRoot(a) && (isUndefined(b) || (loose && is.NullLiteral(b)))) ||
+			(isTypeofRoot(a) && is.StringLiteral(b) && b.value === 'undefined');
+		const left = valueOf(node.left);
+		const right = valueOf(node.right);
 		return pair(left, right) || pair(right, left);
 	};
 	// Truthy only while the prop is there: the prop itself, a read of a field through it, or a check that it is defined.
-	const provesPresent = (test: AstNode | undefined): boolean => {
+	const provesPresent = (test: Node): boolean => {
+		if (readsRoot(test)) return true;
 		const node = valueOf(test);
-		if (!node) return false;
-		if (isRoot(node) || (node.type === 'MemberExpression' && roots.has(rootOf(node)!))) return true;
-		if (node.type === 'UnaryExpression' && node.operator === '!') return provesAbsent(asAst(node.argument));
+		if (node.type === 'UnaryExpression' && node.operator === '!') return provesAbsent(node.argument);
 		if (node.type === 'LogicalExpression' && node.operator === '&&')
-			return provesPresent(asAst(node.left)) || provesPresent(asAst(node.right));
+			return provesPresent(node.left) || provesPresent(node.right);
 		if (node.type === 'BinaryExpression' && (node.operator === '!==' || node.operator === '!='))
 			return comparesNullish(node, node.operator === '!=');
 		return false;
 	};
 	// Falsy only while the prop is there.
-	const provesAbsent = (test: AstNode | undefined): boolean => {
+	const provesAbsent = (test: Node): boolean => {
 		const node = valueOf(test);
-		if (!node) return false;
-		if (node.type === 'UnaryExpression' && node.operator === '!') return provesPresent(asAst(node.argument));
+		if (node.type === 'UnaryExpression' && node.operator === '!') return provesPresent(node.argument);
 		if (node.type === 'LogicalExpression' && node.operator === '||')
-			return provesAbsent(asAst(node.left)) || provesAbsent(asAst(node.right));
+			return provesAbsent(node.left) || provesAbsent(node.right);
 		if (node.type === 'BinaryExpression' && (node.operator === '===' || node.operator === '=='))
 			return comparesNullish(node, node.operator === '==');
 		return false;
 	};
-	const exits = (statement: AstNode | undefined): boolean => {
-		if (!statement) return false;
-		if (statement.type === 'ReturnStatement' || statement.type === 'ThrowStatement') return true;
-		if (statement.type !== 'BlockStatement') return false;
-		const body = (statement.body as unknown[]).map(asAst);
-		return exits(body.at(-1));
-	};
 	// An `if` that leaves the function while the prop is missing guards every statement after it.
-	const earlierExitGuards = (block: AstNode, statement: AstNode) => {
-		const body = ((block.body as unknown[] | undefined) ?? []).map(asAst);
-		for (const earlier of body) {
-			if (!earlier || earlier === statement) return false;
-			if (earlier.type === 'IfStatement' && provesAbsent(asAst(earlier.test)) && exits(asAst(earlier.consequent)))
-				return true;
-		}
-		return false;
-	};
-	const guarded = (node: AstNode): boolean => {
+	const earlierExitGuards = (body: ReadonlyArray<Node>, statement: Node) =>
+		body
+			.slice(0, body.indexOf(statement))
+			.some(
+				(earlier) =>
+					earlier.type === 'IfStatement' &&
+					provesAbsent(earlier.test) &&
+					exits(earlier.consequent),
+			);
+	const guarded = (node: Node): boolean => {
 		let child = node;
-		for (let parent = parentOf(child); parent; child = parent, parent = parentOf(parent)) {
+		for (let parent = module.parentOf(child); parent; child = parent, parent = module.parentOf(parent)) {
 			if (parent.type === 'ConditionalExpression' || parent.type === 'IfStatement') {
-				if (parent.consequent === child && provesPresent(asAst(parent.test))) return true;
-				if (parent.alternate === child && provesAbsent(asAst(parent.test))) return true;
+				if (parent.consequent === child && provesPresent(parent.test)) return true;
+				if (parent.alternate === child && provesAbsent(parent.test)) return true;
 			}
 			if (parent.type === 'LogicalExpression' && parent.right === child) {
-				if (parent.operator === '&&' && provesPresent(asAst(parent.left))) return true;
-				if (parent.operator === '||' && provesAbsent(asAst(parent.left))) return true;
+				if (parent.operator === '&&' && provesPresent(parent.left)) return true;
+				if (parent.operator === '||' && provesAbsent(parent.left)) return true;
 			}
-			if (parent.type === 'BlockStatement' && earlierExitGuards(parent, child)) return true;
+			if (parent.type === 'BlockStatement' && earlierExitGuards(parent.body, child)) return true;
 		}
 		return false;
 	};
-	const parentPast = (node: AstNode): { node: AstNode; parent: AstNode | undefined } => {
+	const parentPast = (node: Node): { node: Node; parent: Node | null } => {
 		let current = node;
-		let parent = parentOf(current);
-		while (parent && TRANSPARENT.has(parent.type) && parent.type !== 'ChainExpression') {
+		let parent = module.parentOf(current);
+		while (is.Wrapper(parent)) {
 			current = parent;
-			parent = parentOf(parent);
+			parent = module.parentOf(parent);
 		}
 		return { node: current, parent };
 	};
 	// Positions that only test the value or hand it on as it is, which an undefined value passes through as it would in JavaScript.
-	const flowsSafely = (start: AstNode): boolean => {
+	const flowsSafely = (start: Node): boolean => {
 		const { node, parent } = parentPast(start);
 		if (!parent) return true;
 		switch (parent.type) {
@@ -433,11 +401,11 @@ function firstAbsentUse(module: Module, name: string, key: string | undefined): 
 			case 'LogicalExpression':
 				return flowsSafely(parent);
 			case 'SequenceExpression':
-				return (parent.expressions as unknown[]).at(-1) !== node || flowsSafely(parent);
+				return parent.expressions.at(-1) !== node || flowsSafely(parent);
 			case 'UnaryExpression':
 				return parent.operator === '!' || parent.operator === 'typeof' || parent.operator === 'void';
 			case 'BinaryExpression':
-				return ['===', '!==', '==', '!='].includes(String(parent.operator));
+				return ['===', '!==', '==', '!='].includes(parent.operator);
 			case 'TemplateLiteral':
 			case 'ExpressionStatement':
 			case 'ReturnStatement':
@@ -449,37 +417,31 @@ function firstAbsentUse(module: Module, name: string, key: string | undefined): 
 			case 'ArrowFunctionExpression':
 				return parent.body === node;
 			case 'Property':
-				return parent.value === node && parentOf(parent)?.type === 'ObjectExpression';
-			case 'AssignmentExpression': {
+				return parent.value === node && module.parentOf(parent)?.type === 'ObjectExpression';
+			case 'AssignmentExpression':
 				// Handed to a name the handler did not declare: a state write, never an alias the handler reads into later.
-				const left = asAst(parent.left);
 				return (
 					parent.right === node &&
 					parent.operator === '=' &&
-					left?.type === 'Identifier' &&
-					unresolved.some((reference) => (reference.node as unknown) === left)
+					unresolved.some((reference) => reference.node === parent.left)
 				);
-			}
 			default:
 				return false;
 		}
 	};
-	const useAt = (kind: AbsentUse['kind'], node: AstNode): AbsentUse => ({
+	const useAt = (kind: AbsentUse['kind'], node: Node): AbsentUse => ({
 		kind,
 		source: module.source.slice(node.start, node.end),
 		offset: node.start - SYMBOL_SOURCE_PREFIX.length,
 	});
 	for (const root of [...roots].sort((left, right) => left.start - right.start)) {
 		const { node, parent } = parentPast(root);
-		const dereference =
-			parent?.type === 'MemberExpression' && parent.object === node
-				? 'member'
-				: parent?.type === 'CallExpression' && parent.callee === node
-					? 'call'
-					: null;
-		if (dereference) {
-			if (parent!.optional === true || guarded(parent!)) continue;
-			return useAt(dereference, parent!);
+		if (
+			(parent?.type === 'MemberExpression' && parent.object === node) ||
+			(parent?.type === 'CallExpression' && parent.callee === node)
+		) {
+			if (parent.optional || guarded(parent)) continue;
+			return useAt(parent.type === 'CallExpression' ? 'call' : 'member', parent);
 		}
 		if (!flowsSafely(root)) return useAt('use', parent ?? root);
 	}

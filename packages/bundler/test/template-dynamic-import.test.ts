@@ -1,6 +1,7 @@
 import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'pathe';
+import { parseSync } from 'rolldown/utils';
 import { build } from 'vite';
 import { expect, test, vi } from 'vitest';
 import { rewriteTemplateDynamicImports } from '../src/template-dynamic-imports.ts';
@@ -24,6 +25,16 @@ test('a template import() in a virtual module becomes a root-relative glob of th
 			'/app',
 		),
 	).toContain('import.meta.glob("/src/panels/*-panel.ts")');
+});
+
+test('a template import() inside the address of another leaves code that still parses', () => {
+	const next = rewriteTemplateDynamicImports(
+		'export const s0 = async (x) => import(`./a/${(await import(`./b/${x}.ts`)).name}.ts`);',
+		'/app/src/home.tsrx',
+		'/app',
+	);
+	expect(next).toContain('import.meta.glob("/src/a/*.ts")');
+	expect(parseSync('home.js', next).errors).toEqual([]);
 });
 
 test('static, bare and already-globbed imports are left alone', () => {

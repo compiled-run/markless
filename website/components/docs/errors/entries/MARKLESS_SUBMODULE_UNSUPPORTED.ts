@@ -12,13 +12,13 @@ export const entry: ErrorEntry = {
 	printed: [
 		'MARKLESS_SUBMODULE_UNSUPPORTED: module-block',
 		'TSRX defines submodule syntax but defers boundary semantics to the host. Until markless implements splitting, treating this as supported would silently ship server-intended code to the client.',
-		'Move the code into a separate module with a string import specifier, or wait for the submodule host boundary decision in specs/framework/08-deferred-decisions.md.',
+		'Move the code into a separate module with a string import specifier, or wait for the submodule host boundary decision in docs/specs/framework/08-deferred-decisions.md.',
 		'https://markless.dev/errors/MARKLESS_SUBMODULE_UNSUPPORTED',
 	],
 	structured: true,
 	why: 'TSRX defines submodule syntax but defers boundary semantics to the host. Until markless implements splitting, treating this as supported would silently ship server-intended code to the client.',
 	suggestion:
-		'Move the code into a separate module with a string import specifier, or wait for the submodule host boundary decision in specs/framework/08-deferred-decisions.md.',
+		'Move the code into a separate module with a string import specifier, or wait for the submodule host boundary decision in docs/specs/framework/08-deferred-decisions.md.',
 	sources: [
 		{
 			id: 'f0',

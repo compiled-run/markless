@@ -19,13 +19,13 @@ const exited = async (child: ChildProcess) => {
 	if (child.exitCode === null && child.signalCode === null) await once(child, 'exit');
 };
 
-test('a client build process whose event loop never yields is killed, fails the build as stalled, and is gone', async () => {
+test('a client build process blocked without working is killed, fails the build as stalled, and is gone', async () => {
 	const child = spawn(process.execPath, [join(fixture, 'child.ts'), 'blocked'], {
-		stdio: ['ignore', 'inherit', 'inherit', 'ipc'],
+		stdio: ['ignore', 'inherit', 'inherit', 'pipe'],
 	});
 	try {
-		await expect(waitForClientBuildProcess(child, 12, 50)).rejects.toThrow(
-			/MARKLESS_CLIENT_BUILD_STALLED: .* sent no progress report/,
+		await expect(waitForClientBuildProcess(child)).rejects.toThrow(
+			/MARKLESS_CLIENT_BUILD_STALLED: .* used no processor time.* held its event loop/,
 		);
 		await exited(child);
 		expect(child.signalCode).toBe('SIGKILL');

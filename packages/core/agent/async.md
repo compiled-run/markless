@@ -57,6 +57,7 @@ export default function App() @{
 - A `@try` that reads no async value has nothing to wait for: it shows its content at once, and its `@catch` still opens when a handler inside it fails.
 - An async computed is typed as its resolved value and read only inside `@try`, including by handlers there.
 - It runs again when any state it reads changes (`reload;` is a read). Only the newest run's answer is shown; `signal` aborts the old request.
+- The `reload` counter above exists only for a Refresh button a person presses. Never add a counter, or any other state read, to make an async value load again after a save: the reload after a save (below) already does that, and a counter on top loads everything twice.
 - Each component instance has its own state and loads, so a row component gives each row its own `@try`.
 - In `@catch`, put `error.message` and state in separate `{}`. A handler in `@catch` cannot read `error`. Only `error.name` and `error.message` survive.
 
@@ -64,7 +65,7 @@ export default function App() @{
 
 - First load shows `@pending`. Later loads keep the old content and put `aria-busy="true"` on it until the new answer shows. Never write `aria-busy`.
 - A failed refresh keeps the old content and shows `@catch` after it; a failed first load shows only `@catch`. `reset` runs the failed loads again.
-- After a save (a same-origin non-GET `fetch`) sent from a handler written in markup succeeds, every async value on the page loads again once, old content kept and busy. A `POST` read inside an async value is not reloaded. Do not refetch, and do not copy the save's answer into state to show it. A failed save reloads nothing.
+- After a save (a same-origin non-GET `fetch`) sent from a handler written in markup succeeds, every async value on the page loads again once, old content kept and busy. A `POST` read inside an async value is not reloaded. Do not refetch, do not bump a state the async value reads (`changes++` with `void changes;` inside it), and do not copy the save's answer into state to show it. If the content did not change after a save, check that the `fetch` is sent from the handler before its first `await` and that it succeeded; a counter hides that defect. A failed save reloads nothing.
 - A state a handler sets before its first `await` (`saving = draft`) and clears after the save keeps showing until the reload is on screen, so a "saving" row hands over with no gap. Until that `await`, a handler reads what the page shows.
 - `<form onSubmit={async (event) => { event.preventDefault(); … }}>` gets `aria-busy="true"` and its submit button `aria-disabled="true"` until the promise settles, or until the reload after a successful save lands. Repeat presses are ignored only for the same values from the same button, and not on a page's first submit.
 - A component inside an `@if` that closes drops its load; opened again, it starts from `@pending`.

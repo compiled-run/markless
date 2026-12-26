@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { transformSync } from 'rolldown/experimental';
+import { transformSync } from 'rolldown/utils';
 import { afterEach, expect, test, vi } from 'vitest';
 
 type Input = { root: ParentNode; value?: unknown; event?: unknown };

@@ -43,6 +43,8 @@ export type RowChunkPlanInput = RowMintInput & {
 	readonly branches: RenderDataArtifact['branches'];
 	readonly rowChunkId: string;
 	readonly rowNames: ReadonlyArray<string>;
+	/** Whether a new item under the same key can pick another arm. */
+	readonly itemPicks: (slot: RowBranch) => boolean;
 	/** Whether nothing but a caller's props can change the list. */
 	readonly propsDecideRows: boolean;
 	/** Whether a nested list builds its own rows inside a row the browser built. */
@@ -54,7 +56,7 @@ export type RowChunkPlanInput = RowMintInput & {
 	readonly servedRowsOnly?: true;
 };
 
-/** Whether page state picks an arm in the row that the browser draws from its chunk. */
+/** Whether the row has an arm the browser draws from its chunk while the rest of the row stays. */
 export const drawsRowArms = (row: { readonly rowTemplate?: RowTemplate }): boolean =>
 	row.rowTemplate?.branchSlots?.some((branch: BranchSlot) => branch.drawnArms) === true;
 
@@ -152,6 +154,10 @@ function rowBranch(
 	);
 	const plainFollowsPage =
 		plain && (readsPage(input, rowChunk, plain) || armIsWired || armHoldsLive(input, rowChunk, plain));
+	const itemPicks = addressed && input.itemPicks(slot);
+	const drawn = () => drawnBranch(input, rowChunk, slot, place, { addressed, itemPicks }, patched);
+	const byItem = itemPicks ? drawn() : null;
+	if (byItem) return byItem;
 	if (plain && (plainFollowsPage || (addressed && readsPlace(input, plain, plain.arms)))) {
 		if (!addressed) return null;
 		patched.add(slot);
@@ -159,7 +165,18 @@ function rowBranch(
 			for (const held of input.chunks.find((candidate) => candidate.id === id)?.slots ?? []) patched.add(held);
 		return { slot: { ...plain, ...place }, live: true };
 	}
-	// An arm that renders a component is drawn with its row, and again by itself when page state picks it.
+	return drawn();
+}
+
+// An arm drawn with its row, and again by itself when page state or the row's item picks another.
+function drawnBranch(
+	input: RowChunkPlanInput,
+	rowChunk: SemanticMarkupChunk,
+	slot: RowBranch,
+	place: Pick<BranchSlot, 'path'>,
+	{ addressed, itemPicks }: { readonly addressed: boolean; readonly itemPicks: boolean },
+	patched: Set<SemanticMarkupSlot>,
+): { readonly slot: BranchSlot; readonly live: boolean } | null {
 	const site = input.branches.find((candidate) => candidate.branchSiteId === slot.branchSiteId);
 	const test = input.branchTest(slot);
 	if (!site || site.asyncBoundaryId || !test) return null;
@@ -176,7 +193,7 @@ function rowBranch(
 		arm?.slots.some((held) => held.kind === 'repeat' || held.kind === 'async'),
 	);
 	if (pagePicks && armsHoldPart) return null;
-	const flips = pagePicks || (addressed && !armsHoldPart && readsPlace(input, test));
+	const flips = pagePicks || (addressed && !armsHoldPart && (itemPicks || readsPlace(input, test)));
 	const armInput = addressed ? input : { ...input, placeNames: new Set<string>() };
 	const arms: Array<BranchSlot['arms'][number]> = [];
 	let live = flips;

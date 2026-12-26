@@ -3,7 +3,7 @@
 // used a UI framework before, and describes what Markless actually does.
 //
 // Sources for the wording: goals/compiled-website/notes/T001-authoring-surface.md
-// section 1, and specs/framework/12-arm-rendering.md (the @pending deadline rule).
+// section 1, and docs/specs/framework/12-arm-rendering.md (the @pending deadline rule).
 
 export type TokenDoc = {
 	/** Short label for what kind of thing the token is. */

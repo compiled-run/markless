@@ -100,6 +100,7 @@ const SETUP_COMMANDS = [
 	/^pnpm install\b/,
 	/^corepack enable\b/,
 	/\bplaywright install\b/,
+	/\bplaywright-packages\.sh\b/,
 	/^mkdir -p\b/,
 ];
 const CI_ONLY_COMMANDS = [/^echo ok > \S+-completed\.txt$/];
@@ -412,7 +413,7 @@ const runJobs = (workflow, options) => {
 					if (
 						step.kind === 'setup' &&
 						!setup.includes(step.command) &&
-						(canInstallSystemDeps || !/install-deps/.test(step.command))
+						(canInstallSystemDeps || !/install-deps|playwright-packages\.sh/.test(step.command))
 					)
 						setup.push(step.command);
 		for (const command of setup) {
