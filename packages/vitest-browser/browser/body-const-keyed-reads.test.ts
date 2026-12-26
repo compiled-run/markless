@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import Page from './fixtures/body-const-keyed-reads.tsrx';
+import Page from './fixtures/body-const-keyed-reads.tsui';
 
 // Top-level markup indexing a component-body const by state, outside any @if, follows each write.
 

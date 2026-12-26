@@ -111,7 +111,7 @@ try {
 	if (!types && files.length) {
 		// The parser Markless reads these files with.
 		const compiler = createRequire(join(root, '../compiler/package.json'));
-		const { parse } = await import(pathToFileURL(compiler.resolve('@tsrx/yuku')).href);
+		const { parse } = await import(pathToFileURL(compiler.resolve('@markless/yuku')).href);
 		for (const file of files) {
 			const { diagnostics } = parse(readFileSync(join(inserted, file), 'utf8'));
 			if (diagnostics.length) process.exitCode = 1;

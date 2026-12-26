@@ -9,14 +9,14 @@ import { marklessThen } from '../../../../web/src/ssr-data/awaitable.ts';
 import { marklessWhenLoaded, PACK_RESIDENT } from '../../../../web/src/fns/resident-load.ts';
 import { type StructureToken, withProjectionSpan } from '../../../../web/src/ssr-data/renderer.ts';
 import { marklessSsrRosterPositionContext } from '../../../../web/src/fns/roster-position.ts';
-import { STORAGE_RENDER_CONTEXT_READER } from '../../../../serializer/src/storage-slot.ts';
+import { STORAGE_RENDER_CONTEXT_READER } from '../../../../serializer/src/storage/slot.ts';
 import { marklessSsrIslandRosterAnswered } from '../../../../web/src/prerender/island-roster.ts';
 import type { KeepParts } from '../../../../web/src/fns/keep-parts-hook.ts';
 import {
 	protocolInstancePath,
 	protocolInstanceQualifies,
 	protocolStateVersion,
-} from '../../../../serializer/src/protocol-constants.ts';
+} from '../../../../serializer/src/protocol/constants.ts';
 import { isUncountedComment } from '../../../../web/src/resume-anchor-census.ts';
 import type { ProtocolViewPayload } from '../../../../serializer/src/protocol.ts';
 import type { ResumeKeyedRepeatRecord } from '../../../../web/src/resume-types.ts';
@@ -136,7 +136,7 @@ function mdxChildImportKey(componentIndex: number): string {
 	return `mdx:${componentIndex}`;
 }
 
-// MDX contributes only static markup records. Imported TSRX children keep their
+// MDX contributes only static markup records. Imported TSUI children keep their
 // compiler-emitted render-data surfaces and compose through ordinary child edges.
 export function createMdxRenderDataSurface(
 	parts: ReadonlyArray<MdxRoutePart>,

@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import App from './fixtures/prop-computed-child.tsrx';
+import App from './fixtures/prop-computed-child.tsui';
 
 // Defect 100. A child whose computed() derives from a live graph-bound prop
 // installs the composed-symbol emission, and the prerender evaluator used to

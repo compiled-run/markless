@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import Vote from './row-calls-component-function/vote.tsrx';
+import Vote from './row-calls-component-function/vote.tsui';
 
 // A row's text calls a function its component declares, so every row reads the whole list through it.
 

@@ -1,7 +1,7 @@
 import { beforeEach, expect, test } from 'vitest';
 import { render, renderSSR } from '../../src/index.ts';
-import KindPage from './c-kind-page.tsrx';
-import SwitchPage from './c-switch-page.tsrx';
+import KindPage from './c-kind-page.tsui';
+import SwitchPage from './c-switch-page.tsui';
 import { installServer, resetServer, server, type Board } from './grid-server.ts';
 import { fullTimeline, oneStep, type Shape } from './timeline.ts';
 

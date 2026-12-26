@@ -1,14 +1,14 @@
 import { beforeEach, test } from 'vitest';
 import { render, renderSSR, renderStream } from '../../src/index.ts';
-import SwitcherPage from './f-switcher-page.tsrx';
-import TabsPage from './f-tabs-page.tsrx';
-import OpenSwitcherPage from './f-open-switcher-page.tsrx';
-import SwitcherShell from './f-switcher-nested-page.tsrx';
-import TabsShell from './f-tabs-nested-page.tsrx';
-import SwitcherFrame from './f-switcher-deeper-page.tsrx';
-import TabsFrame from './f-tabs-deeper-page.tsrx';
-import RowTabsPage from './f-row-tabs-page.tsrx';
-import RowTabsShell from './f-row-tabs-nested-page.tsrx';
+import SwitcherPage from './f-switcher-page.tsui';
+import TabsPage from './f-tabs-page.tsui';
+import OpenSwitcherPage from './f-open-switcher-page.tsui';
+import SwitcherShell from './f-switcher-nested-page.tsui';
+import TabsShell from './f-tabs-nested-page.tsui';
+import SwitcherFrame from './f-switcher-deeper-page.tsui';
+import TabsFrame from './f-tabs-deeper-page.tsui';
+import RowTabsPage from './f-row-tabs-page.tsui';
+import RowTabsShell from './f-row-tabs-nested-page.tsui';
 import { installServer, resetServer, type Board } from './grid-server.ts';
 import { fullTimeline, playStream, type Shape } from './timeline.ts';
 

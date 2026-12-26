@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import Page from './fixtures/pwr-page.tsrx';
-import RowsPage from './fixtures/pwr-rows-page.tsrx';
+import Page from './fixtures/pwr-page.tsui';
+import RowsPage from './fixtures/pwr-rows-page.tsui';
 
 // T071: widget resolution follows the RENDERED tree. A part written inside a
 // component that COMPOSES a family root belongs to that composed root, because

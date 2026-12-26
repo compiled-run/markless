@@ -14,7 +14,7 @@ import { compileTsrxModule } from '../../src/index.ts';
  */
 
 async function compile(source: string) {
-	return compileTsrxModule({ filename: 'src/Dial.tsrx', source, symbols: [] });
+	return compileTsrxModule({ filename: 'src/Dial.tsui', source, symbols: [] });
 }
 
 function eventSymbolSources(result: Awaited<ReturnType<typeof compile>>) {

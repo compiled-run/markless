@@ -95,7 +95,7 @@ export const entry: ErrorEntry = {
 					},
 					{
 						id: 'r4',
-						text: "'./basket.tsrx'",
+						text: "'./basket.tsui'",
 						style: 'color:#032f62;--shiki-dark:var(--syntax-str)',
 					},
 					{

@@ -9,7 +9,7 @@ export {
 	DateBoxYearInput as yearinput,
 	dateboxState,
 	dateboxState as state,
-} from './datebox.tsrx';
+} from './datebox.tsui';
 export type {
 	DateBoxDayInputProps,
 	DateBoxDescriptionProps,

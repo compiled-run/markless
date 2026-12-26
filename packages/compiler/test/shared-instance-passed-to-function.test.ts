@@ -19,8 +19,8 @@ async function compilePage(definitionReturn: string, extra = '') {
 	const results = await compileTsrxModulesWithInterfaces([
 		{ filename: 'src/helpers.ts', source: helpers, importSource: './helpers.ts' },
 		{
-			filename: 'src/counter.tsrx',
-			importSource: './counter.tsrx',
+			filename: 'src/counter.tsui',
+			importSource: './counter.tsui',
 			source: `
 import { shared, state } from '@markless/core';
 
@@ -32,10 +32,10 @@ export const counter = shared(() => {
 `,
 		},
 		{
-			filename: 'src/page.tsrx',
+			filename: 'src/page.tsui',
 			source: `
 import { bump } from './helpers.ts';
-import { counter } from './counter.tsrx';
+import { counter } from './counter.tsui';
 
 export default function Page() @{
 	const c = counter();
@@ -57,11 +57,11 @@ for (const [shape, returned] of [
 		expect(errors(page)).toEqual([]);
 		const handler = page.symbolModules.modules.find((item) => item.kind === 'event-handler');
 		expect(handler?.source).toContain(
-			'bump(context.graph.read("shared:src/counter.tsrx#counter/state:tally"))',
+			'bump(context.graph.read("shared:src/counter.tsui#counter/state:tally"))',
 		);
 		// The call's change is marked on the node once it returns, as it is for state().
 		expect(handler?.source).toContain(
-			'[["shared:src/counter.tsrx#counter/state:tally", []]]',
+			'[["shared:src/counter.tsui#counter/state:tally", []]]',
 		);
 	});
 }
@@ -94,8 +94,8 @@ test('a function given a field of an instance with methods marks the field chang
 			source: `export function append(list: string[]) { list.push('x'); }`,
 		},
 		{
-			filename: 'src/shelf.tsrx',
-			importSource: './shelf.tsrx',
+			filename: 'src/shelf.tsui',
+			importSource: './shelf.tsui',
 			source: `
 import { shared, state } from '@markless/core';
 
@@ -106,10 +106,10 @@ export const shelf = shared(() => {
 `,
 		},
 		{
-			filename: 'src/library.tsrx',
+			filename: 'src/library.tsui',
 			source: `
 import { append } from './append.ts';
-import { shelf } from './shelf.tsrx';
+import { shelf } from './shelf.tsui';
 
 export default function Library() @{
 	const s = shelf();
@@ -122,15 +122,15 @@ export default function Library() @{
 	const library = results.at(-1)!;
 	expect(errors(library)).toEqual([]);
 	const handler = library.symbolModules.modules.find((item) => item.kind === 'event-handler');
-	expect(handler?.source).toContain('[["shared:src/shelf.tsrx#shelf/state:rack", ["books"]]]');
+	expect(handler?.source).toContain('[["shared:src/shelf.tsui#shelf/state:rack", ["books"]]]');
 });
 
 // A field that starts as a string, number or boolean cannot change in the callee, so nothing is marked.
 test('a function given a field that starts as a primitive marks nothing changed', async () => {
 	const results = await compileTsrxModulesWithInterfaces([
 		{
-			filename: 'src/bar.tsrx',
-			importSource: './bar.tsrx',
+			filename: 'src/bar.tsui',
+			importSource: './bar.tsui',
 			source: `
 import { shared, state } from '@markless/core';
 
@@ -141,9 +141,9 @@ export const bar = shared(() => {
 `,
 		},
 		{
-			filename: 'src/menu.tsrx',
+			filename: 'src/menu.tsui',
 			source: `
-import { bar } from './bar.tsrx';
+import { bar } from './bar.tsui';
 
 export default function Menu() @{
 	const b = bar();

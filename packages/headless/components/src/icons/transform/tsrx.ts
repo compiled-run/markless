@@ -1,4 +1,4 @@
-import { parse } from '@tsrx/yuku';
+import { parse } from '@markless/yuku';
 import MagicString from 'magic-string';
 import type { CollectionLoader } from '../collection-loader.ts';
 import type { ResolvedIconsOptions } from '../options.ts';

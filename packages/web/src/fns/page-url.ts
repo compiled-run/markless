@@ -1,5 +1,5 @@
 // Imported only by the resume module of a page the build found reads its query only in computed values and markup.
-import { PROTOCOL_PROPS_GRAPH_NODE_ID } from '../../../serializer/src/protocol-constants.ts';
+import { PROTOCOL_PROPS_GRAPH_NODE_ID } from '../../../serializer/src/protocol/constants.ts';
 import { getAlreadyResumedPayload } from '../payload-resume-registry.ts';
 import type { ResumeDomElement } from '../resume-types.ts';
 

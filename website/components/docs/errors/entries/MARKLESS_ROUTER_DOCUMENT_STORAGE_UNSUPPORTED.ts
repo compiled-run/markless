@@ -3,7 +3,7 @@ import type { ErrorEntry } from '../types.ts';
 
 export const entry: ErrorEntry = {
 	code: 'MARKLESS_ROUTER_DOCUMENT_STORAGE_UNSUPPORTED',
-	title: 'document.tsrx uses storage()',
+	title: 'document.tsui uses storage()',
 	area: 'router',
 	packageName: '@markless/router',
 	stage: 'runtime',

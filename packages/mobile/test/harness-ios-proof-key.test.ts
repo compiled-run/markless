@@ -38,9 +38,9 @@ const files: Record<string, string> = {
 	'repo/pnpm-lock.yaml': 'lock',
 	'repo/.github/workflows/native-proofs.yml': 'workflow',
 	'repo/packages/mobile/proofs/ladder.ts': 'ladder',
-	'repo/packages/mobile/proofs/01-a/App.tsrx': 'a',
-	'repo/packages/mobile/proofs/02-b/App.tsrx': 'b',
-	'repo/packages/mobile/proofs/03-c/App.tsrx': 'c, not run on CI',
+	'repo/packages/mobile/proofs/01-a/App.tsui': 'a',
+	'repo/packages/mobile/proofs/02-b/App.tsui': 'b',
+	'repo/packages/mobile/proofs/03-c/App.tsui': 'c, not run on CI',
 	'job/bundle/mobile/src/adapters/ios/Host.swift': 'swift host',
 	'job/bundle/mobile/src/adapters/android/Host.kt': 'kotlin host',
 	'job/bundle/mobile/conformance/counter.json': '{}',
@@ -74,7 +74,7 @@ describe('the Native proofs iOS pass key', () => {
 			'repo/pnpm-lock.yaml',
 			'repo/.github/workflows/native-proofs.yml',
 			'repo/packages/mobile/proofs/ladder.ts',
-			'repo/packages/mobile/proofs/01-a/App.tsrx',
+			'repo/packages/mobile/proofs/01-a/App.tsui',
 		]) {
 			const before = key();
 			write(join(scratch, path), edited(path));
@@ -92,7 +92,7 @@ describe('the Native proofs iOS pass key', () => {
 			'repo/packages/mobile/src/runner/daemon.ts',
 			'job/bundle/mobile/src/adapters/android/Host.kt',
 			'job/bundle/rungs/01-a/assets/android/payload.json',
-			'repo/packages/mobile/proofs/03-c/App.tsrx',
+			'repo/packages/mobile/proofs/03-c/App.tsui',
 		])
 			write(join(scratch, path), edited(path));
 		write(join(scratch, 'repo/packages/mobile/proofs/01-a/screenshots/ios/step-1.png'), 'png');

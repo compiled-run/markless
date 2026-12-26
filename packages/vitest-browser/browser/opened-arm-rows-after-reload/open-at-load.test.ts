@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
 import { answered } from './api.ts';
-import OpenCardsPage from './open-cards-page.tsrx';
-import OpenDerivedPage from './open-derived-page.tsrx';
-import OpenDirectPage from './open-direct-page.tsrx';
+import OpenCardsPage from './open-cards-page.tsui';
+import OpenDerivedPage from './open-derived-page.tsui';
+import OpenDirectPage from './open-direct-page.tsui';
 
 // A keyed @for in a child arm open from the first paint builds each row once when the async prop reloads while it stays open.
 

@@ -148,6 +148,14 @@ export type ResumeRepeatRowHook = (
 export type RowBehaviorsLoader = {
 	readonly __marklessRowBehaviors?: () => Promise<typeof import('./fns/row-behaviors.ts')>;
 };
+
+/** A state read of a row's slot. */
+export type SlotRead = { readonly graphNodeId: string; readonly path?: ReadonlyArray<string> };
+/** The state a list's rows were painted from. */
+export type PaintSnapshot = {
+	readonly moved: (read: SlotRead) => boolean;
+	readonly collections?: Map<string, ReadonlyArray<unknown>>;
+};
 export type ResumeNestedRepeatsHost = {
 	readonly __marklessNestedRepeats?: (
 		...input: Parameters<typeof import('./fns/nested-repeats.ts').wireNestedRepeats>

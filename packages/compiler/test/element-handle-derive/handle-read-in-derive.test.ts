@@ -22,7 +22,7 @@ function refusals(result: Awaited<ReturnType<typeof compile>>) {
 
 test('a singular handle read in a part computed is refused by name', async () => {
 	const result = await compile(
-		'src/Single.tsrx',
+		'src/Single.tsui',
 		`
 import { computed, element, state } from '@markless/core';
 
@@ -48,7 +48,7 @@ export default function SingleRoot() @{
 
 test('a plural handle read in a part computed is refused', async () => {
 	const result = await compile(
-		'src/Plural.tsrx',
+		'src/Plural.tsui',
 		`
 import { computed, element, shared, state } from '@markless/core';
 
@@ -84,7 +84,7 @@ export function PluralItem({ value }) @{
 
 test('a handle read in a shared factory computed is refused and names the factory', async () => {
 	const result = await compile(
-		'src/Factory.tsrx',
+		'src/Factory.tsui',
 		`
 import { computed, element, shared, state } from '@markless/core';
 
@@ -115,7 +115,7 @@ export function FactoryItem({ value }) @{
 
 test('the same read in an event handler still compiles', async () => {
 	const result = await compile(
-		'src/Handler.tsrx',
+		'src/Handler.tsui',
 		`
 import { element, state } from '@markless/core';
 
@@ -140,7 +140,7 @@ export default function Probe() @{
 
 test('a computed that only reads a state cell beside a handle still compiles', async () => {
 	const result = await compile(
-		'src/StateOnly.tsrx',
+		'src/StateOnly.tsui',
 		`
 import { computed, element, state } from '@markless/core';
 
@@ -164,7 +164,7 @@ export default function Gauge() @{
  */
 test('the refusal names the declaring component under same-module sibling parts', async () => {
 	const result = await compile(
-		'src/Siblings.tsrx',
+		'src/Siblings.tsui',
 		`
 import { computed, element, state } from '@markless/core';
 

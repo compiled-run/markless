@@ -1,5 +1,5 @@
 import type { ProtocolRowTemplateSlotValue, ProtocolViewPayload } from '@markless/serializer';
-import type { JSXForExpression, JSXIfExpression, JSXSwitchExpression } from '@tsrx/yuku';
+import type { JSXForExpression, JSXIfExpression, JSXSwitchExpression } from '@markless/yuku';
 import type { Node, Program } from 'yuku';
 import { rootNamesIn } from '../../artifact-helpers/names.ts';
 import { walkNode } from '../../ast/nodes.ts';

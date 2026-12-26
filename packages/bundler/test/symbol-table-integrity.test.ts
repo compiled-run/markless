@@ -9,7 +9,7 @@ describe('generated symbol-table identity integrity', () => {
 	test.each(['local', 'renamed'])(
 		'accepts a retained %s symbol namespace inside its direct route chunk',
 		(name) => {
-			const source = `/components/${name}.tsrx`;
+			const source = `/components/${name}.tsui`;
 			const resolver = `virtual:markless:resolver:${name}`;
 			const symbol = {
 				symbolId: 'symbol:0',
@@ -44,7 +44,7 @@ describe('generated symbol-table identity integrity', () => {
 	test.each(['missing', 'wrong-export', 'wrong-module', 'external', 'table'])(
 		'rejects %s evidence for a symbol absent from public exports',
 		(mode) => {
-			const source = '/components/local.tsrx';
+			const source = '/components/local.tsui';
 			const resolver = 'virtual:markless:resolver:local';
 			const symbol = {
 				symbolId: 'symbol:0',
@@ -110,7 +110,7 @@ describe('generated symbol-table identity integrity', () => {
 	])(
 		'routes a bundled symbol the bundler moved into a shared chunk through its bundle facade ($name)',
 		({ bundleExportsInternal }) => {
-			const source = '/harbor/Dock.tsrx';
+			const source = '/harbor/Dock.tsui';
 			const resolver = 'virtual:markless:resolver:dock';
 			const moved = {
 				symbolId: 'symbol:4',
@@ -186,14 +186,14 @@ describe('generated symbol-table identity integrity', () => {
 			kind: 'event' as const,
 		};
 		const manifest = {
-			source: '/quay.tsrx',
+			source: '/quay.tsui',
 			payload: { virtualModuleId: 'payload' },
 			resolver: { virtualModuleId: resolver },
 			symbols: [symbol],
 		};
 		const bundle: Record<string, unknown> = {
 			'route.js': {
-				...chunk({ fileName: 'route.js', moduleIds: ['/quay.tsrx', resolver] }),
+				...chunk({ fileName: 'route.js', moduleIds: ['/quay.tsui', resolver] }),
 				code: `const table=${JSON.stringify([1, null, resolver, [symbol.virtualModuleId], [symbol.exportName], { [symbol.symbolId]: [0, 0] }])};`,
 			},
 			'shared.js': {
@@ -223,7 +223,7 @@ describe('generated symbol-table identity integrity', () => {
 			kind: 'event' as const,
 		};
 		const manifest = {
-			source: '/current.tsrx',
+			source: '/current.tsui',
 			payload: { virtualModuleId: 'payload' },
 			resolver: { virtualModuleId: resolver },
 			symbols: [symbol],
@@ -258,7 +258,7 @@ describe('generated symbol-table identity integrity', () => {
 			kind: 'event' as const,
 		}));
 		const manifest = {
-			source: '/wide.tsrx',
+			source: '/wide.tsui',
 			payload: { virtualModuleId: 'payload' },
 			resolver: { virtualModuleId: resolver },
 			symbols,
@@ -270,7 +270,7 @@ describe('generated symbol-table identity integrity', () => {
 			.join(',');
 		const bundle: Record<string, unknown> = {
 			'route.js': {
-				...chunk({ fileName: 'route.js', moduleIds: ['/wide.tsrx', resolver] }),
+				...chunk({ fileName: 'route.js', moduleIds: ['/wide.tsui', resolver] }),
 				code: `const table=[1,null,${JSON.stringify(resolver)},${JSON.stringify(symbols.map((symbol) => symbol.virtualModuleId))},${JSON.stringify(symbols.map((symbol) => symbol.exportName))},{${rows}}];`,
 			},
 			'pack.js': {
@@ -299,7 +299,7 @@ describe('generated symbol-table identity integrity', () => {
 	});
 
 	test('rejects unemitted and queried-id-only symbol chunks', () => {
-		const source = '/workspace/app/pages/index.tsrx';
+		const source = '/workspace/app/pages/index.tsui';
 		const missingId = 'virtual:markless:symbol:missing';
 		const queriedOnlyId = 'virtual:markless:symbol:queried-only';
 		const manifest: MarklessTransformManifest = {
@@ -352,7 +352,7 @@ describe('generated symbol-table identity integrity', () => {
 	});
 
 	test('routes a packed source through the chunk holding it, not its re-export facade', () => {
-		const source = '/lantern/Wick.tsrx?markless-symbols';
+		const source = '/lantern/Wick.tsui?markless-symbols';
 		const symbol = {
 			symbolId: 'symbol:0',
 			virtualModuleId: 'virtual:markless:symbol:wick:0',
@@ -455,7 +455,7 @@ describe('generated symbol-table identity integrity', () => {
 				kind: 'event' as const,
 			};
 			const manifest = {
-				source: '/ember.tsrx',
+				source: '/ember.tsui',
 				payload: { virtualModuleId: 'payload' },
 				resolver: { virtualModuleId: resolver },
 				symbols: [symbol],
@@ -474,7 +474,7 @@ describe('generated symbol-table identity integrity', () => {
 				...chunk({
 					fileName: 'pack.js',
 					moduleIds: [
-						'/ember.tsrx',
+						'/ember.tsui',
 						resolver,
 						...(claimed === 'pack.js' ? holder.moduleIds : []),
 					],
@@ -544,7 +544,7 @@ describe('generated symbol-table identity integrity', () => {
 				code.push(`const table${index}=${table},loads${index}=${loader};`);
 				bundle[fileName] = holder;
 				manifests.push({
-					source: `/${name}.tsrx`,
+					source: `/${name}.tsui`,
 					payload: { virtualModuleId: 'payload' },
 					resolver: { virtualModuleId: resolver },
 					symbols,

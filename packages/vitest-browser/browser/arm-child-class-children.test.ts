@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import { FramedToggle } from './arm-child-class-children/page.tsrx';
+import { FramedToggle } from './arm-child-class-children/page.tsui';
 
 // Children placed after a component whose @if arms hold a child with a conditional class keep their attribute writes.
 afterEach(() => cleanup());

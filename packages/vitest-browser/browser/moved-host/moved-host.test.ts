@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { render, renderSSR } from '../../src/index.ts';
-import MovedPage from './moved-page.tsrx';
+import MovedPage from './moved-page.tsui';
 
 // A script that moves served markup (a dialog portaled to the end of the page) takes it out and puts it back in one task.
 for (const mode of ['csr', 'ssr'] as const)

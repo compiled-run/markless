@@ -27,13 +27,13 @@ Format, lint and type-check everything, as CI would:
 {{run}} check
 ```
 
-Type-check every `.ts` and `.tsrx` file:
+Type-check every `.ts` and `.tsui` file:
 
 ```sh
 {{run}} typecheck
 ```
 
-Lint every `.ts` and `.tsrx` file:
+Lint every `.ts` and `.tsui` file:
 
 ```sh
 {{run}} lint

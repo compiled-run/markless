@@ -9,49 +9,49 @@ import {
 const routePairs = (manifest: RouteManifest) =>
 	manifest.routes.map((route) => [route.pathname, route.file]);
 
-test('builds Markless Router routes from .tsrx and .mdx pages only', () => {
+test('builds Markless Router routes from .tsui and .mdx pages only', () => {
 	const manifest = buildRouteManifestFromFileIds([
-		'/pages/index.tsrx',
-		'/pages/about.tsrx',
-		'/pages/blog/[slug].tsrx',
+		'/pages/index.tsui',
+		'/pages/about.tsui',
+		'/pages/blog/[slug].tsui',
 		'/pages/docs/[...slug].mdx',
 		'/pages/legacy.tsx',
 		'/pages/legacy.jsx',
 	]);
 
 	expect(routePairs(manifest)).toEqual([
-		['/', 'pages/index.tsrx'],
-		['/about', 'pages/about.tsrx'],
-		['/blog/:slug', 'pages/blog/[slug].tsrx'],
+		['/', 'pages/index.tsui'],
+		['/about', 'pages/about.tsui'],
+		['/blog/:slug', 'pages/blog/[slug].tsui'],
 		['/docs/**', 'pages/docs/[...slug].mdx'],
 	]);
 });
 
 test('keeps top-level request and asset directories out of UI routes', () => {
 	const manifest = buildRouteManifestFromFileIds([
-		'/pages/index.tsrx',
-		'/api/health.tsrx',
-		'/middleware/auth.tsrx',
-		'/public/example.tsrx',
-		'/src/pages/hidden.tsrx',
+		'/pages/index.tsui',
+		'/api/health.tsui',
+		'/middleware/auth.tsui',
+		'/public/example.tsui',
+		'/src/pages/hidden.tsui',
 	]);
 
-	expect(routePairs(manifest)).toEqual([['/', 'pages/index.tsrx']]);
+	expect(routePairs(manifest)).toEqual([['/', 'pages/index.tsui']]);
 });
 
 test('matches static routes before dynamic routes and extracts params', () => {
 	const manifest = buildRouteManifestFromFileIds([
-		'/pages/blog/[slug].tsrx',
-		'/pages/blog/test.tsrx',
+		'/pages/blog/[slug].tsui',
+		'/pages/blog/test.tsui',
 		'/pages/docs/[...slug].mdx',
 	]);
 
 	expect(matchRouteManifest('/blog/test', manifest)).toMatchObject({
-		route: { file: 'pages/blog/test.tsrx' },
+		route: { file: 'pages/blog/test.tsui' },
 		params: {},
 	});
 	expect(matchRouteManifest('/blog/hello', manifest)).toMatchObject({
-		route: { file: 'pages/blog/[slug].tsrx' },
+		route: { file: 'pages/blog/[slug].tsui' },
 		params: { slug: 'hello' },
 	});
 	expect(matchRouteManifest('/docs/guides/getting-started', manifest)).toMatchObject({
@@ -63,22 +63,22 @@ test('matches static routes before dynamic routes and extracts params', () => {
 
 test('matches a page whose file name a URL percent-encodes', () => {
 	const manifest = buildRouteManifestFromFileIds([
-		'/pages/a b.tsrx',
-		'/pages/folder with space/æøå.tsrx',
-		'/pages/[slug].tsrx',
+		'/pages/a b.tsui',
+		'/pages/folder with space/æøå.tsui',
+		'/pages/[slug].tsui',
 	]);
 
-	expect(matchRouteManifest('/a%20b', manifest)?.route.file).toBe('pages/a b.tsrx');
+	expect(matchRouteManifest('/a%20b', manifest)?.route.file).toBe('pages/a b.tsui');
 	expect(matchRouteManifest('/folder%20with%20space/%C3%A6%C3%B8%C3%A5', manifest)?.route.file).toBe(
-		'pages/folder with space/æøå.tsrx',
+		'pages/folder with space/æøå.tsui',
 	);
-	expect(matchRouteManifest('/a%2', manifest)?.route.file).toBe('pages/[slug].tsrx');
+	expect(matchRouteManifest('/a%2', manifest)?.route.file).toBe('pages/[slug].tsui');
 });
 
 test('decodes params one path segment at a time, as web routers do', () => {
 	const manifest = buildRouteManifestFromFileIds([
-		'/pages/item/[itemId].tsrx',
-		'/pages/files/[...path].tsrx',
+		'/pages/item/[itemId].tsui',
+		'/pages/files/[...path].tsui',
 	]);
 	const params = (pathname: string) => matchRouteManifest(pathname, manifest)?.params;
 
@@ -96,21 +96,21 @@ test('decodes params one path segment at a time, as web routers do', () => {
 
 test('reserves root status pages without adding normal status routes', () => {
 	const manifest = buildRouteManifestFromFileIds([
-		'/pages/index.tsrx',
-		'/pages/404.tsrx',
+		'/pages/index.tsui',
+		'/pages/404.tsui',
 		'/pages/500.mdx',
 	]);
 
-	expect(routePairs(manifest)).toEqual([['/', 'pages/index.tsrx']]);
+	expect(routePairs(manifest)).toEqual([['/', 'pages/index.tsui']]);
 	expect(manifest.statusPages).toEqual({
-		notFound: 'pages/404.tsrx',
+		notFound: 'pages/404.tsui',
 		error: 'pages/500.mdx',
 	});
 });
 
-test('fails on route conflicts across TSRX and MDX', () => {
-	expect(() => buildRouteManifestFromFileIds(['/pages/docs.tsrx', '/pages/docs.mdx'])).toThrow(
-		['Route conflict: /docs is defined by both:', '- pages/docs.mdx', '- pages/docs.tsrx'].join(
+test('fails on route conflicts across TSUI and MDX', () => {
+	expect(() => buildRouteManifestFromFileIds(['/pages/docs.tsui', '/pages/docs.mdx'])).toThrow(
+		['Route conflict: /docs is defined by both:', '- pages/docs.mdx', '- pages/docs.tsui'].join(
 			'\n',
 		),
 	);
@@ -118,34 +118,34 @@ test('fails on route conflicts across TSRX and MDX', () => {
 
 test('fails on static and dynamic route conflicts with exact files', () => {
 	expect(() =>
-		buildRouteManifestFromFileIds(['/pages/blog.tsrx', '/pages/blog/index.tsrx']),
+		buildRouteManifestFromFileIds(['/pages/blog.tsui', '/pages/blog/index.tsui']),
 	).toThrow(
 		[
 			'Route conflict: /blog is defined by both:',
-			'- pages/blog.tsrx',
-			'- pages/blog/index.tsrx',
+			'- pages/blog.tsui',
+			'- pages/blog/index.tsui',
 		].join('\n'),
 	);
 	expect(() =>
-		buildRouteManifestFromFileIds(['/pages/blog/[id].tsrx', '/pages/blog/[slug].tsrx']),
+		buildRouteManifestFromFileIds(['/pages/blog/[id].tsui', '/pages/blog/[slug].tsui']),
 	).toThrow(
 		[
 			'Route conflict: /blog/:param is defined by both:',
-			'- pages/blog/[id].tsrx',
-			'- pages/blog/[slug].tsrx',
+			'- pages/blog/[id].tsui',
+			'- pages/blog/[slug].tsui',
 		].join('\n'),
 	);
 });
 
 test('serves page files under pages/api/ as pages beside the endpoints in api/', () => {
 	const manifest = buildRouteManifestFromFileIds([
-		'/pages/api/index.tsrx',
+		'/pages/api/index.tsui',
 		'/pages/api/reference.mdx',
-		'/pages/api/contact.tsrx',
+		'/pages/api/contact.tsui',
 	]);
 	expect(routePairs(manifest)).toEqual([
-		['/api', 'pages/api/index.tsrx'],
-		['/api/contact', 'pages/api/contact.tsrx'],
+		['/api', 'pages/api/index.tsui'],
+		['/api/contact', 'pages/api/contact.tsui'],
 		['/api/reference', 'pages/api/reference.mdx'],
 	]);
 	expect(() =>
@@ -159,31 +159,31 @@ test('serves page files under pages/api/ as pages beside the endpoints in api/',
 
 test('fails when a page and an endpoint both answer a GET at one address', () => {
 	expect(() =>
-		assertNoEndpointConflicts(buildRouteManifestFromFileIds(['/pages/api/health.tsrx']), [
+		assertNoEndpointConflicts(buildRouteManifestFromFileIds(['/pages/api/health.tsui']), [
 			'api/health.get.ts',
 		]),
 	).toThrow(
 		[
 			'Route conflict: /api/health is answered by both a page and an endpoint:',
-			'- pages/api/health.tsrx',
+			'- pages/api/health.tsui',
 			'- api/health.get.ts',
 		].join('\n'),
 	);
 	expect(() =>
-		assertNoEndpointConflicts(buildRouteManifestFromFileIds(['/pages/api/[name].tsrx']), [
+		assertNoEndpointConflicts(buildRouteManifestFromFileIds(['/pages/api/[name].tsui']), [
 			'api/users.ts',
 		]),
 	).toThrow('Route conflict: /api/users is answered by both a page and an endpoint:');
 	expect(() =>
-		assertNoEndpointConflicts(buildRouteManifestFromFileIds(['/pages/api/index.tsrx']), [
+		assertNoEndpointConflicts(buildRouteManifestFromFileIds(['/pages/api/index.tsui']), [
 			'api/[...rest].ts',
 		]),
 	).not.toThrow();
 });
 
 test('fails on non-final catch-all segments', () => {
-	expect(() => buildRouteManifestFromFileIds(['/pages/docs/[...slug]/edit.tsrx'])).toThrow(
-		'Catch-all route segments must be final: pages/docs/[...slug]/edit.tsrx',
+	expect(() => buildRouteManifestFromFileIds(['/pages/docs/[...slug]/edit.tsui'])).toThrow(
+		'Catch-all route segments must be final: pages/docs/[...slug]/edit.tsui',
 	);
 });
 
@@ -194,11 +194,11 @@ test('orders routes without a locale collator, which costs the first client navi
 	};
 	try {
 		const manifest = buildRouteManifestFromFileIds([
-			'pages/zeta.tsrx',
-			'pages/Alpha.tsrx',
-			'pages/alpha.tsrx',
-			'pages/[slug].tsrx',
-			'pages/index.tsrx',
+			'pages/zeta.tsui',
+			'pages/Alpha.tsui',
+			'pages/alpha.tsui',
+			'pages/[slug].tsui',
+			'pages/index.tsui',
 		]);
 		expect(manifest.routes.map((route) => route.pathname)).toEqual([
 			'/',

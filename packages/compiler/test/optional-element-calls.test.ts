@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import { compileTsrxModule } from '../src/compile-module.ts';
 
-const filename = '/workspace/website/components/Preference.tsrx';
+const filename = '/workspace/website/components/Preference.tsui';
 const compile = (source: string) =>
 	compileTsrxModule({ filename, source, symbols: [], omitAuthoredSource: true });
 

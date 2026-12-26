@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import App from './fixtures/attach-writes-state.tsrx';
+import App from './fixtures/attach-writes-state.tsui';
 
 afterEach(() => cleanup());
 

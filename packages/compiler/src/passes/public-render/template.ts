@@ -1,8 +1,9 @@
-import type { JSXForExpression, TemplateOutput } from '@tsrx/yuku';
+import type { JSXForExpression, TemplateOutput } from '@markless/yuku';
 import type { JSXChild, JSXElement, JSXFragment, Node, NodeType, Program } from 'yuku';
 import { is } from 'yuku/utils';
 import { fragmentAround } from '../../ast/fragment.ts';
 import { childNodes, type FunctionNode } from '../../ast/nodes.ts';
+import { componentExportNames } from '../../ast/component-exports.ts';
 import {
 	codeBlockOf,
 	getComponentFunction,
@@ -108,7 +109,8 @@ export function selectPublicRenderRoot(
 	ast: Program,
 	scriptRenderedExports?: readonly string[],
 ): PublicRenderRootSelection | null {
-	type Candidate = { readonly selection: PublicRenderRootSelection; readonly exportName?: string };
+	type Candidate = { readonly selection: PublicRenderRootSelection; readonly exportNames: ReadonlyArray<string> };
+	const namesOf = componentExportNames(ast);
 	const exported: Candidate[] = [];
 	let defaultExport: PublicRenderRootSelection | null = null;
 	let fallback: PublicRenderRootSelection | null = null;
@@ -118,19 +120,17 @@ export function selectPublicRenderRoot(
 		const root = firstComponentRoot(component.node);
 		if (!root) continue;
 		const selection = { component: component.node, componentName: component.name, root };
-		if (statement.type === 'ExportDefaultDeclaration') {
-			defaultExport ??= selection;
-			exported.push({ selection, exportName: 'default' });
-		} else if (statement.type === 'ExportNamedDeclaration')
-			exported.push({ selection, exportName: component.name });
+		const exportNames = namesOf.get(component.name) ?? [];
+		if (exportNames[0] === 'default') defaultExport ??= selection;
+		if (exportNames.length > 0) exported.push({ selection, exportNames });
 		fallback ??= selection;
 	}
 	const ruleRoot = defaultExport ?? exported[0]?.selection ?? fallback;
 	const ruleEntry: Candidate | undefined =
 		exported.find((entry) => entry.selection === ruleRoot) ??
-		(ruleRoot ? { selection: ruleRoot } : undefined);
+		(ruleRoot ? { selection: ruleRoot, exportNames: [] } : undefined);
 	return (
-		rootRenderedByScript(ruleEntry, exported, (entry) => entry.exportName, scriptRenderedExports)
+		rootRenderedByScript(ruleEntry, exported, (entry) => entry.exportNames, scriptRenderedExports)
 			?.selection ?? null
 	);
 }

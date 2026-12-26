@@ -7,7 +7,7 @@ import {
 	decodeProtocolPayloadLists,
 	type RuntimePayloadType,
 } from '@markless/serializer/record-templates';
-import { setDataField } from '../../serializer/src/value-own-field.ts';
+import { setDataField } from '../../serializer/src/value/own-field.ts';
 import { marklessAttributeValue, marklessWriteAttribute } from './dom-attribute.ts';
 import { pageNodes } from './resume-anchor-census.ts';
 import {

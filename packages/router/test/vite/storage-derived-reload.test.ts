@@ -39,7 +39,7 @@ const derivedMarkup = (direct: string) => `
 `;
 
 const derivedPage = (name: string, direct = '') => `import { computed, state, storage } from '@markless/core';
-import Badge from '../src/badge.tsrx';
+import Badge from '../src/badge.tsui';
 import * as words from '../src/words.ts';
 
 export default function ${name}() @{${derivedMarkup(direct)}}
@@ -57,7 +57,7 @@ const alone: Record<string, string> = {
 
 const files: Record<string, string> = {
 	'package.json': '{ "type": "module" }\n',
-	'document.tsrx': `import type { Children } from '@markless/core';
+	'document.tsui': `import type { Children } from '@markless/core';
 import { Html } from '@markless/router';
 
 export default function Document({ children }: { readonly children?: Children }) @{
@@ -74,11 +74,11 @@ export default function Document({ children }: { readonly children?: Children })
 export const say = (mood: string, taps: number) =>
 	\`\${mood.startsWith('happy') ? 'Feeling happy' : 'Feeling calm'} after \${taps} taps\`;
 `,
-	'src/badge.tsrx': `export default function Badge({ mood }: { readonly mood: string }) @{
+	'src/badge.tsui': `export default function Badge({ mood }: { readonly mood: string }) @{
 	<b data-badge>{mood}</b>
 }
 `,
-	'src/left.tsrx': `import { storage } from '@markless/core';
+	'src/left.tsui': `import { storage } from '@markless/core';
 import * as words from './words.ts';
 
 export default function Left() @{
@@ -86,7 +86,7 @@ export default function Left() @{
 	<p data-left>{words.say(mood, 0)}</p>
 }
 `,
-	'src/right.tsrx': `import { computed, storage } from '@markless/core';
+	'src/right.tsui': `import { computed, storage } from '@markless/core';
 
 export default function Right() @{
 	let mood = storage('mood', 'calm');
@@ -94,13 +94,13 @@ export default function Right() @{
 	<p data-right>{loud}</p>
 }
 `,
-	'pages/derived.tsrx': derivedPage('Derived'),
-	'pages/direct.tsrx': derivedPage('Direct', '\n\t\t<output data-direct>{mood}</output>'),
+	'pages/derived.tsui': derivedPage('Derived'),
+	'pages/direct.tsui': derivedPage('Direct', '\n\t\t<output data-direct>{mood}</output>'),
 	...Object.fromEntries(
 		Object.entries(alone).map(([name, markup]) => [
-			`pages/alone/${name}.tsrx`,
+			`pages/alone/${name}.tsui`,
 			`import { computed, state, storage } from '@markless/core';
-import Badge from '../../src/badge.tsrx';
+import Badge from '../../src/badge.tsui';
 import * as words from '../../src/words.ts';
 
 export default function Alone() @{
@@ -117,8 +117,8 @@ export default function Alone() @{
 `,
 		]),
 	),
-	'pages/shared.tsrx': `import Left from '../src/left.tsrx';
-import Right from '../src/right.tsrx';
+	'pages/shared.tsui': `import Left from '../src/left.tsui';
+import Right from '../src/right.tsui';
 
 export default function Shared() @{
 	<main>

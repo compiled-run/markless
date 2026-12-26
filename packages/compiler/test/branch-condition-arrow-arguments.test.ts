@@ -30,7 +30,7 @@ export default function Page() @{
 `;
 
 async function compile(condition: string, inline = false) {
-	const result = await compileTsrxModule({ filename: 'src/Page.tsrx', source: page(condition, inline), symbols: [] });
+	const result = await compileTsrxModule({ filename: 'src/Page.tsui', source: page(condition, inline), symbols: [] });
 	const refusals = result.semanticGraph.diagnostics.filter(
 		(diagnostic) => diagnostic.code === 'MARKLESS_TEMPLATE_EXPRESSION_UNSUPPORTED',
 	);

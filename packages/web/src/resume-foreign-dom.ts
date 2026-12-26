@@ -1,4 +1,4 @@
-import { PROTOCOL_LOCATOR_PATHS_ATTRIBUTE } from '../../serializer/src/protocol-locator-paths.ts';
+import { PROTOCOL_LOCATOR_PATHS_ATTRIBUTE } from '../../serializer/src/protocol/locator-paths.ts';
 import { decodeLocatorPaths, servedPageChildren } from './fns/served-census-repair.ts';
 import type { ResumeDomElement } from './resume-types.ts';
 

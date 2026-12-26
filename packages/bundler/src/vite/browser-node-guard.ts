@@ -416,7 +416,7 @@ function describeFinding(violation: NodeInBrowserViolation) {
 	}
 }
 
-/** The plain exports of `importer`, a compiled `.tsrx` module, whose code imports `imported` (a resolved id or a specifier). */
+/** The plain exports of `importer`, a compiled `.tsui` module, whose code imports `imported` (a resolved id or a specifier). */
 export type PlainExportCarriers = (importer: string, imported: string) => readonly string[];
 
 const noCarriers: PlainExportCarriers = () => [];
@@ -450,7 +450,7 @@ const browserRunCause = (named: ReadonlySet<BrowserRunSite>, needs: string) =>
 const carriedLine = (names: readonly string[], what = 'the next module') =>
 	`      its plain export${names.length > 1 ? 's' : ''} ${names.map((name) => `\`${name}\``).join(', ')} import${names.length > 1 ? '' : 's'} ${what}`;
 
-// Each chain module, and below a `.tsrx` module the plain exports that carry the next import.
+// Each chain module, and below a `.tsui` module the plain exports that carry the next import.
 function chainLines(
 	chain: readonly ChainLink[],
 	root: string,
@@ -478,7 +478,7 @@ const plainExportFix = (carried: Set<string>) =>
 	carried.size === 0
 		? []
 		: [
-				`Fix for ${[...carried].map((name) => `\`${name}\``).join(', ')}: a .tsrx file's plain exports ship to the browser with the file, so server-only code does not belong there. Move it into a .ts module that only server code imports, or load it inside \`if (import.meta.env.SSR)\` with \`await import(...)\`.`,
+				`Fix for ${[...carried].map((name) => `\`${name}\``).join(', ')}: a .tsui file's plain exports ship to the browser with the file, so server-only code does not belong there. Move it into a .ts module that only server code imports, or load it inside \`if (import.meta.env.SSR)\` with \`await import(...)\`.`,
 			];
 
 /** The error a browser build fails with: each import chain once, what its last module does, then how to fix it. */
@@ -932,7 +932,7 @@ export function browserNodeGuard(outputIsReplaced: () => boolean = () => false):
 					kept: (kept) => !standIns.has(id) || (kept.exports.get(id)?.length ?? 0) > 0,
 				});
 			}
-			// A compiled `.tsrx` module names the imports its plain exports reach; a refusal names those exports.
+			// A compiled `.tsui` module names the imports its plain exports reach; a refusal names those exports.
 			const carriedBy = new Map<string, readonly string[]>();
 			for (const id of this.getModuleIds()) {
 				const meta = this.getModuleInfo(id)?.meta as

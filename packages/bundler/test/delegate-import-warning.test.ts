@@ -23,7 +23,7 @@ test('a delegate this build cannot import is reported through the plugin context
 			plugin,
 			`import { BrokenFrame } from '@fixtures/broken-frame';
 export default function Page() @{ <main><BrokenFrame /></main> }`,
-			resolve(appRoot, 'pages/index.tsrx'),
+			resolve(appRoot, 'pages/index.tsui'),
 			{
 				resolve: vi.fn(async (specifier: string) =>
 					specifier === '@fixtures/broken-frame' ? { id: packageFilename } : null,

@@ -41,6 +41,7 @@ import {
 	planLinkedModuleChildren,
 	uniqueLinkedModuleChildren,
 } from '@markless/compiler';
+import { isMarklessSourceFile } from '@markless/compiler/source-files';
 import { dirname, relative, resolve } from 'pathe';
 import { withQuery } from 'ufo';
 import type { BuildDelegateLoader, DelegateSpecifierResolve } from './build/delegate-loader.ts';
@@ -211,7 +212,7 @@ export async function linkBarrelComponentInterfaces(
 	readonly children: ReadonlyArray<LinkedModuleChildResolution>;
 }> {
 	const resolution: Record<string, string | null> = {};
-	// Imports the caller already resolved: a `.tsrx` one is followed for its re-exports at no further resolve.
+	// Imports the caller already resolved: a `.tsui` one is followed for its re-exports at no further resolve.
 	const imported = new Set<string>();
 	for (const resolved of resolvedImports)
 		if (!resolved.externalized) {
@@ -355,7 +356,7 @@ async function packageBarrelSpecifiers(
 	return new Map(entries.filter((entry) => entry !== null));
 }
 
-const MARKLESS_SOURCE_FILE = /\.(?:m?ts|tsx|tsrx)$/;
+const MARKLESS_SOURCE_FILE = /\.(?:m?ts|tsx|tsui)$/;
 
 const shipsMarklessSourceByDirectory = new Map<string, boolean>();
 
@@ -620,7 +621,8 @@ export function warnDelegateImportFailures(
 
 // A dependency that ships TypeScript source: Node refuses to type-strip under
 // node_modules, so a plain `import()` can never load one of these.
-const SOURCE_SHIPPED_DELEGATE = /\.(?:m|c)?tsx?$|\.tsrx$/;
+const isSourceShippedDelegate = (source: string) =>
+	/\.(?:m|c)?tsx?$/.test(source) || isMarklessSourceFile(source);
 
 // How a delegate module is executed. The build environment's module runner is
 // the only loader that can run a source-shipped package, because it applies the
@@ -651,7 +653,7 @@ export function createDelegateModuleCache() {
 			let firstMessage: string | undefined;
 			// The runner runs first for source-shipped delegates; a plain `import()`
 			// of raw TypeScript is refused before it can produce a module.
-			for (const load of importModule && SOURCE_SHIPPED_DELEGATE.test(source)
+			for (const load of importModule && isSourceShippedDelegate(source)
 				? [importModule, nodeImport]
 				: [nodeImport, ...(importModule ? [importModule] : [])]) {
 				try {

@@ -16,7 +16,7 @@ export default function App() @{
 `;
 
 it('a page whose scroll range Dragon leaves undecided is a build error naming the file and the element where it is written', async () => {
-	const build = await compileNativeComponent({ filename: 'src/App.tsrx', source });
+	const build = await compileNativeComponent({ filename: 'src/App.tsui', source });
 	expect(build.diagnostics).toEqual([]);
 	const input = build.payload!.nodes.find(
 		(node) => node.kind === 'element' && node.element === 'input',
@@ -31,33 +31,33 @@ it('a page whose scroll range Dragon leaves undecided is a build error naming th
 			android: { assignments: [{ pageScroll: null, pageScrollUndecided: undecided }] },
 		},
 	};
-	const [error, ...rest] = pageScrollDiagnostics(exported, build, 'src/App.tsrx');
+	const [error, ...rest] = pageScrollDiagnostics(exported, build, 'src/App.tsui');
 	expect(rest).toEqual([]);
 	expect(error).toMatchObject({ code: 'MARKLESS_NATIVE_UNSUPPORTED', severity: 'error' });
 	expect(error!.message).toBe(
-		`src/App.tsrx: the page's scroll range cannot be decided because of <input> (${input.id}) on ios and android: a range form control: its scrollable overflow is not decided here`,
+		`src/App.tsui: the page's scroll range cannot be decided because of <input> (${input.id}) on ios and android: a range form control: its scrollable overflow is not decided here`,
 	);
-	expect(error!.primarySpan?.filename).toBe('src/App.tsrx');
+	expect(error!.primarySpan?.filename).toBe('src/App.tsui');
 	expect(
 		source.slice(error!.primarySpan!.start, error!.primarySpan!.start + '<input'.length),
 	).toBe('<input');
 });
 
 it('a decided page, or an export from before page ranges, is no error; an undecided range with no reason is a harness error', async () => {
-	const build = await compileNativeComponent({ filename: 'src/App.tsrx', source });
+	const build = await compileNativeComponent({ filename: 'src/App.tsui', source });
 	const decided = { minX: 0, maxX: 0, minY: 0, maxY: 120 };
 	expect(
 		pageScrollDiagnostics(
 			{ targets: { ios: { assignments: [{ pageScroll: decided }, {}] } } },
 			build,
-			'src/App.tsrx',
+			'src/App.tsui',
 		),
 	).toEqual([]);
 	expect(() =>
 		pageScrollDiagnostics(
 			{ targets: { ios: { assignments: [{ pageScroll: null }] } } },
 			build,
-			'src/App.tsrx',
+			'src/App.tsui',
 		),
 	).toThrow('without naming why');
 });

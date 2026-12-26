@@ -1,4 +1,4 @@
-import type { JSXTryExpression } from '@tsrx/yuku';
+import type { JSXTryExpression } from '@markless/yuku';
 import { walk, type AwaitExpression, type Node } from 'yuku';
 import { is } from 'yuku/utils';
 import { forEachChildNode, isFunctionNode, walkNode } from '../../ast/nodes.ts';

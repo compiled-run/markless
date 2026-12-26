@@ -11,7 +11,7 @@ import type {
 import type { ProtocolStatePayload, ProtocolViewPayload } from '@markless/serializer/protocol';
 import type { SerializedGraphPayload } from '../../../serializer/src/value-decode-client.ts';
 import type { ResumePayloadGraphInput } from '../payload-graph-construct.ts';
-import { protocolInstancePath, protocolRowSegment } from '../../../serializer/src/protocol-instance-path.ts';
+import { protocolInstancePath, protocolRowSegment } from '../../../serializer/src/protocol/instance-path.ts';
 import { asyncPlanes } from '../reconcile-plane-slot.ts';
 import type {
 	ResumeArmRange,
@@ -254,7 +254,7 @@ async function deserializeAsyncComputedSnapshot(
 	decode?: Decode,
 ) {
 	if (snapshot.status === 'idle') return snapshot;
-	decode ??= (await import('../../../serializer/src/value-decode-client-lazy.ts'))
+	decode ??= (await import('../../../serializer/src/value/decode-client-lazy.ts'))
 		.deserializeGraphValueForClient as Decode;
 	const decoded: Record<string, unknown> = {
 		...snapshot,

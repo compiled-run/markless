@@ -1,0 +1,5 @@
+import { Dialog, type DialogProps } from './dialog.tsui';
+
+export function Sheet({ open, onChange, children }: DialogProps) @{
+	<Dialog open={open} onChange={onChange}>{children}</Dialog>
+}

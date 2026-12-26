@@ -1,6 +1,6 @@
 import { render } from '@markless/core';
 import type { CsrRenderContainer } from '@markless/web';
-import { App } from './app.tsrx';
+import { App } from './app.tsui';
 
 const target = document.querySelector('#app');
 if (!target) throw new Error('dbmon fixture requires #app');

@@ -1,7 +1,7 @@
 import { afterEach, expect, test, vi } from 'vitest';
 import { cleanup, renderSSR } from '../../src/index.ts';
-import App from './page.tsrx';
-import Refetched from './refetched-page.tsrx';
+import App from './page.tsui';
+import Refetched from './refetched-page.tsui';
 import { resetEntries } from './store.ts';
 
 // The row holds a component beside a nested list with an @empty block, a shape the browser cannot build a new row for.
