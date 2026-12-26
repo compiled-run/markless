@@ -8,7 +8,7 @@
 			"element": "main",
 			"parent": null,
 			"attributes": {
-				"class": "cards mk-1mlyeho"
+				"class": "cards mk-1yn2u1k"
 			}
 		},
 		{
@@ -17,7 +17,7 @@
 			"element": "h1",
 			"parent": "h0",
 			"attributes": {
-				"class": "mk-1mlyeho"
+				"class": "mk-1yn2u1k"
 			}
 		},
 		{
@@ -32,7 +32,7 @@
 			"element": "div",
 			"parent": "h0",
 			"attributes": {
-				"class": "card mk-1mlyeho"
+				"class": "card mk-1yn2u1k"
 			}
 		},
 		{
@@ -41,7 +41,7 @@
 			"element": "div",
 			"parent": "h3",
 			"attributes": {
-				"class": "band mk-1mlyeho"
+				"class": "band mk-1yn2u1k"
 			}
 		},
 		{
@@ -50,7 +50,7 @@
 			"element": "p",
 			"parent": "h3",
 			"attributes": {
-				"class": "body mk-1mlyeho"
+				"class": "body mk-1yn2u1k"
 			}
 		},
 		{
@@ -65,7 +65,7 @@
 			"element": "div",
 			"parent": "h0",
 			"attributes": {
-				"class": "card uneven mk-1mlyeho"
+				"class": "card uneven mk-1yn2u1k"
 			}
 		},
 		{
@@ -74,7 +74,7 @@
 			"element": "div",
 			"parent": "h6",
 			"attributes": {
-				"class": "band mk-1mlyeho"
+				"class": "band mk-1yn2u1k"
 			}
 		},
 		{
@@ -83,7 +83,7 @@
 			"element": "p",
 			"parent": "h6",
 			"attributes": {
-				"class": "body mk-1mlyeho"
+				"class": "body mk-1yn2u1k"
 			}
 		},
 		{
@@ -98,7 +98,7 @@
 			"element": "button",
 			"parent": "h0",
 			"attributes": {
-				"class": "tap mk-1mlyeho"
+				"class": "tap mk-1yn2u1k"
 			}
 		},
 		{
@@ -113,7 +113,7 @@
 			"element": "p",
 			"parent": "h0",
 			"attributes": {
-				"class": "mk-1mlyeho"
+				"class": "mk-1yn2u1k"
 			}
 		},
 		{
@@ -123,7 +123,7 @@
 			"text": "Opened 0"
 		}
 	],
-	"css": "@font-face {\n\tfont-family: 'Harbour Lato';\n\tsrc: url('./fonts/Lato-Regular.woff2') format('woff2');\n\tfont-weight: 400;\n}\n\nbody {\n\tmargin: 0;\n\tfont-family: 'Harbour Lato';\n\tcolor: #1d2a24;\n\tbackground: #f6f3ea;\n}\n\n.cards.mk-1mlyeho {\n\t\t\t\tpadding: 24px;\n\t\t\t}\n\t\t\th1.mk-1mlyeho {\n\t\t\t\tfont-size: 28px;\n\t\t\t\tfont-weight: 400;\n\t\t\t}\n\t\t\t.card.mk-1mlyeho {\n\t\t\t\twidth: 240px;\n\t\t\t\tmargin-bottom: 16px;\n\t\t\t\tborder: 6px solid #c9a227;\n\t\t\t\tborder-radius: 16px;\n\t\t\t\toverflow: hidden;\n\t\t\t\tbackground: #fffdf7;\n\t\t\t}\n\t\t\t.uneven.mk-1mlyeho {\n\t\t\t\tborder-width: 2px 10px;\n\t\t\t\tborder-color: #3b4a8a;\n\t\t\t}\n\t\t\t.band.mk-1mlyeho {\n\t\t\t\theight: 72px;\n\t\t\t\tbackground: #2f6b4f;\n\t\t\t}\n\t\t\t.uneven .band.mk-1mlyeho {\n\t\t\t\tbackground: #b5482f;\n\t\t\t}\n\t\t\t.body.mk-1mlyeho {\n\t\t\t\tpadding: 12px 16px;\n\t\t\t}\n\t\t\t.tap.mk-1mlyeho {\n\t\t\t\tdisplay: block;\n\t\t\t\tpadding: 10px 16px;\n\t\t\t\tborder: 2px solid #2f6b4f;\n\t\t\t\tborder-radius: 10px;\n\t\t\t\tbackground: #ffffff;\n\t\t\t\tcolor: #2f6b4f;\n\t\t\t\tfont-family: inherit;\n\t\t\t\tfont-size: 17px;\n\t\t\t}",
+	"css": "@font-face {\n\tfont-family: 'Harbour Lato';\n\tsrc: url('./fonts/Lato-Regular.woff2') format('woff2');\n\tfont-weight: 400;\n}\n\nbody {\n\tmargin: 0;\n\tfont-family: 'Harbour Lato';\n\tcolor: #1d2a24;\n\tbackground: #f6f3ea;\n}\n\n.cards.mk-1yn2u1k {\n\t\t\t\tpadding: 24px;\n\t\t\t}\n\t\t\th1.mk-1yn2u1k {\n\t\t\t\tfont-size: 28px;\n\t\t\t\tfont-weight: 400;\n\t\t\t}\n\t\t\t.card.mk-1yn2u1k {\n\t\t\t\twidth: 240px;\n\t\t\t\tmargin-bottom: 16px;\n\t\t\t\tborder: 6px solid #c9a227;\n\t\t\t\tborder-radius: 16px;\n\t\t\t\toverflow: hidden;\n\t\t\t\tbackground: #fffdf7;\n\t\t\t}\n\t\t\t.uneven.mk-1yn2u1k {\n\t\t\t\tborder-width: 2px 10px;\n\t\t\t\tborder-color: #3b4a8a;\n\t\t\t}\n\t\t\t.band.mk-1yn2u1k {\n\t\t\t\theight: 72px;\n\t\t\t\tbackground: #2f6b4f;\n\t\t\t}\n\t\t\t.uneven .band.mk-1yn2u1k {\n\t\t\t\tbackground: #b5482f;\n\t\t\t}\n\t\t\t.body.mk-1yn2u1k {\n\t\t\t\tpadding: 12px 16px;\n\t\t\t}\n\t\t\t.tap.mk-1yn2u1k {\n\t\t\t\tdisplay: block;\n\t\t\t\tpadding: 10px 16px;\n\t\t\t\tborder: 2px solid #2f6b4f;\n\t\t\t\tborder-radius: 10px;\n\t\t\t\tbackground: #ffffff;\n\t\t\t\tcolor: #2f6b4f;\n\t\t\t\tfont-family: inherit;\n\t\t\t\tfont-size: 17px;\n\t\t\t}",
 	"states": [],
 	"fonts": [
 		{

@@ -21,7 +21,7 @@ const WITHOUT = page(`<dialog open onKeyDown={(event) => { if (event.key === 'Es
 const RELAY_CHUNK = '@markless/web/fns/global-relay';
 
 const transformed = async (name: string, source: string, environment: 'client' | 'ssr') =>
-	(await transformTsrxModule({ filename: `/workspace/app/src/${name}.tsrx`, source, environment })).code;
+	(await transformTsrxModule({ filename: `/workspace/app/src/${name}.tsui`, source, environment })).code;
 
 test('only a module whose elements own a document or window record names the relay chunk', async () => {
 	const withClient = await transformed('With', WITH, 'client');
@@ -35,7 +35,7 @@ test('served HTML carries the relay and the owner attribute only for a page that
 	const { createServer } = await import('vite');
 	const { markless } = await import('../src/vite/index.ts');
 	const { renderToString } = await import('@markless/web');
-	const sources: Record<string, string> = { '/global-with.tsrx': WITH, '/global-without.tsrx': WITHOUT };
+	const sources: Record<string, string> = { '/global-with.tsui': WITH, '/global-without.tsui': WITHOUT };
 	const server = await createServer({
 		root: new URL('..', import.meta.url).pathname,
 		configFile: false,
@@ -57,10 +57,10 @@ test('served HTML carries the relay and the owner attribute only for a page that
 				executionLog: 'never',
 				resumeModuleUrl: '/resume.js',
 			});
-		const withHtml = await html('/global-with.tsrx');
+		const withHtml = await html('/global-with.tsui');
 		expect(withHtml).toContain('m:g="document.keydown"');
 		expect(withHtml).toContain('["document.keydown"]');
-		const withoutHtml = await html('/global-without.tsrx');
+		const withoutHtml = await html('/global-without.tsui');
 		expect(withoutHtml).not.toContain('m:g=');
 		expect(withoutHtml).not.toContain('document.keydown');
 		expect(withoutHtml).not.toContain('__mGR');

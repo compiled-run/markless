@@ -1,8 +1,8 @@
 import { cleanup, render, renderSSR } from '@markless/vitest-browser';
 import { afterEach, expect, test } from 'vitest';
 import { danglingIdrefs } from '../idref-per-instance/idrefs.ts';
-import IdrefInArmPage from './idref-in-arm-page.tsrx';
-import IdrefInArmOpenPage from './idref-in-arm-open-page.tsrx';
+import IdrefInArmPage from './idref-in-arm-page.tsui';
+import IdrefInArmOpenPage from './idref-in-arm-open-page.tsui';
 
 // An IDREF naming an element() handle a flippable @if arm binds. The id is
 // minted for the rendered widget, so the flip reads it off the record the render

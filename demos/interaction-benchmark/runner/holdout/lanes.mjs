@@ -29,7 +29,7 @@ export const LANES = {
 	'router-app': {
 		dir: 'packages/router/fixtures/router',
 		rendering:
-			'SSR + router multi-route: TSRX pages, MDX catch-all with an interactive island, streamed @pending page, Link navigation',
+			'SSR + router multi-route: TSUI pages, MDX catch-all with an interactive island, streamed @pending page, Link navigation',
 		routes: ['/', '/harbor', '/docs/getting-started'],
 		ready: null,
 	},

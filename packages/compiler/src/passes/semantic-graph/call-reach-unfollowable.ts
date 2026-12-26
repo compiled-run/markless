@@ -1,5 +1,5 @@
-import type { CallExpression, NewExpression, Node, Property } from 'yuku';
-import { unwrap } from 'yuku/utils';
+import type { CallExpression, NewExpression, Node, Property } from '@markless/yuku/yuku';
+import { unwrap } from '@markless/yuku/yuku/utils';
 import type { AnalyzedModule } from '../../js-ast.ts';
 import { globalMethodOf, isGlobal, keyName } from './call-reach-ast.ts';
 import type { UnfollowableReason } from './call-reach-types.ts';

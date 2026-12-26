@@ -3,11 +3,11 @@ import {
 	invalidPayloadShapeError,
 	type DecodedPayloadScripts,
 	type EncodedPayloadScripts,
-} from './protocol-validation.ts';
-import { STORAGE_PROTOCOL_VERSION } from './protocol-constants.ts';
-import { isValidStorageKey } from './storage-key.ts';
+} from './protocol/validation.ts';
+import { STORAGE_PROTOCOL_VERSION } from './protocol/constants.ts';
+import { isValidStorageKey } from './storage/key.ts';
 
-export * from './protocol-validation.ts';
+export * from './protocol/validation.ts';
 
 export function decodePayloadScripts(input: EncodedPayloadScripts): DecodedPayloadScripts {
 	const decoded = decodePayloadScriptsWithVersion(input, true);

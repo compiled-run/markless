@@ -1,8 +1,8 @@
 import { afterEach, expect, test, vi } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
 import { answer, requested, resetCalls } from './gate.ts';
-import JoinedOrders from './orders-joined.tsrx';
-import Orders from './orders.tsrx';
+import JoinedOrders from './orders-joined.tsui';
+import Orders from './orders.tsui';
 import {
 	fakeClock,
 	intervalStarted,

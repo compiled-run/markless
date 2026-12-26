@@ -8,7 +8,7 @@ export function Btn({ children, ...rest }: PropsOf<'button'>) @{
 }`;
 
 const PAGE = `import { state } from '@markless/core';
-import { Btn } from './btn.tsrx';
+import { Btn } from './btn.tsui';
 
 function Pick({ to }: { readonly to: string }) @{
 	const page = state({ last: '' });
@@ -25,8 +25,8 @@ export default function Page() @{
 
 test('a forwarded spread record names the component edge that stated it', async () => {
 	const [, page] = await compileTsrxModulesWithInterfaces([
-		{ filename: '/parts/btn.tsrx', source: PART, importSource: './btn.tsrx' },
-		{ filename: '/pages/page.tsrx', source: PAGE },
+		{ filename: '/parts/btn.tsui', source: PART, importSource: './btn.tsui' },
+		{ filename: '/pages/page.tsui', source: PAGE },
 	]);
 	const edges = page!.semanticGraph.componentEdges;
 	const pickEdge = edges.find((edge) => edge.parentComponentName === 'Pick')!;

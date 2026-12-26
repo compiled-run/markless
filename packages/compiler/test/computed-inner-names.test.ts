@@ -3,7 +3,7 @@ import { collectTsrxModuleDiagnostics, compileTsrxModule } from '../src/index.ts
 
 async function valueOf(body: string, shown = '{all}') {
 	const compiled = await compileTsrxModule({
-		filename: '/app/page.tsrx',
+		filename: '/app/page.tsui',
 		symbols: [],
 		source: `import { computed, state } from '@markless/core';
 export default function Page() @{

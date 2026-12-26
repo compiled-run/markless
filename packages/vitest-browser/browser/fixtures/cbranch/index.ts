@@ -4,4 +4,4 @@ export {
 	CbranchRoot as root,
 	CbranchStaticLabel as staticlabel,
 	CbranchValueLabel as valuelabel,
-} from './cbranch-parts.tsrx';
+} from './cbranch-parts.tsui';

@@ -1,4 +1,4 @@
-import type { Node } from 'yuku';
+import type { Node } from '@markless/yuku/yuku';
 import { getIdentifierName, walkNode } from '../../ast/nodes.ts';
 import type { SemanticComponentRowRead } from '../../artifacts.ts';
 import { resolvedSymbolAt } from './collect-expressions.ts';

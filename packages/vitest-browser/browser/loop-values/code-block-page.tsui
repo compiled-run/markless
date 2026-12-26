@@ -1,0 +1,12 @@
+import Code from './code-block.tsui';
+
+export default function Block() @{
+	<Code
+		files={[{ name: 'a.tsui' }, { name: 'b.ts' }]}
+		panes={[
+			{ name: 'a.tsui', tab: 'first', lines: [{ id: 'l0', text: 'alpha' }] },
+			{ name: 'b.ts', tab: 'b.ts', lines: [{ id: 'l0', text: 'beta' }] },
+			{ name: 'c.css', tab: 'c.css', lines: [{ id: 'l0', text: 'gamma' }] },
+		]}
+	/>
+}

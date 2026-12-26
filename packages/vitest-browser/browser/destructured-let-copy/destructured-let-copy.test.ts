@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import DestructuredLet from './destructured-let-page.tsrx';
+import DestructuredLet from './destructured-let-page.tsui';
 
 afterEach(cleanup);
 

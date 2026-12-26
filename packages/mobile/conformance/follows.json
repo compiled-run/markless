@@ -10,7 +10,7 @@
 				"initial": 0
 			},
 			{
-				"id": "component-edge:0/shared:packages/mobile/proofs/u38-follows/App.tsrx#boxState/state:box.on",
+				"id": "component-edge:0/shared:packages/mobile/proofs/u38-follows/App.tsui#boxState/state:box.on",
 				"name": "box.on",
 				"initial": false,
 				"follows": {
@@ -101,7 +101,7 @@
 					{
 						"attribute": "ui-on",
 						"value": {
-							"cell": "component-edge:0/shared:packages/mobile/proofs/u38-follows/App.tsrx#boxState/state:box.on"
+							"cell": "component-edge:0/shared:packages/mobile/proofs/u38-follows/App.tsui#boxState/state:box.on"
 						}
 					}
 				]
@@ -120,7 +120,7 @@
 					{
 						"expr": {
 							"if": {
-								"cell": "component-edge:0/shared:packages/mobile/proofs/u38-follows/App.tsrx#boxState/state:box.on"
+								"cell": "component-edge:0/shared:packages/mobile/proofs/u38-follows/App.tsui#boxState/state:box.on"
 							},
 							"whenTrue": {
 								"literal": "Box on"
@@ -169,11 +169,11 @@
 				"ops": [
 					{
 						"op": "assign",
-						"cell": "component-edge:0/shared:packages/mobile/proofs/u38-follows/App.tsrx#boxState/state:box.on",
+						"cell": "component-edge:0/shared:packages/mobile/proofs/u38-follows/App.tsui#boxState/state:box.on",
 						"value": {
 							"binary": "!==",
 							"left": {
-								"cell": "component-edge:0/shared:packages/mobile/proofs/u38-follows/App.tsrx#boxState/state:box.on"
+								"cell": "component-edge:0/shared:packages/mobile/proofs/u38-follows/App.tsui#boxState/state:box.on"
 							},
 							"right": {
 								"literal": true
@@ -190,7 +190,7 @@
 						"h4:text0"
 					]
 				},
-				"component-edge:0/shared:packages/mobile/proofs/u38-follows/App.tsrx#boxState/state:box.on": {
+				"component-edge:0/shared:packages/mobile/proofs/u38-follows/App.tsui#boxState/state:box.on": {
 					"nodes": [
 						"component-edge:0/h0",
 						"component-edge:1/h1:text0"
@@ -247,7 +247,7 @@
 			"journal": [
 				{
 					"op": "state",
-					"cell": "component-edge:0/shared:packages/mobile/proofs/u38-follows/App.tsrx#boxState/state:box.on",
+					"cell": "component-edge:0/shared:packages/mobile/proofs/u38-follows/App.tsui#boxState/state:box.on",
 					"value": true
 				},
 				{
@@ -276,7 +276,7 @@
 			"journal": [
 				{
 					"op": "state",
-					"cell": "component-edge:0/shared:packages/mobile/proofs/u38-follows/App.tsrx#boxState/state:box.on",
+					"cell": "component-edge:0/shared:packages/mobile/proofs/u38-follows/App.tsui#boxState/state:box.on",
 					"value": false
 				},
 				{

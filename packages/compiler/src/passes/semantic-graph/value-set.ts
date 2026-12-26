@@ -1,5 +1,5 @@
-import type { CallExpression, Node, ObjectExpression } from 'yuku';
-import { is } from 'yuku/utils';
+import type { CallExpression, Node, ObjectExpression } from '@markless/yuku/yuku';
+import { is } from '@markless/yuku/yuku/utils';
 import {
 	asNodes,
 	isFunctionExpressionNode,

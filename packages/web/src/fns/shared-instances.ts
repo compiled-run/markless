@@ -1,14 +1,14 @@
 // The browser half of shared(): one instance per document (spec 03, "Where an instance lives").
 import type { ProtocolStatePayload } from '@markless/serializer/protocol';
-import { setDataField } from '../../../serializer/src/value-own-field.ts';
+import { setDataField } from '../../../serializer/src/value/own-field.ts';
 import type { RuntimeGraph } from '@markless/runtime';
 import {
 	PROTOCOL_SHARED_INSTANCES_PROPERTY,
 	PROTOCOL_SHARED_INSTANCES_VERSION,
 	type ProtocolSharedInstance,
 	type ProtocolSharedInstances,
-} from '../../../serializer/src/protocol-shared-instances.ts';
-import type { RuntimePayloadType } from '../../../serializer/src/protocol-client.ts';
+} from '../../../serializer/src/protocol/shared-instances.ts';
+import type { RuntimePayloadType } from '../../../serializer/src/protocol/client.ts';
 import { RESUME_MODULE_ATTRIBUTE } from './container-region.ts';
 import { decodeStateCells } from '../payload-graph-construct.ts';
 

@@ -13,7 +13,7 @@ type RenderComponent = ModuleGraphInterfaceArtifact['render']['components'][numb
 // counts with everything nested inside it, so a DOM census walking the served
 // markup meets the same number.
 async function components(source: string): Promise<ReadonlyArray<RenderComponent>> {
-	const result = await compileTsrxModule({ filename: 'src/App.tsrx', source, symbols: [] });
+	const result = await compileTsrxModule({ filename: 'src/App.tsui', source, symbols: [] });
 	expect(result.semanticGraph.diagnostics).toEqual([]);
 	return result.moduleGraphInterface.render.components;
 }
@@ -209,7 +209,7 @@ export function Outer({ children }) @{
 
 test('a child component from a module this compile never saw absorbs the count', async () => {
 	const panel = await component(
-		`import { Row } from './row.tsrx';
+		`import { Row } from './row.tsui';
 export function Panel({ children }) @{
 	<div>{children}<Row /></div>
 }`,

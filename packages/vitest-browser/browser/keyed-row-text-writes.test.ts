@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render } from '../src/index.ts';
-import KeyedRowTextWrites from './fixtures/keyed-row-text-writes.tsrx';
+import KeyedRowTextWrites from './fixtures/keyed-row-text-writes.tsui';
 
 afterEach(() => cleanup());
 

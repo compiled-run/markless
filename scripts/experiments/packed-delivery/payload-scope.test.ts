@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { isolateMdxPayload } from './payload-scope.ts';
-import { protocolStateVersion } from '../../../packages/serializer/src/protocol-constants.ts';
+import { protocolStateVersion } from '../../../packages/serializer/src/protocol/constants.ts';
 
 test.each(['m3:', 'm8:c2:'])(
 	'diagnostic scope %s preserves markup, script count and DOM positions',

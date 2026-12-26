@@ -2,7 +2,6 @@ import type { DomJournalEntry, DomJournalResult, RuntimeGraphCommit } from '@mar
 import { ASYNC_BOUNDARY_ARM } from '@markless/serializer/async-boundary-arm';
 import { boundaryArmRecordSet, composedArmRecordQualifier } from './resume-arm-records.ts';
 import type { ArmCommitUpdate } from './resume-commit-arm.ts';
-import type { PaintSnapshot } from './resume-keyed-repeats.ts';
 import { asyncPlanes } from './reconcile-plane-slot.ts';
 import { setBoundaryBusy } from './resume-refresh-busy.ts';
 import { reaskOnReturn, registerWriteRefresh } from './resume-return-reask.ts';
@@ -14,6 +13,7 @@ import type {
 	ResumeSymbolContext,
 	ResumePreparedCore,
 	ResumeRuntimeInput,
+	PaintSnapshot,
 } from './resume-types.ts';
 
 declare const __MARKLESS_DEV_ENABLED__: boolean;
@@ -595,6 +595,8 @@ function landShown(
 		arm === undefined ? shownArms.delete(boundary) : shownArms.set(boundary, arm);
 	record(shown);
 	return async () => {
+		// The row around this block may have left while its code loaded; a fragment is content still to join the page.
+		if (detached(input.root, boundary.startAnchor) && (boundary.startAnchor as unknown as Node).getRootNode().nodeType !== 11) return;
 		try {
 			await land();
 		} catch (error) {
@@ -623,19 +625,9 @@ function resolveBoundarySettleSource(
 	>,
 	boundary: ResumeAsyncBoundaryRecord,
 ): SettleSource {
-	const byPrecedence = [
-		input.commitArm && input.renderAsyncBoundary ? ['renderAsyncBoundary' as const] : [],
-		boundary.updateSymbolId ? [{ symbolId: boundary.updateSymbolId }] : [],
-	];
-	for (const candidates of byPrecedence) {
-		if (candidates.length > 1) throw ambiguousSettleSourceError(boundary.id);
-		if (candidates[0]) return candidates[0];
-	}
+	if (input.commitArm && input.renderAsyncBoundary) return 'renderAsyncBoundary';
+	if (boundary.updateSymbolId) return { symbolId: boundary.updateSymbolId };
 	throw emptySettleRenderError(boundary.id);
-}
-
-function ambiguousSettleSourceError(boundaryId: string): Error {
-	return new Error(`MARKLESS_ASYNC_SETTLE_SOURCE_AMBIGUOUS: ${boundaryId}`);
 }
 
 function emptySettleRenderError(boundaryId: string): Error {

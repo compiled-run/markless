@@ -1,0 +1,5 @@
+import { Inner } from './wrappers.tsui';
+
+export function Outer({ onTick }: { readonly onTick?: () => void }) @{
+	<Inner onTick={onTick} />
+}

@@ -1249,7 +1249,7 @@ export type NativeViewOptions = {
 	}>;
 	/**
 	 * The route the app's not-found page is under, when it has one: a path inside the app that no route matches opens it,
-	 * as the web's router answers that path with the app's `pages/404.tsrx`.
+	 * as the web's router answers that path with the app's `pages/404.tsui`.
 	 */
 	readonly notFound?: string;
 	/** Routes of the app whose page did not build: a link to one opens the not-found page when there is one, else does nothing. */
@@ -1741,7 +1741,9 @@ export function createNativeViewPayload(
 	/** What `name` exported from `module` is, following re-exports (`export * as base`, `export { default as button }`). */
 	const exported = (module: ModuleFacts, name: string, depth = 0): Exported | undefined => {
 		if (depth > 16) return undefined;
-		const own = module.graph.components.find((component) => component.exportName === name);
+		const own = module.graph.components.find(
+			(component) => component.exportName === name || component.otherExportNames?.includes(name),
+		);
 		if (own) return { kind: 'component', module, component: own.name };
 		const reexports = module.graph.moduleGraphInterface?.reexports ?? [];
 		const direct = reexports.find((entry) => entry.exportName === name);

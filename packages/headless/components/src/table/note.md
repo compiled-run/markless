@@ -75,7 +75,7 @@ already mean.
 
 **The HTML-AAM question the research left open — does a `<td>` inside a
 `role="grid"` map to `gridcell` on its own — is settled by measurement, and the
-answer is yes.** `scenarios/prepicked.tsrx` is a selectable table whose cells are
+answer is yes.** `scenarios/prepicked.tsui` is a selectable table whose cells are
 the consumer's own plain `<td>`s with no `itemcontent` mounted, so the family
 writes no cell role anywhere in it, and the virtual reader still announces
 `gridcell, README.md` for each cell and reads every row with its name and its
@@ -158,7 +158,7 @@ own row's cells. Nothing is ever told a coordinate.
   cells-only table has no tab stop".
 
 - ~~**On the server path a `table.itemcontent` renders as an empty `<table>`.**~~
-  **Fixed in the compiler.** The measurement was: `renderSSR(scenarios/cells.tsrx)`
+  **Fixed in the compiler.** The measurement was: `renderSSR(scenarios/cells.tsui)`
   served the cell as the family's own `<table>` tag carrying the cell's props
   (`rowheader=""` among them, so the destructured prop had not even been
   consumed), with the cell's text left outside the row.
@@ -192,7 +192,7 @@ own row's cells. Nothing is ever told a coordinate.
   family, and it is the one thing here that needs a fix elsewhere.
 - A loop cannot open directly inside a component tag, and a `<tr>` may hold
   nothing but cells to open one in — so a page with a variable column set has to
-  put its cell loop one component deeper. `scenarios/row-model.tsrx` records the
+  put its cell loop one component deeper. `scenarios/row-model.tsui` records the
   shape.
 - A sortable header is an ordinary tab stop (`tabindex="0"`) rather than part of
   the roving walk, so a grid with N sortable columns has N+1 tab stops instead of

@@ -2,9 +2,9 @@ import { render, renderSSR } from '@markless/vitest-browser';
 import axe from 'axe-core';
 import { page, userEvent } from 'vite-plus/test/browser';
 import { expect, test } from 'vitest';
-import Basic from './scenarios/basic.tsrx';
-import Separators from './scenarios/separators.tsrx';
-import ToggleButtons from './scenarios/toggle-buttons.tsrx';
+import Basic from './scenarios/basic.tsui';
+import Separators from './scenarios/separators.tsui';
+import ToggleButtons from './scenarios/toggle-buttons.tsui';
 
 const AXE_TAGS = ['wcag2a', 'wcag21a'] as const;
 

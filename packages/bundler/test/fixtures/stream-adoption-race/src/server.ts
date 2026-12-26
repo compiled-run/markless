@@ -1,5 +1,5 @@
 import { renderToStream } from '../../../../../web/src/render-to-stream.ts';
-import App from './root.tsrx';
+import App from './root.tsui';
 
 export { App as default };
 

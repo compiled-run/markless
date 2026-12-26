@@ -8,7 +8,7 @@ import { parsedNodes } from './parsed-nodes.ts';
 
 /** The graph after the aliases of a one-declaration module are collected, with `stateName` a state of it. */
 function aliasGraph(source: string, stateName: string) {
-	const graph = createMutableSemanticGraphArtifact('src/App.tsrx');
+	const graph = createMutableSemanticGraphArtifact('src/App.tsui');
 	graph.graphBindings.push({
 		id: `state:${stateName}`,
 		name: stateName,
@@ -16,8 +16,8 @@ function aliasGraph(source: string, stateName: string) {
 		writable: true,
 	});
 	const state = createWalkState({
-		filename: 'src/App.tsrx',
-		moduleId: 'src/App.tsrx',
+		filename: 'src/App.tsui',
+		moduleId: 'src/App.tsui',
 		source,
 		graph,
 		frameworkApiImports: new Map(),
@@ -89,7 +89,7 @@ test('alias collector reports graph destructuring defaults instead of dropping f
 				'Cannot create graph alias "menuTitle" from "menu.title" with a default value.',
 			why: 'A destructuring default must run only when the property value is undefined. The current graph alias artifact can represent a graph path, but not a fallback expression without changing JavaScript semantics.',
 			primarySpan: {
-				filename: 'src/App.tsrx',
+				filename: 'src/App.tsui',
 				start: defaultStart,
 				end: defaultStart + 'menuTitle = "Untitled"'.length,
 			},

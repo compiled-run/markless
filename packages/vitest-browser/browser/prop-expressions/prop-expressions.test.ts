@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import PropExpressions from './prop-expression-page.tsrx';
+import PropExpressions from './prop-expression-page.tsui';
 
 let pageErrors: string[] = [];
 const onError = (event: ErrorEvent) => {

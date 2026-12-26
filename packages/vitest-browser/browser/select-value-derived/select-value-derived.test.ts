@@ -2,8 +2,8 @@ import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR, renderSSRPhased } from '../../src/index.ts';
 import { reset } from '../matched-values/gates.ts';
 import { each, poll, text } from '../async-uc-witnesses/support.ts';
-import { SelectDerived } from './select-derived.tsrx';
-import { SelectOnly } from './select-only.tsrx';
+import { SelectDerived } from './select-derived.tsui';
+import { SelectOnly } from './select-only.tsui';
 
 // A <select value> that reads a computed over an async value selects its option in the first HTML.
 afterEach(() => {

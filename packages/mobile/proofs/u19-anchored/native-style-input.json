@@ -8,7 +8,7 @@
 			"element": "main",
 			"parent": null,
 			"attributes": {
-				"class": "mk-ydmpcx"
+				"class": "mk-12nh7ch"
 			}
 		},
 		{
@@ -17,7 +17,7 @@
 			"element": "h1",
 			"parent": "h0",
 			"attributes": {
-				"class": "mk-ydmpcx"
+				"class": "mk-12nh7ch"
 			}
 		},
 		{
@@ -32,7 +32,7 @@
 			"element": "div",
 			"parent": "h0",
 			"attributes": {
-				"class": "bar mk-ydmpcx"
+				"class": "bar mk-12nh7ch"
 			}
 		},
 		{
@@ -41,7 +41,7 @@
 			"element": "button",
 			"parent": "h2",
 			"attributes": {
-				"class": "trigger mk-ydmpcx"
+				"class": "trigger mk-12nh7ch"
 			}
 		},
 		{
@@ -56,7 +56,7 @@
 			"element": "div",
 			"parent": "h2",
 			"attributes": {
-				"class": "hint mk-ydmpcx"
+				"class": "hint mk-12nh7ch"
 			}
 		},
 		{
@@ -71,7 +71,7 @@
 			"element": "div",
 			"parent": "h2",
 			"attributes": {
-				"class": "panel mk-ydmpcx"
+				"class": "panel mk-12nh7ch"
 			},
 			"attributesByState": {
 				"hidden": [
@@ -102,7 +102,7 @@
 			"element": "div",
 			"parent": "h2",
 			"attributes": {
-				"class": "low mk-ydmpcx"
+				"class": "low mk-12nh7ch"
 			}
 		},
 		{
@@ -117,7 +117,7 @@
 			"element": "div",
 			"parent": "h2",
 			"attributes": {
-				"class": "above mk-ydmpcx"
+				"class": "above mk-12nh7ch"
 			}
 		},
 		{
@@ -132,7 +132,7 @@
 			"element": "p",
 			"parent": "h0",
 			"attributes": {
-				"class": "mk-ydmpcx"
+				"class": "mk-12nh7ch"
 			}
 		},
 		{
@@ -156,7 +156,7 @@
 			]
 		}
 	],
-	"css": ".bar.mk-ydmpcx {\n\t\t\t\tposition: relative;\n\t\t\t\theight: 320px;\n\t\t\t\tanchor-scope: --details, --low;\n\t\t\t}\n\t\t\t.trigger.mk-ydmpcx {\n\t\t\t\tdisplay: block;\n\t\t\t\tmargin: 12px 0 0 40px;\n\t\t\t\tfont-family: inherit;\n\t\t\t\tfont-size: 18px;\n\t\t\t\tpadding: 10px 18px;\n\t\t\t\tborder: 2px solid #22223b;\n\t\t\t\tborder-radius: 10px;\n\t\t\t\tbackground: #e9ecef;\n\t\t\t\tcolor: #22223b;\n\t\t\t\tanchor-name: --details;\n\t\t\t}\n\t\t\t.panel.mk-ydmpcx {\n\t\t\t\tposition: absolute;\n\t\t\t\tposition-anchor: --details;\n\t\t\t\tposition-area: block-end;\n\t\t\t\twidth: anchor-size(width);\n\t\t\t\tbox-sizing: border-box;\n\t\t\t\tpadding: 8px;\n\t\t\t\tborder: 2px solid #8d99ae;\n\t\t\t\tbackground: #ffd166;\n\t\t\t}\n\t\t\t.hint.mk-ydmpcx {\n\t\t\t\tposition: absolute;\n\t\t\t\tposition-anchor: --details;\n\t\t\t\tposition-area: inline-end;\n\t\t\t\tmargin-left: 8px;\n\t\t\t\tpadding: 4px 8px;\n\t\t\t\tbackground: #caf0f8;\n\t\t\t}\n\t\t\t.low.mk-ydmpcx {\n\t\t\t\tposition: absolute;\n\t\t\t\tleft: 40px;\n\t\t\t\tbottom: 16px;\n\t\t\t\tpadding: 6px 12px;\n\t\t\t\tborder: 2px solid #22223b;\n\t\t\t\tanchor-name: --low;\n\t\t\t}\n\t\t\t.above.mk-ydmpcx {\n\t\t\t\tposition: absolute;\n\t\t\t\tposition-anchor: --low;\n\t\t\t\tposition-area: block-end span-inline-end;\n\t\t\t\tposition-try-fallbacks: flip-block;\n\t\t\t\theight: 60px;\n\t\t\t\tpadding: 6px;\n\t\t\t\tbackground: #ef476f;\n\t\t\t\tcolor: #ffffff;\n\t\t\t}",
+	"css": ".bar.mk-12nh7ch {\n\t\t\t\tposition: relative;\n\t\t\t\theight: 320px;\n\t\t\t\tanchor-scope: --details, --low;\n\t\t\t}\n\t\t\t.trigger.mk-12nh7ch {\n\t\t\t\tdisplay: block;\n\t\t\t\tmargin: 12px 0 0 40px;\n\t\t\t\tfont-family: inherit;\n\t\t\t\tfont-size: 18px;\n\t\t\t\tpadding: 10px 18px;\n\t\t\t\tborder: 2px solid #22223b;\n\t\t\t\tborder-radius: 10px;\n\t\t\t\tbackground: #e9ecef;\n\t\t\t\tcolor: #22223b;\n\t\t\t\tanchor-name: --details;\n\t\t\t}\n\t\t\t.panel.mk-12nh7ch {\n\t\t\t\tposition: absolute;\n\t\t\t\tposition-anchor: --details;\n\t\t\t\tposition-area: block-end;\n\t\t\t\twidth: anchor-size(width);\n\t\t\t\tbox-sizing: border-box;\n\t\t\t\tpadding: 8px;\n\t\t\t\tborder: 2px solid #8d99ae;\n\t\t\t\tbackground: #ffd166;\n\t\t\t}\n\t\t\t.hint.mk-12nh7ch {\n\t\t\t\tposition: absolute;\n\t\t\t\tposition-anchor: --details;\n\t\t\t\tposition-area: inline-end;\n\t\t\t\tmargin-left: 8px;\n\t\t\t\tpadding: 4px 8px;\n\t\t\t\tbackground: #caf0f8;\n\t\t\t}\n\t\t\t.low.mk-12nh7ch {\n\t\t\t\tposition: absolute;\n\t\t\t\tleft: 40px;\n\t\t\t\tbottom: 16px;\n\t\t\t\tpadding: 6px 12px;\n\t\t\t\tborder: 2px solid #22223b;\n\t\t\t\tanchor-name: --low;\n\t\t\t}\n\t\t\t.above.mk-12nh7ch {\n\t\t\t\tposition: absolute;\n\t\t\t\tposition-anchor: --low;\n\t\t\t\tposition-area: block-end span-inline-end;\n\t\t\t\tposition-try-fallbacks: flip-block;\n\t\t\t\theight: 60px;\n\t\t\t\tpadding: 6px;\n\t\t\t\tbackground: #ef476f;\n\t\t\t\tcolor: #ffffff;\n\t\t\t}",
 	"states": [
 		{
 			"cell": "state:open",

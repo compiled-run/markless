@@ -5,7 +5,7 @@ import { compileTsrxModule } from '../src/index.ts';
 // its own work; the emitted handler says which awaits are the author's.
 
 async function handlerModules(source: string): Promise<string[]> {
-	const compiled = await compileTsrxModule({ filename: 'src/page.tsrx', source, symbols: [] });
+	const compiled = await compileTsrxModule({ filename: 'src/page.tsui', source, symbols: [] });
 	expect(compiled.symbolModules.diagnostics).toEqual([]);
 	return compiled.symbolModules.modules
 		.filter((module) => module.kind === 'event-handler')

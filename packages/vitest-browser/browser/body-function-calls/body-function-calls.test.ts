@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import BodyFunctionCalls from './body-function-page.tsrx';
+import BodyFunctionCalls from './body-function-page.tsui';
 
 afterEach(cleanup);
 

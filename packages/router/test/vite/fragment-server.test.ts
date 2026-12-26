@@ -18,10 +18,10 @@ function entry(options: Partial<ServerEntryOptions> & { readonly shell?: string 
 		navigationEntryPath: '/navigation.js',
 		fragmentEntryPath: '/fragment.js',
 		routeSsrModulePreloads: {
-			'pages/index.tsrx': ['/landing-index.js'],
-			'pages/next.tsrx': ['/landing-next.js'],
+			'pages/index.tsui': ['/landing-index.js'],
+			'pages/next.tsui': ['/landing-next.js'],
 		},
-		routeModulePreloads: { 'pages/next.tsrx': ['/client-render-next.js'] },
+		routeModulePreloads: { 'pages/next.tsui': ['/client-render-next.js'] },
 		documentModuleLoader: async () => ({
 			default: {
 				renderSsr: ({ children }: { readonly children: string }) => ({
@@ -30,12 +30,12 @@ function entry(options: Partial<ServerEntryOptions> & { readonly shell?: string 
 			},
 		}),
 		pageModuleLoaders: {
-			'pages/index.tsrx': page(
+			'pages/index.tsui': page(
 				'<div data-async-container><a href="/next" data-markless-router-link>Next</a></div>',
 			),
-			'pages/next.tsrx': page('<div data-async-container><h1>Next</h1></div>'),
+			'pages/next.tsui': page('<div data-async-container><h1>Next</h1></div>'),
 		},
-		routeFileIds: ['/pages/index.tsrx', '/pages/next.tsrx'],
+		routeFileIds: ['/pages/index.tsui', '/pages/next.tsui'],
 		...options,
 	});
 }
@@ -76,8 +76,8 @@ test('a fragment fetch of a document-navigation app answers the whole document',
 
 test('a fragment request renders the page for its own URL, query kept and the fragment parameter left out', async () => {
 	const pages = {
-		'pages/index.tsrx': page('<div data-async-container></div>'),
-		'pages/next.tsrx': async () => ({
+		'pages/index.tsui': page('<div data-async-container></div>'),
+		'pages/next.tsui': async () => ({
 			default: {
 				renderSsr: (props: { readonly url: { readonly href: string } }) => ({
 					html: `<div data-async-container><p data-href>${props.url.href}</p></div>`,
@@ -120,23 +120,23 @@ test('the route table is inert JSON listing each preload once, so a page evaluat
 	const linked = ['a', 'b', 'c'];
 	const served = entry({
 		routeSsrModulePreloads: {
-			'pages/index.tsrx': ['/landing-index.js'],
+			'pages/index.tsui': ['/landing-index.js'],
 			...Object.fromEntries(
-				linked.map((name) => [`pages/${name}.tsrx`, ['/shared.js', `/landing-${name}.js`]]),
+				linked.map((name) => [`pages/${name}.tsui`, ['/shared.js', `/landing-${name}.js`]]),
 			),
 		},
 		pageModuleLoaders: {
-			'pages/index.tsrx': page(
+			'pages/index.tsui': page(
 				`<div data-async-container>${linked.map((name) => `<a href="/${name}" data-markless-router-link>${name}</a>`).join('')}</div>`,
 			),
 			...Object.fromEntries(
 				linked.map((name) => [
-					`pages/${name}.tsrx`,
+					`pages/${name}.tsui`,
 					page(`<div data-async-container><h1>${name}</h1></div>`),
 				]),
 			),
 		},
-		routeFileIds: ['/pages/index.tsrx', ...linked.map((name) => `/pages/${name}.tsrx`)],
+		routeFileIds: ['/pages/index.tsui', ...linked.map((name) => `/pages/${name}.tsui`)],
 	});
 	const html = await (await served.fetch(new Request('https://app.test/'))).text();
 	expect(servedLinkBridge(html, served)).not.toContain('/shared.js');
@@ -265,10 +265,10 @@ test('a fragment fetch of a missing route answers the status, so the client load
 test('plain anchors to pages get their landing plan, and the bridge names every page route', async () => {
 	const served = entry({
 		pageModuleLoaders: {
-			'pages/index.tsrx': page(
+			'pages/index.tsui': page(
 				'<div data-async-container><a href="/next">Next</a><a href="/notes.txt">Notes</a></div>',
 			),
-			'pages/next.tsrx': page('<div data-async-container><h1>Next</h1></div>'),
+			'pages/next.tsui': page('<div data-async-container><h1>Next</h1></div>'),
 		},
 	});
 	const html = await (await served.fetch(new Request('https://app.test/'))).text();
@@ -289,8 +289,8 @@ test('prefetch: false turns every speculative fetch off in the bridge', async ()
 test('only a page that links a hash route loads the bridge carrying its click path', async () => {
 	const served = entry({
 		pageModuleLoaders: {
-			'pages/index.tsrx': page('<div data-async-container><a href="/next">Next</a></div>'),
-			'pages/next.tsrx': page(
+			'pages/index.tsui': page('<div data-async-container><a href="/next">Next</a></div>'),
+			'pages/next.tsui': page(
 				'<div data-async-container><a href="#/r/alpha" data-markless-router-link>Alpha</a></div>',
 			),
 		},
@@ -310,8 +310,8 @@ test('only a page that links a hash route loads the bridge carrying its click pa
 test('a destination with nothing to preload is still listed, so the idle tier fetches its page', async () => {
 	const served = entry({
 		routeSsrModulePreloads: {
-			'pages/index.tsrx': ['/landing-index.js'],
-			'pages/next.tsrx': [],
+			'pages/index.tsui': ['/landing-index.js'],
+			'pages/next.tsui': [],
 		},
 	});
 	const html = await (await served.fetch(new Request('https://app.test/'))).text();

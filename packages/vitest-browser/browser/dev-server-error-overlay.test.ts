@@ -20,7 +20,7 @@ function overlaysOnHostPages(): number {
 
 test('a fixture the build refuses paints no error overlay over the tester page', async () => {
 	const response = await fetch(
-		new URL('./tour-gates/nested-handle-page.tsrx?import', import.meta.url),
+		new URL('./tour-gates/nested-handle-page.tsui?import', import.meta.url),
 	);
 	expect(response.status).toBe(500);
 	await new Promise((resolve) => setTimeout(resolve, 500));

@@ -1,0 +1,7 @@
+import TallyCard from './tally-card.tsui';
+
+export default function ComposedTally() @{
+	<div data-host>
+		<TallyCard />
+	</div>
+}

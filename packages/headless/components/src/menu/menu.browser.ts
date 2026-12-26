@@ -2,17 +2,17 @@ import { render, renderSSR } from '@markless/vitest-browser';
 import axe from 'axe-core';
 import { page, userEvent } from 'vite-plus/test/browser';
 import { afterEach, expect, test } from 'vitest';
-import Basic from './scenarios/basic.tsrx';
-import CheckboxItems from './scenarios/checkbox-items.tsrx';
-import Context from './scenarios/context.tsrx';
-import ContextDisabled from './scenarios/context-disabled.tsrx';
-import ContextKeyboard from './scenarios/context-keyboard.tsrx';
-import Controlled from './scenarios/controlled.tsrx';
-import Deep from './scenarios/deep.tsrx';
-import Disabled from './scenarios/disabled.tsrx';
-import RadioItems from './scenarios/radio-items.tsrx';
-import SlowOpening from './scenarios/slow-opening.tsrx';
-import Submenu from './scenarios/submenu.tsrx';
+import Basic from './scenarios/basic.tsui';
+import CheckboxItems from './scenarios/checkbox-items.tsui';
+import Context from './scenarios/context.tsui';
+import ContextDisabled from './scenarios/context-disabled.tsui';
+import ContextKeyboard from './scenarios/context-keyboard.tsui';
+import Controlled from './scenarios/controlled.tsui';
+import Deep from './scenarios/deep.tsui';
+import Disabled from './scenarios/disabled.tsui';
+import RadioItems from './scenarios/radio-items.tsui';
+import SlowOpening from './scenarios/slow-opening.tsui';
+import Submenu from './scenarios/submenu.tsui';
 import { assistiveActivate } from '../../test-support/assistive-activation.ts';
 
 // The SSR harness rewrites a literal `renderSSR` call site, so the mount cannot be

@@ -1,0 +1,13 @@
+import First from './widgets/first/Demo.tsui';
+import Second from './widgets/second/Demo.tsui';
+import { Panel as PanelA } from './widgets/named-a/Panel.tsui';
+import { Panel as PanelB } from './widgets/named-b/Panel.tsui';
+
+export function App() @{
+	<main>
+		<First />
+		<Second />
+		<PanelA />
+		<PanelB />
+	</main>
+}

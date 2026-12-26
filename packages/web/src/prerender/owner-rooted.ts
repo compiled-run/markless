@@ -1,6 +1,6 @@
 import type { RuntimeGraph } from '@markless/runtime';
-import { PROTOCOL_PROPS_GRAPH_NODE_ID, protocolBoundSymbolBase } from '../../../serializer/src/protocol-constants.ts';
-import { PROTOCOL_PROP_GRAPH_NODE_PREFIX as PROP } from '../../../serializer/src/protocol-prop-prefix.ts';
+import { PROTOCOL_PROPS_GRAPH_NODE_ID, protocolBoundSymbolBase } from '../../../serializer/src/protocol/constants.ts';
+import { PROTOCOL_PROP_GRAPH_NODE_PREFIX as PROP } from '../../../serializer/src/protocol/prop-prefix.ts';
 import { marklessReboundSymbolId } from '../fns/bound-symbol.ts';
 import {
 	marklessInstanceScopedGraph,

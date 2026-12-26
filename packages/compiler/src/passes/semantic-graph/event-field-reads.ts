@@ -4,7 +4,7 @@ import {
 	type FieldProperty,
 	type FieldReads,
 } from '@markless/web/fns/field-properties';
-import type { Node } from 'yuku';
+import type { Node } from '@markless/yuku/yuku';
 import { isFunctionNode, staticKey, unwrapTypeAssertion, type FunctionNode } from '../../ast/nodes.ts';
 import { bindingDeclaredAt, usedAs, type ModuleBinding, type ModuleSemantics } from './shared-ast.ts';
 import type { WalkState } from './types.ts';

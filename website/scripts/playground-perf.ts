@@ -22,8 +22,8 @@ const editorAssets = /\.wasm|compile-worker|_code-frame|code-session|editor|high
 // Hashed chunk names hide the editor, highlighter and session, so their bodies identify them.
 const editorBodies = /insertText|code:modules|yuku|getTheme/;
 const blocks = [
-	{ title: 'styled-picker.tsrx', caretAfter: '\t\t\t\tTheme\n', visible: 'Theme' },
-	{ title: 'save-tip.tsrx', caretAfter: '\t\t\t\tSave\n', visible: 'Save' },
+	{ title: 'styled-picker.tsui', caretAfter: '\t\t\t\tTheme\n', visible: 'Theme' },
+	{ title: 'save-tip.tsui', caretAfter: '\t\t\t\tSave\n', visible: 'Save' },
 ] as const;
 
 const outIndex = process.argv.indexOf('--out');
