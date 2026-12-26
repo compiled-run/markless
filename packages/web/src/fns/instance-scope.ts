@@ -46,6 +46,7 @@ export function marklessInstancePath(prefix: string | undefined): string {
 }
 
 const ROW_SEGMENT = /r:[^:]*:/g;
+const LAST_ROW = /r:[^:]*:((?:[cpm]\d+:)*)$/;
 
 // Restates protocolRowSegment for the reason INSTANCE_PATH restates the grammar.
 export function marklessRowSegment(key: unknown): string {
@@ -282,7 +283,6 @@ function marklessRowRootedGraphNodeId(
 	scope: MarklessRowScope,
 	registry: MarklessWidgetRegistry,
 ): string | undefined {
-	if (registry.rowRooted.size === 0) return undefined;
 	const definitionId = byDefinition(sharedId, (key) =>
 		registry.rowRooted.has(key) ? key : undefined,
 	);
@@ -976,8 +976,9 @@ function enclosingRootPathFor(
  * projected INTO an outside root from inside the repeat carries the row in its
  * own path regardless. The walk below chops segments off the right, so a leading
  * `r:<key>:` blocks it from ever reaching that root. Rows are asked first, so a
- * per-row root always wins over the row-free reading; only a path no rendered
- * row answers is asked again with its rows dropped.
+ * per-row root always wins over the row-free reading; a path no rendered row
+ * answers drops its innermost row and asks again, so a root standing in an outer
+ * row still answers the parts of a list inside it.
  */
 function marklessWidgetRootPathThroughRows(
 	graphNodeId: string,
@@ -986,9 +987,10 @@ function marklessWidgetRootPathThroughRows(
 ): string {
 	// A root above the first row is the row-free walk's to answer: it also sees any deeper root the row hid.
 	const rowStart = instancePath.search(ROW_SEGMENT);
-	const withRows = widgetRootPathFor(graphNodeId, instancePath, registry, rowStart);
-	if (withRows !== undefined || rowStart < 0) return withRows ?? '';
-	return widgetRootPathFor(graphNodeId, instancePath.replace(ROW_SEGMENT, ''), registry) ?? '';
+	return (
+		widgetRootPathFor(graphNodeId, instancePath, registry, rowStart) ??
+		(rowStart < 0 ? '' : marklessWidgetRootPathThroughRows(graphNodeId, instancePath.replace(LAST_ROW, '$1'), registry))
+	);
 }
 
 /**
@@ -1020,9 +1022,7 @@ function marklessUnresolvedWidgetGraphNodeId(
 	instancePath: string,
 	registry: MarklessWidgetRegistry,
 ): string {
-	const rowRooted = registry.rowRooted;
-	if (instancePath.includes('r:') || rowRooted.size === 0) return graphNodeId;
-	return byDefinition(graphNodeId, (key) => rowRooted.has(key) || undefined)
+	return !instancePath.includes('r:') && byDefinition(graphNodeId, (key) => registry.rowRooted.has(key) || undefined)
 		? instancePath + graphNodeId
 		: graphNodeId;
 }
@@ -1035,12 +1035,11 @@ function widgetRootPathFor(
 	registry: MarklessWidgetRegistry,
 	floor = 0,
 ): string | undefined {
-	const widgetRootPaths = registry.rootPaths;
-	if (widgetRootPaths.size === 0) return undefined;
+	if (!registry.rootPaths.size) return undefined;
 	for (let end = instancePath.length; end > floor; end--) {
 		if (instancePath[end - 1] !== ':') continue;
 		const prefix = instancePath.slice(0, end);
-		const rootPath = byDefinition(graphNodeId, (key) => widgetRootPaths.get(prefix + key));
+		const rootPath = byDefinition(graphNodeId, (key) => registry.rootPaths.get(prefix + key));
 		if (rootPath !== undefined) return rootPath;
 	}
 	return undefined;

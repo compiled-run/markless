@@ -1,0 +1,32 @@
+import { type Children, computed, shared, state } from '@markless/core';
+
+export const listState = shared(
+	() => {
+		const list = state({ picked: [] as readonly string[] });
+		return { ...list };
+	},
+	{ scope: 'subtree' },
+);
+
+export const itemState = shared(
+	() => {
+		const item = state({ value: '' });
+		return { ...item };
+	},
+	{ scope: 'subtree' },
+);
+
+export function ListRoot({ children }: { readonly children: Children }) @{
+	const list = listState();
+
+	<div data-picked={list.picked.length}>{children}</div>
+}
+
+export function ListItem({ value }: { readonly value: string }) @{
+	const list = listState();
+	const item = itemState();
+	item.value = value;
+	const isPicked = computed(() => list.picked.includes(item.value));
+
+	<button type="button" aria-pressed={isPicked ? 'true' : 'false'} onClick={() => (list.picked = [value])}>{value}</button>
+}
