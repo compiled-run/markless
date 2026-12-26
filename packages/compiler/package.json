@@ -1,6 +1,6 @@
 {
 	"name": "@markless/compiler",
-	"version": "0.26.0",
+	"version": "0.27.0",
 	"description": "Markless TSUI compiler: semantic graph, state lowering, payload planning, emit.",
 	"license": "MIT",
 	"repository": {
