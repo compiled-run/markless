@@ -1313,7 +1313,7 @@ export function Probe() @{
 
 test('compileTsrxModule writes a style value as CSS, which no value can end', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/Styled.tsrx',
+		filename: 'src/Styled.tsui',
 		source: `const CSS = 'ul > li::before { content: "a & b </STYLE><i>"; }';
 export function Styled({ color }) @{
 	<section>
