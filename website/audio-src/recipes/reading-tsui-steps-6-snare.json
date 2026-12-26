@@ -1,0 +1,29 @@
+{
+	"event": "reading-tsui-steps-6-snare",
+	"range": [
+		90,
+		320
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Left arrow: one real snare hit from the same kit, as he lunges",
+			"vary": {
+				"pitch": 0.25,
+				"gain": 0.8
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/581469.mp3@1+280"
+					],
+					"gain": 0
+				}
+			],
+			"bus": {
+				"tail": -44,
+				"fade": 20
+			}
+		}
+	]
+}

@@ -1,0 +1,31 @@
+{
+	"event": "build-storage-radio-fuse-pull",
+	"range": [
+		30,
+		600
+	],
+	"loudness": -2,
+	"takes": [
+		{
+			"take": "a",
+			"says": "The fuse pulled out of its slot: Button Sounds camera-latch press, two semitones up and trimmed, a small plastic snick",
+			"vary": {
+				"gain": 0
+			},
+			"layers": [
+				{
+					"files": [
+						"buttons/camera-latch#down1",
+						"buttons/camera-latch#down2",
+						"buttons/camera-latch#down3"
+					],
+					"pitch": 2
+				}
+			],
+			"bus": {
+				"tail": -50,
+				"fade": 10
+			}
+		}
+	]
+}

@@ -2,13 +2,24 @@
 // protocol types in src/protocol.ts and src/value/value.ts. Run after changing those types:
 //   node packages/serializer/scripts/generate-record-keys.ts
 import { writeFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type * as TS from 'typescript';
+import type { TypeAliasDeclaration } from 'typescript/ast';
+import { isTypeAliasDeclaration } from 'typescript/ast/is';
+import {
+	API,
+	isIntersectionType,
+	isUnionType,
+	ModuleKind,
+	ModuleResolutionKind,
+	ScriptTarget,
+	SignatureKind,
+	type Type,
+	TypeFlags,
+	type TypeReference,
+} from 'typescript/sync';
 import { PROTOCOL_TEMPLATED_LISTS } from '../src/records/templated-lists.ts';
 
-const ts = createRequire(import.meta.url)('typescript') as typeof TS;
 const packageDirectory = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const protocolFile = resolve(packageDirectory, 'src/protocol.ts');
 const valueFile = resolve(packageDirectory, 'src/value/value.ts');
@@ -26,45 +37,46 @@ const PAYLOAD_TYPES = {
 } as const;
 
 export function generateRecordKeysSource(): string {
-	const program = ts.createProgram([protocolFile, valueFile], {
+	using api = new API({});
+	using program = api.createProgram([protocolFile, valueFile], {
 		strict: true,
 		noEmit: true,
 		allowImportingTsExtensions: true,
-		target: ts.ScriptTarget.ES2022,
-		module: ts.ModuleKind.ESNext,
-		moduleResolution: ts.ModuleResolutionKind.Bundler,
+		target: ScriptTarget.ES2022,
+		module: ModuleKind.ESNext,
+		moduleResolution: ModuleResolutionKind.Bundler,
 	});
-	const checker = program.getTypeChecker();
+	const checker = program.getProject().checker;
 	const aliasType = (file: string, name: string) => {
 		const source = program.getSourceFile(file)!;
 		const alias = source.statements.find(
-			(statement): statement is TS.TypeAliasDeclaration =>
-				ts.isTypeAliasDeclaration(statement) && statement.name.text === name,
+			(statement): statement is TypeAliasDeclaration =>
+				isTypeAliasDeclaration(statement) && statement.name.text === name,
 		);
 		if (!alias) throw new Error(`MARKLESS_RECORD_KEYS_TYPE_MISSING: ${name}`);
-		return checker.getTypeAtLocation(alias.name);
+		return checker.getTypeAtLocation(alias.name)!;
 	};
 	const envelopeType = aliasType(valueFile, 'SerializedGraphPayload');
 
-	const collect = (type: TS.Type, keys: string[], seen: Set<TS.Type>, envelopes: boolean) => {
-		if (seen.has(type)) return;
-		seen.add(type);
-		if (type.isUnion() || type.isIntersection()) {
-			for (const member of type.types) collect(member, keys, seen, envelopes);
+	const collect = (type: Type, keys: string[], seen: Set<number>, envelopes: boolean) => {
+		if (seen.has(type.id)) return;
+		seen.add(type.id);
+		if (isUnionType(type) || isIntersectionType(type)) {
+			for (const member of type.getTypes()) collect(member, keys, seen, envelopes);
 			return;
 		}
 		if (checker.isArrayType(type) || checker.isTupleType(type)) {
-			for (const element of checker.getTypeArguments(type as TS.TypeReference))
+			for (const element of checker.getTypeArguments(type as TypeReference))
 				collect(element, keys, seen, envelopes);
 			return;
 		}
-		if (!(type.flags & ts.TypeFlags.Object) || type.getCallSignatures().length > 0) return;
+		if (!(type.flags & TypeFlags.Object) || checker.getSignaturesOfType(type, SignatureKind.Call).length > 0) return;
 		for (const property of checker.getPropertiesOfType(type)) {
-			const name = property.getName();
+			const name = property.name;
 			if (/\d/.test(name)) throw new Error(`MARKLESS_RECORD_KEYS_DIGIT: ${name}`);
 			if (!keys.includes(name) && !SPELLED_FIELDS.has(name)) keys.push(name);
-			const propertyType = checker.getTypeOfSymbol(property);
-			if (propertyType.flags & ts.TypeFlags.Unknown) {
+			const propertyType = checker.getTypeOfSymbol(property)!;
+			if (propertyType.flags & TypeFlags.Unknown) {
 				if (envelopes && ENVELOPE_FIELDS.has(name))
 					collect(envelopeType, keys, seen, envelopes);
 				continue;
@@ -78,12 +90,12 @@ export function generateRecordKeysSource(): string {
 		const payload = aliasType(protocolFile, aliasName);
 		const lines: string[] = [];
 		for (const list of PROTOCOL_TEMPLATED_LISTS[payloadType as keyof typeof PAYLOAD_TYPES]) {
-			const property = payload.getProperty(list);
+			const property = checker.getPropertyOfType(payload, list);
 			if (!property) throw new Error(`MARKLESS_RECORD_KEYS_LIST_MISSING: ${aliasName}.${list}`);
 			if (UNKEYED_LISTS.has(list)) continue;
 			const keys: string[] = [];
 			collect(
-				checker.getNonNullableType(checker.getTypeOfSymbol(property)),
+				checker.getNonNullableType(checker.getTypeOfSymbol(property)!)!,
 				keys,
 				new Set(),
 				payloadType === 'markless/state',

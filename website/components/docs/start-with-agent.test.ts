@@ -1,20 +1,25 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { drawing, RULES, SLIP, STAMP } from './order-slip.ts';
+import { spriteArt } from '../figures/ink/sprite.ts';
+import { dropPending } from '../../tooling/pending.ts';
+import { ASK, COMMAND, LINKS, PROMPT } from './start-links.ts';
 
 const slip = drawing();
 const piece = readFileSync(new URL('./start-with-agent.tsui', import.meta.url), 'utf8');
-const page = readFileSync(new URL('../../pages/index.mdx', import.meta.url), 'utf8');
+const page = dropPending(readFileSync(new URL('../../pages/index.mdx', import.meta.url), 'utf8'));
 const turn = page.slice(page.indexOf('## Start your first app'));
 
 describe('the Beanshop order slip', () => {
 	it('keeps the prompt and the four prefilled assistant links exactly', () => {
-		expect(piece).toContain(
-			"'Help me build my first app with Markless (markless.dev). Read https://markless.dev/llms.txt first, then walk me through it.'",
+		expect(PROMPT).toBe(
+			'Help me build my first app with Markless (markless.dev). Read https://markless.dev/llms.txt first, then walk me through it.',
 		);
+		expect(decodeURIComponent(ASK)).toBe(PROMPT);
 		const urls = ['https://claude.ai/new?q=', 'https://chatgpt.com/?hints=search&q=', 'https://grok.com/?q=', 'https://www.perplexity.ai/search?q='];
-		for (const url of urls) expect(piece).toContain(`url: '${url}', mark: `);
-		expect(piece.match(/url: '/g)).toHaveLength(urls.length);
+		expect(LINKS.map(({ url }) => url)).toEqual(urls);
+		expect(LINKS.map(({ name }) => name)).toEqual(['Claude', 'ChatGPT', 'Grok', 'Perplexity']);
+		for (const link of LINKS) expect(link.mark.length).toBeGreaterThan(0);
 		expect(piece).toContain('href={assistant.url + ASK}');
 		expect(piece).not.toMatch(/gemini|copilot|copy & paste/i);
 		expect(piece.match(/target="_blank"/g)).toHaveLength(1);
@@ -33,7 +38,7 @@ describe('the Beanshop order slip', () => {
 
 	it('copies the command from a real, named button with a polite status', () => {
 		expect(piece).toContain('aria-label={\'Copy the command: \' + COMMAND}');
-		expect(piece).toContain("const COMMAND = 'npm create markless@latest';");
+		expect(COMMAND).toBe('npm create markless@latest');
 		expect(piece).toMatch(/aria-live="polite"/);
 		expect(existsSync(new URL('./copy-command.tsui', import.meta.url))).toBe(false);
 	});
@@ -42,7 +47,7 @@ describe('the Beanshop order slip', () => {
 		expect(turn.match(/<StartWithAgent \/>/g)).toHaveLength(1);
 		const before = turn.slice('## Start your first app'.length, turn.indexOf('<StartWithAgent />')).trim();
 		expect(before.split('\n').filter(Boolean)).toHaveLength(1);
-		expect(turn.slice(turn.indexOf('<StartWithAgent />') + '<StartWithAgent />'.length).trim()).toBe('Prefer to set it up yourself? See [Create an app →](/start/new-app)');
+		expect(turn.slice(turn.indexOf('<StartWithAgent />') + '<StartWithAgent />'.length).trim()).toBe('[Follow the setup guide →](/start/new-app)');
 		expect(piece).not.toContain('pre-release');
 	});
 
@@ -93,11 +98,13 @@ describe('the Beanshop order slip', () => {
 
 describe('frozen art', () => {
 	it('freezes the slip into a plain-data module the compiler can read (run with -u after editing)', async () => {
+		const sprite = spriteArt(slip);
 		const module = `// Written by start-with-agent.test.ts from order-slip.ts. Run \`vp test -u\` to refresh.
 import type { drawing } from './order-slip.ts';
 
-export const art: ReturnType<typeof drawing> = ${JSON.stringify(slip, null, '\t')};
+export const art: ReturnType<typeof drawing> = ${JSON.stringify(sprite.art, null, '\t')};
 `;
 		await expect(module).toMatchFileSnapshot('./order-slip.art.ts');
+		await expect(sprite.svg).toMatchFileSnapshot('./order-slip.ink.svg');
 	});
 });

@@ -291,6 +291,7 @@ export function emitSourceModule(input: {
 	readonly renderDataId?: string;
 	/** This module or a component it renders has an `attach` or `onVisible` (the analyzer's `behaviorRecords`). */
 	readonly rendersBehaviors?: boolean;
+	readonly rendersRowBehaviors?: boolean;
 	readonly behaviorCallbacks?: boolean;
 	// An imported component fills rows through its render-data reader.
 	readonly linkedRowSlotReaders?: boolean;
@@ -332,6 +333,8 @@ export function emitSourceModule(input: {
 	readonly rosterDerivation?: boolean;
 	/** Whether it serves async computeds, and whether a reader pairs one with an input of its key. */
 	readonly asyncPlanes?: AsyncPlanesDemand;
+	/** The page's records can hold a shared() definition (the analyzer's `holdsShared`). */
+	readonly holdsShared?: boolean;
 	readonly hasOverlayMarks?: boolean;
 	readonly hasLiveSharedState?: boolean;
 	/** The module's tree reaches a storage() cell, its own or an imported child's. */
@@ -419,6 +422,7 @@ export function emitSourceModule(input: {
 		input.asyncPlanes?.async === true
 			? emitAsyncPlanesInstall(input.asyncPlanes)
 			: null,
+		input.environment === 'client' && input.holdsShared === true ? emitSharedPlaneInstall() : null,
 		// Same split for the live roster: a CSR mount reaches the runtime's start
 		// through THIS module, so without the loader here a row added after mount
 		// would never be renumbered. The line is page-agnostic, so a resumed page
@@ -633,12 +637,12 @@ function payloadHasComputed(payloadState: unknown): boolean {
 	return Array.isArray(computed) && computed.length > 0;
 }
 
-export type AsyncPlanesDemand = { readonly async: boolean; readonly held: boolean; readonly chain?: boolean };
+export type AsyncPlanesDemand = { readonly async: boolean; readonly held: boolean; readonly chain?: boolean; readonly unsent?: boolean };
 
 // The only place the async and matched-value planes are named, so an app that serves neither emits neither; it installs them for composed components too.
 export function payloadAsyncPlanes(
 	payloadState: unknown,
-	composed?: { readonly async?: boolean; readonly held?: boolean; readonly chain?: boolean },
+	composed?: { readonly async?: boolean; readonly held?: boolean; readonly chain?: boolean; readonly unsent?: boolean },
 	payloadView?: unknown,
 ): AsyncPlanesDemand {
 	const computed =
@@ -652,6 +656,7 @@ export function payloadAsyncPlanes(
 			!!(payloadView as { readonly asyncBoundaries?: ReadonlyArray<{ showsChain?: true }> } | undefined)?.asyncBoundaries?.some(
 				(boundary) => boundary.showsChain,
 			),
+		unsent: !!composed?.unsent,
 	};
 }
 
@@ -669,6 +674,18 @@ function emitAsyncPlanesInstall(planes: AsyncPlanesDemand | undefined): string |
 		...(planes.chain
 			? ["import { installMarklessShownChain } from '@markless/web/fns/chain-shown';", 'installMarklessShownChain();']
 			: []),
+		// After the two it adds to.
+		...(planes.unsent
+			? ["import { installMarklessUnsentReads } from '@markless/web/fns/unsent-reads';", 'installMarklessUnsentReads();']
+			: []),
+	].join('\n');
+}
+
+// The graph is built synchronously from the page's first press, so the shared() half comes with the page's own module.
+export function emitSharedPlaneInstall(): string {
+	return [
+		"import { installMarklessSharedPlane } from '@markless/web/fns/shared-plane';",
+		'installMarklessSharedPlane();',
 	].join('\n');
 }
 
@@ -813,12 +830,14 @@ function demandsCapability(runtimeDemandMap: unknown, moduleId: string): boolean
 	return demand?.capabilityModuleIds?.includes(moduleId) === true;
 }
 
-/** The same one line for row attach: only a page whose analysis found attach in a `@for` row names the module. */
+/** The same one line for row attach: only a module whose analysis found one, itself or in a component it renders, names the module. */
 function rowBehaviorsLoader(
 	runtimeDemandMap: unknown,
+	rendersRowBehaviors: boolean | undefined,
 	behaviorCallbacks: boolean | undefined,
 ): string | null {
-	if (!(runtimeDemandMap as { readonly rowBehaviors?: true } | undefined)?.rowBehaviors) return null;
+	if (rendersRowBehaviors !== true && !(runtimeDemandMap as { readonly rowBehaviors?: true } | undefined)?.rowBehaviors)
+		return null;
 	return behaviorCallbacks
 		? "globalThis.__marklessRowBehaviors = () => import('@markless/web/fns/row-behavior-callbacks');"
 		: "globalThis.__marklessRowBehaviors ??= () => import('@markless/web/fns/row-behaviors');";
@@ -953,6 +972,7 @@ function clientRowMintLoader(input: {
 	readonly linkedRowTextRuns?: boolean;
 	readonly linkedEmptyArmSlots?: boolean;
 	readonly rendersBehaviors?: boolean;
+	readonly rendersRowBehaviors?: boolean;
 	readonly behaviorCallbacks?: boolean;
 }): string | null {
 	const mint = demandsRowComponentMint(input.runtimeDemandMap)
@@ -971,7 +991,7 @@ function clientRowMintLoader(input: {
 			input.linkedNestedPartRows,
 		),
 		rowBranchesLoader(input.runtimeDemandMap, input.linkedRowBranches, input.linkedEmptyArmSlots, undefined, input.linkedRowTextRuns),
-		rowBehaviorsLoader(input.runtimeDemandMap, input.behaviorCallbacks),
+		rowBehaviorsLoader(input.runtimeDemandMap, input.rendersRowBehaviors, input.behaviorCallbacks),
 		behaviorsLoader(input.runtimeDemandMap, input.rendersBehaviors, input.behaviorCallbacks),
 	].filter((line): line is string => line !== null);
 	return lines.length > 0 ? lines.join('\n') : null;
@@ -1063,6 +1083,8 @@ export function resumeModule(input: {
 	readonly resolverId: string;
 	readonly payloadState?: unknown;
 	readonly asyncPlanes?: AsyncPlanesDemand;
+	/** The page's records can hold a shared() definition (the analyzer's `holdsShared`). */
+	readonly holdsShared?: boolean;
 	readonly payloadView?: unknown;
 	readonly runtimeDemandMap?: unknown;
 	// Scalar plans of a module compiled for the conservative demand class, for payload-document containers.
@@ -1077,6 +1099,7 @@ export function resumeModule(input: {
 	readonly rendersOverlay?: boolean;
 	/** This module or a component it renders has an `attach` or `onVisible` (the analyzer's `behaviorRecords`). */
 	readonly rendersBehaviors?: boolean;
+	readonly rendersRowBehaviors?: boolean;
 	readonly behaviorCallbacks?: boolean;
 	/** This module or a component it renders has update moments (the analyzer's `updateMoments`). */
 	readonly updateMoments?: boolean;
@@ -1212,6 +1235,7 @@ export function resumeModule(input: {
 		// graph. The call is explicit because `@markless/web` declares
 		// `sideEffects: false`, which would drop a bare side-effect import.
 		emitAsyncPlanesInstall(input.asyncPlanes ?? payloadAsyncPlanes(input.payloadState, undefined, input.payloadView)),
+		input.holdsShared === true ? emitSharedPlaneInstall() : null,
 		payloadHasComputed(input.payloadState)
 			? [
 					"import { installMarklessDerivedReconcile } from '@markless/web/fns/reconcile-plane';",
@@ -1268,7 +1292,7 @@ export function resumeModule(input: {
 			input.linkedNestedPartRows,
 		),
 		rowBranchesLoader(input.runtimeDemandMap, input.linkedRowBranches, input.linkedEmptyArmSlots, input.updateMoments === true, input.linkedRowTextRuns),
-		rowBehaviorsLoader(input.runtimeDemandMap, input.behaviorCallbacks),
+		rowBehaviorsLoader(input.runtimeDemandMap, input.rendersRowBehaviors, input.behaviorCallbacks),
 		behaviorsLoader(input.runtimeDemandMap, input.rendersBehaviors, input.behaviorCallbacks),
 		scalarSpecializations.length > 0
 			? [

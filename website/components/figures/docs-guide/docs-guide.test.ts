@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { drawing as compare, KNIGHT, PAWNS } from './compare.ts';
 import { addressOf, FOLDERS, NAMES } from './explorer.ts';
+import { compactArt } from '../ink/compact-path.ts';
 
 const site = (path: string) => new URL('../../../' + path, import.meta.url);
 const router = readFileSync(new URL('../../../../packages/router/src/vite/index.ts', import.meta.url), 'utf8');
@@ -41,7 +42,7 @@ describe('improve the docs explorer figure', () => {
 		const module = `// Written by docs-guide.test.ts from compare.ts. Refresh with the figure tests and -u.
 import type { drawing } from './compare.ts';
 
-export const art: ReturnType<typeof drawing> = ${JSON.stringify(art, null, '\t')};
+export const art: ReturnType<typeof drawing> = ${JSON.stringify(compactArt(art), null, '\t')};
 `;
 		await expect(module).toMatchFileSnapshot('./compare.art.ts');
 	});

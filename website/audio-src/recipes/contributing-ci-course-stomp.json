@@ -1,0 +1,66 @@
+{
+	"event": "contributing-ci-course-stomp",
+	"range": [
+		120,
+		320
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "The bug squashed: the commit's real soft landing (Kenney) with a small real dry twig crack under it, the beetle's shell giving way",
+			"vary": {
+				"pitch": 0.5,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"impact/impactSoft_medium_002.ogg",
+						"impact/impactSoft_medium_004.ogg",
+						"impact/impactSoft_medium_001.ogg"
+					],
+					"trim": [
+						0,
+						200
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 90
+						}
+					],
+					"env": {
+						"attack": 0.3,
+						"decay": 190
+					},
+					"gain": 0
+				},
+				{
+					"at": 8,
+					"files": [
+						"freesound/447965.mp3@1220+120",
+						"freesound/447965.mp3@1220+120",
+						"freesound/447965.mp3@1220+120"
+					],
+					"pitch": 3,
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 600
+						}
+					],
+					"env": {
+						"attack": 0.2,
+						"hold": 10,
+						"decay": 100
+					},
+					"gain": -6
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 20
+			}
+		}
+	]
+}

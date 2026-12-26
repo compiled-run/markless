@@ -584,6 +584,8 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 		compiled.moduleGraphInterface.asyncPlanes,
 		compiled.payloadScripts.view,
 	);
+	const knowsShared = (compiled.payloadScripts.state.sharedDefinitions?.length ?? 0) > 0;
+	const holdsShared = knowsShared || compiled.moduleGraphInterface.holdsShared === true;
 	const hasLiveSharedState =
 		hasLiveSharedDefinitions(compiled.payloadScripts.state) ||
 		compiled.moduleGraphInterface.liveShared === true;
@@ -699,11 +701,13 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 		resolverId,
 		payloadState: compiled.payloadScripts.state,
 		asyncPlanes,
+		holdsShared,
 		payloadView: containerScopedResumeView(compiled.payloadScripts.view),
 		hasIdleEvents: compiled.moduleGraphInterface.idleRecords === true,
 		handlesEdits: compiled.moduleGraphInterface.editRecords === true,
 		rendersOverlay: compiled.moduleGraphInterface.overlayRecords === true,
 		rendersBehaviors: compiled.moduleGraphInterface.behaviorRecords === true,
+		rendersRowBehaviors: compiled.moduleGraphInterface.rowBehaviors === true,
 		behaviorCallbacks: compiled.moduleGraphInterface.behaviorCallbacks === true,
 		updateMoments: compiled.moduleGraphInterface.updateMoments === true,
 		placedBlocks: compiled.moduleGraphInterface.placedBlocks === true,
@@ -872,11 +876,13 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 							resolverId,
 							payloadState: compiled.payloadScripts.state,
 							asyncPlanes,
+							holdsShared,
 							payloadView: containerScopedResumeView(compiled.payloadScripts.view),
 							hasIdleEvents: compiled.moduleGraphInterface.idleRecords === true,
 							handlesEdits: compiled.moduleGraphInterface.editRecords === true,
 							rendersOverlay: compiled.moduleGraphInterface.overlayRecords === true,
 							rendersBehaviors: compiled.moduleGraphInterface.behaviorRecords === true,
+							rendersRowBehaviors: compiled.moduleGraphInterface.rowBehaviors === true,
 							behaviorCallbacks: compiled.moduleGraphInterface.behaviorCallbacks === true,
 							updateMoments: compiled.moduleGraphInterface.updateMoments === true,
 							placedBlocks: compiled.moduleGraphInterface.placedBlocks === true,
@@ -1067,6 +1073,7 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 					renderDataId,
 					environment: input.environment ?? 'lib',
 					rendersBehaviors: compiled.moduleGraphInterface.behaviorRecords === true,
+					rendersRowBehaviors: compiled.moduleGraphInterface.rowBehaviors === true,
 					behaviorCallbacks: compiled.moduleGraphInterface.behaviorCallbacks === true,
 					linkedRowSlotReaders: importedRowSlotReaders(input.importedModuleInterfaces),
 					linkedRowComponents: importedRowComponentMints(input.importedModuleInterfaces),
@@ -1112,6 +1119,8 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 					hasComputedState: compiled.payloadScripts.state.computed.length > 0,
 					rosterDerivation,
 					asyncPlanes,
+					// A child that knows a definition installs the code itself, and is imported before its parent runs.
+					holdsShared: knowsShared,
 					hasOverlayMarks: compiled.runtimeDemandMap.payloadRecords.some(
 						(record) => record.kind === 'overlay',
 					),

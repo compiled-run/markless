@@ -845,12 +845,16 @@ export type ModuleGraphInterfaceArtifact = {
 	readonly placedBlocks?: true;
 	/** A component of this module renders an `attach` or `onVisible`, itself or through a component it renders, rows and arms included. */
 	readonly behaviorRecords?: true;
+	/** A component of this module has an `attach` in a `@for` row, itself or through a component it renders. */
+	readonly rowBehaviors?: true;
 	/** A component of this module has an `attach` or `onVisible` that calls one of its props, itself or through a component it renders. */
 	readonly behaviorCallbacks?: true;
 	/** A component of this module renders an element with onBeforeUpdate, onAfterUpdate or onBeforeRemove, itself or through a component it renders. */
 	readonly updateMoments?: true;
 	/** A component of this module resolves a shared() instance that outlives the page, itself or through a component it renders. */
 	readonly liveShared?: true;
+	/** A page of this module can hold a shared() definition: of this module, or of one it renders a component of. */
+	readonly holdsShared?: true;
 	readonly render: {
 		readonly version: 1;
 		readonly components: ReadonlyArray<{
@@ -898,12 +902,16 @@ export type ModuleGraphInterfaceArtifact = {
 			readonly blocks?: true;
 			/** This component or one it renders has an `attach` or `onVisible`. */
 			readonly behaviorRecords?: true;
+			/** This component or one it renders has an `attach` in a `@for` row. */
+			readonly rowBehaviors?: true;
 			/** This component or one it renders has an `attach` or `onVisible` that calls one of its props. */
 			readonly behaviorCallbacks?: true;
 			/** This component or one it renders has an element with onBeforeUpdate, onAfterUpdate or onBeforeRemove. */
 			readonly updateMoments?: true;
 			/** This component or one it renders resolves a shared() instance that outlives the page. */
 			readonly liveShared?: true;
+			/** This component's module, or the module of one it renders, has a shared() definition, or may have one. */
+			readonly holdsShared?: true;
 			/** This component or one it renders has an async value the page asks its own address for after a save. */
 			readonly asksPage?: true;
 			/** This component or one it renders resolves a subtree-scoped shared() instance: a widget. */
@@ -1108,7 +1116,13 @@ export type ModuleGraphInterfaceElementCount = number | 'unknown';
  * importer that cannot see a component's tree must refuse rather than assume -
  * an unseen chunk could hold a boundary, so `'unknown'` outranks `'branches'`.
  */
-export type ModuleAsyncPlanes = { readonly async?: true; readonly held?: true; readonly chain?: true };
+export type ModuleAsyncPlanes = {
+	readonly async?: true;
+	readonly held?: true;
+	readonly chain?: true;
+	/** A component hands a sync computed the page does not send to a child that has async values. */
+	readonly unsent?: true;
+};
 
 export type ModuleGraphInterfaceConstructReach =
 	| 'free'

@@ -1,0 +1,40 @@
+{
+	"event": "how-it-works-puppy-unroll",
+	"range": [
+		600,
+		1000
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "The toilet roll unrolls down the stairs: a real roll of toilet paper unrolling (txirimiri), about 900 ms",
+			"vary": {
+				"pitch": 0.12,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/185779.mp3@620+920"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 150
+						}
+					],
+					"env": {
+						"attack": 8,
+						"hold": 600,
+						"decay": 300
+					},
+					"gain": 0
+				}
+			],
+			"bus": {
+				"tail": -48,
+				"fade": 30
+			}
+		}
+	]
+}

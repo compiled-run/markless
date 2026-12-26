@@ -1,0 +1,103 @@
+{
+	"event": "start-reading-tsui-rsvp-sparkle",
+	"range": [
+		200,
+		800
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Sparkles around Grandalf: a real shake of small chime balls, cut to about 550 ms, as he lights up with stars",
+			"vary": {
+				"pitch": 0.5,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/874643.mp3@7440+600",
+						"freesound/874643.mp3@10885+600",
+						"freesound/874643.mp3@265+600"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 1500
+						}
+					],
+					"env": {
+						"points": [
+							[
+								0,
+								0
+							],
+							[
+								15,
+								1
+							],
+							[
+								350,
+								0.6
+							],
+							[
+								600,
+								0
+							]
+						]
+					}
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 60
+			}
+		},
+		{
+			"take": "b",
+			"says": "A magic shimmer: a real magic-spell recording cut to about 650 ms",
+			"vary": {
+				"pitch": 0.6,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/495453.mp3@0+700",
+						"freesound/495453.mp3@0+700",
+						"freesound/495453.mp3@0+700"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 800
+						}
+					],
+					"env": {
+						"points": [
+							[
+								0,
+								0
+							],
+							[
+								15,
+								1
+							],
+							[
+								450,
+								0.6
+							],
+							[
+								700,
+								0
+							]
+						]
+					}
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 60
+			}
+		}
+	]
+}

@@ -1,6 +1,5 @@
-// The guest-list file printed on a sheet on the desk, in a true monospace and the site's code colours, so every highlight and bracket lands on the characters it marks.
-import { createScene, type P, type Point3, sheetAt } from '../ink/scene.ts';
-import { jitter, matrixOf } from '../ink/desk.ts';
+import type { P } from '../ink/ink.ts';
+import { jitter } from '../ink/desk.ts';
 import { lengthOf, pathOf, r1, resample } from '../ink/ink.ts';
 import { LINES, VALUES } from './model.ts';
 
@@ -11,15 +10,14 @@ export interface Token {
 	readonly dark: string;
 }
 
-/** Page layout in sheet centimetres: left margin, first baseline, line step, type size, character advance, indent step. */
-export const PRINT = { left: 2.0, top: 1.15, step: 0.94, size: 0.64, advance: 0.384, indent: 0.768 };
+export const PRINT = { left: 1.08, padding: 1.65, step: 0.94, size: 0.64, advance: 0.384, indent: 0.768 };
 
 export const columnU = (line: number, col: number) => PRINT.left + LINES[line]!.indent * PRINT.indent + col * PRINT.advance;
-export const baselineV = (line: number) => PRINT.top + line * PRINT.step;
+export const baselineV = (line: number) => PRINT.padding + PRINT.size + line * PRINT.step;
 
-export function createPrintout(width: number, height: number, extra: Point3[], target: Point3, elevation: number, azimuth: number) {
-	const scene = createScene({ width, height, extra, target, elevation, azimuth });
-	const { proj, sheetMatrix } = scene;
+export function createPrintout() {
+	const scale = 30;
+	const point = (u: number, v: number): P => [r1(u * scale), r1(v * scale)];
 
 	/** Each line split at every token and highlight edge, each piece placed at its own column so the font's width can never drift a highlight. */
 	function lines(tokens: readonly (readonly Token[])[]) {
@@ -30,7 +28,7 @@ export function createPrintout(width: number, height: number, extra: Point3[], t
 				cuts.add(at);
 				cuts.add(at + value.text.length);
 			}
-			const washes = VALUES.filter((v) => v.line === i).map((v) => ({ from: line.text.indexOf(v.text), to: line.text.indexOf(v.text) + v.text.length }));
+			const washes = VALUES.filter((v) => v.line === i).map((v) => ({ key: v.key, from: line.text.indexOf(v.text), to: line.text.indexOf(v.text) + v.text.length }));
 			const runs: { from: number; to: number; color: string; dark: string }[] = [];
 			let col = -line.indent;
 			for (const token of tokens[i] ?? []) {
@@ -46,9 +44,10 @@ export function createPrintout(width: number, height: number, extra: Point3[], t
 					.slice(0, -1)
 					.map((from, k) => {
 						const run = runs.find((r) => r.from <= from && from < r.to);
-						return { key: k, text: line.text.slice(from, edges[k + 1]), tint: run?.color ? '--c:' + run.color + ';--cd:' + (run.dark || 'var(--ink)') : '', washed: washes.some((w) => w.from <= from && from < w.to), matrix: sheetMatrix(columnU(i, from), baselineV(i)) };
+						return { key: k, text: line.text.slice(from, edges[k + 1]), tint: run?.color ? '--c:' + run.color + ';--cd:' + (run.dark || 'var(--ink)') : '', lit: washes.find((w) => w.from <= from && from < w.to)?.key ?? '', x: point(columnU(i, from), 0)[0] };
 					})
 					.filter((piece) => piece.text.trim() !== ''),
+				y: point(0, baselineV(i))[1],
 			};
 		});
 	}
@@ -57,41 +56,38 @@ export function createPrintout(width: number, height: number, extra: Point3[], t
 	function swipe(line: number, from: number, to: number, seed: number) {
 		const v = baselineV(line) - PRINT.size * 0.34;
 		const inset = PRINT.size * 0.42;
-		const pts: P[] = jitter(resample([proj(sheetAt(columnU(line, from) + inset, v + 0.03)), proj(sheetAt(columnU(line, to) - inset, v - 0.03))], 6), seed, 0.5);
-		const top = proj(sheetAt(columnU(line, from), v - PRINT.size * 0.62));
-		const bottom = proj(sheetAt(columnU(line, from), v + PRINT.size * 0.52));
-		return { d: pathOf(pts), length: r1(lengthOf(pts) + 2), width: r1(Math.hypot(bottom[0] - top[0], bottom[1] - top[1])) };
+		const pts = jitter(resample([point(columnU(line, from) + inset, v + 0.03), point(columnU(line, to) - inset, v - 0.03)], 6), seed, 0.5);
+		return { d: pathOf(pts), length: r1(lengthOf(pts) + 2), width: r1(PRINT.size * 1.14 * scale) };
 	}
 
 	const values = VALUES.map((value, k) => {
 		const from = LINES[value.line]!.text.indexOf(value.text);
-		return { key: k, line: value.line, text: value.text, ...swipe(value.line, from, from + value.text.length, 7000 + k * 7) };
+		return { key: k, part: value.key, line: value.line, text: value.text, ...swipe(value.line, from, from + value.text.length, 7000 + k * 7) };
 	});
 
 	/** A shaky pen line through sheet points, with its length for the draw-on. */
 	function pen(points: readonly (readonly [number, number])[], seed: number, step = 4) {
-		const pts: P[] = jitter(resample(points.map(([u, v]) => proj(sheetAt(u, v, 0.02))), step), seed, 0.7);
+		const pts: P[] = jitter(resample(points.map(([u, v]) => point(u, v)), step), seed, 0.7);
 		return { d: pathOf(pts), length: r1(lengthOf(pts) + 2) };
 	}
 
-	/** A short pen arrow from `from` to `to`, with two barbs at the tip. */
-	function arrow(from: [number, number], to: [number, number], seed: number) {
-		const a = Math.atan2(to[1] - from[1], to[0] - from[0]);
-		const barb = (s: number): [number, number][] => [[to[0] - Math.cos(a + s) * 0.32, to[1] - Math.sin(a + s) * 0.32], to];
-		const shaft = pen([from, to], seed, 3);
-		return { d: shaft.d + pen(barb(0.6), seed + 1, 2).d + pen(barb(-0.6), seed + 2, 2).d, length: r1(shaft.length + 40) };
+	/** A pen bracket hugging the left edge of lines `from` to `to`. */
+	function bracket(from: number, to: number, seed: number) {
+		const u = columnU(from, 0) - 0.42;
+		const top = baselineV(from) - PRINT.size * 1.05;
+		const bottom = baselineV(to) + PRINT.size * 0.4;
+		return pen([[u + 0.3, top], [u, top + 0.08], [u, bottom - 0.08], [u + 0.3, bottom]], seed, 3);
 	}
 
-	/** Text written along the sheet turned a quarter turn: `up` reads bottom to top, otherwise top to bottom. */
-	const turnedAt = (u: number, v: number, up: boolean) => (up ? matrixOf(proj(sheetAt(u, v)), proj(sheetAt(u, v - 0.1)), proj(sheetAt(u + 0.1, v))) : matrixOf(proj(sheetAt(u, v)), proj(sheetAt(u, v + 0.1)), proj(sheetAt(u - 0.1, v))));
+	/** A faint pencil line under characters `from` to `to` of a line. */
+	const hint = (line: number, from: number, to: number, seed: number) => pen([[columnU(line, from) + 0.05, baselineV(line) + 0.16], [columnU(line, to) - 0.05, baselineV(line) + 0.14]], seed, 5).d;
 
-	/** A highlighter pass on the desk or the sheet between two points, as wide as a printed line. */
-	function freeSwipe(u: number, v: number, length: number, seed: number) {
-		const pts: P[] = jitter(resample([proj(sheetAt(u, v, 0.02)), proj(sheetAt(u + length, v - 0.05, 0.02))], 6), seed, 0.5);
-		const t = proj(sheetAt(u, v - PRINT.size * 0.55));
-		const b = proj(sheetAt(u, v + PRINT.size * 0.45));
-		return { d: pathOf(pts), length: r1(lengthOf(pts) + 2), width: r1(Math.hypot(b[0] - t[0], b[1] - t[1])) };
+	/** The screen box round characters `from` to `to` of a line, padded a little so a fingertip finds it. */
+	function box(line: number, from: number, to: number) {
+		const [x0, y0] = point(columnU(line, from) - 0.15, baselineV(line) - PRINT.step * 0.78);
+		const [x1, y1] = point(columnU(line, to) + 0.15, baselineV(line) + PRINT.step * 0.22);
+		return { x0, y0, x1, y1 };
 	}
 
-	return { scene, lines, values, matrixAt: sheetMatrix, proj, pen, arrow, turnedAt, freeSwipe };
+	return { scale, lines, values, bracket, hint, box };
 }

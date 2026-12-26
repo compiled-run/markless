@@ -43,8 +43,10 @@ import {
 	componentsWithBehaviorCallbacks, componentsWithBehaviors,
 	componentsWithBlocks,
 	componentsWithEditRecords,
+	componentsWithRowBehaviors,
 	componentsWithIdleRecords,
 	componentsWithLiveShared,
+	componentsWithSharedRecords,
 	componentsWithOverlays,
 	componentsWithPendingArms,
 	componentsWithUpdateMoments,
@@ -410,6 +412,7 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 	const blockComponents = componentsWithBlocks(graph, input.importedModuleInterfaces);
 	const pendingArmComponents = componentsWithPendingArms(graph, input.importedModuleInterfaces);
 	const behaviorComponents = componentsWithBehaviors(graph, state.attachComponentNames, input.importedModuleInterfaces);
+	const rowBehaviorComponents = componentsWithRowBehaviors(graph, state.rowAttachComponentNames, input.importedModuleInterfaces);
 	const behaviorCallbackComponents = componentsWithBehaviorCallbacks(
 		graph,
 		state.behaviorCallbackComponentNames,
@@ -417,6 +420,7 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 	);
 	const momentComponents = componentsWithUpdateMoments(graph, input.importedModuleInterfaces);
 	const liveSharedComponents = componentsWithLiveShared(graph, input.importedModuleInterfaces);
+	const sharedRecordComponents = componentsWithSharedRecords(graph, input.importedModuleInterfaces);
 	const widgetComponents = componentsWithWidgets(graph, input.importedModuleInterfaces);
 	const seedingComponents = componentsSeedingShared(graph, input.importedModuleInterfaces);
 	const importerRootedRoots = importerRootedWidgetRoots(graph);
@@ -451,9 +455,11 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 		...(pendingArmComponents.size > 0 ? { pendingArms: true as const } : {}),
 		...(placesComponentWithBlocks(graph, input.importedModuleInterfaces) ? { placedBlocks: true as const } : {}),
 		...(behaviorComponents.size > 0 ? { behaviorRecords: true as const } : {}),
+		...(rowBehaviorComponents.size > 0 ? { rowBehaviors: true as const } : {}),
 		...(behaviorCallbackComponents.size > 0 ? { behaviorCallbacks: true as const } : {}),
 		...(momentComponents.size > 0 ? { updateMoments: true as const } : {}),
 		...(liveSharedComponents.size > 0 ? { liveShared: true as const } : {}),
+		...(sharedRecordComponents.size > 0 ? { holdsShared: true as const } : {}),
 		render: {
 			version: 1,
 			components: graph.components.flatMap((component) => {
@@ -523,9 +529,11 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 						...(pendingArmComponents.has(component.name) ? { pendingArms: true as const } : {}),
 						...(blockComponents.has(component.name) ? { blocks: true as const } : {}),
 						...(behaviorComponents.has(component.name) ? { behaviorRecords: true as const } : {}),
+						...(rowBehaviorComponents.has(component.name) ? { rowBehaviors: true as const } : {}),
 						...(behaviorCallbackComponents.has(component.name) ? { behaviorCallbacks: true as const } : {}),
 						...(momentComponents.has(component.name) ? { updateMoments: true as const } : {}),
 						...(liveSharedComponents.has(component.name) ? { liveShared: true as const } : {}),
+						...(sharedRecordComponents.has(component.name) ? { holdsShared: true as const } : {}),
 						...(widgetComponents.has(component.name) ? { widgets: true as const } : {}),
 						...(seedingComponents.has(component.name) ? { sharedSeeds: true as const } : {}),
 						...(importerRootedRoots.get(component.name)
@@ -1095,5 +1103,20 @@ function moduleAsyncPlanes(
 		[...resolveBoundaryRunners(graph).values()].some((runner) =>
 			showsAsyncChain(bindings, runner.reads.map((read) => read.graphNodeId)),
 		);
-	return { async: true, ...(held ? { held: true as const } : {}), ...(chain ? { chain: true as const } : {}) };
+	const unsent =
+		fromImports.some((planes) => planes.unsent) ||
+		graph.componentEdges.some(
+			(edge) =>
+				(edge.importSource === undefined || imported?.[edge.importSource]?.asyncPlanes?.async) &&
+				edge.props.some(
+					(prop) =>
+						prop.kind === 'graph-reference' && bindings.has(prop.graphNodeId) && !bindings.get(prop.graphNodeId)!.async,
+				),
+		);
+	return {
+		async: true,
+		...(held ? { held: true as const } : {}),
+		...(chain ? { chain: true as const } : {}),
+		...(unsent ? { unsent: true as const } : {}),
+	};
 }

@@ -93,6 +93,20 @@ export function componentsWithBehaviors(
 	);
 }
 
+/** Components with an `attach` in a `@for` row, or that render a component with one. */
+export function componentsWithRowBehaviors(
+	graph: Pick<SemanticGraphArtifact, 'componentEdges'>,
+	rowAttachComponents: Iterable<string>,
+	importedModuleInterfaces: ImportedInterfaces,
+): ReadonlySet<string> {
+	return componentsRenderingAny(
+		graph,
+		rowAttachComponents,
+		importedModuleInterfaces,
+		(component) => component.rowBehaviors === true,
+	);
+}
+
 /** Components with an `attach` or `onVisible` that calls one of their props, or that render a component with one. */
 export function componentsWithBehaviorCallbacks(
 	graph: Pick<SemanticGraphArtifact, 'componentEdges'>,
@@ -264,6 +278,28 @@ export function asyncArmsSeedShared(
 			(edge.importSource
 				? importedEdgeComponent(edge, importedModuleInterfaces?.[edge.importSource])?.sharedSeeds === true
 				: seeding.has(edge.childComponentName)),
+	);
+}
+
+/** Components whose served records can hold a shared() definition: a module writes all of its own, whoever reads them. */
+export function componentsWithSharedRecords(
+	graph: Pick<SemanticGraphArtifact, 'sharedDefinitions' | 'components' | 'componentEdges'>,
+	importedModuleInterfaces: ImportedInterfaces,
+): ReadonlySet<string> {
+	const names = new Set(graph.components.map((component) => component.name));
+	return componentsRenderingAny(
+		graph,
+		graph.sharedDefinitions.length > 0
+			? names
+			: graph.componentEdges.flatMap((edge) =>
+					(edge.importSource
+						? importedEdgeComponent(edge, importedModuleInterfaces?.[edge.importSource])
+						: names.has(edge.childComponentName))
+						? []
+						: [edge.parentComponentName],
+				),
+		importedModuleInterfaces,
+		(component) => component.holdsShared === true,
 	);
 }
 

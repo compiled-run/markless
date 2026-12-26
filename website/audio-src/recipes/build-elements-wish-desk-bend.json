@@ -1,0 +1,21 @@
+{
+	"event": "build-elements-wish-desk-bend",
+	"range": [15, 120],
+	"loudness": -8,
+	"takes": [
+		{
+			"take": "a",
+			"says": "The stick's fibres giving as it bends under the press: a tiny real crackle from just before a twig snaps, quieter than the snap; on the press, only while the stick is whole",
+			"vary": { "pitch": 0.6, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/766760.mp3@1138+34", "freesound/322416.mp3@34+46", "freesound/766760.mp3@1110+40"],
+					"filters": [{ "type": "highpass", "freq": 400 }],
+					"env": { "attack": 0.5, "hold": 6, "decay": 30 },
+					"gain": 0
+				}
+			],
+			"bus": { "tail": -50, "fade": 10 }
+		}
+	]
+}

@@ -269,9 +269,10 @@ describe('a page served as references to its compiled records', () => {
 				(url) => files.includes(url.pathname),
 				() => {},
 			);
+			// Idle time may fetch the page before the mouse rests on its link, so the wait starts with the visit.
+			const fetched = page.waitForResponse((response) => new URL(response.url()).pathname.startsWith(`${FRAGMENT_PATH_PREFIX}/`));
 			await page.goto(`${server!.origin}/shelf/top`);
 			await page.locator('.jar').first().click();
-			const fetched = page.waitForResponse((response) => new URL(response.url()).pathname.startsWith(`${FRAGMENT_PATH_PREFIX}/`));
 			const link = page.getByRole('link', { name: 'other shelf' });
 			await link.hover();
 			await (await fetched).finished();

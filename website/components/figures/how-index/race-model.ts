@@ -27,7 +27,7 @@ export function describeRace(ms: number, clicked: Readonly<Record<Side, boolean>
 	const parts = [
 		ready('port', ms) ? `The Markless port answered its first click at ${FIRST_CLICK_S.port} s after executing ${EXEC_KB.port} kB of JavaScript at load.` : '',
 		ready('original', ms) ? `The original answered at ${FIRST_CLICK_S.original} s after executing ${EXEC_KB.original.toLocaleString('en-US')} kB.` : `The original is still loading at ${t.toFixed(1)} s.`,
-		clicked.port ? 'Get Started on the port loaded just one small chunk.' : '',
+		clicked.port ? 'Get Started on the port ran just one small file of code.' : '',
 	];
 	return parts.filter(Boolean).join(' ');
 }
