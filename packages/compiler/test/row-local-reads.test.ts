@@ -24,7 +24,7 @@ export function Rows() @{
 
 async function rowValueReads(declarations: string, value: string) {
 	const result = await compileTsrxModule({
-		filename: 'src/Rows.tsrx',
+		filename: 'src/Rows.tsui',
 		source: rows(declarations, value),
 		symbols: [],
 	});
@@ -127,7 +127,7 @@ test('a helper reads the state it closes over even when the row item shares that
 		'@for (const row of ROWS; key row.key)',
 		'@for (const picked of ROWS; key picked.key)',
 	).replace('{row.name}', '{picked.name}');
-	const result = await compileTsrxModule({ filename: 'src/Rows.tsrx', source, symbols: [] });
+	const result = await compileTsrxModule({ filename: 'src/Rows.tsui', source, symbols: [] });
 	expect(result.semanticGraph.rowLocalReads?.map((entry) => [entry.name, entry.reads.map((read) => read.graphNodeId)])).toEqual([
 		['on', ['state:picked']],
 	]);

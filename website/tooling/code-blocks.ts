@@ -9,7 +9,7 @@ import { editorText } from '../components/docs/code/editor.ts';
 import { ColourTable, DocRegistry, highlightHtml, paneLines } from './ui-code-runs.ts';
 
 export const CODE_GENERATED_DIR = 'components/docs/code/generated';
-const CODE_COMPONENT = 'components/docs/code.tsrx';
+const CODE_COMPONENT = 'components/docs/code.tsui';
 export const PAGE_STYLE_SOURCE = fileURLToPath(new URL('../components/docs/code/style.css', import.meta.url));
 /** The tab every block without a `.css` fence of its own shows the result's stylesheet in. */
 export const PAGE_STYLE = 'style.css';
@@ -27,16 +27,16 @@ const CLOSE = /^<\/Code>$/;
 const FENCE = /^(`{3,})([\w-]*)(.*)$/;
 const TITLE = /\btitle="([^"]+)"/;
 const ENTRY = /(?:^|\s+)entry="([^"]*)"/;
-const MODULE_NAME = 'block.tsrx';
-const FILE_NAME = /^[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*\.(tsrx|ts|css)$/;
-const LANGUAGES: Readonly<Record<string, string>> = { tsrx: 'tsrx', ts: 'ts', css: 'css' };
+const MODULE_NAME = 'block.tsui';
+const FILE_NAME = /^[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*\.(tsui|ts|css)$/;
+const LANGUAGES: Readonly<Record<string, string>> = { tsui: 'tsrx', ts: 'ts', css: 'css' };
 
 export type CodeBlockFile = { readonly name: string; readonly code: string };
 
 export type CodeBlock = {
 	/** The `<Code ...>` attributes, passed on to the component as written. */
 	readonly attributes: string;
-	/** The `.tsrx` file the Result pane runs: `entry="..."` if given, else the first `.tsrx` fence. */
+	/** The `.tsui` file the Result pane runs: `entry="..."` if given, else the first `.tsui` fence. */
 	readonly entry: string;
 	readonly files: readonly CodeBlockFile[];
 	/** 0-based lines of the block's `<Code>` and `</Code>` in the page. */
@@ -61,7 +61,7 @@ export type CodePane = {
 	readonly lines: readonly CodeLine[];
 };
 
-/** code.tsrx opens on this literal: tabs resume only from an arrival value the compiler can see. */
+/** code.tsui opens on this literal: tabs resume only from an arrival value the compiler can see. */
 export const FIRST_TAB = 'first';
 
 function fail(file: string, line: number, message: string): never {
@@ -100,10 +100,10 @@ export function findCodeBlocks(source: string, file: string): CodeBlock[] {
 			if (!head) fail(file, at, 'only titled code fences may sit inside <Code>.');
 			const title = TITLE.exec(head[3])?.[1];
 			if (!title)
-				fail(file, at, 'a fence inside <Code> needs title="name.tsrx" (or .ts, .css).');
+				fail(file, at, 'a fence inside <Code> needs title="name.tsui" (or .ts, .css).');
 			const kind = FILE_NAME.exec(title)?.[1];
 			if (!kind)
-				fail(file, at, `"${title}" is not a file name ending in .tsrx, .ts or .css.`);
+				fail(file, at, `"${title}" is not a file name ending in .tsui, .ts or .css.`);
 			if (title === MODULE_NAME)
 				fail(
 					file,
@@ -120,12 +120,12 @@ export function findCodeBlocks(source: string, file: string): CodeBlock[] {
 			files.push({ name: title, code: `${body.join('\n')}\n` });
 		}
 		if (endLine < 0) fail(file, startLine, '<Code> is never closed with </Code>.');
-		const tsrx = files.filter((entry) => entry.name.endsWith('.tsrx'));
-		if (tsrx.length === 0) fail(file, startLine, '<Code> needs at least one .tsrx fence.');
+		const tsrx = files.filter((entry) => entry.name.endsWith('.tsui'));
+		if (tsrx.length === 0) fail(file, startLine, '<Code> needs at least one .tsui fence.');
 		const written = open[1]?.trim() ?? '';
 		const named = ENTRY.exec(written)?.[1];
 		if (named !== undefined && !tsrx.some((entry) => entry.name === named))
-			fail(file, startLine, `entry="${named}" names no .tsrx fence in this <Code>.`);
+			fail(file, startLine, `entry="${named}" names no .tsui fence in this <Code>.`);
 		const entry = named ?? tsrx[0]!.name;
 		const attributes = written.replace(ENTRY, '').trim();
 		blocks.push({ attributes, entry, files, startLine, endLine });
@@ -194,7 +194,7 @@ export function codeBlockModule(input: {
 	readonly page: string;
 }): string {
 	const { block, panes, moduleFile, componentFile, page } = input;
-	// The engine runs the first .tsrx in `files`; the tabs keep the page's order.
+	// The engine runs the first .tsui in `files`; the tabs keep the page's order.
 	const ordered = [
 		...block.files.filter((file) => file.name === block.entry),
 		...block.files.filter((file) => file.name !== block.entry),

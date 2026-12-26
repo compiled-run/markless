@@ -50,7 +50,7 @@ The test skips with a clear reason when the Playwright package or Chromium execu
 Best-effort workspace discovery used:
 
 ```sh
-rg -i -n 'octane' demos packages README.md --glob 'README*' --glob '*.{md,json,ts,tsx,tsrx,js,mjs}'
+rg -i -n 'octane' demos packages README.md --glob 'README*' --glob '*.{md,json,ts,tsx,tsui,js,mjs}'
 ```
 
 This checkout contains no Octane references in those demo, package, or README sources, so there is not enough local evidence to identify an installable Octane library or a compatible meta-framework. No Octane lane is fabricated here.

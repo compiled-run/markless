@@ -1,4 +1,4 @@
-import type { JSXTryExpression } from '@tsrx/yuku';
+import type { JSXTryExpression } from '@markless/yuku';
 import type { Node } from 'yuku';
 import { childNodes } from '../../ast/nodes.ts';
 

@@ -283,7 +283,7 @@ import { later } from '../src/notes.ts';`,
 	},
 	{
 		page: 'shared',
-		imports: `import { tally } from '../src/tally.tsrx';`,
+		imports: `import { tally } from '../src/tally.tsui';`,
 		body: `const counter = tally();
 	<output data-tally>{counter.count}</output>
 	<button onClick={() => counter.add()}>Tally</button>`,
@@ -343,7 +343,7 @@ import { router } from '@markless/router/vite';
 
 export default { plugins: [markless(), router()] };
 `,
-	'document.tsrx': `import type { Children } from '@markless/core';
+	'document.tsui': `import type { Children } from '@markless/core';
 import { Html } from '@markless/router';
 
 export default function Document({ children }: { readonly children?: Children }) @{
@@ -372,7 +372,7 @@ export async function later<T>(value: T): Promise<T> {
 	return value;
 }
 `,
-	'src/tally.tsrx': `import { shared, state } from '@markless/core';
+	'src/tally.tsui': `import { shared, state } from '@markless/core';
 
 export const tally = shared(() => {
 	const counter = state({ count: 0 });
@@ -401,7 +401,7 @@ export default async function addNote({ request, url }: EndpointHttpContext): Pr
 	return new Response(null, { status: 303, headers: { location: back } });
 }
 `,
-	'pages/index.tsrx': `export default function Index() @{
+	'pages/index.tsui': `export default function Index() @{
 	<main data-page="index">
 		${nav}
 	</main>
@@ -420,7 +420,7 @@ const markup = (body: string) =>
 		.filter((line) => !declares(line))
 		.map((line) => line.replace(/^\t/, ''));
 for (const feature of features)
-	files[`pages/${feature.page}.tsrx`] = `import { state } from '@markless/core';
+	files[`pages/${feature.page}.tsui`] = `import { state } from '@markless/core';
 ${feature.imports ?? ''}
 
 ${feature.before ?? ''}export default function Page() @{

@@ -1,0 +1,8 @@
+import { SayButton } from '../src/say-button.tsui';
+
+export default function ConstPropPage() @{
+	const greeting = 'hello';
+	<main>
+		<SayButton word={greeting} />
+	</main>;
+}

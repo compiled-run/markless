@@ -2,7 +2,10 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { resolve as pathResolve } from 'node:path';
 import { defineConfig } from 'vite-plus';
 import type { PackUserConfig } from 'vite-plus/pack';
-import { packedModulesPlugin } from './scripts/release/packed-modules.ts';
+import {
+	packedModulesPlugin,
+	publishedDependencyFilesPlugin,
+} from './scripts/release/packed-modules.ts';
 
 import { UnitSequencer } from './scripts/ci/unit-shards.ts';
 import { useNodeCompileCache } from './scripts/test-utils/node-compile-cache.ts';
@@ -144,7 +147,10 @@ const buildOrder: PackUserConfig[] = [
 	}),
 	marklessPack({
 		packageName: 'web',
-		plugins: [packedModulesPlugin(pathResolve(packageDir('web'), 'src'))],
+		plugins: [
+			packedModulesPlugin(pathResolve(packageDir('web'), 'src')),
+			publishedDependencyFilesPlugin(packageDir('web')),
+		],
 		entry: {
 			index: './src/index.ts',
 			'dom-attribute': './src/dom-attribute.ts',
@@ -181,6 +187,7 @@ const buildOrder: PackUserConfig[] = [
 			editor: './src/editor.ts',
 			'editor-strict': './src/editor-strict.ts',
 			'content-mapper': './src/content-mapper/host.ts',
+			'source-files': './src/source-files.ts',
 		},
 		// The markup types behind `./jsx-runtime`.
 		copy: [
@@ -316,7 +323,10 @@ export default defineConfig({
 						'packages/compiler/test/*.test.ts',
 						`packages/compiler/test/!(${COMPILER_CACHE_TESTS.join('|')})/**`,
 					],
-					globalSetup: ['scripts/test-utils/run-temp-dir.ts', 'scripts/test-utils/browser-broker-setup.ts'],
+					globalSetup: [
+						'scripts/test-utils/run-temp-dir.ts',
+						'scripts/test-utils/browser-broker-setup.ts',
+					],
 					setupFiles: [
 						'scripts/ci/in-worker-build-slot.ts',
 						...unitBudgetSetup,

@@ -6,10 +6,10 @@ import { transformTsrxModule } from '../src/transform.ts';
 // copy of the same component definition.
 test('settled arms stay in render data and only their runner is demand-loadable', async () => {
 	const result = await transformTsrxModule({
-		filename: '/workspace/app/src/IssuesPage.tsrx',
+		filename: '/workspace/app/src/IssuesPage.tsui',
 		source: `
 import { computed } from '@markless/core';
-import { Shell } from './shell.tsrx';
+import { Shell } from './shell.tsui';
 
 export default function Page() @{
 	const view = computed(async () => ({ title: 'Issues', repos: [{ id: 'a' }] }));
@@ -41,22 +41,22 @@ export default function Page() @{
 	expect(runner).toBeDefined();
 	const resolver = result.virtualModules.find((module) => module.type === 'resolver');
 	expect(resolver?.source).toContain(`import(/* @vite-ignore */ "${runner!.virtualModuleId}")`);
-	expect(result.code).toContain('import("./shell.tsrx?markless-symbols")');
+	expect(result.code).toContain('import("./shell.tsui?markless-symbols")');
 	expect(result.code).not.toContain('from "@markless/web/fns/csr"');
 	expect(result.code).not.toContain('createMarklessCsrChunkRenderer');
 });
 
 test('linked render-data resolvers cover component boundary commits', async () => {
 	const child = await transformTsrxModule({
-		filename: '/workspace/app/src/Badge.tsrx',
+		filename: '/workspace/app/src/Badge.tsui',
 		source: `export function Badge({ label }) @{ <em>{label}</em> }`,
 		environment: 'client',
 	});
 	const result = await transformTsrxModule({
-		filename: '/workspace/app/src/Report.tsrx',
+		filename: '/workspace/app/src/Report.tsui',
 		source: `
 import { computed } from '@markless/core';
-import { Badge } from './Badge.tsrx';
+import { Badge } from './Badge.tsui';
 
 export default function Report() @{
 	const report = computed(async () => ({ title: 'Ready' }));
@@ -69,7 +69,7 @@ export default function Report() @{
 `,
 		environment: 'client',
 		importedModuleInterfaces: {
-			'./Badge.tsrx': child.moduleGraphInterface,
+			'./Badge.tsui': child.moduleGraphInterface,
 		},
 	});
 

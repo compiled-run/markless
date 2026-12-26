@@ -1,0 +1,5 @@
+import StreamedListChildTryPage from '../../../../../vitest-browser/browser/streamed-child-try/list-page.tsui';
+
+export default function Page() @{
+	<StreamedListChildTryPage />
+}

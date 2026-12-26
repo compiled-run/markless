@@ -11,7 +11,7 @@ export const entry: ErrorEntry = {
 	description:
 		'A class constructor declares a field in its parameter list (`constructor(public sku: string)`).',
 	printed: [
-		'MARKLESS_TYPE_STRIP_PARAMETER_PROPERTY: The constructor of <className> declares the field "<parameterName>" in its parameter list (`<source>`). Markless turns .tsrx code into JavaScript only by removing types, and this form cannot be produced that way: its JavaScript equivalent is a field in the class body plus an assignment in the constructor, which removing types does not write.',
+		'MARKLESS_TYPE_STRIP_PARAMETER_PROPERTY: The constructor of <className> declares the field "<parameterName>" in its parameter list (`<source>`). Markless turns .tsui code into JavaScript only by removing types, and this form cannot be produced that way: its JavaScript equivalent is a field in the class body plus an assignment in the constructor, which removing types does not write.',
 		'A TypeScript parameter property both declares a field and assigns it. With only the types removed it would be an ordinary parameter and the field would be gone, so the type remover refuses it.',
 		'Declare the field in the class body and assign it in the constructor: `<parameterName>: Type;` and `constructor(<parameterName>: Type) { this.<parameterName> = <parameterName>; }`.',
 		'https://markless.dev/errors/MARKLESS_TYPE_STRIP_PARAMETER_PROPERTY',
@@ -26,7 +26,7 @@ export const entry: ErrorEntry = {
 		what: [
 			{
 				id: 's0',
-				text: 'Markless turns .tsrx code into JavaScript only by removing types. A TypeScript parameter property declares a field and assigns it; with only the types removed it would be an ordinary parameter and the field would be gone.',
+				text: 'Markless turns .tsui code into JavaScript only by removing types. A TypeScript parameter property declares a field and assigns it; with only the types removed it would be an ordinary parameter and the field would be gone.',
 			},
 		],
 		how: [

@@ -81,7 +81,7 @@ export default function WgPage() @{
 
 async function renderDataSource(name: string, source: string): Promise<string> {
 	const result = await transformTsrxModule({
-		filename: `/workspace/app/src/${name}.tsrx`,
+		filename: `/workspace/app/src/${name}.tsui`,
 		source,
 		environment: 'client',
 	});

@@ -1,7 +1,7 @@
 import { cleanup, render, renderSSR } from '@markless/vitest-browser';
 import { afterEach, expect, test } from 'vitest';
-import DirectPage from './scenarios/direct-page.tsrx';
-import WrappedPage from './scenarios/wrapped-page.tsrx';
+import DirectPage from './scenarios/direct-page.tsui';
+import WrappedPage from './scenarios/wrapped-page.tsui';
 
 // A `shared()` factory's return IS its cell set. Returning `state({...})` directly
 // and returning a wrapper object that spreads it must behave identically: the

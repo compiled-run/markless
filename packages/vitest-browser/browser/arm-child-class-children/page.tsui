@@ -1,0 +1,8 @@
+import { Frame } from './frame.tsui';
+import { Toggle } from './toggle.tsui';
+
+export function FramedToggle() @{
+	<Frame>
+		<Toggle />
+	</Frame>
+}

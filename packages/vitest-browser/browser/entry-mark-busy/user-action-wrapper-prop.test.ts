@@ -1,10 +1,10 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import { ChildCallsProp } from './child-calls-prop.tsrx';
-import { NestedWrappers } from './nested-wrappers.tsrx';
-import { WrapperImported } from './wrapper-imported.tsrx';
-import { WrapperSameFile } from './wrapper-same-file.tsrx';
-import { WrapperSpread } from './wrapper-spread.tsrx';
+import { ChildCallsProp } from './child-calls-prop.tsui';
+import { NestedWrappers } from './nested-wrappers.tsui';
+import { WrapperImported } from './wrapper-imported.tsui';
+import { WrapperSameFile } from './wrapper-same-file.tsui';
+import { WrapperSpread } from './wrapper-spread.tsui';
 
 // A save through a wrapper Button is loud like one on a native button: marked busy and announced, not just marked.
 afterEach(() => cleanup());

@@ -20,7 +20,7 @@ test.each([
 	'scalar text plans preserve both static text segments in %s',
 	async (name, cell, body, prefix, suffix) => {
 		const compiled = await compileTsrxModule({
-			filename: `/src/${name}.tsrx`,
+			filename: `/src/${name}.tsui`,
 			buildId: 'scalar-text',
 			resolverId: 'scalar-text',
 			symbols: [],
@@ -58,7 +58,7 @@ test.each([
 	'a single write in %s gets a scalar plan however the handler parenthesizes or spaces it',
 	async (name, cell, initial, handler, write) => {
 		const compiled = await compileTsrxModule({
-			filename: `/src/${name}.tsrx`,
+			filename: `/src/${name}.tsui`,
 			buildId: 'scalar-write-shape',
 			resolverId: 'scalar-write-shape',
 			symbols: [],
@@ -77,7 +77,7 @@ test.each([
 	['the write is an operand of another expression', "() => void (status = 'Ready')"],
 ])('no scalar plan when %s', async (_reason, handler) => {
 	const compiled = await compileTsrxModule({
-		filename: '/src/Order.tsrx',
+		filename: '/src/Order.tsui',
 		buildId: 'scalar-write-shape',
 		resolverId: 'scalar-write-shape',
 		symbols: [],
@@ -91,7 +91,7 @@ const rowSource = (handler: string, rowReads: string, extra = '') =>
 
 async function rowPlan(source: string) {
 	const compiled = await compileTsrxModule({
-		filename: '/src/Picker.tsrx',
+		filename: '/src/Picker.tsui',
 		buildId: 'row-write-shape',
 		resolverId: 'row-write-shape',
 		symbols: [],

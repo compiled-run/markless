@@ -68,7 +68,7 @@ const ids = MANAGERS.map((m) => m.id);
 
 const scene = drawing();
 const cli = readFileSync(new URL('../../../../packages/cli/src/index.ts', import.meta.url), 'utf8');
-const piece = readFileSync(new URL('./create-anatomy.tsrx', import.meta.url), 'utf8');
+const piece = readFileSync(new URL('./create-anatomy.tsui', import.meta.url), 'utf8');
 
 const path = (p: string | URL) => (p instanceof URL ? fileURLToPath(p) : p);
 
@@ -217,8 +217,8 @@ describe('the create figure plays the real CLI', () => {
 					expect(isFirstPage(files[0]!)).toBe(true);
 					for (const file of files) expect(NOTES[file]).toBeTruthy();
 				}
-		expect(filesFor('minimal', 'node')).toContain('pages/index.tsrx');
-		expect(filesFor('docs', 'node')).not.toContain('pages/index.tsrx');
+		expect(filesFor('minimal', 'node')).toContain('pages/index.tsui');
+		expect(filesFor('docs', 'node')).not.toContain('pages/index.tsui');
 		expect(filesFor('minimal', 'bun')).toContain('package.json');
 		for (const note of Object.values(NOTES))
 			expect(noteLines(note).length, note).toBeLessThanOrEqual(NOTE_LINES);
@@ -230,21 +230,21 @@ describe('the create figure plays the real CLI', () => {
 				new URL(`../../../../packages/cli/templates/${path}`, import.meta.url),
 				'utf8',
 			);
-		expect(template('starters/minimal/pages/index.tsrx')).toContain('onClick={() => count++}');
+		expect(template('starters/minimal/pages/index.tsui')).toContain('onClick={() => count++}');
 		expect(template('starters/docs/pages/index.mdx')).toContain('This page is an MDX route.');
-		expect(template('starters/minimal/document.tsrx')).toContain('<body>{children}</body>');
-		expect(template('starters/app/pages/404.tsrx')).toContain('Not found');
-		expect(template('starters/app/pages/500.tsrx')).toContain('Something went wrong');
+		expect(template('starters/minimal/document.tsui')).toContain('<body>{children}</body>');
+		expect(template('starters/app/pages/404.tsui')).toContain('Not found');
+		expect(template('starters/app/pages/500.tsui')).toContain('Something went wrong');
 		expect(template('starters/full-stack/api/health.ts')).toContain("new Response('ok')");
 		expect(template('starters/full-stack/middleware/request.ts')).toContain(
 			"headers.set('x-markless-router', '1')",
 		);
 		expect(template('starters/docs/pages/docs/[...slug].mdx')).toContain('<Nav />');
 		expect(template('starters/docs/pages/docs/[...slug].mdx')).toContain('<Article');
-		expect(template('starters/docs/components/docs/Article.tsrx')).toContain(
+		expect(template('starters/docs/components/docs/Article.tsui')).toContain(
 			'<h1>{title}</h1>',
 		);
-		expect(template('starters/docs/components/docs/Nav.tsrx')).toContain(
+		expect(template('starters/docs/components/docs/Nav.tsui')).toContain(
 			'<nav aria-label="Docs">',
 		);
 		expect(template('formats/node/package.json')).toContain(
@@ -252,12 +252,11 @@ describe('the create figure plays the real CLI', () => {
 		);
 		expect(template('common/README.md')).toContain('{{run}} typecheck');
 		expect(template('common/vite.config.ts')).toContain('plugins: [markless(), router()]');
-		expect(template('common/tsconfig.json')).toContain('@tsrx/content-mapper');
+		expect(template('common/tsconfig.json')).toContain('"extensions": [".tsui"]');
 		expect(template('common/gitignore')).toContain('node_modules/');
 		expect(template('common/scripts/route-types.mjs')).toContain('writeRouteTypes');
-		expect(template('common/.vscode/extensions.json')).toContain('TSRX.tsrx-vscode-plugin');
+		expect(template('common/.vscode/extensions.json')).toContain('compiled.tsui');
 		expect(template('common/.vscode/settings.json')).toContain('js/ts.experimental.useTsgo');
-		expect(template('common/.zed/settings.json')).toContain('"tsrx": true');
 	});
 
 	it('takes Ctrl+C like a terminal: a fresh prompt at the shell, Create cancelled at a question', () => {
@@ -515,7 +514,7 @@ describe('the create figure plays the real CLI', () => {
 		]);
 		expect(first[5]).toMatchObject({
 			kind: 'hint',
-			hint: '(A small TSRX counter app. Best first project.)',
+			hint: '(A small TSUI counter app. Best first project.)',
 			option: 0,
 		});
 		let run: Run = enter(START);
@@ -568,10 +567,10 @@ describe('the create figure plays the real CLI', () => {
 	it('speaks the new lines', () => {
 		expect(say(START)).toBe('');
 		expect(say(enter(START))).toBe(
-			'Welcome to Markless. What are you building today? Learn Markless: A small TSRX counter app. Best first project.',
+			'Welcome to Markless. What are you building today? Learn Markless: A small TSUI counter app. Best first project.',
 		);
 		expect(say(move(enter(START), 1), true)).toBe(
-			'Build an app: A routed app with document.tsrx plus 404 and 500 pages.',
+			'Build an app: A routed app with document.tsui plus 404 and 500 pages.',
 		);
 		expect(say(enter(enter(START)))).toBe(
 			'Learn Markless. Next: What should we call it? Type a name, or press Enter to keep my-markless-app.',
@@ -579,7 +578,7 @@ describe('the create figure plays the real CLI', () => {
 		let run = enter(START);
 		for (let i = 0; i < PROMPTS.length; i++) run = enter(run);
 		expect(say(run)).toBe(
-			'Created my-markless-app: 11 files dropped into the folder, and pages/index.tsrx is your first page.',
+			'Created my-markless-app: 11 files dropped into the folder, and pages/index.tsui is your first page.',
 		);
 	});
 
@@ -593,9 +592,9 @@ describe('the create figure plays the real CLI', () => {
 		expect(slipAt(run, PAGE_SLOT, PAGE_SLOT)).toMatchObject({
 			on: 'yes',
 			dir: 'pages/',
-			name: 'index.tsrx',
-			path: 'pages/index.tsrx',
-			note: NOTES['pages/index.tsrx'],
+			name: 'index.tsui',
+			path: 'pages/index.tsui',
+			note: NOTES['pages/index.tsui'],
 			tab: 0,
 			peek: 'yes',
 		});

@@ -1,8 +1,8 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import AbsentPage from './fixtures/optional-callback-absent-page.tsrx';
-import ImportedPage from './fixtures/optional-callback-imported-page.tsrx';
-import LocalPage from './fixtures/optional-callback-local.tsrx';
+import AbsentPage from './fixtures/optional-callback-absent-page.tsui';
+import ImportedPage from './fixtures/optional-callback-imported-page.tsui';
+import LocalPage from './fixtures/optional-callback-local.tsui';
 
 // T015: a component that calls an optional callback prop must work for a
 // consumer that passes one AND for a consumer that passes nothing. The absent

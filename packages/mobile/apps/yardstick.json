@@ -1,7 +1,7 @@
 {
 	"notes": [
 		{
-			"page": "pages/index.tsrx",
+			"page": "pages/index.tsui",
 			"route": "/",
 			"builds": false,
 			"refusals": [
@@ -15,7 +15,7 @@
 			"keyboardOnly": 0
 		},
 		{
-			"page": "pages/new.tsrx",
+			"page": "pages/new.tsui",
 			"route": "/new",
 			"builds": false,
 			"refusals": [
@@ -29,7 +29,7 @@
 			"keyboardOnly": 0
 		},
 		{
-			"page": "pages/notes/[id].tsrx",
+			"page": "pages/notes/[id].tsui",
 			"route": "/notes/[id]",
 			"builds": false,
 			"refusals": [
@@ -43,7 +43,7 @@
 			"keyboardOnly": 0
 		},
 		{
-			"page": "pages/notes/[id]/edit.tsrx",
+			"page": "pages/notes/[id]/edit.tsui",
 			"route": "/notes/[id]/edit",
 			"builds": false,
 			"refusals": [
@@ -57,7 +57,7 @@
 			"keyboardOnly": 0
 		},
 		{
-			"page": "pages/tags/index.tsrx",
+			"page": "pages/tags/index.tsui",
 			"route": "/tags",
 			"builds": false,
 			"refusals": [
@@ -71,7 +71,7 @@
 			"keyboardOnly": 0
 		},
 		{
-			"page": "pages/tags/[tag].tsrx",
+			"page": "pages/tags/[tag].tsui",
 			"route": "/tags/[tag]",
 			"builds": false,
 			"refusals": [
@@ -87,14 +87,14 @@
 	],
 	"shop": [
 		{
-			"page": "pages/index.tsrx",
+			"page": "pages/index.tsui",
 			"route": "/",
 			"builds": false,
 			"refusals": [
 				{
 					"code": "MARKLESS_NATIVE_UNSUPPORTED",
 					"message": "the function `itemCount` uses a call to `(value).reduce`, which needs a script engine",
-					"file": "packages/mobile/apps/shop/pages/index.tsrx",
+					"file": "packages/mobile/apps/shop/pages/index.tsui",
 					"line": 15
 				},
 				{
@@ -106,7 +106,7 @@
 				{
 					"code": "MARKLESS_NATIVE_UNSUPPORTED",
 					"message": "a text expression reads the @catch error of a @try that reads no device value",
-					"file": "packages/mobile/apps/shop/pages/index.tsrx",
+					"file": "packages/mobile/apps/shop/pages/index.tsui",
 					"line": 43
 				},
 				{
@@ -130,21 +130,21 @@
 				{
 					"code": "MARKLESS_NATIVE_JAVASCRIPT",
 					"message": "the click handler reads `reset`, which JavaScript on a phone cannot reach (not state, a prop value, a row item or a computed)",
-					"file": "packages/mobile/apps/shop/pages/index.tsrx",
+					"file": "packages/mobile/apps/shop/pages/index.tsui",
 					"line": 44
 				}
 			],
 			"keyboardOnly": 0
 		},
 		{
-			"page": "pages/account.tsrx",
+			"page": "pages/account.tsui",
 			"route": "/account",
 			"builds": false,
 			"refusals": [
 				{
 					"code": "MARKLESS_NATIVE_UNSUPPORTED",
 					"message": "the function `itemCount` uses a call to `(value).reduce`, which needs a script engine",
-					"file": "packages/mobile/apps/shop/pages/account.tsrx",
+					"file": "packages/mobile/apps/shop/pages/account.tsui",
 					"line": 11
 				},
 				{
@@ -157,14 +157,14 @@
 			"keyboardOnly": 0
 		},
 		{
-			"page": "pages/cart.tsrx",
+			"page": "pages/cart.tsui",
 			"route": "/cart",
 			"builds": false,
 			"refusals": [
 				{
 					"code": "MARKLESS_NATIVE_UNSUPPORTED",
 					"message": "the function `itemCount` uses a call to `(value).reduce`, which needs a script engine",
-					"file": "packages/mobile/apps/shop/pages/cart.tsrx",
+					"file": "packages/mobile/apps/shop/pages/cart.tsui",
 					"line": 13
 				},
 				{
@@ -176,21 +176,21 @@
 				{
 					"code": "MARKLESS_NATIVE_JAVASCRIPT",
 					"message": "the click handler calls `navigate` from @markless/router inside JavaScript that runs on the phone, which it cannot reach there yet",
-					"file": "packages/mobile/apps/shop/pages/cart.tsrx",
+					"file": "packages/mobile/apps/shop/pages/cart.tsui",
 					"line": 127
 				}
 			],
 			"keyboardOnly": 0
 		},
 		{
-			"page": "pages/categories/index.tsrx",
+			"page": "pages/categories/index.tsui",
 			"route": "/categories",
 			"builds": false,
 			"refusals": [
 				{
 					"code": "MARKLESS_NATIVE_UNSUPPORTED",
 					"message": "the function `itemCount` uses a call to `(value).reduce`, which needs a script engine",
-					"file": "packages/mobile/apps/shop/pages/categories/index.tsrx",
+					"file": "packages/mobile/apps/shop/pages/categories/index.tsui",
 					"line": 11
 				},
 				{
@@ -202,7 +202,7 @@
 				{
 					"code": "MARKLESS_NATIVE_UNSUPPORTED",
 					"message": "a text expression reads the @catch error of a @try that reads no device value",
-					"file": "packages/mobile/apps/shop/pages/categories/index.tsrx",
+					"file": "packages/mobile/apps/shop/pages/categories/index.tsui",
 					"line": 63
 				},
 				{
@@ -227,20 +227,20 @@
 			"keyboardOnly": 0
 		},
 		{
-			"page": "pages/categories/[slug].tsrx",
+			"page": "pages/categories/[slug].tsui",
 			"route": "/categories/[slug]",
 			"builds": false,
 			"refusals": [
 				{
 					"code": "MARKLESS_NATIVE_UNSUPPORTED",
 					"message": "the function `itemCount` uses a call to `(value).reduce`, which needs a script engine",
-					"file": "packages/mobile/apps/shop/pages/categories/[slug].tsrx",
+					"file": "packages/mobile/apps/shop/pages/categories/[slug].tsui",
 					"line": 13
 				},
 				{
 					"code": "MARKLESS_NATIVE_UNSUPPORTED",
 					"message": "the `title` prop of <Shell> through `name` uses a call to `params.slug.charAt`, which needs a script engine",
-					"file": "packages/mobile/apps/shop/pages/categories/[slug].tsrx",
+					"file": "packages/mobile/apps/shop/pages/categories/[slug].tsui",
 					"line": 13
 				},
 				{
@@ -252,7 +252,7 @@
 				{
 					"code": "MARKLESS_NATIVE_UNSUPPORTED",
 					"message": "a text expression reads the @catch error of a @try that reads no device value",
-					"file": "packages/mobile/apps/shop/pages/categories/[slug].tsrx",
+					"file": "packages/mobile/apps/shop/pages/categories/[slug].tsui",
 					"line": 41
 				},
 				{
@@ -276,21 +276,21 @@
 				{
 					"code": "MARKLESS_NATIVE_JAVASCRIPT",
 					"message": "the click handler reads `reset`, which JavaScript on a phone cannot reach (not state, a prop value, a row item or a computed)",
-					"file": "packages/mobile/apps/shop/pages/categories/[slug].tsrx",
+					"file": "packages/mobile/apps/shop/pages/categories/[slug].tsui",
 					"line": 42
 				}
 			],
 			"keyboardOnly": 0
 		},
 		{
-			"page": "pages/orders/[id].tsrx",
+			"page": "pages/orders/[id].tsui",
 			"route": "/orders/[id]",
 			"builds": false,
 			"refusals": [
 				{
 					"code": "MARKLESS_NATIVE_UNSUPPORTED",
 					"message": "the function `itemCount` uses a call to `(value).reduce`, which needs a script engine",
-					"file": "packages/mobile/apps/shop/pages/orders/[id].tsrx",
+					"file": "packages/mobile/apps/shop/pages/orders/[id].tsui",
 					"line": 11
 				},
 				{
@@ -308,7 +308,7 @@
 				{
 					"code": "MARKLESS_NATIVE_UNSUPPORTED",
 					"message": "a text expression reads the @catch error of a @try that reads no device value",
-					"file": "packages/mobile/apps/shop/pages/orders/[id].tsrx",
+					"file": "packages/mobile/apps/shop/pages/orders/[id].tsui",
 					"line": 56
 				},
 				{
@@ -333,14 +333,14 @@
 			"keyboardOnly": 0
 		},
 		{
-			"page": "pages/products/[id].tsrx",
+			"page": "pages/products/[id].tsui",
 			"route": "/products/[id]",
 			"builds": false,
 			"refusals": [
 				{
 					"code": "MARKLESS_NATIVE_UNSUPPORTED",
 					"message": "the function `itemCount` uses a call to `(value).reduce`, which needs a script engine",
-					"file": "packages/mobile/apps/shop/pages/products/[id].tsrx",
+					"file": "packages/mobile/apps/shop/pages/products/[id].tsui",
 					"line": 62
 				},
 				{
@@ -364,19 +364,19 @@
 				{
 					"code": "MARKLESS_NATIVE_UNSUPPORTED",
 					"message": "a <native.sheet> inside an @if arm or a @for row",
-					"file": "packages/mobile/apps/shop/pages/products/[id].tsrx",
+					"file": "packages/mobile/apps/shop/pages/products/[id].tsui",
 					"line": 154
 				},
 				{
 					"code": "MARKLESS_NATIVE_JAVASCRIPT",
 					"message": "the click handler reads `product`, which JavaScript on a phone cannot reach (not state, a prop value, a row item or a computed)",
-					"file": "packages/mobile/apps/shop/pages/products/[id].tsrx",
+					"file": "packages/mobile/apps/shop/pages/products/[id].tsui",
 					"line": 139
 				},
 				{
 					"code": "MARKLESS_NATIVE_UNSUPPORTED",
 					"message": "a text expression reads the @catch error of a @try that reads no device value",
-					"file": "packages/mobile/apps/shop/pages/products/[id].tsrx",
+					"file": "packages/mobile/apps/shop/pages/products/[id].tsui",
 					"line": 194
 				},
 				{
@@ -409,34 +409,34 @@
 	],
 	"checkin": [
 		{
-			"page": "pages/index.tsrx",
+			"page": "pages/index.tsui",
 			"route": "/",
 			"builds": true,
 			"refusals": [],
 			"keyboardOnly": 0
 		},
 		{
-			"page": "pages/checkins/[id].tsrx",
+			"page": "pages/checkins/[id].tsui",
 			"route": "/checkins/[id]",
 			"builds": true,
 			"refusals": [],
 			"keyboardOnly": 0
 		},
 		{
-			"page": "pages/new.tsrx",
+			"page": "pages/new.tsui",
 			"route": "/new",
 			"builds": false,
 			"refusals": [
 				{
 					"code": "MARKLESS_NATIVE_ELEMENT",
 					"message": "the <select> element has no native view yet",
-					"file": "packages/mobile/apps/checkin/pages/new.tsrx",
+					"file": "packages/mobile/apps/checkin/pages/new.tsui",
 					"line": 140
 				},
 				{
 					"code": "MARKLESS_NATIVE_ELEMENT",
 					"message": "the <option> element has no native view yet",
-					"file": "packages/mobile/apps/checkin/pages/new.tsrx",
+					"file": "packages/mobile/apps/checkin/pages/new.tsui",
 					"line": 142
 				},
 				{
@@ -454,37 +454,37 @@
 				{
 					"code": "MARKLESS_NATIVE_ELEMENT",
 					"message": "the <textarea> element has no native view yet",
-					"file": "packages/mobile/apps/checkin/pages/new.tsrx",
+					"file": "packages/mobile/apps/checkin/pages/new.tsui",
 					"line": 217
 				},
 				{
 					"code": "MARKLESS_NATIVE_UNSUPPORTED",
 					"message": "the function `addCheckIn` uses a call to `(value).toString`, which needs a script engine",
-					"file": "packages/mobile/apps/checkin/pages/new.tsrx",
+					"file": "packages/mobile/apps/checkin/pages/new.tsui",
 					"line": 122
 				},
 				{
 					"code": "MARKLESS_NATIVE_JAVASCRIPT",
 					"message": "the click handler reads `onPhoto`, which JavaScript on a phone cannot reach (not state, a prop value, a row item or a computed)",
-					"file": "packages/mobile/apps/checkin/pages/new.tsrx",
+					"file": "packages/mobile/apps/checkin/pages/new.tsui",
 					"line": 29
 				},
 				{
 					"code": "MARKLESS_NATIVE_JAVASCRIPT",
 					"message": "the click handler uses `cam` (a device object), which JavaScript on a phone cannot reach yet",
-					"file": "packages/mobile/apps/checkin/pages/new.tsrx",
+					"file": "packages/mobile/apps/checkin/pages/new.tsui",
 					"line": 29
 				},
 				{
 					"code": "MARKLESS_NATIVE_JAVASCRIPT",
 					"message": "the click handler calls `location` from @markless/device inside JavaScript that runs on the phone, which it cannot reach there yet",
-					"file": "packages/mobile/apps/checkin/pages/new.tsrx",
+					"file": "packages/mobile/apps/checkin/pages/new.tsui",
 					"line": 52
 				},
 				{
 					"code": "MARKLESS_NATIVE_JAVASCRIPT",
 					"message": "the click handler reads `onFound`, which JavaScript on a phone cannot reach (not state, a prop value, a row item or a computed)",
-					"file": "packages/mobile/apps/checkin/pages/new.tsrx",
+					"file": "packages/mobile/apps/checkin/pages/new.tsui",
 					"line": 53
 				},
 				{
@@ -515,14 +515,14 @@
 			"keyboardOnly": 0
 		},
 		{
-			"page": "pages/permissions.tsrx",
+			"page": "pages/permissions.tsui",
 			"route": "/permissions",
 			"builds": true,
 			"refusals": [],
 			"keyboardOnly": 0
 		},
 		{
-			"page": "pages/settings.tsrx",
+			"page": "pages/settings.tsui",
 			"route": "/settings",
 			"builds": false,
 			"refusals": [
@@ -553,7 +553,7 @@
 				{
 					"code": "MARKLESS_NATIVE_JAVASCRIPT",
 					"message": "the click handler reads `toggleState`, which JavaScript on a phone cannot reach (not state, a prop value, a row item or a computed)",
-					"file": "packages/headless/components/src/toggle/toggle.tsrx",
+					"file": "packages/headless/components/src/toggle/toggle.tsui",
 					"line": 73
 				},
 				{
@@ -565,31 +565,31 @@
 				{
 					"code": "MARKLESS_NATIVE_JAVASCRIPT",
 					"message": "the click handler reads `radiogroupItemState`, which JavaScript on a phone cannot reach (not state, a prop value, a row item or a computed)",
-					"file": "packages/headless/components/src/radio-group/radio-group.tsrx",
+					"file": "packages/headless/components/src/radio-group/radio-group.tsui",
 					"line": 149
 				},
 				{
 					"code": "MARKLESS_NATIVE_JAVASCRIPT",
 					"message": "the click handler reads `radiogroupState`, which JavaScript on a phone cannot reach (not state, a prop value, a row item or a computed)",
-					"file": "packages/headless/components/src/radio-group/radio-group.tsrx",
+					"file": "packages/headless/components/src/radio-group/radio-group.tsui",
 					"line": 148
 				},
 				{
 					"code": "MARKLESS_NATIVE_JAVASCRIPT",
 					"message": "the click handler reads `selectState`, which JavaScript on a phone cannot reach (not state, a prop value, a row item or a computed)",
-					"file": "packages/headless/components/src/select/select.tsrx",
+					"file": "packages/headless/components/src/select/select.tsui",
 					"line": 113
 				},
 				{
 					"code": "MARKLESS_NATIVE_JAVASCRIPT",
 					"message": "the click handler reads `selectItemState`, which JavaScript on a phone cannot reach (not state, a prop value, a row item or a computed)",
-					"file": "packages/headless/components/src/select/select.tsrx",
+					"file": "packages/headless/components/src/select/select.tsui",
 					"line": 264
 				},
 				{
 					"code": "MARKLESS_NATIVE_JAVASCRIPT",
 					"message": "the click handler reads `selectState`, which JavaScript on a phone cannot reach (not state, a prop value, a row item or a computed)",
-					"file": "packages/headless/components/src/select/select.tsrx",
+					"file": "packages/headless/components/src/select/select.tsui",
 					"line": 263
 				}
 			],

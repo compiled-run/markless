@@ -19,7 +19,7 @@ async function routeFiles(directory = new URL('pages/', fixtureRoot)): Promise<s
 			const url = new URL(`${entry.name}${entry.isDirectory() ? '/' : ''}`, directory);
 			return entry.isDirectory()
 				? routeFiles(url)
-				: /\.(?:tsrx|mdx)$/.test(entry.name)
+				: /\.(?:tsui|mdx)$/.test(entry.name)
 					? [relative(new URL('.', fixtureRoot).pathname, url.pathname)]
 					: [];
 		}),
@@ -45,7 +45,7 @@ describe('router analyzer adoption gate', () => {
 			assertMatrixFileSetEquality({ ...value, routes: value.routes.slice(1) }, files),
 		).toThrow(/missing=.*404/i);
 		expect(() =>
-			assertMatrixFileSetEquality(value, [...files, 'pages/undeclared.tsrx']),
+			assertMatrixFileSetEquality(value, [...files, 'pages/undeclared.tsui']),
 		).toThrow(/missing=.*undeclared/i);
 	});
 

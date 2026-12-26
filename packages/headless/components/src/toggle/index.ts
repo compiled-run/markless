@@ -8,7 +8,7 @@ export {
 	ToggleTrigger as trigger,
 	toggleState,
 	toggleState as state,
-} from './toggle.tsrx';
+} from './toggle.tsui';
 export type {
 	ToggleDescriptionProps,
 	ToggleErrorProps,

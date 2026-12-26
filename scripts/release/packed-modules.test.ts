@@ -15,7 +15,7 @@ beforeAll(async () => {
 		input: web.entry as Record<string, string>,
 		cwd: web.cwd!,
 		plugins: web.plugins,
-		external: [/^@markless\/runtime/],
+		external: [/^@markless\/(?:runtime|serializer)/],
 		platform: 'neutral',
 	});
 	const { output } = await build.generate({ format: 'esm', chunkFileNames: '[name]-[hash].js' });
@@ -28,15 +28,17 @@ beforeAll(async () => {
 test('the packed table names the source modules of every file', () => {
 	const src = resolve(web.cwd!, 'src');
 	for (const chunk of chunks) {
-		const held = Object.keys(chunk.modules)
-			.filter((id) => id.startsWith(src))
-			.map((id) => id.slice(src.length + 1, -'.ts'.length));
+		const held = Object.entries(chunk.modules)
+			.filter(([id, module]) => id.startsWith(src) && module.renderedLength > 0)
+			.map(([id]) => id.slice(src.length + 1, -'.ts'.length));
 		if (held.length > 0) expect(table[chunk.fileName], chunk.fileName).toEqual(held);
 	}
 });
 
 test('a file with no code of its own is named after the module it stands for', () => {
 	expect(table['resume.js']).toEqual(['payload-full']);
+	// A module that only re-exports has no code either: what it passes on decides whether an app needs it.
+	expect(table['inline/sync-policy-core-lazy.js']).toEqual(['inline/sync-policy-core']);
 });
 
 test('every runtime part an app can go without has a packed file of its own', () => {
@@ -48,4 +50,19 @@ test('every runtime part an app can go without has a packed file of its own', ()
 	const parts = RUNTIME_CAPABILITY_MODULE_IDS.map((id) => id.replace(/^web\//, ''));
 	// No runtime module imports `resume-async-boundaries`, so nothing is packed for it.
 	expect(parts.filter((part) => !alone.has(part))).toEqual(['resume-async-boundaries']);
+});
+
+test('no file carries a copy of a file the serializer publishes', () => {
+	const published = [rootConfig.pack ?? []]
+		.flat()
+		.find((pack) => pack.name === '@markless/serializer')!;
+	const own = new Set(
+		Object.values(published.entry as Record<string, string>).map((file) =>
+			resolve(published.cwd!, file),
+		),
+	);
+	const copied = chunks
+		.flatMap((chunk) => Object.keys(chunk.modules))
+		.filter((id) => own.has(id));
+	expect(copied).toEqual([]);
 });

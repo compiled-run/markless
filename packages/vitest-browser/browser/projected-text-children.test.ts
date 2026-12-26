@@ -1,8 +1,8 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import ProjectedTextChildren from './fixtures/projected-text-children.tsrx';
-import ProjectedTextImported from './fixtures/projected-text-imported.tsrx';
-import ProjectedTextSeed from './fixtures/projected-text-seed-page.tsrx';
+import ProjectedTextChildren from './fixtures/projected-text-children.tsui';
+import ProjectedTextImported from './fixtures/projected-text-imported.tsui';
+import ProjectedTextSeed from './fixtures/projected-text-seed-page.tsui';
 
 // A reactive text expression passed straight in as a component's children must update
 // like the same expression wrapped in an element.

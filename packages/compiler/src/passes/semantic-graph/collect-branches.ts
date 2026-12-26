@@ -1,4 +1,4 @@
-import type { JSXIfExpression, JSXSwitchExpression } from '@tsrx/yuku';
+import type { JSXIfExpression, JSXSwitchExpression } from '@markless/yuku';
 import { walk, type Expression, type Node, type SwitchCase } from 'yuku';
 import { is } from 'yuku/utils';
 import { isFunctionExpressionNode, type FunctionExpressionNode } from '../../ast/nodes.ts';

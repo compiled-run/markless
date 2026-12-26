@@ -39,8 +39,8 @@ beforeAll(async () => {
 	});
 	for (const path of prerendered)
 		await copyFile(
-			join(root, 'pages', `${path.slice(1)}.tsrx`),
-			join(root, 'pages', `${prerenderedPath(path).slice(1)}.tsrx`),
+			join(root, 'pages', `${path.slice(1)}.tsui`),
+			join(root, 'pages', `${prerenderedPath(path).slice(1)}.tsui`),
 		);
 	await mkdir(join(root, 'node_modules/@markless'), { recursive: true });
 	for (const pkg of ['core', 'router'])

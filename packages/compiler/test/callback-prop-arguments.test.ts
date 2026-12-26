@@ -30,7 +30,7 @@ export function PickOption({ value, children }) @{
 `;
 
 const consumer = (root: string) => `import { state } from '@markless/core';
-import { PickOption, PickRoot } from './pick.tsrx';
+import { PickOption, PickRoot } from './pick.tsui';
 function Chooser({ onChoose }) @{
 	${root}
 		<PickOption value="a">A</PickOption>
@@ -47,8 +47,8 @@ export default function Page() @{
 
 async function relayModule(root: string) {
 	const [, page] = await compileTsrxModulesWithInterfaces([
-		{ filename: 'src/pick.tsrx', source: FAMILY, importSource: './pick.tsrx' },
-		{ filename: 'src/Page.tsrx', source: consumer(root) },
+		{ filename: 'src/pick.tsui', source: FAMILY, importSource: './pick.tsui' },
+		{ filename: 'src/Page.tsui', source: consumer(root) },
 	]);
 	const edge = page!.semanticGraph.componentEdges.find((candidate) => candidate.childComponentName === 'PickRoot')!;
 	const relay = page!.symbolResolver.symbols.find(
@@ -70,7 +70,7 @@ for (const [shape, root] of [
 
 test('an event handler still reads its first parameter as the event', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/Page.tsrx',
+		filename: 'src/Page.tsui',
 		symbols: [],
 		source: `function Press({ onPress }) @{
 	<button type="button" onClick={(event) => onPress(event)}>p</button>

@@ -6,7 +6,7 @@ import { drawing } from './build-output.ts';
 const buildArt = drawing();
 
 const page = readFileSync(new URL('../../../pages/router/deploying.mdx', import.meta.url), 'utf8');
-const piece = readFileSync(new URL('./build-output-anatomy.tsrx', import.meta.url), 'utf8');
+const piece = readFileSync(new URL('./build-output-anatomy.tsui', import.meta.url), 'utf8');
 
 describe('one source, a build output per host', () => {
 	it('names the real presets and cycles through them', () => {
@@ -46,7 +46,7 @@ describe('one source, a build output per host', () => {
 	});
 
 	it('is on the Deploying page under its own heading', () => {
-		expect(page).toContain("import BuildOutput from '../../components/figures/build-output/build-output-anatomy.tsrx';");
+		expect(page).toContain("import BuildOutput from '../../components/figures/build-output/build-output-anatomy.tsui';");
 		expect(page.indexOf('## The same code builds for any host')).toBeLessThan(page.indexOf('<BuildOutput />'));
 	});
 });

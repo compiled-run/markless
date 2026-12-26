@@ -1,4 +1,4 @@
-import { PROTOCOL_ROW_COMMENT } from '../../../serializer/src/protocol-page-markers.ts';
+import { PROTOCOL_ROW_COMMENT } from '../../../serializer/src/protocol/page-markers.ts';
 import { pageNodes } from '../resume-anchor-census.ts';
 import type {
 	ResumeDomComment,

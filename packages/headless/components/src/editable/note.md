@@ -62,7 +62,7 @@ Two things about that shape are load-bearing:
 
 ## Findings
 
-- **Assigning to an element binding inside `.tsrx` is refused.** `box.value = words` on a handle is
+- **Assigning to an element binding inside `.tsui` is refused.** `box.value = words` on a handle is
   `MARKLESS_STATE_READ_ONLY_WRITE`, even behind a `const` alias and an `undefined` guard. The write
   moved into `landCaret()` in `edit-walk.ts`, which takes the handle as an argument. taglist reaches
   the same place from the other side: its write goes through `elementForValue()`, so the compiler
@@ -79,7 +79,7 @@ Two things about that shape are load-bearing:
   screen-reader rows pin that this is what a reader hears.
 - **The form scenario is uncontrolled on purpose.** The sibling taglist suite has a pinned red row
   where a controlled value write inside a `<form>` ancestor never reaches the family's value cell.
-  `rename-form.tsrx` uses `defaultValue`, which keeps this family's form rows clear of that
+  `rename-form.tsui` uses `defaultValue`, which keeps this family's form rows clear of that
   undiagnosed runtime question; both form rows are green.
 - **No `<style>` block.** SPEC calls for CSS defaults where a family needs them. This one needs
   none: mode switching is the `hidden` attribute on the two elements, there is nothing anchored and

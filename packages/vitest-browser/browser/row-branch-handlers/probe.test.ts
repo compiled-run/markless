@@ -1,6 +1,6 @@
 import { cleanup, render, renderSSR } from '@markless/vitest-browser';
 import { afterEach, expect, test } from 'vitest';
-import ProbePage from './probe-page.tsrx';
+import ProbePage from './probe-page.tsui';
 
 // A handler inside an @if arm inside a @for row reads its own row's item.
 afterEach(() => cleanup());

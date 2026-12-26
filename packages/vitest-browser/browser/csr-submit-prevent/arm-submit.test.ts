@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import ArmForm from './arm-form.tsrx';
+import ArmForm from './arm-form.tsui';
 
 afterEach(() => cleanup());
 

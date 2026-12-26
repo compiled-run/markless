@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import App from './fixtures/behavior-app-scope.tsrx';
+import App from './fixtures/behavior-app-scope.tsui';
 
 // Defect 96: an `attach=` behavior on an element inside a APP-scoped shared
 // family's part killed the whole render with

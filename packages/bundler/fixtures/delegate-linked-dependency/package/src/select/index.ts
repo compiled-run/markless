@@ -1,1 +1,1 @@
-export { SelectRoot } from './select.tsrx';
+export { SelectRoot } from './select.tsui';

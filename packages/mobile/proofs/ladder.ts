@@ -261,7 +261,7 @@ export const readsTestLabels = (rung: LadderRung): boolean =>
 	);
 /**
  * The port of the test's echo server, which a rung with `server: 'echo'` fetches from (`echo-server.ts`). Fixed, since
- * the rung's App.tsrx names it, and below every OS's ephemeral range (Linux 32768-60999, macOS and Windows 49152-65535),
+ * the rung's App.tsui names it, and below every OS's ephemeral range (Linux 32768-60999, macOS and Windows 49152-65535),
  * where any outgoing connection on the machine can already hold it.
  */
 export const ECHO_SERVER_PORT = 28761;
@@ -284,7 +284,7 @@ export type LadderRung = {
 	 * interaction state whose `:active` matches `node`, and once the finger lifts, its assignment again.
 	 */
 	readonly held?: readonly { readonly text: string; readonly node: string }[];
-	/** The route pattern App.tsrx is the page for, relative to the app root; the index route when absent. */
+	/** The route pattern App.tsui is the page for, relative to the app root; the index route when absent. */
 	readonly route?: string;
 	/** The path the app opens at; `/` when absent. */
 	readonly start?: string;
@@ -344,7 +344,7 @@ export const rungFolders = (): string[] =>
 		.map((entry) => entry.name)
 		.sort((a, b) => a.localeCompare(b, 'en', { numeric: true }));
 
-/** A rung that is an app of several routes (`pages/`) rather than one screen (`App.tsrx`). */
+/** A rung that is an app of several routes (`pages/`) rather than one screen (`App.tsui`). */
 const isApp = (folder: string): boolean => existsSync(join(proofsDir, folder, 'pages'));
 
 /** The navigation ladder: each folder an app (`pages/`) of several routes; a `j<n>`, `r<n>` or `u<n>` rung with `pages/` too. */

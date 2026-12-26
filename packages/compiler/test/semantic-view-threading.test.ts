@@ -25,7 +25,7 @@ function walkStateFor(filename: string): ReturnType<typeof createWalkState> {
 }
 
 test('the walk carries the analyzed module for the source being walked', () => {
-	const semantic = walkStateFor('counter.tsrx').semantic();
+	const semantic = walkStateFor('counter.tsui').semantic();
 
 	// Populated, and describing this module rather than an empty placeholder.
 	expect(semantic.bindings.length).toBeGreaterThan(0);
@@ -45,14 +45,14 @@ test('the walk carries the analyzed module for the source being walked', () => {
 test('analysis is deferred until asked for, then reused within one walk', () => {
 	let analyses = 0;
 	const state = createWalkState({
-		filename: 'counter.tsrx',
+		filename: 'counter.tsui',
 		source,
-		graph: createMutableSemanticGraphArtifact('counter.tsrx'),
+		graph: createMutableSemanticGraphArtifact('counter.tsui'),
 		frameworkApiImports: new Map(),
 		analyzeSemantics: (analyzedSource, filename) => {
 			analyses += 1;
 			expect(analyzedSource).toBe(source);
-			expect(filename).toBe('counter.tsrx');
+			expect(filename).toBe('counter.tsui');
 			return { bindings: { length: 7 } } as never;
 		},
 	});
@@ -65,11 +65,11 @@ test('analysis is deferred until asked for, then reused within one walk', () => 
 });
 
 test('threading semantics leaves the produced graph artifact unchanged', async () => {
-	const graph = await buildSemanticGraph({ filename: 'counter.tsrx', source });
+	const graph = await buildSemanticGraph({ filename: 'counter.tsui', source });
 	// The pass still reports on the module it was given; nothing about the walk
 	// output depends on the semantic view yet.
 	expect(graph.passId).toBe('tsrx-semantic-graph');
-	expect(graph.filename).toBe('counter.tsrx');
+	expect(graph.filename).toBe('counter.tsui');
 	expect(graph.components.map((component) => component.name)).toEqual(['Counter']);
 	expect(graph.diagnostics).toEqual([]);
 });

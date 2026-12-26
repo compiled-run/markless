@@ -1,0 +1,5 @@
+import Nav from '../components/nav.tsui';
+import { App } from '../components/todos.tsui';
+export default function Tasks() @{
+  <main data-page="todos"><Nav /><App /></main>
+}

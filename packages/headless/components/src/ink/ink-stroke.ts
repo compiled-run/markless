@@ -1,7 +1,7 @@
 /**
  * Every computation `ink` does: the outline of one freehand stroke, the SVG path
  * data it becomes, and the document/raster conversions the state's methods hand
- * back. The family's `.tsrx` holds markup and gesture wiring and nothing else.
+ * back. The family's `.tsui` holds markup and gesture wiring and nothing else.
  *
  * The outline is a port of perfect-freehand (Steve Ruiz, MIT) —
  * https://github.com/steveruizok/perfect-freehand — specifically

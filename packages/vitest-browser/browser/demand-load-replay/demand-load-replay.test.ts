@@ -1,7 +1,7 @@
 import { page, userEvent } from 'vite-plus/test/browser';
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import Page from './page.tsrx';
+import Page from './page.tsui';
 import { parkPointerBeforeMount, settledCount, watchForThrows } from './counting.ts';
 
 // A resumed SSR page loads its runtime on the first gesture, so that gesture is

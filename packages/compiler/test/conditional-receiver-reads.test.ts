@@ -18,11 +18,11 @@
 import { expect, test } from 'vitest';
 import { compileTsrxModule } from '../src/compile-module.ts';
 
-const SHARED_ID = 'shared:src/Tree.tsrx#tree/state:s';
+const SHARED_ID = 'shared:src/Tree.tsui#tree/state:s';
 
 async function compileTree(body: string) {
 	return compileTsrxModule({
-		filename: 'src/Tree.tsrx',
+		filename: 'src/Tree.tsui',
 		source: `import { shared, state } from '@markless/core';
 
 export const tree = shared(() => {
@@ -142,7 +142,7 @@ test('a method the graph itself declares keeps its read at the member', async ()
 	// The receiver descent must not reach past a name: `t.reset` is the callable
 	// the shared definition holds, so its read stays at the member path.
 	const result = await compileTsrxModule({
-		filename: 'src/Tree.tsrx',
+		filename: 'src/Tree.tsui',
 		source: `import { shared, state } from '@markless/core';
 
 export const tree = shared(() => {

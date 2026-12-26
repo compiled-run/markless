@@ -19,7 +19,7 @@
 				]
 			},
 			{
-				"id": "component-edge:0/shared:src/row-seed.tsrx#tagState/state:tag.label",
+				"id": "component-edge:0/shared:src/row-seed.tsui#tagState/state:tag.label",
 				"name": "tag.label",
 				"initial": "",
 				"row": "repeat:0",
@@ -39,7 +39,7 @@
 				]
 			},
 			{
-				"id": "component-edge:0/shared:src/row-seed.tsrx#tagState/state:tag.taps",
+				"id": "component-edge:0/shared:src/row-seed.tsui#tagState/state:tag.taps",
 				"name": "tag.taps",
 				"initial": 0,
 				"row": "repeat:0",
@@ -88,11 +88,11 @@
 							"template": [
 								"",
 								{
-									"cell": "component-edge:0/shared:src/row-seed.tsrx#tagState/state:tag.label"
+									"cell": "component-edge:0/shared:src/row-seed.tsui#tagState/state:tag.label"
 								},
 								" ",
 								{
-									"cell": "component-edge:0/shared:src/row-seed.tsrx#tagState/state:tag.taps"
+									"cell": "component-edge:0/shared:src/row-seed.tsui#tagState/state:tag.taps"
 								},
 								""
 							]
@@ -178,11 +178,11 @@
 				"ops": [
 					{
 						"op": "assign",
-						"cell": "component-edge:0/shared:src/row-seed.tsrx#tagState/state:tag.taps",
+						"cell": "component-edge:0/shared:src/row-seed.tsui#tagState/state:tag.taps",
 						"value": {
 							"binary": "+",
 							"left": {
-								"cell": "component-edge:0/shared:src/row-seed.tsrx#tagState/state:tag.taps"
+								"cell": "component-edge:0/shared:src/row-seed.tsui#tagState/state:tag.taps"
 							},
 							"right": {
 								"literal": 1
@@ -333,12 +333,12 @@
 						"component-edge:0/h0:text0"
 					]
 				},
-				"component-edge:0/shared:src/row-seed.tsrx#tagState/state:tag.label": {
+				"component-edge:0/shared:src/row-seed.tsui#tagState/state:tag.label": {
 					"nodes": [
 						"component-edge:0/h0:text0"
 					]
 				},
-				"component-edge:0/shared:src/row-seed.tsrx#tagState/state:tag.taps": {
+				"component-edge:0/shared:src/row-seed.tsui#tagState/state:tag.taps": {
 					"nodes": [
 						"component-edge:0/h0:text0"
 					]

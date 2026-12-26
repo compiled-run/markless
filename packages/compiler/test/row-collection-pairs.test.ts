@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 import { compileTsrxModule } from '../src/index.ts';
 
 async function collectionDependencies(source: string) {
-	const result = await compileTsrxModule({ filename: 'src/Pane.tsrx', source, symbols: [] });
+	const result = await compileTsrxModule({ filename: 'src/Pane.tsui', source, symbols: [] });
 	const repeat = result.semanticGraph.keyedRepeats[0]!;
 	return result.protocolState.computed
 		.find((computed) => computed.graphNodeId === repeat.collectionGraphNodeId)
@@ -45,7 +45,7 @@ export function Pane() @{
 
 test('a value fetched from the list itself is not paired, so no cycle is made', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/Pane.tsrx',
+		filename: 'src/Pane.tsui',
 		source: `
 import { computed, state } from '@markless/core';
 function Editor({ subject, doc }: { subject: string; doc: { body: string } }) @{
@@ -65,7 +65,7 @@ export function Pane() @{
 
 test('two pairings that would close a cycle between them are not both made', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/Pane.tsrx',
+		filename: 'src/Pane.tsui',
 		source: `
 import { computed, state } from '@markless/core';
 function Card({ id, value }: { id: string; value: { text: string } }) @{
@@ -90,7 +90,7 @@ export function Pane() @{
 
 test('a row component handed an async value reads it through a sync computed whose value is the answer', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/Pane.tsrx',
+		filename: 'src/Pane.tsui',
 		source: `
 import { computed, state } from '@markless/core';
 function Editor({ doc }: { doc: { body: string } }) @{
@@ -112,7 +112,7 @@ export function Pane() @{
 
 test('a route is named apart from an authored binding of the same name', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/Pane.tsrx',
+		filename: 'src/Pane.tsui',
 		source: `
 import { computed, state } from '@markless/core';
 function Editor({ doc }: { doc: { body: string } }) @{
