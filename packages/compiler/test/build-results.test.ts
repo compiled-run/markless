@@ -24,7 +24,7 @@ const CALLS = ['prepare(1)', 'prepare(2)', 'prepare(3)', 'shape(LIMIT)', 'prepar
 
 function compile(buildResults?: Record<string, string>) {
 	return compileTsrxModule({
-		filename: '/app/board.tsrx',
+		filename: '/app/board.tsui',
 		buildId: 'build-results',
 		resolverId: 'build-results',
 		symbols: [],

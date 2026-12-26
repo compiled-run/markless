@@ -16,7 +16,7 @@ const source = [
 	'\t<button onClick={() => count++}>{count}</button>',
 	'}',
 ].join('\n');
-const input = { filename: '/app/Counter.tsrx', moduleId: 'Counter.tsrx', source, symbols: [] };
+const input = { filename: '/app/Counter.tsui', moduleId: 'Counter.tsui', source, symbols: [] };
 
 function files(directory: string): string[] {
 	return readdirSync(directory, { recursive: true }).filter((name) =>
@@ -51,6 +51,25 @@ test('a later process reads a stored compile back instead of compiling, and gets
 	clearCompileCache();
 	expect(reads).toBe(1);
 	expect(JSON.stringify(restored)).toBe(JSON.stringify(compiled));
+});
+
+test('a result is also found by its input without symbols, the one noted last', async () => {
+	const directory = join(scratch, 'unlinked');
+	const client = createPersistentCompileCache({ directory, fingerprint: 'compiler-a' });
+	for (const marker of [1, 2]) {
+		client.write(source, `linked-${marker}`, { marker } as never);
+		client.noteUnlinked!(source, 'input', `linked-${marker}`);
+		await client.settle();
+	}
+	const server = createPersistentCompileCache({ directory, fingerprint: 'compiler-a' });
+	expect(server.readUnlinked!(source, 'input')).toEqual({ marker: 2 });
+	expect(server.readUnlinked!(`${source} `, 'input')).toBeUndefined();
+	expect(server.readUnlinked!(source, 'other input')).toBeUndefined();
+	const upgraded = createPersistentCompileCache({ directory, fingerprint: 'compiler-b' });
+	expect(upgraded.readUnlinked!(source, 'input')).toBeUndefined();
+	client.noteUnlinked!(source, 'input', 'never written');
+	await client.settle();
+	expect(server.readUnlinked!(source, 'input')).toBeUndefined();
 });
 
 test('another compiler build, an edited source or another input is a different entry', () => {

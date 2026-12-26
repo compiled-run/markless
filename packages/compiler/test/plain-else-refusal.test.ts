@@ -5,7 +5,7 @@ const ELSE_CODE = 'MARKLESS_BRANCH_ELSE_SPELLING';
 
 async function compile(source: string) {
 	return await compileTsrxModule({
-		filename: 'src/Branch.tsrx',
+		filename: 'src/Branch.tsui',
 		source,
 		buildId: 'test-build',
 		resolverId: 'test-resolver',
@@ -90,7 +90,7 @@ test('the refusal names @else and @else if as the fix', async () => {
 		'@else if (condition)',
 	);
 	// The span points at the stray text, not at the whole component.
-	expect(diagnostic?.primarySpan?.filename).toBe('src/Branch.tsrx');
+	expect(diagnostic?.primarySpan?.filename).toBe('src/Branch.tsui');
 });
 
 test.each([
@@ -112,7 +112,7 @@ test('a plain `else if` refuses with the branch-spelling code', async () => {
 	);
 });
 
-// TSRX 0.13 rejects a branch without its @if.
+// TSUI 0.13 rejects a branch without its @if.
 test('a stray @else with no @if stops the build at the parse', async () => {
 	const result = await compile(strayAtElse);
 
@@ -121,8 +121,8 @@ test('a stray @else with no @if stops the build at the parse', async () => {
 			code: 'MARKLESS_PARSE_ERROR',
 			severity: 'error',
 			message:
-				'@tsrx/yuku reported: TSRX1012: `@else` must come right after an `@if` block. To write it as text, write `&#64;else`.',
-			primarySpan: { filename: 'src/Branch.tsrx', start: strayAtElse.indexOf('@else'), end: strayAtElse.indexOf('@else') + 1 },
+				'@markless/yuku reported: TSUI1012: `@else` must come right after an `@if` block. To write it as text, write `&#64;else`.',
+			primarySpan: { filename: 'src/Branch.tsui', start: strayAtElse.indexOf('@else'), end: strayAtElse.indexOf('@else') + 1 },
 		}),
 	]);
 });

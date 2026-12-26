@@ -5,7 +5,7 @@ import { collectTsrxAuthorWarnings, collectTsrxRefreshHovers } from '../src/type
 const CODE = 'MARKLESS_ASYNC_INPUT_BESIDE_VALUE';
 
 function warnings(source: string) {
-	return buildSemanticGraphSync({ filename: 'page.tsrx', source }).diagnostics.filter(
+	return buildSemanticGraphSync({ filename: 'page.tsui', source }).diagnostics.filter(
 		(diagnostic) => diagnostic.code === CODE,
 	);
 }
@@ -61,7 +61,7 @@ test('text inside a @try reading an input of its async value, without the value,
 });
 
 test('the warning reaches the editor and the type checker', () => {
-	const found = collectTsrxAuthorWarnings(feed('<p>Sorted by {sort}</p>'), 'page.tsrx');
+	const found = collectTsrxAuthorWarnings(feed('<p>Sorted by {sort}</p>'), 'page.tsui');
 	expect(found.map((warning) => warning.code)).toContain(CODE);
 });
 
@@ -143,7 +143,7 @@ function at(source: string, search: string, offset = 1) {
 }
 
 function hoverAt(source: string, position: number) {
-	return collectTsrxRefreshHovers(source, 'page.tsrx').find(
+	return collectTsrxRefreshHovers(source, 'page.tsui').find(
 		(hover) => hover.start <= position && position <= hover.end,
 	);
 }
@@ -205,7 +205,7 @@ export function Pager() @{
 `;
 
 function writtenByControl(source: string) {
-	const graph = buildSemanticGraphSync({ filename: 'pager.tsrx', source });
+	const graph = buildSemanticGraphSync({ filename: 'pager.tsui', source });
 	return graph.templateReads.flatMap((read) => {
 		const binding = graph.graphBindings.find((candidate) => candidate.id === read.computedGraphNodeId);
 		const written = (binding?.dependencies ?? []).filter((dependency) => dependency.writtenByControl);

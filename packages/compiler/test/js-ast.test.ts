@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { parse } from '@tsrx/yuku';
+import { parse } from '@markless/yuku';
 import { isEventAttribute, normalizeEventName } from '../src/ast/events.ts';
 import { expressionSource } from '../src/ast/source.ts';
 import {
@@ -33,7 +33,7 @@ test('reshapes parser recovery channels into Markless-owned error and comment sh
 	const source = '/* lead */ const = ;';
 	const errors: MarklessCompileError[] = [];
 	const comments: MarklessParserComment[] = [];
-	const program = parseModule(source, 'broken.tsrx', {
+	const program = parseModule(source, 'broken.tsui', {
 		collect: true,
 		errors,
 		comments,
@@ -44,7 +44,7 @@ test('reshapes parser recovery channels into Markless-owned error and comment sh
 		expect.objectContaining({
 			name: 'SyntaxError',
 			type: 'fatal',
-			fileName: 'broken.tsrx',
+			fileName: 'broken.tsui',
 			pos: expect.any(Number),
 			end: expect.any(Number),
 			loc: expect.objectContaining({
@@ -56,7 +56,7 @@ test('reshapes parser recovery channels into Markless-owned error and comment sh
 	expect(comments).toEqual([
 		expect.objectContaining({ type: 'Block', value: ' lead ', start: 0, end: 10 }),
 	]);
-	expect(() => parseModule(source, 'broken.tsrx')).toThrow(SyntaxError);
+	expect(() => parseModule(source, 'broken.tsui')).toThrow(SyntaxError);
 });
 
 test('reports parser diagnostics on the authored tokens', () => {
@@ -73,7 +73,7 @@ test('reports parser diagnostics on the authored tokens', () => {
 
 	const anchors = cases.map(({ source }, index) => {
 		const errors: MarklessCompileError[] = [];
-		parseModule(source, `anchor-${index}.tsrx`, { collect: true, errors });
+		parseModule(source, `anchor-${index}.tsui`, { collect: true, errors });
 		return errors[0]?.pos;
 	});
 
@@ -87,7 +87,7 @@ test('classifies recoverable duplicate bindings as usage diagnostics', () => {
 	<span>{repeated}</span>
 }`;
 	const errors: MarklessCompileError[] = [];
-	const program = parseModule(source, 'Duplicate.tsrx', { loose: true, errors });
+	const program = parseModule(source, 'Duplicate.tsui', { loose: true, errors });
 	const secondBinding = source.indexOf('repeated', source.indexOf('repeated') + 1);
 
 	expect(program.type).toBe('Program');
@@ -104,7 +104,7 @@ test('keeps loose recovery and comments, and names events the way the compiler d
 	const comments: MarklessParserComment[] = [];
 	const program = parseModule(
 		'export function App() @{ <div>{/* kept */}<span>text</div> }',
-		'App.tsrx',
+		'App.tsui',
 		{ collect: true, loose: true, comments },
 	);
 
@@ -168,7 +168,7 @@ test('reads an @empty arm holding a component as the @if after its list that sho
 	expect(source.slice(empty.start as number, empty.end as number)).toBe('{ <li><None /></li> }');
 	expect(empty.alternate).toBeNull();
 
-	const authored = findNode(parseModule(source, 'module.tsrx', { authoredEmptyArms: true }), 'JSXForExpression');
+	const authored = findNode(parseModule(source, 'module.tsui', { authoredEmptyArms: true }), 'JSXForExpression');
 	expect((authored.empty as AstNode).type).toBe('BlockStatement');
 });
 
@@ -222,7 +222,7 @@ test('drops comment lines and empty containers among JSX children, and keeps `//
 	expect(url?.value).toBe('see http://example.com');
 });
 
-test('resolves TSRX identifiers to their bindings, with the node and span of each use', () => {
+test('resolves TSUI identifiers to their bindings, with the node and span of each use', () => {
 	const source = [
 		'import { state } from "@markless/core";',
 		'',

@@ -10,7 +10,7 @@ export const entry: ErrorEntry = {
 	severity: 'error',
 	description: "Two or more files render each other's components.",
 	printed: [
-		"MARKLESS_COMPONENT_IMPORT_CYCLE: These files render each other's components: <cycle>. Each file is compiled against what the files it renders publish, and files that render each other cannot both publish first. Put the components that render each other in one .tsrx file, where a component may render itself or another component of that file at any depth; one that holds @try has to be the file's default export.",
+		"MARKLESS_COMPONENT_IMPORT_CYCLE: These files render each other's components: <cycle>. Each file is compiled against what the files it renders publish, and files that render each other cannot both publish first. Put the components that render each other in one .tsui file, where a component may render itself or another component of that file at any depth; one that holds @try has to be the file's default export.",
 	],
 	structured: false,
 	guide: {
@@ -28,7 +28,7 @@ export const entry: ErrorEntry = {
 			},
 			{
 				id: 's1',
-				text: '.tsrx',
+				text: '.tsui',
 				code: true,
 			},
 			{

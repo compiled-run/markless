@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import ScalarRowsPage from './fixtures/pwr-scalar-rows-page.tsrx';
+import ScalarRowsPage from './fixtures/pwr-scalar-rows-page.tsui';
 
 // T075: the same keyed composition as the T074 row witness, keyed by the SCALAR
 // item rather than by a field of an object row — the shape a list of option

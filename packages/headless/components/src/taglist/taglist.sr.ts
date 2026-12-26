@@ -3,9 +3,9 @@ import { userEvent } from 'vite-plus/test/browser';
 import { afterEach, expect, test } from 'vitest';
 import { missingFacts, readUntil, type Conveys } from '../../test-support/driver.ts';
 import { virtualDriver } from '../../test-support/virtual-driver.ts';
-import Basic from './scenarios/basic.tsrx';
-import Disabled from './scenarios/disabled.tsrx';
-import DisplayOnly from './scenarios/display-only.tsrx';
+import Basic from './scenarios/basic.tsui';
+import Disabled from './scenarios/disabled.tsui';
+import DisplayOnly from './scenarios/display-only.tsui';
 
 // Rows assert the facts an announcement has to convey - what the control is, its
 // name, its state - never a reader product's wording.

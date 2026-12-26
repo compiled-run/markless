@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
 import { answer, asked, forgetRequests } from './gate.ts';
-import PagerPage from './pager-page.tsrx';
+import PagerPage from './pager-page.tsui';
 
 // A component inside a @try arm of a component that a keyed @for row places keeps its handler and values.
 afterEach(() => {

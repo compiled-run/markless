@@ -1,7 +1,7 @@
 import { page } from 'vite-plus/test/browser';
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, renderSSR } from '../../src/index.ts';
-import TypedAheadOfFirstPressPage from './typed-ahead-of-first-press-page.tsrx';
+import TypedAheadOfFirstPressPage from './typed-ahead-of-first-press-page.tsui';
 
 // Its own file: only the first page of a file still has to load the code a press needs.
 

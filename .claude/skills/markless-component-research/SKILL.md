@@ -61,7 +61,7 @@ Flexible structure; typical sections: metadata (research date, library versions)
 
 ## Tests (plan them in the document)
 
-Colocated `src/{family}/{family}.browser.ts` (real Chromium, vitest browser mode), consumer scenario components under `src/{family}/scenarios/` (`{family}-basic.tsrx` first, then realistic prop-state scenarios, special cases last — recursion for tree-shaped families), part-role testids, CSR/SSR mode-loop for shared rows, explicit SSR+resume rows for state and gesture behavior.
+Colocated `src/{family}/{family}.browser.ts` (real Chromium, vitest browser mode), consumer scenario components under `src/{family}/scenarios/` (`{family}-basic.tsui` first, then realistic prop-state scenarios, special cases last — recursion for tree-shaped families), part-role testids, CSR/SSR mode-loop for shared rows, explicit SSR+resume rows for state and gesture behavior.
 
 ## Tips
 

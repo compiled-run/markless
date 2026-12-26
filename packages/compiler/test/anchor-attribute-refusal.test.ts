@@ -29,12 +29,12 @@ export function Root({ open = false, children }) @{
 `;
 
 async function graphOf(source: string) {
-	return await buildSemanticGraph({ filename: 'src/spike.tsrx', source });
+	return await buildSemanticGraph({ filename: 'src/spike.tsui', source });
 }
 
 async function compile(source: string) {
 	return await compileTsrxModule({
-		filename: 'src/spike.tsrx',
+		filename: 'src/spike.tsui',
 		source,
 		buildId: 'build',
 		resolverId: 'resolver',

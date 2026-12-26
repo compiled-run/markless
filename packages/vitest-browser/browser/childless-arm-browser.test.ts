@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR, renderSSRPhased } from '../src/index.ts';
-import Page from './fixtures/cbranch-page.tsrx';
+import Page from './fixtures/cbranch-page.tsui';
 
 // Cross-module namespace parts whose bodies branch on `children`, served through
 // the vite transform. A self-closed placement must serve its `@else` arm and a

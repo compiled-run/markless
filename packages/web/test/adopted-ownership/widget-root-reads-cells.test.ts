@@ -8,7 +8,7 @@ import type { PrerenderDataSurface } from '../../src/prerender/evaluator.ts';
 // at the computeds. A part carrying a computed record so it can re-derive is
 // still no root, so no roster of the family merges across it.
 
-const GAUGE = 'shared:/src/gauge.tsrx#gauge';
+const GAUGE = 'shared:/src/gauge.tsui#gauge';
 
 function surfaceWith(
 	stateCellIndexes: ReadonlyArray<number>,

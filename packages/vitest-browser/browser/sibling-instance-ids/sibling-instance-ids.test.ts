@@ -1,6 +1,6 @@
 import { cleanup, render, renderSSR } from '@markless/vitest-browser';
 import { afterEach, expect, test } from 'vitest';
-import Page from './page.tsrx';
+import Page from './page.tsui';
 
 // Childless sibling parts that each root a subtree-scoped shared() instance
 // inside one enclosing widget are separate instances: each mints its own id and

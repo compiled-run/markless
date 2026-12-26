@@ -1,6 +1,6 @@
 import { cleanup, render, renderSSR } from '@markless/vitest-browser';
 import { afterEach, expect, test } from 'vitest';
-import RangePage from './range-page.tsrx';
+import RangePage from './range-page.tsui';
 
 // An @if decided by an expression of props renders and rebuilds arms whose attributes and text are expressions of props.
 afterEach(() => cleanup());

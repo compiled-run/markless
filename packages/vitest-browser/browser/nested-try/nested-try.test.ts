@@ -1,8 +1,8 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import ChildPage from './nt-child.tsrx';
-import DeepPage from './nt-deep.tsrx';
-import InlinePage from './nt-inline.tsrx';
+import ChildPage from './nt-child.tsui';
+import DeepPage from './nt-deep.tsui';
+import InlinePage from './nt-inline.tsui';
 
 afterEach(() => cleanup());
 

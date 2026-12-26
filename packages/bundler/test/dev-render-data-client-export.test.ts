@@ -14,8 +14,8 @@ afterEach(async () => {
 	);
 });
 
-const CHILD_RENDER_DATA_ID = '\0virtual:markless:render-data:src%2Fchild.tsrx';
-const ROOT_RENDER_DATA_ID = '\0virtual:markless:render-data:src%2Froot.tsrx';
+const CHILD_RENDER_DATA_ID = '\0virtual:markless:render-data:src%2Fchild.tsui';
+const ROOT_RENDER_DATA_ID = '\0virtual:markless:render-data:src%2Froot.tsui';
 
 // A page whose child is reached through the parent's render data: the browser
 // pulls the child's render-data module by name, then the child's own module.
@@ -26,15 +26,15 @@ async function createFixture() {
 	await mkdir(src, { recursive: true });
 	await writeFile(join(fixtureRoot, 'index.html'), '<html><head></head><body></body></html>');
 	await writeFile(
-		join(src, 'child.tsrx'),
+		join(src, 'child.tsui'),
 		'export default function Child({ label }: { readonly label: string }) @{\n' +
 			'\t<span class="child">{label}</span>\n}\n',
 	);
-	const entry = join(src, 'root.tsrx');
+	const entry = join(src, 'root.tsui');
 	await writeFile(
 		entry,
 		"import { state } from '@markless/core';\n" +
-			"import Child from './child.tsrx';\n\n" +
+			"import Child from './child.tsui';\n\n" +
 			'export function App() @{\n' +
 			'\tlet count = state(0);\n\n' +
 			'\t<main>\n\t\t<button onClick={() => count++}>{count}</button>\n' +
@@ -68,12 +68,12 @@ test('a child linked by the server environment still serves the browser the rend
 
 		// The server render runs first in dev and links the child, registering the
 		// server flavour of the child's render-data module under the shared id.
-		await server.environments.ssr.transformRequest('/src/root.tsrx');
+		await server.environments.ssr.transformRequest('/src/root.tsui');
 
 		// The browser reaches the child's render-data module by name before it ever
 		// requests the child's own module.
 		const renderData = await server.environments.client.transformRequest(CHILD_RENDER_DATA_ID);
-		const childModule = await server.environments.client.transformRequest('/src/child.tsrx');
+		const childModule = await server.environments.client.transformRequest('/src/child.tsui');
 
 		expect(childModule?.code).toContain('marklessPrerenderData');
 		expect(renderData?.code).toContain('export const marklessPrerenderData');
@@ -87,11 +87,11 @@ test('the server environment keeps its own render-data module', async () => {
 	let server: ViteDevServer | undefined;
 	try {
 		server = await createDevServer(fixture);
-		await server.environments.ssr.transformRequest('/src/root.tsrx');
+		await server.environments.ssr.transformRequest('/src/root.tsui');
 
 		const serverRenderData =
 			await server.environments.ssr.transformRequest(CHILD_RENDER_DATA_ID);
-		const serverChild = await server.environments.ssr.transformRequest('/src/child.tsrx');
+		const serverChild = await server.environments.ssr.transformRequest('/src/child.tsui');
 
 		expect(serverRenderData?.code).toContain('marklessRenderData');
 		expect(serverRenderData?.code).not.toContain('marklessPrerenderData');
@@ -107,9 +107,9 @@ test.each(['full', 'render-data'] as const)(
 		const fixture = await createFixture();
 		const server = await createDevServer(fixture);
 		try {
-			await server.environments.ssr.transformRequest('/src/root.tsrx');
-			await server.environments.client.transformRequest('/src/child.tsrx');
-			const child = join(fixture.root, 'src/child.tsrx');
+			await server.environments.ssr.transformRequest('/src/root.tsui');
+			await server.environments.client.transformRequest('/src/child.tsui');
+			const child = join(fixture.root, 'src/child.tsui');
 			const plugin = server.config.plugins.find(
 				(plugin) => plugin.name === 'vite-plugin-markless',
 			)!;
@@ -126,7 +126,7 @@ test.each(['full', 'render-data'] as const)(
 			);
 			server.environments.ssr.moduleGraph.invalidateAll();
 			server.environments.client.moduleGraph.invalidateAll();
-			await server.environments.ssr.transformRequest('/src/child.tsrx');
+			await server.environments.ssr.transformRequest('/src/child.tsui');
 
 			const renderData =
 				await server.environments.client.transformRequest(CHILD_RENDER_DATA_ID);
@@ -154,7 +154,7 @@ function gatedChildClientTransform() {
 			_code: string,
 			id: string,
 		) {
-			if (this.environment?.config?.consumer !== 'client' || !id.endsWith('/child.tsrx'))
+			if (this.environment?.config?.consumer !== 'client' || !id.endsWith('/child.tsui'))
 				return null;
 			reached();
 			await gate;
@@ -193,7 +193,7 @@ test('a load that lands while the child regenerates waits and receives the clien
 	const fixture = await createFixture();
 	const { server, release, arrived } = await createGatedDevServer(fixture);
 	try {
-		await server.environments.ssr.transformRequest('/src/root.tsrx');
+		await server.environments.ssr.transformRequest('/src/root.tsui');
 		const first = server.environments.client.transformRequest(CHILD_RENDER_DATA_ID);
 		await arrived;
 		const second = server.environments.client.transformRequest(`${CHILD_RENDER_DATA_ID}?raced`);
@@ -222,11 +222,11 @@ test('a render-data request joining an already running child transform completes
 	const fixture = await createFixture();
 	const { server, release, arrived } = await createGatedDevServer(fixture);
 	try {
-		await server.environments.ssr.transformRequest('/src/root.tsrx');
+		await server.environments.ssr.transformRequest('/src/root.tsui');
 		// The absolute path: the url the regeneration itself asks for, so the two
 		// pipelines are one and the re-entrant resolve runs outside the regeneration.
 		const child = server.environments.client.transformRequest(
-			join(fixture.root, 'src/child.tsrx'),
+			join(fixture.root, 'src/child.tsui'),
 		);
 		await arrived;
 		const renderData = server.environments.client.transformRequest(CHILD_RENDER_DATA_ID);

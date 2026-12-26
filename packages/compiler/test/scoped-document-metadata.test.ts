@@ -54,8 +54,8 @@ function openTags(statics: string, tag: string): string[] {
 }
 
 for (const [label, source, filename] of [
-	['document', DOCUMENT, '/app/document.tsrx'],
-	['alternate document', DOCUMENT_ALTERNATE, '/app/frame.tsrx'],
+	['document', DOCUMENT, '/app/document.tsui'],
+	['alternate document', DOCUMENT_ALTERNATE, '/app/frame.tsui'],
 ] as const) {
 	test(`${label}: head and its metadata never carry the scope class`, async () => {
 		const { result, scope, statics } = await compile(source, filename);

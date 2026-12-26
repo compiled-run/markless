@@ -11,7 +11,7 @@ const SHADOWS = [
 
 function compileHandler(parameter: string, body: string) {
 	return compileTsrxModule({
-		filename: 'src/dial.tsrx',
+		filename: 'src/dial.tsui',
 		source: `import { state } from '@markless/core';
 export function Dial() @{
 	let ticks = state(0);
@@ -48,7 +48,7 @@ for (const handler of [
 ]) {
 	test(`a write beside the parameter's own cancels is still a scalar leaf: ${handler}`, async () => {
 		const result = await compileTsrxModule({
-			filename: 'src/dial.tsrx',
+			filename: 'src/dial.tsui',
 			source: `import { state } from '@markless/core';
 export function Dial() @{
 	let ticks = state(0);

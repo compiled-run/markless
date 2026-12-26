@@ -1,9 +1,9 @@
 import { box } from '@async/witness';
 
 const FIXTURE = 'fixtures/router';
-const FAMILY = `${FIXTURE}/components/Lantern.tsrx`;
-const PAGE = `${FIXTURE}/pages/lanterns.tsrx`;
-const START = `${FIXTURE}/pages/quay.tsrx`;
+const FAMILY = `${FIXTURE}/components/Lantern.tsui`;
+const PAGE = `${FIXTURE}/pages/lanterns.tsui`;
+const START = `${FIXTURE}/pages/quay.tsui`;
 const WAIT = { timeoutMs: 20_000 };
 
 // A subtree-scoped family whose root and part render only once a slow value settles,
@@ -34,7 +34,7 @@ export function LanternWick({ name }: { readonly name: string }) @{
 
 const LANTERNS = `import { computed } from '@markless/core';
 import { Link } from '@markless/core/router';
-import { LanternFrame, LanternWick } from '../components/Lantern.tsrx';
+import { LanternFrame, LanternWick } from '../components/Lantern.tsui';
 
 export default function Lanterns() @{
 	const name = computed(async () => {

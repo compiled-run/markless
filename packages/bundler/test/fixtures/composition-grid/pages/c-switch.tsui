@@ -1,0 +1,5 @@
+import SwitchPage from '../../../../../vitest-browser/browser/composition-grid/c-switch-page.tsui';
+
+export default function Page() @{
+	<SwitchPage />
+}

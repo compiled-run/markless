@@ -1,6 +1,6 @@
 import type { RuntimeGraph } from '@markless/runtime';
 import type { ResumeDomElement, ResumeDomNode, ResumeViewRecord } from '../resume-types.ts';
-import { PROTOCOL_ROW_COMMENT } from '../../../serializer/src/protocol-page-markers.ts';
+import { PROTOCOL_ROW_COMMENT } from '../../../serializer/src/protocol/page-markers.ts';
 
 // The items of the keyed rows an element sits in, for a callback a row passed the component it renders.
 export function marklessRowLocals(

@@ -23,7 +23,7 @@ describe('music-player SSR analyzer gate', () => {
 			),
 		);
 		const pages = (await readdir(new URL('../pages/', import.meta.url)))
-			.filter((name) => /\.(?:tsrx|mdx)$/.test(name))
+			.filter((name) => /\.(?:tsui|mdx)$/.test(name))
 			.map((name) => `pages/${name}`);
 		expect(() => assertMatrixFileSetEquality(matrix, pages)).not.toThrow();
 		expect(() => assertMatrixFileSetEquality({ ...matrix, routes: [] }, pages)).toThrow(

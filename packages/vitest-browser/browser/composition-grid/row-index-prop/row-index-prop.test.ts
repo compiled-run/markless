@@ -1,8 +1,8 @@
 import { expect, test } from 'vitest';
 import { render } from '../../../src/index.ts';
-import SyncBareIndex from './sync-bare-index.tsrx';
-import SyncComponent from './sync-component.tsrx';
-import SyncInline from './sync-inline.tsrx';
+import SyncBareIndex from './sync-bare-index.tsui';
+import SyncComponent from './sync-component.tsui';
+import SyncInline from './sync-inline.tsui';
 
 // A keyed @for whose rows show the loop index, when a row is added in front of the others.
 const rows = () => [...document.querySelectorAll('[data-r]')].map((row) => row.textContent?.replace(/\s+/g, ' ').trim());

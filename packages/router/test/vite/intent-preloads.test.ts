@@ -44,10 +44,10 @@ test('link intent keeps destination packs out of initial modulepreload links', a
 	const entry = createServerEntry({
 		navigationEntryPath: '/navigation.js',
 		documentModuleLoader: undefined,
-		routeSsrModulePreloads: { 'pages/index.tsrx': ['/current.js'] },
-		routeModulePreloads: { 'pages/next.tsrx': ['/destination.js'] },
+		routeSsrModulePreloads: { 'pages/index.tsui': ['/current.js'] },
+		routeModulePreloads: { 'pages/next.tsui': ['/destination.js'] },
 		pageModuleLoaders: {
-			'pages/index.tsrx': async () => ({
+			'pages/index.tsui': async () => ({
 				default: {
 					renderSsr: () => ({
 						html: '<a href="/next" data-markless-router-link>Next</a>',
@@ -55,7 +55,7 @@ test('link intent keeps destination packs out of initial modulepreload links', a
 				},
 			}),
 		},
-		routeFileIds: ['/pages/index.tsrx', '/pages/next.tsrx'],
+		routeFileIds: ['/pages/index.tsui', '/pages/next.tsui'],
 	});
 	const html = await (await entry.fetch(new Request('https://docs.test/'))).text();
 	const bridge = servedLinkBridge(html, entry) ?? '';
@@ -72,13 +72,13 @@ test('SSR link intent fetches only its destination without evaluating modules', 
 	const entry = createServerEntry({
 		navigationEntryPath: '/navigation.js',
 		documentModuleLoader: undefined,
-		routeSsrModulePreloads: { 'pages/index.tsrx': ['/current.js'] },
+		routeSsrModulePreloads: { 'pages/index.tsui': ['/current.js'] },
 		routeModulePreloads: {
-			'pages/next.tsrx': ['/current.js', { href: '/destination.js', fetchPriority: 'low' }],
-			'pages/other.tsrx': ['/other.js'],
+			'pages/next.tsui': ['/current.js', { href: '/destination.js', fetchPriority: 'low' }],
+			'pages/other.tsui': ['/other.js'],
 		},
 		pageModuleLoaders: {
-			'pages/index.tsrx': async () => ({
+			'pages/index.tsui': async () => ({
 				default: {
 					renderSsr: () => ({
 						html: '<a href="/next?q=1#details" data-markless-router-link><span>Next</span></a><a href="/other" data-markless-router-link>Other</a><a href="/other" download data-markless-router-link>Download</a>',
@@ -86,7 +86,7 @@ test('SSR link intent fetches only its destination without evaluating modules', 
 				},
 			}),
 		},
-		routeFileIds: ['/pages/index.tsrx', '/pages/next.tsrx', '/pages/other.tsrx'],
+		routeFileIds: ['/pages/index.tsui', '/pages/next.tsui', '/pages/other.tsui'],
 	});
 	const bridgeFetched: string[] = [];
 	const server = createServer(async (request, response) => {
@@ -146,10 +146,10 @@ test('prefetch: false leaves every destination to the click', async () => {
 		prefetch: false,
 		navigationEntryPath: '/navigation.js',
 		documentModuleLoader: undefined,
-		routeSsrModulePreloads: { 'pages/index.tsrx': ['/current.js'] },
-		routeModulePreloads: { 'pages/next.tsrx': ['/destination.js'] },
+		routeSsrModulePreloads: { 'pages/index.tsui': ['/current.js'] },
+		routeModulePreloads: { 'pages/next.tsui': ['/destination.js'] },
 		pageModuleLoaders: {
-			'pages/index.tsrx': async () => ({
+			'pages/index.tsui': async () => ({
 				default: {
 					renderSsr: () => ({
 						html: '<a href="/next" data-markless-router-link>Next</a>',
@@ -157,7 +157,7 @@ test('prefetch: false leaves every destination to the click', async () => {
 				},
 			}),
 		},
-		routeFileIds: ['/pages/index.tsrx', '/pages/next.tsrx'],
+		routeFileIds: ['/pages/index.tsui', '/pages/next.tsui'],
 	});
 	const html = await (await entry.fetch(new Request('https://docs.test/'))).text();
 	expect(html).not.toContain('/current.js');
@@ -170,7 +170,7 @@ test('router option reaches the server entry and client delegation survives repl
 	const plugins = router({ nitro: false }).flat(Infinity) as Plugin[];
 	const plugin = plugins.find((item) => item.name === 'markless-router:routes')!;
 	const load = typeof plugin.load === 'function' ? plugin.load : plugin.load!.handler;
-	const serverSource = load.call({} as never, '\0virtual:markless-router/server-entry') as string;
+	const serverSource = await load.call({} as never, '\0virtual:markless-router/server-entry');
 	const quiet = router({ nitro: false, prefetch: false }).flat(Infinity) as Plugin[];
 	const quietPlugin = quiet.find((item) => item.name === 'markless-router:routes')!;
 	const quietLoad =
@@ -181,7 +181,7 @@ test('router option reaches the server entry and client delegation survives repl
 	)) as string;
 	expect(serverSource).not.toContain('prefetch: false');
 	expect(
-		quietLoad.call({} as never, '\0virtual:markless-router/server-entry') as string,
+		await quietLoad.call({} as never, '\0virtual:markless-router/server-entry'),
 	).toContain('prefetch: false');
 	const browser = await launchBrowser(chromium);
 	try {

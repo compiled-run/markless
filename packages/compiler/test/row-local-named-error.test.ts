@@ -5,7 +5,7 @@ import { compileTsrxModule } from '../src/index.ts';
 // scope, so a row variable named `error` used to be declared twice and the module failed to parse.
 async function ssrSource(rowName: string) {
 	const compiled = await compileTsrxModule({
-		filename: 'src/page.tsrx',
+		filename: 'src/page.tsui',
 		source: `import { state } from '@markless/core';
 export default function Page() @{
 	let problems = state(['too short', 'missing digit']);

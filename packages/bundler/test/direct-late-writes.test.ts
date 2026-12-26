@@ -46,7 +46,7 @@ afterAll(async () => {
 });
 
 test.each(['hand', 'count'])('%s compiles to the direct chunk renderer', async (name) => {
-	const filename = resolve(root, `src/${name}.tsrx`);
+	const filename = resolve(root, `src/${name}.tsui`);
 	const result = await compileTsrxModule({ filename, source: await readFile(filename, 'utf8'), symbols: [] });
 	expect(result.publicRenderModule.moduleSource).toContain('createMarklessDirectChunkRenderer');
 });

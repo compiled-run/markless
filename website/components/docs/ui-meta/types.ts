@@ -65,7 +65,7 @@ export type FamilyPreset = {
 
 /** One real-world example the page carries. The id is the demo file's stem. */
 export type ExampleEntry = {
-	/** `faq` names `components/demos/ui/<family>/faq.tsrx`. */
+	/** `faq` names `components/demos/ui/<family>/faq.tsui`. */
 	readonly id: string;
 	readonly title: string;
 };

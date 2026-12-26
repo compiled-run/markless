@@ -84,7 +84,7 @@ acceptable only while proving the first vertical slice. It must not become the
 place where later semantic graph, state lowering, async extraction, sync policy,
 capture, template/view, payload, resolver, or final emit behavior is added.
 
-Raw TSRX/JavaScript AST traversal belongs in the semantic graph pass and other
+Raw TSUI/JavaScript AST traversal belongs in the semantic graph pass and other
 explicit syntax-analysis passes. Downstream passes should consume artifacts such
 as `semanticGraph`, `stateLowering`, or `payloadArena`, not re-walk source code
 or reach into walker-local state. If a downstream pass needs more information,
@@ -110,7 +110,7 @@ mutates.
 
 Production compiler behavior must not encode benchmark, fixture, or test
 implementation details as semantics. Performance-oriented specialization is
-allowed only when the compiler selects it from general TSRX structure and typed
+allowed only when the compiler selects it from general TSUI structure and typed
 artifacts: host elements, static attributes, graph bindings, lowered reads and
 writes, event records, keyed repeat metadata, payload/view locator plans, and
 symbol plans. It is not valid to special-case a benchmark by state variable
@@ -141,8 +141,8 @@ in the framework compiler.
 
 ### Initial compiler substrate
 
-The implementation uses JavaScript/TypeScript on `@tsrx/yuku`: its `parse`
-returns the ESTree program with TSRX's own nodes, `analyze` returns scopes,
+The implementation uses JavaScript/TypeScript on `@markless/yuku`: its `parse`
+returns the ESTree program with TSUI's own nodes, `analyze` returns scopes,
 bindings and references, and `generate` prints emitted modules. `<style>` CSS
 is parsed with `yuku-css`. The compiler reads the parser's tree directly; it
 does not re-walk or copy it into another shape. Markless owns diagnostics,
@@ -160,7 +160,7 @@ framework semantics.
 
 The first compiler should focus on the framework contracts:
 
-- TSRX semantic graph artifacts
+- TSUI semantic graph artifacts
 - state read/write rewriting
 - template/view lowering
 - sync event policy extraction
@@ -176,16 +176,16 @@ diagnostics, and runtime semantics. The artifact shapes should stay
 implementation-neutral so a backend swap changes compiler internals, not the
 framework model.
 
-### TSRX semantic graph artifact
+### TSUI semantic graph artifact
 
-The first framework-owned pass after parsing produces a TSRX semantic graph. It
+The first framework-owned pass after parsing produces a TSUI semantic graph. It
 is not the lowered TSX output and it is not borrowed from another framework's
 AST model. The artifact combines:
 
-- TSRX structural nodes and relations: statement containers, nested `@{...}`
+- TSUI structural nodes and relations: statement containers, nested `@{...}`
   scopes, `@if`, `@for`, `@switch`, `@try`, `@empty`, branch/fallback
   relations, source spans, and hierarchy
-- normal JavaScript/TypeScript semantic analysis inside those TSRX scopes:
+- normal JavaScript/TypeScript semantic analysis inside those TSUI scopes:
   lexical bindings, imports, declarations, aliases, destructuring paths,
   reads, writes, calls, literals, object/array expressions, and event
   attributes
@@ -195,7 +195,7 @@ AST model. The artifact combines:
 
 The compiler must prefer this semantic artifact over ad hoc source-string
 inspection. For example, an authored event prop is an element attribute whose
-value is a normal function expression; a text binding is a TSRX expression child;
+value is a normal function expression; a text binding is a TSUI expression child;
 a `count++` is an `UpdateExpression`; `menu.open = false` is an
 `AssignmentExpression` with a member path; an object literal passed to
 `state()` is an object expression whose static keys and literal values are known
@@ -304,7 +304,7 @@ Diagnostic quality is a first-class deliverable, not polish.
   extraction, post-await diagnostics, boundary lowering, extraction, sync event
   policy extraction, capture diagnostics). Each pass has fixtures for
   input artifacts → output artifacts/diagnostics; full compiler snapshots still
-  cover input `.tsrx` → emitted JS, compact symbol resolver table, and any
+  cover input `.tsui` → emitted JS, compact symbol resolver table, and any
   optional manifest metadata.
   The accepted state-lvalue surface is defined by these fixtures: each new
   assignment/update/destructuring/collection-method form must prove its semantic

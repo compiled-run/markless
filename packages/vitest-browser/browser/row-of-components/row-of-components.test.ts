@@ -1,8 +1,8 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import IndexPage from './index-page.tsrx';
-import RefreshedRows from './refreshed-rows.tsrx';
-import TreePage from './tree-page.tsrx';
+import IndexPage from './index-page.tsui';
+import RefreshedRows from './refreshed-rows.tsui';
+import TreePage from './tree-page.tsui';
 
 // A row holding two components from another file, with page state in one and between them, grows and updates in place.
 afterEach(cleanup);

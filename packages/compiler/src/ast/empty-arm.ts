@@ -1,4 +1,4 @@
-import type { JSXIfExpression } from '@tsrx/yuku';
+import type { JSXIfExpression } from '@markless/yuku';
 import type { Expression, Node, NodeType, Program } from 'yuku';
 import { is } from 'yuku/utils';
 import { fragmentAround } from './fragment.ts';

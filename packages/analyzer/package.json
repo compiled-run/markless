@@ -37,6 +37,7 @@
 		"prepublishOnly": "node ../../scripts/release/verify-publish-ready.mjs"
 	},
 	"dependencies": {
+		"@markless/compiler": "workspace:*",
 		"ufo": "catalog:"
 	},
 	"devDependencies": {

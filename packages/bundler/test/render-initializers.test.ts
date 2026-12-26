@@ -9,7 +9,7 @@ test.each([
 	'render data carries $name initializers while its click handler stays lazy',
 	async ({ name, prop, tag, factor }) => {
 		const result = await transformTsrxModule({
-			filename: `/workspace/${name}.tsrx`,
+			filename: `/workspace/${name}.tsui`,
 			environment: 'client',
 			source: `import { state, computed } from '@markless/core';
 export default function ${name}({ ${prop} }) @{
@@ -63,7 +63,7 @@ test.each(['Total', 'Meter'])(
 	'a packed loader imports the initializer render data imports statically, with no re-export module between (%s)',
 	async (name) => {
 		const result = await transformTsrxModule({
-			filename: `/workspace/${name}.tsrx`,
+			filename: `/workspace/${name}.tsui`,
 			environment: 'client',
 			experimentalNativePacking: true,
 			source: `import { state, computed } from '@markless/core';

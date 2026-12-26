@@ -10,7 +10,7 @@ import { buildFixture } from '../support/fixture-build.ts';
 const packagesRoot = resolve(import.meta.dirname, '../../..');
 
 const files: Record<string, string> = {
-	'document.tsrx': [
+	'document.tsui': [
 		"import type { Children } from '@markless/core';",
 		"import { Html } from '@markless/router';",
 		'export default function Document({',
@@ -23,14 +23,14 @@ const files: Record<string, string> = {
 		'\t</Html>',
 		'}',
 	].join('\n'),
-	'pages/index.tsrx': [
+	'pages/index.tsui': [
 		"import { state } from '@markless/core';",
 		'export default function Home() @{',
 		'\tlet count = state(0);',
 		'\t<main><button type="button" data-bump onClick={() => count++}>{count}</button></main>',
 		'}',
 	].join('\n'),
-	'bare/document.tsrx': [
+	'bare/document.tsui': [
 		"import type { Children } from '@markless/core';",
 		"import { Html } from '@markless/router';",
 		'export default function Document({ children }: { readonly children?: Children }) @{',
@@ -48,8 +48,8 @@ async function serve(documentSource: string): Promise<string> {
 	for (const name of ['core', 'router'])
 		await symlink(join(packagesRoot, name), join(root, 'node_modules/@markless', name), 'dir');
 	for (const [file, source] of Object.entries({
-		'document.tsrx': documentSource,
-		'pages/index.tsrx': files['pages/index.tsrx']!,
+		'document.tsui': documentSource,
+		'pages/index.tsui': files['pages/index.tsui']!,
 	})) {
 		await mkdir(dirname(join(root, file)), { recursive: true });
 		await writeFile(join(root, file), source);
@@ -68,8 +68,8 @@ let origin = '';
 let bareOrigin = '';
 
 beforeAll(async () => {
-	origin = await serve(files['document.tsrx']!);
-	bareOrigin = await serve(files['bare/document.tsrx']!);
+	origin = await serve(files['document.tsui']!);
+	bareOrigin = await serve(files['bare/document.tsui']!);
 }, 240_000);
 
 afterAll(async () => {
@@ -79,7 +79,7 @@ afterAll(async () => {
 	}
 });
 
-test('attributes written on <Html> in document.tsrx reach the served <html> tag', async () => {
+test('attributes written on <Html> in document.tsui reach the served <html> tag', async () => {
 	const html = await (await fetch(origin)).text();
 	expect(html).toMatch(/^<!doctype html><html [^>]*>/);
 	const openTag = /<html[^>]*>/.exec(html)?.[0] ?? '';

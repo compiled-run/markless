@@ -1,7 +1,7 @@
 import { render } from '@markless/vitest-browser';
 import { page } from 'vite-plus/test/browser';
 import { expect, test } from 'vitest';
-import DisabledWithOnChange from './scenarios/disabled-with-onchange.tsrx';
+import DisabledWithOnChange from './scenarios/disabled-with-onchange.tsui';
 
 function at<T extends Element = HTMLElement>(testid: string): T {
 	const found = page.getByTestId(testid).element();

@@ -6,8 +6,8 @@ import {
 	createCallbackProbe,
 	instrumentCallbackProvenance,
 } from './rendered-callback-provenance.mjs';
-import { decodePayloadScripts } from '../../../packages/serializer/src/protocol-client-storage.ts';
-import { protocolStateVersion } from '../../../packages/serializer/src/protocol-constants.ts';
+import { decodePayloadScripts } from '../../../packages/serializer/src/protocol/client-storage.ts';
+import { protocolStateVersion } from '../../../packages/serializer/src/protocol/constants.ts';
 import { planMdxResumeGroups } from './mdx-resume-groups.ts';
 import { marklessInvokeCallbackSlot } from '../../../packages/web/src/fns/callback-slot.ts';
 

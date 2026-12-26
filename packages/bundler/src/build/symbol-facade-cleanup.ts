@@ -1,3 +1,4 @@
+import { MARKLESS_SOURCE_ID } from '@markless/compiler/source-files';
 import { dirname, join, normalize, relative } from 'pathe';
 import { MARKLESS_VIRTUAL_PREFIX } from '../source-module.ts';
 
@@ -35,7 +36,6 @@ type DirectSymbolLoaderBranch = {
 	readonly exportName: string;
 };
 
-const TSRX_SOURCE_FILE = /\.tsrx(?:[?#].*)?$/;
 const SYMBOL_INIT_EXPORT_PREFIX = 'init__virtual_markless_symbol';
 const STRING_LITERAL_SOURCE =
 	String.raw`(?:"[^"\\]*(?:\\.[^"\\]*)*"|'[^'\\]*(?:\\.[^'\\]*)*'|` +
@@ -577,7 +577,7 @@ function relativeChunkSpecifier(importerFileName: string, targetFileName: string
 function isGeneratedAsyncChunk(chunk: GeneratedChunk): boolean {
 	return chunk.moduleIds.some((id) => {
 		const normalized = normalizeVirtualId(id);
-		return normalized.startsWith(MARKLESS_VIRTUAL_PREFIX) || TSRX_SOURCE_FILE.test(id);
+		return normalized.startsWith(MARKLESS_VIRTUAL_PREFIX) || MARKLESS_SOURCE_ID.test(id);
 	});
 }
 

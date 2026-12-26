@@ -4,7 +4,7 @@ import { adviceOf, clampC, describeChain, dial, fahrenheitOf, mercuryTop, START,
 import { drawing } from './thermometer.ts';
 
 const thermometerArt = drawing();
-const piece = readFileSync(new URL('./thermometer-anatomy.tsrx', import.meta.url), 'utf8');
+const piece = readFileSync(new URL('./thermometer-anatomy.tsui', import.meta.url), 'utf8');
 
 describe('a thermometer, its °F tag and an advice sign', () => {
 	it('works °F out from °C and the advice out from °F', () => {

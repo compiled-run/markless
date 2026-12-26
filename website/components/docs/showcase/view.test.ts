@@ -5,7 +5,7 @@ import { pileCounts, pileHeight, PILES } from './sketch.ts';
 import { appView, cards, progressLine } from './view.ts';
 import type { ShowcaseApp } from './types.ts';
 
-const grid = readFileSync(new URL('./showcase-grid.tsrx', import.meta.url), 'utf8');
+const grid = readFileSync(new URL('./showcase-grid.tsui', import.meta.url), 'utf8');
 const sample = showcaseApps[0]!;
 const counted = (ported: number, total: number): ShowcaseApp => ({ ...sample, coverage: { ...sample.coverage!, ported, total } });
 

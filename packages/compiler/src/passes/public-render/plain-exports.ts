@@ -9,7 +9,7 @@ import {
 	moduleScopeDeclarations,
 } from './shared.ts';
 
-// A `.tsrx` file's exported functions, constants and classes, with the module-scope code they reach, from the analyzer's exports and references.
+// A `.tsui` file's exported functions, constants and classes, with the module-scope code they reach, from the analyzer's exports and references.
 export function collectPlainExports(
 	input: PublicRenderModuleInput,
 ): PlainExportsArtifact | undefined {

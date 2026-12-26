@@ -27,7 +27,7 @@ export default function Library() @{
 
 // Inner rows of every outer row share one parent, so the item is named by its rows' keys rather than found by position.
 test('a component in nested keyed rows reads each row item by its keys', async () => {
-	const result = await compileTsrxModule({ filename: 'src/Library.tsrx', source: NESTED, symbols: [] });
+	const result = await compileTsrxModule({ filename: 'src/Library.tsui', source: NESTED, symbols: [] });
 	const [outer, inner] = result.semanticGraph.keyedRepeats;
 	const routes = (result.captureAnalysis.boundResolverRows ?? []).flatMap((row) =>
 		row.captureSlots.map((slot) => slot.route),
@@ -82,7 +82,7 @@ export default function Page() @{
 
 // A keyed handler row names its callback's own keyed row, and how many of its pieces that row is placed by.
 test('a callback two components deep in a keyed row is invoked through its own keyed row', async () => {
-	const result = await compileTsrxModule({ filename: 'src/Page.tsrx', source: ROWED_CHAIN, symbols: [] });
+	const result = await compileTsrxModule({ filename: 'src/Page.tsui', source: ROWED_CHAIN, symbols: [] });
 	const rows = result.captureAnalysis.boundResolverRows ?? [];
 	const rowIds = new Set(rows.map((row) => row.id));
 	const routes = rows.flatMap((row) =>
