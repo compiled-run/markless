@@ -49,7 +49,7 @@ import {
 	type UpdateOperator,
 	type VariableDeclaration,
 	type VariableDeclarationKind,
-} from 'yuku';
+} from '@markless/yuku/yuku';
 import type { CompoundAssignmentOperator } from '../artifacts.ts';
 import type { CompilerDiagnostic } from '../diagnostics.ts';
 import { parseModule, type MarklessCompileError } from '../js-ast.ts';

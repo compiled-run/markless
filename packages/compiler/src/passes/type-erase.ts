@@ -11,8 +11,8 @@ import {
 	type Node,
 	type PropertyDefinition,
 	type WalkContext,
-} from 'yuku';
-import { is } from 'yuku/utils';
+} from '@markless/yuku/yuku';
+import { is } from '@markless/yuku/yuku/utils';
 
 export type TypeEraseDiagnostic = {
 	readonly message: string;

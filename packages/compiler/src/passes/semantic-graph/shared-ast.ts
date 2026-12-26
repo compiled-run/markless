@@ -1,5 +1,5 @@
-import type { Expression, Node } from 'yuku';
-import { is } from 'yuku/utils';
+import type { Expression, Node } from '@markless/yuku/yuku';
+import { is } from '@markless/yuku/yuku/utils';
 import {
 	analyzeModule,
 	parseModule,

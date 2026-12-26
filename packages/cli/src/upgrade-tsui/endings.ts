@@ -17,7 +17,7 @@ export function applyEdits(source: string, edits: readonly Edit[]): string {
 
 /** The new packages, each at the version its first release carries. */
 const PACKAGES: Readonly<Record<string, { readonly name: string; readonly version: string }>> = {
-	'@tsrx/yuku': { name: '@markless/yuku', version: '0.10.0' },
+	'@tsrx/yuku': { name: '@markless/yuku', version: '0.11.0' },
 	'@tsrx/oxc': { name: '@markless/oxc', version: '0.27.0' },
 };
 export const REMOVED_PACKAGE = '@tsrx/content-mapper';

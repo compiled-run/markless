@@ -11,7 +11,7 @@ import type {
 	Node,
 	Program,
 	ProgramStatement,
-} from 'yuku';
+} from '@markless/yuku/yuku';
 import type { JSXCodeBlock, JSXStyleElement } from '@markless/yuku';
 import {
 	getIdentifierName,
