@@ -12,6 +12,8 @@ type Settling = Parameters<typeof settleAsyncBoundaryRange>[0] & {
 };
 type Rendered = Omit<ArmCommitUpdate, 'arm' | 'after'> & { readonly moduleRootPath?: string };
 type Writable<T> = { -readonly [K in keyof T]: T[K] };
+// Resume types only the part of a comment it reads; on a page it is the browser's own.
+type PageComment = ResumeDomComment & Node;
 
 const WAITING = 'async-boundary-waits';
 const watched = new WeakSet<object>();
@@ -39,7 +41,7 @@ function watchSettles(input: Settling): void {
 					readonly asyncBoundary?: ResumeAsyncBoundaryRecord;
 					readonly status?: unknown;
 				};
-				if (asyncBoundary && update) await waitInside(input, asyncBoundary, status, update as unknown as Rendered);
+				if (asyncBoundary && update) await waitInside(input, asyncBoundary, status, update as Rendered);
 				return update;
 			};
 		},
@@ -89,7 +91,7 @@ async function waitInside(
 				if (waits.get(boundary) !== release || waiting()) return;
 				release();
 				// A removed range has one of its own nodes at the top, not a document or a fragment.
-				if (![9, 11].includes((boundary.startAnchor as unknown as Node).getRootNode().nodeType)) return;
+				if (![9, 11].includes((boundary.startAnchor as PageComment).getRootNode().nodeType)) return;
 				return async () => void (await settleAsyncBoundaryRange(input, boundary, { status: 'fulfilled' }));
 			},
 		}),
@@ -116,9 +118,9 @@ async function commentsDrawn(
 	{ nodes, html }: Rendered,
 ): Promise<ReadonlyArray<Node>> {
 	const { pageCommentCensus } = await import('../resume-anchor-census.ts');
-	const { parentNode } = boundary.startAnchor as unknown as Node;
+	const { parentNode } = boundary.startAnchor as PageComment;
 	const childNodes = nodes ?? input.renderBranchHtml?.(html ?? '', parentNode as never) ?? [];
-	return pageCommentCensus({ childNodes } as never) as unknown as Node[];
+	return pageCommentCensus({ childNodes } as never) as PageComment[];
 }
 
 // The components the arm created get their state from a commit without content, off screen; the real one finds it there.
@@ -129,8 +131,9 @@ async function defineState(
 ): Promise<void> {
 	if (!update.cells?.length && !update.computed?.length && !update.sharedSeeds?.length) return;
 	const place = document.createDocumentFragment();
-	const comment = () => place.appendChild(document.createComment('')) as unknown as ResumeDomComment;
-	const range = { id: `${id}:waits`, startAnchor: comment(), endAnchor: comment() } as unknown as ResumeAsyncBoundaryRecord;
+	const comment = (): ResumeDomComment =>
+		place.appendChild(document.createComment('')) as Comment & ResumeDomComment;
+	const range = { id: `${id}:waits`, startAnchor: comment(), endAnchor: comment() } as ResumeAsyncBoundaryRecord;
 	await (await input.prepareArmCommit?.(range, { ...update, nodes: [], armRecords: noRecords() }))?.();
 }
 
