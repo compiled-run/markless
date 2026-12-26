@@ -267,7 +267,7 @@ try {
 			const app = join(appParent, 'app');
 			if (
 				created.status !== 0 ||
-				!existsSync(join(app, '.zed/settings.json')) ||
+				!existsSync(join(app, 'package.json')) ||
 				existsSync(join(app, '.vscode'))
 			) {
 				failures.push(

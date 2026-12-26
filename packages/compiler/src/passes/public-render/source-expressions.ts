@@ -1,4 +1,4 @@
-import { isIdentifierName } from 'yuku/utils';
+import { isIdentifierName } from '@markless/yuku/yuku/utils';
 
 export function itemPathReadSource(base: string, path: readonly string[]): string {
 	const key = path[0];

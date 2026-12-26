@@ -1,7 +1,7 @@
 import { markUnshownBrowserWrites } from './browser-object-writes.ts';
 import { collectStorageLookups } from './storage-lookup.ts';
 import { parseModule } from '../../js-ast.ts';
-import type { FunctionDeclaration, Node, Program, ProgramStatement } from 'yuku';
+import type { FunctionDeclaration, Node, Program, ProgramStatement } from '@markless/yuku/yuku';
 import type { JSXCodeBlock } from '@markless/yuku';
 import { childNodes, getIdentifierName, isFunctionNode } from '../../ast/nodes.ts';
 import { componentExportNames, moduleExportName, renamedComponent } from '../../ast/component-exports.ts';
