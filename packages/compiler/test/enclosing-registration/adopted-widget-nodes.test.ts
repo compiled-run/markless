@@ -21,7 +21,7 @@ async function compile(filename: string, source: string) {
 
 test('a module’s own widget family is not adopted', async () => {
 	const result = await compile(
-		'src/bar.tsrx',
+		'src/bar.tsui',
 		`import { element, shared, state } from '@markless/core';
 export const barState = shared(() => { const bar = state({ label: '' }); const itemEls = element(); return { ...bar, itemEls }; }, { scope: 'subtree' });
 export function Bar({ children }) @{ const bar = barState(); <div role="toolbar" data-label={bar.label}>{children}</div> }`,
@@ -37,7 +37,7 @@ test('a single-component module that adopts nothing still emits no node partitio
 	// The partition is what excludes an adopted family's nodes, and it costs
 	// bytes: a module with nothing to exclude must keep emitting none.
 	const result = await compile(
-		'src/counter.tsrx',
+		'src/counter.tsui',
 		`import { state } from '@markless/core';
 export function Counter() @{ let count = state(0); <button onClick={() => count++}>{count}</button> }`,
 	);

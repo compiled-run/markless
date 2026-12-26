@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { render, renderSSR } from '../../src/index.ts';
-import Page from './page.tsrx';
+import Page from './page.tsui';
 import { quietWatches, watchRegion, type RegionWatch } from './mutations.ts';
 
 // A polite live region announces on a DOM record, not on a difference, so a

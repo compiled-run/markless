@@ -1,11 +1,11 @@
 import { render } from '@markless/vitest-browser';
 import { afterEach, expect, test } from 'vitest';
 import { virtualDriver } from '../../test-support/virtual-driver.ts';
-import Basic from './scenarios/basic.tsrx';
-import Collapsible from './scenarios/collapsible.tsrx';
-import Disabled from './scenarios/disabled.tsrx';
-import Nested from './scenarios/nested.tsrx';
-import Vertical from './scenarios/vertical.tsrx';
+import Basic from './scenarios/basic.tsui';
+import Collapsible from './scenarios/collapsible.tsui';
+import Disabled from './scenarios/disabled.tsui';
+import Nested from './scenarios/nested.tsui';
+import Vertical from './scenarios/vertical.tsui';
 
 // Rows assert the facts an announcement must convey - name, value, bounds - never a reader product's wording.
 const sr = virtualDriver;

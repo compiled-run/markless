@@ -1,5 +1,5 @@
-import type { MemberExpression, Node } from 'yuku';
-import { is } from 'yuku/utils';
+import type { MemberExpression, Node } from '@markless/yuku/yuku';
+import { is } from '@markless/yuku/yuku/utils';
 import { walkNode } from '../../ast/nodes.ts';
 
 /** `import.meta.env` as the web's production client build (Vite) defines it. */

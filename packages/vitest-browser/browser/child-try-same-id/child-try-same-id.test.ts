@@ -1,13 +1,13 @@
 import { afterEach, expect, test } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { cleanup, render, renderServerHTML, renderSSR, renderStream } from '../../src/index.ts';
-import Outer from './outer.tsrx';
-import Page from './page.tsrx';
-import Pair from './pair.tsrx';
-import HelperOwned from './helper-owned.tsrx';
-import Rows from './rows.tsrx';
-import Streamed from './streamed.tsrx';
-import Top from './top.tsrx';
+import Outer from './outer.tsui';
+import Page from './page.tsui';
+import Pair from './pair.tsui';
+import HelperOwned from './helper-owned.tsui';
+import Rows from './rows.tsui';
+import Streamed from './streamed.tsui';
+import Top from './top.tsui';
 import { releaseAnswers, resetAnswers } from './answers.ts';
 
 // A child's @try arm holds another child with its own @try and @if before the outer @if; both @ifs have the same local id.

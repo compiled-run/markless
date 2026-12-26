@@ -1,14 +1,14 @@
 import { cleanup, render, renderSSR } from '@markless/vitest-browser';
 import { afterEach, expect, test } from 'vitest';
-import LooseKnobPage from './loose-knob-page.tsrx';
-import MixedPage from './mixed-page.tsrx';
-import OneBarPage from './one-bar-page.tsrx';
-import OtherModulePage from './other-module-page.tsrx';
-import OtherModuleTwoBarsPage from './other-module-two-bars-page.tsrx';
-import SameModulePage from './same-module-page.tsrx';
-import SameModuleTwoBarsPage from './same-module-two-bars-page.tsrx';
-import SolePartTwoBarsPage from './sole-part-two-bars-page.tsrx';
-import TwoBarsPage from './two-bars-page.tsrx';
+import LooseKnobPage from './loose-knob-page.tsui';
+import MixedPage from './mixed-page.tsui';
+import OneBarPage from './one-bar-page.tsui';
+import OtherModulePage from './other-module-page.tsui';
+import OtherModuleTwoBarsPage from './other-module-two-bars-page.tsui';
+import SameModulePage from './same-module-page.tsui';
+import SameModuleTwoBarsPage from './same-module-two-bars-page.tsui';
+import SolePartTwoBarsPage from './sole-part-two-bars-page.tsui';
+import TwoBarsPage from './two-bars-page.tsui';
 
 // A part of family A that ROOTS a widget of its own, reading family B's
 // ENCLOSING instance to register its focusable element in B's roster. Both the

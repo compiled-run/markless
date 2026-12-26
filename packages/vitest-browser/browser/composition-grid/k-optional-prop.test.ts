@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import OptionalPropPage from './k-optional-prop-page.tsrx';
+import OptionalPropPage from './k-optional-prop-page.tsui';
 
 // A child from another file whose handler reads an optional object prop behind a guard and after an early return, rendered with and without it.
 afterEach(cleanup);

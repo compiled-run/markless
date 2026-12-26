@@ -4,7 +4,7 @@ export {
 	TooltipTrigger as trigger,
 	tooltipState,
 	tooltipState as state,
-} from './tooltip.tsrx';
+} from './tooltip.tsui';
 export type {
 	TooltipContentProps,
 	TooltipRootProps,

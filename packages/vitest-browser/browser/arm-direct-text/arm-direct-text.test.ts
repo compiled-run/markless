@@ -1,8 +1,8 @@
 import { afterEach, expect, test } from 'vitest';
 import { userEvent } from 'vite-plus/test/browser';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import Page from './arm-direct-text.tsrx';
-import Beside from './beside.tsrx';
+import Page from './arm-direct-text.tsui';
+import Beside from './beside.tsui';
 
 // Text written straight into an @if arm follows its value while the condition holds; the arm's controls stay as the person left them.
 afterEach(() => cleanup());

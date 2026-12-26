@@ -4,7 +4,7 @@ import { CARDS, describeFilter, placeOf, shownOf } from './drawer-model.ts';
 import { drawing } from './drawer.ts';
 
 const drawerArt = drawing();
-const piece = readFileSync(new URL('./drawer-anatomy.tsrx', import.meta.url), 'utf8');
+const piece = readFileSync(new URL('./drawer-anatomy.tsui', import.meta.url), 'utf8');
 
 describe('a card drawer filtered by its label', () => {
 	it('keeps matching cards in their order and sinks the rest', () => {

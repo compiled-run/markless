@@ -402,14 +402,14 @@ lifts from what this family adds.
   the container writes them. Cold — before any handler has run — the container
   itself carries the page's single tab stop and hands focus on at `focusin`.
 - **The composition rule for interactive children**, and this is the important
-  one. `toolbar.tsrx` reads `document.activeElement` after a key: if the child
+  one. `toolbar.tsui` reads `document.activeElement` after a key: if the child
   control already moved focus for itself, the container only records where the
   stop now sits. It asks nothing of the control — no shared flag, no stopped
   propagation. This is how a row's interactive children get walked **without**
   React Aria's `getFocusableTreeWalker`, which is a selector-based DOM walk and
   is banned in family source outright. Recorded here because it is the single
   place where React Aria's implementation cannot be copied.
-- **Typeahead.** `tree.tsrx` keeps the buffer on the root element as
+- **Typeahead.** `tree.tsui` keeps the buffer on the root element as
   `ui-typeahead` / `ui-typeahead-at` attributes aged by a clock read, so no timer
   is outstanding across resume; `menu/menu-walk.ts` owns `TYPEAHEAD_WINDOW = 750`,
   `itemWords` and `matchingItem`. A table's typeahead matches row text, which is

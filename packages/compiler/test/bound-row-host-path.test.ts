@@ -31,7 +31,7 @@ export default function Deck() @{
 `;
 
 async function compile(inner: string) {
-	return compileTsrxModule({ filename: 'src/deck.tsrx', source: source(inner), symbols: [] });
+	return compileTsrxModule({ filename: 'src/deck.tsui', source: source(inner), symbols: [] });
 }
 
 test('a bound row of a component that binds a handle carries its host path', async () => {

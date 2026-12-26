@@ -118,13 +118,13 @@ that accident and exposed the defect below.
 `checkbox.toggle()` calls `checkbox.onChange?.(next)`, which the consumer edge
 answers with `checklist.setAll` — and on a gesture no checklist symbol runs at
 all. The browser's own dispatch trace for `Space on the focused select-all` is
-character-identical before and after T074: `symbol:0 (checkbox.tsrx)` and its dom
-updates wake, and nothing from checklist.tsrx ever does. Every remaining pinned
+character-identical before and after T074: `symbol:0 (checkbox.tsui)` and its dom
+updates wake, and nothing from checklist.tsui ever does. Every remaining pinned
 row of this suite is pinned on it. It is not a seeding or an identity problem —
 both sides now agree on which node each part reads — so it belongs to the
 widget-callback route, not to this family.
 
-The looped rows carry a second measured detail: inside `items-from-data.tsrx` the
+The looped rows carry a second measured detail: inside `items-from-data.tsui` the
 three row triggers still mint ONE element id.
 
 ## What T075 changed
@@ -163,12 +163,12 @@ tree: the emit snapshot passes unchanged and the wall measures exactly 65,162.
 **A widget callback slot's dispatch still never leaves the widget**, and the
 reason is structural rather than a missing case. The minimal shape is witnessed
 at `packages/vitest-browser/browser/widget-callback-escape.test.ts` (pinned) with
-`fixtures/wcb.tsrx`, `wcb-group.tsrx`, `wcb-page.tsrx`, and measured at the
+`fixtures/wcb.tsui`, `wcb-group.tsui`, `wcb-page.tsui`, and measured at the
 artifact boundary in `packages/compiler/test/widget-callback-composed-root.test.ts`.
 
 What happens today: `resolveWidgetCallbackRoute` resolves a claim against
 `enclosingWidgetRootEdge` — the innermost edge into the SAME family module that
-textually encloses the part's own edge. In `checklist.tsrx`, `ChecklistSelectAll`
+textually encloses the part's own edge. In `checklist.tsui`, `ChecklistSelectAll`
 composes `<CheckboxTrigger>` and no `<CheckboxRoot>` encloses it: the enclosing
 root was placed by a SIBLING part (`ChecklistRoot`), and only the consumer's
 nesting says which sibling. The route therefore folds to
@@ -177,7 +177,7 @@ nesting says which sibling. The route therefore folds to
 A second resolution target inside the composing module is not enough, and this is
 the conflict:
 
-1. `checklist.tsrx` has TWO composed roots of the same family — `ChecklistRoot`'s
+1. `checklist.tsui` has TWO composed roots of the same family — `ChecklistRoot`'s
    `<CheckboxRoot onChange={setAll}>` and `ChecklistItem`'s
    `<CheckboxRoot onChange={setItem}>`. Which one encloses `ChecklistSelectAll`
    versus `ChecklistItemTrigger` is a fact about the CONSUMER's markup. The
@@ -231,7 +231,7 @@ worth writing down.** The widget's root instance path minus its last instance
 segment IS the composing instance's path, so `rootPath` plus the composing
 module's local callback symbol id would reach the handler with no registry, no
 payload field, and no bytes in `composition.ts`. It fails on the same conflict
-that killed bind-time resolution: `checklist.tsrx` has two `<CheckboxRoot
+that killed bind-time resolution: `checklist.tsui` has two `<CheckboxRoot
 onChange=...>` edges with two different local symbol ids, and the stripped path
 does not say which edge composed this root. Compose-time registration is the only
 shape that answers that, which is what the ruling says.
@@ -253,7 +253,7 @@ capture context the emitted symbol-resolver builds
 (`packages/compiler/src/passes/symbol-resolver-module.ts`,
 `createCaptureContext`), and everything that context knows about instances is
 `bound.instancePath` — the part's edge path inside its OWN module. On
-`wcb-page.tsrx` the second group's trigger dispatched with
+`wcb-page.tsui` the second group's trigger dispatched with
 `bound.instancePath = "c1:"` while the widget it belongs to is rooted at
 `c5:c0:`, because the bundler's per-edge symbol route already consumed the outer
 path: `emitLazySymbolRouteFunction` (`packages/bundler/src/source-module.ts`)
@@ -279,7 +279,7 @@ arithmetic is added.
 answering symbol id is already handed to the widget root as a prop:
 `__marklessSsrCallbacks[propName]` on its own props object, on both the
 prerender-evaluator path and the emitted SSR path. The declaration therefore
-belongs to the FAMILY module (`wcb.tsrx`, `checkbox.tsrx`) — the module that
+belongs to the FAMILY module (`wcb.tsui`, `checkbox.tsui`) — the module that
 declares the slot — as one more `shared-seed`-shaped value for the node, planned
 from `semanticGraph.sharedCallbackBindings` (which already says: definition D,
 slot S, root component C, prop P). A module with no callback slot emits none, so
@@ -303,7 +303,7 @@ children in a SECOND pure composer before the family root asks the first link's
 module for a symbol only the second one owns (`Unknown async symbol c0:symbol:7`).
 One link deep the double-count is invisible. Witness:
 `packages/vitest-browser/browser/projection-chain-depth.test.ts` (pinned), with
-`fixtures/pwr-deep-group.tsrx` and `pwr-deep-page.tsrx`. The fix is prefix
+`fixtures/pwr-deep-group.tsui` and `pwr-deep-page.tsui`. The fix is prefix
 arithmetic in `packages/web/src/fns/shared-seed.ts`, not a change to the declared
 chain.
 
@@ -315,9 +315,9 @@ callback-slot graph node and its minimal witness
 five rows of this family that were green before it went red. Measured on the
 running page rather than reasoned about: clicking the select-all produced NO
 writes at all. Its own `checkbox.checked` never moved, `checklist.setAll` never
-ran, and on `with-onchange.tsrx` the consumer handler's call counter stayed at
+ran, and on `with-onchange.tsui` the consumer handler's call counter stayed at
 `0`. The dispatch trace named the difference exactly — before T075d the click
-woke `symbol:0 (checkbox.tsrx)` plus six of its dom-update symbols through
+woke `symbol:0 (checkbox.tsui)` plus six of its dom-update symbols through
 `c0:p2:bound:symbol:0:component-edge:4`; after it, no checkbox symbol woke at
 all and the bound symbol had lost its instance prefix.
 
@@ -455,7 +455,7 @@ toggle still writes the same cell: last write wins.
 
 Witness: `packages/vitest-browser/browser/widget-seed-follows-props.test.ts`
 (CSR and SSR resume, both channels, two sibling groups) with
-`fixtures/wsf-group.tsrx` and `wsf-page.tsrx`; the artifact fact is pinned at
+`fixtures/wsf-group.tsui` and `wsf-page.tsui`; the artifact fact is pinned at
 `packages/compiler/test/shared-seed-follows-props.test.ts`.
 
 **What flipped, and what did not.** Seven rows of this suite flipped on CSR. Two
@@ -573,7 +573,7 @@ of the page's `locked`. Seeds now take that remap only from a composer
 
 7. **A construct cannot open directly inside a component tag's children.** `@for`
    written as a direct child of `<checklist.root>` is a parse error; it has to be
-   nested inside an element first. `items-from-data.tsrx` wraps its loop in a
+   nested inside an element first. `items-from-data.tsui` wraps its loop in a
    `<div>` for that reason.
 
 8. **The group has no accessible name of its own.** `role="group"` on the root and
@@ -588,12 +588,12 @@ of the page's `locked`. Seeds now take that remap only from a composer
 Hovercard's note records that a callback a component stores on its shared instance
 is invisible to that same component's handler modules. **Checklist does not repeat
 that.** The route measured is the select-all's: the composed checkbox calls the
-root's `onChange` prop, the arrow at `checklist.tsrx:85` calls `checklist.setAll`,
-and `setAll` at `checklist.tsrx:56` reads the slot the root stored at
-`checklist.tsrx:74`.
+root's `onChange` prop, the arrow at `checklist.tsui:85` calls `checklist.setAll`,
+and `setAll` at `checklist.tsui:56` reads the slot the root stored at
+`checklist.tsui:74`.
 
 That arrow **does** compile into a handler module of its own — a `callback-prop`
-module, `checklist.tsrx:symbol:0`, exported as `symbol_0_11rwg7y`. Read from the
+module, `checklist.tsui:symbol:0`, exported as `symbol_0_11rwg7y`. Read from the
 dev server during a browser run (fetched by URL out of the page's resource timing
 entries, so the bytes are the ones that actually executed), it holds `setAll`'s
 body copied in and, at the end of it:
@@ -608,7 +608,7 @@ select-all reaches the consumer's callback exactly once, in both CSR and SSR. Tw
 rows are green on that.
 
 **What is wrong is the argument.** The consumer's own callback, in
-`with-onchange.tsrx`, compiles to `const next = context.event` — the older binding
+`with-onchange.tsui`, compiles to `const next = context.event` — the older binding
 — while the module above invokes the slot with `[next]`, the new ticked set. The
 same checklist module binds its own parameter the new way, `context.args?.[0]`,
 and carries a comment recording the legacy spelling it replaced. So the two sides
@@ -621,12 +621,12 @@ here.** A callback prop is lowered to `context.args?.[i]` only when the module
 being emitted can see that some other symbol binds it as a callback route
 (`packages/compiler/src/passes/symbol-modules.ts:143` builds that set;
 `:5242` and `:5264` are the two places it decides between the argument vector and
-`context.event`). Inside `checklist.tsrx` that reading works: the composed
+`context.event`). Inside `checklist.tsui` that reading works: the composed
 `CheckboxRoot` comes from another module, so its claim resolves here to a
 `callback-route` naming the arrow, and the arrow binds `context.args?.[0]`. The
 consumer page gets no such reading. `ChecklistRoot` answers its own slot through
 the slot's graph node and therefore publishes no claim onward, so
-`with-onchange.tsrx` compiles with nothing that says its `onChange` answers a
+`with-onchange.tsui` compiles with nothing that says its `onChange` answers a
 slot — and the second reading, which matches a page's callback prop against the
 route's `rootComponentName`, cannot fire either: it names the INNER family's root
 (`CheckboxRoot`), never the one the page actually wrote.

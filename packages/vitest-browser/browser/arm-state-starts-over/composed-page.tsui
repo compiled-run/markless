@@ -1,0 +1,16 @@
+import ElseArm from './else-arm.tsui';
+import Fight from './fight.tsui';
+import IfArm from './if-arm.tsui';
+import SwitchArm from './switch-arm.tsui';
+import TryArm from './try-arm.tsui';
+
+export default function ComposedPage() @{
+	<main>
+		<h1>Arms</h1>
+		<div data-case="if"><IfArm /></div>
+		<div data-case="else"><ElseArm /></div>
+		<div data-case="switch"><SwitchArm /></div>
+		<div data-case="fight"><Fight /></div>
+		<div data-case="try"><TryArm /></div>
+	</main>
+}

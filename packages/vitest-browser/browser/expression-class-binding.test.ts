@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import ExpressionClassBinding from './fixtures/expression-class-binding.tsrx';
+import ExpressionClassBinding from './fixtures/expression-class-binding.tsui';
 
 afterEach(() => cleanup());
 

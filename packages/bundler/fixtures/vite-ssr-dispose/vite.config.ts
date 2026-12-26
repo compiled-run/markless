@@ -28,7 +28,7 @@ export default defineConfig(({ command }) => ({
 		ssr: {
 			build: {
 				rolldownOptions: {
-					input: fileURLToPath(new URL('./src/root.tsrx', import.meta.url)),
+					input: fileURLToPath(new URL('./src/root.tsui', import.meta.url)),
 				},
 			},
 		},

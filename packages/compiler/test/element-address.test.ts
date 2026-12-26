@@ -5,7 +5,7 @@ import { compileTsrxModule } from '../src/index.ts';
 const UNADDRESSABLE = 'MARKLESS_ELEMENT_UNADDRESSABLE';
 
 async function compile(source: string) {
-	return compileTsrxModule({ filename: 'src/Page.tsrx', source, symbols: [] });
+	return compileTsrxModule({ filename: 'src/Page.tsui', source, symbols: [] });
 }
 
 type Compiled = Awaited<ReturnType<typeof compile>>;
@@ -159,16 +159,16 @@ export default function Page() @{
 
 test('an imported component of one root element counts as one step', async () => {
 	const card = await compileTsrxModule({
-		filename: 'src/Card.tsrx',
+		filename: 'src/Card.tsui',
 		source: `export default function Card() @{
 	<figure><figcaption>caption</figcaption></figure>
 }`,
 		symbols: [],
 	});
 	const compiled = await compileTsrxModule({
-		filename: 'src/Page.tsrx',
+		filename: 'src/Page.tsui',
 		source: `import { state } from '@markless/core';
-import Card from './Card.tsrx';
+import Card from './Card.tsui';
 const SHOWN = true;
 export default function Page() @{
 	let tab = state('a');
@@ -183,7 +183,7 @@ export default function Page() @{
 	</main>
 }`,
 		symbols: [],
-		importedModuleInterfaces: { './Card.tsrx': card.moduleGraphInterface },
+		importedModuleInterfaces: { './Card.tsui': card.moduleGraphInterface },
 	});
 	expect(refusals(compiled)).toEqual([]);
 	expect(armEvents(compiled)).toEqual([['click', [0, 1, 0]]]);
@@ -191,16 +191,16 @@ export default function Page() @{
 
 test('an imported component whose root is a @for still refuses', async () => {
 	const list = await compileTsrxModule({
-		filename: 'src/List.tsrx',
+		filename: 'src/List.tsui',
 		source: `export default function List({ items }: { items: ReadonlyArray<{ id: number }> }) @{
 	@for (const item of items; key item.id) { <p>{item.id}</p> }
 }`,
 		symbols: [],
 	});
 	const compiled = await compileTsrxModule({
-		filename: 'src/Page.tsrx',
+		filename: 'src/Page.tsui',
 		source: `import { state } from '@markless/core';
-import List from './List.tsrx';
+import List from './List.tsui';
 const SHOWN = true;
 export default function Page() @{
 	let hits = state(0);
@@ -215,7 +215,7 @@ export default function Page() @{
 	</main>
 }`,
 		symbols: [],
-		importedModuleInterfaces: { './List.tsrx': list.moduleGraphInterface },
+		importedModuleInterfaces: { './List.tsui': list.moduleGraphInterface },
 	});
 	expect(refusals(compiled)).toHaveLength(1);
 });

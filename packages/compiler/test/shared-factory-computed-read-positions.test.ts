@@ -62,7 +62,7 @@ export function Box() @{
 `;
 
 test('the attribute read still resolves to the factory computed node', async () => {
-	const compiled = await compile('src/spike.tsrx', allPositions);
+	const compiled = await compile('src/spike.tsui', allPositions);
 	const template = compiled.renderData.chunks.find((chunk) => chunk.id === 'template:Box');
 	const slot = template?.slots.find(
 		(candidate) => candidate.kind === 'attribute' && candidate.name === 'aria-valuenow',
@@ -70,14 +70,14 @@ test('the attribute read still resolves to the factory computed node', async () 
 
 	expect(slot && 'residue' in slot ? slot.residue : null).toEqual({
 		kind: 'graph-read',
-		graphNodeId: 'shared:src/spike.tsrx#spike/computed:total',
+		graphNodeId: 'shared:src/spike.tsui#spike/computed:total',
 		path: [],
 	});
 	expect(errors(compiled)).toEqual([]);
 });
 
 test('the handler reads the factory computed node, not a factory local', async () => {
-	const compiled = await compile('src/spike.tsrx', allPositions);
+	const compiled = await compile('src/spike.tsui', allPositions);
 	const handler = compiled.symbolResolver.symbols.find(
 		(candidate) => candidate.kind === 'event-handler',
 	);
@@ -86,16 +86,16 @@ test('the handler reads the factory computed node, not a factory local', async (
 	);
 
 	expect(module?.source).toContain(
-		'context.graph.read("shared:src/spike.tsrx#spike/computed:total")',
+		'context.graph.read("shared:src/spike.tsui#spike/computed:total")',
 	);
 });
 
 test('SSR derives the factory computed above the body computed that reads it', async () => {
-	const compiled = await compile('src/spike.tsrx', allPositions);
+	const compiled = await compile('src/spike.tsui', allPositions);
 	const source = compiled.publicRenderModule.ssrModuleSource ?? '';
 	const render = source.slice(source.indexOf('const marklessSsrPayloadState ='));
 	const seed = render.indexOf('const marklessSharedSeed');
-	const derive = render.indexOf('"shared:src/spike.tsrx#spike/computed:total",(({read})');
+	const derive = render.indexOf('"shared:src/spike.tsui#spike/computed:total",(({read})');
 	const local = render.indexOf('const label = (() =>');
 
 	// Seed, then derive, then the local that reads the derived value.
@@ -105,25 +105,25 @@ test('SSR derives the factory computed above the body computed that reads it', a
 });
 
 test('a family with no body computed over the instance emits the derive unmoved', async () => {
-	const compiled = await compile('src/spike.tsrx', attributeOnly);
+	const compiled = await compile('src/spike.tsui', attributeOnly);
 	const source = compiled.publicRenderModule.ssrModuleSource ?? '';
 	const render = source.slice(source.indexOf('const marklessSsrPayloadState ='));
 
 	// Still after the render preamble, byte for byte what this family emitted
 	// before the hoist existed.
 	expect(render.indexOf("marklessSsrRenderStateValues.set('prop:props',props);")).toBeLessThan(
-		render.indexOf('"shared:src/spike.tsrx#spike/computed:total",(({read})'),
+		render.indexOf('"shared:src/spike.tsui#spike/computed:total",(({read})'),
 	);
 });
 
 test('the body computed reading the instance depends on the factory computed node', async () => {
-	const compiled = await compile('src/spike.tsrx', allPositions);
+	const compiled = await compile('src/spike.tsui', allPositions);
 	const binding = compiled.semanticGraph.graphBindings.find(
 		(candidate) => candidate.id === 'computed:label',
 	);
 
 	expect(binding?.dependencies).toEqual([
-		expect.objectContaining({ graphNodeId: 'shared:src/spike.tsrx#spike/computed:total' }),
+		expect.objectContaining({ graphNodeId: 'shared:src/spike.tsui#spike/computed:total' }),
 	]);
 	expect(errors(compiled)).toEqual([]);
 });
@@ -132,7 +132,7 @@ test('the body computed reading the instance depends on the factory computed nod
 // with the handler read inside a helper call rather than an arithmetic operand.
 test('an alternate-shaped family lowers the same way in every position', async () => {
 	const compiled = await compile(
-		'src/gate.tsrx',
+		'src/gate.tsui',
 		`
 import { shared, state, computed } from '@markless/core';
 

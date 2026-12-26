@@ -3,7 +3,7 @@ import { compileNativeComponent, createNativeRuntime } from '../src/index.ts';
 
 const chosen = async (markup: string) => {
 	const build = await compileNativeComponent({
-		filename: 'src/Order.tsrx',
+		filename: 'src/Order.tsui',
 		source: `import { state } from '@markless/core';
 export default function Order() @{
 	const crusts = state(['thick', 'thin', 'stuffed']);

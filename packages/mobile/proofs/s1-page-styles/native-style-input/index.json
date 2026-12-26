@@ -8,7 +8,7 @@
 			"element": "main",
 			"parent": null,
 			"attributes": {
-				"class": "home mk-bmazdu"
+				"class": "home mk-mwyur6"
 			}
 		},
 		{
@@ -17,7 +17,7 @@
 			"element": "h1",
 			"parent": "h0",
 			"attributes": {
-				"class": "heading mk-bmazdu"
+				"class": "heading mk-mwyur6"
 			}
 		},
 		{
@@ -32,7 +32,7 @@
 			"element": "p",
 			"parent": "h0",
 			"attributes": {
-				"class": "lead mk-bmazdu"
+				"class": "lead mk-mwyur6"
 			}
 		},
 		{
@@ -47,7 +47,7 @@
 			"element": "a",
 			"parent": "h0",
 			"attributes": {
-				"class": "next mk-bmazdu",
+				"class": "next mk-mwyur6",
 				"href": "/care"
 			}
 		},
@@ -58,6 +58,6 @@
 			"text": "Open care guide"
 		}
 	],
-	"css": "body {\n\tmargin: 0;\n\tfont-family: sans-serif;\n}\n\n.home.mk-bmazdu {\n\t\t\t\tpadding: 24px;\n\t\t\t\tbackground: #f4f1ea;\n\t\t\t}\n\t\t\t.heading.mk-bmazdu {\n\t\t\t\tfont-size: 28px;\n\t\t\t\tfont-weight: 700;\n\t\t\t\tcolor: #1d1b16;\n\t\t\t}\n\t\t\t.lead.mk-bmazdu {\n\t\t\t\tfont-size: 17px;\n\t\t\t\tcolor: #4a4637;\n\t\t\t}\n\t\t\t.next.mk-bmazdu {\n\t\t\t\tdisplay: block;\n\t\t\t\tmargin-top: 16px;\n\t\t\t\tpadding: 12px 18px;\n\t\t\t\tborder: 2px solid #1d1b16;\n\t\t\t\tborder-radius: 12px;\n\t\t\t\tbackground: #ffd166;\n\t\t\t\tcolor: #1d1b16;\n\t\t\t\tfont-size: 18px;\n\t\t\t\ttext-decoration: none;\n\t\t\t}",
+	"css": "body {\n\tmargin: 0;\n\tfont-family: sans-serif;\n}\n\n.home.mk-mwyur6 {\n\t\t\t\tpadding: 24px;\n\t\t\t\tbackground: #f4f1ea;\n\t\t\t}\n\t\t\t.heading.mk-mwyur6 {\n\t\t\t\tfont-size: 28px;\n\t\t\t\tfont-weight: 700;\n\t\t\t\tcolor: #1d1b16;\n\t\t\t}\n\t\t\t.lead.mk-mwyur6 {\n\t\t\t\tfont-size: 17px;\n\t\t\t\tcolor: #4a4637;\n\t\t\t}\n\t\t\t.next.mk-mwyur6 {\n\t\t\t\tdisplay: block;\n\t\t\t\tmargin-top: 16px;\n\t\t\t\tpadding: 12px 18px;\n\t\t\t\tborder: 2px solid #1d1b16;\n\t\t\t\tborder-radius: 12px;\n\t\t\t\tbackground: #ffd166;\n\t\t\t\tcolor: #1d1b16;\n\t\t\t\tfont-size: 18px;\n\t\t\t\ttext-decoration: none;\n\t\t\t}",
 	"states": []
 }

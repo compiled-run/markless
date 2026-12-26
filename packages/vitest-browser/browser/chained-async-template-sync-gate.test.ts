@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import TemplateSyncGate from './fixtures/chained-async-template-sync-gate.tsrx';
+import TemplateSyncGate from './fixtures/chained-async-template-sync-gate.tsui';
 
 afterEach(() => cleanup());
 

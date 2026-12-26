@@ -1,8 +1,8 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
 import { failNext } from './gated.ts';
-import HelperCatch from './helper-catch.tsrx';
-import HelperCatchTwice from './helper-catch-twice.tsrx';
+import HelperCatch from './helper-catch.tsui';
+import HelperCatchTwice from './helper-catch-twice.tsui';
 
 // A same-file helper whose @catch reads the error settles by rendering its arm, with its ids qualified once.
 

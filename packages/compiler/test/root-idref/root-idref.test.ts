@@ -7,7 +7,7 @@ import { buildSemanticGraph } from '../../src/index.ts';
 // the rooting component is the first thing that can know the instance token.
 
 async function graphOf(name: string, source: string) {
-	return await buildSemanticGraph({ filename: `src/${name}.tsrx`, source });
+	return await buildSemanticGraph({ filename: `src/${name}.tsui`, source });
 }
 
 const codes = (graph: Awaited<ReturnType<typeof buildSemanticGraph>>) =>
@@ -43,10 +43,10 @@ test('a widget root names a part it seeds, and that part names the root back', a
 
 	expect(codes(graph)).toEqual([]);
 	expect(idSlots(graph)).toEqual([
-		['id', 'shared:src/RootIdref.tsrx#wid/element:rootEl'],
-		['aria-controls', 'shared:src/RootIdref.tsrx#wid/element:panelEl'],
-		['id', 'shared:src/RootIdref.tsrx#wid/element:panelEl'],
-		['aria-labelledby', 'shared:src/RootIdref.tsrx#wid/element:rootEl'],
+		['id', 'shared:src/RootIdref.tsui#wid/element:rootEl'],
+		['aria-controls', 'shared:src/RootIdref.tsui#wid/element:panelEl'],
+		['id', 'shared:src/RootIdref.tsui#wid/element:panelEl'],
+		['aria-labelledby', 'shared:src/RootIdref.tsui#wid/element:rootEl'],
 	]);
 	// Both directions are recorded relationships, not value bindings.
 	expect(

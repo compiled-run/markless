@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { drawing } from './coverage.ts';
 
 const sceneArt = drawing();
-const piece = readFileSync(new URL('./coverage-anatomy.tsrx', import.meta.url), 'utf8');
+const piece = readFileSync(new URL('./coverage-anatomy.tsui', import.meta.url), 'utf8');
 
 describe('the index figure', () => {
 	it('draws the same scene every time, with enough ink to read', () => {
@@ -31,7 +31,7 @@ describe('the index figure', () => {
 	});
 
 	it('is on the How it works index', () => {
-		expect(readFileSync(new URL('./race-anatomy.tsrx', import.meta.url), 'utf8')).toContain("from './coverage-anatomy.tsrx';");
+		expect(readFileSync(new URL('./race-anatomy.tsui', import.meta.url), 'utf8')).toContain("from './coverage-anatomy.tsui';");
 	});
 });
 

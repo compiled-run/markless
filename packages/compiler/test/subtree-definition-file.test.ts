@@ -12,7 +12,7 @@ export const tabs = shared(() => {
 }, { scope: 'subtree' });
 `;
 
-const widget = `import { tabs } from './tabs.tsrx';
+const widget = `import { tabs } from './tabs.tsui';
 export function Tabs() @{
 	<div><button onClick={() => (tabs.open = tabs.open + 1)}>Next</button><Panel /></div>
 }
@@ -23,8 +23,8 @@ function Panel() @{
 
 async function compile(definitionSource: string) {
 	const [declaring, using] = await compileTsrxModulesWithInterfaces([
-		{ filename: 'src/tabs.tsrx', source: definitionSource, importSource: './tabs.tsrx' },
-		{ filename: 'src/tabs-ui.tsrx', source: widget },
+		{ filename: 'src/tabs.tsui', source: definitionSource, importSource: './tabs.tsui' },
+		{ filename: 'src/tabs-ui.tsui', source: widget },
 	]);
 	return { declaring: declaring!, using: using! };
 }
@@ -37,7 +37,7 @@ test('the importing file roots a definition its own file never uses', async () =
 		unusedInDeclaringModule: true,
 	});
 	expect([...widgetRootComponents(using as never)]).toEqual([
-		['shared:src/tabs.tsrx#tabs', 'Tabs'],
+		['shared:src/tabs.tsui#tabs', 'Tabs'],
 	]);
 });
 

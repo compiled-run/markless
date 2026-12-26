@@ -30,7 +30,7 @@ export function Shelf() @{
 
 const drawer = `
 import { state } from '@markless/core';
-import { Shelf } from './shelf.tsrx';
+import { Shelf } from './shelf.tsui';
 
 export function Drawer({ shown }: { readonly shown?: boolean }) @{
 	<section>@if (shown) { <Shelf /> } @else { <p>Closed</p> }</section>
@@ -47,7 +47,7 @@ export const panel = shared(() => {
 `;
 
 // Each file compiled as the client build does, with the interfaces and child files the files before it published.
-async function registryOf(files: Readonly<Record<string, string>>, pages = ['page.tsrx'], notYetRecorded?: string): Promise<PropFlowRegistry> {
+async function registryOf(files: Readonly<Record<string, string>>, pages = ['page.tsui'], notYetRecorded?: string): Promise<PropFlowRegistry> {
 	const registry = new PropFlowRegistry();
 	const interfaces: Record<string, never> = {};
 	for (const [name, source] of Object.entries(files)) {
@@ -84,9 +84,9 @@ const toggle = '<button onClick={() => (open = !open)}>Toggle</button>';
 const OPEN = `${READ}\n\tlet open = state(false);`;
 
 test('a server read whose @try is only inside an @if the browser opens is refused, naming the read, the branch and the state', async () => {
-	const found = await messages({ 'page.tsrx': page(OPEN, `${toggle} @if (open) { ${SHOWN} }`) });
+	const found = await messages({ 'page.tsui': page(OPEN, `${toggle} @if (open) { ${SHOWN} }`) });
 	expect(found).toHaveLength(1);
-	expect(found[0]).toMatch(/^MARKLESS_SERVER_READ_IN_BROWSER_BRANCH: \/app\/page\.tsrx:9:\d+: /);
+	expect(found[0]).toMatch(/^MARKLESS_SERVER_READ_IN_BROWSER_BRANCH: \/app\/page\.tsui:9:\d+: /);
 	expect(found[0]).toContain('the async computed "stock" of <Page>');
 	expect(found[0]).toContain('its @try is only inside @if (open)');
 	expect(found[0]).toContain('only after the browser changes `open`');
@@ -102,7 +102,7 @@ test.each([
 	['a state the page body writes before it is shown', `${READ}\n\tlet open = state(true);\n\topen = http.locals.open;`, `${toggle} @if (open) { ${SHOWN} }`],
 	['one branch the browser opens and one the server decides', `${OPEN}\n\tconst admin = http.locals.admin;`, `${toggle} @if (admin) { ${SHOWN} } @if (open) { ${SHOWN} }`],
 ])('a server read shown only through %s is refused', async (_, body, markup) => {
-	expect(await messages({ 'page.tsrx': page(body, markup, '', '{ http }') })).toHaveLength(1);
+	expect(await messages({ 'page.tsui': page(body, markup, '', '{ http }') })).toHaveLength(1);
 });
 
 test.each([
@@ -115,33 +115,33 @@ test.each([
 	['a @try around the branch', OPEN, `${toggle} @try { @if (open) { <p>{stock}</p> } } @catch { <p>Unavailable</p> }`],
 	['a second @try outside the branch', OPEN, `${toggle} ${SHOWN} @if (open) { ${SHOWN} }`],
 ])('a server read shown through %s builds', async (_, body, markup) => {
-	expect(await messages({ 'page.tsrx': page(body, markup, '', '{ http, url }') })).toEqual([]);
+	expect(await messages({ 'page.tsui': page(body, markup, '', '{ http, url }') })).toEqual([]);
 });
 
 test('a storage() branch builds: its cookie travels with the request, so the server shows what the browser does', async () => {
 	const source = page(READ, `<button onClick={() => (view = 'open')}>Open</button> @if (view === 'open') { ${SHOWN} }`, `let view = storage('view', 'shut');`);
-	expect(await messages({ 'page.tsrx': source })).toEqual([]);
+	expect(await messages({ 'page.tsui': source })).toEqual([]);
 });
 
-const placed = (markup: string, body = 'let open = state(false);', imports = `import { Shelf } from './shelf.tsrx';`) => page(body, markup, imports);
+const placed = (markup: string, body = 'let open = state(false);', imports = `import { Shelf } from './shelf.tsui';`) => page(body, markup, imports);
 
 test('a component that reads server code, rendered only inside a branch the browser opens, is refused and named', async () => {
-	const [message] = await messages({ 'shelf.tsrx': shelf, 'page.tsrx': placed(`${toggle} @if (open) { <Shelf /> }`) });
-	expect(message).toContain('of <Shelf> in /app/shelf.tsrx');
+	const [message] = await messages({ 'shelf.tsui': shelf, 'page.tsui': placed(`${toggle} @if (open) { <Shelf /> }`) });
+	expect(message).toContain('of <Shelf> in /app/shelf.tsui');
 	expect(message).toContain('<Page> renders <Shelf> only inside @if (open)');
 	expect(message).toContain('Render <Shelf> outside the @if');
 });
 
 test('a component that reads server code in rows the browser adds is refused', async () => {
 	const source = placed(`<button onClick={() => (rows = [...rows, rows.length])}>Add</button><ul>@for (const row of rows; key row) { <li><Shelf /></li> }</ul>`, 'let rows = state([]);');
-	expect(await messages({ 'shelf.tsrx': shelf, 'page.tsrx': source })).toEqual([expect.stringContaining('@for (row of rows)')]);
+	expect(await messages({ 'shelf.tsui': shelf, 'page.tsui': source })).toEqual([expect.stringContaining('@for (row of rows)')]);
 });
 
 test.each([
 	['always', `${toggle} <Shelf />`, 0],
 	['in a branch every load starts with', `${toggle} @if (!open) { <Shelf /> }`, 0],
 ])('a component that reads server code, rendered %s, builds', async (_, markup, count) => {
-	expect(await messages({ 'shelf.tsrx': shelf, 'page.tsrx': placed(markup) })).toHaveLength(count);
+	expect(await messages({ 'shelf.tsui': shelf, 'page.tsui': placed(markup) })).toHaveLength(count);
 });
 
 test.each([
@@ -150,29 +150,29 @@ test.each([
 	['a constant', '<Drawer shown={true} />', 0],
 	['nothing', '<Drawer />', 0],
 ])('a component whose branch reads a prop, handed %s', async (_, markup, count) => {
-	const files = { 'shelf.tsrx': shelf, 'drawer.tsrx': drawer, 'page.tsrx': placed(`${toggle} ${markup}`, undefined, `import { Drawer } from './drawer.tsrx';`) };
+	const files = { 'shelf.tsui': shelf, 'drawer.tsui': drawer, 'page.tsui': placed(`${toggle} ${markup}`, undefined, `import { Drawer } from './drawer.tsui';`) };
 	expect(await messages(files)).toHaveLength(count);
 });
 
 test('a prop that carries a state that starts open builds', async () => {
-	const files = { 'shelf.tsrx': shelf, 'drawer.tsrx': drawer, 'page.tsrx': placed(`${toggle} <Drawer shown={open} />`, 'let open = state(true);', `import { Drawer } from './drawer.tsrx';`) };
+	const files = { 'shelf.tsui': shelf, 'drawer.tsui': drawer, 'page.tsui': placed(`${toggle} <Drawer shown={open} />`, 'let open = state(true);', `import { Drawer } from './drawer.tsui';`) };
 	expect(await messages(files)).toEqual([]);
 });
 
 test('a branch on shared() state is refused when any file writes it, and named as the author reads it', async () => {
-	const files = { 'panel.tsrx': panel, 'page.tsrx': page(`const side = panel();\n\t${READ}`, `<button onClick={() => side.toggle()}>Toggle</button> @if (side.open) { ${SHOWN} }`, `import { panel } from './panel.tsrx';`) };
+	const files = { 'panel.tsui': panel, 'page.tsui': page(`const side = panel();\n\t${READ}`, `<button onClick={() => side.toggle()}>Toggle</button> @if (side.open) { ${SHOWN} }`, `import { panel } from './panel.tsui';`) };
 	expect(await messages(files)).toEqual([expect.stringContaining('the browser changes `panel.open`')]);
 });
 
 test('the dev server refuses it as the build does, for the file being compiled', async () => {
-	const registry = await registryOf({ 'shelf.tsrx': shelf, 'page.tsrx': placed(`${toggle} @if (open) { <Shelf /> }`) });
-	expect(() => throwDevPropFlowRefusals(registry, '/app/page.tsrx')).toThrow('MARKLESS_SERVER_READ_IN_BROWSER_BRANCH');
-	expect(() => throwDevPropFlowRefusals(registry, '/app/other.tsrx')).not.toThrow();
+	const registry = await registryOf({ 'shelf.tsui': shelf, 'page.tsui': placed(`${toggle} @if (open) { <Shelf /> }`) });
+	expect(() => throwDevPropFlowRefusals(registry, '/app/page.tsui')).toThrow('MARKLESS_SERVER_READ_IN_BROWSER_BRANCH');
+	expect(() => throwDevPropFlowRefusals(registry, '/app/other.tsui')).not.toThrow();
 });
 
 test('a read shown in two closed branches is refused once, naming both', async () => {
 	const source = page(`${OPEN}\n\tlet wide = state(false);`, `${toggle} <button onClick={() => (wide = !wide)}>Wide</button> @if (open) { ${SHOWN} } @if (wide) { ${SHOWN} }`);
-	const found = await messages({ 'page.tsrx': source });
+	const found = await messages({ 'page.tsui': source });
 	expect(found).toHaveLength(1);
 	expect(found[0]).toContain('behind 2 branches that only the browser opens');
 	expect(found[0]).toContain('@if (open)');
@@ -181,7 +181,7 @@ test('a read shown in two closed branches is refused once, naming both', async (
 
 test('a read inside a closed branch of a closed branch is refused naming both', async () => {
 	const source = page(`${OPEN}\n\tlet wide = state(false);`, `${toggle} <button onClick={() => (wide = !wide)}>Wide</button> @if (open) { @if (wide) { ${SHOWN} } }`);
-	const found = await messages({ 'page.tsrx': source });
+	const found = await messages({ 'page.tsui': source });
 	expect(found).toHaveLength(1);
 	expect(found[0]).toContain('@if (open)');
 	expect(found[0]).toContain('@if (wide)');
@@ -189,7 +189,7 @@ test('a read inside a closed branch of a closed branch is refused naming both', 
 
 test('a component that reads server code, rendered in two closed branches, is refused naming both', async () => {
 	const source = placed(`${toggle} <button onClick={() => (wide = !wide)}>Wide</button> @if (open) { <Shelf /> } @if (wide) { <Shelf /> }`, 'let open = state(false);\n\tlet wide = state(false);');
-	const found = await messages({ 'shelf.tsrx': shelf, 'page.tsrx': source });
+	const found = await messages({ 'shelf.tsui': shelf, 'page.tsui': source });
 	expect(found).toHaveLength(1);
 	expect(found[0]).toContain('@if (open)');
 	expect(found[0]).toContain('@if (wide)');
@@ -223,14 +223,14 @@ test.each([
 	['a component two levels below that branch', sharedPage('@if (open) { <Wrapper /> }', '', wrapper), ['<Page> renders <Wrapper> only inside @if (open)']],
 	['two closed places', sharedPage(`@if (open) { ${HELD} } @if (open) { <Shows /> }`), ['its @try is only inside', '<Page> renders <Shows> only inside', 'Fix one of them']],
 ])('a shared() server read shown by %s is refused once, naming the definition', async (_, source, told) => {
-	const found = await messages({ 'page.tsrx': source });
+	const found = await messages({ 'page.tsui': source });
 	expect(found).toHaveLength(1);
-	expect(found[0]).toContain('the async computed "stock" of shared() `store`, used in /app/page.tsrx, reads server code');
+	expect(found[0]).toContain('the async computed "stock" of shared() `store`, used in /app/page.tsui, reads server code');
 	for (const text of told) expect(found[0]).toContain(text);
 });
 
 test('a shared() server read reached through another definition is refused too', async () => {
-	expect(await messages({ 'page.tsrx': sharedPage(`@if (open) { ${HELD} }`, 'const held = outer();') })).toHaveLength(1);
+	expect(await messages({ 'page.tsui': sharedPage(`@if (open) { ${HELD} }`, 'const held = outer();') })).toHaveLength(1);
 });
 
 test.each([
@@ -240,7 +240,7 @@ test.each([
 	['a component further down shows it', sharedPage(`<Wrapper /> @if (open) { ${HELD} }`, HOLDS, wrapper)],
 	['nothing shows it', sharedPage('<p>Quiet</p>')],
 ])('a shared() server read behind a closed branch builds when %s', async (_, source) => {
-	expect(await messages({ 'page.tsrx': source })).toEqual([]);
+	expect(await messages({ 'page.tsui': source })).toEqual([]);
 });
 
 const TAKEN = '@try { <p>{stock}</p> } @catch { <p>Unavailable</p> }';
@@ -258,10 +258,10 @@ test.each([
 		const files = (page: string): Record<string, string> =>
 			split
 				? {
-						'stores.tsrx': `import { computed, shared } from '@markless/core';\nimport { countStock } from '${SERVER}';\nexport ${STORE}\n`,
-						'page.tsrx': page.replace(STORE, "import { store as shop } from './stores.tsrx';").replaceAll('store()', 'shop()'),
+						'stores.tsui': `import { computed, shared } from '@markless/core';\nimport { countStock } from '${SERVER}';\nexport ${STORE}\n`,
+						'page.tsui': page.replace(STORE, "import { store as shop } from './stores.tsui';").replaceAll('store()', 'shop()'),
 					}
-				: { 'page.tsrx': page };
+				: { 'page.tsui': page };
 		expect(await messages(files(closed))).toEqual([expect.stringContaining('the async computed "stock" of shared() `store`')]);
 		expect(await messages(files(shown))).toEqual([]);
 	}
@@ -271,24 +271,24 @@ test('one page showing a shared() server read does not load it for another page'
 	const stores = `import { computed, shared } from '@markless/core';\nimport { countStock } from '${SERVER}';\nexport ${STORE}\n`;
 	const using = (markup: string) => `
 import { state } from '@markless/core';
-import { store } from './stores.tsrx';
+import { store } from './stores.tsui';
 export default function Page() @{
 	${HOLDS}
 	let open = state(false);
 	<main>${toggle} ${markup}</main>
 }
 `;
-	const pages = ['page.tsrx', 'other.page.tsrx'];
+	const pages = ['page.tsui', 'other.page.tsui'];
 	const closed = using(`@if (open) { ${HELD} }`);
-	const found = await messages({ 'stores.tsrx': stores, 'page.tsrx': closed, 'other.page.tsrx': using(HELD) }, pages);
-	expect(found).toEqual([expect.stringContaining('/app/page.tsrx:')]);
+	const found = await messages({ 'stores.tsui': stores, 'page.tsui': closed, 'other.page.tsui': using(HELD) }, pages);
+	expect(found).toEqual([expect.stringContaining('/app/page.tsui:')]);
 	// A top component that is no page, as a layout, may be on screen with the page.
-	expect(await messages({ 'stores.tsrx': stores, 'page.tsrx': closed, 'layout.tsrx': using(HELD) }, pages)).toEqual([]);
+	expect(await messages({ 'stores.tsui': stores, 'page.tsui': closed, 'layout.tsui': using(HELD) }, pages)).toEqual([]);
 });
 
 test('in dev, a shared() server read is not refused while a component of the page is not compiled yet', async () => {
-	const source = sharedPage(`<Later /> @if (open) { ${HELD} }`).replace(STORE, `import { Later } from './later.tsrx';\n${STORE}`);
-	const files = { 'later.tsrx': 'export function Later() @{ <p>Later</p> }\n', 'page.tsrx': source };
-	expect(await messages(files, undefined, 'later.tsrx')).toEqual([]);
+	const source = sharedPage(`<Later /> @if (open) { ${HELD} }`).replace(STORE, `import { Later } from './later.tsui';\n${STORE}`);
+	const files = { 'later.tsui': 'export function Later() @{ <p>Later</p> }\n', 'page.tsui': source };
+	expect(await messages(files, undefined, 'later.tsui')).toEqual([]);
 	expect(await messages(files)).toHaveLength(1);
 });

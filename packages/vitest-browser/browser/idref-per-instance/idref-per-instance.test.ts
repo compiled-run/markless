@@ -1,6 +1,6 @@
 import { cleanup, render, renderSSR } from '@markless/vitest-browser';
 import { afterEach, expect, test } from 'vitest';
-import IdrefPerInstancePage from './idref-per-instance-page.tsrx';
+import IdrefPerInstancePage from './idref-per-instance-page.tsui';
 import { danglingIdrefs } from './idrefs.ts';
 
 // An IDREF attribute's presence belongs to the reading INSTANCE, not the module:

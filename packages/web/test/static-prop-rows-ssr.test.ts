@@ -17,7 +17,7 @@ async function serverRender(
 	context?: Record<string, unknown>,
 	props: Record<string, unknown> = {},
 ): Promise<Rendered> {
-	const compiled = await compileTsrxModule({ filename: 'src/Page.tsrx', source, symbols: [] });
+	const compiled = await compileTsrxModule({ filename: 'src/Page.tsui', source, symbols: [] });
 	const ssr = compiled.publicRenderModule.ssrModuleSource.replace(
 		HELPERS,
 		(_match, helper: string) => `from '${new URL(`../src/fns/${helper}.ts`, import.meta.url).href}'`,

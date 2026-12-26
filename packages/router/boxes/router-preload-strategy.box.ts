@@ -18,7 +18,7 @@ const NITRO_BUILD_DIR = 'node_modules/.nitro-router-preload-strategy';
 // Nitro previews import the server entry in-process, so each box needs its own entry path.
 const NITRO_OUTPUT_DIR = '.output/router-preload-strategy';
 const BUNDLE_GRAPH_REQUEST = '/build/bundle-graph.json';
-const INDEX_ROUTE = 'pages/index.tsrx';
+const INDEX_ROUTE = 'pages/index.tsui';
 const DOCS_ROUTE = 'pages/docs/[...slug].mdx';
 const DOCS_PATH = '/docs/getting-started';
 const HOME_PATH = '/';
@@ -686,7 +686,7 @@ function withRelativeChunkSpecifiers(
 function routeImportsFromNavigation(code: string): Map<string, string> {
 	const imports = new Map<string, string>();
 	for (const match of code.matchAll(
-		/"(\/pages\/[^"]+\.(?:tsrx|mdx))":\(\)=>import\([`"']\.\/([^`"']+)[`"']\)/g,
+		/"(\/pages\/[^"]+\.(?:tsui|mdx))":\(\)=>import\([`"']\.\/([^`"']+)[`"']\)/g,
 	)) {
 		imports.set(match[1] ?? '', `build/${match[2]}`);
 	}

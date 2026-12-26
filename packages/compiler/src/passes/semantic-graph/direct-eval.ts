@@ -1,4 +1,4 @@
-import { walk, type CallExpression, type Node, type Program } from 'yuku';
+import { walk, type CallExpression, type Node, type Program } from '@markless/yuku/yuku';
 import { parseJavaScriptModule } from '../../js-ast.ts';
 import { isFunctionNode, type FunctionNode } from '../../ast/nodes.ts';
 import { patternIdentifiers } from '../../ast/patterns.ts';

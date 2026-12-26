@@ -1,8 +1,8 @@
 import { userEvent } from 'vite-plus/test/browser';
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, renderSSR } from '../src/index.ts';
-import Absent from './fixtures/first-change-absent.tsrx';
-import Rows from './fixtures/first-change-rows.tsrx';
+import Absent from './fixtures/first-change-absent.tsui';
+import Rows from './fixtures/first-change-rows.tsui';
 
 // The page has not woken before the gesture: the first state change is the one that wakes it.
 afterEach(() => cleanup());

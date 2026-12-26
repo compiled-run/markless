@@ -1,7 +1,7 @@
 import { cleanup, render, renderSSR } from '@markless/vitest-browser';
 import { afterEach, expect, test } from 'vitest';
-import BranchRowsPage from './branch-rows-page.tsrx';
-import FlipRowsPage from './flip-rows-page.tsrx';
+import BranchRowsPage from './branch-rows-page.tsui';
+import FlipRowsPage from './flip-rows-page.tsui';
 
 // A nested row that IS an @if is still one element, so the row around it can be built in the browser.
 afterEach(() => cleanup());

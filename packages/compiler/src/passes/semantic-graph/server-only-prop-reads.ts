@@ -1,4 +1,4 @@
-import type { Node } from 'yuku';
+import type { Node } from '@markless/yuku/yuku';
 import { staticKey } from '../../ast/nodes.ts';
 import type { SemanticComponentPropDeclaration } from '../../artifacts.ts';
 import { bindingDeclaredAt, usedAs, type ModuleSemantics } from './shared-ast.ts';

@@ -1,7 +1,7 @@
 import { page } from 'vite-plus/test/browser';
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import Page from './page.tsrx';
+import Page from './page.tsui';
 
 // Dispatch runs microtasks behind the press it answers, so a second key struck
 // before the first one's write lands is delivered holding a row the write then

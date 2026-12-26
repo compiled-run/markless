@@ -1,6 +1,6 @@
 import { cleanup, render, renderSSR } from '@markless/vitest-browser';
 import { afterEach, expect, test } from 'vitest';
-import RootIdrefPage from './root-idref-page.tsrx';
+import RootIdrefPage from './root-idref-page.tsui';
 
 // An IDREF between a widget root's OWN element and a part it seeds has to name
 // the right instance in both directions: each root controls its own panel, and
