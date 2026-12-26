@@ -48,5 +48,3 @@ overrides:
   vitest: 5.0.5
   # One Vite for the whole workspace: scripts/typescript-7 would otherwise give some projects a second one.
   "@voidzero-dev/vite-plus-core>typescript": 5.9.3
-patchedDependencies:
-  '@async/witness@0.11.0': patches/@async__witness@0.11.0.patch

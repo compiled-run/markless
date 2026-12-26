@@ -2,6 +2,7 @@
 import { computed, state } from '@markless/core';
 import { ACTION, ADAPTER_NOTE, CODE_TAG, describe, flip, ORDER_FOR, PLAN_NOTE, SHOP, spoken, START, STATUS, toggle, WROTE } from './model.ts';
 import { art } from './wired.art.ts';
+import INK from './wired.ink.svg?url';
 
 export default function DevicesAnatomy() @{
 	const said = describe();
@@ -14,6 +15,7 @@ export default function DevicesAnatomy() @{
 		<button
 			type="button"
 			class="stage"
+			data-sound="mx-master-3"
 			data-beat={beat}
 			data-order={order}
 			data-was={was}
@@ -33,21 +35,21 @@ export default function DevicesAnatomy() @{
 		>
 		@for (const view of art.views; key view.key) {
 			<svg class={'scene ' + view.key} viewBox={'0 0 ' + view.width + ' ' + view.height} style={'--f-finding:' + view.fonts.finding + 'px;--f-press:' + view.fonts.press + 'px;--f-name:' + view.fonts.name + 'px;--f-caption:' + view.fonts.caption + 'px'} aria-hidden="true">
-				<path class="shadow-wash" d={view.shadow.wash} />
-				<path class="hatch deep light" d={view.shadow.hatch} />
-				<path class="hatch deep" d={view.shadow.core} />
+				<use class="shadow-wash" href={INK + view.shadow.wash} />
+				<use class="hatch deep light" href={INK + view.shadow.hatch} />
+				<use class="hatch deep" href={INK + view.shadow.core} />
 
 				@for (const arrow of view.arrows; key arrow.key) {
-					<path class={'arrow ' + arrow.status} d={arrow.d} />
+					<use class={'arrow ' + arrow.status} href={INK + arrow.d} />
 				}
 
 				<g class="card press-sink">
-					<path class="paper" d={view.card.paper} />
-					<path class="paper" d={view.card.face} />
-					<path class="wash pink" d={view.card.pink} />
-					<path class="wash yellow" d={view.card.yellow} />
-					<path class="wash yellow pool" d={view.card.pool} />
-					<path class="wash-edge" d={view.card.edge} />
+					<use class="paper" href={INK + view.card.paper} />
+					<use class="paper" href={INK + view.card.face} />
+					<use class="wash pink" href={INK + view.card.pink} />
+					<use class="wash yellow" href={INK + view.card.yellow} />
+					<use class="wash yellow pool" href={INK + view.card.pool} />
+					<use class="wash-edge" href={INK + view.card.edge} />
 					<g class="words" transform={view.card.matrix}>
 						<text class="title" x="4" y="11.5" style="font-size:7.6px">{SHOP}</text>
 						<text x="4" y="22" style="font-size:3.8px">{ORDER_FOR}</text>
@@ -56,43 +58,43 @@ export default function DevicesAnatomy() @{
 						<text class="action" x="22" y="46.3" style="font-size:4.4px">{ACTION}</text>
 						<text class="code" x="22.4" y="62.6" style="font-size:4.4px">{CODE_TAG}</text>
 					</g>
-					<path class="ink" d={view.card.ink} />
+					<use class="ink" href={INK + view.card.ink} />
 				</g>
 
 				<g class="glass">
-					<path class="hatch light" d={view.glass.shadow} />
-					<path class="ink faint" d={view.glass.ringShadow} />
-					<path class="lens" d={view.glass.lens} />
-					<path class="paper" d={view.glass.band} />
-					<path class="shell" d={view.glass.handle} />
-					<path class="hatch" d={view.glass.tone} />
-					<path class="ink" d={view.glass.ink} />
+					<use class="hatch light" href={INK + view.glass.shadow} />
+					<use class="ink faint" href={INK + view.glass.ringShadow} />
+					<use class="lens" href={INK + view.glass.lens} />
+					<use class="paper" href={INK + view.glass.band} />
+					<use class="shell" href={INK + view.glass.handle} />
+					<use class="hatch" href={INK + view.glass.tone} />
+					<use class="ink" href={INK + view.glass.ink} />
 				</g>
 
 				@for (const note of view.findings; key note.key) {
 					<g>
-						<path class="ink" d={note.lead} />
+						<use class="ink" href={INK + note.lead} />
 						<text class={'finding ' + note.key} x={note.x} y={note.y}>{note.text}</text>
 					</g>
 				}
 
 				@for (const part of view.parts; key part.key) {
 					<g class={'part ' + part.tier + ' ' + part.key}>
-						<path class="shell" d={part.shell} />
-						<path class="paper" d={part.paper} />
-						<path class="hatch" d={part.tone} />
-						<path class="hatch deep" d={part.deep} />
-						<path class="paper" d={part.face} />
-						<path class="hatch" d={part.fine} />
-						<path class="sketch" d={part.pencil} />
-						<path class="wash pink" d={part.pink} />
-						<path class="wash yellow" d={part.yellow} />
-						<path class="wash yellow pool" d={part.pool} />
-						<path class="wash-edge" d={part.edge} />
+						<use class="shell" href={INK + part.shell} />
+						<use class="paper" href={INK + part.paper} />
+						<use class="hatch" href={INK + part.tone} />
+						<use class="hatch deep" href={INK + part.deep} />
+						<use class="paper" href={INK + part.face} />
+						<use class="hatch" href={INK + part.fine} />
+						<use class="sketch" href={INK + part.pencil} />
+						<use class="wash pink" href={INK + part.pink} />
+						<use class="wash yellow" href={INK + part.yellow} />
+						<use class="wash yellow pool" href={INK + part.pool} />
+						<use class="wash-edge" href={INK + part.edge} />
 						@for (const word of part.texts; key word.key) {
 							<text class={'printed ' + word.kind} transform={word.m} style={'font-size:' + word.size + 'px'}>{word.text}</text>
 						}
-						<path class="ink" d={part.ink} />
+						<use class="ink" href={INK + part.ink} />
 						@for (const screen of part.screens; key screen.key) {
 							@if (part.key === 'plan') {
 								<g class="printed state" transform={screen.m}>
@@ -118,16 +120,16 @@ export default function DevicesAnatomy() @{
 					</g>
 				}
 				<g class="tag-swing" style={'transform-origin:' + view.planTag.origin[0] + 'px ' + view.planTag.origin[1] + 'px'}>
-					<path class="paper" d={view.planTag.paper} />
-					<path class="hatch" d={view.planTag.tone} />
-					<path class="ink" d={view.planTag.ink} />
+					<use class="paper" href={INK + view.planTag.paper} />
+					<use class="hatch" href={INK + view.planTag.tone} />
+					<use class="ink" href={INK + view.planTag.ink} />
 					@for (const word of view.planTag.texts; key word.key) {
 						<text class={'printed ' + word.kind} transform={word.m} style={'font-size:' + word.size + 'px'}>{word.text}</text>
 					}
 				</g>
-				<path class="pulse plan-pulse" d={view.planWire.d} style={'--l:' + view.planWire.length} />
+				<use class="pulse plan-pulse" href={INK + view.planWire.d} style={'--l:' + view.planWire.length} />
 				@for (const arrow of view.arrows; key arrow.key) {
-					<path class={'pulse arrow-pulse ' + arrow.status} d={arrow.path} style={'--l:' + arrow.length} />
+					<use class={'pulse arrow-pulse ' + arrow.status} href={INK + arrow.path} style={'--l:' + arrow.length} />
 				}
 				<text class="caption" x={view.planNote.x} y={view.planNote.y}>{PLAN_NOTE}</text>
 

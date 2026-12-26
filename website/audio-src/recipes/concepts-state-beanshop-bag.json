@@ -1,0 +1,41 @@
+{
+	"event": "concepts-state-beanshop-bag",
+	"range": [
+		100,
+		350
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "A bag taken off the shelf: a real coffee bag crinkled once, about 200 ms",
+			"vary": {
+				"pitch": 0.5,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/506162.mp3@270+200",
+						"freesound/506162.mp3@300+180",
+						"freesound/506162.mp3@250+220"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 200
+						}
+					],
+					"env": {
+						"attack": 5,
+						"hold": 60,
+						"decay": 160
+					}
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 20
+			}
+		}
+	]
+}

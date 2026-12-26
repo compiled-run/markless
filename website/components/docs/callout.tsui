@@ -51,7 +51,7 @@ export default function Callout({
 			}
 
 			.callout-wash {
-				fill: var(--pink);
+				fill: var(--note-wash);
 				opacity: 0.6;
 			}
 

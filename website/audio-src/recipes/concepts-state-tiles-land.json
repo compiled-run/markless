@@ -1,0 +1,46 @@
+{
+	"event": "concepts-state-tiles-land",
+	"range": [
+		80,
+		300
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Tiles land together: the real Scrabble tile click twice, 14 ms apart and a semitone apart, for several tiles touching down on the rack at once",
+			"vary": {
+				"pitch": 0.5,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/817568.mp3@22+200"
+					],
+					"env": {
+						"attack": 0.2,
+						"hold": 10,
+						"decay": 200
+					}
+				},
+				{
+					"files": [
+						"freesound/817568.mp3@22+200"
+					],
+					"at": 14,
+					"pitch": 1,
+					"env": {
+						"attack": 0.2,
+						"hold": 10,
+						"decay": 180
+					},
+					"gain": -3
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 15
+			}
+		}
+	]
+}

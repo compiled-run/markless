@@ -11,7 +11,9 @@ import type { MarklessHookContext } from '../../../../packages/bundler/src/hooks
 import { loadHook, resolveIdHook } from '../../../../packages/bundler/src/hooks/resolve-load.ts';
 import { transformHook } from '../../../../packages/bundler/src/hooks/transform-hook.ts';
 import { createPluginState } from '../../../../packages/bundler/src/plugin-state.ts';
-import { stripEmittedTypes } from '../../../../packages/bundler/src/transform.ts';
+import { stripEmittedTypes, transformCompileInput } from '../../../../packages/bundler/src/transform.ts';
+import type { MarklessTransformManifest } from '../../../../packages/bundler/src/types.ts';
+import { compileTsrxModule, type CompileTsrxModuleResult, type CompilerDiagnostic } from '../../../../packages/compiler/src/index.ts';
 import { isMarklessVirtualId } from '../../../../packages/bundler/src/virtual-ids.ts';
 import { importSites } from './import-sites.ts';
 import type { CodeFile, CompiledModule, ImportSite } from './protocol.ts';
@@ -102,9 +104,13 @@ export type BlockBuilder = {
 	/** Compiles `files` and every module they reach; throws a `ModuleBuildError` on failure. */
 	build(files: readonly CodeFile[]): Promise<CompiledModule[]>;
 	readonly lastBuild: BuildReport;
+	/** The compile the last build made of the `.tsui` file at `path`, and what it emitted. */
+	compiled(path: string): Promise<{ readonly result: CompileTsrxModuleResult; readonly manifest: MarklessTransformManifest } | undefined>;
+	/** The warnings the last build's transform of the `.tsui` file at `path` raised that no `markless-allow` comment suppressed. */
+	warnings(path: string): ReadonlyArray<CompilerDiagnostic>;
 };
 
-const TSRX_FILE = /\.tsui$/;
+const TSUI_FILE = /\.tsui$/;
 
 function moduleFile(id: string): string {
 	return splitQuery(keyOf(id))[0];
@@ -140,6 +146,8 @@ export function createBlockBuilder(host: SourceHost, buildId: string): BlockBuil
 	const suspects = new Set<string>();
 	let missed = false;
 	let placed = new Map<string, string>();
+	// The module keys each module of the last build imports.
+	let graph = new Map<string, readonly string[]>();
 	let report: { transformed: string[]; invalidated: string[] } = {
 		transformed: [],
 		invalidated: [],
@@ -161,10 +169,20 @@ export function createBlockBuilder(host: SourceHost, buildId: string): BlockBuil
 		for (const id of [...seen, ...exposed]) suspects.add(id);
 	}
 
-	async function invalidateAll(parent: string): Promise<void> {
+	async function invalidateAll(parent: string, done = new Set<string>()): Promise<void> {
+		if (done.has(parent)) return;
+		done.add(parent);
 		const ids = await invalidateAllGeneratedModules(ctx, parent, 'client');
 		report.invalidated.push(...ids);
 		forget(ids, [parent]);
+		// Invalidation can drop a module another file imports, as the page's resolver over a child; as in a dev server, that file is built again.
+		const dropped = new Set(ids.map(keyOf));
+		const own = new Set([...graph].flatMap(([id, imports]) => (moduleFile(id) === parent ? imports : [])));
+		for (const [id, imports] of graph) {
+			const file = moduleFile(id);
+			if (file !== parent && TSUI_FILE.test(file) && imports.some((key) => dropped.has(key) && !own.has(key)))
+				await invalidateAll(file, done);
+		}
 	}
 
 	async function invalidateDirty(): Promise<void> {
@@ -179,7 +197,7 @@ export function createBlockBuilder(host: SourceHost, buildId: string): BlockBuil
 		for (const path of new Set([...placed.keys(), ...next.keys()])) {
 			const code = next.get(path);
 			if (placed.get(path) === code) continue;
-			if (TSRX_FILE.test(path) && code !== undefined) {
+			if (TSUI_FILE.test(path) && code !== undefined) {
 				let ids: string[];
 				try {
 					ids = await invalidateEditedGeneratedModules(ctx, path, 'client', code);
@@ -192,10 +210,10 @@ export function createBlockBuilder(host: SourceHost, buildId: string): BlockBuil
 				forget(ids, []);
 				continue;
 			}
-			if (TSRX_FILE.test(path)) await invalidateAll(path);
+			if (TSUI_FILE.test(path)) await invalidateAll(path);
 			const importers = new Set<string>();
 			for (const [id, trace] of traces)
-				if (trace.files.has(path) && TSRX_FILE.test(moduleFile(id)))
+				if (trace.files.has(path) && TSUI_FILE.test(moduleFile(id)))
 					importers.add(moduleFile(id));
 			for (const importer of importers) await invalidateAll(importer);
 		}
@@ -372,6 +390,7 @@ export function createBlockBuilder(host: SourceHost, buildId: string): BlockBuil
 			const walker = contextFor(new Set());
 			const modules = new Map<string, CompiledModule>();
 			const pending = [...entries];
+			const ownPayloads = new Set<string>();
 			while (pending.length > 0) {
 				const id = pending.shift()!;
 				const key = keyOf(id);
@@ -394,6 +413,11 @@ export function createBlockBuilder(host: SourceHost, buildId: string): BlockBuil
 					}
 					imports.push({ ...site, specifier: keyOf(target.id) });
 					pending.push(target.id);
+					if (
+						moduleFile(id).startsWith(host.codeDir) &&
+						state.virtualModules.get(keyOf(target.id))?.type === 'payload'
+					)
+						ownPayloads.add(keyOf(target.id));
 				}
 				// A loader may name a module only in a table of strings, imported at run time.
 				for (const [, named] of code.matchAll(VIRTUAL_STRING)) {
@@ -408,7 +432,12 @@ export function createBlockBuilder(host: SourceHost, buildId: string): BlockBuil
 					...(isMarklessVirtualId(key) && { generated: true as const }),
 				});
 			}
-			return [...modules.values()];
+			graph = new Map(
+				[...modules.values()].map((module) => [module.id, module.imports.filter((site) => !site.computed).map((site) => site.specifier)]),
+			);
+			return [...modules.values()].map((module) =>
+				ownPayloads.has(module.id) ? { ...module, payload: true } : module,
+			);
 		}
 
 		try {
@@ -428,6 +457,20 @@ export function createBlockBuilder(host: SourceHost, buildId: string): BlockBuil
 	return {
 		get lastBuild(): BuildReport {
 			return report;
+		},
+		async compiled(path) {
+			for (const entry of state.linkedTransformCache.values()) {
+				if (entry.input.filename !== path || entry.input.environment !== 'client' || entry.input.source !== placed.get(path)) continue;
+				// The compile memo answers with the very result the transform hook compiled.
+				return { result: await compileTsrxModule(transformCompileInput(entry.input)), manifest: entry.result.manifest };
+			}
+			return undefined;
+		},
+		warnings(path) {
+			for (const entry of state.linkedTransformCache.values())
+				if (entry.input.filename === path && entry.input.environment === 'client' && entry.input.source === placed.get(path))
+					return entry.result.compilerWarnings ?? [];
+			return [];
 		},
 		async build(files) {
 			report = { transformed: [], invalidated: [] };

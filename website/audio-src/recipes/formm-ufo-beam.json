@@ -1,0 +1,43 @@
+{
+	"event": "formm-ufo-beam",
+	"loudness": -6,
+	"range": [
+		1200,
+		1600
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "The saucer's beam switches on and pulls: a CC0 tractor-beam hum (drake.deweerd21)",
+			"vary": {
+				"pitch": 0.3,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/734759.mp3@2000+1400",
+						"freesound/734759.mp3@10000+1400",
+						"freesound/734759.mp3@20000+1400"
+					],
+					"gain": 0,
+					"env": {
+						"attack": 60,
+						"hold": 1000,
+						"decay": 340
+					},
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 60
+						}
+					]
+				}
+			],
+			"bus": {
+				"tail": -50,
+				"fade": 30
+			}
+		}
+	]
+}

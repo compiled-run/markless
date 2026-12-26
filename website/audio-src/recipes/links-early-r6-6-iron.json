@@ -1,0 +1,33 @@
+{
+	"event": "links-early-r6-6-iron",
+	"range": [
+		250,
+		400
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "The iron nipping the ball: a real iron chip (yukon456), a crisp click",
+			"vary": {
+				"pitch": 0.3,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/618276.mp3@75+320"
+					],
+					"env": {
+						"attack": 2,
+						"hold": 100,
+						"decay": 200
+					}
+				}
+			],
+			"bus": {
+				"tail": -45,
+				"fade": 60
+			}
+		}
+	]
+}

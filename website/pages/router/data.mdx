@@ -3,217 +3,866 @@ import Collapsible from '../../components/docs/collapsible.tsui';
 import SiteNavbar from '../../components/docs/navbar/site-navbar.tsui';
 import Sidebar from '../../components/docs/sidebar.tsui';
 import Subtitle from '../../components/docs/subtitle.tsui';
-import StreamAnatomy from '../../components/figures/stream/stream-anatomy.tsui';
 
 <SiteNavbar />
 <Sidebar />
 
-# Load data for a page
+# Page data
 
-<PageMeta time="4 min" assumes="async, routes, API routes" />
+<PageMeta time="3 min" assumes="async, routes, links" />
 
-<Subtitle text="A page loads its data with async values inside @try, and the slow part arrives later in the same response." terms="values" />
+<Subtitle text="A page reads its address and loads what it names." />
 
-```tsrx title="pages/recipes/[name].tsui"
-import { computed, state } from '@markless/core';
-import type { PageProps } from '@markless/router';
-import { loadReviews } from '../../src/reviews.ts';
+```tsui title="pages/teas/[name].tsui"
+import { computed } from '@markless/core';
+import { Link, type PageProps } from '@markless/router';
+import { brew } from '../../src/kettle.ts';
 
-export default function Recipe({ params }: PageProps<{ name: string }>) @{
-	let page = state(1);
-	const reviews = computed(async () => loadReviews(params.name, page));
+export default function Tea({ params }: PageProps<{ name: string }>) @{
+	const cup = computed(async () => brew(params.name));
 
 	<main>
-		<h1>{params.name}</h1>
 		@try {
-			@for (const review of reviews; key review.id) {
-				<p>{review.text}</p>
-			}
+			<p>{cup.minutes} minutes at {cup.degrees}°C</p>
 		} @pending {
-			<p>Loading reviews…</p>
-		} @catch (error) {
-			<p>Couldn't load the reviews: {error.message}</p>
+			<p>Steeping…</p>
 		}
-		<button onClick={() => page++}>Older reviews</button>
+		<Link href="/teas/[name]" params={{ name: 'builders' }}>Make it stronger</Link>
 	</main>
 }
 ```
 
-**`computed(async …)`** asks for the reviews. **`@try`** shows them when they arrive, and **`@pending`** holds their place until then. Press **Older reviews**, and `page` changes, so the reviews load again.
+At `/teas/green`, **`params.name`** is `'green'`. **`computed(async …)`** asks `brew` about that tea, and `@pending` shows until it answers. The link opens `/teas/builders`, and the same file loads that tea instead.
 
-## Keep the database on the server
+## A page loads what its address names
 
-The reviews load on the server for the first visit. They load again in the browser when `page` changes. So the code an async value runs goes to the browser too.
+Each address needs its own data, and one slow answer shouldn't leave the page blank.
 
-A database can't run in a browser. If the page imports a driver built on Node, such as `node:sqlite`, the build stops with `MARKLESS_NODE_IN_BROWSER` and lists the imports that lead to it. If code the browser keeps reads `process.env` or imports a `.env` file, the build stops with `MARKLESS_SERVER_IN_BROWSER`, and the dev server refuses to send the `.env` file. A client that only uses `fetch` and has its key written in the file would build, and ship with its key. Give the loading its own file, with one half for each side:
+- **`params`** says which one the address names.
+- **`computed(async …)`** loads it.
+- **`@pending`** shows where the slow part goes until it arrives. The rest of the page is already there.
 
-```ts title="src/reviews.ts"
-export type Review = { id: number; text: string };
+Drag the ship to another planet. Its name and close-up show at once, and the scan arrives a moment later.
 
-export async function loadReviews(name: string, page: number): Promise<Review[]> {
-	if (import.meta.env.SSR) {
-		const { reviews } = await import('../server/db.ts');
-		const { signedIn } = await import('../server/session.ts');
-		if (!signedIn()) throw new Error('Sign in to read reviews.');
-		return reviews(name, page);
-	}
-	const response = await fetch(`/api/reviews/${encodeURIComponent(name)}?page=${page}`);
-	if (!response.ok) throw new Error(await response.text());
-	return response.json();
-}
-```
-
-- `import.meta.env.SSR` is `true` on the server and `false` in the browser. The build drops the half that can't run there.
-- Import server files with `await import(…)` inside the server half. An `import` at the top of the file goes to the browser too, and the build stops.
-- In the browser, the loader asks an [API route](/router/api-routes) for the same data.
-
-The API route answers from the same database:
-
-```ts title="api/reviews/[name].get.ts"
-import type { EndpointHttpContext } from '@markless/router';
-import { reviews } from '../../server/db.ts';
-import { signedIn } from '../../server/session.ts';
-
-export default async function list({ params, request, url }: EndpointHttpContext<{ name: string }>) {
-	if (!signedIn(request)) return new Response('Sign in to read reviews.', { status: 401 });
-	const page = Number(url.searchParams.get('page') ?? 1);
-	return Response.json(await reviews(params.name, page));
-}
-```
-
-Here `server/db.ts` stands in for your database:
-
-```ts title="server/db.ts"
-import { DatabaseSync } from 'node:sqlite';
-import type { Review } from '../src/reviews.ts';
-
-const db = new DatabaseSync(':memory:');
-db.exec('CREATE TABLE reviews (id INTEGER PRIMARY KEY, recipe TEXT, text TEXT)');
-const add = db.prepare('INSERT INTO reviews (recipe, text) VALUES (?, ?)');
-for (const text of ['Lovely and lemony', 'Too sweet for me', 'Made it twice', 'Needs more zest'])
-	add.run('lemon-cake', text);
-
-export async function reviews(recipe: string, page: number): Promise<Review[]> {
-	const query = db.prepare('SELECT id, text FROM reviews WHERE recipe = ? ORDER BY id LIMIT 2 OFFSET ?');
-	return query.all(recipe, (page - 1) * 2) as Review[];
-}
-```
-
-### Shorter import paths
-
-To write `#server/db.ts` instead of `../../server/db.ts`, declare the alias once in `package.json`. This is Node's own `imports` field, and Vite, TypeScript and Markless all read it:
-
-```json title="package.json"
-{
-	"imports": {
-		"#server/*": "./server/*",
-		"#components/*": "./components/*"
-	}
-}
-```
-
-The build checks an aliased import like any other: browser code that imports `#server/db.ts` still stops it with `MARKLESS_SERVER_IN_BROWSER`. A `resolve.alias` in `vite.config.ts` works too, but TypeScript then needs the same alias again as tsconfig `paths`. To use tsconfig `paths` alone, set `resolve: { tsconfigPaths: true }` in `vite.config.ts` and add `"**/*.tsui"` to the tsconfig's `include`. Vite applies `paths` only to files the tsconfig includes, and a folder entry such as `"pages"` covers no `.tsui` file.
-
-## What the build can't check
-
-The build stops code that needs Node, reads a server env value or imports a `.env` file from reaching the browser. It can't tell which of your data is secret, so these stay your job:
-
-- Return only the fields the page shows. Everything an async value loads goes into the page's HTML, even fields the page never shows.
-- Import server code only inside `if (import.meta.env.SSR)`. A module that needs no Node and reads no `process.env` value ships to the browser when browser code imports it, whatever folder it sits in.
-- Read secrets from `process.env`. A secret written as text in a file the browser imports ends up in a browser file.
-- Keep secrets out of error messages. A failed value's message goes into the page even when `@catch` doesn't show it.
-- Copy only the field you need from `http` into `state()`. State goes to the browser whole.
-- Leave `build.sourcemap` off for a public site, or set it to `'hidden'` and upload the maps elsewhere. A served map holds the source of every file the browser runs.
-- Values named `VITE_…` are public. Never give a secret that prefix.
-- Keep the dev server on your own machine. It shows full errors with file paths.
-
-## Check who is asking
-
-A *cookie* is a small value the browser sends with every request to your site, such as a sign-in. In the browser, `fetch` to your own site sends the visitor's cookies by itself.
-
-On the server, the loader gets no request to read them from. Turn on the server's request context in `vite.config.ts`:
-
-```ts title="vite.config.ts"
-import { markless } from '@markless/core/vite';
-import { router } from '@markless/router/vite';
-import { defineConfig } from 'vite-plus';
-
-export default defineConfig({
-	plugins: [markless(), router()],
-	nitro: { experimental: { asyncContext: true } },
-});
-```
-
-Then `useRequest()` gives server code the request the page is answering, cookies included:
-
-```ts title="server/session.ts"
-import { useRequest } from 'nitro/context';
-
-export function signedIn(request: Request = useRequest()): boolean {
-	return request.headers.get('cookie')?.includes('session=') ?? false;
-}
-```
-
-The API route passes its own `request`. The page's server half calls `signedIn()` with nothing, and gets the page's request. Replace the cookie check with your own sign-in check.
-
-A page that reads cookies through `http` answers `Cache-Control: private` by itself. The router can't see a read through `useRequest()`, so if a shared cache sits in front of your app, have that page call `http.response.headers.set('cache-control', 'private')`.
-
-## The slow part arrives in the same response
-
-The server sends a page as a *stream*: one response that keeps arriving in parts.
-
-- Everything outside `@try` goes out at once.
-- `@pending` holds the slow part's place.
-- When the data is ready, the same response carries the `@try` content.
-
-Reload the recipe, then turn the database dial towards the snail and reload again.
-
-<StreamAnatomy />
-
-<Code steps={[{ label: 'Wait for the review to replace Loading reviews…', shows: 'Lovely and lemony' }, { label: 'Change `1500` to `4000`. Loading reviews… stays for four seconds, and the heading never waits.', source: 'slowReview(4000)' }]}>
-```tsrx title="reviews.tsui"
+<Code bleed resultSize={40} lines={19} address="/planets/kettle" steps={[{ label: 'Fly the ship to the planet with the rings.', shows: 'Penguins, sliding round the ring.' }, { label: 'Type /planets/pluto into the address bar above the planets.', shows: 'Nothing. Not even a planet.' }]}>
+```tsui title="pages/planets/[name].tsui"
 import { computed } from '@markless/core';
-import { slowReview } from './slow.ts';
+import { System } from '../../system.tsui';
+import { scan } from '../../sky.ts';
 
-export default function Reviews() @{
-	const text = computed(async () =>
-		slowReview(1500),
+export default function Planet({
+	params,
+}: { params: { name: string } }) @{
+	const life = computed(async () =>
+		scan(params.name),
 	);
 
-	<section>
-		<h2>Reviews</h2>
+	<System at={params.name}>
 		@try {
-			<p>{text}</p>
+			<p class="life">{life}</p>
 		} @pending {
-			<p>Loading reviews…</p>
-		} @catch {
-			<p>Couldn't load them.</p>
+			<p class="scanning">Scanning…</p>
 		}
-	</section>
+	</System>
 }
 ```
+```tsui title="system.tsui"
+import { state } from '@markless/core';
+import type { Children } from '@markless/core';
+import { navigate } from '@markless/router';
+import { drag, dropAt, grab } from './sky.ts';
+import { nameOf, nextTo, parkOf } from './sky.ts';
 
-```ts title="slow.ts"
-export function slowReview(ms: number) {
-	return new Promise<string>((done) => {
-		const review = 'Lovely and lemony';
-		setTimeout(() => done(review), ms);
+// Drag the ship to a planet, or tap it to fly on.
+export function System({ at, children }: {
+	at: string;
+	children: Children;
+}) @{
+	let ship = state(parkOf(at));
+	let held = state(false);
+
+	function land(planet: string) {
+		ship = parkOf(planet, ship.tilt);
+		if (planet === at) return;
+		const address = '/planets/' + planet;
+		setTimeout(() => navigate(address), 500);
+	}
+
+	function fly(event: PointerEvent) {
+		if (event.type === 'pointerdown') {
+			held = grab(event, ship);
+		} else if (!held) {
+			return;
+		} else if (event.type === 'pointermove') {
+			ship = drag(event, ship);
+		} else {
+			held = false;
+			land(dropAt(ship, at));
+		}
+	}
+
+	function key(event: KeyboardEvent) {
+		if (
+			event.key !== 'ArrowLeft' &&
+			event.key !== 'ArrowRight'
+		)
+			return;
+		event.preventDefault();
+		land(nextTo(at, event));
+	}
+
+	<div
+		class="starhop"
+		data-at={at}
+		data-held={held}
+		style={{
+			'--x': ship.x,
+			'--y': ship.y,
+			'--tilt': ship.tilt,
+		}}
+		onPointerMove={fly}
+		onPointerUp={fly}
+		onPointerCancel={fly}
+		onPointerLeave={fly}
+	>
+		<button
+			class="ship"
+			aria-label="Fly the ship"
+			onPointerDown={fly}
+			onKeyDown={key}
+		/>
+		<i class="window" />
+		<div class="log">
+			<b class="name">{nameOf(at)}</b>
+			{children}
+		</div>
+	</div>
+}
+```
+```ts title="sky.ts"
+// Round the sun at 50, 50, in scene units.
+export const planets = [
+	{ id: 'kettle', x: 26, y: 28, r: 11 },
+	{ id: 'toadstool', x: 78, y: 30, r: 9.5 },
+	{ id: 'hoop', x: 75, y: 76, r: 9.5 },
+	{ id: 'lantern', x: 24, y: 75, r: 10.5 },
+];
+
+const life: Record<string, string> = {
+	kettle: 'Rock crabs, asleep on the lava.',
+	toadstool: 'Moths as big as kites.',
+	hoop: 'Penguins, sliding round the ring.',
+	lantern: 'A keeper who waves at every ship.',
+};
+
+const nothing = 'Nothing. Not even a planet.';
+
+const wait = (ms: number) =>
+	new Promise((done) => setTimeout(done, ms));
+
+// The ship's scanner takes a while to answer.
+export async function scan(name: string) {
+	await wait(1500);
+	return life[name] ?? nothing;
+}
+
+export const nameOf = (id: string) =>
+	id.charAt(0).toUpperCase() + id.slice(1);
+
+const ids = planets.map((planet) => planet.id);
+
+export type Ship = {
+	x: number;
+	y: number;
+	tilt: number;
+};
+
+// It lands on the side away from the sun.
+export function parkOf(id: string, tilt = 0) {
+	const planet = planets[ids.indexOf(id)];
+	if (!planet) return { x: 50, y: 94, tilt: 0 };
+	const { x, y, r } = planet;
+	const away = Math.atan2(y - 50, x - 50);
+	const up = (away * 180) / Math.PI + 90;
+	const turns = Math.round((tilt - up) / 360);
+	return {
+		x: x + Math.cos(away) * r,
+		y: y + Math.sin(away) * r,
+		tilt: up + turns * 360,
+	};
+}
+
+let grip = { x: 0, y: 0, from: parkOf('') };
+
+export function grab(
+	event: PointerEvent,
+	from: Ship,
+) {
+	const { clientX: x, clientY: y } = event;
+	grip = { x, y, from };
+	return true;
+}
+
+const wrap = (degrees: number) =>
+	(((degrees % 360) + 540) % 360) - 180;
+
+// The ship follows the hand, nose first.
+export function drag(
+	event: PointerEvent,
+	ship: Ship,
+) {
+	const scene = event.currentTarget;
+	if (!(scene instanceof Element)) return ship;
+	const unit = scene.clientWidth / 100;
+	const dx = (event.clientX - grip.x) / unit;
+	const dy = (event.clientY - grip.y) / unit;
+	const at = grip.from;
+	const x = Math.min(95, Math.max(5, at.x + dx));
+	const y = Math.min(98, Math.max(16, at.y + dy));
+	const ahead = x - ship.x;
+	const rise = ship.y - y;
+	if (Math.hypot(ahead, rise) < 0.8)
+		return { ...ship, x, y };
+	const heading = Math.atan2(ahead, rise);
+	const degrees = (heading * 180) / Math.PI;
+	const turn = wrap(degrees - ship.tilt);
+	return { x, y, tilt: ship.tilt + turn };
+}
+
+export function nextTo(
+	id: string,
+	event?: KeyboardEvent,
+) {
+	const back = event?.key === 'ArrowLeft';
+	const at = ids.indexOf(id);
+	if (at < 0) return 'kettle';
+	return ids[(at + (back ? 3 : 1)) % 4] ?? id;
+}
+
+// Let go near a planet to land on it.
+// A tap, with no drag, flies on to the next.
+export function dropAt(ship: Ship, from: string) {
+	const { x, y } = grip.from;
+	if (Math.hypot(ship.x - x, ship.y - y) < 1.5)
+		return nextTo(from);
+	const near = planets.find((planet) => {
+		const dx = planet.x - ship.x;
+		const dy = planet.y - ship.y;
+		return Math.hypot(dx, dy) < planet.r + 9;
 	});
+	return near?.id ?? from;
+}
+```
+```css title="style.css"
+.starhop {
+	container-type: inline-size;
+	position: relative;
+	aspect-ratio: 100 / 150;
+	background:
+		url(/examples/ink/data3-sys-map.svg)
+			0 0 / 100% auto no-repeat,
+		url(/examples/ink/data3-sys-console.svg)
+			0 100% / 100% auto no-repeat;
+	font-family: 'Shantell Sans', sans-serif;
+	user-select: none;
+	-webkit-user-select: none;
+	touch-action: pan-y;
+}
+
+.starhop > * {
+	position: absolute;
+	margin: 0;
+}
+
+/* The ship stands on its feet at --x, --y. */
+.starhop .ship {
+	--glow: var(--yellow);
+	all: unset;
+	position: absolute;
+	left: calc(var(--x) * 1cqw - 6.5cqw);
+	top: calc(var(--y) * 1cqw - 18.2cqw);
+	width: 13cqw;
+	height: 18.2cqw;
+	background: url(
+		/examples/ink/data3-sys-ship.svg
+	) 0 0 / 100% 100% no-repeat;
+	transform-origin: 50% 100%;
+	rotate: calc(var(--tilt) * 1deg);
+	cursor: grab;
+	touch-action: none;
+	filter: drop-shadow(0 0 1px var(--glow))
+		drop-shadow(0 0 1px var(--glow))
+		drop-shadow(0 0 8px var(--glow));
+}
+
+.starhop .ship:is(:hover, :focus-visible) {
+	--glow: var(--pink);
+}
+
+.starhop[data-held='true'] .ship {
+	cursor: grabbing;
+}
+
+.starhop .ship::before {
+	content: '';
+	position: absolute;
+	left: 0;
+	top: 84%;
+	width: 100%;
+	height: 10cqw;
+	background: url(
+		/examples/ink/data3-sys-flame.svg
+	) 0 0 / 100% 100% no-repeat;
+	transform-origin: 50% 0;
+	scale: 1 0;
+}
+
+.starhop[data-held='true'] .ship::before {
+	scale: 1 1;
+}
+
+/* The porthole: one frame per planet, the
+   fifth empty for a planet that isn't there. */
+.starhop .window {
+	left: 5cqw;
+	top: 105cqw;
+	width: 40cqw;
+	height: 40cqw;
+	border-radius: 50%;
+	overflow: hidden;
+	background: url(
+		/examples/ink/data3-sys-near.svg
+	) 100% 0 / 500% 100% no-repeat;
+}
+
+.starhop[data-at='kettle'] .window {
+	background-position-x: 0;
+}
+
+.starhop[data-at='toadstool'] .window {
+	background-position-x: 25%;
+}
+
+.starhop[data-at='hoop'] .window {
+	background-position-x: 50%;
+}
+
+.starhop[data-at='lantern'] .window {
+	background-position-x: 75%;
+}
+
+.starhop .window::after {
+	content: '';
+	position: absolute;
+	inset: 0;
+}
+
+/* What the scan finds, once it has found it. */
+.starhop:has(.life) .window::after {
+	background: url(
+		/examples/ink/data3-sys-life.svg
+	) 0 0 / 500% 100% no-repeat;
+	background-position-x: inherit;
+}
+
+.starhop:has(.scanning) .window::after {
+	background: linear-gradient(
+		transparent 40%,
+		rgb(169 208 234 / 0.5) 50%,
+		transparent 60%
+	) 0 0 / 100% 300% no-repeat;
+	animation: starhop-scan 1.4s linear infinite;
+}
+
+.starhop .log {
+	left: 54cqw;
+	top: 109cqw;
+	width: 40cqw;
+}
+
+.starhop .name {
+	display: block;
+	font-size: 7cqw;
+	line-height: 1.2;
+	padding-bottom: 1.4cqw;
+	border-bottom: 1.5px solid;
+}
+
+.starhop :is(.life, .scanning) {
+	margin: 2.4cqw 0 0;
+	font-size: 4.6cqw;
+	line-height: 1.3;
+}
+
+.starhop .scanning {
+	animation: starhop-dots 0.7s steps(2) infinite;
+}
+
+.starhop .life {
+	animation: starhop-type 0.7s steps(14, end);
+}
+
+@keyframes starhop-dots {
+	from {
+		opacity: 0.7;
+	}
+	to {
+		opacity: 0.3;
+	}
+}
+
+@keyframes starhop-type {
+	from {
+		clip-path: inset(0 100% 0 0);
+	}
+}
+
+@keyframes starhop-scan {
+	from {
+		background-position: 0 100%;
+	}
+	to {
+		background-position: 0 0;
+	}
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.starhop:not([data-held='true']) .ship {
+		transition:
+			left 0.5s ease-in-out,
+			top 0.5s ease-in-out,
+			rotate 0.5s ease-in-out;
+	}
+
+	.starhop .ship::before {
+		transition: scale 0.15s;
+	}
+
+	.starhop:has(.life) .window::after {
+		transform-origin: 50% 90%;
+		animation: starhop-pop 0.5s ease-out;
+	}
+
+	@keyframes starhop-pop {
+		0% {
+			opacity: 0;
+			scale: 1 0.3;
+		}
+		60% {
+			scale: 1 1.12;
+		}
+	}
+
+	.starhop[data-held='true'] .ship::before {
+		animation: starhop-jet 0.2s infinite;
+	}
+
+	@keyframes starhop-jet {
+		50% {
+			scale: 0.9 0.75;
+		}
+	}
 }
 ```
 </Code>
 
-Keep in mind:
+<Collapsible sprite="bulb" summary="What if the data is quick, or fails?">
 
-- Data that is ready within a few milliseconds goes out with the rest, and `@pending` is never sent.
-- The router can't wait for all the data first. A slow `@try` always sends its `@pending` content first, with two exceptions: a `@try` with only `@catch`, and a page that sets its status from that value ([a page can answer with a status](/router/pages#when-the-lookup-is-async)). In both, the page waits for the value, so the content shows even without JavaScript.
-- Without JavaScript, `@pending` stays on screen when the data comes after the rest of the page, because putting that content in place needs JavaScript.
-- On the server, a `fetch` to your own API route goes out without the visitor's cookies, so a route that checks who is asking refuses it. Call the server code directly, as `loadReviews` does.
+Data that's ready within 10 milliseconds is already on the page when it opens, so its `@pending` never shows. Data that fails to load shows `@catch` in its place, and the rest of the page still shows.
 
-<Collapsible
-	sprite="star-badge"
-	summary="Coming from another framework?"
-	text="The router has no loader or action export. A page gets only params, url, status and http as props. Data comes from async values inside the page, and slow parts arrive later in the same response."
-/>
+</Collapsible>
 
-Some requests want JSON, not a page. [Answer them with API routes](/router/api-routes).
+<Collapsible sprite="bulb" summary="What does a click do while the next page loads?">
+
+The page you're on stays, and keeps working, for up to a quarter of a second. If the next page's data arrives in that time, it appears complete. If not, it appears with its `@pending`, and the data shows when it arrives. Click a second link before the first page has appeared, and only the second one shows.
+
+Resting the pointer on a link starts loading its page, data included, so by the click it's often ready.
+
+</Collapsible>
+
+## A search can live in the address
+
+A search kept in state is gone after a reload, and a friend you send the link to never sees it. Put it in the address after a `?` instead:
+
+- **`url.searchParams`** reads it when the page opens.
+- **`navigate()`** writes a new one.
+
+Turn the blade and light a rune, then press the reload button above it. It opens the way you left it.
+
+<Code bleed resultSize={40} lines={18} address="/cleaver" steps={[{ label: 'Light the snowflake rune and turn the blade. Then press reload above it.', shows: 'Frost lit' }, { label: 'In the address bar, change frost to storm.', shows: 'Storm lit' }]}>
+```tsui title="pages/cleaver.tsui"
+import { navigate } from '@markless/router';
+import { Menu } from '../menu.tsui';
+
+export default function Cleaver({
+	url,
+}: { url: URL }) @{
+	const search = url.searchParams;
+	const turn = search.get('turn') ?? '30';
+	const rune = search.get('rune') ?? '';
+
+	function look(address: string) {
+		navigate(address);
+	}
+
+	<Menu
+		turn={turn}
+		rune={rune}
+		onLook={look}
+	/>
+}
+```
+```tsui title="menu.tsui"
+import { state } from '@markless/core';
+import { drag, grab, moved } from './blade.ts';
+import { addressOf, litOf } from './blade.ts';
+import { runes, step } from './blade.ts';
+
+// Drag to turn it, tap a rune to light it.
+export function Menu({
+	turn,
+	rune,
+	onLook,
+}: {
+	turn: string;
+	rune: string;
+	onLook: (address: string) => void;
+}) @{
+	let angle = state(Number(turn));
+	let lit = state(rune);
+	let held = state(false);
+
+	function hold(event: PointerEvent) {
+		if (event.type === 'pointerdown') {
+			held = grab(event, angle);
+		} else if (!held) {
+			return;
+		} else if (event.buttons > 0) {
+			angle = drag(event);
+		} else {
+			held = false;
+			if (!moved(angle)) return;
+			onLook(addressOf(angle, lit));
+		}
+	}
+
+	function key(event: KeyboardEvent) {
+		if (
+			event.key !== 'ArrowLeft' &&
+			event.key !== 'ArrowRight'
+		)
+			return;
+		event.preventDefault();
+		onLook(addressOf(step(angle, event), lit));
+	}
+
+	function light(name: string) {
+		onLook(addressOf(angle, name));
+	}
+
+	<div
+		class="gravecleaver"
+		data-held={held}
+		data-rune={lit}
+		style={{ '--turn': angle }}
+		onPointerDown={hold}
+		onPointerMove={hold}
+		onPointerUp={hold}
+		onPointerCancel={hold}
+		onKeyDown={key}
+	>
+		<p class="title">
+			<small>Inspect</small>
+			<b>Gravecleaver</b>
+			Two hands. Very heavy.
+		</p>
+		<div class="blade">
+			<i class="back" />
+			<i class="spine" />
+			<i class="edge" />
+			<i class="side" />
+			<div class="front">
+				@for (const name of runes; key name) {
+					<button
+						class="rune"
+						data-rune={name}
+						data-lit={name === lit}
+						aria-label={'Light ' + name}
+						onClick={() => light(name)}
+					/>
+				}
+			</div>
+		</div>
+		<p class="lit">{litOf(lit)}</p>
+	</div>
+}
+```
+```ts title="blade.ts"
+// The view goes in the address, after the ?.
+export const addressOf = (
+	turn: number,
+	rune: string,
+) => `/cleaver?turn=${turn}&rune=${rune}`;
+
+const lit: Record<string, string> = {
+	ember: 'Ember lit',
+	frost: 'Frost lit',
+	storm: 'Storm lit',
+};
+
+export const runes = Object.keys(lit);
+
+export const litOf = (rune: string) =>
+	lit[rune] ?? 'No rune lit';
+
+const round = (angle: number) =>
+	((Math.round(angle) % 360) + 360) % 360;
+
+let grip = { x: 0, from: 0 };
+
+export function grab(
+	event: PointerEvent,
+	angle: number,
+) {
+	grip = { x: event.clientX, from: angle };
+	return true;
+}
+
+// Half a degree for every pixel the hand moves.
+export const drag = (event: PointerEvent) =>
+	round(grip.from + (event.clientX - grip.x) / 2);
+
+export const moved = (angle: number) =>
+	angle !== grip.from;
+
+// An arrow key turns it a twelfth of the way.
+export function step(
+	angle: number,
+	event: KeyboardEvent,
+) {
+	const by = event.key === 'ArrowLeft' ? -30 : 30;
+	return round(angle + by);
+}
+```
+```css title="style.css"
+.gravecleaver {
+	--glow: transparent;
+	container-type: inline-size;
+	position: relative;
+	aspect-ratio: 100 / 150;
+	background: url(
+		/examples/ink/data3-cl-menu.svg
+	) 0 0 / 100% 100% no-repeat;
+	color: #ebe2cc;
+	font-family: 'Shantell Sans', sans-serif;
+	cursor: grab;
+	user-select: none;
+	-webkit-user-select: none;
+	touch-action: pan-y;
+}
+
+.gravecleaver[data-held='true'] {
+	cursor: grabbing;
+}
+
+.gravecleaver[data-rune='ember'] {
+	--glow: #ff8a3d;
+}
+
+.gravecleaver[data-rune='frost'] {
+	--glow: #8fd3ff;
+}
+
+.gravecleaver[data-rune='storm'] {
+	--glow: #ffe066;
+}
+
+/* The floor ring takes the lit rune's colour. */
+.gravecleaver::before {
+	content: '';
+	position: absolute;
+	inset: 0;
+	border-radius: 5cqw;
+	background: radial-gradient(
+		50% 12% at 50% 83%,
+		var(--glow),
+		transparent
+	);
+	opacity: 0.55;
+}
+
+.gravecleaver > * {
+	position: absolute;
+	margin: 0;
+}
+
+.gravecleaver .title {
+	left: 8cqw;
+	top: 7cqw;
+	font-size: 3.6cqw;
+	opacity: 0.85;
+}
+
+.gravecleaver .title small {
+	display: block;
+	font-size: 3cqw;
+	letter-spacing: 0.4em;
+	text-transform: uppercase;
+	opacity: 0.6;
+}
+
+.gravecleaver .title b {
+	display: block;
+	font-size: 7.5cqw;
+	line-height: 1.1;
+}
+
+.gravecleaver .lit {
+	left: 0;
+	right: 0;
+	bottom: 8cqw;
+	font-size: 4.6cqw;
+	text-align: center;
+	color: var(--glow);
+}
+
+.gravecleaver:not([data-rune]) .lit,
+.gravecleaver[data-rune=''] .lit {
+	color: inherit;
+	opacity: 0.6;
+}
+
+/* The blade turns round its middle. A face
+   turned away is hidden, for Safari too. */
+.gravecleaver .blade {
+	--light: cos(calc(var(--turn) * 1deg));
+	left: 34cqw;
+	top: 24cqw;
+	width: 32cqw;
+	height: 96cqw;
+	transform-style: preserve-3d;
+	transform: perspective(160cqw)
+		rotateY(calc(var(--turn) * 1deg));
+	pointer-events: none;
+}
+
+.gravecleaver .blade > * {
+	position: absolute;
+	inset: 0;
+	backface-visibility: hidden;
+	background: 0 0 / 100% 100% no-repeat;
+}
+
+.gravecleaver .front {
+	background-image: url(
+		/examples/ink/data3-cl-front.svg
+	);
+	transform: translateZ(1.2cqw);
+	opacity: clamp(0, var(--light) * 50, 1);
+	filter: brightness(
+		calc(0.85 + 0.3 * var(--light))
+	) drop-shadow(0 0 2cqw var(--glow));
+}
+
+.gravecleaver .back {
+	background-image: url(
+		/examples/ink/data3-cl-back.svg
+	);
+	transform: rotateY(180deg) translateZ(1.2cqw);
+	opacity: clamp(0, var(--light) * -50, 1);
+	filter: brightness(
+		calc(0.85 - 0.3 * var(--light))
+	) drop-shadow(0 0 2cqw var(--glow));
+}
+
+/* Spine, edge and hilt, side-on. */
+.gravecleaver .blade > :is(.spine, .edge) {
+	width: 2.4cqw;
+	backface-visibility: visible;
+	transform: rotateY(90deg);
+}
+
+.gravecleaver .spine {
+	left: calc(16% - 1.2cqw);
+	background-image: url(
+		/examples/ink/data3-cl-spine.svg
+	);
+}
+
+.gravecleaver .edge {
+	left: calc(87% - 1.2cqw);
+	background-image: url(
+		/examples/ink/data3-cl-edge.svg
+	);
+}
+
+.gravecleaver .side {
+	background-image: url(
+		/examples/ink/data3-cl-side.svg
+	);
+	backface-visibility: visible;
+	transform: rotateY(90deg);
+}
+
+.gravecleaver .rune {
+	all: unset;
+	position: absolute;
+	left: 50%;
+	width: 11cqw;
+	height: 11cqw;
+	margin: -5.5cqw;
+	background: url(
+		/examples/ink/data3-cl-runes.svg
+	) 0 0 / 300% 100% no-repeat;
+	opacity: 0.55;
+	cursor: pointer;
+	pointer-events: auto;
+}
+
+.gravecleaver .rune[data-rune='ember'] {
+	top: 26.7%;
+}
+
+.gravecleaver .rune[data-rune='frost'] {
+	top: 39.3%;
+	background-position-x: 50%;
+}
+
+.gravecleaver .rune[data-rune='storm'] {
+	top: 52%;
+	background-position-x: 100%;
+}
+
+.gravecleaver .rune:is(:hover, :focus-visible) {
+	opacity: 0.75;
+}
+
+.gravecleaver .rune[data-lit='true'] {
+	opacity: 1;
+	filter: drop-shadow(0 0 1px var(--glow))
+		drop-shadow(0 0 3cqw var(--glow));
+}
+```
+</Code>
+
+<Collapsible sprite="bulb" summary="What does Back show: the old page or a fresh one?">
+
+The old page, at once. Markless keeps each page you reached by a click, so Back shows it straight away, scrolled to where you were, with the data it had. Then it loads that data again, with no `@pending` and no `aria-busy` mark, and the new answer replaces the old one when it arrives. If loading it again fails, the old answer stays and `@catch` shows after it.
+
+The page you first opened, before any click, isn't kept: Back to it loads it again and shows its `@pending`.
+
+</Collapsible>
+
+<Collapsible sprite="bulb" summary="Can a page answer 404 when its data loads slowly?">
+
+Yes. Read the value in the page body and set the status there: `if (cup === null) http.response.status = 404;`. The status is sent with the first part of the page, so the whole page then waits for that value, and a first visit never shows its `@pending`. The build stops if `computed(async …)` reads `http`.
+
+</Collapsible>
+
+<Collapsible sprite="balance" summary="Coming from Next.js or Remix?">
+
+There is no `loader` to export and no `getServerSideProps`. A page gets four props, `params`, `url`, `status` and `http`, and loads its data with `computed(async …)` next to where it shows it. A slow part works like a Suspense boundary with its fallback: the page arrives first and the slow part follows on the same request. The page body itself never uses `await`.
+
+</Collapsible>
+
+Some requests want data, not a page. [Answer them with API routes](/router/api-routes).

@@ -66,7 +66,7 @@ panel has no name. The family then writes no `aria-labelledby` and no `aria-desc
 
 Render `popover.title` and it names the panel: the content points `aria-labelledby` at it, with no prop. VoiceOver and NVDA both read that name, on focus and on a walk, wherever the surface sits on the page. Use `aria-label` on `popover.content` only when there is no title. With a title rendered, `aria-labelledby` outranks `aria-label` in the accessible name, so an `aria-label` beside a title changes nothing.
 
-```tsrx
+```tsui
 <popover.content>
 	<popover.title>Share this page</popover.title>
 	<popover.description>Anyone with the link can read it.</popover.description>
@@ -78,7 +78,7 @@ Render `popover.title` and it names the panel: the content points `aria-labelled
 `onChange` gets the new value each time the panel opens or closes. **Escape** and a press outside
 call it too.
 
-```tsrx
+```tsui
 <popover.root open={showing} onChange={onShowingChange}>
 ```
 

@@ -1,0 +1,63 @@
+{
+	"event": "build-shared-heist-plod",
+	"range": [
+		1150,
+		1250
+	],
+	"loudness": -9,
+	"takes": [
+		{
+			"take": "a",
+			"says": "The guard plods after you, loops: two real slow heavy footsteps on a hard floor, one at 0 and one at 600 ms, so each lands with a stride of his 1.2 s walk; stops when he swings, catches you or you leave",
+			"vary": {
+				"pitch": 0,
+				"gain": 0
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/367054.mp3@520+520",
+						"freesound/367054.mp3@520+520",
+						"freesound/367054.mp3@520+520"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 70
+						}
+					],
+					"env": {
+						"attack": 2,
+						"hold": 200,
+						"decay": 300
+					}
+				},
+				{
+					"files": [
+						"freesound/367054.mp3@1870+600",
+						"freesound/367054.mp3@1870+600",
+						"freesound/367054.mp3@1870+600"
+					],
+					"at": 600,
+					"gain": -1,
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 70
+						}
+					],
+					"env": {
+						"attack": 2,
+						"hold": 200,
+						"decay": 380
+					}
+				}
+			],
+			"bus": {
+				"tail": -120,
+				"fade": 0,
+				"loop": 10
+			}
+		}
+	]
+}

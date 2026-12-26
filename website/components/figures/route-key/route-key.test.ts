@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { describeTry, flip, GOOD, TYPO } from './model.ts';
 import { drawing } from './key.ts';
+import { compactArt } from '../ink/compact-path.ts';
 
 const keyArt = drawing();
 
@@ -53,7 +54,7 @@ describe('frozen art', () => {
 		const module = `// Written by route-key.test.ts from key.ts. Refresh with the figure test's -u flag.
 import type { drawing } from './key.ts';
 
-export const art: ReturnType<typeof drawing> = ${JSON.stringify(keyArt, null, '\t')};
+export const art: ReturnType<typeof drawing> = ${JSON.stringify(compactArt(keyArt), null, '\t')};
 `;
 		await expect(module).toMatchFileSnapshot('./key.art.ts');
 	});

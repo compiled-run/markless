@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { clock, EXEC_KB, executedSoFar, fill, FIRST_CLICK_S, ready, SPEED } from './race-model.ts';
 import { drawing } from './race.ts';
+import { compactArt } from '../ink/compact-path.ts';
 
 const sceneArt = drawing();
 const page = readFileSync(new URL('../../../pages/how-it-works/index.mdx', import.meta.url), 'utf8');
@@ -37,7 +38,7 @@ describe('frozen art', () => {
 		await expect(`// Written by race.test.ts from race.ts. Run the figure test with -u to refresh.
 import type { drawing } from './race.ts';
 
-export const art: ReturnType<typeof drawing> = ${JSON.stringify(sceneArt, null, '\t')};
+export const art: ReturnType<typeof drawing> = ${JSON.stringify(compactArt(sceneArt), null, '\t')};
 `).toMatchFileSnapshot('./race.art.ts');
 	});
 });

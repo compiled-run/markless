@@ -34,6 +34,17 @@ const baseInput = {
 	symbolRoutes: [],
 };
 
+test('only a page that can hold a shared() definition loads the shared() half of the graph', () => {
+	const install = 'installMarklessSharedPlane();';
+
+	expect(emitResumeModule({ ...baseInput, holdsShared: true })).toContain(install);
+	expect(emitResumeModule(baseInput)).not.toContain(install);
+
+	expect(emitSourceModule({ ...baseInput, holdsShared: true })).toContain(install);
+	expect(emitSourceModule(baseInput)).not.toContain(install);
+	expect(emitSourceModule({ ...baseInput, environment: 'server', holdsShared: true })).not.toContain(install);
+});
+
 test('emitSourceModule keeps full resume behind a dynamic handoff', () => {
 	const code = emitSourceModule({
 		...baseInput,

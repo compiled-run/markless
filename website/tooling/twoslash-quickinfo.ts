@@ -4,6 +4,7 @@ import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
+import { elementHover } from './html-elements.ts';
 import { compileToVolarMappings } from '@markless/compiler/editor';
 import { isMarklessSourceFile } from '@markless/compiler/source-files';
 
@@ -58,6 +59,8 @@ export type QuickInfo = {
 	readonly signature: string;
 	/** The symbol's doc comment on one line, or empty when it has none. */
 	readonly doc: string;
+	/** Set for a tag, whose title is the tag in the code face and then this word, like `HTML element`. */
+	readonly kind?: string;
 };
 
 export type QuickInfoService = {
@@ -68,7 +71,7 @@ export type QuickInfoService = {
 const SITE_ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 
 /** Fence language -> the extension its virtual file gets. Anything else is skipped. */
-const FENCE_EXTENSION: Readonly<Record<string, string>> = { tsrx: '.tsui' };
+const FENCE_EXTENSION: Readonly<Record<string, string>> = { tsui: '.tsui' };
 
 /** Whether a fence of this language has types to ask for, before paying for the program. */
 export function hasQuickInfo(language: string): boolean {
@@ -111,9 +114,37 @@ function displayPartsToString(parts: readonly ts.SymbolDisplayPart[] | undefined
 	return (parts ?? []).map((part) => part.text).join('');
 }
 
-/** One line, the way a tooltip shows it. Quick info puts the signature on the first. */
+/** The whole quick info on one line, without an alias's trailing import line, its long object types folded to fit. */
 function signatureLine(parts: readonly ts.SymbolDisplayPart[] | undefined): string {
-	return displayPartsToString(parts).split('\n', 1)[0].replace(/\s+/g, ' ').trim();
+	const text = displayPartsToString(parts).replace(/\n(?:import|export) [^\n]*$/, '');
+	return readableSignature(flatten(text));
+}
+
+const READABLE_SIGNATURE_LENGTH = 90;
+
+/** Folds the largest `{ ... }` body to `{ … }` until the line fits, so a type is shortened but never cut mid-way. */
+export function readableSignature(text: string): string {
+	let line = text;
+	while (line.length > READABLE_SIGNATURE_LENGTH) {
+		const largest = largestObjectBody(line);
+		if (!largest) break;
+		line = `${line.slice(0, largest.open + 1)} … ${line.slice(largest.close)}`;
+	}
+	return line;
+}
+
+function largestObjectBody(line: string): { open: number; close: number } | undefined {
+	const opens: number[] = [];
+	let largest: { open: number; close: number } | undefined;
+	for (let at = 0; at < line.length; at++) {
+		if (line[at] === '{') opens.push(at);
+		else if (line[at] === '}' && opens.length > 0) {
+			const open = opens.pop()!;
+			if (line.slice(open + 1, at).trim() === '…') continue;
+			if (!largest || at - open > largest.close - largest.open) largest = { open, close: at };
+		}
+	}
+	return largest;
 }
 
 /** A doc comment as the plain sentences a tooltip reads: a closing link-only paragraph goes, other links keep their text, emphasis marks go, backticks stay. */
@@ -130,12 +161,12 @@ function flatten(text: string): string {
 	return text.replace(/\s+/g, ' ').trim();
 }
 
-const TSRX_LANGUAGE_ID = 'markless-tsrx';
+const TSUI_LANGUAGE_ID = 'markless-tsui';
 
 /** The TSX the editor compiler makes of one `.tsui` file, in the shape Volar serves. */
-class TsrxVirtualCode {
+class TsuiVirtualCode {
 	readonly id = 'root';
-	readonly languageId = TSRX_LANGUAGE_ID;
+	readonly languageId = TSUI_LANGUAGE_ID;
 	snapshot = ts.ScriptSnapshot.fromString('');
 	mappings: ReturnType<typeof compileToVolarMappings>['mappings'] = [];
 	sourceAst: unknown;
@@ -165,14 +196,14 @@ class TsrxVirtualCode {
 function marklessLanguagePlugin(): unknown {
 	return {
 		getLanguageId: (scriptId: string) =>
-			isMarklessSourceFile(scriptId) ? TSRX_LANGUAGE_ID : undefined,
+			isMarklessSourceFile(scriptId) ? TSUI_LANGUAGE_ID : undefined,
 		createVirtualCode: (scriptId: string, languageId: string, snapshot: ts.IScriptSnapshot) =>
-			languageId === TSRX_LANGUAGE_ID ? new TsrxVirtualCode(scriptId, snapshot) : undefined,
+			languageId === TSUI_LANGUAGE_ID ? new TsuiVirtualCode(scriptId, snapshot) : undefined,
 		updateVirtualCode(
 			_scriptId: string,
-			virtualCode: TsrxVirtualCode,
+			virtualCode: TsuiVirtualCode,
 			snapshot: ts.IScriptSnapshot,
-		): TsrxVirtualCode {
+		): TsuiVirtualCode {
 			virtualCode.update(snapshot);
 			return virtualCode;
 		},
@@ -411,10 +442,35 @@ function createService(): {
 
 let shared: ReturnType<typeof createService> | undefined;
 
+const CANNOT_FIND_NAME = 2304;
+
+/** A tag name written straight after `<` or `</`, which the checker reads as a property of the element table. */
+function isIntrinsicTag(code: string, start: number, length: number, info: ts.QuickInfo): boolean {
+	if (info.kind !== ts.ScriptElementKind.memberVariableElement) return false;
+	const before = code.slice(Math.max(0, start - 2), start);
+	return (before.endsWith('<') || before === '</') && code[start + length] !== '.';
+}
+
 export function createQuickInfoService(): QuickInfoService {
 	shared ??= createService();
 	const { selectFence, proxy, closesAuthoredTag } = shared;
 	const cache = new Map<string, readonly QuickInfo[]>();
+
+	// A fragment fence leaves out its `@markless/core` import; without one every value it derives is `any`.
+	const withCoreImports = (file: FenceFile): FenceFile => {
+		const missing = new Set<string>();
+		for (const diagnostic of proxy.getSemanticDiagnostics(file.fileName)) {
+			if (diagnostic.code !== CANNOT_FIND_NAME || diagnostic.start === undefined) continue;
+			missing.add(file.text.slice(diagnostic.start, diagnostic.start + (diagnostic.length ?? 0)));
+		}
+		if (missing.size === 0) return file;
+		const names = [...missing].sort().join(', ');
+		return selectFence(
+			createHash('sha256').update(file.fileName).update(names).digest('hex'),
+			extensionOf(file.fileName),
+			`${file.text}\nimport { ${names} } from '@markless/core';\n`,
+		);
+	};
 
 	return {
 		queryFence(code: string, language: string): readonly QuickInfo[] {
@@ -425,9 +481,9 @@ export function createQuickInfoService(): QuickInfoService {
 				.update('\0')
 				.update(code)
 				.digest('hex');
-			const file = selectFence(key, extension, code);
 			const cached = cache.get(key);
 			if (cached) return cached;
+			const file = withCoreImports(selectFence(key, extension, code));
 			// A docs snippet that opens a tag without closing it describes a prop, not code to type.
 			if (closesAuthoredTag(file.fileName)) {
 				const none: readonly QuickInfo[] = [];
@@ -449,6 +505,13 @@ export function createQuickInfoService(): QuickInfoService {
 				if (!info || info.kind === ts.ScriptElementKind.moduleElement) continue;
 				const { length, start } = info.textSpan;
 				if (length <= 0 || start + length > code.length || seen.has(start)) continue;
+				if (isIntrinsicTag(code, start, length, info)) {
+					const element = elementHover(code.slice(start, start + length));
+					if (!element) continue;
+					seen.add(start);
+					found.push({ ...element, length, start });
+					continue;
+				}
 				const signature = signatureLine(info.displayParts);
 				if (!signature) continue;
 				seen.add(start);

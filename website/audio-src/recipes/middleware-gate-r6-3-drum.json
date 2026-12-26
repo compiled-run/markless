@@ -1,0 +1,33 @@
+{
+	"event": "middleware-gate-r6-3-drum",
+	"range": [
+		700,
+		1300
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "The rival beaten: one big taiko hit at the end of the exchange, the last stroke of a real taiko pattern (Xinematix), ringing out",
+			"vary": {
+				"pitch": 0.3,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/491278.mp3@7980+1150"
+					],
+					"env": {
+						"attack": 2,
+						"hold": 500,
+						"decay": 600
+					}
+				}
+			],
+			"bus": {
+				"tail": -45,
+				"fade": 60
+			}
+		}
+	]
+}

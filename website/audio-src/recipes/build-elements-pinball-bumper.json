@@ -1,0 +1,20 @@
+{
+	"event": "build-elements-pinball-bumper",
+	"range": [60, 300],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Real pop bumper: three bumper kicks recorded on the same 1977 Gottlieb table as the plunger and the drain, cut short so each is one coil thwack inside the 220 ms glow",
+			"vary": { "pitch": 0.5, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/450265.mp3@1153+170", "freesound/450265.mp3@3500+160", "freesound/450265.mp3@1621+160"],
+					"filters": [{ "type": "highpass", "freq": 70 }],
+					"env": { "attack": 0.2, "hold": 25, "decay": 150 },
+					"gain": 0
+				}
+			],
+			"bus": { "tail": -46, "fade": 20 }
+		}
+	]
+}

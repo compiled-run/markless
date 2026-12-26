@@ -1,0 +1,29 @@
+{
+	"event": "concepts-async-corridor-steps",
+	"range": [250, 350],
+	"loudness": -8,
+	"takes": [
+		{
+			"take": "a",
+			"says": "Knight's footsteps, loops: two real armoured footsteps on a stone castle floor, one at 0 and one at 150 ms, so each foot lands with a frame of his 300 ms walk cycle; loops while he walks and stops when he stops or the loading screen hides him",
+			"vary": { "pitch": 0.6, "gain": 0 },
+			"layers": [
+				{
+					"files": ["freesound/770083.mp3@712+140", "freesound/770083.mp3@2115+140", "freesound/770083.mp3@712+140"],
+					"pitch": 2,
+					"filters": [{ "type": "highpass", "freq": 140 }],
+					"env": { "attack": 0.3, "hold": 20, "decay": 115 }
+				},
+				{
+					"files": ["freesound/770083.mp3@1425+180", "freesound/770083.mp3@2850+180", "freesound/770083.mp3@2850+180"],
+					"at": 150,
+					"pitch": 2,
+					"filters": [{ "type": "highpass", "freq": 140 }],
+					"env": { "attack": 0.3, "hold": 20, "decay": 155 },
+					"gain": -1
+				}
+			],
+			"bus": { "tail": -90, "fade": 0, "loop": 10 }
+		}
+	]
+}

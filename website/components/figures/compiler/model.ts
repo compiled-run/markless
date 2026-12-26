@@ -7,7 +7,7 @@ export default function Chat() @{
 	<>
 		<p>Typing: {draft}</p>
 		<input
-			onInput={(e) => (draft = e.target.value)}
+			onInput={(event) => (draft = event.currentTarget.value)}
 		/>
 	</>
 }`;
