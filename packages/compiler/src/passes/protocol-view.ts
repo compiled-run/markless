@@ -1028,9 +1028,12 @@ function enclosingRowField(
 	emitted: ReadonlySet<string>,
 ): NonNullable<NonNullable<ProtocolViewPayload['keyedRepeats']>[number]['enclosingRow']> | null {
 	if (!enclosing || !emitted.has(enclosing.repeatId)) return null;
-	const parentHostPath = hostPathsForChunk(input, enclosing.rowChunkId, true).get(
-		repeat.parentHostNodeId,
-	);
+	const parentHostPath =
+		enclosing.rowRange && repeat.parentHostNodeId === enclosing.parentHostNodeId
+			? []
+			: hostPathsForChunk(input, enclosing.rowChunkId, !enclosing.rowRange).get(
+					repeat.parentHostNodeId,
+				);
 	const inArm = parentHostPath ? undefined : rowArmParent(input, enclosing, repeat.parentHostNodeId);
 	if (!parentHostPath && !inArm) return null;
 	return {
@@ -1510,6 +1513,8 @@ function fixedRows(
 ): boolean {
 	const graph = input.semanticGraph;
 	const root = renderDataOf(input).root?.componentName;
+	// Ranged rows hold a list only when nothing can change either.
+	if (render.rowRange && graph?.keyedRepeats.some((each) => each.enclosingRepeatId === repeat.id)) return true;
 	if (input.source?.routeRoot !== true || !graph || graph.pageQueryInPlace || !root || repeat.enclosingRepeatId)
 		return false;
 	const semantic = graph.keyedRepeats.find((candidate) => candidate.id === repeat.id);

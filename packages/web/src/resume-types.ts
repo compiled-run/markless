@@ -175,7 +175,8 @@ export type ResumeKeyedRepeatRecord = NonNullable<ProtocolViewPayload['keyedRepe
 /** Wires the nested repeats inside one row a keyed repeat registered. */
 export type ResumeRepeatRowHook = (
 	repeat: ResumeKeyedRepeatRecord,
-	rowRoot: ResumeDomElement,
+	/** The row's element, or what a ranged row holds between its comments. */
+	rowRoot: ResumeDomElement | { readonly childNodes: ReadonlyArray<ResumeDomNode> },
 	rowKey: unknown,
 	/** The element an arm-relative address names while the row shows that arm. */
 	armHost?: (at: ResumeKeyedRepeatRecord['rowEvents'][number]) => ResumeDomElement | undefined,

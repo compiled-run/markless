@@ -1,5 +1,5 @@
 import type { RuntimeGraph } from '@markless/runtime';
-import { marklessElementAt } from '../resume-anchor-census.ts';
+import { marklessElementAt, pageNodes } from '../resume-anchor-census.ts';
 import { protocolRowSegment } from '../../../serializer/src/protocol/instance-path.ts';
 import {
 	findRepeatItemByKey,
@@ -10,6 +10,7 @@ import {
 } from '../resume-keyed-repeats.ts';
 import type {
 	ResumeDomElement,
+	ResumeDomNode,
 	ResumeKeyedRepeatRecord,
 	ResumeRepeatRowHook,
 } from '../resume-types.ts';
@@ -97,7 +98,14 @@ export function wireNestedRepeats(
 				const parent = parentOf(record);
 				if (!parent) continue;
 				const item = () => findRepeatItemByKey(input.graph, enclosing, rowKey);
-				const instance = nestedInstance(input.graph, record, enclosing, rowKey, item);
+				const instance = nestedInstance(
+					input.graph,
+					record,
+					enclosing,
+					rowKey,
+					item,
+					standsBare(rowRoot, record) ? offsetsIn(parent, rowRoot.childNodes, record) : undefined,
+				);
 				const root = record.enclosingRow!.itemPath
 					? (roots.get(enclosing) ?? {
 							graphNodeId: enclosing.collectionGraphNodeId ?? '',
@@ -132,7 +140,9 @@ export function wireNestedRepeats(
 			wireRows(rowsOf(wired, enclosing), (record) =>
 				record.enclosingRow!.arm
 					? undefined
-					: marklessElementAt(rowRoot, record.enclosingRow!.parentHostPath),
+					: standsBare(rowRoot, record)
+						? (rowRoot.childNodes[0] as ResumeDomElement | undefined)?.parentElement ?? undefined
+						: marklessElementAt(rowRoot, record.enclosingRow!.parentHostPath),
 			);
 		wireRows(rowsOf(armWired, enclosing), (record) =>
 			record.enclosingRow!.arm
@@ -156,12 +166,35 @@ export function wireNestedRepeats(
 	return top ? top.then(settled) : settled();
 }
 
+type Row = Parameters<ResumeRepeatRowHook>[1];
+type Offsets = Pick<ResumeKeyedRepeatRecord, 'rowStartOffset' | 'rowEndOffset'>;
+
+// The list stands straight in a row that has no element, so it shares its parent with the other rows' lists.
+const standsBare = (row: Row, record: ResumeKeyedRepeatRecord): row is Exclude<Row, ResumeDomElement> =>
+	!('nodeType' in row) && !record.enclosingRow!.arm && record.enclosingRow!.parentHostPath.length === 0;
+
+// The record counts the elements beside the list inside its row; the parent holds the other rows' too.
+function offsetsIn(
+	parent: ResumeDomElement,
+	row: ReadonlyArray<ResumeDomNode>,
+	record: ResumeKeyedRepeatRecord,
+): Offsets {
+	const nodes = pageNodes<ResumeDomNode>(parent),
+		start = nodes.indexOf(row[0]!);
+	const elements = (from: number, to?: number) =>
+		nodes.slice(from, to).filter((node) => node.nodeType === 1).length;
+	return record.rowEndOffset === undefined
+		? { rowStartOffset: elements(0, start) + (record.rowStartOffset ?? 0) }
+		: { rowEndOffset: elements(start + row.length) + record.rowEndOffset };
+}
+
 function nestedInstance(
 	graph: RuntimeGraph,
 	record: ResumeKeyedRepeatRecord,
 	enclosing: NestedRecord,
 	rowKey: unknown,
 	item: () => unknown,
+	offsets?: Offsets,
 ): NestedRecord {
 	const { enclosingRow, ...own } = record;
 	const enclosingId = enclosingRow?.repeatId ?? enclosing.id,
@@ -175,6 +208,7 @@ function nestedInstance(
 	});
 	const instance: NestedRecord = {
 		...own,
+		...offsets,
 		rowPath: (enclosing.rowPath ?? '') + protocolRowSegment(rowKey),
 		locals: () => ({ ...enclosing.locals?.(), [enclosing.itemName]: item() }),
 		authoredId: record.id.slice(prefix.length),

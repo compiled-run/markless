@@ -602,7 +602,8 @@ export type ProtocolViewPayload = {
 		 * repeat's record by host keeps or moves this one with it.
 		 *
 		 * `parentHostPath` walks from an enclosing row's root to this repeat's parent,
-		 * ROW-ROOT-relative like `rowEvents[].hostPath`. `itemPath` is present when
+		 * ROW-ROOT-relative like `rowEvents[].hostPath`; `[]` in a `rowRange` row is the
+		 * element the row itself stands in. `itemPath` is present when
 		 * the collection is a path on the enclosing row's item (`group.items`); the
 		 * collection then reads the outermost enclosing collection with a `'*'`
 		 * segment for each enclosing row (`['*', 'items']`), which reads nothing on
