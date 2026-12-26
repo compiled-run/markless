@@ -22,8 +22,8 @@ async function build(edit: (source: string) => string) {
 	const root = await realpath(await mkdtemp(join(tmpdir(), 'markless-save-after-deploy-')));
 	roots.push(root);
 	await cp(fixture, root, { recursive: true, filter: (source) => !source.startsWith(join(fixture, 'cases')) });
-	const source = await readFile(join(fixture, 'cases/server-read-with-save.tsrx'), 'utf8');
-	await writeFile(join(root, 'pages/orders.tsrx'), edit(source));
+	const source = await readFile(join(fixture, 'cases/server-read-with-save.tsui'), 'utf8');
+	await writeFile(join(root, 'pages/orders.tsui'), edit(source));
 	await mkdir(join(root, 'node_modules/@markless'), { recursive: true });
 	for (const pkg of ['core', 'router'])
 		await symlink(join(packagesRoot, pkg), join(root, 'node_modules/@markless', pkg), 'dir');

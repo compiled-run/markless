@@ -4,7 +4,7 @@ import type { FoundDefects } from '../shared-app.ts';
 // A component with shared() state inside an @if keeps its own state when its owner also takes a changing prop.
 export const widgetPerArm: FoundDefects = {
 	files: {
-		'pages/tallies.tsrx': `import { shared, state } from '@markless/core';
+		'pages/tallies.tsui': `import { shared, state } from '@markless/core';
 import type { Children } from '@markless/core';
 
 const tally = shared(

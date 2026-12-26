@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { b } from 'yuku';
+import { b } from '@markless/yuku/yuku';
 import {
 	buildSemanticGraph,
 	collectTsrxModuleDiagnostics,
@@ -190,7 +190,7 @@ function repeatSite(header: string, allow = ''): string {
 async function repeatDiagnostics(...sites: readonly string[]) {
 	return (
 		await buildSemanticGraph({
-			filename: 'src/Repeat.tsrx',
+			filename: 'src/Repeat.tsui',
 			source: repeatAllowSource(...sites),
 		})
 	).diagnostics;
@@ -251,7 +251,7 @@ export function App() @{
 
 test('buildSemanticGraph reports module-scope graph state creation', async () => {
 	const graph = await buildSemanticGraph({
-		filename: 'src/ModuleScope.tsrx',
+		filename: 'src/ModuleScope.tsui',
 		source: moduleScopeSource,
 	});
 	const stateStart = moduleScopeSource.indexOf('state(0)');
@@ -270,7 +270,7 @@ test('buildSemanticGraph reports module-scope graph state creation', async () =>
 			message: 'Cannot create "leaked" with state() at module scope.',
 			why: 'Module-scope graph state would be shared across requests and has no per-document serialization payload.',
 			primarySpan: {
-				filename: 'src/ModuleScope.tsrx',
+				filename: 'src/ModuleScope.tsui',
 				start: stateStart,
 				end: stateStart + 'state(0)'.length,
 			},
@@ -291,7 +291,7 @@ test('buildSemanticGraph reports module-scope graph state creation', async () =>
 			title: 'state() and computed() cannot be created at module scope',
 			message: 'Cannot create "doubled" with computed() at module scope.',
 			primarySpan: {
-				filename: 'src/ModuleScope.tsrx',
+				filename: 'src/ModuleScope.tsui',
 				start: computedStart,
 				end: computedStart + 'computed(() => leaked * 2)'.length,
 			},
@@ -384,7 +384,7 @@ test('buildSemanticGraph warns when markless-allow omits the required reason', a
 // A later pass can raise the named warning, so staleness is decided over the whole module's diagnostics.
 test('a compiled module warns when markless-allow is stale for a site', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/Repeat.tsrx',
+		filename: 'src/Repeat.tsui',
 		source: repeatAllowSource(
 			repeatSite('const row of rows; key row.id', 'MARKLESS_REPEAT_KEY_IS_INDEX: stale'),
 		),
@@ -405,7 +405,7 @@ test('a compiled module warns when markless-allow is stale for a site', async ()
 
 test('buildSemanticGraph reports shared definition dependency cycles', async () => {
 	const graph = await buildSemanticGraph({
-		filename: 'src/shared-cycle.tsrx',
+		filename: 'src/shared-cycle.tsui',
 		source: sharedCycleSource,
 	});
 	const cycleStart = sharedCycleSource.indexOf('session();');
@@ -421,7 +421,7 @@ test('buildSemanticGraph reports shared definition dependency cycles', async () 
 			message: 'Cannot create shared definition cycle "session -> cart -> session".',
 			why: 'shared() instances are created from graph context during initial render and resume. A cycle would require one shared instance before its own dependency graph can be created.',
 			primarySpan: {
-				filename: 'src/shared-cycle.tsrx',
+				filename: 'src/shared-cycle.tsui',
 				start: cycleStart,
 				end: cycleStart + 'session()'.length,
 			},
@@ -433,7 +433,7 @@ test('buildSemanticGraph reports shared definition dependency cycles', async () 
 test('B919 reports unknown shared scope strings', async () => {
 	const invalidScopeSource = `import { shared } from '@markless/core'; export const session = shared(() => ({}), { scope: 'session' });`;
 	const graph = await buildSemanticGraph({
-		filename: 'src/session.tsrx',
+		filename: 'src/session.tsui',
 		source: invalidScopeSource,
 	});
 	const scopeStart = invalidScopeSource.indexOf("'session'");
@@ -450,7 +450,7 @@ test('B919 reports unknown shared scope strings', async () => {
 			message:
 				'Unknown shared() scope "session". Valid scopes are "app", "container", and "subtree".',
 			primarySpan: {
-				filename: 'src/session.tsrx',
+				filename: 'src/session.tsui',
 				start: scopeStart,
 				end: scopeStart + "'session'".length,
 			},
@@ -464,7 +464,7 @@ test.each([
 	['request', 'app'],
 ])('the old shared() scope %s is refused with its new name %s', async (from, to) => {
 	const source = `import { shared } from '@markless/core'; export const session = shared(() => ({}), { scope: '${from}' });`;
-	const graph = await buildSemanticGraph({ filename: 'src/session.tsrx', source });
+	const graph = await buildSemanticGraph({ filename: 'src/session.tsui', source });
 	const scopeStart = source.lastIndexOf(`'${from}'`);
 
 	expect(graph.sharedDefinitions[0]).not.toHaveProperty('scope');
@@ -479,7 +479,7 @@ test.each([
 				},
 			],
 			primarySpan: {
-				filename: 'src/session.tsrx',
+				filename: 'src/session.tsui',
 				start: scopeStart,
 				end: scopeStart + from.length + 2,
 			},
@@ -490,7 +490,7 @@ test.each([
 test('B919 reports non-literal shared scope values', async () => {
 	const dynamicScopeSource = `import { shared } from '@markless/core'; const scope = 'app'; export const session = shared(() => ({}), { scope });`;
 	const graph = await buildSemanticGraph({
-		filename: 'src/session.tsrx',
+		filename: 'src/session.tsui',
 		source: dynamicScopeSource,
 	});
 	const scopeStart = dynamicScopeSource.lastIndexOf('scope');
@@ -501,7 +501,7 @@ test('B919 reports non-literal shared scope values', async () => {
 			message:
 				'shared() scope must be a string literal. Valid scopes are "app", "container", and "subtree".',
 			primarySpan: {
-				filename: 'src/session.tsrx',
+				filename: 'src/session.tsui',
 				start: scopeStart,
 				end: scopeStart + 'scope'.length,
 			},
@@ -511,7 +511,7 @@ test('B919 reports non-literal shared scope values', async () => {
 
 test('buildSemanticGraph reports missing framework API imports', async () => {
 	const graph = await buildSemanticGraph({
-		filename: 'src/Counter.tsrx',
+		filename: 'src/Counter.tsui',
 		source: missingFrameworkImportSource,
 	});
 	const stateStart = missingFrameworkImportSource.indexOf('state(0)');
@@ -530,13 +530,13 @@ test('buildSemanticGraph reports missing framework API imports', async () => {
 			message: 'Cannot use state() until it is imported from markless.',
 			why: 'state() is a compiler-rewritten markless API. The import makes ownership explicit for TypeScript, editors, junior developers, and AI agents.',
 			primarySpan: {
-				filename: 'src/Counter.tsrx',
+				filename: 'src/Counter.tsui',
 				start: stateStart,
 				end: stateStart + 'state(0)'.length,
 			},
 			suggestions: [
 				{
-					message: "Add `import { state } from '@markless/core';` to this .tsrx file.",
+					message: "Add `import { state } from '@markless/core';` to this .tsui file.",
 				},
 			],
 			docsUrl: 'https://markless.dev/errors/MARKLESS_FRAMEWORK_IMPORT_REQUIRED',
@@ -545,13 +545,13 @@ test('buildSemanticGraph reports missing framework API imports', async () => {
 			code: 'MARKLESS_FRAMEWORK_IMPORT_REQUIRED',
 			message: 'Cannot use computed() until it is imported from markless.',
 			primarySpan: {
-				filename: 'src/Counter.tsrx',
+				filename: 'src/Counter.tsui',
 				start: computedStart,
 				end: computedStart + 'computed(() => count * 2)'.length,
 			},
 			suggestions: [
 				{
-					message: "Add `import { computed } from '@markless/core';` to this .tsrx file.",
+					message: "Add `import { computed } from '@markless/core';` to this .tsui file.",
 				},
 			],
 		}),
@@ -559,13 +559,13 @@ test('buildSemanticGraph reports missing framework API imports', async () => {
 			code: 'MARKLESS_FRAMEWORK_IMPORT_REQUIRED',
 			message: 'Cannot use element() until it is imported from markless.',
 			primarySpan: {
-				filename: 'src/Counter.tsrx',
+				filename: 'src/Counter.tsui',
 				start: elementStart,
 				end: elementStart + 'element<HTMLInputElement>()'.length,
 			},
 			suggestions: [
 				{
-					message: "Add `import { element } from '@markless/core';` to this .tsrx file.",
+					message: "Add `import { element } from '@markless/core';` to this .tsui file.",
 				},
 			],
 		}),
@@ -574,7 +574,7 @@ test('buildSemanticGraph reports missing framework API imports', async () => {
 
 test('B915 reports framework API misuse at the semantic graph site', async () => {
 	const graph = await buildSemanticGraph({
-		filename: 'src/FrameworkApiMisuse.tsrx',
+		filename: 'src/FrameworkApiMisuse.tsui',
 		source: `import { state, computed } from '@markless/core'; export function App() @{ let count = state(1); const nestedState = state(state(5)); const nestedComputed = computed(() => computed(() => count)); const self = computed(() => self ? 1 : 2); const makeState = state; let hidden = makeState(5); <p>{count} {nestedState} {nestedComputed} {self} {hidden}</p> }`,
 	});
 
@@ -611,7 +611,7 @@ test('B915 reports framework API misuse at the semantic graph site', async () =>
 
 test('B915 reports local framework API shadowing without import-only guidance', async () => {
 	const graph = await buildSemanticGraph({
-		filename: 'src/ShadowedState.tsrx',
+		filename: 'src/ShadowedState.tsui',
 		source: `function state(value) { return value * 2; } export function App() @{ const x = state(5); <p>{x}</p> }`,
 	});
 
@@ -620,7 +620,7 @@ test('B915 reports local framework API shadowing without import-only guidance', 
 		expect.objectContaining({
 			code: 'MARKLESS_FRAMEWORK_IMPORT_REQUIRED',
 			message:
-				'`state(5)` calls your local function `state`, but in `.tsrx` files `state` is a compiler-recognized markless API name. Rename the local function, or import the framework API from `@markless/core`.',
+				'`state(5)` calls your local function `state`, but in `.tsui` files `state` is a compiler-recognized markless API name. Rename the local function, or import the framework API from `@markless/core`.',
 			suggestions: [
 				{
 					message:
@@ -634,7 +634,7 @@ test('B915 reports local framework API shadowing without import-only guidance', 
 
 test('buildSemanticGraph reports state writes inside template expressions', async () => {
 	const graph = await buildSemanticGraph({
-		filename: 'src/TemplateWrite.tsrx',
+		filename: 'src/TemplateWrite.tsui',
 		source: templateWriteSource,
 	});
 	const writeStart = templateWriteSource.indexOf('count++');
@@ -649,7 +649,7 @@ test('buildSemanticGraph reports state writes inside template expressions', asyn
 				'`count++` writes to `count` while rendering its value. A template expression is a DOM read; writing `count` there would re-trigger the same DOM update that is rendering it.',
 			why: 'DOM updates are the only effects in the demand-driven graph; a write inside a DOM read creates a self-waking cycle that cannot resume.',
 			primarySpan: {
-				filename: 'src/TemplateWrite.tsrx',
+				filename: 'src/TemplateWrite.tsui',
 				start: writeStart,
 				end: writeStart + 'count'.length,
 			},
@@ -663,7 +663,7 @@ test('buildSemanticGraph reports state writes inside template expressions', asyn
 test('buildSemanticGraph reports assignment writes inside branch conditions', async () => {
 	const source = `import { state } from '@markless/core'; export function App() @{ let open = state(false); <section>@if (open = true) { <p>Always?</p> }</section> }`;
 	const graph = await buildSemanticGraph({
-		filename: 'src/BranchAssignment.tsrx',
+		filename: 'src/BranchAssignment.tsui',
 		source,
 	});
 	const writeStart = source.indexOf('open = true');
@@ -677,7 +677,7 @@ test('buildSemanticGraph reports assignment writes inside branch conditions', as
 			message:
 				'`@if (open = true)` assigns to `open` while deciding which branch to render. A branch test is a read; writing `open` there would re-trigger the very update that is evaluating it. If you meant a comparison, write `===`.',
 			primarySpan: {
-				filename: 'src/BranchAssignment.tsrx',
+				filename: 'src/BranchAssignment.tsui',
 				start: writeStart,
 				end: writeStart + 'open'.length,
 			},
@@ -690,7 +690,7 @@ test('buildSemanticGraph reports assignment writes inside branch conditions', as
 
 test('buildSemanticGraph reports state writes inside computed derives', async () => {
 	const graph = await buildSemanticGraph({
-		filename: 'src/ComputedWrite.tsrx',
+		filename: 'src/ComputedWrite.tsui',
 		source: computedWriteSource,
 	});
 	const writeStart = computedWriteSource.indexOf('count++');
@@ -706,7 +706,7 @@ test('buildSemanticGraph reports state writes inside computed derives', async ()
 				'`count++` writes to `count` while deriving a computed value. A computed is a graph read, so writing graph state there would re-trigger the same derivation.',
 			why: 'A computed is a demand-driven read in the graph; the only effects in the system are compiler-generated DOM updates, so a write inside a derive is a self-waking cycle that cannot resume.',
 			primarySpan: {
-				filename: 'src/ComputedWrite.tsrx',
+				filename: 'src/ComputedWrite.tsui',
 				start: writeStart,
 				end: writeStart + 'count'.length,
 			},
@@ -719,7 +719,7 @@ test('buildSemanticGraph reports state writes inside computed derives', async ()
 
 test('buildSemanticGraph allows non-graph writes inside computed derives', async () => {
 	const localAccumulator = await buildSemanticGraph({
-		filename: 'src/ComputedLocalWrite.tsrx',
+		filename: 'src/ComputedLocalWrite.tsui',
 		source: `
 import { state, computed } from '@markless/core';
 
@@ -741,7 +741,7 @@ export function App() @{
 	expect(localAccumulator.diagnostics).toEqual([]);
 
 	const globalObjectWrite = await buildSemanticGraph({
-		filename: 'src/ComputedGlobalWrite.tsrx',
+		filename: 'src/ComputedGlobalWrite.tsui',
 		source: `
 import { state, computed } from '@markless/core';
 
@@ -775,7 +775,7 @@ export function App() @{
 	<p>{label}</p>
 }
 `;
-	const graph = await buildSemanticGraph({ filename: 'src/ComputedLateWrite.tsrx', source });
+	const graph = await buildSemanticGraph({ filename: 'src/ComputedLateWrite.tsui', source });
 
 	expect(
 		graph.diagnostics.map((diagnostic) => ({
@@ -788,7 +788,7 @@ export function App() @{
 
 test('buildSemanticGraph does not report a computed write to a local that shadows graph state', async () => {
 	const graph = await buildSemanticGraph({
-		filename: 'src/ComputedShadowedWrite.tsrx',
+		filename: 'src/ComputedShadowedWrite.tsui',
 		source: `
 import { state, computed } from '@markless/core';
 
@@ -813,7 +813,7 @@ export function App() @{
 
 test('buildSemanticGraph reports unextractable synchronous event policy', async () => {
 	const graph = await buildSemanticGraph({
-		filename: 'src/Form.tsrx',
+		filename: 'src/Form.tsui',
 		source: unextractableSyncPolicySource,
 	});
 	const actionStart = unextractableSyncPolicySource.indexOf('event.preventDefault()');
@@ -837,7 +837,7 @@ test('buildSemanticGraph reports unextractable synchronous event policy', async 
 				'Cannot extract a synchronous preventDefault policy for onClick because the guard is not limited to graph state, event fields, props, and constants.',
 			why: 'preventDefault() and stopPropagation() must run before lazy handler symbols load. The compiler can only emit a synchronous policy when the condition is fully represented in the resumable graph/event data plane.',
 			primarySpan: {
-				filename: 'src/Form.tsrx',
+				filename: 'src/Form.tsui',
 				start: actionStart,
 				end: actionStart + 'event.preventDefault()'.length,
 			},
@@ -854,7 +854,7 @@ test('buildSemanticGraph reports unextractable synchronous event policy', async 
 
 test('B914 reports detached sync policy references with the truthful reason', async () => {
 	const graph = await buildSemanticGraph({
-		filename: 'src/Link.tsrx',
+		filename: 'src/Link.tsui',
 		source: detachedSyncPolicySource,
 	});
 	const detachedStart = detachedSyncPolicySource.indexOf('pd = event.preventDefault');
@@ -880,7 +880,7 @@ test('B914 reports detached sync policy references with the truthful reason', as
 
 test('B914 reports non-function event prop expressions', async () => {
 	const graph = await buildSemanticGraph({
-		filename: 'src/Counter.tsrx',
+		filename: 'src/Counter.tsui',
 		source: eventExpressionSource,
 	});
 	const expressionStart = eventExpressionSource.indexOf('count++');
@@ -909,7 +909,7 @@ export function Toggle() @{
 	<button onClick={[track, (event) => event.currentTarget.blur()]}>Go</button>
 }
 `;
-	const graph = await buildSemanticGraph({ filename: 'src/Toggle.tsrx', source });
+	const graph = await buildSemanticGraph({ filename: 'src/Toggle.tsui', source });
 
 	expect(graph.diagnostics).toEqual([]);
 	// One record per authored handler, all on the same host and event name: the
@@ -933,7 +933,7 @@ export function Toggle() @{
 
 test('an array in attach still collects one behavior per entry', async () => {
 	const graph = await buildSemanticGraph({
-		filename: 'src/Attach.tsrx',
+		filename: 'src/Attach.tsui',
 		source: `
 export function Panel() @{
 	<canvas attach={[chart(), resizeCanvas]} onClick={(event) => event.currentTarget.blur()} />
@@ -947,7 +947,7 @@ export function Panel() @{
 
 test('B921 reports attribute and spread value discipline diagnostics without flagging scalar attributes', async () => {
 	const graph = await buildSemanticGraph({
-		filename: 'src/AttributeDiscipline.tsrx',
+		filename: 'src/AttributeDiscipline.tsui',
 		source: attributeDisciplineSource,
 	});
 	const byCode = (code: string) => graph.diagnostics.filter((item) => item.code === code);
@@ -996,7 +996,7 @@ test('B921 reports attribute and spread value discipline diagnostics without fla
 
 test('buildSemanticGraph captures a static-path read after await into the dependency key', async () => {
 	const graph = await buildSemanticGraph({
-		filename: 'src/UserRoute.tsrx',
+		filename: 'src/UserRoute.tsui',
 		source: asyncPostAwaitReadSource,
 	});
 	const user = graph.graphBindings.find((binding) => binding.name === 'user');
@@ -1030,7 +1030,7 @@ export function App() @{
 	}
 }
 `;
-	const graph = await buildSemanticGraph({ filename: 'src/Dependent.tsrx', source });
+	const graph = await buildSemanticGraph({ filename: 'src/Dependent.tsui', source });
 
 	expect(
 		graph.diagnostics.map((diagnostic) => ({
@@ -1075,7 +1075,7 @@ export function App() @{
 	}
 }
 `;
-	const graph = await buildSemanticGraph({ filename: 'src/Chain.tsrx', source });
+	const graph = await buildSemanticGraph({ filename: 'src/Chain.tsui', source });
 
 	expect(graph.diagnostics.map((diagnostic) => diagnostic.primarySpan?.start)).toEqual([
 		source.indexOf('items[res.id]'),
@@ -1111,7 +1111,7 @@ export function App() @{
 	}
 }
 `;
-	const graph = await buildSemanticGraph({ filename: 'src/Shelf.tsrx', source });
+	const graph = await buildSemanticGraph({ filename: 'src/Shelf.tsui', source });
 
 	expect(graph.diagnostics.map((diagnostic) => diagnostic.primarySpan?.start).sort()).toEqual(
 		[source.lastIndexOf('shelf[key]'), source.indexOf('shelf[res.id]')].sort(),
@@ -1139,7 +1139,7 @@ export function App() @{
 	}
 }
 `;
-	const graph = await buildSemanticGraph({ filename: 'src/Rack.tsrx', source });
+	const graph = await buildSemanticGraph({ filename: 'src/Rack.tsui', source });
 
 	expect(graph.diagnostics.map((diagnostic) => diagnostic.primarySpan?.start)).toEqual([
 		source.indexOf('rack[slot]'),
@@ -1167,7 +1167,7 @@ export function App() @{
 	}
 }
 `;
-	const graph = await buildSemanticGraph({ filename: 'src/Inline.tsrx', source });
+	const graph = await buildSemanticGraph({ filename: 'src/Inline.tsui', source });
 
 	expect(graph.diagnostics.map((diagnostic) => diagnostic.primarySpan?.start).sort()).toEqual(
 		[
@@ -1180,7 +1180,7 @@ export function App() @{
 
 test('buildSemanticGraph allows a post-await computed key settled before the await', async () => {
 	const graph = await buildSemanticGraph({
-		filename: 'src/SettledKey.tsrx',
+		filename: 'src/SettledKey.tsui',
 		source: `
 import { state, computed } from '@markless/core';
 
@@ -1213,7 +1213,7 @@ test('buildSemanticGraph allows post-await reads of a local snapshotted before t
 	// resolve its own local back to the graph binding and report a post-await
 	// graph read — for the very pattern this diagnostic prescribes.
 	const graph = await buildSemanticGraph({
-		filename: 'src/Quarry.tsrx',
+		filename: 'src/Quarry.tsui',
 		source: `
 import { state, computed } from '@markless/core';
 
@@ -1246,7 +1246,7 @@ export function App() @{
 
 test('buildSemanticGraph captures a graph read that creates a local after the await', async () => {
 	const graph = await buildSemanticGraph({
-		filename: 'src/LateSnapshot.tsrx',
+		filename: 'src/LateSnapshot.tsui',
 		source: `
 import { state, computed } from '@markless/core';
 
@@ -1277,7 +1277,7 @@ export function App() @{
 
 test('buildSemanticGraph reports async computed template reads outside async boundaries', async () => {
 	const graph = await buildSemanticGraph({
-		filename: 'src/MissingBoundary.tsrx',
+		filename: 'src/MissingBoundary.tsui',
 		source: missingAsyncBoundarySource,
 	});
 	const invalidReadStart = missingAsyncBoundarySource.indexOf('user.name');
@@ -1292,9 +1292,9 @@ test('buildSemanticGraph reports async computed template reads outside async bou
 			title: 'Async computed reads need an async boundary',
 			message:
 				'Cannot read async computed "user.name" outside @try/@pending/@catch. Wrap the read in an async boundary.',
-			why: 'Async computed values can be pending or rejected during initial render and resume. The runtime needs an explicit TSRX async boundary to render pending and error UI.',
+			why: 'Async computed values can be pending or rejected during initial render and resume. The runtime needs an explicit TSUI async boundary to render pending and error UI.',
 			primarySpan: {
-				filename: 'src/MissingBoundary.tsrx',
+				filename: 'src/MissingBoundary.tsui',
 				start: invalidReadStart,
 				end: invalidReadStart + 'user.name'.length,
 			},
@@ -1311,7 +1311,7 @@ test('buildSemanticGraph reports async computed template reads outside async bou
 
 test('buildSemanticGraph reports sync computed reads that transitively depend on async computeds', async () => {
 	const graph = await buildSemanticGraph({
-		filename: 'src/TransitiveBoundary.tsrx',
+		filename: 'src/TransitiveBoundary.tsui',
 		source: transitiveAsyncBoundarySource,
 	});
 	const invalidReadStart = transitiveAsyncBoundarySource.indexOf('userName}</p>');
@@ -1345,7 +1345,7 @@ test('buildSemanticGraph reports sync computed reads that transitively depend on
 			message:
 				'Cannot read async-capable computed "userName" outside @try/@pending/@catch. Wrap the read in an async boundary.',
 			primarySpan: {
-				filename: 'src/TransitiveBoundary.tsrx',
+				filename: 'src/TransitiveBoundary.tsui',
 				start: invalidReadStart,
 				end: invalidReadStart + 'userName'.length,
 			},
@@ -1356,7 +1356,7 @@ test('buildSemanticGraph reports sync computed reads that transitively depend on
 
 test('buildSemanticGraph reports invalid and duplicate element handle bindings', async () => {
 	const graph = await buildSemanticGraph({
-		filename: 'src/Handles.tsrx',
+		filename: 'src/Handles.tsui',
 		source: elementHandleDiagnosticsSource,
 	});
 	const invalidHandleStart = elementHandleDiagnosticsSource.indexOf('menu} />');
@@ -1373,7 +1373,7 @@ test('buildSemanticGraph reports invalid and duplicate element handle bindings',
 			message: 'Cannot bind el={menu} because "menu" is state(), not an element() handle.',
 			why: 'DOM elements are host resources. el can only bind element() handles so resume can recover the current DOM locator without serializing a DOM node.',
 			primarySpan: {
-				filename: 'src/Handles.tsrx',
+				filename: 'src/Handles.tsui',
 				start: invalidHandleStart,
 				end: invalidHandleStart + 'menu'.length,
 			},
@@ -1397,7 +1397,7 @@ test('buildSemanticGraph reports invalid and duplicate element handle bindings',
 				'Cannot bind element handle "input" to multiple live host elements. markless debugging playbook: read agent/markless.md in the installed @markless/core package',
 			why: 'A resumed element handle declared as a single element must resolve to one current DOM locator. Binding it to multiple live elements would make lazy event code ambiguous.',
 			primarySpan: {
-				filename: 'src/Handles.tsrx',
+				filename: 'src/Handles.tsui',
 				start: duplicateHandleStart,
 				end: duplicateHandleStart + 'input'.length,
 			},
@@ -1415,7 +1415,7 @@ test('buildSemanticGraph reports invalid and duplicate element handle bindings',
 
 test('buildSemanticGraph reports element handles stored in state', async () => {
 	const graph = await buildSemanticGraph({
-		filename: 'src/Handles.tsrx',
+		filename: 'src/Handles.tsui',
 		source: elementHandleInStateSource,
 	});
 	const handleStart = elementHandleInStateSource.indexOf('input);');
@@ -1432,7 +1432,7 @@ test('buildSemanticGraph reports element handles stored in state', async () => {
 				'Cannot store element handle "input" in state "saved" because element handles are DOM locators, not serializable graph data.',
 			why: 'state() values are serialized into markless/state and resumed without running component bodies. An element() handle resolves through DOM locator metadata and must stay outside serialized graph state.',
 			primarySpan: {
-				filename: 'src/Handles.tsrx',
+				filename: 'src/Handles.tsui',
 				start: handleStart,
 				end: handleStart + 'input'.length,
 			},
@@ -1451,7 +1451,7 @@ test('buildSemanticGraph reports element handles stored in state', async () => {
 
 test('B918 reports honest element handle guard diagnostics', async () => {
 	const graph = await buildSemanticGraph({
-		filename: 'src/Handles.tsrx',
+		filename: 'src/Handles.tsui',
 		source: b918HandleGuardsSource,
 	});
 
@@ -1484,7 +1484,7 @@ test('B918 reports honest element handle guard diagnostics', async () => {
 	);
 
 	const nestedGraph = await buildSemanticGraph({
-		filename: 'src/NestedHandles.tsrx',
+		filename: 'src/NestedHandles.tsui',
 		source: `import { element } from '@markless/core'; function ObjectField(props: { forwarded: unknown }) @{ <input el={props.forwarded.current} /> } function ArrayField(props: { forwarded: unknown }) @{ <input el={props.forwarded[0]} /> } export function App() @{ const input = element<HTMLInputElement | undefined>(); <section><ObjectField forwarded={{ current: input }} /><ArrayField forwarded={[input]} /></section> }`,
 	});
 	expect(nestedGraph.diagnostics).toEqual(
@@ -1514,7 +1514,7 @@ export function Handles() @{
 	</section>
 }
 `;
-	const graph = await buildSemanticGraph({ filename: 'src/Handles.tsrx', source });
+	const graph = await buildSemanticGraph({ filename: 'src/Handles.tsui', source });
 
 	expect(graph.diagnostics).toEqual([
 		expect.objectContaining({
@@ -1528,7 +1528,7 @@ export function Handles() @{
 
 test('buildSemanticGraph reports templates stored or passed as runtime values', async () => {
 	const graph = await buildSemanticGraph({
-		filename: 'src/TemplateAsValue.tsrx',
+		filename: 'src/TemplateAsValue.tsui',
 		source: templateAsValueSource,
 	});
 
@@ -1563,7 +1563,7 @@ test('buildSemanticGraph reports templates stored or passed as runtime values', 
 
 test('buildSemanticGraph keeps legal template structure positions valid', async () => {
 	const graph = await buildSemanticGraph({
-		filename: 'src/LegalTemplateStructure.tsrx',
+		filename: 'src/LegalTemplateStructure.tsui',
 		source: `import { state } from '@markless/core'; import { Link } from '@markless/core/router'; export function App() @{ const open = state(true); <main>@if (open) { <h1>Open</h1> } @else { <h1>Closed</h1> }<Link><strong>Projected</strong></Link></main> }`,
 	});
 	expect(graph.diagnostics).toEqual([]);
@@ -1571,7 +1571,7 @@ test('buildSemanticGraph keeps legal template structure positions valid', async 
 
 test('buildSemanticGraph reports attach on components instead of treating it as a host behavior', async () => {
 	const graph = await buildSemanticGraph({
-		filename: 'src/Dashboard.tsrx',
+		filename: 'src/Dashboard.tsui',
 		source: componentAttachSource,
 	});
 	const behaviorStart = componentAttachSource.indexOf('chart(config)');
@@ -1589,14 +1589,14 @@ test('buildSemanticGraph reports attach on components instead of treating it as 
 				'Cannot bind attach={chart(config)} on component <ChartWrapper>. attach installs DOM behavior and needs a concrete host element owner.',
 			why: 'Element behaviors are resumed by locating the owning DOM element. A component is not a DOM locator and may render zero, one, or many host nodes.',
 			primarySpan: {
-				filename: 'src/Dashboard.tsrx',
+				filename: 'src/Dashboard.tsui',
 				start: behaviorStart,
 				end: behaviorStart + 'chart(config)'.length,
 			},
 			suggestions: [
 				{
 					message:
-						'Move attach={...} to a host element such as <canvas>, or make the component forward behavior to a known host element in its own TSRX body.',
+						'Move attach={...} to a host element such as <canvas>, or make the component forward behavior to a known host element in its own TSUI body.',
 				},
 			],
 			docsUrl: 'https://markless.dev/errors/MARKLESS_ATTACH_HOST_ELEMENT_REQUIRED',
@@ -1666,7 +1666,7 @@ export function App() @{
 
 test('attach with no onVisible or onIdle on its element starts once the page is idle, with a handler on or inside it and in a @for row too', async () => {
 	const graph = await buildSemanticGraph({
-		filename: 'src/AttachStart.tsrx',
+		filename: 'src/AttachStart.tsui',
 		source: attachStartSource,
 	});
 	const tagOf = new Map(graph.hostNodes.map((host) => [host.id, host.tagName]));
@@ -1682,7 +1682,7 @@ test('attach with no onVisible or onIdle on its element starts once the page is 
 
 test('attach on an element drawn hidden by a literal starts once the page is idle, as on any other element', async () => {
 	const graph = await buildSemanticGraph({
-		filename: 'src/AttachHidden.tsrx',
+		filename: 'src/AttachHidden.tsui',
 		source: attachHiddenSource,
 	});
 	const tagOf = new Map(graph.hostNodes.map((host) => [host.id, host.tagName]));
@@ -1695,7 +1695,7 @@ test('attach on an element drawn hidden by a literal starts once the page is idl
 
 test('a row attach argument is the row item, a field path in it, a constant or state; another row read is refused by name', async () => {
 	const graph = await buildSemanticGraph({
-		filename: 'src/RowArgs.tsrx',
+		filename: 'src/RowArgs.tsui',
 		source: `
 import { state } from '@markless/core';
 import { paint } from './paint.ts';
@@ -1727,7 +1727,7 @@ export function App() @{
 
 test('buildSemanticGraph reports graph destructuring defaults as unsupported aliases', async () => {
 	const graph = await buildSemanticGraph({
-		filename: 'src/Menu.tsrx',
+		filename: 'src/Menu.tsui',
 		source: graphDestructureDefaultSource,
 	});
 	const defaultStart = graphDestructureDefaultSource.indexOf('menuTitle = "Untitled"');
@@ -1745,7 +1745,7 @@ test('buildSemanticGraph reports graph destructuring defaults as unsupported ali
 				'Cannot create graph alias "menuTitle" from "menu.title" with a default value.',
 			why: 'A destructuring default must run only when the property value is undefined. The current graph alias artifact can represent a graph path, but not a fallback expression without changing JavaScript semantics.',
 			primarySpan: {
-				filename: 'src/Menu.tsrx',
+				filename: 'src/Menu.tsui',
 				start: defaultStart,
 				end: defaultStart + 'menuTitle = "Untitled"'.length,
 			},
@@ -1758,7 +1758,7 @@ test('buildSemanticGraph reports graph destructuring defaults as unsupported ali
 
 test('keyed rows classify a direct element handle identifier as repeat-owned', async () => {
 	const graph = await buildSemanticGraph({
-		filename: 'src/RowHandles.tsrx',
+		filename: 'src/RowHandles.tsui',
 		source: `import { element, state } from '@markless/core';
 export function App() @{
 	const rows = state([{ id: 'a' }]);
@@ -1778,7 +1778,7 @@ export function App() @{
 
 test('keyed rows reject non-identifier element handle bindings with a named diagnostic', async () => {
 	const graph = await buildSemanticGraph({
-		filename: 'src/UnsupportedRowHandle.tsrx',
+		filename: 'src/UnsupportedRowHandle.tsui',
 		source: `import { element, state } from '@markless/core';
 export function App() @{
 	const rows = state([{ id: 'a' }]);
@@ -1805,7 +1805,7 @@ test.each([
 	['', '<li><Card>c</Card><b el={marks}>x</b>@if (item.on) { <i>n</i> }</li>'],
 ])('a handle bound inside %s in a row is refused, and one the row always has is not: %s', async (block, row) => {
 	const result = await compileTsrxModule({
-		filename: 'src/RowMarks.tsrx',
+		filename: 'src/RowMarks.tsui',
 		source: `import { element, state } from '@markless/core';
 function Card({ children }: { readonly children?: unknown }) @{ <section>{children}</section> }
 export default function App() @{
@@ -1826,7 +1826,7 @@ export default function App() @{
 });
 
 test('a repeat with neither a graph node nor a readable collection expression fails closed', () => {
-	const filename = 'src/UnreadableCollection.tsrx';
+	const filename = 'src/UnreadableCollection.tsui';
 	const source = `export function App() @{
 	<ul>@for (const entry of nav; key entry.href) { <li>{entry.title}</li> }</ul>
 }`;
@@ -1858,7 +1858,7 @@ test('a repeat with neither a graph node nor a readable collection expression fa
 
 test('buildSemanticGraph does not read an async result key named like a module-mate prop', async () => {
 	const graph = await buildSemanticGraph({
-		filename: 'src/Kiosk.tsrx',
+		filename: 'src/Kiosk.tsui',
 		source: `
 import { state, computed } from '@markless/core';
 
@@ -1894,7 +1894,7 @@ export function App() @{
 
 test('buildSemanticGraph captures a graph read in a computed object key after the await', async () => {
 	const graph = await buildSemanticGraph({
-		filename: 'src/KioskKey.tsrx',
+		filename: 'src/KioskKey.tsui',
 		source: `
 import { state, computed } from '@markless/core';
 
@@ -1920,7 +1920,7 @@ export function App() @{
 test('a direct eval inside a component that reads its names, or cannot be read, fails the build', async () => {
 	const source = `import { state } from '@markless/core'; import { clamp } from './clamp.ts'; export function Tally({ step }) @{ let total = state(0); const code = 'total++'; <div><button onClick={() => { eval('total++'); }}>a</button><button onClick={() => { eval(\`clamp(step)\`); }}>b</button><button onClick={() => { eval(code); }}>c</button><button onClick={() => { eval('Math.max(1, 2).total'); (0, eval)('total'); }}>d</button>{total}</div> }`;
 	const graph = await buildSemanticGraph({
-		filename: 'src/EvalCounter.tsrx',
+		filename: 'src/EvalCounter.tsui',
 		source,
 	});
 	const evals = graph.diagnostics.filter(

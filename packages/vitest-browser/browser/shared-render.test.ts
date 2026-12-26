@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import SharedSessionPage from './fixtures/shared-session-page.tsrx';
-import SharedTwoDefinitionsPage from './fixtures/shared-two-definitions-page.tsrx';
+import SharedSessionPage from './fixtures/shared-session-page.tsui';
+import SharedTwoDefinitionsPage from './fixtures/shared-two-definitions-page.tsui';
 import { decodeProtocolPayloadLists } from '../../serializer/src/protocol-record-templates.ts';
 
 afterEach(() => cleanup());
@@ -26,7 +26,7 @@ function statePayloadIds(container: ParentNode): string[] {
 function sharedNodeIds(container: ParentNode): string[] {
 	return statePayloadIds(container)
 		.filter((id) => id.startsWith('shared:'))
-		.map((id) => id.replace(/^shared:.*\/([^/]+\.tsrx#)/, 'shared:$1'));
+		.map((id) => id.replace(/^shared:.*\/([^/]+\.tsui#)/, 'shared:$1'));
 }
 
 function required<T extends Element>(root: ParentNode, selector: string): T {
@@ -59,8 +59,8 @@ test('SSR resume: the payload carries the shared definition cells and the click 
 	const container = screen.container;
 
 	expect(sharedNodeIds(container)).toEqual([
-		'shared:shared-session-page.tsrx#session/state:data',
-		'shared:shared-session-page.tsrx#session/computed:signedIn',
+		'shared:shared-session-page.tsui#session/state:data',
+		'shared:shared-session-page.tsui#session/computed:signedIn',
 	]);
 
 	expect(text(container, '[data-status]')).toBe('anonymous');
@@ -95,9 +95,9 @@ test('SSR resume: two definitions keep separate payload ids and separate updates
 	const container = screen.container;
 
 	expect(sharedNodeIds(container)).toEqual([
-		'shared:shared-two-definitions-page.tsrx#session/state:data',
-		'shared:shared-two-definitions-page.tsrx#theme/state:data',
-		'shared:shared-two-definitions-page.tsrx#session/computed:signedIn',
+		'shared:shared-two-definitions-page.tsui#session/state:data',
+		'shared:shared-two-definitions-page.tsui#theme/state:data',
+		'shared:shared-two-definitions-page.tsui#session/computed:signedIn',
 	]);
 
 	expect(text(container, '[data-status]')).toBe('anonymous');
@@ -114,7 +114,7 @@ test('SSR resume: two definitions keep separate payload ids and separate updates
 	expect(text(container, '[data-mode]')).toBe('dark');
 });
 
-// A definition imported from another .tsrx module is not covered here: the
+// A definition imported from another .tsui module is not covered here: the
 // bundler's first transform pass fails the page closed with
 // MARKLESS_STATE_HELPER_RETURN_UNSUPPORTED, so no fixture can mount. The
 // compiler suite pins that blocker in shared-render-lowering.test.ts.

@@ -92,7 +92,7 @@ improvisation. This file is the source of truth; AGENTS.md points here.
 
 ## DOM access
 
-Family source (`*.tsrx` and the helper `.ts` files beside it) reaches other
+Family source (`*.tsui` and the helper `.ts` files beside it) reaches other
 elements only through `element()` handles the family binds itself. Vanilla DOM
 queries and tree walks are banned: `closest`, `querySelector`,
 `querySelectorAll`, `matches`, `getElementById`, `getElementsBy*`,
@@ -114,7 +114,7 @@ instance scoping that makes handles resolve to the right widget.
 ## CSS defaults
 
 Anything a family needs from CSS — anchor positioning, hidden-until-open,
-overlay stacking — ships as a `<style>` block inside the part's `.tsrx`,
+overlay stacking — ships as a `<style>` block inside the part's `.tsui`,
 wrapped in `@layer markless`, written as ordinary CSS keyed off the `ui-*`
 attributes the part already writes (`[ui-open] { … }`).
 Geometry the consumer styles against is exposed as `--*` custom properties.

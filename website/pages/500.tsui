@@ -1,0 +1,10 @@
+import Sidebar from '../components/docs/sidebar.tsui';
+import SiteNavbar from '../components/docs/navbar/site-navbar.tsui';
+
+export default function ErrorPage() @{
+	<div>
+		<SiteNavbar pathname="/" />
+		<Sidebar pathname="/" />
+		<h1>Something went wrong</h1>
+	</div>
+}

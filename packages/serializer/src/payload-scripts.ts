@@ -1,5 +1,5 @@
 import type { ProtocolStatePayload, ProtocolViewPayload } from './protocol.ts';
-import type { RuntimePayloadType } from './protocol-client.ts';
+import type { RuntimePayloadType } from './protocol/client.ts';
 
 export type RenderPayloadScriptsInput = {
 	readonly state: ProtocolStatePayload;

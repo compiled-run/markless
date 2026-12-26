@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import Page from './aria-false/page.tsrx';
+import Page from './aria-false/page.tsui';
 
 // aria-pressed, aria-expanded, aria-checked and the other ARIA states with a "false" value write it: absent means "not a toggle", not "off".
 

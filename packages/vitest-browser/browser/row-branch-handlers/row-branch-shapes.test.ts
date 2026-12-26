@@ -1,14 +1,14 @@
 import { cleanup, render, renderSSR } from '@markless/vitest-browser';
 import { afterEach, expect, test } from 'vitest';
-import AfterBranchRowsPage from './after-branch-rows-page.tsrx';
-import ConstantRowsPage from './constant-rows-page.tsrx';
-import EditRowDemoPage from './edit-row-demo-page.tsrx';
-import GrowRowsPage from './grow-rows-page.tsrx';
-import IndexRowsPage from './index-rows-page.tsrx';
-import NestedRowsPage from './nested-rows-page.tsrx';
-import PositionKeyedPage from './position-keyed-page.tsrx';
-import SwitchRowsPage from './switch-rows-page.tsrx';
-import WrappedComponentRowsPage from './wrapped-component-rows-page.tsrx';
+import AfterBranchRowsPage from './after-branch-rows-page.tsui';
+import ConstantRowsPage from './constant-rows-page.tsui';
+import EditRowDemoPage from './edit-row-demo-page.tsui';
+import GrowRowsPage from './grow-rows-page.tsui';
+import IndexRowsPage from './index-rows-page.tsui';
+import NestedRowsPage from './nested-rows-page.tsui';
+import PositionKeyedPage from './position-keyed-page.tsui';
+import SwitchRowsPage from './switch-rows-page.tsui';
+import WrappedComponentRowsPage from './wrapped-component-rows-page.tsui';
 
 // Every row flips its own @if/@switch when anything its test reads moves, after resume as after a client render.
 afterEach(() => cleanup());

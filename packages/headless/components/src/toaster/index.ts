@@ -10,7 +10,7 @@ export {
 	toasterItemState as itemstate,
 	toasterState,
 	toasterState as state,
-} from './toaster.tsrx';
+} from './toaster.tsui';
 export {
 	// The queue's arithmetic, exported because a consumer's own handler is where
 	// a message is raised today: `toasts.queue = toaster.say(toasts.queue, ...)`.

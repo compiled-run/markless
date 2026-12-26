@@ -3,12 +3,12 @@ import { userEvent } from 'vite-plus/test/browser';
 import { afterEach, expect, test } from 'vitest';
 import { missingFacts, readUntil, type Conveys } from '../../test-support/driver.ts';
 import { virtualDriver } from '../../test-support/virtual-driver.ts';
-import Basic from './scenarios/basic.tsrx';
-import Currency from './scenarios/currency.tsrx';
-import Disabled from './scenarios/disabled.tsrx';
-import Invalid from './scenarios/invalid.tsrx';
-import MinMaxStep from './scenarios/min-max-step.tsrx';
-import ReadOnly from './scenarios/readonly.tsrx';
+import Basic from './scenarios/basic.tsui';
+import Currency from './scenarios/currency.tsui';
+import Disabled from './scenarios/disabled.tsui';
+import Invalid from './scenarios/invalid.tsui';
+import MinMaxStep from './scenarios/min-max-step.tsui';
+import ReadOnly from './scenarios/readonly.tsui';
 
 // Rows assert the facts an announcement must convey - what the control is, its
 // name, its value, its state - never a reader product's wording.

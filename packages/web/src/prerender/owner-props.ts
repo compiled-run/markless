@@ -3,7 +3,7 @@ import type { ProtocolStatePayload } from '@markless/serializer';
 import {
 	PROTOCOL_PROP_GRAPH_NODE_PREFIX as PROP,
 	PROTOCOL_PROPS_GRAPH_NODE_ID as PROPS,
-} from '../../../serializer/src/protocol-constants.ts';
+} from '../../../serializer/src/protocol/constants.ts';
 import { marklessReboundSymbolId } from '../fns/bound-symbol.ts';
 import { marklessIsThenable, type Awaitable } from '../ssr-data/awaitable.ts';
 import type { PrerenderBoundComposer, PrerenderDataSurface, PrerenderRead } from './evaluator.ts';

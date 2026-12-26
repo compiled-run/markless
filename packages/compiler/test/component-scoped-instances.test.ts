@@ -54,7 +54,7 @@ export default function Beta({ label }) @{
 
 async function compile(source: string) {
 	return compileTsrxModule({
-		filename: 'src/parts.tsrx',
+		filename: 'src/parts.tsui',
 		source,
 		buildId: 'build',
 		resolverId: 'resolver',
@@ -82,8 +82,8 @@ test('a component seeds the instance its own body declares', async () => {
 	const compiled = await compile(moduleSource('w', 'w'));
 
 	expect(seedRoutes(compiled)).toEqual([
-		['Alpha', 'shared:src/parts.tsrx#alpha/state:cell'],
-		['Beta', 'shared:src/parts.tsrx#beta/state:cell'],
+		['Alpha', 'shared:src/parts.tsui#alpha/state:cell'],
+		['Beta', 'shared:src/parts.tsui#beta/state:cell'],
 	]);
 });
 
@@ -117,7 +117,7 @@ export default function Ghost({ label }) @{
 
 	// Beta's own seed stands - this is a scoping fix, not a disarmed resolver -
 	// and Ghost contributes none, rather than one into beta's node.
-	expect(seedRoutes(compiled)).toEqual([['Beta', 'shared:src/parts.tsrx#beta/state:cell']]);
+	expect(seedRoutes(compiled)).toEqual([['Beta', 'shared:src/parts.tsui#beta/state:cell']]);
 });
 
 // Byte-stability. Two parts spelling their instance locals alike is a spelling
@@ -205,8 +205,8 @@ test('each part renders the cell its own factory declared', async () => {
 	const compiled = await compile(renderingModuleSource('w', 'w'));
 
 	expect(markupReads(compiled)).toEqual([
-		['template:Alpha', 'shared:src/parts.tsrx#alpha/state:cell'],
-		['template:Beta', 'shared:src/parts.tsrx#beta/state:cell'],
+		['template:Alpha', 'shared:src/parts.tsui#alpha/state:cell'],
+		['template:Beta', 'shared:src/parts.tsui#beta/state:cell'],
 	]);
 });
 
@@ -218,8 +218,8 @@ test('each part lowers its seed write into its own widget cell', async () => {
 
 	// document order: Alpha's write, then Beta's
 	expect(compiled.stateLowering.writes.map((write) => write.graphNodeId)).toEqual([
-		'shared:src/parts.tsrx#alpha/state:cell',
-		'shared:src/parts.tsrx#beta/state:cell',
+		'shared:src/parts.tsui#alpha/state:cell',
+		'shared:src/parts.tsui#beta/state:cell',
 	]);
 });
 
@@ -329,8 +329,8 @@ test('each branch condition tests the instance its own body declares', async () 
 	const compiled = await compile(branchingModuleSource('w', 'w'));
 
 	expect(branchTestReads(compiled)).toEqual([
-		['branch-site:0', 'shared:src/parts.tsrx#alpha/state:cell.open'],
-		['branch-site:1', 'shared:src/parts.tsrx#beta/state:cell.open'],
+		['branch-site:0', 'shared:src/parts.tsui#alpha/state:cell.open'],
+		['branch-site:1', 'shared:src/parts.tsui#beta/state:cell.open'],
 	]);
 });
 
@@ -354,8 +354,8 @@ test('each part lowers its template read onto its own widget cell', async () => 
 	const compiled = await compile(branchingModuleSource('w', 'w'));
 
 	expect(loweredTemplateReads(compiled)).toEqual([
-		['w.label', 'shared:src/parts.tsrx#alpha/state:cell.label'],
-		['w.label', 'shared:src/parts.tsrx#beta/state:cell.label'],
+		['w.label', 'shared:src/parts.tsui#alpha/state:cell.label'],
+		['w.label', 'shared:src/parts.tsui#beta/state:cell.label'],
 	]);
 });
 

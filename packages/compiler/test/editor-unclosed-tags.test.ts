@@ -1,7 +1,7 @@
 import { compileToVolarMappings } from '@markless/compiler/editor';
 import { describe, expect, test } from 'vitest';
 
-// The TSRX language server closes a tag only when the typed `>` maps and the element whose
+// The TSUI language server closes a tag only when the typed `>` maps and the element whose
 // opening tag ends there is marked `unclosed` in the returned source tree.
 
 type TreeNode = {
@@ -13,7 +13,7 @@ type TreeNode = {
 	readonly openingFragment?: TreeNode;
 };
 
-const board = `import Panel from './Panel.tsrx';
+const board = `import Panel from './Panel.tsui';
 import { state } from '@markless/core';
 
 export default function Board() @{
@@ -85,8 +85,8 @@ function openingEndingAt(node: unknown, end: number): TreeNode | undefined {
 }
 
 function typedTagFacts(text: string, cursor: number) {
-	const result = compileToVolarMappings(text, 'Board.tsrx', { loose: true });
-	// The TSRX language server looks the typed `>` up as a mapping of its own.
+	const result = compileToVolarMappings(text, 'Board.tsui', { loose: true });
+	// The TSUI language server looks the typed `>` up as a mapping of its own.
 	const typedClose = result.mappings.find(
 		(mapping) =>
 			mapping.data.completion &&

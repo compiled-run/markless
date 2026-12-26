@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import { compileTsrxModule } from '../src/index.ts';
 
-const compile = (source: string) => compileTsrxModule({ filename: 'src/watch.tsrx', source, symbols: [] });
+const compile = (source: string) => compileTsrxModule({ filename: 'src/watch.tsui', source, symbols: [] });
 
 const page = `
 export function Page() @{

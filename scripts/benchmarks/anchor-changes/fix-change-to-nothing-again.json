@@ -1,0 +1,106 @@
+{
+	"changes": [
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"runtime/graph"
+			],
+			"delta": 157,
+			"reason": "an attribute that goes away with an @if's second opening is taken off its element; telling a derived undefined from a state's costs these bytes",
+			"date": "2026-12-24"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/resume-return-reask"
+			],
+			"delta": 20,
+			"reason": "an attribute that goes away with an @if's second opening is taken off its element; telling a derived undefined from a state's costs these bytes",
+			"date": "2026-12-24"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/resume-sync-computed"
+			],
+			"delta": 17,
+			"reason": "an attribute that goes away with an @if's second opening is taken off its element; telling a derived undefined from a state's costs these bytes",
+			"date": "2026-12-24"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"walls",
+				"@fixtures/vite-csr",
+				"maxEmittedRuntimeGzipBytes",
+				"measured"
+			],
+			"delta": 5,
+			"reason": "an attribute that goes away with an @if's second opening is taken off its element; telling a derived undefined from a state's costs these bytes",
+			"date": "2026-12-24"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"runtime/graph"
+			],
+			"delta": 157,
+			"reason": "an attribute that goes away with an @if's second opening is taken off its element; telling a derived undefined from a state's costs these bytes",
+			"date": "2026-12-24"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/resume-return-reask"
+			],
+			"delta": 20,
+			"reason": "an attribute that goes away with an @if's second opening is taken off its element; telling a derived undefined from a state's costs these bytes",
+			"date": "2026-12-24"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/resume-sync-computed"
+			],
+			"delta": 17,
+			"reason": "an attribute that goes away with an @if's second opening is taken off its element; telling a derived undefined from a state's costs these bytes",
+			"date": "2026-12-24"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"walls",
+				"@fixtures/vite-plus",
+				"maxRuntimeChunkGzipBytes",
+				"measured"
+			],
+			"delta": -1,
+			"reason": "an attribute that goes away with an @if's second opening is taken off its element; telling a derived undefined from a state's costs these bytes",
+			"date": "2026-12-24"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"walls",
+				"@fixtures/vite-plus",
+				"maxEmittedRuntimeGzipBytes",
+				"measured"
+			],
+			"delta": -1,
+			"reason": "an attribute that goes away with an @if's second opening is taken off its element; telling a derived undefined from a state's costs these bytes",
+			"date": "2026-12-24"
+		}
+	]
+}

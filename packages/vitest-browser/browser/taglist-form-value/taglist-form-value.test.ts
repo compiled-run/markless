@@ -1,8 +1,8 @@
 import { page } from 'vite-plus/test/browser';
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import NamedRowPage from './named-row-page.tsrx';
-import SeededPage from './seeded-page.tsrx';
+import NamedRowPage from './named-row-page.tsui';
+import SeededPage from './seeded-page.tsui';
 
 /**
  * `@markless/ui`'s taglist with taglist taken out: a widget-scope `shared()`

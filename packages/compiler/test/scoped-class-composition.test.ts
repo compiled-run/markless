@@ -50,7 +50,7 @@ export function Page({ cls }) @{
 const UNSCOPED_CALL_SITES = CALL_SITES.replace(/\t*<style>[\s\S]*?<\/style>\n/, '');
 
 async function callSiteClassProps(source: string) {
-	const graph = await buildSemanticGraph({ filename: 'src/Page.tsrx', source });
+	const graph = await buildSemanticGraph({ filename: 'src/Page.tsui', source });
 	const scope = /mk-[a-z0-9]+/.exec(
 		graph.markup.chunks.find((chunk) => chunk.id === 'template:Page')?.statics.join('') ?? '',
 	)?.[0];
@@ -65,12 +65,12 @@ async function callSiteClassProps(source: string) {
 	};
 }
 
-async function statics(source: string, filename = 'src/Box.tsrx'): Promise<string> {
+async function statics(source: string, filename = 'src/Box.tsui'): Promise<string> {
 	const graph = await buildSemanticGraph({ filename, source });
 	return graph.markup.chunks.find((chunk) => chunk.id === 'template:Box')?.statics.join('§') ?? '';
 }
 
-async function classTargets(source: string, filename = 'src/Box.tsrx') {
+async function classTargets(source: string, filename = 'src/Box.tsui') {
 	const graph = await buildSemanticGraph({ filename, source });
 	return graph.templateReads.flatMap((read) => (read.target?.kind === 'class' ? [read.target] : []));
 }

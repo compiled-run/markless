@@ -11,7 +11,7 @@ const files = {
 	return { update };
 };
 `,
-	'lib/same-name/pair.tsrx': `import { computed, state } from '@markless/core';
+	'lib/same-name/pair.tsui': `import { computed, state } from '@markless/core';
 import { mark } from './mark.ts';
 
 export function Counted({ word }: { readonly word: string }) @{
@@ -25,15 +25,15 @@ export function Loud({ word }: { readonly word: string }) @{
 	<p id="loud" attach={mark(label)}>{label}</p>
 }
 `,
-	'pages/same-name-start.tsrx': `import { Link } from '@markless/router';
+	'pages/same-name-start.tsui': `import { Link } from '@markless/router';
 
 export default function Start() @{
 	<main><Link href="/same-name">there</Link></main>
 }
 `,
-	'pages/same-name.tsrx': `import { state } from '@markless/core';
+	'pages/same-name.tsui': `import { state } from '@markless/core';
 import { Link } from '@markless/router';
-import { Counted, Loud } from '../lib/same-name/pair.tsrx';
+import { Counted, Loud } from '../lib/same-name/pair.tsui';
 
 export default function SameName() @{
 	const word = state('tea');

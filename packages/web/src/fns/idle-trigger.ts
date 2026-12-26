@@ -1,4 +1,4 @@
-import { PROTOCOL_IDLE_EVENT_NAME } from '../../../serializer/src/protocol-event-names.ts';
+import { PROTOCOL_IDLE_EVENT_NAME } from '../../../serializer/src/protocol/event-names.ts';
 import { marklessDefer } from '../inline/defer.ts';
 
 type IdleRoot = {

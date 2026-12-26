@@ -26,7 +26,7 @@ export default function Detail() @{
 	</section>
 }
 `;
-		const result = await compileTsrxModule({ filename: 'src/detail.tsrx', source, symbols: [] });
+		const result = await compileTsrxModule({ filename: 'src/detail.tsui', source, symbols: [] });
 		const flagged = collectTsrxModuleDiagnostics(result)
 			.filter((diagnostic) => diagnostic.severity !== 'info')
 			.map((diagnostic) => diagnostic.code);
@@ -49,7 +49,7 @@ export default function Loose() @{
 	</section>
 }
 `;
-	const result = await compileTsrxModule({ filename: 'src/loose.tsrx', source, symbols: [] });
+	const result = await compileTsrxModule({ filename: 'src/loose.tsui', source, symbols: [] });
 	expect(
 		collectTsrxModuleDiagnostics(result)
 			.filter((diagnostic) => diagnostic.severity === 'error')

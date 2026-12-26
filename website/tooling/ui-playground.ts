@@ -28,13 +28,13 @@ import { docRules } from './ui-playground-css.ts';
  * The generated module is written to disk rather than served from a virtual id:
  * a family island whose module has no file behind it resumes without a symbol
  * loader (`loadSymbol is not a function` on the first control write), so the
- * whole graph — compiler, symbol modules, resume — sees an ordinary .tsrx file.
+ * whole graph — compiler, symbol modules, resume — sees an ordinary .tsui file.
  */
 export const GENERATED_DIR = 'components/docs/playground/generated';
 
 /** Where the generated module for one demo is written. */
 export function generatedPath(root: string, family: string, stem: string): string {
-	return `${root.replace(/\/$/, '')}/${GENERATED_DIR}/${family}__${stem}.tsrx`;
+	return `${root.replace(/\/$/, '')}/${GENERATED_DIR}/${family}__${stem}.tsui`;
 }
 
 // --- the house parser -------------------------------------------------------
@@ -277,7 +277,7 @@ export async function analyzeDemo(
 ): Promise<DemoAnalysis> {
 	const parse = await houseParser();
 	const source = readFileSync(file, 'utf8');
-	const program = parse(source, `${stem}.tsrx`);
+	const program = parse(source, `${stem}.tsui`);
 	const exported = program.body.find((node) => node.type === 'ExportDefaultDeclaration');
 	if (!exported)
 		throw new Error(`ui-playground: ${file} has no default-exported component to build on.`);
@@ -1475,7 +1475,7 @@ function paneMarkup(lines: readonly PanelLine[], prefix: string, indent: string)
 	return { consts, markup: chunks.join('\n') };
 }
 
-/** One tab of the code chrome: the file name on the tab and the `<pre>` body as TSRX markup. */
+/** One tab of the code chrome: the file name on the tab and the `<pre>` body as TSUI markup. */
 export type ChromePane = {
 	readonly value: string;
 	readonly label: string;

@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { expect, test } from 'vitest';
 import { collectTsrxModuleDiagnostics, compileTsrxModule } from '../src/index.ts';
 
-// Declaration order inside a `.tsrx` module must not change what a handler
+// Declaration order inside a `.tsui` module must not change what a handler
 // compiles to. A shared() method called from a handler in the SAME module is
 // inlined by copying the method's authored body into the handler; if that inline
 // were sensitive to where an ordinary module-level function stands, the
@@ -67,13 +67,13 @@ async function fingerprint(filename: string, source: string): Promise<string> {
 }
 
 test('a module-level function above the component inlines the same as one below it', async () => {
-	const above = await fingerprint('src/m.tsrx', SHARED_FAMILY + HELPER + INSIDE);
-	const below = await fingerprint('src/m.tsrx', SHARED_FAMILY + INSIDE + HELPER);
+	const above = await fingerprint('src/m.tsui', SHARED_FAMILY + HELPER + INSIDE);
+	const below = await fingerprint('src/m.tsui', SHARED_FAMILY + INSIDE + HELPER);
 
 	// The inline really happened in both — an un-inlined handler would still
 	// spell `box.bump(1)` and the two orderings would agree on being broken.
 	expect(above).toContain('context.graph.update(');
-	expect(above).toContain('shared:src/m.tsrx#counterState/state:s');
+	expect(above).toContain('shared:src/m.tsui#counterState/state:s');
 	expect(above).not.toContain('box.bump');
 	// The byte-identical checkpoint: order changed nothing.
 	expect(above).toBe(below);
@@ -87,8 +87,8 @@ export default function Inside() @{
 }
 `;
 
-	const above = await fingerprint('src/m.tsrx', SHARED_FAMILY + HELPER + inside);
-	const below = await fingerprint('src/m.tsrx', SHARED_FAMILY + inside + HELPER);
+	const above = await fingerprint('src/m.tsui', SHARED_FAMILY + HELPER + inside);
+	const below = await fingerprint('src/m.tsui', SHARED_FAMILY + inside + HELPER);
 
 	expect(above).toContain('context.graph.update(');
 	expect(above).not.toContain('box.bump');
@@ -101,7 +101,7 @@ function familyModules(): ReadonlyArray<{ readonly name: string; readonly source
 	for (const directory of readdirSync(FAMILY_ROOT, { withFileTypes: true })) {
 		if (!directory.isDirectory()) continue;
 		for (const entry of readdirSync(join(FAMILY_ROOT, directory.name), { withFileTypes: true })) {
-			if (!entry.isFile() || !entry.name.endsWith('.tsrx')) continue;
+			if (!entry.isFile() || !entry.name.endsWith('.tsui')) continue;
 			modules.push({
 				name: `${directory.name}/${entry.name}`,
 				source: readFileSync(join(FAMILY_ROOT, directory.name, entry.name), 'utf8'),

@@ -5,9 +5,9 @@ import { deferred, poll, shows, text } from '../back-revalidate/support.ts';
 import { installServer, resetServer, server } from '../mutations-refresh/server.ts';
 import { keptSubmission } from '../../../web/src/event-current-target.ts';
 import { IN_PLACE_LOCATION_HEADER } from '../../../web/src/fns/in-place-headers.ts';
-import { PlainForm } from './plain-form.tsrx';
-import { RowForms } from './row-form.tsrx';
-import { DeepForms } from './deep-form.tsrx';
+import { PlainForm } from './plain-form.tsui';
+import { RowForms } from './row-form.tsui';
+import { DeepForms } from './deep-form.tsui';
 
 // A form with no handler that posts to this origin is sent from its dispatch: busy until the reload lands, failures in @catch.
 installServer();

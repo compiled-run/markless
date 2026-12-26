@@ -35,7 +35,7 @@ function branchModule(result: Awaited<ReturnType<typeof compile>>) {
 // statement; an arm that skipped it rebuilt without its first element.
 test('an @if arm with several top-level elements keeps every one of them', async () => {
 	const result = await compile(
-		'src/Pair.tsrx',
+		'src/Pair.tsui',
 		`
 import { state } from '@markless/core';
 
@@ -67,7 +67,7 @@ test('keeping and clearing a field inside an @if build the same way', async () =
 		fieldOnly: noteSource('() => (open = !open)', ''),
 	};
 	for (const [name, source] of Object.entries(shapes)) {
-		const result = await compile(`src/${name}.tsrx`, source);
+		const result = await compile(`src/${name}.tsui`, source);
 		expect(result.symbolModules.diagnostics, name).toEqual([]);
 		const module = branchModule(result);
 		expect(module, name).toContain('<label>Your message<input');
@@ -85,7 +85,7 @@ test('keeping and clearing a field inside an @if build the same way', async () =
 
 test('a @switch arm rebuilds an attribute its name and quotes already surround', async () => {
 	const result = await compile(
-		'src/Links.tsrx',
+		'src/Links.tsui',
 		`
 import { state } from '@markless/core';
 
@@ -113,7 +113,7 @@ export function Links() @{
 
 test('an attribute in a repeated row inside an @if rebuilds with the row', async () => {
 	const result = await compile(
-		'src/Rows.tsrx',
+		'src/Rows.tsui',
 		`
 import { state } from '@markless/core';
 
@@ -142,7 +142,7 @@ export function Rows() @{
 
 test('a repeated row holding an @if inside an @if runs in the browser, and refuses in author words where the page cannot re-render', async () => {
 	const rows = (unlinked: string) => compile(
-		'src/Rows.tsrx',
+		'src/Rows.tsui',
 		`
 import { state } from '@markless/core';
 
@@ -178,7 +178,7 @@ export function Rows() @{
 // A flip rebuilds the arm from graph reads, so module values ride constant computeds the payload serves.
 test('module values an @if arm shows as attributes, text and child props rebuild with the arm', async () => {
 	const result = await compile(
-		'src/Menu.tsrx',
+		'src/Menu.tsui',
 		`
 import { state } from '@markless/core';
 import mark from './mark.svg';
@@ -224,7 +224,7 @@ export function Menu() @{
 
 test('a module value outside any @if stays a plain authored value', async () => {
 	const result = await compile(
-		'src/Plain.tsrx',
+		'src/Plain.tsui',
 		`
 import { ROUTES } from './routes.ts';
 
@@ -241,7 +241,7 @@ export function Plain() @{
 
 test('a child in an @if arm writes the attributes its constant props decide into the arm markup', async () => {
 	const result = await compile(
-		'src/Icons.tsrx',
+		'src/Icons.tsui',
 		`
 import { state } from '@markless/core';
 
@@ -267,7 +267,7 @@ export function Toggle() @{
 // A flip has no component body to read a body const from, so it rides a computed of the const's definition.
 test('body consts an @if arm shows as attributes, text and child props rebuild with the arm', async () => {
 	const result = await compile(
-		'src/Details.tsrx',
+		'src/Details.tsui',
 		`
 import { state } from '@markless/core';
 
@@ -315,7 +315,7 @@ export function Details({ slug }: { slug: string }) @{
 // Computeds are derived eagerly at render, so a lifted body const must not read past the arm guarding it.
 test('a body const an arm shows is only computed while every enclosing arm condition holds', async () => {
 	const result = await compile(
-		'src/Profile.tsrx',
+		'src/Profile.tsui',
 		`
 import { state } from '@markless/core';
 
@@ -357,7 +357,7 @@ export function Profile({ who }: { who?: string }) @{
 
 test('an @try whose keyed rows bind attributes re-settles through its own update module, not the component render', async () => {
 	const result = await compile(
-		'src/Finder.tsrx',
+		'src/Finder.tsui',
 		`
 import { computed, state } from '@markless/core';
 
@@ -387,7 +387,7 @@ export function Finder() @{
 
 test('an @try whose keyed rows bind attributes and handle events keeps the component render that wires the handlers', async () => {
 	const result = await compile(
-		'src/Picker.tsrx',
+		'src/Picker.tsui',
 		`
 import { computed, state } from '@markless/core';
 

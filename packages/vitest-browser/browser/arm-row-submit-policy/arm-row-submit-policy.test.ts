@@ -1,8 +1,8 @@
 import { cleanup, renderSSR } from '@markless/vitest-browser';
 import { afterEach, expect, test } from 'vitest';
-import ArmRowsPage from './arm-rows-page.tsrx';
-import FramedRowsPage from './framed-rows-page.tsrx';
-import ShellRowsPage from './shell-rows-page.tsrx';
+import ArmRowsPage from './arm-rows-page.tsui';
+import FramedRowsPage from './framed-rows-page.tsui';
+import ShellRowsPage from './shell-rows-page.tsui';
 
 // A submit handler that calls preventDefault must cancel the native submit on every row, before any code loads.
 afterEach(() => cleanup());

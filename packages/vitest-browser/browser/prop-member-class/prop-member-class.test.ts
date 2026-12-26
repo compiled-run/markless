@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import BadgePage from './badge-page.tsrx';
+import BadgePage from './badge-page.tsui';
 
 // The fix the static-expression warning names for a member read of a plain prop: call a module function with the prop.
 afterEach(cleanup);

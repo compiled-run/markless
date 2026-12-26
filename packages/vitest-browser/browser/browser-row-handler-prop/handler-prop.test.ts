@@ -1,8 +1,8 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import Depth1 from './depth-1.tsrx';
-import Depth2 from './depth-2.tsrx';
-import Depth3 from './depth-3.tsrx';
+import Depth1 from './depth-1.tsui';
+import Depth2 from './depth-2.tsui';
+import Depth3 from './depth-3.tsui';
 
 // A keyed row inside a browser-built component keeps its prop, item and state in its click handlers.
 afterEach(() => cleanup());

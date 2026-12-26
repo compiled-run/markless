@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, renderSSRIslands } from '../src/index.ts';
-import { App } from './fixtures/resume-dispatch-order.tsrx';
+import { App } from './fixtures/resume-dispatch-order.tsui';
 
 afterEach(() => cleanup());
 

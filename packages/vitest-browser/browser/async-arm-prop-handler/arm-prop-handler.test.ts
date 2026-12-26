@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { cleanup, render, renderServerHTML, renderSSR, renderStream } from '../../src/index.ts';
-import FlagPage from './flag-page.tsrx';
-import FormPage from './form-page.tsrx';
-import StreamedFlagPage from './streamed-flag-page.tsrx';
-import StreamedFormPage from './streamed-form-page.tsrx';
-import StreamedTabsPage from './streamed-tabs-page.tsrx';
-import StreamedTwinPage from './streamed-twin-page.tsrx';
+import FlagPage from './flag-page.tsui';
+import FormPage from './form-page.tsui';
+import StreamedFlagPage from './streamed-flag-page.tsui';
+import StreamedFormPage from './streamed-form-page.tsui';
+import StreamedTabsPage from './streamed-tabs-page.tsui';
+import StreamedTwinPage from './streamed-twin-page.tsui';
 
 // A child's @if arm holds a component with a handler and an @for or @if over the async value
 // the child got as a prop; the arm is open at load, pressed as it paints, then closed and reopened.

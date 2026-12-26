@@ -1,8 +1,8 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import ArmPanel from './fixtures/idref-arm-panel.tsrx';
-import ArmInside from './fixtures/idref-arm-inside.tsrx';
-import ArmReference from './fixtures/idref-arm-reference.tsrx';
+import ArmPanel from './fixtures/idref-arm-panel.tsui';
+import ArmInside from './fixtures/idref-arm-inside.tsui';
+import ArmReference from './fixtures/idref-arm-reference.tsui';
 
 // A handle bound inside an @if arm and named outside it: when the arm arrives,
 // its element has to carry the very id the outside reference already points at.

@@ -390,7 +390,7 @@
       "type": "script"
     },
     {
-      "url": "http://127.0.0.1:4488/markless/components/docs/theme-toggle.tsrx?import",
+      "url": "http://127.0.0.1:4488/markless/components/docs/theme-toggle.tsui?import",
       "start": 26.100000023841858,
       "duration": 26.699999928474426,
       "bytes": 24898,
@@ -411,21 +411,21 @@
       "type": "script"
     },
     {
-      "url": "http://127.0.0.1:4488/markless/components/docs/anatomy-table.tsrx?import",
+      "url": "http://127.0.0.1:4488/markless/components/docs/anatomy-table.tsui?import",
       "start": 26.100000023841858,
       "duration": 229,
       "bytes": 200888,
       "type": "script"
     },
     {
-      "url": "http://127.0.0.1:4488/markless/components/ui/preview.tsrx?import",
+      "url": "http://127.0.0.1:4488/markless/components/ui/preview.tsui?import",
       "start": 26.199999928474426,
       "duration": 31.200000047683716,
       "bytes": 23815,
       "type": "script"
     },
     {
-      "url": "http://127.0.0.1:4488/markless/components/docs/sidebar.tsrx?import",
+      "url": "http://127.0.0.1:4488/markless/components/docs/sidebar.tsui?import",
       "start": 26.199999928474426,
       "duration": 467.2000000476837,
       "bytes": 248278,
@@ -481,28 +481,28 @@
       "type": "script"
     },
     {
-      "url": "http://127.0.0.1:4488/markless/@id/__x00__virtual:markless:style:components%2Fdocs%2Ftheme-toggle.tsrx.css",
+      "url": "http://127.0.0.1:4488/markless/@id/__x00__virtual:markless:style:components%2Fdocs%2Ftheme-toggle.tsui.css",
       "start": 53.199999928474426,
       "duration": 27.600000023841858,
       "bytes": 2102,
       "type": "script"
     },
     {
-      "url": "http://127.0.0.1:4488/markless/@id/__x00__virtual:markless:payload:components%2Fdocs%2Ftheme-toggle.tsrx?import",
+      "url": "http://127.0.0.1:4488/markless/@id/__x00__virtual:markless:payload:components%2Fdocs%2Ftheme-toggle.tsui?import",
       "start": 53.199999928474426,
       "duration": 30.200000047683716,
       "bytes": 30248,
       "type": "script"
     },
     {
-      "url": "http://127.0.0.1:4488/markless/@id/__x00__virtual:markless:resume:%2FUsers%2Fjacksm5pro%2Fdev%2Fopen-source%2Fmarkless%2Fwebsite%2Fcomponents%2Fdocs%2Ftheme-toggle.tsrx?import",
+      "url": "http://127.0.0.1:4488/markless/@id/__x00__virtual:markless:resume:%2FUsers%2Fjacksm5pro%2Fdev%2Fopen-source%2Fmarkless%2Fwebsite%2Fcomponents%2Fdocs%2Ftheme-toggle.tsui?import",
       "start": 53.199999928474426,
       "duration": 30.90000009536743,
       "bytes": 11531,
       "type": "script"
     },
     {
-      "url": "http://127.0.0.1:4488/markless/@id/__x00__virtual:markless:render-data:components%2Fdocs%2Ftheme-toggle.tsrx?import",
+      "url": "http://127.0.0.1:4488/markless/@id/__x00__virtual:markless:render-data:components%2Fdocs%2Ftheme-toggle.tsui?import",
       "start": 53.199999928474426,
       "duration": 33.700000047683716,
       "bytes": 24593,
@@ -579,28 +579,28 @@
       "type": "script"
     },
     {
-      "url": "http://127.0.0.1:4488/markless/@id/__x00__virtual:markless:style:components%2Fui%2Fpreview.tsrx.css",
+      "url": "http://127.0.0.1:4488/markless/@id/__x00__virtual:markless:style:components%2Fui%2Fpreview.tsui.css",
       "start": 57.799999952316284,
       "duration": 36.700000047683716,
       "bytes": 1571,
       "type": "script"
     },
     {
-      "url": "http://127.0.0.1:4488/markless/@id/__x00__virtual:markless:render-data:components%2Fui%2Fpreview.tsrx?import",
+      "url": "http://127.0.0.1:4488/markless/@id/__x00__virtual:markless:render-data:components%2Fui%2Fpreview.tsui?import",
       "start": 57.89999997615814,
       "duration": 38.60000002384186,
       "bytes": 19194,
       "type": "script"
     },
     {
-      "url": "http://127.0.0.1:4488/markless/@id/__x00__virtual:markless:payload:components%2Fui%2Fpreview.tsrx?import",
+      "url": "http://127.0.0.1:4488/markless/@id/__x00__virtual:markless:payload:components%2Fui%2Fpreview.tsui?import",
       "start": 57.89999997615814,
       "duration": 39,
       "bytes": 17551,
       "type": "script"
     },
     {
-      "url": "http://127.0.0.1:4488/markless/@id/__x00__virtual:markless:resume:%2FUsers%2Fjacksm5pro%2Fdev%2Fopen-source%2Fmarkless%2Fwebsite%2Fcomponents%2Fui%2Fpreview.tsrx?import",
+      "url": "http://127.0.0.1:4488/markless/@id/__x00__virtual:markless:resume:%2FUsers%2Fjacksm5pro%2Fdev%2Fopen-source%2Fmarkless%2Fwebsite%2Fcomponents%2Fui%2Fpreview.tsui?import",
       "start": 57.89999997615814,
       "duration": 39.5,
       "bytes": 11487,
@@ -1062,21 +1062,21 @@
       "type": "script"
     },
     {
-      "url": "http://127.0.0.1:4488/markless/@id/__x00__virtual:markless:style:components%2Fdocs%2Fanatomy-table.tsrx.css",
+      "url": "http://127.0.0.1:4488/markless/@id/__x00__virtual:markless:style:components%2Fdocs%2Fanatomy-table.tsui.css",
       "start": 256.10000002384186,
       "duration": 4.899999976158142,
       "bytes": 72584,
       "type": "script"
     },
     {
-      "url": "http://127.0.0.1:4488/markless/@id/__x00__virtual:markless:payload:components%2Fdocs%2Fanatomy-table.tsrx?import",
+      "url": "http://127.0.0.1:4488/markless/@id/__x00__virtual:markless:payload:components%2Fdocs%2Fanatomy-table.tsui?import",
       "start": 256.10000002384186,
       "duration": 6.5,
       "bytes": 106165,
       "type": "script"
     },
     {
-      "url": "http://127.0.0.1:4488/markless/@id/__x00__virtual:markless:render-data:components%2Fdocs%2Fanatomy-table.tsrx?import",
+      "url": "http://127.0.0.1:4488/markless/@id/__x00__virtual:markless:render-data:components%2Fdocs%2Fanatomy-table.tsui?import",
       "start": 256.10000002384186,
       "duration": 16,
       "bytes": 248103,
@@ -1090,7 +1090,7 @@
       "type": "script"
     },
     {
-      "url": "http://127.0.0.1:4488/markless/@id/__x00__virtual:markless:resume:%2FUsers%2Fjacksm5pro%2Fdev%2Fopen-source%2Fmarkless%2Fwebsite%2Fcomponents%2Fdocs%2Fanatomy-table.tsrx?import",
+      "url": "http://127.0.0.1:4488/markless/@id/__x00__virtual:markless:resume:%2FUsers%2Fjacksm5pro%2Fdev%2Fopen-source%2Fmarkless%2Fwebsite%2Fcomponents%2Fdocs%2Fanatomy-table.tsui?import",
       "start": 256.1999999284744,
       "duration": 20.40000009536743,
       "bytes": 23336,
@@ -1111,7 +1111,7 @@
       "type": "script"
     },
     {
-      "url": "http://127.0.0.1:4488/markless/@fs/Users/jacksm5pro/dev/open-source/markless/packages/headless/components/src/tree/tree.tsrx?import",
+      "url": "http://127.0.0.1:4488/markless/@fs/Users/jacksm5pro/dev/open-source/markless/packages/headless/components/src/tree/tree.tsui?import",
       "start": 256.1999999284744,
       "duration": 64.60000002384186,
       "bytes": 183004,
@@ -1132,14 +1132,14 @@
       "type": "script"
     },
     {
-      "url": "http://127.0.0.1:4488/markless/@fs/Users/jacksm5pro/dev/open-source/markless/packages/headless/components/src/slider/slider.tsrx?import",
+      "url": "http://127.0.0.1:4488/markless/@fs/Users/jacksm5pro/dev/open-source/markless/packages/headless/components/src/slider/slider.tsui?import",
       "start": 256.1999999284744,
       "duration": 69.40000009536743,
       "bytes": 270729,
       "type": "script"
     },
     {
-      "url": "http://127.0.0.1:4488/markless/components/docs/anatomy/branch.tsrx?import",
+      "url": "http://127.0.0.1:4488/markless/components/docs/anatomy/branch.tsui?import",
       "start": 256.1999999284744,
       "duration": 170.5,
       "bytes": 137412,
@@ -1153,21 +1153,21 @@
       "type": "script"
     },
     {
-      "url": "http://127.0.0.1:4488/markless/@id/__x00__virtual:markless:render-data:node_modules%2F%40markless%2Fui%2Fsrc%2Fslider%2Fslider.tsrx?import",
+      "url": "http://127.0.0.1:4488/markless/@id/__x00__virtual:markless:render-data:node_modules%2F%40markless%2Fui%2Fsrc%2Fslider%2Fslider.tsui?import",
       "start": 273,
       "duration": 66.29999995231628,
       "bytes": 1131570,
       "type": "script"
     },
     {
-      "url": "http://127.0.0.1:4488/markless/@id/__x00__virtual:markless:render-data:node_modules%2F%40markless%2Fui%2Fsrc%2Ftree%2Ftree.tsrx?import",
+      "url": "http://127.0.0.1:4488/markless/@id/__x00__virtual:markless:render-data:node_modules%2F%40markless%2Fui%2Fsrc%2Ftree%2Ftree.tsui?import",
       "start": 273.1999999284744,
       "duration": 58.40000009536743,
       "bytes": 745138,
       "type": "script"
     },
     {
-      "url": "http://127.0.0.1:4488/markless/@id/__x00__virtual:markless:render-data:components%2Fdocs%2Fanatomy%2Fbranch.tsrx?import",
+      "url": "http://127.0.0.1:4488/markless/@id/__x00__virtual:markless:render-data:components%2Fdocs%2Fanatomy%2Fbranch.tsui?import",
       "start": 273.1999999284744,
       "duration": 69.90000009536743,
       "bytes": 95100,
@@ -1209,14 +1209,14 @@
       "type": "script"
     },
     {
-      "url": "http://127.0.0.1:4488/markless/@id/__x00__virtual:markless:resume:%2FUsers%2Fjacksm5pro%2Fdev%2Fopen-source%2Fmarkless%2Fpackages%2Fheadless%2Fcomponents%2Fsrc%2Ftree%2Ftree.tsrx?import",
+      "url": "http://127.0.0.1:4488/markless/@id/__x00__virtual:markless:resume:%2FUsers%2Fjacksm5pro%2Fdev%2Fopen-source%2Fmarkless%2Fpackages%2Fheadless%2Fcomponents%2Fsrc%2Ftree%2Ftree.tsui?import",
       "start": 326.39999997615814,
       "duration": 36.700000047683716,
       "bytes": 11020,
       "type": "script"
     },
     {
-      "url": "http://127.0.0.1:4488/markless/@id/__x00__virtual:markless:payload:node_modules%2F%40markless%2Fui%2Fsrc%2Ftree%2Ftree.tsrx?import",
+      "url": "http://127.0.0.1:4488/markless/@id/__x00__virtual:markless:payload:node_modules%2F%40markless%2Fui%2Fsrc%2Ftree%2Ftree.tsui?import",
       "start": 326.39999997615814,
       "duration": 36.39999997615814,
       "bytes": 202331,
@@ -1258,14 +1258,14 @@
       "type": "script"
     },
     {
-      "url": "http://127.0.0.1:4488/markless/@id/__x00__virtual:markless:payload:node_modules%2F%40markless%2Fui%2Fsrc%2Fslider%2Fslider.tsrx?import",
+      "url": "http://127.0.0.1:4488/markless/@id/__x00__virtual:markless:payload:node_modules%2F%40markless%2Fui%2Fsrc%2Fslider%2Fslider.tsui?import",
       "start": 327,
       "duration": 102.60000002384186,
       "bytes": 312395,
       "type": "script"
     },
     {
-      "url": "http://127.0.0.1:4488/markless/@id/__x00__virtual:markless:resume:%2FUsers%2Fjacksm5pro%2Fdev%2Fopen-source%2Fmarkless%2Fpackages%2Fheadless%2Fcomponents%2Fsrc%2Fslider%2Fslider.tsrx?import",
+      "url": "http://127.0.0.1:4488/markless/@id/__x00__virtual:markless:resume:%2FUsers%2Fjacksm5pro%2Fdev%2Fopen-source%2Fmarkless%2Fpackages%2Fheadless%2Fcomponents%2Fsrc%2Fslider%2Fslider.tsui?import",
       "start": 327,
       "duration": 106.10000002384186,
       "bytes": 13448,
@@ -1286,21 +1286,21 @@
       "type": "script"
     },
     {
-      "url": "http://127.0.0.1:4488/markless/@id/__x00__virtual:markless:payload:components%2Fdocs%2Fanatomy%2Fbranch.tsrx?import",
+      "url": "http://127.0.0.1:4488/markless/@id/__x00__virtual:markless:payload:components%2Fdocs%2Fanatomy%2Fbranch.tsui?import",
       "start": 427.5,
       "duration": 7.799999952316284,
       "bytes": 33695,
       "type": "script"
     },
     {
-      "url": "http://127.0.0.1:4488/markless/@id/__x00__virtual:markless:style:components%2Fdocs%2Fanatomy%2Fbranch.tsrx.css",
+      "url": "http://127.0.0.1:4488/markless/@id/__x00__virtual:markless:style:components%2Fdocs%2Fanatomy%2Fbranch.tsui.css",
       "start": 427.5,
       "duration": 8.5,
       "bytes": 38425,
       "type": "script"
     },
     {
-      "url": "http://127.0.0.1:4488/markless/@id/__x00__virtual:markless:resume:%2FUsers%2Fjacksm5pro%2Fdev%2Fopen-source%2Fmarkless%2Fwebsite%2Fcomponents%2Fdocs%2Fanatomy%2Fbranch.tsrx?import",
+      "url": "http://127.0.0.1:4488/markless/@id/__x00__virtual:markless:resume:%2FUsers%2Fjacksm5pro%2Fdev%2Fopen-source%2Fmarkless%2Fwebsite%2Fcomponents%2Fdocs%2Fanatomy%2Fbranch.tsui?import",
       "start": 427.5,
       "duration": 9,
       "bytes": 24632,
@@ -1328,56 +1328,56 @@
       "type": "script"
     },
     {
-      "url": "http://127.0.0.1:4488/markless/components/ui/preview.tsrx?import&markless-render-data&markless-reached-from=%2FUsers%2Fjacksm5pro%2Fdev%2Fopen-source%2Fmarkless%2Fwebsite%2Fpages%2Fmarkless%2Fui%2Fcombobox.mdx",
+      "url": "http://127.0.0.1:4488/markless/components/ui/preview.tsui?import&markless-render-data&markless-reached-from=%2FUsers%2Fjacksm5pro%2Fdev%2Fopen-source%2Fmarkless%2Fwebsite%2Fpages%2Fmarkless%2Fui%2Fcombobox.mdx",
       "start": 443.5,
       "duration": 26.699999928474426,
       "bytes": 19699,
       "type": "script"
     },
     {
-      "url": "http://127.0.0.1:4488/markless/components/docs/theme-toggle.tsrx?import&markless-render-data&markless-reached-from=%2FUsers%2Fjacksm5pro%2Fdev%2Fopen-source%2Fmarkless%2Fwebsite%2Fpages%2Fmarkless%2Fui%2Fcombobox.mdx",
+      "url": "http://127.0.0.1:4488/markless/components/docs/theme-toggle.tsui?import&markless-render-data&markless-reached-from=%2FUsers%2Fjacksm5pro%2Fdev%2Fopen-source%2Fmarkless%2Fwebsite%2Fpages%2Fmarkless%2Fui%2Fcombobox.mdx",
       "start": 443.5,
       "duration": 27.100000023841858,
       "bytes": 25125,
       "type": "script"
     },
     {
-      "url": "http://127.0.0.1:4488/markless/components/docs/anatomy-table.tsrx?import&markless-render-data&markless-reached-from=%2FUsers%2Fjacksm5pro%2Fdev%2Fopen-source%2Fmarkless%2Fwebsite%2Fpages%2Fmarkless%2Fui%2Fcombobox.mdx",
+      "url": "http://127.0.0.1:4488/markless/components/docs/anatomy-table.tsui?import&markless-render-data&markless-reached-from=%2FUsers%2Fjacksm5pro%2Fdev%2Fopen-source%2Fmarkless%2Fwebsite%2Fpages%2Fmarkless%2Fui%2Fcombobox.mdx",
       "start": 443.5,
       "duration": 87.89999997615814,
       "bytes": 249047,
       "type": "script"
     },
     {
-      "url": "http://127.0.0.1:4488/markless/components/docs/sidebar.tsrx?import&markless-render-data&markless-reached-from=%2FUsers%2Fjacksm5pro%2Fdev%2Fopen-source%2Fmarkless%2Fwebsite%2Fpages%2Fmarkless%2Fui%2Fcombobox.mdx",
+      "url": "http://127.0.0.1:4488/markless/components/docs/sidebar.tsui?import&markless-render-data&markless-reached-from=%2FUsers%2Fjacksm5pro%2Fdev%2Fopen-source%2Fmarkless%2Fwebsite%2Fpages%2Fmarkless%2Fui%2Fcombobox.mdx",
       "start": 443.5,
       "duration": 128,
       "bytes": 179494,
       "type": "script"
     },
     {
-      "url": "http://127.0.0.1:4488/markless/@id/__x00__virtual:markless:style:components%2Fdocs%2Fsidebar.tsrx.css",
+      "url": "http://127.0.0.1:4488/markless/@id/__x00__virtual:markless:style:components%2Fdocs%2Fsidebar.tsui.css",
       "start": 494.5,
       "duration": 10.5,
       "bytes": 11412,
       "type": "script"
     },
     {
-      "url": "http://127.0.0.1:4488/markless/@id/__x00__virtual:markless:payload:components%2Fdocs%2Fsidebar.tsrx?import",
+      "url": "http://127.0.0.1:4488/markless/@id/__x00__virtual:markless:payload:components%2Fdocs%2Fsidebar.tsui?import",
       "start": 494.5,
       "duration": 11.100000023841858,
       "bytes": 30726,
       "type": "script"
     },
     {
-      "url": "http://127.0.0.1:4488/markless/@id/__x00__virtual:markless:resume:%2FUsers%2Fjacksm5pro%2Fdev%2Fopen-source%2Fmarkless%2Fwebsite%2Fcomponents%2Fdocs%2Fsidebar.tsrx?import",
+      "url": "http://127.0.0.1:4488/markless/@id/__x00__virtual:markless:resume:%2FUsers%2Fjacksm5pro%2Fdev%2Fopen-source%2Fmarkless%2Fwebsite%2Fcomponents%2Fdocs%2Fsidebar.tsui?import",
       "start": 494.5,
       "duration": 16.399999976158142,
       "bytes": 28088,
       "type": "script"
     },
     {
-      "url": "http://127.0.0.1:4488/markless/@id/__x00__virtual:markless:render-data:components%2Fdocs%2Fsidebar.tsrx?import",
+      "url": "http://127.0.0.1:4488/markless/@id/__x00__virtual:markless:render-data:components%2Fdocs%2Fsidebar.tsui?import",
       "start": 494.5,
       "duration": 63.60000002384186,
       "bytes": 178163,
@@ -1391,63 +1391,63 @@
       "type": "script"
     },
     {
-      "url": "http://127.0.0.1:4488/markless/components/mascot.tsrx?import",
+      "url": "http://127.0.0.1:4488/markless/components/mascot.tsui?import",
       "start": 494.60000002384186,
       "duration": 24.899999976158142,
       "bytes": 23884,
       "type": "script"
     },
     {
-      "url": "http://127.0.0.1:4488/markless/components/docs/mode-select.tsrx?import",
+      "url": "http://127.0.0.1:4488/markless/components/docs/mode-select.tsui?import",
       "start": 494.60000002384186,
       "duration": 67.09999990463257,
       "bytes": 287693,
       "type": "script"
     },
     {
-      "url": "http://127.0.0.1:4488/markless/@id/__x00__virtual:markless:payload:components%2Fmascot.tsrx?import",
+      "url": "http://127.0.0.1:4488/markless/@id/__x00__virtual:markless:payload:components%2Fmascot.tsui?import",
       "start": 519.8999999761581,
       "duration": 24.299999952316284,
       "bytes": 9856,
       "type": "script"
     },
     {
-      "url": "http://127.0.0.1:4488/markless/@id/__x00__virtual:markless:resume:%2FUsers%2Fjacksm5pro%2Fdev%2Fopen-source%2Fmarkless%2Fwebsite%2Fcomponents%2Fmascot.tsrx?import",
+      "url": "http://127.0.0.1:4488/markless/@id/__x00__virtual:markless:resume:%2FUsers%2Fjacksm5pro%2Fdev%2Fopen-source%2Fmarkless%2Fwebsite%2Fcomponents%2Fmascot.tsui?import",
       "start": 519.8999999761581,
       "duration": 30.399999976158142,
       "bytes": 9302,
       "type": "script"
     },
     {
-      "url": "http://127.0.0.1:4488/markless/@id/__x00__virtual:markless:render-data:components%2Fmascot.tsrx?import",
+      "url": "http://127.0.0.1:4488/markless/@id/__x00__virtual:markless:render-data:components%2Fmascot.tsui?import",
       "start": 519.8999999761581,
       "duration": 50.10000002384186,
       "bytes": 26187,
       "type": "script"
     },
     {
-      "url": "http://127.0.0.1:4488/markless/@id/__x00__virtual:markless:render-data:components%2Fdocs%2Fmode-select.tsrx?import",
+      "url": "http://127.0.0.1:4488/markless/@id/__x00__virtual:markless:render-data:components%2Fdocs%2Fmode-select.tsui?import",
       "start": 559.1000000238419,
       "duration": 9.299999952316284,
       "bytes": 137078,
       "type": "script"
     },
     {
-      "url": "http://127.0.0.1:4488/markless/@id/__x00__virtual:markless:style:components%2Fdocs%2Fmode-select.tsrx.css",
+      "url": "http://127.0.0.1:4488/markless/@id/__x00__virtual:markless:style:components%2Fdocs%2Fmode-select.tsui.css",
       "start": 562.6999999284744,
       "duration": 6,
       "bytes": 4398,
       "type": "script"
     },
     {
-      "url": "http://127.0.0.1:4488/markless/@id/__x00__virtual:markless:payload:components%2Fdocs%2Fmode-select.tsrx?import",
+      "url": "http://127.0.0.1:4488/markless/@id/__x00__virtual:markless:payload:components%2Fdocs%2Fmode-select.tsui?import",
       "start": 562.7999999523163,
       "duration": 6.100000023841858,
       "bytes": 15512,
       "type": "script"
     },
     {
-      "url": "http://127.0.0.1:4488/markless/@id/__x00__virtual:markless:resume:%2FUsers%2Fjacksm5pro%2Fdev%2Fopen-source%2Fmarkless%2Fwebsite%2Fcomponents%2Fdocs%2Fmode-select.tsrx?import",
+      "url": "http://127.0.0.1:4488/markless/@id/__x00__virtual:markless:resume:%2FUsers%2Fjacksm5pro%2Fdev%2Fopen-source%2Fmarkless%2Fwebsite%2Fcomponents%2Fdocs%2Fmode-select.tsui?import",
       "start": 562.7999999523163,
       "duration": 6.700000047683716,
       "bytes": 30465,

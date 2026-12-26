@@ -1,0 +1,11 @@
+import { IcItem, IcRoot } from './ic-widget.tsui';
+
+export default function IcStaticPage() @{
+	<section data-ic-page>
+		<IcRoot>
+			<IcItem>alpha</IcItem>
+			<IcItem>bravo</IcItem>
+			<IcItem>charlie</IcItem>
+		</IcRoot>
+	</section>
+}

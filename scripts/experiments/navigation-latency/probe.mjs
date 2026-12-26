@@ -270,7 +270,7 @@ async function visit(pair, folder, controlled = false) {
 	page.on('pageerror', (error) => sample.errors.push(error.message));
 	page.on('response', (response) => {
 		if (
-			response.url().includes('accordion-practice.tsrx?') &&
+			response.url().includes('accordion-practice.tsui?') &&
 			new URL(response.url()).searchParams.has('markless-render-data')
 		)
 			bodies.push(
@@ -393,7 +393,7 @@ async function visit(pair, folder, controlled = false) {
 		if (production && !controlled) {
 			const destination = artifactClosure(
 				productionManifest.routes.navigation[
-					`pages/markless/ui/${pair[1]}.${pair[1] === 'accordion-examples' ? 'tsrx' : 'mdx'}`
+					`pages/markless/ui/${pair[1]}.${pair[1] === 'accordion-examples' ? 'tsui' : 'mdx'}`
 				] ?? [],
 			);
 			const loaded = new Set(sample.requests.map((r) => new URL(r.url).pathname));
@@ -414,7 +414,7 @@ async function visit(pair, folder, controlled = false) {
 			sample.classification = 'controlled-admission';
 			sample.artifactAdmission = coldArtifacts(
 				controlled
-					? 'pages/markless/examples/accordion/[scenario].tsrx'
+					? 'pages/markless/examples/accordion/[scenario].tsui'
 					: 'pages/markless/ui/select.mdx',
 			);
 			const loaded = new Set(sample.requests.map((r) => new URL(r.url).pathname));

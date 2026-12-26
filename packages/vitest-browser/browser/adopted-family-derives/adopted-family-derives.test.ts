@@ -1,10 +1,10 @@
 import { cleanup, render, renderSSR } from '@markless/vitest-browser';
 import { afterEach, expect, test } from 'vitest';
-import EnclosingPage from './enclosing-page.tsrx';
-import OutermostPage from './outermost-page.tsrx';
-import OutermostPartPage from './outermost-part-page.tsrx';
-import OutermostSecondPartPage from './outermost-second-part-page.tsrx';
-import TwoPanelsPage from './two-panels-page.tsrx';
+import EnclosingPage from './enclosing-page.tsui';
+import OutermostPage from './outermost-page.tsui';
+import OutermostPartPage from './outermost-part-page.tsui';
+import OutermostSecondPartPage from './outermost-second-part-page.tsui';
+import TwoPanelsPage from './two-panels-page.tsui';
 
 // Who owns the page-space nodes of a widget family a module only IMPORTED. Both
 // directions are measured here, because they pull against each other: an

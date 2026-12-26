@@ -1,6 +1,6 @@
-import type { JSXForExpression } from '@tsrx/yuku';
-import type { Identifier, Node } from 'yuku';
-import { is } from 'yuku/utils';
+import type { JSXForExpression } from '@markless/yuku';
+import type { Identifier, Node } from '@markless/yuku/yuku';
+import { is } from '@markless/yuku/yuku/utils';
 import { PROTOCOL_CONTAINER_HOST_NODE_ID } from '@markless/serializer';
 import { collectRowLocalReads } from './row-local-reads.ts';
 import type { ProtocolRepeatKeyParts } from '@markless/serializer';

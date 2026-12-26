@@ -1,0 +1,7 @@
+import { Search } from './search.tsui';
+
+export function Page() @{
+	<main>
+		<Search />
+	</main>
+}

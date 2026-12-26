@@ -1,9 +1,9 @@
-import { PROTOCOL_VISIBLE_EVENT_NAME } from '../../serializer/src/protocol-event-names.ts';
+import { PROTOCOL_VISIBLE_EVENT_NAME } from '../../serializer/src/protocol/event-names.ts';
 import type { DomJournalResult } from '@markless/runtime';
 import type { ProtocolStatePayload } from '@markless/serializer';
-import type { AsyncBoundarySettleTracker } from './resume-async-wiring.ts';
 import type { ArmCommitUpdate, ArmRegistrationDeps } from './resume-commit-arm.ts';
 import type {
+	ArmRegisteringRoot,
 	ResumeArmRange,
 	ResumeArmRecordSet,
 	ResumeDispatchOptions,
@@ -81,7 +81,8 @@ export function createResumeRuntime(
 	const hostSubscriptionReleases = new Map<string, Array<() => void>>(),
 		containerSubscriptionReleases: Array<() => void> = [];
 	const asyncBoundariesById = prepared.asyncBoundariesById;
-	let settleTracker: () => AsyncBoundarySettleTracker | undefined = () => undefined;
+	// Only a page that shows a @try has its code.
+	const shownBoundaryWiring = async () => (asyncBoundariesById.size ? asyncBoundaryWiring?.() : undefined);
 	let asyncBoundaryWiring:
 		| (() => Promise<import('./resume-async-wiring.ts').AsyncBoundaryWiring>)
 		| undefined;
@@ -192,13 +193,8 @@ export function createResumeRuntime(
 			asyncBoundaries() {
 				return asyncBoundariesById.values();
 			},
-			async failEnclosingCatch(element, error) {
-				return (
-					asyncBoundariesById.size > 0 &&
-					!!asyncBoundaryWiring &&
-					(await asyncBoundaryWiring()).failEnclosingCatch(element, error)
-				);
-			},
+			failEnclosingCatch: async (element, error) =>
+				(await shownBoundaryWiring())?.failEnclosingCatch(element, error),
 		});
 		for (const eventRecord of input.view.events) {
 			if (eventRecord.eventName === PROTOCOL_VISIBLE_EVENT_NAME) continue;
@@ -498,7 +494,7 @@ export function createResumeRuntime(
 			});
 		await registerComputedRefreshes(input.state?.computed ?? [], input.state?.sharedSeeds);
 		const servedBehaviors: string[] = [];
-		settleTracker = await (
+		await (
 			await import('./resume-runtime-start.ts')
 		).startResumeRuntime({
 			runtimeInput: input,
@@ -580,7 +576,7 @@ export function createResumeRuntime(
 					status: 'missing' as const,
 					runVersion: null,
 					pendingSince: null,
-					hasSettledContent: settleTracker()?.hasSettledContent(boundary.id) === true,
+					hasSettledContent: input.root.__marklessDebugSettledContent?.(boundary.id) === true,
 					missingReason,
 				});
 				let snapshot: { readonly status?: unknown; readonly version?: unknown } | undefined;
@@ -612,7 +608,7 @@ export function createResumeRuntime(
 					hasSettledContent:
 						status === 'fulfilled' ||
 						status === 'rejected' ||
-						settleTracker()?.hasSettledContent(boundary.id) === true,
+						input.root.__marklessDebugSettledContent?.(boundary.id) === true,
 				};
 			}),
 		);
@@ -627,14 +623,12 @@ export function createResumeRuntime(
 		activateBehaviors: async (hostNodeId: string) =>
 			(await loadBehaviorRuntime()).activateBehaviors(hostNodeId),
 		whenAsyncBoundariesSettled: async () => {
-			const tracker = settleTracker();
-			if (!tracker) return;
-			await tracker.whenAllSettled();
-			await input.graph.flush();
+			// Content still being set up can hold a @try, which joins the page's others once that is done.
+			for (const arm of (input.root as ArmRegisteringRoot).__marklessArmRegistering ?? []) await arm.settled;
+			await (await shownBoundaryWiring())?.whenSettled();
 		},
-		holdPendingSettleCommits: (minVisibleMs: number) => {
-			settleTracker()?.holdSettleCommitsFor(minVisibleMs);
-		},
+		holdPendingSettleCommits: async (minVisibleMs: number) =>
+			(await shownBoundaryWiring())?.holdSettleCommitsFor(minVisibleMs),
 		getElement: (hostNodeId: string) =>
 			connectedElement(input.root, elementsByHostId.get(hostNodeId)),
 		getAsyncBoundary: (boundaryId: string) => asyncBoundariesById.get(boundaryId),

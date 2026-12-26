@@ -1,9 +1,9 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import EditorInIf from './editor-in-if.tsrx';
-import EditorFragment from './editor-fragment.tsrx';
-import EditorElement from './editor-element.tsrx';
-import EditorOneWrite from './editor-one-write.tsrx';
+import EditorInIf from './editor-in-if.tsui';
+import EditorFragment from './editor-fragment.tsui';
+import EditorElement from './editor-element.tsui';
+import EditorOneWrite from './editor-one-write.tsui';
 
 afterEach(cleanup);
 

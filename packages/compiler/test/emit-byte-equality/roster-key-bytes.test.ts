@@ -29,7 +29,7 @@ const compiled = Object.fromEntries(
 		Object.entries(pages).map(async ([name, source]) => [
 			name,
 			await compileTsrxModule({
-				filename: 'src/menu.tsrx',
+				filename: 'src/menu.tsui',
 				source,
 				buildId: 'build',
 				resolverId: 'resolver',

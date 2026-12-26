@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import type { RuntimeGraph } from '@markless/runtime';
 import { protocolInstanceSegment, protocolRowSegment } from '../../serializer/src/protocol.ts';
-import { protocolIslandSegment } from '../../serializer/src/protocol-constants.ts';
+import { protocolIslandSegment } from '../../serializer/src/protocol/constants.ts';
 import {
 	marklessGraphWidgetRegistry,
 	marklessInstanceScopedGraph,

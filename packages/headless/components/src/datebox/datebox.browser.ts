@@ -1,17 +1,17 @@
 import { render, renderSSR } from '@markless/vitest-browser';
 import { page, userEvent } from 'vite-plus/test/browser';
 import { expect, test } from 'vitest';
-import Basic from './scenarios/basic.tsrx';
-import BookingForm from './scenarios/booking-form.tsrx';
-import Bounded from './scenarios/bounded.tsrx';
-import DayMonthYear from './scenarios/day-month-year.tsrx';
-import Disabled from './scenarios/disabled.tsrx';
-import Invalid from './scenarios/invalid.tsrx';
-import LeadingZero from './scenarios/leading-zero.tsrx';
-import Prefilled from './scenarios/prefilled.tsrx';
-import WithHelp from './scenarios/with-help.tsrx';
-import WithHelpAndError from './scenarios/with-help-and-error.tsrx';
-import WithOnChange from './scenarios/with-onchange.tsrx';
+import Basic from './scenarios/basic.tsui';
+import BookingForm from './scenarios/booking-form.tsui';
+import Bounded from './scenarios/bounded.tsui';
+import DayMonthYear from './scenarios/day-month-year.tsui';
+import Disabled from './scenarios/disabled.tsui';
+import Invalid from './scenarios/invalid.tsui';
+import LeadingZero from './scenarios/leading-zero.tsui';
+import Prefilled from './scenarios/prefilled.tsui';
+import WithHelp from './scenarios/with-help.tsui';
+import WithHelpAndError from './scenarios/with-help-and-error.tsui';
+import WithOnChange from './scenarios/with-onchange.tsui';
 import { EMPTY_VALUE_TEXT } from './datebox-math.ts';
 
 const Root = page.getByTestId('root');

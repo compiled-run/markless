@@ -23,7 +23,7 @@ import { FILE_FETCHED, type TrackedFilesRecord } from '../../../bundler/src/buil
 import { buildFixture } from '../support/fixture-build.ts';
 import { startFixtureDev } from '../support/fixture-dev.ts';
 
-// Calls in a .tsrx page whose arguments the build knows run at build time; the browser reads their stored results
+// Calls in a .tsui page whose arguments the build knows run at build time; the browser reads their stored results
 // wherever the compiler put the call (component body, computed, handler, attach), and the server render runs the call
 // as written, in the engine the build checked it in, so both show one value.
 
@@ -64,14 +64,14 @@ const FILES: Record<string, string> = {
 		'\treturn { seed, counts };',
 		'}',
 	].join('\n'),
-	'pages/index.tsrx': [
+	'pages/index.tsui': [
 		'import { state } from "@markless/core";',
 		'export default function Home() @{',
 		'\tlet count = state(0);',
 		'\t<main><button type="button" onClick={() => (count = count + 1)}>Count {count}</button></main>',
 		'}',
 	].join('\n'),
-	'pages/board.tsrx': [
+	'pages/board.tsui': [
 		'import { computed, state } from "@markless/core";',
 		'import { tableTotal, wordCounts } from "../lib/prepare.ts";',
 		'const SEED = 7;',
@@ -139,7 +139,7 @@ type Report = {
 	}>;
 };
 
-describe('calls the build runs in a .tsrx page', () => {
+describe('calls the build runs in a .tsui page', () => {
 	let app: App | undefined;
 	let browser: Browser | undefined;
 	beforeAll(async () => {
@@ -203,11 +203,11 @@ describe('calls the build runs in a .tsrx page', () => {
 		const record = await buildManifest<TrackedFilesRecord>(app!, MARKLESS_ASSETS);
 		const result = record.files.find((file) => file.file.endsWith('.bin'))!;
 		const words = result.usedBy.find(({ kind }) => kind === 'action')!;
-		expect(result.firstLoadBytes['pages/board.tsrx']).toBe(0);
-		expect(result.fetched['pages/board.tsrx']).toContain(
+		expect(result.firstLoadBytes['pages/board.tsui']).toBe(0);
+		expect(result.fetched['pages/board.tsui']).toContain(
 			`${FILE_FETCHED.intent}${words.consumer}`,
 		);
-		expect(result.fetched['pages/board.tsrx']).not.toContain(FILE_FETCHED.headPreload);
+		expect(result.fetched['pages/board.tsui']).not.toContain(FILE_FETCHED.headPreload);
 		const context = await browser!.newContext();
 		try {
 			const tab = await context.newPage();
@@ -260,7 +260,7 @@ test('the dev server runs each call as written, so an edit is never answered wit
 	const root = await writeApp();
 	const dev = await startFixtureDev(root);
 	try {
-		const page = await (await fetch(`${dev.origin}/pages/board.tsrx?import`)).text();
+		const page = await (await fetch(`${dev.origin}/pages/board.tsui?import`)).text();
 		expect(page).not.toContain('markless:build-result');
 		expect(page).toContain('tableTotal');
 	} finally {

@@ -1,10 +1,10 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import ArmPage from './fixtures/aeh-arm.tsrx';
-import ConstRowsPage from './fixtures/aeh-const-rows.tsrx';
-import RowsPage from './fixtures/aeh-rows.tsrx';
-import StaticPage from './fixtures/aeh-static-page.tsrx';
-import TwoPage from './fixtures/aeh-two-page.tsrx';
+import ArmPage from './fixtures/aeh-arm.tsui';
+import ConstRowsPage from './fixtures/aeh-const-rows.tsui';
+import RowsPage from './fixtures/aeh-rows.tsui';
+import StaticPage from './fixtures/aeh-static-page.tsui';
+import TwoPage from './fixtures/aeh-two-page.tsui';
 
 // `element<HTMLDivElement[]>()` names an ordered SET of elements. The array type
 // argument is the declaration; binding it on many elements is then allowed, and

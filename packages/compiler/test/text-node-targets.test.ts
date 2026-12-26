@@ -6,7 +6,7 @@ import { compileTsrxModule } from '../src/index.ts';
 // element keeps the whole-element write and ships no position.
 async function textTargets(markup: string) {
 	const result = await compileTsrxModule({
-		filename: 'src/Page.tsrx',
+		filename: 'src/Page.tsui',
 		source: `import { state } from '@markless/core';
 function Icon() @{
 	<i>+</i>
@@ -57,7 +57,7 @@ test('a hole with a render-sized sibling on each side keeps the whole-element wr
 
 test('the emitted update names its text node', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/Page.tsrx',
+		filename: 'src/Page.tsui',
 		source: `import { state } from '@markless/core';
 export default function Page() @{
 	let count = state(0);
