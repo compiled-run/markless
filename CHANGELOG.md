@@ -2,6 +2,14 @@
 
 Every published Markless package is released together under one version number; entries start at 0.2.0.
 
+## 0.28.0
+
+### General
+
+- **Fixed:** The release checks know the packages another repository releases.
+
+[All 3 commits since v0.27.0](https://github.com/compiled-run/markless/compare/7c3c1ef7a8184fa8ef66fc6168adc03d1bd17174...v0.28.0)
+
 ## 0.27.0
 
 ### General
