@@ -245,7 +245,11 @@ async function open(browser: Browser, name: string, saved: string | undefined, p
 	if (chromiumPage) await page.coverage.startJSCoverage({ resetOnNavigation: false });
 	await page.goto(`${proxy.origin}/pre/${name}${profile.chunked ? '?chunked' : ''}`, { waitUntil: 'load' });
 	await page.evaluate(
-		() => new Promise((done) => setTimeout(() => (globalThis.requestIdleCallback ?? setTimeout)(done), 300)),
+		// Then one more frame: a busy machine can take longer than that to draw the first.
+		() =>
+			new Promise((done) =>
+				setTimeout(() => (globalThis.requestIdleCallback ?? setTimeout)(() => requestAnimationFrame(done)), 300),
+			),
 	);
 	const ran = chromiumPage
 		? (await page.coverage.stopJSCoverage())
