@@ -242,7 +242,11 @@ decide):
    (it is the waiting UI). A @try without @pending (if the grammar permits one)
    HOLDS the stream — the structural deferStream equivalent. A value a page-body
    statement sets the response from also HOLDS the stream, whatever arms read
-   it (docs/specs/router/routing.md, page `http`).
+   it (docs/specs/router/routing.md, page `http`). In the browser a @try
+   without @pending holds the @try around it the same way: that one keeps what
+   it shows until both answers are in. This covers an outer @try that has a
+   value of its own to wait for; one that loads nothing still shows the place
+   empty until the inner answer arrives.
 3. Per-request: a first-flush deadline renders fast-settling boundaries inline
    (no pending flash, no template bytes); only boundaries still pending at
    flush time stream out of order. Latency decides, not configuration.

@@ -94,3 +94,55 @@ export function Shelf() @{
 	expect(child.moduleGraphInterface.asyncPlanes).toEqual({ async: true });
 	expect(parent.moduleGraphInterface.asyncPlanes).toEqual({ async: true });
 });
+
+const block = (inner: string, pending = '') => `@try {
+		<div>${inner}</div>
+	}${pending} @catch (error) {
+		<p>{error.message}</p>
+	}`;
+const PENDING = ` @pending {
+		<p>Loading</p>
+	}`;
+
+test('only a @try that holds one without @pending names the plane that waits for it', async () => {
+	const values = `
+	const mug = computed(async () => ({ name: 'mug' }));
+	const price = computed(async () => ({ euros: 4 }));`;
+	const planesOf = async (markup: string) => (await compile(`${values}\n	<main>${markup}</main>`)).planes;
+	expect(await planesOf(block(`{mug.name}${block('{price.euros}')}`, PENDING))).toEqual({ async: true, blocking: true });
+	expect(await planesOf(block(`{mug.name}${block('{price.euros}', PENDING)}`))).toEqual({ async: true });
+	expect(await planesOf(`${block('{mug.name}', PENDING)}${block('{price.euros}')}`)).toEqual({ async: true });
+});
+
+test('a @try around a component of another file waits for the @try without @pending in it', async () => {
+	const child = await compileTsrxModule({
+		filename: 'src/Price.tsui',
+		source: `import { computed } from '@markless/core';
+
+export function Price() @{
+	const price = computed(async () => ({ euros: 4 }));
+	${block('{price.euros}')}
+}
+`,
+		symbols: [],
+	});
+	const parentPlanes = async (markup: string) =>
+		(
+			await compileTsrxModule({
+				filename: 'src/Shelf.tsui',
+				source: `import { computed } from '@markless/core';
+import { Price } from './Price.tsui';
+
+export function Shelf() @{
+	const mug = computed(async () => ({ name: 'mug' }));
+	<section>${markup}</section>
+}
+`,
+				symbols: [],
+				importedModuleInterfaces: { './Price.tsui': child.moduleGraphInterface },
+			})
+		).moduleGraphInterface.asyncPlanes;
+	expect(child.moduleGraphInterface.asyncPlanes).toEqual({ async: true });
+	expect(await parentPlanes(block('{mug.name}<Price />', PENDING))).toEqual({ async: true, blocking: true });
+	expect(await parentPlanes(`${block('{mug.name}', PENDING)}<Price />`)).toEqual({ async: true });
+});

@@ -892,6 +892,8 @@ export type ModuleGraphInterfaceArtifact = {
 			readonly overlayRecords?: true;
 			/** This component or one it renders has a `@pending`. */
 			readonly pendingArms?: true;
+			/** This component or one it renders has a @try without a `@pending`. */
+			readonly blockingTry?: true;
 			/** This component or one it renders has an @if, @switch or @try, or may have one. */
 			readonly blocks?: true;
 			/** This component or one it renders has an `attach` or `onVisible`. */
@@ -1108,7 +1110,13 @@ export type ModuleGraphInterfaceElementCount = number | 'unknown';
  * importer that cannot see a component's tree must refuse rather than assume -
  * an unseen chunk could hold a boundary, so `'unknown'` outranks `'branches'`.
  */
-export type ModuleAsyncPlanes = { readonly async?: true; readonly held?: true; readonly chain?: true };
+export type ModuleAsyncPlanes = {
+	readonly async?: true;
+	readonly held?: true;
+	readonly chain?: true;
+	/** A @try holds one without a `@pending`, and waits for it. */
+	readonly blocking?: true;
+};
 
 export type ModuleGraphInterfaceConstructReach =
 	| 'free'

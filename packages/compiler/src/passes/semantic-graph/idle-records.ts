@@ -137,6 +137,52 @@ export function componentsWithPendingArms(
 	);
 }
 
+const withoutPending = (slot: SemanticGraphArtifact['markup']['chunks'][number]['slots'][number]) =>
+	slot.kind === 'async' && slot.armTemplateIds.pending === undefined;
+
+/** The @try blocks with no `@pending`: each blocks what is around it until its answer is in. */
+function blockingBoundaryIds(graph: Pick<SemanticGraphArtifact, 'markup'>): ReadonlySet<string> {
+	return new Set(
+		graph.markup.chunks.flatMap((chunk) =>
+			chunk.slots.flatMap((slot) => (slot.kind === 'async' && withoutPending(slot) ? [slot.boundaryId] : [])),
+		),
+	);
+}
+
+/** Components with a @try that has no `@pending` themselves, or that render a component with one. */
+export function componentsWithBlockingTry(
+	graph: Pick<SemanticGraphArtifact, 'markup' | 'componentEdges'>,
+	importedModuleInterfaces: ImportedInterfaces,
+): ReadonlySet<string> {
+	return componentsRenderingAny(
+		graph,
+		graph.markup.chunks.flatMap((chunk) =>
+			chunk.componentName && chunk.slots.some(withoutPending) ? [chunk.componentName] : [],
+		),
+		importedModuleInterfaces,
+		(component) => component.blockingTry === true,
+	);
+}
+
+/** Whether a @try of this module holds one that has no `@pending`, itself or through what it renders. */
+export function tryHoldsBlockingTry(
+	graph: Pick<SemanticGraphArtifact, 'markup' | 'componentEdges' | 'asyncBoundaries'>,
+	importedModuleInterfaces: ImportedInterfaces,
+): boolean {
+	const blocking = blockingBoundaryIds(graph);
+	const holding = componentsWithBlockingTry(graph, importedModuleInterfaces);
+	return (
+		graph.asyncBoundaries.some((boundary) => !!boundary.parentBoundaryId && blocking.has(boundary.id)) ||
+		graph.componentEdges.some(
+			(edge) =>
+				edge.asyncBoundaryId !== undefined &&
+				(edge.importSource
+					? importedEdgeComponent(edge, importedModuleInterfaces?.[edge.importSource])?.blockingTry === true
+					: holding.has(edge.childComponentName)),
+		)
+	);
+}
+
 type BlockGraph = Pick<SemanticGraphArtifact, 'branchSites' | 'asyncBoundaries' | 'components' | 'componentEdges'>;
 
 /** Components with an @if, @switch or @try themselves, or that render a component with one; a component nothing is known of may have one. */

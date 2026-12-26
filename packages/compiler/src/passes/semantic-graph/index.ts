@@ -41,6 +41,7 @@ import {
 } from './response-statements.ts';
 import {
 	componentsWithBehaviorCallbacks, componentsWithBehaviors,
+	componentsWithBlockingTry,
 	componentsWithBlocks,
 	componentsWithIdleRecords,
 	componentsWithLiveShared,
@@ -51,6 +52,7 @@ import {
 	componentsSeedingShared,
 	componentsWithWidgets,
 	placesComponentWithBlocks,
+	tryHoldsBlockingTry,
 } from './idle-records.ts';
 import { collectComponentPropSpends, collectElementRosterCounts } from './roster-count.ts';
 import { collectElementRosterPositions } from './roster-position.ts';
@@ -408,6 +410,7 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 	const overlayComponents = componentsWithOverlays(graph, input.importedModuleInterfaces);
 	const blockComponents = componentsWithBlocks(graph, input.importedModuleInterfaces);
 	const pendingArmComponents = componentsWithPendingArms(graph, input.importedModuleInterfaces);
+	const blockingTryComponents = componentsWithBlockingTry(graph, input.importedModuleInterfaces);
 	const behaviorComponents = componentsWithBehaviors(graph, state.attachComponentNames, input.importedModuleInterfaces);
 	const behaviorCallbackComponents = componentsWithBehaviorCallbacks(
 		graph,
@@ -520,6 +523,7 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 						...(idleComponents.has(component.name) ? { idleRecords: true as const } : {}),
 						...(overlayComponents.has(component.name) ? { overlayRecords: true as const } : {}),
 						...(pendingArmComponents.has(component.name) ? { pendingArms: true as const } : {}),
+						...(blockingTryComponents.has(component.name) ? { blockingTry: true as const } : {}),
 						...(blockComponents.has(component.name) ? { blocks: true as const } : {}),
 						...(behaviorComponents.has(component.name) ? { behaviorRecords: true as const } : {}),
 						...(behaviorCallbackComponents.has(component.name) ? { behaviorCallbacks: true as const } : {}),
@@ -1095,5 +1099,11 @@ function moduleAsyncPlanes(
 		[...resolveBoundaryRunners(graph).values()].some((runner) =>
 			showsAsyncChain(bindings, runner.reads.map((read) => read.graphNodeId)),
 		);
-	return { async: true, ...(held ? { held: true as const } : {}), ...(chain ? { chain: true as const } : {}) };
+	const blocking = fromImports.some((planes) => planes.blocking) || tryHoldsBlockingTry(graph, imported);
+	return {
+		async: true,
+		...(held ? { held: true as const } : {}),
+		...(chain ? { chain: true as const } : {}),
+		...(blocking ? { blocking: true as const } : {}),
+	};
 }
