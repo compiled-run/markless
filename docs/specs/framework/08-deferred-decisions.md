@@ -27,7 +27,7 @@ their prerequisites exist:
 - Explicit sibling reveal ordering beyond independent async boundary streaming.
   The deferred coordination direction is documented below; default streaming
   boundary behavior is specified in [12-arm-rendering.md](./12-arm-rendering.md).
-- Server functions / RPC story. See "TSRX Submodule Host Boundary" below for the submodule-shaped slice of this decision.
+- Server functions / RPC story. See "TSUI Submodule Host Boundary" below for the submodule-shaped slice of this decision.
 - Ingress sources (external world → readonly graph cell): `media()` for
   `matchMedia`-backed cells and a constrained generic bridge primitive. Until
   then, the documented recipe is an `attach` behavior writing a `state()`
@@ -42,18 +42,18 @@ their prerequisites exist:
 - A development overlay with the execution log's totals. The console log itself is
   built (`packages/bundler/src/execution-log.ts`).
 - Devtools (graph visualization).
-- Editor features TypeScript 7.1 does not give `.tsrx` yet: Markless compiler
+- Editor features TypeScript 7.1 does not give `.tsui` yet: Markless compiler
   warnings in the editor and the check (the content mapper reports errors
   only), part hints, go to definition from an `href` to its page, and an
   auto-import that adds an `import` line (microsoft/TypeScript#64119). Each
   belongs in `@markless/compiler/editor` or the content mapper; there is no
-  plugin API. Known gaps: tsrx-org/tsrx#136.
+  plugin API.
 - Strict no-inline CSP mode for the resumer, including external bootstrap
   emission, hash/nonce automation beyond caller-provided `renderToString`
   nonces, and the tradeoff between extra requests and per-container
   specialization.
 - OXC/Rust/native compiler backend or parser replacement. The first compiler
-  implementation uses JS/TS on `@tsrx/yuku`; native migration comes only after
+  implementation uses JS/TS on `@markless/yuku`; native migration comes only after
   the artifact contracts and behavior fixtures are proven.
 - Standalone build/minify/transform stacks outside Rolldown or Vite. Do not add
   esbuild, terser, Rollup, SWC, webpack, Babel build pipelines, or similar tools
@@ -105,17 +105,17 @@ flush.
 
 Native browser out-of-order HTML patching such as `<template for>` may become a
 transport backend for emitted boundary segments when broadly available. It must
-not become the framework source of truth. The source of truth remains the TSRX
+not become the framework source of truth. The source of truth remains the TSUI
 semantic graph, async computed versions, reveal group records, state arena, and
 view/wiring arena. Unsupported browsers and hosts can use a framework patch
 transport or fall back to non-streaming initial render.
 
-## TSRX Submodule Host Boundary
+## TSUI Submodule Host Boundary
 
 Today `module server { ... }` blocks and identifier-source imports
 (`import { loadData } from server;`) are refused with
 `MARKLESS_SUBMODULE_UNSUPPORTED` (accepted 2026-07-02; see
-`01-tsrx-host-contract.md` "Submodules"). The recorded target semantics, not
+`01-tsui-host-contract.md` "Submodules"). The recorded target semantics, not
 built:
 
 `module server { }` contents never reach client chunks. Client-side references

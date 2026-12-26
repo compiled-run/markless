@@ -12,7 +12,7 @@ const DUPLICATE = 'MARKLESS_ELEMENT_HANDLE_DUPLICATE';
 
 test('two parts each binding their own same-named handle is not a duplicate', async () => {
 	const compiled = await compileModule(
-		'src/Siblings.tsrx',
+		'src/Siblings.tsui',
 		`
 import { element, state } from '@markless/core';
 
@@ -39,7 +39,7 @@ export default function Writer() @{
 
 test('a handle bound twice inside one part is still refused', async () => {
 	const compiled = await compileModule(
-		'src/Solo.tsrx',
+		'src/Solo.tsui',
 		`
 import { element } from '@markless/core';
 
@@ -59,7 +59,7 @@ export default function Solo() @{
 
 test('a handle bound twice in one part beside a same-named sibling handle is refused once', async () => {
 	const compiled = await compileModule(
-		'src/Mixed.tsrx',
+		'src/Mixed.tsui',
 		`
 import { element } from '@markless/core';
 
@@ -86,7 +86,7 @@ export default function Writer() @{
 
 test('a singular shared-factory handle bound by two parts of one widget is still refused', async () => {
 	const compiled = await compileModule(
-		'src/Widget.tsrx',
+		'src/Widget.tsui',
 		`
 import { element, shared, state } from '@markless/core';
 
@@ -118,7 +118,7 @@ export function WidgetPart() @{
 
 test('a plural shared-factory handle bound by two parts of one widget still compiles', async () => {
 	const compiled = await compileModule(
-		'src/PluralWidget.tsrx',
+		'src/PluralWidget.tsui',
 		`
 import { element, shared, state } from '@markless/core';
 

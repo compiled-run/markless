@@ -23,7 +23,7 @@ export function App() @{
 for (const [name, source] of Object.entries(accepted))
 	test(`${name} compiles`, async () => {
 		const { semanticGraph } = await compileTsrxModule({
-			filename: 'src/app.tsrx',
+			filename: 'src/app.tsui',
 			source: `import { state } from '@markless/core';\n${source}`,
 			symbols: [],
 		});

@@ -22,7 +22,7 @@ async function moduleInterface(
 }
 
 const page = (name: string, body: string) => `import { state } from '@markless/core';
-import { default as Item } from './item.tsrx';
+import { default as Item } from './item.tsui';
 export default function ${name}() @{
 	let shown = state(true);
 	<main>
@@ -49,9 +49,9 @@ export default function Item() @{
 `;
 
 test('a page whose components have no shared() definition holds none', async () => {
-	const item = await moduleInterface('src/item.tsrx', plain);
+	const item = await moduleInterface('src/item.tsui', plain);
 	expect(item).not.toHaveProperty('holdsShared');
-	const top = await moduleInterface('src/page.tsrx', page('Page', '<Item />'), { './item.tsrx': item });
+	const top = await moduleInterface('src/page.tsui', page('Page', '<Item />'), { './item.tsui': item });
 	expect(top).not.toHaveProperty('holdsShared');
 	expect(top.render.components.some((component) => component.holdsShared)).toBe(false);
 });
@@ -60,17 +60,17 @@ test.each([
 	['the whole app shares', ''],
 	['one part of a page shares', ", { scope: 'subtree' }"],
 ])('a page rendering a component with a definition %s holds it, however deep and inside an @if', async (_, scope) => {
-	const item = await moduleInterface('src/item.tsrx', counter(scope));
+	const item = await moduleInterface('src/item.tsui', counter(scope));
 	expect(item.holdsShared).toBe(true);
-	const shelf = await moduleInterface('src/shelf.tsrx', page('Shelf', '@if (shown) { <Item /> }'), {
-		'./item.tsrx': item,
+	const shelf = await moduleInterface('src/shelf.tsui', page('Shelf', '@if (shown) { <Item /> }'), {
+		'./item.tsui': item,
 	});
 	expect(shelf.holdsShared).toBe(true);
-	const top = await moduleInterface('src/page.tsrx', page('Page', '<Item />'), { './item.tsrx': shelf });
+	const top = await moduleInterface('src/page.tsui', page('Page', '<Item />'), { './item.tsui': shelf });
 	expect(top.holdsShared).toBe(true);
 });
 
 test('a page rendering a component nothing is known of may hold one', async () => {
-	const top = await moduleInterface('src/page.tsrx', page('Page', '<Item />'));
+	const top = await moduleInterface('src/page.tsui', page('Page', '<Item />'));
 	expect(top.holdsShared).toBe(true);
 });

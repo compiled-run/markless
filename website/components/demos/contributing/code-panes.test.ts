@@ -10,10 +10,10 @@ function shown(source: string): string {
 }
 
 /** The wrapper as a contributor would write it: the Part names switch is this card's own lesson. */
-const TYPO_COUNT_DEMO = `import PreviewCard, { Controls, Stage, Watch } from '../../docs/preview-card.tsrx';
-import Code from '../../docs/preview-card/code.tsrx';
+const TYPO_COUNT_DEMO = `import PreviewCard, { Controls, Stage, Watch } from '../../docs/preview-card.tsui';
+import Code from '../../docs/preview-card/code.tsui';
 import { typoCount } from './code-panes.ts';
-import TypoCount from './typo-count.tsrx';
+import TypoCount from './typo-count.tsui';
 
 export default function TypoCountDemo() @{
 	<PreviewCard name="typo-count" label="A demo and the card around it">
@@ -21,7 +21,7 @@ export default function TypoCountDemo() @{
 		<Stage>
 			<TypoCount />
 		</Stage>
-		<Watch>typo-count.tsrx made the button. typo-count-demo.tsrx made this card around it.</Watch>
+		<Watch>typo-count.tsui made the button. typo-count-demo.tsui made this card around it.</Watch>
 		<Code files={typoCount} />
 	</PreviewCard>
 }
@@ -29,8 +29,8 @@ export default function TypoCountDemo() @{
 
 const SOURCES = {
 	typoCount: [
-		{ name: 'typo-count.tsrx', code: shown(here('./typo-count.tsrx')) },
-		{ name: 'typo-count-demo.tsrx', code: TYPO_COUNT_DEMO },
+		{ name: 'typo-count.tsui', code: shown(here('./typo-count.tsui')) },
+		{ name: 'typo-count-demo.tsui', code: TYPO_COUNT_DEMO },
 	],
 };
 
@@ -43,7 +43,7 @@ describe('contributing preview code bands', { timeout: 20_000 }, () => {
 			blocks.push(`export const ${name}: readonly PreviewFile[] = ${JSON.stringify(panes)};`);
 		}
 		const module = `// Written by code-panes.test.ts from the demo files beside it. Run \`vp test -u\` to refresh.
-import type { PreviewFile } from '../../docs/preview-card.tsrx';
+import type { PreviewFile } from '../../docs/preview-card.tsui';
 
 ${blocks.join('\n\n')}
 `;
@@ -51,7 +51,7 @@ ${blocks.join('\n\n')}
 	});
 
 	it('keep the wrapper band true to the card it describes', () => {
-		const card = here('./typo-count-demo.tsrx');
+		const card = here('./typo-count-demo.tsui');
 		for (const part of ['<Controls title="A demo is two files">', '<TypoCount />', '<Code files={typoCount} />'])
 			expect(card).toContain(part);
 	});

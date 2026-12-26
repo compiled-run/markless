@@ -39,7 +39,7 @@ import { ui } from '@markless/ui/vite';
 
 export default { plugins: [ui(), markless(), router()] };
 `,
-		'document.tsrx': document,
+		'document.tsui': document,
 		...Object.fromEntries(
 			Object.entries(pages).map(([path, source]) => [
 				path.startsWith('lib/') ? path : `pages/${path}`,
@@ -100,7 +100,7 @@ async function buildError(pages: Record<string, string>): Promise<string | undef
 }
 
 const pages: Record<string, string> = {
-	'lib/Shell.tsrx': `import type { Children } from '@markless/core';
+	'lib/Shell.tsui': `import type { Children } from '@markless/core';
 import { storage } from '@markless/core';
 
 export default function Shell({ children }: { readonly children?: Children }) @{
@@ -112,7 +112,7 @@ export default function Shell({ children }: { readonly children?: Children }) @{
 	</main>
 }
 `,
-	'empty.tsrx': `import { computed, state } from '@markless/core';
+	'empty.tsui': `import { computed, state } from '@markless/core';
 
 export default function Empty() @{
 	let query = state('');
@@ -130,7 +130,7 @@ export default function Empty() @{
 	</main>
 }
 `,
-	'notice.tsrx': `import type { PageProps } from '@markless/router';
+	'notice.tsui': `import type { PageProps } from '@markless/router';
 
 export default function Notice({ url }: PageProps) @{
 	<main>
@@ -138,8 +138,8 @@ export default function Notice({ url }: PageProps) @{
 	</main>
 }
 `,
-	'shared.tsrx': `import { storage } from '@markless/core';
-import Shell from '../lib/Shell.tsrx';
+	'shared.tsui': `import { storage } from '@markless/core';
+import Shell from '../lib/Shell.tsui';
 
 export default function Shared() @{
 	let count = storage('shell-count', '0');
@@ -149,7 +149,7 @@ export default function Shared() @{
 	</Shell>
 }
 `,
-	'guarded.tsrx': `import { computed, storage } from '@markless/core';
+	'guarded.tsui': `import { computed, storage } from '@markless/core';
 
 export default function Guarded() @{
 	let saved = storage('guarded', '{"title":"First"}');
@@ -167,7 +167,7 @@ export default function Guarded() @{
 	</main>
 }
 `,
-	'boxed.tsrx': `import type { Children } from '@markless/core';
+	'boxed.tsui': `import type { Children } from '@markless/core';
 import { state } from '@markless/core';
 
 function Box({ children }: { readonly children?: Children }) @{
@@ -186,7 +186,7 @@ export default function Boxed() @{
 	</main>
 }
 `,
-	'prefetched/index.tsrx': `import { storage } from '@markless/core';
+	'prefetched/index.tsui': `import { storage } from '@markless/core';
 import { Link } from '@markless/router';
 
 export default function Writer() @{
@@ -198,7 +198,7 @@ export default function Writer() @{
 	</main>
 }
 `,
-	'prefetched/reader.tsrx': `import { computed, storage } from '@markless/core';
+	'prefetched/reader.tsui': `import { computed, storage } from '@markless/core';
 
 export default function Reader() @{
 	let list = storage('prefetched', '["a"]');
@@ -211,7 +211,7 @@ export default function Reader() @{
 	</ul>
 }
 `,
-	'size.tsrx': `import { state } from '@markless/core';
+	'size.tsui': `import { state } from '@markless/core';
 
 export default function Size() @{
 	let size = state('m');
@@ -256,7 +256,7 @@ async function visit(path: string, run: (page: Page) => Promise<void>) {
 test('an @if arm can hold a modal (#869)', { timeout: 240_000 }, async () => {
 	expect(
 		(await buildError({
-			'index.tsrx': `import { state } from '@markless/core';
+			'index.tsui': `import { state } from '@markless/core';
 import { modal } from '@markless/ui';
 
 export default function Page() @{
@@ -327,7 +327,7 @@ test("live text beside an element in a component's children follows its state (#
 test('a state() can start from a storage() value (#870)', { timeout: 240_000 }, async () => {
 	expect(
 		(await buildError({
-			'index.tsrx': `import { state, storage } from '@markless/core';
+			'index.tsui': `import { state, storage } from '@markless/core';
 
 export default function Page() @{
 	let saved = storage('site', 'North');
@@ -355,7 +355,7 @@ test(
 	async () => {
 		expect(
 			(await buildError({
-				'index.tsrx': `import { state } from '@markless/core';
+				'index.tsui': `import { state } from '@markless/core';
 
 export default function Page() @{
 	let lines = state([{ id: 'a', size: 's' }, { id: 'a', size: 'm' }]);

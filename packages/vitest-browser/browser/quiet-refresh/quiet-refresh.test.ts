@@ -1,9 +1,9 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import { AwaitedHandler } from './awaited-handler.tsrx';
-import { FailingPoll } from './failing-poll.tsrx';
-import { PollAndButton } from './poll-and-button.tsrx';
-import { Socket } from './socket.tsrx';
+import { AwaitedHandler } from './awaited-handler.tsui';
+import { FailingPoll } from './failing-poll.tsui';
+import { PollAndButton } from './poll-and-button.tsui';
+import { Socket } from './socket.tsui';
 
 // A refresh a repeating timer starts is quiet (no busy mark, no announcement) but still updates, and fails with @catch after kept content; any other caller is loud.
 afterEach(() => cleanup());

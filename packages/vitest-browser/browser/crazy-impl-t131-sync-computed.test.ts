@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, renderSSR } from '../src/index.ts';
-import SyncComputed from './fixtures/crazy-impl-t131-sync-computed.tsrx';
+import SyncComputed from './fixtures/crazy-impl-t131-sync-computed.tsui';
 
 afterEach(() => cleanup());
 

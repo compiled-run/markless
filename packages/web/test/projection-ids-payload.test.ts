@@ -7,7 +7,7 @@ import { marklessComposeState, type ComposeChild } from '../src/fns/composition.
 
 // The same family a composing component roots around its own children
 // (`checklist.root` composing `CheckboxRoot`).
-const DEFINITION = 'shared:src/pwr.tsrx#pwr';
+const DEFINITION = 'shared:src/pwr.tsui#pwr';
 const CELL = `${DEFINITION}/state:s`;
 const ROOT_SLOT = protocolInstanceSegment(0);
 

@@ -4,7 +4,7 @@ import { compileTsrxModule } from '../src/index.ts';
 // A @try reading a sync computed over an async computed and a prop follows the computed, never the prop:
 // a placement may pass the prop a literal, which has no live value to follow.
 async function boundaryReads(source: string) {
-	const result = await compileTsrxModule({ filename: '/src/Tasks.tsrx', source, symbols: [] });
+	const result = await compileTsrxModule({ filename: '/src/Tasks.tsui', source, symbols: [] });
 	return result.protocolView.asyncBoundaries[0]!.asyncReads.map((read) => read.graphNodeId);
 }
 

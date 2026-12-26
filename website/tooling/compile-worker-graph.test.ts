@@ -57,13 +57,13 @@ it('the docs in-browser compiler carries no native-fact call site of the analyze
 	expect(shipped.get(NATIVE_FACTS_MODULE) ?? 0, "the native-facts module's minified bytes in the shipped worker").toBe(0);
 }, 300_000);
 
-// The worker compiles the TSRX parser from its own .wasm file: a base64 copy of any parser built into its code doubles the download.
+// The worker compiles the TSUI parser from its own .wasm file: a base64 copy of any parser built into its code doubles the download.
 it('the docs in-browser compiler builds in no parser binary', async () => {
 	const graph = await compileWorkerGraph();
-	const tsrxYuku = dirname(require.resolve('@tsrx/yuku'));
-	const yuku = dirname(createRequire(require.resolve('@tsrx/yuku')).resolve('yuku'));
+	const tsrxYuku = dirname(require.resolve('@markless/yuku'));
+	const yuku = dirname(createRequire(require.resolve('@markless/yuku')).resolve('yuku'));
 	const parsers = [
-		`${tsrxYuku}/yuku-tsrx.js`,
+		`${tsrxYuku}/yuku-tsui.js`,
 		`${yuku}/wasm/inline.js`,
 		`${yuku}/wasm/import.js`,
 		`${yuku}/wasm/read.js`,

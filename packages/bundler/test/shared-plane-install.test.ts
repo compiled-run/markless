@@ -15,7 +15,7 @@ export function Count() @{
 }
 `;
 const PAGE = `
-import { Count } from './store.tsrx';
+import { Count } from './store.tsui';
 
 export default function Page() @{
 	<main><Count /></main>
@@ -23,12 +23,12 @@ export default function Page() @{
 `;
 
 test('the client module that knows a shared() definition installs its code, and a page that only renders it installs it to resume', async () => {
-	const store = await transformTsrxModule({ filename: '/workspace/app/src/store.tsrx', source: STORE, environment: 'client' });
+	const store = await transformTsrxModule({ filename: '/workspace/app/src/store.tsui', source: STORE, environment: 'client' });
 	const page = await transformTsrxModule({
-		filename: '/workspace/app/src/page.tsrx',
+		filename: '/workspace/app/src/page.tsui',
 		source: PAGE,
 		environment: 'client',
-		importedModuleInterfaces: { './store.tsrx': store.moduleGraphInterface },
+		importedModuleInterfaces: { './store.tsui': store.moduleGraphInterface },
 	});
 
 	expect(store.code).toContain(INSTALL);

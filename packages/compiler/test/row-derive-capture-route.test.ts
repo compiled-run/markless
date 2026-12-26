@@ -4,7 +4,7 @@ import { compileTsrxModule } from '../src/index.ts';
 // A derive re-runs outside any dispatch, so it has no row to read an item from: a row
 // item reaches it from the props of the instance the row placed, a live graph node.
 async function compile(source: string) {
-	const compiled = await compileTsrxModule({ filename: 'src/page.tsrx', source, symbols: [] });
+	const compiled = await compileTsrxModule({ filename: 'src/page.tsui', source, symbols: [] });
 	const slots = (kind: string) =>
 		compiled.captureAnalysis.extractedSymbols
 			.filter((symbol) => symbol.kind === kind)

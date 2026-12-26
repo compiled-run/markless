@@ -4,7 +4,7 @@ import {
 	resetRowBehaviorCounters,
 	rowBehaviorSnapshot,
 } from './fixtures/keyed-row-behavior-counters.ts';
-import KeyedRowBehaviors from './fixtures/keyed-row-behaviors.tsrx';
+import KeyedRowBehaviors from './fixtures/keyed-row-behaviors.tsui';
 
 afterEach(() => cleanup());
 

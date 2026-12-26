@@ -19,7 +19,7 @@ export default function Pane() @{
 
 async function compile(source: string) {
 	return compileTsrxModule({
-		filename: '/src/pane.tsrx',
+		filename: '/src/pane.tsui',
 		buildId: 'branch-test',
 		resolverId: 'branch-test',
 		symbols: [],

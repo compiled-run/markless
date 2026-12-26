@@ -23,19 +23,19 @@ function entry(options: Partial<ServerEntryOptions> = {}) {
 		navigationEntryPath: '/navigation.js',
 		fragmentEntryPath: '/fragment.js',
 		routeSsrModulePreloads: {
-			'pages/index.tsrx': ['/i.js'],
-			'pages/next.tsrx': ['/n.js'],
-			'pages/last.tsrx': ['/l.js'],
+			'pages/index.tsui': ['/i.js'],
+			'pages/next.tsui': ['/n.js'],
+			'pages/last.tsui': ['/l.js'],
 		},
 		routeModulePreloads: {
-			'pages/index.tsrx': ['/i.js'],
-			'pages/next.tsrx': ['/n.js'],
-			'pages/last.tsrx': ['/l.js'],
+			'pages/index.tsui': ['/i.js'],
+			'pages/next.tsui': ['/n.js'],
+			'pages/last.tsui': ['/l.js'],
 		},
 		routeStylesheets: {
-			'pages/index.tsrx': ['/assets/shared.css', '/assets/index.css'],
-			'pages/next.tsrx': ['/assets/shared.css', '/assets/pair.css', '/assets/next.css'],
-			'pages/last.tsrx': ['/assets/shared.css', '/assets/pair.css'],
+			'pages/index.tsui': ['/assets/shared.css', '/assets/index.css'],
+			'pages/next.tsui': ['/assets/shared.css', '/assets/pair.css', '/assets/next.css'],
+			'pages/last.tsui': ['/assets/shared.css', '/assets/pair.css'],
 		},
 		documentStylesheets: ['/assets/doc.css'],
 		stylesheetSources: sources,
@@ -47,13 +47,13 @@ function entry(options: Partial<ServerEntryOptions> = {}) {
 			},
 		}),
 		pageModuleLoaders: {
-			'pages/index.tsrx': page(
+			'pages/index.tsui': page(
 				'<div data-async-container><a href="/next" data-markless-router-link>Next</a></div>',
 			),
-			'pages/next.tsrx': page('<div data-async-container><h1>Next</h1></div>'),
-			'pages/last.tsrx': page('<div data-async-container><h1>Last</h1></div>'),
+			'pages/next.tsui': page('<div data-async-container><h1>Next</h1></div>'),
+			'pages/last.tsui': page('<div data-async-container><h1>Last</h1></div>'),
 		},
-		routeFileIds: ['/pages/index.tsrx', '/pages/next.tsrx', '/pages/last.tsrx'],
+		routeFileIds: ['/pages/index.tsui', '/pages/next.tsui', '/pages/last.tsui'],
 		...options,
 	});
 }
@@ -131,11 +131,11 @@ test('a route stylesheet whose text arrives with its page module rides inline, a
 		stylesheetSources: { '/assets/doc.css': doc },
 		inlineStylesheets: Object.keys(routeSources),
 		pageModuleLoaders: {
-			'pages/index.tsrx': pageWithSheets(
+			'pages/index.tsui': pageWithSheets(
 				'<div data-async-container><a href="/next" data-markless-router-link>Next</a></div>',
 			),
-			'pages/next.tsrx': pageWithSheets('<div data-async-container><h1>Next</h1></div>'),
-			'pages/last.tsrx': pageWithSheets('<div data-async-container><h1>Last</h1></div>'),
+			'pages/next.tsui': pageWithSheets('<div data-async-container><h1>Next</h1></div>'),
+			'pages/last.tsui': pageWithSheets('<div data-async-container><h1>Last</h1></div>'),
 		},
 	});
 	const html = await (await app.fetch(new Request('https://app.test/'))).text();

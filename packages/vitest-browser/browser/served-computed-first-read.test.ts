@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import Thumb from './fixtures/served-computed-first-read.tsrx';
+import Thumb from './fixtures/served-computed-first-read.tsui';
 
 afterEach(() => cleanup());
 

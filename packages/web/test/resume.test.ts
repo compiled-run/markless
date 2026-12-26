@@ -590,7 +590,7 @@ test('resume runtime dispatches versioned shared patches after lazy event writes
 	const graph = createRuntimeGraph({
 		cells: [
 			{
-				graphNodeId: 'shared:src/session.tsrx#session/state:data',
+				graphNodeId: 'shared:src/session.tsui#session/state:data',
 				value: {
 					status: 'anonymous',
 				},
@@ -598,17 +598,17 @@ test('resume runtime dispatches versioned shared patches after lazy event writes
 		],
 		sharedDefinitions: [
 			{
-				id: 'shared:src/session.tsrx#session',
+				id: 'shared:src/session.tsui#session',
 				name: 'session',
 				exportedName: 'session',
 				scope: 'app',
 				version: 0,
-				graphNodeIds: ['shared:src/session.tsrx#session/state:data'],
+				graphNodeIds: ['shared:src/session.tsui#session/state:data'],
 				returnProperties: [
 					{
 						kind: 'graph',
 						name: 'status',
-						graphNodeId: 'shared:src/session.tsrx#session/state:data',
+						graphNodeId: 'shared:src/session.tsui#session/state:data',
 						path: ['status'],
 					},
 				],
@@ -639,7 +639,7 @@ test('resume runtime dispatches versioned shared patches after lazy event writes
 		loadSymbol() {
 			return ({ graph: runtimeGraph }) => {
 				runtimeGraph.writeShared({
-					definitionId: 'shared:src/session.tsrx#session',
+					definitionId: 'shared:src/session.tsui#session',
 					propertyName: 'status',
 					value: 'ready',
 				});
@@ -650,14 +650,14 @@ test('resume runtime dispatches versioned shared patches after lazy event writes
 	await resume.start();
 	await root.listeners[0].listener(event('click', button, ''));
 
-	expect(graph.readShared('shared:src/session.tsrx#session', 'status')).toBe('ready');
+	expect(graph.readShared('shared:src/session.tsui#session', 'status')).toBe('ready');
 	expect(graph.takeSharedPatches!()).toEqual([]);
 	expect(root.dispatchedEvents).toHaveLength(1);
 	expect(root.dispatchedEvents[0]).toEqual(
 		expect.objectContaining({
 			type: 'async:shared-patch',
 			detail: {
-				id: 'shared:src/session.tsrx#session',
+				id: 'shared:src/session.tsui#session',
 				scope: 'app',
 				version: 1,
 				patch: [['set', ['status'], 'ready']],
@@ -674,7 +674,7 @@ test('resume runtime folds received shared patch events into graph state', async
 	const graph = createRuntimeGraph({
 		cells: [
 			{
-				graphNodeId: 'shared:src/session.tsrx#session/state:data',
+				graphNodeId: 'shared:src/session.tsui#session/state:data',
 				value: {
 					status: 'anonymous',
 				},
@@ -682,17 +682,17 @@ test('resume runtime folds received shared patch events into graph state', async
 		],
 		sharedDefinitions: [
 			{
-				id: 'shared:src/session.tsrx#session',
+				id: 'shared:src/session.tsui#session',
 				name: 'session',
 				exportedName: 'session',
 				scope: 'app',
 				version: 0,
-				graphNodeIds: ['shared:src/session.tsrx#session/state:data'],
+				graphNodeIds: ['shared:src/session.tsui#session/state:data'],
 				returnProperties: [
 					{
 						kind: 'graph',
 						name: 'status',
-						graphNodeId: 'shared:src/session.tsrx#session/state:data',
+						graphNodeId: 'shared:src/session.tsui#session/state:data',
 						path: ['status'],
 					},
 				],
@@ -722,7 +722,7 @@ test('resume runtime folds received shared patch events into graph state', async
 	await patchListener?.listener({
 		type: 'async:shared-patch',
 		detail: {
-			id: 'shared:src/session.tsrx#session',
+			id: 'shared:src/session.tsui#session',
 			scope: 'app',
 			version: 1,
 			patch: [['set', ['status'], 'ready']],
@@ -732,8 +732,8 @@ test('resume runtime folds received shared patch events into graph state', async
 		composed: true,
 	} as never);
 
-	expect(graph.readShared('shared:src/session.tsrx#session', 'status')).toBe('ready');
-	expect(graph.getSharedDefinition('shared:src/session.tsrx#session')).toEqual(
+	expect(graph.readShared('shared:src/session.tsui#session', 'status')).toBe('ready');
+	expect(graph.getSharedDefinition('shared:src/session.tsui#session')).toEqual(
 		expect.objectContaining({
 			version: 1,
 		}),

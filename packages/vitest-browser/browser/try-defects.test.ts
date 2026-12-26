@@ -1,10 +1,10 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import { App as SameModule } from './fixtures/try-if-flip-component.tsrx';
-import { Shelf as Imported } from './fixtures/try-if-flip-imported.tsrx';
-import { Ledger } from './fixtures/late-mount-keyed-row.tsrx';
-import { Drawer } from './fixtures/late-mount-plain-if.tsrx';
-import { Panel } from './fixtures/late-mount-try-if.tsrx';
+import { App as SameModule } from './fixtures/try-if-flip-component.tsui';
+import { Shelf as Imported } from './fixtures/try-if-flip-imported.tsui';
+import { Ledger } from './fixtures/late-mount-keyed-row.tsui';
+import { Drawer } from './fixtures/late-mount-plain-if.tsui';
+import { Panel } from './fixtures/late-mount-try-if.tsui';
 
 afterEach(() => cleanup());
 

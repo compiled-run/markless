@@ -228,7 +228,7 @@ test('runtime decodes shared definition metadata from async state payload script
 	const state = createProtocolStatePayload({
 		cells: [
 			{
-				graphNodeId: 'shared:src/session.tsrx#session/state:data',
+				graphNodeId: 'shared:src/session.tsui#session/state:data',
 				name: 'data',
 				valueKind: 'object',
 				value: {
@@ -241,23 +241,23 @@ test('runtime decodes shared definition metadata from async state payload script
 		],
 		sharedDefinitions: [
 			{
-				id: 'shared:src/session.tsrx#session',
+				id: 'shared:src/session.tsui#session',
 				name: 'session',
 				exportedName: 'session',
 				scope: 'app',
 				version: 0,
-				graphNodeIds: ['shared:src/session.tsrx#session/state:data'],
+				graphNodeIds: ['shared:src/session.tsui#session/state:data'],
 				returnProperties: [
 					{
 						kind: 'graph',
 						name: 'status',
-						graphNodeId: 'shared:src/session.tsrx#session/state:data',
+						graphNodeId: 'shared:src/session.tsui#session/state:data',
 						path: ['status'],
 					},
 					{
 						kind: 'graph',
 						name: 'user',
-						graphNodeId: 'shared:src/session.tsrx#session/state:data',
+						graphNodeId: 'shared:src/session.tsui#session/state:data',
 						path: ['user'],
 					},
 					{
@@ -283,23 +283,23 @@ test('runtime decodes shared definition metadata from async state payload script
 
 	expect(decoded.state.sharedDefinitions).toEqual([
 		{
-			id: 'shared:src/session.tsrx#session',
+			id: 'shared:src/session.tsui#session',
 			name: 'session',
 			exportedName: 'session',
 			scope: 'app',
 			version: 0,
-			graphNodeIds: ['shared:src/session.tsrx#session/state:data'],
+			graphNodeIds: ['shared:src/session.tsui#session/state:data'],
 			returnProperties: [
 				{
 					kind: 'graph',
 					name: 'status',
-					graphNodeId: 'shared:src/session.tsrx#session/state:data',
+					graphNodeId: 'shared:src/session.tsui#session/state:data',
 					path: ['status'],
 				},
 				{
 					kind: 'graph',
 					name: 'user',
-					graphNodeId: 'shared:src/session.tsrx#session/state:data',
+					graphNodeId: 'shared:src/session.tsui#session/state:data',
 					path: ['user'],
 				},
 				{
@@ -309,66 +309,66 @@ test('runtime decodes shared definition metadata from async state payload script
 			],
 		},
 	]);
-	expect(graph.getSharedDefinition('shared:src/session.tsrx#session')).toEqual(
+	expect(graph.getSharedDefinition('shared:src/session.tsui#session')).toEqual(
 		expect.objectContaining({
-			id: 'shared:src/session.tsrx#session',
+			id: 'shared:src/session.tsui#session',
 			name: 'session',
 			version: 0,
 		}),
 	);
-	expect(graph.readShared('shared:src/session.tsrx#session', 'status')).toBe('anonymous');
+	expect(graph.readShared('shared:src/session.tsui#session', 'status')).toBe('anonymous');
 	expect(graph.takeSharedPatches!()).toEqual([]);
 	expect(
 		graph.writeShared({
-			definitionId: 'shared:src/session.tsrx#session',
+			definitionId: 'shared:src/session.tsui#session',
 			propertyName: 'status',
 			value: 'ready',
 		}),
 	).toBe(true);
-	expect(graph.getSharedDefinition('shared:src/session.tsrx#session')).toEqual(
+	expect(graph.getSharedDefinition('shared:src/session.tsui#session')).toEqual(
 		expect.objectContaining({
 			version: 1,
 		}),
 	);
 	expect(graph.takeSharedPatches!()).toEqual([
 		{
-			id: 'shared:src/session.tsrx#session',
+			id: 'shared:src/session.tsui#session',
 			scope: 'app',
 			version: 1,
 			patch: [['set', ['status'], 'ready']],
 		},
 	]);
 	expect(graph.takeSharedPatches!()).toEqual([]);
-	expect(graph.readShared('shared:src/session.tsrx#session', 'status')).toBe('ready');
-	expect(graph.read('shared:src/session.tsrx#session/state:data', ['status'])).toBe('ready');
+	expect(graph.readShared('shared:src/session.tsui#session', 'status')).toBe('ready');
+	expect(graph.read('shared:src/session.tsui#session/state:data', ['status'])).toBe('ready');
 	expect(
 		graph.writeShared({
-			definitionId: 'shared:src/session.tsrx#session',
+			definitionId: 'shared:src/session.tsui#session',
 			propertyName: 'user',
 			path: ['name'],
 			value: 'Grace',
 		}),
 	).toBe(true);
-	expect(graph.getSharedDefinition('shared:src/session.tsrx#session')).toEqual(
+	expect(graph.getSharedDefinition('shared:src/session.tsui#session')).toEqual(
 		expect.objectContaining({
 			version: 2,
 		}),
 	);
 	expect(graph.takeSharedPatches!()).toEqual([
 		{
-			id: 'shared:src/session.tsrx#session',
+			id: 'shared:src/session.tsui#session',
 			scope: 'app',
 			version: 2,
 			patch: [['set', ['user', 'name'], 'Grace']],
 		},
 	]);
-	expect(graph.readShared('shared:src/session.tsrx#session', 'user', ['name'])).toBe('Grace');
-	expect(graph.read('shared:src/session.tsrx#session/state:data', ['user', 'name'])).toBe(
+	expect(graph.readShared('shared:src/session.tsui#session', 'user', ['name'])).toBe('Grace');
+	expect(graph.read('shared:src/session.tsui#session/state:data', ['user', 'name'])).toBe(
 		'Grace',
 	);
 	expect(
 		graph.writeShared({
-			definitionId: 'shared:src/session.tsrx#session',
+			definitionId: 'shared:src/session.tsui#session',
 			propertyName: 'logout',
 			value: 'ignored',
 		}),
@@ -380,7 +380,7 @@ test('runtime folds received shared patch records into decoded graph state', asy
 	const state = createProtocolStatePayload({
 		cells: [
 			{
-				graphNodeId: 'shared:src/session.tsrx#session/state:data',
+				graphNodeId: 'shared:src/session.tsui#session/state:data',
 				name: 'data',
 				valueKind: 'object',
 				value: {
@@ -393,23 +393,23 @@ test('runtime folds received shared patch records into decoded graph state', asy
 		],
 		sharedDefinitions: [
 			{
-				id: 'shared:src/session.tsrx#session',
+				id: 'shared:src/session.tsui#session',
 				name: 'session',
 				exportedName: 'session',
 				scope: 'app',
 				version: 0,
-				graphNodeIds: ['shared:src/session.tsrx#session/state:data'],
+				graphNodeIds: ['shared:src/session.tsui#session/state:data'],
 				returnProperties: [
 					{
 						kind: 'graph',
 						name: 'status',
-						graphNodeId: 'shared:src/session.tsrx#session/state:data',
+						graphNodeId: 'shared:src/session.tsui#session/state:data',
 						path: ['status'],
 					},
 					{
 						kind: 'graph',
 						name: 'user',
-						graphNodeId: 'shared:src/session.tsrx#session/state:data',
+						graphNodeId: 'shared:src/session.tsui#session/state:data',
 						path: ['user'],
 					},
 				],
@@ -430,7 +430,7 @@ test('runtime folds received shared patch records into decoded graph state', asy
 	const receiverGraph = await createRuntimeGraphFromStatePayload(decoded.state);
 
 	sourceGraph.writeShared({
-		definitionId: 'shared:src/session.tsrx#session',
+		definitionId: 'shared:src/session.tsui#session',
 		propertyName: 'user',
 		path: ['name'],
 		value: 'Grace',
@@ -438,10 +438,10 @@ test('runtime folds received shared patch records into decoded graph state', asy
 	const [patch] = sourceGraph.takeSharedPatches!();
 
 	expect(receiverGraph.applySharedPatch(patch!)).toBe(true);
-	expect(receiverGraph.readShared('shared:src/session.tsrx#session', 'user', ['name'])).toBe(
+	expect(receiverGraph.readShared('shared:src/session.tsui#session', 'user', ['name'])).toBe(
 		'Grace',
 	);
-	expect(receiverGraph.getSharedDefinition('shared:src/session.tsrx#session')).toEqual(
+	expect(receiverGraph.getSharedDefinition('shared:src/session.tsui#session')).toEqual(
 		expect.objectContaining({
 			version: 1,
 		}),
@@ -449,7 +449,7 @@ test('runtime folds received shared patch records into decoded graph state', asy
 	expect(receiverGraph.takeSharedPatches!()).toEqual([]);
 	expect(receiverGraph.applySharedPatch(patch!)).toBe(false);
 	expect(receiverGraph.applySharedPatch({ ...patch!, version: 2, patch: [] })).toBe(false);
-	expect(receiverGraph.getSharedDefinition('shared:src/session.tsrx#session')).toEqual(
+	expect(receiverGraph.getSharedDefinition('shared:src/session.tsui#session')).toEqual(
 		expect.objectContaining({
 			version: 1,
 		}),
@@ -884,7 +884,7 @@ test('runtime rejects payload scripts with malformed serialized state values', (
 	expect(() =>
 		decodePayloadScripts({
 			stateScript:
-				'<script type="markless/state">{"version":1,"cells":[],"computed":[],"sharedDefinitions":[{"id":"shared:src/session.tsrx#session","name":"session","exportedName":"session","version":-1,"graphNodeIds":[]}]}</script>',
+				'<script type="markless/state">{"version":1,"cells":[],"computed":[],"sharedDefinitions":[{"id":"shared:src/session.tsui#session","name":"session","exportedName":"session","version":-1,"graphNodeIds":[]}]}</script>',
 			viewScript: validView,
 		}),
 	).toThrow(

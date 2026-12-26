@@ -33,7 +33,7 @@ const SESSIONS = [
 	['/markless/concepts/lists', '/markless/concepts/async', '/markless/concepts/styling'],
 	['/markless/router/pages', '/markless/router/links', '/markless/router/data'],
 	['/markless/build/components', '/markless/build/elements', '/markless/build/storage'],
-	['/markless/start/first-app', '/markless/start/reading-tsrx', '/markless'],
+	['/markless/start/first-app', '/markless/start/reading-tsui', '/markless'],
 ];
 
 function startLogger(upstream, log) {

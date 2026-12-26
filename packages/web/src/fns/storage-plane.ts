@@ -5,7 +5,7 @@ import {
 	storageCookieAssignment,
 	storageCookieName,
 	storageSlotEntryKeyFromGraphNodeId,
-} from '../../../serializer/src/storage-slot.ts';
+} from '../../../serializer/src/storage/slot.ts';
 import type { ProtocolStatePayload } from '@markless/serializer/protocol';
 import type { RuntimeGraph } from '@markless/runtime';
 import type { PrerenderDataDefinition, PrerenderDataSurface } from '../prerender/evaluator.ts';

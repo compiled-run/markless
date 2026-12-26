@@ -19,13 +19,13 @@ Deliberate departures from the QDS reference, each named in the research note:
 - **No default `aria-label`** (note §2, defect 1). QDS names the code
   `` `QR code for ${value}` ``, which for this family's most common real use —
   two-factor setup — reads a TOTP secret aloud. The consumer names it, and
-  `unnamed.tsrx` exists so the suite can assert the absence rather than let a
+  `unnamed.tsui` exists so the suite can assert the absence rather than let a
   value-leaking default creep back.
 - **The encoding follows the props** (defect 2). `path` and `viewBox` are
   `computed()` over the seeded `value` and `recovery`, not a task over a copied
-  signal, so a rotated pairing code re-encodes. `pairing.tsrx` is that row.
+  signal, so a rotated pairing code re-encodes. `pairing.tsui` is that row.
 - **`{...rest}` first on every part**, including `frame` (defect 4), with
-  `spread-first.tsrx` writing the three colliding props a consumer might pass.
+  `spread-first.tsui` writing the three colliding props a consumer might pass.
 - **`recovery` defaults to `medium`**, spelled in words rather than as the
   standard's `L`/`M`/`Q`/`H` (defect 5). QDS defaults to `low` while also
   shipping an `overlay` part; a logo over a `low` code does not scan.

@@ -17,7 +17,7 @@ async function serverOnlyDiagnostics(
 	serverOnlyProps: readonly ServerOnlyProp[] = [HTTP],
 ) {
 	const compiled = await compileTsrxModule({
-		filename: 'pages/invoice.tsrx',
+		filename: 'pages/invoice.tsui',
 		source,
 		symbols: [],
 		...(serverOnlyProps.length > 0 ? { serverOnlyProps } : {}),

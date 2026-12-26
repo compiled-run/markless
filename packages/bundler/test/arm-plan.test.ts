@@ -20,7 +20,7 @@ import {
 } from '../src/build/prerender.ts';
 
 const root = resolve(import.meta.dirname, '../../..');
-const liveFeed = resolve(root, 'demos/live-feed/src/App.tsrx');
+const liveFeed = resolve(root, 'demos/live-feed/src/App.tsui');
 
 function serverPlugin() {
 	return createMarklessRolldownPlugin({
@@ -229,7 +229,7 @@ function plain(pass: Awaited<ReturnType<typeof renderForcedArm>>) {
 
 const LIVE_FEED_BOUND_ROW = {
 	id: 'bound:symbol%3A1:0',
-	baseSymbolId: 'imported:%2Fdemos%2Flive-feed%2Fsrc%2FUpdateSummary.tsrx:symbol:1',
+	baseSymbolId: 'imported:%2Fdemos%2Flive-feed%2Fsrc%2FUpdateSummary.tsui:symbol:1',
 	componentEdgePath: ['component-edge:0'],
 	ancestry: [
 		{ componentEdgeId: 'component-edge:0', branchScopeIds: [], keyedRepeatScopeIds: [] },
@@ -287,7 +287,7 @@ test('the bound-symbol descriptor is derived per boundary from the arm chunk gra
 		'boundary:0': [
 			{
 				id: 'bound:symbol%3A1:0',
-				base: 'imported:%2Fdemos%2Flive-feed%2Fsrc%2FUpdateSummary.tsrx:symbol:1',
+				base: 'imported:%2Fdemos%2Flive-feed%2Fsrc%2FUpdateSummary.tsui:symbol:1',
 				slots: [
 					['prop:props', ['updates', 'length'], 'computed:feed', ['updates', 'length']],
 					['prop:props', ['weight'], 'state:weight', []],

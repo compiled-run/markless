@@ -8,7 +8,7 @@ import { launchBrowser } from '../../../../scripts/test-utils/browser.ts';
 import {
 	PROTOCOL_KEEP_ATTRIBUTE,
 	PROTOCOL_KEEP_INSTANCE_ATTRIBUTE,
-} from '../../../serializer/src/protocol-keep.ts';
+} from '../../../serializer/src/protocol/keep.ts';
 import { buildFixture } from '../support/fixture-build.ts';
 import { watchSwapModules } from '../support/swap-press.ts';
 import { SWAP_MODULES_SCRIPT_ATTRIBUTE } from '../../src/vite/swap-modules-at-press.ts';

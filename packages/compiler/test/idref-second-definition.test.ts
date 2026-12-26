@@ -6,7 +6,7 @@ import { compileTsrxModule } from '../src/index.ts';
 // element its own part binds, not the first family's namesake.
 
 async function idrefs(source: string) {
-	const compiled = await compileTsrxModule({ filename: 'src/families.tsrx', source, symbols: [] });
+	const compiled = await compileTsrxModule({ filename: 'src/families.tsui', source, symbols: [] });
 	const hosts = new Map(compiled.semanticGraph.elementHandleBindings.map((binding) => [binding.hostNodeId, binding.componentName]));
 	return {
 		diagnostics: compiled.semanticGraph.diagnostics.map((diagnostic) => diagnostic.code),
@@ -79,9 +79,9 @@ test('a reference to the second family names that family and the part that binds
 	expect(diagnostics).not.toContain('MARKLESS_ELEMENT_HANDLE_DUPLICATE');
 	expect(records).toEqual(
 		expect.arrayContaining([
-			{ attribute: 'aria-labelledby', reader: 'SheetPanel', handle: 'shared:src/families.tsrx#sheetState/element:headingEl', boundIn: 'SheetHeading' },
-			{ attribute: 'aria-controls', reader: 'NoticeOpener', handle: 'shared:src/families.tsrx#noticeState/element:panelEl', boundIn: 'NoticePanel' },
-			{ attribute: 'aria-labelledby', reader: 'NoticePanel', handle: 'shared:src/families.tsrx#noticeState/element:headingEl', boundIn: 'NoticeHeading' },
+			{ attribute: 'aria-labelledby', reader: 'SheetPanel', handle: 'shared:src/families.tsui#sheetState/element:headingEl', boundIn: 'SheetHeading' },
+			{ attribute: 'aria-controls', reader: 'NoticeOpener', handle: 'shared:src/families.tsui#noticeState/element:panelEl', boundIn: 'NoticePanel' },
+			{ attribute: 'aria-labelledby', reader: 'NoticePanel', handle: 'shared:src/families.tsui#noticeState/element:headingEl', boundIn: 'NoticeHeading' },
 		]),
 	);
 	expect(records).toHaveLength(3);

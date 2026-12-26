@@ -10,7 +10,7 @@ import {
 // binding part's state read resolved to. These pin the three answers the
 // enclosing-family witness reads back through the DOM.
 
-const BAR = 'shared:/src/bar.tsrx#barState';
+const BAR = 'shared:/src/bar.tsui#barState';
 const ITEM_ELS = `${BAR}/element:itemEls`;
 
 function registryWithTwoBars(extra: ReadonlyArray<readonly [string, string]> = []) {

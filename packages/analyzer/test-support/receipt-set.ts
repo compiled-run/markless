@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { isAbsolute, resolve, sep } from 'node:path';
 import { promisify } from 'node:util';
-import { validateVerdictReport } from '../src/verdicts.ts';
+import { validateVerdictReport } from '../src/report/verdicts.ts';
 
 interface ExpectedReceipt {
 	readonly receiptPath: string;

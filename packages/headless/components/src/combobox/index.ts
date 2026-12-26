@@ -15,7 +15,7 @@ export {
 	comboboxItemState as itemstate,
 	comboboxState,
 	comboboxState as state,
-} from './combobox.tsrx';
+} from './combobox.tsui';
 export type {
 	ComboboxContentProps,
 	ComboboxDescriptionProps,

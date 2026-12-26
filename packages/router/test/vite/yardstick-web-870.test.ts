@@ -5,7 +5,7 @@ import { chromium, type Browser } from '@playwright/test';
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import { launchBrowser } from '../../../../scripts/test-utils/browser.ts';
 import { startBuiltServer, type BuiltServer } from '../../../../scripts/test-utils/built-server.ts';
-import { storageCookieName } from '../../../serializer/src/storage-slot.ts';
+import { storageCookieName } from '../../../serializer/src/storage/slot.ts';
 import { buildFixture } from '../support/fixture-build.ts';
 
 // A state() whose initial value is a storage() value builds, starts from the saved value, and then moves on its own.
@@ -38,7 +38,7 @@ import { ui } from '@markless/ui/vite';
 
 export default { plugins: [ui(), markless(), router()] };
 `,
-		'document.tsrx': document,
+		'document.tsui': document,
 		...Object.fromEntries(Object.entries(pages).map(([path, source]) => [`pages/${path}`, source])),
 	};
 	for (const [path, source] of Object.entries(files)) {
@@ -88,7 +88,7 @@ async function buildError(pages: Record<string, string>): Promise<string | undef
 beforeAll(async () => {
 	browser = await launchBrowser(chromium);
 	const root = await build({
-		'index.tsrx': `import { state, storage } from '@markless/core';
+		'index.tsui': `import { state, storage } from '@markless/core';
 
 export default function Page() @{
 	let saved = storage('site', 'North');
@@ -101,7 +101,7 @@ export default function Page() @{
 	</main>
 }
 `,
-		'draft.tsrx': `import { computed, state, storage } from '@markless/core';
+		'draft.tsui': `import { computed, state, storage } from '@markless/core';
 
 export default function Draft() @{
 	const label = storage('draft-label', 'untitled');
@@ -176,7 +176,7 @@ test('a state() object can start from a computed() over a storage() value', { ti
 test('a state() can start from a storage() value (build)', { timeout: 240_000 }, async () => {
 	expect(
 		(await buildError({
-			'index.tsrx': `import { state, storage } from '@markless/core';
+			'index.tsui': `import { state, storage } from '@markless/core';
 
 export default function Page() @{
 	let saved = storage('site', 'North');

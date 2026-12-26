@@ -1,9 +1,9 @@
-import PageMeta from '../../components/page-meta.tsrx';
-import Subtitle from '../../components/docs/subtitle.tsrx';
-import FilesAnatomy from '../../components/figures/styling/files-anatomy.tsrx';
-import Collapsible from '../../components/docs/collapsible.tsrx';
-import SiteNavbar from '../../components/docs/navbar/site-navbar.tsrx';
-import Sidebar from '../../components/docs/sidebar.tsrx';
+import PageMeta from '../../components/page-meta.tsui';
+import Subtitle from '../../components/docs/subtitle.tsui';
+import FilesAnatomy from '../../components/figures/styling/files-anatomy.tsui';
+import Collapsible from '../../components/docs/collapsible.tsui';
+import SiteNavbar from '../../components/docs/navbar/site-navbar.tsui';
+import Sidebar from '../../components/docs/sidebar.tsui';
 
 <SiteNavbar />
 <Sidebar />
@@ -14,7 +14,7 @@ import Sidebar from '../../components/docs/sidebar.tsrx';
 
 <Subtitle text="A style block styles the elements beside it and below it, and nothing else." terms="elements" />
 
-```tsrx title="profile-card.tsrx"
+```tsrx title="profile-card.tsui"
 export default function ProfileCard() @{
 	<>
 		<style>
@@ -43,10 +43,10 @@ Change either file's colour, and hover a card to see its classes.
 
 <FilesAnatomy />
 
-<Code steps={[{ label: 'In `paper-card.tsrx`, change the background to `lightblue`. Only the paper card turns blue.', source: 'background: lightblue' }, { label: 'In `chalk-card.tsrx`, change `plum` to `gold`. Only the chalk card changes.', source: 'background: gold' }, { label: "Try breaking it: in `chalk-card.tsrx`, write `class={{ card: true, lit }}`. The build stops, because a class is a string.", fails: 'MARKLESS_ATTRIBUTE_OBJECT_VALUE' }]}>
-```tsrx title="two-cards.tsrx"
-import PaperCard from './paper-card.tsrx';
-import ChalkCard from './chalk-card.tsrx';
+<Code steps={[{ label: 'In `paper-card.tsui`, change the background to `lightblue`. Only the paper card turns blue.', source: 'background: lightblue' }, { label: 'In `chalk-card.tsui`, change `plum` to `gold`. Only the chalk card changes.', source: 'background: gold' }, { label: "Try breaking it: in `chalk-card.tsui`, write `class={{ card: true, lit }}`. The build stops, because a class is a string.", fails: 'MARKLESS_ATTRIBUTE_OBJECT_VALUE' }]}>
+```tsrx title="two-cards.tsui"
+import PaperCard from './paper-card.tsui';
+import ChalkCard from './chalk-card.tsui';
 
 export default function TwoCards() @{
 	<div>
@@ -56,7 +56,7 @@ export default function TwoCards() @{
 }
 ```
 
-```tsrx title="paper-card.tsrx"
+```tsrx title="paper-card.tsui"
 export default function PaperCard() @{
 	<>
 		<style>
@@ -74,7 +74,7 @@ export default function PaperCard() @{
 }
 ```
 
-```tsrx title="chalk-card.tsrx"
+```tsrx title="chalk-card.tsui"
 import { state } from '@markless/core';
 
 export default function ChalkCard() @{
@@ -111,7 +111,7 @@ A `<style>` block sits in a list of children: the children of an element, or of 
 - It never styles the element that contains it. To style an element, put the block and the element side by side in a fragment, as the cards above do.
 - Two blocks in the same list share one extra class.
 - A block inside a nested element gets an extra class of its own. Rules from the outer block reach into the nested element; rules from the inner block never reach out.
-- A rule never reaches a child component, even one written in the same `.tsrx` file. The child styles itself with its own block.
+- A rule never reaches a child component, even one written in the same `.tsui` file. The child styles itself with its own block.
 
 For rules that cover the whole site, import an ordinary stylesheet.
 

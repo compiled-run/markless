@@ -10,7 +10,7 @@ import type {
 	ProtocolSharedScope,
 	RenderedPayloadScripts,
 } from '@markless/serializer';
-import type { JSXIfExpression } from '@tsrx/yuku';
+import type { JSXIfExpression } from '@markless/yuku';
 import type {
 	AssignmentOperator,
 	CallExpression,
@@ -412,8 +412,8 @@ export type SemanticComponent = {
 	readonly name: string;
 	/** How this module exports the component: `default`, the export name, or absent. */
 	readonly exportName?: string;
-	/** The names it is exported under apart from its declaration (`export { Name as Other }`, `export default Name`). */
-	readonly laterExportNames?: ReadonlyArray<string>;
+	/** The other names it is exported under, such as `Row` of `export const Row = Card`. */
+	readonly otherExportNames?: ReadonlyArray<string>;
 	/** Native builds only (`nativeFacts`). */
 	readonly native?: SemanticComponentNativeFacts;
 };
@@ -762,7 +762,7 @@ export type ModuleGraphInterfaceExport =
 			readonly bindingKind: 'state' | 'computed';
 	  };
 
-/** `export { default as root } from './x.tsrx'` as the module authored it. */
+/** `export { default as root } from './x.tsui'` as the module authored it. */
 export type ModuleGraphInterfaceReexport = {
 	/** The name this module exports it as, or `*` for `export * from`, which republishes every named export. */
 	readonly exportName: string;
@@ -856,6 +856,7 @@ export type ModuleGraphInterfaceArtifact = {
 		readonly components: ReadonlyArray<{
 			readonly componentName: string;
 			readonly exportName?: string;
+			readonly otherExportNames?: ReadonlyArray<string>;
 			readonly rootChunkId: string;
 			readonly childChunks: ReadonlyArray<{
 				readonly id: string;
@@ -1610,7 +1611,7 @@ export type SemanticGraphDiagnostic = CompilerDiagnostic & {
 		| 'MARKLESS_ALLOW_STALE'
 		| 'MARKLESS_CALL_WRITES_ASSUMED'
 		| 'MARKLESS_ROW_VALUE_LOCAL_UNFOLLOWED';
-	// The external TSRX parser fails before the graph pass runs; that diagnostic carries phase 'parse'.
+	// The external TSUI parser fails before the graph pass runs; that diagnostic carries phase 'parse'.
 	readonly phase: 'parse' | 'semantic-graph' | 'sync-policy';
 	readonly passId: 'tsrx-semantic-graph';
 };
@@ -2325,6 +2326,8 @@ export type SemanticMarkupSlot = SemanticMarkupLocatedSlot &
 				readonly kind: 'text';
 				readonly residue: SemanticMarkupResidue;
 				readonly raw?: boolean;
+				/** In a `<style>`, whose text a browser reads as written. */
+				readonly inStyle?: boolean;
 				/** The interpolation as a tree, for native builds only (`nativeFacts`). */
 				readonly nativeExpression?: SemanticExpression;
 				/** Where the interpolation is written, for native builds only. */
@@ -3756,6 +3759,8 @@ export type RuntimeDemandClass = 'plain-ssr' | 'prerender';
 export type RuntimeDemandMapArtifact = {
 	readonly passId: 'runtime-demand-map';
 	readonly version: 1;
+	/** Some handler here may send a request, after which every async value on the page loads again. */
+	readonly sendsRequests?: true;
 	readonly recordKinds: ReadonlyArray<{
 		readonly kind: RuntimeDemandMapRecordKind;
 		readonly replaced: boolean;
@@ -3790,6 +3795,11 @@ export type RuntimeDemandMapArtifact = {
 	readonly unbuiltRows?: true;
 	/** The components of this module with an `@if` arm that the browser renders and that can root a component with `shared()` state: where a caller hands one a value it follows, the flip must still reach the page's graph; absent otherwise. */
 	readonly armWidgets?: ReadonlyArray<string>;
+	/** Component rows whose list only props decide: `map` holds in place of this one while no caller changes the props `owners` name, which the build checks across every caller. Only the build-time pack planner reads it; absent otherwise. */
+	readonly propDecidedRows?: {
+		readonly owners: ReadonlyArray<{ readonly componentName: string; readonly props: ReadonlyArray<string> }>;
+		readonly map: RuntimeDemandMapArtifact;
+	};
 };
 
 export type RuntimeDemandMapsArtifact = Record<RuntimeDemandClass, RuntimeDemandMapArtifact>;
@@ -4206,7 +4216,7 @@ export type PublicRenderModuleArtifact = {
 	readonly diagnostics: ReadonlyArray<CompilerDiagnostic>;
 };
 
-/** A `.tsrx` file's plain exports: what other code imports from it besides its components. */
+/** A `.tsui` file's plain exports: what other code imports from it besides its components. */
 export type PlainExportsArtifact = {
 	readonly names: ReadonlyArray<{ readonly exportName: string; readonly localName: string }>;
 	/** Value imports the exported declarations reach, for a module that does not carry the SSR body. */

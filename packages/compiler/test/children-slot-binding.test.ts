@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 import { compileTsrxModule } from '../src/index.ts';
 
 async function childrenSlot(source: string) {
-	const result = await compileTsrxModule({ filename: 'src/Frame.tsrx', source, symbols: [] });
+	const result = await compileTsrxModule({ filename: 'src/Frame.tsui', source, symbols: [] });
 	expect(result.semanticGraph.diagnostics.filter((item) => item.severity === 'error')).toEqual([]);
 	const root = result.renderData.chunks.find((chunk) => chunk.componentName === 'Frame');
 	return root?.slots.find((slot) => slot.kind === 'text');

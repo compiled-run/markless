@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import { FixedPage } from './fixed-page.tsrx';
-import { RowsPage } from './rows-page.tsrx';
+import { FixedPage } from './fixed-page.tsui';
+import { RowsPage } from './rows-page.tsui';
 
 afterEach(cleanup);
 

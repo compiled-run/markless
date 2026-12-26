@@ -1,7 +1,7 @@
 import type { ProtocolStatePayload, ProtocolViewPayload } from '@markless/serializer/protocol';
 import type { SerializedGraphPayload } from '../../serializer/src/value-decode-client.ts';
 import { asyncPlanes, derivedReconcilePlane } from './reconcile-plane-slot.ts';
-import { hasLiveSharedDefinitions } from '../../serializer/src/protocol-shared-instances.ts';
+import { hasLiveSharedDefinitions } from '../../serializer/src/protocol/shared-instances.ts';
 import type { ResumeDomElement, ResumeRuntimeInput } from './resume.ts';
 
 // Installed by a compiled module whose tree reaches a storage() cell, so no other page names the plane.
@@ -150,7 +150,7 @@ export function runtimeModule(): Promise<RuntimeModule> {
 }
 
 async function deserializeGraphValue(payload: SerializedGraphPayload): Promise<unknown> {
-	valueDecoderPromise ??= import('../../serializer/src/value-decode-client-lazy.ts');
+	valueDecoderPromise ??= import('../../serializer/src/value/decode-client-lazy.ts');
 	const { deserializeGraphValueForClient } = await valueDecoderPromise;
 	return deserializeGraphValueForClient(payload);
 }

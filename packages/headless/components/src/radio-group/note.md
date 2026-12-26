@@ -159,7 +159,7 @@ than this family:
 
 Workarounds that keep both today were rejected as worse than the walk: binding the
 set on a hand-rolled clipping span (duplicates the a11y-critical style
-`base/visually-hidden.tsrx` owns, and reaches the input through
+`base/visually-hidden.tsui` owns, and reaches the input through
 `firstElementChild`), and binding it on the item host (still needs a
 `querySelector` per row to reach the input).
 
@@ -176,7 +176,7 @@ That placement is also what makes looped options submit. Measured 2026-08-23:
 keyed `@for` row.** With `name` declared by a separate part, options written flat
 took it while rows from a loop carried `name=""`, and a 2 second poll never
 resolved it — the rows read the instance as the root left it. Three shapes were
-measured in `options-from-data.tsrx` (the part before the loop, after the loop,
+measured in `options-from-data.tsui` (the part before the loop, after the loop,
 and the item field reading through a `computed()` cell), all giving `["","",""]`.
 The root always writes before rows are built, so declaring there avoids the hole
 rather than working around it. The framework gap is still real for any other part

@@ -2,13 +2,13 @@ import { render } from '@markless/vitest-browser';
 import { afterEach, expect, test } from 'vitest';
 import { virtualDriver } from '../../test-support/virtual-driver.ts';
 import { EMPTY_VALUE_TEXT } from './timebox-math.ts';
-import Basic from './scenarios/basic.tsrx';
-import Disabled from './scenarios/disabled.tsrx';
-import Prefilled from './scenarios/prefilled.tsrx';
-import ReadOnly from './scenarios/readonly.tsrx';
-import TwentyFourHour from './scenarios/twenty-four-hour.tsrx';
-import WithHelpAndError from './scenarios/with-help-and-error.tsrx';
-import WithSeconds from './scenarios/with-seconds.tsrx';
+import Basic from './scenarios/basic.tsui';
+import Disabled from './scenarios/disabled.tsui';
+import Prefilled from './scenarios/prefilled.tsui';
+import ReadOnly from './scenarios/readonly.tsui';
+import TwentyFourHour from './scenarios/twenty-four-hour.tsui';
+import WithHelpAndError from './scenarios/with-help-and-error.tsui';
+import WithSeconds from './scenarios/with-seconds.tsui';
 
 // Rows assert the facts an announcement must convey - role, name, value, bounds - never a reader product's wording.
 const sr = virtualDriver;

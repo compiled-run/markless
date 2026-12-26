@@ -10,7 +10,7 @@ import {
 	type MdxChild,
 	type MdxRoutePart,
 } from '../../router/src/vite/runtime/mdx-route.ts';
-import { protocolIslandSegment } from '../../serializer/src/protocol-constants.ts';
+import { protocolIslandSegment } from '../../serializer/src/protocol/constants.ts';
 // The client render a compiled artifact with a canonical renderData surface
 // takes under @markless/web render(). Not on that package's entry, so reached by
 // path the same way.
@@ -18,7 +18,7 @@ import { renderCanonicalClientOutput } from '../../web/src/render-canonical.ts';
 import { composeIslandRenderData } from './island-resume.ts';
 
 /**
- * A compiled `.tsrx` artifact mounted as one island of a composed client page.
+ * A compiled `.tsui` artifact mounted as one island of a composed client page.
  * The browser build of a scenario module publishes a canonical `renderData`
  * surface plus its own `loadSymbol`, which is what the client render below
  * reads — but a component's own type is the signature the type service derives

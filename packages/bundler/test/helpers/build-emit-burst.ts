@@ -40,7 +40,7 @@ if (mode === 'emit') {
 } else {
 	await cp(resolve(fixture, 'index.html'), resolve(root, 'index.html'));
 	await cp(resolve(fixture, 'src/main.ts'), resolve(root, 'src/main.ts'));
-	await writeFile(resolve(root, 'src/root.tsrx'), largeComponent(count));
+	await writeFile(resolve(root, 'src/root.tsui'), largeComponent(count));
 	await build({
 		configFile: false,
 		cacheDir: resolve(workDir, 'vite-cache'),

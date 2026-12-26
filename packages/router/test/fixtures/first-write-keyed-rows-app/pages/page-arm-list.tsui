@@ -1,0 +1,7 @@
+import ArmList from "../components/arm-list.tsui";
+
+export default function Page() @{
+	<main>
+		<ArmList />
+	</main>
+}

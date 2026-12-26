@@ -10,9 +10,9 @@ import {
 
 test('storage slot exports the protocol symbol and definition entry schema', () => {
 	expect(STORAGE_SLOT_SYMBOL_KEY).toBe('tsrx.storage/1');
-	expect(storageSlotEntryKey('src/App.tsrx', 'theme-mode')).toBe('src/App.tsrx#theme-mode');
-	expect(storageSlotEntryKeyFromGraphNodeId('storage:src/App.tsrx#theme-mode')).toBe(
-		'src/App.tsrx#theme-mode',
+	expect(storageSlotEntryKey('src/App.tsui', 'theme-mode')).toBe('src/App.tsui#theme-mode');
+	expect(storageSlotEntryKeyFromGraphNodeId('storage:src/App.tsui#theme-mode')).toBe(
+		'src/App.tsui#theme-mode',
 	);
 });
 
