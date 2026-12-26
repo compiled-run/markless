@@ -112,7 +112,8 @@ export function validateOneRepeat(
 	graph: RepeatReadableGraph,
 	repeat: ResumeKeyedRepeatRecord,
 ): void {
-	assertUniqueRepeatKeys(repeat, readKeyedRepeatCollection(graph, repeat));
+	const duplicate = firstDuplicateRepeatKey(repeat, readKeyedRepeatCollection(graph, repeat));
+	if (duplicate) throw duplicateRepeatKeyError(repeat, duplicate.key);
 }
 export function findRepeatItemByKey(
 	graph: RepeatReadableGraph,
@@ -452,8 +453,8 @@ function applyKeyedRepeatRowOrder(
 	rowRootsByKey: Map<unknown, ResumeRowRoot>,
 	arm: MountedEmptyArm,
 	mint: RowMint | undefined,
-	registerRowEvents?: (rowRoot: ResumeRowRoot, rowKey: unknown, arms?: true, built?: true) => void,
-	slots: RowSlots = { values: new Map(), ready: true },
+	registerRowEvents: (rowRoot: ResumeRowRoot, rowKey: unknown, arms?: true, built?: true) => void,
+	slots: RowSlots,
 	rangeEnd?: ResumeDomNode,
 ): void {
 	const nextRows: ResumeRowRoot[] = [],
@@ -475,7 +476,7 @@ function applyKeyedRepeatRowOrder(
 			seen?.some((value, at) => !Object.is(value, values![at])) &&
 			(rowRoot.nodeType !== 1 ||
 				!mint.patchRow?.(rowRoot, repeat, seen, values!, () =>
-					registerRowEvents?.(rowRoot!, rowKey, true),
+					registerRowEvents(rowRoot!, rowKey, true),
 				)) &&
 			!repeat.rowComponent
 				? (rowRoot.nodeType === 1 && mint.focusPath?.(rowRoot)) || []
@@ -499,7 +500,7 @@ function applyKeyedRepeatRowOrder(
 			rowRootsByKey.set(rowKey, rowRoot);
 			// Known before the anchor walk, which puts rows in front of anything unknown.
 			knownRows.add(rowRoot);
-			registerRowEvents?.(rowRoot, rowKey, undefined, true);
+			registerRowEvents(rowRoot, rowKey, undefined, true);
 		}
 		nextRows.push(rowRoot);
 	}
@@ -718,9 +719,9 @@ function rowSlotValues(
 	item: unknown,
 	index: number,
 	graph: Pick<RuntimeGraph, 'read'>,
-	slots?: RowSlots,
+	slots: RowSlots,
 ): unknown[] {
-	const read = slots?.read;
+	const read = slots.read;
 	const values = templateSlots(repeat).map((slot) =>
 		'itemPath' in slot
 			? readItemPath(item, slot.itemPath)
@@ -728,7 +729,7 @@ function rowSlotValues(
 				? read?.(slot.source, item, index, graph)
 				: graph.read(slot.graphNodeId, slot.graphPath),
 	);
-	return slots?.branches ? [...values, ...slots.branches(repeat, item, index, graph, read)] : values;
+	return slots.branches ? [...values, ...slots.branches(repeat, item, index, graph, read)] : values;
 }
 function firstDuplicateRepeatKey(
 	repeat: ResumeKeyedRepeatRecord,
@@ -743,13 +744,6 @@ function firstDuplicateRepeatKey(
 }
 function uniqueRepeatKeys(repeat: ResumeKeyedRepeatRecord, items: ReadonlyArray<unknown>): boolean {
 	return !firstDuplicateRepeatKey(repeat, items);
-}
-function assertUniqueRepeatKeys(
-	repeat: ResumeKeyedRepeatRecord,
-	items: ReadonlyArray<unknown>,
-): void {
-	const duplicate = firstDuplicateRepeatKey(repeat, items);
-	if (duplicate) throw duplicateRepeatKeyError(repeat, duplicate.key);
 }
 function duplicateRepeatKeyError(repeat: ResumeKeyedRepeatRecord, key: unknown): Error {
 	const error = new Error(
