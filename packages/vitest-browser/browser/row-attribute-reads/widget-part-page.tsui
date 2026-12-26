@@ -1,0 +1,9 @@
+import { DeckCards, DeckRoot } from './widget-part.tsui';
+
+export default function WidgetPartPage() @{
+	<main>
+		<DeckRoot>
+			<DeckCards />
+		</DeckRoot>
+	</main>
+}

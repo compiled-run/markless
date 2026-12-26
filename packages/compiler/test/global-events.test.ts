@@ -14,7 +14,7 @@ export function App() @{
 }`;
 
 const diagnostics = async (body: string) =>
-	(await buildSemanticGraph({ filename: 'src/Global.tsrx', source: app(body) })).diagnostics;
+	(await buildSemanticGraph({ filename: 'src/Global.tsui', source: app(body) })).diagnostics;
 
 test('onDocument* and onWindow* name the target and the DOM type the record listens for', () => {
 	expect(normalizeEventName('onDocumentKeyDown')).toBe('document.keydown');
@@ -35,7 +35,7 @@ test('onDocument* and onWindow* name the target and the DOM type the record list
 
 test('a document or window prop is recorded like an element event, on the element that owns it', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/GlobalRecords.tsrx',
+		filename: 'src/GlobalRecords.tsui',
 		source: app(`<dialog
 		open={open}
 		onKeyDown={() => (open = true)}
@@ -55,7 +55,7 @@ test('a document or window prop is recorded like an element event, on the elemen
 
 test('a document keydown handler that cancels Escape carries its sync policy', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/GlobalPolicy.tsrx',
+		filename: 'src/GlobalPolicy.tsui',
 		source: app(`<section
 		onDocumentKeyDown={(event) => {
 			if (open && event.key === 'Escape') {
@@ -92,10 +92,21 @@ test('an event that never reaches the document or window fails the build with a 
 	expect(unknown[0]).toEqual(
 		expect.objectContaining({
 			docsUrl: 'https://markless.dev/errors/MARKLESS_GLOBAL_EVENT_UNKNOWN',
-			primarySpan: expect.objectContaining({ filename: 'src/Global.tsrx' }),
+			primarySpan: expect.objectContaining({ filename: 'src/Global.tsui' }),
 		}),
 	);
 	expect(found.filter((diagnostic) => diagnostic.severity === 'error')).toHaveLength(5);
+});
+
+test('a document prop naming an event of the app’s own says to share the fact through shared() state', async () => {
+	const [found] = await diagnostics(`<div onDocumentSheetClosed={() => (open = false)}>x</div>`);
+	expect(found?.code).toBe('MARKLESS_GLOBAL_EVENT_UNKNOWN');
+	expect(found?.title).toBe('onDocumentSheetClosed names no event the document receives');
+	expect(JSON.stringify(found)).toContain(
+		'onDocument… and onWindow… take only the events the browser sends to the document or the window. To let one component react to something another did, write it to a shared() state both read.',
+	);
+	const [named] = await diagnostics(`<p onDocumentFocus={() => (open = false)}>a</p>`);
+	expect(JSON.stringify(named)).not.toContain('shared()');
 });
 
 test('a document or window prop inside an @for row warns once per prop, and builds', async () => {
@@ -133,7 +144,7 @@ test('preventDefault in a passive document or window event fails the build', asy
 test('a document or window handler loads on first use exactly what the same handler on the element would', async () => {
 	const compile = async (prop: string) =>
 		await compileTsrxModule({
-			filename: 'src/Shortcut.tsrx',
+			filename: 'src/Shortcut.tsui',
 			source: `import { state } from '@markless/core';
 export function App() @{
 	let count = state(0);

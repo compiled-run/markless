@@ -9,7 +9,7 @@ import {
 } from 'virtual:markless-router/route-preloads';
 import { pageModuleLoaders, routeFileIds } from 'virtual:markless-router/routes';
 
-const documentModuleLoaders = import.meta.glob(['/document.tsrx']);
+const documentModuleLoaders = import.meta.glob('/document.tsui');
 const entry = createServerEntry({
 	dev: import.meta.env.DEV,
 	resumeEntryPath,
@@ -18,7 +18,7 @@ const entry = createServerEntry({
 	routeModulePreloads,
 	routeSsrModulePreloads,
 	routeStylesheets,
-	documentModuleLoader: documentModuleLoaders['/document.tsrx'],
+	documentModuleLoader: documentModuleLoaders['/document.tsui'],
 	pageModuleLoaders,
 	routeFileIds,
 });

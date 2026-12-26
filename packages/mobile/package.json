@@ -24,17 +24,15 @@
 	},
 	"dependencies": {
 		"@markless/compiler": "workspace:*",
-		"@markless/icons": "workspace:*",
 		"@markless/router": "workspace:*",
 		"@markless/serializer": "workspace:*",
-		"@markless/ui-tools": "workspace:*",
+		"@markless/ui": "workspace:*",
 		"@markless/web": "workspace:*",
 		"@xmldom/xmldom": "0.9.12",
 		"yaml": "2.9.1"
 	},
 	"devDependencies": {
 		"@markless/core": "workspace:*",
-		"@markless/ui": "workspace:*",
 		"scule": "1.3.0"
 	}
 }

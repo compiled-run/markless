@@ -1,4 +1,7 @@
 // One module holds the build's inline boot scripts: copied into every server module they cost ~22 kB per component.
+import { heldScriptsModule } from '@markless/web/held-script';
+import { MARKLESS_BUILD_PREFIX } from './build/chunking.ts';
+import { contentHash } from './build/content-hash-names.ts';
 import {
 	compileInlineResumerSources,
 	compilePrerenderInlineResumerSources,
@@ -40,15 +43,29 @@ export function isSharedInlineSourcesModuleId(id: string): boolean {
 	return sharedInlineSourcesOptions(id) !== null;
 }
 
-export async function sharedInlineSourcesModuleSource(id: string): Promise<string | null> {
+/** The browser file pages swapped in refer to, named by its content so the server names the file the client build emitted. */
+export async function heldScriptsFile(
+	options: Parameters<typeof compileInlineResumerSources>[0],
+): Promise<{ readonly fileName: string; readonly source: string }> {
+	const source = heldScriptsModule(await compileInlineResumerSources(options));
+	const hash = (await contentHash(source)).slice(0, 8);
+	return { fileName: `${MARKLESS_BUILD_PREFIX}page-scripts-${hash}.js`, source };
+}
+
+/** `publicPath`: given where a client build emits `heldScriptsFile`. */
+export async function sharedInlineSourcesModuleSource(
+	id: string,
+	publicPath?: (fileName: string) => string,
+): Promise<string | null> {
 	const options = sharedInlineSourcesOptions(id);
 	if (!options) return null;
 	const [sources, prerender] = await Promise.all([
 		compileInlineResumerSources(options),
 		compilePrerenderInlineResumerSources(),
 	]);
+	const file = publicPath && publicPath((await heldScriptsFile(options)).fileName);
 	return [
-		`export const ${SHARED_INLINE_RESUMER_SOURCES} = ${JSON.stringify(sources)};`,
+		`export const ${SHARED_INLINE_RESUMER_SOURCES} = ${JSON.stringify({ ...sources, file })};`,
 		`export const ${SHARED_PRERENDER_BOOT} = ${JSON.stringify(prerender)};`,
 	].join('\n');
 }

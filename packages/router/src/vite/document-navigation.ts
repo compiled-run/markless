@@ -1,5 +1,6 @@
 import { isEventAttribute } from '@markless/compiler';
 import { parseTsrxModule } from './tsrx-ast.ts';
+import { HEAD_TEXT_CHARS } from './fragment-navigation.ts';
 import { documentHandlersMessage } from './runtime/document-handlers.ts';
 
 // 'document' = route changes need a fresh server document because the shell
@@ -27,6 +28,58 @@ export function documentNavigationFor(source: string | undefined): DocumentNavig
 	const component = defaultExportedFunction(body);
 	if (!component) return 'document';
 	return readsOnlyRouteInvariantProps(nodes(component.params)) ? 'client' : 'document';
+}
+
+/** Whether the Document's head may carry an inline script or style long enough to be worth naming in a page fetch. */
+export function documentHeadCarriesText(source: string | undefined): boolean {
+	if (source === undefined) return false;
+	let program: Node;
+	try {
+		program = parseTsrxModule(source);
+	} catch {
+		return true;
+	}
+	const heads = elementsNamed(program, 'head');
+	return heads.length === 0 || heads.some((head) => carriesText(head.children));
+}
+
+function elementsNamed(value: unknown, tag: string): Node[] {
+	if (Array.isArray(value)) return value.flatMap((item) => elementsNamed(item, tag));
+	const current = node(value);
+	if (!current) return [];
+	if (tagOf(current) === tag) return [current];
+	return childValues(current).flatMap((child) => elementsNamed(child, tag));
+}
+
+function carriesText(value: unknown): boolean {
+	if (Array.isArray(value)) return value.some(carriesText);
+	const current = node(value);
+	if (!current) return false;
+	const tag = tagOf(current);
+	if (current.type === 'JSXElement' && (tag === undefined || /^[A-Z]/.test(tag))) return true;
+	if (tag !== 'script' && tag !== 'style') return childValues(current).some(carriesText);
+	const attributes = nodes(node(current.openingElement)?.attributes);
+	if (attributes.some((attribute) => WRITES_CONTENT.has(String(node(attribute.name)?.name ?? '...'))))
+		return true;
+	const children = nodes(current.children);
+	// A script's {value} is raw text here.
+	return (
+		children.some((child) => child.type !== 'JSXText' || String(child.value).includes('{')) ||
+		children.reduce((length, child) => length + String(child.value).length, 0) >= HEAD_TEXT_CHARS
+	);
+}
+
+const WRITES_CONTENT = new Set(['innerHTML', 'textContent', 'children', '...']);
+
+function tagOf(element: Node): string | undefined {
+	const name = node(node(element.openingElement)?.name)?.name;
+	return typeof name === 'string' ? name : undefined;
+}
+
+function childValues(current: Node): unknown[] {
+	return Object.entries(current)
+		.filter(([key]) => key !== 'loc' && key !== 'range' && key !== 'metadata')
+		.map(([, child]) => child);
 }
 
 // The router serves only the Document's HTML, so a handler written on it would never run.

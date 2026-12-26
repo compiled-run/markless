@@ -15,7 +15,12 @@ import {
 	isSharedInlineSourcesModuleId,
 	sharedInlineSourcesModuleSource,
 } from '../shared-inline-sources.ts';
-import { MARKLESS_VIRTUAL_PREFIX, symbolVirtualModuleSourceFile } from '../source-module.ts';
+import {
+	BROWSER_RUN_SITE_META,
+	MARKLESS_VIRTUAL_PREFIX,
+	symbolVirtualModuleSourceFile,
+} from '../source-module.ts';
+import { COMPILED_RECORDS_PREFIX, SHARED_RECORDS_PREFIX } from '../served-render-data.ts';
 import { rewriteTemplateDynamicImports } from '../template-dynamic-imports.ts';
 import { marklessVirtualModuleSourceFile } from '../transform.ts';
 import type { MarklessEnvironment } from '../types.ts';
@@ -31,6 +36,7 @@ import {
 	sourceForTriggerGroupVirtualImporter,
 	virtualModuleSourceForLoad,
 } from '../virtual-ids.ts';
+import { awaitCallers } from './caller-decided.ts';
 import type { MarklessHookContext } from './hook-context.ts';
 
 export async function resolveIdHook(
@@ -45,6 +51,8 @@ export async function resolveIdHook(
 		return (
 			(await optimizedRuntimeImport(pluginContext, source, runtimeCatalogId)) ?? {
 				id: runtimeCatalogId,
+				// As @markless/web's package.json says: its own relative imports carry that flag, and Rolldown keeps the first one it hears.
+				moduleSideEffects: false,
 			}
 		);
 	const normalized = normalizeVirtualId(source);
@@ -122,13 +130,20 @@ export async function loadHook(ctx: MarklessHookContext, pluginContext: PluginCo
 		});
 	}
 	const normalizedId = normalizeVirtualId(id);
-	const sharedInlineSources = await sharedInlineSourcesModuleSource(normalizedId);
+	const sharedInlineSources = await sharedInlineSourcesModuleSource(
+		normalizedId,
+		internalOptions.dev !== true && internalOptions.routeModules !== undefined
+			? (internalOptions.publicPath ?? ((fileName) => `/${fileName}`))
+			: undefined,
+	);
 	if (sharedInlineSources !== null) return sharedInlineSources;
 	const resolverSource = resolverVirtualModuleSourceFile(normalizedId);
 	const symbolSource = symbolVirtualModuleSourceFile(normalizedId);
 	const renderDataSource =
 		normalizedId.startsWith(`${MARKLESS_VIRTUAL_PREFIX}render-data:`) ||
-		normalizedId.startsWith(`${MARKLESS_VIRTUAL_PREFIX}render-data-served:`)
+		normalizedId.startsWith(`${MARKLESS_VIRTUAL_PREFIX}render-data-served:`) ||
+		normalizedId.startsWith(SHARED_RECORDS_PREFIX) ||
+		normalizedId.startsWith(COMPILED_RECORDS_PREFIX)
 			? marklessVirtualModuleSourceFile(normalizedId, ctx.getRoot())
 			: null;
 	const ownerSource = resolverSource ?? symbolSource ?? renderDataSource;
@@ -143,6 +158,8 @@ export async function loadHook(ctx: MarklessHookContext, pluginContext: PluginCo
 			publishingSource,
 		);
 	}
+	if (ctx.internalOptions.callerDecided)
+		await awaitCallers(ctx, pluginContext, id, marklessVirtualModuleSourceFile(normalizedId, ctx.getRoot()));
 	if (
 		resolverSource &&
 		ctx.getEnvironment(pluginContext) === 'client' &&
@@ -175,7 +192,11 @@ export async function loadHook(ctx: MarklessHookContext, pluginContext: PluginCo
 		);
 	}
 	if (module) {
-		const code = virtualModuleSourceForLoad(module, {
+		const childRead = module.childServerRead;
+		const browserRuns =
+			childRead &&
+			typeof moduleMetadata.propFlow.childRead(childRead.source, childRead.graphNodeId, false) === 'string';
+		const code = virtualModuleSourceForLoad(browserRuns ? { ...module, source: childRead.browserSource } : module, {
 			dev: internalOptions.dev === true && ctx.getEnvironment(pluginContext) === 'client',
 			publicPath: internalOptions.publicPath,
 		});
@@ -185,9 +206,13 @@ export async function loadHook(ctx: MarklessHookContext, pluginContext: PluginCo
 			sourceForPrerenderWakeVirtualImporter(normalizedId) ??
 			sourceForTriggerGroupVirtualImporter(normalizedId);
 		const root = ctx.getRoot();
-		return authoringSource && root
-			? rewriteTemplateDynamicImports(code, authoringSource, root)
-			: code;
+		const loaded =
+			authoringSource && root
+				? rewriteTemplateDynamicImports(code, authoringSource, root)
+				: code;
+		return module.browserRunSite
+			? { code: loaded, meta: { [BROWSER_RUN_SITE_META]: module.browserRunSite } }
+			: loaded;
 	}
 	throwIfChildSymbolMissing(ctx.state.importedChildSources, normalizedId);
 	return null;

@@ -6,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest';
 import { buildFixture } from '../support/fixture-build.ts';
 import { startBuiltServer, type BuiltServer } from '../../../../scripts/test-utils/built-server.ts';
 import { launchBrowser } from '../../../../scripts/test-utils/browser.ts';
+import { compileInlineResumerSources } from '../../../bundler/src/inline-resumer.ts';
 
 // A plain <form method="post"> to an api/ route: the browser's own submit with JavaScript off, sent in place with it
 // on, and never worse than the browser's: the page's own listeners win, and the server does no work it would not.
@@ -83,7 +84,9 @@ async function open(javaScriptEnabled: boolean, path = '/') {
 test('only a page with a form sent in place carries the check its boot runs on submit', async () => {
 	const served = async (path: string) => (await fetch(server!.origin + path)).text();
 	const shelf = await served('/');
-	expect(shelf).toContain(';self.__mInPlace||=');
+	const built = await compileInlineResumerSources({ debug: false, executionLog: 'never' });
+	expect(shelf).toContain(`;self.__mInPlace||=${built.inPlaceCheck};`);
+	expect(shelf).toContain(`;self.__mGo||=${built.inPlaceNavigation};`);
 	expect(shelf).toMatch(/m:on="[^"]*submit(:\d+)?!f"/);
 	expect(await served('/start')).not.toContain('__mInPlace');
 	expect(await served('/done')).not.toContain('__mInPlace');
@@ -651,8 +654,8 @@ describe('forms in keyed rows and in a component rendered several times', () => 
 	});
 });
 
-describe('a form in an arm of @if, @else or @switch, or in a component there, is sent like one beside them', () => {
-	const arms = ['if', 'else', 'nested', 'switch', 'component', 'opened'];
+describe('a form in an arm of @if, @else or @switch, in a component there, or holding a @for, is sent like one beside them', () => {
+	const arms = ['if', 'else', 'nested', 'switch', 'component', 'repeat', 'opened'];
 	const form = (arm: string) => `[data-arm-form="${arm}"]`;
 	const reveal = async (page: Page, arm: string) => {
 		if (arm === 'opened') await page.click('[data-open]');
@@ -668,7 +671,9 @@ describe('a form in an arm of @if, @else or @switch, or in a component there, is
 			await listed(page, `Added in ${arm}`);
 			expect(documents).toEqual(['GET /arms']);
 			expect(posts).toEqual([['/api/todos', 200]]);
-			expect(await page.inputValue(`${form(arm)} input`)).toBe('');
+			// A form whose fields show values it reads keeps what was typed; the others reset.
+			expect(await page.inputValue(`${form(arm)} input`)).toBe(arm === 'repeat' ? `Added in ${arm}` : '');
+			await page.fill(`${form(arm)} input`, '');
 			await page.click(`${form(arm)} button`);
 			await page.waitForSelector('[data-arms-error]', { timeout: 10_000 });
 			expect(await page.textContent('[data-arms-error]')).toContain('A title is required.');
@@ -687,4 +692,23 @@ describe('a form in an arm of @if, @else or @switch, or in a component there, is
 			expect(documents).toEqual(['GET /arms', 'POST /api/todos', 'GET /arms']);
 			await close();
 		});
+});
+
+test('a form whose choices repeat over a list, inside a nested @try, shows a refused send in its @catch', async () => {
+	const { page, documents, errors, close } = await open(true, '/picker');
+	await page.waitForSelector('[data-picker] input[name="kind"]');
+	await page.click('[data-picker] input[value="roofing"]');
+	await page.click('[data-picker] button');
+	await page.waitForSelector('[data-picker-error]', { timeout: 10_000 });
+	expect(await page.textContent('[data-picker-error]')).toContain('A title is required.');
+	expect(documents).toEqual(['GET /picker']);
+	expect(errors).toEqual([]);
+	await page.click('[data-dismiss]');
+	await page.waitForSelector('[data-picker] button');
+	await page.fill('[data-picker] input[name="title"]', 'Picked');
+	await page.click('[data-picker] button');
+	await listed(page, 'Picked');
+	expect(documents).toEqual(['GET /picker']);
+	expect(errors).toEqual([]);
+	await close();
 });

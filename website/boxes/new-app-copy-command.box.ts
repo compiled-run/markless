@@ -3,6 +3,7 @@ import { resolve } from 'node:path';
 import { box } from '@async/witness';
 import { chromium, expect } from '@playwright/test';
 import { commandVariants } from '../components/docs/walkthrough/commands.ts';
+import { unwatched } from '../../scripts/test-utils/unwatched-box.ts';
 
 export default box(
 	{
@@ -11,9 +12,7 @@ export default box(
 		modes: ['dev'],
 	},
 	async ({ pipeline, receipt }) => {
-		const server = await pipeline.dev({
-			config: (config) => ({ ...config, server: { ...config.server, watch: null } }),
-		});
+		const server = await pipeline.dev({ config: unwatched });
 		const origin = new URL(server.url).origin;
 		const directory = resolve(process.env.MARKLESS_NEW_APP_COPY_EVIDENCE ?? '.witness/new-app-copy-command');
 		await mkdir(directory, { recursive: true });

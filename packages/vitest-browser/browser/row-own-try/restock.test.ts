@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderServerHTML, renderSSR, renderStream } from '../../src/index.ts';
 import { forgetRequests } from './gate.ts';
-import RestockPage from './restock-page.tsrx';
+import RestockPage from './restock-page.tsui';
 import { appendStreamed, counts, loading, reply } from './rows.ts';
 
 // A refresh of only the rows' own async value, the list unchanged, leaves no row @try arm text stale.

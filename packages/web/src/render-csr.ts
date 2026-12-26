@@ -1,4 +1,4 @@
-import { hasLiveSharedDefinitions } from '../../serializer/src/protocol-shared-instances.ts';
+import { hasLiveSharedDefinitions } from '../../serializer/src/protocol/shared-instances.ts';
 import { markupNodes } from './markup-nodes.ts';
 import {
 	PROTOCOL_EVENT_ACTION_KIND,
@@ -115,7 +115,6 @@ export async function renderCsrRuntime(input: {
 		(output.root as unknown as RowBehaviorsRoot).__marklessRowsBuilt = true;
 	const cleanup = await activateBehaviorsOnMount(output, view, output.loadBehaviorSymbol ?? loadSymbol);
 	const demandRuntime = async (): Promise<ResumeRuntime> => {
-		if (runtime) return runtime;
 		if (!starting)
 			starting = (async () => {
 				graph =

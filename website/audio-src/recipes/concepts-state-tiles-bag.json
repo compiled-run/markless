@@ -1,0 +1,55 @@
+{
+	"event": "concepts-state-tiles-bag",
+	"range": [
+		80,
+		300
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "A tile dropped in the cloth bag: the real Scrabble tile click muffled under 1.6 kHz, on a soft Kenney cloth thump",
+			"vary": {
+				"pitch": 0.5,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/817568.mp3@22+200"
+					],
+					"filters": [
+						{
+							"type": "lowpass",
+							"freq": 1600
+						}
+					],
+					"env": {
+						"attack": 0.3,
+						"decay": 160
+					},
+					"gain": 0
+				},
+				{
+					"files": [
+						"impact/impactSoft_medium_000.ogg",
+						"impact/impactSoft_medium_002.ogg",
+						"impact/impactSoft_medium_004.ogg"
+					],
+					"trim": [
+						0,
+						150
+					],
+					"env": {
+						"attack": 0.5,
+						"decay": 130
+					},
+					"gain": -6
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 15
+			}
+		}
+	]
+}

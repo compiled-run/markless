@@ -18,15 +18,15 @@ export const slider = shared(() => {
 `;
 
 const START_DERIVE =
-	'marklessSsrRenderStateValues.set("shared:src/slider.tsrx#slider/computed:start",(({read})';
+	'marklessSsrRenderStateValues.set("shared:src/slider.tsui#slider/computed:start",(({read})';
 const SPAN_DERIVE =
-	'marklessSsrRenderStateValues.set("shared:src/slider.tsrx#slider/computed:span",(({read})';
+	'marklessSsrRenderStateValues.set("shared:src/slider.tsui#slider/computed:span",(({read})';
 const START_SERVE =
-	'marklessSsrServeComputed(marklessSsrPayloadState, marklessSsrRenderStateValues, ["shared:src/slider.tsrx#slider/computed:start"]);';
+	'marklessSsrServeComputed(marklessSsrPayloadState, marklessSsrRenderStateValues, ["shared:src/slider.tsui#slider/computed:start"]);';
 
 async function compile(source: string) {
 	const compiled = await compileTsrxModule({
-		filename: 'src/slider.tsrx',
+		filename: 'src/slider.tsui',
 		source,
 		buildId: 'build',
 		resolverId: 'resolver',
@@ -109,8 +109,8 @@ export function Thumb() @{
 }
 `);
 
-	const span = source.indexOf('"shared:src/slider.tsrx#slider/computed:span",(({read})');
-	const fraction = source.indexOf('"shared:src/slider.tsrx#slider/computed:fraction",(({read})');
+	const span = source.indexOf('"shared:src/slider.tsui#slider/computed:span",(({read})');
+	const fraction = source.indexOf('"shared:src/slider.tsui#slider/computed:fraction",(({read})');
 
 	expect(span).toBeGreaterThan(-1);
 	expect(fraction).toBeGreaterThan(span);

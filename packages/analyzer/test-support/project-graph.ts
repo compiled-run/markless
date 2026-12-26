@@ -4,7 +4,9 @@ import { readFileSync } from 'node:fs';
 import { builtinModules, createRequire } from 'node:module';
 import { dirname, join, matchesGlob, normalize, posix } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { Project, walk, type Core, type SourceFile as Module } from 'yuku';
+import { isDeepStrictEqual } from 'node:util';
+import { parse, Project, walk, type Core, type SourceFile as Module } from '@markless/yuku/yuku';
+import { MARKLESS_SOURCE_ENDINGS } from '../../compiler/src/source-files.ts';
 
 export type WorkspacePackage = {
 	dir: string;
@@ -52,6 +54,27 @@ export type ProjectGraphInput = {
 
 export type Selection = { tests: string[]; runAll: string | null };
 
+/** Whether two package.json sources, both present, parse to objects that differ only in their top-level `version`. */
+export function isVersionOnlyManifestChange(before: string | null, after: string | null): boolean {
+	if (before === null || after === null) return false;
+	let previous: unknown;
+	let next: unknown;
+	try {
+		previous = JSON.parse(before);
+		next = JSON.parse(after);
+	} catch {
+		return false;
+	}
+	const isObject = (value: unknown): value is Record<string, unknown> =>
+		typeof value === 'object' && value !== null && !Array.isArray(value);
+	if (!isObject(previous) || !isObject(next)) return false;
+	if (typeof previous.version !== 'string' || typeof next.version !== 'string') return false;
+	if (previous.version === next.version) return false;
+	const withoutVersion = (manifest: Record<string, unknown>) =>
+		Object.fromEntries(Object.entries(manifest).filter(([key]) => key !== 'version'));
+	return isDeepStrictEqual(withoutVersion(previous), withoutVersion(next));
+}
+
 type PathRule = { glob: string; reason: string };
 
 export const CODE_EXTENSIONS = [
@@ -59,7 +82,7 @@ export const CODE_EXTENSIONS = [
 	'.tsx',
 	'.mts',
 	'.cts',
-	'.tsrx',
+	...MARKLESS_SOURCE_ENDINGS,
 	'.js',
 	'.jsx',
 	'.mjs',
@@ -67,7 +90,7 @@ export const CODE_EXTENSIONS = [
 ] as const;
 
 const TS_FOR_JS: Record<string, readonly string[]> = {
-	'.js': ['.ts', '.tsx', '.tsrx'],
+	'.js': ['.ts', '.tsx', ...MARKLESS_SOURCE_ENDINGS],
 	'.jsx': ['.tsx'],
 	'.mjs': ['.mts'],
 	'.cjs': ['.cts'],
@@ -88,7 +111,6 @@ export const RUN_ALL_PATHS: readonly PathRule[] = [
 	{ glob: '.github/**', reason: 'a CI workflow changed' },
 	{ glob: 'scripts/ci/**', reason: 'a CI script changed' },
 	{ glob: 'scripts/test-utils/**', reason: 'a shared test helper changed' },
-	{ glob: 'packages/typescript-plugin/**', reason: 'the TypeScript plugin changed' },
 	{
 		glob: 'packages/analyzer/test-support/project-graph.ts',
 		reason: 'the test selector changed',
@@ -102,14 +124,11 @@ export const NO_UNIT_TEST_PATHS: readonly string[] = [
 	'CLAUDE.md',
 	'.claude/skills/**',
 	'.codex/skills/**',
-	'.codex/config.toml',
-	'.mcp.json',
 ];
 
 /** Prose and editor settings: they select no test unless a graph edge or a disk reader below names them. */
 export const PROSE_PATHS: readonly string[] = [
 	'docs/**',
-	'specs/**',
 	'**/*.md',
 	'.agents/**',
 	'.vscode/**',
@@ -122,7 +141,10 @@ export const DISK_INPUT_READERS: readonly { glob: string; tests: readonly string
 	{ glob: 'packages/cli/README.md', tests: ['packages/cli/'] },
 	{
 		glob: 'packages/core/agent/**',
-		tests: ['packages/core/test/storage-types.test.ts', 'packages/compiler/test/agent-async-doc.test.ts'],
+		tests: [
+			'packages/core/test/storage-types.test.ts',
+			'packages/compiler/test/agent-async-doc.test.ts',
+		],
 	},
 	{
 		glob: 'packages/bundler/README.md',
@@ -136,7 +158,10 @@ export const DISK_INPUT_READERS: readonly { glob: string; tests: readonly string
 		glob: 'scripts/benchmarks/anchor-changes/**',
 		tests: ['packages/bundler/test/fixture-builds.test.ts'],
 	},
-	{ glob: '**/*.tsrx', tests: ['packages/compiler/test/sync-policy/key-cancel-guard.test.ts'] },
+	...MARKLESS_SOURCE_ENDINGS.map((ending) => ({
+		glob: `**/*${ending}`,
+		tests: ['packages/compiler/test/sync-policy/key-cancel-guard.test.ts'],
+	})),
 	// No node-project test reads the website from disk; its modules still reach tests through imports.
 	{ glob: 'website/**', tests: [] },
 ];
@@ -201,19 +226,29 @@ export const DYNAMIC_IMPORT_DECLARATIONS: readonly DynamicImportDeclaration[] = 
 		"publish() wakes a dormant container by importing its script's data-markless-resume-module URL: the page's resume module.",
 	),
 	appBuildOutput(
+		'packages/web/src/fns/outliving-handles.ts',
+		1,
+		"A handler whose navigate() retired its page wakes the page shown by importing its data-markless-resume-module URL: the page's resume module.",
+	),
+	appBuildOutput(
 		'packages/web/src/shared-swap.ts',
 		1,
 		"A swap imports the incoming page's resume-module attribute URL: the page's resume module.",
 	),
 	appBuildOutput(
 		'packages/web/src/kept-swap.ts',
-		1,
+		2,
 		"A kept swap imports the incoming page's resume-module attribute URL: the page's resume module.",
 	),
 	appBuildOutput(
 		'packages/router/src/vite/entries/resume-entry.ts',
-		1,
-		"loadRouteResumeModule() imports the route script's built chunk URL, or the dev loader's URL for the route file: the route's resume module from the app build.",
+		2,
+		"loadRouteResumeModule() imports the route script's built chunk URL, and in dev the route file's resume-module URL again under a fresh query after a failed load: the route's resume module from the app build.",
+	),
+	appBuildOutput(
+		'packages/router/src/vite/entries/fragment-entry.ts',
+		2,
+		"fillScripts() imports the data-markless-held URL of a page swapped in: the page-scripts file the client build of its app wrote. reread() imports a container's resume-module attribute URL: the page's resume module.",
 	),
 	appBuildOutput(
 		'packages/bundler/src/build/delegate-loader.ts',
@@ -443,9 +478,9 @@ const isImportMetaMember = (node: AstNode | undefined, name: string) =>
 	node?.type === 'MemberExpression' && isImportMeta(node.object) && node.property?.name === name;
 
 const loadTsrxCore = async (): Promise<Core> => {
-	// @tsrx/yuku, the yuku core with the TSRX dialect, is the compiler's dependency.
+	// @markless/yuku, the yuku core with the TSUI dialect, is the compiler's dependency.
 	const compilerManifest = fileURLToPath(new URL('../../compiler/package.json', import.meta.url));
-	const entry = createRequire(compilerManifest).resolve('@tsrx/yuku');
+	const entry = createRequire(compilerManifest).resolve('@markless/yuku');
 	return ((await import(pathToFileURL(entry).href)) as { core: Core }).core;
 };
 
@@ -481,7 +516,9 @@ export class ProjectGraph {
 
 	dependenciesOf(path: string): string[] {
 		const module = this.analyzer.files.get(path);
-		const dependencies = module ? module.dependencies.map((dependency) => dependency.path!) : [];
+		const dependencies = module
+			? module.dependencies.map((dependency) => dependency.path!)
+			: [];
 		return [...dependencies, ...(this.extraDependencies.get(path) ?? [])];
 	}
 
@@ -495,7 +532,11 @@ export class ProjectGraph {
 	affectedTests(
 		changedPaths: readonly string[],
 		testFiles: readonly string[],
-		options: { ignoreUndeclaredImports?: boolean } = {},
+		options: {
+			ignoreUndeclaredImports?: boolean;
+			/** Manifests whose change `isVersionOnlyManifestChange` proved: a release bump selects no test. */
+			versionOnlyManifests?: ReadonlySet<string>;
+		} = {},
 	): Selection {
 		const tests = new Set(testFiles);
 		const selected = new Set<string>();
@@ -510,6 +551,8 @@ export class ProjectGraph {
 		});
 
 		for (const path of changedPaths) {
+			if (options.versionOnlyManifests?.has(path) && matchesGlob(path, '**/package.json'))
+				continue;
 			const ruled = RUN_ALL_PATHS.find((rule) => matchesGlob(path, rule.glob));
 			if (ruled) return runAll(`${ruled.reason}: ${path}`);
 			if (matchesAny(path, NO_UNIT_TEST_PATHS)) continue;
@@ -856,8 +899,9 @@ export async function createProjectGraph(input: ProjectGraphInput): Promise<Proj
 	const analyzer = new Project({ core, resolve });
 	graph = new ProjectGraph(analyzer, input.tracked);
 	for (const [path, source] of input.files) {
-		const module = analyzer.set(path, source);
-		scanImportSites(graph, module, {
+		analyzer.set(path, source);
+		// A parse of its own: the project would keep every tree this walk builds, over 1 GB for the repo.
+		scanImportSites(graph, parse(source, { core, path, analyze: true }), {
 			resolve,
 			templateTargets,
 			globTargets,
@@ -932,9 +976,7 @@ const scanImportSites = (graph: ProjectGraph, module: Module, sites: ImportSites
 	const opaque: string[] = [];
 	const link = (targets: string[] | null, label: string) => {
 		if (targets === null) opaque.push(label);
-		else
-			for (const target of targets)
-				if (target !== path) graph.addExtraEdge(path, target);
+		else for (const target of targets) if (target !== path) graph.addExtraEdge(path, target);
 	};
 	const computedTargets = (node: AstNode, bareIsRelative = false) => {
 		const parts = specifierParts(node);

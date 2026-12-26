@@ -170,7 +170,7 @@ export default box(
 		}
 
 		// Command-state depth (absorbed from the retired tmp-ssr box): the
-		// App-root attach controller activated on the first interaction and
+		// YouTube controller the first press started
 		// drives the YouTube command state, including the iframe API script.
 		await expect.page.attribute(page, '.youtube-frame-host', 'data-playing', 'true', WAIT);
 		await expect.page.exists(page, 'script[src="https://www.youtube.com/iframe_api"]', WAIT);

@@ -12,13 +12,13 @@ export const entry: ErrorEntry = {
 	printed: [
 		'MARKLESS_ATTACH_HOST_ELEMENT_REQUIRED: Cannot bind attach={<source>} on component <owner>. attach installs DOM behavior and needs a concrete host element owner.',
 		'Element behaviors are resumed by locating the owning DOM element. A component is not a DOM locator and may render zero, one, or many host nodes.',
-		'Move attach={...} to a host element such as <canvas>, or make the component forward behavior to a known host element in its own TSRX body.',
+		'Move attach={...} to a host element such as <canvas>, or make the component forward behavior to a known host element in its own TSUI body.',
 		'https://markless.dev/errors/MARKLESS_ATTACH_HOST_ELEMENT_REQUIRED',
 	],
 	structured: true,
 	why: 'Element behaviors are resumed by locating the owning DOM element. A component is not a DOM locator and may render zero, one, or many host nodes.',
 	suggestion:
-		'Move attach={...} to a host element such as <canvas>, or make the component forward behavior to a known host element in its own TSRX body.',
+		'Move attach={...} to a host element such as <canvas>, or make the component forward behavior to a known host element in its own TSUI body.',
 	sources: [
 		{
 			id: 'f0',

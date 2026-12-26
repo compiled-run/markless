@@ -5,12 +5,12 @@ import {
 	pathsIntersect,
 	readPath,
 	writePath,
-} from './graph-core.ts';
+} from './graph/core.ts';
 import {
 	applyCollectionCall,
 	collectionCallMutated,
 	collectionMutationSnapshot,
-} from './graph-collections.ts';
+} from './graph/collections.ts';
 import type { RuntimeAsyncComputedNode } from './graph-async-load.ts';
 import type { HeldInputsPlaneFactory } from './graph-held.ts';
 import {
@@ -20,15 +20,15 @@ import {
 	readComputedNode,
 	type RuntimeComputedNode,
 	type RuntimeDependents,
-} from './graph-computed.ts';
+} from './graph/computed.ts';
 import type {
 	DerivedReconcileInternals,
 	DerivedReconcilePlane,
 	DerivedReconcilePlaneFactory,
 	RuntimeGraphReconcileOptions,
 } from './graph-reconcile.ts';
-import { appendJournalResult, type DirtyPath } from './graph-scheduler.ts';
-import { createSharedGraphPlane } from './graph-shared.ts';
+import { appendJournalResult, type DirtyPath } from './graph/scheduler.ts';
+import type { createSharedGraphPlane } from './graph/shared.ts';
 
 declare const __MARKLESS_DEBUG_ENABLED__: boolean;
 
@@ -221,6 +221,8 @@ export type DomJournalEntry =
 			readonly locator: string;
 			readonly name: string;
 			readonly value: unknown;
+			/** On a form control's own property: the value it paints, when that can be a loaded one. */
+			readonly graphNodeId?: string;
 	  }
 	| {
 			readonly type: 'insertRange';
@@ -249,11 +251,15 @@ export type DomJournalListener = {
 	readonly code?: (entries: ReadonlyArray<DomJournalEntry>) => unknown;
 };
 
+export type SharedGraphPlaneFactory = typeof createSharedGraphPlane;
+
 export type RuntimeGraphInput = {
 	readonly cells: ReadonlyArray<RuntimeGraphCell>;
 	readonly computed?: ReadonlyArray<RuntimeGraphComputed | RuntimeGraphComputedDependencyNode>;
 	readonly asyncComputed?: ReadonlyArray<RuntimeGraphAsyncComputed>;
 	readonly sharedDefinitions?: ProtocolStatePayload['sharedDefinitions'];
+	/** Required when `sharedDefinitions` is non-empty; `@markless/runtime/graph-shared`. */
+	readonly shared?: SharedGraphPlaneFactory;
 	/**
 	 * Installs derived reconciliation, from
 	 * `@markless/runtime/graph-reconcile`. Without it a computed invalidation
@@ -270,6 +276,8 @@ export type RuntimeGraphWrite = {
 	readonly graphNodeId: string;
 	readonly path?: ReadonlyArray<string>;
 	readonly value: unknown;
+	/** The value of an expression, not of a state; a graph does not list the expressions of a component drawn later. */
+	readonly derived?: true;
 };
 
 export type RuntimeGraphSharedWrite = {
@@ -374,6 +382,7 @@ export type RuntimeGraph = {
 	readonly peekFlushPhase?: () => number;
 	/** Debug builds only: throws when the flush scheduler could not move from its phase now to `to`; moves nothing. */
 	readonly checkFlushMove?: (to: number) => void;
+	// The shared() methods exist only on a graph given `shared`; the two optional ones are asked of any page's graph.
 	readonly readShared: (
 		definitionId: string,
 		propertyName: string,
@@ -383,8 +392,8 @@ export type RuntimeGraph = {
 	readonly getSharedDefinition: (
 		definitionId: string,
 	) => NonNullable<ProtocolStatePayload['sharedDefinitions']>[number] | undefined;
-	readonly listSharedDefinitions: () => NonNullable<ProtocolStatePayload['sharedDefinitions']>;
-	readonly takeSharedPatches: () => RuntimeGraphSharedPatch[];
+	readonly listSharedDefinitions?: () => NonNullable<ProtocolStatePayload['sharedDefinitions']>;
+	readonly takeSharedPatches?: () => RuntimeGraphSharedPatch[];
 	readonly applySharedPatch: (patch: RuntimeGraphSharedPatch) => boolean;
 	/** Answers the value written, as the assignment it lowers from does. */
 	readonly write: (write: RuntimeGraphWrite) => unknown;
@@ -394,6 +403,8 @@ export type RuntimeGraph = {
 	/** Code outside the graph changed the value at `path` in place; everything reading it updates. */
 	readonly changed: (change: RuntimeGraphChange) => void;
 	readonly subscribe: (subscription: RuntimeGraphSubscription) => () => void;
+	/** Whether a value was ever stored for `graphNodeId`, `undefined` included. */
+	readonly holds?: (graphNodeId: string) => boolean;
 	/** How many subscriptions are registered on `graphNodeId`. */
 	readonly subscriptionCount?: (graphNodeId: string) => number;
 	/**
@@ -552,6 +563,8 @@ export function createRuntimeGraph(input: RuntimeGraphInput): RuntimeGraph {
 	// The pass from its scheduling until it lands.
 	let pass: { readonly landed: Promise<void>; readonly start: () => void } | undefined;
 	let flushHolds = 0;
+	let flushReleased: (() => void) | undefined;
+	const nextRelease = () => new Promise<void>((resolve) => (flushReleased = resolve));
 	const moveFlush = (to: FlushPhase): void => {
 		if (import.meta.env?.DEV) assertFlushMove(flushPhase, to);
 		flushPhase = to;
@@ -559,7 +572,9 @@ export function createRuntimeGraph(input: RuntimeGraphInput): RuntimeGraph {
 	const hasPendingFlush = () => flushPhase !== FLUSH_IDLE || dirtyPaths.length > 0;
 
 	for (const cell of input.cells) {
-		cells.set(cell.graphNodeId, cell.value);
+		// A derived value listed without one stays unseeded, so `write` sees its first `undefined`.
+		if (cell.value !== undefined || !computedNodes.has(cell.graphNodeId))
+			cells.set(cell.graphNodeId, cell.value);
 		if (cell.readInitializer) readInitializers.set(cell.graphNodeId, cell.readInitializer);
 	}
 
@@ -766,9 +781,7 @@ export function createRuntimeGraph(input: RuntimeGraphInput): RuntimeGraph {
 		flush() {
 			return flush();
 		},
-		isQuiet() {
-			return quietDepth > 0;
-		},
+		isQuiet: () => quietDepth > 0,
 		hasPendingFlush() {
 			return hasPendingFlush();
 		},
@@ -792,7 +805,9 @@ export function createRuntimeGraph(input: RuntimeGraphInput): RuntimeGraph {
 	};
 	installAsync(input.async, input.held);
 
-	const sharedGraph = createSharedGraphPlane({
+	if (input.sharedDefinitions?.length && !input.shared)
+		throw new Error('MARKLESS_SHARED_PLANE_MISSING: not installed');
+	const sharedGraph = input.shared?.({
 		cells,
 		sharedDefinitionsInput: input.sharedDefinitions,
 		readGraph,
@@ -817,12 +832,15 @@ export function createRuntimeGraph(input: RuntimeGraphInput): RuntimeGraph {
 	const landCommit = async (commit: RuntimeGraphCommit): Promise<void> => commit();
 
 	const runFlush = async (): Promise<void> => {
+		const holdsAtStart = flushHolds;
 		moveFlush(FLUSH_RUNNING);
 
 		try {
 			try {
 				// The runs arm-owned values deferred start last, and what they dirty lands in this pass.
 				while (dirtyPaths.length > 0 || (asyncPlane?.startWritten?.(true), dirtyPaths.length > 0)) {
+					// A hold taken since this pass started covers writes the pass would otherwise paint without the rest.
+					while (flushHolds > holdsAtStart) await nextRelease();
 					asyncPlane?.startWritten?.();
 					if (plane) paint(() => plane.recomputeSubscribed());
 					const pending = dirtyPaths.splice(0);
@@ -863,6 +881,7 @@ export function createRuntimeGraph(input: RuntimeGraphInput): RuntimeGraph {
 						// The next round's code and the journal's own load first, so the journal paints in the task these commits do.
 						const waits = [...codeThePassWaitsOn(), ...codeTheJournalWaitsOn()];
 						if (waits.length > 0) await Promise.all(waits.map((code) => code.then(undefined, () => {})));
+						while (flushHolds > holdsAtStart) await nextRelease();
 						const landing = paint(() => commits.map((commit) => landCommit(commit)));
 						await notifyJournalListeners();
 						for (const landed of await Promise.allSettled(landing))
@@ -923,18 +942,14 @@ export function createRuntimeGraph(input: RuntimeGraphInput): RuntimeGraph {
 					checkFlushMove: (to: number) => assertFlushMove(flushPhase, to as FlushPhase),
 				}
 			: {}),
-		readShared: sharedGraph.readShared,
-		writeShared: sharedGraph.writeShared,
-		getSharedDefinition: sharedGraph.getSharedDefinition,
-		listSharedDefinitions: sharedGraph.listSharedDefinitions,
-		takeSharedPatches: sharedGraph.takeSharedPatches,
-		applySharedPatch: sharedGraph.applySharedPatch,
+		...(sharedGraph as ReturnType<SharedGraphPlaneFactory>),
 		write(write) {
 			const path = write.path ?? [];
 			const current = cells.get(write.graphNodeId);
 			// Map presence separates an unseeded node from one holding undefined; computeds
 			// carry no payload value, so their first derive to undefined must not read as a no-op.
-			const seeded = cells.has(write.graphNodeId);
+			// A state without an entry holds undefined.
+			const seeded = cells.has(write.graphNodeId) || !(write.derived || computedNodes.has(write.graphNodeId));
 			if (
 				!seeded ||
 				!(
@@ -980,18 +995,14 @@ export function createRuntimeGraph(input: RuntimeGraphInput): RuntimeGraph {
 			return outcome.result;
 		},
 		changed: ({ graphNodeId, path }) => markDirtyPath(graphNodeId, path),
-		asyncPlane() {
-			return asyncPlane;
-		},
+		asyncPlane: () => asyncPlane,
 		markQuietStart() {
 			quietDepth++;
 		},
 		markQuietEnd() {
 			quietDepth = Math.max(0, quietDepth - 1);
 		},
-		isQuiet() {
-			return quietDepth > 0;
-		},
+		isQuiet: () => quietDepth > 0,
 		defineAsyncComputed(asyncComputed, factory, held) {
 			const id = asyncComputed.graphNodeId;
 			if (asyncPlane?.nodes.has(id) || cells.has(id)) return false;
@@ -999,9 +1010,12 @@ export function createRuntimeGraph(input: RuntimeGraphInput): RuntimeGraph {
 			return true;
 		},
 		subscribe(subscription) {
+			// An @if that closed left its derived values `undefined`. What it draws as it opens again shows what
+			// that render worked out, so the next `undefined` one of them derives to is a change (see `write`).
+			if (cells.get(subscription.graphNodeId) === undefined) cells.delete(subscription.graphNodeId);
 			internals.addSubscription(subscription);
 			// Disposal contract: removed scopes unsubscribe their graph wiring
-			// (spec 01-tsrx-host-contract "branch scope disposal").
+			// (spec 01-tsui-host-contract "branch scope disposal").
 			// The release forgets the subscription, so a list still holding the release keeps nothing it bound alive.
 			let held: RuntimeGraphSubscription | undefined = subscription;
 			return () => {
@@ -1013,6 +1027,7 @@ export function createRuntimeGraph(input: RuntimeGraphInput): RuntimeGraph {
 				held = undefined;
 			};
 		},
+		holds: (id) => cells.has(id),
 		subscriptionCount: (graphNodeId) => subscriptionsByNode.get(graphNodeId)?.length ?? 0,
 		pullBeforeRead(graphNodeId, pull) {
 			// The pull writes the node itself, so the initializer answers what it held before.
@@ -1054,6 +1069,7 @@ export function createRuntimeGraph(input: RuntimeGraphInput): RuntimeGraph {
 			return () => {
 				if (!held) return;
 				held = false;
+				flushReleased?.();
 				if (!--flushHolds && (flushPhase === FLUSH_SCHEDULED || flushPhase === FLUSH_REARMED))
 					queueMicrotask(runScheduledFlush);
 			};

@@ -48,7 +48,7 @@ export default function Hall() @{
 
 async function compile(loopVar: string) {
 	return compileTsrxModule({
-		filename: 'src/parts.tsrx',
+		filename: 'src/parts.tsui',
 		source: moduleSource(loopVar),
 		buildId: 'build',
 		resolverId: 'resolver',
@@ -69,7 +69,7 @@ test('a @for item named like a widget local keeps its prop over the row, not the
 	const compiled = await compile('seat');
 
 	expect(chairEdgeProps(compiled)).toEqual([
-		{ name: 'label', kind: 'opaque', source: 'seat.label' },
+		{ name: 'label', kind: 'opaque', source: 'seat.label', rowItem: true },
 	]);
 });
 
@@ -117,7 +117,7 @@ test('the widget local still resolves inside the part that declares it', async (
 
 	expect(
 		(chair?.stateCellIndexes ?? []).map((index) => chair?.state.cells[index]?.graphNodeId),
-	).toContain('shared:src/parts.tsrx#pickWidget/state:s');
+	).toContain('shared:src/parts.tsui#pickWidget/state:s');
 });
 
 // The compile stays fully accepted: this is a resolution fix, not a new refusal.

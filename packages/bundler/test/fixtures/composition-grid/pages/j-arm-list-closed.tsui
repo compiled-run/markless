@@ -1,0 +1,5 @@
+import ArmListPage from '../../../../../vitest-browser/browser/composition-grid/j-arm-list-closed-page.tsui';
+
+export default function Page() @{
+	<ArmListPage />
+}

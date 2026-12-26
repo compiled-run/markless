@@ -2,12 +2,12 @@ import { cleanup, render, renderSSR } from '@markless/vitest-browser';
 import axe from 'axe-core';
 import { page, userEvent } from 'vite-plus/test/browser';
 import { afterEach, expect, test } from 'vitest';
-import Basic from './scenarios/basic.tsrx';
-import Bounds from './scenarios/bounds.tsrx';
-import Controlled from './scenarios/controlled.tsrx';
-import Curve from './scenarios/curve.tsrx';
-import Disabled from './scenarios/disabled.tsrx';
-import Form from './scenarios/form.tsrx';
+import Basic from './scenarios/basic.tsui';
+import Bounds from './scenarios/bounds.tsui';
+import Controlled from './scenarios/controlled.tsui';
+import Curve from './scenarios/curve.tsui';
+import Disabled from './scenarios/disabled.tsui';
+import Form from './scenarios/form.tsui';
 
 // A refusal is only proved by time passing: a gesture crosses the driver, the
 // dispatch and the family's demand load before anything it moved can be read.

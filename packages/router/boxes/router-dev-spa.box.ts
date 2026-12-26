@@ -1,4 +1,6 @@
 import { box } from '@async/witness';
+import { expectNoFailedRequests } from './failed-requests.ts';
+import { unwatched } from '../../../scripts/test-utils/unwatched-box.ts';
 
 const FIXTURE = 'fixtures/router';
 const DOCS_LINK = 'a[data-markless-router-link]';
@@ -12,12 +14,12 @@ export default box(
 	},
 	async ({ pipeline, browser, environment, expect, receipt }) => {
 		await pipeline.dev({
-			config: (config) => ({
-				...config,
-				root: `${config.root}/${FIXTURE}`,
-				configFile: `${config.root}/${FIXTURE}/vite.config.ts`,
-				server: { ...config.server, watch: null },
-			}),
+			config: (config) =>
+				unwatched({
+					...config,
+					root: `${config.root}/${FIXTURE}`,
+					configFile: `${config.root}/${FIXTURE}/vite.config.ts`,
+				}),
 		});
 		const indexHtml = await environment.client.request('/');
 		if (
@@ -33,7 +35,7 @@ export default box(
 
 		await expect.page.text(page, 'h1', 'Markless Router', WAIT);
 		const startupRouteModuleRequests = (await page.networkRequests()).filter((request) =>
-			request.url.includes('/pages/index.tsrx?import'),
+			request.url.includes('/pages/index.tsui?import'),
 		);
 		if (startupRouteModuleRequests.length > 0) {
 			throw new Error(
@@ -62,7 +64,8 @@ export default box(
 					.join('\n')}`,
 			);
 		}
-		await expect.page.outcome(page, { consoleErrors: 0, failedRequests: 0 }, WAIT);
+		await expect.page.outcome(page, { consoleErrors: 0 }, WAIT);
+		await expectNoFailedRequests(page);
 		await receipt.capture('router dev browser Link SPA-navigated to lazy-resumed docs route');
 	},
 );

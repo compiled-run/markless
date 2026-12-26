@@ -31,7 +31,7 @@ import { SYMBOL_MODULE_UNRESOLVED_GRAPH_REFERENCE_CODE } from '../src/passes/sym
  */
 
 async function compile(source: string) {
-	return compileTsrxModule({ filename: 'src/Modal.tsrx', source, symbols: [] });
+	return compileTsrxModule({ filename: 'src/Modal.tsui', source, symbols: [] });
 }
 
 function eventSymbolSources(result: Awaited<ReturnType<typeof compile>>) {
@@ -89,8 +89,8 @@ export const modalState = shared(() => {
 }, { scope: 'subtree' });
 `;
 
-const GRAPH_NODE = 'shared:src/Modal.tsrx#modalState/state:modal';
-const CONTENT_HANDLE = 'shared:src/Modal.tsrx#modalState/element:contentEl';
+const GRAPH_NODE = 'shared:src/Modal.tsui#modalState/state:modal';
+const CONTENT_HANDLE = 'shared:src/Modal.tsui#modalState/element:contentEl';
 
 test('spelling 1: an inline closure calling a method the handler also calls lowers on both sides', async () => {
 	const result = await compile(`${PLAIN_INSTANCE}

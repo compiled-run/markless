@@ -1,0 +1,154 @@
+{
+	"event": "plane-bonk",
+	"range": [
+		25,
+		400
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Light tick on glass: a real fingertip tap on a window, three taps, about 30 ms; the paper nose meeting the pane as the bonk ink flashes (420 ms)",
+			"vary": {
+				"pitch": 0.5,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/725663.mp3@56+100",
+						"freesound/725663.mp3@308+100",
+						"freesound/725663.mp3@562+110"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 300
+						}
+					],
+					"env": {
+						"attack": 0.2,
+						"hold": 10,
+						"decay": 90
+					}
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 20
+			}
+		},
+		{
+			"take": "b",
+			"says": "Hollow pane knock: real soft knocks on a screen, duller and rounder, about 40 ms; a 'bonk' rather than a tick",
+			"vary": {
+				"pitch": 0.5,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/368680.mp3@84+100",
+						"freesound/368682.mp3@16+100",
+						"freesound/368680.mp3@476+100"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 120
+						}
+					],
+					"env": {
+						"attack": 0.2,
+						"hold": 10,
+						"decay": 95
+					}
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 20
+			}
+		},
+		{
+			"take": "c",
+			"says": "Paper nose on glass: a real card slapped down for the crumple of paper, with a real light glass hit under it, about 50 ms",
+			"vary": {
+				"pitch": 0.5,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"casino/card-place-1.ogg@140+150",
+						"casino/card-place-2.ogg@185+150",
+						"casino/card-place-1.ogg@140+150"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 250
+						}
+					],
+					"env": {
+						"attack": 0.3,
+						"hold": 10,
+						"decay": 130
+					}
+				},
+				{
+					"files": [
+						"impact/impactGlass_light_001.ogg",
+						"impact/impactGlass_light_003.ogg",
+						"impact/impactGlass_light_004.ogg"
+					],
+					"trim": [
+						0,
+						120
+					],
+					"pitch": 4,
+					"env": {
+						"attack": 0.3,
+						"decay": 110
+					},
+					"gain": -9
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 20
+			}
+		},
+		{
+			"take": "d",
+			"says": "Window tap with a little rattle: real taps on a glass pane that let the pane buzz briefly, about 60 ms",
+			"vary": {
+				"pitch": 0.5,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/596517.mp3@14+150",
+						"freesound/596517.mp3@276+170",
+						"freesound/596517.mp3@14+150"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 150
+						}
+					],
+					"env": {
+						"attack": 0.2,
+						"hold": 15,
+						"decay": 150
+					}
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 20
+			}
+		}
+	]
+}

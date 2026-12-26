@@ -1,8 +1,14 @@
 // Post-processes the emitted bundle: chunk removal, preload wrapper stripping, symbol tables,
 // facade cleanup, build metadata.
 import { type MarklessBuildMetadataBundle, createBuildMetadata } from './build-metadata.ts';
+import type { BuildFactAsset } from './build-manifests.ts';
 import { DEBUGGING_PLAYBOOK_HINT } from '@markless/compiler';
-import { MARKLESS_BUNDLE_GRAPH, MARKLESS_EXECUTION_DEMAND } from './chunking.ts';
+import {
+	MARKLESS_BUNDLE_GRAPH,
+	MARKLESS_COMPILED_RECORDS,
+	MARKLESS_EXECUTION_DEMAND,
+} from './chunking.ts';
+import { compiledRecordsAsset } from './compiled-records.ts';
 import { createExecutionSizesAsset } from './execution-sizes.ts';
 import { executionDemandAsset } from './execution-demand.ts';
 import { collectRenderedModules, createByteAttributionAsset } from './byte-attribution.ts';
@@ -11,6 +17,7 @@ import { prefetchChunkDynamicImports, runChunkTask } from './chunk-workers.ts';
 import { unwrapAsyncImportWrappers } from './async-import-wrappers.ts';
 import { collapseInitFacadeImports } from './init-facade-imports.ts';
 import {
+	type AssetFileNames,
 	type HashCharacters,
 	MARKLESS_IMPORT_MAP_ASSET,
 	importMapScript,
@@ -38,7 +45,9 @@ import { rewriteGeneratedSymbolTableUrls, verifyGeneratedSymbolTableRoutes } fro
 import {
 	type ExecutionAttributionTables,
 	executionLogActivationInjection,
+	normalizeExecutionLogMode,
 } from '../execution-log.ts';
+import { heldScriptsFile } from '../shared-inline-sources.ts';
 import type { ModuleMetadataRegistry } from '../module-metadata-registry.ts';
 import { chunkImportMapEnabled, nativePackingEnabled } from '../packing-option.ts';
 import { appIdentity, rootRelativeId } from '../module-id.ts';
@@ -51,6 +60,7 @@ import {
 	sourceForResumeVirtualImporter,
 	sourceForSettleVirtualImporter,
 	stripBuildPrefix,
+	withoutPlainExportOnlyOwners,
 } from '../virtual-ids.ts';
 
 export type FinalizeBundleOptions = {
@@ -66,12 +76,13 @@ export type FinalizeBundleOptions = {
 	experimentalNativePacking?: boolean;
 	packing?: boolean;
 	dev?: boolean;
+	inlineResumerDebug?: boolean;
 	chunkImportMap?: boolean;
 	documentStylesheets?: boolean;
 	routeModules?: (moduleId: string) => boolean;
 };
 
-export type FinalizeBundleContext = {
+export type FinalizeBundleContext = Parameters<typeof compiledRecordsAsset>[0] & {
 	error(message: string): never;
 	emitFile(
 		file:
@@ -86,16 +97,21 @@ export async function finalizeBundle(
 	input: {
 		readonly options: FinalizeBundleOptions;
 		readonly moduleMetadata: ModuleMetadataRegistry;
+		readonly virtualModules: Parameters<typeof compiledRecordsAsset>[1];
 		readonly root: string | undefined;
 		readonly executionLogEmittedIds: ReadonlyMap<string, string>;
 		readonly executionAttributionTables: (
 			manifests: Iterable<MarklessTransformManifest>,
 		) => ExecutionAttributionTables;
 		readonly hashCharacters?: HashCharacters | undefined;
+		readonly assetFileNames?: AssetFileNames | undefined;
 		readonly packs?: PackOwnership | undefined;
+		readonly emitBuildFact?: ((asset: BuildFactAsset) => void) | undefined;
 	},
 ): Promise<void> {
 	const { options, moduleMetadata } = input;
+	const emitBuildFact =
+		input.emitBuildFact ?? ((asset: BuildFactAsset) => void context.emitFile(asset));
 
 const renderedModules = collectRenderedModules(bundle, input.root);
 if (options.documentStylesheets) await dropStylesheetPreloadDependencies(bundle);
@@ -115,8 +131,9 @@ if (tableRewrite.unresolved.length > 0) {
 }
 // The strip can erase a resolver together with every route it owned.
 // Final symbol claims therefore follow exact emitted module identities.
-const emittedSymbolClaims = moduleMetadata.emittedSymbolClaimMap(
-	emittedBundleModuleIds(manifestBundle),
+const emittedSymbolClaims = withoutPlainExportOnlyOwners(
+	moduleMetadata.emittedSymbolClaimMap(emittedBundleModuleIds(manifestBundle)),
+	manifestBundle,
 );
 const attributionClaims = [...moduleMetadata.symbolClaimManifests()];
 const tableIntegrity = verifyGeneratedSymbolTableRoutes(
@@ -151,12 +168,15 @@ const specifiers = chunkImportMapEnabled(options)
 			packs: input.packs,
 		})
 	: undefined;
-await renameChunksToContentHashes(manifestBundle, { hashCharacters: input.hashCharacters });
+await renameChunksToContentHashes(manifestBundle, {
+	hashCharacters: input.hashCharacters,
+	assetFileNames: input.assetFileNames,
+});
 resortInteractionClosuresFiles(bundle);
 const importMap = specifiers?.importMap();
 if (importMap && Object.keys(importMap.imports).length > 0) {
 	injectImportMap(bundle, importMapScript(importMap));
-	context.emitFile({
+	emitBuildFact({
 		type: 'asset',
 		fileName: MARKLESS_IMPORT_MAP_ASSET,
 		source: JSON.stringify(importMap),
@@ -239,12 +259,28 @@ injectHeadLinks(
 	}),
 );
 
-context.emitFile({
+const pageScripts =
+	options.routeModules && !options.dev
+		? await heldScriptsFile({
+				debug: options.inlineResumerDebug === true,
+				executionLog: normalizeExecutionLogMode(options.executionLog),
+			})
+		: undefined;
+if (pageScripts) context.emitFile({ type: 'asset', ...pageScripts });
+if (options.routeModules && !options.dev)
+	emitBuildFact({
+		type: 'asset',
+		fileName: MARKLESS_COMPILED_RECORDS,
+		source: JSON.stringify(
+			compiledRecordsAsset(context, input.virtualModules, options.routeModules, input.root),
+		),
+	});
+emitBuildFact({
 	type: 'asset',
 	fileName: MARKLESS_BUNDLE_GRAPH,
 	source: JSON.stringify(clientManifest.bundleGraph),
 });
-context.emitFile(
+emitBuildFact(
 	await createExecutionSizesAsset(
 		manifestBundle,
 		clientManifest,
@@ -260,13 +296,19 @@ context.emitFile(
 		},
 	),
 );
-context.emitFile(
-	createByteAttributionAsset(manifestBundle, renderedModules, input.root, stripBuildPrefix),
+emitBuildFact(
+	createByteAttributionAsset(
+		manifestBundle,
+		renderedModules,
+		input.root,
+		stripBuildPrefix,
+		pageScripts && [pageScripts],
+	),
 );
 // The demand map lives in payload-module exports (tree-shaken from built
 // pages by design); ship it as a build asset so witness boxes and tooling
 // can derive allowed execution sets against real builds.
-context.emitFile({
+emitBuildFact({
 	type: 'asset',
 	fileName: MARKLESS_EXECUTION_DEMAND,
 	source: executionDemandAsset(

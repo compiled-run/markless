@@ -1,0 +1,42 @@
+{
+	"event": "shared-fold-shut",
+	"range": [
+		30,
+		120
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "The folding phone's two halves meet as it shuts: the snap of a real phone folding closed (SpliceSound, JamesOC), one short click a little lower than played",
+			"vary": {
+				"pitch": 0.6,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/148900.mp3@4016+110",
+						"freesound/69586.mp3@36+120",
+						"freesound/148900.mp3@4016+110"
+					],
+					"pitch": -1.5,
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 120
+						}
+					],
+					"env": {
+						"attack": 1,
+						"decay": 130
+					}
+				}
+			],
+			"bus": {
+				"tail": -58,
+				"fade": 20
+			}
+		}
+	],
+	"loudness": -3
+}

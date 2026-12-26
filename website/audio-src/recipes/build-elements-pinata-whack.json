@@ -1,0 +1,81 @@
+{
+	"event": "build-elements-pinata-whack",
+	"range": [
+		60,
+		300
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Paper over cardboard: three real punches on paper taped over a cardboard box, recorded as piñata hits, with the papery crackle lifted so it reads on small speakers; a hollow papery thwack as the stick lands",
+			"vary": {
+				"pitch": 0.6,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/625306.mp3@1846+190",
+						"freesound/625306.mp3@874+190",
+						"freesound/625306.mp3@4274+190"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 80
+						},
+						{
+							"type": "peak",
+							"freq": 1500,
+							"gain": 5,
+							"q": 0.8
+						}
+					],
+					"env": {
+						"attack": 0.2,
+						"hold": 25,
+						"decay": 170
+					},
+					"gain": 0
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 20
+			}
+		},
+		{
+			"take": "b",
+			"says": "Bare paper: three real punches on a sheet of paper, recorded as piñata hits; thinner and crisper than a",
+			"vary": {
+				"pitch": 0.6,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/625305.mp3@1962+190",
+						"freesound/625305.mp3@2612+190",
+						"freesound/625305.mp3@7477+190"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 100
+						}
+					],
+					"env": {
+						"attack": 0.2,
+						"hold": 25,
+						"decay": 170
+					},
+					"gain": 0
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 20
+			}
+		}
+	]
+}

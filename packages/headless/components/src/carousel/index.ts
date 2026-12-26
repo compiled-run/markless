@@ -10,7 +10,7 @@ export {
 	CarouselTitle as title,
 	carouselState,
 	carouselState as state,
-} from './carousel.tsrx';
+} from './carousel.tsui';
 export type {
 	CarouselAlign,
 	CarouselBackTriggerProps,

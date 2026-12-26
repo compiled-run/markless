@@ -1,5 +1,5 @@
 import { ASYNC_BOUNDARY_ARM } from './async-boundary-arm.ts';
-import type { SerializedRecord } from './value.ts';
+import type { SerializedRecord } from './value/value.ts';
 import {
 	ASYNC_PROTOCOL_VERSION,
 	PROTOCOL_EVENT_ACTION_KIND,
@@ -7,7 +7,7 @@ import {
 	PROTOCOL_VISIBLE_EVENT_NAME,
 	protocolStateVersion,
 	STORAGE_PROTOCOL_VERSION,
-} from './protocol-constants.ts';
+} from './protocol/constants.ts';
 
 export {
 	ASYNC_BOUNDARY_ARM,
@@ -30,23 +30,23 @@ export {
 	protocolInstanceSegment,
 	protocolProjectionSegment,
 	protocolRowSegment,
-} from './protocol-constants.ts';
-export { PROTOCOL_CONTAINER_HOST_NODE_ID } from './protocol-page-markers.ts';
+} from './protocol/constants.ts';
+export { PROTOCOL_CONTAINER_HOST_NODE_ID } from './protocol/page-markers.ts';
 export {
 	PROTOCOL_STATE_PATCH_SCRIPT_TYPE,
 	PROTOCOL_STREAMED_ARM_SCRIPT_TYPE,
-} from './protocol-stream-scripts.ts';
+} from './protocol/stream-scripts.ts';
 export {
 	protocolBoundSymbolBase,
 	protocolBoundSymbolBaseEnd,
 	protocolBoundSymbolPrefix,
 	protocolBoundSymbolSegment,
-} from './protocol-constants.ts';
+} from './protocol/constants.ts';
 export {
 	PROTOCOL_DECLARATIVE_SHADOW_ROOT_ATTRIBUTE,
 	PROTOCOL_RAW_TEXT_TAGS,
 	PROTOCOL_TEMPLATE_CONTENT_TAG,
-} from './protocol-detached-content.ts';
+} from './protocol/detached-content.ts';
 export {
 	constantSyncPolicyCode,
 	formatEventHostEntries,
@@ -64,7 +64,7 @@ export {
 	syncPolicyNeverActs,
 	type ProtocolConstantSyncPolicyCode,
 	type ProtocolEventHostEntry,
-} from './protocol-event-host.ts';
+} from './protocol/event-host.ts';
 
 export const PROTOCOL_SHARED_SCOPES = ['app', 'container', 'subtree'] as const;
 export type ProtocolSharedScope = (typeof PROTOCOL_SHARED_SCOPES)[number];
@@ -290,8 +290,11 @@ export type ProtocolStatePayload = {
 		readonly key: string;
 	}>;
 	// Served form only: value records two or more envelopes hold, which decoding copies back into each.
-	readonly sharedRecords?: ReadonlyArray<SerializedRecord>;
+	readonly sharedRecords?: ReadonlyArray<SharedRecord>;
 };
+
+/** `once`: the shared records that are one object within each copy of this one, however often it reaches them. */
+export type SharedRecord = SerializedRecord & { readonly once?: ReadonlyArray<number> };
 
 // D3 arm-relative coordinates: records inside an async boundary arm index
 // from the boundary's start anchor (locator index 0 names the first element
@@ -416,6 +419,12 @@ export type ProtocolStreamedArmPatch = readonly [
 	arm: ProtocolAsyncBoundaryArm,
 	records: ProtocolArmRecordSet,
 ];
+
+// The state a streamed arm adds to the shell's: its values, and the shared families its render first used.
+export type ProtocolStreamedStatePatch = Pick<
+	ProtocolStatePayload,
+	'cells' | 'computed' | 'sharedDefinitions' | 'sharedSeeds'
+>;
 
 /**
  * Where one row-template slot's value comes from: the repeated item, a graph
@@ -655,11 +664,16 @@ export type ProtocolViewPayload = {
 		readonly itemName: string;
 		/**
 		 * The `index` name of the `@for`. A row handler reading it is handed it
-		 * beside the item, and a component row whose props read it is built again
-		 * when its row moves. Pay-per-use: present only when a row handler or a row
-		 * component's props read it.
+		 * beside the item, and a component row that shows it where no slot of its
+		 * template does is drawn again when it moves. Pay-per-use: present only for
+		 * those two.
 		 */
 		readonly indexName?: string;
+		/**
+		 * A component row of a nested `@for` shows something of the row around it
+		 * where no slot of its template does, so it is drawn again when that changes.
+		 */
+		readonly readsOuterRow?: true;
 		readonly rowElementCount: number;
 		/**
 		 * Element children of the parent that stand before the rows. Rows occupy
@@ -687,6 +701,12 @@ export type ProtocolViewPayload = {
 		 * code. Pay-per-use: a repeat whose rows can change omits the field.
 		 */
 		readonly fixed?: true;
+		/**
+		 * The collection never changes, so row code only patches a value the page
+		 * writes: resume leaves it unloaded until such a write. Omitted for every
+		 * other list, and for rows whose `@if` arms hold something to wire.
+		 */
+		readonly lazy?: true;
 		/**
 		 * The `@empty` arm's markup, for the mint that raises it when the collection
 		 * empties after resume and takes it back out when a row returns. `html` keeps
@@ -813,9 +833,14 @@ export type ProtocolViewPayload = {
 		 * whose child is declared in the same module; anything else is refused, so
 		 * the served behaviour stands and the record is byte-identical.
 		 *
-		 * `rowChunkId` replaces `componentEdgeId` for a row whose markup an @if or
-		 * @switch over the row item picks: the client renders that owner chunk
-		 * whole, the way the server did, instead of one edge.
+		 * `rowChunkId` replaces `componentEdgeId` for a row neither its markup nor
+		 * one component can finish: the client renders that owner chunk whole, the
+		 * way the server did, instead of one edge. Lists nested in the row are left
+		 * out of the chunk named here, since their own records build their rows.
+		 * When the page can change something the row shows, `rowTemplate` rides
+		 * along to patch it in place: its html holds one empty `<template>` for each
+		 * element or block a component renders at that spot, so counting elements in
+		 * it reaches the same place it does in a live row. Nothing is built from it.
 		 */
 		readonly rowComponent?: {
 			readonly componentEdgeId?: string;

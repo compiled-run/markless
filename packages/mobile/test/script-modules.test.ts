@@ -36,7 +36,7 @@ const readModule = (specifier: string) => {
 };
 const build = (body: string, imports: string) =>
 	compileNativeComponent({
-		filename: 'app/App.tsrx',
+		filename: 'app/App.tsui',
 		source: `import { state } from '@markless/core';
 ${imports}
 export default function App() @{
@@ -99,7 +99,7 @@ describe('modules a JavaScript handler imports', () => {
 
 	it('runs the app helper a submit handler calls, through a callback of a child form, as the browser runs it', async () => {
 		const { payload, diagnostics } = await compileNativeComponent({
-			filename: 'app/App.tsrx',
+			filename: 'app/App.tsui',
 			source: `import { state } from '@markless/core';
 import { addEntry } from './entries.ts';
 function EntryForm({ onSave }: { readonly onSave: (site: string) => void }) @{
@@ -152,7 +152,7 @@ export default function App() @{
 
 	it("reads the submitted form through an app helper that builds FormData from it, as the browser does", async () => {
 		const { payload, diagnostics } = await compileNativeComponent({
-			filename: 'app/App.tsrx',
+			filename: 'app/App.tsui',
 			source: `import { state } from '@markless/core';
 import { siteFrom } from './drafts.ts';
 export default function App() @{
@@ -185,7 +185,7 @@ export default function App() @{
 	it('builds FormData in a page that is not the first to run its script in a shared engine, as each browser page does', async () => {
 		const first = await build("text = String(JSON.parse(text === 'none' ? '1' : '2'));", '');
 		const second = await compileNativeComponent({
-			filename: 'app/App.tsrx',
+			filename: 'app/App.tsui',
 			source: `import { state } from '@markless/core';
 import { siteFrom } from './drafts.ts';
 export default function App() @{

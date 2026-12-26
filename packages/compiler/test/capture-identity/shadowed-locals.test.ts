@@ -14,12 +14,12 @@ export default function Panel() @{
 `;
 
 test('a handler local does not blame the component computed the markup reads', async () => {
-	const compiled = await compileOne('src/panel.tsrx', SHADOWED_COMPUTED);
+	const compiled = await compileOne('src/panel.tsui', SHADOWED_COMPUTED);
 	expect(said(compiled)).toBe('');
 });
 
 test('the markup update still routes to the computed', async () => {
-	const compiled = await compileOne('src/panel.tsrx', SHADOWED_COMPUTED);
+	const compiled = await compileOne('src/panel.tsui', SHADOWED_COMPUTED);
 	const domUpdate = compiled.symbolResolver.symbols.find((item) => item.kind === 'dom-update');
 	expect(domUpdate).toMatchObject({ source: 'loud', graphNodeId: 'computed:loud' });
 });
@@ -36,7 +36,7 @@ export default function Ticker() @{
 `;
 
 test('the same shadowing under different names, element, event, and local kind', async () => {
-	const compiled = await compileOne('src/ticker.tsrx', SHADOWED_ALTERNATE);
+	const compiled = await compileOne('src/ticker.tsui', SHADOWED_ALTERNATE);
 	expect(said(compiled)).toBe('');
 	const domUpdate = compiled.symbolResolver.symbols.find((item) => item.kind === 'dom-update');
 	expect(domUpdate).toMatchObject({ graphNodeId: 'computed:trimmed' });
@@ -52,7 +52,7 @@ export default function Badge({ label }) @{
 `;
 
 test('a handler local named like a prop leaves the prop read alone', async () => {
-	const compiled = await compileOne('src/badge.tsrx', SHADOWED_PROP);
+	const compiled = await compileOne('src/badge.tsui', SHADOWED_PROP);
 	expect(said(compiled)).toBe('');
 });
 
@@ -69,7 +69,7 @@ export default function Feed() @{
 `;
 
 test('a local declared inside a callback nested in the handler stays that callback own', async () => {
-	const compiled = await compileOne('src/feed.tsrx', NESTED_CALLBACK);
+	const compiled = await compileOne('src/feed.tsui', NESTED_CALLBACK);
 	expect(said(compiled)).toBe('');
 	const domUpdate = compiled.symbolResolver.symbols.find((item) => item.kind === 'dom-update');
 	expect(domUpdate).toMatchObject({ graphNodeId: 'computed:first' });
@@ -86,7 +86,7 @@ export default function Panel() @{
 `;
 
 test('a handler reading a reassignable component-scope function is still refused', async () => {
-	const compiled = await compileOne('src/panel.tsrx', HANDLER_CAPTURES_COMPONENT_LOCAL);
+	const compiled = await compileOne('src/panel.tsui', HANDLER_CAPTURES_COMPONENT_LOCAL);
 	const refusals = errors(compiled);
 	expect(refusals.map((item) => item.code)).toEqual(['MARKLESS_EVENT_HANDLER_EMIT_UNSUPPORTED']);
 	expect(refusals[0]!.message).toContain('"decorate"');
@@ -107,7 +107,7 @@ export default function Panel() @{
 `;
 
 test('a derive behind a markup read that captures a component-scope local is still refused', async () => {
-	const compiled = await compileOne('src/panel.tsrx', DERIVE_CAPTURES_COMPONENT_LOCAL);
+	const compiled = await compileOne('src/panel.tsui', DERIVE_CAPTURES_COMPONENT_LOCAL);
 	const refusals = errors(compiled);
 	expect(refusals.map((item) => item.code)).toEqual(['MARKLESS_CAPTURE_UNSUPPORTED_VALUE']);
 	expect(refusals[0]!.message).toContain('"decorate"');
@@ -129,14 +129,14 @@ export default function Panel() @{
 `;
 
 test('one handler shadowing the name leaves exactly one refusal for the handler that captures it', async () => {
-	const compiled = await compileOne('src/panel.tsrx', SHADOW_AND_CAPTURE);
+	const compiled = await compileOne('src/panel.tsui', SHADOW_AND_CAPTURE);
 	const refusals = errors(compiled);
 	expect(refusals.length).toBe(1);
 	expect(refusals[0]!.message).toContain('"decorate"');
 });
 
 test('a handler shadowing a const body function runs its own, the other runs the body one', async () => {
-	const compiled = await compileOne('src/panel.tsrx', SHADOW_AND_CAPTURE.replace('let decorate', 'const decorate'));
+	const compiled = await compileOne('src/panel.tsui', SHADOW_AND_CAPTURE.replace('let decorate', 'const decorate'));
 	expect(errors(compiled)).toEqual([]);
 	const [shadow, capture] = compiled.symbolModules.modules.filter((item) => item.kind === 'event-handler');
 	expect(shadow!.source).not.toContain("'!'");

@@ -4,7 +4,7 @@ import {
 	parseJavaScriptModule,
 	type ImportedOrFreeNameCall,
 	type JavaScriptAstNode,
-} from '@markless/compiler';
+} from '@markless/compiler/module-code';
 import { calleeOffsets, parseChunkCode, spansAnyOffset } from './chunk-ast.ts';
 import { PACK_LOADER_PREFIX } from './pack-loader-names.ts';
 
@@ -469,8 +469,11 @@ function preloadStillCalled(
 // The import is a top-level statement, first or after one ending in `;`, so removing it joins nothing.
 function importIsWholeStatement(code: string, helper: ImportedVitePreloadHelper): boolean {
 	if (
-		!parseChunkCode('chunk.js', code).module.staticImports.some(
-			(entry) => entry.start === helper.importStart && entry.end === helper.importEnd,
+		!parseChunkCode('chunk.js', code).program.body.some(
+			(node) =>
+				node.type === 'ImportDeclaration' &&
+				node.start === helper.importStart &&
+				node.end === helper.importEnd,
 		)
 	)
 		return false;

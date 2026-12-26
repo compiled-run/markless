@@ -1,7 +1,6 @@
 import { rm, writeFile } from 'node:fs/promises';
 import { join } from 'pathe';
 import { afterEach, expect, test, vi } from 'vitest';
-import { transformRequestFileSource } from '../src/request-files.ts';
 
 // The fake cache reads the whole body before it answers, stores only what may be stored, and shares one run between
 // requests that miss together, as Nitro's does.
@@ -31,11 +30,13 @@ function fakeCache(handler: (event: Event) => Promise<Response>) {
 async function cachedRoute(source: string): Promise<Handler> {
 	vi.doMock('nitro', () => ({ defineHandler: (handler: unknown) => handler }));
 	vi.doMock('nitro/cache', () => ({ defineCachedHandler: fakeCache }));
-	const wrapper = transformRequestFileSource('api/feed.get.ts', source)!.code;
+	vi.resetModules();
 	const file = join(import.meta.dirname, `.cached-stream-${process.pid}-${++runs}.ts`);
-	await writeFile(file, wrapper);
+	await writeFile(file, source);
 	try {
-		return ((await import(/* @vite-ignore */ file)) as { default: Handler }).default;
+		const route = await import(/* @vite-ignore */ file);
+		const { cachedEndpointHandler } = await import('../src/vite/runtime/cached-request-handler.ts');
+		return cachedEndpointHandler(route.default, route.cache) as unknown as Handler;
 	} finally {
 		await rm(file, { force: true });
 	}

@@ -10,6 +10,8 @@ export type ResumeArmRegistration = {
 	readonly settled: Promise<boolean>;
 	readonly holds: (node: unknown) => boolean;
 };
+// Arms and rows whose content shows before their records do.
+export type ArmRegisteringRoot = { readonly __marklessArmRegistering?: ReadonlySet<ResumeArmRegistration> };
 // `element<T[]>()` answers every live element it is bound to, in document
 // order; every other handle answers the one element or undefined.
 export type ResumeElementHandleValue =
@@ -61,6 +63,8 @@ export type ResumeDomElement = ResumeDomNode & {
 	// The arm each flipping branch shows, for rows written straight into an arm.
 	__marklessBranchArms?: Map<string, ResumeBranchArmEntry>;
 	__marklessShownAsyncArm?: (boundaryId: string) => ShownAsyncArm | undefined;
+	/** Set in debug builds: whether a @try has settled once. */
+	__marklessDebugSettledContent?: (boundaryId: string) => boolean;
 	// Set on a keyed row's root when its repeat wires the row: the items that row names, read at dispatch.
 	__marklessRowLocals?: () => Record<string, unknown>;
 	__marklessRepeatRows?: Map<string, () => ReadonlyArray<ResumeRowRoot>>;
@@ -185,6 +189,14 @@ export type ResumeRepeatRowHook = (
 export type RowBehaviorsLoader = {
 	readonly __marklessRowBehaviors?: () => Promise<typeof import('./fns/row-behaviors.ts')>;
 };
+
+/** A state read of a row's slot. */
+export type SlotRead = { readonly graphNodeId: string; readonly path?: ReadonlyArray<string> };
+/** The state a list's rows were painted from. */
+export type PaintSnapshot = {
+	readonly moved: (read: SlotRead) => boolean;
+	readonly collections?: Map<string, ReadonlyArray<unknown>>;
+};
 export type ResumeNestedRepeatsHost = {
 	readonly __marklessNestedRepeats?: (
 		...input: Parameters<typeof import('./fns/nested-repeats.ts').wireNestedRepeats>
@@ -241,8 +253,10 @@ export type ResumeBranchUpdate = {
 	// Present only from an escalation symbol: the re-rendered arm's own records.
 	readonly armRecords?: ResumeArmRecordSet;
 	readonly computed?: ProtocolStatePayload['computed'];
+	// What makes a widget of those components follow the props that seeded it.
+	readonly sharedSeeds?: ProtocolStatePayload['sharedSeeds'];
 	// State cells of components the escalated render created.
-	readonly cells?: ReadonlyArray<{ readonly graphNodeId: string; readonly value: unknown }>;
+	readonly cells?: ReadonlyArray<{ readonly graphNodeId: string; readonly value: unknown; readonly derived?: true }>;
 };
 // Async-arm records use indexes relative to the boundary's start anchor.
 export type ResumeArmLocator = {
@@ -373,6 +387,8 @@ export type ResumeSymbolContext = {
 	readonly armRecordsOnly?: true;
 	readonly branchId?: string;
 	readonly composedBranchId?: string;
+	/** Where the component whose @if or @try this symbol renders stands in its own file. */
+	readonly ownerFilePath?: string;
 	readonly behaviorInputs?: ReadonlyArray<unknown>;
 	readonly domUpdate?: ProtocolViewPayload['domUpdates'][number];
 	readonly value?: unknown;

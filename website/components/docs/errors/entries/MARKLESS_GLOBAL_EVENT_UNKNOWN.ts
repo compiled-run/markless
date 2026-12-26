@@ -144,7 +144,16 @@ export const entry: ErrorEntry = {
 			},
 			{
 				id: 's14',
-				text: ' prop on that element.',
+				text: " prop on that element. An event of the app's own is not one the browser sends to the document: to let one component react to something another did, write it to a ",
+			},
+			{
+				id: 's15',
+				text: 'shared()',
+				code: true,
+			},
+			{
+				id: 's16',
+				text: ' state both read.',
 			},
 		],
 		example: [

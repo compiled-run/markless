@@ -1,0 +1,5 @@
+import FlightPage from './flight-page.tsui';
+
+export default function FlightOpenPage() @{
+	<FlightPage start={1} />
+}

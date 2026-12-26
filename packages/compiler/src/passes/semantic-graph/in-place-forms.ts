@@ -18,6 +18,7 @@ type FormFacts = {
 	readonly edgeHosts: ReadonlyMap<string, string>;
 	readonly semantic: () => ModuleSemantics;
 	readonly formMethodHosts: ReadonlyArray<string>;
+	readonly resetLeavesValueHosts: ReadonlySet<string>;
 };
 
 /**
@@ -67,7 +68,10 @@ export function collectInPlaceForms(
 		}
 		// A field whose value or checked state is bound shows state, which a reset would leave out of step.
 		const bound = graph.templateReads.some(
-			(read) => read.target.kind === 'property' && inside(read.hostNodeId, form.hostNodeId),
+			(read) =>
+				read.target.kind === 'property' &&
+				!(read.target.name === 'value' && facts.resetLeavesValueHosts.has(read.hostNodeId)) &&
+				inside(read.hostNodeId, form.hostNodeId),
 		);
 		graph.events.push({
 			id: `event:${nextEventId()}`,

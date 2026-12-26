@@ -42,7 +42,7 @@ const readModule = (specifier: string) => {
 };
 const build = (body: string, imports: string) =>
 	compileNativeComponent({
-		filename: 'app/App.tsrx',
+		filename: 'app/App.tsui',
 		source: `import { state } from '@markless/core';
 ${imports}
 export default function App() @{

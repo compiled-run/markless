@@ -81,10 +81,10 @@ function freePort() {
 async function buildVariant(links, log) {
 	const root = await mkdtemp(join(tmpdir(), `markless-route-table-${links}-`));
 	await mkdir(join(root, 'pages'), { recursive: true });
-	await writeFile(join(root, 'document.tsrx'), DOCUMENT);
-	await writeFile(join(root, 'pages/index.tsrx'), indexPage(links));
+	await writeFile(join(root, 'document.tsui'), DOCUMENT);
+	await writeFile(join(root, 'pages/index.tsui'), indexPage(links));
 	for (let i = 0; i < ROUTE_TABLE_LINKS.many; i++)
-		await writeFile(join(root, `pages/p${i}.tsrx`), linkedPage(i));
+		await writeFile(join(root, `pages/p${i}.tsui`), linkedPage(i));
 	await writeFile(join(root, 'vite.config.ts'), VITE_CONFIG);
 	await writeFile(join(root, 'package.json'), '{ "private": true, "type": "module" }\n');
 	await mkdir(join(root, 'node_modules/@markless'), { recursive: true });

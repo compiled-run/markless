@@ -6,7 +6,7 @@ import {
 import { cleanup, renderSSRPhased } from '../src/index.ts';
 import PlainVsBehavior, {
 	payloadRuntimeDemandMap as plainVsBehaviorRuntimeDemandMap,
-} from './fixtures/progressive-plain-vs-behavior.tsrx';
+} from './fixtures/progressive-plain-vs-behavior.tsui';
 import {
 	actionForElement,
 	executedModules,
@@ -27,6 +27,11 @@ test('progressive execution: clicking a plain button never executes behavior mod
 	const plain = requireElement<HTMLButtonElement>(container, 'button[data-plain-action]');
 	const view = readViewPayload(container);
 	const action = actionForElement(container, plain, 'click');
+	// The behavior starts on its own once the page is idle; what the click runs is counted from after that.
+	await expect
+		.poll(() => container.querySelector('[data-isolated-behavior]')?.getAttribute('data-isolated-ready'))
+		.toBe('yes');
+	resetExecutedModules();
 
 	plain.click();
 	await expect

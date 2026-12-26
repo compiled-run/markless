@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Builds the shell for one component, installs it on the given simulator and runs one Maestro flow.
-# usage: run.sh <udid> <flow.yaml> <component.tsrx|payload.json> [style.json fonts-dir]
+# usage: run.sh <udid> <flow.yaml> <component.tsui|payload.json> [style.json fonts-dir]
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 udid="$1"; flow="$2"; shift 2

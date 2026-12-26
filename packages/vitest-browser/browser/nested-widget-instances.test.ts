@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import Page from './fixtures/nst-page.tsrx';
+import Page from './fixtures/nst-page.tsui';
 
 // A widget root is ALWAYS an instance boundary. Three roots of one family are
 // nested root-in-projection; each level's parts must resolve to the INNERMOST

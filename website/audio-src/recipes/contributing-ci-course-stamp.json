@@ -1,0 +1,48 @@
+{
+	"event": "contributing-ci-course-stamp",
+	"range": [
+		150,
+		300
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "The red FAILED stamp lands: a real rubber stamp on paper, the same recordings as the site's refusal stamps",
+			"vary": {
+				"pitch": 0.5,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/844058.mp3@92+230",
+						"freesound/470710.mp3@498+230",
+						"freesound/844058.mp3@92+230"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 60
+						},
+						{
+							"type": "peak",
+							"freq": 1500,
+							"gain": 3,
+							"q": 0.8
+						}
+					],
+					"env": {
+						"attack": 0.3,
+						"hold": 20,
+						"decay": 200
+					},
+					"gain": 0
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 20
+			}
+		}
+	]
+}

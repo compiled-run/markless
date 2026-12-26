@@ -1,4 +1,6 @@
-import { asNodes, getIdentifierName, type AnyNode } from '../../ast/nodes.ts';
+import { walk, type Identifier, type Node, type ObjectExpression } from '@markless/yuku/yuku';
+import { is } from '@markless/yuku/yuku/utils';
+import { getIdentifierName, staticKey } from '../../ast/nodes.ts';
 
 // A body const a handler reads is rebuilt from its definition for every run, so any change made to it is lost.
 // Fail closed: a method is a read only when the receiver's kind is known and the method is on that kind's read list.
@@ -135,12 +137,12 @@ export type RebuiltLocalWrite = { readonly source: string; readonly call: boolea
 
 /** How `reference` (a read of a rebuilt body const defined by `init`) changes it, or null for a read. */
 export function rebuiltLocalWrite(
-	reference: AnyNode,
-	ancestors: ReadonlyArray<AnyNode>,
-	init: AnyNode,
+	reference: Identifier,
+	ancestors: ReadonlyArray<Node>,
+	init: Node,
 	source: string,
 ): RebuiltLocalWrite | null {
-	let node = reference;
+	let node: Node = reference;
 	let depth = ancestors.length - 1;
 	const path: Array<string | null> = [];
 	for (; depth >= 0; depth--) {
@@ -150,15 +152,12 @@ export function rebuiltLocalWrite(
 			continue;
 		}
 		if (parent.type !== 'MemberExpression' || parent.object !== node) break;
-		path.push(parent.computed === true ? null : getIdentifierName(parent.property as AnyNode));
+		path.push(parent.computed ? null : getIdentifierName(parent.property));
 		node = parent;
 	}
-	const parent = depth >= 0 ? ancestors[depth] : undefined;
-	const written = (call = false) => ({
-		source: source.slice(parent?.start ?? node.start, parent?.end ?? node.end),
-		call,
-	});
+	const parent = ancestors[depth];
 	if (!parent) return null;
+	const written = (call = false) => ({ source: source.slice(parent.start, parent.end), call });
 	if (path.length > 0) {
 		if (
 			(parent.type === 'AssignmentExpression' && parent.left === node) ||
@@ -169,21 +168,18 @@ export function rebuiltLocalWrite(
 		if (parent.type === 'CallExpression' && parent.callee === node) {
 			const method = path[path.length - 1];
 			const receiverPath = path.slice(0, -1);
-			if (callsArrowMember(init, receiverPath, method ?? null, getIdentifierName(reference)))
-				return null;
-			const receiver = kindAtPath(valueKind(init), init, receiverPath);
+			if (callsArrowMember(init, receiverPath, method ?? null, reference.name)) return null;
+			const receiver = kindAtPath(init, receiverPath);
 			if (method && isRead(receiver, method)) return null;
 			// A known kind's method off its read list changes it; an unknown one only might.
 			return written(receiver === 'unknown' || receiver === 'object' || !method);
 		}
 		return null;
 	}
-	const callee = parent.callee as AnyNode | undefined;
 	if (
 		parent.type === 'CallExpression' &&
-		callee &&
-		asNodes(parent.arguments)[0] === node &&
-		MUTATING_STATICS.has(source.slice(callee.start, callee.end))
+		parent.arguments[0] === node &&
+		MUTATING_STATICS.has(source.slice(parent.callee.start, parent.callee.end))
 	)
 		return written();
 	return null;
@@ -192,23 +188,25 @@ export function rebuiltLocalWrite(
 // `actions[op]()` over `{ inc: () => ..., dec: () => ... }`: an arrow has no `this`,
 // so calling one changes the object only if its body names the object.
 function callsArrowMember(
-	init: AnyNode,
+	init: Node,
 	receiverPath: ReadonlyArray<string | null>,
 	method: string | null,
-	localName: string | null,
+	localName: string,
 ): boolean {
-	if (receiverPath.some((key) => key === null)) return false;
-	let receiver = unwrap(init);
-	for (const key of receiverPath) receiver = receiver && propertyValue(receiver, key!);
+	let receiver: Node | undefined = unwrapped(init);
+	for (const key of receiverPath) {
+		if (key === null || receiver?.type !== 'ObjectExpression') return false;
+		receiver = propertyValue(receiver, key);
+	}
 	if (receiver?.type !== 'ObjectExpression') return false;
-	const properties = asNodes(receiver.properties);
+	const properties = receiver.properties.filter((property) => property.type === 'Property');
 	const called =
 		method === null
-			? properties.map((property) => property.value as AnyNode | undefined)
+			? properties.map((property) => property.value)
 			: [propertyValue(receiver, method)];
 	return (
 		called.length > 0 &&
-		properties.every((property) => property.type === 'Property') &&
+		properties.length === receiver.properties.length &&
 		called.every(
 			(value) =>
 				value?.type === 'ArrowFunctionExpression' && !namesIdentifier(value, localName),
@@ -216,38 +214,30 @@ function callsArrowMember(
 	);
 }
 
-function propertyValue(object: AnyNode, key: string): AnyNode | undefined {
-	if (object.type !== 'ObjectExpression') return undefined;
-	return unwrap(
-		asNodes(object.properties).find(
-			(property) =>
-				property.type === 'Property' &&
-				property.computed !== true &&
-				(getIdentifierName(property.key as AnyNode) ?? (property.key as AnyNode).value) ===
-					key,
-		)?.value as AnyNode | undefined,
-	);
+function propertyValue(object: ObjectExpression, key: string): Node | undefined {
+	for (const property of object.properties)
+		if (
+			property.type === 'Property' &&
+			!property.computed &&
+			staticKey(property.key, false) === key
+		)
+			return unwrapped(property.value);
+	return undefined;
 }
 
-function namesIdentifier(node: AnyNode, name: string | null): boolean {
-	if (name === null) return true;
-	if (node.type === 'Identifier' && node.name === name) return true;
-	for (const value of Object.values(node))
-		for (const child of Array.isArray(value) ? value : [value])
-			if (child && typeof child === 'object' && typeof (child as AnyNode).type === 'string')
-				if (namesIdentifier(child as AnyNode, name)) return true;
-	return false;
+function namesIdentifier(node: Node, name: string): boolean {
+	let names = false;
+	walk(node, {
+		Identifier(identifier, path) {
+			if (identifier.name !== name) return;
+			names = true;
+			path.stop();
+		},
+	});
+	return names;
 }
 
-function isTransparent(node: AnyNode): boolean {
-	return (
-		node.type === 'ParenthesizedExpression' ||
-		node.type === 'ChainExpression' ||
-		node.type === 'TSNonNullExpression' ||
-		node.type === 'TSAsExpression' ||
-		node.type === 'TSSatisfiesExpression'
-	);
-}
+const isTransparent = (node: Node) => is.Wrapper(node) || node.type === 'ChainExpression';
 
 function isRead(kind: ValueKind, method: string): boolean {
 	if (kind === 'primitive' || kind === 'regexp') return true;
@@ -258,48 +248,38 @@ function isRead(kind: ValueKind, method: string): boolean {
 }
 
 // The kind of the value at `path` inside a literal, as far as the literal shows it.
-function kindAtPath(kind: ValueKind, init: AnyNode, path: ReadonlyArray<string | null>): ValueKind {
-	let current: AnyNode | undefined = unwrap(init);
-	let currentKind = kind;
+function kindAtPath(init: Node, path: ReadonlyArray<string | null>): ValueKind {
+	let current: Node | undefined = unwrapped(init);
 	for (const key of path) {
-		if (currentKind === 'primitive') return 'primitive';
-		if (!current || key === null) return 'unknown';
-		if (current.type === 'ObjectExpression') {
-			current = unwrap(
-				asNodes(current.properties).find(
-					(property) =>
-						property.type === 'Property' &&
-						property.computed !== true &&
-						(getIdentifierName(property.key as AnyNode) ??
-							(property.key as AnyNode).value) === key,
-				)?.value as AnyNode | undefined,
-			);
-		} else if (current.type === 'ArrayExpression' && /^\d+$/.test(key)) {
-			current = unwrap(asNodes(current.elements)[Number(key)]);
-		} else if (currentKind === 'array' && key === 'length') {
-			return 'primitive';
-		} else {
-			return 'unknown';
-		}
-		currentKind = current ? valueKind(current) : 'unknown';
+		const kind = valueKind(current);
+		if (kind === 'primitive') return 'primitive';
+		if (key === null) return 'unknown';
+		if (current?.type === 'ObjectExpression') current = propertyValue(current, key);
+		else if (kind === 'array' && key === 'length') return 'primitive';
+		else return 'unknown';
 	}
-	return currentKind;
+	return valueKind(current);
 }
 
-function valueKind(input: AnyNode): ValueKind {
-	const node = unwrap(input);
-	if (!node) return 'unknown';
-	if (node.type === 'ArrayExpression') return 'array';
-	if (node.type === 'ObjectExpression') return 'object';
-	if (node.type === 'Literal') return node.regex ? 'regexp' : 'primitive';
-	if (node.type === 'TemplateLiteral') return 'primitive';
-	if (node.type === 'NewExpression')
-		return CONSTRUCTED[getIdentifierName(node.callee as AnyNode) ?? ''] ?? 'unknown';
-	return 'unknown';
+function valueKind(node: Node | undefined): ValueKind {
+	switch (node?.type) {
+		case 'ArrayExpression':
+			return 'array';
+		case 'ObjectExpression':
+			return 'object';
+		case 'Literal':
+			return 'regex' in node ? 'regexp' : 'primitive';
+		case 'TemplateLiteral':
+			return 'primitive';
+		case 'NewExpression':
+			return CONSTRUCTED[getIdentifierName(node.callee) ?? ''] ?? 'unknown';
+		default:
+			return 'unknown';
+	}
 }
 
-function unwrap(node: AnyNode | undefined): AnyNode | undefined {
+function unwrapped(node: Node): Node {
 	let current = node;
-	while (current && isTransparent(current)) current = current.expression as AnyNode | undefined;
+	while (is.Wrapper(current) || current.type === 'ChainExpression') current = current.expression;
 	return current;
 }

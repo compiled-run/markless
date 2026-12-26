@@ -1,0 +1,9 @@
+{
+	"name": "@markless/pnpm-12",
+	"private": true,
+	"description": "The pnpm 12 a new app is installed with in the starter install test, kept in its own package so its pnpm never shadows the workspace's own.",
+	"type": "module",
+	"devDependencies": {
+		"pnpm": "12.29.0"
+	}
+}

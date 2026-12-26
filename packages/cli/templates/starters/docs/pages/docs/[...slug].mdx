@@ -1,9 +1,12 @@
-import DocsLayout from '../../components/layouts/DocsLayout.tsrx';
+import Article from '../../components/docs/Article.tsui';
+import Nav from '../../components/docs/Nav.tsui';
 
-<DocsLayout title="Guide" active="getting-started">
+<Nav />
 
-This catch-all MDX route renders its markdown inside a TSRX layout component.
+<Article title="Guide">
 
-Import a `.tsrx` component with a default import, then wrap markdown in it with literal props.
+This catch-all MDX route renders its markdown inside a TSUI component.
 
-</DocsLayout>
+Import a `.tsui` component with a default import, then wrap markdown in it with literal props.
+
+</Article>

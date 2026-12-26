@@ -1,0 +1,40 @@
+{
+	"event": "diagnostics-key-alley-wind",
+	"range": [150, 500],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Winding back: one turn of a real wind-up clock key (tenkism), with a real stopwatch's ticks played backwards over it (DavidJGurney), about 450 ms, as she snaps back to her last outline",
+			"vary": { "pitch": 0.4, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/414260.mp3@1310+240", "freesound/414260.mp3@2180+240", "freesound/414260.mp3@3110+220"],
+					"env": { "points": [[0, 1], [190, 0.8], [240, 0]] },
+					"gain": 0
+				},
+				{
+					"files": ["freesound/275802.mp3@0+560", "freesound/275802.mp3@1000+560", "freesound/275802.mp3@2000+560"],
+					"at": 40,
+					"reverse": true,
+					"pitch": 5,
+					"env": { "points": [[0, 0.6], [300, 1], [420, 0]] },
+					"gain": -3
+				}
+			],
+			"bus": { "tail": -46, "fade": 20 }
+		},
+		{
+			"take": "b",
+			"says": "Nothing left to wind back to: the same real clock key turned once (tenkism), dry, no ticks",
+			"vary": { "pitch": 0.4, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/414260.mp3@1310+240", "freesound/414260.mp3@2180+240", "freesound/414260.mp3@3110+220"],
+					"env": { "points": [[0, 1], [190, 0.8], [240, 0]] },
+					"gain": 0
+				}
+			],
+			"bus": { "tail": -46, "fade": 20 }
+		}
+	]
+}

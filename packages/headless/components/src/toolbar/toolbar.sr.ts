@@ -1,8 +1,8 @@
 import { render } from '@markless/vitest-browser';
 import { afterEach, expect, test } from 'vitest';
 import { virtualDriver } from '../../test-support/virtual-driver.ts';
-import Basic from './scenarios/basic.tsrx';
-import Mixed from './scenarios/mixed.tsrx';
+import Basic from './scenarios/basic.tsui';
+import Mixed from './scenarios/mixed.tsui';
 
 // Rows assert the facts an announcement has to convey - the bar's role and name,
 // and then each control's own role and name - never a reader product's wording.
@@ -59,7 +59,7 @@ async function open(component: Parameters<typeof render>[0]) {
 }
 
 afterEach(async () => {
-	await sr.stop().catch(() => {});
+	await sr.stop();
 });
 
 // An empty phrase is a reader with no word for the fact, not a fact it omitted.

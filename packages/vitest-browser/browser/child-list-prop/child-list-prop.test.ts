@@ -1,8 +1,8 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import CoalescedPage from './coalesced-page.tsrx';
+import CoalescedPage from './coalesced-page.tsui';
 import { answerGroceries, groceriesAsked } from './groceries.ts';
-import PlainPage from './plain-page.tsrx';
+import PlainPage from './plain-page.tsui';
 
 // A keyed @for in a child component follows the array its parent passes, after an awaited write to the parent's state.
 

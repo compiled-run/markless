@@ -83,7 +83,7 @@ const LANES: readonly MatrixLane[] = [
 		hostStandaloneForbidden: ['node_modules', 'pnpm-lock.yaml'],
 		manager: 'pnpm',
 		name: 'pnpm',
-		standaloneArgs: ['install', '--ignore-workspace'],
+		standaloneArgs: ['install'],
 		userAgent: 'pnpm/10.33.2 npm/? node/v24.15.0',
 	},
 	{
@@ -611,11 +611,10 @@ describe.skipIf(!enabled || !fullEnabled)('full template smoke', () => {
 			expect(Object.keys(manifest.dependencies).sort()).toEqual([
 				'@markless/core',
 				'@markless/router',
-				'nitro',
 				'vite-plus',
 			]);
 			expect(manifest.dependencies[DEPENDENCY]).toBeUndefined();
-			expect(Object.keys(manifest.devDependencies)).toContain('@markless/analyzer');
+			expect(Object.keys(manifest.devDependencies)).toContain('@markless/compiler');
 
 			expect(install.command).toBe('pnpm');
 			expect(install.args).toEqual([...lane.standaloneArgs]);

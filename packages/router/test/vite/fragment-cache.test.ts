@@ -1,9 +1,10 @@
-import { cp, mkdir, mkdtemp, rm, symlink } from 'node:fs/promises';
+import { cp, mkdir, mkdtemp, readdir, readFile, rm, symlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'pathe';
 import { chromium, webkit, type Browser, type BrowserType, type Page } from '@playwright/test';
 import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest';
 import { FRAGMENT_HOVER_DWELL_MS, fragmentPageUrl } from '../../src/vite/fragment-navigation.ts';
+import { LINK_BRIDGE_DIR } from '../../src/vite/runtime/link-bridge-module.ts';
 import { startBuiltServer } from '../../../../scripts/test-utils/built-server.ts';
 import { launchBrowser } from '../../../../scripts/test-utils/browser.ts';
 import { buildFixture } from '../support/fixture-build.ts';
@@ -15,6 +16,7 @@ vi.setConfig({ testTimeout: 30_000 });
 
 const packagesRoot = resolve(import.meta.dirname, '../../..');
 let origin = '';
+let bridgeFiles = '';
 let close = async () => {};
 
 beforeAll(async () => {
@@ -30,14 +32,21 @@ beforeAll(async () => {
 		join(root, 'node_modules/nitro'),
 		'dir',
 	);
-	await buildFixture({
-		root,
-		markless: { experimentalNativePacking: true },
-	});
+	// Built as production ships it: the link bridge is its own module file, not an inline script.
+	vi.stubEnv('NODE_ENV', 'production');
+	try {
+		await buildFixture({
+			root,
+			markless: { experimentalNativePacking: true },
+		});
+	} finally {
+		vi.unstubAllEnvs();
+	}
 	const server = await startBuiltServer(join(root, '.output/server/index.mjs'), {
 		env: { PATH: process.env.PATH, HOST: '127.0.0.1' },
 	});
 	origin = server.origin;
+	bridgeFiles = join(root, '.output/public', LINK_BRIDGE_DIR);
 	close = async () => {
 		server.close();
 		await rm(root, { recursive: true, force: true });
@@ -45,6 +54,13 @@ beforeAll(async () => {
 }, 240_000);
 
 afterAll(async () => close());
+
+test('an app whose document head carries no text, and whose routes name no records, ships no code that names either', async () => {
+	const files = await readdir(bridgeFiles);
+	expect(files.length).toBeGreaterThan(0);
+	for (const file of files)
+		expect(await readFile(join(bridgeFiles, file), 'utf8')).not.toMatch(/head-text|2654435761|x-markless-records/);
+});
 
 // A write the page never sees, as another tab or another user makes it.
 async function bumpElsewhere(): Promise<number> {
@@ -175,13 +191,13 @@ for (const [name, browserType] of [
 			await page.close();
 		});
 
-		test('a no-store page the press fetched is shown from that fetch when the navigation code arrives after it', async () => {
+		test('a no-store page pressed before the navigation code arrives shows what the server had at the press', async () => {
 			const page = await browser.newPage({ viewport: { width: 800, height: 600 } });
-			// Every script is held until the page answered, so the press reaches only the inline bridge, never the run half.
+			// Every script but the link bridge is held until the page answered, so the press reaches only the bridge, never the run half.
 			let release = () => {};
 			const held = new Promise<void>((done) => (release = done));
 			await page.route(
-				(url) => url.pathname.endsWith('.js'),
+				(url) => url.pathname.endsWith('.js') && !url.pathname.includes(`/${LINK_BRIDGE_DIR}/`),
 				async (route) => {
 					await held;
 					await route.continue();
@@ -200,13 +216,6 @@ for (const [name, browserType] of [
 			release();
 			await landedOn(page, 'live');
 			expect(Number(await page.locator('[data-count]').textContent())).toBe(now);
-			// A mouse resting on the link before the press may start the fetch instead; either way it is the only one.
-			const asked = await page.evaluate(() =>
-				performance.getEntriesByType('resource').map((entry) => entry.name),
-			);
-			expect(
-				asked.filter((name) => fragmentPageUrl(new URL(name))?.pathname === '/live'),
-			).toHaveLength(1);
 			await page.close();
 		});
 

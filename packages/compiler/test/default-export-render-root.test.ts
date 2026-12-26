@@ -35,7 +35,7 @@ export default function Board({ children }) @{
 }`;
 
 test('the default export is the render root even when a named export precedes it', async () => {
-	const result = await compile('src/Layout.tsrx', LAYOUT);
+	const result = await compile('src/Layout.tsui', LAYOUT);
 	expect(result.renderData.root).toEqual({
 		componentName: 'Layout',
 		templateId: 'template:Layout',
@@ -49,13 +49,13 @@ test('the default export is the render root even when a named export precedes it
 });
 
 test('alternate shape: two named exports above the default export', async () => {
-	const result = await compile('src/Board.tsrx', ALTERNATE);
+	const result = await compile('src/Board.tsui', ALTERNATE);
 	expect(result.renderData.root).toEqual({ componentName: 'Board', templateId: 'template:Board' });
 });
 
 test('without a default export the first exported component stays the root', async () => {
 	const result = await compile(
-		'src/Parts.tsrx',
+		'src/Parts.tsui',
 		`function Inner() @{ <b>inner</b> }
 export function First() @{ <p><Inner /></p> }
 export function Second() @{ <span>second</span> }`,

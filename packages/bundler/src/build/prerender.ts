@@ -66,8 +66,16 @@ export async function emitPrerenderedPage(input: {
 			'MARKLESS_PRERENDER_CONTAINER_MISSING: expected exact #app build placeholder',
 		);
 	}
-	const withHead = page.head ? html.replace('</head>', `${page.head}</head>`) : html;
-	await writeFile(htmlFile, withHead.replace(placeholder, page.container));
+	await writeFile(htmlFile, pageInHtml(html, placeholder, page));
+}
+
+export function pageInHtml(
+	html: string,
+	placeholder: string,
+	page: { readonly head?: string; readonly container: string },
+): string {
+	const withHead = page.head ? html.replace('</head>', () => `${page.head}</head>`) : html;
+	return withHead.replace(placeholder, () => page.container);
 }
 
 // ---------------------------------------------------------------------------

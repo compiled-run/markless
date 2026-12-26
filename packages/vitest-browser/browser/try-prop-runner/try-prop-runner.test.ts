@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import GrovePage from './tpr-grove.tsrx';
-import ShadowPage from './tpr-shadow.tsrx';
+import GrovePage from './tpr-grove.tsui';
+import ShadowPage from './tpr-shadow.tsui';
 
 afterEach(() => cleanup());
 

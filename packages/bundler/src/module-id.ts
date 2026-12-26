@@ -5,7 +5,7 @@
 import { readdirSync, readFileSync, realpathSync } from 'node:fs';
 import { dirname, isAbsolute, join, normalize, relative, resolve } from 'pathe';
 import { machinePathRoots } from './build/machine-paths.ts';
-import { symbolVirtualModuleId, symbolVirtualModuleSourceFile } from './source-module.ts';
+import { symbolVirtualModuleId, symbolVirtualModuleSourceFile } from './symbol-module-id.ts';
 
 type LinkedPackage = { readonly id: string; readonly real: string };
 

@@ -13,8 +13,8 @@ import {
 	protocolInstancePath,
 	protocolStateVersion,
 	STORAGE_PROTOCOL_VERSION,
-} from '../../../serializer/src/protocol-constants.ts';
-import { STORAGE_RENDER_CONTEXT_READER } from '../../../serializer/src/storage-slot.ts';
+} from '../../../serializer/src/protocol/constants.ts';
+import { STORAGE_RENDER_CONTEXT_READER } from '../../../serializer/src/storage/slot.ts';
 import { PACK_RESIDENT } from '../../../web/src/fns/resident-load.ts';
 import { transformMdxRoute } from '../../src/vite/mdx.ts';
 import { renderSsrData, type SsrRenderData } from '../../../web/src/ssr-data/renderer.ts';
@@ -297,7 +297,7 @@ const layoutArtifact = {
 	},
 };
 
-describe('MDX children passed into a TSRX layout', () => {
+describe('MDX children passed into a TSUI layout', () => {
 	it('renders the children as markup and counts their elements where the layout puts them', async () => {
 		const children: MdxChild[] = [];
 		const html = await renderMdxChild(
@@ -514,9 +514,9 @@ describe('composeMdxState storage records', () => {
 		output: {
 			state: {
 				version: STORAGE_PROTOCOL_VERSION,
-				cells: [{ graphNodeId: `storage:demo.tsrx#${key}`, name: key }],
+				cells: [{ graphNodeId: `storage:demo.tsui#${key}`, name: key }],
 				computed: [],
-				storage: [{ graphNodeId: `storage:demo.tsrx#${key}`, key }],
+				storage: [{ graphNodeId: `storage:demo.tsui#${key}`, key }],
 			},
 		},
 	});
@@ -528,15 +528,15 @@ describe('composeMdxState storage records', () => {
 		const state = composeMdxState([storageChild(0, 'theme')]);
 
 		expect(state?.version).toBe(STORAGE_PROTOCOL_VERSION);
-		expect(state?.storage).toEqual([{ graphNodeId: 'storage:demo.tsrx#theme', key: 'theme' }]);
+		expect(state?.storage).toEqual([{ graphNodeId: 'storage:demo.tsui#theme', key: 'theme' }]);
 	});
 
 	it('concatenates storage across children and leaves graph node ids unprefixed', () => {
 		const state = composeMdxState([storageChild(0, 'theme'), storageChild(1, 'density')]);
 
 		expect(state?.storage).toEqual([
-			{ graphNodeId: 'storage:demo.tsrx#theme', key: 'theme' },
-			{ graphNodeId: 'storage:demo.tsrx#density', key: 'density' },
+			{ graphNodeId: 'storage:demo.tsui#theme', key: 'theme' },
+			{ graphNodeId: 'storage:demo.tsui#density', key: 'density' },
 		]);
 		// The client validator matches every storage record to a state cell by id.
 		expect(state?.storage?.map((record) => record.graphNodeId)).toEqual(
@@ -806,11 +806,11 @@ describe('MDX slot prefixes against the composition instance-path grammar', () =
 	// An island's slot prefix IS its instance path: composition qualifies the
 	// child's cells with it and resume recovers the same segment from the symbol
 	// id, so both halves name one namespace. A prefix the grammar could not read
-	// back left the two halves in different spaces and every composed .tsrx child
+	// back left the two halves in different spaces and every composed .tsui child
 	// on a navigated MDX route went dead on click.
 	it('mints slot prefixes the protocol reads back whole as an instance path', async () => {
 		const code = await transformMdxRoute(
-			"import Counter from '../components/Counter.tsrx';\n\n# Docs\n\n<Counter />\n",
+			"import Counter from '../components/Counter.tsui';\n\n# Docs\n\n<Counter />\n",
 			'/project/pages/docs.mdx',
 		);
 		const prefixes = [...code.matchAll(/symbolPrefix: "([^"]*)"/g)].map((match) => match[1]!);

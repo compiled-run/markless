@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { render, renderSSR } from '../../src/index.ts';
-import ArrowConstRecipe from './arrow-const-recipe.tsrx';
+import ArrowConstRecipe from './arrow-const-recipe.tsui';
 
 // An async recipe and a handler calling semicolon-less module-scope arrow consts build and run.
 

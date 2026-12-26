@@ -7,7 +7,7 @@ export const TITLE = 'Show the time on each chat message';
 export const CHECKS = ['typecheck', 'agent-files', 'test', 'Macroscope'];
 
 /** One inline finding, headed the way Macroscope heads them: a severity chip and the file and line. */
-export const FINDING = { bot: 'Macroscope', severity: 'High', where: 'chat.tsrx:12', text: 'The time shows in UTC, not the reader’s zone.' };
+export const FINDING = { bot: 'Macroscope', severity: 'High', where: 'chat.tsui:12', text: 'The time shows in UTC, not the reader’s zone.' };
 
 /** One plain caption per step, shown under the drawing. */
 export const STEPS = [

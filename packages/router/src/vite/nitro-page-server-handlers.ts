@@ -1,7 +1,9 @@
 import type { Plugin as RolldownPlugin } from 'rolldown';
 import type { Plugin } from 'vite';
+import { readFile } from 'node:fs/promises';
 import { isAbsolute, relative, resolve } from 'pathe';
-import { DEV_APP_CLOSE_ID } from './nitro-dev-close.ts';
+import { DEV_SERVER_MODULES_ID } from './nitro-dev-server-modules.ts';
+import { requestFileId, requestFileModule } from './request-file-exports.ts';
 
 // Nitro's scanned handlers (api/, middleware/) and the app's own Nitro plugins run from the page server's build, so all share one instance of each module.
 
@@ -28,6 +30,7 @@ interface HandlerScanningNitro {
 			readonly routes: Record<string, { readonly data: RoutedHandler }>;
 		};
 		readonly globalMiddleware: readonly RoutedHandler[];
+		readonly webSocketRoutes?: { readonly routes: readonly { readonly data: RoutedHandler }[] };
 	};
 }
 
@@ -91,6 +94,26 @@ export function pageServerHandlerFiles(nitro: HandlerScanningNitro | undefined):
 		.map((handler) => handler.handler);
 }
 
+/** The scanned .ws files this server would route. */
+function webSocketFiles(nitro: HandlerScanningNitro | undefined): string[] {
+	const scanned = new Set(nitro?.scannedHandlers.map((handler) => handler.handler));
+	return (nitro?.routing.webSocketRoutes?.routes ?? [])
+		.map((route) => route.data.handler)
+		.filter((file) => scanned.has(file));
+}
+
+export function webSocketFileMessage(files: readonly string[]): string {
+	return `Markless does not support .ws files yet, so ${files.join(', ')} cannot answer websockets.\nFix: remove the file, or rename it without .ws if it answers ordinary requests.`;
+}
+
+const REQUEST_HANDLER_PREFIX = 'virtual:markless-router/request-handler:';
+
+/** What the page server imports for a scanned handler: an api/ or middleware/ file through the router's handler around it. */
+function handlerModule(state: PageServerHandlersState, file: string): string {
+	const root = state.nitro?.options?.rootDir;
+	return root && requestFileId(root, file) ? `${REQUEST_HANDLER_PREFIX}${file}` : file;
+}
+
 export const PAGE_SERVER_HANDLERS_ID = 'virtual:markless-router/page-server-handlers';
 const RESOLVED_PAGE_SERVER_HANDLERS_ID = `\0${PAGE_SERVER_HANDLERS_ID}`;
 // One module per handler that only this list imports, so each gets its own chunk even when a page imports the handler.
@@ -106,12 +129,45 @@ export function pageServerHandlerChunksPlugin(state: PageServerHandlersState): P
 		},
 		resolveId(source) {
 			if (source === PAGE_SERVER_HANDLERS_ID) return RESOLVED_PAGE_SERVER_HANDLERS_ID;
+			if (source.startsWith(REQUEST_HANDLER_PREFIX)) return `\0${source}`;
 			return source.startsWith(HANDLER_ENTRY_PREFIX) ? source : null;
 		},
-		load(id) {
-			if (id.startsWith(HANDLER_ENTRY_PREFIX))
-				return `export { default } from ${JSON.stringify(id.slice(HANDLER_ENTRY_PREFIX.length))};`;
+		async load(id) {
+			if (id.startsWith(`\0${REQUEST_HANDLER_PREFIX}`)) {
+				const file = id.slice(REQUEST_HANDLER_PREFIX.length + 1);
+				this.addWatchFile(file);
+				const fileId = requestFileId(state.nitro?.options?.rootDir ?? '', file) ?? file;
+				const handler = await requestFileModule(
+					fileId,
+					file,
+					await readFile(file, 'utf8'),
+					{
+						resolve: async (specifier, importer) => {
+							const resolved = await this.resolve(specifier, importer, {
+								skipSelf: true,
+							});
+							const found = resolved && !resolved.external && resolved.id;
+							if (!found || !isAbsolute(found) || found.includes('?'))
+								return undefined;
+							return found;
+						},
+						read: (module) => {
+							this.addWatchFile(module);
+							return readFile(module, 'utf8');
+						},
+					},
+				);
+				if ('error' in handler) this.error(handler.error);
+				return handler.source;
+			}
+			if (id.startsWith(HANDLER_ENTRY_PREFIX)) {
+				const file = id.slice(HANDLER_ENTRY_PREFIX.length);
+				return `export { default } from ${JSON.stringify(handlerModule(state, file))};`;
+			}
 			if (id !== RESOLVED_PAGE_SERVER_HANDLERS_ID) return null;
+			const sockets = build ? webSocketFiles(state.nitro) : [];
+			if (sockets.length > 0)
+				this.error(webSocketFileMessage(sockets.map((file) => relative(state.nitro?.options?.rootDir ?? '', file))));
 			const files = build
 				? [...pageServerHandlerFiles(state.nitro), ...appPluginFiles(state.nitro)]
 				: [];
@@ -164,7 +220,7 @@ export function pageServerHandlerImportsPlugin(
 			if (id.startsWith(DEV_PLUGIN_PREFIX))
 				return devPluginSource(id.slice(DEV_PLUGIN_PREFIX.length));
 			if (!id.startsWith(DEV_HANDLER_PREFIX)) return null;
-			return devHandlerSource(id.slice(DEV_HANDLER_PREFIX.length));
+			return devHandlerSource(handlerModule(state, id.slice(DEV_HANDLER_PREFIX.length)));
 		},
 		generateBundle() {
 			if (dev) return;
@@ -216,9 +272,9 @@ export function missingPageServerHandlerMessage(file: string): string {
 }
 
 // Imported per request, so a handler the dev server reloaded answers with its new code.
-function devHandlerSource(file: string): string {
+function devHandlerSource(module: string): string {
 	return `export default async function pageServerHandler(event, ...rest) {
-	const handler = (await globalThis.__VITE_ENVIRONMENT_RUNNER_IMPORT__("ssr", ${JSON.stringify(file)})).default;
+	const handler = (await globalThis.__VITE_ENVIRONMENT_RUNNER_IMPORT__("ssr", ${JSON.stringify(module)})).default;
 	if (typeof handler === "function") return handler(event, ...rest);
 	if (typeof handler?.handler === "function") return handler.handler(event, ...rest);
 	return handler.fetch(event.req);
@@ -226,11 +282,12 @@ function devHandlerSource(file: string): string {
 `;
 }
 
-// Nitro does not await a plugin, so the dev close waits on each start before it runs the close hooks.
 function devPluginSource(file: string): string {
-	return `import { started } from ${JSON.stringify(DEV_APP_CLOSE_ID)};
-export default function pageServerPlugin(nitroApp) {
-	started(globalThis.__VITE_ENVIRONMENT_RUNNER_IMPORT__("ssr", ${JSON.stringify(file)}).then((plugin) => plugin.default(nitroApp)));
+	return `import { disposeInEveryEnvironment } from ${JSON.stringify(DEV_SERVER_MODULES_ID)};
+export default async function pageServerPlugin(nitroApp) {
+	const plugin = await globalThis.__VITE_ENVIRONMENT_RUNNER_IMPORT__("ssr", ${JSON.stringify(file)});
+	disposeInEveryEnvironment();
+	return plugin.default(nitroApp);
 }
 `;
 }

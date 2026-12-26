@@ -37,6 +37,12 @@ export interface NodeRuntimeOptions {
 	readonly stderr?: ProgramWritable;
 }
 
+/** On Windows npm, pnpm and yarn are .cmd files, which only a shell starts; one string, because Node warns about a shell with separate arguments. */
+export function spawnTarget(command: string, args: readonly string[], platform: string) {
+	if (platform !== 'win32' || command === 'git') return { command, args, shell: false };
+	return { command: [command, ...args].join(' '), args: [], shell: true };
+}
+
 export function createNodeRuntime(options: NodeRuntimeOptions = {}): ProgramRuntime {
 	const isInteractive =
 		options.isTTY ?? (process.stdin.isTTY === true && process.stdout.isTTY === true);
@@ -127,7 +133,11 @@ export function createNodeRuntime(options: NodeRuntimeOptions = {}): ProgramRunt
 		stdout: options.stdout ?? process.stdout,
 		stderr: options.stderr ?? process.stderr,
 		spawn(command, args, spawnOptions) {
-			return spawnSync(command, [...args], spawnOptions);
+			const target = spawnTarget(command, args, process.platform);
+			return spawnSync(target.command, [...target.args], {
+				...spawnOptions,
+				shell: target.shell,
+			});
 		},
 		async sha256(contents) {
 			return createHash('sha256').update(contents).digest('hex');

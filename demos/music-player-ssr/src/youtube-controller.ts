@@ -43,11 +43,13 @@ declare global {
 const youtubeApiSrc = 'https://www.youtube.com/iframe_api';
 
 let youtubeApiPromise: Promise<YouTubeApi> | undefined;
+const controlledHosts = new WeakSet<HTMLElement>();
 
 export function installYouTubeController(root: ParentNode): void {
 	const host = root.querySelector<HTMLElement>('.youtube-frame-host');
 	const target = root.querySelector<HTMLElement>('.youtube-player-target');
-	if (!host || !target) return;
+	if (!host || !target || controlledHosts.has(host)) return;
+	controlledHosts.add(host);
 
 	const controller = new YouTubeController(root, host, target);
 	controller.install();

@@ -170,6 +170,8 @@ export function hostReadKind(
 	if (name === 'Math') return property === 'random' ? 'random' : null;
 	if (name === 'Date')
 		return property === 'now' || (property === null && called) ? 'clock' : null;
+	if (name === 'globalThis' && property !== null)
+		return Object.hasOwn(HOST_GLOBALS, property) ? HOST_GLOBALS[property]! : null;
 	if (Object.hasOwn(HOST_GLOBALS, name)) return HOST_GLOBALS[name]!;
 	if (ECMASCRIPT_GLOBALS.has(name) || HOST_COMPUTE.has(name)) return null;
 	return 'page';

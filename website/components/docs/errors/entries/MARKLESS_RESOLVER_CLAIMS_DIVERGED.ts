@@ -8,17 +8,17 @@ export const entry: ErrorEntry = {
 	packageName: '@markless/compiler',
 	stage: 'compile',
 	severity: 'error',
-	description: 'Resolver claim sets disagree: a Markless build error.',
+	description: 'Two compiles of one component disagree: a Markless build error.',
 	printed: [
-		'MARKLESS_RESOLVER_CLAIMS_DIVERGED: MARKLESS_RESOLVER_CLAIMS_DIVERGED: Resolver <resolverId> has incompatible final claim sets.',
-		'Neither claim set contains the other, so accepting either would drop symbol routes the resolver still owns.',
-		'This is a Markless bug, not a fault in your code. Restart the dev server or rerun the build, and report the edit that led to it.',
+		'MARKLESS_RESOLVER_CLAIMS_DIVERGED: Two compiles of <value> disagree about which event handlers the page can load for it.',
+		'The server and the browser each compiled this component, and each listed handlers the other did not. Serving either list would leave some of its buttons or inputs with no code to run, so Markless stops instead of serving a page that looks fine but does nothing.',
+		'This is a Markless bug, not a fault in your code. Save the file once more; if this stays, restart the dev server (or rerun the build), and report the edits that led here.',
 		'https://markless.dev/errors/MARKLESS_RESOLVER_CLAIMS_DIVERGED',
 	],
 	structured: true,
-	why: 'Neither claim set contains the other, so accepting either would drop symbol routes the resolver still owns.',
+	why: 'The server and the browser each compiled this component, and each listed handlers the other did not. Serving either list would leave some of its buttons or inputs with no code to run, so Markless stops instead of serving a page that looks fine but does nothing.',
 	suggestion:
-		'This is a Markless bug, not a fault in your code. Restart the dev server or rerun the build, and report the edit that led to it.',
+		'This is a Markless bug, not a fault in your code. Save the file once more; if this stays, restart the dev server (or rerun the build), and report the edits that led here.',
 	sources: [
 		{
 			id: 'f0',

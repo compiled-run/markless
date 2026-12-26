@@ -7,6 +7,7 @@ import {
 	normalizeMarklessDevError,
 	renderMarklessDevErrorDocument,
 } from '../dev-error/index.ts';
+import { pageInHtml } from '../build/prerender.ts';
 import { injectDevClients } from './hmr.ts';
 
 const APP_PLACEHOLDER = '<div id="app"></div>';
@@ -90,8 +91,7 @@ export function createDevPrerender(input: {
 					);
 				}
 				const page = await renderSnapshot();
-				const withHead = page.head ? html.replace('</head>', `${page.head}</head>`) : html;
-				return withHead.replace(APP_PLACEHOLDER, page.container);
+				return pageInHtml(html, APP_PLACEHOLDER, page);
 			} catch (error) {
 				const environment = server?.environments[input.serverEnvironment] as
 					| DevEnvironment

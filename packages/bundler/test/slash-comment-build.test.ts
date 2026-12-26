@@ -3,9 +3,14 @@ import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { join } from 'pathe';
 import { expect, test } from 'vitest';
-import { buildFixture } from '../../router/test/support/fixture-build.ts';
+import {
+	buildFixture,
+	waitForBuildSlotBeforeEachTest,
+} from '../../router/test/support/fixture-build.ts';
 
 const packagesRoot = fileURLToPath(new URL('../../', import.meta.url));
+
+waitForBuildSlotBeforeEachTest();
 
 // A licence header such as TinyEXR's `// ////…` once made the build test each module for re-exports with a regular expression that backtracked for hours.
 test(
@@ -30,7 +35,7 @@ test(
 			);
 			await writeFile(join(root, 'libs/dep.js'), 'export const twice = (n) => n * 2;\n');
 			await writeFile(
-				join(root, 'pages/index.tsrx'),
+				join(root, 'pages/index.tsui'),
 				`import { state } from '@markless/core';\nimport { label } from '../libs/licensed.js';\n\nexport default function Page() @{\n\tlet count = state(0);\n\t<button type="button" onClick={() => (count = count + 1)}>{label(count)}</button>\n}\n`,
 			);
 			const started = performance.now();

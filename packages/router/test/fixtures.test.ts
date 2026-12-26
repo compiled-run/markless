@@ -4,7 +4,10 @@ import { expect, test } from 'vitest';
 import { MARKLESS_TOOLING_DIR } from '../../bundler/src/output-layout.ts';
 import { buildRouteManifestFromFileIds, type RouteManifest } from '../src/route-manifest.ts';
 import { createRouteTypesDeclaration } from '../src/route-types.ts';
-import { parseRequestFile, transformRequestFileSource } from '../src/request-files.ts';
+import {
+	parseRequestFile,
+	requestHandlerModuleSource,
+} from '../src/vite/request-file-exports.ts';
 
 const repoRoot = resolve(import.meta.dirname, '../../..');
 const fixturesRoot = join(repoRoot, 'packages/router/fixtures');
@@ -21,22 +24,22 @@ test('router app fixture exposes root UI and status page artifacts', async () =>
 	const files = await fixtureFiles('router-app');
 
 	expect(files).toEqual([
-		'components/StyledChild.tsrx',
-		'document.tsrx',
+		'components/StyledChild.tsui',
+		'document.tsui',
 		'package.json',
-		'pages/404.tsrx',
-		'pages/500.tsrx',
-		'pages/index.tsrx',
+		'pages/404.tsui',
+		'pages/500.tsui',
+		'pages/index.tsui',
 		'tsconfig.json',
 		'vite.config.ts',
 	]);
 
 	const manifest = buildRouteManifestFromFileIds(files);
 
-	expect(routePairs(manifest)).toEqual([['/', 'pages/index.tsrx']]);
+	expect(routePairs(manifest)).toEqual([['/', 'pages/index.tsui']]);
 	expect(manifest.statusPages).toEqual({
-		error: 'pages/500.tsrx',
-		notFound: 'pages/404.tsrx',
+		error: 'pages/500.tsui',
+		notFound: 'pages/404.tsui',
 	});
 	expect(createRouteTypesDeclaration(manifest)).toContain('MarklessRouterStaticPageHref');
 });
@@ -48,18 +51,18 @@ test('router docs fixture exposes MDX docs routes and catch-all types', async ()
 
 	expect(files).toEqual([
 		'components/barrel.ts',
-		'components/docs/Sidebar.tsrx',
-		'components/layouts/DocsLayout.tsrx',
+		'components/docs/Sidebar.tsui',
+		'components/layouts/DocsLayout.tsui',
 		'components/spell/index.ts',
-		'components/spell/spell.tsrx',
-		'components/Spelling.tsrx',
-		'document.tsrx',
+		'components/spell/spell.tsui',
+		'components/Spelling.tsui',
+		'document.tsui',
 		'package.json',
 		'pages/docs/[...slug].mdx',
 		'pages/docs/index.mdx',
 		'pages/index.mdx',
 		'pages/spelled.mdx',
-		'pages/spelling.tsrx',
+		'pages/spelling.tsui',
 		'tsconfig.json',
 		'vite.config.ts',
 	]);
@@ -68,7 +71,7 @@ test('router docs fixture exposes MDX docs routes and catch-all types', async ()
 		['/docs', 'pages/docs/index.mdx'],
 		['/docs/**', 'pages/docs/[...slug].mdx'],
 		['/spelled', 'pages/spelled.mdx'],
-		['/spelling', 'pages/spelling.tsrx'],
+		['/spelling', 'pages/spelling.tsui'],
 	]);
 	expect(declaration).toContain(
 		'export type MarklessRouterRoutePattern =\n\t| "/docs/[...slug]";',
@@ -86,21 +89,21 @@ test('router full-stack fixture separates UI, request, and public artifacts', as
 		'api/health.ts',
 		'middleware/request.ts',
 		'package.json',
-		'pages/404.tsrx',
-		'pages/500.tsrx',
-		'pages/about.tsrx',
-		'pages/index.tsrx',
+		'pages/404.tsui',
+		'pages/500.tsui',
+		'pages/about.tsui',
+		'pages/index.tsui',
 		'public/markless-router.txt',
 		'tsconfig.json',
 		'vite.config.ts',
 	]);
 	expect(routePairs(manifest)).toEqual([
-		['/', 'pages/index.tsrx'],
-		['/about', 'pages/about.tsrx'],
+		['/', 'pages/index.tsui'],
+		['/about', 'pages/about.tsui'],
 	]);
 	expect(manifest.statusPages).toEqual({
-		error: 'pages/500.tsrx',
-		notFound: 'pages/404.tsrx',
+		error: 'pages/500.tsui',
+		notFound: 'pages/404.tsui',
 	});
 	expect(parseRequestFile('api/health.ts', healthSource)).toMatchObject({
 		diagnostics: [],
@@ -116,12 +119,15 @@ test('router full-stack fixture separates UI, request, and public artifacts', as
 		diagnostics: [],
 		kind: 'middleware',
 	});
-	expect(transformRequestFileSource('api/health.ts', healthSource)?.code).toContain(
-		'import { defineHandler as __markless_define_handler__ } from "nitro";',
-	);
-	expect(transformRequestFileSource('middleware/request.ts', middlewareSource)?.code).toContain(
-		'__marklessCreateHttpContext',
-	);
+	expect(
+		requestHandlerModuleSource(parseRequestFile('api/health.ts', healthSource), '/app/api/health.ts'),
+	).toContain('endpointHandler(handler)');
+	expect(
+		requestHandlerModuleSource(
+			parseRequestFile('middleware/request.ts', middlewareSource),
+			'/app/middleware/request.ts',
+		),
+	).toContain('middlewareHandler(handler)');
 });
 
 async function fixtureFiles(name: string): Promise<string[]> {

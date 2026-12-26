@@ -6,7 +6,6 @@ import type {
 	PayloadRowBehavior,
 	SemanticBehavior,
 	PayloadKeyedRepeat,
-	SemanticComponentPropBinding,
 	SemanticGraphArtifact,
 	SemanticGraphBinding,
 	SemanticKeyedRepeat,
@@ -25,6 +24,7 @@ import {
 } from '../artifact-helpers/graph-paths.ts';
 import { createRenderData } from './render-data/index.ts';
 import { resolveSharedInstanceGraphPath } from './semantic-graph/collect-shared.ts';
+import { propForwardedElementHandle } from './semantic-graph/collect-elements.ts';
 
 export function planPayloadArena(input: PayloadArenaInput): PayloadArenaArtifact {
 	const renderData =
@@ -156,8 +156,17 @@ export function planPayloadArena(input: PayloadArenaInput): PayloadArenaArtifact
 		index,
 		tagName: hostNode.tagName,
 	}));
+	const behaviorInputResolver =
+		(behavior: SemanticBehavior): ResolveInput =>
+		(source) => {
+			const scope = readScopeOf(behavior.componentName);
+			return (
+				resolveGraphPath(source, scope.bindings, scope.aliases) ??
+				resolveSharedInstanceGraphPath(source, input.semanticGraph, behavior.componentName)
+			);
+		};
 	const behaviors = input.semanticGraph.behaviors.map((behavior) =>
-		payloadBehavior(behavior, bindings, aliases),
+		payloadBehavior(behavior, behaviorInputResolver(behavior)),
 	);
 	// A sibling part's destructured prop shares the page's handle name, so an
 	// `el=` binding resolves in the component that authored it, not module-wide.
@@ -189,7 +198,7 @@ export function planPayloadArena(input: PayloadArenaInput): PayloadArenaArtifact
 			];
 		});
 		const rowBehaviors = behaviorsOfRows(input.semanticGraph.behaviors, repeat.repeatId).map((behavior) =>
-			rowPayloadBehavior(behavior, bindings, aliases),
+			rowPayloadBehavior(behavior, behaviorInputResolver(behavior)),
 		);
 
 		return [
@@ -429,22 +438,9 @@ function resolveElementHandleBinding(
 	const propName = direct.path[0];
 	if (!propName || direct.path.length !== 1) return undefined;
 
-	const prop = input.semanticGraph.componentEdges
-		.filter((edge) => edge.childComponentName === binding.componentName)
-		.flatMap((edge) => edge.props)
-		.find(
-			(
-				candidate,
-			): candidate is Extract<SemanticComponentPropBinding, { kind: 'graph-reference' }> =>
-				candidate.name === propName &&
-				candidate.kind === 'graph-reference' &&
-				candidate.graphBindingKind === 'element' &&
-				candidate.path.length === 0,
-		);
-	if (!prop) return undefined;
-
-	return input.semanticGraph.graphBindings.find(
-		(graphBinding) => graphBinding.id === prop.graphNodeId,
+	return (
+		propForwardedElementHandle(binding.componentName, propName, input.semanticGraph) ??
+		undefined
 	);
 }
 
@@ -461,12 +457,14 @@ function domUpdateTargetKey(
 	return target.kind;
 }
 
+type ResolveInput = (source: string) => ReturnType<typeof resolveGraphPath>;
+
 function payloadBehavior(
 	behavior: PayloadArenaInput['semanticGraph']['behaviors'][number],
-	bindings: ReadonlyMap<string, SemanticGraphBinding>,
-	aliases: ReturnType<typeof semanticAliasMap>,
+	resolve: ResolveInput,
 ): PayloadBehavior {
 	const {
+		componentName: _componentName,
 		constantInputs,
 		functionSpan: _functionSpan,
 		functionParameters: _functionParameters,
@@ -475,13 +473,18 @@ function payloadBehavior(
 		readSources: _readSources,
 		carriesBodyFunctions: _carriesBodyFunctions,
 		callsFactory: _callsFactory,
+		derivedInputs,
+		moduleScopeFactory: _moduleScopeFactory,
 		...record
 	} = behavior;
-	const inputGraphReads = behaviorInputGraphReads(behavior.inputSources, bindings, aliases);
+	const inputGraphReads = behaviorInputGraphReads(
+		behavior.inputSources,
+		resolve,
+		derivedInputs,
+	);
 	const inputValues = behaviorInputValues(
 		behavior.inputSources,
-		bindings,
-		aliases,
+		resolve,
 		constantInputs,
 		inputGraphReads,
 	);
@@ -497,18 +500,16 @@ function payloadBehavior(
 // An argument naming the row item, a path in it or a destructured name of it reads the row; the rest are as on any element.
 function rowPayloadBehavior(
 	behavior: PayloadArenaInput['semanticGraph']['behaviors'][number],
-	bindings: ReadonlyMap<string, SemanticGraphBinding>,
-	aliases: ReturnType<typeof semanticAliasMap>,
+	resolve: ResolveInput,
 ): PayloadRowBehavior {
 	const inputPaths = rowInputPaths(behavior);
 	const itemSlots = new Set(inputPaths.flatMap((path, index) => (path ? [index] : [])));
-	const record = payloadBehavior(behavior, bindings, aliases);
+	const record = payloadBehavior(behavior, resolve);
 	const { inputValues: _inputValues, inputGraphReads: _inputGraphReads, rowItemInputs: _rowItemInputs, ...rest } = record;
 	const inputGraphReads = record.inputGraphReads?.filter((read) => !itemSlots.has(read.inputIndex));
 	const inputValues = behaviorInputValues(
 		behavior.inputSources,
-		bindings,
-		aliases,
+		resolve,
 		behavior.constantInputs,
 		inputGraphReads,
 		itemSlots,
@@ -523,11 +524,13 @@ function rowPayloadBehavior(
 
 function behaviorInputGraphReads(
 	inputSources: ReadonlyArray<string>,
-	bindings: ReadonlyMap<string, SemanticGraphBinding>,
-	aliases: ReturnType<typeof semanticAliasMap>,
+	resolve: ResolveInput,
+	derivedInputs: SemanticBehavior['derivedInputs'],
 ): PayloadBehavior['inputGraphReads'] | undefined {
 	const graphReads = inputSources.flatMap((inputSource, inputIndex) => {
-		const resolved = resolveGraphPath(inputSource, bindings, aliases);
+		const derived = derivedInputs?.find((input) => input.inputIndex === inputIndex);
+		if (derived) return [{ inputIndex, source: inputSource, graphNodeId: derived.graphNodeId, path: [] }];
+		const resolved = resolve(inputSource);
 		if (!resolved) return [];
 		// Prop reads stay in the record so composition can remap them to the
 		// parent graph node — dropping them left composed child behaviors
@@ -556,8 +559,7 @@ function behaviorInputGraphReads(
 // A slot a graph read fills at resume holds null; with nothing known at build time there is no array at all.
 function behaviorInputValues(
 	inputSources: ReadonlyArray<string>,
-	bindings: ReadonlyMap<string, SemanticGraphBinding>,
-	aliases: ReturnType<typeof semanticAliasMap>,
+	resolve: ResolveInput,
 	constantInputs: SemanticBehavior['constantInputs'],
 	graphReads: PayloadBehavior['inputGraphReads'],
 	itemSlots?: ReadonlySet<number>,
@@ -573,7 +575,7 @@ function behaviorInputValues(
 		const inputValue =
 			(constant ? { value: constant.value } : undefined) ??
 			literalBehaviorInputValue(inputSource) ??
-			graphInitialBehaviorInputValue(inputSource, bindings, aliases);
+			graphInitialBehaviorInputValue(inputSource, resolve);
 		if (inputValue) {
 			known = true;
 			values.push(inputValue.value);
@@ -590,10 +592,9 @@ type BehaviorInputValue = {
 
 function graphInitialBehaviorInputValue(
 	source: string,
-	bindings: ReadonlyMap<string, SemanticGraphBinding>,
-	aliases: ReturnType<typeof semanticAliasMap>,
+	resolve: ResolveInput,
 ): BehaviorInputValue | undefined {
-	const resolved = resolveGraphPath(source, bindings, aliases);
+	const resolved = resolve(source);
 	if (!resolved || resolved.binding.kind !== 'state') return undefined;
 
 	return pathInitialValue(resolved.binding.initialValue, resolved.path);

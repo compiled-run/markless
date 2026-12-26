@@ -14,7 +14,7 @@ vi.setConfig({ testTimeout: 30_000 });
 const packagesRoot = resolve(import.meta.dirname, '../../..');
 
 const files = {
-	'document.tsrx': `import type { Children } from '@markless/core';
+	'document.tsui': `import type { Children } from '@markless/core';
 import { Html } from '@markless/router';
 
 export default function Document({ children }: { readonly children?: Children }) @{
@@ -32,7 +32,7 @@ export default function Document({ children }: { readonly children?: Children })
 	},
 };
 `,
-	'components/account.tsrx': `import { shared, state } from '@markless/core';
+	'components/account.tsui': `import { shared, state } from '@markless/core';
 import { authClient } from '../lib/auth-client.ts';
 
 const GUEST = 'guest';
@@ -50,7 +50,7 @@ export const accountState = shared(() => {
 	};
 });
 `,
-	'pages/index.tsrx': `import { accountState } from '../components/account.tsrx';
+	'pages/index.tsui': `import { accountState } from '../components/account.tsui';
 
 export default function Home() @{
 	const account = accountState();

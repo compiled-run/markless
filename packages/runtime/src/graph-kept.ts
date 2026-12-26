@@ -14,3 +14,12 @@ export function keysEqual(left: unknown, right: unknown): boolean {
 	if (!Array.isArray(left) || !Array.isArray(right) || left.length !== right.length) return false;
 	return left.every((value, index) => Object.is(value, right[index]));
 }
+
+/** Whether a run for `next` would only ask again what `key` was answered with. The key of several inputs is a new array each
+ * time, so it is compared part by part; an object may have changed in place, so it is never the same. */
+export function asksTheSame(key: unknown, next: unknown): boolean {
+	return (
+		Object.is(key, next) ||
+		(keysEqual(key, next) && (next as ReadonlyArray<unknown>).every((part) => Object(part) !== part))
+	);
+}

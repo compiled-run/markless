@@ -73,6 +73,17 @@ export const errorCodes: Readonly<
 		allow: false,
 		load: () => import('./entries/MARKLESS_ARM_COMMIT_RENDERER_MISSING.ts'),
 	},
+	MARKLESS_ARM_WIDGETS_REBUILD_UNAVAILABLE: {
+		description: 'A Markless build tooling error from @markless/bundler.',
+		internal: true,
+		guide: false,
+		before: false,
+		example: false,
+		why: false,
+		suggestion: false,
+		allow: false,
+		load: () => import('./entries/MARKLESS_ARM_WIDGETS_REBUILD_UNAVAILABLE.ts'),
+	},
 	MARKLESS_ARTIFACT_CHILD_PROP_NOT_BUILD_KNOWN: {
 		description: 'Delegate child prop is not build-known: a Markless build error.',
 		internal: true,
@@ -208,17 +219,6 @@ export const errorCodes: Readonly<
 		allow: false,
 		load: () => import('./entries/MARKLESS_ASYNC_SETTLE_RECORDS_MISSING.ts'),
 	},
-	MARKLESS_ASYNC_SETTLE_SOURCE_AMBIGUOUS: {
-		description: 'A Markless runtime error from @markless/web.',
-		internal: true,
-		guide: false,
-		before: false,
-		example: false,
-		why: false,
-		suggestion: false,
-		allow: false,
-		load: () => import('./entries/MARKLESS_ASYNC_SETTLE_SOURCE_AMBIGUOUS.ts'),
-	},
 	MARKLESS_ATTACH_HOST_ELEMENT_REQUIRED: {
 		description: 'attach can only be bound to host elements: a Markless build error.',
 		internal: false,
@@ -229,18 +229,6 @@ export const errorCodes: Readonly<
 		suggestion: true,
 		allow: false,
 		load: () => import('./entries/MARKLESS_ATTACH_HOST_ELEMENT_REQUIRED.ts'),
-	},
-	MARKLESS_ATTACH_HOST_HIDDEN: {
-		description:
-			'This `attach` starts when its element is on screen, but the element is drawn hidden and nothing shows it.',
-		internal: false,
-		guide: true,
-		before: false,
-		example: true,
-		why: true,
-		suggestion: true,
-		allow: false,
-		load: () => import('./entries/MARKLESS_ATTACH_HOST_HIDDEN.ts'),
 	},
 	MARKLESS_ATTRIBUTE_DUPLICATE: {
 		description: 'Duplicate attribute on one element: a Markless build error.',
@@ -570,7 +558,7 @@ export const errorCodes: Readonly<
 		load: () => import('./entries/MARKLESS_CLIENT_BUILD_STALLED.ts'),
 	},
 	MARKLESS_COMPILE_BLOCKED: {
-		description: 'A .tsrx file has errors, so the build stopped.',
+		description: 'A .tsui file has errors, so the build stopped.',
 		internal: false,
 		guide: true,
 		before: false,
@@ -579,6 +567,28 @@ export const errorCodes: Readonly<
 		suggestion: false,
 		allow: false,
 		load: () => import('./entries/MARKLESS_COMPILE_BLOCKED.ts'),
+	},
+	MARKLESS_COMPILED_RECORDS_MISSING: {
+		description: 'A Markless runtime error from @markless/serializer.',
+		internal: true,
+		guide: false,
+		before: false,
+		example: false,
+		why: false,
+		suggestion: false,
+		allow: false,
+		load: () => import('./entries/MARKLESS_COMPILED_RECORDS_MISSING.ts'),
+	},
+	MARKLESS_COMPILED_RECORDS_UNFILLED: {
+		description: 'A Markless runtime error from @markless/serializer.',
+		internal: true,
+		guide: false,
+		before: false,
+		example: false,
+		why: false,
+		suggestion: false,
+		allow: false,
+		load: () => import('./entries/MARKLESS_COMPILED_RECORDS_UNFILLED.ts'),
 	},
 	MARKLESS_COMPILER_PASS_GRAPH_INVALID: {
 		description: 'Invalid compiler pass graph: a Markless build tooling error.',
@@ -693,7 +703,8 @@ export const errorCodes: Readonly<
 		load: () => import('./entries/MARKLESS_COMPONENT_SPREAD_UNSUPPORTED.ts'),
 	},
 	MARKLESS_COMPONENT_TAG_UNRESOLVED: {
-		description: 'Member component tag must come from an import: a Markless build error.',
+		description:
+			'Component tag must name an imported or declared component: a Markless build error.',
 		internal: false,
 		guide: false,
 		before: false,
@@ -1339,7 +1350,7 @@ export const errorCodes: Readonly<
 	},
 	MARKLESS_FRAMEWORK_IMPORT_REQUIRED: {
 		description:
-			'A .tsrx file calls state() or another Markless function without importing it.',
+			'A .tsui file calls state() or another Markless function without importing it.',
 		internal: false,
 		guide: true,
 		before: true,
@@ -1550,7 +1561,7 @@ export const errorCodes: Readonly<
 		example: false,
 		why: true,
 		suggestion: true,
-		allow: false,
+		allow: true,
 		load: () => import('./entries/MARKLESS_KEYED_REPEAT_ROW_VALUE_UNPAINTED.ts'),
 	},
 	MARKLESS_KEYED_REPEAT_ROWS_UNPLACED: {
@@ -1791,7 +1802,7 @@ export const errorCodes: Readonly<
 		load: () => import('./entries/MARKLESS_OVERLAY_VALUE_UNSUPPORTED.ts'),
 	},
 	MARKLESS_PARSE_ERROR: {
-		description: 'Markless could not read a .tsrx file.',
+		description: 'Markless could not read a .tsui file.',
 		internal: false,
 		guide: true,
 		before: false,
@@ -1811,6 +1822,17 @@ export const errorCodes: Readonly<
 		suggestion: true,
 		allow: false,
 		load: () => import('./entries/MARKLESS_PAYLOAD_INVALID.ts'),
+	},
+	MARKLESS_PLAIN_EXPORT_NAME_RESERVED: {
+		description: 'A Markless build tooling error from @markless/bundler.',
+		internal: true,
+		guide: false,
+		before: false,
+		example: false,
+		why: false,
+		suggestion: false,
+		allow: false,
+		load: () => import('./entries/MARKLESS_PLAIN_EXPORT_NAME_RESERVED.ts'),
 	},
 	MARKLESS_PRERENDER_BOUNDARY_MISSING: {
 		description: 'A Markless runtime error from @markless/web.',
@@ -1944,17 +1966,6 @@ export const errorCodes: Readonly<
 		suggestion: false,
 		allow: false,
 		load: () => import('./entries/MARKLESS_PRERENDER_OWNER_UNPLACED.ts'),
-	},
-	MARKLESS_PRERENDER_PROJECTED_PROP_READ: {
-		description: 'A Markless runtime error from @markless/web.',
-		internal: true,
-		guide: false,
-		before: false,
-		example: false,
-		why: false,
-		suggestion: false,
-		allow: false,
-		load: () => import('./entries/MARKLESS_PRERENDER_PROJECTED_PROP_READ.ts'),
 	},
 	MARKLESS_PRERENDER_PROP_UNDERIVABLE: {
 		description: 'A Markless runtime error from @markless/web.',
@@ -2429,7 +2440,7 @@ export const errorCodes: Readonly<
 		load: () => import('./entries/MARKLESS_REPEAT_ROWS_FROZEN.ts'),
 	},
 	MARKLESS_RESOLVER_CLAIMS_DIVERGED: {
-		description: 'Resolver claim sets disagree: a Markless build error.',
+		description: 'Two compiles of one component disagree: a Markless build error.',
 		internal: true,
 		guide: false,
 		before: false,
@@ -2795,6 +2806,17 @@ export const errorCodes: Readonly<
 		allow: false,
 		load: () => import('./entries/MARKLESS_ROW_ITEM_MISSING.ts'),
 	},
+	MARKLESS_ROW_SKIP_REBUILD_UNAVAILABLE: {
+		description: 'A Markless build tooling warning from @markless/bundler.',
+		internal: false,
+		guide: false,
+		before: false,
+		example: false,
+		why: false,
+		suggestion: false,
+		allow: false,
+		load: () => import('./entries/MARKLESS_ROW_SKIP_REBUILD_UNAVAILABLE.ts'),
+	},
 	MARKLESS_ROW_VALUE_LOCAL_UNFOLLOWED: {
 		description:
 			'A @for row value reads a component-body local the compiler cannot follow: a Markless build error.',
@@ -2942,8 +2964,7 @@ export const errorCodes: Readonly<
 		load: () => import('./entries/MARKLESS_SERVER_DERIVE_UNREACHABLE.ts'),
 	},
 	MARKLESS_SERVER_IN_BROWSER: {
-		description:
-			'Code the browser loads reaches a server-only folder, or reads a server env value.',
+		description: 'Code the browser loads reads a server env value or imports an env file.',
 		internal: false,
 		guide: true,
 		before: false,
@@ -2963,6 +2984,17 @@ export const errorCodes: Readonly<
 		suggestion: true,
 		allow: false,
 		load: () => import('./entries/MARKLESS_SERVER_ONLY_PROP_BROWSER_READ.ts'),
+	},
+	MARKLESS_SERVER_READ_IN_BROWSER_BRANCH: {
+		description: 'A Markless build tooling error from @markless/bundler.',
+		internal: true,
+		guide: false,
+		before: false,
+		example: false,
+		why: false,
+		suggestion: false,
+		allow: false,
+		load: () => import('./entries/MARKLESS_SERVER_READ_IN_BROWSER_BRANCH.ts'),
 	},
 	MARKLESS_SETTLE_KERNEL_UNSUPPORTED: {
 		description: 'A Markless runtime error from @markless/web.',
@@ -3132,6 +3164,17 @@ export const errorCodes: Readonly<
 		suggestion: true,
 		allow: false,
 		load: () => import('./entries/MARKLESS_SHARED_NAMESPACE_REFERENCE.ts'),
+	},
+	MARKLESS_SHARED_PLANE_MISSING: {
+		description: 'A Markless runtime error from @markless/runtime.',
+		internal: true,
+		guide: false,
+		before: false,
+		example: false,
+		why: false,
+		suggestion: false,
+		allow: false,
+		load: () => import('./entries/MARKLESS_SHARED_PLANE_MISSING.ts'),
 	},
 	MARKLESS_SHARED_REFERENCE_OUTSIDE_COMPONENT: {
 		description: 'A shared() value is read outside a component: a Markless build error.',
@@ -3667,6 +3710,17 @@ export const errorCodes: Readonly<
 		allow: false,
 		load: () => import('./entries/MARKLESS_STATE_HELPER_RETURN_UNSUPPORTED.ts'),
 	},
+	MARKLESS_STATE_INITIAL_ASYNC_VALUE: {
+		description: 'A state cannot start from an async computed: a Markless build error.',
+		internal: false,
+		guide: false,
+		before: false,
+		example: false,
+		why: true,
+		suggestion: true,
+		allow: false,
+		load: () => import('./entries/MARKLESS_STATE_INITIAL_ASYNC_VALUE.ts'),
+	},
 	MARKLESS_STATE_LOCAL_WRITE_UNTRACKED: {
 		description:
 			'Write through a local changes state Markless cannot track: a Markless build error.',
@@ -3905,7 +3959,7 @@ export const errorCodes: Readonly<
 		load: () => import('./entries/MARKLESS_STYLE_OBJECT_UNSUPPORTED.ts'),
 	},
 	MARKLESS_SUBMODULE_UNSUPPORTED: {
-		description: 'TSRX submodules are not supported by this host yet: a Markless build error.',
+		description: 'TSUI submodules are not supported by this host yet: a Markless build error.',
 		internal: false,
 		guide: false,
 		before: false,
@@ -4026,6 +4080,17 @@ export const errorCodes: Readonly<
 		suggestion: false,
 		allow: false,
 		load: () => import('./entries/MARKLESS_TEXT_UPDATE_RECORD_MISSING.ts'),
+	},
+	MARKLESS_TSRX_FILE_UNSUPPORTED: {
+		description: 'A file still ends in .tsrx. Markless files end in .tsui.',
+		internal: false,
+		guide: true,
+		before: false,
+		example: false,
+		why: false,
+		suggestion: false,
+		allow: false,
+		load: () => import('./entries/MARKLESS_TSRX_FILE_UNSUPPORTED.ts'),
 	},
 	MARKLESS_TYPE_STRIP_FAILED: {
 		description: 'A Markless build tooling error from @markless/bundler.',

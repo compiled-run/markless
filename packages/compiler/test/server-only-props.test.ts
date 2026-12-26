@@ -17,7 +17,7 @@ async function serverOnlyDiagnostics(
 	serverOnlyProps: readonly ServerOnlyProp[] = [HTTP],
 ) {
 	const compiled = await compileTsrxModule({
-		filename: 'pages/invoice.tsrx',
+		filename: 'pages/invoice.tsui',
 		source,
 		symbols: [],
 		...(serverOnlyProps.length > 0 ? { serverOnlyProps } : {}),
@@ -270,4 +270,85 @@ test.each([
 test('a component that never names the prop records no reads', async () => {
 	expect(await propReads(`\t<p>plain</p>`)).toMatchObject({ reads: [] });
 	expect((await propReads(`\t<p>plain</p>`))?.wholeRead).toBeUndefined();
+});
+
+const derivedPage = (arm: string) => `
+import { computed } from '@markless/core';
+
+function Tag({ mode }: { mode: boolean }) @{
+	<p>{mode ? 'slides' : 'still'}</p>
+}
+
+function slides(http: { request: Request }): boolean {
+	return http.request.headers.get('sec-fetch-mode') === 'cors';
+}
+
+export default function Jobs({ http }: { http: { request: Request } }) @{
+	const isSliding = slides(http);
+	const list = computed(async () => (await fetch('/jobs')).status);
+	<main>
+		@try {
+			${arm}
+		} @catch (error, reset) {
+			<button onClick={reset}>again</button>
+		}
+		<Tag mode={isSliding} />
+	</main>
+}
+`;
+
+test('a value derived from a server-only prop outside every arm the browser redraws compiles clean, and its browser reader never reads the prop', async () => {
+	const { compiled, diagnostics } = await serverOnlyDiagnostics(derivedPage('<p>{list}</p>'));
+	expect(diagnostics).toEqual([]);
+	const reader = compiled.publicRenderModule.componentDefinitions.find(
+		(definition) => definition.name === 'Jobs',
+	)?.residueReaderSource;
+	expect(typeof reader).toBe('string');
+	const read = new Function(`const slides = () => { throw new Error('read'); }; return (${reader});`)();
+	expect(read({ kind: 'authored-expression', source: 'isSliding' }, { read: () => undefined })).toBeUndefined();
+});
+
+test('a value derived from a server-only prop that a redrawn arm shows is still derived by its browser reader', async () => {
+	const { compiled } = await serverOnlyDiagnostics(derivedPage('<Tag mode={isSliding} />'));
+	const reader = compiled.publicRenderModule.componentDefinitions.find(
+		(definition) => definition.name === 'Jobs',
+	)?.residueReaderSource;
+	const read = new Function(`const slides = () => { throw new Error('read'); }; return (${reader});`)();
+	expect(() => read({ kind: 'authored-expression', source: 'isSliding' }, { read: () => undefined })).toThrow('read');
+});
+
+const rowPage = (row: string, value: string, list = `state([{ id: 'a' }])`) => `
+import { state } from '@markless/core';
+function Row({ id, own }: { id: string; own: boolean }) @{ <p>{id}@if (own) { <i>own</i> }</p> }
+export default function Invoice({ http }: { http: { request: Request } }) @{
+	const own = ${value};
+	let items = ${list};
+	<main>
+		<button onClick={() => { items = [...items, { id: 'b' }]; }}>add</button>
+		<div>@for (const item of items; key item.id) { ${row} }</div>
+	</main>
+}
+`;
+const signedIn = `http.request.headers.get('cookie') !== null`;
+
+test.for([
+	['the @if', '<p>{item.id}@if (own) { <i>own</i> }</p>', 'the @if of a row'],
+	['a component prop', '<Row id={item.id} own={own} />', 'a prop of a component in a row'],
+])('%s of a row the browser builds may not read a server-only prop', async ([, row, role]) => {
+	const { diagnostics } = await serverOnlyDiagnostics(rowPage(row!, signedIn));
+	expect(diagnostics).toHaveLength(1);
+	expect(diagnostics[0]!.message).toContain(role);
+
+	const copied = await serverOnlyDiagnostics(rowPage(row!, `state(${signedIn})`));
+	expect(copied.diagnostics).toEqual([]);
+});
+
+test('a list nothing changes may test a server-only prop in its rows', async () => {
+	const page = `
+export default function Invoice({ http }: { http: { request: Request } }) @{
+	const own = ${signedIn};
+	<div>@for (const item of [{ id: 'a' }]; key item.id) { <p>{item.id}@if (own) { <i>own</i> }</p> }</div>
+}
+`;
+	expect((await serverOnlyDiagnostics(page)).diagnostics).toEqual([]);
 });

@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { evaluatePrerenderDataComponent } from '../src/prerender/evaluator.ts';
+import { armRender, evaluatePrerenderDataComponent } from '../src/prerender/evaluator.ts';
 
 // One component an arm places afresh: its own state() and a storage() key other modules may also declare.
 const surface = {
@@ -62,13 +62,13 @@ const surface = {
 
 function renderFresh(live: ReadonlyMap<string, unknown>) {
 	const reads: string[] = [];
-	const freshCellIds = new Set<string>();
 	const graph = {
 		read(graphNodeId: string) {
 			reads.push(graphNodeId);
 			return live.get(graphNodeId);
 		},
 	};
+	const arm = armRender(surface as never, graph as never, undefined, { rootName: 'Window', drawnAt: 'c1:' });
 	const rendered = evaluatePrerenderDataComponent({
 		surface: surface as never,
 		componentName: 'Window',
@@ -79,9 +79,9 @@ function renderFresh(live: ReadonlyMap<string, unknown>) {
 		graph: graph as never,
 		requireHtml: true,
 		freshInstance: true,
-		freshCellIds,
+		arm,
 	});
-	return { rendered, reads, freshCellIds };
+	return { rendered, reads, freshCellIds: arm.cellIds };
 }
 
 test('a component an arm places reads a storage() key the page already holds, under no instance path', async () => {

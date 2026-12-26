@@ -1,0 +1,16 @@
+{
+	"extends": "../../../../tsconfig.json",
+	"compilerOptions": {
+		"baseUrl": "../../../..",
+		"paths": {
+			"@markless/ui": ["packages/headless/components/src/index.ts"]
+		},
+		"types": ["node", "vite/client", "vitest"]
+	},
+	"exclude": [],
+	"include": [
+		"../../../compiler/src/markless-tsrx.d.ts",
+		"ui-plugin.test-d.ts",
+		"tsrx.d.ts"
+	]
+}

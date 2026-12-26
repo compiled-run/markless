@@ -9,14 +9,14 @@ import { marklessThen } from '../../../../web/src/ssr-data/awaitable.ts';
 import { marklessWhenLoaded, PACK_RESIDENT } from '../../../../web/src/fns/resident-load.ts';
 import { type StructureToken, withProjectionSpan } from '../../../../web/src/ssr-data/renderer.ts';
 import { marklessSsrRosterPositionContext } from '../../../../web/src/fns/roster-position.ts';
-import { STORAGE_RENDER_CONTEXT_READER } from '../../../../serializer/src/storage-slot.ts';
+import { STORAGE_RENDER_CONTEXT_READER } from '../../../../serializer/src/storage/slot.ts';
 import { marklessSsrIslandRosterAnswered } from '../../../../web/src/prerender/island-roster.ts';
 import type { KeepParts } from '../../../../web/src/fns/keep-parts-hook.ts';
 import {
 	protocolInstancePath,
 	protocolInstanceQualifies,
 	protocolStateVersion,
-} from '../../../../serializer/src/protocol-constants.ts';
+} from '../../../../serializer/src/protocol/constants.ts';
 import { isUncountedComment } from '../../../../web/src/resume-anchor-census.ts';
 import type { ProtocolViewPayload } from '../../../../serializer/src/protocol.ts';
 import type { ResumeKeyedRepeatRecord } from '../../../../web/src/resume-types.ts';
@@ -136,7 +136,7 @@ function mdxChildImportKey(componentIndex: number): string {
 	return `mdx:${componentIndex}`;
 }
 
-// MDX contributes only static markup records. Imported TSRX children keep their
+// MDX contributes only static markup records. Imported TSUI children keep their
 // compiler-emitted render-data surfaces and compose through ordinary child edges.
 export function createMdxRenderDataSurface(
 	parts: ReadonlyArray<MdxRoutePart>,
@@ -986,8 +986,8 @@ function islandScopedFamilyRecord(
 			mapped[key] = { ...anchor, index: context.commentOffset + Number(anchor.index) };
 	}
 	Object.assign(mapped, marklessPrefixedRepeatParents(record as { readonly repeatParents?: ReadonlyArray<{ readonly repeatId: string }> }, child.hostPrefix));
-	if (isFamilyRecord(record.rowTemplate))
-		mapped.rowTemplate = islandScopedRowTemplate(record.rowTemplate, island);
+	for (const key of ['rowTemplate', 'emptyArm'])
+		if (isFamilyRecord(record[key])) mapped[key] = islandScopedRowTemplate(record[key], island);
 	// A minted row reads through the owning component's reader, which spells ids without the island's segment.
 	if ((record.rowTemplate || record.rowComponent) && record.instancePath === undefined && island.segment)
 		mapped.instancePath = island.segment;
@@ -1006,7 +1006,7 @@ function islandScopedFamilyRecord(
 	return mapped;
 }
 
-// A row slot reads page state by graph id, and an island's state lives under its segment.
+// A row or @empty slot reads page state by graph id, and an island's state lives under its segment.
 function islandScopedRowTemplate(template: MdxFamilyRecord, island: MdxIslandScope): MdxFamilyRecord {
 	const slot = (value: unknown): unknown => {
 		if (!isFamilyRecord(value)) return value;

@@ -18,17 +18,30 @@ const buildScript = resolve(import.meta.dirname, 'helpers/build-packing-fixture.
 const outRoots: string[] = [];
 afterAll(() => Promise.all(outRoots.map((path) => rm(path, { force: true, recursive: true }))));
 
-async function withBuiltPage(
-	page: string,
-	env: Record<string, string>,
-	run: (tab: Page) => Promise<void>,
-): Promise<void> {
-	const dist = resolve(fixture, 'node_modules/.markless-arm-children', page.replace(/\W/g, '-'));
+// Two tests may open one page: it is built once for each environment.
+const built = new Map<string, Promise<string>>();
+function buildPage(page: string, env: Record<string, string>): Promise<string> {
+	const key = JSON.stringify([page, env]);
+	if (!built.has(key)) built.set(key, runBuild(page, env, String(built.size)));
+	return built.get(key)!;
+}
+
+async function runBuild(page: string, env: Record<string, string>, folder: string): Promise<string> {
+	const dist = resolve(fixture, 'node_modules/.markless-arm-children', `${page.replace(/\W/g, '-')}-${folder}`);
 	outRoots.push(dist);
 	await exec(process.execPath, [buildScript, 'vite-prerender-multi-child', dist, '0'], {
 		cwd: fixture,
 		env: { ...process.env, ...env, MARKLESS_FIXTURE_PAGE: page },
 	});
+	return dist;
+}
+
+async function withBuiltPage(
+	page: string,
+	env: Record<string, string>,
+	run: (tab: Page) => Promise<void>,
+): Promise<void> {
+	const dist = await buildPage(page, env);
 	const server = createServer(async (request, response) => {
 		const path = new URL(request.url ?? '/', 'http://fixture.local').pathname;
 		try {
@@ -78,9 +91,9 @@ async function mountTapRemount(tab: Page): Promise<void> {
 }
 
 const statefulChildPages = [
-	{ page: 'arm-children/SameModuleChild.tsrx', env: {} },
-	{ page: 'arm-children/SettledSameModuleChild.tsrx', env: {} },
-	{ page: 'arm-children/SettleTwoPlainChild.tsrx', env: { MARKLESS_PRERENDER_WAKE: '1' } },
+	{ page: 'arm-children/SameModuleChild.tsui', env: {} },
+	{ page: 'arm-children/SettledSameModuleChild.tsui', env: {} },
+	{ page: 'arm-children/SettleTwoPlainChild.tsui', env: { MARKLESS_PRERENDER_WAKE: '1' } },
 ] as const;
 
 for (const { page, env } of statefulChildPages) {
@@ -90,7 +103,7 @@ for (const { page, env } of statefulChildPages) {
 }
 
 test('a component row added to a list on a page woken from prerender records renders and keeps its own state', async () => {
-	await withBuiltPage('arm-children/AddComponentRow.tsrx', { MARKLESS_PRERENDER_WAKE: '1' }, async (tab) => {
+	await withBuiltPage('arm-children/AddComponentRow.tsui', { MARKLESS_PRERENDER_WAKE: '1' }, async (tab) => {
 		const tracks = tab.locator('[data-track]');
 		await tab.locator('[data-add]').click();
 		await expect.poll(() => tracks.allTextContents()).toEqual(['intro 0', 'verse 0', 'chorus2 0']);
@@ -126,8 +139,8 @@ async function trackReplacedElements(tab: Page): Promise<() => Promise<number>> 
 }
 
 const refetchPages = [
-	{ page: 'arm-children/SettledSameModuleChild.tsrx', again: undefined },
-	{ page: 'arm-children/RefetchBesideChild.tsrx', again: '[data-again]' },
+	{ page: 'arm-children/SettledSameModuleChild.tsui', again: undefined },
+	{ page: 'arm-children/RefetchBesideChild.tsui', again: '[data-again]' },
 ] as const;
 
 for (const { page, again } of refetchPages) {
@@ -150,8 +163,8 @@ for (const { page, again } of refetchPages) {
 	}, 120_000);
 }
 
-test('arm-children/ListInArmChild.tsrx: a list method call in a child an arm opens acts on the child\'s own list', async () => {
-	await withBuiltPage('arm-children/ListInArmChild.tsrx', {}, async (tab) => {
+test('arm-children/ListInArmChild.tsui: a list method call in a child an arm opens acts on the child\'s own list', async () => {
+	await withBuiltPage('arm-children/ListInArmChild.tsui', {}, async (tab) => {
 		const chip = tab.locator('[data-chip]');
 		const open = tab.locator('[data-open]');
 		await open.click();
@@ -169,7 +182,7 @@ test('arm-children/ListInArmChild.tsrx: a list method call in a child an arm ope
 	});
 }, 120_000);
 
-for (const page of ['arm-children/TemplateHole.tsrx', 'arm-children/NamedComputed.tsrx']) {
+for (const page of ['arm-children/TemplateHole.tsui', 'arm-children/NamedComputed.tsui']) {
 	test(`${page}: computed text in an arm closed at render shows its value on first open`, async () => {
 		await withBuiltPage(page, {}, async (tab) => {
 			const chip = tab.locator('[data-chip]');
@@ -182,8 +195,8 @@ for (const page of ['arm-children/TemplateHole.tsrx', 'arm-children/NamedCompute
 }
 
 const armTextPages = [
-	{ page: 'arm-children/TwoHoleText.tsrx', text: (taps: number) => `chip ${taps}/${taps * 2}` },
-	{ page: 'arm-children/TextBesideComponent.tsrx', text: (taps: number) => `chip ${taps}` },
+	{ page: 'arm-children/TwoHoleText.tsui', text: (taps: number) => `chip ${taps}/${taps * 2}` },
+	{ page: 'arm-children/TextBesideComponent.tsui', text: (taps: number) => `chip ${taps}` },
 ] as const;
 
 for (const { page, text } of armTextPages) {
@@ -205,8 +218,8 @@ for (const { page, text } of armTextPages) {
 	}, 120_000);
 }
 
-test('arm-children/ArmTextWithChild.tsrx: page text and component text in one arm both update', async () => {
-	await withBuiltPage('arm-children/ArmTextWithChild.tsrx', {}, async (tab) => {
+test('arm-children/ArmTextWithChild.tsui: page text and component text in one arm both update', async () => {
+	await withBuiltPage('arm-children/ArmTextWithChild.tsui', {}, async (tab) => {
 		const logged: string[] = [];
 		tab.on('console', (message) => {
 			if (message.type() === 'error' || message.type() === 'warning') logged.push(message.text());
@@ -234,8 +247,8 @@ test('arm-children/ArmTextWithChild.tsrx: page text and component text in one ar
 	});
 }, 120_000);
 
-test('arm-children/ChildTwoHoleText.tsrx: a component text with two holes updates after its arm opens', async () => {
-	await withBuiltPage('arm-children/ChildTwoHoleText.tsrx', {}, async (tab) => {
+test('arm-children/ChildTwoHoleText.tsui: a component text with two holes updates after its arm opens', async () => {
+	await withBuiltPage('arm-children/ChildTwoHoleText.tsui', {}, async (tab) => {
 		const logged: string[] = [];
 		tab.on('console', (message) => {
 			if (message.type() === 'error' || message.type() === 'warning') logged.push(message.text());

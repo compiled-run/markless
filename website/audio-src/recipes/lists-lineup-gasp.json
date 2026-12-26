@@ -1,0 +1,62 @@
+{
+	"event": "lists-lineup-gasp",
+	"range": [120, 450],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Short male gasp: one real man's sharp in-breath, about 200 ms, as the man now on spot 3 flushes yellow and his mouth drops open (the flush lasts 180 ms)",
+			"vary": { "pitch": 0.8, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/536757.mp3@70+200"],
+					"filters": [{ "type": "highpass", "freq": 150 }],
+					"env": { "points": [[0, 1], [150, 0.9], [200, 0]] },
+					"gain": 0
+				}
+			],
+			"bus": { "tail": -46, "fade": 25 }
+		},
+		{
+			"take": "b",
+			"says": "Longer male gasp: a real man's startled in-breath, about 360 ms",
+			"vary": { "pitch": 0.6, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/344415.mp3@115+370"],
+					"filters": [{ "type": "highpass", "freq": 150 }],
+					"env": { "points": [[0, 1], [300, 0.8], [370, 0]] },
+					"gain": 0
+				}
+			],
+			"bus": { "tail": -46, "fade": 30 }
+		},
+		{
+			"take": "c",
+			"says": "Three gasps from one man: three different real startled in-breaths from one recording, 260 to 330 ms, one per variation",
+			"vary": { "pitch": 0.5, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/427430.mp3@3410+280", "freesound/427430.mp3@5750+340", "freesound/427430.mp3@14710+280"],
+					"filters": [{ "type": "highpass", "freq": 150 }],
+					"env": { "points": [[0, 1], [230, 0.8], [290, 0]] },
+					"gain": 0
+				}
+			],
+			"bus": { "tail": -46, "fade": 30 }
+		},
+		{
+			"take": "d",
+			"says": "Cartoon gasp: a real voice's exaggerated 'huh!', about 220 ms, the most comic take",
+			"vary": { "pitch": 0.6, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/686364.mp3@0+230"],
+					"filters": [{ "type": "highpass", "freq": 150 }],
+					"env": { "points": [[0, 1], [180, 0.8], [230, 0]] },
+					"gain": 0
+				}
+			],
+			"bus": { "tail": -46, "fade": 25 }
+		}
+	]
+}

@@ -12,7 +12,6 @@ This is the base guidance for every write packet. Read the applicable workflow o
 - Protocol and payload contract types live with the serializer package until tests prove a separate public package. Short repo-only test helpers live in package-local support or `scripts/test-utils`, not a standalone package.
 - Keep shared compiler, runtime, serializer, and render/resume code runtime-agnostic ESM. Avoid `node:*`, `fs`, `path`, `process`, `Buffer`, and other Node-only assumptions.
 - Put file access, module resolution, hashing, environment state, and dev-server integration behind host adapters. Prefer Web APIs, `pathe` for filesystem-like paths, and `ufo` for URLs, pathnames, and queries.
-- Treat `poc/` as executable evidence and regression material, not the production framework. Do not extend its implementation unless the task explicitly owns POC maintenance.
 
 ## Contributor-facing code
 

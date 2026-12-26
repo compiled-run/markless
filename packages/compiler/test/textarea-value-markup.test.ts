@@ -3,7 +3,7 @@ import { compileTsrxModule } from '../src/index.ts';
 
 async function templateChunk(markup: string) {
 	const result = await compileTsrxModule({
-		filename: 'src/Notes.tsrx',
+		filename: 'src/Notes.tsui',
 		source: `
 import { state } from '@markless/core';
 

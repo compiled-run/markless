@@ -8,7 +8,7 @@ import {
 // A @for row that reads page state but ships no row template keeps its served value forever, so the compiler says so instead.
 
 async function compile(source: string) {
-	const compiled = await compileTsrxModule({ filename: 'src/Page.tsrx', source, symbols: [] });
+	const compiled = await compileTsrxModule({ filename: 'src/Page.tsui', source, symbols: [] });
 	return {
 		compiled,
 		errors: compiled.publicRenderPlan.diagnostics
@@ -68,6 +68,24 @@ test('a row value between two nested lists in one element that reads state is an
 	expect(errors[0]![0]).toBe('error');
 	expect(errors[0]![1]).toContain("picked === row.id ? 'on' : 'off'");
 	expect(errors[0]![1]).toContain('between two nested @for lists');
+});
+
+test('a page value between two components is no error, because the row is drawn with it in place', async () => {
+	const { compiled, errors } = await compile(`import { state } from '@markless/core';
+function Label({ text }: { readonly text: string }) @{ <i>{text}</i> }
+export default function Page() @{
+	let items = state([{ id: 'a' }]);
+	let picked = state('a');
+	<ul>
+		<button onClick={() => { picked = 'b'; items = [...items, { id: 'b' }]; }}>add</button>
+		@for (const item of items; key item.id) {
+			<li><Label text={item.id} /><p title={picked}>{picked}</p><Label text={item.id} /></li>
+		}
+	</ul>
+}`);
+	expect(errors).toEqual([]);
+	const drawn = compiled.protocolView.keyedRepeats?.[0]?.rowComponent;
+	expect(drawn?.rowChunkId).toBeDefined();
 });
 
 test('a row value between two nested lists that reads only the row item is no error', async () => {
@@ -166,7 +184,7 @@ test('a state list whose row has a value between two nested lists says it can ne
 			"let picked = state('a');",
 			"let picked = state('a');\n\tlet ROWS = state(START);",
 		);
-	const compiled = await compileTsrxModule({ filename: 'src/Page.tsrx', source, symbols: [] });
+	const compiled = await compileTsrxModule({ filename: 'src/Page.tsui', source, symbols: [] });
 	const growth = compiled.publicRenderPlan.diagnostics.filter(
 		(entry) => entry.code === KEYED_REPEAT_ROW_MINT_UNSUPPORTED_CODE,
 	);
@@ -192,7 +210,7 @@ test('a value that reads only props names them, so the build checks every caller
 		'export function Page() @{',
 		'export function Page({ label }) @{',
 	);
-	const compiled = await compileTsrxModule({ filename: 'src/Page.tsrx', source, symbols: [] });
+	const compiled = await compileTsrxModule({ filename: 'src/Page.tsui', source, symbols: [] });
 	expect(
 		compiled.publicRenderPlan.diagnostics
 			.filter((entry) => entry.code === KEYED_REPEAT_ROW_VALUE_UNPAINTED_CODE)

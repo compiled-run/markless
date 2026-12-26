@@ -5,14 +5,14 @@ import { compileTsrxModulesWithInterfaces } from './multi-module-compile-support
 async function codes(row: string, rowSignature: string, page: string) {
 	const results = await compileTsrxModulesWithInterfaces([
 		{
-			filename: 'src/row.tsrx',
-			importSource: './row.tsrx',
+			filename: 'src/row.tsui',
+			importSource: './row.tsui',
 			source: `export default function Row(${rowSignature}) @{\n\t${row}\n}\n`,
 		},
 		{
-			filename: 'src/page.tsrx',
+			filename: 'src/page.tsui',
 			source: `import { state } from '@markless/core';
-import Row from './row.tsrx';
+import Row from './row.tsui';
 
 export default function Page() @{
 	let picked = state('a');
@@ -44,8 +44,7 @@ test.fails('a component row prop that compares its row item with page state buil
 	).toEqual([]);
 });
 
-// A prop cell in the browser holds only a plain value, so an expression reading a member of an object prop has nothing to follow.
-test.fails('a row expression over a member of the object prop it was given stays current', async () => {
+test('a row expression over a member of the object prop it was given stays current', async () => {
 	expect(
 		await codes(
 			`<li id={'item-' + item.id}>{item.id}</li>`,

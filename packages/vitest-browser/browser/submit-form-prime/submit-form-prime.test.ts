@@ -1,6 +1,6 @@
 import { cleanup, renderSSR } from '@markless/vitest-browser';
 import { afterEach, expect, test } from 'vitest';
-import FormPage from './form-page.tsrx';
+import FormPage from './form-page.tsui';
 
 // A form whose submit has a handler starts its page's code when the pointer reaches the submit button
 // or focus enters the form, so the press itself does not wait for that code to load.

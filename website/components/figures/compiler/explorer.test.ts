@@ -2,10 +2,11 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { drawing } from './explorer.ts';
 import { connector, LINE_SLOTS, slipRows } from './model.ts';
+import { compactArt } from '../ink/compact-path.ts';
 
 const sceneArt = drawing();
 const page = readFileSync(new URL('../../../pages/how-it-works/compiler.mdx', import.meta.url), 'utf8');
-const piece = readFileSync(new URL('./explorer-anatomy.tsrx', import.meta.url), 'utf8');
+const piece = readFileSync(new URL('./explorer-anatomy.tsui', import.meta.url), 'utf8');
 
 describe('the compiler figure', () => {
 	it('draws the same arrow every time', () => {
@@ -36,7 +37,7 @@ describe('the compiler figure', () => {
 	});
 
 	it('is on the compiler page', () => {
-		expect(page).toContain("from '../../components/figures/compiler/explorer-anatomy.tsrx';");
+		expect(page).toContain("from '../../components/figures/compiler/explorer-anatomy.tsui';");
 	});
 });
 
@@ -45,7 +46,7 @@ describe('frozen art', () => {
 		await expect(`// Written by explorer.test.ts from explorer.ts. Run the figure test with -u to refresh.
 import type { drawing } from './explorer.ts';
 
-export const art: ReturnType<typeof drawing> = ${JSON.stringify(sceneArt, null, '\t')};
+export const art: ReturnType<typeof drawing> = ${JSON.stringify(compactArt(sceneArt), null, '\t')};
 `).toMatchFileSnapshot('./explorer.art.ts');
 	});
 });

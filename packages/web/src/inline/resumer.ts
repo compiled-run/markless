@@ -18,6 +18,7 @@ import type { MarklessExecutionLogMode } from '../dev-log.ts';
 import type { OverlayInstalledRoot, OverlayPrimedDismissalHost } from '../overlay-handoff.ts';
 import { INLINE_DEFER_LOADER_SOURCE, inlineDeferSource, type MarklessDefer } from './defer.ts';
 import type { EarlyEventRoot } from './early-events.ts';
+import { INLINE_RESUMER_PAGE_TOKEN } from './page-token.ts';
 import { marklessServedCensus } from './served-census.ts';
 import { inPlaceNavigation, IN_PLACE_NAVIGATION } from './in-place-navigation.ts';
 import { inPlaceSubmission } from './sync-policy-core.ts';
@@ -27,8 +28,8 @@ import type {
 	ProtocolInstancePaths,
 	ProtocolServedRecords,
 } from '../../../serializer/src/protocol-record-templates.ts';
-import { PROTOCOL_RECORD_KEYS } from '../../../serializer/src/protocol-record-keys.ts';
-import { setDataField } from '../../../serializer/src/value-own-field.ts';
+import { PROTOCOL_RECORD_KEYS } from '../../../serializer/src/records/keys.ts';
+import { setDataField } from '../../../serializer/src/value/own-field.ts';
 
 const listKeys = (type: keyof typeof PROTOCOL_RECORD_KEYS, list: string) =>
 	(PROTOCOL_RECORD_KEYS[type] as Readonly<Record<string, string | undefined>>)[list] ?? '';
@@ -145,6 +146,14 @@ export type InlineResumerSourceVariants = {
 	readonly wakes?: InlineWakeSources;
 	/** The document and window relay function, minified. */
 	readonly globalRelay?: string;
+	/** The form field capture, minified. */
+	readonly fieldCapture?: string;
+	/** The in-place POST submit check, minified. */
+	readonly inPlaceCheck?: string;
+	/** The in-place GET submit check, minified. */
+	readonly inPlaceNavigation?: string;
+	/** The browser file holding these texts, where the build emits one: a page swapped in refers to it. */
+	readonly file?: string;
 };
 
 /** Function expressions the wake scripts call, plus the module loader they pass. */
@@ -297,9 +306,7 @@ export const INLINE_PAGE_FORWARDS_UNKNOWN = 1;
 /** The page has branches or async boundaries, so a link click can land in an arm. */
 export const INLINE_PAGE_SCOPED = 2;
 
-// The compiled boot is shared by every page of a build, so the page facts stay a
-// free identifier the minifier keeps and the emitter substitutes.
-export const INLINE_RESUMER_PAGE_TOKEN = '__MARKLESS_INLINE_PAGE__';
+export { INLINE_RESUMER_PAGE_TOKEN };
 
 export function renderInlineResumerPageSource(source: string, page: InlineResumerPage): string {
 	if (!source.includes(INLINE_RESUMER_PAGE_TOKEN))
@@ -347,13 +354,15 @@ export function createInlineResumerStorageWakeSource(
 export const IN_PLACE_CHECK = '__mInPlace';
 
 /** The in-place submit check, emitted once per page that has a form the runtime sends in place. */
-export function createInlineInPlaceCheckSource(): string {
-	return `;self.${IN_PLACE_CHECK}||=${inPlaceSubmission.toString()};`;
+export function createInlineInPlaceCheckSource(check = inPlaceSubmission.toString()): string {
+	return `;self.${IN_PLACE_CHECK}||=${check};`;
 }
 
 /** The GET submit check, emitted once per page that has a form whose GET submits the runtime follows as a link. */
-export function createInlineInPlaceNavigationSource(): string {
-	return `;self.${IN_PLACE_NAVIGATION}||=${inPlaceNavigation.toString()};`;
+export function createInlineInPlaceNavigationSource(
+	check = inPlaceNavigation.toString(),
+): string {
+	return `;self.${IN_PLACE_NAVIGATION}||=${check};`;
 }
 
 // Appended only to a page whose state declares an app-scoped shared() definition: the
@@ -704,6 +713,8 @@ type MarklessInlineLedger = {
 	}>;
 	incomplete: null | { reason: string; ids: string[] };
 	loadClosed?: boolean;
+	// The load figure the console last showed; the instrument, which alone knows module sizes, prints a new one only when it differs.
+	printedLoad?: number;
 };
 
 // These bodies are serialized with Function.prototype.toString and inlined into
@@ -768,7 +779,10 @@ function runPrerenderInlineResumerLogSummary(mode: 'always' | 'auto'): void {
 		executed.length === 0
 			? `markless: resumed — 0.0 KB app executed, ${preloaded} modules preloaded (0 app executed) · 0.0 KB instrument`
 			: `markless: ${(loadBytes / 1024).toFixed(1)} KB executed at load · total ${(totalBytes / 1024).toFixed(1)} KB · ${executed.length} modules pending sizes`;
-	console.log(summary);
+	if (!executed.length)
+		console.log(
+			`markless: page loaded · ${((ledger.printedLoad = loadBytes) / 1024).toFixed(1)} KB executed at load (inline only)`,
+		);
 	const documentElement = document.documentElement;
 	if (documentElement) {
 		documentElement.setAttribute('data-markless-log-summary', summary);
@@ -844,7 +858,10 @@ function runGeneralInlineLogSummary(mode: 'always' | 'auto'): void {
 		executed.length === 0
 			? `markless: resumed — 0.0 KB app executed, ${preloaded} modules preloaded (0 app executed) · 0.0 KB instrument`
 			: `markless: ${(loadBytes / 1024).toFixed(1)} KB executed at load · total ${(totalBytes / 1024).toFixed(1)} KB · ${executed.length} modules pending sizes`;
-	console.log(summary);
+	if (!executed.length)
+		console.log(
+			`markless: page loaded · ${((ledger.printedLoad = loadBytes) / 1024).toFixed(1)} KB executed at load (inline only)`,
+		);
 	const documentElement = currentDocument.documentElement;
 	if (documentElement) {
 		documentElement.setAttribute('data-markless-log-summary', summary);

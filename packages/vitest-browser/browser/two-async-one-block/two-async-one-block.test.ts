@@ -1,8 +1,8 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import HarborPage from './harbor-page.tsrx';
-import LedgerPage from './ledger-page.tsrx';
-import ProfilePage from './profile-page.tsrx';
+import HarborPage from './harbor-page.tsui';
+import LedgerPage from './ledger-page.tsui';
+import ProfilePage from './profile-page.tsui';
 
 afterEach(async () => {
 	await cleanup();

@@ -3,7 +3,7 @@ import { compileTsrxModule } from '../src/index.ts';
 
 async function plainSsrMap(name: string, body: string, imports = '') {
 	const compiled = await compileTsrxModule({
-		filename: `/src/${name}.tsrx`,
+		filename: `/src/${name}.tsui`,
 		buildId: 'action-scoped',
 		resolverId: 'action-scoped',
 		symbols: [],
@@ -72,7 +72,7 @@ test.each([
 	[
 		'a child component receives the cell as a prop',
 		'let count = state(0); <div><output>{count}</output><button onClick={() => count++}>Add</button><Child value={count} /></div>',
-		"import Child from './child.tsrx';",
+		"import Child from './child.tsui';",
 	],
 	[
 		'an attribute also renders the cell',
@@ -105,7 +105,7 @@ test('a scalar action projected as children into a wrapping component stays elig
 	const map = await plainSsrMap(
 		'Wrapped',
 		'let count = state(0); let open = state(false); <Frame title="Home"><output>{count}</output><button onClick={() => count++}>Add</button><button onClick={() => (open = !open)}>Toggle</button>@if (open) { <p>Shown</p> }</Frame>',
-		"import Frame from './frame.tsrx';",
+		"import Frame from './frame.tsui';",
 	);
 	expect(planFor(map, 'state:count')).toMatchObject({ kind: 'scalar', cell: 'state:count' });
 });

@@ -1,0 +1,60 @@
+{
+	"event": "shared-god-hands-knock",
+	"range": [
+		150,
+		300
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "A coconut bonks an islander on the head: a real hollow coconut knock",
+			"vary": {
+				"pitch": 0.6,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/157541.mp3@1000+260",
+						"freesound/157541.mp3@3015+260",
+						"freesound/157541.mp3@5020+260"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 80
+						},
+						{
+							"type": "lowpass",
+							"freq": 12000
+						}
+					],
+					"env": {
+						"points": [
+							[
+								0,
+								0
+							],
+							[
+								8,
+								1
+							],
+							[
+								140,
+								0.9
+							],
+							[
+								260,
+								0
+							]
+						]
+					}
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 60
+			}
+		}
+	]
+}

@@ -13,6 +13,12 @@ vi.mock('../src/harness/exec.ts', () => ({
 		return { code: 0, stdout: '', stderr: '' };
 	},
 }));
+// The folder list is read once: compilesAhead reads it on every call, and this file calls it once per rung.
+vi.mock('../proofs/ladder.ts', async (importOriginal) => {
+	const ladder = await importOriginal<typeof import('../proofs/ladder.ts')>();
+	const folders = ladder.allRungFolders();
+	return { ...ladder, allRungFolders: () => [...folders] };
+});
 vi.mock('../src/style-export.ts', () => ({ dragonDir: () => dragon, assertDragonPin: () => {} }));
 vi.mock('../src/harness/android-libraries.ts', () => ({
 	androidLibraries: async () => ({ jars: [], resources: [], rPackages: [], key: 'libraries' }),

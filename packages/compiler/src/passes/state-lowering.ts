@@ -27,6 +27,7 @@ import {
 	PROTOCOL_PROP_GRAPH_NODE_PREFIX,
 	PROTOCOL_PROPS_GRAPH_NODE_ID,
 } from '@markless/serializer';
+import { leadingName, mentionsName, rootNamesIn } from '../artifact-helpers/names.ts';
 import { sourceWithoutStringOrCommentText } from '../artifact-helpers/source-text.ts';
 import { findLast, resolveSharedInstanceGraphPath } from './semantic-graph/collect-shared.ts';
 
@@ -263,7 +264,7 @@ export function lowerStateAccess(input: StateLoweringInput): StateLoweringArtifa
 				continue;
 			}
 
-			if (isAllowedPlainLocalWrite(write, input.semanticGraph)) continue;
+			if (write.unshownBrowserObject || isAllowedPlainLocalWrite(write, input.semanticGraph)) continue;
 
 			diagnostics.push(unresolvedWriteDiagnostic(write, input.semanticGraph.filename));
 			continue;
@@ -735,14 +736,6 @@ export function staticTemplateReadDiagnostic(
 		sourceSpan: read.sourceSpan,
 		filename: semanticGraph.filename,
 		target: read.target,
-		...(read.propMemberReads?.length
-			? {
-					propMembers: read.propMemberReads,
-					changingProps: (read.readNames ?? []).filter(
-						(name) => resolveGraphPath(name, lookup.bindings, lookup.aliases)?.binding.kind === 'prop',
-					),
-				}
-			: {}),
 	});
 	const decided = read.componentName
 		? propsOnlyReads(read, lookup, semanticGraph.moduleImports)
@@ -797,44 +790,19 @@ function propsOnlyReads(
 	return { props: [...props], ...(readsGlobals ? { readsGlobals: true as const } : {}) };
 }
 
-function listed(items: ReadonlyArray<string>, joiner = 'and'): string {
-	return items.length < 2 ? (items[0] ?? '') : `${items.slice(0, -1).join(', ')} ${joiner} ${items.at(-1)}`;
-}
-
-function callSite(
-	target: SemanticGraphArtifact['templateReads'][number]['target'] | undefined,
-	prop: string,
-): string {
-	if (target?.kind === 'class') return `class={classFor(${prop})}`;
-	if (target?.kind === 'attribute' || target?.kind === 'property')
-		return `${target.name}={valueFor(${prop})}`;
-	return `{textFor(${prop})}`;
-}
-
 function templateExpressionStaticDiagnostic({
 	source,
 	readSource,
 	sourceSpan,
 	filename,
 	target,
-	propMembers,
-	changingProps,
 }: {
 	readonly source: string;
 	readonly readSource: string;
 	readonly sourceSpan?: SourceSpan;
 	readonly filename: string;
 	readonly target?: SemanticGraphArtifact['templateReads'][number]['target'];
-	readonly propMembers?: ReadonlyArray<string>;
-	readonly changingProps?: ReadonlyArray<string>;
 }): StateLoweringDiagnostic {
-	const names = propMembers?.map((name) => `\`${name}\``);
-	const props = names && (names.length === 1 ? `the prop ${names[0]}` : `the props ${listed(names)}`);
-	const each = names && (names.length === 1 ? names[0]! : listed(names, 'or'));
-	const changing = listed(
-		(changingProps?.length ? changingProps : (propMembers ?? [])).map((name) => `\`${name}\``),
-		'or',
-	);
 	const place =
 		target?.kind === 'class'
 			? 'This class attribute'
@@ -848,12 +816,8 @@ function templateExpressionStaticDiagnostic({
 		severity: 'warning',
 		phase: 'state-lowering',
 		title: 'This expression reads state but never updates',
-		message: props
-			? `${place} reads into ${props} in \`${source}\`. The browser holds a prop only as the plain value the caller passed, and the build cannot tell whether ${each} is a plain value or an object, so the expression renders its initial value and never changes when ${changing} changes.`
-			: `${place} reads \`${readSource}\`, but only plain reads like \`{${readSource}}\` update the page today. The expression renders its initial value and never changes when \`${readSource}\` changes.`,
-		why: props
-			? 'A child keeps each prop as one value the caller passed: a string, number or boolean, never the object behind it. An expression that reads into a prop is lowered only when that cannot be an object, so no subscription exists to wake it.'
-			: 'Each template read compiles to a graph subscription with a DOM-update record; composite expressions are not lowered yet, so no subscription exists to wake this text.',
+		message: `${place} reads \`${readSource}\`, but only plain reads like \`{${readSource}}\` update the page today. The expression renders its initial value and never changes when \`${readSource}\` changes.`,
+		why: 'Each template read compiles to a graph subscription with a DOM-update record; composite expressions are not lowered yet, so no subscription exists to wake this text.',
 		primarySpan: sourceSpan ?? fallbackSpan(filename),
 		passId: 'state-lowering',
 		artifactKeys: ['semanticGraph', 'stateLowering'],
@@ -861,9 +825,8 @@ function templateExpressionStaticDiagnostic({
 		source,
 		suggestions: [
 			{
-				message: propMembers?.length
-					? `If ${names!.length === 1 ? `${each} is` : `${listed(names!)} are each`} a string, number or boolean, move the whole expression into a function declared outside the component that takes ${names!.length === 1 ? 'the prop' : 'those props'}, and call it in its place: \`${callSite(target, propMembers.join(', '))}\`. If one is an object, have the caller pass the value the expression needs as its own prop.`
-					: "Hoist the logic into a derived value: `const label = computed(() => a ? 'x' : 'y');` with `<p>{label}</p>`.",
+				message:
+					"Hoist the logic into a derived value: `const label = computed(() => a ? 'x' : 'y');` with `<p>{label}</p>`.",
 			},
 		],
 		docsUrl: 'https://markless.dev/errors/MARKLESS_TEMPLATE_EXPRESSION_STATIC',
@@ -933,8 +896,9 @@ function unresolvedWriteDiagnostic(
 		source: write.target,
 		suggestions: [
 			{
-				message:
-					'Declare the local before writing it, or move UI-changing values into state() so Markless can serialize and resume the update.',
+				message: memberExpression
+					? 'Keep the write as it is when the browser holds the value, as with document.cookie or a dataset. If the page shows the value, write it to state() as well.'
+					: 'Declare the local before writing it, or move UI-changing values into state() so Markless can serialize and resume the update.',
 			},
 		],
 		docsUrl: 'https://markless.dev/errors/MARKLESS_STATE_UNRESOLVED_WRITE',
@@ -946,7 +910,7 @@ function isMemberExpressionWriteTarget(target: string): boolean {
 	// syntax classification in state-lowering, where unresolved-write severity is owned.
 	const source = target.trim();
 	if (source.startsWith('{') || source.startsWith('[')) return false;
-	return source.includes('.') || /[$\w)]\s*\[/.test(source);
+	return source.includes('.') || /[$\p{ID_Continue})]\s*\[/u.test(source);
 }
 
 function staleLocalWriteDiagnostic(
@@ -1057,9 +1021,7 @@ function isUnloweredSharedSeed(
 	// Only code names things: a string's characters are text, so they are blanked
 	// before the scan. `${}` survives blanking because it is code.
 	const scanned = sourceWithoutStringOrCommentText(write.valueSource ?? '');
-	return [...scanned.matchAll(/(\.\s*)?\b[$A-Z_a-z][$\w]*\b/g)].some(
-		(match) => match[1] === undefined && !allowed.has(match[0].trim()),
-	);
+	return rootNamesIn(scanned).some((name) => !allowed.has(name));
 }
 
 // A nested, object or function prop default exists only where the body materializes the local, so any other read fails closed.
@@ -1094,7 +1056,7 @@ function escapedDefaultedPropDiagnostics(input: StateLoweringInput): StateLoweri
 					read.sourceSpan !== undefined &&
 					Number(componentRange[1]) <= read.sourceSpan.start &&
 					Number(componentRange[2]) >= read.sourceSpan.end &&
-					referencesIdentifier(read.source, binding.localName),
+					mentionsName(read.source, binding.localName),
 			),
 		];
 		const first = escaped[0];
@@ -1109,10 +1071,6 @@ function escapedDefaultedPropDiagnostics(input: StateLoweringInput): StateLoweri
 				]
 			: [];
 	});
-}
-
-function referencesIdentifier(source: string, name: string): boolean {
-	return new RegExp(`(^|[^$\\w.])${name}($|[^$\\w])`).test(source);
 }
 
 function escapedDefaultedPropDiagnostic(
@@ -1507,8 +1465,7 @@ function pathStartsWith(path: ReadonlyArray<string>, prefix: ReadonlyArray<strin
 }
 
 function graphPathRoot(source: string): string | null {
-	const match = /^\s*([$A-Z_a-z][$\w]*)/.exec(source);
-	return match?.[1] ?? null;
+	return leadingName(source) ?? null;
 }
 
 function hasDynamicBracketSegment(source: string): boolean {

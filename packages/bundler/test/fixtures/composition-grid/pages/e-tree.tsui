@@ -1,0 +1,5 @@
+import TreePage from '../../../../../vitest-browser/browser/row-of-components/tree-page.tsui';
+
+export default function Page() @{
+	<TreePage />
+}

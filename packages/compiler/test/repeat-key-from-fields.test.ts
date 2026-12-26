@@ -4,7 +4,7 @@ import { compileTsrxModule } from '../src/index.ts';
 // A @for key joined from the row's own fields travels as pieces of text and item paths the browser joins per row.
 async function compile(header: string, key: string, extra = '') {
 	return compileTsrxModule({
-		filename: 'src/rows.tsrx',
+		filename: 'src/rows.tsui',
 		symbols: [],
 		source: `import { state } from '@markless/core';
 export function Rows() @{

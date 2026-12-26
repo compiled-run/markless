@@ -1,7 +1,7 @@
 import { decodePayloadScriptsFromDocument } from '@markless/web/payload';
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, renderServerHTML, renderStreamShell } from '../src/index.ts';
-import KilnResume from './fixtures/chained-async-kiln-resume.tsrx';
+import KilnResume from './fixtures/chained-async-kiln-resume.tsui';
 
 afterEach(() => cleanup());
 

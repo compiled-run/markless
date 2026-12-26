@@ -16,14 +16,14 @@ import {
 	type NativeScriptEngine,
 	type NativeViewArtifact,
 } from '@markless/compiler/native';
+import { isMarklessSourceFile, MARKLESS_SOURCE_ENDINGS } from '@markless/compiler/source-files';
 import {
 	buildRouteManifestFromFileIds,
 	matchRouteManifest,
 	type RouteManifest,
 } from '@markless/router';
-import { iconSourceTransform, type IconsOptions } from '@markless/icons/vite';
 import type { NativeAppPayload, NativeViewPayload } from '@markless/serializer';
-import { uiIconsOptions } from '@markless/ui-tools';
+import { ui, type UiOptions } from '@markless/ui/vite';
 import { NATIVE_APP_VERSION, NATIVE_NOT_FOUND_ROUTE } from '@markless/serializer/native-view';
 import {
 	booleanCellsOf,
@@ -115,7 +115,7 @@ const MODULE_EXTENSIONS = [
 	'.jsx',
 	'.mjs',
 	'.cjs',
-	'.tsrx',
+	...MARKLESS_SOURCE_ENDINGS,
 	'.json',
 ];
 
@@ -138,9 +138,33 @@ const withJsonModules = (read: ReadModule | undefined): ReadModule | undefined =
 		};
 	});
 
-/** Compiles one `.tsrx` module through the real compiler, then lowers its analysis to the native view payload. */
+/** Compiles one `.tsui` module through the real compiler, then lowers its analysis to the native view payload. */
 /** What the web build's `ui()` plugin does to each source before markless compiles it: icon tags become inline `<svg>`. */
-export type NativeSourceTransform = ReturnType<typeof iconSourceTransform>;
+export type NativeSourceTransform = (
+	code: string,
+	filename: string,
+) => Promise<{ code: string | undefined; warnings: string[] }>;
+
+type IconsOptions = Exclude<UiOptions['icons'], false | undefined>;
+type TransformHandler = (
+	this: { warn(message: string): void; info(message: string): void },
+	code: string,
+	id: string,
+) => Promise<{ code: string } | undefined>;
+
+/** The app's own `ui()` plugin run without Vite, so a phone build rewrites icon tags exactly as the web build does. */
+const uiPluginTransform = (icons?: IconsOptions): NativeSourceTransform => {
+	const handler = (ui({ icons }).transform as { handler: TransformHandler }).handler;
+	return async (code, filename) => {
+		const warnings: string[] = [];
+		const result = await handler.call(
+			{ warn: (message) => warnings.push(message), info: () => {} },
+			code,
+			filename,
+		);
+		return { code: result?.code, warnings };
+	};
+};
 
 let uiIcons: NativeSourceTransform | undefined;
 /** `ui()`'s icons, as an app's web build applies them unless its config turns them off; one per process, so packs load once. */
@@ -150,8 +174,8 @@ const sourceTransformOf = (icons: false | IconsOptions | NativeSourceTransform |
 		: typeof icons === 'function'
 			? icons
 			: icons
-				? iconSourceTransform(uiIconsOptions(icons))
-				: (uiIcons ??= iconSourceTransform(uiIconsOptions()));
+				? uiPluginTransform(icons)
+				: (uiIcons ??= uiPluginTransform());
 
 const transformed = async (
 	module: { readonly filename: string; readonly source: string },
@@ -166,10 +190,10 @@ export async function compileNativeComponent(input: {
 	readonly source: string;
 	/** The `icons` option of the app's `ui()` plugin (`false`: off); by default its icon tags become inline `<svg>` as on the web. */
 	readonly icons?: false | IconsOptions | NativeSourceTransform;
-	/** The module's page file when it is a page (`pages/[fruit].tsrx`); the router derives its route. */
+	/** The module's page file when it is a page (`pages/[fruit].tsui`); the router derives its route. */
 	readonly page?: string;
 	/**
-	 * Reads a module this one imports (`./Stepper.tsrx`), so its components can be built in place; the caller owns file
+	 * Reads a module this one imports (`./Stepper.tsui`), so its components can be built in place; the caller owns file
 	 * access. Without it, an imported component is refused.
 	 */
 	readonly readModule?: (
@@ -438,7 +462,7 @@ export async function compileNativeComponent(input: {
 	if (styled)
 		for (const file of graphs.keys()) {
 			const module = read.get(file);
-			if (file === input.filename || !module || !file.endsWith('.tsrx')) continue;
+			if (file === input.filename || !module || !isMarklessSourceFile(file)) continue;
 			built.push(
 				...(await compileTsrxModule({ ...module, symbols: [] })).publicRenderPlan
 					.styleScopes,
@@ -564,7 +588,7 @@ export type NativeAppBuild = {
 };
 
 /**
- * Compiles every page of an app (`pages/index.tsrx`, `pages/orders/[id].tsrx`...) into one payload: the router's own
+ * Compiles every page of an app (`pages/index.tsui`, `pages/orders/[id].tsui`...) into one payload: the router's own
  * manifest gives each page's route and the match order, and each page's links are checked against it. A page's styles are
  * the app document's stylesheets, then its own and its components'; Dragon compiles each styled page once.
  */
@@ -574,7 +598,7 @@ export async function compileNativeApp(input: {
 		readonly filename: string;
 		readonly source: string;
 	}>;
-	/** The app's `document.tsrx`: the stylesheets it imports reach every page, as on the web. */
+	/** The app's `document.tsui`: the stylesheets it imports reach every page, as on the web. */
 	readonly document?: { readonly filename: string; readonly source: string };
 	readonly readModule?: Parameters<typeof compileNativeComponent>[0]['readModule'];
 	readonly readStylesheet?: ReadStylesheet;

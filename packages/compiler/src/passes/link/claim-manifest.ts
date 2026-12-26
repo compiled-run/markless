@@ -203,6 +203,8 @@ function missingWakeResolverDiagnostic(source: string): CompilerDiagnostic {
 // two sets that neither contain the other are a contradiction.
 export function linkedResolverClaimVerdict(input: {
 	readonly resolverId: string;
+	// The component file the resolver serves, named to the developer in place of the resolver's id.
+	readonly component?: string;
 	readonly current: ReadonlyArray<string> | undefined;
 	readonly next: ReadonlyArray<string> | undefined;
 }): LinkedResolverClaimVerdict {
@@ -218,16 +220,16 @@ export function linkedResolverClaimVerdict(input: {
 			code: 'MARKLESS_RESOLVER_CLAIMS_DIVERGED',
 			severity: 'error',
 			phase: 'capture-analysis',
-			title: 'Resolver claim sets disagree',
-			message: `MARKLESS_RESOLVER_CLAIMS_DIVERGED: Resolver ${JSON.stringify(input.resolverId)} has incompatible final claim sets.`,
-			why: 'Neither claim set contains the other, so accepting either would drop symbol routes the resolver still owns.',
+			title: 'Two compiles of one component disagree',
+			message: `Two compiles of ${input.component ?? 'a component'} disagree about which event handlers the page can load for it.`,
+			why: 'The server and the browser each compiled this component, and each listed handlers the other did not. Serving either list would leave some of its buttons or inputs with no code to run, so Markless stops instead of serving a page that looks fine but does nothing.',
 			passId: CLAIM_MANIFEST_PASS_ID,
 			artifactKeys: ['linkedClaims'],
 			source: input.resolverId,
 			suggestions: [
 				{
 					message:
-						'This is a Markless bug, not a fault in your code. Restart the dev server or rerun the build, and report the edit that led to it.',
+						'This is a Markless bug, not a fault in your code. Save the file once more; if this stays, restart the dev server (or rerun the build), and report the edits that led here.',
 				},
 			],
 			docsUrl: 'https://markless.dev/errors/MARKLESS_RESOLVER_CLAIMS_DIVERGED',

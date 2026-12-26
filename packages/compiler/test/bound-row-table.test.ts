@@ -11,8 +11,8 @@ function itemRow(edge: number, symbol: number): JsonBoundRow {
 	const route = { componentEdgeId, componentEdgePath: [componentEdgeId] };
 	return {
 		id: `bound:symbol%3A${symbol}:component-edge%3A${edge}`,
-		baseSymbolId: `imported:components%2Fitem.tsrx:symbol:${symbol}`,
-		loaderSymbolId: `imported:components%2Fitem.tsrx:symbol:${symbol}`,
+		baseSymbolId: `imported:components%2Fitem.tsui:symbol:${symbol}`,
+		loaderSymbolId: `imported:components%2Fitem.tsui:symbol:${symbol}`,
 		instancePath: `c${edge}:`,
 		componentEdgePath: [componentEdgeId],
 		ancestry: [{}],
@@ -60,8 +60,8 @@ test('every bound row is rebuilt from per-symbol slots and per-edge routes', () 
 test('two child modules that number a symbol alike keep their own slots', () => {
 	const toaster = {
 		...itemRow(7, 3),
-		baseSymbolId: 'imported:components%2Ftoaster.tsrx:symbol:3',
-		loaderSymbolId: 'imported:components%2Ftoaster.tsrx:symbol:3',
+		baseSymbolId: 'imported:components%2Ftoaster.tsui:symbol:3',
+		loaderSymbolId: 'imported:components%2Ftoaster.tsui:symbol:3',
 		captureSlots: itemRow(7, 3).captureSlots.slice(1),
 	};
 	const mixed = [...rows, toaster];

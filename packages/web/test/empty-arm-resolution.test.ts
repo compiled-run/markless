@@ -28,6 +28,16 @@ function element(tagName: string, childNodes: unknown[] = []) {
 	};
 }
 
+// The nodes a commit moves know their parent, as a page's do.
+function placed<T extends { childNodes: unknown[] }>(root: T): T & { insertBefore(node: object, before: object): void } {
+	for (const child of root.childNodes) Object.assign(child as object, { parentNode: root });
+	return Object.assign(root, {
+		insertBefore(node: object, before: object) {
+			root.childNodes.splice(root.childNodes.indexOf(before), 0, Object.assign(node, { parentNode: root }));
+		},
+	});
+}
+
 type Journal = Array<{ readonly type: string; readonly locator: string; readonly fragment?: unknown }>;
 
 /**
@@ -37,7 +47,7 @@ type Journal = Array<{ readonly type: string; readonly locator: string; readonly
 function descriptionRuntime(options: { readonly resolves: boolean }) {
 	const start = { nodeType: 8, data: 'markless:branch:branch-site:0' };
 	const end = { nodeType: 8, data: '/markless:branch:branch-site:0' };
-	const root = element('DIV', [start, end]);
+	const root = placed(element('DIV', [start, { nodeType: 3, textContent: 'Saved to drafts' }, end]));
 	const graph = createRuntimeGraph({
 		cells: [
 			{ graphNodeId: 'state:description', value: 'Saved to drafts' },
@@ -75,52 +85,40 @@ function descriptionRuntime(options: { readonly resolves: boolean }) {
 			html: String(context.graph.read('state:description') ?? ''),
 			...(options.resolves ? { resolved: true } : {}),
 		}),
-		renderBranchHtml: (html: string) => (html ? [{ nodeType: 3, data: html }] : []),
+		renderBranchHtml: (html: string) => (html ? [{ nodeType: 3, nodeValue: html, textContent: html }] : []),
 		applyDomJournal(entries: Journal) {
 			journal.push(...entries);
 		},
 	} as never);
-	return { resume, graph, journal };
+	const shown = () => root.childNodes.flatMap((node) => (node as { textContent?: string }).textContent ?? []);
+	return { resume, graph, journal, shown };
 }
 
 test('an arm that resolves to empty text renders empty instead of throwing', async () => {
-	const { resume, graph, journal } = descriptionRuntime({ resolves: true });
+	const { resume, graph, journal, shown } = descriptionRuntime({ resolves: true });
 	await resume.start();
 
 	await graph.write({ graphNodeId: 'state:description', value: '' });
 	await settled();
 
-	expect(journal).toEqual([
-		{ type: 'removeRange', locator: 'branch:branch-site:0' },
-		{ type: 'insertRange', locator: 'branch:branch-site:0:start', fragment: [] },
-	]);
+	expect(shown()).toEqual(['']);
+	expect(journal).toEqual([]);
 });
 
 test('an arm that resolved empty refreshes to text and back to empty', async () => {
-	const { resume, graph, journal } = descriptionRuntime({ resolves: true });
+	const { resume, graph, journal, shown } = descriptionRuntime({ resolves: true });
 	await resume.start();
 
 	await graph.write({ graphNodeId: 'state:description', value: '' });
 	await settled();
 	await graph.write({ graphNodeId: 'state:description', value: 'Undo available' });
 	await settled();
-	const afterText = journal.at(-1);
+	expect(shown()).toEqual(['Undo available']);
 
 	await graph.write({ graphNodeId: 'state:description', value: '' });
 	await settled();
-
-	expect(afterText).toEqual({
-		type: 'insertRange',
-		locator: 'branch:branch-site:0:start',
-		fragment: [{ nodeType: 3, data: 'Undo available' }],
-	});
-	// Back to empty: still the branch's own anchor pair, still no throw.
-	expect(journal.at(-1)).toEqual({
-		type: 'insertRange',
-		locator: 'branch:branch-site:0:start',
-		fragment: [],
-	});
-	expect(journal.every((entry) => entry.locator.startsWith('branch:branch-site:0'))).toBe(true);
+	expect(shown()).toEqual(['']);
+	expect(journal).toEqual([]);
 });
 
 test('an arm the update could not resolve still fails loudly', async () => {

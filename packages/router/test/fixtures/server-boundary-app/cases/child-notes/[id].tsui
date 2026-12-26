@@ -1,0 +1,10 @@
+import type { PageProps } from '@markless/router';
+import { AddRowButton } from '../../components/add-row-button.tsui';
+import { NoteReader } from '../../components/note-reader.tsui';
+
+export default function ChildNote({ params }: PageProps<{ id: string }>) @{
+	<main>
+		<NoteReader name={params.id} />
+		<AddRowButton />
+	</main>
+}

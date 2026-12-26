@@ -32,6 +32,7 @@ import {
 } from './event-current-target.ts';
 import type { OverlayFocusOriginHost } from './overlay-handoff.ts';
 import type {
+	ArmRegisteringRoot,
 	ResumeArmRegistration,
 	ElementHandleRegistry,
 	ResumeAsyncBoundaryRecord,
@@ -92,6 +93,8 @@ type ExecutionLogGlobal = typeof globalThis & {
 		readonly selector?: string;
 		readonly dispatchModuleId?: string;
 		readonly noMatch?: boolean;
+		readonly element?: ResumeDomElement;
+		readonly threw?: boolean;
 	}) => void | Promise<void>;
 };
 
@@ -344,7 +347,7 @@ export function createEventWiring(input: {
 	readonly behaviorHostIdsForAncestors: (element: ResumeDomElement | undefined) => string[];
 	readonly delegatedTriggers?: ResumeRuntimeInput['delegatedTriggers'];
 	readonly asyncBoundaries?: () => Iterable<ResumeAsyncBoundaryRecord>;
-	readonly failEnclosingCatch?: (element: ResumeDomElement, error: unknown) => Promise<boolean>;
+	readonly failEnclosingCatch?: (element: ResumeDomElement, error: unknown) => Promise<boolean | undefined>;
 }) {
 	const readHandle = marklessHandleFocusReader(input.elementHandles.get);
 	const eventRecords = new WeakMap<ResumeDomElement, Map<string, ResumeEventRecord>>();
@@ -635,6 +638,7 @@ export function createEventWiring(input: {
 				before: marklessExecutionLogSnapshot(),
 				view: input.view,
 				selector,
+				element: target,
 				noMatch: true,
 				dispatchModuleId: 'web:resume-events',
 			});
@@ -653,7 +657,7 @@ export function createEventWiring(input: {
 		}
 		const propagation = trackPropagationStops(event, options.propagationStopped);
 		let stopAfterElement: ResumeDomElement | undefined;
-		const releaseControlEdits = marklessNoteControlEdits(target);
+		const releaseControlEdits = marklessNoteControlEdits(target, event);
 		try {
 			for (const matched of path) {
 				if (stopAfterElement && matched.element !== stopAfterElement) return;
@@ -703,7 +707,7 @@ export function createEventWiring(input: {
 			selector,
 			marklessExecutionLogSnapshot(),
 			stopsImmediately,
-			async () => {
+			async (rowScope) => {
 				for (const hostNodeId of [
 					...input.behaviorHostIdsForAncestors(element),
 					eventRecord.hostNodeId,
@@ -716,19 +720,9 @@ export function createEventWiring(input: {
 					if (starting) await starting;
 				}
 				await settleWriteObservers();
-				// Which rendered row this record belongs to. A bound symbol's id names
-				// only the component edge, so without this the handler for row B would
-				// spell the same node as the handler for row A - the write lands
-				// nowhere, or worse, on the wrong row.
-				const rowScope = marklessRecordRowScope(
-					eventRecord.hostNodeId,
-					input.graph,
-					eventRecord.forwarded,
-				);
-				const locals = rowScope?.length
+				return rowScope?.length
 					? (await import('./fns/row-locals.ts')).marklessRowLocals(input, element)
 					: undefined;
-				return { rowScope, locals };
 			},
 		);
 	}
@@ -765,10 +759,8 @@ export function createEventWiring(input: {
 				}
 				// A nested row's instance also names the items of the rows enclosing it.
 				return {
-					locals: {
-						...(repeat as { readonly locals?: () => object }).locals?.(),
-						...repeats.rowLocals(input.graph, repeat, rowKey),
-					},
+					...(repeat as { readonly locals?: () => object }).locals?.(),
+					...repeats.rowLocals(input.graph, repeat, rowKey),
 				};
 			},
 		);
@@ -791,10 +783,7 @@ export function createEventWiring(input: {
 		selector: string,
 		beforeExecution: Set<string> | undefined,
 		stopsImmediately: (() => boolean) | undefined,
-		prepare: () => Promise<{
-			readonly rowScope?: MarklessRowScope | undefined;
-			readonly locals?: Record<string, unknown>;
-		}>,
+		prepare: (rowScope: MarklessRowScope | undefined) => Promise<Record<string, unknown> | undefined>,
 	): Promise<void> {
 		if (record.syncPolicy && !options.syncPolicyAlreadyApplied) {
 			marklessControlEditsRead(event);
@@ -813,6 +802,7 @@ export function createEventWiring(input: {
 		// Opened before the try: beginning the window cannot throw, and the finally
 		// that closes it then needs no guard.
 		const focusCommit = marklessBeginFocusCommit(input.graph.hasPendingFlush);
+		let threw = false;
 		// Only a real DOM event opens a user action; every call this dispatch makes inherits it.
 		const form = submittedForm(event);
 		const userActionToken: DispatchSpan = {
@@ -826,7 +816,12 @@ export function createEventWiring(input: {
 		dispatchSpans().add(userActionToken);
 		try {
 			await input.prepareRuntimeShared();
-			const { rowScope, locals } = await prepare();
+			// Which rendered row this record belongs to. A bound symbol's id names
+			// only the component edge, so without this the handler for row B would
+			// spell the same node as the handler for row A - the write lands
+			// nowhere, or worse, on the wrong row.
+			const rowScope = marklessRecordRowScope(hostNodeId, input.graph, (record as ResumeEventRecord).forwarded);
+			const locals = await prepare(rowScope);
 			// A widget rooted inside this row files its handles under the row, which only the row-scoped qualifier reaches.
 			const runSymbol = async (
 				symbolId: string,
@@ -872,6 +867,8 @@ export function createEventWiring(input: {
 								),
 							)
 							.catch(() => undefined);
+						// Only a build preloads the marks' code; on a dev server the pass waits for it, so both still paint together.
+						if (import.meta.env?.DEV && painted) void hold.then(graph.holdFlush?.());
 					}
 					// A body that returns a promise owns what follows, which may be the navigation it started.
 					marklessEventHandled(input.root, event);
@@ -953,6 +950,7 @@ export function createEventWiring(input: {
 						if (!(await input.failEnclosingCatch?.(element, error))) throw error;
 					});
 		} catch (error) {
+			threw = true;
 			await report(error, activeSymbolId);
 			throw error;
 		} finally {
@@ -972,6 +970,8 @@ export function createEventWiring(input: {
 				before: beforeExecution,
 				view: input.view,
 				selector,
+				element,
+				threw,
 				dispatchModuleId: 'web:resume-events',
 			});
 		}
@@ -1064,6 +1064,8 @@ async function marklessLogInteraction(input: {
 	readonly selector?: string;
 	readonly dispatchModuleId?: string;
 	readonly noMatch?: boolean;
+	readonly element?: ResumeDomElement;
+	readonly threw?: boolean;
 }): Promise<void> {
 	const global = globalThis as ExecutionLogGlobal;
 	if (!global.__mxLog) return;
@@ -1076,7 +1078,6 @@ async function marklessLogInteraction(input: {
 	}
 }
 
-type ArmRegisteringRoot = { readonly __marklessArmRegistering?: ReadonlySet<ResumeArmRegistration> };
 type PressTurn = {
 	readonly entries: Set<ResumeArmRegistration>;
 	readonly started: Promise<void>;

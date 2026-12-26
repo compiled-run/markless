@@ -6,6 +6,7 @@ import {
 	encodeStreamedArmRecords,
 	type ProtocolStatePayload,
 	type ProtocolStreamedArmPatch,
+	type ProtocolStreamedStatePatch,
 	type ProtocolSyncPolicy,
 	type ProtocolSyncPolicyCondition,
 } from '@markless/serializer';
@@ -21,9 +22,12 @@ import {
 	MARKLESS_PENDING_MIN_VISIBLE_MS,
 	MARKLESS_REVEAL_TRAIN_CADENCE_MS,
 } from './pending-timing.ts';
-import { IN_PLACE_CHECK } from './inline/resumer.ts';
+import { IN_PLACE_CHECK, type InlineResumerSourceVariants } from './inline/resumer.ts';
 import { IN_PLACE_NAVIGATION } from './inline/in-place-navigation.ts';
 import {
+	artifactInlineResumerSources,
+	armFieldCaptureSource,
+	armGlobalRelaySource,
 	artifactResumeModuleUrl,
 	assembleSsrContainer,
 	renderSsrOutput,
@@ -313,6 +317,7 @@ async function* streamArmAppends(input: {
 						input.options.nonce,
 						input.shellState,
 						input.renderContext.streaming.caughtErrors?.get(arm.boundaryId),
+						artifactInlineResumerSources(input.component),
 					),
 				);
 			}
@@ -454,6 +459,7 @@ function renderArmAppend(
 	nonce: string | undefined,
 	shellState: ProtocolStatePayload | undefined,
 	caughtError: string | undefined,
+	sources: InlineResumerSourceVariants | undefined,
 ): string {
 	const renderedAnchor = output.structure?.anchors.find(
 		(candidate) => candidate.kind === 'async' && candidate.id === arm.boundaryId,
@@ -501,10 +507,23 @@ function renderArmAppend(
 			)
 			.map((definition) => [definition.graphNodeId, definition]),
 	);
-	const patch: Pick<ProtocolStatePayload, 'cells' | 'computed'> = encodeProtocolPayloadLists(
-		'markless/state',
-		{ cells, computed: serializeRuntimeAsyncSnapshots([...computedById.values()]) },
+	// A shared family first rendered in this arm was never in the shell's state.
+	const shellDefinitionIds = new Set(
+		(shellState?.sharedDefinitions ?? []).map((definition) => definition.id),
 	);
+	const sharedDefinitions = (output.state?.sharedDefinitions ?? []).filter(
+		(definition) => !shellDefinitionIds.has(definition.id),
+	);
+	const shellSeedIds = new Set((shellState?.sharedSeeds ?? []).map((seed) => seed.graphNodeId));
+	const sharedSeeds = (output.state?.sharedSeeds ?? []).filter(
+		(seed) => !shellSeedIds.has(seed.graphNodeId),
+	);
+	const patch: ProtocolStreamedStatePatch = encodeProtocolPayloadLists('markless/state', {
+		cells,
+		computed: serializeRuntimeAsyncSnapshots([...computedById.values()]),
+		...(sharedDefinitions.length ? { sharedDefinitions } : {}),
+		...(sharedSeeds.length ? { sharedSeeds } : {}),
+	});
 	const armEvents = withPaintedBlockEvents(
 		armRecords,
 		nested,
@@ -532,7 +551,7 @@ function renderArmAppend(
 		`<template m:arm="${escapeAttribute(arm.boundaryId)}">${withArmEventHostMarks(armEvents, armHtml)}</template>` +
 		`<script type="${PROTOCOL_STREAMED_ARM_SCRIPT_TYPE}" data-boundary="${escapeAttribute(arm.boundaryId)}"${nonceAttribute}>${escapeScriptJson(JSON.stringify(armPatch))}</script>` +
 		`<script type="${PROTOCOL_STATE_PATCH_SCRIPT_TYPE}" data-graph-node="${escapeAttribute(arm.graphNodeId)}"${nonceAttribute}>${escapeScriptJson(JSON.stringify(patch))}</script>` +
-		`<script${nonceAttribute}>${escapeInlineScript(inPlaceFormChecksSource(servedArmRecords))}__mArm(${escapeScriptJson(revealArguments)})</script>`
+		`<script${nonceAttribute}>${escapeInlineScript(inPlaceFormChecksSource(servedArmRecords, sources) + armGlobalRelaySource(servedArmRecords, sources) + armFieldCaptureSource(servedArmRecords, sources))}__mArm(${escapeScriptJson(revealArguments)})</script>`
 	);
 }
 

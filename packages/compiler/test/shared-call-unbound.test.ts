@@ -40,12 +40,12 @@ export function Widget() @{
 `;
 
 async function graphOf(source: string) {
-	return buildSemanticGraph({ filename: 'src/page.tsrx', source });
+	return buildSemanticGraph({ filename: 'src/page.tsui', source });
 }
 
 async function compile(source: string) {
 	return compileTsrxModule({
-		filename: 'src/page.tsrx',
+		filename: 'src/page.tsui',
 		source,
 		buildId: 'build',
 		resolverId: 'resolver',
@@ -72,7 +72,7 @@ test('an unbound shared call is refused at compile time', async () => {
 			artifactKeys: ['semanticGraph'],
 			source: 'krs',
 			primarySpan: {
-				filename: 'src/page.tsrx',
+				filename: 'src/page.tsui',
 				start: callStart,
 				end: callStart + 'krs()'.length,
 			},

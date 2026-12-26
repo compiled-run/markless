@@ -395,7 +395,7 @@ export function cloudflareWorkerTrimPlugin(): Plugin {
 			},
 		},
 		load(id) {
-			if (id === EMPTY_PUBLIC_ASSETS) return 'export default {};';
+			if (id === EMPTY_PUBLIC_ASSETS) return 'export default new Set();';
 		},
 	};
 }

@@ -3,22 +3,22 @@ import type { ErrorEntry } from '../types.ts';
 
 export const entry: ErrorEntry = {
 	code: 'MARKLESS_COMPONENT_TAG_UNRESOLVED',
-	title: 'A component tag like <ui.Tabs> is not imported',
+	title: 'A component tag is not imported or declared',
 	area: 'components',
 	packageName: '@markless/compiler',
 	stage: 'compile',
 	severity: 'error',
-	description: 'Member component tag must come from an import: a Markless build error.',
+	description:
+		'Component tag must name an imported or declared component: a Markless build error.',
 	printed: [
-		'MARKLESS_COMPONENT_TAG_UNRESOLVED: Cannot resolve `<<tagName> />` because `<rootName>` is not imported in this file.',
-		'The compiler links a child component to the module it comes from at build time. Without an import it cannot find the component to render, and dropping the tag silently would delete the subtree.',
-		"Import the object that holds the component, for example `import * as <rootName> from './<rootName>.tsrx';` or `import { <rootName> } from './<rootName>.ts';`.",
+		'MARKLESS_COMPONENT_TAG_UNRESOLVED: Cannot resolve `<<tagName> />` because `<tagName>` is neither imported nor declared in this file.',
+		'The compiler links a child component to the module it comes from at build time. A tag that names nothing has no component to render, and emitting it anyway fails only when the page renders on the server.',
+		'Import `<tagName>` from the module that exports it, or declare it in this file.',
 		'https://markless.dev/errors/MARKLESS_COMPONENT_TAG_UNRESOLVED',
 	],
 	structured: true,
-	why: 'The compiler links a child component to the module it comes from at build time. Without an import it cannot find the component to render, and dropping the tag silently would delete the subtree.',
-	suggestion:
-		"Import the object that holds the component, for example `import * as <rootName> from './<rootName>.tsrx';` or `import { <rootName> } from './<rootName>.ts';`.",
+	why: 'The compiler links a child component to the module it comes from at build time. A tag that names nothing has no component to render, and emitting it anyway fails only when the page renders on the server.',
+	suggestion: 'Import `<tagName>` from the module that exports it, or declare it in this file.',
 	sources: [
 		{
 			id: 'f0',

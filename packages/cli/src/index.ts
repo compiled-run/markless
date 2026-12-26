@@ -1,3 +1,5 @@
+import { findNodeAtLocation, parseTree } from 'jsonc-parser';
+import { isMarklessSourceFile } from '@markless/compiler/source-files';
 import { basename, dirname, normalize, resolve } from 'pathe';
 import { withoutTrailingSlash } from 'ufo';
 import {
@@ -19,10 +21,14 @@ import {
 	addWorkspaceMember,
 	detectEnclosingWorkspace,
 	joinsWorkspace,
+	npmVersion,
 	planInstall,
+	standsAlone,
 	workspaceJoinNote,
 	type EnclosingWorkspace,
 } from './workspace.ts';
+import { pnpmWorkspaceYaml } from './pnpm-settings.ts';
+import { tsrxLinters, withTsrxLinters } from './tsrx-lint.ts';
 import { STARTER_DEV_PORTS } from './starter-ports.ts';
 
 export { STARTER_DEV_PORTS } from './starter-ports.ts';
@@ -61,12 +67,12 @@ export const STARTER_CHOICES = [
 	{
 		value: 'minimal',
 		label: 'Learn Markless',
-		hint: 'A small TSRX counter app. Best first project.',
+		hint: 'A small TSUI counter app. Best first project.',
 	},
 	{
 		value: 'app',
 		label: 'Build an app',
-		hint: 'A routed app with document.tsrx plus 404 and 500 pages.',
+		hint: 'A routed app with document.tsui plus 404 and 500 pages.',
 	},
 	{
 		value: 'docs',
@@ -82,17 +88,11 @@ export const STARTER_CHOICES = [
 
 export const EDITOR_CHOICES = [
 	{ value: 'vscode', label: 'VS Code', hint: 'Also Cursor and Windsurf.' },
-	{ value: 'zed', label: 'Zed', hint: '' },
+	{ value: 'zed', label: 'Zed', hint: 'Writes no editor settings yet.' },
 	{ value: 'none', label: 'Other', hint: 'Writes no editor settings.' },
 ] as const satisfies readonly Choice<Editor>[];
 
-const EDITOR_SETTINGS_DIRECTORIES = { vscode: '.vscode/', zed: '.zed/' } as const;
-
-const EDITOR_README_NOTES: Record<Editor, string> = {
-	vscode: '`.vscode/extensions.json` recommends that TSRX extension, and `.vscode/settings.json` turns on\nEmmet in `.tsrx` files.',
-	zed: "`.zed/settings.json` opens `.tsrx` files as TSX and loads the Markless TypeScript plugin into\nZed's TypeScript language server.",
-	none: 'This app was created without editor settings files, so your editor reads `tsconfig.json` alone.',
-};
+const EDITOR_SETTINGS_DIRECTORIES = { vscode: '.vscode/' } as const;
 
 /** Picks the editor whose integrated terminal is running this setup, falling back to VS Code. */
 export function detectEditor(env: ProgramRuntime['env']): Editor {
@@ -437,7 +437,7 @@ export class CreateProgram {
 		await writeStarter(
 			{ ...options, editor: options.editor ?? detectEditor(runtime.env) },
 			targetDir,
-			runtime.fs,
+			runtime,
 		);
 
 		if (options.git) {
@@ -454,6 +454,9 @@ export class CreateProgram {
 
 		if (options.install) {
 			await installDependencies(options, targetDir, runtime);
+		} else if (options.packageManager === 'npm') {
+			const plan = installPlan(options, runtime);
+			if (plan.command === 'npx' && plan.note) runtime.stdout?.write(plan.note);
 		}
 
 		const agentResults = await addAgentSkills(options.agents, runtime);
@@ -471,6 +474,11 @@ export class CreateProgram {
 	async run(args: readonly string[], runtime: ProgramRuntime): Promise<void> {
 		if (args[0] === 'agents') {
 			await this.runAgentsCommand(args.slice(1), runtime);
+			return;
+		}
+		if (args[0] === 'upgrade') {
+			const { runUpgradeCommand } = await import('./upgrade-tsui/command.ts');
+			await runUpgradeCommand(args.slice(1), runtime);
 			return;
 		}
 		const input = this.validate(args, runtime);
@@ -810,9 +818,26 @@ async function ensureWritableTarget(
 async function writeStarter(
 	options: CreateOptions & { readonly editor: Editor },
 	targetDir: string,
-	fs: ProgramFileSystem,
+	runtime: ProgramRuntime,
 ): Promise<void> {
+	const fs = runtime.fs;
 	const files = await starterFiles(options, fs);
+	const manager = options.packageManager;
+	const alone = standsAlone({
+		enclosing: options.enclosingWorkspace,
+		workspace: options.workspace,
+	});
+	const manifest = files.find((file) => file.path === 'package.json')!;
+	if (manager === 'pnpm' && alone) {
+		files.push({
+			path: 'pnpm-workspace.yaml',
+			contents: pnpmWorkspaceYaml(runtime.env, tsrxLinters(manifest.contents)),
+		});
+	}
+	files[files.indexOf(manifest)] = {
+		...manifest,
+		contents: withTsrxLinters(manifest.contents, { manager, standsAlone: alone }),
+	};
 
 	await Promise.all(
 		files.map(async (file) => {
@@ -844,29 +869,53 @@ async function starterFiles(
 		);
 
 	const renderedFiles = renderTemplateFiles(files, {
-		devCommand: devCommand(options),
-		editorNote: EDITOR_README_NOTES[options.editor],
-		marklessVersion: await marklessVersionRange(fs),
+		devUrl: `http://localhost:${STARTER_DEV_PORTS[options.starter]}`,
+		install: `${options.packageManager} install`,
+		marklessVersion: await marklessVersion(fs),
 		packageName: packageName(options.target),
+		run: `${options.packageManager} run`,
 	});
-	return renderedFiles;
+	return renderedFiles.map((file) =>
+		file.path === 'tsconfig.json'
+			? { ...file, contents: withTypeCheckedPaths(file.contents, renderedFiles) }
+			: file,
+	);
+}
+
+const isTypeCheckedFile = (path: string) => path.endsWith('.ts') || isMarklessSourceFile(path);
+
+// tsconfig `include` lists the template's own entry, then each top-level file or folder the starter writes TypeScript into, and nothing it does not write.
+// `pages` counts even when every page is MDX: nothing imports a page, so one added later is checked only from here.
+function withTypeCheckedPaths(tsconfig: string, files: readonly StarterFile[]): string {
+	const array = findNodeAtLocation(parseTree(tsconfig)!, ['include'])!;
+	const listed = (JSON.parse(tsconfig) as { include: string[] }).include;
+	const written = files
+		.filter(
+			(file) =>
+				file.path.startsWith('pages/') ||
+				(isTypeCheckedFile(file.path) && !file.path.startsWith('scripts/')),
+		)
+		.map((file) => file.path.split('/')[0]!);
+	const include = [...new Set(written)].toSorted((left, right) => left.localeCompare(right));
+	const items = [...listed, ...include].map((path) => JSON.stringify(path));
+	const oneLine = `[${items.join(', ')}]`;
+	// Written as the app's own `vp fmt` writes it (tabs as 4 columns, 100 per line), so `vp check` passes on a fresh app.
+	const fits = 4 + '"include": '.length + oneLine.length <= 100;
+	const value = fits ? oneLine : `[\n${items.map((item) => `\t\t${item}`).join(',\n')}\n\t]`;
+	return tsconfig.slice(0, array.offset) + value + tsconfig.slice(array.offset + array.length);
 }
 
 const CLI_MANIFEST_URL = new URL('../package.json', import.meta.url);
 
-// Reads create-markless's own package.json version so scaffolded apps depend
-// on the matching published @markless/* release (`^<version>`), never the
-// monorepo-only `workspace:*` links the templates would otherwise emit.
-// Versions bump in lockstep across the release set, so the cli's own version
-// always names a real published range.
-async function marklessVersionRange(fs: ProgramFileSystem): Promise<string> {
+// Scaffolded apps pin @markless/* to create-markless's own version: the release set bumps in lockstep.
+async function marklessVersion(fs: ProgramFileSystem): Promise<string> {
 	const manifest = JSON.parse(await fs.readFile(CLI_MANIFEST_URL)) as { version?: unknown };
 
 	if (typeof manifest.version !== 'string' || manifest.version.length === 0) {
 		throw new Error('create-markless package.json is missing a version.');
 	}
 
-	return `^${manifest.version}`;
+	return manifest.version;
 }
 
 function starterTemplateDirectories(starter: Starter): URL[] {
@@ -1024,6 +1073,16 @@ async function joinEnclosingWorkspace(
 	runtime.stdout?.write(workspaceJoinNote(enclosing));
 }
 
+function installPlan(options: CreateOptions, runtime: ProgramRuntime) {
+	return planInstall({
+		enclosing: options.enclosingWorkspace,
+		manager: options.packageManager,
+		npm: npmVersion(runtime.env.npm_config_user_agent),
+		target: options.target,
+		workspace: options.workspace,
+	});
+}
+
 /**
  * Installs the new app's dependencies. Exported so a real-binary test can run
  * the same command this CLI runs instead of rebuilding the arguments itself.
@@ -1033,12 +1092,7 @@ export async function installDependencies(
 	targetDir: string,
 	runtime: ProgramRuntime,
 ): Promise<void> {
-	const plan = planInstall({
-		enclosing: options.enclosingWorkspace,
-		manager: options.packageManager,
-		target: options.target,
-		workspace: options.workspace,
-	});
+	const plan = installPlan(options, runtime);
 
 	if (plan.skipped) {
 		// A deliberate outcome, not a failure: the files are written, git is set
@@ -1087,6 +1141,7 @@ ${config.description}
 
 Usage:
   create-markless <target> [--yes]
+  create-markless upgrade tsui [folder] [--dry] [--allow-dirty] [--skip <folder>]
 
 Options:
   --yes, -y          Use defaults

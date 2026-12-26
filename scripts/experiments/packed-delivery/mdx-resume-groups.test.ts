@@ -3,7 +3,7 @@ import type {
 	ProtocolStatePayload,
 	ProtocolViewPayload,
 } from '../../../packages/serializer/src/protocol.ts';
-import { protocolStateVersion } from '../../../packages/serializer/src/protocol-constants.ts';
+import { protocolStateVersion } from '../../../packages/serializer/src/protocol/constants.ts';
 import { planMdxResumeGroups } from './mdx-resume-groups.ts';
 
 function state(ids: string[]): ProtocolStatePayload {

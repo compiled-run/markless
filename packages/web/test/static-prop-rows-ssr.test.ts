@@ -17,7 +17,7 @@ async function serverRender(
 	context?: Record<string, unknown>,
 	props: Record<string, unknown> = {},
 ): Promise<Rendered> {
-	const compiled = await compileTsrxModule({ filename: 'src/Page.tsrx', source, symbols: [] });
+	const compiled = await compileTsrxModule({ filename: 'src/Page.tsui', source, symbols: [] });
 	const ssr = compiled.publicRenderModule.ssrModuleSource.replace(
 		HELPERS,
 		(_match, helper: string) => `from '${new URL(`../src/fns/${helper}.ts`, import.meta.url).href}'`,
@@ -110,4 +110,25 @@ test("an instance's own fixed props pass on, and a stamp naming another instance
 	expect(spread.view.keyedRepeats).toHaveLength(1);
 	const unstamped = await serverRender(FORWARDS, undefined, props);
 	expect(carried(unstamped, 'given-d').length).toBeGreaterThan(0);
+});
+
+test("what a fixed list's rows hand their components is served only where the list can change", async () => {
+	const rendered = await serverRender(`
+import { state } from '@markless/core';
+function Name({ n }) @{ <i>{n}</i> }
+function Rows({ items, label }) @{
+	<ul>@for (const item of items; key item.id) { <li><Name n={label} /></li> }</ul>
+}
+export default function Page() @{
+	let live = state([{ id: 'x' }]);
+	<main>
+		<Rows items={[{ id: 'l' }]} label="beside-fixed" />
+		<Rows items={live} label="beside-live" />
+		<button onClick={() => (live = [...live, { id: 'y' }])}>more</button>
+	</main>
+}
+`);
+	expect(rendered.html).toContain('beside-fixed');
+	expect(carried(rendered, 'beside-fixed')).toEqual([]);
+	expect(carried(rendered, 'beside-live')).toHaveLength(1);
 });

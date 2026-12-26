@@ -11,7 +11,7 @@ const scope = self as unknown as {
 scope.addEventListener('message', async ({ data }) => {
 	try {
 		await parserReady;
-		const result = await compileTsrxModule({ filename: '/chat.tsrx', source: data.source, symbols: [] });
+		const result = await compileTsrxModule({ filename: '/chat.tsui', source: data.source, symbols: [] });
 		scope.postMessage({ id: data.id, ...piecesOf(result, data.source) });
 	} catch (error) {
 		const message = error instanceof Error ? error.message : String(error);

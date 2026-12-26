@@ -1,107 +1,53 @@
-import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
-import { afterEach, expect, test } from 'vitest';
-import { createBuilder, type Plugin } from 'vite';
-import { markless } from '../src/vite/index.ts';
-import { marklessSourceAliases } from './helpers.ts';
+import { expect, test } from 'vitest';
+import type { RuntimePart } from '../src/build/runtime-parts.ts';
+import {
+	attached,
+	board,
+	build,
+	builtOnce,
+	notedPanel,
+	page,
+	picks,
+	shipsWhatItWasTold,
+	unbuildable,
+} from './helpers/runtime-part-apps.ts';
 
-// A client build that compiles a @for keyed by fields joined into a string, or a nested @for over an expression of
-// its enclosing rows, runs once more with that runtime; an app with neither builds once, with those branches folded away.
-const repoRoot = resolve(import.meta.dirname, '../../..');
-const roots: string[] = [];
-afterEach(async () => {
-	await Promise.all(roots.splice(0).map((path) => rm(path, { force: true, recursive: true })));
-});
-
-const page = (key: string) => `import { state } from '@markless/core';
-
-export function App() @{
-	let seats = state([{ row: 'b', n: 2 }, { row: 'a', n: 1 }]);
-	<main>
-		<button onClick={() => (seats = [...seats].reverse())}>flip</button>
-		<ol>
-			@for (const seat of seats; key ${key}) {
-				<li>{seat.row}</li>
-			}
-		</ol>
-	</main>
-}
-`;
-
-const board = `import { state } from '@markless/core';
-
-export function App() @{
-	let lanes = state([{ key: 'todo' }]);
-	let cards = state([{ id: 1, lane: 'todo' }]);
-	<main>
-		<button onClick={() => (cards = [...cards, { id: 2, lane: 'todo' }])}>add</button>
-		@for (const lane of lanes; key lane.key) {
-			<section>
-				<ol>
-					@for (const card of cards.filter((each) => each.lane === lane.key); key card.id) {
-						<li>{card.id}</li>
-					}
-				</ol>
-			</section>
-		}
-	</main>
-}
-`;
-
-async function build(key: string, source = page(key), flag = '__MARKLESS_JOINED_KEYS__') {
-	const root = await realpath(await mkdtemp(join(tmpdir(), 'markless-joined-keys-')));
-	roots.push(root);
-	await mkdir(join(root, 'src'), { recursive: true });
-	await writeFile(
-		join(root, 'index.html'),
-		'<html><body><div id="app"></div><script type="module" src="/src/main.ts"></script></body></html>',
-	);
-	await writeFile(
-		join(root, 'src/main.ts'),
-		"import { render } from '@markless/core';\nimport { App } from './root.tsrx';\nawait render(App, { target: document.querySelector('#app')! });\n",
-	);
-	await writeFile(join(root, 'src/root.tsrx'), source);
-	// What each client build defined the flag the key-joining branches fold on.
-	const builds: unknown[] = [];
-	const watch: Plugin = {
-		name: 'client-builds',
-		enforce: 'post',
-		applyToEnvironment: (environment) => environment.config.consumer === 'client',
-		options: {
-			order: 'post',
-			handler(options) {
-				builds.push(
-					(options as { transform?: { define?: Record<string, string> } }).transform?.define
-						?.[flag],
-				);
-			},
-		},
-	};
-	const builder = await createBuilder({
-		configFile: false,
-		root,
-		logLevel: 'silent',
-		plugins: [markless({ executionLog: 'never' }), watch],
-		resolve: { alias: marklessSourceAliases(repoRoot) },
-		build: { write: false },
+// A client build decides which optional runtime parts its app needs before it reads the runtime, so it builds once and
+// ships what a build told the parts up front ships.
+const joined = page('`${seat.row}${seat.n}`');
+const seeded = picks('<PicksRoot chosen={[]}><PicksItem value="one" /></PicksRoot>');
+// Each app beside a build of the same folder told up front which parts to ship, and one told none where that build is allowed.
+const decidedAndTold = (source: string, parts: readonly RuntimePart[]) =>
+	builtOnce(async () => {
+		const decided = await build(source, { write: true });
+		return { decided, told: await build(source, { root: decided.root, told: parts }) };
 	});
-	await builder.buildApp();
-	return builds;
-}
+const joinedKeysApp = decidedAndTold(joined, ['joinedRepeatKeys']);
+const boardApp = decidedAndTold(board, ['nestedRowCollections']);
+const seededApp = decidedAndTold(seeded, ['freshSharedSeeds']);
+const attachedApp = decidedAndTold(attached, ['rowBehaviors']);
+const unbuildableApp = decidedAndTold(unbuildable, ['unbuiltRows']);
+const followedPanelApp = decidedAndTold(notedPanel('Tally', 'open'), ['armWidgets']);
+const unbuildableUntold = builtOnce(async () => build(unbuildable, { root: (await unbuildableApp()).decided.root, told: [] }));
 
-test('an app whose @for keys are paths on the item builds its client once, without the key-joining runtime', async () => {
-	expect(await build('seat.row')).toEqual(['false']);
+test.each([
+	['a @for keyed by fields joined into a string', joinedKeysApp],
+	['a nested @for over an expression of its enclosing rows', boardApp],
+	['an arm holding a component that seeds shared() state', seededApp],
+	['attach on an element in a @for row', attachedApp],
+	['a list that cannot build a new row', unbuildableApp],
+	['an @if holding a component with shared() state, whose owner is handed a value it follows', followedPanelApp],
+])('an app with %s builds its client once, with the runtime part for it and no other', async (_shape, app) => {
+	const pair = await app();
+	expect(pair.decided.builds).toBe(1);
+	shipsWhatItWasTold(pair);
+	expect(pair.decided.unaccounted).toEqual([]);
 });
 
-test('an app with a @for keyed by fields joined into a string builds its client again with the key-joining runtime', async () => {
-	expect(await build('`${seat.row}${seat.n}`')).toEqual(['false', 'true']);
+test('a runtime part changes what ships, so an app shipping it differs from one without it', async () => {
+	expect((await unbuildableApp()).decided.shipped).not.toEqual((await unbuildableUntold()).shipped);
 });
 
-test('an app with no nested @for over an expression builds its client once, without that runtime', async () => {
-	expect(await build('seat.row', page('seat.row'), '__MARKLESS_ROW_COLLECTIONS__')).toEqual(['false']);
-});
-
-test('an app with a nested @for over an expression of its enclosing rows builds its client again with that runtime', async () => {
-	expect(await build('', board, '__MARKLESS_ROW_COLLECTIONS__')).toEqual(['false', 'true']);
+test('an app with a list that cannot build a new row ships no development message', async () => {
+	expect([...(await unbuildableApp()).decided.shipped.values()].join('\n')).not.toContain('is not on the page');
 });

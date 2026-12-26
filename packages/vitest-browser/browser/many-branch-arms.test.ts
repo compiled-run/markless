@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, renderSSR } from '../src/index.ts';
-import { App } from './fixtures/many-branch-arms.tsrx';
+import { App } from './fixtures/many-branch-arms.tsui';
 
 afterEach(cleanup);
 

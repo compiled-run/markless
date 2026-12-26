@@ -1,0 +1,40 @@
+{
+	"event": "how-it-works-puppy-sticker",
+	"range": [
+		300,
+		500
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "An achievement sticker lands on the sheet as the misdeed ends: a small hand bell's single ding, about 420 ms",
+			"vary": {
+				"pitch": 0.1,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/452379.mp3@0+420"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 200
+						}
+					],
+					"env": {
+						"attack": 1,
+						"hold": 280,
+						"decay": 140
+					},
+					"gain": 0
+				}
+			],
+			"bus": {
+				"tail": -48,
+				"fade": 30
+			}
+		}
+	]
+}

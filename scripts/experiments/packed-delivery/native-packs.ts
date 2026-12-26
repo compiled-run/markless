@@ -49,7 +49,7 @@ export function nativePacks(): Plugin[] {
 						source,
 					});
 					const route = source ? relative(root, source) : '';
-					if (!/^pages\/.+\.(tsrx|mdx)$/.test(route)) continue;
+					if (!/^pages\/.+\.(tsui|mdx)$/.test(route)) continue;
 					const roots = routes.get(route) ?? [];
 					roots.push(id);
 					routes.set(route, roots);

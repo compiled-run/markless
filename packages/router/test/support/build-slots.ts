@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir, totalmem } from 'node:os';
 import { join, relative, resolve } from 'pathe';
-import { expect } from 'vitest';
+import { afterEach, beforeEach, expect } from 'vitest';
 
 const child = resolve(import.meta.dirname, 'fixture-build-child.ts');
 // CI attribution measured builds at up to 2.8 GB each; a 16 GB runner holds one at a time.
@@ -100,18 +100,39 @@ async function acquireSlot(held = ''): Promise<string> {
 	}
 }
 
+const release = (slot: string) => () => rm(slot, { recursive: true, force: true });
+
 /**
  * Takes a build slot until the returned release runs, for a test file that builds in its own
  * process: Rolldown keeps a build's memory until the process exits, so the slot covers the file.
  */
 export async function holdBuildSlot(): Promise<() => Promise<void>> {
-	const slot = await acquireSlot(HELD_FOR_FILE);
-	return () => rm(slot, { recursive: true, force: true });
+	return release(await acquireSlot(HELD_FOR_FILE));
+}
+
+let slotForNextBuild: string | undefined;
+
+/**
+ * For tests that build in their own body: each waits for its slot before its clock starts. The test's first build
+ * uses that slot and frees it when the build ends, so what the test does afterwards keeps no other build waiting.
+ */
+export function waitForBuildSlotBeforeEachTest(): void {
+	beforeEach(async () => {
+		if (!(await heldByThisFile())) slotForNextBuild = await acquireSlot();
+	}, 600_000);
+	afterEach(async () => {
+		if (slotForNextBuild) await release(slotForNextBuild)();
+		slotForNextBuild = undefined;
+	});
 }
 
 /** A slot for one build, released by the returned function: none when the file holds one, else one in turn. */
 export async function takeBuildSlot(): Promise<() => Promise<void>> {
+	if (slotForNextBuild) {
+		const slot = slotForNextBuild;
+		slotForNextBuild = undefined;
+		return release(slot);
+	}
 	if (await heldByThisFile()) return async () => {};
-	const slot = await acquireSlot();
-	return () => rm(slot, { recursive: true, force: true });
+	return release(await acquireSlot());
 }

@@ -3,6 +3,7 @@ import { beforeAll, describe, expect, test } from 'vitest';
 import {
 	createProjectGraph,
 	DYNAMIC_IMPORT_DECLARATIONS,
+	isVersionOnlyManifestChange,
 	loadProjectGraph,
 	SPAWNED_APP_BUILDS,
 	type ProjectGraph,
@@ -88,15 +89,15 @@ describe('module edges', () => {
 		]);
 	});
 
-	test('analyzes .tsrx modules in the same graph', async () => {
+	test('analyzes .tsui modules in the same graph', async () => {
 		const files = {
 			'pkg/src/count.ts': 'export const start = 0;',
-			'pkg/src/Counter.tsrx':
+			'pkg/src/Counter.tsui':
 				"import { start } from './count.ts';\nexport function Counter() @{\n\t<button>{start}</button>\n}\n",
-			'pkg/test/counter.test.ts': "import { Counter } from '../src/Counter.tsrx'; Counter;",
+			'pkg/test/counter.test.ts': "import { Counter } from '../src/Counter.tsui'; Counter;",
 		};
 		const graph = await graphOf({ files });
-		expect(graph.analyzer.files.get('pkg/src/Counter.tsrx')?.diagnostics).toEqual([]);
+		expect(graph.analyzer.files.get('pkg/src/Counter.tsui')?.diagnostics).toEqual([]);
 		expect(graph.affectedTests(['pkg/src/count.ts'], testsIn(files)).tests).toEqual([
 			'pkg/test/counter.test.ts',
 		]);
@@ -176,10 +177,10 @@ describe('module edges', () => {
 	});
 	test("a package.json imports entry links a #specifier to the file it maps to, from that package's files only", async () => {
 		const files = {
-			'app/components/filters.tsrx':
+			'app/components/filters.tsui':
 				"import { shout } from '#lib/format.ts'; export const f = shout;",
 			'app/lib/format.ts': 'export const shout = 1;',
-			'app/test/filters.test.ts': "import { f } from '#components/filters.tsrx'; f;",
+			'app/test/filters.test.ts': "import { f } from '#components/filters.tsui'; f;",
 			'other/test/other.test.ts': "import { x } from '#lib/format.ts'; x;",
 		};
 		const packages = [
@@ -287,20 +288,20 @@ describe('computed specifiers with static parts', () => {
 		const graph = await graphOf({
 			files: {
 				'router/entry.ts':
-					"export const docs = import.meta.glob(['/document.tsrx']);\n" +
+					"export const docs = import.meta.glob(['/document.tsui']);\n" +
 					"export const pages = import.meta.glob('./pages/*.ts');",
 				'router/pages/home.ts': 'export {};',
-				'site/document.tsrx': 'export function Document() @{\n\t<html />\n}\n',
+				'site/document.tsui': 'export function Document() @{\n\t<html />\n}\n',
 				'router/test/entry.test.ts': "import '../entry.ts';",
 			},
 		});
 		expect(graph.opaque.has('router/entry.ts')).toBe(false);
 		expect(graph.dependenciesOf('router/entry.ts').sort()).toEqual([
 			'router/pages/home.ts',
-			'site/document.tsrx',
+			'site/document.tsui',
 		]);
 		expect(
-			graph.affectedTests(['site/document.tsrx'], ['router/test/entry.test.ts']).tests,
+			graph.affectedTests(['site/document.tsui'], ['router/test/entry.test.ts']).tests,
 		).toEqual(['router/test/entry.test.ts']);
 	});
 
@@ -308,12 +309,12 @@ describe('computed specifiers with static parts', () => {
 		const graph = await graphOf({
 			files: {
 				'packages/router/src/entry.ts':
-					"export const pages = import.meta.glob('/pages/**/*.tsrx');\n" +
+					"export const pages = import.meta.glob('/pages/**/*.tsui');\n" +
 					"export const near = import.meta.glob('./parts/*.ts');",
 				'packages/router/src/parts/a.ts': 'export {};',
-				'website/pages/home.tsrx': 'export function Home() @{\n\t<p />\n}\n',
+				'website/pages/home.tsui': 'export function Home() @{\n\t<p />\n}\n',
 				'demos/app/src/entry.ts':
-					"export const pages = import.meta.glob('/pages/**/*.tsrx');",
+					"export const pages = import.meta.glob('/pages/**/*.tsui');",
 			},
 			packages: [
 				{ dir: 'packages/router', name: '@markless/router', exports: './src/entry.ts' },
@@ -324,7 +325,7 @@ describe('computed specifiers with static parts', () => {
 		expect(graph.dependenciesOf('packages/router/src/entry.ts')).toEqual([
 			'packages/router/src/parts/a.ts',
 		]);
-		expect(graph.dependenciesOf('demos/app/src/entry.ts')).toEqual(['website/pages/home.tsrx']);
+		expect(graph.dependenciesOf('demos/app/src/entry.ts')).toEqual(['website/pages/home.tsui']);
 	});
 
 	test('a workspace package prefix links every file in that package with the right ending', async () => {
@@ -458,7 +459,6 @@ describe('path rules', () => {
 			'.githooks/pre-commit',
 			'scripts/ci/local.mjs',
 			'scripts/test-utils/browser.ts',
-			'packages/typescript-plugin/src/index.ts',
 		]) {
 			const selection = await select({ files }, [path]);
 			expect(selection.runAll, path).toContain(path);
@@ -476,13 +476,79 @@ describe('path rules', () => {
 		expect(
 			await select({ files }, [
 				'docs/ci-process.md',
-				'specs/12-arm-rendering.md',
+				'docs/specs/12-arm-rendering.md',
 				'CHANGELOG.md',
 				'packages/web/README.md',
 				'.agents/skills/x/SKILL.md',
 				'.vscode/settings.json',
 			]),
 		).toEqual({ tests: [], runAll: null });
+	});
+
+	describe('a release bump', () => {
+		const manifest = (fields: Record<string, unknown>) =>
+			`${JSON.stringify({ name: '@markless/web', version: '0.19.0', scripts: { test: 'vp test' }, dependencies: { yuku: 'workspace:*' }, ...fields }, null, '\t')}\n`;
+		const before = manifest({});
+		const selectBump = async (changed: string[], after: Record<string, string>) => {
+			const versionOnly = new Set(
+				changed.filter((path) =>
+					path in after ? isVersionOnlyManifestChange(before, after[path]!) : false,
+				),
+			);
+			return (await graphOf({ files })).affectedTests(changed, testsIn(files), {
+				versionOnlyManifests: versionOnly,
+			});
+		};
+
+		test('manifests that change only their version, with CHANGELOG.md, select no unit test', async () => {
+			const bumped = manifest({ version: '0.20.0' });
+			expect(
+				await selectBump(['CHANGELOG.md', 'package.json', 'packages/web/package.json'], {
+					'package.json': bumped,
+					'packages/web/package.json': bumped,
+				}),
+			).toEqual({ tests: [], runAll: null });
+		});
+
+		test('a version change beside a dependency or script change runs everything', async () => {
+			for (const fields of [
+				{ version: '0.20.0', dependencies: { yuku: 'workspace:^' } },
+				{ version: '0.20.0', scripts: { test: 'vp test --bail' } },
+			]) {
+				const selection = await selectBump(['packages/web/package.json'], {
+					'packages/web/package.json': manifest(fields),
+				});
+				expect(selection.runAll).toBe(
+					'a package manifest changed: packages/web/package.json',
+				);
+				expect(selection.tests).toHaveLength(4);
+			}
+		});
+
+		test('the lockfile beside version-only manifests runs everything', async () => {
+			const selection = await selectBump(['packages/web/package.json', 'pnpm-lock.yaml'], {
+				'packages/web/package.json': manifest({ version: '0.20.0' }),
+			});
+			expect(selection.runAll).toBe('the lockfile changed: pnpm-lock.yaml');
+		});
+
+		test('only a parsed top-level version difference counts', () => {
+			const bumped = manifest({ version: '0.20.0' });
+			expect(isVersionOnlyManifestChange(before, bumped)).toBe(true);
+			expect(isVersionOnlyManifestChange(before, before)).toBe(false);
+			expect(isVersionOnlyManifestChange(null, bumped)).toBe(false);
+			expect(isVersionOnlyManifestChange(before, null)).toBe(false);
+			expect(isVersionOnlyManifestChange(before, '{ not json')).toBe(false);
+			expect(isVersionOnlyManifestChange(before, manifest({ version: undefined }))).toBe(
+				false,
+			);
+			expect(
+				isVersionOnlyManifestChange(
+					before,
+					manifest({ version: '0.20.0', publishConfig: { version: '1' } }),
+				),
+			).toBe(false);
+		});
 	});
 
 	test('a markdown file a test reads from disk still selects that test', async () => {
@@ -505,7 +571,7 @@ describe('path rules', () => {
 		expect((await select(project, ['pkg/src/notes.md'])).tests).toEqual([
 			'pkg/test/notes.test.ts',
 		]);
-		expect((await select(project, ['website/pages/home.tsrx'])).tests).toEqual([
+		expect((await select(project, ['website/pages/home.tsui'])).tests).toEqual([
 			'packages/compiler/test/sync-policy/key-cancel-guard.test.ts',
 		]);
 		expect((await select(project, ['packages/web/test/fixtures/page.md'])).tests).toEqual([
@@ -527,7 +593,7 @@ describe('path rules', () => {
 			runAll: null,
 		});
 		expect(
-			(await select({ files }, ['packages/headless/components/test/fixtures/x.tsrx'])).tests,
+			(await select({ files }, ['packages/headless/components/test/fixtures/x.tsui'])).tests,
 		).toEqual(['packages/headless/components/test/menu.test.ts']);
 		expect((await select({ files }, ['packages/web/test/b.test.ts'])).tests).toEqual([
 			'packages/web/test/b.test.ts',
@@ -541,7 +607,7 @@ describe('path rules', () => {
 	});
 
 	test('demos changes run the test folders that read them from disk; website changes only follow imports', async () => {
-		expect((await select({ files }, ['demos/todomvc/src/App.tsrx'])).tests).toEqual([
+		expect((await select({ files }, ['demos/todomvc/src/App.tsui'])).tests).toEqual([
 			'packages/bundler/test/build.test.ts',
 			'packages/web/test/a.test.ts',
 			'packages/web/test/b.test.ts',
@@ -794,7 +860,7 @@ describe("this repo's declarations", () => {
 				).toEqual([fixtureTest, reaching]);
 			expect(
 				graph.affectedTests(
-					['packages/bundler/fixtures/vite-ssr-updates/src/root.tsrx'],
+					['packages/bundler/fixtures/vite-ssr-updates/src/root.tsui'],
 					tests,
 					{
 						ignoreUndeclaredImports: true,

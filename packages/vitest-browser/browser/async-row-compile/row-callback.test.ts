@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
 import { answer, asked, forgetRequests } from './gate.ts';
-import TallyPage from './tally-page.tsrx';
+import TallyPage from './tally-page.tsui';
 
 // A callback prop called from a button inside a child's @try, the child in a keyed one-row @for, runs.
 afterEach(() => {

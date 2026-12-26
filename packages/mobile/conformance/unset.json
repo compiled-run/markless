@@ -11,13 +11,13 @@
 				"unset": true
 			},
 			{
-				"id": "component-edge:0/shared:src/unset.tsrx#pickState/state:pick.chosen",
+				"id": "component-edge:0/shared:src/unset.tsui#pickState/state:pick.chosen",
 				"name": "pick.chosen",
 				"initial": null,
 				"unset": true
 			},
 			{
-				"id": "component-edge:0/shared:src/unset.tsrx#pickState/state:pick.count",
+				"id": "component-edge:0/shared:src/unset.tsui#pickState/state:pick.count",
 				"name": "pick.count",
 				"initial": 0
 			}
@@ -50,7 +50,7 @@
 						"expr": {
 							"logical": "??",
 							"left": {
-								"cell": "component-edge:0/shared:src/unset.tsrx#pickState/state:pick.chosen"
+								"cell": "component-edge:0/shared:src/unset.tsui#pickState/state:pick.chosen"
 							},
 							"right": {
 								"literal": "nothing"
@@ -75,7 +75,7 @@
 							"if": {
 								"binary": "===",
 								"left": {
-									"cell": "component-edge:0/shared:src/unset.tsrx#pickState/state:pick.chosen"
+									"cell": "component-edge:0/shared:src/unset.tsui#pickState/state:pick.chosen"
 								},
 								"right": {
 									"literal": null
@@ -107,7 +107,7 @@
 							"template": [
 								"Picked ",
 								{
-									"cell": "component-edge:0/shared:src/unset.tsrx#pickState/state:pick.count"
+									"cell": "component-edge:0/shared:src/unset.tsui#pickState/state:pick.count"
 								},
 								""
 							]
@@ -211,18 +211,18 @@
 				"ops": [
 					{
 						"op": "assign",
-						"cell": "component-edge:0/shared:src/unset.tsrx#pickState/state:pick.chosen",
+						"cell": "component-edge:0/shared:src/unset.tsui#pickState/state:pick.chosen",
 						"value": {
 							"literal": "tea"
 						}
 					},
 					{
 						"op": "assign",
-						"cell": "component-edge:0/shared:src/unset.tsrx#pickState/state:pick.count",
+						"cell": "component-edge:0/shared:src/unset.tsui#pickState/state:pick.count",
 						"value": {
 							"binary": "+",
 							"left": {
-								"cell": "component-edge:0/shared:src/unset.tsrx#pickState/state:pick.count"
+								"cell": "component-edge:0/shared:src/unset.tsui#pickState/state:pick.count"
 							},
 							"right": {
 								"literal": 1
@@ -236,7 +236,7 @@
 				"ops": [
 					{
 						"op": "assign",
-						"cell": "component-edge:0/shared:src/unset.tsrx#pickState/state:pick.chosen",
+						"cell": "component-edge:0/shared:src/unset.tsui#pickState/state:pick.chosen",
 						"value": {
 							"literal": null
 						}
@@ -272,13 +272,13 @@
 		],
 		"readers": {
 			"cells": {
-				"component-edge:0/shared:src/unset.tsrx#pickState/state:pick.chosen": {
+				"component-edge:0/shared:src/unset.tsui#pickState/state:pick.chosen": {
 					"nodes": [
 						"component-edge:0/h1:text0",
 						"component-edge:0/h2:text0"
 					]
 				},
-				"component-edge:0/shared:src/unset.tsrx#pickState/state:pick.count": {
+				"component-edge:0/shared:src/unset.tsui#pickState/state:pick.count": {
 					"nodes": [
 						"component-edge:0/h3:text0"
 					]

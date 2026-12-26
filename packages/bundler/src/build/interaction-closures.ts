@@ -2,6 +2,7 @@ import { rootRelativeId } from '../module-id.ts';
 import { MARKLESS_INTERACTION_CLOSURES } from './chunking.ts';
 import {
 	LEAN_DISPATCH_MARKER_MODULES,
+	REFRESH_MARKS,
 	type RuntimeDemandMapFirstUse,
 	type RuntimeDemandMapFirstUseReach,
 	type RuntimeDemandMapPassedProp,
@@ -9,7 +10,7 @@ import {
 } from '@markless/compiler';
 import { PROTOCOL_EVENT_ACTION_KIND } from '@markless/serializer';
 import type { RuntimeDemandMapManifest } from '../types.ts';
-import { runtimeModuleIdFromOrigin } from './bundle-graph.ts';
+import { runtimeModuleIdsOf } from './bundle-graph.ts';
 import {
 	CARRIES_UNLISTED_RECORDS,
 	undemandedRuntimeModules,
@@ -32,7 +33,7 @@ export function isAuthoredLazyImport(id: string): boolean {
 		!isCompilerStatefulModuleId(id) &&
 		!isMarklessRuntimeModule(id) &&
 		!/^\0|^virtual:|\.mdx(?:$|\?)|[\\/]@markless[\\/]/.test(id) &&
-		runtimeModuleIdFromOrigin(id.split('?')[0]!) === undefined
+		runtimeModuleIdsOf(id.split('?')[0]!).length === 0
 	);
 }
 
@@ -188,7 +189,7 @@ export function computeInteractionClosures(input: {
 	let cut: (from: string, to: string) => boolean = () => false;
 	// Every route's walks ask both of the same few thousand ids, and each answer normalizes a path.
 	const authoredLazy = memoById(isAuthoredLazyImport);
-	const runtimeIdOf = memoById((id: string) => runtimeModuleIdFromOrigin(id.split('?')[0]!));
+	const runtimeIdsOf = memoById((id: string) => runtimeModuleIdsOf(id.split('?')[0]!));
 	const sources = [...input.demand];
 	const demand = mergeDemand(sources, input.landingArmsServed === true);
 	// Each compile of a file names its groups by their members, so a symbol may sit in more than one group.
@@ -201,23 +202,30 @@ export function computeInteractionClosures(input: {
 			(groups.get(symbolId) ?? groups.set(symbolId, new Set()).get(symbolId)!).add(group);
 	}
 	// A symbol shipped in a group seeds the whole group: a page that needs one member loads all of it with the page.
+	// Every route seeds the same symbols, so each symbol's modules are looked up once.
+	const symbolModules = new Map<string, Map<string, string[]>>();
 	const seedSymbol = (seeds: Set<string>, file: string, symbolId: string): boolean => {
-		let found = false;
-		for (const id of [symbolId, ...(groupOf.get(file)?.get(symbolId) ?? [])]) {
-			const module = byVirtualId.get(symbolVirtualModuleId(file, id));
-			if (!module) continue;
-			seeds.add(module);
-			found = true;
+		let known = symbolModules.get(file);
+		if (!known) symbolModules.set(file, (known = new Map()));
+		let found = known.get(symbolId);
+		if (!found) {
+			found = [];
+			for (const id of [symbolId, ...(groupOf.get(file)?.get(symbolId) ?? [])]) {
+				const module = byVirtualId.get(symbolVirtualModuleId(file, id));
+				if (module) found.push(module);
+			}
+			known.set(symbolId, found);
 		}
-		return found;
+		for (const module of found) seeds.add(module);
+		return found.length > 0;
 	};
 	const byRuntimeId = new Map<string, string[]>();
 	const byVirtualId = new Map<string, string>();
 	const symbolsByFile = new Map<string, string[]>();
 	const siblings = new Map<string, string[]>();
 	for (const [id, module] of modules) {
-		const runtimeId = runtimeModuleIdFromOrigin(id.split('?')[0]!);
-		if (runtimeId) push(byRuntimeId, runtimeId, id);
+		for (const runtimeId of runtimeModuleIdsOf(id.split('?')[0]!))
+			push(byRuntimeId, runtimeId, id);
 		const virtualId = normalizeVirtualId(id);
 		byVirtualId.set(virtualId, id);
 		const symbolFile = symbolVirtualModuleSourceFile(virtualId);
@@ -229,6 +237,9 @@ export function computeInteractionClosures(input: {
 	const knownRuntimeIds = new Set<string>();
 	for (const merged of demand.values())
 		for (const id of merged.unknownRecordModuleIds) knownRuntimeIds.add(id);
+
+	// Fetched once the page has settled wherever a control's demand names it, so no other walk follows an import() into it.
+	const refreshModules = new Set(REFRESH_MARKS.flatMap((runtimeId) => byRuntimeId.get(runtimeId) ?? []));
 
 	// Many controls share one closure; holding each list once keeps a large site's closures in memory once.
 	const sharedClosures = new Map<string, string[]>();
@@ -245,6 +256,7 @@ export function computeInteractionClosures(input: {
 		named?: ReadonlySet<string>,
 	): string[] => {
 		const seen = new Set<string>();
+		const entersRefresh = [...seeds].some((id) => refreshModules.has(id));
 		// The other route a walk entered through a named symbol, if any.
 		const pending: Array<readonly [string, string | undefined]> = [...seeds].map(
 			(id) => [id, undefined] as const,
@@ -270,6 +282,7 @@ export function computeInteractionClosures(input: {
 					if (isSymbolOnlySourceRequest(sibling)) pending.push([sibling, inside]);
 			for (const dependency of module.dependencies) pending.push([dependency, inside]);
 			for (const target of module.dynamicDependencies ?? []) {
+				if (refreshModules.has(target) && !entersRefresh) continue;
 				if (cut(id, target)) continue;
 				if (routeOf.has(target) && routeOf.get(target) !== (inside ?? route)) continue;
 				if (!routeOf.has(target) && authoredLazy(target)) continue;
@@ -286,12 +299,14 @@ export function computeInteractionClosures(input: {
 					!demand.get(symbolFile)!.missing
 				)
 					continue;
-				const runtimeId = runtimeIdOf(target);
+				const runtimeIds = runtimeIdsOf(target);
 				if (
 					bound.runtimeIds &&
-					runtimeId &&
-					knownRuntimeIds.has(runtimeId) &&
-					!bound.runtimeIds.has(runtimeId)
+					runtimeIds.length > 0 &&
+					runtimeIds.every(
+						(runtimeId) =>
+							knownRuntimeIds.has(runtimeId) && !bound.runtimeIds!.has(runtimeId),
+					)
 				)
 					continue;
 				pending.push([target, inside]);
@@ -317,7 +332,9 @@ export function computeInteractionClosures(input: {
 			for (const target of [...module.dependencies, ...(module.dynamicDependencies ?? [])]) {
 				const imported = reach.has(target) ? fileOf(target) : undefined;
 				if (imported && imported !== file)
-					(importers.get(imported) ?? importers.set(imported, new Set()).get(imported)!).add(file);
+					(
+						importers.get(imported) ?? importers.set(imported, new Set()).get(imported)!
+					).add(file);
 			}
 		}
 		const rootFiles = new Set(roots.flatMap((id) => fileOf(id) ?? []));
@@ -376,15 +393,13 @@ export function computeInteractionClosures(input: {
 			});
 			continue;
 		}
+		const routeMaps = sources
+			.filter(({ source }) => files.has(source.split('?')[0]!))
+			.map(({ map }) => map);
 		// Runtime a feature needs loads on this route only when the route's own demand maps name it.
 		const undemanded = withUndemandedReExportDoors(
 			modules,
-			routeUndemandedRuntime(
-				sources
-					.filter(({ source }) => files.has(source.split('?')[0]!))
-					.map(({ map }) => map),
-				reach,
-			),
+			routeUndemandedRuntime(routeMaps, reach),
 		);
 		if (undemanded.size) {
 			reach.clear();
@@ -483,6 +498,7 @@ export function computeInteractionClosures(input: {
 					]
 				: []),
 		];
+		let unbounded = !bootBounded;
 		for (const file of [...files].sort()) {
 			const merged = demand.get(file)!;
 			const fileSymbols = symbolsByFile.get(file) ?? [];
@@ -507,6 +523,7 @@ export function computeInteractionClosures(input: {
 						conservative: 'unknown-first-use',
 						modules: landingReach,
 					});
+					unbounded = true;
 					continue;
 				}
 				const seeds = new Set<string>();
@@ -556,6 +573,10 @@ export function computeInteractionClosures(input: {
 					widen('unlisted-records');
 					for (const id of merged.unknownRecordModuleIds) runtimeIds.add(id);
 				}
+				// What a refresh runs is fetched once the page has settled, before a person can cause the first one.
+				const refreshIds = REFRESH_MARKS.filter((id) => runtimeIds.delete(id));
+				for (const runtimeId of refreshIds)
+					for (const id of byRuntimeId.get(runtimeId) ?? []) reveals.add(id);
 				for (const runtimeId of runtimeIds)
 					for (const id of byRuntimeId.get(runtimeId) ?? []) seeds.add(id);
 				consumers.push({
@@ -569,10 +590,18 @@ export function computeInteractionClosures(input: {
 					consumers.push({
 						key: `reveal:${display(file, input.root)}#${actionKey}`,
 						kind: 'reveal',
-						modules: actionClosure(reveals, runtimeIds),
+						modules: actionClosure(reveals, new Set([...runtimeIds, ...refreshIds])),
 					});
 			}
 		}
+		// A save in one file loads again the values of another, and a walk nothing bounds names no refresh of its own.
+		const reachable = [...refreshModules].filter((id) => reach.has(id));
+		if ((unbounded || routeMaps.some((map) => map?.sendsRequests)) && reachable.length)
+			consumers.push({
+				key: 'reveal:refresh',
+				kind: 'reveal',
+				modules: useClosure(route, reach, reachable),
+			});
 		result.push({ route, consumers });
 	}
 	return result;
@@ -659,7 +688,9 @@ export function interactionClosuresAsset(input: {
 							...(route.consumers.some(
 								(consumer) =>
 									consumer.kind === 'reveal' &&
-									consumer.modules.some((id) => isRevealPack(input.packs.get(id))),
+									consumer.modules.some((id) =>
+										isRevealPack(input.packs.get(id)),
+									),
 							)
 								? { reveal: filesFor(route, 'reveal') }
 								: {}),
@@ -725,6 +756,7 @@ function routeUndemandedRuntime(
 	const named = new Set<string>();
 	for (const map of maps) {
 		if (!map) return new Set();
+		if (map.sendsRequests) for (const id of REFRESH_MARKS) named.add(id);
 		for (const action of [...map.actions, ...(map.armActions ?? [])]) {
 			if (
 				!map.nestedRecordModuleIds &&
@@ -743,8 +775,8 @@ function routeUndemandedRuntime(
 	}
 	const undemanded = undemandedRuntimeModules({ demandMaps: maps, moduleIds });
 	for (const id of undemanded) {
-		const runtimeId = runtimeModuleIdFromOrigin(id.split('?')[0]!);
-		if (runtimeId && named.has(runtimeId)) undemanded.delete(id);
+		if (runtimeModuleIdsOf(id.split('?')[0]!).some((runtimeId) => named.has(runtimeId)))
+			undemanded.delete(id);
 	}
 	return undemanded;
 }

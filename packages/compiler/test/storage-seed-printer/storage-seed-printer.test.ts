@@ -15,7 +15,7 @@ import { renderBodyLines } from '../../src/passes/public-render/render-body.ts';
  * where the serializer's own name for that value denotes it exactly.
  */
 const seedLine = (fallback: string) =>
-	`\tlet cap = stateValue(values, payload, "storage:src/App.tsrx#cap", (marklessSsrRenderContext?.${STORAGE_RENDER_CONTEXT_READER}?.("cap") ?? ${fallback}));`;
+	`\tlet cap = stateValue(values, payload, "storage:src/App.tsui#cap", (marklessSsrRenderContext?.${STORAGE_RENDER_CONTEXT_READER}?.("cap") ?? ${fallback}));`;
 
 function storageSeedLines(initialValue: unknown): string[] {
 	const storageDeclaration = {
@@ -35,11 +35,11 @@ function storageSeedLines(initialValue: unknown): string[] {
 	};
 	return renderBodyLines(
 		{
-			source: { source: '', filename: 'src/App.tsrx' },
+			source: { source: '', filename: 'src/App.tsui' },
 			semanticGraph: {
 				graphBindings: [
 					{
-						id: 'storage:src/App.tsrx#cap',
+						id: 'storage:src/App.tsui#cap',
 						name: 'cap',
 						kind: 'state',
 						writable: true,
@@ -108,7 +108,7 @@ test('a payload spelling the printer marker keeps it as authored text', () => {
  */
 test('storage refuses a numeric fallback, so the printer only meets strings from source', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/settings.tsrx',
+		filename: 'src/settings.tsui',
 		source: `import { storage } from '@markless/core';
 export let cap = storage('cap', 1e400);
 export function App() @{

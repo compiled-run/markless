@@ -126,6 +126,17 @@ export function joinsWorkspace(input: {
 	return input.workspace === true && !!input.enclosing && !input.enclosing.isMember;
 }
 
+/** True when the new app is its own project: no enclosing workspace, or kept separate from one. */
+export function standsAlone(input: {
+	readonly enclosing: EnclosingWorkspace | null | undefined;
+	readonly workspace: boolean | undefined;
+}): boolean {
+	const enclosing = input.enclosing;
+	if (!enclosing) return true;
+	if (enclosing.isMember) return input.workspace === false;
+	return !joinsWorkspace(input);
+}
+
 /**
  * Builds the install command for the new app. When the app is inside a foreign
  * workspace it may not match, the command is the one proven to keep the install
@@ -143,6 +154,8 @@ export function planInstall(input: {
 	 * standalone default.
 	 */
 	readonly workspace?: boolean;
+	/** The npm that runs the CLI, as `npmVersion` reads it. */
+	readonly npm?: string | undefined;
 }): InstallPlan {
 	const enclosing = input.enclosing;
 	const plain = {
@@ -155,17 +168,21 @@ export function planInstall(input: {
 	} as const satisfies InstallPlan;
 
 	if (!enclosing) return plain;
+	const inWorkspace =
+		input.manager === 'npm' && input.npm !== undefined && crashesInWorkspace(input.npm)
+			? { ...plain, ...FIXED_NPM_INSTALL, note: fixedNpmNote(input.npm) }
+			: plain;
 
 	if (joinsWorkspace({ enclosing, workspace: input.workspace })) {
 		// The app is a member of the workspace now, so the workspace root is the
 		// only directory whose install resolves it.
-		return { ...plain, runIn: 'workspace-root' };
+		return { ...inWorkspace, runIn: 'workspace-root' };
 	}
 
 	if (enclosing.isMember) {
 		// Silent by default: walking up and installing at the host root is the
 		// correct, expected behavior for a directory the host already declares.
-		if (input.workspace !== false) return plain;
+		if (input.workspace !== false) return inWorkspace;
 
 		// The user overrode that. Three managers have no way at all to install a
 		// declared member on its own, so the honest answer is to install nothing
@@ -190,6 +207,31 @@ export function planInstall(input: {
 	};
 }
 
+/** The version in npm's user agent, such as `npm/10.9.4 node/v22.22.0`; undefined when another manager runs the CLI. */
+export function npmVersion(userAgent: string | undefined): string | undefined {
+	return userAgent?.startsWith('npm/') ? userAgent.slice('npm/'.length).split(' ')[0] : undefined;
+}
+
+// npm before 11.6 stops on Vite+'s peers wherever the app's own overrides do not apply, and will not be fixed in npm 10:
+// https://github.com/npm/cli/issues/9787. It installs from a lockfile a later npm wrote.
+function crashesInWorkspace(npm: string): boolean {
+	const [major = 0, minor = 0] = npm.split('.').map(Number);
+	return major < 11 || (major === 11 && minor < 6);
+}
+
+const FIXED_NPM_INSTALL = {
+	command: 'npx',
+	args: ['--yes', 'npm@11.21.3', 'install'],
+} as const;
+
+function fixedNpmNote(npm: string): string {
+	return (
+		`npm ${npm} stops with an error on the first install of Vite+ in a workspace; npm 11.6 fixed that. ` +
+		`So this first install runs with npm 11: npx npm@11.21.3 install. ` +
+		`npm ${npm} works after it, as long as you keep package-lock.json.\n`
+	);
+}
+
 /**
  * The managers that offer no way to install a directory their own workspace
  * declares as a member: bun accepts `--ignore-workspace` and hoists anyway,
@@ -199,10 +241,10 @@ const NO_STANDALONE_FLAVORS: readonly ManagerFlavor[] = ['yarn-classic', 'bun'];
 
 function standaloneArgs(flavor: ManagerFlavor): readonly string[] {
 	switch (flavor) {
-		// The only manager that reinstalls the whole host workspace from a
-		// non-member directory, and the only one with a documented opt-out.
+		// The app's own pnpm-workspace.yaml already stops pnpm's walk up, and
+		// `--ignore-workspace` would make pnpm skip the settings in it.
 		case 'pnpm':
-			return ['--ignore-workspace'];
+			return [];
 		case 'npm':
 			return ['--workspaces=false'];
 		// bun and yarn classic both install app-locally already when the

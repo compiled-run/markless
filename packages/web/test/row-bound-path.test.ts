@@ -56,6 +56,29 @@ test('only a row-local id takes the row; widget and page ids keep the row-free p
 	);
 });
 
+test('a widget rooted in each row answers to the rowed path; one rooted outside the rows keeps the row-free one', () => {
+	const item = 'shared:family#item';
+	const group = 'shared:family#group';
+	const registry = {
+		rootPaths: new Map([
+			[`c0:${group}`, 'c0:'],
+			[`c0:${item}`, 'c0:'],
+			[`r:apple:c0:p1:${item}`, 'r:apple:c0:p1:'],
+			[`r:banana:c0:p1:${item}`, 'r:banana:c0:p1:'],
+		]),
+		rowRooted: new Set([item]),
+	};
+	expect(marklessRowBoundGraphNodeId(`${item}/state:item`, 'c0:p1:', 'r:banana:c0:p1:', registry)).toBe(
+		`r:banana:c0:p1:${item}/state:item`,
+	);
+	expect(marklessRowBoundGraphNodeId(`${group}/state:group`, 'c0:p1:', 'r:banana:c0:p1:', registry)).toBe(
+		`c0:${group}/state:group`,
+	);
+	expect(marklessRowBoundGraphNodeId(`${item}/state:item`, 'c0:p1:', 'c0:p1:', registry)).toBe(
+		`c0:${item}/state:item`,
+	);
+});
+
 test('a forwarded record takes its row from the instance one edge above its host', () => {
 	const scope = marklessRecordRowScope('c1:r:light:c0:c0:h0', undefined, true);
 	expect(scope?.[0]?.withRows).toBe('c1:r:light:c0:');

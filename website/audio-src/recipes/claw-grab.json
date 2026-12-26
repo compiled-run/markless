@@ -1,0 +1,106 @@
+{
+	"event": "claw-grab",
+	"range": [60, 500],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Servo zip and clamp: a saw tone rising 260 to 620 Hz over 110 ms, then a light metal hit and a click",
+			"vary": { "pitch": 0.5, "gain": 1 },
+			"layers": [
+				{
+					"synth": { "kind": "tone", "freq": 260, "length": 120, "wave": "saw", "to": 620, "glide": 110 },
+					"filters": [
+						{ "type": "lowpass", "freq": 2200 }
+					],
+					"env": {
+						"points": [[0, 0], [10, 0.6], [110, 0.8], [120, 0]]
+					},
+					"gain": -12
+				},
+				{
+					"files": ["impact/impactMetal_light_001.ogg", "impact/impactMetal_light_003.ogg", "impact/impactMetal_light_004.ogg"],
+					"at": 115,
+					"pitch": -3,
+					"env": { "attack": 0.5, "decay": 160 },
+					"gain": 0
+				},
+				{
+					"synth": { "kind": "click", "width": 0.1, "length": 2 },
+					"at": 115,
+					"gain": -6
+				}
+			],
+			"bus": { "transient": 4, "tail": -46 }
+		},
+		{
+			"take": "b",
+			"says": "Latch snap: a short mechanical switch pitched down, then a medium metal hit 25 ms later",
+			"vary": { "pitch": 0.5, "gain": 1 },
+			"layers": [
+				{ "files": ["ui/switch12.ogg", "ui/switch13.ogg", "ui/switch14.ogg"], "pitch": -4, "gain": -3 },
+				{
+					"files": ["impact/impactMetal_medium_002.ogg", "impact/impactMetal_medium_004.ogg", "impact/impactMetal_medium_001.ogg"],
+					"at": 25,
+					"pitch": 1,
+					"env": { "attack": 0.5, "decay": 130 },
+					"gain": 0
+				}
+			],
+			"bus": { "transient": 5, "tail": -46 }
+		},
+		{
+			"take": "c",
+			"says": "Three fingers: three short tin taps about 20 ms apart, one per claw finger, with a small 120 Hz thump on the last",
+			"vary": { "pitch": 0.5, "gain": 1 },
+			"layers": [
+				{
+					"files": ["impact/impactTin_medium_000.ogg", "impact/impactTin_medium_002.ogg", "impact/impactTin_medium_004.ogg"],
+					"trim": [0, 60],
+					"pitch": 3,
+					"env": { "attack": 0.5, "decay": 55 },
+					"gain": -2
+				},
+				{
+					"files": ["impact/impactTin_medium_002.ogg", "impact/impactTin_medium_004.ogg", "impact/impactTin_medium_000.ogg"],
+					"at": 22,
+					"trim": [0, 60],
+					"pitch": 2,
+					"env": { "attack": 0.5, "decay": 55 },
+					"gain": -3
+				},
+				{
+					"files": ["impact/impactTin_medium_004.ogg", "impact/impactTin_medium_000.ogg", "impact/impactTin_medium_002.ogg"],
+					"at": 41,
+					"trim": [0, 60],
+					"pitch": 4,
+					"env": { "attack": 0.5, "decay": 55 },
+					"gain": -1
+				},
+				{
+					"synth": { "kind": "tone", "freq": 120, "length": 80, "to": 70, "glide": 40 },
+					"at": 41,
+					"env": { "attack": 1, "decay": 75 },
+					"gain": -8
+				}
+			],
+			"bus": { "transient": 5, "tail": -46 }
+		},
+		{
+			"take": "d",
+			"says": "Rubber grip: a soft medium thud, pitched up, with chips colliding underneath, pitched down",
+			"vary": { "pitch": 0.5, "gain": 1 },
+			"layers": [
+				{ "files": ["impact/impactSoft_medium_000.ogg", "impact/impactSoft_medium_002.ogg", "impact/impactSoft_medium_003.ogg"], "pitch": 2, "gain": 0 },
+				{
+					"files": ["casino/chips-collide-1.ogg", "casino/chips-collide-2.ogg", "casino/chips-collide-4.ogg"],
+					"at": 10,
+					"pitch": -5,
+					"trim": [0, 180],
+					"env": { "attack": 0.5, "decay": 170 },
+					"gain": -8
+				}
+			],
+			"bus": { "transient": 3, "tail": -46 }
+		}
+	]
+}

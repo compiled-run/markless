@@ -236,7 +236,7 @@ for (const [name, browserType] of [
 			await page.close();
 		});
 
-		test('Back pressed before the page arrived cancels it and goes back from the page still shown', async () => {
+		test('Back pressed before the page arrived cancels it and stays on the page shown', async () => {
 			const { page, errors } = await open(browser, '/');
 			await page.locator('[data-to-quick]').click();
 			await landedOn(page, 'quick');
@@ -244,20 +244,24 @@ for (const [name, browserType] of [
 			await watchViews(page);
 			const release = await holdArrival(page, '/recipe?u=4');
 			await raceFrom(page, '[data-to-recipe]', '/recipe?u=4', 'back');
-			await landedOn(page, 'start');
 			release();
 			await page.waitForTimeout(1200);
-			expect(new URL(page.url()).pathname).toBe('/');
-			expect((await views(page)).some((view) => view.startsWith('recipe'))).toBe(false);
-			expect(await page.evaluate(() => history.length)).toBe(before);
-			await page.goForward();
-			await landedOn(page, 'quick');
 			expect(new URL(page.url()).pathname).toBe('/quick');
+			expect(new Set(await views(page))).toEqual(new Set(['quick:']));
+			// The next press takes the place of the cancelled one, and Back from this page works as ever.
+			await page.locator('[data-to-recipe]').evaluate((link) => (link as HTMLElement).click());
+			await landedOn(page, 'recipe');
+			expect(await page.evaluate(() => history.length)).toBe(before + 1);
+			await page.goBack();
+			await landedOn(page, 'quick');
+			await page.goBack();
+			await landedOn(page, 'start');
+			expect(new URL(page.url()).pathname).toBe('/');
 			expect(errors).toEqual([]);
 			await page.close();
 		});
 
-		test('Back before arrival fires popstate and one rendered event, for the page it goes back to, and nothing for the cancelled page', async () => {
+		test('Back before arrival fires popstate on the page shown, and nothing for the cancelled page', async () => {
 			const { page, errors } = await open(browser, '/');
 			// As a site part does: on each rendered page, store what it shows (the shadcn sidebar's docs-sidebar-scroll).
 			await page.evaluate((rendered) => {
@@ -275,35 +279,32 @@ for (const [name, browserType] of [
 			await landedOn(page, 'quick');
 			const release = await holdArrival(page, '/recipe?u=4');
 			await raceFrom(page, '[data-to-recipe]', '/recipe?u=4', 'back');
-			await landedOn(page, 'start');
 			release();
 			await page.waitForTimeout(1200);
-			expect(await events()).toEqual(['rendered /quick', 'popstate /', 'rendered /']);
-			expect(await page.evaluate(() => sessionStorage.getItem('shown'))).toBe('/');
+			expect(await events()).toEqual(['rendered /quick', 'popstate /quick']);
+			expect(await page.evaluate(() => sessionStorage.getItem('shown'))).toBe('/quick');
+			await page.goBack();
+			await landedOn(page, 'start');
+			expect((await events()).slice(2).toSorted()).toEqual(['popstate /', 'rendered /']);
 			await page.locator('[data-to-recipe]').evaluate((link) => (link as HTMLElement).click());
 			await landedOn(page, 'recipe');
-			expect((await events()).slice(3)).toEqual(['rendered /recipe?u=2']);
+			expect((await events()).slice(4)).toEqual(['rendered /recipe?u=2']);
 			expect(await page.evaluate(() => sessionStorage.getItem('shown'))).toBe('/recipe?u=2');
 			expect(errors).toEqual([]);
 			await page.close();
 		});
 
-		test('Back pressed before the page arrived on the landing page leaves the document, and Forward returns to the page it left', async () => {
+		test('Back pressed before the page arrived on the landing page keeps the visitor on the site', async () => {
 			const { page, errors } = await open(browser, '/');
 			const loads: string[] = [];
 			page.on('framenavigated', (frame) => {
 				if (frame === page.mainFrame()) loads.push(frame.url());
 			});
 			const release = await holdArrival(page, '/recipe?u=2');
-			// Back leaves this document (the page script may not get to answer), and WebKit aborts the swap module's import as it does.
-			await raceFrom(page, '[data-to-recipe]', '/recipe?u=2', 'back').catch(() => {});
-			await page.waitForURL('about:blank');
+			await raceFrom(page, '[data-to-recipe]', '/recipe?u=2', 'back');
 			release();
-			await page.waitForTimeout(600);
-			expect(loads).toEqual(['about:blank']);
-			await page.goForward();
-			await landedOn(page, 'start');
 			await page.waitForTimeout(1200);
+			expect(loads.filter((url) => new URL(url).pathname !== '/')).toEqual([]);
 			expect(await page.locator('main').getAttribute('data-page')).toBe('start');
 			expect(new URL(page.url()).pathname).toBe('/');
 			expect(errors).toEqual([]);
@@ -326,7 +327,46 @@ for (const [name, browserType] of [
 			await page.close();
 		});
 
-		test('a click on the page already shown, before another page arrived, cancels that page and keeps this one', async () => {
+		test('a page a later click superseded before it arrived keeps its fetched answer for the next click to it', async () => {
+			const { page, errors, logs } = await open(browser, '/');
+			const fetched: string[] = [];
+			page.on('request', (request) => {
+				const target = fragmentPageUrl(new URL(request.url()));
+				if (target?.pathname === '/recipe') fetched.push(target.search);
+			});
+			// Fetched ahead, then pressed; a second press lands while the first page waits out its settle deadline.
+			await page.locator('[data-to-recipe]').hover();
+			// The hover scrolls the other links into view, so the idle tier may fetch their pages too.
+			await expect.poll(() => fetched.filter((search) => search === '?u=2').length).toBe(1);
+			await page.waitForTimeout(200);
+			await page.evaluate(
+				() =>
+					new Promise<void>((done) => {
+						(document.querySelector('[data-to-recipe]') as HTMLElement).click();
+						setTimeout(() => {
+							(document.querySelector('[data-to-quick]') as HTMLElement).click();
+							done();
+						}, 60);
+					}),
+			);
+			await landedOn(page, 'quick');
+			await page.waitForTimeout(1200);
+			expect(await page.locator('main').getAttribute('data-page')).toBe('quick');
+			await page.goBack();
+			await landedOn(page, 'start');
+
+			await page.locator('[data-to-recipe]').click();
+			await landedOn(page, 'recipe');
+			expect(await page.locator('[data-answer]').textContent({ timeout: 300 })).toBe(
+				'loaded u=2 (server)',
+			);
+			expect(fetched.filter((search) => search === '?u=2')).toEqual(['?u=2']);
+			expect(logs.filter((line) => line.startsWith('slow() browser'))).toEqual([]);
+			expect(errors).toEqual([]);
+			await page.close();
+		});
+
+		test('a click on the page already shown, before another page arrived, cancels that page and shows this one', async () => {
 			const { page, errors } = await open(browser, '/');
 			const before = await page.evaluate(() => history.length);
 			await watchViews(page);
@@ -334,7 +374,11 @@ for (const [name, browserType] of [
 			await page.waitForTimeout(1200);
 			expect(await views(page)).toEqual(['start:']);
 			expect(new URL(page.url()).pathname).toBe('/');
-			expect(await page.evaluate(() => history.length)).toBe(before);
+			// The cancelled page's entry is ahead, so one Back still leaves this page.
+			expect(await page.evaluate(() => history.length)).toBe(before + 1);
+			// Leaving saves the scroll in the entry, which Playwright may take for the navigation.
+			await page.goBack();
+			await expect.poll(() => page.url()).toBe('about:blank');
 			expect(errors).toEqual([]);
 			await page.close();
 		});
@@ -428,6 +472,24 @@ for (const [name, browserType] of [
 				await page.locator('[data-open]').click();
 				await expect.poll(() => page.locator('[data-open]').textContent()).toBe('Close');
 				expect(new URL(page.url()).search).toBe('');
+				expect(errors).toEqual([]);
+				await page.close();
+			});
+
+		// The data inside the page's @try streams after the response starts, so the swap first shows its @pending arm, then the arm.
+		for (const wait of ['quick', 'late'] as const)
+			test(`a query-only navigation from a control inside a streamed @try leaves focus on that control once the arm is back (${wait})`, async () => {
+				const { page, errors } = await open(browser, `/chooser?wait=${wait}`);
+				await page.locator('[data-answer]').waitFor();
+				for (const pick of ['a', 'b', 'a']) {
+					await page.locator(`[data-pick="${pick}"]`).focus();
+					await page.keyboard.press('Enter');
+					await page.waitForURL((url) => url.searchParams.get('pick') === pick);
+					await page.locator('[data-answer]').waitFor();
+					await expect
+						.poll(() => page.evaluate(() => document.activeElement?.getAttribute('data-pick') ?? document.activeElement?.localName))
+						.toBe(pick);
+				}
 				expect(errors).toEqual([]);
 				await page.close();
 			});

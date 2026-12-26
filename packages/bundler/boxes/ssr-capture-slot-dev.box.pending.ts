@@ -20,8 +20,8 @@ export default box(
 	},
 	async ({ pipeline, project, browser, expect, receipt }) => {
 		await project.edit('prepare imported capture-slot fixture', {
-			[`${FIXTURE}/src/root.tsrx`]: () => rootSource,
-			[`${FIXTURE}/src/CaptureButton.tsrx`]: { create: childSource },
+			[`${FIXTURE}/src/root.tsui`]: () => rootSource,
+			[`${FIXTURE}/src/CaptureButton.tsui`]: { create: childSource },
 		});
 
 		await pipeline.dev({
@@ -62,7 +62,7 @@ const childSource = `export function CaptureButton({ label, marker, count, onTra
 `;
 
 const rootSource = `import { state } from '@markless/core';
-import { CaptureButton } from './CaptureButton.tsrx';
+import { CaptureButton } from './CaptureButton.tsui';
 
 export function App() @{
 \tif (typeof window !== 'undefined') throw new Error('App body executed during resume');

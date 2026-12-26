@@ -1,17 +1,19 @@
-import { childNodes, type AnyNode } from '../../ast/nodes.ts';
+import type { JSXTryExpression } from '@markless/yuku';
+import type { Node } from '@markless/yuku/yuku';
+import { childNodes } from '../../ast/nodes.ts';
 
 export type AsyncBoundaryNode = {
-	readonly node: AnyNode;
+	readonly node: JSXTryExpression;
 	readonly nested: boolean;
 	containsNested: boolean;
 	readonly conditional: boolean;
 };
 
-export function collectAsyncBoundaryNodes(root: AnyNode): AsyncBoundaryNode[] {
+export function collectAsyncBoundaryNodes(root: Node): AsyncBoundaryNode[] {
 	const found: AsyncBoundaryNode[] = [];
 	const boundaryStack: AsyncBoundaryNode[] = [];
 
-	const visit = (node: AnyNode, conditional: boolean): void => {
+	const visit = (node: Node, conditional: boolean): void => {
 		if (node.type === 'JSXTryExpression') {
 			const entry: AsyncBoundaryNode = {
 				node,

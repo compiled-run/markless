@@ -69,7 +69,7 @@ state object and hand back exactly what `onChange` gave you.** The root passes a
 array over when it is the one this family emitted (identity, then structural
 equality against the last emit), so an echo does not re-render the surface under
 the caret. A genuinely different array does re-render — that is what controlling
-it is for, and `scenarios/controlled.tsrx` witnesses both halves.
+it is for, and `scenarios/controlled.tsui` witnesses both halves.
 
 The comparison is made against a plain closure mirror, deliberately not a cell:
 a reactive read in the root body would re-run the root on every keystroke.
@@ -91,17 +91,19 @@ of a range spanning it yields.
 
 ## Reaching an element without an identity attribute
 
-The family binds two plural handles: `tokenEls` on every token run and `textEls`
-on every text run. A segment's index within its own kind IS its position in the
-matching roster (`rosterIndex`), because the surface renders in model order and a
-roster reads back in document order. That is how the caret reaches the run it
-belongs in after an insertion, with no run carrying an id to be found by.
+The family binds one plural handle, `segmentEls`, on the one `<span>` every row
+renders, whether it holds a token or text. A segment's index IS its position in
+that roster, because the surface renders in model order and a roster reads back
+in document order. That is how the caret reaches the run it belongs in after an
+insertion, with no run carrying an id to be found by. The row has no `@if` around
+its `<span>`: a handle bound inside a block of a row is refused by the build
+(`MARKLESS_ROW_ELEMENT_HANDLE_UNSUPPORTED`).
 
 Caret placement is always at a **node boundary** — `selectNodeContents` plus a
 collapse, or `setStartAfter` — never at a character offset, so nothing has to
 name a text node the browser may have split or merged.
 
-Nothing in `tokenbox.tsrx`, `token-walk.ts` or `token-range.ts` queries the DOM.
+Nothing in `tokenbox.tsui`, `token-walk.ts` or `token-range.ts` queries the DOM.
 The one containment predicate is `surface.contains(node)` on the family's own
 handle, asking whether a node the platform named (`Selection.focusNode`) sits
 inside the part.
@@ -190,7 +192,7 @@ here, and it belongs in a witness rather than in a patch to this family.
 ## Landmine found while building this
 
 A `{/* … */}` JSX comment written as a child of an `@if` block fails to parse:
-`TS91001 Markless TSRX parse error: Expected '</' to close the JSX element, but
+`TS91001 Markless TSUI parse error: Expected '</' to close the JSX element, but
 found '@'`, reported at the enclosing `@for` rather than at the comment. The same
 comment one line above the `@for` parses. Worked around here by moving the
 comment out; it is a compiler defect worth its own witness.
@@ -211,7 +213,7 @@ type checker and all four shaped the design.
 
 1. **A handler may not name an `element()` handle inside a larger expression.**
    `MARKLESS_SYMBOL_MODULE_UNRESOLVED_GRAPH_REFERENCE`. Read it into a local on
-   its own line first (`const tokens = tokenEls;`) and build from the local. The
+   its own line first (`const runs = segmentEls;`) and build from the local. The
    local for a roster consulted after a write must still be read *after* that
    write, or it holds the pre-render array.
 2. **A roster may not be indexed by a computed expression.**

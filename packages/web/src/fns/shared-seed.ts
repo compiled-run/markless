@@ -8,14 +8,15 @@ import {
 } from '../prerender/shared-seed-slot.ts';
 import type { PrerenderDataDefinition, PrerenderDataSurface } from '../prerender/evaluator.ts';
 import {
-	childrenProjectionChain,
+	childrenForwardChain,
 	childrenWidgetRootPath,
 	childSurfaceOf,
+	placedChildOf,
+	type PlacedChild,
 	staticProjectionChildren,
 	type ChildrenProjectionLink,
 	renderedWidgetRootsOf,
 	widgetFallbacksOf,
-	widgetRootsOf,
 } from '../prerender/children-projection.ts';
 import { marklessInstancePath } from './instance-scope.ts';
 import { MARKLESS_SSR_CALLBACKS_PROP, marklessSsrSpreadProps } from './ssr.ts';
@@ -70,12 +71,11 @@ const seedProjectingChild: SharedSeedPass = (context, definition, slot, read, in
 	// one the SSR marker answers — payload ownership alone withholds the token from
 	// a composing child and leaves its parts resolving no instance at all.
 	const base = context.idPrefix + (context.rowSegment ?? '') + rootEdge.symbolPrefix;
-	const chain = childrenProjectionChain(
+	const composedRoot = childrenWidgetRootPath(
 		context.surface,
 		rootEdge.childComponentName,
 		rootEdge.importSource,
 	);
-	const composedRoot = chain.map((link) => link.edge.symbolPrefix).join('');
 	const inheritedSeeds = new Map(inherited ?? []);
 	// A carrier of an unseeded family roots it when the page gives it composition's
 	// standing, so the token has to be asked with WHERE this child stands, not just
@@ -86,12 +86,8 @@ const seedProjectingChild: SharedSeedPass = (context, definition, slot, read, in
 		context.surface,
 		rootEdge.childComponentName,
 		{
-			enclosing: enclosingProjectingChildNames(context.surface, componentEdgeId).map(
-				(componentName) => ({ surface: context.surface, componentName }),
-			),
-			enclosed: projectedChildNames(context.surface, definition, componentEdgeId, read).map(
-				(componentName) => ({ surface: context.surface, componentName }),
-			),
+			enclosing: enclosingProjectingChildren(context.surface, componentEdgeId),
+			enclosed: projectedChildren(context.surface, definition, componentEdgeId, read),
 			inRow: (context.rowSegment ?? '') !== '',
 		},
 		rootEdge.importSource,
@@ -149,8 +145,8 @@ function seedEdgeAndOwnTemplate(
 
 /**
  * The composed roots between a placed child's own template and the slot that
- * renders its `children`, innermost last. Each link's seeds belong to the widget
- * instance the parts read, so they run in the LINK OWNER's scope: its props, and
+ * renders its `children`, innermost last. Every link is written in the placed
+ * child's own template, so its seeds run in that child's scope: its props, and
  * the derives its module already emitted. A prop like `checked={group.allChecked}`
  * is a computed read, so the scope evaluates the same staged reads the render
  * would — no seed-time derive of its own.
@@ -162,25 +158,29 @@ function applyComposedChainSeeds(
 	symbolPrefix: string,
 	props: Record<string, unknown>,
 	seeded: Map<string, unknown>,
+	within: ReadonlyArray<PrerenderDataDefinition> = [],
 ): Awaitable<void> {
-	let ownerProps = props;
-	let ownerPrefix = symbolPrefix;
-	let ownerEdge = rootEdge;
-	return marklessWalk(chain.length, (index) => {
-		const link = chain[index]!;
-		return marklessThen(
-			composedScopeRead(context, link.definition, ownerEdge, ownerPrefix, ownerProps, seeded),
-			(read) =>
-				marklessThen(
-					applySharedSeeds(context, link.surface, ownerPrefix, link.edge, read, seeded),
-					() => {
-						ownerProps = edgeChildProps(context, link.surface, link.edge, read);
-						ownerPrefix += link.edge.symbolPrefix;
-						ownerEdge = link.edge;
-					},
-				),
-		);
-	});
+	const first = chain[0];
+	// How deep a component that places its children inside itself unrolls is a render-time answer.
+	if (!first || within.includes(first.definition)) return undefined;
+	return marklessThen(
+		composedScopeRead(context, first.definition, rootEdge, symbolPrefix, props, seeded),
+		(read) =>
+			marklessWalk(chain.length, (index) => {
+				const { surface, edge, definition } = chain[index]!;
+				return marklessThen(applySharedSeeds(context, surface, symbolPrefix, edge, read, seeded), () =>
+					applyComposedChainSeeds(
+						context,
+						childrenForwardChain(surface, edge.childComponentName, edge.importSource),
+						edge,
+						symbolPrefix + edge.symbolPrefix,
+						edgeChildProps(context, surface, edge, read),
+						seeded,
+						[...within, definition],
+					),
+				);
+			}),
+	);
 }
 
 /**
@@ -224,7 +224,9 @@ function composedScopeRead(
 			if (symbolValue.kind !== 'symbol-function') return undefined;
 			return marklessThen(
 				context.loadSymbol(
-					edge.boundSymbols?.[symbolValue.symbolId] ?? symbolPrefix + symbolValue.symbolId,
+					// A bound id is spelled in the file that placed this component.
+					symbolPrefix.slice(0, symbolPrefix.length - edge.symbolPrefix.length) +
+						(edge.boundSymbols?.[symbolValue.symbolId] ?? edge.symbolPrefix + symbolValue.symbolId),
 				) as Awaitable<unknown>,
 				(loaded) => {
 					// A derive this build did not publish leaves the node unseeded rather than
@@ -249,81 +251,6 @@ function composedScopeRead(
 			);
 		}),
 		() => read,
-	);
-}
-
-/**
- * Every composed link from a placed child's own template down to the slot that
- * renders its `children`, outermost first — untruncated.
- *
- * `childrenProjectionChain` answers a different question with the same walk: the
- * composition seam wants the innermost link that ROOTS a widget, so it cuts the
- * chain there and answers nothing when no link roots one. The seed forward wants
- * every link, rooting or not, because each one's body may write into the
- * instance already open. The compiler's twin is `childrenProjectionChain` in
- * public-render's shared-seed-pass, whose `seedForward` uses the whole chain.
- */
-function childrenForwardChain(
-	surface: PrerenderDataSurface,
-	componentName: string,
-	importSource?: string,
-): ChildrenProjectionLink[] {
-	const own = childSurfaceOf(surface, componentName, importSource);
-	const definition = own?.components[componentName];
-	if (!own || !definition) return [];
-	const chunks = own.renderData.chunks.filter((chunk) => chunk.componentName === componentName);
-	const byId = new Map(chunks.map((chunk) => [chunk.id, chunk]));
-	const edges = definition.edges ?? [];
-	const chain: ChildrenProjectionLink[] = [];
-	let found: ChildrenProjectionLink[] = [];
-	// A self-composing component's projection chunks reach themselves; how deep it
-	// unrolls is a render-time answer, so the build-time walk visits each once.
-	const walked = new Set<string>();
-	const walk = (chunkId: string): boolean => {
-		if (walked.has(chunkId)) return false;
-		walked.add(chunkId);
-		for (const slot of byId.get(chunkId)?.slots ?? []) {
-			if (slot.kind === 'text' && isOwnChildrenRead(slot.residue)) return true;
-			if (slot.kind !== 'child-component' || !slot.projectionChunkId) continue;
-			const edge = edges.find((candidate) => candidate.id === slot.componentEdgeId);
-			if (!edge || edge.materialized) continue;
-			const owner = chain[chain.length - 1];
-			const ownerSurface = owner
-				? childSurfaceOf(owner.surface, owner.edge.childComponentName, owner.edge.importSource)
-				: own;
-			const ownerDefinition = owner
-				? ownerSurface?.components[owner.edge.childComponentName]
-				: definition;
-			if (!ownerSurface || !ownerDefinition) continue;
-			chain.push({
-				edge,
-				surface: ownerSurface,
-				definition: ownerDefinition,
-				rootsWidget:
-					widgetRootsOf(ownerSurface, edge.childComponentName, undefined, edge.importSource)
-						.length > 0,
-			});
-			if (walk(slot.projectionChunkId)) {
-				found = [...chain];
-				return true;
-			}
-			chain.pop();
-		}
-		return false;
-	};
-	for (const chunk of chunks) if (chunk.kind === 'template' && walk(chunk.id)) break;
-	return found;
-}
-
-// Restates the one slot that renders a component's own `children` prop, raw —
-// the same shape `isOwnChildrenResidue` reads in prerender/children-projection.
-function isOwnChildrenRead(residue: { readonly kind: string; readonly [key: string]: unknown }) {
-	return (
-		residue.kind === 'graph-read' &&
-		residue.graphNodeId === 'prop:props' &&
-		Array.isArray(residue.path) &&
-		residue.path.length === 1 &&
-		residue.path[0] === 'children'
 	);
 }
 
@@ -368,12 +295,10 @@ function projectedEdges(
 	const families = [
 		...new Set(
 			[
-				[rootEdge.childComponentName, rootEdge.importSource] as const,
-				...enclosingProjectingChildNames(surface, componentEdgeId).map(
-					(name) => [name, undefined] as const,
-				),
-			].flatMap(([name, importSource]) =>
-				renderedWidgetRootsOf(surface, name, undefined, importSource),
+				placedChildOf(surface, rootEdge),
+				...enclosingProjectingChildren(surface, componentEdgeId),
+			].flatMap(({ componentName, importSource }) =>
+				renderedWidgetRootsOf(surface, componentName, undefined, importSource),
 			),
 		),
 	];
@@ -417,12 +342,12 @@ function projectedEdges(
  * makes - the taken arm only, and no boundary pruning, because whether the child
  * is a boundary is the question this answers.
  */
-function projectedChildNames(
+function projectedChildren(
 	surface: PrerenderDataSurface,
 	definition: PrerenderDataDefinition,
 	componentEdgeId: string,
 	read: PrerenderReadSeed,
-): string[] {
+): PlacedChild[] {
 	const chunks = surface.renderData.chunks.filter(
 		(chunk) => chunk.componentName === definition.name,
 	);
@@ -438,7 +363,7 @@ function projectedChildNames(
 		),
 	)[0];
 	if (rootProjectionChunkId === undefined) return [];
-	const names: string[] = [];
+	const placed: PlacedChild[] = [];
 	const walked = new Set<string>();
 	const walk = (chunkId: string) => {
 		if (walked.has(chunkId)) return;
@@ -451,12 +376,12 @@ function projectedChildNames(
 			}
 			if (slot.kind !== 'child-component') continue;
 			const edge = edges.find((candidate) => candidate.id === slot.componentEdgeId);
-			if (edge && !edge.materialized) names.push(edge.childComponentName);
+			if (edge && !edge.materialized) placed.push(placedChildOf(surface, edge));
 			if (slot.projectionChunkId) walk(slot.projectionChunkId);
 		}
 	};
 	walk(rootProjectionChunkId);
-	return names;
+	return placed;
 }
 
 /**
@@ -466,10 +391,10 @@ function projectedChildNames(
  * rendered tree. Arm, row, and async chunks are stepped THROUGH: they change
  * whether a part renders, never which widget encloses it.
  */
-function enclosingProjectingChildNames(
+function enclosingProjectingChildren(
 	surface: PrerenderDataSurface,
 	componentEdgeId: string,
-): string[] {
+): PlacedChild[] {
 	// The whole module's chunks and edges: ids are unique across it, and a module
 	// serving several components attributes a shared chunk to just one of them.
 	const chunks = surface.renderData.chunks;
@@ -495,7 +420,7 @@ function enclosingProjectingChildNames(
 					if (typeof armChunkId === 'string') parentChunkOf.set(armChunkId, chunk.id);
 			}
 		}
-	const names: string[] = [];
+	const placed: PlacedChild[] = [];
 	const walked = new Set<string>();
 	let chunkId = chunkOfEdge.get(componentEdgeId);
 	while (chunkId !== undefined && !walked.has(chunkId)) {
@@ -506,10 +431,10 @@ function enclosingProjectingChildNames(
 			continue;
 		}
 		const owner = edges.find((candidate) => candidate.id === ownerEdgeId);
-		if (owner) names.push(owner.childComponentName);
+		if (owner) placed.push(placedChildOf(surface, owner));
 		chunkId = chunkOfEdge.get(ownerEdgeId);
 	}
-	return names;
+	return placed;
 }
 
 // The same arm the renderer will take, asked before the arm renders. A branch
@@ -580,7 +505,7 @@ function applySharedSeeds(
 	read: PrerenderReadSeed,
 	seeded: Map<string, unknown>,
 ): Awaitable<void> {
-	const child = childSurfaceOf(surface, edge.childComponentName, edge.importSource)?.components[
+	const child = childSurfaceOf(surface, edge.importSource)?.components[
 		edge.childComponentName
 	];
 	const initials = child?.initialValues ?? [];
@@ -618,8 +543,8 @@ function applySharedSeeds(
 		if (carriedValue?.kind !== 'symbol-function') return undefined;
 		return marklessThen(
 			context.loadSymbol(
-				edge.boundSymbols?.[carriedValue.symbolId] ??
-					symbolPrefix + edge.symbolPrefix + carriedValue.symbolId,
+				symbolPrefix +
+					(edge.boundSymbols?.[carriedValue.symbolId] ?? edge.symbolPrefix + carriedValue.symbolId),
 			) as Awaitable<unknown>,
 			(loaded) => {
 				// A carry this build did not publish leaves the folded base standing.
@@ -659,8 +584,8 @@ function applySharedSeeds(
 			// identity, never its symbol id, which routes match as a compile-time literal.
 			return marklessThen(
 				context.loadSymbol(
-					edge.boundSymbols?.[symbolValue.symbolId] ??
-						symbolPrefix + edge.symbolPrefix + symbolValue.symbolId,
+					symbolPrefix +
+						(edge.boundSymbols?.[symbolValue.symbolId] ?? edge.symbolPrefix + symbolValue.symbolId),
 				) as Awaitable<unknown>,
 				(loaded) => {
 					if (typeof loaded !== 'function')
@@ -719,7 +644,7 @@ function readPath(value: unknown, path: ReadonlyArray<string>): unknown {
 /**
  * Teaches this app's CSR render path to run a projecting component's shared
  * seeds before the components projected into it render. The bundler emits a
- * call to it in the render-data module of every .tsrx whose compiler planned a
+ * call to it in the render-data module of every .tsui whose compiler planned a
  * shared-seed symbol, so a build with no widget seeds never loads this module
  * and its render path renders projections unseeded. The call is explicit
  * because `@markless/web` declares `sideEffects: false`.

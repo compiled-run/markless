@@ -2,19 +2,18 @@ import { render, renderSSR } from '@markless/vitest-browser';
 import axe from 'axe-core';
 import { page, userEvent } from 'vite-plus/test/browser';
 import { expect, test } from 'vitest';
-import Controlled from './scenarios/controlled.tsrx';
-import DisabledForm from './scenarios/disabled-form.tsrx';
-import Mention from './scenarios/mention.tsrx';
-import Prefilled from './scenarios/prefilled.tsrx';
-import PromptForm from './scenarios/prompt-form.tsrx';
-import TwoTokenBoxes from './scenarios/two-tokenboxes.tsrx';
+import Controlled from './scenarios/controlled.tsui';
+import DisabledForm from './scenarios/disabled-form.tsui';
+import Mention from './scenarios/mention.tsui';
+import Prefilled from './scenarios/prefilled.tsui';
+import PromptForm from './scenarios/prompt-form.tsui';
+import TwoTokenBoxes from './scenarios/two-tokenboxes.tsui';
 import {
 	flatten,
 	fromParts,
 	insertText,
 	insertToken,
 	parse,
-	rosterIndex,
 	serialize,
 	spans,
 	splice,
@@ -233,15 +232,6 @@ test('inserted text replaces the range it was given', () => {
 	expect(insertText(value, 3, 3, '').at).toBe(-1);
 });
 
-test('a segment position is its place in its own kind of roster', () => {
-	const value = [TEXT('a'), TOKEN('u_1', 'A'), TEXT('b'), TOKEN('u_2', 'B'), TEXT('c')];
-	expect(rosterIndex(value, 0)).toBe(0);
-	expect(rosterIndex(value, 2)).toBe(1);
-	expect(rosterIndex(value, 4)).toBe(2);
-	expect(rosterIndex(value, 1)).toBe(0);
-	expect(rosterIndex(value, 3)).toBe(1);
-});
-
 test('a trigger is one character, at a boundary, with nothing but the query after it', () => {
 	const value = [TEXT('hi @al')];
 	expect(triggerAt(value, 6, ['@'])).toEqual({ char: '@', query: 'al', start: 3, end: 6 });
@@ -362,6 +352,15 @@ for (const mode of MODES) {
 		await userEvent.keyboard('hi ');
 		at('suggest-u_2').click();
 		await expect.poll(() => el(Held).textContent).toBe('hi [u_2] ');
+	});
+
+	test(`${mode}: typing beside a token leaves it a token`, async () => {
+		if (mode === 'CSR') await render(Prefilled);
+		else await renderSSR(Prefilled);
+
+		caretToEnd();
+		await userEvent.keyboard('!');
+		await expect.poll(() => el(Held).textContent).toBe('Ask [u_1] about [doc_9] today!');
 	});
 
 	// The claim is "as one unit", not "in one press": Chromium selects the island

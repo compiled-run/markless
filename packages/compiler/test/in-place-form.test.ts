@@ -29,7 +29,7 @@ export default function Shelf() @{
 
 async function compile(source: string) {
 	return compileTsrxModule({
-		filename: '/src/shelf.tsrx',
+		filename: '/src/shelf.tsui',
 		buildId: 'in-place',
 		resolverId: 'in-place',
 		symbols: [],
@@ -144,9 +144,24 @@ test('a field bound to state keeps the form as it is after a send; an authored a
 	]);
 });
 
+test('a hidden field or a button showing state still lets the form clear after a send, since a reset never changes their value', async () => {
+	const shows = (control: string) =>
+		`<form method="post" action="/api/todos">${control}<input name="title" /><button>Add</button></form>`;
+	const records = async (control: string) =>
+		(await submitRecords(page(shows(control)))).map((record) => record.inPlaceSubmit);
+	expect(await records('<input type="hidden" name="list" value={draft} />')).toEqual(['reset']);
+	expect(await records('<input type="HIDDEN" name="list" value={draft} />')).toEqual(['reset']);
+	expect(await records('<button name="list" value={draft}>Save to list</button>')).toEqual(['reset']);
+	expect(await records('<input type="submit" name="list" value={draft} />')).toEqual(['reset']);
+	// A type the markup does not fix, or a field a person edits, still keeps the form as it is.
+	expect(await records('<input type={method} name="list" value={draft} />')).toEqual(['keep']);
+	expect(await records('<input name="list" value={draft} />')).toEqual(['keep']);
+	expect(await records('<input type="hidden" name="list" value={draft} /><input type="checkbox" checked={draft === "x"} />')).toEqual(['keep']);
+});
+
 test('an authored aria-busy on a form sent in place is refused, as on a form whose handler returns a promise', () => {
 	const diagnostics = buildSemanticGraphSync({
-		filename: 'shelf.tsrx',
+		filename: 'shelf.tsui',
 		source: page(`<form method="post" action="/api/todos" aria-busy="false">${fields}</form>`),
 	}).diagnostics.filter((diagnostic) => diagnostic.code === 'MARKLESS_ASYNC_ARIA_BUSY_MANAGED');
 	expect(diagnostics.map((diagnostic) => diagnostic.message)).toEqual([
@@ -224,7 +239,8 @@ const rowForm = `<form method="post" action="/api/todos"><button name="todoId" v
 
 test('a form in another component of the file, rendered only inside a @try with a @catch, is sent in place too', async () => {
 	const source = rowsPage(rowForm, '');
-	expect((await submitRecords(source)).map((record) => record.inPlaceSubmit)).toEqual(['keep']);
+	// Its one bound value is a button's, which a reset leaves as it is.
+	expect((await submitRecords(source)).map((record) => record.inPlaceSubmit)).toEqual(['reset']);
 	expect((await compile(source)).protocolView.asyncBoundaries[0]).toMatchObject({
 		catchesHandlers: true,
 		runnerGraphNodeId: expect.stringMatching(/asyncGate/),
@@ -240,7 +256,7 @@ test('a form in another component stays the browser’s when that component can 
 // The full compile refuses a tag outside a component body as a syntax error; the pass itself must still not fail open.
 test('a tag the pass sees outside any component body counts as a place the component renders, so its form stays the browser’s', () => {
 	const inPlace = (source: string) =>
-		buildSemanticGraphSync({ filename: 'shelf.tsrx', source }).events.filter((event) => event.inPlaceSubmit);
+		buildSemanticGraphSync({ filename: 'shelf.tsui', source }).events.filter((event) => event.inPlaceSubmit);
 	const plain = `import { computed } from '@markless/core';
 function RowForm() @{
 	<form method="post" action="/api/todos"><button>Done</button></form>
@@ -256,7 +272,7 @@ export default function Shelf() @{
 });
 
 const leavesPage = (source: string) =>
-	buildSemanticGraphSync({ filename: 'shelf.tsrx', source }).diagnostics.filter(
+	buildSemanticGraphSync({ filename: 'shelf.tsui', source }).diagnostics.filter(
 		(diagnostic) => diagnostic.code === 'MARKLESS_ASYNC_POST_FORM_LEAVES_PAGE',
 	);
 

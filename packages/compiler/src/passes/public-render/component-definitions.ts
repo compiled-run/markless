@@ -4,13 +4,21 @@ import {
 } from '../../artifact-helpers/addressed-hosts.ts';
 import { parseModule } from '../../js-ast.ts';
 import type { PublicRenderModuleInput } from '../../artifacts.ts';
-import { asNodes, walkNode, type AnyNode } from '../../ast/nodes.ts';
+import type { JSXElement, Node } from '@markless/yuku/yuku';
+import { walkNode, type FunctionNode } from '../../ast/nodes.ts';
+import {
+	getElementAttributes,
+	getElementTagName,
+	isHostTagName,
+	isStaticTextNode,
+} from '../../ast/tsrx.ts';
 import { firstComponentRoot } from './plan.ts';
 import { sharedCallbackSlotGraphNodeId } from '../semantic-graph/collect-shared.ts';
 import {
 	componentInitializerResidues,
 	emitClientResidueReader,
 	emitClientResidueReaderPrelude,
+	type ClientResidueScope,
 } from './residue-reader.ts';
 import { resumeReadGraphNodeIds } from './derive-set.ts';
 import {
@@ -33,7 +41,9 @@ import {
 	sameModuleComponentMap,
 	staticHostLocators,
 } from './shared.ts';
-import { collectSsrPropEvents } from './component-wiring.ts';
+import { collectSsrPropEvents, endTextRoute, neverMoves, rowItemProp } from './component-wiring.ts';
+import { browserRenderedParts } from './browser-rendered.ts';
+import { passesRowValues } from './row-values.ts';
 import { PROJECTION_PROP_NAME } from './shared-seed-pass.ts';
 import { componentPlacementChains } from '../../component-edge-instance.ts';
 import { armEscalationCandidateSiteIds } from '../symbol-modules.ts';
@@ -47,21 +57,25 @@ export function collectPublicRenderComponentDefinitions(
 	input: PublicRenderModuleInput,
 	rootInfo: PublicRenderRoot,
 ): ReadonlyArray<Readonly<Record<string, unknown>>> {
-	const ast = parseModule(input.source.source, input.source.filename) as unknown as AnyNode;
+	const ast = parseModule(input.source.source, input.source.filename);
 	const componentMap = sameModuleComponentMap(ast);
 	const materializations = input.source.artifactChildMaterializations ?? {};
 	const componentNames = new Set(
 		input.semanticGraph.components.map((component) => component.name),
 	);
 	const callbacks = callbackSymbolIds(input);
-	const componentInvocations = new Map<number, AnyNode>();
+	const componentInvocations = new Map<number, JSXElement>();
 	walkNode(ast, (node) => {
-		if (node.type === 'JSXElement' && typeof node.start === 'number') {
-			componentInvocations.set(node.start, node);
-		}
+		if (node.type === 'JSXElement') componentInvocations.set(node.start, node);
 	});
 
 	const residueReaderPrelude = emitClientResidueReaderPrelude(input, [...componentNames]);
+	let browserParts: ReturnType<typeof browserRenderedParts> | undefined;
+	const shownParts = () => (browserParts ??= browserRenderedParts(input));
+	const shownResidues: ClientResidueScope = {
+		inChunk: (chunkId) => shownParts().chunkIds.has(chunkId),
+		withInitializers: (componentName) => shownParts().componentNames.has(componentName),
+	};
 	// A CSR mount derives these for the render and then drops the value, so they are served as on a resumed page.
 	const resumeReads = resumeReadGraphNodeIds(input);
 	const resumeReadComputedIds = new Set(
@@ -81,7 +95,7 @@ export function collectPublicRenderComponentDefinitions(
 		renderData: input.renderData,
 	});
 	const pageSpaceGraphNodeIds = pageSpaceStateNodeIds(input);
-	return [...componentNames].flatMap((componentName) => {
+	return withoutSiblingDerives([...componentNames].flatMap((componentName) => {
 		const componentNode = componentMap.get(componentName);
 		const componentRoot = componentNode ? firstComponentRoot(componentNode) : null;
 		const chunks = input.renderData.chunks.filter(
@@ -94,9 +108,12 @@ export function collectPublicRenderComponentDefinitions(
 			const text = edge.props.some((prop) => prop.name === PROJECTION_PROP_NAME)
 				? undefined
 				: edge.children.text;
+			const endText = edge.props.some((prop) => prop.name === PROJECTION_PROP_NAME)
+				? undefined
+				: edge.children.endText;
 			const passedInputs = new Set([
 				...edge.props.map((prop) => prop.name),
-				...(text ? [PROJECTION_PROP_NAME] : []),
+				...(text || endText ? [PROJECTION_PROP_NAME] : []),
 			]);
 			return {
 				...projectionProp(
@@ -128,11 +145,12 @@ export function collectPublicRenderComponentDefinitions(
 					),
 					...edge.props.map((prop) => ({
 						name: prop.name,
-						kind: prop.kind,
+						kind: prop.kind === 'opaque' && neverMoves(prop) ? 'compiler-known-constant' : prop.kind,
 						...('graphNodeId' in prop
 							? { graphNodeId: prop.graphNodeId, path: prop.path }
 							: {}),
 						...('excludeNames' in prop ? { excludeNames: prop.excludeNames } : {}),
+						...(rowItemProp(prop) ? { rowItem: true as const } : {}),
 						...('value' in prop ? { value: prop.value } : {}),
 						...(prop.kind === 'callback'
 							? {
@@ -154,7 +172,15 @@ export function collectPublicRenderComponentDefinitions(
 									projected: true,
 								},
 							]
-						: []),
+						: endText
+							? [
+									{
+										name: PROJECTION_PROP_NAME,
+										kind: 'projection',
+										text: endTextRoute(endText),
+									},
+								]
+							: []),
 				],
 				...(materializations[edge.id] ? { materialized: materializations[edge.id] } : {}),
 			};
@@ -271,7 +297,7 @@ export function collectPublicRenderComponentDefinitions(
 				];
 			}),
 		);
-		const nativeChunks = chunks.map(({ statics: _statics, ...chunk }) => ({
+		const nativeChunks = chunks.map(({ statics: _statics, noscriptContents: _noscript, ...chunk }) => ({
 			...foldInertHosts(chunk, addressedHosts),
 			nativeTemplateId: `markless-render-data:${encodeURIComponent(moduleIdOf(input.source))}:${encodeURIComponent(componentName)}:template:${encodeURIComponent(chunk.id)}`,
 		}));
@@ -368,6 +394,9 @@ export function collectPublicRenderComponentDefinitions(
 					: {}),
 				// A build-time gate: the render-data module attaches the per-row record qualifier only here.
 				...(projectsElementsIntoRows(chunks) ? { projectsIntoRows: true } : {}),
+				...(passesRowValues(input, componentName) ? { passesRowValues: true } : {}),
+				// A build-time gate: only a component that spreads props on another one routes them by name.
+				...(edges.some((edge) => edge.props.some((prop) => prop.kind === 'spread')) ? { spreadsProps: true } : {}),
 				// A build-time gate: only a module that spreads attributes hands the renderer the camelCase name table.
 				...(spreadsAttributes(input.renderData.chunks) ? { spreadsAttributes: true } : {}),
 				...rootPropEvents(componentName),
@@ -433,6 +462,8 @@ export function collectPublicRenderComponentDefinitions(
 				componentName,
 				rootInfo.componentName,
 				componentNode,
+				undefined,
+				shownResidues,
 			);
 			if (!readerSource) return {};
 			return {
@@ -445,6 +476,49 @@ export function collectPublicRenderComponentDefinitions(
 					: {}),
 			};
 		}
+	}));
+}
+
+type DefinitionRecord = Readonly<Record<string, unknown>> & {
+	readonly stateGraphNodeIds?: ReadonlyArray<string>;
+	readonly initialValues?: PublicRenderModuleInput['renderData']['initialValues'];
+	readonly initialValueKinds?: Readonly<Record<string, string>>;
+};
+
+// A derive belongs to the one component that claims its node; a served page strips walked-through siblings' claims, so the record a sibling evaluates must not carry it.
+function withoutSiblingDerives(
+	definitions: ReadonlyArray<DefinitionRecord>,
+): ReadonlyArray<Readonly<Record<string, unknown>>> {
+	const claimants = new Map<string, number>();
+	for (const definition of definitions)
+		for (const id of definition.stateGraphNodeIds ?? [])
+			claimants.set(id, (claimants.get(id) ?? 0) + 1);
+	return definitions.map((definition) => {
+		const own = new Set(definition.stateGraphNodeIds ?? []);
+		const kinds = definition.initialValueKinds ?? {};
+		const foreign = (initial: NonNullable<DefinitionRecord['initialValues']>[number]) =>
+			initial.value.kind === 'symbol-function' &&
+			kinds[initial.graphNodeId] !== 'shared-seed' &&
+			kinds[initial.value.symbolId] !== 'shared-seed' &&
+			!own.has(initial.graphNodeId) &&
+			claimants.has(initial.graphNodeId);
+		const initialValues = definition.initialValues ?? [];
+		if (!initialValues.some(foreign)) return definition;
+		const kept = initialValues.filter((initial) => !foreign(initial));
+		const named = new Set(
+			kept.flatMap((initial) =>
+				initial.value.kind === 'symbol-function'
+					? [initial.graphNodeId, initial.value.symbolId]
+					: [initial.graphNodeId],
+			),
+		);
+		return {
+			...definition,
+			initialValues: kept,
+			initialValueKinds: Object.fromEntries(
+				Object.entries(kinds).filter(([key]) => named.has(key)),
+			),
+		};
 	});
 }
 
@@ -502,7 +576,7 @@ function withComponentSharedSeeds(
 
 function childComponentInputs(
 	input: PublicRenderModuleInput,
-	componentMap: ReadonlyMap<string, AnyNode>,
+	componentMap: ReadonlyMap<string, FunctionNode>,
 	edge: PublicRenderModuleInput['semanticGraph']['componentEdges'][number],
 ): ReadonlyArray<string> {
 	if (!edge.importSource) return componentPropNames(componentMap.get(edge.childComponentName));
@@ -514,30 +588,40 @@ function childComponentInputs(
 	).flatMap((input) => input.path[0] ?? input.localName);
 }
 
-function projectionProp(source: string, node: AnyNode | undefined): Record<string, unknown> {
-	const children = asNodes(node?.children);
-	if (children.length === 0) return {};
-	let dynamic = false;
+function projectionProp(source: string, node: JSXElement | undefined): Record<string, unknown> {
+	const children = node?.children ?? [];
+	const [first] = children;
+	const last = children.at(-1);
+	if (!first || !last || !children.every(isAuthoredHtml)) return {};
 	let elementCount = 0;
-	for (const child of children) {
+	for (const child of children)
 		walkNode(child, (candidate) => {
 			if (candidate.type === 'JSXElement') elementCount++;
-			if (
-				candidate.type === 'JSXExpressionContainer' ||
-				candidate.type === 'TSRXIfStatement' ||
-				candidate.type === 'TSRXForOfStatement' ||
-				candidate.type === 'TSRXTryStatement'
-			) {
-				dynamic = true;
-			}
 		});
-	}
-	const start = children[0]?.start;
-	const end = children.at(-1)?.end;
-	if (dynamic || typeof start !== 'number' || typeof end !== 'number') return {};
 	return {
-		projection: { kind: 'static-markup', markup: source.slice(start, end), elementCount },
+		projection: {
+			kind: 'static-markup',
+			markup: source.slice(first.start, last.end),
+			elementCount,
+		},
 	};
+}
+
+/** Whether the source of this child is already its HTML: text, and host elements whose attributes are all text. */
+function isAuthoredHtml(node: Node): boolean {
+	if (isStaticTextNode(node)) return true;
+	if (node.type !== 'JSXElement') return false;
+	const tagName = getElementTagName(node);
+	return (
+		!!tagName &&
+		isHostTagName(tagName) &&
+		getElementAttributes(node).every(
+			(attribute) =>
+				attribute.type === 'JSXAttribute' &&
+				(!attribute.value || attribute.value.type === 'Literal'),
+		) &&
+		node.children.every(isAuthoredHtml)
+	);
 }
 
 /**

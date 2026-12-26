@@ -1,7 +1,7 @@
 import { box } from '@async/witness';
 
 // Product truth: unlike the CSR fixture, SSR-related behavior has real server
-// work. The Vite/Rolldown build must emit a compiled TSRX artifact that can
+// work. The Vite/Rolldown build must emit a compiled TSUI artifact that can
 // render the DOM shell and expose payload metadata to renderToString().
 const FIXTURE = 'fixtures/vite-ssr';
 const SERVER_ARTIFACT = `${FIXTURE}/dist/server/root.js`;

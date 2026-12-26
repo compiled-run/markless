@@ -140,11 +140,11 @@ export const is = (code: string) => code === 'MARKLESS_ONLY_NAMED';`,
 
 describe('segments', () => {
 	it('splits inline code and links out of a sentence', () => {
-		expect(segments('Use `@else`, see [the rules](/start/reading-tsrx).')).toEqual([
+		expect(segments('Use `@else`, see [the rules](/start/reading-tsui).')).toEqual([
 			{ id: 's0', text: 'Use ' },
 			{ id: 's1', text: '@else', code: true },
 			{ id: 's2', text: ', see ' },
-			{ id: 's3', text: 'the rules', href: '/start/reading-tsrx' },
+			{ id: 's3', text: 'the rules', href: '/start/reading-tsui' },
 			{ id: 's4', text: '.' },
 		]);
 	});
@@ -216,7 +216,7 @@ describe('the committed error data', () => {
 			const source = guide.before!.join('\n') + '\n';
 			let raised: string[] = [];
 			try {
-				const compiled = await compileTsrxModule({ filename: '/app/pages/before.tsrx', moduleId: '/app/pages/before.tsrx', source, buildId: 'errors', resolverId: 'errors', symbols: [] } as never);
+				const compiled = await compileTsrxModule({ filename: '/app/pages/before.tsui', moduleId: '/app/pages/before.tsui', source, buildId: 'errors', resolverId: 'errors', symbols: [] } as never);
 				raised = collectTsrxModuleDiagnostics(compiled).map((d) => d.code);
 			} catch (error) {
 				raised = [String((error as { code?: string }).code ?? (error as Error).message)];

@@ -64,7 +64,14 @@ function loadRouteResumeModule(route: RouteScript): Promise<unknown> | undefined
 						const evaluated = evaluate ? module[evaluate]!() : module;
 						return read ? module[read] : evaluated;
 					})
-				: key()
+				: import.meta.env.DEV
+					? // The browser keeps a failed module import for its URL, so a dev compile that failed once is asked for again under a fresh URL.
+						key().catch((error: unknown) => {
+							if (!route.file) throw error;
+							const file = route.file.startsWith('/') ? route.file : `/${route.file}`;
+							return import(/* @vite-ignore */ `${file}?import&markless-resume&t=${Date.now()}`);
+						})
+					: key()
 		).catch((error: unknown) => {
 			routeResumeModules.delete(key);
 			throw error;

@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render } from '../../src/index.ts';
-import Mugs from './mugs.tsrx';
+import Mugs from './mugs.tsui';
 import { listOf, press, textOf, until, watchLoudness } from './support.ts';
 
 // A stand-in for the app's own /api/mugs route, installed before the page wraps fetch.

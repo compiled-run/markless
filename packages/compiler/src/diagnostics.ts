@@ -42,6 +42,8 @@ export type CompilerDiagnostic = {
 		readonly props: ReadonlyArray<string>;
 		/** The expression also calls a global, so only a page, whose props the router never changes, settles it. */
 		readonly readsGlobals?: true;
+		/** A caller that breaks it gets this diagnostic as a warning; without this, its build stops. */
+		readonly warns?: true;
 	};
 	/** A component renders `{children}` in an arm that redraws; a build refuses each caller that passes live children. `props: null` means the arm changes on its own. */
 	readonly projectionArm?: {

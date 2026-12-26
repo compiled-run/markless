@@ -6,8 +6,8 @@ import type {
 	RuntimeGraphAsyncSnapshot,
 	RuntimeGraphRead,
 } from './graph.ts';
-import { pathsIntersect, readPath } from './graph-core.ts';
-import { isAsyncSnapshotMetaKey } from './graph-scheduler.ts';
+import { pathsIntersect, readPath } from './graph/core.ts';
+import { isAsyncSnapshotMetaKey } from './graph/scheduler.ts';
 import type { HeldInputsPlane } from './graph-held.ts';
 
 /** One input a key read, with the value it had when the run started. */
@@ -24,7 +24,7 @@ export type RuntimeAsyncAnswer = { readonly value: unknown; readonly inputs: Rea
 export const NODE_IDLE = 0;
 /** Starts a run on its next demand, even on the key it already has: a payload-planned pending value or a rerun. */
 export const NODE_PLANNED = 1;
-/** Waits on an async input, showing pending or its error; runs again once that input settles, even on the same key. */
+/** Waits on an async input, showing pending, its error or the last answer; runs again once that input settles, even on the same key. */
 export const NODE_BLOCKED = 2;
 export const NODE_RUNNING = 3;
 /** A run on the inputs the screen shows while an async input refreshes; it lands into blocked. */
@@ -89,7 +89,7 @@ export type RuntimeAsyncComputedNode = RuntimeGraphAsyncComputed & {
 	readWith?: Set<RuntimeAsyncComputedNode>;
 	/** The dependencies of each reader that read an input as `valueInputs` holds it, so the landing must reach those readers. */
 	pinned?: Set<ReadonlyArray<RuntimeGraphComputedDependency>>;
-	/** The key a served value was fetched with; its snapshot carries none. */
+	/** The key a served value was fetched with, over the page's own objects; its snapshot carries a copy or none. */
 	servedKey?: { readonly key: unknown };
 	/** The key of the run on held inputs, in flight or landed, while its async inputs still refresh. */
 	waitingFor?: { readonly key: unknown };
@@ -150,6 +150,7 @@ export type AsyncPlaneContext = AsyncComputedPlaneInternals & {
 		key: unknown,
 		read?: RuntimeGraphRead,
 		waiting?: boolean,
+		cause?: RunCause,
 	) => void;
 	/** Reads a node's snapshot or value without starting it. */
 	readonly peek: (node: RuntimeAsyncComputedNode, path: ReadonlyArray<string>) => unknown;
@@ -188,7 +189,15 @@ function createNode(asyncComputed: RuntimeGraphAsyncComputed): RuntimeAsyncCompu
 	};
 	return {
 		...asyncComputed,
-		phase: snapshot.status === 'pending' ? NODE_PLANNED : snapshot.status === 'idle' ? NODE_IDLE : NODE_SETTLED,
+		// A gate that arrives rejected took on its input's failure, as no handler runs before resume.
+		phase:
+			snapshot.status === 'pending'
+				? NODE_PLANNED
+				: snapshot.status === 'idle'
+					? NODE_IDLE
+					: asyncComputed.boundaryGate && snapshot.status === 'rejected'
+						? NODE_BLOCKED
+						: NODE_SETTLED,
 		snapshot,
 		version: snapshot.version,
 	};
@@ -310,7 +319,10 @@ export function createAsyncPlane(
 			if (!passEnd && shown !== undefined) {
 				// The run in flight would read the inputs that moved, which may be the ones closing its arm.
 				if (node.phase === NODE_RUNNING || node.phase === NODE_RUNNING_ON_SHOWN) node.controller?.abort();
-				return void (armHeld ??= new Map()).set(node, quiet);
+				(armHeld ??= new Map()).set(node, quiet);
+				// An answer equal to the shown one dirties nothing, so no pass would come to start this run.
+				if (internals.dirtyPaths.length === 0) void internals.flush?.().then(internals.scheduleFlush, internals.scheduleFlush);
+				return;
 			}
 			if (shown === false || nodes.get(node.graphNodeId) !== node) return;
 			withRefresh((loaded) => {
@@ -371,6 +383,13 @@ export function createAsyncPlane(
 		},
 		rerun(graphNodeId, revalidate) {
 			const node = nodes.get(graphNodeId);
+			// A load in flight started before the re-ask, so its answer may predate it: it starts over, as loud or quiet as it was.
+			if (revalidate && node?.phase === NODE_RUNNING) {
+				const quiet = node.quiet === true;
+				const key = (node.snapshot as { readonly key?: unknown }).key;
+				withRefresh((loaded) => loaded.start(node, key, undefined, undefined, quiet ? 'revalidate' : undefined), node);
+				return true;
+			}
 			if (node?.snapshot.status !== (revalidate ? 'fulfilled' : 'rejected')) return false;
 			// A reset re-runs a rejected value, and a page shown again re-asks a fulfilled one, though the key has not changed.
 			moveNode(node, NODE_PLANNED);

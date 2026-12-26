@@ -17,7 +17,7 @@ import { buildSemanticGraph } from '../../src/index.ts';
 const UNNAMED = 'MARKLESS_SHARED_RETURN_UNNAMED';
 
 async function graphFor(name: string, lines: ReadonlyArray<string>) {
-	return buildSemanticGraph({ filename: `/app/${name}.tsrx`, source: `${lines.join('\n')}\n` });
+	return buildSemanticGraph({ filename: `/app/${name}.tsui`, source: `${lines.join('\n')}\n` });
 }
 
 const factory = (name: string, body: ReadonlyArray<string>) => [
@@ -75,8 +75,8 @@ test('returning the state object by name publishes the same properties as spread
 		returnedGraphProperties(wrapped).map(({ name, path }) => [name, path]),
 	);
 	expect(returnedGraphProperties(named).map((property) => property.graphNodeId)).toEqual([
-		'shared:/app/named.tsrx#namedState/state:tones',
-		'shared:/app/named.tsrx#namedState/state:tones',
+		'shared:/app/named.tsui#namedState/state:tones',
+		'shared:/app/named.tsui#namedState/state:tones',
 	]);
 	expect(codes(named)).not.toContain(UNNAMED);
 });
@@ -143,7 +143,7 @@ test('a keyed repeat over a directly returned state object resolves to its cell'
 
 	expect(graph.diagnostics).toEqual([]);
 	expect(graph.keyedRepeats[0]?.collectionGraphNodeId).toBe(
-		'shared:/app/list.tsrx#listBox/state:box',
+		'shared:/app/list.tsui#listBox/state:box',
 	);
 	expect(graph.keyedRepeats[0]?.collectionPath).toEqual(['items']);
 });

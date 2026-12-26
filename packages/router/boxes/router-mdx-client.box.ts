@@ -1,4 +1,5 @@
 import { box } from '@async/witness';
+import { expectNoFailedRequests } from './failed-requests.ts';
 import type { UserConfig } from 'vite';
 
 const WAIT = { timeoutMs: 10_000 };
@@ -45,7 +46,8 @@ export default box(
 				(request) => request.resourceType === 'Document',
 			);
 			if (documents.length !== 1) throw new Error('Client routes reloaded the document');
-			await expect.page.outcome(page, { consoleErrors: 0, failedRequests: 0 }, WAIT);
+			await expect.page.outcome(page, { consoleErrors: 0 }, WAIT);
+			await expectNoFailedRequests(page);
 			await receipt.capture('MDX resumed from SSR and after SPA navigation');
 		} finally {
 			await preview.close();

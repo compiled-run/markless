@@ -1,0 +1,9 @@
+import { contacts } from '../db.ts';
+
+export default function Contacts() @{
+	<ul>
+		@for (const contact of contacts; key contact.id) {
+			<li>{contact.name}</li>
+		}
+	</ul>
+}

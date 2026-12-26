@@ -1,18 +1,19 @@
 import { render, renderCsrIslands, renderSSR, renderSSRIslands } from '@markless/vitest-browser';
 import { page, userEvent } from 'vite-plus/test/browser';
 import { expect, test } from 'vitest';
-import { Basic } from './scenarios/basic.tsrx';
-import { LongList } from './scenarios/long-list.tsrx';
-import { LongOpenList } from './scenarios/long-open-list.tsrx';
-import { OpenList } from './scenarios/open-list.tsrx';
-import { OptionalOption } from './scenarios/optional-option.tsrx';
-import { OptionsFromData } from './scenarios/options-from-data.tsrx';
-import { Prefilled } from './scenarios/prefilled.tsrx';
-import { SignupForm } from './scenarios/signup-form.tsrx';
-import { TwoSelects } from './scenarios/two-selects.tsrx';
-import { UnavailableOptions } from './scenarios/unavailable-options.tsrx';
-import { WithOnChange } from './scenarios/with-onchange.tsrx';
-import { WithoutOnChange } from './scenarios/without-onchange.tsrx';
+import { Basic } from './scenarios/basic.tsui';
+import { LongList } from './scenarios/long-list.tsui';
+import { LongOpenList } from './scenarios/long-open-list.tsui';
+import { OpenList } from './scenarios/open-list.tsui';
+import { OptionalOption } from './scenarios/optional-option.tsui';
+import { OptionsFromData } from './scenarios/options-from-data.tsui';
+import { PointerList } from './scenarios/pointer-list.tsui';
+import { Prefilled } from './scenarios/prefilled.tsui';
+import { SignupForm } from './scenarios/signup-form.tsui';
+import { TwoSelects } from './scenarios/two-selects.tsui';
+import { UnavailableOptions } from './scenarios/unavailable-options.tsui';
+import { WithOnChange } from './scenarios/with-onchange.tsui';
+import { WithoutOnChange } from './scenarios/without-onchange.tsui';
 import { assistiveActivate } from '../../test-support/assistive-activation.ts';
 
 const Root = page.getByTestId('root');
@@ -883,5 +884,121 @@ for (const mount of ISLAND_MOUNTS) {
 		} finally {
 			watch.release();
 		}
+	});
+}
+
+const PointerContent = page.getByTestId('content');
+const North = page.getByTestId('north');
+const South = page.getByTestId('south');
+const East = page.getByTestId('east');
+const West = page.getByTestId('west');
+const Valley = page.getByTestId('valley');
+
+let pointerSteps = 0;
+
+/** A mouse moving over `target`, each call to a new place unless `init` names one. */
+function pointerMove(target: Element, init: PointerEventInit = {}) {
+	pointerSteps += 1;
+	target.dispatchEvent(
+		new PointerEvent('pointermove', {
+			bubbles: true,
+			pointerType: 'mouse',
+			clientX: pointerSteps,
+			clientY: pointerSteps,
+			...init,
+		}),
+	);
+}
+
+async function settle() {
+	await new Promise((resolve) => setTimeout(resolve, 150));
+}
+
+for (const mode of MODES) {
+	test(`${mode}: the pointer moving onto an option makes it the one highlighted option and chooses nothing`, async () => {
+		if (mode === 'CSR') await render(PointerList);
+		else await renderSSR(PointerList);
+		el(North).focus();
+
+		await userEvent.hover(West);
+		await expect.poll(async () => await focused()).toBe(el(West));
+		expect(el(North).matches(':focus')).toBe(false);
+		expect(el(West).getAttribute('aria-selected')).toBe('false');
+		expect(el(Value).textContent).toBe('');
+		expect(el(Calls).textContent).toBe('0');
+		expect(el(Root).hasAttribute('ui-open')).toBe(true);
+	});
+
+	test(`${mode}: the pointer on an option nobody may choose highlights nothing`, async () => {
+		if (mode === 'CSR') await render(PointerList);
+		else await renderSSR(PointerList);
+
+		await userEvent.hover(South);
+		await expect.poll(async () => await focused()).toBe(el(South));
+		await userEvent.hover(East);
+		await expect.poll(async () => await focused()).toBe(el(PointerContent));
+		expect(el(East).matches(':focus')).toBe(false);
+	});
+
+	// Four of the five libraries surveyed in research.md clear the highlight when the pointer leaves the options.
+	test(`${mode}: the pointer leaving the options clears the highlight, and the keyboard walk starts again at the top`, async () => {
+		if (mode === 'CSR') await render(PointerList);
+		else await renderSSR(PointerList);
+
+		await userEvent.hover(West);
+		await expect.poll(async () => await focused()).toBe(el(West));
+		await userEvent.hover(page.getByTestId('after'));
+		await expect.poll(async () => await focused()).toBe(el(PointerContent));
+		expect(document.querySelector('[role="option"]:focus')).toBe(null);
+
+		await userEvent.keyboard('{ArrowDown}');
+		await expect.poll(async () => await focused()).toBe(el(North));
+	});
+
+	test(`${mode}: an arrow key after the pointer continues from the option the pointer highlighted`, async () => {
+		if (mode === 'CSR') await render(PointerList);
+		else await renderSSR(PointerList);
+		el(North).focus();
+
+		await userEvent.hover(South);
+		await expect.poll(async () => await focused()).toBe(el(South));
+		await userEvent.keyboard('{ArrowDown}');
+		await expect.poll(async () => await focused()).toBe(el(West));
+	});
+
+	test(`${mode}: the keyboard scrolling the list under a resting pointer keeps the keyboard's highlight`, async () => {
+		if (mode === 'CSR') await render(PointerList);
+		else await renderSSR(PointerList);
+
+		await userEvent.hover(South);
+		await expect.poll(async () => await focused()).toBe(el(South));
+		await userEvent.keyboard('{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}');
+		await expect.poll(async () => await focused()).toBe(el(Valley));
+		expect(el(PointerContent).scrollTop).toBeGreaterThan(0);
+		await settle();
+		expect(document.activeElement).toBe(el(Valley));
+	});
+
+	// A list scrolling under a still pointer is reported by WebKit as a move to the same place.
+	test(`${mode}: a pointer event where the pointer already was does not move the highlight`, async () => {
+		if (mode === 'CSR') await render(PointerList);
+		else await renderSSR(PointerList);
+
+		pointerMove(el(North), { clientX: 40, clientY: 40 });
+		await expect.poll(async () => await focused()).toBe(el(North));
+		pointerMove(el(West), { clientX: 40, clientY: 40 });
+		await settle();
+		expect(document.activeElement).toBe(el(North));
+	});
+
+	test(`${mode}: a finger on its way to a tap highlights nothing`, async () => {
+		if (mode === 'CSR') await render(PointerList);
+		else await renderSSR(PointerList);
+
+		await userEvent.hover(North);
+		await expect.poll(async () => await focused()).toBe(el(North));
+		pointerMove(el(West), { pointerType: 'touch' });
+		await settle();
+		expect(document.activeElement).toBe(el(North));
 	});
 }

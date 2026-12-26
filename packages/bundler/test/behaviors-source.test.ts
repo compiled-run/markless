@@ -8,7 +8,7 @@ const installsLoader = "globalThis.__marklessBehaviors ??= () => import('@markle
 async function behaviorsModule(name: string, source: string): Promise<string> {
 	const plugin = marklessClient({ executionLog: 'never' });
 	callBuildStart(plugin, { cwd: '/workspace/app' });
-	const id = behaviorsSourceReference(`/workspace/app/${name}.tsrx`);
+	const id = behaviorsSourceReference(`/workspace/app/${name}.tsui`);
 	const result = (await callTransform(plugin, source, id)) as { code: string };
 	return result.code.trim();
 }
@@ -29,4 +29,11 @@ test.each([
 test('an island with neither attach nor onVisible answers an empty module', async () => {
 	const source = `import { state } from '@markless/core'; export default function Counter() @{ let count = state(0); <button onClick={() => count++}>{count}</button> }`;
 	expect(await behaviorsModule('Counter', source)).toBe('export {};');
+});
+
+test('an island whose attach calls a callback prop answers the runtime that can run callbacks', async () => {
+	const source = `import { state } from '@markless/core'; function Watch({ onSeen }) @{ <i attach={(el) => { el.addEventListener('ping', () => onSeen()); }}>w</i> } export default function Page() @{ let seen = state(0); <p><Watch onSeen={() => seen++} />{seen}</p> }`;
+	expect(await behaviorsModule('Page', source)).toBe(
+		"globalThis.__marklessBehaviors = () => import('@markless/web/fns/behavior-callbacks');",
+	);
 });

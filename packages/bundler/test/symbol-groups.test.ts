@@ -107,6 +107,45 @@ test('members that import different modules never share a group, so loading one 
 	expect(groups.map((group) => group.symbolIds)).toEqual([['symbol:0', 'symbol:2']]);
 });
 
+const FIELD_IMPORT = 'import { marklessFieldAtEvent } from "@markless/web/fns/field-at-event";\n';
+const member = (id: number, component: string | undefined, imports = '') => ({
+	symbolId: `symbol:${id}`,
+	kind: 'event-handler',
+	component,
+	source: handler(id, 'return 1;', imports),
+});
+
+test("a handler that reads its form field shares its component's module, and no other component loads the field code", () => {
+	const groups = planSymbolGroups(
+		[
+			member(0, 'Search', FIELD_IMPORT),
+			member(1, 'Search'),
+			member(2, 'Search', FIELD_IMPORT),
+			member(3, 'Save'),
+			member(4, 'Undo'),
+		],
+		() => 'same',
+	);
+	expect(groups.map((group) => group.symbolIds)).toEqual([
+		['symbol:0', 'symbol:1', 'symbol:2'],
+		['symbol:3', 'symbol:4'],
+	]);
+	expect(groups[0]!.source.match(/field-at-event/g)).toHaveLength(1);
+	expect(groups[1]!.source).not.toContain('field-at-event');
+});
+
+test('a reading handler that also imports something else keeps apart from handlers that do not', () => {
+	const groups = planSymbolGroups(
+		[
+			member(0, 'Search', `${FIELD_IMPORT}import { find } from "./find.ts";\n`),
+			member(1, 'Search'),
+			member(2, 'Search'),
+		],
+		() => 'same',
+	);
+	expect(groups.map((group) => group.symbolIds)).toEqual([['symbol:1', 'symbol:2']]);
+});
+
 test('only symbols the demand map cannot tell apart share a module, and statically imported kinds never do', () => {
 	const demand = {
 		version: 1,
@@ -157,7 +196,7 @@ test('only symbols the demand map cannot tell apart share a module, and statical
 });
 
 function routeClosures(actions: Array<[host: string, symbolIds: string[]]>) {
-	const file = '/app/menu.tsrx';
+	const file = '/app/menu.tsui';
 	const map = {
 		version: 1,
 		recordKinds: [],
@@ -189,7 +228,7 @@ function routeClosures(actions: Array<[host: string, symbolIds: string[]]>) {
 			[group, { dependencies: [], source: file }],
 			[lone, { dependencies: [], source: file }],
 		]),
-		routes: new Map([['menu.tsrx', [`${file}?markless-resume`]]]),
+		routes: new Map([['menu.tsui', [`${file}?markless-resume`]]]),
 		demand: [
 			{
 				source: `${file}?markless-resume`,

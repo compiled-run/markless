@@ -19,6 +19,13 @@ test('a page reads as its h1 and its text cut at every heading with an id, witho
 	});
 });
 
+test('text hidden from screen readers, like a syntax chip\'s hover tip, is not indexed', () => {
+	const facts = pageFacts([
+		'<p>Use <span class="tsui-hover" tabindex="0"><code>@if</code><span class="tsui-tip" aria-hidden="true"><span class="tsui-tip-title">@if · Conditional</span><span class="tsui-tip-body">Puts its block</span></span></span> to choose.</p>',
+	]);
+	expect(facts.parts).toEqual([['', '', 'Use @if to choose.']]);
+});
+
 test('the HTML is read from either emit shape the router writes for an .mdx route', () => {
 	const parts = `const marklessMdxParts = ${JSON.stringify([
 		{ kind: 'html', html: '<h1>A</h1>' },
@@ -40,7 +47,7 @@ const sections: NavSection[] = [
 	},
 ];
 
-test('the index lists sidebar pages in order; a .tsrx page falls back to its sidebar description, and an .mdx page with no facts stops the build', () => {
+test('the index lists sidebar pages in order; a .tsui page falls back to its sidebar description, and an .mdx page with no facts stops the build', () => {
 	const facts = new Map<string, PageFacts>([['/concepts/state', { title: 'State is a variable', parts: [['', '', 'Body']] }]]);
 	expect(searchIndex(facts, (href) => href !== '/errors', sections)).toEqual({
 		pages: [

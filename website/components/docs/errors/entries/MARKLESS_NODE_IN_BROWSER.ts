@@ -9,9 +9,7 @@ export const entry: ErrorEntry = {
 	stage: 'build',
 	severity: 'error',
 	description: 'Code that only runs in Node is reachable from code the browser loads.',
-	printed: [
-		'MARKLESS_NODE_IN_BROWSER: Node-only code is reachable from the browser build ("<environment>").',
-	],
+	printed: ['MARKLESS_NODE_IN_BROWSER: <browserRunCause>.'],
 	structured: false,
 	guide: {
 		summary: 'Code that only runs in Node is reachable from code the browser loads.',

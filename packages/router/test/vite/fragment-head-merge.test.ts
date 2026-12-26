@@ -10,6 +10,7 @@ test('a stylesheet an abandoned navigation hid is shown by the navigation that r
 	const build = await rolldown({
 		input: resolve(import.meta.dirname, '../../src/vite/entries/fragment-entry.ts'),
 		preserveEntrySignatures: 'strict',
+		transform: { define: { __MARKLESS_ROUTER_LINK_INTENT__: 'true' } },
 	});
 	const { output } = await build.generate({ format: 'es' });
 	await build.close();
@@ -40,6 +41,7 @@ test('the next head keeps its order, and only its stylesheets (unapplied) and pr
 	const build = await rolldown({
 		input: resolve(import.meta.dirname, '../../src/vite/entries/fragment-entry.ts'),
 		preserveEntrySignatures: 'strict',
+		transform: { define: { __MARKLESS_ROUTER_LINK_INTENT__: 'true' } },
 	});
 	const { output } = await build.generate({ format: 'es' });
 	await build.close();

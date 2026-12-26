@@ -1,0 +1,7 @@
+import { PickList } from './widget-pick.tsui';
+
+export default function WidgetRowsPage() @{
+	<main>
+		<PickList />
+	</main>
+}

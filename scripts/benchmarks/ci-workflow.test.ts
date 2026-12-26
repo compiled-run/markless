@@ -1,10 +1,45 @@
-import { readFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
 
 import { describe, expect, test } from 'vitest';
 import { parse } from 'yaml';
 
+import { appRootFor } from './prepare-jsfb-markless.mjs';
+
 const workflowPath = join(process.cwd(), '.github/workflows/ci.yml');
+
+test('both sides build the current app, and a baseline whose app files have other names builds its own', async () => {
+	const root = await mkdtemp(join(tmpdir(), 'jsfb-app-'));
+	const checkout = async (name: string, files: Record<string, string>) => {
+		for (const [file, text] of Object.entries(files)) {
+			const path = join(
+				root,
+				name,
+				'demos/js-framework-benchmark/frameworks/keyed/markless',
+				file,
+			);
+			await mkdir(dirname(path), { recursive: true });
+			await writeFile(path, text);
+		}
+		return join(root, name);
+	};
+	try {
+		const current = await checkout('current', { 'src/main.ts': 'new', 'src/app.tsui': '' });
+		const edited = await checkout('edited', {
+			'src/main.ts': 'old',
+			'src/app.tsui': '',
+			'node_modules/vite/index.js': '',
+			'dist/main.js': '',
+		});
+		const renamed = await checkout('renamed', { 'src/main.ts': 'old', 'src/app.jsx': '' });
+		expect(appRootFor(current, current)).toBe(current);
+		expect(appRootFor(edited, current)).toBe(current);
+		expect(appRootFor(renamed, current)).toBe(renamed);
+	} finally {
+		await rm(root, { recursive: true, force: true });
+	}
+});
 
 describe('CI benchmark workflow', () => {
 	test('uses one current Markless JSFB fixture for baseline and current revisions', async () => {
@@ -24,10 +59,14 @@ describe('CI benchmark workflow', () => {
 		);
 		const pairedRun = find('- name: Run interleaved baseline/current benchmark pairs');
 		expect(fixturePrepare).toBeLessThan(pairedRun);
-		// The shared fixture is rebuilt per side from that side's revision root,
+		// Each side's app is copied afresh and built from that side's revision root,
 		// and baseline/current pairs run back-to-back per benchmark so the guard
 		// compares results from the same runner-speed window.
-		find('MARKLESS_REPO_ROOT="$repo_root" node --input-type=module', pairedRun);
+		const copy = 'prepare-jsfb-markless.mjs" --jsfb-root "$JSFB_ROOT" --built-by';
+		expect(find(`${copy} "$1"`)).toBeLessThan(pairedRun);
+		expect(find(`${copy} "$repo_root"`, pairedRun)).toBeLessThan(
+			find('MARKLESS_REPO_ROOT="$repo_root" node --input-type=module', pairedRun),
+		);
 		find('run_side baseline "$bench" "$MARKLESS_BASE_REPO_ROOT"', pairedRun);
 		find('run_side current "$bench" "$MARKLESS_REPO_ROOT"', pairedRun);
 		expect(workflow).not.toContain('- name: Install baseline Markless benchmark fixture');

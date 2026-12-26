@@ -144,6 +144,12 @@ test('a streamed patch whose cells share records adopts every cell whole', () =>
 	const patch = shareStateRecords({ cells, computed: [] });
 	expect(patch).toHaveProperty('sharedRecords');
 	const root = fakeRoot({
+		'script[type="markless/arm"]': [
+			fakeScript(
+				{ 'data-boundary': 'boundary:0' },
+				JSON.stringify([ASYNC_BOUNDARY_ARM.try, { locators: [], events: [] }]),
+			),
+		],
 		'script[type="markless/state-patch"]': [
 			fakeScript({ 'data-graph-node': 'computed:report' }, JSON.stringify(patch)),
 		],

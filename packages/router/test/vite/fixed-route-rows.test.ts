@@ -9,9 +9,9 @@ import { startBuiltServer } from '../../../../scripts/test-utils/built-server.ts
 import { launchBrowser } from '../../../../scripts/test-utils/browser.ts';
 import { buildFixture } from '../support/fixture-build.ts';
 
-// `pages/solo.tsrx` lists rows over its own props and nothing imports it, so its
-// rows can never change and the page ships no row-building code. `pages/list.tsrx`
-// has the same shape but `pages/index.tsrx` renders it as a child with a prop that
+// `pages/solo.tsui` lists rows over its own props and nothing imports it, so its
+// rows can never change and the page ships no row-building code. `pages/list.tsui`
+// has the same shape but `pages/index.tsui` renders it as a child with a prop that
 // changes, so it keeps its general rows and updates.
 const packagesRoot = resolve(import.meta.dirname, '../../..');
 const cleanups: Array<() => Promise<void> | void> = [];

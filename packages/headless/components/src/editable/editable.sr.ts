@@ -2,9 +2,9 @@ import { render } from '@markless/vitest-browser';
 import { afterEach, expect, test } from 'vitest';
 import { type Conveys, missingFacts, readUntil } from '../../test-support/driver.ts';
 import { virtualDriver } from '../../test-support/virtual-driver.ts';
-import Basic from './scenarios/basic.tsrx';
-import Empty from './scenarios/empty.tsrx';
-import Locked from './scenarios/locked.tsrx';
+import Basic from './scenarios/basic.tsui';
+import Empty from './scenarios/empty.tsui';
+import Locked from './scenarios/locked.tsui';
 
 // Rows assert the facts an announcement has to convey - what the control is, its
 // name, its state - never a reader product's wording.
@@ -16,7 +16,7 @@ async function open(component: Parameters<typeof render>[0]) {
 }
 
 afterEach(async () => {
-	await sr.stop().catch(() => {});
+	await sr.stop();
 });
 
 function expectConveysFacts(phrase: string, conveys: Conveys) {

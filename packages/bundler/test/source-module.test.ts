@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
 import { ASYNC_PROTOCOL_VERSION, STORAGE_PROTOCOL_VERSION } from '@markless/serializer';
+import { COMPILED_RECORDS_MARK } from '../../serializer/src/protocol/constants.ts';
 import { marklessWriteScalar } from '../../web/src/fns/write-scalar.ts';
 import { marklessUpdateText } from '../../web/src/fns/update-text.ts';
 import { marklessWhenLoaded } from '../../web/src/fns/resident-load.ts';
@@ -18,7 +19,7 @@ import {
 } from '../src/source-module.ts';
 
 const baseInput = {
-	filename: '/workspace/app/src/App.tsrx',
+	filename: '/workspace/app/src/App.tsui',
 	payloadId: 'virtual:markless:payload',
 	resolverId: 'virtual:markless:resolver',
 	environment: 'client' as const,
@@ -32,6 +33,17 @@ const baseInput = {
 	symbols: [{ id: 'symbol:click', chunk: './click.js', exportName: 'onClick' }],
 	symbolRoutes: [],
 };
+
+test('only a page that can hold a shared() definition loads the shared() half of the graph', () => {
+	const install = 'installMarklessSharedPlane();';
+
+	expect(emitResumeModule({ ...baseInput, holdsShared: true })).toContain(install);
+	expect(emitResumeModule(baseInput)).not.toContain(install);
+
+	expect(emitSourceModule({ ...baseInput, holdsShared: true })).toContain(install);
+	expect(emitSourceModule(baseInput)).not.toContain(install);
+	expect(emitSourceModule({ ...baseInput, environment: 'server', holdsShared: true })).not.toContain(install);
+});
 
 test('emitSourceModule keeps full resume behind a dynamic handoff', () => {
 	const code = emitSourceModule({
@@ -92,6 +104,34 @@ test('a full-resume wake whose page an in-place navigation swapped while its cod
 	expect(await wake()).toEqual({ resumed: 1, adopted: 1 });
 	expect(await wake('@markless/core/web/resume')).toEqual({ resumed: 0, adopted: 1 });
 	expect(await wake('@markless/web/fns/streamed-arms')).toEqual({ resumed: 0, adopted: 0 });
+});
+
+test('a wake whose page was swapped while the code of its records loaded writes none of them into the next page', async () => {
+	const source = emitResumeModule({ ...baseInput, needsFullResume: true, linkedRowComponents: true, renderDataId: 'virtual:render', compiledRecordsId: 'virtual:records' })
+		.replace(/^import .*;$/gm, '')
+		.replace(/export /g, '')
+		.replace(/\bimport\(/g, 'loadModule(');
+	const written = async (swaps: boolean) => {
+		const root: Record<string, unknown> = {
+			__mL: {},
+			querySelector: () => ({ textContent: COMPILED_RECORDS_MARK }),
+		};
+		const pages: unknown[] = [];
+		const loadModule = async (id: string) => {
+			if (swaps && id === 'virtual:records') root.__mL = {};
+			return {
+				marklessWriteRecords: () => pages.push(root.__mL),
+				resumeFromPayloadDocument: async () => ({ runtime: { dispatch: async () => undefined } }),
+			};
+		};
+		const resume = new Function('loadModule', `${source}\nreturn resumeContainerEvent;`)(loadModule) as (
+			input: unknown,
+		) => Promise<void>;
+		await resume({ root, event: { type: 'click' } });
+		return pages.length;
+	};
+	expect(await written(false)).toBe(1);
+	expect(await written(true)).toBe(0);
 });
 
 // The execution log forwards a click that leaves the page only to record it; booting the runtime then fetches its code for a page about to go.
@@ -270,7 +310,7 @@ test('emitResumeModule derives prerender records from linked render data on dema
 	// handoff runs on every event, so the derive belongs inside the cache.
 	expect(resumeCode).toContain('handoff.root.__marklessFullResumeRuntime ??=');
 	expect(resumeCode).not.toContain('resumeFromPayloadDocument');
-	expect(resumeCode).not.toContain('App.tsrx');
+	expect(resumeCode).not.toContain('App.tsui');
 	expect(resumeCode).not.toContain('marklessPrerenderPage');
 });
 
@@ -547,10 +587,21 @@ test('emitSourceModule carries compiled inline variants only on server artifacts
 	expect(client).not.toContain('inlineResumerSources:');
 });
 
+test('only a page placing a component with an @if, @switch or @try loads the code that gives its records an instance', () => {
+	const composed = { ...baseInput, symbolRoutes: [{ prefix: 'c0:', importSource: './child.tsui' }] };
+	const install = 'installMarklessComposedArmRecords();';
+
+	expect(emitResumeModule({ ...composed, placedBlocks: true })).toContain(install);
+	expect(emitResumeModule(composed)).not.toContain(install);
+
+	expect(emitSourceModule({ ...composed, directCsr: true, placedBlocks: true })).toContain(install);
+	expect(emitSourceModule({ ...composed, directCsr: true })).not.toContain(install);
+});
+
 test('composed pages resolve scalar hosts only through served locators', () => {
 	const input = scalarResumeInput();
 	(input as { symbolRoutes: unknown }).symbolRoutes = [
-		{ prefix: 'c0:', importSource: './child.tsrx' },
+		{ prefix: 'c0:', importSource: './child.tsui' },
 	];
 	const resumeCode = emitResumeModule(input as Parameters<typeof emitResumeModule>[0]);
 	// Compiled indices live in the page's own coordinates, not the composed container's.
@@ -897,7 +948,7 @@ test('rewriteSymbolModuleExport renames async handler exports too', () => {
 });
 
 test('symbolVirtualModuleSourceFile reads back the source file symbolVirtualModuleId baked in', () => {
-	const filename = '/workspace/app/pages/r/[repo]/index.tsrx';
+	const filename = '/workspace/app/pages/r/[repo]/index.tsui';
 	const id = symbolVirtualModuleId(filename, 'symbol:4');
 	expect(symbolVirtualModuleSourceFile(id)).toBe(filename);
 	// Rolldown-resolved module ids (chunk.moduleIds) carry a leading \0.
@@ -905,13 +956,13 @@ test('symbolVirtualModuleSourceFile reads back the source file symbolVirtualModu
 });
 
 test('symbolVirtualModuleSourceFile rejects non-symbol and malformed virtual ids', () => {
-	expect(symbolVirtualModuleSourceFile('/workspace/app/pages/index.tsrx')).toBeNull();
+	expect(symbolVirtualModuleSourceFile('/workspace/app/pages/index.tsui')).toBeNull();
 	expect(
-		symbolVirtualModuleSourceFile('virtual:markless:resume:%2Fapp%2Fpages%2Findex.tsrx'),
+		symbolVirtualModuleSourceFile('virtual:markless:resume:%2Fapp%2Fpages%2Findex.tsui'),
 	).toBeNull();
 	expect(symbolVirtualModuleSourceFile('virtual:markless:symbol:no-symbol-id')).toBeNull();
 	expect(
-		symbolVirtualModuleSourceFile('virtual:markless:symbol:%2Fapp.tsrx:symbol:extra'),
+		symbolVirtualModuleSourceFile('virtual:markless:symbol:%2Fapp.tsui:symbol:extra'),
 	).toBeNull();
 });
 
@@ -1010,9 +1061,8 @@ test('a CSR mount installs the reconcile plane only when the payload carries com
 // sync computed's re-derive) run on every resumed page, so if either wrote
 // `import('@markless/web/fns/roster-resume')` every app would emit its chunk -
 // and, because the preload planner is exhaustive over dynamic edges, fetch it.
-// Writing the specifier here instead keeps it out of a build whose payload has
-// no computed nodes, which is exactly a payload that can hold no roster
-// derivation. Measured on the music-player-ssr fixture: naming it from the
+// Writing the specifier here instead keeps it out of a build in which no
+// computed reads an element() roster, however many other computeds it has. Measured on the music-player-ssr fixture: naming it from the
 // runtime cost 1,423 gzip on page-load download, almost none of it code.
 test('the live-roster loader is named only where a roster derivation can exist', () => {
 	const withComputed = emitResumeModule({
@@ -1023,9 +1073,8 @@ test('the live-roster loader is named only where a roster derivation can exist',
 			computed: [{ graphNodeId: 'computed:rows', dependencies: [] }],
 		},
 	});
-	expect(withComputed).toContain(
-		"globalThis.__marklessRosterResume ??= () => import('@markless/web/fns/roster-resume');",
-	);
+	expect(withComputed).toContain('installMarklessDerivedReconcile();');
+	expect(withComputed).not.toContain('roster-resume');
 
 	expect(
 		emitResumeModule({
@@ -1052,14 +1101,14 @@ test('the live-roster loader is named only where a roster derivation can exist',
 
 	// A CSR mount evaluates no resume module, so its rows would never be
 	// renumbered without the same line on the client source module.
-	expect(emitSourceModule({ ...baseInput, directCsr: true, hasComputedState: true })).toContain(
+	expect(emitSourceModule({ ...baseInput, directCsr: true, rosterDerivation: true })).toContain(
 		"globalThis.__marklessRosterResume ??= () => import('@markless/web/fns/roster-resume');",
 	);
 	expect(
-		emitSourceModule({ ...baseInput, directCsr: true, hasComputedState: false }),
+		emitSourceModule({ ...baseInput, directCsr: true, hasComputedState: true }),
 	).not.toContain('roster-resume');
 	expect(
-		emitSourceModule({ ...baseInput, environment: 'server', hasComputedState: true }),
+		emitSourceModule({ ...baseInput, environment: 'server', rosterDerivation: true }),
 	).not.toContain('roster-resume');
 });
 
@@ -1141,6 +1190,23 @@ test('only rows holding an @if of their own install the row-branch loader', () =
 	expect(
 		emitResumeModule({ ...baseInput, runtimeDemandMap: building, linkedRowBranches: true }),
 	).toContain(loader);
+});
+
+test('only rows holding text beside other nodes install the row-text loader, beside any row @if', () => {
+	const loader = "import('@markless/web/fns/row-text-runs')";
+	const building = ['web/repeat-runtime', 'web/resume-keyed-repeats', 'web/fns/row-mint'];
+	const runs = repeatDemandMap([...building, 'web/fns/row-text-runs']);
+	expect(emitResumeModule({ ...baseInput, runtimeDemandMap: runs })).toContain(loader);
+	expect(emitSourceModule({ ...baseInput, environment: 'client', runtimeDemandMap: runs })).toContain(loader);
+	expect(emitResumeModule({ ...baseInput, runtimeDemandMap: repeatDemandMap(building) })).not.toContain(loader);
+	expect(
+		emitResumeModule({ ...baseInput, runtimeDemandMap: repeatDemandMap(building), linkedRowTextRuns: true }),
+	).toContain(loader);
+	const both = emitResumeModule({
+		...baseInput,
+		runtimeDemandMap: repeatDemandMap([...building, 'web/fns/row-text-runs', 'web/fns/row-branch-mint']),
+	});
+	expect(rowPartNames(both)).toEqual(['branches', 'textRuns']);
 });
 
 test('only a repeat whose @empty arm shows a live value installs the empty-arm loader, beside any row @if', () => {
@@ -1258,7 +1324,7 @@ const COMPONENT_ROW_DEMAND = [
 test('the component-row loader names the bridge and nothing page-specific', () => {
 	const emitted = emitResumeModule({
 		...baseInput,
-		renderDataId: '\0markless:render-data:page.tsrx',
+		renderDataId: '\0markless:render-data:page.tsui',
 		runtimeDemandMap: repeatDemandMap(COMPONENT_ROW_DEMAND),
 	});
 
@@ -1281,27 +1347,27 @@ test('every page writes a byte-identical component-row loader', () => {
 			.filter((line) => line.includes('RowMint') || line.includes('row-component-mint'))
 			.join('\n');
 
-	expect(loaderOf('\0markless:render-data:first.tsrx')).toBe(
-		loaderOf('\0markless:render-data:second.tsrx'),
+	expect(loaderOf('\0markless:render-data:first.tsui')).toBe(
+		loaderOf('\0markless:render-data:second.tsui'),
 	);
 });
 
 test('the resume handoff carries this page render data to the runtime, lazily', () => {
 	const emitted = emitResumeModule({
 		...baseInput,
-		renderDataId: '\0markless:render-data:page.tsrx',
+		renderDataId: '\0markless:render-data:page.tsui',
 		runtimeDemandMap: repeatDemandMap(COMPONENT_ROW_DEMAND),
 	});
 
 	expect(emitted).toContain(
-		"renderData: () => import('\0markless:render-data:page.tsrx').then((data) => data.marklessPrerenderData),",
+		"renderData: () => import('\0markless:render-data:page.tsui').then((data) => data.marklessPrerenderData),",
 	);
 });
 
 // Render data is imported statically elsewhere; a lazy import of the same module would not split it.
 test('lazy render-data loads name the export-star entry, never the render data itself', () => {
-	const renderDataId = '\0markless:render-data:page.tsrx';
-	const lazyRenderDataId = '\0markless:render-data-entry:page.tsrx';
+	const renderDataId = '\0markless:render-data:page.tsui';
+	const lazyRenderDataId = '\0markless:render-data-entry:page.tsui';
 	const rows = emitResumeModule({
 		...baseInput,
 		renderDataId,
@@ -1319,15 +1385,15 @@ test('lazy render-data loads name the export-star entry, never the render data i
 test('a prerendered page hands its already-bound surface over', () => {
 	const emitted = emitResumeModule({
 		...baseInput,
-		prerenderDataId: '\0markless:render-data:page.tsrx',
-		renderDataId: '\0markless:render-data:page.tsrx',
+		prerenderDataId: '\0markless:render-data:page.tsui',
+		renderDataId: '\0markless:render-data:page.tsui',
 		needsFullResume: true,
 		runtimeDemandMap: repeatDemandMap(COMPONENT_ROW_DEMAND),
 	});
 
 	expect(emitted).toContain('renderData: () => marklessPrerenderData,');
 	expect(emitted).toContain(
-		"import { marklessPrerenderData } from '\0markless:render-data:page.tsrx';",
+		"import { marklessPrerenderData } from '\0markless:render-data:page.tsui';",
 	);
 });
 
@@ -1335,7 +1401,7 @@ test('a page with no component row carries no render-data handoff field', () => 
 	expect(
 		emitResumeModule({
 			...baseInput,
-			renderDataId: '\0markless:render-data:page.tsrx',
+			renderDataId: '\0markless:render-data:page.tsui',
 			runtimeDemandMap: repeatDemandMap(['web/repeat-runtime', 'web/resume-keyed-repeats']),
 		}),
 	).not.toContain('renderData:');
@@ -1437,7 +1503,7 @@ test('a CSR-only build brands its inert non-root part too', () => {
 test('emitResumeModule leaves a page with no component row byte-identical', () => {
 	const reorderOnly = emitResumeModule({
 		...baseInput,
-		renderDataId: '\0markless:render-data:page.tsrx',
+		renderDataId: '\0markless:render-data:page.tsui',
 		runtimeDemandMap: repeatDemandMap(['web/repeat-runtime', 'web/resume-keyed-repeats']),
 	});
 
@@ -1474,7 +1540,7 @@ test('the payload module ships the demand map without the pack planner first-use
 test('served-only scalar dispatch never substitutes the compiled initial value for a missing served cell', () => {
 	const input = scalarResumeInput();
 	(input as { symbolRoutes: unknown }).symbolRoutes = [
-		{ prefix: 'c0:', importSource: './child.tsrx' },
+		{ prefix: 'c0:', importSource: './child.tsui' },
 	];
 	const resumeCode = emitResumeModule(input as Parameters<typeof emitResumeModule>[0]);
 	expect(resumeCode).toContain(

@@ -1,0 +1,9 @@
+import Nav from '../lib/nav.tsui';
+
+export default function Invoices() @{
+	<main>
+		<title>Invoices</title>
+		<Nav />
+		<h1>Invoices</h1>
+	</main>
+}

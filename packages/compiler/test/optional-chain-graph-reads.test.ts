@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import { compileTsrxModule } from '../src/compile-module.ts';
 
-const filename = '/workspace/app/pages/Records.tsrx';
+const filename = '/workspace/app/pages/Records.tsui';
 
 async function compile(source: string) {
 	const result = await compileTsrxModule({ filename, source, symbols: [], omitAuthoredSource: true });
@@ -10,8 +10,13 @@ async function compile(source: string) {
 }
 
 async function load(source: string) {
+	// A data: module resolves no package; with no event there is no earlier field to show, so the handler just runs.
+	const resolvable = source.replace(
+		/^import \{ marklessFieldAtEvent \}.*$/m,
+		'const marklessFieldAtEvent = (context, run) => run(context);',
+	);
 	const loaded = await import(
-		'data:text/javascript;base64,' + Buffer.from(source).toString('base64')
+		'data:text/javascript;base64,' + Buffer.from(resolvable).toString('base64')
 	);
 	return Object.values(loaded)[0] as (context: unknown) => unknown;
 }

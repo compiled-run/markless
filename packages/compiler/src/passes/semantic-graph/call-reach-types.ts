@@ -95,6 +95,8 @@ export type CallReachUnit = {
 	readonly moduleWrites: ReadonlyArray<CallReachModuleWrite>;
 	readonly moduleReads: ReadonlyArray<CallReachModuleRead>;
 	readonly unfollowable: ReadonlyArray<CallReachUnfollowable>;
+	/** Values declared outside it that it calls, or calls a method of, and whose function the module does not name. */
+	readonly calledValues?: ReadonlyArray<string>;
 	/** For a class: the class it extends. */
 	readonly superClass?: CallReachTarget;
 	/** The work one run of it does outside the functions it calls: see `CallReachWork`. */

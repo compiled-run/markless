@@ -3,8 +3,8 @@ import { compileTsrxModule } from '../src/compile-module.ts';
 
 test('native template ids spell the module id, not the checkout path', async () => {
 	const result = await compileTsrxModule({
-		filename: '/checkout/app/src/Counter.tsrx',
-		moduleId: 'src/Counter.tsrx',
+		filename: '/checkout/app/src/Counter.tsui',
+		moduleId: 'src/Counter.tsui',
 		source: `import { state } from '@markless/core';
 export function Counter() @{
 	let count = state(0);
@@ -19,5 +19,5 @@ export function Counter() @{
 	);
 	expect(ids.length).toBeGreaterThan(0);
 	for (const id of ids)
-		expect(id).toMatch(/^markless-render-data:src%2FCounter\.tsrx:Counter:template:/);
+		expect(id).toMatch(/^markless-render-data:src%2FCounter\.tsui:Counter:template:/);
 });

@@ -2,8 +2,8 @@ import { promises as fs } from 'node:fs';
 import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'pathe';
-import ts from 'typescript';
 import { expect, test } from 'vitest';
+import { messages, STRICT_OPTIONS, typeDiagnostics } from '../../../scripts/test-utils/typescript.ts';
 import { buildRouteManifestFromFileIds } from '../src/route-manifest.ts';
 import {
 	createRouteTypesDeclaration,
@@ -11,13 +11,13 @@ import {
 } from '../src/route-types.ts';
 import { writeRouteTypes } from '../src/vite/route-typegen.ts';
 
-test('creates Markless Router route type declarations from TSRX and MDX routes', () => {
+test('creates Markless Router route type declarations from TSUI and MDX routes', () => {
 	const manifest = buildRouteManifestFromFileIds([
-		'/pages/index.tsrx',
-		'/pages/about.tsrx',
-		'/pages/blog/[slug].tsrx',
+		'/pages/index.tsui',
+		'/pages/about.tsui',
+		'/pages/blog/[slug].tsui',
 		'/pages/docs/[...slug].mdx',
-		'/pages/404.tsrx',
+		'/pages/404.tsui',
 	]);
 	const declaration = createRouteTypesDeclaration(manifest);
 
@@ -38,9 +38,9 @@ test('creates Markless Router route type declarations from TSRX and MDX routes',
 
 test('produces TypeScript route types that accept and reject expected values', () => {
 	const manifest = buildRouteManifestFromFileIds([
-		'/pages/index.tsrx',
-		'/pages/about.tsrx',
-		'/pages/blog/[slug].tsrx',
+		'/pages/index.tsui',
+		'/pages/about.tsui',
+		'/pages/blog/[slug].tsui',
 		'/pages/docs/[...slug].mdx',
 	]);
 	const routesFile = '/routes.d.ts';
@@ -67,31 +67,15 @@ test('produces TypeScript route types that accept and reject expected values', (
 			].join('\n'),
 		],
 	]);
-	const program = ts.createProgram(
-		[testFile],
-		{
-			module: ts.ModuleKind.ESNext,
-			moduleResolution: ts.ModuleResolutionKind.Bundler,
-			noEmit: true,
-			skipLibCheck: true,
-			strict: true,
-			target: ts.ScriptTarget.ES2023,
-		},
-		createMemoryCompilerHost(sources),
-	);
 
-	expect(
-		ts
-			.getPreEmitDiagnostics(program)
-			.map((diagnostic) => ts.flattenDiagnosticMessageText(diagnostic.messageText, '\n')),
-	).toEqual([]);
+	expect(messages(typeDiagnostics([testFile], STRICT_OPTIONS, sources))).toEqual([]);
 });
 
 test('a typed link to a page of the app may carry a query, and an unknown path is still refused', () => {
 	const manifest = buildRouteManifestFromFileIds([
-		'/pages/index.tsrx',
-		'/pages/about.tsrx',
-		'/pages/blog/[slug].tsrx',
+		'/pages/index.tsui',
+		'/pages/about.tsui',
+		'/pages/blog/[slug].tsui',
 	]);
 	const sources = new Map([
 		['/routes.d.ts', createRouteTypesDeclaration(manifest)],
@@ -112,51 +96,15 @@ test('a typed link to a page of the app may carry a query, and an unknown path i
 			].join('\n'),
 		],
 	]);
-	const program = ts.createProgram(
-		['/test.ts'],
-		{
-			module: ts.ModuleKind.ESNext,
-			moduleResolution: ts.ModuleResolutionKind.Bundler,
-			noEmit: true,
-			skipLibCheck: true,
-			strict: true,
-			target: ts.ScriptTarget.ES2023,
-		},
-		createMemoryCompilerHost(sources),
-	);
 
-	expect(
-		ts
-			.getPreEmitDiagnostics(program)
-			.map((diagnostic) => ts.flattenDiagnosticMessageText(diagnostic.messageText, '\n')),
-	).toEqual([]);
+	expect(messages(typeDiagnostics(['/test.ts'], STRICT_OPTIONS, sources))).toEqual([]);
 });
-
-function createMemoryCompilerHost(sources: ReadonlyMap<string, string>) {
-	const host = ts.createCompilerHost({});
-	const originalFileExists = host.fileExists.bind(host);
-	const originalReadFile = host.readFile.bind(host);
-	const originalGetSourceFile = host.getSourceFile.bind(host);
-
-	host.fileExists = (fileName) => sources.has(fileName) || originalFileExists(fileName);
-	host.readFile = (fileName) => sources.get(fileName) ?? originalReadFile(fileName);
-	host.getSourceFile = (fileName, languageVersion, onError, shouldCreateNewSourceFile) => {
-		const source = sources.get(fileName);
-		if (source !== undefined) {
-			return ts.createSourceFile(fileName, source, languageVersion);
-		}
-
-		return originalGetSourceFile(fileName, languageVersion, onError, shouldCreateNewSourceFile);
-	};
-
-	return host;
-}
 
 test('writing route types adds only routes.d.ts under .output, and no file beside the app', async () => {
 	const root = await mkdtemp(join(tmpdir(), 'markless-route-types-'));
 	try {
 		await mkdir(join(root, 'pages'));
-		await writeFile(join(root, 'pages/index.tsrx'), '');
+		await writeFile(join(root, 'pages/index.tsui'), '');
 		await writeRouteTypes(fs, root);
 		expect((await readdir(root)).sort()).toEqual(['.output', 'pages']);
 		expect(await readFile(join(root, routeTypesOutputPath), 'utf8')).toContain(

@@ -1,11 +1,11 @@
 import { page, userEvent } from 'vite-plus/test/browser';
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import ComponentRowPage from './component-row-page.tsrx';
+import ComponentRowPage from './component-row-page.tsui';
 
-import FlatSiblingPage from './flat-sibling-page.tsrx';
+import FlatSiblingPage from './flat-sibling-page.tsui';
 
-import KeyedRowPage from './keyed-row-page.tsrx';
+import KeyedRowPage from './keyed-row-page.tsui';
 
 // `browser/write-then-focus/` holds the runtime to "a handler's focus is landed
 // by the time its write is visible" for an element the same commit REVEALS.

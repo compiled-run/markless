@@ -55,7 +55,7 @@ export function Page() @{
 `;
 
 const compiled = await compileTsrxModule({
-	filename: 'src/menu.tsrx',
+	filename: 'src/menu.tsui',
 	source,
 	buildId: 'build',
 	resolverId: 'resolver',

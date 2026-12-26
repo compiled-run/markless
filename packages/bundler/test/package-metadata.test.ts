@@ -11,7 +11,6 @@ const frameworkPackages = [
 	'packages/compiler/package.json',
 	'packages/bundler/package.json',
 	'packages/core/package.json',
-	'packages/typescript-plugin/package.json',
 	'packages/vitest-browser/package.json',
 ] as const;
 
@@ -24,6 +23,7 @@ const retiredPackageManifests = [
 	'packages/adapter-mobile-ios/package.json',
 	'packages/adapter-mobile-android/package.json',
 	'packages/adapter-desktop-macos/package.json',
+	'packages/typescript-plugin/package.json',
 ] as const;
 
 describe('package metadata', () => {
@@ -162,16 +162,16 @@ describe('package metadata', () => {
 		expect(config).not.toContain('@markless/router');
 		expect(config).toContain('...markless({ executionLog, packing })');
 		expect(config).toContain("process.env.MARKLESS_PRERENDER !== '0'");
-		expect(config).toContain("input: { prerender: resolve(root, 'src/App.tsrx') }");
+		expect(config).toContain("input: { prerender: resolve(root, 'src/App.tsui') }");
 		await expect(access(resolve(root, 'demos/music-player/index.html'))).resolves.toBe(
 			undefined,
 		);
 		await expect(access(resolve(root, 'demos/music-player/src/main.ts'))).resolves.toBe(
 			undefined,
 		);
-		await expect(access(resolve(root, 'demos/music-player/document.tsrx'))).rejects.toThrow();
+		await expect(access(resolve(root, 'demos/music-player/document.tsui'))).rejects.toThrow();
 		await expect(
-			access(resolve(root, 'demos/music-player/pages/index.tsrx')),
+			access(resolve(root, 'demos/music-player/pages/index.tsui')),
 		).rejects.toThrow();
 		await expect(
 			access(resolve(root, 'demos/music-player/src/dev-server.ts')),
@@ -195,11 +195,11 @@ describe('package metadata', () => {
 		// opt-out the staged box uses to keep measuring the wake-only lane.
 		expect(config).toContain("process.env.MARKLESS_PRERENDER !== '0'");
 		expect(config).not.toContain("process.env.MARKLESS_PRERENDER === '1'");
-		expect(config).toContain("input: { prerender: resolve(root, 'src/App.tsrx') }");
+		expect(config).toContain("input: { prerender: resolve(root, 'src/App.tsui') }");
 		await expect(access(resolve(root, 'demos/live-feed/index.html'))).resolves.toBe(undefined);
 		await expect(access(resolve(root, 'demos/live-feed/src/main.ts'))).resolves.toBe(undefined);
-		await expect(access(resolve(root, 'demos/live-feed/document.tsrx'))).rejects.toThrow();
-		await expect(access(resolve(root, 'demos/live-feed/pages/index.tsrx'))).rejects.toThrow();
+		await expect(access(resolve(root, 'demos/live-feed/document.tsui'))).rejects.toThrow();
+		await expect(access(resolve(root, 'demos/live-feed/pages/index.tsui'))).rejects.toThrow();
 		await expect(access(resolve(root, 'demos/live-feed/src/dev-server.ts'))).rejects.toThrow();
 	});
 
@@ -220,11 +220,11 @@ describe('package metadata', () => {
 		expect(config).toContain("import { router } from '@markless/router/vite';");
 		expect(config).toContain('plugins: [markless({ executionLog, packing }), router()]');
 		expect(config).not.toContain('musicPlayerSsrHost');
-		await expect(access(resolve(root, 'demos/music-player-ssr/document.tsrx'))).resolves.toBe(
+		await expect(access(resolve(root, 'demos/music-player-ssr/document.tsui'))).resolves.toBe(
 			undefined,
 		);
 		await expect(
-			access(resolve(root, 'demos/music-player-ssr/pages/index.tsrx')),
+			access(resolve(root, 'demos/music-player-ssr/pages/index.tsui')),
 		).resolves.toBe(undefined);
 		await expect(access(resolve(root, 'demos/music-player-ssr/index.html'))).rejects.toThrow();
 		await expect(access(resolve(root, 'demos/music-player-ssr/src/main.ts'))).rejects.toThrow();
@@ -233,7 +233,7 @@ describe('package metadata', () => {
 		).rejects.toThrow();
 	});
 
-	test('workspace test script includes packaged completion matrix and Witness boxes', async () => {
+	test('workspace test script includes the Witness boxes', async () => {
 		const workspace = JSON.parse(await readFile(resolve(root, 'package.json'), 'utf8')) as {
 			readonly scripts?: Record<string, string>;
 		};
@@ -251,7 +251,7 @@ describe('package metadata', () => {
 		expect(bundler.scripts?.['test:boxes']).toBe('witness run');
 		expect(router.scripts?.['test:boxes']).toBe('witness run');
 		expect(workspace.scripts?.test).toBe(
-			'pnpm --dir packages/typescript-plugin test:completion-matrix && vp test && pnpm bench:jsfb:guard && pnpm --dir packages/bundler test:boxes && pnpm --dir packages/router test:boxes && pnpm --dir demos/music-player test:boxes && pnpm --dir demos/music-player-ssr test:boxes && pnpm perf:guard',
+			'vp test && pnpm bench:jsfb:guard && pnpm --dir packages/bundler test:boxes && pnpm --dir packages/router test:boxes && pnpm --dir demos/music-player test:boxes && pnpm --dir demos/music-player-ssr test:boxes && pnpm perf:guard',
 		);
 	});
 

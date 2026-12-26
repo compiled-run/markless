@@ -8,7 +8,7 @@ export {
 	RatingValueLabel as valuelabel,
 	ratingState,
 	ratingState as state,
-} from './rating.tsrx';
+} from './rating.tsui';
 export type {
 	RatingDescriptionProps,
 	RatingErrorProps,

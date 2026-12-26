@@ -1,0 +1,38 @@
+import StencilAnatomy from '../components/figures/stencil/stencil-anatomy.tsui';
+import SiteNavbar from '../components/docs/navbar/site-navbar.tsui';
+
+<SiteNavbar />
+
+# Stencil motion variants
+
+The same figure five times. Only the way the sheet behind the braces changes is different. Press the arrows or the sheets; a press during a move is ignored until it lands.
+
+## Stack: the top sheet goes to the back
+
+The top sheet dips down and tucks in behind the pile; the one beneath moves up to the top. This is what the reading page uses now.
+
+<StencilAnatomy />
+
+## Flip: turn the page on a spiral pad
+
+The top sheet folds up over the spiral binding and goes behind the pad, uncovering the next one. Previous turns it back down.
+
+<StencilAnatomy motion="flip" />
+
+## Pull: draw the sheet up like a ticket
+
+The top sheet is pulled straight up, then slides down behind the pile while the next one rises into place from below the card.
+
+<StencilAnatomy motion="pull" />
+
+## Rewrite: cross it out, write the new one
+
+No sheet moves. The old expression and result are struck through and rubbed out, and the new ones are written in left to right.
+
+<StencilAnatomy motion="rewrite" />
+
+## Fan: every sheet stands in view
+
+All four sheets stand above the card, each label readable. The front one slides out to the side and goes in at the back; the others step forward.
+
+<StencilAnatomy motion="fan" />

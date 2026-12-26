@@ -1,8 +1,9 @@
-import { PROTOCOL_VISIBLE_EVENT_NAME } from '../../serializer/src/protocol-event-names.ts';
+import { PROTOCOL_VISIBLE_EVENT_NAME } from '../../serializer/src/protocol/event-names.ts';
 import type { DomJournalEntry, DomJournalResult } from '@markless/runtime';
 // Only resume.ts loads this module, and it imports the locators statically already.
 import { elementsBetweenAnchors, hostIdsInsideRemovedElements } from './resume-locators.ts';
 import { withRangeJournalCode } from './dom-journal-load.ts';
+import { pageCommentCensus } from './resume-anchor-census.ts';
 import type { AsyncBoundarySettleTracker, AsyncBoundaryWiring } from './resume-async-wiring.ts';
 import type { ArmCommitUpdate } from './resume-commit-arm.ts';
 import type { OverlayHiddenBoundRoot } from './overlay-handoff.ts';
@@ -114,7 +115,7 @@ export async function startResumeRuntime(input: {
 	) => Promise<import('./resume-commit-arm.ts').ArmRegistrationDeps>;
 	readonly installArmEventType: (eventType: string) => void;
 	readonly rowComponentHost: import('./fns/row-component-mint.ts').RowComponentMintHost;
-}): Promise<() => AsyncBoundarySettleTracker | undefined> {
+}): Promise<void> {
 	const {
 		runtimeInput,
 		prepared,
@@ -158,6 +159,8 @@ export async function startResumeRuntime(input: {
 		);
 	}
 	if ((runtimeInput.view.keyedRepeats ?? []).length > 0) {
+		// Rows drawn here add comments; an @if below keeps its served place.
+		runtimeInput.root.__marklessComments ??= pageCommentCensus(runtimeInput.root, true);
 		// Rows written straight into a boundary arm follow the arm each commit announces here.
 		if (runtimeInput.view.keyedRepeats!.some((repeat) => repeat.branchArm))
 			for (const boundary of prepared.asyncBoundariesById.values())
@@ -300,11 +303,6 @@ export async function startResumeRuntime(input: {
 				boundary.asyncReads.some((read) => read.graphNodeId === graphNodeId),
 			),
 	});
-	if (runtimeInput.view.events.some((event) => event.eventName === PROTOCOL_VISIBLE_EVENT_NAME)) {
-		const behaviors = await loadBehaviorRuntime();
-		behaviors.installVisibilityObserver();
-		behaviors.installRemovalObserver();
-	}
 	if ((runtimeInput.view.branches ?? []).length > 0) {
 		const branches = await loadBranchRuntime();
 		// Served branch records register against the branch's live anchor pair.
@@ -320,6 +318,12 @@ export async function startResumeRuntime(input: {
 				{ armRecords },
 			);
 		}
+	}
+	// After the branches: an onVisible that writes before they are wired would leave its @if on the old arm.
+	if (runtimeInput.view.events.some((event) => event.eventName === PROTOCOL_VISIBLE_EVENT_NAME)) {
+		const behaviors = await loadBehaviorRuntime();
+		behaviors.installVisibilityObserver();
+		behaviors.installRemovalObserver();
 	}
 	// Pay-per-use in two stages, because fetching less is not the same as shipping
 	// less. The chunk is EMITTED only for an app the compiler recorded an `overlay`
@@ -387,8 +391,6 @@ export async function startResumeRuntime(input: {
 			}),
 		);
 	}
-	// A getter: the tracker is created when the first @try is wired, which can be after start.
-	return () => settleTracker;
 }
 
 async function disposeRemovedAsyncRangeHosts(

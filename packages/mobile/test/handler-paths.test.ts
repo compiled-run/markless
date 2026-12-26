@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { NativeJournalEntry, NativeOp, NativeViewPayload } from '@markless/serializer';
 import {
 	compileNativeComponent,
@@ -12,6 +12,9 @@ import { compileRungApp, readWorkspaceModule } from '../src/harness/rung.ts';
 import { nodeScriptHost } from '../src/node-engine.ts';
 import { CONFORMANCE_CASES, readCaseModule } from './conformance-cases.ts';
 
+// A case compiles its rung app: about 2.1 s alone at load average 24, past 5 s in the pre-commit unit lane.
+vi.setConfig({ testTimeout: 30_000 });
+
 // Both meanings of a handler: as data, and as its own JavaScript in the engine. Every committed vector is built twice,
 // once as the compiler chooses and once with every handler a script can run forced into the engine; what each shows and
 // journals must be the same.
@@ -21,7 +24,7 @@ const build = async (
 	scriptHandlers?: 'all' | 'never',
 ) => {
 	const { payload, diagnostics } = await compileNativeComponent({
-		filename: entry.modules ? `packages/mobile/${entry.fixture}` : `src/${entry.name}.tsrx`,
+		filename: entry.modules ? `packages/mobile/${entry.fixture}` : `src/${entry.name}.tsui`,
 		...(entry.page ? { page: entry.page } : {}),
 		...(entry.device ? { device: entry.device } : {}),
 		readModule: entry.modules ? readWorkspaceModule : readCaseModule,
@@ -157,9 +160,9 @@ describe('a handler means the same as data and as JavaScript', () => {
 	});
 
 	it('refuses J7, a handler that touches document, at build time by name, file and line', async () => {
-		const filename = 'packages/mobile/proofs/j7-page-refused/App.tsrx';
+		const filename = 'packages/mobile/proofs/j7-page-refused/App.tsui';
 		const source = readFileSync(
-			join(import.meta.dirname, '../proofs/j7-page-refused/App.tsrx'),
+			join(import.meta.dirname, '../proofs/j7-page-refused/App.tsui'),
 			'utf8',
 		);
 		const { payload, diagnostics } = await compileNativeComponent({ filename, source });

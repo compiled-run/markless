@@ -1,6 +1,6 @@
 import { render } from '@markless/web';
 import type { CsrRenderContainer } from '@markless/web';
-import App from './app.tsrx';
+import App from './app.tsui';
 
 const ownerLevels = [1, 11, 21, 31, 41, 51, 61, 71, 81, 91] as const;
 const target = document.querySelector('#app');

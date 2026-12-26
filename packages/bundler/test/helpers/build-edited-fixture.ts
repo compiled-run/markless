@@ -1,7 +1,7 @@
 // Builds a copy of a CSR fixture with one source edit applied, so two builds can be compared file by file.
 import { cp, mkdir, rm, symlink, writeFile } from 'node:fs/promises';
 import { resolve } from 'pathe';
-import { build } from 'vite';
+import { build, type Plugin } from 'vite';
 import { markless } from '../../src/vite/index.ts';
 
 const [name, workDir, variant, filesJson] = process.argv.slice(2);
@@ -19,10 +19,25 @@ for (const [file, source] of Object.entries(
 ))
 	await writeFile(resolve(root, file), source);
 
+// What an offline cache or a deploy step emits: one hashed list per script file, and one that names none.
+const fileLists: Plugin = {
+	name: 'file-lists',
+	generateBundle(_, bundle) {
+		for (const output of Object.values(bundle))
+			if (output.type === 'chunk')
+				this.emitFile({
+					type: 'asset',
+					name: 'files.json',
+					source: JSON.stringify([output.fileName]),
+				});
+		this.emitFile({ type: 'asset', name: 'about.json', source: '{"files":[]}' });
+	},
+};
+
 await build({
 	configFile: false,
 	root,
 	logLevel: 'error',
 	build: { outDir: resolve(workDir, 'dist'), emptyOutDir: true },
-	plugins: [markless(variant === 'off' ? { packing: false } : {})],
+	plugins: [markless(variant === 'off' ? { packing: false } : {}), fileLists],
 });

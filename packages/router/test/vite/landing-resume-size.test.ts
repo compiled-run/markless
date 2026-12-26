@@ -16,7 +16,7 @@ async function writeApp(root: string, count: number) {
 	for (const name of ['core', 'router'])
 		await symlink(join(packagesRoot, name), join(root, 'node_modules/@markless', name), 'dir');
 	await writeFile(
-		join(root, 'components/Tally.tsrx'),
+		join(root, 'components/Tally.tsui'),
 		[
 			'import { state } from "@markless/core";',
 			'export default function Tally() @{',
@@ -27,11 +27,11 @@ async function writeApp(root: string, count: number) {
 	);
 	await writeFile(
 		join(root, 'pages/guide.mdx'),
-		'import Tally from "../components/Tally.tsrx";\n\n# Guide\n\n<Tally />\n',
+		'import Tally from "../components/Tally.tsui";\n\n# Guide\n\n<Tally />\n',
 	);
 	for (let index = 0; index < count; index++)
 		await writeFile(
-			join(root, `pages/shelf/item-${index}.tsrx`),
+			join(root, `pages/shelf/item-${index}.tsui`),
 			[
 				'import { state } from "@markless/core";',
 				'export default function Page() @{',
@@ -118,7 +118,12 @@ describe('the code a landing page loads to resume', () => {
 				page.on('request', (request) => {
 					if (request.resourceType() === 'script') scripts.push(request.url());
 				});
+				// The idle tier fetches the next page and its code on its own timer, which can start after networkidle.
+				const nextPageFetched = page.waitForResponse((response) =>
+					response.url().endsWith('/_markless/fragment/shelf/item-2'),
+				);
 				await page.goto(`${few.server.origin}/shelf/item-1`);
+				await nextPageFetched;
 				await page.waitForLoadState('networkidle');
 				const loaded = scripts.length;
 				await page.locator('button.tap').click();

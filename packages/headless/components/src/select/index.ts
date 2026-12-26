@@ -12,7 +12,7 @@ export {
 	selectItemState as itemstate,
 	selectState,
 	selectState as state,
-} from './select.tsrx';
+} from './select.tsui';
 export type {
 	SelectContentProps,
 	SelectFieldProps,

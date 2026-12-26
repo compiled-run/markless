@@ -12,13 +12,13 @@ export const entry: ErrorEntry = {
 	printed: [
 		'MARKLESS_BRANCH_ARM_UPDATE_UNSUPPORTED: this <label> (<testSource>) cannot be rebuilt when <testSource> changes because <detail>.',
 		'Showing or hiding this content replaces it wholesale from compiled markup plus value reads. A component is rebuilt from the markup its own file compiled, so one that brings state of its own or shows a function it was handed, and cannot be run in the browser instead, has nothing left to be rebuilt from, and the browser would ask for code the build never wrote. That failure stops every other update in the same component.',
-		'Render the component outside the <label> and hide it with the `hidden` attribute instead of the <label>; or declare what it keeps in the component that owns the <label> and read it inside the <label>; or keep the <label> content to plain elements, text, and state reads. Moving the <label> into the component does not help: there it tests a prop, and a prop that changes is refused the same way.',
+		'Keep the state that decides this <label> in the component that holds the <label>, not in a prop passed to it: the browser can then render the content each time it shows. If the component inside takes children or a function, also import it from its own file. Or keep the <label> content to plain elements, text, and state reads. As a last resort, render the component outside the <label> and hide it with the `hidden` attribute; hidden content stays in the page, with its elements and state.',
 		'https://markless.dev/errors/MARKLESS_BRANCH_ARM_UPDATE_UNSUPPORTED',
 	],
 	structured: true,
 	why: 'Showing or hiding this content replaces it wholesale from compiled markup plus value reads. A component is rebuilt from the markup its own file compiled, so one that brings state of its own or shows a function it was handed, and cannot be run in the browser instead, has nothing left to be rebuilt from, and the browser would ask for code the build never wrote. That failure stops every other update in the same component.',
 	suggestion:
-		'Render the component outside the <label> and hide it with the `hidden` attribute instead of the <label>; or declare what it keeps in the component that owns the <label> and read it inside the <label>; or keep the <label> content to plain elements, text, and state reads. Moving the <label> into the component does not help: there it tests a prop, and a prop that changes is refused the same way.',
+		'Keep the state that decides this <label> in the component that holds the <label>, not in a prop passed to it: the browser can then render the content each time it shows. If the component inside takes children or a function, also import it from its own file. Or keep the <label> content to plain elements, text, and state reads. As a last resort, render the component outside the <label> and hide it with the `hidden` attribute; hidden content stays in the page, with its elements and state.',
 	allow: [
 		{
 			id: 'l0',

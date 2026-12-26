@@ -1,6 +1,6 @@
 import { gzipSync } from 'node:zlib';
 import { expect, test } from 'vitest';
-import { EVENT_ONLY_RESUMER_TARGET_BYTES } from '../../../poc/fixtures/proofs/resumer-script/src/resumer-source.mjs';
+import { EVENT_ONLY_RESUMER_TARGET_BYTES } from '../test-support/resumer-budget.ts';
 import {
 	createInlineResumerSelfWakeSource,
 	createPrerenderInlineResumerSource,

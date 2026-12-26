@@ -3,15 +3,15 @@ import axe from 'axe-core';
 import { page, userEvent } from 'vite-plus/test/browser';
 import { expect, test } from 'vitest';
 import { editKey, heldText, opensEdit, previewText, settled, showsPlaceholder } from './edit-walk.ts';
-import Basic from './scenarios/basic.tsrx';
-import CancelOnBlur from './scenarios/cancel-on-blur.tsrx';
-import DisabledForm from './scenarios/disabled-form.tsrx';
-import DoubleClick from './scenarios/double-click.tsrx';
-import Empty from './scenarios/empty.tsrx';
-import Locked from './scenarios/locked.tsrx';
-import OnFocus from './scenarios/on-focus.tsrx';
-import RenameForm from './scenarios/rename-form.tsrx';
-import TwoEditables from './scenarios/two-editables.tsrx';
+import Basic from './scenarios/basic.tsui';
+import CancelOnBlur from './scenarios/cancel-on-blur.tsui';
+import DisabledForm from './scenarios/disabled-form.tsui';
+import DoubleClick from './scenarios/double-click.tsui';
+import Empty from './scenarios/empty.tsui';
+import Locked from './scenarios/locked.tsui';
+import OnFocus from './scenarios/on-focus.tsui';
+import RenameForm from './scenarios/rename-form.tsui';
+import TwoEditables from './scenarios/two-editables.tsui';
 
 // A refusal is only proved by time passing: a gesture crosses the driver, the
 // dispatch and the family's demand load before anything it moved can be read.
