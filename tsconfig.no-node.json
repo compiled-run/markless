@@ -1,0 +1,15 @@
+{
+	"extends": "./tsconfig.check.json",
+	"compilerOptions": { "types": ["vite-plus/types/importMeta.d.ts"] },
+	// TypeScript starts this file as a Node process.
+	"exclude": ["packages/compiler/src/content-mapper/host.ts"],
+	"include": [
+		"packages/analyzer/src/**/*",
+		"packages/compiler/src/**/*",
+		"packages/device/src/**/*",
+		"packages/headless/sr-app/src/**/*",
+		"packages/runtime/src/**/*",
+		"packages/serializer/src/**/*",
+		"packages/web/src/**/*"
+	]
+}
