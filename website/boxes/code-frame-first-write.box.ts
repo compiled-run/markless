@@ -34,7 +34,7 @@ const slowMachine: Plugin = {
 	name: 'slow-machine',
 	enforce: 'pre',
 	async resolveId(source) {
-		if (source === 'yuku/utils') await new Promise((done) => setTimeout(done, 1_000));
+		if (source === '@markless/yuku/yuku/utils') await new Promise((done) => setTimeout(done, 1_000));
 	},
 };
 

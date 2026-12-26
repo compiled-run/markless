@@ -1,4 +1,4 @@
-import { isIdentifierName } from 'yuku/utils';
+import { isIdentifierName } from '@markless/yuku/yuku/utils';
 import type {
 	CaptureAnalysisArtifact,
 	GeneratedSymbolModule,
@@ -41,8 +41,8 @@ import {
 	type ProtocolStatePayload,
 	type ProtocolViewPayload,
 } from '@markless/serializer';
-import type { Node } from 'yuku';
-import { is } from 'yuku/utils';
+import type { Node } from '@markless/yuku/yuku';
+import { is } from '@markless/yuku/yuku/utils';
 import { getIdentifierName, isFunctionNode } from '../ast/nodes.ts';
 import { parseJavaScriptModule, type Program } from '../js-ast.ts';
 import { isUpdateMomentEvent } from '@markless/web/fns/update-moment-names';

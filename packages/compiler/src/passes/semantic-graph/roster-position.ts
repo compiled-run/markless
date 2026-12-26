@@ -3,8 +3,8 @@ import type {
 	SemanticGraphBinding,
 	SemanticGraphDependency,
 } from '../../artifacts.ts';
-import type { CallExpression, Identifier, Node } from 'yuku';
-import { is, unwrap } from 'yuku/utils';
+import type { CallExpression, Identifier, Node } from '@markless/yuku/yuku';
+import { is, unwrap } from '@markless/yuku/yuku/utils';
 import { getIdentifierName, isFunctionExpressionNode } from '../../ast/nodes.ts';
 import { expressionSource, sourceSpan } from '../../ast/source.ts';
 import { pendingDeriveOwner } from './collect-async.ts';

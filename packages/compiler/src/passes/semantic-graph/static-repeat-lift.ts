@@ -1,5 +1,5 @@
 import type { JSXForExpression } from '@markless/yuku';
-import type { JSXElement, Node } from 'yuku';
+import type { JSXElement, Node } from '@markless/yuku/yuku';
 import {
 	childNodes,
 	getIdentifierName,

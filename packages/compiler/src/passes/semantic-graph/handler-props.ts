@@ -1,6 +1,6 @@
 import type { JSXForExpression } from '@markless/yuku';
-import type { Expression, Identifier, JSXElement, JSXIdentifier, Node } from 'yuku';
-import { is } from 'yuku/utils';
+import type { Expression, Identifier, JSXElement, JSXIdentifier, Node } from '@markless/yuku/yuku';
+import { is } from '@markless/yuku/yuku/utils';
 import {
 	childNodes,
 	getIdentifierName,

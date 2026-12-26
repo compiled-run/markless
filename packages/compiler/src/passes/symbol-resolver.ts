@@ -42,7 +42,7 @@ import {
 	componentEdgeInstanceSegment,
 	componentEdgePathsEndingAt,
 } from '../component-edge-instance.ts';
-import type { Expression } from 'yuku';
+import type { Expression } from '@markless/yuku/yuku';
 import {
 	getIdentifierName,
 	isFunctionExpressionNode,
