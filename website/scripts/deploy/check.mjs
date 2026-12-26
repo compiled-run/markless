@@ -81,6 +81,27 @@ const PRESSES = [
 				.waitFor({ timeout: 20_000 });
 		},
 	},
+	{
+		page: '/router/pages',
+		does: 'edit the tree playground, whose shared() value only a child file knows, then saw the branch in the result; the address is cut',
+		async run(page) {
+			// Found by its tab: the edited result moves into a frame, where this page's locators do not reach.
+			const block = page.locator('.code-block', {
+				has: page.getByRole('tab', { name: 'branch.tsui', exact: true }),
+			});
+			await block.scrollIntoViewIfNeeded();
+			const code = block.getByRole('textbox').first();
+			await code.click();
+			await page.waitForTimeout(3000);
+			await code.fill((await code.inputValue()).replace('params.rest =', 'What is left:'));
+			const result = block.frameLocator('iframe.code-frame');
+			const label = result.locator('.label', { hasText: 'What is left:' });
+			await label.waitFor({ timeout: 20_000 });
+			// By key: the button is far wider than the branch, so its middle lies outside the frame.
+			await result.locator('button.cut').nth(1).press('Enter');
+			await label.locator('b', { hasText: /^'bough'$/ }).waitFor({ timeout: 8000 });
+		},
+	},
 ];
 
 const freePort = () =>
