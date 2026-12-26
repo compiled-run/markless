@@ -1,11 +1,11 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import Board from './board.tsrx';
-import FetchedAccounts from './fetched-accounts.tsrx';
-import ImportedAccounts from './imported-accounts.tsrx';
-import Ledger from './ledger.tsrx';
-import Totals from './totals.tsrx';
-import Weather from './weather.tsrx';
+import Board from './board.tsui';
+import FetchedAccounts from './fetched-accounts.tsui';
+import ImportedAccounts from './imported-accounts.tsui';
+import Ledger from './ledger.tsui';
+import Totals from './totals.tsui';
+import Weather from './weather.tsui';
 
 // A row item, or a nested field of it, handed to a child with its own @try loads, re-runs with its props, and fails alone.
 afterEach(cleanup);

@@ -1,9 +1,9 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import CardRows from './structured-derived-props/card-rows.tsrx';
-import CardRowsOneFile from './structured-derived-props/card-rows-one-file.tsrx';
-import Direct from './structured-derived-props/direct.tsrx';
-import Forwarded from './structured-derived-props/forwarded.tsrx';
+import CardRows from './structured-derived-props/card-rows.tsui';
+import CardRowsOneFile from './structured-derived-props/card-rows-one-file.tsui';
+import Direct from './structured-derived-props/direct.tsui';
+import Forwarded from './structured-derived-props/forwarded.tsui';
 
 afterEach(() => cleanup());
 

@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, renderSSRPhased, type SsrRenderResult } from '../src/index.ts';
 import { storageCookieName } from '../../serializer/src/storage-slot.ts';
-import StorageFixture from './fixtures/storage.tsrx';
+import StorageFixture from './fixtures/storage.tsui';
 
 const storageSlot = Symbol.for('tsrx.storage/1');
 

@@ -21,7 +21,7 @@ import { router } from '@markless/router/vite';
 
 export default { plugins: [markless(), router()] };
 `,
-	'document.tsrx': `import type { Children } from '@markless/core';
+	'document.tsui': `import type { Children } from '@markless/core';
 import { Html } from '@markless/router';
 
 export default function Document({ children }: { readonly children?: Children }) @{
@@ -33,7 +33,7 @@ export default function Document({ children }: { readonly children?: Children })
 	</Html>
 }
 `,
-	'pages/stock.tsrx': `import { state } from '@markless/core';
+	'pages/stock.tsui': `import { state } from '@markless/core';
 
 export default function Stock() @{
 	let bins = state([
@@ -57,15 +57,15 @@ export default function Stock() @{
 	</section>
 }
 `,
-	'lib/Tally.tsrx': `import { state } from '@markless/core';
+	'lib/Tally.tsui': `import { state } from '@markless/core';
 
 export default function Tally({ label }: { readonly label: string }) @{
 	let taps = state(0);
 	<button type="button" onClick={() => taps++}>{label}: {taps}</button>
 }
 `,
-	'pages/seats.tsrx': `import { state } from '@markless/core';
-import Tally from '../lib/Tally.tsrx';
+	'pages/seats.tsui': `import { state } from '@markless/core';
+import Tally from '../lib/Tally.tsui';
 
 export default function Seats() @{
 	let seats = state([
@@ -83,7 +83,7 @@ export default function Seats() @{
 	</main>
 }
 `,
-	'pages/shelf.tsrx': `import { state } from '@markless/core';
+	'pages/shelf.tsui': `import { state } from '@markless/core';
 
 export default function Shelf() @{
 	let open = state(false);

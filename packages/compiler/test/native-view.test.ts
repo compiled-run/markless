@@ -11,14 +11,34 @@ import { nativeScriptText } from '../src/passes/native-script.ts';
 const nativeView = async (source: string, options: NativeViewOptions = {}) =>
 	createNativeViewPayload(
 		await buildSemanticGraph({
-			filename: 'src/App.tsrx',
+			filename: 'src/App.tsui',
 			source,
 			nativeFacts: NATIVE_FACT_COLLECTORS,
 		}),
-		{ readSource: (file) => (file === 'src/App.tsrx' ? source : undefined), ...options },
+		{ readSource: (file) => (file === 'src/App.tsui' ? source : undefined), ...options },
 	);
 /** The data vocabulary alone, as before handlers could fall back to JavaScript. */
 const dataOnly: NativeViewOptions = { scriptHandlers: 'never' };
+
+const payloadOf = async (files: Record<string, string>, entry: string) => {
+	const graphs = new Map<string, Awaited<ReturnType<typeof buildSemanticGraph>>>();
+	for (const [filename, source] of Object.entries(files))
+		graphs.set(
+			filename,
+			await buildSemanticGraph({
+				filename,
+				source,
+				nativeFacts: NATIVE_FACT_COLLECTORS,
+			}),
+		);
+	return createNativeViewPayload(graphs.get(entry)!, {
+		modules: {
+			graphs,
+			resolve: (specifier) => `src/${specifier.replace('./', '')}`,
+		},
+		readSource: (file) => files[file],
+	});
+};
 
 describe('native view payload', () => {
 	it('lowers a counter to nodes, a semantic event and an assignment', async () => {
@@ -1203,7 +1223,7 @@ export function Page() @{
 		expect(plain.payload?.handlers[0]?.ops).toEqual([
 			{
 				op: 'assign',
-				cell: 'shared:src/App.tsrx#boxState/state:box.note',
+				cell: 'shared:src/App.tsui#boxState/state:box.note',
 				value: { literal: 'has field' },
 			},
 		]);
@@ -1218,7 +1238,7 @@ export function Page() @{
 		expect(armed.payload?.handlers[0]?.ops).toEqual([
 			{
 				op: 'assign',
-				cell: 'shared:src/App.tsrx#boxState/state:box.note',
+				cell: 'shared:src/App.tsui#boxState/state:box.note',
 				value: {
 					if: { drawn: input.id },
 					whenTrue: { literal: 'has field' },
@@ -2092,8 +2112,8 @@ export function Pager() @{
 	</div>
 }`);
 		expect(diagnostics).toEqual([]);
-		const page = { cell: 'shared:src/App.tsrx#pagerState/state:pager.page' };
-		const last = 'shared:src/App.tsrx#pagerState/state:pager.last';
+		const page = { cell: 'shared:src/App.tsui#pagerState/state:pager.page' };
+		const last = 'shared:src/App.tsui#pagerState/state:pager.last';
 		// A step known when the app is built (`null ?? 1`) folds to its value; one read from a kept cell stays a `??`.
 		const stepOf = (passed: object) =>
 			'literal' in passed
@@ -2150,7 +2170,7 @@ export { hidden as one };`,
 			['hidden', ['one'], []],
 		]);
 		const app = await buildSemanticGraph({
-			filename: 'src/App.tsrx',
+			filename: 'src/App.tsui',
 			source: `import { state } from '@markless/core';
 import { firstOf, one } from './helpers.ts';
 function isText(value: unknown): boolean {
@@ -2289,7 +2309,7 @@ export function List() @{
 	</main>
 }`);
 		expect(diagnostics).toEqual([]);
-		const picked = 'shared:src/App.tsrx#listState/state:list.picked';
+		const picked = 'shared:src/App.tsui#listState/state:list.picked';
 		expect(payload?.events).toEqual([
 			{
 				host: 'component-edge:0/h0',
@@ -2758,25 +2778,6 @@ export function Signup() @{
 	});
 
 	describe('a submit handler calling an app function that is not data', () => {
-		const payloadOf = async (files: Record<string, string>, entry: string) => {
-			const graphs = new Map<string, Awaited<ReturnType<typeof buildSemanticGraph>>>();
-			for (const [filename, source] of Object.entries(files))
-				graphs.set(
-					filename,
-					await buildSemanticGraph({
-						filename,
-						source,
-						nativeFacts: NATIVE_FACT_COLLECTORS,
-					}),
-				);
-			return createNativeViewPayload(graphs.get(entry)!, {
-				modules: {
-					graphs,
-					resolve: (specifier) => `src/${specifier.replace('./', '')}`,
-				},
-				readSource: (file) => files[file],
-			});
-		};
 		const scriptCalls = (tree: unknown): unknown[] =>
 			!tree || typeof tree !== 'object'
 				? []
@@ -2791,7 +2792,7 @@ export function Signup() @{
 	const id = Date.now().toString(36);
 	return { saved: JSON.stringify([{ ...entry, id }, ...JSON.parse(text)]), id };
 }`,
-					'src/App.tsrx': `import { state } from '@markless/core';
+					'src/App.tsui': `import { state } from '@markless/core';
 import { addEntry } from './entries.ts';
 export function Entries() @{
 	let saved = state('[]');
@@ -2811,7 +2812,7 @@ export function Entries() @{
 	</form>
 }`,
 				},
-				'src/App.tsrx',
+				'src/App.tsui',
 			);
 			expect(diagnostics).toEqual([]);
 			const submit = payload!.handlers.find(
@@ -2846,7 +2847,7 @@ export function Entries() @{
 		it('runs a same-file helper called straight into state, with other names and a method on a number', async () => {
 			const { payload, diagnostics } = await payloadOf(
 				{
-					'src/Tally.tsrx': `import { state } from '@markless/core';
+					'src/Tally.tsui': `import { state } from '@markless/core';
 function encodeCount(previous: string, count: number): string {
 	return JSON.stringify({ previous, hex: count.toString(16) });
 }
@@ -2864,7 +2865,7 @@ export function Tally() @{
 	</form>
 }`,
 				},
-				'src/Tally.tsrx',
+				'src/Tally.tsui',
 			);
 			expect(diagnostics).toEqual([]);
 			const submit = payload!.handlers.find(
@@ -2886,7 +2887,7 @@ export function Tally() @{
 			const { payload, diagnostics } = await payloadOf(
 				{
 					'src/stamp.ts': `export const makeStamp = () => ({ code: Date.now().toString(36), label: JSON.stringify('x') });`,
-					'src/Stamps.tsrx': `import { state } from '@markless/core';
+					'src/Stamps.tsui': `import { state } from '@markless/core';
 import { makeStamp } from './stamp.ts';
 export function Stamps() @{
 	let first = state('');
@@ -2904,7 +2905,7 @@ export function Stamps() @{
 	</form>
 }`,
 				},
-				'src/Stamps.tsrx',
+				'src/Stamps.tsui',
 			);
 			expect(diagnostics).toEqual([]);
 			const submit = payload!.handlers.find(
@@ -3964,7 +3965,7 @@ ${markup}
 			],
 			['MARKLESS_NATIVE_ELEMENT', 'the <marquee> element has no native view yet', 7],
 		]);
-		expect(diagnostics.every((d) => d.primarySpan?.filename === 'src/App.tsrx')).toBe(true);
+		expect(diagnostics.every((d) => d.primarySpan?.filename === 'src/App.tsui')).toBe(true);
 	});
 
 	it("takes the page's first <title> as the screen's title and shows no <title> in the page", async () => {
@@ -5839,7 +5840,7 @@ export function Sheet() @{
 			['h2', 'pointerup'],
 		]);
 		expect(payload!.cells).toContainEqual({
-			id: 'module:src/App.tsrx#pressing',
+			id: 'module:src/App.tsui#pressing',
 			name: 'pressing',
 			initial: [],
 		});
@@ -5865,7 +5866,7 @@ export function Sheet() @{
 			},
 			{ op: 'assign', cell: 'state:shown', value: { literal: false } },
 		]);
-		const members = { cell: 'module:src/App.tsrx#pressing' };
+		const members = { cell: 'module:src/App.tsui#pressing' };
 		expect(JSON.stringify(ops(2))).toContain(
 			JSON.stringify({ binary: '===', left: { event: 'target' }, right: { literal: 'h2' } }),
 		);
@@ -6317,5 +6318,22 @@ export function Pressed() @{
 		expect(element.diagnostics.map((d) => d.message)).toContain(
 			'the contextmenu handler reads `event.target`, an element, which JavaScript on a phone cannot hold yet',
 		);
+	});
+
+	it('draws a component by each name its file exports it under', async () => {
+		const page = (used: string) =>
+			`import Card, { Card as Named, Row } from './Card.tsui';\nexport function App() @{ <main><${used} /></main> }`;
+		const card = `export function First() @{ <i>first</i> }
+export function Card() @{ <b>card</b> }
+export const Row = Card;
+export default Card;`;
+		for (const used of ['Card', 'Named', 'Row']) {
+			const { payload, diagnostics } = await payloadOf(
+				{ 'src/Card.tsui': card, 'src/App.tsui': page(used) },
+				'src/App.tsui',
+			);
+			expect(diagnostics, used).toEqual([]);
+			expect(JSON.stringify(payload!.nodes), used).toContain('"text":"card"');
+		}
 	});
 });

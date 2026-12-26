@@ -8,7 +8,7 @@
 			"element": "main",
 			"parent": null,
 			"attributes": {
-				"class": "mk-1qj2r46"
+				"class": "mk-1ie8u0a"
 			}
 		},
 		{
@@ -17,7 +17,7 @@
 			"element": "h1",
 			"parent": "h0",
 			"attributes": {
-				"class": "mk-1qj2r46"
+				"class": "mk-1ie8u0a"
 			}
 		},
 		{
@@ -38,13 +38,13 @@
 				"ui-open": [
 					{
 						"when": {
-							"component-edge:0/shared:packages/headless/components/src/collapsible/collapsible.tsrx#collapsibleState/state:collapsible.open": false
+							"component-edge:0/shared:packages/headless/components/src/collapsible/collapsible.tsui#collapsibleState/state:collapsible.open": false
 						},
 						"value": null
 					},
 					{
 						"when": {
-							"component-edge:0/shared:packages/headless/components/src/collapsible/collapsible.tsrx#collapsibleState/state:collapsible.open": true
+							"component-edge:0/shared:packages/headless/components/src/collapsible/collapsible.tsui#collapsibleState/state:collapsible.open": true
 						},
 						"value": ""
 					}
@@ -52,13 +52,13 @@
 				"ui-closed": [
 					{
 						"when": {
-							"component-edge:0/shared:packages/headless/components/src/collapsible/collapsible.tsrx#collapsibleState/state:collapsible.open": false
+							"component-edge:0/shared:packages/headless/components/src/collapsible/collapsible.tsui#collapsibleState/state:collapsible.open": false
 						},
 						"value": ""
 					},
 					{
 						"when": {
-							"component-edge:0/shared:packages/headless/components/src/collapsible/collapsible.tsrx#collapsibleState/state:collapsible.open": true
+							"component-edge:0/shared:packages/headless/components/src/collapsible/collapsible.tsui#collapsibleState/state:collapsible.open": true
 						},
 						"value": null
 					}
@@ -71,7 +71,7 @@
 			"element": "button",
 			"parent": "component-edge:0/h0",
 			"attributes": {
-				"class": "trigger mk-1qj2r46",
+				"class": "trigger mk-1ie8u0a",
 				"type": "button",
 				"aria-disabled": "false",
 				"aria-controls": "component-edge:2/h2"
@@ -80,13 +80,13 @@
 				"aria-expanded": [
 					{
 						"when": {
-							"component-edge:0/shared:packages/headless/components/src/collapsible/collapsible.tsrx#collapsibleState/state:collapsible.open": false
+							"component-edge:0/shared:packages/headless/components/src/collapsible/collapsible.tsui#collapsibleState/state:collapsible.open": false
 						},
 						"value": "false"
 					},
 					{
 						"when": {
-							"component-edge:0/shared:packages/headless/components/src/collapsible/collapsible.tsrx#collapsibleState/state:collapsible.open": true
+							"component-edge:0/shared:packages/headless/components/src/collapsible/collapsible.tsui#collapsibleState/state:collapsible.open": true
 						},
 						"value": "true"
 					}
@@ -94,13 +94,13 @@
 				"ui-open": [
 					{
 						"when": {
-							"component-edge:0/shared:packages/headless/components/src/collapsible/collapsible.tsrx#collapsibleState/state:collapsible.open": false
+							"component-edge:0/shared:packages/headless/components/src/collapsible/collapsible.tsui#collapsibleState/state:collapsible.open": false
 						},
 						"value": null
 					},
 					{
 						"when": {
-							"component-edge:0/shared:packages/headless/components/src/collapsible/collapsible.tsrx#collapsibleState/state:collapsible.open": true
+							"component-edge:0/shared:packages/headless/components/src/collapsible/collapsible.tsui#collapsibleState/state:collapsible.open": true
 						},
 						"value": ""
 					}
@@ -108,13 +108,13 @@
 				"ui-closed": [
 					{
 						"when": {
-							"component-edge:0/shared:packages/headless/components/src/collapsible/collapsible.tsrx#collapsibleState/state:collapsible.open": false
+							"component-edge:0/shared:packages/headless/components/src/collapsible/collapsible.tsui#collapsibleState/state:collapsible.open": false
 						},
 						"value": ""
 					},
 					{
 						"when": {
-							"component-edge:0/shared:packages/headless/components/src/collapsible/collapsible.tsrx#collapsibleState/state:collapsible.open": true
+							"component-edge:0/shared:packages/headless/components/src/collapsible/collapsible.tsui#collapsibleState/state:collapsible.open": true
 						},
 						"value": null
 					}
@@ -133,19 +133,19 @@
 			"element": "div",
 			"parent": "component-edge:0/h0",
 			"attributes": {
-				"class": "panel mk-1qj2r46"
+				"class": "panel mk-1ie8u0a"
 			},
 			"attributesByState": {
 				"hidden": [
 					{
 						"when": {
-							"component-edge:0/shared:packages/headless/components/src/collapsible/collapsible.tsrx#collapsibleState/state:collapsible.open": false
+							"component-edge:0/shared:packages/headless/components/src/collapsible/collapsible.tsui#collapsibleState/state:collapsible.open": false
 						},
 						"value": ""
 					},
 					{
 						"when": {
-							"component-edge:0/shared:packages/headless/components/src/collapsible/collapsible.tsrx#collapsibleState/state:collapsible.open": true
+							"component-edge:0/shared:packages/headless/components/src/collapsible/collapsible.tsui#collapsibleState/state:collapsible.open": true
 						},
 						"value": null
 					}
@@ -153,13 +153,13 @@
 				"ui-open": [
 					{
 						"when": {
-							"component-edge:0/shared:packages/headless/components/src/collapsible/collapsible.tsrx#collapsibleState/state:collapsible.open": false
+							"component-edge:0/shared:packages/headless/components/src/collapsible/collapsible.tsui#collapsibleState/state:collapsible.open": false
 						},
 						"value": null
 					},
 					{
 						"when": {
-							"component-edge:0/shared:packages/headless/components/src/collapsible/collapsible.tsrx#collapsibleState/state:collapsible.open": true
+							"component-edge:0/shared:packages/headless/components/src/collapsible/collapsible.tsui#collapsibleState/state:collapsible.open": true
 						},
 						"value": ""
 					}
@@ -167,13 +167,13 @@
 				"ui-closed": [
 					{
 						"when": {
-							"component-edge:0/shared:packages/headless/components/src/collapsible/collapsible.tsrx#collapsibleState/state:collapsible.open": false
+							"component-edge:0/shared:packages/headless/components/src/collapsible/collapsible.tsui#collapsibleState/state:collapsible.open": false
 						},
 						"value": ""
 					},
 					{
 						"when": {
-							"component-edge:0/shared:packages/headless/components/src/collapsible/collapsible.tsrx#collapsibleState/state:collapsible.open": true
+							"component-edge:0/shared:packages/headless/components/src/collapsible/collapsible.tsui#collapsibleState/state:collapsible.open": true
 						},
 						"value": null
 					}
@@ -192,7 +192,7 @@
 			"element": "p",
 			"parent": "h0",
 			"attributes": {
-				"class": "mk-1qj2r46"
+				"class": "mk-1ie8u0a"
 			}
 		},
 		{
@@ -202,10 +202,10 @@
 			"text": "Changes 0"
 		}
 	],
-	"css": ".trigger.mk-1qj2r46 {\n\t\t\t\tdisplay: block;\n\t\t\t\tfont-family: inherit;\n\t\t\t\tfont-size: 18px;\n\t\t\t\tmargin: 12px 0;\n\t\t\t\tpadding: 10px 18px;\n\t\t\t\tborder: 2px solid #22223b;\n\t\t\t\tborder-radius: 10px;\n\t\t\t\tbackground: #e9ecef;\n\t\t\t\tcolor: #22223b;\n\t\t\t}\n\t\t\t.trigger[ui-open].mk-1qj2r46 {\n\t\t\t\tbackground: #ffd166;\n\t\t\t}\n\t\t\t.panel.mk-1qj2r46 {\n\t\t\t\tpadding: 12px;\n\t\t\t\tborder: 2px solid #8d99ae;\n\t\t\t}",
+	"css": ".trigger.mk-1ie8u0a {\n\t\t\t\tdisplay: block;\n\t\t\t\tfont-family: inherit;\n\t\t\t\tfont-size: 18px;\n\t\t\t\tmargin: 12px 0;\n\t\t\t\tpadding: 10px 18px;\n\t\t\t\tborder: 2px solid #22223b;\n\t\t\t\tborder-radius: 10px;\n\t\t\t\tbackground: #e9ecef;\n\t\t\t\tcolor: #22223b;\n\t\t\t}\n\t\t\t.trigger[ui-open].mk-1ie8u0a {\n\t\t\t\tbackground: #ffd166;\n\t\t\t}\n\t\t\t.panel.mk-1ie8u0a {\n\t\t\t\tpadding: 12px;\n\t\t\t\tborder: 2px solid #8d99ae;\n\t\t\t}",
 	"states": [
 		{
-			"cell": "component-edge:0/shared:packages/headless/components/src/collapsible/collapsible.tsrx#collapsibleState/state:collapsible.open",
+			"cell": "component-edge:0/shared:packages/headless/components/src/collapsible/collapsible.tsui#collapsibleState/state:collapsible.open",
 			"domain": [
 				false,
 				true

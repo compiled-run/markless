@@ -25,6 +25,10 @@ vi.mock('../../src/js-ast.ts', async (importOriginal) => {
 			if (source !== parses.moduleSource) parses.count += 1;
 			return actual.parseJavaScriptModule(source, filename);
 		},
+		analyzeModule: (source: string, options?: Parameters<typeof actual.analyzeModule>[1]) => {
+			if (source !== parses.moduleSource) parses.count += 1;
+			return actual.analyzeModule(source, options);
+		},
 	};
 });
 
@@ -56,7 +60,7 @@ async function compileCounting() {
 	clearCompileCache();
 	parses.moduleSource = source;
 	parses.count = 0;
-	const result = await compileTsrxModule({ filename: 'src/Tally.tsrx', source, symbols: [] });
+	const result = await compileTsrxModule({ filename: 'src/Tally.tsui', source, symbols: [] });
 	return { result, snippetParses: parses.count };
 }
 

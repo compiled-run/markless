@@ -1,10 +1,10 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import RowsDirect from './row-forwarded-props/rows-direct.tsrx';
-import RowsGrowing from './row-forwarded-props/rows-growing.tsrx';
-import RowsRenamed from './row-forwarded-props/rows-renamed.tsrx';
-import RowsThreeFiles from './row-forwarded-props/rows-three-files.tsrx';
-import RowsThroughPair from './row-forwarded-props/rows-through-pair.tsrx';
+import RowsDirect from './row-forwarded-props/rows-direct.tsui';
+import RowsGrowing from './row-forwarded-props/rows-growing.tsui';
+import RowsRenamed from './row-forwarded-props/rows-renamed.tsui';
+import RowsThreeFiles from './row-forwarded-props/rows-three-files.tsui';
+import RowsThroughPair from './row-forwarded-props/rows-through-pair.tsui';
 
 afterEach(() => cleanup());
 

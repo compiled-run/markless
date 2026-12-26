@@ -51,6 +51,8 @@ export async function resolveIdHook(
 		return (
 			(await optimizedRuntimeImport(pluginContext, source, runtimeCatalogId)) ?? {
 				id: runtimeCatalogId,
+				// As @markless/web's package.json says: its own relative imports carry that flag, and Rolldown keeps the first one it hears.
+				moduleSideEffects: false,
 			}
 		);
 	const normalized = normalizeVirtualId(source);

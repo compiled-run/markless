@@ -81,66 +81,66 @@
 				},
 				"corpus": [
 					{
-						"file": "01-events.tsrx",
+						"file": "01-events.tsui",
 						"sha256": "8c944aa873d831fa370b041e1109600c88da387737a492415051af93413fd047"
 					},
 					{
-						"file": "02-components.tsrx",
+						"file": "02-components.tsui",
 						"sha256": "163b0c388a1e9938968cbd9c1090e356b04ce7c8e4cb06c31b991b2aa6218f00"
 					},
 					{
-						"file": "03-keyed-flow.tsrx",
+						"file": "03-keyed-flow.tsui",
 						"sha256": "baaf2888aff87631584fc592fbeb48db7435ec07a230c5e93ce19fc6dfbcc00f"
 					},
 					{
-						"file": "04-classes.tsrx",
+						"file": "04-classes.tsui",
 						"sha256": "a2f6e2a13d2b713f3e82d47465a76e9ef2bec00ed8b4736332499ecfa30811c2"
 					},
 					{
-						"file": "05-forms.tsrx",
+						"file": "05-forms.tsui",
 						"sha256": "38c5adf8412e6feece6989399113bf48ede3b7c169dd84d8ca64674bf9f67060"
 					},
 					{
-						"file": "06-async-boundary.tsrx",
+						"file": "06-async-boundary.tsui",
 						"sha256": "97a48a893001a1d9ec656ea221efa7c9325e5d8c79d46c3b595758488c23b7a0"
 					},
 					{
-						"file": "07-state-computed.tsrx",
+						"file": "07-state-computed.tsui",
 						"sha256": "b8c1981308948006ec30fe597b47fa959a87edc807d9dc12940c2546d3c083c0"
 					},
 					{
-						"file": "08-element-behavior.tsrx",
+						"file": "08-element-behavior.tsui",
 						"sha256": "c44c35720b168e423c749905ea0b7e0a75fefd7cc84824f0e7b14b42abd51e8a"
 					},
 					{
-						"file": "09-conditional.tsrx",
+						"file": "09-conditional.tsui",
 						"sha256": "b6bc86fe29e8489159d79d89a57ca33354456d2f52ea6066183c03115f7b3168"
 					},
 					{
-						"file": "10-switch.tsrx",
+						"file": "10-switch.tsui",
 						"sha256": "c9135c2b2f802d7b5d803e5b1e84b16e1051812ce1b2550b15bac00f0c5d6f42"
 					},
 					{
-						"file": "11-spread-attributes.tsrx",
+						"file": "11-spread-attributes.tsui",
 						"sha256": "46c9e381b8d84928787f64c4650757a33dfc70e4d515e42b30fa8eb847805416"
 					},
 					{
-						"file": "12-nested-markup.tsrx",
+						"file": "12-nested-markup.tsui",
 						"sha256": "08bed740cd74a87108ab1a28b7f9a36d10e4ae14ce0aca4055c89311ab166943"
 					},
 					{
-						"file": "13-capture-event.tsrx",
+						"file": "13-capture-event.tsui",
 						"sha256": "f395848ae65a4abf8cbcab71c061d226028a3c8f695e03d0017de57d55c01b9c"
 					},
 					{
-						"file": "14-multiple-state.tsrx",
+						"file": "14-multiple-state.tsui",
 						"sha256": "3424d972b0821c355bdce8e9131dbf5bb8cb2a80de2eccd15aff57df3170ce48"
 					}
 				],
 				"files": [
 					{
 						"mode": "client",
-						"file": "01-events.tsrx",
+						"file": "01-events.tsui",
 						"source": {
 							"raw": 276,
 							"gzip": 205
@@ -170,7 +170,7 @@
 					},
 					{
 						"mode": "client",
-						"file": "02-components.tsrx",
+						"file": "02-components.tsui",
 						"source": {
 							"raw": 186,
 							"gzip": 149
@@ -200,7 +200,7 @@
 					},
 					{
 						"mode": "client",
-						"file": "03-keyed-flow.tsrx",
+						"file": "03-keyed-flow.tsui",
 						"source": {
 							"raw": 479,
 							"gzip": 311
@@ -230,7 +230,7 @@
 					},
 					{
 						"mode": "client",
-						"file": "04-classes.tsrx",
+						"file": "04-classes.tsui",
 						"source": {
 							"raw": 267,
 							"gzip": 186
@@ -260,7 +260,7 @@
 					},
 					{
 						"mode": "client",
-						"file": "05-forms.tsrx",
+						"file": "05-forms.tsui",
 						"source": {
 							"raw": 413,
 							"gzip": 272
@@ -290,7 +290,7 @@
 					},
 					{
 						"mode": "client",
-						"file": "06-async-boundary.tsrx",
+						"file": "06-async-boundary.tsui",
 						"source": {
 							"raw": 296,
 							"gzip": 222
@@ -320,7 +320,7 @@
 					},
 					{
 						"mode": "client",
-						"file": "07-state-computed.tsrx",
+						"file": "07-state-computed.tsui",
 						"source": {
 							"raw": 269,
 							"gzip": 189
@@ -350,7 +350,7 @@
 					},
 					{
 						"mode": "client",
-						"file": "08-element-behavior.tsrx",
+						"file": "08-element-behavior.tsui",
 						"source": {
 							"raw": 283,
 							"gzip": 207
@@ -380,7 +380,7 @@
 					},
 					{
 						"mode": "client",
-						"file": "09-conditional.tsrx",
+						"file": "09-conditional.tsui",
 						"source": {
 							"raw": 252,
 							"gzip": 196
@@ -410,7 +410,7 @@
 					},
 					{
 						"mode": "client",
-						"file": "10-switch.tsrx",
+						"file": "10-switch.tsui",
 						"source": {
 							"raw": 222,
 							"gzip": 172
@@ -440,7 +440,7 @@
 					},
 					{
 						"mode": "client",
-						"file": "11-spread-attributes.tsrx",
+						"file": "11-spread-attributes.tsui",
 						"source": {
 							"raw": 233,
 							"gzip": 191
@@ -470,7 +470,7 @@
 					},
 					{
 						"mode": "client",
-						"file": "12-nested-markup.tsrx",
+						"file": "12-nested-markup.tsui",
 						"source": {
 							"raw": 295,
 							"gzip": 224
@@ -500,7 +500,7 @@
 					},
 					{
 						"mode": "client",
-						"file": "13-capture-event.tsrx",
+						"file": "13-capture-event.tsui",
 						"source": {
 							"raw": 245,
 							"gzip": 179
@@ -530,7 +530,7 @@
 					},
 					{
 						"mode": "client",
-						"file": "14-multiple-state.tsrx",
+						"file": "14-multiple-state.tsui",
 						"source": {
 							"raw": 307,
 							"gzip": 214
@@ -609,66 +609,66 @@
 				},
 				"corpus": [
 					{
-						"file": "01-events.tsrx",
+						"file": "01-events.tsui",
 						"sha256": "8c944aa873d831fa370b041e1109600c88da387737a492415051af93413fd047"
 					},
 					{
-						"file": "02-components.tsrx",
+						"file": "02-components.tsui",
 						"sha256": "163b0c388a1e9938968cbd9c1090e356b04ce7c8e4cb06c31b991b2aa6218f00"
 					},
 					{
-						"file": "03-keyed-flow.tsrx",
+						"file": "03-keyed-flow.tsui",
 						"sha256": "baaf2888aff87631584fc592fbeb48db7435ec07a230c5e93ce19fc6dfbcc00f"
 					},
 					{
-						"file": "04-classes.tsrx",
+						"file": "04-classes.tsui",
 						"sha256": "a2f6e2a13d2b713f3e82d47465a76e9ef2bec00ed8b4736332499ecfa30811c2"
 					},
 					{
-						"file": "05-forms.tsrx",
+						"file": "05-forms.tsui",
 						"sha256": "38c5adf8412e6feece6989399113bf48ede3b7c169dd84d8ca64674bf9f67060"
 					},
 					{
-						"file": "06-async-boundary.tsrx",
+						"file": "06-async-boundary.tsui",
 						"sha256": "97a48a893001a1d9ec656ea221efa7c9325e5d8c79d46c3b595758488c23b7a0"
 					},
 					{
-						"file": "07-state-computed.tsrx",
+						"file": "07-state-computed.tsui",
 						"sha256": "b8c1981308948006ec30fe597b47fa959a87edc807d9dc12940c2546d3c083c0"
 					},
 					{
-						"file": "08-element-behavior.tsrx",
+						"file": "08-element-behavior.tsui",
 						"sha256": "c44c35720b168e423c749905ea0b7e0a75fefd7cc84824f0e7b14b42abd51e8a"
 					},
 					{
-						"file": "09-conditional.tsrx",
+						"file": "09-conditional.tsui",
 						"sha256": "b6bc86fe29e8489159d79d89a57ca33354456d2f52ea6066183c03115f7b3168"
 					},
 					{
-						"file": "10-switch.tsrx",
+						"file": "10-switch.tsui",
 						"sha256": "c9135c2b2f802d7b5d803e5b1e84b16e1051812ce1b2550b15bac00f0c5d6f42"
 					},
 					{
-						"file": "11-spread-attributes.tsrx",
+						"file": "11-spread-attributes.tsui",
 						"sha256": "46c9e381b8d84928787f64c4650757a33dfc70e4d515e42b30fa8eb847805416"
 					},
 					{
-						"file": "12-nested-markup.tsrx",
+						"file": "12-nested-markup.tsui",
 						"sha256": "08bed740cd74a87108ab1a28b7f9a36d10e4ae14ce0aca4055c89311ab166943"
 					},
 					{
-						"file": "13-capture-event.tsrx",
+						"file": "13-capture-event.tsui",
 						"sha256": "f395848ae65a4abf8cbcab71c061d226028a3c8f695e03d0017de57d55c01b9c"
 					},
 					{
-						"file": "14-multiple-state.tsrx",
+						"file": "14-multiple-state.tsui",
 						"sha256": "3424d972b0821c355bdce8e9131dbf5bb8cb2a80de2eccd15aff57df3170ce48"
 					}
 				],
 				"files": [
 					{
 						"mode": "ssr",
-						"file": "01-events.tsrx",
+						"file": "01-events.tsui",
 						"source": {
 							"raw": 276,
 							"gzip": 205
@@ -688,7 +688,7 @@
 					},
 					{
 						"mode": "ssr",
-						"file": "02-components.tsrx",
+						"file": "02-components.tsui",
 						"source": {
 							"raw": 186,
 							"gzip": 149
@@ -708,7 +708,7 @@
 					},
 					{
 						"mode": "ssr",
-						"file": "03-keyed-flow.tsrx",
+						"file": "03-keyed-flow.tsui",
 						"source": {
 							"raw": 479,
 							"gzip": 311
@@ -728,7 +728,7 @@
 					},
 					{
 						"mode": "ssr",
-						"file": "04-classes.tsrx",
+						"file": "04-classes.tsui",
 						"source": {
 							"raw": 267,
 							"gzip": 186
@@ -748,7 +748,7 @@
 					},
 					{
 						"mode": "ssr",
-						"file": "05-forms.tsrx",
+						"file": "05-forms.tsui",
 						"source": {
 							"raw": 413,
 							"gzip": 272
@@ -768,7 +768,7 @@
 					},
 					{
 						"mode": "ssr",
-						"file": "06-async-boundary.tsrx",
+						"file": "06-async-boundary.tsui",
 						"source": {
 							"raw": 296,
 							"gzip": 222
@@ -788,7 +788,7 @@
 					},
 					{
 						"mode": "ssr",
-						"file": "07-state-computed.tsrx",
+						"file": "07-state-computed.tsui",
 						"source": {
 							"raw": 269,
 							"gzip": 189
@@ -808,7 +808,7 @@
 					},
 					{
 						"mode": "ssr",
-						"file": "08-element-behavior.tsrx",
+						"file": "08-element-behavior.tsui",
 						"source": {
 							"raw": 283,
 							"gzip": 207
@@ -828,7 +828,7 @@
 					},
 					{
 						"mode": "ssr",
-						"file": "09-conditional.tsrx",
+						"file": "09-conditional.tsui",
 						"source": {
 							"raw": 252,
 							"gzip": 196
@@ -848,7 +848,7 @@
 					},
 					{
 						"mode": "ssr",
-						"file": "10-switch.tsrx",
+						"file": "10-switch.tsui",
 						"source": {
 							"raw": 222,
 							"gzip": 172
@@ -868,7 +868,7 @@
 					},
 					{
 						"mode": "ssr",
-						"file": "11-spread-attributes.tsrx",
+						"file": "11-spread-attributes.tsui",
 						"source": {
 							"raw": 233,
 							"gzip": 191
@@ -888,7 +888,7 @@
 					},
 					{
 						"mode": "ssr",
-						"file": "12-nested-markup.tsrx",
+						"file": "12-nested-markup.tsui",
 						"source": {
 							"raw": 295,
 							"gzip": 224
@@ -908,7 +908,7 @@
 					},
 					{
 						"mode": "ssr",
-						"file": "13-capture-event.tsrx",
+						"file": "13-capture-event.tsui",
 						"source": {
 							"raw": 245,
 							"gzip": 179
@@ -928,7 +928,7 @@
 					},
 					{
 						"mode": "ssr",
-						"file": "14-multiple-state.tsrx",
+						"file": "14-multiple-state.tsui",
 						"source": {
 							"raw": 307,
 							"gzip": 214

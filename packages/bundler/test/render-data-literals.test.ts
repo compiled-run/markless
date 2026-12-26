@@ -24,7 +24,7 @@ test.each([
 	'factors repeated state/view literals for $name without sharing objects',
 	async ({ name, tag }) => {
 		const result = await transformTsrxModule({
-			filename: `/workspace/${name}.tsrx`,
+			filename: `/workspace/${name}.tsui`,
 			environment: 'client',
 			source: familySource(name, tag),
 		});
@@ -94,7 +94,7 @@ test.each([
 	const outputs = [];
 	for (const prerenderRecords of [false, true]) {
 		const result = await transformTsrxModule({
-			filename: `/workspace/${name}.tsrx`,
+			filename: `/workspace/${name}.tsui`,
 			environment: 'client',
 			prerenderRecords,
 			source: familySource(name, tag),
@@ -144,7 +144,7 @@ test.each([
 		const { createServer } = await import('vite');
 		const { markless } = await import('../src/vite/index.ts');
 		const { renderToString } = await import('@markless/web');
-		const id = '/literal-factoring-' + name + '.tsrx';
+		const id = '/literal-factoring-' + name + '.tsui';
 		const source = familySource(name, tag);
 		const server = await createServer({
 			root: new URL('..', import.meta.url).pathname,

@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { cleanup, render, renderServerHTML, renderSSR, renderStream } from '../../src/index.ts';
 import { boardRequest, installServer, release, resetServer } from '../composition-grid/grid-server.ts';
-import OwnPage from './own-page.tsrx';
-import NestPage from './nest-page.tsrx';
-import SameModulePage from './same-module-page.tsrx';
-import ListPage from './list-page.tsrx';
+import OwnPage from './own-page.tsui';
+import NestPage from './nest-page.tsui';
+import SameModulePage from './same-module-page.tsui';
+import ListPage from './list-page.tsui';
 
 // A child with its own @try, inside a @try arm the server streams after the first flush.
 installServer();

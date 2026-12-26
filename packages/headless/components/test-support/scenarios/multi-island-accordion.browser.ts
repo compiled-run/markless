@@ -1,7 +1,7 @@
 import { renderSSRIslands } from '@markless/vitest-browser';
 import { page, userEvent } from 'vite-plus/test/browser';
 import { expect, test } from 'vitest';
-import MultiIslandAccordion from './multi-island-accordion.tsrx';
+import MultiIslandAccordion from './multi-island-accordion.tsui';
 
 const Frames = page.getByTestId('frame');
 const ShippingTriggers = page.getByTestId('shipping-trigger');

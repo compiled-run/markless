@@ -1,0 +1,10 @@
+import { BoxControls, BoxReadout, BoxRoot } from './family.tsui';
+
+export default function ObjectCellWriteFamilyPage() @{
+	<section data-ocwf-page>
+		<BoxRoot>
+			<BoxReadout />
+			<BoxControls />
+		</BoxRoot>
+	</section>
+}

@@ -2,7 +2,7 @@ import { box } from '@async/witness';
 import type { Plugin } from 'vite';
 
 const FIXTURE = 'fixtures/router';
-const PAGE = `${FIXTURE}/pages/tally.tsrx`;
+const PAGE = `${FIXTURE}/pages/tally.tsui`;
 const WAIT = { timeoutMs: 20_000 };
 
 const TALLY = `import { state } from '@markless/core';
@@ -26,7 +26,7 @@ function failFirstResumeModule(): Plugin {
 		configureServer(server) {
 			server.middlewares.use((req, res, next) => {
 				const url = req.url ?? '';
-				if (!failed && url.includes('tally.tsrx') && url.includes('markless-resume')) {
+				if (!failed && url.includes('tally.tsui') && url.includes('markless-resume')) {
 					failed = true;
 					res.statusCode = 500;
 					res.end('compile failed once');

@@ -1,0 +1,7 @@
+import ChildAsync from '../components/child-async.tsui';
+
+export default function ChildAsyncNotStreamed() @{
+	<main>
+		<ChildAsync />
+	</main>
+}

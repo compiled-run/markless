@@ -6,8 +6,10 @@ import { createRequire } from 'node:module';
 import { dirname, join, relative, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { buildSemanticGraph, type CompilerDiagnostic } from '@markless/compiler';
+import { isMarklessSourceFile, MARKLESS_SOURCE_ENDINGS } from '@markless/compiler/source-files';
 import { buildRouteManifestFromFileIds } from '@markless/router';
 import * as compile from '../src/compile.ts';
+import { marklessFileIn } from '../src/harness/markless-file.ts';
 import { resolvePackageModule, servedFileReader, servedReader } from '../src/harness/rung.ts';
 
 type Module = { readonly filename: string; readonly source: string };
@@ -41,14 +43,24 @@ const compileNativeApp = (compile as Record<string, unknown>).compileNativeApp a
 	| AppCompiler
 	| undefined;
 const SKIP = new Set(['node_modules', 'dist', '.output', '.markless-local', '.migrate', '.git']);
-const EXTENSIONS = ['', '.tsrx', '.ts', '.tsx', '.js', '.mjs', '.json', '/index.tsrx', '/index.ts'];
+const EXTENSIONS = [
+	'',
+	...MARKLESS_SOURCE_ENDINGS,
+	'.ts',
+	'.tsx',
+	'.js',
+	'.mjs',
+	'.json',
+	...MARKLESS_SOURCE_ENDINGS.map((ending) => `/index${ending}`),
+	'/index.ts',
+];
 
 function files(dir: string, into: string[] = []): string[] {
 	for (const entry of readdirSync(dir, { withFileTypes: true })) {
 		if (SKIP.has(entry.name)) continue;
 		const path = join(dir, entry.name);
 		if (entry.isDirectory()) files(path, into);
-		else if (entry.name.endsWith('.tsrx') || entry.name.endsWith('.mdx')) into.push(path);
+		else if (isMarklessSourceFile(entry.name) || entry.name.endsWith('.mdx')) into.push(path);
 	}
 	return into;
 }
@@ -73,7 +85,7 @@ function readerFor(): ReadModule {
 					})()
 				: resolvePackageModule(specifier, importer);
 		}
-		if (!file || !/\.(tsrx|ts|tsx|js|mjs|json)$/.test(file)) return undefined;
+		if (!file || (!isMarklessSourceFile(file) && !/\.(ts|tsx|js|mjs|json)$/.test(file))) return undefined;
 		return { filename: file, source: readFileSync(file, 'utf8') };
 	};
 }
@@ -198,7 +210,7 @@ async function probeApp(app: string, appRoot: string): Promise<PageResult[]> {
 	const results: PageResult[] = [];
 	if (!manifest || manifest.routes.length === 0) {
 		for (const file of await rootModules(
-			all.filter((path) => path.endsWith('.tsrx')),
+			all.filter(isMarklessSourceFile),
 			read,
 		)) {
 			const page = relative(appRoot, file);
@@ -216,7 +228,7 @@ async function probeApp(app: string, appRoot: string): Promise<PageResult[]> {
 		return results;
 	}
 	const routes = manifest.routes;
-	const tsrx = routes.filter((route) => route.file.endsWith('.tsrx'));
+	const tsrx = routes.filter((route) => isMarklessSourceFile(route.file));
 	for (const route of routes.filter((candidate) => candidate.file.endsWith('.mdx')))
 		results.push({
 			app,
@@ -224,7 +236,7 @@ async function probeApp(app: string, appRoot: string): Promise<PageResult[]> {
 			route: route.pattern,
 			builds: false,
 			crashed:
-				'MDX page: lowers to HTML and islands, not to a .tsrx module the native pass reads',
+				'MDX page: lowers to HTML and islands, not to a .tsui module the native pass reads',
 			web: [],
 			refusals: [],
 			keyboardOnly: 0,
@@ -237,10 +249,10 @@ async function probeApp(app: string, appRoot: string): Promise<PageResult[]> {
 	const pages = tsrx.map((route) => readPage(route.file));
 	// The app's 404 and error pages: a link to a path no route matches opens the not-found page, as the web's router does.
 	const statusPages = [manifest.statusPages.notFound, manifest.statusPages.error]
-		.filter((file): file is string => file?.endsWith('.tsrx') === true)
+		.filter((file): file is string => file !== undefined && isMarklessSourceFile(file))
 		.map(readPage);
-	const documentFile = join(appRoot, 'document.tsrx');
-	const document = existsSync(documentFile)
+	const documentFile = marklessFileIn(appRoot, 'document');
+	const document = documentFile
 		? { filename: documentFile, source: readFileSync(documentFile, 'utf8') }
 		: undefined;
 	if (compileNativeApp) {
@@ -309,7 +321,7 @@ function crash(app: string, page: string, route: string | null, error: unknown):
 	};
 }
 
-/** A Markless app names a `@markless/*` package in its manifest; other frameworks' benchmark apps also use `.tsrx`. */
+/** A Markless app names a `@markless/*` package in its manifest; other frameworks' benchmark apps have pages of their own. */
 function isMarklessApp(dir: string): boolean {
 	const manifest = join(dir, 'package.json');
 	if (!existsSync(manifest)) return false;

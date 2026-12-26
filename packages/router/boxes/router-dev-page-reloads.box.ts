@@ -2,9 +2,9 @@ import { box } from '@async/witness';
 import { MARKLESS_DEV_PAGE_EDIT_EVENT } from '../../bundler/src/dev-error/index.ts';
 
 const FIXTURE = 'fixtures/router';
-const HOME_PAGE = `${FIXTURE}/pages/index.tsrx`;
-const DOCS_COUNTER = `${FIXTURE}/components/InteractiveCounter.tsrx`;
-const DOCUMENT = `${FIXTURE}/document.tsrx`;
+const HOME_PAGE = `${FIXTURE}/pages/index.tsui`;
+const DOCS_COUNTER = `${FIXTURE}/components/InteractiveCounter.tsui`;
+const DOCUMENT = `${FIXTURE}/document.tsui`;
 const HOME_COUNTER = '[data-home-counter]';
 const MDX_COUNTER = '[data-mdx-counter]';
 const DOCS_LINK = 'a[data-markless-router-link]';

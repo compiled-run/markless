@@ -1,80 +1,38 @@
 import { expect, test } from 'vitest';
-import type { AnyNode } from '../src/ast/nodes.ts';
 import { collectDestructuredAliases } from '../src/passes/semantic-graph/collect-aliases.ts';
 import {
 	createMutableSemanticGraphArtifact,
 	createWalkState,
 } from '../src/passes/semantic-graph/types.ts';
+import { parsedNodes } from './parsed-nodes.ts';
 
-test('alias collector records destructured graph aliases and rest exclusions', () => {
-	const source = 'const { title: menuTitle, meta: { label: menuLabel }, ...menuRest } = menu;';
-	const menuTitleStart = source.indexOf('menuTitle');
-	const menuLabelStart = source.indexOf('menuLabel');
-	const menuRestStart = source.indexOf('menuRest');
-	const initStart = source.lastIndexOf('menu');
-	const graph = createMutableSemanticGraphArtifact('src/App.tsrx');
+/** The graph after the aliases of a one-declaration module are collected, with `stateName` a state of it. */
+function aliasGraph(source: string, stateName: string) {
+	const graph = createMutableSemanticGraphArtifact('src/App.tsui');
 	graph.graphBindings.push({
-		id: 'state:menu',
-		name: 'menu',
+		id: `state:${stateName}`,
+		name: stateName,
 		kind: 'state',
 		writable: true,
 	});
 	const state = createWalkState({
-		filename: 'src/App.tsrx',
+		filename: 'src/App.tsui',
+		moduleId: 'src/App.tsui',
 		source,
 		graph,
+		frameworkApiImports: new Map(),
 	});
-	const pattern = {
-		type: 'ObjectPattern',
-		properties: [
-			{
-				type: 'Property',
-				key: { type: 'Identifier', name: 'title' },
-				value: {
-					type: 'Identifier',
-					name: 'menuTitle',
-					start: menuTitleStart,
-					end: menuTitleStart + 'menuTitle'.length,
-				},
-			},
-			{
-				type: 'Property',
-				key: { type: 'Identifier', name: 'meta' },
-				value: {
-					type: 'ObjectPattern',
-					properties: [
-						{
-							type: 'Property',
-							key: { type: 'Identifier', name: 'label' },
-							value: {
-								type: 'Identifier',
-								name: 'menuLabel',
-								start: menuLabelStart,
-								end: menuLabelStart + 'menuLabel'.length,
-							},
-						},
-					],
-				},
-			},
-			{
-				type: 'RestElement',
-				argument: {
-					type: 'Identifier',
-					name: 'menuRest',
-					start: menuRestStart,
-					end: menuRestStart + 'menuRest'.length,
-				},
-			},
-		],
-	} satisfies AnyNode;
-	const init = {
-		type: 'Identifier',
-		start: initStart,
-		end: initStart + 'menu'.length,
-		name: 'menu',
-	} satisfies AnyNode;
+	const [{ declarations, kind }] = parsedNodes(source, 'VariableDeclaration');
+	const [{ id, init }] = declarations;
+	collectDestructuredAliases(id, init!, kind, state);
+	return graph;
+}
 
-	collectDestructuredAliases(pattern, init, 'const', state);
+test('alias collector records destructured graph aliases and rest exclusions', () => {
+	const graph = aliasGraph(
+		'const { title: menuTitle, meta: { label: menuLabel }, ...menuRest } = menu;',
+		'menu',
+	);
 
 	expect(graph.aliases).toEqual([
 		expect.objectContaining({
@@ -97,47 +55,7 @@ test('alias collector records destructured graph aliases and rest exclusions', (
 });
 
 test('alias collector records array destructured graph aliases', () => {
-	const source = 'let [firstItem, secondItem] = items;';
-	const firstItemStart = source.indexOf('firstItem');
-	const secondItemStart = source.indexOf('secondItem');
-	const initStart = source.lastIndexOf('items');
-	const graph = createMutableSemanticGraphArtifact('src/App.tsrx');
-	graph.graphBindings.push({
-		id: 'state:items',
-		name: 'items',
-		kind: 'state',
-		writable: true,
-	});
-	const state = createWalkState({
-		filename: 'src/App.tsrx',
-		source,
-		graph,
-	});
-	const pattern = {
-		type: 'ArrayPattern',
-		elements: [
-			{
-				type: 'Identifier',
-				name: 'firstItem',
-				start: firstItemStart,
-				end: firstItemStart + 'firstItem'.length,
-			},
-			{
-				type: 'Identifier',
-				name: 'secondItem',
-				start: secondItemStart,
-				end: secondItemStart + 'secondItem'.length,
-			},
-		],
-	} satisfies AnyNode;
-	const init = {
-		type: 'Identifier',
-		start: initStart,
-		end: initStart + 'items'.length,
-		name: 'items',
-	} satisfies AnyNode;
-
-	collectDestructuredAliases(pattern, init, 'let', state);
+	const graph = aliasGraph('let [firstItem, secondItem] = items;', 'items');
 
 	expect(graph.aliases).toEqual([
 		expect.objectContaining({
@@ -155,50 +73,8 @@ test('alias collector records array destructured graph aliases', () => {
 
 test('alias collector reports graph destructuring defaults instead of dropping fallback semantics', () => {
 	const source = 'const { title: menuTitle = "Untitled" } = menu;';
-	const menuTitleStart = source.indexOf('menuTitle');
 	const defaultStart = source.indexOf('menuTitle = "Untitled"');
-	const initStart = source.lastIndexOf('menu');
-	const graph = createMutableSemanticGraphArtifact('src/App.tsrx');
-	graph.graphBindings.push({
-		id: 'state:menu',
-		name: 'menu',
-		kind: 'state',
-		writable: true,
-	});
-	const state = createWalkState({
-		filename: 'src/App.tsrx',
-		source,
-		graph,
-	});
-	const pattern = {
-		type: 'ObjectPattern',
-		properties: [
-			{
-				type: 'Property',
-				key: { type: 'Identifier', name: 'title' },
-				value: {
-					type: 'AssignmentPattern',
-					start: defaultStart,
-					end: defaultStart + 'menuTitle = "Untitled"'.length,
-					left: {
-						type: 'Identifier',
-						name: 'menuTitle',
-						start: menuTitleStart,
-						end: menuTitleStart + 'menuTitle'.length,
-					},
-					right: { type: 'Literal', value: 'Untitled' },
-				},
-			},
-		],
-	} satisfies AnyNode;
-	const init = {
-		type: 'Identifier',
-		start: initStart,
-		end: initStart + 'menu'.length,
-		name: 'menu',
-	} satisfies AnyNode;
-
-	collectDestructuredAliases(pattern, init, 'const', state);
+	const graph = aliasGraph(source, 'menu');
 
 	expect(graph.aliases).toEqual([]);
 	expect(graph.diagnostics).toEqual([
@@ -213,7 +89,7 @@ test('alias collector reports graph destructuring defaults instead of dropping f
 				'Cannot create graph alias "menuTitle" from "menu.title" with a default value.',
 			why: 'A destructuring default must run only when the property value is undefined. The current graph alias artifact can represent a graph path, but not a fallback expression without changing JavaScript semantics.',
 			primarySpan: {
-				filename: 'src/App.tsrx',
+				filename: 'src/App.tsui',
 				start: defaultStart,
 				end: defaultStart + 'menuTitle = "Untitled"'.length,
 			},

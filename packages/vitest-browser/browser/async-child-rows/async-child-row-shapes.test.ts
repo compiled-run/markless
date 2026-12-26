@@ -1,8 +1,8 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import Ledger from './ledger.tsrx';
-import Notes from './notes.tsrx';
-import Topics from './topics.tsrx';
+import Ledger from './ledger.tsui';
+import Notes from './notes.tsui';
+import Topics from './topics.tsui';
 
 // Other shapes: a child that is the row, string keys, a prepended row, a failing load, a re-keyed wrapped child.
 afterEach(cleanup);

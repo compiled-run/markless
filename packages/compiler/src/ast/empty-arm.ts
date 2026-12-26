@@ -1,6 +1,7 @@
-import type { JSXIfExpression } from '@tsrx/yuku';
-import type { Expression, JSXChild, JSXFragment, Node, NodeType, Program } from 'yuku';
+import type { JSXIfExpression } from '@markless/yuku';
+import type { Expression, Node, NodeType, Program } from 'yuku';
 import { is } from 'yuku/utils';
+import { fragmentAround } from './fragment.ts';
 import { isNode } from './nodes.ts';
 import { expressionSource } from './source.ts';
 import { getDynamicTagExpression, getElementTagName, isHostTagName } from './tsrx.ts';
@@ -50,23 +51,10 @@ export function lowerEmptyArms(program: Program, source: string): void {
 				const arm = tried ? undefined : emptyArmOf(child, source);
 				if (!arm) continue;
 				pending.push(arm);
-				fields[key] = fragmentOf(child, arm);
+				fields[key] = fragmentAround([child, arm]);
 			}
 		}
 	}
-}
-
-function fragmentOf(list: Node, arm: Node): JSXFragment {
-	const { start } = list;
-	const { end } = arm;
-	return {
-		type: 'JSXFragment',
-		start,
-		end,
-		openingFragment: { type: 'JSXOpeningFragment', start, end: start },
-		children: [list, arm] as JSXChild[],
-		closingFragment: { type: 'JSXClosingFragment', start: end, end },
-	};
 }
 
 const CONSTRUCTS = [

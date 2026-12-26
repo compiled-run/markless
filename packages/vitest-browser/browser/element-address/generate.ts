@@ -10,7 +10,7 @@ export default function generateElementAddressCorpus(): void {
 	const manifest = JSON.stringify(
 		corpus.map(({ source: _source, ...template }) => ({
 			...template,
-			path: join(directory, `${template.name}.tsrx`),
+			path: join(directory, `${template.name}.tsui`),
 		})),
 		null,
 		'\t',
@@ -26,6 +26,6 @@ export default function generateElementAddressCorpus(): void {
 	rmSync(directory, { recursive: true, force: true });
 	mkdirSync(directory, { recursive: true });
 	for (const template of corpus)
-		writeFileSync(join(directory, `${template.name}.tsrx`), template.source);
+		writeFileSync(join(directory, `${template.name}.tsui`), template.source);
 	writeFileSync(join(directory, 'manifest.json'), manifest);
 }

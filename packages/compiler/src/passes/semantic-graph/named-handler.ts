@@ -1,13 +1,8 @@
-import {
-	getIdentifierName,
-	isFunctionNode,
-	unwrapTypeAssertion,
-	walkNode,
-	type AnyNode,
-} from '../../ast/nodes.ts';
+import type { Expression, Identifier, Node } from 'yuku';
+import { isFunctionNode, unwrapTypeAssertion, type FunctionNode } from '../../ast/nodes.ts';
 import { expressionSource } from '../../ast/source.ts';
 import { resolvedSymbolAt } from './collect-expressions.ts';
-import { ownedModuleAst } from './shared-ast.ts';
+import { bindingDeclaredAt, declaredValue, type ModuleSemantics } from './shared-ast.ts';
 import {
 	firstDetachedSyncPolicyReference,
 	hasSyncEventPolicyCandidate,
@@ -20,11 +15,11 @@ export type UnroutableHandler = { readonly why: string; readonly rewrite: string
 /** What a handler's name holds: a function of the component body or of the module, through `const` aliases, or a factory's returned function; null for any other name. */
 export type NamedHandler =
 	/** `moduleName` for a function of the module, whose body reads the module's names: the handler calls it, never copies it. */
-	| { readonly kind: 'function'; readonly node: AnyNode; readonly moduleName?: string }
-	| { readonly kind: 'factory'; readonly returned: AnyNode }
+	| { readonly kind: 'function'; readonly node: FunctionNode; readonly moduleName?: string }
+	| { readonly kind: 'factory'; readonly returned: FunctionNode }
 	| ({ readonly kind: 'unroutable' } & UnroutableHandler);
 
-export function namedHandler(node: AnyNode, state: WalkState, label: string): NamedHandler | null {
+export function namedHandler(node: Node,state: WalkState, label: string): NamedHandler | null {
 	return resolveNamed(node, state, label, new Set());
 }
 
@@ -38,13 +33,13 @@ export function moduleHandlerCall(
 }
 
 function resolveNamed(
-	node: AnyNode,
+	node: Node,
 	state: WalkState,
 	label: string,
 	seen: Set<number>,
 ): NamedHandler | null {
-	const name = node.type === 'Identifier' ? getIdentifierName(node) : null;
-	if (!name) return null;
+	if (node.type !== 'Identifier') return null;
+	const { name } = node;
 	const local = bodyLocal(node, state);
 	if (!local) {
 		const declared = moduleFunction(node, state);
@@ -64,10 +59,10 @@ function resolveNamed(
 	if (init.type === 'Identifier') return resolveNamed(init, state, label, seen);
 	if (init.type !== 'CallExpression') return null;
 
-	const callee = unwrapTypeAssertion(init.callee as AnyNode | undefined);
-	const calleeSource = callee ? expressionSource(callee, state.source) : null;
-	const factory = callee ? calledFunction(callee, state) : null;
-	const returned = factory ? returnedFunction(factory) : null;
+	const callee = unwrapTypeAssertion(init.callee);
+	const calleeSource = expressionSource(callee, state.source);
+	const factory = calledFunction(callee, state);
+	const returned = factory && returnedFunction(factory);
 	if (
 		returned &&
 		(hasSyncEventPolicyCandidate(returned) || firstDetachedSyncPolicyReference(returned))
@@ -83,82 +78,69 @@ function resolveNamed(
 		kind: 'unroutable',
 		why: factory
 			? `\`${name}\` is what \`${calleeSource}(…)\` returns, and \`${calleeSource}\` does more than return a function. The browser rebuilds \`${name}\` from its definition each time the event runs, so that work would run again on every event.`
-			: `\`${name}\` is what \`${calleeSource ?? 'a call'}(…)\` returns, and that function is not declared in this file, so the compiler cannot see the function it returns.`,
+			: `\`${name}\` is what \`${calleeSource}(…)\` returns, and that function is not declared in this file, so the compiler cannot see the function it returns.`,
 		rewrite,
 	};
 }
 
-type BodyLocal = { readonly start: number; readonly writes: number; readonly init: AnyNode | null };
+type BodyLocal = { readonly start: number; readonly writes: number; readonly init: Expression | FunctionNode | null };
 
-function bodyLocal(node: AnyNode, state: WalkState): BodyLocal | null {
-	if (typeof node.start !== 'number' || typeof node.end !== 'number') return null;
+function bodyLocal(node: Identifier, state: WalkState): BodyLocal | null {
 	const bindingId = state.resolvedComponentLocalBindingsBySpan.get(`${node.start}:${node.end}`);
 	const declaration = bindingId ? state.componentLocalBindings.get(bindingId)?.declaration : null;
 	const start = declaration?.declarationSpan?.start;
 	if (!declaration || typeof start !== 'number') return null;
+	const semantic = state.semantic();
+	const name = bindingDeclaredAt(semantic, start)?.declarations[0];
 	return {
 		start,
 		writes: declaration.writeCount ?? 0,
-		init: declaredFunctionOrInit(start, state),
+		init: name ? declaredFunctionOrInit(name, semantic) : null,
 	};
 }
 
 // The function a call names: a body local through its aliases, or a function declared at module scope in this file.
-function calledFunction(callee: AnyNode, state: WalkState): AnyNode | null {
+function calledFunction(callee: Node, state: WalkState): FunctionNode | null {
 	const named = resolveNamed(callee, state, '', new Set());
 	return named?.kind === 'function' ? named.node : null;
 }
 
 // The function a name of this file's module holds, through `const` aliases: one that is assigned again has no single definition.
-function moduleFunction(node: AnyNode, state: WalkState, seen = new Set<number>()): AnyNode | null {
-	if (node.type !== 'Identifier' || typeof node.start !== 'number') return null;
+function moduleFunction(node: Node, state: WalkState, seen = new Set<number>()): FunctionNode | null {
+	if (node.type !== 'Identifier') return null;
 	const semantic = state.semantic();
 	const symbolId = resolvedSymbolAt(semantic, node.start);
 	const binding = symbolId === null ? null : semantic.bindings[symbolId];
 	if (!binding || binding.scope.kind !== 'module' || binding.declarations.length !== 1)
 		return null;
-	const { start } = binding.declarations[0]!;
-	if (seen.has(start)) return null;
-	seen.add(start);
-	const init = declaredFunctionOrInit(start, state, true);
+	const declared = binding.declarations[0]!;
+	if (seen.has(declared.start)) return null;
+	seen.add(declared.start);
+	const init = declaredFunctionOrInit(declared, semantic, true);
 	if (!init) return null;
 	return isFunctionNode(init) ? init : moduleFunction(init, state, seen);
 }
 
 function declaredFunctionOrInit(
-	declarationStart: number,
-	state: WalkState,
+	name: Node,
+	semantic: ModuleSemantics,
 	constOnly = false,
-): AnyNode | null {
-	let found: AnyNode | null = null;
-	walkNode(ownedModuleAst(state, state.source, state.filename), (candidate) => {
-		if (found) return;
-		if (candidate.type === 'FunctionDeclaration') {
-			if ((candidate.id as AnyNode | undefined)?.start === declarationStart)
-				found = candidate;
-			return;
-		}
-		if (candidate.type !== 'VariableDeclaration') return;
-		if (constOnly && candidate.kind !== 'const') return;
-		for (const declarator of (candidate.declarations as AnyNode[] | undefined) ?? [])
-			if ((declarator.id as AnyNode | undefined)?.start === declarationStart)
-				found = unwrapTypeAssertion(declarator.init as AnyNode | undefined) ?? null;
-	});
-	return found;
+): Expression | FunctionNode | null {
+	const declarator = semantic.parentOf(name);
+	const list = declarator && semantic.parentOf(declarator);
+	if (constOnly && list?.type === 'VariableDeclaration' && list.kind !== 'const') return null;
+	return unwrapTypeAssertion(declaredValue(name, semantic));
 }
 
 // A factory whose only work is returning a function: rebuilding it per event cannot lose state it kept.
-function returnedFunction(factory: AnyNode): AnyNode | null {
-	if (factory.async === true || factory.generator === true) return null;
-	const body = factory.body as AnyNode | undefined;
-	if (!body) return null;
-	if (body.type !== 'BlockStatement') {
-		const value = unwrapTypeAssertion(body);
-		return value && isFunctionNode(value) ? value : null;
+function returnedFunction(factory: FunctionNode): FunctionNode | null {
+	if (factory.async || factory.generator) return null;
+	let returned: Node | null = factory.body;
+	if (returned?.type === 'BlockStatement') {
+		const [only, ...others] = returned.body;
+		if (only?.type !== 'ReturnStatement' || others.length > 0) return null;
+		returned = only.argument;
 	}
-	const statements = (body.body as AnyNode[] | undefined) ?? [];
-	const last = statements.at(-1);
-	if (statements.length !== 1 || last?.type !== 'ReturnStatement') return null;
-	const value = unwrapTypeAssertion(last.argument as AnyNode | undefined);
-	return value && isFunctionNode(value) ? value : null;
+	const value = unwrapTypeAssertion(returned);
+	return isFunctionNode(value) ? value : null;
 }

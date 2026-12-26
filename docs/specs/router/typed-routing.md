@@ -42,7 +42,7 @@ Catch-all routes accept a string, number, or readonly segment array:
 </Link>
 ```
 
-Native anchor typing for TSRX host elements is deferred until the Markless TSRX
+Native anchor typing for TSUI host elements is deferred until the Markless TSUI
 host-element type surface is stable. The first migration slice still generates
 the route model and Link props so the later host contract can consume the same
 artifact instead of inventing a second route type system.

@@ -1,13 +1,13 @@
 import { cleanup, render, renderSSR } from '@markless/vitest-browser';
 import { page, userEvent } from 'vite-plus/test/browser';
 import { afterEach, expect, test } from 'vitest';
-import Basic from './scenarios/basic.tsrx';
-import CustomRange from './scenarios/custom-range.tsrx';
-import Disabled from './scenarios/disabled.tsrx';
-import Range from './scenarios/range.tsrx';
-import Rtl from './scenarios/rtl.tsrx';
-import Vertical from './scenarios/vertical.tsrx';
-import WithOnChange from './scenarios/with-onchange.tsrx';
+import Basic from './scenarios/basic.tsui';
+import CustomRange from './scenarios/custom-range.tsui';
+import Disabled from './scenarios/disabled.tsui';
+import Range from './scenarios/range.tsui';
+import Rtl from './scenarios/rtl.tsui';
+import Vertical from './scenarios/vertical.tsui';
+import WithOnChange from './scenarios/with-onchange.tsui';
 
 const Root = page.getByTestId('root');
 const Label = page.getByTestId('label');

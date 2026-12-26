@@ -3,11 +3,11 @@ import { buildSemanticGraph } from '../src/passes/semantic-graph/index.ts';
 
 test('semantic markup distinguishes modules that differ only in static markup', async () => {
 	const first = await buildSemanticGraph({
-		filename: 'src/First.tsrx',
+		filename: 'src/First.tsui',
 		source: `export function App() @{ <main class="first"><h1>Hello</h1></main> }`,
 	});
 	const second = await buildSemanticGraph({
-		filename: 'src/Second.tsrx',
+		filename: 'src/Second.tsui',
 		source: `export function App() @{ <main class="second"><h1>Goodbye</h1></main> }`,
 	});
 
@@ -25,10 +25,10 @@ test('semantic markup distinguishes modules that differ only in static markup', 
 
 test('semantic markup records native statics and direct coordinates for every dynamic shape', async () => {
 	const graph = await buildSemanticGraph({
-		filename: 'src/App.tsrx',
+		filename: 'src/App.tsui',
 		source: `
 import { computed, state } from '@markless/core';
-import { Badge } from './Badge.tsrx';
+import { Badge } from './Badge.tsui';
 
 export function App() @{
 	const title = state('Hello');
@@ -116,7 +116,7 @@ export function App() @{
 
 test('semantic markup records one bounded dynamic-host slot with its tag and child chunk', async () => {
 	const graph = await buildSemanticGraph({
-		filename: 'src/DynamicCard.tsrx',
+		filename: 'src/DynamicCard.tsui',
 		source: `
 import { state } from '@markless/core';
 

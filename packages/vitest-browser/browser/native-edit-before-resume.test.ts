@@ -1,6 +1,6 @@
 import { cleanup, renderSSR } from '../src/index.ts';
 import { afterEach, expect, test } from 'vitest';
-import App from './fixtures/native-edit-before-resume.tsrx';
+import App from './fixtures/native-edit-before-resume.tsui';
 
 // A browser default action (Backspace deleting a contenteditable="false" chip) can remove elements
 // after the first event starts resume but before the runtime resolves its DOM-order locators.

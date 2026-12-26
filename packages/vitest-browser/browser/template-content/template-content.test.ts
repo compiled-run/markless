@@ -1,8 +1,8 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, renderSSRPhased } from '../../src/index.ts';
-import ForeignObjectPage from './foreign-object-page.tsrx';
-import NoscriptPage from './noscript-page.tsrx';
-import TemplatePage from './template-page.tsrx';
+import ForeignObjectPage from './foreign-object-page.tsui';
+import NoscriptPage from './noscript-page.tsui';
+import TemplatePage from './template-page.tsui';
 
 afterEach(cleanup);
 

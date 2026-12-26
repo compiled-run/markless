@@ -27,7 +27,7 @@ export default function Shelf() @{
 `;
 
 async function boundaries(source: string) {
-	const compiled = await compileTsrxModule({ filename: 'src/Shelf.tsrx', source, symbols: [] });
+	const compiled = await compileTsrxModule({ filename: 'src/Shelf.tsui', source, symbols: [] });
 	return compiled.protocolView.asyncBoundaries;
 }
 
@@ -93,7 +93,7 @@ export default function Shelf() @{
 `;
 
 test("an @if in a row's @try arm is redrawn with the arm: its test's reads join the arm's, row item aside, and it ships no flip of its own", async () => {
-	const compiled = await compileTsrxModule({ filename: 'src/Shelf.tsrx', source: BRANCHES, symbols: [] });
+	const compiled = await compileTsrxModule({ filename: 'src/Shelf.tsui', source: BRANCHES, symbols: [] });
 	const [boundary] = compiled.protocolView.asyncBoundaries;
 	expect(boundary?.rerenderReads).toEqual([
 		{ graphNodeId: 'state:open', path: [] },

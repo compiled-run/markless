@@ -1,17 +1,17 @@
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import { CallbackProp } from './callback-prop.tsrx';
-import { ChildOwn } from './child-own.tsrx';
-import { NoAsyncRead } from './no-async-read.tsrx';
-import { Nested } from './nested.tsrx';
-import { UnknownHandlers } from './unknown-handlers.tsrx';
-import { ReturnedPromise } from './returned-promise.tsrx';
+import { CallbackProp } from './callback-prop.tsui';
+import { ChildOwn } from './child-own.tsui';
+import { NoAsyncRead } from './no-async-read.tsui';
+import { Nested } from './nested.tsui';
+import { UnknownHandlers } from './unknown-handlers.tsui';
+import { ReturnedPromise } from './returned-promise.tsui';
 import { failing, fetches } from './ledger.ts';
-import { ResetChild } from './reset-child.tsrx';
-import { RowChildren } from './row-children.tsrx';
-import { RowWrapped } from './row-wrapped.tsrx';
-import { RowComponents } from './row-components.tsrx';
-import { SharedValue } from './shared-value.tsrx';
+import { ResetChild } from './reset-child.tsui';
+import { RowChildren } from './row-children.tsui';
+import { RowWrapped } from './row-wrapped.tsui';
+import { RowComponents } from './row-components.tsui';
+import { SharedValue } from './shared-value.tsui';
 
 afterEach(() => cleanup());
 beforeEach(() => {
@@ -203,6 +203,8 @@ for (const mode of ['CSR', 'SSR'] as const)
 			try {
 				const { container } = await (mode === 'CSR' ? render(Nested) : renderSSR(Nested));
 				await poll(() => text(container, '[data-days]')).toBe('9');
+				// The inner @try's code can arrive after the outer one shows.
+				await poll(() => container.querySelector(selector)).not.toBeNull();
 
 				click(container, selector);
 				await poll(() => text(container, '[data-inner-failed]')).toBe('could not save 9');
@@ -235,6 +237,7 @@ for (const mode of ['CSR', 'SSR'] as const)
 					? render(UnknownHandlers)
 					: renderSSR(UnknownHandlers));
 				await poll(() => text(container, '[data-days]')).toBe('9');
+				await poll(() => container.querySelector(selector)).not.toBeNull();
 
 				click(container, selector);
 				await poll(() => text(container, failed)).toBe('could not save 9');

@@ -1,7 +1,7 @@
 import { render } from '@markless/vitest-browser';
 import { page, userEvent } from 'vite-plus/test/browser';
 import { expect, test } from 'vitest';
-import UnavailablePress from './scenarios/unavailable-press.tsrx';
+import UnavailablePress from './scenarios/unavailable-press.tsui';
 
 const Root = page.getByTestId('root');
 const Background = page.getByTestId('background');

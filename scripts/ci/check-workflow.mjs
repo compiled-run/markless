@@ -553,7 +553,7 @@ if (isCiSuite && !jobNames.includes(PLAYWRIGHT_JOB)) {
 			fail(`Job \`${name}\` routes by MERGE_QUEUE_RUNNER_JOBS under the name \`${listedAs}\`; use its own job name.`);
 		// A self-hosted job user has no sudo and its system packages are installed once by the runner's owner.
 		for (const step of queue ? stepsOf(name) : []) {
-			if (/\bsudo\b|playwright install-deps/.test(String(step.run ?? '')) && !String(step.if ?? '').includes("runner.environment == 'github-hosted'"))
+			if (/\bsudo\b|playwright install-deps|playwright-packages\.sh/.test(String(step.run ?? '')) && !String(step.if ?? '').includes("runner.environment == 'github-hosted'"))
 				fail(`Step \`${step.name ?? 'unnamed'}\` in \`${name}\` needs root, but \`${name}\` can run on a self-hosted runner; gate it on \`runner.environment == 'github-hosted'\`.`);
 		}
 	}

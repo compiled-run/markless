@@ -1,19 +1,19 @@
 import { render, renderSSR } from '@markless/vitest-browser';
 import { page, userEvent } from 'vite-plus/test/browser';
 import { expect, test, vi } from 'vitest';
-import Basic from './scenarios/basic.tsrx';
-import ClickOnly from './scenarios/click-only.tsrx';
-import ConditionalItem from './scenarios/conditional-item.tsrx';
-import CurrentPage from './scenarios/current-page.tsrx';
-import Grace from './scenarios/grace.tsrx';
-import SafeZoneInstant from './scenarios/safe-zone-instant.tsrx';
-import SafeZone from './scenarios/safe-zone.tsrx';
-import HoverTiming from './scenarios/hover-timing.tsrx';
-import ItemsFromData from './scenarios/items-from-data.tsrx';
-import SiteHeader from './scenarios/site-header.tsrx';
-import TwoNavbars from './scenarios/two-navbars.tsrx';
-import WithOnChangeLeaving from './scenarios/with-onchange-leaving.tsrx';
-import WithOnChange from './scenarios/with-onchange.tsrx';
+import Basic from './scenarios/basic.tsui';
+import ClickOnly from './scenarios/click-only.tsui';
+import ConditionalItem from './scenarios/conditional-item.tsui';
+import CurrentPage from './scenarios/current-page.tsui';
+import Grace from './scenarios/grace.tsui';
+import SafeZoneInstant from './scenarios/safe-zone-instant.tsui';
+import SafeZone from './scenarios/safe-zone.tsui';
+import HoverTiming from './scenarios/hover-timing.tsui';
+import ItemsFromData from './scenarios/items-from-data.tsui';
+import SiteHeader from './scenarios/site-header.tsui';
+import TwoNavbars from './scenarios/two-navbars.tsui';
+import WithOnChangeLeaving from './scenarios/with-onchange-leaving.tsui';
+import WithOnChange from './scenarios/with-onchange.tsui';
 
 // Colocated browser suite for the navbar family. Each test renders a realistic
 // consumer scenario, and the locators name the part anatomy prefixed by the

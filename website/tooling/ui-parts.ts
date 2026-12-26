@@ -2,6 +2,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
+import { isMarklessSourceFile } from '@markless/compiler/source-files';
 import { familyOf } from '../components/docs/api-derive/manifest.ts';
 import type { PartFacts } from '../components/docs/ui-parts/types.ts';
 import { metaIfAny } from '../components/docs/ui-meta/index.ts';
@@ -59,7 +60,7 @@ export function roleOf(part: string, roles: readonly string[]): string {
 
 type Declared = { readonly node: AstNode; readonly dir: string };
 
-/** Every function declared in the package's shipping .tsrx files, by name. */
+/** Every function declared in the package's shipping .tsui files, by name. */
 async function declarations(root: string): Promise<Map<string, Declared[]>> {
 	const parse = await houseParser();
 	const found = new Map<string, Declared[]>();
@@ -67,7 +68,7 @@ async function declarations(root: string): Promise<Map<string, Declared[]>> {
 	for (const entry of readdirSync(src, { withFileTypes: true })) {
 		if (!entry.isDirectory() || entry.name === 'scenarios') continue;
 		for (const file of readdirSync(join(src, entry.name))) {
-			if (!file.endsWith('.tsrx') || NON_SOURCE.test(file)) continue;
+			if (!isMarklessSourceFile(file) || NON_SOURCE.test(file)) continue;
 			const program = parse(readFileSync(join(src, entry.name, file), 'utf8'), file);
 			walk(program, (node) => {
 				if (node.type !== 'FunctionDeclaration' && node.type !== 'ComponentDeclaration') return;

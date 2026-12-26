@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import Page from './pd-page.tsrx';
+import Page from './pd-page.tsui';
 
 // A derive two modules down reads a prop its composer only passed through, so the page answers that slot.
 afterEach(cleanup);
