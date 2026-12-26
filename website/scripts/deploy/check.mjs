@@ -1,4 +1,4 @@
-// The standing pre-deploy check: every sidebar page in Chromium (muted) and WebKit (site sound off), the page chrome, three themes, and fixed demo presses.
+// The standing pre-deploy check: every sidebar page in Chromium (muted) and WebKit (site sound off), the page chrome, three themes, every page in each site theme unlike the system's, and fixed demo presses.
 // Usage: node website/scripts/deploy/check.mjs --origin <url> [--out <dir>]
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -20,6 +20,11 @@ const ALLOWED = [
 	{ path: '/ui/table', text: 'Picked:' },
 ];
 const SHOTS = ['/', '/concepts/state'];
+const UNLIKE = [
+	{ site: 'dark', system: 'light' },
+	{ site: 'light', system: 'dark' },
+];
+const UNLIKE_TABS = 6;
 const PRESSES = [
 	{
 		page: '/router/pages',
@@ -299,50 +304,100 @@ async function pool(items, size, work) {
 	);
 }
 
+/** Every page once per site theme unlike the system's, where the page asks for its fixed-palette drawings; any missing file fails. */
+async function visitUnlike(browser, origin, paths, problems) {
+	await Promise.all(
+		UNLIKE.map(async ({ site, system }) => {
+			const context = await browser.newContext({
+				viewport: { width: 1280, height: 860 },
+				colorScheme: system,
+			});
+			await context.addInitScript((theme) => localStorage.setItem('theme', theme), site);
+			const themes = `site ${site}, system ${system}`;
+			await pool(paths, UNLIKE_TABS, async (path) => {
+				const page = await context.newPage();
+				const add = (kind, detail) =>
+					problems.push({ path, kind: `${kind} (${themes})`, detail });
+				page.on('response', (response) => {
+					if (response.status() >= 400) add(`HTTP ${response.status()}`, response.url());
+				});
+				const drawing = new Set();
+				page.on('request', (request) => {
+					if (request.resourceType() === 'image') drawing.add(request);
+				});
+				page.on('requestfinished', (request) => drawing.delete(request));
+				page.on('requestfailed', (request) => drawing.delete(request));
+				try {
+					await page.goto(origin + path, { waitUntil: 'load', timeout: 45_000 });
+					// Lazy drawings load as they come near the screen.
+					await page.evaluate(async () => {
+						for (let y = 0; y < document.body.scrollHeight; y += innerHeight) {
+							scrollTo(0, y);
+							await new Promise((done) => setTimeout(done, 50));
+						}
+					});
+					const deadline = Date.now() + 30_000;
+					do await page.waitForTimeout(300);
+					while (drawing.size > 0 && Date.now() < deadline);
+					for (const request of drawing) add('image never loaded', request.url());
+					const ink = await page.evaluate(() => document.documentElement.dataset.ink);
+					if (ink !== site) add('theme', `<html data-ink> is ${ink}, not ${site}`);
+				} catch (error) {
+					add('load', String(error.message).split('\n')[0]);
+				} finally {
+					await page.close();
+				}
+			});
+			await context.close();
+		}),
+	);
+}
+
 async function shoot(browser, name, origin, out, problems) {
 	const files = [];
 	const viewport = { width: 1280, height: 860 };
-	for (const path of SHOTS) {
+	const wanted = SHOTS.flatMap((path) =>
+		['light', 'dark', 'site-dark-system-light'].map((mode) => ({ path, mode })),
+	);
+	await pool(wanted, 3, async ({ path, mode }) => {
 		const slug = path === '/' ? 'home' : path.slice(1).replaceAll('/', '-');
-		for (const mode of ['light', 'dark', 'site-dark-system-light']) {
-			const context = await browser.newContext({
-				viewport,
-				colorScheme: mode === 'dark' ? 'dark' : 'light',
-			});
-			if (name === 'webkit')
-				await context.addInitScript(() => localStorage.setItem('sound', 'off'));
-			if (name === 'webkit' && mode === 'site-dark-system-light')
-				await context.addInitScript(() => localStorage.setItem('theme', 'dark'));
-			const page = await context.newPage();
-			try {
-				await page.goto(origin + path, { waitUntil: 'load', timeout: 45_000 });
-				if (name !== 'webkit' && mode === 'site-dark-system-light')
-					await page.locator('[data-theme-toggle="dark"]:visible').click();
-				await page.waitForTimeout(900);
-				if (
-					mode === 'site-dark-system-light' &&
-					(await page.evaluate(() => document.documentElement.dataset.ink)) !== 'dark'
-				)
-					problems.push({
-						path,
-						kind: 'theme',
-						detail: `${name}: site dark under a light system did not set <html data-ink="dark">`,
-					});
-				const file = `${name}-${slug}-${mode}.png`;
-				await page.screenshot({ path: join(out, file) });
-				files.push(file);
-			} catch (error) {
+		const context = await browser.newContext({
+			viewport,
+			colorScheme: mode === 'dark' ? 'dark' : 'light',
+		});
+		if (name === 'webkit')
+			await context.addInitScript(() => localStorage.setItem('sound', 'off'));
+		if (name === 'webkit' && mode === 'site-dark-system-light')
+			await context.addInitScript(() => localStorage.setItem('theme', 'dark'));
+		const page = await context.newPage();
+		try {
+			await page.goto(origin + path, { waitUntil: 'load', timeout: 45_000 });
+			if (name !== 'webkit' && mode === 'site-dark-system-light')
+				await page.locator('[data-theme-toggle="dark"]:visible').click();
+			await page.waitForTimeout(900);
+			if (
+				mode === 'site-dark-system-light' &&
+				(await page.evaluate(() => document.documentElement.dataset.ink)) !== 'dark'
+			)
 				problems.push({
 					path,
-					kind: 'screenshot',
-					detail: `${name} ${mode}: ${String(error.message).split('\n')[0]}`,
+					kind: 'theme',
+					detail: `${name}: site dark under a light system did not set <html data-ink="dark">`,
 				});
-			} finally {
-				await context.close();
-			}
+			const file = `${name}-${slug}-${mode}.png`;
+			await page.screenshot({ path: join(out, file) });
+			files.push(file);
+		} catch (error) {
+			problems.push({
+				path,
+				kind: 'screenshot',
+				detail: `${name} ${mode}: ${String(error.message).split('\n')[0]}`,
+			});
+		} finally {
+			await context.close();
 		}
-	}
-	return files;
+	});
+	return files.toSorted();
 }
 
 async function press(browser, origin, problems) {
@@ -401,10 +456,16 @@ export async function runCheck({ origin, out, site }) {
 				// WebKit has no mute switch, so the site's own sound setting is off there and nothing is pressed.
 				if (name === 'webkit')
 					await context.addInitScript(() => localStorage.setItem('sound', 'off'));
-				await pool(paths, 6, (path) => visit(context, origin, path, problems));
+				await Promise.all([
+					pool(paths, 6, (path) => visit(context, origin, path, problems)),
+					// The files a theme asks for are the same in both browsers, so one of them is enough.
+					name === 'chromium' && visitUnlike(browser, origin, paths, problems),
+				]);
 				await context.close();
-				const shots = await shoot(browser, name, origin, out, problems);
-				const presses = name === 'chromium' ? await press(browser, origin, problems) : [];
+				const [shots, presses] = await Promise.all([
+					shoot(browser, name, origin, out, problems),
+					name === 'chromium' ? press(browser, origin, problems) : [],
+				]);
 				return { name, problems, shots, presses };
 			} finally {
 				running.delete(close);
@@ -430,7 +491,7 @@ export async function runCheck({ origin, out, site }) {
 	const lines = [
 		`# markless.dev check: ${failures.length ? 'FAIL' : 'PASS'}`,
 		'',
-		`${origin}, ${new Date().toISOString()}, ${paths.length} pages x Chromium and WebKit, ${seconds.toFixed(0)} s.`,
+		`${origin}, ${new Date().toISOString()}, ${paths.length} pages x Chromium and WebKit, and x ${UNLIKE.length} site themes unlike the system's, ${seconds.toFixed(0)} s.`,
 		'',
 		`## Failures (${grouped.size} distinct, ${failures.length} in all)`,
 		'',

@@ -12,7 +12,7 @@
 		"docs:preview": "pnpm --filter website preview",
 		"docs:errors": "node website/tooling/errors.ts",
 		"docs:errors:check": "node website/tooling/errors.ts --check",
-		"typecheck": "tsc -p tsconfig.check.json --runExternalCode --noEmit && pnpm --dir website run route-types && tsc -p website/tsconfig.check.json --runExternalCode --noEmit",
+		"typecheck": "tsc -p tsconfig.no-node.json --runExternalCode --noEmit && tsc -p tsconfig.check.json --runExternalCode --noEmit && pnpm --dir website run route-types && tsc -p website/tsconfig.check.json --runExternalCode --noEmit",
 		"fmt": "vp fmt",
 		"lint": "vp lint",
 		"test": "vp test && pnpm bench:jsfb:guard && pnpm --dir packages/bundler test:boxes && pnpm --dir packages/router test:boxes && pnpm --dir demos/music-player test:boxes && pnpm --dir demos/music-player-ssr test:boxes && pnpm perf:guard",

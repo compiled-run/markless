@@ -102,6 +102,8 @@ export function inlineRenderLocals(
 		readonly inlineFunctions?: boolean;
 		// Only locals declared where this answers true are spliced; any other is left as written.
 		readonly inlineOnly?: (declarationStart: number) => boolean;
+		// A local that only renames a graph read is spliced too, for code its name is not in scope of.
+		readonly inlineAliases?: boolean;
 		// A `@catch (error)` binding is left free, for the caller to read from the boundary's error cell.
 		readonly catchErrors?: boolean;
 	} = {},
@@ -118,6 +120,7 @@ export function inlineRenderLocals(
 		leaveRowItems: options.leaveRowItems === true,
 		inlineFunctions: options.inlineFunctions === true,
 		inlineOnly: options.inlineOnly,
+		inlineAliases: options.inlineAliases === true,
 		catchErrors: options.catchErrors === true,
 	});
 	return 'source' in result
@@ -142,6 +145,7 @@ function inlineWithin(
 		readonly leaveRowItems: boolean;
 		readonly inlineFunctions: boolean;
 		readonly inlineOnly: ((declarationStart: number) => boolean) | undefined;
+		readonly inlineAliases: boolean;
 		readonly catchErrors: boolean;
 	},
 ):
@@ -196,7 +200,7 @@ function inlineWithin(
 					else refusal = { kind: 'row-item', name };
 				} else if (
 					scope.kind === 'module' ||
-					readsGraph(name, state) ||
+					(!options.inlineAliases && readsGraph(name, state)) ||
 					(options.inlineOnly && !options.inlineOnly(declaredAt))
 				) {
 					freeNames.add(name);
@@ -345,15 +349,48 @@ export function catchResetUses(
 
 // A row, an arm and a nested `@{ ... }` have no body of their own in the render, so a slot
 // reading a `const` declared in one carries that const's definition instead.
-export function inlineNestedTemplateLocals(node: Node, state: WalkState): string | null {
+export function inlineNestedTemplateLocals(
+	node: Node,
+	state: WalkState,
+	inlineAliases = false,
+): string | null {
 	const scopes = nestedTemplateScopes(state);
 	if (scopes.length === 0) return null;
 	const inlined = inlineRenderLocals(node, state, {
 		leaveCaptureOwned: true,
 		leaveRowItems: true,
+		inlineAliases,
 		inlineOnly: (start) => scopes.some((scope) => start >= scope.start && start < scope.end),
 	});
 	return inlined.kind === 'inlined' && inlined.definitions.length > 0 ? inlined.source : null;
+}
+
+/** The computed a branch follows when its tests name a const of an arm; a row decides its own branches as it renders. */
+export function nestedLocalTest(
+	reads: ReadonlyArray<Node>,
+	indexOf: (sourceOf: (test: Node, state: WalkState) => string | null) => string,
+	state: WalkState,
+): { readonly testComputedGraphNodeId?: string } {
+	if (state.currentKeyedRepeatScopeIds.length > 0 || state.currentSharedDefinitionId) return {};
+	const inlined = new Map(reads.map((read) => [read, inlineRenderLocals(read, state)]));
+	const definitions: Node[] = [];
+	for (const read of inlined.values()) {
+		if (read.kind !== 'inlined') return {};
+		definitions.push(...read.definitions);
+	}
+	const sources = joinReadSources(
+		[...reads, ...definitions].map((node) =>
+			collectGraphDependencies(node, state).filter((read) => readsGraphRoot(read.source, state)),
+		),
+	)!;
+	const indexSource = indexOf((test) => {
+		const read = inlined.get(test);
+		return read?.kind === 'inlined' ? read.source : null;
+	});
+	const minted = mintTemplateExpressionComputed(indexSource, sources, state);
+	if (!minted) return {};
+	for (const definition of new Set(definitions)) collectDefinitionReads(definition, state);
+	return { testComputedGraphNodeId: minted.graphNodeId };
 }
 
 type Span = { readonly start: number; readonly end: number };

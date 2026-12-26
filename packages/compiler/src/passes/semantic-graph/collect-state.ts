@@ -289,6 +289,10 @@ export function collectVariableDeclaration(node: VariableDeclaration, state: Wal
 				);
 			}
 			const classInstances = stateClassInstances(initial, state);
+			const factoryLocals =
+				initial && !evaluatedInitial.ok && state.currentSharedDefinitionId
+					? enclosingFunctionLocals(initial, state)
+					: [];
 			const binding: SemanticGraphBinding & {
 				readonly initialValueKnown?: boolean;
 				readonly initializerSource?: string;
@@ -315,6 +319,7 @@ export function collectVariableDeclaration(node: VariableDeclaration, state: Wal
 							}
 						: {}),
 				...(classInstances.length > 0 ? { classInstances } : {}),
+				...(factoryLocals.length > 0 ? { factoryLocals } : {}),
 			};
 			state.graph.graphBindings.push(binding);
 			rememberStateClassBinding(id, binding, state);
