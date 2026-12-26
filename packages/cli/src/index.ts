@@ -141,6 +141,8 @@ export interface ProgramCommandOptions {
 
 export interface ProgramCommandResult {
 	readonly status: number | null;
+	/** Why the command never started. */
+	error?: Error;
 }
 
 export interface ProgramPromptTextOptions {
@@ -1130,7 +1132,8 @@ function runCommand(
 	const result = runtime.spawn(command, [...args], { cwd, stdio: 'inherit' });
 
 	if (result.status !== 0) {
-		throw new Error(`Command failed: ${command} ${args.join(' ')}`);
+		const why = result.error ? ` (${result.error.message})` : '';
+		throw new Error(`Command failed: ${command} ${args.join(' ')}${why}`);
 	}
 }
 
