@@ -298,6 +298,7 @@ function collectIfChainSite(node: JSXIfExpression, state: WalkState): void {
 			),
 		),
 		armTests: chain.arms.map((_, index) => index),
+		...(state.currentArmGuards.length ? { insideArm: true as const } : {}),
 		...(NATIVE_FACTS && state.nativeFacts
 			? {
 					armTestExpressions: nativeCollectors(state.nativeFacts).ifArmTests(

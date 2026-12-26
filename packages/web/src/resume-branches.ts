@@ -250,8 +250,7 @@ function createBranchRegistration(
 						const arm = branch.testReads.length
 							? readBranchArm(input.graph, branch)
 							: currentArm;
-						// No arm: the test's own range is leaving with the arm around it.
-						if (arm < 0 || (kind === 'test' ? arm === currentArm : arm !== currentArm)) return;
+						if (kind === 'test' ? arm === currentArm : arm !== currentArm) return;
 						return replaceArmRange(arm);
 					},
 				}),
