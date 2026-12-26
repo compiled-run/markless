@@ -28,6 +28,7 @@ import {
 import {
 	renderToStream,
 	STREAM_ARM_EXECUTOR_GLOBAL,
+	STREAM_ARM_SWAP_PROPERTY,
 	STREAMED_ARM_SELECTOR,
 } from '@markless/web/render-to-stream';
 import {
@@ -1639,6 +1640,7 @@ function fragmentConfig(
 		builtAttribute: LINK_BRIDGE_BUILT_ATTRIBUTE,
 		sharedInstances: [PROTOCOL_SHARED_INSTANCES_PROPERTY, RESUME_MODULE_ATTRIBUTE],
 		streamExecutorGlobal: STREAM_ARM_EXECUTOR_GLOBAL,
+		streamSwapProperty: STREAM_ARM_SWAP_PROPERTY,
 		streamedArmSelector: STREAMED_ARM_SELECTOR,
 		streamOpenProperty: PROTOCOL_STREAM_OPEN_PROPERTY,
 		pendingDeadlineMs: MARKLESS_NAV_SETTLE_DEADLINE_MS,

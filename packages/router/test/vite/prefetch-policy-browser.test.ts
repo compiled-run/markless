@@ -94,6 +94,7 @@ function config(setup: Setup): FragmentNavigationConfig {
 		editedProperty: '__edited',
 		sharedInstances: ['x', 'x'],
 		streamExecutorGlobal: 'x',
+		streamSwapProperty: 'y',
 		streamedArmSelector: 'x',
 		streamOpenProperty: 'x',
 		pendingDeadlineMs: 5000,

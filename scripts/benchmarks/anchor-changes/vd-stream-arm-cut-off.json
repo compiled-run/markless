@@ -1,0 +1,28 @@
+{
+	"changes": [
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /",
+				"jsGzipBytes"
+			],
+			"delta": 72,
+			"reason": "a swap leaves a no-op stream-arm executor and inserts only pieces closed by their end marker, so a cut-off stream or a late arm call from the left page never throws (+72 B gzip at load)",
+			"date": "2026-12-18"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /records",
+				"jsGzipBytes"
+			],
+			"delta": 72,
+			"reason": "a swap leaves a no-op stream-arm executor and inserts only pieces closed by their end marker, so a cut-off stream or a late arm call from the left page never throws (+72 B gzip at load)",
+			"date": "2026-12-18"
+		}
+	]
+}

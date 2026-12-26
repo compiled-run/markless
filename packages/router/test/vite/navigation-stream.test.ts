@@ -3,7 +3,11 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'pathe';
 import { chromium, webkit, type Browser, type BrowserType, type Page } from '@playwright/test';
 import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest';
-import { fragmentPageUrl } from '../../src/vite/fragment-navigation.ts';
+import {
+	FRAGMENT_APPEND_END,
+	FRAGMENT_REGION_END,
+	fragmentPageUrl,
+} from '../../src/vite/fragment-navigation.ts';
 import { MARKLESS_ROUTER_RENDERED_EVENT } from '../../src/route-state.ts';
 import { startBuiltServer, type BuiltServer } from '../../../../scripts/test-utils/built-server.ts';
 import { launchBrowser } from '../../../../scripts/test-utils/browser.ts';
@@ -453,6 +457,41 @@ for (const [name, browserType] of [
 				expect(errors).toEqual([]);
 				await page.close();
 			});
+
+		test('leaving the landing page between two of its streamed answers lands the next page with no error, and the later answer never shows there', async () => {
+			const { page, errors } = await open(browser, '/two-waves', false);
+			await page.locator('[data-first]').waitFor();
+			await page.locator('[data-leave]').click();
+			await landedOn(page, 'quick');
+			await page.locator('[data-answer]').waitFor();
+			await page.waitForTimeout(1800);
+			expect(errors).toEqual([]);
+			expect(await page.locator('main').textContent()).not.toContain('late answer');
+			await page.close();
+		});
+
+		test('a page response cut off inside a streamed piece inserts none of that piece, and the @try loads in the browser', async () => {
+			const page = await browser.newPage({ viewport: { width: 800, height: 600 } });
+			const errors: string[] = [];
+			page.on('pageerror', (error) => errors.push(String(error)));
+			await page.route(
+				(url) => fragmentPageUrl(url)?.pathname === '/late',
+				async (route) => {
+					const response = await route.fetch();
+					const body = await response.text();
+					const last = body.lastIndexOf(FRAGMENT_APPEND_END);
+					const from = Math.max(body.lastIndexOf(FRAGMENT_APPEND_END, last - 1), body.indexOf(FRAGMENT_REGION_END));
+					expect(last).toBeGreaterThan(from);
+					await route.fulfill({ response, body: body.slice(0, from + Math.floor((last - from) * 0.8)) });
+				},
+			);
+			await page.goto(server!.origin + '/');
+			await page.locator('[data-to-late]').click();
+			await landedOn(page, 'late');
+			await expect.poll(() => page.locator('[data-answer]').textContent(), { timeout: 5000 }).toBe('late answer');
+			expect(errors).toEqual([]);
+			await page.close();
+		});
 
 		for (const arrival of ['landing', 'in-place arrival'] as const)
 			test(`after a click woke the page before its data streamed in (${arrival}), the streamed link still runs its handler`, async () => {

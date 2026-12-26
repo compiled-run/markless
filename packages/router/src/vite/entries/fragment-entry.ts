@@ -41,6 +41,7 @@ export interface FragmentNavigationConfig {
 	// and the resumer script attribute naming the module that binds the next page to them.
 	readonly sharedInstances: readonly [property: string, resumeModuleAttribute: string];
 	readonly streamExecutorGlobal: string;
+	readonly streamSwapProperty: string;
 	readonly streamedArmSelector: string;
 	readonly streamOpenProperty: string;
 	// The leaving page stays up this long after the click while the next one still streams its @pending arms.
@@ -1340,22 +1341,34 @@ async function streamAppends(
 	const decoder = new TextDecoder();
 	let text = fetched.tail;
 	let all = fetched.tail;
+	const swap = (d as unknown as Record<string, { inserting: boolean }>)[state.config.streamSwapProperty]!;
 	const insert = (piece: string) => {
 		const parent = end.parentNode;
 		if (signal.aborted || !piece.trim() || !parent) return;
 		const range = d.createRange();
 		range.selectNodeContents(parent);
-		parent.insertBefore(range.createContextualFragment(piece), end);
+		swap.inserting = true;
+		try {
+			parent.insertBefore(range.createContextualFragment(piece), end);
+		} finally {
+			swap.inserting = false;
+		}
 	};
-	const flush = (final: boolean) => {
+	// Only a piece its end marker closed is inserted: text after the last marker is a piece the response cut off.
+	const flush = () => {
 		const pieces = text.split(marker);
-		text = final ? '' : pieces.pop()!;
+		text = pieces.pop()!;
 		for (const piece of pieces) insert(piece);
 	};
 	if (fetched.rest) {
-		flush(false);
+		flush();
 		for (;;) {
-			const chunk = await fetched.rest.read();
+			let chunk: ReadableStreamReadResult<Uint8Array>;
+			try {
+				chunk = await fetched.rest.read();
+			} catch {
+				break;
+			}
 			if (signal.aborted) {
 				void fetched.rest.cancel().catch(() => {});
 				break;
@@ -1364,17 +1377,18 @@ async function streamAppends(
 			const decoded = decoder.decode(chunk.value, { stream: true });
 			text += decoded;
 			all += decoded;
-			flush(false);
+			flush();
 		}
 	}
-	flush(true);
+	flush();
+	const cut = text.trim() !== '';
 	// Arms that all arrived before the swap commit in its task, so @pending never paints.
 	if (arrived && !signal.aborted)
 		(d.defaultView as unknown as Record<string, { flush?: () => void } | undefined>)[
 			state.config.streamExecutorGlobal
 		]?.flush?.();
 	if ((end as Comment).data !== state.config.pageEndComment) end.parentNode?.removeChild(end);
-	return signal.aborted ? undefined : all;
+	return signal.aborted || cut ? undefined : all;
 }
 
 export async function navigate(
@@ -1609,7 +1623,11 @@ export async function navigate(
 		state.scrolled.clear();
 		retire(state, outgoing);
 		forgetRuntimeState(outgoing, sharedProperty);
-		(w as unknown as Record<string, unknown>)[state.config.streamExecutorGlobal] = undefined;
+		// The left document may still be parsing its own stream: its later arm calls land on this no-op.
+		const swapState = ((d as unknown as Record<string, { inserting: boolean; retired: () => void }>)[
+			state.config.streamSwapProperty
+		] ??= { inserting: false, retired: () => {} });
+		(w as unknown as Record<string, unknown>)[state.config.streamExecutorGlobal] = swapState.retired;
 		for (const element of d.querySelectorAll(state.config.streamedArmSelector))
 			element.remove();
 		state.shown = pageKey(new URL(w.location.href));

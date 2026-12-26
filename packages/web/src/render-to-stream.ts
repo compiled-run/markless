@@ -65,6 +65,10 @@ export const MARKLESS_STREAM_FIRST_FLUSH_DEADLINE_MS = 10;
 
 // A navigation that swaps the page out clears this global, retiring the old executor and its queue.
 export const STREAM_ARM_EXECUTOR_GLOBAL = '__mArm';
+// Set on the document by the first in-place swap: `retired` is the no-op a swap leaves as the executor, and `inserting` is
+// true while the router inserts a fetched page's piece. Until the document finishes parsing, an arm call outside such an
+// insert is the left page's own stream and is ignored.
+export const STREAM_ARM_SWAP_PROPERTY = '__mArmSwap';
 export const STREAMED_ARM_SELECTOR = `template[m\\:arm],script[type="${PROTOCOL_STREAMED_ARM_SCRIPT_TYPE}"],script[type="${PROTOCOL_STATE_PATCH_SCRIPT_TYPE}"]`;
 
 export type RenderToStreamOptions = RenderToStringOptions;
@@ -774,7 +778,7 @@ function armExecutorScript(resumeModuleUrl: string | undefined, nonce: string | 
 			}
 			${debugActivate}`
 		: '';
-	const source = `globalThis.__mArm ||= (() => {
+	const source = `if (!globalThis.__mArm || globalThis.__mArm === (document[${JSON.stringify(STREAM_ARM_SWAP_PROPERTY)}] || {}).retired) globalThis.__mArm = (() => {
 	const d = document;
 	const queue = [];
 	const done = new Set();
@@ -832,7 +836,12 @@ function armExecutorScript(resumeModuleUrl: string | undefined, nonce: string | 
 		if (!paint) return void requestAnimationFrame(flush);
 		setTimeout(flush, Math.max(paint.startTime + ${String(MARKLESS_PENDING_MIN_VISIBLE_MS)}, last + ${String(MARKLESS_REVEAL_TRAIN_CADENCE_MS)}) - performance.now());
 	};
-	const arm = (id, deps) => { queue.push([id, deps || []]); schedule(); };
+	const arm = (id, deps) => {
+		const swap = d[${JSON.stringify(STREAM_ARM_SWAP_PROPERTY)}];
+		if (swap && !swap.inserting && d.readyState === 'loading') return;
+		queue.push([id, deps || []]);
+		schedule();
+	};
 	arm.idle = (f) => (scheduled ? idle.push(f) : f());
 	arm.flush = flush;
 	return arm;
