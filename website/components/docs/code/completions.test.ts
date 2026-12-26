@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { Node } from '../../../../packages/compiler/node_modules/yuku/dist/index.js';
+import type { Node } from '@markless/yuku/yuku';
 import { analyzeModule as analyze, findAll } from '../../../../packages/compiler/src/js-ast.ts';
 import { describe, expect, it } from 'vitest';
 import { findCodeBlocks } from '../../../tooling/code-blocks.ts';

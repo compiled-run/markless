@@ -1,6 +1,6 @@
 // What may be typed at the caret of a block file, read from the yuku analyzer's tree, scopes and exports; runs in the compile worker.
 import { core, type JSXCodeBlock, type JSXForExpression, type JSXIfExpression, type JSXSwitchExpression, type JSXTryExpression } from '@markless/yuku';
-import { BindingFlags, Project, type Binding, type Node, type SourceFile as Module } from '../../../../packages/compiler/node_modules/yuku/dist/index.js';
+import { BindingFlags, Project, type Binding, type Node, type SourceFile as Module } from '@markless/yuku/yuku';
 import { analyzeModule as analyze, findAll } from '../../../../packages/compiler/src/js-ast.ts';
 import { findAll as findAllCss } from '../../../../packages/compiler/node_modules/yuku-css/dist/ast.js';
 import { parse as parseCss } from '../../../../packages/compiler/node_modules/yuku-css/dist/index.js';

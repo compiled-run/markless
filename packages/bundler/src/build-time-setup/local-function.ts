@@ -7,8 +7,8 @@ import {
 	type Node,
 	type Program,
 	type Span,
-} from 'yuku';
-import { is, isIdentifierName } from 'yuku/utils';
+} from '@markless/yuku/yuku';
+import { is, isIdentifierName } from '@markless/yuku/yuku/utils';
 import { isWriteTarget } from '../write-target.ts';
 
 type Statement = Program['body'][number];

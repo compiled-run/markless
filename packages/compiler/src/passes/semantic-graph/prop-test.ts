@@ -1,4 +1,4 @@
-import type { Node } from 'yuku';
+import type { Node } from '@markless/yuku/yuku';
 import { unwrapTypeAssertion } from '../../ast/nodes.ts';
 import { expressionSource } from '../../ast/source.ts';
 import { leadingName } from '../../artifact-helpers/names.ts';

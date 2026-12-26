@@ -599,7 +599,7 @@ export const guides: Readonly<Record<string, GuideSource>> = {
 	MARKLESS_TSRX_FILE_UNSUPPORTED: {
 		summary: 'A file still ends in .tsrx. Markless files end in .tsui.',
 		what: 'Markless reads `.tsui` files. The file in the message has the ending they had before, so the dev server, the build and the type check stop at it. The syntax inside the file is the same.',
-		how: 'Commit your work, then run `npx create-markless upgrade tsui` in the project. It renames each file and updates the imports and settings that name it.',
+		how: 'Commit your work, then run `npx create-markless upgrade tsui` in the project. It renames each file and updates the imports and settings that name it. When the message names an installed package, update that package instead.',
 	},
 	MARKLESS_ELEMENT_HANDLE_REQUIRED: {
 		summary: 'The el prop gets something other than an element() handle.',

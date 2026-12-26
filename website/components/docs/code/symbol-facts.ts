@@ -1,6 +1,6 @@
 // Go to definition and rename across a block's files, from the yuku analyzer's bindings, references and imports only.
 import { core } from '@markless/yuku';
-import { BindingFlags, Project, type Binding, type Node, type SourceFile as Module } from '../../../../packages/compiler/node_modules/yuku/dist/index.js';
+import { BindingFlags, Project, type Binding, type Node, type SourceFile as Module } from '@markless/yuku/yuku';
 import { analyzeModule as analyze } from '../../../../packages/compiler/src/js-ast.ts';
 import type { Place, RenameAnswer } from './protocol.ts';
 

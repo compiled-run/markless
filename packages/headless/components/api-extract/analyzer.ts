@@ -1,5 +1,5 @@
 import { core } from '@markless/yuku';
-import { Project, type Binding, type SourceFile } from 'yuku';
+import { Project, type Binding, type SourceFile } from '@markless/yuku/yuku';
 import { isMarklessSourceFile } from '../../../compiler/src/source-files.ts';
 import { compileTsrxForTypeService } from '../../../compiler/src/type-service.ts';
 

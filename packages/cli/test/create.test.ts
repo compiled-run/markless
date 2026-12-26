@@ -500,7 +500,7 @@ test('creates a minimal Markless Router app with TSUI pages and Nitro-backed dep
 	await expect(exists(join(appRoot, 'markless-router-env.d.ts'))).resolves.toBe(false);
 	expect(viteConfig).not.toContain('markless-router-env');
 	expect(viteConfig).toContain("lint: {\n\t\tcategories: { correctness: 'error' },\n\t},");
-	expect(viteConfig).toContain("ignorePatterns: ['**/*.tsui', 'pnpm-workspace.yaml'],");
+	expect(viteConfig).toContain("ignorePatterns: ['pnpm-workspace.yaml'],");
 	// `test` passes on a new app before it has a test file.
 	expect(viteConfig).toContain('test: {\n\t\tpassWithNoTests: true,\n\t},');
 });
@@ -774,7 +774,7 @@ test('a pnpm app gets its own pnpm-workspace.yaml in the syntax the installing p
 			readFile(join(root, 'pnpm-app/pnpm-workspace.yaml'), 'utf-8'),
 			userAgent,
 		).resolves.toBe(
-			`overrides:\n  oxfmt: ${MARKLESS_OXC}\n  oxlint: ${MARKLESS_OXC}\n${settings}`,
+			`overrides:\n  oxfmt: ${MARKLESS_OXC}\n  oxlint: ${MARKLESS_OXC}\n${settings}minimumReleaseAgeExclude:\n  - '@markless/*'\n  - create-markless\n`,
 		);
 	}
 

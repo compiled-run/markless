@@ -1,5 +1,5 @@
-import type { Declaration, Node, ProgramStatement } from 'yuku';
-import { isIdentifierName } from 'yuku/utils';
+import type { Declaration, Node, ProgramStatement } from '@markless/yuku/yuku';
+import { isIdentifierName } from '@markless/yuku/yuku/utils';
 import { mentionsName } from '../../artifact-helpers/names.ts';
 import { parseModule, type Program } from '../../js-ast.ts';
 import { MARKLESS_SOURCE_ID } from '../../source-files.ts';

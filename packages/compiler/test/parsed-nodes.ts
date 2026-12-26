@@ -1,4 +1,4 @@
-import type { NodeOfType, NodeType } from 'yuku';
+import type { NodeOfType, NodeType } from '@markless/yuku/yuku';
 import { findAll, parseModule } from '../src/js-ast.ts';
 
 /** The nodes of one type in a module, in source order. */
