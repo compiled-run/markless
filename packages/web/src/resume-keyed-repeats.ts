@@ -1,6 +1,7 @@
 import type { RuntimeGraph } from '@markless/runtime';
 import type {
 	ElementHandleRegistry,
+	PaintSnapshot,
 	ResumeDomElement,
 	ResumeDomNode,
 	ResumeKeyedRepeatRecord,
@@ -11,6 +12,7 @@ import type {
 	ResumeRuntimeInput,
 	ResumeViewRecord,
 	RowBehaviorsLoader,
+	SlotRead,
 } from './resume-types.ts';
 import type { DisposedRepeatRow, ResumeEventWiring } from './resume-events.ts';
 import { asyncPlanes } from './reconcile-plane-slot.ts';
@@ -777,11 +779,6 @@ function rowsFrom(parent: ResumeDomElement, repeat: ResumeKeyedRepeatRecord, cou
 function elementChildren(element: ResumeDomElement): ResumeDomElement[] {
 	return elementsOf(pageNodes(element));
 }
-export type SlotRead = { readonly graphNodeId: string; readonly path?: ReadonlyArray<string> };
-export type PaintSnapshot = {
-	readonly moved: (read: SlotRead) => boolean;
-	readonly collections?: Map<string, ReadonlyArray<unknown>>;
-};
 // An unserializable value compares by identity.
 function textOf(value: unknown) {
 	try {
