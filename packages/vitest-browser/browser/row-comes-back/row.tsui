@@ -1,0 +1,17 @@
+import Sign from './sign.tsui';
+
+type Item = { readonly id: string; readonly tone: 'open' | 'done' };
+
+function Inner({ item }: { readonly item: Item }) @{
+	<span><Sign tone={item.tone} row={item.id} /></span>
+}
+
+export default function Row({ row, onOpen }: { readonly row: Item; readonly onOpen: () => void }) @{
+	<a href="#x" onClick={() => onOpen()}>
+		<Sign tone={row.tone} row={row.id} />
+		<Inner item={row} />
+		@if (row.id !== '') {
+			<b><Sign tone={row.tone} row={row.id} /></b>
+		}
+	</a>
+}

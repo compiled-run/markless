@@ -1,0 +1,32 @@
+import { state } from '@markless/core';
+import Group from './group.tsui';
+
+type Row = { readonly id: string; readonly tone: 'open' | 'done' };
+type View = { readonly phase: 'loading' | 'ready'; readonly groups: readonly { readonly key: string; readonly rows: readonly Row[] }[] };
+const OPEN: readonly Row[] = [{ id: 'a', tone: 'open' }, { id: 'b', tone: 'open' }];
+const DONE: readonly Row[] = [{ id: 'c', tone: 'done' }];
+
+export default function Phases() @{
+	let view = state<View>({ phase: 'ready', groups: [{ key: 'one', rows: OPEN }] });
+
+	<main>
+		<button type="button" onClick={() => {
+			const next = view.groups[0]!.rows.length === 2 ? DONE : OPEN;
+			if (next === OPEN) return (view = { phase: 'ready', groups: [{ key: 'one', rows: next }] });
+			view = { ...view, phase: 'loading' };
+			setTimeout(() => (view = { phase: 'ready', groups: [{ key: 'one', rows: next }] }), 20);
+		}}>switch</button>
+		@switch (view.phase) {
+			@case 'loading': {
+				<p>Loading</p>
+			}
+			@default: {
+				<div>
+					@for (const group of view.groups; key group.key) {
+						<Group group={group} />
+					}
+				</div>
+			}
+		}
+	</main>
+}

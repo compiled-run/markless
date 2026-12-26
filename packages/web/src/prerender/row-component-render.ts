@@ -20,6 +20,7 @@ import { ASYNC_PROTOCOL_VERSION } from '@markless/serializer';
 import {
 	marklessEnclosingWidgetGraphNodeId,
 	marklessInstancePath,
+	marklessPageSpaceId,
 	marklessRowFreeSymbolId,
 	marklessRowSegment,
 	marklessWithEnclosingWidgetRoots,
@@ -141,9 +142,29 @@ export type RepeatRowComponentInput = {
 	) => import('@markless/serializer').ProtocolViewPayload;
 };
 
+/** The resume loader spells what a symbol reads from the page; this render, like the server's, from the symbol's own file. */
+function fileSpelledSymbols(loadSymbol: PrerenderLoadSymbol): PrerenderLoadSymbol {
+	return (symbolId) =>
+		marklessThen(loadSymbol(symbolId) as Awaitable<unknown>, (loaded) => {
+			const at = marklessInstancePath(symbolId);
+			if (!at || typeof loaded !== 'function' || !loaded.length) return loaded;
+			return (context: { readonly read: PrerenderRead }) => {
+				const read: PrerenderRead = (graphNodeId, path) =>
+					context.read(
+						graphNodeId.startsWith(at) && !marklessPageSpaceId(graphNodeId)
+							? graphNodeId.slice(at.length)
+							: graphNodeId,
+						path,
+					);
+				return loaded({ ...context, graph: { read }, read });
+			};
+		});
+}
+
 export function renderRepeatRowComponent(
-	input: RepeatRowComponentInput,
+	given: RepeatRowComponentInput,
 ): Awaitable<RepeatRowComponentRender> {
+	const input = { ...given, loadSymbol: fileSpelledSymbols(given.loadSymbol) };
 	// A refusal still answers as a rejection, so only a warm render skips the wait.
 	try {
 		if (!input.enclosingWidgetRoots?.size) return renderRowComponentEdge(input);

@@ -1,0 +1,5 @@
+export const SHAPES = { 'sign-open': 'M1 1', 'sign-done': 'M2 2' } as const;
+
+export default function Shape({ kind }: { readonly kind: keyof typeof SHAPES }) @{
+	<svg><path d={SHAPES[kind]} /></svg>
+}

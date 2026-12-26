@@ -1,0 +1,23 @@
+import { state } from '@markless/core';
+import Count from './count.tsui';
+
+const OPEN = ['a', 'b'];
+const DONE = ['c'];
+
+export default function Page() @{
+	let view = state({ phase: 'ready', groups: [{ key: 'one', rows: OPEN }] });
+
+	<main>
+		<button type="button" onClick={() => (view = { ...view, phase: view.phase === 'ready' ? 'loading' : 'ready' })}>phase</button>
+		<button type="button" onClick={() => (view = { ...view, groups: [{ key: 'one', rows: view.groups[0]!.rows.length === 2 ? DONE : OPEN }] })}>rows</button>
+		@if (view.phase === 'loading') {
+			<p>Loading</p>
+		} @else {
+			<div>
+				@for (const group of view.groups; key group.key) {
+					<Count group={group} />
+				}
+			</div>
+		}
+	</main>
+}

@@ -1,0 +1,3 @@
+export default function Count({ group }: { readonly group: { readonly key: string; readonly rows: readonly string[] } }) @{
+	<ul><li>{group.rows.join('')}</li></ul>
+}
