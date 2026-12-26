@@ -357,7 +357,7 @@ export function marklessRowComponentMint(
 																rowIndex: from?.[1] ?? rowIndex,
 																outer: from?.[2],
 															}),
-													(before) => marklessThen(before && from && !moved && withoutArms?.(rowInput, from, liveRow, before, after), (still) => {
+													(before) => marklessThen(before && from && !moved && withoutArms?.(rowInput, from, liveRow, before, after, rowWrites), (still) => {
 														rendered.set(rowKey, [itemCopy(item), rowIndex, itemCopy(outer)]);
 														const writes =
 															!unregistered && before && (moved ? [] : still ? still[1] : rowWrites(rowGraph, parent, repeat, before, after, liveRow));
@@ -549,6 +549,7 @@ export type RowWithoutArms = (
 	live: ResumeRowRoot,
 	before: RenderedComponentRow,
 	after: RenderedComponentRow,
+	writesOf: typeof rowWrites,
 ) => Awaitable<readonly [after: RenderedComponentRow, writes: ReturnType<typeof rowWrites>] | undefined>;
 
 // A wrapper slot that reads page state is answered by the owning component's reader, as a template row's is.
@@ -829,7 +830,7 @@ function sameItem(left: unknown, right: unknown, depth: number): boolean {
 }
 
 // What brings a live row to its new item in place, or nothing when it has to be built again. Where the two renders disagree, a site needs no write if the row already shows the new one or its child writes it itself.
-export function rowWrites(
+function rowWrites(
 	graph: RuntimeGraph,
 	parent: ResumeDomElement,
 	repeat: ResumeKeyedRepeatRecord,
@@ -876,18 +877,17 @@ export function rowWrites(
 		(node, name) => !!own.get(node)?.size && (name === undefined || own.get(node)!.has(name)),
 		writes,
 	);
-	return rebuilds || (writes.length > 0 && !sameRecords(graph, before, after)) ? undefined : writes;
+	return rebuilds || (writes.length > 0 && !sameRecords(propCell, before, after)) ? undefined : writes;
 }
 
 // Whether everything the row registers beside its markup is the same for both items, but for the prop cell a kept row follows.
 function sameRecords(
-	graph: RuntimeGraph,
+	followed: ReturnType<typeof rowPropCell>,
 	before: RenderedComponentRow,
 	after: RenderedComponentRow,
 ): boolean {
-	const followed = rowPropCell(graph, after)?.graphNodeId;
 	const records = ({ rendered: { state, view } }: RenderedComponentRow) => [
-		state.cells.filter(({ graphNodeId }) => graphNodeId !== followed),
+		state.cells.filter(({ graphNodeId }) => graphNodeId !== followed?.graphNodeId),
 		// Its locators name the hosts of the arm it shows, so two arms of one shape still differ.
 		view,
 	];

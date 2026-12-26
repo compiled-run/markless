@@ -9,7 +9,6 @@ import type {
 } from '../resume-types.ts';
 import { marklessThen, type Awaitable } from '../ssr-data/awaitable.ts';
 import { armRange, branchValues, flatCount, replaceArm } from './row-branch-mint.ts';
-import { withoutPlainContent } from './row-plain-content.ts';
 import { marklessRowSlotReader, type RowSlotReader } from './row-slot-mint.ts';
 import {
 	assertRowWidgetsResolved,
@@ -22,12 +21,12 @@ import {
 	resolveRowHosts,
 	rowComments,
 	rowKeyOf,
-	rowWrites,
 	settledSymbol,
 	type RowComponentMintApi,
 	type RowComponentMintHost,
 	type RowWithoutArms,
 } from './row-component-mint.ts';
+import { withoutPlainContent } from './row-plain-content.ts';
 
 type Render = Awaited<ReturnType<typeof renderComponentRow>>;
 type Row = ResumeDomElement & { readonly __marklessRowLocals?: () => Record<string, unknown> };
@@ -61,19 +60,19 @@ export function marklessRowArmMint(
 	const readers = new WeakMap<ResumeKeyedRepeatRecord, RowSlotReader>();
 	// What each kept row still has to swap once its new item lands.
 	const swaps = new WeakMap<ResumeRowRoot, () => void>();
-	const withoutArms: RowWithoutArms = (input, from, live, before, after) => {
+	const withoutArms: RowWithoutArms = (input, from, live, before, after, writesOf) => {
 		swaps.delete(live);
 		return marklessThen(withoutDrawnArms(input, from, live), (bare) => {
 			const { graph: rowGraph, parent, repeat } = input,
 				swapsContent = repeat.rowComponent?.swapsContent;
 			if (!bare && !swapsContent) return undefined;
 			const [was, now, shown] = bare ?? [before, after, []],
-				writes = rowWrites(rowGraph, parent, repeat, was, now, live, shown);
+				writes = writesOf(rowGraph, parent, repeat, was, now, live, shown);
 			// Most changes need no content swapped, so the row is taken apart only when the plain writes do not do.
 			const plain = !writes && swapsContent && withoutPlainContent(parent, repeat, [was, now], live);
 			if (!plain) return [now, writes];
 			swaps.set(live, plain.swap);
-			return [plain.renders[1], rowWrites(rowGraph, parent, repeat, ...plain.renders, live, [...shown, ...plain.shown])];
+			return [plain.renders[1], writesOf(rowGraph, parent, repeat, ...plain.renders, live, [...shown, ...plain.shown])];
 		});
 	};
 	const withoutDrawnArms = (
