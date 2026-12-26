@@ -99,6 +99,7 @@ import {
 	type CompressedAssetsState,
 } from './nitro-compressed-assets.ts';
 import { devWorkerGapPlugin } from './nitro-dev-worker-gap.ts';
+import { removedHandlersPlugin } from './nitro-removed-handlers.ts';
 import { devServerModulesModule, devServerModulesPlugin } from './nitro-dev-server-modules.ts';
 import { devProxyPrecedencePlugin } from './nitro-dev-proxy.ts';
 import { withoutDeprecatedSsrOption } from './nitro-vite-future.ts';
@@ -301,6 +302,7 @@ export function router(options: MarklessRouterOptions = {}): PluginOption[] {
 		pageStylesheetSourcesPlugin(routePreloads),
 		linkBridgeFilesPlugin(navigationEntry, fragmentEntry, routePreloads, options),
 		outsideVitest(devWorkerGapPlugin()),
+		outsideVitest(removedHandlersPlugin(pageServerHandlers)),
 		brotliCopiesPlugin(compressedAssets),
 		cloudflareNodeBuildsPlugin(),
 		cloudflareWorkerTrimPlugin(),
