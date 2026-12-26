@@ -1,6 +1,16 @@
-import type { JavaScriptAstNode } from '@markless/compiler';
 import { basename, dirname, join } from 'pathe';
-import { parseChunkCode } from './chunk-ast.ts';
+import {
+	walk,
+	type AssignmentExpression,
+	type Node,
+	type Program,
+	type SequenceExpression,
+	type SourceFile,
+	type Span,
+	type VariableDeclarator,
+} from '@markless/yuku/yuku';
+import { is } from '@markless/yuku/yuku/utils';
+import { moduleExportName, parseChunkCode, type ParsedChunk } from './chunk-ast.ts';
 import { runChunkTask } from './chunk-workers.ts';
 
 export type PreloadHelperChunk = {
@@ -9,7 +19,6 @@ export type PreloadHelperChunk = {
 	imports?: string[];
 };
 
-type Node = JavaScriptAstNode & { readonly start: number; readonly end: number };
 type Edit = { readonly start: number; readonly end: number; readonly text: string };
 type Reference = { readonly node: Node; readonly parents: readonly Node[] };
 type HelperExport = 'init' | 'preload';
@@ -39,33 +48,29 @@ async function planHelperRemoval(
 	chunks: readonly PreloadHelperChunk[],
 ): Promise<Map<PreloadHelperChunk, ChunkRewrite> | undefined> {
 	const code = helperChunk.code;
-	const program = parse(code);
-	if (!program) return undefined;
+	const parsed = parse(code);
+	if (!parsed) return undefined;
+	const { file, program } = parsed;
 	const helper = findHelperModule(program, code, code.indexOf('vite:preloadError'));
 	if (!helper) return undefined;
 
 	const edits: Edit[] = [...helper.removals];
 	const exported = new Map<string, HelperExport>();
 	const removedLocals = new Set([helper.initName, ...helper.helperVars]);
-	for (const statement of asNodes(program.body)) {
+	for (const { node, local } of file.exports)
+		if (node.type !== 'ExportSpecifier' && local && removedLocals.has(local.name))
+			return undefined;
+	for (const statement of program.body) {
 		if (statement.type !== 'ExportNamedDeclaration') continue;
 		if (statement.source) return undefined;
-		if (statement.declaration) {
-			const declared = new Set<string>();
-			collectBindingNames((statement.declaration as Node).id as Node | undefined, declared);
-			for (const declarator of asNodes((statement.declaration as Node).declarations))
-				collectBindingNames(declarator.id as Node, declared);
-			if ([...declared].some((name) => removedLocals.has(name))) return undefined;
-			continue;
-		}
-		const specifiers = asNodes(statement.specifiers);
+		const { specifiers } = statement;
 		const removed = new Set<Node>();
 		for (const specifier of specifiers) {
-			const local = moduleExportName(specifier.local as Node);
-			if (local === undefined || !removedLocals.has(local)) continue;
+			const local = moduleExportName(specifier.local);
+			if (!removedLocals.has(local)) continue;
 			if (local !== helper.initName && local !== helper.preloadName) return undefined;
 			exported.set(
-				moduleExportName(specifier.exported as Node)!,
+				moduleExportName(specifier.exported),
 				local === helper.initName ? 'init' : 'preload',
 			);
 			removed.add(specifier);
@@ -74,7 +79,7 @@ async function planHelperRemoval(
 	}
 
 	const initCalls: Reference[] = [];
-	for (const [name, found] of freeReferences(program, removedLocals)) {
+	for (const [name, found] of moduleReferences(file, removedLocals)) {
 		for (const reference of found) {
 			if (insideAny(reference.node, helper.removals)) continue;
 			if (reference.parents.at(-1)?.type === 'ExportSpecifier') continue;
@@ -136,68 +141,72 @@ type HelperModule = {
 };
 
 // `var a,p;function i(){return(i=esm((()=>{a=..,p=function(){..}})))()}` or the older `var a,p,i=esm(..)`.
-function findHelperModule(program: Node, code: string, marker: number): HelperModule | undefined {
-	let found: { readonly assignment: Node; readonly parents: readonly Node[] } | undefined;
-	walk(program, [], (node, parents) => {
-		if (found || node.type !== 'AssignmentExpression') return;
-		const right = node.right as Node;
-		if (right?.type !== 'FunctionExpression' || marker < right.start || marker > right.end)
-			return;
-		if ((node.left as Node).type !== 'Identifier') return;
-		found = { assignment: node, parents: [...parents] };
+function findHelperModule(
+	program: Program,
+	code: string,
+	marker: number,
+): HelperModule | undefined {
+	let found: { readonly assignment: AssignmentExpression; readonly parents: Node[] } | undefined;
+	walk(program, {
+		AssignmentExpression(node, context) {
+			const { left, right } = node;
+			if (right.type !== 'FunctionExpression' || marker < right.start || marker > right.end)
+				return;
+			if (left.type !== 'Identifier') return;
+			found = { assignment: node, parents: context.ancestors() };
+			context.stop();
+		},
 	});
 	if (!found) return undefined;
 
-	const parents = [...found.parents];
+	const { assignment: marked, parents } = found;
 	let cursor = parents.pop();
-	const assignments =
-		cursor?.type === 'SequenceExpression' ? asNodes(cursor.expressions) : [found.assignment];
+	const assignments = cursor?.type === 'SequenceExpression' ? cursor.expressions : [marked];
 	if (cursor?.type === 'SequenceExpression') cursor = parents.pop();
 	if (cursor?.type !== 'ExpressionStatement') return undefined;
 	const block = parents.pop();
-	if (block?.type !== 'BlockStatement' || asNodes(block.body).length !== 1) return undefined;
+	if (block?.type !== 'BlockStatement' || block.body.length !== 1) return undefined;
 	const arrow = parents.pop();
-	if (arrow?.type !== 'ArrowFunctionExpression' || asNodes(arrow.params).length > 0)
-		return undefined;
+	if (arrow?.type !== 'ArrowFunctionExpression' || arrow.params.length > 0) return undefined;
 	const call = skipParens(parents);
-	if (call?.type !== 'CallExpression' || asNodes(call.arguments).length !== 1) return undefined;
+	if (call?.type !== 'CallExpression' || call.arguments.length !== 1) return undefined;
 
 	const helperVars: string[] = [];
 	for (const assignment of assignments) {
 		const name =
 			assignment.type === 'AssignmentExpression' && assignment.operator === '='
-				? identifierName(assignment.left as Node)
+				? identifierName(assignment.left)
 				: undefined;
 		if (!name) return undefined;
 		helperVars.push(name);
 	}
-	const preloadName = identifierName(found.assignment.left as Node)!;
+	const preloadName = identifierName(marked.left)!;
 
 	const owner = skipParens(parents);
 	let initName: string | undefined;
-	let initDeclarator: Node | undefined;
+	let initDeclarator: VariableDeclarator | undefined;
 	const removals: Edit[] = [];
 	if (owner?.type === 'AssignmentExpression') {
-		initName = identifierName(owner.left as Node);
+		initName = identifierName(owner.left);
 		const invoke = skipParens(parents);
 		const returned = parents.pop();
 		const body = parents.pop();
 		const declaration = parents.pop();
 		if (
 			invoke?.type !== 'CallExpression' ||
-			asNodes(invoke.arguments).length > 0 ||
+			invoke.arguments.length > 0 ||
 			returned?.type !== 'ReturnStatement' ||
 			body?.type !== 'BlockStatement' ||
-			asNodes(body.body).length !== 1 ||
+			body.body.length !== 1 ||
 			declaration?.type !== 'FunctionDeclaration' ||
-			asNodes(declaration.params).length > 0 ||
-			identifierName(declaration.id as Node) !== initName ||
+			declaration.params.length > 0 ||
+			identifierName(declaration.id) !== initName ||
 			parents.at(-1)?.type !== 'Program'
 		)
 			return undefined;
 		removals.push({ start: declaration.start, end: declaration.end, text: '' });
 	} else if (owner?.type === 'VariableDeclarator') {
-		initName = identifierName(owner.id as Node);
+		initName = identifierName(owner.id);
 		initDeclarator = owner;
 		if (parents.pop()?.type !== 'VariableDeclaration' || parents.at(-1)?.type !== 'Program')
 			return undefined;
@@ -205,12 +214,12 @@ function findHelperModule(program: Node, code: string, marker: number): HelperMo
 	if (!initName) return undefined;
 
 	const declared = new Set<string>();
-	for (const statement of asNodes(program.body)) {
+	for (const statement of program.body) {
 		if (statement.type !== 'VariableDeclaration') continue;
-		const declarators = asNodes(statement.declarations);
+		const declarators = statement.declarations;
 		const removed = new Set<Node>();
 		for (const declarator of declarators) {
-			const name = identifierName(declarator.id as Node);
+			const name = identifierName(declarator.id);
 			if (declarator === initDeclarator) removed.add(declarator);
 			else if (name !== undefined && helperVars.includes(name) && !declarator.init) {
 				removed.add(declarator);
@@ -229,12 +238,13 @@ function rewriteImporter(
 	helperFileName: string,
 	exported: ReadonlyMap<string, HelperExport>,
 ): ChunkRewrite | undefined | false {
-	const program = parse(chunk.code);
-	if (!program) return false;
+	const parsed = parse(chunk.code);
+	if (!parsed) return false;
+	const { file, program } = parsed;
 	const helperBase = basename(helperFileName);
 	const resolvesToHelper = (source: Node | null | undefined): boolean | undefined => {
-		const specifier = source?.type === 'Literal' ? source.value : undefined;
-		if (typeof specifier !== 'string' || basename(specifier) !== helperBase) return false;
+		if (!is.StringLiteral(source) || basename(source.value) !== helperBase) return false;
+		const specifier = source.value;
 		if (!specifier.startsWith('.')) return undefined;
 		return join(dirname(chunk.fileName), specifier) === helperFileName;
 	};
@@ -242,25 +252,25 @@ function rewriteImporter(
 	const edits: Edit[] = [];
 	const locals = new Map<string, HelperExport>();
 	let droppedImport = false;
-	for (const statement of asNodes(program.body)) {
+	for (const statement of program.body) {
 		if (
 			statement.type === 'ExportAllDeclaration' ||
 			statement.type === 'ExportNamedDeclaration'
 		) {
-			if (resolvesToHelper(statement.source as Node | null) !== false) return false;
+			if (resolvesToHelper(statement.source) !== false) return false;
 			continue;
 		}
 		if (statement.type !== 'ImportDeclaration') continue;
-		const target = resolvesToHelper(statement.source as Node);
+		const target = resolvesToHelper(statement.source);
 		if (target === undefined) return false;
 		if (!target) continue;
-		const specifiers = asNodes(statement.specifiers);
+		const { specifiers } = statement;
 		const removed = new Set<Node>();
 		for (const specifier of specifiers) {
 			if (specifier.type !== 'ImportSpecifier') return false;
-			const role = exported.get(moduleExportName(specifier.imported as Node) ?? '');
+			const role = exported.get(moduleExportName(specifier.imported));
 			if (!role) continue;
-			locals.set(identifierName(specifier.local as Node)!, role);
+			locals.set(specifier.local.name, role);
 			removed.add(specifier);
 		}
 		if (removed.size > 0 && removed.size === specifiers.length) droppedImport = true;
@@ -268,17 +278,20 @@ function rewriteImporter(
 	}
 
 	let unsafeDynamicImport = false;
-	walk(program, [], (node, parents) => {
-		if (node.type !== 'ImportExpression' || unsafeDynamicImport) return;
-		const target = resolvesToHelper(node.source as Node);
-		if (target === false) return;
-		unsafeDynamicImport = target === undefined || readsRemovedExport(parents, exported);
+	walk(program, {
+		ImportExpression({ source }, context) {
+			const target = resolvesToHelper(source);
+			if (target === false) return;
+			unsafeDynamicImport =
+				target === undefined || readsRemovedExport(file, context.ancestors(), exported);
+			if (unsafeDynamicImport) context.stop();
+		},
 	});
 	if (unsafeDynamicImport) return false;
 	if (locals.size === 0) return undefined;
 
 	const initCalls: Reference[] = [];
-	for (const [name, found] of freeReferences(program, new Set(locals.keys()))) {
+	for (const [name, found] of moduleReferences(file, new Set(locals.keys()))) {
 		if (found.length > 0 && locals.get(name) !== 'init') return false;
 		initCalls.push(...found);
 	}
@@ -290,6 +303,7 @@ function rewriteImporter(
 
 // `import(helper).then((ns) => ns.x)` may read only exports this pass keeps.
 function readsRemovedExport(
+	file: SourceFile,
 	parents: readonly Node[],
 	exported: ReadonlyMap<string, HelperExport>,
 ): boolean {
@@ -298,33 +312,31 @@ function readsRemovedExport(
 	if (
 		member?.type !== 'MemberExpression' ||
 		member.computed ||
-		identifierName(member.property as Node) !== 'then' ||
+		identifierName(member.property) !== 'then' ||
 		call?.type !== 'CallExpression' ||
 		call.callee !== member
 	)
 		return true;
-	const callback = asNodes(call.arguments)[0];
-	const params = asNodes(callback?.params);
-	if (callback?.type !== 'ArrowFunctionExpression' || params.length !== 1) return true;
-	const namespace = identifierName(params[0]!);
-	if (!namespace) return true;
-	for (const [, found] of freeReferences(callback.body as Node, new Set([namespace]))) {
-		for (const reference of found) {
-			const parent = reference.parents.at(-1);
-			const property =
-				parent?.type === 'MemberExpression' &&
-				!parent.computed &&
-				parent.object === reference.node
-					? identifierName(parent.property as Node)
-					: undefined;
-			if (property === undefined || exported.has(property)) return true;
-		}
+	const [callback] = call.arguments;
+	if (callback?.type !== 'ArrowFunctionExpression' || callback.params.length !== 1) return true;
+	const [param] = callback.params;
+	if (param?.type !== 'Identifier') return true;
+	for (const { node } of file.bindingOf(param)?.references ?? []) {
+		const parent = file.parentOf(node);
+		const property =
+			parent?.type === 'MemberExpression' && !parent.computed && parent.object === node
+				? identifierName(parent.property)
+				: undefined;
+		if (property === undefined || exported.has(property)) return true;
 	}
 	return false;
 }
 
 function initCallRemovals(references: readonly Reference[]): Edit[] | undefined {
-	const bySequence = new Map<Node, { readonly statement: Node[]; readonly calls: Set<Node> }>();
+	const bySequence = new Map<
+		SequenceExpression,
+		{ readonly statement: Node[]; readonly calls: Set<Node> }
+	>();
 	const edits: Edit[] = [];
 	for (const reference of references) {
 		const parents = [...reference.parents];
@@ -333,7 +345,7 @@ function initCallRemovals(references: readonly Reference[]): Edit[] | undefined 
 			call?.type !== 'CallExpression' ||
 			call.callee !== reference.node ||
 			call.optional ||
-			asNodes(call.arguments).length > 0
+			call.arguments.length > 0
 		)
 			return undefined;
 		const parent = parents.pop();
@@ -349,7 +361,7 @@ function initCallRemovals(references: readonly Reference[]): Edit[] | undefined 
 		edits.push(removal);
 	}
 	for (const [sequence, { statement, calls }] of bySequence) {
-		const expressions = asNodes(sequence.expressions);
+		const { expressions } = sequence;
 		if (calls.size < expressions.length) {
 			edits.push(...commaListRemovals(expressions, calls));
 			continue;
@@ -408,7 +420,7 @@ function applyEdits(code: string, edits: readonly Edit[]): string | undefined {
 	return parse(next) ? next : undefined;
 }
 
-function insideAny(node: Node, ranges: readonly Edit[]): boolean {
+function insideAny(node: Span, ranges: readonly Edit[]): boolean {
 	return ranges.some((range) => node.start >= range.start && node.end <= range.end);
 }
 
@@ -418,246 +430,26 @@ function skipParens(parents: Node[]): Node | undefined {
 	return node;
 }
 
-function freeReferences(root: Node, names: ReadonlySet<string>): Map<string, Reference[]> {
+// Reads of each name that no scope inside the module declares again.
+function moduleReferences(file: SourceFile, names: ReadonlySet<string>): Map<string, Reference[]> {
 	const found = new Map<string, Reference[]>();
-	const scopes: Set<string>[] = [];
-	const visit = (node: Node, parents: Node[]): void => {
-		const scope = declaredIn(node);
-		if (scope) scopes.push(scope);
-		if (node.type === 'Identifier') {
-			const name = node.name as string;
-			if (
-				names.has(name) &&
-				isReference(node, parents.at(-1)) &&
-				!scopes.some((declared) => declared.has(name))
-			) {
-				const list = found.get(name) ?? [];
-				list.push({ node, parents: [...parents] });
-				found.set(name, list);
-			}
-		}
-		parents.push(node);
-		for (const child of childNodes(node)) {
-			if (isBindingSlot(node, child)) visitPattern(child, parents);
-			else visit(child, parents);
-		}
-		parents.pop();
-		if (scope) scopes.pop();
-	};
-	// Binding identifiers are declarations, but defaults and computed keys inside a pattern are reads.
-	const visitPattern = (pattern: Node, parents: Node[]): void => {
-		parents.push(pattern);
-		if (pattern.type === 'AssignmentPattern') {
-			visitPattern(pattern.left as Node, parents);
-			visit(pattern.right as Node, parents);
-		} else if (pattern.type === 'ArrayPattern') {
-			for (const element of asNodes(pattern.elements)) visitPattern(element, parents);
-		} else if (pattern.type === 'ObjectPattern') {
-			for (const property of asNodes(pattern.properties)) {
-				if (property.type === 'RestElement') {
-					visitPattern(property.argument as Node, parents);
-					continue;
-				}
-				if (property.computed) visit(property.key as Node, parents);
-				visitPattern(property.value as Node, parents);
-			}
-		} else if (pattern.type === 'RestElement') {
-			visitPattern(pattern.argument as Node, parents);
-		} else if (pattern.type !== 'Identifier') {
-			parents.pop();
-			visit(pattern, parents);
-			return;
-		}
-		parents.pop();
-	};
-	visit(root, []);
+	for (const { name, node, binding } of file.references) {
+		if (!names.has(name) || (binding && binding.scope !== file.rootScope)) continue;
+		const parents = [...file.ancestors(node)].slice(1).reverse();
+		found.set(name, [...(found.get(name) ?? []), { node, parents }]);
+	}
 	return found;
 }
 
-function isBindingSlot(node: Node, child: Node): boolean {
-	switch (node.type) {
-		case 'VariableDeclarator':
-			return child === node.id;
-		case 'FunctionDeclaration':
-		case 'FunctionExpression':
-		case 'ArrowFunctionExpression':
-			return child === node.id || asNodes(node.params).includes(child);
-		case 'ClassDeclaration':
-		case 'ClassExpression':
-			return child === node.id;
-		case 'CatchClause':
-			return child === node.param;
-		default:
-			return false;
-	}
-}
-
-function isReference(node: Node, parent: Node | undefined): boolean {
-	if (!parent) return true;
-	switch (parent.type) {
-		case 'MemberExpression':
-			return parent.object === node || parent.computed === true;
-		case 'Property':
-		case 'MethodDefinition':
-		case 'PropertyDefinition':
-			return parent.key !== node || parent.computed === true;
-		case 'LabeledStatement':
-		case 'BreakStatement':
-		case 'ContinueStatement':
-			return false;
-		case 'ExportSpecifier':
-			return parent.local === node;
-		case 'ImportSpecifier':
-		case 'ImportDefaultSpecifier':
-		case 'ImportNamespaceSpecifier':
-			return false;
-		default:
-			return true;
-	}
-}
-
-function declaredIn(node: Node): Set<string> | undefined {
-	switch (node.type) {
-		case 'FunctionDeclaration':
-		case 'FunctionExpression':
-		case 'ArrowFunctionExpression': {
-			const names = new Set<string>();
-			if (node.type === 'FunctionExpression') collectBindingNames(node.id as Node, names);
-			for (const param of asNodes(node.params)) collectBindingNames(param, names);
-			collectVarNames(node.body as Node, names);
-			return names;
-		}
-		case 'ClassExpression': {
-			const names = new Set<string>();
-			collectBindingNames(node.id as Node, names);
-			return names;
-		}
-		case 'BlockStatement':
-		case 'StaticBlock':
-			return lexicalNames(asNodes(node.body));
-		case 'SwitchStatement':
-			return lexicalNames(asNodes(node.cases).flatMap((item) => asNodes(item.consequent)));
-		case 'ForStatement':
-		case 'ForInStatement':
-		case 'ForOfStatement': {
-			const head = (node.type === 'ForStatement' ? node.init : node.left) as Node | undefined;
-			return head?.type === 'VariableDeclaration' ? lexicalNames([head]) : undefined;
-		}
-		case 'CatchClause': {
-			const names = new Set<string>();
-			collectBindingNames(node.param as Node, names);
-			return names;
-		}
-		default:
-			return undefined;
-	}
-}
-
-function lexicalNames(statements: readonly Node[]): Set<string> {
-	const names = new Set<string>();
-	for (const statement of statements) {
-		if (statement.type === 'VariableDeclaration' && statement.kind !== 'var') {
-			for (const declarator of asNodes(statement.declarations))
-				collectBindingNames(declarator.id as Node, names);
-		} else if (
-			statement.type === 'FunctionDeclaration' ||
-			statement.type === 'ClassDeclaration'
-		) {
-			collectBindingNames(statement.id as Node, names);
-		}
-	}
-	return names;
-}
-
-function collectVarNames(node: Node | undefined, names: Set<string>): void {
-	if (!node) return;
-	if (
-		node.type === 'FunctionDeclaration' ||
-		node.type === 'FunctionExpression' ||
-		node.type === 'ArrowFunctionExpression'
-	)
-		return;
-	if (node.type === 'VariableDeclaration' && node.kind === 'var') {
-		for (const declarator of asNodes(node.declarations))
-			collectBindingNames(declarator.id as Node, names);
-	}
-	for (const child of childNodes(node)) collectVarNames(child, names);
-}
-
-function collectBindingNames(pattern: Node | null | undefined, names: Set<string>): void {
-	if (!pattern) return;
-	switch (pattern.type) {
-		case 'Identifier':
-			names.add(pattern.name as string);
-			return;
-		case 'AssignmentPattern':
-			collectBindingNames(pattern.left as Node, names);
-			return;
-		case 'RestElement':
-			collectBindingNames(pattern.argument as Node, names);
-			return;
-		case 'ArrayPattern':
-			for (const element of asNodes(pattern.elements)) collectBindingNames(element, names);
-			return;
-		case 'ObjectPattern':
-			for (const property of asNodes(pattern.properties))
-				collectBindingNames(
-					(property.type === 'RestElement' ? property.argument : property.value) as Node,
-					names,
-				);
-			return;
-	}
-}
-
-function walk(
-	node: Node,
-	parents: Node[],
-	visit: (node: Node, parents: readonly Node[]) => void,
-): void {
-	visit(node, parents);
-	parents.push(node);
-	for (const child of childNodes(node)) walk(child, parents, visit);
-	parents.pop();
-}
-
-function parse(code: string): Node | undefined {
+function parse(code: string): ParsedChunk | undefined {
 	try {
 		const parsed = parseChunkCode('chunk.js', code);
-		if (parsed.errors.length) return undefined;
-		const program = parsed.program as unknown as Node;
-		return program;
+		return parsed.errors.length ? undefined : parsed;
 	} catch {
 		return undefined;
 	}
 }
 
-function childNodes(node: Node): Node[] {
-	const children: Node[] = [];
-	for (const key in node) {
-		const value = (node as Record<string, unknown>)[key];
-		if (key === 'parent') continue;
-		if (Array.isArray(value)) {
-			for (const item of value) if (isNode(item)) children.push(item);
-		} else if (isNode(value)) {
-			children.push(value);
-		}
-	}
-	return children;
-}
-
-function asNodes(value: unknown): Node[] {
-	return Array.isArray(value) ? value.filter(isNode) : [];
-}
-
-function isNode(value: unknown): value is Node {
-	return typeof value === 'object' && value !== null && typeof (value as Node).type === 'string';
-}
-
 function identifierName(node: Node | null | undefined): string | undefined {
-	return node?.type === 'Identifier' && typeof node.name === 'string' ? node.name : undefined;
-}
-
-function moduleExportName(node: Node | null | undefined): string | undefined {
-	if (node?.type === 'Literal' && typeof node.value === 'string') return node.value;
-	return identifierName(node);
+	return node?.type === 'Identifier' ? node.name : undefined;
 }

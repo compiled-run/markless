@@ -1,11 +1,10 @@
 import {
 	callsImportedOrFreeName,
 	importedOrFreeNameCalls,
-	parseJavaScriptModule,
 	type ImportedOrFreeNameCall,
-	type JavaScriptAstNode,
 } from '@markless/compiler/module-code';
-import { calleeOffsets, parseChunkCode, spansAnyOffset } from './chunk-ast.ts';
+import type { ImportDeclaration, Node, SourceFile, Span } from '@markless/yuku/yuku';
+import { calleeOffsets, parseChunkCode, parseModule } from './chunk-ast.ts';
 import { PACK_LOADER_PREFIX } from './pack-loader-names.ts';
 
 export function stripEmptyVitePreloadWrappers(code: string): string {
@@ -257,20 +256,20 @@ function findImportedVitePreloadHelper(code: string): ImportedVitePreloadHelper 
 		if (importStart < 0) continue;
 
 		const statement = match[0]!;
-		const ast = tryParseJavaScriptModule(statement);
-		const declaration = asNodes(ast?.body).find((node) => node.type === 'ImportDeclaration');
-		if (!declaration) continue;
+		const { program, errors } = parseModule(statement);
+		const [declaration] = program.body;
+		if (errors.length || declaration?.type !== 'ImportDeclaration') continue;
 
 		let preloadFunction: string | undefined;
 		let initFunction: string | undefined;
 		const kept: string[] = [];
 		const keptSpecifiers = new Set<number>();
-		for (const [index, specifier] of asNodes(declaration.specifiers).entries()) {
+		for (const [index, specifier] of declaration.specifiers.entries()) {
 			if (specifier.type !== 'ImportSpecifier') return undefined;
 
-			const imported = identifierName(specifier.imported as JavaScriptAstNode | undefined);
-			const local = identifierName(specifier.local as JavaScriptAstNode | undefined);
-			if (!imported || !local) continue;
+			if (specifier.imported.type !== 'Identifier') continue;
+			const imported = specifier.imported.name;
+			const local = specifier.local.name;
 
 			if (imported === '__vitePreload') preloadFunction = local;
 			else if (imported === 'init_preload_helper') initFunction = local;
@@ -279,15 +278,14 @@ function findImportedVitePreloadHelper(code: string): ImportedVitePreloadHelper 
 				keptSpecifiers.add(index);
 			}
 		}
-		const source = declaration.source as JavaScriptAstNode | undefined;
 
 		if (preloadFunction && initFunction) {
 			return {
 				importStart,
 				importEnd: importStart + statement.length,
 				keptImport:
-					kept.length && source
-						? `import{${kept.join(',')}}from${sourceText(statement, source)};`
+					kept.length > 0
+						? `import{${kept.join(',')}}from${sourceText(statement, declaration.source)};`
 						: '',
 				preloadFunction,
 				initFunction,
@@ -442,40 +440,28 @@ function preloadStillCalled(
 		const called = callsImportedOrFreeName(code, helper.preloadFunction);
 		if (called !== undefined) return called;
 	}
-	const program = tryParseChunk(code);
-	const body = asNodes(program?.body);
-	const index = body.findIndex(
-		(node) =>
-			(node as { start?: unknown }).start === helper.importStart &&
-			(node as { end?: unknown }).end === helper.importEnd,
-	);
+	const chunk = parseChunkCode('chunk.js', code);
+	const { body } = chunk.program;
+	const index = body.findIndex((node) => isHelperImport(node, helper));
 	const declaration = body[index];
-	const previous = body[index - 1] as { end?: number } | undefined;
+	const previous = body[index - 1];
 	if (
-		!program ||
+		chunk.errors.length ||
 		declaration?.type !== 'ImportDeclaration' ||
-		(previous !== undefined && code[(previous.end ?? 0) - 1] !== ';')
+		(previous !== undefined && code[previous.end - 1] !== ';')
 	)
 		return hasCallableReference(withoutImport, helper.preloadFunction);
-	const specifiers = asNodes(declaration.specifiers);
-	const removed = new Set(
-		specifiers.filter(
+	const removed = new Set<Node>(
+		declaration.specifiers.filter(
 			(_, index) => helper.keptImport === '' || !helper.keptSpecifiers.has(index),
 		),
 	);
-	return callsFreeName(code, program, helper.preloadFunction, removed);
+	return callsFreeName(chunk.file, helper.preloadFunction, removed);
 }
 
 // The import is a top-level statement, first or after one ending in `;`, so removing it joins nothing.
 function importIsWholeStatement(code: string, helper: ImportedVitePreloadHelper): boolean {
-	if (
-		!parseChunkCode('chunk.js', code).program.body.some(
-			(node) =>
-				node.type === 'ImportDeclaration' &&
-				node.start === helper.importStart &&
-				node.end === helper.importEnd,
-		)
-	)
+	if (!parseChunkCode('chunk.js', code).program.body.some((node) => isHelperImport(node, helper)))
 		return false;
 	const lines = code.slice(0, helper.importStart).split('\n');
 	let last = '';
@@ -485,203 +471,33 @@ function importIsWholeStatement(code: string, helper: ImportedVitePreloadHelper)
 	return last.endsWith(';') && !last.includes('//') && !last.includes('/*');
 }
 
-function parsesCleanly(code: string): boolean {
-	try {
-		return parseChunkCode('chunk.js', code).errors.length === 0;
-	} catch {
-		return false;
-	}
+function isHelperImport(node: Node, helper: ImportedVitePreloadHelper): node is ImportDeclaration {
+	return (
+		node.type === 'ImportDeclaration' &&
+		node.start === helper.importStart &&
+		node.end === helper.importEnd
+	);
 }
 
-function tryParseChunk(code: string): JavaScriptAstNode | undefined {
-	try {
-		const parsed = parseChunkCode('chunk.js', code);
-		return parsed.errors.length ? undefined : (parsed.program as unknown as JavaScriptAstNode);
-	} catch {
-		return undefined;
-	}
+function parsesCleanly(code: string): boolean {
+	return parseChunkCode('chunk.js', code).errors.length === 0;
 }
 
 function hasCallableReference(code: string, name: string): boolean {
-	const ast = tryParseJavaScriptModule(code);
-	return ast ? callsFreeName(code, ast, name, new Set()) : true;
+	const { file, errors } = parseModule(code);
+	return errors.length > 0 || callsFreeName(file, name, new Set());
 }
 
-function callsFreeName(
-	code: string,
-	ast: JavaScriptAstNode,
-	name: string,
-	removedImports: ReadonlySet<JavaScriptAstNode>,
-): boolean {
-	let found = false;
-	const offsets = calleeOffsets(code, name);
-	walkReferenceScopes(ast, [], { removedImports, offsets }, (node, scopes) => {
-		if (node.type !== 'CallExpression') return;
-		const callee = node.callee as JavaScriptAstNode | undefined;
-		if (identifierName(callee) !== name) return;
-		if (isDeclaredInScope(name, scopes)) return;
-		found = true;
+// Whether a call of the name reaches a global, or an import that is about to go.
+function callsFreeName(file: SourceFile, name: string, removedImports: ReadonlySet<Node>): boolean {
+	return file.references.some(({ name: used, node, binding }) => {
+		if (used !== name) return false;
+		const parent = file.parentOf(node);
+		if (parent?.type !== 'CallExpression' || parent.callee !== node) return false;
+		return !binding || (!!binding.import && removedImports.has(binding.import.node));
 	});
-	return found;
 }
 
-// Only subtrees whose source holds a call of the name can hold a free call to it.
-type ReferenceScan = {
-	readonly removedImports: ReadonlySet<JavaScriptAstNode>;
-	readonly offsets: readonly number[];
-};
-
-function walkReferenceScopes(
-	node: JavaScriptAstNode | null | undefined,
-	scopes: ReadonlyArray<ReadonlySet<string>>,
-	scan: ReferenceScan,
-	visit: (node: JavaScriptAstNode, scopes: ReadonlyArray<ReadonlySet<string>>) => void,
-): void {
-	if (!node || typeof node !== 'object') return;
-
-	if (node.type === 'Program') {
-		const scope = collectScopeDeclarations(asNodes(node.body), scan.removedImports);
-		visit(node, [scope]);
-		for (const child of asNodes(node.body)) {
-			if (spansAnyOffset(scan.offsets, child))
-				walkReferenceScopes(child, [scope], scan, visit);
-		}
-		return;
-	}
-
-	if (isFunctionNode(node)) {
-		const scope = new Set<string>();
-		collectBindingNames(node.id as JavaScriptAstNode | undefined, scope);
-		for (const parameter of asNodes(node.params)) {
-			collectBindingNames(parameter, scope);
-		}
-		const nextScopes = [...scopes, scope];
-		visit(node, nextScopes);
-		walkReferenceScopes(node.body as JavaScriptAstNode | undefined, nextScopes, scan, visit);
-		return;
-	}
-
-	if (node.type === 'BlockStatement') {
-		const scope = collectScopeDeclarations(asNodes(node.body));
-		const nextScopes = [...scopes, scope];
-		visit(node, nextScopes);
-		for (const child of asNodes(node.body)) {
-			if (spansAnyOffset(scan.offsets, child))
-				walkReferenceScopes(child, nextScopes, scan, visit);
-		}
-		return;
-	}
-
-	visit(node, scopes);
-	for (const child of childNodes(node)) {
-		if (spansAnyOffset(scan.offsets, child)) walkReferenceScopes(child, scopes, scan, visit);
-	}
-}
-
-function collectScopeDeclarations(
-	nodes: readonly JavaScriptAstNode[],
-	removedImports: ReadonlySet<JavaScriptAstNode> = new Set(),
-): Set<string> {
-	const declarations = new Set<string>();
-	for (const node of nodes) {
-		if (node.type === 'FunctionDeclaration' || node.type === 'ClassDeclaration') {
-			collectBindingNames(node.id as JavaScriptAstNode | undefined, declarations);
-			continue;
-		}
-		if (node.type === 'ImportDeclaration') {
-			for (const specifier of asNodes(node.specifiers)) {
-				if (removedImports.has(specifier)) continue;
-				collectBindingNames(specifier.local as JavaScriptAstNode | undefined, declarations);
-			}
-			continue;
-		}
-		if (node.type === 'VariableDeclaration') {
-			for (const declaration of asNodes(node.declarations)) {
-				collectBindingNames(declaration.id as JavaScriptAstNode | undefined, declarations);
-			}
-		}
-	}
-	return declarations;
-}
-
-function collectBindingNames(node: JavaScriptAstNode | null | undefined, names: Set<string>): void {
-	if (!node) return;
-	const name = identifierName(node);
-	if (name) {
-		names.add(name);
-		return;
-	}
-	for (const child of childNodes(node)) {
-		collectBindingNames(child, names);
-	}
-}
-
-function isDeclaredInScope(name: string, scopes: ReadonlyArray<ReadonlySet<string>>): boolean {
-	return scopes.some((scope) => scope.has(name));
-}
-
-function isFunctionNode(node: JavaScriptAstNode): boolean {
-	return (
-		node.type === 'FunctionDeclaration' ||
-		node.type === 'FunctionExpression' ||
-		node.type === 'ArrowFunctionExpression'
-	);
-}
-
-function sourceText(code: string, node: JavaScriptAstNode): string {
-	const { start, end } = node as unknown as { start: number; end: number };
+function sourceText(code: string, { start, end }: Span): string {
 	return code.slice(start, end);
 }
-
-// The compiler's parser builds the same tree as Rolldown's without its JSON round trip, and throws where Rolldown reports errors.
-function tryParseJavaScriptModule(code: string): JavaScriptAstNode | undefined {
-	try {
-		return parseJavaScriptModule(code, 'chunk.js');
-	} catch {
-		return undefined;
-	}
-}
-
-function childNodes(node: JavaScriptAstNode): JavaScriptAstNode[] {
-	const children: JavaScriptAstNode[] = [];
-	for (const key in node) {
-		const value = (node as Record<string, unknown>)[key];
-		if (ignoredAstKeys.has(key)) continue;
-		if (Array.isArray(value)) {
-			for (const item of value) {
-				if (isAstNode(item)) children.push(item);
-			}
-			continue;
-		}
-		if (isAstNode(value)) children.push(value);
-	}
-	return children;
-}
-
-function asNodes(value: unknown): JavaScriptAstNode[] {
-	return Array.isArray(value) ? value.filter(isAstNode) : [];
-}
-
-function isAstNode(value: unknown): value is JavaScriptAstNode {
-	return (
-		typeof value === 'object' &&
-		value !== null &&
-		typeof (value as JavaScriptAstNode).type === 'string'
-	);
-}
-
-function identifierName(node: JavaScriptAstNode | null | undefined): string | undefined {
-	return node?.type === 'Identifier' && typeof node.name === 'string' ? node.name : undefined;
-}
-
-const ignoredAstKeys = new Set([
-	'closingElement',
-	'id',
-	'leadingComments',
-	'loc',
-	'metadata',
-	'openingElement',
-	'parent',
-	'range',
-	'trailingComments',
-]);
