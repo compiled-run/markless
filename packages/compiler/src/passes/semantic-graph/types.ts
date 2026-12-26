@@ -152,9 +152,16 @@ export type FormCandidate = {
 	readonly leavesByDesign?: true;
 };
 
+/** What an imported name, or a member of an imported namespace, stands for. */
+export type ImportedExport = {
+	readonly type: 'ImportedExport';
+	readonly source: string;
+	readonly name: string;
+};
+
 export type AssignedClassInstance = SemanticStateClassInstance & {
-	/** The class, when this module declares it. */
-	readonly declaration: ClassDeclaration | ClassExpression | null;
+	/** The class when this module declares it, or the export it is imported as. */
+	readonly declaration: ClassDeclaration | ClassExpression | ImportedExport | null;
 };
 
 export type WalkState = {

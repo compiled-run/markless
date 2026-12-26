@@ -57,6 +57,8 @@ import { collectAsyncComputedPostAwaitReads, collectGraphDependencies } from './
 import {
 	collectExpressionReads,
 	findTemplateValue,
+	importedExport,
+	importedExportFacts,
 	markTemplateValueHandled,
 	resolvedSymbolAt,
 } from './collect-expressions.ts';
@@ -279,7 +281,7 @@ export function collectVariableDeclaration(node: VariableDeclaration, state: Wal
 			const partialInitial = evaluatedInitial.ok
 				? null
 				: partialInitialStateValue(initial, state);
-			const storedFunction = findFunctionStateValue(initial, state.semantic);
+			const storedFunction = findFunctionStateValue(initial, state);
 			if (storedFunction)
 				state.graph.diagnostics.push(
 					stateFunctionValueUnsupportedDiagnostic({
@@ -1521,23 +1523,26 @@ function containsNonSerializableConstantValue(node: Node, state: WalkState): boo
 // The values a literal spells and what its names stand for: a function that returns data is a value that never reaches state.
 function findFunctionStateValue(
 	node: Node | undefined,
-	semantic: () => ModuleSemantics,
+	state: WalkState,
 	named: ReadonlySet<Node> = new Set(),
 ): Node | null {
 	if (!node) return null;
-	const inside = (value: Node) => findFunctionStateValue(value, semantic, named);
+	const inside = (value: Node) => findFunctionStateValue(value, state, named);
 	if (isFunctionExpressionNode(node) || node.type === 'ClassExpression') return node;
 	if (is.Wrapper(node)) return inside(node.expression);
+	const imported = importedExport(node, state);
+	if (imported) return importedExportFacts(imported, state) ? node : null;
 	if (node.type === 'Identifier') {
-		const symbolId = resolvedSymbolAt(semantic(), node.start);
+		const semantic = state.semantic();
+		const symbolId = resolvedSymbolAt(semantic, node.start);
 		if (symbolId === null) return null;
-		const binding = semantic().bindings[symbolId]!;
-		const definition = soleDefinition(binding, semantic()) ?? declaredClass(binding, semantic());
+		const binding = semantic.bindings[symbolId]!;
+		const definition = soleDefinition(binding, semantic) ?? declaredClass(binding, semantic);
 		if (!definition || named.has(definition)) return null;
 		const holds =
 			isFunctionNode(definition) ||
 			definition.type === 'ClassDeclaration' ||
-			findFunctionStateValue(definition, semantic, new Set([...named, definition]));
+			findFunctionStateValue(definition, state, new Set([...named, definition]));
 		return holds ? node : null;
 	}
 	if (node.type === 'ObjectExpression')
