@@ -1,0 +1,83 @@
+{
+	"event": "contributing-improve-the-docs-run-steps",
+	"range": [
+		60,
+		400
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Two sneaker footfalls on a gravel roof, 250 ms apart: one stride of the courier's run, played as each stride starts",
+			"vary": {
+				"pitch": 0.4,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/456038.mp3@2060+200",
+						"freesound/456038.mp3@2780+200",
+						"freesound/456038.mp3@3500+200"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 140
+						}
+					],
+					"env": {
+						"points": [
+							[
+								0,
+								1
+							],
+							[
+								150,
+								0.5
+							],
+							[
+								200,
+								0
+							]
+						]
+					}
+				},
+				{
+					"at": 250,
+					"files": [
+						"freesound/456038.mp3@2780+200",
+						"freesound/456038.mp3@3500+200",
+						"freesound/456038.mp3@2060+200"
+					],
+					"gain": -2,
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 140
+						}
+					],
+					"env": {
+						"points": [
+							[
+								0,
+								1
+							],
+							[
+								150,
+								0.5
+							],
+							[
+								200,
+								0
+							]
+						]
+					}
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 30
+			}
+		}
+	]
+}

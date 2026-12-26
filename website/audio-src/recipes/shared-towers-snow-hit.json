@@ -1,0 +1,35 @@
+{
+	"event": "shared-towers-snow-hit",
+	"range": [
+		100,
+		180
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "A snowball hits a penguin: a real snowball impact",
+			"vary": {
+				"pitch": 0.5,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/378059.mp3@80+260",
+						"freesound/378059.mp3@80+240",
+						"freesound/378059.mp3@90+250"
+					],
+					"env": {
+						"attack": 2,
+						"decay": 230
+					}
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 30
+			}
+		}
+	],
+	"loudness": -1.5
+}

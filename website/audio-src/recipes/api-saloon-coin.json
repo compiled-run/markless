@@ -1,0 +1,42 @@
+{
+	"event": "api-saloon-coin",
+	"range": [
+		500,
+		600
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "He flicks your coin back and it slides down the bar: a real coin sliding across a table (seanhealey 517749)",
+			"vary": {
+				"pitch": 0.4,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/517749.mp3@527+555",
+						"freesound/517749.mp3@1830+555",
+						"freesound/517749.mp3@5465+580"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 120
+						}
+					],
+					"gain": 0,
+					"env": {
+						"attack": 3,
+						"hold": 380,
+						"decay": 180
+					}
+				}
+			],
+			"bus": {
+				"tail": -50,
+				"fade": 30
+			}
+		}
+	]
+}

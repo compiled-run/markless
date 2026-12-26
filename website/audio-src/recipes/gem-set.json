@@ -1,0 +1,127 @@
+{
+	"event": "gem-set",
+	"range": [60, 500],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Glass in metal: a pitched-up light glass tap, a light metal hit 6 ms later and a small 320-to-190 Hz seating thump",
+			"vary": { "pitch": 0.5, "gain": 1 },
+			"layers": [
+				{
+					"files": ["impact/impactGlass_light_000.ogg", "impact/impactGlass_light_001.ogg", "impact/impactGlass_light_004.ogg"],
+					"pitch": 4,
+					"trim": [0, 210],
+					"env": { "attack": 0.5, "decay": 260 },
+					"gain": -2
+				},
+				{
+					"files": ["impact/impactMetal_light_000.ogg", "impact/impactMetal_light_002.ogg", "impact/impactMetal_light_003.ogg"],
+					"at": 6,
+					"pitch": 2,
+					"filters": [
+						{ "type": "lowpass", "freq": 7000 }
+					],
+					"env": { "attack": 0.5, "decay": 150 },
+					"gain": -5
+				},
+				{
+					"synth": { "kind": "tone", "freq": 320, "length": 60, "to": 190, "glide": 40 },
+					"env": { "attack": 1, "decay": 55 },
+					"gain": -8
+				}
+			],
+			"bus": { "transient": 4, "tail": -46 }
+		},
+		{
+			"take": "b",
+			"says": "Crystal ring: a click and four synthesized inharmonic partials (2.35 to 7.4 kHz) ringing about 0.3 s over a short Kenney glass tick",
+			"vary": { "pitch": 0.5, "gain": 1 },
+			"layers": [
+				{
+					"synth": { "kind": "click", "width": 0.1, "length": 2 },
+					"gain": -2
+				},
+				{
+					"synth": {
+						"kind": "modes",
+						"length": 340,
+						"partials": [
+							{ "freq": 2350, "gain": 1, "decay": 320 },
+							{ "freq": 3710, "gain": 0.6, "decay": 230 },
+							{ "freq": 5180, "gain": 0.5, "decay": 150 },
+							{ "freq": 7420, "gain": 0.3, "decay": 90 }
+						]
+					},
+					"gain": -3
+				},
+				{ "files": ["interface/glass_002.ogg", "interface/glass_003.ogg", "interface/glass_005.ogg"], "trim": [0, 110], "gain": -6 }
+			],
+			"bus": { "transient": 5, "tail": -46 }
+		},
+		{
+			"take": "c",
+			"says": "Ceramic clack: a casino chip set down, pitched up, with a faint 4.2 and 6.8 kHz ring",
+			"vary": { "pitch": 0.5, "gain": 1 },
+			"layers": [
+				{
+					"files": ["casino/chip-lay-1.ogg", "casino/chip-lay-2.ogg", "casino/chip-lay-3.ogg"],
+					"pitch": 3,
+					"trim": [0, 150],
+					"env": { "attack": 0.5, "decay": 140 },
+					"gain": 0
+				},
+				{
+					"synth": {
+						"kind": "modes",
+						"length": 130,
+						"partials": [
+							{ "freq": 4200, "gain": 1, "decay": 120 },
+							{ "freq": 6800, "gain": 0.5, "decay": 80 }
+						]
+					},
+					"at": 4,
+					"gain": -12
+				}
+			],
+			"bus": { "transient": 3, "tail": -46 }
+		},
+		{
+			"take": "d",
+			"says": "Heavy socket: a medium metal hit, pitched down, on a click, a 140-to-70 Hz thump and a little brown-noise body",
+			"vary": { "pitch": 0.5, "gain": 1 },
+			"layers": [
+				{
+					"files": ["impact/impactMetal_medium_001.ogg", "impact/impactMetal_medium_002.ogg", "impact/impactMetal_medium_004.ogg"],
+					"pitch": -2,
+					"filters": [
+						{ "type": "lowpass", "freq": 6000 }
+					],
+					"env": { "attack": 0.5, "decay": 140 },
+					"gain": 0
+				},
+				{
+					"synth": { "kind": "click", "width": 0.1, "length": 2 },
+					"gain": -4
+				},
+				{
+					"synth": { "kind": "tone", "freq": 140, "length": 110, "to": 70, "glide": 50 },
+					"env": { "attack": 1, "decay": 100 },
+					"gain": -4
+				},
+				{
+					"synth": { "kind": "noise", "length": 60, "color": "brown" },
+					"filters": [
+						{ "type": "lowpass", "freq": 300 }
+					],
+					"env": { "attack": 1, "decay": 55 },
+					"gain": -6
+				}
+			],
+			"bus": {
+				"transient": 4,
+				"compress": { "threshold": -18, "ratio": 3, "attack": 2, "release": 60 },
+				"tail": -46
+			}
+		}
+	]
+}

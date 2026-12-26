@@ -1,0 +1,56 @@
+{
+	"event": "start-new-app-create-peek",
+	"range": [
+		80,
+		500
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "A sheet picked up: a real note being picked up off a desk, about 400 ms, as the pressed file sheet lifts and its note turns to it",
+			"vary": {
+				"pitch": 0.5,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/566189.mp3@55+420",
+						"freesound/464302.mp3@190+260",
+						"freesound/566189.mp3@55+420"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 200
+						}
+					],
+					"env": {
+						"points": [
+							[
+								0,
+								0
+							],
+							[
+								10,
+								1
+							],
+							[
+								300,
+								0.7
+							],
+							[
+								420,
+								0
+							]
+						]
+					}
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 30
+			}
+		}
+	]
+}

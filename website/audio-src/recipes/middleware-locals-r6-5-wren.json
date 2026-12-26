@@ -1,0 +1,19 @@
+{
+	"event": "middleware-locals-r6-5-wren",
+	"range": [900, 1700],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Pip the wren sings: the opening of a real Eurasian wren's song, close (Sacha.Julien), its fast bright trill cut to about 1.4 s",
+			"vary": { "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/734533.mp3@5650+1450", "freesound/734533.mp3@40150+1450", "freesound/734533.mp3@53550+1450"],
+					"filters": [{ "type": "highpass", "freq": 1200 }],
+					"env": { "attack": 8, "hold": 1150, "decay": 280 }
+				}
+			],
+			"bus": { "tail": -50, "fade": 60 }
+		}
+	]
+}

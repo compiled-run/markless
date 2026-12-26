@@ -22,7 +22,7 @@ from 1998. Here is how you give it a look.
 Open the picker. Pick **Ink**, then open it again. Try to pick **Neon**.
 
 <Code note="In the .picker[ui-open] .trigger rule, change the background to plum. Open the picker: the trigger turns plum while the list is open.">
-```tsrx title="styled-picker.tsui"
+```tsui title="styled-picker.tsui"
 import { select } from '@markless/ui';
 
 export default function StyledPicker() @{
@@ -185,7 +185,7 @@ This tip has one rule of yours on it, `position-area: inline-end`. That is enoug
 right of **Save**:
 
 <Code note="Change position-area: inline-end to block-end. The tip moves below Save, because your rule still beats the default in the layer.">
-```tsrx title="save-tip.tsui"
+```tsui title="save-tip.tsui"
 import { tooltip } from '@markless/ui';
 
 export default function SaveTip() @{
@@ -250,7 +250,7 @@ its own open or closed state, and the same CSS styles every level.
 Click the arrow next to **src**. Then use the arrow keys to walk the rows.
 
 <Code note="Add a third leaf under src, such as styles.css at level 2. Open src, then walk to the new row with the arrow keys.">
-```tsrx title="files.tsui"
+```tsui title="files.tsui"
 import { tree } from '@markless/ui';
 
 export default function Files() @{

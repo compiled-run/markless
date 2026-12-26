@@ -3,7 +3,7 @@ import { add3, dot3, mul3, sub3 } from '../kit/lathe.ts';
 import { centreOf, createCamera, ellipse, type P, type Point3, roundRect, shadowOnDesk, TAU } from '../ink/desk.ts';
 import { hatch, hull, lengthOf, line, outline, pathOf, pool, r1, resample, stroke, wash } from '../ink/ink.ts';
 import { barbs, deskPlane, pencil, plane, type Plane } from '../ink/plane.ts';
-import { ADAPTER_NOTE, DEVICES, FINDINGS, PLAN_NOTE, WROTE } from './model.ts';
+import { ADAPTER_NOTE, ADDRESS, DEVICES, FINDINGS, PLAN_NOTE, WROTE } from './model.ts';
 
 type Tier = 'source' | 'native' | 'wanted';
 interface Flat {
@@ -448,10 +448,10 @@ function compose(spec: Spec) {
 		s.tone(surface.on([[0, 0], [f.w, 0], [f.w, bar], [0, bar]]), 0.12, 2.1, 301, 6);
 		s.run(surface.on([[0, bar], [f.w, bar]]), 0.9, 302);
 		[0.55, 1.05, 1.55].forEach((u, i) => s.edge(surface.on(ellipse(u, bar / 2, 0.15, 0.15, 14)), 0.8, 303 + i));
-		const pill = surface.on(roundRect(2.3, 0.27, 6.6, 0.85, 0.28, 3), 0.002);
+		const pill = surface.on(roundRect(2.3, 0.27, 8.1, 0.85, 0.28, 3), 0.002);
 		s.paper(pill);
 		s.edge(pill, 0.8, 307);
-		s.out.texts.push({ key: 'url', text: 'beanshop.dev', m: surface.matrix(2.5, 0.76, 0.1), size: 5.6, kind: 'url' });
+		s.out.texts.push({ key: 'url', text: ADDRESS, m: surface.matrix(2.5, 0.76, 0.1), size: 5.6, kind: 'url' });
 		s.edge(edge, 2, 308, 1.6);
 		const k = Math.min((f.w - 0.6) / SCREEN.w, (f.h - bar - 0.4) / SCREEN.h);
 		simpleScreen(s, surface, (f.w - SCREEN.w * k) / 2, bar + 0.2, k, 310);

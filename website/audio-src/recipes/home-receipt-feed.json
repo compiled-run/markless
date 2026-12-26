@@ -1,0 +1,18 @@
+{
+	"event": "home-receipt-feed",
+	"range": [780, 950],
+	"takes": [
+		{
+			"take": "a",
+			"says": "A thermal receipt printer feeds out a fresh strip of paper",
+			"vary": { "pitch": 0.2, "gain": 0.4 },
+			"layers": [
+				{
+					"files": ["freesound/413838.mp3@17+895"],
+					"filters": [{ "type": "highpass", "freq": 120 }]
+				}
+			],
+			"bus": { "tail": -50, "fade": 55 }
+		}
+	]
+}

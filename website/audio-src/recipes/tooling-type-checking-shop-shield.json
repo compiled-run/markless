@@ -1,0 +1,49 @@
+{
+	"event": "tooling-type-checking-shop-shield",
+	"range": [
+		100,
+		450
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "The round wooden shield set down on the counter: a Kenney heavy wood impact with a quiet light metal tap under it for the steel rim",
+			"vary": {
+				"pitch": 0.5,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"impact/impactWood_heavy_000.ogg",
+						"impact/impactWood_heavy_002.ogg",
+						"impact/impactWood_heavy_004.ogg"
+					],
+					"gain": 0
+				},
+				{
+					"files": [
+						"impact/impactMetal_light_001.ogg",
+						"impact/impactMetal_light_003.ogg",
+						"impact/impactMetal_light_002.ogg"
+					],
+					"at": 8,
+					"pitch": -3,
+					"trim": [
+						0,
+						160
+					],
+					"env": {
+						"attack": 0.5,
+						"decay": 140
+					},
+					"gain": -12
+				}
+			],
+			"bus": {
+				"tail": -50,
+				"fade": 30
+			}
+		}
+	]
+}

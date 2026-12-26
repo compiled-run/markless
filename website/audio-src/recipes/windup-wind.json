@@ -1,0 +1,53 @@
+{
+	"event": "windup-wind",
+	"range": [25, 400],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Winding ratchet: one wrist turn of a real wind-up alarm clock's key, three different turns, played once per full turn of the robot's key",
+			"vary": { "pitch": 0.5, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/414260.mp3@318+330", "freesound/414260.mp3@1186+340", "freesound/414260.mp3@2088+330"],
+					"env": { "points": [[0, 1], [270, 0.8], [330, 0]] },
+					"gain": 0
+				}
+			],
+			"bus": { "tail": -46, "fade": 20 }
+		},
+		{
+			"take": "b",
+			"says": "Toy spring: the start of a real wind-up toy being wound, cut to 280 ms, once per full turn",
+			"vary": { "pitch": 0.5, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/118816.mp3@216+280", "freesound/118816.mp3@300+280", "freesound/118816.mp3@420+280"],
+					"filters": [{ "type": "highpass", "freq": 300 }],
+					"env": { "points": [[0, 0.8], [30, 1], [230, 0.8], [280, 0]] },
+					"gain": 0
+				}
+			],
+			"bus": { "tail": -46, "fade": 20 }
+		},
+		{
+			"take": "c",
+			"says": "One click per turn: a single real ratchet click from a wind-up mechanism, the smallest take, so fast winding stays tidy",
+			"vary": { "pitch": 0.5, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/445966.mp3@4+80", "freesound/445966.mp3@176+80", "freesound/445966.mp3@386+100"],
+					"env": { "attack": 0.2, "hold": 10, "decay": 80 },
+					"gain": 0
+				}
+			],
+			"bus": { "tail": -46, "fade": 15 }
+		},
+		{
+			"take": "d",
+			"says": "Button Sounds: lock-open press, unprocessed apart from level; a real key turning, the site's 'key turns' sound, once per full turn",
+			"vary": { "gain": 0 },
+			"layers": [{ "files": ["buttons/lock-open#down1", "buttons/lock-open#down2", "buttons/lock-open#down3"], "gain": 0 }],
+			"bus": { "tail": -50, "fade": 10 }
+		}
+	]
+}

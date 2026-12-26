@@ -1,0 +1,62 @@
+{
+	"event": "whoosh-short",
+	"range": [80, 300],
+	"takes": [
+		{
+			"take": "e",
+			"says": "Paper flick: a real sheet of paper flicked past the mic, about 140 ms; one per plane, and the two throws 250 ms apart never overlap",
+			"vary": { "pitch": 1, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/699314.mp3@15+150"],
+					"filters": [{ "type": "highpass", "freq": 300 }],
+					"env": { "points": [[0, 0.6], [60, 1], [150, 0]] },
+					"gain": 0
+				}
+			],
+			"bus": { "tail": -46, "fade": 20 }
+		},
+		{
+			"take": "f",
+			"says": "Light swish: three real swings through the air, high-passed so they read light as paper, 145 to 160 ms, for each plane leaving the hand",
+			"vary": { "pitch": 0.6, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/394101.mp3@0+190", "freesound/393811.mp3@5+200", "freesound/393814.mp3@0+195"],
+					"filters": [{ "type": "highpass", "freq": 600 }, { "type": "highshelf", "freq": 5000, "gain": 3 }],
+					"env": { "points": [[0, 0], [20, 0.7], [60, 1], [190, 0]] },
+					"gain": 0
+				}
+			],
+			"bus": { "tail": -46, "fade": 20 }
+		},
+		{
+			"take": "g",
+			"says": "Page snapping past: the end of a real page turn, the sheet sliding and its edge flicking free, 180 to 220 ms, like a plane leaving the fingers",
+			"vary": { "pitch": 0.8, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/484968.mp3@200+230", "freesound/484968.mp3@240+190", "freesound/484968.mp3@180+250"],
+					"filters": [{ "type": "highpass", "freq": 250 }],
+					"env": { "points": [[0, 0], [30, 0.6], [180, 1], [230, 0]] },
+					"gain": 0
+				}
+			],
+			"bus": { "tail": -46, "fade": 20 }
+		},
+		{
+			"take": "h",
+			"says": "Sleeve swish: the loudest 230 ms of a real cloth movement, the throwing arm rather than the plane; the softest and lowest take",
+			"vary": { "pitch": 0.8, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/320144.mp3@370+240", "freesound/320144.mp3@420+240", "freesound/320144.mp3@330+240"],
+					"filters": [{ "type": "highpass", "freq": 220 }],
+					"env": { "points": [[0, 0], [60, 0.8], [130, 1], [240, 0]] },
+					"gain": 0
+				}
+			],
+			"bus": { "tail": -46, "fade": 20 }
+		}
+	]
+}

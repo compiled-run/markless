@@ -1,0 +1,44 @@
+{
+	"event": "how-it-works-state-graph-knob",
+	"range": [
+		60,
+		300
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Knob detent: Button Sounds' HI75 knob, one click as the volume goes up a step",
+			"vary": {
+				"pitch": 0.4,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"buttons/hi75-knob#down1",
+						"buttons/hi75-knob#down2",
+						"buttons/hi75-knob#down3"
+					],
+					"gain": 0
+				},
+				{
+					"files": [
+						"buttons/hi75-knob#up1",
+						"buttons/hi75-knob#up2",
+						"buttons/hi75-knob#up3"
+					],
+					"at": 75,
+					"trim": [
+						0,
+						160
+					],
+					"gain": -3
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 20
+			}
+		}
+	]
+}

@@ -1,0 +1,51 @@
+{
+	"event": "contributing-ci-course-cheer",
+	"range": [
+		350,
+		450
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Merged: one real funny little 'yay' (Reitanna), after the commit's jump through the gate lands and the MERGED stamp is down",
+			"vary": {
+				"pitch": 0.5,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/323703.mp3@32+400"
+					],
+					"env": {
+						"points": [
+							[
+								0,
+								1
+							],
+							[
+								330,
+								0.8
+							],
+							[
+								400,
+								0
+							]
+						]
+					},
+					"gain": 0,
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 150
+						}
+					]
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 30
+			}
+		}
+	]
+}

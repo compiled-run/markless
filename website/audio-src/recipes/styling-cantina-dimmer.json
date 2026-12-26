@@ -1,0 +1,27 @@
+{
+	"event": "styling-cantina-dimmer",
+	"range": [10, 200],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Knob detent: Button Sounds' keyboard rotary knob, one 20 ms detent click per step the dimmer slides, so a slow slide ticks and a fast one ratchets",
+			"vary": { "pitch": 0.4, "gain": 1 },
+			"layers": [{ "files": ["buttons/hi75-knob#down1", "buttons/hi75-knob#down3", "buttons/hi75-knob#down5"], "gain": 0 }],
+			"bus": { "tail": -46, "fade": 5 }
+		},
+		{
+			"take": "b",
+			"says": "Selector click: Button Sounds' KVM switch, a heavier stepped click per step",
+			"vary": { "pitch": 0.4, "gain": 1 },
+			"layers": [{ "files": ["buttons/kvm-switch#down1", "buttons/kvm-switch#down2", "buttons/kvm-switch#down3"], "gain": 0 }],
+			"bus": { "tail": -46, "fade": 10 }
+		},
+		{
+			"take": "c",
+			"says": "Micro flip: Button Sounds' tiny toggle flip, the lightest click per step",
+			"vary": { "pitch": 0.4, "gain": 1 },
+			"layers": [{ "files": ["buttons/carson-microflip#down1", "buttons/carson-microflip#down2", "buttons/carson-microflip#down3"], "gain": 0 }],
+			"bus": { "tail": -46, "fade": 10 }
+		}
+	]
+}

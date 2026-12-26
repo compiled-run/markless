@@ -2,6 +2,7 @@
 import { computed, state } from '@markless/core';
 import { describeSubmit, describeSwitch, EMAILS, flip, nextEmail, SHOWN } from './form-model.ts';
 import { art } from './form.art.ts';
+import { THINGS } from '../../docs/sound.ts';
 
 export default function FormAnatomy() @{
 	let draft = state<string>(EMAILS[0]);
@@ -92,6 +93,7 @@ export default function FormAnatomy() @{
 			</g>
 			<g
 				class={prevent ? 'switch on' : 'switch'}
+				data-sound={THINGS.switchFlip}
 				tabindex="0"
 				role="switch"
 				aria-checked={prevent ? 'true' : 'false'}
@@ -322,11 +324,19 @@ export default function FormAnatomy() @{
 			}
 
 			.scene[data-drop='odd'] .newest {
-				animation: drop-a 500ms cubic-bezier(0.3, 0.7, 0.4, 1.3);
+				animation: drop-a 300ms ease-out;
 			}
 
 			.scene[data-drop='even'] .newest {
-				animation: drop-b 500ms cubic-bezier(0.3, 0.7, 0.4, 1.3);
+				animation: drop-b 300ms ease-out;
+			}
+
+			.scene[data-drop='odd'] .entry:not(.newest) {
+				animation: shift-a 300ms ease-out;
+			}
+
+			.scene[data-drop='even'] .entry:not(.newest) {
+				animation: shift-b 300ms ease-out;
 			}
 
 			.scene[data-shake='odd'] .field {
@@ -366,14 +376,26 @@ export default function FormAnatomy() @{
 			@keyframes drop-a {
 				from {
 					opacity: 0;
-					transform: translateY(-60px);
+					transform: translateY(-28px);
 				}
 			}
 
 			@keyframes drop-b {
 				from {
 					opacity: 0;
-					transform: translateY(-60px);
+					transform: translateY(-28px);
+				}
+			}
+
+			@keyframes shift-a {
+				from {
+					transform: translateY(-28px);
+				}
+			}
+
+			@keyframes shift-b {
+				from {
+					transform: translateY(-28px);
 				}
 			}
 

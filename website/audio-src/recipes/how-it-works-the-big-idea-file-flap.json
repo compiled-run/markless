@@ -1,0 +1,42 @@
+{
+	"event": "how-it-works-the-big-idea-file-flap",
+	"range": [
+		80,
+		300
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Paper note flicked: three real paper pick-ups cut from one recording, for the file sheet wobbling",
+			"vary": {
+				"pitch": 1,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/566189.mp3@640+200",
+						"freesound/566189.mp3@50+170",
+						"freesound/566189.mp3@270+170"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 150
+						}
+					],
+					"env": {
+						"attack": 1,
+						"hold": 40,
+						"decay": 140
+					},
+					"gain": 0
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 20
+			}
+		}
+	]
+}

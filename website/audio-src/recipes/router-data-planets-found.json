@@ -1,0 +1,25 @@
+{
+	"event": "router-data-planets-found",
+	"range": [200, 400],
+	"takes": [
+		{
+			"take": "a",
+			"says": "The scanner has found what lives there: a two-note rising chirp, synthesized 990 Hz then 1.48 kHz, as the answer types out",
+			"vary": { "pitch": 0, "gain": 0 },
+			"layers": [
+				{
+					"synth": { "kind": "tone", "wave": "triangle", "freq": 990, "length": 110 },
+					"env": { "attack": 2, "hold": 50, "decay": 60 },
+					"gain": -4
+				},
+				{
+					"synth": { "kind": "tone", "wave": "triangle", "freq": 1480, "length": 220 },
+					"env": { "attack": 2, "hold": 60, "decay": 160 },
+					"at": 110,
+					"gain": -4
+				}
+			],
+			"bus": { "tail": -46, "fade": 30 }
+		}
+	]
+}

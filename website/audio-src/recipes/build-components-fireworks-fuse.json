@@ -1,0 +1,47 @@
+{
+	"event": "build-components-fireworks-fuse",
+	"range": [
+		150,
+		600
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Touch paper catching: a real burning fuse's spit and fizz, 300 ms, while the blue paper glows before the rocket goes",
+			"vary": {
+				"pitch": 1,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/483320.mp3@600+300",
+						"freesound/483320.mp3@2000+300",
+						"freesound/483320.mp3@4200+300"
+					],
+					"env": {
+						"points": [
+							[
+								0,
+								1
+							],
+							[
+								200,
+								0.8
+							],
+							[
+								300,
+								0
+							]
+						]
+					},
+					"gain": 0
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 30
+			}
+		}
+	]
+}

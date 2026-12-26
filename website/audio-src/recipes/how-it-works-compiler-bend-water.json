@@ -1,0 +1,20 @@
+{
+	"event": "how-it-works-compiler-bend-water",
+	"range": [180, 380],
+	"takes": [
+		{
+			"take": "a",
+			"says": "The water lifts out of the pond: a real slosh of water (samuelcable, CC0), cut to one short surge, about 260 ms, one per step it rises",
+			"vary": { "pitch": 0.4, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/393494.mp3@0+280", "freesound/667272.mp3@0+280", "freesound/393494.mp3@300+280"],
+					"filters": [{ "type": "highpass", "freq": 150 }],
+					"env": { "attack": 8, "hold": 120, "decay": 140 },
+					"gain": 0
+				}
+			],
+			"bus": { "tail": -50, "fade": 30 }
+		}
+	]
+}

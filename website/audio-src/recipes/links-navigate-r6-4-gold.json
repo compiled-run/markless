@@ -1,0 +1,20 @@
+{
+	"event": "links-navigate-r6-4-gold",
+	"range": [600, 1000],
+	"loudness": -6,
+	"takes": [
+		{
+			"take": "a",
+			"says": "Torchlight falls on the heap: real coins jingling (yuliana_yurukova), cut to under a second",
+			"vary": { "pitch": 0.4, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/776102.mp3@2950+900", "freesound/776102.mp3@6550+900", "freesound/776102.mp3@1050+900"],
+					"filters": [{ "type": "highpass", "freq": 300 }],
+					"env": { "attack": 5, "hold": 500, "decay": 380 }
+				}
+			],
+			"bus": { "tail": -50, "fade": 120 }
+		}
+	]
+}

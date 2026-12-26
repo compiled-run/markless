@@ -1,0 +1,20 @@
+{
+	"event": "pages-slice-6-saw",
+	"range": [400, 800],
+	"loudness": -8,
+	"takes": [
+		{
+			"take": "a",
+			"says": "A handsaw cutting through the log: a real handsaw in wood (SoundsLikeYukon), push, pull, push, about 650 ms",
+			"vary": { "pitch": 0.4, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/760611.mp3@880+650", "freesound/760611.mp3@1850+650", "freesound/760611.mp3@2880+650"],
+					"filters": [{ "type": "highpass", "freq": 160 }],
+					"env": { "attack": 8, "hold": 560, "decay": 80 }
+				}
+			],
+			"bus": { "tail": -50, "fade": 40 }
+		}
+	]
+}

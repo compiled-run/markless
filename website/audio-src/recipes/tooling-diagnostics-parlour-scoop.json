@@ -1,0 +1,41 @@
+{
+	"event": "tooling-diagnostics-parlour-scoop",
+	"range": [
+		150,
+		520
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "A scoop dragged through a tub: a real scoop pulled through thick cookie dough, three different pulls, about 450 ms",
+			"vary": {
+				"pitch": 0.5,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/732392.mp3@2080+460",
+						"freesound/732392.mp3@880+440",
+						"freesound/732392.mp3@560+420"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 120
+						}
+					],
+					"env": {
+						"attack": 15,
+						"hold": 300,
+						"decay": 130
+					}
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 30
+			}
+		}
+	]
+}

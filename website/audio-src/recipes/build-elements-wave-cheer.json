@@ -1,0 +1,34 @@
+{
+	"event": "build-elements-wave-cheer",
+	"range": [600, 1500],
+	"takes": [
+		{
+			"take": "a",
+			"says": "The wave going past: a real cricket crowd roaring as a Mexican wave passes the microphone, cut to the 1.2 s a wave takes to cross the stand, swelling to its loudest about halfway",
+			"vary": { "pitch": 0.4, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/141254.mp3@14100+1200", "freesound/141254.mp3@41250+1200", "freesound/141254.mp3@14000+1200"],
+					"filters": [{ "type": "highpass", "freq": 90 }],
+					"env": { "points": [[0, 0.4], [550, 1], [850, 0.8], [1200, 0]] },
+					"gain": 0
+				}
+			],
+			"bus": { "tail": -46, "fade": 80 }
+		},
+		{
+			"take": "b",
+			"says": "Woo: a real small audience yelling woo, closer and fewer people than a, faded over 1.2 s",
+			"vary": { "pitch": 0.6, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/333421.mp3@80+1200"],
+					"filters": [{ "type": "highpass", "freq": 90 }],
+					"env": { "points": [[0, 0.6], [400, 1], [800, 0.7], [1200, 0]] },
+					"gain": 0
+				}
+			],
+			"bus": { "tail": -46, "fade": 80 }
+		}
+	]
+}

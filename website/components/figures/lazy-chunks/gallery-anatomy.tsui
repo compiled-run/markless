@@ -12,14 +12,17 @@ export default function GalleryAnatomy() @{
 	let last = state('');
 	let hover = state('');
 	let pointed = state('');
-	let touched = state(false);
 	const caption = computed(() =>
 		pointed === 'share'
 			? (ranShare ? 'share.js: downloaded at load, ran on this click' : 'share.js: downloaded at load, not run yet')
 			: pointed.startsWith('p')
 				? (ranOpen ? 'open-photo.js: downloaded at load, ran on click' : 'open-photo.js: downloaded at load, not run yet')
-				: 'Hover a photo or Share, then press it.',
+				: 'Press a photo or Share.',
 	);
+	// A finger's pointerleave comes before its click, so only a mouse leaving clears the target.
+	const leave = (event: PointerEvent) => {
+		if (event.pointerType !== 'touch') hover = '';
+	};
 	const said = computed(() => describeGallery({ open: ranOpen, share: ranShare }, shown, last));
 	const open = (i: number) => {
 		shown = i;
@@ -41,38 +44,17 @@ export default function GalleryAnatomy() @{
 		last = '';
 	};
 
-	<figure
-		class="anatomy"
-		onVisible={(event) => {
-			const host = event.target as Element;
-			if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-			let seen = true;
-			const watcher = new IntersectionObserver((entries) => {
-				seen = Boolean(entries.at(-1)?.isIntersecting);
-			});
-			watcher.observe(host);
-			const timer = setInterval(() => {
-				if (!seen || touched) return;
-				hover = hover === 'p1' ? '' : 'p1';
-			}, 1800);
-			return () => {
-				clearInterval(timer);
-				watcher.disconnect();
-			};
-		}}
-	>
+	<figure class="anatomy">
 		<button
 			type="button"
 			class="stage"
 			aria-label="A photo gallery and its network panel. Press a photo to open it, or press Share. Arrow keys pick a photo, Enter opens it, S shares."
 			onClick={() => {
-				touched = true;
 				if (hover === 'share') doShare();
 				else if (hover.startsWith('p')) open(Number(hover.slice(1)));
 				else open(picked);
 			}}
 			onKeyDown={(event) => {
-				touched = true;
 				hover = '';
 				if (event.key === 'ArrowRight') picked = (picked + 1) % 3;
 				if (event.key === 'ArrowLeft') picked = (picked + 2) % 3;
@@ -97,11 +79,10 @@ export default function GalleryAnatomy() @{
 					data-hover={hover === 'p0' ? 'yes' : 'no'}
 					data-picked={picked === 0 ? 'yes' : 'no'}
 					onPointerenter={() => {
-						touched = true;
-						hover = 'p0';
+						hover ='p0';
 						pointed = 'p0';
 					}}
-					onPointerleave={() => (hover = '')}
+					onPointerleave={leave}
 				>
 					<path class="hit" d={art.thumbs[0]!.hit} />
 					<g class="lift">
@@ -126,11 +107,10 @@ export default function GalleryAnatomy() @{
 					data-hover={hover === 'p1' ? 'yes' : 'no'}
 					data-picked={picked === 1 ? 'yes' : 'no'}
 					onPointerenter={() => {
-						touched = true;
-						hover = 'p1';
+						hover ='p1';
 						pointed = 'p1';
 					}}
-					onPointerleave={() => (hover = '')}
+					onPointerleave={leave}
 				>
 					<path class="hit" d={art.thumbs[1]!.hit} />
 					<g class="lift">
@@ -155,11 +135,10 @@ export default function GalleryAnatomy() @{
 					data-hover={hover === 'p2' ? 'yes' : 'no'}
 					data-picked={picked === 2 ? 'yes' : 'no'}
 					onPointerenter={() => {
-						touched = true;
-						hover = 'p2';
+						hover ='p2';
 						pointed = 'p2';
 					}}
-					onPointerleave={() => (hover = '')}
+					onPointerleave={leave}
 				>
 					<path class="hit" d={art.thumbs[2]!.hit} />
 					<g class="lift">
@@ -183,11 +162,10 @@ export default function GalleryAnatomy() @{
 					class="obj"
 					data-hover={hover === 'share' ? 'yes' : 'no'}
 					onPointerenter={() => {
-						touched = true;
-						hover = 'share';
+						hover ='share';
 						pointed = 'share';
 					}}
-					onPointerleave={() => (hover = '')}
+					onPointerleave={leave}
 				>
 					<path class="hit" d={art.share.hit} />
 					<g class="lift">
@@ -271,6 +249,10 @@ export default function GalleryAnatomy() @{
 
 			.paper {
 				fill: var(--sheet);
+			}
+
+			.bar {
+				fill: color-mix(in oklch, var(--sheet) 88%, var(--sheet-ink));
 			}
 
 			.kraft-fill {
@@ -469,6 +451,19 @@ export default function GalleryAnatomy() @{
 
 			.scene .pencil-text {
 				font-size: 13px;
+			}
+
+			@container anatomy (max-width: 520px) {
+				.scene .code,
+				.scene .small-print {
+					font-size: 14px;
+				}
+
+				.scene .hand,
+				.scene .pencil-text,
+				.scene .title {
+					font-size: 17px;
+				}
 			}
 
 			.empty[data-shown='no'] {

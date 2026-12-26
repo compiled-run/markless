@@ -1,0 +1,20 @@
+{
+	"event": "concepts-events-safe-shut",
+	"range": [60, 700],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Heavy door home: a real heavy metal impact pitched down, the safe door meeting its frame at the end of its 600 ms swing shut",
+			"vary": { "pitch": 0.4, "gain": 1 },
+			"layers": [{ "files": ["impact/impactMetal_heavy_000.ogg", "impact/impactMetal_heavy_002.ogg", "impact/impactMetal_heavy_004.ogg"], "pitch": -3, "trim": [0, 450], "env": { "attack": 0.5, "decay": 420 }, "gain": 0 }],
+			"bus": { "transient": 3, "tail": -46, "fade": 40 }
+		},
+		{
+			"take": "b",
+			"says": "Safe clunk: a short metal clunk from the real business safe recording, about 200 ms, for the door closing",
+			"vary": { "pitch": 0.4, "gain": 1 },
+			"layers": [{ "files": ["freesound/17972.mp3@10780+220"], "env": { "attack": 0.3, "hold": 40, "decay": 180 }, "gain": 0 }],
+			"bus": { "tail": -46, "fade": 25 }
+		}
+	]
+}

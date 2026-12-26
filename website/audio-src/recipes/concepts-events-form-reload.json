@@ -1,0 +1,13 @@
+{
+	"event": "concepts-events-form-reload",
+	"range": [100, 400],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Page wiped: the end of a real page turn, the sheet sliding away, about 250 ms, while the reload arrow spins and the page blanks out in 245 ms",
+			"vary": { "pitch": 0.5, "gain": 1 },
+			"layers": [{ "files": ["freesound/484968.mp3@180+260", "freesound/484968.mp3@200+240", "freesound/484968.mp3@220+250"], "gain": 0 }],
+			"bus": { "tail": -46, "fade": 30 }
+		}
+	]
+}

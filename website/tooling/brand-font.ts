@@ -5,21 +5,15 @@ import { fileURLToPath } from 'node:url';
 import type { Plugin } from 'vite';
 
 export const BRAND_FONT_DIR = fileURLToPath(new URL('../styles/fonts/', import.meta.url));
-export const BRAND_FONT_FILES = [
-	'JoyElia-Regular.woff2',
-	'JoyElia-Regular.woff',
-	'JoyElia-Bold.woff2',
-	'JoyElia-Bold.woff',
+/** The brand face's files the site serves: per weight, the site's subset and the file for old browsers. */
+export const BRAND_FONT_FACES = [
+	{ weight: '400', woff2: 'JoyElia-Regular-site.woff2', woff: 'JoyElia-Regular.woff' },
+	{ weight: '700', woff2: 'JoyElia-Bold-site.woff2', woff: 'JoyElia-Bold.woff' },
 ] as const;
-/** The brand face's files the page preloads, regular then bold. */
-export const BRAND_FONT_PRELOADS = ['JoyElia-Regular.woff2', 'JoyElia-Bold.woff2'] as const;
+export const BRAND_FONT_FILES: readonly string[] = BRAND_FONT_FACES.flatMap(({ woff2, woff }) => [woff2, woff]);
 
-/** The stylesheet `global.css` imports for the brand face. */
-export const BRAND_FONT_CSS = '#brand-font.css';
-/** The module that lists the brand face files the document preloads. */
-export const BRAND_FONT_MODULE = 'virtual:brand-font-preloads';
-
-const STYLES_DIR = fileURLToPath(new URL('../styles/', import.meta.url));
+/** The module that lists the brand face's files as built asset URLs, empty without them. */
+export const BRAND_FONT_MODULE = 'virtual:brand-font';
 
 export type BrandFontMode = 'brand' | 'fallback';
 
@@ -32,13 +26,18 @@ export function brandFontMode(dir: string = BRAND_FONT_DIR): BrandFontMode {
 	throw new Error(`The brand font in ${dir} is incomplete: ${missing.join(', ')} missing.`);
 }
 
-/** The module source for {@link BRAND_FONT_MODULE}: each preloaded file as a hashed asset URL, or none. */
-export function brandFontPreloadsModule(mode: BrandFontMode, dir: string = BRAND_FONT_DIR): string {
+/** The module source for {@link BRAND_FONT_MODULE}. */
+export function brandFontModule(mode: BrandFontMode, dir: string = BRAND_FONT_DIR): string {
 	if (mode === 'fallback') return 'export default [];\n';
-	const imports = BRAND_FONT_PRELOADS.map(
-		(file, index) => `import font${index} from ${JSON.stringify(`${join(dir, file)}?url`)};`,
+	const url = (file: string) => JSON.stringify(`${join(dir, file)}?url`);
+	const imports = BRAND_FONT_FACES.flatMap(({ woff2, woff }, index) => [
+		`import woff2_${index} from ${url(woff2)};`,
+		`import woff_${index} from ${url(woff)};`,
+	]);
+	const faces = BRAND_FONT_FACES.map(
+		({ weight }, index) => `{ weight: '${weight}', woff2: woff2_${index}, woff: woff_${index} }`,
 	);
-	return `${imports.join('\n')}\nexport default [${BRAND_FONT_PRELOADS.map((_, index) => `font${index}`).join(', ')}];\n`;
+	return `${imports.join('\n')}\nexport default [${faces.join(', ')}];\n`;
 }
 
 export function brandFont(dir: string = BRAND_FONT_DIR): Plugin {
@@ -46,20 +45,16 @@ export function brandFont(dir: string = BRAND_FONT_DIR): Plugin {
 	const resolved = `\0${BRAND_FONT_MODULE}`;
 	return {
 		name: 'compiled-website:brand-font',
-		config() {
-			const stylesheet = mode === 'brand' ? 'brand-font.css' : 'brand-font-fallback.css';
-			return { resolve: { alias: [{ find: BRAND_FONT_CSS, replacement: join(STYLES_DIR, stylesheet) }] } };
-		},
 		resolveId: {
-			filter: { id: /^virtual:brand-font-preloads$/ },
+			filter: { id: /^virtual:brand-font$/ },
 			handler() {
 				return resolved;
 			},
 		},
 		load: {
-			filter: { id: /^\0virtual:brand-font-preloads$/ },
+			filter: { id: /^\0virtual:brand-font$/ },
 			handler() {
-				return brandFontPreloadsModule(mode, dir);
+				return brandFontModule(mode, dir);
 			},
 		},
 	};

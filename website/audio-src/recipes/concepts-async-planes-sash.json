@@ -1,0 +1,20 @@
+{
+	"event": "concepts-async-planes-sash",
+	"range": [120, 400],
+	"loudness": -5,
+	"takes": [
+		{
+			"take": "a",
+			"says": "Window opens: the real slide of a wooden sash window going up, about 250 ms, across the street as the window opens for the planes (its 200 ms rise)",
+			"vary": { "pitch": 0.6, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/565086.mp3@460+260", "freesound/565086.mp3@3700+260", "freesound/565086.mp3@460+260"],
+					"filters": [{ "type": "highpass", "freq": 120 }],
+					"env": { "points": [[0, 0.3], [40, 1], [200, 0.8], [260, 0]] }
+				}
+			],
+			"bus": { "tail": -46, "fade": 20 }
+		}
+	]
+}

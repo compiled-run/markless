@@ -1,0 +1,14 @@
+{
+	"event": "links-early-r6-6-draw",
+	"range": [300, 450],
+	"loudness": -5,
+	"takes": [
+		{
+			"take": "a",
+			"says": "The caddie drawing a club out of the bag while the golfer waits: a real club sliding out of a golf bag (170129), short and soft",
+			"vary": { "pitch": 0.3, "gain": 1 },
+			"layers": [{ "files": ["freesound/408261.mp3@1820+380"], "env": { "attack": 20, "hold": 200, "decay": 160 } }],
+			"bus": { "tail": -45, "fade": 60 }
+		}
+	]
+}

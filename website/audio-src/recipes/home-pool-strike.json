@@ -1,0 +1,36 @@
+{
+	"event": "home-pool-strike",
+	"range": [
+		90,
+		250
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "The cue tip strikes the white ball",
+			"vary": {
+				"pitch": 0.22,
+				"gain": 0.4
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/675330.mp3@251+138",
+						"freesound/675330.mp3@3811+145",
+						"freesound/675330.mp3@7216+154"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 100
+						}
+					]
+				}
+			],
+			"bus": {
+				"tail": -48,
+				"fade": 40
+			}
+		}
+	]
+}

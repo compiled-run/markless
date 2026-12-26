@@ -1,0 +1,39 @@
+{
+	"event": "shared-god-hands-rain",
+	"range": [
+		3000,
+		5000
+	],
+	"loudness": -8,
+	"bitrate": 64,
+	"takes": [
+		{
+			"take": "a",
+			"says": "Rain falls from the cloud over the island: a real light rain recording, looped without a seam while it rains",
+			"layers": [
+				{
+					"files": [
+						"freesound/554419.mp3@2000+4000",
+						"freesound/554419.mp3@12000+4000",
+						"freesound/554419.mp3@40000+4000"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 150
+						},
+						{
+							"type": "lowpass",
+							"freq": 10000
+						}
+					]
+				}
+			],
+			"bus": {
+				"tail": -90,
+				"fade": 0,
+				"loop": 500
+			}
+		}
+	]
+}

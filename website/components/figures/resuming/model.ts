@@ -1,4 +1,4 @@
-// The chess toy's rules: where each piece stands, which moves are legal (captures included; check, castling and en passant left out), how a move is written, and how the side to move replies.
+// The chess toy's rules: where each piece stands, which moves are legal (captures included; check, castling and en passant left out), and how the side to move replies.
 export type Kind = 'pawn' | 'rook' | 'knight' | 'bishop' | 'queen' | 'king';
 export type Piece = { readonly id: string; readonly kind: Kind; readonly white: boolean; readonly square: string };
 /** Where each piece on the board stands; a captured piece has no entry. */
@@ -19,8 +19,6 @@ export const PIECES: ReadonlyArray<Piece> = [
 ];
 
 export const START: Position = Object.fromEntries(PIECES.map((p) => [p.id, p.square]));
-/** The move number the score sheet starts on: the game is already under way. */
-export const FIRST_MOVE = 9;
 export const FILES = 'abcdefgh';
 
 const pieceOf = (id: string) => PIECES.find((p) => p.id === id)!;
@@ -93,16 +91,6 @@ export function after(position: Position, id: string, to: string): Position {
 	return next;
 }
 
-const LETTER: Record<Kind, string> = { king: 'K', queen: 'Q', rook: 'R', bishop: 'B', knight: 'N', pawn: '' };
-
-/** The move as written on a score sheet: Nxe5, Bb5, dxe5. */
-export function noteOf(position: Position, id: string, to: string): string {
-	const piece = pieceOf(id);
-	const takes = whoIsOn(position, to) !== '';
-	const letter = piece.kind === 'pawn' && takes ? position[id]![0]! : LETTER[piece.kind];
-	return letter + (takes ? 'x' : '') + to;
-}
-
 const CENTRE = (square: string) => {
 	const [f, r] = coords(square);
 	return Math.abs(f - 3.5) + Math.abs(r - 4.5);
@@ -134,13 +122,15 @@ export const isWhite = (id: string) => pieceOf(id).white;
 
 export function describeMove(position: Position, id: string, to: string): string {
 	const taken = whoIsOn(position, to);
-	return `The ${nameOf(id)} moved from ${position[id]} to ${to}${taken ? `, taking the ${nameOf(taken)}` : ''}. Nothing else moved, and the game did not start over.`;
+	return `The ${nameOf(id)} moved from ${position[id]} to ${to}${taken ? `, taking the ${nameOf(taken)}` : ''}.`;
 }
+
+export const SAME_GAME = 'Nothing else moved, and the game did not start over.';
 
 export const describeRefusal = (id: string, to: string) => `The ${nameOf(id)} cannot move to ${to}, so it slid back.`;
 export const describeTurn = (white: boolean) => `It is ${white ? 'white' : 'black'}'s move, so that piece slid back.`;
 
-export const START_SAID = 'A chess game left mid-game. Drag a piece to a dotted square, or press Next move and the side to move replies from where the game stands.';
+export const START_SAID = 'A chess game left mid-game. Drag a white piece to a dotted square, and black replies from where the game stands.';
 
 /** The square whose centre lies nearest a point on the drawing. */
 export function nearestSquare(squares: Readonly<Record<string, readonly [number, number]>>, x: number, y: number): string {
@@ -161,14 +151,4 @@ export function placeOf(squares: Readonly<Record<string, readonly [number, numbe
 	const a = squares[START[id]!]!;
 	const b = squares[square || START[id]!]!;
 	return `transform:translate(${Math.round((b[0] - a[0] + dx) * 10) / 10}px,${Math.round((b[1] - a[1] + dy) * 10) / 10}px)`;
-}
-
-/** The score sheet's lines, newest first: white's moves as "9. Nxe5", black's as "9… Nxe5". */
-export function sheetLines(notes: ReadonlyArray<string>, rows: number): string[] {
-	const out: string[] = [];
-	for (let i = 0; i < rows; i++) {
-		const n = notes.length - 1 - i;
-		out.push(n >= 0 ? `${FIRST_MOVE + Math.floor(n / 2)}${n % 2 === 0 ? '.' : '…'} ${notes[n]}` : '');
-	}
-	return out;
 }

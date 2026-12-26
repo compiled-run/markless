@@ -4,6 +4,7 @@ import { github, panels } from '../components/docs/navbar/sections.ts';
 import { SEARCH_INDEX_FILE } from '../components/docs/search/search-load.ts';
 import { pagerFor } from '../nav.ts';
 import { asset } from '../site-base.ts';
+import { unwatched } from '../../scripts/test-utils/unwatched-box.ts';
 
 const POLL = { timeout: 15_000 };
 
@@ -52,8 +53,9 @@ async function surfaceWhileScrolling(page: Page, selector: string, offsets: read
 	return captures.map((capture) => capture.equals(captures[0]!));
 }
 
+/** In the page's right margin: over the article a code editor could take the wheel. */
 async function restPointer(page: Page) {
-	await page.mouse.move(800, 980, { steps: 4 });
+	await page.mouse.move(1590, 980, { steps: 4 });
 	await page.keyboard.press('Escape');
 	await expect.poll(() => page.locator('.nav-pill [ui-open]').count(), POLL).toBe(0);
 }
@@ -104,9 +106,7 @@ export default box(
 		modes: ['dev'],
 	},
 	async ({ pipeline, receipt }) => {
-		const server = await pipeline.dev({
-			config: (config) => ({ ...config, server: { ...config.server, watch: null } }),
-		});
+		const server = await pipeline.dev({ config: unwatched });
 		const url = (path: string) => new URL(path, server.url).href;
 		// A page's first compile writes its code-block modules, and a new module file reloads open pages.
 		const nextFromHome = [pagerFor('/').nextHref];
@@ -213,15 +213,25 @@ export default box(
 
 			// The arrow keys walk the bar in document order and wrap, as QDS's do.
 			await page.locator('.nav-pill .brand-link').focus();
-			for (const stop of ['Markless on GitHub', 'Docs', 'Migrate', 'Learn', 'Search the docs', 'Switch to the dark theme', 'Markless home']) {
+			for (const stop of ['Markless on GitHub', 'Docs', 'Migrate', 'Learn', 'Turn sound off', 'Switch to the dark theme', 'Markless home']) {
 				await page.keyboard.press('ArrowRight');
 				await expect.poll(() => focused(page), { ...POLL, message: `ArrowRight reaches ${stop}` }).toBe(stop);
 			}
 
-			// The search button opens the search, and pressing it must not reach another button's handler.
+			// The sound button switches the sound and hands focus to its other half, and pressing it must not reach another button's handler.
 			const themeBefore = await page.evaluate(() => document.documentElement.className);
-			await page.locator('.nav-pill button[aria-label="Search the docs"]').click();
 			const search = page.getByRole('dialog', { name: 'Search the docs' });
+			for (const [pressed, next] of [['Turn sound off', 'Turn sound on'], ['Turn sound on', 'Turn sound off']] as const) {
+				await page.locator(`.nav-pill button[aria-label="${pressed}"]`).click();
+				await expect(page.locator(`.nav-pill button[aria-label="${next}"]`)).toBeVisible(POLL);
+				await expect(page.locator(`.nav-pill button[aria-label="${pressed}"]`)).toBeHidden();
+				await expect.poll(() => focused(page), POLL).toBe(next);
+				expect(await page.evaluate(() => document.documentElement.className)).toBe(themeBefore);
+				await expect(search, 'the sound button leaves the search closed').toBeHidden();
+			}
+
+			// The keys open the search from inside the bar and change nothing else in it.
+			await page.keyboard.press('ControlOrMeta+k');
 			await expect(search).toBeVisible({ timeout: 30_000 });
 			expect(await page.evaluate(() => document.documentElement.className)).toBe(themeBefore);
 			await page.keyboard.press('Escape');
@@ -233,7 +243,7 @@ export default box(
 				await page.locator('.nav-pill .theme-toggle:visible').click();
 				await page.waitForTimeout(800);
 				await expect(search, 'the theme toggle leaves the search closed').toBeHidden();
-				const next = page.locator('nav[aria-label="Page navigation"] a', { hasText: 'NEXT' });
+				const next = page.locator('nav[aria-label="Page navigation"] .pager-next');
 				const nextPath = new URL((await next.getAttribute('href'))!, server.url).pathname;
 				await navigateBy(page, () => next.click(), nextPath);
 				await page.waitForTimeout(300);
@@ -245,7 +255,10 @@ export default box(
 			const mobile = await browser.newPage({ viewport: { width: 390, height: 844 } });
 			mobile.on('pageerror', (error) => errors.push(String(error)));
 			await mobile.goto(url('/concepts/state'), { waitUntil: 'networkidle' });
-			expect(await surfaceWhileScrolling(mobile, '.mobile-menu > .mobile-bar', [0, 17, 250, 1201]), 'the grain inside the top bar stays put while the page scrolls').toEqual([true, true, true, true]);
+			// The top bar lies under the page's grain on purpose, so it reads as the same sheet; without that grain nothing in it may move.
+			const noGrain = await mobile.addStyleTag({ content: 'body::before, body::after { visibility: hidden !important; }' });
+			expect(await surfaceWhileScrolling(mobile, '.mobile-menu > .mobile-bar', [0, 17, 250, 1201]), 'no part of the page shows through the top bar while it scrolls').toEqual([true, true, true, true]);
+			await noGrain.evaluate((style) => style.parentNode!.removeChild(style));
 			await mobile.evaluate(() => scrollTo(0, 0));
 			for (const path of ['/router/pages', '/start/migrate', '/how-it-works']) {
 				await mobile.locator('.mobile-bar [aria-label="Open menu"]').click();
@@ -268,7 +281,7 @@ export default box(
 			await expect(mobile.locator('.menu-panel')).toBeHidden(POLL);
 			await expect.poll(() => focused(mobile), POLL).toBe('Open menu');
 			expect(errors).toEqual([]);
-			await receipt.capture('navbar works after seven in-place navigations, scroll-away matches on every page, the theme toggle never shows the wrong drawing, and the paper grain inside the bars stays put while the page scrolls');
+			await receipt.capture('navbar works after seven in-place navigations, scroll-away matches on every page, the theme toggle never shows the wrong drawing, the paper grain inside the floating bar stays put and no page shows through the top bar while the page scrolls');
 		} finally {
 			await browser.close();
 		}

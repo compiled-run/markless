@@ -1,0 +1,100 @@
+{
+	"event": "build-shared-far-cabin-chime",
+	"range": [
+		250,
+		1400
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Cabin call chime: one clear high electronic ding, C6 with a soft octave, ringing about 0.9 s, the tone an airliner plays when a passenger presses call",
+			"vary": {
+				"pitch": 0.1,
+				"gain": 0.5
+			},
+			"layers": [
+				{
+					"synth": {
+						"kind": "modes",
+						"length": 1600,
+						"partials": [
+							{
+								"freq": 1047,
+								"gain": 1,
+								"decay": 2000
+							},
+							{
+								"freq": 2094,
+								"gain": 0.25,
+								"decay": 450
+							},
+							{
+								"freq": 3141,
+								"gain": 0.08,
+								"decay": 200
+							}
+						]
+					},
+					"env": {
+						"attack": 4,
+						"hold": 10,
+						"decay": 1800
+					},
+					"filters": [
+						{
+							"type": "lowpass",
+							"freq": 6000
+						}
+					]
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 30
+			}
+		},
+		{
+			"take": "b",
+			"says": "Softer cabin chime: a rounder E5 ding with a quick upper partial, about 0.8 s, quieter and warmer than a",
+			"vary": {
+				"pitch": 0.1,
+				"gain": 0.5
+			},
+			"layers": [
+				{
+					"synth": {
+						"kind": "modes",
+						"length": 900,
+						"partials": [
+							{
+								"freq": 659,
+								"gain": 1,
+								"decay": 800
+							},
+							{
+								"freq": 1318,
+								"gain": 0.35,
+								"decay": 300
+							}
+						]
+					},
+					"env": {
+						"attack": 6,
+						"hold": 10,
+						"decay": 800
+					},
+					"filters": [
+						{
+							"type": "lowpass",
+							"freq": 4500
+						}
+					]
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 30
+			}
+		}
+	]
+}

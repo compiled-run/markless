@@ -1,0 +1,144 @@
+import SiteNavbar from '../components/docs/navbar/site-navbar.tsui';
+import Sidebar from '../components/docs/sidebar.tsui';
+
+<SiteNavbar />
+<Sidebar />
+
+[← Reading a .tsui file](/start/reading-tsui)
+
+# 4. Unidentified flying cow
+
+[1. Midnight catch](/_reading-variants) · [2. One more scoop](/_reading-2) · [3. The bog choir](/_reading-3) · **4. Unidentified flying cow** · [5. The last train](/_reading-5) · [6. Say boo!](/_reading-6)
+
+## Text, attributes and handlers
+
+An empty spaceship. A perfectly ordinary cow. Can cows fly?
+
+<Code bleed resultSize={40} lines={14} steps={[{ label: "Tap Beam me up. Watch the picture and the button label change.", shows: "Back to Earth" }, { label: "Change `state(false)` to `state(true)` to start at the end.", source: "state(true)" }]}>
+```tsui title="saucer.tsui"
+import { state } from '@markless/core';
+import './style.css';
+
+export default function Saucer() @{
+	let flying = state(false);
+
+	<button
+		class="visitors"
+		aria-pressed={flying}
+		onClick={() => flying = !flying}
+	>
+		{flying ? 'Back to Earth' : 'Beam me up'}
+	</button>
+}
+```
+```css title="style.css"
+.visitors {
+	display: grid;
+	justify-items: center;
+	width: 100%;
+	margin: 4% auto;
+	border: 0;
+	padding: 0;
+	color: inherit;
+	background: none;
+	font: 700 1.05rem 'Shantell Sans', sans-serif;
+	cursor: pointer;
+}
+
+.visitors::before {
+	content: '';
+	width: 100%;
+	aspect-ratio: 320 / 216;
+	background: url(/examples/ink/reading-visitors.svg)
+		left center / 400% 100% no-repeat;
+}
+
+.visitors[aria-pressed=true]::before {
+	background-position-x: 100%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.visitors[aria-pressed=true]::before {
+		animation: visitors-play .5s steps(3);
+	}
+	@keyframes visitors-play {
+		from { background-position-x: 0%; }
+		to { background-position-x: 100%; }
+	}
+}
+```
+</Code>
+
+## Instructions, one step at a time
+
+Lift the cow in three hops. How much farther to the spaceship?
+
+<Code bleed resultSize={40} lines={17} steps={[{ label: "Lift the cow until it reaches the saucer. Send it back to the field.", shows: "8 m up · 0 m to go" }, { label: "Try `state(2)` to start one tap from the end.", source: "state(2)" }]}>
+```tsui title="beam.tsui"
+import { state } from '@markless/core';
+import { heights } from './heights.ts';
+import './style.css';
+
+export default function Beam() @{
+	let level = state(0);
+	const lastStep = heights.length - 1;
+
+	<section>
+		@{
+			const height = heights[level];
+			const left = 8 - height;
+			const done = level === lastStep;
+			<button
+				class="visitors-steps"
+				style={'--step:' + level}
+				onClick={() => {
+					level = done ? 0 : level + 1;
+				}}
+			>
+				{height} m up · {left} m to go
+				<span>{done ? 'Start over' : 'Lift higher'}</span>
+			</button>
+		}
+	</section>
+}
+```
+```ts title="heights.ts"
+export const heights = [
+	0,
+	2,
+	5,
+	8,
+];
+```
+```css title="style.css"
+.visitors-steps {
+	display: grid;
+	justify-items: center;
+	width: 100%;
+	margin: 4% auto;
+	border: 0;
+	padding: 0;
+	color: inherit;
+	background: none;
+	font: 700 1.05rem 'Shantell Sans', sans-serif;
+	cursor: pointer;
+}
+
+.visitors-steps::before {
+	content: '';
+	width: 100%;
+	aspect-ratio: 320 / 216;
+	background: url(/examples/ink/reading-visitors.svg)
+		left center / 400% 100% no-repeat;
+	background-position-x: calc(var(--step) * 100% / 3);
+}
+
+.visitors-steps span {
+	margin-top: .3em;
+	font-size: .85em;
+	font-weight: 500;
+}
+```
+</Code>
+
+[1. Midnight catch](/_reading-variants) · [2. One more scoop](/_reading-2) · [3. The bog choir](/_reading-3) · **4. Unidentified flying cow** · [5. The last train](/_reading-5) · [6. Say boo!](/_reading-6)

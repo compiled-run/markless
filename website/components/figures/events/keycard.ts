@@ -1,15 +1,15 @@
 // One keyboard key, the event card it drops, and the open hand that is your handler.
 import { ellipse, jitter, roundRect } from '../ink/desk.ts';
-import { hatch, line, outline, pathOf, resample, wash } from '../ink/ink.ts';
+import { hatch, line, outline, pathOf, r1, resample, stroke, wash } from '../ink/ink.ts';
 import type { P } from '../ink/ink.ts';
 
 export const WIDTH = 680;
-export const HEIGHT = 280;
+export const HEIGHT = 196;
 
-const KEY = { x: 40, y: 70, w: 150, h: 140 };
-const HAND = { x: 430, y: 150 };
-/** Where the event card rests in the hand, and where it starts under the key. */
-export const CARD = { w: 150, h: 78, restX: 448, restY: 104, fromX: 44, fromY: 150 };
+const KEY = { x: 100, y: 24, w: 150, h: 140 };
+const HAND = { x: 372, y: 104 };
+/** Where the event card starts under the key, where it peaks in flight, and where it rests in the hand. The keyframes in keycard-anatomy.tsui use these numbers. */
+export const CARD = { w: 150, h: 78, fromX: 104, fromY: 104, midX: 262, midY: 14, midTurn: -6, restX: 390, restY: 58, restTurn: -3 };
 
 function keyArt() {
 	const { x, y, w, h } = KEY;
@@ -54,7 +54,31 @@ function handArt() {
 	};
 }
 
+const placed = (pts: P[], dx: number, dy: number, turn: number): P[] => {
+	const a = (turn * Math.PI) / 180;
+	return pts.map(([px, py]) => [r1(dx + px * Math.cos(a) - py * Math.sin(a)), r1(dy + px * Math.sin(a) + py * Math.cos(a))]);
+};
+
+/** The rest-state hint in pencil: the card sketched at its mid-flight pose and a loose arrow from it down into the palm. */
+function ghostArt() {
+	const { w, h, midX, midY, midTurn } = CARD;
+	const card = placed(roundRect(0, 0, w, h, 8), midX, midY, midTurn);
+	const rule = placed([[12, 26], [w - 14, 27]], midX, midY, midTurn);
+	const sketch = [pathOf(jitter(resample(card, 7, true), 9301, 1.1), true), pathOf(jitter(resample(card, 9, true), 9302, 1.6), true), pathOf(jitter(resample(rule, 6), 9303, 0.6))];
+	const [start] = placed([[w + 8, h * 0.42]], midX, midY, midTurn);
+	const arc: P[] = resample([start!, [start![0] + 26, start![1] + 6], [HAND.x + 104, HAND.y - 44], [HAND.x + 96, HAND.y - 12]], 3);
+	const smooth = arc.map((p, i, all) => (i === 0 || i === all.length - 1 ? p : ([(all[i - 1]![0] + p[0] + all[i + 1]![0]) / 3, (all[i - 1]![1] + p[1] + all[i + 1]![1]) / 3] as P)));
+	const end = smooth.at(-1)!;
+	const prev = smooth.at(-4)!;
+	const ang = Math.atan2(end[1] - prev[1], end[0] - prev[0]);
+	const head = (s: number): P[] => [[end[0] - Math.cos(ang + s) * 9, end[1] - Math.sin(ang + s) * 9], end];
+	return {
+		card: sketch.join(''),
+		arrow: line(smooth, { w: 1.1, seed: 9304, over: 1 }) + stroke(head(0.45), { w: 1.1, seed: 9305, over: 0.5 }) + stroke(head(-0.45), { w: 1.1, seed: 9306, over: 0.5 }),
+	};
+}
+
 /** The whole figure, frozen into keycard.art.ts. */
 export function drawing() {
-	return { width: WIDTH, height: HEIGHT, key: keyArt(), card: cardArt(), hand: handArt() };
+	return { width: WIDTH, height: HEIGHT, key: keyArt(), card: cardArt(), hand: handArt(), ghost: ghostArt() };
 }

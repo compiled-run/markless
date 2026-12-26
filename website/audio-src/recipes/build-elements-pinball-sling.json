@@ -1,0 +1,27 @@
+{
+	"event": "build-elements-pinball-sling",
+	"range": [60, 260],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Slingshot kick: a coil thwack from the same 1977 Gottlieb table's flipper solenoids, under a short rubber thud as the band snaps the ball away",
+			"vary": { "pitch": 0.6, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/450270.mp3@681+140", "freesound/450270.mp3@5321+140", "freesound/450270.mp3@8606+140"],
+					"filters": [{ "type": "highpass", "freq": 90 }],
+					"env": { "attack": 0.2, "hold": 20, "decay": 110 },
+					"gain": 0
+				},
+				{
+					"files": ["impact/impactSoft_medium_000.ogg", "impact/impactSoft_medium_001.ogg", "impact/impactSoft_medium_002.ogg"],
+					"trim": [0, 70],
+					"pitch": 3,
+					"env": { "attack": 0.3, "decay": 60 },
+					"gain": -9
+				}
+			],
+			"bus": { "tail": -46, "fade": 20 }
+		}
+	]
+}

@@ -1,0 +1,44 @@
+{
+	"event": "how-it-works-the-big-idea-seat-tap",
+	"range": [
+		60,
+		300
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Soft tap: Button Sounds' low thumps, a seat tapped on the phone",
+			"vary": {
+				"pitch": 0.4,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"buttons/low-thumps#down1",
+						"buttons/low-thumps#down2",
+						"buttons/low-thumps#down3"
+					],
+					"gain": 0
+				},
+				{
+					"files": [
+						"buttons/low-thumps#up1",
+						"buttons/low-thumps#up2",
+						"buttons/low-thumps#up3"
+					],
+					"at": 75,
+					"trim": [
+						0,
+						160
+					],
+					"gain": -3
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 20
+			}
+		}
+	]
+}

@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { drawing, SIDES, STOPS } from './tour.ts';
+import { compactArt } from '../ink/compact-path.ts';
 
 const art = drawing();
 const repo = new URL('../../../../', import.meta.url);
@@ -15,7 +16,7 @@ describe('repo tour figure', () => {
 		const module = `// Written by repo-tour.test.ts from tour.ts. Refresh with the figure tests and -u.
 import type { drawing } from './tour.ts';
 
-export const art: ReturnType<typeof drawing> = ${JSON.stringify(art, null, '\t')};
+export const art: ReturnType<typeof drawing> = ${JSON.stringify(compactArt(art), null, '\t')};
 `;
 		await expect(module).toMatchFileSnapshot('./tour.art.ts');
 	});

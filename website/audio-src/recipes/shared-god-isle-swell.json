@@ -1,0 +1,61 @@
+{
+	"event": "shared-god-isle-swell",
+	"range": [
+		900,
+		2000
+	],
+	"loudness": -4,
+	"takes": [
+		{
+			"take": "a",
+			"says": "The tide comes in: one real wave rolling up a beach and washing out, cut to about 1.6 s, rising into the break as the sea climbs the sand",
+			"vary": {
+				"pitch": 0.5,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/530699.mp3@1100+1600",
+						"freesound/530699.mp3@3300+1600",
+						"freesound/530699.mp3@7500+1600"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 90
+						},
+						{
+							"type": "lowpass",
+							"freq": 9000
+						}
+					],
+					"env": {
+						"points": [
+							[
+								0,
+								0.15
+							],
+							[
+								450,
+								1
+							],
+							[
+								1000,
+								0.6
+							],
+							[
+								1600,
+								0
+							]
+						]
+					}
+				}
+			],
+			"bus": {
+				"tail": -50,
+				"fade": 200
+			}
+		}
+	]
+}

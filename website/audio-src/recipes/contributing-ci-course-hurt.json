@@ -1,0 +1,45 @@
+{
+	"event": "contributing-ci-course-hurt",
+	"range": [
+		150,
+		320
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Walking into the bug: a real cartoon-weight punch impact (Kenney), the bonk that knocks the commit back to the start",
+			"vary": {
+				"pitch": 0.5,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"impact/impactPunch_medium_000.ogg",
+						"impact/impactPunch_medium_002.ogg",
+						"impact/impactPunch_medium_004.ogg"
+					],
+					"trim": [
+						0,
+						260
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 100
+						}
+					],
+					"env": {
+						"attack": 0.3,
+						"decay": 250
+					},
+					"gain": 0
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 20
+			}
+		}
+	]
+}

@@ -1,0 +1,19 @@
+{
+	"event": "how-it-works-resuming-scratch-sock",
+	"range": [150, 400],
+	"takes": [
+		{
+			"take": "a",
+			"says": "One sock dropped on the counter: a short real cloth grab (j1987), soft and dull",
+			"vary": { "pitch": 0.8, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/237047.mp3@13150+260"],
+					"filters": [{ "type": "highpass", "freq": 120 }, { "type": "lowpass", "freq": 6000 }],
+					"env": { "attack": 3, "hold": 120, "decay": 130 }
+				}
+			],
+			"bus": { "tail": -50, "fade": 30 }
+		}
+	]
+}

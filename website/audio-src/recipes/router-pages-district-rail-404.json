@@ -1,0 +1,64 @@
+{
+	"event": "router-pages-district-rail-404",
+	"range": [
+		300,
+		2600
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "The train rolls past 12 onto the spur and stops at the buffers, then the station's quiet two-note announcement chime: the same real rail clicks, and 700 ms later a real station ding-dong (LG, Duisburg), rumble filtered out, 6 dB under the wheels",
+			"vary": {
+				"pitch": 0.4,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/817158.mp3@1000+650",
+						"freesound/817158.mp3@3000+650",
+						"freesound/817158.mp3@5000+650"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 120
+						}
+					],
+					"env": {
+						"attack": 40,
+						"hold": 440,
+						"decay": 170
+					},
+					"gain": 0
+				},
+				{
+					"files": [
+						"freesound/718032.mp3@180+2000"
+					],
+					"at": 700,
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 350
+						},
+						{
+							"type": "lowpass",
+							"freq": 7000
+						}
+					],
+					"env": {
+						"attack": 5,
+						"hold": 1200,
+						"decay": 780
+					},
+					"gain": -10
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 20
+			}
+		}
+	]
+}

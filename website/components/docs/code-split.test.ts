@@ -73,6 +73,17 @@ describe('the playground split', () => {
 		for (const at of panes) expect(at > codePanel && at < divider).toBe(true);
 	});
 
+	it('starts no boot download at load: its boot URLs wait in links with no rel', async () => {
+		const links = all(await render(block('export default function App() @{ <p>Hi</p> }')), /<link\b[^>]*>/g);
+		const warm = links.filter((link) => link.includes('data-code-warm'));
+		expect(warm.length).toBeGreaterThan(0);
+		for (const link of warm) expect(link).not.toMatch(/\brel=/);
+		const hrefOf = (link: string) => link.match(/\bhref="([^"]+)"/)?.[1];
+		const bootUrls = new Set(warm.map(hrefOf));
+		expect(links.filter((link) => link.includes('rel=') && bootUrls.has(hrefOf(link)))).toEqual([]);
+		expect(links.filter((link) => link.includes('rel="prefetch"'))).toEqual([]);
+	});
+
 	it('names each block’s panels apart, since the names become element ids', async () => {
 		const ids = async (code: string) =>
 			all(await render(block(code)), /<div[^>]*\bui-panel\b[^>]*>/g).map(

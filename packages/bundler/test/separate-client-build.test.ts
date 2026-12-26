@@ -5,10 +5,13 @@ import { mkdtemp, readdir, readFile, realpath, rm, writeFile } from 'node:fs/pro
 import { tmpdir } from 'node:os';
 import { join } from 'pathe';
 import { createBuilder } from 'vite';
-import { expect, test } from 'vitest';
+import { expect, onTestFinished, test } from 'vitest';
 import { generateBuildScaleApp } from '../../../scripts/benchmarks/build-scale/generate.mjs';
 import {
+	buildClientInChildProcess,
 	clientBuildRequest,
+	clientConfigDiffersMessage,
+	configDifferences,
 	parseInlineConfig,
 	SEPARATE_CLIENT_BUILD_ENV,
 	waitForClientBuildProcess,
@@ -163,6 +166,32 @@ console.log(String(clientBuildRequest(builder, 'client')));`;
 			encoding: 'utf8',
 		}).trim(),
 	).toBe('undefined');
+});
+
+test('a config that comes out differently in the child names the settings that differ, never their values', async () => {
+	const root = await realpath(await mkdtemp(join(tmpdir(), 'markless-config-differs-')));
+	onTestFinished(() => rm(root, { recursive: true, force: true }));
+	const configFile = join(root, 'vite.config.ts');
+	await writeFile(
+		configFile,
+		`export default {
+	define: { STARTED_BY: JSON.stringify('process ' + process.pid) },
+	plugins: [{ name: 'stamp', api: { pid: process.pid } }],
+	environments: { ssr: {} },
+};
+`,
+	);
+	const builder = await createBuilder({ root, configFile, logLevel: 'silent' });
+	const child = await buildClientInChildProcess(clientBuildRequest(builder, 'client')!);
+	const { differs } = child as { differs: string[] };
+	expect(differs).toContain('define.STARTED_BY');
+	expect(differs.some((name) => name.endsWith('plugins.stamp.api.pid'))).toBe(true);
+	expect(differs.join()).not.toContain(String(process.pid));
+});
+
+test('settings that differ only in their order are named as such, and a long list is cut short', () => {
+	expect(configDifferences('{"a":{"b":1,"c":2}}', '{"a":{"c":2,"b":1}}')).toEqual(['the order of a']);
+	expect(clientConfigDiffersMessage(['a', 'b', 'c', 'd', 'e', 'f', 'g'])).toMatch(/: a, b, c, d, e and 2 more\.$/);
 });
 
 const stallChild = (mode: 'stall' | 'busy' | 'long-step' | 'io', ...args: string[]) =>

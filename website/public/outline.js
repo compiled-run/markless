@@ -29,21 +29,45 @@ class MarklessOutline extends HTMLElement {
 		if (!this.isConnected || this.#cleanup) return;
 		const rail = this.querySelector('.on-this-page');
 		if (!rail) return;
+		// At the top of the page the server has already marked the right heading, so nothing is read until the page moves or the reader comes to the outline.
+		const first = rail.querySelector('a[href^="#"]');
+		if (scrollY > 0 || location.hash || !first?.hasAttribute('aria-current')) return this.#follow(rail, true);
+		const waiting = new AbortController();
+		const { signal } = waiting;
+		const move = () => {
+			waiting.abort();
+			this.#follow(rail, false);
+		};
+		for (const type of ['scroll', 'resize', 'hashchange']) addEventListener(type, move, { passive: true, signal });
+		for (const type of ['pointerover', 'focusin']) rail.addEventListener(type, move, { signal });
+		addEventListener('pagehide', () => this.#save(first.hash.slice(1)), { signal });
+		rail.setAttribute('data-outline-ready', '');
+		this.#cleanup = () => {
+			waiting.abort();
+			rail.removeAttribute('data-outline-ready');
+			first.removeAttribute('aria-current');
+		};
+	}
+
+	#save(id) {
+		try {
+			sessionStorage.setItem(`markless-outline:${location.pathname}`, id);
+		} catch {}
+	}
+
+	/** Marks the heading being read from now on; `landing` when the page may still be scrolling to its #fragment. */
+	#follow(rail, landing) {
 		const entries = [...rail.querySelectorAll('a[href^="#"]')]
 			.map((link) => ({ link, heading: document.getElementById(link.hash.slice(1)) }))
 			.filter((entry) => entry.heading);
 		if (!entries.length) return;
 		const controller = new AbortController();
 		let frame = 0;
-		const save = () => {
-			try {
-				if (current) sessionStorage.setItem(`markless-outline:${location.pathname}`, current.heading.id);
-			} catch {}
-		};
+		const save = () => current && this.#save(current.heading.id);
 		let current = entries.find((entry) => entry.link.hasAttribute('aria-current'));
 		const readingLine = () => Math.max(0, ...[...document.querySelectorAll('.navbar-edge')].map((edge) => edge.getBoundingClientRect().bottom)) + 32;
 		// A #fragment load can scroll after load; until it does, keep the heading the fragment names.
-		let awaitingFragment = entries.some((entry) => entry.link.hash === location.hash && entry.heading.getBoundingClientRect().top > readingLine() + 1);
+		let awaitingFragment = landing && entries.some((entry) => entry.link.hash === location.hash && entry.heading.getBoundingClientRect().top > readingLine() + 1);
 		const update = () => {
 			frame = 0;
 			let next = entries[0];

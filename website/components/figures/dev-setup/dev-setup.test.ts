@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { FAST, FILE, LINT_FAIL, LINT_WARNING, PANEL, PNPM_DONE, PREPARE, RAIL, STEPS } from './terminal.ts';
+import { FAST, FILE, FILE_NAME, LINT_FAIL, LINT_WARNING, PANEL, PNPM_DONE, PREPARE, RAIL, STEPS } from './terminal.ts';
 
 const repo = (path: string) => readFileSync(new URL('../../../../' + path, import.meta.url), 'utf8');
 const pkg = JSON.parse(repo('package.json')) as { scripts: Record<string, string>; packageManager: string };
@@ -23,6 +23,7 @@ describe('dev setup first-hour step-through', () => {
 
 	it('shows the real first line of the file it changes, and flags the import lint reports on line 2', () => {
 		expect(repo(FILE).split('\n')[0]).toBe(PANEL[0]!.text);
+		expect(FILE.endsWith('/' + FILE_NAME)).toBe(true);
 		expect(PANEL[1]!.kind).toBe('slip');
 		expect(LINT_WARNING).toContain(FILE + ':2:10:');
 		expect(LINT_WARNING).toContain("'readFileSync' is imported but never used");

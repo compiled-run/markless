@@ -1,0 +1,53 @@
+{
+	"event": "concepts-conditionals-boss-charge",
+	"range": [
+		700,
+		1400
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Spell gathers: a real power-up charge rising in pitch, about 1.2 s, swelling as the sun on her staff grows and peaking with it at 1 s",
+			"vary": {
+				"pitch": 1,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/878599.mp3@0+1200"
+					],
+					"env": {
+						"points": [
+							[
+								0,
+								0.25
+							],
+							[
+								500,
+								0.6
+							],
+							[
+								980,
+								1
+							],
+							[
+								1120,
+								0.8
+							],
+							[
+								1200,
+								0
+							]
+						]
+					},
+					"gain": 0
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 60
+			}
+		}
+	]
+}

@@ -1,0 +1,49 @@
+{
+	"event": "concepts-conditionals-battle-thorns",
+	"range": [
+		200,
+		800
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Thorn whip: a real whip swing and crack, about 600 ms; fired 375 ms into the thorns' growth so the crack lands as they reach full height",
+			"vary": {
+				"pitch": 1,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/615761.mp3@20+600"
+					],
+					"env": {
+						"points": [
+							[
+								0,
+								0.6
+							],
+							[
+								60,
+								1
+							],
+							[
+								450,
+								0.4
+							],
+							[
+								600,
+								0
+							]
+						]
+					},
+					"gain": 0
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 30
+			}
+		}
+	]
+}

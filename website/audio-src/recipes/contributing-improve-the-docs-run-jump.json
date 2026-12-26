@@ -1,0 +1,52 @@
+{
+	"event": "contributing-improve-the-docs-run-jump",
+	"range": [
+		80,
+		400
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "A sneaker pushing off gravel: the courier leaving the roof edge",
+			"vary": {
+				"pitch": 0.4,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/504383.mp3@40+260",
+						"freesound/504383.mp3@60+260",
+						"freesound/504383.mp3@40+260"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 160
+						}
+					],
+					"env": {
+						"points": [
+							[
+								0,
+								1
+							],
+							[
+								180,
+								0.6
+							],
+							[
+								260,
+								0
+							]
+						]
+					}
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 30
+			}
+		}
+	]
+}

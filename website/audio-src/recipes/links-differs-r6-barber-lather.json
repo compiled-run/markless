@@ -1,0 +1,19 @@
+{
+	"event": "links-differs-r6-barber-lather",
+	"range": [400, 700],
+	"takes": [
+		{
+			"take": "a",
+			"says": "A wet shaving brush working lather on a face, looping while the brush moves on his cheeks: the steady middle of a real shaving brush recording (decadylan), soft and wet",
+			"vary": { "pitch": 0.4, "gain": 0 },
+			"layers": [
+				{
+					"files": ["freesound/825812.mp3@6000+620", "freesound/825812.mp3@7400+620", "freesound/825812.mp3@9200+620"],
+					"filters": [{ "type": "highpass", "freq": 150 }],
+					"gain": 0
+				}
+			],
+			"bus": { "tail": -90, "fade": 0, "loop": 100 }
+		}
+	]
+}

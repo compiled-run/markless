@@ -2,19 +2,19 @@ import PageMeta from '../../components/page-meta.tsui';
 import Subtitle from '../../components/docs/subtitle.tsui';
 import SiteNavbar from '../../components/docs/navbar/site-navbar.tsui';
 import Sidebar from '../../components/docs/sidebar.tsui';
-import InkCards from '../../components/docs/ink-cards.tsui';
+import Collapsible from '../../components/docs/collapsible.tsui';
 import SeatAnatomy from '../../components/figures/big-idea/seat-anatomy.tsui';
 
 <SiteNavbar />
 <Sidebar />
 
-# One file, every device
+# The big idea
 
-<PageMeta time="2 min" assumes="state, events" />
+<PageMeta time="3 min" assumes="state, events" />
 
-<Subtitle text="You write a component once, and Markless works it out when you compile it, for every place it runs." terms="component compile" />
+<Subtitle text="Your page arrives finished, and your code runs only when someone uses it." />
 
-```tsrx title="seatmap.tsui"
+```tsui title="seatmap.tsui"
 import { state } from '@markless/core';
 
 export default function SeatMap() @{
@@ -24,50 +24,848 @@ export default function SeatMap() @{
 }
 ```
 
-**`seat`** is a value the page watches, and **`{seat}`** is the spot that shows it. That is the whole plan, and it doesn't say which device it runs on.
+Before the page is shown, Markless runs `SeatMap` once and writes `Your seat: A2` into the page. The browser shows that text straight away.
 
-## The plan is the same on every host
+## The page arrives finished
 
-Drag the file onto each host, then pick a seat:
+A page that builds itself in the browser stays blank until its code runs. A Markless page arrives with every value already filled in.
 
-<SeatAnatomy />
+Tap through this robot vacuum's year.
 
-- The browser draws the plan as a web page.
-- A server prints the plan as the HTML it sends.
-- The phone draws it with native buttons. Native is an early proof: the web is what ships.
-
-## Pick where it renders
-
-The compiled component is the same in each place; only the call changes:
-
-<InkCards
-	label="Where a compiled component renders"
-	cards={[
-		{ icon: 'click', name: 'Browser', line: 'Call render(App, { target }) from @markless/core: a plain Vite app with no server at all.' },
-		{ icon: 'terminal', name: 'Server', line: 'Call renderToString(), or renderToStream() to send it in pieces, for HTML that is ready when it arrives.' },
-		{ icon: 'map', name: 'Multi-page app', line: '@markless/router gives you file routes on Nitro, which deploys to many hosts.' },
-		{ icon: 'flask', name: 'Tests', line: 'render() and renderSSR() from @markless/vitest-browser run browser tests, with or without a server render first.' },
-		{ icon: 'hourglass', name: 'Build time', line: 'The repo’s demos can prerender pages as a preview; there is no public option yet.' },
-		{ icon: 'phone', name: 'iOS and macOS', line: 'Hand-written proofs, not wired to the compiler yet.', href: '/how-it-works/native-targets', chip: 'early proof' },
-	]}
-/>
-
-<Code steps={[{ label: 'Start at `B2` instead of `A2`.', source: "state('B2')" }, { label: "Under the paragraph, add `<button onClick={() => (seat = 'C1')}>C1</button>`. Press it.", shows: 'Your seat: C1' }]}>
-```tsrx title="seatmap.tsui"
+<Code bleed resultSize={40} lines={16} entry="year.tsui" steps={[{ label: "Tap through Dusty's year to the last card.", shows: 'Tap to watch again' }, { label: 'In runs.ts, change `365` to `30`. The page opens with one month already counted.', source: 'length: 30' }]}>
+```tsui title="year.tsui"
 import { state } from '@markless/core';
+import { Card } from './cards.tsui';
+import { RUNS, tally } from './runs.ts';
 
-export default function SeatMap() @{
-	let seat = state('A2');
+const CARDS = [0, 1, 2, 3, 4];
 
-	<p>Your seat: {seat}</p>
+export default function Year() @{
+	let year = state(tally(RUNS));
+	let card = state(0);
+
+	<section class="dusty">
+		<p class="bars">
+			@for (const step of CARDS; key step) {
+				<i data-seen={step <= card} />
+			}
+		</p>
+		<Card index={card} year={year} />
+
+		<button
+			class="next"
+			onClick={() => {
+				card = (card + 1) % CARDS.length;
+			}}
+		>
+			Next card
+		</button>
+	</section>
+}
+```
+```tsui title="cards.tsui"
+import type { Year } from './runs.ts';
+
+const socksOf = (year: Year) => [
+	...Array(year.socks).keys(),
+];
+
+type Props = { index: number; year: Year };
+
+export function Card({
+	index,
+	year,
+}: Props) @{
+	@switch (index) {
+		@case 0: {
+			<div class="cover">
+				<p class="kicker">Dusty's 2026</p>
+				<p class="big">{year.km} km</p>
+				<p>of floor, cleaned.</p>
+				<i class="trail" />
+				<i class="robot">
+					<i class="hat" />
+				</i>
+				<p class="hint">
+					Tap to see the year
+				</p>
+			</div>
+		}
+		@case 1: {
+			<div class="sofa">
+				<p>Got stuck under the sofa</p>
+				<b style={`--tally: ${year.stuck}`}>
+					{year.stuck}
+				</b>
+				<p>times.</p>
+				<i class="couch" />
+				<i class="robot" />
+				<i class="cushions" />
+			</div>
+		}
+		@case 2: {
+			<div class="socks">
+				<p>Socks eaten</p>
+				<b style={`--tally: ${year.socks}`}>
+					{year.socks}
+				</b>
+				<p>One is still in there.</p>
+				<i class="trail" />
+				@for (
+					const sock of socksOf(year);
+					key sock
+				) {
+					<i class="sock" />
+				}
+				<i class="robot" />
+			</div>
+		}
+		@case 3: {
+			<div class="bed">
+				<p>Days lost under the bed</p>
+				<b style={`--tally: ${year.lost}`}>
+					{year.lost}
+				</b>
+				<p>Nobody noticed.</p>
+				<i class="frame" />
+				<i class="robot" />
+				<i class="light" />
+			</div>
+		}
+		@default: {
+			<div class="share">
+				<p class="kicker">Dusty's 2026</p>
+				<ul>
+					<li>
+						<b>{year.km}</b> km cleaned
+					</li>
+					<li>
+						<b>{year.stuck}</b> times stuck
+					</li>
+					<li>
+						<b>{year.socks}</b> socks eaten
+					</li>
+					<li>
+						<b>{year.lost}</b> days lost
+					</li>
+				</ul>
+				<i class="trail" />
+				<i class="robot">
+					<i class="hat" />
+				</i>
+				<p class="hint">
+					Tap to watch again
+				</p>
+			</div>
+		}
+	}
+}
+```
+```ts title="runs.ts"
+// A made-up log: one run a day for a year.
+export const RUNS = Array.from(
+	{ length: 365 },
+	(_, day) => {
+		const lost = day >= 200 && day < 219;
+
+		return {
+			meters: lost ? 0 : 900 + ((day * 53) % 600),
+			stuck: day % 5 < 3 ? 1 : 0,
+			socks: day % 120 === 9 ? 1 : 0,
+			lost: lost ? 1 : 0,
+		};
+	},
+);
+
+type Run = (typeof RUNS)[number];
+
+export function tally(runs: Run[]) {
+	const total = (pick: (run: Run) => number) =>
+		runs.reduce((sum, run) => sum + pick(run), 0);
+
+	const meters = total((run) => run.meters);
+
+	return {
+		km: Math.round(meters / 1000),
+		stuck: total((run) => run.stuck),
+		socks: total((run) => run.socks),
+		lost: total((run) => run.lost),
+	};
+}
+
+export type Year = ReturnType<typeof tally>;
+
+```
+```css title="style.css"
+@property --tally {
+	syntax: '<integer>';
+	inherits: false;
+	initial-value: 0;
+}
+
+.dusty {
+	position: relative;
+	container-type: inline-size;
+	aspect-ratio: 5 / 6;
+	overflow: hidden;
+	border-radius: 1rem;
+	color: #2d2a24;
+	font-family: 'Shantell Sans', sans-serif;
+	user-select: none;
+}
+
+.dusty > div {
+	position: absolute;
+	inset: 0;
+	padding: 13cqw 7cqw 0;
+	background: var(--card);
+}
+
+.dusty .cover { --card: #f7a8c4; }
+.dusty .sofa { --card: #ffd84d; }
+.dusty .socks { --card: #8fc07a; }
+.dusty .bed { --card: #7fb0d8; }
+.dusty .share { --card: #f4b183; }
+
+.dusty p {
+	position: relative;
+	z-index: 1;
+	margin: 0;
+	font-size: 6.4cqw;
+	font-weight: 700;
+	line-height: 1.15;
+}
+
+.dusty .kicker {
+	font-size: 5cqw;
+	letter-spacing: 0.06em;
+	text-transform: uppercase;
+}
+
+.dusty .big,
+.dusty b {
+	display: block;
+	font-size: 22cqw;
+	font-weight: 800;
+	line-height: 1.05;
+}
+
+/* Counts up from 0 to the total. */
+.dusty > div > b {
+	counter-reset: dusty var(--tally);
+	font-size: 0;
+}
+
+.dusty > div > b::after {
+	content: counter(dusty);
+	font-size: 22cqw;
+}
+
+.dusty .hint {
+	position: absolute;
+	right: 6cqw;
+	bottom: 2.6cqw;
+	font-size: 4.6cqw;
+	font-weight: 600;
+}
+
+.dusty .hint::after {
+	content: ' ›';
+}
+
+.dusty .bars {
+	position: absolute;
+	top: 4cqw;
+	left: 5cqw;
+	right: 5cqw;
+	z-index: 2;
+	display: flex;
+	gap: 1.6cqw;
+}
+
+.dusty .bars i {
+	position: static;
+	flex: 1;
+	height: 1.2cqw;
+	border-radius: 1cqw;
+	background: rgb(45 42 36 / 0.22);
+}
+
+.dusty .bars [data-seen='true'] {
+	background: #2d2a24;
+}
+
+.dusty i {
+	position: absolute;
+	display: block;
+}
+
+.dusty .robot {
+	left: 18cqw;
+	bottom: 6.5cqw;
+	width: 64cqw;
+	aspect-ratio: 120 / 50;
+	background: url(/examples/ink/dusty.svg)
+		center / contain no-repeat;
+}
+
+.dusty .hat {
+	left: 45%;
+	bottom: 82%;
+	width: 16%;
+	aspect-ratio: 40 / 44;
+	background: url(/examples/ink/dusty-hat.svg)
+		center / contain no-repeat;
+	rotate: 10deg;
+}
+
+.dusty .trail {
+	left: 0;
+	right: 0;
+	bottom: 8cqw;
+	aspect-ratio: 240 / 60;
+	background: url(/examples/ink/dusty-trail.svg)
+		center / contain no-repeat;
+}
+
+.dusty .couch,
+.dusty .cushions {
+	left: 4cqw;
+	bottom: 2cqw;
+	width: 92cqw;
+	aspect-ratio: 220 / 130;
+	background: url(/examples/ink/dusty-sofa.svg)
+		center / contain no-repeat;
+}
+
+.dusty .cushions {
+	background-image:
+		url(/examples/ink/dusty-sofa-front.svg);
+}
+
+.dusty .sofa .robot {
+	left: 27cqw;
+	bottom: 1.5cqw;
+	width: 46cqw;
+}
+
+.dusty .sock {
+	left: 16cqw;
+	bottom: 7cqw;
+	width: 21cqw;
+	aspect-ratio: 46 / 30;
+	background: url(/examples/ink/dusty-sock.svg)
+		center / contain no-repeat;
+	rotate: -8deg;
+}
+
+/* Every sock but the last is eaten whole. */
+.dusty .sock:not(:nth-last-child(2)) {
+	visibility: hidden;
+}
+
+.dusty .sock:nth-of-type(2) {
+	--x: 3cqw;
+	--y: 5cqw;
+	--r: -14deg;
+}
+
+.dusty .sock:nth-of-type(3) {
+	--x: 5cqw;
+	--y: 26cqw;
+	--r: 24deg;
+	--k: 1;
+}
+
+.dusty .sock:nth-of-type(4) {
+	--x: 78cqw;
+	--y: 30cqw;
+	--r: 160deg;
+	--k: 2;
+}
+
+.dusty .frame {
+	left: 2cqw;
+	bottom: 1cqw;
+	width: 96cqw;
+	aspect-ratio: 230 / 140;
+	background: url(/examples/ink/dusty-bed.svg)
+		center / contain no-repeat;
+}
+
+.dusty .bed .robot {
+	left: 44cqw;
+	bottom: 2cqw;
+	width: 30cqw;
+	filter: brightness(0.3);
+}
+
+.dusty .light {
+	left: 61.6cqw;
+	bottom: 4.6cqw;
+	width: 2.4cqw;
+	height: 1.3cqw;
+	border-radius: 50%;
+	background: #7dff8a;
+	box-shadow:
+		0 0 2cqw 1cqw rgb(125 255 138 / 0.6);
+}
+
+.dusty ul {
+	position: relative;
+	z-index: 1;
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 2.4cqw;
+	margin: 4cqw 0 0;
+	padding: 0;
+	list-style: none;
+}
+
+.dusty li {
+	padding: 2.4cqw 3cqw;
+	border: 0.6cqw solid #2d2a24;
+	border-radius: 3cqw;
+	background: #fbf6ea;
+	font-size: 4.4cqw;
+	font-weight: 600;
+}
+
+.dusty li b {
+	font-size: 10cqw;
+}
+
+.dusty .share .robot {
+	left: 6cqw;
+	bottom: 6.5cqw;
+	width: 46cqw;
+}
+
+.dusty button {
+	position: absolute;
+	inset: 0;
+	z-index: 3;
+	border: 0;
+	background: none;
+	color: transparent;
+	font-size: 0;
+	cursor: pointer;
+}
+
+
+.dusty button:focus-visible {
+	outline: 0.8cqw solid #2d2a24;
+	outline-offset: -1.6cqw;
+	border-radius: 1rem;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.dusty > div:not(.cover) {
+		animation: dusty-in 0.3s ease-out;
+	}
+
+	.dusty > div > b {
+		animation: dusty-count 1.4s 0.2s both;
+		animation-timing-function:
+			cubic-bezier(0.2, 0.7, 0.3, 1);
+	}
+
+	.dusty .sofa .robot {
+		animation: dusty-stuck 0.36s 0.3s 4;
+	}
+
+	.dusty .socks b {
+		animation-timing-function: steps(3, end);
+		animation-delay: 0.35s;
+		animation-duration: 1.5s;
+	}
+
+	.dusty .sock {
+		animation: dusty-gulp 0.45s ease-in backwards;
+		animation-delay:
+			calc(0.4s + var(--k, 0) * 0.5s);
+	}
+
+	.dusty .light {
+		animation: dusty-blink 0.5s steps(1) 0.4s 3;
+	}
+
+	.dusty li {
+		animation: dusty-in 0.35s ease-out backwards;
+	}
+
+	.dusty li:nth-child(2) {
+		animation-delay: 0.15s;
+	}
+
+	.dusty li:nth-child(3) {
+		animation-delay: 0.3s;
+	}
+
+	.dusty li:nth-child(4) {
+		animation-delay: 0.45s;
+	}
+}
+
+@keyframes dusty-in {
+	from { scale: 0.94; opacity: 0; }
+}
+
+@keyframes dusty-count {
+	from { --tally: 0; }
+}
+
+@keyframes dusty-stuck {
+	25% { translate: -1.6cqw 0; rotate: -2deg; }
+	75% { translate: 1.6cqw 0; rotate: 2deg; }
+}
+
+@keyframes dusty-gulp {
+	from {
+		left: var(--x);
+		bottom: var(--y);
+		rotate: var(--r);
+		visibility: visible;
+	}
+}
+
+@keyframes dusty-blink {
+	50% { opacity: 0; }
 }
 ```
 </Code>
 
-## What stays the same everywhere
+All 365 days in `runs.ts` were added up before the page reached you. `runs.ts` never loads in your browser.
 
-- **Setup runs once.** On a server the body runs there, and the browser never runs it again.
-- **No handler runs before its event.** Fetching code early is not running it.
-- **A write reaches only its readers.** Nothing compares an old page with a new one.
+## Opening a page runs none of your code
 
-[The compiler](/how-it-works/compiler) shows the plan it writes.
+A page that runs all its components again as it opens makes every visitor wait, even for buttons they never press. Markless waits until someone presses something.
+
+Dig a block, or fill a hole.
+
+<Code showUpdates bleed resultSize={36} lines={14} entry="world.tsui" steps={[{ label: 'Dig one block.', shows: 'Code run so far: 1' }, { label: "In dig.ts, change `'planks'` to `'gold'`. Now every block you place is gold.", source: "return 'gold'" }]}>
+```tsui title="world.tsui"
+import { state } from '@markless/core';
+import { next } from './dig.ts';
+import { WORLD } from './world.ts';
+
+export default function World() @{
+	let world = state(WORLD);
+	let ran = state(0);
+
+	<section class="blocky">
+		<p class="ran">
+			Code run so far: {ran}
+		</p>
+		@for (const block of world; key block.at) {
+			<button
+				class={block.kind}
+				aria-label={block.kind}
+				onClick={() => {
+					ran += 1;
+					block.kind = next(block);
+				}}
+			/>
+		}
+	</section>
+}
+```
+```ts title="dig.ts"
+import type { Block } from './world.ts';
+
+// Dig a solid block, or fill an empty space.
+export function next({ at, kind }: Block) {
+	if (kind !== 'air' && kind !== 'hole') {
+		return at < 24 ? 'air' : 'hole';
+	}
+	return 'planks';
+}
+```
+```ts title="world.ts"
+export type Kind =
+	| 'air' | 'grass' | 'dirt' | 'stone'
+	| 'coal' | 'gold' | 'diamond'
+	| 'planks' | 'hole';
+
+export type Block = { at: number; kind: Kind };
+
+const WIDTH = 8;
+
+const LAYERS: Kind[] = [
+	'air', 'air', 'air',
+	'grass', 'dirt', 'dirt',
+	'stone', 'stone', 'stone', 'stone',
+];
+
+const ORES: Partial<Record<number, Kind>> = {
+	50: 'coal', 53: 'coal', 59: 'gold',
+	68: 'coal', 77: 'diamond',
+};
+
+export const WORLD = LAYERS.flatMap(
+	(layer, row) =>
+		Array.from({ length: WIDTH }, (_, col) => {
+			const at = row * WIDTH + col;
+			const kind = ORES[at] ?? layer;
+			return { at, kind };
+		}),
+);
+```
+```css title="style.css"
+.blocky {
+	position: relative;
+	display: grid;
+	grid-template-columns: repeat(8, 1fr);
+	container-type: inline-size;
+	overflow: hidden;
+	border-radius: 0.8rem;
+	background: url(/examples/ink/blocky-sky.svg)
+		top / 100% auto no-repeat;
+	font-family: 'Shantell Sans', sans-serif;
+}
+
+.blocky .ran {
+	position: absolute;
+	top: 2.4cqw;
+	left: 2.4cqw;
+	z-index: 2;
+	margin: 0;
+	padding: 1cqw 2.6cqw;
+	border-radius: 1.6cqw;
+	background: rgb(45 42 36 / 0.8);
+	color: #fbf8f1;
+	font-size: 4.4cqw;
+	font-weight: 700;
+	pointer-events: none;
+}
+
+.blocky button {
+	position: relative;
+	aspect-ratio: 1;
+	padding: 0;
+	border: 0;
+	border-radius: 0;
+	background: url(/examples/ink/blocky-tiles.svg)
+		0 0 / 800% 100% no-repeat;
+	cursor: pointer;
+}
+
+.blocky .grass { background-position-x: 0%; }
+.blocky .dirt { background-position-x: 14.29%; }
+.blocky .stone { background-position-x: 28.57%; }
+.blocky .coal { background-position-x: 42.86%; }
+.blocky .gold { background-position-x: 57.14%; }
+.blocky .diamond { background-position-x: 71.4%; }
+.blocky .planks { background-position-x: 85.71%; }
+.blocky .hole { background-position-x: 100%; }
+
+.blocky .air {
+	background: none;
+}
+
+.blocky :is(.air, .hole) {
+	cursor: copy;
+}
+
+.blocky button:hover,
+.blocky button:focus-visible {
+	outline: 0.6cqw solid #2d2a24;
+	outline-offset: -0.6cqw;
+	z-index: 1;
+}
+
+/* Crumbs of the dug block. */
+.blocky .hole::after {
+	content: '';
+	position: absolute;
+	inset: 42%;
+	background: #8a6a4a;
+	box-shadow:
+		-3cqw -2cqw 0 #8a6a4a, 3cqw -3cqw 0 #9a978f,
+		-2cqw 2cqw 0 #9a978f, 2.6cqw 1.6cqw 0 #8a6a4a;
+	opacity: 0;
+	pointer-events: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.blocky .hole::after {
+		animation: blocky-crumbs 0.4s ease-out;
+	}
+
+	.blocky .planks {
+		animation: blocky-set 0.18s ease-out;
+	}
+}
+
+@keyframes blocky-crumbs {
+	from { opacity: 1; scale: 0.6; }
+	to {
+		opacity: 0;
+		scale: 1.5;
+		translate: 0 2cqw;
+	}
+}
+
+@keyframes blocky-set {
+	from { scale: 0.7; }
+}
+```
+</Code>
+
+- **Opening the page** ran none of your code, so the count started at 0.
+- **A dig** runs that block's function, and no other.
+- **The change** updates only the block you dug.
+
+<Collapsible sprite="bulb" summary="What runs the first time someone presses something?">
+
+Your function, plus Markless's own code that applies the change, which starts on that first press. Here, the first dig loads the block's click function and `dig.ts`. `world.ts`, which built the 80 blocks, never loads in your browser.
+
+</Collapsible>
+
+## One file runs in every place
+
+An app shows the same component in several places: in the browser, in the page before it is shown, and in your tests. You write it once, and every place uses that one file.
+
+Drag the file onto each screen, then pick a seat.
+
+<SeatAnatomy />
+
+Here is the whole seat map, running in your browser.
+
+<Code steps={[{ label: 'Press B4. You sit next to Wren, who takes both armrests.', shows: 'Wren: both armrests are mine now.' }, { label: 'Start at `B1` instead of `A2`.', source: "state('B1')" }, { label: "Add a seat: in cabin.ts, put `'C1'` at the end of `SEATS`. It lands on a new row, with nobody beside it yet.", source: "'C1']" }]}>
+```tsui title="seatmap.tsui"
+import { state } from '@markless/core';
+import { SAYS, SEATS } from './cabin.ts';
+
+export default function SeatMap() @{
+	let seat = state('A2');
+
+	<section class="cabin">
+		<p>Your seat: {seat}</p>
+		@for (const spot of SEATS; key spot) {
+			<button
+				class={spot === seat ? 'mine' : 'free'}
+				onClick={() => (seat = spot)}
+			>
+				{spot}
+			</button>
+		}
+		<q>{SAYS[seat]}</q>
+	</section>
+}
+```
+```ts title="cabin.ts"
+export const SEATS = ['A2', 'A3', 'B1', 'B4'];
+
+export const SAYS: Record<string, string> = {
+	A2: 'Otto: I brought my own pillow. And a lamp.',
+	A3: 'Bea: is it lunch yet? It feels like lunch.',
+	B1: 'Gus: is the wing meant to wobble?',
+	B4: 'Wren: both armrests are mine now.',
+};
+```
+```css title="style.css"
+.cabin {
+	display: grid;
+	grid-template-columns:
+		repeat(2, 2.6rem) 0.6rem repeat(2, 2.6rem);
+	justify-content: center;
+	gap: 0.5rem 0.3rem;
+	padding: 2.4rem 0.6rem 0.8rem;
+	border: 2px solid;
+	border-radius:
+		50% 50% 1rem 1rem / 4rem 4rem 1rem 1rem;
+	font-family: 'Shantell Sans', sans-serif;
+}
+
+.cabin p,
+.cabin q {
+	grid-column: 1 / -1;
+	margin: 0;
+	text-align: center;
+	font-weight: 700;
+}
+
+.cabin q {
+	min-height: 2.6em;
+	font-size: 0.85rem;
+	font-weight: 400;
+}
+
+/* A free seat is a drawn seat with a number. */
+.cabin button {
+	position: relative;
+	height: 3.5rem;
+	padding: 1.3rem 0 0;
+	border: 0;
+	border-radius: 6px;
+	background: url(/examples/ink/big-idea-seat.svg)
+		center / contain no-repeat;
+	color: inherit;
+	font: inherit;
+	font-size: 0.75rem;
+	cursor: pointer;
+}
+
+/* The passenger already sitting beside it. */
+.cabin button::before {
+	content: '';
+	position: absolute;
+	top: 0;
+	left: -2.9rem;
+	width: 2.6rem;
+	height: 3.5rem;
+	background: var(--who) center / contain
+		no-repeat;
+}
+
+.cabin :nth-child(2) {
+	grid-column: 2;
+	--who: url(/examples/ink/ram.svg);
+}
+
+.cabin :nth-child(3) {
+	grid-column: 4;
+	--who: url(/examples/ink/mark.svg);
+}
+
+.cabin :nth-child(4) {
+	grid-column: 1;
+	--who: url(/examples/ink/linus.svg);
+}
+
+.cabin :nth-child(5) {
+	grid-column: 5;
+	--who: url(/examples/ink/melon.svg);
+}
+
+.cabin :nth-child(3)::before,
+.cabin :nth-child(4)::before {
+	left: 2.9rem;
+}
+
+.cabin .mine {
+	outline: 3px solid #1f7a52;
+	font-weight: 800;
+}
+
+.cabin .mine::after {
+	content: 'YOU';
+	display: block;
+	color: #1f7a52;
+}
+```
+</Code>
+
+<Collapsible sprite="bulb" summary="Which function shows a component in each place?">
+
+- **In the browser:** `render(App, { target })` from `@markless/core`.
+- **Before the page is shown:** `renderToString()` from `@markless/core`, or `renderToStream()` from `@markless/web/render-to-stream` to send the page in pieces.
+- **A whole app of pages:** `@markless/router` turns a `pages` folder into an app. See [Pages](/router/pages).
+- **When you build:** give a page `prerender: true` in `routeRules`, and it is written as a file. See [Deploying](/router/deploying).
+- **In tests:** `render()` and `renderSSR()` from `@markless/vitest-browser`, with or without writing the page first.
+- **On iOS and Android:** Markless builds its own phone tests from the same files. You cannot build your own app yet. See [Native targets](/how-it-works/native-targets).
+
+</Collapsible>
+
+[The compiler](/how-it-works/compiler) shows the pieces it makes of a file.

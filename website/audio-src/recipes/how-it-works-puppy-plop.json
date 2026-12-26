@@ -1,0 +1,40 @@
+{
+	"event": "how-it-works-puppy-plop",
+	"range": [
+		250,
+		500
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "The puppy lands on the settee: a soft plush plop (Artistic_Dragonborn, Plushy Plop), about 400 ms",
+			"vary": {
+				"pitch": 0.12,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/831458.mp3@650+450"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 80
+						}
+					],
+					"env": {
+						"attack": 2,
+						"hold": 220,
+						"decay": 200
+					},
+					"gain": 0
+				}
+			],
+			"bus": {
+				"tail": -48,
+				"fade": 30
+			}
+		}
+	]
+}

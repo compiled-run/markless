@@ -1,0 +1,20 @@
+{
+	"event": "how-it-works-compiler-bend-fire",
+	"range": [200, 500],
+	"takes": [
+		{
+			"take": "a",
+			"says": "The fire flares a size bigger: a real flame flaring up (EpicSoundEffects, CC0), one short roar, about 380 ms",
+			"vary": { "pitch": 0.6, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/475879.mp3@0+400", "freesound/637533.mp3@0+400", "freesound/475879.mp3@200+400"],
+					"filters": [{ "type": "highpass", "freq": 80 }],
+					"env": { "attack": 10, "hold": 160, "decay": 220 },
+					"gain": 0
+				}
+			],
+			"bus": { "tail": -50, "fade": 40 }
+		}
+	]
+}

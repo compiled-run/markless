@@ -1,0 +1,19 @@
+{
+	"event": "spages4-boombox-set-down",
+	"range": [200, 500],
+	"loudness": -5,
+	"takes": [
+		{
+			"take": "a",
+			"says": "Set down: a hollow plastic thing put down on a hard floor, a short low thud, as the boombox lands at the next place",
+			"vary": { "pitch": 0.8, "gain": 0 },
+			"layers": [
+				{
+					"files": ["freesound/451327.mp3@182+390"],
+					"filters": [{ "type": "highpass", "freq": 70 }]
+				}
+			],
+			"bus": { "tail": -50, "fade": 40 }
+		}
+	]
+}
