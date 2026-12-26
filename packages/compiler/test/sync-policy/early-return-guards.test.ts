@@ -138,3 +138,32 @@ test('a partly readable guard bounds the cancel by its readable part', async () 
 		actions: ['preventDefault'],
 	});
 });
+
+// Pins today's answer for a keyboard shortcut whose guard compares a transformed key with a prop.
+// `event.key.toLowerCase() !== shortcut` cannot be read before the handler loads, so it is taken
+// as not leaving: the lifted cancel runs for every key, Tab included, whenever `shortcut` is set.
+test('a shortcut guard comparing a lowercased key with a prop leaves a cancel on every key', async () => {
+	const semanticGraph = await buildSemanticGraph({
+		filename: 'src/Shortcut.tsrx',
+		source: `
+export default function Shortcut({ shortcut }: { readonly shortcut: string }) @{
+	function press(event: KeyboardEvent) {
+		if (shortcut === '' || event.key.toLowerCase() !== shortcut) return;
+		event.preventDefault();
+	}
+
+	<div onDocumentKeyDown={press}>
+		<button type="button">One</button>
+	</div>
+}
+`,
+	});
+	expect(semanticGraph.diagnostics.map((diagnostic) => diagnostic.code)).toEqual([]);
+	expect(semanticGraph.events[0]?.syncPolicy).toEqual({
+		when: {
+			type: 'not',
+			condition: { type: 'graph-truthy', graphNodeId: 'prop:props', path: ['shortcut'], equals: '' },
+		},
+		actions: ['preventDefault'],
+	});
+});
