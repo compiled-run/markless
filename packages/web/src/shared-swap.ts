@@ -10,6 +10,7 @@ import {
 	decodeServedComputedValues,
 	decodeStateCells,
 	runtimeModule,
+	type SharedPlaneHost,
 } from './payload-graph-construct.ts';
 import { materializeDomLocators } from './resume-locators.ts';
 import { wireSyncComputedDemandRecordsWithoutLoadingCapability } from './resume-sync-demand.ts';
@@ -155,6 +156,8 @@ export async function paintValues(input: {
 		cells: [...input.cells],
 		computed: sync.map((record) => ({ ...record, dependencies: record.dependencies ?? [] })),
 		sharedDefinitions: state.sharedDefinitions,
+		// Installed by the page's own module, which `load` comes from; an import here would pack it with the swap and its runtime.
+		shared: (globalThis as SharedPlaneHost).__marklessSharedPlane,
 	});
 	const releases: Array<() => void> = [];
 	void wireSyncComputedDemandRecordsWithoutLoadingCapability({

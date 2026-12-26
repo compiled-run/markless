@@ -17,9 +17,11 @@ import {
 import type { ProtocolViewPayload } from '@markless/serializer';
 import { resumePrerenderTriggerGroup } from '../src/fns/prerender-trigger-resume.ts';
 import { installMarklessAsyncPlane } from '../src/fns/async-plane.ts';
+import { installMarklessSharedPlane } from '../src/fns/shared-plane.ts';
 
-// Each module serving async values installs their plane; these tests build such graphs by hand.
+// Each module serving async or shared() values installs their plane; these tests build such graphs by hand.
 installMarklessAsyncPlane();
+installMarklessSharedPlane();
 
 type FakeElement = {
 	readonly nodeType: 1;
@@ -315,7 +317,7 @@ test('runtime decodes shared definition metadata from async state payload script
 		}),
 	);
 	expect(graph.readShared('shared:src/session.tsui#session', 'status')).toBe('anonymous');
-	expect(graph.takeSharedPatches()).toEqual([]);
+	expect(graph.takeSharedPatches!()).toEqual([]);
 	expect(
 		graph.writeShared({
 			definitionId: 'shared:src/session.tsui#session',
@@ -328,7 +330,7 @@ test('runtime decodes shared definition metadata from async state payload script
 			version: 1,
 		}),
 	);
-	expect(graph.takeSharedPatches()).toEqual([
+	expect(graph.takeSharedPatches!()).toEqual([
 		{
 			id: 'shared:src/session.tsui#session',
 			scope: 'app',
@@ -336,7 +338,7 @@ test('runtime decodes shared definition metadata from async state payload script
 			patch: [['set', ['status'], 'ready']],
 		},
 	]);
-	expect(graph.takeSharedPatches()).toEqual([]);
+	expect(graph.takeSharedPatches!()).toEqual([]);
 	expect(graph.readShared('shared:src/session.tsui#session', 'status')).toBe('ready');
 	expect(graph.read('shared:src/session.tsui#session/state:data', ['status'])).toBe('ready');
 	expect(
@@ -352,7 +354,7 @@ test('runtime decodes shared definition metadata from async state payload script
 			version: 2,
 		}),
 	);
-	expect(graph.takeSharedPatches()).toEqual([
+	expect(graph.takeSharedPatches!()).toEqual([
 		{
 			id: 'shared:src/session.tsui#session',
 			scope: 'app',
@@ -371,7 +373,7 @@ test('runtime decodes shared definition metadata from async state payload script
 			value: 'ignored',
 		}),
 	).toBe(false);
-	expect(graph.takeSharedPatches()).toEqual([]);
+	expect(graph.takeSharedPatches!()).toEqual([]);
 });
 
 test('runtime folds received shared patch records into decoded graph state', async () => {
@@ -433,7 +435,7 @@ test('runtime folds received shared patch records into decoded graph state', asy
 		path: ['name'],
 		value: 'Grace',
 	});
-	const [patch] = sourceGraph.takeSharedPatches();
+	const [patch] = sourceGraph.takeSharedPatches!();
 
 	expect(receiverGraph.applySharedPatch(patch!)).toBe(true);
 	expect(receiverGraph.readShared('shared:src/session.tsui#session', 'user', ['name'])).toBe(
@@ -444,7 +446,7 @@ test('runtime folds received shared patch records into decoded graph state', asy
 			version: 1,
 		}),
 	);
-	expect(receiverGraph.takeSharedPatches()).toEqual([]);
+	expect(receiverGraph.takeSharedPatches!()).toEqual([]);
 	expect(receiverGraph.applySharedPatch(patch!)).toBe(false);
 	expect(receiverGraph.applySharedPatch({ ...patch!, version: 2, patch: [] })).toBe(false);
 	expect(receiverGraph.getSharedDefinition('shared:src/session.tsui#session')).toEqual(
