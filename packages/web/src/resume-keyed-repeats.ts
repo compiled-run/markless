@@ -241,23 +241,17 @@ export function wireKeyedRepeats(
 				cell?.mint?.armEventHost?.(rowRoot as ResumeDomElement, repeat, at, slots.values.get(rowKey));
 			if (typeof __MARKLESS_ROW_BEHAVIORS__ === 'undefined' || __MARKLESS_ROW_BEHAVIORS__)
 				rowBehaviors?.row(input, repeat, rowRoot, rowKey, arms, built, armHost);
-			// A ranged row holds no @if and no nested list: its events address the nodes between its comments.
-			if (rowRoot.nodeType !== 1) {
-				for (const rowEvent of repeat.rowEvents) {
-					const host = marklessElementAt(rowRanges!.rowRangeContent(rowRoot), rowEvent.hostPath);
-					if (host) input.events.addRowEvent(host, { repeat, parent, rowRoot, rowKey, rowEvent });
-				}
-				return;
-			}
+			// A ranged row's addresses start at the nodes between its comments.
+			const content = rowRoot.nodeType === 1 ? rowRoot : rowRanges!.rowRangeContent(rowRoot);
 			for (const rowEvent of repeat.rowEvents) {
 				if (arms && !rowEvent.arm) continue;
 				const host = rowEvent.arm
 					? armHost(rowEvent)
-					: marklessElementAt(rowRoot, rowEvent.hostPath);
+					: marklessElementAt(content, rowEvent.hostPath);
 				if (!host) continue;
 				input.events.addRowEvent(host, { repeat, parent, rowRoot, rowKey, rowEvent });
 			}
-			onRow?.(repeat, rowRoot, rowKey, armHost, arms, built);
+			onRow?.(repeat, content, rowKey, armHost, arms, built);
 		};
 		// A server-painted `@empty` arm is not this runtime's to remove.
 		const arm: MountedEmptyArm = { mounted: false, nodes: [] };
