@@ -1,6 +1,6 @@
 {
 	"name": "@markless/device",
-	"version": "0.27.0",
+	"version": "0.28.0",
 	"description": "Markless device features and the platform's own pieces: connectivity, haptics, location, camera and the system sheet, the same calls on the web, iOS and Android.",
 	"license": "MIT",
 	"repository": {
