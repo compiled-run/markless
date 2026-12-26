@@ -5,7 +5,7 @@ import { builtinModules, createRequire } from 'node:module';
 import { dirname, join, matchesGlob, normalize, posix } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
-import { Project, walk, type Core, type SourceFile as Module } from 'yuku';
+import { Project, walk, type Core, type SourceFile as Module } from '@markless/yuku/yuku';
 import { MARKLESS_SOURCE_ENDINGS } from '../../compiler/src/source-files.ts';
 
 export type WorkspacePackage = {

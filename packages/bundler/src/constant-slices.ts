@@ -3,8 +3,8 @@
 import { readFileSync } from 'node:fs';
 import { evaluateModuleConstants } from '@markless/compiler';
 import type { Plugin } from 'vite';
-import type { ImportDeclarationSpecifier, Node, SourceFile, Span } from 'yuku';
-import { is } from 'yuku/utils';
+import type { ImportDeclarationSpecifier, Node, SourceFile, Span } from '@markless/yuku/yuku';
+import { is } from '@markless/yuku/yuku/utils';
 import { moduleExportName, parseModule } from './parse-module.ts';
 import { isWriteTarget } from './write-target.ts';
 import { PACK_COST_MODEL } from './build/pack-cost-model.ts';

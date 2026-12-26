@@ -1,4 +1,4 @@
-import type { Expression, Node, VariableDeclarator } from 'yuku';
+import type { Expression, Node, VariableDeclarator } from '@markless/yuku/yuku';
 import { jsonSourceWithNonFiniteNumbers, STORAGE_RENDER_CONTEXT_READER } from '@markless/serializer';
 import type {
 	PublicRenderModuleInput,

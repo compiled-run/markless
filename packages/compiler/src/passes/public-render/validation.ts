@@ -1,5 +1,5 @@
 import type { JSXForExpression } from '@markless/yuku';
-import type { Expression, FunctionParameter, JSXFragment, Node, Program, ReturnStatement } from 'yuku';
+import type { Expression, FunctionParameter, JSXFragment, Node, Program, ReturnStatement } from '@markless/yuku/yuku';
 import { isEventAttribute } from '../../ast/events.ts';
 import { GLOBAL_CONVERSION_FUNCTIONS } from '../../ast/globals.ts';
 import { childNodes, getIdentifierName, isFunctionNode, walkNode } from '../../ast/nodes.ts';

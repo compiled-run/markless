@@ -17,7 +17,7 @@
 import { parseModule } from '../../js-ast.ts';
 import { createSourceMemo } from '../semantic-graph/shared-ast.ts';
 import { EMISSION_PARSE_OPTIONS, EMISSION_PRINT_OPTIONS, printJavaScript } from '../emit-codegen.ts';
-import type { Node } from 'yuku';
+import type { Node } from '@markless/yuku/yuku';
 
 export const SSR_STRIP_FAILED_CODE = 'MARKLESS_SSR_STRIP_FAILED';
 
