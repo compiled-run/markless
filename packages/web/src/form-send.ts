@@ -30,17 +30,17 @@ async function failure(response: Response): Promise<Error> {
 			? response.json().then((json: { message?: unknown } | null) => json?.message)
 			: type.startsWith('text/plain')
 				? response.text()
-				: Promise.resolve(undefined)
-	).catch(() => undefined);
+				: undefined
+	)?.catch(() => {});
 	return new Error(
-		typeof said === 'string' && said ? said : response.statusText || `HTTP ${response.status}`,
+		(typeof said === 'string' && said) || response.statusText || `HTTP ${response.status}`,
 	);
 }
 
-// What each form is sending: a press made before this code had loaded was not cancelled as a repeat, so it is told by what it carried.
-const sending = new WeakMap<HTMLFormElement, ReadonlyArray<{ readonly by: HTMLElement | null; readonly data: string }>>();
+// What each button or form is sending: a press made before this code had loaded was not cancelled as a repeat.
+const sending = new WeakMap<HTMLElement, string>();
 
-const pageKey = (url: URL) => url.pathname + url.search;
+const pageKey = (url: URL | Location) => url.pathname + url.search;
 
 // A click on a link to the page: the router, when the app has one, swaps it in place; otherwise the browser loads it.
 // `edited` are the fields changed since the save was sent: they outrank the page it leads to as well.
@@ -77,15 +77,14 @@ export async function sendInPlace(
 	sent: string,
 	held: (end: () => void) => void,
 ): Promise<void> {
-	const form = event.target as HTMLFormElement;
-	const by = event.submitter;
-	const now = { by, data: carried(kept.data) },
-		others = sending.get(form) ?? [];
-	if (others.some((other) => other.by === by && other.data === now.data)) return;
-	sending.set(form, [...others, now]);
+	const { target: form, submitter: by } = event as SubmitEvent & { readonly target: HTMLFormElement };
+	const from = by ?? form;
+	const data = carried(kept.data);
+	if (sending.get(from) === data) return;
+	sending.set(from, data);
 	const end = holdSubmit(form, by, sent, record.authoredSubmitAriaDisabled);
 	held(() => {
-		sending.set(form, sending.get(form)!.filter((other) => other !== now));
+		sending.delete(from);
 		end();
 	});
 	const edited = new Set<EventTarget>();
@@ -105,48 +104,39 @@ async function send(
 	record: ProtocolSubmitEventFacts,
 	edited: ReadonlySet<EventTarget>,
 ): Promise<void> {
-	const relList = Object.getOwnPropertyDescriptor(
-		HTMLFormElement.prototype,
-		'relList',
-	)!.get!.call(form) as DOMTokenList;
 	const response = await fetch(kept.action, {
 		method: 'POST',
 		body: body(kept.data, kept.enctype),
 		headers: {
 			[IN_PLACE_REQUEST_HEADER]: '1',
 			// FormData sets its own multipart type and boundary; a string body says what it is.
-			...(kept.enctype !== 'multipart/form-data' && {
-				'content-type':
-					kept.enctype === 'text/plain'
-						? 'text/plain'
-						: 'application/x-www-form-urlencoded',
-			}),
+			...(kept.enctype !== 'multipart/form-data' && { 'content-type': kept.enctype }),
 		},
-		...(relList.contains('noreferrer') && { referrerPolicy: 'no-referrer' as const }),
+		...((Reflect.get(HTMLFormElement.prototype, 'relList', form) as DOMTokenList).contains('noreferrer') && {
+			referrerPolicy: 'no-referrer' as const,
+		}),
 	});
 	if (!response.ok) throw await failure(response);
 	void response.body?.cancel().catch(() => {});
 	const pointed = response.headers.get(IN_PLACE_LOCATION_HEADER);
 	// A route the wrapper does not answer lets fetch follow its redirect, as before.
 	const landed =
-		pointed !== null
-			? new URL(pointed, response.url || kept.action)
-			: response.redirected
-				? new URL(response.url)
-				: undefined;
+		pointed !== null || response.redirected
+			? new URL(pointed ?? response.url, response.url || kept.action)
+			: undefined;
 	// Nothing shown here is asked again when the answer took the page elsewhere.
 	let left = !!landed;
 	try {
 		// Only a web address is followed: a javascript: or data: location would run on this page, which a native submit never does.
-		if (landed && landed.protocol !== 'http:' && landed.protocol !== 'https:')
+		if (landed && !/^https?:/.test(landed.href))
 			throw new Error('The save answered with a redirect that is not a web address.');
-		if (landed && landed.origin !== location.origin) return location.assign(landed.href);
+		if (landed && landed.origin !== location.origin) return location.assign(landed);
 		// Fields changed since the press hold what the person typed next, so they are kept.
 		const fresh = record.inPlaceSubmit === 'reset' && unchanged(form, by, kept.data);
-		if (landed && pageKey(landed) !== pageKey(new URL(location.href))) {
+		if (landed && pageKey(landed) !== pageKey(location)) {
 			follow(landed, edited);
 			// A page updated in place commits the address in the click and stays; any other page is swapped or loaded later.
-			if (pageKey(new URL(location.href)) !== pageKey(landed)) return;
+			if (pageKey(location) !== pageKey(landed)) return;
 		}
 		left = false;
 		if (fresh) HTMLFormElement.prototype.reset.call(form);
