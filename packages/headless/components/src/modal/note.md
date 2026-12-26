@@ -167,3 +167,24 @@ its own locks and background marks, so there is nothing left to gate.
    `packages/compiler/src/markless-tsrx.d.ts` beside the `overlay` attribute it pairs with.
 5. **`alertdialog` has no vocabulary slot.** `Conveys.role` is `keyof Vocabulary`, so the alert
    screen-reader row reads the reader's word out of the raw phrase instead.
+6. **Opening focus when something other than the trigger opens the dialog.** A consumer flipping
+   `open` (a page button, the address, a dialog served open) enlists the surface and marks the
+   background `inert`, which blurs whatever held focus; nothing then focuses the dialog, so focus
+   sits on the body until the reader presses Tab. The programmatic row above shows it: the opener
+   loses focus and nothing inside the dialog gains it. Options, recommendation first:
+   - **The overlay behaviour focuses a modal surface it enlists when focus is outside it**, after
+     the dispatch's focus commit so a trigger-opened dialog's own `focusIntoSurface` still wins.
+     Covers every opener, served-open included, with no family hook; costs the behaviour its "moves
+     no focus" rule for modal surfaces only, and it can only pick the surface (`tabindex="-1"`),
+     not the title, unless the family names its preferred target on the element.
+   - **A framework hook for a bound value landing** (question 2), so the root runs
+     `focusIntoSurface` when `open` becomes true however it was set. Keeps focus policy in the
+     family and picks the title, but is a new runtime surface every family would then lean on.
+   - **Keep it the consumer's job**, documented: the consumer focuses the surface from an `attach`
+     or its own handler. No framework change; every app that opens a dialog by address repeats it.
+7. **A dialog served open locks scroll only once the page is interactive.** The lock is script, so
+   the first paint keeps the page scrollbar and it disappears when the behaviour enlists. Options,
+   recommendation first: a `@layer markless` rule beside the backdrop's that hides the root's
+   overflow while a modal backdrop is open (`html:has([overlay][ui-open] [aria-modal="true"])`),
+   with `scrollbar-gutter: stable` recommended to consumers so nothing shifts; the server writing
+   the lock's inline style on `<body>`; or leaving the first frame as it is.
