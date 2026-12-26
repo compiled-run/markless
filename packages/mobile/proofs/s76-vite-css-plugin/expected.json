@@ -1,0 +1,24 @@
+{
+	"rung": "S76",
+	"name": "An app's stylesheet as its Vite CSS plugins give it (a rule only the app's plugin writes hides the tide times until they are opened), with an @font-face url under public/ packaged as the phone's font, on the web, iOS and Android",
+	"steps": [
+		{
+			"visible": ["Harbour notes", "Set in Lato from the public folder", "Show tide times"],
+			"hidden": ["High water at 06:12"],
+			"title": "Harbour notes"
+		},
+		{
+			"do": {
+				"tap": "Show tide times"
+			},
+			"visible": ["High water at 06:12", "Hide tide times"]
+		},
+		{
+			"do": {
+				"tap": "Hide tide times"
+			},
+			"visible": ["Show tide times"],
+			"hidden": ["High water at 06:12"]
+		}
+	]
+}

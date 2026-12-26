@@ -1,0 +1,16 @@
+{
+	"rung": "J56",
+	"name": "Globals the phone and the browser lack, reached only where the code checks for them: the code takes its fallback",
+	"steps": [
+		{
+			"visible": ["Absent globals", "Runtime: unknown", "Timer: unknown", "Bytes: 0"]
+		},
+		{
+			"do": {
+				"tap": "Check"
+			},
+			"visible": ["Runtime: not node", "Timer: setTimeout", "Bytes: 4"],
+			"absent": ["Runtime: unknown", "Timer: unknown"]
+		}
+	]
+}

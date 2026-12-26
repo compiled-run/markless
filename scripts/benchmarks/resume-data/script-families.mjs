@@ -2,6 +2,8 @@
 // A chunk's bytes are shared out in proportion to each module's rendered length (pre-minification).
 import { existsSync, readFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
+import { MARKLESS_BYTE_ATTRIBUTION } from '../../../packages/bundler/src/build/chunking.ts';
+import { marklessBuildManifestPath } from '../../../packages/bundler/src/build/build-manifests.ts';
 
 export const SCRIPT_FAMILIES = {
 	'handler code': (kind, id) =>
@@ -17,11 +19,10 @@ export const SCRIPT_FAMILIES = {
 };
 
 export function scriptFamilies(appDir, perFile) {
-	const file = [
-		'.output/.markless/public/byte-attribution.json',
-		'.markless/dist/byte-attribution.json',
-	]
-		.map((relative) => join(appDir, relative))
+	const file = ['.output/public', 'dist']
+		.map((clientDir) =>
+			marklessBuildManifestPath(join(appDir, clientDir), MARKLESS_BYTE_ATTRIBUTION),
+		)
 		.find((candidate) => existsSync(candidate));
 	if (!file) return undefined;
 	const { chunks } = JSON.parse(readFileSync(file, 'utf8'));

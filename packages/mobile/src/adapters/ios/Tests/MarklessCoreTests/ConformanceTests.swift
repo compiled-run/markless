@@ -125,7 +125,7 @@ func reproducesConformanceVector(file: URL) throws {
 	let start = try runtime.start().map(\.json)
 	#expect(start.isEmpty ? field("start") == nil : JSONValue.array(start).jsonText == field("start")?.jsonText)
 	defer {
-		let leave = runtime.payload.cells.contains { $0.async != nil } ? (try? runtime.leave().map(\.json)) ?? [.string("leave threw")] : []
+		let leave = runtime.payload.cells.contains { $0.async != nil } || runtime.payload.script?.services.contains(.socket) == true ? (try? runtime.leave().map(\.json)) ?? [.string("leave threw")] : []
 		#expect(leave.isEmpty ? field("leave") == nil : JSONValue.array(leave).jsonText == field("leave")?.jsonText)
 	}
 
@@ -140,6 +140,17 @@ func reproducesConformanceVector(file: URL) throws {
 		{
 			let journal = try runtime.response(Int(id), try NativeFetchResponse.decode(try Reader(try #require(actionFields.first(where: { $0.0 == "response" })?.1), at: "response")))
 			#expect(Array(JSONValue.array(journal.map(\.json)).jsonText.utf8) == Array(expected.jsonText.utf8), "\(file.lastPathComponent) \(eventName) \(id)")
+			continue
+		}
+		if case let .object(stepFields) = step,
+			case let .object(actionFields)? = stepFields.first(where: { $0.0 == "action" })?.1,
+			case let .string(eventName)? = actionFields.first(where: { $0.0 == "event" })?.1,
+			eventName == "socket",
+			let events = actionFields.first(where: { $0.0 == "events" })?.1,
+			let expected = stepFields.first(where: { $0.0 == "journal" })?.1
+		{
+			let journal = try runtime.socket(try Reader(events, at: "events").array().map(NativeSocketEvent.decode))
+			#expect(Array(JSONValue.array(journal.map(\.json)).jsonText.utf8) == Array(expected.jsonText.utf8), "\(file.lastPathComponent) \(eventName)")
 			continue
 		}
 		if case let .object(stepFields) = step,
@@ -230,6 +241,24 @@ func reproducesConformanceVector(file: URL) throws {
 	}
 }
 
+/// An app that draws its own header says `navigationBar: false`, and only false: no navigation bar, as the web shows none.
+@Test func appNavigationBar() throws {
+	let page = #"{"version":"markless.native-view/0","component":"C","route":{"pattern":"/","params":[]},"cells":[],"nodes":[{"kind":"element","id":"h0","element":"div","parent":null}],"events":[],"handlers":[]}"#
+	let app = { (field: String) in Data(#"{"version":"markless.native-app/0",\#(field)"routes":[{"pattern":"/","params":[],"page":\#(page)}]}"#.utf8) }
+	#expect(try NativeAppPayload.decode(app("")).navigationBar)
+	#expect(try !NativeAppPayload.decode(app(#""navigationBar":false,"#)).navigationBar)
+	#expect(throws: PayloadError.self) { try NativeAppPayload.decode(app(#""navigationBar":true,"#)) }
+}
+
+/// A Mac app with no title bar of its own says `titlebar: "hiddenInset"`, and only that.
+@Test func appHiddenTitlebar() throws {
+	let page = #"{"version":"markless.native-view/0","component":"C","route":{"pattern":"/","params":[]},"cells":[],"nodes":[{"kind":"element","id":"h0","element":"div","parent":null}],"events":[],"handlers":[]}"#
+	let app = { (field: String) in Data(#"{"version":"markless.native-app/0",\#(field)"routes":[{"pattern":"/","params":[],"page":\#(page)}]}"#.utf8) }
+	#expect(try !NativeAppPayload.decode(app("")).hiddenTitlebar)
+	#expect(try NativeAppPayload.decode(app(#""titlebar":"hiddenInset","#)).hiddenTitlebar)
+	#expect(throws: PayloadError.self) { try NativeAppPayload.decode(app(#""titlebar":"hidden","#)) }
+}
+
 /// A page whose handlers are all data never starts the engine; a script page starts the app's one engine on first use.
 @Test func engineStartsOnFirstScriptUseOnly() throws {
 	let file = conformanceDirectory.appendingPathComponent("script-app.json")
@@ -243,6 +272,33 @@ func reproducesConformanceVector(file: URL) throws {
 	_ = try stack.dispatch(NativeAction(event: .activate, host: "h4"))
 	_ = try stack.dispatch(NativeAction(event: .activate, host: "h4"))
 	#expect(host.starts == 1)
+}
+
+/// The counter with its count's reader left out journals nothing for a press, so the vectors above can catch a missing reader.
+@Test func aReaderLeftOutChangesTheJournal() throws {
+	let file = conformanceDirectory.appendingPathComponent("counter.json")
+	guard case let .object(fields) = try JSONValue.parse(ConformanceEngine.vectorData(file)) else { Issue.record("vector is not an object"); return }
+	var payload = try NativeViewPayload.decode(try #require(fields.first { $0.0 == "payload" }?.1))
+	payload.readers = NativeReaders(cells: [:], always: NativeReaderSet())
+	let runtime = NativeRuntime(payload: payload)
+	_ = try runtime.dispatch(NativeAction(event: .activate, host: "h2"))
+	let journal = try runtime.dispatch(NativeAction(event: .activate, host: "h2"))
+	#expect(!journal.contains { if case .text = $0 { true } else { false } }, "a press still journalled the count's text")
+}
+
+/// A row's slot behind a style case, turned on and off: reading only its readers journals what reading everything does, in order.
+@Test func aRowSlotBehindAStyleCaseJournalsAsAWholeReread() throws {
+	let file = conformanceDirectory.appendingPathComponent("readers").appendingPathComponent("row-slot-case.json")
+	let payload = try NativeViewPayload.decode(try Data(contentsOf: file))
+	var whole = payload
+	whole.readers = nil
+	func journals(_ p: NativeViewPayload) throws -> [[NativeJournalEntry]] {
+		let runtime = NativeRuntime(payload: p)
+		return try (0..<3).map { _ in try runtime.dispatch(NativeAction(event: .activate, host: "h0")) }
+	}
+	let readersOnly = try journals(payload)
+	#expect(readersOnly == (try journals(whole)))
+	#expect(readersOnly.first?.contains(.slot(slot: "w@a", value: 10)) == true)
 }
 
 struct VectorError: Error, CustomStringConvertible {

@@ -1,0 +1,40 @@
+{
+	"rung": "N22",
+	"name": "Pages that call a shared() store from another module of the app: a tap runs the store's method (as JavaScript, since it calls a helper of a third module), a branch reads the store, and the next page and Back show the one app-wide value, as the web keeps one instance",
+	"steps": [
+		{
+			"visible": ["Home page", "Home taps 0", "Tap at home", "Open other"],
+			"absent": ["Tapped at least once"],
+			"title": "Home"
+		},
+		{
+			"do": {
+				"tap": "Tap at home"
+			},
+			"visible": ["Home taps 1", "Tapped at least once"],
+			"absent": ["Home taps 0"]
+		},
+		{
+			"do": {
+				"tap": "Open other"
+			},
+			"visible": ["Other page", "Other taps 1", "1 tap so far"],
+			"title": "Other"
+		},
+		{
+			"do": {
+				"tap": "Tap here"
+			},
+			"visible": ["Other taps 2", "2 taps so far"],
+			"absent": ["Other taps 1", "1 tap so far"]
+		},
+		{
+			"do": {
+				"back": "button"
+			},
+			"visible": ["Home page", "Home taps 2", "Tapped at least once"],
+			"absent": ["Home taps 1"],
+			"title": "Home"
+		}
+	]
+}

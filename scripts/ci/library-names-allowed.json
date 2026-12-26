@@ -1,0 +1,4 @@
+{
+	"$comment": "Findings of scripts/ci/library-neutral.mjs kept on purpose. Each entry names the kind (dependency, import or name), the file, the exact value and the reason it is not about the library; an entry that no longer matches fails the check.",
+	"allowed": []
+}

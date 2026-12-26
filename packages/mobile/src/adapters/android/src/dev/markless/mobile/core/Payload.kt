@@ -112,8 +112,11 @@ sealed interface ScriptBinding {
 	data object Url : ScriptBinding
 }
 
-/** The JavaScript a payload's script ops and script computeds run, kept in the engine under [id]; [services] are the host services it uses. */
-data class ScriptSource(val id: String, val source: String, val services: List<String>)
+/** A part of the engine's text that pages share, named by the build: an engine evaluates it once, before any source that runs on it. */
+data class ScriptPart(val id: String, val source: String)
+
+/** The JavaScript a payload's script ops and script computeds run, kept in the engine under [id]; [services] are the host services it uses, [shared] the parts it runs on, in order. */
+data class ScriptSource(val id: String, val source: String, val services: List<String>, val shared: List<ScriptPart> = emptyList())
 
 sealed interface TextPart {
 	data class Literal(val text: String) : TextPart
@@ -226,6 +229,8 @@ sealed interface Aspect {
 /** [pointer]: an event a touch raises; [touch]: one of those a host reports, from which the runtime raises the rest. */
 enum class EventName(val wire: String, val pointer: Boolean = false, val touch: Boolean = false) {
 	Activate("activate"), Input("input"), Focus("focus"), Blur("blur"), Keydown("keydown"), Keyup("keyup"), Paste("paste"), Dismiss("dismiss"), Cancel("cancel"), Close("close"), Enter("enter"), Submit("submit"), Idle("idle"), Visible("visible"),
+	// An element instance came on screen (its attach behavior runs once for it); `detach` is that behavior's cleanup, run by the runtime when the instance leaves.
+	Attach("attach"), Detach("detach"),
 	PointerDown("pointerdown", true, true), PointerMove("pointermove", true, true), PointerUp("pointerup", true, true), PointerCancel("pointercancel", true, true),
 	PointerOver("pointerover", true), PointerOut("pointerout", true), PointerEnter("pointerenter", true), PointerLeave("pointerleave", true),
 	// A phone browser's compatibility mouse events, raised by the runtime after a tap's pointer events.
@@ -238,6 +243,8 @@ enum class EventName(val wire: String, val pointer: Boolean = false, val touch: 
 	AnimationStart("animationstart"), AnimationIteration("animationiteration"), AnimationEnd("animationend"), AnimationCancel("animationcancel"),
 	/** A long press, as Chrome on Android raises `contextmenu`: carries a [TouchPoint] for its place, and reaches each element it is inside. */
 	ContextMenu("contextmenu"),
+	/** A scroll box's content moved, by a drag or `scrollIntoView()`: sent at most once a frame, after the move. */
+	Scroll("scroll"),
 }
 
 sealed interface Op {
@@ -279,7 +286,7 @@ data class Task(val call: String, val arguments: List<Expr>)
 
 /** A page's route as the router spells it (`/[fruit]`) and its param names. */
 data class Route(val pattern: String, val params: List<String>) {
-	/** The params of [path] when it matches the pattern: a `[name]` segment matches one URL-decoded path segment. */
+	/** The params of [path] when it matches the pattern: a `[name]` segment matches one URL-decoded path segment, kept as written when its escapes are malformed, as the web router does. */
 	fun match(path: String): Map<String, String>? {
 		val want = pattern.trim('/').split('/').filter { it.isNotEmpty() }
 		val got = path.substringBefore('?').substringBefore('#').trim('/').split('/').filter { it.isNotEmpty() }
@@ -287,10 +294,40 @@ data class Route(val pattern: String, val params: List<String>) {
 		val out = LinkedHashMap<String, String>()
 		for ((w, g) in want.zip(got)) {
 			if (w.startsWith("[...") || w.startsWith("[[")) throw MarklessDecodeError("route segment \"$w\" is not supported yet")
-			if (w.startsWith("[") && w.endsWith("]")) out[w.substring(1, w.length - 1)] = java.net.URLDecoder.decode(g.replace("+", "%2B"), "UTF-8")
-			else if (w != g) return null
+			val decoded = decodeSegment(g)
+			if (w.startsWith("[") && w.endsWith("]")) out[w.substring(1, w.length - 1)] = decoded
+			else if (w != decoded) return null
 		}
 		return out
+	}
+
+	/** decodeURIComponent: a malformed escape or bytes that are not UTF-8 leave [segment] as written. */
+	private fun decodeSegment(segment: String): String {
+		if ('%' !in segment) return segment
+		val bytes = java.io.ByteArrayOutputStream()
+		var i = 0
+		while (i < segment.length) {
+			if (segment[i] == '%') {
+				val high = if (i + 2 < segment.length) HEX.indexOf(segment[i + 1].lowercaseChar()) else -1
+				val low = if (high >= 0) HEX.indexOf(segment[i + 2].lowercaseChar()) else -1
+				if (low < 0) return segment
+				bytes.write(high * 16 + low)
+				i += 3
+			} else {
+				val end = segment.indexOf('%', i).let { if (it < 0) segment.length else it }
+				bytes.write(segment.substring(i, end).toByteArray(Charsets.UTF_8))
+				i = end
+			}
+		}
+		return try {
+			Charsets.UTF_8.newDecoder().decode(java.nio.ByteBuffer.wrap(bytes.toByteArray())).toString()
+		} catch (e: java.nio.charset.CharacterCodingException) {
+			segment
+		}
+	}
+
+	private companion object {
+		const val HEX = "0123456789abcdef"
 	}
 }
 
@@ -469,6 +506,12 @@ fun nativeMaxLength(attribute: String?): Int? {
 /** [opens]: a GET form on another site, whose submit opens this URL with its query replaced by the form's entries. */
 data class Form(val node: String, val fields: List<Field>, val submitters: List<String>, val noValidate: Boolean = false, val authoredAriaDisabled: Boolean = false, val opens: String? = null)
 
+/** Outputs a host reads again after an event: nodes (a text's parts, an element's bindings, a branch's tests, a list's rows, a sheet's `open`), slots, style cases and the title. */
+data class ReaderSet(val nodes: List<String> = emptyList(), val slots: List<String> = emptyList(), val cases: List<String> = emptyList(), val title: Boolean = false)
+
+/** By cell id (a row's cell without its row key), the outputs that read it; [always] read what no cell holds, after every event. */
+data class Readers(val cells: Map<String, ReaderSet>, val always: ReaderSet)
+
 data class Payload(
 	val component: String,
 	val route: Route?,
@@ -498,13 +541,15 @@ data class Payload(
 	val styleCases: List<StyleCase> = emptyList(),
 	/** A script adds listeners to the document: the host reports every touch and its moves, which bubble to them. */
 	val documentEvents: Boolean = false,
+	/** Which outputs read each cell; null when nothing does. */
+	val readers: Readers? = null,
 ) {
 	companion object {
 		fun decode(bytes: ByteArray): Payload = decode(Json.parse(bytes))
 
 		fun decode(json: Json): Payload {
 			val root = json.obj("payload")
-			root.only(setOf("version", "component", "route", "cells", "nodes", "events", "handlers", "title", "objects", "forms", "valueMissing", "tooLong", "numberMessages", "typeMismatch", "script", "tapPoints", "slots", "styleCases", "documentEvents"), "payload")
+			root.only(setOf("version", "component", "route", "cells", "nodes", "events", "handlers", "title", "objects", "forms", "valueMissing", "tooLong", "numberMessages", "typeMismatch", "script", "tapPoints", "slots", "styleCases", "documentEvents", "readers"), "payload")
 			val route = root["route"]?.obj("payload.route")?.let { r ->
 				r.only(setOf("pattern", "params"), "payload.route")
 				Route(r.field("pattern", "route").str("route.pattern"), r.field("params", "route").arr("route.params").map { it.str("route.params[]") })
@@ -608,10 +653,15 @@ data class Payload(
 				locale to EmailMismatch(t[0], t[1], t[2], t[3], t[4], t[5], t[6])
 			} ?: emptyMap()
 			val script = root["script"]?.obj("payload.script")?.let { o ->
-				o.only(setOf("id", "source", "services"), "payload.script")
+				o.only(setOf("id", "source", "services", "shared"), "payload.script")
 				val services = o.field("services", "payload.script").arr("payload.script.services").map { it.str("payload.script.services[]") }
 				for (s in services) if (s !in SERVICES) throw MarklessDecodeError("payload.script has unknown service \"$s\"")
-				ScriptSource(o.field("id", "payload.script").str("payload.script.id"), o.field("source", "payload.script").str("payload.script.source"), services)
+				val shared = o["shared"]?.arr("payload.script.shared")?.map { part ->
+					val p = part.obj("payload.script.shared[]")
+					p.only(setOf("id", "source"), "payload.script.shared[]")
+					ScriptPart(p.field("id", "payload.script.shared[]").str("payload.script.shared[].id"), p.field("source", "payload.script.shared[]").str("payload.script.shared[].source"))
+				} ?: emptyList()
+				ScriptSource(o.field("id", "payload.script").str("payload.script.id"), o.field("source", "payload.script").str("payload.script.source"), services, shared)
 			}
 			if (script == null) {
 				val runsScript = cells.any { it.async != null || it.seed?.let(::hasScript) == true } || handlers.any { h -> scriptOps(h.ops) } || nodes.any { n -> readsOf(n).any(::hasScript) } || title.orEmpty().any { it is TextPart.Value && hasScript(it.expr) } || slots.any { hasScript(it.value) } || styleCases.any { hasScript(it.value) }
@@ -620,7 +670,26 @@ data class Payload(
 			for (node in nodes) if (node is Node.Element) node.styleWhen?.let { if (it.case !in caseIds) throw MarklessDecodeError("node \"${node.id}\"'s style names unknown style case \"${it.case}\"") }
 			val tapPoints = root["tapPoints"]?.let { it == Json.Bool(true) || throw MarklessDecodeError("payload.tapPoints is true when present") } ?: false
 			val documentEvents = root["documentEvents"]?.let { it == Json.Bool(true) || throw MarklessDecodeError("payload.documentEvents is true when present") } ?: false
-			return Payload(root.field("component", "payload").str("payload.component"), route, cells, nodes, events, handlers, title, objects, forms, valueMissing, tooLong, numberMessages, typeMismatch, script, tapPoints, slots, styleCases, documentEvents)
+			val readers = root["readers"]?.obj("payload.readers")?.let { r ->
+				r.only(setOf("cells", "always"), "payload.readers")
+				val nodeIds = nodes.mapTo(HashSet()) { it.id }
+				val slotIds = slots.mapTo(HashSet()) { it.id }
+				fun set(json: Json, what: String): ReaderSet {
+					val o = json.obj(what)
+					o.only(setOf("nodes", "slots", "cases", "title"), what)
+					fun ids(key: String, known: Set<String>) = o[key]?.arr("$what.$key")?.map { id ->
+						id.str("$what.$key[]").also { if (it !in known) throw MarklessDecodeError("$what.$key names unknown \"$it\"") }
+					} ?: emptyList()
+					val title = o["title"]?.let { it == Json.Bool(true) || throw MarklessDecodeError("$what.title is true when present") } ?: false
+					return ReaderSet(ids("nodes", nodeIds), ids("slots", slotIds), ids("cases", caseIds), title)
+				}
+				val byCell = r.field("cells", "payload.readers").obj("payload.readers.cells").mapValues { (cell, v) ->
+					if (cell !in cellIds) throw MarklessDecodeError("payload.readers.cells names unknown cell \"$cell\"")
+					set(v, "payload.readers.cells[\"$cell\"]")
+				}
+				Readers(byCell, set(r.field("always", "payload.readers"), "payload.readers.always"))
+			}
+			return Payload(root.field("component", "payload").str("payload.component"), route, cells, nodes, events, handlers, title, objects, forms, valueMissing, tooLong, numberMessages, typeMismatch, script, tapPoints, slots, styleCases, documentEvents, readers)
 		}
 
 		private fun readsOf(node: Node): List<Expr> = when (node) {
@@ -713,7 +782,7 @@ data class Payload(
 			}
 		}
 
-		private val SERVICES = setOf("timers", "fetch", "console", "crypto", "navigate", "device", "media", "screen")
+		private val SERVICES = setOf("timers", "fetch", "console", "crypto", "navigate", "device", "media", "screen", "socket")
 
 		private fun scriptBindings(v: Json, what: String): Map<String, ScriptBinding> = v.obj(what).entries.associateTo(LinkedHashMap()) { (name, b) ->
 			val bo = b.obj("$what.$name")
@@ -748,9 +817,9 @@ data class Payload(
 		private val UNARY = setOf("!", "-", "+", "typeof")
 		private val BINARY = setOf("+", "-", "*", "/", "%", "===", "!==", "<", "<=", ">", ">=")
 		private val LOGICAL = setOf("&&", "||", "??")
-		private val METHODS = setOf("filter", "map", "findIndex", "some", "every", "includes", "indexOf", "join", "concat", "slice", "reverse", "toReversed", "toUpperCase", "toLowerCase", "trim")
+		private val METHODS = setOf("filter", "map", "findIndex", "find", "some", "every", "includes", "indexOf", "join", "concat", "slice", "reverse", "toReversed", "toUpperCase", "toLowerCase", "trim")
 		private val EVENT_FIELDS = setOf("value", "reason", "pressTarget", "target", "currentTarget", "relatedTarget", "button", "buttons", "clientX", "clientY", "pointerId", "pointerType", "isPrimary", "timeStamp", "key", "text", "detail", "animationName", "elapsedTime")
-		private val BUILTINS = setOf("String", "Number", "Boolean", "Math.abs", "Math.floor", "Math.max", "Math.min", "Math.round", "Date.now", "Date.toISOString")
+		private val BUILTINS = setOf("String", "Number", "Boolean", "Math.abs", "Math.floor", "Math.max", "Math.min", "Math.round", "encodeURIComponent", "Date.now", "Date.toISOString")
 
 		private fun oneOf(o: Map<String, Json>, key: String, allowed: Set<String>, what: String): String {
 			val v = o.field(key, what).str("$what.$key")
@@ -1274,7 +1343,8 @@ const val NATIVE_APP_VERSION = "markless.native-app/0"
 data class AppRoute(val route: Route, val page: Payload)
 
 /** An app of several routes, in the router's match order: each screen of the stack is one of these pages. */
-data class AppPayload(val routes: List<AppRoute>) {
+/** [navigationBar] is false when the app draws its own header: no action bar, as the web shows none. */
+data class AppPayload(val routes: List<AppRoute>, val navigationBar: Boolean = true) {
 	/** The first route [path] matches, in payload order, and its params. */
 	fun match(path: String): Pair<AppRoute, Map<String, String>>? {
 		for (r in routes) r.route.match(path)?.let { return r to it }
@@ -1300,7 +1370,11 @@ data class AppPayload(val routes: List<AppRoute>) {
 			val version = root.field("version", "payload").str("payload.version")
 			if (version == NATIVE_VIEW_VERSION) return null
 			if (version != NATIVE_APP_VERSION) throw MarklessDecodeError("unknown payload version \"$version\" (this host reads $NATIVE_VIEW_VERSION and $NATIVE_APP_VERSION)")
-			root.only(setOf("version", "routes"), "app")
+			root.only(setOf("version", "navigationBar", "routes"), "app")
+			val navigationBar = root["navigationBar"]?.let { bar ->
+				if (bar != Json.Bool(false)) throw MarklessDecodeError("app.navigationBar is only ever false; leave it out for an app with an action bar")
+				false
+			} ?: true
 			val routes = root.field("routes", "app").arr("app.routes").mapIndexed { n, r ->
 				val o = r.obj("app.routes[$n]")
 				o.only(setOf("pattern", "params", "page"), "app.routes[$n]")
@@ -1309,7 +1383,7 @@ data class AppPayload(val routes: List<AppRoute>) {
 			}
 			if (routes.isEmpty()) throw MarklessDecodeError("an app payload has no routes")
 			for (r in routes) for (h in r.page.handlers) for (op in h.ops) if (op is Op.Navigate && routes.none { it.route.pattern == op.route }) throw MarklessDecodeError("a link to ${op.route}, which is not a route of this app")
-			return AppPayload(routes)
+			return AppPayload(routes, navigationBar)
 		}
 
 		/** The path [pattern] names with [params], each param encoded as `encodeURIComponent` does. */

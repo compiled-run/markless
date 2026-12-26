@@ -1,0 +1,16 @@
+{
+	"rung": "J57",
+	"name": "TextEncoder, TextDecoder (streamed across a split character) and AbortController with a reason, as the web has them",
+	"steps": [
+		{
+			"visible": ["Encoding and abort", "Bytes: none", "Decoded: none", "Aborted: none"]
+		},
+		{
+			"do": {
+				"tap": "Run"
+			},
+			"visible": ["Bytes: 195 169 226 130 172", "Decoded: price: 5€", "Aborted: user left"],
+			"absent": ["Bytes: none", "Decoded: none", "Aborted: none"]
+		}
+	]
+}

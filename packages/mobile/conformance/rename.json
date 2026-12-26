@@ -169,7 +169,22 @@
 				"id": "handler:h2/edit",
 				"ops": []
 			}
-		]
+		],
+		"readers": {
+			"cells": {
+				"state:editing": {
+					"nodes": [
+						"h2"
+					]
+				},
+				"state:name": {
+					"nodes": [
+						"h3:text0"
+					]
+				}
+			},
+			"always": {}
+		}
 	},
 	"initial": [
 		[

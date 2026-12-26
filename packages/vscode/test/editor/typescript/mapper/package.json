@@ -1,0 +1,16 @@
+{
+	"name": "stand-in-mapper",
+	"version": "0.0.0",
+	"type": "module",
+	"typescript": {
+		"contentMapper": {
+			"exec": [
+				"node",
+				"server.js"
+			],
+			"extensions": [
+				".tsui"
+			]
+		}
+	}
+}

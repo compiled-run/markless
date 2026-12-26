@@ -360,6 +360,13 @@ final class DrawingView: UIView {
 	}
 }
 
+/// Where the page's frames come from: the build, which Dragon's plan lays out again at the screen before the page's scroll
+/// range is known, or a layout at the screen.
+enum PageFrames {
+	case build
+	case screen
+}
+
 /// The retained views of one payload: built by the view factory, then changed only by `apply(_:)`.
 @MainActor
 final class ViewTree {
@@ -370,6 +377,7 @@ final class ViewTree {
 	let keyboard: KeyboardDismisser
 	private let runtime: NativeRuntime
 	private var layout: StyleLayout?
+	private var frames: PageFrames
 	private let faces: [String: UIFontDescriptor]
 	/// The system faces the page's and its sheets' styles name.
 	private let systemFaces: [String: SystemFace]
@@ -412,11 +420,13 @@ final class ViewTree {
 	/// The entry the page shows: its assignment, or the interaction state (`:active`, `:focus`) Dragon's runtime selects in it.
 	private(set) var shown: Int
 	/// Dragon's translated library cases (`DragonPlan.library`), which run `rt-interaction`; nil without Dragon's plan module.
-	var library: ((String) -> String)?
+	var library: ((String) -> String)? { didSet { interactionRecords = [:] } }
 	/// Called after a touch shows another entry, so the screen repaints its canvas and the layout dump follows.
 	var onShown: (() -> Void)?
 	/// Called after the page moves to another assignment or entry, so the host lays it out if it has not yet.
 	var onEntries: (() -> Void)?
+	/// Called after a touch, a focus or a rest moves a styled sheet to another entry, so the host lays it out if it has not yet.
+	var onSheetEntries: (() -> Void)?
 	/// An img whose src the app sets has a new natural size in CSS px, or none (nil): by node id.
 	var onNatural: ((String, [Double]?) -> Void)?
 	/// The pointer steps since the page opened, by the node each names, replayed through the current level's tables.
@@ -468,7 +478,7 @@ final class ViewTree {
 	private var columnConstraints: [ObjectIdentifier: [NSLayoutConstraint]] = [:]
 	private var tableViews: [ObjectIdentifier: UIView] = [:]
 	/// Views a container holds that the stacking layout does not place (a list marker, a rule's line).
-	private var decorations = Set<ObjectIdentifier>()
+	private(set) var decorations = Set<ObjectIdentifier>()
 	/// The open dialog's top layer and the place in the page its view returns to.
 	private var topLayer: (layer: TopLayerView, home: UIView, index: Int)?
 	/// The scroll view each scroll container hosts its children in.
@@ -491,7 +501,8 @@ final class ViewTree {
 	private var restacked: [String: Restacked] = [:]
 
 	init(
-		runtime: NativeRuntime, layout: StyleLayout?, sheetLayouts: [String: [(snapPoint: Double, layout: StyleLayout)]] = [:],
+		runtime: NativeRuntime, layout: StyleLayout?, frames: PageFrames = .screen,
+		sheetLayouts: [String: [(snapPoint: Double, layout: StyleLayout)]] = [:],
 		faces: [String: UIFontDescriptor], onAction: @escaping (NativeAction) -> Void,
 		ask: @escaping (NativeAction) -> Bool = { _ in false },
 		objectView: @escaping (_ object: String, _ device: String) throws -> UIView = { object, _ in throw HostError("no device to show \(object)") },
@@ -501,6 +512,7 @@ final class ViewTree {
 		self.runtime = runtime
 		self.objectView = objectView
 		self.layout = layout
+		self.frames = frames
 		self.faces = faces
 		systemFaces = sheetLayouts.values.joined().reduce(layout?.systemFaces ?? [:]) { $0.merging($1.layout.systemFaces) { a, _ in a } }
 		self.onAction = onAction
@@ -587,6 +599,10 @@ final class ViewTree {
 		for sheet in sheets.values { sheet.hostAppeared(host) }
 	}
 
+	func pageCovered() {
+		for sheet in sheets.values { sheet.pageCovered() }
+	}
+
 	/// Before the page is rebuilt: its sheets go with it, without a `dismiss` action.
 	func closeSheets() {
 		for sheet in sheets.values { sheet.close(animated: false) }
@@ -610,6 +626,7 @@ final class ViewTree {
 	func relayout(_ new: StyleLayout) throws {
 		guard layout != nil else { return }
 		layout = new
+		frames = .screen
 		reselect()
 		try repaint { _ in true }
 		paintBody()
@@ -621,10 +638,12 @@ final class ViewTree {
 		guard let layout else { return }
 		let viewport = layout.viewport
 		let range = layout.pageScrolls[shown]
+		// Resizing the page moves its offset, which would put the sticky views back at the old layout's places.
+		stickyRest = [:]
 		page.contentSize = CGSize(width: viewport.width + (range?.maxX ?? 0), height: viewport.height + (range?.maxY ?? 0))
 		root.frame = CGRect(origin: .zero, size: page.contentSize)
 		try restSticky()
-		guard range == nil else { return }
+		guard range == nil, frames == .screen else { return }
 		let drawn = root.subviews.reduce(CGRect.null) { $0.union($1.frame) }
 		if drawn.maxX > viewport.width + 0.5 || drawn.maxY > viewport.height + 0.5 {
 			throw HostError("the page is \(drawn.maxY) points tall on a \(viewport.height) point screen, and Dragon does not decide its scroll range: \(layout.pageScrollUndecided ?? "the style export has no page range")")
@@ -633,7 +652,6 @@ final class ViewTree {
 
 	/// The sticky views' places as just laid out, then moved for the page's current scroll offset.
 	private func restSticky() throws {
-		stickyRest = [:]
 		guard let layout, let run = stickyShift else { return }
 		for (id, d) in try layout.stickyShifts(assignment: assignment, x: 0, y: 0, run: run) {
 			guard let view = elements[id] else { continue }
@@ -663,13 +681,12 @@ final class ViewTree {
 	func mount(in screen: UIView) {
 		page.translatesAutoresizingMaskIntoConstraints = false
 		screen.addSubview(page)
-		screen.keyboardLayoutGuide.usesBottomSafeArea = false
 		NSLayoutConstraint.activate([
 			page.topAnchor.constraint(equalTo: screen.topAnchor),
 			page.leadingAnchor.constraint(equalTo: screen.leadingAnchor),
 			page.trailingAnchor.constraint(equalTo: screen.trailingAnchor),
-			page.bottomAnchor.constraint(equalTo: screen.keyboardLayoutGuide.topAnchor),
 		])
+		KeyboardGuide.pin(page, in: screen, overSafeArea: true)
 		let watcher = TouchWatcher { [weak self] in self?.dismissMessage() }
 		screen.addGestureRecognizer(watcher)
 		touches = watcher
@@ -677,6 +694,9 @@ final class ViewTree {
 			let interaction = InteractionWatcher { [weak self] phase, point in self?.interacted(phase, at: point) }
 			screen.addGestureRecognizer(interaction)
 			interactionWatcher = interaction
+			if StyleBands.pointer == .mouse {
+				screen.addGestureRecognizer(HoverWatcher { [weak self] point in self?.hovered(at: point) })
+			}
 		}
 		do { try overlays.mount(in: screen) } catch { hostFailed("\(error)") }
 		guard layout == nil else { return }
@@ -789,6 +809,7 @@ final class ViewTree {
 	func apply(_ journal: [NativeJournalEntry]) throws {
 		var liveChanges: [(region: String, text: String)] = []
 		for entry in journal {
+			if case .state = entry {} else { try endStates() }
 			switch entry {
 			case let .text(node, value):
 				if let region = liveRegion(around: node) { liveChanges.append((region, value)) }
@@ -846,7 +867,7 @@ final class ViewTree {
 				if open { sheet.open(from: presenter) } else { sheet.close() }
 			case .navigate, .title, .slot:
 				throw HostError("navigate, title and slot entries reach the screen's controller, not its views")
-			case .call, .release, .fetch, .abort:
+			case .call, .release, .fetch, .abort, .socket, .socketSend, .socketClose:
 				throw HostError("a \(entry.json.jsonText) entry reaches the page's device or script services, not its views")
 			case let .dialog(node, open):
 				try present(node, open: open)
@@ -899,9 +920,10 @@ final class ViewTree {
 			case let .overlay(node, open, modal):
 				if open { try overlays.open(node, modal: modal) } else { overlays.close(node) }
 			case let .state(cell, value):
+				// A run of state entries moves through assignments no frame shows: the page lays out and repaints once, at the last.
+				statesRunning = true
 				if let layout, cell != StyleBands.state || layout.stateCells.contains(cell) {
 					assignment = try layout.next(from: assignment, cell: cell, value: value)
-					reselect()
 				}
 				for (sheet, styles) in sheetStyles {
 					var moved = styles
@@ -910,18 +932,18 @@ final class ViewTree {
 					}
 					sheetStyles[sheet] = moved
 				}
-				try repaint { _ in true }
-				paintBody()
-				try sizePage()
 			case let .arm(node, index):
 				guard let branch = branches[node], let context = contexts[node] else { throw HostError("journal names branch \(node), which is not shown") }
 				let container = branch.anchor.superview ?? root
 				for id in branch.built { remove(id) }
+				branches[node] = (branch.anchor, index, [])
+				// The page lays out at the state the arm selects before its views are built, so each is placed once, at its own box.
+				let moved = try followArms()
 				var position = (container.subviews.firstIndex(of: branch.anchor) ?? container.subviews.count) + 1
 				let built = try index.map { try build("\(templates[node] ?? node)#\($0)", in: container, at: &position, context) } ?? []
 				branches[node] = (branch.anchor, index, built)
 				settle(container, built: built, context)
-				try followArms()
+				if moved { try sizePage() }
 			case let .rows(node, keys):
 				guard let list = lists[node], var context = contexts[node] else { throw HostError("journal names list \(node), which is not shown") }
 				// An inner list's copy reads its outer row's item as it is now, not as it was when the row was built.
@@ -951,6 +973,7 @@ final class ViewTree {
 				settle(container, built: keys.flatMap { built[$0] ?? [] }, context)
 			}
 		}
+		try endStates()
 		refreshRelations()
 		refreshSelects()
 		if layout == nil { alignTables() }
@@ -1264,8 +1287,9 @@ final class ViewTree {
 		label.textColor = .clear
 	}
 
-	/// Moves each styled branch's style state to the arm it shows now, inner ones included, and lays the page out again.
-	private func followArms() throws {
+	/// Moves each styled branch's style state to the arm it shows now, inner ones included, and lays the page out again; answers
+	/// whether the state moved, after which the caller sizes the page once it has built the arm's views.
+	private func followArms() throws -> Bool {
 		var moved = false
 		if let layout {
 			for cell in layout.stateCells {
@@ -1286,30 +1310,46 @@ final class ViewTree {
 			moved = moved || next.assignments != styles.assignments
 			sheetStyles[sheet] = next
 		}
-		guard moved else { return }
+		guard moved else { return false }
 		reselect()
 		try repaint { _ in true }
-		try sizePage()
+		return true
 	}
 
 	/// A touch on the page as Dragon's interaction runtime takes it: the element under the finger, then the state it selects.
 	private func interacted(_ phase: InteractionWatcher.Phase, at point: CGPoint) {
-		let node = phase == .cancelled ? nil : touchedNode(at: point)
+		let node = phase == .cancelled || phase == .mouseUp ? nil : touchedNode(at: point)
 		switch phase {
-		case .began:
+		case .began, .mouseDown:
 			fingerDown = true
 			pressedRow = node?.row
-			interactionSteps.append(("touch-down", node?.id))
+			if phase == .mouseDown { focusedRow = node?.row }
+			interactionSteps.append((phase == .began ? "touch-down" : "mouse-down", node?.id))
 		case .ended:
 			pressedRow = nil
 			focusedRow = node?.row
 			interactionSteps.append(("touch-up", node?.id))
-		case .cancelled:
+		case .cancelled, .mouseUp:
 			pressedRow = nil
-			interactionSteps.append(("touch-cancel", nil))
+			interactionSteps.append((phase == .cancelled ? "touch-cancel" : "mouse-up", nil))
 		}
 		// The views take the lift in this pass; the boxes a pressed state left in place move once it is over.
-		if phase != .began { DispatchQueue.main.async { [weak self] in self?.touchOver() } }
+		if phase != .began && phase != .mouseDown { DispatchQueue.main.async { [weak self] in self?.touchOver() } }
+		let before = shown
+		reselect()
+		guard shown != before else { return }
+		repaintShown()
+	}
+
+	/// A Mac pointer over the page (nil: it left), as Chrome's hover takes it; a run of moves keeps only its last.
+	func hovered(at point: CGPoint?) {
+		let node = point.flatMap { touchedNode(at: $0) }
+		let step = (op: node == nil ? "exit" : "move", node: node?.id)
+		if let last = interactionSteps.last, last.op == "move" || last.op == "exit" {
+			guard last.op != step.op || last.node != step.node else { return }
+			interactionSteps.removeLast()
+		}
+		interactionSteps.append(step)
 		let before = shown
 		reselect()
 		guard shown != before else { return }
@@ -1319,23 +1359,25 @@ final class ViewTree {
 	/// A touch on a styled sheet's content, taken as on the page but against that sheet's interaction tables.
 	private func interacted(_ phase: InteractionWatcher.Phase, at point: CGPoint, inSheet sheet: String, _ content: UIView?) {
 		guard var touch = sheetTouches[sheet] else { return }
-		let node = phase == .cancelled ? nil : touchedNode(at: point, in: content)
+		let node = phase == .cancelled || phase == .mouseUp ? nil : touchedNode(at: point, in: content)
 		switch phase {
-		case .began:
+		case .began, .mouseDown:
 			touch.pressedRow = node?.row
-			touch.steps.append(("touch-down", node?.id))
+			if phase == .mouseDown { touch.focusedRow = node?.row }
+			touch.steps.append((phase == .began ? "touch-down" : "mouse-down", node?.id))
 		case .ended:
 			touch.pressedRow = nil
 			touch.focusedRow = node?.row
 			touch.steps.append(("touch-up", node?.id))
-		case .cancelled:
+		case .cancelled, .mouseUp:
 			touch.pressedRow = nil
-			touch.steps.append(("touch-cancel", nil))
+			touch.steps.append((phase == .cancelled ? "touch-cancel" : "mouse-up", nil))
 		}
 		let before = touch.shown
 		sheetTouches[sheet] = touch
 		reselect()
 		guard sheetTouches[sheet]?.shown != before else { return }
+		onSheetEntries?()
 		do { try repaint { id in templates[id].flatMap { sheetOf[$0] } == sheet } } catch { hostFailed("\(error)") }
 	}
 
@@ -1343,6 +1385,8 @@ final class ViewTree {
 		fingerDown = false
 		guard restackAfterTouch else { return }
 		restackAfterTouch = false
+		// The restacks the touch held back are made now, so every view is placed again.
+		placed = [:]
 		repaintShown()
 	}
 
@@ -1371,6 +1415,19 @@ final class ViewTree {
 		}
 	}
 
+	/// Whether `apply` is in a run of state entries: the page's reselect, layout and repaint wait for its end.
+	private var statesRunning = false
+
+	/// The end of a run of state entries: the page shows its last assignment, laid out and repainted once.
+	private func endStates() throws {
+		guard statesRunning else { return }
+		statesRunning = false
+		if layout != nil { reselect() }
+		try repaint { _ in true }
+		paintBody()
+		try sizePage()
+	}
+
 	/// The entry to show: the state `rt-interaction` selects over the steps in the assignment's level, or the assignment.
 	private func reselect() {
 		defer { onEntries?() }
@@ -1385,9 +1442,32 @@ final class ViewTree {
 	}
 
 	private func selected(_ layout: StyleLayout, _ assignment: Int, _ interactionSteps: [(op: String, node: String?)]) -> Int {
-		guard let library, layout.interaction.indices.contains(assignment) else { return assignment }
+		guard let (level, last) = interactionRecord(layout, assignment, interactionSteps), case let .string(bits) = last[5],
+			let pattern = UInt64(bits, radix: 16)
+		else { return assignment }
+		let state = Double(bitPattern: pattern)
+		return state >= 0 && Int(state) < level.entries.count ? level.entries[Int(state)] : assignment
+	}
+
+	/// The element Dragon's runtime has matching `:focus` after the steps, or nil.
+	private func focusedElement(_ layout: StyleLayout, _ assignment: Int, _ interactionSteps: [(op: String, node: String?)]) -> String? {
+		guard let (level, last) = interactionRecord(layout, assignment, interactionSteps), case let .string(bits) = last[2],
+			let pattern = UInt64(bits, radix: 16)
+		else { return nil }
+		let focused = Double(bitPattern: pattern)
+		return focused >= 0 && Int(focused) < level.addresses.count ? level.addresses[Int(focused)] : nil
+	}
+
+	/// `rt-interaction`'s last record by the line it was sent: its answer follows from the line alone, and a touch asks the same one several times.
+	private var interactionRecords: [String: [JSONValue]] = [:]
+
+	/// `rt-interaction` over the steps in the assignment's level: the level and the record after the last step.
+	private func interactionRecord(_ layout: StyleLayout, _ assignment: Int, _ interactionSteps: [(op: String, node: String?)])
+		-> (StyleInteractionLevel, [JSONValue])?
+	{
+		guard let library, layout.interaction.indices.contains(assignment) else { return nil }
 		let level = layout.interaction[assignment]
-		guard !level.entries.isEmpty else { return assignment }
+		guard !level.entries.isEmpty else { return nil }
 		// A step names the nearest ancestor the level's tables address; one under none of them touches no element (-1).
 		let index = { (node: String?) -> Int in
 			var id = node
@@ -1397,16 +1477,53 @@ final class ViewTree {
 			}
 			return -1
 		}
-		let steps = interactionSteps.map { step -> String in
-			step.op == "touch-cancel" ? "[\"touch-cancel\"]" : "[\"\(step.op)\",\(index(step.node))]"
+		let steps = interactionSteps.compactMap { step -> String? in
+			switch step.op {
+			case "touch-cancel", "mouse-up", "exit": return "[\"\(step.op)\"]"
+			// Focus moves to the field itself, which this level may not address: then its tables have no :focus for it to change.
+			case "key-focus":
+				guard let node = step.node else { return "[\"key-focus\",-1]" }
+				return level.addresses.firstIndex(of: node).map { "[\"key-focus\",\($0)]" }
+			default: return "[\"\(step.op)\",\(index(step.node))]"
+			}
 		}
 		let line = "[\"rt-interaction\",\(level.tables),\(level.entries.count),[\(steps.joined(separator: ","))]]"
+		if let known = interactionRecords[line] { return (level, known) }
 		guard let records = try? JSONValue.parse(Data(library(line).utf8)), case let .array(out) = records, out.count == 2,
-			case .string("ok") = out[0], case let .array(trace) = out[1], case let .array(last)? = trace.last, last.count == 6,
-			case let .string(bits) = last[5], let pattern = UInt64(bits, radix: 16)
-		else { return assignment }
-		let state = Double(bitPattern: pattern)
-		return state >= 0 && Int(state) < level.entries.count ? level.entries[Int(state)] : assignment
+			case .string("ok") = out[0], case let .array(trace) = out[1], case let .array(last)? = trace.last, last.count == 6
+		else { return nil }
+		if interactionRecords.count >= 64 { interactionRecords.removeAll() }
+		interactionRecords[line] = last
+		return (level, last)
+	}
+
+	/// `:focus` follows the field holding the keyboard, also when no tap the runtime saw moved it (a short drag, a label, `focus()`).
+	func fieldFocusChanged(_ id: String, focused: Bool) {
+		let template = templates[id] ?? id
+		let row = id.firstIndex(of: "@").map { String(id[id.index(after: $0)...]) }
+		if let sheet = sheetOf[template] {
+			guard var touch = sheetTouches[sheet], let styles = sheetStyles[sheet] else { return }
+			let current = focusedElement(styles.heights[styles.height].layout, styles.assignments[styles.height], touch.steps)
+			guard focused ? current != template : current == template else { return }
+			touch.steps.append(("key-focus", focused ? template : nil))
+			touch.focusedRow = focused ? row : nil
+			let before = touch.shown
+			sheetTouches[sheet] = touch
+			reselect()
+			guard sheetTouches[sheet]?.shown != before else { return }
+			onSheetEntries?()
+			do { try repaint { id in templates[id].flatMap { sheetOf[$0] } == sheet } } catch { hostFailed("\(error)") }
+			return
+		}
+		guard let layout else { return }
+		let current = focusedElement(layout, assignment, interactionSteps)
+		guard focused ? current != template : current == template else { return }
+		interactionSteps.append(("key-focus", focused ? template : nil))
+		focusedRow = focused ? row : nil
+		let before = shown
+		reselect()
+		guard shown != before else { return }
+		repaintShown()
 	}
 
 	private func style(of id: String) -> ResolvedStyle? {
@@ -1427,9 +1544,41 @@ final class ViewTree {
 		return layout?.assignments[entry][id] ?? layout?.assignments[entry][template]
 	}
 
+	/// What a view was last placed with: placing it again with all of it the same changes nothing.
+	private struct Placed: Equatable {
+		let view: ObjectIdentifier
+		let superview: ObjectIdentifier?
+		let style: ResolvedStyle
+		let frames: PageFrames
+		let inset: [Double]?
+	}
+
+	private var placed: [String: Placed] = [:]
+
 	private func repaint(where included: (String) -> Bool) throws {
 		for (id, view) in elements.map({ ($0.key, $0.value as UIView) }) + labels.map({ ($0.key, $0.value as UIView) }) where included(id) {
-			if let style = style(of: id) { try place(id, view, style) }
+			guard let style = style(of: id) else { continue }
+			// A sticky view is moved off its place by the scroll offset, so it is placed again each time.
+			if stickyRest[id] == nil, placed[id] == placing(view, style) { continue }
+			placed[id] = nil
+			try place(id, view, style)
+			placed[id] = placing(view, style)
+		}
+	}
+
+	private func placing(_ view: UIView, _ style: ResolvedStyle) -> Placed {
+		let inset = (view.superview as? ContainerScrollView)?.inset
+		return Placed(
+			view: ObjectIdentifier(view), superview: view.superview.map(ObjectIdentifier.init), style: style, frames: frames,
+			inset: inset.map { [$0.top, $0.left, $0.bottom, $0.right] })
+	}
+
+	/// The entries each resting height of `sheet` shows now: its assignment and, at the height it rests at, the touched state.
+	func sheetEntries(_ sheet: String) -> [Set<Int>]? {
+		guard let styles = sheetStyles[sheet] else { return nil }
+		let touched = sheetTouches[sheet]?.shown
+		return styles.assignments.enumerated().map { index, entry in
+			index == styles.height ? Set([entry] + (touched.map { [$0] } ?? [])) : [entry]
 		}
 	}
 
@@ -1448,17 +1597,18 @@ final class ViewTree {
 		styles.height = height
 		sheetStyles[sheet] = styles
 		reselect()
+		onSheetEntries?()
 		try repaint { id in templates[id].flatMap { sheetOf[$0] } == sheet }
 	}
 
 	/// A styled sheet's content area at a resting height, and the size its document takes there.
-	private func sheetArea(_ sheet: String, at snapPoint: Double) -> (viewport: CGSize, content: CGSize)? {
+	private func sheetArea(_ sheet: String, at snapPoint: Double) -> (viewport: CGSize, content: CGSize, extent: Double)? {
 		guard let styles = sheetStyles[sheet], let index = styles.heights.firstIndex(where: { $0.snapPoint == snapPoint }) else { return nil }
 		let layout = styles.heights[index].layout
 		let extent = layout.extents[styles.assignments[index]]
 		return (
 			CGSize(width: layout.viewport.width, height: layout.viewport.height),
-			CGSize(width: layout.viewport.width, height: max(layout.viewport.height, extent)))
+			CGSize(width: layout.viewport.width, height: max(layout.viewport.height, extent)), extent)
 	}
 
 	private func settle(_ container: UIView, built: [String], _ context: Context) {
@@ -1693,7 +1843,12 @@ final class ViewTree {
 					field.addAction(UIAction { [weak self, weak field] _ in
 						guard let self, let field else { return }
 						self.bringIntoView(field, block: focusIntoViewAlign.block, inline: focusIntoViewAlign.inline)
+						self.fieldFocusChanged(id, focused: true)
 					}, for: .editingDidBegin)
+					field.addAction(UIAction { [weak self, weak field] _ in
+						guard let self, let field, self.elements[id] === field else { return }
+						self.fieldFocusChanged(id, focused: false)
+					}, for: .editingDidEnd)
 					if layout == nil {
 						field.borderStyle = .roundedRect
 						field.widthAnchor.constraint(equalToConstant: 240).isActive = true
@@ -1710,6 +1865,11 @@ final class ViewTree {
 					area.onBegin = { [weak self, weak area] in
 						guard let self, let area else { return }
 						self.bringIntoView(area, block: focusIntoViewAlign.block, inline: focusIntoViewAlign.inline)
+						self.fieldFocusChanged(id, focused: true)
+					}
+					area.onBlur.append { [weak self, weak area] in
+						guard let self, let area, self.elements[id] === area else { return }
+						self.fieldFocusChanged(id, focused: false)
 					}
 					if layout == nil {
 						area.font = .preferredFont(forTextStyle: .body)
@@ -1757,6 +1917,7 @@ final class ViewTree {
 						clipViews[id] = clip
 					}
 					try place(id, view, style)
+					placed[id] = placing(view, style)
 				}
 				try wire(events[template] ?? [], on: view, element: element, id: id)
 				let boundFor = try bindings.first { $0.name == "for" }.map { try runtime.evaluate($0.value, in: context.scope).text }
@@ -1802,7 +1963,10 @@ final class ViewTree {
 				labels[id] = label
 				container.insertSubview(label, at: index)
 				index += 1
-				if let style = style(of: id) { try place(id, label, style) }
+				if let style = style(of: id) {
+					try place(id, label, style)
+					placed[id] = placing(label, style)
+				}
 				if let button = context.button { refreshLabel(of: button) }
 			case .branch:
 				let marker = anchor(in: container, at: &index)
@@ -1865,9 +2029,9 @@ final class ViewTree {
 				let taps = TapCount()
 				control.addAction(UIAction { _ in taps.value = 1 }, for: .touchDown)
 				control.addAction(UIAction { _ in taps.value += 1 }, for: .touchDownRepeat)
-				control.addAction(UIAction { [weak self] _ in
-					// As Safari does: the press blurs the focused field, then the click lands on the button.
-					self?.page.endEditing(true)
+				control.addAction(UIAction { [weak control] _ in
+					// As Safari does: the press blurs the focused field, in a sheet too, then the click lands on the button.
+					control?.window?.endEditing(true)
 					onAction(NativeAction(event: .activate, host: id, detail: taps.value))
 				}, for: .touchUpInside)
 			case (.activate, _) where !(view is UITextField || view is TextArea):
@@ -1907,11 +2071,14 @@ final class ViewTree {
 				area.onPaste = { text in ask(NativeAction(event: .paste, host: id, value: text)) }
 			case let (.enter, field as UITextField):
 				field.addAction(UIAction { _ in onAction(NativeAction(event: .enter, host: id)) }, for: .editingDidEndOnExit)
+			case (.scroll, _):
+				// The box's scroll view is built just before; an element that does not scroll never raises scroll, as on the web.
+				scrollViews[id]?.onScroll = { onAction(NativeAction(event: .scroll, host: id)) }
 			case (.input, _ as SelectButton):
 				// A select's change runs in the runtime when a choice is made (a `choose` action).
 				continue
-			case (.idle, _), (.visible, _), (.dismiss, _), (.close, _), (.keydown, _), (.animationstart, _), (.animationiteration, _), (.animationend, _), (.animationcancel, _), (_, _) where event.event.isPointer:
-				// Raised elsewhere: idle, visible and animation events by the screen's controller, dismiss and pointer events by the overlay host, close and a keydown off a text field by the runtime.
+			case (.idle, _), (.visible, _), (.attach, _), (.detach, _), (.dismiss, _), (.close, _), (.keydown, _), (.animationstart, _), (.animationiteration, _), (.animationend, _), (.animationcancel, _), (_, _) where event.event.isPointer:
+				// Raised elsewhere: idle, visible, attach and animation events by the screen's controller, dismiss and pointer events by the overlay host, close, detach and a keydown off a text field by the runtime.
 				continue
 			case (.contextmenu, _):
 				// Safari on iOS raises no contextmenu for a long press, so neither does this host.
@@ -1926,31 +2093,60 @@ final class ViewTree {
 		sheets.removeValue(forKey: id)?.close(animated: false)
 		if let branch = branches.removeValue(forKey: id) {
 			for inner in branch.built { remove(inner) }
-			anchors.remove(ObjectIdentifier(branch.anchor))
+			forget(branch.anchor)
 			branch.anchor.removeFromSuperview()
 		} else if let list = lists.removeValue(forKey: id) {
 			for inner in list.built.values.joined() { remove(inner) }
-			anchors.remove(ObjectIdentifier(list.anchor))
+			forget(list.anchor)
 			list.anchor.removeFromSuperview()
 		} else if let template = templates[id] {
 			let suffix = String(id.dropFirst(template.count))
 			for child in slots[template] ?? [] { remove(child + suffix) }
 		}
-		labels.removeValue(forKey: id)?.removeFromSuperview()
+		if let label = labels.removeValue(forKey: id) {
+			forget(label)
+			label.removeFromSuperview()
+		}
+		placed.removeValue(forKey: id)
 		scrollViews.removeValue(forKey: id)
 		shadows.removeValue(forKey: id)?.remove()
 		outlines.removeValue(forKey: id)?.removeFromSuperview()
-		paragraphs.removeValue(forKey: id)?.view.removeFromSuperview()
+		if let paragraph = paragraphs.removeValue(forKey: id) {
+			forget(paragraph.view)
+			paragraph.view.removeFromSuperview()
+		}
 		paragraphTexts.removeValue(forKey: id)
 		flowing.remove(id)
 		if let view = elements.removeValue(forKey: id) {
-			stackConstraints.removeValue(forKey: ObjectIdentifier(view))
+			forget(view)
 			view.removeFromSuperview()
 		}
 		contexts.removeValue(forKey: id)
 		restacked.removeValue(forKey: id)
 		templates.removeValue(forKey: id)
 		attributes.removeValue(forKey: id)
+	}
+
+	/// Drops a removed view and every view under it from the stacking layout's state, which knows views by address: a view
+	/// allocated later at the same address would otherwise be taken for a list marker, a leaf or an anchor.
+	private func forget(_ view: UIView) {
+		for child in view.subviews { forget(child) }
+		let key = ObjectIdentifier(view)
+		anchors.remove(key)
+		stackConstraints.removeValue(forKey: key)
+		leaves.remove(key)
+		fullWidth.remove(key)
+		indents.removeValue(forKey: key)
+		listMarkers.removeValue(forKey: key)
+		itemMarkers.removeValue(forKey: key)
+		centered.remove(key)
+		disclosures.removeValue(forKey: key)
+		tables.remove(key)
+		tableRows.remove(key)
+		tableCells.remove(key)
+		columnConstraints.removeValue(forKey: key)
+		tableViews.removeValue(forKey: key)
+		decorations.remove(key)
 	}
 
 	/// Static and bound attributes as platform state; `class` reaches views only through the style export.
@@ -2333,7 +2529,7 @@ final class ViewTree {
 		if tableCells.contains(ObjectIdentifier(container)) {
 			label.setContentCompressionResistancePriority(.required - 1, for: .horizontal)
 			// A fixed wrap width keeps UIKit from wrapping at the narrow width it tries first.
-			label.preferredMaxLayoutWidth = root.window?.windowScene?.screen.bounds.width ?? 390
+			label.preferredMaxLayoutWidth = root.window?.bounds.width ?? 390
 		}
 		let paragraph = Paragraph(nodes: run, suffix: context.suffix, look: context.look, label: label, view: outer)
 		func register(_ template: String) throws {
@@ -3123,7 +3319,8 @@ private final class TouchWatcher: UIGestureRecognizer {
 
 /// Every touch on the page, observed for Dragon's interaction runtime: it never recognises, so it takes no touch from a control.
 private final class InteractionWatcher: UIGestureRecognizer, UIGestureRecognizerDelegate {
-	enum Phase { case began, ended, cancelled }
+	/// A finger's down, lift or cancel, or a Mac pointer's button press and release, which Chrome takes as a mouse.
+	enum Phase { case began, ended, cancelled, mouseDown, mouseUp }
 	private let report: (Phase, CGPoint) -> Void
 	init(_ report: @escaping (Phase, CGPoint) -> Void) {
 		self.report = report
@@ -3145,23 +3342,24 @@ private final class InteractionWatcher: UIGestureRecognizer, UIGestureRecognizer
 		guard finger == nil, let touch = touches.first, let view else { return }
 		let at = touch.location(in: view)
 		finger = (touch, at, touch.timestamp)
-		report(.began, at)
+		report(touch.type == .indirectPointer ? .mouseDown : .began, at)
 	}
 
 	override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent) {
-		guard let finger, touches.contains(finger.touch), let view else { return }
+		guard let finger, touches.contains(finger.touch), finger.touch.type != .indirectPointer, let view else { return }
 		let at = finger.touch.location(in: view)
 		if hypot(at.x - finger.at.x, at.y - finger.at.y) > slop { end(.cancelled, .zero) }
 	}
 
 	override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) {
 		guard let finger, touches.contains(finger.touch), let view else { return }
+		if finger.touch.type == .indirectPointer { return end(.mouseUp, finger.touch.location(in: view)) }
 		if finger.touch.timestamp - finger.time >= longPress { end(.cancelled, .zero) } else { end(.ended, finger.touch.location(in: view)) }
 	}
 
 	override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) {
 		guard let finger, touches.contains(finger.touch) else { return }
-		end(.cancelled, .zero)
+		end(finger.touch.type == .indirectPointer ? .mouseUp : .cancelled, .zero)
 	}
 
 	private func end(_ phase: Phase, _ at: CGPoint) {
@@ -3176,6 +3374,23 @@ private final class InteractionWatcher: UIGestureRecognizer, UIGestureRecognizer
 	}
 
 	func gestureRecognizer(_ a: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith b: UIGestureRecognizer) -> Bool { true }
+}
+
+/// A Mac pointer moving over the view, and leaving it (nil).
+private final class HoverWatcher: UIHoverGestureRecognizer {
+	private let report: (CGPoint?) -> Void
+	init(_ report: @escaping (CGPoint?) -> Void) {
+		self.report = report
+		super.init(target: nil, action: nil)
+		addTarget(self, action: #selector(moved))
+	}
+
+	@objc private func moved() {
+		switch state {
+		case .began, .changed: report(view.map { location(in: $0) })
+		default: report(nil)
+		}
+	}
 }
 
 /// A tap that presses an element which is not a button.
@@ -3251,6 +3466,19 @@ func roundedPath(_ r: CGRect, _ corners: [PaddingBox.Corner]) -> CGPath {
 @MainActor
 final class ContainerScrollView: UIScrollView {
 	private(set) var inset: (top: Double, left: Double, bottom: Double, right: Double) = (0, 0, 0, 0)
+	/// Runs once after the content moved, however many times it moved since: as the browser raises one `scroll` a frame.
+	var onScroll: (() -> Void)?
+
+	override var contentOffset: CGPoint {
+		didSet {
+			guard onScroll != nil, contentOffset != oldValue else { return }
+			// After the move, out of the layout or the drag that made it, in the tracking run-loop mode too.
+			NSObject.cancelPreviousPerformRequests(withTarget: self, selector: #selector(raiseScroll), object: nil)
+			perform(#selector(raiseScroll), with: nil, afterDelay: 0, inModes: [.common])
+		}
+	}
+
+	@objc private func raiseScroll() { onScroll?() }
 
 	func configure(_ scroll: ResolvedScroll, in box: CGSize, cornerRadius: Double) {
 		inset = scroll.inset
@@ -3312,6 +3540,11 @@ final class TextField: UITextField, KeyedInput, UITextFieldDelegate {
 
 	@available(*, unavailable)
 	required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+	override func becomeFirstResponder() -> Bool {
+		KeyboardGuide.load()
+		return super.becomeFirstResponder()
+	}
 
 	override func insertText(_ text: String) {
 		if text == "\n" { return super.insertText(text) }
@@ -3415,6 +3648,11 @@ final class TextArea: UITextView, UITextViewDelegate, KeyedInput {
 
 	@available(*, unavailable)
 	required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+	override func becomeFirstResponder() -> Bool {
+		KeyboardGuide.load()
+		return super.becomeFirstResponder()
+	}
 
 	override func insertText(_ text: String) {
 		press(keyName(text)) { super.insertText(text) }

@@ -263,7 +263,24 @@
 					}
 				]
 			}
-		]
+		],
+		"readers": {
+			"cells": {
+				"state:rows": {
+					"nodes": [
+						"repeat:0",
+						"h3",
+						"h3:text0"
+					]
+				},
+				"state:seen": {
+					"nodes": [
+						"h4:text0"
+					]
+				}
+			},
+			"always": {}
+		}
 	},
 	"initial": [
 		[

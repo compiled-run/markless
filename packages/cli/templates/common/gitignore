@@ -1,7 +1,4 @@
 node_modules/
-dist/
-.vite/
-.markless/
 .output/
-*.log
+.env
 .DS_Store

@@ -1,9 +1,9 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import AsyncPairPage from './fixtures/mutual-recursion/async-pair-page.tsrx';
-import PairPage from './fixtures/mutual-recursion/pair.tsrx';
-import RingPage from './fixtures/mutual-recursion/ring.tsrx';
-import ThreadPage from './fixtures/mutual-recursion/thread-page.tsrx';
+import AsyncPairPage from './fixtures/mutual-recursion/async-pair-page.tsui';
+import PairPage from './fixtures/mutual-recursion/pair.tsui';
+import RingPage from './fixtures/mutual-recursion/ring.tsui';
+import ThreadPage from './fixtures/mutual-recursion/thread-page.tsui';
 
 // Components of one file that render each other: each level is one more
 // component edge with its own instance path, state and symbol routes. Files that

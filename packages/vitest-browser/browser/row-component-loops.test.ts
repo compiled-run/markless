@@ -1,8 +1,8 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import Library from './row-component-loops/shelf.tsrx';
-import Outline from './row-component-loops/tree.tsrx';
-import Station from './row-component-loops/station.tsrx';
+import Library from './row-component-loops/shelf.tsui';
+import Outline from './row-component-loops/tree.tsui';
+import Station from './row-component-loops/station.tsui';
 
 afterEach(() => cleanup());
 

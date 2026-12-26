@@ -14,7 +14,7 @@ import { compileTsrxModule } from '../src/index.ts';
  */
 
 async function compile(source: string) {
-	return compileTsrxModule({ filename: 'src/Handles.tsrx', source, symbols: [] });
+	return compileTsrxModule({ filename: 'src/Handles.tsui', source, symbols: [] });
 }
 
 function eventSymbolSources(result: Awaited<ReturnType<typeof compile>>) {
@@ -73,7 +73,7 @@ export function Trigger() @{
 	// still lowers to a graph write, so only the handle read changed shape.
 	const [source] = eventSymbolSources(result);
 	expect(source).toContain(
-		'context.getElementHandle("shared:src/Handles.tsrx#tabs/element:panelEl").focus()',
+		'context.getElementHandle("shared:src/Handles.tsui#tabs/element:panelEl").focus()',
 	);
 	expect(source).toContain('context.graph.update(');
 });
@@ -183,4 +183,40 @@ export function Page() @{
 	expect(eventSymbolSources(result)).toEqual([
 		expect.stringContaining('[context.getElementHandle("element:box")].map('),
 	]);
+});
+
+test('an attach function reads a shared() handle another component binds as the element', async () => {
+	const result = await compile(`
+import { element, shared } from '@markless/core';
+
+export const sheet = shared(
+	() => {
+		const surfaceEl = element<HTMLDivElement | undefined>();
+		return { surfaceEl };
+	},
+	{ scope: 'subtree' },
+);
+
+export function Surface({ children }) @{
+	const s = sheet();
+	<div el={s.surfaceEl}>{children}</div>
+}
+
+export function Reader() @{
+	const s = sheet();
+	<div attach={(node) => { node.title = String(s.surfaceEl === undefined); s.surfaceEl?.focus(); }}>reader</div>
+}
+`);
+
+	expect(result.symbolModules.diagnostics).toEqual([]);
+	const behaviors = result.symbolModules.modules.filter((module) => module.kind === 'behavior');
+	expect(behaviors).toHaveLength(1);
+	const source = behaviors[0]!.source;
+	expect(source).not.toContain('graph.read');
+	expect(source).toContain(
+		'String(context.getElementHandle("shared:src/Handles.tsui#sheet/element:surfaceEl") === undefined)',
+	);
+	expect(source).toContain(
+		'context.getElementHandle("shared:src/Handles.tsui#sheet/element:surfaceEl")?.focus()',
+	);
 });

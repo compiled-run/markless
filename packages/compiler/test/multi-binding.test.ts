@@ -26,7 +26,7 @@ export function Field({ children, ...rest }) @{
 
 test('an array literal in el= binds every handle in the list on the one element', async () => {
 	const graph = await buildSemanticGraph({
-		filename: 'src/Group.tsrx',
+		filename: 'src/Group.tsui',
 		source: `import { element, shared, state } from '@markless/core';
 export const groupState = shared(() => {
 	const group = state({ value: '' });
@@ -67,7 +67,7 @@ export function Field() @{
 	<input el={[fieldEl, menu]} />
 }
 `;
-	const graph = await buildSemanticGraph({ filename: 'src/Field.tsrx', source });
+	const graph = await buildSemanticGraph({ filename: 'src/Field.tsui', source });
 	const refusals = graph.diagnostics.filter(
 		(item) => item.code === 'MARKLESS_ELEMENT_HANDLE_REQUIRED',
 	);
@@ -88,7 +88,7 @@ export function Field() @{
 
 test('a plural handle bound twice on one element files one record per binding site', async () => {
 	const graph = await buildSemanticGraph({
-		filename: 'src/Two.tsrx',
+		filename: 'src/Two.tsui',
 		source: `import { element } from '@markless/core';
 export function Panel() @{
 	const boxEls = element<HTMLDivElement[]>();
@@ -109,7 +109,7 @@ export function Panel() @{
 
 test('a singular handle bound twice is still the duplicate refusal, list or not', async () => {
 	const graph = await buildSemanticGraph({
-		filename: 'src/Dup.tsrx',
+		filename: 'src/Dup.tsui',
 		source: `import { element } from '@markless/core';
 export function Panel() @{
 	const boxEl = element<HTMLDivElement>();
@@ -131,7 +131,7 @@ export function Panel() @{
 
 test('an event array lowers to one payload record carrying both symbols in authored order', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/Toggle.tsrx',
+		filename: 'src/Toggle.tsui',
 		source: `import { state } from '@markless/core';
 export function Toggle() @{
 	let opens = state(0);
@@ -162,7 +162,7 @@ export function Toggle() @{
 
 test('each handler in an event array keeps its own sync policy analysis', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/Form.tsrx',
+		filename: 'src/Form.tsui',
 		source: `import { state } from '@markless/core';
 export function Form() @{
 	let saves = state(0);
@@ -189,7 +189,7 @@ export function Form() @{
 test('a spread-carried handler becomes its own record on the part element, never a refusal', async () => {
 	const [, consumer] = await compileTsrxModulesWithInterfaces([
 		{
-			filename: 'src/Parts.tsrx',
+			filename: 'src/Parts.tsui',
 			source: `import { shared, state } from '@markless/core';
 export const boxState = shared(() => {
 	const box = state({ on: false });
@@ -200,12 +200,12 @@ export function Trigger({ children, ...rest }) @{
 	<button {...rest} type="button" onClick={() => { box.toggle(); }}>{children}</button>
 }
 `,
-			importSource: './Parts.tsrx',
+			importSource: './Parts.tsui',
 		},
 		{
-			filename: 'src/App.tsrx',
+			filename: 'src/App.tsui',
 			source: `import { state } from '@markless/core';
-import { Trigger } from './Parts.tsrx';
+import { Trigger } from './Parts.tsui';
 export function App() @{
 	let clicks = state(0);
 	<main>
@@ -238,11 +238,11 @@ export function App() @{
 
 test('a consumer el riding the spread registers alongside the part own list binding', async () => {
 	const [, consumer] = await compileTsrxModulesWithInterfaces([
-		{ filename: 'src/Parts.tsrx', source: familyModule, importSource: './Parts.tsrx' },
+		{ filename: 'src/Parts.tsui', source: familyModule, importSource: './Parts.tsui' },
 		{
-			filename: 'src/App.tsrx',
+			filename: 'src/App.tsui',
 			source: `import { element } from '@markless/core';
-import { Field } from './Parts.tsrx';
+import { Field } from './Parts.tsui';
 export function App() @{
 	const mineEl = element<HTMLInputElement | undefined>();
 	<main>

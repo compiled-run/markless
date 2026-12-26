@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import ForRowState from './for-row-state/page.tsrx';
+import ForRowState from './for-row-state/page.tsui';
 
 // The fix the @for-row state() build error names: a row component gives each row its own state, kept with its key.
 afterEach(() => cleanup());

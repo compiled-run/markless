@@ -102,15 +102,48 @@ test('a door in front of demanded runtime is never deferred', () => {
 });
 
 test('only a module whose source is export-star statements alone is a re-export door', () => {
-	const door = (code: string, dynamic: string[] = []) =>
-		isReExportDoor({ code, importedIds: [web('policy')], dynamicallyImportedIds: dynamic });
+	const door = (code: string, dynamic: string[] = [], id = web('policy-door'), exports = ['*']) =>
+		isReExportDoor({
+			id,
+			code,
+			exports,
+			importedIds: [web('policy')],
+			dynamicallyImportedIds: dynamic,
+		});
 	expect(door("// door\nexport * from './policy.ts';\n")).toBe(true);
+	expect(door("/* door */\nexport * from './policy.ts';\n// end\n")).toBe(true);
 	expect(door('export * from "./a.ts"; export * from "./b.ts"')).toBe(true);
 	expect(door("export * from './policy.ts';\nexport const extra = 1;")).toBe(false);
 	expect(door("export { run } from './policy.ts';")).toBe(false);
+	expect(door("export * as policy from './policy.ts';")).toBe(false);
+	expect(door("export type * from './policy.ts';")).toBe(false);
+	expect(door("'use strict';\nexport * from './policy.ts';")).toBe(false);
 	expect(door("export * from './policy.ts';", [web('other')])).toBe(false);
+	expect(door("export * from './policy.js';", [], '/app/node_modules/lib/door.js')).toBe(true);
+	expect(door('export * from', [], '/app/node_modules/lib/broken.js')).toBe(false);
+	expect(door("export * from './policy.ts';", [], web('policy-door'), ['run', '*'])).toBe(false);
+	expect(door("export * from './policy.ts';", [], web('policy-door'), [])).toBe(false);
 	expect(door('')).toBe(false);
 });
+
+test('a module opening with a long run of slashes is answered at once, door or not', () => {
+	const slashes = `// ${'/'.repeat(400)}\n`;
+	const id = '/app/node_modules/lib/licence-header.js';
+	const door = (code: string) =>
+		isReExportDoor({
+			id,
+			code,
+			exports: ['*'],
+			importedIds: [web('policy')],
+			dynamicallyImportedIds: [],
+		});
+	const started = performance.now();
+	expect(
+		door(`${slashes}import './dep.js';\nexport * from './dep.js';\nconsole.log('four');\n`),
+	).toBe(false);
+	expect(door(`${slashes}export * from './dep.js';\n`)).toBe(true);
+	expect(performance.now() - started).toBeLessThan(1_000);
+}, 10_000);
 
 test('a deferred pack and the facade in front of it are both lazy, and no preload plan follows them', () => {
 	const chunks = [
@@ -157,13 +190,13 @@ test('a deferred pack and the facade in front of it are both lazy, and no preloa
 
 test('pack planning reads only modules an entry reaches, never one a link step merely loaded', () => {
 	const graph: Record<string, { isEntry?: boolean; static?: string[]; dynamic?: string[] }> = {
-		'/app/page.tsrx?markless-route': {
+		'/app/page.tsui?markless-route': {
 			isEntry: true,
-			static: ['/app/card.tsrx?markless-symbols'],
+			static: ['/app/card.tsui?markless-symbols'],
 		},
-		'/app/card.tsrx?markless-symbols': { dynamic: ['virtual:markless:resolver:card'] },
+		'/app/card.tsui?markless-symbols': { dynamic: ['virtual:markless:resolver:card'] },
 		'virtual:markless:resolver:card': {},
-		'/app/card.tsrx': { static: ['virtual:markless:payload:card'] },
+		'/app/card.tsui': { static: ['virtual:markless:payload:card'] },
 		'virtual:markless:payload:card': {},
 	};
 	const ids = entryReachableModuleIds({
@@ -180,8 +213,8 @@ test('pack planning reads only modules an entry reaches, never one a link step m
 		},
 	});
 	expect(ids).toEqual([
-		'/app/page.tsrx?markless-route',
-		'/app/card.tsrx?markless-symbols',
+		'/app/page.tsui?markless-route',
+		'/app/card.tsui?markless-symbols',
 		'virtual:markless:resolver:card',
 	]);
 });

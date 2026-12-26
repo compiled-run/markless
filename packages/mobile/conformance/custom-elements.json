@@ -120,7 +120,17 @@
 					}
 				]
 			}
-		]
+		],
+		"readers": {
+			"cells": {
+				"state:likes": {
+					"nodes": [
+						"h6:text0"
+					]
+				}
+			},
+			"always": {}
+		}
 	},
 	"initial": [
 		[

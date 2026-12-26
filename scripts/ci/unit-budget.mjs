@@ -16,9 +16,11 @@ import {
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { SHARED_WORKER_PROJECT, unitProjects } from './unit-projects.mjs';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const DEFAULT_BUDGET = join(repoRoot, 'scripts/ci/unit-budget.json');
+const DEFAULT_TIMES = join(repoRoot, 'scripts/ci/unit-times.json');
 const DEFAULT_HEAVY = join(repoRoot, 'scripts/ci/heavy-tests.json');
 // The line for memory a file keeps outside the build slot: over it, the file holds the slot for its run (docs/ci-process.md says what it guarantees).
 export const SLOT_HOLDER_MB = 1024;
@@ -42,7 +44,8 @@ const USAGE = `usage: node scripts/ci/unit-budget.mjs measure -- <command...>
        node scripts/ci/unit-budget.mjs margin --from <run id | dir>... --reason "<why>" [--budget <file>]
        node scripts/ci/unit-budget.mjs models --from <run id | dir>... --reason "<why>" [--budget <file>]
        node scripts/ci/unit-budget.mjs suite --from <run id | dir>... --reason "<why>" [--budget <file>]
-       node scripts/ci/unit-budget.mjs landed-margin --from <run id | dir>... [--landed <run id>...] --reason "<why>" [--budget <file>]
+       node scripts/ci/unit-budget.mjs landed-margin --from <run id | dir>... [--landed <run id>...] [--read-by <older budget file>] --reason "<why>" [--budget <file>]
+       node scripts/ci/unit-budget.mjs times --from <run id | dir>... [--out <file>]
 
   measure  runs the command; with MARKLESS_UNIT_BUDGET_OUT set (CI) it writes the process tree's
            CPU-seconds and sampled peak RSS there, for MARKLESS_UNIT_BUDGET_SHARD (Linux only)
@@ -60,7 +63,9 @@ const USAGE = `usage: node scripts/ci/unit-budget.mjs measure -- <command...>
            each CPU model's CPU-s per unit of the suite's pace
   landed-margin derives the bands check gates a run's two suite readings by (CPU by its own test files, CPU per
            unit of test file time) from green merge-queue runs, each against the median of the ${MAIN_RUNS} before it
-           (of the --landed runs when given, as check compares a run with main's landed runs)`;
+           (of the --landed runs when given, as check compares a run with main's landed runs)
+  times    writes each long test file's median time to unit-times.json, by which unit-shards.ts divides the files
+           over the unit jobs. No anchor, reference or margin reads it`;
 
 const flags = (args, name) => {
 	const values = [];
@@ -587,6 +592,16 @@ const suiteMargin = (budget) =>
 		: null;
 
 /**
+ * The level a run's CPU per unit of test file time read under its band against, or null: a change that sped up most
+ * test files moved the median file, which both suite readings take as the runner's speed.
+ */
+export function medianFileShift(counted, main, split) {
+	if (counted.scale === null || !split) return null;
+	const base = main?.scale ?? 1;
+	return round(counted.scale, 4) < base * (1 - split.everyFile) ? { base } : null;
+}
+
+/**
  * What the slot line finds in one run: unlisted files over it, listed files far under it, and each shard's share of
  * wall time under a whole-file slot hold. `changed` is the files this change adds or modifies, or null when unknown.
  */
@@ -632,6 +647,7 @@ export function mainBaseline(budget, mainRuns) {
 		levels.push({
 			source,
 			cpuS: counted.shards.reduce((sum, r) => sum + r.cpuS, 0),
+			calibrationCpuS: counted.shards.reduce((sum, r) => sum + r.calibration, 0),
 			peakRssMb: Math.max(...[...latest.values()].map((m) => m.peakRssMb)),
 			work: counted.scale === null ? null : counted.work,
 			scale: counted.scale,
@@ -639,25 +655,51 @@ export function mainBaseline(budget, mainRuns) {
 	}
 	const runs = levels.map((level) => level.source);
 	if (levels.length < MAIN_RUNS)
-		return { runs, cpuS: null, peakRssMb: null, workS: null, scale: null };
+		return { runs, cpuS: null, calibrationCpuS: null, peakRssMb: null, workS: null, scale: null, shifted: 0 };
 	const read = levels.filter((level) => level.scale !== null);
-	const enough = read.length >= MAIN_RUNS / 2;
+	const split = suiteMargin(budget);
+	const under = split ? read.filter((level) => round(level.scale, 4) < 1 - split.everyFile) : [];
+	const shifted = under.length >= MAIN_RUNS / 2;
+	const suiteRuns = shifted ? under : read;
+	const enough = suiteRuns.length >= MAIN_RUNS / 2;
 	return {
 		runs,
 		cpuS: round(median(levels.map((level) => level.cpuS))),
+		calibrationCpuS: round(median(levels.map((level) => level.calibrationCpuS))),
 		peakRssMb: Math.round(median(levels.map((level) => level.peakRssMb))),
-		workS: enough ? round(median(read.map((level) => level.work))) : null,
-		scale: enough ? round(median(read.map((level) => level.scale)), 4) : null,
+		workS: enough ? round(median(suiteRuns.map((level) => level.work))) : null,
+		scale: enough ? round(median(suiteRuns.map((level) => level.scale)), 4) : null,
+		shifted: shifted ? under.length : 0,
 	};
 }
+
+/**
+ * When at least half of main's landed runs read CPU per unit of test file time under its band against the anchors,
+ * most test files got faster on main: the suite readings of those runs are gated against each other, and main's
+ * level is held to its ceiling through the calibration alone until the suite reference is refit.
+ */
+export const staleReference = (main) => (main?.shifted ?? 0) > 0;
+
+const staleReferenceWarning = (main) =>
+	`stale suite reference: ${main.shifted} of main's last ${main.runs.length} landed runs read ${EVERY_FILE} under its band against the anchors, because most test files got faster on main. Both suite readings take the median test file's speed against its reference time as the runner's speed, so against the anchors they misread main, and main's level is held to its ceiling by the total CPU read through each shard's calibration instead. A run is still gated on both readings against the median of those ${main.shifted} runs. The per-file reference times are due a refit once each CPU model has enough samples of the faster files: \`node scripts/ci/unit-budget.mjs suite --from <runs>... --reason "..."\`, then \`accept\`, then \`landed-margin\``;
 
 /** Warnings for a main level more than half the margin away from its committed anchor. */
 export function driftWarnings(budget, main) {
 	const warnings = [];
 	if (!budget.anchors || !budget.margin) return warnings;
 	const split = suiteMargin(budget);
-	const cpu =
-		split && main.workS !== null
+	if (staleReference(main)) warnings.push(staleReferenceWarning(main));
+	const cpu = staleReference(main)
+		? [
+				[
+					"total CPU at the anchors' speed by the shards' calibration",
+					main.calibrationCpuS,
+					budget.anchors.cpuS,
+					budget.margin.cpu,
+					'CPU-s',
+				],
+			]
+		: split && main.workS !== null
 			? [
 					[OWN_FILES, main.workS, budget.anchors.cpuS, split.files, 'CPU-s'],
 					[EVERY_FILE, main.scale, 1, split.everyFile, 'times the anchors'],
@@ -774,31 +816,36 @@ export function evaluate(budget, measurements, heavy, changed = null, mainRuns =
 	if (budget.margin && budget.anchors) {
 		const percent = (value, base) =>
 			`${value >= base ? '+' : ''}${round(((value - base) / base) * 100)}%`;
+		const mainOverCeiling = (name, anchor, level, margin, unit, places = 1) => {
+			const ceiling = round(anchor * (1 + margin), places);
+			if (level === null || level <= ceiling) return false;
+			failures.push(
+				`over budget: ${name} on main's last ${main.runs.length} landed runs is ${level} ${unit}, over the ceiling of ${ceiling} ${unit} (the anchor of ${anchor} ${unit} plus the margin): main crept past its committed anchor, so no run passes until a re-anchor pull request with an attribution table (which merged changes moved it, by test file) lands: \`node scripts/ci/unit-budget.mjs accept --from ${main.runs.join(' ')} --reason "..."\``,
+			);
+			return true;
+		};
 		// The ceiling holds main's median, not one run: a run's noise is judged against main's level, never against the gap to the ceiling.
-		const band = (name, value, anchor, level, margin, unit, places = 1) => {
+		const band = (name, value, anchor, level, margin, unit, places = 1, why = '', held = true) => {
 			const ceiling = round(anchor * (1 + margin), places);
 			const base = level ?? anchor;
 			const low = base * (1 - margin);
 			const change =
 				level === null
 					? `${value} ${unit} against an anchor of ${anchor} ${unit} (${percent(value, anchor)}, noise margin ±${round(margin * 100)}%)`
-					: `${value} ${unit} against main's median of ${level} ${unit} (${percent(value, level)}, noise margin ±${round(margin * 100)}%; ceiling ${ceiling} ${unit}, the anchor of ${anchor} ${unit} plus the margin)`;
+					: `${value} ${unit} against main's median of ${level} ${unit} (${percent(value, level)}, noise margin ±${round(margin * 100)}%; ${held ? `ceiling ${ceiling} ${unit}, the anchor of ${anchor} ${unit} plus the margin` : `main's median of ${main.shifted} runs whose test files got faster, so no ceiling from the anchor`})`;
 			lines.push(`  ${name}: ${change}`);
 			if (level === null && value > ceiling)
 				failures.push(
 					`over budget: ${name} ${change}. Find what made the unit suite heavier; if the cost is intended, re-anchor with a measured reason`,
 				);
-			else if (level !== null && level > ceiling)
-				failures.push(
-					`over budget: ${name} on main's last ${main.runs.length} landed runs is ${level} ${unit}, over the ceiling of ${ceiling} ${unit} (the anchor of ${anchor} ${unit} plus the margin): main crept past its committed anchor, so no run passes until a re-anchor pull request with an attribution table (which merged changes moved it, by test file) lands: \`node scripts/ci/unit-budget.mjs accept --from ${main.runs.join(' ')} --reason "..."\``,
-				);
+			else if (held && mainOverCeiling(name, anchor, level, margin, unit, places)) return;
 			else if (value > base * (1 + margin))
 				failures.push(
-					`over budget: ${name} ${change}, more than the margin above main. Find what made the unit suite heavier; if the cost is intended, re-anchor with a measured reason`,
+					`over budget: ${name} ${change}, more than the margin above main${why}. Find what made the unit suite heavier; if the cost is intended, re-anchor with a measured reason`,
 				);
 			else if (value < low)
 				warnings.push(
-					`lighter: ${name} ${change}, under the band. Nothing fails for it; if main itself moved, main's push runs warn and a re-anchor is due`,
+					`lighter: ${name} ${change}, under the band${why}. Nothing fails for it; if main itself moved, main's push runs warn and a re-anchor is due`,
 				);
 		};
 		// A shard on a model with no factor gets the band measured before factors existed.
@@ -825,10 +872,45 @@ export function evaluate(budget, measurements, heavy, changed = null, mainRuns =
 			warnings.push(
 				`shard ${shard} ran on ${m.cpuModel}, a CPU model with no factor, so its share of the CPU band is the ±${round(unknownMargin * 100)}% measured without factors. Once that model has 5 samples, refit with \`node scripts/ci/unit-budget.mjs models --from <run>... --reason "..."\`, then re-run \`margin\` and \`accept\``,
 			);
-		if (split) {
+		const fasterFiles = split ? medianFileShift(counted, main, split) : null;
+		const stale = split !== null && staleReference(main);
+		if (fasterFiles) {
+			const against = main?.scale != null ? "main's median" : 'the anchor';
+			const byCalibration = round(counted.shards.reduce((sum, r) => sum + r.calibration, 0));
+			lines.push(
+				`  ${OWN_FILES}: ${round(counted.work)} CPU-s (${percent(counted.work, main?.workS ?? budget.anchors.cpuS)} against ${against}); ${EVERY_FILE}: ${round(counted.scale, 4)} times the anchors (${percent(counted.scale, fasterFiles.base)} against ${against}), under its band of -${round(split.everyFile * 100)}%. Neither reading is gated on this run.`,
+				`    Why: both readings take the median test file's speed against its reference time as the runner's speed. The second reading fell below its band, which the check takes as this change making most test files faster, not as a fast runner. A faster median file raises the first reading by the same factor that it lowers the second, so the first would count the speed-up as added CPU. Each shard's CPU-seconds read through its calibration, a fixed workload timed before the tests, do not depend on the test files, so their total is gated instead, against main's median read the same way, with the ±${round(cpuMargin * 100)}% margin the check uses when it counts by calibration alone.`,
+			);
+			if (!stale) {
+				mainOverCeiling(OWN_FILES, budget.anchors.cpuS, main?.workS ?? null, split.files, 'CPU-s');
+				mainOverCeiling(EVERY_FILE, 1, main?.scale ?? null, split.everyFile, 'times the anchors', 4);
+			}
+			band(
+				"total CPU at the anchors' speed by the shards' calibration",
+				byCalibration,
+				budget.anchors.cpuS,
+				main?.calibrationCpuS ?? null,
+				cpuMargin,
+				'CPU-s',
+				1,
+				` (gated by calibration because ${EVERY_FILE} read ${percent(counted.scale, fasterFiles.base)}, under its band: most test files got faster in this change)`,
+			);
+		} else if (split) {
 			lines.push(`  total CPU at the anchors' speed: ${cpuS} CPU-s, gated as the two readings below`);
-			band(OWN_FILES, round(counted.work), budget.anchors.cpuS, main?.workS ?? null, split.files, 'CPU-s');
-			band(EVERY_FILE, round(counted.scale, 4), 1, main?.scale ?? null, split.everyFile, 'times the anchors', 4);
+			if (stale) {
+				lines.push(
+					`  main's total CPU at the anchors' speed by the shards' calibration: ${main.calibrationCpuS} CPU-s (ceiling ${round(budget.anchors.cpuS * (1 + cpuMargin))} CPU-s, the anchor of ${budget.anchors.cpuS} CPU-s plus the ±${round(cpuMargin * 100)}% margin); the two readings below are gated against main's median of its ${main.shifted} runs whose test files got faster`,
+				);
+				mainOverCeiling(
+					"total CPU at the anchors' speed by the shards' calibration",
+					budget.anchors.cpuS,
+					main.calibrationCpuS,
+					cpuMargin,
+					'CPU-s',
+				);
+			}
+			band(OWN_FILES, round(counted.work), budget.anchors.cpuS, main?.workS ?? null, split.files, 'CPU-s', 1, '', !stale);
+			band(EVERY_FILE, round(counted.scale, 4), 1, main?.scale ?? null, split.everyFile, 'times the anchors', 4, '', !stale);
 		} else
 			band(
 				"total CPU at the anchors' speed",
@@ -1097,7 +1179,8 @@ export function deriveMargin(budget, runs, reason, date = today(), minimumSample
  * The bands of the two suite readings, from landed runs in run order: each run's CPU by its own test files and its CPU
  * per unit of test file time, against the median of the `window` runs before it (of `landed` when given, as `check`
  * reads a run against main's landed runs).
- * Each band is the largest upward deviation seen. Derived against the committed anchors, which the second reading depends on.
+ * Each band is the largest upward deviation seen. Derived against the committed anchors, which the second reading depends on,
+ * or for runs from before the suite was divided over another number of shards, against `readBy`, the budget of that time.
  */
 export function deriveSuiteMargin(
 	budget,
@@ -1107,6 +1190,7 @@ export function deriveSuiteMargin(
 	window = MAIN_RUNS,
 	minimumRuns = 30,
 	landed = null,
+	readBy = budget,
 ) {
 	if (!reason?.trim())
 		throw new Error('landed-margin needs --reason "<one line: what the runs are>"');
@@ -1116,8 +1200,8 @@ export function deriveSuiteMargin(
 	for (const { source, measurements } of runs) {
 		const latest = latestPerShard(measurements);
 		if (!latest.size || validate([...latest.values()], budget).length) continue;
-		if (shardList(latest.keys()) !== shardList(Object.keys(budget.anchors.shards))) continue;
-		const counted = countShards(budget, latest);
+		if (shardList(latest.keys()) !== shardList(Object.keys(readBy.anchors.shards))) continue;
+		const counted = countShards(readBy, latest);
 		read.push({ run: [...latest.values()][0].run ?? source, work: counted.work, scale: counted.scale });
 	}
 	read.sort((a, b) => Number(a.run) - Number(b.run));
@@ -1301,6 +1385,7 @@ export function deriveSuite(
 	minimumMs = 100,
 	minimumSamples = 5,
 	neighbours = 8,
+	sharingWorkers = new Set(),
 ) {
 	if (!reason?.trim()) throw new Error('suite needs --reason "<one line: what the samples are>"');
 	const samples = runs
@@ -1312,7 +1397,8 @@ export function deriveSuite(
 			durations.set(file, [...(durations.get(file) ?? []), ms]);
 	const files = Object.fromEntries(
 		[...durations]
-			.filter(([, list]) => list.length >= minimumSamples && median(list) >= minimumMs)
+			// Which of the files that share a worker loads what they all use changes with their order, and its time with it.
+			.filter(([file, list]) => !sharingWorkers.has(file) && list.length >= minimumSamples && median(list) >= minimumMs)
 			.sort(([a], [b]) => a.localeCompare(b))
 			.map(([file, list]) => [file, Math.round(median(list))]),
 	);
@@ -1386,6 +1472,22 @@ export function deriveSuite(
 	};
 }
 
+/** Each test file's median milliseconds over the runs, for the files that take a second or more. */
+export function fileTimes(runs) {
+	const green = runs.flatMap((r) => r.measurements).filter((m) => m.exitCode === 0 && m.fileMs);
+	const durations = new Map();
+	for (const m of green)
+		for (const [file, ms] of Object.entries(m.fileMs))
+			durations.set(file, [...(durations.get(file) ?? []), ms]);
+	const files = Object.fromEntries(
+		[...durations]
+			.map(([file, list]) => [file, Math.round(median(list))])
+			.filter(([, ms]) => ms >= 1000)
+			.sort(([a], [b]) => a.localeCompare(b)),
+	);
+	return { runs: [...new Set(green.map((m) => m.run).filter(Boolean))].sort(), files };
+}
+
 async function main(argv) {
 	const separator = argv.indexOf('--');
 	const args = separator === -1 ? argv : argv.slice(0, separator);
@@ -1393,6 +1495,15 @@ async function main(argv) {
 	if (command === 'measure') return measure(separator === -1 ? [] : argv.slice(separator + 1));
 	if (command === 'calibrate') {
 		console.log(JSON.stringify(Array.from({ length: 3 }, calibrationRound)));
+		return 0;
+	}
+	if (command === 'times') {
+		const sources = listFlag(args, '--from');
+		if (!sources.length) throw new Error(USAGE);
+		const out = resolve(flags(args, '--out')[0] ?? DEFAULT_TIMES);
+		const times = fileTimes(collect(sources));
+		writeFileSync(out, `${JSON.stringify(times, null, '\t')}\n`);
+		console.log(`${out}: ${Object.keys(times.files).length} files, from ${times.runs.length} runs`);
 		return 0;
 	}
 	const budgetPath = resolve(flags(args, '--budget')[0] ?? DEFAULT_BUDGET);
@@ -1504,9 +1615,9 @@ async function main(argv) {
 				: command === 'models'
 					? deriveModels(budget, runs, reason)
 					: command === 'suite'
-						? deriveSuite(budget, runs, reason)
+						? deriveSuite(budget, runs, reason, undefined, undefined, undefined, undefined, new Set((await unitProjects(repoRoot)).find(({ name }) => name === SHARED_WORKER_PROJECT).files))
 						: command === 'landed-margin'
-							? deriveSuiteMargin(budget, runs, reason, undefined, undefined, undefined, args.includes('--landed') ? new Set(listFlag(args, '--landed')) : null)
+							? deriveSuiteMargin(budget, runs, reason, undefined, undefined, undefined, args.includes('--landed') ? new Set(listFlag(args, '--landed')) : null, args.includes('--read-by') ? readBudget(resolve(flags(args, '--read-by')[0])) : budget)
 							: deriveMargin(budget, runs, reason);
 		writeBudget(budgetPath, next);
 		const entry = next.history.at(-1);

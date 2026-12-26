@@ -85,7 +85,7 @@ export function heldText(
  * The words go on the element rather than into a bound cell: the field belongs
  * to the person from the moment it shows, and a binding would fight the caret.
  * The write has to happen through a helper — assigning to an element binding
- * inside a `.tsrx` is `MARKLESS_STATE_READ_ONLY_WRITE`, because the compiler
+ * inside a `.tsui` is `MARKLESS_STATE_READ_ONLY_WRITE`, because the compiler
  * cannot own resume state for it. This finds nothing: the caller hands over a
  * handle the family bound itself.
  */

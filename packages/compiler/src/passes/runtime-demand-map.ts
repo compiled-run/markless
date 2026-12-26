@@ -1,3 +1,4 @@
+import { isIdentifierName } from '@markless/yuku/yuku/utils';
 import type {
 	CaptureAnalysisArtifact,
 	GeneratedSymbolModule,
@@ -20,6 +21,7 @@ import type {
 	SemanticComponent,
 	SemanticComponentEdge,
 	SemanticComponentPropBinding,
+	SemanticBehavior,
 	SemanticEvent,
 	SemanticGraphBinding,
 	SemanticKeyedRepeat,
@@ -39,12 +41,18 @@ import {
 	type ProtocolStatePayload,
 	type ProtocolViewPayload,
 } from '@markless/serializer';
-import { asNodes, getIdentifierName, isNode, type AnyNode } from '../ast/nodes.ts';
-import { parseJavaScriptModule } from '../js-ast.ts';
+import type { Node } from '@markless/yuku/yuku';
+import { is } from '@markless/yuku/yuku/utils';
+import { getIdentifierName, isFunctionNode } from '../ast/nodes.ts';
+import { parseJavaScriptModule, type Program } from '../js-ast.ts';
+import { isUpdateMomentEvent } from '@markless/web/fns/update-moment-names';
 import { LEAN_DISPATCH_MARKER_MODULES } from '../lean-dispatch-modules.ts';
+import { rowsDecidedBy } from '../artifact-helpers/prop-deciders.ts';
 import { closureActionPlan } from './closure-action-plan.ts';
 import { moduleReachesStorageCells } from './link/storage-cells.ts';
 import { PROJECTION_PROP_NAME } from './public-render/shared-seed-pass.ts';
+import { drawsRowArms } from './row-chunk-plan.ts';
+import { isTextBesideNodes } from './row-mint.ts';
 import {
 	isSharedCallbackSlotGraphNodeId,
 	sharedCallbackSlotGraphNodeId,
@@ -52,6 +60,7 @@ import {
 
 // Every emitted symbol loader reads code already on the page through it.
 const SYMBOL_LOAD = ['web/fns/resident-load'];
+
 const DISPATCH_CORE_COMMON = [
 	'web/resume-runtime',
 	'web/resume-runtime-shared',
@@ -102,7 +111,7 @@ const ASYNC_BOUNDARY = [
 	'web/fns/async-plane',
 ];
 // Per-element busy marks, their announcement and an async value's refresh half: no record demands them, so they load on the first refresh.
-const REFRESH_MARKS = ['web/fns/busy-elements', 'web/fns/refresh-announcer', 'web/fns/async-refresh'];
+export const REFRESH_MARKS: ReadonlyArray<string> = ['web/fns/busy-elements', 'web/fns/refresh-announcer', 'web/fns/async-refresh'];
 // Matched values load only where a reader pairs an async value with an input of its key.
 const HELD_INPUTS = ['web/fns/held-inputs-plane'];
 // A chain one block shows, kept matched after a failed link.
@@ -112,7 +121,10 @@ const BEHAVIOR = ['web/resume-behaviors'];
 const SHARED_INSTANCES = ['web/fns/shared-instances'];
 // A form's busy mark and repeat guard, for a submit whose handler may return a promise; a form sent in place also needs its sender.
 const SUBMIT_HOLD = ['web/submit-hold'];
-const IN_PLACE_SUBMIT = ['web/form-send', ...SUBMIT_HOLD];
+// The before/after update moments: only a handler for one of them demands the module that calls them.
+export const UPDATE_MOMENTS = ['web/fns/update-moments'];
+const FORM_SEND = 'web/form-send';
+const IN_PLACE_SUBMIT = [FORM_SEND, ...SUBMIT_HOLD];
 // The router's swap binders: no record demands them, so they stay off every page until a navigation imports them.
 const SHARED_SWAP = ['web/shared-swap', 'web/kept-swap'];
 // Capabilities whose demand `capabilityModuleIds` enumerates for the whole module, arms and rows included.
@@ -143,8 +155,20 @@ const ROW_COMPONENT_MINT = ['web/fns/row-component-mint', ...ARM_COMMIT];
 const ROW_SLOT_MINT = ['web/fns/row-slot-mint'];
 // Per-enclosing-row wiring, folded only into a repeat written inside another's rows.
 const NESTED_REPEATS = ['web/fns/nested-repeats'];
+// The same wiring for component rows nested in a row the browser renders whole, which lands after its write.
+const NESTED_PART_ROWS = ['web/fns/nested-part-rows'];
+// Arms of a row's own @if that render a component, drawn when page state picks them.
+const ROW_ARM_MINT = ['web/fns/row-arm-mint'];
+// A nested list worked out per enclosing row from an expression, folded only into a repeat that has one.
+const NESTED_ROW_COLLECTION = ['web/fns/nested-row-collection'];
 // The per-row @if flip, folded only into a repeat whose row template carries one.
 const ROW_BRANCH_MINT = ['web/fns/row-branch-mint'];
+// Text beside other nodes in a row that is only patched, folded only into a repeat that has some.
+const ROW_TEXT_RUNS = ['web/fns/row-text-runs'];
+/** Whether a repeat's rows write text that stands beside other nodes, which only the text run module does. */
+export const rowsWriteTextRuns = (record: {
+	readonly rowTemplate?: { readonly textSlots?: ReadonlyArray<Parameters<typeof isTextBesideNodes>[0]> };
+}): boolean => !!record.rowTemplate?.textSlots?.some(isTextBesideNodes);
 // An @empty arm's live values, folded only into a repeat whose arm shows any.
 const EMPTY_ARM_SLOTS = ['web/fns/empty-arm-slots'];
 // Rows that are comment ranges, and rows an @if arm renders, each wired only for a repeat that has them.
@@ -156,6 +180,20 @@ const ARM_LISTS = ['web/resume-arm-lists'];
 export const emptyArmShowsValues = (record: {
 	readonly emptyArm?: { readonly textSlots?: unknown; readonly attributeSlots?: unknown };
 }): boolean => !!(record.emptyArm?.textSlots ?? record.emptyArm?.attributeSlots);
+type NestingRecord = {
+	readonly id: string;
+	readonly enclosingRow?: { readonly repeatId: string };
+	readonly rowComponent?: { readonly rowChunkId?: string };
+};
+/** Whether a repeat's component rows stand in rows the browser renders whole. */
+export const nestsPartRows = (
+	record: NestingRecord,
+	records: ReadonlyArray<NestingRecord>,
+): boolean =>
+	!!record.rowComponent &&
+	records.some(
+		(outer) => outer.id === record.enclosingRow?.repeatId && !!outer.rowComponent?.rowChunkId,
+	);
 const armsHoldLists = (branches: ReadonlyArray<Pick<ProtocolArmBranchRecord, 'armRecords'>>) =>
 	branches.some((branch) => branch.armRecords?.some((arm) => arm.repeatParents));
 const FULL_RESUME_CORE = ['web/resume-locators'];
@@ -206,29 +244,89 @@ const EVENT_ACTION_PHASES = {
 	[PROTOCOL_EVENT_ACTION_KIND.externalDelegate]: { payloadRuntime: false },
 } as const satisfies Record<ProtocolEventActionKind, { readonly payloadRuntime: boolean }>;
 
+type RuntimeDemandInput = {
+	readonly symbolResolver: SymbolResolverPlan;
+	readonly captureAnalysis?: CaptureAnalysisArtifact;
+	readonly symbolModules: SymbolModulesArtifact;
+	readonly publicRenderModule: PublicRenderModuleArtifact;
+	readonly protocolView: ProtocolViewPayload;
+	readonly protocolState: ProtocolStatePayload;
+	// Elevation is a compile-time fact about the emitted markup, not a runtime
+	// record: the behaviour reads the mark off the DOM, so the payload carries no
+	// overlay record and this is the only place the demand can come from.
+	readonly overlays?: ReadonlyArray<{ readonly hostNodeId: string }>;
+	// Props cross into a child's own records, which this file's view cannot see.
+	readonly componentEdges?: unknown;
+	readonly graphBindings?: ReadonlyArray<SemanticGraphBinding>;
+	// The composed children's interfaces, keyed by import source.
+	readonly importedModuleInterfaces?: Readonly<Record<string, ModuleGraphInterfaceArtifact>>;
+	// This module's own components, so a same-module edge can name its child.
+	readonly components?: ReadonlyArray<SemanticComponent>;
+	readonly sharedCallbackBindings?: ReadonlyArray<SemanticSharedCallbackBinding>;
+	readonly keyedRepeats?: ReadonlyArray<SemanticKeyedRepeat>;
+	readonly events?: ReadonlyArray<SemanticEvent>;
+	readonly behaviors?: ReadonlyArray<Pick<SemanticBehavior, 'keyedRepeatScopeIds'>>;
+	/** This module or a component it renders has an update moment (the analyzer's `updateMoments`). */
+	readonly rendersUpdateMoments?: boolean;
+	/** This module or a component it renders has async values the page asks its own address for after a save. */
+	readonly asksPageAfterSave?: boolean;
+	/** A @try of this module holds a component that seeds a shared() instance, itself or through what it renders. */
+	readonly asyncArmsSeedShared?: boolean;
+	/** This module or one it imports has async values (the analyzer's `asyncPlanes`), which a save asks again. */
+	readonly loadsValues?: boolean;
+	/** Whether the handler that starts at this source offset can send a request. */
+	readonly sendsRequest?: (handlerStart: number | undefined) => boolean;
+	/** The page follows a query-only navigation in place, which changes its own props (the analyzer's `pageQueryInPlace`). */
+	readonly pageQueryInPlace?: boolean;
+};
+
 export function createRuntimeDemandMap(
-	input: {
-		readonly symbolResolver: SymbolResolverPlan;
-		readonly captureAnalysis?: CaptureAnalysisArtifact;
-		readonly symbolModules: SymbolModulesArtifact;
-		readonly publicRenderModule: PublicRenderModuleArtifact;
-		readonly protocolView: ProtocolViewPayload;
-		readonly protocolState: ProtocolStatePayload;
-		// Elevation is a compile-time fact about the emitted markup, not a runtime
-		// record: the behaviour reads the mark off the DOM, so the payload carries no
-		// overlay record and this is the only place the demand can come from.
-		readonly overlays?: ReadonlyArray<{ readonly hostNodeId: string }>;
-		// Props cross into a child's own records, which this file's view cannot see.
-		readonly componentEdges?: unknown;
-		readonly graphBindings?: ReadonlyArray<SemanticGraphBinding>;
-		// The composed children's interfaces, keyed by import source.
-		readonly importedModuleInterfaces?: Readonly<Record<string, ModuleGraphInterfaceArtifact>>;
-		// This module's own components, so a same-module edge can name its child.
-		readonly components?: ReadonlyArray<SemanticComponent>;
-		readonly sharedCallbackBindings?: ReadonlyArray<SemanticSharedCallbackBinding>;
-		readonly keyedRepeats?: ReadonlyArray<SemanticKeyedRepeat>;
-		readonly events?: ReadonlyArray<SemanticEvent>;
-	},
+	input: RuntimeDemandInput,
+	demandClass: RuntimeDemandClass,
+): RuntimeDemandMapArtifact {
+	const map = demandMapOf(input, demandClass);
+	const { owners, view } = propDecidedRows(input);
+	if (owners.length === 0) return map;
+	const served = demandMapOf({ ...input, protocolView: view }, demandClass);
+	const asked = new Set(recordModuleIds(served));
+	// The page can still import what building a row takes, so the planner is told nothing asks for it.
+	const unasked = recordModuleIds(map).filter((id) => !asked.has(id));
+	return {
+		...map,
+		propDecidedRows: {
+			owners,
+			map: { ...served, unknownRecordModuleIds: unique([...served.unknownRecordModuleIds, ...unasked]) },
+		},
+	};
+}
+
+const recordModuleIds = (map: RuntimeDemandMapArtifact): ReadonlyArray<string> => [
+	...map.payloadRecords.flatMap((record) => record.runtimeModuleIds),
+	...(map.nestedRecordModuleIds ?? []),
+];
+
+/** The components whose `@for` rows only a render can build and only their props decide, and the view as it stands while those props never change: its rows stay as served. */
+function propDecidedRows(input: RuntimeDemandInput): {
+	readonly owners: NonNullable<RuntimeDemandMapArtifact['propDecidedRows']>['owners'];
+	readonly view: ProtocolViewPayload;
+} {
+	const keyedRepeats = input.keyedRepeats ?? [];
+	const graph = { keyedRepeats, graphBindings: input.graphBindings ?? [] };
+	const owners: Array<{ readonly componentName: string; readonly props: ReadonlyArray<string> }> = [];
+	const records = (input.protocolView.keyedRepeats ?? []).map((record) => {
+		const semantic = keyedRepeats.find((candidate) => candidate.id === record.id);
+		if (!record.rowComponent || !semantic || input.pageQueryInPlace) return record;
+		const props = rowsDecidedBy(semantic, graph);
+		if (!props?.length) return record;
+		owners.push({ componentName: record.rowComponent.componentName, props });
+		const { rowComponent: _rowComponent, ...served } = record;
+		return { ...served, fixed: true as const };
+	});
+	return { owners, view: { ...input.protocolView, keyedRepeats: records } };
+}
+
+function demandMapOf(
+	input: RuntimeDemandInput,
 	demandClass: RuntimeDemandClass,
 ): RuntimeDemandMapArtifact {
 	const storageRequiresFullResume = moduleReachesStorageCells({
@@ -261,6 +359,7 @@ export function createRuntimeDemandMap(
 			...(symbol.kind === 'event-handler' && heldSubmits.has(eventKey(symbol.hostNodeId, symbol.eventName))
 				? SUBMIT_HOLD
 				: []),
+			...(symbol.kind === 'event-handler' && isUpdateMomentEvent(symbol.eventName) ? UPDATE_MOMENTS : []),
 		]),
 	}));
 	const symbolDemand = new Map(
@@ -275,20 +374,25 @@ export function createRuntimeDemandMap(
 		input.captureAnalysis,
 	);
 	const classRouting = RUNTIME_DEMAND_CLASSIFIER[demandClass];
+	// Update moments and the save watch install only from full resume's start, which a closure or scalar dispatch never reaches.
+	const startsFromFullResume = input.rendersUpdateMoments === true || input.asksPageAfterSave === true;
 	// The overlay behaviour installs only from full resume's start, which a closure never reaches.
 	const closurePlans =
 		classRouting.scalarEvents &&
 		!storageRequiresFullResume &&
+		!startsFromFullResume &&
 		(input.overlays ?? []).length === 0
 			? closureEventPlans(input, scalarEventKeys, emittedModules)
 			: new Map<string, RuntimeDemandMapClosurePlan>();
 	const scalarEvents =
 		classRouting.scalarEvents &&
 		!storageRequiresFullResume &&
+		!startsFromFullResume &&
 		(scalarEventKeys.size > 0 || closurePlans.size > 0);
 	const scalarRows =
 		classRouting.scalarRows &&
 		!storageRequiresFullResume &&
+		!startsFromFullResume &&
 		isScalarOnlyKeyedRepeatModule(
 			input.symbolResolver,
 			input.protocolView,
@@ -309,6 +413,19 @@ export function createRuntimeDemandMap(
 		input.overlays ?? [],
 		fixedBranchSymbolIds(input.symbolModules),
 	);
+	const keyedRepeats = input.keyedRepeats ?? [];
+	const nestedRecords = nestedRecordDemand(
+		input.protocolView,
+		closedSymbolDemand,
+		renderRuntimeModuleIds,
+		dispatchCore,
+		fullTier,
+		new Set(
+			keyedRepeats
+				.filter((repeat) => rowsDecidedBy(repeat, { keyedRepeats, graphBindings: input.graphBindings ?? [] })?.length === 0)
+				.map((repeat) => repeat.id),
+		),
+	);
 	const scope: FirstUseScope = {
 		resolver: input.symbolResolver,
 		view: input.protocolView,
@@ -318,22 +435,48 @@ export function createRuntimeDemandMap(
 		captureAnalysis: input.captureAnalysis,
 		...firstUseComposition(input),
 	};
+	const escalated = input.symbolModules.armEscalationCandidates ?? [];
+	const armWidgets = [
+		...new Set(escalated.flatMap((candidate) => (candidate.rootsWidgets ? [candidate.componentName ?? ''] : []))),
+	];
+	const actions = actionDemandRecords(
+		scope,
+		scalarEvents ? scalarEventKeys : new Set(),
+		scalarRows,
+		closurePlans,
+	);
+	const armActions = armActionDemandRecords(scope, dispatchCore);
+	const sendsRequests =
+		[...actions, ...armActions].some((action) => action.runtimeModuleIds.includes(FORM_SEND)) ||
+		input.symbolResolver.symbols.some(
+			(symbol) =>
+				(symbol.kind === 'event-handler' || symbol.kind === 'callback-prop') &&
+				input.sendsRequest?.(symbol.sourceSpan?.start) === true,
+		);
 	return {
 		passId: 'runtime-demand-map',
 		version: 1,
+		...(sendsRequests ? { sendsRequests: true as const } : {}),
 		...((input.keyedRepeats ?? []).some((repeat) => repeat.keyParts)
 			? { joinedRepeatKeys: true as const }
 			: {}),
+		...([...payloadRecords.flatMap((record) => record.runtimeModuleIds), ...(nestedRecords.nestedRecordModuleIds ?? [])].some(
+			(moduleId) => NESTED_ROW_COLLECTION.includes(moduleId),
+		)
+			? { nestedRowCollections: true as const }
+			: {}),
+		...((input.behaviors ?? []).some((behavior) => (behavior.keyedRepeatScopeIds?.length ?? 0) > 0)
+			? { rowBehaviors: true as const }
+			: {}),
+		...(input.asyncArmsSeedShared || escalated.some((candidate) => candidate.seedsShared)
+			? { freshSharedSeeds: true as const }
+			: {}),
+		...(armWidgets.length > 0 ? { armWidgets } : {}),
 		recordKinds: recordKindPhases({ scalarEvents, scalarRows }),
 		symbols,
 		payloadRecords,
-		actions: actionDemandRecords(
-			scope,
-			scalarEvents ? scalarEventKeys : new Set(),
-			scalarRows,
-			closurePlans,
-		),
-		armActions: armActionDemandRecords(scope, dispatchCore),
+		actions,
+		armActions,
 		capabilityModuleIds: [
 			...capabilityModuleIds(input.symbolResolver, input.protocolView, input.protocolState),
 			// A cancel passed as a prop lands on a child's record only when the page composes it.
@@ -347,13 +490,7 @@ export function createRuntimeDemandMap(
 				? OWNER_PLACEMENT
 				: []),
 		],
-		...nestedRecordDemand(
-			input.protocolView,
-			closedSymbolDemand,
-			renderRuntimeModuleIds,
-			dispatchCore,
-			fullTier,
-		),
+		...nestedRecords,
 		unknownRecordModuleIds: unique([
 			...dispatchCore,
 			...(classRouting.scalarEvents ? CLOSURE_DISPATCH_CORE : []),
@@ -388,7 +525,7 @@ export function createRuntimeDemandMap(
 }
 
 function firstUseComposition(
-	input: Parameters<typeof createRuntimeDemandMap>[0],
+	input: RuntimeDemandInput,
 ): Pick<
 	FirstUseScope,
 	| 'componentEdges'
@@ -422,14 +559,18 @@ function staticRepeatIds(repeats: ReadonlyArray<SemanticKeyedRepeat>): ReadonlyS
 	return new Set(repeats.filter(isStatic).map((repeat) => repeat.id));
 }
 
-// The build refuses every caller that can change a prop-decided branch's props, so its flip, which ships no code, never runs.
+// The build refuses every caller that can change a prop-decided branch's props, so its flip, which ships no code, never runs; one linked to render in the browser does.
 function fixedBranchSymbolIds(symbolModules: SymbolModulesArtifact): ReadonlySet<string> {
-	return new Set((symbolModules.propDecidedBranches ?? []).map((branch) => branch.symbolId));
+	return new Set(
+		(symbolModules.propDecidedBranches ?? []).flatMap((branch) =>
+			branch.browserRender === 'linked' ? [] : [branch.symbolId],
+		),
+	);
 }
 
 /** The scope a module's own first-use answers are computed in, for publishing on its interface. */
 export function firstUseScope(
-	input: Parameters<typeof createRuntimeDemandMap>[0],
+	input: RuntimeDemandInput,
 	map: RuntimeDemandMapArtifact,
 ): FirstUseScope {
 	return {
@@ -448,7 +589,7 @@ export function firstUseScope(
 
 // Actions the scalar leaf cannot take whose whole closure still compiles.
 function closureEventPlans(
-	input: Parameters<typeof createRuntimeDemandMap>[0],
+	input: RuntimeDemandInput,
 	scalarEventKeys: ReadonlySet<string>,
 	symbolModules: ReadonlyMap<string, GeneratedSymbolModule>,
 ): Map<string, RuntimeDemandMapClosurePlan> {
@@ -476,7 +617,13 @@ function closureEventPlans(
 			},
 			event,
 		);
-		if (plan) plans.set(key, plan);
+		if (!plan) continue;
+		const handler = input.symbolResolver.symbols.find((symbol) => symbol.id === plan.symbolId);
+		const sends =
+			handler?.kind === 'event-handler' && input.sendsRequest?.(handler.sourceSpan?.start) === true;
+		// The save watch installs only from full resume's start, which a closure never reaches.
+		if (sends && input.loadsValues) continue;
+		plans.set(key, sends ? { ...plan, sends: true } : plan);
 	}
 	return plans;
 }
@@ -534,7 +681,8 @@ function nestedRecordDemand(
 	renderRuntimeModuleIds: ReadonlyArray<string>,
 	dispatchCore: ReadonlyArray<string>,
 	fullTier: ReadonlyArray<string>,
-): Pick<RuntimeDemandMapArtifact, 'nestedRecordModuleIds'> {
+	unchangingRepeatIds: ReadonlySet<string>,
+): Pick<RuntimeDemandMapArtifact, 'nestedRecordModuleIds' | 'unbuiltRows'> {
 	type Repeat = NonNullable<ProtocolViewPayload['keyedRepeats']>[number];
 	type Arm = ProtocolArmRecordSet | NonNullable<ProtocolArmBranchRecord['armRecords']>[number];
 	const nested = {
@@ -546,10 +694,18 @@ function nestedRecordDemand(
 		branches: [] as object[],
 		asyncBoundaries: [] as object[],
 	};
-	let rendersComponents = false;
+	let rendersComponents = false,
+		unbuiltRows = false;
 	const hostNodeId = 'nested';
 	const visitRepeat = (repeat: Repeat) => {
 		if (repeat.rowComponent) rendersComponents = true;
+		else if (
+			!repeat.rowTemplate &&
+			repeat.collectionGraphNodeId &&
+			!repeat.fixed &&
+			!unchangingRepeatIds.has(repeat.id)
+		)
+			unbuiltRows = true;
 		for (const event of repeat.rowEvents) nested.events.push({ ...event, hostNodeId });
 		for (const handle of repeat.rowElementHandles ?? [])
 			nested.elementHandles.push({ ...handle, hostNodeId });
@@ -594,7 +750,10 @@ function nestedRecordDemand(
 		fullTier,
 		[],
 	);
-	return { nestedRecordModuleIds: unique(records.flatMap((record) => record.runtimeModuleIds)) };
+	return {
+		nestedRecordModuleIds: unique(records.flatMap((record) => record.runtimeModuleIds)),
+		...(unbuiltRows ? { unbuiltRows: true as const } : {}),
+	};
 }
 
 function recordKindPhases(input: {
@@ -828,31 +987,30 @@ function eventHandlerBodyAllowsScalarLeaf(
 ): boolean {
 	const prefix = 'const __marklessHandler = ';
 	const wrapped = `${prefix}${symbol.source};`;
-	let program: AnyNode;
+	let program: Program;
 	try {
-		program = parseJavaScriptModule(wrapped, 'markless-handler.js') as unknown as AnyNode;
+		program = parseJavaScriptModule(wrapped, 'markless-handler.js');
 	} catch {
 		return false;
 	}
-	const declarator = asNodes(asNodes(program.body)[0]?.declarations)[0];
-	const fn = declarator?.init as AnyNode | undefined;
-	if (!fn || !isNode(fn.body)) return false;
-	const body = fn.body as AnyNode;
-	const statements = body.type === 'BlockStatement' ? asNodes(body.body) : [body];
-	const parameters = new Set(
-		asNodes(fn.params).flatMap((param) => getIdentifierName(param) ?? []),
-	);
+	const [declaration] = program.body;
+	const fn =
+		declaration?.type === 'VariableDeclaration' ? declaration.declarations[0]?.init : undefined;
+	if (!isFunctionNode(fn) || !fn.body) return false;
+	const { body } = fn;
+	const statements: ReadonlyArray<Node> = body.type === 'BlockStatement' ? body.body : [body];
+	const parameters = new Set(fn.params.flatMap((param) => getIdentifierName(param) ?? []));
 	let wrote = false;
 	return statements.every((statement) => {
 		if (statement.type === 'EmptyStatement') return true;
 		if (statement.type === 'ReturnStatement' && !statement.argument) return true;
 		const expression =
 			statement.type === 'ExpressionStatement'
-				? (statement.expression as AnyNode | undefined)
+				? statement.expression
 				: statement.type === 'ReturnStatement'
-					? (statement.argument as AnyNode | undefined)
+					? statement.argument
 					: body.type === 'BlockStatement'
-						? undefined
+						? null
 						: statement;
 		if (!expression) return false;
 		if (!wrote && isAuthoredWrite(expression, write)) return (wrote = true);
@@ -861,29 +1019,26 @@ function eventHandlerBodyAllowsScalarLeaf(
 }
 
 // `<handler parameter>.preventDefault()` or `.stopPropagation()` as a statement of the handler's own body, where the name can only be the parameter.
-function parameterCancel(node: AnyNode, parameters: ReadonlySet<string>): boolean {
-	if (node.type !== 'CallExpression' || asNodes(node.arguments).length > 0) return false;
-	const callee = node.callee as AnyNode | undefined;
-	if (callee?.type !== 'MemberExpression' || callee.computed === true) return false;
-	const object = getIdentifierName(callee.object as AnyNode | undefined);
-	const method = getIdentifierName(callee.property as AnyNode | undefined);
+function parameterCancel(node: Node, parameters: ReadonlySet<string>): boolean {
+	if (node.type !== 'CallExpression' || node.arguments.length > 0) return false;
+	const { callee } = node;
 	return (
-		object !== null &&
-		parameters.has(object) &&
-		(method === 'preventDefault' || method === 'stopPropagation')
+		is.StaticMemberExpression(callee) &&
+		callee.object.type === 'Identifier' &&
+		parameters.has(callee.object.name) &&
+		(callee.property.name === 'preventDefault' || callee.property.name === 'stopPropagation')
 	);
 }
 
 // The handler's one recorded write, as the assignment or update node itself: the semantic pass already proved its target is the state cell.
 function isAuthoredWrite(
-	node: AnyNode,
+	node: Node,
 	write: NonNullable<
 		Extract<PlannedSymbol, { readonly kind: 'event-handler' }>['writes']
 	>[number],
 ): boolean {
 	let current = node;
-	while (current.type === 'ParenthesizedExpression' && isNode(current.expression))
-		current = current.expression as AnyNode;
+	while (current.type === 'ParenthesizedExpression') current = current.expression;
 	if (write.operation === 'assign') {
 		return (
 			current.type === 'AssignmentExpression' &&
@@ -900,11 +1055,8 @@ function isAuthoredWrite(
 	);
 }
 
-function isIdentifierNamed(node: unknown, name: string): boolean {
-	return (
-		isNode(node) && (node as AnyNode).type === 'Identifier' && (node as AnyNode).name === name
-	);
-}
+const isIdentifierNamed = (node: Node, name: string): boolean =>
+	node.type === 'Identifier' && node.name === name;
 
 function literalValueSource(source: string | undefined): string | null {
 	if (!source) return null;
@@ -932,7 +1084,7 @@ function localPathValueSource(
 	localNames: ReadonlySet<string>,
 ): boolean {
 	const parts = source?.trim().split('.') ?? [];
-	return parts.length >= 2 && parts.every(isIdentifier) && localNames.has(parts[0] ?? '');
+	return parts.length >= 2 && parts.every(isIdentifierName) && localNames.has(parts[0] ?? '');
 }
 
 function localValuePath(
@@ -940,7 +1092,7 @@ function localValuePath(
 	localNames: ReadonlySet<string>,
 ): ReadonlyArray<string> | null {
 	const parts = source?.trim().split('.') ?? [];
-	return parts.length >= 2 && parts.every(isIdentifier) && localNames.has(parts[0] ?? '')
+	return parts.length >= 2 && parts.every(isIdentifierName) && localNames.has(parts[0] ?? '')
 		? parts
 		: null;
 }
@@ -1012,10 +1164,6 @@ function textDomUpdatesForWrites(
 	);
 }
 
-function isIdentifier(value: string): boolean {
-	return /^[A-Za-z_$][\w$]*$/.test(value);
-}
-
 function runtimeModuleIdsForSymbol(
 	_symbol: PlannedSymbol,
 	module: GeneratedSymbolModule | undefined,
@@ -1031,6 +1179,17 @@ function runtimeModuleIdsFromSources(sources: ReadonlyArray<string>): ReadonlyAr
 				(match) => `web/fns/${match[1]}`,
 			),
 		),
+	);
+}
+
+// Such a row is cloned and filled by the row mint, which runs nothing the render modules import.
+function buildsFromTemplateAlone(record: NonNullable<ProtocolViewPayload['keyedRepeats']>[number]): boolean {
+	return (
+		!!record.rowTemplate &&
+		!record.rowComponent &&
+		!record.rowTemplate.componentName &&
+		!record.enclosingRow &&
+		!drawsRowArms(record)
 	);
 }
 
@@ -1071,7 +1230,7 @@ function payloadDemandRecords(
 									? CLOSURE_DISPATCH_CORE
 									: dispatchCore),
 							...(event.syncPolicy ? SYNC_POLICY : []),
-							...(event.inPlaceSubmit ? IN_PLACE_SUBMIT : []),
+							...(event.inPlaceSubmit && event.inPlaceSubmit !== 'navigate' ? IN_PLACE_SUBMIT : []),
 							// The resume runtime installs the visibility observer at startup.
 							...(event.eventName === PROTOCOL_VISIBLE_EVENT_NAME ? BEHAVIOR : []),
 							...symbolIdsDemand(event.symbolIds ?? [], symbolDemand),
@@ -1096,15 +1255,26 @@ function payloadDemandRecords(
 			runtimeModuleIds: unique([
 				...rowDispatchCore,
 				...KEYED_REPEAT,
-				...((record.rowTemplate ?? record.emptyArm) ? ROW_MINT : []),
+				...((record.rowTemplate ?? record.emptyArm ?? record.enclosingRow?.collection)
+					? ROW_MINT
+					: []),
 				...(record.rowComponent ? ROW_COMPONENT_MINT : []),
-				...(!record.rowComponent && record.rowTemplate?.componentName ? ROW_SLOT_MINT : []),
+				...(!record.rowComponent &&
+				(record.rowTemplate?.componentName ?? record.enclosingRow?.collection)
+					? ROW_SLOT_MINT
+					: []),
 				...(record.rowTemplate?.branchSlots ? ROW_BRANCH_MINT : []),
+				...(rowsWriteTextRuns(record) ? ROW_TEXT_RUNS : []),
 				...(emptyArmShowsValues(record) ? EMPTY_ARM_SLOTS : []),
 				...(record.enclosingRow ? NESTED_REPEATS : []),
+				...(nestsPartRows(record, view.keyedRepeats ?? []) ? NESTED_PART_ROWS : []),
+				...(drawsRowArms(record) ? ROW_ARM_MINT : []),
+				...(record.enclosingRow?.collection ? NESTED_ROW_COLLECTION : []),
 				...(record.rowRange ? ROW_RANGES : []),
 				...(record.branchArm ? ARM_ROWS : []),
-				...(replacement.scalarRows || record.fixed ? [] : renderRuntimeModuleIds),
+				...(replacement.scalarRows || record.fixed || buildsFromTemplateAlone(record)
+					? []
+					: renderRuntimeModuleIds),
 			]),
 		})),
 		...(view.branches ?? []).map((record): RuntimeDemandMapRecord => {
@@ -1320,7 +1490,7 @@ function armActionDemandRecords(
 				...dispatchCore,
 				...recordModules(records, containerId),
 				...symbolIdsDemand(symbolIds, symbolDemand),
-				...(event.inPlaceSubmit ? IN_PLACE_SUBMIT : []),
+				...(event.inPlaceSubmit && event.inPlaceSubmit !== 'navigate' ? IN_PLACE_SUBMIT : []),
 				// A handler in a @try's arm can reset it or reject into its @catch, which both load the refresh half.
 				...(containerKind === 'async-boundary' || refreshesAsync(scope, symbolIds) ? REFRESH_MARKS : []),
 			]),

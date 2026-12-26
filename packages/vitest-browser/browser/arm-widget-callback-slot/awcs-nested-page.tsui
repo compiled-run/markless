@@ -1,0 +1,8 @@
+import Panel, { Plain } from './awcs-panel.tsui';
+
+export default function AwcsNestedPage() @{
+	<main>
+		<Plain />
+		<Panel />
+	</main>
+}

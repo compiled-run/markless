@@ -173,21 +173,35 @@ func rasterShadow(_ s: BoxShadow) throws -> ShadowBitmaps {
 			JsArray(b.radii.map { RadiusLength($0.percent, $0.value) }), s.dpr, radiusFaults
 		).items
 	}
-	func fill(_ b: BoxShadow.Box, _ radii: [Double]) -> BackdropFill {
-		BackdropFill(
-			b.edges[0], b.edges[1], b.edges[2], b.edges[3], JsArray(Array(radii[0..<8])), b.background.r, b.background.g,
-			b.background.b, b.background.alpha)
+	func fill(_ b: BoxShadow.Box, _ radii: [Double], at e: [Double]? = nil) -> BackdropFill {
+		let e = e ?? b.edges
+		return BackdropFill(
+			e[0], e[1], e[2], e[3], JsArray(Array(radii[0..<8])), b.background.r, b.background.g, b.background.b, b.background.alpha)
 	}
 	let own = try shape(s.box)
-	let backdrop = try s.backdrop.map { fill($0, try shape($0)) }
+	let fillRadii = try s.backdrop.map { try shape($0) }
+	let backdrop = zip(s.backdrop, fillRadii).map { fill($0, $1) }
 	let shadows = JsArray(s.shadows.map { ShadowInput($0.inset, $0.x, $0.y, $0.blur, $0.spread, $0.color.r, $0.color.g, $0.color.b, $0.color.alpha) })
 	let faults = ShadowFaults(false, false, false)
 	let e = s.box.edges
 	var out = ShadowBitmaps(outer: (nil, .zero), inset: (nil, .zero))
 	if s.hasOuter {
-		let layer = try paintShadow_outerShadowLayerOver(
-			e[0], e[1], e[2], e[3], JsArray(Array(own[0..<8])), s.box.background.alpha == 255, shadows, s.dpr, faults, JsArray(backdrop))
-		out.outer = try bitmap(layer, s)
+		let radii = Array(own[0..<8])
+		// A box larger than its corners rasters a small box with the same corners, stretched (ShadowStretch says when it is exact).
+		if let plan = ShadowStretch.plan(
+			edges: e, radii: radii, shadows: s.shadows, dpr: s.dpr,
+			backdrop: zip(s.backdrop, fillRadii).map { (edges: $0.edges, radii: Array($1[0..<8])) })
+		{
+			let small = plan.edges
+			let moved = zip(s.backdrop, zip(fillRadii, plan.backdrop)).map { fill($0, $1.0, at: $1.1) }
+			let layer = try paintShadow_outerShadowLayerOver(
+				small[0], small[1], small[2], small[3], JsArray(radii), s.box.background.alpha == 255, shadows, s.dpr, faults, JsArray(moved))
+			out.outer = try bitmap(layer, s, stretch: plan)
+		} else {
+			let layer = try paintShadow_outerShadowLayerOver(
+				e[0], e[1], e[2], e[3], JsArray(radii), s.box.background.alpha == 255, shadows, s.dpr, faults, JsArray(backdrop))
+			out.outer = try bitmap(layer, s)
+		}
 	}
 	if s.hasInset {
 		let layer = try paintShadow_insetShadowLayerOver(
@@ -202,13 +216,21 @@ func rasterShadow(_ s: BoxShadow) throws -> ShadowBitmaps {
 }
 
 #if canImport(DragonLayout)
-private func bitmap(_ layer: ShadowLayer, _ s: BoxShadow) throws -> (image: CGImage?, rect: CGRect) {
-	let w = Int(layer.right - layer.left), h = Int(layer.bottom - layer.top)
+/// A layer as an image and its rect; a small box's layer stretched to its box when `stretch` is given.
+private func bitmap(_ layer: ShadowLayer, _ s: BoxShadow, stretch: ShadowStretch? = nil) throws -> (image: CGImage?, rect: CGRect) {
+	var w = Int(layer.right - layer.left), h = Int(layer.bottom - layer.top)
+	var rgba = layer.rgba.items
+	if w > 0, h > 0 {
+		guard rgba.count == w * h * 4 else { throw HostError("a shadow layer of \(rgba.count) bytes is not \(w)x\(h) RGBA") }
+		if let stretch {
+			rgba = stretch.stretch(rgba, left: Int(layer.left), top: Int(layer.top), width: w, height: h)
+			w += stretch.dx
+			h += stretch.dy
+		}
+	}
 	let rect = CGRect(
 		x: (layer.left - s.originX) / s.dpr, y: (layer.top - s.originY) / s.dpr, width: Double(w) / s.dpr, height: Double(h) / s.dpr)
-	let rgba = layer.rgba.items
 	if w <= 0 || h <= 0 { return (nil, rect) }
-	guard rgba.count == w * h * 4 else { throw HostError("a shadow layer of \(rgba.count) bytes is not \(w)x\(h) RGBA") }
 	guard let space = CGColorSpace(name: CGColorSpace.sRGB), let provider = CGDataProvider(data: Data(rgba) as CFData),
 		let image = CGImage(
 			width: w, height: h, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: w * 4, space: space,

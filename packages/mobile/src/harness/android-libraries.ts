@@ -111,13 +111,20 @@ async function unpackAar(tools: AndroidTools, aar: string, artifact: LockedArtif
 	};
 }
 
+const lockedLibraries = (lockPath: string) => readLock(lockPath).filter((artifact) => !artifact.toolchain);
+
+/** Downloads every locked artifact into the harness cache, checking its sha256; returns the cached files in lock order. */
+export function downloadAndroidLibraries(lockPath = ANDROID_LIBRARIES_LOCK): Promise<string[]> {
+	return Promise.all(lockedLibraries(lockPath).map(download));
+}
+
 /** Downloads every locked artifact into the harness cache (checking its sha256) and prepares it for kotlinc, aapt2 and d8. */
 export async function androidLibraries(
 	tools: AndroidTools,
 	lockPath = ANDROID_LIBRARIES_LOCK,
 ): Promise<AndroidLibraries> {
-	const artifacts = readLock(lockPath).filter((artifact) => !artifact.toolchain);
-	const files = await Promise.all(artifacts.map(download));
+	const artifacts = lockedLibraries(lockPath);
+	const files = await downloadAndroidLibraries(lockPath);
 	const jars: string[] = [];
 	const resources: string[] = [];
 	const rPackages = new Set<string>();
@@ -141,9 +148,14 @@ export async function androidLibraries(
 }
 
 // `node android-libraries.ts <out dir>`: writes classpath.txt, resources.txt (one path a line) and packages.txt for build-apk.sh.
+// `node android-libraries.ts --download`: only fills the harness cache, which needs no Android tools.
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
 	const out = process.argv[2];
-	if (!out) throw new Error('usage: android-libraries.ts <out dir>');
+	if (!out) throw new Error('usage: android-libraries.ts <out dir> | --download');
+	if (out === '--download') {
+		console.log(`${(await downloadAndroidLibraries()).length} locked libraries in the harness cache`);
+		process.exit(0);
+	}
 	const libraries = await androidLibraries(await androidTools());
 	mkdirSync(out, { recursive: true });
 	writeFileSync(join(out, 'classpath.txt'), `${libraries.jars.join('\n')}\n`);

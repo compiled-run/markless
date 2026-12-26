@@ -111,7 +111,17 @@
 					}
 				]
 			}
-		]
+		],
+		"readers": {
+			"cells": {
+				"state:votes": {
+					"nodes": [
+						"h3:text0"
+					]
+				}
+			},
+			"always": {}
+		}
 	},
 	"initial": [
 		[

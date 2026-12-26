@@ -25,7 +25,8 @@ export default box(
 		await page.click('.library-button', WAIT);
 		await expect.page.attribute(page, '.library', 'class', 'library active-library', WAIT);
 		await expect.page.attribute(page, 'html', 'data-markless-log-interactions', '1', WAIT);
-		await new Promise((resolve) => setTimeout(resolve, 250));
+		// The sheet slides in over 0.5 s; its computed opacity reads 1 only once the transition has ended.
+		await expect.page.computedStyle(page, '.library', { opacity: '1' }, WAIT);
 		await page.click('.library-songs .library-song:nth-child(2)', WAIT);
 		await expect.page.outcome(page, { events: { click: { atLeast: 2 } } }, WAIT);
 		await expect.page.text(page, '.song-container h2', 'Empty Crown', WAIT);

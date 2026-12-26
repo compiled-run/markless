@@ -7,6 +7,7 @@ import {
 	realpathSync,
 	renameSync,
 	rmSync,
+	utimesSync,
 } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join, relative } from 'node:path';
@@ -104,6 +105,14 @@ export function contentKey(
 	return hash.digest('hex').slice(0, 24);
 }
 
+/** Records that a cache entry was just used: macOS sets a read file's access time only on the first read after a write, so pruning reads the entry folder's own time. */
+export function markCacheUsed(entry: string): void {
+	try {
+		const now = new Date();
+		utimesSync(entry, now, now);
+	} catch {}
+}
+
 /**
  * A cache folder built once: `build` fills a private scratch folder that is renamed into place when done, so runs from
  * several checkouts at once never read, or delete, a folder another run is still writing.
@@ -112,7 +121,10 @@ export async function cachedFolder(
 	root: string,
 	build: (scratch: string) => Promise<void>,
 ): Promise<string> {
-	if (existsSync(root)) return root;
+	if (existsSync(root)) {
+		markCacheUsed(root);
+		return root;
+	}
 	const scratch = `${root}.building-${process.pid}-${Math.random().toString(36).slice(2, 8)}`;
 	mkdirSync(scratch, { recursive: true });
 	try {

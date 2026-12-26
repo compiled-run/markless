@@ -1,0 +1,11 @@
+appId: ${APP_ID}
+name: r175-titlebar-inset
+---
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - clearState
+- launchApp
+- assertVisible: Threads
+- assertVisible: No threads yet

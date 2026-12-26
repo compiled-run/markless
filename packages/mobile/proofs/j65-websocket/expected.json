@@ -1,0 +1,72 @@
+{
+	"rung": "J65",
+	"name": "The web's WebSocket: a subprotocol chosen, text echoed, 500 pushed messages in order, a close with a code and reason, a refused handshake",
+	"server": "echo",
+	"web": {
+		"consoleErrors": [
+			"WebSocket connection to 'ws://127.0.0.1:28761/j65-refused' failed: Error during WebSocket handshake: Unexpected response code: 403"
+		]
+	},
+	"steps": [
+		{
+			"visible": [
+				"Socket",
+				"Status: idle",
+				"URL: none",
+				"Last: none",
+				"Received: 0",
+				"Refused: not tried"
+			]
+		},
+		{
+			"do": {
+				"tap": "Connect"
+			},
+			"visible": [
+				"Status: open chat.v2 1",
+				"URL: ws://127.0.0.1:28761/j65?room=a",
+				"Last: none"
+			],
+			"absent": ["Status: idle", "URL: none"]
+		},
+		{
+			"do": {
+				"tap": "Send hello"
+			},
+			"visible": [
+				"Last: hello from ws://127.0.0.1:28761",
+				"Received: 0",
+				"Status: open chat.v2 1"
+			],
+			"absent": ["Last: none"]
+		},
+		{
+			"do": {
+				"tap": "Push 500"
+			},
+			"visible": [
+				"Received: 500",
+				"In order: yes",
+				{
+					"contains": " 498 499 500"
+				},
+				"Status: open chat.v2 1"
+			],
+			"absent": ["Received: 0", "In order: no"]
+		},
+		{
+			"do": {
+				"tap": "Close"
+			},
+			"visible": ["Status: closed 4000 done clean 3", "Errors: 0", "Refused: not tried"],
+			"absent": ["Status: open chat.v2 1"]
+		},
+		{
+			"do": {
+				"tap": "Refused"
+			},
+			"visible": ["Refused: error then closed 1006 not clean", "Errors: 0"],
+			"absent": ["Refused: not tried"]
+		}
+	]
+}

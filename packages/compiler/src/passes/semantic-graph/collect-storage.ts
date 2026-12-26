@@ -1,7 +1,11 @@
-import { asNodes, type AnyNode } from '../../ast/nodes.ts';
+import type { CallExpression, Node } from '@markless/yuku/yuku';
 import { sourceSpan } from '../../ast/source.ts';
 import type { SemanticGraphBinding } from '../../artifacts.ts';
-import { storageExtraArgumentDiagnostic, storageKeyStaticDiagnostic } from './diagnostics.ts';
+import {
+	sharedStorageScopeDiagnostic,
+	storageExtraArgumentDiagnostic,
+	storageKeyStaticDiagnostic,
+} from './diagnostics.ts';
 import type { WalkState } from './types.ts';
 
 // storage(fallback) derives the persistence key from the AUTHORED identifier
@@ -13,13 +17,17 @@ export function derivedStorageKey(identifier: string): string {
 
 export function collectStorageBinding(input: {
 	readonly name: string;
-	readonly id: AnyNode | undefined;
-	readonly init: AnyNode;
+	readonly id: Node | undefined;
+	readonly init: CallExpression;
 	readonly declarationKind: 'const' | 'let';
 	readonly state: WalkState;
-	readonly scope?: { readonly componentId?: string; readonly componentName?: string };
+	readonly scope?: {
+		readonly componentId?: string;
+		readonly componentName?: string;
+		readonly sharedDefinitionId?: string;
+	};
 }): void {
-	const args = asNodes(input.init.arguments);
+	const args = input.init.arguments;
 	if (args.length > 2) {
 		input.state.graph.diagnostics.push(
 			storageExtraArgumentDiagnostic({ argument: args[2]!, filename: input.state.filename }),
@@ -52,6 +60,23 @@ export function collectStorageBinding(input: {
 		return;
 	}
 
+	const sharedDefinition = input.scope?.sharedDefinitionId
+		? input.state.graph.sharedDefinitions.find(
+				(definition) => definition.id === input.scope?.sharedDefinitionId,
+			)
+		: undefined;
+	if (sharedDefinition?.scope === 'subtree' || sharedDefinition?.scope === 'container') {
+		input.state.graph.diagnostics.push(
+			sharedStorageScopeDiagnostic({
+				definitionName: sharedDefinition.name,
+				scope: sharedDefinition.scope,
+				key,
+				span: sourceSpan(input.init, input.state.filename),
+			}),
+		);
+		return;
+	}
+
 	const binding: SemanticGraphBinding & { readonly initialValueKnown: true } = {
 		id: storageGraphId(key),
 		name: input.name,
@@ -72,6 +97,6 @@ export function storageGraphId(key: string): string {
 	return `storage:${key}`;
 }
 
-function stringLiteral(node: AnyNode | undefined): string | null {
+function stringLiteral(node: Node | undefined): string | null {
 	return node?.type === 'Literal' && typeof node.value === 'string' ? node.value : null;
 }

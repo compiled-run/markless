@@ -68,6 +68,7 @@ describe('the Dragon style export cache key', () => {
 		expect(before).toBeDefined();
 		expect(styleExportKey(input, dragon, true)).toBe(before);
 		expect(styleExportKey(input, dragon, false)).not.toBe(before);
+		expect(styleExportKey(input, dragon, 'mac')).not.toBe(before);
 
 		write(input, inputText(' edited'));
 		expect(styleExportKey(input, dragon, true)).not.toBe(before);

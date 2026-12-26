@@ -37,8 +37,11 @@ export function retargetProjectedRepeatHosts(input: {
 			...repeat,
 			parentHostNodeId: placement.parentHostNodeId,
 			...(repeat.parentHostNodeId ? { ownerHostNodeId: repeat.parentHostNodeId } : {}),
-			...(placement.elementsBefore > 0
+			...(placement.elementsBefore !== 0
 				? { projectedElementsBefore: placement.elementsBefore }
+				: {}),
+			...(placement.elementsAfter !== 'unknown'
+				? { projectedElementsAfter: placement.elementsAfter }
 				: {}),
 		};
 	}
@@ -53,7 +56,8 @@ type ProjectedRepeatPlacement =
 	| {
 			readonly kind: 'element';
 			readonly parentHostNodeId: string;
-			readonly elementsBefore: number;
+			readonly elementsBefore: number | 'unknown';
+			readonly elementsAfter: number | 'unknown';
 	  }
 	| {
 			readonly kind: 'repeated-hole';
@@ -95,12 +99,11 @@ function projectedRepeatPlacement(
 			span: edge.sourceSpan,
 		};
 	if (!projection?.parentHostNodeId) return undefined;
-	// A render-dependent prefix cannot provide a safe row offset.
-	if (projection.elementsBeforeProjection === 'unknown') return undefined;
 	return {
 		kind: 'element',
 		parentHostNodeId: `c${edgeIndex}:${projection.parentHostNodeId}`,
 		elementsBefore: projection.elementsBeforeProjection,
+		elementsAfter: projection.elementsAfterProjection,
 	};
 }
 

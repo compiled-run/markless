@@ -5,18 +5,18 @@
 		"component": "SharedOptions",
 		"cells": [
 			{
-				"id": "shared:src/element-proxies-shared.tsrx#pickerState/state:picker.open",
+				"id": "shared:src/element-proxies-shared.tsui#pickerState/state:picker.open",
 				"name": "picker.open",
 				"initial": false,
 				"styled": true
 			},
 			{
-				"id": "shared:src/element-proxies-shared.tsrx#pickerState/state:picker.chosen",
+				"id": "shared:src/element-proxies-shared.tsui#pickerState/state:picker.chosen",
 				"name": "picker.chosen",
 				"initial": "pear"
 			},
 			{
-				"id": "shared:src/element-proxies-shared.tsrx#pickerState/state:picker.counts",
+				"id": "shared:src/element-proxies-shared.tsui#pickerState/state:picker.counts",
 				"name": "picker.counts",
 				"initial": [
 					1,
@@ -34,7 +34,7 @@
 					{
 						"attribute": "ui-open",
 						"value": {
-							"cell": "shared:src/element-proxies-shared.tsrx#pickerState/state:picker.open"
+							"cell": "shared:src/element-proxies-shared.tsui#pickerState/state:picker.open"
 						}
 					}
 				]
@@ -53,7 +53,7 @@
 					{
 						"expr": {
 							"if": {
-								"cell": "shared:src/element-proxies-shared.tsrx#pickerState/state:picker.open"
+								"cell": "shared:src/element-proxies-shared.tsui#pickerState/state:picker.open"
 							},
 							"whenTrue": {
 								"literal": "Close"
@@ -89,13 +89,13 @@
 								"pickerState": {
 									"shared": {
 										"open": {
-											"cell": "shared:src/element-proxies-shared.tsrx#pickerState/state:picker.open"
+											"cell": "shared:src/element-proxies-shared.tsui#pickerState/state:picker.open"
 										},
 										"chosen": {
-											"cell": "shared:src/element-proxies-shared.tsrx#pickerState/state:picker.chosen"
+											"cell": "shared:src/element-proxies-shared.tsui#pickerState/state:picker.chosen"
 										},
 										"counts": {
-											"cell": "shared:src/element-proxies-shared.tsrx#pickerState/state:picker.counts"
+											"cell": "shared:src/element-proxies-shared.tsui#pickerState/state:picker.counts"
 										}
 									}
 								}
@@ -131,7 +131,7 @@
 						"value": {
 							"binary": "===",
 							"left": {
-								"cell": "shared:src/element-proxies-shared.tsrx#pickerState/state:picker.chosen"
+								"cell": "shared:src/element-proxies-shared.tsui#pickerState/state:picker.chosen"
 							},
 							"right": {
 								"literal": "apple"
@@ -163,7 +163,7 @@
 						"value": {
 							"binary": "===",
 							"left": {
-								"cell": "shared:src/element-proxies-shared.tsrx#pickerState/state:picker.chosen"
+								"cell": "shared:src/element-proxies-shared.tsui#pickerState/state:picker.chosen"
 							},
 							"right": {
 								"literal": "pear"
@@ -209,13 +209,13 @@
 							"pickerState": {
 								"shared": {
 									"open": {
-										"cell": "shared:src/element-proxies-shared.tsrx#pickerState/state:picker.open"
+										"cell": "shared:src/element-proxies-shared.tsui#pickerState/state:picker.open"
 									},
 									"chosen": {
-										"cell": "shared:src/element-proxies-shared.tsrx#pickerState/state:picker.chosen"
+										"cell": "shared:src/element-proxies-shared.tsui#pickerState/state:picker.chosen"
 									},
 									"counts": {
-										"cell": "shared:src/element-proxies-shared.tsrx#pickerState/state:picker.counts"
+										"cell": "shared:src/element-proxies-shared.tsui#pickerState/state:picker.counts"
 									},
 									"optionEls": {
 										"elements": {
@@ -240,9 +240,9 @@
 										"bindings": {
 											"picker": {
 												"fields": {
-													"open": "shared:src/element-proxies-shared.tsrx#pickerState/state:picker.open",
-													"chosen": "shared:src/element-proxies-shared.tsrx#pickerState/state:picker.chosen",
-													"counts": "shared:src/element-proxies-shared.tsrx#pickerState/state:picker.counts"
+													"open": "shared:src/element-proxies-shared.tsui#pickerState/state:picker.open",
+													"chosen": "shared:src/element-proxies-shared.tsui#pickerState/state:picker.chosen",
+													"counts": "shared:src/element-proxies-shared.tsui#pickerState/state:picker.counts"
 												}
 											}
 										}
@@ -252,9 +252,9 @@
 										"bindings": {
 											"picker": {
 												"fields": {
-													"open": "shared:src/element-proxies-shared.tsrx#pickerState/state:picker.open",
-													"chosen": "shared:src/element-proxies-shared.tsrx#pickerState/state:picker.chosen",
-													"counts": "shared:src/element-proxies-shared.tsrx#pickerState/state:picker.counts"
+													"open": "shared:src/element-proxies-shared.tsui#pickerState/state:picker.open",
+													"chosen": "shared:src/element-proxies-shared.tsui#pickerState/state:picker.chosen",
+													"counts": "shared:src/element-proxies-shared.tsui#pickerState/state:picker.counts"
 												}
 											}
 										}
@@ -270,13 +270,13 @@
 				"ops": [
 					{
 						"op": "assign",
-						"cell": "shared:src/element-proxies-shared.tsrx#pickerState/state:picker.counts",
+						"cell": "shared:src/element-proxies-shared.tsui#pickerState/state:picker.counts",
 						"value": {
 							"array": [
 								{
 									"spread": true,
 									"value": {
-										"cell": "shared:src/element-proxies-shared.tsrx#pickerState/state:picker.counts"
+										"cell": "shared:src/element-proxies-shared.tsui#pickerState/state:picker.counts"
 									}
 								},
 								{
@@ -291,10 +291,44 @@
 				]
 			}
 		],
+		"readers": {
+			"cells": {
+				"shared:src/element-proxies-shared.tsui#pickerState/state:picker.open": {
+					"nodes": [
+						"h5",
+						"component-edge:0/h0:text0",
+						"component-edge:1/h3:text0"
+					]
+				},
+				"shared:src/element-proxies-shared.tsui#pickerState/state:picker.chosen": {
+					"nodes": [
+						"component-edge:1/h3:text0",
+						"component-edge:2/h1",
+						"component-edge:3/h1"
+					]
+				},
+				"shared:src/element-proxies-shared.tsui#pickerState/state:picker.counts": {
+					"nodes": [
+						"component-edge:1/h3:text0"
+					]
+				}
+			},
+			"always": {}
+		},
 		"script": {
-			"id": "e213444ab2d8ae50",
-			"source": "(function (g, id) {\n/*markless-engine:services*/\ng.__markless = g.__markless || {};\nvar modules = [];\nvar origin = null;\nvar owners = {\"fn:0\":0,\"fn:1\":0,\"fn:2\":0,\"fn:3\":0};\nvar navigation = null;\nmodules[0] = function (exports) {\n\"use strict\";\nvar __i = [];\nfunction focusOpening(options) {\n if (!options) return;\n let wanted;\n for (const option of options) {\n  if (wanted === undefined && option.getAttribute('ui-chosen') !== null) wanted = option;\n }\n wanted ??= options[0];\n wanted?.focus();\n}\nfunctions[\"fn:0\"] = function (__s) {\nconst picker = __s.pickerState();\nreturn (() => {\n let sum = 0;\n for (const count of picker.counts) sum += count;\n return `total ${sum}`;\n});\n};\nfunctions[\"fn:1\"] = function (__s) {\nconst picker = __s.pickerState();\nreturn (() => {\n const opening = picker.open !== true;\n picker.setOpen(opening);\n if (opening) focusOpening(picker.optionEls);\n});\n};\nfunctions[\"fn:2\"] = function (__s) {\nreturn (function(next) {\n __s.picker.open = next;\n});\n};\nfunctions[\"fn:3\"] = function (__s) {\nreturn (function(count) {\n __s.picker.counts = [...__s.picker.counts, count];\n});\n};\n};\n/*markless-engine:entries*/\n})(globalThis, \"e213444ab2d8ae50\");\n",
-			"services": []
+			"id": "f65df6af93f4238b",
+			"source": "(function (g, id) {\ng.__marklessPages[\"71b02a8b280dbbe3\"](g, id, null, {\"fn:0\":0,\"fn:1\":0,\"fn:2\":0,\"fn:3\":0}, undefined, null, function (owners, classes, navigation, modules, cache, functions, runs, load, __export, __exportStar, fn, slotValue, cellProperty, frameOf, pathOf, BODY, proxies, elementOf, elementsOf, split, NON_FINITE, join, stable, begin, fail, formEntries, eventOf, errorOf, keyOf, PENDING, __settled, startRun, cleanups, json, plain) {\nmodules[0] = function (exports) {\n\"use strict\";\nvar __i = [];\nfunction focusOpening(options) {\n if (!options) return;\n let wanted;\n for (const option of options) {\n  if (wanted === undefined && option.getAttribute('ui-chosen') !== null) wanted = option;\n }\n wanted ??= options[0];\n wanted?.focus();\n}\nfunctions[\"fn:0\"] = function (__s) {\nconst picker = __s.pickerState();\nreturn (() => {\n let sum = 0;\n for (const count of picker.counts) sum += count;\n return `total ${sum}`;\n});\n};\nfunctions[\"fn:1\"] = function (__s) {\nconst picker = __s.pickerState();\nreturn (() => {\n const opening = picker.open !== true;\n picker.setOpen(opening);\n if (opening) focusOpening(picker.optionEls);\n});\n};\nfunctions[\"fn:2\"] = function (__s) {\nreturn (function(next) {\n __s.picker.open = next;\n});\n};\nfunctions[\"fn:3\"] = function (__s) {\nreturn (function(count) {\n __s.picker.counts = [...__s.picker.counts, count];\n});\n};\n};\n});\n})(globalThis, \"f65df6af93f4238b\");\n",
+			"services": [],
+			"shared": [
+				{
+					"id": "aab079aa7f577f2a",
+					"source": "(function (g) {\n/*markless-engine:services*/\n})(globalThis);\n"
+				},
+				{
+					"id": "71b02a8b280dbbe3",
+					"source": "(globalThis.__marklessPages || (globalThis.__marklessPages = {}))[\"71b02a8b280dbbe3\"] = function (g, id, origin, owners, classes, navigation, define) {\nvar host = g.__marklessHost;\ng.__markless = g.__markless || {};\nvar modules = [];\n/*markless-engine:entries*/\ndefine(owners, classes, navigation, modules, cache, functions, runs, load, __export, __exportStar, fn, slotValue, cellProperty, frameOf, pathOf, BODY, proxies, elementOf, elementsOf, split, NON_FINITE, join, stable, begin, fail, formEntries, eventOf, errorOf, keyOf, PENDING, __settled, startRun, cleanups, json, plain);\n};\n"
+				}
+			]
 		}
 	},
 	"initial": [
@@ -345,7 +379,7 @@
 			"journal": [
 				{
 					"op": "state",
-					"cell": "shared:src/element-proxies-shared.tsrx#pickerState/state:picker.open",
+					"cell": "shared:src/element-proxies-shared.tsui#pickerState/state:picker.open",
 					"value": true
 				},
 				{
@@ -374,7 +408,7 @@
 			"journal": [
 				{
 					"op": "state",
-					"cell": "shared:src/element-proxies-shared.tsrx#pickerState/state:picker.open",
+					"cell": "shared:src/element-proxies-shared.tsui#pickerState/state:picker.open",
 					"value": false
 				},
 				{
@@ -411,7 +445,7 @@
 			"journal": [
 				{
 					"op": "state",
-					"cell": "shared:src/element-proxies-shared.tsrx#pickerState/state:picker.open",
+					"cell": "shared:src/element-proxies-shared.tsui#pickerState/state:picker.open",
 					"value": true
 				},
 				{

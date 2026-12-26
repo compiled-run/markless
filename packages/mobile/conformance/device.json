@@ -103,7 +103,22 @@
 					}
 				]
 			}
-		]
+		],
+		"readers": {
+			"cells": {
+				"device:network.online": {
+					"nodes": [
+						"h1:text0"
+					]
+				},
+				"state:taps": {
+					"nodes": [
+						"h2:text0"
+					]
+				}
+			},
+			"always": {}
+		}
 	},
 	"initial": [
 		[

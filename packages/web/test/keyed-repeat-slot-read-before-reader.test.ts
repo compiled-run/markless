@@ -7,6 +7,7 @@ import type { ResumeDomElement, ResumeViewRecord } from '../src/resume-types.ts'
 const rowMint = await import('../src/fns/row-mint.ts');
 let release: () => void = () => undefined;
 let arrived = Promise.resolve();
+let loads = 0;
 const marked = (point: unknown, id: string) =>
 	point instanceof Map
 		? point.get('at') === id
@@ -15,6 +16,7 @@ const marked = (point: unknown, id: string) =>
 			: String(point) === id;
 type Graph = { read(id: string, path?: ReadonlyArray<string>): unknown };
 (globalThis as { __marklessRowMint?: () => Promise<unknown> }).__marklessRowMint = () => {
+	loads++;
 	arrived = new Promise<void>((resolve) => (release = resolve));
 	return arrived.then(() => ({
 		...rowMint,
@@ -69,7 +71,7 @@ const documentHost = {
 	},
 };
 
-function servedRows(status: unknown = '000', point: unknown = '-1') {
+function servedRows(status: unknown = '000', point: unknown = '-1', record: object = {}) {
 	const rows = ['0', '1', '2'].map(() => el('LI', [], { class: 'row s0' }));
 	const list = el('UL', rows);
 	list.ownerDocument = documentHost;
@@ -113,6 +115,7 @@ function servedRows(status: unknown = '000', point: unknown = '-1') {
 					],
 				},
 				rowEvents: [],
+				...record,
 			},
 		],
 	} as unknown as ResumeViewRecord;
@@ -198,4 +201,23 @@ test('rows with nothing written before the row code arrives are left as served',
 	await graph.flush();
 	await new Promise((resolve) => setTimeout(resolve, 0));
 	expect(classes()).toEqual(['row s0', 'row s0', 'row s0 blocking']);
+});
+
+test('a list that only patches leaves the row code unloaded until the page writes a value it shows', async () => {
+	loads = 0;
+	const { graph, classes } = servedRows('000', '-1', { lazy: true });
+	await new Promise((resolve) => setTimeout(resolve, 0));
+	expect(loads).toBe(0);
+	for (const [point, shown] of [
+		['1', ['row s0', 'row s0 blocking', 'row s0']],
+		['2', ['row s0', 'row s0', 'row s0 blocking']],
+	] as const) {
+		graph.write({ graphNodeId: 'state:point', value: point });
+		const flushed = graph.flush();
+		await rowCodeArrives();
+		await flushed;
+		await new Promise((resolve) => setTimeout(resolve, 0));
+		expect(classes()).toEqual(shown);
+	}
+	expect(loads).toBeGreaterThan(0);
 });

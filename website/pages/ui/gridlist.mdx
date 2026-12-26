@@ -1,7 +1,7 @@
-import AnatomyTable from '../../components/docs/anatomy-table.tsrx';
-import SiteNavbar from '../../components/docs/navbar/site-navbar.tsrx';
-import Sidebar from '../../components/docs/sidebar.tsrx';
-import Callout from '../../components/docs/callout.tsrx';
+import AnatomyTable from '../../components/docs/anatomy-table.tsui';
+import SiteNavbar from '../../components/docs/navbar/site-navbar.tsui';
+import Sidebar from '../../components/docs/sidebar.tsui';
+import Callout from '../../components/docs/callout.tsui';
 
 <SiteNavbar />
 <Sidebar />
@@ -31,7 +31,7 @@ Each row has a name, its `value`. The root's `value` is the list of rows that ar
 Add `multiple` and several rows can be picked at once. `multiple` turns picking on by itself, so
 `selectable` is only for a list that picks one row at a time.
 
-```tsrx
+```tsui
 <gridlist.root multiple value={['moodboard', 'invoice']} onChange={keep}>
 ```
 
@@ -45,7 +45,7 @@ The arrow keys follow where rows sit on screen, not the order you wrote them. So
 wrapping layout move the way they look: Down goes to the card below. Add `wrap` and a walk off the
 last row comes back to the first.
 
-```tsrx
+```tsui
 <gridlist.root wrap style="display: flex; flex-wrap: wrap; gap: 0.5em">
 ```
 
@@ -54,7 +54,7 @@ last row comes back to the first.
 Enter on a row moves focus to the first `gridlist.itemtrigger` in it. Inside the row, Left and
 Right move between that row's triggers. Other keys belong to the focused button.
 
-```tsrx
+```tsui
 <gridlist.itemcontent>
 	<gridlist.itemlabel>moodboard.png</gridlist.itemlabel>
 	<gridlist.itemtrigger>Rename</gridlist.itemtrigger>

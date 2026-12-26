@@ -1,6 +1,6 @@
 name: Native proofs
 
-# The native ladder on devices: each rung's App.tsrx built by the real compiler, installed in the iOS and Android proof
+# The native ladder on devices: each rung's App.tsui built by the real compiler, installed in the iOS and Android proof
 # shells, and its one Maestro flow run on an iOS simulator (macOS runner) and an Android emulator (Linux runner with KVM;
 # GitHub's Apple silicon runners cannot run the Android emulator). Each platform job writes a report; the verdict job
 # fails unless both reports exist and every rung passed on both. Runs on pull requests into main that change the phone
@@ -145,6 +145,11 @@ jobs:
                   java-version: 21
             - name: Install dependencies
               run: pnpm install --frozen-lockfile
+            # The host's Maven libraries, fetched from Maven Central and Google only when the lock changes (Central answered 429 in run 46831974869).
+            - uses: actions/cache@v4
+              with:
+                  path: ~/.cache/markless-proof/maven
+                  key: android-maven-${{ hashFiles('packages/mobile/src/adapters/android/libraries.lock.json') }}
             - name: Read the Dragon commit packages/mobile/dragon.json pins
               id: dragon
               run: echo "commit=$(jq -r .commit packages/mobile/dragon.json)" >> "$GITHUB_OUTPUT"

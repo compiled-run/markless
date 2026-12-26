@@ -1,0 +1,27 @@
+{
+	"event": "concepts-async-corridor-door",
+	"range": [300, 700],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Through the door: a real wooden door's latch and swing, then the same door shutting 220 ms later, about 600 ms; plays the instant the knight walks into a door, going in or coming out",
+			"vary": { "pitch": 0.8, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/607911.mp3@20+280"],
+					"filters": [{ "type": "highpass", "freq": 90 }],
+					"env": { "attack": 0.3, "hold": 120, "decay": 150 },
+					"gain": -4
+				},
+				{
+					"files": ["freesound/607911.mp3@1540+420"],
+					"at": 220,
+					"filters": [{ "type": "highpass", "freq": 70 }],
+					"env": { "attack": 0.3, "hold": 80, "decay": 330 },
+					"gain": 0
+				}
+			],
+			"bus": { "tail": -46, "fade": 20 }
+		}
+	]
+}

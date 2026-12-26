@@ -1,0 +1,15 @@
+appId: ${APP_ID}
+name: j66-namespace-members
+---
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - clearState
+- launchApp
+- assertVisible: Namespace
+- assertVisible: "Shown: none"
+- tapOn: Cheer
+- assertNotVisible: "Shown: none"
+- assertVisible: "Shown: GO! GO!"
+- assertNotVisible: "Shown: none"

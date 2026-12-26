@@ -173,7 +173,17 @@
 				"id": "handler:h1/edit",
 				"ops": []
 			}
-		]
+		],
+		"readers": {
+			"cells": {
+				"state:shown": {
+					"nodes": [
+						"h3:text0"
+					]
+				}
+			},
+			"always": {}
+		}
 	},
 	"initial": [
 		[

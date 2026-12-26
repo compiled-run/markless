@@ -1,4 +1,4 @@
-import { analyze } from '@tsrx/yuku';
+import { analyzeModule, type AnalyzedModule } from './js-ast.ts';
 
 /**
  * Whether module code calls `name` at a site where it resolves to an import binding or to no
@@ -6,9 +6,9 @@ import { analyze } from '@tsrx/yuku';
  * does not parse cleanly.
  */
 export function callsImportedOrFreeName(code: string, name: string): boolean | undefined {
-	let module: ReturnType<typeof analyze>;
+	let module: AnalyzedModule;
 	try {
-		module = analyze(code, { path: 'module.js', sourceType: 'module', preserveParens: true });
+		module = analyzeModule(code, { path: 'module.js', sourceType: 'module', preserveParens: true });
 	} catch {
 		return undefined;
 	}
@@ -44,9 +44,9 @@ export function importedOrFreeNameCalls(
 	code: string,
 	name: string,
 ): readonly ImportedOrFreeNameCall[] | undefined {
-	let module: ReturnType<typeof analyze>;
+	let module: AnalyzedModule;
 	try {
-		module = analyze(code, { path: 'module.js', sourceType: 'module', preserveParens: true });
+		module = analyzeModule(code, { path: 'module.js', sourceType: 'module', preserveParens: true });
 	} catch {
 		return undefined;
 	}

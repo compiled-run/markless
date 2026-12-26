@@ -346,7 +346,40 @@
 				"device": "recorder",
 				"owner": "component-edge:0/h0"
 			}
-		]
+		],
+		"readers": {
+			"cells": {
+				"state:open": {
+					"nodes": [
+						"h9:text0",
+						"branch-site:1"
+					]
+				},
+				"device:recorder.access": {
+					"nodes": [
+						"component-edge:0/h1:text0"
+					]
+				},
+				"object:component-edge:0/rec:active": {
+					"nodes": [
+						"component-edge:0/h2:text0"
+					]
+				},
+				"object:component-edge:0/rec:seconds": {
+					"nodes": [
+						"component-edge:0/h3:text0",
+						"component-edge:0/h4:text0"
+					]
+				},
+				"object:component-edge:0/rec:clip": {
+					"nodes": [
+						"component-edge:0/branch-site:0",
+						"component-edge:0/h5"
+					]
+				}
+			},
+			"always": {}
+		}
 	},
 	"initial": [
 		[

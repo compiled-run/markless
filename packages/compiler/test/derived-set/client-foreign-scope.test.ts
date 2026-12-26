@@ -43,8 +43,8 @@ type Compiled = Awaited<ReturnType<typeof compileTsrxModulesWithInterfaces>>[num
 async function compilePage(page: string) {
 	const results = await compileTsrxModulesWithInterfaces([
 		{ filename: 'src/family/helpers.ts', source: HELPERS, importSource: './helpers.ts' },
-		{ filename: 'src/family/box.tsrx', source: FAMILY, importSource: '../family/box.tsrx' },
-		{ filename: 'src/pages/page.tsrx', source: page },
+		{ filename: 'src/family/box.tsui', source: FAMILY, importSource: '../family/box.tsui' },
+		{ filename: 'src/pages/page.tsui', source: page },
 	]);
 	return { family: results[1]!, page: results.at(-1)! };
 }
@@ -72,7 +72,7 @@ function deriveModule(compiled: Compiled, authored: string): string {
 
 function pageReading(expression: string, extra = '') {
 	return `
-import { box } from '../family/box.tsrx';
+import { box } from '../family/box.tsui';
 ${extra}
 export default function Page() @{
 	const b = box();
@@ -85,7 +85,7 @@ test('a relative specifier is rebased onto the reading file, which is what the s
 	const compiled = await compilePage(pageReading('b.loud'));
 
 	expect(errors(compiled.page)).toEqual([]);
-	// './helpers.ts' next to src/family/box.tsrx is '../family/helpers.ts' from src/pages/.
+	// './helpers.ts' next to src/family/box.tsui is '../family/helpers.ts' from src/pages/.
 	expect(deriveModule(compiled.page, '() => shout(s.label)')).toContain(
 		'import { shout } from "../family/helpers.ts";',
 	);

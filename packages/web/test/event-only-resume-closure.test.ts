@@ -52,7 +52,7 @@ const resumeOnDemandEntries = [
 // child, which is a runtime composition, so the payload has to carry the route.
 // Repayment owed and NOT paid here: 12,015 of the closure's 29,943 chars are
 // protocol.ts, and the only runtime value web pulls from it is
-// PROTOCOL_EVENT_ACTION_KIND. Moving that one constant into protocol-constants.ts
+// PROTOCOL_EVENT_ACTION_KIND. Moving that one constant into protocol/constants.ts
 // (already in the closure) drops protocol.ts from the closure entirely and buys
 // back ~12,000 chars. That trim is serializer-side, outside this unit's contract.
 // The -30 trim taken here is web-side: payload.ts named the same seven symbols
@@ -61,9 +61,9 @@ const resumeOnDemandEntries = [
 // REPAYMENT 2026-08-22 (U106), 29,943 -> 20,996: the debt the T075g interim
 // directly above owed is paid. PROTOCOL_EVENT_ACTION_KIND was the only runtime
 // value this closure pulled out of the serializer's protocol.ts; its definition
-// now lives in protocol-constants.ts, which the closure already reached.
+// now lives in protocol/constants.ts, which the closure already reached.
 // protocol.ts re-exports it, so every other consumer's path is unchanged, and
-// protocol-client.ts's remaining protocol.ts bindings are types, which this
+// protocol/client.ts's remaining protocol.ts bindings are types, which this
 // walk erases. Cause of the drop: protocol.ts (11,959 chars) left the closure
 // via that constant move, and async-boundary-arm.ts (271) left with it, taking
 // the payload closure from 29,943 to 18,071. The new anchor is not payload.ts
@@ -162,7 +162,17 @@ const resumeOnDemandEntries = [
 // 2026-11-21: a list nested in a row the runtime just built adopts no rows from that row (#977, an added outer row showed
 // none of its inner rows): 37,983 -> 38,105 raw, a `built` flag passed from the row mint to the nested list in
 // resume-keyed-repeats.ts and fns/nested-repeats.ts.
-const sourceByteLimit = 38105;
+// 2026-12-09: attach on a keyed row on the resume renderer (#1499): 38,105 -> 39,366 raw source, all of it hooks behind
+// __MARKLESS_ROW_BEHAVIORS__ in resume-keyed-repeats.ts, which a build with no attach in a @for row compiles out, so such a
+// build ships the same bytes as before (fixture-builds and perf-guards measure the shipped side).
+// 2026-12-15: a page the router swaps in keeps the row parts (a row's @if, a live @empty arm, leaving rows) that an earlier
+// page registered, where the first page's loader used to win: 39,366 -> 39,553 raw, mostly the leaving part's type and its
+// own call beside dropRow in resume-keyed-repeats.ts; the shipped module grew 53 B rendered (fixture-builds).
+// 2026-12-21: a list whose rows the browser cannot build skips an item it has no row for and still removes and reorders
+// the rest, where it used to stop updating: 39,553 -> 40,005 raw source, one branch behind __MARKLESS_UNBUILT_ROWS__ in
+// resume-keyed-repeats.ts. A build with no such list compiles it out and ships the same bytes (joined-repeat-keys-build
+// compares the two outputs; the three bundle-size apps are unchanged file by file).
+const sourceByteLimit = 40005;
 
 const forbiddenClosureFiles = [
 	'packages/web/src/resume.ts',
@@ -178,8 +188,8 @@ const forbiddenClosureFiles = [
 const forbiddenResumeSerializerFiles = [
 	'packages/serializer/src/index.ts',
 	'packages/serializer/src/payload-scripts.ts',
-	'packages/serializer/src/protocol-state.ts',
-	'packages/serializer/src/value.ts',
+	'packages/serializer/src/protocol/state.ts',
+	'packages/serializer/src/value/value.ts',
 ] as const;
 
 test('event-only resume keeps its static source import closure lean', () => {
@@ -196,8 +206,8 @@ test('payload resume keeps its static source import closure lean', () => {
 	const closure = collectStaticImportClosure(payloadEntry);
 	const relativeClosure = closure.files.map((file) => toRepoPath(file)).sort();
 
-	expect(relativeClosure).not.toContain('packages/serializer/src/protocol-validation.ts');
-	expect(relativeClosure).not.toContain('packages/serializer/src/value.ts');
+	expect(relativeClosure).not.toContain('packages/serializer/src/protocol/validation.ts');
+	expect(relativeClosure).not.toContain('packages/serializer/src/value/value.ts');
 	expect(closure.sourceBytes).toBeLessThanOrEqual(sourceByteLimit);
 });
 

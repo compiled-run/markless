@@ -1,0 +1,33 @@
+{
+	"event": "links-early-r6-6-chicken",
+	"range": [
+		500,
+		700
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "The rubber chicken whacking the ball: a real rubber chicken squawk (mixmasterdylan), squeezed by the blow",
+			"vary": {
+				"pitch": 0.3,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/521706.mp3@0+680"
+					],
+					"env": {
+						"attack": 4,
+						"hold": 500,
+						"decay": 160
+					}
+				}
+			],
+			"bus": {
+				"tail": -45,
+				"fade": 80
+			}
+		}
+	]
+}

@@ -1,0 +1,19 @@
+{
+	"name": "@markless/fixture-test-one-config-app",
+	"version": "0.0.0",
+	"private": true,
+	"type": "module",
+	"scripts": {
+		"dev": "vp dev",
+		"build": "vp build",
+		"test": "vp test"
+	},
+	"dependencies": {
+		"@markless/core": "workspace:*",
+		"@markless/router": "workspace:*"
+	},
+	"devDependencies": {
+		"vite": "8.3.4",
+		"vite-plus": "1.3.0"
+	}
+}

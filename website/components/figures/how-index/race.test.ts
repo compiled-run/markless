@@ -2,10 +2,11 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { clock, EXEC_KB, executedSoFar, fill, FIRST_CLICK_S, ready, SPEED } from './race-model.ts';
 import { drawing } from './race.ts';
+import { compactArt } from '../ink/compact-path.ts';
 
 const sceneArt = drawing();
 const page = readFileSync(new URL('../../../pages/how-it-works/index.mdx', import.meta.url), 'utf8');
-const piece = readFileSync(new URL('./race-anatomy.tsrx', import.meta.url), 'utf8');
+const piece = readFileSync(new URL('./race-anatomy.tsui', import.meta.url), 'utf8');
 const readme = readFileSync(new URL('../../../../README.md', import.meta.url), 'utf8');
 
 describe('the shadcn/ui race', () => {
@@ -27,7 +28,7 @@ describe('the shadcn/ui race', () => {
 	it('links both live previews as work in progress, cites the source, and draws the same scene every time', () => {
 		expect(piece).toContain('work-in-progress previews, not official shadcn/ui sites');
 		expect(piece).toContain('href={SOURCE}');
-		expect(page).toContain("from '../../components/figures/how-index/race-anatomy.tsrx';");
+		expect(page).toContain("from '../../components/figures/how-index/race-anatomy.tsui';");
 		expect(JSON.stringify(drawing())).toBe(JSON.stringify(sceneArt));
 	});
 });
@@ -37,7 +38,7 @@ describe('frozen art', () => {
 		await expect(`// Written by race.test.ts from race.ts. Run the figure test with -u to refresh.
 import type { drawing } from './race.ts';
 
-export const art: ReturnType<typeof drawing> = ${JSON.stringify(sceneArt, null, '\t')};
+export const art: ReturnType<typeof drawing> = ${JSON.stringify(compactArt(sceneArt), null, '\t')};
 `).toMatchFileSnapshot('./race.art.ts');
 	});
 });

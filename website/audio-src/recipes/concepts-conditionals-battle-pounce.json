@@ -1,0 +1,45 @@
+{
+	"event": "concepts-conditionals-battle-pounce",
+	"range": [
+		100,
+		500
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Pounce: a real fast swipe, about 250 ms, as the claw marks sweep across in 0.6 s",
+			"vary": {
+				"pitch": 1,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/412595.mp3@0+260"
+					],
+					"env": {
+						"points": [
+							[
+								0,
+								1
+							],
+							[
+								180,
+								0.6
+							],
+							[
+								260,
+								0
+							]
+						]
+					},
+					"gain": 0
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 30
+			}
+		}
+	]
+}

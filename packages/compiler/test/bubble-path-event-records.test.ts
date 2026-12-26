@@ -73,7 +73,7 @@ async function viewFor(filename: string, source: string) {
 }
 
 test('an ancestor and a descendant handler for one event become two distinct records', async () => {
-	const view = await viewFor('src/BubblePath.tsrx', bubblePathSource);
+	const view = await viewFor('src/BubblePath.tsui', bubblePathSource);
 	const keydowns = view.events.filter((event) => event.eventName === 'keydown');
 
 	// Two records, on two different host nodes, each with its own symbol.
@@ -83,7 +83,7 @@ test('an ancestor and a descendant handler for one event become two distinct rec
 });
 
 test('two handlers on one element become one record per event name', async () => {
-	const view = await viewFor('src/TwoHandlers.tsrx', twoHandlersOneElementSource);
+	const view = await viewFor('src/TwoHandlers.tsui', twoHandlersOneElementSource);
 	const named = view.events.filter(
 		(event) => event.eventName === 'click' || event.eventName === 'keydown',
 	);

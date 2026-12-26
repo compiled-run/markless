@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from 'vitest';
 import { userEvent } from 'vite-plus/test/browser';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import ElementLocalsPage from './element-locals-page.tsrx';
+import ElementLocalsPage from './element-locals-page.tsui';
 
 afterEach(cleanup);
 

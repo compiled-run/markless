@@ -1,10 +1,8 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import { Scopes } from './scopes.tsrx';
+import { Scopes } from './scopes.tsui';
 
-// Spec: core TSRX specification section 4.5 "Style Elements and Style Identifiers",
-// https://tsrx.dev/specification (4.5.2 and 4.5.5), and the "Scoped styles" guide at
-// https://tsrx.dev/features. `test.fails` marks a sentence Markless does not meet yet.
+// Spec: "Scoped styles" in docs/specs/framework/01-tsui-host-contract.md. `test.fails` marks a sentence Markless does not meet yet.
 afterEach(() => cleanup());
 
 type Mount = () => Promise<{ readonly container: ParentNode }>;

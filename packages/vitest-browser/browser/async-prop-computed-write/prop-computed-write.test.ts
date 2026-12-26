@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import HandlerPage from './handler-page.tsrx';
-import OwnListPage from './own-list-page.tsrx';
-import Page from './page.tsrx';
+import HandlerPage from './handler-page.tsui';
+import OwnListPage from './own-list-page.tsui';
+import Page from './page.tsui';
 
 // A child given an async value as a prop reads all of it: a sync computed over it re-derives after
 // the child writes its own state, and a handler reads it whole. A control: a child's @for over its

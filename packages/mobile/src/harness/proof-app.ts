@@ -21,6 +21,8 @@ export const PROOF_IMAGES_PATH = 'markless/images.json';
 /** Where the packaged images' files are, each named by its SHA-256 and format. */
 export const PROOF_IMAGES_FOLDER = 'markless-images';
 export const PROOF_FONTS_FOLDER = 'markless-fonts';
+/** Present only in a build whose flow reads the shell's test labels (device calls, camera, microphone, engine starts). */
+export const PROOF_TEST_LABELS_PATH = 'markless/test-labels';
 
 export const ANDROID_SHELL_ACTIVITY = 'dev.markless.proof.ShellActivity';
 

@@ -242,7 +242,7 @@ August 2025. The runtime side is `packages/web/src/resume-events.ts` and
 
 The previous note's defect — a `@for` row built after the first render getting its
 own detached copy of the widget — is **gone on this tip** and its entry has been
-deleted. Re-measured: `scenarios/controlled.tsrx` now reports the `onChange` call,
+deleted. Re-measured: `scenarios/controlled.tsui` now reports the `onChange` call,
 carries the new month's date, writes `ui-selected` without `ui-outside`, and moves
 the tab stop onto the pressed day; `CSR: PageDown crosses the month and takes the
 focus with it` is green; and the `TypeError: Cannot read properties of undefined

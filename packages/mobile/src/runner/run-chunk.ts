@@ -4,17 +4,20 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
-import { buildAndroidShell, emulatorAnswers, installProofApk } from '../harness/android.ts';
+import { buildAndroidShell, compilesAhead, emulatorAnswers, installProofApk } from '../harness/android.ts';
 import { iosHostTests, androidHostTests, describeHostTests } from '../harness/host-tests.ts';
 import { exec } from '../harness/exec.ts';
 import { buildIosShell, installProofApp } from '../harness/ios.ts';
-import { simctl, SimulatorStuck } from '../harness/simctl.ts';
+import { showOnScreenKeyboard, simctl, SimulatorStuck } from '../harness/simctl.ts';
 import { runFlow } from '../harness/maestro.ts';
+import { backMenuLine } from '../harness/report.ts';
 import type { ProofPlatform } from '../harness/proof-app.ts';
+import { hostCountsReader, speedVerdict } from '../harness/speed-budget.ts';
 import { androidTools, type AndroidTools, cacheRoot } from '../harness/tools.ts';
 import { SERVER_PORTS } from '../../proofs/ladder.ts';
 import { dragonDir } from '../style-export.ts';
 import { type BundledRung, readAssets } from './bundle.ts';
+import { recordOwnChunkGroup } from './chunk-temp.ts';
 import {
 	bundleMobile,
 	bundleRung,
@@ -31,6 +34,7 @@ import {
 const [job, chunkName, device, reinstall] = process.argv.slice(2);
 if (!job || !chunkName || !device)
 	throw new Error('usage: run-chunk.ts <job dir> <chunk> <device> [reinstall-driver]');
+recordOwnChunkGroup();
 const spec = readJson<JobSpec>(join(job, 'job.json'))!;
 // The shells take Dragon's engine from the checkout the job's styles were compiled with, as long as it has not moved since.
 if (spec.dragon) {
@@ -88,6 +92,7 @@ try {
 			console.log(describeHostTests(outcome));
 			if (!outcome.passed) hostFailure = describeHostTests(outcome);
 		}
+		await showOnScreenKeyboard(device);
 		const simulator = { udid: device, name: device, bootedHere: false };
 		install = (rung, dir) =>
 			installProofApp(
@@ -117,6 +122,7 @@ try {
 				readAssets(join(dir, 'assets', 'android')),
 				rung.manifest,
 				join(work, rung.name, 'android-app'),
+				compilesAhead(rung.name),
 			);
 	}
 	console.log(`shell and host tests ready in ${seconds(started).toFixed(1)} s`);
@@ -190,17 +196,28 @@ try {
 					workDir: join(work, name, `${platform}-flow`),
 					screenshotDir: screenshotsDir(job, name, platform),
 					reinstallDriver,
+					...(rung.flow.counts && {
+						readCounts: await hostCountsReader({ platform, device, ...(tools && { adb: tools.adb }) }),
+					}),
 				});
 				reinstallDriver = false;
+				const speed =
+					flow.counts && !flow.failure
+						? speedVerdict({ steps: rung.flow.steps, reads: flow.counts, platform, ...(rung.speedBudget && { budget: rung.speedBudget }) })
+						: undefined;
+				for (const line of speed?.under ?? []) console.log(`  under its speed budget: ${line}`);
 				results.push({
 					name,
-					failure: flow.failure,
+					failure: flow.failure ?? speed?.failure ?? null,
 					installSeconds,
 					flowSeconds: flow.seconds,
+					...(speed && { steps: speed.steps }),
+					...(flow.backMenu && { backMenu: flow.backMenu }),
 				});
 			}
 		}
 		const last = results.at(-1)!;
+		if (last.backMenu) console.log(`  ${backMenuLine(last.backMenu)}`);
 		console.log(
 			`${last.failure ? 'FAIL' : 'PASS'} ${name} ${platform} (install ${last.installSeconds.toFixed(1)} s, flow ${last.flowSeconds.toFixed(1)} s)${last.failure ? `\n  ${last.failure.action}: ${last.failure.message.split('\n').join('\n  ')}` : ''}`,
 		);

@@ -1,7 +1,7 @@
 import { cleanup, render, renderSSR } from '@markless/vitest-browser';
 import { afterEach, expect, test } from 'vitest';
-import TallyPage from './tally-page.tsrx';
-import TwoRootsPage from './two-roots-page.tsrx';
+import TallyPage from './tally-page.tsui';
+import TwoRootsPage from './two-roots-page.tsui';
 
 // A shared() method that reads a computed declared beside it in the same factory.
 // On a served page that read used to answer the factory's initial value rather

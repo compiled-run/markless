@@ -13,8 +13,9 @@ final class SystemSheet: NSObject, UISheetPresentationControllerDelegate {
 
 	let content = UIView()
 	private(set) var state = State.closed
-	/// Styled content: the content area and the document's size at a resting height; nil stacks the content.
-	var area: ((Double) -> (viewport: CGSize, content: CGSize)?)?
+	/// Styled content: the content area, the document's size and how far its content reaches down, in points, at a
+	/// resting height; nil stacks the content.
+	var area: ((Double) -> (viewport: CGSize, content: CGSize, extent: Double)?)?
 	/// The sheet came to rest at another of its heights.
 	var onRest: ((Double) -> Void)?
 	private(set) var restingAt: Double
@@ -44,6 +45,13 @@ final class SystemSheet: NSObject, UISheetPresentationControllerDelegate {
 	func hostAppeared(_ host: UIViewController) {
 		guard case .waitingForWindow = state else { return }
 		present(from: host)
+	}
+
+	/// Another page went over its page: put away until its page appears again, as it is still open.
+	func pageCovered() {
+		guard case let .shown(controller) = state else { return }
+		state = .waitingForWindow
+		controller.dismiss(animated: true)
 	}
 
 	/// Dismisses it if shown; a sheet the platform already closed stays closed.
@@ -84,6 +92,14 @@ final class SystemSheet: NSObject, UISheetPresentationControllerDelegate {
 	}
 
 	private func detent(_ fraction: Double) -> UISheetPresentationController.Detent {
+		// Styled content rests no taller than Dragon laid it out, as Chrome draws a drawer as tall as its content.
+		if snapPoints.count == 1, area?(fraction) != nil {
+			return .custom(identifier: .init("markless.\(fraction)")) { [weak self] context in
+				let height = context.maximumDetentValue * fraction
+				guard let extent = self?.area?(fraction)?.extent else { return height }
+				return min(height, extent)
+			}
+		}
 		switch fraction {
 		case 1: return .large()
 		case 0.5: return .medium()
@@ -139,8 +155,8 @@ private final class SheetController: UIViewController {
 			scroll.topAnchor.constraint(equalTo: screen.topAnchor),
 			scroll.leadingAnchor.constraint(equalTo: screen.leadingAnchor),
 			scroll.trailingAnchor.constraint(equalTo: screen.trailingAnchor),
-			scroll.bottomAnchor.constraint(equalTo: screen.keyboardLayoutGuide.topAnchor),
 		])
+		KeyboardGuide.pin(scroll, in: screen, overSafeArea: false)
 		if area() != nil {
 			// Styled content is the web document Dragon laid out, whose canvas is white in either colour scheme.
 			screen.backgroundColor = .white

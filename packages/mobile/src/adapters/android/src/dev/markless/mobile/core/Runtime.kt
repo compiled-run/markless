@@ -141,11 +141,51 @@ sealed interface JournalEntry {
 		override val node get() = ""
 		override fun toJson() = "{\"op\":\"abort\",\"id\":$id}"
 	}
+
+	/** The script made a WebSocket: connect to [url] offering [protocols], and report what happens with `socket(events)`. */
+	data class Socket(val id: Int, val url: String, val protocols: List<String>) : JournalEntry {
+		override val node get() = ""
+		override fun toJson() = "{\"op\":\"socket\",\"id\":$id,\"url\":${jsonString(url)},\"protocols\":${protocols.joinToString(",", "[", "]") { jsonString(it) }}}"
+	}
+
+	/** The script sent [data] on open socket [id]: send it as one text frame, after every earlier one. */
+	data class SocketSend(val id: Int, val data: String) : JournalEntry {
+		override val node get() = ""
+		override fun toJson() = "{\"op\":\"socketSend\",\"id\":$id,\"data\":${jsonString(data)}}"
+	}
+
+	/** Socket [id] closes (`close()`, or 1001 when its page went away for good): start the closing handshake or stop connecting. */
+	data class SocketClose(val id: Int, val code: Int?, val reason: String?) : JournalEntry {
+		override val node get() = ""
+		override fun toJson() = "{\"op\":\"socketClose\",\"id\":$id${code?.let { ",\"code\":$it" } ?: ""}${reason?.let { ",\"reason\":${jsonString(it)}" } ?: ""}}"
+	}
+}
+
+/** What a host reports of a socket, in the order it happened (`NativeSocketEvent` in the serializer). */
+sealed interface SocketEvent {
+	val id: Int
+	fun toJson(): String
+
+	data class Open(override val id: Int, val protocol: String, val extensions: String) : SocketEvent {
+		override fun toJson() = "{\"id\":$id,\"type\":\"open\",\"protocol\":${jsonString(protocol)},\"extensions\":${jsonString(extensions)}}"
+	}
+
+	data class Message(override val id: Int, val data: String) : SocketEvent {
+		override fun toJson() = "{\"id\":$id,\"type\":\"message\",\"data\":${jsonString(data)}}"
+	}
+
+	data class Error(override val id: Int) : SocketEvent {
+		override fun toJson() = "{\"id\":$id,\"type\":\"error\"}"
+	}
+
+	data class Close(override val id: Int, val code: Int, val reason: String, val wasClean: Boolean) : SocketEvent {
+		override fun toJson() = "{\"id\":$id,\"type\":\"close\",\"code\":$code,\"reason\":${jsonString(reason)},\"wasClean\":$wasClean}"
+	}
 }
 
 /** A request as the script made it: an absolute [url], and a text [body] or none. */
-data class FetchRequest(val url: String, val method: String, val headers: List<Pair<String, String>>, val body: FetchBody?) {
-	fun toJson() = "{\"url\":${jsonString(url)},\"method\":${jsonString(method)},\"headers\":${headers.joinToString(",", "[", "]") { "[${jsonString(it.first)},${jsonString(it.second)}]" }},\"body\":${body?.toJson() ?: "null"}}"
+data class FetchRequest(val url: String, val method: String, val headers: List<Pair<String, String>>, val body: FetchBody?, val cookies: Boolean) {
+	fun toJson() = "{\"url\":${jsonString(url)},\"method\":${jsonString(method)},\"headers\":${headers.joinToString(",", "[", "]") { "[${jsonString(it.first)},${jsonString(it.second)}]" }},\"body\":${body?.toJson() ?: "null"},\"cookies\":$cookies}"
 }
 
 /** A request's body: text, or a FormData's entries, which the host sends as multipart/form-data with a boundary of its own. */
@@ -190,6 +230,9 @@ data class ElementBox(val x: Double, val y: Double, val width: Double, val heigh
 
 /** `JSON.stringify` of a value: non-finite numbers are `null`. */
 /** What a touch adds to a script pointer handler's event, in the order the reference writes them. */
+/** The shared script parts each engine holds, by id. */
+private val sharedLoaded = java.util.WeakHashMap<ScriptEngine, MutableSet<String>>()
+
 private val TOUCH_FIELDS = listOf("button", "buttons", "clientX", "clientY", "pointerId", "pointerType", "isPrimary", "timeStamp", "shiftKey", "ctrlKey", "altKey", "metaKey", "isTrusted", "detail", "key")
 
 fun jsonValue(v: JsValue): String = when (v) {
@@ -311,12 +354,31 @@ class Runtime(
 ) {
 	private val opened = now()
 	private val computed = HashMap<String, JsValue>()
-	private var computedCells: String? = null
+	/** [version] when [computed] was last cleared. */
+	private var computedAt = -1
+	/** Moves on each cell write, so a script computed is run again only once a cell may have changed. */
+	private var version = 0
 	/** Cells still `undefined` on the web: a script reads them so until one is written. */
 	private val unset = HashSet<String>().apply { for (c in payload.cells) if (c.unset && c.storageKey?.let(store::get) == null && !(c.app && c.id in session.values)) add(c.id) }
-	private val values = LinkedHashMap<String, JsValue>().apply { for (c in payload.cells) put(c.id, if (c.clock) JsValue.Num(opened) else (if (c.app) session.values[c.id] else null) ?: c.storageKey?.let(store::get) ?: c.initial) }
+	/** The cells written since the outputs were last read: only their readers can have moved. */
+	private val touched = HashSet<String>()
+	private val values = object : LinkedHashMap<String, JsValue>() {
+		override fun put(key: String, value: JsValue): JsValue? {
+			touched.add(key)
+			version++
+			return super.put(key, value)
+		}
+
+		override fun remove(key: String): JsValue? {
+			touched.add(key)
+			version++
+			return super.remove(key)
+		}
+	}.apply { for (c in payload.cells) put(c.id, if (c.clock) JsValue.Num(opened) else (if (c.app) session.values[c.id] else null) ?: c.storageKey?.let(store::get) ?: c.initial) }
 	/** `idle` and `visible` handlers that ran, by `<event>\u0000<instance>`; an instance that leaves the screen is forgotten. */
 	private val fired = HashSet<String>()
+	/** Each instance whose `attach` ran, with the scope its cleanup runs in once the instance leaves. */
+	private val attached = LinkedHashMap<String, Scope>()
 	private val storageKeys = payload.cells.mapNotNull { c -> c.storageKey?.let { c.id to it } }.toMap()
 	private val handlers = payload.handlers.associateBy { it.id }
 
@@ -512,19 +574,18 @@ class Runtime(
 			}
 			is Expr.Call -> Js.call(e.name, e.arguments.map(::eval), now)
 			is Expr.Script -> {
-				val cells = entryCells()
 				// As on the web, a computed is not run again while nothing it reads has changed.
-				if (cells != computedCells) {
+				if (computedAt != version) {
 					computed.clear()
-					computedCells = cells
+					computedAt = version
 				}
-				val entry = "{\"kind\":\"compute\",\"fn\":${jsonString(e.fn)},\"frame\":${frameOf(e.bindings, scope)},\"elements\":${elementFacts(e.bindings, scope)}$cells}"
-				computed[entry] ?: run {
+				val call = "{\"kind\":\"compute\",\"fn\":${jsonString(e.fn)},\"frame\":${frameOf(e.bindings, scope)},\"elements\":${elementFacts(e.bindings, scope)}"
+				computed[call] ?: run {
 					val started = System.nanoTime()
-					val result = Json.parse(scriptCall("enter", entry)).obj("compute")
+					val result = Json.parse(scriptCall("enter", "$call${entryCells()}}")).obj("compute")
 					val value = nonFiniteJoin(result.field("json", "compute"), result["nonFinite"])
 					onScriptEntry?.invoke(System.nanoTime() - started)
-					computed[entry] = value
+					computed[call] = value
 					value
 				}
 			}
@@ -566,6 +627,12 @@ class Runtime(
 		val host = scriptHost ?: throw MarklessRuntimeError("a script op with no script engine to run it")
 		val started = host.start()
 		engineStarts++
+		val held = synchronized(sharedLoaded) { sharedLoaded.getOrPut(started) { HashSet() } }
+		for (part in script.shared) {
+			if (part.id in held) continue
+			started.evaluate(part.source)
+			held.add(part.id)
+		}
 		// A shared engine may hold this script already, from another screen of the same page.
 		started.evaluate(script.source)
 		engine = started
@@ -779,8 +846,23 @@ class Runtime(
 					q.field("method", "request").str("request.method"),
 					q.field("headers", "request").arr("request.headers").map { h -> h.arr("request.headers[]").let { it[0].str("a header name") to it[1].str("a header value") } },
 					FetchBody.decode(q.field("body", "request")),
+					q.field("cookies", "request").bool("request.cookies"),
 				)
 				JournalEntry.Fetch(id(o.field("id", "leave().requests[]")), request)
+			} +
+			(result["sockets"]?.arr("leave().sockets") ?: emptyList()).map { op ->
+				val o = op.obj("leave().sockets[]")
+				o.only(setOf("op", "id", "url", "protocols", "data", "code", "reason"), "leave().sockets[]")
+				val socket = id(o.field("id", "leave().sockets[]"))
+				when (val name = o.field("op", "leave().sockets[]").str("leave().sockets[].op")) {
+					"socket" -> {
+						socketsMade = true
+						JournalEntry.Socket(socket, o.field("url", "leave().sockets[]").str("leave().sockets[].url"), o.field("protocols", "leave().sockets[]").arr("leave().sockets[].protocols").map { it.str("a subprotocol") })
+					}
+					"socketSend" -> JournalEntry.SocketSend(socket, o.field("data", "leave().sockets[]").str("leave().sockets[].data"))
+					"socketClose" -> JournalEntry.SocketClose(socket, o["code"]?.let(::id), o["reason"]?.str("leave().sockets[].reason"))
+					else -> throw MarklessRuntimeError("leave().sockets[] has op $name, not socket, socketSend or socketClose")
+				}
 			} +
 			(result["calls"]?.arr("leave().calls") ?: emptyList()).map { c ->
 				val o = c.obj("leave().calls[]")
@@ -888,6 +970,8 @@ class Runtime(
 	private val asyncCells = payload.cells.filter { it.async != null }
 	/** What the async values' runs depend on as last told to the engine; null before the first. */
 	private var asyncSent: String? = null
+	/** Whether the script made a socket, which this screen's leaving closes. */
+	private var socketsMade = false
 	/** Async values a `reset` asked to run again, by slot: sent with the next `tasks` entry. */
 	private val retry = LinkedHashSet<String>()
 
@@ -929,8 +1013,12 @@ class Runtime(
 
 	/** The screen is gone: its async values' runs are aborted; the journal holds the requests to cancel. */
 	fun leave(): List<JournalEntry> =
-		if (asyncSent == null) emptyList()
-		else enter("\"kind\":\"tasks\",\"tasks\":[],\"leave\":true").filter { it is JournalEntry.Abort }
+		if (asyncSent == null && !socketsMade) emptyList()
+		else enter("\"kind\":\"tasks\",\"tasks\":[],\"leave\":true").filter { it is JournalEntry.Abort || it is JournalEntry.SocketClose }
+
+	/** What the host's sockets reported since the last call, in order; the script sees each as its own event. */
+	fun socket(events: List<SocketEvent>): List<JournalEntry> =
+		change(null, null) { enter("\"kind\":\"socket\",\"events\":${events.joinToString(",", "[", "]") { it.toJson() }}") }
 
 	/** The host's answer to a `fetch` entry: `{ status, statusText, headers, body }`, or `{ error }` for a network failure. */
 	fun response(id: Int, response: JsValue): List<JournalEntry> =
@@ -1405,7 +1493,8 @@ class Runtime(
 				cancel?.let { run(it.ops, Scope.EMPTY) } ?: emptyList()
 			}
 		}
-		if (event == EventName.Idle || event == EventName.Visible) {
+		if (event == EventName.Detach) throw MarklessRuntimeError("detach is run by the runtime, not dispatched")
+		if (event == EventName.Idle || event == EventName.Visible || event == EventName.Attach) {
 			val key = "${event.wire}\u0000$host"
 			if (key in fired || host !in due(event)) return emptyList()
 			fired.add(key)
@@ -1415,6 +1504,7 @@ class Runtime(
 		val handlerId = handlerFor(template, event) ?: throw MarklessRuntimeError("no ${event.wire} handler on \"$host\"")
 		val scope = (instances(node(template)).firstOrNull { it.id == host } ?: throw MarklessRuntimeError("\"$host\" is not shown")).scope
 		val handler = handlers[handlerId] ?: throw MarklessRuntimeError("unknown handler \"$handlerId\"")
+		if (event == EventName.Attach) attached[host] = scope
 		// A press focuses the control it presses, as the browser does.
 		if (event == EventName.Activate) focused = host
 		// A number field keeps what was typed, and its handlers read its value, which is empty while that is no number.
@@ -1871,9 +1961,11 @@ class Runtime(
 
 	/** The calls a host starts at mount, one per task cell. */
 	/** Each style slot's current value, in payload order; a slot that is not a finite number (or not whole when integer) is an error, as no layout of it was proven. */
-	fun slots(): List<Pair<String, Double>> {
-		val cases = styleCases().toMap()
-		return payload.slots.flatMap { slot ->
+	fun slots(): List<Pair<String, Double>> = slots(null, styleCases().toMap())
+
+	/** The slots in [only] (every slot when null), read with these style cases. */
+	private fun slots(only: Set<String>?, cases: Map<String, Boolean>): List<Pair<String, Double>> {
+		return payload.slots.filter { only == null || it.id in only }.flatMap { slot ->
 			// Its expression may not hold while its style case hides the text (`point.x`), so it keeps its last value.
 			val w = slot.whenCase
 			if (w != null && cases[w.case] != w.value) return@flatMap listOf(slot.id to (keptSlots[slot.id] ?: 0.0))
@@ -1902,32 +1994,131 @@ class Runtime(
 	fun tasks(): List<JournalEntry.Call> = payload.cells.mapNotNull { c -> c.task?.let { t -> JournalEntry.Call(t.call, t.arguments.map { evaluate(it) }, c.id) } }
 
 	/** Runs [apply] (cell writes, returning its calls or a navigation) and journals styled cells, changed nodes, released objects, then the calls. */
+	/** What the page shows that a journal reports a change of: read before an event and after it. */
+	private class Early(val texts: Map<String, String>, val attributes: Map<Pair<String, String>, String?>, val properties: Map<Pair<String, String>, String>, val cases: Map<String, Boolean>, val slots: Map<String, Double>)
+	private class Late(val arms: Map<String, Int?>, val rows: Map<String, List<String>>, val sheets: Map<String, Boolean>, val title: String?)
+	private class Shown(val early: Early, val late: Late)
+	private class Readers(val nodes: Set<String>, val slots: Set<String>, val cases: Set<String>, val title: Boolean)
+
+	private fun readEarly(): Early {
+		val cases = styleCases().toMap()
+		return Early(texts().toMap(), boundAttributes().associate { (n, a, v) -> (n to a) to v }, properties().associate { (n, a, v) -> (n to a) to v }, cases, slots(null, cases).toMap())
+	}
+
+	private fun readLate(): Late = Late(arms().toMap(), rows().toMap(), sheets().toMap(), title())
+
+	/** The readers of these cells (a row's cell by its id without the row key) and the ones read after every event. */
+	private fun readersOf(cells: Iterable<String>): Readers {
+		val r = payload.readers!!
+		val nodes = LinkedHashSet<String>()
+		val slots = HashSet<String>()
+		val cases = HashSet<String>()
+		var title = false
+		fun put(set: ReaderSet?) {
+			if (set == null) return
+			nodes.addAll(set.nodes)
+			slots.addAll(set.slots)
+			cases.addAll(set.cases)
+			title = title || set.title
+		}
+		put(r.always)
+		for (cell in cells) put(r.cells[cell.substringBefore('@')])
+		return Readers(nodes, slots, cases, title)
+	}
+
+	/** [from] with these readers read again; null when an arm or a list's rows moved, which changes what is shown. */
+	private fun rereadLate(from: Late, readers: Readers): Late? {
+		val sheets = LinkedHashMap(from.sheets)
+		for (id in readers.nodes) when (val node = byId.getValue(id)) {
+			is Node.Branch -> for (inst in instances(node)) if (!from.arms.containsKey(inst.id) || armOf(node, inst.scope) != from.arms[inst.id]) return null
+			is Node.Repeat -> {
+				val shownNow = instances(node)
+				if (shownNow.isEmpty() && from.rows.keys.any { it == id || it.startsWith("$id@") }) return null
+				for (inst in shownNow) if (from.rows[inst.id] != rowsOf(node, inst.scope).map { it.key }) return null
+			}
+			is Node.Sheet -> if (isShown(node)) sheets[id] = Js.truthy(evaluate(node.open)) else sheets.remove(id)
+			else -> {}
+		}
+		return Late(from.arms, from.rows, sheets, if (readers.title) title() else from.title)
+	}
+
+	private fun rereadEarly(from: Early, readers: Readers): Early {
+		val texts = LinkedHashMap(from.texts)
+		val attributes = LinkedHashMap(from.attributes)
+		val properties = LinkedHashMap(from.properties)
+		for (id in readers.nodes) when (val node = byId.getValue(id)) {
+			is Node.Text -> for (inst in instances(node)) texts[inst.id] = text(node, inst.scope)
+			is Node.Element -> for (inst in instances(node)) for (b in node.bindings) {
+				if (!b.property) attributes[inst.id to b.name] = attribute(b, inst.scope)
+				else if (b.name == "value") properties[inst.id to b.name] = property(b, inst.scope)
+			}
+			else -> {}
+		}
+		val cases = LinkedHashMap(from.cases)
+		for (c in payload.styleCases) if (c.id in readers.cases) cases[c.id] = Js.truthy(evaluate(c.value))
+		var slots = from.slots
+		if (readers.slots.isNotEmpty()) {
+			// A row's slot is one value while its style case hides it and one per row (`<slot>@<key>`) after: rebuilt in payload order.
+			val fresh = slots(readers.slots, cases)
+			val rebuilt = LinkedHashMap<String, Double>()
+			for (slot in payload.slots) for ((id, v) in if (slot.id in readers.slots) fresh else from.slots.toList()) if (id.substringBefore('@') == slot.id) rebuilt[id] = v
+			slots = rebuilt
+		}
+		return Early(texts, attributes, properties, cases, slots)
+	}
+
+	/** [from] with the readers of [cells] read again; everything, when the payload has no readers or what is shown moved. */
+	private fun reread(from: Shown?, cells: Iterable<String>): Shown {
+		if (from == null || payload.readers == null) return Shown(readEarly(), readLate())
+		val readers = readersOf(cells)
+		val late = rereadLate(from.late, readers) ?: return Shown(readEarly(), readLate())
+		return Shown(rereadEarly(from.early, readers), late)
+	}
+
+	/** What the page showed when the last event ended, which the next one starts from. */
+	private var lastShown: Shown? = null
+
 	private inline fun change(host: String?, value: String?, apply: () -> List<JournalEntry>): List<JournalEntry> {
 		seedRows()
 		val cellsBefore = HashMap(values)
-		val slotsBefore = slots().toMap()
-		val casesBefore = styleCases().toMap()
-		val beforeTexts = texts().toMap()
-		val beforeAttributes = boundAttributes().associate { (n, a, v) -> (n to a) to v }
+		// What the last event left shown, with the readers of every cell written since read again.
+		val shownBefore = reread(lastShown, touched)
+		touched.clear()
+		val slotsBefore = shownBefore.early.slots
+		val casesBefore = shownBefore.early.cases
+		val beforeTexts = shownBefore.early.texts
+		val beforeAttributes = shownBefore.early.attributes
 		val beforeMarks = marks()
 		val checkedBefore = HashMap(checkedness)
 		val selectedBefore = HashMap(selectedness)
 		val bindingsBefore = ticked.associate { it.id to checkedBinding(it.id) }
-		val beforeProperties = properties().associate { (n, a, v) -> (n to a) to v }
+		val beforeProperties = shownBefore.early.properties
 		if (value != null && host != null) edited[host] = value
 		typing = if (value != null) host else null
-		val beforeArms = arms().toMap()
-		val beforeRows = rows().toMap()
-		val beforeTitle = title()
+		// Arms, rows, sheets and the title are read with the typed text, which only the readers of no cell can see.
+		val late = when {
+			value == null || host == null -> shownBefore.late
+			lastShown != null && payload.readers != null -> rereadLate(shownBefore.late, readersOf(emptyList())) ?: readLate()
+			else -> readLate()
+		}
+		val before = Shown(shownBefore.early, late)
+		val beforeArms = late.arms
+		val beforeRows = late.rows
+		val beforeTitle = late.title
 		val dialogsBefore = HashMap(dialogs)
-		val beforeSheets = sheets().toMap()
+		val beforeSheets = late.sheets
 		val ownedBefore = liveObjects()
 		val focusBefore = focused
 		val stackBefore = stack
 		val signaturesBefore = rowSignatures()
 		drawnArms = beforeArms
 		val calls = try { apply().toMutableList() } finally { drawnArms = null }
-		if (calls.firstOrNull() is JournalEntry.Navigate) return calls
+		// What the handler wrote before it navigated shows on its page, as on the web: a pushed page leaves it under.
+		val leaving = calls.firstOrNull() as? JournalEntry.Navigate
+		if (leaving != null) {
+			calls.clear()
+			closing.clear()
+		}
 		// As the browser queues a dialog's close event, it runs after the handler that closed it.
 		var fired = 0
 		while (closing.isNotEmpty() && fired < CLOSE_DEPTH) {
@@ -1944,7 +2135,7 @@ class Runtime(
 		val kept = rows().flatMap { (list, keys) -> keys.map { "$list\u0000$it" } }.toSet()
 		values.keys.removeAll { slot ->
 			val list = rowOfCell[slot.substringBefore('@')]
-			list != null && '@' in slot && "$list\u0000${slot.substringAfter('@')}" !in kept
+			(list != null && '@' in slot && "$list\u0000${slot.substringAfter('@')}" !in kept).also { if (it) touched.add(slot) }
 		}
 		resetChangedRows(signaturesBefore)
 		seedRows()
@@ -1967,17 +2158,30 @@ class Runtime(
 		val enlisted = shownNow.filter { it !in stackBefore }
 		stack = stackBefore.filter { it in shownNow } + enlisted
 		for (o in enlisted) origins[o] = focusBefore ?: NATIVE_DOCUMENT_BODY
+		// An instance that left takes its attach behavior's cleanup with it, run in the event that removed it.
+		for ((instance, scope) in attached.entries.toList()) {
+			if (shownInstance(instance)) continue
+			attached.remove(instance)
+			val cleanup = handlerFor(instance.substringBefore('@'), EventName.Detach)?.let { handlers[it] } ?: continue
+			val taken = run(cleanup.ops, scope)
+			if (taken.firstOrNull() is JournalEntry.Navigate) return taken
+			synced.addAll(taken)
+		}
 		forgetHidden()
-		val afterTexts = texts().toMap()
-		val afterAttributes = boundAttributes().associate { (n, a, v) -> (n to a) to v }
-		val afterProperties = properties().associate { (n, a, v) -> (n to a) to v }
-		val afterArms = arms().toMap()
-		val afterRows = rows().toMap()
-		val afterSheets = sheets().toMap()
+		// Only the readers of the cells this event wrote, and the readers of no cell, can show something new.
+		val after = reread(before, touched)
+		touched.clear()
+		lastShown = after
+		val afterTexts = after.early.texts
+		val afterAttributes = after.early.attributes
+		val afterProperties = after.early.properties
+		val afterArms = after.late.arms
+		val afterRows = after.late.rows
+		val afterSheets = after.late.sheets
 		val journal = ArrayList<JournalEntry>()
 		for (c in payload.cells) if (c.styled && !Js.strictEquals(cellsBefore.getValue(c.id), values.getValue(c.id))) journal.add(JournalEntry.State(c.id, values.getValue(c.id)))
-		for ((id, v) in styleCases()) if (casesBefore[id] != v) journal.add(JournalEntry.State(id, JsValue.Bool(v)))
-		for ((id, v) in slots()) if (slotsBefore[id]?.toRawBits() != v.toRawBits()) journal.add(JournalEntry.Slot(id, v))
+		for ((id, v) in after.early.cases) if (casesBefore[id] != v) journal.add(JournalEntry.State(id, JsValue.Bool(v)))
+		for ((id, v) in after.early.slots) if (slotsBefore[id]?.toRawBits() != v.toRawBits()) journal.add(JournalEntry.Slot(id, v))
 		for (node in payload.nodes) when (node) {
 			// Each shown copy of the list: an inner list has one per row of its outer list (`<id>@<key>`).
 			is Node.Repeat -> for ((id, a) in afterRows) {
@@ -2029,6 +2233,7 @@ class Runtime(
 		for (o in released) journal.add(JournalEntry.Overlay(o, open = false, modal = isModal(o)))
 		for (o in enlisted) journal.add(JournalEntry.Overlay(o, open = true, modal = isModal(o)))
 		journal.addAll(synced)
+		leaving?.let(journal::add)
 		for (c in payload.cells) if (c.app && c.id !in unset) session.values[c.id] = values.getValue(c.id)
 		return journal
 	}

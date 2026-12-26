@@ -1,6 +1,8 @@
-import { PROTOCOL_IDLE_EVENT_NAME } from '@markless/serializer';
+import { PROTOCOL_IDLE_EVENT_NAME, PROTOCOL_VISIBLE_EVENT_NAME } from '@markless/serializer';
+import { isUpdateMomentEvent } from '@markless/web/fns/update-moment-names';
 import type { ModuleGraphInterfaceArtifact, SemanticGraphArtifact } from '../../artifacts.ts';
 import { importedEdgeComponent } from '../link/component-target.ts';
+import { componentSharedSeedWrite } from './collect-shared.ts';
 
 type ImportedInterfaces = Readonly<Record<string, ModuleGraphInterfaceArtifact>> | undefined;
 type InterfaceComponent = ModuleGraphInterfaceArtifact['render']['components'][number];
@@ -44,6 +46,135 @@ export function componentsWithIdleRecords(
 	);
 }
 
+/** Components that own an `attach` or `onVisible` themselves (the behavior runtime runs both), or render a component that does. */
+export function componentsWithBehaviors(
+	graph: Pick<SemanticGraphArtifact, 'events' | 'componentEdges'>,
+	attachComponents: Iterable<string>,
+	importedModuleInterfaces: ImportedInterfaces,
+): ReadonlySet<string> {
+	return componentsRenderingAny(
+		graph,
+		[
+			...attachComponents,
+			...graph.events.flatMap((event) =>
+				event.componentName && event.eventName === PROTOCOL_VISIBLE_EVENT_NAME ? [event.componentName] : [],
+			),
+		],
+		importedModuleInterfaces,
+		(component) => component.behaviorRecords === true,
+	);
+}
+
+/** Components with an `attach` or `onVisible` that calls one of their props, or that render a component with one. */
+export function componentsWithBehaviorCallbacks(
+	graph: Pick<SemanticGraphArtifact, 'componentEdges'>,
+	callbackComponents: Iterable<string>,
+	importedModuleInterfaces: ImportedInterfaces,
+): ReadonlySet<string> {
+	return componentsRenderingAny(
+		graph,
+		callbackComponents,
+		importedModuleInterfaces,
+		(component) => component.behaviorCallbacks === true,
+	);
+}
+
+/** Components that have an element with onBeforeUpdate, onAfterUpdate or onBeforeRemove themselves, or render a component that does. */
+export function componentsWithUpdateMoments(
+	graph: Pick<SemanticGraphArtifact, 'events' | 'componentEdges'>,
+	importedModuleInterfaces: ImportedInterfaces,
+): ReadonlySet<string> {
+	return componentsRenderingAny(
+		graph,
+		graph.events.flatMap((event) =>
+			event.componentName && isUpdateMomentEvent(event.eventName) ? [event.componentName] : [],
+		),
+		importedModuleInterfaces,
+		(component) => component.updateMoments === true,
+	);
+}
+
+/** Components with an async value the page asks its own address for after a save, or that render a component with one. */
+export function componentsAskingPage(
+	graph: Pick<SemanticGraphArtifact, 'graphBindings' | 'componentEdges' | 'sharedInstances' | 'composedSharedInstances'>,
+	pageReloads: ReadonlyArray<{ readonly graphNodeId: string }>,
+	importedModuleInterfaces: ImportedInterfaces,
+): ReadonlySet<string> {
+	const reloads = new Set(pageReloads.map((reload) => reload.graphNodeId));
+	const asking = graph.graphBindings.filter((binding) => binding.asksPage || reloads.has(binding.id));
+	const definitions = new Set(asking.flatMap((binding) => binding.sharedDefinitionId ?? []));
+	// A definition whose factory resolves one of these asks through it.
+	for (const definitionId of definitions)
+		for (const instance of graph.composedSharedInstances ?? [])
+			if (instance.composedBy && instance.definitionId === definitionId) definitions.add(instance.composedBy);
+	return componentsRenderingAny(
+		graph,
+		[
+			...asking.flatMap((binding) => binding.componentName ?? []),
+			...graph.sharedInstances.flatMap((instance) =>
+				instance.componentName && definitions.has(instance.definitionId) ? [instance.componentName] : [],
+			),
+		],
+		importedModuleInterfaces,
+		(component) => component.asksPage === true,
+	);
+}
+
+/** Components with a `@pending` themselves, or that render a component with one. */
+export function componentsWithPendingArms(
+	graph: Pick<SemanticGraphArtifact, 'markup' | 'componentEdges'>,
+	importedModuleInterfaces: ImportedInterfaces,
+): ReadonlySet<string> {
+	return componentsRenderingAny(
+		graph,
+		graph.markup.chunks.flatMap((chunk) =>
+			chunk.componentName && chunk.slots.some((slot) => slot.kind === 'async' && slot.armTemplateIds.pending !== undefined)
+				? [chunk.componentName]
+				: [],
+		),
+		importedModuleInterfaces,
+		(component) => component.pendingArms === true,
+	);
+}
+
+type BlockGraph = Pick<SemanticGraphArtifact, 'branchSites' | 'asyncBoundaries' | 'components' | 'componentEdges'>;
+
+/** Components with an @if, @switch or @try themselves, or that render a component with one; a component nothing is known of may have one. */
+export function componentsWithBlocks(
+	graph: BlockGraph,
+	importedModuleInterfaces: ImportedInterfaces,
+): ReadonlySet<string> {
+	const names = new Set(graph.components.map((component) => component.name));
+	const unknown = graph.componentEdges.filter((edge) =>
+		edge.importSource
+			? !importedEdgeComponent(edge, importedModuleInterfaces?.[edge.importSource])
+			: !names.has(edge.childComponentName),
+	);
+	return componentsRenderingAny(
+		graph,
+		[
+			...[...graph.branchSites, ...graph.asyncBoundaries].flatMap((block) => block.componentName ?? []),
+			...unknown.map((edge) => edge.parentComponentName),
+			...unknown.flatMap((edge) => (edge.importSource ? [] : [edge.childComponentName])),
+		],
+		importedModuleInterfaces,
+		(component) => component.blocks === true,
+	);
+}
+
+/** Whether this module places a component with an @if, @switch or @try, whose records then need the instance they belong to. */
+export function placesComponentWithBlocks(
+	graph: BlockGraph,
+	importedModuleInterfaces: ImportedInterfaces,
+): boolean {
+	const holding = componentsWithBlocks(graph, importedModuleInterfaces);
+	return graph.componentEdges.some((edge) => {
+		if (!edge.importSource) return holding.has(edge.childComponentName);
+		const child = importedEdgeComponent(edge, importedModuleInterfaces?.[edge.importSource]);
+		return !child || child.blocks === true;
+	});
+}
+
 /** Components that carry an `overlay` mark themselves, or render a component that does. */
 export function componentsWithOverlays(
 	graph: Pick<SemanticGraphArtifact, 'overlays' | 'componentEdges'>,
@@ -74,6 +205,59 @@ export function componentsWithLiveShared(
 		),
 		importedModuleInterfaces,
 		(component) => component.liveShared === true,
+	);
+}
+
+/** Components that write a shared() instance's first value while they render, or that render a component that does. */
+export function componentsSeedingShared(
+	graph: SemanticGraphArtifact,
+	importedModuleInterfaces: ImportedInterfaces,
+): ReadonlySet<string> {
+	return componentsRenderingAny(
+		graph,
+		[
+			...graph.stateWrites.flatMap((write) => componentSharedSeedWrite(write, graph)?.componentName ?? []),
+			...(graph.sharedCallbackBindings ?? []).map((binding) => binding.componentName),
+		],
+		importedModuleInterfaces,
+		(component) => component.sharedSeeds === true,
+	);
+}
+
+/** Whether a @try of this module holds a component that seeds a shared() instance, itself or through what it renders. */
+export function asyncArmsSeedShared(
+	graph: SemanticGraphArtifact,
+	importedModuleInterfaces: ImportedInterfaces,
+): boolean {
+	const seeding = componentsSeedingShared(graph, importedModuleInterfaces);
+	return graph.componentEdges.some(
+		(edge) =>
+			edge.asyncBoundaryId !== undefined &&
+			(edge.importSource
+				? importedEdgeComponent(edge, importedModuleInterfaces?.[edge.importSource])?.sharedSeeds === true
+				: seeding.has(edge.childComponentName)),
+	);
+}
+
+/** Components whose served records can hold a shared() definition: a module writes all of its own, whoever reads them. */
+export function componentsWithSharedRecords(
+	graph: Pick<SemanticGraphArtifact, 'sharedDefinitions' | 'components' | 'componentEdges'>,
+	importedModuleInterfaces: ImportedInterfaces,
+): ReadonlySet<string> {
+	const names = new Set(graph.components.map((component) => component.name));
+	return componentsRenderingAny(
+		graph,
+		graph.sharedDefinitions.length > 0
+			? names
+			: graph.componentEdges.flatMap((edge) =>
+					(edge.importSource
+						? importedEdgeComponent(edge, importedModuleInterfaces?.[edge.importSource])
+						: names.has(edge.childComponentName))
+						? []
+						: [edge.parentComponentName],
+				),
+		importedModuleInterfaces,
+		(component) => component.holdsShared === true,
 	);
 }
 

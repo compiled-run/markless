@@ -6,18 +6,39 @@ import {
 	type NativeViewOptions,
 } from '../src/native.ts';
 import { buildSemanticGraph } from '../src/passes/semantic-graph/index.ts';
+import { nativeScriptText } from '../src/passes/native-script.ts';
 
 const nativeView = async (source: string, options: NativeViewOptions = {}) =>
 	createNativeViewPayload(
 		await buildSemanticGraph({
-			filename: 'src/App.tsrx',
+			filename: 'src/App.tsui',
 			source,
 			nativeFacts: NATIVE_FACT_COLLECTORS,
 		}),
-		{ readSource: (file) => (file === 'src/App.tsrx' ? source : undefined), ...options },
+		{ readSource: (file) => (file === 'src/App.tsui' ? source : undefined), ...options },
 	);
 /** The data vocabulary alone, as before handlers could fall back to JavaScript. */
 const dataOnly: NativeViewOptions = { scriptHandlers: 'never' };
+
+const payloadOf = async (files: Record<string, string>, entry: string) => {
+	const graphs = new Map<string, Awaited<ReturnType<typeof buildSemanticGraph>>>();
+	for (const [filename, source] of Object.entries(files))
+		graphs.set(
+			filename,
+			await buildSemanticGraph({
+				filename,
+				source,
+				nativeFacts: NATIVE_FACT_COLLECTORS,
+			}),
+		);
+	return createNativeViewPayload(graphs.get(entry)!, {
+		modules: {
+			graphs,
+			resolve: (specifier) => `src/${specifier.replace('./', '')}`,
+		},
+		readSource: (file) => files[file],
+	});
+};
 
 describe('native view payload', () => {
 	it('lowers a counter to nodes, a semantic event and an assignment', async () => {
@@ -82,6 +103,7 @@ export function Counter() @{
 					],
 				},
 			],
+			readers: { cells: { 'state:count': { nodes: ['h2:text0'] } }, always: {} },
 		});
 	});
 
@@ -1053,7 +1075,7 @@ export function Page() @{
 		]);
 	});
 
-	it('lowers an animation event handler, which reads the event\'s animation name and elapsed time', async () => {
+	it("lowers an animation event handler, which reads the event's animation name and elapsed time", async () => {
 		const built = await nativeView(`import { state } from '@markless/core';
 export function Page() @{
 	let ended = state('');
@@ -1201,7 +1223,7 @@ export function Page() @{
 		expect(plain.payload?.handlers[0]?.ops).toEqual([
 			{
 				op: 'assign',
-				cell: 'shared:src/App.tsrx#boxState/state:box.note',
+				cell: 'shared:src/App.tsui#boxState/state:box.note',
 				value: { literal: 'has field' },
 			},
 		]);
@@ -1216,7 +1238,7 @@ export function Page() @{
 		expect(armed.payload?.handlers[0]?.ops).toEqual([
 			{
 				op: 'assign',
-				cell: 'shared:src/App.tsrx#boxState/state:box.note',
+				cell: 'shared:src/App.tsui#boxState/state:box.note',
 				value: {
 					if: { drawn: input.id },
 					whenTrue: { literal: 'has field' },
@@ -2090,8 +2112,8 @@ export function Pager() @{
 	</div>
 }`);
 		expect(diagnostics).toEqual([]);
-		const page = { cell: 'shared:src/App.tsrx#pagerState/state:pager.page' };
-		const last = 'shared:src/App.tsrx#pagerState/state:pager.last';
+		const page = { cell: 'shared:src/App.tsui#pagerState/state:pager.page' };
+		const last = 'shared:src/App.tsui#pagerState/state:pager.last';
 		// A step known when the app is built (`null ?? 1`) folds to its value; one read from a kept cell stays a `??`.
 		const stepOf = (passed: object) =>
 			'literal' in passed
@@ -2148,7 +2170,7 @@ export { hidden as one };`,
 			['hidden', ['one'], []],
 		]);
 		const app = await buildSemanticGraph({
-			filename: 'src/App.tsrx',
+			filename: 'src/App.tsui',
 			source: `import { state } from '@markless/core';
 import { firstOf, one } from './helpers.ts';
 function isText(value: unknown): boolean {
@@ -2287,7 +2309,7 @@ export function List() @{
 	</main>
 }`);
 		expect(diagnostics).toEqual([]);
-		const picked = 'shared:src/App.tsrx#listState/state:list.picked';
+		const picked = 'shared:src/App.tsui#listState/state:list.picked';
 		expect(payload?.events).toEqual([
 			{
 				host: 'component-edge:0/h0',
@@ -2756,25 +2778,6 @@ export function Signup() @{
 	});
 
 	describe('a submit handler calling an app function that is not data', () => {
-		const payloadOf = async (files: Record<string, string>, entry: string) => {
-			const graphs = new Map<string, Awaited<ReturnType<typeof buildSemanticGraph>>>();
-			for (const [filename, source] of Object.entries(files))
-				graphs.set(
-					filename,
-					await buildSemanticGraph({
-						filename,
-						source,
-						nativeFacts: NATIVE_FACT_COLLECTORS,
-					}),
-				);
-			return createNativeViewPayload(graphs.get(entry)!, {
-				modules: {
-					graphs,
-					resolve: (specifier) => `src/${specifier.replace('./', '')}`,
-				},
-				readSource: (file) => files[file],
-			});
-		};
 		const scriptCalls = (tree: unknown): unknown[] =>
 			!tree || typeof tree !== 'object'
 				? []
@@ -2789,7 +2792,7 @@ export function Signup() @{
 	const id = Date.now().toString(36);
 	return { saved: JSON.stringify([{ ...entry, id }, ...JSON.parse(text)]), id };
 }`,
-					'src/App.tsrx': `import { state } from '@markless/core';
+					'src/App.tsui': `import { state } from '@markless/core';
 import { addEntry } from './entries.ts';
 export function Entries() @{
 	let saved = state('[]');
@@ -2809,7 +2812,7 @@ export function Entries() @{
 	</form>
 }`,
 				},
-				'src/App.tsrx',
+				'src/App.tsui',
 			);
 			expect(diagnostics).toEqual([]);
 			const submit = payload!.handlers.find(
@@ -2844,7 +2847,7 @@ export function Entries() @{
 		it('runs a same-file helper called straight into state, with other names and a method on a number', async () => {
 			const { payload, diagnostics } = await payloadOf(
 				{
-					'src/Tally.tsrx': `import { state } from '@markless/core';
+					'src/Tally.tsui': `import { state } from '@markless/core';
 function encodeCount(previous: string, count: number): string {
 	return JSON.stringify({ previous, hex: count.toString(16) });
 }
@@ -2862,7 +2865,7 @@ export function Tally() @{
 	</form>
 }`,
 				},
-				'src/Tally.tsrx',
+				'src/Tally.tsui',
 			);
 			expect(diagnostics).toEqual([]);
 			const submit = payload!.handlers.find(
@@ -2884,7 +2887,7 @@ export function Tally() @{
 			const { payload, diagnostics } = await payloadOf(
 				{
 					'src/stamp.ts': `export const makeStamp = () => ({ code: Date.now().toString(36), label: JSON.stringify('x') });`,
-					'src/Stamps.tsrx': `import { state } from '@markless/core';
+					'src/Stamps.tsui': `import { state } from '@markless/core';
 import { makeStamp } from './stamp.ts';
 export function Stamps() @{
 	let first = state('');
@@ -2902,7 +2905,7 @@ export function Stamps() @{
 	</form>
 }`,
 				},
-				'src/Stamps.tsrx',
+				'src/Stamps.tsui',
 			);
 			expect(diagnostics).toEqual([]);
 			const submit = payload!.handlers.find(
@@ -3841,10 +3844,17 @@ export function App() @{
 		expect(awaited.diagnostics).toEqual([]);
 		expect(awaited.payload?.handlers[0]?.ops).toMatchObject([{ op: 'script', type: 'submit' }]);
 
-		const elsewhere = await nativeView(`import { state } from '@markless/core';
+		const empty = await nativeView(`import { state } from '@markless/core';
 export function App() @{
 	let size = state(0);
 	<button onClick={() => (size = [...new FormData()].length + JSON.stringify(size).length)}>{size}</button>
+}`);
+		expect(empty.diagnostics).toEqual([]);
+
+		const elsewhere = await nativeView(`import { state } from '@markless/core';
+export function App() @{
+	let size = state(0);
+	<button onClick={(event) => (size = [...new FormData(event.currentTarget as HTMLFormElement)].length + JSON.stringify(size).length)}>{size}</button>
 }`);
 		expect(elsewhere.diagnostics.map((d) => d.message)).toContain(
 			'the click handler uses `FormData`: an HTML form, which a phone does not have',
@@ -3955,7 +3965,7 @@ ${markup}
 			],
 			['MARKLESS_NATIVE_ELEMENT', 'the <marquee> element has no native view yet', 7],
 		]);
-		expect(diagnostics.every((d) => d.primarySpan?.filename === 'src/App.tsrx')).toBe(true);
+		expect(diagnostics.every((d) => d.primarySpan?.filename === 'src/App.tsui')).toBe(true);
 	});
 
 	it("takes the page's first <title> as the screen's title and shows no <title> in the page", async () => {
@@ -3986,7 +3996,8 @@ export function Page() @{
 });
 
 it('lists the values a row field can take when an async value builds its rows from literals chosen by conditions', async () => {
-	const { payload, diagnostics } = await nativeView(`import { computed, state } from '@markless/core';
+	const { payload, diagnostics } =
+		await nativeView(`import { computed, state } from '@markless/core';
 type Row = { readonly id: string; readonly title: string; readonly tone: string };
 function taskRows(done: number): Row[] {
 	return ['Milk', 'Bread'].filter(Boolean).map((title, index) => {
@@ -4016,11 +4027,14 @@ export function Tasks() @{
 	expect(diagnostics.filter((diagnostic) => diagnostic.severity === 'error')).toEqual([]);
 	const repeat = payload!.nodes.find((node) => node.kind === 'repeat');
 	expect(repeat).toMatchObject({ itemValues: { tone: ['done', ' '] } });
-	expect(repeat && 'itemValues' in repeat ? Object.keys(repeat.itemValues!) : []).toEqual(['tone']);
+	expect(repeat && 'itemValues' in repeat ? Object.keys(repeat.itemValues!) : []).toEqual([
+		'tone',
+	]);
 });
 
 it('lists a row field a computed builds from literals chosen by conditions', async () => {
-	const { payload, diagnostics } = await nativeView(`import { computed, state } from '@markless/core';
+	const { payload, diagnostics } =
+		await nativeView(`import { computed, state } from '@markless/core';
 function rowsOf(done: number) {
 	return ['Milk', 'Bread'].map((title, index) => ({ id: 't' + index, title, tone: index < done ? 'done' : 'open' }));
 }
@@ -4037,7 +4051,9 @@ export function Tasks() @{
 	</main>
 }`);
 	expect(diagnostics.filter((diagnostic) => diagnostic.severity === 'error')).toEqual([]);
-	expect(payload!.nodes.find((node) => node.kind === 'repeat')).toMatchObject({ itemValues: { tone: ['done', 'open'] } });
+	expect(payload!.nodes.find((node) => node.kind === 'repeat')).toMatchObject({
+		itemValues: { tone: ['done', 'open'] },
+	});
 });
 
 it('lowers a @try with no @catch: its error shows nothing, and the rest of the page stays, as the web renders it', async () => {
@@ -4188,8 +4204,15 @@ export function App() @{
 		expect(diagnostics.filter((diagnostic) => diagnostic.severity === 'error')).toEqual([]);
 		const code = payload!.script!.source;
 		expect(code).not.toMatch(/\bclass\s+Bits/);
-		expect(code).toContain('Bits.prototype.add = function');
-		expect(code).toContain('this.bits = []');
+		expect(code).toContain(
+			'Object.defineProperty(Bits.prototype, "add", { value: function(bit) {\n  this.bits.push(bit);\n  return this;\n }, writable: true, enumerable: false, configurable: true });',
+		);
+		expect(code).toContain(
+			'Object.defineProperty(this, "bits", { value: [], writable: true, enumerable: true, configurable: true });',
+		);
+		expect(code).toContain(
+			'if (!new.target) throw new TypeError("Class constructor Bits cannot be invoked without \'new\'");',
+		);
 	});
 
 	it("lowers a class's getters and setters to definitions on its prototype and on itself", async () => {
@@ -4201,27 +4224,50 @@ export function App() @{
 		expect(diagnostics.filter((diagnostic) => diagnostic.severity === 'error')).toEqual([]);
 		const code = payload!.script!.source;
 		expect(code).not.toMatch(/\bclass\s+Bits/);
-		expect(code).toContain('Object["defineProperty"](Bits.prototype, "size", { get: function');
 		expect(code).toContain(
-			'}, enumerable: false, configurable: true });\n Object["defineProperty"](Bits, "kind", { get: function',
+			'Object.defineProperty(Bits.prototype, "size", { get: function() {\n  return this.bits.length;\n }, enumerable: false, configurable: true });\n Object.defineProperty(Bits.prototype, "size", { set: function(n) {\n  this.bits.length = n;\n }, enumerable: false, configurable: true });\n Object.defineProperty(Bits, "kind", { get: function() {',
 		);
 	});
 
-	it('refuses a getter or setter with a computed name', async () => {
-		const { diagnostics } = await nativeView(
+	it('lowers a getter with a computed name, its key evaluated once', async () => {
+		const { payload, diagnostics } = await nativeView(
 			source("class Bits {\n\tget ['size']() { return this.bits.length; }"),
 		);
-		expect(diagnostics.map((diagnostic) => diagnostic.message).join('\n')).toContain(
-			'a class getter or setter with a computed name, which Hermes cannot run',
-		);
+		expect(diagnostics.filter((diagnostic) => diagnostic.severity === 'error')).toEqual([]);
+		const code = payload!.script!.source;
+		expect(code).toContain("var __key0 = 'size';");
+		expect(code).toContain('Object.defineProperty(Bits.prototype, __key0, { get: function() {');
 	});
 
-	it('refuses a class it cannot lower, naming why', async () => {
+	it('lowers a class that extends another, constructing through the parent with new.target', async () => {
+		const { payload, diagnostics } = await nativeView(`import { state } from '@markless/core';
+class Base {}
+class Bits extends Base {
+	bits = [] as number[];
+	constructor(first: number) { super(); this.bits.push(first); }
+}
+function count(): number { return new Bits(1).bits.length; }
+export function App() @{
+	const shown = state({ n: 0 });
+	<button onClick={() => (shown.n = count())}>{shown.n}</button>
+}`);
+		expect(diagnostics.filter((diagnostic) => diagnostic.severity === 'error')).toEqual([]);
+		const code = payload!.script!.source;
+		expect(code).not.toMatch(/\bclass\s+Bits/);
+		expect(code).toContain(
+			'__self = Reflect.construct(__base, [], new.target), Object.defineProperty(__self, "bits", { value: [], writable: true, enumerable: true, configurable: true }), __self;',
+		);
+		expect(code).toContain('__self.bits.push(first);');
+		expect(code).toContain('Object.setPrototypeOf(Bits.prototype, __base.prototype);');
+		expect(code).toContain('Object.setPrototypeOf(Bits, __base);');
+	});
+
+	it('refuses a class form it does not lower, naming why', async () => {
 		const { diagnostics } = await nativeView(
-			source('class Base {}\nclass Bits extends Base {'),
+			source('class Bits {\n\t#hidden() { return 1; }'),
 		);
 		expect(diagnostics.map((diagnostic) => diagnostic.message).join('\n')).toContain(
-			'a class that extends another, which Hermes cannot run',
+			'a private method or accessor, which the Android build cannot lower to the functions Hermes runs',
 		);
 	});
 });
@@ -4270,7 +4316,7 @@ export function Code() @{
 			{ attribute: 'd', value: { script: expect.any(String) } },
 		]);
 		expect(path.attributes?.d).toBeUndefined();
-		expect(payload!.script?.source).toContain('var __svgPath');
+		expect(nativeScriptText(payload!.script!)).toContain('var __svgPath');
 	});
 
 	it('refuses a paint that follows state on a shape drawn while the app runs, and a shape after one', async () => {
@@ -4298,12 +4344,25 @@ export function Mark() @{
 }`;
 		const { payload, diagnostics } = await nativeView(source(''));
 		expect(diagnostics).toEqual([]);
-		const svg = payload!.nodes.find((node) => node.kind === 'element' && node.element === 'svg');
-		const path = payload!.nodes.find((node) => node.kind === 'element' && node.element === 'path');
+		const svg = payload!.nodes.find(
+			(node) => node.kind === 'element' && node.element === 'svg',
+		);
+		const path = payload!.nodes.find(
+			(node) => node.kind === 'element' && node.element === 'path',
+		);
 		expect(svg?.kind === 'element' ? svg.drawing?.shapes : undefined).toHaveLength(1);
-		expect(path).toMatchObject({ parent: svg!.id, shape: { path: [], fill: { r: 38, g: 70, b: 83, alpha: 255 } } });
-		expect(path?.kind === 'element' ? path.bindings.map((binding) => 'attribute' in binding && binding.attribute) : []).toEqual(['d']);
-		expect((await nativeView(source('<circle r="2" />'))).diagnostics.map((d) => d.message)).toContain(
+		expect(path).toMatchObject({
+			parent: svg!.id,
+			shape: { path: [], fill: { r: 38, g: 70, b: 83, alpha: 255 } },
+		});
+		expect(
+			path?.kind === 'element'
+				? path.bindings.map((binding) => 'attribute' in binding && binding.attribute)
+				: [],
+		).toEqual(['d']);
+		expect(
+			(await nativeView(source('<circle r="2" />'))).diagnostics.map((d) => d.message),
+		).toContain(
 			'a shape after a component or `{children}` inside an <svg>, which a native drawing would paint under them',
 		);
 	});
@@ -4318,7 +4377,11 @@ export function Mark() @{
 	</svg>
 }`);
 		expect(diagnostics).toEqual([]);
-		const shapes = (payload!.nodes.find((node) => 'drawing' in node && node.drawing) as { drawing: { shapes: { dash?: number[]; dashOffset?: number }[] } }).drawing.shapes;
+		const shapes = (
+			payload!.nodes.find((node) => 'drawing' in node && node.drawing) as {
+				drawing: { shapes: { dash?: number[]; dashOffset?: number }[] };
+			}
+		).drawing.shapes;
 		expect(shapes.map((shape) => [shape.dash, shape.dashOffset])).toEqual([
 			[[1, 2, 3, 1, 2, 3], 1],
 			[undefined, undefined],
@@ -4664,7 +4727,11 @@ export function Chart() @{
 	});
 
 	describe('svg gradients', () => {
-		const drawn = async (defs: string, shapes: string, svgAttributes = 'viewBox="0 0 10 10"') => {
+		const drawn = async (
+			defs: string,
+			shapes: string,
+			svgAttributes = 'viewBox="0 0 10 10"',
+		) => {
 			const { payload, diagnostics } = await nativeView(`export function Mark() @{
 	<svg ${svgAttributes}><defs>${defs}</defs>${shapes}</svg>
 }`);
@@ -4713,7 +4780,7 @@ export function Chart() @{
 			});
 		});
 
-		it("takes what a radial gradient leaves out from the gradient its href names, and strokes with one", async () => {
+		it('takes what a radial gradient leaves out from the gradient its href names, and strokes with one', async () => {
 			const { shapes, messages } = await drawn(
 				'<linearGradient id="base" gradientUnits="userSpaceOnUse"><stop stop-color="red" /><stop offset="1" stop-color="blue" /></linearGradient><radialGradient id="g" href="#base" cx="5" cy="5" r="4" fx="4" />',
 				'<circle cx="5" cy="5" r="3" fill="none" stroke="url(#g)" stroke-width="2" />',
@@ -4736,7 +4803,10 @@ export function Chart() @{
 			);
 			expect(messages).toEqual([]);
 			expect(shapes[0]!.stroke).toBeNull();
-			expect(shapes[1]!.stroke).toMatchObject({ linear: [0, 0, 1, 0], transform: [8, 0, 0, 8, 1, 1] });
+			expect(shapes[1]!.stroke).toMatchObject({
+				linear: [0, 0, 1, 0],
+				transform: [8, 0, 0, 8, 1, 1],
+			});
 		});
 
 		it('measures the bounding box of a curve by where it turns, not by its control points', async () => {
@@ -4744,8 +4814,11 @@ export function Chart() @{
 				'<linearGradient id="g"><stop stop-color="red" /><stop offset="1" stop-color="blue" /></linearGradient>',
 				'<path d="M0 5 C0 0 10 0 10 5 Z" fill="url(#g)" />',
 			);
-			const [width, , , height, x, y] = (shapes[0]!.fill as { transform: number[] }).transform;
-			expect([width, height, x, y].map((n) => Math.round(n * 1e6) / 1e6)).toEqual([10, 3.75, 0, 1.25]);
+			const [width, , , height, x, y] = (shapes[0]!.fill as { transform: number[] })
+				.transform;
+			expect([width, height, x, y].map((n) => Math.round(n * 1e6) / 1e6)).toEqual([
+				10, 3.75, 0, 1.25,
+			]);
 		});
 
 		it('takes fill-opacity into its stops, and adds stops between two that differ in colour and alpha', async () => {
@@ -4753,10 +4826,15 @@ export function Chart() @{
 				'<linearGradient id="g"><stop stop-color="red" /><stop offset="1" stop-color="blue" stop-opacity="0" /></linearGradient><linearGradient id="h"><stop stop-color="red" stop-opacity="0.5" /><stop offset="1" stop-color="blue" stop-opacity="0.5" /></linearGradient>',
 				'<rect width="10" height="10" fill="url(#g)" /><rect width="10" height="10" fill="url(#h)" fill-opacity="0.5" />',
 			);
-			const fade = shapes[0]!.fill as { stops: { offset: number; color: { r: number; b: number; alpha: number } }[] };
+			const fade = shapes[0]!.fill as {
+				stops: { offset: number; color: { r: number; b: number; alpha: number } }[];
+			};
 			expect(fade.stops).toHaveLength(17);
 			// Halfway the browser blends unpremultiplied: half red, half blue, half alpha.
-			expect(fade.stops[8]).toEqual({ offset: 0.5, color: { r: 128, g: 0, b: 128, alpha: 128 } });
+			expect(fade.stops[8]).toEqual({
+				offset: 0.5,
+				color: { r: 128, g: 0, b: 128, alpha: 128 },
+			});
 			expect((shapes[1]!.fill as { stops: unknown[] }).stops).toEqual([
 				{ offset: 0, color: { ...red, alpha: 64 } },
 				{ offset: 1, color: { ...blue, alpha: 64 } },
@@ -4773,30 +4851,56 @@ export function Chart() @{
 		});
 
 		it('refuses what it does not draw by the attribute that says it', async () => {
-			const refused = async (defs: string, shapes = '<rect width="10" height="10" fill="url(#g)" />', svg?: string) =>
-				(await drawn(defs, shapes, svg)).messages;
+			const refused = async (
+				defs: string,
+				shapes = '<rect width="10" height="10" fill="url(#g)" />',
+				svg?: string,
+			) => (await drawn(defs, shapes, svg)).messages;
 			const stops = '<stop stop-color="red" /><stop offset="1" stop-color="blue" />';
-			expect(await refused(`<linearGradient id="g" spreadMethod="reflect" x2="0.5">${stops}</linearGradient>`)).toEqual([
+			expect(
+				await refused(
+					`<linearGradient id="g" spreadMethod="reflect" x2="0.5">${stops}</linearGradient>`,
+				),
+			).toEqual([
 				'`spreadMethod="reflect"` on <linearGradient>: a gradient is drawn padded only natively yet',
 			]);
-			expect(await refused(`<radialGradient id="g" fx="0.95" fy="0.5" r="0.2">${stops}</radialGradient>`)).toEqual([
+			expect(
+				await refused(
+					`<radialGradient id="g" fx="0.95" fy="0.5" r="0.2">${stops}</radialGradient>`,
+				),
+			).toEqual([
 				'`fx`, `fy` and `fr` on <radialGradient> put its focal circle outside its circle, which the browser draws as a cone: not drawn natively yet',
 			]);
-			expect(await refused(`<linearGradient id="g" color-interpolation="linearRGB">${stops}</linearGradient>`)).toEqual([
+			expect(
+				await refused(
+					`<linearGradient id="g" color-interpolation="linearRGB">${stops}</linearGradient>`,
+				),
+			).toEqual([
 				'`color-interpolation="linearRGB"` on <linearGradient>: a gradient blends in sRGB only natively yet',
 			]);
 			expect(await refused('<pattern id="g" />')).toEqual([
 				'`fill="url(#g)"` on <rect> names a <pattern>, which a native drawing does not paint with yet',
 			]);
-			expect(await refused(`<linearGradient id="g" gradientUnits="userSpaceOnUse">${stops}</linearGradient>`, undefined, '')).toEqual([
+			expect(
+				await refused(
+					`<linearGradient id="g" gradientUnits="userSpaceOnUse">${stops}</linearGradient>`,
+					undefined,
+					'',
+				),
+			).toEqual([
 				'`x2`, 100% when it is not written, on <linearGradient> in user space: a percentage is drawn natively only for a shape the outer <svg> draws, which has a viewBox or a size',
 			]);
-			expect(await refused('<linearGradient id="g"><stop style="stop-color: red" /><stop offset="1" /></linearGradient>')).toEqual([
-				'`style` on <stop>, which a native drawing does not draw yet',
-			]);
-			expect(await refused(`<linearGradient id="g">${stops}</linearGradient>`, '<text fill="url(#g)">Hi</text>')).toEqual([
-				'`fill="url(#g)"` on <text>: text is filled with one colour natively yet',
-			]);
+			expect(
+				await refused(
+					'<linearGradient id="g"><stop style="stop-color: red" /><stop offset="1" /></linearGradient>',
+				),
+			).toEqual(['`style` on <stop>, which a native drawing does not draw yet']);
+			expect(
+				await refused(
+					`<linearGradient id="g">${stops}</linearGradient>`,
+					'<text fill="url(#g)">Hi</text>',
+				),
+			).toEqual(['`fill="url(#g)"` on <text>: text is filled with one colour natively yet']);
 		});
 	});
 
@@ -4975,7 +5079,7 @@ export function Page() @{
 }`);
 		expect(diagnostics).toEqual([]);
 		expect(payload!.script!.services).toEqual([]);
-		expect(payload!.script!.source).toContain('g.URLSearchParams = URLSearchParams');
+		expect(nativeScriptText(payload!.script!)).toContain('g.URLSearchParams = URLSearchParams');
 		const timers = await nativeView(`import { state } from '@markless/core';
 function later(fn: () => void): void {
 	for (const ms of [1]) setTimeout(fn, ms);
@@ -4985,7 +5089,30 @@ export function Page() @{
 	<button onClick={() => later(() => (count += 1))}>{count}</button>
 }`);
 		expect(timers.diagnostics).toEqual([]);
-		expect(timers.payload!.script!.source).not.toContain('g.URLSearchParams');
+		expect(nativeScriptText(timers.payload!.script!)).not.toContain('g.URLSearchParams');
+	});
+
+	it('gives a script that makes a WebSocket the socket service and its code, and a script that does not neither', async () => {
+		const chat = await nativeView(`import { state } from '@markless/core';
+export function Page() @{
+	let last = state('');
+	<button onClick={() => {
+		const socket = new WebSocket('wss://chat.example/live');
+		socket.onmessage = (event) => (last = event.data);
+	}}>{last}</button>
+}`);
+		expect(chat.diagnostics).toEqual([]);
+		expect(chat.payload!.script!.services).toEqual(['socket']);
+		expect(nativeScriptText(chat.payload!.script!)).toContain('g.WebSocket = WebSocket');
+		const fetching = await nativeView(`import { state } from '@markless/core';
+export function Page() @{
+	let last = state('');
+	<button onClick={async () => (last = await (await fetch('https://chat.example/last')).text())}>{last}</button>
+}`);
+		expect(fetching.diagnostics).toEqual([]);
+		expect(fetching.payload!.script!.services).toEqual(['fetch']);
+		expect(nativeScriptText(fetching.payload!.script!)).not.toContain('g.WebSocket');
+		expect(nativeScriptText(fetching.payload!.script!)).not.toContain('g.URLSearchParams');
 	});
 
 	it('runs history.replaceState and reads history.state in a handler, and still refuses pushState', async () => {
@@ -4995,7 +5122,7 @@ export function Page() @{
 	<button onClick={() => { history.replaceState({ n: 1 }, '', '/elsewhere'); shown = JSON.stringify(history.state); }}>{shown}</button>
 }`);
 		expect(kept.diagnostics).toEqual([]);
-		expect(kept.payload!.script!.source).toContain('g.history = {');
+		expect(nativeScriptText(kept.payload!.script!)).toContain('g.history = {');
 		const pushed = await nativeView(`export function Page() @{
 	<button onClick={() => history.pushState(null, '', '/next')}>Next</button>
 }`);
@@ -5009,7 +5136,11 @@ export function Page() @{
 	<center><h1>Poll</h1><p>Once</p></center>
 }`);
 		expect(diagnostics).toEqual([]);
-		expect(payload!.nodes.flatMap((node) => (node.kind === 'element' ? [[node.element, node.defaultStyle]] : []))).toEqual([
+		expect(
+			payload!.nodes.flatMap((node) =>
+				node.kind === 'element' ? [[node.element, node.defaultStyle]] : [],
+			),
+		).toEqual([
 			['center', { center: true }],
 			['h1', { bold: true, size: 2 }],
 			['p', undefined],
@@ -5572,7 +5703,9 @@ export function Stepper() @{
 	});
 
 	it('still refuses the method without the typeof test, as its JavaScript would read a page global', async () => {
-		const { payload, diagnostics } = await nativeView(source.replace("if (typeof document === 'undefined') return undefined;\n", ''));
+		const { payload, diagnostics } = await nativeView(
+			source.replace("if (typeof document === 'undefined') return undefined;\n", ''),
+		);
 		expect(payload).toBeNull();
 		expect(diagnostics.some((diagnostic) => diagnostic.severity === 'error')).toBe(true);
 	});
@@ -5707,7 +5840,7 @@ export function Sheet() @{
 			['h2', 'pointerup'],
 		]);
 		expect(payload!.cells).toContainEqual({
-			id: 'module:src/App.tsrx#pressing',
+			id: 'module:src/App.tsui#pressing',
 			name: 'pressing',
 			initial: [],
 		});
@@ -5733,7 +5866,7 @@ export function Sheet() @{
 			},
 			{ op: 'assign', cell: 'state:shown', value: { literal: false } },
 		]);
-		const members = { cell: 'module:src/App.tsrx#pressing' };
+		const members = { cell: 'module:src/App.tsui#pressing' };
 		expect(JSON.stringify(ops(2))).toContain(
 			JSON.stringify({ binary: '===', left: { event: 'target' }, right: { literal: 'h2' } }),
 		);
@@ -6185,5 +6318,22 @@ export function Pressed() @{
 		expect(element.diagnostics.map((d) => d.message)).toContain(
 			'the contextmenu handler reads `event.target`, an element, which JavaScript on a phone cannot hold yet',
 		);
+	});
+
+	it('draws a component by each name its file exports it under', async () => {
+		const page = (used: string) =>
+			`import Card, { Card as Named, Row } from './Card.tsui';\nexport function App() @{ <main><${used} /></main> }`;
+		const card = `export function First() @{ <i>first</i> }
+export function Card() @{ <b>card</b> }
+export const Row = Card;
+export default Card;`;
+		for (const used of ['Card', 'Named', 'Row']) {
+			const { payload, diagnostics } = await payloadOf(
+				{ 'src/Card.tsui': card, 'src/App.tsui': page(used) },
+				'src/App.tsui',
+			);
+			expect(diagnostics, used).toEqual([]);
+			expect(JSON.stringify(payload!.nodes), used).toContain('"text":"card"');
+		}
 	});
 });

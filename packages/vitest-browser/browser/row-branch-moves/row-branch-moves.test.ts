@@ -1,7 +1,7 @@
 import { cleanup, render, renderSSR } from '@markless/vitest-browser';
 import { afterEach, expect, test } from 'vitest';
-import RowBranchPage from './row-branch-page.tsrx';
-import RowHandlerBranchPage from './row-handler-branch-page.tsrx';
+import RowBranchPage from './row-branch-page.tsui';
+import RowHandlerBranchPage from './row-handler-branch-page.tsui';
 
 // Keyed rows holding an @if move and keep their elements when their siblings shift, so CSS transitions survive.
 afterEach(() => cleanup());

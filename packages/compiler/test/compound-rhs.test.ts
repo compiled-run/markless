@@ -41,7 +41,7 @@ type Compiled = Awaited<ReturnType<typeof compileTsrxModule>>;
 
 const compile = (handlerBody: string) =>
 	compileTsrxModule({
-		filename: '/workspace/app/src/Handler.tsrx',
+		filename: '/workspace/app/src/Handler.tsui',
 		source: source(handlerBody),
 		symbols: [],
 	});

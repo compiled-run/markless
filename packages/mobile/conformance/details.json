@@ -318,7 +318,39 @@
 					}
 				}
 			}
-		]
+		],
+		"readers": {
+			"cells": {
+				"details:h2": {
+					"nodes": [
+						"h2",
+						"h3",
+						"h4"
+					],
+					"cases": [
+						"case:h4#hidden"
+					]
+				},
+				"details:h5": {
+					"nodes": [
+						"h5",
+						"h6",
+						"h7",
+						"h8"
+					],
+					"cases": [
+						"case:h7#hidden",
+						"case:h8#hidden"
+					]
+				},
+				"state:peeks": {
+					"nodes": [
+						"h6:text0"
+					]
+				}
+			},
+			"always": {}
+		}
 	},
 	"initial": [
 		[

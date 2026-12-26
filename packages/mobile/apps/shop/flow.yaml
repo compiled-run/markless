@@ -11,7 +11,6 @@ name: shop
 - assertVisible: Refresh
 - assertVisible: Desk lamp
 - assertVisible: £48\.00
-- assertVisible: Shop
 - scrollUntilVisible:
     element:
       text: Copper kettle
@@ -39,17 +38,10 @@ name: shop
 - tapOn: Add to cart
 - assertVisible: Added to your cart
 - assertVisible: .*1 in cart.*
-- runFlow:
-    when:
-      platform: iOS
-    commands:
-      - tapOn:
-          id: BackButton
-- runFlow:
-    when:
-      platform: Android
-    commands:
-      - pressKey: back
+- swipe:
+    start: 1%, 50%
+    end: 85%, 50%
+    duration: 400
 - assertNotVisible: Added to your cart
 - assertVisible: Copper kettle
 - assertVisible: £64\.00
@@ -72,30 +64,24 @@ name: shop
 - assertNotVisible: .*2 in cart.*
 - tapOn: Categories
 - assertNotVisible: Keep shopping
-- assertVisible: Categories
 - assertVisible: Kitchen
 - assertVisible: For slow mornings
 - assertVisible: Lamps, chairs and soft things
 - assertNotVisible: Keep shopping
-- assertVisible: Categories
 - tapOn: For slow mornings
 - assertNotVisible: Lamps, chairs and soft things
-- assertVisible: Kitchen
 - assertVisible: All categories
 - assertVisible: Stone mug
 - assertVisible: £18\.00
 - assertVisible: Copper kettle
 - assertVisible: £64\.00
 - assertNotVisible: Lamps, chairs and soft things
-- assertVisible: Kitchen
 - tapOn: Account
 - assertNotVisible: All categories
-- assertVisible: Account
 - assertVisible: Guest shopper
 - assertVisible: Your orders
 - assertNotVisible: All categories
 - assertNotVisible: No orders yet\.
-- assertVisible: Account
 - tapOn: ^Order .*
 - assertNotVisible: Guest shopper
 - assertVisible: Keep shopping

@@ -1,0 +1,16 @@
+{
+	"rung": "J66",
+	"name": "A module that reads members of a namespace import carries only those members, so the namespace's other exports need nothing a phone lacks",
+	"steps": [
+		{
+			"visible": ["Namespace", "Shown: none"]
+		},
+		{
+			"do": {
+				"tap": "Cheer"
+			},
+			"visible": ["Shown: GO! GO!"],
+			"absent": ["Shown: none"]
+		}
+	]
+}

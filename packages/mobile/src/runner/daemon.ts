@@ -8,7 +8,9 @@ import { APP_SERVER_PORT, ECHO_SERVER_PORT } from '../../proofs/ladder.ts';
 import { startBuiltServer, type BuiltServer } from '../../../../scripts/test-utils/built-server.ts';
 import { startEchoServer } from '../harness/echo-server.ts';
 import { PROOF_REPORT_VERSION, proofVerdict, type ProofReport } from '../harness/report.ts';
+import { pruneProofCache } from '../harness/cache-prune.ts';
 import { androidTools, type AndroidTools } from '../harness/tools.ts';
+import { quitDeviceHub, simulatorStale, simulatorUptime } from '../harness/simctl.ts';
 import {
 	bootPhone,
 	heavyCommand,
@@ -18,7 +20,7 @@ import {
 	withAdmission,
 } from './phones.ts';
 import { parsePhone, phoneId, type PhoneSpec, type PhoneState, transitionPhone } from './pool.ts';
-import { withChunkTempDir } from './chunk-temp.ts';
+import { sweepChunkTemps, withChunkTempDir } from './chunk-temp.ts';
 import { RemoteAway, remoteBoot, runRemoteChunk } from './remote.ts';
 import {
 	checkoutFacts,
@@ -68,6 +70,7 @@ const BOOT_GB = { ios: 3, android: 4 } as const;
 const BOOT_ATTEMPTS = 3;
 const HEALTH_EVERY_MS = 30_000;
 const REFRESH_EVERY_MS = 60_000;
+const PRUNE_EVERY_MS = 6 * 3600_000;
 const AWAY_RETRY_MS = 60_000;
 
 type Phone = {
@@ -405,15 +408,19 @@ async function run(phone: Phone, job: string, name: string, queued: Chunk): Prom
 					HEAVY_CORES: String(CHUNK_CORES),
 					HEAVY_MAX_WAIT: '0',
 				},
-				async (env) => {
+				async (env, startedGroup) => {
+					// Its own process group, so the folder outlives every process the chunk started (Maestro's xcodebuild outlives Maestro).
 					const child = spawn(heavy ?? command[0]!, heavy ? command : command.slice(1), {
 						env,
 						stdio: ['ignore', out, out],
+						detached: true,
 					});
 					children.add(child);
+					if (child.pid !== undefined) startedGroup(child.pid);
 					await new Promise<void>((resolve) => child.on('exit', () => resolve()));
 					children.delete(child);
 				},
+				(line) => log(`${id} ${job} ${name}: ${line}`),
 			);
 		}
 		if (stopping) return;
@@ -459,17 +466,22 @@ async function run(phone: Phone, job: string, name: string, queued: Chunk): Prom
 		const message = `the runner failed this chunk: ${error instanceof Error ? error.message : String(error)}`;
 		log(`${id}: ${message}`);
 		const current = readJson<Chunk>(chunkFile(job, name))!;
+		// A rung the chunk already ran keeps its own result; only the others failed with the runner.
+		const written = readJson<RungResult[]>(chunkResultFile(job, name)) ?? [];
 		if (current.state === 'running')
 			writeJson(
 				chunkFile(job, name),
 				transitionChunk(current, {
 					type: 'finish',
-					results: current.rungs.map((rung) => ({
-						name: rung,
-						failure: { step: -1, action: 'runner', role: 'unknown', message },
-						installSeconds: 0,
-						flowSeconds: 0,
-					})),
+					results: current.rungs.map(
+						(rung) =>
+							written.find((result) => result.name === rung) ?? {
+								name: rung,
+								failure: { step: -1, action: 'runner', role: 'unknown' as const, message },
+								installSeconds: 0,
+								flowSeconds: 0,
+							},
+					),
 					phoneLost: false,
 					at: Date.now(),
 				}),
@@ -573,6 +585,30 @@ async function takeNext(phone: Phone): Promise<void> {
 		return;
 	}
 	phone.checkedAt = Date.now();
+	// Between chunks, a simulator booted longer than a day restarts first: one up for days slows every tap.
+	if (phone.spec.platform === 'ios') {
+		const quit = await quitDeviceHub().catch((error: Error) => {
+			log(error.message);
+			return [];
+		});
+		if (quit.length > 0) {
+			log(
+				`quit Xcode's DeviceHub (pid ${quit.join(', ')}), which attaches a hardware keyboard to booted simulators; restarting ${phoneId(phone.spec)} without it`,
+			);
+			move(phone, { type: 'lost', reason: "Xcode's DeviceHub was running" });
+			await boot(phone, true);
+			return;
+		}
+		const up = await simulatorUptime(phone.state.device);
+		if (simulatorStale(up)) {
+			log(
+				`${phoneId(phone.spec)} has been booted ${(up! / 3600).toFixed(1)} h, longer than a day; restarting it between chunks`,
+			);
+			move(phone, { type: 'lost', reason: 'booted longer than a day' });
+			await boot(phone, true);
+			return;
+		}
+	}
 	if (standsBy(phone.spec, phones)) return;
 	// Read again after the check: another phone of this platform may have taken the chunk meanwhile.
 	const next = nextChunk(phone.spec.platform);
@@ -590,6 +626,7 @@ async function health(phone: Phone): Promise<void> {
 		await restart(phone, 'health check');
 }
 
+sweepChunkTemps(log);
 // A chunk left running by a runner that stopped has no owner now.
 for (const id of jobIds()) {
 	const job = jobDir(id);
@@ -626,7 +663,20 @@ for (const phone of phones) {
 	busy.add(phone);
 	void boot(phone, false).finally(() => busy.delete(phone));
 }
+let prunedAt = 0;
+const pruneWhenIdle = () => {
+	if (Date.now() - prunedAt < PRUNE_EVERY_MS) return;
+	if (busy.size > 0 || jobIds().some((id) => jobStarted(chunksOf(jobDir(id)).map(({ chunk }) => chunk)))) return;
+	prunedAt = Date.now();
+	try {
+		const { removed, bytes } = pruneProofCache();
+		if (removed > 0) log(`pruned ${removed} unused cache entries (${(bytes / 2 ** 30).toFixed(1)} GB)`);
+	} catch (error) {
+		log(`cache prune failed: ${error instanceof Error ? error.message : String(error)}`);
+	}
+};
 for (;;) {
+	pruneWhenIdle();
 	// Before the phones take work (each stays in `busy` until its pass settles); read through a call, async moves change it.
 	const upstream = refreshNow();
 	if (upstream.state === 'idle') {

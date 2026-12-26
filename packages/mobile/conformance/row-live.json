@@ -1197,7 +1197,18 @@
 					}
 				]
 			}
-		]
+		],
+		"readers": {
+			"cells": {
+				"state:failed": {
+					"nodes": [
+						"h3",
+						"h3:text0"
+					]
+				}
+			},
+			"always": {}
+		}
 	},
 	"initial": [
 		[

@@ -1,7 +1,7 @@
 import type { RuntimeAsyncComputedNode } from './graph-async-load.ts';
-import type { RuntimeComputedNode } from './graph-computed.ts';
-import { readPath } from './graph-core.ts';
-import { isAsyncSnapshotMetaKey, type DirtyPath } from './graph-scheduler.ts';
+import type { RuntimeComputedNode } from './graph/computed.ts';
+import { readPath } from './graph/core.ts';
+import { isAsyncSnapshotMetaKey, type DirtyPath } from './graph/scheduler.ts';
 import type {
 	RuntimeGraphAsyncSnapshot,
 	RuntimeGraphRead,
@@ -57,7 +57,7 @@ const WHOLE_NODE: ReadonlyArray<ReadonlyArray<string>> = Object.freeze([Object.f
  * reports the graph paths that changed. It never mutates either value: the
  * caller replaces the node's value pointer and invalidates the reported paths.
  *
- * Rules (specs/framework/03-state-graph.md "Derived reconciliation"):
+ * Rules (docs/specs/framework/03-state-graph.md "Derived reconciliation"):
  * - identical references are unchanged, unless a write touched that object in
  *   this flush, in which case the touched remainders are reported; the same
  *   holds when only the previous value held the written object, because an
@@ -387,6 +387,10 @@ export const createDerivedReconcilePlane: DerivedReconcilePlaneFactory = (intern
 	// next reconciliation would have needed is already gone: it reports the
 	// whole node instead of trusting reference identity.
 	const baselineStale = new Set<RuntimeComputedNode>();
+	// Nodes that have computed at least once: only those have a previous value
+	// to compare with. Before that the page shows what a render worked out, and
+	// this graph does not know it.
+	const computedBefore = new WeakSet<RuntimeComputedNode>();
 
 	const changedPaths = (
 		computed: RuntimeComputedNode,
@@ -432,9 +436,15 @@ export const createDerivedReconcilePlane: DerivedReconcilePlaneFactory = (intern
 		reconcileComputed(computed, previous) {
 			// The node has already swapped its new value in, so the diff runs
 			// against the value it published last and the one it just produced.
-			const changed = invalidated.has(computed)
-				? changedPaths(computed, previous, computed.value)
-				: [];
+			// Before its first there is none, and `undefined` stands for that: a
+			// first `undefined` must not read as "no change".
+			const first = !computedBefore.has(computed);
+			computedBefore.add(computed);
+			const changed = !invalidated.has(computed)
+				? []
+				: first && computed.value === undefined
+					? [[]]
+					: changedPaths(computed, previous, computed.value);
 			invalidated.delete(computed);
 			baselineStale.delete(computed);
 			if (changed.length === 0) return;

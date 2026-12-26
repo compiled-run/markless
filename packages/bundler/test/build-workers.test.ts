@@ -17,6 +17,8 @@ import {
 	createPersistentCompileCache,
 } from '../src/compile-store.ts';
 import {
+	anotherWorkerPays,
+	everyWorkerPays,
 	compileWorkerPids,
 	createCompileWorkerPool,
 	retireCompileWorkers,
@@ -40,25 +42,21 @@ const counter = (name: string) =>
 		'}',
 	].join('\n');
 const input = (name: string) => ({
-	filename: `/app/${name}.tsrx`,
-	moduleId: `${name}.tsrx`,
+	filename: `/app/${name}.tsui`,
+	moduleId: `${name}.tsui`,
 	source: counter(name),
 	symbols: [],
 });
 
 async function onlinePool(options: Parameters<typeof createCompileWorkerPool>[0]) {
 	const pool = createCompileWorkerPool(options);
-	// The first request boots a worker and compiles on this thread until one is online.
-	pool.run(input('Boot'), 'boot');
-	for (let turn = 0; turn < 500; turn++) {
-		const probe = pool.run(input('Probe'), `probe-${turn}`);
-		if (probe) {
-			await probe;
-			return pool;
-		}
+	// The first request boots a worker; until one is online a compile is handed back to this thread, answered with nothing.
+	void pool.run(input('Boot'), 'boot');
+	// How long a boot takes depends on the machine; the test's own timeout ends one that never comes.
+	for (let turn = 0; ; turn++) {
+		if (await pool.run(input('Probe'), `probe-${turn}`)) return pool;
 		await new Promise((resolve) => setTimeout(resolve, 10));
 	}
-	throw new Error('no compile worker came online');
 }
 
 test('a compile on a worker thread equals the same compile on this thread', async () => {
@@ -154,8 +152,8 @@ const deviceUse = [
 
 test('a compile with the device facts runs on a worker, and the facts apply there', async () => {
 	const deviceInput = {
-		filename: '/app/App.tsrx',
-		moduleId: 'App.tsrx',
+		filename: '/app/App.tsui',
+		moduleId: 'App.tsui',
 		source: deviceUse,
 		symbols: [],
 		deviceTargetFacts: DEVICE_TARGET_FACTS,
@@ -173,8 +171,8 @@ test('a compile with the device facts runs on a worker, and the facts apply ther
 
 test("a web build's compiles all run on the workers", async () => {
 	const directory = realpathSync(mkdtempSync(join(scratch, 'web-build-')));
-	writeFileSync(join(directory, 'Counter.tsrx'), counter('Counter'));
-	writeFileSync(join(directory, 'entry.js'), "export { default } from './Counter.tsrx';\n");
+	writeFileSync(join(directory, 'Counter.tsui'), counter('Counter'));
+	writeFileSync(join(directory, 'entry.js'), "export { default } from './Counter.tsui';\n");
 	const pool = await onlinePool({ size: 1 });
 	const answers: Promise<unknown>[] = [];
 	useCompileRunner((compileInput, key) => {
@@ -247,8 +245,8 @@ test('retired compile processes exit, and a later compile starts new ones', asyn
 
 test('a build retires its compile processes once its module graph is built', async () => {
 	const directory = realpathSync(mkdtempSync(join(scratch, 'graph-')));
-	writeFileSync(join(directory, 'Counter.tsrx'), counter('Counter'));
-	writeFileSync(join(directory, 'entry.js'), "export { default } from './Counter.tsrx';\n");
+	writeFileSync(join(directory, 'Counter.tsui'), counter('Counter'));
+	writeFileSync(join(directory, 'entry.js'), "export { default } from './Counter.tsui';\n");
 	const pool = await onlinePool({ size: 1 });
 	useCompileRunner(pool.run);
 	const pids = compileWorkerPids();
@@ -311,15 +309,104 @@ test('a module graph that keeps compiles waiting grows the pool to its full size
 	// A process's compile pool is as large as the largest size any build in it asked for.
 	const size = 4;
 	const pool = await onlinePool({ size });
-	let most = 0;
-	const watch = setInterval(() => (most = Math.max(most, compileWorkerPids().length)), 5);
-	const names = Array.from({ length: 400 }, (_, index) => `Graph${index}`);
-	await Promise.all(names.map((name) => pool.run(input(name), name)));
-	clearInterval(watch);
-	most = Math.max(most, compileWorkerPids().length);
-	expect(most).toBe(size);
+	const runs: Promise<unknown>[] = [];
+	let answers = 0;
+	const queueMany = () => {
+		for (let count = 0; count < 5000; count++) {
+			const name = `Graph${runs.length}`;
+			runs.push(Promise.resolve(pool.run(input(name), name)).then(() => answers++));
+		}
+	};
+	// The pool decides at each answer, from the work still queued, so the queue is never let run out.
+	const nextAnswers = async (count: number) => {
+		const until = answers + count;
+		while (answers < until) {
+			if (runs.length - answers < 2500) queueMany();
+			expect(compileWorkerPids().length).toBeLessThanOrEqual(size);
+			await new Promise((resolve) => setImmediate(resolve));
+		}
+	};
+	while (compileWorkerPids().length < size) await nextAnswers(1);
+	await nextAnswers(200);
+	expect(compileWorkerPids()).toHaveLength(size);
+	// With its processes gone the pool hands back the compiles still queued, which nothing here needs.
+	for (const pid of compileWorkerPids()) process.kill(pid);
+	await Promise.all(runs);
 	await pool.close();
 	await retireCompileWorkers();
+	// Only ends a pool that never fills: four start-ups pass the usual 5 s on a loaded machine.
+}, 60_000);
+
+test('another worker starts only when each worker has clearly more waiting than a start-up', () => {
+	const startUp = 100;
+	const endsAt = (work: number, workers: number) => work / workers;
+	const pays = (waitingMs: number, workers: number, idleShare = 1, idleLostMs = 0) =>
+		anotherWorkerPays({ waitingMs, startUpMs: startUp, workers, idleShare, idleLostMs });
+	for (const workers of [1, 2, 6]) {
+		const clearly = 2 * startUp * workers;
+		expect(pays(0, workers)).toBe(false);
+		expect(pays(clearly, workers)).toBe(false);
+		expect(pays(clearly + 1, workers)).toBe(true);
+		expect(pays(clearly * 10, workers, 0.05)).toBe(false);
+		expect(pays(clearly * 10, workers, 0.2)).toBe(true);
+		expect(pays(clearly * 1000, workers, 0)).toBe(false);
+		// A short queue that keeps refilling: the idle time already lost says what the queue does not.
+		expect(pays(startUp / 2, workers, 0.2, startUp)).toBe(false);
+		expect(pays(startUp / 2, workers, 0.2, 2 * startUp)).toBe(true);
+		expect(endsAt(clearly + startUp, workers + 1)).toBeLessThan(endsAt(clearly, workers));
+	}
+});
+
+test('a build with far more work than all workers cost to start may start them all', () => {
+	const startUpMs = 180;
+	for (const size of [1, 3, 7]) {
+		const allStarted = startUpMs * size;
+		expect(everyWorkerPays({ workMs: allStarted, startUpMs, size })).toBe(false);
+		expect(everyWorkerPays({ workMs: 2 * allStarted, startUpMs, size })).toBe(false);
+		expect(everyWorkerPays({ workMs: 2 * allStarted + 1, startUpMs, size })).toBe(true);
+	}
+});
+
+test('compiles asked for in one burst wait for the first process, and this thread takes some while it boots', async () => {
+	await retireCompileWorkers();
+	const pool = createCompileWorkerPool({ size: 1 });
+	const names = Array.from({ length: 400 }, (_, index) => `Burst${index}`);
+	let here = 0;
+	useCompileRunner(async (compileInput, key) => {
+		const answer = await pool.run(compileInput, key);
+		if (!answer) here++;
+		return answer;
+	});
+	await Promise.all(names.map((name) => compileTsrxModule(input(name))));
+	expect(here).toBeGreaterThan(0);
+	expect(here).toBeLessThan(names.length);
+	await pool.close();
+	await retireCompileWorkers();
+});
+
+test('a chunk thread loads neither the whole compiler nor the code that starts workers', () => {
+	const tasks = new URL('../src/build/chunk-tasks.ts', import.meta.url).href;
+	const loaded: string[] = JSON.parse(
+		execFileSync(
+			process.execPath,
+			[
+				'--input-type=module',
+				'--eval',
+				`import { registerHooks } from 'node:module';
+				const loaded = [];
+				registerHooks({ load: (url, context, next) => (loaded.push(url), next(url, context)) });
+				await import(${JSON.stringify(tasks)});
+				console.log(JSON.stringify(loaded));`,
+			],
+			{ encoding: 'utf8' },
+		),
+	);
+	const tree = new URL('../../', import.meta.url).href;
+	const own = loaded.filter((url) => url.startsWith(tree)).map((url) => url.slice(tree.length));
+	expect(own).toContain('bundler/src/build/chunk-tasks.ts');
+	expect(own).not.toContain('compiler/src/index.ts');
+	expect(own).not.toContain('bundler/src/build-workers.ts');
+	expect(own.filter((file) => file.startsWith('serializer/'))).toEqual([]);
 });
 
 test('a compile process starts no build workers of its own', async () => {

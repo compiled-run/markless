@@ -511,6 +511,39 @@ function magnifier(): Drawing {
 	return s.done(0);
 }
 
+/** The sound toggle's speaker: a washed cone with two sound waves when on, a cross when off. */
+function speaker(on: boolean): Drawing {
+	const s = new Sheet(48, 48, on ? 15 : 16, false, true);
+	const cone: P[] = [[7, 19], [14, 19], [25, 10], [25, 38], [14, 29], [7, 29]];
+	s.wash(cone, 1.2, 1.5);
+	s.shape(cone, 1.9, 1.2);
+	s.tone(quad(8, 20, 14, 28), 45, 1.6);
+	if (on) {
+		s.line(arc(25, 24, 7, 8, -48, 48, 10), 1.8, 0.2);
+		s.line(arc(25, 24, 14, 16, -46, 46, 14), 1.8, 0.2);
+	} else {
+		s.line([[31, 18], [42, 30]], 2, 0.2);
+		s.line([[42, 18], [31, 30]], 2, 0.2);
+	}
+	return s.done();
+}
+
+function githubMark(): Drawing {
+	const rim = wander(ellipse(24, 23.7, 19.8, 19.9), 17, .82, 3);
+	const cutout = 'M18 45L18 38Q12 39 10 35Q9 32 6 31Q9 29 12 33Q14 36 18 35Q18 33 20 31'
+		+ 'Q10 30 10 22Q10 19 12 16Q11 13 12 9Q15 9 19 12Q24 10.7 29 12Q32 9.6 36 9Q37 13 36 16'
+		+ 'Q39 19 38 24Q37 30 28 31Q30 33 30 36L30 45Z';
+	return {
+		width: 48, height: 48, box: [2, 2, 44, 44],
+		layers: [
+			{ kind: 'wash', d: wash(move(rim, 0, 1.8), 450, .8, .8) },
+			{ kind: 'hatch', d: hatch([...arc(24, 24, 22, 22, 2, 100), ...arc(24, 24, 18, 18, 100, 2)], -.8, 1.9, 77) },
+			{ kind: 'ink', d: pathOf(rim, true) + outline(rim, { w: 1.15, heavy: .5, seed: 75 }) },
+			{ kind: 'paper', d: cutout },
+		],
+	};
+}
+
 /** The part of one disc a second disc does not cover, traced as one ring. */
 function crescent(o: P, r: number, i: P, ri: number): P[] {
 	const run = (c: P, rr: number, keep: (p: P) => boolean): P[] => {
@@ -557,7 +590,6 @@ export function edges() {
 	return Object.fromEntries(Object.entries(EDGE_SIZES).map(([name, [w, h]], k) => [name, edge(w, h, 20 + k, name === 'panel' ? 16 : 10)])) as Record<keyof typeof EDGE_SIZES, Drawing>;
 }
 
-/** The toggle's two drawings, frozen into a module so they render inline with no request. */
 export function themeArt() {
-	return { sun: sun(), moon: moon(), magnifier: magnifier() };
+	return { sun: sun(), moon: moon(), magnifier: magnifier(), soundOn: speaker(true), soundOff: speaker(false), github: githubMark() };
 }

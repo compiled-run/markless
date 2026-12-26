@@ -16,9 +16,9 @@ import type {
  * Every sibling is classified, never guessed — the same sweep the repeat's row
  * offset uses. An element is a host record at that exact child index
  * (collect-elements mints a host id for every host element, so an element
- * without one cannot exist), and it counts as itself plus every element it
- * renders beneath it: these are counts of elements in document order, not of
- * sibling positions, so `<span><i></i></span>` is two.
+ * without one cannot exist). A chunk's element count takes it with every element
+ * beneath it, so `<span><i></i></span>` is two; beside a hole it is one, because
+ * rows filling the hole are placed among their parent's children.
  * Static text and a `{text}` slot occupy an index
  * and render no element. Anything whose element count render time decides -
  * a repeat, an async boundary, a dynamic host that may be omitted, a branch
@@ -48,6 +48,8 @@ type Scope = {
 	readonly childIndexes: Map<SemanticMarkupChunk, ChildIndex>;
 	// The census one step of an element address takes: a host counts once, without its subtree, and a block once.
 	readonly siblingsOnly: boolean;
+	// Whether a host counts with every element beneath it.
+	readonly subtrees: boolean;
 	readonly input: ChunkScopeInput;
 };
 
@@ -103,6 +105,7 @@ export function projectionPlacementFields(
 	}
 
 	const site = sites[0]!;
+	const beside: Scope = { ...scope, subtrees: false };
 	const parentPath = site.path.slice(0, -1);
 	const index = site.path[site.path.length - 1] ?? 0;
 	const insideConstruct = site.chunk.id !== input.rootChunkId;
@@ -118,7 +121,7 @@ export function projectionPlacementFields(
 		projection: {
 			...(parentHost ? { parentHostNodeId: parentHost.hostNodeId } : {}),
 			elementsBeforeProjection: countSiblings(
-				scope,
+				beside,
 				site.chunk,
 				parentPath,
 				(candidate) => candidate < index,
@@ -126,7 +129,7 @@ export function projectionPlacementFields(
 				UNKNOWN,
 			),
 			elementsAfterProjection: countSiblings(
-				scope,
+				beside,
 				site.chunk,
 				parentPath,
 				(candidate) => candidate > index,
@@ -200,6 +203,7 @@ function scopeOf(input: ChunkScopeInput, siblingsOnly = false): Scope {
 function createScope(input: ChunkScopeInput, siblingsOnly: boolean): Scope {
 	return {
 		siblingsOnly,
+		subtrees: !siblingsOnly,
 		chunks: input.chunks,
 		switchComponents: new Set(
 			input.branchSites.flatMap((site) =>
@@ -315,7 +319,7 @@ function positionCount(
 	projection: ModuleGraphInterfaceElementCount,
 ): ModuleGraphInterfaceElementCount {
 	if (position.host) {
-		if (scope.siblingsOnly) return 1;
+		if (!scope.subtrees) return 1;
 		// A host is itself plus everything it renders beneath it, so a DOM census
 		// walking the served markup meets the same number.
 		const inside = countSiblings(

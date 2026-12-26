@@ -4,7 +4,7 @@ export type GuideSource = {
 	readonly summary: string;
 	readonly what: string;
 	readonly how: string;
-	/** A whole .tsrx file that raises this code, so the page can show the broken version above the fix. */
+	/** A whole .tsui file that raises this code, so the page can show the broken version above the fix. */
 	readonly before?: readonly string[];
 	readonly example?: readonly string[];
 };
@@ -47,10 +47,10 @@ export const guides: Readonly<Record<string, GuideSource>> = {
 	MARKLESS_SHARED_SUBTREE_SPLIT: {
 		summary: 'A part of a subtree shared() widget sits in another file and would start a second copy inside the widget.',
 		what: 'A subtree value defined in a file with no component of its own is rooted separately in each file that uses it. A part rendered from another file therefore starts its own copy instead of joining the widget around it.',
-		how: 'Move the part into the file of the component that renders it, so both are parts of one widget. For example, a `Panel` that `Tabs` rendered from `panel.tsrx` moves into `tabs-ui.tsrx`:',
+		how: 'Move the part into the file of the component that renders it, so both are parts of one widget. For example, a `Panel` that `Tabs` rendered from `panel.tsui` moves into `tabs-ui.tsui`:',
 		example: [
-			'// tabs-ui.tsrx',
-			"import { tabs } from './tabs.tsrx';",
+			'// tabs-ui.tsui',
+			"import { tabs } from './tabs.tsui';",
 			'',
 			'export function Tabs() @{',
 			'\t<div><button onClick={() => (tabs.open = tabs.open + 1)}>Next</button><Panel /></div>',
@@ -105,7 +105,7 @@ export const guides: Readonly<Record<string, GuideSource>> = {
 	},
 	MARKLESS_TYPE_STRIP_PARAMETER_PROPERTY: {
 		summary: 'A class constructor declares a field in its parameter list (`constructor(public sku: string)`).',
-		what: 'Markless turns .tsrx code into JavaScript only by removing types. A TypeScript parameter property declares a field and assigns it; with only the types removed it would be an ordinary parameter and the field would be gone.',
+		what: 'Markless turns .tsui code into JavaScript only by removing types. A TypeScript parameter property declares a field and assigns it; with only the types removed it would be an ordinary parameter and the field would be gone.',
 		how: 'Declare the field in the class body and assign it in the constructor.',
 		example: [
 			'class Item {',
@@ -116,21 +116,20 @@ export const guides: Readonly<Record<string, GuideSource>> = {
 			'}',
 		],
 	},
-	MARKLESS_ATTACH_NO_START_TRIGGER: {
-		summary: 'Nothing on a server-rendered page starts this attach function.',
-		what: 'On a page the server renders, `attach` waits until something on its element asks for code: an event handler on the element or inside it, or `onVisible` or `onIdle` on the element itself. This element has none of those, so the function never runs there.',
-		how: 'Add `onVisible` to start it when the element scrolls into view, or `onIdle` to start it once the page is idle. An element that only ever renders in the browser needs one too: the build cannot tell it apart from one the server renders.',
+	MARKLESS_ROW_BEHAVIOR_INPUT_UNSUPPORTED: {
+		summary: 'An `attach` argument in a `@for` row reads the row in a way the browser cannot pass.',
+		what: 'Each row runs its `attach` with arguments read from that row, when it starts and again whenever they change. The browser can pass the row item or a field path in it (`row`, `row.id`, `row.owner.name`), a constant, or state. It cannot pass the row index, a row of an enclosing `@for`, or an expression computed from the row, so that argument would arrive as `undefined`.',
+		how: 'Pass the row item or the field you need, and compute the rest inside the `attach` function.',
 		example: [
-			'<canvas',
-			'\tattach={(canvas) => drawChart(canvas)}',
-			'\tonVisible={() => {}}',
-			'/>',
+			'@for (const row of rows; key row.id) {',
+			'\t<li attach={highlight(row.tags)}>{row.name}</li>',
+			'}',
 		],
 	},
 	MARKLESS_GLOBAL_EVENT_UNKNOWN: {
 		summary: 'An `onDocument…` or `onWindow…` prop names an event that never reaches the document or the window.',
 		what: '`onDocument…` listens on the document and `onWindow…` on the window. Some events fire on one element and do not bubble up, such as `focus`, `mouseenter` or a video\'s `play`, so a listener on the document never hears them. Others exist only on the window, such as `resize`, or the name is not an event at all.',
-		how: 'The error names the prop to write when there is one: the bubbling form on the same target (`onDocumentFocusIn` for `onDocumentFocus`, `onDocumentPointerOver` for `onDocumentPointerEnter`), or the same event on the other target (`onWindowResize` for `onDocumentResize`). For an event on one element, put an ordinary `on…` prop on that element.',
+		how: 'The error names the prop to write when there is one: the bubbling form on the same target (`onDocumentFocusIn` for `onDocumentFocus`, `onDocumentPointerOver` for `onDocumentPointerEnter`), or the same event on the other target (`onWindowResize` for `onDocumentResize`). For an event on one element, put an ordinary `on…` prop on that element. An event of the app\'s own is not one the browser sends to the document: to let one component react to something another did, write it to a `shared()` state both read.',
 		before: [
 			"import { state } from '@markless/core';",
 			'',
@@ -188,8 +187,8 @@ export const guides: Readonly<Record<string, GuideSource>> = {
 		],
 	},
 	MARKLESS_FRAMEWORK_IMPORT_REQUIRED: {
-		summary: 'A .tsrx file calls state() or another Markless function without importing it.',
-		what: 'In a `.tsrx` file, Markless treats `state`, `computed`, `element`, `shared`, and `storage` as its own names. This call uses one of those names, but the name does not come from an import of `@markless/core`.',
+		summary: 'A .tsui file calls state() or another Markless function without importing it.',
+		what: 'In a `.tsui` file, Markless treats `state`, `computed`, `element`, `shared`, and `storage` as its own names. This call uses one of those names, but the name does not come from an import of `@markless/core`.',
 		how: 'If you meant the Markless function, import it. If you wrote your own helper with that name, rename the helper.',
 		example: ["import { state } from '@markless/core';"],
 		before: [
@@ -203,7 +202,7 @@ export const guides: Readonly<Record<string, GuideSource>> = {
 	MARKLESS_FRAMEWORK_API_RUNTIME_CALL: {
 		summary: 'A Markless function like state() ran without Markless rewriting it first.',
 		what: 'Functions like `state()` and `computed()` only work after Markless rewrites them while it builds your app. This call ran as plain JavaScript, so it threw.',
-		how: 'Move the call into a `.tsrx` file. Do not call these functions from a plain `.ts` or `.js` file.',
+		how: 'Move the call into a `.tsui` file. Do not call these functions from a plain `.ts` or `.js` file.',
 	},
 	MARKLESS_FRAMEWORK_API_ALIAS_UNSUPPORTED: {
 		summary: 'A Markless function was copied into a variable or passed around as a value.',
@@ -284,6 +283,16 @@ export const guides: Readonly<Record<string, GuideSource>> = {
 		what: 'A `computed()` reads values and returns a result. This one also writes to state, and that write wakes the same computed again.',
 		how: 'Keep `computed()` free of writes. Move the write into an event handler.',
 	},
+	MARKLESS_UPDATE_MOMENT_WRITES_STATE: {
+		summary: 'A function given to onBeforeUpdate, onAfterUpdate or onBeforeRemove writes to state.',
+		what: 'These functions run while Markless changes an element on screen to match new state. A write there starts another change from inside this one, and that change can call the same function again.',
+		how: 'Write state in the event handler that started the change. Use these functions only to read and animate the element they are given.',
+		example: [
+			'let count = state(0);',
+			'<button onClick={() => (count = count + 1)}>Add</button>',
+			'<p onAfterUpdate={(paragraph) => paragraph.animate([{ opacity: 0.4 }, { opacity: 1 }], 200)}>{count}</p>',
+		],
+	},
 	MARKLESS_STATE_WRITE_IN_TEMPLATE: {
 		summary: 'An expression in the markup writes to state.',
 		what: 'Expressions in markup only read values. This one also writes to state, and the write wakes the same expression again.',
@@ -362,8 +371,8 @@ export const guides: Readonly<Record<string, GuideSource>> = {
 		how: 'Pick a key field that is unique across the whole list, like an id. Then check the data for repeated values.',
 	},
 	MARKLESS_ASYNC_BOUNDARY_REQUIRED: {
-		summary: 'The markup reads an async computed() outside an @try block.',
-		what: 'An async `computed()` can still be loading, or it can fail. The page needs to know what to show in both cases.',
+		summary: 'The markup or a component body statement reads an async computed() outside an @try block.',
+		what: 'An async `computed()` can still be loading, or it can fail. The page needs to know what to show in both cases. A statement in the component body runs once, before the value arrives. The one exception is a page body statement that also sets `http.response`: the server runs it once the value has arrived, before the response starts.',
 		how: 'Put the read inside `@try`, with a `@pending` branch for loading and a `@catch` branch for failure.',
 		example: [
 			'@try {',
@@ -487,9 +496,25 @@ export const guides: Readonly<Record<string, GuideSource>> = {
 		before: [
 			"import { shared, state } from '@markless/core';",
 			'',
-			"export const menu = shared(() => state({ open: false }), { scope: 'widget' });",
+			'export const menu = shared(',
+			'\t() => {',
+			'\t\tconst status = state({ open: false });',
+			'\t\treturn status;',
+			'\t},',
+			"\t{ scope: 'widget' },",
+			');',
 		],
-		example: ["export const menu = shared(() => state({ open: false }), { scope: 'subtree' });"],
+		example: [
+			"import { shared, state } from '@markless/core';",
+			'',
+			'export const menu = shared(',
+			'\t() => {',
+			'\t\tconst status = state({ open: false });',
+			'\t\treturn status;',
+			'\t},',
+			"\t{ scope: 'subtree' },",
+			');',
+		],
 	},
 	MARKLESS_SERIALIZE_UNSUPPORTED_VALUE: {
 		summary: 'State holds a value that Markless cannot send from the server to the browser.',
@@ -504,7 +529,7 @@ export const guides: Readonly<Record<string, GuideSource>> = {
 	MARKLESS_COMPONENT_IMPORT_CYCLE: {
 		summary: "Two or more files render each other's components.",
 		what: 'Markless compiles each file against what the files it renders publish once they are compiled. When files render each other, like a comment that renders its replies from another file and replies that render comments, neither can finish first, so the build stops instead of waiting forever.',
-		how: "Move the components that render each other into one `.tsrx` file. Inside one file a component can render itself, or another component of the same file, at any depth. A component that holds `@try` has to be that file's default export.",
+		how: "Move the components that render each other into one `.tsui` file. Inside one file a component can render itself, or another component of the same file, at any depth. A component that holds `@try` has to be that file's default export.",
 		example: [
 			'export default function Comment({ item }) @{',
 			'\t<div>{item.text}<Replies items={item.replies} /></div>',
@@ -534,6 +559,23 @@ export const guides: Readonly<Record<string, GuideSource>> = {
 			'<button>{label}</button>',
 		],
 	},
+	MARKLESS_COMPONENT_PROP_CALLED_IN_RENDER: {
+		summary: 'A component calls a function it received as a prop while it renders.',
+		what: 'A component gets each prop as the plain value its caller passed: text, a number, a boolean or data. A function prop reaches it only as an event handler, to run later in the browser. Calling one in the markup, an `@if` or `@for`, or the component body fails when the page renders, so the page shows nothing.',
+		how: 'Read the value instead of calling a function for it. Keep state that several components use in `shared()`, which any component can read directly. Or have the caller work the value out with `computed()` and pass the result as a prop. Calling the prop from an event handler stays allowed.',
+		before: [
+			'export function Row({ ink, isPicked }: { ink: string; isPicked: (ink: string) => boolean }) @{',
+			"\t<li>{isPicked(ink) ? 'In basket' : ink}</li>",
+			'}',
+		],
+		example: [
+			"import { basket } from './basket.tsui';",
+			'',
+			'export function Row({ ink }: { ink: string }) @{',
+			"\t<li>{basket.inks.includes(ink) ? 'In basket' : ink}</li>",
+			'}',
+		],
+	},
 	MARKLESS_BLOCK_SIBLING_NODES: {
 		summary: 'A block holds two or more nodes side by side.',
 		what: 'A component body renders exactly one node, and so does each `@if`, `@else`, `@for`, `@empty`, `@switch` case, `@try`, `@pending` and `@catch` arm. A node is an element, a fragment, or another `@` block. Here a second node follows the first in the same block.',
@@ -550,9 +592,14 @@ export const guides: Readonly<Record<string, GuideSource>> = {
 		],
 	},
 	MARKLESS_PARSE_ERROR: {
-		summary: 'Markless could not read a .tsrx file.',
+		summary: 'Markless could not read a .tsui file.',
 		what: 'Markless could not read this file. The text after "reported:" names the problem.',
-		how: 'Fix the syntax at the line in the message. The page on [reading a .tsrx file](/start/reading-tsrx) shows the rules.',
+		how: 'Fix the syntax at the line in the message. The page on [reading a .tsui file](/start/reading-tsui) shows the rules.',
+	},
+	MARKLESS_TSRX_FILE_UNSUPPORTED: {
+		summary: 'A file still ends in .tsrx. Markless files end in .tsui.',
+		what: 'Markless reads `.tsui` files. The file in the message has the ending they had before, so the dev server, the build and the type check stop at it. The syntax inside the file is the same.',
+		how: 'Commit your work, then run `npx create-markless upgrade tsui` in the project. It renames each file and updates the imports and settings that name it. When the message names an installed package, update that package instead.',
 	},
 	MARKLESS_ELEMENT_HANDLE_REQUIRED: {
 		summary: 'The el prop gets something other than an element() handle.',
@@ -584,6 +631,32 @@ export const guides: Readonly<Record<string, GuideSource>> = {
 		summary: 'storage() gets more than a key and a fallback.',
 		what: 'A `storage()` value takes a key and a fallback, or only a fallback. It has no options: it always follows your other open tabs of the site.',
 		how: "Remove the third argument, like `storage('theme', 'light')`.",
+	},
+	MARKLESS_SHARED_STORAGE_SCOPE: {
+		summary: "A shared() with `scope: 'subtree'` or `scope: 'container'` declares a storage() value.",
+		what: "A `storage()` key is one saved value for the whole browser: every page, tab and container that reads the key sees the same value. A `'subtree'` or `'container'` scope gives each widget or container its own copy of the shared() value, so the copies could not stay separate and keep the saved value too.",
+		how: "Declare the `storage()` in an app-wide `shared()`: leave out the scope option, or write `{ scope: 'app' }`. If each widget needs its own value, keep a `state()` in the shared() and pass the saved value in from a component.",
+		before: [
+			"import { shared, storage } from '@markless/core';",
+			'',
+			'export const menu = shared(() => {',
+			"	let pinned = storage('menu-pinned', 'no');",
+			'	return { pinned };',
+			"}, { scope: 'subtree' });",
+		],
+		example: [
+			"import { shared, storage } from '@markless/core';",
+			'',
+			'export const menu = shared(() => {',
+			"	let pinned = storage('menu-pinned', 'no');",
+			'	return { pinned };',
+			'});',
+		],
+	},
+	MARKLESS_SHARED_STORAGE_SEED: {
+		summary: 'A component body assigns a storage() value that a shared() returns.',
+		what: 'An assignment to a `shared()` field in a component body sets that field each time the page is rendered. A `storage()` field holds the value the visitor saved, so setting it there would replace the saved value every time the page is shown.',
+		how: 'Write the value from an event handler. To change what a first visit starts with, change the fallback in `storage(key, fallback)`.',
 	},
 	MARKLESS_CAPTURE_OPAQUE_PROP: {
 		summary: 'An event handler uses a prop whose value the browser cannot get back.',
@@ -617,8 +690,8 @@ export const guides: Readonly<Record<string, GuideSource>> = {
 		how: 'Delete the `markless-allow` comment.',
 	},
 	MARKLESS_COMPILE_BLOCKED: {
-		summary: 'A .tsrx file has errors, so the build stopped.',
-		what: 'This line is a summary. The build found errors in one `.tsrx` file and stopped.',
+		summary: 'A .tsui file has errors, so the build stopped.',
+		what: 'This line is a summary. The build found errors in one `.tsui` file and stopped.',
 		how: 'Read the blocks under this line. Each block starts with its own code, and each code has its own page.',
 	},
 	MARKLESS_SERVER_ONLY_PROP_BROWSER_READ: {
@@ -664,6 +737,20 @@ export const guides: Readonly<Record<string, GuideSource>> = {
 			'export const STARTER_DEV_PORTS = { minimal: 5173 } as const;',
 			'',
 			"import { STARTER_DEV_PORTS } from './starter-ports.ts';",
+		],
+	},
+	MARKLESS_SERVER_IN_BROWSER: {
+		summary: 'Code the browser loads reads a server env value or imports an env file.',
+		what: 'A `process.env` read in code the browser keeps is `undefined` there: Vite fills in only `NODE_ENV` for the browser. The build stops and lists every module from the page to the read. Importing a `.env` file stops it the same way, since its text would ship to every visitor. The dev server refuses to send `.env` files, and a `process.env` read throws this error when the browser runs it.',
+		how: 'Load server code inside `if (import.meta.env.SSR)` with `await import(…)`, and in the browser half fetch an [API route](/router/api-routes) that calls it. The build drops the server half from the browser. A value the browser really needs goes in a `VITE_` variable, which is public. See [Data](/router/data).',
+		example: [
+			'export async function loadQuote(jobs: number) {',
+			'\tif (import.meta.env.SSR) {',
+			"\t\tconst { quote } = await import('../server/quotes.ts');",
+			'\t\treturn quote(jobs);',
+			'\t}',
+			'\treturn (await fetch(`/api/quote?jobs=${jobs}`)).json();',
+			'}',
 		],
 	},
 };

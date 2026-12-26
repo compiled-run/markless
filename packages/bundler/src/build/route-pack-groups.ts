@@ -6,12 +6,17 @@ import {
 	lazySiblingPays,
 	mergeIntoWiderPack,
 	PACK_COST_MODEL,
+	revealSplitPays,
 } from './pack-cost-model.ts';
 
 // Code nothing needs at landing or navigation time; fetched on first import().
 export const MARKLESS_DEFERRED_PACK = 'markless-deferred';
+// Fetched with a page moved to in place, so it shares no file with code a landing or a press needs.
+export const MARKLESS_RECORDS_PACK = `${MARKLESS_DEFERRED_PACK}-records`;
 // Navigation-only code: fetched on navigation intent, never on a landing page.
 export const MARKLESS_NAVIGATION_PACK_PREFIX = 'navigation:';
+// A navigation pack of closed-arm templates: a landing page preloads it after its markup, a navigation with the rest.
+const REVEAL_PACK_MARK = 'reveal:';
 
 export function isMarklessDeferredPack(name: string | undefined): boolean {
 	return name === MARKLESS_DEFERRED_PACK || !!name?.startsWith(`${MARKLESS_DEFERRED_PACK}-`);
@@ -50,6 +55,10 @@ export function isMarklessNavigationPack(name: string | undefined): boolean {
 	return !!name?.startsWith(MARKLESS_NAVIGATION_PACK_PREFIX);
 }
 
+export function isRevealPack(name: string | undefined): boolean {
+	return !!name?.startsWith(`${MARKLESS_NAVIGATION_PACK_PREFIX}${REVEAL_PACK_MARK}`);
+}
+
 export function isStartupPack(group: string): boolean {
 	return !isMarklessDeferredPack(group) && !isMarklessNavigationPack(group);
 }
@@ -73,6 +82,10 @@ export function planRoutePackGroups(input: {
 			readonly size?: number;
 			// App source, as opposed to framework or dependency code: it changes with nearly every deploy.
 			readonly app?: boolean;
+			// A style module: its pack's one stylesheet is linked by every route loading the pack.
+			readonly stylesheet?: boolean;
+			// Never joins a pack that a route not reaching it loads.
+			readonly pageOwn?: boolean;
 		}
 	>;
 	readonly routes: ReadonlyMap<string, readonly string[]>;
@@ -87,10 +100,16 @@ export function planRoutePackGroups(input: {
 	readonly pagesLoadOneRoute?: boolean;
 	// Filled with the routes whose first event needs a lazy sibling pack at once; their route pack imports it.
 	readonly eagerLazyRoutes?: Map<string, ReadonlyArray<string>>;
+	// The style modules a source and the components it imports bring, in the order its imports run.
+	readonly styleOrder?: (source: string) => Iterable<string> | undefined;
+	// Filled with each route's style modules in the order its page applies them.
+	readonly routeStyleOrders?: Map<string, readonly string[]>;
 	// The largest file a navigation or deferred pack may become; a bigger one splits by source.
 	readonly maxPackBytes?: number;
 	// Filled with the routes whose closure reaches each module; a route importing another route's root counts as reaching what that route reaches.
 	readonly moduleRoutes?: Map<string, ReadonlySet<string>>;
+	// Gzip bytes of these modules' code joined in order; without it, size estimates stand in.
+	readonly compressedBytes?: (ids: readonly string[]) => number;
 }): Map<string, string> {
 	const sources = new Map<string, string[]>();
 	for (const [id, module] of input.modules) {
@@ -219,13 +238,22 @@ export function planRoutePackGroups(input: {
 	// render (only a client render runs it: navigation packs), or neither (fetched on demand).
 	const firstUse = new Map<string, Set<string>>();
 	const render = new Map<string, Set<string>>();
+	const reveal = new Map<string, Set<string>>();
 	const known = new Set<string>();
 	for (const route of input.closures ?? []) {
 		if (route.fallback) continue;
 		known.add(route.route);
 		for (const consumer of route.consumers)
 			for (const id of consumer.modules)
-				add(consumer.kind === 'render' ? render : firstUse, id, route.route);
+				add(
+					consumer.kind === 'render'
+						? render
+						: consumer.kind === 'reveal'
+							? reveal
+							: firstUse,
+					id,
+					route.route,
+				);
 	}
 	const planned = [...owners.keys()].filter(
 		(id) => eager.has(id) && !(reachedOutsideRoutes.has(id) && routeSpecific(id)),
@@ -237,13 +265,36 @@ export function planRoutePackGroups(input: {
 	const gzipKb = (ids: readonly string[]) =>
 		estimatedGzipKb(ids.reduce((sum, id) => sum + (input.modules.get(id)?.size ?? 0), 0));
 	// A tier too small to pay for its own file rides the landing packs of the routes that reach it.
-	const renderIds = planned.filter((id) => !firstUse.has(id) && render.has(id));
+	// A closed arm's templates leave the resume module for a pack of their own when the split pays.
+	// Only a page the router's server writes preloads that pack; code outside the routes keeps them in its landing.
+	// Code some first use already lands with keeps landing wherever an arm needs it, as when arms rode their actions.
+	const outsidePages = reachedOutsidePages(input.modules, owners, roots);
+	for (const id of planned)
+		if (reveal.has(id) && (firstUse.has(id) || outsidePages.has(id)))
+			for (const route of reveal.get(id)!) add(firstUse, id, route);
+	const revealPacks = new Map<string, string[]>();
+	for (const id of planned)
+		if (!firstUse.has(id) && reveal.has(id)) push(revealPacks, routeKey(reveal.get(id)!), id);
+	for (const [key, ids] of revealPacks) {
+		const routes = new Set(routesOf(key));
+		const landing = planned.filter((id) =>
+			[...(firstUse.get(id) ?? [])].some((route) => routes.has(route)),
+		);
+		if (revealPays(ids, landing, input.modules, input.compressedBytes, gzipKb)) continue;
+		for (const id of ids) firstUse.set(id, reveal.get(id)!);
+		revealPacks.delete(key);
+	}
+	const renderIds = planned.filter((id) => !firstUse.has(id) && !reveal.has(id) && render.has(id));
 	const deferRender = deferralPays(gzipKb(renderIds));
 	if (!deferRender) for (const id of renderIds) firstUse.set(id, render.get(id)!);
-	const idleIds = planned.filter((id) => !firstUse.has(id) && !render.has(id));
+	const idleIds = planned.filter(
+		(id) => !firstUse.has(id) && !reveal.has(id) && !render.has(id),
+	);
 	const deferIdle = deferralPays(gzipKb(idleIds));
 	if (!deferIdle) for (const id of idleIds) firstUse.set(id, owners.get(id)!);
 
+	const ownKey = (id: string, routes: ReadonlySet<string>) =>
+		`${routeKey(routes)}${input.modules.get(id)?.pageOwn ? OWN_MARK : ''}`;
 	const groups = new Map<string, string>();
 	for (const id of owners.keys())
 		if (!eager.has(id) && !(reachedOutsideRoutes.has(id) && routeSpecific(id)))
@@ -254,44 +305,54 @@ export function planRoutePackGroups(input: {
 		if (!routes) continue;
 		// A route pack carries only code no other route can reach; loading it elsewhere loads the route.
 		const foreign = [...owners.get(id)!].some((route) => !routes.has(route));
-		push(critical, `${routeKey(routes)}${foreign ? SHARED_MARK : ''}`, id);
+		push(critical, `${ownKey(id, routes)}${foreign ? SHARED_MARK : ''}`, id);
 	}
 	const landingRoutes = new Set([...critical.keys()].flatMap(routesOf));
+	// A wider pack than the routes that reach it would charge the others.
 	for (const [marked, ids] of critical) {
-		const key = marked.replace(SHARED_MARK, '');
-		const routes = routesOf(key);
+		const routes = routesOf(marked);
+		const key = routes.join(ROUTE_KEY_SEPARATOR);
 		const name =
-			routes.length === 1 && key === marked
+			routes.length === 1 && !marked.includes(SHARED_MARK)
 				? `route:${routes[0]}`
 				: routes.length === landingRoutes.size ||
 					  !input.pagesLoadOneRoute ||
-					  mergeIntoWiderPack({
-							gzipKb: gzipKb(ids),
-							loadersNeeding: routes.length,
-							loadersNotNeeding: landingRoutes.size - routes.length,
-							msPerGzipKb: PACK_COST_MODEL.bootMsPerGzipKb,
-					  })
+					  (!marked.includes(OWN_MARK) &&
+							mergeIntoWiderPack({
+								gzipKb: gzipKb(ids),
+								loadersNeeding: routes.length,
+								loadersNotNeeding: landingRoutes.size - routes.length,
+								msPerGzipKb: PACK_COST_MODEL.bootMsPerGzipKb,
+							}))
 					? 'shared'
 					: `shared:${routeSetId(key)}`;
 		if (name.startsWith('shared:')) input.routeSets?.set(name, routes);
 		for (const id of ids) groups.set(id, name);
 	}
+	for (const [key, ids] of revealPacks) {
+		const routes = routesOf(key);
+		const label = routes.length === 1 ? routes[0] : routeSetId(key);
+		for (const id of ids)
+			groups.set(id, `${MARKLESS_NAVIGATION_PACK_PREFIX}${REVEAL_PACK_MARK}${label}`);
+	}
 	if (deferRender) {
 		const rendered = new Map<string, string[]>();
-		for (const id of renderIds) push(rendered, routeKey(render.get(id)!), id);
+		for (const id of renderIds) push(rendered, ownKey(id, render.get(id)!), id);
 		const renderRoutes = new Set([...rendered.keys()].flatMap(routesOf));
-		for (const [key, ids] of rendered) {
-			const routes = routesOf(key);
+		for (const [marked, ids] of rendered) {
+			const routes = routesOf(marked);
+			const key = routes.join(ROUTE_KEY_SEPARATOR);
 			const name =
 				routes.length === 1
 					? `${MARKLESS_NAVIGATION_PACK_PREFIX}${routes[0]}`
 					: routes.length === renderRoutes.size ||
-						  mergeIntoWiderPack({
-								gzipKb: gzipKb(ids),
-								loadersNeeding: routes.length,
-								loadersNotNeeding: renderRoutes.size - routes.length,
-								msPerGzipKb: PACK_COST_MODEL.interactionMsPerGzipKb,
-						  })
+						  (!marked.includes(OWN_MARK) &&
+								mergeIntoWiderPack({
+									gzipKb: gzipKb(ids),
+									loadersNeeding: routes.length,
+									loadersNotNeeding: renderRoutes.size - routes.length,
+									msPerGzipKb: PACK_COST_MODEL.interactionMsPerGzipKb,
+								}))
 						? `${MARKLESS_NAVIGATION_PACK_PREFIX}shared`
 						: `${MARKLESS_NAVIGATION_PACK_PREFIX}shared:${routeSetId(key)}`;
 			for (const id of ids) groups.set(id, name);
@@ -299,18 +360,20 @@ export function planRoutePackGroups(input: {
 	}
 	if (deferIdle) {
 		const deferred = new Map<string, string[]>();
-		for (const id of idleIds) push(deferred, routeKey(owners.get(id)!), id);
+		for (const id of idleIds) push(deferred, ownKey(id, owners.get(id)!), id);
 		const reachingRoutes = new Set([...deferred.keys()].flatMap(routesOf));
-		for (const [key, ids] of deferred) {
-			const routes = routesOf(key);
+		for (const [marked, ids] of deferred) {
+			const routes = routesOf(marked);
+			const key = routes.join(ROUTE_KEY_SEPARATOR);
 			const wide =
 				routes.length === reachingRoutes.size ||
-				mergeIntoWiderPack({
-					gzipKb: gzipKb(ids),
-					loadersNeeding: routes.length,
-					loadersNotNeeding: reachingRoutes.size - routes.length,
-					msPerGzipKb: PACK_COST_MODEL.interactionMsPerGzipKb,
-				});
+				(!marked.includes(OWN_MARK) &&
+					mergeIntoWiderPack({
+						gzipKb: gzipKb(ids),
+						loadersNeeding: routes.length,
+						loadersNotNeeding: reachingRoutes.size - routes.length,
+						msPerGzipKb: PACK_COST_MODEL.interactionMsPerGzipKb,
+					}));
 			const name = wide
 				? MARKLESS_DEFERRED_PACK
 				: `${MARKLESS_DEFERRED_PACK}-${routeSetId(key)}`;
@@ -341,19 +404,159 @@ export function planRoutePackGroups(input: {
 	}
 	for (const [id, pack] of alternativeDeferredPacks(input.modules, groups)) groups.set(id, pack);
 	// Entry-rooted builds resolve symbols through their source's symbol chunk, so their packs stay whole.
-	return splitOversizedLazyPacks(
-		input.pagesLoadOneRoute
-			? splitOversizedStartupPacks(
-					splitFrameworkFromApp(
-						splitStartupPacksByStaticReach(groups, roots, sources, owners, input),
+	return packStyleModulesInImportRuns(
+		splitOversizedLazyPacks(
+			input.pagesLoadOneRoute
+				? splitOversizedStartupPacks(
+						splitFrameworkFromApp(
+							splitStartupPacksByStaticReach(groups, roots, sources, owners, input),
+							input,
+						),
 						input,
-					),
-					input,
-				)
-			: groups,
+					)
+				: groups,
+			input,
+		),
+		roots,
+		owners,
 		input,
 	);
 }
+
+// A pack's style modules become one stylesheet that every route loading the pack links, so style modules share a
+// pack only when every route reaching them imports them back to back: a page then links exactly its own rules, in
+// its own import order.
+function packStyleModulesInImportRuns(
+	groups: Map<string, string>,
+	roots: ReadonlyMap<string, string>,
+	owners: ReadonlyMap<string, ReadonlySet<string>>,
+	input: Parameters<typeof planRoutePackGroups>[0],
+): Map<string, string> {
+	const placed = (id: string) =>
+		!!input.modules.get(id)?.stylesheet && groups.has(id) && owners.has(id);
+	const styleModules = [...input.modules.keys()].filter(placed).sort();
+	// An entry-rooted page may load all its roots at once, so no root's sheet is foreign to it.
+	if (styleModules.length === 0 || !input.pagesLoadOneRoute) return groups;
+	const next = new Map<string, Map<string, string | undefined>>();
+	for (const [route, ids] of input.routes) {
+		const order: string[] = [];
+		const seen = new Set<string>();
+		for (const source of new Set(ids.map((id) => input.modules.get(id)?.source)))
+			for (const id of (source && input.styleOrder?.(source)) || [])
+				if (!seen.has(id) && placed(id) && owners.get(id)!.has(route)) {
+					seen.add(id);
+					order.push(id);
+				}
+		// What the source's import order misses (a style module a plain module imports) follows in graph order.
+		const visit = (start: string) => {
+			const stack: Array<[string, number]> = [[start, 0]];
+			seen.add(start);
+			while (stack.length) {
+				const top = stack[stack.length - 1]!;
+				const module = input.modules.get(top[0]);
+				const edges = [
+					...(module?.dependencies ?? []),
+					...(module?.dynamicDependencies ?? []),
+				];
+				const index = edges
+					.slice(top[1])
+					.findIndex(
+						(id) =>
+							!seen.has(id) &&
+							owners.get(id)?.has(route) &&
+							(!roots.has(id) || roots.get(id) === route),
+					);
+				if (index < 0) {
+					if (placed(top[0])) order.push(top[0]);
+					stack.pop();
+					continue;
+				}
+				const id = edges[top[1] + index]!;
+				top[1] += index + 1;
+				seen.add(id);
+				stack.push([id, 0]);
+			}
+		};
+		for (const id of ids) if (!seen.has(id)) visit(id);
+		// Style modules only a source sibling reaches follow in a stable order.
+		for (const id of styleModules)
+			if (!seen.has(id) && owners.get(id)!.has(route)) order.push(id);
+		input.routeStyleOrders?.set(route, order);
+		order.forEach((id, index) => {
+			const after = next.get(id) ?? new Map<string, string | undefined>();
+			after.set(route, order[index + 1]);
+			next.set(id, after);
+		});
+	}
+	const followedBy = (id: string) => {
+		const after = new Set(next.get(id)?.values());
+		const [only] = after;
+		return after.size === 1 &&
+			only !== undefined &&
+			routeKey(owners.get(only)!) === routeKey(owners.get(id)!)
+			? only
+			: undefined;
+	};
+	// Following `id` on every route of one shared route set, `after` has no other predecessor.
+	const hasLeader = new Set<string>();
+	for (const id of next.keys()) {
+		const after = followedBy(id);
+		if (after) hasLeader.add(after);
+	}
+	const runs: string[][] = [];
+	for (const id of [...next.keys()].sort()) {
+		if (hasLeader.has(id)) continue;
+		const run = [id];
+		for (let after = followedBy(id); after && hasLeader.has(after); after = followedBy(after))
+			run.push(after);
+		runs.push(run);
+	}
+	// A page links a sheet only when it reaches one of the sheet's style modules, so a pack may host any one run.
+	// A pack of style modules alone still ships a JS file (Rolldown's init export), so a run first takes the pack
+	// serving exactly its routes, then the pack it was planned into or a piece of it, and only then a pack of its own.
+	const packed = new Set(groups.values());
+	const packFor = new Map<string, string>();
+	for (const route of input.routes.keys())
+		if (packed.has(`route:${route}`)) packFor.set(route, `route:${route}`);
+	for (const [pack, routes] of input.routeSets ?? [])
+		if (packed.has(pack)) packFor.set(routeKey(new Set(routes)), pack);
+	const hosts = new Map<string[], string>();
+	const hosting = new Set<string>();
+	const host = (run: string[], pack: string | undefined) => {
+		if (!pack || hosting.has(pack) || hosts.has(run)) return;
+		hosts.set(run, pack);
+		hosting.add(pack);
+	};
+	for (const run of runs) host(run, packFor.get(routeKey(owners.get(run[0]!)!)));
+	for (const run of runs) host(run, groups.get(run[0]!));
+	// Any startup pack every route of the run lands with: its pieces and lazy sibling are preloaded with it.
+	const served = new Map<string, ReadonlySet<string>>();
+	for (const pack of packed) {
+		const base = packOfPiece(startupPackOfLazy(pack));
+		const routes = base.startsWith('route:')
+			? [base.slice('route:'.length)]
+			: base === 'shared'
+				? [...input.routes.keys()]
+				: input.routeSets?.get(base);
+		if (routes && isStartupPack(pack)) served.set(pack, new Set(routes));
+	}
+	const landers = [...served].sort(
+		([a, left], [b, right]) => left.size - right.size || (a < b ? -1 : a > b ? 1 : 0),
+	);
+	for (const run of runs) {
+		const routes = owners.get(run[0]!)!;
+		for (const [pack, serves] of landers)
+			if ([...routes].every((route) => serves.has(route))) host(run, pack);
+	}
+	for (const run of runs) {
+		const name =
+			hosts.get(run) ?? `${STYLE_PACK_PREFIX}${routeSetId(run.join(ROUTE_KEY_SEPARATOR))}`;
+		for (const member of run) groups.set(member, name);
+	}
+	return groups;
+}
+
+const STYLE_PACK_PREFIX = 'style:';
 
 // A routed page preloads every piece of its startup pack at once; pieces cut from the pack's execution order import only earlier pieces.
 function splitOversizedStartupPacks(
@@ -614,6 +817,8 @@ const FRAMEWORK_PIECE = '~1';
 
 const ROUTE_KEY_SEPARATOR = '\n';
 const SHARED_MARK = '\t';
+const OWN_MARK = '\v';
+const GZIP_WINDOW_BYTES = 32 * 1024;
 
 function routeKey(routes: ReadonlySet<string>): string {
 	return [...routes].sort().join(ROUTE_KEY_SEPARATOR);
@@ -627,8 +832,63 @@ function routeSetId(key: string): string {
 	return hash.toString(36);
 }
 
+function revealPays(
+	ids: readonly string[],
+	landing: readonly string[],
+	modules: ReadonlyMap<string, { readonly size?: number; readonly dependencies: readonly string[] }>,
+	compressedBytes: ((ids: readonly string[]) => number) | undefined,
+	gzipKb: (ids: readonly string[]) => number,
+): boolean {
+	if (!compressedBytes) return deferralPays(gzipKb(ids));
+	// The arm's file brings its static imports; those the landing does not hold download with it.
+	const held = new Set([...landing, ...ids]);
+	const imports: string[] = [];
+	const pending = [...ids];
+	while (pending.length)
+		for (const dependency of modules.get(pending.pop()!)?.dependencies ?? []) {
+			if (held.has(dependency) || !modules.has(dependency)) continue;
+			held.add(dependency);
+			imports.push(dependency);
+			pending.push(dependency);
+		}
+	// Gzip looks back one window, so the landing's end tells what the arm adds to it.
+	let start = landing.length;
+	for (let size = 0; start > 0 && size < GZIP_WINDOW_BYTES; )
+		size += modules.get(landing[--start]!)?.size ?? 0;
+	const landingEnd = landing.slice(start);
+	return revealSplitPays({
+		armGzipBytes: compressedBytes(ids),
+		importsGzipBytes: imports.length ? compressedBytes(imports) : 0,
+		landingGzipBytes: compressedBytes(landingEnd),
+		togetherGzipBytes: compressedBytes([...landingEnd, ...ids]),
+	});
+}
+
+// Route modules that code outside every route reaches, by static or lazy import, short of another route's root.
+function reachedOutsidePages(
+	modules: ReadonlyMap<
+		string,
+		{ readonly dependencies: readonly string[]; readonly dynamicDependencies?: readonly string[] }
+	>,
+	owners: ReadonlyMap<string, ReadonlySet<string>>,
+	roots: ReadonlyMap<string, string>,
+): Set<string> {
+	const reached = new Set<string>();
+	const pending = [...modules.keys()].filter((id) => !owners.has(id) && !roots.has(id));
+	while (pending.length) {
+		const module = modules.get(pending.pop()!);
+		const dependencies = [...(module?.dependencies ?? []), ...(module?.dynamicDependencies ?? [])];
+		for (const dependency of dependencies) {
+			if (roots.has(dependency) || !owners.has(dependency) || reached.has(dependency)) continue;
+			reached.add(dependency);
+			pending.push(dependency);
+		}
+	}
+	return reached;
+}
+
 function routesOf(key: string): string[] {
-	return key.replace(SHARED_MARK, '').split(ROUTE_KEY_SEPARATOR);
+	return key.replace(SHARED_MARK, '').replace(OWN_MARK, '').split(ROUTE_KEY_SEPARATOR);
 }
 
 function add<K, V>(map: Map<K, Set<V>>, key: K, value: V) {
@@ -644,9 +904,10 @@ function push<K, V>(map: Map<K, V[]>, key: K, value: V) {
 }
 
 /**
- * An app module that imports several deferred targets picks one per run (a table of loaders), so
- * each target, with the code only it reaches, gets a deferred pack of its own instead of the one
- * every deferred module shares: choosing one never downloads the others.
+ * An app module's import() of app code loads that code alone, so each such target, with the app code
+ * it reaches, leaves the deferred pack every deferred module shares: loading a framework capability
+ * never downloads app code, and loading one target never downloads another. App code several targets
+ * reach gets one pack per set of targets reaching it.
  */
 function alternativeDeferredPacks(
 	modules: ReadonlyMap<
@@ -665,7 +926,7 @@ function alternativeDeferredPacks(
 	for (const [id, module] of modules) {
 		const targets = (module.dynamicDependencies ?? []).filter(deferred);
 		for (const target of targets) if (!deferred(id)) entries.add(target);
-		if (!module.app || targets.length < 2) continue;
+		if (!module.app) continue;
 		for (const target of targets) if (modules.get(target)?.app) alternatives.add(target);
 	}
 	const packs = new Map<string, string>();
@@ -686,15 +947,15 @@ function alternativeDeferredPacks(
 	for (const entry of entries)
 		if (!alternatives.has(entry))
 			for (const id of closure(entry, (id) => alternatives.has(id))) shared.add(id);
-	const owner = new Map<string, string | null>();
-	for (const root of alternatives)
-		for (const id of closure(root, (id) => alternatives.has(id)))
-			owner.set(id, owner.has(id) && owner.get(id) !== root ? null : root);
+	const reachedBy = new Map<string, string[]>();
+	for (const root of [...alternatives].sort())
+		for (const id of closure(root, (id) => alternatives.has(id))) push(reachedBy, id, root);
 	const labels = new Map<string, string>();
-	for (const [id, root] of owner) {
-		if (root === null || shared.has(id) || !modules.get(id)?.app) continue;
-		if (!labels.has(root)) labels.set(root, `${MARKLESS_DEFERRED_PACK}-alt${labels.size}`);
-		packs.set(id, labels.get(root)!);
+	for (const [id, roots] of [...reachedBy].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) {
+		if (shared.has(id) || !modules.get(id)?.app) continue;
+		const key = roots.join('\0');
+		if (!labels.has(key)) labels.set(key, `${MARKLESS_DEFERRED_PACK}-alt${labels.size}`);
+		packs.set(id, labels.get(key)!);
 	}
 	return packs;
 }

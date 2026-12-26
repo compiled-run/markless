@@ -1,12 +1,14 @@
 import { readFile } from 'node:fs/promises';
 import { isAbsolute } from 'node:path';
+import { MARKLESS_SOURCE_ID } from '@markless/compiler/source-files';
 import { joinURL, parsePath } from 'ufo';
-import type {
-	DevEnvironment,
-	EnvironmentModuleNode,
-	FetchResult,
-	HotUpdateOptions,
-	ViteDevServer,
+import {
+	normalizePath,
+	type DevEnvironment,
+	type EnvironmentModuleNode,
+	type FetchResult,
+	type HotUpdateOptions,
+	type ViteDevServer,
 } from 'vite';
 import type { FetchFunctionOptions } from 'vite/module-runner';
 import type { MarklessEnvironment } from '../types.ts';
@@ -30,7 +32,6 @@ import {
 } from './environment.ts';
 import { moduleIdFor } from '../module-id.ts';
 
-const SOURCE_FILE_EXTENSION = /\.tsrx(?:[?#].*)?$/;
 const RESOLVED_DEV_ERROR_CLIENT_ID = `\0${MARKLESS_DEV_ERROR_CLIENT_ID}`;
 // How Vite spells a virtual id inside a request URL.
 const VITE_ID_PREFIX = '/@id/';
@@ -40,11 +41,15 @@ interface ViteHmrOptions {
 	base: string;
 	clientEnvironment: string;
 	enabled: boolean;
+	// Whether a save left the file as the last edit had it.
+	repeatsEdit?: (ctx: HotUpdateOptions) => Promise<boolean>;
 	invalidateGeneratedModules?: (
 		parent: string,
 		environment?: MarklessEnvironment,
 		nextSource?: string,
 	) => string[] | Promise<string[]>;
+	// Without it an edit is checked alone, so a call into another module it imports may be refused.
+	preflightSource?: (id: string, source: string) => Promise<void>;
 	invalidatePrerenderSnapshots?: (renderDataIds: readonly string[]) => void;
 	invalidSourceRecheckMs?: number;
 	// Both come from the host that routes pages; without them every edit reloads every open page.
@@ -275,9 +280,9 @@ export function createViteHmr(options: ViteHmrOptions) {
 	// runner asks. This gate hands each such module its invalidation on the fetch itself.
 	function installRunnerInvalidationGate(nextServer: ViteDevServer) {
 		for (const [name, environment] of Object.entries(nextServer.environments ?? {})) {
-			if (name === options.clientEnvironment || hasInProcessModuleRunner(environment)) {
-				continue;
-			}
+			if (name === options.clientEnvironment) continue;
+			// With Vite's hmr off a runner in this process hears no reload either.
+			if (hasInProcessModuleRunner(environment) && !viteHmrOff(nextServer)) continue;
 			// Partial adapters and test doubles omit fetchModule despite the declared type.
 			const fetchModule =
 				typeof environment.fetchModule === 'function'
@@ -324,6 +329,7 @@ export function createViteHmr(options: ViteHmrOptions) {
 
 	const sources = new Map<string, SourceState>();
 	let recheck: RecheckState = { kind: 'idle' };
+	let compileErrorsReported = 0;
 
 	function someSourceInvalid() {
 		for (const state of sources.values()) if (isInvalidSource(state)) return true;
@@ -374,16 +380,40 @@ export function createViteHmr(options: ViteHmrOptions) {
 		updateSource(error.id, { type: 'failed', error });
 	}
 
+	function preflightSource(id: string, source: string) {
+		return (
+			options.preflightSource?.(id, source) ??
+			preflightTsrxModuleDiagnostics({ filename: id, source })
+		);
+	}
+
 	function startEdit(sourceId: string, source: string) {
 		const edit: SourceEdit = {
 			source,
-			verdict: preflightTsrxModuleDiagnostics({ filename: sourceId, source }).then(
+			verdict: preflightSource(sourceId, source).then(
 				() => undefined,
 				(error) => normalizeMarklessDevError(error, { id: sourceId }),
 			),
 		};
 		updateSource(sourceId, { type: 'edit', edit });
 		return edit;
+	}
+
+	/** Compiles a saved file in each environment that has it, and says whether a failed compile told the page why. */
+	async function compileSaved(
+		environments: Iterable<DevEnvironment>,
+		file: string,
+	): Promise<'passed' | 'reported' | 'unknown'> {
+		const before = compileErrorsReported;
+		const compiles: Array<Promise<unknown>> = [];
+		for (const environment of environments) {
+			const [module] = environment.moduleGraph?.getModulesByFile?.(file) ?? [];
+			if (module) compiles.push(environment.transformRequest(module.url));
+		}
+		const settled = await Promise.allSettled(compiles);
+		if (settled.some(({ status }) => status === 'rejected'))
+			return compileErrorsReported > before ? 'reported' : 'unknown';
+		return settled.length > 0 ? 'passed' : 'unknown';
 	}
 
 	function editInFlight(sourceId: string, edit: SourceEdit) {
@@ -407,7 +437,7 @@ export function createViteHmr(options: ViteHmrOptions) {
 				}
 
 				try {
-					await preflightTsrxModuleDiagnostics({ filename: id, source });
+					await preflightSource(id, source);
 				} catch {
 					continue;
 				}
@@ -447,6 +477,7 @@ export function createViteHmr(options: ViteHmrOptions) {
 			server = nextServer;
 			installRunnerInvalidationGate(nextServer);
 			installServerRenderBarrier(nextServer);
+			if (viteHmrOff(nextServer)) followEdits(nextServer);
 			nextServer.httpServer?.once('close', cleanup);
 			nextServer.watcher?.once?.('close', cleanup);
 			if (options.enabled) {
@@ -479,6 +510,7 @@ export function createViteHmr(options: ViteHmrOptions) {
 			const payload = normalizeMarklessDevError(error);
 			markSourceFailed(payload);
 			hot.send({ type: 'custom', event: MARKLESS_DEV_ERROR_EVENT, data: payload });
+			compileErrorsReported += 1;
 		},
 		async hotUpdate(environment: DevEnvironment | undefined, ctx: HotUpdateOptions) {
 			beginHotUpdatePass();
@@ -545,7 +577,59 @@ export function createViteHmr(options: ViteHmrOptions) {
 		return pages;
 	}
 
+	// Vite calls no hotUpdate hook with its hmr off. One pass refreshes every environment.
+	function followEdits(nextServer: ViteDevServer) {
+		const environment = nextServer.environments?.[options.clientEnvironment];
+		if (!environment) return;
+		for (const [event, type] of [
+			['change', 'update'],
+			['add', 'create'],
+			['unlink', 'delete'],
+		] as const) {
+			nextServer.watcher?.on?.(event, async (path: string) => {
+				const file = normalizePath(path);
+				const ctx: HotUpdateOptions = {
+					type,
+					file,
+					timestamp: Date.now(),
+					modules: [...(environment.moduleGraph.getModulesByFile(file) ?? [])],
+					read: () => readFile(file, 'utf8'),
+					server: nextServer,
+				};
+				beginHotUpdatePass();
+				try {
+					if (!(await options.repeatsEdit?.(ctx))) await runHotUpdate(environment, ctx);
+				} catch (error) {
+					nextServer.config.logger.error(String(error));
+				} finally {
+					endHotUpdatePass();
+				}
+			});
+		}
+	}
+
 	async function runHotUpdate(environment: DevEnvironment | undefined, ctx: HotUpdateOptions) {
+		if (options.enabled) return refreshEdit(environment, ctx, !viteHmrOff(server));
+
+		const env = environment && marklessEnvironment(environment);
+		const hot = clientHot(server, options, environment);
+		if (!environment || !env || env === 'lib' || !hot?.send) return undefined;
+		await refreshEdit(environment, ctx, false);
+		hot.send({ type: 'full-reload' });
+		for (const runnerHot of moduleRunnerHots(
+			invalidationTargets(server, options, environment, env),
+			hot,
+		))
+			runnerHot.send?.({ type: 'full-reload' });
+		return [];
+	}
+
+	// Unannounced, the edit reaches the next request and no open page is told, of an error in it either.
+	async function refreshEdit(
+		environment: DevEnvironment | undefined,
+		ctx: HotUpdateOptions,
+		announce: boolean,
+	) {
 		if (!environment) {
 			return undefined;
 		}
@@ -568,15 +652,42 @@ export function createViteHmr(options: ViteHmrOptions) {
 		// environments (nitro) render pages from their own runner but skip this hook,
 		// so whichever pass runs first has to deliver their reload too.
 		const runnerHots = moduleRunnerHots(targets, hot);
-		const reloadModuleRunner = () => {
-			for (const runnerHot of runnerHots) runnerHot.send?.({ type: 'full-reload' });
+		// A reload naming no file drops every evaluation, server modules and the values they hold included.
+		const reloadModuleRunner = (files?: ReadonlySet<string>) => {
+			for (const runnerHot of runnerHots) {
+				if (!files) runnerHot.send?.({ type: 'full-reload' });
+				else
+					for (const file of files)
+						runnerHot.send?.({ type: 'full-reload', triggeredBy: file });
+			}
+		};
+		const runnerFiles = new Set<string>(ctx.file ? [ctx.file] : []);
+		const recordInvalidation = (
+			target: DevEnvironment,
+			invalidated: ReadonlySet<EnvironmentModuleNode>,
+		) => {
+			recordUnreportedInvalidation(target, invalidated);
+			if (targets.get(target) !== 'server') return;
+			for (const module of invalidated) if (module.file) runnerFiles.add(module.file);
 		};
 
-		if (!options.enabled) {
-			hot.send({ type: 'full-reload' });
-			reloadModuleRunner();
-			return [];
-		}
+		// The edited file and everything importing it.
+		const invalidateFile = () => {
+			if (!ctx.file) return;
+			for (const target of targets.keys()) {
+				for (const module of target.moduleGraph?.getModulesByFile?.(ctx.file) ?? []) {
+					const invalidated = new Set<EnvironmentModuleNode>();
+					target.moduleGraph?.invalidateModule?.(
+						module,
+						invalidated,
+						ctx.timestamp,
+						true,
+						true,
+					);
+					recordInvalidation(target, invalidated);
+				}
+			}
+		};
 
 		const modules = new Set(ctx.modules ?? []);
 		if (ctx.file) {
@@ -604,12 +715,12 @@ export function createViteHmr(options: ViteHmrOptions) {
 			for (const module of listed) {
 				const invalidated = new Set<EnvironmentModuleNode>();
 				target.moduleGraph?.invalidateModule?.(module, invalidated, ctx.timestamp, true);
-				recordUnreportedInvalidation(target, invalidated);
+				recordInvalidation(target, invalidated);
 			}
 		}
 		const files = changedFiles([...modules]);
 		const root = server?.config?.root;
-		if (ctx.file && SOURCE_FILE_EXTENSION.test(ctx.file)) {
+		if (ctx.file && MARKLESS_SOURCE_ID.test(ctx.file)) {
 			const prefix = root && `${root}/`;
 			files.set(
 				parsePath(ctx.file).pathname,
@@ -619,11 +730,63 @@ export function createViteHmr(options: ViteHmrOptions) {
 			);
 		}
 		if (!files.size) {
+			if (!announce) invalidateFile();
 			return undefined;
 		}
 
+		// Vite has dropped the saved file's own modules by now; the facts and generated modules of its old text go with them.
+		const dropOldCompiles = async (source?: string) => {
+			const invalidationEnvironments = [...targets.keys()];
+			const invalidationScopes = generatedModuleScopes(targets);
+			const invalidatedGeneratedIds = new Set<string>();
+			for (const [sourceId] of files) {
+				const candidates =
+					source !== undefined && ctx.file
+						? [ctx.file]
+						: hmrCandidates(
+								sourceId,
+								ctx.file && MARKLESS_SOURCE_ID.test(ctx.file) ? ctx.file : undefined,
+							);
+				for (const candidate of candidates) {
+					for (const scope of invalidationScopes) {
+						const invalidatedIds = await options.invalidateGeneratedModules?.(
+							candidate,
+							scope,
+							candidate === ctx.file ? source : undefined,
+						);
+						for (const id of invalidatedIds ?? []) {
+							invalidatedGeneratedIds.add(id);
+							for (const targetEnvironment of invalidationEnvironments) {
+								const module = targetEnvironment.moduleGraph?.getModuleById?.(id);
+								if (!module) continue;
+
+								const invalidated = new Set<EnvironmentModuleNode>();
+								targetEnvironment.moduleGraph?.invalidateModule?.(
+									module,
+									invalidated,
+									ctx.timestamp,
+									true,
+								);
+								recordInvalidation(targetEnvironment, invalidated);
+							}
+						}
+					}
+				}
+			}
+			if (invalidatedGeneratedIds.size > 0) {
+				options.invalidatePrerenderSnapshots?.([...invalidatedGeneratedIds].sort());
+			}
+
+			// The edited source and everything importing it must reach the out-of-process
+			// runners too, not just the generated modules linked off them.
+			invalidateFile();
+
+			reloadModuleRunner(ctx.type === 'update' ? runnerFiles : undefined);
+		};
+
 		let editedSource: string | undefined;
-		if (ctx.file && SOURCE_FILE_EXTENSION.test(ctx.file) && ctx.read) {
+		let dropped = false;
+		if (announce && ctx.file && MARKLESS_SOURCE_ID.test(ctx.file) && ctx.read) {
 			const sourceId = parsePath(ctx.file).pathname;
 			try {
 				editedSource = await ctx.read();
@@ -639,7 +802,16 @@ export function createViteHmr(options: ViteHmrOptions) {
 					return [];
 				}
 				const edit = startEdit(sourceId, editedSource);
-				const error = await edit.verdict;
+				let error = await edit.verdict;
+				let reported = false;
+				if (error) {
+					dropped = true;
+					await dropOldCompiles(editedSource);
+					// The check read facts from before this save, and a file saved with this one may have changed them.
+					const compiled = await compileSaved(targets.keys(), sourceId);
+					if (compiled === 'passed') error = undefined;
+					else reported = compiled === 'reported';
+				}
 				const inFlight = editInFlight(sourceId, edit);
 				if (error) {
 					const ownError = error.id === sourceId && isTrackedSource(sourceId);
@@ -647,9 +819,11 @@ export function createViteHmr(options: ViteHmrOptions) {
 						updateSource(sourceId, {
 							type: 'edit-failed',
 							edit,
-							error: ownError ? error : undefined,
+							error: ownError && !reported ? error : undefined,
 						});
 					}
+					// The compile's own error is the one shown.
+					if (reported) return [];
 					if (!inFlight || !ownError) markSourceFailed(error);
 					hot.send({ type: 'custom', event: MARKLESS_DEV_ERROR_EVENT, data: error });
 					return [];
@@ -669,67 +843,8 @@ export function createViteHmr(options: ViteHmrOptions) {
 			}
 		}
 
-		const invalidationEnvironments = [...targets.keys()];
-		const invalidationScopes = generatedModuleScopes(targets);
-		const invalidatedGeneratedIds = new Set<string>();
-		for (const [sourceId] of files) {
-			const candidates =
-				editedSource !== undefined && ctx.file
-					? [ctx.file]
-					: hmrCandidates(
-							sourceId,
-							ctx.file && SOURCE_FILE_EXTENSION.test(ctx.file) ? ctx.file : undefined,
-						);
-			for (const candidate of candidates) {
-				for (const scope of invalidationScopes) {
-					const invalidatedIds = await options.invalidateGeneratedModules?.(
-						candidate,
-						scope,
-						candidate === ctx.file ? editedSource : undefined,
-					);
-					for (const id of invalidatedIds ?? []) {
-						invalidatedGeneratedIds.add(id);
-						for (const targetEnvironment of invalidationEnvironments) {
-							const module = targetEnvironment.moduleGraph?.getModuleById?.(id);
-							if (!module) continue;
-
-							const invalidated = new Set<EnvironmentModuleNode>();
-							targetEnvironment.moduleGraph?.invalidateModule?.(
-								module,
-								invalidated,
-								ctx.timestamp,
-								true,
-							);
-							recordUnreportedInvalidation(targetEnvironment, invalidated);
-						}
-					}
-				}
-			}
-		}
-		if (invalidatedGeneratedIds.size > 0) {
-			options.invalidatePrerenderSnapshots?.([...invalidatedGeneratedIds].sort());
-		}
-
-		// The edited source and everything importing it must reach the out-of-process
-		// runners too, not just the generated modules linked off them.
-		if (ctx.file) {
-			for (const targetEnvironment of invalidationEnvironments) {
-				for (const module of targetEnvironment.moduleGraph?.getModulesByFile?.(ctx.file) ??
-					[]) {
-					const invalidated = new Set<EnvironmentModuleNode>();
-					targetEnvironment.moduleGraph?.invalidateModule?.(
-						module,
-						invalidated,
-						ctx.timestamp,
-						true,
-						true,
-					);
-					recordUnreportedInvalidation(targetEnvironment, invalidated);
-				}
-			}
-		}
-
-		reloadModuleRunner();
+		if (!dropped) await dropOldCompiles(editedSource);
+		if (!announce) return [];
 		const pages = ctx.type === 'update' && ctx.file ? editedPages(targets, ctx.file) : 'all';
 		const edit = recordEdit(`${ctx.file}\0${ctx.timestamp}`, pages);
 		if (pages === 'all') {
@@ -744,6 +859,10 @@ export function createViteHmr(options: ViteHmrOptions) {
 
 		return [];
 	}
+}
+
+function viteHmrOff(server: ViteDevServer | undefined) {
+	return server?.config?.server?.hmr === false;
 }
 
 // Vite's glob plugin names, per environment, the modules whose import.meta.glob lists the added
@@ -769,7 +888,7 @@ async function fetchedModuleNode(environment: DevEnvironment, id: string) {
 }
 
 function isTrackedSource(id: string) {
-	return isAbsolute(id) && SOURCE_FILE_EXTENSION.test(id);
+	return isAbsolute(id) && MARKLESS_SOURCE_ID.test(id);
 }
 
 function hasErrorCode(error: unknown, code: string) {
@@ -794,19 +913,45 @@ function installFetchViteClient(
 		fetchEnv.dispatchFetch = async (request) => {
 			const reloads = await servedAfterReloads();
 			const response = await dispatchFetch(request);
-			if (!response.headers.get('content-type')?.includes('text/html')) return response;
+			if (!response.body || !response.headers.get('content-type')?.includes('text/html'))
+				return response;
 
-			const html = await response.text();
-			const nextHtml = injectDevClients(html, options.base, reloads);
 			const headers = new Headers(response.headers);
-			if (nextHtml !== html) headers.delete('content-length');
-			return new Response(nextHtml, {
+			headers.delete('content-length');
+			return new Response(streamWithDevClients(response.body, options.base, reloads), {
 				headers,
 				status: response.status,
 				statusText: response.statusText,
 			});
 		};
 	}
+}
+
+// A streamed page's @pending content must reach the browser before its slow parts settle, so only the head is held.
+function streamWithDevClients(body: ReadableStream<Uint8Array>, base: string, reloads?: number) {
+	const decoder = new TextDecoder();
+	const encoder = new TextEncoder();
+	let head: string | undefined = '';
+	return body.pipeThrough(
+		new TransformStream<Uint8Array, Uint8Array>({
+			transform(chunk, controller) {
+				const text = decoder.decode(chunk, { stream: true });
+				if (head === undefined) {
+					if (text) controller.enqueue(encoder.encode(text));
+					return;
+				}
+				head += text;
+				if (!head.includes('</head>')) return;
+				controller.enqueue(encoder.encode(injectDevClients(head, base, reloads)));
+				head = undefined;
+			},
+			flush(controller) {
+				const rest = (head ?? '') + decoder.decode();
+				const html = head === undefined ? rest : injectDevClients(rest, base, reloads);
+				if (html) controller.enqueue(encoder.encode(html));
+			},
+		}),
+	);
 }
 
 export function injectDevClients(html: string, base: string, reloads?: number) {
@@ -822,8 +967,8 @@ export function injectDevClients(html: string, base: string, reloads?: number) {
 				]),
 	].join('');
 	if (!tags) return html;
-	if (html.includes('</head>')) return html.replace('</head>', `${tags}</head>`);
-	if (html.includes('<head>')) return html.replace('<head>', `<head>${tags}`);
+	if (html.includes('</head>')) return html.replace('</head>', () => `${tags}</head>`);
+	if (html.includes('<head>')) return html.replace('<head>', () => `<head>${tags}`);
 	return `${tags}${html}`;
 }
 
@@ -904,7 +1049,7 @@ function changedFiles(modules: EnvironmentModuleNode[]) {
 
 function sourceUrl(module: EnvironmentModuleNode) {
 	const url = parsePath(module.url).pathname;
-	if (module.type === 'js' && SOURCE_FILE_EXTENSION.test(url)) {
+	if (module.type === 'js' && MARKLESS_SOURCE_ID.test(url)) {
 		return url;
 	}
 

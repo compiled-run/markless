@@ -1,8 +1,8 @@
 import { beforeEach, expect, test } from 'vitest';
 import { render, renderSSR } from '../../src/index.ts';
-import PickBarrelPage from './e-pick-barrel-page.tsrx';
-import PickPage from './e-pick-page.tsrx';
-import PickRenamedPage from './e-pick-renamed-page.tsrx';
+import PickBarrelPage from './e-pick-barrel-page.tsui';
+import PickPage from './e-pick-page.tsui';
+import PickRenamedPage from './e-pick-renamed-page.tsui';
 import { installServer, resetServer, server } from './grid-server.ts';
 import { lines } from './timeline.ts';
 

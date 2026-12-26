@@ -11,6 +11,7 @@ import type {
 } from '../../artifacts.ts';
 import { resolveBoundaryRunners } from '../public-render/boundary-runner.ts';
 import { rowRangeRefusal } from '../row-range.ts';
+import { behaviorsOfRows, rowInputPaths } from '../row-behavior-inputs.ts';
 import { repeatRowSiblingElements } from './row-position.ts';
 
 // The link-stage half of this pass: what an emitted render-data module carries
@@ -170,6 +171,8 @@ function branchRecord(
 			? [index]
 			: [];
 	});
+	// An @switch without a @default stands on arm -1 when no case matches, and shows nothing.
+	if (site.kind === 'switch' && !site.armTests?.includes(null)) declaredEmptyArms.push(-1);
 	return {
 		branchSiteId: site.id,
 		kind: site.kind,
@@ -230,17 +233,17 @@ function branchUpdate(
  */
 function repeatRowStartOffset(
 	chunks: SemanticGraphArtifact['markup']['chunks'],
-	repeatId: string,
+	repeat: SemanticGraphArtifact['keyedRepeats'][number],
 ): number | 'unknown' {
-	return repeatRowSiblingElements(chunks, repeatId, 'before');
+	return repeatRowSiblingElements(chunks, repeat, 'before');
 }
 
 // The same count for the siblings after the rows, so a list whose prefix is unknown can be placed from the parent's end.
 function repeatRowEndOffset(
 	chunks: SemanticGraphArtifact['markup']['chunks'],
-	repeatId: string,
+	repeat: SemanticGraphArtifact['keyedRepeats'][number],
 ): number | 'unknown' {
-	return repeatRowSiblingElements(chunks, repeatId, 'after');
+	return repeatRowSiblingElements(chunks, repeat, 'after');
 }
 
 
@@ -302,15 +305,9 @@ function repeatRecord(
 				: [],
 		);
 	});
-	const ownOffset = repeatRowStartOffset(chunks, repeat.id);
-	// A projected repeat counts from inside the child's element, so the elements
-	// the child renders in front of the hole stand in front of the rows too.
-	const rowStartOffset =
-		ownOffset === 'unknown' ? ownOffset : ownOffset + (repeat.projectedElementsBefore ?? 0);
+	const rowStartOffset = repeatRowStartOffset(chunks, repeat);
 	const rowEndOffset =
-		rowStartOffset === 'unknown' && repeat.projectedElementsBefore === undefined
-			? repeatRowEndOffset(chunks, repeat.id)
-			: undefined;
+		rowStartOffset === 'unknown' ? repeatRowEndOffset(chunks, repeat) : undefined;
 	const rowRange =
 		repeat.rowRange &&
 		repeat.collectionGraphNodeId !== undefined &&
@@ -327,19 +324,36 @@ function repeatRecord(
 			}]
 			: [];
 	});
-	const rowBehaviorRecords = payloadRepeat?.rowBehaviors ?? semanticGraph.behaviors.filter(
-		(behavior) => rowHostPaths.has(behavior.hostNodeId),
-	);
+	// A host keeps its behaviors in authored order and symbols are listed in module order, so the nth on a host names its nth symbol.
+	const taken = new Map<string, number>();
+	// A repeat the payload does not carry (a collection the client never reads) still runs its row behaviors on the direct renderer.
+	const rowBehaviorRecords = payloadRepeat?.rowBehaviors ?? behaviorsOfRows(semanticGraph.behaviors, repeat.id).map((behavior) => {
+		const inputPaths = rowInputPaths(behavior);
+		const constants = behavior.constantInputs ?? [];
+		return {
+			hostNodeId: behavior.hostNodeId,
+			inputPaths,
+			...(constants.length > 0
+				? { inputValues: inputPaths.map((path, index) => (path ? null : (constants.find((each) => each.inputIndex === index)?.value ?? null))) }
+				: {}),
+			inputGraphReads: undefined,
+		};
+	});
 	const rowBehaviors = rowBehaviorRecords.flatMap((behavior) => {
+		const rank = taken.get(behavior.hostNodeId) ?? 0;
+		taken.set(behavior.hostNodeId, rank + 1);
 		const hostPath = rowHostPaths.get(behavior.hostNodeId);
-		const symbol = symbolResolver.symbols.find(
+		const symbol = symbolResolver.symbols.filter(
 			(candidate) => candidate.kind === 'behavior' && candidate.hostNodeId === behavior.hostNodeId,
-		);
+		)[rank];
 		if (!hostPath || !symbol) return [];
-		const inputPaths = behavior.inputSources.map((source) =>
-			source === repeat.itemName ? [] : source.startsWith(`${repeat.itemName}.`) ? source.slice(repeat.itemName.length + 1).split('.') : null,
-		);
-		return inputPaths.some((path) => path === null) ? [] : [{ hostPath, symbolId: symbol.id, inputPaths: inputPaths as ReadonlyArray<ReadonlyArray<string>> }];
+		return [{
+			hostPath,
+			symbolId: symbol.id,
+			inputPaths: behavior.inputPaths,
+			...(behavior.inputValues ? { inputValues: behavior.inputValues } : {}),
+			...(behavior.inputGraphReads ? { inputGraphReads: behavior.inputGraphReads } : {}),
+		}];
 	});
 	return {
 		repeatId: repeat.id,

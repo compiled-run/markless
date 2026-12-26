@@ -70,14 +70,33 @@ private func givesBoolean(_ expr: NativeExpr, _ booleanCells: Set<String>) -> Bo
 	}
 }
 
+/// Everything of the runtime a page's rows are laid out from: equal inputs give the same rows at every assignment.
+public struct RowInputs: Equatable, Sendable {
+	let texts: [String: String]
+	let attributes: [String: String?]
+	let lists: [String: [String]]
+	let slots: [String: UInt64]
+
+	public init(_ runtime: NativeRuntime) throws {
+		texts = Dictionary(try runtime.texts().map { ($0.node, $0.text) }, uniquingKeysWith: { a, _ in a })
+		attributes = Dictionary(try runtime.attributes().map { ("\($0.node)\u{0}\($0.name)", $0.value) }, uniquingKeysWith: { a, _ in a })
+		lists = Dictionary(try runtime.rows().map { ($0.node, $0.keys) }, uniquingKeysWith: { a, _ in a })
+		slots = Dictionary(try runtime.slots().map { ($0.slot, $0.value.bitPattern) }, uniquingKeysWith: { a, _ in a })
+	}
+}
+
 extension StyleExport {
+	public func shownRows(_ payload: NativeViewPayload, runtime: NativeRuntime) throws -> (Int) throws -> [String: [LaidOutRow]] {
+		try shownRows(payload, inputs: RowInputs(runtime))
+	}
+
 	/// The rows each list of the page shows now, for laying the page out at assignment `k`: each row's key, the assignment its
 	/// own states (the value its `class` or `ui-*` binding gives) reach from `k`, and its texts by the template's text node id.
-	public func shownRows(_ payload: NativeViewPayload, runtime: NativeRuntime) throws -> (Int) throws -> [String: [LaidOutRow]] {
-		let texts = Dictionary(try runtime.texts().map { ($0.node, $0.text) }, uniquingKeysWith: { a, _ in a })
-		let attributes = Dictionary(try runtime.attributes().map { ("\($0.node)\u{0}\($0.name)", $0.value) }, uniquingKeysWith: { a, _ in a })
-		let lists = Dictionary(try runtime.rows().map { ($0.node, $0.keys) }, uniquingKeysWith: { a, _ in a })
-		let slotValues = Dictionary(try runtime.slots().map { ($0.slot, $0.value) }, uniquingKeysWith: { a, _ in a })
+	public func shownRows(_ payload: NativeViewPayload, inputs: RowInputs) throws -> (Int) throws -> [String: [LaidOutRow]] {
+		let texts = inputs.texts
+		let attributes = inputs.attributes
+		let lists = inputs.lists
+		let slotValues = inputs.slots.mapValues { Double(bitPattern: $0) }
 		// Each row state of the export: its index, the template element and attribute it follows, and the values it lists.
 		var rowStates: [(state: Int, node: String, attribute: String, options: [String?], list: String)] = []
 		for (index, state) in states.enumerated() {
@@ -95,28 +114,43 @@ extension StyleExport {
 			if case .text = node.kind { return node.row != nil }
 			return false
 		}
+		let repeatNodes = payload.nodes.filter { node in
+			if case .repeat = node.kind { return true }
+			return false
+		}
+		let outerOf = Dictionary(repeatNodes.map { ($0.id, $0.row) }, uniquingKeysWith: { a, _ in a })
+		// Each shown copy of a list: the runtime's id for it (`<id>@<outer key>` inside an outer row) and the outer keys before
+		// its rows' keys, each followed by `@`, as the runtime suffixes a row's nodes.
+		func copies(_ list: String) -> [(id: String, prefix: String)] {
+			guard let outer = outerOf[list] ?? nil else { return [(list, "")] }
+			return copies(outer).flatMap { copy in
+				(lists[copy.id] ?? []).map { key in ("\(list)@\(copy.prefix)\(key)", "\(copy.prefix)\(key)@") }
+			}
+		}
 		return { k in
 			var out: [String: [LaidOutRow]] = [:]
-			for node in payload.nodes {
-				guard case .repeat = node.kind, node.row == nil else { continue }
-				out[node.id] = try (lists[node.id] ?? []).map { key in
-					var reached = k
-					for row in rowStates where row.list == node.id {
-						let value = attributes["\(row.node)@\(key)\u{0}\(row.attribute)"] ?? nil
-						guard let option = row.options.firstIndex(where: { $0 == value }) else {
-							throw PayloadError(path: "rows", reason: "\(row.node)@\(key) has \(row.attribute) \(value ?? "absent"), which its style lists no state for")
+			for node in repeatNodes {
+				for copy in copies(node.id) {
+					out[copy.id] = try (lists[copy.id] ?? []).map { rowKey in
+						let key = "\(copy.prefix)\(rowKey)"
+						var reached = k
+						for row in rowStates where row.list == node.id {
+							let value = attributes["\(row.node)@\(key)\u{0}\(row.attribute)"] ?? nil
+							guard let option = row.options.firstIndex(where: { $0 == value }) else {
+								throw PayloadError(path: "rows", reason: "\(row.node)@\(key) has \(row.attribute) \(value ?? "absent"), which its style lists no state for")
+							}
+							guard let column = self.states[row.state].domain.firstIndex(where: { $0.strictlyEquals(.string(String(option))) }) else {
+								throw PayloadError(path: "rows", reason: "the style state \(self.states[row.state].key) has no value \(option)")
+							}
+							reached = self.next[reached][row.state][column]
+							guard reached >= 0 else { throw PayloadError(path: "rows", reason: "\(row.node)@\(key)'s style is unreachable") }
 						}
-						guard let column = self.states[row.state].domain.firstIndex(where: { $0.strictlyEquals(.string(String(option))) }) else {
-							throw PayloadError(path: "rows", reason: "the style state \(self.states[row.state].key) has no value \(option)")
-						}
-						reached = self.next[reached][row.state][column]
-						guard reached >= 0 else { throw PayloadError(path: "rows", reason: "\(row.node)@\(key)'s style is unreachable") }
+						var own: [String: String] = [:]
+						for text in rowTexts where text.row == node.id { own[text.id] = texts["\(text.id)@\(key)"] ?? "" }
+						var ownSlots: [String: Double] = [:]
+						for slot in payload.slots where slot.row == node.id { ownSlots[slot.id] = slotValues["\(slot.id)@\(key)"] }
+						return LaidOutRow(key: rowKey, assignment: reached, texts: own, slots: ownSlots)
 					}
-					var own: [String: String] = [:]
-					for text in rowTexts where text.row == node.id { own[text.id] = texts["\(text.id)@\(key)"] ?? "" }
-					var ownSlots: [String: Double] = [:]
-					for slot in payload.slots where slot.row == node.id { ownSlots[slot.id] = slotValues["\(slot.id)@\(key)"] }
-					return LaidOutRow(key: key, assignment: reached, texts: own, slots: ownSlots)
 				}
 			}
 			return out

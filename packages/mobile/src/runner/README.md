@@ -19,7 +19,8 @@ pnpm --filter @markless/mobile phones affected [--base <rev>]             # whic
 ## What happens on `submit`
 
 1. The rungs are compiled **in your checkout**, with your compiler and your `MARKLESS_DRAGON_DIR`. Dragon is the
-   style compiler; the variable names its checkout.
+   style compiler; the variable names its checkout. Unset, the submit uses (and on first use makes) the runner's own
+   checkout at the pinned commit, `~/.cache/markless-proof/dragon/<commit>`, so no agent's worktree is needed.
 2. The submit writes a bundle under `~/.cache/markless-phones/jobs/<job>/bundle/` (`MARKLESS_PHONES_HOME` moves this
    folder). The bundle holds:
     - each rung's payload, style and fonts;
@@ -42,6 +43,12 @@ pnpm --filter @markless/mobile phones affected [--base <rev>]             # whic
    an adb `device` with `sys.boot_completed` 1). A phone that does not answer is restarted first, so a job never starts
    on a dead phone. Idle phones are checked every 30 s as well. A simctl call in a chunk that does not answer in 60 s
    fails that chunk's remaining rungs by name ("the simulator is stuck"), and the runner restarts the simulator.
+   A simulator booted longer than a day (its `launchd_sim` age) is restarted before its next chunk too, and the runner
+   logs it: after about three days up, each synthesized tap took twice as long or more and double taps failed.
+   Before each iOS chunk the runner also quits Xcode's DeviceHub if it runs, logs that, and restarts the simulator. While
+   DeviceHub runs it attaches the Mac's keyboard to every booted simulator as a hardware keyboard, so the on-screen
+   keyboard stays down after typing and a swipe that follows does not scroll. macOS reopens DeviceHub at login if it was
+   open before a restart.
 7. A rung whose flow never reached the phone (Maestro exited without recording one command, as with "Device emulator-5570
    was requested, but it is not connected") runs once more. If the phone also stops answering, the runner restarts it
    and runs every failed rung of that chunk once more. The result lists those rungs under "ran again because its phone was
@@ -80,6 +87,8 @@ own tests fail fails every rung of that chunk at `host-tests`.
 | `bundle/`                                | Exactly what ran.                                                                                                                         |
 
 The runner's log is `~/.cache/markless-phones/daemon.log`, and the phones' states are in `phones.json`.
+
+While no job is running, at most every 6 hours, the runner deletes entries of `~/.cache/markless-proof/{style-exports,android-shell,ios-shell}` unused for 7 days and `runs/` work folders left more than 3 days by a killed run. A cache hit renews its entry's folder time, because macOS updates a file's access time only on the first read after a write. A deleted entry is rebuilt on its next miss: a shell plus host tests took up to 3.5 minutes per platform (iOS 176 s, 2026-12-02).
 
 ## Starting and stopping
 
@@ -151,7 +160,7 @@ pre-commit hook uses to pick unit tests. No text in the code is searched.
 | Anything under `src/adapters/`, `src/harness/shells/` or `conformance/` (the hosts)                                              | every rung                           |
 | A module that the harness or the runner imports, directly or not: compiler, runtime, router, web, serializer, the harness itself | every rung                           |
 | A file inside a rung's folder                                                                                                    | that rung                            |
-| A module that a rung's `App.tsrx`, pages or `document.tsrx` imports, directly or not                                             | that rung                            |
+| A module that a rung's `App.tsui`, pages or `document.tsui` imports, directly or not                                             | that rung                            |
 | `proofs/app.json`                                                                                                                | every rung                           |
 | A rung whose imports include one that does not resolve                                                                           | that rung, whenever anything changed |
 

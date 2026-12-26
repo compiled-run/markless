@@ -4,6 +4,7 @@ import {
 	withProjectionSpan,
 	type SsrDataReadContext,
 	type SsrDataResidue,
+	type SsrDataRow,
 	type SsrDataSlot,
 	type SsrDataStructure,
 } from '../ssr-data/renderer.ts';
@@ -31,7 +32,8 @@ import {
 	evaluatePrerenderDataComponent,
 	marklessBoundGraphValues,
 	readPath,
-	runtimeEdgeProps,
+	edgeRoutes,
+	type PrerenderBoundComposer,
 	type PrerenderDataDefinition,
 	type PrerenderDataSurface,
 	type PrerenderLoadSymbol,
@@ -105,11 +107,17 @@ export type RepeatRowComponentInput = {
 	readonly item: unknown;
 	readonly rowKey: unknown;
 	readonly rowIndex: number;
+	/** Set for a row of a nested list: its own repeat as the module spells it, and the row around it. */
+	readonly rowPlace?: Pick<SsrDataRow, 'repeatId' | 'repeatOuter'>;
+	/** The segments of the rows around a nested list's row, which lead its own as in the served page. */
+	readonly rowPath?: string;
 	readonly loadSymbol: PrerenderLoadSymbol;
 	readonly read: PrerenderRead;
 	readonly idPrefix?: string;
 	readonly elementIdScope?: string;
 	readonly symbolPrefix?: string;
+	/** What stands above an owner another component placed, for symbols the row's edge bound. */
+	readonly composer?: PrerenderBoundComposer;
 	/**
 	 * The live page's widget instances this row is being minted inside, by the
 	 * definition id its parts spell. Without them a part reading a widget rooted
@@ -154,8 +162,12 @@ export function renderRepeatRowComponent(
 export function rowSegmentOf(input: {
 	readonly rowKey: unknown;
 	readonly enclosingInstancePath?: string;
+	readonly rowPath?: string;
 }): string {
-	return marklessRowSegment((input.enclosingInstancePath ?? '') + String(input.rowKey));
+	return (
+		(input.rowPath ?? '') +
+		marklessRowSegment((input.enclosingInstancePath ?? '') + String(input.rowKey))
+	);
 }
 
 function renderRowComponentEdge(
@@ -182,8 +194,8 @@ function renderRowComponentEdge(
 			{
 				repeatItem: context?.repeatItem ?? input.item,
 				repeatIndex: context?.repeatIndex ?? input.rowIndex,
-				repeatId: context?.repeatId,
-				repeatOuter: context?.repeatOuter,
+				repeatId: context ? context.repeatId : input.rowPlace?.repeatId,
+				repeatOuter: context ? context.repeatOuter : input.rowPlace?.repeatOuter,
 				read,
 				idPrefix: ownerIdPrefix,
 			},
@@ -269,8 +281,9 @@ function renderRowComponentEdge(
 				elementIdScope: input.elementIdScope,
 				symbolPrefix: ownerSymbolPrefix + rowSegment + projectedEdge.symbolPrefix,
 				boundSymbols: projectedEdge.boundSymbols,
-				composer: { symbolPrefix: ownerSymbolPrefix, read },
-				graphProps: runtimeEdgeProps(projectedEdge.props, definition.state.computed),
+				composer: { symbolPrefix: ownerSymbolPrefix, ...input.composer, read },
+				...(partSurface === input.surface && { module: input.composer?.module }),
+				graphProps: edgeRoutes(definition, projectedEdge, read),
 				loadSymbol: input.loadSymbol,
 				graph: undefined,
 				requireHtml: true,
@@ -288,7 +301,7 @@ function renderRowComponentEdge(
 					output: partOutput as SsrComposableChildOutput,
 					hostPrefix: rowSegment + projectedEdge.hostPrefix,
 					symbolPrefix: ownerSymbolPrefix + rowSegment + projectedEdge.symbolPrefix,
-					graphProps: runtimeEdgeProps(projectedEdge.props, definition.state.computed),
+					graphProps: edgeRoutes(definition, projectedEdge, read),
 					boundSymbols: projectedEdge.boundSymbols ?? {},
 					callbackProps: part.callbacks,
 					childrenWidgetRoot: sharedSeedPass()?.childrenWidgetRoot?.(
@@ -339,6 +352,17 @@ function renderRowComponentEdge(
 			});
 		throw new Error('MARKLESS_PRERENDER_RESIDUE_MISSING');
 	};
+	const selectBranchArm: RowChunkScope['selectBranchArm'] = (slot, context) => {
+		const branch = (definition.branches ?? []).find(
+			(candidate) => candidate.branchSiteId === slot.branchSiteId,
+		);
+		const value = readDecision(branch?.armIndexSource ?? branch?.testSource, context);
+		if (!branch?.armTests) return value ? 0 : 1;
+		const match = branch.armTests.findIndex(
+			(candidate) => candidate !== null && Object.is(candidate, value),
+		);
+		return match >= 0 ? match : branch.armTests.indexOf(null);
+	};
 	if (input.rowChunkId)
 		return renderRowChunk(input, input.rowChunkId, {
 			definition,
@@ -346,7 +370,7 @@ function renderRowComponentEdge(
 			ownerIdPrefix,
 			rowSegment,
 			readRow,
-			readDecision,
+			selectBranchArm,
 			seedPart,
 			renderPart,
 			projected,
@@ -416,11 +440,13 @@ function renderRowComponentEdge(
 							item: input.item,
 							index: input.rowIndex,
 							key: input.rowKey,
+							...input.rowPlace,
 							hostSegment: rowSegment,
 						},
 						read: readRow,
 						seedChild: seedPart,
 						renderChild: renderPart,
+						selectBranchArm,
 					})
 				: undefined;
 			const renderRowChild = (children?: string) =>
@@ -432,8 +458,9 @@ function renderRowComponentEdge(
 					elementIdScope: input.elementIdScope,
 					symbolPrefix: ownerSymbolPrefix + symbolPrefix,
 					boundSymbols: edge.boundSymbols,
-					composer: { symbolPrefix: ownerSymbolPrefix, read },
-					graphProps: runtimeEdgeProps(edge.props, definition.state.computed),
+					composer: { symbolPrefix: ownerSymbolPrefix, ...input.composer, read },
+					...(childSurface === input.surface && { module: input.composer?.module }),
+					graphProps: edgeRoutes(definition, edge, read),
 					loadSymbol: input.loadSymbol,
 					graph: undefined,
 					requireHtml: true,
@@ -467,7 +494,7 @@ function renderRowComponentEdge(
 						// Host ids take the owner's prefix through composition's own
 						// argument; symbol ids have no such channel and take it here.
 						symbolPrefix: ownerSymbolPrefix + symbolPrefix,
-						graphProps: runtimeEdgeProps(edge.props, definition.state.computed),
+						graphProps: edgeRoutes(definition, edge, read),
 						boundSymbols: edge.boundSymbols ?? {},
 						callbackProps: callbacks,
 						childrenWidgetRoot: sharedSeedPass()?.childrenWidgetRoot?.(
@@ -502,7 +529,7 @@ function renderRowComponentEdge(
 								ownerIdPrefix,
 							)) ??
 							emptyRowView()) as SsrComposableView,
-						children,
+						definition.rowHosts?.follow?.(children) ?? children,
 						asyncSnapshots,
 						ownerIdPrefix,
 					);
@@ -528,7 +555,7 @@ type RowChunkScope = {
 	readonly ownerIdPrefix: string;
 	readonly rowSegment: string;
 	readonly readRow: (residue: SsrDataResidue, context: SsrDataReadContext) => unknown;
-	readonly readDecision: (source: string | undefined, context: SsrDataReadContext) => unknown;
+	readonly selectBranchArm: NonNullable<Parameters<typeof renderSsrData>[0]['selectBranchArm']>;
 	readonly seedPart: NonNullable<Parameters<typeof renderSsrData>[0]['seedChild']>;
 	readonly renderPart: NonNullable<Parameters<typeof renderSsrData>[0]['renderChild']>;
 	readonly projected: Array<MarklessSsrComposedChild>;
@@ -556,24 +583,11 @@ function renderRowChunk(
 			projectionSegment: definition.rowHosts?.segment,
 			rowSegment: () => scope.rowSegment,
 			attributeName: definition.attributeName,
-			rootContext: { item: input.item, index: input.rowIndex, key: input.rowKey },
+			rootContext: { item: input.item, index: input.rowIndex, key: input.rowKey, ...input.rowPlace },
 			read: scope.readRow,
 			seedChild: scope.seedPart,
 			renderChild: scope.renderPart,
-			selectBranchArm: (slot, context) => {
-				const branch = (definition.branches ?? []).find(
-					(candidate) => candidate.branchSiteId === slot.branchSiteId,
-				);
-				const value = scope.readDecision(
-					branch?.armIndexSource ?? branch?.testSource,
-					context,
-				);
-				if (!branch?.armTests) return value ? 0 : 1;
-				const match = branch.armTests.findIndex(
-					(candidate) => candidate !== null && Object.is(candidate, value),
-				);
-				return match >= 0 ? match : branch.armTests.indexOf(null);
-			},
+			selectBranchArm: scope.selectBranchArm,
 		}),
 		(rendered) => {
 			const asyncSnapshots = scope.projectedOutputs.flatMap((composed) =>
@@ -590,7 +604,7 @@ function renderRowChunk(
 					...emptyRowView(),
 					asyncBoundaries: definition.view.asyncBoundaries,
 				} as unknown as SsrComposableView,
-				scope.projected,
+				definition.rowHosts?.follow?.(scope.projected) ?? scope.projected,
 				asyncSnapshots,
 				scope.ownerIdPrefix,
 			);

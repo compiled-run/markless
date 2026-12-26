@@ -16,6 +16,7 @@ import type {
 	NativeViewPayload,
 	NativeScriptBinding,
 	NativeScriptService,
+	NativeScriptStandard,
 } from '@markless/serializer';
 import { PROTOCOL_IDLE_EVENT_NAME, PROTOCOL_VISIBLE_EVENT_NAME } from '@markless/serializer';
 import {
@@ -26,6 +27,7 @@ import {
 	NATIVE_NUMBER_MESSAGES_BY_LOCALE,
 	NATIVE_EMAIL_MISMATCH_BY_LOCALE,
 	nativeExprCells,
+	nativeReaders,
 	NATIVE_TOO_LONG_BY_LOCALE,
 	NATIVE_VALUE_MISSING_BY_LOCALE,
 	NATIVE_DATA_SCRIPT_TYPES,
@@ -40,6 +42,7 @@ import {
 	NATIVE_SCRIPT_POINTER_ENGINE_FIELDS,
 	NATIVE_SCRIPT_CONTEXTMENU_FIELDS,
 	NATIVE_SCRIPT_POINTER_FIELDS,
+	NATIVE_SCRIPT_ATTACHED_ELEMENT,
 	NATIVE_SCRIPT_SUBMITTED_FORM,
 	NATIVE_SCRIPT_GLOBAL_OBJECTS,
 	NATIVE_ELEMENT_INTERFACES,
@@ -79,6 +82,7 @@ import type {
 	CompilerDiagnostic,
 	SemanticComponentEdge,
 	SemanticElementRosterPosition,
+	SemanticBehavior,
 	SemanticEvent,
 	SemanticGraphArtifact,
 	SemanticMarkupChunk,
@@ -148,7 +152,7 @@ function mayBeNumber(e: NativeExpr): boolean {
 			? mayBeNumber(e.left) && mayBeNumber(e.right)
 			: e.binary === '-' || e.binary === '*' || e.binary === '/' || e.binary === '%';
 	if ('call' in e) return NUMBER_CALLS.has(e.call);
-	if ('method' in e) return e.method === 'indexOf' || e.method === 'findIndex';
+	if ('method' in e) return e.method === 'indexOf' || e.method === 'findIndex' || e.method === 'find';
 	if ('if' in e) return mayBeNumber(e.whenTrue) && mayBeNumber(e.whenFalse);
 	if ('logical' in e) return mayBeNumber(e.left) && mayBeNumber(e.right);
 	return true;
@@ -289,6 +293,10 @@ function defaultStyleOf(
 	return Object.keys(style).length > 0 ? style : undefined;
 }
 
+// An `attach` behavior lowers as a handler of these two names: its own run, and the cleanup it returns.
+const ATTACH_EVENT = 'markless:attach';
+const DETACH_EVENT = 'markless:detach';
+
 const SEMANTIC_EVENTS: Readonly<Record<string, NativeViewPayload['events'][number]['event']>> = {
 	click: 'activate',
 	input: 'input',
@@ -305,9 +313,13 @@ const SEMANTIC_EVENTS: Readonly<Record<string, NativeViewPayload['events'][numbe
 	// A checkbox's or radio button's change runs after its tick, joined into its press by `wireTicks`.
 	change: 'input',
 	[PROTOCOL_IDLE_EVENT_NAME]: 'idle',
+	[ATTACH_EVENT]: 'attach',
+	[DETACH_EVENT]: 'detach',
 	[PROTOCOL_VISIBLE_EVENT_NAME]: 'visible',
 	[DISMISS_EVENT]: 'dismiss',
 	close: 'close',
+	// A scroll box's content moved, by a drag or the app's own scrollIntoView(); an element that does not scroll never raises it.
+	scroll: 'scroll',
 	pointerdown: 'pointerdown',
 	pointermove: 'pointermove',
 	pointerup: 'pointerup',
@@ -510,6 +522,7 @@ export const NATIVE_MOUSE_ONLY_CODE = 'MARKLESS_NATIVE_MOUSE_ONLY';
 const DROP_ONLY = new Set(['dragenter', 'dragover', 'dragleave', 'drop']);
 export const NATIVE_DROP_ONLY_CODE = 'MARKLESS_NATIVE_DROP_ONLY';
 export const NATIVE_ANDROID_ONLY_CODE = 'MARKLESS_NATIVE_ANDROID_ONLY';
+export const NATIVE_DEPENDENCY_GLOBAL_CODE = 'MARKLESS_NATIVE_DEPENDENCY_GLOBAL';
 
 type Item =
 	| {
@@ -872,6 +885,7 @@ const BUILTINS = new Set<string>([
 	'Math.max',
 	'Math.min',
 	'Math.round',
+	'encodeURIComponent',
 ] satisfies NativeBuiltin[]);
 
 /** Methods with JavaScript meaning that return a new value; `reverse` mutates, so only a fresh array may take it. */
@@ -879,6 +893,7 @@ const METHODS = new Set<string>([
 	'filter',
 	'map',
 	'findIndex',
+	'find',
 	'some',
 	'every',
 	'includes',
@@ -1234,7 +1249,7 @@ export type NativeViewOptions = {
 	}>;
 	/**
 	 * The route the app's not-found page is under, when it has one: a path inside the app that no route matches opens it,
-	 * as the web's router answers that path with the app's `pages/404.tsrx`.
+	 * as the web's router answers that path with the app's `pages/404.tsui`.
 	 */
 	readonly notFound?: string;
 	/** Routes of the app whose page did not build: a link to one opens the not-found page when there is one, else does nothing. */
@@ -1251,6 +1266,8 @@ export type NativeViewOptions = {
 	 * `never`: data only.
 	 */
 	readonly scriptHandlers?: 'fallback' | 'all' | 'never';
+	/** The phone this payload is for; without one it serves both, so its script is written for the engine that runs less. */
+	readonly target?: 'ios' | 'android';
 	/** The engine text the payload's script carries; conformance vectors write markers in its place. */
 	readonly scriptEngine?: NativeScriptEngine;
 	/** Keep elements' keydown handlers, which a script's `KeyboardEvent` can raise though a phone has no hardware keyboard. */
@@ -1301,6 +1318,10 @@ function moduleFactsOf(graph: SemanticGraphArtifact) {
 		),
 		edgesById: new Map(graph.componentEdges.map((edge) => [edge.id, edge])),
 		eventsByHost: index(graph.events, (event) => event.hostNodeId),
+		behaviorsByHost: index(
+			graph.behaviors.map((behavior, at) => ({ behavior, at })),
+			(entry) => entry.behavior.hostNodeId,
+		),
 		repeatsById: new Map(
 			[...graph.keyedRepeats, ...(graph.unplacedProjectedRepeats ?? [])].map((repeat) => [
 				repeat.id,
@@ -1375,6 +1396,17 @@ const DATA_ONLY_EVENTS = new Set(['change']);
 const SELECT_EVENTS: ReadonlySet<string> = new Set(['input']);
 const RENDER_UNSTEADY = new Set(['Date', 'crypto', 'performance']);
 const GLOBAL_OBJECTS = new Set(NATIVE_SCRIPT_GLOBAL_OBJECTS);
+/**
+ * Whether a phone's script engine lacks this global outright: not the language's, not one the host provides, and not a
+ * page's (those keep their own refusal, which says what the phone does instead).
+ */
+const phoneLacks = (name: string): boolean =>
+	!LANGUAGE_GLOBALS.has(name) &&
+	!GLOBAL_OBJECTS.has(name) &&
+	!Object.hasOwn(NATIVE_SCRIPT_HOST_GLOBALS, name) &&
+	!Object.hasOwn(NATIVE_SCRIPT_PAGE_GLOBALS, name) &&
+	!Object.hasOwn(NATIVE_SCRIPT_PAGE_MEMBERS, name) &&
+	name !== 'FormData';
 
 const isScalar = (value: unknown): value is NativeScalar | null =>
 	value === null ||
@@ -1680,7 +1712,6 @@ export function createNativeViewPayload(
 
 	const root = graph.markup.root;
 	if (!root) return done(refuse('the module has no root component'));
-	if (graph.behaviors.length > 0) refuse('attach behaviours');
 	const rootModule = moduleFactsOf(graph);
 	const rootChunk = rootModule.chunks.get(root.templateId);
 	if (!rootChunk) return done(refuse('the root template has no markup'));
@@ -1689,7 +1720,10 @@ export function createNativeViewPayload(
 	/** The module a specifier written in `importer` names, or undefined (and a request for its analysis) when not given. */
 	const moduleAt = (importer: ModuleFacts, specifier: string): ModuleFacts | undefined => {
 		const file = options.modules?.resolve(specifier, importer.graph.filename);
-		if (file === undefined) return undefined;
+		return file === undefined ? undefined : moduleOfFile(file);
+	};
+	/** The module at `file`, or undefined (and a request for its analysis) when the build was not given it. */
+	const moduleOfFile = (file: string): ModuleFacts | undefined => {
 		const known = moduleFactsByFile.get(file);
 		if (known) return known;
 		const analysis = options.modules?.graphs.get(file);
@@ -1707,7 +1741,9 @@ export function createNativeViewPayload(
 	/** What `name` exported from `module` is, following re-exports (`export * as base`, `export { default as button }`). */
 	const exported = (module: ModuleFacts, name: string, depth = 0): Exported | undefined => {
 		if (depth > 16) return undefined;
-		const own = module.graph.components.find((component) => component.exportName === name);
+		const own = module.graph.components.find(
+			(component) => component.exportName === name || component.otherExportNames?.includes(name),
+		);
 		if (own) return { kind: 'component', module, component: own.name };
 		const reexports = module.graph.moduleGraphInterface?.reexports ?? [];
 		const direct = reexports.find((entry) => entry.exportName === name);
@@ -1719,7 +1755,7 @@ export function createNativeViewPayload(
 				: exported(target, direct.importedName, depth + 1);
 		}
 		for (const entry of reexports) {
-			if (entry.exportName !== '*' || entry.source.startsWith('@markless/icons')) continue;
+			if (entry.exportName !== '*') continue;
 			const target = moduleAt(module, entry.source);
 			const found = target && exported(target, name, depth + 1);
 			if (found) return found;
@@ -2848,7 +2884,23 @@ export function createNativeViewPayload(
 		const file = module.graph.filename;
 		if (!factsByFile.has(file)) {
 			const source = options.readSource?.(file);
-			factsByFile.set(file, source === undefined ? undefined : scriptFactsOf(source, file));
+			// JavaScriptCore runs classes as written; Hermes runs none, so a build that may reach Android lowers them.
+			const classes = options.target === 'ios' ? 'keep' : 'lower';
+			// A definition from another module is not in this module's phone script, so its instance is bound, not re-run.
+			const sharedCalls = new Set(
+				module.graph.sharedInstances.flatMap((use) => {
+					const definition = module.sharedDefinitions.get(use.definitionId);
+					const own =
+						definition !== undefined &&
+						sharedDefinitionId(module.graph.moduleId, definition.exportedName) ===
+							use.definitionId;
+					return !own && use.sourceSpan?.filename === file ? [use.sourceSpan.start] : [];
+				}),
+			);
+			factsByFile.set(
+				file,
+				source === undefined ? undefined : scriptFactsOf(source, file, classes, sharedCalls),
+			);
 		}
 		return factsByFile.get(file);
 	};
@@ -2879,7 +2931,8 @@ export function createNativeViewPayload(
 	const scriptServices = new Set<NativeScriptService>();
 	/** Task cells whose script is being lowered: an async value that reads one of them back would never settle. */
 	const taskCellsBuilding = new Set<string>();
-	let scriptReadsUrl = false;
+	/** The web standards a script uses, whose code the build adds for engines that lack them. */
+	const scriptStandards = new Set<NativeScriptStandard>();
 	let scriptBindsPageUrl = false;
 	/** The next name read may be the page's `url` as a whole: a member read's object, or a script's binding. */
 	let pageUrlReadable = false;
@@ -2957,6 +3010,8 @@ export function createNativeViewPayload(
 			features.add(DEVICE_CALLS[call as NativeDeviceCall].feature);
 	}
 
+	/** Dependency reads already warned of: a statement is checked again each time a script that reaches it is built. */
+	const warnedReads = new Set<string>();
 	/** Whether every global a script reads is one a phone's engine has; refuses each other one by name, file and line. */
 	function checkGlobals(
 		globals: ReadonlyArray<SemanticScriptGlobal>,
@@ -2967,11 +3022,32 @@ export function createNativeViewPayload(
 		let ok = true;
 		for (const global of globals) {
 			if (global.reach === 'typeof') continue;
+			// Dependency code the app cannot change: the read throws, naming its line, only if a phone ever reaches it.
+			if (global.standIn) {
+				const read = `${global.span.filename}\0${global.span.start}`;
+				if (warnedReads.has(read)) continue;
+				warnedReads.add(read);
+				diagnostics.push({
+					code: NATIVE_DEPENDENCY_GLOBAL_CODE,
+					severity: 'warning',
+					phase: 'serialization',
+					title: "Dependency code reads a global a phone's script engine lacks",
+					message: `${what} reads \`${global.name}\`, which a phone's script engine does not provide; it is dependency code, so the build keeps it, and a phone that reaches this read throws a ReferenceError naming it`,
+					why: "Libraries often read a web global only behind a feature test or for an input the app never passes. A phone's engine has the language, timers, fetch and console but no other web globals; the same read in the app's own code is refused.",
+					primarySpan: global.span,
+					passId: 'native-view',
+					suggestions: [],
+					docsUrl: `https://markless.dev/errors/${NATIVE_DEPENDENCY_GLOBAL_CODE}`,
+				});
+				continue;
+			}
 			const name =
 				GLOBAL_OBJECTS.has(global.name) && global.property !== undefined
 					? global.property
 					: global.name;
 			if (name === 'FormData' && forms) continue;
+			// Every engine has the runtime's FormData; only one built from a form outside its submit handler would differ from the web.
+			if (name === 'FormData' && !global.constructedWithArguments) continue;
 			if (GLOBAL_OBJECTS.has(name) && name === 'globalThis' && global.property === undefined)
 				continue;
 			if (LANGUAGE_GLOBALS.has(name)) continue;
@@ -3002,16 +3078,21 @@ export function createNativeViewPayload(
 				continue;
 			}
 			if (service) {
-				if (service === 'url') scriptReadsUrl = true;
-				else if (service !== 'engine') scriptServices.add(service);
+				if (service === 'url' || service === 'encoding' || service === 'abort') {
+					scriptStandards.add(service);
+					// AbortSignal.timeout aborts from a timer.
+					if (service === 'abort') scriptServices.add('timers');
+				} else if (service !== 'engine') scriptServices.add(service);
 				if (Object.hasOwn(NATIVE_SCRIPT_DOM_CLASSES, name)) scriptNamesDomClasses = true;
 				continue;
 			}
 			if (global.reach === 'ifPresent') continue;
-			ok = false;
 			const page = Object.hasOwn(NATIVE_SCRIPT_PAGE_GLOBALS, name)
 				? NATIVE_SCRIPT_PAGE_GLOBALS[name]
 				: undefined;
+			// Read off the global object, a name the phone lacks is undefined, as in a browser that lacks it.
+			if (name === global.property && !page) continue;
+			ok = false;
 			const spelled = name === global.name ? name : `${global.name}.${name}`;
 			refuseScript(
 				page
@@ -3534,7 +3615,7 @@ export function createNativeViewPayload(
 		const included = new Map<ModuleFacts, Included>();
 		const order: Included[] = [];
 		const where = (module: ModuleFacts) => module.graph.filename;
-		const factsOf = (module: ModuleFacts) => scriptFacts(module)?.module();
+		const factsOf = (module: ModuleFacts) => scriptFacts(module)?.module(phoneLacks);
 		const enter = (module: ModuleFacts): Included | undefined => {
 			const known = included.get(module);
 			if (known) return known;
@@ -3614,7 +3695,7 @@ export function createNativeViewPayload(
 			checkNavigates(statement.navigates, at);
 			checkDevices(statement.devices);
 			for (const name of statement.uses) local(entry, name);
-			for (const use of statement.imports) imported(entry, use.slot, use.name);
+			for (const use of statement.imports) imported(entry, use.slot, use.name, use.members);
 		};
 		const local = (entry: Included, name: string): void =>
 			factsOf(entry.module)!.statements.forEach((statement, index) => {
@@ -3684,6 +3765,11 @@ export function createNativeViewPayload(
 				imported(entry, candidate.star, name);
 				return;
 			}
+			// A shared() definition is framework code, so the module's phone script neither declares nor exports it.
+			if (entry.module.graph.sharedDefinitions.some((definition) => definition.exportedName === name))
+				refuseScript(
+					`a handler that runs as a phone's script reads \`${name}\` from ${where(entry.module)}, a shared() definition, which that module's phone script does not carry`,
+				);
 		};
 		const everything = (entry: Included): void => {
 			const facts = factsOf(entry.module)!;
@@ -3762,7 +3848,7 @@ export function createNativeViewPayload(
 			svgGeometry,
 			options.origin,
 			options.scriptEngine,
-			scriptReadsUrl,
+			scriptStandards,
 			scriptBindsPageUrl,
 		);
 	}
@@ -5640,6 +5726,46 @@ export function createNativeViewPayload(
 		readonly after?: true;
 	}[] = [];
 	const loweredEvents = new Set<string>();
+	const loweredBehaviors = new Set<number>();
+	/** An element's `attach` behavior as the handlers a phone runs: its own run when the element shows, and the cleanup it returns when the element leaves. */
+	/** The cleanup events of `attach` behaviors with no cleanup written inline: only a script's run can return one. */
+	const cleanupsUnwritten = new Set<string>();
+	const attachEvents = (behavior: SemanticBehavior, id: string): SemanticEvent[] => {
+		const what = `the attach behavior \`${behavior.source}\``;
+		if (!behavior.functionSpan || !behavior.statements) {
+			refuse(`${what} is not a function written inline, which is the only attach a native build runs as data`);
+			return [];
+		}
+		if ((behavior.functionParameters?.length ?? 0) > 1) {
+			refuse(`${what} takes more than its element`, behavior.functionSpan);
+			return [];
+		}
+		const shared = {
+			hostNodeId: behavior.hostNodeId,
+			hasSyncPolicyCandidate: false,
+			handlerSpan: behavior.functionSpan,
+			...(behavior.catchResets ? { handlerCatchResets: behavior.catchResets } : {}),
+		};
+		if (!behavior.cleanupStatements) cleanupsUnwritten.add(`${id}/cleanup`);
+		return [
+			{
+				...shared,
+				id,
+				eventName: ATTACH_EVENT,
+				handlerParameters: behavior.functionParameters ?? [],
+				handlerStatements: behavior.statements,
+			},
+			// A script `attach` may return a cleanup data cannot see, so the cleanup event is always made; it is dropped again
+			// when `attach` ran as data and returned none.
+			{
+				...shared,
+				id: `${id}/cleanup`,
+				eventName: DETACH_EVENT,
+				handlerParameters: [],
+				handlerStatements: behavior.cleanupStatements ?? [],
+			},
+		];
+	};
 	const lowerChunk = (
 		chunk: SemanticMarkupChunk,
 		baseParent: string | null,
@@ -6367,7 +6493,8 @@ export function createNativeViewPayload(
 				}
 				for (const event of scope.module.eventsByHost.get(item.id) ?? []) {
 					if (scope.module === rootModule) loweredEvents.add(event.id);
-					if (NOT_ON_PHONES.has(event.eventName)) continue;
+					// A GET form's address is the web's: a phone has none to follow it to.
+					if (NOT_ON_PHONES.has(event.eventName) || event.inPlaceSubmit === 'navigate') continue;
 					if (
 						KEYBOARD_ONLY.has(event.eventName) &&
 						!keptForScripts(event.eventName) &&
@@ -6453,6 +6580,15 @@ export function createNativeViewPayload(
 					events.push({ host: id, event: semantic, handler: handler.id });
 					handlers.push(handler);
 					pendingHandlers.push({ handler, event, scope, host: id });
+				}
+				for (const { behavior, at } of scope.module.behaviorsByHost.get(item.id) ?? []) {
+					if (scope.module === rootModule) loweredBehaviors.add(at);
+					for (const lowered of attachEvents(behavior, `${scope.prefix}behavior:${at}`)) {
+						const handler = { id: `handler:${lowered.id}`, ops: [] as NativeOp[] };
+						events.push({ host: id, event: SEMANTIC_EVENTS[lowered.eventName]!, handler: handler.id });
+						handlers.push(handler);
+						pendingHandlers.push({ handler, event: lowered, scope, host: id });
+					}
 				}
 				// A caller's callback the part spreads here runs after the part's own handler, as the web merges the two.
 				for (const carried of spread ? (scope.forwarded ?? []) : []) {
@@ -7379,6 +7515,8 @@ export function createNativeViewPayload(
 		handler: string,
 		pressed?: NonNullable<Scope['pressed']>,
 	): NativeOp[] {
+		if (event.eventName === ATTACH_EVENT || event.eventName === DETACH_EVENT)
+			return behaviorOps(event, scope, handler, pressed);
 		if (scriptMode === 'never' || !event.handlerSpan || !scriptFacts(scope.module))
 			return dataHandlerOps(event, scope, handler, pressed);
 		// A submit or change handler stays data where it can, with the app helpers it calls running as JavaScript.
@@ -7467,6 +7605,56 @@ export function createNativeViewPayload(
 		const again = scriptOp(event, scope, form);
 		// A refused script still cancels its submit, so the form is not refused a second time for that.
 		return again ? ran(again) : form === undefined ? [] : [PREVENT];
+	}
+	/** Each `attach` behavior that runs as the page's script, by its event id: its cleanup runs there too. */
+	const scriptedAttach = new Map<string, Extract<NativeOp, { op: 'script' }>>();
+	/** The cleanup handlers of `attach` behaviors that ran as data and returned no cleanup: they are dropped. */
+	const unwrittenCleanups = new Set<string>();
+	/**
+	 * An `attach` behavior's ops, or its cleanup's. `attach` stays data where it lowers, else runs as the page's script with
+	 * its element as the argument, as the web calls it; its cleanup then runs the function that run returned, from the
+	 * script, in the event that removes the element.
+	 */
+	function behaviorOps(
+		event: SemanticEvent,
+		scope: Scope,
+		handler: string,
+		pressed?: NonNullable<Scope['pressed']>,
+	): NativeOp[] {
+		if (event.eventName === DETACH_EVENT) {
+			const attached = scriptedAttach.get(event.id.slice(0, -'/cleanup'.length));
+			if (attached) return [{ ...attached, type: DETACH_EVENT }];
+			if (cleanupsUnwritten.has(event.id)) {
+				unwrittenCleanups.add(handler);
+				return [];
+			}
+			return dataHandlerOps(event, scope, handler, pressed);
+		}
+		if (scriptMode === 'never' || !event.handlerSpan || !scriptFacts(scope.module) || !pressed)
+			return dataHandlerOps(event, scope, handler, pressed);
+		const data = attempt(() => dataHandlerOps(event, scope, handler, pressed));
+		if (!data.failed) return data.value;
+		data.rollBack();
+		const element = { [NATIVE_SCRIPT_ATTACHED_ELEMENT]: { elements: { literal: pressed.currentTarget } } };
+		const scripted = attempt(() => scriptOp(event, scope));
+		if (scripted.value && !scripted.failed && scripted.value.op === 'script') {
+			// A dispatch entry names no list row, so the cleanups of a row's elements would share one key.
+			if (nodeById().get(pressed.currentTarget)?.row !== undefined) {
+				scripted.rollBack();
+				refuse(
+					`the attach behavior needs JavaScript, which a phone runs for an attach only outside a list row so far`,
+					event.handlerSpan,
+				);
+				return [];
+			}
+			const op = { ...scripted.value, bindings: { ...scripted.value.bindings, ...element } };
+			scriptedAttach.set(event.id, op);
+			return [op];
+		}
+		scripted.rollBack();
+		// When the script cannot run it either, what stops the script names what a phone lacks: those refusals stay.
+		scriptOp(event, scope);
+		return [];
 	}
 	/** While a handler is lowered as data with its helpers allowed to run as JavaScript. */
 	let scriptCalls = false;
@@ -7639,11 +7827,12 @@ export function createNativeViewPayload(
 		what: string,
 	): NativeScriptBinding | null {
 		// An app-wide definition's state may be listed in the module that uses it; its methods are in the module that defines them.
-		const own = scriptFacts(instance.module)?.method(span);
-		const definer = own
-			? instance.module
-			: (moduleFactsByFile.get(span.filename) ?? instance.module);
-		const fact = own ?? scriptFacts(definer)?.method(span);
+		const definer =
+			span.filename === instance.module.graph.filename
+				? instance.module
+				: moduleOfFile(span.filename);
+		if (!definer && missingModules.size > 0) return null;
+		const fact = definer && scriptFacts(definer)?.method(span);
 		if (!fact)
 			return refuseScript(
 				`${what} has no source the build read, so it cannot run as JavaScript`,
@@ -7721,7 +7910,8 @@ export function createNativeViewPayload(
 				? [...NATIVE_SCRIPT_EVENT_MEMBERS, ...NATIVE_SCRIPT_DISMISS_EVENT_MEMBERS]
 				: NATIVE_SCRIPT_EVENT_MEMBERS;
 		const press = semantic === 'contextmenu';
-		for (const read of fact.event ?? []) {
+		// An `attach` behavior's parameter is its element, which the script holds as a proxy, not an event.
+		for (const read of event.eventName === ATTACH_EVENT ? [] : (fact.event ?? [])) {
 			if (semantic === 'pointerdown' && read.path[0] === 'preventDefault')
 				pointerdownPrevented = true;
 			if (
@@ -7860,7 +8050,9 @@ export function createNativeViewPayload(
 					? { animating: true as const }
 					: {};
 		const inner: Scope =
-			parameter === undefined
+			event.eventName === ATTACH_EVENT && parameter !== undefined && pressed
+				? bindName(running, parameter, elementValue(pressed.currentTarget))
+				: parameter === undefined
 				? { ...running, ...submitting, ...typing }
 				: carried
 					? { ...running, carried: { name: parameter, kind: carried } }
@@ -9318,6 +9510,9 @@ export function createNativeViewPayload(
 	for (const event of graph.events)
 		if (!loweredEvents.has(event.id))
 			refuse(`the ${event.eventName} handler on an element this build does not show`);
+	for (const [at, behavior] of graph.behaviors.entries())
+		if (!loweredBehaviors.has(at))
+			refuse(`the attach behavior \`${behavior.source}\` on an element this build does not show`);
 
 	const rowOfNode = new Map(nodes.map((node) => [node.id, node.row]));
 	// Parts an @if arm or a @for row shows join and leave while the app runs, which moves the places of the parts after them.
@@ -9692,7 +9887,12 @@ export function createNativeViewPayload(
 			}
 		}
 	}
+	// An `attach` that ran as data with no cleanup has none to run: its cleanup event goes, as it never was.
+	const kept = <T,>(list: T[], keep: (item: T) => boolean) => list.splice(0, list.length, ...list.filter(keep));
+	kept(events, (event) => !unwrittenCleanups.has(event.handler));
+	kept(handlers, (handler) => !unwrittenCleanups.has(handler.id));
 	const script = buildScript();
+	const readers = nativeReaders({ nodes, slots, styleCases, ...(title ? { title } : {}) });
 	return done({
 		version: NATIVE_VIEW_VERSION,
 		component: root.componentName,
@@ -9731,6 +9931,7 @@ export function createNativeViewPayload(
 		...(lengthLimited ? { tooLong: NATIVE_TOO_LONG_BY_LOCALE } : {}),
 		...(numbered ? { numberMessages: NATIVE_NUMBER_MESSAGES_BY_LOCALE } : {}),
 		...(emailChecked ? { typeMismatch: NATIVE_EMAIL_MISMATCH_BY_LOCALE } : {}),
+		...(readers ? { readers } : {}),
 		...(script ? { script } : {}),
 		...(tapPoints ? { tapPoints: true as const } : {}),
 		...(documentEvents ? { documentEvents: true as const } : {}),

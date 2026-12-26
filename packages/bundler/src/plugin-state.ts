@@ -15,9 +15,13 @@ import {
 	moduleLinkArtifact,
 	publishModuleLinkArtifact,
 } from './link-driver.ts';
+import { createCompileErrorPayload, MarklessCompileError } from './dev-error/index.ts';
 import { hasExecutionLogModuleHook, requalifyExecutionLogModuleHook } from './execution-log.ts';
 import { ModuleMetadataRegistry } from './module-metadata-registry.ts';
+import { RunningSourceCompiles } from './source-compiles.ts';
 import { symbolExecutionLogId } from './module-id.ts';
+import type { ScriptGraph } from './hooks/script-rendered-exports.ts';
+import type { ImportTargets, PackageVerdicts } from './hooks/server-module-imports.ts';
 import type {
 	MarklessEnvironment,
 	MarklessModuleLinkArtifact,
@@ -40,6 +44,13 @@ const CLAIM_ID_NAMING = {
 	isResumeRequest: isResumeSourceRequest,
 	isWakeRequest: isPrerenderWakeSourceRequest,
 } as const;
+
+const RENDER_DATA_TYPES: ReadonlySet<string> = new Set([
+	'render-data',
+	'render-data-served',
+	'render-data-shared',
+	'render-data-records',
+]);
 
 export type ImportedChild = {
 	readonly parent: string;
@@ -87,6 +98,8 @@ export function createPluginState() {
 	// Source -> the scoped-style module ids of the source and every linked child under it.
 	const styleClosures = new Map<string, ReadonlySet<string>>();
 	const virtualModuleOwners = new Map<string, Set<string>>();
+	// Dev only: resolver id -> the owners whose final claims make up the resolver's current build.
+	const resolverPublishers = new Map<string, Set<string>>();
 	const clientSymbolEntrySources = new Set<string>();
 	const prerenderWakeSources = new Set<string>();
 	const clientRouteArtifactSources = new Set<string>();
@@ -95,6 +108,11 @@ export function createPluginState() {
 		NonNullable<TransformTsrxModuleInput['artifactChildMaterializations']>
 	>();
 	const transformedClientPrimarySources = new Set<string>();
+	// Source -> the exports script modules import from it, read once so every variant of the source roots alike.
+	const scriptRenderedExports = new Map<string, Promise<readonly string[] | undefined>>();
+	const scripts: ScriptGraph = { entries: [], imports: new Map(), componentPages: new Map() };
+	const packageVerdicts: PackageVerdicts = new Map();
+	const appImportTargets: ImportTargets = new Map();
 	const executionLogEstimatedSizes = new Map<string, number>();
 	// Every id this build injects a hook for, keyed to the module it was injected
 	// into: the size map owes an entry to each one the bundle actually carries.
@@ -105,6 +123,7 @@ export function createPluginState() {
 	const regeneratingVirtualModules = new Map<string, Promise<void>>();
 	// An edit clears the child's capture metadata, and Vite can answer its re-request from cache.
 	const recoveringChildMetadata = new Set<string>();
+	const runningCompiles = new RunningSourceCompiles();
 	const delegateModules = createDelegateModuleCache();
 	// Not cleared by reset: the client and server builds compile one source twice and it warns once.
 	const compilerWarnings = createCompilerWarningLog();
@@ -126,15 +145,21 @@ export function createPluginState() {
 		transformVirtualModules,
 		styleClosures,
 		virtualModuleOwners,
+		resolverPublishers,
 		clientSymbolEntrySources,
 		prerenderWakeSources,
 		clientRouteArtifactSources,
 		clientRouteArtifactMaterializations,
 		transformedClientPrimarySources,
+		scriptRenderedExports,
+		scripts,
+		packageVerdicts,
+		appImportTargets,
 		executionLogEstimatedSizes,
 		executionLogEmittedIds,
 		regeneratingVirtualModules,
 		recoveringChildMetadata,
+		runningCompiles,
 		// Clears exactly what buildStart cleared inline; prerenderWakeCapabilities and the
 		// two in-flight re-entry guards were never part of that reset and stay untouched.
 		reset() {
@@ -144,6 +169,12 @@ export function createPluginState() {
 			clientRouteArtifactSources.clear();
 			clientRouteArtifactMaterializations.clear();
 			transformedClientPrimarySources.clear();
+			scriptRenderedExports.clear();
+			scripts.imports.clear();
+			scripts.componentPages.clear();
+			scripts.reading = undefined;
+			packageVerdicts.clear();
+			appImportTargets.clear();
 			virtualModules.clear();
 			moduleMetadata.clear();
 			moduleLinkArtifactsByEnvironment.clear();
@@ -153,6 +184,7 @@ export function createPluginState() {
 			emittedClientResolverSources.clear();
 			transformVirtualModules.clear();
 			virtualModuleOwners.clear();
+			resolverPublishers.clear();
 			executionLogEstimatedSizes.clear();
 			executionLogEmittedIds.clear();
 		},
@@ -185,6 +217,7 @@ export function registerTransformArtifacts(
 ) {
 	const ids = new Set<string>();
 	const renderDataHashes = new Map<string, string>();
+	const devFinal = input.devServer === true && input.finalPublication !== false;
 	for (const module of input.result.virtualModules) {
 		const isClientSymbol = input.environment === 'client' && module.type === 'symbol';
 		const logId = isClientSymbol ? symbolExecutionLogId(module.id, input.root) : module.id;
@@ -196,7 +229,7 @@ export function registerTransformArtifacts(
 			...(input.finalPublication === false &&
 			(module.type === 'resolver' ||
 				module.type === 'symbol' ||
-				((module.type === 'render-data' || module.type === 'render-data-served') &&
+				(RENDER_DATA_TYPES.has(module.type) &&
 					input.devServer !== true))
 				? { provisional: true }
 				: {}),
@@ -204,7 +237,11 @@ export function registerTransformArtifacts(
 				? { firstPass: true }
 				: {}),
 		};
-		const published = publishesVirtualModule(stored, state.virtualModules.get(module.id));
+		const published =
+			(devFinal &&
+				module.type === 'resolver' &&
+				startsResolverBuild(state, module.id, input.owner)) ||
+			publishesVirtualModule(stored, state.virtualModules.get(module.id), input.source);
 		if (published) {
 			state.virtualModules.set(module.id, stored);
 		}
@@ -223,7 +260,7 @@ export function registerTransformArtifacts(
 		}
 	}
 	state.moduleMetadata.recordCaptureMetadata(input.source, input.result.manifest, {
-		provisional: input.finalPublication === false && input.devServer !== true,
+		provisional: input.finalPublication === false,
 	});
 	if (input.finalPublication !== false && input.recordSymbolClaims !== false) {
 		recordEmittedClaimOwnership(state, {
@@ -268,10 +305,28 @@ export function registerTransformArtifacts(
 	if (renderDataHashes.size > 0) input.updateDevPrerenderHashes?.(renderDataHashes);
 }
 
+// An owner publishing again re-transformed after an edit: its claims start the resolver's next build,
+// which the other owners join as they re-transform, the way a fresh server's first publications do.
+function startsResolverBuild(
+	state: Pick<MarklessPluginState, 'resolverPublishers'>,
+	resolverId: string,
+	owner: string,
+): boolean {
+	const publishers = state.resolverPublishers.get(resolverId);
+	if (publishers?.has(owner)) {
+		state.resolverPublishers.set(resolverId, new Set([owner]));
+		return true;
+	}
+	if (publishers) publishers.add(owner);
+	else state.resolverPublishers.set(resolverId, new Set([owner]));
+	return false;
+}
+
 // First-pass ids must resolve during linking, but cannot replace finalized code.
 function publishesVirtualModule(
 	next: MarklessVirtualModule,
 	current: MarklessVirtualModule | undefined,
+	source: string,
 ): boolean {
 	if (!current) return true;
 	if (next.provisional === true) return false;
@@ -280,15 +335,26 @@ function publishesVirtualModule(
 	if (next.type === 'resolver' && current.type === 'resolver') {
 		const verdict = linkedResolverClaimVerdict({
 			resolverId: next.id,
+			component: source,
 			current: current.symbolClaims,
 			next: next.symbolClaims,
 		});
-		if (verdict.action === 'diverged') throw new Error(verdict.diagnostic.message);
+		if (verdict.action === 'diverged') {
+			const { diagnostic } = verdict;
+			throw new MarklessCompileError(
+				createCompileErrorPayload({
+					filename: source,
+					source: '',
+					diagnostics: [diagnostic],
+					details: `${diagnostic.code}: ${diagnostic.message} Resolver: ${next.id}`,
+				}),
+			);
+		}
 		return verdict.action === 'replace';
 	}
 	// Parallel sibling transforms share this id: canonical render data must not be replaced.
 	return !(
-		(next.type === 'render-data' || next.type === 'render-data-served') &&
+		RENDER_DATA_TYPES.has(next.type) &&
 		current.type === next.type &&
 		current.canonicalRenderData === true &&
 		next.canonicalRenderData !== true

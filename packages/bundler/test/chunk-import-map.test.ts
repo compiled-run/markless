@@ -110,6 +110,19 @@ describe('chunks import each other through the import map', () => {
 		expect(byName(after, 'app').code).toBe(byName(before, 'app').code);
 	});
 
+	test('two apps give the same chunk different specifiers, so one document can map both', async () => {
+		const keys = async (app?: string) => {
+			const bundle = appBundle('build/chunk-RUNTIME1.js', 'export const run=()=>1;');
+			const specifiers = await specifyChunkReferences(bundle, { publicPath, root: '/app', app });
+			return Object.keys(specifiers.importMap().imports);
+		};
+		const unnamed = await keys();
+		expect(await keys('')).toEqual(unnamed);
+		expect(await keys('@acme/shop')).toEqual(await keys('@acme/shop'));
+		expect(await keys('@acme/shop')).not.toEqual(await keys('@acme/widget'));
+		expect(await keys('@acme/shop')).not.toEqual(unnamed);
+	});
+
 	test('every chunk-name shape that resolves to the target becomes its specifier; other strings stay', async () => {
 		const bundle = appBundle('build/chunk-RUNTIME1.js', 'export const run=()=>1;', true);
 		const { imports } = await build(bundle);
@@ -291,26 +304,26 @@ function siteBundle(
 		part(
 			'header',
 			'011HEADE',
-			['/app/components/header.tsrx'],
+			['/app/components/header.tsui'],
 			`import{run}from"./chunk-010RUNTI.js";export const header=()=>${variant.header ?? '"h"'};`,
 		),
 		...(variant.pair
-			? [part('pair', '019PAIRS', ['/app/components/pair.tsrx'], `export const pair=${variant.pairValue ?? '1'};`)]
+			? [part('pair', '019PAIRS', ['/app/components/pair.tsui'], `export const pair=${variant.pairValue ?? '1'};`)]
 			: []),
 		...pages.flatMap((page) => [
 			part(
 				`${page}-data`,
 				id(page, 'DATA'),
 				[
-					`\0virtual:markless:render-data:pages%2F${page}.tsrx`,
-					...(page === 'a' ? ['/app/pages/a.tsrx?markless-render-data'] : []),
+					`\0virtual:markless:render-data:pages%2F${page}.tsui`,
+					...(page === 'a' ? ['/app/pages/a.tsui?markless-render-data'] : []),
 				],
 				`export const data=${page === 'a' ? (variant.aData ?? '1') : `"${page}"`};`,
 			),
 			part(
 				`${page}-route`,
 				id(page, 'ROUT'),
-				[`/app/pages/${page}.tsrx?markless-route`],
+				[`/app/pages/${page}.tsui?markless-route`],
 				`import{data}from"./chunk-${id(page, 'DATA')}.js";import{header}from"./chunk-011HEADE.js";import{run}from"./chunk-010RUNTI.js";${variant.pair?.includes(page) ? 'import{pair}from"./chunk-019PAIRS.js";export{pair};' : ''}export{data,header,run};`,
 			),
 		]),
@@ -318,13 +331,13 @@ function siteBundle(
 			'table',
 			'016TABLE',
 			['/app/node_modules/@markless/router/src/vite/entries/resume-entry.ts'],
-			`import{run}from"./chunk-010RUNTI.js";const pages={${pages.map((page) => `"/pages/${page}.tsrx":()=>import("./chunk-${id(page, 'ROUT')}.js")`).join(',')}};const preloads=[${pages.map((page) => `"/docs/build/chunk-${id(page, 'DATA')}.js"`).join(',')}];export{pages,preloads,run};`,
+			`import{run}from"./chunk-010RUNTI.js";const pages={${pages.map((page) => `"/pages/${page}.tsui":()=>import("./chunk-${id(page, 'ROUT')}.js")`).join(',')}};const preloads=[${pages.map((page) => `"/docs/build/chunk-${id(page, 'DATA')}.js"`).join(',')}];export{pages,preloads,run};`,
 		),
 	];
 	return Object.fromEntries(items.map((item) => [item.fileName, item]));
 }
 
-const isRoute = (moduleId: string) => /^pages\/[^?]+\.tsrx$/.test(moduleId);
+const isRoute = (moduleId: string) => /^pages\/[^?]+\.tsui$/.test(moduleId);
 
 async function buildSite(bundle: Record<string, TestChunk>) {
 	const specifiers = await specifyChunkReferences(bundle, { publicPath, root: '/app', isRoute });
@@ -390,11 +403,11 @@ describe('with route modules, only chunks several pages load go through the impo
 		aData.code = `import{more}from"./chunk-017APART.js";${aData.code.replace('export const data=1;', 'export const data=more;')}`;
 		const packOf = (id: string) =>
 			id.includes('a-table')
-				? 'navigation:pages/a.tsrx-part2'
-				: /pages(?:%2F|\/)a\.tsrx\?markless-route/.test(id)
-					? 'route:pages/a.tsrx'
-					: /pages(?:%2F|\/)a\.tsrx/.test(id)
-						? 'navigation:pages/a.tsrx'
+				? 'navigation:pages/a.tsui-part2'
+				: /pages(?:%2F|\/)a\.tsui\?markless-route/.test(id)
+					? 'route:pages/a.tsui'
+					: /pages(?:%2F|\/)a\.tsui/.test(id)
+						? 'navigation:pages/a.tsui'
 						: id.includes('header')
 							? 'shared'
 							: undefined;
@@ -416,6 +429,18 @@ describe('with route modules, only chunks several pages load go through the impo
 
 		expect(mappedNames(bundle, map)).toEqual(['header', 'runtime']);
 		for (const page of ['a', 'b'])
+			expect(byName(bundle, `${page}-route`).code).toContain(`from"./${file(bundle, 'pair')}"`);
+	});
+
+	test("a page's own runtime is named by path however many pages load it, so no other page's map lists it", async () => {
+		const pageOwn = (id: string) => id.includes('pair');
+		const packs = { packOf: () => undefined, packRoutes: () => undefined, pageOwn };
+		const bundle = siteBundle({ pair: ['a', 'b', 'c'] });
+		const specifiers = await specifyChunkReferences(bundle, { publicPath, root: '/app', isRoute, packs });
+		await renameChunksToContentHashes(bundle);
+
+		expect(mappedNames(bundle, specifiers.importMap())).toEqual(['header', 'runtime']);
+		for (const page of ['a', 'b', 'c'])
 			expect(byName(bundle, `${page}-route`).code).toContain(`from"./${file(bundle, 'pair')}"`);
 	});
 

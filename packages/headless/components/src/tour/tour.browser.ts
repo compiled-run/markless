@@ -2,11 +2,11 @@ import { render, renderSSR } from '@markless/vitest-browser';
 import axe from 'axe-core';
 import { page } from 'vite-plus/test/browser';
 import { afterEach, expect, test } from 'vitest';
-import Basic from './scenarios/basic.tsrx';
-import Controlled from './scenarios/controlled.tsrx';
-import Disabled from './scenarios/disabled.tsrx';
-import Nested from './scenarios/nested.tsrx';
-import Placed from './scenarios/placed.tsrx';
+import Basic from './scenarios/basic.tsui';
+import Controlled from './scenarios/controlled.tsui';
+import Disabled from './scenarios/disabled.tsui';
+import Nested from './scenarios/nested.tsui';
+import Placed from './scenarios/placed.tsui';
 
 const Root = page.getByTestId('root');
 const Backdrop = page.getByTestId('backdrop');

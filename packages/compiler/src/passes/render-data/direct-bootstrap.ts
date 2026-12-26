@@ -17,6 +17,15 @@ export function directChunkBootstrapData(input: {
 				: [repeat.rowChunkId],
 		),
 	);
+	// The direct module writes a kept row only from its item, so a row that shows page state takes the runtime.
+	if (
+		input.renderData.chunks.some(
+			(chunk) =>
+				repeatChunkIds.has(chunk.id) &&
+				chunk.slots.some((slot) => slot.kind === 'text' && slot.residue.kind === 'graph-read'),
+		)
+	)
+		return null;
 	const chunks = input.renderData.chunks
 		.filter((chunk) => chunk.id === rootChunkId || repeatChunkIds.has(chunk.id))
 		.map((chunk) => ({

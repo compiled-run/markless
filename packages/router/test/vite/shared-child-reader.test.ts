@@ -28,13 +28,13 @@ async function serveApp(mode: 'page' | 'document'): Promise<BuiltServer> {
 	});
 	if (mode === 'document')
 		await writeFile(
-			join(root, 'document.tsrx'),
+			join(root, 'document.tsui'),
 			[
 				"import { Html } from '@markless/router';",
-				"import { ui } from './components/ui.tsrx';",
+				"import { ui } from './components/ui.tsui';",
 				'export default function Document({ children }) @{',
 				'\tconst u = ui();',
-				"\t<Html lang=\"en\" class={u.open ? 'open' : undefined}><head><meta charset=\"utf-8\" /></head><body>{children}</body></Html>",
+				'\t<Html lang="en" class={u.open ? \'open\' : undefined}><head><meta charset="utf-8" /></head><body>{children}</body></Html>',
 				'}',
 				'',
 			].join('\n'),
@@ -78,7 +78,10 @@ const read = (page: Page) =>
 	}));
 
 const title = (page: Page, text: string) =>
-	page.waitForFunction((want) => document.querySelector('[data-title]')?.textContent === want, text);
+	page.waitForFunction(
+		(want) => document.querySelector('[data-title]')?.textContent === want,
+		text,
+	);
 
 test('values written on one page are what the next page shows after a link, and Back keeps the later write', async () => {
 	const { page, errors } = await open();
@@ -98,10 +101,11 @@ test('values written on one page are what the next page shows after a link, and 
 	await page.close();
 });
 
-test('a document that reads shared() is refused with a message naming it, not served with a value that never follows', async () => {
+test('a document that reads shared() is refused with a message naming it in the server log, not served with a value that never follows', async () => {
+	const message = 'MARKLESS_ROUTER_DOCUMENT_SHARED_UNSUPPORTED: the document reads shared() ui';
 	const response = await fetch(`${servers.document!.origin}/`);
 	expect(response.status).toBe(500);
-	expect(await response.text()).toContain(
-		'MARKLESS_ROUTER_DOCUMENT_SHARED_UNSUPPORTED: the document reads shared() ui',
-	);
+	// A production server keeps error details out of the response.
+	expect(await response.text()).not.toContain('MARKLESS_ROUTER_DOCUMENT_SHARED_UNSUPPORTED');
+	expect(await servers.document!.waitForOutput(message)).toContain(message);
 });

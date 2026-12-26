@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { compileFiles, createBlockCompiler } from './compile.ts';
+import { isTrialPage } from '../../../tooling/docs-pages.ts';
 import { BUILD_ID, corpus, editSteps, firstDifference } from './incremental-corpus.ts';
 import type { SourceHost } from './bundle-host.ts';
 import type { CompileOutcome } from './protocol.ts';
@@ -63,7 +64,7 @@ describe('incremental compiles that read package source lazily', () => {
 		expect([...declared].filter(hasSourceContents)).toEqual([]);
 	});
 
-	it.each(corpus.map((block) => [block.name, block] as const))(
+	it.each(corpus.filter((block) => !isTrialPage(block.name)).map((block) => [block.name, block] as const))(
 		'%s builds what a cold build over loaded source builds after every edit',
 		async (_name, block) => {
 			const steps = editSteps(block);

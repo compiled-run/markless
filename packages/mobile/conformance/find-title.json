@@ -1,0 +1,318 @@
+{
+	"version": "markless.native-conformance/0",
+	"payload": {
+		"version": "markless.native-view/0",
+		"component": "FindTitle",
+		"cells": [
+			{
+				"id": "state:projects",
+				"name": "projects",
+				"initial": [
+					{
+						"id": "p1",
+						"title": "Docs"
+					},
+					{
+						"id": "p2",
+						"title": "Site"
+					}
+				]
+			},
+			{
+				"id": "state:picked",
+				"name": "picked",
+				"initial": "p2",
+				"styled": true,
+				"domain": [
+					"p2",
+					"p3"
+				]
+			}
+		],
+		"nodes": [
+			{
+				"kind": "element",
+				"id": "h0",
+				"element": "section",
+				"parent": null
+			},
+			{
+				"kind": "element",
+				"id": "h1",
+				"element": "p",
+				"parent": "h0"
+			},
+			{
+				"kind": "text",
+				"id": "h1:text0",
+				"parent": "h1",
+				"parts": [
+					{
+						"text": "Project: "
+					},
+					{
+						"expr": {
+							"logical": "??",
+							"left": {
+								"member": {
+									"method": "find",
+									"target": {
+										"cell": "state:projects"
+									},
+									"arguments": [
+										{
+											"lambda": [
+												"project"
+											],
+											"body": {
+												"binary": "===",
+												"left": {
+													"member": {
+														"local": "project"
+													},
+													"property": "id"
+												},
+												"right": {
+													"cell": "state:picked"
+												}
+											}
+										}
+									]
+								},
+								"property": "title",
+								"optional": true
+							},
+							"right": {
+								"cell": "state:picked"
+							}
+						}
+					}
+				]
+			},
+			{
+				"kind": "element",
+				"id": "h2",
+				"element": "p",
+				"parent": "h0"
+			},
+			{
+				"kind": "text",
+				"id": "h2:text0",
+				"parent": "h2",
+				"parts": [
+					{
+						"text": "First long: "
+					},
+					{
+						"expr": {
+							"logical": "??",
+							"left": {
+								"member": {
+									"method": "find",
+									"target": {
+										"cell": "state:projects"
+									},
+									"arguments": [
+										{
+											"lambda": [
+												"project"
+											],
+											"body": {
+												"binary": ">",
+												"left": {
+													"member": {
+														"member": {
+															"local": "project"
+														},
+														"property": "title"
+													},
+													"property": "length"
+												},
+												"right": {
+													"literal": 4
+												}
+											}
+										}
+									]
+								},
+								"property": "title",
+								"optional": true
+							},
+							"right": {
+								"literal": "none"
+							}
+						}
+					}
+				]
+			},
+			{
+				"kind": "element",
+				"id": "h3",
+				"element": "button",
+				"parent": "h0"
+			},
+			{
+				"kind": "text",
+				"id": "h3:text0",
+				"parent": "h3",
+				"parts": [
+					{
+						"text": "Pick missing"
+					}
+				]
+			},
+			{
+				"kind": "element",
+				"id": "h4",
+				"element": "button",
+				"parent": "h0"
+			},
+			{
+				"kind": "text",
+				"id": "h4:text0",
+				"parent": "h4",
+				"parts": [
+					{
+						"text": "Add"
+					}
+				]
+			}
+		],
+		"events": [
+			{
+				"host": "h3",
+				"event": "activate",
+				"handler": "handler:event:0"
+			},
+			{
+				"host": "h4",
+				"event": "activate",
+				"handler": "handler:event:1"
+			}
+		],
+		"handlers": [
+			{
+				"id": "handler:event:0",
+				"ops": [
+					{
+						"op": "assign",
+						"cell": "state:picked",
+						"value": {
+							"literal": "p3"
+						}
+					}
+				]
+			},
+			{
+				"id": "handler:event:1",
+				"ops": [
+					{
+						"op": "assign",
+						"cell": "state:projects",
+						"value": {
+							"array": [
+								{
+									"spread": true,
+									"value": {
+										"cell": "state:projects"
+									}
+								},
+								{
+									"spread": false,
+									"value": {
+										"object": [
+											[
+												"id",
+												{
+													"literal": "p3"
+												}
+											],
+											[
+												"title",
+												{
+													"literal": "Blog posts"
+												}
+											]
+										]
+									}
+								}
+							]
+						}
+					}
+				]
+			}
+		],
+		"readers": {
+			"cells": {
+				"state:projects": {
+					"nodes": [
+						"h1:text0",
+						"h2:text0"
+					]
+				},
+				"state:picked": {
+					"nodes": [
+						"h1:text0"
+					]
+				}
+			},
+			"always": {}
+		}
+	},
+	"initial": [
+		[
+			"h1:text0",
+			"Project: Site"
+		],
+		[
+			"h2:text0",
+			"First long: none"
+		],
+		[
+			"h3:text0",
+			"Pick missing"
+		],
+		[
+			"h4:text0",
+			"Add"
+		]
+	],
+	"steps": [
+		{
+			"action": {
+				"event": "activate",
+				"host": "h3"
+			},
+			"journal": [
+				{
+					"op": "state",
+					"cell": "state:picked",
+					"value": "p3"
+				},
+				{
+					"op": "text",
+					"node": "h1:text0",
+					"value": "Project: p3"
+				}
+			]
+		},
+		{
+			"action": {
+				"event": "activate",
+				"host": "h4"
+			},
+			"journal": [
+				{
+					"op": "text",
+					"node": "h1:text0",
+					"value": "Project: Blog posts"
+				},
+				{
+					"op": "text",
+					"node": "h2:text0",
+					"value": "First long: Blog posts"
+				}
+			]
+		}
+	]
+}

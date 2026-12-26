@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import Page from './rop-page.tsrx';
+import Page from './rop-page.tsui';
 
 /**
  * A component row minted below a widget root the COLLECTION does not stand

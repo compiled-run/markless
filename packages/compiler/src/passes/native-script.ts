@@ -1,4 +1,5 @@
-import type { NativeScript, NativeScriptService } from '@markless/serializer';
+import type { NativeScript, NativeScriptPart, NativeScriptService, NativeScriptStandard } from '@markless/serializer';
+import { analyzeModule, type AnalyzedModule } from '../js-ast.ts';
 import { DEVICE_CALLS } from '@markless/serializer/native-device';
 import {
 	NATIVE_SCRIPT_DOM_CLASSES,
@@ -7,9 +8,13 @@ import {
 	NATIVE_SCRIPT_POINTER_ELEMENT_FIELDS,
 	NATIVE_DOCUMENT_BODY,
 	NATIVE_SCRIPT_POINTER_FIELDS,
+	NATIVE_SCRIPT_ATTACHED_ELEMENT,
 	NATIVE_SCRIPT_SUBMITTED_FORM,
 	NATIVE_UNBOUND_HANDLE,
 } from '@markless/serializer/native-view';
+import { NATIVE_SCRIPT_ABORT } from './native-script-abort.ts';
+import { NATIVE_SCRIPT_ENCODING } from './native-script-encoding.ts';
+import { NATIVE_SCRIPT_SOCKET } from './native-script-socket.ts';
 import { NATIVE_SCRIPT_URL } from './native-script-url.ts';
 import { SVG_GEOMETRY_SOURCE } from './native-svg-geometry.ts';
 
@@ -73,10 +78,13 @@ if (!host) {
 	Signal.prototype.removeEventListener = function (type, fn) { this.listeners = this.listeners.filter(function (other) { return other !== fn; }); };
 	Signal.prototype.throwIfAborted = function () { if (this.aborted) throw this.reason; };
 	host.signal = function () { return new Signal(); };
-	host.abort = function (signal) {
+	host.abort = function (signal, given) {
 		if (signal.aborted) return;
-		var reason = new Error('signal is aborted without reason');
-		reason.name = 'AbortError';
+		var reason = given;
+		if (reason === undefined) {
+			reason = new Error('signal is aborted without reason');
+			reason.name = 'AbortError';
+		}
 		signal.aborted = true;
 		signal.reason = reason;
 		var event = { type: 'abort', target: signal };
@@ -187,6 +195,56 @@ if (!host) {
 		};
 		this.has = function (name) { return this.get(name) !== null; };
 		this.forEach = function (fn) { for (var index = 0; index < pairs.length; index++) fn(pairs[index][1], pairs[index][0].toLowerCase()); };
+		// As the web iterates: each name once, lower case and sorted, with its values joined.
+		var names = function () {
+			var found = [];
+			for (var index = 0; index < pairs.length; index++) {
+				var key = pairs[index][0].toLowerCase();
+				if (found.indexOf(key) < 0) found.push(key);
+			}
+			return found.sort();
+		};
+		var self = this;
+		this.keys = function () { return names()[Symbol.iterator](); };
+		this.values = function () { return names().map(function (name) { return self.get(name); })[Symbol.iterator](); };
+		this.entries = function () { return names().map(function (name) { return [name, self.get(name)]; })[Symbol.iterator](); };
+		this[Symbol.iterator] = this.entries;
+	};
+	var utf8Bytes = function (text) {
+		var bytes = [];
+		for (var index = 0; index < text.length; index++) {
+			var code = text.codePointAt(index);
+			if (code > 0xffff) index++;
+			else if (code >= 0xd800 && code <= 0xdfff) code = 0xfffd;
+			if (code < 0x80) bytes.push(code);
+			else if (code < 0x800) bytes.push(0xc0 | (code >> 6), 0x80 | (code & 63));
+			else if (code < 0x10000) bytes.push(0xe0 | (code >> 12), 0x80 | ((code >> 6) & 63), 0x80 | (code & 63));
+			else bytes.push(0xf0 | (code >> 18), 0x80 | ((code >> 12) & 63), 0x80 | ((code >> 6) & 63), 0x80 | (code & 63));
+		}
+		return new Uint8Array(bytes);
+	};
+	// The bytes as UTF-8 text, or null when they are not text.
+	var utf8Text = function (bytes) {
+		var out = '';
+		var index = 0;
+		while (index < bytes.length) {
+			var first = bytes[index++];
+			if (first < 0x80) {
+				out += String.fromCharCode(first);
+				continue;
+			}
+			var need = first >= 0xc2 && first <= 0xdf ? 1 : first >= 0xe0 && first <= 0xef ? 2 : first >= 0xf0 && first <= 0xf4 ? 3 : 0;
+			if (need === 0 || index + need > bytes.length) return null;
+			var code = first & (0x3f >> need);
+			for (var part = 0; part < need; part++) {
+				var next = bytes[index++];
+				if ((next & 0xc0) !== 0x80) return null;
+				code = (code << 6) | (next & 0x3f);
+			}
+			if ((need === 2 && (code < 0x800 || (code >= 0xd800 && code <= 0xdfff))) || (need === 3 && (code < 0x10000 || code > 0x10ffff))) return null;
+			out += String.fromCodePoint(code);
+		}
+		return out;
 	};
 	var Response = function (answer, url) {
 		var body = answer.body;
@@ -197,6 +255,16 @@ if (!host) {
 		this.headers = new Headers(answer.headers);
 		this.text = function () { return Promise.resolve(body); };
 		this.json = function () { return Promise.resolve().then(function () { return JSON.parse(body); }); };
+		this.arrayBuffer = function () { return Promise.resolve().then(function () { return utf8Bytes(body).buffer; }); };
+	};
+	// A URL's origin as the web compares it: scheme and host lowercased, a scheme's default port dropped.
+	var originOf = function (url) {
+		var found = /^([a-zA-Z][a-zA-Z0-9+.-]*):\/\/([^\/?#]*)/.exec(url);
+		if (!found) return null;
+		var scheme = found[1].toLowerCase();
+		var authority = found[2].slice(found[2].lastIndexOf('@') + 1).toLowerCase();
+		if ((scheme === 'http' && /:80$/.test(authority)) || (scheme === 'https' && /:443$/.test(authority))) authority = authority.slice(0, authority.lastIndexOf(':'));
+		return scheme + '://' + authority;
 	};
 	g.fetch = function (input, init) {
 		return new Promise(function (resolve, reject) {
@@ -224,8 +292,12 @@ if (!host) {
 					return;
 				}
 			} else if (body !== null && typeof body !== 'string') {
-				reject(new TypeError('a phone sends a text body or a FormData only'));
-				return;
+				var text = body instanceof ArrayBuffer ? utf8Text(new Uint8Array(body)) : ArrayBuffer.isView(body) ? utf8Text(new Uint8Array(body.buffer, body.byteOffset, body.byteLength)) : null;
+				if (text === null) {
+					reject(new TypeError('a phone sends a text body (a string, or bytes that are UTF-8 text) or a FormData only'));
+					return;
+				}
+				body = text;
 			}
 			var signal = options.signal;
 			if (signal && signal.aborted) {
@@ -234,7 +306,10 @@ if (!host) {
 			}
 			var id = host.nextRequest++;
 			host.requests[id] = { resolve: resolve, reject: reject, url: url };
-			output().requests.push({ id: id, request: { url: url, method: String(options.method || 'GET').toUpperCase(), headers: headers, body: body } });
+			// The cookie jar takes part as the web's credentials mode says: always, never, or for the app's own origin only.
+			var credentials = options.credentials === 'include' || options.credentials === 'omit' ? options.credentials : 'same-origin';
+			var cookies = credentials === 'include' || (credentials === 'same-origin' && !!host.origin && originOf(url) === originOf(host.origin));
+			output().requests.push({ id: id, request: { url: url, method: String(options.method || 'GET').toUpperCase(), headers: headers, body: body, cookies: cookies } });
 			if (signal && typeof signal.addEventListener === 'function')
 				signal.addEventListener('abort', function () {
 					if (!host.requests[id]) return;
@@ -983,6 +1058,8 @@ var startRun = function (at, task, key) {
 		failed(error);
 	}
 };
+// The cleanup each attach behavior's run returned, by its function and element, until that element leaves.
+var cleanups = {};
 var json = function (value) { return value === undefined ? null : value; };
 // A value the page shows crosses as JSON; anything else (a RegExp, a class instance) as the text the web would show for it.
 var plain = function (value) {
@@ -1015,6 +1092,21 @@ g.__markless[id] = {
 			try {
 				var frame = frameOf(entry.frame);
 				if (entry.event.files && entry.event.nodes && entry.event.nodes.target) elementOf(entry.event.nodes.target).__choose(entry.event.files);
+				var attached = ${JSON.stringify(NATIVE_SCRIPT_ATTACHED_ELEMENT)};
+				if (entry.event.type === 'markless:attach' || entry.event.type === 'markless:detach') {
+					// An attach behavior is called with its element, as the web calls it; a function it returns is that element's
+					// cleanup, run once when the element leaves.
+					var element = frame[attached], key = entry.fn + '\u0000' + element.__node;
+					if (entry.event.type === 'markless:detach') {
+						var cleanup = cleanups[key];
+						delete cleanups[key];
+						if (typeof cleanup === 'function') cleanup();
+					} else {
+						var made = fn(entry.fn)(frame)(element);
+						if (typeof made === 'function') cleanups[key] = made;
+					}
+					return '';
+				}
 				event = eventOf(entry.event, frame);
 				var result = fn(entry.fn)(frame)(event);
 				if (result && typeof result.then === 'function') {
@@ -1069,6 +1161,9 @@ g.__markless[id] = {
 				if (runs[at].done && kept && kept.state === 'value' && kept.error) cells[slot] = { state: 'error', error: kept.error };
 				if (!runs[at].done || entry.leave) delete runs[at];
 			}
+			if (entry.leave && host.leaveSockets) host.leaveSockets(entry.screen);
+		} else if (entry.kind === 'socket') {
+			host.socketEntry(entry.events);
 		} else if (entry.kind === 'answer') {
 			host.answer(entry.call, entry);
 		} else if (entry.kind === 'response') {
@@ -1092,6 +1187,7 @@ g.__markless[id] = {
 		host.out = null;
 		var left = { writes: writes, timers: out.timers, clears: out.clears, requests: out.requests, aborts: out.aborts, logs: out.logs, commands: out.commands, pending: out.pending, settled: out.settled, raises: out.raises };
 		if (out.calls.length > 0) left.calls = out.calls;
+		if (out.sockets) left.sockets = out.sockets;
 		if (out.prevented) left.prevented = true;
 		if (out.stopped) left.stopped = true;
 		if (out.value !== undefined) left.value = out.value;
@@ -1120,7 +1216,10 @@ function contentId(text: string): string {
 
 /** The engine text every payload's script carries around its own modules: the host services, then the entry points. */
 export type NativeScriptEngine = { readonly services: string; readonly entries: string };
-export const NATIVE_SCRIPT_ENGINE: NativeScriptEngine = { services: HOST_SERVICES, entries: ENTRIES };
+export const NATIVE_SCRIPT_ENGINE: NativeScriptEngine = {
+	services: HOST_SERVICES,
+	entries: ENTRIES,
+};
 
 /**
  * The script a payload's `script` ops and computeds run. Every module is a function run once on first use, imports first,
@@ -1144,8 +1243,8 @@ export function nativeScriptOf(
 	/** The app's origin (app.json `origin`), which a URL from the root resolves against. */
 	origin?: string,
 	engine: NativeScriptEngine = NATIVE_SCRIPT_ENGINE,
-	/** The script reads `URL` or `URLSearchParams`: the engine carries the URL Standard's code for engines without them. */
-	url = false,
+	/** The web standards the script uses (`URL`, `TextDecoder`, `AbortController`...): it carries their code for engines without them. */
+	standards: ReadonlySet<NativeScriptStandard> = new Set(),
 	/** A script function reads the page's `url` prop, which it gets as a `URL`. */
 	pageUrl = false,
 ): NativeScript {
@@ -1171,17 +1270,136 @@ export function nativeScriptOf(
 			'};',
 		].join('\n');
 	});
+	const sockets = services.includes('socket');
+	const standardSources = [
+		...(standards.has('url') || pageUrl || sockets ? [NATIVE_SCRIPT_URL] : []),
+		...(standards.has('encoding') ? [NATIVE_SCRIPT_ENCODING] : []),
+		...(standards.has('abort') ? [NATIVE_SCRIPT_ABORT] : []),
+		...(sockets ? [NATIVE_SCRIPT_SOCKET] : []),
+	];
+	const pageVars = {
+		origin: JSON.stringify(origin ?? null),
+		owners: JSON.stringify(owners),
+		classes: classes ? JSON.stringify(classes) : undefined,
+		navigation: JSON.stringify(navigation ?? null),
+	};
+	const names = factoryNames(pageUrl, svg);
+	if (readsKeptName(definitions, names)) return wholeScript(engine, standardSources, pageUrl, svg, pageVars, definitions, services);
+	const factory = factoryPart(engine, pageUrl, svg, names.passed);
+	const body = [
+		`g.__marklessPages[${JSON.stringify(factory.id)}](g, id, ${pageVars.origin}, ${pageVars.owners}, ${pageVars.classes ?? 'undefined'}, ${pageVars.navigation}, function (${names.passed.join(', ')}) {`,
+		...definitions,
+		'});',
+	].join('\n');
+	const id = contentId(body);
+	const shared = [
+		sharedPart(`(function (g) {\n${engine.services}\n})(globalThis);\n`),
+		...standardSources.map((code) => sharedPart(`(function (g) {\nvar host = g.__marklessHost;\n${code}\n})(globalThis);\n`)),
+		factory,
+	];
+	const source = `(function (g, id) {\n${body}\n})(globalThis, ${JSON.stringify(id)});\n`;
+	return { id, source, services, shared };
+}
+
+const sharedPart = (source: string): NativeScriptPart => ({ id: contentId(source), source });
+
+/** All the text an engine runs for `script` in a fresh engine: its shared parts in order, then its own source. */
+export function nativeScriptText(script: NativeScript): string {
+	return [...(script.shared ?? []).map((part) => part.source), script.source].join('');
+}
+
+/** The page closure's own text after the services: its variables, the svg grammars and page url when it uses them, then the entries. */
+function closureText(engine: NativeScriptEngine, pageUrl: boolean, svg: boolean): string {
+	return [
+		'var host = g.__marklessHost;',
+		'g.__markless = g.__markless || {};',
+		'var modules = [];',
+		...(pageUrl ? [PAGE_URL_SOURCE] : []),
+		...(svg ? [SVG_GEOMETRY_SOURCE] : []),
+		engine.entries,
+	].join('\n');
+}
+
+/**
+ * The entries as one function each page calls with its own part: it makes the page's closure, then hands `define` the
+ * closure's names the page's modules use, and the page defines its modules with them.
+ */
+function factoryPart(engine: NativeScriptEngine, pageUrl: boolean, svg: boolean, passed: ReadonlyArray<string>): NativeScriptPart {
+	const factory = `function (g, id, origin, owners, classes, navigation, define) {\n${closureText(engine, pageUrl, svg)}\ndefine(${passed.join(', ')});\n}`;
+	const id = contentId(factory);
+	return { id, source: `(globalThis.__marklessPages || (globalThis.__marklessPages = {}))[${JSON.stringify(id)}] = ${factory};\n` };
+}
+
+type FactoryNames = {
+	/** Declared once and never assigned again: a page's modules can be handed their values. */
+	readonly passed: ReadonlyArray<string>;
+	/** Assigned again after they are declared, or declared by the services: a page's module that reads one runs in one closure with them. */
+	readonly kept: ReadonlySet<string>;
+};
+
+const factoryNamesCache = new Map<string, FactoryNames>();
+
+/** The page closure's names from the analysis of the closure as the engine text builds it (always the real engine, so marked builds match). */
+function factoryNames(pageUrl: boolean, svg: boolean): FactoryNames {
+	const key = `${pageUrl}/${svg}`;
+	const cached = factoryNamesCache.get(key);
+	if (cached) return cached;
+	const closure = analyzeModule(
+		`(function (g, id, origin, owners, classes, navigation) {\n${closureText(NATIVE_SCRIPT_ENGINE, pageUrl, svg)}\n});`,
+		{ path: 'native-script-closure.js', sourceType: 'script' },
+	);
+	const services = analyzeModule(`(function (g) {\n${NATIVE_SCRIPT_ENGINE.services}\n});`, {
+		path: 'native-script-services.js',
+		sourceType: 'script',
+	});
+	const scopeOf = (file: AnalyzedModule) => {
+		const scope = file.scopes.find((s) => s.kind === 'function' && s.parent === file.rootScope);
+		if (!scope) throw new Error('the native script closure has no function scope');
+		return scope;
+	};
+	const passed: string[] = [];
+	const kept = new Set<string>(scopeOf(services).bindings.map((b) => b.name));
+	for (const binding of scopeOf(closure).bindings) {
+		if (binding.name === 'g' || binding.name === 'id') continue;
+		if (binding.references.some((r) => r.isWrite)) kept.add(binding.name);
+		else if (!kept.has(binding.name)) passed.push(binding.name);
+	}
+	const names = { passed, kept };
+	factoryNamesCache.set(key, names);
+	return names;
+}
+
+/** Whether a page's module definitions read a closure name they cannot be handed (assigned again, or the services'). */
+function readsKeptName(definitions: ReadonlyArray<string>, names: FactoryNames): boolean {
+	const file = analyzeModule(`(function (g, id) {\n${definitions.join('\n')}\n});`, {
+		path: 'native-script-page.js',
+		sourceType: 'script',
+	});
+	return file.references.some((reference) => reference.binding === null && names.kept.has(reference.name));
+}
+
+/** A page's script as one closure with the whole engine text, for a page whose modules read a name a shared factory cannot hand them. */
+function wholeScript(
+	engine: NativeScriptEngine,
+	standardSources: ReadonlyArray<string>,
+	pageUrl: boolean,
+	svg: boolean,
+	pageVars: { readonly origin: string; readonly owners: string; readonly classes: string | undefined; readonly navigation: string },
+	definitions: ReadonlyArray<string>,
+	services: ReadonlyArray<NativeScriptService>,
+): NativeScript {
 	const body = [
 		'var modules = [];',
-		`var origin = ${JSON.stringify(origin ?? null)};`,
-		`var owners = ${JSON.stringify(owners)};`,
-		...(classes ? [`var classes = ${JSON.stringify(classes)};`] : []),
-		`var navigation = ${JSON.stringify(navigation ?? null)};`,
+		`var origin = ${pageVars.origin};`,
+		`var owners = ${pageVars.owners};`,
+		...(pageVars.classes ? [`var classes = ${pageVars.classes};`] : []),
+		`var navigation = ${pageVars.navigation};`,
 		...definitions,
 		...(svg ? [SVG_GEOMETRY_SOURCE] : []),
 		engine.entries,
 	].join('\n');
 	const id = contentId(body);
-	const source = `(function (g, id) {\n${engine.services}\n${url || pageUrl ? `${NATIVE_SCRIPT_URL}\n` : ''}${pageUrl ? `${PAGE_URL_SOURCE}\n` : ''}g.__markless = g.__markless || {};\n${body}\n})(globalThis, ${JSON.stringify(id)});\n`;
+	const standardsText = [...standardSources, ...(pageUrl ? [PAGE_URL_SOURCE] : [])].map((code) => `${code}\n`).join('');
+	const source = `(function (g, id) {\n${engine.services}\n${standardsText}g.__markless = g.__markless || {};\n${body}\n})(globalThis, ${JSON.stringify(id)});\n`;
 	return { id, source, services };
 }

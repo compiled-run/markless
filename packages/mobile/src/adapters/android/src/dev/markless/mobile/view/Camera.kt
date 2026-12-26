@@ -220,6 +220,9 @@ class CameraPreview(context: Context, private val onWindow: (attached: Boolean, 
 	}
 }
 
+/** The thread camera objects find and connect to cameras on. */
+private val cameraHandler by lazy { Handler(android.os.HandlerThread("markless-camera").apply { start() }.looper) }
+
 /** One camera object on Camera2: the camera it uses, its session while its preview is shown, and its live fields. */
 class CameraObject(private val activity: Activity, private val changed: (field: String, value: JsValue) -> Unit) {
 	private val main = Handler(Looper.getMainLooper())
@@ -233,6 +236,8 @@ class CameraObject(private val activity: Activity, private val changed: (field: 
 	/** Bumped by every close: a camera callback from an earlier open finds a newer generation and lets go. */
 	private var generation = 0
 	private var opening = false
+	/** Each facing's camera id once looked up, "" when this device has none; a camera's characteristics do not change while the app runs. */
+	private val facingIds = java.util.concurrent.ConcurrentHashMap<String, String>()
 	/** A closed camera reports `onClosed` later; opening again before that finds it still in use. */
 	private var closing = false
 	var ready = false
@@ -240,14 +245,18 @@ class CameraObject(private val activity: Activity, private val changed: (field: 
 	var facing = "back"
 		private set
 
-	private fun cameraFacing(wanted: String): String? = manager.cameraIdList.firstOrNull {
-		manager.getCameraCharacteristics(it).get(CameraCharacteristics.LENS_FACING) ==
-			(if (wanted == "front") CameraCharacteristics.LENS_FACING_FRONT else CameraCharacteristics.LENS_FACING_BACK)
-	}
+	private fun cameraFacing(wanted: String): String? = facingIds.getOrPut(wanted) {
+		manager.cameraIdList.firstOrNull {
+			manager.getCameraCharacteristics(it).get(CameraCharacteristics.LENS_FACING) ==
+				(if (wanted == "front") CameraCharacteristics.LENS_FACING_FRONT else CameraCharacteristics.LENS_FACING_BACK)
+		} ?: ""
+	}.ifEmpty { null }
 
 	fun shown(preview: CameraPreview) {
 		this.preview = preview
-		open()
+		// Starting the camera competes with the page's first frame for the CPU, so it waits until that frame is on screen.
+		if (android.os.Build.VERSION.SDK_INT >= 29 && preview.isAttachedToWindow) preview.viewTreeObserver.registerFrameCommitCallback { if (this.preview === preview) open() }
+		else open()
 	}
 
 	/** A preview left the screen: the camera stops only if no newer preview took its place. */
@@ -262,9 +271,22 @@ class CameraObject(private val activity: Activity, private val changed: (field: 
 	fun open() {
 		val shown = preview ?: return
 		if (device != null || opening || closing || activity.checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) return
-		val id = cameraFacing(facing) ?: return
 		val opened = generation
+		val wanted = facing
 		opening = true
+		// Finding the camera and connecting to it are calls into the camera service that take tens of ms, so they run off the main thread; the callbacks still come on it.
+		cameraHandler.post {
+			try {
+				val id = cameraFacing(wanted)
+				if (id == null) main.post { opening = false } else connect(id, shown, opened)
+			} catch (e: Exception) {
+				main.post { opening = false; throw e }
+			}
+		}
+	}
+
+	@SuppressLint("MissingPermission")
+	private fun connect(id: String, shown: CameraPreview, opened: Int) {
 		manager.openCamera(id, object : CameraDevice.StateCallback() {
 			override fun onOpened(camera: CameraDevice) {
 				opening = false
@@ -294,7 +316,10 @@ class CameraObject(private val activity: Activity, private val changed: (field: 
 		val texture = shown.texture.surfaceTexture
 		if (texture == null) {
 			shown.texture.surfaceTextureListener = object : TextureView.SurfaceTextureListener {
-				override fun onSurfaceTextureAvailable(surface: SurfaceTexture, width: Int, height: Int) = startSession(camera, shown, opened)
+				// Not inside the draw that made the texture, so the page's frame never waits on the session.
+				override fun onSurfaceTextureAvailable(surface: SurfaceTexture, width: Int, height: Int) {
+					main.post { startSession(camera, shown, opened) }
+				}
 				override fun onSurfaceTextureSizeChanged(surface: SurfaceTexture, width: Int, height: Int) {}
 				override fun onSurfaceTextureDestroyed(surface: SurfaceTexture) = true
 				override fun onSurfaceTextureUpdated(surface: SurfaceTexture) {}
@@ -314,9 +339,14 @@ class CameraObject(private val activity: Activity, private val changed: (field: 
 				answer(savePhoto(activity, bytes, w, h))
 			}
 		}, main)
+		val outputs = listOf(surface, jpeg.surface)
+		cameraHandler.post { configure(camera, surface, outputs, opened) }
+	}
+
+	private fun configure(camera: CameraDevice, surface: Surface, outputs: List<Surface>, opened: Int) {
 		try {
 			@Suppress("DEPRECATION")
-			camera.createCaptureSession(listOf(surface, jpeg.surface), object : CameraCaptureSession.StateCallback() {
+			camera.createCaptureSession(outputs, object : CameraCaptureSession.StateCallback() {
 				override fun onConfigured(configured: CameraCaptureSession) {
 					if (opened != generation) return configured.close()
 					try {
@@ -332,7 +362,7 @@ class CameraObject(private val activity: Activity, private val changed: (field: 
 			}, main)
 		} catch (_: Exception) {
 			// The camera went away between opening and configuring (its preview left the screen): start over when shown.
-			close()
+			main.post { if (opened == generation) close() }
 		}
 	}
 

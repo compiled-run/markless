@@ -1,0 +1,41 @@
+appId: ${APP_ID}
+name: s73-arm-swaps-form
+---
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - clearState
+- launchApp
+- assertVisible: New note
+- assertVisible: Title
+- assertVisible: Note
+- assertVisible: Not saved yet
+- assertVisible: Save note
+- assertNotVisible: Edit
+- tapOn: Title
+- eraseText
+- inputText: Groceries
+- assertVisible: Groceries
+- assertVisible: New note
+- assertVisible: Save note
+- assertVisible: Groceries
+- tapOn: Save note
+- assertNotVisible: New note
+- assertNotVisible: Save note
+- assertVisible: Groceries
+- assertVisible: Edit
+- assertNotVisible: New note
+- assertNotVisible: Not saved yet
+- assertNotVisible: Save note
+- tapOn: Edit
+- assertVisible: New note
+- assertVisible: Not saved yet
+- assertVisible: Save note
+- assertNotVisible: Edit
+- assertVisible: Groceries
+- assertVisible: New note
+- assertVisible: Not saved yet
+- assertVisible: Save note
+- assertNotVisible: Edit
+- assertVisible: Groceries

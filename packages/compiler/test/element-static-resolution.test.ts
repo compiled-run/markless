@@ -45,7 +45,7 @@ test('a spread resolves to its own component`s object, not a same-named one abov
 		'	<div {...attrs}></div>',
 		'}',
 	];
-	const graph = await graphFor('src/SpreadComponents.tsrx', source);
+	const graph = await graphFor('src/SpreadComponents.tsui', source);
 
 	const alphaSpread = source.join('\n').indexOf('attrs}></div>');
 	expect(spreadEventSpans(graph)).toEqual([alphaSpread]);
@@ -55,7 +55,7 @@ test('a component-local object shadows a module-level object of the same name', 
 	// The module-level `attrs` is written first and carries the event key. The
 	// component's own `attrs` shadows it for the whole body, so the spread
 	// carries `id` and nothing else.
-	const graph = await graphFor('src/SpreadShadow.tsrx', [
+	const graph = await graphFor('src/SpreadShadow.tsui', [
 		'const attrs = { onClick: () => {} };',
 		'',
 		'export function App() @{',
@@ -70,7 +70,7 @@ test('a component-local object shadows a module-level object of the same name', 
 test('a module-level object still resolves when the component declares no shadow', async () => {
 	// The mirror of the case above: with nothing shadowing it, the module-level
 	// object is what the spread refers to, and its event key is still reported.
-	const graph = await graphFor('src/SpreadModuleScope.tsrx', [
+	const graph = await graphFor('src/SpreadModuleScope.tsui', [
 		'const attrs = { onClick: () => {} };',
 		'',
 		'export function App() @{',
@@ -84,7 +84,7 @@ test('a module-level object still resolves when the component declares no shadow
 test('each component`s event handler resolves to its own function', async () => {
 	// The miscompile this guards: Beta's button used to be recorded with Alpha's
 	// function body, so the click would have run Alpha's code.
-	const graph = await graphFor('src/HandlerComponents.tsrx', [
+	const graph = await graphFor('src/HandlerComponents.tsui', [
 		'export function Alpha() @{',
 		'	const handler = () => { console.log("alpha"); };',
 		'	<button onClick={handler}>a</button>',
@@ -103,7 +103,7 @@ test('each component`s event handler resolves to its own function', async () => 
 });
 
 test('a component-local handler shadows a module-level function of the same name', async () => {
-	const graph = await graphFor('src/HandlerShadow.tsrx', [
+	const graph = await graphFor('src/HandlerShadow.tsui', [
 		'const handler = () => { console.log("module"); };',
 		'',
 		'export function App() @{',
@@ -119,14 +119,8 @@ test('a component-local handler shadows a module-level function of the same name
 	expect(graph.events.map((event) => event.handlerParameters)).toEqual([['event']]);
 });
 
-test('a module-level handler keeps recording the identifier, as it did before', async () => {
-	// A parity guard, not a new rule. Only component-scope declarations reach
-	// `localBindings` with kind `function`, so a module-level handler has no
-	// local binding to resolve to and the event keeps the identifier as its
-	// source. That was true of the name-first lookup too - the same test fails
-	// the same way against the old code - so resolving by declaration site did
-	// not move it.
-	const graph = await graphFor('src/HandlerModuleScope.tsrx', [
+test('a module-level handler calls the function its name holds', async () => {
+	const graph = await graphFor('src/HandlerModuleScope.tsui', [
 		'const handler = () => { console.log("module"); };',
 		'',
 		'export function App() @{',
@@ -134,5 +128,20 @@ test('a module-level handler keeps recording the identifier, as it did before', 
 		'}',
 	]);
 
-	expect(graph.events.map((event) => event.handlerSource)).toEqual(['handler']);
+	expect(graph.events.map((event) => event.handlerSource)).toEqual([
+		'(marklessArg0) => handler(marklessArg0)',
+	]);
+});
+
+test('a handler of the component body is preferred to one of the module with its name', async () => {
+	const graph = await graphFor('src/HandlerShadowsModule.tsui', [
+		'const handler = () => { console.log("module"); };',
+		'',
+		'export function App() @{',
+		'	const handler = () => { console.log("local"); };',
+		'	<button onClick={handler}>go</button>',
+		'}',
+	]);
+
+	expect(graph.events.map((event) => event.handlerSource)).toEqual(['() => { console.log("local"); }']);
 });

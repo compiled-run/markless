@@ -33,7 +33,7 @@ private func writesArrow(_ node: StyleNode?) -> RGBA? {
 
 @Test func theSelectTakesTheArrowOfThePlanLayoutsFourthElement() throws {
 	let (style, _, layout) = try tagging()
-	let laid = try style.laidOut(width: 402, height: 778, scale: 3, layout: { _ in layout })
+	let laid = try style.laidOut(width: 402, height: 778, scale: 3, layout: { _, _ in layout })
 	let nodes = laid.assignments[0].nodes
 	let arrow = try #require(nodes.first { $0.id == "h3" }?.selectArrow)
 	#expect(arrow.strokeWidth == 2)
@@ -48,7 +48,7 @@ private func writesArrow(_ node: StyleNode?) -> RGBA? {
 @Test func aStyledSelectResolvesItsArrowAndItsLabelBoxAndItsOptionsNone() throws {
 	let (style, page, layout) = try tagging()
 	let runtime = NativeRuntime(payload: page)
-	let laid = try style.laidOut(width: 402, height: 778, scale: 3, layout: { _ in layout })
+	let laid = try style.laidOut(width: 402, height: 778, scale: 3, layout: { _, _ in layout })
 	let styles = try laid.resolve(for: page, initialTexts: try runtime.texts(), value: runtime.value(of:), arm: runtime.styleArm(of:)).styles
 	let select = try #require(styles["h3"])
 	#expect(select.selectArrow?.color == RGBA(r: 29, g: 42, b: 36, alpha: 255))
@@ -70,14 +70,14 @@ private func writesArrow(_ node: StyleNode?) -> RGBA? {
 	let (style, _, layout) = try tagging()
 	guard case let .array(parts) = try JSONValue.parse(Data(layout.utf8)) else { throw PayloadError(path: "fixture", reason: "not an array") }
 	let three = JSONValue.array(Array(parts.prefix(3))).jsonText
-	#expect(throws: PayloadError.self) { try style.laidOut(width: 402, height: 778, scale: 3, layout: { _ in three }) }
+	#expect(throws: PayloadError.self) { try style.laidOut(width: 402, height: 778, scale: 3, layout: { _, _ in three }) }
 	do {
-		_ = try style.laidOut(width: 402, height: 778, scale: 3, layout: { _ in three })
+		_ = try style.laidOut(width: 402, height: 778, scale: 3, layout: { _, _ in three })
 	} catch let error as PayloadError {
 		#expect(error.reason == "h3 draws a drop-down arrow, but Dragon's layout gives it no arrow geometry")
 	}
 	let other = JSONValue.array(Array(parts.prefix(3)) + [.array([.string("other"), .array([])])]).jsonText
-	#expect(throws: PayloadError.self) { try style.laidOut(width: 402, height: 778, scale: 3, layout: { _ in other }) }
+	#expect(throws: PayloadError.self) { try style.laidOut(width: 402, height: 778, scale: 3, layout: { _, _ in other }) }
 }
 
 @Test func aSelectArrowWriteInAnExportWithNoPlanNamesTheNode() throws {
@@ -103,7 +103,7 @@ private func writesArrow(_ node: StyleNode?) -> RGBA? {
 	let style = try #require(try StyleExport.decodeApp(try fixture("slotted-select.native-app-style"))["/"])
 	let layout = String(decoding: try fixture("slotted-select.ios.layout"), as: UTF8.self)
 	let values = style.slots.map(\.initial)
-	let laid = try style.laidOut(width: 402, height: 778, scale: 3, slots: values, layout: { _ in layout })
+	let laid = try style.laidOut(width: 402, height: 778, scale: 3, slots: values, layout: { _, _ in layout })
 	let nodes = laid.assignments[0].nodes
 	#expect(nodes.first { $0.id == "h20" }?.selectArrow?.points == [1120, 40, 1132, 52, 1144, 40])
 	var red: Double?
@@ -116,7 +116,7 @@ private func writesArrow(_ node: StyleNode?) -> RGBA? {
 		Array(parts.prefix(4)),
 	] {
 		let text = JSONValue.array(broken).jsonText
-		#expect(throws: PayloadError.self) { try style.laidOut(width: 402, height: 778, scale: 3, slots: values, layout: { _ in text }) }
+		#expect(throws: PayloadError.self) { try style.laidOut(width: 402, height: 778, scale: 3, slots: values, layout: { _, _ in text }) }
 	}
 }
 
@@ -140,7 +140,7 @@ private func writesArrow(_ node: StyleNode?) -> RGBA? {
 	let style = try #require(try StyleExport.decodeApp(try JSONSerialization.data(withJSONObject: root))["/"])
 	let (_, page, layout) = try tagging()
 	let runtime = NativeRuntime(payload: page)
-	let laid = try style.laidOut(width: 402, height: 778, scale: 3, layout: { _ in layout })
+	let laid = try style.laidOut(width: 402, height: 778, scale: 3, layout: { _, _ in layout })
 	let select = try #require(try laid.resolve(for: page, initialTexts: try runtime.texts(), value: runtime.value(of:), arm: runtime.styleArm(of:)).styles["h3"])
 	#expect(select.hidden)
 	#expect(select.selectArrow == nil)

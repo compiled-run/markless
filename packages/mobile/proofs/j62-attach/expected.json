@@ -1,0 +1,23 @@
+{
+	"rung": "J62",
+	"name": "attach runs once its element is on screen and its cleanup runs when the element leaves, as on the web",
+	"steps": [
+		{
+			"visible": ["Attach", "Panel shown", "Started 1, stopped 0", "Label: panel"]
+		},
+		{
+			"do": {
+				"tap": "Toggle panel"
+			},
+			"visible": ["Started 1, stopped 1"],
+			"absent": ["Panel shown", "Started 1, stopped 0"]
+		},
+		{
+			"do": {
+				"tap": "Toggle panel"
+			},
+			"visible": ["Panel shown", "Started 2, stopped 1"],
+			"absent": ["Started 1, stopped 1"]
+		}
+	]
+}

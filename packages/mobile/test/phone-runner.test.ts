@@ -1,12 +1,20 @@
-import { execFileSync } from 'node:child_process';
-import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { execFileSync, spawn } from 'node:child_process';
+import {
+	chmodSync,
+	existsSync,
+	mkdirSync,
+	mkdtempSync,
+	readFileSync,
+	rmSync,
+	writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { loadProjectGraph, type ProjectGraph } from '../../analyzer/test-support/project-graph.ts';
 import { allRungFolders } from '../proofs/ladder.ts';
 import { affectedRungs } from '../src/runner/affected.ts';
-import { repoRoot } from '../src/runner/bundle.ts';
+import { repoRoot, rungDir } from '../src/runner/bundle.ts';
 import { parsePhone, transitionPhone, type PhoneState } from '../src/runner/pool.ts';
 import {
 	checkoutFacts,
@@ -32,7 +40,17 @@ import {
 	transitionChunk,
 	type Chunk,
 } from '../src/runner/store.ts';
-import { simctl, SimulatorStuck, simulatorAnswers } from '../src/harness/simctl.ts';
+import {
+	deviceHubPids,
+	quitDeviceHub,
+	showOnScreenKeyboard,
+	simctl,
+	SimulatorStuck,
+	simulatorAnswers,
+	elapsedSeconds,
+	simulatorBootedSeconds,
+	simulatorStale,
+} from '../src/harness/simctl.ts';
 
 const queued: Chunk = {
 	state: 'queued',
@@ -166,6 +184,146 @@ echo light
 	});
 });
 
+describe('how long a simulator has been booted', () => {
+	// `ps -ax -o etime=,command=` on mini-1 (2026-12-07): both runner simulators up three and a half days, u32 failing on both.
+	const devices = '/Users/me/Library/Developer/CoreSimulator/Devices';
+	const ps = [
+		`03-12:06:47 launchd_sim ${devices}/696E4C0D-04ED-41D1-B3C2-3E22A9F59EAA/data/var/run/launchd_bootstrap.plist`,
+		`   41:05 launchd_sim ${devices}/F6FF5128-9365-4D9F-A728-3E99FED81928/data/var/run/launchd_bootstrap.plist`,
+		`02:10:00 /usr/bin/log stream --predicate ${devices}/B089C476-8531-4AF7-B13E-8979F67BCFED/data`,
+	].join('\n');
+
+	it('reads ps elapsed times', () => {
+		expect(elapsedSeconds('00:07')).toBe(7);
+		expect(elapsedSeconds('41:05')).toBe(41 * 60 + 5);
+		expect(elapsedSeconds('02:10:00')).toBe(2 * 3600 + 10 * 60);
+		expect(elapsedSeconds('03-12:06:47')).toBe(3 * 86400 + 12 * 3600 + 6 * 60 + 47);
+	});
+
+	it("is its own launchd_sim's age, and nothing when it is not booted", () => {
+		expect(simulatorBootedSeconds(ps, '696E4C0D-04ED-41D1-B3C2-3E22A9F59EAA')).toBe(
+			3 * 86400 + 12 * 3600 + 6 * 60 + 47,
+		);
+		expect(simulatorBootedSeconds(ps, 'F6FF5128-9365-4D9F-A728-3E99FED81928')).toBe(
+			41 * 60 + 5,
+		);
+		// Another process naming the device folder is not its boot.
+		expect(simulatorBootedSeconds(ps, 'B089C476-8531-4AF7-B13E-8979F67BCFED')).toBeUndefined();
+	});
+
+	it('restarts it between chunks once it has been up longer than a day', () => {
+		expect(
+			simulatorStale(simulatorBootedSeconds(ps, '696E4C0D-04ED-41D1-B3C2-3E22A9F59EAA')),
+		).toBe(true);
+		expect(
+			simulatorStale(simulatorBootedSeconds(ps, 'F6FF5128-9365-4D9F-A728-3E99FED81928')),
+		).toBe(false);
+		expect(simulatorStale(24 * 3600)).toBe(false);
+		expect(simulatorStale(24 * 3600 + 1)).toBe(true);
+		expect(simulatorStale(undefined)).toBe(false);
+	});
+});
+
+describe('the keyboard on a simulator', () => {
+	// Stand-in xcrun and defaults that record each call.
+	const bin = mkdtempSync(join(tmpdir(), 'markless-keyboard-'));
+	const calls = join(bin, 'calls');
+	for (const tool of ['xcrun', 'defaults']) {
+		writeFileSync(join(bin, tool), `#!/bin/sh\necho "${tool} $*" >> "${calls}"\n`);
+		chmodSync(join(bin, tool), 0o755);
+	}
+	const path = process.env.PATH;
+	beforeAll(() => {
+		process.env.PATH = `${bin}:${path}`;
+	});
+	afterAll(() => {
+		process.env.PATH = path;
+		rmSync(bin, { recursive: true, force: true });
+	});
+	it('shows on screen with a hardware keyboard connected or not', async () => {
+		await showOnScreenKeyboard('U');
+		expect(readFileSync(calls, 'utf8').trim().split('\n')).toEqual([
+			'defaults write com.apple.dt.Devices alwaysSimulateHardwareKeyboard -bool false',
+			'xcrun simctl spawn U defaults write com.apple.keyboard.preferences AutomaticMinimizationEnabled -bool false',
+		]);
+	});
+});
+
+describe("Xcode's DeviceHub on the runner's Mac", () => {
+	// `ps -ax -o pid=,comm=` on mini-2 (2026-12-08), where DeviceHub had run since the Mac booted, plus one Xcode in a folder with a space.
+	const listed = [
+		'  517 /Applications/Xcode-27.2.0.app/Contents/Applications/DeviceHub.app/Contents/MacOS/DeviceHub',
+		'  636 /Library/Developer/PrivateFrameworks/CoreSimulator.framework/Versions/A/XPCServices/com.apple.CoreSimulator.CoreSimulatorService.xpc/Contents/MacOS/com.apple.CoreSimulator.CoreSimulatorService',
+		'91085 launchd_sim',
+		' 4242 /Applications/Xcode 27.app/Contents/Applications/DeviceHub.app/Contents/MacOS/DeviceHub',
+	].join('\n');
+
+	it('is found by its executable', () => {
+		expect(deviceHubPids(listed)).toEqual([517, 4242]);
+		expect(deviceHubPids('91085 launchd_sim\n')).toEqual([]);
+	});
+
+	// Stand-in ps and osascript: ps lists the process HUB as DeviceHub; osascript records its call and, with QUITS set, ends HUB as quitting the app does.
+	const bin = mkdtempSync(join(tmpdir(), 'markless-devicehub-'));
+	const calls = join(bin, 'calls');
+	writeFileSync(
+		join(bin, 'ps'),
+		`#!/bin/sh
+if [ -n "$HUB" ]; then echo "$HUB /Applications/Xcode.app/Contents/Applications/DeviceHub.app/Contents/MacOS/DeviceHub"; fi
+echo "1 /sbin/launchd"
+`,
+	);
+	writeFileSync(
+		join(bin, 'osascript'),
+		`#!/bin/sh
+echo "osascript $*" >> "${calls}"
+if [ -n "$QUITS" ]; then kill "$HUB"; fi
+`,
+	);
+	for (const tool of ['ps', 'osascript']) chmodSync(join(bin, tool), 0o755);
+	const path = process.env.PATH;
+	const hubs: Array<ReturnType<typeof spawn>> = [];
+	const hub = () => {
+		const child = spawn('sleep', ['30']);
+		hubs.push(child);
+		process.env.HUB = String(child.pid);
+		return child.pid!;
+	};
+	const called = () => (existsSync(calls) ? readFileSync(calls, 'utf8').trim().split('\n') : []);
+	beforeAll(() => {
+		process.env.PATH = `${bin}:${path}`;
+	});
+	afterEach(() => {
+		rmSync(calls, { force: true });
+		delete process.env.HUB;
+		delete process.env.QUITS;
+	});
+	afterAll(() => {
+		process.env.PATH = path;
+		for (const child of hubs) child.kill();
+		rmSync(bin, { recursive: true, force: true });
+	});
+
+	it('is quit as an app by its bundle id, and the runner waits until that process has exited', async () => {
+		const pid = hub();
+		process.env.QUITS = '1';
+		expect(await quitDeviceHub(5000)).toEqual([pid]);
+		expect(called()).toEqual(['osascript -e tell application id "com.apple.dt.Devices" to quit']);
+	});
+
+	it('is left alone when it does not run', async () => {
+		expect(await quitDeviceHub(5000)).toEqual([]);
+		expect(called()).toEqual([]);
+	});
+
+	it('names the process that did not quit in time', async () => {
+		const pid = hub();
+		await expect(quitDeviceHub(300)).rejects.toThrow(
+			`Xcode's DeviceHub (pid ${pid}) did not quit in 0.3 s; quit it by hand`,
+		);
+	});
+});
+
 describe('a phone', () => {
 	const booting: PhoneState = { state: 'booting', since: 0 };
 
@@ -281,14 +439,14 @@ describe('the rungs a change affects, from the project graph', () => {
 
 	it('picks a rung whose folder changed, and the rungs that import a shared module', async () => {
 		expect(
-			(await select('packages/mobile/proofs/03-counter/App.tsrx')).rungs.map((r) => r.name),
+			(await select('packages/mobile/proofs/03-counter/App.tsui')).rungs.map((r) => r.name),
 		).toEqual(['03-counter']);
-		const shared = await select('packages/mobile/proofs/lib/Stepper.tsrx');
+		const shared = await select('packages/mobile/proofs/lib/Stepper.tsui');
 		expect(shared.all).toBeNull();
 		expect(shared.rungs).toEqual([
 			{
 				name: '07b-imported-component',
-				because: 'it imports packages/mobile/proofs/lib/Stepper.tsrx',
+				because: 'it imports packages/mobile/proofs/lib/Stepper.tsui',
 			},
 		]);
 	}, 60_000);
@@ -595,5 +753,20 @@ describe('a pass an earlier job already ran', () => {
 			else process.env.MARKLESS_PHONES_HOME = before;
 			rmSync(home, { recursive: true, force: true });
 		}
+	});
+});
+
+describe('a rung named on the command line or by a failed job', () => {
+	const mobile = join(repoRoot, 'packages', 'mobile');
+
+	it('is a proof folder, or one of the yardstick apps', () => {
+		expect(rungDir('03-counter')).toBe(join(mobile, 'proofs', '03-counter'));
+		expect(rungDir('checkin')).toBe(join(mobile, 'apps', 'checkin'));
+	});
+
+	it('names both folders it looked in when it is neither', () => {
+		expect(() => rungDir('no-such-rung')).toThrow(
+			/no-such-rung is not a rung folder.*proofs.*apps/,
+		);
 	});
 });

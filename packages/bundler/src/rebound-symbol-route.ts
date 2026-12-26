@@ -33,41 +33,49 @@ function hasForwardedSymbols(route: BoundRoute): boolean {
  * instances of a child adds a row per instance, not a copy of the loader.
  */
 export function emitSymbolRouteTable(input: {
-	readonly routes: ReadonlyArray<BoundRoute & { readonly importSource?: string }>;
+	readonly routes: ReadonlyArray<BoundRoute & { readonly importSource?: string; readonly selfRecursive?: true }>;
 	readonly functionName: string;
 	readonly fallbackName: string;
 	readonly reboundName: string;
 	readonly exported?: boolean;
+	/** Symbols this file answers that need the path their component stands at in it. */
+	readonly ownerFilePathSymbols?: ReadonlyArray<string>;
 }): string {
-	const { routes, functionName, fallbackName, reboundName } = input;
+	const { routes, functionName, fallbackName, reboundName, ownerFilePathSymbols = [] } = input;
+	const tellsPath = ownerFilePathSymbols.length > 0;
 	const sources = [
 		...new Set(routes.flatMap((route) => (route.importSource ? [route.importSource] : []))),
 	];
 	const keyLists: string[] = [];
 	const forwards = routes.some(hasForwardedSymbols);
 	const binds = hasAnyBound(routes);
-	const rebinds = binds || forwards;
+	const rebinds = binds || forwards || tellsPath;
+	const ownSource = tellsPath ? routes.find((route) => route.selfRecursive)?.importSource : undefined;
+	const load = `${functionName}WhenLoaded(${functionName}Imports[at](), (mod) => mod.loadSymbol ? mod.loadSymbol(rest${ownSource ? `, '', at === ${sources.indexOf(ownSource)} ? above + consumed + prefix : ''` : ''}) : Promise.reject(new Error(\`Unknown child async symbol \${symbolId}\`)))`;
 	const table = routes.map(
 		(route) =>
 			`[${JSON.stringify(route.prefix)}, ${route.importSource ? sources.indexOf(route.importSource) : -1}, ${hasBoundSymbols(route) ? boundEntry(route.boundSymbols!, keyLists) : 0}${hasForwardedSymbols(route) ? `, ${forwardedEntry(route.forwardedSymbols!)}` : ''}]`,
 	);
 	return [
 		emitReboundSymbolImport(routes, reboundName),
+		tellsPath
+			? `import { marklessOwnerFilePathSymbol as ${functionName}OwnerFilePath } from '@markless/web/fns/owner-file-path';`
+			: '',
 		sources.length > 0
 			? `import { marklessWhenLoaded as ${functionName}WhenLoaded } from '${RESIDENT_LOAD_MODULE}';`
 			: '',
 		`const ${functionName}Imports = [${sources.map((source) => `() => import(${JSON.stringify(source)})`).join(', ')}];`,
 		keyLists.length > 0 ? `const ${functionName}BoundKeys = [${keyLists.join(', ')}];` : '',
 		`const ${functionName}Routes = [${table.join(', ')}];`,
-		`${input.exported ? 'export ' : ''}function ${functionName}(symbolId${rebinds ? ", consumed = ''" : ''}) {`,
+		`${input.exported ? 'export ' : ''}function ${functionName}(symbolId${rebinds ? ", consumed = ''" : ''}${tellsPath ? ", above = ''" : ''}) {`,
 		`\tfor (const [prefix, at, bound${forwards ? ', forwarded' : ''}] of ${functionName}Routes) {`,
 		'\t\tif (!symbolId.startsWith(prefix)) continue;',
 		'\t\tconst rest = symbolId.slice(prefix.length);',
 		// A same-module child re-enters the table: what is left can carry another child's path.
-		`\t\tconst unbound = () => at < 0 ? (prefix ? ${functionName}(rest${rebinds ? ', consumed + prefix' : ''}) : ${fallbackName}(rest)) : ${functionName}WhenLoaded(${functionName}Imports[at](), (mod) => mod.loadSymbol ? mod.loadSymbol(rest) : Promise.reject(new Error(\`Unknown child async symbol \${symbolId}\`)));`,
+		`\t\tconst unbound = () => at < 0 ? (prefix ? ${functionName}(rest${rebinds ? ', consumed + prefix' : ''}${tellsPath ? ', above' : ''}) : ${fallbackName}(rest)) : ${load};`,
 		// The child's row for a callback this module handed it to forward gives way to this module's row, which binds that callback.
 		forwards
-			? `\t\tconst answer = forwarded ? () => ${reboundName}Forwarded(unbound(), forwarded, consumed + prefix, ${fallbackName}) : unbound;`
+			? `\t\tconst answer = forwarded ? () => ${reboundName}Forwarded(unbound(), forwarded, consumed + prefix, ${fallbackName}, rest) : unbound;`
 			: '',
 		// A child symbol its edge binds goes through the edge's bound row, or a callback the
 		// child's own child invokes by instance path never sees the captures this edge supplies.
@@ -82,6 +90,9 @@ export function emitSymbolRouteTable(input: {
 			: '',
 		`\t\treturn ${forwards ? 'answer' : 'unbound'}();`,
 		'\t}',
+		tellsPath
+			? `\tif (${JSON.stringify(ownerFilePathSymbols)}.includes(symbolId)) return ${functionName}OwnerFilePath(${fallbackName}(symbolId), above + consumed);`
+			: '',
 		`\treturn ${fallbackName}(symbolId);`,
 		'}',
 	]

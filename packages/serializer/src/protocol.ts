@@ -1,5 +1,5 @@
 import { ASYNC_BOUNDARY_ARM } from './async-boundary-arm.ts';
-import type { SerializedRecord } from './value.ts';
+import type { SerializedRecord } from './value/value.ts';
 import {
 	ASYNC_PROTOCOL_VERSION,
 	PROTOCOL_EVENT_ACTION_KIND,
@@ -7,7 +7,7 @@ import {
 	PROTOCOL_VISIBLE_EVENT_NAME,
 	protocolStateVersion,
 	STORAGE_PROTOCOL_VERSION,
-} from './protocol-constants.ts';
+} from './protocol/constants.ts';
 
 export {
 	ASYNC_BOUNDARY_ARM,
@@ -30,26 +30,28 @@ export {
 	protocolInstanceSegment,
 	protocolProjectionSegment,
 	protocolRowSegment,
-} from './protocol-constants.ts';
-export { PROTOCOL_CONTAINER_HOST_NODE_ID } from './protocol-page-markers.ts';
+} from './protocol/constants.ts';
+export { PROTOCOL_CONTAINER_HOST_NODE_ID } from './protocol/page-markers.ts';
 export {
 	PROTOCOL_STATE_PATCH_SCRIPT_TYPE,
 	PROTOCOL_STREAMED_ARM_SCRIPT_TYPE,
-} from './protocol-stream-scripts.ts';
+} from './protocol/stream-scripts.ts';
 export {
 	protocolBoundSymbolBase,
 	protocolBoundSymbolBaseEnd,
 	protocolBoundSymbolPrefix,
 	protocolBoundSymbolSegment,
-} from './protocol-constants.ts';
+} from './protocol/constants.ts';
 export {
 	PROTOCOL_DECLARATIVE_SHADOW_ROOT_ATTRIBUTE,
 	PROTOCOL_RAW_TEXT_TAGS,
 	PROTOCOL_TEMPLATE_CONTENT_TAG,
-} from './protocol-detached-content.ts';
+} from './protocol/detached-content.ts';
 export {
 	constantSyncPolicyCode,
 	formatEventHostEntries,
+	IN_PLACE_GET_POLICY,
+	IN_PLACE_POST_OR_GET_POLICY,
 	IN_PLACE_SUBMIT_POLICY,
 	isInPlaceSubmitPolicy,
 	parseEventHostEntries,
@@ -62,7 +64,7 @@ export {
 	syncPolicyNeverActs,
 	type ProtocolConstantSyncPolicyCode,
 	type ProtocolEventHostEntry,
-} from './protocol-event-host.ts';
+} from './protocol/event-host.ts';
 
 export const PROTOCOL_SHARED_SCOPES = ['app', 'container', 'subtree'] as const;
 export type ProtocolSharedScope = (typeof PROTOCOL_SHARED_SCOPES)[number];
@@ -109,9 +111,15 @@ export type ProtocolSyncPolicyCondition =
 			readonly value: unknown;
 	  }
 	| {
-			/** The submit event sends a same-origin POST in this tab: the runtime sends it in place instead. */
+			/**
+			 * The submit event is a same-origin submit in this tab with one of `methods` (`post` when absent): the runtime sends a
+			 * POST in place, and follows a GET as a link to its address.
+			 */
 			readonly type: 'submits-in-place';
+			readonly methods?: ReadonlyArray<ProtocolInPlaceMethod>;
 	  };
+
+export type ProtocolInPlaceMethod = 'post' | 'get';
 
 export type ProtocolSyncPolicyBranch = {
 	readonly when: ProtocolSyncPolicyCondition;
@@ -148,11 +156,12 @@ export type ProtocolSubmitEventFacts = {
 	/**
 	 * A form with no submit handler that the runtime sends in place, and what a successful send does to its fields:
 	 * `reset` shows the fresh form a reload would, `keep` leaves a form whose fields are bound to state as it is.
+	 * `navigate`: a form no POST is sent in place from, whose GET submits are followed in place as a link.
 	 */
 	readonly inPlaceSubmit?: ProtocolInPlaceSubmit;
 };
 
-export type ProtocolInPlaceSubmit = 'reset' | 'keep';
+export type ProtocolInPlaceSubmit = 'reset' | 'keep' | 'navigate';
 
 export function protocolEventActionKind(
 	record: Pick<ProtocolEventRecord, 'action'>,
@@ -281,8 +290,11 @@ export type ProtocolStatePayload = {
 		readonly key: string;
 	}>;
 	// Served form only: value records two or more envelopes hold, which decoding copies back into each.
-	readonly sharedRecords?: ReadonlyArray<SerializedRecord>;
+	readonly sharedRecords?: ReadonlyArray<SharedRecord>;
 };
+
+/** `once`: the shared records that are one object within each copy of this one, however often it reaches them. */
+export type SharedRecord = SerializedRecord & { readonly once?: ReadonlyArray<number> };
 
 // D3 arm-relative coordinates: records inside an async boundary arm index
 // from the boundary's start anchor (locator index 0 names the first element
@@ -407,6 +419,12 @@ export type ProtocolStreamedArmPatch = readonly [
 	arm: ProtocolAsyncBoundaryArm,
 	records: ProtocolArmRecordSet,
 ];
+
+// The state a streamed arm adds to the shell's: its values, and the shared families its render first used.
+export type ProtocolStreamedStatePatch = Pick<
+	ProtocolStatePayload,
+	'cells' | 'computed' | 'sharedDefinitions' | 'sharedSeeds'
+>;
 
 /**
  * Where one row-template slot's value comes from: the repeated item, a graph
@@ -540,7 +558,7 @@ export type ProtocolViewPayload = {
 			readonly path: ReadonlyArray<string>;
 		}>;
 		readonly symbolId?: string;
-		/** The behavior reads or writes page state, so it runs against the page's graph. */
+		/** The behavior reads or writes page state, or an input reads it, so it runs against the page's graph. */
 		readonly usesGraph?: true;
 	}>;
 	readonly elementHandles: ReadonlyArray<{
@@ -602,6 +620,21 @@ export type ProtocolViewPayload = {
 			readonly prefix?: string;
 			readonly parentHostPath: ProtocolElementAddress;
 			readonly itemPath?: ReadonlyArray<string>;
+			/**
+			 * The collection is an authored expression over the enclosing rows' names and
+			 * the page's graph (`cards.filter((card) => card.lane === lane.key)`), which the
+			 * component's render-data reader answers in each enclosing row's scope. The
+			 * collection fields then name the enclosing item, and `reads` the graph nodes
+			 * outside the rows the expression reads, omitted when none.
+			 */
+			readonly collection?: {
+				readonly componentName: string;
+				readonly source: string;
+				readonly reads?: ReadonlyArray<{
+					readonly graphNodeId: string;
+					readonly path: ReadonlyArray<string>;
+				}>;
+			};
 			/** The parent sits in an arm of the enclosing row's `@if`/`@switch`, as on a row event: `parentHostPath` is then arm-relative. */
 			readonly arm?: { readonly slot: number; readonly arm: number };
 		};
@@ -631,11 +664,16 @@ export type ProtocolViewPayload = {
 		readonly itemName: string;
 		/**
 		 * The `index` name of the `@for`. A row handler reading it is handed it
-		 * beside the item, and a component row whose props read it is built again
-		 * when its row moves. Pay-per-use: present only when a row handler or a row
-		 * component's props read it.
+		 * beside the item, and a component row that shows it where no slot of its
+		 * template does is drawn again when it moves. Pay-per-use: present only for
+		 * those two.
 		 */
 		readonly indexName?: string;
+		/**
+		 * A component row of a nested `@for` shows something of the row around it
+		 * where no slot of its template does, so it is drawn again when that changes.
+		 */
+		readonly readsOuterRow?: true;
 		readonly rowElementCount: number;
 		/**
 		 * Element children of the parent that stand before the rows. Rows occupy
@@ -663,6 +701,12 @@ export type ProtocolViewPayload = {
 		 * code. Pay-per-use: a repeat whose rows can change omits the field.
 		 */
 		readonly fixed?: true;
+		/**
+		 * The collection never changes, so row code only patches a value the page
+		 * writes: resume leaves it unloaded until such a write. Omitted for every
+		 * other list, and for rows whose `@if` arms hold something to wire.
+		 */
+		readonly lazy?: true;
 		/**
 		 * The `@empty` arm's markup, for the mint that raises it when the collection
 		 * empties after resume and takes it back out when a row returns. `html` keeps
@@ -789,9 +833,14 @@ export type ProtocolViewPayload = {
 		 * whose child is declared in the same module; anything else is refused, so
 		 * the served behaviour stands and the record is byte-identical.
 		 *
-		 * `rowChunkId` replaces `componentEdgeId` for a row whose markup an @if or
-		 * @switch over the row item picks: the client renders that owner chunk
-		 * whole, the way the server did, instead of one edge.
+		 * `rowChunkId` replaces `componentEdgeId` for a row neither its markup nor
+		 * one component can finish: the client renders that owner chunk whole, the
+		 * way the server did, instead of one edge. Lists nested in the row are left
+		 * out of the chunk named here, since their own records build their rows.
+		 * When the page can change something the row shows, `rowTemplate` rides
+		 * along to patch it in place: its html holds one empty `<template>` for each
+		 * element or block a component renders at that spot, so counting elements in
+		 * it reaches the same place it does in a live row. Nothing is built from it.
 		 */
 		readonly rowComponent?: {
 			readonly componentEdgeId?: string;
@@ -805,6 +854,26 @@ export type ProtocolViewPayload = {
 			readonly handleId: string;
 			readonly name: string;
 			readonly plural?: boolean;
+		}>;
+		/**
+		 * `attach` behaviors on elements of this repeat's rows, in authored order per host.
+		 * `hostPath` is row-root relative, or arm-relative with `arm`, as on `rowEvents`.
+		 * `inputPaths[i]` is argument i's path in the row item; null for a constant
+		 * (`inputValues[i]`) or a graph read (`inputGraphReads`). Pay-per-use: absent
+		 * on a repeat whose rows carry no behavior.
+		 */
+		readonly rowBehaviors?: ReadonlyArray<{
+			readonly hostPath: ProtocolElementAddress;
+			readonly arm?: { readonly slot: number; readonly arm: number };
+			readonly symbolId: string;
+			readonly usesGraph?: true;
+			readonly inputPaths: ReadonlyArray<ReadonlyArray<string> | null>;
+			readonly inputValues?: ReadonlyArray<unknown>;
+			readonly inputGraphReads?: ReadonlyArray<{
+				readonly inputIndex: number;
+				readonly graphNodeId: string;
+				readonly path: ReadonlyArray<string>;
+			}>;
 		}>;
 		readonly rowEvents: ReadonlyArray<ProtocolSubmitEventFacts & {
 			readonly hostPath: ProtocolElementAddress;

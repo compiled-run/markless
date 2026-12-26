@@ -2,7 +2,7 @@ import { test, expect, afterEach } from 'vitest';
 import { commands } from 'vitest/browser';
 import { userEvent } from 'vite-plus/test/browser';
 import { render, renderSSR, cleanup } from '@markless/vitest-browser';
-import Nested from '../../../packages/headless/components/src/modal/scenarios/nested.tsrx';
+import Nested from '../../../packages/headless/components/src/modal/scenarios/nested.tsui';
 
 const get = id => document.querySelector(`[data-testid="${id}"]`);
 const key = state => `${state.outer}:${state.inner}:${state.focus}`;

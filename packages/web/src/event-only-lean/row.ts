@@ -28,6 +28,8 @@ import {
 	syncPolicyGraphNodeIds,
 } from './lean-shared.ts';
 
+declare const __MARKLESS_ROW_BEHAVIORS__: boolean;
+
 export async function resumeScalarRowEventFromPayloadDocument(
 	input: ResumeEventOnlyFromPayloadDocumentInput,
 ): Promise<EventOnlyResumeContainer> {
@@ -40,6 +42,11 @@ export async function resumeScalarRowEventFromPayloadDocument(
 	if (!action?.plan) return resumeFullEventOnly(input);
 	const state = readPayloadScript(input.document, 'markless/state') as ProtocolStatePayload;
 	const view = readPayloadScript(input.document, 'markless/view') as ProtocolViewPayload;
+	if (
+		(typeof __MARKLESS_ROW_BEHAVIORS__ === 'undefined' || __MARKLESS_ROW_BEHAVIORS__) &&
+		view.keyedRepeats?.some((repeat) => repeat.rowBehaviors)
+	)
+		return resumeFullEventOnly(input);
 	const plan = scalarRowLeanResumePlan({
 		state,
 		view,

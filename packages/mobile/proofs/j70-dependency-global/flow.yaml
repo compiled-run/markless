@@ -1,0 +1,15 @@
+appId: ${APP_ID}
+name: j70-dependency-global
+---
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - clearState
+- launchApp
+- assertVisible: Dependency global
+- assertVisible: "Sent: none"
+- tapOn: Send
+- assertNotVisible: "Sent: none"
+- assertVisible: "Sent: sent hello"
+- assertNotVisible: "Sent: none"

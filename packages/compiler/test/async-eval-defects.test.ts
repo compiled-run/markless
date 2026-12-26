@@ -4,7 +4,7 @@ import { resolveBoundaryRunners } from '../src/passes/public-render/boundary-run
 
 async function compile(body: string, setup = '') {
 	const result = await compileTsrxModule({
-		filename: 'src/page.tsrx',
+		filename: 'src/page.tsui',
 		symbols: [],
 		source: `import { computed, state } from '@markless/core';
 import { fetchList, fetchOne, keep } from './api.ts';
@@ -94,6 +94,7 @@ test('handlers named by a body arrow or function read graph values through the g
 			<>
 				<button onClick={share}>Share</button>
 				<button onClick={tally}>Tally</button>
+				<p>{one.total}</p>
 			</>
 		} @pending {
 			<p>loading</p>

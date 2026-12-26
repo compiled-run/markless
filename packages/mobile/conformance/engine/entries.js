@@ -360,6 +360,8 @@ var startRun = function (at, task, key) {
 		failed(error);
 	}
 };
+// The cleanup each attach behavior's run returned, by its function and element, until that element leaves.
+var cleanups = {};
 var json = function (value) { return value === undefined ? null : value; };
 // A value the page shows crosses as JSON; anything else (a RegExp, a class instance) as the text the web would show for it.
 var plain = function (value) {
@@ -392,6 +394,21 @@ g.__markless[id] = {
 			try {
 				var frame = frameOf(entry.frame);
 				if (entry.event.files && entry.event.nodes && entry.event.nodes.target) elementOf(entry.event.nodes.target).__choose(entry.event.files);
+				var attached = "attached element";
+				if (entry.event.type === 'markless:attach' || entry.event.type === 'markless:detach') {
+					// An attach behavior is called with its element, as the web calls it; a function it returns is that element's
+					// cleanup, run once when the element leaves.
+					var element = frame[attached], key = entry.fn + '\u0000' + element.__node;
+					if (entry.event.type === 'markless:detach') {
+						var cleanup = cleanups[key];
+						delete cleanups[key];
+						if (typeof cleanup === 'function') cleanup();
+					} else {
+						var made = fn(entry.fn)(frame)(element);
+						if (typeof made === 'function') cleanups[key] = made;
+					}
+					return '';
+				}
 				event = eventOf(entry.event, frame);
 				var result = fn(entry.fn)(frame)(event);
 				if (result && typeof result.then === 'function') {
@@ -446,6 +463,9 @@ g.__markless[id] = {
 				if (runs[at].done && kept && kept.state === 'value' && kept.error) cells[slot] = { state: 'error', error: kept.error };
 				if (!runs[at].done || entry.leave) delete runs[at];
 			}
+			if (entry.leave && host.leaveSockets) host.leaveSockets(entry.screen);
+		} else if (entry.kind === 'socket') {
+			host.socketEntry(entry.events);
 		} else if (entry.kind === 'answer') {
 			host.answer(entry.call, entry);
 		} else if (entry.kind === 'response') {
@@ -469,6 +489,7 @@ g.__markless[id] = {
 		host.out = null;
 		var left = { writes: writes, timers: out.timers, clears: out.clears, requests: out.requests, aborts: out.aborts, logs: out.logs, commands: out.commands, pending: out.pending, settled: out.settled, raises: out.raises };
 		if (out.calls.length > 0) left.calls = out.calls;
+		if (out.sockets) left.sockets = out.sockets;
 		if (out.prevented) left.prevented = true;
 		if (out.stopped) left.stopped = true;
 		if (out.value !== undefined) left.value = out.value;

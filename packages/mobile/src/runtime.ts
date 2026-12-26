@@ -4,12 +4,14 @@ import type {
 	NativeExpr,
 	NativeFieldKind,
 	NativeFetchResponse,
+	NativeSocketEvent,
 	NativeJournalEntry,
 	NativeMouseEventName,
 	NativeScriptBindings,
 	NativeNode,
 	NativeOp,
 	NativePointerEventName,
+	NativeReaderSet,
 	NativeTextPart,
 	NativeValue,
 	NativeViewPayload,
@@ -37,7 +39,7 @@ import {
 	type NativeScriptScreen,
 } from '@markless/serializer/native-view';
 import { marklessAttributeValue } from '@markless/web/dom-attribute';
-import type { NativeScriptEngine } from './script-engine.ts';
+import { loadNativeScript, type NativeScriptEngine } from './script-engine.ts';
 import {
 	DISMISS_EVENT,
 	OVERLAY_ATTRIBUTE,
@@ -134,6 +136,11 @@ export type NativeAction =
 	| { readonly event: 'cancel'; readonly host: string }
 	/** The keyboard's return key in a single-line text field. */
 	| { readonly event: 'enter'; readonly host: string }
+	/**
+	 * The scroll box `host` moved its content, by a drag or a `scrollIntoView()`: hosts send it at most once a frame, after
+	 * the move, as the browser raises `scroll`; a handler reads where things are through `getBoundingClientRect()`.
+	 */
+	| { readonly event: 'scroll'; readonly host: string }
 	/** A `timer` journal entry's time has come: its `after` op's ops run, or the script's timer (`script:<n>`) fires. */
 	| { readonly event: 'timer'; readonly timer: string }
 	/**
@@ -141,8 +148,16 @@ export type NativeAction =
 	 * instance (`due` lists the ones still to fire); a second one, or one for an instance not shown, changes nothing.
 	 */
 	| { readonly event: 'idle' | 'visible'; readonly host: string }
+	/**
+	 * The element's instance is on screen: its `attach` behavior runs once for it (`due('attach')` lists the ones still to
+	 * run), as the web runs a behavior on an element the browser creates. When that instance leaves the screen, the
+	 * cleanup the behavior returned (`detach`) runs in the event that removed it.
+	 */
+	| { readonly event: 'attach'; readonly host: string }
 	/** The host's answer to a `fetch` entry. */
-	| { readonly event: 'response'; readonly id: number; readonly response: NativeFetchResponse };
+	| { readonly event: 'response'; readonly id: number; readonly response: NativeFetchResponse }
+	/** What the host's sockets reported since the last one of these, in order; the script sees each as its own event. */
+	| { readonly event: 'socket'; readonly events: ReadonlyArray<NativeSocketEvent> };
 
 /** The prefix of a timer the script set, as its `timer` entries name it (`script:3`); other timers are `after` ops. */
 /**
@@ -365,7 +380,7 @@ export type NativeRuntime = {
 	/** The calls a host starts at mount, one per task cell, each settling its cell. */
 	readonly tasks: () => ReadonlyArray<Extract<NativeJournalEntry, { op: 'call' }>>;
 	/** The shown instances with an `idle` (or `visible`) handler that has not run for them, in document order. */
-	readonly due: (event: 'idle' | 'visible') => ReadonlyArray<string>;
+	readonly due: (event: 'idle' | 'visible' | 'attach') => ReadonlyArray<string>;
 	/** Whether this screen asked its host for the script engine: 0 for a page whose handlers all ran as data, else 1. */
 	readonly engineStarts: () => number;
 	/** What the script wrote to `console`, in order, as `[level, text]`. */
@@ -376,7 +391,7 @@ export type NativeRuntime = {
 	readonly styleCases: () => ReadonlyArray<readonly [styleCase: string, value: boolean]>;
 	/** Starts the async values the script computes, once the screen is built; the host applies its journal as an action's. */
 	readonly start: () => ReadonlyArray<NativeJournalEntry>;
-	/** The screen is gone: its async values' runs are aborted; the journal holds the requests to cancel. */
+	/** The screen is gone: its async values' runs are aborted and its sockets close; the journal holds the requests to cancel and the sockets to close. */
 	readonly leave: () => ReadonlyArray<NativeJournalEntry>;
 	/** The screen shows again after Back: it takes the app's values of its app-wide cells and the device's of its storage cells, which a page above it may have changed. */
 	readonly resume: () => ReadonlyArray<NativeJournalEntry>;
@@ -411,6 +426,7 @@ const BUILTINS: { readonly [name in NativeBuiltin]: (...args: Value[]) => Value 
 	'Math.max': (...values) => Math.max(...(values as number[])),
 	'Math.min': (...values) => Math.min(...(values as number[])),
 	'Math.round': (value) => Math.round(value as number),
+	encodeURIComponent: (value) => encodeURIComponent(value as string),
 	// Answered from the scope's clock below; listed so every builtin has an entry.
 	'Date.now': () => Date.now(),
 	'Date.toISOString': (time) => new Date(time as number).toISOString(),
@@ -546,6 +562,8 @@ export function evaluateNativeExpr(
 		const result = (method as (...a: unknown[]) => unknown).apply(target, args) as
 			| Value
 			| undefined;
+		// The native value of `undefined` is null: `find` with no match.
+		if (result === undefined && expr.method === 'find') return null;
 		if (result === undefined) throw new Error(`.${expr.method}() gave undefined`);
 		return result;
 	}
@@ -677,7 +695,11 @@ export function evaluateWithScript(
 		? {
 				...EMPTY_SCOPE,
 				params,
-				url: { pathname: nativeRoutePath(payload.route.pattern, params), search: '', hash: '' },
+				url: {
+					pathname: nativeRoutePath(payload.route.pattern, params),
+					search: '',
+					hash: '',
+				},
 			}
 		: EMPTY_SCOPE;
 	const evaluate = (expr: NativeExpr, values: ReadonlyMap<string, Value>): Value =>
@@ -691,7 +713,7 @@ export function evaluateWithScript(
 					throw new Error(`the script computed ${fn} in a payload with no script`);
 				if (!engine) {
 					engine = host.start();
-					engine.evaluate(script.source);
+					loadNativeScript(engine, script);
 				}
 				const frameOf = (named: NativeScriptBindings): Record<string, unknown> =>
 					Object.fromEntries(
@@ -722,13 +744,18 @@ export function evaluateWithScript(
 														: 'callback' in binding
 															? binding
 															: 'url' in binding
-																? { url: evaluate({ route: 'url' }, values) }
+																? {
+																		url: evaluate(
+																			{ route: 'url' },
+																			values,
+																		),
+																	}
 																: {
-																	value: evaluate(
-																		binding.value,
-																		values,
-																	),
-																},
+																		value: evaluate(
+																			binding.value,
+																			values,
+																		),
+																	},
 						]),
 					);
 				const frame = frameOf(bindings);
@@ -783,7 +810,13 @@ export function createNativeRuntime(
 		...EMPTY_SCOPE,
 		params,
 		...(payload.route
-			? { url: { pathname: nativeRoutePath(payload.route.pattern, params), search, hash: '' as const } }
+			? {
+					url: {
+						pathname: nativeRoutePath(payload.route.pattern, params),
+						search,
+						hash: '' as const,
+					},
+				}
 			: {}),
 		formData: (form) => entriesOf(form),
 		checked: (node) => checkedOf(node),
@@ -794,14 +827,18 @@ export function createNativeRuntime(
 	let version = 0;
 	/** Cells still `undefined` on the web: a script reads them so until one is written. */
 	const unset = new Set<string>();
+	/** The cells written since the outputs were last read: only their readers can have moved. */
+	const touched = new Set<string>();
 	const values = new (class extends Map<string, Value> {
 		override set(key: string, value: Value) {
 			version++;
 			unset.delete(key);
+			touched.add(key);
 			return super.set(key, value);
 		}
 		override delete(key: string) {
 			version++;
+			touched.add(key);
 			return super.delete(key);
 		}
 	})(
@@ -893,7 +930,7 @@ export function createNativeRuntime(
 			engine = scriptHost.start();
 			engineStarts++;
 			// A shared engine may hold this script already, from another screen of the same page.
-			engine.evaluate(script.source);
+			loadNativeScript(engine, script);
 		}
 		const target = `globalThis.__markless[${JSON.stringify(script.id)}].${method}`;
 		return engine.evaluate(
@@ -946,14 +983,20 @@ export function createNativeRuntime(
 											: 'callback' in binding
 												? binding
 												: 'url' in binding
-													? { url: evaluate({ route: 'url' }, eventValue, scope) }
+													? {
+															url: evaluate(
+																{ route: 'url' },
+																eventValue,
+																scope,
+															),
+														}
 													: {
-														value: evaluate(
-															binding.value,
-															eventValue,
-															scope,
-														),
-													},
+															value: evaluate(
+																binding.value,
+																eventValue,
+																scope,
+															),
+														},
 			]),
 		);
 	/**
@@ -1081,6 +1124,9 @@ export function createNativeRuntime(
 				readonly request: Extract<NativeJournalEntry, { op: 'fetch' }>['request'];
 			}>;
 			readonly logs: ReadonlyArray<readonly [string, string]>;
+			readonly sockets?: ReadonlyArray<
+				Extract<NativeJournalEntry, { op: 'socket' | 'socketSend' | 'socketClose' }>
+			>;
 			readonly calls?: ReadonlyArray<{
 				readonly id?: number;
 				readonly call: Extract<NativeJournalEntry, { op: 'call' }>['call'];
@@ -1115,6 +1161,7 @@ export function createNativeRuntime(
 			/** The elements the entry that changed them held, which the document's listeners may read later. */
 			readonly watch?: ReadonlyArray<string>;
 		};
+		if (result.sockets?.some((entry) => entry.op === 'socket')) socketsMade = true;
 		if (result.stopped) propagationStopped = true;
 		if (result.listening) {
 			documentListening.clear();
@@ -1170,6 +1217,7 @@ export function createNativeRuntime(
 				id,
 				request,
 			})),
+			...(result.sockets ?? []),
 			...(result.calls ?? []).map(
 				({ id, call, object, arguments: given }): NativeJournalEntry => ({
 					op: 'call',
@@ -1302,6 +1350,8 @@ export function createNativeRuntime(
 	const asyncCells = payload.cells.filter((cell) => cell.async);
 	/** What the async values' runs depend on as last told to the engine; null before the first. */
 	let asyncSent: string | null = null;
+	/** Whether the script made a socket, which this screen's leaving closes. */
+	let socketsMade = false;
 	/** Async values a `reset` asked to run again, by slot: sent with the next `tasks` entry. */
 	const retry = new Set<string>();
 	/** Tells the engine which async values are shown and what they read, when that moved; it starts and aborts runs. */
@@ -1692,9 +1742,12 @@ export function createNativeRuntime(
 				: [],
 		),
 	);
-	const slotValues = () => {
-		const cases = new Map(caseValues());
+	const slotValues = (
+		only?: ReadonlySet<string>,
+		cases: ReadonlyMap<string, boolean> = new Map(caseValues()),
+	) => {
 		return (payload.slots ?? []).flatMap((slot): (readonly [string, number])[] => {
+			if (only && !only.has(slot.id)) return [];
 			if (slot.when && cases.get(slot.when.case) !== slot.when.value)
 				return [[slot.id, keptSlots.get(slot.id) ?? 0]];
 			const owner = slotOwner.get(slot.id);
@@ -2205,7 +2258,9 @@ export function createNativeRuntime(
 	};
 	/** `idle` and `visible` handlers that ran, by `<event>\0<instance>`; an instance that leaves the screen is forgotten. */
 	const fired = new Set<string>();
-	const due = (event: 'idle' | 'visible'): string[] =>
+	/** Each instance whose `attach` ran, with the scope its cleanup runs in once the instance leaves. */
+	const attached = new Map<string, NativeScope>();
+	const due = (event: 'idle' | 'visible' | 'attach'): string[] =>
 		payload.events.flatMap((bound) => {
 			if (bound.event !== event) return [];
 			const node = nodesById.get(bound.host);
@@ -2238,6 +2293,8 @@ export function createNativeRuntime(
 				values.set(cell.id, evaluate(cell.seed));
 		}
 	};
+	/** What the page showed when the last event ended (`change`), which the next one starts from. */
+	let lastShown: ReturnType<typeof reread> | undefined;
 	return {
 		texts,
 		attributes: () => [
@@ -2290,10 +2347,10 @@ export function createNativeRuntime(
 					});
 		},
 		leave: () =>
-			asyncSent === null
+			asyncSent === null && !socketsMade
 				? []
 				: enter({ kind: 'tasks', tasks: [], leave: true }).filter(
-						(entry) => entry.op === 'abort',
+						(entry) => entry.op === 'abort' || entry.op === 'socketClose',
 					),
 		dispatch(action) {
 			if (action.event === 'choose') {
@@ -2335,6 +2392,10 @@ export function createNativeRuntime(
 						kind: 'timer',
 						timer: Number(action.timer.slice(SCRIPT_TIMER.length)),
 					}),
+				);
+			if (action.event === 'socket')
+				return change(undefined, undefined, () =>
+					enter({ kind: 'socket', events: action.events }),
 				);
 			if (action.event === 'response')
 				return change(undefined, undefined, () =>
@@ -2690,7 +2751,7 @@ export function createNativeRuntime(
 					return flush() ?? calls;
 				});
 			}
-			if (action.event === 'idle' || action.event === 'visible') {
+			if (action.event === 'idle' || action.event === 'visible' || action.event === 'attach') {
 				const key = `${action.event}\0${action.host}`;
 				if (fired.has(key) || !due(action.event).includes(action.host)) return [];
 				fired.add(key);
@@ -2719,6 +2780,7 @@ export function createNativeRuntime(
 				.find((shown) => shown.id === action.host);
 			if (!instance) throw new Error(`${action.host} is not shown`);
 			const scope = instance.scope;
+			if (action.event === 'attach') attached.set(action.host, scope);
 			const edit =
 				action.event === 'input' || action.event === 'commit' ? action.value : undefined;
 			const eventValue: string | NativeEventFields | undefined =
@@ -3059,9 +3121,163 @@ export function createNativeRuntime(
 		return out;
 	}
 
+	/** What the page shows that a journal reports a change of: read before an event and after it. */
+	type Shown = {
+		readonly texts: Map<string, string>;
+		readonly attributes: Map<string, ReturnType<typeof attributes>[number][2]>;
+		readonly properties: Map<string, string>;
+		readonly cases: Map<string, boolean>;
+		readonly slots: Map<string, number>;
+		readonly arms: Map<string, ReturnType<typeof arms>[number][1]>;
+		readonly rows: Map<string, string[]>;
+		readonly sheets: Map<string, boolean>;
+		readonly title: string | null;
+	};
+	type Early = Pick<Shown, 'texts' | 'attributes' | 'properties' | 'cases' | 'slots'>;
+	type Late = Pick<Shown, 'arms' | 'rows' | 'sheets' | 'title'>;
+	function readEarly(): Early {
+		const cases = new Map(caseValues());
+		return {
+			texts: new Map(texts()),
+			attributes: keyed(attributes()),
+			properties: keyed(properties()),
+			cases,
+			slots: new Map(slotValues(undefined, cases)),
+		};
+	}
+	function readLate(): Late {
+		return {
+			arms: new Map(arms()),
+			rows: new Map(rows()),
+			sheets: new Map(sheets()),
+			title: title(),
+		};
+	}
+	type Readers = { nodes: Set<string>; slots: Set<string>; cases: Set<string>; title: boolean };
+	/** The readers of these cells (a row's cell by its id without the row key) and the ones read after every event. */
+	function readersOf(cells: Iterable<string>): Readers {
+		const out: Readers = { nodes: new Set(), slots: new Set(), cases: new Set(), title: false };
+		const put = (set: NativeReaderSet | undefined) => {
+			if (!set) return;
+			for (const id of set.nodes ?? []) out.nodes.add(id);
+			for (const id of set.slots ?? []) out.slots.add(id);
+			for (const id of set.cases ?? []) out.cases.add(id);
+			if (set.title) out.title = true;
+		};
+		put(payload.readers!.always);
+		for (const cell of cells) {
+			const at = cell.indexOf('@');
+			put(payload.readers!.cells[at < 0 ? cell : cell.slice(0, at)]);
+		}
+		return out;
+	}
+	/** `from` with these readers read again; undefined when an arm or a list's rows moved, which changes what is shown. */
+	function rereadLate(from: Late, readers: Readers): Late | undefined {
+		const armsNow = new Map(from.arms);
+		const rowsNow = new Map(from.rows);
+		const sheetsNow = new Map(from.sheets);
+		for (const id of readers.nodes) {
+			const node = nodesById.get(id)!;
+			if (node.kind === 'branch') {
+				for (const { id: instance, scope } of instances(node))
+					if (armOf(node, scope) !== from.arms.get(instance)) return undefined;
+			} else if (node.kind === 'repeat') {
+				if (!shown(node)) {
+					if ([...from.rows.keys()].some((key) => key === id || key.startsWith(`${id}@`)))
+						return undefined;
+					continue;
+				}
+				for (const { id: instance, scope } of instances(node)) {
+					const keys = rowsOf(node, scope).map((row) => row.key);
+					const was = from.rows.get(instance);
+					if (!was || was.join('\0') !== keys.join('\0')) return undefined;
+				}
+			} else if (node.kind === 'sheet') {
+				if (shown(node)) sheetsNow.set(id, Boolean(evaluate(node.open)));
+				else sheetsNow.delete(id);
+			}
+		}
+		return {
+			arms: armsNow,
+			rows: rowsNow,
+			sheets: sheetsNow,
+			title: readers.title ? title() : from.title,
+		};
+	}
+	function rereadEarly(from: Early, readers: Readers): Early {
+		const textsNow = new Map(from.texts);
+		const attributesNow = new Map(from.attributes);
+		const propertiesNow = new Map(from.properties);
+		for (const id of readers.nodes) {
+			const node = nodesById.get(id)!;
+			if (node.kind === 'text')
+				for (const { id: instance, scope } of instances(node))
+					textsNow.set(instance, render(node.parts, scope));
+			else if (node.kind === 'element')
+				for (const { id: instance, scope } of instances(node))
+					for (const binding of node.bindings ?? []) {
+						const value = evaluate(binding.value, undefined, scope);
+						if ('attribute' in binding)
+							attributesNow.set(
+								`${instance}\0${binding.attribute}`,
+								marklessAttributeValue(binding.attribute, value),
+							);
+						else if (binding.property === 'value')
+							propertiesNow.set(`${instance}\0value`, String(value ?? ''));
+					}
+		}
+		// A field a handler wrote with no `value` binding shows what it holds, which no cell does.
+		if (written.size > 0) {
+			const valueBound = new Set(
+				payload.nodes.flatMap((node) =>
+					node.kind === 'element' &&
+					(node.bindings ?? []).some(
+						(binding) => 'property' in binding && binding.property === 'value',
+					)
+						? instances(node).map((instance) => instance.id)
+						: [],
+				),
+			);
+			for (const node of written)
+				if (!valueBound.has(node))
+					propertiesNow.set(`${node}\0value`, edited.get(node) ?? '');
+		}
+		const casesNow = new Map(from.cases);
+		for (const styleCase of payload.styleCases ?? [])
+			if (readers.cases.has(styleCase.id))
+				casesNow.set(styleCase.id, Boolean(evaluate(styleCase.value)));
+		let slotsNow = from.slots;
+		if (readers.slots.size > 0) {
+			// A row's slot is one value while its style case hides it and one per row (`<slot>@<key>`) after: rebuilt in payload order.
+			const fresh = slotValues(readers.slots, casesNow);
+			const slotOf = (id: string) => (id.includes('@') ? id.slice(0, id.indexOf('@')) : id);
+			slotsNow = new Map();
+			for (const slot of payload.slots ?? [])
+				for (const [id, value] of readers.slots.has(slot.id) ? fresh : from.slots)
+					if (slotOf(id) === slot.id) slotsNow.set(id, value);
+		}
+		return {
+			texts: textsNow,
+			attributes: attributesNow,
+			properties: propertiesNow,
+			cases: casesNow,
+			slots: slotsNow,
+		};
+	}
+	/** `from` with the readers of `cells` read again; everything, when the payload has no readers or what is shown moved. */
+	function reread(from: Shown | undefined, cells: Iterable<string>): Shown {
+		if (!from || !payload.readers) return { ...readEarly(), ...readLate() };
+		const readers = readersOf(cells);
+		const late = rereadLate(from, readers);
+		return late
+			? { ...rereadEarly(from, readers), ...late }
+			: { ...readEarly(), ...readLate() };
+	}
+
 	/**
 	 * Runs `apply` (which writes cells and returns the calls it made, or a navigation that ends the page) and returns the
-	 * journal: styled cells first, then every shown node whose output changed, in document order, then the calls.
+	 * journal: styled cells first, then every shown node whose output changed, in document order, then the calls, and last the
+	 * navigation.
 	 */
 	function change(
 		host: string | undefined,
@@ -3071,10 +3287,13 @@ export function createNativeRuntime(
 		{
 			seedRows();
 			const cellsBefore = new Map(values);
-			const slotsBefore = new Map(slotValues());
-			const casesBefore = new Map(caseValues());
-			const beforeTexts = new Map(texts());
-			const beforeAttributes = keyed(attributes());
+			// What the last event left shown, with the readers of every cell written since read again.
+			const shownBefore = reread(lastShown, touched);
+			touched.clear();
+			const slotsBefore = shownBefore.slots;
+			const casesBefore = shownBefore.cases;
+			const beforeTexts = shownBefore.texts;
+			const beforeAttributes = shownBefore.attributes;
 			const beforeMarks = marks();
 			const checkedBefore = new Map(checkedness);
 			const selectedBefore = new Map(selectedness);
@@ -3082,17 +3301,25 @@ export function createNativeRuntime(
 				ticked.map((node) => [node.id, checkedBinding(node.id)] as const),
 			);
 			// A `value` binding writes the field only when its own value changes, as on the web: typing alone never resets it.
-			const beforeProperties = keyed(properties());
+			const beforeProperties = shownBefore.properties;
 			const typedKey =
 				eventValue !== undefined && host !== undefined ? `${host}\0value` : undefined;
 			if (eventValue !== undefined && host !== undefined) edited.set(host, eventValue);
 			typing = typeof eventValue === 'string' ? host : undefined;
-			const beforeArms = new Map(arms());
+			// Arms, rows, sheets and the title are read with the typed text, which only the readers of no cell can see.
+			const late: Late =
+				eventValue === undefined || host === undefined
+					? shownBefore
+					: lastShown && payload.readers
+						? (rereadLate(shownBefore, readersOf([])) ?? readLate())
+						: readLate();
+			const before: Shown = { ...shownBefore, ...late };
+			const beforeArms = late.arms;
 			drawnArms = beforeArms;
-			const beforeRows = new Map(rows());
-			const beforeTitle = title();
+			const beforeRows = late.rows;
+			const beforeTitle = late.title;
 			const dialogsBefore = new Map(dialogs);
-			const beforeSheets = new Map(sheets());
+			const beforeSheets = late.sheets;
 			const ownedBefore = new Set(liveObjects());
 			const focusBefore = focused;
 			const stackBefore = stack;
@@ -3103,7 +3330,12 @@ export function createNativeRuntime(
 			} finally {
 				drawnArms = null;
 			}
-			if (calls[0]?.op === 'navigate') return calls;
+			// What the handler wrote before it navigated shows on its page, as on the web: a pushed page leaves it under.
+			const leaving = calls[0]?.op === 'navigate' ? calls[0] : undefined;
+			if (leaving) {
+				calls = [];
+				closing.length = 0;
+			}
 			// As the browser queues a dialog's close event, it runs after the handler that closed it.
 			for (let fired = 0; closing.length > 0 && fired < CLOSE_DEPTH; fired++) {
 				const node = closing.shift()!;
@@ -3170,25 +3402,40 @@ export function createNativeRuntime(
 					modal: isModal(node),
 				})),
 			];
+			// An instance that left takes its attach behavior's cleanup with it, run in the event that removed it.
+			for (const [instance, scope] of attached) {
+				if (shownInstance(instance)) continue;
+				attached.delete(instance);
+				const at = instance.indexOf('@');
+				const detach = handlerOf(at < 0 ? instance : instance.slice(0, at), 'detach');
+				if (!detach) continue;
+				const out = run(handlers.get(detach.handler) ?? [], undefined, scope);
+				if (out[0]?.op === 'navigate') return out;
+				calls.push(...out);
+			}
 			forgetHidden();
-			const afterTexts = new Map(texts());
-			const afterAttributes = keyed(attributes());
-			const afterProperties = keyed(properties());
-			const afterArms = new Map(arms());
-			const afterRows = new Map(rows());
-			const afterSheets = new Map(sheets());
+			// Only the readers of the cells this event wrote, and the readers of no cell, can show something new.
+			const after = reread(before, touched);
+			touched.clear();
+			lastShown = after;
+			const afterTexts = after.texts;
+			const afterAttributes = after.attributes;
+			const afterProperties = after.properties;
+			const afterArms = after.arms;
+			const afterRows = after.rows;
+			const afterSheets = after.sheets;
 			const styles = [
 				...payload.cells.flatMap((cell): NativeJournalEntry[] =>
 					cell.styled && cellsBefore.get(cell.id) !== values.get(cell.id)
 						? [{ op: 'state', cell: cell.id, value: values.get(cell.id)! }]
 						: [],
 				),
-				...caseValues().flatMap(([styleCase, value]): NativeJournalEntry[] =>
+				...[...after.cases].flatMap(([styleCase, value]): NativeJournalEntry[] =>
 					casesBefore.get(styleCase) === value
 						? []
 						: [{ op: 'state', cell: styleCase, value }],
 				),
-				...slotValues().flatMap(([slot, value]): NativeJournalEntry[] =>
+				...[...after.slots].flatMap(([slot, value]): NativeJournalEntry[] =>
 					Object.is(slotsBefore.get(slot), value) ? [] : [{ op: 'slot', slot, value }],
 				),
 			];
@@ -3338,6 +3585,7 @@ export function createNativeRuntime(
 				...releases,
 				...overlays,
 				...calls,
+				...(leaving ? [leaving] : []),
 			];
 		}
 	}

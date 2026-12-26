@@ -9,9 +9,9 @@ import { nativeStyleInput } from '../src/style-input.ts';
 
 const folder = 'packages/mobile/proofs/u98-family-styles';
 const build = await compileNativeComponent({
-	filename: `${folder}/App.tsrx`,
+	filename: `${folder}/App.tsui`,
 	source: readFileSync(
-		join(import.meta.dirname, '..', 'proofs', 'u98-family-styles', 'App.tsrx'),
+		join(import.meta.dirname, '..', 'proofs', 'u98-family-styles', 'App.tsui'),
 		'utf8',
 	),
 	readModule: readWorkspaceModule,

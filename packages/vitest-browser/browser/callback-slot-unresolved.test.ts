@@ -6,7 +6,7 @@ import { expect, test } from 'vitest';
 // that resolved onto no instance means the dispatch could never reach anybody.
 // Left equal, the second is invisible - the handler runs to its end and the
 // consumer is simply never told.
-const SLOT_NODE_ID = 'shared:src/box.tsrx#boxState/slot:onChange';
+const SLOT_NODE_ID = 'shared:src/box.tsui#boxState/slot:onChange';
 
 function graphOf(definitionIds: ReadonlyArray<string>) {
 	const definitions = definitionIds.map((id) => ({ id, scope: 'subtree' }));
@@ -20,7 +20,7 @@ function graphOf(definitionIds: ReadonlyArray<string>) {
 test('a dispatch whose slot reached no rendered widget is refused', () => {
 	expect(() =>
 		marklessInvokeCallbackSlot(
-			{ graph: graphOf(['c0:shared:src/other.tsrx#otherState']) },
+			{ graph: graphOf(['c0:shared:src/other.tsui#otherState']) },
 			SLOT_NODE_ID,
 			[true],
 			'c0:',
@@ -31,7 +31,7 @@ test('a dispatch whose slot reached no rendered widget is refused', () => {
 test('a rendered widget whose consumer passed no callback stays a no-op', () => {
 	expect(
 		marklessInvokeCallbackSlot(
-			{ graph: graphOf(['c0:shared:src/box.tsrx#boxState']) },
+			{ graph: graphOf(['c0:shared:src/box.tsui#boxState']) },
 			SLOT_NODE_ID,
 			[true],
 			'c0:',

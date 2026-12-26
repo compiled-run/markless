@@ -12,8 +12,8 @@ import { marklessClient } from '../src/rolldown.ts';
 test.each([false, true])(
 	'emitted packed modules log their independent initialization with minify=%s',
 	async (minify) => {
-		const first = 'virtual:markless:symbol:%2Falpha.tsrx:symbol%3A0';
-		const second = 'virtual:markless:symbol:%2Fbeta.tsrx:symbol%3A0';
+		const first = 'virtual:markless:symbol:%2Falpha.tsui:symbol%3A0';
+		const second = 'virtual:markless:symbol:%2Fbeta.tsui:symbol%3A0';
 		const sources: Record<string, string> = {
 			'/entry.js': `export const first=()=>import(${JSON.stringify(first)});export const second=()=>import(${JSON.stringify(second)});`,
 			[first]: injectExecutionLogModuleHook('export const value="α";', first, 'always'),
@@ -77,8 +77,8 @@ test.each([false, true])(
 test.each(['globalThis.__mxLog?.add', 'globalThis . __mxLog ?. add'])(
 	'symbol URL rewriting retains logical execution identities in %s',
 	(call) => {
-		const first = 'virtual:markless:symbol:%2Falpha.tsrx:symbol%3A0';
-		const second = 'virtual:markless:symbol:%2Fbeta.tsrx:symbol%3A0';
+		const first = 'virtual:markless:symbol:%2Falpha.tsui:symbol%3A0';
+		const second = 'virtual:markless:symbol:%2Fbeta.tsui:symbol%3A0';
 		const bundle = {
 			'pack.js': {
 				type: 'chunk' as const,
@@ -95,7 +95,7 @@ test.each(['globalThis.__mxLog?.add', 'globalThis . __mxLog ?. add'])(
 );
 
 test('an execution identity alone does not become an unresolved import', () => {
-	const identity = 'virtual:markless:symbol:%2Fabsent.tsrx:symbol%3A0';
+	const identity = 'virtual:markless:symbol:%2Fabsent.tsui:symbol%3A0';
 	const code = `globalThis.__mxLog?.add("${identity}");export {};`;
 	const bundle = {
 		'entry.js': { type: 'chunk' as const, fileName: 'entry.js', moduleIds: [], code },

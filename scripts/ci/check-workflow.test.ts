@@ -12,8 +12,8 @@ const yaml = createRequire(join(repoRoot, 'packages/cli/package.json'))('yaml') 
 	parse(source: string): Workflow;
 	stringify(value: unknown): string;
 };
-type Step = { id?: string; env?: Record<string, string>; run?: string };
-type Job = { if?: string; env?: Record<string, string>; steps?: Step[] };
+type Step = { id?: string; name?: string; if?: string; env?: Record<string, string>; run?: string; with?: Record<string, string> };
+type Job = { if?: string; needs?: string[]; 'runs-on'?: string; env?: Record<string, string>; steps?: Step[] };
 type Workflow = { jobs: Record<string, Job> };
 
 const source = readFileSync(join(repoRoot, '.github/workflows/ci.yml'), 'utf8');
@@ -60,6 +60,14 @@ describe('merge-queue-only lanes', () => {
 		expect(found).toContain('does not list `build-scale=${{needs.build-scale.result}}`');
 	});
 
+	test('a lane without a content hash that the gate stops needing fails the check', () => {
+		const found = problems((workflow) => {
+			const gate = workflow.jobs.test!;
+			gate.needs = gate.needs!.filter((name) => name !== 'package-manager-matrix');
+		});
+		expect(found).toContain('Job `test` does not need lane `package-manager-matrix`');
+	});
+
 	test('any other event condition on a lane fails the check', () => {
 		const found = problems((workflow) => {
 			workflow.jobs['build-warnings']!.if = "github.event_name == 'merge_group'";
@@ -91,5 +99,37 @@ describe('merge-queue-only lanes', () => {
 			workflow.jobs.test!.env!.RUN_RECEIPTS = '${{ needs.lanes.outputs.run_receipts }}';
 		});
 		expect(found).toContain('has to set `RUN_RECEIPTS` false on them');
+	});
+});
+
+describe('self-hosted routing', () => {
+	test('a step that needs root in a job a self-hosted runner can take fails the check', () => {
+		const found = problems((workflow) => {
+			const step = workflow.jobs.browser!.steps!.find(
+				(each) => each.name === 'Install Playwright system dependencies',
+			)!;
+			step.if = "steps.lane.outputs.run == 'true'";
+		});
+		expect(found).toContain('Step `Install Playwright system dependencies` in `browser` needs root');
+	});
+
+	test('a job reading the runner image from lanes that runs elsewhere fails the check', () => {
+		const found = problems((workflow) => {
+			workflow.jobs['prepare-playwright']!['runs-on'] =
+				"${{ github.event_name == 'merge_group' && vars.MERGE_QUEUE_LINUX_RUNNER || 'ubuntu-26.04' }}";
+		});
+		expect(found).toContain("Job `prepare-playwright` keys a cache on `lanes`'s runner image");
+	});
+
+	test('a job the PC can take that keys its browser cache on lanes\' image fails the check', () => {
+		const found = problems((workflow) => {
+			const step = workflow.jobs.browser!.steps!.find((each) => each.id === 'playwright-cache')!;
+			step.with!.key = step.with!.key!.replace('steps.lane.outputs.image_os', 'needs.lanes.outputs.image_os');
+		});
+		expect(found).toContain("Job `browser` keys a cache on `lanes`'s runner image");
+	});
+
+	test('a job the PC can take that keys its browser cache on its own image probe passes', () => {
+		expect(problems(() => {})).not.toContain("Job `browser` keys a cache on `lanes`'s runner image");
 	});
 });

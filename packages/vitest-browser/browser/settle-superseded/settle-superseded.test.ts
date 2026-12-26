@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import { Page } from './page.tsrx';
+import { Page } from './page.tsui';
 
 // A keystroke that starts a newer search while the previous answer is still being drawn keeps the list, marked busy.
 afterEach(() => cleanup());

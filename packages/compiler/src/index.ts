@@ -3,11 +3,12 @@ export type * from './diagnostics.ts';
 export type * from './type-service.ts';
 
 export { collectTsrxModuleDiagnostics } from './collect-diagnostics.ts';
-export { propsDeciding, rowsDecidedBy } from './artifact-helpers/prop-deciders.ts';
+export { derivesFromPageQuery, propsDeciding, rowsDecidedBy } from './artifact-helpers/prop-deciders.ts';
 export { propDecidedArm, type KnownPropValue } from './artifact-helpers/prop-test.ts';
 export { DEBUGGING_PLAYBOOK_HINT } from './debugging-playbook.ts';
 export { compileTsrxModule } from './compile-module.ts';
 export { ELEMENT_ONLY_ATTRIBUTE_MISPLACED_CODE } from './passes/semantic-graph/element-only-attributes.ts';
+export { forgetSource } from './forget-source.ts';
 export {
 	clearCompileCache,
 	setCompileCacheLimit,
@@ -17,7 +18,13 @@ export {
 	type PersistentCompileStore,
 } from './compile-cache.ts';
 export { compileTsrxForTypeService, compile_to_volar_mappings } from './type-service.ts';
-export { parseJavaScriptModule, resetParseCache, type JavaScriptAstNode } from './js-ast.ts';
+export {
+	isReExportOnlyModule,
+	parseJavaScriptModule,
+	resetParseCache,
+	testProvesGlobalPresent,
+	type JavaScriptAstNode,
+} from './js-ast.ts';
 export {
 	globalEventAttribute,
 	isEventAttribute,
@@ -115,14 +122,30 @@ export {
 } from './passes/render-data/manifest.ts';
 export {
 	createRuntimeDemandMap,
+	REFRESH_MARKS,
 	RUNTIME_CAPABILITY_MODULE_IDS,
 } from './passes/runtime-demand-map.ts';
 export { createTriggerGroups } from './passes/trigger-groups.ts';
 export { buildSemanticGraph } from './passes/semantic-graph/index.ts';
-export { evaluateModuleConstants } from './passes/semantic-graph/constant-values.ts';
+export {
+	evaluateModuleConstants,
+	evaluateModuleLocalConstants,
+} from './passes/semantic-graph/constant-values.ts';
 export { analyzeModuleFunctionWrites } from './passes/semantic-graph/parameter-writes.ts';
+export { analyzeModuleCallReach } from './passes/semantic-graph/call-reach-module.ts';
+export { analyzeModule, findAll, type AnalyzedModule } from './js-ast.ts';
+export { clientDeadBranches } from './passes/semantic-graph/client-env.ts';
+export { evaluateConstantExpression } from './passes/semantic-graph/constant-values.ts';
+export { linkCallReach } from './passes/semantic-graph/call-reach-link.ts';
+export type {
+	CallReachGraph,
+	CallReachHostRead,
+	CallReachResult,
+	HostReadKind,
+	ModuleCallReach,
+} from './passes/semantic-graph/call-reach-types.ts';
 export { lowerStateAccess } from './passes/state-lowering.ts';
-export { emitSymbolModules } from './passes/symbol-modules.ts';
+export { emitPageReloadRunnerModule, emitSymbolModules } from './passes/symbol-modules.ts';
 export {
 	createSymbolResolverModuleManifest,
 	emitSymbolResolverHelpersModule,
@@ -133,11 +156,23 @@ export { planSymbolResolver } from './passes/symbol-resolver.ts';
 
 export { componentExportPath, linkedComponentTarget } from './passes/link/component-target.ts';
 export {
+	importedNestedPartRows,
+	importedRowArmMints,
 	importedNestedRepeats,
+	importedNestedRowCollections,
 	importedEmptyArmSlots,
 	importedRowBranchMints,
+	importedRowTextRuns,
 	importedRowComponentMints,
 	importedRowSlotReaders,
 	importedRowTemplateMints,
 	rowSlotReaderComponents,
 } from './passes/link/row-slot-readers.ts';
+export {
+	moduleNameUses,
+	serverKnownValue,
+	type ModuleNameUses,
+	type ServerKnownComputed,
+	type ServerKnownValue,
+	untracedReadIn,
+} from './passes/server-known-values.ts';

@@ -4,12 +4,16 @@ import { readFileSync } from 'node:fs';
 import { builtinModules, createRequire } from 'node:module';
 import { dirname, join, matchesGlob, normalize, posix } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import type { Analyzer, Module } from 'yuku/analyzer';
+import { isDeepStrictEqual } from 'node:util';
+import { parse, Project, walk, type Core, type SourceFile as Module } from '@markless/yuku/yuku';
+import { MARKLESS_SOURCE_ENDINGS } from '../../compiler/src/source-files.ts';
 
 export type WorkspacePackage = {
 	dir: string;
 	name: string;
 	exports?: unknown;
+	/** Node subpath imports: `#name` specifiers the package's own files may use. */
+	imports?: unknown;
 	main?: string;
 	dependencies?: Record<string, string>;
 };
@@ -50,6 +54,27 @@ export type ProjectGraphInput = {
 
 export type Selection = { tests: string[]; runAll: string | null };
 
+/** Whether two package.json sources, both present, parse to objects that differ only in their top-level `version`. */
+export function isVersionOnlyManifestChange(before: string | null, after: string | null): boolean {
+	if (before === null || after === null) return false;
+	let previous: unknown;
+	let next: unknown;
+	try {
+		previous = JSON.parse(before);
+		next = JSON.parse(after);
+	} catch {
+		return false;
+	}
+	const isObject = (value: unknown): value is Record<string, unknown> =>
+		typeof value === 'object' && value !== null && !Array.isArray(value);
+	if (!isObject(previous) || !isObject(next)) return false;
+	if (typeof previous.version !== 'string' || typeof next.version !== 'string') return false;
+	if (previous.version === next.version) return false;
+	const withoutVersion = (manifest: Record<string, unknown>) =>
+		Object.fromEntries(Object.entries(manifest).filter(([key]) => key !== 'version'));
+	return isDeepStrictEqual(withoutVersion(previous), withoutVersion(next));
+}
+
 type PathRule = { glob: string; reason: string };
 
 export const CODE_EXTENSIONS = [
@@ -57,7 +82,7 @@ export const CODE_EXTENSIONS = [
 	'.tsx',
 	'.mts',
 	'.cts',
-	'.tsrx',
+	...MARKLESS_SOURCE_ENDINGS,
 	'.js',
 	'.jsx',
 	'.mjs',
@@ -65,7 +90,7 @@ export const CODE_EXTENSIONS = [
 ] as const;
 
 const TS_FOR_JS: Record<string, readonly string[]> = {
-	'.js': ['.ts', '.tsx', '.tsrx'],
+	'.js': ['.ts', '.tsx', ...MARKLESS_SOURCE_ENDINGS],
 	'.jsx': ['.tsx'],
 	'.mjs': ['.mts'],
 	'.cjs': ['.cts'],
@@ -86,7 +111,6 @@ export const RUN_ALL_PATHS: readonly PathRule[] = [
 	{ glob: '.github/**', reason: 'a CI workflow changed' },
 	{ glob: 'scripts/ci/**', reason: 'a CI script changed' },
 	{ glob: 'scripts/test-utils/**', reason: 'a shared test helper changed' },
-	{ glob: 'packages/typescript-plugin/**', reason: 'the TypeScript plugin changed' },
 	{
 		glob: 'packages/analyzer/test-support/project-graph.ts',
 		reason: 'the test selector changed',
@@ -100,14 +124,11 @@ export const NO_UNIT_TEST_PATHS: readonly string[] = [
 	'CLAUDE.md',
 	'.claude/skills/**',
 	'.codex/skills/**',
-	'.codex/config.toml',
-	'.mcp.json',
 ];
 
 /** Prose and editor settings: they select no test unless a graph edge or a disk reader below names them. */
 export const PROSE_PATHS: readonly string[] = [
 	'docs/**',
-	'specs/**',
 	'**/*.md',
 	'.agents/**',
 	'.vscode/**',
@@ -120,7 +141,10 @@ export const DISK_INPUT_READERS: readonly { glob: string; tests: readonly string
 	{ glob: 'packages/cli/README.md', tests: ['packages/cli/'] },
 	{
 		glob: 'packages/core/agent/**',
-		tests: ['packages/core/test/storage-types.test.ts', 'packages/compiler/test/agent-async-doc.test.ts'],
+		tests: [
+			'packages/core/test/storage-types.test.ts',
+			'packages/compiler/test/agent-async-doc.test.ts',
+		],
 	},
 	{
 		glob: 'packages/bundler/README.md',
@@ -134,7 +158,10 @@ export const DISK_INPUT_READERS: readonly { glob: string; tests: readonly string
 		glob: 'scripts/benchmarks/anchor-changes/**',
 		tests: ['packages/bundler/test/fixture-builds.test.ts'],
 	},
-	{ glob: '**/*.tsrx', tests: ['packages/compiler/test/sync-policy/key-cancel-guard.test.ts'] },
+	...MARKLESS_SOURCE_ENDINGS.map((ending) => ({
+		glob: `**/*${ending}`,
+		tests: ['packages/compiler/test/sync-policy/key-cancel-guard.test.ts'],
+	})),
 	// No node-project test reads the website from disk; its modules still reach tests through imports.
 	{ glob: 'website/**', tests: [] },
 ];
@@ -199,19 +226,29 @@ export const DYNAMIC_IMPORT_DECLARATIONS: readonly DynamicImportDeclaration[] = 
 		"publish() wakes a dormant container by importing its script's data-markless-resume-module URL: the page's resume module.",
 	),
 	appBuildOutput(
+		'packages/web/src/fns/outliving-handles.ts',
+		1,
+		"A handler whose navigate() retired its page wakes the page shown by importing its data-markless-resume-module URL: the page's resume module.",
+	),
+	appBuildOutput(
 		'packages/web/src/shared-swap.ts',
 		1,
 		"A swap imports the incoming page's resume-module attribute URL: the page's resume module.",
 	),
 	appBuildOutput(
 		'packages/web/src/kept-swap.ts',
-		1,
+		2,
 		"A kept swap imports the incoming page's resume-module attribute URL: the page's resume module.",
 	),
 	appBuildOutput(
 		'packages/router/src/vite/entries/resume-entry.ts',
-		1,
-		"loadRouteResumeModule() imports the route script's built chunk URL, or the dev loader's URL for the route file: the route's resume module from the app build.",
+		2,
+		"loadRouteResumeModule() imports the route script's built chunk URL, and in dev the route file's resume-module URL again under a fresh query after a failed load: the route's resume module from the app build.",
+	),
+	appBuildOutput(
+		'packages/router/src/vite/entries/fragment-entry.ts',
+		2,
+		"fillScripts() imports the data-markless-held URL of a page swapped in: the page-scripts file the client build of its app wrote. reread() imports a container's resume-module attribute URL: the page's resume module.",
 	),
 	appBuildOutput(
 		'packages/bundler/src/build/delegate-loader.ts',
@@ -372,25 +409,35 @@ const leaves = (value: unknown): string[] => {
 	return [];
 };
 
+/** The targets a subpath map gives a key: an exact entry, or the first `*` pattern it matches. */
+const subpathTargets = (map: Record<string, unknown>, key: string): string[] => {
+	if (key in map) return leaves(map[key]);
+	for (const [pattern, value] of Object.entries(map)) {
+		const star = pattern.indexOf('*');
+		if (star === -1) continue;
+		const prefix = pattern.slice(0, star);
+		const suffix = pattern.slice(star + 1);
+		if (!key.startsWith(prefix) || !key.endsWith(suffix)) continue;
+		const middle = key.slice(prefix.length, key.length - suffix.length);
+		return leaves(value).map((target) => target.replaceAll('*', middle));
+	}
+	return [];
+};
+
 const exportTargets = (exports: unknown, subpath: string): string[] => {
 	if (exports === undefined || exports === null) return [];
 	const isSubpathMap =
 		typeof exports === 'object' &&
 		!Array.isArray(exports) &&
 		Object.keys(exports).some((key) => key.startsWith('.'));
-	const map = isSubpathMap ? (exports as Record<string, unknown>) : { '.': exports };
-	if (subpath in map) return leaves(map[subpath]);
-	for (const [key, value] of Object.entries(map)) {
-		const star = key.indexOf('*');
-		if (star === -1) continue;
-		const prefix = key.slice(0, star);
-		const suffix = key.slice(star + 1);
-		if (!subpath.startsWith(prefix) || !subpath.endsWith(suffix)) continue;
-		const middle = subpath.slice(prefix.length, subpath.length - suffix.length);
-		return leaves(value).map((target) => target.replaceAll('*', middle));
-	}
-	return [];
+	return subpathTargets(
+		isSubpathMap ? (exports as Record<string, unknown>) : { '.': exports },
+		subpath,
+	);
 };
+
+// npm's rule for new package names: a specifier whose first segment breaks it can only be an alias.
+const NPM_NAME = /^(?:@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9._-]*$/;
 
 type AstNode = { type: string; [key: string]: any };
 
@@ -430,15 +477,15 @@ const isImportMeta = (node: AstNode | undefined) =>
 const isImportMetaMember = (node: AstNode | undefined, name: string) =>
 	node?.type === 'MemberExpression' && isImportMeta(node.object) && node.property?.name === name;
 
-const loadTsrxAnalyzer = async (): Promise<typeof Analyzer> => {
-	// @tsrx/yuku, the yuku build with the TSRX dialect, is the compiler's dependency.
+const loadTsrxCore = async (): Promise<Core> => {
+	// @markless/yuku, the yuku core with the TSUI dialect, is the compiler's dependency.
 	const compilerManifest = fileURLToPath(new URL('../../compiler/package.json', import.meta.url));
-	const entry = createRequire(compilerManifest).resolve('@tsrx/yuku');
-	return ((await import(pathToFileURL(entry).href)) as { Analyzer: typeof Analyzer }).Analyzer;
+	const entry = createRequire(compilerManifest).resolve('@markless/yuku');
+	return ((await import(pathToFileURL(entry).href)) as { core: Core }).core;
 };
 
 export class ProjectGraph {
-	readonly analyzer: Analyzer;
+	readonly analyzer: Project;
 	/** Local specifiers the resolver could not map to a tracked file, per importer. */
 	readonly unresolved = new Map<string, string[]>();
 	/** Imports whose target the analyzer cannot know: a computed `import()`/`require()` or `import.meta.glob`. */
@@ -451,7 +498,7 @@ export class ProjectGraph {
 	readonly extraDependents = new Map<string, Set<string>>();
 	private readonly tracked: ReadonlySet<string>;
 
-	constructor(analyzer: Analyzer, tracked: ReadonlySet<string>) {
+	constructor(analyzer: Project, tracked: ReadonlySet<string>) {
 		this.analyzer = analyzer;
 		this.tracked = tracked;
 	}
@@ -468,14 +515,16 @@ export class ProjectGraph {
 	}
 
 	dependenciesOf(path: string): string[] {
-		const module = this.analyzer.module(path);
-		const dependencies = module ? module.dependencies.map((dependency) => dependency.path) : [];
+		const module = this.analyzer.files.get(path);
+		const dependencies = module
+			? module.dependencies.map((dependency) => dependency.path!)
+			: [];
 		return [...dependencies, ...(this.extraDependencies.get(path) ?? [])];
 	}
 
 	dependentsOf(path: string): string[] {
-		const module = this.analyzer.module(path);
-		const dependents = module ? module.dependents.map((dependent) => dependent.path) : [];
+		const module = this.analyzer.files.get(path);
+		const dependents = module ? module.dependents.map((dependent) => dependent.path!) : [];
 		return [...dependents, ...(this.extraDependents.get(path) ?? [])];
 	}
 
@@ -483,7 +532,11 @@ export class ProjectGraph {
 	affectedTests(
 		changedPaths: readonly string[],
 		testFiles: readonly string[],
-		options: { ignoreUndeclaredImports?: boolean } = {},
+		options: {
+			ignoreUndeclaredImports?: boolean;
+			/** Manifests whose change `isVersionOnlyManifestChange` proved: a release bump selects no test. */
+			versionOnlyManifests?: ReadonlySet<string>;
+		} = {},
 	): Selection {
 		const tests = new Set(testFiles);
 		const selected = new Set<string>();
@@ -498,6 +551,8 @@ export class ProjectGraph {
 		});
 
 		for (const path of changedPaths) {
+			if (options.versionOnlyManifests?.has(path) && matchesGlob(path, '**/package.json'))
+				continue;
 			const ruled = RUN_ALL_PATHS.find((rule) => matchesGlob(path, rule.glob));
 			if (ruled) return runAll(`${ruled.reason}: ${path}`);
 			if (matchesAny(path, NO_UNIT_TEST_PATHS)) continue;
@@ -513,7 +568,7 @@ export class ProjectGraph {
 			}
 
 			let classified = matchesAny(path, PROSE_PATHS);
-			if (this.analyzer.module(path)) {
+			if (this.analyzer.files.has(path)) {
 				seeds.push(path);
 				classified = true;
 			} else if (this.extraDependents.has(path)) {
@@ -532,7 +587,7 @@ export class ProjectGraph {
 			}
 
 			const area = testAreaOf(path);
-			if (area && !(isTestPath(path) && this.analyzer.module(path))) {
+			if (area && !(isTestPath(path) && this.analyzer.files.has(path))) {
 				selectFolder(area);
 				classified = true;
 			}
@@ -627,7 +682,7 @@ const probeCandidates = (base: string): string[] => {
 
 /** Builds the graph from in-memory files: the hook, the dry run and the tests all come through here. */
 export async function createProjectGraph(input: ProjectGraphInput): Promise<ProjectGraph> {
-	const TsrxAnalyzer = await loadTsrxAnalyzer();
+	const core = await loadTsrxCore();
 	const packagesByName = new Map(input.packages.map((pkg) => [pkg.name, pkg]));
 	let graph: ProjectGraph;
 
@@ -648,13 +703,38 @@ export async function createProjectGraph(input: ProjectGraphInput): Promise<Proj
 		return null;
 	};
 
+	const packagesByDepth = [...input.packages].sort((a, b) => b.dir.length - a.dir.length);
+	const resolveSubpathImport = (specifier: string, importer: string): string | false | null => {
+		const owner = packagesByDepth.find(
+			(pkg) => pkg.dir === '.' || importer.startsWith(`${pkg.dir}/`),
+		);
+		const imports = owner?.imports;
+		const key = `#${specifier.slice(1).replace(/[?#].*$/, '')}`;
+		const [target] =
+			imports && typeof imports === 'object' && !Array.isArray(imports)
+				? subpathTargets(imports as Record<string, unknown>, key)
+				: [];
+		if (!owner || target === undefined) {
+			recordUnresolved(importer, specifier);
+			return null;
+		}
+		return target.startsWith('./')
+			? probe(importer, normalize(posix.join(owner.dir, target)), specifier)
+			: resolve(target, importer);
+	};
+
 	const resolve = (specifier: string, importer: string): string | false | null => {
 		if (isExternalScheme(specifier)) return false;
 		const base = localBase(importer, specifier);
 		if (base !== null && isInstalledPackagePath(base)) return false;
 		if (base !== null) return probe(importer, base, specifier);
+		if (specifier.startsWith('#')) return resolveSubpathImport(specifier, importer);
 		const name = packageNameOf(specifier);
 		const pkg = packagesByName.get(name);
+		if (!pkg && !NPM_NAME.test(name)) {
+			recordUnresolved(importer, specifier);
+			return null;
+		}
 		if (!pkg) return false;
 		const subpath = `.${specifier.slice(name.length).replace(/[?#].*$/, '')}`;
 		if (pkg.exports === undefined) {
@@ -816,11 +896,12 @@ export async function createProjectGraph(input: ProjectGraphInput): Promise<Proj
 		graph.declared.add(declaration.module);
 	};
 
-	const analyzer = new TsrxAnalyzer({ resolve });
+	const analyzer = new Project({ core, resolve });
 	graph = new ProjectGraph(analyzer, input.tracked);
 	for (const [path, source] of input.files) {
-		const module = analyzer.setFile(path, source);
-		scanImportSites(graph, module, {
+		analyzer.set(path, source);
+		// A parse of its own: the project would keep every tree this walk builds, over 1 GB for the repo.
+		scanImportSites(graph, parse(source, { core, path, analyze: true }), {
 			resolve,
 			templateTargets,
 			globTargets,
@@ -829,18 +910,19 @@ export async function createProjectGraph(input: ProjectGraphInput): Promise<Proj
 	}
 	for (const declaration of input.declarations ?? DYNAMIC_IMPORT_DECLARATIONS)
 		declare(declaration);
-	for (const [path, module] of analyzer.modules)
+	for (const [path, module] of analyzer.files)
 		if (hostsApp(module)) {
 			linkBuild(path, [], APP_BUILD_PACKAGES);
 			graph.appBuilds.add(path);
 		}
 	for (const build of input.spawnedAppBuilds ?? SPAWNED_APP_BUILDS) {
-		const module = analyzer.module(build.test);
+		const module = analyzer.files.get(build.test);
 		if (!module || !startsChildProcess(module)) continue;
 		linkBuild(build.test, build.buildRoots, APP_BUILD_PACKAGES);
 		graph.appBuilds.add(build.test);
 	}
-	analyzer.link();
+	// Linking resolves every import now, so the resolver's unresolved and extra edges are complete before any query.
+	void analyzer.diagnostics;
 	return graph;
 }
 
@@ -884,30 +966,37 @@ const spawnedScriptTarget = (
 	if (!isImportMetaMember(first, 'dirname') || first.computed || rest.length === 0) return null;
 	const parts = rest.map((part) => (isPlainLiteral(part) ? specifierParts(part)![0] : null));
 	if (parts.some((part) => part === null)) return null;
-	const target = posix.normalize(posix.join(posix.dirname(module.path), ...(parts as string[])));
+	const target = posix.normalize(posix.join(posix.dirname(module.path!), ...(parts as string[])));
 	return isCodePath(target) && tracked.has(target) ? target : null;
 };
 
 // Reads AST facts the import records lack: computed import targets, globs, `new URL(..., import.meta.url)` files and scripts run by path.
 const scanImportSites = (graph: ProjectGraph, module: Module, sites: ImportSites) => {
+	const path = module.path!;
 	const opaque: string[] = [];
 	const link = (targets: string[] | null, label: string) => {
 		if (targets === null) opaque.push(label);
-		else
-			for (const target of targets)
-				if (target !== module.path) graph.addExtraEdge(module.path, target);
+		else for (const target of targets) if (target !== path) graph.addExtraEdge(path, target);
 	};
 	const computedTargets = (node: AstNode, bareIsRelative = false) => {
 		const parts = specifierParts(node);
-		return parts && sites.templateTargets(module.path, parts, bareIsRelative);
+		return parts && sites.templateTargets(path, parts, bareIsRelative);
 	};
-	for (const node of module.findAll('ImportExpression') as AstNode[])
+	const importExpressions: AstNode[] = [];
+	const calls: AstNode[] = [];
+	const constructions: AstNode[] = [];
+	walk(module.program, {
+		ImportExpression: (node) => void importExpressions.push(node as unknown as AstNode),
+		CallExpression: (node) => void calls.push(node as unknown as AstNode),
+		NewExpression: (node) => void constructions.push(node as unknown as AstNode),
+	});
+	for (const node of importExpressions)
 		if (!isPlainLiteral(node.source)) link(computedTargets(node.source), 'a computed import()');
-	for (const node of module.findAll('CallExpression') as AstNode[]) {
+	for (const node of calls) {
 		const callee = node.callee as AstNode;
 		const [first] = node.arguments as AstNode[];
 		const script = spawnedScriptTarget(module, node, sites.tracked);
-		if (script && script !== module.path) graph.addExtraEdge(module.path, script);
+		if (script && script !== path) graph.addExtraEdge(path, script);
 		if (isImportMetaMember(callee, 'glob')) {
 			const patterns = (first?.type === 'ArrayExpression' ? first.elements : [first]).map(
 				(element: AstNode | undefined) => specifierParts(element),
@@ -915,7 +1004,7 @@ const scanImportSites = (graph: ProjectGraph, module: Module, sites: ImportSites
 			link(
 				patterns.every((parts: string[] | null) => parts?.length === 1)
 					? sites.globTargets(
-							module.path,
+							path,
 							patterns.map((parts: string[]) => parts[0]),
 						)
 					: null,
@@ -931,11 +1020,11 @@ const scanImportSites = (graph: ProjectGraph, module: Module, sites: ImportSites
 			link(computedTargets(first), 'a computed require()');
 		else if (isImportMetaMember(callee, 'resolve') && first) {
 			const parts = specifierParts(first);
-			if (parts?.length === 1) addReference(graph, module.path, parts[0], sites.resolve);
+			if (parts?.length === 1) addReference(graph, path, parts[0], sites.resolve);
 			else if (parts) link(computedTargets(first) ?? [], 'import.meta.resolve()');
 		}
 	}
-	for (const node of module.findAll('NewExpression') as AstNode[]) {
+	for (const node of constructions) {
 		const [first, second] = node.arguments as AstNode[];
 		if (
 			node.callee.type === 'Identifier' &&
@@ -944,11 +1033,11 @@ const scanImportSites = (graph: ProjectGraph, module: Module, sites: ImportSites
 			isImportMetaMember(second, 'url')
 		) {
 			const parts = specifierParts(first);
-			if (parts?.length === 1) addReference(graph, module.path, parts[0], sites.resolve);
+			if (parts?.length === 1) addReference(graph, path, parts[0], sites.resolve);
 			else if (parts) link(computedTargets(first, true) ?? [], 'new URL()');
 		}
 	}
-	if (opaque.length) graph.opaque.set(module.path, opaque);
+	if (opaque.length) graph.opaque.set(path, opaque);
 };
 
 const addReference = (

@@ -53,7 +53,7 @@ false on the evidence - Base UI's `popupConformanceTests` asserts both `aria-exp
 `aria-controls` on a dialog trigger, and asserts them again in its multiple-trigger cases.
 
 One `modal.trigger` per root, per the ruling. Every other opener is the consumer flipping their own
-open state, which `scenarios/controlled.tsrx` is.
+open state, which `scenarios/controlled.tsui` is.
 
 ## Focus
 
@@ -123,7 +123,7 @@ runs after the native dispatch has finished. A `<form>` with a `type="submit"` b
 `modal.content` therefore navigates - measured as the test iframe reloading to `?title=`, which took
 the whole suite down with `Cannot connect to the iframe`.
 
-`scenarios/form.tsrx` keeps the `<form>` element and uses a `type="button"` save control instead, so
+`scenarios/form.tsui` keeps the `<form>` element and uses a `type="button"` save control instead, so
 the row proves the dialog shape rather than the submit. Any family with a form inside an overlay has
 this problem; it belongs to the framework, not to modal.
 
@@ -164,6 +164,6 @@ its own locks and background marks, so there is nothing left to gate.
 4. **`dismiss` has no slot in the intrinsic element types.** `onDismiss` on a `<div>` does not
    type-check, so `modal-types.ts` augments `GlobalEventHandlersEventMap` to add it. The event is
    the framework's, not modal's, so the declaration belongs in
-   `packages/typescript-plugin/src/markless-tsrx.d.ts` beside the `overlay` attribute it pairs with.
+   `packages/compiler/src/markless-tsrx.d.ts` beside the `overlay` attribute it pairs with.
 5. **`alertdialog` has no vocabulary slot.** `Conveys.role` is `keyof Vocabulary`, so the alert
    screen-reader row reads the reader's word out of the raw phrase instead.

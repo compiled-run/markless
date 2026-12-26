@@ -53,15 +53,15 @@ function asValueText(text: string): string {
  */
 export function placedTokens(
 	surface: HTMLElement,
-	tokens: readonly HTMLElement[] | undefined,
+	runs: readonly HTMLElement[] | undefined,
 ): readonly PlacedToken[] {
 	const doc = documentOf(surface);
 	// A plural handle reads back undefined until the repeat has bound one.
-	if (!doc || tokens === undefined) return [];
+	if (!doc || runs === undefined) return [];
 
 	const placed: PlacedToken[] = [];
-	for (const token of tokens) {
-		if (!surface.contains(token)) continue;
+	for (const token of runs) {
+		if (!token.hasAttribute('ui-token') || !surface.contains(token)) continue;
 		const upTo = doc.createRange();
 		upTo.selectNodeContents(surface);
 		upTo.setEndBefore(token);

@@ -248,6 +248,12 @@ export class ModuleMetadataRegistry {
 		ModuleMetadataRegistry.#changed(publication);
 	}
 
+	/** True when the source's latest compile in this environment threw and no compile of it is running now. */
+	compileFailedAndIdle(environment: MarklessEnvironment, source: string): boolean {
+		const publication = this.#sourceClaimPublications.get(publicationKey(environment, source));
+		return !!publication && publication.failed.size > 0 && publication.activeModules.size === 0;
+	}
+
 	/** The error the source's latest compile threw, in any environment, if nothing has published since. */
 	compileFailure(source: string): unknown {
 		for (const [key, publication] of this.#sourceClaimPublications) {

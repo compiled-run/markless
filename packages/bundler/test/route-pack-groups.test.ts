@@ -442,6 +442,120 @@ test('an entry-rooted startup pack stays whole over the size cap', () => {
 	for (const [id, name] of whole) if (isStartupPack(name)) expect(capped.get(id)).toBe(name);
 });
 
+function revealInput(size: number) {
+	const input = tierInput();
+	const modules = new Map(input.modules);
+	modules.set('a', { ...modules.get('a')!, dynamicDependencies: ['a-open', 'a-draw', 'a-arm'] });
+	modules.set('a-arm', { dependencies: ['chrome'], source: 'a-arm', size });
+	const [a, b] = input.closures;
+	const closures = [
+		{
+			...a!,
+			consumers: [
+				...a!.consumers.map((consumer) =>
+					consumer.kind === 'render'
+						? { ...consumer, modules: [...consumer.modules, 'a-arm'] }
+						: consumer,
+				),
+				{ key: 'reveal:open', kind: 'reveal' as const, modules: ['a-arm'] },
+			],
+		},
+		b!,
+	];
+	return { ...input, modules, closures };
+}
+
+test("a closed arm's templates get a navigation pack of their own, apart from render data", () => {
+	const groups = planRoutePackGroups(revealInput(20_000));
+	const arm = groups.get('a-arm');
+	expect(isMarklessNavigationPack(arm)).toBe(true);
+	expect(arm).not.toBe(groups.get('a-draw'));
+	expect(isStartupPack(groups.get('a-open')!)).toBe(true);
+});
+
+test("a closed arm's templates too small for a file of their own stay in the landing pack", () => {
+	const groups = planRoutePackGroups(revealInput(200));
+	expect(isStartupPack(groups.get('a-arm')!)).toBe(true);
+});
+
+// Gzip stand-in: the arm alone is 4000 B and adds `saving` bytes to the landing code it sits beside; `chrome`,
+// render code the landing does not hold and the arm imports, is `imports` bytes.
+const compressedBytes =
+	(saving: number, imports = 0) =>
+	(ids: readonly string[]) =>
+		ids.includes('a-arm')
+			? ids.length === 1
+				? 4000
+				: 50_000 + saving
+			: ids.length === 1 && ids[0] === 'chrome'
+				? imports
+				: 50_000;
+
+test('a closed arm moves only when the bytes it takes off the landing outweigh what its file adds', () => {
+	const moving = planRoutePackGroups({ ...revealInput(20_000), compressedBytes: compressedBytes(3000) });
+	expect(isMarklessNavigationPack(moving.get('a-arm'))).toBe(true);
+	const staying = planRoutePackGroups({ ...revealInput(20_000), compressedBytes: compressedBytes(1000) });
+	expect(isStartupPack(staying.get('a-arm')!)).toBe(true);
+	// Its file brings the render code it imports, which the page then downloads too.
+	const importing = planRoutePackGroups({
+		...revealInput(20_000),
+		compressedBytes: compressedBytes(3000, 2000),
+	});
+	expect(isStartupPack(importing.get('a-arm')!)).toBe(true);
+});
+
+test('weighing a closed arm compresses the end of a large landing, not all of it', () => {
+	const input = revealInput(20_000);
+	const modules = new Map(input.modules);
+	const large = Array.from({ length: 20 }, (_, index) => `large-${index}`);
+	for (const id of large) modules.set(id, { dependencies: [], source: id, size: 20_000 });
+	modules.set('a', { ...modules.get('a')!, dependencies: large });
+	const [a, ...others] = input.closures;
+	const closures = [
+		{ ...a!, consumers: [...a!.consumers, { key: 'boot', kind: 'boot' as const, modules: large }] },
+		...others,
+	];
+	const weighed: string[][] = [];
+	planRoutePackGroups({
+		...input,
+		modules,
+		closures,
+		compressedBytes: (ids) => {
+			weighed.push([...ids]);
+			return 0;
+		},
+	});
+	const beside = weighed.filter((ids) => ids.length > 1 && ids.includes('a-arm'));
+	// Two modules of 20,000 bytes fill gzip's window of 32 kB.
+	expect(beside.map((ids) => ids.length)).toEqual([3]);
+});
+
+test("a closed arm's code another route's first use needs lands on both routes, as when arms rode their actions", () => {
+	const input = revealInput(20_000);
+	const modules = new Map(input.modules);
+	modules.set('b', { ...modules.get('b')!, dynamicDependencies: ['b-open', 'b-draw', 'a-arm'] });
+	const [a, b] = input.closures;
+	const closures = [
+		a!,
+		{
+			...b!,
+			consumers: b!.consumers.map((consumer) =>
+				consumer.kind === 'action' ? { ...consumer, modules: [...consumer.modules, 'a-arm'] } : consumer,
+			),
+		},
+	];
+	const groups = planRoutePackGroups({ ...input, modules, closures });
+	expect(groups.get('a-arm')).toMatch(/^shared/);
+});
+
+test("a closed arm's templates that code outside the routes reaches stay in the landing pack", () => {
+	const input = revealInput(20_000);
+	const modules = new Map(input.modules);
+	modules.set('frame', { dependencies: ['chrome'], dynamicDependencies: ['a-arm'], size: 100 });
+	const groups = planRoutePackGroups({ ...input, modules });
+	expect(isStartupPack(groups.get('a-arm')!)).toBe(true);
+});
+
 test('code no boot, first use or render needs is deferred', () => {
 	const groups = planRoutePackGroups(tierInput());
 	expect(groups.get('a-idle')).toBe(MARKLESS_DEFERRED_PACK);
@@ -969,6 +1083,32 @@ test('code only some routes reach stays in the shared pack when a file of its ow
 	expect(groups.get('helper')).toBe('shared');
 });
 
+test("a page's own runtime never joins a pack the other pages load, however little it weighs", () => {
+	const plan = (last: readonly string[], pageOwn = true) => {
+		const routeSets = new Map<string, ReadonlyArray<string>>();
+		const groups = planRoutePackGroups({
+			routeSets,
+			pagesLoadOneRoute: true,
+			modules: new Map([
+				['/one', { dependencies: ['runtime', 'field', 'helper'] }],
+				['/two', { dependencies: ['runtime', 'field', 'helper'] }],
+				['/three', { dependencies: ['runtime', 'field', 'helper'] }],
+				['/four', { dependencies: ['runtime', ...last] }],
+				['runtime', { dependencies: [] }],
+				['helper', { dependencies: [], size: 200 }],
+				['field', { dependencies: ['runtime'], size: 200, pageOwn }],
+			]),
+			routes: new Map(['/one', '/two', '/three', '/four'].map((route) => [route, [route]])),
+		});
+		return { groups, routes: routeSets.get(groups.get('field')!) };
+	};
+	expect(plan([], false).groups.get('field')).toBe('shared');
+	const { groups, routes } = plan([]);
+	expect([...routes!].sort()).toEqual(['/one', '/three', '/two']);
+	expect(groups.get('helper')).toBe('shared');
+	expect(plan(['field']).groups.get('field')).toBe('shared');
+});
+
 // Code outside the routes runs on navigation, so what it imports is preloaded only where a landing needs it.
 test('a module code outside the routes imports rides only the landings that need it', () => {
 	const routeSets = new Map<string, ReadonlyArray<string>>();
@@ -1390,7 +1530,7 @@ test('keeps a pack whole when every page loading it has a first event that needs
 				...input,
 				closures: [...input.routes.keys()].map((route) => ({
 					route,
-					fallback: 'missing-demand-map:x.tsrx',
+					fallback: 'missing-demand-map:x.tsui',
 					consumers: [],
 				})),
 			}),
@@ -1525,16 +1665,44 @@ test('an app module importing several deferred targets gets one deferred pack pe
 	expect(groups.get('one-part')).toBe(one);
 	expect(isMarklessDeferredPack(groups.get('two'))).toBe(true);
 	expect(groups.get('two')).not.toBe(one);
-	// Code both targets share, and framework code, stay in the deferred pack every target shares.
-	expect(groups.get('common')).toBe(MARKLESS_DEFERRED_PACK);
+	// App code both targets share gets a pack of its own; framework code keeps the shared deferred pack.
+	const common = groups.get('common');
+	expect(isMarklessDeferredPack(common)).toBe(true);
+	expect([MARKLESS_DEFERRED_PACK, one, groups.get('two')]).not.toContain(common);
 	expect(groups.get('runtime-a')).toBe(MARKLESS_DEFERRED_PACK);
 	expect(groups.get('runtime-b')).toBe(MARKLESS_DEFERRED_PACK);
 });
 
+test("an app module's one deferred import keeps its app code out of the framework's deferred pack", () => {
+	const groups = planRoutePackGroups({
+		modules: new Map([
+			['page', { dependencies: ['start'], source: 'page', app: true }],
+			[
+				'start',
+				{ dependencies: [], dynamicDependencies: ['engine'], source: 'start', app: true },
+			],
+			['engine', { dependencies: ['helper'], source: 'engine', app: true }],
+			['helper', { dependencies: [], source: 'helper', app: true }],
+			[
+				'runtime',
+				{ dependencies: [], dynamicDependencies: ['capability'], source: 'runtime' },
+			],
+			['capability', { dependencies: [], source: 'capability' }],
+		]),
+		routes: new Map([['/page', ['page', 'runtime']]]),
+		undemandedDynamicTargets: new Set(['engine', 'capability']),
+	});
+	expect(groups.get('capability')).toBe(MARKLESS_DEFERRED_PACK);
+	const engine = groups.get('engine');
+	expect(isMarklessDeferredPack(engine)).toBe(true);
+	expect(engine).not.toBe(MARKLESS_DEFERRED_PACK);
+	expect(groups.get('helper')).toBe(engine);
+});
+
 // Art only a client render or a lazily loaded symbol draws must stay out of the packs a landing preloads.
 test('code a landing reaches only lazily stays out of every startup pack when one landing symbol carries no module', () => {
-	const page = '/app/pages/home.tsrx';
-	const figure = '/app/figures/printout.tsrx';
+	const page = '/app/pages/home.tsui';
+	const figure = '/app/figures/printout.tsui';
 	const art = '/app/figures/printout.art.ts';
 	const symbol = (file: string, id: string) => `\0${symbolVirtualModuleId(file, id)}`;
 	const modules = new Map([
@@ -1572,7 +1740,7 @@ test('code a landing reaches only lazily stays out of every startup pack when on
 		[art, { dependencies: [], source: art, size: 300_000 }],
 	]);
 	const routes = new Map([
-		['pages/home.tsrx', [`${page}?markless-resume`, `${page}?markless-route`]],
+		['pages/home.tsui', [`${page}?markless-resume`, `${page}?markless-route`]],
 	]);
 	const demandMap = (resume: string[]) => ({
 		version: 1 as const,
@@ -1602,4 +1770,80 @@ test('code a landing reaches only lazily stays out of every startup pack when on
 		for (const id of [art, symbol(figure, 'symbol:0')])
 			expect(isStartupPack(groups.get(id)!), `${id} with resume ${resume}`).toBe(false);
 	}
+});
+
+// A pack's style modules become one stylesheet every route loading the pack links.
+test('style modules share a pack only when every route reaching them imports them back to back', () => {
+	const sheet = { dependencies: [], stylesheet: true, size: 40 };
+	const groups = planRoutePackGroups({
+		modules: new Map([
+			['/app/routes/x', { dependencies: ['/s/head.css', '/s/own-x.css', '/s/tail.css', '/lib/util'], source: '/app/routes/x' }],
+			['/app/routes/y', { dependencies: ['/s/head.css', '/s/tail.css', '/s/pair-1.css', '/s/pair-2.css', '/lib/util'], source: '/app/routes/y' }],
+			['/app/routes/z', { dependencies: ['/lib/util', '/s/pair-1.css', '/s/pair-2.css'], source: '/app/routes/z' }],
+			['/lib/util', { dependencies: [], source: '/lib/util', size: 40 }],
+			['/s/head.css', sheet],
+			['/s/own-x.css', sheet],
+			['/s/tail.css', sheet],
+			['/s/pair-1.css', sheet],
+			['/s/pair-2.css', sheet],
+		]),
+		routes: new Map([
+			['x', ['/app/routes/x']],
+			['y', ['/app/routes/y']],
+			['z', ['/app/routes/z']],
+		]),
+		pagesLoadOneRoute: true,
+	});
+	const pack = (id: string) => groups.get(id)!;
+	// Route x puts its own sheet between head and tail, so the two y also imports stay apart.
+	expect(
+		new Set(['/s/head.css', '/s/own-x.css', '/s/tail.css', '/s/pair-1.css'].map(pack)).size,
+	).toBe(4);
+	expect(pack('/s/pair-1.css')).toBe(pack('/s/pair-2.css'));
+	// The one run only route x reaches rides its route pack instead of a file of its own.
+	expect(pack('/s/own-x.css')).toBe(pack('/app/routes/x'));
+});
+
+test('an entry-rooted build leaves style modules where it packs code, since a page may load all its roots', () => {
+	const modules = (stylesheet: boolean) =>
+		new Map([
+			['/app/one', { dependencies: ['/s/a.css', '/s/b.css'], source: '/app/one' }],
+			['/app/two', { dependencies: ['/s/b.css', '/s/a.css'], source: '/app/two' }],
+			['/s/a.css', { dependencies: [], stylesheet, size: 40 }],
+			['/s/b.css', { dependencies: [], stylesheet, size: 40 }],
+		]);
+	const routes = new Map([
+		['one', ['/app/one']],
+		['two', ['/app/two']],
+	]);
+	expect(planRoutePackGroups({ modules: modules(true), routes })).toEqual(
+		planRoutePackGroups({ modules: modules(false), routes }),
+	);
+});
+
+// A page's symbol table reaches its components in render order; its source imports them in another.
+test('style modules follow the order a source imports them, not the order the graph reaches them', () => {
+	const sheet = { dependencies: [], stylesheet: true, size: 40 };
+	const modules = new Map([
+		['/app/home?symbols', { dependencies: ['/c/one', '/c/two'], source: '/app/home' }],
+		['/app/menu?symbols', { dependencies: ['/c/two', '/c/one'], source: '/app/menu' }],
+		['/c/one', { dependencies: ['/c/one.css'], source: '/c/one' }],
+		['/c/two', { dependencies: ['/c/two.css'], source: '/c/two' }],
+		['/c/one.css', sheet],
+		['/c/two.css', sheet],
+	]);
+	const routes = new Map([
+		['home', ['/app/home?symbols']],
+		['menu', ['/app/menu?symbols']],
+	]);
+	const graphOrder = planRoutePackGroups({ modules, routes, pagesLoadOneRoute: true });
+	expect(graphOrder.get('/c/one.css')).not.toBe(graphOrder.get('/c/two.css'));
+	const sourceOrder = planRoutePackGroups({
+		modules,
+		routes,
+		pagesLoadOneRoute: true,
+		styleOrder: (source) =>
+			source === '/app/home' || source === '/app/menu' ? ['/c/one.css', '/c/two.css'] : undefined,
+	});
+	expect(sourceOrder.get('/c/one.css')).toBe(sourceOrder.get('/c/two.css'));
 });

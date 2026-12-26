@@ -1,4 +1,8 @@
 import { ELEMENT_ONLY_ATTRIBUTE_MISPLACED_CODE } from '@markless/compiler';
+import {
+	MARKLESS_SOURCE_ENDING_PATTERN,
+	MARKLESS_SOURCE_ENDINGS,
+} from '@markless/compiler/source-files';
 import { parseTsrxModule } from './tsrx-ast.ts';
 import type { RouteManifestRoute } from '../route-manifest.ts';
 import { buildRouteManifestFromFileIds } from '../route-manifest.ts';
@@ -16,7 +20,9 @@ import {
 
 const ROUTE_HREF_HELPER_ID = 'virtual:markless-router/route-href';
 const PREFETCH_HELPER = '__marklessPrefetchAttribute';
-const JSX_FILE_FILTER = /\.(?:[jt]sx|tsrx)(?:$|\?)/;
+const JSX_FILE_FILTER = new RegExp(`\\.(?:[jt]sx|${MARKLESS_SOURCE_ENDING_PATTERN})(?:$|\\?)`);
+const isMarklessModule = (id: string) =>
+	MARKLESS_SOURCE_ENDINGS.some((ending) => id.includes(ending));
 const VIRTUAL_MODULE_ID = /^\0/;
 const REWRITE_CACHE_LIMIT = 2048;
 const ROUTER_IMPORT_SOURCES = new Set(['@markless/router', '@markless/core/router']);
@@ -73,14 +79,14 @@ export function anchorTransformPlugin(): Plugin {
 					await refreshRoutes(this.fs);
 				}
 
-				const key = `${id.includes('.tsrx') ? 'tsrx' : id.includes('.jsx') ? 'jsx' : 'tsx'}\0${code}`;
+				const key = `${isMarklessModule(id) ? 'tsrx' : id.includes('.jsx') ? 'jsx' : 'tsx'}\0${code}`;
 				let transformed = rewrites.get(key);
 				if (transformed === undefined) {
 					const ast = parseTransformAst(code, id, (source, options) =>
 						this.parse(source, options),
 					);
 					transformed = transformAnchorSource(code, ast, routePatterns);
-					if (id.includes('.tsrx')) {
+					if (isMarklessModule(id)) {
 						const linkedAst =
 							transformed === code
 								? ast
@@ -104,7 +110,8 @@ export function anchorTransformPlugin(): Plugin {
 			await refreshRoutes(this.fs);
 		},
 		async watchChange() {
-			await refreshRoutes(this.fs);
+			// The route types plugin reports a refused page file; links keep the routes known before it.
+			await refreshRoutes(this.fs).catch(() => {});
 		},
 	};
 }
@@ -198,7 +205,7 @@ function parseTransformAst(
 	id: string,
 	parse: (source: string, options: Record<string, unknown>) => unknown,
 ): Node {
-	if (id.includes('.tsrx')) {
+	if (isMarklessModule(id)) {
 		return parseTsrxModule(code) as unknown as Node;
 	}
 
@@ -243,7 +250,11 @@ export function transformAnchorSource(
 
 		const attributes = nodes(current.attributes);
 		const href = findJsxAttribute(attributes, 'href');
-		const hrefValue = href ? stringLiteralValue(node(href.value)) : undefined;
+		const written = href ? stringLiteralValue(node(href.value)) : undefined;
+		// A query after the pattern is kept as written; only the path names a route.
+		const queryAt = written?.indexOf('?') ?? -1;
+		const hrefValue = queryAt === -1 ? written : written!.slice(0, queryAt);
+		const query = queryAt === -1 ? '' : written!.slice(queryAt);
 		if (!href || !hrefValue || !isRoutePatternHref(hrefValue)) {
 			return;
 		}
@@ -269,7 +280,7 @@ export function transformAnchorSource(
 		if (staticParams) {
 			edits.push({
 				...rangeOf(href),
-				text: `href=${JSON.stringify(__marklessRouteHref(hrefValue, staticParams))}`,
+				text: `href=${JSON.stringify(__marklessRouteHref(hrefValue, staticParams) + query)}`,
 			});
 		} else {
 			needsHrefHelper = true;
@@ -278,7 +289,7 @@ export function transformAnchorSource(
 				text: `href={__marklessRouteHref(${JSON.stringify(hrefValue)}, ${slice(
 					code,
 					paramsExpression,
-				)})}`,
+				)})${query ? ` + ${JSON.stringify(query)}` : ''}}`,
 			});
 		}
 		edits.push({ ...attributeRemovalRange(code, params), text: '' });

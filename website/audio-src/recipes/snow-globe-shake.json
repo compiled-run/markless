@@ -1,0 +1,69 @@
+{
+	"event": "snow-globe-shake",
+	"range": [120, 700],
+	"takes": [
+		{
+			"take": "e",
+			"says": "Glitter: a real bottle of fine beads given one shake, about 550 ms, a bright hiss of tiny grains swirling against glass that dies away as the flakes are thrown up",
+			"vary": { "pitch": 0.6, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/797803.mp3@58190+560", "freesound/797803.mp3@59380+560", "freesound/797803.mp3@60440+560"],
+					"filters": [{ "type": "highpass", "freq": 500 }],
+					"env": { "points": [[0, 1], [300, 0.7], [560, 0]] },
+					"gain": 0
+				}
+			],
+			"bus": { "tail": -40, "fade": 40 }
+		},
+		{
+			"take": "f",
+			"says": "Trinket rattle: real small Christmas ornaments rattled, two or three light glassy clicks in about 400 ms, the little figures knocking inside the globe",
+			"vary": { "pitch": 0.8, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/502525.mp3@1045+420", "freesound/502525.mp3@1805+420", "freesound/502525.mp3@2845+400"],
+					"filters": [{ "type": "highpass", "freq": 900 }, { "type": "lowpass", "freq": 11000 }],
+					"env": { "points": [[0, 1], [280, 0.8], [420, 0]] },
+					"gain": 0
+				}
+			],
+			"bus": { "tail": -40, "fade": 30 }
+		},
+		{
+			"take": "g",
+			"says": "Wintry twinkle: a real chime ball (tiny tuned bells in a ball) given one shake, cut to about 520 ms and thinned below 1 kHz so it stays a delicate shimmer, not a jingle",
+			"vary": { "pitch": 0.5, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/874643.mp3@240+520", "freesound/874643.mp3@4060+520", "freesound/874643.mp3@10880+520"],
+					"filters": [{ "type": "highpass", "freq": 1000 }],
+					"env": { "points": [[0, 1], [260, 0.55], [520, 0]] },
+					"gain": 0
+				}
+			],
+			"bus": { "tail": -40, "fade": 40 }
+		},
+		{
+			"take": "h",
+			"says": "Glitter and twinkle: the bead shake of e with the chime ball of g 16 dB under it and 30 ms behind, a faint bell sparkle riding on the grains",
+			"vary": { "pitch": 0.5, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/797803.mp3@58190+560", "freesound/797803.mp3@59380+560", "freesound/797803.mp3@60440+560"],
+					"filters": [{ "type": "highpass", "freq": 500 }],
+					"env": { "points": [[0, 1], [300, 0.7], [560, 0]] },
+					"gain": 0
+				},
+				{
+					"files": ["freesound/874643.mp3@240+480", "freesound/874643.mp3@4060+480", "freesound/874643.mp3@10880+480"],
+					"at": 30,
+					"filters": [{ "type": "highpass", "freq": 1500 }],
+					"env": { "points": [[0, 1], [240, 0.5], [480, 0]] },
+					"gain": -16
+				}
+			],
+			"bus": { "tail": -40, "fade": 40 }
+		}
+	]
+}

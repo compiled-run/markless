@@ -208,7 +208,18 @@
 						{
 							"text": "Home"
 						}
-					]
+					],
+					"readers": {
+						"cells": {
+							"state:choice": {
+								"nodes": [
+									"component-edge:1",
+									"component-edge:1:text0"
+								]
+							}
+						},
+						"always": {}
+					}
 				}
 			},
 			{

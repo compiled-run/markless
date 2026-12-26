@@ -242,7 +242,9 @@ function materializeArmBranchRecords(
 	return records.map((record) => {
 		if (composed(record)) {
 			const own = (mark: string) =>
-				census.find((comment) => commentText(comment) === `${mark}markless:branch:${record.id}`);
+				census.find(
+					(comment) => commentText(comment) === `${mark}markless:branch:${record.id}`,
+				);
 			const startAnchor = own('');
 			const endAnchor = own('/');
 			if (!startAnchor || !endAnchor) throw missingComposedArmBranchAnchorError(record.id);
@@ -254,7 +256,8 @@ function materializeArmBranchRecords(
 		// A branch nested in another's arm is found by name: planned indexes count siblings only.
 		const named = (index: number, mark: string) =>
 			[census[index], ...census].find(
-				(comment) => comment && commentText(comment) === `${mark}markless:arm-branch:${record.id}`,
+				(comment) =>
+					comment && commentText(comment) === `${mark}markless:arm-branch:${record.id}`,
 			);
 		const startAnchor = named(startIndex, '');
 		const endAnchor = named(endIndex, '/');
@@ -321,7 +324,11 @@ function elementsAndAnchorOffset(
 		for (const child of node.childNodes ?? []) visit(child);
 	})(root);
 	// Missing anchor: past-the-end offset makes locator lookups fail loud.
-	return { elements, offset: offset === -1 ? elements.length : offset };
+	if (offset === -1) return { elements, offset: elements.length };
+	// Indexes count the page as served: a nested boundary streamed in since keeps its served size in the pinned census.
+	const served = root.__marklessCensus;
+	const at = served && offset < elements.length ? served.indexOf(elements[offset]!) : -1;
+	return at === -1 ? { elements, offset } : { elements: served!, offset: at };
 }
 
 /**

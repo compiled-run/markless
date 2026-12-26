@@ -112,14 +112,14 @@ test('sync-version discovers nested packages through pnpm workspace globs', asyn
 		root: '1.2.3',
 		packages: [
 			{
-				name: '@markless/icons',
+				name: '@markless/ui',
 				version: '0.0.1',
-				directory: 'packages/headless/icons',
+				directory: 'packages/headless/components',
 			},
 		],
 	});
 	await runSync(fixture);
-	expect(await versionOf(fixture, 'packages/headless/icons/package.json')).toBe('1.2.3');
+	expect(await versionOf(fixture, 'packages/headless/components/package.json')).toBe('1.2.3');
 });
 
 test('--check reports drift without writing', async () => {

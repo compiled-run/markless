@@ -183,7 +183,19 @@
 						{
 							"text": "Home"
 						}
-					]
+					],
+					"readers": {
+						"cells": {
+							"storage:ladder-kept-back": {
+								"nodes": [
+									"h3:text0",
+									"h4:text0",
+									"branch-site:0"
+								]
+							}
+						},
+						"always": {}
+					}
 				}
 			},
 			{
@@ -310,7 +322,17 @@
 						{
 							"text": "Bump"
 						}
-					]
+					],
+					"readers": {
+						"cells": {
+							"storage:ladder-kept-back": {
+								"nodes": [
+									"h3:text0"
+								]
+							}
+						},
+						"always": {}
+					}
 				}
 			}
 		]

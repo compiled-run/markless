@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test } from 'vitest';
 import { parseAllDocuments } from 'yaml';
+import { readAppConfig } from '../src/harness/rung.ts';
 import {
 	allRungFolders,
 	changeWitness,
@@ -101,6 +102,23 @@ test('the ladder has one proof folder per rung, in rung order', () => {
 		'J51',
 		'J52',
 		'J54',
+		'J55',
+		'J56',
+		'J57',
+		'J58',
+		'J59',
+		'J60',
+		'J61',
+		'J62',
+		'J63',
+		'J64',
+		'J65',
+		'J66',
+		'J67',
+		'J68',
+		'J69',
+		'J70',
+		'J71',
 		'P1',
 		'R101',
 		'R102',
@@ -154,6 +172,7 @@ test('the ladder has one proof folder per rung, in rung order', () => {
 		171,
 		172,
 		173,
+		174,
 		'T1',
 		'T2',
 		101,
@@ -258,9 +277,10 @@ test('the ladder has one proof folder per rung, in rung order', () => {
 		103,
 		104,
 		105,
+		106,
 	]);
 	for (const folder of rungFolders())
-		expect(existsSync(join(proofsDir, folder, 'App.tsrx'))).toBe(true);
+		expect(existsSync(join(proofsDir, folder, 'App.tsui'))).toBe(true);
 });
 
 test.each(allRungFolders())('%s: flow.yaml is the flow its expected.json describes', (folder) => {
@@ -268,7 +288,7 @@ test.each(allRungFolders())('%s: flow.yaml is the flow its expected.json describ
 		parseAllDocuments(source).map((document) => document.toJS());
 	const committed = documents(readFileSync(join(proofsDir, folder, 'flow.yaml'), 'utf8'));
 	expect(committed, 'run `node packages/mobile/proofs/write-flows.ts`').toEqual(
-		documents(renderFlow(folder, readRung(folder))),
+		documents(renderFlow(folder, readRung(folder), readAppConfig(join(proofsDir, folder)))),
 	);
 	const [header, commands] = committed;
 	expect(header).toEqual({ appId: '${APP_ID}', name: folder });
@@ -317,10 +337,17 @@ test('the navigation ladder has one app folder per rung, in rung order', () => {
 		'N15',
 		'N16',
 		'N17',
+		'N18',
+		'N19',
+		'N20',
+		'N21',
+		'N22',
+		'N23',
 		138,
 		139,
 		140,
 		142,
+		175,
 		227,
 	]);
 	for (const folder of navRungFolders())
@@ -388,6 +415,13 @@ test('the styles ladder has one app folder per rung, in rung order', () => {
 		'S67',
 		'S68',
 		'S69',
+		'S70',
+		'S71',
+		'S72',
+		'S73',
+		'S74',
+		'S75',
+		'S76',
 	]);
 	for (const folder of styleRungFolders())
 		expect(existsSync(join(proofsDir, folder, 'pages'))).toBe(true);

@@ -6,6 +6,9 @@ import { resumeFromPayloadScriptsImpl } from '../src/payload-resume.ts';
 import { resumeFromPrerenderRecords } from '../src/fns/prerender-resume.ts';
 import { CONTAINER_RETIRE_PROPERTY } from '../src/payload-resume-registry.ts';
 
+// A compiled page installs this loader when its analysis found attach or onVisible.
+(globalThis as { __marklessBehaviors?: unknown }).__marklessBehaviors ??= () => import('../src/fns/behaviors.ts');
+
 // A boot that an in-place navigation outlives must leave the next page's root exactly as the swap left it.
 
 type FakeElement = {

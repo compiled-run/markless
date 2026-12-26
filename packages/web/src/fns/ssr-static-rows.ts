@@ -14,6 +14,9 @@ type SeedCell = {
 	readonly keys: ReadonlyArray<string> | null;
 	readonly rowKeys?: ReadonlyArray<string>;
 	readonly staticRowKeys?: ReadonlyArray<string>;
+	readonly deriveKeys?: ReadonlyArray<string>;
+	/** Derive keys only static rows read, with the collections that all have to be fixed to leave one out. */
+	readonly staticRowDerives?: Readonly<Record<string, ReadonlyArray<string>>>;
 };
 
 // A context spread from an ancestor names that ancestor, and a forced-arm probe renders placeholders, so neither fixes a prop.
@@ -61,15 +64,23 @@ export function marklessSsrStaticRows<
 	};
 }
 
-/** A seed's static-row keys as row keys, less the ones this instance's caller fixed. */
+/** A seed's static-row keys as row keys, less the ones this instance's caller fixed and what only those rows read. */
 export function marklessSsrStaticRowCells(
 	cells: ReadonlyArray<SeedCell>,
 	renderContext: StaticRowsContext | undefined,
-): Array<Omit<SeedCell, 'staticRowKeys'>> {
+): Array<Omit<SeedCell, 'staticRowKeys' | 'staticRowDerives'>> {
 	const fixed = fixedProps(renderContext);
-	return cells.map(({ staticRowKeys, ...cell }) =>
-		staticRowKeys
-			? { ...cell, rowKeys: [...(cell.rowKeys ?? []), ...staticRowKeys.filter((key) => !fixed.includes(key))] }
-			: cell,
-	);
+	return cells.map(({ staticRowKeys, staticRowDerives, ...cell }) => ({
+		...cell,
+		...(staticRowKeys && {
+			rowKeys: [...(cell.rowKeys ?? []), ...staticRowKeys.filter((key) => !fixed.includes(key))],
+		}),
+		...(staticRowDerives && {
+			deriveKeys: (cell.deriveKeys ?? []).filter(
+				(key) =>
+					!Object.hasOwn(staticRowDerives, key) ||
+					!staticRowDerives[key]!.every((collection) => fixed.includes(collection)),
+			),
+		}),
+	}));
 }

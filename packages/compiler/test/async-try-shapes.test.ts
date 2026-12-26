@@ -14,7 +14,7 @@ export default function Report() @{
 	</section>
 }
 `;
-	const result = await compileTsrxModule({ filename: 'src/Report.tsrx', source, symbols: [] });
+	const result = await compileTsrxModule({ filename: 'src/Report.tsui', source, symbols: [] });
 	return [
 		...result.semanticGraph.diagnostics,
 		...result.publicRenderModule.diagnostics,
@@ -24,11 +24,89 @@ export default function Report() @{
 }
 
 test('@try needs @pending or @catch after it, and either one alone is enough', async () => {
-	expect((await codesFor('@try { <p>{report.total}</p> }')).join()).toContain('TSRX1010');
+	expect((await codesFor('@try { <p>{report.total}</p> }')).join()).toContain('TSUI1010');
 	expect(await codesFor('@try { <p>{report.total}</p> } @pending { <p>…</p> }')).toEqual([]);
 	expect(
 		await codesFor('@try { <p>{report.total}</p> } @catch (error) { <p>{error.message}</p> }'),
 	).toEqual([]);
+});
+
+test.each([
+	['by its name', '{ session }', 'session'],
+	['renamed', '{ session as store }', 'store'],
+])('a pattern on a shared() imported %s from its .tsui file takes its values', async (_name, imported, call) => {
+	const owner = await compileTsrxModule({
+		filename: 'src/session.tsui',
+		source: `import { computed, shared, state } from '@markless/core';
+import { load } from './load.ts';
+export const session = shared(() => {
+	const user = computed(async () => load());
+	const stock = state(3);
+	return { user, stock };
+});
+`,
+		symbols: [],
+	});
+	const codes = async (markup: string) => {
+		const { semanticGraph } = await compileTsrxModule({
+			filename: 'src/Page.tsui',
+			source: `import ${imported} from './session.tsui';
+export default function Page() @{
+	const { stock, user: { name } } = ${call}();
+	<main>${markup}</main>
+}
+`,
+			symbols: [],
+			importedModuleInterfaces: { './session.tsui': owner.moduleGraphInterface },
+		});
+		return semanticGraph.diagnostics.map((diagnostic) => diagnostic.code);
+	};
+	expect(await codes('<p>{stock}</p>')).toEqual([]);
+	expect(await codes('@try { <p>{name}</p> } @pending { <i>wait</i> }')).toEqual([]);
+	expect(await codes('<p>{name}</p>')).toEqual(['MARKLESS_ASYNC_BOUNDARY_REQUIRED']);
+});
+
+test('a shared async value shown outside @try stops the build, read directly or through a computed', async () => {
+	const codes = async (markup: string, more = '') => {
+		const { semanticGraph } = await compileTsrxModule({
+			filename: 'src/Page.tsui',
+			source: `import { computed, shared } from '@markless/core';
+import { load } from './load.ts';
+const session = shared(() => {
+	const user = computed(async () => load());
+	const hi = computed(() => 'hi ' + user.name);
+	const fixed = computed(() => 'fixed');
+	return { user, hi, fixed };
+});
+export default function Page() @{
+	const here = session();
+	${more}
+	<main>${markup}</main>
+}
+`,
+			symbols: [],
+		});
+		return semanticGraph.diagnostics.map((diagnostic) => diagnostic.code);
+	};
+	const REFUSED = ['MARKLESS_ASYNC_BOUNDARY_REQUIRED'];
+	expect(await codes('<p>{here.hi}</p>')).toEqual(REFUSED);
+	expect(await codes('<p>{here.user.name}</p>')).toEqual(REFUSED);
+	expect(await codes('<p title={here.hi}>x</p>')).toEqual(REFUSED);
+	expect(await codes('<p>{hi}</p>', 'const hi = here.hi;')).toEqual(REFUSED);
+	expect(await codes("<p>{here.hi + '?'}</p>")).toEqual(REFUSED);
+	expect(await codes('@if (here.hi) { <p>x</p> }')).toEqual(REFUSED);
+	expect(await codes('<p>{here.fixed}</p>')).toEqual([]);
+	expect(await codes('@try { <p>{here.hi}</p> } @pending { <i>wait</i> }')).toEqual([]);
+	for (const taken of ['const { hi } = here;', 'const { hi } = session();', 'const { hi: hi } = session();']) {
+		expect(await codes('<p>{hi}</p>', taken)).toEqual(REFUSED);
+		expect(await codes("<p title={hi + '?'}>x</p>", taken)).toEqual(REFUSED);
+		expect(await codes('@try { <p>{hi}</p> } @pending { <i>wait</i> }', taken)).toEqual([]);
+	}
+	expect(await codes('<p>{name}</p>', 'const { user: { name } } = session();')).toEqual(REFUSED);
+	expect(await codes('<p>{fixed}</p>', 'const { fixed } = session();')).toEqual([]);
+	expect(await codes('<p>{fixed}</p>', "const { fixed = 'x' } = session();")).toEqual([
+		'MARKLESS_STATE_DESTRUCTURE_DEFAULT_UNSUPPORTED',
+	]);
 });
 
 test.each([
@@ -39,12 +117,19 @@ test.each([
 		'<ul>@for (const row of report.rows; key row.id) { <li>{row.id}</li> }</ul>',
 		'MARKLESS_ASYNC_BOUNDARY_REQUIRED',
 	],
+	// TSUI 0.13 rejects an arm that does not follow its @try, so the parser names these two.
 	[
 		'@pending after @catch',
 		'@try { <p>{report.total}</p> } @catch { <p>x</p> } @pending { <p>y</p> }',
+		'@markless/yuku reported: TSUI1012: `@pending` must come right after an `@try` block. To write it as text, write `&#64;pending`.',
+	],
+	['@catch after an element', '<p>x</p> @catch { <p>y</p> }', '@markless/yuku reported: TSUI1012: `@catch` must come right after an `@try` or `@pending` block. To write it as text, write `&#64;catch`.'],
+	[
+		'an escaped @pending after @catch',
+		'@try { <p>{report.total}</p> } @catch { <p>x</p> } &#64;pending { <p>y</p> }',
 		'MARKLESS_ASYNC_ARM_ORDER',
 	],
-	['@catch after an element', '<p>x</p> @catch { <p>y</p> }', 'MARKLESS_ASYNC_CATCH_WITHOUT_TRY'],
+	['an escaped @catch after an element', '<p>x</p> &#64;catch { <p>y</p> }', 'MARKLESS_ASYNC_CATCH_WITHOUT_TRY'],
 	[
 		'a keyed row of two nodes that holds an @if',
 		'@try { <ul>@for (const row of report.rows; key row.id) { <>@if (row.id) { <li>a</li> } @else { <li>c</li> }<li>b</li></> }</ul> } @pending { <p>…</p> }',
@@ -96,7 +181,7 @@ export default function Shelf() @{
 	</ol>
 }
 `;
-	const result = await compileTsrxModule({ filename: 'src/Shelf.tsrx', source, symbols: [] });
+	const result = await compileTsrxModule({ filename: 'src/Shelf.tsui', source, symbols: [] });
 	const refused = result.semanticGraph.diagnostics.filter(
 		(diagnostic) => diagnostic.code === 'MARKLESS_ASYNC_BOUNDARY_REQUIRED',
 	);

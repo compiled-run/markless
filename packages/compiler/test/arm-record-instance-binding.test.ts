@@ -22,7 +22,7 @@ export default function Page() @{
 
 async function armEventSymbolIds(instances: ReadonlyArray<string>) {
 	const compiled = await compileTsrxModule({
-		filename: 'src/Page.tsrx',
+		filename: 'src/Page.tsui',
 		source: source(instances),
 		symbols: [],
 	});

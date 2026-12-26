@@ -11,22 +11,22 @@ export default box(
 	},
 	async ({ pipeline, project, browser, expect, receipt }) => {
 		await project.edit('prepare source barrel composition', {
-			[`${FIXTURE}/src/root.tsrx`]:
+			[`${FIXTURE}/src/root.tsui`]:
 				() => `import * as controls from './source-barrel/index.ts';
 export function App() @{
 <section><controls.counter /></section>
 }`,
 			[`${FIXTURE}/src/source-barrel/index.ts`]: {
-				create: `export { Counter as counter } from './counter.tsrx';\nthrow new Error('Do not execute the component barrel');\n`,
+				create: `export { Counter as counter } from './counter.tsui';\nthrow new Error('Do not execute the component barrel');\n`,
 			},
-			[`${FIXTURE}/src/source-barrel/counter.tsrx`]: {
+			[`${FIXTURE}/src/source-barrel/counter.tsui`]: {
 				create: `import { state } from '@markless/core';
 export function Counter() @{
 let count = state(0);
 <button data-barrel-count onClick={() => count++}>first {count}</button>
 }`,
 			},
-			[`${FIXTURE}/src/source-barrel/other.tsrx`]: {
+			[`${FIXTURE}/src/source-barrel/other.tsui`]: {
 				create: `import { state } from '@markless/core';
 export function Alternate() @{
 let value = state(10);
@@ -46,7 +46,7 @@ let value = state(10);
 		await expect.page.text(page, '[data-barrel-count]', 'first 0', WAIT);
 		await page.click('[data-barrel-count]', WAIT);
 		await expect.page.text(page, '[data-barrel-count]', 'first 1', WAIT);
-		await project.edit(`${FIXTURE}/src/source-barrel/counter.tsrx`, {
+		await project.edit(`${FIXTURE}/src/source-barrel/counter.tsui`, {
 			replace: ['first {count}', 'updated {count}'],
 		});
 		await expect.page.text(page, '[data-barrel-count]', 'updated 0', WAIT);
@@ -54,8 +54,8 @@ let value = state(10);
 		await expect.page.text(page, '[data-barrel-count]', 'updated 1', WAIT);
 		await project.edit(`${FIXTURE}/src/source-barrel/index.ts`, {
 			replace: [
-				"Counter as counter } from './counter.tsrx'",
-				"Alternate as counter } from './other.tsrx'",
+				"Counter as counter } from './counter.tsui'",
+				"Alternate as counter } from './other.tsui'",
 			],
 		});
 		await receipt.capture('barrel export edited; automatic refresh pending');

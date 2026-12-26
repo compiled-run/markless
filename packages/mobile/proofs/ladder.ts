@@ -167,6 +167,12 @@ export type LadderStep = {
 	 * positions, flex `order`): the browser and the phones check it; the reference runtime, which has no layout, does not.
 	 */
 	readonly placed?: readonly string[];
+	/**
+	 * Texts, each also in `visible`, beside a Mac window's buttons: in their band at the window's top and under none of them, as
+	 * an app whose app.json asks for `mac.titlebar: "hiddenInset"` lays out. The Mac journey checks it; the phones and the web, which
+	 * have no window buttons, check the texts through `visible`.
+	 */
+	readonly clearOfWindowControls?: readonly string[];
 	/** Text fields, by accessible name, and the value each holds. */
 	readonly fields?: Readonly<Record<string, string>>;
 	/** The screen's title: the system navigation bar's on a phone, `document.title` on the web. */
@@ -244,9 +250,18 @@ export const MICROPHONE_STATE_ID = 'markless-microphone';
 /** The test-build label where a phone shell shows how many times the app started its script engine: `engine starts: <n>`. */
 export const ENGINE_STARTS_ID = 'markless-engine-starts';
 export const engineStartsText = (starts: number): string => `engine starts: ${starts}`;
+/** Whether a rung's phone steps read the shell's test labels; a shell shows them only then. */
+export const readsTestLabels = (rung: LadderRung): boolean =>
+	rung.steps.some(
+		(step) =>
+			step.calls !== undefined ||
+			step.camera !== undefined ||
+			step.microphone !== undefined ||
+			step.engineStarts !== undefined,
+	);
 /**
  * The port of the test's echo server, which a rung with `server: 'echo'` fetches from (`echo-server.ts`). Fixed, since
- * the rung's App.tsrx names it, and below every OS's ephemeral range (Linux 32768-60999, macOS and Windows 49152-65535),
+ * the rung's App.tsui names it, and below every OS's ephemeral range (Linux 32768-60999, macOS and Windows 49152-65535),
  * where any outgoing connection on the machine can already hold it.
  */
 export const ECHO_SERVER_PORT = 28761;
@@ -269,7 +284,7 @@ export type LadderRung = {
 	 * interaction state whose `:active` matches `node`, and once the finger lifts, its assignment again.
 	 */
 	readonly held?: readonly { readonly text: string; readonly node: string }[];
-	/** The route pattern App.tsrx is the page for, relative to the app root; the index route when absent. */
+	/** The route pattern App.tsui is the page for, relative to the app root; the index route when absent. */
 	readonly route?: string;
 	/** The path the app opens at; `/` when absent. */
 	readonly start?: string;
@@ -329,7 +344,7 @@ export const rungFolders = (): string[] =>
 		.map((entry) => entry.name)
 		.sort((a, b) => a.localeCompare(b, 'en', { numeric: true }));
 
-/** A rung that is an app of several routes (`pages/`) rather than one screen (`App.tsrx`). */
+/** A rung that is an app of several routes (`pages/`) rather than one screen (`App.tsui`). */
 const isApp = (folder: string): boolean => existsSync(join(proofsDir, folder, 'pages'));
 
 /** The navigation ladder: each folder an app (`pages/`) of several routes; a `j<n>`, `r<n>` or `u<n>` rung with `pages/` too. */
@@ -513,6 +528,41 @@ const screenAssertions = (step: LadderStep): unknown[] => [
 		: [{ assertVisible: { id: ENGINE_STARTS_ID, text: engineStartsText(step.engineStarts) } }]),
 ];
 
+/** The back button's label as the flow copied it just before tapping: the title of the page Back goes to. */
+const BACK_TITLE = '${maestro.copiedText}';
+/** The top entry of iOS's back-button history menu: it carries the back button's label, and it is not the button. */
+const backMenuEntry = () => ({ text: BACK_TITLE, id: '(?!BackButton$).*' });
+
+/**
+ * Back by the button on iOS. On a loaded simulator iOS can hold the tap past its long-press time, which opens the
+ * button's history menu instead of going Back. The menu's top entry is the page Back goes to, so choosing it lands where
+ * Back lands. The flow first looks for `destination`, which answers at once after a plain Back, and goes on to the menu
+ * only when that page is not on screen. There it taps only an entry with the button's label that is not the button, so
+ * it never presses Back a second time.
+ */
+export const iosBack = (destination: LadderText): unknown[] => [
+	onPlatform('iOS', [
+		{ evalScript: '${output.backLanded = false}' },
+		{ copyTextFrom: { id: 'BackButton' } },
+		{ tapOn: { id: 'BackButton' } },
+	]),
+	{
+		runFlow: {
+			when: { platform: 'iOS', visible: selector(destination) },
+			commands: [{ evalScript: '${output.backLanded = true}' }],
+		},
+	},
+	backMenuChoice(),
+];
+
+/** The menu path, a top-level command of its own so Maestro's record says whether it ran: the report counts those steps. */
+export const backMenuChoice = () => ({
+	runFlow: {
+		when: { platform: 'iOS', true: '${output.backLanded !== true}' },
+		commands: [{ runFlow: { when: { visible: backMenuEntry() }, commands: [{ tapOn: backMenuEntry() }] } }],
+	},
+});
+
 const onPlatform = (platform: 'iOS' | 'Android', commands: unknown[]) => ({
 	runFlow: { when: { platform }, commands },
 });
@@ -607,7 +657,9 @@ const actionCommands = (action: LadderAction, step: LadderStep): unknown[] => {
 		return action.back === 'gesture'
 			? [EDGE_SWIPE]
 			: [
-					onPlatform('iOS', [{ tapOn: { id: 'BackButton' } }]),
+					...(step.visible[0] === undefined
+						? [onPlatform('iOS', [{ tapOn: { id: 'BackButton' } }])]
+						: iosBack(step.visible[0])),
 					onPlatform('Android', [{ pressKey: 'back' }]),
 				];
 	if ('swipe' in action) {
@@ -660,7 +712,18 @@ const actionCommands = (action: LadderAction, step: LadderStep): unknown[] => {
 };
 
 /** The Maestro commands of each step in order: step 0 launches the app, every later step is its action then its checks. */
-export function flowSteps(rung: LadderRung): unknown[][] {
+export function flowSteps(
+	rung: LadderRung,
+	app: { readonly navigationBar?: boolean } = {},
+): unknown[][] {
+	if (app.navigationBar === false) {
+		if (rung.steps.some((step) => step.do && 'back' in step.do && step.do.back === 'button'))
+			throw new Error(
+				'an app with no navigation bar has no Back button to press; its steps go back with the gesture',
+			);
+		// The phones show no title bar to read; the web still checks `document.title`.
+		rung = { ...rung, steps: rung.steps.map(({ title: _title, ...step }) => step) };
+	}
 	// iOS's clearState reinstalls the app and launches it before FrontBoard knows it; the runner installs each rung's app fresh.
 	const cleared = onPlatform('Android', ['clearState']);
 	const options = {
@@ -727,6 +790,10 @@ export function flowSteps(rung: LadderRung): unknown[][] {
 }
 
 /** The one Maestro flow for a rung, written from its expected.json so the two never drift. */
-export function renderFlow(folder: string, rung: LadderRung): string {
-	return `${stringify({ appId: '${APP_ID}', name: folder })}---\n${stringify(flowSteps(rung).flat())}`;
+export function renderFlow(
+	folder: string,
+	rung: LadderRung,
+	app: { readonly navigationBar?: boolean } = {},
+): string {
+	return `${stringify({ appId: '${APP_ID}', name: folder })}---\n${stringify(flowSteps(rung, app).flat())}`;
 }

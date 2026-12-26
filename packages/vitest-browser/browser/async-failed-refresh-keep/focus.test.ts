@@ -1,8 +1,8 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import FocusList from './focus-list.tsrx';
-import FocusEditor from './focus-editor.tsrx';
-import FocusNote from './focus-note.tsrx';
+import FocusList from './focus-list.tsui';
+import FocusEditor from './focus-editor.tsui';
+import FocusNote from './focus-note.tsui';
 import * as list from './fetch-list.ts';
 import * as title from './fetch-title.ts';
 

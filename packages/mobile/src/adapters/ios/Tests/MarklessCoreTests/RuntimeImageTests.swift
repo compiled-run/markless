@@ -62,7 +62,7 @@ private func bits(_ value: Double) -> String {
 		return "[\"\(dragonId[node.id] ?? node.id)\",[\(frame)],\(w),null,null,null]"
 	}
 	let answer = "[\"ok\",[\([0.0, 0.0, 0.0, 0.0].map(bits).joined(separator: ","))],[\(rows.joined(separator: ","))]]"
-	let laid = try style.laidOut(width: 400, height: 778, scale: 3, layout: { _ in answer })
+	let laid = try style.laidOut(width: 400, height: 778, scale: 3, layout: { _, _ in answer })
 	let thumb = try #require(laid.assignments[k].nodes.first { $0.id == "h8" }?.runtimeImagePlace)
 	#expect(thumb.content == Frame(x: 84, y: 607.5, width: 216, height: 216))
 	#expect(thumb.originX == 78)
@@ -71,5 +71,10 @@ private func bits(_ value: Double) -> String {
 @Test func aRuntimeImageWriteWithAnotherOutlineWidthIsRefused() throws {
 	let text = String(decoding: try fixture("s30-runtime-image.native-app-style"), as: UTF8.self)
 		.replacingOccurrences(of: "\"alpha\":255},\"width\":1}", with: "\"alpha\":255},\"width\":2}")
-	#expect(throws: PayloadError.self) { try StyleExport.decodeApp(Data(text.utf8)) }
+	// An entry's nodes are decoded when it is first read, so the refusal comes then.
+	#expect(throws: PayloadError.self) {
+		for style in try StyleExport.decodeApp(Data(text.utf8)).values {
+			for entry in 0..<style.assignments.count { _ = try style.assignments.element(entry) }
+		}
+	}
 }

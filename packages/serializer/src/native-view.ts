@@ -30,6 +30,8 @@ export type NativeMethod =
 	| 'filter'
 	| 'map'
 	| 'findIndex'
+	/** The first element its callback accepts; `null` (the native `undefined`) when none does. */
+	| 'find'
 	| 'some'
 	| 'every'
 	| 'includes'
@@ -53,6 +55,8 @@ export type NativeBuiltin =
 	| 'Math.max'
 	| 'Math.min'
 	| 'Math.round'
+	/** UTF-8 percent-escapes of `String(value)`, keeping `A-Z a-z 0-9 - _ . ! ~ * ' ( )`; a lone surrogate is a `URIError`. */
+	| 'encodeURIComponent'
 	/** The clock when the expression is evaluated, in milliseconds since 1970 (UTC): `Date.now()`, `new Date().getTime()`. */
 	| 'Date.now'
 	/** `new Date(ms).toISOString()`: UTC, `YYYY-MM-DDTHH:mm:ss.sssZ` (six-digit signed years outside 0 to 9999). */
@@ -219,7 +223,8 @@ export type NativeScriptBindings = Readonly<Record<string, NativeScriptBinding>>
  * Host services a payload's script uses, so a host provides only those: timers (`setTimeout` and the rest, through
  * `timer` entries), `fetch` (through `fetch` entries), `console`, `crypto.randomUUID` (from a `seed` the host passes),
  * `navigate` from @markless/router (through a `navigate` entry; the host passes the page's route `params`), and
- * `@markless/device` calls (through `call` entries, answered with `resume` or `reject` actions).
+ * `@markless/device` calls (through `call` entries, answered with `resume` or `reject` actions), and `WebSocket`
+ * (through `socket`, `socketSend` and `socketClose` entries, answered with `socket` actions).
  */
 export type NativeScriptService =
 	| 'timers'
@@ -229,7 +234,11 @@ export type NativeScriptService =
 	| 'navigate'
 	| 'device'
 	| 'media'
-	| 'screen';
+	| 'screen'
+	| 'socket';
+
+/** The services through which a script reaches the network, so an app that uses one needs the platform's network access. */
+export const NATIVE_NETWORK_SERVICES: ReadonlySet<NativeScriptService> = new Set(['fetch', 'socket']);
 
 /** The media features a script's `matchMedia` reads, each with the values a phone answers from its settings, first the web's default. */
 export const NATIVE_SCRIPT_MEDIA_FEATURES = {
@@ -253,17 +262,27 @@ export const NATIVE_SCRIPT_MEDIA_DEFAULTS: NativeScriptMedia = {
 	'prefers-color-scheme': NATIVE_SCRIPT_MEDIA_FEATURES['prefers-color-scheme'][0],
 };
 
+/** A part of the engine's text that every page using it shares, named by the build: a host evaluates it once per engine. */
+export type NativeScriptPart = {
+	/** Content hash of `source`. */
+	readonly id: string;
+	readonly source: string;
+};
+
 /** The JavaScript a payload's `script` ops and script computeds run, in the platform's engine, started on first use. */
 export type NativeScript = {
 	/** Content hash of `source`: the engine keeps each payload's script under it (`globalThis.__markless[id]`). */
 	readonly id: string;
 	readonly source: string;
 	readonly services: ReadonlyArray<NativeScriptService>;
+	/** The shared parts `source` runs on, in order: each is evaluated before `source`, once per engine whatever page needs it. */
+	readonly shared?: ReadonlyArray<NativeScriptPart>;
 };
 
 /** Every cell an expression reads. */
 export function nativeExprCells(expr: NativeExpr, into = new Set<string>()): Set<string> {
-	if ('cell' in expr) into.add(expr.cell);
+	// A script computed's bindings are named by the author: one named `cell` holds a binding, not a cell id.
+	if ('cell' in expr && typeof expr.cell === 'string') into.add(expr.cell);
 	// A script binding's `fields` names the cells of a state object the script reads.
 	if ('fields' in expr && expr.fields && typeof expr.fields === 'object')
 		for (const cell of Object.values(expr.fields as Record<string, unknown>))
@@ -276,6 +295,166 @@ export function nativeExprCells(expr: NativeExpr, into = new Set<string>()): Set
 		} else if (child && typeof child === 'object') nativeExprCells(child as NativeExpr, into);
 	}
 	return into;
+}
+
+/** Outputs a host re-reads after an event: nodes (a text's parts, an element's bindings, a branch's tests, a list's rows, a sheet's `open`), slots, style cases and the title. */
+export type NativeReaderSet = {
+	readonly nodes?: ReadonlyArray<string>;
+	readonly slots?: ReadonlyArray<string>;
+	readonly cases?: ReadonlyArray<string>;
+	readonly title?: true;
+};
+
+export type NativeReaders = {
+	/** By cell id (a row's cell by its id without the row key): the outputs whose expressions read it. */
+	readonly cells: Readonly<Record<string, NativeReaderSet>>;
+	/** Outputs that read what no cell holds (a field's text, checkedness, focus, the shown tree, the clock): read after every event. */
+	readonly always: NativeReaderSet;
+};
+
+/** Expression parts whose value comes from somewhere other than cells, so no cell write tells a host they moved. */
+const OUTSIDE_CELLS = new Set([
+	'field',
+	'checked',
+	'focused',
+	'focusOrigin',
+	'contains',
+	'captures',
+	'formData',
+	'shown',
+	'byId',
+	'drawn',
+	'event',
+	'elements',
+	'device',
+]);
+
+/** Whether an expression reads anything besides cells, its row's item and position, the route and pure builtins. */
+export function nativeExprReadsOutsideCells(expr: unknown): boolean {
+	if (!expr || typeof expr !== 'object') return false;
+	if (Array.isArray(expr)) return expr.some(nativeExprReadsOutsideCells);
+	const record = expr as Record<string, unknown>;
+	// A script computed's bindings are keyed by the author's names: each binding's own kind says what it reads.
+	if (typeof record.script === 'string' && record.bindings && typeof record.bindings === 'object')
+		return Object.values(record.bindings).some(nativeExprReadsOutsideCells);
+	if (Object.keys(record).some((key) => OUTSIDE_CELLS.has(key))) return true;
+	if (record.call === 'Date.now') return true;
+	return Object.values(record).some(nativeExprReadsOutsideCells);
+}
+
+/** For each cell, the outputs that read it, and the outputs read after every event: the payload's `readers`. */
+export function nativeReaders(
+	payload: Pick<NativeViewPayload, 'nodes' | 'slots' | 'styleCases' | 'title'>,
+): NativeReaders | undefined {
+	const byId = new Map(payload.nodes.map((node) => [node.id, node]));
+	const cells = new Map<
+		string,
+		{ nodes: Set<string>; slots: Set<string>; cases: Set<string>; title: boolean }
+	>();
+	const always = {
+		nodes: new Set<string>(),
+		slots: new Set<string>(),
+		cases: new Set<string>(),
+		title: false,
+	};
+	const entry = (cell: string) => {
+		let at = cells.get(cell);
+		if (!at)
+			cells.set(
+				cell,
+				(at = { nodes: new Set(), slots: new Set(), cases: new Set(), title: false }),
+			);
+		return at;
+	};
+	// A row's output also reads its list's item, so every cell the lists around it read.
+	const rowExprs = (row: string | undefined): unknown[] => {
+		const out: unknown[] = [];
+		for (
+			let at = row ? byId.get(row) : undefined;
+			at && at.kind === 'repeat';
+			at = at.row ? byId.get(at.row) : undefined
+		)
+			out.push(at.list);
+		return out;
+	};
+	const add = (
+		exprs: ReadonlyArray<unknown>,
+		row: string | undefined,
+		put: (into: {
+			nodes: Set<string>;
+			slots: Set<string>;
+			cases: Set<string>;
+			title: boolean;
+		}) => void,
+	) => {
+		const all = [...exprs, ...rowExprs(row)];
+		if (all.some(nativeExprReadsOutsideCells)) put(always);
+		const read = new Set<string>();
+		for (const expr of all)
+			if (expr && typeof expr === 'object') nativeExprCells(expr as NativeExpr, read);
+		for (const cell of read) put(entry(cell));
+	};
+	const partExprs = (parts: ReadonlyArray<NativeTextPart>) =>
+		parts.flatMap((part): NativeExpr[] =>
+			'cell' in part ? [{ cell: part.cell }] : 'expr' in part ? [part.expr] : [],
+		);
+	for (const node of payload.nodes) {
+		const exprs: unknown[] =
+			node.kind === 'text'
+				? partExprs(node.parts)
+				: node.kind === 'element'
+					? (node.bindings ?? []).map((binding) => binding.value)
+					: node.kind === 'branch'
+						? [node.test, ...(node.tests ?? [])].filter((test) => test != null)
+						: node.kind === 'repeat'
+							? [node.list]
+							: node.kind === 'sheet'
+								? [node.open]
+								: [];
+		if (exprs.length > 0) add(exprs, node.row, (into) => into.nodes.add(node.id));
+	}
+	for (const slot of payload.slots ?? []) {
+		const owner = payload.nodes.find(
+			(node) =>
+				node.kind === 'element' &&
+				(node.style ?? []).some(
+					(part) => typeof part !== 'string' && part.slot === slot.id,
+				),
+		);
+		// A slot read only while its style case holds is read again when that case moves.
+		const when =
+			slot.when &&
+			(payload.styleCases ?? []).find((styleCase) => styleCase.id === slot.when!.case);
+		add(
+			[slot.value, ...(when ? [when.value] : [])],
+			slot.row ? (owner?.row ?? slot.row) : undefined,
+			(into) => into.slots.add(slot.id),
+		);
+	}
+	for (const styleCase of payload.styleCases ?? [])
+		add([styleCase.value], undefined, (into) => into.cases.add(styleCase.id));
+	if (payload.title) add(partExprs(payload.title), undefined, (into) => (into.title = true));
+	if (
+		cells.size === 0 &&
+		always.nodes.size + always.slots.size + always.cases.size === 0 &&
+		!always.title
+	)
+		return undefined;
+	const set = (at: {
+		nodes: Set<string>;
+		slots: Set<string>;
+		cases: Set<string>;
+		title: boolean;
+	}): NativeReaderSet => ({
+		...(at.nodes.size ? { nodes: [...at.nodes] } : {}),
+		...(at.slots.size ? { slots: [...at.slots] } : {}),
+		...(at.cases.size ? { cases: [...at.cases] } : {}),
+		...(at.title ? { title: true as const } : {}),
+	});
+	return {
+		cells: Object.fromEntries([...cells].map(([cell, at]) => [cell, set(at)])),
+		always: set(always),
+	};
 }
 
 export type NativeTextPart =
@@ -496,7 +675,16 @@ export type NativeGradientStop = { readonly offset: number; readonly color: Nati
 export type NativeGradient = (
 	| { readonly linear: readonly [x1: number, y1: number, x2: number, y2: number] }
 	/** From the focal circle (fx, fy, fr) to the circle (cx, cy, r), which holds it. */
-	| { readonly radial: readonly [fx: number, fy: number, fr: number, cx: number, cy: number, r: number] }
+	| {
+			readonly radial: readonly [
+				fx: number,
+				fy: number,
+				fr: number,
+				cx: number,
+				cy: number,
+				r: number,
+			];
+	  }
 ) & {
 	readonly stops: ReadonlyArray<NativeGradientStop>;
 	/** The affine map from the gradient's units to the shape's: its bounding box, then `gradientTransform`. */
@@ -691,7 +879,9 @@ export type NativeNode = NativePlace &
 				/** A key joined from the item's fields, as the web joins it; `key` is then empty and is not the key. */
 				readonly keyParts?: ProtocolRepeatKeyParts;
 				/** The only values an item's field can hold, by its path joined with `.`, where the build can list them. */
-				readonly itemValues?: Readonly<Record<string, ReadonlyArray<string | number | boolean | null>>>;
+				readonly itemValues?: Readonly<
+					Record<string, ReadonlyArray<string | number | boolean | null>>
+				>;
 		  }
 		| {
 				/**
@@ -752,9 +942,17 @@ export type NativeEventName =
 	| 'submit'
 	| 'idle'
 	| 'visible'
+	/**
+	 * An element's `attach` behavior: it runs once each instance of the element is on screen, as the web runs one on an
+	 * element the browser creates; `detach` runs the cleanup that behavior returned, once that instance leaves the screen.
+	 */
+	| 'attach'
+	| 'detach'
 	/** A range input let go after its value moved: the web's `change` on it. */
 	| 'commit'
 	| 'contextmenu'
+	/** A scroll box's content moved, at most once a frame, as the browser raises `scroll` on the element that scrolled. */
+	| 'scroll'
 	| NativeAnimationEventName
 	| NativePointerEventName
 	| NativeMouseEventName;
@@ -763,7 +961,11 @@ export type NativeEventName =
  * A CSS animation's events on a styled page, as the host's run of Dragon's animator gives them (css-animations-1 §4.2): it
  * started, began another iteration, ended, or was removed while it ran.
  */
-export type NativeAnimationEventName = 'animationstart' | 'animationiteration' | 'animationend' | 'animationcancel';
+export type NativeAnimationEventName =
+	| 'animationstart'
+	| 'animationiteration'
+	| 'animationend'
+	| 'animationcancel';
 
 /** What an animation event carries: the `@keyframes` name and the elapsed time in seconds. */
 export type NativeAnimationField = 'animationName' | 'elapsedTime';
@@ -1160,6 +1362,11 @@ export type NativeViewPayload = {
 	readonly numberMessages?: Readonly<Record<string, NativeNumberMessages>>;
 	/** What the web says when an email field holds no email address, by language; present when a form has an email field. */
 	readonly typeMismatch?: Readonly<Record<string, NativeEmailMismatch>>;
+	/**
+	 * Which of the page's outputs read each cell (nativeReaders): after an event a host re-reads only the readers of the cells
+	 * that changed, and the `always` ones, against the values it last showed. Absent when nothing reads a cell.
+	 */
+	readonly readers?: NativeReaders;
 	/** Present only when a handler or computed runs as JavaScript; a payload without it never starts an engine. */
 	readonly script?: NativeScript;
 	/** A click handler reads where its tap landed: the host reports touches even with no pointer handler, as a browser fires them. */
@@ -1170,12 +1377,19 @@ export type NativeViewPayload = {
 
 export const NATIVE_APP_VERSION = 'markless.native-app/0';
 
-/** The route an app payload carries its `pages/404.tsrx` under: where a link to a path no route matches opens, as on the web. */
+/** The route an app payload carries its `pages/404.tsui` under: where a link to a path no route matches opens, as on the web. */
 export const NATIVE_NOT_FOUND_ROUTE = '/404';
 
 /** An app of several routes: each route's page, in the router's match order (static before `[param]` segments). */
 export type NativeAppPayload = {
 	readonly version: typeof NATIVE_APP_VERSION;
+	/** `false`: the app draws its own header, so the phone shows no system navigation bar, as the web shows none. */
+	readonly navigationBar?: false;
+	/**
+	 * `'hiddenInset'`: a Mac window with no title bar of its own; the content reaches the window's top and the window buttons sit
+	 * over it, their area read as `env(titlebar-area-*)`. Only a Mac build carries it.
+	 */
+	readonly titlebar?: 'hiddenInset';
 	readonly routes: ReadonlyArray<{
 		readonly pattern: string;
 		readonly params: ReadonlyArray<string>;
@@ -1579,7 +1793,47 @@ export type NativeJournalEntry =
 	/** The script called `fetch`: the host sends the request and answers with a `response` action naming `id`. */
 	| { readonly op: 'fetch'; readonly id: number; readonly request: NativeFetchRequest }
 	/** The signal of the request `id` aborted (its async value was superseded or left the screen): cancel it, send no response. */
-	| { readonly op: 'abort'; readonly id: number };
+	| { readonly op: 'abort'; readonly id: number }
+	/** The script made a WebSocket: the host connects to `url` (ws: or wss:) offering `protocols`, and answers with `socket` actions naming `id`. */
+	| {
+			readonly op: 'socket';
+			readonly id: number;
+			readonly url: string;
+			readonly protocols: ReadonlyArray<string>;
+	  }
+	/** The script sent `data` on open socket `id`: the host sends it as one text frame, after every earlier one. */
+	| { readonly op: 'socketSend'; readonly id: number; readonly data: string }
+	/**
+	 * Socket `id` closes: the script called `close()` (`code` and `reason` as given, none when absent), or its page went
+	 * away for good (1001). The host starts the closing handshake, or stops connecting, and reports the `close`.
+	 */
+	| {
+			readonly op: 'socketClose';
+			readonly id: number;
+			readonly code?: number;
+			readonly reason?: string;
+	  };
+
+/**
+ * What a host reports of a socket, in the order it happened: the handshake finished (the subprotocol and extensions
+ * the server chose), a text message, the connection failed, or it closed (as the web's `CloseEvent` reads).
+ */
+export type NativeSocketEvent =
+	| {
+			readonly id: number;
+			readonly type: 'open';
+			readonly protocol: string;
+			readonly extensions: string;
+	  }
+	| { readonly id: number; readonly type: 'message'; readonly data: string }
+	| { readonly id: number; readonly type: 'error' }
+	| {
+			readonly id: number;
+			readonly type: 'close';
+			readonly code: number;
+			readonly reason: string;
+			readonly wasClean: boolean;
+	  };
 
 /** A request as the script made it; `url` is absolute (a relative one rejects in the script, as with no page to resolve it). */
 export type NativeFetchRequest = {
@@ -1588,6 +1842,8 @@ export type NativeFetchRequest = {
 	readonly headers: ReadonlyArray<readonly [string, string]>;
 	/** Text, or a FormData's entries, which the host sends as multipart/form-data with a boundary of its own. */
 	readonly body: string | { readonly form: ReadonlyArray<NativeFormPart> } | null;
+	/** Whether the app's cookie jar sends its cookies with the request and keeps the cookies the response sets (fetch's `credentials`). */
+	readonly cookies: boolean;
 };
 
 /** A FormData entry: its text, or a file by its text or by the host's reference to a file a picker chose. */
@@ -1617,8 +1873,12 @@ export type NativeFetchResponse =
  * A presence attribute (`hidden`, `disabled`) whose binding reads state the build cannot enumerate becomes a style case of its
  * own: the payload's `styleCases` entry with this id holds while the attribute is present.
  */
-export const NATIVE_PRESENCE_STYLE_ATTRIBUTES: ReadonlySet<string> = new Set(['hidden', 'disabled']);
-export const nativeAttributeStyleCaseId = (node: string, attribute: string): string => `case:${node}#${attribute}`;
+export const NATIVE_PRESENCE_STYLE_ATTRIBUTES: ReadonlySet<string> = new Set([
+	'hidden',
+	'disabled',
+]);
+export const nativeAttributeStyleCaseId = (node: string, attribute: string): string =>
+	`case:${node}#${attribute}`;
 
 /** The package and export that name the platform's own pieces (`<native.sheet>`); one place, so the name is cheap to change. */
 export const PLATFORM_PIECES_PACKAGE = DEVICE_MODULE;
@@ -1763,9 +2023,12 @@ export const NATIVE_SCRIPT_DOM_CLASSES: Readonly<Record<string, string | null>> 
 	),
 };
 
-/** Globals a host provides to scripts, by the service behind each; for `url` the build adds the URL Standard's code. */
+/** A web standard's classes as plain JavaScript, which the build adds to a script that uses them, for engines that lack them. */
+export type NativeScriptStandard = 'url' | 'encoding' | 'abort';
+
+/** Globals a host provides to scripts, by the service behind each; for a standard the build adds its code. */
 export const NATIVE_SCRIPT_HOST_GLOBALS: Readonly<
-	Record<string, NativeScriptService | 'engine' | 'url'>
+	Record<string, NativeScriptService | 'engine' | NativeScriptStandard>
 > = {
 	setTimeout: 'timers',
 	clearTimeout: 'timers',
@@ -1781,8 +2044,13 @@ export const NATIVE_SCRIPT_HOST_GLOBALS: Readonly<
 	getComputedStyle: 'engine',
 	URL: 'url',
 	URLSearchParams: 'url',
+	TextEncoder: 'encoding',
+	TextDecoder: 'encoding',
+	AbortController: 'abort',
+	AbortSignal: 'abort',
 	console: 'console',
 	fetch: 'fetch',
+	WebSocket: 'socket',
 	crypto: 'crypto',
 	matchMedia: 'media',
 	devicePixelRatio: 'screen',
@@ -1825,6 +2093,12 @@ export const NATIVE_SCRIPT_DISMISS_EVENT_MEMBERS: ReadonlyArray<ReadonlyArray<st
 ];
 /** A submit handler's binding for its form's entries now, which its event's `target` and `currentTarget` carry for FormData. */
 export const NATIVE_SCRIPT_SUBMITTED_FORM = 'submitted form';
+
+/**
+ * The frame name under which a script `attach` behavior receives its element, and its cleanup that element's id: a name
+ * no source can spell, as the submitted form's.
+ */
+export const NATIVE_SCRIPT_ATTACHED_ELEMENT = 'attached element';
 
 /** Members of a page global a phone answers, read straight off it: the focused element, as a proxy, and the screen's history state. */
 export const NATIVE_SCRIPT_PAGE_MEMBERS: Readonly<Record<string, ReadonlyArray<string>>> = {

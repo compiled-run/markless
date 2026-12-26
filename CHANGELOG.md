@@ -1,14 +1,299 @@
 # Changelog
 
-Every published Markless package shares one version number: the packages
-(`@markless/analyzer`, `@markless/bundler`, `@markless/compiler`,
-`@markless/core`, `@markless/router`, `@markless/runtime`,
-`@markless/serializer`, `@markless/typescript-plugin`, `@markless/vitest-browser`,
-`@markless/web`, and `create-markless`) are always released together at the same
-version, because a project scaffolded by `create-markless` asks for that exact
-version of everything else.
+Every published Markless package is released together under one version number; entries start at 0.2.0.
 
-This file starts at 0.2.0. Earlier versions have no changelog entries.
+## 0.28.0
+
+### General
+
+- **Fixed:** The release checks know the packages another repository releases.
+
+[All 3 commits since v0.27.0](https://github.com/compiled-run/markless/compare/7c3c1ef7a8184fa8ef66fc6168adc03d1bd17174...v0.28.0)
+
+## 0.27.0
+
+### General
+
+- **Faster:** Load the code of a refresh after the page has painted.
+
+### @markless/bundler
+
+- **Faster:** A page with a list no longer loads the markup its layout wrote inside other components.
+- **Fixed:** A long build step is no longer stopped as stalled.
+- **Fixed:** An app installed from npm leaves out the runtime parts it does not use.
+- **Fixed:** An installed app loads exactly what the same app built from source loads.
+
+### @markless/compiler
+
+- **Fixed:** Keep a script's text as written when it holds a character reference.
+- **Fixed:** Advice for writes to document.cookie and other browser objects fits the write.
+- **Faster:** A page no longer loads the attributes of markup only the server renders.
+- **Faster:** A list built from a row template no longer loads the server's render code.
+
+[All 152 commits since v0.26.0](https://github.com/compiled-run/markless/compare/6aab5b45297890c995315887b6e0124fa92bf445...v0.27.0)
+
+## 0.26.0
+
+### Breaking changes
+
+- **General:** Ordinary components, lists and forms keep up with every change, and silent mistakes stop the build.
+
+[All 2 commits since v0.25.0](https://github.com/compiled-run/markless/compare/70e9130b8db92683f07988b1149f53928a17cde0...v0.26.0)
+
+## 0.25.0
+
+### @markless/web
+
+- **Fixed:** A widget an @if arm renders in the browser no longer throws MARKLESS_CALLBACK_SLOT_UNRESOLVED.
+
+[All 2 commits since v0.24.0](https://github.com/compiled-run/markless/compare/741278dbd0ad84d8079c4a1293ac98c493184910...v0.25.0)
+
+## 0.24.0
+
+No user-facing changes in the released packages.
+
+[All 2 commits since v0.23.0](https://github.com/compiled-run/markless/compare/7b4fb51ebc2fb7c48f56f9b613095a5ebc4df0cf...v0.24.0)
+
+## 0.23.0
+
+No user-facing changes in the released packages.
+
+[All 4 commits since v0.22.0](https://github.com/compiled-run/markless/compare/a82a94beed4928ff38d57213e1d413a249623234...v0.23.0)
+
+## 0.22.0
+
+No user-facing changes in the released packages.
+
+[All 7 commits since v0.21.0](https://github.com/compiled-run/markless/compare/1b322bc57f368438e9052bac47f0cda66bc7699a...v0.22.0)
+
+## 0.21.0
+
+No user-facing changes in the released packages.
+
+[All 7 commits since v0.20.0](https://github.com/compiled-run/markless/compare/652e4e8b84871d3aa983aa3cb525c1e420fc65bb...v0.21.0)
+
+## 0.20.0
+
+No user-facing changes in the released packages.
+
+[All 15 commits since v0.19.0](https://github.com/compiled-run/markless/compare/8ac151b9b40cf1cd703a233ef843a7105831c9b4...v0.20.0)
+
+## 0.19.0
+
+**TLDR:** Markless 0.19.0 is about trusting your dev server and your build. A page in dev no longer dies after one failed load, the dev server and the build agree on what they refuse, builds are faster and quieter, and a long list of things that broke on real pages now just work.
+
+### Dev server and build
+
+- In dev, if a page's code fails to load once (for example on a cold server), the next press asks for it again instead of leaving the page dead until you reload.
+- The dev server and the build now give the same verdict on the same code. A value from the request passed to a child component used to be accepted by the build and refused in dev; now both accept it.
+- Your build no longer prints the bundler's plugin-timings notice for Markless's own plugins. When the notice does print, it counts only the plugins your app adds.
+- Builds are faster: the website's client build dropped about 20 seconds across three changes.
+- The dev console prints one load line, then only the steps that ran new code or failed. Pointer moves that cost nothing stay quiet.
+- A long-running dev server relinks a page after a component it uses changes, and a `<Link>` to a page you edited since the tab loaded opens it fresh.
+
+### Pages and data
+
+- A value the server already sent is not fetched again when the page wakes up in the browser.
+- On a client-rendered page, the first click no longer gets lost if the page was still starting up in the background.
+- A handler that awaits `navigate()` sees the new page's elements through a `shared()` handle.
+- `useRequest()` keeps the page's request in streamed sections, on Node and on Workers.
+- A query-only navigation, like switching a tab or a filter, keeps its CSS transitions.
+- Re-asking a value that is still loading starts it over, so a change that lands mid-load is not lost.
+
+### Components and markup
+
+- A plain function, constant or class that a `.tsrx` file exports is a real export on the server and in the browser.
+- An `@empty` block can hold components and control flow.
+- An `attach` inside an `@if` in a list row runs when that branch opens, including rows a `@try` adds later.
+- A list inside an `@if` works in rows built in the browser and in a client-rendered `@try`.
+- Text next to a component in `children` follows its value, and a prop written inline inside a `@for` row reaches the child.
+- A menu above a `@try` keeps working after the `@try` fails or resets.
+- A nested `@try` re-rendered after a refused form send draws the outer `@try` as the page shows it.
+- A `<style>` inside `<noscript>` or `<template>` stays where you wrote it.
+- `element()` handles passed down through several components bind where the innermost one renders them, and `attach` reads a `shared()` element handle as the element.
+
+### Streaming and widgets
+
+- Selects, tab sets and shared widgets that first arrive in a streamed section work on the first press after load, in dev and in production.
+- A section served with the page resumes correctly after a nested section streams into it.
+
+### New apps and your editor
+
+- A fresh pnpm app has `test` and `test:watch` scripts, passes its own check, installs with pnpm 12 without warnings or peer conflicts, and lints its `.tsrx` pages.
+- Completions work for a tag or member typed last in a block, and a component hovers with its parameter named `props`.
+- Page and api code built for Cloudflare can import `cloudflare:workers`.
+
+`@markless/ui`, `@markless/icons` and `@markless/ui-tools` are not part of this release. They ship once their npm publishing is set up.
+
+If `pnpm create markless@latest` still makes a 0.18.0 app today, that is pnpm 12 holding back versions newer than a day. Run `pnpm create markless@0.19.0`, or `npm create markless@latest`, instead.
+
+[All 56 commits since v0.18.0](https://github.com/compiled-run/markless/compare/0e319f667d83c1358f9359b3f0580b64295d044d...v0.19.0)
+
+## 0.18.0
+
+### General
+
+- **Fixed:** The data docs' split loader builds when two pages call it.
+- **Fixed:** A page reading its own props gets no false stale-read warning.
+
+### @markless/bundler
+
+- **Fixed:** Run server modules in source order when a split group's chunks import each other.
+
+[All 63 commits since v0.17.0](https://github.com/compiled-run/markless/compare/ffea850c051aa1c9d96876aa39b538ed86f9c22e...v0.18.0)
+
+## 0.17.0
+
+### Breaking changes
+
+- **@markless/compiler:** Tsconfig names the editor compilers @markless/compiler/editor and @markless/compiler/editor-strict.
+
+### @markless/compiler
+
+- **Fixed:** A storage() declared in a shared() factory is a member read and written through the shared value from any file.
+
+### @markless/typescript-plugin
+
+- **Fixed:** A lone @ in a component body offers the @ snippets with TypeScript 7.
+
+[All 119 commits since v0.16.0](https://github.com/compiled-run/markless/compare/v0.16.0...v0.17.0)
+
+## 0.16.0
+
+### @markless/bundler
+
+- **Fixed:** A typeof check saved in a never-reassigned variable guards a Node global.
+- **Fixed:** On the dev server a streamed page reaches the browser before its slow parts settle, so @pending shows.
+
+### @markless/compiler
+
+- **Fixed:** An @for row reading a shared() value follows writes even when its text names the value.
+- **Fixed:** A handler reading its own element() handle can call a shared() method from another file.
+- **Fixed:** A list in an @if nested in another @if follows its state after the inner @if opens.
+- **Fixed:** Bind an optional callback-prop parameter without its `?`.
+- **Fixed:** A function declared in the component body can be passed to attach.
+- **Fixed:** Refuse a function prop called while a component renders.
+- **Fixed:** A shared() state copied from another file imports each name once.
+
+[All 40 commits since v0.15.0](https://github.com/compiled-run/markless/compare/df65e69a5eb3214d3f331b8c3e6934f5dff240a1...v0.16.0)
+
+## 0.15.0
+
+### General
+
+- **New:** Every standard HTML and SVG attribute typechecks, camelCase spellings write the real name, and router declarations stand alone.
+- **New:** Async error states: @try, @pending and @catch with refreshes that keep content.
+- **Fixed:** Rows added in a docs live block load their own async value.
+- **Fixed:** A refresh keeps shown content however long it takes.
+
+### @markless/bundler
+
+- **Fixed:** A.tsrx save restored to its last transformed text still reloads.
+- **Faster:** Boot build workers only while compiles or chunk reads wait.
+- **Fixed:** .tsrx pages apply stored state from imported components before first paint.
+- **New:** Vite dev and vite build print compiler warnings at their file and line.
+- **Fixed:** A Windows runtime module id starts at its drive letter.
+- **Fixed:** A packed resolver ships no module URL list, so nothing rewrites its table after rendering.
+- **Fixed:** A chunk another plugin fails to render fails the build instead of hanging it.
+- **Fixed:** Production builds ask Rolldown for no debug region comments, instead of rewriting their paths afterwards.
+- **Fixed:** A router page whose overlay lives in a child component installs the overlay behaviour.
+- **Fixed:** A job the pool cannot send no longer strands the jobs queued behind it.
+- **Faster:** A stylesheet keeps one copy of a rule several of its sources repeat.
+- **Fixed:** A page file the watcher reports as changed before added still reloads the dev pages.
+
+### @markless/compiler
+
+- **Fixed:** A page body's shared seed reaches its children.
+- **Fixed:** A document.tsrx that writes <html> is served with one root, and head metadata never takes the scope class.
+- **Fixed:** Rows over an async value refresh in place on route pages.
+- **Fixed:** Reset from @catch works inside attach.
+- **Fixed:** A row component imported from a module that also lists it keeps its props.
+- **Fixed:** A component's handlers and attach bodies read the props they name after resume.
+- **New:** A row may write its own item as list[i] through its index binding.
+- **Fixed:** A row handler reads a destructured @for name at its place on the row item.
+- **New:** A grid of rows of seats compiles, resumes and writes each seat.
+- **Fixed:** A @for inside an @if or @try arm builds for phones.
+- **Fixed:** A child component's prop that follows state or a route param builds for phones.
+- **Fixed:** A <Link> whose attributes follow state, or whose href is a prop or a built path, builds for phones.
+- **Fixed:** Handler reads of a handle through [i] or ?.method(), and state keys deep in a member chain, compile.
+- **Faster:** Place handlers with one line index per module and build each state-lowering scope's lookup once.
+- **Fixed:** Scope @keyframes names per component style block.
+- **Fixed:** Markup a refused @for or arm left out is not refused a second time as "markup outside the root template".
+- **Fixed:** Class instances in state, their methods, and parameter properties fail the build instead of failing silently.
+- **Fixed:** A state() can start from a storage(), state() or computed() value of its component.
+- **Fixed:** A component prop that calls app code runs through the script, as a text or attribute does.
+- **Fixed:** Storage() calls with one key share one value across modules.
+- **Fixed:** A @markless/ui modal inside an @if arm builds, and works each time the arm shows it.
+- **Fixed:** Live text beside an element in a component's children updates.
+- **Fixed:** A <select value> selects its option in the server's HTML.
+- **Fixed:** An expression an @if or @switch arm shows is only computed while the arm's tests hold.
+- **Fixed:** A @for key built from the row's own fields builds and keeps each row with its item.
+- **New:** A shared() value is read by its own name, with no call.
+- **Fixed:** An async shared() method can await.
+- **Fixed:** A subtree shared() value kept in its own file gets a copy per widget.
+- **Fixed:** A shared() method called from another file brings its file's imports.
+- **New:** A subtree shared() widget with no possible root, or split across files, fails the build by name.
+- **Fixed:** A failed link in a chain of async values shows its @catch and the chain as it last settled.
+- **Fixed:** A value reads its own component's state when a same-file component has a prop of that name.
+- **Fixed:** A shared() definition can read another one.
+- **Fixed:** An async computed() in shared() runs on any page that reads it.
+- **Fixed:** A child keyed by the picked id starts from the new subject's data.
+- **Fixed:** A <select value> that reads a computed over an async value renders on the server.
+
+### @markless/runtime
+
+- **Fixed:** Double flush-hold release and stale error on a retried async input.
+- **Fixed:** A throw during a flush pass rejects flush() and leaves the flush idle.
+- **Fixed:** Busy marks follow a chain of async values until each answer lands.
+- **Fixed:** One handler that writes several inputs of an async value starts one run.
+- **Fixed:** A reader held at a value's inputs moves on when the value lands, even when what it reads compares equal.
+
+### @markless/web
+
+- **Fixed:** A resume whose page a navigation swapped while its module loaded leaves the new page alone.
+- **Fixed:** A container boot the page outlived leaves the next page's root alone.
+- **Fixed:** A runtime disposed mid-start or mid-refresh leaves no listeners and commits nothing.
+- **Fixed:** A failed resume import no longer blocks later wakes and clicks.
+- **Fixed:** A resume disposed while its runtime loads stays disposed.
+- **Fixed:** A failed resume import no longer leaves self-wake, return-wake and click paths dead.
+- **Faster:** Wake scripts ship minified like the main resumer.
+- **Fixed:** Keep text typed into a row placed before its records register.
+- **Fixed:** Event resume keeps text typed while its input handler loads.
+- **Fixed:** Served pages keep text typed while its input handler loads.
+- **Fixed:** Next no longer stays disabled when its @try code loads after a click.
+- **Fixed:** A failed refresh keeps @try content when the @catch is empty.
+- **Fixed:** Recovery after a failed refresh keeps focus, caret and typed text.
+- **Fixed:** A handler woken by a link click writes onto the next page.
+- **Fixed:** A row added in the browser under a nested list owner loads its own async value.
+- **Fixed:** An @if arm's text that reads a nested @try's async value shows it.
+- **Fixed:** A handler woken by a link click writes onto the next page, again.
+- **Fixed:** Attach in served @catch content writes state the page shows.
+- **Fixed:** Two browser flakes were framework defects.
+- **Fixed:** Composed @try blocks mark busy only the elements that read the refreshing value.
+- **Fixed:** An event a page receives before its runtime starts is handled when a navigation follows.
+- **Fixed:** @if blocks open in component rows added or rebuilt in an async list.
+- **Fixed:** Components in an @try arm keep their handlers and @if blocks.
+- **Fixed:** A computed over an async prop follows reloads in a click-opened child @if arm.
+- **Fixed:** A child's own @try inside a streamed arm streams its value with the arm, and each arm waits only for its own.
+- **Faster:** A first click in a resumed list finds its row by climbing from the target once.
+- **Fixed:** An @empty arm with live text appears when its list empties and follows its values while shown.
+- **Fixed:** Values derived from storage() follow the saved value a page wakes with.
+- **Fixed:** A @for keyed by its index renders when its items repeat.
+- **Fixed:** A value that lands while an arm's rows wire shows instead of the painted rows (orders poll flake).
+- **Fixed:** A press on an arm still wiring up keeps its place ahead of later presses on that arm.
+- **Faster:** A kept part's carry reads only what the carried state changes (WebKit click to first frame 83 -> 66 ms).
+- **Fixed:** A client render shows a saved storage() value with no interaction.
+- **Fixed:** A component an @if shows later shares the page's one storage() cell for its key.
+- **Fixed:** A page without storage() downloads none of the storage plane.
+- **New:** A storage() value stays in step across open tabs.
+- **Fixed:** A component an @if shows later reads the live shared() value.
+- **Fixed:** A handler in an @if a served @try arm painted runs on its first press.
+
+### Other changes
+
+- **Fixed:** Regression on main from #1063 — a tap on a <label> around a <select> crashed the iOS notes app.
+
+[All 557 commits since v0.14.0](https://github.com/compiled-run/markless/compare/b0649f0cd8eb47345f9fcd59a6a776e93f65eb6e...v0.15.0)
 
 ## 0.14.0
 

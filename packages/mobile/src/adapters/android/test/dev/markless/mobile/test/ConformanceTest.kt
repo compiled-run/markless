@@ -9,12 +9,17 @@ import dev.markless.mobile.core.Js
 import dev.markless.mobile.core.MemoryStore
 import dev.markless.mobile.core.PickedFile
 import dev.markless.mobile.core.JsValue
+import dev.markless.mobile.core.CookieJar
 import dev.markless.mobile.core.Json
 import dev.markless.mobile.core.JsString
 import dev.markless.mobile.core.MarklessDecodeError
 import dev.markless.mobile.core.Node
+import dev.markless.mobile.core.JournalEntry
 import dev.markless.mobile.core.Payload
+import dev.markless.mobile.core.ReaderSet
+import dev.markless.mobile.core.Readers
 import dev.markless.mobile.core.Runtime
+import dev.markless.mobile.core.SocketEvent
 import dev.markless.mobile.core.ScriptEngine
 import dev.markless.mobile.core.ScriptHost
 import dev.markless.mobile.core.TouchPoint
@@ -35,10 +40,13 @@ import dev.markless.mobile.core.num
 import dev.markless.mobile.core.obj
 import dev.markless.mobile.core.str
 import dev.markless.mobile.core.text
+import dev.markless.mobile.style.AppStyle
 import dev.markless.mobile.style.BAND_KEY
 import dev.markless.mobile.style.Edges
 import dev.markless.mobile.style.LaidOutRow
+import dev.markless.mobile.style.LayoutPlan
 import dev.markless.mobile.style.PaddingBox
+import dev.markless.mobile.style.PlanText
 import dev.markless.mobile.style.paddingBox
 import dev.markless.mobile.style.BandAtom
 import dev.markless.mobile.style.BandComparison
@@ -48,10 +56,12 @@ import dev.markless.mobile.style.Rgba
 import dev.markless.mobile.style.Frame
 import dev.markless.mobile.style.Shadow
 import dev.markless.mobile.style.ShadowPaint
+import dev.markless.mobile.style.ShadowStretch
 import dev.markless.mobile.style.CheckboxColors
 import dev.markless.mobile.style.CheckboxMarks
 import dev.markless.mobile.style.GlyphRun
 import dev.markless.mobile.style.StyleExport
+import dev.markless.mobile.style.RowInputs
 import dev.markless.mobile.style.shownRows
 import dev.markless.mobile.style.rowStates
 import dev.markless.mobile.style.SystemFace
@@ -161,6 +171,23 @@ private fun runVector(file: File) {
 	}
 }
 
+/** The counter with its count's reader left out journals nothing for a press, so the vectors above can catch a missing reader. */
+private fun readerLeftOut(counter: File) {
+	val payload = Payload.decode(field(Json.parse(vectorBytes(counter)).obj(counter.name), "payload", counter.name))
+	val runtime = Runtime(payload.copy(readers = Readers(emptyMap(), ReaderSet())))
+	runtime.dispatch("h2", EventName.Activate)
+	check("counter.json with its reader left out journals no text", runtime.dispatch("h2", EventName.Activate).none { it is JournalEntry.Text }) { "a press still journalled the count's text" }
+}
+
+/** A row's slot behind a style case, turned on and off: reading only its readers journals what reading everything does, in order. */
+private fun rowSlotCase(file: File) {
+	val payload = Payload.decode(Json.parse(file.readBytes()))
+	fun journals(p: Payload): List<List<JournalEntry>> = Runtime(p).let { runtime -> List(3) { runtime.dispatch("h0", EventName.Activate) } }
+	val readersOnly = journals(payload)
+	check("row-slot-case.json journals with readers what it does without", readersOnly == journals(payload.copy(readers = null))) { "readers $readersOnly" }
+	check("row-slot-case.json journals each row's slot as the case turns on", readersOnly[0].any { it is JournalEntry.Slot && it.slot == "w@a" }) { "first press ${readersOnly[0]}" }
+}
+
 private fun runVector(file: File, vector: Map<String, Json>, runtime: Runtime) {
 	val mounted = runtime.texts().joinToString(",", "[", "]") { (n, t) -> "[${jsonString(n)},${jsonString(t)}]" }
 	val initial = canonical(field(vector, "initial", file.name))
@@ -206,6 +233,24 @@ private fun runVector(file: File, vector: Map<String, Json>, runtime: Runtime) {
 		if (event == "reject") {
 			val error = field(action, "error", "action").obj("action.error")
 			val journal = runtime.reject(field(action, "continuation", "action").str("action.continuation"), field(error, "name", "error").str("name"), field(error, "message", "error").str("message"))
+			val expected = canonical(field(s, "journal", "steps[$n]"))
+			val actual = journal.joinToString(",", "[", "]") { it.toJson() }
+			check("${file.name} step $n", actual == expected) { "expected $expected\n  actual   $actual" }
+			continue
+		}
+		if (event == "socket") {
+			val events = field(action, "events", "action").arr("action.events").map { e ->
+				val o = e.obj("action.events[]")
+				val id = field(o, "id", "event").num("event.id").toInt()
+				when (val type = field(o, "type", "event").str("event.type")) {
+					"open" -> SocketEvent.Open(id, field(o, "protocol", "event").str("event.protocol"), field(o, "extensions", "event").str("event.extensions"))
+					"message" -> SocketEvent.Message(id, field(o, "data", "event").str("event.data"))
+					"error" -> SocketEvent.Error(id)
+					"close" -> SocketEvent.Close(id, field(o, "code", "event").num("event.code").toInt(), field(o, "reason", "event").str("event.reason"), (field(o, "wasClean", "event") as Json.Bool).value)
+					else -> throw IllegalStateException("socket event type $type")
+				}
+			}
+			val journal = runtime.socket(events)
 			val expected = canonical(field(s, "journal", "steps[$n]"))
 			val actual = journal.joinToString(",", "[", "]") { it.toJson() }
 			check("${file.name} step $n", actual == expected) { "expected $expected\n  actual   $actual" }
@@ -319,6 +364,16 @@ private fun numberFormatting() {
 private fun refuses(name: String, json: String, fragment: String) {
 	val err = try { Payload.decode(json.toByteArray()); null } catch (e: MarklessDecodeError) { e.message }
 	check("refuses $name", err != null && err.contains(fragment)) { "error was: $err" }
+}
+
+/** An app that draws its own header says `navigationBar: false`, and only false: no action bar, as the web shows none. */
+private fun appNavigationBar() {
+	val page = """{"version":"markless.native-view/0","component":"C","route":{"pattern":"/","params":[]},"cells":[],"nodes":[{"kind":"element","id":"h0","element":"div","parent":null}],"events":[],"handlers":[]}"""
+	fun app(field: String) = """{"version":"markless.native-app/0",$field"routes":[{"pattern":"/","params":[],"page":$page}]}"""
+	check("an app keeps its action bar by default", AppPayload.decodeOrNull(Json.parse(app("")))?.navigationBar == true) { "" }
+	check("navigationBar false drops the action bar", AppPayload.decodeOrNull(Json.parse(app("\"navigationBar\":false,")))?.navigationBar == false) { "" }
+	val shown = runCatching { AppPayload.decodeOrNull(Json.parse(app("\"navigationBar\":true,"))) }
+	check("navigationBar true is refused", shown.exceptionOrNull()?.message?.contains("only ever false") == true) { shown.toString() }
 }
 
 private fun decoderStrictness() {
@@ -451,6 +506,151 @@ private fun pressedStyles(text: String, refusesStyle: (String, String, String) -
 	refusesStyle("a group field it does not know", pressed { it.replace("\"after\": \"h0\",", "\"after\": \"h0\", \"stable\": [],") }, "stable")
 }
 
+// A route whose interaction states sit in their own file, as the build ships it: each state is read when its entry is first
+// read, and every entry is the one the inline route gives.
+private fun statesApart(fixtures: File) {
+	val bytes = File(fixtures, "s49-pressed-focused.native-app-style.json").readBytes()
+	val root = Json.parse(bytes).obj("app style")
+	val target = root.getValue("targets").obj("targets").getValue("android").obj("android")
+	val files = HashMap<String, ByteArray>()
+	val routes = target.getValue("routes").arr("routes").mapIndexed { k, r ->
+		val route = LinkedHashMap(r.obj("route"))
+		route["interaction"]?.obj("interaction")?.let { interaction ->
+			val out = java.io.ByteArrayOutputStream()
+			val offsets = arrayListOf(0)
+			val levels = interaction.getValue("levels").arr("levels").map { l ->
+				val level = LinkedHashMap(l.obj("level"))
+				val states = level.getValue("states").arr("states")
+				for (state in states) out.write(state.text().toByteArray()).also { offsets += out.size() }
+				level["states"] = Json.Num(states.size.toDouble())
+				Json.Obj(level)
+			}
+			files["styles/$k.states.json"] = out.toByteArray()
+			route["interaction"] = Json.Obj(linkedMapOf("levels" to Json.Arr(levels), "states" to Json.Obj(linkedMapOf("file" to Json.Str("styles/$k.states.json"), "offsets" to Json.Arr(offsets.map { Json.Num(it.toDouble()) })))))
+		}
+		route["clipping"] = Json.Arr(emptyList())
+		route["faces"] = Json.Arr(listOf(Json.Str("sha256:$k"), Json.Str("system:system-ui:400")))
+		files["styles/$k.json"] = Json.Obj(route).text().toByteArray()
+		Json.Obj(linkedMapOf("pattern" to route.getValue("pattern"), "file" to Json.Str("styles/$k.json")))
+	}
+	val index = Json.Obj(LinkedHashMap(root).also { it["targets"] = Json.Obj(linkedMapOf("android" to Json.Obj(LinkedHashMap(target).also { t -> t["routes"] = Json.Arr(routes) }))) }).text().toByteArray()
+	check("the fixture has a route with its states apart", files.keys.any { it.endsWith(".states.json") }) { "${files.keys}" }
+	val app = runCatching { StyleExport.openApp(index) { files.getValue(it) } }
+	check("opens an app style whose states sit in their own file", app.isSuccess) { app.exceptionOrNull().toString() }
+	val whole = StyleExport.decodeApp(bytes)
+	for ((k, pattern) in (app.getOrNull()?.patterns ?: emptySet()).withIndex()) {
+		val opened = runCatching { app.getOrNull()!!.route(pattern)!! }
+		check("$pattern: decodes with its states apart", opened.isSuccess) { opened.exceptionOrNull().toString() }
+		val got = opened.getOrNull() ?: continue
+		val want = whole.getValue(pattern)
+		check("$pattern: keeps the faces its route lists, in order", got.pageFaces == listOf("sha256:$k", "system:system-ui:400")) { "${got.pageFaces}" }
+		check("$pattern: an inline route without faces lists none", want.pageFaces.isEmpty()) { "${want.pageFaces}" }
+		check("$pattern: the same entries, read last to first, as the inline route's", got.assignments.size == want.assignments.size && got.assignments.indices.reversed().all { got.assignments[it] == want.assignments[it] }) { "${got.assignments.size} of ${want.assignments.size}" }
+		check("$pattern: the same interaction levels", got.interaction == want.interaction) { "" }
+	}
+	val (file, states) = files.entries.first { it.key.endsWith(".states.json") }
+	val short = HashMap(files).also { it[file] = states + " ".toByteArray() }
+	val refused = runCatching { StyleExport.openApp(index) { short.getValue(it) }.let { a -> a.patterns.forEach { p -> a.route(p) } } }
+	check("refuses states whose offsets do not split their file", refused.exceptionOrNull()?.message?.contains("the offsets do not split its file") == true) { refused.exceptionOrNull().toString() }
+}
+
+// App styles as the build ships them (nativeAppStyleFiles in app-style.ts): each route's plan in its own file, which the
+// phone reads as the text Dragon is sent once. Each route lays out from the same plan as the whole app style's.
+// A plan as Dragon lays it out: each entry with its variant's layout tree in place of its number, however the build numbers variants.
+private fun laidOut(text: String): Json {
+	val plan = Json.parse(text) as Json.Obj
+	val variants = (plan.fields["variants"] as Json.Arr?)?.items ?: return plan
+	val fields = LinkedHashMap(plan.fields).also { it.remove("variants") }
+	fields["assignments"]?.let { entries ->
+		fields["assignments"] = Json.Arr((entries as Json.Arr).items.map { e ->
+			val entry = LinkedHashMap((e as Json.Obj).fields)
+			entry["variant"] = variants[(entry.getValue("variant") as Json.Num).value.toInt()]
+			Json.Obj(entry)
+		})
+	}
+	return Json.Obj(fields)
+}
+
+private fun planApart(fixtures: File, name: String) {
+	val shipped = Json.parse(File(fixtures, "$name.files.json").readBytes()).obj("files fixture")
+	val files = shipped.getValue("files").obj("files").mapValues { (_, text) -> text.str("file").toByteArray() }
+	check("$name: a route's plan sits in its own file", files.keys.any { it.endsWith(".plan.json") }) { "${files.keys}" }
+	val index = files.getValue(shipped.getValue("index").str("index"))
+	val app = StyleExport.openApp(index) { files.getValue(it) }
+	val whole = StyleExport.decodeApp(File(fixtures, "$name.native-app-style.json").readBytes())
+	for (pattern in app.patterns) {
+		val got = app.route(pattern)!!
+		val want = whole.getValue(pattern)
+		val (gp, wp) = got.plan!! to want.plan!!
+		check("$name $pattern: Dragon is sent the same plan", laidOut(gp.whole) == laidOut(wp.whole)) { gp.whole.take(200) }
+		// The build renumbers a factored page's combinations (productByArithmetic): a combination is matched by its state values.
+		val key = { e: StyleExport, a: Int -> e.values(a).entries.sortedBy { it.key }.joinToString { "${it.key}=${it.value}" } }
+		val wanted = want.next.indices.associateBy { key(want, it) }
+		val same = { a: Int -> if (gp.grouped) wanted[key(got, a)] ?: -1 else a }
+		check("$name $pattern: each entry's plan is the same", (if (gp.grouped) got.next.indices else got.assignments.indices).all { a -> same(a) >= 0 && laidOut(gp.of(listOf(a))) == laidOut(wp.of(listOf(same(a)))) && gp.entries(listOf(a)) == wp.entries(listOf(same(a))) }) { "" }
+		if (!gp.grouped) check("$name $pattern: the plan with every entry is the same", laidOut(gp.text) == laidOut(wp.text)) { "" }
+		val variants = { p: String -> ((Json.parse(p) as Json.Obj).fields["variants"] as Json.Arr?)?.items }
+		check("$name $pattern: each layout variant is written once", variants(gp.whole)?.let { it.toSet().size == it.size } != false) { "" }
+		check("$name $pattern: the same inline boxes and names", got.inlineBoxes == want.inlineBoxes && got.planNames.indices.all { got.planNames[it] == want.planNames[it] }) { "" }
+	}
+	val (file, plan) = files.entries.first { it.key.endsWith(".plan.json") }
+	val short = HashMap(files).also { it[file] = plan.copyOf(plan.size / 2) }
+	val refused = runCatching { StyleExport.openApp(index) { short.getValue(it) }.let { a -> a.patterns.forEach { p -> a.route(p) } } }
+	check("$name: refuses a plan file its entry ranges do not fit", refused.exceptionOrNull()?.message?.contains("not in order inside its file") == true) { refused.exceptionOrNull().toString() }
+}
+
+// A factored page's entry is composed on the phone; an img in it that draws an image its app loads needs its content box placed,
+// as an ungrouped page's is, or a repaint before the page's first layout at the screen's size has none to draw it in.
+private fun factoredRuntimeImage(fixtures: File) {
+	val image = "{\"kind\":\"runtime-image\",\"fit\":\"cover\",\"position\":[{\"kind\":\"percent\",\"value\":50},{\"kind\":\"percent\",\"value\":50}],\"layer\":true,\"pixelated\":false,\"absent\":null,\"key\":\"dragonRuntimeImage\",\"content\":{\"x\":384,\"y\":384,\"width\":6400,\"height\":3200}}"
+	val text = File(fixtures, "state-groups.native-style.json").readText()
+	val withImage = Regex("(\"id\":\"h1\"[^\\[]*?\"writes\":\\[)").replace(text) { it.value + image + "," }
+	check("the fixture's h1 boxes take an image write", withImage != text) { "no h1 box" }
+	val export = StyleExport.decode(withImage.toByteArray())
+	val images = export.assignments.indices.flatMap { n -> export.assignments[n].nodes.filter { it.runtimeImage != null && it.frame != null }.map { n to it } }
+	check("every factored entry has the img", images.isNotEmpty()) { "none" }
+	val unplaced = images.firstOrNull { it.second.runtimeImagePlace == null }
+	check("a factored entry's img has its content box placed", unplaced == null) { "entry ${unplaced?.first} ${unplaced?.second?.id}" }
+}
+
+// The groups fixture with its product written as arithmetic by the build (productByArithmetic in app-style.ts): every entry,
+// transition and plan entry is the one the stored tables give, the combinations renumbered as mixed-radix numbers.
+private fun productArithmetic(fixtures: File) {
+	val tables = StyleExport.decode(File(fixtures, "state-groups.native-style.json").readBytes())
+	val decoded = runCatching { StyleExport.decode(File(fixtures, "state-groups-arithmetic.native-style.json").readBytes()) }
+	check("decodes a product written as arithmetic", decoded.isSuccess) { decoded.exceptionOrNull().toString() }
+	val got = decoded.getOrNull() ?: return
+	check("as many combinations and entries as the stored tables", got.next.size == tables.next.size && got.assignments.size == tables.assignments.size) { "${got.next.size} ${got.assignments.size}" }
+	for (e in listOf(tables, got)) {
+		val states = e.interaction.flatMap { it.entries }
+		check("each combination's interaction states follow the combinations, in combination order", e.interaction.size == e.next.size && states == (e.next.size until e.assignments.size).toList()) { "$states" }
+	}
+	val key = { e: StyleExport, a: Int -> e.values(a).entries.sortedBy { it.key }.joinToString { "${it.key}=${it.value}" } }
+	val old = tables.next.indices.associateBy { key(tables, it) }
+	val map = got.next.indices.map { n -> old[key(got, n)] ?: -1 }
+	check("every combination is one of the stored tables'", map.none { it < 0 } && map.toSet().size == map.size) { "$map" }
+	if (map.any { it < 0 }) return
+	val wrong = got.next.indices.firstOrNull { n ->
+		val a = map[n]
+		got.assignments[n] != tables.assignments[a] || got.planNames[n] != tables.planNames[a] || got.plan!!.of(listOf(n)) != tables.plan!!.of(listOf(a)) ||
+			got.next[n].withIndex().any { (s, column) -> column.map { map[it] } != tables.next[a][s] }
+	}
+	check("each combination's entry, plan entries, names and transitions are the stored tables'", wrong == null) { "combination $wrong" }
+	check("the initial combination is the stored initial", map[got.initial] == tables.initial) { "${got.initial}" }
+	val numbered = got.next as? dev.markless.mobile.style.NumberedCombinations
+	val misnumbered = got.next.indices.firstOrNull { n ->
+		val values = got.values(n)
+		val digits = got.states.map { st -> st.domain.indexOfFirst { Js.strictEquals(it, values.getValue(st.key)) } }
+		val first = got.next.indices.first { a -> got.states.all { Js.strictEquals(got.values(a).getValue(it.key), values.getValue(it.key)) } }
+		numbered?.combination(digits) != first
+	}
+	check("the combination for a set of state values is the first that has them", numbered != null && misnumbered == null) { "combination $misnumbered" }
+	check("a stored next table numbers no combination", tables.next !is dev.markless.mobile.style.NumberedCombinations) { "" }
+	val broken = File(fixtures, "state-groups-arithmetic.native-style.json").readText().replaceFirst("\"entries\":[", "\"entries\":[99,")
+	val refused = runCatching { StyleExport.decode(broken.toByteArray()) }.exceptionOrNull()?.message
+	check("refuses a table lookup of the wrong size", refused?.contains("entries for its states'") == true) { "error was: $refused" }
+}
+
 // Factored states (dragon.native-style-export/2): Dragon's groups fixture, whose page, state:a, state:b and branch-site:0 tables
 // the host combines. Every entry (each combination, then its interaction states) must be what Dragon's reference composes
 // (state-groups.expected.json, from packages/mobile/src/harness/state-groups-fixture.ts): values, root paint, nodes, plan, names.
@@ -464,6 +664,14 @@ private fun stateGroups(fixtures: File, name: String, combinations: Int) {
 		"],\"next\":[${entries.joinToString(",") { "[]" }}]}}}"
 	val want = StyleExport.decode(plain.toByteArray())
 	val exportText = File(fixtures, "$name.native-style.json").readBytes()
+	val product = Json.parse(exportText).obj("export").field("targets", "export").obj("targets").field("android", "targets").obj("android").field("product", "android").obj("product")
+	val nextWritten = product.field("next", "product").arr("next").map { row -> row.arr("row").map { column -> column.arr("column").map { it.num("cell").toInt() } } }
+	val text = exportText.decodeToString()
+	val tableAt = text.lastIndexOf("\"next\":[[[0,4]")
+	check("$name: the android product's next table starts [[[0,4]", tableAt >= 0) { "" }
+	val past = text.substring(0, tableAt) + "\"next\":[[[0,$combinations]" + text.substring(tableAt + "\"next\":[[[0,4]".length)
+	val refused = try { StyleExport.decode(past.toByteArray()); null } catch (e: MarklessDecodeError) { e.message }
+	check("$name: a next table that reaches past the combinations is refused", refused?.contains("next table names no combination") == true) { "error was: $refused" }
 	val planEntries = Json.parse(exportText).obj("export").field("targets", "export").obj("targets").field("android", "targets").obj("android").field("plan", "android").obj("plan").field("assignments", "plan").arr("assignments")
 	for ((what, decoded) in listOf(
 		"$name's export" to runCatching { StyleExport.decode(exportText) },
@@ -473,6 +681,7 @@ private fun stateGroups(fixtures: File, name: String, combinations: Int) {
 		val got = decoded.getOrNull() ?: continue
 		check("$what: one entry per combination and interaction state", got.assignments.size == entries.size) { "${got.assignments.size} entries, ${entries.size} expected" }
 		check("$what: $combinations combinations of the four tables", got.next.size == combinations) { "${got.next.size} combinations" }
+		check("$what: the next table reads as the export writes it", got.next == nextWritten) { "${got.next.take(2)} != ${nextWritten.take(2)}" }
 		if (name.endsWith("stacked")) check("$what: its layer items sort by layer and z-index", got.assignments.any { a -> a.nodes.count { n -> n.writes.any { it is StyleWrite.PaintOrder } } >= 3 }) { "no combination with three layer items" }
 		var bad = 0
 		var first = ""
@@ -485,6 +694,7 @@ private fun stateGroups(fixtures: File, name: String, combinations: Int) {
 			val names = entries[k].getValue("names").obj("names").mapValues { it.value.str("name") }
 			val problem = when {
 				a.values != w.values -> "values ${a.values} != ${w.values}"
+				got.values(k) != w.values -> "values without composing ${got.values(k)} != ${w.values}"
 				a.canvas != w.canvas || a.body != w.body -> "root paint ${a.canvas}/${a.body} != ${w.canvas}/${w.body}"
 				nodes != w.nodes -> "nodes ${nodes.zip(w.nodes).firstOrNull { (x, y) -> x != y } ?: (nodes.size to w.nodes.size)}"
 				parts != wantParts -> "plan entries differ"
@@ -495,7 +705,31 @@ private fun stateGroups(fixtures: File, name: String, combinations: Int) {
 		}
 		check("$what: every entry is the one Dragon's reference composes", bad == 0) { "$bad of ${entries.size} differ; $first" }
 		check("$what: a factored page's layout line names each group's entry", got.plan!!.groupsLine == ",\"groups\":[0,0,0]") { got.plan!!.groupsLine }
+		// Each entry's band twins, read from the state program, are every assignment whose values differ from its only in the band.
+		check("$what: the fixture has @media bands", got.bandState >= 0) { "" }
+		val twinsWrong = got.assignments.indices.firstOrNull { k ->
+			val values = got.values(k)
+			val alike = got.next.indices.filter { a -> got.values(a).all { (key, value) -> key == BAND_KEY || values[key]?.let { Js.strictEquals(it, value) } == true } }.toSet() + k
+			got.bandTwins(k) != alike
+		}
+		check("$what: each entry's band twins are the assignments that differ from it only in the band", twinsWrong == null) { "entry $twinsWrong: ${twinsWrong?.let { got.bandTwins(it) }}" }
+		// A page area that can select only one band lays out only the twin in it, besides the entry and its assignment.
+		val bandWrong = got.assignments.indices.flatMap { k -> got.bands!!.bands.indices.map { k to it } }.firstOrNull { (k, band) ->
+			val inBand = got.bandTwins(k).filter { a -> a == k || a == got.assignmentOf(k) || got.values(a)[BAND_KEY]?.let { Js.strictEquals(it, JsValue.Num(band.toDouble())) } == true }.toSet()
+			got.bandTwins(k, setOf(band)) != inBand
+		}
+		check("$what: an entry's band twins in one band are the twin in it", bandWrong == null) { "entry and band $bandWrong" }
 	}
+}
+
+/** The plan a layout line reads, as Dragon's harness makes it: the plan sent once ([LayoutPlan.whole]) holding only the entries the line names. */
+private fun laidPlan(plan: LayoutPlan, line: Map<String, Json>): Json {
+	val whole = Json.parse(plan.whole).obj("plan")
+	val entries = line["entries"]?.arr("entries") ?: return Json.Obj(LinkedHashMap(whole))
+	val all = whole.field("assignments", "plan").arr("assignments")
+	val fields = LinkedHashMap(whole)
+	fields["assignments"] = Json.Arr(entries.map { all[it.num("entry").toInt()] })
+	return Json.Obj(fields)
 }
 
 // A list's rows on a factored page (factored-rows.native-style.json: Dragon's rows example with a page state beside the row's
@@ -521,9 +755,10 @@ private fun factoredRows(fixtures: File) {
 	for (c in style.next.indices) {
 		val lines = ArrayList<String>()
 		val rows = { a: Int -> mapOf(repeat.id to listOf("a" to 0, "b" to 1, "c" to 1).map { (key, v) -> LaidOutRow(key, style.next[a][rowState][v], mapOf("h6:text0" to key)) }) }
-		runCatching { style.laidOut(412.0, 915.0, 2.625, { "[\"error\"]" }, rows = rows, rowsLayout = { lines.add(it); "[\"error\"]" }, entries = setOf(c)) }
+		runCatching { style.laidOut(412.0, 915.0, 2.625, { _, _ -> "[\"error\"]" }, rows = rows, rowsLayout = { sent, line -> check("combination $c: the plan sent is the page's", sent === plan) { "" }; lines.add(line); "[\"error\"]" }, entries = setOf(c)) }
 		val line = Json.parse(lines.singleOrNull() ?: continue).obj("line")
-		val got = entriesOf(line.getValue("plan"))
+		check("combination $c: the line holds no plan", "plan" !in line) { line.keys.toString() }
+		val got = entriesOf(laidPlan(plan, line))
 		val page = entriesOf(Json.parse(plan.of(listOf(c))))
 		check("combination $c: the page's entries come first, as before", got.take(tables) == page) { "$got" }
 		check("combination $c: the line names each group's first entry", line.getValue("groups").text() == plan.groupsLine.substringAfter(':')) { line.getValue("groups").text() }
@@ -542,7 +777,7 @@ private fun factoredRows(fixtures: File) {
 	check("a row in another state of its table is laid out from an entry sent after the page's", beyond > 0) { "every row took a page entry" }
 	// A row that reaches another value of the page's h7#class: its states change a table that does not own its boxes.
 	val refused = runCatching {
-		style.laidOut(412.0, 915.0, 2.625, { "[\"error\"]" }, rows = { a -> mapOf(repeat.id to listOf(0, 1).map { v -> LaidOutRow("r$v", style.next[a][pageState][v], emptyMap()) }) }, rowsLayout = { "[\"error\"]" }, entries = setOf(shown))
+		style.laidOut(412.0, 915.0, 2.625, { _, _ -> "[\"error\"]" }, rows = { a -> mapOf(repeat.id to listOf(0, 1).map { v -> LaidOutRow("r$v", style.next[a][pageState][v], emptyMap()) }) }, rowsLayout = { _, _ -> "[\"error\"]" }, entries = setOf(shown))
 	}.exceptionOrNull()?.message
 	check("a row whose states change a table that does not own its boxes is refused", refused?.contains("which does not own the row's boxes") == true) { "error was: $refused" }
 }
@@ -658,6 +893,42 @@ private fun boxShadows(fixtures: File) {
 	check("style export refuses a box-shadow write with another key", err?.contains("dragonShadow.shadows") == true) { "error was: $err" }
 }
 
+// The demo apps' card shadow (--shadow: 0 1px 2px, 0 4px 14px) on notes' /new card at dpr 3, over the canvas and body's background.
+private fun shadowStretches() {
+	val card = listOf(Shadow(false, 0.0, 1.0, 2.0, 0.0, Rgba(0, 0, 0, 15)), Shadow(false, 0.0, 4.0, 14.0, 0.0, Rgba(0, 0, 0, 13)))
+	val square = List(8) { 0.0 }
+	val page = listOf(listOf(-1e7, -1e7, 1e7, 1e7) to square, listOf(0.0, 0.0, 1206.0, 2622.0) to square)
+	fun plan(shadows: List<Shadow> = card, edges: List<Double> = listOf(60.0, 230.0, 1146.0, 2016.0), dpr: Double = 3.0, backdrop: List<Pair<List<Double>, List<Double>>> = page) =
+		ShadowStretch.plan(edges, List(8) { 42.0 }, shadows, dpr, backdrop)
+	val p = plan()
+	// The pad each side: radius 42, offset 12, twice the 42 px blur, and 8; the small box is twice that plus the repeated px.
+	check("a card shadow rasters a small box with the same corners", p?.edges == listOf(60.0, 230.0, 353.0, 523.0) && p.x == 206 && p.dx == 793 && p.y == 376 && p.dy == 1493) { "$p" }
+	check("the backdrop's far edges move back with the box's", p?.backdrop == listOf(listOf(-1e7, -1e7, 1e7 - 793, 1e7 - 1493), listOf(0.0, 0.0, 413.0, 1129.0))) { "${p?.backdrop}" }
+	check("Android's 2.625 puts the offsets on eighths, still exact", plan(edges = listOf(53.0, 201.0, 1027.0, 1771.0), dpr = 2.625) != null) { "" }
+	fun with(edit: (Shadow) -> Shadow) = card.map(edit)
+	check("a spread shadow is not stretched", plan(with { it.copy(spread = 2.0) }) == null) { "" }
+	check("an unblurred shadow is not stretched", plan(with { it.copy(blur = 0.0) }) == null) { "" }
+	check("an offset off the short binary fractions is not stretched", plan(with { it.copy(x = 0.1) }) == null) { "" }
+	check("a box edge off the whole px is not stretched", plan(edges = listOf(60.0, 230.0, 1146.5, 2016.0)) == null) { "" }
+	// A 1/256 px offset past 2^16 px needs more than a float's 24 bits; the bound keeps the pad's headroom too.
+	check("a box past a float's 1/256 steps is not stretched", plan(with { it.copy(y = 1.0 / 256) }, edges = listOf(0.0, 0.0, 1000.0, 131072.0), dpr = 1.0) == null) { "" }
+	check("a box whose pad reaches past them is not stretched", plan(edges = listOf(60.0, 30000.0, 1146.0, 32700.0)) == null) { "" }
+	check("a box well below them is stretched", plan(edges = listOf(60.0, 20000.0, 1146.0, 22000.0)) != null) { "" }
+	check("a blur far out of range is refused, not turned into a pad", plan(with { it.copy(blur = 1e20) }) == null && plan(with { it.copy(blur = 1073741824.0) }) == null) { "" }
+	check("a radius far out of range is refused", ShadowStretch.plan(listOf(60.0, 230.0, 1146.0, 2016.0), List(8) { 1e20 }, card, 3.0, page) == null) { "" }
+	check("an infinite edge is refused", plan(edges = listOf(60.0, 230.0, Double.POSITIVE_INFINITY, 2016.0)) == null) { "" }
+	check("a box no larger than twice its corners is not stretched", plan(edges = listOf(60.0, 230.0, 340.0, 2016.0)) == null) { "" }
+	check("a backdrop edge across the repeated column is not stretched", plan(backdrop = page + (listOf(500.0, 0.0, 1206.0, 2622.0) to square)) == null) { "" }
+	check("a backdrop corner across the repeated column is not stretched", plan(backdrop = page + (listOf(0.0, 0.0, 1206.0, 2622.0) to List(8) { 900.0 })) == null) { "" }
+	check("inset shadows are not in the outer layer", plan(card + Shadow(true, 0.0, 0.0, 0.0, 9.0, Rgba(0, 0, 0, 9))) != null) { "" }
+	check("an inset-only list has no outer layer to stretch", plan(listOf(Shadow(true, 0.0, 1.0, 2.0, 0.0, Rgba(0, 0, 0, 9)))) == null) { "" }
+	// A 3 x 3 layer at page px (10, 20) whose middle column and row repeat twice and once more.
+	val small = ByteArray(36) { if (it % 4 == 0) (it / 4).toByte() else if (it % 4 == 3) -1 else 0 }
+	val big = ShadowStretch(emptyList(), emptyList(), 11, 2, 21, 1).stretch(small, 10, 20, 3, 3)
+	val firsts = (0 until big.size / 4).map { big[4 * it].toInt() }
+	check("a small layer stretches by repeating its column and row", firsts == listOf(0, 1, 1, 1, 2, 3, 4, 4, 4, 5, 3, 4, 4, 4, 5, 6, 7, 7, 7, 8)) { "$firsts" }
+}
+
 private fun paddingBoxes() {
 	val even = paddingBox(Edges(6.0, 6.0, 6.0, 6.0), List(8) { 16.0 })
 	check("an even border insets the padding box and rounds it by the radius less the border", even == PaddingBox(6.0, 6.0, 6.0, 6.0, List(8) { 10.0 })) { "$even" }
@@ -757,6 +1028,10 @@ private fun jsOps() {
 		Js.call("Math.round", listOf(n(-2.5))) to n(-2.0), Js.call("Math.round", listOf(n(2.5))) to n(3.0), Js.call("Math.round", listOf(n(0.49999999999999994))) to n(0.0),
 		Js.call("Math.round", listOf(n(4503599627370497.0))) to n(4503599627370497.0), Js.call("Math.max", listOf()) to n(Double.NEGATIVE_INFINITY), Js.call("Math.max", listOf(n(1.0), n(Double.NaN))) to n(Double.NaN),
 		Js.call("String", listOf()) to str(""), Js.call("Boolean", listOf(str("0"))) to JsValue.Bool(true), Js.call("Math.abs", listOf(str("-3"))) to n(3.0),
+		Js.call("encodeURIComponent", listOf(str("mcp:one é/€ \uD83D\uDE00?#%"))) to str("mcp%3Aone%20%C3%A9%2F%E2%82%AC%20%F0%9F%98%80%3F%23%25"),
+		Js.call("encodeURIComponent", listOf(str("-_.!~*'()AZaz09"))) to str("-_.!~*'()AZaz09"),
+		Js.call("encodeURIComponent", listOf(n(1.5))) to str("1.5"), Js.call("encodeURIComponent", listOf(JsValue.Null)) to str("null"),
+		Js.call("encodeURIComponent", listOf()) to str("undefined"),
 	)
 	for ((n2, pair) in cases.withIndex()) {
 		val (got, want) = pair
@@ -768,6 +1043,8 @@ private fun jsOps() {
 	val posZero = Js.call("Math.max", listOf(n(-0.0), n(0.0))) as JsValue.Num
 	check("Math.max(-0, 0) is 0", 1 / posZero.value > 0) { "${posZero.value}" }
 	check("round keeps -0 for -0.4", 1 / Js.round(-0.4) < 0) { "${Js.round(-0.4)}" }
+	val lone = runCatching { Js.call("encodeURIComponent", listOf(str("a\uD800b"))) }.exceptionOrNull()
+	check("encodeURIComponent of a lone surrogate is a URIError", lone?.message?.startsWith("URIError") == true) { "$lone" }
 }
 
 private fun attributeRule() {
@@ -789,6 +1066,10 @@ private fun routes() {
 	check("route decodes a segment", r.match("/p%C3%A9ar") == mapOf("fruit" to "péar")) { "${r.match("/p%C3%A9ar")}" }
 	check("route keeps a plus", r.match("/a+b") == mapOf("fruit" to "a+b")) { "${r.match("/a+b")}" }
 	check("route refuses another depth", r.match("/a/b") == null && r.match("/") == null) { "" }
+	for ((path, want) in listOf("/tag%3Aone" to "tag:one", "/left%2Fright" to "left/right", "/bad%zz" to "bad%zz", "/bad%E0%A4" to "bad%E0%A4", "/bad%" to "bad%", "/%EF%BC%90" to "\uFF10", "/%\uFF10\uFF10" to "%\uFF10\uFF10")) {
+		check("route decodes $path as decodeURIComponent does", r.match(path) == mapOf("fruit" to want)) { "${r.match(path)}" }
+	}
+	check("a static segment matches decoded", dev.markless.mobile.core.Route("/about", emptyList()).match("/%61bout") == emptyMap<String, String>()) { "" }
 	check("a static route matches itself", dev.markless.mobile.core.Route("/about", emptyList()).match("/about/") == emptyMap<String, String>()) { "" }
 }
 
@@ -811,6 +1092,9 @@ private fun arrays() {
 		"[1,2,3].slice(-2)" to (show(Js.method("slice", arr(n(1.0), n(2.0), n(3.0)), listOf(v(n(-2.0))))) to "[2,3]"),
 		"[1,2,3].slice(2,1)" to (show(Js.method("slice", arr(n(1.0), n(2.0), n(3.0)), listOf(v(n(2.0)), v(n(1.0))))) to "[]"),
 		"[1,null].join('-')" to (show(Js.method("join", arr(n(1.0), JsValue.Null), listOf(v(str("-"))))) to "\"1-\""),
+		"[3,1,1].find(x => x === 1)" to (show(Js.method("find", arr(n(3.0), n(1.0), n(1.0)), listOf(Js.Arg.Callback { args -> JsValue.Bool(args[0] == n(1.0)) }))) to "1"),
+		"[3,1].find((x, i) => i > 0)" to (show(Js.method("find", arr(n(3.0), n(1.0)), listOf(Js.Arg.Callback { args -> JsValue.Bool((args[1] as JsValue.Num).value > 0) }))) to "1"),
+		"[3].find(() => false)" to (show(Js.method("find", arr(n(3.0)), listOf(Js.Arg.Callback { JsValue.Bool(false) }))) to "null"),
 		"[1].concat(2,[3,[4]])" to (show(Js.method("concat", arr(n(1.0)), listOf(v(n(2.0)), v(arr(n(3.0), arr(n(4.0))))))) to "[1,2,3,[4]]"),
 		"map with index" to (show(Js.method("map", arr(str("a"), str("b")), listOf(Js.Arg.Callback { (item, i) -> Js.binary("+", item, i) }))) to "[\"a0\",\"b1\"]"),
 		"'abc'.slice(-2)" to (show(Js.method("slice", str("abc"), listOf(v(n(-2.0))))) to "\"bc\""),
@@ -856,6 +1140,14 @@ private fun appStyle(fixtures: File) {
 	check("decodes the S3 app style", decoded.isSuccess) { decoded.exceptionOrNull().toString() }
 	val routes = decoded.getOrNull() ?: return
 	check("app style routes", routes.keys == setOf("/", "/settings", "/help")) { "${routes.keys}" }
+	var decodes = 0
+	var waited = 0
+	val lazy = AppStyle(routes.keys, { decodes++; routes[it] }, { waited++ })
+	lazy.ahead("/settings")
+	lazy.ahead("/settings")
+	lazy.ahead("/nowhere")
+	check("a route decoded ahead is decoded once and no screen waited for it", lazy.route("/settings") === routes["/settings"] && decodes == 1 && waited == 0) { "decodes $decodes, waited $waited" }
+	check("a route not decoded ahead is decoded when a screen asks", lazy.route("/help") === routes["/help"] && decodes == 2 && waited == 1) { "decodes $decodes, waited $waited" }
 	val raw = Json.parse(bytes).obj("root").getValue("targets").obj("targets").getValue("android").obj("android")
 	val lists = raw.getValue("writes").arr("writes")
 	val settingsRaw = raw.getValue("routes").arr("routes").map { it.obj("route") }.single { it.getValue("pattern") == Json.Str("/settings") }
@@ -1003,14 +1295,39 @@ private fun planTexts() {
 		return """["ok",[$zero,$zero,$zero,$zero],[["h0",$box,null,null,null,null],["h0:text0",$box,null,null,null,null]]]"""
 	}
 	var live: String? = null
-	val laid = style.laidOut(100.0, 100.0, 2.0, { answer(10.0) }, rowsLayout = { line -> live = line; answer(30.0) }, texts = mapOf("h0:text0" to "Home and the garden shed"))
+	val laid = style.laidOut(100.0, 100.0, 2.0, { _, _ -> answer(10.0) }, rowsLayout = { _, line -> live = line; answer(30.0) }, texts = mapOf("h0:text0" to "Home and the garden shed"))
 	check("a changed page text goes to the live layout beside no rows", live?.endsWith(""","rows":[],"texts":[["h0:text0","Home and the garden shed"]],"sticky":true,"textAreas":true}""") == true) { "$live" }
 	check("the live layout's boxes are the page's", laid.assignments[0].byId.getValue("h0").frame?.height == 30.0) { "${laid.assignments[0].byId.getValue("h0").frame}" }
 	// The host draws a text's lines only while its string is the one they were laid out for; the re-laid box carries it (checkpoint H9).
 	check("a re-laid text carries the string its lines are for", laid.assignments[0].byId.getValue("h0:text0").text == "Home and the garden shed") { "${laid.assignments[0].byId.getValue("h0:text0").text}" }
 	var replayed: String? = null
-	style.laidOut(100.0, 100.0, 2.0, { line -> replayed = line; answer(10.0) }, rowsLayout = { throw AssertionError("used the live layout") }, texts = mapOf("h0:text0" to "Home"))
+	style.laidOut(100.0, 100.0, 2.0, { _, line -> replayed = line; answer(10.0) }, rowsLayout = { _, _ -> throw AssertionError("used the live layout") }, texts = mapOf("h0:text0" to "Home"))
 	check("a page text at its laid-out string keeps the recorded layout", replayed != null && "texts" !in replayed!!) { "$replayed" }
+}
+
+/**
+ * The app's cookie jar as a browser keeps one: a response's cookies go back to its origin and a WebSocket address on the same
+ * host, each `Set-Cookie` line is kept, `Max-Age=0` deletes, and a cookie with an expiry outlives the jar where a session one does not.
+ */
+private fun cookieJar() {
+	val file = java.io.File.createTempFile("markless-cookies", null).also { it.delete() }
+	try {
+		val jar = CookieJar(file)
+		val site = java.net.URI("http://127.0.0.1:28761/j71/login")
+		check("a jar starts empty", jar.header(site) == null) { "${jar.header(site)}" }
+		jar.keep(site, mapOf("set-cookie" to listOf("session=j71; Path=/; HttpOnly", "theme=dark; Path=/; Max-Age=3600")))
+		val sent = jar.header(java.net.URI("http://127.0.0.1:28761/j71/me"))?.split("; ")?.sorted()
+		check("both Set-Cookie lines are kept and sent back", sent == listOf("session=j71", "theme=dark")) { "$sent" }
+		val socket = jar.header(java.net.URI("ws://127.0.0.1:28761/j71"))?.split("; ")?.sorted()
+		check("a WebSocket address on the same host gets the cookies", socket == listOf("session=j71", "theme=dark")) { "$socket" }
+		check("another host gets none", jar.header(java.net.URI("http://localhost:28761/j71/me")) == null) { "${jar.header(java.net.URI("http://localhost:28761/j71/me"))}" }
+		val later = CookieJar(file).header(java.net.URI("http://127.0.0.1:28761/j71/me"))
+		check("a cookie with an expiry outlives the jar, a session cookie does not", later == "theme=dark") { "$later" }
+		jar.keep(site, mapOf("Set-Cookie" to listOf("session=; Path=/; Max-Age=0")))
+		check("Max-Age=0 deletes the cookie", jar.header(java.net.URI("http://127.0.0.1:28761/j71/me")) == "theme=dark") { "${jar.header(java.net.URI("http://127.0.0.1:28761/j71/me"))}" }
+	} finally {
+		file.delete()
+	}
 }
 
 /** A row's text its item empties has no box, as on the web: Dragon's layout gives it none, and the row's other boxes keep theirs. */
@@ -1023,14 +1340,48 @@ private fun emptyRowText() {
 	val box = "[$zero,$zero,${hex(10.0)},${hex(10.0)}]"
 	val answer = """["ok",[$zero,$zero,$zero,$zero],[["h0",$box,null,null,null,null],["h1@a",$box,null,null,null,null],["h1@b",$box,null,null,null,null],["h1:text0@b",$box,null,null,null,null]]]"""
 	val rows = { _: Int -> mapOf("repeat:0" to listOf(LaidOutRow("a", 0, mapOf("h1:text0" to "")), LaidOutRow("b", 0, mapOf("h1:text0" to "Milk")))) }
-	val laid = runCatching { style.laidOut(100.0, 100.0, 2.0, { answer }, rows = rows, rowsLayout = { answer }) }
+	val laid = runCatching { style.laidOut(100.0, 100.0, 2.0, { _, _ -> answer }, rows = rows, rowsLayout = { _, _ -> answer }) }
 	check("a row whose text its item empties lays out", laid.isSuccess) { laid.exceptionOrNull().toString() }
 	val nodes = laid.getOrNull()?.assignments?.get(0)?.byId ?: return
 	check("a row's emptied text has no box", nodes["h1:text0@a"]?.frame == null && nodes["h1@a"]?.frame != null) { "${nodes["h1:text0@a"]}" }
 	check("a row's text with a string keeps its box", nodes["h1:text0@b"]?.frame != null && nodes["h1:text0@b"]?.text == "Milk") { "${nodes["h1:text0@b"]}" }
 }
 
-/** A page shaped like the notes note page: Dragon parses the whole plan it is sent, so a layout sends only the assignment it lays out. */
+/**
+ * A list inside a list's row (Dragon's `in`): the rows line sends the inner list once per outer row, hung from that row's copy of
+ * its parent, empty rows included; its copies are `<id>@<outer>@<inner>`, hung from the outer row's copy of the parent.
+ */
+private fun innerListRows() {
+	fun hex(v: Double) = "\"${java.lang.Long.toHexString(v.toRawBits()).padStart(16, '0')}\""
+	val frame = "{\"x\":0,\"y\":0,\"width\":10,\"height\":10}"
+	fun node(id: String, parent: String?) = """{"id":"$id","parent":${parent?.let { "\"$it\"" } ?: "null"},"kind":"element","frame":$frame,"writes":[]}"""
+	val nodes = listOf(node("h0", null), node("h1", "h0"), node("h2", "h1"), node("h3", "h2")).joinToString(",")
+	val export = """{"schema":"dragon.native-style-export/1","targets":{"android":{"backend":"android-views","viewport":{"width":100,"height":100},"dpr":2,"states":[],"initial":0,"next":[[]],"assignments":[{"values":{},"nodes":[$nodes]}],"plan":{"version":"dragon.markless-plan/1"},"planRepeats":[{"id":"repeat:0","parent":"h0","template":["h1"]},{"id":"repeat:1","parent":"h2","template":["h3"],"in":"repeat:0"}]}}}"""
+	val style = StyleExport.decode(export.toByteArray())
+	check("an inner list names its outer list", style.planRepeats.map { it.within } == listOf(null, "repeat:0")) { "${style.planRepeats}" }
+	val zero = hex(0.0)
+	val box = "[$zero,$zero,${hex(10.0)},${hex(10.0)}]"
+	val laidBoxes = listOf("h0", "h1@a", "h2@a", "h3@a@x", "h3@a@y", "h1@b", "h2@b").joinToString(",") { "[\"$it\",$box,null,null,null,null]" }
+	val answer = """["ok",[$zero,$zero,$zero,$zero],[$laidBoxes]]"""
+	val rows = { _: Int ->
+		mapOf(
+			"repeat:0" to listOf(LaidOutRow("a", 0, emptyMap()), LaidOutRow("b", 0, emptyMap())),
+			"repeat:1@a" to listOf(LaidOutRow("x", 0, emptyMap()), LaidOutRow("y", 0, emptyMap())),
+			"repeat:1@b" to emptyList(),
+		)
+	}
+	var line: String? = null
+	val laid = runCatching { style.laidOut(100.0, 100.0, 2.0, { _, _ -> answer }, rows = rows, rowsLayout = { _, sent -> line = sent; answer }) }
+	check("a page with an inner list lays out", laid.isSuccess) { laid.exceptionOrNull().toString() }
+	val lists = line?.let { Json.parse(it) }?.let { (it as Json.Obj).fields["rows"] as? Json.Arr }?.items?.map { it as Json.Obj } ?: emptyList()
+	check("the inner list goes once per outer row, hung from that row's copy of its parent", lists.map { (it.fields["parent"] as? Json.Str)?.value } == listOf("h0", "h2@a", "h2@b")) { "$line" }
+	check("each copy of the inner list sends its own rows, none for an outer row without any", lists.map { l -> (l.fields["rows"] as Json.Arr).items.map { ((it as Json.Obj).fields["key"] as Json.Str).value } } == listOf(listOf("a", "b"), listOf("x", "y"), emptyList())) { "$line" }
+	val byId = laid.getOrNull()?.assignments?.get(0)?.byId ?: return
+	check("an inner row's copy hangs from the outer row's copy of its list's parent", byId["h3@a@x"]?.parent == "h2@a" && byId["h2@a"]?.parent == "h1@a" && byId["h1@b"]?.parent == "h0") { "${byId["h3@a@x"]} ${byId["h2@a"]}" }
+	check("an outer row without inner rows has no inner copies", byId["h3@b@x"] == null) { "${byId.keys}" }
+}
+
+/** A page shaped like the notes note page: Dragon keeps the whole plan, sent once, and a layout's line names only the assignment it lays out. */
 private fun planPerAssignment() {
 	val assignmentCount = 16
 	val statesEach = 64
@@ -1048,11 +1399,52 @@ private fun planPerAssignment() {
 	val zero = "\"${"0".repeat(16)}\""
 	val pressed = style.interaction[3].entries[40]
 	var line: String? = null
-	style.laidOut(100.0, 100.0, 2.0, { l -> line = l; """["ok",[$zero,$zero,$zero,$zero],[]]""" }, entries = setOf(pressed))
+	var given: LayoutPlan? = null
+	style.laidOut(100.0, 100.0, 2.0, { p, l -> given = p; line = l; """["ok",[$zero,$zero,$zero,$zero],[]]""" }, entries = setOf(pressed))
 	val sent = (Json.parse(line!!) as Json.Obj).fields
-	val plan = (sent.getValue("plan") as Json.Obj).fields.getValue("assignments").arr("plan.assignments")
-	check("a layout sends Dragon only the assignment it lays out, as assignment 0", plan.size == 1 && (plan[0] as Json.Obj).fields["entry"] == Json.Num(pressed.toDouble()) && sent["assignment"] == Json.Num(0.0)) { "${plan.size} of $entries assignments, assignment ${sent["assignment"]}" }
-	check("a layout's line is about one assignment's size, not the whole plan's", line!!.length < 4000) { "${line!!.length} chars" }
+	check("a layout's line holds no plan: Dragon keeps the one it was sent once", "plan" !in sent && given === style.plan) { sent.keys.toString() }
+	check("the plan sent once holds every assignment", Json.parse(style.plan!!.whole).obj("plan").field("assignments", "plan").arr("assignments").size == entries) { "" }
+	val plan = laidPlan(style.plan!!, sent).obj("plan").field("assignments", "plan").arr("plan.assignments")
+	check("a layout names only the assignment it lays out, as assignment 0", sent["entries"] == Json.Arr(listOf(Json.Num(pressed.toDouble()))) && plan.size == 1 && (plan[0] as Json.Obj).fields["entry"] == Json.Num(pressed.toDouble()) && sent["assignment"] == Json.Num(0.0)) { "${plan.size} of $entries assignments, assignment ${sent["assignment"]}" }
+	check("a layout's line is small, not the whole plan's size", line!!.length < 4000) { "${line!!.length} chars" }
+
+	// Alike interaction states share a plan entry (a level's planAssignments): the plan sent once holds each entry once, as the
+	// export has it, and a state's line names the entry it shares, which reads the plan its own line used to carry.
+	val shared = 2
+	val sharedLevels = (0 until assignmentCount).joinToString(",") { a ->
+		"""{"tables":{},"addresses":[],"states":[${(0 until statesEach).joinToString(",") { assignment(a) }}],"matches":[${(0 until statesEach).joinToString(",") { """{"active":[],"focus":null,"hover":[]}""" }}],"planAssignments":[${(0 until statesEach).joinToString(",") { s -> "${assignmentCount + s % shared}" }}]}"""
+	}
+	val sharedEntries = assignmentCount + shared
+	val sharedPlan = (0 until sharedEntries).joinToString(",") { k -> """{"variant":0,"entry":$k,"dashed":"${"x".repeat(2400)}"}""" }
+	val sharedStyle = StyleExport.decode(export.replace("\"levels\":[$levels]", "\"levels\":[$sharedLevels]").replace("\"assignments\":[$planAssignments]", "\"assignments\":[$sharedPlan]").toByteArray())
+	val sharedWhole = Json.parse(sharedStyle.plan!!.whole).obj("plan").field("assignments", "plan").arr("assignments")
+	check("the plan sent once holds each shared entry once", sharedWhole.size == sharedEntries) { "${sharedWhole.size} entries for $sharedEntries" }
+	for (s in listOf(0, 1, 41)) {
+		val entry = sharedStyle.interaction[3].entries[s]
+		var sharedLine: String? = null
+		sharedStyle.laidOut(100.0, 100.0, 2.0, { _, l -> sharedLine = l; """["ok",[$zero,$zero,$zero,$zero],[]]""" }, entries = setOf(entry))
+		val named = (Json.parse(sharedLine!!) as Json.Obj).fields
+		val expected = assignmentCount + s % shared
+		check("state $s names the plan entry it shares", named["entries"] == Json.Arr(listOf(Json.Num(expected.toDouble())))) { "${named["entries"]}" }
+		check("state $s reads the plan its own line used to carry", laidPlan(sharedStyle.plan!!, named) == Json.parse(sharedStyle.plan!!.of(listOf(entry)))) { "" }
+	}
+
+	// Read plans are kept up to LayoutPlan.KEPT_CHARS characters, the least recently laid out let go first, the one asked for always.
+	val big = (0 until 3).map { LayoutPlan(PlanText.json("{\"version\":\"dragon.markless-plan/1\",\"pad\":\"${"x".repeat((LayoutPlan.KEPT_CHARS / 2.5).toInt())}\"}", null)) }
+	val reads = IntArray(3)
+	fun keep(i: Int) = big[i].kept { reads[i]++; Any() }
+	keep(0)
+	keep(1)
+	keep(0)
+	keep(2)
+	check("a plan laid out again stays read", reads[0] == 1) { reads.toList().toString() }
+	keep(0)
+	keep(1)
+	check("the plan laid out least recently is let go past the budget, and read again when its page comes back", reads.toList() == listOf(1, 2, 1)) { reads.toList().toString() }
+	val alone = LayoutPlan(PlanText.json("{\"pad\":\"${"x".repeat((LayoutPlan.KEPT_CHARS + 10).toInt())}\"}", null))
+	var aloneReads = 0
+	repeat(2) { alone.kept { aloneReads++; Any() } }
+	check("a plan over the budget on its own is still kept while it is laid out", aloneReads == 1) { "$aloneReads reads" }
 }
 
 /** A style slot journals its new value; the plan's layout gets slot values and its moved write numbers patch the export. */
@@ -1074,7 +1466,7 @@ private fun styleSlots() {
 	val style = StyleExport.decode(export.toByteArray())
 	check("export slots decode", style.slots.map { it.id to it.initial } == listOf("slot:x" to 10.0) && style.slots[0].integer) { "${style.slots}" }
 	var given: Json? = null
-	fun layout(path: String) = { line: String ->
+	fun layout(path: String) = { _: LayoutPlan, line: String ->
 		given = Json.parse(line).obj("line")["slots"]
 		val zero = hex(0.0)
 		"""["ok",[$zero,$zero,$zero,$zero],[["h0",[$zero,$zero,${hex(10.0)},${hex(10.0)}],null,null,null,null]],[["h0","background-color",$path,${hex(200.0)}]]]"""
@@ -1083,7 +1475,7 @@ private fun styleSlots() {
 	check("the layout line carries each slot's bit pattern", given == Json.Arr(listOf(Json.Str(hex(20.0).trim('"'))))) { "$given" }
 	val writes = laid.assignments[0].byId.getValue("h0").writes
 	check("a moved channel patches its write", writes == listOf(StyleWrite.BackgroundColor(Rgba(1, 200, 3, 255)))) { "$writes" }
-	val undecided = style.laidOut(100.0, 100.0, 2.0, { _ ->
+	val undecided = style.laidOut(100.0, 100.0, 2.0, { _, _ ->
 		val zero = hex(0.0)
 		"""["ok",["undecided","m3","an overflow clip on a box the page scrolls"],[["h0",[$zero,$zero,${hex(10.0)},${hex(10.0)}],null,null,null,null]],[]]"""
 	}, listOf(20.0))
@@ -1171,6 +1563,15 @@ private fun rowStyles(fixtures: File) {
 	// The template is laid out at the first value the class lists, `note pinned`: row b's.
 	check("each row takes the assignment its own class reaches", rows[1].assignment == k && rows[0].assignment != k) { "${rows.map { it.assignment }} from $k" }
 	check("a row's text is its own", rows[1].texts["h6:text0"] == "Call the plumber about the kitchen tap before Friday") { "${rows[1].texts}" }
+	// The page is laid out again for its rows only when their inputs moved: read twice with no journal between they are equal and
+	// give the same rows; adding a note moves them.
+	val before = RowInputs(runtime)
+	check("the rows' inputs read twice with no journal between are equal", RowInputs(runtime) == before) { "" }
+	check("equal inputs give the same rows", style.shownRows(page, before)(k) == style.shownRows(page, runtime)(k)) { "" }
+	runtime.dispatch("h7", EventName.Activate)
+	val after = RowInputs(runtime)
+	check("adding a row moves the rows' inputs", after != before) { "" }
+	check("the moved inputs give the new row", style.shownRows(page, after)(k).getValue("repeat:0").size == 3) { "${style.shownRows(page, after)(k)}" }
 }
 
 /** The S23 rung's: each size's aria-pressed is a comparison with the picked size, so its row state lists "true" and "false". */
@@ -1213,11 +1614,53 @@ private fun runtimeImages(fixtures: File) {
 		"[\"${dragonId[n.id] ?: n.id}\",[${listOf(if (top) f.x + 30 else f.x, f.y, f.width, f.height).joinToString(",") { bits(it) }}],$w,null,null,null]"
 	}
 	val answer = "[\"ok\",[${List(4) { bits(0.0) }.joinToString(",")}],[${rows.joinToString(",")}]]"
-	val laid = style.laidOut(409.0, 818.0, 2.625, { answer })
+	val laid = style.laidOut(409.0, 818.0, 2.625, { _, _ -> answer })
 	val moved = laid.assignments[k].byId["h8"]?.runtimeImagePlace
 	check("a phone layout places the content box from its own frame and the export's padding", moved != null && Math.abs(moved.content.x - 77.0) < 1e-9 && moved.content.width == 189.0 && moved.originX == 72.0) { "$moved" }
 	val wide = String(bytes).replace("\"alpha\":255},\"width\":1}", "\"alpha\":255},\"width\":2}")
 	check("a runtime-image write with another outline width is refused", runCatching { StyleExport.decodeApp(wide.toByteArray()) }.isFailure) { "decoded" }
+}
+
+/**
+ * The S49 rung's page (proofs/s49-pressed-focused): pressing the card or focusing the checkbox changes only colours, so Dragon's
+ * planSameLayout pairs each interaction state with its assignment, and the state is made from the assignment's answer.
+ */
+private fun sameLayout(fixtures: File) {
+	val text = File(fixtures, "s49-pressed-focused.native-app-style.json").readText()
+	fun page(same: String? = null) = StyleExport.decodeApp((if (same == null) text else text.replace("\"planSameLayout\":[0,1,0,1]", "\"planSameLayout\":$same")).toByteArray()).getValue("/")
+	val style = page()
+	fun bits(v: Double) = "\"${java.lang.Long.toHexString(v.toRawBits()).padStart(16, '0')}\""
+	// Entry 0's boxes, each 6 device px further right.
+	val framed = style.assignments[0].nodes.filter { it.frame != null }
+	val boxes = framed.map { n ->
+		val f = n.frame!!
+		val w = n.borderWidths?.let { listOf(it.top, it.right, it.bottom, it.left).joinToString(",", "[", "]") { x -> bits(x) } } ?: "null"
+		"[\"${n.id}\",[${listOf(f.x + 6, f.y, f.width, f.height).joinToString(",") { bits(it) }}],$w,null,null,null]"
+	}
+	val marks = framed.filter { it.drawsCheckbox }.map { n -> "[\"${n.id}\",${bits(0.0)},${bits(0.0)},${bits(39.0)},false,${bits(4.0)},${bits(0.0)},${bits(0.0)},${bits(3.0)},[${List(6) { bits(1.0) }.joinToString(",")}],${bits(3.0)}]" }
+	val answer = "[\"ok\",[${List(4) { bits(0.0) }.joinToString(",")}],[${boxes.joinToString(",")}]${if (marks.isEmpty()) "" else ",[\"checkbox-marks\",[${marks.joinToString(",")}]]"}]"
+	var calls = 0
+	val layout = { _: LayoutPlan, _: String -> calls++; answer }
+	val relaid = style.laidOut(402.0, 778.0, 3.0, layout, entries = setOf(0))
+	val pressed = style.interaction[0].entries
+	check("each state of a page lays out as its assignment, by planSameLayout", pressed.all { style.plan!!.classes(listOf(it)) == style.plan.classes(listOf(0)) } && style.plan!!.classes(listOf(0)) != style.plan.classes(listOf(1))) { "${style.interaction}" }
+	check("a state that lays out as a laid entry is laid alike", relaid.laidAlike == pressed.toSet()) { "${relaid.laidAlike} for $pressed" }
+	for (e in pressed) {
+		val made = relaid.assignments[e]
+		check("state $e takes the laid entry's boxes and keeps its own look", made.nodes.map { it.frame } == relaid.assignments[0].nodes.map { it.frame } && made.nodes.map { it.writes } == style.assignments[e].nodes.map { it.writes }) { "$e" }
+	}
+	check("a state made from an answer calls Dragon once in all", calls == 1) { "$calls calls" }
+	style.laidOut(402.0, 778.0, 3.0, layout, entries = setOf(pressed[1]), previous = relaid)
+	check("a state shown later at the same inputs takes the answer it shares", calls == 1) { "$calls calls" }
+	val apart = page("[0,1,2,3]")
+	calls = 0
+	val alone = apart.laidOut(402.0, 778.0, 3.0, layout, entries = setOf(0))
+	apart.laidOut(402.0, 778.0, 3.0, layout, entries = setOf(pressed[0]), previous = alone)
+	check("an entry whose layout input differs is laid out by Dragon", alone.laidAlike.isEmpty() && calls == 2) { "${alone.laidAlike}, $calls calls" }
+	apart.laidOut(390.0, 778.0, 3.0, layout, entries = setOf(0), previous = alone)
+	check("an answer at another size is not reused", calls == 3) { "$calls calls" }
+	for (bad in listOf("[0,1,0]", "[0,1,0,2]", "[0,2,0,1]", "[0,1,0,1.5]"))
+		check("planSameLayout $bad is refused", runCatching { page(bad) }.isFailure) { "decoded" }
 }
 
 /** The S28 rung's: a z-index box in .actions in .card, both with later siblings, which Dragon paints in html's stacking order. */
@@ -1243,6 +1686,19 @@ private fun rehostedStacking(fixtures: File) {
 	val c = clippedPage.assignments[clippedPage.initial]
 	val err = runCatching { c.byId.getValue("h5").let { s -> stackingParent(s, s.writes.filterIsInstance<StyleWrite.PaintOrder>().first(), c, views::contains, "h4") } }.exceptionOrNull()?.message
 	check("a box painted past an ancestor that clips is refused by name", err == "\"h5\" paints in html's stacking order past h4, which clips or scrolls; not implemented on Android") { "$err" }
+	// check-in /settings: the open site list (z-index 5) sits in .picker (position: relative, z-index auto), which Dragon also
+	// paints in html's order; the list is placed in the page's top box, past the ordered ancestor.
+	val ordered = Json.Obj(LinkedHashMap(Json.parse(text).obj("app")).also { app ->
+		val targets = LinkedHashMap(app.getValue("targets").obj("targets"))
+		val android = LinkedHashMap(targets.getValue("android").obj("android"))
+		android["writes"] = Json.Arr(lists.mapIndexed { i, l -> if (i == h4) Json.Arr(l.arr("w") + Json.parse("""{"kind":"paint-order","host":"html","bucket":1,"rank":0,"index":0,"key":"dragonStacking.order"}""")) else l })
+		targets["android"] = Json.Obj(android)
+		app["targets"] = Json.Obj(targets)
+	}).text()
+	val orderedPage = StyleExport.decodeApp(ordered.toByteArray()).getValue("/")
+	val o = orderedPage.assignments[orderedPage.initial]
+	val past = o.byId.getValue("h5").let { s -> stackingParent(s, s.writes.filterIsInstance<StyleWrite.PaintOrder>().first(), o, views::contains, "h4") }
+	check("a box painted past an ancestor that is also paint-ordered is placed in the page's top box", past == "h0") { "$past" }
 }
 
 /** The S45 rung's: texts in inline spans, which Dragon parents to the span's block container, a <p>. */
@@ -1308,7 +1764,7 @@ private fun selectArrows(fixtures: File) {
 	check("decodes a select's arrow write", select.writes.filterIsInstance<StyleWrite.SelectArrow>().map { it.color } == listOf(Rgba(29, 42, 36, 255))) { "${select.writes}" }
 	check("a select with appearance: none draws no arrow", !style.assignments[0].byId.getValue("h5").drawsSelectArrow) { "" }
 	check("the export plans no rows for a select's options", style.planRepeats.isEmpty()) { "${style.planRepeats}" }
-	val out = runCatching { style.laidOut(412.0, 870.0, 2.625, { laid }) }
+	val out = runCatching { style.laidOut(412.0, 870.0, 2.625, { _, _ -> laid }) }
 	check("reads the plan layout's menulist arrows", out.isSuccess) { out.exceptionOrNull().toString() }
 	out.getOrNull()?.let { e ->
 		check("the select takes Dragon's arrow", e.assignments[0].byId.getValue("h3").selectArrow == SelectArrow(2.0, listOf(923.0, 55.0, 933.0, 65.0, 944.0, 55.0))) { "${e.assignments[0].byId.getValue("h3").selectArrow}" }
@@ -1316,7 +1772,7 @@ private fun selectArrows(fixtures: File) {
 	}
 	val parts = (Json.parse(laid) as Json.Arr).items
 	fun layoutFails(name: String, result: String, fragment: String) {
-		val err = runCatching { style.laidOut(412.0, 870.0, 2.625, { result }) }.exceptionOrNull()?.message
+		val err = runCatching { style.laidOut(412.0, 870.0, 2.625, { _, _ -> result }) }.exceptionOrNull()?.message
 		check(name, err != null && err.contains(fragment)) { "error was: $err" }
 	}
 	layoutFails("a select-arrow write with no arrow geometry names the node", Json.Arr(parts.take(3)).text(), "\"h3\" draws a drop-down arrow, but Dragon's layout gives it no arrow geometry")
@@ -1339,7 +1795,7 @@ private fun checkboxMarks(fixtures: File) {
 	val box = style.assignments[0].byId.getValue("h3")
 	val white = Rgba(255, 255, 255, 255)
 	check("decodes a themed checkbox's colours", box.writes.filterIsInstance<StyleWrite.Checkbox>().map { it.colors } == listOf(CheckboxColors(white, Rgba(118, 118, 118, 255), white, Rgba(194, 65, 12, 255), white))) { "${box.writes}" }
-	val out = runCatching { style.laidOut(412.0, 870.0, 2.625, { laid }) }
+	val out = runCatching { style.laidOut(412.0, 870.0, 2.625, { _, _ -> laid }) }
 	check("reads the plan layout's checkbox marks", out.isSuccess) { out.exceptionOrNull().toString() }
 	fun bits(hex: String) = java.lang.Double.longBitsToDouble(java.lang.Long.parseUnsignedLong(hex, 16))
 	val expected = CheckboxMarks(0.0, bits("3ff5000000000000"), bits("404b900000000000"), false, bits("4015000000000000"), bits("3fe0cccccccccccd"), bits("3ff5000000000000"), bits("4005000000000000"),
@@ -1352,7 +1808,7 @@ private fun checkboxMarks(fixtures: File) {
 	}
 	val parts = (Json.parse(laid) as Json.Arr).items
 	fun layoutFails(name: String, result: String, fragment: String) {
-		val err = runCatching { style.laidOut(412.0, 870.0, 2.625, { result }) }.exceptionOrNull()?.message
+		val err = runCatching { style.laidOut(412.0, 870.0, 2.625, { _, _ -> result }) }.exceptionOrNull()?.message
 		check(name, err != null && err.contains(fragment)) { "error was: $err" }
 	}
 	layoutFails("a checkbox write with no marks names the node", Json.Arr(parts.take(3)).text(), "\"h3\" draws a themed checkbox, but Dragon's layout gives it no marks")
@@ -1363,7 +1819,7 @@ private fun checkboxMarks(fixtures: File) {
 	layoutFails("marks for a node with no box are refused", Json.Arr(parts.take(3) + Json.Arr(listOf(suffix[0], Json.Arr((suffix[1] as Json.Arr).items + stray)))).text(), "gives checkbox marks for h9")
 	val arrows = Json.Arr(listOf(Json.Str("menulist-arrows"), Json.Arr(emptyList())))
 	for ((name, order) in listOf("before" to parts.take(3) + arrows + parts[3], "after" to parts + arrows)) {
-		val r = runCatching { style.laidOut(412.0, 870.0, 2.625, { Json.Arr(order).text() }) }
+		val r = runCatching { style.laidOut(412.0, 870.0, 2.625, { _, _ -> Json.Arr(order).text() }) }
 		check("the tagged suffixes are read by tag, the arrows $name the marks", r.getOrNull()?.assignments?.get(0)?.byId?.getValue("h3")?.checkboxMarks == expected) { r.exceptionOrNull().toString() }
 	}
 	val root = Json.parse(bytes) as Json.Obj
@@ -1381,7 +1837,7 @@ private fun slottedSelectArrows(fixtures: File) {
 	val style = StyleExport.decodeApp(File(fixtures, "slotted-select.native-app-style.json").readBytes()).getValue("/")
 	val laid = File(fixtures, "slotted-select.android.layout.json").readText()
 	val values = style.slots.map { it.initial }
-	val out = runCatching { style.laidOut(411.0, 818.0, 2.625, { laid }, values) }
+	val out = runCatching { style.laidOut(411.0, 818.0, 2.625, { _, _ -> laid }, values) }
 	check("a slotted layout with arrows decodes", out.isSuccess) { out.exceptionOrNull().toString() }
 	out.getOrNull()?.let { e ->
 		check("the slotted page's select takes its arrow", e.assignments[0].byId.getValue("h20").selectArrow == SelectArrow(2.0, listOf(1004.0, 34.0, 1014.0, 44.0, 1025.0, 34.0))) { "${e.assignments[0].byId.getValue("h20").selectArrow}" }
@@ -1389,7 +1845,7 @@ private fun slottedSelectArrows(fixtures: File) {
 	}
 	val parts = (Json.parse(laid) as Json.Arr).items
 	fun fails(name: String, result: List<Json>, fragment: String) {
-		val err = runCatching { style.laidOut(411.0, 818.0, 2.625, { Json.Arr(result).text() }, values) }.exceptionOrNull()?.message
+		val err = runCatching { style.laidOut(411.0, 818.0, 2.625, { _, _ -> Json.Arr(result).text() }, values) }.exceptionOrNull()?.message
 		check(name, err != null && fragment in err) { "error was: $err" }
 	}
 	fails("a slotted layout's arrows must be tagged", parts.take(4) + Json.Arr(listOf(Json.Str("other"), Json.Arr(emptyList()))), "unknown tag other")
@@ -1409,11 +1865,16 @@ fun main(args: Array<String>) {
 	appStyle(File(System.getProperty("markless.fixtures") ?: error("set -Dmarkless.fixtures")))
 	appCanvas(File(System.getProperty("markless.fixtures") ?: error("set -Dmarkless.fixtures")))
 	dashedBorders(File(System.getProperty("markless.fixtures") ?: error("set -Dmarkless.fixtures")))
+	statesApart(File(System.getProperty("markless.fixtures") ?: error("set -Dmarkless.fixtures")))
+	productArithmetic(File(System.getProperty("markless.fixtures") ?: error("set -Dmarkless.fixtures")))
+	for (name in listOf("s55-shared-plan-entries", "state-groups")) planApart(File(System.getProperty("markless.fixtures") ?: error("set -Dmarkless.fixtures")), name)
+	factoredRuntimeImage(File(System.getProperty("markless.fixtures") ?: error("set -Dmarkless.fixtures")))
 	stateGroups(File(System.getProperty("markless.fixtures") ?: error("set -Dmarkless.fixtures")), "state-groups", 16)
 	stateGroups(File(System.getProperty("markless.fixtures") ?: error("set -Dmarkless.fixtures")), "state-groups-stacked", 16)
 	factoredRows(File(System.getProperty("markless.fixtures") ?: error("set -Dmarkless.fixtures")))
 	outlines(File(System.getProperty("markless.fixtures") ?: error("set -Dmarkless.fixtures")))
 	boxShadows(File(System.getProperty("markless.fixtures") ?: error("set -Dmarkless.fixtures")))
+	shadowStretches()
 	paddingBoxes()
 	textLines(File(System.getProperty("markless.fixtures") ?: error("set -Dmarkless.fixtures")))
 	systemFonts(File(System.getProperty("markless.fixtures") ?: error("set -Dmarkless.fixtures")))
@@ -1428,18 +1889,24 @@ fun main(args: Array<String>) {
 	slottedSelectArrows(File(System.getProperty("markless.fixtures") ?: error("set -Dmarkless.fixtures")))
 	checkboxMarks(File(System.getProperty("markless.fixtures") ?: error("set -Dmarkless.fixtures")))
 	decoderStrictness()
+	appNavigationBar()
 	styleSlots()
 	rehostedStacking(File(System.getProperty("markless.fixtures") ?: error("set -Dmarkless.fixtures")))
+	sameLayout(File(System.getProperty("markless.fixtures") ?: error("set -Dmarkless.fixtures")))
 	flattenedInline(File(System.getProperty("markless.fixtures") ?: error("set -Dmarkless.fixtures")))
 	rowFlattenedInline(File(System.getProperty("markless.fixtures") ?: error("set -Dmarkless.fixtures")))
 	planTexts()
 	emptyRowText()
+	cookieJar()
+	innerListRows()
 	planPerAssignment()
 	val dirs = args.map(::File)
 	for (d in dirs) if (File(d, "scroll").isDirectory) scrollVectors(d)
 	val files = dirs.flatMap { d -> d.listFiles { f -> f.name.endsWith(".json") }?.sortedBy { it.name } ?: error("no vector directory $d") }
 	if (files.isEmpty()) { println("FAIL no conformance vectors in ${args.joinToString()}"); failures++ }
 	for (f in files) try { runVector(f) } catch (e: Exception) { failures++; println("FAIL ${f.name}: $e") }
+	files.firstOrNull { it.name == "counter.json" }?.let(::readerLeftOut)
+	for (d in dirs) File(d, "readers/row-slot-case.json").takeIf { it.isFile }?.let(::rowSlotCase)
 	println("$passes passed, $failures failed")
 	exitProcess(if (failures == 0) 0 else 1)
 }

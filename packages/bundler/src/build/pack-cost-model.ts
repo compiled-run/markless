@@ -14,6 +14,9 @@ export const PACK_COST_MODEL = {
 	fileOverheadGzipKb: 0.5,
 	// The same for a lazy sibling, which imports its first half's bindings (router fixture landings: 0.96-1.00).
 	lazySiblingOverheadGzipKb: 1,
+	// A closed arm's file around its code (landing imports, exports, pack registration), output gzip less the
+	// planner's gzip of its modules: bench /settings 563 (5 modules), closed-arm repro 618 (1 module).
+	revealFileFramingGzipBytes: 590,
 	// Smallest deferred pack worth a file of its own; below it the per-file overhead dominates.
 	minDeferredGzipKb: 1,
 	// Pre-tree-shake module source to shipped gzip bytes, for planning before output exists.
@@ -49,6 +52,24 @@ export function mergeIntoWiderPack(
 // Moving code no first use needs off the boot path pays only when it outweighs the file it adds.
 export function deferralPays(gzipKb: number, model: PackCostModel = PACK_COST_MODEL): boolean {
 	return gzipKb >= model.minDeferredGzipKb;
+}
+
+// A closed arm's own file pays when the bytes it takes off the landing file outweigh what the page then
+// downloads in total: the file's framing, the compression the arm loses apart from the landing code, and
+// the static imports its file brings that the landing does not hold.
+export function revealSplitPays(
+	input: {
+		readonly armGzipBytes: number;
+		readonly importsGzipBytes: number;
+		readonly landingGzipBytes: number;
+		readonly togetherGzipBytes: number;
+	},
+	model: PackCostModel = PACK_COST_MODEL,
+): boolean {
+	const saving = input.togetherGzipBytes - input.landingGzipBytes;
+	const added =
+		input.armGzipBytes + input.importsGzipBytes + model.revealFileFramingGzipBytes - saving;
+	return saving > added;
 }
 
 // A lazy sibling still loads in the landing round: it takes its bytes off the first event's path on the

@@ -252,7 +252,10 @@ export const branchDomain = (branch: Extract<PayloadNode, { kind: 'branch' }>): 
 
 const URL_ROOT = 'https://markless.invalid/';
 
-/** The font files the stylesheets' `@font-face` rules name by a relative url, resolved as the web resolves a stylesheet's url(). */
+/**
+ * The font files the stylesheets' `@font-face` rules name: a relative url resolved as the web resolves a stylesheet's
+ * url(), a root-relative one as the file the app serves there.
+ */
 export function stylesheetFonts(
 	stylesheets: ReadonlyArray<NativeStylesheet>,
 ): NonNullable<NativeStyleInput['fonts']> {
@@ -264,9 +267,12 @@ export function stylesheetFonts(
 		const absolute = sheet.file.startsWith('/');
 		const base = new URL(sheet.file.split('/').map(encodeURIComponent).join('/'), URL_ROOT);
 		for (const url of fontFaceSources(sheet.cssText)) {
-			if (URL.canParse(url) || url.startsWith('/')) continue;
-			const path = decodeURIComponent(new URL(url, base).pathname);
-			const file = absolute ? path : path.slice(1);
+			if (URL.canParse(url) || url.startsWith('//')) continue;
+			const path = url.startsWith('/')
+				? undefined
+				: decodeURIComponent(new URL(url, base).pathname);
+			const file = path === undefined ? sheet.served?.[url] : absolute ? path : path.slice(1);
+			if (file === undefined) continue;
 			const seen = fonts.get(url);
 			if (seen && seen.file !== file)
 				throw new Error(
@@ -530,7 +536,10 @@ export function nativeStyleInput(
 	);
 	const initialCells = new Map(payload.cells.map((cell) => [cell.id, cell.initial]));
 	// A <select>'s @for over a constant list becomes plain options, so Dragon can measure its widest option.
-	const optionRows = new Map<string, ReadonlyArray<string>>();
+	const optionRows = new Map<
+		string,
+		ReadonlyArray<{ readonly key: string; readonly item: string }>
+	>();
 	for (const node of nodes) {
 		if (
 			node.kind !== 'repeat' ||
@@ -546,11 +555,15 @@ export function nativeStyleInput(
 		if (!items.every((item) => !item.spread && 'literal' in item.value)) continue;
 		optionRows.set(
 			node.id,
-			items.map((item, index) =>
-				node.byIndex
-					? String(index)
-					: String((item.value as { readonly literal: unknown }).literal),
-			),
+			items.map((item, index) => {
+				const { literal } = item.value as {
+					readonly literal: Parameters<typeof formatNativeValue>[0];
+				};
+				return {
+					key: node.byIndex ? String(index) : String(literal),
+					item: formatNativeValue(literal),
+				};
+			}),
 		);
 	}
 	// A sheet's document holds only the branches inside it: the arms of the page's branches around it are always shown there.
@@ -561,7 +574,7 @@ export function nativeStyleInput(
 		arm && documentBranches.has(arm.branch) ? { arm } : {};
 	// A branch an outer arm hides keeps a value no box reads, since each arm inside it also needs that outer arm: its first.
 	const repeats = nodes.flatMap((node) =>
-		node.kind === 'repeat' && !node.row && !optionRows.has(node.id)
+		node.kind === 'repeat' && !optionRows.has(node.id)
 			? [
 					{
 						id: node.id,
@@ -601,10 +614,11 @@ export function nativeStyleInput(
 						: '',
 			)
 			.join('');
-	// A text the build reads as '' from expressions it cannot know (an unshown arm's data, the route's params) stands in as a
-	// no-break space: Dragon lays out no box for an empty text, and the host lays the real text out in that box on the phone.
-	const standIn = (text: string, parts: TextParts) =>
-		text === '' && parts.some((part) => 'expr' in part) ? '\u00a0' : text;
+	// A text the build reads as '' from cells or expressions that change on the phone (a field's value, an unshown arm's data,
+	// the route's params) stands in as a no-break space: Dragon lays out no box for an empty text, and the host lays the real
+	// text out in that box on the phone. A text that follows style states is given to Dragon in each state, its cells included.
+	const standIn = (text: string, parts: TextParts, followsStates = false) =>
+		text === '' && parts.some((part) => 'expr' in part || ('cell' in part && !followsStates)) ? '\u00a0' : text;
 	return {
 		version: NATIVE_STYLE_INPUT_VERSION,
 		component: payload.component,
@@ -618,16 +632,28 @@ export function nativeStyleInput(
 			const rows = node.row ? optionRows.get(node.row) : undefined;
 			if (rows) {
 				const list = nodes.find((candidate) => candidate.id === node.row)!;
-				return rows.map((key, index): NativeStyleInput['nodes'][number] => {
+				return rows.map(({ key, item }, index): NativeStyleInput['nodes'][number] => {
 					const parent =
 						node.parent === list.parent ? node.parent! : `${node.parent}@${index}`;
 					const arm = placed(node.arm ?? list.arm);
+					// An option in an arm not shown at mount reads its row's item from the constant list.
+					const unshownOption = (parts: TextParts) =>
+						standIn(
+							parts
+								.map((part) =>
+									'expr' in part && 'item' in part.expr && part.expr.item === node.row
+										? item
+										: unshownText([part]),
+								)
+								.join(''),
+							parts,
+						);
 					if (node.kind === 'text')
 						return {
 							kind: 'text',
 							id: `${node.id}@${index}`,
 							parent,
-							text: initial.get(`${node.id}@${key}`) ?? '',
+							text: initial.get(`${node.id}@${key}`) ?? unshownOption(node.parts),
 							...arm,
 						};
 					if (node.kind !== 'element')
@@ -688,7 +714,7 @@ export function nativeStyleInput(
 						parent: sheet && parent === sheet.id ? sheet.parent! : parent,
 						text: node.row
 							? rowText(node.id)
-							: standIn(initial.get(node.id) ?? unshownText(node.parts), node.parts),
+							: standIn(initial.get(node.id) ?? unshownText(node.parts), node.parts, follows),
 						...(textByState.some((entry) => entry.value !== textByState[0]!.value)
 							? { textByState }
 							: {}),

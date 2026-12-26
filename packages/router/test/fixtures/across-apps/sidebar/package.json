@@ -1,0 +1,5 @@
+{
+	"name": "@acme/sidebar",
+	"private": true,
+	"type": "module"
+}

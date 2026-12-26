@@ -3,6 +3,7 @@
 // runs in /_code-frame.html and compiles in the one Web Worker the session starts, where the
 // bundler's Node-only imports are swapped for in-memory stand-ins.
 import { execFile } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { isAbsolute, join } from 'node:path';
@@ -11,6 +12,9 @@ import { promisify } from 'node:util';
 import type { Plugin } from 'vite';
 import type { CodePrefetchManifest } from '../components/docs/code/prefetch.ts';
 import { codePrefetchManifest, type PrefetchBundle } from './code-prefetch.ts';
+import { BRAND_FONT_FACES, brandFontMode, type BrandFontMode } from './brand-font.ts';
+import { INK_PALETTE } from '../components/docs/code/ink-paths.ts';
+import { asset } from '../site-base.ts';
 
 const RUNTIME_SOURCES_SCRIPT = fileURLToPath(new URL('./code-runtime-sources.ts', import.meta.url));
 
@@ -47,14 +51,36 @@ const BROWSER_ENTRIES: Readonly<Record<string, { readonly file: string; readonly
 		name: 'code-live',
 	},
 };
+/** Loaded only at a press, so without a scan at start the dev server finds their packages then, prepares them and reloads the page. */
+const PRESS_ENTRIES = [
+	...Object.values(BROWSER_ENTRIES).map(({ file }) => file),
+	`${CODE_DIR}compile-worker.ts`,
+	fileURLToPath(new URL('../components/docs/sound.ts', import.meta.url)),
+];
 /** The server render reads the prefetch lists from this module; the browser gets empty lists. */
 export const CODE_PREFETCH_MODULE = 'virtual:code-prefetch';
 /** Where the browser build writes the lists, in its output dir; the server build, which follows it, reads them from there. */
 export const CODE_PREFETCH_FILE = '_code-prefetch.json';
 const EMPTY_MANIFEST: CodePrefetchManifest = { session: [], live: [], cache: [], blocks: {} };
 const FONT_DIR = fileURLToPath(new URL('../styles/fonts/', import.meta.url));
-const FRAME_FONTS = ['ShantellSans-latin-variable.woff2', 'JoyElia-Regular.woff2', 'JoyElia-Bold.woff2'] as const;
-type FrameFonts = Readonly<Record<(typeof FRAME_FONTS)[number], string>>;
+const BODY_FONT = 'ShantellSans-latin-variable.woff2';
+const CODE_FONT = 'Recursive-upright-300-800.woff2';
+type FrameFonts = Readonly<Record<string, string>>;
+
+function frameFontFiles(mode: BrandFontMode): readonly string[] {
+	const brand = mode === 'brand' ? BRAND_FONT_FACES.map(({ woff2 }) => woff2) : [];
+	return [BODY_FONT, ...brand, CODE_FONT];
+}
+
+function frameFontFaces(fonts: FrameFonts): string {
+	const face = (family: string, weight: string, url: string | undefined) =>
+		`@font-face{font-family:'${family}';font-weight:${weight};font-display:swap;src:url('${url}') format('woff2')}`;
+	const brand = BRAND_FONT_FACES.every(({ woff2 }) => fonts[woff2])
+		? BRAND_FONT_FACES.map(({ weight, woff2 }) => face('Joy Elia', weight, fonts[woff2]))
+		: [face('Joy Elia', '400 700', fonts[BODY_FONT])];
+	return [face('Shantell Sans', '400 700', fonts[BODY_FONT]), ...brand, face('Recursive', '300 800', fonts[CODE_FONT])].join('');
+}
+
 const BUNDLER_SWAPS: Readonly<Record<string, string>> = {
 	'node:fs': `${CODE_DIR}source-fs.ts`,
 	'node:fs/promises': `${CODE_DIR}source-fs.ts`,
@@ -62,6 +88,7 @@ const BUNDLER_SWAPS: Readonly<Record<string, string>> = {
 	vite: `${CODE_DIR}bundler-shims.ts`,
 	'vite/module-runner': `${CODE_DIR}bundler-shims.ts`,
 	'rolldown/experimental': `${CODE_DIR}oxc-transform.ts`,
+	'rolldown/utils': `${CODE_DIR}oxc-transform.ts`,
 };
 
 // Every source the swap answers; any other import never leaves rolldown.
@@ -98,7 +125,8 @@ export function codeFrameHtml(
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title>Code result</title>
-<style>@font-face{font-family:'Shantell Sans';font-style:normal;font-weight:400 700;font-display:swap;src:url('${fonts['ShantellSans-latin-variable.woff2']}') format('woff2')}@font-face{font-family:'Joy Elia';font-weight:400;font-display:swap;src:url('${fonts['JoyElia-Regular.woff2']}') format('woff2')}@font-face{font-family:'Joy Elia';font-weight:700;font-display:swap;src:url('${fonts['JoyElia-Bold.woff2']}') format('woff2')}html{background:transparent;color-scheme:light}html.dark{color-scheme:dark}body{margin:0;color:CanvasText;font-family:system-ui,sans-serif}</style>
+<style>${frameFontFaces(fonts)}html{background:transparent;color-scheme:light;overflow:clip;-webkit-tap-highlight-color:transparent}html.dark{color-scheme:dark}body{margin:0;color:CanvasText;font-family:system-ui,sans-serif}</style>
+<link rel="stylesheet" href="${asset(INK_PALETTE)}">
 ${preloads.map((href) => `<link rel="modulepreload" href="${href}">`).join('\n')}
 <script type="module" src="${script}"></script>
 </head>
@@ -107,8 +135,8 @@ ${preloads.map((href) => `<link rel="modulepreload" href="${href}">`).join('\n')
 `;
 }
 
-function frameFonts(url: (font: (typeof FRAME_FONTS)[number]) => string): FrameFonts {
-	return Object.fromEntries(FRAME_FONTS.map((font) => [font, url(font)])) as FrameFonts;
+function frameFonts(files: readonly string[], url: (font: string) => string): FrameFonts {
+	return Object.fromEntries(files.map((font) => [font, url(font)]));
 }
 
 /** The in-browser compiler never passes native collectors, so their call sites in the analyzer fold away from its build. */
@@ -140,6 +168,56 @@ export function codeCompilerSwaps(): Plugin {
 	};
 }
 
+const TSUI_YUKU_ENTRY = createRequire(import.meta.url).resolve('@markless/yuku');
+const YUKU_ENTRY = createRequire(TSUI_YUKU_ENTRY).resolve('yuku');
+const TSUI_PARSER_FILE = createRequire(import.meta.url).resolve('@markless/yuku/yuku-tsui.wasm');
+const PARSER_WASM = `${CODE_DIR}parser-wasm.ts`;
+const PARSER_URL_MODULE = 'virtual:code-parser-url';
+const PARSER_IDS: Readonly<Record<string, string>> = {
+	'#wasm': '\0markless:yuku-wasm',
+	'#core': '\0markless:tsui-core',
+	[PARSER_URL_MODULE]: `\0${PARSER_URL_MODULE}`,
+};
+const PARSER_MODULES: Readonly<Record<string, (url: string) => string>> = {
+	'\0markless:yuku-wasm': () => `export { parserModule as default } from ${JSON.stringify(PARSER_WASM)};\n`,
+	'\0markless:tsui-core': () =>
+		`import { Core } from ${JSON.stringify(YUKU_ENTRY)};\nimport { parserModule } from ${JSON.stringify(PARSER_WASM)};\nexport const dialect = new Core({ wasm: parserModule });\n`,
+	[`\0${PARSER_URL_MODULE}`]: (url) => `export default ${JSON.stringify(url)};\n`,
+};
+
+/** The TSUI parser binary as the site ships it: its own hashed file, which both playground workers download. */
+export function tsuiParserAsset(assetsDir: string): { readonly fileName: string; readonly source: Uint8Array } {
+	const source = readFileSync(TSUI_PARSER_FILE);
+	const hash = createHash('sha256').update(source).digest('base64url').slice(0, 8);
+	return { fileName: `${assetsDir}/yuku-tsui-${hash}.wasm`, source };
+}
+
+/**
+ * The playground workers parse and print on the TSUI core alone, compiled from the binary at `parserUrl()`:
+ * @markless/yuku's `#core` and yuku's `#wasm` both take that one module, so no base64 copy of any parser is built in.
+ */
+export function codeParserCore(parserUrl: () => string): Plugin {
+	return {
+		name: 'compiled-website:code-parser-core',
+		enforce: 'pre',
+		resolveId: {
+			filter: { id: /^(?:#wasm|#core|virtual:code-parser-url)$/ },
+			handler(source, importer) {
+				if (this.environment?.config.consumer === 'server') return null;
+				if (source === '#wasm' && importer !== YUKU_ENTRY) return null;
+				if (source === '#core' && importer !== TSUI_YUKU_ENTRY) return null;
+				return PARSER_IDS[source] ?? null;
+			},
+		},
+		load: {
+			filter: { id: /^\0(?:markless:yuku-wasm|markless:tsui-core|virtual:code-parser-url)$/ },
+			handler(id) {
+				return PARSER_MODULES[id]?.(parserUrl()) ?? null;
+			},
+		},
+	};
+}
+
 /** The dev server has no bundle to list, so dev prefetches the entries it serves unbundled. */
 function devPrefetchManifest(base: string): CodePrefetchManifest {
 	const url = (name: string) => `${base}@fs${BROWSER_ENTRIES[name]!.file}`;
@@ -155,10 +233,17 @@ export function codeClient(): Plugin[] {
 	let base = '/';
 	let command = 'serve';
 	let frameRef = '';
-	const fontRefs = new Map<(typeof FRAME_FONTS)[number], string>();
+	const fontFiles = frameFontFiles(brandFontMode(FONT_DIR));
+	const fontRefs = new Map<string, string>();
 	let runtimeSources: Promise<Record<string, string[]>> | undefined;
 	const entryRefs = new Map<string, string>();
 	let clientOutDir = '';
+	let assetsDir = 'assets';
+	let parserFile = '';
+	const parserUrl = () => {
+		if (!parserFile) throw new Error('A playground worker is built before the browser build emitted the TSUI parser binary');
+		return `${base}${parserFile}`;
+	};
 	return [
 		codeCompilerSwaps(),
 		{
@@ -166,12 +251,14 @@ export function codeClient(): Plugin[] {
 			config() {
 				return {
 					define: COMPILE_WORKER_DEFINE,
-					worker: { format: 'es' as const, plugins: () => [codeCompilerSwaps()] },
+					optimizeDeps: { entries: PRESS_ENTRIES },
+					worker: { format: 'es' as const, plugins: () => [codeCompilerSwaps(), codeParserCore(parserUrl)] },
 				};
 			},
 			configResolved(config) {
 				base = config.base;
 				command = config.command;
+				assetsDir = config.environments?.client?.build?.assetsDir ?? config.build.assetsDir ?? assetsDir;
 				// Each environment resolves its own config; the browser's output dir is the same in every one.
 				const client = config.environments?.client?.build?.outDir ?? config.build.outDir;
 				clientOutDir = isAbsolute(client) ? client : join(config.root, client);
@@ -184,7 +271,7 @@ export function codeClient(): Plugin[] {
 					res.end(
 						codeFrameHtml(
 							`${base}@fs${FRAME_ENTRY}`,
-							frameFonts((font) => `${base}@fs${FONT_DIR}${font}`),
+							frameFonts(fontFiles, (font) => `${base}@fs${FONT_DIR}${font}`),
 						),
 					);
 				});
@@ -198,7 +285,10 @@ export function codeClient(): Plugin[] {
 				runtimeSources = siteRuntimeSources();
 				runtimeSources.catch(() => {});
 				frameRef = this.emitFile({ type: 'chunk', id: FRAME_ENTRY, name: 'code-frame' });
-				for (const font of FRAME_FONTS)
+				const parser = tsuiParserAsset(assetsDir);
+				parserFile = parser.fileName;
+				this.emitFile({ type: 'asset', fileName: parser.fileName, source: parser.source });
+				for (const font of fontFiles)
 					fontRefs.set(
 						font,
 						this.emitFile({ type: 'asset', name: font, source: readFileSync(`${FONT_DIR}${font}`) }),
@@ -209,13 +299,17 @@ export function codeClient(): Plugin[] {
 			resolveId: {
 				filter: { id: /^virtual:code-/ },
 				handler(source) {
-					return Object.hasOwn(BROWSER_ENTRIES, source) || source === CODE_PREFETCH_MODULE ? `\0${source}` : null;
+					return Object.hasOwn(BROWSER_ENTRIES, source) || source === CODE_PREFETCH_MODULE || source === PARSER_URL_MODULE
+						? `\0${source}`
+						: null;
 				},
 			},
 			load: {
 				filter: { id: /^\0virtual:code-/ },
 				handler(id) {
 					const url = id.startsWith('\0') ? id.slice(1) : '';
+					// Outside a worker build (the dev server, tests) the parser ships inside the worker.
+					if (url === PARSER_URL_MODULE) return 'export default "";';
 					if (url === CODE_PREFETCH_MODULE) {
 						if (this.environment?.config.consumer !== 'server') return `export default ${JSON.stringify(EMPTY_MANIFEST)};`;
 						if (command !== 'build') return `export default ${JSON.stringify(devPrefetchManifest(base))};`;
@@ -247,7 +341,7 @@ export function codeClient(): Plugin[] {
 					fileName: CODE_FRAME_FILE,
 					source: codeFrameHtml(
 						`${base}${script}`,
-						frameFonts((font) => `${base}${this.getFileName(fontRefs.get(font)!)}`),
+						frameFonts(fontFiles, (font) => `${base}${this.getFileName(fontRefs.get(font)!)}`),
 						imports.map((file) => `${base}${file}`),
 					),
 				});
@@ -270,6 +364,7 @@ export function codeClient(): Plugin[] {
 						runtimeTable: FRAME_RUNTIME,
 						frameFile: `${base}${CODE_FRAME_FILE}`,
 						blocks: await runtimeSources!,
+						workerAssets: parserFile ? [parserFile] : [],
 						warmImports: await warmPackReader(),
 						importMap: importMapOf(frameHtml),
 					});

@@ -11,10 +11,12 @@ import {
 } from 'node:fs';
 import { createRequire, findPackageJSON } from 'node:module';
 import { availableParallelism } from 'node:os';
-import type { NativeScriptEngine } from '@markless/compiler/native';
+import { fontFaceSources, type NativeScriptEngine } from '@markless/compiler/native';
+import { isMarklessSourceFile, MARKLESS_SOURCE_ENDINGS, withoutMarklessEnding } from '@markless/compiler/source-files';
 import { pathToFileURL } from 'node:url';
-import { basename, dirname, join, relative, resolve, sep } from 'node:path';
-import { APP_SERVER_PORT, type LadderRung } from '../../proofs/ladder.ts';
+import { basename, dirname, extname, join, relative, resolve, sep } from 'node:path';
+import { createServer, loadConfigFromFile, type ViteDevServer } from 'vite';
+import { APP_SERVER_PORT, readsTestLabels, type LadderRung } from '../../proofs/ladder.ts';
 import {
 	appStyleFonts,
 	nativeAppStyle,
@@ -29,13 +31,16 @@ import {
 	compileNativeComponent,
 	type NativeAppBuild,
 	type NativeBuild,
+	type NativeStylesheet,
+	type ReadStylesheet,
 } from '../compile.ts';
 import type { DeviceAppConfig, DeviceManifest } from '../permissions.ts';
 import { pageScrollDiagnostics } from '../page-scroll.ts';
-import { dragonDir, dragonStyleExport } from '../style-export.ts';
+import { dragonDir, dragonPlanScans, dragonStyleExport, type StylePlan } from '../style-export.ts';
 import type { NativeImage, NativeImageManifest } from '../images.ts';
 import { nativeStyleInput, nativeStyleInputAt, type NativeStyleInput } from '../style-input.ts';
 import { readProofExpected } from './expected.ts';
+import { marklessFileIn } from './markless-file.ts';
 import {
 	PROOF_FONTS_FOLDER,
 	PROOF_IMAGES_FOLDER,
@@ -44,6 +49,7 @@ import {
 	PROOF_PLATFORMS,
 	PROOF_STYLE_PATH,
 	PROOF_STYLE_ROUTES_FOLDER,
+	PROOF_TEST_LABELS_PATH,
 	type ProofPlatform,
 } from './proof-app.ts';
 
@@ -56,8 +62,11 @@ export type ProofRung = {
 	readonly flowPath: string;
 	readonly flow: string;
 	readonly expected: LadderRung;
+	readonly app: AppConfig;
 	/** Each phone's own build: a `platform` check keeps a different arm on each. */
 	readonly assets: Readonly<Record<ProofPlatform, ProofAssets>>;
+	/** Beside each phone's build, never installed: by route file, its interaction levels' `matches`, which the held check reads. */
+	readonly matches: Readonly<Record<ProofPlatform, ProofAssets>>;
 	/** The Info.plist and AndroidManifest.xml entries the build derived from the device features the rung uses. */
 	readonly manifest: DeviceManifest;
 };
@@ -66,37 +75,38 @@ export type ProofRung = {
 const APP_CONFIG = 'app.json';
 
 /** The config of the app a rung folder is (its own app.json) or belongs to (one beside it); empty when the app has none. */
-export function readAppConfig(rungDir: string): {
-	readonly device?: DeviceAppConfig;
-	readonly origin?: string;
-} {
+export function readAppConfig(rungDir: string): AppConfig {
 	const file = [join(rungDir, APP_CONFIG), join(dirname(rungDir), APP_CONFIG)].find((path) =>
 		existsSync(path),
 	);
-	return file
-		? (JSON.parse(readFileSync(file, 'utf8')) as {
-				readonly device?: DeviceAppConfig;
-				readonly origin?: string;
-			})
-		: {};
+	return file ? (JSON.parse(readFileSync(file, 'utf8')) as AppConfig) : {};
 }
 
-const COMPONENT_FILE = 'App.tsrx';
+export type AppConfig = {
+	readonly device?: DeviceAppConfig;
+	readonly origin?: string;
+	/** `false` for an app that draws its own header: the phones show no system navigation bar, as the web shows none. */
+	readonly navigationBar?: boolean;
+	/** The Mac build's window: `titlebar: "hiddenInset"` for content that reaches the window's top under the window buttons. */
+	readonly mac?: { readonly titlebar?: 'hiddenInset' };
+};
+
+const COMPONENT_NAME = 'App';
 const repoRoot = resolve(import.meta.dirname, '..', '..', '..', '..');
 
-/** Reads a module a rung imports by relative path (`./Stepper.tsrx`), so the build can lower its components in place. */
+/** Reads a module a rung imports by relative path (`./Stepper.tsui`), so the build can lower its components in place. */
 export function readRelativeModule(specifier: string, importer: string) {
 	const file = resolve(repoRoot, dirname(importer), specifier);
 	return existsSync(file)
 		? { filename: relative(repoRoot, file), source: readFileSync(file, 'utf8') }
 		: undefined;
 }
-/** Every page file under `<dir>/pages`, as the router names them (`pages/orders/[id].tsrx`). */
+/** Every page file under `<dir>/pages`, as the router names them (`pages/orders/[id].tsui`). */
 function pageFiles(dir: string, under = 'pages'): string[] {
 	return readdirSync(join(dir, under), { withFileTypes: true }).flatMap((entry) =>
 		entry.isDirectory()
 			? pageFiles(dir, join(under, entry.name))
-			: entry.name.endsWith('.tsrx')
+			: isMarklessSourceFile(entry.name)
 				? [join(under, entry.name)]
 				: [],
 	);
@@ -110,15 +120,82 @@ export function readRelativeStylesheet(specifier: string, importer: string) {
 		: undefined;
 }
 
+/** The file under `folder` at a root-relative href (`/fonts/a.woff2`), when there is one. */
+function fileAt(folder: string, href: string): string | undefined {
+	if (!href.startsWith('/') || href.startsWith('//')) return undefined;
+	const path = decodeURIComponent(new URL(href, 'https://markless.invalid').pathname);
+	const file = resolve(folder, `.${path}`);
+	return file.startsWith(`${folder}/`) && existsSync(file) && statSync(file).isFile()
+		? file
+		: undefined;
+}
+
 /** A file an app serves at a path (`/static/y18.gif`): the file in its public folder, as Vite serves it. */
 export function servedFileReader(appRoot: string) {
 	const publicDir = resolve(appRoot, 'public');
 	return (href: string) => {
-		if (!href.startsWith('/') || href.startsWith('//')) return undefined;
-		const file = resolve(publicDir, `.${href.split(/[?#]/)[0]}`);
-		return file.startsWith(`${publicDir}/`) && existsSync(file) && statSync(file).isFile()
-			? { file: relative(repoRoot, file), bytes: new Uint8Array(readFileSync(file)) }
-			: undefined;
+		const file = fileAt(publicDir, href);
+		return file === undefined
+			? undefined
+			: { file: relative(repoRoot, file), bytes: new Uint8Array(readFileSync(file)) };
+	};
+}
+
+/**
+ * The file an app serves at each root-relative `@font-face` url of a stylesheet: from its public folder, else from its
+ * root, as Vite resolves a stylesheet's root-relative url.
+ */
+function withServedFonts(appRoot: string, sheet: NativeStylesheet): NativeStylesheet {
+	const served: Record<string, string> = {};
+	for (const url of fontFaceSources(sheet.cssText)) {
+		const file = fileAt(resolve(appRoot, 'public'), url) ?? fileAt(resolve(appRoot), url);
+		if (file) served[url] = relative(repoRoot, file);
+	}
+	return Object.keys(served).length > 0 ? { ...sheet, served } : sheet;
+}
+
+/**
+ * Reads the stylesheets an app imports as its web build ships them: with a Vite config, after its plugins (Tailwind's,
+ * say) have run, from a dev server `close` stops; without one, as written.
+ */
+export function appStylesheetReader(appRoot: string): {
+	readonly read: ReadStylesheet;
+	readonly close: () => Promise<void>;
+} {
+	let server: Promise<ViteDevServer | undefined> | undefined;
+	const started = () =>
+		(server ??= loadConfigFromFile(
+			{ command: 'serve', mode: 'development' },
+			undefined,
+			appRoot,
+			'silent',
+		).then((config) =>
+			config
+				? createServer({
+						root: appRoot,
+						configFile: config.path,
+						logLevel: 'silent',
+						appType: 'custom',
+						server: { middlewareMode: true, hmr: false, ws: false, watch: null },
+					})
+				: undefined,
+		));
+	return {
+		read: async (specifier, importer) => {
+			const sheet = readRelativeStylesheet(specifier, importer);
+			const vite = sheet && (await started());
+			if (!sheet || !vite) return sheet && withServedFonts(appRoot, sheet);
+			const file = resolve(repoRoot, sheet.file);
+			const url = file.startsWith(`${resolve(appRoot)}/`)
+				? `/${relative(appRoot, file).split(sep).join('/')}`
+				: `/@fs${file}`;
+			const shipped = await vite.environments.client.transformRequest(`${url}?direct`);
+			if (!shipped) throw new Error(`${sheet.file}: the app's Vite build gave no CSS for it`);
+			return withServedFonts(appRoot, { file: sheet.file, cssText: shipped.code });
+		},
+		close: async () => {
+			await (await server)?.close();
+		},
 	};
 }
 
@@ -181,11 +258,8 @@ function imageAssets(images: ReadonlyArray<NativeImage>): Array<[string, Uint8Ar
 	];
 }
 
-/** The app's document, when the rung has its own (`document.tsrx`, whose stylesheet imports reach every page). */
-const APP_DOCUMENT = 'document.tsrx';
-
 /** Compiles a navigation rung's app: every page under `pages/`, with repo-relative filenames as for one-screen rungs. */
-export function compileRungApp(
+export async function compileRungApp(
 	dir: string,
 	options: {
 		readonly target?: ProofPlatform;
@@ -193,36 +267,44 @@ export function compileRungApp(
 		/** Keep the pages that build when others refuse (a rung's `refusedPages`). */
 		readonly partial?: boolean;
 		readonly origin?: string;
+		readonly navigationBar?: boolean;
+		readonly titlebar?: 'hiddenInset';
 		readonly scriptEngine?: NativeScriptEngine;
 	} = {},
 ) {
-	const document = join(dir, APP_DOCUMENT);
-	return compileNativeApp({
-		...options,
-		pages: pageFiles(dir).map((page) => ({
-			page,
-			filename: relative(repoRoot, join(dir, page)),
-			source: readFileSync(join(dir, page), 'utf8'),
-		})),
-		...(existsSync(document)
-			? {
-					document: {
-						filename: relative(repoRoot, document),
-						source: readFileSync(document, 'utf8'),
-					},
-				}
-			: {}),
-		readModule: readWorkspaceModule,
-		readStylesheet: readRelativeStylesheet,
-		readServedStylesheet: servedReader(dir),
-		readServedFile: servedFileReader(dir),
-		listServedFiles: servedFiles(dir),
-		readAsset: assetReader,
-	});
+	// Its stylesheet imports reach every page.
+	const document = marklessFileIn(dir, 'document');
+	const stylesheets = appStylesheetReader(dir);
+	try {
+		return await compileNativeApp({
+			...options,
+			pages: pageFiles(dir).map((page) => ({
+				page,
+				filename: relative(repoRoot, join(dir, page)),
+				source: readFileSync(join(dir, page), 'utf8'),
+			})),
+			...(document !== undefined
+				? {
+						document: {
+							filename: relative(repoRoot, document),
+							source: readFileSync(document, 'utf8'),
+						},
+					}
+				: {}),
+			readModule: readWorkspaceModule,
+			readStylesheet: stylesheets.read,
+			readServedStylesheet: servedReader(dir),
+			readServedFile: servedFileReader(dir),
+			listServedFiles: servedFiles(dir),
+			readAsset: assetReader,
+		});
+	} finally {
+		await stylesheets.close();
+	}
 }
 
 /**
- * Reads a module a rung imports, relative (`./Stepper.tsrx`) or from a workspace package (`@markless/ui`), resolved as
+ * Reads a module a rung imports, relative (`./Stepper.tsui`) or from a workspace package (`@markless/ui`), resolved as
  * Node resolves it from the importing file, so the build can lower the components it exports.
  */
 export function readWorkspaceModule(specifier: string, importer: string) {
@@ -309,7 +391,7 @@ function writeStyleInput(file: string, input: NativeStyleInput, name: string): v
 }
 
 /** Dragon's export for one style input file, or the rung's refusal naming Dragon's reasons. */
-async function styleExport(inputPath: string, name: string, plan = false): Promise<Uint8Array> {
+async function styleExport(inputPath: string, name: string, plan: StylePlan = false): Promise<Uint8Array> {
 	try {
 		return await dragonStyleExport(inputPath, dragonDir(), plan);
 	} catch (error) {
@@ -342,13 +424,53 @@ async function inPool<T>(jobs: ReadonlyArray<() => Promise<T>>, workers: number)
 	return results;
 }
 
+/** One style export an app build asks Dragon for: the input file it writes, and whether the export carries a layout plan. */
+export type AppStyleRequest = {
+	readonly file: string;
+	readonly input: NativeStyleInput;
+	readonly plan: StylePlan;
+};
+
+/**
+ * The exports an app build asks Dragon for one styled page, its inputs under `base` (the page's path without `.tsui`): the
+ * page's own, laid out on the phone, then one per sheet and resting height (`index.sheet0-0.5.json`). `mac`: the plans reach a
+ * Mac window instead of a phone.
+ */
+export function appStyleRequests(
+	base: string,
+	{ input, sheets }: NativeAppBuild['styleInputs'][number],
+	mac = false,
+): {
+	readonly page: AppStyleRequest;
+	readonly sheets: ReadonlyArray<AppStyleRequest & { readonly node: string; readonly snapPoint: number }>;
+} {
+	const sheetNodes = [...new Set(sheets.map((sheet) => sheet.node))];
+	return {
+		page: { file: `${base}.json`, input, plan: mac ? 'mac' : true },
+		sheets: sheets.map((sheet) => ({
+			node: sheet.node,
+			snapPoint: sheet.snapPoint,
+			file: `${base}.sheet${sheetNodes.indexOf(sheet.node)}-${sheet.snapPoint}.json`,
+			input: sheet.input,
+			// Only a sheet whose content holds a list is laid out on the phone: the others keep the build's boxes.
+			plan: (sheet.input.repeats?.length ?? 0) > 0 && (mac ? 'mac' : true),
+		})),
+	};
+}
+
+/** Writes one request's style input and returns Dragon's export for it, or the refusal naming Dragon's reasons. */
+export function appStyleExport(request: AppStyleRequest, name: string): Promise<Uint8Array> {
+	writeStyleInput(request.file, request.input, name);
+	return styleExport(request.file, name, request.plan);
+}
+
 /** Runs Dragon once per styled page, the pages at once, and joins the exports into the app's one style file. */
-async function appStyle(dir: string, name: string, inputs: NativeAppBuild['styleInputs']) {
+async function appStyle(dir: string, name: string, inputs: NativeAppBuild['styleInputs'], mac = false) {
 	rmSync(join(dir, APP_STYLE_INPUTS), { recursive: true, force: true });
-	const exportOf = (file: string, input: NativeStyleInput, plan: boolean) => {
-		writeStyleInput(file, input, name);
+	const exportOf = (request: AppStyleRequest) => {
+		const { file } = request;
 		return async (): Promise<DragonStyleExport> => {
-			const exported = readDragonStyleExport(await styleExport(file, name, plan));
+			const exported = readDragonStyleExport(await appStyleExport(request, name));
 			// The inputs sit at different depths; the app style names an input's font file from the rung folder.
 			return {
 				...exported,
@@ -361,26 +483,16 @@ async function appStyle(dir: string, name: string, inputs: NativeAppBuild['style
 		};
 	};
 	const jobs: Array<() => Promise<DragonStyleExport>> = [];
-	const planned = inputs.map(({ pattern, page, input, sheets }) => {
-		const base = join(dir, APP_STYLE_INPUTS, relative('pages', page).slice(0, -'.tsrx'.length));
-		const sheetNodes = [...new Set(sheets.map((sheet) => sheet.node))];
-		const at = jobs.push(exportOf(`${base}.json`, input, true)) - 1;
+	const planned = inputs.map((styled) => {
+		const base = join(dir, APP_STYLE_INPUTS, withoutMarklessEnding(relative('pages', styled.page)));
+		const { page, sheets } = appStyleRequests(base, styled, mac);
 		return {
-			pattern,
-			at,
+			pattern: styled.pattern,
+			at: jobs.push(exportOf(page)) - 1,
 			sheets: sheets.map((sheet) => ({
 				node: sheet.node,
 				snapPoint: sheet.snapPoint,
-				// One input per sheet and resting height: `index.sheet0-0.5.json`.
-				at:
-					jobs.push(
-						exportOf(
-							`${base}.sheet${sheetNodes.indexOf(sheet.node)}-${sheet.snapPoint}.json`,
-							sheet.input,
-							// Only a sheet whose content holds a list is laid out on the phone: the others keep the build's boxes.
-							(sheet.input.repeats?.length ?? 0) > 0,
-						),
-					) - 1,
+				at: jobs.push(exportOf(sheet)) - 1,
 			})),
 		};
 	});
@@ -402,6 +514,78 @@ async function appStyle(dir: string, name: string, inputs: NativeAppBuild['style
 	return { style, fonts: appStyleFonts(pages) };
 }
 
+/**
+ * An app folder, or a rung's App.tsui, built for a Mac window (the iOS host as a Mac Catalyst app): the iOS payload, styles whose
+ * plans reach a Mac's window sizes and display ratios, and the shell's test labels when the rung's steps read them. The files the
+ * shell carries, by path; the style inputs are written beside the app as for a phone build.
+ */
+export async function loadMacApp(
+	dir: string,
+	origin?: string,
+): Promise<{ readonly assets: ProofAssets; readonly manifest: DeviceManifest }> {
+	const name = basename(dir);
+	const config = readAppConfig(dir);
+	const appConfig = origin === undefined ? config : { ...config, origin };
+	const titlebar: unknown = appConfig.mac?.titlebar;
+	if (titlebar !== undefined && titlebar !== 'hiddenInset')
+		throw new Error(`${name}: app.json's mac.titlebar is ${JSON.stringify(titlebar)}; the one it takes is "hiddenInset"`);
+	const expectedPath = join(dir, 'expected.json');
+	const expected = existsSync(expectedPath)
+		? readProofExpected(JSON.parse(readFileSync(expectedPath, 'utf8')), expectedPath)
+		: undefined;
+	const labels: Array<[string, Uint8Array]> =
+		expected && readsTestLabels(expected) ? [[PROOF_TEST_LABELS_PATH, new TextEncoder().encode('1')]] : [];
+	const component = marklessFileIn(dir, COMPONENT_NAME);
+	if (component !== undefined) {
+		if (appConfig.mac?.titlebar !== undefined)
+			throw new Error(`${name}: app.json's mac.titlebar is for an app of pages/; ${basename(component)} builds one screen`);
+		const build = await compileRungComponent(dir, component, expected?.route, appConfig, 'ios');
+		if (!build.payload)
+			throw new Error(
+				`${name}: ${basename(component)} has no ios build\n${build.diagnostics.map((d) => `  ${d.code}: ${d.message}`).join('\n')}`,
+			);
+		const assets: Array<[string, Uint8Array]> = [
+			[PROOF_PAYLOAD_PATH, new TextEncoder().encode(JSON.stringify(build.payload))],
+			...imageAssets(build.images),
+			...labels,
+		];
+		if (build.styles.some((style) => style.cssText.length > 0) || build.stylesheets.length > 0) {
+			writeStyleInput(join(dir, STYLE_INPUT), nativeStyleInput(build.payload, build.styles, build.stylesheets), name);
+			const style = checkPageScroll(
+				await styleExport(join(dir, STYLE_INPUT), name, 'mac'),
+				build,
+				relative(repoRoot, component),
+				name,
+			);
+			const fonts = (JSON.parse(new TextDecoder().decode(style)) as StyleExportFonts).fonts ?? [];
+			assets.push(...styleAssets([[PROOF_STYLE_PATH, styleFor(style, 'ios', name)]], fonts, name, dir));
+		}
+		return { assets: new Map(assets), manifest: build.manifest };
+	}
+	const build = await compileRungApp(dir, {
+		target: 'ios',
+		...(appConfig.device ? { device: appConfig.device } : {}),
+		...(appConfig.origin !== undefined ? { origin: appConfig.origin } : {}),
+		...(appConfig.navigationBar !== undefined ? { navigationBar: appConfig.navigationBar } : {}),
+		...(appConfig.mac?.titlebar !== undefined ? { titlebar: appConfig.mac.titlebar } : {}),
+	});
+	if (!build.payload)
+		throw new Error(
+			`${name}: the app has no ios build\n${build.diagnostics.map((d) => `  ${d.page}: ${d.code}: ${d.message}`).join('\n')}`,
+		);
+	const assets: Array<[string, Uint8Array]> = [
+		[PROOF_PAYLOAD_PATH, new TextEncoder().encode(JSON.stringify(build.payload))],
+		...imageAssets(build.images),
+		...labels,
+	];
+	if (build.styleInputs.length > 0) {
+		const style = await appStyle(dir, name, build.styleInputs, true);
+		const { files, scans } = nativeAppStyleFiles(style.style, 'ios', PROOF_STYLE_PATH, PROOF_STYLE_ROUTES_FOLDER);
+		assets.push(...styleAssets([...files, ...(await dragonPlanScans(files, scans))], style.fonts, name, dir));
+	}
+	return { assets: new Map(assets), manifest: build.manifest };
+}
+
 /** A styled page whose scroll range Dragon cannot decide is a build error naming the file and the element. */
 function checkPageScroll(
 	bytes: Uint8Array,
@@ -415,7 +599,7 @@ function checkPageScroll(
 	const unscrollable = pageScrollDiagnostics(exported, build, filename);
 	if (unscrollable.length > 0)
 		throw new Error(
-			`${name}: ${COMPONENT_FILE} has no native build\n${unscrollable.map((d) => `  ${d.code}: ${d.message}`).join('\n')}`,
+			`${name}: ${basename(filename)} has no native build\n${unscrollable.map((d) => `  ${d.code}: ${d.message}`).join('\n')}`,
 		);
 	return bytes;
 }
@@ -465,9 +649,33 @@ function styleAssets(
 }
 
 /**
- * Reads a rung folder and compiles its App.tsrx with the real compiler into the native payload both shells embed. A rung
+ * Reads a rung folder and compiles its App.tsui with the real compiler into the native payload both shells embed. A rung
  * with styles also writes Dragon's input and needs Dragon's export beside it.
  */
+/** A rung's App.tsui built for one platform: as its page file when the rung names a route, so the router derives it. */
+function compileRungComponent(
+	dir: string,
+	component: string,
+	route: string | undefined,
+	appConfig: AppConfig,
+	target: ProofPlatform,
+) {
+	return compileNativeComponent({
+		// Repo-relative: the scope class hashes the filename, so every checkout builds the same payload and style input.
+		filename: relative(repoRoot, component),
+		source: readFileSync(component, 'utf8'),
+		...(route === undefined ? {} : { page: `pages/${route}${extname(component)}` }),
+		readModule: readWorkspaceModule,
+		readServedStylesheet: servedReader(dir),
+		readServedFile: servedFileReader(dir),
+		listServedFiles: servedFiles(dir),
+		readAsset: assetReader,
+		...(appConfig.device ? { device: appConfig.device } : {}),
+		...(appConfig.origin !== undefined ? { origin: appConfig.origin } : {}),
+		target,
+	});
+}
+
 export async function loadRung(dir: string): Promise<ProofRung> {
 	const name = basename(dir);
 	const flowPath = join(dir, 'flow.yaml');
@@ -479,8 +687,9 @@ export async function loadRung(dir: string): Promise<ProofRung> {
 		JSON.parse(readFileSync(expectedPath, 'utf8')),
 		expectedPath,
 	);
-	const component = join(dir, COMPONENT_FILE);
+	const component = marklessFileIn(dir, COMPONENT_NAME);
 	const assets: Record<ProofPlatform, Array<[string, Uint8Array]>> = { ios: [], android: [] };
+	const matches: Record<ProofPlatform, Array<[string, Uint8Array]>> = { ios: [], android: [] };
 	let manifest: DeviceManifest = { ios: [], android: [] };
 	const appConfig = readAppConfig(dir);
 	const served = `http://127.0.0.1:${APP_SERVER_PORT}`;
@@ -488,30 +697,16 @@ export async function loadRung(dir: string): Promise<ProofRung> {
 		throw new Error(
 			`${basename(dir)}: the runner serves this app's api/ routes at ${served}, and its app.json names ${appConfig.origin ?? 'no origin'}`,
 		);
-	if (existsSync(component)) {
+	if (component !== undefined) {
 		const payloads: Partial<Record<ProofPlatform, string>> = {};
 		for (const platform of PROOF_PLATFORMS) {
-			const build = await compileNativeComponent({
-				// Repo-relative: the scope class hashes the filename, so every checkout builds the same payload and style input.
-				filename: relative(repoRoot, component),
-				source: readFileSync(component, 'utf8'),
-				// A rung that is a page compiles as its page file, so the router derives its route.
-				...(expected.route === undefined ? {} : { page: `pages/${expected.route}.tsrx` }),
-				readModule: readWorkspaceModule,
-				readServedStylesheet: servedReader(dir),
-				readServedFile: servedFileReader(dir),
-				listServedFiles: servedFiles(dir),
-				readAsset: assetReader,
-				...(appConfig.device ? { device: appConfig.device } : {}),
-				...(appConfig.origin !== undefined ? { origin: appConfig.origin } : {}),
-				target: platform,
-			});
+			const build = await compileRungComponent(dir, component, expected.route, appConfig, platform);
 			if (!build.payload) {
 				const lines = build.diagnostics.map(
 					(diagnostic) => `  ${diagnostic.code}: ${diagnostic.message}`,
 				);
 				throw new Error(
-					`${name}: ${COMPONENT_FILE} has no ${platform} build\n${lines.join('\n')}`,
+					`${name}: ${basename(component)} has no ${platform} build\n${lines.join('\n')}`,
 				);
 			}
 			manifest = build.manifest;
@@ -562,6 +757,9 @@ export async function loadRung(dir: string): Promise<ProofRung> {
 				...(appConfig.device ? { device: appConfig.device } : {}),
 				...(expected.refusedPages ? { partial: true } : {}),
 				...(appConfig.origin !== undefined ? { origin: appConfig.origin } : {}),
+				...(appConfig.navigationBar !== undefined
+					? { navigationBar: appConfig.navigationBar }
+					: {}),
 			});
 			if (!build.payload) {
 				const lines = build.diagnostics.map(
@@ -584,30 +782,31 @@ export async function loadRung(dir: string): Promise<ProofRung> {
 						`${name}: a styled app whose views differ per phone has no single style export yet`,
 					);
 				const style = await appStyle(dir, name, build.styleInputs);
-				for (const phone of PROOF_PLATFORMS)
-					assets[phone].push(
-						...styleAssets(
-							nativeAppStyleFiles(style.style, phone, PROOF_STYLE_PATH, PROOF_STYLE_ROUTES_FOLDER),
-							style.fonts,
-							name,
-							dir,
-						),
-					);
+				for (const phone of PROOF_PLATFORMS) {
+					const shipped = nativeAppStyleFiles(style.style, phone, PROOF_STYLE_PATH, PROOF_STYLE_ROUTES_FOLDER);
+					assets[phone].push(...styleAssets([...shipped.files, ...(await dragonPlanScans(shipped.files, shipped.scans))], style.fonts, name, dir));
+					matches[phone].push(...shipped.matches);
+				}
 			}
 		}
 	} else if (existsSync(join(dir, HAND_MADE_PAYLOAD))) {
 		for (const platform of PROOF_PLATFORMS)
 			assets[platform].push([PROOF_PAYLOAD_PATH, readFileSync(join(dir, HAND_MADE_PAYLOAD))]);
 	} else {
-		throw new Error(`${name}: ${COMPONENT_FILE} is missing`);
+		throw new Error(`${name}: ${COMPONENT_NAME}${MARKLESS_SOURCE_ENDINGS.at(-1)} is missing`);
 	}
+	if (readsTestLabels(expected))
+		for (const platform of PROOF_PLATFORMS)
+			assets[platform].push([PROOF_TEST_LABELS_PATH, new TextEncoder().encode('1')]);
 	return {
 		name,
 		dir,
 		flowPath,
 		flow: readFileSync(flowPath, 'utf8'),
 		expected,
+		app: appConfig,
 		assets: { ios: new Map(assets.ios), android: new Map(assets.android) },
+		matches: { ios: new Map(matches.ios), android: new Map(matches.android) },
 		manifest,
 	};
 }

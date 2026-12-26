@@ -1,10 +1,10 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
 import { asked, hold, release, reset } from '../matched-values/gates.ts';
-import { BrowserSource } from './browser-source.tsrx';
-import { Orders } from './order-table.tsrx';
-import { SharedPill } from './shared-pill.tsrx';
-import { TwoBlocks } from './two-blocks.tsrx';
+import { BrowserSource } from './browser-source.tsui';
+import { Orders } from './order-table.tsui';
+import { SharedPill } from './shared-pill.tsui';
+import { TwoBlocks } from './two-blocks.tsui';
 import { busy, click, each, poll, text, underBusy, watch } from './support.ts';
 
 // Witnesses for which region shows a wait, and when requests start.

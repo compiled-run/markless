@@ -42,6 +42,9 @@ export type SelectInstanceState = Seeded<
 > & {
 	search: string;
 	searchAt: number;
+	/** Where the last pointer move over an option was: a move to the same place is the list scrolling, not a person pointing. */
+	pointerX: number;
+	pointerY: number;
 	onChange?: SelectRootProps['onChange'];
 	onOpenChange?: SelectRootProps['onOpenChange'];
 };

@@ -2,7 +2,6 @@ import type { DomJournalEntry, DomJournalResult, RuntimeGraphCommit } from '@mar
 import { ASYNC_BOUNDARY_ARM } from '@markless/serializer/async-boundary-arm';
 import { boundaryArmRecordSet, composedArmRecordQualifier } from './resume-arm-records.ts';
 import type { ArmCommitUpdate } from './resume-commit-arm.ts';
-import type { PaintSnapshot } from './resume-keyed-repeats.ts';
 import { asyncPlanes } from './reconcile-plane-slot.ts';
 import { setBoundaryBusy } from './resume-refresh-busy.ts';
 import { reaskOnReturn, registerWriteRefresh } from './resume-return-reask.ts';
@@ -14,6 +13,7 @@ import type {
 	ResumeSymbolContext,
 	ResumePreparedCore,
 	ResumeRuntimeInput,
+	PaintSnapshot,
 } from './resume-types.ts';
 
 declare const __MARKLESS_DEV_ENABLED__: boolean;
@@ -110,6 +110,9 @@ export type AsyncBoundaryWiring = {
 	// A boundary an arm commit rendered: rewires it against its fresh anchors.
 	// `shown` names, per async read, the settled snapshot version the arm already shows.
 	readonly add: (boundary: ResumeAsyncBoundaryRecord, shown?: ReadonlyMap<string, unknown>) => void;
+	// Resolves once every @try the page shows has settled.
+	readonly whenSettled: () => Promise<void>;
+	readonly holdSettleCommitsFor: (minVisibleMs: number) => void;
 	// A handler's rejection reaches the @catch around its element; false when none takes it.
 	readonly failEnclosingCatch: (element: ResumeDomElement, error: unknown) => Promise<boolean>;
 };
@@ -230,8 +233,8 @@ export function wireAsyncBoundariesWithoutLoadingCapability(input: {
 						(asyncPlanes.busy?.set ?? setBoundaryBusy)(boundary, true);
 					// Blocks settling in one pass load first, then the pass lands all their commits in one task.
 					return prepareBoundarySettle(input, boundary, snapshot, claim).then((result) => {
-						// After the pass: what updates in place lands with the rest of this flush.
-						if (!disposed) void input.graph.flush().then(() => asyncPlanes.busy?.apply(boundary));
+						// After the pass, even a failed one: what updates in place lands with the rest of this flush.
+						if (!disposed) void input.graph.flush().finally(() => asyncPlanes.busy?.apply(boundary));
 						return result;
 					});
 				},
@@ -296,6 +299,11 @@ export function wireAsyncBoundariesWithoutLoadingCapability(input: {
 			const settled = input.settleTracker?.hasSettledContent(boundary.id) === true;
 			wire(boundary, !settled, !settled, settled && shown ? new Map(shown) : undefined);
 		},
+		async whenSettled() {
+			await input.settleTracker?.whenAllSettled();
+			await input.graph.flush();
+		},
+		holdSettleCommitsFor: (minVisibleMs) => input.settleTracker?.holdSettleCommitsFor(minVisibleMs),
 		async failEnclosingCatch(element, error) {
 			return (await import('./fns/enclosing-catch.ts')).marklessFailEnclosingCatch(
 				input.asyncBoundariesById.values(),
@@ -339,6 +347,8 @@ export function startAsyncBoundaries(
 	const settleTracker = createAsyncBoundarySettleTracker({
 		boundaries: input.asyncBoundariesById.values(),
 	});
+	if (typeof __MARKLESS_DEBUG_ENABLED__ !== 'undefined' && __MARKLESS_DEBUG_ENABLED__)
+		input.root.__marklessDebugSettledContent = settleTracker.hasSettledContent;
 	return {
 		settleTracker,
 		...wireAsyncBoundariesWithoutLoadingCapability({ ...input, settleTracker }),
@@ -543,11 +553,12 @@ async function prepareBoundarySettle(
 		if (rawArmRecords !== undefined && !armRecords) throw emptySettleRenderError(boundary.id);
 		if (armRecords) {
 			if (claim?.() === false) return;
-			const { computed, cells, moduleRootPath } = update as Pick<ArmCommitUpdate, 'computed' | 'cells'> & {
+			const { computed, sharedSeeds, cells, moduleRootPath } = update as Pick<ArmCommitUpdate, 'computed' | 'sharedSeeds' | 'cells'> & {
 				readonly moduleRootPath?: string;
 			};
 			const own = {
 				...(computed && { computed }),
+				...(sharedSeeds && { sharedSeeds }),
 				...(cells && { cells }),
 				...(moduleRootPath !== undefined && { moduleRootPath }),
 				armRecords,
@@ -586,6 +597,8 @@ function landShown(
 		arm === undefined ? shownArms.delete(boundary) : shownArms.set(boundary, arm);
 	record(shown);
 	return async () => {
+		// The row around this block may have left while its code loaded; a fragment is content still to join the page.
+		if (detached(input.root, boundary.startAnchor) && (boundary.startAnchor as unknown as Node).getRootNode().nodeType !== 11) return;
 		try {
 			await land();
 		} catch (error) {
@@ -614,19 +627,9 @@ function resolveBoundarySettleSource(
 	>,
 	boundary: ResumeAsyncBoundaryRecord,
 ): SettleSource {
-	const byPrecedence = [
-		input.commitArm && input.renderAsyncBoundary ? ['renderAsyncBoundary' as const] : [],
-		boundary.updateSymbolId ? [{ symbolId: boundary.updateSymbolId }] : [],
-	];
-	for (const candidates of byPrecedence) {
-		if (candidates.length > 1) throw ambiguousSettleSourceError(boundary.id);
-		if (candidates[0]) return candidates[0];
-	}
+	if (input.commitArm && input.renderAsyncBoundary) return 'renderAsyncBoundary';
+	if (boundary.updateSymbolId) return { symbolId: boundary.updateSymbolId };
 	throw emptySettleRenderError(boundary.id);
-}
-
-function ambiguousSettleSourceError(boundaryId: string): Error {
-	return new Error(`MARKLESS_ASYNC_SETTLE_SOURCE_AMBIGUOUS: ${boundaryId}`);
 }
 
 function emptySettleRenderError(boundaryId: string): Error {

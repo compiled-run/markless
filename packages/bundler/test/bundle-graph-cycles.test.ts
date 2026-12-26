@@ -1,6 +1,10 @@
 import { expect, test } from 'vitest';
 import { convertManifestToBundleGraph } from '../src/build/bundle-graph.ts';
-import { parseBundleGraph, planModulePreloadUrls } from '../src/build/preload-plan.ts';
+import {
+	parseBundleGraph,
+	planModulePreloads,
+	planModulePreloadUrls,
+} from '../src/build/preload-plan.ts';
 import type { MarklessManifest } from '../src/types.ts';
 
 function manifest(imports: Record<string, string[]>): MarklessManifest {
@@ -84,4 +88,23 @@ test('an acyclic graph still removes redundant static edges', () => {
 	expect(parseBundleGraph(graph).get('entry.js')?.deps).toEqual([
 		{ name: 'control.js', kind: 'static', probability: 1 },
 	]);
+});
+
+test('a loaded baseline whose files all import each other is walked file by file, not path by path', () => {
+	const files = 24;
+	const at = (file: number) => file * files;
+	const graph: (string | number)[] = [];
+	for (let file = 0; file < files; file += 1) {
+		graph.push(`pack-${file}.js`);
+		for (let other = 0; other < files; other += 1) if (other !== file) graph.push(at(other));
+	}
+	const lazy = graph.length + 2;
+	graph.push(-10, lazy, 'lazy.js');
+	for (const edges of ['dynamic-only', 'dependencies-only'] as const) {
+		const plan = planModulePreloads({
+			bundleGraph: graph,
+			roots: [{ name: 'pack-0.js', edges }],
+		});
+		expect(plan.map((entry) => entry.name)).toContain('lazy.js');
+	}
 });

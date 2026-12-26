@@ -21,7 +21,7 @@ export function Field() @{
 
 async function policyFor(body: string) {
 	const semanticGraph = await buildSemanticGraph({
-		filename: 'src/Field.tsrx',
+		filename: 'src/Field.tsui',
 		source: moduleWith(body),
 	});
 	return {

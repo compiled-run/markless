@@ -20,7 +20,7 @@ public final class MarklessScripting {
 	private var sending: [Int: Task<Void, Never>] = [:]
 	private var nextAnswer = 0
 	private var warming: Set<String> = []
-	private let session = URLSession(configuration: .ephemeral)
+	private let session = URLSession(configuration: ScriptCookies.configuration())
 	nonisolated static let logger = Logger(subsystem: Bundle.main.bundleIdentifier ?? "markless", category: "MarklessScript")
 
 	private init() {
@@ -63,10 +63,13 @@ public final class MarklessScripting {
 		nextAnswer += 1
 		answers[token] = answer
 		let session = self.session
-		sending[token] = Task { @MainActor in
+		// Detached, so the request goes out now rather than when the main thread is next free, which on a screen's open is after its first frame.
+		sending[token] = Task.detached {
 			let response = await Self.send(request, session)
-			MarklessScripting.shared.sending[token] = nil
-			MarklessScripting.shared.answers.removeValue(forKey: token)?(response)
+			await MainActor.run {
+				MarklessScripting.shared.sending[token] = nil
+				MarklessScripting.shared.answers.removeValue(forKey: token)?(response)
+			}
 		}
 		return token
 	}
@@ -101,6 +104,7 @@ public final class MarklessScripting {
 		guard let url = URL(string: request.url) else { return .error("Failed to parse URL from \(request.url)") }
 		var asked = URLRequest(url: url)
 		asked.httpMethod = request.method
+		asked.httpShouldHandleCookies = request.cookies
 		for header in request.headers { asked.addValue(header.value, forHTTPHeaderField: header.name) }
 		switch request.body {
 		case let .text(text)?: asked.httpBody = Data(text.utf8)

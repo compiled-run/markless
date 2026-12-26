@@ -3,7 +3,7 @@ import { compileTsrxModule } from '../src/index.ts';
 
 async function plainSsrMap(name: string, body: string, imports = '') {
 	const compiled = await compileTsrxModule({
-		filename: `/src/${name}.tsrx`,
+		filename: `/src/${name}.tsui`,
 		buildId: 'closure',
 		resolverId: 'closure',
 		symbols: [],
@@ -120,7 +120,7 @@ test.each([
 	[
 		'a child component receives the written cell',
 		'let on = state(false); <div><button onClick={() => (on = !on)}>T</button><Child value={on} /></div>',
-		"import Child from './child.tsrx';",
+		"import Child from './child.tsui';",
 	],
 	[
 		'a cell starts as a constructed Date',
@@ -177,11 +177,70 @@ test('refusing one action keeps a sibling closure eligible', async () => {
 
 test('a prerender demand class never plans closures', async () => {
 	const compiled = await compileTsrxModule({
-		filename: '/src/Prerendered.tsrx',
+		filename: '/src/Prerendered.tsui',
 		buildId: 'closure',
 		resolverId: 'closure',
 		symbols: [],
 		source: `import { state } from '@markless/core'; export default function Prerendered() @{ let on = state(false); <div><button onClick={() => (on = !on)}>T</button><span data-on={on ? "y" : "n"}>x</span></div> }`,
 	});
 	expect(compiled.runtimeDemandMaps.prerender.actions.every((action) => !action.plan)).toBe(true);
+});
+
+const VALUE = "let room = state('a'); const visits = computed(async () => room.length); let open = state(false);";
+const SHOWN = '@try { <p>{visits}</p> } @pending { <p>Loading</p> }';
+const HELPERS =
+	"import { addVisit } from './visits.ts'; const say = (text) => text.trim(); function send() { return fetch('/visits', { method: 'POST' }); } function later() { return Promise.resolve().then(send); } const api = { save() { return send(); } };";
+const buttonPlan = async (handler: string, loaded: boolean, extra = '') => {
+	const map = await plainSsrMap(
+		'Save',
+		`${loaded ? VALUE : 'let open = state(false);'} ${extra} <main>${loaded ? SHOWN : ''}<button data-open={open ? 'y' : 'n'} onClick={${handler}}>Save</button></main>`,
+		HELPERS,
+	);
+	return closureOn(map, map.actions.find((action) => action.recordKind === 'event')!.hostNodeId);
+};
+
+test.each([
+	['() => addVisit()'],
+	['() => void send()'],
+	['() => later()'],
+	['() => api.save()'],
+	["() => { fetch('/visits', { method: 'POST' }); }"],
+	["() => window.fetch('/visits', { method: 'POST' })"],
+	["() => (globalThis as any).fetch('/visits', { method: 'POST' })"],
+	["() => { import('./visits.ts'); }"],
+	['() => alias()', 'const alias = addVisit;'],
+	['() => local()', 'const local = () => send();'],
+])('a handler that may send a request runs from full resume on a page with a loaded value: %s', async (handler, extra = '') => {
+	expect(await buttonPlan(handler, true, extra)).toBeUndefined();
+	expect(await buttonPlan(handler, false, extra)).toMatchObject({ kind: 'closure', sends: true });
+});
+
+test.each([
+	['() => { open = !open; }'],
+	["(event) => { event.preventDefault(); document.title = 'Saved'; }"],
+	["() => { say('hi'); open = true; }"],
+	["() => { document.title = 'Saved'; }"],
+])('a handler that sends nothing keeps its closure on a page with a loaded value: %s', async (handler) => {
+	const plan = await buttonPlan(handler, true);
+	expect(plan).toMatchObject({ kind: 'closure' });
+	expect(plan).not.toHaveProperty('sends');
+});
+
+test('a component publishes that its closure may send, and so does one that renders it', async () => {
+	const compile = (source: string, importedModuleInterfaces = {}) =>
+		compileTsrxModule({ filename: '/src/save.tsui', buildId: 'closure', resolverId: 'closure', symbols: [], source, importedModuleInterfaces });
+	const facts = (compiled: Awaited<ReturnType<typeof compile>>) =>
+		compiled.moduleGraphInterface.render.components.map(({ closureActions, sendingClosureActions }) => [closureActions, sendingClosureActions]);
+	const save = await compile(
+		"import { addVisit } from './visits.ts'; export default function Save() @{ <button onClick={() => addVisit()}>Save</button> }",
+	);
+	expect(facts(save)).toEqual([[true, true]]);
+	const bar = await compile("import Save from './save.tsui'; export default function Bar() @{ <div><Save /></div> }", {
+		'./save.tsui': save.moduleGraphInterface,
+	});
+	expect(facts(bar)).toEqual([[true, true]]);
+	const title = await compile(
+		"export default function Title() @{ <button onClick={() => { document.title = 'x'; }}>Title</button> }",
+	);
+	expect(facts(title)).toEqual([[true, undefined]]);
 });

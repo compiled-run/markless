@@ -1,14 +1,8 @@
-/**
- * Foundation tests for the emission codegen module
- * (`specs/framework/14-emission-codegen-migration.md`, stage 1 unit 1).
- *
- * These re-run, in-repo and against the installed `@tsrx/yuku` printer, the
- * printer capabilities the campaign's audit recorded in an ephemeral
- * scratchpad, and they hold invariants 3, 4, 7, and 8 for the module the
- * per-site migrations build on. No emitter is migrated here.
- */
+// The printer behaviors `emit-codegen.ts` depends on, checked against the installed `@markless/yuku`.
 import { expect, test } from 'vitest';
-import { generate } from '@tsrx/yuku';
+import { print } from '@markless/yuku';
+import { b, type Expression } from '@markless/yuku/yuku';
+import { PARAMETER_PROPERTY_REFUSAL } from '../src/passes/type-erase.ts';
 import {
 	EMISSION_CODEGEN_FAILED_CODE,
 	EMISSION_NONDETERMINISTIC_CODE,
@@ -30,7 +24,7 @@ import {
 	parseEmissionSource,
 	printEmissionExpression,
 	printEmittedModule,
-	type EmissionNode,
+	printJavaScript,
 	type EmissionSite,
 } from '../src/passes/emit-codegen.ts';
 import { parseModule } from '../src/js-ast.ts';
@@ -38,15 +32,16 @@ import { parseModule } from '../src/js-ast.ts';
 const site: EmissionSite = {
 	phase: 'payload',
 	passId: 'symbol-modules',
-	sourceFileName: 'Counter.tsrx',
+	sourceFileName: 'Counter.tsui',
 	symbolId: 'symbol:0',
 };
 
-function parseExpressionText(text: string): EmissionNode {
+function parseExpressionText(text: string): Expression {
 	const { program, errors } = parseEmissionSource(`(${text});`, 'expression.ts');
 	expect(errors).toEqual([]);
-	const statement = program.body[0] as { expression?: unknown };
-	return statement.expression as EmissionNode;
+	const [statement] = program.body;
+	if (statement?.type !== 'ExpressionStatement') throw new Error(`no expression in ${text}`);
+	return statement.expression;
 }
 
 function printModuleText(source: string, filename = 'emitted.ts'): string {
@@ -83,7 +78,7 @@ function collectNodeTypes(root: unknown): Set<string> {
 	return types;
 }
 
-// --- Printer options (invariant 8) -----------------------------------------
+// --- Printer options -----------------------------------------
 
 test('the print options are the ones the compiler depends on, stated once', () => {
 	// Unknown printer options are accepted silently upstream, so a misspelled
@@ -94,7 +89,6 @@ test('the print options are the ones the compiler depends on, stated once', () =
 		indent: 2,
 		quotes: 'preserve',
 		comments: 'all',
-		strip: true,
 		minify: false,
 	});
 	expect(EMISSION_PARSE_OPTIONS).toEqual({
@@ -161,32 +155,32 @@ test('comments survive only when the parse and the print both opt in', () => {
 		preserveParens: false,
 		attachComments: false,
 	});
-	expect(generate(withoutAttach, EMISSION_PRINT_OPTIONS).code).not.toContain('// inside');
+	expect(print(withoutAttach, EMISSION_PRINT_OPTIONS).code).not.toContain('// inside');
 
 	const attached = parseModule(source, 'a.ts', { ...EMISSION_PARSE_OPTIONS });
-	// The printer's own default is 'some', which drops line comments; 'all' is
-	// the option the compiler depends on.
-	expect(generate(attached, { ...EMISSION_PRINT_OPTIONS, comments: 'some' }).code).not.toContain(
+	// 'some' drops line comments; 'all' is the option the compiler depends on.
+	expect(print(attached, { ...EMISSION_PRINT_OPTIONS, comments: 'some' }).code).not.toContain(
 		'// inside',
 	);
-	expect(generate(attached, EMISSION_PRINT_OPTIONS).code).toContain('// inside');
+	expect(print(attached, EMISSION_PRINT_OPTIONS).code).toContain('// inside');
 });
 
-test('strip:true drops TypeScript annotations, so an emitted .js is valid JavaScript', () => {
+test('type erasure drops TypeScript annotations, so an emitted .js is valid JavaScript', () => {
 	const source = 'export function f(a: number): number {\n  const x: number = a;\n  return x;\n}';
 	expect(printModuleText(source)).toBe('export function f(a) {\n  const x = a;\n  return x;\n}');
 	const { program } = parseEmissionSource(source, 'a.ts');
-	expect(generate(program, { ...EMISSION_PRINT_OPTIONS, strip: false }).code).toBe(source);
+	// The printer alone prints the types back out.
+	expect(print(program, EMISSION_PRINT_OPTIONS).code).toBe(source);
 });
 
-test('strip:true leaves text with no TypeScript syntax byte-identical', () => {
+test('type erasure leaves text with no TypeScript syntax byte-identical', () => {
 	const source = 'export function f(a) {\n  const x = a;\n  return x;\n}';
 	expect(printModuleText(source)).toBe(source);
 });
 
-// The constructs with no JavaScript equivalent: the printer reports them
+// The constructs with no JavaScript equivalent: type erasure reports them
 // instead of eliding them, and printEmittedModule turns that into a refusal.
-// A namespace is refused a step earlier, by the TSRX-node assertion, because
+// A namespace is refused a step earlier, by the TSUI-node assertion, because
 // TSModuleDeclaration is already in the refused-node set.
 test.each([
 	[
@@ -202,9 +196,9 @@ test.each([
 		EMISSION_TSRX_NODE_CODE,
 	],
 	[
-		'parameter property',
-		'class C {\n  constructor(private a: number) {}\n}',
-		'parameter properties cannot be stripped to JavaScript',
+		'parameter property with no super() statement to follow',
+		'class C extends B {\n  constructor(private a: number) {\n    if (a) super(a);\n    else super();\n  }\n}',
+		PARAMETER_PROPERTY_REFUSAL,
 		EMISSION_CODEGEN_FAILED_CODE,
 	],
 	[
@@ -238,18 +232,18 @@ test.each([
 		'TypeScript namespaces cannot be stripped to JavaScript',
 	],
 	[
-		'parameter property',
-		'class C {\n  constructor(private a: number) {}\n}',
-		'parameter properties cannot be stripped to JavaScript',
+		'parameter property with no super() statement to follow',
+		'class C extends B {\n  constructor(private a: number) {\n    if (a) super(a);\n    else super();\n  }\n}',
+		PARAMETER_PROPERTY_REFUSAL,
 	],
 	[
 		'import = require',
 		'import X = require("y");',
 		'`import = require()` cannot be stripped to JavaScript',
 	],
-])('the printer reports %s rather than eliding it quietly', (_label, source, message) => {
+])('type erasure reports %s rather than eliding it quietly', (_label, source, message) => {
 	const { program } = parseEmissionSource(source, 'a.ts');
-	expect(generate(program, EMISSION_PRINT_OPTIONS).diagnostics.map((one) => one.message)).toEqual([
+	expect(printJavaScript(program, EMISSION_PRINT_OPTIONS).diagnostics.map((one) => one.message)).toEqual([
 		message,
 	]);
 });
@@ -259,11 +253,11 @@ test('a `declare` statement is erased without a refusal', () => {
 	expect(printModuleText('declare const D: number;\nconst w = 1;')).toBe('const w = 1;');
 });
 
-// --- Source maps (invariant 3) ---------------------------------------------
+// --- Source maps ---------------------------------------------
 
 test('every printed module carries a non-null source map naming the authored file', () => {
 	const source = 'export function symbol_0(context) {\n  return context.key;\n}';
-	const { program } = parseEmissionSource(source, 'Counter.tsrx');
+	const { program } = parseEmissionSource(source, 'Counter.tsui');
 	const emitted = printEmittedModule({
 		program,
 		source,
@@ -273,19 +267,18 @@ test('every printed module carries a non-null source map naming the authored fil
 
 	expect(emitted.map.version).toBe(3);
 	expect(emitted.map.file).toBe('Counter.symbol_0.js');
-	expect(emitted.map.sources).toEqual(['Counter.tsrx']);
+	expect(emitted.map.sources).toEqual(['Counter.tsui']);
 	expect(emitted.map.sourcesContent).toEqual([source]);
 	expect(emitted.map.mappings.length).toBeGreaterThan(0);
 });
 
-test('the printer returns a null map unless the source is threaded, which is why the guard exists', () => {
+test('the printer maps only a file, which is why the guard exists', () => {
 	const source = 'export const a = 1;';
 	const { program } = parseEmissionSource(source, 'a.ts');
-	expect(generate(program, EMISSION_PRINT_OPTIONS).map).toBeNull();
-	// The option without the source text is refused outright; printEmittedModule always threads it.
-	const noSource = { source: undefined } as unknown as { source: string };
-	expect(() => generate(program, { ...EMISSION_PRINT_OPTIONS, sourceMap: noSource })).toThrow(
-		/sourceMap\.source/,
+	expect(print(program, EMISSION_PRINT_OPTIONS).map).toBeNull();
+	// A bare tree has no source to map back to, so asking for a map is refused outright; printEmittedModule prints a file.
+	expect(() => print(program, { ...EMISSION_PRINT_OPTIONS, sourceMap: true })).toThrow(
+		/print the file/,
 	);
 });
 
@@ -410,7 +403,7 @@ test('each write builder denotes the same call the current emitter text denotes'
 	// (symbol-modules.ts:1008-1080, de-indented by emitEventWriteExpression).
 	// Printing the parse of that text and printing the built node must agree,
 	// which pins the shape rather than the whitespace.
-	const cases: ReadonlyArray<readonly [EmissionNode, string]> = [
+	const cases: ReadonlyArray<readonly [Expression, string]> = [
 		[
 			graphWriteCall({
 				graphNodeId: 'state:count',
@@ -450,7 +443,7 @@ test('each write builder denotes the same call the current emitter text denotes'
 	}
 });
 
-// --- TSRX assertion (invariant 4) ------------------------------------------
+// --- TSUI assertion ------------------------------------------
 
 const TSRX_SOURCE =
 	'export function App({ value }: { value: string }) @{\n' +
@@ -459,8 +452,8 @@ const TSRX_SOURCE =
 	'  <section><style>.card { color: red; }</style><h2>{label}</h2></section></>\n' +
 	'}';
 
-test('the TSRX assertion fires on a TSRX node and names it in a diagnostic', () => {
-	const program = parseModule(TSRX_SOURCE, 'App.tsrx', { collect: true });
+test('the TSUI assertion fires on a TSUI node and names it in a diagnostic', () => {
+	const program = parseModule(TSRX_SOURCE, 'App.tsui', { collect: true });
 	expect(findTsrxOnlyNodeType(program)).not.toBeNull();
 
 	let thrown: unknown;
@@ -481,11 +474,11 @@ test('the TSRX assertion fires on a TSRX node and names it in a diagnostic', () 
 	expect(diagnostic.docsUrl).toBe(`https://markless.dev/errors/${EMISSION_TSRX_NODE_CODE}`);
 });
 
-test('printing a TSRX tree is a diagnostic here, where the printer would emit TSRX instead of JavaScript', () => {
-	const program = parseModule(TSRX_SOURCE, 'App.tsrx', { collect: true });
+test('printing a TSUI tree is a diagnostic here, where the printer would emit TSUI instead of JavaScript', () => {
+	const program = parseModule(TSRX_SOURCE, 'App.tsui', { collect: true });
 
-	// Why the assertion exists: the printer prints TSRX syntax back out, even when stripping types.
-	expect(generate(program, { strip: true }).code).toMatch(/@\{|@if/);
+	// Why the assertion exists: the printer prints TSUI syntax back out, even after type erasure.
+	expect(printJavaScript(program, {}).code).toMatch(/@\{|@if/);
 
 	expect(() =>
 		printEmittedModule({
@@ -504,17 +497,17 @@ test('the assertion does not fire on plain TypeScript or on plain JSX', () => {
 	);
 	expect(findTsrxOnlyNodeType(plain)).toBeNull();
 
-	// Plain JSX prints without error in the @tsrx/yuku printer, so refusing it would
-	// be a false positive. Only the TSRX-exclusive node types are refused.
+	// Plain JSX prints without error in the @markless/yuku printer, so refusing it would
+	// be a false positive. Only the TSUI-exclusive node types are refused.
 	const jsx = parseModule('const a = <div className="x">{y}</div>;', 'a.tsx', {
 		...EMISSION_PARSE_OPTIONS,
 	});
 	expect(collectNodeTypes(jsx).has('JSXElement')).toBe(true);
 	expect(findTsrxOnlyNodeType(jsx)).toBeNull();
-	expect(generate(jsx, EMISSION_PRINT_OPTIONS).diagnostics).toEqual([]);
+	expect(printJavaScript(jsx, EMISSION_PRINT_OPTIONS).diagnostics).toEqual([]);
 });
 
-// --- Determinism helper (invariant 7) --------------------------------------
+// --- Determinism helper --------------------------------------
 
 test('the determinism helper passes a stable tree and returns its emitted module', () => {
 	const source =
@@ -524,7 +517,7 @@ test('the determinism helper passes a stable tree and returns its emitted module
 		'  context.graph.write({ graphNodeId: "state:count", path: ["value"], value: next });\n' +
 		'  return next > 10 ? "big" : "small";\n' +
 		'}';
-	const { program } = parseEmissionSource(source, 'Counter.tsrx');
+	const { program } = parseEmissionSource(source, 'Counter.tsui');
 
 	const emitted = assertDeterministicEmission({
 		program,
@@ -534,35 +527,24 @@ test('the determinism helper passes a stable tree and returns its emitted module
 	});
 
 	expect(emitted.code).toBe(source);
-	expect(emitted.map.sources).toEqual(['Counter.tsrx']);
+	expect(emitted.map.sources).toEqual(['Counter.tsui']);
 });
 
 test('the determinism helper catches an injected nondeterminism', () => {
 	// A field computed on access: the printer encodes the tree on every call, so
 	// two prints of this one program disagree.
 	let counter = 0;
-	const flaky = {
-		type: 'Program',
+	const id = b.Identifier({ name: 'emitted' });
+	Object.defineProperty(id, 'name', { enumerable: true, get: () => `emitted_${counter++}` });
+	const flaky = b.Program({
 		sourceType: 'module',
 		body: [
-			{
-				type: 'VariableDeclaration',
+			b.VariableDeclaration({
 				kind: 'const',
-				declarations: [
-					{
-						type: 'VariableDeclarator',
-						id: {
-							type: 'Identifier',
-							get name() {
-								return `emitted_${counter++}`;
-							},
-						},
-						init: { type: 'Literal', value: 1 },
-					},
-				],
-			},
+				declarations: [b.VariableDeclarator({ id, init: b.Literal({ value: 1 }) })],
+			}),
 		],
-	} as unknown as EmissionNode;
+	});
 
 	let thrown: unknown;
 	try {

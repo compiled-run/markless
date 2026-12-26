@@ -2,8 +2,8 @@ import { box } from '@async/witness';
 import { assertEmptyDeltaContainer } from './empty-delta-container.ts';
 
 // Product truth: an SSR-rendered @if arm that hosts an attach behavior must
-// resume from prerender data, dispatch its arm-record event as the very first
-// interaction, and — per spec 06-runtime-resumer:222-224 — clean up the
+// resume from prerender data, start the behavior once the page is idle,
+// dispatch its arm-record event on the first press, and — per spec 06-runtime-resumer:222-224 — clean up the
 // behavior BEFORE the flip-out removes its host from the DOM. Flipping back
 // must rematerialize the arm's records (inner button dispatches again) and
 // re-activate the behavior. The behavior proves activation by stamping its
@@ -70,25 +70,22 @@ export default box(
 
 		const page = await preview.browser.visit('/');
 
-		// Resume truth: the taken arm and initial output come from server HTML,
-		// and NO app code runs before interaction — the attach behavior has not
-		// stamped its host yet, and startup fetches stay inside the rendered
-		// modulepreload set (the resume runtime wakes on first interaction).
+		// Resume truth: the taken arm and initial output come from server HTML.
+		// The arm's attach has no onVisible or onIdle, so it starts by itself once
+		// the page is idle, with no press (host stamped, cleanup observable armed),
+		// and startup fetches stay inside the rendered modulepreload set.
 		await expect.page.text(page, OUTPUT, 'none', WAIT);
-		await expect.page.attribute(page, SECTION, 'data-attached', null, WAIT);
-		await expect.page.attribute(page, 'body', 'data-cleanup', null, WAIT);
+		await expect.page.attribute(page, SECTION, 'data-attached', 'yes', WAIT);
+		await expect.page.attribute(page, 'body', 'data-cleanup', 'pending', WAIT);
 		const startupScripts = await jsBuildRequestPaths(page);
 		receipt.note(`SSR dispose startup JS: ${formatPaths(startupScripts)}`);
 		assertStartupStaysInsidePreloads(startupScripts, preloadPaths);
 
-		// Arm-record truth: the arm-internal button is the VERY FIRST interaction.
-		// Its event record rides the branch armRecords, so this click proves the
-		// bootstrap wake set includes arm-record events: the runtime wakes,
-		// start() activates the taken arm's behavior (host stamped, cleanup
-		// observable armed), and the replayed click dispatches the arm handler.
+		// Arm-record truth: the arm-internal button's event record rides the
+		// branch armRecords, so this click dispatches the arm handler, and the
+		// behavior that already started does not start again.
 		await page.click(INNER, WAIT);
 		await expect.page.text(page, OUTPUT, 'inner-clicked', WAIT);
-		await expect.page.attribute(page, SECTION, 'data-attached', 'yes', WAIT);
 		await expect.page.attribute(page, 'body', 'data-cleanup', 'pending', WAIT);
 		const afterInnerScripts = await jsBuildRequestPaths(page);
 		receipt.note(

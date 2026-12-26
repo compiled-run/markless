@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 import { compileTsrxModule } from '../src/index.ts';
 
 async function dependenciesOf(source: string, graphNodeIds: ReadonlyArray<string>) {
-	const result = await compileTsrxModule({ filename: 'src/Panel.tsrx', source, symbols: [] });
+	const result = await compileTsrxModule({ filename: 'src/Panel.tsui', source, symbols: [] });
 	return Object.fromEntries(
 		graphNodeIds.map((id) => [
 			id,

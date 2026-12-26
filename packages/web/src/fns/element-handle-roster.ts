@@ -1,5 +1,5 @@
 import type { PrerenderDataDefinition, PrerenderDataSurface } from '../prerender/evaluator.ts';
-import { childSurfaceOf } from '../prerender/children-projection.ts';
+import { childSurfaceOf, placedChildOf, type PlacedChild } from '../prerender/children-projection.ts';
 import {
 	MARKLESS_WIDGET_INSTANCE_KEY,
 	marklessWidgetInstanceKey,
@@ -47,14 +47,13 @@ function widgetInstanceTokenOf(seeds: ReadonlyMap<string, unknown>, handle: stri
 export function boundElementHandlesOf(
 	surface: PrerenderDataSurface,
 	componentName: string,
-	seen: Set<string> = new Set(),
+	seen: Set<PrerenderDataDefinition> = new Set(),
 	importSource?: string,
 ): string[] {
-	if (seen.has(componentName)) return [];
-	seen.add(componentName);
-	const own = childSurfaceOf(surface, componentName, importSource);
+	const own = childSurfaceOf(surface, importSource);
 	const definition = own?.components[componentName];
-	if (!own || !definition) return [];
+	if (!own || !definition || seen.has(definition)) return [];
+	seen.add(definition);
 	return [
 		...new Set([
 			...(definition.boundElementHandles ?? []),
@@ -75,17 +74,17 @@ export function boundElementHandlesOf(
  * would drop a real relationship. The compiler's
  * `projectedHandleEdgeIdsUnder` walks the same shape for the server render.
  */
-export function projectionHandleChildNames(
+export function projectionHandleChildren(
 	surface: PrerenderDataSurface,
 	definition: PrerenderDataDefinition,
 	projectionChunkId: string,
-): string[] {
+): PlacedChild[] {
 	const chunks = surface.renderData.chunks.filter(
 		(chunk) => chunk.componentName === definition.name,
 	);
 	const byId = new Map(chunks.map((chunk) => [chunk.id, chunk]));
 	const edges = definition.edges ?? [];
-	const names = new Set<string>();
+	const placed: PlacedChild[] = [];
 	const walked = new Set<string>();
 	const walk = (chunkId: string) => {
 		if (walked.has(chunkId)) return;
@@ -107,12 +106,12 @@ export function projectionHandleChildNames(
 			}
 			if (slot.kind !== 'child-component') continue;
 			const edge = edges.find((candidate) => candidate.id === slot.componentEdgeId);
-			if (edge) names.add(edge.childComponentName);
+			if (edge) placed.push(placedChildOf(surface, edge));
 			if (slot.projectionChunkId) walk(slot.projectionChunkId);
 		}
 	};
 	walk(projectionChunkId);
-	return [...names];
+	return placed;
 }
 
 /**
@@ -135,16 +134,12 @@ export function fileBoundElementHandles(
 	const handles = [
 		...new Set(
 			[
-				...(rootEdge
-					? [[rootEdge.childComponentName, rootEdge.importSource] as const]
-					: []),
+				...(rootEdge ? [placedChildOf(surface, rootEdge)] : []),
 				// A childless widget root still binds the handles of its own template.
 				...(slot.projectionChunkId
-					? projectionHandleChildNames(surface, definition, slot.projectionChunkId).map(
-							(componentName) => [componentName, undefined] as const,
-						)
+					? projectionHandleChildren(surface, definition, slot.projectionChunkId)
 					: []),
-			].flatMap(([componentName, importSource]) =>
+			].flatMap(({ componentName, importSource }) =>
 				boundElementHandlesOf(surface, componentName, undefined, importSource),
 			),
 		),

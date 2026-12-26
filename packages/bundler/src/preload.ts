@@ -12,6 +12,7 @@ export {
 	symbolVirtualModuleSourceFile,
 } from './source-module.ts';
 export { optimizedDepsToInclude } from './optimized-deps.ts';
+export { isRecordsWriter, recordsOwner, type CompiledRecordsAsset } from './build/compiled-records.ts';
 export {
 	preloadLazySymbolModules,
 	type AppendedModulePreloads,
@@ -27,7 +28,12 @@ export {
 	isSymbolOnlySourceRequest,
 	resolverVirtualModuleSourceFile,
 } from './virtual-ids.ts';
-export { plannedLandingFiles, plannedStylesheetRoutes } from './build/planned-landing.ts';
+export {
+	plannedLandingFiles,
+	plannedRevealFiles,
+	plannedStylesheetOrder,
+	plannedStylesheetRoutes,
+} from './build/planned-landing.ts';
 export { warmEvaluatedImports } from './build/warm-packs.ts';
 export { isExecutionLogChunk } from './execution-log.ts';
 export {
@@ -39,3 +45,10 @@ export {
 	MARKLESS_NAVIGATION_PACK_PREFIX,
 	startupPackOfLazy,
 } from './build/route-pack-groups.ts';
+export {
+	routeFilePreloads,
+	routeIdleFiles,
+	trackedFilesFromBundle,
+	type IdleFile,
+	type TrackedFilePreload,
+} from './build/tracked-files.ts';

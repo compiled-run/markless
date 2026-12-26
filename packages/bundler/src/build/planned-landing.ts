@@ -6,9 +6,10 @@ type PlannedAsset = {
 	readonly routes: ReadonlyArray<{
 		readonly route: string;
 		readonly fallback?: string;
-		readonly files?: { readonly firstUse: readonly string[] };
+		readonly files?: { readonly firstUse: readonly string[]; readonly reveal?: readonly string[] };
 	}>;
 	readonly stylesheetRoutes?: Readonly<Record<string, readonly string[]>>;
+	readonly stylesheetOrder?: Readonly<Record<string, readonly string[]>>;
 };
 
 function plannedAsset(bundle: Readonly<Record<string, unknown>>): PlannedAsset | undefined {
@@ -31,6 +32,24 @@ export function plannedLandingFiles(
 	for (const route of parsed.routes)
 		if (!route.fallback && route.files) planned.set(route.route, new Set(route.files.firstUse));
 	return planned;
+}
+
+// Per route: the output files its branch flips render, which no first use needs before the flip.
+export function plannedRevealFiles(
+	bundle: Readonly<Record<string, unknown>>,
+): Map<string, ReadonlySet<string>> {
+	const planned = new Map<string, ReadonlySet<string>>();
+	for (const route of plannedAsset(bundle)?.routes ?? [])
+		if (!route.fallback && route.files?.reveal?.length)
+			planned.set(route.route, new Set(route.files.reveal));
+	return planned;
+}
+
+// Per route linking several planned stylesheets: those stylesheets in the order the route's imports apply them.
+export function plannedStylesheetOrder(
+	bundle: Readonly<Record<string, unknown>>,
+): Map<string, readonly string[]> {
+	return new Map(Object.entries(plannedAsset(bundle)?.stylesheetOrder ?? {}));
 }
 
 // Per emitted stylesheet the planner could attribute: the routes that render one of its style modules.

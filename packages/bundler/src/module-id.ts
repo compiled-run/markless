@@ -5,7 +5,7 @@
 import { readdirSync, readFileSync, realpathSync } from 'node:fs';
 import { dirname, isAbsolute, join, normalize, relative, resolve } from 'pathe';
 import { machinePathRoots } from './build/machine-paths.ts';
-import { symbolVirtualModuleId, symbolVirtualModuleSourceFile } from './source-module.ts';
+import { symbolVirtualModuleId, symbolVirtualModuleSourceFile } from './symbol-module-id.ts';
 
 type LinkedPackage = { readonly id: string; readonly real: string };
 
@@ -78,6 +78,21 @@ function namedPackageModuleId(filename: string): string | null {
 			return `node_modules/${name}${real.slice(directory.length)}`;
 	}
 	return null;
+}
+
+/** What tells this build from another on one document: the app's package name and the base its files load from. */
+export function appIdentity(root: string | undefined, base: string): string {
+	let name: unknown;
+	try {
+		if (root)
+			name = (JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as { name?: unknown })
+				.name;
+	} catch {
+		// An app without a package.json is named by its base alone.
+	}
+	return [typeof name === 'string' ? name : '', base === '/' ? '' : base]
+		.filter(Boolean)
+		.join('\0');
 }
 
 function linkedPackages(root: string): ReadonlyArray<LinkedPackage> {

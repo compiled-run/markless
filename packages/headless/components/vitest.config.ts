@@ -2,10 +2,11 @@ import { markless } from '@markless/core/vite';
 import { testSSR } from '@markless/vitest-browser/ssr-plugin';
 import { playwright } from 'vite-plus/test/browser-playwright';
 import { defineProject } from 'vitest/config';
+import { noErrorOverlay } from '../../../scripts/test-utils/no-error-overlay.ts';
 
 // Browser test project for @markless/ui. Each family's browser suite is
 // colocated in its own src/<family>/ folder beside the component, next to the
-// .tsrx test apps it renders. The markless plugin compiles those apps; testSSR
+// .tsui test apps it renders. The markless plugin compiles those apps; testSSR
 // turns the SSR markers in the shared harness into browser commands.
 //
 // The chaos lane in chaos/vitest.config.ts is this package's second browser
@@ -14,7 +15,7 @@ import { defineProject } from 'vitest/config';
 // one project, and this file is named in the root vite.config.ts projects list,
 // which would ungate a lane that is meant to be run on request.
 export default defineProject({
-	plugins: [testSSR(), markless()],
+	plugins: [testSSR(), markless(), noErrorOverlay()],
 	test: {
 		name: 'ui',
 		// Family suites are colocated beside their components; the framework-

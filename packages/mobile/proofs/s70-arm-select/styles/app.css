@@ -1,0 +1,11 @@
+body {
+	margin: 0;
+	font-family: sans-serif;
+	color: #1d2a24;
+	background: #f6f3ea;
+}
+
+select {
+	font: inherit;
+	color: inherit;
+}

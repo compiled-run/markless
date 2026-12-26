@@ -1,0 +1,48 @@
+appId: ${APP_ID}
+name: j65-websocket
+---
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - clearState
+- launchApp
+- assertVisible: Socket
+- assertVisible: "Status: idle"
+- assertVisible: "URL: none"
+- assertVisible: "Last: none"
+- assertVisible: "Received: 0"
+- assertVisible: "Refused: not tried"
+- tapOn: Connect
+- assertNotVisible: "Status: idle"
+- assertNotVisible: "URL: none"
+- assertVisible: "Status: open chat\\.v2 1"
+- assertVisible: "URL: ws://127\\.0\\.0\\.1:28761/j65\\?room=a"
+- assertVisible: "Last: none"
+- assertNotVisible: "Status: idle"
+- assertNotVisible: "URL: none"
+- tapOn: Send hello
+- assertNotVisible: "Last: none"
+- assertVisible: "Last: hello from ws://127\\.0\\.0\\.1:28761"
+- assertVisible: "Received: 0"
+- assertVisible: "Status: open chat\\.v2 1"
+- assertNotVisible: "Last: none"
+- tapOn: Push 500
+- assertNotVisible: "Received: 0"
+- assertVisible: "Received: 500"
+- assertVisible: "In order: yes"
+- assertVisible: .* 498 499 500.*
+- assertVisible: "Status: open chat\\.v2 1"
+- assertNotVisible: "Received: 0"
+- assertNotVisible: "In order: no"
+- tapOn: Close
+- assertNotVisible: "Status: open chat\\.v2 1"
+- assertVisible: "Status: closed 4000 done clean 3"
+- assertVisible: "Errors: 0"
+- assertVisible: "Refused: not tried"
+- assertNotVisible: "Status: open chat\\.v2 1"
+- tapOn: Refused
+- assertNotVisible: "Refused: not tried"
+- assertVisible: "Refused: error then closed 1006 not clean"
+- assertVisible: "Errors: 0"
+- assertNotVisible: "Refused: not tried"

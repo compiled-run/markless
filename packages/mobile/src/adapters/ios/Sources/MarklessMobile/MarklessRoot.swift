@@ -14,11 +14,12 @@ public enum MarklessRoot {
 	) throws -> UIViewController {
 		let opened = path ?? MarklessViewController.launchRoute()
 		switch try NativePayload.decode(payload) {
-		case .app:
+		case let .app(app):
 			return try MarklessNavigationController(
-				app: payload, style: style, styleFile: styleFile, fonts: fonts, images: images, path: opened, device: device)
-		case .page:
-			return try MarklessViewController(payload: payload, style: style, fonts: fonts, images: images, device: device, route: opened)
+				decoded: app, style: style, styleFile: styleFile, fonts: fonts, images: images, path: opened, store: UserDefaultsStore(), device: device)
+		case let .page(page):
+			return try MarklessViewController(
+				decoded: page, style: style, fonts: fonts, images: images, store: UserDefaultsStore(), device: device, route: opened)
 		}
 	}
 

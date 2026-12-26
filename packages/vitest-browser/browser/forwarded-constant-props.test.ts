@@ -1,16 +1,16 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import ConstBins from './forwarded-constant-props/const-groups-imported-handler.tsrx';
-import ConstGroups from './forwarded-constant-props/const-groups.tsrx';
-import ConstShelves from './forwarded-constant-props/const-groups-handler.tsrx';
-import Direct from './forwarded-constant-props/direct.tsrx';
-import Iterated from './forwarded-constant-props/iterated.tsrx';
-import Live from './forwarded-constant-props/live.tsrx';
-import OneFile from './forwarded-constant-props/one-file.tsrx';
-import SameFileChildren from './forwarded-constant-props/same-file-children.tsrx';
-import ThreeLevels from './forwarded-constant-props/three-levels.tsrx';
-import TwoLevels from './forwarded-constant-props/two-levels.tsrx';
-import TwoPairs from './forwarded-constant-props/two-pairs.tsrx';
+import ConstBins from './forwarded-constant-props/const-groups-imported-handler.tsui';
+import ConstGroups from './forwarded-constant-props/const-groups.tsui';
+import ConstShelves from './forwarded-constant-props/const-groups-handler.tsui';
+import Direct from './forwarded-constant-props/direct.tsui';
+import Iterated from './forwarded-constant-props/iterated.tsui';
+import Live from './forwarded-constant-props/live.tsui';
+import OneFile from './forwarded-constant-props/one-file.tsui';
+import SameFileChildren from './forwarded-constant-props/same-file-children.tsui';
+import ThreeLevels from './forwarded-constant-props/three-levels.tsui';
+import TwoLevels from './forwarded-constant-props/two-levels.tsui';
+import TwoPairs from './forwarded-constant-props/two-pairs.tsui';
 
 afterEach(() => cleanup());
 

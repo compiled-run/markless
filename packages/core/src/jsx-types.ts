@@ -1,7 +1,7 @@
-// The JSX contract in @markless/typescript-plugin owns these shapes; core only names them.
+// The JSX contract in @markless/compiler owns these shapes; core only names them.
 
 /** Anything that can sit in a component's `children` position. */
-export type Children = __MarklessTypeService.Child;
+export type Children = Markless.Child;
 
 /** The HTML tags that cannot have children; every other tag's props include them. */
 type VoidTagName =
@@ -24,8 +24,8 @@ type VoidTagName =
  * Tags that can hold content also accept `children`; void tags do not, so a part
  * wrapping an `<input>` cannot be projected into by mistake.
  */
-export type PropsOf<Tag extends __MarklessTypeService.IntrinsicTagName> =
-	__MarklessTypeService.IntrinsicElementFor<Tag> &
+export type PropsOf<Tag extends Markless.IntrinsicTagName> =
+	Markless.PropsOf<Tag> &
 		(Tag extends VoidTagName ? unknown : { readonly children?: Children });
 
 /**
@@ -38,7 +38,7 @@ export type Seeded<Props, Keys extends keyof Props> = {
 };
 
 /**
- * A compiled TSRX component, as a value: what a `.tsrx` module's default export
+ * A compiled TSUI component, as a value: what a `.tsui` module's default export
  * is, what test harnesses mount, and what composition renders. The runtime's
  * internal contract stays internal; this is the name consumers see.
  */

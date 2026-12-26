@@ -1,0 +1,23 @@
+{
+	"rung": "J69",
+	"name": "an attach behavior that only a script can run gets its element, and the cleanup its run returned runs when the element leaves, as on the web",
+	"steps": [
+		{
+			"visible": ["Attach script", "Panel shown", "Started 1, stopped 0", "Label: panel", "Watching 1"]
+		},
+		{
+			"do": {
+				"tap": "Toggle panel"
+			},
+			"visible": ["Started 1, stopped 1", "Watching 0"],
+			"absent": ["Panel shown", "Started 1, stopped 0", "Watching 1"]
+		},
+		{
+			"do": {
+				"tap": "Toggle panel"
+			},
+			"visible": ["Panel shown", "Started 2, stopped 1", "Watching 1"],
+			"absent": ["Started 1, stopped 1", "Watching 0"]
+		}
+	]
+}

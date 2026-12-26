@@ -1,0 +1,40 @@
+{
+	"rung": "S73",
+	"name": "On a styled page, an @if that swaps a whole form for a heading showing what was typed, a text that was empty when the app was built, shows it",
+	"steps": [
+		{
+			"visible": ["New note", "Title", "Note", "Not saved yet", "Save note"],
+			"absent": ["Edit"]
+		},
+		{
+			"do": {
+				"type": {
+					"field": "Title",
+					"text": "Groceries",
+					"keepKeyboard": true
+				}
+			},
+			"visible": ["New note", "Save note"],
+			"fields": {
+				"Title": "Groceries"
+			}
+		},
+		{
+			"do": {
+				"tap": "Save note"
+			},
+			"visible": ["Groceries", "Edit"],
+			"absent": ["New note", "Not saved yet", "Save note"]
+		},
+		{
+			"do": {
+				"tap": "Edit"
+			},
+			"visible": ["New note", "Not saved yet", "Save note"],
+			"absent": ["Edit"],
+			"fields": {
+				"Title": "Groceries"
+			}
+		}
+	]
+}

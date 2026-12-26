@@ -161,7 +161,22 @@
 					}
 				]
 			}
-		]
+		],
+		"readers": {
+			"cells": {
+				"state:note": {
+					"nodes": [
+						"h3:text0"
+					]
+				},
+				"state:visits": {
+					"nodes": [
+						"h3:text0"
+					]
+				}
+			},
+			"always": {}
+		}
 	},
 	"initial": [
 		[

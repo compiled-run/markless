@@ -1,61 +1,42 @@
-import { isEventAttribute } from '../../ast/events.ts';
-import { asNodes, getIdentifierName, walkNode, type AnyNode } from '../../ast/nodes.ts';
+import { PROTOCOL_IDLE_EVENT_NAME, PROTOCOL_VISIBLE_EVENT_NAME } from '@markless/serializer';
+import { isEventAttribute, normalizeEventName } from '../../ast/events.ts';
+import type { Node } from '@markless/yuku/yuku';
+import { getIdentifierName } from '../../ast/nodes.ts';
 import {
 	getElementAttributes,
-	getElementTagName,
-	isHostTagName,
 	isSpreadAttribute,
 	unwrapExpressionContainer,
+	type ElementNode,
 } from '../../ast/tsrx.ts';
 import { PROJECTION_PROP_NAME } from '../public-render/shared-seed-pass.ts';
-import { attachNoStartTriggerDiagnostic } from './diagnostics.ts';
 import type { WalkState } from './types.ts';
 
-// A component, a spread or projected children inside could carry the starting handler, so each keeps this quiet.
-export function collectAttachStartDiagnostic(
-	node: AnyNode,
-	tagName: string,
-	state: WalkState,
-): void {
-	const attach = getElementAttributes(node).find(
-		(attribute) =>
-			!isSpreadAttribute(attribute) &&
-			getIdentifierName(attribute.name as AnyNode | undefined) === 'attach',
-	);
-	const value = unwrapExpressionContainer(attach?.value as AnyNode | undefined);
-	// A row the browser mints starts its attach on insert, so rows are left alone.
-	if (!value || state.currentKeyedRepeatScopeIds.length > 0 || mayStartAttach(node)) return;
-	state.graph.diagnostics.push(attachNoStartTriggerDiagnostic(tagName, value, state));
-}
-
-function mayStartAttach(root: AnyNode): boolean {
-	let starts = false;
-	walkNode(root, (node) => {
-		if (starts) return;
-		if (node.type === 'JSXExpressionContainer') {
-			starts = isProjectedChildren(node.expression as AnyNode | undefined);
-			return;
+// A spread on the host may carry onVisible or onIdle, so it keeps the start its spread gives.
+export function collectAttachDefaultStart(node: ElementNode, hostNodeId: string, state: WalkState): void {
+	let attach: Node | undefined;
+	for (const attribute of getElementAttributes(node)) {
+		if (isSpreadAttribute(attribute)) return;
+		const name = getIdentifierName(attribute.name);
+		if (!name) continue;
+		if (name === 'attach') attach = unwrapExpressionContainer(attribute.value);
+		else if (isEventAttribute(name)) {
+			const eventName = normalizeEventName(name);
+			if (eventName === PROTOCOL_IDLE_EVENT_NAME || eventName === PROTOCOL_VISIBLE_EVENT_NAME) return;
 		}
-		if (node.type !== 'Element' && node.type !== 'JSXElement') return;
-		const tagName = getElementTagName(node);
-		if (tagName && !isHostTagName(tagName)) {
-			starts = true;
-			return;
-		}
-		starts = asNodes(getElementAttributes(node)).some((attribute) => {
-			if (isSpreadAttribute(attribute)) return true;
-			const name = getIdentifierName(attribute.name as AnyNode | undefined);
-			return !!name && isEventAttribute(name);
-		});
+	}
+	if (!attach) return;
+	// Starts once the page is idle, exactly as an empty onIdle on it would, and loads no handler.
+	state.graph.events.push({
+		id: `event:${state.nextEventId++}`,
+		hostNodeId,
+		eventName: PROTOCOL_IDLE_EVENT_NAME,
+		...(state.currentComponentName ? { componentName: state.currentComponentName } : {}),
+		handlerParameters: [],
+		hasSyncPolicyCandidate: false,
 	});
-	return starts;
 }
 
-export function isProjectedChildren(value: AnyNode | undefined): boolean {
-	if (!value) return false;
-	if (getIdentifierName(value) === PROJECTION_PROP_NAME) return true;
-	return (
-		value.type === 'MemberExpression' &&
-		getIdentifierName(value.property as AnyNode | undefined) === PROJECTION_PROP_NAME
-	);
+export function isProjectedChildren(value: Node | undefined): boolean {
+	const read = value?.type === 'MemberExpression' ? value.property : value;
+	return getIdentifierName(read) === PROJECTION_PROP_NAME;
 }

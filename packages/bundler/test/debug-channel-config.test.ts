@@ -18,7 +18,7 @@ describe('browser debug channel compile gate', () => {
 		expect(entry).toContain('renderToString(App');
 		expect(config).toContain("devRenderEntry: '/src/server.ts'");
 		expect(config).toContain("builtRenderEntry: 'server-render/server.js'");
-		expect(config).toContain("input: fileURLToPath(new URL('./src/root.tsrx'");
+		expect(config).toContain("input: fileURLToPath(new URL('./src/root.tsui'");
 		expect(config).toContain('ssrRender:');
 		expect(config).toContain("input: fileURLToPath(new URL('./src/server.ts'");
 		expect(config).not.toContain('input: {');
@@ -37,6 +37,7 @@ describe('browser debug channel compile gate', () => {
 		expect(config.define).toEqual({
 			__MARKLESS_DEBUG_ENABLED__: expected,
 			__MARKLESS_DEV_ENABLED__: name === 'serve' ? 'true' : 'false',
+			__MARKLESS_PAGE_SAVES__: 'false',
 		});
 	});
 

@@ -1,1 +1,4 @@
 screenshots/
+# Written by a Mac build of an app fixture (pnpm --filter @markless/mobile mac).
+*/native-style-input/
+*/style-size.json

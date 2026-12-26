@@ -1,23 +1,52 @@
-import { BindingFlags, generate } from '@tsrx/yuku';
-import type { AnyNode } from '../../ast/nodes.ts';
+import {
+	b,
+	BindingFlags,
+	walk,
+	type ArrowFunctionExpression,
+	type CallExpression,
+	type Expression,
+	type MemberExpression,
+	type Node,
+} from '@markless/yuku/yuku';
+import { is } from '@markless/yuku/yuku/utils';
+import {
+	blockStatementNode,
+	callNode,
+	computedMemberNode,
+	declarationNode,
+	identifierNode,
+	literalNode,
+	memberNode,
+	newNode,
+	printJavaScript,
+	returnStatementNode,
+} from '../emit-codegen.ts';
+import { parameterPropertiesUnwritable, writeParameterProperties } from '../type-erase.ts';
+import { argumentsUseOf, testProvesGlobalDefined } from '../../js-ast.ts';
+import { classLoweringStop, lowerClass } from './class-lowering.ts';
+import { isFunctionNode, mapEveryChild } from '../../ast/nodes.ts';
+import { sourceSpan as spanOf } from '../../ast/source.ts';
+import { codeBlockOf } from '../../ast/tsrx.ts';
 import type {
 	SemanticScriptDeviceCall,
 	SemanticScriptExport,
 	SemanticScriptFunction,
 	SemanticScriptGlobal,
+	SemanticScriptImportUse,
 	SemanticScriptModule,
 	SemanticScriptStatement,
 	SourceSpan,
 } from '../../artifacts.ts';
 import { DEVICE_CALLS, DEVICE_MODULE } from '@markless/serializer/native-device';
-import { moduleSemantics, type ModuleSemantics } from './shared-ast.ts';
+import { clientEnvValue, propertyName, takenBranch, unchained } from './client-env.ts';
+import { moduleSemantics, type ModuleBinding, type ModuleSemantics } from './shared-ast.ts';
 
 // Script facts read yuku's scope analysis only: what each name resolves to decides how the emitted JavaScript reaches it.
 
-type Binding = ModuleSemantics['bindings'][number];
 type Reference = ModuleSemantics['references'][number];
+type ImportEntry = ModuleSemantics['imports'][number];
 
-const PRINT = { strip: true, format: 'pretty', indent: 1, comments: false } as const;
+const PRINT = { format: 'pretty', indent: 1, comments: 'none' } as const;
 const FRAMEWORK_PREFIX = '@markless/';
 /** A Markless package whose functions are plain code a phone's script can run (@markless/ui's helpers), not the framework. */
 const LIBRARY_PACKAGES: ReadonlyArray<string> = ['@markless/ui'];
@@ -27,313 +56,111 @@ const isFrameworkImport = (specifier: string): boolean =>
 	!LIBRARY_PACKAGES.some((name) => specifier === name || specifier.startsWith(`${name}/`));
 const GLOBAL_OBJECTS = new Set(['window', 'globalThis', 'self']);
 
-const isNode = (value: unknown): value is AnyNode =>
-	value !== null &&
-	typeof value === 'object' &&
-	typeof (value as { type?: unknown }).type === 'string';
-
-const spanOf = (node: { start: number; end: number }, filename: string): SourceSpan => ({
-	filename,
-	start: node.start,
-	end: node.end,
-});
-
-const within = (node: { start: number; end: number }, outer: { start: number; end: number }) =>
-	node.start >= outer.start && node.end <= outer.end;
-
-/** `import.meta.env` as the web's production client build (Vite) defines it. */
-const CLIENT_ENV: Readonly<Record<string, boolean | string>> = {
-	SSR: false,
-	DEV: false,
-	PROD: true,
-	MODE: 'production',
-};
-
-const unchained = (node: AnyNode): AnyNode =>
-	node.type === 'ChainExpression' ? (node.expression as AnyNode) : node;
-const propertyName = (node: AnyNode): string | undefined =>
-	!node.computed && (node.property as AnyNode | undefined)?.type === 'Identifier'
-		? String((node.property as AnyNode).name)
-		: undefined;
-
-/** The value `import.meta.env.<name>` has in the web's client build, when the build defines it. */
-function clientEnvValue(node: AnyNode): boolean | string | undefined {
-	const read = unchained(node);
-	if (read.type !== 'MemberExpression') return undefined;
-	const env = read.object as AnyNode;
-	if (
-		env.type !== 'MemberExpression' ||
-		(env.object as AnyNode).type !== 'MetaProperty' ||
-		propertyName(env) !== 'env'
-	)
-		return undefined;
-	const name = propertyName(read);
-	return name !== undefined && Object.hasOwn(CLIENT_ENV, name) ? CLIENT_ENV[name] : undefined;
-}
-
-/** The branch an `if` or `?:` on an `import.meta.env` value takes in a client build; the other is dead code there. */
-function takenBranch(
-	node: AnyNode,
-): { readonly taken: AnyNode | null; readonly dead: AnyNode | null } | undefined {
-	if (node.type !== 'IfStatement' && node.type !== 'ConditionalExpression') return undefined;
-	let test = node.test as AnyNode;
-	let negated = false;
-	while (test.type === 'UnaryExpression' && test.operator === '!') {
-		negated = !negated;
-		test = test.argument as AnyNode;
-	}
-	const value = clientEnvValue(test);
-	if (value === undefined) return undefined;
-	const consequent = node.consequent as AnyNode;
-	const alternate = (node.alternate as AnyNode | null | undefined) ?? null;
-	return Boolean(value) !== negated
-		? { taken: consequent, dead: alternate }
-		: { taken: alternate, dead: consequent };
-}
+const within = (node: Node, outer: Node) => node.start >= outer.start && node.end <= outer.end;
 
 /** The branches a client build never runs, whose names a script does not need. */
-function deadIn(node: AnyNode, into: AnyNode[] = []): AnyNode[] {
-	const branch = takenBranch(node);
-	if (branch?.dead) into.push(branch.dead);
-	for (const value of Object.values(node)) {
-		if (Array.isArray(value)) {
-			for (const item of value) if (isNode(item)) deadIn(item, into);
-		} else if (isNode(value)) deadIn(value, into);
-	}
-	return into;
+function deadIn(root: Node): Node[] {
+	const found: Node[] = [];
+	walk(root, {
+		enter(node) {
+			const dead = takenBranch(node)?.dead;
+			if (dead) found.push(dead);
+		},
+	});
+	return found;
 }
 
 /** `import.meta.url`: the `import.meta` member path a node reads, when it reads one. */
-function metaPath(node: AnyNode): string | undefined {
+function metaPath(node: Node): string | undefined {
 	if (node.type === 'MetaProperty') return 'import.meta';
 	const read = unchained(node);
 	if (read.type !== 'MemberExpression') return undefined;
-	const object = metaPath(read.object as AnyNode);
+	const object = metaPath(read.object);
 	const name = propertyName(read);
 	return object && (name ? `${object}.${name}` : object);
 }
 
-const identifier = (name: string): AnyNode => ({ type: 'Identifier', name }) as AnyNode;
-const member = (object: AnyNode, property: string | number): AnyNode =>
-	({
-		type: 'MemberExpression',
-		object,
-		property: { type: 'Literal', value: property, raw: JSON.stringify(property) },
-		computed: true,
-		optional: false,
-	}) as unknown as AnyNode;
-const stateName = (name: string): AnyNode =>
-	({
-		type: 'MemberExpression',
-		object: identifier('__s'),
-		property: identifier(name),
-		computed: false,
-		optional: false,
-	}) as unknown as AnyNode;
+/** `<object>["name"]`, whatever the name. */
+const member = (object: Expression, property: string | number) =>
+	computedMemberNode(object, literalNode(property));
 
-/** A copy of `node` with each node `replace` answers swapped for its answer. */
-function cloneWith(node: AnyNode, replace: (node: AnyNode) => AnyNode | undefined): AnyNode {
-	const swapped = replace(node);
-	if (swapped) return swapped;
-	const branch = takenBranch(node);
-	if (branch)
-		return branch.taken
-			? cloneWith(branch.taken, replace)
-			: ({ type: 'EmptyStatement' } as AnyNode);
-	const env = clientEnvValue(node);
-	if (env !== undefined)
-		return { type: 'Literal', value: env, raw: JSON.stringify(env) } as AnyNode;
-	const copy: Record<string, unknown> = {};
-	for (const [key, value] of Object.entries(node)) {
-		if (Array.isArray(value))
-			copy[key] = value.map((item) => (isNode(item) ? cloneWith(item, replace) : item));
-		else copy[key] = isNode(value) ? cloneWith(value, replace) : value;
-	}
-	// `{ count }` reads `count`; once `count` is spelled `__s.count`, the property says so.
-	if (copy.type === 'Property' && copy.shorthand === true && copy.value !== node.value)
-		copy.shorthand = false;
-	if ((copy.type === 'ClassDeclaration' || copy.type === 'ClassExpression') && classLowering(copy as AnyNode) === null)
-		return lowerClass(copy as AnyNode);
-	// Hermes runs async functions but not async arrows: one becomes an async function bound to the `this` around it.
-	if (copy.type === 'ArrowFunctionExpression' && copy.async === true) {
-		const body = copy.body as AnyNode;
-		const fn = {
-			type: 'FunctionExpression',
-			id: null,
-			async: true,
-			generator: false,
-			params: copy.params,
-			body:
-				body.type === 'BlockStatement'
-					? body
-					: {
-							type: 'BlockStatement',
-							body: [{ type: 'ReturnStatement', argument: body }],
-						},
-		};
-		return {
-			type: 'CallExpression',
-			callee: {
-				type: 'MemberExpression',
-				object: fn,
-				property: identifier('bind'),
-				computed: false,
-				optional: false,
-			},
-			arguments: [{ type: 'ThisExpression' }],
-			optional: false,
-		} as unknown as AnyNode;
-	}
-	return copy as AnyNode;
+/** Where a module sits under `node_modules`: dependency code, which the app's author did not write and cannot change. */
+function dependencyPath(filename: string): string | undefined {
+	const path = `/${filename}`;
+	const at = path.lastIndexOf('/node_modules/');
+	return at === -1 ? undefined : path.slice(at + '/node_modules/'.length);
 }
 
 /**
- * Hermes runs no class syntax. A class with no `extends`, private members or static blocks is lowered to a constructor
- * function: its fields first in the constructor, as the class runs them, its methods on the prototype, and its getters and
- * setters defined there as the class defines them. Null when it can be lowered; else what stops it.
+ * What a script reads in place of a global the phone lacks, read in dependency code: a call that throws a ReferenceError
+ * naming the global and the line that reads it, so a phone that reaches the line says which and where.
  */
-function classLowering(node: AnyNode): string | null {
-	if (node.superClass) return 'a class that extends another';
-	for (const member of ((node.body as AnyNode).body as AnyNode[]) ?? []) {
-		if (member.type === 'StaticBlock') return 'a class with a `static` block';
-		if ((member.key as AnyNode | undefined)?.type === 'PrivateIdentifier') return 'a class with a private member';
-		if (member.type === 'MethodDefinition' && (member.kind === 'get' || member.kind === 'set') && member.computed === true)
-			return 'a class getter or setter with a computed name';
-		if (member.type !== 'MethodDefinition' && member.type !== 'PropertyDefinition')
-			return `a class member \`${String(member.type)}\``;
-	}
-	return null;
-}
-
-function lowerClass(node: AnyNode): AnyNode {
-	const name = (node.id as AnyNode | null)?.name as string | undefined;
-	const self = identifier(name ?? '__class');
-	const members = ((node.body as AnyNode).body as AnyNode[]) ?? [];
-	const keyed = (object: AnyNode, member: AnyNode): AnyNode => {
-		const key = member.key as AnyNode;
-		const named = member.computed !== true && key.type === 'Identifier';
-		return {
-			type: 'MemberExpression',
-			object,
-			property: named || member.computed === true ? key : { type: 'Literal', value: key.value },
-			computed: !named,
-			optional: false,
-		} as unknown as AnyNode;
-	};
-	const assign = (target: AnyNode, value: AnyNode): AnyNode =>
-		({
-			type: 'ExpressionStatement',
-			expression: { type: 'AssignmentExpression', operator: '=', left: target, right: value },
-		}) as unknown as AnyNode;
-	const undefinedValue = { type: 'UnaryExpression', operator: 'void', prefix: true, argument: { type: 'Literal', value: 0 } } as unknown as AnyNode;
-	const constructor = members.find((member) => member.type === 'MethodDefinition' && member.kind === 'constructor');
-	const fields = members
-		.filter((member) => member.type === 'PropertyDefinition' && !member.static)
-		.map((member) => assign(keyed({ type: 'ThisExpression' } as unknown as AnyNode, member), (member.value as AnyNode | null) ?? undefinedValue));
-	const ctor = (constructor?.value as AnyNode | undefined) ?? undefined;
-	const declaration = {
-		type: 'FunctionDeclaration',
-		id: self,
-		async: false,
-		generator: false,
-		params: ctor?.params ?? [],
-		body: { type: 'BlockStatement', body: [...fields, ...(((ctor?.body as AnyNode | undefined)?.body as AnyNode[]) ?? [])] },
-	} as unknown as AnyNode;
-	const prototype = { type: 'MemberExpression', object: self, property: identifier('prototype'), computed: false, optional: false } as unknown as AnyNode;
-	const accessors = new Map<string, { target: AnyNode; name: string; get?: AnyNode; set?: AnyNode }>();
-	const rest = members.flatMap((member): AnyNode[] => {
-		if (member === constructor) return [];
-		if (member.type === 'MethodDefinition' && (member.kind === 'get' || member.kind === 'set')) {
-			const key = member.key as AnyNode;
-			const keyName = String(key.type === 'Identifier' ? key.name : key.value);
-			const slot = `${member.static ? 'static' : 'prototype'}:${keyName}`;
-			const entry = accessors.get(slot) ?? { target: member.static ? self : prototype, name: keyName };
-			entry[member.kind as 'get' | 'set'] = member.value as AnyNode;
-			accessors.set(slot, entry);
-			return [];
-		}
-		if (member.type === 'MethodDefinition') return [assign(keyed(member.static ? self : prototype, member), member.value as AnyNode)];
-		return member.static ? [assign(keyed(self, member), (member.value as AnyNode | null) ?? undefinedValue)] : [];
-	});
-	const property = (name: string, value: AnyNode): AnyNode =>
-		({ type: 'Property', key: identifier(name), value, kind: 'init', computed: false, method: false, shorthand: false }) as unknown as AnyNode;
-	const literal = (value: string | boolean): AnyNode => ({ type: 'Literal', value }) as unknown as AnyNode;
-	// Class accessors are configurable and not enumerable.
-	const defined = [...accessors.values()].map(
-		({ target, name: keyName, get, set }): AnyNode =>
-			({
-				type: 'ExpressionStatement',
-				expression: {
-					type: 'CallExpression',
-					callee: member(identifier('Object'), 'defineProperty'),
-					arguments: [
-						target,
-						literal(keyName),
-						{
-							type: 'ObjectExpression',
-							properties: [
-								...(get ? [property('get', get)] : []),
-								...(set ? [property('set', set)] : []),
-								property('enumerable', literal(false)),
-								property('configurable', literal(true)),
-							],
-						},
-					],
-					optional: false,
-				},
-			}) as unknown as AnyNode,
+function lackingGlobal(name: string, site: string): Expression {
+	const message = `${name} is not available in a phone's script engine; ${site} reads it, dependency code the build kept with a warning`;
+	const error = newNode(identifierNode('ReferenceError'), [literalNode(message)]);
+	return callNode(
+		b.FunctionExpression({
+			body: blockStatementNode([b.ThrowStatement({ argument: error })]),
+		}),
+		[],
 	);
-	const made = {
-		type: 'CallExpression',
-		callee: {
-			type: 'FunctionExpression',
-			id: null,
-			async: false,
-			generator: false,
-			params: [],
-			body: { type: 'BlockStatement', body: [declaration, ...rest, ...defined, { type: 'ReturnStatement', argument: self }] },
-		},
-		arguments: [],
-		optional: false,
-	} as unknown as AnyNode;
-	if (node.type === 'ClassExpression') return made;
-	return {
-		type: 'VariableDeclaration',
-		kind: 'var',
-		declarations: [{ type: 'VariableDeclarator', id: self, init: { type: 'ParenthesizedExpression', expression: made } }],
-	} as unknown as AnyNode;
 }
 
-/** The node of the module's own analysis at the same place as a node of another parse of the same source. */
-function semanticNodeOf(semantic: ModuleSemantics, node: AnyNode): AnyNode | undefined {
-	const start = node.start as number;
-	const at = semantic.nodeAt(start);
-	if (!at) return undefined;
-	for (const candidate of semantic.ancestors(at) as Iterable<AnyNode>)
-		if (candidate.start === start && candidate.end === node.end && candidate.type === node.type)
-			return candidate;
-	return undefined;
+/** A dependency module's reads of globals the phone lacks: which names it lacks, and the module's source for line numbers. */
+type LackingGlobals = {
+	readonly lacks: (name: string) => boolean;
+	readonly source: string;
+};
+
+/** Whether a script's classes are lowered to functions (a build for Android, whose Hermes runs none) or kept as written (iOS). */
+export type ScriptClasses = 'lower' | 'keep';
+
+/** A copy of a tree as a script writes it: the client build's branches and values, and what `replaced` puts in place of a node. */
+function scriptCopy(
+	root: Node,
+	replaced: ReadonlyMap<Node, Node>,
+	classes: ScriptClasses,
+): Node {
+	const copyOf = (node: Node): Node => {
+		const swapped = replaced.get(node);
+		if (swapped) return swapped;
+		const branch = takenBranch(node);
+		if (branch) return branch.taken ? copyOf(branch.taken) : b.EmptyStatement({});
+		const env = clientEnvValue(node);
+		if (env !== undefined) return literalNode(env);
+		const copy: Node = mapEveryChild(node, copyOf);
+		// `{ count }` is written out, since its value may now be `__s.count`.
+		if (copy.type === 'Property') return { ...copy, shorthand: false };
+		if (classes === 'lower' && is.Class(copy) && classLoweringStop(copy) === null) {
+			writeParameterProperties(copy);
+			return lowerClass(copy);
+		}
+		return copy.type === 'ArrowFunctionExpression' && copy.async ? boundFunction(copy) : copy;
+	};
+	return copyOf(root);
+}
+
+/** Hermes runs async functions but not async arrows: one becomes an async function bound to the `this` around it. */
+function boundFunction({ body, params }: ArrowFunctionExpression): Expression {
+	const fn = b.FunctionExpression({
+		async: true,
+		params,
+		body: body?.type === 'BlockStatement' ? body : blockStatementNode([returnStatementNode(body)]),
+	});
+	return callNode(memberNode(fn, 'bind'), [b.ThisExpression({})]);
 }
 
 /** Framework functions a phone's script runs, as the host service that stands in for each (`globalThis.__marklessHost.<name>`). */
 const HOST_FUNCTIONS: Readonly<Record<string, ReadonlyArray<string>>> = {
 	'@markless/router': ['navigate'],
 };
+const hostNode = () => member(identifierNode('globalThis'), '__marklessHost');
 
 /** The host service a framework import stands for in a script, or undefined when a script cannot run it. */
-function hostFunctionOf(entry: {
-	readonly kind: string;
-	readonly specifier: string;
-	readonly name?: string | null;
-}): AnyNode | undefined {
-	if (
-		entry.kind !== 'named' ||
-		!entry.name ||
-		!HOST_FUNCTIONS[entry.specifier]?.includes(entry.name)
-	)
-		return undefined;
-	return member(member(identifier('globalThis'), '__marklessHost'), entry.name);
-}
+const hostFunctionOf = ({ kind, name, specifier }: ImportEntry): Expression | undefined =>
+	kind === 'named' && name && HOST_FUNCTIONS[specifier]?.includes(name)
+		? member(hostNode(), name)
+		: undefined;
 
 /**
  * `location.current()`: a call on a `@markless/device` export that the device makes, as `[call, the export's stand-in]`.
@@ -341,191 +168,175 @@ function hostFunctionOf(entry: {
  */
 function deviceCallOf(
 	semantic: ModuleSemantics,
-	node: AnyNode,
-	entry: { readonly kind: string; readonly specifier: string; readonly name?: string | null },
-): readonly [call: string, standIn: AnyNode] | undefined {
-	if (entry.kind !== 'named' || entry.specifier !== DEVICE_MODULE || !entry.name)
-		return undefined;
-	const method = methodCalledOn(semantic, node);
-	if (method === undefined) return undefined;
-	const call = `${entry.name}.${method}`;
+	node: Node,
+	{ kind, name, specifier }: ImportEntry,
+): readonly [call: string, standIn: Expression] | undefined {
+	if (kind !== 'named' || specifier !== DEVICE_MODULE || !name) return undefined;
+	const call = `${name}.${methodCalledOn(semantic, node)}`;
 	if (
 		!Object.hasOwn(DEVICE_CALLS, call) ||
 		'object' in DEVICE_CALLS[call as keyof typeof DEVICE_CALLS]
 	)
 		return undefined;
-	return [
-		call,
-		member(member(member(identifier('globalThis'), '__marklessHost'), 'devices'), entry.name),
-	];
+	return [call, member(member(hostNode(), 'devices'), name)];
+}
+
+type NamedRead = { readonly read: MemberExpression; readonly name: string };
+
+/** `node.name`: the member read straight off a node by name, when it is. */
+function memberOn(semantic: ModuleSemantics, node: Node): NamedRead | undefined {
+	const read = semantic.parentOf(node);
+	if (read?.type !== 'MemberExpression' || read.object !== node) return undefined;
+	const name = propertyName(read);
+	return name === undefined ? undefined : { read, name };
 }
 
 /** `name.method(...)`: the method a reference is the object of a call to, when it is one. */
-function methodCalledOn(semantic: ModuleSemantics, node: AnyNode): string | undefined {
-	const read = semantic.parentOf(node as never) as AnyNode | null;
-	const called = read && (semantic.parentOf(read as never) as AnyNode | null);
-	if (
-		read?.type !== 'MemberExpression' ||
-		read.object !== node ||
-		read.computed ||
-		called?.type !== 'CallExpression' ||
-		called.callee !== read
-	)
-		return undefined;
-	return String((read.property as AnyNode).name);
+function methodCalledOn(semantic: ModuleSemantics, node: Node): string | undefined {
+	const method = memberOn(semantic, node);
+	const called = method && semantic.parentOf(method.read);
+	return called?.type === 'CallExpression' && called.callee === method?.read
+		? method.name
+		: undefined;
 }
 
 /** The member a reference reads by name (`toasts.queue`), or undefined when it is used otherwise. */
-function memberReadOn(semantic: ModuleSemantics, node: AnyNode): string | undefined {
-	let object: AnyNode = node;
-	let read = semantic.parentOf(node as never) as AnyNode | null;
+function memberReadOn(semantic: ModuleSemantics, node: Node): string | undefined {
+	const call = semantic.parentOf(node);
 	// A shared accessor called with no arguments and read at once: `toasterState().dismiss(id)`.
-	if (read?.type === 'CallExpression' && read.callee === node && ((read.arguments as AnyNode[]) ?? []).length === 0) {
-		object = read;
-		read = semantic.parentOf(read as never) as AnyNode | null;
-	}
-	if (read?.type !== 'MemberExpression' || read.object !== object || read.computed) return undefined;
-	return String((read.property as AnyNode).name);
+	const accessed =
+		call?.type === 'CallExpression' && call.callee === node && call.arguments.length === 0;
+	return memberOn(semantic, accessed ? call : node)?.name;
 }
 
+/** The names every use so far gives, with one more; undefined once a use gives none. */
+const withName = (
+	known: { readonly names?: ReadonlyArray<string> } | undefined,
+	name: string | undefined,
+): string[] | undefined =>
+	(!known || known.names) && name !== undefined
+		? [...new Set([...(known?.names ?? []), name])]
+		: undefined;
+
 /** The import record a binding comes from, when it is a value import. */
-function importOf(semantic: ModuleSemantics, binding: Binding) {
+function importOf(semantic: ModuleSemantics, binding: ModuleBinding): ImportEntry | undefined {
 	if (!binding.has(BindingFlags.Import) || binding.has(BindingFlags.TypeImport)) return undefined;
 	return semantic.imports.find((entry) => entry.local?.id === binding.id);
 }
 
 /** The declarator, function or class that declares a binding, through destructuring patterns. */
-function declaringNode(semantic: ModuleSemantics, binding: Binding): AnyNode | undefined {
-	const name = binding.declarations[0] as AnyNode | undefined;
-	if (!name) return undefined;
-	for (
-		let at = semantic.parentOf(name as never) as AnyNode | null;
-		at;
-		at = semantic.parentOf(at as never) as AnyNode | null
-	) {
-		if (
-			at.type === 'VariableDeclarator' ||
-			at.type === 'FunctionDeclaration' ||
-			at.type === 'ClassDeclaration' ||
-			at.type === 'ImportDeclaration'
-		)
-			return at;
-		if (
-			at.type !== 'ObjectPattern' &&
-			at.type !== 'ArrayPattern' &&
-			at.type !== 'Property' &&
-			at.type !== 'AssignmentPattern' &&
-			at.type !== 'RestElement'
-		)
-			return undefined;
-	}
+function declaringNode(semantic: ModuleSemantics, binding: ModuleBinding) {
+	const [name] = binding.declarations;
+	for (let at = name && semantic.parentOf(name); at; at = semantic.parentOf(at))
+		switch (at.type) {
+			case 'VariableDeclarator':
+			case 'FunctionDeclaration':
+			case 'ClassDeclaration':
+			case 'ImportDeclaration':
+				return at;
+			case 'ObjectPattern':
+			case 'ArrayPattern':
+			case 'Property':
+			case 'AssignmentPattern':
+			case 'RestElement':
+				break;
+			default:
+				return undefined;
+		}
 	return undefined;
 }
 
 /** Whether a declarator's value is a call to a framework API (`state(0)`, `computed(...)`, `element()`). */
-function isFrameworkCall(semantic: ModuleSemantics, init: AnyNode | null | undefined): boolean {
+function isFrameworkCall(semantic: ModuleSemantics, init: Node | null): init is CallExpression {
 	if (init?.type !== 'CallExpression') return false;
-	let callee = init.callee as AnyNode | undefined;
-	while (callee?.type === 'MemberExpression') callee = callee.object as AnyNode;
-	if (callee?.type !== 'Identifier') return false;
-	const binding = semantic.referenceOf(callee as never)?.binding;
+	let { callee } = init;
+	while (callee.type === 'MemberExpression') callee = callee.object;
+	const binding = callee.type === 'Identifier' && semantic.referenceOf(callee)?.binding;
 	const entry = binding && importOf(semantic, binding);
 	return !!entry && entry.specifier.startsWith(FRAMEWORK_PREFIX);
 }
 
-/** A component in TSRX: a function whose body is a template (`function App() @{ ... }`). */
-const isComponent = (node: AnyNode | undefined): boolean =>
-	node?.type === 'FunctionDeclaration' &&
-	(node.body as AnyNode | undefined)?.type === 'JSXCodeBlock';
+/** A component in TSUI: a function whose body is a template (`function App() @{ ... }`). */
+const isComponent = (node: Node | undefined): boolean =>
+	node?.type === 'FunctionDeclaration' && codeBlockOf(node) !== null;
+
+/** Whether a declaration is one a script leaves out: a component, or framework state. */
+const isLeftOut = (semantic: ModuleSemantics, declaring: Node | undefined): boolean =>
+	isComponent(declaring) ||
+	(declaring?.type === 'VariableDeclarator' && isFrameworkCall(semantic, declaring.init));
 
 /** How the emitted code reaches each import binding: `__i[n].name`, or `__i[n]` for a namespace. */
 function importSlots(semantic: ModuleSemantics) {
 	const specifiers: string[] = [];
-	const spans = new Map<string, AnyNode>();
-	const slot = (specifier: string, node: AnyNode): number => {
-		let index = specifiers.indexOf(specifier);
-		if (index < 0) {
-			index = specifiers.push(specifier) - 1;
-			spans.set(specifier, node);
-		}
-		return index;
+	const nodes: Node[] = [];
+	const slot = (specifier: string, node: Node): number => {
+		const known = specifiers.indexOf(specifier);
+		if (known >= 0) return known;
+		nodes.push(node);
+		return specifiers.push(specifier) - 1;
 	};
-	const byBinding = new Map<
-		number,
-		{ readonly index: number; readonly name: string | null; readonly specifier: string }
-	>();
-	for (const entry of semantic.imports) {
-		if (entry.typeOnly || !entry.local || isFrameworkImport(entry.specifier))
-			continue;
-		if (entry.kind !== 'named' && entry.kind !== 'namespace') continue;
-		byBinding.set(entry.local.id, {
-			index: slot(entry.specifier, entry.node as AnyNode),
-			name: entry.kind === 'namespace' ? null : (entry.name ?? 'default'),
-			specifier: entry.specifier,
+	const byBinding = new Map<number, { readonly slot: number; readonly name: string | null }>();
+	for (const { kind, local, name, node, specifier, typeOnly } of semantic.imports) {
+		if (typeOnly || !local || isFrameworkImport(specifier)) continue;
+		if (kind !== 'named' && kind !== 'namespace') continue;
+		byBinding.set(local.id, {
+			slot: slot(specifier, node),
+			name: kind === 'namespace' ? null : (name ?? 'default'),
 		});
 	}
-	for (const entry of semantic.exports)
-		if (!entry.typeOnly && entry.specifier && !isFrameworkImport(entry.specifier))
-			slot(entry.specifier, entry.node as AnyNode);
-	const record = (binding: Binding) => byBinding.get(binding.id);
-	const reach = (binding: Binding): AnyNode | undefined => {
-		const found = byBinding.get(binding.id);
-		if (!found) return undefined;
-		const module = member(identifier('__i'), found.index);
-		return found.name === null ? module : member(module, found.name);
+	for (const { node, specifier, typeOnly } of semantic.exports)
+		if (!typeOnly && specifier && !isFrameworkImport(specifier)) slot(specifier, node);
+	return {
+		specifiers,
+		nodes,
+		slot,
+		of: (binding: ModuleBinding) => byBinding.get(binding.id),
 	};
-	return { specifiers, spans, reach, slot, record };
 }
+type ImportSlots = ReturnType<typeof importSlots>;
 
-/** `typeof name === 'undefined'` gives true, `typeof name !== 'undefined'` false (either side, strict or loose); else null. */
-function absentTest(test: AnyNode | null | undefined, name: string): boolean | null {
-	if (test?.type !== 'BinaryExpression') return null;
-	const equal = test.operator === '===' || test.operator === '==';
-	if (!equal && test.operator !== '!==' && test.operator !== '!=') return null;
-	const isTypeof = (side: AnyNode) =>
-		side.type === 'UnaryExpression' &&
-		side.operator === 'typeof' &&
-		(side.argument as AnyNode).type === 'Identifier' &&
-		(side.argument as AnyNode).name === name;
-	const isUndefined = (side: AnyNode) => side.type === 'Literal' && side.value === 'undefined';
-	const left = test.left as AnyNode;
-	const right = test.right as AnyNode;
-	return (isTypeof(left) && isUndefined(right)) || (isTypeof(right) && isUndefined(left))
-		? equal
-		: null;
-}
+const importedValue = ({ name, slot }: SemanticScriptImportUse): Expression => {
+	const module = member(identifierNode('__i'), slot);
+	return name === null ? module : member(module, name);
+};
 
 /** A statement control never falls out of: a `return` or `throw`, or a block ending in one. */
-function exits(statement: AnyNode | null | undefined): boolean {
-	if (!statement) return false;
-	if (statement.type === 'ReturnStatement' || statement.type === 'ThrowStatement') return true;
-	return statement.type === 'BlockStatement' && exits((statement.body as AnyNode[]).at(-1));
+function exits(statement: Node | undefined): boolean {
+	if (statement?.type === 'BlockStatement') return exits(statement.body.at(-1));
+	return statement?.type === 'ReturnStatement' || statement?.type === 'ThrowStatement';
 }
 
-/** Whether a read of the global `name` runs only past a `typeof name` test that found it defined. */
-function guardedByTypeof(semantic: ModuleSemantics, node: AnyNode, name: string): boolean {
-	const parentOf = (at: AnyNode) => semantic.parentOf(at as never) as AnyNode | null;
+/**
+ * Whether a read of the global `name` runs only past a test that found it defined (`typeof name` or
+ * `typeof globalThis.name` against 'undefined', `'name' in globalThis`, joined by `!`, `&&` and `||`), or inside a `try`
+ * whose `catch` in the same function answers the error a missing name throws.
+ */
+function guardedByTypeof(semantic: ModuleSemantics, node: Node, name: string): boolean {
+	const proves = (test: Node, outcome: boolean) =>
+		testProvesGlobalDefined(semantic, test, name, outcome);
+	let sameFunction = true;
 	for (
-		let child = node, parent = parentOf(node);
+		let child = node, parent = semantic.parentOf(node);
 		parent;
-		child = parent, parent = parentOf(parent)
+		child = parent, parent = semantic.parentOf(parent)
 	) {
+		if (isFunctionNode(child)) sameFunction = false;
 		if (parent.type === 'IfStatement' || parent.type === 'ConditionalExpression') {
-			const absent = absentTest(parent.test as AnyNode, name);
 			if (
-				(absent === false && child === parent.consequent) ||
-				(absent === true && child === parent.alternate)
+				(child === parent.consequent && proves(parent.test, true)) ||
+				(child === parent.alternate && proves(parent.test, false))
 			)
 				return true;
 		} else if (parent.type === 'LogicalExpression' && child === parent.right) {
-			const absent = absentTest(parent.left as AnyNode, name);
 			if (
-				(parent.operator === '&&' && absent === false) ||
-				(parent.operator === '||' && absent === true)
+				(parent.operator === '&&' && proves(parent.left, true)) ||
+				(parent.operator === '||' && proves(parent.left, false))
 			)
 				return true;
+		} else if (parent.type === 'TryStatement') {
+			if (sameFunction && child === parent.block && parent.handler) return true;
 		} else if (parent.type === 'BlockStatement' || parent.type === 'Program') {
-			const body = parent.body as AnyNode[];
+			const body: Node[] = parent.body;
 			if (
 				body
 					.slice(0, body.indexOf(child))
@@ -533,8 +344,8 @@ function guardedByTypeof(semantic: ModuleSemantics, node: AnyNode, name: string)
 						(statement) =>
 							statement.type === 'IfStatement' &&
 							!statement.alternate &&
-							absentTest(statement.test as AnyNode, name) === true &&
-							exits(statement.consequent as AnyNode),
+							proves(statement.test, false) &&
+							exits(statement.consequent),
 					)
 			)
 				return true;
@@ -543,16 +354,10 @@ function guardedByTypeof(semantic: ModuleSemantics, node: AnyNode, name: string)
 	return false;
 }
 
-const FUNCTIONS = new Set([
-	'FunctionDeclaration',
-	'FunctionExpression',
-	'ArrowFunctionExpression',
-]);
-
 /** Whether `node` sits inside a function within `root` (or `root` is one), so it runs only when that function is called. */
-function insideFunction(semantic: ModuleSemantics, node: AnyNode, root: AnyNode): boolean {
-	for (let at: AnyNode | null = node; at; at = semantic.parentOf(at as never) as AnyNode | null) {
-		if (FUNCTIONS.has(String(at.type))) return true;
+function insideFunction(semantic: ModuleSemantics, node: Node, root: Node): boolean {
+	for (let at: Node | null = node; at; at = semantic.parentOf(at)) {
+		if (isFunctionNode(at)) return true;
 		if (at === root) return false;
 	}
 	return false;
@@ -560,272 +365,267 @@ function insideFunction(semantic: ModuleSemantics, node: AnyNode, root: AnyNode)
 
 function globalOf(
 	semantic: ModuleSemantics,
-	reference: Reference,
+	{ name, node }: Reference,
 	filename: string,
 ): SemanticScriptGlobal {
-	const node = reference.node as unknown as AnyNode;
-	const parent = semantic.parentOf(node as never) as AnyNode | null;
+	const read = memberOn(semantic, node);
+	const property = GLOBAL_OBJECTS.has(name) ? read?.name : undefined;
+	// `globalThis.X` is a read of X: its `typeof`, the tests that guard it and a `new` of it are X's.
+	const value = property && read ? read.read : node;
+	const around = semantic.parentOf(value);
 	const reach =
-		parent?.type === 'UnaryExpression' && parent.operator === 'typeof'
+		around?.type === 'UnaryExpression' && around.operator === 'typeof'
 			? 'typeof'
-			: guardedByTypeof(semantic, node, reference.name)
+			: guardedByTypeof(semantic, value, property ?? name)
 				? 'ifPresent'
 				: 'read';
-	const member =
-		parent?.type === 'MemberExpression' &&
-		parent.object === node &&
-		!parent.computed &&
-		typeof (parent.property as AnyNode | undefined)?.name === 'string'
-			? String((parent.property as AnyNode).name)
-			: undefined;
-	const property = GLOBAL_OBJECTS.has(reference.name) ? member : undefined;
+	const constructedWithArguments =
+		around?.type === 'NewExpression' && around.callee === value && around.arguments.length > 0;
 	return {
-		name: reference.name,
-		span: spanOf(node as never, filename),
+		name,
+		span: spanOf(node, filename),
 		reach,
 		...(property ? { property } : {}),
-		...(member ? { member } : {}),
+		...(read ? { member: read.name } : {}),
+		...(constructedWithArguments ? { constructedWithArguments: true } : {}),
 	};
 }
 
+type Unsupported = { readonly construct: string; readonly span: SourceSpan };
+
 /** Constructs type erasure cannot keep (`enum`, `namespace`), and markup, which no script runs. */
-function unsupportedIn(
-	node: AnyNode,
-	filename: string,
-	into: { construct: string; span: SourceSpan }[],
-): void {
-	if (String(node.type).startsWith('JSX')) {
-		into.push({ construct: 'markup', span: spanOf(node as never, filename) });
-		return;
-	}
-	const branch = takenBranch(node);
-	if (branch) {
-		if (branch.taken) unsupportedIn(branch.taken, filename, into);
-		return;
-	}
-	if (clientEnvValue(node) !== undefined) return;
-	const meta = metaPath(node);
-	if (meta) {
-		into.push({ construct: `\`${meta}\``, span: spanOf(node as never, filename) });
-		return;
-	}
-	if (node.type === 'ImportExpression')
-		into.push({ construct: 'a dynamic `import()`', span: spanOf(node as never, filename) });
-	if (node.type === 'ClassDeclaration' || node.type === 'ClassExpression') {
-		const stops = classLowering(node);
-		if (stops) into.push({ construct: `${stops}, which Hermes cannot run`, span: spanOf(node as never, filename) });
-	}
-	if (node.type === 'TSEnumDeclaration' || node.type === 'TSModuleDeclaration')
-		into.push({
-			construct: node.type === 'TSEnumDeclaration' ? 'an `enum`' : 'a `namespace`',
-			span: spanOf(node as never, filename),
+function unsupportedIn(root: Node, filename: string, classes: ScriptClasses): Unsupported[] {
+	const found: Unsupported[] = [];
+	const visit = (from: Node): void =>
+		walk(from, {
+			enter(node, path) {
+				const stop = (construct: string) =>
+					found.push({ construct, span: spanOf(node, filename) });
+				if (node.type.startsWith('JSX')) {
+					stop('markup');
+					return path.skip();
+				}
+				const branch = takenBranch(node);
+				if (branch) {
+					if (branch.taken) visit(branch.taken);
+					return path.skip();
+				}
+				if (clientEnvValue(node) !== undefined) return path.skip();
+				const meta = metaPath(node);
+				if (meta) {
+					stop(`\`${meta}\``);
+					return path.skip();
+				}
+				if (node.type === 'ImportExpression') stop('a dynamic `import()`');
+				if (is.Class(node)) {
+					const lowering = classes === 'lower' && classLoweringStop(node);
+					if (lowering)
+						stop(
+							`${lowering}, which the Android build cannot lower to the functions Hermes runs`,
+						);
+					if (parameterPropertiesUnwritable(node))
+						stop(
+							'a parameter property in a derived class whose constructor calls `super(...)` inside another statement',
+						);
+				}
+				if (node.type === 'TSEnumDeclaration') stop('an `enum`');
+				if (node.type === 'TSModuleDeclaration') stop('a `namespace`');
+			},
 		});
-	for (const value of Object.values(node)) {
-		if (Array.isArray(value))
-			for (const item of value) if (isNode(item)) unsupportedIn(item, filename, into);
-		if (isNode(value)) unsupportedIn(value, filename, into);
-	}
+	visit(root);
+	return found;
 }
 
-/**
- * A handler's or computed's JavaScript: the function itself, the component-local declarations it uses (helpers, consts)
- * before it, names of the component's state, props and rows read through `__s`, imports through `__i`.
- */
-export function scriptFunctionOf(
-	graphNode: AnyNode,
+/** What a piece of script reaches outside itself, taken reference by reference, and how it prints. */
+function scriptUses(
 	semantic: ModuleSemantics,
 	filename: string,
-	/** A value read while rendering, not a function: the code returns a function that gives it. */
-	asValue = false,
-	/** A shared factory's method, whose parameters are its arguments rather than an event. */
-	method = false,
-): SemanticScriptFunction | undefined {
-	const root = semanticNodeOf(semantic, graphNode);
-	if (!root) return undefined;
-	const rootScope = semantic.rootScope;
-	const imports = importSlots(semantic);
-	const parts: AnyNode[] = [root];
-	const inlined = new Set<AnyNode>();
-	const viaState = new Map<number, Binding>();
-	const names = new Map<
-		string,
-		{ name: string; written: boolean; span: SourceSpan; calledOnly?: string[]; membersOnly?: string[] }
-	>();
-	const framework: { name: string; source: string; span: SourceSpan }[] = [];
+	classes: ScriptClasses,
+	slots: ImportSlots,
+) {
+	/** What is printed in place of a node the author wrote. */
+	const replaced = new Map<Node, Node>();
+	const imports = new Map<string, SemanticScriptImportUse>();
+	const framework: SemanticScriptFunction['framework'][number][] = [];
 	const navigates: SourceSpan[] = [];
 	const devices: SemanticScriptDeviceCall[] = [];
-	const globals: SemanticScriptGlobal[] = [];
-	const replaced = new Map<AnyNode, AnyNode>();
-	const unsupported: { construct: string; span: SourceSpan }[] = [];
-	const moduleNames = new Set<string>();
-	const usedImports = new Map<string, { slot: number; name: string | null; members?: string[] }>();
-	for (let index = 0; index < parts.length; index++) {
-		const part = parts[index]!;
-		const dead = deadIn(part);
-		for (const reference of semantic.references) {
-			const node = reference.node as unknown as AnyNode;
-			if (reference.inTypePosition || !within(node as never, part as never)) continue;
-			if (dead.some((branch) => within(node as never, branch as never))) continue;
-			const binding = reference.binding;
-			if (!binding) {
-				globals.push(globalOf(semantic, reference, filename));
-				continue;
-			}
-			const declared = binding.declarations[0] as unknown as AnyNode | undefined;
-			if (declared && parts.some((other) => within(declared as never, other as never)))
-				continue;
+	const unsupported: Unsupported[] = [];
+	return {
+		replaced,
+		imports,
+		framework,
+		navigates,
+		devices,
+		unsupported,
+		/** Whether a reference reads a function's own `arguments`, which only code the script carries has as the web does. */
+		takeArguments(reference: Reference, carried: Node): boolean {
+			const use = argumentsUseOf(reference);
+			if (!use) return false;
+			// The phone rewrites an async arrow as an async function, which would read its own `arguments` instead.
+			const stop = !within(use.owner, carried)
+				? '`arguments` of a function the phone does not run as part of this script'
+				: use.inAsyncArrow
+					? "an async arrow that reads its enclosing function's `arguments`"
+					: null;
+			if (stop) unsupported.push({ construct: stop, span: spanOf(reference.node, filename) });
+			return true;
+		},
+		/** Takes a use of an import; false when the name is the module's own. */
+		takeImport({ name, node }: Reference, binding: ModuleBinding): boolean {
 			const entry = importOf(semantic, binding);
+			const span = spanOf(node, filename);
 			const service = entry && hostFunctionOf(entry);
 			if (service) {
 				replaced.set(node, service);
-				navigates.push(spanOf(node as never, filename));
-				continue;
+				navigates.push(span);
+				return true;
 			}
 			const device = entry && deviceCallOf(semantic, node, entry);
 			if (device) {
 				replaced.set(node, device[1]);
-				devices.push({ call: device[0], span: spanOf(node as never, filename) });
-				continue;
+				devices.push({ call: device[0], span });
+				return true;
 			}
 			if (entry && isFrameworkImport(entry.specifier)) {
-				framework.push({
-					name: reference.name,
-					source: entry.specifier,
-					span: spanOf(node as never, filename),
-				});
+				framework.push({ name, source: entry.specifier, span });
+				return true;
+			}
+			const slot = slots.of(binding);
+			if (!slot) return false;
+			replaced.set(node, importedValue(slot));
+			const key = `${slot.slot}\0${slot.name}`;
+			const known = imports.get(key);
+			// `toaster.say(...)`: only the members read reach the script, so a namespace's other exports stay out.
+			const members = withName(
+				known && { names: known.members },
+				memberReadOn(semantic, node),
+			);
+			imports.set(key, { ...slot, ...(members ? { members } : {}) });
+			return true;
+		},
+		print(node: Node): string {
+			unsupported.push(...unsupportedIn(node, filename, classes));
+			return printJavaScript(scriptCopy(node, replaced, classes), PRINT).code.trim();
+		},
+	};
+}
+
+type ScriptFunctionInput = {
+	readonly semantic: ModuleSemantics;
+	readonly filename: string;
+	readonly classes: ScriptClasses;
+	/** Where the analyzer found a component calling a shared() definition (`store()`), by start offset. */
+	readonly sharedCalls: ReadonlySet<number>;
+};
+
+/**
+ * A handler's or computed's JavaScript: the function itself, the component-local declarations it uses (helpers, consts)
+ * before it, names of the component's state, props and rows read through `__s`, imports through `__i`. `kind` is 'value'
+ * for one read while rendering, whose code returns a function that gives it, and 'method' for a shared factory's, whose
+ * parameters are its arguments rather than an event.
+ */
+function scriptFunctionOf(
+	root: Node,
+	kind: 'function' | 'value' | 'method',
+	{ classes, filename, semantic, sharedCalls }: ScriptFunctionInput,
+): SemanticScriptFunction {
+	const uses = scriptUses(semantic, filename, classes, importSlots(semantic));
+	const parts: Node[] = [root];
+	const inlined = new Set<Node>();
+	const names = new Map<string, SemanticScriptFunction['names'][number]>();
+	const globals: SemanticScriptGlobal[] = [];
+	const moduleNames = new Set<string>();
+	for (const part of parts) {
+		const dead = deadIn(part);
+		for (const reference of semantic.references) {
+			const { binding, node } = reference;
+			if (reference.inTypePosition || !within(node, part)) continue;
+			if (dead.some((branch) => within(node, branch))) continue;
+			if (!binding) {
+				if (!uses.takeArguments(reference, part))
+					globals.push(globalOf(semantic, reference, filename));
 				continue;
 			}
-			const imported = imports.reach(binding);
-			if (imported) {
-				replaced.set(node, imported);
-				const slot = imports.record(binding)!;
-				const key = `${slot.index}\0${slot.name}`;
-				// `toaster.say(...)`: only the members read reach the script, so a namespace's other exports stay out.
-				const member = memberReadOn(semantic, node);
-				const known = usedImports.get(key);
-				const members =
-					(known === undefined || known.members !== undefined) && member !== undefined
-						? [...new Set([...(known?.members ?? []), member])]
-						: undefined;
-				usedImports.set(key, {
-					slot: slot.index,
-					name: slot.name,
-					...(members ? { members } : {}),
-				});
-				continue;
-			}
+			const [declared] = binding.declarations;
+			if (declared && parts.some((other) => within(declared, other))) continue;
+			if (uses.takeImport(reference, binding)) continue;
 			const declaring = declaringNode(semantic, binding);
-			const moduleLevel = binding.scope.id === rootScope.id;
-			if (
-				moduleLevel &&
-				!isComponent(declaring) &&
-				!(
-					declaring?.type === 'VariableDeclarator' &&
-					isFrameworkCall(semantic, declaring.init as AnyNode)
-				)
-			) {
+			const leftOut = isLeftOut(semantic, declaring);
+			if (binding.scope.id === semantic.rootScope.id && !leftOut) {
 				moduleNames.add(binding.name);
 				continue;
 			}
 			const inline =
+				!leftOut &&
 				!binding.has(BindingFlags.Parameter) &&
 				!binding.has(BindingFlags.CatchVariable) &&
-				!isComponent(declaring) &&
 				(declaring?.type === 'FunctionDeclaration' ||
 					declaring?.type === 'ClassDeclaration' ||
 					(declaring?.type === 'VariableDeclarator' &&
 						!!declaring.init &&
-						!isFrameworkCall(semantic, declaring.init as AnyNode)));
-			if (inline && declaring) {
+						!sharedCalls.has(declaring.init.start)));
+			if (inline) {
 				if (!inlined.has(declaring)) {
 					inlined.add(declaring);
 					parts.push(declaring);
 				}
 				continue;
 			}
-			viaState.set(binding.id, binding);
-			replaced.set(node, stateName(binding.name));
+			uses.replaced.set(node, memberNode(identifierNode('__s'), binding.name));
 			const known = names.get(binding.name);
-			const method = methodCalledOn(semantic, node);
-			const calledOnly =
-				(known === undefined || known.calledOnly !== undefined) && method !== undefined
-					? [...new Set([...(known?.calledOnly ?? []), method])]
-					: undefined;
-			const memberRead = memberReadOn(semantic, node);
-			const membersOnly =
-				(known === undefined || known.membersOnly !== undefined) && memberRead !== undefined
-					? [...new Set([...(known?.membersOnly ?? []), memberRead])]
-					: undefined;
+			const calledOnly = withName(
+				known && { names: known.calledOnly },
+				methodCalledOn(semantic, node),
+			);
+			const membersOnly = withName(
+				known && { names: known.membersOnly },
+				memberReadOn(semantic, node),
+			);
 			names.set(binding.name, {
 				name: binding.name,
 				written: (known?.written ?? false) || reference.isWrite,
-				span: known?.span ?? spanOf(node as never, filename),
+				span: known?.span ?? spanOf(node, filename),
 				...(calledOnly ? { calledOnly } : {}),
 				...(membersOnly ? { membersOnly } : {}),
 			});
 		}
 	}
-	const eventReads: { path: string[]; span: SourceSpan }[] = [];
-	const [parameter] = (root.params as AnyNode[] | undefined) ?? [];
-	const eventBinding =
-		parameter?.type === 'Identifier' && !method ? semantic.bindingOf(parameter as never) : null;
+	const parameter = isFunctionNode(root) && kind !== 'method' ? root.params[0] : undefined;
+	const event = parameter?.type === 'Identifier' ? semantic.bindingOf(parameter) : null;
 	const deadInRoot = deadIn(root);
-	for (const reference of eventBinding?.references ?? []) {
-		let at = reference.node as unknown as AnyNode;
-		if (deadInRoot.some((branch) => within(at as never, branch as never))) continue;
+	const eventReads = (event?.references ?? []).flatMap(({ node }) => {
+		if (deadInRoot.some((branch) => within(node, branch))) return [];
 		const path: string[] = [];
-		for (;;) {
-			const parent = semantic.parentOf(at as never) as AnyNode | null;
-			const property = parent?.property as AnyNode | undefined;
-			if (
-				parent?.type !== 'MemberExpression' ||
-				parent.object !== at ||
-				parent.computed ||
-				typeof property?.name !== 'string'
-			)
-				break;
-			path.push(property.name);
-			at = parent;
+		let at: Node = node;
+		for (let next = memberOn(semantic, at); next; next = memberOn(semantic, at)) {
+			path.push(next.name);
+			at = next.read;
 		}
-		eventReads.push({ path, span: spanOf(at as never, filename) });
-	}
-	const print = (node: AnyNode): string => {
-		unsupportedIn(node, filename, unsupported);
-		return generate(
-			cloneWith(node, (candidate) => replaced.get(candidate)) as never,
-			PRINT,
-		).code.trim();
-	};
+		return { path, span: spanOf(at, filename) };
+	});
 	const declarations = [...inlined]
-		.sort((a, b) => (a.start as number) - (b.start as number))
+		.sort((first, second) => first.start - second.start)
 		.map((node) => {
-			if (node.type !== 'VariableDeclarator') return print(node);
-			const declaration = semantic.parentOf(node as never) as AnyNode | null;
-			const kind =
-				declaration?.type === 'VariableDeclaration' ? String(declaration.kind) : 'const';
-			return print({
-				type: 'VariableDeclaration',
-				kind,
-				declarations: [node],
-			} as unknown as AnyNode);
+			if (node.type !== 'VariableDeclarator') return uses.print(node);
+			const declaration = semantic.parentOf(node);
+			const kind = declaration?.type === 'VariableDeclaration' ? declaration.kind : 'const';
+			return uses.print(b.VariableDeclaration({ kind, declarations: [node] }));
 		});
+	const value = `return (${uses.print(root)});`;
 	return {
-		code: [
-			...declarations,
-			asValue
-				? `return function () {\nreturn (${print(root)});\n};`
-				: `return (${print(root)});`,
-		].join('\n'),
+		code: [...declarations, kind === 'value' ? `return function () {\n${value}\n};` : value].join(
+			'\n',
+		),
 		names: [...names.values()],
 		module: [...moduleNames],
-		imports: [...usedImports.values()],
-		...(eventBinding ? { event: eventReads } : {}),
+		imports: [...uses.imports.values()],
+		...(event ? { event: eventReads } : {}),
 		globals,
-		framework,
-		navigates,
-		devices,
-		span: spanOf(root as never, filename),
-		unsupported,
+		framework: uses.framework,
+		navigates: uses.navigates,
+		devices: uses.devices,
+		span: spanOf(root, filename),
+		unsupported: uses.unsupported,
 	};
 }
 
@@ -834,153 +634,112 @@ export function scriptFunctionOf(
  * functions reach. Components and top-level framework state are left out (a script reaches state through `__s`);
  * imports become `__i[n]`; each export is a getter on `exports`, so a cycle sees live values as ES modules do.
  */
-export function scriptModuleOf(semantic: ModuleSemantics, filename: string): SemanticScriptModule {
-	const imports = importSlots(semantic);
-	const rootScope = semantic.rootScope;
-	const droppedBindings = new Set<number>();
-	for (const binding of semantic.bindings) {
-		if (binding.scope.id !== rootScope.id) continue;
-		const declaring = declaringNode(semantic, binding);
-		if (
-			isComponent(declaring) ||
-			(declaring?.type === 'VariableDeclarator' &&
-				isFrameworkCall(semantic, declaring.init as AnyNode))
-		)
-			droppedBindings.add(binding.id);
-	}
+function scriptModuleOf(
+	semantic: ModuleSemantics,
+	filename: string,
+	classes: ScriptClasses,
+	lacking: LackingGlobals | undefined,
+): SemanticScriptModule {
+	const slots = importSlots(semantic);
+	const dependency = dependencyPath(filename);
+	const moduleBindings = semantic.bindings.filter(
+		(binding) => binding.scope.id === semantic.rootScope.id,
+	);
+	const leftOut = new Set(
+		moduleBindings.filter((binding) => isLeftOut(semantic, declaringNode(semantic, binding))),
+	);
 	const statements: SemanticScriptStatement[] = [];
 	const exports: SemanticScriptExport[] = [];
 	const describe = (
-		node: AnyNode,
+		node: Node,
 		declares: string[],
 		effect: boolean,
-		range: AnyNode = node,
+		range: Node = node,
 	): void => {
-		const replaced = new Map<AnyNode, AnyNode>();
-		const uses = new Set<string>();
-		const used = new Map<string, { slot: number; name: string | null }>();
+		const uses = scriptUses(semantic, filename, classes, slots);
+		const moduleNames = new Set<string>();
 		const globals: SemanticScriptGlobal[] = [];
-		const dropped: { name: string; span: SourceSpan }[] = [];
-		const framework: { name: string; source: string; span: SourceSpan }[] = [];
-		const navigates: SourceSpan[] = [];
-		const devices: SemanticScriptDeviceCall[] = [];
-		const unsupported: { construct: string; span: SourceSpan }[] = [];
+		const dropped: SemanticScriptStatement['dropped'][number][] = [];
 		const dead = deadIn(node);
 		for (const reference of semantic.references) {
-			const at = reference.node as unknown as AnyNode;
-			if (reference.inTypePosition || !within(at as never, range as never)) continue;
-			if (dead.some((branch) => within(at as never, branch as never))) continue;
-			const binding = reference.binding;
+			const { binding, node: at } = reference;
+			if (reference.inTypePosition || !within(at, range)) continue;
+			if (dead.some((branch) => within(at, branch))) continue;
 			if (!binding) {
-				const global = globalOf(semantic, reference, filename);
+				if (uses.takeArguments(reference, range)) continue;
+				let global = globalOf(semantic, reference, filename);
+				// A bare read in dependency code of a global the phone lacks reads a stand-in that throws, naming the line.
+				if (
+					dependency &&
+					global.reach === 'read' &&
+					global.property === undefined &&
+					lacking?.lacks(global.name)
+				) {
+					const line = lacking.source.slice(0, global.span.start).split('\n').length;
+					uses.replaced.set(at, lackingGlobal(global.name, `${dependency}:${line}`));
+					global = { ...global, standIn: true };
+				}
 				globals.push(insideFunction(semantic, at, range) ? { ...global, deferred: true } : global);
 				continue;
 			}
-			const entry = importOf(semantic, binding);
-			const service = entry && hostFunctionOf(entry);
-			if (service) {
-				replaced.set(at, service);
-				navigates.push(spanOf(at as never, filename));
-				continue;
-			}
-			const device = entry && deviceCallOf(semantic, at, entry);
-			if (device) {
-				replaced.set(at, device[1]);
-				devices.push({ call: device[0], span: spanOf(at as never, filename) });
-				continue;
-			}
-			if (entry && isFrameworkImport(entry.specifier)) {
-				framework.push({
-					name: reference.name,
-					source: entry.specifier,
-					span: spanOf(at as never, filename),
-				});
-				continue;
-			}
-			const imported = imports.reach(binding);
-			if (imported) {
-				replaced.set(at, imported);
-				const slot = imports.record(binding)!;
-				used.set(`${slot.index}\0${slot.name}`, { slot: slot.index, name: slot.name });
-			} else if (droppedBindings.has(binding.id))
-				dropped.push({ name: reference.name, span: spanOf(at as never, filename) });
-			else if (binding.scope.id === rootScope.id && !declares.includes(binding.name))
-				uses.add(binding.name);
+			if (uses.takeImport(reference, binding)) continue;
+			if (leftOut.has(binding))
+				dropped.push({ name: reference.name, span: spanOf(at, filename) });
+			else if (
+				binding.scope.id === semantic.rootScope.id &&
+				!declares.includes(binding.name)
+			)
+				moduleNames.add(binding.name);
 		}
-		unsupportedIn(node, filename, unsupported);
 		statements.push({
-			code: generate(
-				cloneWith(node, (candidate) => replaced.get(candidate)) as never,
-				PRINT,
-			).code.trim(),
+			code: uses.print(node),
 			declares,
-			uses: [...uses],
-			imports: [...used.values()],
+			uses: [...moduleNames],
+			imports: [...uses.imports.values()],
 			effect,
 			globals,
 			dropped,
-			framework,
-			navigates,
-			devices,
-			unsupported,
+			framework: uses.framework,
+			navigates: uses.navigates,
+			devices: uses.devices,
+			unsupported: uses.unsupported,
 		});
 	};
-	const declaredNames = (node: AnyNode): string[] =>
-		semantic.bindings
-			.filter(
-				(binding) =>
-					binding.scope.id === rootScope.id &&
-					binding.declarations.some((name) => within(name as never, node as never)),
-			)
+	const declaredNames = (node: Node): string[] =>
+		moduleBindings
+			.filter((binding) => binding.declarations.some((name) => within(name, node)))
 			.map((binding) => binding.name);
-	for (const statement of (semantic.ast as unknown as { body: AnyNode[] }).body) {
-		if (statement.type === 'ImportDeclaration') continue;
-		if (
-			statement.type === 'ExportAllDeclaration' ||
-			(statement.type === 'ExportNamedDeclaration' && statement.source)
-		)
+	for (const statement of semantic.program.body) {
+		if (statement.type === 'ImportDeclaration' || statement.type === 'ExportAllDeclaration')
 			continue;
-		if (statement.type === 'ExportNamedDeclaration' && !statement.declaration) continue;
 		const declaration =
 			statement.type === 'ExportNamedDeclaration' ||
 			statement.type === 'ExportDefaultDeclaration'
-				? (statement.declaration as AnyNode)
+				? statement.declaration
 				: statement;
-		if (isComponent(declaration) || String(declaration.type).startsWith('TS')) continue;
+		if (!declaration || isComponent(declaration) || declaration.type.startsWith('TS')) continue;
 		if (declaration.type === 'VariableDeclaration') {
-			for (const declarator of declaration.declarations as AnyNode[]) {
-				if (isFrameworkCall(semantic, declarator.init as AnyNode | undefined)) continue;
-				describe(
-					{ ...declaration, declarations: [declarator] } as AnyNode,
-					declaredNames(declarator),
-					false,
-				);
-			}
+			for (const declarator of declaration.declarations)
+				if (!isFrameworkCall(semantic, declarator.init))
+					describe(
+						{ ...declaration, declarations: [declarator] },
+						declaredNames(declarator),
+						false,
+					);
 			continue;
 		}
-		if (
-			statement.type === 'ExportDefaultDeclaration' &&
-			!(String(declaration.type).endsWith('Declaration') && declaration.id)
-		) {
+		const named =
+			(declaration.type === 'FunctionDeclaration' || declaration.type === 'ClassDeclaration') &&
+			declaration.id;
+		if (statement.type === 'ExportDefaultDeclaration' && !named) {
 			const value =
-				declaration.type === 'FunctionDeclaration' ||
-				declaration.type === 'ClassDeclaration'
-					? {
-							...declaration,
-							type:
-								declaration.type === 'FunctionDeclaration'
-									? 'FunctionExpression'
-									: 'ClassExpression',
-						}
-					: declaration;
+				declaration.type === 'FunctionDeclaration'
+					? { ...declaration, type: 'FunctionExpression' }
+					: declaration.type === 'ClassDeclaration'
+						? { ...declaration, type: 'ClassExpression' }
+						: declaration;
 			describe(
-				{
-					type: 'VariableDeclaration',
-					kind: 'var',
-					declarations: [
-						{ type: 'VariableDeclarator', id: identifier('__default'), init: value },
-					],
-				} as unknown as AnyNode,
+				declarationNode('var', '__default', value as Expression),
 				['__default'],
 				false,
 				declaration,
@@ -992,69 +751,55 @@ export function scriptModuleOf(semantic: ModuleSemantics, filename: string): Sem
 		describe(declaration, declares, declares.length === 0);
 	}
 	for (const entry of semantic.exports) {
-		if (entry.typeOnly || (entry.specifier && isFrameworkImport(entry.specifier))) continue;
-		if (entry.kind === 'named') {
-			if (
-				!entry.local ||
-				droppedBindings.has(entry.local.id) ||
-				!entry.local.has(BindingFlags.ValueSpace)
-			)
+		const { fromName, kind, local, node, specifier } = entry;
+		if (entry.typeOnly || (specifier && isFrameworkImport(specifier))) continue;
+		const name = entry.name ?? 'default';
+		if (kind === 'named') {
+			// `import { x } from './a'; export { x }`: the import is a slot, not a statement, so export it from that slot.
+			const imported = local && slots.of(local);
+			if (imported) {
+				exports.push({ name, slot: imported.slot, from: imported.name });
 				continue;
+			}
+			if (!local || leftOut.has(local) || !local.has(BindingFlags.ValueSpace)) continue;
 			if (
-				entry.name === 'default' &&
+				name === 'default' &&
 				exports.some((known) => 'name' in known && known.name === 'default')
 			)
 				continue;
-			exports.push({ name: entry.name ?? 'default', local: entry.local.name });
-		} else if (entry.kind === 'reExport' && entry.specifier)
-			exports.push({
-				name: entry.name ?? 'default',
-				slot: imports.slot(entry.specifier, entry.node as AnyNode),
-				from: entry.fromName ?? 'default',
-			});
-		else if (entry.kind === 'namespace' && entry.specifier)
-			exports.push({
-				name: entry.name ?? '',
-				slot: imports.slot(entry.specifier, entry.node as AnyNode),
-				from: null,
-			});
-		else if (entry.kind === 'star' && entry.specifier)
-			exports.push({ star: imports.slot(entry.specifier, entry.node as AnyNode) });
+			exports.push({ name, local: local.name });
+		} else if (kind === 'reExport' && specifier)
+			exports.push({ name, slot: slots.slot(specifier, node), from: fromName ?? 'default' });
+		else if (kind === 'namespace' && specifier)
+			exports.push({ name: entry.name ?? '', slot: slots.slot(specifier, node), from: null });
+		else if (kind === 'star' && specifier)
+			exports.push({ star: slots.slot(specifier, node) });
 	}
 	const flags = semantic.moduleFlags;
 	return {
-		imports: imports.specifiers.map((specifier) => ({
+		imports: slots.specifiers.map((specifier, index) => ({
 			specifier,
-			span: spanOf(imports.spans.get(specifier) as never, filename),
+			span: spanOf(slots.nodes[index]!, filename),
 		})),
 		statements,
 		exports,
-		...(flags.usesRequire || flags.usesModule || flags.usesExports
-			? { commonjs: true as const }
-			: {}),
+		...(flags.usesRequire || flags.usesModule || flags.usesExports ? { commonjs: true } : {}),
 	};
 }
 
-/** A value a template reads (a text run, an attribute, a `@for` list) as a script that gives it. */
-export const scriptValueOf = (node: AnyNode, semantic: ModuleSemantics, filename: string) =>
-	scriptFunctionOf(node, semantic, filename, true);
-
 /** The outermost node written exactly over `span`. */
-function nodeOver(
-	semantic: ModuleSemantics,
-	span: { readonly start: number; readonly end: number },
-): AnyNode | undefined {
+function nodeOver(semantic: ModuleSemantics, span: SourceSpan): Node | undefined {
 	const at = semantic.nodeAt(span.start);
-	let found: AnyNode | undefined;
+	let found: Node | undefined;
 	if (!at) return undefined;
-	for (const node of semantic.ancestors(at) as Iterable<AnyNode>) {
+	for (const node of semantic.ancestors(at)) {
 		if (
 			node.start === span.start &&
 			node.end === span.end &&
 			node.type !== 'JSXExpressionContainer'
 		)
 			found = node;
-		if ((node.start as number) < span.start || (node.end as number) > span.end) break;
+		if (node.start < span.start || node.end > span.end) break;
 	}
 	return found;
 }
@@ -1063,30 +808,33 @@ function nodeOver(
  * A native build's script facts for one module, from the module's own analysis: what the native pass asks for, found
  * by the places the semantic graph records. The web build never loads this.
  */
-export function scriptFactsOf(source: string, filename: string) {
+export function scriptFactsOf(
+	source: string,
+	filename: string,
+	classes: ScriptClasses = 'lower',
+	/** The start of each `store()` call the analyzer read as a shared instance: its local is bound, not re-run. */
+	sharedCalls: ReadonlySet<number> = new Set(),
+) {
 	const semantic = moduleSemantics(source, filename);
+	const input = { semantic, filename, classes, sharedCalls };
 	let module: SemanticScriptModule | undefined;
 	/** The first argument of the framework call (`computed(...)`, `state(...)`) bound to `name` in `component`. */
-	const frameworkArgument = (
-		component: string | undefined,
-		name: string,
-	): AnyNode | undefined => {
+	const frameworkArgument = (component: string | undefined, name: string): Node | undefined => {
 		for (const binding of semantic.bindings) {
 			if (binding.name !== name) continue;
 			const declaring = declaringNode(semantic, binding);
 			if (
 				declaring?.type !== 'VariableDeclarator' ||
-				!isFrameworkCall(semantic, declaring.init as AnyNode)
+				!isFrameworkCall(semantic, declaring.init)
 			)
 				continue;
 			let owner: string | undefined;
-			for (const node of semantic.ancestors(declaring as never) as Iterable<AnyNode>)
-				if (isComponent(node)) {
-					owner = String((node.id as AnyNode | undefined)?.name);
+			for (const node of semantic.ancestors(declaring))
+				if (node.type === 'FunctionDeclaration' && isComponent(node)) {
+					owner = node.id?.name;
 					break;
 				}
-			if ((owner ?? '') !== (component ?? '')) continue;
-			return ((declaring.init as AnyNode).arguments as AnyNode[] | undefined)?.[0];
+			if ((owner ?? '') === (component ?? '')) return declaring.init.arguments[0];
 		}
 		return undefined;
 	};
@@ -1094,32 +842,33 @@ export function scriptFactsOf(source: string, filename: string) {
 		/** A handler written at `span`: an inline function, or the name of one. */
 		handler: (span: SourceSpan): SemanticScriptFunction | undefined => {
 			const node = nodeOver(semantic, span);
-			return node && scriptFunctionOf(node, semantic, filename);
+			return node && scriptFunctionOf(node, 'function', input);
 		},
 		/** A shared factory's method written at `span` (its property). */
 		method: (span: SourceSpan): SemanticScriptFunction | undefined => {
 			const node = nodeOver(semantic, span);
-			const fn = node?.type === 'Property' ? (node.value as AnyNode | undefined) : undefined;
-			return fn && scriptFunctionOf(fn, semantic, filename, false, true);
+			return node?.type === 'Property'
+				? scriptFunctionOf(node.value, 'method', input)
+				: undefined;
 		},
 		/** A value the template reads, written at `span`. */
 		value: (span: SourceSpan): SemanticScriptFunction | undefined => {
 			const node = nodeOver(semantic, span);
-			return node && scriptFunctionOf(node, semantic, filename, true);
+			return node && scriptFunctionOf(node, 'value', input);
 		},
 		/** The list a `@for` iterates, found from where its row element is written. */
 		forList: (rowSpan: SourceSpan): SemanticScriptFunction | undefined => {
 			const at = semantic.nodeAt(rowSpan.start);
 			if (!at) return undefined;
-			for (const node of semantic.ancestors(at) as Iterable<AnyNode>)
+			for (const node of semantic.ancestors(at))
 				if (node.type === 'JSXForExpression')
-					return scriptFunctionOf(node.right as AnyNode, semantic, filename, true);
+					return scriptFunctionOf(node.right, 'value', input);
 			return undefined;
 		},
 		/** The function a `computed(...)` is given, written at `span` (a shared factory's returned `path: computed(...)`). */
 		computedAt: (span: SourceSpan): SemanticScriptFunction | undefined => {
 			const node = nodeOver(semantic, span);
-			return node && scriptFunctionOf(node, semantic, filename);
+			return node && scriptFunctionOf(node, 'function', input);
 		},
 		/** The function of `computed(...)` bound to `name` in `component` (module level when there is none). */
 		computed: (
@@ -1127,7 +876,7 @@ export function scriptFactsOf(source: string, filename: string) {
 			name: string,
 		): SemanticScriptFunction | undefined => {
 			const fn = frameworkArgument(component, name);
-			return fn && scriptFunctionOf(fn, semantic, filename);
+			return fn && scriptFunctionOf(fn, 'function', input);
 		},
 		/** The first value of `state(...)` bound to `name` in `component` (module level when there is none), as a value. */
 		stateSeed: (
@@ -1135,7 +884,7 @@ export function scriptFactsOf(source: string, filename: string) {
 			name: string,
 		): SemanticScriptFunction | undefined => {
 			const seed = frameworkArgument(component, name);
-			return seed && scriptFunctionOf(seed, semantic, filename, true);
+			return seed && scriptFunctionOf(seed, 'value', input);
 		},
 		/**
 		 * A call to `name`, a function this module declares or imports from app code, with the arguments the caller passes as
@@ -1147,27 +896,22 @@ export function scriptFactsOf(source: string, filename: string) {
 					candidate.name === name && candidate.scope.id === semantic.rootScope.id,
 			);
 			if (!binding) return undefined;
-			const imports = importSlots(semantic);
-			const imported = imports.record(binding);
+			const imported = importSlots(semantic).of(binding);
 			const declaring = imported
-				? (binding.declarations[0] as AnyNode | undefined)
-				: !importOf(semantic, binding) && declaringNode(semantic, binding);
-			if (
-				!declaring ||
-				isComponent(declaring) ||
-				(declaring.type === 'VariableDeclarator' &&
-					isFrameworkCall(semantic, declaring.init as AnyNode))
-			)
-				return undefined;
+				? binding.declarations[0]
+				: importOf(semantic, binding)
+					? undefined
+					: declaringNode(semantic, binding);
+			if (!declaring || isLeftOut(semantic, declaring)) return undefined;
 			const callee = imported
-				? generate(imports.reach(binding) as never, PRINT).code.trim()
+				? printJavaScript(importedValue(imported), PRINT).code.trim()
 				: name;
-			const span = spanOf(declaring as never, filename);
+			const span = spanOf(declaring, filename);
 			return {
 				code: `return function () {\nreturn ${callee}.apply(undefined, __s.args);\n};`,
 				names: [{ name: 'args', written: false, span }],
 				module: imported ? [] : [name],
-				imports: imported ? [{ slot: imported.index, name: imported.name }] : [],
+				imports: imported ? [imported] : [],
 				globals: [],
 				framework: [],
 				navigates: [],
@@ -1176,7 +920,9 @@ export function scriptFactsOf(source: string, filename: string) {
 				unsupported: [],
 			};
 		},
-		module: (): SemanticScriptModule => (module ??= scriptModuleOf(semantic, filename)),
+		/** `lacks`: the globals a phone's engine lacks, which dependency code reads through a stand-in that throws. */
+		module: (lacks?: (name: string) => boolean): SemanticScriptModule =>
+			(module ??= scriptModuleOf(semantic, filename, classes, lacks && { lacks, source })),
 	};
 }
 

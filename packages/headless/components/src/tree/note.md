@@ -14,8 +14,8 @@ Two widget families, the radio-group shape:
 
 A node's own parts (`itemtrigger`, `itemcontent`, `itemlabel`, `itemindicator`)
 read the node's instance. The nodes inside its content root their own. Nested
-same-family widget roots, hand-written, work in both modes — `nested.tsrx` and
-`nested-open.tsrx` are the witnesses, and the browser suite's two-trees and
+same-family widget roots, hand-written, work in both modes — `nested.tsui` and
+`nested-open.tsui` are the witnesses, and the browser suite's two-trees and
 per-node-handler rows say the instances stay apart.
 
 ## Deviations from the QDS part list, and why
@@ -31,7 +31,7 @@ per-node-handler rows say the instances stay apart.
 3. **`Enter` and `Space` on a row click that row's OWN trigger**, found in the
    tree's own `triggerEls` set and checked to belong to this row rather than a
    row nested inside it. QDS clicks "the first focusable inside the row", which
-   follows a link written before the trigger. `file-explorer.tsrx` writes the
+   follows a link written before the trigger. `file-explorer.tsui` writes the
    link first on purpose and the browser suite asserts the link is not followed.
 4. **The indicator carries `ui-open`/`ui-closed`.** QDS ships a bare `<span>`
    with no state at all, which a stylesheet cannot rotate.
@@ -74,16 +74,16 @@ landed recursion fixture passes `depth`.
    trigger, and the browser suite asserts the trigger's `aria-labelledby` equals
    the label's minted id.
 3. **`@if` and `@for` cannot be direct children of a component tag**
-   (`MARKLESS_PARSE_ERROR`, the same limit `tabs/scenarios/arm-tabs.tsrx`
+   (`MARKLESS_PARSE_ERROR`, the same limit `tabs/scenarios/arm-tabs.tsui`
    records). A recursive arm or a loop inside `tree.itemcontent` needs an
-   intrinsic wrapper, so `deep.tsrx` and `nodes-from-data.tsrx` write
+   intrinsic wrapper, so `deep.tsui` and `nodes-from-data.tsui` write
    `<div role="none">`, which takes the wrapper back out of the accessibility
    tree and leaves the group owning its rows. The keyboard walk is written by
    containment (`here.contains(next)`) rather than by a `[role="group"] >`
    child selector for exactly this reason.
 4. **`tree.itemcontent` reads a `computed()`, not the comparison inline.** The
    inline read renders the group closed and never refreshes at the first level.
-5. **A node written inside an arm must hold a value of its own.** `deep.tsrx`'s
+5. **A node written inside an arm must hold a value of its own.** `deep.tsui`'s
    `FileNode` appears in its own `@if`, and the branch-arm rule refuses any
    component in an arm unless the compiler can rebuild that arm without running
    the component. A same-module child that holds a `state()` or a `computed()`
@@ -213,7 +213,7 @@ in document order, and `el={[a, b]}` lets a part carry an item-instance handle
 and a root-instance set membership at once. `treeState` now holds `rootEl`,
 `rowEls`, `groupEls`, `triggerEls` and `labelEls`; `tree-walk.ts` turns them into
 the visible-row walk, "which row am I on", "this row's own trigger or label" and
-"the row one level up". No selector is read anywhere in `tree.tsrx`, and
+"the row one level up". No selector is read anywhere in `tree.tsui`, and
 `ui-treeitemtrigger` and `ui-treeitemlabel` are gone with the queries that
 needed them.
 
@@ -256,7 +256,7 @@ wall lifts.
    widget root inside a widget root. Every keyboard row therefore opens its
    branch by gesture rather than by prop.
 2. **`CSR: a self-composing node unrolls to the depth its prop names`** and the
-   two `deep.tsrx` gesture rows. Re-measured 2026-08-25, after the scenario was
+   two `deep.tsui` gesture rows. Re-measured 2026-08-25, after the scenario was
    made compilable (item 5 above): **SSR renders it correctly** — four levels of
    one component composing itself, each rooting its own widget instance — and
    **CSR serves the recursive arm EMPTY**, `<!--markless:branch:c1:branch-site:0-->`
@@ -277,16 +277,16 @@ wall lifts.
 
 ## Red on this tip, not pinned — 2026-08-25
 
-The lane could not load at all until `deep.tsrx` was made compilable, so these
+The lane could not load at all until `deep.tsui` was made compilable, so these
 three rows had no witness and are not walls anybody chose. They are left red on
 purpose:
 
 - `CSR:` and `SSR: a nested node reaches its own handler, not the one enclosing
-  it` (`with-onchange.tsrx`). After clicking the nested node's trigger, the
+  it` (`with-onchange.tsui`). After clicking the nested node's trigger, the
   ENCLOSING node reports `aria-expanded` as well — the row asserts
   `el(SrcItem).hasAttribute('aria-expanded')` is false and gets true. Both modes.
 - `CSR: a second-level node opens and closes its own group from the first
-  gesture` (`nested-open.tsrx`). The second-level node starts open; the first
+  gesture` (`nested-open.tsui`). The second-level node starts open; the first
   click on its trigger never closes it (`aria-expanded` stays `"true"`).
 
 Both shapes are the same suspicion — a click on an inner `tree.item` reaching
@@ -306,7 +306,7 @@ this family's scope; adding `tree`, `treeitem` and a level slot would let those
 rows use `Conveys` like every other family.
 
 Captured, and worth knowing: **the accessible name of an OPEN row is the text of
-its whole subtree** ("src index.ts app.tsrx"), because the row has no name of its
+its whole subtree** ("src index.ts app.tsui"), because the row has no name of its
 own and the reader computes one from its contents. Naming the row from
 `tree.itemlabel` would need an IDREF handle read on a widget root, which is
 `MARKLESS_ELEMENT_HANDLE_IDREF_WIDGET_ROOT` today — the same blocker that stops

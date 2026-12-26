@@ -24,7 +24,7 @@ export default function App() @{
 `;
 
 async function lowered(prop: string) {
-	const compiled = await compileTsrxModule({ filename: 'App.tsrx', source: source(prop), symbols: [] });
+	const compiled = await compileTsrxModule({ filename: 'App.tsui', source: source(prop), symbols: [] });
 	const errors = collectTsrxModuleDiagnostics(compiled).filter((diagnostic) => diagnostic.severity === 'error');
 	const edgeProps = compiled.semanticGraph.componentEdges.flatMap((edge) =>
 		edge.props.map(({ sourceSpan: _span, ...prop }) => prop),

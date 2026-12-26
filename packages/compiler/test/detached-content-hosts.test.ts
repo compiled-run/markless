@@ -3,7 +3,7 @@ import { compileTsrxModule } from '../src/index.ts';
 
 async function compile(markup: string) {
 	const result = await compileTsrxModule({
-		filename: '/workspace/app/src/Page.tsrx',
+		filename: '/workspace/app/src/Page.tsui',
 		source: `
 import { state } from '@markless/core';
 

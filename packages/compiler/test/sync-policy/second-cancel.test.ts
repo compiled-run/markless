@@ -23,7 +23,7 @@ ${handlerBody}
 
 async function graphFor(handlerBody: string) {
 	const source = gridModule(handlerBody);
-	const semanticGraph = await buildSemanticGraph({ filename: 'src/Grid.tsrx', source });
+	const semanticGraph = await buildSemanticGraph({ filename: 'src/Grid.tsui', source });
 	return {
 		source,
 		event: semanticGraph.events[0],
@@ -260,7 +260,7 @@ test('a cancel inside a nested callback is refused as not a top-level guard', as
 
 test('the lazy handler keeps none of the cancels the folded policy runs', async () => {
 	const compiled = await compileTsrxModule({
-		filename: 'src/Grid.tsrx',
+		filename: 'src/Grid.tsui',
 		source: gridModule(`
 			if (event.key === 'ArrowDown') {
 				event.preventDefault();
@@ -283,7 +283,7 @@ test('the lazy handler keeps none of the cancels the folded policy runs', async 
 
 test('a callback prop the child spreads onto its element folds the same way', async () => {
 	const child = await compileTsrxModule({
-		filename: 'src/item.tsrx',
+		filename: 'src/item.tsui',
 		source: `
 export function Item({ ...rest }) @{
 	<button {...rest}>item</button>
@@ -293,7 +293,7 @@ export function Item({ ...rest }) @{
 	});
 	const listSource = (secondGuard: string) => `
 import { state } from '@markless/core';
-import { Item } from './item.tsrx';
+import { Item } from './item.tsui';
 
 export function List() @{
 	const list = state({ multi: true });
@@ -308,10 +308,10 @@ export function List() @{
 `;
 	const compileList = (source: string) =>
 		compileTsrxModule({
-			filename: 'src/list.tsrx',
+			filename: 'src/list.tsui',
 			source,
 			symbols: [],
-			importedModuleInterfaces: { './item.tsrx': child.moduleGraphInterface },
+			importedModuleInterfaces: { './item.tsui': child.moduleGraphInterface },
 		});
 	const folded = await compileList(listSource("list.multi && event.key === 'a'"));
 	const refusedSource = listSource('isMulti(list)');

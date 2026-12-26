@@ -1,9 +1,11 @@
 import { marklessRunAtCurrentTarget } from '../event-current-target.ts';
 import type { SsrDataResidue, SsrDataSlot } from '../ssr-data/renderer.ts';
 import type { ProtocolRepeatKeyParts } from '@markless/serializer/protocol';
+import { rowBehaviorInputs, type RowBehaviorRecord } from '../row-behavior-inputs.ts';
 
 // False when no @for of the app joins its key from fields, so each joined-key branch folds away.
 declare const __MARKLESS_JOINED_KEYS__: boolean;
+declare const __MARKLESS_ROW_BEHAVIORS__: boolean;
 
 // The direct-DOM renderer runs in the browser against real DOM. Chunk
 // coordinates address elements, so the walk below hands back elements.
@@ -11,6 +13,8 @@ type DirectGraph = {
 	readonly read: (graphNodeId: string, path?: ReadonlyArray<string>) => unknown;
 	readonly flush: () => void;
 	readonly isDirty?: (graphNodeId: string) => boolean;
+	/** Which items a whole-array write replaced; null once a write went inside an item. */
+	readonly dirtyIndexes?: (graphNodeId: string) => ReadonlyArray<number> | null | undefined;
 	readonly onWrite?: (listener: () => void) => void;
 };
 type DirectSymbolContext = {
@@ -70,7 +74,9 @@ type DirectRepeat = {
 	readonly rowBehaviors?: ReadonlyArray<{
 		readonly hostPath: ReadonlyArray<number>;
 		readonly symbolId: string;
-		readonly inputPaths: ReadonlyArray<ReadonlyArray<string>>;
+		readonly inputPaths: ReadonlyArray<ReadonlyArray<string> | null>;
+		readonly inputValues?: ReadonlyArray<unknown>;
+		readonly inputGraphReads?: RowBehaviorRecord['inputGraphReads'];
 	}>;
 };
 type DirectRenderData = {
@@ -394,6 +400,7 @@ function syncDirectRepeat(
 	}
 
 	const hadRows = state.keys.length > 0;
+	const changedInPlace = graph.dirtyIndexes?.(repeat.collectionGraphNodeId) === null;
 	const nextKeys: unknown[] = [];
 	const seenKeys = new Set<unknown>();
 	const newRows = document.createDocumentFragment();
@@ -426,10 +433,11 @@ function syncDirectRepeat(
 			newRows.appendChild(record.root);
 		} else {
 			reusedRows++;
-			if (record.item !== item) {
+			const sameItem = record.item === item;
+			if (!sameItem || changedInPlace) {
 				record.item = item;
 				for (const target of record.textTargets) target.item = item;
-				patchChunkTextSlots(record.textTargets, graph);
+				patchChunkTextSlots(record.textTargets, graph, sameItem);
 				patchDirectRepeatRecord(repeat, record, nextClassValues, false);
 			}
 		}
@@ -488,12 +496,12 @@ function patchDirectRepeatRecord(
 ) {
 	repeat.classWrites.forEach((write, index) => {
 		const target = record.classTargets[index];
-		const stateValue = classValues[index];
-		const itemValue = readMarklessPublicPath(record.item, write.itemPath);
-		if (write.falseClass === '' && stateValue !== itemValue) return;
-		const value = stateValue === itemValue ? write.trueClass : write.falseClass;
-		if (!initial && target?.getAttribute?.('class') === value) return;
-		target?.setAttribute?.('class', value);
+		const value =
+			classValues[index] === readMarklessPublicPath(record.item, write.itemPath)
+				? write.trueClass
+				: write.falseClass;
+		if ((initial ? '' : (target?.getAttribute?.('class') ?? '')) !== value)
+			target?.setAttribute?.('class', value);
 	});
 }
 
@@ -614,24 +622,40 @@ async function attachDirectRepeatBehaviors(
 		const loaded = loadSymbol(behavior.symbolId);
 		const symbol = isMarklessPublicThenable(loaded) ? await loaded : loaded;
 		if (record.removed) return;
-		const cleanup = await symbol({
-			graph,
-			element: record.behaviorTargets[index],
-			getElementHandle: (id) => {
-				const handleIndex = (repeat.rowElementHandles ?? []).findIndex(
-					(handle) => handle.handleId === id || handle.name === id,
-				);
-				return record.handleTargets[handleIndex];
-			},
-			behaviorInputs: behavior.inputPaths.map((path) =>
-				readMarklessPublicPath(record.item, path),
-			),
-		});
+		const cleanup = await (typeof __MARKLESS_ROW_BEHAVIORS__ === 'undefined' || __MARKLESS_ROW_BEHAVIORS__
+			? directRowCleanup(await symbol({
+					graph,
+					element: record.behaviorTargets[index],
+					getElementHandle: (id) =>
+						record.handleTargets[
+							(repeat.rowElementHandles ?? []).findIndex((handle) => handle.handleId === id || handle.name === id)
+						],
+					behaviorInputs: rowBehaviorInputs(behavior, record.item, (id, path) => graph.read(id, path)),
+					locals: { [repeat.itemName]: record.item },
+				}))
+			: symbol({
+					graph,
+					element: record.behaviorTargets[index],
+					getElementHandle: (id) => {
+						const handleIndex = (repeat.rowElementHandles ?? []).findIndex(
+							(handle) => handle.handleId === id || handle.name === id,
+						);
+						return record.handleTargets[handleIndex];
+					},
+					behaviorInputs: behavior.inputPaths.map((path) => readMarklessPublicPath(record.item, path!)),
+				}));
 		if (typeof cleanup === 'function') {
 			if (record.removed) (cleanup as () => void)();
 			else record.cleanups.push(cleanup as () => void);
 		}
 	}
+}
+
+// A returned `{ cleanup }` runs as the row's cleanup; only a build with row attach keeps this.
+function directRowCleanup(result: unknown): unknown {
+	if (!result || typeof result !== 'object') return result;
+	const returned = result as { readonly cleanup?: () => unknown };
+	return () => returned.cleanup?.();
 }
 
 function clearDirectRepeat(parent: Element, state: DirectRepeatState) {
@@ -674,12 +698,15 @@ export function writeMarklessPublicPath(
 	return root;
 }
 export function writeMarklessPublicDirtyArrayIndexes(
-	dirtyArrayIndexes: Map<string, ReadonlyArray<number>>,
+	dirtyArrayIndexes: Map<string, ReadonlyArray<number> | null>,
 	graphNodeId: string,
 	previousValue: unknown,
 	nextValue: unknown,
 	path: ReadonlyArray<string>,
 ) {
+	// null: a write inside an item left it the same object, which holds until the rows are drawn.
+	if (path.length > 1) dirtyArrayIndexes.set(graphNodeId, null);
+	if (dirtyArrayIndexes.get(graphNodeId) === null) return;
 	if (
 		path.length !== 0 ||
 		!Array.isArray(previousValue) ||

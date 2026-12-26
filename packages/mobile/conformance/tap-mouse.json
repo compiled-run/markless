@@ -259,7 +259,27 @@
 					}
 				]
 			}
-		]
+		],
+		"readers": {
+			"cells": {
+				"state:hovered": {
+					"nodes": [
+						"h5:text0"
+					]
+				},
+				"state:left": {
+					"nodes": [
+						"h6:text0"
+					]
+				},
+				"state:downs": {
+					"nodes": [
+						"h7:text0"
+					]
+				}
+			},
+			"always": {}
+		}
 	},
 	"initial": [
 		[

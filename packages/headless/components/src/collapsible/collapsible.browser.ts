@@ -1,13 +1,13 @@
 import { render, renderSSR } from '@markless/vitest-browser';
 import { page, userEvent } from 'vite-plus/test/browser';
 import { expect, test } from 'vitest';
-import Basic from './scenarios/basic.tsrx';
-import ClampInPropPanel from './scenarios/clamp-in-prop-panel.tsrx';
-import Faq from './scenarios/faq.tsrx';
-import Unavailable from './scenarios/unavailable.tsrx';
-import WithOnChange from './scenarios/with-onchange.tsrx';
-import WithoutFindInPage from './scenarios/without-find-in-page.tsrx';
-import WithoutOnChange from './scenarios/without-onchange.tsrx';
+import Basic from './scenarios/basic.tsui';
+import ClampInPropPanel from './scenarios/clamp-in-prop-panel.tsui';
+import Faq from './scenarios/faq.tsui';
+import Unavailable from './scenarios/unavailable.tsui';
+import WithOnChange from './scenarios/with-onchange.tsui';
+import WithoutFindInPage from './scenarios/without-find-in-page.tsui';
+import WithoutOnChange from './scenarios/without-onchange.tsui';
 
 const Root = page.getByTestId('root');
 const Trigger = page.getByTestId('trigger');

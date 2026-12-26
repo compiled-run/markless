@@ -4,7 +4,7 @@ import { basename, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { allRungFolders, PHONE_REFUSED_RUNGS } from '../../proofs/ladder.ts';
 import { PROOF_PLATFORMS, type ProofPlatform } from '../harness/proof-app.ts';
-import type { ProofReport } from '../harness/report.ts';
+import { backMenuLine, type ProofReport } from '../harness/report.ts';
 import { affectedRungs, changedPaths, defaultBase } from './affected.ts';
 import { buildAppServer } from '../harness/app-server.ts';
 import { type BundledRung, rungDir, writeBundle } from './bundle.ts';
@@ -31,6 +31,7 @@ import {
 } from './store.ts';
 import { checkoutFacts, commitsBehind, describeCheckout } from './refresh.ts';
 import { spawnRunner } from './spawn-runner.ts';
+import { prepareDragonDir } from '../style-export.ts';
 
 const REFUSED = new Set(Object.keys(PHONE_REFUSED_RUNGS));
 const USAGE = `usage: phones <command>
@@ -40,10 +41,11 @@ const USAGE = `usage: phones <command>
                          @<ssh host> is an emulator on another machine, run through its agent (README: Android on another machine)
   stop [--phones]        stop the runner (and shut its phones down)
   status                 the phones and every job that has not finished
-  submit [--platform ios|android] [--chunk <n>] [--wait] [--no-reuse] (--all | --affected [--base <rev>] | --failed <job> | <rung>...)
+  submit [--platform ios|android] [--chunk <n>] [--wait] [--no-reuse] [--fault relayout] (--all | --affected [--base <rev>] | --failed <job> | <rung>...)
                          compile the rungs in this checkout, queue them, print the job id; --failed reruns each rung that
                          failed in <job> only on the phone it failed on (not a proof by itself); a rung whose bundle and
-                         host sources match a run that passed reuses that pass unless --no-reuse
+                         host sources match a run that passed reuses that pass unless --no-reuse; --fault relayout launches
+                         each rung with the planted fault that lays every page out twice, which a speed-budget.json must fail
   wait <job>             wait for a job; exits 0 only if it passed
   result <job> [--copy-screenshots]
                          print a finished job's results; copy its screenshots into this checkout's rung folders
@@ -145,9 +147,11 @@ async function submit(argv: string[]): Promise<number> {
 			wait: { type: 'boolean', default: false },
 			failed: { type: 'string' },
 			reuse: { type: 'boolean', default: true },
+			fault: { type: 'string' },
 		},
 		allowNegative: true,
 	});
+	if (values.fault !== undefined && values.fault !== 'relayout') throw new Error(`--fault is relayout, not ${values.fault}`);
 	const platforms: ProofPlatform[] = values.platform
 		? PROOF_PLATFORMS.filter((platform) => platform === values.platform)
 		: [...PROOF_PLATFORMS];
@@ -197,6 +201,7 @@ async function submit(argv: string[]): Promise<number> {
 	mkdirSync(job, { recursive: true });
 	let spec: JobSpec;
 	try {
+		process.env.MARKLESS_DRAGON_DIR = await prepareDragonDir();
 		spec = await writeBundle({
 			job,
 			id,
@@ -204,6 +209,7 @@ async function submit(argv: string[]): Promise<number> {
 			platforms,
 			host: values.host,
 			log: (line) => console.log(`  ${line}`),
+			fault: values.fault === 'relayout',
 		});
 		// An app rung that fetches its own api/ routes brings its web build, which the runner serves while the rung runs.
 		for (const dir of names.map(rungDir)) {
@@ -296,6 +302,11 @@ function printResult(id: string): Summary | undefined {
 					`FAIL ${rung.name} ${platform} at step ${rung.failure.step} (${rung.failure.action}) (${timing})\n  ${rung.failure.message.split('\n').slice(0, 12).join('\n  ')}`,
 				);
 		}
+	}
+	for (const platform of spec.platforms) {
+		const report = readJson<ProofReport>(join(resultDir(job), `${platform}.json`))!;
+		for (const rung of report.rungs)
+			if (rung.backMenu) console.log(`${rung.name} ${platform}: ${backMenuLine(rung.backMenu)}`);
 	}
 	for (const rung of summary.rerun)
 		console.log(`ran again because its phone was unreachable: ${rung}`);

@@ -343,7 +343,26 @@
 					}
 				]
 			}
-		]
+		],
+		"readers": {
+			"cells": {
+				"state:open": {
+					"nodes": [
+						"h1:text0",
+						"branch-site:0"
+					]
+				},
+				"state:fruits": {
+					"nodes": [
+						"h4:text0",
+						"repeat:0",
+						"h6:text0",
+						"repeat:0:empty"
+					]
+				}
+			},
+			"always": {}
+		}
 	},
 	"initial": [
 		[

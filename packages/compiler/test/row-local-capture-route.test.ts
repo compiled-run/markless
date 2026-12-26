@@ -5,7 +5,7 @@ import { compileTsrxModule } from '../src/index.ts';
 // as the row the click landed in, so the slot routes to that row rather than to a graph node.
 async function compile(passed: string, read: string) {
 	const compiled = await compileTsrxModule({
-		filename: 'src/page.tsrx',
+		filename: 'src/page.tsui',
 		source: `import { state } from '@markless/core';
 function Cell({ cell }: { readonly cell: { readonly id: string; readonly meta: { readonly at: number } } }) @{
 	let seen = state('');
@@ -51,3 +51,30 @@ test('a computed expression of the row item is still refused', async () => {
 	expect(rowLocal).toEqual([]);
 	expect(diagnostics).toContain('MARKLESS_CAPTURE_OPAQUE_PROP');
 });
+
+test.each(['rows', `[{ id: 'a' }]`, 'make()', 'rows.filter((row) => row.id)'])(
+	'a handler in a list of its own finds the row around its component by key: %s',
+	async (rows) => {
+		const compiled = await compileTsrxModule({
+			filename: 'src/page.tsui',
+			source: `import { state } from '@markless/core';
+const make = () => [{ id: 'a' }];
+function Cell({ id }: { readonly id: string }) @{
+	let seen = state('');
+	<p>@for (const row of ['yes', 'no']; key row) { <button onClick={() => (seen = id + row)}>{seen}</button> }</p>
+}
+export default function Page() @{
+	let rows = state([{ id: 'a' }]);
+	<ul>@for (const row of ${rows}; key row.id) { <li><Cell id={row.id} /></li> }</ul>
+}
+`,
+			symbols: [],
+		});
+		const routes = compiled.captureAnalysis.extractedSymbols.flatMap((symbol) =>
+			symbol.captureSlots.flatMap((slot) => slot.routes),
+		);
+		expect(routes).toContainEqual(
+			expect.objectContaining({ kind: 'row-local', path: ['id'], rows: [expect.objectContaining({ keyPath: ['id'] })] }),
+		);
+	},
+);

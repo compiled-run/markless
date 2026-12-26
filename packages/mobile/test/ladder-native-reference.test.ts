@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import {
 	NATIVE_KEYBOARD_ONLY_CODE,
 	NATIVE_DROP_ONLY_CODE,
@@ -32,7 +32,14 @@ import {
 	servedFileReader,
 	servedReader,
 } from '../src/harness/rung.ts';
-import { echoText, multipartText } from '../src/harness/echo-server.ts';
+import {
+	chosenProtocol,
+	cookieAnswer,
+	echoText,
+	multipartText,
+	REFUSED_SOCKET_PATH,
+	socketReplies,
+} from '../src/harness/echo-server.ts';
 
 /** The reference host's chosen files: each reference names the text a request reads back. */
 const picked = new Map<string, string>();
@@ -60,6 +67,9 @@ import {
 	type LadderStep,
 	type LadderText,
 } from '../proofs/ladder.ts';
+
+// A rung compiles its app: about 2.4 s alone at load average 24, past 5 s in the pre-commit unit lane.
+vi.setConfig({ testTimeout: 30_000 });
 
 // A text named by how it starts is on screen when some shown text starts with it, as Maestro's anchored selector matches.
 const reading = (text: LadderText) =>
@@ -120,17 +130,42 @@ const PRESSED_INPUT_TYPES = new Set(['checkbox', 'radio', 'range', 'hidden']);
 
 /**
  * The script services as a phone's host provides them, on a clock that moves only when a step waits: a timer fires once
- * its time comes, a request is answered at once with what the test's echo server would say.
+ * its time comes, a request or a socket is answered at once with what the test's echo server would say.
  */
 function scriptServices() {
 	let now = 0;
 	const timers = new Map<string, number>();
 	const host = nodeScriptHost('00'.repeat(32));
+	// The app's cookie jar, as a phone's host keeps one for the echo server's one host: fetch and sockets share it.
+	const jar = new Map<string, string>();
+	const cookieHeader = () =>
+		jar.size === 0 ? undefined : [...jar].map(([name, value]) => `${name}=${value}`).join('; ');
+	const keepCookie = (line: string) => {
+		const [pair = '', ...attributes] = line.split(';');
+		const name = pair.slice(0, pair.indexOf('=')).trim();
+		if (attributes.some((attribute) => attribute.trim().toLowerCase() === 'max-age=0')) jar.delete(name);
+		else jar.set(name, pair.slice(pair.indexOf('=') + 1).trim());
+	};
+	const socketCookies = new Map<number, string | undefined>();
 	const answer = (entry: NativeJournalEntry): NativeAction | undefined => {
 		if (entry.op === 'timer') timers.set(entry.timer, now + entry.ms);
 		else if (entry.op === 'clearTimer') timers.delete(entry.timer);
 		else if (entry.op === 'fetch') {
 			const url = new URL(entry.request.url);
+			const session = cookieAnswer(url.pathname, entry.request.cookies ? cookieHeader() : undefined);
+			if (session) {
+				if (entry.request.cookies && session.setCookie) keepCookie(session.setCookie);
+				return {
+					event: 'response',
+					id: entry.id,
+					response: {
+						status: 200,
+						statusText: 'OK',
+						headers: [['content-type', 'text/plain; charset=utf-8']],
+						body: session.body,
+					},
+				};
+			}
 			const body = entry.request.body;
 			const contentType =
 				entry.request.headers.find(
@@ -160,6 +195,53 @@ function scriptServices() {
 				},
 			};
 		}
+		if (entry.op === 'socket') socketCookies.set(entry.id, cookieHeader());
+		if (entry.op === 'socket')
+			return {
+				event: 'socket',
+				events:
+					new URL(entry.url).pathname === REFUSED_SOCKET_PATH
+						? [
+								{ id: entry.id, type: 'error' },
+								{
+									id: entry.id,
+									type: 'close',
+									code: 1006,
+									reason: '',
+									wasClean: false,
+								},
+							]
+						: [
+								{
+									id: entry.id,
+									type: 'open',
+									protocol: chosenProtocol(entry.protocols),
+									extensions: '',
+								},
+							],
+			};
+		if (entry.op === 'socketSend')
+			return {
+				event: 'socket',
+				events: socketReplies(entry.data, socketCookies.get(entry.id)).map((data) => ({
+					id: entry.id,
+					type: 'message' as const,
+					data,
+				})),
+			};
+		if (entry.op === 'socketClose' && entry.code !== 1001)
+			return {
+				event: 'socket',
+				events: [
+					{
+						id: entry.id,
+						type: 'close',
+						code: entry.code ?? 1005,
+						reason: entry.reason ?? '',
+						wasClean: true,
+					},
+				],
+			};
 		return undefined;
 	};
 	/** The timers due by `ms` from now, earliest first; each is fired as its time comes. */
@@ -196,8 +278,12 @@ function mirror(
 	const sheetOpen = new Map<string, boolean>();
 	// Each option's selectedness as the journal reported it; an option a new row adds starts unselected.
 	const selected = new Map<string, boolean>();
+	// A closed <dialog> shows nothing (the UA's dialog:not([open]) rule); the journal opens and closes it.
+	const openDialogs = new Map<string, boolean>();
 	const mount = (next: NativeRuntime) => {
 		runtime = next;
+		openDialogs.clear();
+		for (const [node, open] of runtime.dialogs()) openDialogs.set(node, open);
 		texts.clear();
 		attributes.clear();
 		chosen.clear();
@@ -254,6 +340,7 @@ function mirror(
 		const node = nodeOf.get(baseOf(id));
 		if (!node) return false;
 		if (node.kind === 'element') {
+			if (openDialogs.get(id) === false) return true;
 			// An option shows only in its select's list, which is closed between steps.
 			if (node.element === 'option') return true;
 			const bound = attributes.get(`${id}\0hidden`);
@@ -291,16 +378,27 @@ function mirror(
 	// A field with no value binding holds its `value` attribute until something is typed into it.
 	const valueAttribute = (host: string) => {
 		const node = nodeOf.get(host);
-		if (node?.kind !== 'element' || (node.element !== 'input' && node.element !== 'textarea')) return undefined;
+		if (node?.kind !== 'element' || (node.element !== 'input' && node.element !== 'textarea'))
+			return undefined;
 		return attributes.get(`${host}\0value`) ?? node.attributes?.['value'] ?? '';
 	};
 	// An empty field shows its placeholder.
 	const placeholders = () =>
 		payload.nodes.flatMap((node) => {
-			if (node.kind !== 'element' || (node.element !== 'input' && node.element !== 'textarea') || !shownNode(node.id) || hiddenWithin(node.id)) return [];
+			if (
+				node.kind !== 'element' ||
+				(node.element !== 'input' && node.element !== 'textarea') ||
+				!shownNode(node.id) ||
+				hiddenWithin(node.id)
+			)
+				return [];
 			const bound = attributes.get(`${node.id}\0placeholder`);
-			const placeholder = bound !== undefined ? bound : (node.attributes?.['placeholder'] ?? null);
-			return placeholder !== null && (properties.get(node.id) ?? valueAttribute(node.id)) === '' ? [placeholder] : [];
+			const placeholder =
+				bound !== undefined ? bound : (node.attributes?.['placeholder'] ?? null);
+			return placeholder !== null &&
+				(properties.get(node.id) ?? valueAttribute(node.id)) === ''
+				? [placeholder]
+				: [];
 		});
 	// The element a text names: a labelled element, or the element holding that text (a row instance keeps its key).
 	const elementReading = (text: LadderText) => {
@@ -318,6 +416,7 @@ function mirror(
 	const apply = (entry: NativeJournalEntry, index: number) => {
 		if (entry.op === 'text') texts.set(entry.node, entry.value);
 		else if (entry.op === 'sheet') sheetOpen.set(entry.node, entry.open);
+		else if (entry.op === 'dialog') openDialogs.set(entry.node, entry.open);
 		else if (entry.op === 'title') title = entry.value;
 		else if (entry.op === 'attribute')
 			attributes.set(`${entry.node}\0${entry.name}`, entry.value);
@@ -365,6 +464,9 @@ function mirror(
 				if (inArm(id, entry.node)) texts.set(id, text);
 			for (const [node, name, value] of runtime.attributes())
 				if (inArm(node, entry.node)) attributes.set(`${node}\0${name}`, value);
+			for (const id of properties.keys()) if (inArm(id, entry.node)) properties.delete(id);
+			for (const [node, , value] of runtime.properties())
+				if (inArm(node, entry.node)) properties.set(node, value);
 		}
 	};
 	return {
@@ -400,16 +502,22 @@ function mirror(
 			for (const [field, value] of Object.entries(step.fields ?? {})) {
 				const reading = elementReading(field);
 				const host = reading && (attributes.get(`${reading}\0for`) ?? reading);
-				expect(host && (properties.get(host) ?? valueAttribute(host)), `step ${index}: the field "${field}"`).toBe(
-					value,
-				);
+				expect(
+					host && (properties.get(host) ?? valueAttribute(host)),
+					`step ${index}: the field "${field}"`,
+				).toBe(value);
 			}
 			// Without a style export a host flows text as the browser's default stylesheet does; with one, Dragon lays it out.
 			const open = new Map(
 				[...texts].filter(([id]) => !inClosedSheet(id) && !hiddenWithin(id)),
 			);
 			const read = styled ? [...open.values()] : nativeShownTexts(payload, open);
-			const shown = [...read, ...labels().map(([, label]) => label), ...chosenLabels(), ...placeholders()];
+			const shown = [
+				...read,
+				...labels().map(([, label]) => label),
+				...chosenLabels(),
+				...placeholders(),
+			];
 			expect(shown, `step ${index}`).toEqual(
 				expect.arrayContaining(step.visible.map(reading)),
 			);
@@ -509,9 +617,37 @@ function walkApp(
 		const answer = services.answer(entry);
 		if (answer) for (const next of appRuntime.dispatch(answer)) stack.at(-1)!.apply(next, -1);
 	}
+	let focused: string | undefined;
+	let focusedOn: (typeof stack)[number] | undefined;
 	for (const [index, step] of steps.entries()) {
 		const action = step.do && 'tapAt' in step.do ? { tap: step.do.tapAt.on } : step.do;
-		if (action && 'back' in action) {
+		// What a journal shows goes to the top screen; a navigation opens the next one, as the hosts push it.
+		const show = (entries: ReadonlyArray<NativeJournalEntry>) => {
+			const answered: NativeAction[] = [];
+			for (const entry of entries) {
+				const answer = services.answer(entry);
+				if (answer) answered.push(answer);
+				// The camera is granted in an app's walk: a photo is taken.
+				if (entry.op === 'call' && entry.call === 'camera.takePhoto' && entry.resume)
+					answered.push({
+						event: 'resume',
+						continuation: entry.resume,
+						value: { url: 'file:///proof/photo.png', width: 640, height: 480 },
+					});
+				if (entry.op !== 'navigate') {
+					stack.at(-1)!.apply(entry, index);
+					continue;
+				}
+				const opened = appRuntime.screens().at(-1)!;
+				expect(opened.route, `step ${index}: the screen opened`).toBe(entry.route);
+				if (entry.replace) stack.pop();
+				stack.push(open(opened));
+			}
+			for (const next of answered) show(appRuntime.dispatch(next));
+		};
+		if (action && 'wait' in action) {
+			services.advance(action.wait, (fire) => show(appRuntime.dispatch(fire)));
+		} else if (action && 'back' in action) {
 			const journal = appRuntime.dispatch({ event: 'back' });
 			stack.pop();
 			// The screen shown again takes what a page above it changed in the app-wide and storage cells; nothing else changes.
@@ -546,6 +682,16 @@ function walkApp(
 				);
 			for (const entry of appRuntime.dispatch({ event: 'choose', host: choice.option }))
 				top.apply(entry, index);
+		} else if (action && 'escape' in action) {
+			const top = stack.at(-1)!;
+			// A modal dialog takes Escape as its cancel, as both hosts send it; otherwise the top overlay is dismissed.
+			const dialog = top.runtime.dialogs().findLast(([, open]) => open)?.[0];
+			const overlay = top.runtime.overlays().at(-1)?.[0];
+			if (!dialog && !overlay) throw new Error(`step ${index}: no dialog or overlay is open to escape`);
+			const journal = dialog
+				? appRuntime.dispatch({ event: 'cancel', host: dialog })
+				: appRuntime.dispatch({ event: 'dismiss', host: overlay!, reason: 'escape' });
+			for (const entry of journal) top.apply(entry, index);
 		} else if (action) {
 			const top = stack.at(-1)!;
 			const reading = top.elementReading(
@@ -555,47 +701,53 @@ function walkApp(
 						? action.type.field
 						: 'clear' in action
 							? action.clear
-							: '',
+							: 'submit' in action
+								? action.submit
+								: '',
 			);
 			const host =
-				reading && ('type' in action || 'clear' in action) ? (top.labelled(reading) ?? reading) : reading;
+				reading && ('type' in action || 'clear' in action || 'submit' in action)
+					? (top.labelled(reading) ?? reading)
+					: reading;
 			if (!host) throw new Error(`step ${index}: nothing on the top screen to act on`);
-			// A clear control empties the field and fires input, as typing does.
+			// A field takes the keyboard when typed into, and gives it up when anything else is tapped: its focus and blur run.
+			const handles = (node: string, event: 'focus' | 'blur' | 'activate' | 'keyup') =>
+				pageOf(appRuntime.screens().at(-1)!.route).events.some(
+					(candidate) =>
+						candidate.host === node.split('@')[0] && candidate.event === event,
+				);
+			const focusing: NativeJournalEntry[] = [];
+			if (focusedOn !== top) focused = undefined;
+			focusedOn = top;
+			let blurred = false;
+			if (focused && focused !== host && ('type' in action || 'tap' in action)) {
+				if (handles(focused, 'blur'))
+					focusing.push(...appRuntime.dispatch({ event: 'blur', host: focused }));
+				focused = undefined;
+				blurred = true;
+			}
+			if ('type' in action && focused !== host) {
+				focused = host;
+				if (handles(host, 'focus'))
+					focusing.push(...appRuntime.dispatch({ event: 'focus', host }));
+			}
+			const pressed = 'tap' in action ? top.pressed(host) : host;
+			// A tap outside the field on what is not a control only takes the field's focus away.
 			const journal =
 				'tap' in action
-					? appRuntime.dispatch({ event: 'activate', host: top.pressed(host) })
+					? blurred && !handles(pressed, 'activate')
+						? []
+						: appRuntime.dispatch({ event: 'activate', host: pressed })
 					: 'type' in action || 'clear' in action
 						? appRuntime.dispatch({
 								event: 'input',
 								host,
 								value: top.typed(host, 'type' in action ? action.type.text : ''),
 							})
-						: [];
-			// What a journal shows goes to the top screen; a navigation opens the next one, as the hosts push it.
-			const show = (entries: ReadonlyArray<NativeJournalEntry>) => {
-				const answered: NativeAction[] = [];
-				for (const entry of entries) {
-					const answer = services.answer(entry);
-					if (answer) answered.push(answer);
-					// The camera is granted in an app's walk: a photo is taken.
-					if (entry.op === 'call' && entry.call === 'camera.takePhoto' && entry.resume)
-						answered.push({
-							event: 'resume',
-							continuation: entry.resume,
-							value: { url: 'file:///proof/photo.png', width: 640, height: 480 },
-						});
-					if (entry.op !== 'navigate') {
-						stack.at(-1)!.apply(entry, index);
-						continue;
-					}
-					const opened = appRuntime.screens().at(-1)!;
-					expect(opened.route, `step ${index}: the screen opened`).toBe(entry.route);
-					if (entry.replace) stack.pop();
-					stack.push(open(opened));
-				}
-				for (const next of answered) show(appRuntime.dispatch(next));
-			};
-			show(journal);
+						: 'submit' in action && handles(host, 'keyup')
+							? appRuntime.dispatch({ event: 'keyup', host, key: 'Enter' })
+							: [];
+			show([...focusing, ...journal]);
 			// A timer already due fires at once, as on a phone: a handler's `await` of a zero-delay timer resumes.
 			services.advance(0, (fire) => show(appRuntime.dispatch(fire)));
 		}
@@ -673,6 +825,13 @@ function walk(
 					continuation,
 					error: { name: 'NotAllowedError', message: 'Location was refused' },
 				});
+	const scrollBoxes = payload.events.filter((event) => event.event === 'scroll').map((event) => event.host);
+	const boxesAround = (id: string): string[] => {
+		const around: string[] = [];
+		for (let at = parentOf(id); at !== undefined; at = parentOf(at))
+			if (scrollBoxes.includes(instanceOf(at).node)) around.push(at);
+		return around;
+	};
 	const services = scriptServices();
 	// With no layout engine here, each element is one full-width row below the last, as unstyled blocks fall.
 	const rows = payload.nodes.filter((node) => node.kind === 'element').map((node) => node.id);
@@ -864,7 +1023,11 @@ function walk(
 				if (child.kind === 'text') return texts.get(id) ?? '';
 				if (child.kind !== 'element' || hiddenWithin(id)) return '';
 				const ariaHidden = attributes.get(`${id}\0aria-hidden`);
-				if ((ariaHidden !== undefined ? ariaHidden : child.attributes?.['aria-hidden']) === 'true') return '';
+				if (
+					(ariaHidden !== undefined ? ariaHidden : child.attributes?.['aria-hidden']) ===
+					'true'
+				)
+					return '';
 				return labelOf(child, id)[0]?.[1] ?? contentName(child.id, suffix);
 			})
 			.join('');
@@ -875,7 +1038,9 @@ function walk(
 				? (new Map(runtime.rows()).get(node.row) ?? []).map((key) => `${node.id}@${key}`)
 				: [node.id];
 			return ids
-				.filter((id) => shownNode(id) && !hiddenWithin(id) && labelOf(node, id).length === 0)
+				.filter(
+					(id) => shownNode(id) && !hiddenWithin(id) && labelOf(node, id).length === 0,
+				)
 				.map((id) =>
 					[...contentName(node.id, instanceOf(id).suffix)]
 						.map((character) => (character.trim() === '' ? ' ' : character))
@@ -1204,7 +1369,9 @@ function walk(
 			playing = action.tap === 'Play';
 		} else if (action && 'swipe' in action && action.swipe === 'up') openSheet(index);
 		else if (action && 'swipe' in action) {
-			// Scrolling changes what is on screen, not what the page holds; the devices and the web judge the screen.
+			// Scrolling changes what is on screen, not what the page holds; the devices and the web judge the screen. A box
+			// with a scroll handler hears its drag: with no layout here, a swipe drags every one.
+			for (const box of scrollBoxes) apply(runtime.dispatch({ event: 'scroll', host: box }), index);
 		} else if (action && 'scrollTo' in action) {
 			openSheet(index);
 			if (!shownTexts().some(([, text]) => text === action.scrollTo))
@@ -1512,6 +1679,11 @@ function walk(
 					if (handles(entry.node, 'focus'))
 						apply(runtime.dispatch({ event: 'focus', host: entry.node }), index);
 				}
+			// scrollIntoView() moves each box around its element, as the hosts do: a box with a scroll handler hears it.
+			for (const entry of dispatched)
+				if (entry.op === 'command' && entry.command === 'scrollIntoView')
+					for (const box of boxesAround(entry.node))
+						apply(runtime.dispatch({ event: 'scroll', host: box }), index);
 			// A picker a handler opens answers with the rung's files, as the hosts' launch argument does.
 			for (const entry of dispatched)
 				if (entry.op === 'command' && entry.command === 'showPicker' && pick)
@@ -1552,6 +1724,12 @@ function walk(
 			foldNode < 0 ||
 			payload.nodes.findIndex((node) => node.id === instance.split('@')[0]) < foldNode;
 		for (;;) {
+			// A behavior runs once its element is on screen, before the host goes idle.
+			const attach = runtime.due('attach')[0];
+			if (attach !== undefined) {
+				apply(runtime.dispatch({ event: 'attach', host: attach }), index);
+				continue;
+			}
 			const idle = runtime.due('idle')[0];
 			const visible = runtime.due('visible').find(aboveFold);
 			const host = idle ?? visible;
@@ -1652,9 +1830,9 @@ test.each(
 )(
 	'%s (%s): the native payload shows the web steps, or is refused by name',
 	async (folder, target) => {
-		const filename = join(proofsDir, folder, 'App.tsrx');
+		const filename = join(proofsDir, folder, 'App.tsui');
 		const rung = readRung(folder);
-		const page = rung.route === undefined ? undefined : `pages/${rung.route}.tsrx`;
+		const page = rung.route === undefined ? undefined : `pages/${rung.route}.tsui`;
 		const build = await compileNativeComponent({
 			filename,
 			source: readFileSync(filename, 'utf8'),

@@ -661,7 +661,17 @@
 					}
 				]
 			}
-		]
+		],
+		"readers": {
+			"cells": {
+				"state:across": {
+					"nodes": [
+						"branch-site:0"
+					]
+				}
+			},
+			"always": {}
+		}
 	},
 	"initial": [
 		[

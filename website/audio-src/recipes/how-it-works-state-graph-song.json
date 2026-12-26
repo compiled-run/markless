@@ -1,0 +1,44 @@
+{
+	"event": "how-it-works-state-graph-song",
+	"range": [
+		60,
+		300
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Mouse click: Button Sounds' MX Master 3, a song row clicked in the music app",
+			"vary": {
+				"pitch": 0.4,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"buttons/mx-master-3#down1",
+						"buttons/mx-master-3#down2",
+						"buttons/mx-master-3#down3"
+					],
+					"gain": 0
+				},
+				{
+					"files": [
+						"buttons/mx-master-3#up1",
+						"buttons/mx-master-3#up2",
+						"buttons/mx-master-3#up3"
+					],
+					"at": 75,
+					"trim": [
+						0,
+						160
+					],
+					"gain": -3
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 20
+			}
+		}
+	]
+}

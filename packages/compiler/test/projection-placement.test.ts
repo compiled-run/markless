@@ -13,7 +13,7 @@ type RenderComponent = ModuleGraphInterfaceArtifact['render']['components'][numb
 // counts with everything nested inside it, so a DOM census walking the served
 // markup meets the same number.
 async function components(source: string): Promise<ReadonlyArray<RenderComponent>> {
-	const result = await compileTsrxModule({ filename: 'src/App.tsrx', source, symbols: [] });
+	const result = await compileTsrxModule({ filename: 'src/App.tsui', source, symbols: [] });
 	expect(result.semanticGraph.diagnostics).toEqual([]);
 	return result.moduleGraphInterface.render.components;
 }
@@ -85,7 +85,7 @@ test('a wrapped element counts with its wrapper, at any depth', async () => {
 	expect(triple.elementCount).toBe(3);
 });
 
-test('nested elements beside the hole count with their subtrees', async () => {
+test('an element beside the hole counts once, whatever it holds', async () => {
 	const shell = await component(
 		`export function Shell({ children }) @{
 	<div>
@@ -97,12 +97,11 @@ test('nested elements beside the hole count with their subtrees', async () => {
 		'Shell',
 	);
 
-	// Before: the `<header>` and its `<h1>`. After: the `<footer>`, its `<nav>`,
-	// and the `<a>` inside that. A sibling sweep would have said one and one.
+	// Rows passed as children are placed among the `<div>`'s children: a count of three would name a row as the footer.
 	expect(shell.projection).toEqual({
 		parentHostNodeId: 'h0',
-		elementsBeforeProjection: 2,
-		elementsAfterProjection: 3,
+		elementsBeforeProjection: 1,
+		elementsAfterProjection: 1,
 		projectionInsideConstruct: false,
 	});
 });
@@ -210,7 +209,7 @@ export function Outer({ children }) @{
 
 test('a child component from a module this compile never saw absorbs the count', async () => {
 	const panel = await component(
-		`import { Row } from './row.tsrx';
+		`import { Row } from './row.tsui';
 export function Panel({ children }) @{
 	<div>{children}<Row /></div>
 }`,

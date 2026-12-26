@@ -1,9 +1,9 @@
 import { extname, join, normalize, relative } from 'pathe';
 import { decode, joinURL, withLeadingSlash, withoutLeadingSlash, withoutTrailingSlash } from 'ufo';
-import { parseRequestFile } from './request-files.ts';
+import { requestFileRoute } from './request-files.ts';
 
 const PAGES_DIR = 'pages';
-const PAGE_EXTENSIONS = new Set(['.tsrx', '.mdx']);
+export const PAGE_EXTENSIONS = new Set(['.tsui', '.mdx']);
 
 export interface RouteManifestRoute {
 	readonly pathname: string;
@@ -238,7 +238,7 @@ export function assertNoEndpointConflicts(
 	endpointFileIds: readonly string[],
 ): void {
 	for (const fileId of endpointFileIds) {
-		const endpoint = parseRequestFile(fileId, '');
+		const endpoint = requestFileRoute(fileId);
 		if (endpoint.kind !== 'api' || !PAGE_METHODS.has(endpoint.method)) continue;
 		const segments = pathSegments(endpoint.route.pathname);
 		for (const route of manifest.routes) {
@@ -338,15 +338,16 @@ function matchRoutePathname(
 		if (routeSegment === '**') {
 			const catchAllParam = route.params.find((param) => param.kind === 'catch-all');
 			if (!catchAllParam) return undefined;
-			params[catchAllParam.name] = joinURL(
-				requestSegment,
-				...requestSegments.slice(index + 1),
-			);
+			params[catchAllParam.name] = requestSegments
+				.slice(index)
+				.filter(Boolean)
+				.map((segment) => decode(segment))
+				.join('/');
 			return params;
 		}
 
 		if (routeSegment.startsWith(':')) {
-			params[routeSegment.slice(1)] = requestSegment;
+			params[routeSegment.slice(1)] = decode(requestSegment);
 			continue;
 		}
 

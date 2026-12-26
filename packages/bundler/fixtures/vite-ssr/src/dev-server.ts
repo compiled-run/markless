@@ -24,6 +24,7 @@ type SsrRunner = ReturnType<typeof createServerModuleRunner>;
 
 type SsrEntry = {
 	default: SsrRenderable & {
+		readonly prerenderWakeModuleUrl?: string;
 		readonly payloadView?: {
 			readonly events?: ReadonlyArray<{
 				readonly symbolIds?: ReadonlyArray<string>;
@@ -170,7 +171,7 @@ async function renderDevRequest(runner: SsrRunner, request: Request, renderEntry
 		return new Response('Not found', { status: 404 });
 	}
 
-	const entry = (await runner.import(renderEntry ?? '/src/root.tsrx')) as SsrEntry;
+	const entry = (await runner.import(renderEntry ?? '/src/root.tsui')) as SsrEntry;
 	const html = renderEntry ? await entry.render!(undefined) : await renderToString(entry.default);
 	return new Response(html, {
 		headers: { 'Content-Type': 'text/html;charset=utf-8' },
@@ -189,6 +190,15 @@ async function renderPreviewRequest(root: string, outDir: string, renderEntry?: 
 		roots: [
 			...preloadRootsFromArtifact(entry.default),
 			{ name: bundleGraphRootFromUrl(resumeModuleUrl), priority: 'high' },
+			// With the prerender wake channel on, the page resumes through this entry instead.
+			...(entry.default.prerenderWakeModuleUrl
+				? [
+						{
+							name: bundleGraphRootFromUrl(entry.default.prerenderWakeModuleUrl),
+							priority: 'high' as const,
+						},
+					]
+				: []),
 		],
 	});
 
@@ -263,7 +273,7 @@ function isScriptRequest(request: DevRequest, pathname: string): boolean {
 		pathname.endsWith('.js') ||
 		pathname.endsWith('.mjs') ||
 		pathname.endsWith('.ts') ||
-		pathname.endsWith('.tsrx')
+		pathname.endsWith('.tsui')
 	);
 }
 

@@ -1,13 +1,12 @@
 import { isDeepStrictEqual } from 'node:util';
 import { expect, it } from 'vitest';
-import { nativeScriptOf } from '../src/passes/native-script.ts';
+import { nativeScriptOf, nativeScriptText } from '../src/passes/native-script.ts';
 
 // The phone engine's structuredClone against Node's own (V8's, as Chromium's), run in this realm so values compare.
 const engine = (): { structuredClone: (value: unknown) => unknown; FormData: new () => unknown } => {
 	const global = Object.create(globalThis) as Record<string, unknown>;
 	for (const name of ['structuredClone', 'FormData', '__marklessHost', '__markless']) global[name] = undefined;
-	const { source } = nativeScriptOf([], []);
-	new Function('globalThis', source)(global);
+	new Function('globalThis', nativeScriptText(nativeScriptOf([], [])))(global);
 	return global as never;
 };
 

@@ -36,27 +36,27 @@ function derivedProps(moduleInterface: ModuleGraphInterfaceArtifact, componentNa
 }
 
 test('a forwarded prop a computed reads is published by every module it passes through', async () => {
-	const swatch = await compile('src/ui/swatch.tsrx', leaf);
+	const swatch = await compile('src/ui/swatch.tsui', leaf);
 	expect(derivedProps(swatch, 'Swatch')).toEqual(['tone']);
 
 	const row = await compile(
-		'src/ui/row.tsrx',
-		`import { Swatch } from './swatch.tsrx';
+		'src/ui/row.tsui',
+		`import { Swatch } from './swatch.tsui';
 export function Row({ shade, memo }: { readonly shade: string; readonly memo: string }) @{
 	<li><Swatch hue="red" tone={shade} note={memo} /></li>
 }`,
-		{ './swatch.tsrx': swatch },
+		{ './swatch.tsui': swatch },
 	);
 	expect(derivedProps(row, 'Row')).toEqual(['shade']);
 
 	const list = await compile(
-		'src/ui/list.tsrx',
-		`import Row from './row-default.tsrx';
+		'src/ui/list.tsui',
+		`import Row from './row-default.tsui';
 export default function List({ heading }: { readonly heading: string }) @{
 	<ul><Row shade={heading} memo="fixed" /></ul>
 }`,
 		{
-			'./row-default.tsrx': {
+			'./row-default.tsui': {
 				...row,
 				render: {
 					...row.render,
@@ -73,7 +73,7 @@ export default function List({ heading }: { readonly heading: string }) @{
 
 test('forwarding inside one module publishes the outer prop, and a prop only a handler reads is not published', async () => {
 	const panel = await compile(
-		'src/panel.tsrx',
+		'src/panel.tsui',
 		`import { computed, state } from '@markless/core';
 export function Panel({ title, footer }: { readonly title: string; readonly footer: string }) @{
 	<section><Item label={title} extra={footer} /></section>
@@ -90,7 +90,7 @@ function Item({ label, extra }: { readonly label: string; readonly extra: string
 
 test('a component that places itself publishes without looping', async () => {
 	const tree = await compile(
-		'src/tree.tsrx',
+		'src/tree.tsui',
 		`import { computed, state } from '@markless/core';
 export function Node({ name }: { readonly name: string }) @{
 	const open = state({ on: false });
@@ -103,7 +103,7 @@ export function Node({ name }: { readonly name: string }) @{
 
 test('a list a component iterates and forwards to a derive is still published', async () => {
 	const counter = await compile(
-		'src/count.tsrx',
+		'src/count.tsui',
 		`import { computed, state } from '@markless/core';
 export function Count({ entries }: { readonly entries: ReadonlyArray<string> }) @{
 	const hits = state({ n: 0 });
@@ -112,12 +112,12 @@ export function Count({ entries }: { readonly entries: ReadonlyArray<string> }) 
 }`,
 	);
 	const listing = await compile(
-		'src/listing.tsrx',
-		`import { Count } from './count.tsrx';
+		'src/listing.tsui',
+		`import { Count } from './count.tsui';
 export function Listing({ rows }: { readonly rows: ReadonlyArray<string> }) @{
 	<ol>@for (const row of rows; key row) {<li>{row}</li>}<Count entries={rows} /></ol>
 }`,
-		{ './count.tsrx': counter },
+		{ './count.tsui': counter },
 	);
 	expect(derivedProps(listing, 'Listing')).toEqual(['rows']);
 });
@@ -131,7 +131,7 @@ function derivedPropPaths(moduleInterface: ModuleGraphInterfaceArtifact, compone
 // The paths a derive reads below a prop travel with it, so a composer serves only those fields.
 test('the fields a derive reads are published across modules, and a whole read publishes none', async () => {
 	const badge = await compile(
-		'src/ui/badge.tsrx',
+		'src/ui/badge.tsui',
 		`import { computed, state } from '@markless/core';
 export function Badge({ person, tags }: { readonly person: { readonly first: string; readonly email: string }; readonly tags: ReadonlyArray<string> }) @{
 	const seen = state({ n: 0 });
@@ -143,12 +143,12 @@ export function Badge({ person, tags }: { readonly person: { readonly first: str
 	expect(derivedPropPaths(badge, 'Badge')).toEqual({ person: [['first']] });
 
 	const card = await compile(
-		'src/ui/card.tsrx',
-		`import { Badge } from './badge.tsrx';
+		'src/ui/card.tsui',
+		`import { Badge } from './badge.tsui';
 export function Card({ owner, labels }: { readonly owner: { readonly profile: { readonly first: string } }; readonly labels: ReadonlyArray<string> }) @{
 	<article><Badge person={owner.profile} tags={labels} /></article>
 }`,
-		{ './badge.tsrx': badge },
+		{ './badge.tsui': badge },
 	);
 	expect(derivedProps(card, 'Card')).toEqual(['owner', 'labels']);
 	expect(derivedPropPaths(card, 'Card')).toEqual({ owner: [['profile', 'first']] });
@@ -156,7 +156,7 @@ export function Card({ owner, labels }: { readonly owner: { readonly profile: { 
 
 test('a component that forwards a field of its prop into itself serves that field whole, without looping', async () => {
 	const tree = await compile(
-		'src/branch.tsrx',
+		'src/branch.tsui',
 		`import { computed, state } from '@markless/core';
 export function Branch({ node }: { readonly node: { readonly label: string; readonly next: unknown } }) @{
 	const open = state({ on: false });
@@ -170,7 +170,7 @@ export function Branch({ node }: { readonly node: { readonly label: string; read
 
 test('a forwarded prop named like an Object.prototype member is read whole when no path names it', async () => {
 	const leaf = await compile(
-		'src/ui/leaf.tsrx',
+		'src/ui/leaf.tsui',
 		`import { computed, state } from '@markless/core';
 export function Leaf({ constructor, info }: { readonly constructor: string; readonly info: { readonly id: string } }) @{
 	const seen = state({ n: 0 });
@@ -180,12 +180,12 @@ export function Leaf({ constructor, info }: { readonly constructor: string; read
 	);
 	expect(derivedPropPaths(leaf, 'Leaf')).toEqual({ info: [['id']] });
 	const holder = await compile(
-		'src/ui/holder.tsrx',
-		`import { Leaf } from './leaf.tsrx';
+		'src/ui/holder.tsui',
+		`import { Leaf } from './leaf.tsui';
 export function Holder({ kind, data }: { readonly kind: string; readonly data: { readonly id: string } }) @{
 	<div><Leaf constructor={kind} info={data} /></div>
 }`,
-		{ './leaf.tsrx': leaf },
+		{ './leaf.tsui': leaf },
 	);
 	expect(derivedProps(holder, 'Holder')).toEqual(['kind', 'data']);
 	expect(derivedPropPaths(holder, 'Holder')).toEqual({ data: [['id']] });
@@ -195,7 +195,7 @@ export function Holder({ kind, data }: { readonly kind: string; readonly data: {
 // every prop the child reads back: what an arm shows as well as what a derive reads.
 test('a prop an arm shows and a runner reads is published, and the composer carries it on its own path', async () => {
 	const detail = await compile(
-		'src/detail.tsrx',
+		'src/detail.tsui',
 		`import { computed, state } from '@markless/core';
 async function fetchNote(slug: string, tab: string, round: number) { return slug + tab + round; }
 export function Detail({ slug, place }: { readonly slug: string; readonly place: { readonly search: string } }) @{
@@ -212,13 +212,13 @@ export function Detail({ slug, place }: { readonly slug: string; readonly place:
 	expect(component?.derivedPropPaths).toEqual({ place: [['search']] });
 
 	const page = await compileTsrxModule({
-		filename: 'src/page.tsrx',
-		source: `import { Detail } from './detail.tsrx';
+		filename: 'src/page.tsui',
+		source: `import { Detail } from './detail.tsui';
 export default function Page({ params, url }: { readonly params: { readonly id: string }; readonly url: { readonly search: string; readonly pathname: string } }) @{
 	<main><Detail slug={params.id} place={url} /></main>
 }`,
 		symbols: [],
-		importedModuleInterfaces: { './detail.tsrx': detail },
+		importedModuleInterfaces: { './detail.tsui': detail },
 	});
 	expect(page.publicRenderModule.ssrModuleSource).toContain(
 		'"deriveKeys":["params","url"],"derivePaths":{"params":[["id"]],"url":[["search"]]}',
@@ -227,7 +227,7 @@ export default function Page({ params, url }: { readonly params: { readonly id: 
 
 test('an async runner reads a prop it reads only through members along those member paths', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/detail.tsrx',
+		filename: 'src/detail.tsui',
 		source: `import { computed } from '@markless/core';
 async function fetchNote(tab: string, at: string) { return tab + at; }
 export function Detail({ place }: { readonly place: { readonly search: string; readonly pathname: string } }) @{
@@ -253,7 +253,7 @@ export function Detail({ place }: { readonly place: { readonly search: string; r
 // Same structure, renamed: the name is destructured from a prop of the prop, so its own path is two segments deep.
 test('a runner reads a member of a name destructured from a nested prop along the whole path', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/report.tsrx',
+		filename: 'src/report.tsui',
 		source: `import { computed } from '@markless/core';
 async function fetchReport(region: string) { return region; }
 export function Report({ filters }: { readonly filters: { readonly area: { readonly region: string } } }) @{
@@ -275,7 +275,7 @@ test('an async value handed the whole props bag, named or spread, is refused at 
 		['{ ...rest }: Props', '{ ...rest }'],
 	]) {
 		const result = await compileTsrxModule({
-			filename: 'src/detail.tsrx',
+			filename: 'src/detail.tsui',
 			source: `import { computed, state } from '@markless/core';
 type Props = { readonly slug: string; readonly place: { readonly search: string } };
 async function fetchNote(bag: Props, round: number) { return bag.slug + bag.place.search + round; }
@@ -297,7 +297,7 @@ export function Detail(${signature}) @{
 // A gate the compiler mints over a @try's values reads each of them by name, as an authored runner does.
 test('a minted boundary gate runner declares every value it waits on', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/pair.tsrx',
+		filename: 'src/pair.tsui',
 		source: `import { computed } from '@markless/core';
 async function load(name: string) { return name; }
 export function Pair() @{
@@ -330,7 +330,7 @@ export function Pair() @{
 // A component that hands a prop on keeps no copy of it, so its own handler reads the prop through the graph, where the route answers.
 test('a handler in a forwarding component reads its routed prop from the graph, and a defaulted one reads the default', async () => {
 	const badge = await compile(
-		'src/ui/badge.tsrx',
+		'src/ui/badge.tsui',
 		`import { computed, state } from '@markless/core';
 export function Badge({ tone }: { readonly tone: string }) @{
 	const seen = state({ n: 0 });
@@ -340,13 +340,13 @@ export function Badge({ tone }: { readonly tone: string }) @{
 	);
 	const relay = (signature: string) =>
 		compileTsrxModule({
-			filename: 'src/ui/relay.tsrx',
-			source: `import { Badge } from './badge.tsrx';
+			filename: 'src/ui/relay.tsui',
+			source: `import { Badge } from './badge.tsui';
 export function Relay(${signature}) @{
 	<div><Badge tone={shade} /><button onClick={() => console.log(shade)}>log</button></div>
 }`,
 			symbols: [],
-			importedModuleInterfaces: { './badge.tsrx': badge },
+			importedModuleInterfaces: { './badge.tsui': badge },
 		});
 	const errors = (result: Awaited<ReturnType<typeof relay>>) =>
 		collectTsrxModuleDiagnostics(result)
@@ -368,7 +368,7 @@ export function Relay(${signature}) @{
 // Every read a runner makes is declared from its syntax: a shared instance's member resolves to that member's own node, and a quoted member is a member too.
 test('a runner declares a shared instance member and a quoted prop member it reads', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/panel.tsrx',
+		filename: 'src/panel.tsui',
 		source: `import { computed, shared, state } from '@markless/core';
 async function load(n: number, t: string) { return n + t; }
 export const tally = shared(() => {
@@ -392,12 +392,12 @@ export function Panel({ info }: { readonly info: { readonly 'tag-name': string }
 		(module) => module.kind === 'async-computed-runner',
 	);
 	expect(runner?.source).toContain(
-		'const t = { "doubled": read("shared:src/panel.tsrx#tally/computed:doubled") };',
+		'const t = { "doubled": read("shared:src/panel.tsui#tally/computed:doubled") };',
 	);
 	expect(runner?.source).toContain(
 		'const info = { "tag-name": read("prop:props", ["info", "tag-name"]) };',
 	);
 	expect(result.publicRenderModule.ssrModuleSource).toContain(
-		'const t={"doubled":marklessSsrReadPublicPath(marklessSsrRenderStateValues.get("shared:src/panel.tsrx#tally/computed:doubled"),[])};',
+		'const t={"doubled":marklessSsrReadPublicPath(marklessSsrRenderStateValues.get("shared:src/panel.tsui#tally/computed:doubled"),[])};',
 	);
 });

@@ -334,6 +334,48 @@ public struct StyleAtom: Sendable {
 	public let keyword: String
 }
 
+/// The part of a hidden title bar that window controls leave free, which `env(titlebar-area-x|y|width|height)` reads, in CSS px from
+/// the page's top left. A page without one (a phone, a standard title bar, full screen) reads each name's fallback.
+public struct TitlebarArea: Equatable, Sendable {
+	public let x: Double, y: Double, width: Double, height: Double
+
+	public init(x: Double, y: Double, width: Double, height: Double) {
+		self.x = x
+		self.y = y
+		self.width = width
+		self.height = height
+	}
+
+	/// Reads the window's area now; set by a Mac host that can see its window's controls.
+	nonisolated(unsafe) public static var reader: (() -> TitlebarArea?)?
+
+	var jsonText: String {
+		"{\"x\":\(JSONValue.number(x).jsonText),\"y\":\(JSONValue.number(y).jsonText),\"width\":\(JSONValue.number(width).jsonText),\"height\":\(JSONValue.number(height).jsonText)}"
+	}
+}
+
+/// The pointing device a page's `@media` reads: a phone's finger (a coarse pointer that does not hover), or a Mac's mouse or
+/// trackpad (a fine pointer that hovers).
+public enum StylePointer: Sendable {
+	case touch, mouse
+
+	/// Dragon's `rt-band` readings of it: the primary pointer, whether it hovers, any coarse, any fine, any hover.
+	var readings: String {
+		switch self {
+		case .touch: return "\"coarse\",false,true,false,false"
+		case .mouse: return "\"fine\",true,false,true,true"
+		}
+	}
+}
+
+/// How far an app style's layout plans reach (Dragon's PLAN_REACHES), when its build asked for another reach than the phones':
+/// the ratios they hold text for and the page sizes in CSS px they lay out.
+public struct PlanReach: Equatable, Sendable {
+	public let densities: [Double]
+	public let widths: ClosedRange<Double>
+	public let heights: ClosedRange<Double>
+}
+
 /// The `@media` bands of a page's styles: each band is the truth value of every atom; the state `@env#band` selects one.
 public struct StyleBands: Sendable {
 	public static let state = "@env#band"
@@ -342,6 +384,9 @@ public struct StyleBands: Sendable {
 
 	/// Dragon's translated `runLibraryCase`, which looks a band up by the root's size (`rt-band`); set by a host that links it.
 	nonisolated(unsafe) public static var library: ((String) -> String)?
+
+	/// The device's pointer as `pointer`, `hover`, `any-pointer` and `any-hover` read it; a host on a Mac sets `.mouse`.
+	nonisolated(unsafe) public static var pointer: StylePointer = .touch
 
 	/// The band of a page area `widthPx` x `heightPx` device px at `scale`: Dragon's own lookup (Chrome's media evaluation)
 	/// when any atom reads more than the colour scheme, else the colour scheme alone.
@@ -355,8 +400,7 @@ public struct StyleBands: Sendable {
 			"[\"\(atom.feature)\",\"\(atom.keyword)\",[\(atom.comparisons.map { "[\"\($0.op)\",\(bits($0.value)),\(bits($0.num)),\(bits($0.den))]" }.joined(separator: ","))]]"
 		}.joined(separator: ",")
 		let bandsText = bands.map { "[\($0.map { $0 ? "true" : "false" }.joined(separator: ","))]" }.joined(separator: ",")
-		// A phone's readings: a coarse primary pointer that does not hover, and no fine pointer.
-		let readings = "[\"coarse\",false,true,false,false,false,\(dark)]"
+		let readings = "[\(StyleBands.pointer.readings),false,\(dark)]"
 		let line = "[\"rt-band\",[[\(atomsText)],[\(bandsText)]],[[\(bits(widthPx.rounded())),\(bits(heightPx.rounded())),\(bits(scale)),\(readings)]]]"
 		let result = try Reader(JSONValue.parse(Data(library(line).utf8)), at: "band lookup").array()
 		guard result.count == 2, try result[0].string() == "ok", let size = try result[1].array().first, try size.array().count == 3 else {
@@ -413,45 +457,225 @@ public struct SheetStyle: Sendable {
 /// One entry of an export: its states' values, its nodes and its root paint.
 public typealias StyleAssignment = (values: [String: NativeValue], nodes: [StyleNode], canvas: RGBA?, body: RGBA?)
 
-/// A factored page's plan: the plan without its entries and groups, each plan entry as JSON text, the plan entries each entry
-/// is laid out from (the page's, then each group's), and each group's `owned` and `nodes` fields.
+/// The assignment each set of state values starts a page in, kept: finding it reads every assignment (thousands when factored).
+final class StartEntries: @unchecked Sendable {
+	/// A state value as `===` compares it; an array or an object, compared by identity, is never kept.
+	private enum Key: Hashable {
+		case number(UInt64), string([UInt16]), bool(Bool), null
+
+		init?(_ value: NativeValue) {
+			switch value {
+			case let .number(n): self = .number(n.bitPattern)
+			case let .string(s): self = .string(Array(s.utf16))
+			case let .bool(b): self = .bool(b)
+			case .null: self = .null
+			case .array, .object: return nil
+			}
+		}
+	}
+
+	private let lock = NSLock()
+	private var found: [[Key]: Int] = [:]
+
+	func entry(for values: [NativeValue], _ search: () -> Int?) -> Int? {
+		let keys = values.compactMap(Key.init)
+		guard keys.count == values.count else { return search() }
+		if let known = lock.withLock({ found[keys] }) { return known }
+		guard let start = search() else { return nil }
+		lock.withLock { found[keys] = start }
+		return start
+	}
+}
+
+/// Dragon's layout callbacks for one `laidOut`, released when it returns: they may hold its caller.
+final class LayoutCalls: @unchecked Sendable {
+	private var layout: ((String) -> String)?
+	private var rowsLayout: ((String) -> String)?
+	/// Whether a rows layout was given, kept after release so a later entry is refused for the same reason.
+	let hasRowsLayout: Bool
+
+	init(layout: @escaping (String) -> String, rowsLayout: ((String) -> String)?) {
+		self.layout = layout
+		self.rowsLayout = rowsLayout
+		hasRowsLayout = rowsLayout != nil
+	}
+
+	func release() {
+		layout = nil
+		rowsLayout = nil
+	}
+
+	func run(_ line: String, live: Bool) throws -> String {
+		guard let call = live ? rowsLayout : layout else {
+			throw PayloadError(path: "plan layout", reason: "an entry read after its layout returned has no answer to be made from")
+		}
+		return call(line)
+	}
+}
+
+/// One answer of Dragon's plan layout, with the page's scroll range and sticky boxes read from it.
+struct LaidAnswer: Sendable {
+	let text: String
+	let page: ScrollOffsetRange?
+	let sticky: [StickyRow]
+}
+
+/// A route's `plan` when the build wrote the plan in its own file (`file`): the plan as Dragon's layout is sent it whole, the
+/// byte range of its entry list and of each entry, each plan entry's inline boxes, and a factored page's groups' `first` and `owned`.
+/// `scan` is the plan as Dragon's build read it, when the build wrote that file (`scan`).
+struct PlanFile: Sendable {
+	let bytes: Data
+	let scan: PlanScan?
+	let list: Range<Int>?
+	let entries: [Range<Int>]
+	let inline: [Set<String>]
+	let groups: [(first: Int, owned: [String])]
+
+	init(_ plan: Reader, read: (String) throws -> Data) throws {
+		let f = try plan.object(required: ["version", "file"], optional: ["scan", "assignments", "entries", "inlineBoxes", "entryVariants", "groups"])
+		let ints = { (key: String) throws -> [Int]? in
+			guard f.has(key) else { return nil }
+			return try f[key].array().map { n in
+				guard let v = Int(exactly: try n.number()) else { throw n.fail("is not a byte offset") }
+				return v
+			}
+		}
+		if f.has("scan") {
+			let name = try f["scan"].string()
+			scan = PlanScan(name: name, bytes: try read(name))
+		} else {
+			scan = nil
+		}
+		let read = try read(try f["file"].string())
+		bytes = read.startIndex == 0 ? read : Data(read)
+		let offsets = try ints("entries") ?? []
+		if let l = try ints("assignments") {
+			guard l.count == 2 else { throw try f["assignments"].fail("expected the entry list's start and end") }
+			let bounds = [l[0]] + offsets + [l[1]]
+			guard l[0] >= 0, l[1] <= bytes.count, offsets.count % 2 == 0, zip(bounds, bounds.dropFirst()).allSatisfy({ $0 <= $1 }) else {
+				throw plan.fail("the plan's entry ranges are not in order inside its file")
+			}
+			list = l[0]..<l[1]
+		} else {
+			guard offsets.isEmpty else { throw plan.fail("plan entries without the plan's entry list") }
+			list = nil
+		}
+		entries = stride(from: 0, to: offsets.count, by: 2).map { offsets[$0]..<offsets[$0 + 1] }
+		if f.has("inlineBoxes") {
+			let variants = try f["inlineBoxes"].array().map { Set(try $0.array().map { try $0.string() }) }
+			guard let of = try ints("entryVariants") else { throw try f["inlineBoxes"].fail("no entryVariants") }
+			guard of.count == entries.count else { throw try f["entryVariants"].fail("names \(of.count) plan entries; the plan has \(entries.count)") }
+			inline = try of.map { v in
+				guard variants.indices.contains(v) else { throw try f["entryVariants"].fail("names variant \(v); the plan has \(variants.count)") }
+				return variants[v]
+			}
+		} else {
+			inline = []
+		}
+		groups = f.has("groups") ? try f["groups"].array().map { g in
+			let o = try g.object(["first", "owned"])
+			return (Int(try o["first"].number()), try o["owned"].array().map { try $0.string() })
+		} : []
+	}
+
+	var text: String { String(decoding: bytes, as: UTF8.self) }
+	func text(_ range: Range<Int>) -> String { String(decoding: bytes[range], as: UTF8.self) }
+}
+
+/// A factored page's plan: its text before the entries sent (`prefix`) and after them (`suffix`), each plan entry's JSON text,
+/// the plan entries each entry is laid out from (the page's, then each group's), and its groups' count and boxes.
 public struct GroupedPlan: Sendable {
-	let rest: String
-	let entries: [String]
+	let prefix: String
+	let entryText: @Sendable (Int) -> String
+	let suffix: String
+	let entryCount: Int
+	let wholeText: String?
 	let parts: @Sendable (Int) -> [Int]
-	let groups: [String]
+	let groupCount: Int
 	let boxOwner: [String: Int]
+
+	/// The plan holding every plan entry, each group's entries the one after the page's as in `plan(ofEntry:rows:)`.
+	public var whole: String { wholeText ?? prefix + (0..<entryCount).map(entryText).joined(separator: ",") + suffix }
+
+	/// A plan read as JSON: `rest` its fields but its entries and groups, `groups` each group's `owned` and `nodes` fields.
+	init(rest: String, entries: [String], parts: @escaping @Sendable (Int) -> [Int], groups: [String], boxOwner: [String: Int]) {
+		let groupsText = groups.enumerated().map { g, owned in "{\"first\":\(g + 1),\"count\":1,\(owned)}" }.joined(separator: ",")
+		prefix = "\(rest.dropLast())\(rest.count > 2 ? "," : "")\"assignments\":["
+		suffix = "],\"groups\":[\(groupsText)]}"
+		entryText = { entries[$0] }
+		entryCount = entries.count
+		wholeText = nil
+		self.parts = parts
+		groupCount = groups.count
+		self.boxOwner = boxOwner
+	}
+
+	/// The plan file the build wrote, which holds the plan as it is sent whole.
+	init(file: PlanFile, parts: @escaping @Sendable (Int) -> [Int], boxOwner: [String: Int]) {
+		let list = file.list ?? 0..<0
+		prefix = file.text(0..<list.lowerBound)
+		suffix = file.text(list.upperBound..<file.bytes.count)
+		entryText = { file.text(file.entries[$0]) }
+		entryCount = file.entries.count
+		wholeText = file.text
+		self.parts = parts
+		groupCount = file.groups.count
+		self.boxOwner = boxOwner
+	}
 
 	/// The plan an entry is laid out from: the page's plan entry and each group's, each group's entries the one after the page's,
 	/// and then the plan entries its rows are laid out from (`rows`, see `rowEntry`).
 	public func plan(ofEntry entry: Int, rows: [Int] = []) -> String {
-		let sent = (parts(entry) + rows).map { entries[$0] }.joined(separator: ",")
-		let groupsText = groups.enumerated().map { g, owned in "{\"first\":\(g + 1),\"count\":1,\(owned)}" }.joined(separator: ",")
-		return "\(rest.dropLast())\(rest.count > 2 ? "," : "")\"assignments\":[\(sent)],\"groups\":[\(groupsText)]}"
+		prefix + entries(ofEntry: entry, rows: rows).map(entryText).joined(separator: ",") + suffix
+	}
+
+	/// The plan entries `plan(ofEntry:rows:)` holds, in order: what a layout names of the plan Dragon is sent once (`whole`).
+	public func entries(ofEntry entry: Int, rows: [Int] = []) -> [Int] {
+		parts(entry) + rows
 	}
 
 	/// What a layout line of a factored page adds after its plan: each group's entry, the one `plan(ofEntry:)` sends it.
-	public var line: String { ",\"groups\":[\(groups.map { _ in "0" }.joined(separator: ","))]" }
+	public var line: String { ",\"groups\":[\(Array(repeating: "0", count: groupCount).joined(separator: ","))]" }
 
 	/// The index, in the plan `plan(ofEntry:rows:)` sends for `entry` (whose combination is `combination`), of the plan entry a row
 	/// at entry `row` is laid out from: the entry, at the row's combination, of the table that owns the row's `template` boxes. One
 	/// the page's entries do not hold is added to `rows`. A row whose states change any other table is refused.
 	public func rowEntry(entry: Int, combination: Int, row: Int, template: [String], rows: inout [Int]) throws -> Int {
-		let tables = Set(template.map { boxOwner[$0] ?? 0 })
-		guard tables.count == 1, let table = tables.first else {
-			throw PayloadError(path: "plan layout", reason: "a row's boxes \(template.joined(separator: ", ")) belong to more than one table")
-		}
-		if row == entry { return table }
+		if row == entry { return try rowTable(template) }
+		return rowEntry(entry: entry, row: row, at: try rowAt(combination: combination, row: row, template: template), sent: parts(entry), rows: &rows)
+	}
+
+	/// `rowEntry` from the row's `at` and the plan entries of `entry` before its rows' (`sent`, `parts`).
+	public func rowEntry(entry: Int, row: Int, at: RowAt, sent: [Int], rows: inout [Int]) -> Int {
+		if row == entry { return at.table }
+		if let i = sent.firstIndex(of: at.own) { return i }
+		if let i = rows.firstIndex(of: at.own) { return sent.count + i }
+		rows.append(at.own)
+		return sent.count + rows.count - 1
+	}
+
+	/// What `rowEntry` reads of a row at entry `row` of a combination, the same at every entry of it: the table owning its boxes and that table's entry at the row.
+	public struct RowAt: Sendable {
+		let table: Int
+		let own: Int
+	}
+
+	public func rowAt(combination: Int, row: Int, template: [String]) throws -> RowAt {
+		let table = try rowTable(template)
 		let own = parts(row)
 		let page = parts(combination)
 		if let other = page.indices.first(where: { $0 != table && own[$0] != page[$0] }) {
 			throw PayloadError(path: "plan layout", reason: "a row's states change table \(other), which does not own the row's boxes \(template.joined(separator: ", "))")
 		}
-		let sent = parts(entry)
-		if let at = sent.firstIndex(of: own[table]) { return at }
-		if let at = rows.firstIndex(of: own[table]) { return sent.count + at }
-		rows.append(own[table])
-		return sent.count + rows.count - 1
+		return RowAt(table: table, own: own[table])
+	}
+
+	private func rowTable(_ template: [String]) throws -> Int {
+		let tables = Set(template.map { boxOwner[$0] ?? 0 })
+		guard tables.count == 1, let table = tables.first else {
+			throw PayloadError(path: "plan layout", reason: "a row's boxes \(template.joined(separator: ", ")) belong to more than one table")
+		}
+		return table
 	}
 }
 
@@ -466,15 +690,16 @@ public struct StyleExport: Sendable {
 	/// Every reachable combination of states, each a complete node list, with each state's value in it.
 	public private(set) var assignments: LazyList<StyleAssignment>
 	/// `next[a][s][v]`: the assignment reached from `a` by setting state `s` to its `v`-th value; -1 when unreachable.
-	public let next: [[[Int]]]
+	public let next: NextTable
+	let starts = StartEntries()
 	/// Why Dragon does not call this target shipping output yet; nil when it is `ready`.
 	public let notReady: String?
 	/// Only for a sheet with `@media`: its bands, selected by the state `@env#band`.
 	public let bands: StyleBands?
 	/// Each assignment's page scroll range in device px; nil when Dragon does not decide it (see `pageScrollUndecided`).
-	public private(set) var pageScrolls: [ScrollOffsetRange?]
+	public private(set) var pageScrolls: EntryValues<ScrollOffsetRange?>
 	/// POSX-s scroll: each assignment's sticky boxes as Dragon's plan layout wrote them (device px), which `runMarklessSticky` reads back.
-	public private(set) var pageSticky: [[StickyRow]] = []
+	public private(set) var pageSticky = EntryValues<[StickyRow]>(count: 0, fill: [])
 	/// Dragon's reason, for this target, when it leaves a page scroll range undecided.
 	public private(set) var pageScrollUndecided: String?
 	/// Each system sheet's content, laid out as its own document at every resting height (app style files only).
@@ -482,7 +707,16 @@ public struct StyleExport: Sendable {
 	/// Each system face the export names, by id: the platform font this host draws it with.
 	public var systemFaces: [String: SystemFace] = [:]
 	/// Dragon's layout plan (`dragon.markless-plan/1`) as JSON text: with it the page lays out at the screen's own size.
-	public var plan: String?
+	public var plan: String? { didSet { sent = SentPlanCell() } }
+	/// The plan Dragon's layout is sent, as Dragon's build read it, when the build wrote that file.
+	var planScan: PlanScan? { didSet { sent = SentPlanCell() } }
+	/// The plan as Dragon's layout is sent it once (`sentPlan`), made the first time the page is laid out.
+	var sent = SentPlanCell()
+	/// The plan Dragon's layout is sent once and then lays out from: `plan`, or a factored page's holding every plan entry.
+	public var sentPlan: SentPlan? {
+		guard let plan else { return nil }
+		return sent.plan({ groupedPlan?.whole ?? plan }, scan: planScan)
+	}
 	/// Per assignment: each Dragon id the plan's geometry names, with the export's id for it (empty: no ids differ).
 	public var planNames: LazyList<[String: String]> = []
 	/// Per assignment: the Dragon ids of the inline boxes in the plan's layout tree, whose texts and boxes the export parents to
@@ -490,6 +724,12 @@ public struct StyleExport: Sendable {
 	public var inlineBoxes: LazyList<Set<String>> = []
 	/// Per assignment, the plan entry it lays out as; interaction states that lay out alike share one (empty: each its own).
 	public var planEntries: [Int] = []
+	/// Dragon's `planSameLayout`: per plan entry, the earliest entry of its table whose layout input is the same (empty without it).
+	public var planSameLayout: [Int] = []
+	/// After `laidOut`: Dragon's answers by layout key, which a later layout at the same inputs reuses.
+	var laidAnswers: [String: LaidAnswer] = [:]
+	/// After `laidOut`: the entries Dragon did not lay out that lay out as an entry it did, each made from that answer when read.
+	public internal(set) var laidAlike: Set<Int> = []
 	/// The slots `laidOut` takes values for, in the order it takes them; empty when no style follows a slot.
 	public var slots: [StyleSlot] = []
 	/// Each list whose rows the phone lays out: the box its rows hang from and the Dragon ids of one row's top boxes, in order.
@@ -500,15 +740,42 @@ public struct StyleExport: Sendable {
 	public var animCombinations: String?
 	/// Per assignment, its interaction states (`:hover`, `:active`, `:focus`): the runtime tables and the entries the states are,
 	/// after the assignments in `assignments`, `pageScrolls` and the plan. Empty when the page has none.
-	public var interaction: [StyleInteractionLevel] = []
+	public var interaction: LazyList<StyleInteractionLevel> = []
 	/// Only for a factored page: its plan, which lays an entry out from each table's.
-	public var groupedPlan: GroupedPlan?
-	/// Only for a factored page: every node its tables hold, of which its entries are composed.
-	public var groupNodes: [StyleNode] = []
+	public var groupedPlan: GroupedPlan? { didSet { sent = SentPlanCell() } }
+	/// Only for a factored page: every node its tables hold whose writes clip its children (a padding-box clip).
+	public var groupClippers: [StyleNode] = []
+	/// An entry's state values, read without decoding or composing its nodes; nil reads the entry.
+	var entryValues: (@Sendable (Int) -> [String: NativeValue])?
+	/// Only for a factored page: the combination an entry belongs to, by arithmetic.
+	var groupedAssignment: (@Sendable (Int) -> Int)?
+	/// The entries that say which boxes clip their children past their borders: the export's own, also for a layout of it at the
+	/// phone's size, which keeps each box's writes and which of its border widths are zero, as a factored page's tables do.
+	var clippingSource: LazyList<StyleAssignment>?
+	/// The build's list of the entries holding a box with a padding-box clip: the only ones that can clip; nil reads every entry.
+	var clippingCandidates: [Int]?
+	/// The target's shared nodes, which entries name by number, and an entry's node list read without decoding the entry.
+	var nodePool: NodePool?
+	/// Which boxes clip past their borders, found once per page (by sheet, "" for the page) and shared with its layouts.
+	let clippingFound = ClippingFound()
+
+	/// An entry's state values, without its nodes: a factored page's come from its combination.
+	public func values(of entry: Int) -> [String: NativeValue] {
+		entryValues?(entry) ?? assignments[entry].values
+	}
 
 	/// The assignment an entry belongs to: itself, or for an interaction state the assignment whose level holds it.
 	public func assignmentOf(entry: Int) -> Int {
-		interaction.firstIndex { $0.entries.contains(entry) } ?? entry
+		groupedAssignment?(entry) ?? interaction.firstIndex { $0.entries.contains(entry) } ?? entry
+	}
+
+	/// The plan entry `planSameLayout` names for plan entry `p`: two entries lay out the same when theirs are equal.
+	func sameLayout(_ p: Int) -> Int { planSameLayout.indices.contains(p) ? planSameLayout[p] : p }
+
+	/// `entry`'s layout class: what `sameLayout` names for each plan entry it is laid out from (on a factored page, each table's).
+	func layoutClass(of entry: Int) -> [Int] {
+		if let groupedPlan { return groupedPlan.parts(entry).map(sameLayout) }
+		return [sameLayout(entry < planEntries.count ? planEntries[entry] : entry)]
 	}
 
 	/// The imgs of `entry` whose height follows their image: the only natural sizes its layout reads.
@@ -518,14 +785,20 @@ public struct StyleExport: Sendable {
 	}
 
 	/// `entry` and each assignment that differs from it only in its @media band; an interaction state is laid out only when shown.
-	public func bandTwins(of entry: Int) -> Set<Int> {
+	/// Read from the state program: the assignments setting only the band reaches, not every assignment's values (a factored
+	/// page has thousands, and this runs on every layout pass).
+	/// With `bands`, only the twins in those bands: the ones a page area can select.
+	public func bandTwins(of entry: Int, in bands: Set<Int>? = nil) -> Set<Int> {
 		guard assignments.indices.contains(entry) else { return [entry] }
-		let values = assignments[entry].values
-		return Set(next.indices.filter { k in
-			assignments[k].values.allSatisfy { key, value in
-				key == StyleBands.state || values[key].map { $0.strictlyEquals(value) } ?? false
-			}
-		}).union([entry])
+		let assignment = entry < next.count ? entry : assignmentOf(entry: entry)
+		var twins: Set<Int> = [entry, assignment]
+		guard let band = states.firstIndex(where: { $0.key == StyleBands.state }), next.indices.contains(assignment) else { return twins }
+		let domain = states[band].domain
+		for (column, k) in next[assignment][band].enumerated() where k >= 0 {
+			if let bands, !bands.contains(where: { domain[column].strictlyEquals(.number(Double($0))) }) { continue }
+			twins.insert(k)
+		}
+		return twins
 	}
 
 	/// Reads the target this host renders, by Dragon target name (`ios`) and the backend it must have been lowered for.
@@ -560,13 +833,14 @@ public struct StyleExport: Sendable {
 			guard !fields.has("slots") else { throw chosen.fail("a factored page has no slots yet") }
 			let t = try chosen.object(
 				required: ["backend", "viewport", "dpr", "states", "initial", "assignments", "next", "plan", "groups", "product"],
-				optional: ["readiness", "bands", "interaction", "planNames", "planRepeats", "anim"])
+				optional: ["readiness", "bands", "interaction", "planNames", "planRepeats", "planSameLayout", "anim"])
 			let actualBackend = try t["backend"].string()
 			guard actualBackend == backend else { throw PayloadError(path: chosen.path + ".backend", reason: "expected backend \(backend), found \(actualBackend)") }
 			let viewport = try t["viewport"].object(["width", "height"])
 			var style = try grouped(
 				t, fonts: try decodeFonts(fields["fonts"]), viewport: (try viewport["width"].number(), try viewport["height"].number()),
-				dpr: try t["dpr"].number(), notReady: try readiness(t), pageScrollUndecided: pageScrollUndecided, nodeOf: decodeNode)
+				dpr: try t["dpr"].number(), notReady: try readiness(t), pageScrollUndecided: pageScrollUndecided, nodeOf: decodeNode,
+				clips: { node in try node.field("writes").array().contains { try $0.field("kind").string() == "padding-box-clip" } })
 			if fields.has("systemFonts") { style.systemFaces = try decodeSystemFonts(fields["systemFonts"], target: target) }
 			return style
 		}
@@ -619,7 +893,8 @@ public struct StyleExport: Sendable {
 		}
 		let fonts = try decodeFonts(fields["fonts"])
 		let chosen = try fields["targets"].field(target)
-		let targetFields = try chosen.object(required: ["backend", "viewport", "dpr", "writes", "routes"], optional: ["nodes"])
+		let targetFields = try chosen.object(required: ["backend", "viewport", "dpr", "writes", "routes"], optional: ["nodes", "planReach"])
+		let reach = targetFields.has("planReach") ? try decodePlanReach(targetFields["planReach"]) : nil
 		let writes = try targetFields["writes"].array().map { list in _ = try list.array(); return list.value }
 		let withWrites = { (node: Reader) throws -> JSONValue in
 			guard case let .object(entries) = node.value else { throw node.fail("expected an object") }
@@ -627,14 +902,35 @@ public struct StyleExport: Sendable {
 			guard writes.indices.contains(index) else { throw node.fail("writes \(index) is not in the target's writes") }
 			return .object(entries.map { $0.0 == "writes" ? ("writes", writes[index]) : $0 })
 		}
-		// Each node of the target's pool decoded once; an assignment or state that names it by index shares it.
-		let pool: [StyleNode] = targetFields.has("nodes")
-			? try targetFields["nodes"].array().map { try decodeNode(try Reader(try withWrites($0), at: $0.path)) } : []
+		// Each node of the target's pool decoded the first time an entry names it, then shared by every route.
+		let poolNodes = targetFields.has("nodes") ? try targetFields["nodes"].array() : []
+		let pool = LazyList(count: poolNodes.count) { (k: Int) throws -> StyleNode in
+			try decodeNode(try Reader(try withWrites(poolNodes[k]), at: poolNodes[k].path))
+		}
 		let listed = { (node: Reader) throws -> StyleNode in
 			guard case .number = node.value else { return try decodeNode(try Reader(try withWrites(node), at: node.path)) }
 			let index = Int(try node.number())
 			guard pool.indices.contains(index) else { throw node.fail("node \(index) is not in the target's nodes") }
-			return pool[index]
+			return try pool.element(index)
+		}
+		// Whether a node clips its children (a padding-box clip write), read from its writes list without decoding the node.
+		let clippingWrites = writes.map { list -> Bool in
+			guard case let .array(items) = list else { return false }
+			return items.contains { item in
+				guard case let .object(fields) = item, case let .string(kind)? = fields.first(where: { $0.0 == "kind" })?.1 else { return false }
+				return kind == "padding-box-clip"
+			}
+		}
+		let clips = { (node: Reader) throws -> Bool in
+			var raw = node
+			if case .number = node.value {
+				let index = Int(try node.number())
+				guard poolNodes.indices.contains(index) else { throw node.fail("node \(index) is not in the target's nodes") }
+				raw = poolNodes[index]
+			}
+			let index = Int(try raw.field("writes").number())
+			guard clippingWrites.indices.contains(index) else { throw raw.fail("writes \(index) is not in the target's writes") }
+			return clippingWrites[index]
 		}
 		let raw = { (fields: Fields, key: String) throws -> (String, JSONValue) in (key, try fields[key].value) }
 		let expanded = { (reader: Reader, f: Fields, viewport: (String, JSONValue)) throws -> StyleExport in
@@ -645,12 +941,20 @@ public struct StyleExport: Sendable {
 				try raw(f, "readiness"), try raw(f, "states"), try raw(f, "initial"), try raw(f, "assignments"), try raw(f, "next"),
 			]
 			if f.has("bands") { page.append(("bands", try f["bands"].value)) }
-			for key in ["plan", "planNames", "planRepeats", "anim"] where f.has(key) { page.append((key, try f[key].value)) }
+			for key in ["plan", "planNames", "planRepeats", "planSameLayout", "anim"] where f.has(key) { page.append((key, try f[key].value)) }
+			var stateBytes: Data?
 			if f.has("interaction") {
-				for level in try f["interaction"].object(["levels"])["levels"].array() { try level.field("states").array().forEach(canvassed) }
+				let interaction = try f["interaction"].object(required: ["levels"], optional: ["states"])
+				if interaction.has("states") {
+					stateBytes = try read(try interaction["states"].object(["file", "offsets"])["file"].string())
+				} else {
+					for level in try interaction["levels"].array() { try level.field("states").array().forEach(canvassed) }
+				}
 				page.append(try raw(f, "interaction"))
 			}
-			return try decodeTarget(try Reader(.object(page), at: reader.path), perState: true, fonts: fonts, backend: backend, nodeOf: listed)
+			return try decodeTarget(
+				try Reader(.object(page), at: reader.path, keptText: reader.keptText), perState: true, fonts: fonts, backend: backend, nodeOf: listed, stateBytes: stateBytes, read: read,
+				pool: pool)
 		}
 		// A system sheet's content is styled by its own exports, one per resting height, on a factored page as on any other.
 		let sheetStyles = { (sheets: Reader) throws -> [SheetStyle] in
@@ -659,7 +963,7 @@ public struct StyleExport: Sendable {
 				let heights = try s["heights"].array().map { height in
 					let h = try height.object(
 						required: ["snapPoint", "viewport", "readiness", "states", "initial", "next", "assignments"],
-						optional: ["bands", "plan", "planNames", "planRepeats", "interaction"])
+						optional: ["bands", "plan", "planNames", "planRepeats", "planSameLayout", "interaction"])
 					return (snapPoint: try h["snapPoint"].number(), style: try expanded(height, h, try raw(h, "viewport")))
 				}
 				guard !heights.isEmpty else { throw sheet.fail("a sheet's styles need at least one resting height") }
@@ -669,7 +973,7 @@ public struct StyleExport: Sendable {
 		let decodeRoute = { (route: Reader, pattern: String) throws -> StyleExport in
 			let f = try route.object(
 				required: ["pattern", "component", "compiler", "readiness", "states", "initial", "next", "assignments"],
-				optional: ["bands", "sheets", "plan", "planNames", "planRepeats", "slots", "anim", "interaction", "groups", "product"])
+				optional: ["bands", "sheets", "plan", "planNames", "planRepeats", "planSameLayout", "slots", "anim", "interaction", "groups", "product", "clipping", "faces"])
 			guard try f["pattern"].string() == pattern else { throw route.fail("holds the styles of \(try f["pattern"].string()), not \(pattern)") }
 			_ = (try f["component"].string(), try f["compiler"].string())
 			if f.has("groups") {
@@ -678,13 +982,18 @@ public struct StyleExport: Sendable {
 				let viewport = try targetFields["viewport"].object(["width", "height"])
 				var style = try grouped(
 					f, fonts: fonts, viewport: (try viewport["width"].number(), try viewport["height"].number()), dpr: try targetFields["dpr"].number(),
-					notReady: try readiness(f), pageScrollUndecided: nil, nodeOf: listed)
+					notReady: try readiness(f), pageScrollUndecided: nil, nodeOf: listed, clips: clips, read: read)
 				style.systemFaces = systemFaces
 				if f.has("sheets") { style.sheets = try sheetStyles(f["sheets"]) }
 				return style
 			}
 			var style = try expanded(route, f, try raw(targetFields, "viewport"))
 			style.systemFaces = systemFaces
+			if f.has("clipping") {
+				let clipping = try f["clipping"].array().map { Int(try $0.number()) }
+				guard clipping.allSatisfy(style.assignments.indices.contains) else { throw route.fail("clipping names an entry the route has not") }
+				style.clippingCandidates = clipping
+			}
 			if f.has("slots") { style.slots = try decodeSlots(f["slots"], plan: style.plan) }
 			if f.has("sheets") { style.sheets = try sheetStyles(f["sheets"]) }
 			return style
@@ -695,15 +1004,29 @@ public struct StyleExport: Sendable {
 			guard !entries.contains(where: { $0.pattern == pattern }) else { throw listedAt.fail("route \(pattern) is listed twice") }
 			if try listedAt.keys().contains("file") {
 				let file = try listedAt.object(["pattern", "file"])["file"].string()
-				entries.append((pattern, { try Reader(JSONValue.parse(try read(file)), at: file) }))
+				// An interaction level's tables go to Dragon's runtime as text, so the file's own text is kept rather than parsed and rewritten.
+				entries.append((pattern, { try Reader(JSONValue.parse(try read(file), keepingTextOf: "tables", inItemsOf: ["levels", "pool"]), at: file, keptText: true) }))
 			} else {
 				entries.append((pattern, { listedAt }))
 			}
 		}
-		return AppStyle(patterns: entries.map(\.pattern)) { pattern in
+		return AppStyle(patterns: entries.map(\.pattern), reach: reach) { pattern in
 			guard let entry = entries.first(where: { $0.pattern == pattern }) else { return nil }
 			return try decodeRoute(try entry.route(), pattern)
 		}
+	}
+
+	private static func decodePlanReach(_ reader: Reader) throws -> PlanReach {
+		let f = try reader.object(["densities", "widths", "heights"])
+		let range = { (r: Reader) throws -> ClosedRange<Double> in
+			let o = try r.object(["min", "max"])
+			let (min, max) = (try o["min"].number(), try o["max"].number())
+			guard min > 0, min <= max else { throw r.fail("\(min) to \(max) is not a range of sizes") }
+			return min...max
+		}
+		let densities = try f["densities"].array().map { try $0.number() }
+		guard !densities.isEmpty, densities.allSatisfy({ $0 > 0 }) else { throw reader.fail("a plan reach needs its ratios") }
+		return PlanReach(densities: densities, widths: try range(f["widths"]), heights: try range(f["heights"]))
 	}
 
 	/// `systemFonts`: each system face with this target's face; an entry without this target, or a face of an unknown kind, is an error,
@@ -781,11 +1104,12 @@ public struct StyleExport: Sendable {
 
 	private static func decodeTarget(
 		_ chosen: Reader, perState: Bool, fonts: [(id: String, file: String)], backend: String, pageScrollUndecided: String? = nil,
-		nodeOf: @escaping (Reader) throws -> StyleNode = decodeNode
+		nodeOf: @escaping (Reader) throws -> StyleNode = decodeNode, stateBytes: Data? = nil, read: ((String) throws -> Data)? = nil,
+		pool: LazyList<StyleNode> = []
 	) throws -> StyleExport {
 		let targetFields = try chosen.object(
 			required: perState ? ["backend", "viewport", "dpr", "states", "initial", "assignments", "next"] : ["backend", "viewport", "dpr", "nodes"],
-			optional: perState ? ["readiness", "bands", "plan", "planNames", "planRepeats", "anim", "interaction"] : [])
+			optional: perState ? ["readiness", "bands", "plan", "planNames", "planRepeats", "planSameLayout", "anim", "interaction"] : [])
 		let notReady = try readiness(targetFields)
 		let actualBackend = try targetFields["backend"].string()
 		guard actualBackend == backend else {
@@ -805,18 +1129,22 @@ public struct StyleExport: Sendable {
 		}
 		var states: [StyleState] = []
 		var initial = 0
-		var assignments: [(values: [String: NativeValue], nodes: [StyleNode], canvas: RGBA?, body: RGBA?)]
+		// Each entry's values and paint now; its nodes, most of what the file holds, when the entry is first read.
+		var assignments: [(values: [String: NativeValue], nodes: () throws -> [StyleNode], canvas: RGBA?, body: RGBA?)]
 		var next: [[[Int]]] = [[]]
 		var pageScrolls: [ScrollOffsetRange?] = []
 		var interaction: [StyleInteractionLevel] = []
 		var planEntries: [Int] = []
 		var planEntryCount: Int?
+		var laterStates: [Range<Int>] = []
+		var entryNodes: [JSONValue] = []
+		var laterState: (Reader) throws -> (values: [String: NativeValue], nodes: [StyleNode], canvas: RGBA?, body: RGBA?) = { throw $0.fail("no states file") }
 		if perState {
 			states = try targetFields["states"].array().map { state in
 				let f = try state.object(["key", "domain"])
 				return StyleState(key: try f["key"].string(), domain: try f["domain"].array().map { NativeValue(json: $0.value) })
 			}
-			let decodeAssignment = { (assignment: Reader) throws -> (values: [String: NativeValue], nodes: [StyleNode], canvas: RGBA?, body: RGBA?) in
+			let decodeAssignment = { (assignment: Reader) throws -> (values: [String: NativeValue], nodes: () throws -> [StyleNode], canvas: RGBA?, body: RGBA?) in
 				let f = try assignment.object(required: ["values", "nodes"], optional: ["canvas", "bodyBackground", "pageScroll", "colorScheme"])
 				if f.has("colorScheme") {
 					let scheme = try f["colorScheme"].string()
@@ -833,9 +1161,18 @@ public struct StyleExport: Sendable {
 				let bodyReader: Reader? = f.has("bodyBackground") ? try f["bodyBackground"] : nil
 				let body = try bodyReader.flatMap { $0.isNull ? nil : try decodeColor($0) }
 				if let body, body.alpha != 255 { throw PayloadError(path: assignment.path + ".bodyBackground", reason: "body's background is not opaque") }
-				return (values, try StyleExport.placingRuntimeImages(try checkedNodes(try f["nodes"]), exported: true), canvas, body)
+				let nodes = try f["nodes"]
+				return (values, { try StyleExport.placingRuntimeImages(try checkedNodes(nodes), exported: true) }, canvas, body)
 			}
-			assignments = try targetFields["assignments"].array().map(decodeAssignment)
+			laterState = { state in
+				_ = try state.object(required: ["values", "nodes", "canvas"], optional: ["bodyBackground"])
+				let a = try decodeAssignment(state)
+				return (a.values, try a.nodes(), a.canvas, a.body)
+			}
+			assignments = try targetFields["assignments"].array().map { assignment in
+				entryNodes.append(try assignment.field("nodes").value)
+				return try decodeAssignment(assignment)
+			}
 			initial = Int(try targetFields["initial"].number())
 			next = try targetFields["next"].array().map { row in try row.array().map { column in try column.array().map { Int(try $0.number()) } } }
 			let shapeIsRight = next.count == assignments.count && next.allSatisfy { row in
@@ -850,20 +1187,38 @@ public struct StyleExport: Sendable {
 			planEntries = Array(assignments.indices)
 			if targetFields.has("interaction") {
 				let reader = try targetFields["interaction"]
-				let levelReaders = try reader.object(["levels"])["levels"].array()
+				let fields = try reader.object(required: ["levels"], optional: ["states"])
+				let levelReaders = try fields["levels"].array()
 				guard levelReaders.count == assignments.count else {
 					throw PayloadError(path: reader.path, reason: "\(levelReaders.count) interaction levels for \(assignments.count) assignments")
 				}
+				// States in their own file: each read and decoded when its entry is first read.
+				let offsets = fields.has("states") ? try fields["states"].object(["file", "offsets"])["offsets"].array().map { o in
+					guard let n = Int(exactly: try o.number()) else { throw o.fail("is not a byte offset") }
+					return n
+				} : nil
+				if offsets != nil, stateBytes == nil { throw reader.fail("the states file was not read") }
+				if let offsets, offsets.first != 0 || offsets.last != stateBytes?.count || zip(offsets, offsets.dropFirst()).contains(where: { $0 >= $1 }) {
+					throw reader.fail("the states' offsets do not split their file")
+				}
 				interaction = try levelReaders.map { level in
-					let l = try level.object(required: ["tables", "addresses", "states", "matches"], optional: ["rows", "planAssignments"])
+					let l = try level.object(required: ["tables", "addresses", "states"], optional: ["rows", "planAssignments", "matches"])
 					let addresses = try l["addresses"].array().map { try $0.string() }
 					var rows: [String: String] = [:]
 					if l.has("rows") { let r = try l["rows"]; for key in try r.keys() { rows[key] = try r.field(key).string() } }
-					let states = try l["states"].array()
-					guard try l["matches"].array().count == states.count else { throw level.fail("each state needs its matches") }
+					let states = offsets == nil ? try l["states"].array() : []
+					let count = offsets == nil ? states.count : Int(try l["states"].number())
 					var entries: [Int] = []
+					if let offsets {
+						for _ in 0..<count {
+							guard laterStates.count + 1 < offsets.count else { throw level.fail("more states than the states file holds") }
+							entries.append(assignments.count + laterStates.count)
+							laterStates.append(offsets[laterStates.count]..<offsets[laterStates.count + 1])
+						}
+					}
 					for state in states {
 						entries.append(assignments.count)
+						entryNodes.append(try state.field("nodes").value)
 						assignments.append(try decodeAssignment(state))
 					}
 					if l.has("planAssignments") {
@@ -875,41 +1230,74 @@ public struct StyleExport: Sendable {
 					} else {
 						planEntries += entries
 					}
-					return StyleInteractionLevel(tables: try l["tables"].value.jsonText, addresses: addresses, rows: rows, entries: entries)
+					return StyleInteractionLevel(tables: try l["tables"].jsonText(), addresses: addresses, rows: rows, entries: entries)
 				}
+				if let offsets, laterStates.count != offsets.count - 1 { throw reader.fail("the states file holds states no level names") }
+				pageScrolls += Array(repeating: nil, count: laterStates.count)
 			}
 		} else {
-			assignments = [([:], try StyleExport.placingRuntimeImages(try checkedNodes(try targetFields["nodes"]), exported: true), nil, nil)]
+			let nodes = try StyleExport.placingRuntimeImages(try checkedNodes(try targetFields["nodes"]), exported: true)
+			assignments = [([:], { nodes }, nil, nil)]
 			pageScrolls = [nil]
 		}
 		let bands = try decodeBands(targetFields, states: states, at: chosen.path)
+		let decoded = assignments
+		let entryList = LazyList(count: decoded.count + laterStates.count) { k -> (values: [String: NativeValue], nodes: [StyleNode], canvas: RGBA?, body: RGBA?) in
+			guard k >= decoded.count else {
+				let a = decoded[k]
+				return (a.values, try a.nodes(), a.canvas, a.body)
+			}
+			let state = try Reader(JSONValue.parse(stateBytes!.subdata(in: laterStates[k - decoded.count])), at: "interaction state \(k - decoded.count)")
+			guard !(try state.keys().contains("pageScroll")) else { throw state.fail("a state in the states file has a page scroll range") }
+			return try laterState(state)
+		}
 		var style = StyleExport(
 			fonts: fonts, viewport: (try viewport["width"].number(), try viewport["height"].number()),
-			dpr: try targetFields["dpr"].number(), states: states, initial: initial, assignments: LazyList(assignments), next: next, notReady: notReady,
-			bands: bands, pageScrolls: pageScrolls, pageScrollUndecided: pageScrollUndecided)
-		style.interaction = interaction
+			dpr: try targetFields["dpr"].number(), states: states, initial: initial, assignments: entryList, next: NextTable(next), notReady: notReady,
+			bands: bands, pageScrolls: EntryValues(pageScrolls, fill: nil), pageScrollUndecided: pageScrollUndecided)
+		style.interaction = LazyList(interaction)
+		let inlineValues = decoded.map(\.values)
+		style.entryValues = { k in k < inlineValues.count ? inlineValues[k] : entryList[k].values }
+		if perState, !pool.isEmpty {
+			let inMemory = entryNodes, later = laterStates
+			style.nodePool = NodePool(nodes: pool) { k in
+				guard k >= inMemory.count else { return inMemory[k] }
+				guard case let .object(fields) = try JSONValue.parse(stateBytes!.subdata(in: later[k - inMemory.count])),
+					let nodes = fields.first(where: { $0.0 == "nodes" })?.1
+				else { throw PayloadError(path: "interaction state \(k - inMemory.count)", reason: "a state needs its nodes") }
+				return nodes
+			}
+		}
 		if targetFields.has("plan") {
 			let plan = try targetFields["plan"]
 			guard try plan.field("version").string() == dragonMarklessPlanVersion else {
 				throw PayloadError(path: plan.path + ".version", reason: "this host reads \(dragonMarklessPlanVersion)")
 			}
-			style.plan = plan.value.jsonText
-			if try plan.keys().contains("assignments") {
-				let entryCount = try plan.field("assignments").array().count
+			let file = try plan.keys().contains("file") ? try PlanFile(plan, read: read ?? { _ in throw plan.fail("names a file, and none can be read") }) : nil
+			if let file, !file.groups.isEmpty { throw plan.fail("has groups; only a factored page's plan has them") }
+			style.plan = file?.text ?? plan.value.jsonText
+			style.planScan = file?.scan
+			if try file.map({ $0.list != nil }) ?? plan.keys().contains("assignments") {
+				let entryCount = try file?.entries.count ?? plan.field("assignments").array().count
 				planEntryCount = entryCount
 				if let missing = planEntries.first(where: { $0 >= entryCount }) {
 					throw PayloadError(path: plan.path + ".assignments", reason: "an assignment lays out as plan entry \(missing), which the plan does not have")
 				}
 			}
 			style.planEntries = planEntries
-			let inline = try inlineBoxes(ofPlan: plan)
+			let inline = try file?.inline ?? inlineBoxes(ofPlan: plan)
 			style.inlineBoxes = LazyList(inline.isEmpty ? [] : planEntries.map { inline[$0] })
-		} else if let node = assignments.lazy.flatMap(\.nodes).first(where: \.drawsSelectArrow) {
-			throw PayloadError(
-				path: chosen.path, reason: "\(node.id) draws a drop-down arrow, whose geometry only Dragon's plan layout gives, and the export has no plan")
-		} else if let node = assignments.lazy.flatMap(\.nodes).first(where: \.drawsCheckbox) {
-			throw PayloadError(
-				path: chosen.path, reason: "\(node.id) draws a themed checkbox, whose marks only Dragon's plan layout gives, and the export has no plan")
+		} else {
+			// Without a plan every entry is checked now: these are the shapes only Dragon's plan layout lays out.
+			let nodes = try decoded.flatMap { try $0.nodes() }
+			if let node = nodes.first(where: \.drawsSelectArrow) {
+				throw PayloadError(
+					path: chosen.path, reason: "\(node.id) draws a drop-down arrow, whose geometry only Dragon's plan layout gives, and the export has no plan")
+			}
+			if let node = nodes.first(where: \.drawsCheckbox) {
+				throw PayloadError(
+					path: chosen.path, reason: "\(node.id) draws a themed checkbox, whose marks only Dragon's plan layout gives, and the export has no plan")
+			}
 		}
 		if targetFields.has("planNames") {
 			let perEntry = try targetFields["planNames"]
@@ -925,16 +1313,35 @@ public struct StyleExport: Sendable {
 			style.anim = try targetFields["anim"].value.jsonText
 		}
 		style.planRepeats = try planRepeats(targetFields)
+		style.planSameLayout = try decodeSameLayout(targetFields, planEntries: planEntryCount)
 		return style
+	}
+
+	/// `planSameLayout`: per plan entry, an entry no later than it that lays out as itself.
+	private static func decodeSameLayout(_ fields: Fields, planEntries: Int?) throws -> [Int] {
+		guard fields.has("planSameLayout") else { return [] }
+		let reader = try fields["planSameLayout"]
+		let same = try reader.array().map { n -> Int in
+			guard let entry = Int(exactly: try n.number()) else { throw n.fail("is not a plan entry") }
+			return entry
+		}
+		guard let planEntries, same.count == planEntries else {
+			throw reader.fail("names \(same.count) plan entries; the plan has \(planEntries.map(String.init) ?? "none")")
+		}
+		for (entry, at) in same.enumerated() where !(0...entry).contains(at) || same[at] != at {
+			throw reader.fail("plan entry \(entry) lays out as \(at), which is not an earlier entry that lays out as itself")
+		}
+		return same
 	}
 
 	private static func planRepeats(_ t: Fields) throws -> [PlanRepeat] {
 		guard t.has("planRepeats") else { return [] }
 		return try t["planRepeats"].array().map { r in
-			let f = try r.object(required: ["id", "parent", "template"], optional: [])
+			let f = try r.object(required: ["id", "parent", "template"], optional: ["in"])
 			let template = try f["template"].array().map { try $0.string() }
 			guard !template.isEmpty else { throw r.fail("a row has at least one box") }
-			return PlanRepeat(id: try f["id"].string(), parent: try f["parent"].string(), template: template)
+			return PlanRepeat(
+				id: try f["id"].string(), parent: try f["parent"].string(), template: template, in: f.has("in") ? try f["in"].string() : nil)
 		}
 	}
 
@@ -1008,32 +1415,48 @@ public struct StyleExport: Sendable {
 	/// from the table that owns each node (`composedNodes`) when it is first read; it lays out from the page's plan entry with each group's.
 	private static func grouped(
 		_ t: Fields, fonts: [(id: String, file: String)], viewport: (width: Double, height: Double), dpr: Double, notReady: String?,
-		pageScrollUndecided: String?, nodeOf: (Reader) throws -> StyleNode
+		pageScrollUndecided: String?, nodeOf: @escaping (Reader) throws -> StyleNode, clips: (Reader) throws -> Bool,
+		read: ((String) throws -> Data)? = nil
 	) throws -> StyleExport {
 		let at = t.reader.path
 		let plan = try t["plan"]
 		guard try plan.field("version").string() == dragonMarklessPlanVersion else {
 			throw PayloadError(path: plan.path + ".version", reason: "this host reads \(dragonMarklessPlanVersion)")
 		}
+		let file = try plan.keys().contains("file") ? try PlanFile(plan, read: read ?? { _ in throw plan.fail("names a file, and none can be read") }) : nil
+		if file != nil, t.has("anim") { throw try t["anim"].fail("animator tables read the plan as Dragon wrote it, and the plan is in its own file") }
 		let groupReaders = try t["groups"].array()
 		let tables = [t] + (try groupReaders.map { try $0.object(
 			required: ["groupStates", "owned", "assignments"], optional: ["states", "initial", "next", "interaction", "planNames"]) })
-		// Each table's entries: an assignment (a group's holds only the nodes it owns) and its children's order.
-		let entries = try tables.map { table in
-			try table["assignments"].array().map { entry -> (assignment: StyleAssignment, order: [String: [String]]) in
-				let f = try entry.object(required: ["values", "nodes", "canvas"], optional: ["bodyBackground", "pageScroll", "colorScheme", "order"])
-				let valuesReader = try f["values"]
+		// Each table's entries: an assignment (a group's holds only the nodes it owns) and its children's order. A combination reads
+		// every table's values, so those are read now; the rest of an entry when it is first shown (a page shows one entry per table).
+		let entryReaders = try tables.map { try $0["assignments"].array() }
+		let entryValues = try entryReaders.map { readers in
+			try readers.map { entry -> [String: NativeValue] in
+				let valuesReader = try entry.field("values")
 				var values: [String: NativeValue] = [:]
 				for key in try valuesReader.keys() { values[key] = NativeValue(json: try valuesReader.field(key).value) }
-				guard let canvas = try decodeOpaque(f, "canvas") else { throw entry.fail("has no canvas") }
-				return ((values, try f["nodes"].array().map(nodeOf), canvas, try decodeOpaque(f, "bodyBackground")), try decodeOrder(f, "order"))
+				return values
 			}
 		}
-		// Each table's interaction: per entry its states (indices into the table's pool), their plan entries, and the pool.
-		let interactions = try tables.map { table -> (levels: [[Int]], plans: [[Int]], pool: [SlimState])? in
+		let entries = entryReaders.enumerated().map { k, readers in
+			LazyList(count: readers.count) { e -> (assignment: StyleAssignment, order: [String: [String]]) in
+				let entry = readers[e]
+				let f = try entry.object(required: ["values", "nodes", "canvas"], optional: ["bodyBackground", "pageScroll", "colorScheme", "order"])
+				guard let canvas = try decodeOpaque(f, "canvas") else { throw entry.fail("has no canvas") }
+				return ((entryValues[k][e], try f["nodes"].array().map(nodeOf), canvas, try decodeOpaque(f, "bodyBackground")), try decodeOrder(f, "order"))
+			}
+		}
+		// Each table's interaction: per entry its states (indices into the table's pool), their plan entries, and the pool, each state
+		// decoded when a touch first shows it.
+		var stateNodeReaders: [Reader] = []
+		let interactions = try tables.map { table -> (levels: [[Int]], plans: [[Int]], pool: LazyList<SlimState>)? in
 			guard table.has("interaction") else { return nil }
 			let i = try table["interaction"].object(required: ["levels", "states"], optional: ["matches"])
-			let pool = try i["states"].array().map { state -> SlimState in
+			let stateReaders = try i["states"].array()
+			for state in stateReaders { stateNodeReaders += try state.field("nodes").array() }
+			let pool = LazyList(count: stateReaders.count) { k -> SlimState in
+				let state = stateReaders[k]
 				let s = try state.object(required: ["nodes"], optional: ["removed", "order", "canvas", "bodyBackground", "values", "pageScroll", "colorScheme"])
 				return SlimState(
 					nodes: try s["nodes"].array().map(nodeOf), removed: s.has("removed") ? Set(try s["removed"].array().map { try $0.string() }) : [],
@@ -1063,67 +1486,113 @@ public struct StyleExport: Sendable {
 		}
 		let groupStates = try tables.dropFirst().map { try $0["groupStates"].array().map { try $0.string() } }
 		// The plan: every table's entries; a group's start at its `first`, and it gives the boxes it owns.
-		guard case let .object(planFields) = plan.value else { throw plan.fail("expected an object") }
-		let planEntries = try plan.field("assignments").array().map(\.value.jsonText)
-		let planGroups = try plan.field("groups").array()
+		let planGroups: [(first: Int, owned: [String])]
+		let planEntries: Range<Int>
+		let sentPlan: (@escaping @Sendable (Int) -> [Int], [String: Int]) -> GroupedPlan
+		if let file {
+			guard file.list != nil else { throw plan.fail("a factored page's plan file has no entry list") }
+			planGroups = file.groups
+			planEntries = file.entries.indices
+			sentPlan = { GroupedPlan(file: file, parts: $0, boxOwner: $1) }
+		} else {
+			guard case let .object(planFields) = plan.value else { throw plan.fail("expected an object") }
+			let entries = try plan.field("assignments").array().map(\.value.jsonText)
+			let groups = try plan.field("groups").array()
+			planGroups = try groups.map { g in (Int(try g.field("first").number()), try g.field("owned").array().map { try $0.string() }) }
+			planEntries = entries.indices
+			let owned = try groups.map { g in "\"owned\":\(try g.field("owned").value.jsonText),\"nodes\":\(try g.field("nodes").value.jsonText)" }
+			let rest = JSONValue.object(planFields.filter { $0.0 != "assignments" && $0.0 != "groups" }).jsonText
+			sentPlan = { GroupedPlan(rest: rest, entries: entries, parts: $0, groups: owned, boxOwner: $1) }
+		}
 		guard planGroups.count == groupReaders.count else {
 			throw plan.fail("the plan has \(planGroups.count) groups; the export has \(groupReaders.count)")
 		}
-		let firsts = [0] + (try planGroups.map { Int(try $0.field("first").number()) })
-		let planOwned = try planGroups.map { g in "\"owned\":\(try g.field("owned").value.jsonText),\"nodes\":\(try g.field("nodes").value.jsonText)" }
+		let firsts = [0] + planGroups.map(\.first)
 		var boxOwner: [String: Int] = [:]
-		for (k, g) in planGroups.enumerated() { for id in try g.field("owned").array() { boxOwner[try id.string()] = k + 1 } }
+		for (k, g) in planGroups.enumerated() { for id in g.owned { boxOwner[id] = k + 1 } }
 		// The product: each combination's entry per table, its transitions, and per combination its interaction level.
-		let product = try t["product"].object(required: ["states", "initial", "assignments", "next", "rootPaint"], optional: ["interaction"])
+		// Written by the build as arithmetic (`tables`), or as the stored lists Dragon exports (`assignments`, `next`).
+		let product = try t["product"].object(required: ["states", "initial", "rootPaint"], optional: ["interaction", "assignments", "next", "tables"])
 		let states = try product["states"].array().map { state in
 			let f = try state.object(["key", "domain"])
 			return StyleState(key: try f["key"].string(), domain: try f["domain"].array().map { NativeValue(json: $0.value) })
 		}
-		let tuples = try product["assignments"].array().map { try $0.array().map { Int(try $0.number()) } }
-		guard tuples.allSatisfy({ $0.count == tables.count && $0.enumerated().allSatisfy { entries[$0].indices.contains($1) } }) else {
-			throw PayloadError(path: at + ".product.assignments", reason: "a combination names an entry its table does not have")
+		let tuples: ProductTuples
+		let next: NextTable
+		if product.has("tables") {
+			guard !product.has("assignments"), !product.has("next") else { throw PayloadError(path: at + ".product", reason: "a product written as arithmetic stores no tables") }
+			let arithmetic = try ProductArithmetic(try product["tables"], radix: states.map(\.domain.count), tableSizes: entries.map(\.count))
+			tuples = ProductTuples(arithmetic)
+			next = NextTable(arithmetic)
+		} else {
+			let rows = try product["assignments"].array().map { try $0.array().map { Int(try $0.number()) } }
+			guard rows.allSatisfy({ $0.count == tables.count && $0.enumerated().allSatisfy { entries[$0].indices.contains($1) } }) else {
+				throw PayloadError(path: at + ".product.assignments", reason: "a combination names an entry its table does not have")
+			}
+			let stored = try product["next"].array().map { row in try row.array().map { column in try column.array().map { Int(try $0.number()) } } }
+			let shapeIsRight = stored.count == rows.count && stored.allSatisfy { row in
+				row.count == states.count && zip(row, states).allSatisfy { column, state in
+					column.count == state.domain.count && column.allSatisfy { $0 == -1 || rows.indices.contains($0) }
+				}
+			}
+			guard shapeIsRight else { throw PayloadError(path: at + ".product", reason: "its initial combination or next table names no combination") }
+			tuples = ProductTuples(rows)
+			next = NextTable(stored)
 		}
 		let initial = Int(try product["initial"].number())
-		let next = try product["next"].array().map { row in try row.array().map { column in try column.array().map { Int(try $0.number()) } } }
-		let shapeIsRight = next.count == tuples.count && next.allSatisfy { row in
-			row.count == states.count && zip(row, states).allSatisfy { column, state in
-				column.count == state.domain.count && column.allSatisfy { $0 == -1 || tuples.indices.contains($0) }
-			}
-		}
-		guard shapeIsRight, tuples.indices.contains(initial) else {
+		guard tuples.indices.contains(initial) else {
 			throw PayloadError(path: at + ".product", reason: "its initial combination or next table names no combination")
 		}
 		let rootPaint = Int(try product["rootPaint"].number())
 		guard tables.indices.contains(rootPaint) else { throw PayloadError(path: at + ".product.rootPaint", reason: "names no table") }
-		let levelReaders = product.has("interaction") ? try product["interaction"].object(["levels"])["levels"].array() : nil
-		if let levelReaders, levelReaders.count != tuples.count {
-			throw PayloadError(path: at + ".product.interaction", reason: "\(levelReaders.count) levels for \(tuples.count) combinations")
-		}
-		// Each flat entry: a combination, or one of its interaction states as the state each table shows (-1: its entry).
-		var flat: [(combination: Int, states: [Int]?)] = tuples.indices.map { ($0, nil) }
-		var interaction: [StyleInteractionLevel] = []
-		for (a, level) in (levelReaders ?? []).enumerated() {
+		// Each distinct interaction level once (`pool`), and per combination the one it runs (`levels`).
+		let productInteraction = product.has("interaction") ? try product["interaction"].object(["levels", "pool"]) : nil
+		let pool = try (productInteraction?["pool"].array() ?? []).map { level -> (tables: String, addresses: [String], rows: [String: String], shown: [[Int]]) in
 			let l = try level.object(required: ["tables", "addresses", "states"], optional: ["rows", "matches"])
 			let shown = try l["states"].array().map { try $0.array().map { Int(try $0.number()) } }
 			guard shown.allSatisfy({ $0.count == tables.count }) else { throw level.fail("a state names no state of a table") }
 			var rows: [String: String] = [:]
 			if l.has("rows") { let r = try l["rows"]; for key in try r.keys() { rows[key] = try r.field(key).string() } }
-			let ids = shown.map { st in
-				flat.append((a, st))
-				return flat.count - 1
-			}
-			interaction.append(StyleInteractionLevel(
-				tables: try l["tables"].value.jsonText, addresses: try l["addresses"].array().map { try $0.string() }, rows: rows, entries: ids))
+			return (try l["tables"].jsonText(), try l["addresses"].array().map { try $0.string() }, rows, shown)
 		}
-		let flatEntries = flat
+		let levelOf = try productInteraction?["levels"].array().map { k -> Int in
+			let p = Int(try k.number())
+			guard pool.indices.contains(p) else { throw k.fail("names level \(p) of \(pool.count)") }
+			return p
+		}
+		if let levelOf, levelOf.count != tuples.count {
+			throw PayloadError(path: at + ".product.interaction", reason: "\(levelOf.count) levels for \(tuples.count) combinations")
+		}
+		// The entries: every combination, then each combination's interaction states in combination order, found by arithmetic
+		// (a page can have millions): `firstState[a]` is combination a's first interaction state.
+		var firstState = [tuples.count]
+		firstState.reserveCapacity(tuples.count + 1)
+		for (a, p) in (levelOf ?? []).enumerated() { firstState.append(firstState[a] + pool[p].shown.count) }
+		let entryCount = firstState[firstState.count - 1]
+		let starts = firstState
+		// A combination's level, made when first read: every combination has one, and a touch reads a few.
+		let interaction = LazyList(count: levelOf?.count ?? 0) { a -> StyleInteractionLevel in
+			let l = pool[levelOf![a]]
+			return StyleInteractionLevel(tables: l.tables, addresses: l.addresses, rows: l.rows, entries: Array(starts[a]..<starts[a + 1]))
+		}
+		// An entry's combination, and for an interaction state the state each table shows (-1: its entry).
+		let entryOf: @Sendable (Int) -> (combination: Int, states: [Int]?) = { entry in
+			guard entry >= tuples.count, let levelOf else { return (entry, nil) }
+			var low = 0, high = starts.count - 2
+			while low < high {
+				let mid = (low + high + 1) / 2
+				if starts[mid] <= entry { low = mid } else { high = mid - 1 }
+			}
+			return (low, pool[levelOf[low]].shown[entry - starts[low]])
+		}
 		let noInteraction = { (k: Int) in PayloadError(path: at, reason: "table \(k) has no interaction states") }
 		// What table k shows at entry e and state s (-1: the entry), and its plan entry for that.
 		let shownOf = { (k: Int, e: Int, s: Int) throws -> TableShown in
-			let (a, order) = entries[k][e]
+			let (a, order) = try entries[k].element(e)
 			let base = TableShown(nodes: a.nodes, order: order, canvas: a.canvas, body: a.body)
 			if s < 0 { return base }
 			guard let ti = interactions[k], ti.levels.indices.contains(e), ti.levels[e].indices.contains(s) else { throw noInteraction(k) }
-			return shownState(base, ti.pool[ti.levels[e][s]])
+			return shownState(base, try ti.pool.element(ti.levels[e][s]))
 		}
 		let planOf: @Sendable (Int, Int, Int) -> Int = { k, e, s in
 			if s < 0 { return firsts[k] + e }
@@ -1132,54 +1601,61 @@ public struct StyleExport: Sendable {
 		}
 		let tableCount = tables.count
 		let parts: @Sendable (Int) -> [Int] = { entry in
-			let tuple = tuples[flatEntries[entry].combination]
-			let st = flatEntries[entry].states ?? Array(repeating: -1, count: tableCount)
+			let (a, states) = entryOf(entry)
+			let tuple = tuples[a]
+			let st = states ?? Array(repeating: -1, count: tableCount)
 			return tuple.indices.map { planOf($0, tuple[$0], st[$0]) }
 		}
-		for entry in flatEntries.indices where parts(entry).contains(where: { !planEntries.indices.contains($0) }) {
-			throw PayloadError(path: at + ".plan", reason: "entry \(entry) is laid out from a plan entry the plan does not have")
-		}
-		let valuesOf = LazyList(count: tuples.count) { (a: Int) -> [String: NativeValue] in
-			var values = entries[0][tuples[a][0]].assignment.values
+		// A combination's values, made when asked and not kept: bandTwins reads every combination's.
+		let valuesOf: @Sendable (Int) -> [String: NativeValue] = { a in
+			var values = entryValues[0][tuples[a][0]]
 			for (g, keys) in groupStates.enumerated() {
-				let own = entries[g + 1][tuples[a][g + 1]].assignment.values
+				let own = entryValues[g + 1][tuples[a][g + 1]]
 				for key in keys { if let v = own[key] { values[key] = v } }
 			}
 			return values
 		}
-		let assignments = LazyList(count: flatEntries.count) { (entry: Int) throws -> StyleAssignment in
-			let (a, st) = flatEntries[entry]
+		let assignments = LazyList(count: entryCount) { (entry: Int) throws -> StyleAssignment in
+			let (a, st) = entryOf(entry)
 			let tuple = tuples[a]
+			// The build checked every combination's plan entries where it wrote the file; the host checks the one it reads.
+			for (k, p) in parts(entry).enumerated() where !planEntries.indices.contains(p) {
+				throw PayloadError(path: at + ".plan", reason: "table \(k)'s entry \(tuple[k]) is laid out from a plan entry the plan does not have")
+			}
 			let shown = try tuple.indices.map { k in try shownOf(k, tuple[k], st?[k] ?? -1) }
 			// Placed as an ungrouped target's nodes are: each runtime image at its write's content box.
 			let nodes = try StyleExport.placingRuntimeImages(try composedNodes(shown) { owner[$0] ?? 0 }, exported: true)
-			return (try valuesOf.element(a), nodes, shown[rootPaint].canvas, shown[rootPaint].body)
+			return (valuesOf(a), nodes, shown[rootPaint].canvas, shown[rootPaint].body)
 		}
 		// A combination's names: the page's entry's, then each group's where it names a box otherwise.
-		let planNames = LazyList(count: flatEntries.count) { (entry: Int) -> [String: String] in
+		let planNames = LazyList(count: entryCount) { (entry: Int) -> [String: String] in
 			let p = parts(entry)
 			var out = names[0].indices.contains(p[0]) ? names[0][p[0]] : [:]
 			for g in 1..<p.count where names[g].indices.contains(p[g] - firsts[g]) { out.merge(names[g][p[g] - firsts[g]]) { _, b in b } }
 			return out
 		}
-		let perPlanEntry = try inlineBoxes(ofPlan: plan)
-		let inline = LazyList(count: flatEntries.count) { (entry: Int) -> Set<String> in
+		let perPlanEntry = try file?.inline ?? inlineBoxes(ofPlan: plan)
+		let inline = LazyList(count: entryCount) { (entry: Int) -> Set<String> in
 			let p = parts(entry)
 			return Set(p.indices.flatMap { k in (perPlanEntry.indices.contains(p[k]) ? perPlanEntry[p[k]] : []).filter { (boxOwner[$0] ?? 0) == k } })
 		}
 		var style = StyleExport(
 			fonts: fonts, viewport: viewport, dpr: dpr, states: states, initial: initial, assignments: assignments, next: next, notReady: notReady,
-			bands: try decodeBands(t, states: states, at: at), pageScrolls: Array(repeating: nil, count: flatEntries.count),
+			bands: try decodeBands(t, states: states, at: at), pageScrolls: EntryValues(count: entryCount, fill: nil),
 			pageScrollUndecided: pageScrollUndecided)
 		style.interaction = interaction
-		style.plan = plan.value.jsonText
-		style.groupedPlan = GroupedPlan(
-			rest: JSONValue.object(planFields.filter { $0.0 != "assignments" && $0.0 != "groups" }).jsonText, entries: planEntries, parts: parts,
-			groups: planOwned, boxOwner: boxOwner)
+		let groupedPlan = sentPlan(parts, boxOwner)
+		style.plan = file == nil ? plan.value.jsonText : groupedPlan.whole
+		style.planScan = file?.scan
+		style.groupedPlan = groupedPlan
 		style.planRepeats = try planRepeats(t)
+		style.planSameLayout = try decodeSameLayout(t, planEntries: planEntries.count)
 		style.planNames = planNames
 		style.inlineBoxes = inline
-		style.groupNodes = entries.flatMap { $0.flatMap(\.assignment.nodes) } + interactions.flatMap { $0?.pool.flatMap(\.nodes) ?? [] }
+		let nodeReaders = try entryReaders.flatMap { try $0.flatMap { try $0.field("nodes").array() } } + stateNodeReaders
+		style.groupClippers = try nodeReaders.filter(clips).map(nodeOf)
+		style.entryValues = { entry in valuesOf(entryOf(entry).combination) }
+		style.groupedAssignment = { entry in entryOf(entry).combination }
 		// The animator's tables run over the combinations, each laid out from its tables' entries in the whole plan.
 		if t.has("anim") {
 			style.anim = try t["anim"].value.jsonText
@@ -1209,17 +1685,21 @@ public struct StyleExport: Sendable {
 		}
 	}
 
-	/// This export laid out again by Dragon's plan for a page `width` x `height` points at `scale`: every assignment's frames,
+	/// This export laid out again by Dragon's plan for a page `width` x `height` points at `scale`, under `titlebar`: every assignment's frames,
 	/// border widths, text lines, dashed borders and scroll ranges, in this screen's device pixels. `layout` is Dragon's
-	/// translated `runMarklessLayout`. `slots` holds a value for each of the export's `slots`, in that order; the colours
-	/// that follow them are written into each assignment's nodes. Without a plan the export is returned as it is.
+	/// translated `runMarklessLayoutWithPlan`, given the plan sent once (`sentPlan`) and a line without it. `slots` holds a value
+	/// for each of the export's `slots`, in that order; the colours that follow them are written into each assignment's nodes.
+	/// Without a plan the export is returned as it is. An entry whose layout input is the same as one already laid out at these
+	/// inputs (`planSameLayout`) takes that entry's answer without calling Dragon; so does each interaction state a touch can show
+	/// next, made when first read (`laidAlike`).
 	public func laidOut(
-		width: Double, height: Double, scale: Double, slots values: [Double] = [], layout: (String) -> String,
-		rows: ((Int) throws -> [String: [LaidOutRow]])? = nil, rowsLayout: ((String) -> String)? = nil,
+		width: Double, height: Double, scale: Double, titlebar: TitlebarArea? = nil, slots values: [Double] = [],
+		layout: @escaping (SentPlan, String) -> String,
+		rows: ((Int) throws -> [String: [LaidOutRow]])? = nil, rowsLayout: ((SentPlan, String) -> String)? = nil,
 		texts: [String: String] = [:], entries: Set<Int>? = nil, previous: StyleExport? = nil,
 		naturals: [String: [Double]] = [:]
 	) throws -> StyleExport {
-		guard let plan else { return self }
+		guard let sentPlan else { return self }
 		guard values.count == slots.count else {
 			throw PayloadError(path: "plan layout", reason: "the export has \(slots.count) slots and the layout was given \(values.count) values")
 		}
@@ -1228,39 +1708,22 @@ public struct StyleExport: Sendable {
 		let slotLine = slotted ? ",\"slots\":\(hex(values).jsonText)" : ""
 		var out = self
 		var undecided: String?
-		func lay(_ k: Int) throws -> (assignment: StyleAssignment, page: ScrollOffsetRange?, sticky: [StickyRow]) {
+		var answers = previous?.laidAnswers ?? [:]
+		// Released when this returns: an entry made later is made from an answer already given, and must not keep the caller alive.
+		let calls = LayoutCalls(layout: { layout(sentPlan, $0) }, rowsLayout: rowsLayout.map { rowsLayout in { rowsLayout(sentPlan, $0) } })
+		defer { calls.release() }
+		// Entry `k`'s layout line, and its key: the line with each plan entry it sends named by its layout class, so two entries
+		// whose layout input is the same have one key.
+		func prepared(_ k: Int, sending: Bool = true) throws -> (
+			line: String, key: String, live: Bool, names: [String: String], shown: [String: [LaidOutRow]]?, rowEntry: (Int) -> Int,
+			relaidTexts: [String: String]
+		) {
 			let names = k < planNames.count ? planNames[k] : [:]
 			let dragonId = Dictionary(names.map { ($1, $0) }, uniquingKeysWith: { a, _ in a })
 			// An interaction state's rows are its assignment's; laid out in the state, a row of that assignment takes the state's look
 			// (the host shows it on the touched copy only).
 			let shown = !planRepeats.isEmpty ? try rows?(assignmentOf(entry: k)) : nil
-			let planEntry = { (a: Int) in self.groupedPlan == nil && a < self.planEntries.count ? self.planEntries[a] : a }
 			let rowEntry = { (a: Int) in a == self.assignmentOf(entry: k) ? k : a }
-			// A factored page sends each table's entry, then the plan entries its rows are laid out from beyond those.
-			var rowParts: [Int] = []
-			let rowIndex = { (a: Int, r: PlanRepeat) throws -> Int in
-				guard let groupedPlan = self.groupedPlan else { return planEntry(rowEntry(a)) }
-				return try groupedPlan.rowEntry(entry: k, combination: self.assignmentOf(entry: k), row: rowEntry(a), template: r.template, rows: &rowParts)
-			}
-			let lists = try shown.map { shown in
-				try planRepeats.map { r -> JSONValue in
-					// A list an arm hides at this assignment has no box to hold rows: its rows are not laid out there.
-					let parentId = names[r.parent] ?? r.parent
-					let parentShown = r.parent == "body" || assignments[k].nodes.first(where: { $0.id == parentId })?.frame != nil
-					return .object([
-						("parent", .string(r.parent)), ("template", .array(r.template.map { .string($0) })),
-						("rows", .array(try (parentShown ? shown[r.id] ?? [] : []).map { row in
-							.object([
-								("key", .string(row.key)), ("assignment", .number(Double(try rowIndex(row.assignment, r)))),
-								("texts", .array(row.texts.sorted { $0.key < $1.key }.map { .array([.string(dragonId[$0.key] ?? $0.key), .string($0.value)]) })),
-							] + (slotted ? [("slots", hex(zip(slots, values).map { row.slots[$0.id] ?? $1 }))] : []))
-						})),
-					])
-				}
-			}
-			let planText = groupedPlan.map { "\($0.plan(ofEntry: k, rows: rowParts))\($0.line)" } ?? plan
-			var line = "{\"assignment\":\(groupedPlan == nil ? planEntry(k) : 0),\"dpr\":\(JSONValue.number(scale).jsonText),\"viewport\":{\"width\":\(JSONValue.number(width).jsonText),\"height\":\(JSONValue.number(height).jsonText)},\"safeArea\":{\"top\":0,\"right\":0,\"bottom\":0,\"left\":0},\"plan\":\(planText)\(slotLine)"
-			if let lists { line += ",\"rows\":\(JSONValue.array(lists).jsonText)" }
 			// The page's own texts whose current string is not the one this assignment was laid out with, by Dragon id; a text an arm
 			// hides there has no box to lay out.
 			let nodeText = Dictionary(assignments[k].nodes.compactMap { node in node.frame == nil ? nil : node.text.map { (node.id, $0) } }, uniquingKeysWith: { a, _ in a })
@@ -1268,22 +1731,82 @@ public struct StyleExport: Sendable {
 			// The page's texts as this layout lays them out: the changed ones with their current string.
 			let relaidTexts = Dictionary(changed.map { ($0.key, $0.value) }, uniquingKeysWith: { a, _ in a })
 			let live = shown != nil || !changed.isEmpty
+			guard sending else { return ("", "", live, names, shown, rowEntry, relaidTexts) }
+			WorkCounts.shared.count(.layoutLines)
+			let planEntry = { (a: Int) in self.groupedPlan == nil && a < self.planEntries.count ? self.planEntries[a] : a }
+			// A factored page sends each table's entry, then the plan entries its rows are laid out from beyond those.
+			var rowParts: [Int] = []
+			let rowIndex = { (a: Int, r: PlanRepeat) throws -> Int in
+				guard let groupedPlan = self.groupedPlan else { return planEntry(rowEntry(a)) }
+				return try groupedPlan.rowEntry(entry: k, combination: self.assignmentOf(entry: k), row: rowEntry(a), template: r.template, rows: &rowParts)
+			}
+			// `number` names each row's plan entry: on a factored page it is its place among the plan entries sent, in both.
+			let lists = { (number: (Int) -> Int) throws -> [JSONValue]? in
+				try shown.map { shown in
+					try self.planRepeats.flatMap { r -> [JSONValue] in
+						// A list an arm hides at this assignment has no box to hold rows: its rows are not laid out there.
+						let parentId = names[r.parent] ?? r.parent
+						let parentShown = r.parent == "body" || self.assignments[k].nodes.first(where: { $0.id == parentId })?.frame != nil
+						// An inner list goes once per row of its outer list, every such row included, even one that shows none of its rows.
+						return try self.copies(of: r, shown).map { copy in
+							.object([
+								("parent", .string(copy.parent)), ("template", .array(r.template.map { .string($0) })),
+								("rows", .array(try (parentShown ? shown[copy.rows] ?? [] : []).map { row in
+									.object([
+										("key", .string(row.key)), ("assignment", .number(Double(number(try rowIndex(row.assignment, r))))),
+										("texts", .array(row.texts.sorted { $0.key < $1.key }.map { .array([.string(dragonId[$0.key] ?? $0.key), .string($0.value)]) })),
+									] + (slotted ? [("slots", hex(zip(self.slots, values).map { row.slots[$0.id] ?? $1 }))] : []))
+								})),
+							])
+						}
+					}
+				}
+			}
+			let sentLists = try lists { $0 }
+			let keyLists = groupedPlan == nil ? try lists(sameLayout) : sentLists
+			// Dragon keeps the plan it was sent once; a factored page's line names the plan entries this layout reads, in order, and
+			// its key names them by their layout classes.
+			let sentEntries = groupedPlan.map { $0.entries(ofEntry: k, rows: rowParts) }
+			let planFields = groupedPlan.map { g in "\(g.line),\"entries\":[\((sentEntries ?? []).map(String.init).joined(separator: ","))]" } ?? ""
+			let keyFields = sentEntries.map { ",\"classes\":[\($0.map { String(sameLayout($0)) }.joined(separator: ","))]" } ?? ""
+			let size = ",\"dpr\":\(JSONValue.number(scale).jsonText),\"viewport\":{\"width\":\(JSONValue.number(width).jsonText),\"height\":\(JSONValue.number(height).jsonText)},\"safeArea\":{\"top\":0,\"right\":0,\"bottom\":0,\"left\":0}"
+				+ (titlebar.map { ",\"titlebarArea\":\($0.jsonText)" } ?? "")
+			var line = "{\"assignment\":\(groupedPlan == nil ? planEntry(k) : 0)\(size)\(planFields)\(slotLine)"
+			var key = "{\"assignment\":\(groupedPlan == nil ? sameLayout(planEntry(k)) : 0)\(size)\(keyFields)\(slotLine)"
+			if let sentLists { line += ",\"rows\":\(JSONValue.array(sentLists).jsonText)" }
+			if let keyLists { key += ",\"rows\":\(JSONValue.array(keyLists).jsonText)" }
+			var tail = ""
 			if !changed.isEmpty {
-				if shown == nil { line += ",\"rows\":[]" }
-				line += ",\"texts\":" + JSONValue.array(changed.map { .array([.string(dragonId[$0.key] ?? $0.key), .string($0.value)]) }).jsonText
+				if shown == nil { tail += ",\"rows\":[]" }
+				tail += ",\"texts\":" + JSONValue.array(changed.map { .array([.string(dragonId[$0.key] ?? $0.key), .string($0.value)]) }).jsonText
 			}
 			// Each img of this assignment whose height follows its image, by Dragon id: its decoded natural size in CSS px, or null while
 			// it has none (laid out 0 by 0).
 			let followers = try imageFollowers(k)
 			if !followers.isEmpty {
-				line += ",\"naturals\":" + JSONValue.object(followers.sorted().map { id in
+				tail += ",\"naturals\":" + JSONValue.object(followers.sorted().map { id in
 					(dragonId[id] ?? id, naturals[id].map { JSONValue.array($0.map { .number($0) }) } ?? .null)
 				}).jsonText
 			}
-			line += ",\"sticky\":true,\"textAreas\":true}"
-			guard !live || rowsLayout != nil else { throw PayloadError(path: "plan layout", reason: "a page whose texts follow state needs Dragon's live layout") }
-			guard shown == nil || rowsLayout != nil else { throw PayloadError(path: "plan layout", reason: "a page with rows needs Dragon's rows layout") }
-			let result = try Reader(JSONValue.parse(Data((live ? rowsLayout!(line) : layout(line)).utf8)), at: "plan layout")
+			tail += ",\"sticky\":true,\"textAreas\":true}"
+			return (line + tail, key + tail, live, names, shown, rowEntry, relaidTexts)
+		}
+		// Each entry's key as `lay` built it.
+		var keys: [Int: String] = [:]
+		// A state that lays out as its assignment (`laidAlike`) takes that answer as given: building its line would only rebuild the key.
+		func lay(_ k: Int, answered: LaidAnswer? = nil) throws -> (assignment: StyleAssignment, page: ScrollOffsetRange?, sticky: [StickyRow]) {
+			let (line, key, live, names, shown, rowEntry, relaidTexts) = try prepared(k, sending: answered == nil)
+			if answered == nil { keys[k] = key }
+			let known = answered ?? answers[key]
+			let answer: String
+			if let known {
+				answer = known.text
+			} else {
+				guard !live || calls.hasRowsLayout else { throw PayloadError(path: "plan layout", reason: "a page whose texts follow state needs Dragon's live layout") }
+				guard shown == nil || calls.hasRowsLayout else { throw PayloadError(path: "plan layout", reason: "a page with rows needs Dragon's rows layout") }
+				answer = try calls.run(line, live: live)
+			}
+			let result = try Reader(JSONValue.parse(Data(answer.utf8)), at: "plan layout")
 			let parts = try result.array()
 			// Dragon's live layout answers a slotted page with each row's write numbers, an empty list when it lays out texts and no rows.
 			let fixed = !slotted ? 3 : (live ? 5 : 4)
@@ -1391,14 +1914,23 @@ public struct StyleExport: Sendable {
 			// The template of each list: one row's nodes, which no view shows; each row is a copy of them laid out here.
 			var template: [String: (list: PlanRepeat, top: Bool)] = [:]
 			if shown != nil {
+				let parentOf = Dictionary(assignment.nodes.map { ($0.id, $0.parent) }, uniquingKeysWith: { first, _ in first })
 				for r in planRepeats {
 					let tops = Set(r.template.map { names[$0] ?? $0 })
 					for node in assignment.nodes {
 						var at: String? = node.id
-						while let id = at, !tops.contains(id) { at = assignment.nodes.first { $0.id == id }?.parent }
+						while let id = at, !tops.contains(id) { at = parentOf[id] ?? nil }
 						if at != nil { template[node.id] = (r, tops.contains(node.id)) }
 					}
 				}
+			}
+			// Each row's assignment's nodes by id, read once per assignment rather than searched per node.
+			var rowNodes: [Int: [String: StyleNode]] = [:]
+			let rowNode = { (a: Int, id: String) -> StyleNode? in
+				if let known = rowNodes[a] { return known[id] }
+				let byId = Dictionary(self.assignments[a].nodes.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+				rowNodes[a] = byId
+				return byId[id]
 			}
 			var withRows: [StyleNode] = []
 			for node in assignment.nodes {
@@ -1407,21 +1939,26 @@ public struct StyleExport: Sendable {
 					continue
 				}
 				withRows.append(node.hidden())
-				for row in shown[list.id] ?? [] {
-					guard let own = assignments[rowEntry(row.assignment)].nodes.first(where: { $0.id == node.id }) else {
-						throw PayloadError(path: "plan layout", reason: "assignment \(row.assignment) has no node \(node.id) for row \(row.key)")
+				for copy in copies(of: list, shown) {
+					for row in shown[copy.rows] ?? [] {
+						guard let own = rowNode(rowEntry(row.assignment), node.id) else {
+							throw PayloadError(path: "plan layout", reason: "assignment \(row.assignment) has no node \(node.id) for row \(row.key)")
+						}
+						let key = "\(copy.prefix)\(row.key)"
+						// A top box of an inner list's row hangs from its list's parent box as copied in the outer row.
+						let outerKey = copy.prefix.isEmpty ? nil : String(copy.prefix.dropLast())
+						let laid = StyleNode(
+							id: "\(node.id)@\(key)", parent: top ? node.parent.map { p in outerKey.map { "\(p)@\($0)" } ?? p } : node.parent.map { "\($0)@\(key)" },
+							isText: own.isText, isAnonymous: own.isAnonymous, text: own.isText ? (row.texts[node.id] ?? own.text) : own.text,
+							frame: own.frame, borderWidths: own.borderWidths, writes: own.writes, borderOps: own.borderOps, scrollRange: own.scrollRange,
+							lines: own.lines)
+						// A row's text its item empties has no box, as on the web.
+						if laid.isText, laid.text == "" {
+							withRows.append(laid.hidden())
+							continue
+						}
+						withRows.append(try (rowWrites[key]?[node.id] ?? []).reduce(laid) { try StyleExport.patched($0, kind: $1.kind, path: $1.path, value: $1.value) })
 					}
-					let copy = StyleNode(
-						id: "\(node.id)@\(row.key)", parent: top ? node.parent : node.parent.map { "\($0)@\(row.key)" },
-						isText: own.isText, isAnonymous: own.isAnonymous, text: own.isText ? (row.texts[node.id] ?? own.text) : own.text,
-						frame: own.frame, borderWidths: own.borderWidths, writes: own.writes, borderOps: own.borderOps, scrollRange: own.scrollRange,
-						lines: own.lines)
-					// A row's text its item empties has no box, as on the web.
-					if copy.isText, copy.text == "" {
-						withRows.append(copy.hidden())
-						continue
-					}
-					withRows.append(try (rowWrites[row.key]?[node.id] ?? []).reduce(copy) { try StyleExport.patched($0, kind: $1.kind, path: $1.path, value: $1.value) })
 				}
 			}
 			if let missing = slotWrites.keys.first(where: { id in !assignment.nodes.contains { $0.id == id } }) {
@@ -1497,43 +2034,98 @@ public struct StyleExport: Sendable {
 			nodes = try StyleExport.placingRuntimeImages(nodes, exported: false) { id in
 				padding[id.firstIndex(of: "@").map { String(id[..<$0]) } ?? id].map { $0.map { $0 * scale } }
 			}
+			if known == nil { answers[key] = LaidAnswer(text: answer, page: pageRange, sticky: sticky) }
 			return ((assignment.values, nodes, assignment.canvas, assignment.body), pageRange, sticky)
 		}
 		// An entry the page does not show yet keeps the boxes it had; the host lays it out when a state first shows it.
 		let kept = previous ?? self
+		guard groupedPlan == nil || entries != nil else { throw PayloadError(path: "plan layout", reason: "a factored page lays out only the entries it shows") }
+		var done: [Int: (assignment: StyleAssignment, page: ScrollOffsetRange?, sticky: [StickyRow])] = [:]
+		for k in entries?.sorted() ?? Array(assignments.indices) { done[k] = try lay(k) }
+		// The entries a touch can show next: each laid assignment's interaction states. One whose key was answered is made from that
+		// answer when first read, so the touch lays nothing out. (A state change's assignment is laid out when it is reached, from
+		// the answer its key has if any: the assignments one change reaches are too many to key at every layout.)
+		// A state has its assignment's key when it has the same layout class (so the same tree, texts and boxes) and each of its
+		// rows is laid out from a plan entry of the same class at the same place in the line; read without building the line.
+		/// An assignment's shown rows, each with the plan entry it is laid out from, and the assignment's classes with them.
+		struct RowsLaid {
+			let rows: [(row: LaidOutRow, at: GroupedPlan.RowAt)]
+			let entries: [Int]
+			let classes: [Int]
+		}
+		// Read once per assignment for all its states (about 200 on a factored page), not once per state; nil when unreadable.
+		var rowsLaid: [Int: RowsLaid?] = [:]
+		func rowsLaidOf(_ a: Int, _ groupedPlan: GroupedPlan, _ rows: (Int) throws -> [String: [LaidOutRow]]) -> RowsLaid? {
+			if let known = rowsLaid[a] { return known }
+			let made: RowsLaid? = {
+				guard let shown = try? rows(a) else { return nil }
+				let names = a < planNames.count ? planNames[a] : [:]
+				let sent = groupedPlan.parts(a)
+				var listed: [(row: LaidOutRow, at: GroupedPlan.RowAt)] = [], entries: [Int] = [], aRows: [Int] = []
+				for r in planRepeats {
+					let parentId = names[r.parent] ?? r.parent
+					guard r.parent == "body" || assignments[a].nodes.first(where: { $0.id == parentId })?.frame != nil else { continue }
+					for row in copies(of: r, shown).flatMap({ shown[$0.rows] ?? [] }) {
+						guard let at = try? groupedPlan.rowAt(combination: a, row: row.assignment, template: r.template) else { return nil }
+						listed.append((row, at))
+						entries.append(groupedPlan.rowEntry(entry: a, row: row.assignment, at: at, sent: sent, rows: &aRows))
+					}
+				}
+				return RowsLaid(rows: listed, entries: entries, classes: (sent + aRows).map(sameLayout))
+			}()
+			rowsLaid[a] = .some(made)
+			return made
+		}
+		func keyedAs(_ c: Int, _ a: Int) -> Bool {
+			guard layoutClass(of: c) == layoutClass(of: a) else { return false }
+			// An ungrouped page names each row's plan entry, which for a row of `a` is `c`'s, of the same class.
+			guard let groupedPlan, !planRepeats.isEmpty, let rows else { return true }
+			guard let laid = rowsLaidOf(a, groupedPlan, rows) else { return false }
+			let sent = groupedPlan.parts(c)
+			var cRows: [Int] = []
+			for (i, laidRow) in laid.rows.enumerated() {
+				let row = laidRow.row.assignment == a ? c : laidRow.row.assignment
+				guard groupedPlan.rowEntry(entry: c, row: row, at: laidRow.at, sent: sent, rows: &cRows) == laid.entries[i] else { return false }
+			}
+			return (sent + cRows).map(sameLayout) == laid.classes
+		}
+		let earlier = previous?.laidAlike ?? []
+		var alike: [Int: LaidAnswer] = [:]
+		for a in done.keys.sorted() where a < next.count && interaction.indices.contains(a) {
+			guard let key = keys[a], let answer = answers[key] else { continue }
+			for c in interaction[a].entries where done[c] == nil && !earlier.contains(c) && keyedAs(c, a) { alike[c] = answer }
+		}
+		let laid = done.mapValues(\.assignment)
+		let made = Set(alike.keys)
+		let before = kept.assignments
+		out.assignments = LazyList(count: assignments.count) { k in try laid[k] ?? (alike[k].map { try lay(k, answered: $0).assignment } ?? before.element(k)) }
+		out.clippingSource = clippingSource ?? assignments
 		if groupedPlan != nil {
-			guard let entries else { throw PayloadError(path: "plan layout", reason: "a factored page lays out only the entries it shows") }
-			var done: [Int: StyleAssignment] = [:]
 			var pages = kept.pageScrolls
-			var stickies = kept.pageSticky.isEmpty ? Array(repeating: [], count: assignments.count) : kept.pageSticky
-			for k in entries.sorted() {
-				let laid = try lay(k)
-				done[k] = laid.assignment
+			var stickies = kept.pageSticky.count == 0 ? EntryValues(count: assignments.count, fill: []) : kept.pageSticky
+			for (k, laid) in done {
 				pages[k] = laid.page
 				stickies[k] = laid.sticky
 			}
-			let before = kept.assignments
-			let laid = done
-			out.assignments = LazyList(count: assignments.count) { k in try laid[k] ?? before.element(k) }
+			for (k, answer) in alike {
+				pages[k] = answer.page
+				stickies[k] = answer.sticky
+			}
 			out.pageScrolls = pages
 			out.pageSticky = stickies
 		} else {
 			var pages: [ScrollOffsetRange?] = []
 			var stickies: [[StickyRow]] = []
-			out.assignments = LazyList(try assignments.indices.map { k in
-				if let entries, !entries.contains(k) {
-					pages.append(k < kept.pageScrolls.count ? kept.pageScrolls[k] : nil)
-					stickies.append(k < kept.pageSticky.count ? kept.pageSticky[k] : [])
-					return kept.assignments[k]
-				}
-				let laid = try lay(k)
-				pages.append(laid.page)
-				stickies.append(laid.sticky)
-				return laid.assignment
-			})
-			out.pageScrolls = pages
-			out.pageSticky = stickies
+			for k in assignments.indices {
+				let fresh = done[k].map { ($0.page, $0.sticky) } ?? alike[k].map { ($0.page, $0.sticky) }
+				pages.append(fresh.map { $0.0 } ?? (k < kept.pageScrolls.count ? kept.pageScrolls[k] : nil))
+				stickies.append(fresh.map { $0.1 } ?? (k < kept.pageSticky.count ? kept.pageSticky[k] : []))
+			}
+			out.pageScrolls = EntryValues(pages, fill: nil)
+			out.pageSticky = EntryValues(stickies, fill: [])
 		}
+		out.laidAnswers = answers
+		out.laidAlike = earlier.union(made)
 		if let undecided { out.pageScrollUndecided = undecided }
 		out.viewport = (width, height)
 		out.dpr = scale
@@ -1920,6 +2512,30 @@ public struct PlanRepeat: Sendable, Equatable {
 	public let id: String
 	public let parent: String
 	public let template: [String]
+	/// The list whose row template holds this one: it has a copy, and its parent box a copy, in each row of that list.
+	public var `in`: String? = nil
+}
+
+/// One shown copy of a list: the box its rows hang from, the key its rows are listed by in `shownRows`, and the keys of the
+/// outer rows it sits in, each followed by `@`, which prefix its rows' copies and row keys.
+struct ListCopy {
+	let parent: String
+	let rows: String
+	let prefix: String
+}
+
+extension StyleExport {
+	/// Each copy of `list` the page shows: one for a list outside any row, else one per shown row of its outer list's copies.
+	func copies(of list: PlanRepeat, _ shown: [String: [LaidOutRow]], parent: (PlanRepeat) -> String = { $0.parent }) -> [ListCopy] {
+		guard let outerId = list.in else { return [ListCopy(parent: parent(list), rows: list.id, prefix: "")] }
+		guard let outer = planRepeats.first(where: { $0.id == outerId }) else { return [] }
+		return copies(of: outer, shown, parent: parent).flatMap { copy in
+			(shown[copy.rows] ?? []).map { row in
+				let at = "\(copy.prefix)\(row.key)"
+				return ListCopy(parent: "\(parent(list))@\(at)", rows: "\(list.id)@\(at)", prefix: "\(at)@")
+			}
+		}
+	}
 }
 
 /// A row a page shows now: its key, the assignment its own states reach from the page's, and its texts by text node id.

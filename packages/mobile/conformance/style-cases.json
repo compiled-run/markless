@@ -219,7 +219,21 @@
 					}
 				}
 			}
-		]
+		],
+		"readers": {
+			"cells": {
+				"state:point": {
+					"slots": [
+						"slot:h1#0",
+						"slot:h1#1"
+					],
+					"cases": [
+						"case:h1"
+					]
+				}
+			},
+			"always": {}
+		}
 	},
 	"initial": [
 		[

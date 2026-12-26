@@ -1,0 +1,22 @@
+appId: ${APP_ID}
+name: s76-vite-css-plugin
+---
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - clearState
+- launchApp
+- assertVisible: Harbour notes
+- assertVisible: Set in Lato from the public folder
+- assertVisible: Show tide times
+- assertNotVisible: High water at 06:12
+- assertVisible: Harbour notes
+- tapOn: Show tide times
+- assertVisible: High water at 06:12
+- assertVisible: High water at 06:12
+- assertVisible: Hide tide times
+- tapOn: Hide tide times
+- assertNotVisible: High water at 06:12
+- assertVisible: Show tide times
+- assertNotVisible: High water at 06:12

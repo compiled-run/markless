@@ -1,6 +1,6 @@
 import type { Plugin } from 'vite';
 import { rootRelativeId } from '../src/module-id.ts';
-import { isReExportOnlySource } from '../src/build/undemanded-runtime.ts';
+import { isReExportOnlyModule } from '@markless/compiler';
 
 const WEB_SRC = '/packages/web/src/';
 const CORE_SRC = '/packages/core/src/';
@@ -21,7 +21,7 @@ export function executedModulesPlugin(): Plugin {
 				found && !found.startsWith(`${MARKLESS_VIRTUAL_PREFIX}symbol:`)
 					? rootRelativeId(found, root)
 					: found;
-			if (!normalized || isReExportOnlySource(code)) return null;
+			if (!normalized || isReExportOnlyModule(code, id)) return null;
 			return {
 				code:
 					`(globalThis.__marklessExecutedModules ??= new Set()).add(${JSON.stringify(normalized)});\n` +

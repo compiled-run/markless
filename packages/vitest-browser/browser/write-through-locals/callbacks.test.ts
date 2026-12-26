@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from 'vitest';
 import { userEvent } from 'vite-plus/test/browser';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import CallbacksPage from './callbacks-page.tsrx';
+import CallbacksPage from './callbacks-page.tsui';
 
 afterEach(cleanup);
 

@@ -3,8 +3,33 @@ import { requestLocals, takeMiddlewareHeaders } from '../../request-locals.ts';
 
 export const RESPONSE_COMMITTED_CODE = 'MARKLESS_ROUTER_RESPONSE_COMMITTED';
 
+/** The page prop holding the request and the response; browser code may never read it. */
+export const PAGE_HTTP_PROP = 'http';
+
+// The members that differ per visitor: the request with its cookies and headers, and what middleware set for it.
+const VISITOR_MEMBERS: ReadonlyArray<keyof HttpContext> = ['locals', 'request'];
+
+/** Whether the build found the page's code reading a member of `http` that differs per visitor. */
+export function pageReadsVisitor(
+	reads:
+		| ReadonlyArray<{
+				readonly propName: string;
+				readonly reads: ReadonlyArray<string>;
+				readonly wholeRead?: true;
+		  }>
+		| undefined,
+): boolean {
+	const http = reads?.find((entry) => entry.propName === PAGE_HTTP_PROP);
+	return (
+		!!http &&
+		(http.wholeRead === true || VISITOR_MEMBERS.some((member) => http.reads.includes(member)))
+	);
+}
+
 export interface PageHttp {
 	readonly context: HttpContext;
+	/** Whether the render has read the request or the middleware locals so far. */
+	readVisitor(): boolean;
 	/** Freezes the response the first byte goes out with; later writes may only repeat it. */
 	commit(status: number, headers: Record<string, string>): ResponseInit & { headers: Headers };
 }
@@ -45,14 +70,23 @@ export function createPageHttp(request: Request, url: URL): PageHttp {
 			statusText = value;
 		},
 	};
+	const locals = (requestLocals(request) ?? {}) as AppLocals;
+	let readVisitor = false;
 	const context: HttpContext = {
-		locals: (requestLocals(request) ?? {}) as AppLocals,
-		request,
+		get locals() {
+			readVisitor = true;
+			return locals;
+		},
+		get request() {
+			readVisitor = true;
+			return request;
+		},
 		response,
 		url,
 	};
 	return {
 		context,
+		readVisitor: () => readVisitor,
 		commit(fallbackStatus, routerHeaders) {
 			const sent = new Headers(routerHeaders);
 			const middleware = takeMiddlewareHeaders(request);

@@ -33,7 +33,7 @@ export function collectSubmitHoldFacts(
 		const events = submitEvents(hostNodeId);
 		if (events.some((event) => event.handlerReturnsPromise || event.handlerMayReject))
 			graph.diagnostics.push(submitHoldAriaDiagnostic(sourceSpan));
-		else if (events.some((event) => event.inPlaceSubmit))
+		else if (events.some((event) => event.inPlaceSubmit && event.inPlaceSubmit !== 'navigate'))
 			graph.diagnostics.push(submitHoldAriaDiagnostic(sourceSpan, true));
 	}
 	const leaveAlone = new Set<SemanticGraphArtifact['events'][number]>();

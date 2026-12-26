@@ -1,0 +1,5 @@
+{
+	"name": "@acme/widget",
+	"private": true,
+	"type": "module"
+}

@@ -3,7 +3,7 @@ import { basename } from 'node:path';
 import { compileNativeComponent } from '../../../index.ts';
 
 const [file, page] = process.argv.slice(2);
-if (!file) throw new Error('usage: node payload.ts <component.tsrx> [pages/<route>.tsrx]');
+if (!file) throw new Error('usage: node payload.ts <component.tsui> [pages/<route>.tsui]');
 const { payload, diagnostics } = await compileNativeComponent({
 	filename: `src/${basename(file)}`,
 	source: readFileSync(file, 'utf8'),

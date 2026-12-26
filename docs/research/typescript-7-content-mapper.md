@@ -42,7 +42,7 @@ TSRX's experience is tracked in [tsrx-org/tsrx#136](https://github.com/tsrx-org/
   - Fixed: JSX auto-close (#64564), and the `.d.tsrx.ts` naming (#64053), which is now configurable through `outputExtensions`.
   - Still open: auto-import that adds a new import (#64119, milestone 7.1.1 RC), rename through non-identical text (#63879, excluded from 7.1), Find File References (#63806, backlog), Go to Source Definition in the extension (#64576), a `tsserverRequest` equivalent (#64580), the formatter opt-out (#64579), and push diagnostics (#63921, an open PR).
 - They will make TS 7 their default only when 7.x is stable, #64119 and #63879 are fixed or accepted as permanent, and push diagnostics land.
-- Their mapper reads `tsrx.compiler` from the tsconfig. Markless's tsconfigs already set it to `@markless/typescript-plugin/volar`, so `@tsrx/content-mapper` runs the Markless compiler with no Markless code at all. Verified below.
+- Their mapper reads `tsrx.compiler` from the tsconfig. Markless's tsconfigs already set it to `@markless/compiler/editor` (then `@markless/typescript-plugin/volar`), so `@tsrx/content-mapper` runs the Markless compiler with no Markless code at all. Verified below.
 
 ## 2. What @markless/typescript-plugin does today, and the TS 7.1 equivalent
 
@@ -52,7 +52,7 @@ The plugin wraps the upstream `@tsrx/typescript-plugin`, which provides the Vola
 |---|---|---|---|
 | `.tsrx` type checking on the CLI | `markless-tsc` (`tsc.ts`), using Volar `runTsc` | Native: `tsc --runExternalCode` | Verified. Same diagnostics at the same authored line and column for wrong, missing and unknown props, member errors and errors inside `@if` arms |
 | Imports between `.ts` and `.tsrx` files | `resolution.ts` hooks `resolveModuleNameLiterals` | Native when the specifier names `.tsrx` explicitly. Extensionless imports are refused (#64546) | Verified hover and definition from a `.ts` file. Markless code and starters use explicit `.tsrx` (718 explicit relative imports on the website; the only extensionless ones point at `.ts` files) |
-| JSX contract (`markless-tsrx.d.ts`), M10 | `getExternalFiles` | Not needed: the generated `@jsxImportSource @markless/typescript-plugin` resolves the contract through package exports | Verified: removing it from `include` changes nothing |
+| JSX contract (`markless-tsrx.d.ts`), M10 | `getExternalFiles` | Not needed: the generated `@jsxImportSource @markless/compiler` resolves the contract through package exports | Verified: removing it from `include` changes nothing |
 | Parse-error diagnostic (TS91001) | `getSyntacticDiagnostics` decorator | Mapper `diagnostics`. They print as `error markless91001` instead of `error TS91001` | Verified, CLI and LSP |
 | Hover and go-to-definition on tags and imports (M1, M5, M11) | Volar | Native | Verified |
 | Member completion through `state()`/`computed()` (M2, M3) | Volar | Native | Verified |
@@ -62,7 +62,7 @@ The plugin wraps the upstream `@tsrx/typescript-plugin`, which provides the Vola
 | Route `href` completion (M15) | `@markless/router/typescript-plugin` | `href` values and the `/` route list come natively from the route types (77 routes). Route completion in arbitrary strings is lost | Verified for `href` |
 | Part inlay hints (M17) | Custom `provideInlayHints` | **Not possible** in the server. VS Code middleware could add them, but it needs checker access through the API pipe | Verified: only TS's own hints appear |
 | Auto-import into `.tsrx` (M14, both cases) | `getCompletionEntryDetails` repair in `index.ts` | **Broken upstream** (#64119): the auto-import entries are left out of the list entirely, even when an import from the same module already exists. They work in `.ts` | Verified: `computed` is missing in `.tsrx` and offered with an import edit in `.ts` |
-| JSX closing tag (M12) | `getJsxClosingTagAtPosition` remap | Fixed in the 7.1 extension (#64564). Linked editing works | Linked editing verified; auto-close is extension-side and was not tested |
+| JSX closing tag (M12) | `getJsxClosingTagAtPosition` remap | Fixed in the 7.1 extension (#64564). Linked editing works | Linked editing verified (VS Code needs `editor.linkedEditing` on). Auto-close: the 1.0.2 extension sends `_vs_onAutoInsert` for `.tsrx` files the content mapper covers, and `tsc --lsp` answers once the editor entry recovers the open tag (it threw before); the TSRX language server answers too, and each editor-side insert is dropped once the document has changed, so only one lands |
 | Rename | Volar | Works for Verbatim spans, including a destructured prop (it produced `open: shown`). Fails through Atom spans (#63879) | Verified |
 | References, signature help, document highlights | Volar | Native | References and signature help verified |
 | Half-typed file keeps its types | `compileEditorSource` recovery ladder in `volar.ts` | Partly. With recovery, the hover on `constructs.tsrx` works. But scaffolding errors from recovery ("Cannot invoke an object which is possibly 'null'", TS2721) now appear, because TS 7 cannot drop errors. The mapper must cover them with `ignore` diagnostic directives | Verified |
@@ -90,7 +90,7 @@ Volar drops any diagnostic that starts on a character not mapped with `verificat
 
 With both repairs, the root `tsconfig.json` (the repo `typecheck` gate) is clean on TS 7. markless.dev is clean apart from the 7 errors above.
 
-The zero-code path works too. Pointing `contentMappers` at the published `@tsrx/content-mapper` (which follows `tsrx.compiler` to `@markless/typescript-plugin/volar`) type-checks Markless files through the Markless compiler. It hits the same 15 syntax errors, and it always uses the editor recovery path, which a CI checker should not.
+The zero-code path works too. Pointing `contentMappers` at the published `@tsrx/content-mapper` (which follows `tsrx.compiler` to `@markless/compiler/editor`, then `@markless/typescript-plugin/volar`) type-checks Markless files through the Markless compiler. It hits the same 15 syntax errors, and it always uses the editor recovery path, which a CI checker should not.
 
 ### Speed (Apple Silicon, `~/.claude/bin/heavy`, same worktree, warm cache, median of 3)
 

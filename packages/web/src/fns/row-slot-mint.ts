@@ -5,7 +5,7 @@ import { marklessThen, type Awaitable } from '../ssr-data/awaitable.ts';
 import {
 	PROTOCOL_PROP_GRAPH_NODE_PREFIX as PROP,
 	PROTOCOL_PROPS_GRAPH_NODE_ID as PROPS,
-} from '../../../serializer/src/protocol-constants.ts';
+} from '../../../serializer/src/protocol/constants.ts';
 import { marklessComposedGraphNodeId, marklessGraphWidgetRegistry } from './instance-scope.ts';
 import * as rowMint from './row-mint.ts';
 
@@ -36,7 +36,7 @@ export function marklessRowSlotReader(
 			componentName,
 			repeat.ownerHostNodeId ?? repeat.parentHostNodeId,
 		);
-		const read = owner?.surface.components[componentName]?.readResidue;
+		const { readResidue: read, state } = owner?.surface.components[componentName] ?? {};
 		if (!read) throw rowSlotReaderMissing(repeat, componentName);
 		const instancePath = repeat.instancePath ?? '';
 		const routes = repeat.propRoutes;
@@ -44,7 +44,11 @@ export function marklessRowSlotReader(
 		// The graph a call reads, which a refreshing collection pairs with the rows it shows.
 		let at = graph;
 		const own = (graphNodeId: string, path: ReadonlyArray<string>) =>
-			at.read(marklessComposedGraphNodeId(graphNodeId, instancePath, widgets), path);
+			at.read(
+				marklessComposedGraphNodeId(graphNodeId, instancePath, widgets),
+				// The row's code names the value; the graph holds a loaded one inside its snapshot.
+				state?.computed?.some((c) => c.async && c.graphNodeId === graphNodeId) ? ['value', ...path] : path,
+			);
 		// A prop the row reads follows the parent node composition routed it to.
 		const graphRead = (graphNodeId: string, path: ReadonlyArray<string> = []) => {
 			const whole = graphNodeId === PROPS;

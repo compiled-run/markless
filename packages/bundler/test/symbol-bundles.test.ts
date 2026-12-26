@@ -10,7 +10,7 @@ const symbol = (id: string) => ({ symbolId: id, moduleId: `module:${id}` });
 
 test('symbols woken by the same interaction set share one bundle', () => {
 	const bundles = planSymbolBundles({
-		filename: '/src/root.tsrx',
+		filename: '/src/root.tsui',
 		symbols: [symbol('a'), symbol('b'), symbol('c')],
 		interactions: [
 			{ id: 'play:click', symbolIds: ['a', 'b'] },
@@ -25,7 +25,7 @@ test('symbols woken by the same interaction set share one bundle', () => {
 
 test('a symbol two interactions wake never joins either interaction bundle', () => {
 	const bundles = planSymbolBundles({
-		filename: '/src/root.tsrx',
+		filename: '/src/root.tsui',
 		symbols: [symbol('a'), symbol('b'), symbol('shared'), symbol('c'), symbol('d')],
 		interactions: [
 			{ id: 'play:click', symbolIds: ['a', 'b', 'shared'] },
@@ -48,7 +48,7 @@ test('a symbol two interactions wake never joins either interaction bundle', () 
 // together made one click execute every other interaction's handler.
 test('symbols the interaction view does not name are never grouped together', () => {
 	const bundles = planSymbolBundles({
-		filename: '/src/root.tsrx',
+		filename: '/src/root.tsui',
 		symbols: [symbol('a'), symbol('unnamed1'), symbol('unnamed2')],
 		interactions: [{ id: 'play:click', symbolIds: ['a'] }],
 	});
@@ -60,7 +60,7 @@ test('a page whose handlers cross component edges keeps one chunk per handler', 
 	// Shape of the music-player page: two own-host handlers plus a behavior the
 	// local groups name, and callback props / dom-updates they cannot name.
 	const bundles = planSymbolBundles({
-		filename: '/pages/index.tsrx',
+		filename: '/pages/index.tsui',
 		symbols: [
 			symbol('sym:0'),
 			symbol('sym:1'),
@@ -79,7 +79,7 @@ test('a page whose handlers cross component edges keeps one chunk per handler', 
 
 test('an alternate-shaped module bundles only the symbols one interaction claims', () => {
 	const bundles = planSymbolBundles({
-		filename: '/widgets/Panel.tsrx',
+		filename: '/widgets/Panel.tsui',
 		symbols: [
 			symbol('fn/toggle'),
 			symbol('fn/paint'),
@@ -97,7 +97,7 @@ test('an alternate-shaped module bundles only the symbols one interaction claims
 
 test('a lone symbol keeps its own module rather than gaining a re-export hop', () => {
 	const bundles = planSymbolBundles({
-		filename: '/src/root.tsrx',
+		filename: '/src/root.tsui',
 		symbols: [symbol('a'), symbol('b')],
 		interactions: [
 			{ id: 'play:click', symbolIds: ['a'] },
@@ -111,24 +111,24 @@ test('a lone symbol keeps its own module rather than gaining a re-export hop', (
 test('bundle ids and module sources are stable for the same plan', () => {
 	const plan = () =>
 		planSymbolBundles({
-			filename: '/src/root.tsrx',
+			filename: '/src/root.tsui',
 			symbols: [symbol('b'), symbol('a')],
 			interactions: [{ id: 'play:click', symbolIds: ['a', 'b'] }],
 		});
 
 	expect(plan()).toEqual(plan());
-	expect(plan()[0]!.id).toBe(symbolBundleVirtualModuleId('/src/root.tsrx', 0));
+	expect(plan()[0]!.id).toBe(symbolBundleVirtualModuleId('/src/root.tsui', 0));
 	expect(emitSymbolBundleModule(plan()[0]!.symbolModuleIds)).toBe(
 		'export * from "module:a";\nexport * from "module:b";\n',
 	);
 });
 
 test('symbolBundleVirtualModuleSourceFile reads back the source file the id carries', () => {
-	const id = symbolBundleVirtualModuleId('/src/pages/index.tsrx', 3);
+	const id = symbolBundleVirtualModuleId('/src/pages/index.tsui', 3);
 
-	expect(symbolBundleVirtualModuleSourceFile(id)).toBe('/src/pages/index.tsrx');
-	expect(symbolBundleVirtualModuleSourceFile(`\0${id}`)).toBe('/src/pages/index.tsrx');
-	expect(symbolBundleVirtualModuleSourceFile('virtual:markless:symbol:/src/root.tsrx:0')).toBe(
+	expect(symbolBundleVirtualModuleSourceFile(id)).toBe('/src/pages/index.tsui');
+	expect(symbolBundleVirtualModuleSourceFile(`\0${id}`)).toBe('/src/pages/index.tsui');
+	expect(symbolBundleVirtualModuleSourceFile('virtual:markless:symbol:/src/root.tsui:0')).toBe(
 		null,
 	);
 	expect(symbolBundleVirtualModuleSourceFile('virtual:markless:symbol-bundle:x')).toBe(null);

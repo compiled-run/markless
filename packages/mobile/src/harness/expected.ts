@@ -44,6 +44,14 @@ export function readProofExpected(json: unknown, source: string): LadderRung {
 			if (fields[key] !== undefined && !isStringList(fields[key]))
 				fail(`step ${index} "${key}" is not a text list`);
 		}
+		if (fields.clearOfWindowControls !== undefined) {
+			const clear = fields.clearOfWindowControls;
+			if (!isStringList(clear)) fail(`step ${index} "clearOfWindowControls" is not a text list`);
+			const shown = fields.visible as ReadonlyArray<LadderText>;
+			for (const text of clear as ReadonlyArray<string>)
+				if (!shown.includes(text))
+					fail(`step ${index} "clearOfWindowControls" names "${text}", which its "visible" does not`);
+		}
 		if (
 			fields.prompt !== undefined &&
 			!Object.hasOwn(PERMISSION_PROMPTS, String(fields.prompt))

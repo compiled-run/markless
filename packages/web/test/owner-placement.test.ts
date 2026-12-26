@@ -26,3 +26,10 @@ test('an owner no chain spells was placed by another file, at its own module roo
 	expect(placed('c0:c3:')).toEqual({ moduleRootPath: 'c0:c3:', ownerPath: '' });
 	expect(placed('c0:c2:')).toEqual({ moduleRootPath: 'c0:c2:', ownerPath: '' });
 });
+
+test('the path its file followed settles which chain, where the page path fits more than one', () => {
+	const told = (path: string, filePath: string) => branchOwnerPlacement(surface, 'Owner', at(path), filePath);
+	expect(told('c0:c1:c2:', '')).toEqual({ moduleRootPath: 'c0:c1:c2:', ownerPath: '' });
+	expect(told('c1:c2:', 'c2:')).toEqual({ moduleRootPath: 'c1:', ownerPath: 'c2:', chain: [throughMiddle[1]] });
+	expect(told('r:7:c0:r:2:c3:', 'c3:')).toEqual({ moduleRootPath: 'r:7:c0:', ownerPath: 'r:2:c3:', chain: inRows });
+});

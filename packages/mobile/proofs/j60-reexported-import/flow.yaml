@@ -1,0 +1,15 @@
+appId: ${APP_ID}
+name: j60-reexported-import
+---
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - clearState
+- launchApp
+- assertVisible: Relayed
+- assertVisible: "Shown: none"
+- tapOn: Relay
+- assertNotVisible: "Shown: none"
+- assertVisible: "Shown: core marker / core marker / hello phone / core marker"
+- assertNotVisible: "Shown: none"

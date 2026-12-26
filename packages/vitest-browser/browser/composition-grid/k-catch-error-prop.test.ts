@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import CatchErrorPropPage from './k-catch-error-prop-page.tsrx';
-import CatchErrorSameFilePage from './k-catch-error-same-file-page.tsrx';
+import CatchErrorPropPage from './k-catch-error-prop-page.tsui';
+import CatchErrorSameFilePage from './k-catch-error-same-file-page.tsui';
 
 // `@catch (error)` passes `error.message` to a component; each failure shows its own message, after the kept answer once there is one.
 afterEach(cleanup);

@@ -220,7 +220,18 @@
 						{
 							"text": "Links"
 						}
-					]
+					],
+					"readers": {
+						"cells": {
+							"state:pick": {
+								"nodes": [
+									"h5",
+									"h5:text0"
+								]
+							}
+						},
+						"always": {}
+					}
 				}
 			},
 			{

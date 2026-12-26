@@ -1,0 +1,38 @@
+name: Android Maven cache
+
+# Fills the cache native-proofs.yml's Android job restores, from main, so every pull request can read it: a pull request's
+# own cache is visible only to that pull request, and native proofs never run on main. Downloads the host's locked libraries
+# from Maven Central and Google (sha256-checked) once per lock.
+
+on:
+    workflow_dispatch:
+    push:
+        branches: [main]
+        paths:
+            - packages/mobile/src/adapters/android/libraries.lock.json
+            - packages/mobile/src/harness/android-libraries.ts
+            - .github/workflows/android-maven-cache.yml
+
+permissions:
+    contents: read
+
+jobs:
+    maven:
+        runs-on: ubuntu-26.04
+        timeout-minutes: 15
+        steps:
+            - uses: actions/checkout@v4
+              with:
+                  persist-credentials: false
+            - uses: actions/setup-node@v4
+              with:
+                  node-version: 24
+            # Same path and key as native-proofs.yml's Android job.
+            - uses: actions/cache@v4
+              id: maven
+              with:
+                  path: ~/.cache/markless-proof/maven
+                  key: android-maven-${{ hashFiles('packages/mobile/src/adapters/android/libraries.lock.json') }}
+            - name: Download the locked libraries
+              if: steps.maven.outputs.cache-hit != 'true'
+              run: node packages/mobile/src/harness/android-libraries.ts --download

@@ -1,12 +1,12 @@
 import { render } from '@markless/vitest-browser';
 import { afterEach, expect, test } from 'vitest';
 import { virtualDriver } from '../../test-support/virtual-driver.ts';
-import { Basic } from './scenarios/basic.tsrx';
-import { LongOpenList } from './scenarios/long-open-list.tsrx';
-import { OpenList } from './scenarios/open-list.tsrx';
-import { Prefilled } from './scenarios/prefilled.tsrx';
-import { SignupForm } from './scenarios/signup-form.tsrx';
-import { UnavailableOptions } from './scenarios/unavailable-options.tsrx';
+import { Basic } from './scenarios/basic.tsui';
+import { LongOpenList } from './scenarios/long-open-list.tsui';
+import { OpenList } from './scenarios/open-list.tsui';
+import { Prefilled } from './scenarios/prefilled.tsui';
+import { SignupForm } from './scenarios/signup-form.tsui';
+import { UnavailableOptions } from './scenarios/unavailable-options.tsui';
 import { assistiveActivate } from '../../test-support/assistive-activation.ts';
 
 // Rows assert the facts an announcement must convey - role, name, state - never a reader product's wording.
@@ -61,7 +61,7 @@ async function open(component: Parameters<typeof render>[0]) {
 }
 
 afterEach(async () => {
-	await sr.stop().catch(() => {});
+	await sr.stop();
 });
 
 function missing(phrase: string, facts: readonly string[]): string[] {

@@ -65,6 +65,12 @@ func rejectsWhatItDoesNotKnow(find: String, replace: String, reason: String) thr
 	#expect(route.match("/fruits") == nil)
 	#expect(route.match("/veg/apple") == nil)
 	#expect(route.match("/fruits/a/b") == nil)
+	#expect(route.match("/fruits/tag%3Aone") == [NativeRouteParam(name: "fruit", value: "tag:one")])
+	#expect(route.match("/fruits/left%2Fright") == [NativeRouteParam(name: "fruit", value: "left/right")])
+	#expect(route.match("/fruits/a+b") == [NativeRouteParam(name: "fruit", value: "a+b")])
+	#expect(route.match("/fruits/bad%zz") == [NativeRouteParam(name: "fruit", value: "bad%zz")])
+	#expect(route.match("/fruits/bad%E0%A4") == [NativeRouteParam(name: "fruit", value: "bad%E0%A4")])
+	#expect(route.match("/%66ruits/apple") == [NativeRouteParam(name: "fruit", value: "apple")])
 }
 
 @Test func nullReadsAsEmptyTextButNullInATemplate() throws {

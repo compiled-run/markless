@@ -2,13 +2,13 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { collectTsrxModuleDiagnostics, compileTsrxModule } from '../../packages/compiler/src/index.ts';
-import { errorEntries } from '../components/docs/errors/errors-data.ts';
 import { errorIndex } from '../components/docs/errors/errors-index.ts';
 import { guides } from '../components/docs/errors/guides.ts';
 import { AREA_ORDER, TITLES } from '../components/docs/errors/titles.ts';
 import {
 	buildErrorData,
 	orphanGuides,
+	readErrorData,
 	readSourceFiles,
 	scanCodes,
 	segments,
@@ -140,11 +140,11 @@ export const is = (code: string) => code === 'MARKLESS_ONLY_NAMED';`,
 
 describe('segments', () => {
 	it('splits inline code and links out of a sentence', () => {
-		expect(segments('Use `@else`, see [the rules](/start/reading-tsrx).')).toEqual([
+		expect(segments('Use `@else`, see [the rules](/start/reading-tsui).')).toEqual([
 			{ id: 's0', text: 'Use ' },
 			{ id: 's1', text: '@else', code: true },
 			{ id: 's2', text: ', see ' },
-			{ id: 's3', text: 'the rules', href: '/start/reading-tsrx' },
+			{ id: 's3', text: 'the rules', href: '/start/reading-tsui' },
 			{ id: 's4', text: '.' },
 		]);
 	});
@@ -199,7 +199,8 @@ describe('the committed error data', () => {
 		expect(orphanGuides(scanCodes(readSourceFiles()))).toEqual([]);
 	});
 
-	it('gives every code a plain title and an area, and names no code that is not raised', () => {
+	it('gives every code a plain title and an area, and names no code that is not raised', async () => {
+		const errorEntries = (await readErrorData())!.entries;
 		expect(errorEntries.filter((entry) => entry.title.trim() === '').map((entry) => entry.code)).toEqual([]);
 		expect(errorEntries.filter((entry) => !AREA_ORDER.includes(entry.area)).map((entry) => entry.code)).toEqual([]);
 		const known = new Set(errorEntries.map((entry) => entry.code));
@@ -215,7 +216,7 @@ describe('the committed error data', () => {
 			const source = guide.before!.join('\n') + '\n';
 			let raised: string[] = [];
 			try {
-				const compiled = await compileTsrxModule({ filename: '/app/pages/before.tsrx', moduleId: '/app/pages/before.tsrx', source, buildId: 'errors', resolverId: 'errors', symbols: [] } as never);
+				const compiled = await compileTsrxModule({ filename: '/app/pages/before.tsui', moduleId: '/app/pages/before.tsui', source, buildId: 'errors', resolverId: 'errors', symbols: [] } as never);
 				raised = collectTsrxModuleDiagnostics(compiled).map((d) => d.code);
 			} catch (error) {
 				raised = [String((error as { code?: string }).code ?? (error as Error).message)];

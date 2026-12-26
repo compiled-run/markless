@@ -193,7 +193,28 @@
 					}
 				]
 			}
-		]
+		],
+		"readers": {
+			"cells": {
+				"clock:open": {
+					"nodes": [
+						"h1:text0",
+						"h2:text0"
+					]
+				},
+				"state:pressedAt": {
+					"nodes": [
+						"h3:text0"
+					]
+				},
+				"state:since": {
+					"nodes": [
+						"h4:text0"
+					]
+				}
+			},
+			"always": {}
+		}
 	},
 	"now": 1795046400123,
 	"initial": [

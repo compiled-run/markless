@@ -2,6 +2,9 @@ import { expect, test } from 'vitest';
 import { createRuntimeGraph } from '@markless/runtime';
 import { createResumeRuntime } from '../src/index.ts';
 
+// A compiled page installs this loader when its analysis found attach or onVisible.
+(globalThis as { __marklessBehaviors?: unknown }).__marklessBehaviors ??= () => import('../src/fns/behaviors.ts');
+
 type FakeElement = {
 	readonly nodeType: 1;
 	readonly tagName: string;

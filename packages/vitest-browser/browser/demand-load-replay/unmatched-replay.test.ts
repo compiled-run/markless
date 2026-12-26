@@ -1,7 +1,7 @@
 import { page, userEvent } from 'vite-plus/test/browser';
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import Page from './unmatched-page.tsrx';
+import Page from './unmatched-page.tsui';
 import { parkPointerBeforeMount, settledCount, watchForThrows } from './counting.ts';
 
 // A container that listens on behalf of rows forwards every click of that name,

@@ -165,3 +165,14 @@ test('serializeGraphValue reports unsupported values with a state path', () => {
 		},
 	]);
 });
+
+test('a typed array and the buffer it views get their own record ids', () => {
+	const buffer = new ArrayBuffer(8);
+	const result = serializeGraphValue({ words: new Uint16Array(buffer, 2, 2), view: new DataView(buffer) });
+	expect(result.ok).toBe(true);
+	if (!result.ok) return;
+	const ids = result.payload.records.map((record) => record.id);
+	expect(new Set(ids).size).toBe(ids.length);
+	const decoded = deserializeGraphValue(result.payload) as { words: Uint16Array; view: DataView };
+	expect(decoded.words.buffer).toBe(decoded.view.buffer);
+});

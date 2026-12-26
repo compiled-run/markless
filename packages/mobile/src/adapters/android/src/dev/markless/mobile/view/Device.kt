@@ -42,6 +42,9 @@ interface NativeDevice {
 	fun release(obj: String) {}
 	/** The activity came back to the front, forwarded by [MarklessActivity]: the person may have changed a permission in Settings. */
 	fun resumed() {}
+
+	/** This device's page shows: built, or shown again by back. */
+	fun shown() {}
 	/** An activity this device started returned, forwarded by [MarklessActivity]. */
 	fun activityResult(requestCode: Int) {}
 }

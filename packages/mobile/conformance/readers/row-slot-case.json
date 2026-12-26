@@ -1,0 +1,147 @@
+{
+	"version": "markless.native-view/0",
+	"component": "Rows",
+	"cells": [
+		{
+			"id": "state:open",
+			"name": "open",
+			"initial": false
+		},
+		{
+			"id": "state:items",
+			"name": "items",
+			"initial": [
+				{
+					"id": "a",
+					"w": 10
+				},
+				{
+					"id": "b",
+					"w": 20
+				}
+			]
+		}
+	],
+	"nodes": [
+		{
+			"kind": "element",
+			"id": "h0",
+			"element": "button",
+			"parent": null
+		},
+		{
+			"kind": "text",
+			"id": "h0:text0",
+			"parent": "h0",
+			"parts": [
+				{
+					"text": "Toggle"
+				}
+			]
+		},
+		{
+			"kind": "element",
+			"id": "h2",
+			"element": "ul",
+			"parent": null
+		},
+		{
+			"kind": "repeat",
+			"id": "r",
+			"parent": "h2",
+			"list": {
+				"cell": "state:items"
+			},
+			"key": [
+				"id"
+			]
+		},
+		{
+			"kind": "element",
+			"id": "h3",
+			"element": "li",
+			"parent": "h2",
+			"row": "r",
+			"style": [
+				"width: ",
+				{
+					"slot": "w"
+				},
+				"px"
+			],
+			"styleWhen": {
+				"case": "open",
+				"value": true
+			}
+		}
+	],
+	"events": [
+		{
+			"host": "h0",
+			"event": "activate",
+			"handler": "toggle"
+		}
+	],
+	"handlers": [
+		{
+			"id": "toggle",
+			"ops": [
+				{
+					"op": "assign",
+					"cell": "state:open",
+					"value": {
+						"unary": "!",
+						"value": {
+							"cell": "state:open"
+						}
+					}
+				}
+			]
+		}
+	],
+	"slots": [
+		{
+			"id": "w",
+			"value": {
+				"member": {
+					"item": "r"
+				},
+				"property": "w"
+			},
+			"row": "r",
+			"when": {
+				"case": "open",
+				"value": true
+			}
+		}
+	],
+	"styleCases": [
+		{
+			"id": "open",
+			"value": {
+				"cell": "state:open"
+			}
+		}
+	],
+	"readers": {
+		"cells": {
+			"state:items": {
+				"nodes": [
+					"r"
+				],
+				"slots": [
+					"w"
+				]
+			},
+			"state:open": {
+				"slots": [
+					"w"
+				],
+				"cases": [
+					"open"
+				]
+			}
+		},
+		"always": {}
+	}
+}

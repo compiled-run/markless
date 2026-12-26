@@ -1,24 +1,30 @@
 // Knows rolldown's id conventions: the `?markless-*` query surface, the `virtual:markless:*`
 // prefixes, their predicates and normalizers, and the id constructors.
+import { MARKLESS_SOURCE_ID } from '@markless/compiler/source-files';
 import { isAbsolute, resolve } from 'pathe';
 import { joinURL, parsePath, withQuery, withoutLeadingSlash } from 'ufo';
 import { MARKLESS_BUILD_PREFIX } from './build/chunking.ts';
 import { symbolVirtualModuleSourceFile } from './source-module.ts';
 import { CLIENT_RENDER_DATA_ENTRY_KIND, MARKLESS_VIRTUAL_PREFIX } from './transform.ts';
 import { triggerGroupVirtualModuleSourceFile } from './trigger-groups.ts';
-import type { MarklessEnvironment, MarklessVirtualModule } from './types.ts';
+import type {
+	MarklessEnvironment,
+	MarklessTransformManifest,
+	MarklessVirtualModule,
+} from './types.ts';
 import { MARKLESS_SCALAR_PLAN_SOURCE_QUERY } from './scalar-plan-source.ts';
 import {
 	isServedRenderDataRequest,
 	MARKLESS_SERVED_RENDER_DATA_QUERY,
 } from './served-render-data.ts';
 
-export const TSRX_SOURCE_FILE = /\.tsrx(?:[?#].*)?$/;
+export const TSRX_SOURCE_FILE = MARKLESS_SOURCE_ID;
 /** A request that exports its file as a string or URL (`?raw`, `?url`, `?inline`), never runs it. */
 export const STRING_EXPORT_QUERY = /[?&](?:raw|url|inline)(?:&|=|$)/;
 const MARKLESS_SYMBOL_SOURCE_QUERY_RE = /[?&]markless-symbols(?:[&#]|$)/;
 const MARKLESS_RESUME_SOURCE_QUERY_RE = /[?&]markless-resume(?:[&#]|$)/;
 const MARKLESS_RENDER_DATA_SOURCE_QUERY_RE = /[?&]markless-render-data(?:[&#]|$)/;
+const MARKLESS_BEHAVIORS_SOURCE_QUERY_RE = /[?&]markless-behaviors(?:[&#]|$)/;
 const MARKLESS_REACHED_FROM_SOURCE_QUERY = 'markless-reached-from';
 // Reached render data does not depend on which route reached it, so every route shares one id.
 const MARKLESS_REACHED_FROM_ROUTE = 'route';
@@ -51,7 +57,7 @@ export function virtualModuleSourceForLoad(
 }
 
 // Always the /@fs/<absolute> form, even for sources under the Vite root: a
-// root-relative source URL (e.g. /pages/r/[repo]/index.tsrx?import) collides
+// root-relative source URL (e.g. /pages/r/[repo]/index.tsui?import) collides
 // with the app's own route space on framework dev servers (nitro routes it
 // and 404s), which kills the first full-resume wake in dev. Vite serves
 // /@fs URLs for any allowed path and resolves them to the same module-graph
@@ -119,6 +125,10 @@ export function isScalarPlanSourceRequest(id: string): boolean {
 	);
 }
 
+export function isBehaviorsSourceRequest(id: string): boolean {
+	return MARKLESS_BEHAVIORS_SOURCE_QUERY_RE.test(id);
+}
+
 export function isResumeSourceRequest(id: string): boolean {
 	return MARKLESS_RESUME_SOURCE_QUERY_RE.test(id);
 }
@@ -179,6 +189,7 @@ export function isClientPrimarySourceRequest(id: string): boolean {
 	return !(
 		MARKLESS_SYMBOL_SOURCE_QUERY_RE.test(id) ||
 		MARKLESS_RESUME_SOURCE_QUERY_RE.test(id) ||
+		MARKLESS_BEHAVIORS_SOURCE_QUERY_RE.test(id) ||
 		MARKLESS_RENDER_DATA_SOURCE_QUERY_RE.test(id) ||
 		MARKLESS_PRERENDER_WAKE_SOURCE_QUERY_RE.test(id) ||
 		MARKLESS_ROUTE_SOURCE_QUERY_RE.test(id)
@@ -200,6 +211,19 @@ export function clientRouteArtifactReference(source: string): string {
 		'\tloadSymbol: symbolModule.loadSymbol,',
 		'}));',
 		'export default marklessRouteArtifact;',
+	].join('\n');
+}
+
+/**
+ * The route module of a page the browser never draws. Only a navigation that draws in the browser runs it, after the
+ * address names the page, so it loads that address from the server instead; a `#/` route loads its path below the app's base.
+ */
+export function clientRouteLoadsFromServer(): string {
+	return [
+		"const marklessRouteHash = location.hash.startsWith('#/') ? location.hash.slice(1) : undefined;",
+		"const marklessBase = new URL(import.meta.env.BASE_URL, location.origin).pathname.replace(/\\/$/, '');",
+		'location.replace(marklessRouteHash === undefined ? location.href : location.origin + marklessBase + marklessRouteHash);',
+		'export default new Promise(() => {});',
 	].join('\n');
 }
 
@@ -269,7 +293,7 @@ export function normalizeVirtualId(id: string) {
 	const bare = id.startsWith('\0') ? id.slice(1) : id;
 	if (!bare.startsWith(MARKLESS_VIRTUAL_PREFIX)) return bare;
 	// Markless virtual ids embed the encodeURIComponent'd source path and END
-	// in .tsrx, so dev requests arrive mangled twice: Vite's import analysis
+	// in .tsui, so dev requests arrive mangled twice: Vite's import analysis
 	// appends `?import` as if they were assets, and the /@id middleware
 	// decodeURI()s the path — %2F survives (reserved) but %5B/%5D decode to
 	// raw brackets, so ids for pages like pages/r/[repo] come in
@@ -313,6 +337,33 @@ export function emittedBundleModuleIds(bundle: Record<string, unknown>): Set<str
 	return ids;
 }
 
+// A source module Rolldown kept only for exports its file authored (a handler's `(await import(...)).fn()`) loads none of its symbols.
+export function withoutPlainExportOnlyOwners(
+	claims: ReadonlyMap<string, MarklessTransformManifest>,
+	bundle: Record<string, unknown>,
+): ReadonlyMap<string, MarklessTransformManifest> {
+	const renderedExports = new Map<string, ReadonlyArray<string>>();
+	for (const output of Object.values(bundle)) {
+		const chunk = output as {
+			readonly type?: unknown;
+			readonly modules?: Record<string, { readonly renderedExports?: ReadonlyArray<string> }>;
+		};
+		if (!chunk || chunk.type !== 'chunk' || !chunk.modules) continue;
+		for (const [id, module] of Object.entries(chunk.modules)) {
+			renderedExports.set(normalizeVirtualId(id), module.renderedExports ?? []);
+		}
+	}
+	return new Map(
+		[...claims].filter(([owner, manifest]) => {
+			const rendered = renderedExports.get(owner);
+			const plain = new Set(manifest.plainExports ?? []);
+			return (
+				!rendered?.length || plain.size === 0 || !rendered.every((name) => plain.has(name))
+			);
+		}),
+	);
+}
+
 export function resolveVirtualId(id: string) {
 	if (id.startsWith('\0')) {
 		return id;
@@ -332,6 +383,7 @@ export function pathname(id: string) {
 // Queries that only shape client output: the server compiles each to the plain source module.
 const CLIENT_ONLY_SOURCE_QUERY_KEYS = new Set([
 	'markless-render-data',
+	'markless-behaviors',
 	'markless-reached-from',
 	MARKLESS_SERVED_RENDER_DATA_QUERY,
 	'markless-symbols',

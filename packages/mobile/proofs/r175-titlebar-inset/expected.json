@@ -1,0 +1,7 @@
+{
+	"rung": 175,
+	"name": "a Mac app that asks for a hidden title bar in app.json lays its page out under the window buttons, and a bar that reads env(titlebar-area-x) and env(titlebar-area-height) puts its title beside them; a phone and a web tab read the fallbacks",
+	"steps": [
+		{ "visible": ["Threads", "No threads yet"], "clearOfWindowControls": ["Threads"] }
+	]
+}

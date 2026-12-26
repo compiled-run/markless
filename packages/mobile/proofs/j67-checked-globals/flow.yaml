@@ -1,0 +1,15 @@
+appId: ${APP_ID}
+name: j67-checked-globals
+---
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - clearState
+- launchApp
+- assertVisible: Checked
+- assertVisible: "Shown: none"
+- tapOn: Check
+- assertNotVisible: "Shown: none"
+- assertVisible: "Shown: plain / no clock / not in / caught"
+- assertNotVisible: "Shown: none"

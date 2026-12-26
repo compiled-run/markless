@@ -17,7 +17,7 @@ for (let index = 0; index < samples; index++) {
 	const logPath = `${directory}/build-${index}.log`;
 	const log = createWriteStream(logPath);
 	const started = performance.now();
-	const child = spawn('pnpm', ['--dir', 'website', 'run', 'doctor'], {
+	const child = spawn('pnpm', ['--dir', 'website', 'run', 'build'], {
 		cwd: root,
 		env: process.env,
 		stdio: ['ignore', 'pipe', 'pipe'],

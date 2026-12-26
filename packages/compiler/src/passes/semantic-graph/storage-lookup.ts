@@ -1,10 +1,6 @@
-import {
-	asNodes,
-	getIdentifierName,
-	isNode,
-	unwrapTypeAssertion,
-	type AnyNode,
-} from '../../ast/nodes.ts';
+import { walk, type Node } from '@markless/yuku/yuku';
+import { is } from '@markless/yuku/yuku/utils';
+import { isFunctionExpressionNode, unwrapTypeAssertion } from '../../ast/nodes.ts';
 import { expressionSource } from '../../ast/source.ts';
 import type {
 	SemanticGraphBinding,
@@ -13,6 +9,7 @@ import type {
 } from '../../artifacts.ts';
 import { evaluateConstantExpression, type ConstantValue } from './constant-values.ts';
 import { resolvedSymbolAt } from './collect-expressions.ts';
+import { deriveQueryExpression } from './roster-position.ts';
 import { styleDeclarationText, type StyleTextPiece } from './style-object.ts';
 import type { WalkState } from './types.ts';
 
@@ -24,21 +21,18 @@ const OTHER = Object.freeze({ other: true });
 
 type Subject = { readonly graphNodeId: string; readonly path: ReadonlyArray<string> };
 
-const STYLE_TEXT = 'MarklessStyleText';
+/** What a computed's value is worked out from: its body, or the CSS text of a `style={{ ... }}` object in order. */
+export type ComputedBody = Node | ReadonlyArray<StyleTextPiece>;
 
-/** A `style={{ ... }}` object's CSS text as a tree the lookup reads, built from its lowering. */
-export function styleTextTree(pieces: ReadonlyArray<StyleTextPiece>): AnyNode {
-	const first = pieces.find((piece) => typeof piece !== 'string') as
-		| { readonly value: AnyNode }
-		| undefined;
-	return { type: STYLE_TEXT, pieces, start: first?.value.start, end: first?.value.end };
-}
+const isStyleText = (body: ComputedBody): body is ReadonlyArray<StyleTextPiece> => Array.isArray(body);
+const styleValues = (pieces: ReadonlyArray<StyleTextPiece>) =>
+	pieces.filter((piece) => typeof piece !== 'string');
 
 /** A computed's body, held from when it was collected until its lookup is worked out. */
 export function rememberComputedBody(
 	state: WalkState,
 	binding: SemanticGraphBinding,
-	body: AnyNode,
+	body: ComputedBody,
 	// The reads of the value itself, without an enclosing arm's test; the binding's own once finalized otherwise.
 	dependencies?: ReadonlyArray<SemanticGraphDependency>,
 ): void {
@@ -85,14 +79,15 @@ export function collectStorageLookups(state: WalkState): void {
 }
 
 function storageLookupOf(
-	rawBody: AnyNode,
+	body: ComputedBody,
 	dependencies: ReadonlyArray<SemanticGraphDependency>,
 	state: WalkState,
 	lookupOf: (graphNodeId: string) => SemanticStorageLookup | null,
 ): SemanticStorageLookup | null {
-	const expression = returnedExpression(rawBody);
-	const shown = expressionSource(rawBody, state.source);
-	const at = `${state.filename}:${lineColumn(state.source, rawBody.start as number | undefined)}`;
+	const expression = isStyleText(body) ? body : returnedExpression(body);
+	const written = isStyleText(body) ? styleValues(body)[0]?.value : body;
+	const shown = written ? expressionSource(written, state.source) : '';
+	const at = `${state.filename}:${lineColumn(state.source, written?.start)}`;
 	const refuse = (reason: 'reshapes' | 'other-reads' | 'call') =>
 		subject ? { kind: 'refused' as const, subject, reason, source: shown, at } : null;
 	const names = new Map<string, Subject | { readonly lookup: SemanticStorageLookup }>();
@@ -129,22 +124,21 @@ function storageLookupOf(
 	// Only a saved value, or a prop a caller may pass one through, is unknown until the page opens.
 	if (!subject || !SAVED_OR_PASSED.test(subject.graphNodeId)) return null;
 	if (readsOther) return refuse('other-reads');
-	if (!expression || declaresNames(expression)) return refuse('reshapes');
-	const passesThrough = (node: AnyNode | undefined) => {
-		const name = referenceName(node);
-		const named = name === undefined ? undefined : names.get(name);
+	if (!expression) return refuse('reshapes');
+	const values = isStyleText(expression) ? styleValues(expression) : null;
+	const roots = isStyleText(expression) ? values!.map(({ value }) => value) : [expression];
+	if (roots.some(declaresNames)) return refuse('reshapes');
+	const isSubject = (node: Node) => {
+		const reference = unwrapTypeAssertion(node);
+		const named = reference.type === 'Identifier' ? names.get(reference.name) : undefined;
 		return !!named && !('lookup' in named);
 	};
-	if (passesThrough(expression)) return { kind: 'value', subject };
-	const pieces =
-		expression.type === STYLE_TEXT
-			? (expression.pieces as ReadonlyArray<StyleTextPiece>)
-			: undefined;
-	const values = pieces?.flatMap((piece) => (typeof piece === 'string' ? [] : [piece]));
-	if (pieces && values!.length === 1 && passesThrough(values![0]!.value)) {
-		const at = pieces.indexOf(values![0]!);
-		const before = pieces.slice(0, at).join('');
-		const after = pieces.slice(at + 1).join('');
+	if (!isStyleText(expression)) {
+		if (isSubject(expression)) return { kind: 'value', subject };
+	} else if (values!.length === 1 && isSubject(roots[0]!)) {
+		const at = expression.indexOf(values![0]!);
+		const before = expression.slice(0, at).join('');
+		const after = expression.slice(at + 1).join('');
 		return {
 			kind: 'value',
 			subject,
@@ -158,37 +152,24 @@ function storageLookupOf(
 
 	const literals = new Set<string>();
 	let misuse: 'reshapes' | 'call' | null = null;
-	const isSubject = (node: AnyNode | undefined) => {
-		const name = referenceName(node);
-		const named = name === undefined ? undefined : names.get(name);
-		return !!named && !('lookup' in named);
-	};
-	const visit = (node: AnyNode, parent: AnyNode | undefined, key: string): void => {
-		const namesKey =
-			(parent?.type === 'MemberExpression' && key === 'property' && !parent.computed) ||
-			(parent?.type === 'Property' && key === 'key' && !parent.computed);
-		if (isSubject(node) && !namesKey) {
-			const comparedTo =
-				parent?.type === 'BinaryExpression' && EQUALITY.has(parent.operator as string)
-					? fixedString(
-							key === 'left' ? (parent.right as AnyNode) : (parent.left as AnyNode),
-						)
-					: undefined;
-			if (comparedTo !== undefined) literals.add(comparedTo);
-			else if (parent?.type === 'MemberExpression' && parent.computed && key === 'property')
-				for (const own of fixedKeys(parent.object as AnyNode, state)) literals.add(own);
-			else misuse ??= parent?.type === 'CallExpression' ? 'call' : 'reshapes';
-			return;
-		}
-		for (const [childKey, child] of Object.entries(node)) {
-			if (childKey === 'loc' || childKey === 'range' || childKey === 'parent') continue;
-			if (Array.isArray(child)) {
-				for (const item of child) if (isNode(item)) visit(item, node, childKey);
-			} else if (isNode(child)) visit(child, node, childKey);
-		}
-	};
-	for (const root of values?.map((piece) => piece.value) ?? [expression])
-		visit(root, undefined, '');
+	for (const root of roots)
+		walk(root, {
+			enter(node, path) {
+				if (!isSubject(node)) return;
+				const { parent, key } = path;
+				if (is.oneOf(parent, ['MemberExpression', 'Property']) && !parent.computed && (key === 'property' || key === 'key'))
+					return;
+				path.skip();
+				const comparedTo =
+					parent?.type === 'BinaryExpression' && EQUALITY.has(parent.operator)
+						? fixedString(key === 'left' ? parent.right : parent.left)
+						: undefined;
+				if (comparedTo !== undefined) literals.add(comparedTo);
+				else if (parent?.type === 'MemberExpression' && key === 'property')
+					for (const own of fixedKeys(parent.object, state)) literals.add(own);
+				else misuse ??= parent?.type === 'CallExpression' ? 'call' : 'reshapes';
+			},
+		});
 	if (misuse) return refuse(misuse);
 	for (const named of names.values())
 		if ('lookup' in named && named.lookup.kind === 'lookup')
@@ -196,18 +177,22 @@ function storageLookupOf(
 
 	const results: Array<readonly [string | typeof OTHER, unknown]> = [];
 	for (const value of [...literals, OTHER]) {
-		const evaluated = evaluateConstantExpression(
-			expression,
-			(identifier) => {
-				const named = names.get(getIdentifierName(identifier) ?? '');
-				if (!named) return NOT_CONSTANT;
-				if (!('lookup' in named)) return { ok: true, value };
-				if (named.lookup.kind !== 'lookup') return NOT_CONSTANT;
-				const hit = named.lookup.cases.find(([candidate]) => candidate === value);
-				return { ok: true, value: hit ? hit[1] : named.lookup.otherwise };
-			},
-			(node, evaluate) => evaluateOperator(node, evaluate, state),
-		);
+		const evaluate = (node: Node) =>
+			evaluateConstantExpression(
+				node,
+				(identifier) => {
+					const named = names.get(identifier.name);
+					if (!named) return NOT_CONSTANT;
+					if (!('lookup' in named)) return { ok: true, value };
+					if (named.lookup.kind !== 'lookup') return NOT_CONSTANT;
+					const hit = named.lookup.cases.find(([candidate]) => candidate === value);
+					return { ok: true, value: hit ? hit[1] : named.lookup.otherwise };
+				},
+				(inner, evaluateInner) => evaluateOperator(inner, evaluateInner, state),
+			);
+		const evaluated = isStyleText(expression)
+			? evaluateStyleText(expression, evaluate)
+			: evaluate(expression);
 		if (!evaluated.ok || !isPlainData(evaluated.value)) return refuse('reshapes');
 		results.push([value, evaluated.value]);
 	}
@@ -223,15 +208,32 @@ function storageLookupOf(
 const SAVED_OR_PASSED = /^(storage|prop):/;
 const EQUALITY = new Set(['===', '!==', '==', '!=']);
 
+function evaluateStyleText(
+	pieces: ReadonlyArray<StyleTextPiece>,
+	evaluate: (node: Node) => ConstantValue,
+): ConstantValue {
+	let text = '';
+	for (const piece of pieces) {
+		if (typeof piece === 'string') {
+			text += piece;
+			continue;
+		}
+		const value = evaluate(piece.value);
+		if (!value.ok || !isPrimitive(value.value)) return NOT_CONSTANT;
+		text += styleDeclarationText(piece.cssName, piece.bare, value.value);
+	}
+	return { ok: true, value: text };
+}
+
 function evaluateOperator(
-	node: AnyNode,
-	evaluate: (node: AnyNode | undefined) => ConstantValue,
+	node: Node,
+	evaluate: (node: Node) => ConstantValue,
 	state: WalkState,
 ): ConstantValue | undefined {
 	switch (node.type) {
 		case 'BinaryExpression': {
-			const left = evaluate(node.left as AnyNode);
-			const right = evaluate(node.right as AnyNode);
+			const left = evaluate(node.left);
+			const right = evaluate(node.right);
 			if (!left.ok || !right.ok) return NOT_CONSTANT;
 			const [a, b] = [left.value, right.value];
 			switch (node.operator) {
@@ -240,8 +242,8 @@ function evaluateOperator(
 				case '==':
 				case '!=': {
 					if (!isPrimitiveOrOther(a) || !isPrimitiveOrOther(b)) return NOT_CONSTANT;
-					const equal = (node.operator as string).length === 3 ? a === b : looselyEqual(a, b);
-					return { ok: true, value: (node.operator as string).startsWith('!') ? !equal : equal };
+					const equal = node.operator.length === 3 ? a === b : looselyEqual(a, b);
+					return { ok: true, value: node.operator.startsWith('!') ? !equal : equal };
 				}
 				case '+':
 					return (typeof a === 'string' || typeof a === 'number') &&
@@ -253,7 +255,7 @@ function evaluateOperator(
 			}
 		}
 		case 'LogicalExpression': {
-			const left = evaluate(node.left as AnyNode);
+			const left = evaluate(node.left);
 			if (!left.ok || left.value === OTHER) return NOT_CONSTANT;
 			const takesRight =
 				node.operator === '&&'
@@ -261,63 +263,47 @@ function evaluateOperator(
 					: node.operator === '||'
 						? !left.value
 						: left.value == null;
-			return takesRight ? evaluate(node.right as AnyNode) : left;
+			return takesRight ? evaluate(node.right) : left;
 		}
 		case 'ConditionalExpression': {
-			const test = evaluate(node.test as AnyNode);
+			const test = evaluate(node.test);
 			if (!test.ok || test.value === OTHER) return NOT_CONSTANT;
-			return evaluate((test.value ? node.consequent : node.alternate) as AnyNode);
+			return evaluate(test.value ? node.consequent : node.alternate);
 		}
 		case 'UnaryExpression': {
 			if (node.operator !== '!') return undefined;
-			const argument = evaluate(node.argument as AnyNode);
+			const argument = evaluate(node.argument);
 			return argument.ok && argument.value !== OTHER
 				? { ok: true, value: !argument.value }
 				: NOT_CONSTANT;
 		}
 		case 'TemplateLiteral': {
-			const quasis = asNodes(node.quasis);
 			let text = '';
-			const expressions = asNodes(node.expressions);
-			for (let index = 0; index < quasis.length; index++) {
-				text += String((quasis[index]!.value as { cooked?: string }).cooked ?? '');
-				if (index >= expressions.length) continue;
-				const part = evaluate(expressions[index]);
+			for (const [index, quasi] of node.quasis.entries()) {
+				text += quasi.value.cooked ?? '';
+				const expression = node.expressions[index];
+				if (!expression) continue;
+				const part = evaluate(expression);
 				if (!part.ok || !isPrimitive(part.value)) return NOT_CONSTANT;
 				text += String(part.value);
 			}
 			return { ok: true, value: text };
 		}
 		case 'CallExpression': {
-			const callee = unwrapTypeAssertion(node.callee as AnyNode | undefined);
-			const name = callee?.type === 'Identifier' ? getIdentifierName(callee) : null;
-			const args = asNodes(node.arguments);
-			if (!name || !CONVERSIONS.has(name) || args.length !== 1 || node.optional)
-				return NOT_CONSTANT;
-			if (resolvedSymbolAt(state.semantic(), callee!.start as number) !== null)
-				return NOT_CONSTANT;
-			const argument = evaluate(args[0]);
+			const callee = unwrapTypeAssertion(node.callee);
+			const convert = callee.type === 'Identifier' ? CONVERSIONS.get(callee.name) : undefined;
+			const [converted, ...others] = node.arguments;
+			if (!convert || !converted || others.length > 0 || node.optional) return NOT_CONSTANT;
+			if (resolvedSymbolAt(state.semantic(), callee.start) !== null) return NOT_CONSTANT;
+			const argument = evaluate(converted);
 			if (!argument.ok || !isPrimitive(argument.value)) return NOT_CONSTANT;
-			return { ok: true, value: CONVERSIONS.get(name)!(argument.value) };
-		}
-		case STYLE_TEXT: {
-			let text = '';
-			for (const piece of node.pieces as ReadonlyArray<StyleTextPiece>) {
-				if (typeof piece === 'string') {
-					text += piece;
-					continue;
-				}
-				const value = evaluate(piece.value);
-				if (!value.ok || !isPrimitive(value.value)) return NOT_CONSTANT;
-				text += styleDeclarationText(piece.cssName, piece.bare, value.value);
-			}
-			return { ok: true, value: text };
+			return { ok: true, value: convert(argument.value) };
 		}
 		case 'MemberExpression': {
 			if (!node.computed) return undefined;
-			const key = evaluate(node.property as AnyNode);
+			const key = evaluate(node.property);
 			if (!key.ok || key.value !== OTHER) return undefined;
-			const holder = evaluate(node.object as AnyNode);
+			const holder = evaluate(node.object);
 			return holder.ok && isPlainObject(holder.value)
 				? { ok: true, value: undefined }
 				: NOT_CONSTANT;
@@ -340,45 +326,31 @@ function looselyEqual(a: unknown, b: unknown): boolean {
 	return a == b;
 }
 
-function returnedExpression(node: AnyNode): AnyNode | undefined {
-	const body = unwrapTypeAssertion(node);
-	if (body?.type !== 'ArrowFunctionExpression' && body?.type !== 'FunctionExpression')
-		return body;
-	if (asNodes(body.params).length > 0 || body.async || body.generator) return undefined;
-	const inner = body.body as AnyNode | undefined;
-	if (inner?.type !== 'BlockStatement') return inner;
-	const statements = asNodes(inner.body);
-	return statements.length === 1 && statements[0]!.type === 'ReturnStatement'
-		? (statements[0]!.argument as AnyNode | undefined)
-		: undefined;
+function returnedExpression(body: Node): Node | null {
+	const derive: Node = unwrapTypeAssertion(body);
+	if (!isFunctionExpressionNode(derive)) return derive;
+	return derive.generator ? null : deriveQueryExpression(derive);
 }
+
+const DECLARING = [
+	'ArrowFunctionExpression',
+	'FunctionExpression',
+	'VariableDeclaration',
+	'AssignmentExpression',
+	'UpdateExpression',
+] as const satisfies readonly Node['type'][];
 
 // A name the body declares could shadow the value it reads; such a body is left to run.
-function declaresNames(node: AnyNode): boolean {
+function declaresNames(root: Node): boolean {
 	let declares = false;
-	const visit = (current: AnyNode) => {
-		if (
-			current.type === 'ArrowFunctionExpression' ||
-			current.type === 'FunctionExpression' ||
-			current.type === 'VariableDeclaration' ||
-			current.type === 'AssignmentExpression' ||
-			current.type === 'UpdateExpression'
-		)
+	walk(root, {
+		enter(node, path) {
+			if (!is.oneOf(node, DECLARING)) return;
 			declares = true;
-		for (const [key, child] of Object.entries(current)) {
-			if (declares || key === 'loc' || key === 'range' || key === 'parent') continue;
-			if (Array.isArray(child)) {
-				for (const item of child) if (isNode(item)) visit(item);
-			} else if (isNode(child)) visit(child);
-		}
-	};
-	visit(node);
+			path.stop();
+		},
+	});
 	return declares;
-}
-
-function referenceName(node: AnyNode | undefined): string | undefined {
-	const current = unwrapTypeAssertion(node);
-	return current?.type === 'Identifier' ? (getIdentifierName(current) ?? undefined) : undefined;
 }
 
 function dependencySource(dependency: SemanticGraphDependency): string {
@@ -389,17 +361,15 @@ function sameSubject(a: Subject, b: Subject): boolean {
 	return a.graphNodeId === b.graphNodeId && a.path.join('.') === b.path.join('.');
 }
 
-function fixedString(node: AnyNode | undefined): string | undefined {
-	const current = unwrapTypeAssertion(node);
-	if (current?.type === 'Literal' && typeof current.value === 'string') return current.value;
-	if (current?.type === 'TemplateLiteral' && asNodes(current.expressions).length === 0)
-		return String(
-			(asNodes(current.quasis)[0]?.value as { cooked?: string } | undefined)?.cooked ?? '',
-		);
-	return undefined;
+function fixedString(node: Node): string | undefined {
+	const current: Node = unwrapTypeAssertion(node);
+	if (is.StringLiteral(current)) return current.value;
+	return current.type === 'TemplateLiteral' && current.expressions.length === 0
+		? (current.quasis[0]?.value.cooked ?? '')
+		: undefined;
 }
 
-function fixedKeys(node: AnyNode, state: WalkState): ReadonlyArray<string> {
+function fixedKeys(node: Node,state: WalkState): ReadonlyArray<string> {
 	const value = evaluateConstantExpression(
 		node,
 		() => NOT_CONSTANT,

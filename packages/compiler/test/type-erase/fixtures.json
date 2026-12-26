@@ -1,0 +1,166 @@
+{
+	"recordedWith": "@tsrx/yuku 0.8.0 generate({ strip: true })",
+	"cases": {
+		"annotations on bindings, parameters and returns": {
+			"code": "let a = 1;\nconst b = [];\nlet c;\nfunction f(x, y, ...rest) {\n  return x;\n}\nconst g = (x) => x;\nconst h = async (x) => {};\nfunction* gen() {\n  yield 1;\n}",
+			"diagnostics": []
+		},
+		"annotated destructuring and defaults": {
+			"code": "const { a, b: [c] } = o;\nfunction k({ x }, [y] = [], z = 1) {\n  return x + y + z;\n}\nlet [first] = [1];",
+			"diagnostics": []
+		},
+		"type aliases interfaces and declare forms": {
+			"code": "const kept = 1;",
+			"diagnostics": []
+		},
+		"function overload signatures": {
+			"code": "function over(a) {\n  return a;\n}\nexport function exported(a) {}",
+			"diagnostics": []
+		},
+		"expression wrappers": {
+			"code": "const a = x;\nconst b = y;\nconst c = z;\nconst d = w;\nconst e = fn;\nconst f = p.q;\nconst g = p.q;\nconst h = a.b?.c;\nconst i = () => ({});\nconst j = x.length;\nconst k = obj.method();",
+			"diagnostics": []
+		},
+		"type arguments on calls new and tagged templates": {
+			"code": "const a = make('x');\nconst b = new Map();\nconst c = tag`t${1}`;\nconst d = obj.method(1, 2);\nconst e = make?.();",
+			"diagnostics": []
+		},
+		"class members and modifiers": {
+			"code": "class Point extends Base {\n  x = 0;\n  y;\n  z;\n  static s = 1;\n  o = 2;\n  definite;\n  accessor v = 3;\n  constructor(y) {\n    super();\n    this.y = y;\n  }\n  get length() {\n    return this.x;\n  }\n  set length(value) {}\n  overloaded(a) {}\n  static create(value) {\n    return new Point(1);\n  }\n}",
+			"diagnostics": []
+		},
+		"abstract classes": {
+			"code": "class Shape {\n  describe() {\n    return 'shape';\n  }\n}\nexport class Exported {}",
+			"diagnostics": []
+		},
+		"this parameter": {
+			"code": "function withThis(a) {\n  return a;\n}\nfunction onlyThis() {}\nconst method = { run(b) {\n  return b;\n} };",
+			"diagnostics": []
+		},
+		"decorators": {
+			"code": "@sealed\nclass Decorated {\n  @observable\n  value = 1;\n  @log\n  method(service) {}\n}",
+			"diagnostics": []
+		},
+		"type-only imports": {
+			"code": "import { Value } from 'e';\nimport Def, {  } from 'f';\nimport 'g';\nimport 'h';\nimport { UsedAsType } from 'i';\nimport * as ns from 'j';\nlet x;\nconsole.log(Value, Def, ns);",
+			"diagnostics": []
+		},
+		"type-only exports": {
+			"code": "const value = 1;\nexport { value };\nexport * from 'a';\nexport {};\nexport { value as renamed } from 'd';",
+			"diagnostics": []
+		},
+		"default exports that strip to nothing or stay": {
+			"code": "export default function defaulted(x) {\n  return x;\n}",
+			"diagnostics": []
+		},
+		"export as namespace": {
+			"code": "export const a = 1;",
+			"diagnostics": []
+		},
+		"import type equals": {
+			"code": "const kept = 1;",
+			"diagnostics": []
+		},
+		"refused enum": {
+			"code": "const kept = Color.Red;",
+			"diagnostics": [
+				{
+					"message": "TypeScript enums cannot be stripped to JavaScript",
+					"start": 0,
+					"end": 25
+				}
+			]
+		},
+		"refused const enum": {
+			"code": "",
+			"diagnostics": [
+				{
+					"message": "TypeScript enums cannot be stripped to JavaScript",
+					"start": 0,
+					"end": 29
+				}
+			]
+		},
+		"refused namespace": {
+			"code": "",
+			"diagnostics": [
+				{
+					"message": "TypeScript namespaces cannot be stripped to JavaScript",
+					"start": 0,
+					"end": 39
+				}
+			]
+		},
+		"refused module block": {
+			"code": "",
+			"diagnostics": [
+				{
+					"message": "TypeScript namespaces cannot be stripped to JavaScript",
+					"start": 0,
+					"end": 37
+				}
+			]
+		},
+		"refused import equals require": {
+			"code": "",
+			"diagnostics": [
+				{
+					"message": "`import = require()` cannot be stripped to JavaScript",
+					"start": 0,
+					"end": 26
+				}
+			]
+		},
+		"refused import equals entity": {
+			"code": "",
+			"diagnostics": [
+				{
+					"message": "`import = require()` cannot be stripped to JavaScript",
+					"start": 0,
+					"end": 27
+				}
+			]
+		},
+		"refused export equals": {
+			"code": "const a = 1;",
+			"diagnostics": [
+				{
+					"message": "`export =` cannot be stripped to JavaScript",
+					"start": 13,
+					"end": 24
+				}
+			]
+		},
+		"refused parameter property": {
+			"code": "class Holder {\n  constructor(value, other = 1) {}\n}",
+			"diagnostics": [
+				{
+					"message": "parameter properties cannot be stripped to JavaScript",
+					"start": 29,
+					"end": 59
+				},
+				{
+					"message": "parameter properties cannot be stripped to JavaScript",
+					"start": 61,
+					"end": 77
+				}
+			]
+		},
+		"generic type predicates and assertions in signatures": {
+			"code": "function isString(x) {\n  return typeof x === 'string';\n}\nfunction assert(x) {}\nfunction keys(o, k) {\n  return o[k];\n}",
+			"diagnostics": []
+		},
+		"markless component script": {
+			"code": "import { shared } from '@markless/core';\nexport function counter(props) {\n  const state = shared({ count: props.start ?? 0 });\n  const next = state.count + 1;\n  return next;\n}",
+			"diagnostics": []
+		},
+		"tsx with types": {
+			"code": "const el = <div title={label}>{count}</div>;\nfunction View(props) {\n  return <ul>{props.items.map((item) => <li>{String(item)}</li>)}</ul>;\n}",
+			"diagnostics": []
+		},
+		"plain javascript passes through": {
+			"code": "const a = { b: 1, c: [1, 2] };\nfunction f(x, y = 2, ...z) {\n  return x + y + z.length;\n}\nclass K extends Base {\n  #p = 1;\n  static {\n    init();\n  }\n  get q() {\n    return this.#p;\n  }\n}\nexport default a;",
+			"diagnostics": []
+		}
+	}
+}

@@ -124,6 +124,17 @@ func evaluateBinary(_ op: String, _ leftOperand: NativeValue, _ rightOperand: Na
 	}
 }
 
+// A Swift string holds no lone surrogate, so the URIError JavaScript throws for one cannot arise here.
+func javaScriptEncodeURIComponent(_ text: String) -> String {
+	let kept = Set("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_.!~*'()".utf8)
+	var out = ""
+	for byte in text.utf8 {
+		if kept.contains(byte) { out.unicodeScalars.append(Unicode.Scalar(byte)) }
+		else { out += String(format: "%%%02X", byte) }
+	}
+	return out
+}
+
 func evaluateCall(_ builtin: NativeBuiltin, _ arguments: [NativeValue], now: () -> Double) throws -> NativeValue {
 	let first = arguments.first
 	switch builtin {
@@ -135,6 +146,7 @@ func evaluateCall(_ builtin: NativeBuiltin, _ arguments: [NativeValue], now: () 
 	case .abs: return .number(abs(first?.number ?? .nan))
 	case .floor: return .number((first?.number ?? .nan).rounded(.down))
 	case .round: return .number(javaScriptRound(first?.number ?? .nan))
+	case .encodeURIComponent: return .string(javaScriptEncodeURIComponent(first?.text ?? "undefined"))
 	case .max, .min:
 		var result: Double = builtin == .max ? -.infinity : .infinity
 		for value in arguments.map(\.number) {
@@ -227,6 +239,10 @@ func callMethod(_ method: NativeMethod, on target: NativeValue, _ arguments: [Me
 			let body = try function()
 			for (index, item) in items.enumerated() where try body([item, .number(Double(index)), target]).isTruthy { return .number(Double(index)) }
 			return .number(-1)
+		case .find:
+			let body = try function()
+			for (index, item) in items.enumerated() where try body([item, .number(Double(index)), target]).isTruthy { return item }
+			return .null
 		case .some:
 			let body = try function()
 			for (index, item) in items.enumerated() where try body([item, .number(Double(index)), target]).isTruthy { return .bool(true) }

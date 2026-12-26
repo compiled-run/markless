@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest';
-import { analyze } from '@tsrx/yuku';
+import { parse } from '@markless/yuku';
 import { isEventAttribute, normalizeEventName } from '../src/ast/events.ts';
+import { expressionSource } from '../src/ast/source.ts';
 import {
 	parseModule,
 	type MarklessCompileError,
@@ -32,7 +33,7 @@ test('reshapes parser recovery channels into Markless-owned error and comment sh
 	const source = '/* lead */ const = ;';
 	const errors: MarklessCompileError[] = [];
 	const comments: MarklessParserComment[] = [];
-	const program = parseModule(source, 'broken.tsrx', {
+	const program = parseModule(source, 'broken.tsui', {
 		collect: true,
 		errors,
 		comments,
@@ -43,7 +44,7 @@ test('reshapes parser recovery channels into Markless-owned error and comment sh
 		expect.objectContaining({
 			name: 'SyntaxError',
 			type: 'fatal',
-			fileName: 'broken.tsrx',
+			fileName: 'broken.tsui',
 			pos: expect.any(Number),
 			end: expect.any(Number),
 			loc: expect.objectContaining({
@@ -55,7 +56,7 @@ test('reshapes parser recovery channels into Markless-owned error and comment sh
 	expect(comments).toEqual([
 		expect.objectContaining({ type: 'Block', value: ' lead ', start: 0, end: 10 }),
 	]);
-	expect(() => parseModule(source, 'broken.tsrx')).toThrow(SyntaxError);
+	expect(() => parseModule(source, 'broken.tsui')).toThrow(SyntaxError);
 });
 
 test('reports parser diagnostics on the authored tokens', () => {
@@ -72,7 +73,7 @@ test('reports parser diagnostics on the authored tokens', () => {
 
 	const anchors = cases.map(({ source }, index) => {
 		const errors: MarklessCompileError[] = [];
-		parseModule(source, `anchor-${index}.tsrx`, { collect: true, errors });
+		parseModule(source, `anchor-${index}.tsui`, { collect: true, errors });
 		return errors[0]?.pos;
 	});
 
@@ -86,13 +87,13 @@ test('classifies recoverable duplicate bindings as usage diagnostics', () => {
 	<span>{repeated}</span>
 }`;
 	const errors: MarklessCompileError[] = [];
-	const program = parseModule(source, 'Duplicate.tsrx', { loose: true, errors });
+	const program = parseModule(source, 'Duplicate.tsui', { loose: true, errors });
 	const secondBinding = source.indexOf('repeated', source.indexOf('repeated') + 1);
 
 	expect(program.type).toBe('Program');
 	expect(errors).toEqual([
 		expect.objectContaining({
-			message: expect.stringContaining("Identifier 'repeated' has already been declared"),
+			message: expect.stringContaining("Cannot redeclare block-scoped variable 'repeated'"),
 			type: 'usage',
 			pos: secondBinding,
 		}),
@@ -103,7 +104,7 @@ test('keeps loose recovery and comments, and names events the way the compiler d
 	const comments: MarklessParserComment[] = [];
 	const program = parseModule(
 		'export function App() @{ <div>{/* kept */}<span>text</div> }',
-		'App.tsrx',
+		'App.tsui',
 		{ collect: true, loose: true, comments },
 	);
 
@@ -131,7 +132,7 @@ test('reads control-flow fields on the wrapper itself, an @else if as an @if, an
 }`);
 
 	const repeat = findNode(program, 'JSXForExpression');
-	for (const field of ['left', 'right', 'body', 'index', 'key', 'empty']) {
+	for (const field of ['left', 'right', 'body', 'index', 'key']) {
 		expect(repeat[field]).toBeTruthy();
 	}
 	const boundary = findNode(program, 'JSXTryExpression');
@@ -141,9 +142,66 @@ test('reads control-flow fields on the wrapper itself, an @else if as an @if, an
 	const [first] = choice.cases as AstNode[];
 	expect((first!.consequent as AstNode[]).map((node) => node.type)).toEqual(['JSXElement']);
 
-	const branch = findNode(program, 'JSXIfExpression');
+	const branch = findNode(
+		(findNode(program, 'JSXElement').children as AstNode[]).filter(
+			(child) => child.type === 'JSXIfExpression' && child.alternate,
+		),
+		'JSXIfExpression',
+	);
 	expect((branch.alternate as AstNode).type).toBe('JSXIfExpression');
 	expect(((branch.alternate as AstNode).alternate as AstNode).type).toBe('BlockStatement');
+});
+
+test('reads an @empty arm holding a component as the @if after its list that shows while the list has no rows, and keeps it for the type checker', () => {
+	const source = `export function Shelf({ books, extra }) @{
+	<ul>
+		@for (const book of books ?? extra; key book) { <li>{book}</li> } @empty { <li><None /></li> }
+	</ul>
+}`;
+	const children = (findNode(parseModule(source), 'JSXElement').children as AstNode[]).filter(
+		(child) => child.type !== 'JSXText',
+	);
+	expect(children.map((child) => child.type)).toEqual(['JSXForExpression', 'JSXIfExpression']);
+	const [repeat, empty] = children as [AstNode, AstNode];
+	expect(repeat.empty).toBeNull();
+	expect(expressionSource(empty.test as AstNode, source)).toBe('!(books ?? extra)?.length');
+	expect(source.slice(empty.start as number, empty.end as number)).toBe('{ <li><None /></li> }');
+	expect(empty.alternate).toBeNull();
+
+	const authored = findNode(parseModule(source, 'module.tsui', { authoredEmptyArms: true }), 'JSXForExpression');
+	expect((authored.empty as AstNode).type).toBe('BlockStatement');
+});
+
+test('keeps an @empty arm of plain elements, text and values on its list, which renders it without a branch', () => {
+	const list = findNode(
+		parseModule(`export function Shelf({ books, note }) @{
+	<ul>@for (const book of books; key book) { <li>{book}</li> } @empty { <li title={note}>None, <b>{note}</b></li> }</ul>
+}`),
+		'JSXElement',
+	);
+	const children = (list.children as AstNode[]).filter((child) => child.type !== 'JSXText');
+	expect(children.map((child) => child.type)).toEqual(['JSXForExpression']);
+	expect((children[0]!.empty as AstNode).type).toBe('BlockStatement');
+});
+
+test('keeps rows that are a whole @if arm with their @empty arm, which that arm rebuilds', () => {
+	const repeat = findNode(
+		parseModule(`export function Shelf({ books, open }) @{
+	<ul>@if (open) { @for (const book of books; key book) { <li>{book}</li> } @empty { <li><None /></li> } }</ul>
+}`),
+		'JSXForExpression',
+	);
+	expect((repeat.empty as AstNode).type).toBe('BlockStatement');
+});
+
+test('keeps a list inside a @try with its @empty arm', () => {
+	const repeat = findNode(
+		parseModule(`export function Shelf({ books }) @{
+	<div>@try { <ul>@for (const book of books; key book) { <li>{book}</li> } @empty { <li><None /></li> }</ul> } @pending { <p>Wait</p> }</div>
+}`),
+		'JSXForExpression',
+	);
+	expect((repeat.empty as AstNode).type).toBe('BlockStatement');
 });
 
 test('drops comment lines and empty containers among JSX children, and keeps `//` that is text', () => {
@@ -164,7 +222,7 @@ test('drops comment lines and empty containers among JSX children, and keeps `//
 	expect(url?.value).toBe('see http://example.com');
 });
 
-test('resolves TSRX identifiers to their bindings, with the node and span of each use', () => {
+test('resolves TSUI identifiers to their bindings, with the node and span of each use', () => {
 	const source = [
 		'import { state } from "@markless/core";',
 		'',
@@ -176,7 +234,7 @@ test('resolves TSRX identifiers to their bindings, with the node and span of eac
 		'',
 	].join('\n');
 
-	const module = analyze(source);
+	const module = parse(source, { analyze: true });
 
 	expect(module.bindings.map((binding) => binding.name)).toEqual(
 		expect.arrayContaining(['state', 'Counter', 'total', 'bump']),
@@ -223,7 +281,7 @@ test('analyzes a module whose names and shape differ from the counter fixture', 
 		'',
 	].join('\n');
 
-	const module = analyze(source);
+	const module = parse(source, { analyze: true });
 	expect(module.bindings.map((binding) => binding.name)).toEqual(
 		expect.arrayContaining(['computed', 'state', 'Panel', 'label', 'upper', 'event']),
 	);

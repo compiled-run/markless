@@ -79,7 +79,7 @@ export async function closureOf(
 		const graph: ProjectGraph = await createProjectGraph({ files, tracked, packages });
 		const next = new Set<string>();
 		for (const path of files.keys()) {
-			const module = graph.analyzer.module(path)!;
+			const module = graph.analyzer.files.get(path)!;
 			const targets = [...new Set(graph.dependenciesOf(path))];
 			edges.set(path, targets);
 			packageImports.set(
@@ -88,12 +88,12 @@ export async function closureOf(
 					.filter(
 						(record) =>
 							!record.typeOnly &&
-							!record.resolvedModule &&
+							!record.resolvedFile &&
 							!/^[./]/.test(record.specifier),
 					)
 					.map((record) => ({
 						from: record.specifier,
-						name: record.isNamespace ? '*' : record.name,
+						name: record.kind === 'namespace' || record.kind === 'importEquals' ? '*' : record.name,
 					})),
 			);
 			for (const target of targets)

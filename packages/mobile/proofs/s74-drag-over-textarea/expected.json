@@ -1,0 +1,36 @@
+{
+	"rung": "S74",
+	"name": "On Android a short drag over a text area that does not hold the keyboard leaves it unfocused, as Chrome does (iOS Safari focuses it, and so does the iOS host); a tap still focuses it",
+	"steps": [
+		{
+			"visible": ["New note", "Not editing", "Note"],
+			"absent": ["Editing note"]
+		},
+		{
+			"do": {
+				"swipe": {
+					"from": [50, 50],
+					"to": [50, 47]
+				}
+			},
+			"visible": ["New note", "Note"],
+			"visibleOn": {
+				"android": ["Not editing"]
+			}
+		},
+		{
+			"do": {
+				"type": {
+					"field": "Note",
+					"text": "Milk",
+					"keepKeyboard": true
+				}
+			},
+			"visible": ["Editing note"],
+			"absent": ["Not editing"],
+			"fields": {
+				"Note": "Milk"
+			}
+		}
+	]
+}

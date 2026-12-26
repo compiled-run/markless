@@ -29,6 +29,8 @@ public enum NativeEventField: String, Sendable {
 public enum NativeBuiltin: String, Sendable {
 	case string = "String", number = "Number", boolean = "Boolean"
 	case abs = "Math.abs", floor = "Math.floor", max = "Math.max", min = "Math.min", round = "Math.round"
+	/// UTF-8 percent-escapes of the text, keeping `A-Z a-z 0-9 - _ . ! ~ * ' ( )`.
+	case encodeURIComponent
 	/// The device's clock, in milliseconds since 1970 (UTC).
 	case dateNow = "Date.now"
 	/// `new Date(ms).toISOString()`.
@@ -37,7 +39,7 @@ public enum NativeBuiltin: String, Sendable {
 
 /// A value computed from cells, with JavaScript's meaning (see `JavaScript.swift`).
 public enum NativeMethod: String, Sendable {
-	case filter, map, findIndex, some, every, includes, indexOf, join, concat, slice, reverse, toReversed
+	case filter, map, findIndex, find, some, every, includes, indexOf, join, concat, slice, reverse, toReversed
 	case toUpperCase, toLowerCase, trim
 }
 
@@ -338,6 +340,8 @@ public enum NativeEventName: String, Sendable {
 	case close
 	/// The keyboard's return key in a single-line text field.
 	case enter
+	/// A scroll box's content moved, by a drag or `scrollIntoView()`: sent at most once a frame, after the move.
+	case scroll
 	/// A form's, run only by a `submit` op.
 	case submit
 	/// A range input let go after its value moved: the web's `change` on it.
@@ -352,6 +356,10 @@ public enum NativeEventName: String, Sendable {
 	case idle
 	/// Some of the element is on the screen; once for each shown instance.
 	case visible
+	/// The element's instance is on the screen: its `attach` behavior runs once for it.
+	case attach
+	/// The cleanup that instance's `attach` returned, run by the runtime in the event that removed it; never an action.
+	case detach
 	/// A person chose an option (its instance id is the action's host) in its `<select>`'s list; never a payload event.
 	case choose
 	/// A touch going down, moving, lifting, or taken by the platform for a scroll: the runtime raises the browser's pointer
@@ -724,17 +732,17 @@ public struct NativeRoute: Equatable, Sendable {
 	public let pattern: String
 	public let params: [String]
 
-	/// The params a path opens this page with: a `[name]` segment matches one URL-decoded segment; nil when it does not match.
+	/// The params a path opens this page with: a `[name]` segment matches one URL-decoded segment, kept as written when its escapes are malformed, as the web router does; nil when it does not match.
 	public func match(_ path: String) -> [NativeRouteParam]? {
 		let want = pattern.split(separator: "/", omittingEmptySubsequences: true)
 		let have = path.split(separator: "/", omittingEmptySubsequences: true)
 		guard want.count == have.count else { return nil }
 		var found: [NativeRouteParam] = []
 		for (segment, actual) in zip(want, have) {
+			let decoded = String(actual).removingPercentEncoding ?? String(actual)
 			if segment.hasPrefix("["), segment.hasSuffix("]") {
-				guard let decoded = String(actual).removingPercentEncoding else { return nil }
 				found.append(NativeRouteParam(name: String(segment.dropFirst().dropLast()), value: decoded))
-			} else if segment != actual {
+			} else if segment != decoded {
 				return nil
 			}
 		}
@@ -812,6 +820,20 @@ public struct NativeHandler: Equatable, Sendable {
 }
 
 /// A decoded and cross-checked `markless.native-view/0` payload.
+/// Outputs a host reads again after an event: nodes (a text's parts, an element's bindings, a branch's tests, a list's rows, a sheet's `open`), slots, style cases and the title.
+public struct NativeReaderSet: Equatable, Sendable {
+	public var nodes: [String] = []
+	public var slots: [String] = []
+	public var cases: [String] = []
+	public var title = false
+}
+
+/// By cell id (a row's cell without its row key), the outputs that read it; `always` read what no cell holds, after every event.
+public struct NativeReaders: Equatable, Sendable {
+	public let cells: [String: NativeReaderSet]
+	public let always: NativeReaderSet
+}
+
 public struct NativeViewPayload: Equatable, Sendable {
 	public let component: String
 	public let route: NativeRoute?
@@ -843,7 +865,7 @@ public struct NativeViewPayload: Equatable, Sendable {
 		a.component == b.component && a.route == b.route && a.cells == b.cells && a.nodes == b.nodes && a.events == b.events
 			&& a.handlers == b.handlers && a.title == b.title && a.objects == b.objects && a.forms == b.forms && a.valueMissing.map(\.locale) == b.valueMissing.map(\.locale)
 			&& a.valueMissing.map(\.messages) == b.valueMissing.map(\.messages) && a.tooLong.map(\.locale) == b.tooLong.map(\.locale)
-			&& a.tooLong.map(\.message) == b.tooLong.map(\.message) && a.script == b.script && a.tapPoints == b.tapPoints && a.documentEvents == b.documentEvents && a.slots == b.slots && a.styleCases == b.styleCases
+			&& a.tooLong.map(\.message) == b.tooLong.map(\.message) && a.script == b.script && a.tapPoints == b.tapPoints && a.documentEvents == b.documentEvents && a.slots == b.slots && a.styleCases == b.styleCases && a.readers == b.readers
 			&& a.numberMessages.map(\.locale) == b.numberMessages.map(\.locale) && a.numberMessages.map(\.messages) == b.numberMessages.map(\.messages)
 			&& a.typeMismatch.map(\.locale) == b.typeMismatch.map(\.locale) && a.typeMismatch.map(\.message) == b.typeMismatch.map(\.message)
 	}
@@ -853,6 +875,8 @@ public struct NativeViewPayload: Equatable, Sendable {
 	public var tapPoints = false
 	/// A script adds listeners to the document: the host reports every touch and its moves, which bubble to them.
 	public var documentEvents = false
+	/// Which outputs read each cell; nil when nothing does.
+	public var readers: NativeReaders? = nil
 
 	public static func decode(_ data: Data) throws -> NativeViewPayload {
 		try decode(JSONValue.parse(data))
@@ -860,7 +884,7 @@ public struct NativeViewPayload: Equatable, Sendable {
 
 	public static func decode(_ json: JSONValue) throws -> NativeViewPayload {
 		let root = try Reader(json, at: "payload")
-		let fields = try root.object(required: ["version", "component", "cells", "nodes", "events", "handlers"], optional: ["route", "title", "objects", "forms", "valueMissing", "tooLong", "numberMessages", "typeMismatch", "script", "tapPoints", "slots", "styleCases", "documentEvents"])
+		let fields = try root.object(required: ["version", "component", "cells", "nodes", "events", "handlers"], optional: ["route", "title", "objects", "forms", "valueMissing", "tooLong", "numberMessages", "typeMismatch", "script", "tapPoints", "slots", "styleCases", "documentEvents", "readers"])
 		let version = try fields["version"].string()
 		guard version == nativeViewVersion else {
 			throw PayloadError(path: "payload.version", reason: "unsupported version \"\(version)\", this host reads \(nativeViewVersion)")
@@ -1214,6 +1238,36 @@ public struct NativeViewPayload: Equatable, Sendable {
 			guard try fields["tapPoints"].bool() else { throw PayloadError(path: "payload.tapPoints", reason: "true when present") }
 			payload.tapPoints = true
 		}
+		if fields.has("readers") {
+			let r = try fields["readers"].object(["cells", "always"])
+			let nodeIds = Set(payload.nodes.map(\.id))
+			let slotIds = Set(payload.slots.map(\.id))
+			let cellIds = Set(payload.cells.map(\.id))
+			func set(_ reader: Reader) throws -> NativeReaderSet {
+				let f = try reader.object(required: [], optional: ["nodes", "slots", "cases", "title"])
+				func ids(_ key: String, _ known: Set<String>) throws -> [String] {
+					guard f.has(key) else { return [] }
+					return try f[key].array().map { item in
+						let id = try item.string()
+						guard known.contains(id) else { throw item.fail("names unknown \"\(id)\"") }
+						return id
+					}
+				}
+				var out = NativeReaderSet(nodes: try ids("nodes", nodeIds), slots: try ids("slots", slotIds), cases: try ids("cases", caseIds))
+				if f.has("title") {
+					guard try f["title"].bool() else { throw PayloadError(path: "\(reader.path).title", reason: "true when present") }
+					out.title = true
+				}
+				return out
+			}
+			let cells = try r["cells"]
+			var byCell: [String: NativeReaderSet] = [:]
+			for cell in try cells.keys() {
+				guard cellIds.contains(cell) else { throw cells.fail("names unknown cell \"\(cell)\"") }
+				byCell[cell] = try set(try cells.field(cell))
+			}
+			payload.readers = NativeReaders(cells: byCell, always: try set(try r["always"]))
+		}
 		try payload.check()
 		return payload
 	}
@@ -1370,14 +1424,20 @@ public struct NativeViewPayload: Equatable, Sendable {
 	}
 
 	private static func decodeScript(_ reader: Reader) throws -> NativeScript {
-		let fields = try reader.object(["id", "source", "services"])
+		let fields = try reader.object(required: ["id", "source", "services"], optional: ["shared"])
 		return NativeScript(
 			id: try fields["id"].string(), source: try fields["source"].string(),
 			services: try fields["services"].array().map { service in
 				let name = try service.string()
 				guard let known = NativeScriptService(rawValue: name) else { throw service.fail("unknown script service \"\(name)\"") }
 				return known
-			})
+			},
+			shared: fields.has("shared")
+				? try fields["shared"].array().map { part in
+					let p = try part.object(["id", "source"])
+					return NativeScriptPart(id: try p["id"].string(), source: try p["source"].string())
+				}
+				: [])
 	}
 
 	private static func decodeBindings(_ reader: Reader) throws -> [NativeScriptBinding] {
@@ -1640,7 +1700,6 @@ public struct PayloadError: Error, CustomStringConvertible, Equatable {
 	public var description: String { "\(path): \(reason)" }
 }
 
-/// Typed, path-tracking access to a JSON value; every unexpected shape is a `PayloadError`.
 /// A repeat's `itemValues`: each field path its items' values are listed for, with those values.
 private func decodeItemValues(_ reader: Reader) throws -> [String: [NativeValue]] {
 	var out: [String: [NativeValue]] = [:]
@@ -1648,14 +1707,56 @@ private func decodeItemValues(_ reader: Reader) throws -> [String: [NativeValue]
 	return out
 }
 
+/// Where a value sits in the document: its parent's place and the key or index that leads from there.
+final class ReaderPlace: Sendable {
+	enum Step { case root(String), key(String), index(Int) }
+	let parent: ReaderPlace?
+	let step: Step
+
+	init(_ parent: ReaderPlace?, _ step: Step) {
+		self.parent = parent
+		self.step = step
+	}
+
+	static func text(_ parent: ReaderPlace?, _ step: Step) -> String {
+		switch step {
+		case let .root(path): path
+		case let .key(key): "\(parent.map { text($0.parent, $0.step) } ?? "").\(key)"
+		case let .index(index): "\(parent.map { text($0.parent, $0.step) } ?? "")[\(index)]"
+		}
+	}
+}
+
+/// Typed, path-tracking access to a JSON value; every unexpected shape is a `PayloadError`.
+/// The path is written out only when read (a failure), not for each of the values a large export holds.
 struct Reader {
 	let value: JSONValue
-	let path: String
+	/// The value was parsed keeping some of its text as the file wrote it (`JSONValue.parse(_:keepingTextOf:inItemsOf:)`).
+	let keptText: Bool
+	private let parent: ReaderPlace?
+	private let step: ReaderPlace.Step
 
-	init(_ value: JSONValue, at path: String) throws {
+	init(_ value: JSONValue, at path: String, keptText: Bool = false) throws {
 		self.value = value
-		self.path = path
+		self.keptText = keptText
+		parent = nil
+		step = .root(path)
 	}
+
+	private init(_ value: JSONValue, keptText: Bool, parent: ReaderPlace, step: ReaderPlace.Step) {
+		self.value = value
+		self.keptText = keptText
+		self.parent = parent
+		self.step = step
+	}
+
+	/// The value's JSON text: the file's own text where the parse kept it, else as JavaScript's `JSON.stringify` writes it.
+	func jsonText() -> String {
+		if keptText, case let .string(text) = value { return text }
+		return value.jsonText
+	}
+
+	var path: String { ReaderPlace.text(parent, step) }
 
 	func fail(_ reason: String) -> PayloadError { PayloadError(path: path, reason: reason) }
 
@@ -1667,7 +1768,7 @@ struct Reader {
 	func field(_ key: String) throws -> Reader {
 		guard case let .object(fields) = value else { throw fail("expected an object") }
 		guard let found = fields.first(where: { $0.0 == key }) else { throw fail("missing \"\(key)\"") }
-		return try Reader(found.1, at: "\(path).\(key)")
+		return Reader(found.1, keptText: keptText, parent: ReaderPlace(parent, step), step: .key(key))
 	}
 
 	/// Reads an object whose keys are exactly `expected`: a missing or unknown key is an error.
@@ -1722,7 +1823,8 @@ struct Reader {
 
 	func array() throws -> [Reader] {
 		guard case let .array(items) = value else { throw fail("expected an array") }
-		return try items.enumerated().map { try Reader($1, at: "\(path)[\($0)]") }
+		let place = ReaderPlace(parent, step)
+		return items.enumerated().map { Reader($1, keptText: keptText, parent: place, step: .index($0)) }
 	}
 }
 
@@ -1746,22 +1848,38 @@ public struct NativeAppPayload: Equatable, Sendable {
 		public let page: NativeViewPayload
 	}
 	public let routes: [Route]
+	/// False when the app draws its own header: no system navigation bar, as the web shows none.
+	public var navigationBar = true
+	/// True for a Mac window with no title bar of its own (`titlebar: "hiddenInset"`): the content reaches the window's top and the
+	/// window buttons sit over it.
+	public var hiddenTitlebar = false
 
 	public static func decode(_ data: Data) throws -> NativeAppPayload { try decode(JSONValue.parse(data)) }
 
 	public static func decode(_ json: JSONValue) throws -> NativeAppPayload {
-		let fields = try Reader(json, at: "app").object(["version", "routes"])
+		let fields = try Reader(json, at: "app").object(required: ["version", "routes"], optional: ["navigationBar", "titlebar"])
 		let version = try fields["version"].string()
 		guard version == nativeAppVersion else {
 			throw PayloadError(path: "app.version", reason: "unsupported version \"\(version)\", this host reads \(nativeAppVersion)")
 		}
-		return NativeAppPayload(routes: try fields["routes"].array().map { route in
+		if fields.has("navigationBar"), try fields["navigationBar"].bool() {
+			throw PayloadError(path: "app.navigationBar", reason: "is only ever false; leave it out for an app with a navigation bar")
+		}
+		var app = NativeAppPayload(routes: try fields["routes"].array().map { route in
 			let field = try route.object(["pattern", "params", "page"])
 			let page = try NativeViewPayload.decode(try field["page"].value)
 			let pattern = try field["pattern"].string()
 			guard page.route?.pattern == pattern else { throw PayloadError(path: route.path, reason: "the page's route is not \(pattern)") }
 			return Route(pattern: pattern, params: try field["params"].array().map { try $0.string() }, page: page)
 		})
+		app.navigationBar = !fields.has("navigationBar")
+		if fields.has("titlebar") {
+			guard try fields["titlebar"].string() == "hiddenInset" else {
+				throw PayloadError(path: "app.titlebar", reason: "is only ever \"hiddenInset\"; leave it out for the standard title bar")
+			}
+			app.hiddenTitlebar = true
+		}
+		return app
 	}
 
 	/// The route a path opens: the first in payload order whose segments match (a `[name]` segment takes one, URL-decoded).

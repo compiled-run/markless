@@ -5,6 +5,7 @@ import android.os.Handler
 import android.os.Looper
 import dev.markless.mobile.style.ShadowBox
 import dev.markless.mobile.style.ShadowPaint
+import dev.markless.mobile.style.ShadowStretch
 import java.lang.reflect.InvocationTargetException
 import java.nio.ByteBuffer
 import java.util.concurrent.Executors
@@ -45,30 +46,48 @@ internal class ShadowRaster private constructor() {
 		ArrayList(b.radii.map { (percent, value) -> radiusLength.newInstance(percent, value) }), dpr, radiusFaults,
 	) as List<Double>
 
-	private fun fill(b: ShadowBox, radii: List<Double>): Any = backdropFill.newInstance(
-		b.edges[0], b.edges[1], b.edges[2], b.edges[3], ArrayList(radii.subList(0, 8)), b.background.r.toDouble(), b.background.g.toDouble(),
+	private fun fill(b: ShadowBox, radii: List<Double>, e: List<Double> = b.edges): Any = backdropFill.newInstance(
+		e[0], e[1], e[2], e[3], ArrayList(radii.subList(0, 8)), b.background.r.toDouble(), b.background.g.toDouble(),
 		b.background.b.toDouble(), b.background.alpha.toDouble(),
 	)
 
 	/** The outer and the inset shadow layers. */
 	fun raster(p: ShadowPaint): Pair<ShadowBitmap?, ShadowBitmap?> {
 		val own = shape(p.box, p.dpr)
-		val backdrop = p.backdrop.map { fill(it, shape(it, p.dpr)) }
+		val fillRadii = p.backdrop.map { shape(it, p.dpr) }
+		val backdrop = p.backdrop.zip(fillRadii) { b, r -> fill(b, r) }
 		val shadows = ArrayList(p.shadows.map { shadowInput.newInstance(it.inset, it.x, it.y, it.blur, it.spread, it.color.r.toDouble(), it.color.g.toDouble(), it.color.b.toDouble(), it.color.alpha.toDouble()) })
 		val e = p.box.edges
-		val outer = if (!p.hasOuter) null else bitmap(call(outerOver, e[0], e[1], e[2], e[3], ArrayList(own.subList(0, 8)), p.box.background.alpha == 255, shadows, p.dpr, shadowFaults, ArrayList(backdrop)), e)
+		val radii = own.subList(0, 8)
+		// A box larger than its corners rasters a small box with the same corners, stretched (ShadowStretch says when it is exact).
+		val plan = if (!p.hasOuter) null else ShadowStretch.plan(e, radii, p.shadows, p.dpr, p.backdrop.zip(fillRadii) { b, r -> b.edges to r.subList(0, 8) })
+		val outer = when {
+			!p.hasOuter -> null
+			plan != null -> {
+				val s = plan.edges
+				val moved = p.backdrop.indices.map { fill(p.backdrop[it], fillRadii[it], plan.backdrop[it]) }
+				bitmap(call(outerOver, s[0], s[1], s[2], s[3], ArrayList(radii), p.box.background.alpha == 255, shadows, p.dpr, shadowFaults, ArrayList(moved)), e, plan)
+			}
+			else -> bitmap(call(outerOver, e[0], e[1], e[2], e[3], ArrayList(radii), p.box.background.alpha == 255, shadows, p.dpr, shadowFaults, ArrayList(backdrop)), e)
+		}
 		val inset = if (!p.hasInset) null else bitmap(call(insetOver, e[0], e[1], e[2], e[3], ArrayList(p.box.borders), ArrayList(own.subList(8, 16)), shadows, p.dpr, shadowFaults, ArrayList(backdrop + fill(p.box, own))), e)
 		return outer to inset
 	}
 
+	/** A layer as a bitmap at its offset from the box; a small box's layer stretched to its box when [stretch] is given. */
 	@Suppress("UNCHECKED_CAST")
-	private fun bitmap(layer: Any, box: List<Double>): ShadowBitmap? {
+	private fun bitmap(layer: Any, box: List<Double>, stretch: ShadowStretch? = null): ShadowBitmap? {
 		val (l, t, r, b) = layerEdges.map { it.invoke(layer) as Double }
-		val w = whole(r - l)
-		val h = whole(b - t)
+		var w = whole(r - l)
+		var h = whole(b - t)
 		if (w <= 0 || h <= 0) return null
-		val bytes = layerRgba.invoke(layer) as ByteArray
+		var bytes = layerRgba.invoke(layer) as ByteArray
 		if (bytes.size != w * h * 4) throw MarklessHostError("a shadow layer of ${bytes.size} bytes is not ${w}x$h RGBA")
+		if (stretch != null) {
+			bytes = stretch.stretch(bytes, whole(l), whole(t), w, h)
+			w += stretch.dx
+			h += stretch.dy
+		}
 		val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
 		bitmap.copyPixelsFromBuffer(ByteBuffer.wrap(bytes))
 		return Triple(bitmap, whole(l - box[0]), whole(t - box[1]))

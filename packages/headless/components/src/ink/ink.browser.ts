@@ -2,7 +2,7 @@ import { cleanup, render, renderSSR } from '@markless/vitest-browser';
 import axe from 'axe-core';
 import { page, userEvent } from 'vite-plus/test/browser';
 import { afterEach, expect, test } from 'vitest';
-import { clearDevServerErrorOverlay } from '../../test-support/dev-error-overlay.ts';
+import { refusedWithoutErrorScreen } from '../../test-support/dev-error-overlay.ts';
 import {
 	heldPaths,
 	joinPaths,
@@ -16,14 +16,14 @@ import {
 	withoutLast,
 	type InkPoint,
 } from './ink-stroke.ts';
-import Basic from './scenarios/basic.tsrx';
-import Buttons from './scenarios/buttons.tsrx';
-import Controlled from './scenarios/controlled.tsrx';
-import Disabled from './scenarios/disabled.tsrx';
-import Form from './scenarios/form.tsrx';
-import PressureOff from './scenarios/pressure-off.tsrx';
-import Readonly from './scenarios/readonly.tsrx';
-import Signature from './scenarios/signature.tsrx';
+import Basic from './scenarios/basic.tsui';
+import Buttons from './scenarios/buttons.tsui';
+import Controlled from './scenarios/controlled.tsui';
+import Disabled from './scenarios/disabled.tsui';
+import Form from './scenarios/form.tsui';
+import PressureOff from './scenarios/pressure-off.tsui';
+import Readonly from './scenarios/readonly.tsui';
+import Signature from './scenarios/signature.tsui';
 
 // A refusal is only proved by time passing: a gesture crosses the driver, the
 // dispatch and the family's demand load before anything it moved can be read.
@@ -846,8 +846,6 @@ test('a stroke abandoned mid-flight leaves the surface ready for the next one', 
 // The diagnostic text itself is pinned in
 // packages/compiler/test/cross-module-shared-method.test.ts.
 test('undo() called from a consumer module is refused at build time', async () => {
-	await expect(import('./scenarios/method.tsrx')).rejects.toThrow();
-	// The dev server paints the refusal over the tester page, outside the iframe
-	// cleanup() owns; left up it swallows every later real gesture in the lane.
-	await expect.poll(() => clearDevServerErrorOverlay()).toBeGreaterThan(0);
+	await expect(import('./scenarios/method.tsui')).rejects.toThrow();
+	await refusedWithoutErrorScreen(new URL('./scenarios/method.tsui?import', import.meta.url));
 });

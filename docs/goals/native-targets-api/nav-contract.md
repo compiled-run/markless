@@ -93,7 +93,9 @@ Both hosts:
 - Match a path against `routes` in order (section 1). Open the back stack for the launch path (section 3).
 - Wire `activate` on elements inside rows, dispatching with the instance id.
 - Apply `navigate` (push or replace), `title`, and leave Back to the platform, keeping each screen's views and runtime.
-- Show the page's title in the system navigation bar.
+- Show the page's title in the system navigation bar, unless the app payload says `navigationBar: false` (app.json
+  `"navigationBar": false`, for an app that draws its own header, as the web shows no bar): then show no bar, and Back
+  is the platform's gesture (Android's back, iOS's edge swipe).
 - Pass the conformance vectors in `packages/mobile/conformance/navigation.json` (`markless.native-app-conformance/0`):
   the stack (paths), title and texts after each action, Back included.
 

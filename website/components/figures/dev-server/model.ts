@@ -1,21 +1,21 @@
 // The dev server run as the figure plays it: the command the reader types, the lines the dev script really prints for the 0.5.0 starter, and the starter's first page.
 import { type ManagerId, scriptCommand } from '../../docs/walkthrough/facts.ts';
 import { completion, isInvalid, NO_WAIT, ranWith, tidy, waitsOf } from '../create/managers.ts';
-import starterManifest from '../../../../packages/cli/templates/formats/node/package.json' with { type: 'json' };
+import { dependencies } from '../../../../packages/cli/templates/formats/node/package.json';
 
 export { tidy };
 export const TARGET = 'my-markless-app';
-export const PAGE_FILE = 'pages/index.tsrx';
+export const PAGE_FILE = 'pages/index.tsui';
 /** Nitro's dev server takes port 3000 unless it is busy. */
 export const PORT = 3000;
 /** The Vite+ banner names the vite-plus version the starter pins. */
-export const BANNER = `VITE+ v${starterManifest.dependencies['vite-plus']}`;
+export const BANNER = `VITE+ v${dependencies['vite-plus']}`;
 export const HOST = `localhost:${PORT}`;
 export const URL_LINE = `http://${HOST}/`;
 /** The commands that run the dev script with each manager. */
 export const devCommands = (manager: ManagerId): readonly string[] => [scriptCommand(manager, 'dev')];
 
-/** The starter page from packages/cli/templates/starters/minimal/pages/index.tsrx. */
+/** The starter page from packages/cli/templates/starters/minimal/pages/index.tsui. */
 export const HEADING = 'Markless Router';
 export const LABEL = 'Count';
 

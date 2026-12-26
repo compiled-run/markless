@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import NestedForAsync from './fixtures/nested-for-async.tsrx';
-import NestedForOuter from './fixtures/nested-for-outer.tsrx';
+import NestedForAsync from './fixtures/nested-for-async.tsui';
+import NestedForOuter from './fixtures/nested-for-outer.tsui';
 
 // Attributes on an inner @for row may read the outer row's item.
 afterEach(() => cleanup());

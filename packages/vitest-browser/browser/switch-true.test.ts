@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import Battery from './switch-true/battery.tsrx';
-import Season from './switch-true/season.tsrx';
+import Battery from './switch-true/battery.tsui';
+import Season from './switch-true/season.tsui';
 
 // `@switch (true)` with condition cases picks the first case whose test holds and re-decides on every write the tests read.
 afterEach(() => cleanup());

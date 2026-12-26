@@ -1,11 +1,11 @@
 {
 	"perPage": {
-		"/": 141881,
-		"/new": 33395,
-		"/notes/[id]": 80994
+		"/": 143683,
+		"/new": 33625,
+		"/notes/[id]": 81676
 	},
-	"perPageTotal": 256270,
-	"app": 215339,
+	"perPageTotal": 258984,
+	"app": 218161,
 	"targets": {
 		"ios": {
 			"writeLists": 10,

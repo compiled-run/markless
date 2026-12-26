@@ -1,0 +1,53 @@
+{
+	"rung": "N23",
+	"name": "A page's handler runs whole as JavaScript on a shared() store from another module: it awaits the store's async method, reads the store, then calls a method that hands a library a callback writing the store's cells from timers, and both pages show those same app-wide cells",
+	"steps": [
+		{
+			"visible": [
+				"Shared script",
+				"Feed idle",
+				"Ticks 0",
+				"Answer none",
+				"Send nothing",
+				"Send hello",
+				"Open other"
+			],
+			"title": "Home"
+		},
+		{
+			"do": {
+				"tap": "Send nothing"
+			},
+			"visible": ["Answer no", "Feed idle", "Ticks 0"],
+			"absent": ["Answer none"]
+		},
+		{
+			"do": {
+				"tap": "Send hello"
+			},
+			"visible": ["Answer yes", "Feed live"],
+			"absent": ["Answer no", "Feed idle", "Ticks 3"]
+		},
+		{
+			"do": {
+				"wait": 6000
+			},
+			"visible": ["Ticks 3"],
+			"absent": ["Ticks 0"]
+		},
+		{
+			"do": {
+				"tap": "Open other"
+			},
+			"visible": ["Other page", "Seen ticks 3", "Seen feed live"],
+			"title": "Other"
+		},
+		{
+			"do": {
+				"back": "button"
+			},
+			"visible": ["Shared script", "Ticks 3", "Answer yes"],
+			"title": "Home"
+		}
+	]
+}

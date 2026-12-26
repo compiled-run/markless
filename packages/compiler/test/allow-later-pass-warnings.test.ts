@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 import { collectTsrxModuleDiagnostics, compileTsrxModule } from '../src/index.ts';
 
 async function warnings(source: string) {
-	const result = await compileTsrxModule({ filename: 'src/Choice.tsrx', source, symbols: [] });
+	const result = await compileTsrxModule({ filename: 'src/Choice.tsui', source, symbols: [] });
 	return collectTsrxModuleDiagnostics(result)
 		.filter((diagnostic) => diagnostic.severity === 'warning')
 		.map((diagnostic) => [diagnostic.code, diagnostic.suppressed === true]);
@@ -13,7 +13,7 @@ const choice = (directive: string) => `export function Choice({ options, value }
 	<input
 		type="radio"
 		${directive}
-		checked={first === value}
+		checked={((option) => option === value)(first)}
 	/>
 }
 `;

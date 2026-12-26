@@ -2,7 +2,6 @@ import { rm, writeFile } from 'node:fs/promises';
 import { join } from 'pathe';
 import { expect, test, vi } from 'vitest';
 import { __marklessRefuseCrossSiteWrite } from '../src/index.ts';
-import { transformRequestFileSource } from '../src/request-files.ts';
 
 const own = 'https://shop.example';
 
@@ -58,16 +57,19 @@ test('a cached endpoint refuses a cross-site write before its cache can answer',
 	const stored = Response.json({ stored: true });
 	vi.doMock('nitro', () => ({ defineHandler: (handler: unknown) => handler }));
 	vi.doMock('nitro/cache', () => ({ defineCachedHandler: () => () => stored }));
-	const wrapper = transformRequestFileSource(
-		'api/tally.post.ts',
-		'export const cache = { maxAge: 60 };\nexport default function tally() { return { live: true }; }',
-	)!.code;
+	vi.resetModules();
 	const file = join(import.meta.dirname, `.cached-endpoint-${process.pid}.ts`);
-	await writeFile(file, wrapper);
+	await writeFile(
+		file,
+		'export const cache = { maxAge: 60 };\nexport default function tally() { return { live: true }; }',
+	);
 	try {
-		const { default: handler } = (await import(/* @vite-ignore */ file)) as {
-			default: (event: { req: Request; url: URL }) => Promise<Response>;
-		};
+		const route = await import(/* @vite-ignore */ file);
+		const { cachedEndpointHandler } = await import('../src/vite/runtime/cached-request-handler.ts');
+		const handler = cachedEndpointHandler(route.default, route.cache) as unknown as (event: {
+			req: Request;
+			url: URL;
+		}) => Promise<Response>;
 		const send = (headers: Record<string, string>) =>
 			handler({
 				req: new Request(`${own}/api/tally`, { method: 'POST', headers }),

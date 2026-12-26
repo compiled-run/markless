@@ -1,0 +1,25 @@
+{
+	"rung": "N19",
+	"name": "A text field that holds the keyboard when its key handler opens the next page keeps the focus events each phone gives it today: none on Android while covered or when Back shows it, one blur on iOS as UIKit pushes the next page",
+	"steps": [
+		{ "visible": ["Home page", "Focused 0", "Left 0"], "title": "Home" },
+		{
+			"do": { "type": { "field": "Site name", "text": "North yard", "keepKeyboard": true } },
+			"visible": ["Focused 1", "Left 0"],
+			"fields": { "Site name": "North yard" }
+		},
+		{ "do": { "submit": "Site name" }, "visible": ["Next page"], "absent": ["Home page"], "title": "Next" },
+		{
+			"do": { "back": "button" },
+			"visible": ["Home page", "Focused 1"],
+			"visibleOn": { "android": ["Left 0"], "ios": ["Left 1"] },
+			"absent": ["Next page"],
+			"title": "Home",
+			"onWeb": {
+				"why": "the web restores a page on Back from the server HTML it cached, so the page's state starts over; a native stack keeps the screen as it was left",
+				"visible": ["Home page", "Focused 0", "Left 0"],
+				"absent": ["Next page"]
+			}
+		}
+	]
+}

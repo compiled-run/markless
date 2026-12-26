@@ -1,29 +1,4 @@
-/**
- * Parity for `emitSymbolModule` — the general symbol-module path — and for the
- * value-source cluster it reaches, sketch item 4 of stage 1 in
- * `specs/framework/14-emission-codegen-migration.md`.
- *
- * Two things are measured here, because the unit builds two things.
- *
- * The value-source cluster (`supportedValueSource` through
- * `binaryValueOperatorPrecedence`) is the reason the character scanners exist:
- * object literals, arrays, parenthesized expressions, and the top-level commas,
- * ternaries, and colons those scanners hunt for. Every case in `VALUE_CASES`
- * runs both paths over the same authored expression and asserts they agree on
- * two things — whether the shape is supported at all, and what the supported
- * shapes emit once the printer has normalized both sides.
- *
- * The dispatcher is then measured end to end: real compiled fixtures, every
- * planned symbol whose kind has an AST path, printed and compared against the
- * module the compiler ships today.
- *
- * The dispatcher swap has landed: `emitSymbolModule` now routes every kind in
- * `SYMBOL_MODULE_AST_KINDS` through `emitSymbolModuleNodes`, so the shipped
- * module and the printed one are the same bytes, and that is what the dispatcher
- * tests below assert. The string value cluster is gone with the rest of the
- * scanner band, so the value tests that remain gate the node path alone:
- * support decisions, determinism, and the TSRX-node assertion.
- */
+// Which value expressions emission supports, and that every kind the dispatcher prints is the module the compiler ships.
 import { expect, test } from 'vitest';
 import type { LoweredStateRead, SemanticModuleImport } from '../src/artifacts.ts';
 import { compileTsrxModule } from '../src/compile-module.ts';
@@ -36,9 +11,9 @@ import {
 	findTsrxOnlyNodeType,
 	moduleProgramNode,
 	printEmittedModule,
-	type EmissionNode,
 	type EmissionPrintInput,
 } from '../src/passes/emit-codegen.ts';
+import { withUnloweredComponent } from './unlowered-emission.ts';
 import { moduleScopeLines } from '../src/passes/public-render/shared.ts';
 import {
 	buildSymbolModuleEmission,
@@ -53,7 +28,7 @@ import {
 	type ValueExpressionEmission,
 } from '../src/passes/symbol-modules.ts';
 
-const VALUE_FILE = '/workspace/app/src/Values.tsrx';
+const VALUE_FILE = '/workspace/app/src/Values.tsui';
 
 /** The graph reads every value case resolves against, by authored source. */
 const GRAPH_READS: ReadonlyArray<LoweredStateRead> = [
@@ -239,8 +214,7 @@ test('value emission is deterministic and reaches a reparse fixpoint', () => {
 		expect(ast, `${valueCase.name} did not build`).not.toBeNull();
 
 		// Prints twice and requires identical bytes and identical mappings, then
-		// reparses the emitted source and requires reprinting it to be a fixpoint
-		// (invariant 7 — no recorded probe establishes printer determinism).
+		// reparses the emitted source and requires reprinting it to be a fixpoint.
 		const emitted = assertDeterministicEmission(valueModule(ast!));
 
 		expect(emitted.map.sources ?? [], `${valueCase.name} map sources`).toEqual([VALUE_FILE]);
@@ -248,7 +222,7 @@ test('value emission is deterministic and reaches a reparse fixpoint', () => {
 	}
 });
 
-test('the TSRX-node assertion is live at the value site', () => {
+test('the TSUI-node assertion is live at the value site', () => {
 	const ast = buildValueExpressionEmission({
 		...valueInput('[count]'),
 		sourceFileName: VALUE_FILE,
@@ -258,14 +232,7 @@ test('the TSRX-node assertion is live at the value site', () => {
 	const clean = valueModule(ast!);
 	expect(findTsrxOnlyNodeType(clean.program)).toBeNull();
 
-	const program = clean.program as unknown as { readonly body: EmissionNode[] };
-	const poisoned: EmissionPrintInput = {
-		...clean,
-		program: {
-			...program,
-			body: [...program.body, { type: 'JSXCodeBlock' } as EmissionNode],
-		} as unknown as EmissionNode,
-	};
+	const poisoned = withUnloweredComponent(clean);
 
 	expect(() => printEmittedModule(poisoned)).toThrowError(EmissionDiagnosticError);
 	try {
@@ -290,7 +257,7 @@ const DISPATCHER_FIXTURES: ReadonlyArray<DispatcherFixture> = [
 		// A state initializer plus the DOM update its interpolation produces:
 		// two of the four migrated kinds from one module.
 		name: 'initializer-and-dom-update',
-		filename: '/workspace/app/src/App.tsrx',
+		filename: '/workspace/app/src/App.tsui',
 		source: `
 import { state } from '@markless/core';
 function initialWeight() { return 2; }
@@ -300,7 +267,7 @@ export function App() @{ let weight = state(initialWeight()); <main>{weight}</ma
 	{
 		// A behavior: the inline-arrow shape `canEmitBehaviorModule` accepts.
 		name: 'behavior',
-		filename: '/workspace/app/src/Behavior.tsrx',
+		filename: '/workspace/app/src/Behavior.tsui',
 		source: `
 export function App() @{
 	<canvas attach={(el) => { el.dataset.ready = 'yes'; }} />
@@ -310,7 +277,7 @@ export function App() @{
 	{
 		// An async computed runner, with its dependency declarations.
 		name: 'async-runner',
-		filename: '/workspace/app/src/AsyncComputed.tsrx',
+		filename: '/workspace/app/src/AsyncComputed.tsui',
 		source: `
 import { computed, state } from '@markless/core';
 
@@ -338,7 +305,7 @@ export function App() @{
 		// through the event-handler band, the derive is the one kind this
 		// dispatcher declines (its band is called by `emitSyncComputedDeriveModule`).
 		name: 'unmigrated-kinds',
-		filename: '/workspace/app/src/Handler.tsrx',
+		filename: '/workspace/app/src/Handler.tsui',
 		source: `
 import { computed, state } from '@markless/core';
 
@@ -355,7 +322,7 @@ export function App() @{
 		// callback: one fixture yielding both event-handler and callback-prop, the
 		// two kinds the event-handler band added to the dispatcher.
 		name: 'capture-callbacks',
-		filename: '/workspace/app/src/Captures.tsrx',
+		filename: '/workspace/app/src/Captures.tsui',
 		source: `function Child({ label, onTrace }: { label: string; onTrace: (payload: { value: number }, reason: string) => void }) @{
 	<button onClick={(event) => onTrace({ value: label.length }, event.type)}>{label}</button>
 }
@@ -368,7 +335,7 @@ export function App() @{
 		// shared-seed kind, whose module reads a prop and merges one field over
 		// the factory initial.
 		name: 'shared-seed',
-		filename: '/workspace/app/src/Seed.tsrx',
+		filename: '/workspace/app/src/Seed.tsui',
 		source: `
 import { shared, state } from '@markless/core';
 
@@ -484,7 +451,7 @@ test('the swapped production path is byte-equal to the printed module for every 
 	expect([...migratedKinds].sort()).toEqual([...SYMBOL_MODULE_AST_KINDS].sort());
 });
 
-test('the dispatcher declines exactly the kinds with no AST path, and names their unit', async () => {
+test('the dispatcher declines exactly the kinds with no AST path, and names who emits them', async () => {
 	const declined = new Set<string>();
 	const built = new Set<string>();
 
@@ -503,7 +470,7 @@ test('the dispatcher declines exactly the kinds with no AST path, and names thei
 	for (const kind of declined) {
 		expect(
 			SYMBOL_MODULE_UNMIGRATED_KINDS.has(kind as never),
-			`${kind} was declined but no unit owns it`,
+			`${kind} was declined but no emitter owns it`,
 		).toBe(true);
 	}
 
@@ -575,7 +542,7 @@ async function deriveModules(filename: string, source: string) {
 
 test('a module-scope const a derive reads is carried into the derive module', async () => {
 	const { modules, diagnostics } = await deriveModules(
-		'/workspace/app/src/DeriveConst.tsrx',
+		'/workspace/app/src/DeriveConst.tsui',
 		`
 import { computed, state } from '@markless/core';
 
@@ -601,7 +568,7 @@ export function App() @{
 
 test('a derive that names no module-scope declaration carries none', async () => {
 	const { modules } = await deriveModules(
-		'/workspace/app/src/DeriveNoConst.tsrx',
+		'/workspace/app/src/DeriveNoConst.tsui',
 		`
 import { computed, state } from '@markless/core';
 
@@ -622,7 +589,7 @@ export function App() @{
 
 test('carried declarations keep authored order, so a class is bound before it is used', async () => {
 	const { modules } = await deriveModules(
-		'/workspace/app/src/DeriveOrder.tsrx',
+		'/workspace/app/src/DeriveOrder.tsui',
 		`
 import { computed, state } from '@markless/core';
 
@@ -651,7 +618,7 @@ export function App() @{
 
 test('a carried declaration extending an imported base keeps that import', async () => {
 	const { modules } = await deriveModules(
-		'/workspace/app/src/DeriveImportedBase.tsrx',
+		'/workspace/app/src/DeriveImportedBase.tsui',
 		`
 import { computed, state } from '@markless/core';
 import { Base } from './base.ts';
@@ -698,7 +665,7 @@ async function behaviorModules(filename: string, source: string) {
 
 test('a module-scope const an attach behavior reads is carried into the behavior module', async () => {
 	const { modules, diagnostics } = await behaviorModules(
-		'/workspace/app/src/BehaviorConst.tsrx',
+		'/workspace/app/src/BehaviorConst.tsui',
 		`
 const LABEL = 'ready';
 
@@ -719,7 +686,7 @@ export function App() @{
 
 test('a behavior that names no module-scope declaration carries none', async () => {
 	const { modules } = await behaviorModules(
-		'/workspace/app/src/BehaviorNoConst.tsrx',
+		'/workspace/app/src/BehaviorNoConst.tsui',
 		`
 const UNUSED = 'idle';
 
@@ -735,7 +702,7 @@ export function App() @{
 
 test('carried behavior declarations keep authored order, so a class is bound before it is used', async () => {
 	const { modules } = await behaviorModules(
-		'/workspace/app/src/BehaviorOrder.tsrx',
+		'/workspace/app/src/BehaviorOrder.tsui',
 		`
 class Painter {
 	constructor(tone: string) { this.tone = tone; }
@@ -779,7 +746,7 @@ async function asyncRunnerModules(filename: string, source: string) {
 
 test('a module-scope const an async computed reads is carried into the runner module', async () => {
 	const { modules, diagnostics } = await asyncRunnerModules(
-		'/workspace/app/src/AsyncRunnerConst.tsrx',
+		'/workspace/app/src/AsyncRunnerConst.tsui',
 		`
 import { computed, state } from '@markless/core';
 
@@ -806,7 +773,7 @@ export function App() @{
 // Without its semicolon the carried const would run into the spliced `(async () => ...)` as a call.
 test('a semicolon-less module-scope arrow const an async computed calls is carried into the runner module', async () => {
 	const { modules, diagnostics } = await asyncRunnerModules(
-		'/workspace/app/src/AsyncRunnerArrowNoSemicolon.tsrx',
+		'/workspace/app/src/AsyncRunnerArrowNoSemicolon.tsui',
 		`
 import { computed, state } from '@markless/core';
 
@@ -831,7 +798,7 @@ export function App() @{
 
 test('semicolon-less module-scope consts a derive and a handler read are carried into their modules', async () => {
 	const result = await compileTsrxModule({
-		filename: '/workspace/app/src/ArrowNoSemicolonCarry.tsrx',
+		filename: '/workspace/app/src/ArrowNoSemicolonCarry.tsui',
 		source: `
 import { computed, state } from '@markless/core';
 
@@ -862,7 +829,7 @@ export function App() @{
 
 test('an async computed that names no module-scope declaration carries none', async () => {
 	const { modules } = await asyncRunnerModules(
-		'/workspace/app/src/AsyncRunnerNoConst.tsrx',
+		'/workspace/app/src/AsyncRunnerNoConst.tsui',
 		`
 import { computed, state } from '@markless/core';
 
@@ -883,7 +850,7 @@ export function App() @{
 
 test('carried runner declarations keep authored order, so a class is bound before it is used', async () => {
 	const { modules } = await asyncRunnerModules(
-		'/workspace/app/src/AsyncRunnerOrder.tsrx',
+		'/workspace/app/src/AsyncRunnerOrder.tsui',
 		`
 import { computed, state } from '@markless/core';
 
@@ -928,7 +895,7 @@ export function App() @{
 
 test('a shared seed naming a module-scope const is refused before it reaches the emitter', async () => {
 	const result = await compileTsrxModule({
-		filename: '/workspace/app/src/SharedSeedConst.tsrx',
+		filename: '/workspace/app/src/SharedSeedConst.tsui',
 		source: `
 import { shared, state } from '@markless/core';
 
@@ -966,7 +933,7 @@ test('a shared seed naming only a prop compiles, and carries no declaration', as
 	// still refused (`state-lowering-seed-scan.test.ts` pins both edges). A prop
 	// read is what the emitter is actually handed, and it names nothing to carry.
 	const result = await compileTsrxModule({
-		filename: '/workspace/app/src/SharedSeedProp.tsrx',
+		filename: '/workspace/app/src/SharedSeedProp.tsui',
 		source: `
 import { shared, state } from '@markless/core';
 
@@ -1070,7 +1037,7 @@ test('a module that binds the declaration it names is not reported', () => {
 
 test('a correctly carried derive module produces no unresolved-reference diagnostic', async () => {
 	const { diagnostics } = await deriveModules(
-		'/workspace/app/src/DeriveCarried.tsrx',
+		'/workspace/app/src/DeriveCarried.tsui',
 		`
 import { computed, state } from '@markless/core';
 

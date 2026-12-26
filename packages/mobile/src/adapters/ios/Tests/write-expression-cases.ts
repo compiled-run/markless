@@ -121,6 +121,10 @@ cases.push(
 	call('String'),
 	call('Number'),
 	call('Boolean'),
+	call('encodeURIComponent'),
+	call('encodeURIComponent', literal("mcp:one é/€ 😀?#% -_.!~*'()AZaz09")),
+	call('encodeURIComponent', literal(1.5)),
+	call('encodeURIComponent', literal(null)),
 	{ template: ['n=', literal(1.5), ', s=', literal(null), '!'] },
 	{ member: literal('héllo 😀'), property: 'length' },
 	{ if: literal(''), whenTrue: literal('yes'), whenFalse: literal('no') },
@@ -197,6 +201,12 @@ for (const target of [
 			target,
 			lambda(['value'], { binary: '===', left: local('value'), right: literal(1) }),
 		),
+		method(
+			'find',
+			target,
+			lambda(['value'], { binary: '===', left: local('value'), right: literal(1) }),
+		),
+		method('find', target, lambda(['value', 'index'], { binary: '>', left: local('index'), right: literal(0) })),
 	);
 	cases.push(
 		method(

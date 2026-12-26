@@ -3,7 +3,7 @@ import { compileTsrxModule } from '../../src/compile-module.ts';
 
 test('public render emission owns render facts in one canonical module export', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/App.tsrx',
+		filename: 'src/App.tsui',
 		source: `import { state } from '@markless/core';
 export function App() @{ let count = state(1); <button>{count}</button> }`,
 		symbols: [],

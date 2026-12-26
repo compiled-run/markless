@@ -1,0 +1,35 @@
+appId: ${APP_ID}
+name: s70-arm-select
+---
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - clearState
+- launchApp
+- assertVisible: No note open
+- assertVisible: Edit note
+- assertVisible: Not retagged
+- assertNotVisible: Work
+- assertNotVisible: Home
+- assertNotVisible: Ideas
+- assertVisible: Retag
+- tapOn: Edit note
+- assertVisible: Ideas
+- assertNotVisible: No note open
+- assertVisible: Ideas
+- assertVisible: Not retagged
+- assertNotVisible: No note open
+- assertNotVisible: Work
+- assertNotVisible: Home
+- assertVisible: Retag
+- tapOn: Tag
+- tapOn:
+    text: Work
+- assertVisible: Work
+- assertNotVisible: Ideas
+- assertVisible: Work
+- assertVisible: Retagged Work
+- assertNotVisible: Ideas
+- assertNotVisible: Home
+- assertVisible: Retag

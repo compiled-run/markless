@@ -1,0 +1,25 @@
+{
+	"event": "build-elements-wish-desk-buzz",
+	"range": [400, 900],
+	"takes": [
+		{
+			"take": "a",
+			"says": "A real phone vibrating on a hard desk, two short buzzes for a message, as the screen lights; one recording per variation, about 680 ms",
+			"vary": { "pitch": 0.3, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/369839.mp3@430+280", "freesound/537738.mp3@1010+280", "freesound/83704.mp3@395+300"],
+					"env": { "attack": 3, "hold": 220, "decay": 50 },
+					"gain": 0
+				},
+				{
+					"files": ["freesound/369839.mp3@430+280", "freesound/537738.mp3@1010+280", "freesound/83704.mp3@395+300"],
+					"at": 390,
+					"env": { "attack": 3, "hold": 220, "decay": 50 },
+					"gain": -1
+				}
+			],
+			"bus": { "tail": -46, "fade": 30 }
+		}
+	]
+}

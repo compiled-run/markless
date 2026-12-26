@@ -352,7 +352,25 @@
 					}
 				]
 			}
-		]
+		],
+		"readers": {
+			"cells": {
+				"state:size": {
+					"nodes": [
+						"h7",
+						"h8",
+						"h9",
+						"h11:text0"
+					]
+				},
+				"state:fired": {
+					"nodes": [
+						"h12:text0"
+					]
+				}
+			},
+			"always": {}
+		}
 	},
 	"initial": [
 		[

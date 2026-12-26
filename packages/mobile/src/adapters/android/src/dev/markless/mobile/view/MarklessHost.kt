@@ -47,6 +47,7 @@ import dev.markless.mobile.core.MemoryStore
 import dev.markless.mobile.core.arr
 import dev.markless.mobile.core.text
 import dev.markless.mobile.style.LazyList
+import dev.markless.mobile.style.LayoutPlan
 import dev.markless.mobile.style.Bands
 import dev.markless.mobile.core.Js
 import dev.markless.mobile.core.ScrollAlignment
@@ -71,6 +72,7 @@ import dev.markless.mobile.style.AnimationRun
 import dev.markless.mobile.style.Assignment
 import dev.markless.mobile.core.jsonNumber
 import dev.markless.mobile.style.StickyRow
+import dev.markless.mobile.style.InteractionLevel
 import dev.markless.mobile.style.Edges
 import dev.markless.mobile.style.paddingBox
 import dev.markless.mobile.style.BAND_KEY
@@ -78,6 +80,7 @@ import dev.markless.mobile.style.ScrollShift
 import dev.markless.mobile.style.ShadowPaint
 import dev.markless.mobile.style.OutlinePaint
 import dev.markless.mobile.style.StyleExport
+import dev.markless.mobile.style.RowInputs
 import dev.markless.mobile.style.shownRows
 import dev.markless.mobile.core.pickerContent
 import dev.markless.mobile.style.rowStates
@@ -104,14 +107,23 @@ fun interface FontSource {
 	fun bytes(id: String): ByteArray? = null
 }
 
+/** The faces loaded for drawing, kept for the process and shared by every page's host; read and written under its lock. */
+private object LoadedFonts {
+	/** By asset path. */
+	val assetTypefaces = HashMap<String, Typeface>()
+	val assetFonts = HashMap<String, android.graphics.fonts.Font>()
+	val systemFonts = HashMap<dev.markless.mobile.style.SystemFace, android.graphics.fonts.Font>()
+	val systemTypefaces = HashMap<dev.markless.mobile.style.SystemFace, Typeface>()
+}
+
 /** Faces bundled as APK assets at `markless-fonts/<hex>.ttf`, the hex of the font file's SHA-256, or `<name>.ttf` for a named face. */
 class AssetFonts(private val context: Context) : FontSource {
-	private val cache = HashMap<String, Typeface>()
-	override fun typeface(id: String): Typeface = cache.getOrPut(id) {
-		Typeface.createFromAsset(context.assets, path(id))
+	override fun typeface(id: String): Typeface = path(id).let { path ->
+		synchronized(LoadedFonts) { LoadedFonts.assetTypefaces.getOrPut(path) { Typeface.createFromAsset(context.assets, path) } }
 	}
-	private val faces = HashMap<String, android.graphics.fonts.Font>()
-	override fun font(id: String): android.graphics.fonts.Font = faces.getOrPut(id) { android.graphics.fonts.Font.Builder(context.assets, path(id)).build() }
+	override fun font(id: String): android.graphics.fonts.Font = path(id).let { path ->
+		synchronized(LoadedFonts) { LoadedFonts.assetFonts.getOrPut(path) { android.graphics.fonts.Font.Builder(context.assets, path).build() } }
+	}
 	override fun bytes(id: String): ByteArray? = if (!id.startsWith("sha256:")) null else try {
 		context.assets.open(path(id)).use { it.readBytes() }
 	} catch (e: java.io.IOException) {
@@ -131,18 +143,17 @@ class AssetFonts(private val context: Context) : FontSource {
  * own font; any other id goes to [bundled].
  */
 class SystemFonts(private val faces: Map<String, dev.markless.mobile.style.SystemFace>, private val bundled: FontSource) : FontSource {
-	private val fonts = HashMap<String, android.graphics.fonts.Font>()
-	private val typefaces = HashMap<String, Typeface>()
-
 	override fun font(id: String): android.graphics.fonts.Font {
 		val face = faces[id] ?: return bundled.font(id)
-		return fonts.getOrPut(id) {
-			val file = java.io.File("/system/fonts", face.file)
-			try {
-				android.graphics.fonts.Font.Builder(file).setTtcIndex(face.index)
-					.setFontVariationSettings(face.axes.entries.joinToString(", ") { "'${it.key}' ${it.value}" }).build()
-			} catch (e: java.io.IOException) {
-				throw MarklessHostError("system face $id: ${file.path} could not be read (${e.message})")
+		return synchronized(LoadedFonts) {
+			LoadedFonts.systemFonts.getOrPut(face) {
+				val file = java.io.File("/system/fonts", face.file)
+				try {
+					android.graphics.fonts.Font.Builder(file).setTtcIndex(face.index)
+						.setFontVariationSettings(face.axes.entries.joinToString(", ") { "'${it.key}' ${it.value}" }).build()
+				} catch (e: java.io.IOException) {
+					throw MarklessHostError("system face $id: ${file.path} could not be read (${e.message})")
+				}
 			}
 		}
 	}
@@ -150,8 +161,10 @@ class SystemFonts(private val faces: Map<String, dev.markless.mobile.style.Syste
 	override fun bytes(id: String): ByteArray? = if (id in faces) null else bundled.bytes(id)
 
 	override fun typeface(id: String): Typeface {
-		if (id !in faces) return bundled.typeface(id)
-		return typefaces.getOrPut(id) { Typeface.CustomFallbackBuilder(android.graphics.fonts.FontFamily.Builder(font(id)).build()).build() }
+		val face = faces[id] ?: return bundled.typeface(id)
+		return synchronized(LoadedFonts) {
+			LoadedFonts.systemTypefaces.getOrPut(face) { Typeface.CustomFallbackBuilder(android.graphics.fonts.FontFamily.Builder(font(id)).build()).build() }
+		}
 	}
 }
 
@@ -176,6 +189,8 @@ class MarklessHost(
 	now: () -> Double = { System.currentTimeMillis().toDouble() },
 	/** The query the page opens with (`?tab=done`), or "". */
 	search: String = "",
+	/** Where the page's top layers go (an open dialog, a lifted overlay, a stopped submit's message): an app page's own screen, else the activity's content. */
+	private val layers: ViewGroup? = null,
 ) {
 	constructor(
 		context: Context,
@@ -204,13 +219,29 @@ class MarklessHost(
 	private val naturals = HashMap<String, List<Double>>()
 	/** The natural sizes the page was last laid out with. */
 	private var laidOutNaturals: Map<String, List<Double>> = emptyMap()
+	/** The runtime's row inputs the page was last laid out with; null for a page without styled rows. */
+	private var laidOutRows: RowInputs? = null
 	/** The planted fault markless-fault-follows-stale: a new natural size does not lay the page out again. */
 	private val followsStale = (context as? android.app.Activity)?.intent?.getBooleanExtra("markless-fault-follows-stale", false) == true
+	/** The planted fault markless-fault-relayout: every layout at the page's size runs Dragon's plan twice. */
+	private val relayoutFault = (context as? android.app.Activity)?.intent?.flag(MarklessActivity.RELAYOUT_FAULT) == true
+
+	init {
+		WorkCounts.saw(WorkCounts.Event.Pages)
+	}
 	/** The entries Dragon has laid out at [laidOutFor], and the export holding them: a page lays out only the entries it shows. */
 	private val laidEntries = mutableSetOf<Int>()
 	private var laidExport: StyleExport? = null
 	private var layingOut = false
 	private val fonts: FontSource = if (style?.systemFaces.isNullOrEmpty()) bundledFonts else SystemFonts(style!!.systemFaces, bundledFonts)
+
+	init {
+		// Once the page's first frame is up and the main thread idles, so opening them never competes with the page's own open.
+		if (planned?.plan != null && planned.pageFaces.isNotEmpty() && planLayout != null) android.os.Looper.myQueue().addIdleHandler {
+			RowShaper.openAhead(planned.pageFaces, planned.systemFaces, fonts::bytes)
+			false
+		}
+	}
 	val runtime = Runtime(payload, store, params, preferredLanguages, now, AppScriptEngine, search = search).apply {
 		onScriptLog = { level, text -> Log.i(AppScriptEngine.TAG, "$level: $text") }
 		onScriptEntry = AppScriptEngine::entryRan
@@ -270,7 +301,8 @@ class MarklessHost(
 	private val pageBox: MarklessBox?
 	private val baseTextSize = TextView(context).textSize
 	private val expanded = HashMap<View, Boolean?>()
-	private val sheets = LinkedHashMap<String, SystemSheet>()
+	/** Each sheet's Material dialog, made once the page has drawn and the main thread is idle, or when first opened if sooner. */
+	private val sheets = LinkedHashMap<String, Lazy<SystemSheet>>()
 	/** The sheets shown at the last journal: one whose arm leaves closes, one whose arm comes while open opens. */
 	private var shownSheets: Set<String> = emptySet()
 	/** Each view's current attributes, for the relations and roles the accessibility delegate reports. */
@@ -373,6 +405,10 @@ class MarklessHost(
 	private val sheetLayouts = LinkedHashMap<String, SheetLayouts>()
 	/** Whether each styled sheet's content has had its first layout with the rows it shows. */
 	private var sheetsLaidOut = false
+	/** A sheet height's texts and rows it was last laid out with, and the entries laid out with them. */
+	private class SheetLaid(val texts: Map<String, String>, val rows: RowInputs, val entries: Set<Int>)
+	/** Each styled sheet height's last layout: a sheet lays out only the entries it shows. */
+	private val sheetsLaid = HashMap<Layout, SheetLaid>()
 
 	private fun sheetLayout(id: String): Layout? = sheetLayouts[id]?.let { it.layouts[it.current] }
 
@@ -459,6 +495,10 @@ class MarklessHost(
 	private var stickyAt = 0 to 0
 	/** The sticky move this host last added to each view's translation, which a placement does not undo. */
 	private val stickyApplied = HashMap<String, FloatArray>()
+	/** What each view was last placed with, by instance id. */
+	private val placed = HashMap<String, Placed>()
+	// Declared before init: building the page can open a dialog, which reads it.
+	private var cover: Cover = Cover.Shown
 
 	init {
 		val single = (payload.nodes.firstOrNull() as? Node.Element)?.takeIf { it.parent == null && it.arm == null && payload.nodes.count { n -> n.parent == null } == 1 }
@@ -476,7 +516,10 @@ class MarklessHost(
 				if (heights.any { it.interaction.isNotEmpty() }) content.onTouch = { e -> sheetLayout(sheet.id)?.let { interact(e, false, it) } }
 				content.setBackgroundColor(android.graphics.Color.WHITE)
 			}
-			sheets[sheet.id] = SystemSheet(context, sheet, content, onRest = { snapPoint, width, height -> rested(sheet.id, snapPoint, width, height) }) { closedByPlatform(sheet.id) }
+			val extent = sheetLayouts[sheet.id]?.let { s -> { snapPoint: Double -> s.layouts.getOrNull(s.snapPoints.indexOf(snapPoint))?.contentBottom()?.roundToInt() } }
+			sheets[sheet.id] = lazy(LazyThreadSafetyMode.NONE) {
+				SystemSheet(context, sheet, content, onRest = { snapPoint, width, height -> rested(sheet.id, snapPoint, width, height) }, closedByPlatform = { closedByPlatform(sheet.id) }, extent = extent, isCovered = { cover != Cover.Shown })
+			}
 		}
 		for (cell in payload.cells) cell.device?.let { runtime.device(cell.id, needDevice().read(it, cell.obj)) }
 		buildShown()
@@ -494,13 +537,36 @@ class MarklessHost(
 			override fun onViewDetachedFromWindow(view: View) = stopLoadEvents()
 		})
 		if (runtime.overlays().isNotEmpty()) root.post { overlays.mount() }
+		makeSheetsWhenIdle()
 	}
+
+	/** Makes the sheets' dialogs after the page's first frame, one per idle pass: a first Material sheet costs 12 to 28 ms. */
+	private fun makeSheetsWhenIdle() {
+		if (sheets.isEmpty()) return
+		root.viewTreeObserver.addOnDrawListener(object : android.view.ViewTreeObserver.OnDrawListener {
+			var seen = false
+			override fun onDraw() {
+				if (seen) return
+				seen = true
+				// A draw listener cannot remove itself while the draw runs.
+				root.post { root.viewTreeObserver.takeIf { it.isAlive }?.removeOnDrawListener(this) }
+				android.os.Looper.myQueue().addIdleHandler {
+					if (!released) sheets.values.firstOrNull { !it.isInitialized() }?.value
+					!released && sheets.values.any { !it.isInitialized() }
+				}
+			}
+		})
+	}
+
+	/** The sheets whose dialog is made; one not made yet is closed. */
+	private fun madeSheets(): List<SystemSheet> = sheets.values.filter { it.isInitialized() }.map { it.value }
 
 	private val onLayout = android.view.ViewTreeObserver.OnGlobalLayoutListener { raiseVisible() }
 	private val onScroll = android.view.ViewTreeObserver.OnScrollChangedListener { raiseVisible() }
 	private var drawn = false
 	private var idleQueued = false
 	private var raisingVisible = false
+	private var raisingAttach = false
 
 	/** `idle` waits for the first frame, then for the main thread's queue to go idle, as the web waits for an idle period after load. */
 	private fun startLoadEvents() {
@@ -524,6 +590,7 @@ class MarklessHost(
 
 	private fun scheduleLoadEvents() {
 		if (!drawn || released) return
+		raiseAttach()
 		if (!idleQueued && runtime.due(EventName.Idle).isNotEmpty()) {
 			idleQueued = true
 			android.os.Looper.myQueue().addIdleHandler {
@@ -533,6 +600,22 @@ class MarklessHost(
 			}
 		}
 		raiseVisible()
+	}
+
+	/** Runs `attach` for each element instance that came on screen since the last journal, as the web runs a behavior on an element it creates. */
+	private fun raiseAttach() {
+		if (raisingAttach) return
+		raisingAttach = true
+		try {
+			// An attach that shows more elements makes more due; the bound only stops a runtime that never marks one run.
+			repeat(64) {
+				val due = runtime.due(EventName.Attach)
+				if (due.isEmpty()) return
+				for (host in due) apply(runtime.dispatch(host, EventName.Attach))
+			}
+		} finally {
+			raisingAttach = false
+		}
 	}
 
 	/** An element's box in CSS pixels from the top left of the page's part of the screen, as `getBoundingClientRect()` gives it; null before it is laid out. */
@@ -577,6 +660,57 @@ class MarklessHost(
 	var released = false
 		private set
 
+	internal fun layerRootOrNull(): ViewGroup? = layers ?: (context as? Activity)?.findViewById(android.R.id.content)
+
+	internal fun layerRoot(): ViewGroup = layerRootOrNull() ?: throw MarklessHostError("a top layer needs an Activity to show over")
+
+	/** Whether back reaches this page's dialogs and overlays: not while a page opened on top covers it. */
+	internal val takesBack: Boolean get() = cover == Cover.Shown
+
+	/**
+	 * Whether a page an app opened on top covers this one, as another activity covered it: its views are out of the window, so the
+	 * field that held focus loses it with no event and gets it back the same way, and its back callbacks and sheets wait.
+	 */
+	private sealed interface Cover {
+		data object Shown : Cover
+
+		data class Covered(val field: EditText?) : Cover
+
+		/** Shown again, while the field it held takes focus back without an event. */
+		data object Uncovering : Cover
+	}
+
+	private fun coverMoved(next: Cover) {
+		val allowed = when (cover) {
+			Cover.Shown -> next is Cover.Covered
+			is Cover.Covered -> next == Cover.Uncovering
+			Cover.Uncovering -> next == Cover.Shown
+		}
+		if (!allowed) throw MarklessHostError("a page cannot move from $cover to $next")
+		cover = next
+	}
+
+	/** A page opened on top of this one: call before its views leave the window. */
+	fun covered() {
+		coverMoved(Cover.Covered(focusedField()))
+		val activity = context as? Activity
+		topLayer?.let { (_, _, back) -> activity?.onBackInvokedDispatcher?.unregisterOnBackInvokedCallback(back) }
+		overlays.covered()
+		for (sheet in madeSheets()) sheet.covered()
+	}
+
+	/** This page shows again: call once its views are back in the window, after the activity's own back callback is registered. */
+	fun uncovered() {
+		val field = (cover as? Cover.Covered ?: throw MarklessHostError("a page cannot be uncovered from $cover")).field
+		coverMoved(Cover.Uncovering)
+		val activity = context as? Activity
+		topLayer?.let { (_, _, back) -> activity?.onBackInvokedDispatcher?.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, back) }
+		overlays.uncovered()
+		for (sheet in madeSheets()) sheet.uncovered()
+		field?.requestFocus()
+		coverMoved(Cover.Shown)
+	}
+
 	/** Another page replaces this one: its device objects end, and device answers that arrive later change nothing. */
 	fun release() {
 		released = true
@@ -586,11 +720,15 @@ class MarklessHost(
 
 	private var left = false
 
-	/** The screen is gone: its async values' runs abort, no timer fires and no pending request answers after this. */
+	/** The screen is gone: its async values' runs abort, its sockets close, no timer fires and no pending request answers after this. */
 	fun stopTimersAndRequests() {
 		if (!left) {
 			left = true
-			for (entry in runtime.leave()) if (entry is JournalEntry.Abort) scriptServices.abort(entry.id)
+			for (entry in runtime.leave()) when (entry) {
+				is JournalEntry.Abort -> scriptServices.abort(entry.id)
+				is JournalEntry.SocketClose -> scriptServices.closeSocket(entry.id, entry.code, entry.reason)
+				else -> {}
+			}
 		}
 		timers.removeCallbacksAndMessages(null)
 		pendingTimers.clear()
@@ -624,17 +762,23 @@ class MarklessHost(
 		val continuation = call.resume
 		val settle: ((DeviceOutcome) -> Unit)? = when {
 			cell != null -> { outcome ->
-				if (!released) apply(when (outcome) {
-					is DeviceOutcome.Value -> runtime.settle(cell, outcome.value)
-					is DeviceOutcome.Error -> runtime.settleError(cell, outcome.name, outcome.message)
-				})
+				if (!released) {
+					WorkCounts.saw(WorkCounts.Event.Data)
+					apply(when (outcome) {
+						is DeviceOutcome.Value -> runtime.settle(cell, outcome.value)
+						is DeviceOutcome.Error -> runtime.settleError(cell, outcome.name, outcome.message)
+					})
+				}
 			}
 			// An awaited call from a handler: the rest of the handler runs with the answer; a failure goes to its `@catch`.
 			continuation != null -> { outcome ->
-				if (!released) apply(when (outcome) {
-					is DeviceOutcome.Value -> runtime.resume(continuation, outcome.value)
-					is DeviceOutcome.Error -> runtime.reject(continuation, outcome.name, outcome.message)
-				})
+				if (!released) {
+					WorkCounts.saw(WorkCounts.Event.Data)
+					apply(when (outcome) {
+						is DeviceOutcome.Value -> runtime.resume(continuation, outcome.value)
+						is DeviceOutcome.Error -> runtime.reject(continuation, outcome.name, outcome.message)
+					})
+				}
 			}
 			else -> null
 		}
@@ -672,7 +816,7 @@ class MarklessHost(
 	}
 
 	/** Whether the sheet's dialog is on screen. */
-	fun sheetShowing(id: String): Boolean = (sheets[id] ?: throw MarklessHostError("no sheet \"$id\"")).showing
+	fun sheetShowing(id: String): Boolean = (sheets[id] ?: throw MarklessHostError("no sheet \"$id\"")).let { it.isInitialized() && it.value.showing }
 
 	/** The platform closed the sheet (swipe, back, a tap on the dimmed page): runs its `dismiss` handler. */
 	fun closedByPlatform(id: String) {
@@ -738,13 +882,28 @@ class MarklessHost(
 			fingerDown = false
 			if (restackAfterTouch && page === p) {
 				restackAfterTouch = false
+				// The restacks the touch held back are made now, so every view is placed again.
+				placed.clear()
 				repaint()
 			}
 		}
 		val before = p.shown
-		reselect(p)
-		// repaint lays the page out again, which takes the shown entry's page range (pageSize).
-		if (p.shown != before) repaint()
+		reselectByUser(p)
+		// repaint lays the page out again, which takes the shown entry's page range (pageSize). A lift's is painted by [touchDelivered].
+		if (p.shown != before && !lifted) repaint()
+	}
+
+	/**
+	 * After the views took [e] and posted the click a lift ends in: the lift's restyle is painted once that click has run, unless
+	 * the click painted it. As the web runs click before it renders, one frame shows both; painting first would ask for a frame
+	 * that Android runs before the posted click.
+	 */
+	fun touchDelivered(e: android.view.MotionEvent) {
+		if (e.actionMasked != android.view.MotionEvent.ACTION_UP && e.actionMasked != android.view.MotionEvent.ACTION_CANCEL) return
+		root.post {
+			val p = page ?: return@post
+			if (!released && p.shown != painted) repaint()
+		}
 	}
 
 	/** The payload node of the innermost shown view under the screen point, and the row copy it is in. */
@@ -764,15 +923,48 @@ class MarklessHost(
 	/** The entry [l] shows: the state `rt-interaction` selects over the steps in its assignment's level, or the assignment. */
 	private fun reselect(l: Layout) {
 		pickShown(l)
-		// A state that shows an entry not yet laid out at this size lays it out first.
-		if (l === page && !layingOut) laidOutFor?.let { (w, h) -> layOutAt(w, h) }
+		// A state that shows an entry not yet laid out at this size lays it out first; within a run of state entries, after the run.
+		if (l === page && !layingOut && !statesRunning) laidOutFor?.let { (w, h) -> layOutAt(w, h) }
+	}
+
+	/** Whether a journal is applying a run of state entries (apply): the page's layout and repaint wait for its end. */
+	private var statesRunning = false
+
+	/** The end of a run of state entries: the page is laid out at its last assignment and repainted, once. */
+	private fun endStates() {
+		if (!statesRunning) return
+		statesRunning = false
+		val p = page ?: return repaint()
+		pickShown(p)
+		// A layout at the run's last assignment repaints; without one, the run's styles are painted here.
+		if (layingOut || laidOutFor?.let { (w, h) -> layOutAt(w, h) } != true) repaint()
+	}
+
+	/** A touch, a focus or a rest moved [l] to another entry: a sheet's is laid out if it has not been (a journal's, once it is applied). */
+	private fun reselectByUser(l: Layout) {
+		reselect(l)
+		if (l !== page && sheetsLaidOut) layOutSheets(again = false)
 	}
 
 	private fun pickShown(l: Layout) {
 		l.shown = l.assignment
-		val level = l.export.interaction.getOrNull(l.assignment) ?: return
-		val library = Bands.library ?: return
-		if (level.entries.isEmpty()) return
+		val (level, last) = interactionRecord(l) ?: return
+		val state = Double.fromBits(java.lang.Long.parseUnsignedLong((last[5] as Json.Str).value, 16))
+		if (state >= 0 && state.toInt() < level.entries.size) l.shown = level.entries[state.toInt()]
+	}
+
+	/** The element Dragon's runtime has matching `:focus` after [l]'s steps, or null. */
+	private fun focusedElement(l: Layout): String? {
+		val (level, last) = interactionRecord(l) ?: return null
+		val focused = Double.fromBits(java.lang.Long.parseUnsignedLong((last[2] as Json.Str).value, 16))
+		return if (focused >= 0 && focused.toInt() < level.addresses.size) level.addresses[focused.toInt()] else null
+	}
+
+	/** `rt-interaction` over [l]'s steps in its assignment's level: the level and the record after the last step. */
+	private fun interactionRecord(l: Layout): Pair<InteractionLevel, List<Json>>? {
+		val level = l.export.interaction.getOrNull(l.assignment) ?: return null
+		val library = Bands.library ?: return null
+		if (level.entries.isEmpty()) return null
 		// A step names the nearest ancestor the level's tables address; one under none of them touches no element (-1).
 		fun index(node: String?): Int {
 			var id = node
@@ -783,12 +975,31 @@ class MarklessHost(
 			}
 			return -1
 		}
-		val steps = l.touches.steps.joinToString(",") { (op, node) -> if (op == "touch-cancel") "[\"touch-cancel\"]" else "[\"$op\",${index(node)}]" }
+		val steps = l.touches.steps.mapNotNull { (op, node) ->
+			when (op) {
+				"touch-cancel" -> "[\"touch-cancel\"]"
+				// Focus moves to the field itself, which this level may not address: then its tables have no :focus for it to change.
+				"key-focus" -> if (node == null) "[\"key-focus\",-1]" else level.addresses.indexOf(node).takeIf { it >= 0 }?.let { "[\"key-focus\",$it]" }
+				else -> "[\"$op\",${index(node)}]"
+			}
+		}.joinToString(",")
 		val out = Json.parse(library("[\"rt-interaction\",${level.tables},${level.entries.size},[$steps]]")).arr("rt-interaction")
 		if ((out.getOrNull(0) as? Json.Str)?.value != "ok") throw MarklessHostError("Dragon's interaction runtime refused the page's tables: ${out.firstOrNull()?.text()}")
-		val last = (out[1] as Json.Arr).items.lastOrNull()?.arr("rt-interaction step") ?: return
-		val state = Double.fromBits(java.lang.Long.parseUnsignedLong((last[5] as Json.Str).value, 16))
-		if (state >= 0 && state.toInt() < level.entries.size) l.shown = level.entries[state.toInt()]
+		val last = (out[1] as Json.Arr).items.lastOrNull()?.arr("rt-interaction step") ?: return null
+		return level to last
+	}
+
+	/** `:focus` follows the field holding the keyboard, also when no tap the runtime saw moved it (a drag, a label, `focus()`). */
+	private fun fieldFocusChanged(inst: Instance, focused: Boolean) {
+		val l = layoutOf(inst.node) ?: return
+		val template = inst.node.id
+		val current = focusedElement(l)
+		if (if (focused) current == template else current != template) return
+		l.touches.steps += "key-focus" to (if (focused) template else null)
+		l.touches.focusedRow = if (focused) inst.id.substringAfter('@', "").ifEmpty { null } else null
+		val before = l.shown
+		reselectByUser(l)
+		if (l.shown != before) repaint()
 	}
 
 	private var lastPress: Triple<String, Long, Int>? = null
@@ -813,8 +1024,8 @@ class MarklessHost(
 	fun apply(journal: List<JournalEntry>) {
 		dismissMessage()
 		var slotMoved = false
-		var rowSlotMoved = false
 		for (entry in journal) {
+			if (entry !is JournalEntry.State && entry !is JournalEntry.Slot) endStates()
 			when (entry) {
 				is JournalEntry.Text -> if (flow != null) {
 					if (entry.node !in heldTexts) throw MarklessHostError("journal names text \"${entry.node}\", which is not shown")
@@ -830,15 +1041,15 @@ class MarklessHost(
 					if (field.text.toString() != entry.value) { field.setAppText(entry.value); field.setSelection(entry.value.length) }
 				}
 				is JournalEntry.State -> if (page != null) {
+					// A run of state entries moves through assignments no frame shows: the page lays out and repaints once, at the last.
+					statesRunning = true
 					if (!page.advance(entry.node, entry.value)) throw MarklessHostError("style export has no state for cell \"${entry.node}\"")
 					for (s in sheetLayouts.values) for (l in s.layouts) l.advance(entry.node, entry.value)
-					repaint()
 				}
 				is JournalEntry.Slot -> {
 					val base = entry.slot.substringBefore('@')
 					if (slotValues.put(entry.slot, entry.value) == null && base == entry.slot) throw MarklessHostError("journal sets slot \"${entry.slot}\", which the payload does not have")
 					slotMoved = slotMoved || planned?.slots.orEmpty().any { it.id == base }
-					rowSlotMoved = rowSlotMoved || base != entry.slot
 				}
 				// Each select's shown choice is read again once the whole journal is applied.
 				is JournalEntry.Selected -> {}
@@ -849,11 +1060,12 @@ class MarklessHost(
 				is JournalEntry.Arm -> {
 					val branch = entry.node.substringBefore('@')
 					if (runtime.node(branch) !is Node.Branch) throw MarklessHostError("journal names \"${entry.node}\", which is not a branch")
+					// The page lays out at the state the arm selects before its views are built, so each is placed once, at its own box.
+					followArms()
 					if ('@' !in entry.node) rebuild() else {
 						val key = entry.node.substringAfter('@')
 						rebuild { it.rowKey == key && inArm(it.node, branch) }
 					}
-					followArms()
 				}
 				is JournalEntry.Invalid -> invalid(entry.node, entry.message)
 				is JournalEntry.Timer -> scheduleTimer(entry.node, entry.ms)
@@ -867,12 +1079,25 @@ class MarklessHost(
 					return
 				}
 				is JournalEntry.Title -> (onTitle ?: throw MarklessHostError("title \"${entry.value}\" with no title bar")).invoke(entry.value)
-				is JournalEntry.Sheet -> (sheets[entry.node] ?: throw MarklessHostError("journal names \"${entry.node}\", which is not a sheet")).let { if (entry.open) it.open() else it.close() }
+				is JournalEntry.Sheet -> (sheets[entry.node] ?: throw MarklessHostError("journal names \"${entry.node}\", which is not a sheet")).let { if (entry.open) it.value.open() else if (it.isInitialized()) it.value.close() }
 				is JournalEntry.Call -> runCall(entry)
 				is JournalEntry.Release -> needDevice().release(entry.node)
 				is JournalEntry.ClearTimer -> pendingTimers.remove(entry.node)?.let(timers::removeCallbacks)
-				is JournalEntry.Fetch -> scriptServices.fetch(entry.id, entry.request) { if (!released) apply(runtime.response(entry.id, it)) }
+				is JournalEntry.Fetch -> scriptServices.fetch(entry.id, entry.request) {
+					if (!released) {
+						WorkCounts.saw(WorkCounts.Event.Data)
+						apply(runtime.response(entry.id, it))
+					}
+				}
 				is JournalEntry.Abort -> scriptServices.abort(entry.id)
+				is JournalEntry.Socket -> scriptServices.openSocket(entry.id, entry.url, entry.protocols) {
+					if (!released) {
+						WorkCounts.saw(WorkCounts.Event.Data)
+						apply(runtime.socket(it))
+					}
+				}
+				is JournalEntry.SocketSend -> scriptServices.sendSocket(entry.id, entry.data)
+				is JournalEntry.SocketClose -> scriptServices.closeSocket(entry.id, entry.code, entry.reason)
 				is JournalEntry.Rows -> {
 					// An inner list's copy in one outer row is `<list>@<outer key>`.
 					if (runtime.node(entry.node.substringBefore('@')) !is Node.Repeat) throw MarklessHostError("journal names \"${entry.node}\", which is not a list")
@@ -881,17 +1106,20 @@ class MarklessHost(
 			}
 			Log.i(TAG, "journal ${entry.toJson()}")
 		}
+		endStates()
 		// A page text that changes, or one an arm shows, may change its box: the layout compares the texts it last laid out with.
-		if (slotMoved || journal.any { (it is JournalEntry.Text || it is JournalEntry.Arm) && '@' !in it.node }) laidOutFor?.let { layOutAt(it.first, it.second, rowsMoved = rowSlotMoved) }
+		if (slotMoved || journal.any { (it is JournalEntry.Text || it is JournalEntry.Arm) && '@' !in it.node }) laidOutFor?.let { layOutAt(it.first, it.second) }
 		syncSheets()
 		refreshRelations()
 		refreshSelects()
 		// A styled list's rows, a row's text or an attribute of a row's copy moved, or an arm that may hold a list opened: the page is laid out again with its rows.
 		if (planned?.planRepeats?.isNotEmpty() == true && journal.any { it is JournalEntry.Rows || it is JournalEntry.Arm || ((it is JournalEntry.Text || it is JournalEntry.Attribute) && '@' in it.node) }) {
-			laidOutFor?.let { (w, h) -> layOutAt(w, h, rowsMoved = true) }
+			laidOutFor?.let { (w, h) -> layOutAt(w, h) }
 		}
 		if (sheetLayouts.values.any { s -> s.planned.any { it.planRepeats.isNotEmpty() } } && journal.any { it is JournalEntry.Rows || it is JournalEntry.Arm || ((it is JournalEntry.Text || it is JournalEntry.Attribute) && '@' in it.node) }) {
 			layOutSheets()
+		} else if (sheetsLaidOut) {
+			layOutSheets(again = false)
 		}
 		markGroupsDirty()
 		onJournal?.invoke(journal)
@@ -932,8 +1160,8 @@ class MarklessHost(
 	 * area. Chrome on Android lays a page out at a whole CSS px width, the screen's width in dp rounded up. Returns whether it
 	 * laid out again.
 	 */
-	/** The page's assignment and shown entry, at every @media band: the band a size selects is only decided once the page is laid out at it. */
-	private fun entriesShown(p: Layout, export: StyleExport): Set<Int> = export.bandTwins(p.assignment) + export.bandTwins(p.shown)
+	/** The page's assignment and shown entry, in each @media band [bands] names: those the page area selects in either colour scheme. */
+	private fun entriesShown(p: Layout, export: StyleExport, bands: Set<Int>?): Set<Int> = export.bandTwins(p.assignment, bands) + export.bandTwins(p.shown, bands)
 
 	/** An img whose src the app sets has loaded an image of another natural size (null: none): the page is laid out again with it. */
 	private fun followNatural(id: String, size: List<Double>?) {
@@ -962,57 +1190,76 @@ class MarklessHost(
 		if (shift != 0.0) scroller.post { scroller.scrollBy(0, shift.roundToInt()) }
 	}
 
-	/** With Dragon's plan, each styled sheet's content is laid out at every resting height with the rows and texts it shows now. */
-	fun layOutSheets() {
-		val layout = planLayout ?: return
+	/**
+	 * With Dragon's plan, each styled sheet's content is laid out at every resting height: the entries it shows (and their band
+	 * twins), with the texts and rows it shows now when [again] (its rows moved) or first, else those it was last laid out with.
+	 */
+	fun layOutSheets(again: Boolean = true) {
+		val layout = planLayout?.let(::dragonCall) ?: return
 		if (layingOut || sheetLayouts.values.none { s -> s.planned.any { it.plan != null } }) return
+		if (again) sheetsLaid.clear()
 		val textNodes = payload.nodes.filterIsInstance<Node.Text>().filter { it.row == null }.map { it.id }.toSet()
-		val texts = runtime.texts().filter { it.first in textNodes }.toMap()
 		val faces = style?.systemFaces ?: emptyMap()
-		val live: (String) -> String = { line ->
+		val live = dragonCall { plan, line ->
 			val shaper = rowShaper ?: RowShaper(faces) { id -> fonts.bytes(id) }.also { rowShaper = it }
-			(RowShaper.rowsLayout(shaper) ?: throw MarklessHostError("a sheet with styled rows needs Dragon's live layout in the app"))(line)
+			(RowShaper.rowsLayout(shaper) ?: throw MarklessHostError("a sheet with styled rows needs Dragon's live layout in the app"))(plan, line)
 		}
+		var moved = false
 		for (sheet in sheetLayouts.values) {
 			sheet.planned.forEachIndexed { index, export ->
 				if (export.plan == null) return@forEachIndexed
-				val rows = if (export.planRepeats.isNotEmpty()) export.shownRows(payload, runtime) else null
-				sheet.layouts[index].relaid(export.laidOut(export.viewportWidth, export.viewportHeight, dpr, layout, rows = rows, rowsLayout = live, texts = texts))
+				val l = sheet.layouts[index]
+				val kept = sheetsLaid[l]
+				val todo = export.bandTwins(l.assignment) + export.bandTwins(l.shown) - kept?.entries.orEmpty()
+				if (todo.isEmpty()) return@forEachIndexed
+				val texts = kept?.texts ?: runtime.texts().filter { it.first in textNodes }.toMap()
+				val inputs = kept?.rows ?: RowInputs(runtime)
+				val rows = if (export.planRepeats.isNotEmpty()) export.shownRows(payload, inputs) else null
+				val relaid = export.laidOut(export.viewportWidth, export.viewportHeight, dpr, layout, rows = rows, rowsLayout = live, texts = texts, entries = todo, previous = kept?.let { l.export })
+				l.relaid(relaid)
+				sheetsLaid[l] = SheetLaid(texts, inputs, kept?.entries.orEmpty() + todo + relaid.laidAlike)
+				moved = true
 			}
 		}
-		repaint()
+		if (moved) repaint()
 	}
 
-	fun layOutAt(widthPx: Int, heightPx: Int, rowsMoved: Boolean = false): Boolean {
+	fun layOutAt(widthPx: Int, heightPx: Int): Boolean {
 		if (!sheetsLaidOut) {
 			sheetsLaidOut = true
 			layOutSheets()
 		}
 		val p = page ?: return false
-		val layout = planLayout ?: return false
+		val layout = planLayout?.let(::dragonCall) ?: return false
 		if (planned?.plan == null || widthPx <= 0 || heightPx <= 0) return false
 		val pageTextNodes = payload.nodes.filterIsInstance<Node.Text>().filter { it.row == null }.map { it.id }.toSet()
 		val texts = runtime.texts().filter { it.first in pageTextNodes }.toMap()
 		val at = Triple(widthPx, heightPx, planned.slots.map { slotValues.getValue(it.id) } to texts)
-		val needed = entriesShown(p, planned)
+		val width = Math.ceil(widthPx / dpr - 1e-9)
+		val needed = entriesShown(p, planned, planned.bandsAt(width, heightPx / dpr, dpr))
 		// Only an img whose height follows its image is read by the layout; another's natural size lays nothing out again.
 		val followers = needed.flatMap { planned.imageFollowers(it) }.toSet()
 		val read = naturals.filterKeys { it in followers }
-		val same = !rowsMoved && laidOutFor == at && (followsStale || laidOutNaturals == read)
+		// The rows are read from the runtime as it is now: a reselect mid-journal may already have laid them out.
+		val rowInputs = if (planned.planRepeats.isNotEmpty()) RowInputs(runtime) else null
+		val same = laidOutFor == at && (followsStale || laidOutNaturals == read) && laidOutRows == rowInputs
 		if (layingOut || (same && laidEntries.containsAll(needed))) return false
 		if (!same) {
 			laidEntries.clear()
 			laidExport = null
 		}
 		val entries = needed - laidEntries
-		val withRows = planned.planRepeats.isNotEmpty()
-		val live: (String) -> String = { line ->
+		val live = dragonCall { plan, line ->
 			val shaper = rowShaper ?: RowShaper(planned.systemFaces) { id -> fonts.bytes(id) }.also { rowShaper = it }
-			(RowShaper.rowsLayout(shaper) ?: throw MarklessHostError("a page with styled rows or texts that follow state needs Dragon's live layout in the app"))(line)
+			(RowShaper.rowsLayout(shaper) ?: throw MarklessHostError("a page with styled rows or texts that follow state needs Dragon's live layout in the app"))(plan, line)
 		}
-		val rows = if (withRows) planned.shownRows(payload, runtime) else null
+		val rows = rowInputs?.let { planned.shownRows(payload, it) }
+		val layOnce = { shown: Map<String, String> ->
+			planned.laidOut(width, heightPx / dpr, dpr, layout, at.third.first, rows = rows, rowsLayout = live, texts = shown, entries = entries, previous = laidExport, naturals = naturals)
+		}
 		val lay = { shown: Map<String, String> ->
-			planned.laidOut(Math.ceil(widthPx / dpr - 1e-9), heightPx / dpr, dpr, layout, at.third.first, rows = rows, rowsLayout = live, texts = shown, entries = entries, previous = laidExport, naturals = naturals)
+			if (relayoutFault) layOnce(shown)
+			layOnce(shown)
 		}
 		// Page texts in a face this host cannot shape keep the boxes the build laid them out in, as before they followed state.
 		rowShaper?.unshapedFace = false
@@ -1024,10 +1271,12 @@ class MarklessHost(
 		}
 		val was = style
 		style = next
-		laidEntries += entries
+		// An entry a touch or state can show next that lays out as one laid here is laid too: showing it lays nothing out.
+		laidEntries += entries + next.laidAlike
 		laidExport = next
 		laidOutFor = at
 		laidOutNaturals = HashMap(read)
+		laidOutRows = rowInputs
 		layingOut = true
 		try {
 			p.relaid(next)
@@ -1075,7 +1324,7 @@ class MarklessHost(
 		for (l in allLayouts()) {
 			if (l.export.bandState < 0) continue
 			val band = JsValue.Num(l.export.band(dark).toDouble())
-			if (l.export.assignments[l.assignment].values[BAND_KEY] == band) continue
+			if (l.export.values(l.assignment)[BAND_KEY] == band) continue
 			l.advance(BAND_KEY, band)
 			changed = true
 		}
@@ -1090,8 +1339,8 @@ class MarklessHost(
 
 	private fun syncSheets() {
 		val now = runtime.sheets().toMap()
-		for (id in shownSheets - now.keys) sheets.getValue(id).close()
-		for ((id, open) in now) if (open && id !in shownSheets) root.post { if (!released && id in shownSheets) sheets.getValue(id).open() }
+		for (id in shownSheets - now.keys) sheets.getValue(id).value.close()
+		for ((id, open) in now) if (open && id !in shownSheets) root.post { if (!released && id in shownSheets) sheets.getValue(id).value.open() }
 		shownSheets = now.keys
 	}
 
@@ -1108,31 +1357,36 @@ class MarklessHost(
 		}
 		if (at == s.current) return
 		s.current = at
-		reselect(layout)
+		reselectByUser(layout)
 		repaint()
 		Log.i(TAG, "sheet $id at $snapPoint, style assignment ${layout.assignment}")
 	}
 
 	/** Moves each styled branch's style state to the arm it shows now, inner ones included, and lays the page out again. */
 	private fun followArms() {
-		if (page == null) return
-		var moved = false
+		val p = page ?: return
+		var pageMoved = false
+		var sheetMoved = false
 		for (b in styledBranches) {
 			val value = runtime.styleArm(b) ?: continue
 			for (l in allLayouts()) {
 				val before = l.assignment
-				if (l.advance(b, value)) moved = moved || l.assignment != before
+				if (l.advance(b, value) && l.assignment != before) if (l === p) pageMoved = true else sheetMoved = true
 			}
 		}
-		if (moved) repaint()
+		// A page laid out at its new entry was repainted by that layout.
+		if (sheetMoved || (pageMoved && p.shown != painted)) repaint()
 	}
 
+	/** The page assignment the views were last placed for. */
+	private var painted: Int? = null
+
 	private fun repaint() {
+		painted = page?.shown
 		canvasColor?.let { onCanvas?.invoke(it) }
 		for (inst in built.values.sortedBy { order.getValue(it.node.id) }) place(inst, views.getValue(inst.id))
+		// The page's size and root frame follow the assignment; each box whose child frames changed asked for layout as it was placed.
 		root.requestLayout()
-		// A sheet's boxes live in its dialog, outside the page's root.
-		for (view in views.values) if (view is MarklessBox) view.requestLayout()
 		// The boxes are back where the layout put them: sticky ones move again for the page's scroll offset.
 		stickyRows = null
 		stick(stickyAt.first, stickyAt.second)
@@ -1176,6 +1430,7 @@ class MarklessHost(
 		heldTexts.keys.removeAll { it !in live && inScope(it, only) }
 		for (inst in built.values.sortedByDescending { order.getValue(it.node.id) }) {
 			if (inst.id in live || (only != null && !only(inst))) continue
+			placed.remove(inst.id)
 			if (shapeOwners.remove(inst.id) != null) {
 				built.remove(inst.id)
 				continue
@@ -1422,7 +1677,9 @@ class MarklessHost(
 				filters = arrayOf(LengthLimit { nativeMaxLength(attrs[inst.id]?.get("maxlength")) })
 				val focusEvents = events[node.id].orEmpty().map { it.event }
 				setOnFocusChangeListener { v, focused ->
+					if (cover != Cover.Shown) return@setOnFocusChangeListener
 					if (focused) bringIntoView(v, dev.markless.mobile.core.FOCUS_INTO_VIEW)
+					if (views[inst.id] === v) fieldFocusChanged(inst, focused)
 					val event = if (focused) EventName.Focus else EventName.Blur
 					if (event in focusEvents) apply(runtime.dispatch(inst.id, event))
 				}
@@ -1475,7 +1732,7 @@ class MarklessHost(
 			EventName.Keydown -> (view as? MarklessField)?.onKey = { key -> prevents(runtime.dispatch(inst.id, EventName.Keydown, key)) }
 			EventName.Keyup -> (view as? MarklessField ?: throw MarklessHostError("keyup event on \"${node.id}\", which is not a text field")).onKeyUp = { key -> apply(runtime.dispatch(inst.id, EventName.Keyup, key)) }
 			EventName.Paste -> (view as? MarklessField ?: throw MarklessHostError("paste event on \"${node.id}\", which is not a text field")).onPaste = { text -> prevents(runtime.dispatch(inst.id, EventName.Paste, text)) }
-			EventName.Cancel, EventName.Close, EventName.Submit, EventName.Idle, EventName.Visible, EventName.PointerDown, EventName.PointerMove, EventName.PointerUp, EventName.PointerCancel,
+			EventName.Cancel, EventName.Close, EventName.Submit, EventName.Idle, EventName.Visible, EventName.Attach, EventName.Detach, EventName.PointerDown, EventName.PointerMove, EventName.PointerUp, EventName.PointerCancel,
 			EventName.PointerOver, EventName.PointerOut, EventName.PointerEnter, EventName.PointerLeave, EventName.MouseOver, EventName.MouseOut,
 			EventName.MouseEnter, EventName.MouseLeave, EventName.MouseMove, EventName.MouseDown, EventName.MouseUp, EventName.Choose, EventName.ContextMenu,
 			// Dispatched by the run of Dragon's animator on a styled page, not wired to a view.
@@ -1494,6 +1751,13 @@ class MarklessHost(
 					now - enterPressedAt < 500 -> true
 					else -> { enterPressedAt = now; apply(runtime.dispatch(inst.id, EventName.Enter)); true }
 				}
+			}
+			// The box's scroll views are built just before; an element that does not scroll never raises scroll, as on the web.
+			// One a frame, after the move, however many moves the frame held (both axes' views post the same runnable).
+			EventName.Scroll -> scrollers[inst.id]?.first?.let { chain ->
+				val raise = Runnable { apply(runtime.dispatch(inst.id, EventName.Scroll)) }
+				val poster = chain.first()
+				for (scroller in chain) scroller.setOnScrollChangeListener { _, _, _, _, _ -> poster.removeCallbacks(raise); poster.postOnAnimation(raise) }
 			}
 			EventName.Commit -> (view as? RangeBar ?: throw MarklessHostError("commit event on \"${node.id}\", which is not a range")).onCommit = { value -> apply(runtime.dispatch(inst.id, EventName.Commit, value)) }
 			// A select's input handler runs when a choice lands, from the runtime's choose.
@@ -1554,7 +1818,7 @@ class MarklessHost(
 		val range = s.scrollRange ?: throw MarklessHostError("\"$id\" is a scroll container with no scroll range")
 		val bw = s.borderWidths ?: throw MarklessHostError("\"$id\" is a scroll container with no border widths")
 		val port = Rect(bw.left.roundToInt(), bw.top.roundToInt(), frame.width() - bw.right.roundToInt(), frame.height() - bw.bottom.roundToInt())
-		box.frames[chain.first()] = port
+		box.frame(chain.first(), port)
 		content.fixedSize = (port.width() + if (w.x) range.maxX.roundToInt() else 0) to (port.height() + if (w.y) range.maxY.roundToInt() else 0)
 	}
 
@@ -1749,8 +2013,7 @@ class MarklessHost(
 	/** A stopped submit: focus moves to the field as `focus()` would, and the message shows at the top of the page until the next action. */
 	private fun invalid(id: String, text: String) {
 		if (id !in inert) command(view(id), "focus", false)
-		val activity = context as? Activity ?: throw MarklessHostError("an invalid field's message needs an Activity to show over")
-		val content = activity.findViewById<ViewGroup>(android.R.id.content)
+		val content = layerRoot()
 		val pad = (12 * dpr).roundToInt()
 		val label = TextView(context).apply {
 			this.text = text
@@ -1791,7 +2054,7 @@ class MarklessHost(
 	private fun dialog(id: String, open: Boolean) {
 		val view = view(id)
 		val activity = context as? Activity ?: throw MarklessHostError("a dialog needs an Activity for its top layer")
-		val content = activity.findViewById<ViewGroup>(android.R.id.content)
+		val content = layerRoot()
 		if (open) {
 			if (topLayer != null) throw MarklessHostError("a second dialog over \"$id\" has no top layer yet")
 			val parent = view.parent as ViewGroup
@@ -1816,7 +2079,7 @@ class MarklessHost(
 			content.addView(layer, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
 			for (i in 0 until content.childCount) content.getChildAt(i).takeIf { it !== layer }?.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
 			val back = OnBackInvokedCallback { apply(runtime.dispatch(id, EventName.Cancel)) }
-			activity.onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, back)
+			if (cover == Cover.Shown) activity.onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, back)
 			topLayer = Triple(layer, parent to index, back)
 			layer.requestApplyInsets()
 		} else {
@@ -1908,6 +2171,11 @@ class MarklessHost(
 		if (parentId != null && exportParent != null && exportParent != parentId)
 			checkFlattenedInline(inst.id, parentId, exportParent, styled, inline) { id -> runtime.node(id.substringBefore('@')).parent?.let { rowCopyOf(id, it, styled) } }
 		val paintOrder = s.writes.filterIsInstance<StyleWrite.PaintOrder>().firstOrNull()
+		val alike = placesAlone(inst, view, s)
+		val text = (view as? TextView)?.takeIf { node is Node.Text }?.text?.toString()
+		val placing = if (alike) Placed(view, view.parent, s, origin, parentId?.let { styled.byId[it] }, parentId?.let { absolute[it] }, s.parent?.let { styled.byId[it] }, inst.id.substringBefore('@') in inline, text) else null
+		if (placing != null && placed[inst.id] == placing) return
+		placed.remove(inst.id)
 		// The node's frame origin inside its view: a label's inside its button, other text's inside its outward-rounded view.
 		var inView = (ax - Math.floor(ax)) to (ay - Math.floor(ay))
 		if (node is Node.Text && view is Button) {
@@ -1948,7 +2216,7 @@ class MarklessHost(
 			val box = if (frameParent == null) pageBox else scrollers[frameParent]?.second ?: views.getValue(frameParent) as MarklessBox
 			if (box == null) singleRootFrame = rect else {
 				if (view.parent !== box) moveInto(view, box, lifted = stackParent != null)
-				box.frames[view] = rect
+				box.frame(view, rect)
 			}
 			if (view is MarklessBox) sizeScroller(inst.id, view, s, rect)
 		}
@@ -1975,7 +2243,19 @@ class MarklessHost(
 		val paintsNothing = (view as? MarklessBox)?.clip?.isEmpty == true
 		// A button's text is the button's own view, whose order its element keeps.
 		if (!(node is Node.Text && view is Button)) (view.parent as? MarklessBox)?.order(view, paintOrder?.takeIf { !paintsNothing }?.let { it.bucket * 100_000 + it.rank + 1 } ?: 0)
+		if (placing != null) placed[inst.id] = placing.copy(parent = view.parent)
 	}
+
+	/** What a view was last placed with: placing it again with all of it the same changes nothing. */
+	private data class Placed(val view: View, val parent: android.view.ViewParent?, val node: StyledNode, val origin: Pair<Double, Double>, val parentNode: StyledNode?, val parentOrigin: Pair<Double, Double>?, val exportParent: StyledNode?, val inline: Boolean, val text: String?)
+
+	/**
+	 * Whether placing [view] reads only its own node, its parents' and its origin. A sticky view is moved off its place by the
+	 * scroll offset; stacking, shadows, outlines, a select's label, a field's editor and a button's label read other nodes.
+	 */
+	private fun placesAlone(inst: Instance, view: View, s: StyledNode): Boolean =
+		inst.id !in stickyApplied && view !is SelectBox && view !is MarklessField && !(inst.node is Node.Text && view is Button) &&
+			s.writes.none { it is StyleWrite.PaintOrder || it is StyleWrite.BoxShadow || it is StyleWrite.Outline }
 
 	/** outline: a view in its host's box, drawn after the flow children and before the stacking context's later boxes. */
 	private fun paintOutline(id: String, s: StyledNode, styled: Assignment) {
@@ -1991,9 +2271,8 @@ class MarklessHost(
 		}
 		val hx = Math.round(outline.hostX).toInt()
 		val hy = Math.round(outline.hostY).toInt()
-		host.frames[view] = Rect(ring.left - hx, ring.top - hy, ring.right - hx, ring.bottom - hy)
+		host.frame(view, Rect(ring.left - hx, ring.top - hy, ring.right - hx, ring.bottom - hy))
 		host.order(view, OUTLINE_ORDER + outline.order)
-		host.requestLayout()
 		// The ring reaches past its host: the host, then each box around it up to one that clips its overflow, lets its children draw outside them.
 		host.clipChildren = false
 		var at: MarklessBox = host
@@ -2432,7 +2711,7 @@ class MarklessHost(
 		val f = cancel.frame!!
 		val left = at.left + cx.roundToInt() - fx.roundToInt()
 		val top = at.top + cy.roundToInt() - fy.roundToInt()
-		box.frames[button] = Rect(left, top, left + (cx + f.width).roundToInt() - cx.roundToInt(), top + (cy + f.height).roundToInt() - cy.roundToInt())
+		box.frame(button, Rect(left, top, left + (cx + f.width).roundToInt() - cx.roundToInt(), top + (cy + f.height).roundToInt() - cy.roundToInt()))
 		box.order(button, OUTLINE_ORDER - 1)
 		view.clear = button
 	}
@@ -2479,21 +2758,87 @@ class MarklessHost(
 			null
 		}
 
-		/** Dragon's translated `runMarklessLayout`, when the app is built with Dragon's engine; without it a page keeps the size it was exported at. */
-		val planLayout: ((String) -> String)? = try {
-			val run = Class.forName("dev.dragon.layout.HarnessKt").getMethod("harness_runMarklessLayout", String::class.java)
-			({ line: String ->
-				try {
-					run.invoke(null, line) as String
-				} catch (e: java.lang.reflect.InvocationTargetException) {
-					throw e.cause ?: e
+		/**
+		 * Dragon's translated `runMarklessLayoutInSession`, when the app is built with Dragon's engine; without it a page keeps the size
+		 * it was exported at. The plan is read once into the page's session ([keptPlan]) and each layout sends only its own line.
+		 */
+		val planLayout: ((LayoutPlan, String) -> String)? = try {
+			val run = Class.forName("dev.dragon.layout.HarnessKt").getMethod("harness_runMarklessLayoutInSession", String::class.java, Class.forName("dev.dragon.layout.MarklessSession"))
+			({ plan: LayoutPlan, line: String ->
+				val page = keptPlan(plan)
+				synchronized(page) {
+					try {
+						run.invoke(null, line, page.session) as String
+					} catch (e: java.lang.reflect.InvocationTargetException) {
+						throw e.cause ?: e
+					}
 				}
 			})
 		} catch (_: ClassNotFoundException) {
 			null
 		}
+
+		/**
+		 * Dragon's translated read of a page's plan and its session, made the first time the page is laid out and kept with its plan:
+		 * `parseMarklessPlanScanned` of the build's reading when the build wrote one, else `parseMarklessPlan` of the text.
+		 */
+		fun keptPlan(plan: LayoutPlan): DragonPage = plan.kept { p ->
+			val harness = Class.forName("dev.dragon.layout.HarnessKt")
+			val scan = p.scan
+			DragonPage(
+				try {
+					if (scan == null) {
+						harness.getMethod("harness_parseMarklessPlan", String::class.java).invoke(null, p.whole)!!
+					} else {
+						val list = ArrayList::class.java
+						val strs = ArrayList<String>()
+						val nums = ArrayList<Double>()
+						val places = ArrayList<Double>()
+						val ops = try {
+							Class.forName("dev.dragon.layout.HostKt").getMethod("hostReadPlanScan", ByteArray::class.java, list, list, list).invoke(null, scan.bytes, strs, nums, places)
+						} catch (e: java.lang.reflect.InvocationTargetException) {
+							throw MarklessHostError("${scan.name}: ${(e.cause ?: e).message}")
+						}
+						harness.getMethod("harness_parseMarklessPlanScanned", list, list, list, list).invoke(null, ops, strs, nums, places)!!
+					}
+				} catch (e: java.lang.reflect.InvocationTargetException) {
+					throw e.cause ?: e
+				},
+			)
+		} as DragonPage
 		private val HEADINGS = setOf("h1", "h2", "h3", "h4", "h5", "h6")
 		private val TICKABLE = setOf("checkbox", "radio")
+	}
+}
+
+/** [layout], each call counted for the speed budget. */
+private fun dragonCall(layout: (LayoutPlan, String) -> String): (LayoutPlan, String) -> String = { plan, line ->
+	WorkCounts.count(WorkCounts.Work.DragonCalls)
+	layout(plan, line)
+}
+
+/**
+ * A page's plan as Dragon read it once, and the page's session (Dragon's `newMarklessSession`), which every layout of the page lays
+ * out in, one at a time (callers hold this object's lock). The session answers each line as `runMarklessLayoutWithPlan` would.
+ */
+class DragonPage(private val parsed: Any) {
+	var session: Any = newSession(parsed)
+		private set
+	/** The [RowShaper] of the rows layout running now, which [shaper] shapes with; null between layouts, so no screen is kept. */
+	var shaping: RowShaper? = null
+	val shaper: Any by lazy { RowShaper.glyphShaper(this) }
+
+	/** A new session, which keeps nothing the old one laid out. */
+	fun renew() {
+		session = newSession(parsed)
+	}
+
+	private companion object {
+		fun newSession(parsed: Any): Any = try {
+			Class.forName("dev.dragon.layout.HarnessKt").getMethod("harness_newMarklessSession", Class.forName("dev.dragon.layout.ParsedMarklessPlan")).invoke(null, parsed)!!
+		} catch (e: java.lang.reflect.InvocationTargetException) {
+			throw e.cause ?: e
+		}
 	}
 }
 

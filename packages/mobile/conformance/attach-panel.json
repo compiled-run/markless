@@ -1,0 +1,320 @@
+{
+	"version": "markless.native-conformance/0",
+	"payload": {
+		"version": "markless.native-view/0",
+		"component": "AttachPanel",
+		"cells": [
+			{
+				"id": "state:open",
+				"name": "open",
+				"initial": true
+			},
+			{
+				"id": "state:started",
+				"name": "started",
+				"initial": 0
+			},
+			{
+				"id": "state:stopped",
+				"name": "stopped",
+				"initial": 0
+			},
+			{
+				"id": "state:label",
+				"name": "label",
+				"initial": "none",
+				"styled": true,
+				"domain": [
+					"none",
+					"panel"
+				]
+			}
+		],
+		"nodes": [
+			{
+				"kind": "element",
+				"id": "h0",
+				"element": "section",
+				"parent": null
+			},
+			{
+				"kind": "element",
+				"id": "h1",
+				"element": "button",
+				"parent": "h0"
+			},
+			{
+				"kind": "text",
+				"id": "h1:text0",
+				"parent": "h1",
+				"parts": [
+					{
+						"text": "Toggle"
+					}
+				]
+			},
+			{
+				"kind": "branch",
+				"id": "branch-site:0",
+				"parent": "h0",
+				"test": {
+					"cell": "state:open"
+				},
+				"arms": 2
+			},
+			{
+				"kind": "element",
+				"id": "h2",
+				"element": "p",
+				"parent": "h0",
+				"attributes": {
+					"data-name": "panel"
+				},
+				"arm": {
+					"branch": "branch-site:0",
+					"index": 0
+				}
+			},
+			{
+				"kind": "text",
+				"id": "h2:text0",
+				"parent": "h2",
+				"parts": [
+					{
+						"text": "Panel"
+					}
+				],
+				"arm": {
+					"branch": "branch-site:0",
+					"index": 0
+				}
+			},
+			{
+				"kind": "element",
+				"id": "h3",
+				"element": "p",
+				"parent": "h0"
+			},
+			{
+				"kind": "text",
+				"id": "h3:text0",
+				"parent": "h3",
+				"parts": [
+					{
+						"text": "started "
+					},
+					{
+						"cell": "state:started"
+					},
+					{
+						"text": " stopped "
+					},
+					{
+						"cell": "state:stopped"
+					},
+					{
+						"text": " label "
+					},
+					{
+						"cell": "state:label"
+					}
+				]
+			}
+		],
+		"events": [
+			{
+				"host": "h1",
+				"event": "activate",
+				"handler": "handler:event:0"
+			},
+			{
+				"host": "h2",
+				"event": "idle",
+				"handler": "handler:event:1"
+			},
+			{
+				"host": "h2",
+				"event": "attach",
+				"handler": "handler:behavior:0"
+			},
+			{
+				"host": "h2",
+				"event": "detach",
+				"handler": "handler:behavior:0/cleanup"
+			}
+		],
+		"handlers": [
+			{
+				"id": "handler:event:0",
+				"ops": [
+					{
+						"op": "assign",
+						"cell": "state:open",
+						"value": {
+							"unary": "!",
+							"value": {
+								"cell": "state:open"
+							}
+						}
+					}
+				]
+			},
+			{
+				"id": "handler:event:1",
+				"ops": []
+			},
+			{
+				"id": "handler:behavior:0",
+				"ops": [
+					{
+						"op": "assign",
+						"cell": "state:started",
+						"value": {
+							"binary": "+",
+							"left": {
+								"cell": "state:started"
+							},
+							"right": {
+								"literal": 1
+							}
+						}
+					},
+					{
+						"op": "assign",
+						"cell": "state:label",
+						"value": {
+							"literal": "panel"
+						}
+					}
+				]
+			},
+			{
+				"id": "handler:behavior:0/cleanup",
+				"ops": [
+					{
+						"op": "assign",
+						"cell": "state:stopped",
+						"value": {
+							"binary": "+",
+							"left": {
+								"cell": "state:stopped"
+							},
+							"right": {
+								"literal": 1
+							}
+						}
+					}
+				]
+			}
+		],
+		"readers": {
+			"cells": {
+				"state:open": {
+					"nodes": [
+						"branch-site:0"
+					]
+				},
+				"state:started": {
+					"nodes": [
+						"h3:text0"
+					]
+				},
+				"state:stopped": {
+					"nodes": [
+						"h3:text0"
+					]
+				},
+				"state:label": {
+					"nodes": [
+						"h3:text0"
+					]
+				}
+			},
+			"always": {}
+		}
+	},
+	"initial": [
+		[
+			"h1:text0",
+			"Toggle"
+		],
+		[
+			"h2:text0",
+			"Panel"
+		],
+		[
+			"h3:text0",
+			"started 0 stopped 0 label none"
+		]
+	],
+	"initialArms": [
+		[
+			"branch-site:0",
+			0
+		]
+	],
+	"steps": [
+		{
+			"action": {
+				"event": "attach",
+				"host": "h2"
+			},
+			"journal": [
+				{
+					"op": "state",
+					"cell": "state:label",
+					"value": "panel"
+				},
+				{
+					"op": "text",
+					"node": "h3:text0",
+					"value": "started 1 stopped 0 label panel"
+				}
+			]
+		},
+		{
+			"action": {
+				"event": "activate",
+				"host": "h1"
+			},
+			"journal": [
+				{
+					"op": "arm",
+					"node": "branch-site:0",
+					"index": 1
+				},
+				{
+					"op": "text",
+					"node": "h3:text0",
+					"value": "started 1 stopped 1 label panel"
+				}
+			]
+		},
+		{
+			"action": {
+				"event": "activate",
+				"host": "h1"
+			},
+			"journal": [
+				{
+					"op": "arm",
+					"node": "branch-site:0",
+					"index": 0
+				}
+			]
+		},
+		{
+			"action": {
+				"event": "attach",
+				"host": "h2"
+			},
+			"journal": [
+				{
+					"op": "text",
+					"node": "h3:text0",
+					"value": "started 2 stopped 1 label panel"
+				}
+			]
+		}
+	]
+}

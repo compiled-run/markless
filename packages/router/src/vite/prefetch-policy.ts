@@ -26,7 +26,7 @@ export type RouterPrefetchOptions = {
 	 */
 	readonly [Trigger in PrefetchTrigger]?: PrefetchNetworks;
 } & {
-	/** How many viewport and idle fetches may be in flight at once. Default 2. */
+	/** How many viewport and idle fetches may be in flight at once. Default 6, so the idle tier's links are fetched together. */
 	readonly concurrency?: number;
 	/**
 	 * Bytes on the wire viewport and idle fetches may spend per page shown; once spent they stop until the next

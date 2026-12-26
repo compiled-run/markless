@@ -3,6 +3,7 @@ import type {
 	CompileTsrxModuleInput,
 	CompileTsrxModuleResult,
 	ModuleGraphInterfaceArtifact,
+	ModuleGraphInterfaceSharedDefinition,
 	PayloadArenaArtifact,
 	PublicRenderModuleArtifact,
 	PublicRenderPlanArtifact,
@@ -16,12 +17,14 @@ import type {
 	SemanticGraphArtifact,
 	ProjectionArmsArtifact,
 	ServerOnlyPropsArtifact,
+	ServerModuleReachArtifact,
 	StateLoweringArtifact,
 	SymbolModulesArtifact,
 	SymbolResolverModuleInput,
 	SymbolResolverModuleManifest,
 	SymbolResolverPlan,
 } from './artifacts.ts';
+import { asyncArmsSeedShared, componentsAskingPage } from './passes/semantic-graph/idle-records.ts';
 import { memoizedCompile } from './compile-cache.ts';
 import type { SourceSpan } from './diagnostics.ts';
 import { runCompilerPassPipeline } from './pass-pipeline.ts';
@@ -35,6 +38,7 @@ import { withStaticRowProps } from './passes/link/static-row-props.ts';
 import { withRosterDerivations } from './passes/link/roster-derivations.ts';
 import { withStorageCells } from './passes/link/storage-cells.ts';
 import { withRowSlotReaders } from './passes/link/row-slot-readers.ts';
+import { withStateBranches } from './passes/link/state-branches.ts';
 import { PROJECTION_PROP_NAME } from './passes/public-render/shared-seed-pass.ts';
 import { defaultCompilerPasses } from './pass-registry.ts';
 import { analyzeCaptures, componentComposition } from './passes/capture-analysis.ts';
@@ -44,6 +48,7 @@ import { emitPublicRenderModule } from './passes/public-render/module.ts';
 import { planPublicRender } from './passes/public-render/plan.ts';
 import { createProtocolStatePayloadFromArena } from './passes/protocol-state.ts';
 import { createProtocolViewPayload } from './passes/protocol-view.ts';
+import { withListlessRowChunks } from './passes/row-chunk-plan.ts';
 import { createRenderData } from './passes/render-data/index.ts';
 import {
 	componentFirstUseReach,
@@ -51,41 +56,59 @@ import {
 	firstUseScope,
 	mergeFirstUseReach,
 } from './passes/runtime-demand-map.ts';
+import { requestReach } from './passes/request-reach.ts';
 import { planProjectionArms } from './passes/projection-arms.ts';
 import { checkServerOnlyProps } from './passes/server-only-props.ts';
+import { planServerModuleReach } from './passes/server-module-reach.ts';
 import { createTriggerGroups } from './passes/trigger-groups.ts';
 import { buildSemanticGraph } from './passes/semantic-graph/index.ts';
 import { branchElseSpellingParseDiagnostic } from './passes/semantic-graph/diagnostics.ts';
 import { createMutableSemanticGraphArtifact } from './passes/semantic-graph/types.ts';
 import { moduleIdOf } from './module-id.ts';
 import { lowerStateAccess } from './passes/state-lowering.ts';
-import { emitSymbolModules } from './passes/symbol-modules.ts';
+import { callerOpenedBranches, emitSymbolModules } from './passes/symbol-modules.ts';
 import { TYPE_STRIP_PARAMETER_PROPERTY_CODE } from './passes/semantic-graph/parameter-properties.ts';
 import {
 	createSymbolResolverModuleManifest,
 	emitSymbolResolverModule,
 } from './passes/symbol-resolver-module.ts';
 import { planBoundSymbolResolver, planSymbolResolver } from './passes/symbol-resolver.ts';
+import { sameArtifact } from './same-artifact.ts';
 import { stripExtractedSyncPolicyCalls } from './passes/semantic-graph/strip-sync-policy-calls.ts';
 
 export function compileTsrxModule(input: CompileTsrxModuleInput): Promise<CompileTsrxModuleResult> {
-	return memoizedCompile(input, () => runCompile(input));
+	return memoizedCompile(
+		input,
+		() => runCompile(input),
+		(previous) => relinkSymbols(previous, input),
+	);
+}
+
+// Capture analysis and the resolver are the only passes that read `symbols`. When the captures come out as they were,
+// every other pass has the input it had.
+function relinkSymbols(
+	previous: CompileTsrxModuleResult,
+	input: CompileTsrxModuleInput,
+): CompileTsrxModuleResult | undefined {
+	const captureAnalysis = analyzeModuleCaptures({ ...previous, source: input, symbols: input.symbols });
+	if (!sameArtifact(captureAnalysis, previous.captureAnalysis)) return undefined;
+	return { ...previous, ...symbolResolverOutputs(symbolResolverInput(input)) };
+}
+
+function symbolResolverInput(input: CompileTsrxModuleInput): SymbolResolverModuleInput {
+	return { buildId: input.buildId, resolverId: input.resolverId, symbols: input.symbols };
 }
 
 // The result is shared between the requests that asked for the same compile, so
 // every artifact it carries is read-only from here on.
 async function runCompile(input: CompileTsrxModuleInput): Promise<CompileTsrxModuleResult> {
-	const symbolResolverModuleInput: SymbolResolverModuleInput = {
-		buildId: input.buildId,
-		resolverId: input.resolverId,
-		symbols: input.symbols,
-	};
 	const pipeline = await runCompilerPassPipeline({
 		passes: defaultRunnableCompilerPasses(),
 		initialArtifacts: {
-			source: input,
+			// A pass that reads `symbols` declares it: `relinkSymbols` counts on it.
+			source: { ...input, symbols: undefined },
 			symbols: input.symbols,
-			symbolResolverModuleInput,
+			symbolResolverModuleInput: symbolResolverInput(input),
 		},
 	});
 	const artifacts = pipeline.artifacts as {
@@ -101,6 +124,7 @@ async function runCompile(input: CompileTsrxModuleInput): Promise<CompileTsrxMod
 		readonly publicRenderPlan: PublicRenderPlanArtifact;
 		readonly publicRenderModule: PublicRenderModuleArtifact;
 		readonly serverOnlyProps: ServerOnlyPropsArtifact;
+		readonly serverModuleReach: ServerModuleReachArtifact;
 		readonly projectionArms: ProjectionArmsArtifact;
 		readonly symbolModules: SymbolModulesArtifact;
 		readonly runtimeDemandMap: RuntimeDemandMapArtifact;
@@ -136,7 +160,10 @@ async function runCompile(input: CompileTsrxModuleInput): Promise<CompileTsrxMod
 						withSeedsFromProps(
 							withStorageCells(
 								withStaticRowProps(
-									withDerivedProps(artifacts.semanticGraph.moduleGraphInterface, publicRenderInput),
+									withStateBranches(
+										withDerivedProps(withPageAsks(artifacts, input), publicRenderInput),
+										publicRenderInput,
+									),
 									publicRenderInput,
 								),
 								storageCellsInput,
@@ -163,6 +190,9 @@ async function runCompile(input: CompileTsrxModuleInput): Promise<CompileTsrxMod
 					planned: artifacts.runtimeDemandMaps['plain-ssr'].actions.some(
 						(action) => action.plan?.kind === 'closure',
 					),
+					sending: artifacts.runtimeDemandMaps['plain-ssr'].actions.some(
+						(action) => action.plan?.kind === 'closure' && action.plan.sends === true,
+					),
 					importedModuleInterfaces: input.importedModuleInterfaces,
 				},
 			),
@@ -179,6 +209,7 @@ async function runCompile(input: CompileTsrxModuleInput): Promise<CompileTsrxMod
 				components: artifacts.semanticGraph.components,
 				sharedCallbackBindings: artifacts.semanticGraph.sharedCallbackBindings,
 				keyedRepeats: artifacts.semanticGraph.keyedRepeats,
+				behaviors: artifacts.semanticGraph.behaviors,
 			},
 			artifacts.runtimeDemandMaps,
 		),
@@ -198,6 +229,7 @@ async function runCompile(input: CompileTsrxModuleInput): Promise<CompileTsrxMod
 		publicRenderPlan: artifacts.publicRenderPlan,
 		publicRenderModule: artifacts.publicRenderModule,
 		serverOnlyProps: artifacts.serverOnlyProps,
+		serverModuleReach: artifacts.serverModuleReach,
 		projectionArms: artifacts.projectionArms,
 		symbolModules: artifacts.symbolModules,
 		runtimeDemandMap: artifacts.runtimeDemandMap,
@@ -205,6 +237,36 @@ async function runCompile(input: CompileTsrxModuleInput): Promise<CompileTsrxMod
 		triggerGroups: artifacts.triggerGroups,
 		symbolResolverModule: artifacts.symbolResolverModule,
 		symbolResolverModuleManifest: artifacts.symbolResolverModuleManifest,
+	};
+}
+
+function withPageAsks(
+	artifacts: { readonly semanticGraph: SemanticGraphArtifact; readonly serverModuleReach: ServerModuleReachArtifact },
+	input: Pick<CompileTsrxModuleInput, 'importedModuleInterfaces'>,
+): ModuleGraphInterfaceArtifact {
+	const { moduleGraphInterface } = artifacts.semanticGraph;
+	const { pageReloads } = artifacts.serverModuleReach;
+	const asking = componentsAskingPage(artifacts.semanticGraph, pageReloads, input.importedModuleInterfaces);
+	if (asking.size === 0 && pageReloads.length === 0) return moduleGraphInterface;
+	const reloads = new Set(pageReloads.map((reload) => reload.graphNodeId));
+	const marked = (published: ModuleGraphInterfaceSharedDefinition): ModuleGraphInterfaceSharedDefinition => ({
+		...published,
+		graphBindings: published.graphBindings.map((binding) =>
+			reloads.has(binding.id) ? { ...binding, asksPage: true } : binding,
+		),
+		...(published.composedDefinitions && { composedDefinitions: published.composedDefinitions.map(marked) }),
+	});
+	return {
+		...moduleGraphInterface,
+		...(moduleGraphInterface.sharedDefinitions && {
+			sharedDefinitions: moduleGraphInterface.sharedDefinitions.map(marked),
+		}),
+		render: {
+			...moduleGraphInterface.render,
+			components: moduleGraphInterface.render.components.map((component) =>
+				asking.has(component.componentName) ? { ...component, asksPage: true } : component,
+			),
+		},
 	};
 }
 
@@ -336,21 +398,10 @@ function defaultRunnableCompilerPasses(): ReadonlyArray<RunnableCompilerPassDefi
 			return {
 				...pass,
 				run({ inputs }) {
-					const semanticGraph = inputs.semanticGraph as SemanticGraphArtifact;
-					const captureAnalysis = analyzeCaptures({
-						moduleSource: sourceInput(inputs.source).source,
-						semanticGraph,
-						symbolResolver: inputs.symbolResolver as SymbolResolverPlan,
-						symbols: inputs.symbols as CompileTsrxModuleInput['symbols'],
-					});
-					const bound = planBoundSymbolResolver({ semanticGraph, captureAnalysis });
 					return {
-						captureAnalysis: {
-							...captureAnalysis,
-							boundResolverRows: bound.rows,
-							componentEdgeInstancePaths: bound.componentEdgeInstancePaths,
-							componentComposition: componentComposition(semanticGraph),
-						},
+						captureAnalysis: analyzeModuleCaptures(
+							inputs as Parameters<typeof analyzeModuleCaptures>[0],
+						),
 					};
 				},
 			};
@@ -399,6 +450,7 @@ function defaultRunnableCompilerPasses(): ReadonlyArray<RunnableCompilerPassDefi
 							semanticGraph,
 							payloadArena: inputs.payloadArena as PayloadArenaArtifact,
 							symbolResolver: inputs.symbolResolver as SymbolResolverPlan,
+							protocolView: inputs.protocolView as CompileTsrxModuleResult['protocolView'],
 						}),
 					};
 				},
@@ -417,7 +469,10 @@ function defaultRunnableCompilerPasses(): ReadonlyArray<RunnableCompilerPassDefi
 						publicRenderModule: emitPublicRenderModule({
 							source: sourceInput(inputs.source),
 							semanticGraph,
-							renderData: inputs.renderData as RenderDataArtifact,
+							renderData: withListlessRowChunks(
+								inputs.renderData as RenderDataArtifact,
+								inputs.protocolView as CompileTsrxModuleResult['protocolView'],
+							),
 							publicRenderPlan: inputs.publicRenderPlan as PublicRenderPlanArtifact,
 							symbolResolver: inputs.symbolResolver as SymbolResolverPlan,
 							captureAnalysis: inputs.captureAnalysis as CaptureAnalysisArtifact,
@@ -436,12 +491,25 @@ function defaultRunnableCompilerPasses(): ReadonlyArray<RunnableCompilerPassDefi
 				...pass,
 				run({ inputs }) {
 					const semanticGraph = inputs.semanticGraph as SemanticGraphArtifact;
+					const source = sourceInput(inputs.source);
+					const serverModuleReach = planServerModuleReach({
+						filename: source.filename,
+						source: source.source,
+						serverModuleImports: source.serverModuleImports,
+						childServerReads: source.childServerReads,
+						additionalFrameworkApiSources: source.additionalFrameworkApiSources,
+						pageAddressProps: source.routeRoot ? source.pageAddressProps : undefined,
+						semanticGraph,
+						symbolResolver: inputs.symbolResolver as SymbolResolverPlan,
+					});
 					if (hasUnserveableDiagnostic(semanticGraph)) {
 						return {
 							serverOnlyProps: { passId: 'server-only-props', diagnostics: [] },
+							serverModuleReach,
 						};
 					}
 					return {
+						serverModuleReach,
 						serverOnlyProps: checkServerOnlyProps({
 							source: sourceInput(inputs.source),
 							semanticGraph,
@@ -565,7 +633,31 @@ function defaultRunnableCompilerPasses(): ReadonlyArray<RunnableCompilerPassDefi
 						sharedCallbackBindings: (inputs.semanticGraph as SemanticGraphArtifact)
 							.sharedCallbackBindings,
 						keyedRepeats: (inputs.semanticGraph as SemanticGraphArtifact).keyedRepeats,
+						pageQueryInPlace: (inputs.semanticGraph as SemanticGraphArtifact).pageQueryInPlace === true,
 						events: (inputs.semanticGraph as SemanticGraphArtifact).events,
+						behaviors: (inputs.semanticGraph as SemanticGraphArtifact).behaviors,
+						rendersUpdateMoments:
+							(inputs.semanticGraph as SemanticGraphArtifact).moduleGraphInterface
+								.updateMoments === true,
+						asksPageAfterSave:
+							(inputs.serverModuleReach as ServerModuleReachArtifact).pageReloads.length > 0 ||
+							componentsAskingPage(
+								inputs.semanticGraph as SemanticGraphArtifact,
+								[],
+								(inputs.source as CompileTsrxModuleInput).importedModuleInterfaces,
+							).size > 0,
+						asyncArmsSeedShared: asyncArmsSeedShared(
+							inputs.semanticGraph as SemanticGraphArtifact,
+							(inputs.source as CompileTsrxModuleInput).importedModuleInterfaces,
+						),
+						loadsValues:
+							(inputs.semanticGraph as SemanticGraphArtifact).moduleGraphInterface
+								.asyncPlanes?.async === true,
+						sendsRequest: requestReach({
+							filename: (inputs.source as CompileTsrxModuleInput).filename,
+							source: (inputs.source as CompileTsrxModuleInput).source,
+							graphBindings: (inputs.semanticGraph as SemanticGraphArtifact).graphBindings,
+						}),
 					};
 					const runtimeDemandMaps = {
 						'plain-ssr': createRuntimeDemandMap(demandInput, 'plain-ssr'),
@@ -601,15 +693,43 @@ function defaultRunnableCompilerPasses(): ReadonlyArray<RunnableCompilerPassDefi
 		return {
 			...pass,
 			run({ inputs }) {
-				const symbolInput = inputs.symbolResolverModuleInput as SymbolResolverModuleInput;
-
-				return {
-					symbolResolverModule: emitSymbolResolverModule(symbolInput),
-					symbolResolverModuleManifest: createSymbolResolverModuleManifest(symbolInput),
-				};
+				return symbolResolverOutputs(inputs.symbolResolverModuleInput as SymbolResolverModuleInput);
 			},
 		};
 	});
+}
+
+function symbolResolverOutputs(input: SymbolResolverModuleInput) {
+	return {
+		symbolResolverModule: emitSymbolResolverModule(input),
+		symbolResolverModuleManifest: createSymbolResolverModuleManifest(input),
+	};
+}
+
+function analyzeModuleCaptures({
+	source,
+	semanticGraph,
+	symbolResolver,
+	symbols,
+	renderData,
+}: Pick<CompileTsrxModuleResult, 'semanticGraph' | 'symbolResolver' | 'renderData'> & {
+	readonly source: CompileTsrxModuleInput;
+	readonly symbols: CompileTsrxModuleInput['symbols'];
+}): CaptureAnalysisArtifact {
+	const captureAnalysis = analyzeCaptures({
+		moduleSource: source.source,
+		semanticGraph,
+		symbolResolver,
+		symbols,
+		callerOpened: callerOpenedBranches({ source, semanticGraph, symbolResolver, renderData }).symbolIds,
+	});
+	const bound = planBoundSymbolResolver({ semanticGraph, captureAnalysis });
+	return {
+		...captureAnalysis,
+		boundResolverRows: bound.rows,
+		componentEdgeInstancePaths: bound.componentEdgeInstancePaths,
+		componentComposition: componentComposition(semanticGraph),
+	};
 }
 
 function emptySymbolResolver(): SymbolResolverPlan {
@@ -640,22 +760,22 @@ function parseErrorDiagnostic(
 	source: CompileTsrxModuleInput,
 ): SemanticGraphArtifact['diagnostics'][number] {
 	const message = error.message;
-	if (message.startsWith('TSRX1009'))
+	if (message.startsWith('TSUI1009'))
 		return branchElseSpellingParseDiagnostic({
 			span: parserErrorSpan(error, source),
 			parserMessage: message,
 		});
-	if (message.startsWith('TSRX2011')) return blockSiblingNodesDiagnostic(error, source);
+	if (message.startsWith('TSUI2011')) return blockSiblingNodesDiagnostic(error, source);
 	const rule = templateRuleBroken(message, error, source);
 	return {
 		code: 'MARKLESS_PARSE_ERROR',
 		severity: 'error',
 		phase: 'parse',
-		title: rule?.title ?? 'TSRX parser rejected this source',
+		title: rule?.title ?? 'TSUI parser rejected this source',
 		message: rule
-			? `${rule.message} (@tsrx/yuku reported: ${message})`
-			: `@tsrx/yuku reported: ${message}`,
-		why: 'The source could not enter the Markless compiler because the @tsrx/yuku parser failed at phase parse. Markless preserves the parser message and adapts its source location into the compiler diagnostic.',
+			? `${rule.message} (@markless/yuku reported: ${message})`
+			: `@markless/yuku reported: ${message}`,
+		why: 'The source could not enter the Markless compiler because the @markless/yuku parser failed at phase parse. Markless preserves the parser message and adapts its source location into the compiler diagnostic.',
 		primarySpan: parserErrorSpan(error, source),
 		passId: 'tsrx-semantic-graph',
 		artifactKeys: ['semanticGraph'],
@@ -663,7 +783,7 @@ function parseErrorDiagnostic(
 			{
 				message:
 					rule?.fix ??
-					'Check the TSRX syntax rules at https://tsrx.dev/specification and rewrite this source into supported TSRX syntax.',
+					'Rewrite the source at this place so that it follows the rules at https://markless.dev/start/reading-tsui.',
 			},
 		],
 		docsUrl: 'https://markless.dev/errors/MARKLESS_PARSE_ERROR',
@@ -677,7 +797,7 @@ function parserErrorLine(error: SyntaxError, source: CompileTsrxModuleInput): nu
 		: null;
 }
 
-// TSRX2011: a component body and every control-flow arm render exactly one node.
+// TSUI2011: a component body and every control-flow arm render exactly one node.
 function blockSiblingNodesDiagnostic(
 	error: SyntaxError,
 	source: CompileTsrxModuleInput,
@@ -691,7 +811,7 @@ function blockSiblingNodesDiagnostic(
 		severity: 'error',
 		phase: 'parse',
 		title: 'A block renders one node',
-		message: `${subject} is a second node in the same block. A component body and each @if, @else, @for, @empty, @switch case, @try, @pending and @catch arm render exactly one node. (@tsrx/yuku reported: ${error.message})`,
+		message: `${subject} is a second node in the same block. A component body and each @if, @else, @for, @empty, @switch case, @try, @pending and @catch arm render exactly one node. (@markless/yuku reported: ${error.message})`,
 		why: 'Each block hands exactly one node to the place it renders into. A fragment `<>…</>` or one wrapping element is that node, and it can hold as many children as you need.',
 		primarySpan: span,
 		passId: 'tsrx-semantic-graph',
@@ -706,7 +826,7 @@ function blockSiblingNodesDiagnostic(
 	};
 }
 
-// TSRX2012: a code block runs its statements before the node it renders.
+// TSUI2012: a code block runs its statements before the node it renders.
 function templateRuleBroken(
 	message: string,
 	error: SyntaxError,
@@ -714,7 +834,7 @@ function templateRuleBroken(
 ): { title: string; message: string; fix: string } | null {
 	const line = parserErrorLine(error, source);
 	const at = line === null ? '' : ` on line ${line}`;
-	if (message.startsWith('TSRX2012')) {
+	if (message.startsWith('TSUI2012')) {
 		return {
 			title: 'Code must come before the rendered output',
 			message: `The statement${at} follows the node this code block renders, and a code block runs all of its statements before it renders.`,

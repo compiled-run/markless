@@ -2,7 +2,7 @@ import { render } from '@markless/vitest-browser';
 import { afterEach, expect, test } from 'vitest';
 import { dropOn, fileOf } from '../../test-support/drag.ts';
 import { virtualDriver } from '../../test-support/virtual-driver.ts';
-import Basic from './scenarios/basic.tsrx';
+import Basic from './scenarios/basic.tsui';
 
 // Rows assert the facts an announcement must convey, never a reader product's wording.
 //
@@ -19,7 +19,7 @@ async function open(component: Parameters<typeof render>[0]) {
 }
 
 afterEach(async () => {
-	await sr.stop().catch(() => {});
+	await sr.stop();
 });
 
 function find(container: HTMLElement, testid: string) {

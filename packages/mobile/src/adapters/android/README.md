@@ -73,7 +73,8 @@ the vector's payload into real views, compares the TextViews with `initial`, the
 action's view, compares the journal byte for byte and checks the views show each journaled string. Last run: `pass
 counter.json`; a copy with `Count 2` altered to `Count 3` logged `FAIL counter-altered.json: steps[1]: journal [...]`.
 
-With a style export, `MarklessActivity` logs `frames max gap <n> device px` after the first layout: the largest distance
+With a style export and the launch extra `markless-layout-dump` (which the layout check passes; shipped builds never get it),
+`MarklessActivity` logs `frames max gap <n> device px` after the first layout: the largest distance
 between any edge of a laid-out view and its Dragon frame (`MarklessHost.frameDeviation()`), with one `frame ...` line per
 node. Text frames round outward (a run a fraction of a pixel narrower than its frame would wrap), so a text edge can sit up to
 one device pixel outside Dragon's.
@@ -86,7 +87,7 @@ unstyled stack in `screenshots/counter-stack-*.png`.
 
 ## Ladder flows on Android (2026-11-17)
 
-Each rung's `App.tsrx` compiled with `compileNativeComponent`, built with `./build-apk.sh <payload> <apk>`, then
+Each rung's `App.tsui` compiled with `compileNativeComponent`, built with `./build-apk.sh <payload> <apk>`, then
 `maestro --device <serial> test -e APP_ID=dev.markless.mobile.shell packages/mobile/proofs/<rung>/flow.yaml` on the Pixel 7
 AVD (android-36), from the `assign`-shaped payloads (`a989dc47f` and later). The in-app conformance run logged `pass` for
 `arithmetic.json`, `attributes.json`, `counter.json`, `if.json`, `input.json`, `list.json`, `components.json`, `route.json` and `switches.json`; it also checks
@@ -103,7 +104,7 @@ that views exist for exactly the shown instances and that each list's rows sit i
 | 07-child-component | flow passes; no host change (the compiler inlines same-module components into the flat tree)                                                                                                                                                                                                    | `screenshots/rung-07-child-component.png` |
 | 08-text-input      | flow passes (`EditText`; typing dispatches `input` with the whole text through a `TextWatcher`; `Use Bo` writes the field through a `property` entry)                                                                                                                                           | `screenshots/rung-08-text-input.png`      |
 | 09-storage         | flow passes, including `stopApp` then `launchApp` reading `Kept 2` back (`SharedPreferences`, `PreferencesStore`)                                                                                                                                                                               | `screenshots/rung-09-storage.png`         |
-| 10-url-route       | flow passes, opened with the launch argument `route: /apple` (intent extra), `Go to pear` rebuilds the page through a `navigate` entry; payload compiled with `page: 'pages/[fruit].tsrx'`                                                                                                      | `screenshots/rung-10-url-route.png`       |
+| 10-url-route       | flow passes, opened with the launch argument `route: /apple` (intent extra), `Go to pear` rebuilds the page through a `navigate` entry; payload compiled with `page: 'pages/[fruit].tsui'`                                                                                                      | `screenshots/rung-10-url-route.png`       |
 | 11                 | not run: the compiler refuses it by design (owner decision)                                                                                                                                                                                                                                     |                                           |
 
 Bound attributes on Android: `aria-label` sets `contentDescription`; `disabled` present sets `isEnabled = false`;

@@ -43,7 +43,7 @@ export function liveFeedConfig(
 							consumer: 'server' as const,
 							build: {
 								rolldownOptions: {
-									input: { prerender: resolve(root, 'src/App.tsrx') },
+									input: { prerender: resolve(root, 'src/App.tsui') },
 								},
 							},
 						},

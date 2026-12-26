@@ -43,10 +43,10 @@ async function compile(
 
 // The definition's own module is the identity anchor: whatever a consumer
 // resolves has to be this exact id, or the two modules build two graphs.
-const definitionId = 'shared:src/fam.tsrx#pnl';
+const definitionId = 'shared:src/fam.tsui#pnl';
 
 test('the family module still owns the definition its own parts resolve', async () => {
-	const compiled = await compile('src/fam.tsrx', family);
+	const compiled = await compile('src/fam.tsui', family);
 
 	expect(
 		compiled.semanticGraph.sharedDefinitions.map((definition) => [
@@ -63,18 +63,18 @@ test('the family module still owns the definition its own parts resolve', async 
 });
 
 test('a namespace-member call on the owning module resolves to the same definition', async () => {
-	const owner = await compile('src/fam.tsrx', family);
+	const owner = await compile('src/fam.tsui', family);
 	const consumer = await compile(
-		'src/page.tsrx',
+		'src/page.tsui',
 		`
-import * as fam from './fam.tsrx';
+import * as fam from './fam.tsui';
 
 export default function Report() @{
 	const s = fam.pnl();
 	<span data-report>{s.open}</span>
 }
 `,
-		{ './fam.tsrx': owner.moduleGraphInterface },
+		{ './fam.tsui': owner.moduleGraphInterface },
 	);
 
 	expect(
@@ -86,15 +86,15 @@ export default function Report() @{
 });
 
 test('an aliased re-export through a barrel resolves to the same definition', async () => {
-	const owner = await compile('src/fam.tsrx', family);
-	// `export { pnl as state } from './fam.tsrx'` is the family index; the
+	const owner = await compile('src/fam.tsui', family);
+	// `export { pnl as state } from './fam.tsui'` is the family index; the
 	// consumer only ever sees the alias.
 	const barrel = await compile(
 		'src/index.ts',
-		`export { Root as root, pnl as state } from './fam.tsrx';`,
+		`export { Root as root, pnl as state } from './fam.tsui';`,
 	);
 	const consumer = await compile(
-		'src/page.tsrx',
+		'src/page.tsui',
 		`
 import * as fam from './index.ts';
 
@@ -103,7 +103,7 @@ export default function Report() @{
 	<span data-report>{s.open}</span>
 }
 `,
-		{ './index.ts': barrel.moduleGraphInterface, './fam.tsrx': owner.moduleGraphInterface },
+		{ './index.ts': barrel.moduleGraphInterface, './fam.tsui': owner.moduleGraphInterface },
 	);
 
 	expect(
@@ -118,7 +118,7 @@ export default function Report() @{
 // publication itself is the first fact: the definition record its own parts
 // resolve, plus the factory node its returned `open` names.
 test('the family module publishes its exported definition on its interface', async () => {
-	const owner = await compile('src/fam.tsrx', family);
+	const owner = await compile('src/fam.tsui', family);
 
 	expect(owner.moduleGraphInterface.sharedDefinitions).toEqual([
 		{
@@ -162,18 +162,18 @@ test('the family module publishes its exported definition on its interface', asy
 // to be claimed by the imported-helper collector before the shared resolver ever
 // saw it: the call came back as an unsupported cross-module helper.
 test('a named import of the definition resolves to the definition, not a helper refusal', async () => {
-	const owner = await compile('src/fam.tsrx', family);
+	const owner = await compile('src/fam.tsui', family);
 	const consumer = await compile(
-		'src/page.tsrx',
+		'src/page.tsui',
 		`
-import { pnl } from './fam.tsrx';
+import { pnl } from './fam.tsui';
 
 export default function Report() @{
 	const s = pnl();
 	<span data-report>{s.open}</span>
 }
 `,
-		{ './fam.tsrx': owner.moduleGraphInterface },
+		{ './fam.tsui': owner.moduleGraphInterface },
 	);
 
 	expect(consumer.semanticGraph.diagnostics.map((item) => item.code)).toEqual([]);
@@ -183,18 +183,18 @@ export default function Report() @{
 });
 
 test('an aliased named import resolves to the same definition', async () => {
-	const owner = await compile('src/fam.tsrx', family);
+	const owner = await compile('src/fam.tsui', family);
 	const consumer = await compile(
-		'src/page.tsrx',
+		'src/page.tsui',
 		`
-import { pnl as panel } from './fam.tsrx';
+import { pnl as panel } from './fam.tsui';
 
 export default function Report() @{
 	const s = panel();
 	<span data-report>{s.open}</span>
 }
 `,
-		{ './fam.tsrx': owner.moduleGraphInterface },
+		{ './fam.tsui': owner.moduleGraphInterface },
 	);
 
 	expect(
@@ -208,14 +208,14 @@ export default function Report() @{
 // The shipped package surface: `export * as fam` on the package barrel over
 // `export { pnl as state }` on the family index, read as `ui.fam.state()`.
 test('a namespace re-export over an aliased barrel resolves to the same definition', async () => {
-	const owner = await compile('src/fam.tsrx', family);
+	const owner = await compile('src/fam.tsui', family);
 	const familyIndex = await compile(
 		'src/fam/index.ts',
-		`export { Root as root, pnl as state } from './fam.tsrx';`,
+		`export { Root as root, pnl as state } from './fam.tsui';`,
 	);
 	const packageBarrel = await compile('src/ui.ts', `export * as fam from './fam/index.ts';`);
 	const consumer = await compile(
-		'src/page.tsrx',
+		'src/page.tsui',
 		`
 import * as ui from './ui.ts';
 
@@ -227,7 +227,7 @@ export default function Report() @{
 		{
 			'./ui.ts': packageBarrel.moduleGraphInterface,
 			'./fam/index.ts': familyIndex.moduleGraphInterface,
-			'./fam.tsrx': owner.moduleGraphInterface,
+			'./fam.tsui': owner.moduleGraphInterface,
 		},
 	);
 
@@ -242,13 +242,13 @@ export default function Report() @{
 // Identity is the whole point: the consumer's read has to name the node the
 // owning module's own part names, or the two modules drive two graphs.
 test('the consumer lowers the same graph node the owning module lowers', async () => {
-	const owner = await compile('src/fam.tsrx', family);
+	const owner = await compile('src/fam.tsui', family);
 	const barrel = await compile(
 		'src/index.ts',
-		`export { Root as root, pnl as state } from './fam.tsrx';`,
+		`export { Root as root, pnl as state } from './fam.tsui';`,
 	);
 	const consumer = await compile(
-		'src/page.tsrx',
+		'src/page.tsui',
 		`
 import * as fam from './index.ts';
 
@@ -257,7 +257,7 @@ export default function Report() @{
 	<span data-report>{s.open}</span>
 }
 `,
-		{ './index.ts': barrel.moduleGraphInterface, './fam.tsrx': owner.moduleGraphInterface },
+		{ './index.ts': barrel.moduleGraphInterface, './fam.tsui': owner.moduleGraphInterface },
 	);
 
 	const ownRead = owner.stateLowering.reads.find((read) => read.source === 's.open');
@@ -285,13 +285,13 @@ export default function Report() @{
 // a second owner, and the consumer's own component served a second instance of
 // the family's cells beside the one it meant to read.
 test('the consumer module roots no widget for the definition it adopted', async () => {
-	const owner = await compile('src/fam.tsrx', family);
+	const owner = await compile('src/fam.tsui', family);
 	const barrel = await compile(
 		'src/index.ts',
-		`export { Root as root, pnl as state } from './fam.tsrx';`,
+		`export { Root as root, pnl as state } from './fam.tsui';`,
 	);
 	const throughBarrel = await compile(
-		'src/page.tsrx',
+		'src/page.tsui',
 		`
 import * as fam from './index.ts';
 
@@ -300,19 +300,19 @@ export default function Report() @{
 	<span data-report>{s.open}</span>
 }
 `,
-		{ './index.ts': barrel.moduleGraphInterface, './fam.tsrx': owner.moduleGraphInterface },
+		{ './index.ts': barrel.moduleGraphInterface, './fam.tsui': owner.moduleGraphInterface },
 	);
 	const throughNamedImport = await compile(
-		'src/named.tsrx',
+		'src/named.tsui',
 		`
-import { pnl } from './fam.tsrx';
+import { pnl } from './fam.tsui';
 
 export default function Report() @{
 	const s = pnl();
 	<span data-report>{s.open}</span>
 }
 `,
-		{ './fam.tsrx': owner.moduleGraphInterface },
+		{ './fam.tsui': owner.moduleGraphInterface },
 	);
 
 	// The declaring module's own root is untouched: it still roots the family.
@@ -329,11 +329,11 @@ export default function Report() @{
 	).toEqual([definitionId]);
 });
 
-// Fail-closed: an indirection the compiler cannot follow to a .tsrx shared
+// Fail-closed: an indirection the compiler cannot follow to a .tsui shared
 // definition must refuse, not compile a call that silently resolves nothing.
 test('a chain that reaches no shared definition is refused', async () => {
 	const consumer = await compile(
-		'src/page.tsrx',
+		'src/page.tsui',
 		`
 import * as fam from './unknown-barrel.ts';
 
@@ -359,13 +359,13 @@ export default function Page() @{
 // The refusal has to teach: a call on a family the build DOES know names what
 // that family publishes, so the reader can see the name they meant.
 test('a refusal on a known family names the definitions that do resolve', async () => {
-	const owner = await compile('src/fam.tsrx', family);
+	const owner = await compile('src/fam.tsui', family);
 	const barrel = await compile(
 		'src/index.ts',
-		`export { Root as root, pnl as state } from './fam.tsrx';`,
+		`export { Root as root, pnl as state } from './fam.tsui';`,
 	);
 	const consumer = await compile(
-		'src/page.tsrx',
+		'src/page.tsui',
 		`
 import * as fam from './index.ts';
 
@@ -374,7 +374,7 @@ export default function Page() @{
 	<span data-report>{s.open}</span>
 }
 `,
-		{ './index.ts': barrel.moduleGraphInterface, './fam.tsrx': owner.moduleGraphInterface },
+		{ './index.ts': barrel.moduleGraphInterface, './fam.tsui': owner.moduleGraphInterface },
 	);
 
 	const refusal = consumer.semanticGraph.diagnostics.find(
@@ -424,28 +424,28 @@ function walkBarrels(input: {
 }
 
 test('the barrel walk republishes the aliased shared re-export the consumer calls', async () => {
-	const owner = await compile('src/fam.tsrx', family);
+	const owner = await compile('src/fam.tsui', family);
 	const barrel = await compile(
 		'src/index.ts',
-		`export { Root as root, pnl as state } from './fam.tsrx';`,
+		`export { Root as root, pnl as state } from './fam.tsui';`,
 	);
 
 	const artifact = walkBarrels({
-		parent: 'src/page.tsrx',
+		parent: 'src/page.tsui',
 		imports: ['./index.ts'],
 		resolves: [
-			['./index.ts', 'src/page.tsrx', 'src/index.ts'],
-			['./fam.tsrx', 'src/index.ts', 'src/fam.tsrx'],
+			['./index.ts', 'src/page.tsui', 'src/index.ts'],
+			['./fam.tsui', 'src/index.ts', 'src/fam.tsui'],
 		],
 		modules: {
 			'src/index.ts': barrel.moduleGraphInterface,
-			'src/fam.tsrx': owner.moduleGraphInterface,
+			'src/fam.tsui': owner.moduleGraphInterface,
 		},
 	});
 
 	// The chain the shared resolver walks, sources rebased for the consumer.
 	expect(artifact.interfaces['./index.ts']?.reexports).toEqual([
-		{ exportName: 'state', importedName: 'pnl', source: './fam.tsrx' },
+		{ exportName: 'state', importedName: 'pnl', source: './fam.tsui' },
 	]);
 	// The component half of the same walk is untouched.
 	expect(
@@ -453,13 +453,13 @@ test('the barrel walk republishes the aliased shared re-export the consumer call
 	).toEqual([['root']]);
 	// The owning module is reachable under the specifier the chain names, and is
 	// linked as a child once however many exports of it the barrel re-exported.
-	expect(artifact.interfaces['./fam.tsrx']).toBe(owner.moduleGraphInterface);
+	expect(artifact.interfaces['./fam.tsui']).toBe(owner.moduleGraphInterface);
 	expect(artifact.children.map((child) => [child.specifier, child.source])).toEqual([
-		['./fam.tsrx', 'src/fam.tsrx'],
+		['./fam.tsui', 'src/fam.tsui'],
 	]);
 
 	const consumer = await compile(
-		'src/page.tsrx',
+		'src/page.tsui',
 		`
 import * as fam from './index.ts';
 
@@ -480,25 +480,25 @@ export default function Report() @{
 });
 
 test('the barrel walk republishes a namespace re-export over a nested barrel', async () => {
-	const owner = await compile('src/fam.tsrx', family);
+	const owner = await compile('src/fam.tsui', family);
 	const familyIndex = await compile(
 		'src/fam/index.ts',
-		`export { Root as root, pnl as state } from './fam.tsrx';`,
+		`export { Root as root, pnl as state } from './fam.tsui';`,
 	);
 	const packageBarrel = await compile('src/ui.ts', `export * as fam from './fam/index.ts';`);
 
 	const artifact = walkBarrels({
-		parent: 'src/page.tsrx',
+		parent: 'src/page.tsui',
 		imports: ['./ui.ts'],
 		resolves: [
-			['./ui.ts', 'src/page.tsrx', 'src/ui.ts'],
+			['./ui.ts', 'src/page.tsui', 'src/ui.ts'],
 			['./fam/index.ts', 'src/ui.ts', 'src/fam/index.ts'],
-			['./fam.tsrx', 'src/fam/index.ts', 'src/fam.tsrx'],
+			['./fam.tsui', 'src/fam/index.ts', 'src/fam.tsui'],
 		],
 		modules: {
 			'src/ui.ts': packageBarrel.moduleGraphInterface,
 			'src/fam/index.ts': familyIndex.moduleGraphInterface,
-			'src/fam.tsrx': owner.moduleGraphInterface,
+			'src/fam.tsui': owner.moduleGraphInterface,
 		},
 	});
 
@@ -508,11 +508,11 @@ test('the barrel walk republishes a namespace re-export over a nested barrel', a
 		{ exportName: 'fam', importedName: '*', source: './fam/index.ts' },
 	]);
 	expect(artifact.interfaces['./fam/index.ts']?.reexports).toEqual([
-		{ exportName: 'state', importedName: 'pnl', source: './fam.tsrx' },
+		{ exportName: 'state', importedName: 'pnl', source: './fam.tsui' },
 	]);
 
 	const consumer = await compile(
-		'src/page.tsrx',
+		'src/page.tsui',
 		`
 import * as ui from './ui.ts';
 
@@ -533,34 +533,34 @@ export default function Report() @{
 });
 
 test('the barrel walk carries a shared definition through an export * chain', async () => {
-	const owner = await compile('src/fam.tsrx', family);
-	const familyIndex = await compile('src/fam/index.ts', `export * from './fam.tsrx';`);
+	const owner = await compile('src/fam.tsui', family);
+	const familyIndex = await compile('src/fam/index.ts', `export * from './fam.tsui';`);
 	const packageBarrel = await compile('src/ui.ts', `export * from './fam/index.ts';`);
 
 	const artifact = walkBarrels({
-		parent: 'src/page.tsrx',
+		parent: 'src/page.tsui',
 		imports: ['./ui.ts'],
 		resolves: [
-			['./ui.ts', 'src/page.tsrx', 'src/ui.ts'],
+			['./ui.ts', 'src/page.tsui', 'src/ui.ts'],
 			['./fam/index.ts', 'src/ui.ts', 'src/fam/index.ts'],
-			['./fam.tsrx', 'src/fam/index.ts', 'src/fam.tsrx'],
+			['./fam.tsui', 'src/fam/index.ts', 'src/fam.tsui'],
 		],
 		modules: {
 			'src/ui.ts': packageBarrel.moduleGraphInterface,
 			'src/fam/index.ts': familyIndex.moduleGraphInterface,
-			'src/fam.tsrx': owner.moduleGraphInterface,
+			'src/fam.tsui': owner.moduleGraphInterface,
 		},
 	});
 
 	expect(artifact.interfaces['./ui.ts']?.reexports).toEqual([
-		{ exportName: 'pnl', importedName: 'pnl', source: './fam.tsrx' },
+		{ exportName: 'pnl', importedName: 'pnl', source: './fam.tsui' },
 	]);
 	expect(
 		artifact.interfaces['./ui.ts']?.linkedComponents?.map((component) => component.exportPath),
 	).toEqual([['Root']]);
 
 	const consumer = await compile(
-		'src/page.tsrx',
+		'src/page.tsui',
 		`
 import * as ui from './ui.ts';
 
@@ -581,11 +581,11 @@ export default function Report() @{
 });
 
 test('a raw module interface with export * resolves the shared definition behind it', async () => {
-	const owner = await compile('src/fam.tsrx', family);
+	const owner = await compile('src/fam.tsui', family);
 	const consumer = await compile(
-		'src/page.tsrx',
+		'src/page.tsui',
 		`
-import * as ui from './ui.tsrx';
+import * as ui from './ui.tsui';
 
 export default function Report() @{
 	const s = ui.pnl();
@@ -593,14 +593,14 @@ export default function Report() @{
 }
 `,
 		{
-			'./ui.tsrx': {
+			'./ui.tsui': {
 				passId: 'module-graph-interface',
-				filename: 'src/ui.tsrx',
+				filename: 'src/ui.tsui',
 				exports: [],
-				reexports: [{ exportName: '*', importedName: '*', source: './fam.tsrx' }],
+				reexports: [{ exportName: '*', importedName: '*', source: './fam.tsui' }],
 				render: { version: 1, components: [] },
 			},
-			'./fam.tsrx': owner.moduleGraphInterface,
+			'./fam.tsui': owner.moduleGraphInterface,
 		},
 	);
 
@@ -612,19 +612,19 @@ export default function Report() @{
 // Fail-closed: the walk republishes component and shared re-exports and nothing
 // else, so a barrel over a plain helper still resolves to no shared definition.
 test('the barrel walk republishes no chain for a re-export that reaches neither', async () => {
-	const helper = await compile('src/helper.tsrx', `export function formatLabel() { return 'x'; }`);
-	const barrel = await compile('src/index.ts', `export { formatLabel as state } from './helper.tsrx';`);
+	const helper = await compile('src/helper.tsui', `export function formatLabel() { return 'x'; }`);
+	const barrel = await compile('src/index.ts', `export { formatLabel as state } from './helper.tsui';`);
 
 	const artifact = walkBarrels({
-		parent: 'src/page.tsrx',
+		parent: 'src/page.tsui',
 		imports: ['./index.ts'],
 		resolves: [
-			['./index.ts', 'src/page.tsrx', 'src/index.ts'],
-			['./helper.tsrx', 'src/index.ts', 'src/helper.tsrx'],
+			['./index.ts', 'src/page.tsui', 'src/index.ts'],
+			['./helper.tsui', 'src/index.ts', 'src/helper.tsui'],
 		],
 		modules: {
 			'src/index.ts': barrel.moduleGraphInterface,
-			'src/helper.tsrx': helper.moduleGraphInterface,
+			'src/helper.tsui': helper.moduleGraphInterface,
 		},
 	});
 
@@ -636,7 +636,7 @@ test('the barrel walk republishes no chain for a re-export that reaches neither'
 // through its module namespace is not a shared call and stays untouched.
 test('a plain namespace helper call is not refused', async () => {
 	const consumer = await compile(
-		'src/page.tsrx',
+		'src/page.tsui',
 		`
 import * as utils from './utils.ts';
 

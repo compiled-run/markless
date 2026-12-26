@@ -1,11 +1,6 @@
 import { expect, test, vi } from 'vitest';
 import { compileTsrxModule } from '../src/index.ts';
 import {
-	PUBLIC_RENDER_PHASE,
-	PUBLIC_RENDER_PLAN_PASS_ID,
-	PUBLIC_RENDER_UNSUPPORTED_CONSTRUCT_CODE,
-} from '../src/passes/public-render/diagnostics.ts';
-import {
 	ASYNC_BOUNDARY_ARM,
 	deserializeGraphValue,
 	renderPayloadScripts,
@@ -186,9 +181,9 @@ export default function Home() @{
 }
 `;
 
-test('compileTsrxModule wraps @tsrx/yuku parse SyntaxErrors as structured diagnostics', async () => {
+test('compileTsrxModule wraps @markless/yuku parse SyntaxErrors as structured diagnostics', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/DynamicTagCall.tsrx',
+		filename: 'src/DynamicTagCall.tsui',
 		source: `
 export function App() @{
 	const tag = () => 'section';
@@ -206,20 +201,20 @@ export function App() @{
 			code: 'MARKLESS_PARSE_ERROR',
 			severity: 'error',
 			phase: 'parse',
-			title: 'TSRX parser rejected this source',
+			title: 'TSUI parser rejected this source',
 			passId: 'tsrx-semantic-graph',
 			artifactKeys: ['semanticGraph'],
 			docsUrl: 'https://markless.dev/errors/MARKLESS_PARSE_ERROR',
 		}),
 	]);
 	expect(result.semanticGraph.diagnostics[0]?.message).toContain(
-		'TSRX2014: A dynamic tag expression must be an identifier',
+		'TSUI2014: A dynamic tag expression must be an identifier',
 	);
 	expect(result.semanticGraph.diagnostics[0]?.why).toContain(
-		'@tsrx/yuku parser failed at phase parse',
+		'@markless/yuku parser failed at phase parse',
 	);
 	expect(result.semanticGraph.diagnostics[0]?.suggestions[0]?.message).toContain(
-		'https://tsrx.dev/specification',
+		'https://markless.dev/start/reading-tsui',
 	);
 });
 
@@ -230,7 +225,7 @@ export function App() @{
 	<header>top</header><main>{label}</main>
 }
 `;
-	const result = await compileTsrxModule({ filename: 'src/Siblings.tsrx', source, symbols: [] });
+	const result = await compileTsrxModule({ filename: 'src/Siblings.tsui', source, symbols: [] });
 
 	const [diagnostic] = result.semanticGraph.diagnostics;
 	expect(diagnostic?.code).toBe('MARKLESS_BLOCK_SIBLING_NODES');
@@ -261,7 +256,7 @@ export default function Report() @{
 	</section>
 }
 `;
-		const result = await compileTsrxModule({ filename: 'src/Report.tsrx', source, symbols: [] });
+		const result = await compileTsrxModule({ filename: 'src/Report.tsui', source, symbols: [] });
 
 		const [diagnostic] = result.semanticGraph.diagnostics;
 		expect(diagnostic?.code).toBe('MARKLESS_BLOCK_SIBLING_NODES');
@@ -280,7 +275,7 @@ export function App() @{
 	const label = 'x';
 }
 `;
-	const result = await compileTsrxModule({ filename: 'src/Late.tsrx', source, symbols: [] });
+	const result = await compileTsrxModule({ filename: 'src/Late.tsui', source, symbols: [] });
 
 	const [diagnostic] = result.semanticGraph.diagnostics;
 	expect(diagnostic?.code).toBe('MARKLESS_PARSE_ERROR');
@@ -290,7 +285,7 @@ export function App() @{
 
 test('a parse error outside the template rules keeps the parser message alone', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/Broken.tsrx',
+		filename: 'src/Broken.tsui',
 		source: `
 export function App() @{
 	const = 1;
@@ -302,14 +297,14 @@ export function App() @{
 
 	const [diagnostic] = result.semanticGraph.diagnostics;
 	expect(diagnostic?.code).toBe('MARKLESS_PARSE_ERROR');
-	expect(diagnostic?.title).toBe('TSRX parser rejected this source');
-	expect(diagnostic?.suggestions[0]?.message).toContain('https://tsrx.dev/specification');
+	expect(diagnostic?.title).toBe('TSUI parser rejected this source');
+	expect(diagnostic?.suggestions[0]?.message).toContain('https://markless.dev/start/reading-tsui');
 });
 
 test('compileTsrxModule does not swallow non-parser compiler bugs', async () => {
 	await expect(
 		compileTsrxModule({
-			filename: 'src/Bug.tsrx',
+			filename: 'src/Bug.tsui',
 			source: null as unknown as string,
 			symbols: [],
 		}),
@@ -318,12 +313,12 @@ test('compileTsrxModule does not swallow non-parser compiler bugs', async () => 
 
 test('compileTsrxModule keeps valid source output byte-identical', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/App.tsrx',
+		filename: 'src/App.tsui',
 		source: plainStateTextSource,
 		symbols: [],
 	});
 	const again = await compileTsrxModule({
-		filename: 'src/App.tsrx',
+		filename: 'src/App.tsui',
 		source: plainStateTextSource,
 		symbols: [],
 	});
@@ -340,7 +335,7 @@ test('compileTsrxModule keeps valid source output byte-identical', async () => {
 
 test('compileTsrxModule exposes typed bound resolver rows for same-module children', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/Bound.tsrx',
+		filename: 'src/Bound.tsui',
 		source: `
 function Child({ label }: { label: string }) @{
 	<button onClick={() => console.log(label)}>{label}</button>
@@ -683,7 +678,7 @@ function payloadStateCellValue(state: ProtocolStatePayload, graphNodeId: string)
 
 async function expectRuntimeInitializerSnapshot(body: string, expected: number): Promise<void> {
 	const result = await compileTsrxModule({
-		filename: 'src/StateInit.tsrx',
+		filename: 'src/StateInit.tsui',
 		source: `import { state } from '@markless/core';
 export function App() @{
 ${body}
@@ -843,7 +838,7 @@ function textNodesByTag(root: PublicRenderTestElement, tagName: string): PublicR
 
 test('compileTsrxModule strips extracted sync policy calls from emitted handler symbols', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/AlternateSubmit.tsrx',
+		filename: 'src/AlternateSubmit.tsui',
 		source: `import { state } from '@markless/core';
 export function AlternateSubmit() @{
 	const gate = state({ armed: true, label: 'Queued' });
@@ -875,7 +870,7 @@ export function AlternateSubmit() @{
 
 test('compileTsrxModule orchestrates source to payload scripts and resolver module', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/App.tsrx',
+		filename: 'src/App.tsui',
 		source,
 		symbols: [
 			{
@@ -971,7 +966,7 @@ test('compileTsrxModule orchestrates source to payload scripts and resolver modu
 
 test('public SSR helpers are imported from the helper catalog', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/card.tsrx',
+		filename: 'src/card.tsui',
 		source: libraryComponentSource,
 		symbols: [],
 	});
@@ -984,7 +979,7 @@ test('public SSR helpers are imported from the helper catalog', async () => {
 
 test('public render modules import catalog helpers instead of inlining helper bodies', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/App.tsrx',
+		filename: 'src/App.tsui',
 		source: `import { state } from '@markless/core';
 
 export function App() @{
@@ -1050,7 +1045,7 @@ test('a less-than that cannot open a tag stays literal text and escapes in SSR h
 		['operator', '<= arrow', '&lt;= arrow'],
 	] as const) {
 		const result = await compileTsrxModule({
-			filename: `src/LessThan-${name}.tsrx`,
+			filename: `src/LessThan-${name}.tsui`,
 			source: `export function App() @{\n\t<span>${text}</span>\n}\n`,
 			symbols: [],
 		});
@@ -1069,7 +1064,7 @@ test('a less-than that cannot open a tag stays literal text and escapes in SSR h
 test('a less-than inside an expression container is text, not a parse error', async () => {
 	const compileContainer = async (text: string) =>
 		await compileTsrxModule({
-			filename: 'src/LessThanContainer.tsrx',
+			filename: 'src/LessThanContainer.tsui',
 			source: `export function App() @{\n\t<div>{<span>${text}</span>}</div>\n}\n`,
 			symbols: [],
 		});
@@ -1085,7 +1080,7 @@ test('a less-than inside an expression container is text, not a parse error', as
 
 test('B910 sync computed over state renders the derived value in SSR html', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/SyncComputed.tsrx',
+		filename: 'src/SyncComputed.tsui',
 		source: syncComputedSource,
 		symbols: [],
 	});
@@ -1105,7 +1100,7 @@ test('B910 sync computed over state renders the derived value in SSR html', asyn
 
 test('B910 SSR module source is not empty for a sync-computed component', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/SyncComputed.tsrx',
+		filename: 'src/SyncComputed.tsui',
 		source: syncComputedSource,
 		symbols: [],
 	});
@@ -1116,12 +1111,12 @@ test('B910 SSR module source is not empty for a sync-computed component', async 
 
 test('B910 regressions keep async computed and plain state binding artifacts stable', async () => {
 	const asyncResult = await compileTsrxModule({
-		filename: 'src/AsyncComputed.tsrx',
+		filename: 'src/AsyncComputed.tsui',
 		source: asyncComputedSource,
 		symbols: [],
 	});
 	const plainResult = await compileTsrxModule({
-		filename: 'src/PlainState.tsrx',
+		filename: 'src/PlainState.tsui',
 		source: plainStateTextSource,
 		symbols: [],
 	});
@@ -1157,7 +1152,7 @@ test('B910 regressions keep async computed and plain state binding artifacts sta
 
 test('literal state initializers keep their exact protocol payload artifact', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/LiteralStateInit.tsrx',
+		filename: 'src/LiteralStateInit.tsui',
 		source: `import { state } from '@markless/core';
 export function App() @{
 const n = state(5);
@@ -1176,9 +1171,9 @@ const n = state(5);
 	]);
 });
 
-test('compileTsrxModule treats a default exported TSRX function as the public render root', async () => {
+test('compileTsrxModule treats a default exported TSUI function as the public render root', async () => {
 	const result = await compileTsrxModule({
-		filename: 'pages/index.tsrx',
+		filename: 'pages/index.tsui',
 		source: defaultExportPageSource,
 		symbols: [],
 	});
@@ -1198,7 +1193,7 @@ test('compileTsrxModule treats a default exported TSRX function as the public re
 
 test('compileTsrxModule ignores plain helpers above the exported render root', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/HelperBeforeRoot.tsrx',
+		filename: 'src/HelperBeforeRoot.tsui',
 		source: `
 function formatLabel(value) { return String(value).toUpperCase(); }
 
@@ -1216,7 +1211,7 @@ export function Dashboard() @{
 
 test('compileTsrxModule roots plan and module emit at the exported component', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/ExportedRootChoice.tsrx',
+		filename: 'src/ExportedRootChoice.tsui',
 		source: `
 function Preview() @{
 	<aside>Preview only</aside>
@@ -1241,7 +1236,7 @@ export function Dashboard() @{
 test('compileTsrxModule preserves authored script elements in SSR html', async () => {
 	const inlineScript = "window.ready = 1;\n\t\t\t\tif (a < b && c) start();";
 	const result = await compileTsrxModule({
-		filename: 'src/Document.tsrx',
+		filename: 'src/Document.tsui',
 		source: `
 export function Document() @{
 	<html>
@@ -1285,7 +1280,7 @@ export function Document() @{
 
 test('compileTsrxModule interpolates an expression child of a script element', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/Probe.tsrx',
+		filename: 'src/Probe.tsui',
 		source: `const PLATFORM_PROBE = "window.platform = 'web';";
 export function Probe() @{
 	<html>
@@ -1316,9 +1311,32 @@ export function Probe() @{
 	);
 });
 
+test('compileTsrxModule writes a style value as CSS, which no value can end', async () => {
+	const result = await compileTsrxModule({
+		filename: 'src/Styled.tsui',
+		source: `const CSS = 'ul > li::before { content: "a & b </STYLE><i>"; }';
+export function Styled({ color }) @{
+	<section>
+		<style>{CSS}</style>
+		<style>{\`@media (width < 40rem) { p > b { color: \${color}; } }\`}</style>
+		<p>{CSS}</p>
+	</section>
+}
+`,
+		symbols: [],
+	});
+
+	expect(result.publicRenderPlan.diagnostics).toEqual([]);
+	const { html } = await renderTestSsr(result, { color: 'red' });
+	expect(html).toContain('ul > li::before { content: "a & b \\3c /STYLE>\\3c i>"; }</style>');
+	expect(html).toContain('@media (width < 40rem) { p > b { color: red; } }</style>');
+	// Text elsewhere is still text.
+	expect(html).toContain('ul &gt; li::before { content: &quot;a &amp; b &lt;/STYLE&gt;&lt;i&gt;&quot;; }');
+});
+
 test('compileTsrxModule leaves a script expression value unescaped', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/Guard.tsrx',
+		filename: 'src/Guard.tsui',
 		source: `const GUARD = "if (a < b && c) start();";
 export function Guard() @{
 	<html>
@@ -1340,9 +1358,30 @@ export function Guard() @{
 	expect(output.html).not.toContain('&amp;');
 });
 
+test('compileTsrxModule keeps character references in a script body as written', async () => {
+	const result = await compileTsrxModule({
+		filename: 'src/Reference.tsui',
+		source: `export function Reference() @{
+	<main>
+		<script>{"window.a = \\"&lt;\\";"}</script>
+		<script>window.b = "&lt;";</script>
+	</main>
+}
+`,
+		symbols: [],
+	});
+
+	expect(result.semanticGraph.diagnostics).toEqual([]);
+	const output = await renderTestSsr(result);
+
+	expect(output.html).toBe(
+		'<main><script>window.a = "&lt;";</script><script>window.b = "&lt;";</script></main>',
+	);
+});
+
 test('compileTsrxModule keeps literal and expression script children in order', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/Mixed.tsrx',
+		filename: 'src/Mixed.tsui',
 		source: `const MIDDLE = "middle";
 export function Mixed() @{
 	<html>
@@ -1367,7 +1406,7 @@ export function Mixed() @{
 
 test('compileTsrxModule reads a prop and a computed value inside a script element', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/Boot.tsrx',
+		filename: 'src/Boot.tsui',
 		source: `import { computed } from '@markless/core';
 export function Boot({ nonce }: { nonce: string }) @{
 	const banner = computed(() => 'window.banner = 1;');
@@ -1400,7 +1439,7 @@ export function Boot({ nonce }: { nonce: string }) @{
 
 test('compileTsrxModule renders a fragment root holding a script element', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/Frag.tsrx',
+		filename: 'src/Frag.tsui',
 		source: `
 export function Frag() @{
 	<>
@@ -1421,7 +1460,7 @@ export function Frag() @{
 
 test('compileTsrxModule diagnoses modules with no renderable component root', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/OnlyHelpers.tsrx',
+		filename: 'src/OnlyHelpers.tsui',
 		source: `
 function readMessage() { return 'hello'; }
 function double(value) { return value * 2; }
@@ -1437,15 +1476,37 @@ function double(value) { return value * 2; }
 			severity: 'warning',
 			phase: 'public-render',
 			title: 'No renderable component root was found',
-			message: expect.stringContaining('No component with a TSRX template root was found'),
+			message: expect.stringContaining('No component with a TSUI template root was found'),
 			docsUrl: 'https://markless.dev/errors/MARKLESS_PUBLIC_RENDER_ROOT_UNSUPPORTED',
 		}),
 	]);
 });
 
+test('compileTsrxModule does not diagnose a module that only defines shared() state', async () => {
+	const result = await compileTsrxModule({
+		filename: 'src/basket.tsui',
+		source: `
+import { shared, state } from '@markless/core';
+
+export const basket = shared(() => {
+	const chosen = state({ inks: [] as string[] });
+	return chosen;
+});
+`,
+		symbols: [],
+	});
+
+	expect(result.publicRenderModule.moduleSource).toBe('');
+	expect(
+		result.publicRenderModule.diagnostics.filter(
+			(entry) => entry.code === 'MARKLESS_PUBLIC_RENDER_ROOT_UNSUPPORTED',
+		),
+	).toEqual([]);
+});
+
 test('compileTsrxModule keeps single-component SSR html unchanged', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/SingleCard.tsrx',
+		filename: 'src/SingleCard.tsui',
 		source: `
 import { state } from '@markless/core';
 
@@ -1465,7 +1526,7 @@ export function App() @{
 
 test('compileTsrxModule preserves authored body effects in SSR', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/RenderBodyLog.tsrx',
+		filename: 'src/RenderBodyLog.tsui',
 		source: `
 import { state } from '@markless/core';
 
@@ -1491,7 +1552,7 @@ export function App({ kind = 'demo' }) @{
 
 test('compileTsrxModule keeps plain body statements in authored order in SSR modules', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/RenderBodyPlainStatements.tsrx',
+		filename: 'src/RenderBodyPlainStatements.tsui',
 		source: `
 export function App({ suffix = 'tail' }) @{
 	let segments = [];
@@ -1528,7 +1589,7 @@ export function App({ suffix = 'tail' }) @{
 
 test('compileTsrxModule diagnoses undeclared template reads before public render emit', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/UndeclaredTemplateRead.tsrx',
+		filename: 'src/UndeclaredTemplateRead.tsui',
 		source: `export function App() @{ <main>{missingLabel}</main> }`,
 		symbols: [],
 	});
@@ -1547,7 +1608,7 @@ test('compileTsrxModule diagnoses undeclared template reads before public render
 
 test('compileTsrxModule reports template-as-value before undeclared local reads', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/TemplateAsValue.tsrx',
+		filename: 'src/TemplateAsValue.tsui',
 		source: `import { state } from '@markless/core';
 export function App() @{
 	const banner = <h1>Hi</h1>;
@@ -1572,7 +1633,7 @@ export function App() @{
 
 test('compileTsrxModule renders plain body local template reads in SSR modules', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/PlainBodyLocalTemplateRead.tsrx',
+		filename: 'src/PlainBodyLocalTemplateRead.tsui',
 		source: `export function App() @{ const label = 'render-once'; <main>{label}</main> }`,
 		symbols: [],
 	});
@@ -1582,7 +1643,7 @@ test('compileTsrxModule renders plain body local template reads in SSR modules',
 
 test('B913 compileTsrxModule renders component-body accumulator locals in SSR modules', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/AccumulatorLocal.tsrx',
+		filename: 'src/AccumulatorLocal.tsui',
 		source: `export function App() @{ const rows = [1, 2, 3]; let total = 0; for (const row of rows) { total += row; } <main>{total}</main> }`,
 		symbols: [],
 	});
@@ -1593,7 +1654,7 @@ test('B913 compileTsrxModule renders component-body accumulator locals in SSR mo
 
 test('compileTsrxModule renders module-scope const template reads in SSR modules', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/ModuleConstTemplateRead.tsrx',
+		filename: 'src/ModuleConstTemplateRead.tsui',
 		source: `const title = 'Module title'; export function App() @{ <main>{title}</main> }`,
 		symbols: [],
 	});
@@ -1603,7 +1664,7 @@ test('compileTsrxModule renders module-scope const template reads in SSR modules
 
 test('compileTsrxModule renders prop template reads in SSR modules', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/PropTemplateRead.tsrx',
+		filename: 'src/PropTemplateRead.tsui',
 		source: `export function App({ label = 'prop value' }) @{ <main>{label}</main> }`,
 		symbols: [],
 	});
@@ -1615,7 +1676,7 @@ test('compileTsrxModule renders prop template reads in SSR modules', async () =>
 
 test('T005 compileTsrxModule renders pure composite template expressions in SSR modules', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/CompositeTemplateExpressions.tsrx',
+		filename: 'src/CompositeTemplateExpressions.tsui',
 		source: `import { state } from '@markless/core';
 export function App() @{
 	let flag = state(true);
@@ -1669,7 +1730,7 @@ export function App() @{
 
 test('T003 compileTsrxModule renders object style attributes as CSS text in SSR modules', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/StyleObjects.tsrx',
+		filename: 'src/StyleObjects.tsui',
 		source: `import { state } from '@markless/core';
 export function App() @{
 	let x = state(10);
@@ -1708,7 +1769,7 @@ export function App() @{
 
 test('T011 compileTsrxModule renders referenced-const style objects identically to inline', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/StyleConstRefs.tsrx',
+		filename: 'src/StyleConstRefs.tsui',
 		source: `import { state } from '@markless/core';
 const panel = { position: 'absolute', marginTop: 0 };
 export function App() @{
@@ -1741,7 +1802,7 @@ export function App() @{
 
 test('compileTsrxModule lets pre-root guard clauses render nothing in SSR modules', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/RenderBodyGuard.tsrx',
+		filename: 'src/RenderBodyGuard.tsui',
 		source: `
 export function App({ hidden = false }) @{
 	if (hidden) return null;
@@ -1759,7 +1820,7 @@ export function App({ hidden = false }) @{
 
 test('compileTsrxModule diagnoses conditional component roots instead of deleting statement flow', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/ConditionalRoot.tsrx',
+		filename: 'src/ConditionalRoot.tsui',
 		source: `
 export function App({ choice = false }) @{
 	if (choice) return <a>First</a>;
@@ -1783,7 +1844,7 @@ export function App({ choice = false }) @{
 
 test('compileTsrxModule diagnoses body statements the render module cannot represent', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/UnsupportedBodyStatement.tsrx',
+		filename: 'src/UnsupportedBodyStatement.tsui',
 		source: `
 import { state } from '@markless/core';
 
@@ -1810,7 +1871,7 @@ export function App() @{
 
 test('compileTsrxModule renders dynamic tags from state values in SSR html', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/DynamicCard.tsrx',
+		filename: 'src/DynamicCard.tsui',
 		source: `
 import { state } from '@markless/core';
 
@@ -1847,7 +1908,7 @@ export function App() @{
 
 test('compileTsrxModule wires events on dynamic tags with rendered-tag locators', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/DynamicButton.tsrx',
+		filename: 'src/DynamicButton.tsui',
 		source: `
 import { state } from '@markless/core';
 
@@ -1894,7 +1955,7 @@ export function App() @{
 
 test('compileTsrxModule renders nothing for a nullish dynamic tag in SSR html', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/DynamicCard.tsrx',
+		filename: 'src/DynamicCard.tsui',
 		source: `
 import { state } from '@markless/core';
 
@@ -1927,7 +1988,7 @@ export function App() @{
 
 test('compileTsrxModule renders host element spread attributes in SSR html', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/SpreadCard.tsrx',
+		filename: 'src/SpreadCard.tsui',
 		source: `
 import { state } from '@markless/core';
 
@@ -1948,7 +2009,7 @@ export function App() @{
 
 test('B921 keeps string, number, and boolean attribute rendering intact', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/ScalarAttributes.tsrx',
+		filename: 'src/ScalarAttributes.tsui',
 		source: `import { state } from '@markless/core';
 export function App() @{ const label = state('Menu'); const count = state(3); const open = state(true); <section data-label={label} data-count={count} data-open={open}>Hi</section> }`,
 		symbols: [],
@@ -1965,7 +2026,7 @@ export function App() @{ const label = state('Menu'); const count = state(3); co
 
 test('B921 rejects spread handler bags before render modules interpolate undeclared spread sources', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/SpreadHandlers.tsrx',
+		filename: 'src/SpreadHandlers.tsui',
 		source: `import { state } from '@markless/core';
 export function App() @{ let count = state(0); const handlers = { onClick: () => count++ }; <button {...handlers}>{count}</button> }`,
 		symbols: [],
@@ -1982,7 +2043,7 @@ export function App() @{ let count = state(0); const handlers = { onClick: () =>
 
 test('compileTsrxModule renders the @empty branch in the direct render module', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/EmptyRows.tsrx',
+		filename: 'src/EmptyRows.tsui',
 		source: `
 import { state } from '@markless/core';
 
@@ -2015,7 +2076,7 @@ export function App() @{
 
 test('compileTsrxModule ships keyed repeat records with row events in the view payload', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/ResumableRows.tsrx',
+		filename: 'src/ResumableRows.tsui',
 		source: `
 import { state } from '@markless/core';
 
@@ -2063,7 +2124,7 @@ export function App() @{
 
 test('compileTsrxModule renders supported keyed repeat rows in SSR html', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/EntryList.tsrx',
+		filename: 'src/EntryList.tsui',
 		source: `
 import { state } from '@markless/core';
 
@@ -2117,7 +2178,7 @@ export function App() @{
 
 test('compileTsrxModule renders an arrow-function component in SSR html', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/ArrowCard.tsrx',
+		filename: 'src/ArrowCard.tsui',
 		source: `
 import { state } from '@markless/core';
 
@@ -2142,7 +2203,7 @@ export const App = () => @{
 
 test('compileTsrxModule renders a return-form component body in SSR html', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/ReturnCard.tsrx',
+		filename: 'src/ReturnCard.tsui',
 		source: `
 import { state } from '@markless/core';
 
@@ -2166,7 +2227,7 @@ export function App() @{
 
 test('compileTsrxModule renders keyed repeat rows that read the index clause in SSR html', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/IndexedRows.tsrx',
+		filename: 'src/IndexedRows.tsui',
 		source: `
 import { state } from '@markless/core';
 
@@ -2220,7 +2281,7 @@ export function App() @{
 
 test('compileTsrxModule renders positional-key repeat rows in SSR output', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/PositionRows.tsrx',
+		filename: 'src/PositionRows.tsui',
 		source: `
 import { state } from '@markless/core';
 
@@ -2260,7 +2321,7 @@ export function App() @{
 
 test('compileTsrxModule keeps ordinary keyed repeat SSR html unchanged', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/StableRows.tsrx',
+		filename: 'src/StableRows.tsui',
 		source: `
 import { state } from '@markless/core';
 
@@ -2289,7 +2350,7 @@ export function App() @{
 
 test('compileTsrxModule renders the @empty branch when the keyed repeat has no items', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/EmptyList.tsrx',
+		filename: 'src/EmptyList.tsui',
 		source: `
 import { state } from '@markless/core';
 
@@ -2330,7 +2391,7 @@ export function App() @{
 
 test('compileTsrxModule skips the @empty branch when keyed repeat rows render', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/EmptyList.tsrx',
+		filename: 'src/EmptyList.tsui',
 		source: `
 import { state } from '@markless/core';
 
@@ -2374,7 +2435,7 @@ export function App() @{
 
 test('compileTsrxModule scopes <style> blocks and renders scope classes in SSR html', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/StyledCard.tsrx',
+		filename: 'src/StyledCard.tsui',
 		source: `
 import { state } from '@markless/core';
 
@@ -2430,7 +2491,7 @@ export function App() @{
 
 test('compileTsrxModule names the stylesheets a module imports for their effect, in source order', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/SiteShell.tsrx',
+		filename: 'src/SiteShell.tsui',
 		source: `
 import './site.css';
 import type { Theme } from './theme.css';
@@ -2452,7 +2513,7 @@ export function Shell() @{
 // whose class is an expression has to compose with it too.
 test('compileTsrxModule scopes an element whose class is a dynamic expression', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/DynamicScoped.tsrx',
+		filename: 'src/DynamicScoped.tsui',
 		source: `
 import { state } from '@markless/core';
 
@@ -2515,7 +2576,7 @@ export function App() @{
 }
 `;
 	const result = await compileTsrxModule({
-		filename: 'src/PlainDynamicScoped.tsrx',
+		filename: 'src/PlainDynamicScoped.tsui',
 		source: scopedSource,
 		symbols: [],
 	});
@@ -2542,7 +2603,7 @@ export function App() @{
 
 	// Without a <style> block there is no scope to keep and the target is unchanged.
 	const unscoped = await compileTsrxModule({
-		filename: 'src/PlainDynamicUnscoped.tsrx',
+		filename: 'src/PlainDynamicUnscoped.tsui',
 		source: scopedSource.replace(/\t*<style>[\s\S]*?<\/style>\n/, ''),
 		symbols: [],
 	});
@@ -2555,7 +2616,7 @@ export function App() @{
 // elements, so every component's <style> block has to reach the shipped CSS.
 test('compileTsrxModule ships a non-root component style block', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/NonRootStyle.tsrx',
+		filename: 'src/NonRootStyle.tsui',
 		source: `
 import { state } from '@markless/core';
 
@@ -2592,7 +2653,7 @@ function Card({ value }) @{
 
 test('compileTsrxModule ships style blocks from every component in a module', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/BothStyled.tsrx',
+		filename: 'src/BothStyled.tsui',
 		source: `
 import { state } from '@markless/core';
 
@@ -2635,7 +2696,7 @@ function Card({ value }) @{
 // must not reorder or rewrite one byte of it.
 test('compileTsrxModule leaves single-component style output byte-identical', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/OnlyRootStyled.tsrx',
+		filename: 'src/OnlyRootStyled.tsui',
 		source: `
 export function App() @{
 	<main class="page">
@@ -2659,7 +2720,7 @@ export function App() @{
 
 test('compileTsrxModule ships no style scope for a styleless multi-component module', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/NoStyles.tsrx',
+		filename: 'src/NoStyles.tsui',
 		source: `
 import { state } from '@markless/core';
 
@@ -2687,10 +2748,9 @@ function Card({ value }) @{
 // render plan is the single pass that carries those diagnostics to the author;
 // the semantic-graph markup collector calls the same helper only for the scope
 // class, which is why re-reporting there would duplicate this one diagnostic.
-test('compileTsrxModule reports a <style> block whose CSS cannot be scope-compiled', async () => {
-	const result = await compileTsrxModule({
-		filename: 'src/BrokenStyle.tsrx',
-		source: `
+// TSUI 0.13 parses `<style>` as CSS, so a broken rule stops the build at the parse, at the CSS.
+test('compileTsrxModule reports a <style> block whose CSS does not parse', async () => {
+	const source = `
 export function App() @{
 	<section class="card">
 		<style>
@@ -2699,21 +2759,21 @@ export function App() @{
 		<footer>Done</footer>
 	</section>
 }
-`,
-		symbols: [],
-	});
+`;
+	const result = await compileTsrxModule({ filename: 'src/BrokenStyle.tsui', source, symbols: [] });
 
 	expect(result.publicRenderPlan.styleScopes).toEqual([]);
-	expect(result.publicRenderPlan.diagnostics).toEqual([
+	expect(result.semanticGraph.diagnostics).toEqual([
 		expect.objectContaining({
-			code: PUBLIC_RENDER_UNSUPPORTED_CONSTRUCT_CODE,
-			// The rules would be dropped from the page, so the build stops.
+			code: 'MARKLESS_PARSE_ERROR',
 			severity: 'error',
-			phase: PUBLIC_RENDER_PHASE,
-			passId: PUBLIC_RENDER_PLAN_PASS_ID,
-			title: expect.stringContaining('<style>'),
-			message: expect.stringContaining('could not be scope-compiled'),
-			primarySpan: expect.objectContaining({ filename: 'src/BrokenStyle.tsrx' }),
+			phase: 'parse',
+			message: '@markless/yuku reported: TSUI3013: Unexpected end of input',
+			primarySpan: {
+				filename: 'src/BrokenStyle.tsui',
+				start: source.indexOf('</style>'),
+				end: source.indexOf('</style>') + 1,
+			},
 		}),
 	]);
 });
@@ -2723,7 +2783,7 @@ export function App() @{
 // splice would drift: here it would land inside `.café:` and inside `color`.
 test('compileTsrxModule places scope classes by byte offset in non-ASCII CSS', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/UnicodeCard.tsrx',
+		filename: 'src/UnicodeCard.tsui',
 		source: `
 export function App() @{
 	<section class="card">
@@ -2748,7 +2808,7 @@ export function App() @{
 
 test('compileTsrxModule renders fragment-rooted components in SSR html', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/FragmentCard.tsrx',
+		filename: 'src/FragmentCard.tsui',
 		source: `
 import { state } from '@markless/core';
 
@@ -2806,7 +2866,7 @@ export function Tally() @{
 `;
 
 async function renderAndResumeSiblingRoots(source: string) {
-	const result = await compileTsrxModule({ filename: 'src/Tally.tsrx', source, symbols: [] });
+	const result = await compileTsrxModule({ filename: 'src/Tally.tsui', source, symbols: [] });
 	const ssrModule = await importPublicRenderTestModule(ssrRenderTestModuleSource(result));
 	const output = await (
 		ssrModule.marklessRenderSsr as () => Promise<{
@@ -2866,7 +2926,7 @@ test('compileTsrxModule renders sibling top-level elements held in a fragment ro
 
 test('sibling top-level elements without a fragment are refused with the fragment that fixes them', async () => {
 	const source = siblingRootsBody('  ', '   ');
-	const result = await compileTsrxModule({ filename: 'src/Tally.tsrx', source, symbols: [] });
+	const result = await compileTsrxModule({ filename: 'src/Tally.tsui', source, symbols: [] });
 
 	expect(result.semanticGraph.diagnostics).toEqual([
 		expect.objectContaining({
@@ -2888,7 +2948,7 @@ test('compileTsrxModule renders a fragment root holding only text', async () => 
 		[`<>Hello, {'reader'}</>`, 'Hello, reader'],
 	] as const) {
 		const result = await compileTsrxModule({
-			filename: 'pages/TextOnly.tsrx',
+			filename: 'pages/TextOnly.tsui',
 			source: `export default function TextOnly() @{\n\t${body}\n}\n`,
 			symbols: [],
 		});
@@ -2901,7 +2961,7 @@ test('compileTsrxModule renders a fragment root holding only text', async () => 
 
 test('compileTsrxModule refuses text that can change placed directly in a fragment root', async () => {
 	const result = await compileTsrxModule({
-		filename: 'pages/ChangingText.tsrx',
+		filename: 'pages/ChangingText.tsui',
 		source: `import { state } from '@markless/core';\nexport default function ChangingText() @{\n\tlet taps = state(0);\n\t<>Tapped {taps}</>\n}\n`,
 		symbols: [],
 	});
@@ -2918,7 +2978,7 @@ test('compileTsrxModule refuses text that can change placed directly in a fragme
 
 test('compileTsrxModule refuses a component whose only output is a statement-level {...} block', async () => {
 	const result = await compileTsrxModule({
-		filename: 'pages/BareBraces.tsrx',
+		filename: 'pages/BareBraces.tsui',
 		source: `export default function BareBraces() @{\n\t{'only text'}\n}\n`,
 		symbols: [],
 	});
@@ -2944,7 +3004,7 @@ test('compileTsrxModule refuses a component whose whole template is a bare @for'
 		);
 
 	const alone = await compileTsrxModule({
-		filename: 'src/List.tsrx',
+		filename: 'src/List.tsui',
 		source: `
 import { state } from '@markless/core';
 
@@ -2966,7 +3026,7 @@ export default function List() @{
 
 	// A helper beside a rooted page is refused too: the page would render it as nothing.
 	const helper = await compileTsrxModule({
-		filename: 'src/Page.tsrx',
+		filename: 'src/Page.tsui',
 		source: `
 import { state } from '@markless/core';
 
@@ -2992,7 +3052,7 @@ export default function Page() @{
 		`<h2>Items</h2>${loopOnly}`,
 	]) {
 		const accepted = await compileTsrxModule({
-			filename: 'src/Accepted.tsrx',
+			filename: 'src/Accepted.tsui',
 			source: `
 import { state } from '@markless/core';
 
@@ -3021,8 +3081,8 @@ test('compileTsrxModule renders components inside and beside the elements of a f
 	};
 	for (const [name, template] of Object.entries(shapes)) {
 		const result = await compileTsrxModule({
-			filename: `src/${name}.tsrx`,
-			source: `import { state } from '@markless/core';\nimport { Widget } from './widget.tsrx';\n\nexport function App() @{\n\tlet open = state(true);\n\n\t${template}\n}\n`,
+			filename: `src/${name}.tsui`,
+			source: `import { state } from '@markless/core';\nimport { Widget } from './widget.tsui';\n\nexport function App() @{\n\tlet open = state(true);\n\n\t${template}\n}\n`,
 			symbols: [],
 		});
 		expect(fragmentRootDiagnostics(result), name).toEqual([]);
@@ -3035,7 +3095,7 @@ test('compileTsrxModule renders components inside and beside the elements of a f
 
 test('compileTsrxModule renders a top-level @if beside sibling elements in a fragment', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/Panel.tsrx',
+		filename: 'src/Panel.tsui',
 		source: `
 import { state } from '@markless/core';
 
@@ -3061,7 +3121,7 @@ export function Panel() @{
 
 test('compileTsrxModule places children as raw template projection', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/Card.tsrx',
+		filename: 'src/Card.tsui',
 		source: `
 export function Card({ children }) @{
 	<section class="card">
@@ -3094,7 +3154,7 @@ export function Card({ children }) @{
 
 test('compileTsrxModule supports control-flow children in fragment roots', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/FragmentBranch.tsrx',
+		filename: 'src/FragmentBranch.tsui',
 		source: `
 import { state } from '@markless/core';
 
@@ -3128,7 +3188,7 @@ export function App() @{
 
 test('compileTsrxModule names a dynamic element placed directly in a fragment root', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/FragmentDynamicTag.tsrx',
+		filename: 'src/FragmentDynamicTag.tsui',
 		source: `
 export function App({ tag }) @{
 	<>
@@ -3155,7 +3215,7 @@ export function App({ tag }) @{
 // Both halves still have to be there, and still have to be parenthesized.
 test('compileTsrxModule decides a non-atomic @if test from a seeded computed in SSR output', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/BranchPrecedence.tsrx',
+		filename: 'src/BranchPrecedence.tsui',
 		source: `import { state } from '@markless/core'; export function App() @{ let primary = state(null); let fallback = state(true); <section>@if (primary ?? fallback) { <p>Shown</p> } @else { <p>Hidden</p> }</section> }`,
 		symbols: [],
 	});
@@ -3171,7 +3231,7 @@ test('compileTsrxModule decides a non-atomic @if test from a seeded computed in 
 
 test('compileTsrxModule keeps arm behaviors and handles out of the flat streams', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/ArmBehavior.tsrx',
+		filename: 'src/ArmBehavior.tsui',
 		source: `
 import { attach, element, state } from '@markless/core';
 
@@ -3209,7 +3269,7 @@ export function App() @{
 
 test('compileTsrxModule plans arm records for branch arms with events', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/ArmEvents.tsrx',
+		filename: 'src/ArmEvents.tsui',
 		source: `
 import { state } from '@markless/core';
 
@@ -3292,7 +3352,7 @@ export function App() @{
 
 test('compileTsrxModule emits branch anchors around the taken arm with union re-indexing', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/BranchFlip.tsrx',
+		filename: 'src/BranchFlip.tsui',
 		source: `
 import { state } from '@markless/core';
 
@@ -3354,7 +3414,7 @@ export function App() @{
 
 test('compileTsrxModule plans branch-update symbols wired onto protocol branch records', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/BranchSymbol.tsrx',
+		filename: 'src/BranchSymbol.tsui',
 		source: `
 import { state } from '@markless/core';
 
@@ -3388,7 +3448,7 @@ export function App() @{
 
 test('compileTsrxModule ships nested and sibling async boundaries in document anchor order', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/NestedAsync.tsrx',
+		filename: 'src/NestedAsync.tsui',
 		source: `
 import { state } from '@markless/core';
 
@@ -3427,7 +3487,7 @@ export function App() @{
 
 test('compileTsrxModule renders async boundary anchors with @pending content in SSR html', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/AsyncCard.tsrx',
+		filename: 'src/AsyncCard.tsui',
 		source: `
 import { state } from '@markless/core';
 
@@ -3475,7 +3535,7 @@ export function App() @{
 // exact blocking behavior.
 test('T107 streaming render context renders @pending first and the settled @try arm on re-render', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/SlowPanel.tsrx',
+		filename: 'src/SlowPanel.tsui',
 		source: `
 import { computed, state } from '@markless/core';
 
@@ -3547,7 +3607,7 @@ export function App() @{
 // boundary holds the stream — the server awaits it even under streaming.
 test('T107 a @try without @pending holds the stream (settled arm in the shell)', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/HeldPanel.tsrx',
+		filename: 'src/HeldPanel.tsui',
 		source: `
 import { computed, state } from '@markless/core';
 
@@ -3584,7 +3644,7 @@ export function App() @{
 
 test('compileTsrxModule renders the matching @switch case in SSR html', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/SwitchCard.tsrx',
+		filename: 'src/SwitchCard.tsui',
 		source: `
 import { state } from '@markless/core';
 
@@ -3622,7 +3682,7 @@ export function App() @{
 
 test('compileTsrxModule renders the @switch default case when no test matches', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/SwitchCard.tsrx',
+		filename: 'src/SwitchCard.tsui',
 		source: `
 import { state } from '@markless/core';
 
@@ -3658,7 +3718,7 @@ test('a bare @switch, @if or @try as the whole template renders as the same bloc
 		const html: string[] = [];
 		for (const template of [block, `<>\n\t${block}\n\t</>`]) {
 			const result = await compileTsrxModule({
-				filename: `pages/${name}.tsrx`,
+				filename: `pages/${name}.tsui`,
 				source: `import { state } from '@markless/core';\n\nexport default function Page() @{\n\tlet kind = state('z');\n\t${template}\n}\n`,
 				symbols: [],
 			});
@@ -3679,7 +3739,7 @@ test('a bare @switch, @if or @try as the whole template renders as the same bloc
 
 test('compileTsrxModule passes component children into SSR component props', async () => {
 	const result = await compileTsrxModule({
-		filename: 'pages/index.tsrx',
+		filename: 'pages/index.tsui',
 		source: `
 import { Link } from '@markless/core/router';
 
@@ -3711,7 +3771,7 @@ export default function Home() @{
 
 test('compileTsrxModule emits SSR for an imported component root', async () => {
 	const result = await compileTsrxModule({
-		filename: 'document.tsrx',
+		filename: 'document.tsui',
 		source: `
 import { Html } from '@markless/core/router';
 
@@ -3755,7 +3815,7 @@ export default function Document({ children }: { readonly children?: unknown }) 
 
 test('compileTsrxModule records component children in linked component definitions', async () => {
 	const result = await compileTsrxModule({
-		filename: 'pages/index.tsrx',
+		filename: 'pages/index.tsui',
 		source: `
 import { state } from '@markless/core';
 import { Link } from '@markless/core/router';
@@ -3778,7 +3838,7 @@ export default function Home() @{
 
 test('compileTsrxModule awaits demanded async work and serves the resolved arm in SSR', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/SsrAwait.tsrx',
+		filename: 'src/SsrAwait.tsui',
 		source: `
 import { computed, state } from '@markless/core';
 
@@ -3829,7 +3889,7 @@ export function App() @{
 
 test('compileTsrxModule settles async-computed dependencies through two SSR boundaries', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/SsrAsyncChain.tsrx',
+		filename: 'src/SsrAsyncChain.tsui',
 		source: `
 import { computed, state } from '@markless/core';
 
@@ -3867,7 +3927,7 @@ export function App() @{
 
 test('compileTsrxModule preserves value imports used by public render expressions', async () => {
 	const result = await compileTsrxModule({
-		filename: 'pages/index.tsrx',
+		filename: 'pages/index.tsui',
 		source: `
 import { routeHref } from 'virtual:test-route-href';
 import { Link } from '@markless/core/router';
@@ -3906,11 +3966,11 @@ export default function Home() @{
 	expect(output.html).toBe('<main><a href="/docs/intro">Docs</a></main>');
 });
 
-test('compileTsrxModule imports TSRX child components through their default SSR artifact', async () => {
+test('compileTsrxModule imports TSUI child components through their default SSR artifact', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/root.tsrx',
+		filename: 'src/root.tsui',
 		source: `
-import { Counter } from './Counter.tsrx';
+import { Counter } from './Counter.tsui';
 
 export function App() @{
 	<section>
@@ -3923,16 +3983,16 @@ export function App() @{
 	});
 
 	expect(result.publicRenderModule.ssrModuleSource).toContain(
-		'import __marklessSsrComponent0 from "./Counter.tsrx";',
+		'import __marklessSsrComponent0 from "./Counter.tsui";',
 	);
 	expect(result.publicRenderModule.ssrModuleSource).not.toContain(
-		'import { Counter as __marklessSsrComponent0 } from "./Counter.tsrx";',
+		'import { Counter as __marklessSsrComponent0 } from "./Counter.tsui";',
 	);
 });
 
 test('B917 compileTsrxModule renders same-module child components in SSR', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/SameModuleCard.tsrx',
+		filename: 'src/SameModuleCard.tsui',
 		source: `
 import { state } from '@markless/core';
 export function App() @{
@@ -3959,7 +4019,7 @@ function Card({ value }) @{
 
 test('compileTsrxModule accepts the main authoring import', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/MainImport.tsrx',
+		filename: 'src/MainImport.tsui',
 		source,
 		symbols: [],
 	});
@@ -3975,7 +4035,7 @@ test('compileTsrxModule accepts the main authoring import', async () => {
 
 test('compileTsrxModule emits conditional class DOM updates from graph tests', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/ConditionalClass.tsrx',
+		filename: 'src/ConditionalClass.tsui',
 		source: `
 import { state } from '@markless/core';
 
@@ -4006,7 +4066,7 @@ export function App() @{
 
 test('compileTsrxModule emits same-host conditional branch text DOM updates', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/ConditionalBranchText.tsrx',
+		filename: 'src/ConditionalBranchText.tsui',
 		source: `
 import { state } from '@markless/core';
 
@@ -4050,7 +4110,7 @@ export function App() @{
 
 test('T009a direct chunk bootstrap emits renderData statics and slot coordinates for supported keyed repeats', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/KeyedEntries.tsrx',
+		filename: 'src/KeyedEntries.tsui',
 		source: `
 import { state } from '@markless/core';
 
@@ -4169,7 +4229,7 @@ export function App() @{
 
 test('T009a direct chunk bootstrap stays DOM-equal across alternate keyed repeat shapes', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/Catalog.tsrx',
+		filename: 'src/Catalog.tsui',
 		source: `
 import { state } from '@markless/core';
 
@@ -4338,7 +4398,7 @@ export function Catalog() @{
 
 test('compileTsrxModule public render module skips redundant empty class writes', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/Articles.tsrx',
+		filename: 'src/Articles.tsui',
 		source: `
 import { state } from '@markless/core';
 
@@ -4439,7 +4499,7 @@ export function Articles() @{
 
 test('compileTsrxModule public render module appends initial keyed rows into an empty parent', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/InitialArticles.tsrx',
+		filename: 'src/InitialArticles.tsui',
 		source: `
 import { state } from '@markless/core';
 
@@ -4527,7 +4587,7 @@ export function InitialArticles() @{
 
 test('compileTsrxModule public render module rejects duplicate runtime keys', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/DuplicateArticles.tsrx',
+		filename: 'src/DuplicateArticles.tsui',
 		source: `
 import { state } from '@markless/core';
 
@@ -4583,7 +4643,7 @@ export function DuplicateArticles() @{
 
 test('T009a direct chunk bootstrap stays DOM-equal for empty and populated keyed rows', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/UndefinedArticles.tsrx',
+		filename: 'src/UndefinedArticles.tsui',
 		source: `
 import { state } from '@markless/core';
 
@@ -4649,7 +4709,7 @@ export function UndefinedArticles() @{
 
 test('compileTsrxModule public render module replaces all-new keyed rows with the built fragment', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/ReplaceArticles.tsrx',
+		filename: 'src/ReplaceArticles.tsui',
 		source: `
 import { state } from '@markless/core';
 
@@ -4749,7 +4809,7 @@ export function ReplaceArticles() @{
 
 test('compileTsrxModule public render module writes keyed text bindings through text nodes', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/TextArticles.tsrx',
+		filename: 'src/TextArticles.tsui',
 		source: `
 import { state } from '@markless/core';
 
@@ -4856,7 +4916,7 @@ export function TextArticles() @{
 
 test('T009a direct chunk bootstrap stays DOM-equal for initial and updated static text', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/Scoreboard.tsrx',
+		filename: 'src/Scoreboard.tsui',
 		source: `
 import { state } from '@markless/core';
 
@@ -4959,7 +5019,7 @@ export function Scoreboard() @{
 
 test('B905s2 compile output updates same-module helper-created state', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/HelperCounter.tsrx',
+		filename: 'src/HelperCounter.tsui',
 		source: `import { state } from '@markless/core'; function counterPair() { const n = state(5); return n; } export function App() @{ const count = counterPair(); <button onClick={() => count++}>{count}</button> }`,
 		symbols: [],
 	});
@@ -4993,7 +5053,7 @@ test('B905s2 compile output updates same-module helper-created state', async () 
 
 test('compileTsrxModule composes child-component branch records in SSR views', async () => {
 	const child = await compileTsrxModule({
-		filename: 'src/StatusBadge.tsrx',
+		filename: 'src/StatusBadge.tsui',
 		source: `
 export function StatusBadge({ active }) @{
 	<span class="badge">
@@ -5004,10 +5064,10 @@ export function StatusBadge({ active }) @{
 		symbols: [],
 	});
 	const parent = await compileTsrxModule({
-		filename: 'src/Dashboard.tsrx',
+		filename: 'src/Dashboard.tsui',
 		source: `
 import { state } from '@markless/core';
-import { StatusBadge } from './StatusBadge.tsrx';
+import { StatusBadge } from './StatusBadge.tsui';
 
 export function Dashboard() @{
 	let streaming = state(true);
@@ -5059,16 +5119,16 @@ export function Dashboard() @{
 
 test('compileTsrxModule renders imported sibling text from each SSR edge props', async () => {
 	const child = await compileTsrxModule({
-		filename: 'src/CaptureButton.tsrx',
+		filename: 'src/CaptureButton.tsui',
 		source: `export function CaptureButton({ label, marker, count, onTrace }) @{
 	<button data-capture-graph={marker === 'graph'} data-capture-literal={marker === 'literal'}>{label}</button>
 }`,
 		symbols: [],
 	});
 	const parent = await compileTsrxModule({
-		filename: 'src/Page.tsrx',
+		filename: 'src/Page.tsui',
 		source: `import { state } from '@markless/core';
-import { CaptureButton } from './CaptureButton.tsrx';
+import { CaptureButton } from './CaptureButton.tsui';
 
 export function Page() @{
 	let graphLabel = state('Server spruce');
@@ -5116,7 +5176,7 @@ export function Page() @{
 
 test('compileTsrxModule offsets sibling children by element count, not locator count', async () => {
 	const badge = await compileTsrxModule({
-		filename: 'src/StatusBadge.tsrx',
+		filename: 'src/StatusBadge.tsui',
 		source: `
 export function StatusBadge({ active }) @{
 	<span class="badge">
@@ -5127,10 +5187,10 @@ export function StatusBadge({ active }) @{
 		symbols: [],
 	});
 	const parent = await compileTsrxModule({
-		filename: 'src/Shell.tsrx',
+		filename: 'src/Shell.tsui',
 		source: `
 import { state } from '@markless/core';
-import { StatusBadge } from './StatusBadge.tsrx';
+import { StatusBadge } from './StatusBadge.tsui';
 
 export function Shell() @{
 	let streaming = state(true);
@@ -5173,10 +5233,10 @@ export function Shell() @{
 
 test('compileTsrxModule remaps composed child behavior input reads', async () => {
 	const parent = await compileTsrxModule({
-		filename: 'src/Deck.tsrx',
+		filename: 'src/Deck.tsui',
 		source: `
 import { state } from '@markless/core';
-import { FrameHost } from './FrameHost.tsrx';
+import { FrameHost } from './FrameHost.tsui';
 
 export function Deck() @{
 	let clip = state('abc123');
@@ -5260,7 +5320,7 @@ export function Deck() @{
 
 test('B908 Unit B emits same-file function declaration behavior factories', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/BehaviorFactory.tsrx',
+		filename: 'src/BehaviorFactory.tsui',
 		source: `
 import { state } from '@markless/core';
 
@@ -5295,7 +5355,7 @@ export function App() @{
 
 test('compileTsrxModule composes imported child BUTTON counters for SSR resume', async () => {
 	const child = await compileTsrxModule({
-		filename: 'src/Counter.tsrx',
+		filename: 'src/Counter.tsui',
 		source: `
 import { state } from '@markless/core';
 
@@ -5308,9 +5368,9 @@ export function Counter() @{
 		symbols: [],
 	});
 	const parent = await compileTsrxModule({
-		filename: 'src/App.tsrx',
+		filename: 'src/App.tsui',
 		source: `
-import { Counter } from './Counter.tsrx';
+import { Counter } from './Counter.tsui';
 
 export function App() @{
 	<section>
@@ -5376,7 +5436,7 @@ export function App() @{
 
 test('B918 same-module prop-forwarded handle resolves for parent event handlers', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/ForwardedFocusBox.tsrx',
+		filename: 'src/ForwardedFocusBox.tsui',
 		source: `
 import { element } from '@markless/core';
 
@@ -5423,7 +5483,7 @@ export function App() @{
 
 test('compileTsrxModule does not emit public render factories for non-literal direct state values', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/KeyedEntriesWithDate.tsrx',
+		filename: 'src/KeyedEntriesWithDate.tsui',
 		source: `
 import { state } from '@markless/core';
 
@@ -5462,7 +5522,7 @@ export function App() @{
 
 test('compileTsrxModule does not emit misleading public render factories for multi-component modules', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/MultiComponentEntries.tsrx',
+		filename: 'src/MultiComponentEntries.tsui',
 		source: `import { state } from '@markless/core';
 export function App() @{
 let entries = state([]);
@@ -5481,7 +5541,7 @@ test('compileTsrxModule does not emit public render factories for static shell e
 		['attribute', '<h1 title={label}>Entries</h1>'],
 	] as const) {
 		const result = await compileTsrxModule({
-			filename: `src/StaticShell-${name}.tsrx`,
+			filename: `src/StaticShell-${name}.tsui`,
 			source: `import { state } from '@markless/core';
 export function App() @{
 let entries = state([]); const label = 'Entries';
@@ -5496,7 +5556,7 @@ let entries = state([]); const label = 'Entries';
 
 test('compileTsrxModule does not emit public render factories for unsupported repeat plans', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/UnsupportedEntries.tsrx',
+		filename: 'src/UnsupportedEntries.tsui',
 		source: `import { state } from '@markless/core';
 export function App() @{
 let entries = state([]);
@@ -5511,7 +5571,7 @@ let entries = state([]);
 
 test('compileTsrxModule emits generated event modules for supported graph write forms', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/EventWrites.tsrx',
+		filename: 'src/EventWrites.tsui',
 		source: eventWriteSource,
 		symbols: [],
 	});
@@ -5684,7 +5744,7 @@ test('compileTsrxModule emits generated event modules for supported graph write 
 
 test('compileTsrxModule emits handler writes through whole-binding aliases', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/WholeBindingAliasEvent.tsrx',
+		filename: 'src/WholeBindingAliasEvent.tsui',
 		source: wholeBindingAliasEventSource,
 		symbols: [],
 	});
@@ -5712,7 +5772,7 @@ test('compileTsrxModule emits handler writes through whole-binding aliases', asy
 
 test('compileTsrxModule emits async computed runner modules without serializing runner source', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/AsyncComputed.tsrx',
+		filename: 'src/AsyncComputed.tsui',
 		source: asyncComputedSource,
 		symbols: [],
 	});
@@ -5743,7 +5803,7 @@ test('compileTsrxModule emits async computed runner modules without serializing 
 
 test('compileTsrxModule plans async reads for derives with try/catch/finally', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/AsyncTryCatchComputed.tsrx',
+		filename: 'src/AsyncTryCatchComputed.tsui',
 		source: `
 import { computed, state } from '@markless/core';
 
@@ -5803,7 +5863,7 @@ export function App() @{
 
 test('compileTsrxModule SSR resolves an async derive that catches its own error', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/AsyncCaughtValue.tsrx',
+		filename: 'src/AsyncCaughtValue.tsui',
 		source: `
 import { computed } from '@markless/core';
 
@@ -5835,7 +5895,7 @@ export function App() @{
 
 test('compileTsrxModule SSR routes uncaught async derive failures to @catch', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/AsyncUncaughtError.tsrx',
+		filename: 'src/AsyncUncaughtError.tsui',
 		source: `
 import { computed } from '@markless/core';
 
@@ -5863,7 +5923,7 @@ export function App() @{
 
 test('computed named after a member it reads is not a dependency cycle', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/App.tsrx',
+		filename: 'src/App.tsui',
 		source: `import { computed } from '@markless/core';
 export default function Home() @{
 	const view = computed(async () => ({ repos: [{ id: 'a' }] }));
@@ -5891,7 +5951,7 @@ export default function Home() @{
 
 test('repeat rows support item-derived dynamic attributes (href/testid class)', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/App.tsrx',
+		filename: 'src/App.tsui',
 		source: `import { state } from '@markless/core';
 export default function List() @{
 	let rows = state([{ id: 'a', href: '#/a', testid: 'repo-link-a' }]);
@@ -5940,7 +6000,7 @@ export default function List() @{
 });
 
 const componentRowsPageSource = `import { state } from '@markless/core';
-import { TagBadge } from './TagBadge.tsrx';
+import { TagBadge } from './TagBadge.tsui';
 
 export default function Catalog() @{
 	let picked = state('none');
@@ -5961,14 +6021,14 @@ export default function Catalog() @{
 
 test('keyed repeat rows render component invocations from item-scope props', async () => {
 	const child = await compileTsrxModule({
-		filename: 'src/TagBadge.tsrx',
+		filename: 'src/TagBadge.tsui',
 		source: `export function TagBadge({ title }) @{
 	<figure class="tag"><figcaption>{title}</figcaption></figure>
 }`,
 		symbols: [],
 	});
 	const page = await compileTsrxModule({
-		filename: 'src/Catalog.tsrx',
+		filename: 'src/Catalog.tsui',
 		source: componentRowsPageSource,
 		symbols: [],
 	});
@@ -6037,7 +6097,7 @@ function interactiveRowChild() {
 // collapsing onto one shared build-time prefix.
 test('interactive components in KEYED repeat rows compose one instance per row', async () => {
 	const page = await compileTsrxModule({
-		filename: 'src/Catalog.tsrx',
+		filename: 'src/Catalog.tsui',
 		// Variant of componentRowsPageSource: the data-URL module loader caches
 		// identical emitted sources, so this compile must differ byte-wise.
 		source: componentRowsPageSource.replace("state('none')", "state('unset')"),
@@ -6079,7 +6139,7 @@ test('interactive components in KEYED repeat rows compose one instance per row',
 // hang off and its gestures would resume into whichever row rendered first.
 test('interactive components in INDEX-KEYED repeat rows refuse loudly at row render', async () => {
 	const page = await compileTsrxModule({
-		filename: 'src/Catalog.tsrx',
+		filename: 'src/Catalog.tsui',
 		source: componentRowsPageSource
 			.replace("state('none')", "state('by position')")
 			.replace('const good of goods; key good.sku', 'const good of goods; index i; key i'),
@@ -6104,9 +6164,9 @@ test('interactive components in INDEX-KEYED repeat rows refuse loudly at row ren
 
 test('viewless child components (Link-style) offset later host locators', async () => {
 	const page = await compileTsrxModule({
-		filename: 'src/Nav.tsrx',
+		filename: 'src/Nav.tsui',
 		source: `import { state } from '@markless/core';
-import { Jump } from './Jump.tsrx';
+import { Jump } from './Jump.tsui';
 
 export default function Nav() @{
 	let taps = state(0);
@@ -6159,7 +6219,7 @@ export default function Nav() @{
 // composition (component-wrapped-rows known-red: row events never wired).
 test('same-module component before the page keeps payload records aligned with rendered locators', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/Board.tsrx',
+		filename: 'src/Board.tsui',
 		source: `import { state } from '@markless/core';
 
 function Chip({ text }) @{
@@ -6211,7 +6271,7 @@ export function Board() @{
 
 test('repeat inside an async arm registers the boundary read and SSRs rows', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/App.tsrx',
+		filename: 'src/App.tsui',
 		source: `import { computed } from '@markless/core';
 export default function Home() @{
 	const view = computed(async () => ({ repos: [{ id: 'a' }, { id: 'b' }] }));
@@ -6239,7 +6299,7 @@ export default function Home() @{
 
 test('keyed repeat row handlers inside async arms keep their row binding in context', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/AsyncFeed.tsrx',
+		filename: 'src/AsyncFeed.tsui',
 		source: `import { computed, state } from '@markless/core';
 export default function AsyncFeed() @{
 	let selectedKey = state('none');
@@ -6270,7 +6330,7 @@ export default function AsyncFeed() @{
 
 test('SSR derives a template-read sync computed after all async ancestors settle', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/SignalCardSsr.tsrx',
+		filename: 'src/SignalCardSsr.tsui',
 		source: `import { computed } from '@markless/core';
 export default function SignalCardSsr() @{
 	const east = computed(async () => ({ label: 'east' }));
@@ -6305,9 +6365,9 @@ export default function SignalCardSsr() @{
 
 test('component-rooted pages publish linked component definitions', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/App.tsrx',
+		filename: 'src/App.tsui',
 		source: `import { state } from '@markless/core';
-import { Shell } from './shell.tsrx';
+import { Shell } from './shell.tsui';
 
 export default function Page() @{
 	let n = state(0);
@@ -6332,8 +6392,8 @@ export default function Page() @{
 
 test('component-rooted render data records an imported child as the root slot', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/ImportedRoot.tsrx',
-		source: `import Child from './Child.tsrx';
+		filename: 'src/ImportedRoot.tsui',
+		source: `import Child from './Child.tsui';
 
 export default function Page() @{
 	<Child />
@@ -6348,9 +6408,9 @@ export default function Page() @{
 
 test('event-handler symbol modules import every referenced module import (need 13 tail)', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/App.tsrx',
+		filename: 'src/App.tsui',
 		source: `import { state, computed } from '@markless/core';
-import { Shell } from './shell.tsrx';
+import { Shell } from './shell.tsui';
 import { sendJson, currentActor, nextIssueId } from './lib.ts';
 
 export default function Page() @{
@@ -6380,7 +6440,7 @@ export default function Page() @{
 
 test('compiled CSR keyed row behaviors attach once per key and clean removed records once', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/EffectfulRows.tsrx',
+		filename: 'src/EffectfulRows.tsui',
 		source: `import { element, state } from '@markless/core';
 import { installRow } from './row-behavior.ts';
 export function App() @{
@@ -6393,7 +6453,7 @@ export function App() @{
 		<button onClick={() => rows = []}>Clear</button>
 		<button onClick={() => rows = [{ id: 'a', label: 'Alpha fresh' }, { id: 'b', label: 'Beta fresh' }, { id: 'c', label: 'Gamma fresh' }, { id: 'd', label: 'Delta fresh' }]}>Remount</button>
 		<table><tbody>@for (const item of rows; key item.id) {
-			<tr el={row} attach={installRow(item.id)}><td>{item.label}</td></tr>
+			<tr el={row} onClick={() => {}} attach={installRow(item.id)}><td>{item.label}</td></tr>
 		}</tbody></table>
 	</main>
 }`,
@@ -6404,11 +6464,14 @@ export function App() @{
 	expect(result.renderData.repeats).toEqual([expect.objectContaining({ repeatId: 'repeat:0' })]);
 	expect(result.publicRenderModule.rootExportName).toBe('App');
 	expect(result.publicRenderModule.moduleSource).toContain(
-		'"rowBehaviors":[{"hostPath":[],"symbolId":"symbol:5"',
+		'"rowBehaviors":[{"hostPath":[],"symbolId":"symbol:6","inputPaths":[["id"]]}]',
 	);
 	expect(result.publicRenderModule.moduleSource).toContain('createMarklessDirectChunkRenderer');
 	expect(result.protocolView.behaviors).toEqual([]);
-	expect(result.protocolView.keyedRepeats?.[0]).not.toHaveProperty('rowBehaviors');
+	// The resume renderer runs them from the same record: a served row starts them on its trigger.
+	expect(result.protocolView.keyedRepeats?.[0]?.rowBehaviors).toEqual([
+		{ hostPath: [], symbolId: 'symbol:6', inputPaths: [['id']] },
+	]);
 
 	const hostsByKey = new Map<string, PublicRenderTestElement>();
 	const cleanupCounts = new Map<string, number>();
@@ -6519,10 +6582,10 @@ export function App() @{
 });
 
 // Arm text is template text, so a quote, an apostrophe or a backtick in it is a character, not
-// the start of a string; `//` after a space starts a comment, as TSRX specifies.
+// the start of a string; `//` after a space starts a comment, as TSUI specifies.
 test('an @if arm renders quotes, apostrophes and backticks in its text as written', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/Quoted.tsrx',
+		filename: 'src/Quoted.tsui',
 		source: `
 import { state } from '@markless/core';
 

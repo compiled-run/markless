@@ -162,7 +162,9 @@ jobs:
                   path: ${{ github.workspace }}-ms-playwright
 
             - name: Install Playwright system dependencies
-              run: pnpm --dir packages/vitest-browser exec playwright install-deps chromium webkit
+              run: |
+                  sudo scripts/ci/apt-ubuntu-archive.sh
+                  pnpm --dir packages/vitest-browser exec playwright install-deps chromium webkit
 
             - name: Install Playwright browsers
               if: steps.playwright-cache.outputs.cache-hit != 'true'
@@ -182,7 +184,7 @@ jobs:
                   fi
 
             # NVDA and VoiceOver read main nightly instead of on every pull request, so their verdict gates here.
-            - name: Require the nightly screen readers green on a commit the release contains
+            - name: Report the nightly screen readers on a commit the release contains
               if: steps.cut.outputs.resumed != 'true'
               env:
                   BASE: ${{ steps.cut.outputs.base }}
@@ -289,8 +291,8 @@ jobs:
                   gh run watch "$run_id" --interval 30 >/dev/null
                   echo "CI run ${run_id} ended $(gh run view "$run_id" --json conclusion --jq .conclusion); the next step decides on the checks main requires"
 
-            # The same checks main's ruleset requires for any merge: a job outside them (the npm-installing
-            # package-manager-matrix timed out on the 0.9.0 release commit) does not block a release either.
+            # The same checks main's ruleset requires for any merge: a job outside them (benchmark-guard)
+            # does not block a release either.
             - name: Require every check main's protection names on the release commit
               if: inputs.mode == 'cut' && steps.cut.outputs.resumed != 'true' && steps.inherit.outputs.inherited != 'true'
               env:

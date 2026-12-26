@@ -19,15 +19,23 @@ import DragonPlan
 public final class MarklessViewController: UIViewController {
 	private let payload: NativeViewPayload
 	private let style: StyleExport?
-	/// The page area in points and the slot values the views were last laid out for by Dragon's plan; nil until then.
-	private var laidOutFor: (size: CGSize, slots: [Double], texts: [String: String], naturals: [String: [Double]])?
+	/// The page area in points, the slot values, texts, natural sizes and row inputs the views were last laid out for by Dragon's
+	/// plan; nil until then.
+	private var laidOutFor: (
+		size: CGSize, titlebar: TitlebarArea?, slots: [Double], texts: [String: String], naturals: [String: [Double]], rows: RowInputs?
+	)?
 	/// Each img whose src the app sets: its loaded image's natural size in CSS px; absent while none has loaded.
 	private var naturals: [String: [Double]] = [:]
 	/// The planted fault `-markless-fault-follows-stale`: a new natural size does not lay the page out again.
 	private let followsStale = ProcessInfo.processInfo.arguments.contains("-markless-fault-follows-stale")
+	/// The planted fault `-markless-fault-relayout`: every layout at the screen's size runs Dragon's plan twice.
+	private let relayoutFault = ProcessInfo.processInfo.arguments.contains("-markless-fault-relayout")
 	/// The entries Dragon has laid out at `laidOutFor`, and the export holding them: a page lays out only the entries it shows.
 	private var laidEntries: Set<Int> = []
 	private var laidExport: StyleExport?
+	/// Each styled sheet's texts and rows it was last laid out with, the entries laid out at each resting height and the exports
+	/// holding them: a sheet lays out only the entries it shows.
+	private var sheetsLaid: [String: (texts: [(node: String, text: String)], rows: RowInputs, entries: [Set<Int>], laid: [StyleExport])] = [:]
 	private var layingOut = false
 	/// Each style slot's current number, by slot id: what Dragon's plan lays the page out with.
 	private var slotValues: [String: Double] = [:]
@@ -35,6 +43,12 @@ public final class MarklessViewController: UIViewController {
 	private var mountTexts: [(node: String, text: String)] = []
 	/// How long the last layout at the screen's size took, in milliseconds (Dragon's layout of every assignment and the views' move).
 	private var layoutMilliseconds: Double?
+	/// One layout at the window's size, in milliseconds: choosing what to lay out, Dragon's plan layout, the resolve, and the views' move.
+	public struct LayoutTiming: Sendable {
+		public let width: Double, height: Double, entries: Int, prepare: Double, dragon: Double, resolve: Double, views: Double
+	}
+	/// Called after each layout at the window's size (a resize sweep measures with it).
+	public var onLayout: ((LayoutTiming) -> Void)?
 	private let fonts: [String: Data]
 	private let images: [String: NativeImageAsset]
 	private let store: NativeStore
@@ -54,21 +68,32 @@ public final class MarklessViewController: UIViewController {
 	/// The one-shot run-loop observer that raises `idle` when the main run loop next goes idle.
 	private var idleObserver: CFRunLoopObserver?
 	private var raisingVisible = false
+	private var raisingAttach = false
 	/// Scroll views around a due `visible` element: each scroll looks again.
 	private var scrollWatches: [ObjectIdentifier: NSKeyValueObservation] = [:]
 	/// This screen's in-flight script requests: the request id the script gave, to the token that cancels it.
 	private var requests: [Int: Int] = [:]
+	/// This screen's script sockets, by the id the script gave.
+	private var sockets: [Int: ScriptSocket] = [:]
 	/// In an app: opens the page a `navigate` entry names, pushed or in this screen's place.
 	var navigator: ((_ route: String, _ params: [NativeRouteParam], _ search: String, _ replace: Bool) throws -> Void)?
 
 	/// `route`: the path a page opens at, matched against the payload's route; by default the `-route` launch argument.
-	public init(
+	public convenience init(
 		payload: Data, style: Data? = nil, fonts: [String: Data] = [:], images: [String: NativeImageAsset] = [:], store: NativeStore = UserDefaultsStore(),
 		device: NativeDevice? = nil, route: String? = MarklessViewController.launchRoute()
 	) throws {
+		try self.init(decoded: try NativeViewPayload.decode(payload), style: style, fonts: fonts, images: images, store: store, device: device, route: route)
+	}
+
+	/// As `init(payload:)`, from a payload already decoded.
+	init(
+		decoded payload: NativeViewPayload, style: Data?, fonts: [String: Data], images: [String: NativeImageAsset], store: NativeStore,
+		device: NativeDevice?, route: String?
+	) throws {
 		FirstFrame.controllerCreated()
 		self.device = device ?? PlatformDevice()
-		self.payload = try NativeViewPayload.decode(payload)
+		self.payload = payload
 		self.style = try style.map { try StyleExport.decode($0) }
 		if let reason = self.style?.notReady { NSLog("Markless iOS host: applying a style export Dragon marks analysis-only: %@", reason) }
 		self.fonts = fonts
@@ -92,7 +117,11 @@ public final class MarklessViewController: UIViewController {
 	}
 
 	/// Dragon's band lookup, when the host links Dragon's translated harness.
+	/// A Mac runs this host with a mouse or trackpad (Mac Catalyst, or the iPhone app on a Mac).
+	static let onMac = ProcessInfo.processInfo.isMacCatalystApp || ProcessInfo.processInfo.isiOSAppOnMac
+
 	private static func linkDragon() {
+		if onMac { StyleBands.pointer = .mouse }
 		#if canImport(DragonPlan)
 		StyleBands.library = DragonPlan.library
 		RuntimeImagePaint.engine = { fit, position, content, width, height, zoom in
@@ -138,6 +167,12 @@ public final class MarklessViewController: UIViewController {
 	private func followsAppearance() {
 		registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (self: MarklessViewController, _: UITraitCollection) in
 			self.applyBand()
+		}
+		// A Mac window moves between displays of other ratios; a phone's ratio never changes.
+		guard Self.onMac else { return }
+		registerForTraitChanges([UITraitDisplayScale.self]) { (self: MarklessViewController, _: UITraitCollection) in
+			self.laidOutFor = nil
+			self.view.setNeedsLayout()
 		}
 	}
 
@@ -187,6 +222,8 @@ public final class MarklessViewController: UIViewController {
 
 	/// Fills the device cells from the device, then builds the views and starts the page's async device calls.
 	private func buildPage() throws {
+		WorkCountsFile.start()
+		WorkCounts.shared.saw(.pages)
 		runtime.measure = { [weak self] id in self?.measureBox(id) }
 		// Safari reports the screen's scale as devicePixelRatio.
 		runtime.devicePixelRatio = { [weak self] in Double(self?.traitCollection.displayScale ?? 1) }
@@ -212,8 +249,10 @@ public final class MarklessViewController: UIViewController {
 		// the route's params); without one each text must be the one the build laid out.
 		#if canImport(DragonPlan)
 		let checked = style?.plan == nil ? texts : []
+		let frames: PageFrames = style?.plan == nil ? .screen : .build
 		#else
 		let checked = texts
+		let frames = PageFrames.screen
 		#endif
 		layout = try style.map { try $0.resolve(for: payload, initialTexts: checked, value: runtime.value(of:), arm: runtime.styleArm(of:), dark: dark) }
 		var sheetLayouts: [String: [(snapPoint: Double, layout: StyleLayout)]] = [:]
@@ -226,7 +265,7 @@ public final class MarklessViewController: UIViewController {
 		let faces = try registerFaces(layout?.fontFiles ?? [], fonts: fonts).merging(systemFaces.mapValues { systemFont($0, size: 17) as UIFont }.mapValues(\.fontDescriptor)) { a, _ in a }
 		let device = self.device
 		tree = try ViewTree(
-			runtime: runtime, layout: layout, sheetLayouts: sheetLayouts, faces: faces,
+			runtime: runtime, layout: layout, frames: frames, sheetLayouts: sheetLayouts, faces: faces,
 			onAction: { [weak self] action in _ = self?.perform(action) },
 			ask: { [weak self] action in self?.perform(action) ?? false },
 			objectView: { object, kind in try device.view(for: object, device: kind) }, images: images)
@@ -234,7 +273,10 @@ public final class MarklessViewController: UIViewController {
 		#if canImport(DragonPlan)
 		tree?.library = DragonPlan.library
 		tree?.onEntries = { [weak self] in self?.layOutAtScreenSize() }
+		// A journal's sheet states are laid out once the whole journal is applied (below, in `apply` and `perform`).
+		tree?.onSheetEntries = { [weak self] in self?.layOutSheets() }
 		tree?.onNatural = { [weak self] id, size in self?.followNatural(id, size) }
+		sheetsLaid = [:]
 		layOutSheets()
 		tree?.onShown = { [weak self] in
 			self?.paintCanvas()
@@ -250,13 +292,15 @@ public final class MarklessViewController: UIViewController {
 		apply { try self.runtime.start() }
 	}
 
-	/// The screen is gone: the requests of its async values are cancelled and their responses never arrive.
+	/// The screen is gone: the requests of its async values are cancelled and their responses never arrive, and its sockets close.
 	private func leave() {
 		do {
 			try runCalls(try runtime.leave())
 		} catch {
 			hostFailed("\(error)")
 		}
+		for socket in sockets.values { socket.drop() }
+		sockets = [:]
 	}
 
 	public override func didMove(toParent parent: UIViewController?) {
@@ -270,12 +314,26 @@ public final class MarklessViewController: UIViewController {
 		for entry in journal {
 			if case let .release(object) = entry { device.release(object) }
 			if case let .abort(id) = entry, let token = requests.removeValue(forKey: id) { MarklessScripting.shared.cancel(token) }
+			if case let .socket(id, url, protocols) = entry {
+				let runtime = self.runtime
+				sockets[id] = ScriptSocket(id: id, url: url, protocols: protocols) { [weak self] events in
+					guard let self, self.runtime === runtime else { return }
+					if events.contains(where: { if case .close = $0 { true } else { false } }) { self.sockets[id] = nil }
+					WorkCounts.shared.saw(.data)
+					self.apply { try runtime.socket(events) }
+				}
+			}
+			if case let .socketSend(id, data) = entry { sockets[id]?.send(data) }
+			if case let .socketClose(id, code, reason) = entry {
+				if code == 1001 { sockets.removeValue(forKey: id)?.drop() } else { sockets[id]?.close(code: code, reason: reason) }
+			}
 			if case let .fetch(id, request) = entry {
 				let runtime = self.runtime
 				requests[id] = MarklessScripting.shared.fetch(request) { [weak self] response in
 					guard let self else { return }
 					self.requests[id] = nil
 					guard self.runtime === runtime else { return }
+					WorkCounts.shared.saw(.data)
 					self.apply { try runtime.response(id, response) }
 				}
 			}
@@ -285,6 +343,7 @@ public final class MarklessViewController: UIViewController {
 			if let cell = result {
 				answer = { [weak self] outcome in
 					guard let self, self.runtime === runtime else { return }
+					WorkCounts.shared.saw(.data)
 					self.apply {
 						switch outcome {
 						case let .value(value): return try runtime.settle(cell, value: value)
@@ -295,6 +354,7 @@ public final class MarklessViewController: UIViewController {
 			} else if let continuation = resume {
 				answer = { [weak self] outcome in
 					guard let self, self.runtime === runtime else { return }
+					WorkCounts.shared.saw(.data)
 					self.apply {
 						switch outcome {
 						case let .value(value): return try runtime.resume(continuation, value: value)
@@ -309,15 +369,18 @@ public final class MarklessViewController: UIViewController {
 		}
 	}
 
+	private func show(_ journal: [NativeJournalEntry]) throws {
+		for case let .title(value) in journal { navigationItem.title = value }
+		try tree?.apply(journal.filter(\.isForViews))
+		followSlots(journal)
+		if movesRows(journal) { layOutAtScreenSize() }
+		layOutSheets(again: sheetsMoveRows(journal))
+		try runCalls(journal)
+	}
+
 	private func apply(_ journalOf: () throws -> [NativeJournalEntry]) {
 		do {
-			let journal = try journalOf()
-			for case let .title(value) in journal { navigationItem.title = value }
-			try tree?.apply(journal.filter(\.isForViews))
-			followSlots(journal)
-			if movesRows(journal) { layOutAtScreenSize(rowsMoved: true) }
-			if sheetsMoveRows(journal) { layOutSheets() }
-			try runCalls(journal)
+			try show(try journalOf())
 			if let tree { animation?.moved(to: tree.assignment) }
 		} catch {
 			hostFailed("\(error)")
@@ -365,6 +428,7 @@ public final class MarklessViewController: UIViewController {
 	/// After the first frame and after every journal: `idle` for the elements due one, `visible` for those on screen.
 	private func scheduleLoadEvents() {
 		guard appeared else { return }
+		raiseAttach()
 		if idleObserver == nil, !((try? runtime.due(.idle)) ?? []).isEmpty {
 			let observer = CFRunLoopObserverCreateWithHandler(nil, CFRunLoopActivity.beforeWaiting.rawValue, false, 0) { [weak self] _, _ in
 				MainActor.assumeIsolated { self?.raiseIdle() }
@@ -373,6 +437,19 @@ public final class MarklessViewController: UIViewController {
 			idleObserver = observer
 		}
 		raiseVisible()
+	}
+
+	/// Runs `attach` for each element instance that came on screen since the last journal, as the web runs a behavior on an element it creates.
+	private func raiseAttach() {
+		guard !raisingAttach else { return }
+		raisingAttach = true
+		defer { raisingAttach = false }
+		// An attach that shows more elements makes more due; the bound only stops a runtime that never marks one run.
+		for _ in 0..<64 {
+			let due = (try? runtime.due(.attach)) ?? []
+			if due.isEmpty { return }
+			for host in due { perform(NativeAction(event: .attach, host: host)) }
+		}
 	}
 
 	private func raiseIdle() {
@@ -451,25 +528,50 @@ public final class MarklessViewController: UIViewController {
 		}
 	}
 
-	/// With Dragon's plan, each styled sheet's content is laid out at every resting height with the rows and texts it shows now.
-	private func layOutSheets() {
+	/// The hidden title bar's free area as the page reads it, from the page's top left; nil when the host reads none or the page
+	/// starts below it.
+	private func pageTitlebar() -> TitlebarArea? {
+		guard let window = view.window, let area = TitlebarArea.reader?() else { return nil }
+		let origin = view.convert(view.safeAreaLayoutGuide.layoutFrame.origin, to: window)
+		let top = max(area.y - Double(origin.y), 0), bottom = area.y + area.height - Double(origin.y)
+		let left = max(area.x - Double(origin.x), 0), right = area.x + area.width - Double(origin.x)
+		guard bottom > top, right > left else { return nil }
+		return TitlebarArea(x: left, y: top, width: right - left, height: bottom - top)
+	}
+
+	/// With Dragon's plan, each styled sheet's content is laid out at every resting height: the entries it shows (and their band
+	/// twins), with the texts and rows it shows now when `again` (its rows moved) or first, else those it was last laid out with.
+	private func layOutSheets(again: Bool = false) {
 		#if canImport(DragonPlan)
 		guard let style, let tree else { return }
 		do {
 			let scale = Double(traitCollection.displayScale)
 			let shaper = coreTextRowShaper(faces: style.systemFaces, authored: fonts, dpr: scale)
 			let pageRows = Dictionary(payload.nodes.map { ($0.id, $0.row) }, uniquingKeysWith: { a, _ in a })
-			let shownTexts = try runtime.texts()
-			let texts = Dictionary(shownTexts.filter { pageRows[$0.node] != nil && pageRows[$0.node]! == nil }.map { ($0.node, $0.text) }, uniquingKeysWith: { a, _ in a })
 			for sheet in style.sheets where sheet.heights.contains(where: { $0.style.plan != nil }) {
-				let laid = try sheet.heights.map { height -> StyleExport in
+				guard let showing = tree.sheetEntries(sheet.node), showing.count == sheet.heights.count else { continue }
+				let kept = again ? nil : sheetsLaid[sheet.node]
+				let shownTexts = try kept?.texts ?? runtime.texts()
+				let rowInputs = try kept?.rows ?? RowInputs(runtime)
+				let texts = Dictionary(shownTexts.filter { pageRows[$0.node] != nil && pageRows[$0.node]! == nil }.map { ($0.node, $0.text) }, uniquingKeysWith: { a, _ in a })
+				var entries = kept?.entries ?? sheet.heights.map { _ in [] }
+				var moved = kept == nil
+				let laid = try sheet.heights.enumerated().map { index, height -> StyleExport in
 					let s = height.style
 					guard s.plan != nil else { return s }
-					let rows = s.planRepeats.isEmpty ? nil : try s.shownRows(payload, runtime: runtime)
-					return try s.laidOut(
-						width: s.viewport.width, height: s.viewport.height, scale: scale, layout: DragonPlan.layout,
-						rows: rows, rowsLayout: { DragonPlan.rowsLayout($0, shape: shaper) }, texts: texts)
+					let todo = showing[index].reduce(into: Set<Int>()) { $0.formUnion(s.bandTwins(of: $1)) }.subtracting(entries[index])
+					if todo.isEmpty, let kept { return kept.laid[index] }
+					moved = true
+					entries[index].formUnion(todo)
+					let rows = s.planRepeats.isEmpty ? nil : try s.shownRows(payload, inputs: rowInputs)
+					let relaid = try s.laidOut(
+						width: s.viewport.width, height: s.viewport.height, scale: scale, layout: dragonCall(Self.planLayout),
+						rows: rows, rowsLayout: dragonCall { DragonPlan.rowsLayout(Self.dragonPlan($0), $1, shape: shaper) }, texts: texts, entries: todo, previous: kept?.laid[index])
+					entries[index].formUnion(relaid.laidAlike)
+					return relaid
 				}
+				sheetsLaid[sheet.node] = (shownTexts, rowInputs, entries, laid)
+				guard moved else { continue }
 				let layouts = try style.resolveSheet(
 					sheet.node, for: payload, initialTexts: shownTexts, value: runtime.value(of:), arm: runtime.styleArm(of:),
 					dark: traitCollection.userInterfaceStyle == .dark, laidOut: laid)
@@ -481,7 +583,26 @@ public final class MarklessViewController: UIViewController {
 		#endif
 	}
 
-	private func layOutAtScreenSize(rowsMoved: Bool = false) {
+	#if canImport(DragonPlan)
+	/// Dragon's harness reads a page's plan the first time it lays the page out, and keeps it with the export for every later layout:
+	/// the build's reading of it when the build wrote one, else its text.
+	private nonisolated static func dragonPlan(_ plan: SentPlan) -> DragonPlan.Plan {
+		plan.kept { text in
+			guard let scan = plan.scan else { return DragonPlan.Plan(text) }
+			do {
+				return try DragonPlan.Plan(scan: scan.bytes)
+			} catch {
+				fatalError("\(scan.name): \(error)")
+			}
+		} as! DragonPlan.Plan
+	}
+
+	private nonisolated static func planLayout(_ plan: SentPlan, _ line: String) -> String {
+		DragonPlan.layout(dragonPlan(plan), line)
+	}
+	#endif
+
+	private func layOutAtScreenSize() {
 		#if canImport(DragonPlan)
 		guard let style, style.plan != nil, let tree else { return }
 		let size = view.safeAreaLayoutGuide.layoutFrame.size
@@ -495,16 +616,25 @@ public final class MarklessViewController: UIViewController {
 			let pageRows = Dictionary(payload.nodes.map { ($0.id, $0.row) }, uniquingKeysWith: { a, _ in a })
 			let texts = Dictionary(try runtime.texts().filter { pageRows[$0.node] != nil && pageRows[$0.node]! == nil }.map { ($0.node, $0.text) }, uniquingKeysWith: { a, _ in a })
 			guard size.width > 0, size.height > 0, !layingOut else { return }
-			// The shown entries, at every @media band: the band this size selects is only decided once the page is laid out at it.
+			// The shown entries, in each @media band this size selects in either colour scheme (the scheme changes without a layout).
 			// And the entry the cells' values select now, which the resolve starts in: mid-journal the tree may not have reached it yet.
 			let start = try style.startEntry(
 				for: payload, value: runtime.value(of:), arm: runtime.styleArm(of:), dark: traitCollection.userInterfaceStyle == .dark)
-			let needed = style.bandTwins(of: tree.assignment).union(style.bandTwins(of: tree.shown)).union(style.bandTwins(of: start))
+			let dpr = Double(traitCollection.displayScale)
+			let reachable = try style.bands.map { bands in
+				Set(try [false, true].map { try bands.band(dark: $0, widthPx: Double(size.width) * dpr, heightPx: Double(size.height) * dpr, scale: dpr) })
+			}
+			let needed = style.bandTwins(of: tree.assignment, in: reachable).union(style.bandTwins(of: tree.shown, in: reachable))
+				.union(style.bandTwins(of: start, in: reachable))
 			// Only an img whose height follows its image is read by the layout; another's natural size lays nothing out again.
 			let reading = Set(try needed.flatMap { try style.imageFollowers($0) })
 			let read = naturals.filter { reading.contains($0.key) }
-			let same = !rowsMoved && size == laidOutFor?.size && slots.map(\.bitPattern) == laidOutFor?.slots.map(\.bitPattern) && texts == laidOutFor?.texts
-				&& (followsStale || read == laidOutFor?.naturals)
+			// The rows are read from the runtime as it is now: a reselect mid-journal may already have laid them out.
+			let rowInputs = style.planRepeats.isEmpty ? nil : try RowInputs(runtime)
+			let titlebar = pageTitlebar()
+			let same = size == laidOutFor?.size && titlebar == laidOutFor?.titlebar && slots.map(\.bitPattern) == laidOutFor?.slots.map(\.bitPattern)
+				&& texts == laidOutFor?.texts
+				&& (followsStale || read == laidOutFor?.naturals) && rowInputs == laidOutFor?.rows
 			if same && needed.isSubset(of: laidEntries) { return }
 			if !same {
 				laidEntries = []
@@ -518,27 +648,35 @@ public final class MarklessViewController: UIViewController {
 				if style.systemFaces[face] == nil && self.fonts[face] == nil { unshaped = true }
 				return try shaper(face, size, text, start, end, language, features)
 			}
-			let rows = style.planRepeats.isEmpty ? nil : try style.shownRows(payload, runtime: runtime)
-			let lay = { (texts: [String: String]) in
+			let rows = try rowInputs.map { try style.shownRows(payload, inputs: $0) }
+			let layOnce = { (texts: [String: String]) in
 				try style.laidOut(
-					width: Double(size.width), height: Double(size.height), scale: scale, slots: slots, layout: DragonPlan.layout,
-					rows: rows, rowsLayout: { DragonPlan.rowsLayout($0, shape: shape) }, texts: texts, entries: entries, previous: self.laidExport,
+					width: Double(size.width), height: Double(size.height), scale: scale, titlebar: titlebar, slots: slots, layout: dragonCall(Self.planLayout),
+					rows: rows, rowsLayout: dragonCall { DragonPlan.rowsLayout(Self.dragonPlan($0), $1, shape: shape) }, texts: texts, entries: entries, previous: self.laidExport,
 					naturals: self.naturals)
+			}
+			let lay = { (texts: [String: String]) in
+				if self.relayoutFault { _ = try layOnce(texts) }
+				return try layOnce(texts)
 			}
 			// Page texts in a face this host cannot shape keep the boxes the build laid them out in, as before they followed state.
 			let relaid: StyleExport
 			// The layout holds the texts the page shows now, unless it kept the build's boxes.
 			var laidTexts = try runtime.texts()
+			let prepared = CFAbsoluteTimeGetCurrent()
 			do { relaid = try lay(texts) } catch where unshaped && !texts.isEmpty {
 				relaid = try lay([:])
 				laidTexts = mountTexts
 			}
+			let dragonDone = CFAbsoluteTimeGetCurrent()
 			let now = try relaid.resolve(
 				for: payload, initialTexts: laidTexts, value: runtime.value(of:), arm: runtime.styleArm(of:),
 				dark: traitCollection.userInterfaceStyle == .dark)
-			laidEntries.formUnion(entries)
+			let resolved = CFAbsoluteTimeGetCurrent()
+			// An entry a touch or state can show next that lays out as one laid here is laid too: showing it lays nothing out.
+			laidEntries.formUnion(entries.union(relaid.laidAlike))
 			laidExport = relaid
-			laidOutFor = (size, slots, texts, read)
+			laidOutFor = (size, titlebar, slots, texts, read, rowInputs)
 			layingOut = true
 			defer { layingOut = false }
 			let followers = before(followersOf: now, in: tree)
@@ -546,7 +684,11 @@ public final class MarklessViewController: UIViewController {
 			try anchorScroll(followers, in: tree)
 			layout = now
 			applyBand()
-			layoutMilliseconds = (CFAbsoluteTimeGetCurrent() - started) * 1000
+			let done = CFAbsoluteTimeGetCurrent()
+			layoutMilliseconds = (done - started) * 1000
+			onLayout?(LayoutTiming(
+				width: Double(size.width), height: Double(size.height), entries: entries.count, prepare: (prepared - started) * 1000, dragon: (dragonDone - prepared) * 1000,
+				resolve: (resolved - dragonDone) * 1000, views: (done - resolved) * 1000))
 		} catch {
 			hostFailed("\(error)")
 		}
@@ -558,11 +700,8 @@ public final class MarklessViewController: UIViewController {
 	private func followNatural(_ id: String, _ size: [Double]?) {
 		if naturals[id] == size { return }
 		naturals[id] = size
-		// Later on the main queue: a load may finish while a layout or a journal is being applied.
-		DispatchQueue.main.async { [weak self] in
-			guard let self, self.isViewLoaded else { return }
-			self.layOutAtScreenSize()
-		}
+		// UIKit's next layout pass lays the page out once for every image that landed before it, never mid-layout or mid-journal.
+		viewIfLoaded?.setNeedsLayout()
 	}
 
 	/// Each shown img whose height follows its image, with its top and height in the page's content before the layout, in points.
@@ -595,16 +734,14 @@ public final class MarklessViewController: UIViewController {
 	/// A `slot` entry's value, or a page text's change, lays the page out again at its current size, once the rest of the journal is applied.
 	private func followSlots(_ journal: [NativeJournalEntry]) {
 		var moved = false
-		var rowMoved = false
 		for case let .slot(slot, value) in journal {
 			slotValues[slot] = value
 			moved = true
-			if slot.contains("@") { rowMoved = true }
 		}
 		// A page text that changes, or one an arm shows, may change its box: the layout compares the texts it last laid out with.
 		for case let .text(node, _) in journal where !node.contains("@") { moved = true }
 		for case let .arm(node, _) in journal where !node.contains("@") { moved = true }
-		if moved, isViewLoaded { layOutAtScreenSize(rowsMoved: rowMoved) }
+		if moved, isViewLoaded { layOutAtScreenSize() }
 	}
 
 	private func isRowSlot(_ id: String) -> Bool { payload.slots.contains { $0.id == id && $0.row != nil } }
@@ -638,12 +775,25 @@ public final class MarklessViewController: UIViewController {
 		view = UIView()
 		paintCanvas()
 		tree?.mount(in: view)
+		// Chrome's chin over the home indicator: the page's background there, not the page scrolled under its bottom-fixed boxes.
+		chin.isUserInteractionEnabled = false
+		chin.translatesAutoresizingMaskIntoConstraints = false
+		view.addSubview(chin)
+		NSLayoutConstraint.activate([
+			chin.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor),
+			chin.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+			chin.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+			chin.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+		])
 	}
+
+	private let chin = UIView()
 
 	/// A styled page shows its canvas behind the page and the bars, as a browser does; an unstyled one the system background.
 	private func paintCanvas() {
 		guard isViewLoaded else { return }
 		view.backgroundColor = tree?.canvas ?? .systemBackground
+		chin.backgroundColor = view.backgroundColor
 	}
 
 	public override func viewDidLoad() {
@@ -681,6 +831,12 @@ public final class MarklessViewController: UIViewController {
 		if tree != nil { apply { try runtime.resume() } }
 	}
 
+	// A page pushed over this one covers its sheets too, as a page's own content goes with it on the web.
+	public override func viewWillDisappear(_ animated: Bool) {
+		super.viewWillDisappear(animated)
+		if let navigationController, navigationController.topViewController !== self { tree?.pageCovered() }
+	}
+
 	public override func viewDidAppear(_ animated: Bool) {
 		super.viewDidAppear(animated)
 		tree?.pageAppeared(self)
@@ -695,18 +851,15 @@ public final class MarklessViewController: UIViewController {
 		var prevented = false
 		do {
 			let journal = try runtime.dispatch(action)
+			// What the handler changed before it navigated is shown, as on Android: a pushed page leaves this one under it.
 			if case let .navigate(route, params, search, replace)? = journal.last {
+				try show(Array(journal.dropLast()))
 				if replace || navigator == nil { leave() }
 				if let navigator { try navigator(route, params, search, replace) } else { try navigate(route, params, search) }
 				return false
 			}
 			prevented = journal.contains(.preventDefault)
-			for case let .title(value) in journal { navigationItem.title = value }
-			try tree?.apply(journal.filter(\.isForViews))
-			followSlots(journal)
-			if movesRows(journal) { layOutAtScreenSize(rowsMoved: true) }
-			if sheetsMoveRows(journal) { layOutSheets() }
-			try runCalls(journal)
+			try show(journal)
 			paintCanvas()
 			if let tree { animation?.moved(to: tree.assignment) }
 		} catch {
@@ -734,6 +887,14 @@ public final class MarklessViewController: UIViewController {
 	}
 }
 
+/// `layout`, each call counted for the speed budget.
+private func dragonCall(_ layout: @escaping (SentPlan, String) -> String) -> (SentPlan, String) -> String {
+	{ plan, line in
+		WorkCounts.shared.count(.dragonCalls)
+		return layout(plan, line)
+	}
+}
+
 private func registerFaces(_ files: [(id: String, file: String)], fonts: [String: Data]) throws -> [String: UIFontDescriptor] {
 	var faces: [String: UIFontDescriptor] = [:]
 	for (id, file) in files {
@@ -753,7 +914,7 @@ extension NativeJournalEntry {
 	/// Every entry but the ones the page's device runs and the title, which the screen's navigation bar shows.
 	var isForViews: Bool {
 		switch self {
-		case .call, .release, .title, .fetch, .preventDefault, .abort, .slot: false
+		case .call, .release, .title, .fetch, .preventDefault, .abort, .slot, .socket, .socketSend, .socketClose: false
 		default: true
 		}
 	}

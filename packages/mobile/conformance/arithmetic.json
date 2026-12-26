@@ -333,7 +333,30 @@
 					}
 				]
 			}
-		]
+		],
+		"readers": {
+			"cells": {
+				"state:n": {
+					"nodes": [
+						"h1:text0",
+						"h2:text0",
+						"h3:text0",
+						"h5:text0",
+						"h6:text0",
+						"h7:text0"
+					]
+				},
+				"state:label": {
+					"nodes": [
+						"h4:text0",
+						"h5:text0",
+						"h8:text0",
+						"h9:text0"
+					]
+				}
+			},
+			"always": {}
+		}
 	},
 	"initial": [
 		[

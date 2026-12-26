@@ -1,13 +1,14 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import ComposedPage from './arm-state-starts-over/composed-page.tsrx';
-import ElseArm from './arm-state-starts-over/else-arm.tsrx';
-import Fight from './arm-state-starts-over/fight.tsrx';
-import GrandchildPage from './arm-state-starts-over/grandchild-page.tsrx';
-import IfArm from './arm-state-starts-over/if-arm.tsrx';
-import RowArm from './arm-state-starts-over/row-arm.tsrx';
-import SwitchArm from './arm-state-starts-over/switch-arm.tsrx';
-import TryArm from './arm-state-starts-over/try-arm.tsrx';
+import ComposedPage from './arm-state-starts-over/composed-page.tsui';
+import ElseArm from './arm-state-starts-over/else-arm.tsui';
+import Fight from './arm-state-starts-over/fight.tsui';
+import GrandchildPage from './arm-state-starts-over/grandchild-page.tsui';
+import IfArm from './arm-state-starts-over/if-arm.tsui';
+import ListArm from './arm-state-starts-over/list-arm.tsui';
+import RowArm from './arm-state-starts-over/row-arm.tsui';
+import SwitchArm from './arm-state-starts-over/switch-arm.tsui';
+import TryArm from './arm-state-starts-over/try-arm.tsui';
 
 // Spec 01 "Conditional identity": state declared inside an arm starts over each time the arm opens.
 afterEach(() => cleanup());
@@ -122,4 +123,24 @@ for (const mode of ['CSR', 'SSR'] as const)
 		await expect.poll(() => rowCounts(container)).toEqual(['bo:-', 'ann:-']);
 		press(within(container, '[data-row="bo"]'), '[data-toggle]');
 		await expect.poll(() => rowCounts(container)).toEqual(['bo:0', 'ann:-']);
+	});
+
+const tiles = (root: ParentNode) => [...root.querySelectorAll('[data-tile]')].map((tile) => tile.textContent);
+
+for (const mode of ['CSR', 'SSR'] as const)
+	test(`${mode}: components in a list inside an arm start over when it reopens, also after their row changed`, async () => {
+		const { container } = await (mode === 'CSR' ? render(ListArm) : renderSSR(ListArm));
+		const tapAll = () => container.querySelectorAll<HTMLElement>('[data-tile]').forEach((tile) => tile.click());
+		tapAll();
+		await expect.poll(() => tiles(container)).toEqual(['ann:1', 'bo:1', 'ann:1', 'bo:1', 'none:1']);
+		press(container, '[data-rename]');
+		await expect.poll(() => tiles(container)).toEqual(['ann!:1', 'bo!:1', 'ann!:1', 'bo!:1', 'none:1']);
+		for (let round = 0; round < 2; round++) {
+			press(container, '[data-toggle]');
+			await expect.poll(() => tiles(container)).toEqual([]);
+			press(container, '[data-toggle]');
+			await expect.poll(() => tiles(container)).toEqual(['ann!:0', 'bo!:0', 'ann!:0', 'bo!:0', 'none:0']);
+			tapAll();
+			await expect.poll(() => tiles(container)).toEqual(['ann!:1', 'bo!:1', 'ann!:1', 'bo!:1', 'none:1']);
+		}
 	});

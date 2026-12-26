@@ -1,0 +1,33 @@
+appId: ${APP_ID}
+name: r174-scroll-event
+---
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - clearState
+- launchApp
+- assertVisible: Scrolled no
+- assertVisible: Scroll to end
+- assertVisible: Reset
+- assertVisible: Row 1
+- assertNotVisible: Last row
+- tapOn: Scroll to end
+- assertVisible: Last row
+- assertNotVisible: Scrolled no
+- assertVisible: Scrolled yes
+- assertVisible: Last row
+- assertNotVisible: Scrolled no
+- tapOn: Reset
+- assertVisible: Scrolled no
+- assertNotVisible: Scrolled yes
+- assertVisible: Scrolled no
+- assertVisible: Last row
+- assertNotVisible: Scrolled yes
+- swipe:
+    start: 50%, 30%
+    end: 50%, 65%
+- assertVisible: Scrolled yes
+- assertNotVisible: Scrolled no
+- assertVisible: Scrolled yes
+- assertNotVisible: Scrolled no

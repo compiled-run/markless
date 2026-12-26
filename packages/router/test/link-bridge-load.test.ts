@@ -16,18 +16,18 @@ function bridgeEntry(options: BridgeOptions = {}) {
 	return createServerEntry({
 		navigationEntryPath: '/build/navigation.js',
 		pageModuleLoaders: {
-			'pages/index.tsrx': async () => ({
+			'pages/index.tsui': async () => ({
 				default: {
 					renderSsr: async () => ({
 						html: '<a data-markless-router-link href="/about">About</a>',
 					}),
 				},
 			}),
-			'pages/about.tsrx': async () => ({
+			'pages/about.tsui': async () => ({
 				default: { renderSsr: async () => ({ html: '<p>About</p>' }) },
 			}),
 		},
-		routeFileIds: ['pages/index.tsrx', 'pages/about.tsrx'],
+		routeFileIds: ['pages/index.tsui', 'pages/about.tsui'],
 		...options,
 	});
 }
@@ -158,10 +158,23 @@ function bridgeBeforeRunHalf(loads: ('fails' | 'loads')[]) {
 		pathname: '/',
 		search: '',
 		assign: (href: string) => void left.push(href),
+		replace: (href: string) => void left.push(href),
 		reload: () => void left.push('reload'),
 	};
 	const w = {
 		location,
+		history: {
+			state: null as unknown,
+			pushState(state: unknown) {
+				this.state = state;
+			},
+			back() {
+				queueMicrotask(() => {
+					this.state = null;
+					dispatch('popstate', { composedPath: () => [], stopImmediatePropagation: () => {} });
+				});
+			},
+		},
 		navigator: {},
 		performance: { now: () => ++now, getEntriesByName: () => [], getEntriesByType: () => [] },
 		addEventListener: (type: string, listener: Listener) => {
@@ -181,7 +194,7 @@ function bridgeBeforeRunHalf(loads: ('fails' | 'loads')[]) {
 		readyState: 'loading',
 		head: { querySelectorAll: () => [], appendChild: () => {} },
 		createElement: () => ({}),
-		querySelectorAll: () => [table],
+		querySelectorAll: (selector: string) => (selector.includes('data-texts') ? [] : [table]),
 		querySelector: () => null,
 		addEventListener: () => {},
 	};
@@ -202,6 +215,7 @@ function bridgeBeforeRunHalf(loads: ('fails' | 'loads')[]) {
 	startFragmentNavigation(
 		d as unknown as Document,
 		() => 'data-link',
+		'data-replace',
 		'data-links',
 		async () => ({}),
 		() =>
@@ -215,11 +229,13 @@ function bridgeBeforeRunHalf(loads: ('fails' | 'loads')[]) {
 			intent: 2,
 			hoverDwellMs: 100,
 			requestPrefix: '/_fragment',
+			heldTexts: ['data-texts', 'x-texts'],
 			prefetchAttribute: 'data-prefetch',
 			idleBytesPerSecond: 1,
 			idleMeasuredBytes: 1,
 		}),
 		1000,
+		Infinity,
 	);
 	const dispatch = (type: string, event: Record<string, unknown> = {}) => {
 		for (const listener of listeners.get(type) ?? [])
@@ -286,6 +302,7 @@ describe('router link bridge after a failed run-half load', () => {
 		bridge.dispatch('click');
 		await bridge.settled();
 		bridge.deadline();
+		await bridge.settled();
 		expect(bridge.left).toEqual(['http://router.test/about']);
 	});
 

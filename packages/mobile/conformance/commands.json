@@ -257,7 +257,22 @@
 					}
 				]
 			}
-		]
+		],
+		"readers": {
+			"cells": {
+				"state:note": {
+					"nodes": [
+						"h1"
+					]
+				},
+				"state:list": {
+					"nodes": [
+						"h2:text0"
+					]
+				}
+			},
+			"always": {}
+		}
 	},
 	"initial": [
 		[

@@ -18,7 +18,7 @@ private func bits(_ hex: String) -> Double { Double(bitPattern: UInt64(hex, radi
 
 private func reason(_ style: StyleExport, _ layout: String) -> String? {
 	do {
-		_ = try style.laidOut(width: 402, height: 778, scale: 3, layout: { _ in layout })
+		_ = try style.laidOut(width: 402, height: 778, scale: 3, layout: { _, _ in layout })
 		return nil
 	} catch let error as PayloadError {
 		return error.reason
@@ -42,7 +42,7 @@ private func parts(_ layout: String) throws -> [JSONValue] {
 
 @Test func theCheckboxTakesItsMarksFromThePlanLayoutsTaggedSuffix() throws {
 	let (style, _, layout) = try pinning()
-	let laid = try style.laidOut(width: 402, height: 778, scale: 3, layout: { _ in layout })
+	let laid = try style.laidOut(width: 402, height: 778, scale: 3, layout: { _, _ in layout })
 	for assignment in laid.assignments {
 		let nodes = assignment.nodes
 		let marks = try #require(nodes.first { $0.id == "h3" }?.checkboxMarks)
@@ -71,7 +71,7 @@ private func parts(_ layout: String) throws -> [JSONValue] {
 @Test func aLaidOutCheckboxResolvesItsMarksAndColoursAtTheScreensScale() throws {
 	let (style, page, layout) = try pinning()
 	let runtime = NativeRuntime(payload: page)
-	let laid = try style.laidOut(width: 402, height: 778, scale: 3, layout: { _ in layout })
+	let laid = try style.laidOut(width: 402, height: 778, scale: 3, layout: { _, _ in layout })
 	let styles = try laid.resolve(for: page, initialTexts: try runtime.texts(), value: runtime.value(of:), arm: runtime.styleArm(of:)).styles
 	let box = try #require(styles["h3"]?.checkbox)
 	#expect(box.scale == 3)
@@ -99,7 +99,7 @@ private func parts(_ layout: String) throws -> [JSONValue] {
 	let before = JSONValue.array(Array(all.prefix(3)) + [arrows, all[3]]).jsonText
 	let after = JSONValue.array(Array(all.prefix(4)) + [arrows]).jsonText
 	for text in [before, after] {
-		let laid = try style.laidOut(width: 402, height: 778, scale: 3, layout: { _ in text })
+		let laid = try style.laidOut(width: 402, height: 778, scale: 3, layout: { _, _ in text })
 		#expect(laid.assignments[0].nodes.first { $0.id == "h3" }?.checkboxMarks?.side == 66)
 	}
 	#expect(reason(style, JSONValue.array(Array(all.prefix(4)) + [all[3]]).jsonText) != nil)

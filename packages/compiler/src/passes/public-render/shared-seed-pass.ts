@@ -322,8 +322,8 @@ export function childrenProjectionChain(
 				return true;
 			}
 			if (slot.kind !== 'child-component' || !slot.projectionChunkId) continue;
-			const instancePath =
-				(chain[chain.length - 1]?.instancePath ?? '') + instanceSegment(slot.componentEdgeId);
+			// A projected edge's segment already spells the edges it is projected through.
+			const instancePath = instanceSegment(slot.componentEdgeId);
 			if (walk(slot.projectionChunkId, [...chain, { componentEdgeId: slot.componentEdgeId, instancePath }]))
 				return true;
 		}
@@ -362,7 +362,7 @@ export function childrenWidgetRootMarkerLine(
 ): string | null {
 	const links = chain.flatMap((link) =>
 		link.surfaceArgs
-			? [`marklessSsrWidgetRoots(${link.surfaceArgs}).length?${JSON.stringify(link.instancePath)}:`]
+			? [`marklessSsrWidgetRoots(${link.surfaceArgs}).length?${JSON.stringify(link.instancePath)}+marklessSsrChildrenWidgetRoot(${link.surfaceArgs}):`]
 			: [],
 	);
 	// Innermost first: the nearest composed root is the one that owns the parts.

@@ -1,5 +1,7 @@
-import { PROTOCOL_VISIBLE_EVENT_NAME } from '../../serializer/src/protocol-event-names.ts';
+import { PROTOCOL_VISIBLE_EVENT_NAME } from '../../serializer/src/protocol/event-names.ts';
 import type { RuntimeGraph } from '@markless/runtime';
+import type { ProtocolViewPayload } from '@markless/serializer/protocol';
+import type { CsrRenderOutput } from './render.ts';
 import type {
 	ElementHandleRegistry,
 	ResumeBehaviorCleanup,
@@ -19,6 +21,11 @@ import type {
 
 type CleanupKind = 'visibility' | 'behavior';
 type HostCleanup = { readonly kind: CleanupKind; readonly cleanup: ResumeBehaviorCleanup };
+/** What a behavior returned, as one shape: a cleanup function becomes `{ cleanup }`, nothing stays undefined. */
+export type BehaviorRun = {
+	readonly update?: (...inputs: unknown[]) => unknown;
+	readonly cleanup?: () => unknown;
+};
 type VisibilityObserverConstructor = new (
 	callback: (entries: ReadonlyArray<ResumeVisibilityEntry>) => void,
 ) => ResumeVisibilityObserver;
@@ -47,7 +54,10 @@ export function createBehaviorRuntime(input: {
 }) {
 	const hostCleanups = new Map<string, HostCleanup[]>(),
 		behaviorRecordsByHostId = groupBehaviorRecords(input.view.behaviors),
-		activeBehaviorHosts = new Set<string>();
+		// Each active host's latest activation: a slower, earlier one finds another here.
+		activeBehaviorHosts = new Map<string, object>(),
+		runsWithUpdate = new Map<ResumeBehaviorRecord, BehaviorRun>(),
+		recordsDueForUpdate = new Set<ResumeBehaviorRecord>();
 	let visibilityObserver: ResumeVisibilityObserver | undefined,
 		removalObserver: ResumeRemovalObserver | undefined;
 	const visibleElementsByHostId = new Map<string, ResumeDomElement>();
@@ -65,11 +75,27 @@ export function createBehaviorRuntime(input: {
 					graphNodeId: read.graphNodeId,
 					path: read.path,
 					async run() {
-						if (activeBehaviorHosts.has(record.hostNodeId))
-							await activateBehaviors(record.hostNodeId, { flush: false });
+						if (!activeBehaviorHosts.has(record.hostNodeId)) return;
+						if (runsWithUpdate.has(record)) queueUpdate(record);
+						else await activateBehaviors(record.hostNodeId, { flush: false });
 					},
 				}),
 			);
+	}
+	function queueUpdate(record: ResumeBehaviorRecord): void {
+		const firstInThisPass = recordsDueForUpdate.size === 0;
+		recordsDueForUpdate.add(record);
+		if (firstInThisPass) void updateAfterPageUpdate();
+	}
+	// Once per write, after the pass that write started has updated the page and before the browser paints it.
+	async function updateAfterPageUpdate(): Promise<void> {
+		await input.graph.pendingFlush?.();
+		const due = [...recordsDueForUpdate];
+		recordsDueForUpdate.clear();
+		for (const record of due) {
+			if (!activeBehaviorHosts.has(record.hostNodeId)) continue;
+			runsWithUpdate.get(record)?.update?.(...behaviorInputs(record, input.graph));
+		}
 	}
 	function behaviorHostIdsForAncestors(element: ResumeDomElement | undefined): string[] {
 		const hostIdByElement = new Map<ResumeDomElement, string>();
@@ -101,19 +127,27 @@ export function createBehaviorRuntime(input: {
 		if (!element) return;
 		const records = behaviorRecordsByHostId.get(hostNodeId) ?? [];
 		if (records.length === 0) return;
-		activeBehaviorHosts.add(hostNodeId);
+		const activation = {};
+		activeBehaviorHosts.set(hostNodeId, activation);
 		runHostCleanups(hostNodeId, 'behavior');
+		for (const record of records) runsWithUpdate.delete(record);
 		try {
 			for (const record of records) {
 				if (!record.symbolId) continue;
 				const symbol = await input.loadSymbol(record.symbolId);
-				const result = await symbol({
-					graph: input.graph,
-					element,
-					getElementHandle: input.elementHandles.get,
-					behaviorInputs: behaviorInputs(record, input.graph),
+				await untilAuthorWaits(async (releaseQueue) => {
+					const result = await symbol({
+						graph: input.graph,
+						element,
+						getElementHandle: input.elementHandles.get,
+						behaviorInputs: behaviorInputs(record, input.graph),
+						releaseQueue,
+					});
+					const run = behaviorRun(result);
+					if (activeBehaviorHosts.get(hostNodeId) !== activation) return void run?.cleanup?.();
+					if (run?.cleanup) storeHostCleanup(hostNodeId, 'behavior', () => void run.cleanup!());
+					if (run?.update) runsWithUpdate.set(record, run);
 				});
-				if (typeof result === 'function') storeHostCleanup(hostNodeId, 'behavior', result);
 			}
 		} finally {
 			if (options.flush !== false) await input.flushRuntimeGraph();
@@ -143,6 +177,7 @@ export function createBehaviorRuntime(input: {
 			visibleElementsByHostId.delete(hostNodeId);
 		}
 		activeBehaviorHosts.delete(hostNodeId);
+		for (const record of behaviorRecordsByHostId.get(hostNodeId) ?? []) runsWithUpdate.delete(record);
 		runHostCleanups(hostNodeId);
 	}
 	function installRemovalObserver(): void {
@@ -247,6 +282,54 @@ export function createBehaviorRuntime(input: {
 		runHostCleanups,
 		disconnect,
 	};
+}
+
+// Resolves when the run ends or reaches an await its author wrote: the page must not wait for what the author waits for.
+function untilAuthorWaits(run: (releaseQueue: () => void) => Promise<void>): Promise<void> {
+	return new Promise((resolve, reject) => {
+		let isReleased = false;
+		run(() => {
+			isReleased = true;
+			resolve();
+		}).then(resolve, (error) => {
+			if (isReleased) throw error;
+			reject(error);
+		});
+	});
+}
+
+export function behaviorRun(result: unknown): BehaviorRun | undefined {
+	if (typeof result === 'function') return { cleanup: result as () => unknown };
+	if (result && typeof result === 'object') return result as BehaviorRun;
+	return undefined;
+}
+
+// A behavior on a host the browser drew, whose inputs never change: it runs once, and its cleanup when the mount goes.
+export async function activateAuthoredBehaviors(
+	output: CsrRenderOutput,
+	view: ProtocolViewPayload,
+	loadSymbol: ResumeRuntimeInput['loadSymbol'],
+): Promise<Array<() => void>> {
+	const cleanup: Array<() => void> = [];
+	for (const behavior of view.behaviors) {
+		if (!behavior.symbolId || behavior.usesGraph) continue;
+		const element =
+			output.liveHostNodes?.get(behavior.hostNodeId) ??
+			(view.locators.length === 1 && view.locators[0]?.hostNodeId === behavior.hostNodeId
+				? output.root
+				: undefined);
+		if (!element) throw new Error(`MARKLESS_CSR_BEHAVIOR_HOST_MISSING: ${behavior.hostNodeId}`);
+		const symbol = await loadSymbol(behavior.symbolId);
+		const run = behaviorRun(
+			await symbol({
+				element,
+				getElementHandle: () => undefined,
+				behaviorInputs: behavior.inputValues ?? [],
+			}),
+		);
+		if (run?.cleanup) cleanup.push(() => void run.cleanup!());
+	}
+	return cleanup;
 }
 
 export function behaviorInputs(

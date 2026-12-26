@@ -7,7 +7,7 @@ import {
 	decodeProtocolPayloadLists,
 	type RuntimePayloadType,
 } from '@markless/serializer/record-templates';
-import { setDataField } from '../../serializer/src/value-own-field.ts';
+import { setDataField } from '../../serializer/src/value/own-field.ts';
 import { marklessAttributeValue, marklessWriteAttribute } from './dom-attribute.ts';
 import { pageNodes } from './resume-anchor-census.ts';
 import {
@@ -401,7 +401,7 @@ async function dispatchEvent(input: {
 
 	const propagation = trackPropagationStops(input.event);
 	let stopAfterElement: EventResumeDomElement | undefined;
-	const releaseControlEdits = marklessNoteControlEdits(input.event.target);
+	const releaseControlEdits = marklessNoteControlEdits(input.event.target, input.event);
 	// Another dispatch's flush may land while this one's handler still loads.
 	const releaseArrivingEdits = marklessNoteArrivingControlEdits(input.event);
 	try {
@@ -568,7 +568,7 @@ function applyDomJournalEntry(
 		return;
 	}
 	if (entry.type === 'setProp') {
-		if (marklessControlWriteHeld(target, entry.name, entry.value)) return;
+		if (marklessControlWriteHeld(target, entry)) return;
 		(target as Record<string, unknown>)[entry.name] = entry.value;
 	}
 }

@@ -8,6 +8,7 @@ import {
 	type YukuModule,
 	type YukuSymbol,
 } from './analyzer.ts';
+import { isMarklessSourceFile } from '../../../compiler/src/source-files.ts';
 
 export type PropEntry = {
 	name: string;
@@ -45,7 +46,7 @@ const collectSources = (): Map<string, string> => {
 			withFileTypes: true,
 		})) {
 			if (!entry.isFile()) continue;
-			if (!entry.name.endsWith('.ts') && !entry.name.endsWith('.tsrx')) continue;
+			if (!entry.name.endsWith('.ts') && !isMarklessSourceFile(entry.name)) continue;
 			if (NON_SOURCE.test(entry.name)) continue;
 			const path = `${familyDir}/${entry.name}`;
 			sources.set(path, readSource(path));
@@ -76,7 +77,7 @@ const familyDirectories = (): string[] =>
  */
 const familyNames = (analyzer: YukuAnalyzer, directories: readonly string[]) => {
 	const byDirectory = new Map<string, string>();
-	const index = analyzer.module('index.ts');
+	const index = analyzer.files.get('index.ts');
 	for (const entry of index?.exports ?? []) {
 		if (entry.kind !== 'namespace' || !entry.name || !entry.specifier) continue;
 		const directory = entry.specifier.replace(/^\.\//, '').replace(/\/index\.ts$/, '');
@@ -100,7 +101,7 @@ const resolveSymbol = (
 	symbol: YukuSymbol,
 ): Resolved | null => {
 	const definition = symbol.definition();
-	const owner = definition?.module ?? module;
+	const owner = definition?.file ?? module;
 	const target = definition?.binding ?? symbol;
 	const node = declarationOf(owner, target);
 
@@ -118,7 +119,7 @@ const exportedSymbol = (
 
 		return local ? resolveSymbol(analyzer, module, local) : null;
 	}
-	const symbol = module.lookup(name);
+	const symbol = module.rootScope.lookup(name);
 
 	return symbol ? resolveSymbol(analyzer, module, symbol) : null;
 };
@@ -148,7 +149,7 @@ const displayedPropType = (
 	if (annotation['typeArguments'] || typeName?.type !== 'Identifier' || !typeName.name) {
 		return typeText(module, annotation);
 	}
-	const symbol = module.lookup(typeName.name, { space: 'type' });
+	const symbol = module.rootScope.lookup(typeName.name, 'type');
 	const resolved = symbol ? resolveSymbol(analyzer, module, symbol) : null;
 	if (!resolved || resolved.node.type !== 'TSTypeAliasDeclaration') {
 		return typeText(module, annotation);
@@ -207,7 +208,7 @@ const collectProps = (
 		const typeName = typeNode['typeName'] as AstNode & { name?: string };
 		if (typeNode['typeArguments'] || typeName?.type !== 'Identifier' || !typeName.name)
 			return [];
-		const symbol = module.lookup(typeName.name, { space: 'type' });
+		const symbol = module.rootScope.lookup(typeName.name, 'type');
 		const resolved = symbol ? resolveSymbol(analyzer, module, symbol) : null;
 		if (!resolved || resolved.node.type !== 'TSTypeAliasDeclaration') return [];
 
@@ -240,10 +241,32 @@ const collectProps = (
 	return props;
 };
 
+const unparenthesized = (node: AstNode | undefined): AstNode | undefined =>
+	node?.type === 'ParenthesizedExpression' ? unparenthesized(node['expression'] as AstNode) : node;
+
+// The type service declares a destructured parameter as `props` and destructures it in `return ((pattern: typeof props) => ...)(props)`.
+const propsPattern = (component: AstNode): AstNode | undefined => {
+	const param = (component['params'] as AstNode[] | undefined)?.[0];
+	if (param?.type !== 'Identifier') return param;
+	const statements = ((component['body'] as AstNode | undefined)?.['body'] ?? []) as AstNode[];
+	for (const statement of statements) {
+		const call = unparenthesized(statement['argument'] as AstNode | undefined);
+		if (statement.type !== 'ReturnStatement' || call?.type !== 'CallExpression') continue;
+		const inner = unparenthesized(call['callee'] as AstNode);
+		const pattern = (inner?.['params'] as AstNode[] | undefined)?.[0];
+		const query = (pattern?.['typeAnnotation'] as AstNode | undefined)?.['typeAnnotation'] as
+			| AstNode
+			| undefined;
+		const named = query?.['exprName'] as (AstNode & { name?: string }) | undefined;
+		if (query?.type === 'TSTypeQuery' && named?.name === param['name']) return pattern;
+	}
+	return param;
+};
+
 /** The destructuring defaults a component gives its own props, by prop name. */
 const componentDefaults = (module: YukuModule, component: AstNode): Map<string, string> => {
 	const defaults = new Map<string, string>();
-	const pattern = (component['params'] as AstNode[] | undefined)?.[0];
+	const pattern = propsPattern(component);
 	if (!pattern || pattern.type !== 'ObjectPattern') return defaults;
 	for (const property of pattern['properties'] as AstNode[]) {
 		if (property.type !== 'Property') continue;
@@ -286,7 +309,7 @@ const partDoc = (
 	if (!inner || inner.type !== 'TSTypeReference') return undefined;
 	const typeName = inner['typeName'] as AstNode & { name?: string };
 	if (typeName?.type !== 'Identifier' || !typeName.name) return undefined;
-	const symbol = module.lookup(typeName.name, { space: 'type' });
+	const symbol = module.rootScope.lookup(typeName.name, 'type');
 	const resolved = symbol ? resolveSymbol(analyzer, module, symbol) : null;
 	if (!resolved) return undefined;
 
@@ -297,17 +320,17 @@ const partDoc = (
 };
 
 const familyParts = (analyzer: YukuAnalyzer, familyDir: string): PartEntry[] => {
-	const index = analyzer.module(`${familyDir}/index.ts`);
+	const index = analyzer.files.get(`${familyDir}/index.ts`);
 	if (!index) return [];
 
 	const parts: PartEntry[] = [];
 	const seenComponents = new Set<AstNode>();
 	for (const entry of [...index.exports].sort((a, b) => a.node.start - b.node.start)) {
 		if (entry.typeOnly || entry.kind === 'star' || !entry.name || !entry.fromName) continue;
-		const target = entry.resolvedModule;
-		// A part is a component, and a component is authored in TSRX. The plain
+		const target = entry.resolvedFile;
+		// A part is a component, and a component is authored in TSUI. The plain
 		// `.ts` helpers a family also re-exports are not parts.
-		if (!target || !target.path.endsWith('.tsrx')) continue;
+		if (!target || !target.path || !isMarklessSourceFile(target.path)) continue;
 		const resolved = exportedSymbol(analyzer, target, entry.fromName);
 		if (!resolved || resolved.node.type !== 'FunctionDeclaration') continue;
 		if (seenComponents.has(resolved.node)) continue;

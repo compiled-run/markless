@@ -1,0 +1,16 @@
+{
+	"rung": "J55",
+	"name": "A function's own arguments object: a declaration, an object method, and an arrow reading its enclosing function's",
+	"steps": [
+		{
+			"visible": ["Arguments", "Joined: none", "Count: none", "Last: none"]
+		},
+		{
+			"do": {
+				"tap": "Read arguments"
+			},
+			"visible": ["Joined: 1b3", "Count: args 4", "Last: final"],
+			"absent": ["Joined: none", "Count: none", "Last: none"]
+		}
+	]
+}

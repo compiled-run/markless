@@ -1,11 +1,164 @@
-import { parse } from '@tsrx/yuku';
+import { parse } from '@markless/yuku';
+import { TokenKind, walk, type Node, type NodeType, type Reference, type SourceFile } from '@markless/yuku/yuku';
+import { is } from '@markless/yuku/yuku/utils';
 import { marklessAttributeName } from '@markless/web/fns/attribute-name';
+import { lowerEmptyArms } from './ast/empty-arm.ts';
+import { isMarklessSourceFile, refuseOldEnding } from './source-files.ts';
 
-type ParseResult = ReturnType<typeof parse>;
-export type Program = ParseResult['program'];
-export type Comment = ParseResult['comments'][number];
-export type Diagnostic = ParseResult['diagnostics'][number];
+export type Program = SourceFile['program'];
+export type Comment = SourceFile['comments'][number];
+export type Diagnostic = SourceFile['diagnostics'][number];
 export type BaseNode = { type: string; start: number; end: number };
+
+/** A module with its scopes, bindings, references, imports and exports. */
+export type AnalyzedModule = SourceFile;
+
+export type AnalyzeOptions = {
+	readonly path?: string;
+	readonly sourceType?: 'module' | 'script' | 'commonjs';
+	readonly preserveParens?: boolean;
+};
+
+/** Parses and analyzes one module; a `.tsui` path or none reads TSUI, another extension its own language. */
+export function analyzeModule(source: string, options: AnalyzeOptions = {}): AnalyzedModule {
+	// The analyzed tree keeps its parentheses, as yuku's analysis always has; only `parse` drops them by default.
+	return parse(source, { preserveParens: true, ...options, analyze: true });
+}
+
+/** Every node of the given types or aliases under `root`, in source order. */
+export function findAll(root: Node, types: NodeType | readonly NodeType[]): Node[] {
+	const found: Node[] = [];
+	// A node matching both an alias and its own type is entered twice in a row.
+	const collect = (node: Node) => {
+		if (found.at(-1) !== node) found.push(node);
+	};
+	const visitors: Record<string, (node: Node) => void> = {};
+	for (const type of typeof types === 'string' ? [types] : types) visitors[type] = collect;
+	walk(root, visitors);
+	return found;
+}
+
+/**
+ * A read of an ordinary function's own `arguments` object: the function that owns it, and whether the read sits in an
+ * async arrow inside that function. Null for every other reference; an arrow has no `arguments`, nor does module code.
+ */
+export type ArgumentsUse = { readonly owner: Node; readonly inAsyncArrow: boolean };
+
+export function argumentsUseOf(reference: Reference): ArgumentsUse | null {
+	if (reference.binding !== null || reference.name !== 'arguments' || reference.inTypePosition) return null;
+	let inAsyncArrow = false;
+	for (const scope of reference.scope.ancestors()) {
+		if (scope.kind !== 'function') continue;
+		const { node } = scope;
+		if (node.type !== 'ArrowFunctionExpression') return { owner: node, inAsyncArrow };
+		if (node.async) inAsyncArrow = true;
+	}
+	return null;
+}
+
+const GLOBAL_OBJECT_NAMES = new Set(['globalThis', 'window', 'self']);
+
+/** A global read by one of the names of the global object, not a local of that name. */
+function isGlobalObject(module: AnalyzedModule, node: Node): boolean {
+	return (
+		node.type === 'Identifier' &&
+		GLOBAL_OBJECT_NAMES.has(node.name) &&
+		module.referenceOf(node)?.binding === null
+	);
+}
+
+/** `'X' in globalThis` (or `window`, `self`), on the global object itself rather than a local of that name. */
+export function isGlobalPresenceTest(module: AnalyzedModule, test: Node, name: string): boolean {
+	return (
+		test.type === 'BinaryExpression' &&
+		test.operator === 'in' &&
+		test.left.type === 'Literal' &&
+		test.left.value === name &&
+		isGlobalObject(module, test.right)
+	);
+}
+
+/** Whether the read `node` is the global `name`, bare or off the global object (`globalThis.name`), not a local. */
+function readsGlobal(module: AnalyzedModule, node: Node, name: string): boolean {
+	if (node.type === 'Identifier')
+		return node.name === name && module.referenceOf(node)?.binding === null;
+	return (
+		is.StaticMemberExpression(node) &&
+		node.property.name === name &&
+		isGlobalObject(module, node.object)
+	);
+}
+
+/**
+ * `typeof name === 'undefined'` gives true, `typeof name !== 'undefined'` false (either side, strict or loose, `name`
+ * bare or off the global object); null for any other test.
+ */
+function typeofAbsentTest(module: AnalyzedModule, test: Node, name: string): boolean | null {
+	if (test.type !== 'BinaryExpression') return null;
+	const { left, operator, right } = test;
+	const equal = operator === '===' || operator === '==';
+	if (!equal && operator !== '!==' && operator !== '!=') return null;
+	const isTypeof = (side: Node) =>
+		side.type === 'UnaryExpression' &&
+		side.operator === 'typeof' &&
+		readsGlobal(module, side.argument, name);
+	const isUndefined = (side: Node) => side.type === 'Literal' && side.value === 'undefined';
+	return (isTypeof(left) && isUndefined(right)) || (isTypeof(right) && isUndefined(left))
+		? equal
+		: null;
+}
+
+function proves(
+	test: Node,
+	outcome: boolean,
+	leaf: (test: Node, outcome: boolean) => boolean,
+): boolean {
+	if (test.type === 'ParenthesizedExpression') return proves(test.expression, outcome, leaf);
+	if (test.type === 'UnaryExpression' && test.operator === '!')
+		return proves(test.argument, !outcome, leaf);
+	if (test.type === 'LogicalExpression') {
+		const { left, operator, right } = test;
+		if (operator === '&&')
+			return outcome && (proves(left, true, leaf) || proves(right, true, leaf));
+		if (operator === '||')
+			return outcome
+				? proves(left, true, leaf) && proves(right, true, leaf)
+				: proves(left, false, leaf) || proves(right, false, leaf);
+		return false;
+	}
+	return leaf(test, outcome);
+}
+
+/** Whether `test` coming out `outcome` proves the global object holds `name`, through `!`, `&&`, `||` and parentheses. */
+export function testProvesGlobalPresent(
+	module: AnalyzedModule,
+	test: Node,
+	name: string,
+	outcome: boolean,
+): boolean {
+	return proves(test, outcome, (leaf, held) => held && isGlobalPresenceTest(module, leaf, name));
+}
+
+/** As `testProvesGlobalPresent`, also counting `typeof name` (or `typeof globalThis.name`) against 'undefined'. */
+export function testProvesGlobalDefined(
+	module: AnalyzedModule,
+	test: Node,
+	name: string,
+	outcome: boolean,
+): boolean {
+	return proves(test, outcome, (leaf, held) => {
+		if (held && isGlobalPresenceTest(module, leaf, name)) return true;
+		const absent = typeofAbsentTest(module, leaf, name);
+		return absent !== null && absent !== held;
+	});
+}
+
+/** The references that bind to no declaration in the module and are not a function's own `arguments`. */
+export function unresolvedReferences(module: AnalyzedModule): Reference[] {
+	return module.references.filter(
+		(reference) => reference.binding === null && argumentsUseOf(reference) === null,
+	);
+}
 
 export type MarklessSourcePosition = {
 	readonly line: number;
@@ -40,6 +193,8 @@ export type MarklessParseOptions = {
 	collect?: boolean;
 	/** Keep camelCase attribute names as written, for the type checker, rather than the real names they spell. */
 	authoredAttributeNames?: boolean;
+	/** Keep each `@for`'s `@empty` arm where it was written, for the type checker, rather than as the `@if` the compiler reads. */
+	authoredEmptyArms?: boolean;
 	loose?: boolean;
 	errors?: MarklessCompileError[];
 	comments?: MarklessParserComment[];
@@ -77,6 +232,11 @@ export function resetParseCache(): void {
 	parseCacheMisses = 0;
 }
 
+export function forgetParsedSource(source: string): void {
+	parseCacheSize -= parseCache.get(source)?.size ?? 0;
+	parseCache.delete(source);
+}
+
 /** Test-only. Deep-freezes every shared tree, so a pass that mutates one throws here instead of leaking into the next compile of the same source. */
 export function setParseTreeFreezing(enabled: boolean): void {
 	freezeParsedTrees = enabled;
@@ -85,7 +245,7 @@ export function setParseTreeFreezing(enabled: boolean): void {
 
 export function parseModule(
 	source: string,
-	filename = 'module.tsrx',
+	filename = 'module.tsui',
 	options: MarklessParseOptions = {},
 ): Program {
 	return parseModuleWith(source, filename, options, Object.keys(options).length === 0);
@@ -93,8 +253,10 @@ export function parseModule(
 
 // The language a filename implies; a name with no standard extension, such as a virtual id, is JavaScript.
 function languageOf(filename: string): NonNullable<MarklessParseOptions['lang']> {
-	const path = filename.split(/[?#]/, 1)[0]!.toLowerCase();
-	if (path.endsWith('.tsrx') || path.endsWith('.tsx')) return 'tsrx';
+	const authored = filename.split(/[?#]/, 1)[0]!;
+	refuseOldEnding(authored);
+	const path = authored.toLowerCase();
+	if (isMarklessSourceFile(path) || path.endsWith('.tsx')) return 'tsrx';
 	if (path.endsWith('.jsx')) return 'jsx';
 	if (path.endsWith('.d.ts')) return 'd.ts';
 	if (path.endsWith('.ts')) return 'ts';
@@ -114,13 +276,204 @@ export function parserLanguageFor(filename: string): { readonly path?: string } 
 	return languageOptions(languageOf(filename));
 }
 
-// Without a path the parser reads TSRX, which is TSX with the TSRX syntax; a standard extension selects that language.
+// Without a path the parser reads TSUI, which is TSX with the TSUI syntax; a standard extension selects that language.
 function languageOptions(lang: NonNullable<MarklessParseOptions['lang']>): { readonly path?: string } {
 	return lang === 'tsrx' || lang === 'tsx' ? {} : { path: `module.${lang}` };
 }
 
+const RE_EXPORT_ONLY_CACHE_LIMIT = 512;
+// Keyed by source like the parse cache, so the transform and the bundle's end read one module's answer from one parse.
+const reExportOnlyCache = new Map<string, Map<string, boolean>>();
+
+/** Whether every statement of a module is an `export * from` re-export, so it runs no code of its own; one that does not parse is not. */
+export function isReExportOnlyModule(source: string, filename = 'module.js'): boolean {
+	const lang = languageOf(filename);
+	const byLanguage = reExportOnlyCache.get(source) ?? new Map<string, boolean>();
+	const cached = byLanguage.get(lang);
+	if (cached !== undefined) return cached;
+	const { program, diagnostics } = parse(source, languageOptions(lang));
+	const answer =
+		program.body.length > 0 &&
+		!diagnostics.some((diagnostic) => diagnostic.severity === 'error') &&
+		program.body.every(
+			(statement) =>
+				statement.type === 'ExportAllDeclaration' &&
+				statement.exported === null &&
+				statement.exportKind !== 'type',
+		);
+	byLanguage.set(lang, answer);
+	reExportOnlyCache.set(source, byLanguage);
+	if (reExportOnlyCache.size > RE_EXPORT_ONLY_CACHE_LIMIT)
+		reExportOnlyCache.delete(reExportOnlyCache.keys().next().value!);
+	return answer;
+}
+
+export type SourceSpan = { readonly start: number; readonly end: number };
+
+/** The `.` and `?.` tokens the parser stopped on because no property name followed: a member access still being typed. */
+export function unfinishedMemberAccesses(source: string, filename = 'module.tsui'): SourceSpan[] {
+	const file = parse(source, { ...languageOptions(languageOf(filename)), tokens: true });
+	const tokens = file.tokens;
+	const found: SourceSpan[] = [];
+	for (const diagnostic of file.diagnostics) {
+		if (diagnostic.severity !== 'error') continue;
+		const index = lastTokenEndingBy(tokens, diagnostic.start);
+		if (index < 0) continue;
+		const kind = tokens.kind(index);
+		if (kind !== TokenKind.Dot && kind !== TokenKind.OptionalChaining) continue;
+		if (index + 1 < tokens.length && tokens.start(index + 1) !== diagnostic.start) continue;
+		const start = tokens.start(index);
+		if (!found.some((span) => span.start === start)) found.push({ start, end: tokens.end(index) });
+	}
+	return found;
+}
+
+/**
+ * Where the parser stopped while a tag is left open. `closing-tag`: the closing tag it expected,
+ * and the offset where inserting it ends the element (right after an unclosed opening tag, or just
+ * before the closing tag of the element that holds it). `extra-block-node`: a block that renders
+ * one node holds a second one, which ends at `end`; the node it follows starts at `previousStart`.
+ * `unended-opening-tag`: an opening tag whose name or attributes are still being typed, which the
+ * token at `offset` interrupts. `closing-brace`: the file ends inside a block or template.
+ */
+export type OpenTagStop =
+	| { readonly kind: 'closing-brace'; readonly offset: number }
+	| { readonly kind: 'closing-tag'; readonly closingTag: string; readonly offset: number }
+	| { readonly kind: 'extra-block-node'; readonly previousStart: number; readonly end: number }
+	| { readonly kind: 'nameless-tag'; readonly offset: number }
+	| { readonly kind: 'unended-opening-tag'; readonly offset: number };
+
+const UNCLOSED_TAG_CODE = 'TSUI1001:';
+const MISMATCHED_CLOSING_TAG_CODE = 'TSUI1002:';
+const BLOCK_RENDERS_ONE_NODE_CODE = 'TSUI2011:';
+const NAMELESS_TAG = 'Expected a JSX element name';
+const UNENDED_OPENING_TAG = "Expected '>' to end the JSX opening tag";
+const UNCLOSED_BRACE = "Expected '}' to close";
+// The parser names the closing tag it expected only in its message; both codes spell it the same way.
+const EXPECTED_CLOSING_TAG = /Expected '(<\/[^']*>)'/;
+
+/** The parser's first stop, when it is one a tag typed into a template causes. */
+export function openTagStop(source: string, filename = 'module.tsui'): OpenTagStop | undefined {
+	const file = parse(source, { ...languageOptions(languageOf(filename)), tokens: true });
+	const errors = file.diagnostics.filter((diagnostic) => diagnostic.severity === 'error');
+	const stop = errors[0];
+	if (!stop) return undefined;
+	if (stop.message.startsWith(NAMELESS_TAG)) {
+		const lessThan = lastTokenEndingBy(file.tokens, stop.start);
+		return lessThan >= 0 && file.tokens.kind(lessThan) === TokenKind.LessThan
+			? { kind: 'nameless-tag', offset: file.tokens.start(lessThan) }
+			: undefined;
+	}
+	// A typed tag name that reads the next tag as its type arguments stops first on that type.
+	if (errors.some((error) => error.message.startsWith(UNENDED_OPENING_TAG)))
+		return { kind: 'unended-opening-tag', offset: unendedTagEnd(file.tokens, stop.start) };
+	const nameFollowedByTag = tagNameThenLessThan(file.tokens, stop.start);
+	if (nameFollowedByTag !== undefined)
+		return { kind: 'unended-opening-tag', offset: nameFollowedByTag };
+	if (
+		errors.some(
+			(error) => error.start === source.length && error.message.startsWith(UNCLOSED_BRACE),
+		)
+	)
+		return { kind: 'closing-brace', offset: source.length };
+	if (stop.message.startsWith(BLOCK_RENDERS_ONE_NODE_CODE)) {
+		const previousStart = renderedNodeBefore(file.program, stop.start);
+		return previousStart === undefined
+			? undefined
+			: { kind: 'extra-block-node', previousStart, end: stop.end };
+	}
+	const closingTag = EXPECTED_CLOSING_TAG.exec(stop.message)?.[1];
+	if (!closingTag) return undefined;
+	if (stop.message.startsWith(UNCLOSED_TAG_CODE))
+		return { kind: 'closing-tag', closingTag, offset: stop.end };
+	if (stop.message.startsWith(MISMATCHED_CLOSING_TAG_CODE))
+		return { kind: 'closing-tag', closingTag, offset: stop.start };
+	return undefined;
+}
+
+// A tag name still being typed followed by the next tag's `<` reads that tag as its type arguments (`<ui.it` then `<p>`), so the typed tag ends before that `<`.
+function unendedTagEnd(tokens: SourceFile['tokens'], stopStart: number): number {
+	for (let index = lastTokenEndingBy(tokens, stopStart); index > 0; index--) {
+		if (tokens.kind(index - 1) !== TokenKind.LessThan || tokens.kind(index) !== TokenKind.JSXIdentifier)
+			continue;
+		let nameEnd = index;
+		while (
+			nameEnd + 2 < tokens.length &&
+			tokens.kind(nameEnd + 1) === TokenKind.Dot &&
+			tokens.kind(nameEnd + 2) === TokenKind.JSXIdentifier
+		)
+			nameEnd += 2;
+		const next = nameEnd + 1;
+		return next < tokens.length && tokens.kind(next) === TokenKind.LessThan && tokens.start(next) < stopStart
+			? tokens.start(next)
+			: stopStart;
+	}
+	return stopStart;
+}
+
+// A tag name still being typed right before a nameless closing tag (`<ui.it` then `</>`) stops on no type, so the typed tag ends before the closing tag's `<`.
+function tagNameThenLessThan(tokens: SourceFile['tokens'], stopStart: number): number | undefined {
+	const lessThan = lastTokenEndingBy(tokens, stopStart);
+	if (lessThan < 2 || tokens.kind(lessThan) !== TokenKind.LessThan) return undefined;
+	let name = lessThan - 1;
+	while (
+		name >= 3 &&
+		tokens.kind(name) === TokenKind.JSXIdentifier &&
+		tokens.kind(name - 1) === TokenKind.Dot
+	)
+		name -= 2;
+	return tokens.kind(name) === TokenKind.JSXIdentifier && tokens.kind(name - 1) === TokenKind.LessThan
+		? tokens.start(lessThan)
+		: undefined;
+}
+
+// The start of the markup node rendered before the one at `start` in the same block body.
+function renderedNodeBefore(root: unknown, start: number): number | undefined {
+	const pending: unknown[] = [root];
+	while (pending.length > 0) {
+		const node = pending.pop();
+		if (!node || typeof node !== 'object') continue;
+		if (Array.isArray(node)) {
+			pending.push(...node);
+			continue;
+		}
+		const { body, render } = node as { body?: unknown; render?: BaseNode | null };
+		if (Array.isArray(body)) {
+			// A code block keeps the node it renders last in `render`, after the ones in `body`.
+			const index =
+				render?.start === start
+					? body.length
+					: body.findIndex((entry: BaseNode) => entry?.start === start);
+			if (index > 0) {
+				const previous = body
+					.slice(0, index)
+					.findLast((entry: BaseNode) => entry?.type?.startsWith('JSX'));
+				if (previous) return (previous as BaseNode).start;
+			}
+		}
+		for (const [key, value] of Object.entries(node)) {
+			if (key !== 'loc' && key !== 'metadata') pending.push(value);
+		}
+	}
+	return undefined;
+}
+
+function lastTokenEndingBy(tokens: SourceFile['tokens'], offset: number): number {
+	let low = 0;
+	let high = tokens.length - 1;
+	let found = -1;
+	while (low <= high) {
+		const middle = (low + high) >> 1;
+		if (tokens.end(middle) <= offset) {
+			found = middle;
+			low = middle + 1;
+		} else high = middle - 1;
+	}
+	return found;
+}
+
 // Redeclarations come from the parser's scope pass and leave a usable tree, so they are usage errors, not fatal ones.
-const REDECLARATION = /has already been declared$/;
+const REDECLARATION = /^(?:Cannot redeclare block-scoped variable|Duplicate identifier) '/;
 
 function parseModuleWith(
 	source: string,
@@ -148,6 +501,7 @@ function parseModuleWith(
 		preserveParens = true,
 		attachComments = outputComments !== undefined,
 		authoredAttributeNames = false,
+		authoredEmptyArms = false,
 	} = options;
 	const result = parse(source, {
 		...languageOptions(lang),
@@ -181,6 +535,7 @@ function parseModuleWith(
 		if (fatal) throw fatal;
 	}
 	settleTemplateShapes(program, source, result.comments, !authoredAttributeNames);
+	if (!authoredEmptyArms) lowerEmptyArms(program, source);
 	if (!cacheable) return program;
 	const shared = freezeParsedTrees ? deepFreeze(program) : program;
 	const byFile = parseCache.get(source) ?? new Map<string, Program>();
@@ -222,7 +577,7 @@ function deepFreeze<T>(root: T): T {
 type SpanNode = { type?: unknown; start?: unknown; end?: unknown; [key: string]: unknown };
 
 /**
- * Four spots where the compiler reads TSRX in the shape it was written against, settled once
+ * Four spots where the compiler reads TSUI in the shape it was written against, settled once
  * here by visiting only the nodes on the path to each spot, never the whole tree:
  * a `{/* … *\/}` or `//` comment among JSX children is a comment, not a child; an `@else if`
  * is the same construct as the `@if` it continues; an `@case` body is its template's
@@ -382,6 +737,6 @@ export type JavaScriptAstNode = {
 export function parseJavaScriptModule(
 	source: string,
 	filename = 'generated.js',
-): JavaScriptAstNode {
-	return parseModuleWith(source, filename, {}, false) as unknown as JavaScriptAstNode;
+): Program & JavaScriptAstNode {
+	return parseModuleWith(source, filename, {}, false) as Program & JavaScriptAstNode;
 }

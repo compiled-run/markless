@@ -184,15 +184,15 @@ public struct StyleLayout: Sendable {
 	/// For each export state, the payload cell it follows, or `@env#band` for the `@media` band.
 	public let stateCells: [String]
 	public let domains: [[NativeValue]]
-	public let next: [[[Int]]]
+	public let next: NextTable
 	public var styles: [String: ResolvedStyle] { assignments[start] }
 	public let viewport: (width: Double, height: Double)
 	/// Each assignment's page scroll range in points; nil when Dragon left it undecided.
-	public let pageScrolls: [ScrollOffsetRange?]
+	public let pageScrolls: EntryValues<ScrollOffsetRange?>
 	/// Why Dragon left the page scroll range undecided, when it says.
 	public let pageScrollUndecided: String?
 	/// Each assignment's sticky boxes, in device px, for Dragon's `runMarklessSticky` on every scroll.
-	public let pageSticky: [[StickyRow]]
+	public let pageSticky: EntryValues<[StickyRow]>
 	/// Device pixels per point the frames were laid out for; a screen with another scale is refused.
 	public let dpr: Double
 	public let fontFiles: [(id: String, file: String)]
@@ -202,16 +202,56 @@ public struct StyleLayout: Sendable {
 	/// Each assignment's document height in points: how far the laid-out content reaches down.
 	public let extents: LazyList<Double>
 	/// Per assignment, its interaction states, whose entries follow the assignments in every per-entry list here.
-	public let interaction: [StyleInteractionLevel]
-	/// Only for a factored page: each node that clips its children past its borders in some entry, read from its tables' nodes.
-	let clipping: Set<String>?
+	public let interaction: LazyList<StyleInteractionLevel>
+	let clipping: Clipping
+
+	/// The boxes that clip their children past their borders, found without resolving every entry.
+	enum Clipping {
+		/// A factored page: each node that does in some entry, read from its tables' nodes.
+		case nodes(Set<String>)
+		/// Each entry in which a box does: those boxes, and every box the entry styles; and each clipping box's entries, by box.
+		case entries([(clips: Set<String>, styled: Set<String>)], clippers: [String: [Int]])
+
+		static func entries(_ entries: [(clips: Set<String>, styled: Set<String>)]) -> Clipping {
+			var clippers: [String: [Int]] = [:]
+			for (index, entry) in entries.enumerated() { for id in entry.clips { clippers[id, default: []].append(index) } }
+			return .entries(entries, clippers: clippers)
+		}
+	}
+}
+
+/// A target's shared nodes, each decoded when first named, and an entry's node list read without decoding the entry.
+struct NodePool: Sendable {
+	let nodes: LazyList<StyleNode>
+	/// An entry's `nodes` as written: pool numbers, or a node written out in full.
+	let entryNodes: @Sendable (Int) throws -> JSONValue
+}
+
+/// A page's `StyleLayout.Clipping` by sheet ("" for the page), found by its first resolve and read by every later one.
+final class ClippingFound: @unchecked Sendable {
+	private let lock = NSLock()
+	private var found: [String: StyleLayout.Clipping] = [:]
+
+	func value(_ root: String, _ find: () throws -> StyleLayout.Clipping) rethrows -> StyleLayout.Clipping {
+		lock.lock()
+		defer { lock.unlock() }
+		if let known = found[root] { return known }
+		let clipping = try find()
+		found[root] = clipping
+		return clipping
+	}
 }
 
 extension StyleLayout {
 	/// Whether any entry clips `id`'s children past its borders (`childClip`), `template`'s for a row copy the entry lacks.
 	public func clipsPastBordersInAnyEntry(_ id: String, template: String) -> Bool {
-		if let clipping { return clipping.contains(id) || clipping.contains(template) }
-		return assignments.contains { ($0[id] ?? $0[template])?.childClip != nil }
+		switch clipping {
+		case let .nodes(ids): return ids.contains(id) || ids.contains(template)
+		case let .entries(entries, clippers):
+			// Asked once per view built: walking every entry cost 6.7 ms over shop's product list.
+			if clippers[id] != nil { return true }
+			return clippers[template]?.contains { !entries[$0].styled.contains(id) } ?? false
+		}
 	}
 
 	/// The assignment reached from `current` when `cell` takes `value`.
@@ -302,16 +342,27 @@ extension StyleExport {
 		let dpr = self.dpr
 		let current = try stateCells.enumerated().map { index, cell in
 			// The page keeps the template's value for a state of each row.
-			if rowStates.contains(cell) { return assignments[initial].values[cell] ?? states[index].domain[0] }
+			if rowStates.contains(cell) { return values(of: initial)[cell] ?? states[index].domain[0] }
 			// A branch no arm around it shows keeps a value no box reads: its first.
 			if branches.contains(cell) { return try arm(cell) ?? states[index].domain[0] }
 			guard cell == StyleBands.state else { return try value(cell) }
 			guard let bands else { throw styleError("\(cell) is a state, but there are no bands") }
 			return NativeValue.number(Double(try bands.band(dark: dark, widthPx: viewport.width * dpr, heightPx: viewport.height * dpr, scale: dpr)))
 		}
-		let matches = { (index: Int) in zip(self.states, current).allSatisfy { state, value in self.assignments[index].values[state.key].map { $0.strictlyEquals(value) } ?? false } }
+		let matches = { (index: Int) in
+			let values = self.values(of: index)
+			return zip(self.states, current).allSatisfy { state, value in values[state.key].map { $0.strictlyEquals(value) } ?? false }
+		}
 		// Interaction states come after the assignments and share their values; a page starts in an assignment.
-		guard let start = matches(initial) ? initial : next.indices.first(where: matches) else {
+		let search = { () -> Int? in
+			if matches(initial) { return initial }
+			// A product the build wrote as arithmetic numbers its combinations by their states' values: read, not searched.
+			let digits = zip(self.states, current).compactMap { state, value in state.domain.firstIndex { $0.strictlyEquals(value) } }
+			if digits.count == current.count, let a = self.next.combination(digits: digits), matches(a) { return a }
+			WorkCounts.shared.count(.assignmentSearches)
+			return next.indices.first(where: matches)
+		}
+		guard let start = starts.entry(for: current, search) else {
 			throw styleError("no assignment of the style export matches the cells' values \(current.map(\.jsonText))")
 		}
 		return (stateCells, start)
@@ -324,16 +375,15 @@ extension StyleExport {
 	) throws -> StyleLayout {
 		let (stateCells, start) = try startState(for: payload, everyStyledCell: everyStyledCell, value: value, arm: arm, dark: dark)
 		let picker = payload.pickerContent
-		let grouped = groupedPlan != nil
-		// A factored page's entries are composed and resolved only when shown; the starting one now, so its errors are thrown here.
+		// Each entry is resolved when first read; the starting one now, so its errors are thrown here.
 		func perEntry<T>(_ make: @escaping (Int) throws -> T) throws -> LazyList<T> {
-			guard grouped else { return LazyList(try assignments.indices.map(make)) }
 			let list = LazyList(count: assignments.count, make)
 			_ = try list.element(start)
 			return list
 		}
 		let styles = try perEntry { index in
-			try self.resolveNodes(
+			WorkCounts.shared.count(.entriesBuilt)
+			return try self.resolveNodes(
 				try self.assignments.element(index).nodes, for: nodes, picker: picker, root: root, initialTexts: index == start ? initialTexts : nil,
 				canvas: try self.assignments.element(index).canvas, body: try self.assignments.element(index).body,
 				inline: index < self.inlineBoxes.count
@@ -354,7 +404,7 @@ extension StyleExport {
 			},
 			start: start, stateCells: stateCells, domains: states.map(\.domain), next: next,
 			viewport: viewport, pageScrolls: try pageScrolls.map { try $0.map(points) }, pageScrollUndecided: pageScrollUndecided,
-			pageSticky: pageSticky.isEmpty ? Array(repeating: [], count: assignments.count) : pageSticky,
+			pageSticky: pageSticky.count == 0 ? EntryValues(count: assignments.count, fill: []) : pageSticky,
 			dpr: dpr, fontFiles: fonts, systemFaces: systemFaces, bands: bands,
 			extents: try perEntry { index in
 				let assignment = try self.assignments.element(index)
@@ -366,7 +416,97 @@ extension StyleExport {
 				return (assignment.nodes.compactMap { node in node.frame.map { top(node.parent) + $0.y + $0.height } }.max() ?? 0) / dpr
 			},
 			interaction: interaction,
-			clipping: grouped ? Set(groupNodes.compactMap { node in (try? resolve(node, node.writes))?.childClip != nil ? node.id : nil }) : nil)
+			clipping: try clippingFound.value(root ?? "") {
+				groupedPlan != nil
+					? .nodes(Set(groupClippers.compactMap { node in
+						node.writes.contains(where: { if case .paddingBoxClip = $0 { return true } else { return false } })
+							&& (try? resolve(node, node.writes))?.childClip != nil ? node.id : nil
+					}))
+					: .entries(try clippingEntries(for: nodes))
+			})
+	}
+
+	/// Each entry with a box that clips its children past its borders, read from the boxes that clip (a padding-box clip) alone:
+	/// those boxes and every box `resolveNodes` styles in that entry, so the answer is the one resolving every entry gives.
+	private func clippingEntries(for payloadNodes: [NativeNode]) throws -> [(clips: Set<String>, styled: Set<String>)] {
+		let payloadIds = Set(payloadNodes.compactMap { node -> String? in
+			switch node.kind {
+			case .branch, .repeat: return nil
+			default: return node.id
+			}
+		})
+		let allPayloadIds = Set(payloadNodes.map(\.id))
+		let styles = { (id: String) in
+			payloadIds.contains(id) || id.firstIndex(of: "@").map { allPayloadIds.contains(String(id[..<$0])) } == true
+		}
+		let source = clippingSource ?? assignments
+		let candidates = clippingCandidates ?? Array(source.indices)
+		if let nodePool, let grouped = try clippingGroups(candidates, nodePool, styles: styles) { return grouped }
+		return try candidates.compactMap { index in
+			let nodes = try source.element(index).nodes
+			var clips: Set<String> = []
+			for node in nodes where styles(node.id) && node.writes.contains(where: { if case .paddingBoxClip = $0 { return true } else { return false } }) {
+				if try resolve(node, node.writes).childClip != nil { clips.insert(node.id) }
+			}
+			return clips.isEmpty ? nil : (clips, Set(nodes.map(\.id).filter(styles)))
+		}
+	}
+
+	/// `clippingEntries` from each entry's pool numbers alone, nil when an entry writes a node out in full. Entries clipping the same
+	/// boxes are one group, styling the boxes all of them style: the answer `clipsPastBordersInAnyEntry` reads is the same.
+	private func clippingGroups(
+		_ candidates: [Int], _ pool: NodePool, styles: (String) -> Bool
+	) throws -> [(clips: Set<String>, styled: Set<String>)]? {
+		// Pool nodes sharing an id are one box; only the nodes the entries name are decoded.
+		var ids: [String] = []
+		var styledId: [Bool] = []
+		var idNumbers: [String: Int] = [:]
+		var idOf = Array(repeating: -1, count: pool.nodes.count)
+		var clipsAt: [Bool?] = Array(repeating: nil, count: pool.nodes.count)
+		var groupAt: [[Int]: Int] = [:]
+		var keys: [[Int]] = [], entries: [Int] = [], styledIn: [[Int]] = []
+		var numbers: [Int] = []
+		for index in candidates {
+			guard case let .array(items) = try pool.entryNodes(index) else { throw styleError("entry \(index)'s nodes are not a list") }
+			numbers.removeAll(keepingCapacity: true)
+			for item in items {
+				guard case let .number(n) = item, let k = Int(exactly: n), pool.nodes.indices.contains(k) else { return nil }
+				if idOf[k] < 0 {
+					let id = try pool.nodes.element(k).id
+					if let known = idNumbers[id] { idOf[k] = known } else {
+						idNumbers[id] = ids.count
+						idOf[k] = ids.count
+						ids.append(id)
+						styledId.append(styles(id))
+					}
+				}
+				numbers.append(k)
+			}
+			var clips: [Int] = []
+			for k in numbers where styledId[idOf[k]] {
+				if clipsAt[k] == nil {
+					let node = try pool.nodes.element(k)
+					clipsAt[k] = try node.writes.contains(where: { if case .paddingBoxClip = $0 { return true } else { return false } })
+						&& resolve(node, node.writes).childClip != nil
+				}
+				if clipsAt[k] == true { clips.append(idOf[k]) }
+			}
+			guard !clips.isEmpty else { continue }
+			let key = Set(clips).sorted()
+			let g: Int
+			if let known = groupAt[key] { g = known } else {
+				g = keys.count
+				groupAt[key] = g
+				keys.append(key)
+				entries.append(0)
+				styledIn.append(Array(repeating: 0, count: pool.nodes.count))
+			}
+			entries[g] += 1
+			for k in numbers where styledId[idOf[k]] && styledIn[g][idOf[k]] < entries[g] { styledIn[g][idOf[k]] += 1 }
+		}
+		return keys.indices.map { g in
+			(Set(keys[g].map { ids[$0] }), Set(ids.indices.filter { styledIn[g][$0] == entries[g] }.map { ids[$0] }))
+		}
 	}
 
 	private func resolveNodes(
@@ -619,8 +759,10 @@ extension StyleExport {
 
 	/// Where a box Dragon paints in its stacking context's order (`host`) is placed so its view's siblings are that order: the host
 	/// when it is a payload node, else the page's top node, or the page's own view when it holds several; nil when that is its parent already. Its frame there adds every box
-	/// in between (device px). A box in between that clips, scrolls or keeps an order of its own would have to carry the box
-	/// with it, and is refused by name, as is a box below the flow (a negative z-index) placed past its parent.
+	/// in between (device px). A box in between that clips or scrolls would have to carry the box with it, and is refused by
+	/// name, as is a box below the flow (a negative z-index) placed past its parent. One in between that Dragon also
+	/// paint-orders (positioned, z-index auto) is in the same stacking context, ranked there with the box, and moves with
+	/// nothing but the layout.
 	private func stackingParent(
 		_ node: StyleNode, host: String, payloadParent: String?, byId: [String: StyleNode], payloadIds: Set<String>, pageHoldsMany: Bool
 	) throws -> (parent: String, offset: (x: Double, y: Double))? {
@@ -643,9 +785,6 @@ extension StyleExport {
 				}
 			}
 			if clips { throw styleError("\(node.id): painting in \(host)'s stacking order past \(box.id), which clips or scrolls, is not implemented on iOS") }
-			if box.writes.contains(where: { if case .paintOrder = $0 { return true } else { return false } }) {
-				throw styleError("\(node.id): painting in \(host)'s stacking order past \(box.id), which keeps an order of its own, is not implemented on iOS")
-			}
 		}
 		guard let target, target != (payloadParent ?? OutlinePaint.page) else { return nil }
 		guard bucket >= 0 else { throw styleError("\(node.id): painting below the flow of \(host) past \(payloadParent ?? "the page") is not implemented on iOS") }

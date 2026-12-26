@@ -1,5 +1,6 @@
 import { LINK_ATTRIBUTE, REPLACE_ATTRIBUTE, SCROLL_ATTRIBUTE } from './link-attributes.ts';
 import { MARKLESS_ROUTER_RENDERED_EVENT } from './route-state.ts';
+import type { FragmentHistoryState, FragmentHost } from './vite/entries/fragment-entry.ts';
 
 export interface NavigateOptions {
 	/** Replace the current history entry instead of adding one. */
@@ -8,14 +9,12 @@ export interface NavigateOptions {
 	readonly scroll?: boolean;
 }
 
-// Each routed navigate() still waiting for its page; a newer one that keeps the page shown settles them.
-const waiting = new Set<() => void>();
-
 /**
  * Navigates to `href` exactly as a click on `<Link href={href}>` would: a page of this app swaps in
- * place, anything else loads as a document. The promise resolves once the page the user ends up on is
- * in place: at once for the page already shown, and, when a later navigation replaces this one, once
- * that page is shown. A navigation that loads a new document leaves this page, so its promise never settles.
+ * place, anything else loads as a document. The address already shown reads its page again. The promise
+ * resolves once the page the user ends up on is in place: when a later navigation replaces this one, once
+ * that page is shown; when Back cancels it, at once. A navigation that loads a new document leaves this page,
+ * so its promise never settles.
  * Runs in the browser only.
  */
 export function navigate(href: string | URL, options: NavigateOptions = {}): Promise<void> {
@@ -26,11 +25,7 @@ export function navigate(href: string | URL, options: NavigateOptions = {}): Pro
 	const d = document;
 	const w = d.defaultView ?? window;
 	const url = new URL(href, d.baseURI);
-	// The router keeps the page shown for a link to its path and query; a '#/' hash names a client route.
-	const here = w.location;
-	const kept =
-		url.pathname + url.search === here.pathname + here.search &&
-		hashRoute(url.hash) === hashRoute(here.hash);
+	const from = addressOf(w);
 	// The router takes the click the way it takes a Link's; the window's bubble listener runs after it.
 	const anchor = d.createElement('a');
 	anchor.href = url.href;
@@ -58,30 +53,32 @@ export function navigate(href: string | URL, options: NavigateOptions = {}): Pro
 		anchor.remove();
 		w.removeEventListener('click', last);
 	}
-	if (!followed) {
-		if (kept) {
-			for (const settle of waiting) settle();
-			return Promise.resolve();
-		}
+	if (!followed)
 		return new Promise((resolve) => {
+			const settled = new AbortController();
 			const settle = () => {
-				waiting.delete(settle);
-				d.removeEventListener(MARKLESS_ROUTER_RENDERED_EVENT, settle);
+				settled.abort();
 				resolve();
 			};
-			waiting.add(settle);
-			d.addEventListener(MARKLESS_ROUTER_RENDERED_EVENT, settle);
+			d.addEventListener(MARKLESS_ROUTER_RENDERED_EVENT, settle, { signal: settled.signal });
+			// Back to the entry of the page still shown cancels the navigation, and no page renders.
+			if ((w.history.state as FragmentHistoryState)?.__marklessFragment)
+				w.addEventListener(
+					'popstate',
+					() => {
+						const shown = (d as FragmentHost).__marklessFragmentNav?.shown;
+						if (addressOf(w) === (shown ?? from)) settle();
+					},
+					{ signal: settled.signal },
+				);
 		});
-	}
 	const inPage = url.hash !== '' && withoutHash(url.href) === withoutHash(w.location.href);
 	if (options.replace) w.location.replace(url.href);
 	else w.location.assign(url.href);
 	return inPage ? Promise.resolve() : new Promise(() => {});
 }
 
-function hashRoute(hash: string): string {
-	return hash.startsWith('#/') ? hash : '';
-}
+const addressOf = (w: Window) => w.location.pathname + w.location.search;
 
 function withoutHash(href: string): string {
 	const at = href.indexOf('#');

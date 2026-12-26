@@ -114,6 +114,49 @@ export function fragmentPage(shell: string, slot: string, page: PageHtml): strin
 	return `${shell.slice(0, bodyOpenEnd + 1)}${region}</body></html>`;
 }
 
+/** The shell without the head's inline script and style texts whose names the asker holds, and the names left out. */
+export function withoutHeldTexts(
+	shell: string,
+	held: ReadonlySet<string>,
+	attribute: string,
+	nameOf: (text: string) => string,
+	chars: number,
+): { readonly shell: string; readonly left: readonly string[] } {
+	const left = new Set<string>();
+	let lean = '';
+	let from = 0;
+	let cursor = 0;
+	for (;;) {
+		const start = shell.indexOf('<', cursor);
+		if (start === -1) break;
+		if (shell.startsWith('<!--', start)) {
+			const close = shell.indexOf('-->', start + 4);
+			if (close === -1) break;
+			cursor = close + 3;
+			continue;
+		}
+		const end = tagEnd(shell, start);
+		if (end === -1) break;
+		cursor = end + 1;
+		const tag = /^<(\/?[a-z][a-z0-9-]*)/i.exec(shell.slice(start, end))?.[1]!.toLowerCase();
+		if (tag === '/head' || tag === 'body') break;
+		if (!tag || !RAW_TEXT_TAGS.has(tag)) continue;
+		const close = new RegExp(`</${tag}`, 'gi');
+		close.lastIndex = cursor;
+		const at = close.exec(shell)?.index;
+		if (at === undefined) break;
+		const text = shell.slice(cursor, at);
+		cursor = at;
+		if ((tag !== 'script' && tag !== 'style') || text.length < chars) continue;
+		const name = nameOf(text);
+		if (!held.has(name)) continue;
+		left.add(name);
+		lean += `${shell.slice(from, end)} ${attribute}="${name}">`;
+		from = at;
+	}
+	return { shell: lean + shell.slice(from), left: [...left] };
+}
+
 function regionHost(shell: string, at: number, page: PageHtml): Host | undefined {
 	if (!page.region) return undefined;
 	const open = innermostOpenTag(shell, at);

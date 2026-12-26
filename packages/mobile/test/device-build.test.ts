@@ -5,14 +5,14 @@ import { DEVICE_USAGE_MISSING_CODE } from '../src/permissions.ts';
 
 const build = (source: string, usage?: Record<string, string>, scriptHandlers?: 'never') =>
 	compileNativeComponent({
-		filename: 'src/App.tsrx',
+		filename: 'src/App.tsui',
 		source,
 		...(usage ? { device: { usage } } : {}),
 		...(scriptHandlers ? { scriptHandlers } : {}),
 	});
 
 const locationApp = readFileSync(
-	new URL('../proofs/d3-location/App.tsrx', import.meta.url),
+	new URL('../proofs/d3-location/App.tsui', import.meta.url),
 	'utf8',
 );
 
@@ -128,7 +128,7 @@ export default function App() @{
 			[
 				'MARKLESS_NATIVE_JAVASCRIPT',
 				'the click handler calls `location` from @markless/device inside JavaScript that runs on the phone, which it cannot reach there yet',
-				{ filename: 'src/App.tsrx', start, end: start + 'location'.length },
+				{ filename: 'src/App.tsui', start, end: start + 'location'.length },
 			],
 		]);
 	});

@@ -1,7 +1,7 @@
-import type { SerializedGraphPayload, SerializedRecord, SerializedSlot } from './value.ts';
-import { setDataField } from './value-own-field.ts';
+import type { SerializedGraphPayload, SerializedRecord, SerializedSlot } from './value/value.ts';
+import { setDataField } from './value/own-field.ts';
 
-export type { SerializedGraphPayload, SerializedRecord, SerializedSlot } from './value.ts';
+export type { SerializedGraphPayload, SerializedRecord, SerializedSlot } from './value/value.ts';
 
 export function deserializeGraphValue(payload: SerializedGraphPayload): unknown {
 	const shells = new Map<number, unknown>();

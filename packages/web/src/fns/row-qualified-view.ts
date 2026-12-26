@@ -54,9 +54,3 @@ export function marklessRowProjectionSegment(context: SsrDataReadContext): {
 		context.hostSegment ?? (marklessRowPath(context) || undefined);
 	return hostSegment ? { hostSegment } : {};
 }
-
-/** What a render-data definition carries for a component whose rows project elements. */
-export const marklessRowHosts = {
-	qualify: marklessSsrRowQualifiedView,
-	segment: marklessRowProjectionSegment,
-};

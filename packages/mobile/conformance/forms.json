@@ -1950,6 +1950,36 @@
 				"checkbox": "如果你要繼續執行，請勾選這個核取方塊。",
 				"radio": "請選取其中一個選項。"
 			}
+		},
+		"readers": {
+			"cells": {
+				"state:draft": {
+					"nodes": [
+						"h3"
+					]
+				},
+				"state:agreed": {
+					"nodes": [
+						"h7"
+					]
+				},
+				"state:sent": {
+					"nodes": [
+						"h12:text0"
+					]
+				},
+				"state:pressed": {
+					"nodes": [
+						"h13:text0"
+					]
+				},
+				"state:status": {
+					"nodes": [
+						"h22:text0"
+					]
+				}
+			},
+			"always": {}
 		}
 	},
 	"initial": [

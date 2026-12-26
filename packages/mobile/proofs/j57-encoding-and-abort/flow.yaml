@@ -1,0 +1,23 @@
+appId: ${APP_ID}
+name: j57-encoding-and-abort
+---
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - clearState
+- launchApp
+- assertVisible: Encoding and abort
+- assertVisible: "Bytes: none"
+- assertVisible: "Decoded: none"
+- assertVisible: "Aborted: none"
+- tapOn: Run
+- assertNotVisible: "Bytes: none"
+- assertNotVisible: "Decoded: none"
+- assertNotVisible: "Aborted: none"
+- assertVisible: "Bytes: 195 169 226 130 172"
+- assertVisible: "Decoded: price: 5€"
+- assertVisible: "Aborted: user left"
+- assertNotVisible: "Bytes: none"
+- assertNotVisible: "Decoded: none"
+- assertNotVisible: "Aborted: none"

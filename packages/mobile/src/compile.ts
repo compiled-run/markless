@@ -16,14 +16,14 @@ import {
 	type NativeScriptEngine,
 	type NativeViewArtifact,
 } from '@markless/compiler/native';
+import { isMarklessSourceFile, MARKLESS_SOURCE_ENDINGS } from '@markless/compiler/source-files';
 import {
 	buildRouteManifestFromFileIds,
 	matchRouteManifest,
 	type RouteManifest,
 } from '@markless/router';
-import { iconSourceTransform, type IconsOptions } from '@markless/icons/vite';
 import type { NativeAppPayload, NativeViewPayload } from '@markless/serializer';
-import { uiIconsOptions } from '@markless/ui-tools';
+import { ui, type UiOptions } from '@markless/ui/vite';
 import { NATIVE_APP_VERSION, NATIVE_NOT_FOUND_ROUTE } from '@markless/serializer/native-view';
 import {
 	booleanCellsOf,
@@ -59,10 +59,18 @@ export type NativeBuild = {
 };
 
 /** A stylesheet's text as the web build ships it, unscoped: its rules reach every page that imports it. */
-export type NativeStylesheet = { readonly file: string; readonly cssText: string };
+export type NativeStylesheet = {
+	readonly file: string;
+	readonly cssText: string;
+	/** The file the app serves at each root-relative `@font-face` url of `cssText` (`/fonts/a.woff2`). */
+	readonly served?: { readonly [href: string]: string };
+};
 
 /** Reads a stylesheet a module imports for its effect (`./app.css`); the caller owns file access. */
-export type ReadStylesheet = (specifier: string, importer: string) => NativeStylesheet | undefined;
+export type ReadStylesheet = (
+	specifier: string,
+	importer: string,
+) => NativeStylesheet | undefined | Promise<NativeStylesheet | undefined>;
 /** A file the build reads as it is: one the app serves at a path, or one a module imports as an asset. */
 export type NativeFile = { readonly file: string; readonly bytes: Uint8Array };
 /** A file the app serves at `href` (`/static/y18.gif`, from its public folder), as the browser loads it. */
@@ -80,15 +88,17 @@ const stylesheetsOf = (
 	requests: ReadonlyArray<string>,
 	importer: string,
 	read: ReadStylesheet | undefined,
-): NativeStylesheet[] =>
-	requests.map((request) => {
-		const sheet = read?.(request, importer);
-		if (!sheet)
-			throw new Error(
-				`${importer} imports the stylesheet ${request}, which could not be read`,
-			);
-		return sheet;
-	});
+): Promise<NativeStylesheet[]> =>
+	Promise.all(
+		requests.map(async (request) => {
+			const sheet = await read?.(request, importer);
+			if (!sheet)
+				throw new Error(
+					`${importer} imports the stylesheet ${request}, which could not be read`,
+				);
+			return sheet;
+		}),
+	);
 
 type ReadModule = (
 	specifier: string,
@@ -105,7 +115,7 @@ const MODULE_EXTENSIONS = [
 	'.jsx',
 	'.mjs',
 	'.cjs',
-	'.tsrx',
+	...MARKLESS_SOURCE_ENDINGS,
 	'.json',
 ];
 
@@ -128,9 +138,33 @@ const withJsonModules = (read: ReadModule | undefined): ReadModule | undefined =
 		};
 	});
 
-/** Compiles one `.tsrx` module through the real compiler, then lowers its analysis to the native view payload. */
+/** Compiles one `.tsui` module through the real compiler, then lowers its analysis to the native view payload. */
 /** What the web build's `ui()` plugin does to each source before markless compiles it: icon tags become inline `<svg>`. */
-export type NativeSourceTransform = ReturnType<typeof iconSourceTransform>;
+export type NativeSourceTransform = (
+	code: string,
+	filename: string,
+) => Promise<{ code: string | undefined; warnings: string[] }>;
+
+type IconsOptions = Exclude<UiOptions['icons'], false | undefined>;
+type TransformHandler = (
+	this: { warn(message: string): void; info(message: string): void },
+	code: string,
+	id: string,
+) => Promise<{ code: string } | undefined>;
+
+/** The app's own `ui()` plugin run without Vite, so a phone build rewrites icon tags exactly as the web build does. */
+const uiPluginTransform = (icons?: IconsOptions): NativeSourceTransform => {
+	const handler = (ui({ icons }).transform as { handler: TransformHandler }).handler;
+	return async (code, filename) => {
+		const warnings: string[] = [];
+		const result = await handler.call(
+			{ warn: (message) => warnings.push(message), info: () => {} },
+			code,
+			filename,
+		);
+		return { code: result?.code, warnings };
+	};
+};
 
 let uiIcons: NativeSourceTransform | undefined;
 /** `ui()`'s icons, as an app's web build applies them unless its config turns them off; one per process, so packs load once. */
@@ -140,8 +174,8 @@ const sourceTransformOf = (icons: false | IconsOptions | NativeSourceTransform |
 		: typeof icons === 'function'
 			? icons
 			: icons
-				? iconSourceTransform(uiIconsOptions(icons))
-				: (uiIcons ??= iconSourceTransform(uiIconsOptions()));
+				? uiPluginTransform(icons)
+				: (uiIcons ??= uiPluginTransform());
 
 const transformed = async (
 	module: { readonly filename: string; readonly source: string },
@@ -156,10 +190,10 @@ export async function compileNativeComponent(input: {
 	readonly source: string;
 	/** The `icons` option of the app's `ui()` plugin (`false`: off); by default its icon tags become inline `<svg>` as on the web. */
 	readonly icons?: false | IconsOptions | NativeSourceTransform;
-	/** The module's page file when it is a page (`pages/[fruit].tsrx`); the router derives its route. */
+	/** The module's page file when it is a page (`pages/[fruit].tsui`); the router derives its route. */
 	readonly page?: string;
 	/**
-	 * Reads a module this one imports (`./Stepper.tsrx`), so its components can be built in place; the caller owns file
+	 * Reads a module this one imports (`./Stepper.tsui`), so its components can be built in place; the caller owns file
 	 * access. Without it, an imported component is refused.
 	 */
 	readonly readModule?: (
@@ -206,7 +240,7 @@ export async function compileNativeComponent(input: {
 	};
 	let compiled = await compileTsrxModule(rootInput);
 	const importedStyles: NativeBuild['styles'][number][] = [];
-	const stylesheets = stylesheetsOf(
+	const stylesheets = await stylesheetsOf(
 		compiled.publicRenderPlan.stylesheetImports,
 		input.filename,
 		input.readStylesheet,
@@ -219,7 +253,7 @@ export async function compileNativeComponent(input: {
 		const plan = (await compileTsrxModule({ ...module, symbols: [] })).publicRenderPlan;
 		importedStyles.push(...plan.styleScopes);
 		stylesheets.push(
-			...stylesheetsOf(plan.stylesheetImports, module.filename, input.readStylesheet),
+			...(await stylesheetsOf(plan.stylesheetImports, module.filename, input.readStylesheet)),
 		);
 	}
 	const targetFacts = {
@@ -257,6 +291,8 @@ export async function compileNativeComponent(input: {
 				await analyze(dependency, visiting)
 			).moduleGraphInterface;
 		}
+		// Only the modules still being analyzed above this one form a cycle; a sibling that imports a finished one links it.
+		visiting.delete(file);
 		const graph =
 			Object.keys(importedModuleInterfaces).length === 0
 				? plain
@@ -268,6 +304,18 @@ export async function compileNativeComponent(input: {
 		interfaces.set(file, graph);
 		return graph;
 	};
+	const linked: Record<string, ModuleGraphInterfaceArtifact> = {};
+	// A page that calls a shared() definition from another of the app's modules (`const chat = agentChat()`) is
+	// analyzed with that module's interface, as the web build links it, so the call resolves to the definition.
+	for (const entry of compiled.semanticGraph.moduleImports) {
+		if (entry.typeOnly || entry.kind === 'namespace' || !entry.source.startsWith('.')) continue;
+		const file = resolve(entry.source, input.filename);
+		if (!file) continue;
+		const surface = (await analyze(file, new Set())).moduleGraphInterface;
+		const name = entry.kind === 'default' ? 'default' : (entry.importedName ?? entry.localName);
+		if (surface.sharedDefinitions?.some((shared) => shared.exportName === name))
+			linked[entry.source] = surface;
+	}
 	// A shared() accessor the app reaches through a package's barrel (`calendar.state()` from `@markless/ui`) resolves
 	// against the interfaces of the modules the barrel re-exports, as the web build links them: the app is analyzed
 	// again with those, following only the names it imports.
@@ -276,7 +324,6 @@ export async function compileNativeComponent(input: {
 			(diagnostic) => diagnostic.code === 'MARKLESS_SHARED_CALL_UNRESOLVED',
 		)
 	) {
-		const linked: Record<string, ModuleGraphInterfaceArtifact> = {};
 		const follow = async (
 			file: string,
 			names: ReadonlySet<string> | null,
@@ -304,9 +351,9 @@ export async function compileNativeComponent(input: {
 			);
 			linked[entry.source] = linked[file]!;
 		}
-		if (Object.keys(linked).length > 0)
-			compiled = await compileTsrxModule({ ...rootInput, importedModuleInterfaces: linked });
 	}
+	if (Object.keys(linked).length > 0)
+		compiled = await compileTsrxModule({ ...rootInput, importedModuleInterfaces: linked });
 	const linkedSheets: NativeStylesheet[] = [];
 	const images = new Map<string, NativeImage>();
 	const imageRefusals: CompilerDiagnostic[] = [];
@@ -362,6 +409,7 @@ export async function compileNativeComponent(input: {
 			readSource: (file: string) =>
 				file === input.filename ? own.source : read.get(file)?.source,
 			...(input.scriptHandlers ? { scriptHandlers: input.scriptHandlers } : {}),
+			...(input.target ? { target: input.target } : {}),
 			...(input.origin !== undefined ? { origin: input.origin } : {}),
 			...(input.scriptEngine ? { scriptEngine: input.scriptEngine } : {}),
 			...(input.manifest
@@ -414,7 +462,7 @@ export async function compileNativeComponent(input: {
 	if (styled)
 		for (const file of graphs.keys()) {
 			const module = read.get(file);
-			if (file === input.filename || !module || !file.endsWith('.tsrx')) continue;
+			if (file === input.filename || !module || !isMarklessSourceFile(file)) continue;
 			built.push(
 				...(await compileTsrxModule({ ...module, symbols: [] })).publicRenderPlan
 					.styleScopes,
@@ -540,7 +588,7 @@ export type NativeAppBuild = {
 };
 
 /**
- * Compiles every page of an app (`pages/index.tsrx`, `pages/orders/[id].tsrx`...) into one payload: the router's own
+ * Compiles every page of an app (`pages/index.tsui`, `pages/orders/[id].tsui`...) into one payload: the router's own
  * manifest gives each page's route and the match order, and each page's links are checked against it. A page's styles are
  * the app document's stylesheets, then its own and its components'; Dragon compiles each styled page once.
  */
@@ -550,7 +598,7 @@ export async function compileNativeApp(input: {
 		readonly filename: string;
 		readonly source: string;
 	}>;
-	/** The app's `document.tsrx`: the stylesheets it imports reach every page, as on the web. */
+	/** The app's `document.tsui`: the stylesheets it imports reach every page, as on the web. */
 	readonly document?: { readonly filename: string; readonly source: string };
 	readonly readModule?: Parameters<typeof compileNativeComponent>[0]['readModule'];
 	readonly readStylesheet?: ReadStylesheet;
@@ -569,6 +617,10 @@ export async function compileNativeApp(input: {
 	readonly icons?: false | IconsOptions;
 	/** The app config's `origin`, for every page (see `compileNativeComponent`). */
 	readonly origin?: string;
+	/** The app config's `navigationBar`: `false` when the app draws its own header. */
+	readonly navigationBar?: boolean;
+	/** The app config's `mac.titlebar`, for a Mac build. */
+	readonly titlebar?: 'hiddenInset';
 }): Promise<NativeAppBuild> {
 	const icons = sourceTransformOf(input.icons) ?? (false as const);
 	const manifest = buildRouteManifestFromFileIds(input.pages.map((page) => page.page));
@@ -578,7 +630,7 @@ export async function compileNativeApp(input: {
 	const diagnostics: (CompilerDiagnostic & { readonly page: string })[] = [];
 	const features = new Set<NativeDeviceFeature>();
 	const documentSheets = input.document
-		? stylesheetsOf(
+		? await stylesheetsOf(
 				(
 					await compileTsrxModule({
 						filename: input.document.filename,
@@ -705,7 +757,12 @@ export async function compileNativeApp(input: {
 		payload:
 			refused && !(input.partial && routes.length > 0)
 				? null
-				: { version: NATIVE_APP_VERSION, routes },
+				: {
+						version: NATIVE_APP_VERSION,
+						...(input.navigationBar === false ? { navigationBar: false as const } : {}),
+						...(input.titlebar === undefined ? {} : { titlebar: input.titlebar }),
+						routes,
+					},
 		styleInputs: refused && !input.partial ? [] : styleInputs,
 		images,
 		manifest: deviceManifest([...features], input.device).manifest,

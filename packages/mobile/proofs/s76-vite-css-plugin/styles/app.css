@@ -1,0 +1,52 @@
+@font-face {
+	font-family: 'Harbour Lato';
+	src: url('/fonts/Lato-Regular.ttf') format('truetype');
+	font-weight: 400;
+}
+
+body {
+	margin: 0;
+	font-family: 'Harbour Lato', sans-serif;
+}
+
+.page {
+	padding: 24px;
+	background: #f8f9fa;
+}
+
+.heading {
+	font-size: 26px;
+	font-weight: 400;
+	color: #212529;
+}
+
+.body {
+	margin-top: 12px;
+	font-size: 17px;
+	color: #343a40;
+}
+
+.unprocessed {
+	margin-top: 12px;
+	padding: 12px;
+	background: #e7f5ff;
+	color: #1864ab;
+}
+
+.unprocessed.open {
+	display: block;
+}
+
+.action {
+	display: block;
+	width: 100%;
+	margin-top: 16px;
+	padding: 10px 16px;
+	border: 2px solid #264653;
+	border-radius: 10px;
+	background: #ffffff;
+	color: #264653;
+	font-family: inherit;
+	font-size: 17px;
+	text-align: left;
+}

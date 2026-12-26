@@ -1,0 +1,36 @@
+{
+	"changes": [
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/ssr-data/renderer"
+			],
+			"delta": 87,
+			"reason": "CSS in a <style> is written as it is, so a rule with a > is no longer lost",
+			"date": "2026-12-25"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/ssr-data/renderer"
+			],
+			"delta": 87,
+			"reason": "CSS in a <style> is written as it is, so a rule with a > is no longer lost",
+			"date": "2026-12-25"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"web/ssr-data/renderer"
+			],
+			"delta": 87,
+			"reason": "CSS in a <style> is written as it is, so a rule with a > is no longer lost",
+			"date": "2026-12-25"
+		}
+	]
+}

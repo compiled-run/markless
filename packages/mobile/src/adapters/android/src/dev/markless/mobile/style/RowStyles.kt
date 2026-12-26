@@ -62,15 +62,27 @@ private fun givesBoolean(expr: Expr, booleanCells: Set<String>): Boolean = when 
 	else -> false
 }
 
+/** Everything of the runtime a page's rows are laid out from: equal inputs give the same rows at every assignment. */
+data class RowInputs(val texts: Map<String, String>, val attributes: Map<String, String?>, val lists: Map<String, List<String>>, val slots: Map<String, Double>) {
+	constructor(runtime: Runtime) : this(
+		runtime.texts().toMap(),
+		runtime.attributes().associate { (node, name, value) -> "$node\u0000$name" to value },
+		runtime.rows().toMap(),
+		runtime.slots().toMap(),
+	)
+}
+
+fun StyleExport.shownRows(payload: Payload, runtime: Runtime): (Int) -> Map<String, List<LaidOutRow>> = shownRows(payload, RowInputs(runtime))
+
 /**
  * The rows each list of the page shows now, for laying the page out at assignment k: each row's key, the assignment its own
  * states (the value its `class` or `ui-*` binding gives) reach from k, and its texts by the template's text node id.
  */
-fun StyleExport.shownRows(payload: Payload, runtime: Runtime): (Int) -> Map<String, List<LaidOutRow>> {
-	val texts = runtime.texts().toMap()
-	val attributes = runtime.attributes().associate { (node, name, value) -> "$node\u0000$name" to value }
-	val lists = runtime.rows().toMap()
-	val slotValues = runtime.slots().toMap()
+fun StyleExport.shownRows(payload: Payload, inputs: RowInputs): (Int) -> Map<String, List<LaidOutRow>> {
+	val texts = inputs.texts
+	val attributes = inputs.attributes
+	val lists = inputs.lists
+	val slotValues = inputs.slots
 	data class RowState(val state: Int, val node: String, val attribute: String, val options: List<String?>, val list: String)
 	val rowStates = states.mapIndexedNotNull { index, state ->
 		val hash = state.key.lastIndexOf('#')
@@ -84,9 +96,18 @@ fun StyleExport.shownRows(payload: Payload, runtime: Runtime): (Int) -> Map<Stri
 		RowState(index, nodeId, attribute, options, list)
 	}
 	val rowTexts = payload.nodes.filterIsInstance<Node.Text>().filter { it.row != null }
+	val repeats = payload.nodes.filterIsInstance<Node.Repeat>()
+	val outerOf = repeats.associate { it.id to it.row }
+	// Each shown copy of a list: the runtime's id for it (`<id>@<outer key>` inside an outer row) and the outer keys before its
+	// rows' keys, each followed by `@`, as the runtime suffixes a row's nodes.
+	fun copies(list: String): List<Pair<String, String>> {
+		val outer = outerOf[list] ?: return listOf(list to "")
+		return copies(outer).flatMap { (id, prefix) -> (lists[id] ?: emptyList()).map { key -> "$list@$prefix$key" to "$prefix$key@" } }
+	}
 	return { k ->
-		payload.nodes.filterIsInstance<Node.Repeat>().filter { it.row == null }.associate { list ->
-			list.id to (lists[list.id] ?: emptyList()).map { key ->
+		repeats.flatMap { list -> copies(list.id).map { copy -> list to copy } }.associate { (list, copy) ->
+			copy.first to (lists[copy.first] ?: emptyList()).map { rowKey ->
+				val key = "${copy.second}$rowKey"
 				var reached = k
 				for (row in rowStates.filter { it.list == list.id }) {
 					val value = attributes["${row.node}@$key\u0000${row.attribute}"]
@@ -95,7 +116,7 @@ fun StyleExport.shownRows(payload: Payload, runtime: Runtime): (Int) -> Map<Stri
 					reached = next(reached, row.state, JsValue.Str(option.toString()))
 				}
 				val ownSlots = payload.slots.filter { it.row == list.id }.mapNotNull { s -> slotValues["${s.id}@$key"]?.let { s.id to it } }.toMap()
-				LaidOutRow(key, reached, rowTexts.filter { it.row == list.id }.associate { it.id to (texts["${it.id}@$key"] ?: "") }, ownSlots)
+				LaidOutRow(rowKey, reached, rowTexts.filter { it.row == list.id }.associate { it.id to (texts["${it.id}@$key"] ?: "") }, ownSlots)
 			}
 		}
 	}

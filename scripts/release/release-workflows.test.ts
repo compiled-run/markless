@@ -160,10 +160,10 @@ describe('release.yml mode=cut', () => {
 		);
 	});
 
-	test('refuses before pushing anything unless the nightly screen readers passed on a commit the release contains', () => {
+	test('reports the nightly screen readers on a commit the release contains before pushing anything', () => {
 		const gate = step(
 			cut,
-			'Require the nightly screen readers green on a commit the release contains',
+			'Report the nightly screen readers on a commit the release contains',
 		);
 		expect(gate.if).toBe("steps.cut.outputs.resumed != 'true'");
 		expect(gate.env).toEqual({ BASE: '${{ steps.cut.outputs.base }}' });

@@ -45,7 +45,6 @@ const JOB_POLICY = {
 	'ci.yml': {
 		'agent-files': { mode: 'fast' },
 		typecheck: { mode: 'fast' },
-		'typecheck-ts7': { mode: 'fast' },
 		// MARKLESS_CI_JSON_REPORT_DIR adds a JSON reporter beside the default one; the tests that run are unchanged.
 		unit: { mode: 'fast', vitestJsonReport: true, testSelection: true, opensWindows: true },
 		'unit-budget': {
@@ -53,7 +52,6 @@ const JOB_POLICY = {
 			reason: 'checks the Linux CPU and memory the unit shards measured in this CI run; a Mac run has no comparable numbers',
 		},
 		browser: { mode: 'full', needsBrowser: true },
-		'completion-matrix': { mode: 'full' },
 		'boxes-bundler': { mode: 'full', needsBrowser: true },
 		'boxes-router': { mode: 'full', needsBrowser: true },
 		'boxes-music-player': { mode: 'full', needsBrowser: true },
@@ -102,6 +100,7 @@ const SETUP_COMMANDS = [
 	/^pnpm install\b/,
 	/^corepack enable\b/,
 	/\bplaywright install\b/,
+	/\bplaywright-packages\.sh\b/,
 	/^mkdir -p\b/,
 ];
 const CI_ONLY_COMMANDS = [/^echo ok > \S+-completed\.txt$/];
@@ -178,6 +177,15 @@ const plainEnv = (env = {}) =>
 const matrixCombos = (job) => {
 	const matrix = job.strategy?.matrix;
 	if (!matrix || typeof matrix !== 'object') return [{}];
+	if (Array.isArray(matrix.include)) {
+		// Entries that differ only in their shard are one local run.
+		const entries = new Map();
+		for (const entry of matrix.include) {
+			const key = JSON.stringify({ ...entry, shard: undefined });
+			if (!entries.has(key)) entries.set(key, entry);
+		}
+		return [...entries.values()];
+	}
 	const axes = Object.entries(matrix).filter(
 		([key, values]) => key !== 'include' && key !== 'exclude' && Array.isArray(values),
 	);
@@ -405,7 +413,7 @@ const runJobs = (workflow, options) => {
 					if (
 						step.kind === 'setup' &&
 						!setup.includes(step.command) &&
-						(canInstallSystemDeps || !/install-deps/.test(step.command))
+						(canInstallSystemDeps || !/install-deps|playwright-packages\.sh/.test(step.command))
 					)
 						setup.push(step.command);
 		for (const command of setup) {

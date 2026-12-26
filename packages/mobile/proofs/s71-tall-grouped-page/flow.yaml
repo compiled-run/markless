@@ -1,0 +1,34 @@
+appId: ${APP_ID}
+name: s71-tall-grouped-page
+---
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - clearState
+- launchApp
+- assertVisible: Site log
+- assertVisible: Open the form
+- assertNotVisible: End of form
+- assertVisible: Site log
+- tapOn: Open the form
+- assertNotVisible: Open the form
+- assertVisible: Form
+- assertVisible: A off
+- assertVisible: E off
+- assertNotVisible: Open the form
+- assertNotVisible: End of form
+- tapOn: A off
+- assertNotVisible: A off
+- assertVisible: A on
+- assertVisible: A is on
+- assertNotVisible: A off
+- repeat:
+    times: 80
+    while:
+      notVisible: End of form
+    commands:
+      - swipe:
+          start: 50%, 80%
+          end: 50%, 25%
+- assertVisible: End of form

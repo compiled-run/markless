@@ -1,17 +1,6 @@
-import {
-	createExternalDelegateStructureTokens,
-	createExternalDelegateView,
-} from '@markless/web/fns/external-delegate';
-import {
-	LINK_ATTRIBUTE,
-	PREFETCH_ATTRIBUTE,
-	PREFETCH_LINK_CHOICES,
-	REPLACE_ATTRIBUTE,
-	SCROLL_ATTRIBUTE,
-	type PrefetchLinkChoice,
-} from './link-attributes.ts';
+import { htmlRender, linkRender } from './component-renders.ts';
+import { PREFETCH_LINK_CHOICES, type PrefetchLinkChoice } from './link-attributes.ts';
 import { IN_PLACE_LOCATION_HEADER, IN_PLACE_REQUEST_HEADER } from '@markless/web/fns/in-place-headers';
-import { HTML_ATTRIBUTES_SLOT } from './route-dom.ts';
 import { rememberRequestLocals } from './request-locals.ts';
 
 export {
@@ -27,11 +16,7 @@ export type {
 	RouteManifestRoute,
 	RouteManifestStatusPages,
 } from './route-manifest.ts';
-export {
-	normalizeRequestFileId,
-	parseRequestFile,
-	transformRequestFileSource,
-} from './request-files.ts';
+export { normalizeRequestFileId, requestFileRoute } from './request-files.ts';
 export type {
 	ApiRequestFileCache,
 	ApiRequestFileMethod,
@@ -41,7 +26,7 @@ export type {
 	RequestFileDiagnosticCode,
 	RequestFileParam,
 	RequestFileParseResult,
-	RequestFileTransformResult,
+	RequestFileRoute,
 } from './request-files.ts';
 export { navigate } from './navigate.ts';
 export type { NavigateOptions } from './navigate.ts';
@@ -95,17 +80,15 @@ export interface LinkNavigationProps {
 }
 
 declare global {
-	namespace __MarklessTypeService {
-		/** Filled in by @markless/typescript-plugin's JSX contract; a plain TypeScript program loads none. */
+	namespace Markless {
+		/** Filled in by @markless/compiler's JSX contract; a plain TypeScript program loads none. */
 		interface RouterContract {}
 	}
 }
 
-type JsxChild = __MarklessTypeService.RouterContract extends { readonly child: infer Child }
-	? Child
-	: unknown;
+type JsxChild = Markless.RouterContract extends { readonly child: infer Child } ? Child : unknown;
 
-type HtmlAttributes = __MarklessTypeService.RouterContract extends {
+type HtmlAttributes = Markless.RouterContract extends {
 	readonly htmlAttributes: infer Attributes;
 }
 	? Attributes
@@ -123,6 +106,34 @@ export type DefaultLinkProps = {
 
 export type LinkProps = MarklessRouterGeneratedRoutes extends { readonly link: infer Props }
 	? Props &
+			Pick<DefaultLinkProps, 'children' | 'class' | 'id' | 'target' | 'rel'> & {
+				readonly [prop: string]: unknown;
+			}
+	: DefaultLinkProps;
+
+type GeneratedLinkRoutes = MarklessRouterGeneratedRoutes extends {
+	readonly linkHref: infer Href extends string;
+	readonly routeParams: infer Params;
+}
+	? { readonly href: Href; readonly params: Params }
+	: { readonly href: string; readonly params: {} };
+
+/** Every href a `<Link>` takes: a page route or route pattern (either may end in a query), an asset or an external URL. */
+export type LinkHref = GeneratedLinkRoutes['href'];
+
+// A query after the path leaves the route, and so its params, to the path.
+type LinkPath<Href> = Href extends `${infer Path}?${string}` ? Path : Href;
+
+type LinkParams<Href> = LinkPath<Href> extends keyof GeneratedLinkRoutes['params']
+	? { readonly params: GeneratedLinkRoutes['params'][LinkPath<Href>] }
+	: { readonly params?: never };
+
+/** The props of a `<Link>` to `Href`: a route pattern takes its params, any other href takes none. */
+export type LinkPropsFor<Href extends LinkHref> = MarklessRouterGeneratedRoutes extends {
+	readonly linkHref: unknown;
+}
+	? { readonly href?: Href } & LinkParams<Href> &
+			LinkNavigationProps &
 			Pick<DefaultLinkProps, 'children' | 'class' | 'id' | 'target' | 'rel'> & {
 				readonly [prop: string]: unknown;
 			}
@@ -199,6 +210,40 @@ export function __marklessRefuseCrossSiteWrite(event: RuntimeHttpEvent): Respons
 		: undefined;
 }
 
+/**
+ * A redirect to an http(s) address, answered with no body and its location in a header the asking page reads, with
+ * every other header (cookies included), so the browser does not follow it. Undefined for any other answer.
+ */
+export function __marklessLocationInHeader(
+	answer: unknown,
+	base: string | URL,
+	statuses: ReadonlySet<number>,
+): Response | undefined {
+	// A Response, or an answer shaped like one (h3's redirect() returns its own HTTPResponse class).
+	const shaped = answer as {
+		readonly status?: unknown;
+		readonly headers?: unknown;
+		readonly body?: unknown;
+	} | null;
+	if (typeof shaped?.status !== 'number' || !(shaped.headers instanceof Headers)) return undefined;
+	if (!statuses.has(shaped.status)) return undefined;
+	const location = shaped.headers.get('location');
+	if (location === null) return undefined;
+	let landed: URL;
+	try {
+		landed = new URL(location, base);
+	} catch {
+		return undefined;
+	}
+	if (landed.protocol !== 'http:' && landed.protocol !== 'https:') return undefined;
+	if (shaped.body instanceof ReadableStream) void shaped.body.cancel().catch(() => {});
+	const headers = new Headers(shaped.headers);
+	for (const name of ['location', 'content-length', 'content-encoding']) headers.delete(name);
+	headers.set(IN_PLACE_LOCATION_HEADER, location);
+	headers.set('cache-control', 'no-store');
+	return new Response(null, { status: 200, headers });
+}
+
 // The redirects after which the browser fetches the location with GET; a 307 or 308 repeats the POST, so it stays the browser's.
 const REDIRECTS_TO_GET: ReadonlySet<number> = new Set([301, 302, 303]);
 
@@ -210,168 +255,60 @@ const REDIRECTS_TO_GET: ReadonlySet<number> = new Set([301, 302, 303]);
  */
 export function __marklessAnswerInPlace(event: RuntimeHttpEvent, answer: unknown): unknown {
 	const request = event.req;
-	// A Response, or an answer shaped like one (h3's redirect() returns its own HTTPResponse class).
-	const shaped = answer as {
-		readonly status?: unknown;
-		readonly headers?: unknown;
-		readonly body?: unknown;
-	} | null;
-	if (typeof shaped?.status !== 'number' || !(shaped.headers instanceof Headers)) return answer;
-	if (!REDIRECTS_TO_GET.has(shaped.status)) return answer;
 	if (request?.method !== 'POST' || !request.headers.get(IN_PLACE_REQUEST_HEADER)) return answer;
-	const location = shaped.headers.get('location');
-	if (location === null) return answer;
-	let landed: URL;
-	try {
-		landed = new URL(location, event.url ?? request.url);
-	} catch {
-		return answer;
-	}
-	if (landed.protocol !== 'http:' && landed.protocol !== 'https:') return answer;
-	if (shaped.body instanceof ReadableStream) void shaped.body.cancel().catch(() => {});
-	const headers = new Headers(shaped.headers);
-	for (const name of ['location', 'content-length', 'content-encoding']) headers.delete(name);
-	headers.set(IN_PLACE_LOCATION_HEADER, location);
-	headers.set('cache-control', 'no-store');
-	headers.append('vary', IN_PLACE_REQUEST_HEADER);
-	return new Response(null, { status: 200, headers });
+	const located = __marklessLocationInHeader(answer, event.url ?? request.url, REDIRECTS_TO_GET);
+	located?.headers.append('vary', IN_PLACE_REQUEST_HEADER);
+	return located ?? answer;
 }
 
-export const Html = Object.assign(
-	function Html(props: HtmlAttributes & { readonly children?: JsxChild }): unknown {
+const UNCACHED_STREAM_HEADER = 'x-markless-uncached-stream';
+const uncachedStreams = new WeakMap<object, Response>();
+
+/** In a cached api/ route, sets an event stream aside for its request: the cache reads a whole body before it answers, and a stream never ends. */
+export async function __marklessSetAsideStream(event: object, answer: unknown): Promise<unknown> {
+	const settled = await answer;
+	if (!(settled instanceof Response)) return settled;
+	const type = settled.headers.get('content-type')?.split(';')[0]!.trim().toLowerCase();
+	if (type !== 'text/event-stream') return settled;
+	uncachedStreams.set(event, settled);
+	return new Response(null, { headers: { 'cache-control': 'no-store', [UNCACHED_STREAM_HEADER]: '1' } });
+}
+
+/** The cached route's answer: its own stream set aside, or a fresh run when it shared another request's stream run. */
+export function __marklessTakeSetAsideStream(
+	event: object,
+	cached: unknown,
+	run: () => unknown,
+): unknown {
+	const stream = uncachedStreams.get(event);
+	if (stream) {
+		uncachedStreams.delete(event);
+		return stream;
+	}
+	return cached instanceof Response && cached.headers.has(UNCACHED_STREAM_HEADER) ? run() : cached;
+}
+
+type HtmlProps = HtmlAttributes & { readonly children?: JsxChild };
+
+export const Html: (props: HtmlProps) => unknown = Object.assign(
+	function Html(props: HtmlProps): unknown {
 		return props.children;
 	},
-	{
-		renderSsr(
-			props: {
-				readonly children?: JsxChild;
-				readonly [name: string]: unknown;
-			} = {},
-			renderContext?: { readonly [HTML_ATTRIBUTES_SLOT]?: Record<string, unknown> },
-		) {
-			const { children, ...attributes } = props;
-			if (renderContext?.[HTML_ATTRIBUTES_SLOT])
-				Object.assign(renderContext[HTML_ATTRIBUTES_SLOT], attributes);
-			return { html: children == null ? '' : String(children), elementCount: 0 };
-		},
-	},
+	htmlRender,
 );
 
-type LinkComponent = {
-	(props?: LinkProps): unknown;
-	renderCsr(props?: LinkProps): {
-		root: HTMLAnchorElement;
-		view: ReturnType<typeof createExternalDelegateView>;
-		liveHostNodes: Map<string, HTMLAnchorElement>;
-	};
-	renderSsr(
-		props?: LinkProps,
-		renderContext?: { readonly idPrefix?: string },
-	): {
-		html: string;
-		elementCount: number;
-		structureTokens: ReturnType<typeof createExternalDelegateStructureTokens>;
-		view: ReturnType<typeof createExternalDelegateView>;
-	};
-};
+// Generic in its href and with required props: completing a half-typed href then offers every route, not the props union narrowed by that text.
+type LinkComponent = <Href extends LinkHref = LinkHref>(props: LinkPropsFor<Href>) => unknown;
 
 export const Link: LinkComponent = Object.assign(
-	function Link(props: LinkProps = {}): unknown {
+	function Link(props: DefaultLinkProps = {}): unknown {
 		return props.children;
 	},
-	{
-		renderCsr(props: LinkProps = {}) {
-			const anchor = document.createElement('a');
-			for (const [name, value] of linkAnchorAttributes(props)) {
-				anchor.setAttribute(name, value);
-			}
-			anchor.innerHTML = linkChildrenHtml(props);
-			return {
-				root: anchor,
-				view: linkExternalDelegateView(),
-				liveHostNodes: new Map([['router:link', anchor]]),
-			};
-		},
-		renderSsr(props: LinkProps = {}, renderContext?: { readonly idPrefix?: string }) {
-			const attributes = linkAnchorAttributes(props).map(([name, value]) =>
-				value === '' ? name : `${name}="${escapeHtml(value)}"`,
-			);
-
-			return {
-				html: `<a ${attributes.join(' ')}>${linkChildrenHtml(props)}</a>`,
-				elementCount: 1,
-				structureTokens: createExternalDelegateStructureTokens({
-					hostNodeId: 'router:link',
-					idPrefix: renderContext?.idPrefix,
-					tagName: 'a',
-				}),
-				view: linkExternalDelegateView(),
-			};
-		},
-	},
+	linkRender,
 );
-
-function linkExternalDelegateView() {
-	return createExternalDelegateView({
-		eventName: 'click',
-		hostNodeId: 'router:link',
-		owner: 'router',
-		tagName: 'a',
-	});
-}
-
-function linkAnchorAttributes(props: LinkProps): Array<readonly [string, string]> {
-	const attributes = new Map<string, string>();
-	const input = props as Record<string, unknown>;
-
-	for (const [name, value] of Object.entries(input)) {
-		if (isLinkInternalProp(name)) continue;
-		const attributeValue = linkAttributeValue(value);
-		if (attributeValue !== undefined) attributes.set(name, attributeValue);
-	}
-
-	attributes.set('href', typeof props.href === 'string' ? props.href : '#');
-	attributes.set(LINK_ATTRIBUTE, '');
-	if (props.replace) attributes.set(REPLACE_ATTRIBUTE, '');
-	if (props.prefetch === false) attributes.set(PREFETCH_ATTRIBUTE, 'none');
-	else if (PREFETCH_LINK_CHOICES.includes(props.prefetch as PrefetchLinkChoice))
-		attributes.set(PREFETCH_ATTRIBUTE, props.prefetch as PrefetchLinkChoice);
-	if (props.scroll === false) attributes.set(SCROLL_ATTRIBUTE, 'manual');
-	return [...attributes];
-}
 
 /** What a link's `prefetch` value lowers to: 'none' for false, a link choice as is, nothing otherwise. */
 export function __marklessPrefetchAttribute(value: unknown): string | undefined {
 	if (value === false) return 'none';
 	return PREFETCH_LINK_CHOICES.includes(value as PrefetchLinkChoice) ? (value as string) : undefined;
-}
-
-function isLinkInternalProp(name: string): boolean {
-	return (
-		name === 'children' ||
-		name === 'params' ||
-		name === 'prefetch' ||
-		name === 'replace' ||
-		name === 'scroll' ||
-		name === '__marklessSsrCallbacks'
-	);
-}
-
-function linkAttributeValue(value: unknown): string | undefined {
-	if (value === true) return '';
-	if (value === false || value == null) return undefined;
-	if (typeof value === 'function' || typeof value === 'symbol') return undefined;
-	return String(value);
-}
-
-function linkChildrenHtml(props: LinkProps): string {
-	return props.children == null ? '' : String(props.children);
-}
-
-function escapeHtml(value: string): string {
-	return value
-		.replaceAll('&', '&amp;')
-		.replaceAll('<', '&lt;')
-		.replaceAll('>', '&gt;')
-		.replaceAll('"', '&quot;');
 }

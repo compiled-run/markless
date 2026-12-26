@@ -6,6 +6,12 @@ export async function slow(tag: string): Promise<{ text: string; side: string }>
 	return { text: `loaded ${tag}`, side };
 }
 
+// Answers long after the navigation deadline, so the page swaps in showing its @pending arm first.
+export async function late(): Promise<{ text: string }> {
+	await new Promise((resolve) => setTimeout(resolve, 1500));
+	return { text: 'late answer' };
+}
+
 // Answers well inside the navigation deadline.
 export async function quick(tag: string): Promise<{ text: string }> {
 	await new Promise((resolve) => setTimeout(resolve, 60));

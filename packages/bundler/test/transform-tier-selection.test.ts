@@ -33,7 +33,11 @@ vi.mock('@markless/compiler', async (importOriginal) => {
 		importedRowComponentMints: actual.importedRowComponentMints,
 		importedRowTemplateMints: actual.importedRowTemplateMints,
 		importedNestedRepeats: actual.importedNestedRepeats,
+		importedNestedPartRows: actual.importedNestedPartRows,
+		importedNestedRowCollections: actual.importedNestedRowCollections,
 		importedRowBranchMints: actual.importedRowBranchMints,
+		importedRowArmMints: actual.importedRowArmMints,
+		importedRowTextRuns: actual.importedRowTextRuns,
 		importedEmptyArmSlots: actual.importedEmptyArmSlots,
 		importedSymbolRoutes: actual.importedSymbolRoutes,
 		linkedRenderDataBoundarySymbols: actual.linkedRenderDataBoundarySymbols,
@@ -58,6 +62,14 @@ vi.mock('@markless/compiler', async (importOriginal) => {
 				prerender: runtimeDemandMap(false),
 			},
 			symbolModules: { modules: [] },
+			// Required too: transform.ts reads which symbols run only before the page is shown.
+			serverModuleReach: {
+				passId: 'server-only-props',
+				drawnInBrowser: true,
+				beforeShownSymbolIds: [],
+				pageReloads: [],
+				browserRunSites: [],
+			},
 			boundSymbolResolver: { rows: [] },
 			publicRenderPlan: { styleScopes: [], stylesheetImports: [] },
 			payloadScripts: { state: compiler.protocolState, view: compiler.protocolView },
@@ -79,7 +91,7 @@ vi.mock('@markless/compiler', async (importOriginal) => {
 test('transform selects the explicit demand map for each build class', async () => {
 	const { transformTsrxModule } = await import('../src/transform.ts');
 	const input = {
-		filename: '/workspace/app/src/App.tsrx',
+		filename: '/workspace/app/src/App.tsui',
 		source: 'export function App() @{}',
 		environment: 'client' as const,
 	};
@@ -99,7 +111,7 @@ test('payload tier selection does not escalate on component edges alone', async 
 	compiler.componentEdges = [
 		{
 			childComponentName: 'Child',
-			importSource: './Child.tsrx',
+			importSource: './Child.tsui',
 			props: [],
 			children: { childCount: 0 },
 		},
@@ -113,7 +125,7 @@ test('payload tier selection does not escalate on component edges alone', async 
 	const { transformTsrxModule } = await import('../src/transform.ts');
 
 	const result = await transformTsrxModule({
-		filename: '/workspace/app/src/App.tsrx',
+		filename: '/workspace/app/src/App.tsui',
 		source: 'export function App() @{}',
 		environment: 'client',
 	});

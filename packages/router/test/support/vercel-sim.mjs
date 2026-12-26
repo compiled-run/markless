@@ -80,7 +80,8 @@ const server = createServer(async (req, res) => {
 		res.end();
 		return;
 	}
-	const isr = Object.keys(resolved.groups).includes('__isr_route');
+	// An `isr: false` rule names the same group but goes to the server function itself, whose request keeps its address.
+	const isr = resolved.dest.includes('__isr_route=');
 	if (isr) {
 		req.headers['x-now-route-matches'] = new URLSearchParams(resolved.groups).toString();
 		req.url = resolved.dest + (url.search ? `&${url.search.slice(1)}` : '');

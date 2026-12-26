@@ -221,10 +221,22 @@ final class ShellSceneDelegate: UIResponder, UIWindowSceneDelegate {
 
 	func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options: UIScene.ConnectionOptions) {
 		guard let scene = scene as? UIWindowScene else { return }
+		#if targetEnvironment(macCatalyst)
+		TitlebarArea.reader = { MainActor.assumeIsolated { RealPointer.titlebarArea() } }
+		#endif
 		let window = UIWindow(windowScene: scene)
 		// `markless-proof://app/<path>` opens the app at a route; `markless-proof://device/...` sets a test device value.
 		window.rootViewController = Self.root(path: options.urlContexts.first { $0.url.host == "app" }.map { MarklessRoot.path(of: $0.url) })
 		window.makeKeyAndVisible()
+		self.window = window
+		for context in options.urlContexts where context.url.host == "device" { ProofDevice.shared.open(context.url) }
+		#if targetEnvironment(macCatalyst)
+		WindowShots.start(window)
+		ResizeSweep.start(window)
+		MacJourney.start(window)
+		#endif
+		// The labels cover the app's own controls, so only a build whose flow reads them shows them (`markless/test-labels`).
+		guard FileManager.default.fileExists(atPath: Bundle.main.resourceURL!.appending(path: "markless/test-labels").path) else { return }
 		let label = ProofDevice.shared.label
 		let cameraLabel = ProofDevice.shared.cameraLabel
 		let microphoneLabel = ProofDevice.shared.microphoneLabel
@@ -243,8 +255,6 @@ final class ShellSceneDelegate: UIResponder, UIWindowSceneDelegate {
 			engineLabel.leadingAnchor.constraint(equalTo: label.leadingAnchor),
 			engineLabel.bottomAnchor.constraint(equalTo: microphoneLabel.topAnchor, constant: -4),
 		])
-		self.window = window
-		for context in options.urlContexts where context.url.host == "device" { ProofDevice.shared.open(context.url) }
 	}
 
 	func scene(_ scene: UIScene, openURLContexts contexts: Set<UIOpenURLContext>) {
@@ -262,7 +272,7 @@ final class ShellSceneDelegate: UIResponder, UIWindowSceneDelegate {
 	@MainActor
 	private static func root(path: String?) -> UIViewController {
 		do {
-			let bundle = Bundle.main.bundleURL
+			let bundle = Bundle.main.resourceURL!
 			let payload = try Data(contentsOf: bundle.appending(path: "markless/payload.json"))
 			let style = try? Data(contentsOf: bundle.appending(path: "markless/style.json"))
 			var fonts: [String: Data] = [:]
@@ -287,3 +297,161 @@ final class ShellSceneDelegate: UIResponder, UIWindowSceneDelegate {
 		}
 	}
 }
+
+#if targetEnvironment(macCatalyst)
+/// `-markless-shots <dir> -markless-sizes <w>x<h>,... [-markless-hover <x>,<y>] [-markless-click <x>,<y>]`: a Mac build sizes its
+/// window to each size in turn and draws it into `<dir>/<w>x<h>.png`; with the Mac's mouse moved to x,y into `<w>x<h>-hover.png`,
+/// and after a left click at x,y into `<w>x<h>-click.png`; then quits. The window draws itself, so no screen recording is needed.
+@MainActor
+enum WindowShots {
+	static func start(_ window: UIWindow) {
+		let arguments = ProcessInfo.processInfo.arguments
+		let value = { (name: String) in arguments.firstIndex(of: name).flatMap { $0 + 1 < arguments.count ? arguments[$0 + 1] : nil } }
+		guard let dir = value("-markless-shots") else { return }
+		let numbers = { (text: Substring, by: Character) in text.split(separator: by).compactMap { Double($0) } }
+		let sizes = (value("-markless-sizes") ?? "").split(separator: ",").map { numbers($0, "x") }.filter { $0.count == 2 }
+		let point = { (name: String) in value(name).map { numbers(Substring($0), ",") }.flatMap { $0.count == 2 ? CGPoint(x: $0[0], y: $0[1]) : nil } }
+		let hover = point("-markless-hover"), click = point("-markless-click")
+		Task {
+			try? await Task.sleep(for: .seconds(2))
+			for size in sizes {
+				window.windowScene?.requestGeometryUpdate(.Mac(systemFrame: CGRect(x: 40, y: 40, width: size[0], height: size[1])))
+				try? await Task.sleep(for: .seconds(2))
+				let name = "\(dir)/\(Int(size[0]))x\(Int(size[1]))"
+				draw(window, to: name + ".png")
+				for (at, shot, act) in [(hover, "hover", RealPointer.move(to:)), (click, "click", RealPointer.click(at:))] {
+					guard let at else { continue }
+					guard act(at) else {
+						NSLog("markless-shot: the pointer library did not load or found no window")
+						exit(4)
+					}
+					try? await Task.sleep(for: .seconds(1))
+					draw(window, to: "\(name)-\(shot).png")
+				}
+				_ = RealPointer.move(to: CGPoint(x: -20, y: -20))
+			}
+			exit(0)
+		}
+	}
+
+	private static func draw(_ window: UIWindow, to path: String) {
+		let image = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in _ = window.drawHierarchy(in: window.bounds, afterScreenUpdates: true) }
+		try? image.pngData()?.write(to: URL(fileURLWithPath: path))
+		NSLog("markless-shot: %@ window %@ at %@x", path, NSCoder.string(for: window.bounds.size), "\(window.screen.scale)")
+	}
+}
+/// The Mac's own mouse events, from the AppKit library beside the shell (`shells/mac/Pointer.swift`).
+@MainActor
+enum RealPointer {
+	private typealias Act = @convention(c) (Double, Double) -> Bool
+	private static let library = dlopen(Bundle.main.bundlePath + "/Contents/Frameworks/MarklessPointer.dylib", RTLD_NOW)
+	private static func act(_ name: String, _ point: CGPoint) -> Bool {
+		guard let library, let symbol = dlsym(library, name) else { return false }
+		return unsafeBitCast(symbol, to: Act.self)(point.x, point.y)
+	}
+	static func move(to point: CGPoint) -> Bool { act("markless_pointer_move", point) }
+	static func click(at point: CGPoint) -> Bool { act("markless_pointer_click", point) }
+
+	private static var released: ContinuousClock.Instant?
+
+	/// Presses the left button at `point`, holds it as a person's click does, then releases it. A press waits out the Mac's
+	/// double-click interval from the last release, since UIKit counts a quicker one as a second click, and a second click on a
+	/// field that holds text and has no focus selects in it instead of focusing it.
+	static func press(at point: CGPoint) async -> Bool {
+		typealias Press = @convention(c) (Double, Double, Bool) -> Bool
+		typealias Interval = @convention(c) () -> Double
+		guard let library, let symbol = dlsym(library, "markless_pointer_press"), let interval = dlsym(library, "markless_double_click_interval")
+		else { return false }
+		let press = unsafeBitCast(symbol, to: Press.self)
+		if let released { try? await Task.sleep(until: released + .seconds(unsafeBitCast(interval, to: Interval.self)()), clock: .continuous) }
+		guard press(point.x, point.y, true) else { return false }
+		try? await Task.sleep(for: .milliseconds(80))
+		defer { released = .now }
+		return press(point.x, point.y, false)
+	}
+
+	/// The frames of the window's close, minimise and zoom buttons in window points; nil when the library did not load.
+	static func windowButtons() -> [CGRect]? {
+		typealias Read = @convention(c) (UnsafeMutablePointer<Double>) -> Int32
+		guard let library, let symbol = dlsym(library, "markless_window_buttons") else { return nil }
+		var frames = [Double](repeating: 0, count: 12)
+		let count = Int(unsafeBitCast(symbol, to: Read.self)(&frames))
+		return (0..<count).map { CGRect(x: frames[$0 * 4], y: frames[$0 * 4 + 1], width: frames[$0 * 4 + 2], height: frames[$0 * 4 + 3]) }
+	}
+
+	/// The part of a hidden title bar the window buttons leave free, in window points; nil when the title bar shows, in full screen,
+	/// or when the library did not load.
+	static func titlebarArea() -> TitlebarArea? {
+		typealias Read = @convention(c) (UnsafeMutablePointer<Double>) -> Bool
+		guard let library, let symbol = dlsym(library, "markless_titlebar_area") else { return nil }
+		var area = [Double](repeating: 0, count: 4)
+		guard unsafeBitCast(symbol, to: Read.self)(&area) else { return nil }
+		return TitlebarArea(x: area[0], y: area[1], width: area[2], height: area[3])
+	}
+}
+
+/// `-markless-sweep <out.jsonl> -markless-sweep-from <w>x<h>,... [-markless-sweep-px <n>] [-markless-sweep-runs <n>]`: a Mac build
+/// steps its window one point wider per layout from each size, n points up then down, and writes one line per layout: the
+/// host's split, and the time until the run loop idles after it (the turn's Core Animation commit included), then quits.
+@MainActor
+enum ResizeSweep {
+	static func start(_ window: UIWindow) {
+		let arguments = ProcessInfo.processInfo.arguments
+		let value = { (name: String) in arguments.firstIndex(of: name).flatMap { $0 + 1 < arguments.count ? arguments[$0 + 1] : nil } }
+		guard let out = value("-markless-sweep") else { return }
+		let froms = (value("-markless-sweep-from") ?? "").split(separator: ",").map { $0.split(separator: "x").compactMap { Double($0) } }.filter { $0.count == 2 }
+		let px = Int(value("-markless-sweep-px") ?? "") ?? 60
+		let runs = Int(value("-markless-sweep-runs") ?? "") ?? 3
+		var lines: [String] = []
+		var pending: (MarklessViewController.LayoutTiming, CFAbsoluteTime)?
+		let idle = CFRunLoopObserverCreateWithHandler(nil, CFRunLoopActivity.beforeWaiting.rawValue, true, Int.max) { _, _ in
+			MainActor.assumeIsolated {
+				guard let (t, at) = pending else { return }
+				pending = nil
+				let laid = t.prepare + t.dragon + t.resolve + t.views
+				let total = laid + (CFAbsoluteTimeGetCurrent() - at) * 1000
+				lines.append(String(format: "{\"width\":%.0f,\"height\":%.0f,\"entries\":%d,\"prepare\":%.3f,\"dragon\":%.3f,\"resolve\":%.3f,\"views\":%.3f,\"layout\":%.3f,\"untilIdle\":%.3f}",
+					t.width, t.height, t.entries, t.prepare, t.dragon, t.resolve, t.views, laid, total))
+			}
+		}
+		CFRunLoopAddObserver(CFRunLoopGetMain(), idle, .commonModes)
+		Task {
+			try? await Task.sleep(for: .seconds(2))
+			guard let page = (window.rootViewController as? UINavigationController)?.topViewController as? MarklessViewController else { exit(3) }
+			var laid: CheckedContinuation<Void, Never>?
+			var token = 0
+			page.onLayout = { t in
+				pending = (t, CFAbsoluteTimeGetCurrent())
+				laid?.resume()
+				laid = nil
+			}
+			let frame = { (w: Double, h: Double) in
+				window.windowScene?.requestGeometryUpdate(.Mac(systemFrame: CGRect(x: 40, y: 40, width: w, height: h)))
+			}
+			for from in froms {
+				frame(from[0], from[1])
+				try? await Task.sleep(for: .seconds(2))
+				for _ in 0..<runs {
+					for step in Array(1...px) + Array((0..<px).reversed()) {
+						token += 1
+						let mine = token
+						await withCheckedContinuation { c in
+							laid = c
+							frame(from[0] + Double(step), from[1])
+							Task {
+								try? await Task.sleep(for: .seconds(1))
+								guard token == mine else { return }
+								laid?.resume()
+								laid = nil
+							}
+						}
+						try? await Task.sleep(for: .milliseconds(16))
+					}
+				}
+			}
+			try? lines.joined(separator: "\n").write(toFile: out, atomically: true, encoding: .utf8)
+			exit(0)
+		}
+	}
+}
+#endif

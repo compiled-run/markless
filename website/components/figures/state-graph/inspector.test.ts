@@ -3,14 +3,15 @@ import { describe, expect, it } from 'vitest';
 import { compileTsrxModule } from '../../../../packages/compiler/src/index.ts';
 import { drawing } from './inspector.ts';
 import { EDGES, NODES, type NodeKey, PLAYER_SOURCE, reachOf, shownNodes } from './model.ts';
+import { compactArt } from '../ink/compact-path.ts';
 
 const sceneArt = drawing();
 const page = readFileSync(new URL('../../../pages/how-it-works/state-graph.mdx', import.meta.url), 'utf8');
-const piece = readFileSync(new URL('./graph-anatomy.tsrx', import.meta.url), 'utf8');
-const compiled = await compileTsrxModule({ filename: '/player.tsrx', source: PLAYER_SOURCE, symbols: [] });
+const piece = readFileSync(new URL('./graph-anatomy.tsui', import.meta.url), 'utf8');
+const compiled = await compileTsrxModule({ filename: '/player.tsui', source: PLAYER_SOURCE, symbols: [] });
 
 describe('the state-graph figure draws the real graph', () => {
-	it('compiles player.tsrx cleanly', () => {
+	it('compiles player.tsui cleanly', () => {
 		const errors = [compiled.semanticGraph.diagnostics, compiled.captureAnalysis.diagnostics, compiled.publicRenderModule.diagnostics].flat().filter((d) => d?.severity === 'error');
 		expect(errors).toEqual([]);
 	});
@@ -60,8 +61,8 @@ describe('the state-graph figure', () => {
 		expect(piece).toContain('describeDrop');
 	});
 
-	it('is on the State graph page, which shows the same player.tsrx', () => {
-		expect(page).toContain("from '../../components/figures/state-graph/graph-anatomy.tsrx';");
+	it('is on the State graph page, which shows the same player.tsui', () => {
+		expect(page).toContain("from '../../components/figures/state-graph/graph-anatomy.tsui';");
 		expect(page).toContain('const isLiked = computed(() => liked.has(playing));');
 	});
 });
@@ -71,7 +72,7 @@ describe('frozen art', () => {
 		const module = `// Written by inspector.test.ts from inspector.ts. Run the figure test with -u to refresh.
 import type { drawing } from './inspector.ts';
 
-export const art: ReturnType<typeof drawing> = ${JSON.stringify(sceneArt, null, '\t')};
+export const art: ReturnType<typeof drawing> = ${JSON.stringify(compactArt(sceneArt), null, '\t')};
 `;
 		await expect(module).toMatchFileSnapshot('./inspector.art.ts');
 	});

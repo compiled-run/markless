@@ -1,7 +1,7 @@
 import { beforeEach, test } from 'vitest';
 import { render, renderSSR, renderStream } from '../../src/index.ts';
-import LayoutListPage from './a-layout-page.tsrx';
-import ShellEntriesPage from './a-shell-page.tsrx';
+import LayoutListPage from './a-layout-page.tsui';
+import ShellEntriesPage from './a-shell-page.tsui';
 import { installServer, resetServer, type Board } from './grid-server.ts';
 import { fullTimeline, playStream, type Shape } from './timeline.ts';
 

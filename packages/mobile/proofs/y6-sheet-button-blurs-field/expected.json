@@ -1,0 +1,101 @@
+{
+	"rung": 106,
+	"name": "A button pressed in a system sheet takes focus from the sheet's text field, as a press does on the web",
+	"steps": [
+		{
+			"visible": [
+				"Delivery",
+				"Add a note"
+			],
+			"absent": [
+				"Note for the driver",
+				"Ring twice"
+			]
+		},
+		{
+			"do": {
+				"tap": "Add a note"
+			},
+			"visible": [
+				"Note for the driver",
+				"Ring twice",
+				"Not typing",
+				"Rings 0"
+			]
+		},
+		{
+			"do": {
+				"type": {
+					"field": "Note",
+					"text": "Gate code 12",
+					"keepKeyboard": true
+				}
+			},
+			"visible": [
+				"Typing a note"
+			],
+			"fields": {
+				"Note": "Gate code 12"
+			}
+		},
+		{
+			"do": {
+				"tap": "Ring twice"
+			},
+			"visible": [
+				"Left the note",
+				"Rings 1"
+			],
+			"absent": [
+				"Typing a note"
+			]
+		}
+	],
+	"web": {
+		"steps": [
+			{
+				"visible": [
+					"Delivery",
+					"Ring twice",
+					"Not typing",
+					"Rings 0"
+				],
+				"absent": [
+					"Note for the driver",
+					"Add a note"
+				]
+			},
+			{
+				"do": {
+					"type": {
+						"field": "Note",
+						"text": "Gate code 12",
+						"keepKeyboard": true
+					}
+				},
+				"visible": [
+					"Typing a note"
+				],
+				"fields": {
+					"Note": "Gate code 12"
+				}
+			},
+			{
+				"do": {
+					"tap": "Ring twice"
+				},
+				"visible": [
+					"Left the note",
+					"Rings 1"
+				],
+				"absent": [
+					"Typing a note"
+				]
+			}
+		],
+		"absentFromOutput": [
+			"Note for the driver",
+			"@markless/device"
+		]
+	}
+}

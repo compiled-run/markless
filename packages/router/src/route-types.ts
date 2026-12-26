@@ -1,10 +1,8 @@
+import { MARKLESS_TOOLING_DIR, MARKLESS_TYPES_DIR } from '@markless/bundler/output-layout';
 import { PREFETCH_LINK_CHOICES } from './link-attributes.ts';
 import type { RouteManifest, RouteManifestRoute } from './route-manifest.ts';
 
-export const routeTypesEnvPath = 'markless-router-env.d.ts';
-export const routeTypesOutputPath = '.output/markless/router/types/routes.d.ts';
-export const routeTypesEnvDeclaration =
-	'/// <reference path="./.output/markless/router/types/routes.d.ts" />\n';
+export const routeTypesOutputPath = `.output/${MARKLESS_TOOLING_DIR}/${MARKLESS_TYPES_DIR}/routes.d.ts`;
 
 export function createRouteTypesDeclaration(manifest: RouteManifest): string {
 	const routes = manifest.routes;
@@ -113,13 +111,17 @@ function createLinkTypes(): string {
 	return [
 		'export type MarklessRouterRoutePatternLinkProps = {',
 		'\t[Pattern in MarklessRouterRoutePattern]: {',
-		'\t\treadonly href: Pattern;',
+		'\t\treadonly href: Pattern | `${Pattern}?${string}`;',
 		'\t\treadonly params: MarklessRouterRouteParams[Pattern];',
 		'\t};',
 		'}[MarklessRouterRoutePattern];',
 		'',
 		'export type MarklessRouterConcreteLinkProps = {',
-		'\treadonly href?: MarklessRouterStaticPageHref | MarklessRouterExternalHref | MarklessRouterAssetHref;',
+		'\treadonly href?:',
+		'\t\t| MarklessRouterStaticPageHref',
+		'\t\t| `${MarklessRouterStaticPageHref}?${string}`',
+		'\t\t| MarklessRouterExternalHref',
+		'\t\t| MarklessRouterAssetHref;',
 		'\treadonly params?: never;',
 		'};',
 		'',
@@ -132,9 +134,19 @@ function createLinkTypes(): string {
 		'export type MarklessRouterLinkProps = MarklessRouterNavigationProps &',
 		'\t(MarklessRouterConcreteLinkProps | MarklessRouterRoutePatternLinkProps);',
 		'',
+		'export type MarklessRouterLinkHref =',
+		'\t| MarklessRouterStaticPageHref',
+		'\t| `${MarklessRouterStaticPageHref}?${string}`',
+		'\t| MarklessRouterExternalHref',
+		'\t| MarklessRouterAssetHref',
+		'\t| MarklessRouterRoutePattern',
+		'\t| `${MarklessRouterRoutePattern}?${string}`;',
+		'',
 		'declare module "@markless/router" {',
 		'\tinterface MarklessRouterGeneratedRoutes {',
 		'\t\treadonly link: MarklessRouterLinkProps;',
+		'\t\treadonly linkHref: MarklessRouterLinkHref;',
+		'\t\treadonly routeParams: MarklessRouterRouteParams;',
 		'\t}',
 		'}',
 	].join('\n');

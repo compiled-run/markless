@@ -62,12 +62,12 @@ export function TallyArea() @{
 }
 `;
 
-const MARKS = 'shared:src/tally.tsrx#tallyState/computed:marks';
-const LABEL = 'shared:src/tally.tsrx#tallyState/computed:label';
+const MARKS = 'shared:src/tally.tsui#tallyState/computed:marks';
+const LABEL = 'shared:src/tally.tsui#tallyState/computed:label';
 
 async function compile(source: string) {
 	const compiled = await compileTsrxModule({
-		filename: 'src/tally.tsrx',
+		filename: 'src/tally.tsui',
 		source,
 		buildId: 'build',
 		resolverId: 'resolver',

@@ -1,0 +1,32 @@
+{
+	"rung": "S75",
+	"name": "Styled @for inside a @for row: each project's tasks laid out in its own card, a class each task decides, rows added to an inner list and a new outer row with its own inner list, on the phone as the web lays them out",
+	"steps": [
+		{
+			"visible": [
+				"Projects",
+				"Home",
+				"Fix the gate",
+				"Paint the long hallway wall before the guests arrive on Saturday",
+				"Garden",
+				"Plant tomatoes",
+				"End of projects"
+			],
+			"absent": ["Water the beds", "Kitchen", "Buy flour"],
+			"title": "Projects"
+		},
+		{
+			"do": {
+				"tap": "Add task"
+			},
+			"visible": ["Plant tomatoes", "Water the beds", "End of projects"],
+			"absent": ["Kitchen"]
+		},
+		{
+			"do": {
+				"tap": "Add project"
+			},
+			"visible": ["Water the beds", "Kitchen", "Buy flour", "End of projects"]
+		}
+	]
+}

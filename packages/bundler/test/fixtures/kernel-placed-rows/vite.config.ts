@@ -43,7 +43,7 @@ export default defineConfig(({ command }) => ({
 		ssr: {
 			build: {
 				rolldownOptions: {
-					input: fileURLToPath(new URL(`./src/${shape}-page.tsrx`, import.meta.url)),
+					input: fileURLToPath(new URL(`./src/${shape}-page.tsui`, import.meta.url)),
 				},
 			},
 		},

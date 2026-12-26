@@ -159,23 +159,6 @@ export function insertText(
 	return splice(segments, start, end, text === '' ? [] : [{ kind: 'text', text }]);
 }
 
-/**
- * How many segments of the same kind stand before `index` — which IS that
- * segment's position in the matching `element()` roster, because the surface
- * renders text runs and tokens in model order and a roster reads back in
- * document order. This is how the family reaches the element for a segment
- * without ever giving one an identity attribute to be found by.
- */
-export function rosterIndex(segments: readonly TokenBoxSegment[], index: number): number {
-	const kind = segments[index]?.kind;
-	if (kind === undefined) return -1;
-	let seen = 0;
-	for (let scan = 0; scan < index; scan++) {
-		if (segments[scan]?.kind === kind) seen += 1;
-	}
-	return seen;
-}
-
 /** The value with every token carrying `value` taken out of it. */
 export function removeToken(
 	segments: readonly TokenBoxSegment[],

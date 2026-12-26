@@ -1,4 +1,6 @@
-import { Analyzer, type Binding, type Module } from '@tsrx/yuku';
+import { core } from '@markless/yuku';
+import { Project, type Binding, type SourceFile } from '@markless/yuku/yuku';
+import { isMarklessSourceFile } from '../../../compiler/src/source-files.ts';
 import { compileTsrxForTypeService } from '../../../compiler/src/type-service.ts';
 
 export type AstNode = {
@@ -15,9 +17,9 @@ export type YukuComment = {
 	end: number;
 };
 
-export type YukuModule = Module;
+export type YukuModule = SourceFile;
 export type YukuSymbol = Binding;
-export type YukuAnalyzer = Analyzer;
+export type YukuAnalyzer = Project;
 
 const joinModulePath = (importerPath: string, specifier: string): string => {
 	const base = importerPath.slice(0, importerPath.lastIndexOf('/'));
@@ -32,14 +34,14 @@ const joinModulePath = (importerPath: string, specifier: string): string => {
 };
 
 /**
- * One analyzed project over a set of package-relative sources. `.tsrx` members
+ * One analyzed project over a set of package-relative sources. `.tsui` members
  * are lowered by the compiler's type service first, which is the same TSX the
  * editor type-checks, so the analyzer sees one language across the graph.
  */
 export function analyzeSources(sources: ReadonlyMap<string, string>): YukuAnalyzer {
 	const prepared = new Map<string, { source: string; lang: 'ts' | 'tsx' }>();
 	for (const [path, source] of sources) {
-		if (path.endsWith('.tsrx')) {
+		if (isMarklessSourceFile(path)) {
 			prepared.set(path, {
 				source: compileTsrxForTypeService(source, path, { loose: true }).code,
 				lang: 'tsx',
@@ -49,7 +51,8 @@ export function analyzeSources(sources: ReadonlyMap<string, string>): YukuAnalyz
 		prepared.set(path, { source, lang: 'ts' });
 	}
 
-	const analyzer = new Analyzer({
+	const analyzer = new Project({
+		core,
 		resolve(specifier, importerPath) {
 			if (!specifier.startsWith('.')) return null;
 			const resolved = joinModulePath(importerPath, specifier);
@@ -57,8 +60,7 @@ export function analyzeSources(sources: ReadonlyMap<string, string>): YukuAnalyz
 			return prepared.has(resolved) ? resolved : null;
 		},
 	});
-	for (const [path, file] of prepared) analyzer.setFile(path, file.source, { lang: file.lang });
-	analyzer.link();
+	for (const [path, file] of prepared) analyzer.set(path, file.source, { lang: file.lang });
 
 	return analyzer;
 }

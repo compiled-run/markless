@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { render, renderSSR } from '../../src/index.ts';
-import DirectPage from './direct-page.tsrx';
+import DirectPage from './direct-page.tsui';
 import { quietWatches, watchRegion } from './mutations.ts';
 
 // A text slot inside an aria-live region, on the page shape whose renderer

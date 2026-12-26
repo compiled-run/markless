@@ -31,7 +31,7 @@ styled, and a styled screen reaches a phone only with Dragon's style export. Dra
 
 - Four have styles inside an `@if` arm or a `@for` row (an empty state, a list): "styles inside @if arms and @for rows are
   not supported yet".
-- Two stop on the apps' web font: `@font-face { src: url(./fonts/QueGrotesque-Regular.woff2) }` "does not resolve to an
+- Two stop on the apps' web font: `@font-face { src: url(./fonts/<face>.woff2) }` "does not resolve to an
   asset of the source snapshot". The Markless style input has no field for the files a stylesheet names, and Dragon's
   reader of it starts with no assets.
 
@@ -53,6 +53,24 @@ MARKLESS_DRAGON_DIR=<Dragon checkout at dragon.json's pin> heavy pnpm --filter @
 A page that does not build fails the whole app at `build`, as an app build would. These rungs are not in the ladder,
 so `--all` and `--affected` do not run them.
 
+### Speed budget
+
+Each app's `speed-budget.json` holds, per phone and per step of its journey, the most work the host may do for that
+step: `dragonCalls` (calls into Dragon's layout, of a page's entries or of its rows) and `styleFiles` (routes whose styles
+were read and decoded, once per route while the app runs) on both phones, and on iOS `entriesBuilt` (style entries resolved
+for the views) and `assignmentSearches` (searches of a page's assignments for the one its state values select, which a
+touch that changes no value must not repeat) and `layoutLines` (layout lines built for Dragon; a pressed or focused look
+that lays out as its assignment takes that answer and builds none). A rung with a budget launches with `markless-counts`: the host writes its
+running totals to `markless-counts.json`, the flow reads them after every step, and a step that does more work than its
+budget fails the rung at `speed-budget`. It counts work, never time, so it does not depend on how busy the machine is.
+The report keeps each step's counts, with the screens built (`pages`) and the answers that arrived (`data`) in it.
+
+A step that did less than its budget is printed as `under its speed budget`: lower the budget in the change that made
+it so. To record a budget, run the app with `--counts` (the harness) on both phones, then
+`node src/harness/speed-budget.ts record apps/<app> <report>/ios.json <report>/android.json`, which keeps each step's
+most work over the reports given. `--fault relayout` (the harness, or `phones submit`) launches with the planted fault
+that lays every page out twice, which the budget must fail.
+
 ## How it is measured
 
 - Web reference: `test/apps-web.test.ts` builds each app with the router, serves it from its production server and
@@ -61,8 +79,9 @@ so `--all` and `--affected` do not run them.
   the unit shards. `MARKLESS_YARDSTICK_SCREENSHOTS=<dir>` saves a screenshot at each step.
 - Native: `node packages/mobile/apps/measure.ts --out packages/mobile/apps/yardstick.json` compiles each app's pages
   with `compileNativeApp` (keeping the routes whose page builds when others refuse); with `--styles` and
-  `MARKLESS_DRAGON_DIR`, each screen that builds also runs through Dragon and records `styled` (true, Dragon's refusal,
-  or null for a screen with no styles) (with `document.tsrx`, the app's `app.json`, the workspace module reader and stylesheets) and
+  `MARKLESS_DRAGON_DIR`, each screen that builds also runs through Dragon, asking for the exports the whole-app build
+  asks for (`appStyleRequests`, layout plans included), and records `styled` (true, Dragon's refusal,
+  or null for a screen with no styles) (with `document.tsui`, the app's `app.json`, the workspace module reader and stylesheets) and
   records, per screen, whether it builds and every error diagnostic (code, message, file, line). When
   `compileNativeApp` throws, every screen of that app records the message under the code `THROWN`. `yardstick.json` is
   that output.

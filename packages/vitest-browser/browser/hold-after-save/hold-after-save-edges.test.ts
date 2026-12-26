@@ -2,9 +2,9 @@ import { afterEach, beforeEach, expect, test } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
 import { poll } from '../back-revalidate/support.ts';
-import AddPage from './add-page.tsrx';
-import AfterSavePage from './after-save-page.tsrx';
-import HiddenListPage from './hidden-list-page.tsrx';
+import AddPage from './add-page.tsui';
+import AfterSavePage from './after-save-page.tsui';
+import HiddenListPage from './hidden-list-page.tsui';
 import { installServer, resetServer, server } from './server.ts';
 import {
 	answerSaveHoldReload,

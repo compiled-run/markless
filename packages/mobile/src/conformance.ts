@@ -83,7 +83,10 @@ export function nativeConformance(
 	const initialSelections = runtime.selections();
 	const start = runtime.start();
 	const steps = actions.map((action) => ({ action, journal: runtime.dispatch(action) }));
-	const leave = payload.cells.some((cell) => cell.async) ? runtime.leave() : [];
+	const leave =
+		payload.cells.some((cell) => cell.async) || payload.script?.services.includes('socket')
+			? runtime.leave()
+			: [];
 	return {
 		version: NATIVE_CONFORMANCE_VERSION,
 		payload,

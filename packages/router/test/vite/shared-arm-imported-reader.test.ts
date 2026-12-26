@@ -7,14 +7,14 @@ import { startBuiltServer } from '../../../../scripts/test-utils/built-server.ts
 import { launchBrowser } from '../../../../scripts/test-utils/browser.ts';
 import { buildFixture } from '../support/fixture-build.ts';
 
-// A component from another file, first shown by an @if, reads the live shared() value.
+// A component from another file, first shown by an @if, reads the live shared() value; so does a row whose text names the value.
 
 vi.setConfig({ testTimeout: 30_000 });
 
 const packagesRoot = resolve(import.meta.dirname, '../../..');
 
 const files = {
-	'document.tsrx': `import type { Children } from '@markless/core';
+	'document.tsui': `import type { Children } from '@markless/core';
 import { Html } from '@markless/router';
 
 export default function Document({ children }: { readonly children?: Children }) @{
@@ -26,7 +26,7 @@ export default function Document({ children }: { readonly children?: Children })
 	</Html>
 }
 `,
-	'components/account.tsrx': `import { computed, shared, state } from '@markless/core';
+	'components/account.tsui': `import { computed, shared, state } from '@markless/core';
 
 export const accountState = shared(() => {
 	const user = state({ name: '' });
@@ -43,16 +43,16 @@ export const accountState = shared(() => {
 	};
 });
 `,
-	'components/avatar.tsrx': `import { accountState } from './account.tsrx';
+	'components/avatar.tsui': `import { accountState } from './account.tsui';
 
 export function Avatar() @{
 	const account = accountState();
 	<span data-avatar>{account.name}{account.signedIn ? '!' : '?'}</span>
 }
 `,
-	'components/header.tsrx': `import { Link } from '@markless/router';
-import { accountState } from './account.tsrx';
-import { Avatar } from './avatar.tsrx';
+	'components/header.tsui': `import { Link } from '@markless/router';
+import { accountState } from './account.tsui';
+import { Avatar } from './avatar.tsui';
 
 export function Header() @{
 	const account = accountState();
@@ -70,14 +70,14 @@ export function Header() @{
 	</header>
 }
 `,
-	'components/list.tsrx': `import { shared, state } from '@markless/core';
+	'components/list.tsui': `import { shared, state } from '@markless/core';
 
 export const listState = shared(() => {
 	const list = state({ items: [] as string[] });
 	return list;
 });
 `,
-	'components/late.tsrx': `import { listState } from './list.tsrx';
+	'components/late.tsui': `import { listState } from './list.tsui';
 
 export function Late() @{
 	const list = listState();
@@ -93,8 +93,30 @@ export function Late() @{
 	</div>
 }
 `,
-	'pages/late.tsrx': `import { state } from '@markless/core';
-import { Late } from '../components/late.tsrx';
+	'components/basket.tsui': `import { shared, state } from '@markless/core';
+
+export const basket = shared(() => {
+	const chosen = state({ inks: [] as string[] });
+	return chosen;
+});
+`,
+	'pages/inks.tsui': `import { basket } from '../components/basket.tsui';
+
+const inks = ['red', 'blue'];
+
+export default function Inks() @{
+	<ul>
+		@for (const ink of inks; key ink) {
+			<li data-ink={ink}>
+				<span data-label>{basket.inks.includes(ink) ? 'In basket' : 'Not in basket'}</span>
+				<button type="button" data-add onClick={() => (basket.inks = [...basket.inks, ink])}>add</button>
+			</li>
+		}
+	</ul>
+}
+`,
+	'pages/late.tsui': `import { state } from '@markless/core';
+import { Late } from '../components/late.tsui';
 
 export default function LatePage() @{
 	let on = state(false);
@@ -106,13 +128,13 @@ export default function LatePage() @{
 	</section>
 }
 `,
-	'pages/index.tsrx': `import { Header } from '../components/header.tsrx';
+	'pages/index.tsui': `import { Header } from '../components/header.tsui';
 
 export default function Home() @{
 	<main><Header /><p data-page>home</p></main>
 }
 `,
-	'pages/other.tsrx': `import { Header } from '../components/header.tsrx';
+	'pages/other.tsui': `import { Header } from '../components/header.tsui';
 
 export default function Other() @{
 	<main><Header /><p data-page>other</p></main>
@@ -209,6 +231,21 @@ test("a component an @if shows writes the shared value on its first press", asyn
 	await page.waitForSelector('[data-pick]');
 	await page.click('[data-pick]');
 	await expect.poll(() => page.textContent('[data-late] ul')).toBe('got one');
+	expect(errors).toEqual([]);
+	await page.close();
+});
+
+test('a row whose text names the shared() value follows writes to it', async () => {
+	const page = await browser!.newPage();
+	const errors: string[] = [];
+	page.on('pageerror', (error) => errors.push(String(error)));
+	await page.goto(`${origin}/inks`);
+	const labels = () => page.locator('[data-label]').allTextContents();
+	expect(await labels()).toEqual(['Not in basket', 'Not in basket']);
+	await page.click('li[data-ink="blue"] [data-add]');
+	await expect.poll(labels).toEqual(['Not in basket', 'In basket']);
+	await page.click('li[data-ink="red"] [data-add]');
+	await expect.poll(labels).toEqual(['In basket', 'In basket']);
 	expect(errors).toEqual([]);
 	await page.close();
 });

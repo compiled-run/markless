@@ -47,10 +47,10 @@ export function BoxTrigger({ children }) @{
 	<button onClick={() => box.toggle()}>{children}</button>
 }`;
 
-const DEFINITION_ID = 'shared:src/box.tsrx#boxState';
+const DEFINITION_ID = 'shared:src/box.tsui#boxState';
 
 async function compileFamily() {
-	return compileTsrxModule({ filename: 'src/box.tsrx', source: FAMILY_SOURCE, symbols: [] });
+	return compileTsrxModule({ filename: 'src/box.tsui', source: FAMILY_SOURCE, symbols: [] });
 }
 
 type Family = Awaited<ReturnType<typeof compileFamily>>;
@@ -67,9 +67,9 @@ function handlers(family: Family): { readonly root: Extracted; readonly trigger:
 async function compileApp(family: Family) {
 	const { root, trigger } = handlers(family);
 	return compileTsrxModule({
-		filename: 'src/App.tsrx',
+		filename: 'src/App.tsui',
 		source: `import { state } from '@markless/core';
-	import { BoxRoot, BoxTrigger } from './box.tsrx';
+	import { BoxRoot, BoxTrigger } from './box.tsui';
 	export function App() @{
 		let seen = state('none');
 		<main>
@@ -123,8 +123,8 @@ test('both handlers copy the method body in and capture the same callback slot',
 		expect(source).toContain('context.graph.write(');
 		expect(source).toContain(`marklessInvokeCallbackSlot(context, "${DEFINITION_ID}/slot:onChange"`);
 		// Nothing of the factory-local instance survives the copy (the module id
-		// spells `box.tsrx`, which is not a reference to it).
-		expect(source).not.toMatch(/\bbox\.(?!tsrx)/);
+		// spells `box.tsui`, which is not a reference to it).
+		expect(source).not.toMatch(/\bbox\.(?!tsui)/);
 	}
 });
 

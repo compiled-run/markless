@@ -25,7 +25,7 @@ export default function Menu({ pages, replace, scroll }) @{
 			const result = await handler.call(
 				{ fs: routeTypegenFs(), parse: parseAst },
 				source,
-				'/project/menu.tsrx',
+				'/project/menu.tsui',
 			);
 			expect(result?.code).toContain('<a data-markless-router-link');
 			expect(result?.code).toContain('href={page.href}');
@@ -59,7 +59,7 @@ export default function Nav({ mode }) @{
 		const result = await handler.call(
 			{ fs: routeTypegenFs(), parse: parseAst },
 			source,
-			'/project/nav.tsrx',
+			'/project/nav.tsui',
 		);
 		expect(result?.code).toContain('<a data-markless-router-link href="/a">A</a>');
 		expect(result?.code).toContain(
@@ -86,7 +86,7 @@ export default function Nav({ mode }) @{
 		const plugin = anchorTransformPlugin();
 		const handler = (plugin.transform as { handler: Function }).handler;
 		(plugin.configResolved as Function)({ root: '/project' });
-		return handler.call({ fs: routeTypegenFs(), parse: parseAst }, source, '/project/nav.tsrx');
+		return handler.call({ fs: routeTypegenFs(), parse: parseAst }, source, '/project/nav.tsui');
 	}
 
 	it('lowers prefetch on a plain anchor the way it does on Link', async () => {
@@ -141,7 +141,7 @@ export default function Tag({ tag }) @{
 		const result = await handler.call(
 			{ fs: routeTypegenFs(), parse: parseAst },
 			source,
-			'/project/tag.tsrx',
+			'/project/tag.tsui',
 		);
 		expect(result?.code).toContain(
 			'<a data-markless-router-link href="#" class="nav-link"><i class="icon"></i>{tag}</a>',
@@ -264,17 +264,17 @@ export default function Home() {
 		expect(transformed).not.toContain('params=');
 	});
 
-	it('runs as a Vite transform for TSRX modules', () => {
+	it('runs as a Vite transform for TSUI modules', () => {
 		const plugin = anchorTransformPlugin();
-		expect(transformsId(plugin, '/project/pages/index.tsrx')).toBe(true);
-		expect(transformsId(plugin, '/project/pages/index.tsrx?markless-symbols')).toBe(true);
+		expect(transformsId(plugin, '/project/pages/index.tsui')).toBe(true);
+		expect(transformsId(plugin, '/project/pages/index.tsui?markless-symbols')).toBe(true);
 	});
 
-	it('leaves virtual modules, whose ids can end in .tsrx, to the plugin that made them', () => {
+	it('leaves virtual modules, whose ids can end in .tsui, to the plugin that made them', () => {
 		const plugin = anchorTransformPlugin();
 
-		expect(transformsId(plugin, '\0virtual:markless:render-data:pages%2Fdocs%2Findex.tsrx')).toBe(false);
-		expect(transformsId(plugin, '\0virtual:markless:payload:pages%2Fdocs%2Findex.tsrx')).toBe(false);
+		expect(transformsId(plugin, '\0virtual:markless:render-data:pages%2Fdocs%2Findex.tsui')).toBe(false);
+		expect(transformsId(plugin, '\0virtual:markless:payload:pages%2Fdocs%2Findex.tsui')).toBe(false);
 	});
 
 	it('transforms route-pattern markup from ids with package-cache-looking segments', async () => {
@@ -363,6 +363,29 @@ export default () => <Link href="/missing/[slug]" params={{ slug: "x" }} />;`,
 		).toThrow('Typed route error: /blog/[slug] requires params:\n- slug');
 	});
 
+	it('keeps a query written after a route pattern and fills only the path', () => {
+		expect(
+			transform(
+				`export default () => <a href="/blog/[slug]?tab=notes" params={{ slug: "hello" }} />;`,
+			),
+		).toContain('href="/blog/hello?tab=notes"');
+		expect(
+			transform(
+				`export default ({ slug }) => <a href="/blog/[slug]?tab=notes" params={{ slug }} />;`,
+			),
+		).toContain('href={__marklessRouteHref("/blog/[slug]", { slug }) + "?tab=notes"}');
+		expect(() =>
+			transform(
+				`export default () => <a href="/missing/[slug]?tab=notes" params={{ slug: "x" }} />;`,
+			),
+		).toThrow('Typed route error: /missing/[slug] does not match any route in pages/.');
+	});
+
+	it('leaves a static link whose query holds brackets as written', () => {
+		const source = `export default () => <a href="/about?ids[]=1">About</a>;`;
+		expect(transform(source)).toBe(source);
+	});
+
 	it('encodes dynamic and catch-all params', () => {
 		expect(__marklessRouteHref('/blog/[slug]', { slug: 'hello world' })).toBe(
 			'/blog/hello%20world',
@@ -412,7 +435,7 @@ function routeTypegenFs(): RouteTypegenFileSystem {
 			}
 
 			if (path === '/project/pages/blog') {
-				return [dirent('[slug].tsrx', 'file')];
+				return [dirent('[slug].tsui', 'file')];
 			}
 
 			throw notFound(path);

@@ -5,13 +5,16 @@ import { parseArgs } from 'node:util';
 import {
 	bootEmulator,
 	buildAndroidShell,
+	compilesAhead,
 	installProofApk,
 	saveEmulatorEvidence,
 	settleEmulator,
 	stopEmulator,
 	type BootedEmulator,
 } from './android.ts';
-import { ECHO_SERVER_PORT } from '../../proofs/ladder.ts';
+import { APP_SERVER_PORT, SERVER_PORTS } from '../../proofs/ladder.ts';
+import { startBuiltServer } from '../../../../scripts/test-utils/built-server.ts';
+import { buildAppServer } from './app-server.ts';
 import { startEchoServer } from './echo-server.ts';
 import { exec } from './exec.ts';
 import { instrumentFlow } from './flow.ts';
@@ -36,7 +39,9 @@ import { loadRung, type ProofRung } from './rung.ts';
 import { verdictCommand } from './verdict.ts';
 import { androidTools, cacheRoot } from './tools.ts';
 import { heldCheck } from './held-check.ts';
+import { hostCountsReader, readSpeedBudget, speedVerdict, type StepCounts } from './speed-budget.ts';
 import { androidLayoutCheck, iosLayoutCheck, LAYOUT_ORIENTATIONS, type LayoutOrientation } from './layout-check.ts';
+import { prepareDragonDir } from '../style-export.ts';
 
 const USAGE = `usage: markless-proof [options] <rung folder>...
        markless-proof verdict <dir>/ios.json <dir>/android.json
@@ -59,13 +64,19 @@ failure there stops the run. \`host-tests\` runs only those.
   --keep-devices         leave the devices this run booted running
   --keep-failures <dir>  copy each failed rung's Maestro output (and the emulator's logs and state) to <dir>/<rung>-<platform>/
   --held-check           after each rung's flow, hold each of its expected.json "held" texts and check the pressed state shows
+  --counts               read the host's work counts after every step of every rung (a rung with a speed-budget.json always
+                         does, and fails when a step does more work than it allows); the report holds each step's counts
+  --fault relayout       launch with the planted fault that lays every page out twice, which a speed budget must fail
   --layout-check portrait[,landscape]
                          after each rung's flow, open every styled page again in each orientation and compare every box the
                          phone drew with the phone's own browser at the same width (Dragon markless:native-check); reports in
                          <rung>/native-layout-check/
   --host-tests-simulator <name>
                          run the iOS host's own tests on this simulator instead (their style fixtures are laid out for an
-                         iPhone 17 at 3x, so rungs on another size of phone keep their host tests on one)`;
+                         iPhone 17 at 3x, so rungs on another size of phone keep their host tests on one)
+
+MARKLESS_PROOF_COMPILE_AHEAD=journeys|always|never: which Android installs are compiled ahead of time, as a shipped app's
+baseline profile has ART do (default journeys: the app rungs, whose launch is measured, and not the ladder's rungs).`;
 
 const harnessDir = import.meta.dirname;
 const mobileDir = resolve(harnessDir, '..', '..');
@@ -101,6 +112,7 @@ type PlatformOutcome = {
 	readonly failure: FlowFailure | null;
 	readonly installSeconds: number;
 	readonly flowSeconds: number;
+	readonly steps?: ReadonlyArray<StepCounts>;
 };
 
 const seconds = (since: number) => (performance.now() - since) / 1000;
@@ -156,6 +168,8 @@ async function main(argv: string[]): Promise<number> {
 			'host-tests-simulator': { type: 'string' },
 			'layout-check': { type: 'string' },
 			'held-check': { type: 'boolean', default: false },
+			counts: { type: 'boolean', default: false },
+			fault: { type: 'string' },
 			help: { type: 'boolean', default: false },
 		},
 	});
@@ -177,10 +191,22 @@ async function main(argv: string[]): Promise<number> {
 				throw new Error(`--layout-check takes ${LAYOUT_ORIENTATIONS.join(' and ')}, not ${o}`);
 			return o as LayoutOrientation;
 		});
+	process.env.MARKLESS_DRAGON_DIR = await prepareDragonDir();
 	const hosts = hostSources(values.host, platforms, values['ios-host'], values['android-host']);
 	const rungs: ProofRung[] = [];
 	for (const dir of positionals) rungs.push(await loadRung(resolve(dir)));
-	const flows = rungs.map((rung) => instrumentFlow(rung.flow, rung.expected, rung.flowPath));
+	if (values.fault !== undefined && values.fault !== 'relayout') throw new Error(`--fault is relayout, not ${values.fault}`);
+	const fault = values.fault === 'relayout';
+	const budgets = rungs.map((rung) => readSpeedBudget(rung.dir));
+	const flows = rungs.map((rung, index) =>
+		instrumentFlow(
+			rung.flow,
+			rung.expected,
+			rung.flowPath,
+			rung.app,
+			budgets[index] || values.counts || fault ? { fault } : undefined,
+		),
+	);
 	const tools = runs('android') ? await androidTools() : undefined;
 	const shells = join(harnessDir, 'shells');
 
@@ -257,6 +283,7 @@ async function main(argv: string[]): Promise<number> {
 							rung.assets.android,
 							rung.manifest,
 							join(work, 'android-app'),
+							compilesAhead(rung.name),
 						);
 					}
 					return { error: null, seconds: seconds(started) };
@@ -280,15 +307,21 @@ async function main(argv: string[]): Promise<number> {
 			}
 			const installs = await Promise.all(platforms.map(install));
 			// A rung that fetches reaches the test's echo server; the emulator's 127.0.0.1 is its own, so the port is forwarded.
-			const server = rung.expected.server === 'echo' ? await startEchoServer() : undefined;
-			if (server && emulator && tools)
-				await exec(tools.adb, [
-					'-s',
-					emulator.serial,
-					'reverse',
-					`tcp:${ECHO_SERVER_PORT}`,
-					`tcp:${ECHO_SERVER_PORT}`,
-				]);
+			// An app rung that fetches its own api/ routes reaches its web build, served as the runner serves it.
+			const server =
+				rung.expected.server === 'echo'
+					? await startEchoServer()
+					: rung.expected.server === 'app'
+						? await buildAppServer(rung.dir, join(work, 'app-server')).then(() =>
+								startBuiltServer(join(work, 'app-server', 'server', 'index.mjs'), {
+									port: APP_SERVER_PORT,
+									env: { PATH: process.env.PATH, HOST: '127.0.0.1' },
+								}),
+							)
+						: undefined;
+			const port = rung.expected.server && SERVER_PORTS[rung.expected.server];
+			if (server && port && emulator && tools)
+				await exec(tools.adb, ['-s', emulator.serial, 'reverse', `tcp:${port}`, `tcp:${port}`]);
 			try {
 				const keepFailure = async (platform: ProofPlatform) => {
 					if (!values['keep-failures']) return;
@@ -313,23 +346,34 @@ async function main(argv: string[]): Promise<number> {
 							flowSeconds: 0,
 						};
 					} else {
+						const device = platform === 'ios' ? simulator!.udid : emulator!.serial;
 						const result = await runFlow({
 							platform,
-							device: platform === 'ios' ? simulator!.udid : emulator!.serial,
+							device,
 							flow,
 							flowName: rung.name,
 							workDir: join(work, `${platform}-flow`),
 							screenshotDir: join(rung.dir, 'screenshots', platform),
 							reinstallDriver: !driverInstalled.has(platform),
+							...(flow.counts && { readCounts: await hostCountsReader({ platform, device, ...(tools && { adb: tools.adb }) }) }),
 						}).catch(async (error: unknown) => {
 							await keepFailure(platform);
 							throw error;
 						});
 						driverInstalled.add(platform);
+						const budget = budgets[index];
+						const speed =
+							result.counts && !result.failure
+								? speedVerdict({ steps: flow.steps, reads: result.counts, platform, ...(budget && { budget }) })
+								: undefined;
+						for (const step of speed?.steps ?? [])
+							console.log(`  counts ${rung.name} ${platform} ${step.step}: work ${JSON.stringify(step.work)} events ${JSON.stringify(step.events)}`);
+						for (const line of speed?.under ?? []) console.log(`  under its speed budget: ${line}`);
 						outcome = {
-							failure: result.failure,
+							failure: result.failure ?? speed?.failure ?? null,
 							installSeconds: installed.seconds,
 							flowSeconds: result.seconds,
+							...(speed && { steps: speed.steps }),
 						};
 						if (!result.failure && values['held-check']) {
 							const failed = await heldCheck({

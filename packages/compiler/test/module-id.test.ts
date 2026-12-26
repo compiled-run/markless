@@ -8,8 +8,8 @@ import { compileTsrxModulesWithInterfaces } from './multi-module-compile-support
 // absolute `filename`. The filename stays absolute for diagnostics only.
 
 const MACHINE_ROOT = '/Users/someone/dev/site';
-const FILENAME = `${MACHINE_ROOT}/src/Widget.tsrx`;
-const MODULE_ID = 'src/Widget.tsrx';
+const FILENAME = `${MACHINE_ROOT}/src/Widget.tsui`;
+const MODULE_ID = 'src/Widget.tsui';
 
 const WIDGET = `
 import { computed, element, shared, state, storage } from '@markless/core';
@@ -81,7 +81,7 @@ test('the same module id from two machines mints byte-identical ids and scope cl
 		symbols: [],
 	});
 	const elsewhere = await compileTsrxModule({
-		filename: `/home/ci/build/src/Widget.tsrx`,
+		filename: `/home/ci/build/src/Widget.tsui`,
 		moduleId: MODULE_ID,
 		source: WIDGET,
 		symbols: [],
@@ -126,7 +126,7 @@ export default function Family() @{
 `;
 
 const PAGE = `
-import { box } from '@acme/ui/src/box.tsrx';
+import { box } from '@acme/ui/src/box.tsui';
 
 export default function Page() @{
 	const b = box();
@@ -144,14 +144,14 @@ test('a factory computed copied out of a dependency rebases its imports between 
 			importSource: './helpers.ts',
 		},
 		{
-			filename: `${dependency}/box.tsrx`,
-			moduleId: 'node_modules/@acme/ui/src/box.tsrx',
+			filename: `${dependency}/box.tsui`,
+			moduleId: 'node_modules/@acme/ui/src/box.tsui',
 			source: FAMILY,
-			importSource: '@acme/ui/src/box.tsrx',
+			importSource: '@acme/ui/src/box.tsui',
 		},
 		{
-			filename: `${MACHINE_ROOT}/src/pages/page.tsrx`,
-			moduleId: 'src/pages/page.tsrx',
+			filename: `${MACHINE_ROOT}/src/pages/page.tsui`,
+			moduleId: 'src/pages/page.tsui',
 			source: PAGE,
 		},
 	]);
@@ -172,5 +172,5 @@ test('a factory computed copied out of a dependency rebases its imports between 
 		'import { shout } from "../../node_modules/@acme/ui/src/helpers.ts";',
 	);
 	expect(emitted(page!)).not.toContain(MACHINE_ROOT);
-	expect(emitted(page!)).toContain('shared:node_modules/@acme/ui/src/box.tsrx#box');
+	expect(emitted(page!)).toContain('shared:node_modules/@acme/ui/src/box.tsui#box');
 });

@@ -6,6 +6,7 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { isAbsolute } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import type { ClientGraphGate } from './build/runtime-parts.ts';
 import {
 	type ArtifactChildMaterialization,
 	type CaptureAnalysisArtifact,
@@ -40,6 +41,7 @@ import {
 	planLinkedModuleChildren,
 	uniqueLinkedModuleChildren,
 } from '@markless/compiler';
+import { isMarklessSourceFile } from '@markless/compiler/source-files';
 import { dirname, relative, resolve } from 'pathe';
 import { withQuery } from 'ufo';
 import type { BuildDelegateLoader, DelegateSpecifierResolve } from './build/delegate-loader.ts';
@@ -62,7 +64,7 @@ export type LinkResolveContext = {
 	resolve(
 		source: string,
 		importer?: string,
-		options?: { readonly skipSelf?: boolean },
+		options?: { readonly skipSelf?: boolean; readonly custom?: Readonly<Record<string, unknown>> },
 	): Promise<ResolvedImport>;
 };
 
@@ -72,8 +74,11 @@ export type LinkLoadContext = {
 };
 
 export type LinkForceOptions = Pick<
-	MarklessRolldownOptions & { prerenderWakeChannel?: boolean },
-	'dev' | 'devServer' | 'prerenderWakeChannel'
+	MarklessRolldownOptions & {
+		prerenderWakeChannel?: boolean;
+		callerDecided?: { readonly gate: Pick<ClientGraphGate, 'published'> };
+	},
+	'dev' | 'devServer' | 'prerenderWakeChannel' | 'callerDecided'
 >;
 
 export type LinkGraphReaders = {
@@ -157,7 +162,8 @@ async function resolveModuleLinkRequests(
 				moduleLinkResolutionKey(request.specifier, request.parent),
 				id === undefined
 					? {
-							id: pathname(fallbackSource(request.parent, request.specifier)),
+							// Already query-free; pathname() would read a `#` subpath import as a URL hash and return "".
+							id: fallbackSource(request.parent, request.specifier),
 							external: false,
 							kind: 'fallback' as const,
 						}
@@ -206,7 +212,7 @@ export async function linkBarrelComponentInterfaces(
 	readonly children: ReadonlyArray<LinkedModuleChildResolution>;
 }> {
 	const resolution: Record<string, string | null> = {};
-	// Imports the caller already resolved: a `.tsrx` one is followed for its re-exports at no further resolve.
+	// Imports the caller already resolved: a `.tsui` one is followed for its re-exports at no further resolve.
 	const imported = new Set<string>();
 	for (const resolved of resolvedImports)
 		if (!resolved.externalized) {
@@ -350,7 +356,7 @@ async function packageBarrelSpecifiers(
 	return new Map(entries.filter((entry) => entry !== null));
 }
 
-const MARKLESS_SOURCE_FILE = /\.(?:m?ts|tsx|tsrx)$/;
+const MARKLESS_SOURCE_FILE = /\.(?:m?ts|tsx|tsui)$/;
 
 const shipsMarklessSourceByDirectory = new Map<string, boolean>();
 
@@ -391,7 +397,9 @@ async function barrelModuleInterface(
 	if (!existsSync(filename) || !statSync(filename).isFile()) return null;
 	watchFile?.(filename);
 	await yieldToEventLoop();
-	const compiled = await compileTsrxModule(compileInput(filename, readFileSync(filename, 'utf8')));
+	const compiled = await compileTsrxModule(
+		compileInput(filename, readFileSync(filename, 'utf8')),
+	);
 	return compiled.moduleGraphInterface;
 }
 
@@ -428,8 +436,16 @@ export async function forceImportedModules(
 			metadata.waitsOn(environment, child.source, pathname(child.parent))
 				? undefined
 				: artifact?.provisionalUntil;
+		// A dev failure may come from an import edited since, which invalidates only that import, so it compiles again.
+		const staleFailure =
+			options.dev === true &&
+			metadata.compileFailedAndIdle(environment, child.source) &&
+			!metadata.waitsOn(environment, child.source, pathname(child.parent));
 		const loadSource =
-			linkedModuleLoadSource(child, artifact !== undefined && pendingRequest === undefined) &&
+			linkedModuleLoadSource(
+				child,
+				artifact !== undefined && pendingRequest === undefined && !staleFailure,
+			) &&
 			(pendingRequest ?? firstLoadSource(child.source, environment, options));
 		if (loadSource !== undefined) {
 			await metadata.whileWaiting(
@@ -440,7 +456,7 @@ export async function forceImportedModules(
 					if (options.dev === true) {
 						await options.devServer?.transformRequest(loadSource, environment);
 					} else if (typeof context.load === 'function') {
-						await context.load({ id: loadSource });
+						await loadPublished(context, loadSource, options);
 					}
 				},
 			);
@@ -470,12 +486,22 @@ export async function forceImportedModules(
 				// Sequential, and it has to stay that way: loading these in parallel let
 				// module registration land in completion order, so an unchanged tree built
 				// different chunk contents (and a different chunk COUNT) run to run.
-				for (const id of plan.claimSources) await context.load({ id });
+				for (const id of plan.claimSources) await loadPublished(context, id, options);
 			}
 		}
 		if (plan.seal) await metadata.sealSourceSymbolClaims(environment, child.source);
 	}
 	return await awaitChildClaimPublications(metadata, children, environment);
+}
+
+// A component held back for its callers has published what its importers read; waiting for its code would wait for them.
+async function loadPublished(
+	context: LinkLoadContext,
+	id: string,
+	{ callerDecided }: LinkForceOptions,
+): Promise<void> {
+	const load = context.load!({ id });
+	await (callerDecided ? Promise.race([load, callerDecided.gate.published(id)]) : load);
 }
 
 // The claim plan loads the symbols module anyway; a plain one forced here joins the graph only when no variant had started yet.
@@ -595,7 +621,8 @@ export function warnDelegateImportFailures(
 
 // A dependency that ships TypeScript source: Node refuses to type-strip under
 // node_modules, so a plain `import()` can never load one of these.
-const SOURCE_SHIPPED_DELEGATE = /\.(?:m|c)?tsx?$|\.tsrx$/;
+const isSourceShippedDelegate = (source: string) =>
+	/\.(?:m|c)?tsx?$/.test(source) || isMarklessSourceFile(source);
 
 // How a delegate module is executed. The build environment's module runner is
 // the only loader that can run a source-shipped package, because it applies the
@@ -626,7 +653,7 @@ export function createDelegateModuleCache() {
 			let firstMessage: string | undefined;
 			// The runner runs first for source-shipped delegates; a plain `import()`
 			// of raw TypeScript is refused before it can produce a module.
-			for (const load of importModule && SOURCE_SHIPPED_DELEGATE.test(source)
+			for (const load of importModule && isSourceShippedDelegate(source)
 				? [importModule, nodeImport]
 				: [nodeImport, ...(importModule ? [importModule] : [])]) {
 				try {
@@ -694,13 +721,14 @@ function buildDelegateSpecifierResolve(context: LinkResolveContext): DelegateSpe
 export function moduleLinkArtifact(
 	result: Pick<
 		TransformTsrxModuleResult,
-		'interfaceHash' | 'moduleGraphInterface' | 'moduleImports' | 'artifactChildren'
+		'interfaceHash' | 'moduleGraphInterface' | 'moduleImports' | 'artifactChildren' | 'compiledRecords'
 	>,
 ): MarklessModuleLinkArtifact {
 	return {
 		interfaceHash: result.interfaceHash,
 		moduleGraphInterface: result.moduleGraphInterface,
 		moduleImports: result.moduleImports,
+		...(result.compiledRecords ? { compiledRecords: result.compiledRecords } : {}),
 		delegateChildren: delegateChildResolutionRequests(result.artifactChildren).length > 0,
 	};
 }

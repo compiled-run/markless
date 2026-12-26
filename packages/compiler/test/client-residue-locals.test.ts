@@ -9,7 +9,7 @@ test.each([
 	'client residue preserves $name local dependencies per render',
 	async ({ name, prop, first, second, tag }) => {
 		const result = await compileTsrxModule({
-			filename: `src/${name}.tsrx`,
+			filename: `src/${name}.tsui`,
 			source: `export function ${name}({ ${prop}, format }) @{
 	const ${first} = format(${prop} ?? '');
 	const ${second} = ${first} === '' ? 'true' : 'false';
@@ -42,9 +42,35 @@ test.each([
 	},
 );
 
+test.each(['export function Counter()', 'export const Counter = () =>'])(
+	'`%s` reads its state from the page, not from the initial value',
+	async (head) => {
+		const result = await compileTsrxModule({
+			filename: 'src/Counter.tsui',
+			source: `import { state } from '@markless/core';
+${head} @{
+	const count = state(1);
+	const step = 3;
+	<div><button onClick={() => { count++; }}>Add</button>@if (count + step > 5) { <p>Many</p> }</div>
+}`,
+			symbols: [],
+		});
+		const definition = result.publicRenderModule.componentDefinitions.find(
+			({ name }) => name === 'Counter',
+		)!;
+		const reader = new Function(`return (${definition.residueReaderSource});`)();
+		const countId = result.semanticGraph.graphBindings.find(({ name }) => name === 'count')!.id;
+		const context = (count: number) => ({
+			read: (id: string) => (id === countId ? count : undefined),
+		});
+		expect(reader({ source: 'count + step > 5' }, context(1))).toBe(false);
+		expect(reader({ source: 'count + step > 5' }, context(4))).toBe(true);
+	},
+);
+
 test('client render evaluates local and nested repeat collections', async () => {
 	const result = await compileTsrxModule({
-		filename: '/groups.tsrx',
+		filename: '/groups.tsui',
 		source: `export function Groups({ groups }) @{
 			const sections = groups.map(group => ({ ...group, title: group.title.toUpperCase() }));
 			<section>@for (const section of sections; key section.title) {
@@ -86,7 +112,7 @@ test.each([
 	'client $component state initializers share component-local derived objects',
 	async ({ component, property, tag }) => {
 		const result = await compileTsrxModule({
-			filename: '/state-local.tsrx',
+			filename: '/state-local.tsui',
 			source: `import { state } from '@markless/core';
 		export function ${component}({ label, format }) @{
 			const model = { selected: { ${property}: format(label) } };
@@ -145,7 +171,7 @@ test.each([
 	'a $name row calling $fn(), a function its component declares, reads it in the client reader',
 	async ({ name, fn, list, item, field }) => {
 		const result = await compileTsrxModule({
-			filename: `src/${name}.tsrx`,
+			filename: `src/${name}.tsui`,
 			source: `import { state } from '@markless/core';
 export function ${name}() @{
 	let ${list} = state([{ id: 'a', ${field}: 1 }, { id: 'b', ${field}: 3 }]);

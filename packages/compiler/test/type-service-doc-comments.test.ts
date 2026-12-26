@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import ts from 'typescript';
+import { syntaxErrors } from '../../../scripts/test-utils/typescript.ts';
 import { compileTsrxForTypeService } from '../src/type-service.ts';
 
 const source = `import { state } from '@markless/core';
@@ -27,7 +27,7 @@ export default function Widget({ label }: WidgetProps) @{
 `;
 
 test('doc comments on top-level declarations reach the type-service output', () => {
-	const result = compileTsrxForTypeService(source, 'Widget.tsrx', { loose: true });
+	const result = compileTsrxForTypeService(source, 'Widget.tsui', { loose: true });
 
 	expect(result.errors).toEqual([]);
 	expect(result.code).toContain(' * Renders a widget.');
@@ -46,9 +46,9 @@ test('doc comments on top-level declarations reach the type-service output', () 
 });
 
 test('carried doc comments leave the emitted module parseable and correctly mapped', () => {
-	const result = compileTsrxForTypeService(source, 'Widget.tsrx', { loose: true });
+	const result = compileTsrxForTypeService(source, 'Widget.tsui', { loose: true });
 
-	expect(parseDiagnostics(result.code)).toEqual([]);
+	expect(syntaxErrors(result.code)).toEqual([]);
 	expectExactMapping(result, 'count++');
 	expectExactMapping(result, 'label', 'last');
 	expectExactMapping(result, 'WidgetProps');
@@ -63,15 +63,17 @@ export default function Widget({ label }: { label: string; tone: Tone }) @{
 }
 `;
 
-	const result = compileTsrxForTypeService(plain, 'Widget.tsrx', { loose: true });
+	const result = compileTsrxForTypeService(plain, 'Widget.tsui', { loose: true });
 
 	expect(result.code).toBe(
-		`/** @jsxImportSource @markless/typescript-plugin */
+		`/** @jsxImportSource @markless/compiler */
 import { state } from '@markless/core';
 type Tone = 'quiet' | 'loud';
-export default function Widget({ label }: { label: string; tone: Tone }) {
+export default function Widget(props: { label: string; tone: Tone }) {
+return (({ label }: typeof props) => {
 let count = state(0);
 return <button onClick={() => count++}>{label}</button>;
+})(props);
 }`,
 	);
 });
@@ -97,12 +99,4 @@ function expectExactMapping(
 		),
 		`exact mapping for ${text}`,
 	).toBeDefined();
-}
-
-function parseDiagnostics(code: string): string[] {
-	return ts
-		.createSourceFile('virtual.tsx', code, ts.ScriptTarget.ES2022, true, ts.ScriptKind.TSX)
-		.parseDiagnostics.map((diagnostic) =>
-			ts.flattenDiagnosticMessageText(diagnostic.messageText, '\n'),
-		);
 }

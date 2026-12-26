@@ -576,7 +576,17 @@
 					}
 				]
 			}
-		]
+		],
+		"readers": {
+			"cells": {
+				"state:shown": {
+					"nodes": [
+						"branch-site:0"
+					]
+				}
+			},
+			"always": {}
+		}
 	},
 	"initial": [
 		[

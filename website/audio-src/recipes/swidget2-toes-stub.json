@@ -1,0 +1,75 @@
+{
+	"event": "swidget2-toes-stub",
+	"range": [
+		140,
+		400
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "A toe stubbed on furniture: one real body hit on a wooden shelf, a dull thud with a light rattle of the things on it (roisin.gleeson), three of its hits, about 300 ms",
+			"vary": {
+				"pitch": 0.6,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/653107.mp3@3100+330",
+						"freesound/653107.mp3@6780+330",
+						"freesound/653107.mp3@15800+330"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 70
+						}
+					],
+					"env": {
+						"attack": 1,
+						"hold": 150,
+						"decay": 170
+					},
+					"gain": 0
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 25
+			}
+		},
+		{
+			"take": "b",
+			"says": "Three more hits of the same shelf, so a run of presses never repeats one thud, about 300 ms",
+			"vary": {
+				"pitch": 0.6,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/653107.mp3@12870+330",
+						"freesound/653107.mp3@20410+330",
+						"freesound/653107.mp3@30300+330"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 70
+						}
+					],
+					"env": {
+						"attack": 1,
+						"hold": 150,
+						"decay": 170
+					},
+					"gain": 0
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 25
+			}
+		}
+	]
+}

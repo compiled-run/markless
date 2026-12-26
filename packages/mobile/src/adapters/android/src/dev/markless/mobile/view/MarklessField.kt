@@ -4,6 +4,8 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.os.SystemClock
 import android.view.KeyEvent
+import android.view.MotionEvent
+import android.view.ViewConfiguration
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InputConnectionWrapper
@@ -11,6 +13,7 @@ import android.graphics.Rect
 import android.view.View
 import android.widget.EditText
 import android.widget.ImageButton
+import kotlin.math.hypot
 
 /**
  * An `<input>` or `<textarea>` whose `keydown` and `paste` handlers run as Chrome on Android runs them for its on-screen
@@ -40,6 +43,28 @@ class MarklessField(context: Context) : EditText(context) {
 	override fun onFocusChanged(focused: Boolean, direction: Int, previouslyFocusedRect: Rect?) {
 		super.onFocusChanged(focused, direction, previouslyFocusedRect)
 		showClear()
+	}
+
+	private var downAt: Pair<Float, Float>? = null
+	private var dragged = false
+
+	/** A touch that moved past the touch slop is a drag, which Chrome does not let focus a field: it ends as a cancel. */
+	override fun onTouchEvent(event: MotionEvent): Boolean {
+		when (event.actionMasked) {
+			MotionEvent.ACTION_DOWN -> {
+				downAt = event.rawX to event.rawY
+				dragged = false
+			}
+			MotionEvent.ACTION_MOVE -> downAt?.let { (x, y) ->
+				val slop = ViewConfiguration.get(context).scaledTouchSlop
+				if (hypot(event.rawX - x, event.rawY - y) > slop) dragged = true
+			}
+			MotionEvent.ACTION_UP -> if (dragged && !isFocused) {
+				val cancel = MotionEvent.obtain(event).apply { action = MotionEvent.ACTION_CANCEL }
+				return super.onTouchEvent(cancel).also { cancel.recycle() }
+			}
+		}
+		return super.onTouchEvent(event)
 	}
 
 	override fun onTextChanged(text: CharSequence?, start: Int, lengthBefore: Int, lengthAfter: Int) {

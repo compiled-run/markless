@@ -1,0 +1,39 @@
+{
+	"event": "deploying-hosts-unplug",
+	"range": [
+		100,
+		450
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "The phone dock lifted out of its socket: a real plug pulled from a wall socket (_MC5_), about 350 ms",
+			"vary": {
+				"pitch": 0.4,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/594300.mp3@120+380"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 80
+						}
+					],
+					"env": {
+						"attack": 2,
+						"hold": 200,
+						"decay": 150
+					}
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 20
+			}
+		}
+	]
+}

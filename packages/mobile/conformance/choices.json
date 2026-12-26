@@ -336,7 +336,22 @@
 					}
 				]
 			}
-		]
+		],
+		"readers": {
+			"cells": {
+				"state:n": {
+					"nodes": [
+						"branch-site:0"
+					]
+				},
+				"state:tab": {
+					"nodes": [
+						"branch-site:1"
+					]
+				}
+			},
+			"always": {}
+		}
 	},
 	"initial": [
 		[

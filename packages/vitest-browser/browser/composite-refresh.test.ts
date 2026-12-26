@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import Page from './fixtures/composite-refresh-page.tsrx';
+import Page from './fixtures/composite-refresh-page.tsui';
 
 // A composite expression over a shared instance read has to follow a write the
 // same way the plain path read beside it does. Before the synthetic computed

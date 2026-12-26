@@ -402,7 +402,22 @@
 								}
 							}
 						}
-					]
+					],
+					"readers": {
+						"cells": {
+							"state:picks": {
+								"nodes": [
+									"component-edge:0/h4:text0",
+									"component-edge:0/component-edge:0/h6",
+									"component-edge:0/component-edge:0/h6:text0"
+								],
+								"cases": [
+									"case:component-edge:0/component-edge:0/h6#hidden"
+								]
+							}
+						},
+						"always": {}
+					}
 				}
 			}
 		]

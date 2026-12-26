@@ -17,8 +17,9 @@ it('keeps the frame its own preloads and drops the site-wide list the bundler in
 		'/build/frame.js',
 		{
 			'ShantellSans-latin-variable.woff2': '/assets/shantell-1.woff2',
-			'JoyElia-Regular.woff2': '/assets/joy-2.woff2',
-			'JoyElia-Bold.woff2': '/assets/joy-bold-3.woff2',
+			'JoyElia-Regular-site.woff2': '/assets/joy-2.woff2',
+			'JoyElia-Bold-site.woff2': '/assets/joy-bold-3.woff2',
+			'Recursive-upright-300-800.woff2': '/assets/recursive-4.woff2',
 		},
 		['/build/runtime.js'],
 	);
@@ -32,8 +33,16 @@ it('keeps the frame its own preloads and drops the site-wide list the bundler in
 	expect(kept).not.toContain('/build/a.js');
 	expect(kept).not.toContain('/build/b.js');
 	expect(kept).toContain('<body class="code-stage" data-code-frame>');
-	for (const font of ['/assets/shantell-1.woff2', '/assets/joy-2.woff2', '/assets/joy-bold-3.woff2'])
+	for (const font of ['/assets/shantell-1.woff2', '/assets/joy-2.woff2', '/assets/joy-bold-3.woff2', '/assets/recursive-4.woff2'])
 		expect(kept).toContain(`url('${font}')`);
+});
+
+it('names Shantell Sans as the brand face in a frame built without the brand files', () => {
+	const html = codeFrameHtml('/build/frame.js', { 'ShantellSans-latin-variable.woff2': '/assets/shantell-1.woff2' });
+	expect(html).not.toContain('JoyElia');
+	expect(html).toContain(
+		"@font-face{font-family:'Joy Elia';font-weight:400 700;font-display:swap;src:url('/assets/shantell-1.woff2') format('woff2')}",
+	);
 });
 
 type Hook = { handler: (this: unknown, id: string) => string | null };

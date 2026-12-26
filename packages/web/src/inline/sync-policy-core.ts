@@ -20,8 +20,17 @@ export function runSyncPolicyActions(
 	event: SyncPolicyDomEvent,
 ): void {
 	// The analyzer's in-place policy cancels only after every listener has run (serializer `isInPlaceSubmitPolicy`, not imported so it ships no module).
-	if (!('branches' in policy) && policy.when.type === 'submits-in-place')
-		return void inPlaceSubmission(event as unknown as SubmitEvent, true);
+	if (!('branches' in policy) && policy.when.type === 'submits-in-place') {
+		const methods = policy.when.methods ?? ['post'];
+		if (methods.includes('post')) inPlaceSubmission(event as unknown as SubmitEvent, true);
+		// The page's boot carries the GET check (IN_PLACE_NAVIGATION), so a page with no such form ships none of it.
+		if (methods.includes('get'))
+			(globalThis as { __mGo?: (event: SubmitEvent, later: true) => unknown }).__mGo?.(
+				event as unknown as SubmitEvent,
+				true,
+			);
+		return;
+	}
 	for (const branch of syncPolicyBranches(policy)) {
 		if (!evaluateSyncPolicy(branch.when, graph, event)) continue;
 

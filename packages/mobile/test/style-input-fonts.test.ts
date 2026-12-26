@@ -15,7 +15,7 @@ test("an app's @font-face files reach its style input: each url as the CSS spell
 	]);
 });
 
-test('only relative urls name files: a remote, data:, root-relative or local() source is left for Dragon to name', () => {
+test('without a file the app serves, only relative urls name files: a remote, data:, root-relative or local() source is left for Dragon to name', () => {
 	const cssText = `@font-face { font-family: A; src: url(https://cdn.test/a.ttf), url(data:font/ttf;base64,AA==), url(/fonts/a.ttf), local(A), url('../fonts/My%20Face.ttf?v=2#x'); }
 .x { background: url(./bg.png); }`;
 	expect(stylesheetFonts([{ file: 'app/styles/app.css', cssText }])).toEqual([
@@ -104,4 +104,19 @@ test('pages at different depths that share one web font give one face: Dragon de
 	expect(nativeAppStyle(pages).fonts).toEqual([
 		{ id: 'sha256:cc', file: 'native-style-input/dragon-decoded-fonts/cc.ttf' },
 	]);
+});
+
+test('a root-relative url names the file the app serves there: the font in its public folder', async () => {
+	const build = await compileRungApp(join(import.meta.dirname, '..', 'proofs', 's76-vite-css-plugin'));
+	const [page] = build.styleInputs;
+	expect(page!.input.fonts).toEqual([
+		{
+			url: '/fonts/Lato-Regular.ttf',
+			file: 'packages/mobile/proofs/s76-vite-css-plugin/public/fonts/Lato-Regular.ttf',
+		},
+	]);
+	const cssText = '@font-face { src: url(/fonts/a.ttf), url(/fonts/missing.ttf) }';
+	expect(
+		stylesheetFonts([{ file: 'app/styles/app.css', cssText, served: { '/fonts/a.ttf': 'app/public/fonts/a.ttf' } }]),
+	).toEqual([{ url: '/fonts/a.ttf', file: 'app/public/fonts/a.ttf' }]);
 });

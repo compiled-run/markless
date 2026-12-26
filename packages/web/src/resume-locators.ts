@@ -13,7 +13,7 @@ import {
 import { marklessElementAt, pageNodes } from './resume-anchor-census.ts';
 import { censusElements, spliceCensus } from './resume-census.ts';
 import { qualifiedElementHandleId } from './resume-handle-qualifier.ts';
-import { PROTOCOL_LOCATOR_PATHS_ATTRIBUTE } from '../../serializer/src/protocol-locator-paths.ts';
+import { PROTOCOL_LOCATOR_PATHS_ATTRIBUTE } from '../../serializer/src/protocol/locator-paths.ts';
 
 export function materializeDomLocators(
 	root: ResumeDomElement,
@@ -167,7 +167,8 @@ export function materializeElementHandles(
 	function rowMembers(id: string): ResumeDomElement[] {
 		const members: ResumeDomElement[] = [];
 		for (const handle of rowHandles) {
-			if (handle.handleId !== id && handle.name !== id) continue;
+			if (![handle.handleId, handle.handleId.replace(HANDLE_INSTANCE_PATH, ''), handle.name].includes(id))
+				continue;
 			const parent = elementsByHostId.get(handle.repeat.parentHostNodeId);
 			const onScreen = parent?.__marklessRepeatRows?.get(handle.repeat.id);
 			// Until its list wires, the parent's elements as served.

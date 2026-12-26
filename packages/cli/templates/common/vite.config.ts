@@ -4,13 +4,18 @@ import { defineConfig } from 'vite-plus';
 
 export default defineConfig({
 	plugins: [markless(), router()],
+	test: {
+		passWithNoTests: true,
+	},
 	lint: {
-		ignorePatterns: ['markless-router-env.d.ts'],
+		categories: { correctness: 'error' },
 	},
 	fmt: {
 		useTabs: true,
 		tabWidth: 4,
 		printWidth: 100,
 		singleQuote: true,
+		// pnpm rewrites pnpm-workspace.yaml in its own layout whenever it records a setting.
+		ignorePatterns: ['pnpm-workspace.yaml'],
 	},
 });

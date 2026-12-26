@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from 'vitest';
-import { STORAGE_SLOT_SYMBOL_KEY, storageCookieName } from '../../serializer/src/storage-slot.ts';
+import { STORAGE_SLOT_SYMBOL_KEY, storageCookieName } from '../../serializer/src/storage/slot.ts';
 import { cleanup, renderSSRPhased, type SsrRenderResult } from '../src/index.ts';
-import StorageBindings from './fixtures/storage-bindings.tsrx';
+import StorageBindings from './fixtures/storage-bindings.tsui';
 
 const cookieName = storageCookieName('manager');
 

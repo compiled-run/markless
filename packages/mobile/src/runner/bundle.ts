@@ -7,6 +7,7 @@ import type { LadderRung } from '../../proofs/ladder.ts';
 import { instrumentFlow, type InstrumentedFlow } from '../harness/flow.ts';
 import { PROOF_PLATFORMS, type ProofPlatform } from '../harness/proof-app.ts';
 import { loadRung, type ProofAssets } from '../harness/rung.ts';
+import { readSpeedBudget, type SpeedBudget } from '../harness/speed-budget.ts';
 import type { DeviceManifest } from '../permissions.ts';
 import { dragonDir } from '../style-export.ts';
 import { bundleMobile, bundleRung, type JobSpec, JOB_VERSION, writeJson } from './store.ts';
@@ -14,6 +15,8 @@ import { bundleMobile, bundleRung, type JobSpec, JOB_VERSION, writeJson } from '
 const mobileDir = resolve(import.meta.dirname, '..', '..');
 export const repoRoot = resolve(mobileDir, '..', '..');
 export const proofsDir = join(mobileDir, 'proofs');
+/** The yardstick apps, whose rungs a failed job names as bare folder names like the proofs. */
+const appsDir = join(mobileDir, 'apps');
 
 /** The folders a run reads besides the rungs, relative to the mobile package: hosts, their tests' vectors, the shells. */
 const HOST_FOLDERS = [
@@ -26,14 +29,18 @@ const HOST_FOLDERS = [
 /** Build output and the hosts' own screenshots: never inputs. */
 const SKIPPED = new Set(['.build', 'build', 'out', 'screenshots', '.swiftpm', 'node_modules']);
 
-/** A rung folder named on the command line: a path, or a folder name under `proofs/`. */
+/** A rung folder named on the command line or by a failed job: a path, or a folder name under `proofs/` or `apps/`. */
 export function rungDir(name: string): string {
 	const asPath = resolve(name);
 	if (existsSync(join(asPath, 'expected.json'))) return asPath;
-	const underProofs = join(proofsDir, name);
-	if (existsSync(join(underProofs, 'expected.json'))) return underProofs;
+	const found = [proofsDir, appsDir]
+		.map((dir) => join(dir, name))
+		.filter((dir) => existsSync(join(dir, 'expected.json')));
+	if (found.length > 1)
+		throw new Error(`${name} names a rung under both ${found.map((dir) => relative(process.cwd(), dir)).join(' and ')}`);
+	if (found[0]) return found[0];
 	throw new Error(
-		`${name} is not a rung folder (no expected.json there or under ${relative(process.cwd(), proofsDir)})`,
+		`${name} is not a rung folder (no expected.json there or under ${relative(process.cwd(), proofsDir)} or ${relative(process.cwd(), appsDir)})`,
 	);
 }
 
@@ -49,6 +56,8 @@ export type BundledRung = {
 	readonly server?: LadderRung['server'];
 	/** Set when the rung did not build: it fails at `build` on every platform without reaching a phone. */
 	readonly buildError?: string;
+	/** The most work each step of the journey may do, from the rung's speed-budget.json. */
+	readonly speedBudget?: SpeedBudget;
 };
 
 const git = (args: string[]) =>
@@ -61,6 +70,8 @@ export async function writeBundle(input: {
 	readonly platforms: ReadonlyArray<ProofPlatform>;
 	readonly host: 'adapters' | 'stub';
 	readonly log: (line: string) => void;
+	/** Launch every rung with the planted relayout fault, which its speed budget must fail. */
+	readonly fault?: boolean;
 }): Promise<JobSpec> {
 	const mobile = bundleMobile(input.job);
 	for (const folder of HOST_FOLDERS) {
@@ -81,11 +92,14 @@ export async function writeBundle(input: {
 		let bundled: BundledRung;
 		try {
 			const rung = await loadRung(dir);
+			const speedBudget = readSpeedBudget(dir);
+			const counts = speedBudget || input.fault ? { fault: input.fault ?? false } : undefined;
 			bundled = {
 				name,
-				flow: instrumentFlow(rung.flow, rung.expected, rung.flowPath),
+				flow: instrumentFlow(rung.flow, rung.expected, rung.flowPath, rung.app, counts),
 				manifest: rung.manifest,
 				...(rung.expected.server ? { server: rung.expected.server } : {}),
+				...(speedBudget && { speedBudget }),
 			};
 			for (const platform of PROOF_PLATFORMS)
 				writeAssets(join(out, 'assets', platform), rung.assets[platform]);

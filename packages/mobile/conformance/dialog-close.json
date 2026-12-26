@@ -249,7 +249,22 @@
 					}
 				]
 			}
-		]
+		],
+		"readers": {
+			"cells": {
+				"state:closes": {
+					"nodes": [
+						"h3:text0"
+					]
+				},
+				"state:log": {
+					"nodes": [
+						"h4:text0"
+					]
+				}
+			},
+			"always": {}
+		}
 	},
 	"initial": [
 		[

@@ -38,7 +38,7 @@ export function Page() @{
 `;
 
 const compile = (source: string) =>
-	compileTsrxModule({ filename: 'src/RowSlots.tsrx', source, symbols: [] });
+	compileTsrxModule({ filename: 'src/RowSlots.tsui', source, symbols: [] });
 
 test('a computed only row slots read is served, so rows know what they painted', async () => {
 	const compiled = await compile(COMPUTED_ROWS);
@@ -58,15 +58,72 @@ test('a row slot reading a shared() member follows that member’s graph node', 
 	);
 	expect(slot).toMatchObject({
 		source: "chosen.name === item.name ? 'on' : 'off'",
-		reads: [{ graphNodeId: 'shared:src/RowSlots.tsrx#choice/state:chosen', path: ['name'] }],
+		reads: [{ graphNodeId: 'shared:src/RowSlots.tsui#choice/state:chosen', path: ['name'] }],
 	});
+});
+
+// The instance's name as a word inside a string is not a use of the instance.
+const sharedRowsShowing = (row: string) => `
+import { shared, state } from '@markless/core';
+${ITEMS}
+export const basket = shared(() => {
+	const held = state({ names: [] as string[] });
+	return held;
+});
+export function Page() @{
+	<ul>
+		@for (const item of ITEMS; key item.name) {
+			<li>${row}</li>
+		}
+	</ul>
+}
+`;
+
+test('a row slot whose string names the shared() local still follows its graph node', async () => {
+	const compiled = await compile(
+		sharedRowsShowing(
+			"<span>{basket.names.includes(item.name) ? 'In basket' : 'Not in basket'}</span>",
+		),
+	);
+	expect(compiled.protocolView.keyedRepeats?.[0]?.rowTemplate?.textSlots).toEqual([
+		expect.objectContaining({
+			reads: [{ graphNodeId: 'shared:src/RowSlots.tsui#basket/state:held', path: ['names'] }],
+		}),
+	]);
+});
+
+test('a row slot reading the shared() local other than through a member ships no template', async () => {
+	const compiled = await compile(
+		sharedRowsShowing("<span>{basket['names'].includes(item.name) ? 'yes' : 'no'}</span>"),
+	);
+	expect(compiled.protocolView.keyedRepeats?.[0]?.rowTemplate).toBeUndefined();
+});
+
+test('a row attribute whose string names a whole-props parameter still follows the prop', async () => {
+	const compiled = await compile(`
+${ITEMS}
+function Shelf(shelf: { readonly picked: string }) @{
+	<ol>
+		@for (const item of ITEMS; key item.name) {
+			<li data-mark={shelf.picked === item.name ? 'on this shelf' : 'off shelf'}>{item.name}</li>
+		}
+	</ol>
+}
+export function Page() @{
+	<Shelf picked="maia" />
+}
+`);
+	const slot = compiled.protocolView.keyedRepeats?.[0]?.rowTemplate?.attributeSlots?.find(
+		(candidate) => candidate.name === 'data-mark',
+	);
+	expect(slot?.reads).toEqual([{ graphNodeId: expect.any(String), path: ['picked'] }]);
 });
 
 test('a same-module child seeds the shared() cell its row expression reads', async () => {
 	const compiled = await compile(SHARED_ROWS);
 	const ssr = compiled.publicRenderModule.ssrModuleSource;
 	const childValues = /const marklessSsrStateValuesRows = new Map\(\[([^]*?)\]\);/.exec(ssr)?.[1];
-	expect(childValues).toContain('"shared:src/RowSlots.tsrx#choice/state:chosen"');
+	expect(childValues).toContain('"shared:src/RowSlots.tsui#choice/state:chosen"');
 });
 
 const CONSTANT_ROWS_WITH_INNER_LISTS = (row: string) => `
@@ -75,6 +132,8 @@ const ROWS = [{ key: 0, a: [{ key: 0 }], b: [{ key: 0 }] }, { key: 1, a: [{ key:
 const SHAPES = [[{ key: 0 }], [{ key: 0 }], [{ key: 0 }]];
 export function Page() @{
 	let lit = state(0);
+	let shapes: typeof SHAPES;
+	shapes = SHAPES;
 	<div>
 		<button onClick={() => (lit = lit + 1)}>go</button>
 		<svg>
@@ -133,7 +192,21 @@ test('a row slot between two inner lists has no count, so the row ships no templ
 test('a row holding a list only the server renders ships no template when a text slot could force a rebuild', async () => {
 	expect(
 		await rowTemplateOf(
-			`<g><g>@for (const x of SHAPES[row.key + 1]!; key x.key) {<path d="M0 0" />}</g><text>{lit > row.key ? 'on' : 'off'}</text></g>`,
+			`<g><g>@for (const x of shapes[row.key + 1]!; key x.key) {<path d="M0 0" />}</g><text>{lit > row.key ? 'on' : 'off'}</text></g>`,
 		),
 	).toBeUndefined();
+});
+
+test('a row holding a list read per row from a module value ships a template that rebuilds that list', async () => {
+	const compiled = await compile(
+		CONSTANT_ROWS_WITH_INNER_LISTS(
+			`<g><g>@for (const x of SHAPES[row.key + 1]!; key x.key) {<path d="M0 0" />}</g><text>{lit > row.key ? 'on' : 'off'}</text></g>`,
+		),
+	);
+	const [outer, inner] = compiled.protocolView.keyedRepeats ?? [];
+	expect(outer?.rowTemplate).toBeDefined();
+	expect(inner?.enclosingRow?.collection).toEqual({
+		componentName: 'Page',
+		source: 'SHAPES[row.key + 1]!',
+	});
 });

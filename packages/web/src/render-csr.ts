@@ -1,4 +1,4 @@
-import { hasLiveSharedDefinitions } from '../../serializer/src/protocol-shared-instances.ts';
+import { hasLiveSharedDefinitions } from '../../serializer/src/protocol/shared-instances.ts';
 import { markupNodes } from './markup-nodes.ts';
 import {
 	PROTOCOL_EVENT_ACTION_KIND,
@@ -28,12 +28,17 @@ import type {
 	ResumeDomElement,
 } from './resume-types.ts';
 import type { ResumeRuntime, ResumeRuntimeInput, ResumeSymbol } from './resume.ts';
+import type { RowBehaviorsRoot } from './fns/row-behaviors.ts';
+
+declare const __MARKLESS_ROW_BEHAVIORS__: boolean;
 import { reportRuntimeErrorToHost } from './runtime-error-reporting.ts';
 import {
 	marklessControlEditsRead,
 	marklessNoteArrivingControlEdits,
 } from './control-edit-hold.ts';
 import type { MarklessIdleHost } from './fns/idle-trigger.ts';
+// Installed by a compiled module whose analysis found attach or onVisible.
+type BehaviorsHost = { readonly __marklessBehaviors?: () => Promise<typeof import('./fns/behaviors.ts')> };
 
 declare const __MARKLESS_DEV_ENABLED__: boolean;
 
@@ -103,13 +108,13 @@ export async function renderCsrRuntime(input: {
 		dispatchTail = started;
 		return next;
 	};
-	const cleanup = await activateAuthoredBehaviors(
-		output,
-		view,
-		output.loadBehaviorSymbol ?? loadSymbol,
-	);
+	if (
+		(typeof __MARKLESS_ROW_BEHAVIORS__ === 'undefined' || __MARKLESS_ROW_BEHAVIORS__) &&
+		view.keyedRepeats?.some((repeat) => repeat.rowBehaviors)
+	)
+		(output.root as unknown as RowBehaviorsRoot).__marklessRowsBuilt = true;
+	const cleanup = await activateBehaviorsOnMount(output, view, output.loadBehaviorSymbol ?? loadSymbol);
 	const demandRuntime = async (): Promise<ResumeRuntime> => {
-		if (runtime) return runtime;
 		if (!starting)
 			starting = (async () => {
 				graph =
@@ -231,6 +236,11 @@ export async function renderCsrRuntime(input: {
 		);
 	for (const hostNodeId of new Set(graphBehaviors.map((behavior) => behavior.hostNodeId)))
 		await (await demandRuntime()).activateBehaviors(hostNodeId);
+	if (
+		(typeof __MARKLESS_ROW_BEHAVIORS__ === 'undefined' || __MARKLESS_ROW_BEHAVIORS__) &&
+		view.keyedRepeats?.some((repeat) => repeat.rowBehaviors)
+	)
+		await demandRuntime();
 	// Set only by an app module with an `onIdle` record; the runtime it starts at idle queues the hosts.
 	(globalThis as MarklessIdleHost).__mIdle?.wake(output.root, demandRuntime);
 	if (hasLiveSharedDefinitions(state))
@@ -289,6 +299,18 @@ async function registerDelegatedTriggerDebug(
 	}
 }
 
+// Only a page with a behavior whose inputs never change loads the behavior runtime here.
+async function activateBehaviorsOnMount(
+	output: CsrRenderOutput,
+	view: ProtocolViewPayload,
+	loadSymbol: ResumeRuntimeInput['loadSymbol'],
+): Promise<Array<() => void>> {
+	const runsOnce = view.behaviors.some((behavior) => behavior.symbolId && !behavior.usesGraph);
+	if (!runsOnce) return [];
+	const behaviors = await (globalThis as BehaviorsHost).__marklessBehaviors!();
+	return behaviors.activateAuthoredBehaviors(output, view, loadSymbol);
+}
+
 async function marklessLogCsrSummary(): Promise<void> {
 	const global = globalThis as ExecutionLogGlobal;
 	try {
@@ -297,31 +319,6 @@ async function marklessLogCsrSummary(): Promise<void> {
 	} catch {
 		// Execution logging is observability only; render must not depend on it.
 	}
-}
-
-async function activateAuthoredBehaviors(
-	output: CsrRenderOutput,
-	view: ProtocolViewPayload,
-	loadSymbol: ResumeRuntimeInput['loadSymbol'],
-): Promise<Array<() => void>> {
-	const cleanup: Array<() => void> = [];
-	for (const behavior of view.behaviors) {
-		if (!behavior.symbolId || behavior.usesGraph) continue;
-		const element =
-			output.liveHostNodes?.get(behavior.hostNodeId) ??
-			(view.locators.length === 1 && view.locators[0]?.hostNodeId === behavior.hostNodeId
-				? output.root
-				: undefined);
-		if (!element) throw new Error(`MARKLESS_CSR_BEHAVIOR_HOST_MISSING: ${behavior.hostNodeId}`);
-		const symbol = await loadSymbol(behavior.symbolId);
-		const result = await symbol({
-			element,
-			getElementHandle: () => undefined,
-			behaviorInputs: behavior.inputValues ?? [],
-		});
-		if (typeof result === 'function') cleanup.push(result);
-	}
-	return cleanup;
 }
 
 // Focus reaches an element before any key event can, so a record naming one of

@@ -284,6 +284,17 @@ private func tree(_ controller: MarklessViewController) throws -> ViewTree {
 	#expect(views.labels["h6:text0@pear"] === pear)
 }
 
+// The stacking layout knows views by address, and a view allocated later at a removed marker's address was never laid out.
+@MainActor @Test func aRemovedRowsMarkerIsForgottenByTheStackingLayout() throws {
+	let controller = try MarklessViewController(payload: vectorPayload("list"), store: MemoryStore())
+	let views = try tree(controller)
+	let apple = try #require(views.elements["h6@apple"])
+	let marker = try #require(apple.subviews.first { views.decorations.contains(ObjectIdentifier($0)) })
+	controller.perform(NativeAction(event: .activate, host: "h3"))
+	#expect(views.elements["h6@apple"] == nil)
+	#expect(!views.decorations.contains(ObjectIdentifier(marker)))
+}
+
 @MainActor @Test func aRowsArmIsBuiltFromItsRowAndRebuiltAlone() throws {
 	let controller = try MarklessViewController(payload: vectorPayload("script-async-rows"), store: MemoryStore())
 	let views = try tree(controller)
@@ -359,6 +370,23 @@ private func toggleExport(initial: Int = 0) throws -> (NativeViewPayload, Data) 
 	heart.backgroundColor?.getRed(&red, green: nil, blue: nil, alpha: nil)
 	#expect(Int((red * 255).rounded()) == 200)
 	#expect(heart.accessibilityLabel == "Unlike")
+}
+
+@MainActor @Test func aStateChangePlacesOnlyTheViewsWhoseStyleItChanged() throws {
+	let (_, export) = try toggleExport()
+	let controller = try MarklessViewController(payload: vectorPayload("attributes"), style: export, store: MemoryStore())
+	let views = try tree(controller)
+	let heart = try #require(views.elements["h2"] as? UIButton)
+	// Every other box keeps its style across the toggle: a mark left on one shows whether it was placed again.
+	let (id, other) = try #require(views.elements.first { $0.key != "h2" && $0.value.backgroundColor != nil })
+	other.backgroundColor = .blue
+	var red: CGFloat = 0
+	for expected in [200, 10] {
+		heart.sendActions(for: .touchUpInside)
+		heart.backgroundColor?.getRed(&red, green: nil, blue: nil, alpha: nil)
+		#expect(Int((red * 255).rounded()) == expected)
+		#expect(other.backgroundColor == .blue, "\(id) was placed again with the style it already had")
+	}
 }
 
 @MainActor @Test func aModalOverlayLiftsIntoItsTopLayerAndReturns() throws {
@@ -483,6 +511,26 @@ private func toggleExport(initial: Int = 0) throws -> (NativeViewPayload, Data) 
 	#expect(views.labels["h6:text0"]?.text == "Use Porto")
 	try #require(views.elements["h6"] as? UIButton).sendActions(for: .touchUpInside)
 	#expect(views.labels["h2:text0"]?.text == "Ship to Porto")
+}
+
+@MainActor @Test func aButtonPressedInASheetTakesFocusFromTheSheetsField() throws {
+	let controller = try MarklessViewController(payload: vectorPayload("sheet"), store: MemoryStore())
+	let views = try tree(controller)
+	let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 402, height: 874))
+	window.rootViewController = controller
+	window.makeKeyAndVisible()
+	try #require(views.elements["h3"] as? UIButton).sendActions(for: .touchUpInside)
+	guard case let .shown(presented) = try #require(views.sheets["sheet:component-edge:0"]).state else {
+		Issue.record("the sheet did not present")
+		return
+	}
+	// The presentation animates in; its view goes into the window now, outside the page as a shown sheet's is.
+	window.addSubview(presented.view)
+	let field = try #require(views.elements["h5"] as? UITextField)
+	#expect(!field.isDescendant(of: views.page))
+	#expect(field.becomeFirstResponder())
+	try #require(views.elements["h6"] as? UIButton).sendActions(for: .touchUpInside)
+	#expect(!field.isFirstResponder)
 }
 
 @MainActor @Test func aSheetOpenAtMountWaitsForThePageToBeOnScreen() throws {

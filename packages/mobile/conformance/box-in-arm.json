@@ -315,7 +315,24 @@
 					}
 				]
 			}
-		]
+		],
+		"readers": {
+			"cells": {
+				"state:task": {
+					"nodes": [
+						"branch-site:0",
+						"h3",
+						"h2:text0"
+					]
+				},
+				"state:box": {
+					"nodes": [
+						"h8:text0"
+					]
+				}
+			},
+			"always": {}
+		}
 	},
 	"initial": [
 		[

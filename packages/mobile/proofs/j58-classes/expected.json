@@ -1,0 +1,20 @@
+{
+	"rung": "J58",
+	"name": "Classes as the web runs them: an Error subclass, super calls, static inheritance, fields, a private field, a computed getter and a static block",
+	"steps": [
+		{
+			"visible": ["Classes", "Error: none", "Shape: none", "Tally: none"]
+		},
+		{
+			"do": {
+				"tap": "Use classes"
+			},
+			"visible": [
+				"Error: true true NotFound page not found gone",
+				"Shape: square with 4 sides, square plane",
+				"Tally: 2 ready"
+			],
+			"absent": ["Error: none", "Shape: none", "Tally: none"]
+		}
+	]
+}

@@ -3,7 +3,7 @@ import { collectTsrxModuleDiagnostics, compileTsrxModule } from '../src/index.ts
 
 // A row the browser cannot build only matters when its list can change after load.
 const list = (head: string, collection: string) => `import { state } from '@markless/core';
-import Chip from './chip.tsrx';
+import Chip from './chip.tsui';
 const MARKS = [{ key: 'a', on: true }, { key: 'b', on: false }];
 export function List(${head}) @{
 	let live = state([{ key: 'a', on: true }]);
@@ -21,7 +21,7 @@ export function List(${head}) @{
 `;
 
 async function rowWarnings(source: string) {
-	const result = await compileTsrxModule({ filename: '/app/list.tsrx', source, symbols: [] });
+	const result = await compileTsrxModule({ filename: '/app/list.tsui', source, symbols: [] });
 	return collectTsrxModuleDiagnostics(result)
 		.filter((diagnostic) =>
 			['MARKLESS_KEYED_REPEAT_ROW_MINT_UNSUPPORTED', 'MARKLESS_ROW_BRANCH_FLIP_UNSUPPORTED'].includes(
@@ -51,19 +51,18 @@ test('rows over state warn with nothing a caller can settle', async () => {
 });
 
 async function staticWarnings(source: string) {
-	const result = await compileTsrxModule({ filename: '/app/tag.tsrx', source, symbols: [] });
+	const result = await compileTsrxModule({ filename: '/app/tag.tsui', source, symbols: [] });
 	return collectTsrxModuleDiagnostics(result)
 		.filter((diagnostic) => diagnostic.code === 'MARKLESS_TEMPLATE_EXPRESSION_STATIC')
 		.map((diagnostic) => diagnostic.decidedByProps ?? null);
 }
 
-// An expression into an object prop renders its first value; it is right exactly while no caller changes that prop.
+// An expression the build cannot follow renders its first value; it is right exactly while no caller changes the props it reads.
 test('a static expression over props names them for the caller check', async () => {
 	expect(
 		await staticWarnings(`import { shout } from './shout.ts';
 export function Tag({ item }) @{
-	const [first] = item.parts;
-	<p title={shout(item.label)}>{first === 'a' ? 'A' : 'B'}</p>
+	<p title={((label) => shout(label))(item.label)}>{((parts) => parts[0] === 'a' ? 'A' : 'B')(item.parts)}</p>
 }
 `),
 	).toEqual([

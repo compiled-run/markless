@@ -19,10 +19,21 @@ type DragonNode = {
 	readonly [field: string]: Json;
 };
 
+/** How far a build's layout plans reach when it asked Dragon for another reach than the phones' (a Mac window). */
+export type PlanReach = {
+	readonly densities: ReadonlyArray<number>;
+	readonly widths: { readonly min: number; readonly max: number };
+	readonly heights: { readonly min: number; readonly max: number };
+};
+
 type DragonTarget = {
 	readonly backend: string;
 	readonly viewport: { readonly width: number; readonly height: number };
 	readonly dpr: number;
+	/** Only when asked for: what a phone needs to lay the page out again at its own size. */
+	readonly plan?: Json;
+	/** Only with a plan of another reach than the phones'. */
+	readonly planReach?: PlanReach;
 	readonly readiness: Json;
 	readonly states: ReadonlyArray<Json>;
 	readonly initial: number;
@@ -145,7 +156,12 @@ type InternedTable = {
 	readonly [field: string]: Json;
 };
 
-type InternedTarget = Omit<DragonTarget, 'backend' | 'viewport' | 'dpr' | 'assignments' | 'interaction' | 'groups'> & {
+/** A factored table's interaction level as hosts read it: its states and their plan entries; the product's pool carries the rest. */
+function factoredLevel(level: { readonly [field: string]: Json }): { readonly [field: string]: Json } {
+	return { states: level['states']!, ...(level['planAssignments'] === undefined ? {} : { planAssignments: level['planAssignments'] }) };
+}
+
+type InternedTarget = Omit<DragonTarget, 'backend' | 'viewport' | 'dpr' | 'planReach' | 'assignments' | 'interaction' | 'groups'> & {
 	readonly assignments: ReadonlyArray<InternedAssignment>;
 	readonly interaction?: {
 		readonly levels: ReadonlyArray<
@@ -162,6 +178,8 @@ export type NativeAppStyleRoute = InternedTarget & {
 	readonly compiler: string;
 	/** The page export's `slots`, when its styles read numbers that follow state. */
 	readonly slots?: ReadonlyArray<Json>;
+	/** Every face the page and its sheets name (`fonts` and `systemFonts` ids), which a phone opens for shaping when it opens the page. */
+	readonly faces?: ReadonlyArray<string>;
 	/**
 	 * Each system sheet's content, laid out as its own document at every resting height it takes (`snapPoint`), in the
 	 * content area measured for it (`viewport`); its writes share the target's lists with the page's.
@@ -207,6 +225,8 @@ export type NativeAppStyle = {
 				readonly backend: string;
 				readonly viewport: DragonTarget['viewport'];
 				readonly dpr: number;
+				/** Only when the pages' plans reach another device than a phone: every page's plans reach it. */
+				readonly planReach?: PlanReach;
 				/** Every distinct list of lowered writes in the app, once: a component styled alike on two pages shares its lists. */
 				readonly writes: ReadonlyArray<ReadonlyArray<Json>>;
 				/** Every distinct node of every assignment and interaction state, once, its `writes` an index into `writes`. */
@@ -249,7 +269,11 @@ export function nativeAppStyle(pages: ReadonlyArray<NativeAppStylePage>): Native
 			);
 	}
 	for (const name of Object.keys(first.targets)) {
-		const { backend, viewport, dpr } = first.targets[name]!;
+		const { backend, viewport, dpr, planReach } = first.targets[name]!;
+		const reach = JSON.stringify(planReach);
+		for (const { pattern, exported } of exports)
+			if (exported.targets[name]!.plan !== undefined && JSON.stringify(exported.targets[name]!.planReach) !== reach)
+				throw new Error(`${pattern}: the ${name} export's plan reaches another device than the other pages'`);
 		const lists: Json[][] = [];
 		const indexOf = new Map<string, number>();
 		const intern = (writes: ReadonlyArray<Json>): number => {
@@ -297,18 +321,18 @@ export function nativeAppStyle(pages: ReadonlyArray<NativeAppStylePage>): Native
 				})),
 				...(pooled === undefined
 					? {}
-					: { interaction: { levels: pooled.levels, states: pooled.states.map(internedState), matches: pooled.matches } }),
+					: { interaction: { levels: pooled.levels.map(factoredLevel), states: pooled.states.map(internedState), matches: pooled.matches } }),
 			};
 		};
 		const interned = (target: DragonTarget, what: string): InternedTarget => {
 			if (target.groups !== undefined) {
-				const { backend: _b, viewport: _v, dpr: _d, groups, ...page } = target;
+				const { backend: _b, viewport: _v, dpr: _d, planReach: _r, groups, ...page } = target;
 				return {
 					...(internedTable(page, what) as unknown as InternedTarget),
 					groups: groups.map((g, k) => internedTable(g, `${what}'s group ${k}`)),
 				};
 			}
-			const { backend: _b, viewport: _v, dpr: _d, assignments, interaction, groups: _g, ...rest } = target;
+			const { backend: _b, viewport: _v, dpr: _d, planReach: _r, assignments, interaction, groups: _g, ...rest } = target;
 			return {
 				...rest,
 				assignments: assignments.map((assignment, index) =>
@@ -340,11 +364,13 @@ export function nativeAppStyle(pages: ReadonlyArray<NativeAppStylePage>): Native
 					`${pattern}: the ${name} export was laid out for another device than the other pages'`,
 				);
 			const nodes = [...new Set((sheets ?? []).map((sheet) => sheet.node))];
+			const faces = pageFaces(exported, sheets);
 			return {
 				pattern,
 				component: exported.component,
 				compiler: exported.compiler,
 				...(exported.slots ? { slots: exported.slots } : {}),
+				...(faces.length > 0 ? { faces } : {}),
 				...interned(target, `${pattern}: the ${name} export`),
 				...(nodes.length > 0
 					? {
@@ -372,7 +398,7 @@ export function nativeAppStyle(pages: ReadonlyArray<NativeAppStylePage>): Native
 					: {}),
 			};
 		});
-		targets[name] = { backend, viewport, dpr, writes: lists, nodes, routes };
+		targets[name] = { backend, viewport, dpr, ...(planReach === undefined ? {} : { planReach }), writes: lists, nodes, routes };
 	}
 	const systemFonts = appStyleSystemFonts(pages);
 	return {
@@ -390,24 +416,369 @@ export function nativeAppStyle(pages: ReadonlyArray<NativeAppStylePage>): Native
 /** A route of the index a phone reads at launch: its styles are in `file`, which the phone reads when it opens the route. */
 export type NativeAppStyleRouteFile = { readonly pattern: string; readonly file: string };
 
+/** A route's plan file (`plan`, the text) and the file Dragon's build reading of it goes to (`scan`). */
+export type NativeAppStylePlanScan = { readonly plan: string; readonly scan: string };
+
 /**
- * One phone's app style as the files it ships: the index (`index`), with the target's write lists and nodes and each route
- * naming its file, and each route's styles in its own file under `folder`, so a phone reads only the page it opens.
+ * One phone's app style as the files it ships (`files`): the index (`index`), with the target's write lists and nodes and each
+ * route naming its file, and each route's styles in its own file under `folder`, so a phone reads only the page it opens.
+ * `scans`: each plan file and the scan file its route names, which Dragon writes from the plan file's text.
+ * `matches`: never shipped. By route file, each interaction level's `matches` (what each state matches) for the harness.
  */
 export function nativeAppStyleFiles(
 	style: NativeAppStyle,
 	platform: string,
 	index: string,
 	folder: string,
-): Array<[string, Uint8Array]> {
+): {
+	readonly files: Array<[string, Uint8Array]>;
+	readonly scans: NativeAppStylePlanScan[];
+	readonly matches: Array<[string, Uint8Array]>;
+} {
 	const target = style.targets[platform] ?? fail(`the app style has no ${platform} target`);
 	const encode = (value: unknown) => new TextEncoder().encode(JSON.stringify(value));
-	const files = target.routes.map((route, k) => [`${folder}/${k}.json`, route] as const);
+	const files = target.routes.map(
+		(route, k) =>
+			[`${folder}/${k}.json`, route, `${folder}/${k}.states.json`, { plan: `${folder}/${k}.plan.json`, scan: `${folder}/${k}.plan.scan` }] as const,
+	);
 	const routes: NativeAppStyleRouteFile[] = files.map(([file, route]) => ({ pattern: route.pattern, file }));
-	return [
-		[index, encode({ ...style, targets: { [platform]: { ...target, routes } } })],
-		...files.map(([file, route]): [string, Uint8Array] => [file, encode(route)]),
-	];
+	const scans: NativeAppStylePlanScan[] = [];
+	return {
+		files: [
+			[index, encode({ ...style, targets: { [platform]: { ...target, routes } } })],
+			...files.flatMap(([file, listed, statesFile, planFiles]): Array<[string, Uint8Array]> => {
+				checkFactoredPlanEntries(listed);
+				const route = productByArithmetic(withClippingEntries(listed, target));
+				const split = routeStatesApart(route, statesFile);
+				const planned = planApart(split?.route ?? route, planFiles, platform);
+				if (planned) scans.push(planFiles);
+				return [
+					[file, encode(withoutMatches(planned?.route ?? split?.route ?? route))],
+					...(split ? [[statesFile, split.states] as [string, Uint8Array]] : []),
+					...(planned ? [[planFiles.plan, planned.plan] as [string, Uint8Array]] : []),
+				];
+			}),
+		],
+		scans,
+		matches: files.flatMap(([file, listed]): Array<[string, Uint8Array]> =>
+			listed.groups === undefined && listed.interaction !== undefined
+				? [[file, encode(listed.interaction.levels.map((level) => level['matches'] ?? []))]]
+				: [],
+		),
+	};
+}
+
+/** An interaction's levels, a factored table's pool and a product's pool without `matches`: only Dragon and the harness read it. */
+function interactionWithoutMatches(interaction: Json): Json {
+	if (typeof interaction !== 'object' || interaction === null || Array.isArray(interaction)) return interaction;
+	const { matches: _, ...rest } = interaction as { readonly [field: string]: Json };
+	const levelWithout = (level: Json): Json => {
+		if (typeof level !== 'object' || level === null || Array.isArray(level)) return level;
+		const { matches: __, ...kept } = level as { readonly [field: string]: Json };
+		return kept;
+	};
+	return {
+		...rest,
+		...(Array.isArray(rest['levels']) ? { levels: rest['levels'].map(levelWithout) } : {}),
+		...(Array.isArray(rest['pool']) ? { pool: rest['pool'].map(levelWithout) } : {}),
+	};
+}
+
+/** A route as a phone ships it: no interaction carries `matches`, which no host reads. */
+export function withoutMatches(route: NativeAppStyleRoute): NativeAppStyleRoute {
+	const product = (route as { readonly product?: Json }).product;
+	return {
+		...route,
+		...(route.interaction === undefined ? {} : { interaction: interactionWithoutMatches(route.interaction) }),
+		...(route.groups === undefined
+			? {}
+			: { groups: route.groups.map((group) => (group.interaction === undefined ? group : { ...group, interaction: interactionWithoutMatches(group.interaction) })) }),
+		...(typeof product === 'object' && product !== null && 'interaction' in product
+			? { product: { ...product, interaction: interactionWithoutMatches((product as { readonly interaction: Json }).interaction) } }
+			: {}),
+	} as NativeAppStyleRoute;
+}
+
+type Product = {
+	readonly states: ReadonlyArray<{ readonly key: string; readonly domain: ReadonlyArray<Json> }>;
+	readonly initial: number;
+	readonly assignments: ReadonlyArray<ReadonlyArray<number>>;
+	readonly next: ReadonlyArray<ReadonlyArray<ReadonlyArray<number>>>;
+	readonly rootPaint: number;
+	readonly interaction?: { readonly levels: ReadonlyArray<number>; readonly [field: string]: Json };
+	readonly [field: string]: Json;
+};
+
+/**
+ * Fails unless every entry a factored page's combinations show is laid out from a plan entry its plan has: each table's entry,
+ * and each interaction state of it that the combination's level shows. Made where the file is written, so a phone checks only
+ * the combination it reads.
+ */
+export function checkFactoredPlanEntries(route: NativeAppStyleRoute): void {
+	type Level = { readonly states?: ReadonlyArray<number>; readonly planAssignments?: ReadonlyArray<number> };
+	type Table = { readonly assignments: ReadonlyArray<Json>; readonly interaction?: { readonly levels: ReadonlyArray<Level> } };
+	const page = route as unknown as Table & {
+		readonly groups?: ReadonlyArray<Table>;
+		readonly plan?: DragonPlan;
+		readonly product?: Product & { readonly interaction?: { readonly levels: ReadonlyArray<number>; readonly pool: ReadonlyArray<{ readonly states: ReadonlyArray<ReadonlyArray<number>> }> } };
+	};
+	const { groups, plan, product } = page;
+	if (groups === undefined || plan === undefined || product === undefined) return;
+	const count = (plan.assignments ?? fail(`${route.pattern}: a factored page's plan has no entries`)).length;
+	const tables = [page, ...groups];
+	const firsts = [0, ...(plan.groups ?? []).map((group) => group.first)];
+	const planOf = (k: number, e: number, s: number): number =>
+		s < 0 ? firsts[k]! + e : (tables[k]!.interaction?.levels[e]?.planAssignments?.[s] ?? -1);
+	const checked = new Set<string>();
+	product.assignments.forEach((tuple, a) => {
+		const p = product.interaction?.levels[a] ?? -1;
+		tuple.forEach((e, k) => {
+			const slot = `${k} ${e} ${p}`;
+			if (checked.has(slot)) return;
+			checked.add(slot);
+			const shown = p < 0 ? [] : (product.interaction?.pool[p]?.states ?? fail(`${route.pattern}: combination ${a} names interaction level ${p}, which the product has not`)).map((states) => states[k]!);
+			for (const s of [-1, ...shown]) {
+				const entry = planOf(k, e, s);
+				if (!(entry >= 0 && entry < count)) fail(`${route.pattern}: table ${k}'s entry ${e} is laid out from plan entry ${entry}, which the plan does not have`);
+			}
+		});
+	});
+}
+
+/**
+ * A factored page's product written as arithmetic, when it is: its combinations are every combination of its states' values,
+ * numbered as a mixed-radix number (the first state's value the most significant digit), so the combination a state change
+ * reaches is computed; and each table's entry is looked up from the values of the states it depends on (`tables[k].states`,
+ * then `entries` by those values as a mixed-radix number). `assignments` and `next` are left out and every list by
+ * combination is renumbered. A product that is not arithmetic, or that carries animator tables naming its combinations, is
+ * returned as it is.
+ */
+export function productByArithmetic(route: NativeAppStyleRoute): NativeAppStyleRoute {
+	const product = (route as unknown as { readonly product?: Product }).product;
+	if (route.groups === undefined || product === undefined || 'anim' in route) return route;
+	const { states, assignments: tuples, next } = product;
+	const radix = states.map((state) => state.domain.length);
+	const count = radix.reduce((n, r) => n * r, 1);
+	if (tuples.length !== count || next.length !== count) return route;
+	const stride = radix.map((_, s) => radix.slice(s + 1).reduce((n, r) => n * r, 1));
+	const tables = [route, ...route.groups];
+	const owned = route.groups.map((group) => group['groupStates'] as ReadonlyArray<string>);
+	const text = (value: Json) => JSON.stringify(value);
+	const digitsOf = (a: number): number[] => {
+		const tuple = tuples[a]!;
+		const values: Record<string, Json> = { ...(tables[0]!.assignments[tuple[0]!]!.values as Record<string, Json>) };
+		owned.forEach((keys, g) => {
+			const own = tables[g + 1]!.assignments[tuple[g + 1]!]!.values as Record<string, Json>;
+			for (const key of keys) if (key in own) values[key] = own[key]!;
+		});
+		return states.map((state) => state.domain.findIndex((value) => text(value) === text(values[state.key]!)));
+	};
+	const numbered = tuples.map((_, a) => {
+		const digits = digitsOf(a);
+		return digits.some((d) => d < 0) ? -1 : digits.reduce((n, d, s) => n + d * stride[s]!, 0);
+	});
+	if (new Set(numbered).size !== count || numbered.includes(-1)) return route;
+	// Every transition sets one state's value and keeps the others.
+	for (let a = 0; a < count; a++)
+		for (let s = 0; s < states.length; s++)
+			for (let v = 0; v < radix[s]!; v++) {
+				const reached = next[a]![s]![v]!;
+				const digit = Math.floor(numbered[a]! / stride[s]!) % radix[s]!;
+				if (reached < 0 || numbered[reached] !== numbered[a]! + (v - digit) * stride[s]!) return route;
+			}
+	const old = Array.from<number>({ length: count });
+	numbered.forEach((n, a) => (old[n] = a));
+	// Each table's entry depends on the states whose change ever changes it, and on nothing else.
+	const lookups = tables.map((_, k) => {
+		const keys = states.flatMap((_, s) => (tuples.some((tuple, a) => next[a]![s]!.some((b) => tuples[b]![k] !== tuple[k])) ? [s] : []));
+		const keyRadix = keys.map((s) => radix[s]!);
+		const size = keyRadix.reduce((n, r) => n * r, 1);
+		const entries = Array.from({ length: size }, () => -1);
+		for (let n = 0; n < count; n++) {
+			const key = keys.reduce((m, s, i) => m * keyRadix[i]! + (Math.floor(n / stride[s]!) % radix[s]!), 0);
+			const entry = tuples[old[n]!]![k]!;
+			if (entries[key] !== -1 && entries[key] !== entry) return undefined;
+			entries[key] = entry;
+		}
+		return { states: keys, entries };
+	});
+	if (lookups.some((lookup) => lookup === undefined)) return route;
+	const { assignments: _assignments, next: _next, ...kept } = product;
+	return {
+		...route,
+		product: {
+			...kept,
+			initial: numbered[product.initial]!,
+			tables: lookups,
+			...(product.interaction ? { interaction: { ...product.interaction, levels: old.map((a) => product.interaction!.levels[a]!) } } : {}),
+		},
+	} as unknown as NativeAppStyleRoute;
+}
+
+/**
+ * The route with `clipping`: its entries (the assignments, then every interaction state in level order) holding a box with a
+ * padding-box clip, the only entries a phone reads to find which boxes clip their children past their borders.
+ */
+export function withClippingEntries(
+	route: NativeAppStyleRoute,
+	target: { readonly writes: ReadonlyArray<ReadonlyArray<Json>>; readonly nodes: ReadonlyArray<InternedNode> },
+): NativeAppStyleRoute {
+	if (route.groups !== undefined) return route;
+	const clips = target.writes.map((list) =>
+		list.some((write) => (write as { readonly kind?: unknown }).kind === 'padding-box-clip'),
+	);
+	const entries = [...route.assignments, ...(route.interaction?.levels ?? []).flatMap((level) => level.states)];
+	const clipping = entries.flatMap((entry, k) =>
+		entry.nodes.some((n) => clips[(target.nodes[n] ?? fail(`node ${n} is not in the app's nodes`)).writes]) ? [k] : [],
+	);
+	return { ...route, clipping } as NativeAppStyleRoute;
+}
+
+/**
+ * A route whose interaction states sit in their own file, back to back, each at its byte offset (`interaction.states`), so a
+ * phone parses a state only when it first shows it; each level keeps its state count. A route whose states carry a page
+ * scroll range keeps them inline, as the phone reads every entry's range when it opens the route.
+ */
+export function routeStatesApart(
+	route: NativeAppStyleRoute,
+	file: string,
+): { readonly route: NativeAppStyleRoute; readonly states: Uint8Array } | undefined {
+	// A factored page's levels name its tables' states, which its tables hold.
+	if (route.groups !== undefined) return undefined;
+	const levels = route.interaction?.levels;
+	if (levels === undefined || levels.every((level) => level.states.length === 0)) return undefined;
+	if (levels.some((level) => level.states.some((state) => 'pageScroll' in state))) return undefined;
+	const texts = levels.flatMap((level) => level.states.map((state) => new TextEncoder().encode(JSON.stringify(state))));
+	const offsets = [0];
+	for (const text of texts) offsets.push(offsets.at(-1)! + text.length);
+	const states = new Uint8Array(offsets.at(-1)!);
+	texts.forEach((text, k) => states.set(text, offsets[k]!));
+	return {
+		route: {
+			...route,
+			interaction: {
+				levels: levels.map((level) => ({ ...level, states: level.states.length })),
+				states: { file, offsets },
+			},
+		} as unknown as NativeAppStyleRoute,
+		states,
+	};
+}
+
+/** The plan layout box kinds whose texts and boxes each phone parents to their block container, as they get no border box. */
+const INLINE_PLAN_KINDS: Readonly<Record<string, ReadonlyArray<string>>> = { ios: ['inline'], android: ['inline', 'br'] };
+
+type PlanBox = { readonly kind: string; readonly id: string; readonly children?: ReadonlyArray<PlanBox> };
+
+type DragonPlan = {
+	readonly version: string;
+	readonly assignments?: ReadonlyArray<{ readonly variant?: number; readonly [field: string]: Json }>;
+	readonly variants?: ReadonlyArray<{ readonly root: PlanBox }>;
+	readonly groups?: ReadonlyArray<{ readonly first: number; readonly owned: Json; readonly nodes: Json }>;
+	readonly [field: string]: Json;
+};
+
+/**
+ * The plan with each distinct layout variant once, its entries naming the first of their variant's copies. Dragon reads a
+ * variant only through an entry's `variant`, so a copy lays out as the variant it copies.
+ */
+export function distinctVariants(plan: DragonPlan): DragonPlan {
+	const { variants, assignments } = plan;
+	if (variants === undefined || assignments === undefined) return plan;
+	const first = new Map<string, number>();
+	const kept: Array<{ readonly root: PlanBox }> = [];
+	const to = variants.map((variant) => {
+		const text = JSON.stringify(variant);
+		const at = first.get(text);
+		if (at !== undefined) return at;
+		first.set(text, kept.length);
+		kept.push(variant);
+		return kept.length - 1;
+	});
+	if (kept.length === variants.length) return plan;
+	return {
+		...plan,
+		variants: kept,
+		assignments: assignments.map((entry, k) => {
+			const variant = entry.variant ?? fail(`plan entry ${k} names no variant`);
+			return { ...entry, variant: to[variant] ?? fail(`plan entry ${k} names variant ${variant} of ${variants.length}`) };
+		}),
+	};
+}
+
+/**
+ * A route whose Dragon plan sits in its own file as the text Dragon's layout is sent once, so a phone reads it without parsing
+ * it, each distinct layout variant written once. The route's `plan` keeps what the phone reads of it: `version`, `file`, `scan`, the
+ * byte range of the plan's entry list (`assignments`) and of each entry (`entries`, start and end), the inline boxes of each
+ * variant's layout tree
+ * (`inlineBoxes`, by `entryVariants`), and a factored page's groups' `first` and `owned`. A factored page's plan file holds its
+ * groups as the phone sends them: each group's entries the one after the page's. `scan` names the file holding Dragon's build
+ * reading of the plan file. A factored page with animator tables, which read the plan as Dragon wrote it, keeps its plan inline.
+ */
+export function planApart(
+	route: NativeAppStyleRoute,
+	{ plan: file, scan }: NativeAppStylePlanScan,
+	platform: string,
+): { readonly route: NativeAppStyleRoute; readonly plan: Uint8Array } | undefined {
+	const written = (route as { readonly plan?: DragonPlan }).plan;
+	const factored = route.groups !== undefined;
+	if (written === undefined || (factored && 'anim' in route)) return undefined;
+	const plan = distinctVariants(written);
+	const kinds = INLINE_PLAN_KINDS[platform] ?? fail(`no phone reads ${platform} plans`);
+	const { assignments, groups, ...rest } = plan;
+	const bytes: Uint8Array[] = [];
+	let at = 0;
+	const write = (text: string) => {
+		const b = new TextEncoder().encode(text);
+		bytes.push(b);
+		at += b.length;
+	};
+	const head = JSON.stringify(factored ? rest : { ...rest, ...(groups === undefined ? {} : { groups }) });
+	const entries: number[] = [];
+	let list: [number, number] | undefined;
+	if (assignments === undefined) write(head);
+	else {
+		write(`${head.slice(0, -1)}${head.length > 2 ? ',' : ''}"assignments":[`);
+		const start = at;
+		assignments.forEach((entry, k) => {
+			if (k > 0) write(',');
+			entries.push(at);
+			write(JSON.stringify(entry));
+			entries.push(at);
+		});
+		list = [start, at];
+		const sent = factored
+			? `,"groups":[${(groups ?? fail(`${route.pattern}: a factored page's plan has no groups`))
+					.map((g, k) => `{"first":${k + 1},"count":1,"owned":${JSON.stringify(g.owned)},"nodes":${JSON.stringify(g.nodes)}}`)
+					.join(',')}]`
+			: '';
+		write(`]${sent}}`);
+	}
+	const text = new Uint8Array(at);
+	bytes.reduce((offset, b) => (text.set(b, offset), offset + b.length), 0);
+	const collect = (box: PlanBox, into: string[]): string[] => {
+		if (kinds.includes(box.kind)) into.push(box.id);
+		for (const child of box.children ?? []) collect(child, into);
+		return into;
+	};
+	const inline =
+		plan.variants === undefined || assignments === undefined
+			? {}
+			: {
+					inlineBoxes: plan.variants.map((variant) => collect(variant.root, [])),
+					entryVariants: assignments.map(
+						(entry, k) => entry.variant ?? fail(`${route.pattern}: plan entry ${k} names no variant`),
+					),
+				};
+	const stub = {
+		version: plan.version,
+		file,
+		scan,
+		...(list === undefined ? {} : { assignments: list, entries }),
+		...inline,
+		...(factored ? { groups: (groups ?? []).map((g) => ({ first: g.first, owned: g.owned })) } : {}),
+	};
+	return { route: { ...route, plan: stub } as unknown as NativeAppStyleRoute, plan: text };
 }
 
 /** The font an entry rebuilds: a Core Text cascade face is its PostScript name, whichever base and text found it. */
@@ -415,6 +786,14 @@ function rebuilt(face: StyleSystemFont): string {
 	const inner = (face["ios"] as { readonly face?: { readonly kind?: unknown; readonly postScriptName?: unknown } } | undefined)?.face;
 	if (inner?.kind !== "cascade") return JSON.stringify(face);
 	return JSON.stringify({ ...face, ios: { face: { kind: "cascade", postScriptName: inner.postScriptName } } });
+}
+
+/** The id of every face one page's export and its sheets' exports name, once each, sorted. */
+function pageFaces(exported: DragonStyleExport, sheets: NativeAppStylePage['sheets']): string[] {
+	const ids = new Set<string>();
+	for (const e of [exported, ...(sheets ?? []).map((sheet) => sheet.exported)])
+		for (const face of [...e.fonts, ...(e.systemFonts ?? [])]) ids.add(face.id);
+	return [...ids].sort();
 }
 
 /** Every system face the pages' exports name, once each by id; two exports that rebuild one id differently are an error. */

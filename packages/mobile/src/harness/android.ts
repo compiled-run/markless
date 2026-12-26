@@ -14,6 +14,7 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
 	NATIVE_APP_VERSION,
+	NATIVE_NETWORK_SERVICES,
 	type NativeAppPayload,
 	type NativeScript,
 	type NativeViewPayload,
@@ -46,6 +47,7 @@ import {
 	SHELL_CACHE_FORMAT,
 } from './tools.ts';
 import { assertDragonPin, dragonDir } from '../style-export.ts';
+import { allRungFolders } from '../../proofs/ladder.ts';
 
 export type BootedEmulator = {
 	readonly serial: string;
@@ -92,6 +94,7 @@ const EVIDENCE: readonly (readonly [string, readonly string[]])[] = [
 	['activity-processes.txt', ['shell', 'dumpsys', 'activity', 'processes']],
 	['meminfo.txt', ['shell', 'dumpsys', 'meminfo']],
 	['cpuinfo.txt', ['shell', 'dumpsys', 'cpuinfo']],
+	['getprop.txt', ['shell', 'getprop']],
 ];
 
 /** Writes the emulator's logs and its process, memory and CPU state into `dir`, for a rung that failed on it. */
@@ -237,7 +240,9 @@ export async function bootEmulator(
 			ended = await Promise.race([waitForBoot(tools, serial).then(() => undefined), exited]);
 		} catch (error) {
 			const message = error instanceof Error ? error.message : String(error);
-			throw new Error(`${message}\nthe emulator log ends:\n${logTail()}`);
+			const evidence = join(cacheRoot(), 'logs', `emulator-${port}-boot`);
+			await saveEmulatorEvidence(tools, serial, evidence);
+			throw new Error(`${message}\nthe emulator's logs and state are in ${evidence}\nthe emulator log ends:\n${logTail()}`);
 		}
 		if (ended)
 			throw new Error(
@@ -266,6 +271,31 @@ export type AndroidShell = {
 	readonly ids: string;
 };
 
+/** d8's flags: a release dex, as a shipped APK carries. */
+export const D8_RELEASE = ['--release', '--min-api', '26'] as const;
+/**
+ * Compiles the installed app ahead of time, as a shipped app's baseline profile has ART do at install; without it ART
+ * interprets Dragon's engine until its JIT warms up.
+ */
+export const ANDROID_COMPILE_AHEAD = ['shell', 'cmd', 'package', 'compile', '-m', 'speed', '-f'] as const;
+
+/** `MARKLESS_PROOF_COMPILE_AHEAD`: `journeys` (the default), `always` or `never`. */
+export type CompileAhead = 'journeys' | 'always' | 'never';
+
+/**
+ * Whether the rung's installed app is compiled ahead of time. By default only app journeys are, whose launch is measured:
+ * a ladder rung would pay about 5 s per install for a gain only in its process's first layout.
+ */
+export function compilesAhead(
+	rungName: string,
+	setting: string = process.env.MARKLESS_PROOF_COMPILE_AHEAD ?? 'journeys',
+): boolean {
+	if (setting === 'always') return true;
+	if (setting === 'never') return false;
+	if (setting === 'journeys') return !allRungFolders().includes(rungName);
+	throw new Error(`the compile-ahead setting is journeys, always or never, not ${setting}`);
+}
+
 /** Links the libraries' resources, compiles their R classes and the host's Kotlin sources with the shell activity, and dexes it all. */
 export async function buildAndroidShell(
 	tools: AndroidTools,
@@ -284,6 +314,7 @@ export async function buildAndroidShell(
 		libraries.key,
 		androidManifest([]),
 		SHELL_CACHE_FORMAT,
+		...D8_RELEASE,
 	]);
 	const root = await cachedFolder(join(cacheRoot(), 'android-shell', key), async (scratch) => {
 		const classes = join(scratch, 'classes');
@@ -330,8 +361,7 @@ export async function buildAndroidShell(
 			...dragon.sources,
 		]);
 		await exec(join(tools.buildTools, 'd8'), [
-			'--min-api',
-			'26',
+			...D8_RELEASE,
 			'--output',
 			join(scratch, 'dex'),
 			'--lib',
@@ -358,7 +388,7 @@ const ANDROID_ENGINE_DIR = resolve(
 /** A test-build asset: `0` turns off warming the engine at idle, so the first entry starts it (cold). */
 const ENGINE_WARM_ASSET = 'markless/engine-warm';
 
-/** The network security config a build whose script fetches gets: cleartext to the test's 127.0.0.1 server only. */
+/** The network security config a build whose script reaches the network gets: cleartext to the test's 127.0.0.1 server only. */
 const NETWORK_CONFIG = 'markless_network';
 const networkConfig = `<?xml version="1.0" encoding="utf-8"?>
 <network-security-config>
@@ -537,7 +567,7 @@ export async function packProofApk(
 	}
 	// The engine ships only in an APK whose payload has a script; one that fetches may reach the test's server.
 	const scripts = payloadScripts(assets);
-	const fetches = scripts.some((script) => script.services.includes('fetch'));
+	const fetches = scripts.some((script) => script.services.some((service) => NATIVE_NETWORK_SERVICES.has(service)));
 	if (scripts.length > 0 && process.env.MARKLESS_PROOF_ENGINE_WARM === '0')
 		writeFileSync(join(assetDir, ENGINE_WARM_ASSET), '0');
 	const permissions = [
@@ -614,7 +644,10 @@ export async function packProofApk(
 	return apk;
 }
 
-/** Packs the rung's APK ([packProofApk]) and installs it in place of any earlier proof app. */
+/**
+ * Packs the rung's APK ([packProofApk]) and installs it in place of any earlier proof app, compiled ahead of time when
+ * `compileAhead` (see [compilesAhead]).
+ */
 export async function installProofApk(
 	tools: AndroidTools,
 	emulator: BootedEmulator,
@@ -622,10 +655,12 @@ export async function installProofApk(
 	assets: ProofAssets,
 	manifest: DeviceManifest,
 	workDir: string,
+	compileAhead: boolean,
 ) {
 	const apk = await packProofApk(tools, shell, assets, manifest, workDir);
 	await exec(tools.adb, ['-s', emulator.serial, 'uninstall', PROOF_APP_ID], {
 		allowFailure: true,
 	});
 	await adb(tools, emulator.serial, ['install', '--no-incremental', apk]);
+	if (compileAhead) await adb(tools, emulator.serial, [...ANDROID_COMPILE_AHEAD, PROOF_APP_ID]);
 }

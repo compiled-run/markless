@@ -29,7 +29,7 @@ export function Field() @{
 
 const compileField = async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/Field.tsrx',
+		filename: 'src/Field.tsui',
 		source,
 		symbols: [],
 	});
@@ -91,7 +91,7 @@ test('a mutating collection method still lowers to a graph call write', async ()
 
 test('a method on scalar graph state reads the whole cell', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/Scalar.tsrx',
+		filename: 'src/Scalar.tsui',
 		source: `import { state } from '@markless/core';
 export function Scalar() @{
 	let code = state('abcdef');
@@ -117,7 +117,7 @@ export function Scalar() @{
 
 test('a non-mutating method on a state array reads the cell and calls the method on it', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/Cards.tsrx',
+		filename: 'src/Cards.tsui',
 		source: `import { computed, state } from '@markless/core';
 export function Cards() @{
 	let cards = state([{ key: 'north' }, { key: 'south' }]);
@@ -160,7 +160,7 @@ export function Cards() @{
 
 test('a mutating method on a state array still lowers to a graph call write', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/Rows.tsrx',
+		filename: 'src/Rows.tsui',
 		source: `import { state } from '@markless/core';
 export function Rows() @{
 	let rows = state([{ key: 'north' }]);
@@ -186,7 +186,7 @@ test('a callable the graph itself declares keeps its read at the member', async 
 	// on the member so the slot and method paths keep matching it, and so the
 	// unknown-member gate still fires on a member the definition never declared.
 	const result = await compileTsrxModule({
-		filename: 'src/Slot.tsrx',
+		filename: 'src/Slot.tsui',
 		source: `import { shared, state } from '@markless/core';
 
 export const box = shared(() => {
@@ -217,7 +217,7 @@ export function Box({ onChange }) @{
 
 test('writing graph state from a derive is still a banned-write diagnostic through a method call', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/Banned.tsrx',
+		filename: 'src/Banned.tsui',
 		source: `import { state, computed } from '@markless/core';
 export function Banned() @{
 	const list = state([1]);
@@ -239,7 +239,7 @@ export function Banned() @{
 
 test('a method on state whose initial value comes from a call reads the receiver', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/Groceries.tsrx',
+		filename: 'src/Groceries.tsui',
 		source: `import { state } from '@markless/core';
 const seed = (round: number) => [{ id: 'pears-' + round }, { id: 'milk-' + round }];
 export function Groceries() @{

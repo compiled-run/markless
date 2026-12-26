@@ -12,7 +12,7 @@ import {
 
 async function compile(source: string) {
 	return compileTsrxModule({
-		filename: 'src/spike.tsrx',
+		filename: 'src/spike.tsui',
 		source,
 		buildId: 'build',
 		resolverId: 'resolver',

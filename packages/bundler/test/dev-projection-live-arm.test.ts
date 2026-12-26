@@ -46,7 +46,7 @@ export function Middle({ children }: { readonly children?: Children }) @{
 
 const page = (children: string) => `
 import { state } from '@markless/core';
-import { Middle } from './middle.tsrx';
+import { Middle } from './middle.tsui';
 
 export function App() @{
 	let count = state(0);
@@ -65,10 +65,10 @@ async function startFixture(children: string) {
 	const src = join(fixtureRoot, 'src');
 	await mkdir(src, { recursive: true });
 	await writeFile(join(fixtureRoot, 'index.html'), '<html><head></head><body></body></html>');
-	await writeFile(join(src, 'panels.tsrx'), panels);
-	await writeFile(join(src, 'index.ts'), `export * from './panels.tsrx';\n`);
-	await writeFile(join(src, 'middle.tsrx'), middle);
-	const entry = join(src, 'root.tsrx');
+	await writeFile(join(src, 'panels.tsui'), panels);
+	await writeFile(join(src, 'index.ts'), `export * from './panels.tsui';\n`);
+	await writeFile(join(src, 'middle.tsui'), middle);
+	const entry = join(src, 'root.tsui');
 	await writeFile(entry, page(children));
 	vi.stubEnv('MARKLESS_PRERENDER', '1');
 	const server = await createServer({
@@ -98,7 +98,7 @@ function devErrors(send: ReturnType<typeof vi.spyOn>) {
 }
 
 const refusal =
-	/MARKLESS_PROJECTION_LIVE_IN_BRANCH: <Middle> in .*middle\.tsrx passes <Panel> children .*they pass on the children <App> gives <Middle>, and its <button> handles click\), and <Panel> in .*panels\.tsrx renders its children inside @if \(shown\)/;
+	/MARKLESS_PROJECTION_LIVE_IN_BRANCH: <Middle> in .*middle\.tsui passes <Panel> children .*they pass on the children <App> gives <Middle>, and its <button> handles click\), and <Panel> in .*panels\.tsui renders its children inside @if \(shown\)/;
 
 const refusedOnPage = 'MARKLESS_PROJECTION_LIVE_IN_BRANCH: &lt;Middle&gt; in ';
 
@@ -113,7 +113,7 @@ test('the dev server refuses live children projected into a redrawn arm, on the 
 	expect(reported?.diagnostics[0]?.code).toBe('MARKLESS_PROJECTION_LIVE_IN_BRANCH');
 	expect(reported?.diagnostics[0]?.message).toMatch(refusal);
 
-	await expect(server.environments.client.transformRequest('/src/middle.tsrx')).rejects.toThrow(refusal);
+	await expect(server.environments.client.transformRequest('/src/middle.tsui')).rejects.toThrow(refusal);
 });
 
 test('static children render in dev', async () => {

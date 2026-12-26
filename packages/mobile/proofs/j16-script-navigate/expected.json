@@ -10,7 +10,12 @@
 			"do": { "tap": "Stay here" },
 			"visible": ["Order desk", "Stayed on this page"],
 			"absent": ["Nothing yet"],
-			"title": "Home"
+			"title": "Home",
+			"onWeb": {
+				"why": "On the web navigate() to the address shown reads the page again, as a browser does, so its own state starts afresh; a phone keeps the page it shows.",
+				"visible": ["Order desk", "Nothing yet"],
+				"absent": ["Stayed on this page"]
+			}
 		},
 		{
 			"do": { "tap": "Open next order" },
