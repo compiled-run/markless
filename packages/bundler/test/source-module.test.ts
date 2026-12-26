@@ -576,6 +576,17 @@ test('emitSourceModule carries compiled inline variants only on server artifacts
 	expect(client).not.toContain('inlineResumerSources:');
 });
 
+test('only a page placing a component with an @if, @switch or @try loads the code that gives its records an instance', () => {
+	const composed = { ...baseInput, symbolRoutes: [{ prefix: 'c0:', importSource: './child.tsui' }] };
+	const install = 'installMarklessComposedArmRecords();';
+
+	expect(emitResumeModule({ ...composed, placedBlocks: true })).toContain(install);
+	expect(emitResumeModule(composed)).not.toContain(install);
+
+	expect(emitSourceModule({ ...composed, directCsr: true, placedBlocks: true })).toContain(install);
+	expect(emitSourceModule({ ...composed, directCsr: true })).not.toContain(install);
+});
+
 test('composed pages resolve scalar hosts only through served locators', () => {
 	const input = scalarResumeInput();
 	(input as { symbolRoutes: unknown }).symbolRoutes = [

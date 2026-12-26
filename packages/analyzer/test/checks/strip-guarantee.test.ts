@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { DEBUG_CHANNEL_SENTINELS, evaluateDebugChannelStrip } from '../src/strip-guarantee.ts';
+import { DEBUG_CHANNEL_SENTINELS, evaluateDebugChannelStrip } from '../../src/checks/strip-guarantee.ts';
 
 describe('MLA-S4 strip guarantee', () => {
 	test('passes when an unflagged artifact set contains no sentinel', () => {

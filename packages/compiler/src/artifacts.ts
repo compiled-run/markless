@@ -412,8 +412,8 @@ export type SemanticComponent = {
 	readonly name: string;
 	/** How this module exports the component: `default`, the export name, or absent. */
 	readonly exportName?: string;
-	/** The names it is exported under apart from its declaration (`export { Name as Other }`, `export default Name`). */
-	readonly laterExportNames?: ReadonlyArray<string>;
+	/** The other names it is exported under, such as `Row` of `export const Row = Card`. */
+	readonly otherExportNames?: ReadonlyArray<string>;
 	/** Native builds only (`nativeFacts`). */
 	readonly native?: SemanticComponentNativeFacts;
 };
@@ -839,6 +839,8 @@ export type ModuleGraphInterfaceArtifact = {
 	readonly overlayRecords?: true;
 	/** A component of this module has a `@pending`, itself or through a component it renders. */
 	readonly pendingArms?: true;
+	/** This module places a component that has an @if, @switch or @try, itself or through a component it renders. */
+	readonly placedBlocks?: true;
 	/** A component of this module renders an `attach` or `onVisible`, itself or through a component it renders, rows and arms included. */
 	readonly behaviorRecords?: true;
 	/** A component of this module has an `attach` or `onVisible` that calls one of its props, itself or through a component it renders. */
@@ -852,6 +854,7 @@ export type ModuleGraphInterfaceArtifact = {
 		readonly components: ReadonlyArray<{
 			readonly componentName: string;
 			readonly exportName?: string;
+			readonly otherExportNames?: ReadonlyArray<string>;
 			readonly rootChunkId: string;
 			readonly childChunks: ReadonlyArray<{
 				readonly id: string;
@@ -887,6 +890,8 @@ export type ModuleGraphInterfaceArtifact = {
 			readonly overlayRecords?: true;
 			/** This component or one it renders has a `@pending`. */
 			readonly pendingArms?: true;
+			/** This component or one it renders has an @if, @switch or @try, or may have one. */
+			readonly blocks?: true;
 			/** This component or one it renders has an `attach` or `onVisible`. */
 			readonly behaviorRecords?: true;
 			/** This component or one it renders has an `attach` or `onVisible` that calls one of its props. */
@@ -3748,6 +3753,8 @@ export type RuntimeDemandClass = 'plain-ssr' | 'prerender';
 export type RuntimeDemandMapArtifact = {
 	readonly passId: 'runtime-demand-map';
 	readonly version: 1;
+	/** Some handler here may send a request, after which every async value on the page loads again. */
+	readonly sendsRequests?: true;
 	readonly recordKinds: ReadonlyArray<{
 		readonly kind: RuntimeDemandMapRecordKind;
 		readonly replaced: boolean;
@@ -3782,6 +3789,11 @@ export type RuntimeDemandMapArtifact = {
 	readonly unbuiltRows?: true;
 	/** The components of this module with an `@if` arm that the browser renders and that can root a component with `shared()` state: where a caller hands one a value it follows, the flip must still reach the page's graph; absent otherwise. */
 	readonly armWidgets?: ReadonlyArray<string>;
+	/** Component rows whose list only props decide: `map` holds in place of this one while no caller changes the props `owners` name, which the build checks across every caller. Only the build-time pack planner reads it; absent otherwise. */
+	readonly propDecidedRows?: {
+		readonly owners: ReadonlyArray<{ readonly componentName: string; readonly props: ReadonlyArray<string> }>;
+		readonly map: RuntimeDemandMapArtifact;
+	};
 };
 
 export type RuntimeDemandMapsArtifact = Record<RuntimeDemandClass, RuntimeDemandMapArtifact>;

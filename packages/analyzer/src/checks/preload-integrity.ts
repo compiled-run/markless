@@ -1,5 +1,5 @@
 import { normalizeURL, withoutFragment } from 'ufo';
-import type { AnalyzerCanonicalInvariantResult } from './contracts.ts';
+import type { AnalyzerCanonicalInvariantResult } from '../contracts.ts';
 
 export type PreloadObservationPhase = 'bootstrap' | 'navigation' | 'action';
 

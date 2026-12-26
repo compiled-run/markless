@@ -7,6 +7,7 @@ import { nativePackingPlugins } from '../src/build/native-packing.ts';
 import { marklessBuildManifestPath } from '../src/build/build-manifests.ts';
 import { MARKLESS_INTERACTION_CLOSURES } from '../src/build/chunking.ts';
 import { readInteractionClosuresAsset } from '../src/build/interaction-closures.ts';
+import { MARKLESS_INTERACTION_CLOSURES_ASSET } from '../src/build/planned-landing.ts';
 
 const exec = promisify(execFile);
 const fixture = resolve(import.meta.dirname, '../fixtures/vite-ssr');
@@ -174,4 +175,59 @@ test('each module a route can run is listed with a hash of its own code', async 
 	expect(Object.keys(before)).toContain(shown);
 	expect(after[shown]).not.toBe(before[shown]);
 	for (const id of Object.keys(before)) if (id !== shown) expect(after[id]).toBe(before[id]);
+});
+
+// Rolldown numbers the placeholder of an emitted file in load order, which differs between two builds of the same app.
+test('a file imported as a URL is hashed by the file it becomes, not by its placeholder', async () => {
+	const page = '/app/pages/art.tsui?markless-route';
+	const [sun, moon] = ['/app/art/sun.svg?url', '/app/art/moon.svg?url'];
+	const build = async (loaded: readonly string[], fileNames: Record<string, string>) => {
+		const info = (id: string) => ({
+			importedIds: id === page ? [sun, moon] : [],
+			dynamicallyImportedIds: [],
+			isEntry: id === page,
+			exports: ['default'],
+			code: id === page ? 'x' : `export default import.meta.ROLLDOWN_FILE_URL_${loaded.indexOf(id)}`,
+			meta: { asset: id !== page },
+		});
+		const [packing] = nativePackingPlugins(
+			() => '/app',
+			undefined,
+			undefined,
+			undefined,
+			undefined,
+			undefined,
+			undefined,
+			undefined,
+			undefined,
+			(meta) => meta?.asset === true,
+		);
+		type Hook = (this: unknown, ...args: unknown[]) => unknown;
+		await (packing!.buildEnd as Hook).call({
+			getModuleIds: () => [page, sun, moon][Symbol.iterator](),
+			getModuleInfo: info,
+		});
+		const assets: Record<string, string> = {};
+		await (packing!.generateBundle as Hook).call(
+			{
+				emitFile: (file: { fileName: string; source: string }) => (assets[file.fileName] = file.source),
+				getModuleInfo: info,
+			},
+			{},
+			Object.fromEntries(
+				Object.entries(fileNames).map(([source, fileName]) => [
+					fileName,
+					{ type: 'asset', fileName, originalFileNames: [source], source: source },
+				]),
+			),
+		);
+		return readInteractionClosuresAsset(assets[MARKLESS_INTERACTION_CLOSURES_ASSET]!).moduleHashes!;
+	};
+	const files = { 'art/sun.svg': 'assets/sun-aaaa.svg', 'art/moon.svg': 'assets/moon-bbbb.svg' };
+	const sunFirst = await build([sun, moon], files);
+	expect(sunFirst['art/sun.svg?url']).not.toBe(sunFirst['art/moon.svg?url']);
+	expect(await build([moon, sun], files)).toEqual(sunFirst);
+	const edited = await build([sun, moon], { ...files, 'art/sun.svg': 'assets/sun-cccc.svg' });
+	expect(edited['art/sun.svg?url']).not.toBe(sunFirst['art/sun.svg?url']);
+	expect(edited['art/moon.svg?url']).toBe(sunFirst['art/moon.svg?url']);
 });

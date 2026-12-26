@@ -3,7 +3,7 @@ import {
 	evaluateLocatorResolution,
 	type LocatorPlan,
 	type WalkableDomAdapter,
-} from '../src/locator-resolution.ts';
+} from '../../src/checks/locator-resolution.ts';
 
 type Node = { type: number; tag?: string; children?: Node[] };
 const element = (tag: string, children: Node[] = []): Node => ({ type: 1, tag, children });

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { parsePayloadEventClaims, reconcilePayloadWiring } from '../src/payload-wiring.ts';
+import { parsePayloadEventClaims, reconcilePayloadWiring } from '../../src/checks/payload-wiring.ts';
 
 const view = (events: unknown[], asyncBoundaries: unknown[] = []) =>
 	JSON.stringify({ version: 1, locators: [], events, asyncBoundaries });

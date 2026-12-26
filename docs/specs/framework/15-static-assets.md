@@ -479,7 +479,7 @@ checks the packaged list.
       network requests for files that handler's consumer lists.
     - **G8 navigation in one round:** the destination's first-render files are
       requested in the same burst as its code.
-    - **`MLA-S1-PRELOAD-INTEGRITY`** (`packages/analyzer/src/preload-integrity.ts`,
+    - **`MLA-S1-PRELOAD-INTEGRITY`** (`packages/analyzer/src/checks/preload-integrity.ts`,
       which counts only `.js`/`.mjs` and `script` requests today through
       `MODULE_URL`, line 34): extended so a file request that starts during an
       action without a prior fetch-ahead fails, and a declared file preload never

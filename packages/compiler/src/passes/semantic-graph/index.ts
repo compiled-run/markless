@@ -1,9 +1,10 @@
 import { markUnshownBrowserWrites } from './browser-object-writes.ts';
 import { collectStorageLookups } from './storage-lookup.ts';
 import { parseModule } from '../../js-ast.ts';
-import type { FunctionDeclaration, Node, ProgramStatement } from 'yuku';
+import type { FunctionDeclaration, Node, Program, ProgramStatement } from 'yuku';
 import type { JSXCodeBlock } from '@markless/yuku';
 import { childNodes, getIdentifierName, isFunctionNode } from '../../ast/nodes.ts';
+import { componentExportNames, moduleExportName, renamedComponent } from '../../ast/component-exports.ts';
 import { expressionSource, sourceSpan } from '../../ast/source.ts';
 import type {
 	ModuleAsyncPlanes,
@@ -40,6 +41,7 @@ import {
 } from './response-statements.ts';
 import {
 	componentsWithBehaviorCallbacks, componentsWithBehaviors,
+	componentsWithBlocks,
 	componentsWithIdleRecords,
 	componentsWithLiveShared,
 	componentsWithOverlays,
@@ -47,6 +49,7 @@ import {
 	componentsWithUpdateMoments,
 	componentsSeedingShared,
 	componentsWithWidgets,
+	placesComponentWithBlocks,
 } from './idle-records.ts';
 import { collectComponentPropSpends, collectElementRosterCounts } from './roster-count.ts';
 import { collectElementRosterPositions } from './roster-position.ts';
@@ -113,7 +116,6 @@ import { armStatements, ifChainOf } from './if-chain.ts';
 import {
 	collectModuleGraphInterface,
 	collectVariableDeclaration,
-	moduleExportName,
 } from './collect-state.ts';
 import { moduleHandlerProps } from './handler-props.ts';
 import {
@@ -198,7 +200,7 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 		})
 	)
 		graph.pageQueryInPlace = true;
-	collectMemberTagTargets(statements, state);
+	collectMemberTagTargets(program, state);
 	for (const statement of statements) {
 		const declaration = declarationOf(statement);
 		if (declaration.type !== 'FunctionDeclaration' || getComponentFunction(statement)) continue;
@@ -230,17 +232,15 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 		state.deviceTarget?.componentsAbsentOnTarget(program, state) ?? new Set<string>();
 	const bodyStatementReads: BodyStatementReads[] = [];
 	const laterExportNames = namesExportedLater(statements);
+	const componentNames = componentExportNames(program);
 	for (const componentFunction of moduleComponents(program)) {
 		if (absentComponents.has(componentFunction.name)) continue;
 
-		const { statement } = componentFunction;
-		const exportName = componentExportName(statement, componentFunction.name);
+		const [exportName, ...otherNames] = componentNames.get(componentFunction.name) ?? [];
 		graph.components.push({
 			name: componentFunction.name,
 			...(exportName ? { exportName } : {}),
-			...(laterExportNames.has(componentFunction.name)
-				? { laterExportNames: laterExportNames.get(componentFunction.name) }
-				: {}),
+			...(otherNames.length > 0 ? { otherExportNames: otherNames } : {}),
 			...(NATIVE_FACTS && state.nativeFacts
 				? {
 						native: nativeCollectors(state.nativeFacts).component(
@@ -405,6 +405,7 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 	const planes = moduleAsyncPlanes(graph, input.importedModuleInterfaces);
 	const idleComponents = componentsWithIdleRecords(graph, input.importedModuleInterfaces);
 	const overlayComponents = componentsWithOverlays(graph, input.importedModuleInterfaces);
+	const blockComponents = componentsWithBlocks(graph, input.importedModuleInterfaces);
 	const pendingArmComponents = componentsWithPendingArms(graph, input.importedModuleInterfaces);
 	const behaviorComponents = componentsWithBehaviors(graph, state.attachComponentNames, input.importedModuleInterfaces);
 	const behaviorCallbackComponents = componentsWithBehaviorCallbacks(
@@ -431,7 +432,7 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 		),
 	);
 	const listedExports = new Set([
-		...graph.components.map((component) => component.exportName),
+		...graph.components.flatMap((component) => [component.exportName, ...(component.otherExportNames ?? [])]),
 		...graph.moduleGraphInterface.exports.map((entry) => entry.exportName),
 	]);
 	const otherExports = [...laterExportNames.values(), exportedVariableNames(statements)]
@@ -445,6 +446,7 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 		...(idleComponents.size > 0 ? { idleRecords: true as const } : {}),
 		...(overlayComponents.size > 0 ? { overlayRecords: true as const } : {}),
 		...(pendingArmComponents.size > 0 ? { pendingArms: true as const } : {}),
+		...(placesComponentWithBlocks(graph, input.importedModuleInterfaces) ? { placedBlocks: true as const } : {}),
 		...(behaviorComponents.size > 0 ? { behaviorRecords: true as const } : {}),
 		...(behaviorCallbackComponents.size > 0 ? { behaviorCallbacks: true as const } : {}),
 		...(momentComponents.size > 0 ? { updateMoments: true as const } : {}),
@@ -461,6 +463,7 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 					{
 						componentName: component.name,
 						...(component.exportName ? { exportName: component.exportName } : {}),
+						...(component.otherExportNames ? { otherExportNames: component.otherExportNames } : {}),
 						rootChunkId: root.id,
 						childChunks: chunks
 							.filter((chunk) => chunk.id !== root.id)
@@ -514,6 +517,7 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 						...(idleComponents.has(component.name) ? { idleRecords: true as const } : {}),
 						...(overlayComponents.has(component.name) ? { overlayRecords: true as const } : {}),
 						...(pendingArmComponents.has(component.name) ? { pendingArms: true as const } : {}),
+						...(blockComponents.has(component.name) ? { blocks: true as const } : {}),
 						...(behaviorComponents.has(component.name) ? { behaviorRecords: true as const } : {}),
 						...(behaviorCallbackComponents.has(component.name) ? { behaviorCallbacks: true as const } : {}),
 						...(momentComponents.has(component.name) ? { updateMoments: true as const } : {}),
@@ -885,13 +889,6 @@ function walk(node: Node | null | undefined, state: WalkState): void {
 	}
 }
 
-// How the module exports a component, so an importer can match its own local
-// name (or a barrel export name) back to the declared component.
-function componentExportName(statement: Node, componentName: string): string | null {
-	if (statement.type === 'ExportDefaultDeclaration') return 'default';
-	return statement.type === 'ExportNamedDeclaration' ? componentName : null;
-}
-
 function exportedVariableNames(statements: ReadonlyArray<ProgramStatement>): ReadonlyArray<string> {
 	return statements.flatMap((statement) =>
 		statement.type === 'ExportNamedDeclaration' &&
@@ -919,13 +916,13 @@ function namesExportedLater(
 }
 
 // `const checkbox = { root: CheckboxRoot }` lets <checkbox.root /> collapse to CheckboxRoot.
-function collectMemberTagTargets(
-	statements: ReadonlyArray<ProgramStatement>,
-	state: WalkState,
-): void {
-	for (const statement of statements) {
+function collectMemberTagTargets(program: Program, state: WalkState): void {
+	const components = new Set(moduleComponents(program).map(({ name }) => name));
+	for (const statement of program.body) {
 		const declaration = declarationOf(statement);
 		if (declaration.type !== 'VariableDeclaration') continue;
+		const renamed = renamedComponent(declaration, components);
+		if (renamed) state.memberTagTargets.set(renamed.name, renamed.component);
 
 		for (const { id, init } of declaration.declarations) {
 			if (id.type !== 'Identifier' || init?.type !== 'ObjectExpression') continue;

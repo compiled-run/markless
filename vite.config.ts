@@ -2,7 +2,10 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { resolve as pathResolve } from 'node:path';
 import { defineConfig } from 'vite-plus';
 import type { PackUserConfig } from 'vite-plus/pack';
-import { packedModulesPlugin } from './scripts/release/packed-modules.ts';
+import {
+	packedModulesPlugin,
+	publishedDependencyFilesPlugin,
+} from './scripts/release/packed-modules.ts';
 
 import { UnitSequencer } from './scripts/ci/unit-shards.ts';
 import { useNodeCompileCache } from './scripts/test-utils/node-compile-cache.ts';
@@ -144,7 +147,10 @@ const buildOrder: PackUserConfig[] = [
 	}),
 	marklessPack({
 		packageName: 'web',
-		plugins: [packedModulesPlugin(pathResolve(packageDir('web'), 'src'))],
+		plugins: [
+			packedModulesPlugin(pathResolve(packageDir('web'), 'src')),
+			publishedDependencyFilesPlugin(packageDir('web')),
+		],
 		entry: {
 			index: './src/index.ts',
 			'dom-attribute': './src/dom-attribute.ts',

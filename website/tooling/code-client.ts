@@ -216,6 +216,20 @@ function devPrefetchManifest(base: string): CodePrefetchManifest {
 	};
 }
 
+// Found only at the first Run, these would be bundled again in dev, and Vite would reload the page the reader is editing.
+const PLAYGROUND_PACKAGES = [
+	'shiki/core',
+	'shiki/engine/javascript',
+	'shiki/langs/css.mjs',
+	'shiki/langs/typescript.mjs',
+	'shiki/themes/github-dark.mjs',
+	'shiki/themes/github-light.mjs',
+	'@markless/yuku',
+	'@markless/compiler > yuku',
+	'@markless/compiler > yuku/utils',
+	'@markless/compiler > yuku-css',
+];
+
 export function codeClient(): Plugin[] {
 	let base = '/';
 	let command = 'serve';
@@ -237,6 +251,7 @@ export function codeClient(): Plugin[] {
 			name: 'compiled-website:code-frame',
 			config() {
 				return {
+					optimizeDeps: { include: PLAYGROUND_PACKAGES },
 					define: COMPILE_WORKER_DEFINE,
 					worker: { format: 'es' as const, plugins: () => [codeCompilerSwaps(), codeParserCore(parserUrl)] },
 				};

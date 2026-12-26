@@ -1,3 +1,4 @@
+import { componentExportedAs } from '../link/component-target.ts';
 import { PROTOCOL_SHARED_SCOPES } from '@markless/serializer';
 import type {
 	CallExpression,
@@ -867,7 +868,7 @@ function reportUnresolvedSharedCall(init: Node, state: WalkState): void {
 	// export being used, not a shared definition that failed to resolve.
 	if (
 		moduleInterface?.exports.some((candidate) => candidate.exportName === memberName) ||
-		moduleInterface?.render.components.some((candidate) => candidate.exportName === memberName)
+		(moduleInterface && componentExportedAs(moduleInterface, memberName))
 	) {
 		return;
 	}

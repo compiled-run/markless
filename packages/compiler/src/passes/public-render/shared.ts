@@ -12,6 +12,7 @@ import {
 } from '@markless/serializer';
 import type { PublicRenderModuleInput, SemanticModuleImport } from '../../artifacts.ts';
 import { componentEdgeBoundSymbolEntries } from '../../component-edge-instance.ts';
+import { renamedComponent } from '../../ast/component-exports.ts';
 import {
 	childNodes,
 	getIdentifierName,
@@ -95,6 +96,7 @@ function collectModuleScopeDeclarations(
 	const ast = parseModule(source, filename);
 	const storageImports = frameworkApiImportNames(ast, 'storage');
 	const sharedImports = frameworkApiImportNames(ast, 'shared');
+	const components = new Set(sameModuleComponentMap(ast).keys());
 	return ast.body.flatMap((statement) => {
 		if (statement.type === 'ImportDeclaration' || getComponentFunction(statement)) return [];
 		const declaration = declaredBy(statement);
@@ -103,6 +105,9 @@ function collectModuleScopeDeclarations(
 			declaration?.type !== 'FunctionDeclaration' &&
 			declaration?.type !== 'ClassDeclaration'
 		)
+			return [];
+		// A component is no value here, so another name for one is not module code either.
+		if (declaration.type === 'VariableDeclaration' && renamedComponent(declaration, components))
 			return [];
 		// A shared() definition is graph data, not module code: its factory ships
 		// as payload nodes, so the authored call never reaches emitted source.

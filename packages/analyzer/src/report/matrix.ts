@@ -5,7 +5,7 @@ import type {
 	MatrixRoute,
 	PendingPolicy,
 	RouteActionMatrix,
-} from './contracts.ts';
+} from '../contracts.ts';
 
 const idPattern = /^[a-z0-9][a-z0-9-]*$/;
 const routePattern = new RegExp(`^pages/.+\\.(?:${MARKLESS_SOURCE_ENDING_PATTERN}|mdx)$`);

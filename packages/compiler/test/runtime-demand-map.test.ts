@@ -1096,3 +1096,22 @@ test('the arm gate is demanded only by a branch whose arm holds a component that
 		expect(map.nestedRecordModuleIds ?? []).not.toContain(gate);
 	}
 });
+
+test.each([
+	{ handler: "async () => { await fetch('/api/tide', { method: 'POST' }); }", sends: true },
+	{ handler: '() => likes++', sends: undefined },
+])('a module says whether a handler of its own may send a request: $handler', async ({ handler, sends }) => {
+	const { compileTsrxModule } = await import('../src/index.ts');
+	const result = await compileTsrxModule({
+		filename: '/workspace/src/Save.tsui',
+		symbols: [],
+		source: `
+			import { state } from '@markless/core';
+			export default function Save() @{
+				let likes = state(0);
+				<button onClick={${handler}}>Save {likes}</button>
+			}
+		`,
+	});
+	for (const map of Object.values(result.runtimeDemandMaps)) expect(map.sendsRequests).toBe(sends);
+});

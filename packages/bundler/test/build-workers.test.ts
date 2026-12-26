@@ -52,11 +52,11 @@ async function onlinePool(options: Parameters<typeof createCompileWorkerPool>[0]
 	const pool = createCompileWorkerPool(options);
 	// The first request boots a worker; until one is online a compile is handed back to this thread, answered with nothing.
 	void pool.run(input('Boot'), 'boot');
-	for (let turn = 0; turn < 500; turn++) {
+	// How long a boot takes depends on the machine; the test's own timeout ends one that never comes.
+	for (let turn = 0; ; turn++) {
 		if (await pool.run(input('Probe'), `probe-${turn}`)) return pool;
 		await new Promise((resolve) => setTimeout(resolve, 10));
 	}
-	throw new Error('no compile worker came online');
 }
 
 test('a compile on a worker thread equals the same compile on this thread', async () => {
@@ -309,24 +309,33 @@ test('a module graph that keeps compiles waiting grows the pool to its full size
 	// A process's compile pool is as large as the largest size any build in it asked for.
 	const size = 4;
 	const pool = await onlinePool({ size });
-	let most = 0;
-	const watch = setInterval(() => (most = Math.max(most, compileWorkerPids().length)), 5);
-	let named = 0;
-	const queueMany = () =>
-		Promise.all(
-			Array.from({ length: 400 }, () => `Graph${named++}`).map((name) =>
-				pool.run(input(name), name),
-			),
-		);
-	// How many compiles a start-up is worth depends on the machine, so work keeps coming until the pool is full.
-	while (most < size) await queueMany();
-	await queueMany();
-	clearInterval(watch);
-	most = Math.max(most, compileWorkerPids().length);
-	expect(most).toBe(size);
+	const runs: Promise<unknown>[] = [];
+	let answers = 0;
+	const queueMany = () => {
+		for (let count = 0; count < 5000; count++) {
+			const name = `Graph${runs.length}`;
+			runs.push(Promise.resolve(pool.run(input(name), name)).then(() => answers++));
+		}
+	};
+	// The pool decides at each answer, from the work still queued, so the queue is never let run out.
+	const nextAnswers = async (count: number) => {
+		const until = answers + count;
+		while (answers < until) {
+			if (runs.length - answers < 2500) queueMany();
+			expect(compileWorkerPids().length).toBeLessThanOrEqual(size);
+			await new Promise((resolve) => setImmediate(resolve));
+		}
+	};
+	while (compileWorkerPids().length < size) await nextAnswers(1);
+	await nextAnswers(200);
+	expect(compileWorkerPids()).toHaveLength(size);
+	// With its processes gone the pool hands back the compiles still queued, which nothing here needs.
+	for (const pid of compileWorkerPids()) process.kill(pid);
+	await Promise.all(runs);
 	await pool.close();
 	await retireCompileWorkers();
-});
+	// Only ends a pool that never fills: four start-ups pass the usual 5 s on a loaded machine.
+}, 60_000);
 
 test('another worker starts only when each worker has clearly more waiting than a start-up', () => {
 	const startUp = 100;
