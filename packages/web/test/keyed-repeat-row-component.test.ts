@@ -376,3 +376,31 @@ test('the real bridge refuses a component row when no page reached the container
 		),
 	).rejects.toThrow('MARKLESS_REPEAT_ROW_COMPONENT_SURFACE_MISSING');
 });
+
+test('a row that leaves ends the subscriptions inside it and looks at no other row', () => {
+	const released: string[] = [];
+	const looked: string[] = [];
+	const elementsByHostId = new Map();
+	const hostSubscriptionReleases = new Map();
+	const subscribedHostIds = new WeakMap();
+	const row = (name: string) => {
+		const inner = { nodeType: 1, childNodes: [] };
+		const root = { nodeType: 1, childNodes: [{ nodeType: 3 }, inner] };
+		for (const [id, element] of [[name, root], [`${name}:inner`, inner]] as const) {
+			elementsByHostId.set(id, element);
+			hostSubscriptionReleases.set(id, [() => released.push(id)]);
+			subscribedHostIds.set(element, new Set([id]));
+		}
+		return root;
+	};
+	const rows = new Map(['a', 'b', 'c'].map((name) => [name, row(name)]));
+	const get = elementsByHostId.get.bind(elementsByHostId);
+	elementsByHostId.get = (id: string) => (looked.push(id), get(id));
+	const mint = marklessRowComponentMint(undefined, undefined, { elementsByHostId, hostSubscriptionReleases, subscribedHostIds } as never);
+
+	mint.releaseRows(rows as never, new Set([rows.get('a'), rows.get('c')]) as never);
+
+	expect(released).toEqual(['b', 'b:inner']);
+	expect(looked).toEqual(['b', 'b:inner']);
+	expect([...hostSubscriptionReleases.keys()]).toEqual(['a', 'a:inner', 'c', 'c:inner']);
+});

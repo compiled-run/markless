@@ -104,6 +104,7 @@ export type RowComponentMintHost = {
 	/** True once the runtime that owns the container has been disposed. */
 	readonly disposed?: () => boolean;
 	readonly hostSubscriptionReleases?: Map<string, ReadonlyArray<() => void>>;
+	readonly subscribedHostIds?: WeakMap<ResumeDomElement, ReadonlySet<string>>;
 };
 
 export type MintedRow = {
@@ -240,16 +241,18 @@ export function marklessRowComponentMint(
 	void Promise.resolve(loadInstanceScope()).catch(() => undefined);
 	return {
 		releaseRows(rows, staying) {
-			const releases = host?.hostSubscriptionReleases,
-				left = new Set<unknown>([...rows.values()].flatMap((row) => (staying.has(row) ? [] : row.nodeType === 1 ? [row] : rowRangeNodes(row))));
-			if (!releases || !left.size) return;
-			for (const [hostNodeId, held] of releases) {
-				let at = host!.elementsByHostId?.get(hostNodeId) ?? null;
-				while (at && !left.has(at)) at = at.parentElement ?? null;
-				if (!at) continue;
-				for (const release of held) release();
-				releases.delete(hostNodeId);
-			}
+			const releaseInside = (node: ResumeDomNode): void => {
+				const element = node as ResumeDomElement;
+				for (const hostNodeId of host!.subscribedHostIds?.get(element) ?? []) {
+					if (host!.elementsByHostId?.get(hostNodeId) !== element) continue;
+					for (const release of host!.hostSubscriptionReleases?.get(hostNodeId) ?? []) release();
+					host!.hostSubscriptionReleases?.delete(hostNodeId);
+				}
+				for (const child of element.childNodes ?? []) releaseInside(child);
+			};
+			if (!host?.subscribedHostIds) return;
+			for (const row of rows.values())
+				if (!staying.has(row)) for (const node of row.nodeType === 1 ? [row] : rowRangeNodes(row)) releaseInside(node);
 		},
 		renderEmptyArm,
 		servedEmptyArm,
