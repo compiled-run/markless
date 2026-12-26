@@ -9,6 +9,7 @@ export default function SessionFigure() @{
 	let touched = state(false);
 	let said = state('');
 	let hovered = state(-1);
+	let pressed = state('');
 	const hint = computed(() => (hovered >= 0 ? art.chips[hovered]!.flag + ': ' + art.chips[hovered]!.answers : 'Hover a flag to see the question it answers.'));
 	const dials = computed(() => '--mode:' + mode + ';--dash:' + (dash ? 1 : 0));
 	const play = (next: number) => {
@@ -52,12 +53,15 @@ export default function SessionFigure() @{
 		<svg
 			class="scene"
 			data-beat={beat}
+			data-press={pressed}
 			style={dials}
 			viewBox={art.view}
 			aria-hidden="true"
 			onClick={(event) => {
 				touched = true;
 				const target = event.target as Element;
+				const hit = target.closest('[data-chip]') ? 'key-' : target.closest('.run') ? 'run-' : '';
+				if (hit) pressed = hit + (pressed.endsWith('a') ? 'b' : 'a');
 				const chip = target.closest('[data-chip]');
 				if (chip) {
 					if (chip.getAttribute('data-chip') === '0') {

@@ -1,0 +1,62 @@
+{
+	"event": "lineup-swap",
+	"range": [25, 600],
+	"takes": [
+		{
+			"take": "a",
+			"says": "One step: a single real shoe step on concrete, 30 to 45 ms, as a man sets off for his new spot; the plainest take",
+			"vary": { "pitch": 0.6, "gain": 1 },
+			"layers": [
+				{
+					"files": ["impact/footstep_concrete_000.ogg", "impact/footstep_concrete_002.ogg", "impact/footstep_concrete_004.ogg"],
+					"filters": [{ "type": "highpass", "freq": 90 }],
+					"env": { "attack": 0.2, "hold": 10, "decay": 80 },
+					"gain": 0
+				}
+			],
+			"bus": { "tail": -46, "fade": 15 }
+		},
+		{
+			"take": "b",
+			"says": "Two steps and a rustle: two real footsteps about 320 ms apart with clothes moving between them, about 400 ms, the length of a typical walk to the next spot (260 to 700 ms)",
+			"vary": { "pitch": 0.5, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/816018.mp3@720+400", "freesound/816018.mp3@3026+400", "freesound/816018.mp3@3694+400"],
+					"filters": [{ "type": "highpass", "freq": 100 }],
+					"env": { "points": [[0, 1], [330, 1], [400, 0]] },
+					"gain": 0
+				}
+			],
+			"bus": { "tail": -46, "fade": 25 }
+		},
+		{
+			"take": "c",
+			"says": "Shuffle: three quick real shoe shuffles on a hardwood floor, about 250 ms, a man sidling a spot along",
+			"vary": { "pitch": 0.6, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/809226.mp3@700+280"],
+					"filters": [{ "type": "highpass", "freq": 120 }],
+					"env": { "points": [[0, 1], [220, 0.8], [280, 0]] },
+					"gain": 0
+				}
+			],
+			"bus": { "tail": -46, "fade": 25 }
+		},
+		{
+			"take": "d",
+			"says": "Toe scuff: a real shoe toe scuffing the floor, 180 to 205 ms, the small reluctant shuffle of a suspect told to move",
+			"vary": { "pitch": 0.5, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/464143.mp3@954+220", "freesound/464143.mp3@627+200", "freesound/464143.mp3@1640+180"],
+					"filters": [{ "type": "highpass", "freq": 120 }],
+					"env": { "points": [[0, 1], [150, 0.6], [220, 0]] },
+					"gain": 0
+				}
+			],
+			"bus": { "tail": -46, "fade": 20 }
+		}
+	]
+}

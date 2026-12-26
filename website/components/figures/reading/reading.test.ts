@@ -1,59 +1,111 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { drawings } from './figures.ts';
 import { drawing } from './marks.ts';
-import { BODY, describeBlocks, describeMarks, describeSketch, flip, LINES, nextGuest, SAID, SKETCH_SAID, sketchOf, SOURCE, VALUES } from './model.ts';
+import { CLEARED, describeBlocks, describePart, LINES, nextGuest, NOTES, PARTS, SOURCE, stepPart, VALUES } from './model.ts';
 import type { Token } from './printout.ts';
+import { compactArt } from '../ink/compact-path.ts';
 
 // The site's fence renderer runs in a child process: shiki's wasm engine loads under Node but not under the test runner.
 const fences = JSON.parse(execFileSync(process.execPath, [new URL('./fence-colours.ts', import.meta.url).pathname], { encoding: 'utf8' })) as { figure: Token[][]; page: Token[][][] };
 const tokens = fences.figure;
 const page = readFileSync(new URL('../../../pages/start/reading-tsui.mdx', import.meta.url), 'utf8');
 const printout = readFileSync(new URL('./printout-anatomy.tsui', import.meta.url), 'utf8');
-const sketch = readFileSync(new URL('./sketch-anatomy.tsui', import.meta.url), 'utf8');
-const blocksDemo = readFileSync(new URL('./blocks-demo.tsui', import.meta.url), 'utf8');
 const art = drawing(tokens);
-const sketches = drawings(tokens);
 
 /** Each character of a line with the light and dark colour it is painted in. */
 const painted = (runs: readonly Token[]) => runs.flatMap((run) => [...run.content].map((char) => ({ char, color: run.color, dark: run.dark })));
 
-describe('the marked-up printout', () => {
+describe('the printed file and its parts', () => {
 	it('prints a short file with every kind of { } plus @for and @if', () => {
 		expect(LINES.length).toBeLessThanOrEqual(15);
 		expect(SOURCE).toContain('@for (');
 		expect(SOURCE).toContain('@if (');
 		expect(VALUES.map((value) => value.text)).toEqual(["{name === 'Ada' ? 'host' : ''}", '{name}', '{clear}']);
-		for (const value of VALUES) expect(LINES[value.line]!.text).toContain(value.text);
-		expect(LINES[BODY.from - 1]!.text.endsWith('@{')).toBe(true);
-		expect(LINES[BODY.to + 1]!.text).toBe('}');
+		for (const part of PARTS) expect(LINES[part.line]!.text).toContain(part.text);
 	});
 
-	it('marks every value and labels each one, with one bracket of instructions', () => {
-		const { swipes, notes } = art.marks;
-		expect(swipes.filter((swipe) => !swipe.desk)).toHaveLength(VALUES.length);
-		expect(notes.filter((note) => note.text === 'value')).toHaveLength(VALUES.length);
-		expect(notes.map((note) => note.text)).toContain('instructions');
-		expect(describeMarks(true)).toBe('Marked up again. ' + SAID);
-		expect(flip('odd')).toBe('even');
+	it('lists the parts top to bottom: two instructions, the element, the @ blocks and the values', () => {
+		expect(PARTS.map((part) => part.line)).toEqual(PARTS.map((part) => part.line).sort((a, b) => a - b));
+		expect(PARTS.filter((part) => part.kind === 'instruction').map((part) => part.key)).toEqual(['guests', 'clear']);
+		expect(PARTS.find((part) => part.kind === 'element')).toMatchObject({ line: 3, to: 13 });
+		expect(LINES[13]!.text).toBe('</section>');
 	});
 
-	it('crops to the sheet and its legend, with no empty desk above or below', () => {
-		expect(art.view.height / art.view.width).toBeLessThan(0.82);
-		expect(printout).toContain('overflow: hidden');
+	it('gives every part a note of at most four words, full and empty', () => {
+		for (const part of PARTS) for (const note of Object.values(NOTES[part.key]!)) expect(note.split(' ').length).toBeLessThanOrEqual(4);
+		expect(NOTES.guests!.full).toBe('runs, shows nothing');
+		expect(NOTES.section!.full).toBe('goes on the page');
 	});
 
-	it('respects reduced motion, stops its tour on touch, resets on Escape and speaks each change', () => {
-		expect(printout).toContain("window.matchMedia('(prefers-reduced-motion: reduce)').matches");
-		expect(printout).toContain('if (!seen || touched) return;');
-		expect(printout).toContain("event.key === 'Escape'");
+	it('says one plain sentence per selection, and nothing with none', () => {
+		expect(describePart('', 'full')).toBe('');
+		for (const part of PARTS) for (const guests of ['full', 'empty'] as const) expect(describePart(part.key, guests).endsWith('.')).toBe(true);
+		expect(describePart('guests', 'full')).toContain('puts nothing on the page');
+		expect(describePart('if', 'empty')).toContain('No one yet is showing');
+		expect(CLEARED).toContain('No one yet');
+	});
+
+	it('walks with arrow keys and wraps at both ends', () => {
+		expect(stepPart('', 1)).toBe('guests');
+		expect(stepPart('', -1)).toBe('onclick');
+		expect(stepPart('onclick', 1)).toBe('guests');
+		expect(stepPart('guests', -1)).toBe('onclick');
+		expect(stepPart('section', 1)).toBe('for');
+	});
+});
+
+describe('the figure', () => {
+	it('keeps the code level on the torn paper', () => {
+		const [first, second] = art.lines;
+		const step = second!.y - first!.y;
+		expect(step).toBeGreaterThan(art.fontSize);
+		expect(first!.y - art.fontSize).toBeGreaterThan(art.fontSize * 2);
+		expect(art.view.height - art.lines.at(-1)!.y).toBeGreaterThan(art.fontSize * 2);
+		for (const line of art.lines) {
+			expect(line.y).toBeCloseTo(first!.y + line.key * step);
+			expect(line.y).toBeLessThan(art.view.height);
+			for (const run of line.pieces) expect(run.x + run.text.length * art.fontSize * 0.6).toBeLessThan(art.view.width);
+		}
+	});
+
+	it('gives every part one mark: a swipe on a value, a bracket on anything else', () => {
+		expect(art.parts.map((part) => part.key)).toEqual(PARTS.map((part) => part.key));
+		for (const part of art.parts) {
+			expect(part.swipe).toBe(part.kind === 'value');
+			expect(part.mark.d.length).toBeGreaterThan(20);
+			expect(part.hit).toMatch(/^left:[\d.]+%;top:[\d.]+%;width:[\d.]+%;height:[\d.]+%$/);
+		}
+	});
+
+	it('lights only the code a value covers, keyed by its part', () => {
+		const lit = art.lines.flatMap((line) => line.pieces).filter((piece) => piece.lit);
+		expect([...new Set(lit.map((piece) => piece.lit))]).toEqual(['class', 'name', 'onclick']);
+		expect(lit.map((piece) => piece.text).join('').replace(/ /g, '')).toBe(VALUES.map((value) => value.text).join('').replace(/ /g, ''));
+	});
+
+	it('draws a page whose every spot is lit by named parts, with one note per part and list state', () => {
+		const words = art.page.texts.map((text) => text.text);
+		expect(words).toContain('guests.example');
+		expect(art.page.shapes.filter(s => s.cls === 'address')).toHaveLength(1);
+		expect(art.page.shapes.some(s => s.cls === 'ink refresh')).toBe(false);
+		expect(art.page.reload).toBe('left:81.304%;top:3.333%;width:13.913%;height:12.593%');
+		expect(words).toEqual(expect.arrayContaining(['Ada', 'Grace', 'No one yet', 'Clear']));
+		expect(art.page.notes).toHaveLength(PARTS.length * 2);
+		for (const part of PARTS) expect(art.page.shapes.some((shape) => shape.cls.split(' ').includes('on-' + part.key)) || ['guests', 'clear'].includes(part.key)).toBe(true);
+		expect(art.page.shapes.some((shape) => shape.cls.includes('on-guests') || shape.cls.includes('on-clear'))).toBe(false);
+		expect(art.page.texts.find((text) => text.text === 'Ada')!.cls).toContain('host');
+	});
+
+	it('changes only when the reader acts, clears on Escape and speaks each change', () => {
+		expect(printout).not.toContain('setInterval');
+		expect(printout).toContain("event.key !== 'Escape'");
 		expect(printout).toContain('aria-live="polite"');
 		expect(printout).toContain('<figcaption class="sr">');
 	});
 });
 
-describe('the figures are coloured exactly like the page’s code blocks', () => {
+describe('the printout is coloured exactly like the page’s code blocks', () => {
 	it('reads the same text the fence renderer prints', () => {
 		expect(tokens.map((line) => line.map((token) => token.content).join(''))).toEqual(SOURCE.split('\n'));
 	});
@@ -75,46 +127,7 @@ describe('the figures are coloured exactly like the page’s code blocks', () =>
 		const pairs = new Set(tokens.flat().filter((token) => token.color).map((token) => `--c:${token.color};--cd:${token.dark || 'var(--ink)'}`));
 		expect(tinted.length).toBeGreaterThan(10);
 		for (const piece of tinted) expect(pairs).toContain(piece.tint);
-		const sketched = Object.values(sketches).flatMap((pair) => [pair.wide, pair.tall]).flatMap((layout) => layout.texts).filter((text) => text.style.startsWith('--c:'));
-		expect(sketched.length).toBeGreaterThan(10);
-		for (const text of sketched) expect(pairs).toContain(text.style);
 		expect(printout).toMatch(/\.tint \{\s*fill: var\(--c\);/);
-		expect(sketch).toMatch(/\.tint \{\s*fill: var\(--c\);\s*html\.dark & \{\s*fill: var\(--cd\);/);
-	});
-});
-
-describe('the three sketches', () => {
-	it('pair 2 to 6 lines of the file with a phone, side by side and stacked', () => {
-		for (const pair of Object.values(sketches)) {
-			for (const layout of [pair.wide, pair.tall]) {
-				const rows = new Set(layout.texts.filter((text) => text.cls.startsWith('code') && !text.cls.includes('lift')).map((text) => text.y));
-				expect(rows.size).toBeGreaterThanOrEqual(2);
-				expect(rows.size).toBeLessThanOrEqual(6);
-				expect(layout.shapes.some((shape) => shape.cls === 'screen')).toBe(true);
-			}
-			expect(pair.tall.width).toBeLessThan(pair.wide.width);
-		}
-	});
-
-	it('values: each value lands on its spot, host as a style, clear as a hand on the button', () => {
-		const texts = sketches.values.wide.texts.map((text) => text.text);
-		expect(texts).toEqual(expect.arrayContaining(['Ada', 'Grace', 'host', 'Clear']));
-		expect(sketches.values.wide.shapes.filter((shape) => shape.cls === 'socket')).toHaveLength(VALUES.length);
-		expect(sketches.values.wide.shapes.some((shape) => shape.cls.includes('land clear'))).toBe(true);
-	});
-
-	it('steps: three cards read in order, only the last one shows up', () => {
-		const texts = sketches.steps.wide.texts.map((text) => text.text);
-		expect(texts).toEqual(expect.arrayContaining(['1', '2', '3', 'what shows up', 'nothing on the page']));
-		expect(sketches.steps.wide.texts.filter((text) => text.cls.includes('lift')).length).toBeGreaterThan(0);
-	});
-
-	it('speak and caption each sketch', () => {
-		expect(describeSketch('values', false)).toBe('');
-		expect(describeSketch('steps', true)).toContain('last one lands on the page');
-		expect(sketchOf('nonsense')).toBe('values');
-		for (const name of ['values', 'steps'] as const) expect(SKETCH_SAID[name].length).toBeGreaterThan(40);
-		expect(sketch).toContain('(prefers-reduced-motion: reduce)');
 	});
 });
 
@@ -126,52 +139,35 @@ describe('the @ blocks demo', () => {
 		expect(describeBlocks(1)).toBe('1 guest. The @for draws one row, and the @if line is hidden.');
 		expect(describeBlocks(3)).toBe('3 guests. The @for draws 3 rows, and the @if line is hidden.');
 	});
-
-	it('is a live list with @for and @if beside notes naming all four @ blocks', () => {
-		expect(blocksDemo).toContain('@for (const name of guests; key name) {');
-		expect(blocksDemo).toContain('@if (guests.length === 0) {');
-		expect(blocksDemo).toContain("import InkScreen from '../ink/ink-screen.tsui';");
-		for (const word of ['@for', '@if', '@switch', '@try']) expect(blocksDemo).toContain(`<code>{'${word}`);
-		expect(blocksDemo).toContain('<MarginNotes said={said}>');
-	});
 });
 
 describe('the page', () => {
-	it.each([
-		['values', '## `{ }` holds a value'],
-		['steps', '## `@{ }` holds instructions, run top to bottom'],
-	])('puts the %s sketch under its heading', (figure, heading) => {
-		expect(page.indexOf(`<SketchAnatomy figure="${figure}" />`)).toBeGreaterThan(page.indexOf(heading));
+	it('opens with the one printout figure and no other reading figure', () => {
+		expect(page.indexOf('<PrintoutAnatomy />')).toBeGreaterThan(page.indexOf('## Point at a line'));
+		expect(page.match(/<PrintoutAnatomy \/>/g)).toHaveLength(1);
+		expect(page).not.toContain('SketchAnatomy');
 	});
 
-	it('carries the @ blocks section on the demo, with no table and no closing link list', () => {
-		expect(page.indexOf('<BlocksDemo />')).toBeGreaterThan(page.indexOf('## Blocks that start with @'));
+	it('ends on the @ blocks section as three links onward, with no demo and no table', () => {
+		expect(page).not.toContain('BlocksDemo');
+		for (const href of ['/concepts/conditionals', '/concepts/lists', '/concepts/async']) expect(page.slice(page.indexOf('## Blocks that start with @'))).toContain(href);
 		expect(page).not.toContain('| Block |');
 		expect(page).not.toContain('## Where to go next');
-	});
-
-	it('opens with the printout and never says slot', () => {
-		expect(page.indexOf('<PrintoutAnatomy />')).toBeGreaterThan(page.indexOf('## Mark up a whole file'));
 		expect(page).not.toMatch(/\bslots?\b/i);
 	});
 });
 
 describe('frozen art', () => {
-	it('draws the same scenes every time', () => {
+	it('draws the same scene every time', () => {
 		expect(JSON.stringify(drawing(tokens))).toBe(JSON.stringify(art));
-		expect(JSON.stringify(drawings(tokens))).toBe(JSON.stringify(sketches));
 	});
 
-	it.each([
-		['printout', 'marks', art],
-		['figures', 'figures', sketches],
-	] as const)('freezes %s.art.ts, a plain-data module the compiler can read (run with -u after editing)', async (name, from, value) => {
-		const type = name === 'printout' ? 'ReturnType<typeof drawing>' : 'ReturnType<typeof drawings>';
-		const module = `// Written by reading.test.ts from ${from}.ts. Run \`vp test -u\` to refresh.
-import type { ${name === 'printout' ? 'drawing' : 'drawings'} } from './${from}.ts';
+	it('freezes printout.art.ts, a plain-data module the compiler can read (run with -u after editing)', async () => {
+		const module = `// Written by reading.test.ts from marks.ts. Run \`vp test -u\` to refresh.
+import type { drawing } from './marks.ts';
 
-export const art: ${type} = ${JSON.stringify(value, null, '\t')};
+export const art: ReturnType<typeof drawing> = ${JSON.stringify(compactArt(art), null, '\t')};
 `;
-		await expect(module).toMatchFileSnapshot(`./${name}.art.ts`);
+		await expect(module).toMatchFileSnapshot('./printout.art.ts');
 	});
 });

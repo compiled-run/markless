@@ -1,0 +1,245 @@
+{
+	"event": "concepts-conditionals-boss-sword",
+	"range": [
+		200,
+		800
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Sword beam: a real sword swing whooshing for the 420 ms the yellow arc flies at her, then a tiny real metal tink as it lands and sparks, about 600 ms",
+			"vary": {
+				"pitch": 1,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/840716.mp3@50+420"
+					],
+					"env": {
+						"points": [
+							[
+								0,
+								0.4
+							],
+							[
+								90,
+								1
+							],
+							[
+								300,
+								0.5
+							],
+							[
+								420,
+								0
+							]
+						]
+					},
+					"gain": 0
+				},
+				{
+					"files": [
+						"impact/impactMetal_light_000.ogg",
+						"impact/impactMetal_light_001.ogg",
+						"impact/impactMetal_light_002.ogg"
+					],
+					"at": 420,
+					"env": {
+						"attack": 0.3,
+						"decay": 180
+					},
+					"gain": -6
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 30
+			}
+		},
+		{
+			"take": "b",
+			"says": "Swish and clang: a real bamboo swish as he swings, then a real sword clash ringing out where the slash hits her at 420 ms, about 730 ms",
+			"vary": {
+				"pitch": 1,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/422513.mp3@40+150"
+					],
+					"env": {
+						"points": [
+							[
+								0,
+								1
+							],
+							[
+								90,
+								0.6
+							],
+							[
+								150,
+								0
+							]
+						]
+					},
+					"gain": -7
+				},
+				{
+					"files": [
+						"freesound/364531.mp3@15+330"
+					],
+					"at": 400,
+					"env": {
+						"points": [
+							[
+								0,
+								1
+							],
+							[
+								200,
+								0.4
+							],
+							[
+								330,
+								0
+							]
+						]
+					},
+					"gain": 0
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 30
+			}
+		},
+		{
+			"take": "c",
+			"says": "Cape and clank: a real cloth swish as he swings, then a dull real metal-plate clank on her at 420 ms, no ring, about 680 ms",
+			"vary": {
+				"pitch": 1,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/494797.mp3@40+200"
+					],
+					"env": {
+						"points": [
+							[
+								0,
+								1
+							],
+							[
+								120,
+								0.5
+							],
+							[
+								200,
+								0
+							]
+						]
+					},
+					"gain": -6
+				},
+				{
+					"files": [
+						"impact/impactPlate_medium_000.ogg",
+						"impact/impactPlate_medium_001.ogg",
+						"impact/impactPlate_medium_002.ogg"
+					],
+					"at": 420,
+					"trim": [
+						0,
+						260
+					],
+					"env": {
+						"points": [
+							[
+								0,
+								1
+							],
+							[
+								120,
+								0.3
+							],
+							[
+								260,
+								0
+							]
+						]
+					},
+					"gain": 0
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 30
+			}
+		},
+		{
+			"take": "d",
+			"says": "Singing blade: a real blade ring that swells while the slash flies, then a short real sword hit at 420 ms, about 680 ms",
+			"vary": {
+				"pitch": 1,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/417035.mp3@60+380"
+					],
+					"env": {
+						"points": [
+							[
+								0,
+								0.5
+							],
+							[
+								300,
+								1
+							],
+							[
+								380,
+								0
+							]
+						]
+					},
+					"gain": -2
+				},
+				{
+					"files": [
+						"freesound/442769.mp3@0+260"
+					],
+					"at": 420,
+					"env": {
+						"points": [
+							[
+								0,
+								1
+							],
+							[
+								180,
+								0.4
+							],
+							[
+								260,
+								0
+							]
+						]
+					},
+					"gain": 0
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 30
+			}
+		}
+	]
+}

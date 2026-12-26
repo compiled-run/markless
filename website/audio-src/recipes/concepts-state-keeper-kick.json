@@ -1,0 +1,41 @@
+{
+	"event": "concepts-state-keeper-kick",
+	"range": [
+		20,
+		200
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Ball kicked: three real football kicks, one per variation, the thump only, 50 to 90 ms",
+			"vary": {
+				"pitch": 0.5,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/555042.mp3@65+90",
+						"freesound/446639.mp3@68+110",
+						"freesound/261267.mp3@58+80"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 60
+						}
+					],
+					"env": {
+						"attack": 0.2,
+						"hold": 10,
+						"decay": 90
+					}
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 15
+			}
+		}
+	]
+}

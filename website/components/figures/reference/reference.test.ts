@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { drawing, PACKAGES } from './packages.ts';
+import { compactArt } from '../ink/compact-path.ts';
 
 const art = drawing();
 const manifest = (name: string) => JSON.parse(readFileSync(new URL('../../../../packages/' + name + '/package.json', import.meta.url), 'utf8')) as { dependencies?: Record<string, string> };
@@ -19,7 +20,7 @@ describe('packages figure', () => {
 		const module = `// Written by reference.test.ts from packages.ts. Refresh with the figure tests and -u.
 import type { drawing } from './packages.ts';
 
-export const art: ReturnType<typeof drawing> = ${JSON.stringify(art, null, '\t')};
+export const art: ReturnType<typeof drawing> = ${JSON.stringify(compactArt(art), null, '\t')};
 `;
 		await expect(module).toMatchFileSnapshot('./packages.art.ts');
 	});

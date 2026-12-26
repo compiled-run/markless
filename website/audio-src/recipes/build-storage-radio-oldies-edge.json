@@ -1,0 +1,53 @@
+{
+	"event": "build-storage-radio-oldies-edge",
+	"range": [
+		3500,
+		4500
+	],
+	"loudness": -11,
+	"bitrate": 64,
+	"takes": [
+		{
+			"take": "a",
+			"says": "101.3, Golden Oldies a step or two off, loops: four seconds of take A's recording muffled, fading in and out as the signal comes and goes, noise rushing in at each dip and a faint whistle drifting over it",
+			"vary": {
+				"gain": 0
+			},
+			"layers": [
+				{
+					"files": [
+						"synth-radio/edge-oldies-a-1.wav",
+						"synth-radio/edge-oldies-a-2.wav",
+						"synth-radio/edge-oldies-a-3.wav"
+					]
+				}
+			],
+			"bus": {
+				"tail": -90,
+				"fade": 0,
+				"loop": 300
+			}
+		},
+		{
+			"take": "b",
+			"says": "101.3, Golden Oldies a step or two off, loops: four seconds of take B's recording muffled, fading in and out as the signal comes and goes, noise rushing in at each dip and a faint whistle drifting over it",
+			"vary": {
+				"gain": 0
+			},
+			"layers": [
+				{
+					"files": [
+						"synth-radio/edge-oldies-b-1.wav",
+						"synth-radio/edge-oldies-b-2.wav",
+						"synth-radio/edge-oldies-b-3.wav"
+					]
+				}
+			],
+			"bus": {
+				"tail": -90,
+				"fade": 0,
+				"loop": 300
+			}
+		}
+	]
+}

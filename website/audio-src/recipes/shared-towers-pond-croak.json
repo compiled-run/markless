@@ -1,0 +1,34 @@
+{
+	"event": "shared-towers-pond-croak",
+	"range": [
+		240,
+		430
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "A frog swallows a bug: one real frog croak",
+			"vary": {
+				"pitch": 0.5,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/536759.mp3@120+400",
+						"freesound/536759.mp3@110+420",
+						"freesound/536759.mp3@130+380"
+					],
+					"env": {
+						"attack": 2,
+						"decay": 380
+					}
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 30
+			}
+		}
+	]
+}

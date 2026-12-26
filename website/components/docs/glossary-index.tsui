@@ -1,18 +1,25 @@
 // The glossary as a visual index: a card per word with its sketch or ink mark, its one meaning and the pages that teach it, under a sticky A to Z rail and a filter box.
 import { computed, state } from '@markless/core';
 import { asset } from '../../site-base.ts';
+import { liveTermInk } from './card-ink-picks.ts';
+import { GLOSSARY, glossaryId } from './term-glossary.ts';
 import { ENTRIES, type GlossaryEntry, LETTERS } from './glossary-entries.ts';
 import { INK_MARKS } from './ink-marks.ts';
-import { art } from './term-art.ts';
+import { art, BLANK_INK } from './term-art.ts';
+import INK from './term-art.ink.svg?url';
 
 /** The sketch slot of a card that shows an ink mark instead: nothing to draw. */
-const NO_SKETCH = { paper: '', pink: '', hatch: '', cover: '', fine: '', ink: '', labels: [] as (typeof art.events.labels)[number][] };
+const NO_SKETCH = { paper: BLANK_INK, pink: BLANK_INK, hatch: BLANK_INK, cover: BLANK_INK, fine: BLANK_INK, ink: BLANK_INK, labels: [] as (typeof art.events.labels)[number][] };
 
 /** One of a sketch's handwritten labels as a text and its placement; a sketch has at most four, and an empty slot draws nothing. */
 const labelAt = (entry: GlossaryEntry, n: number) => {
 	const label = (entry.sketch === '' ? undefined : art[entry.sketch].labels[n]) ?? { x: 0, y: 0, tilt: 0, text: '' };
 	return { text: label.text, transform: 'translate(' + label.x + ' ' + label.y + ') rotate(' + label.tilt + ')' };
 };
+
+/** The drawing sheet a card shows in place of its ink mark, or empty for none. */
+const WORD_BY_ID: Readonly<Record<string, string>> = Object.fromEntries(Object.keys(GLOSSARY).map((word) => [glossaryId(word), word]));
+const inkOf = (entry: GlossaryEntry) => liveTermInk(WORD_BY_ID[entry.id] ?? entry.term) ?? '';
 
 const words = (entry: GlossaryEntry) => (entry.term + ' ' + entry.parts.map((part) => part.prose + part.code).join('')).toLowerCase();
 
@@ -65,18 +72,21 @@ export default function GlossaryIndex() @{
 			@for (const entry of ENTRIES; key entry.id) {
 				<li class={'card ink-card' + (hidden.includes('|' + entry.id + '|') ? ' hidden' : '') + (here === entry.id ? ' here' : '')} id={entry.id}>
 					<svg class={entry.sketch ? 'sketch' : 'sketch off'} viewBox={'0 0 ' + art.width + ' ' + art.height} aria-hidden="true">
-						<path class="paper" d={sketchOf(entry).paper} />
-						<path class="pink" d={sketchOf(entry).pink} />
-						<path class="hatch" d={sketchOf(entry).hatch} />
-						<path class="paper" d={sketchOf(entry).cover} />
-						<path class="fine" d={sketchOf(entry).fine} />
-						<path class="ink" d={sketchOf(entry).ink} />
+						<use class="paper" href={INK + sketchOf(entry).paper} />
+						<use class="pink" href={INK + sketchOf(entry).pink} />
+						<use class="hatch" href={INK + sketchOf(entry).hatch} />
+						<use class="paper" href={INK + sketchOf(entry).cover} />
+						<use class="fine" href={INK + sketchOf(entry).fine} />
+						<use class="ink" href={INK + sketchOf(entry).ink} />
 						<text class="hand" transform={labelAt(entry, 0).transform}>{labelAt(entry, 0).text}</text>
 						<text class="hand" transform={labelAt(entry, 1).transform}>{labelAt(entry, 1).text}</text>
 						<text class="hand" transform={labelAt(entry, 2).transform}>{labelAt(entry, 2).text}</text>
 						<text class="hand" transform={labelAt(entry, 3).transform}>{labelAt(entry, 3).text}</text>
 					</svg>
-					<svg class={entry.sketch ? 'mark off' : 'mark'} viewBox="0 0 108 108" aria-hidden="true">
+					@if (inkOf(entry)) {
+						<span class="sheet ink-sheet" data-ink={inkOf(entry)} aria-hidden="true"></span>
+					}
+					<svg class={entry.sketch || inkOf(entry) ? 'mark off' : 'mark'} viewBox="0 0 108 108" aria-hidden="true">
 						<use href={marks + entry.icon} />
 					</svg>
 					<p class="term">{entry.term}</p>
@@ -193,6 +203,10 @@ export default function GlossaryIndex() @{
 				height: 2.6rem;
 				color: var(--ink);
 				overflow: visible;
+			}
+
+			.sheet {
+				width: 9rem;
 			}
 
 			.sketch {

@@ -14,11 +14,13 @@
 	"include": [
 		".output/markless/types/routes.d.ts",
 		"brand-font-env.d.ts",
+		"press-sounds-env.d.ts",
 		"document.tsui",
 		"pages",
 		"components",
 		"api",
 		"middleware",
 		"vite.config.ts"
-	]
+	],
+	"exclude": ["components/docs/code/generated", "components/docs/soundboard/trials.tsui"]
 }

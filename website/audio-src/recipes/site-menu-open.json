@@ -1,0 +1,146 @@
+{
+	"event": "site-menu-open",
+	"range": [
+		25,
+		320
+	],
+	"loudness": -6,
+	"takes": [
+		{
+			"take": "a",
+			"says": "Menu open: Button Sounds' tonal on, the press and a short release, as the panel drops open",
+			"vary": {
+				"pitch": 0,
+				"gain": 0.5
+			},
+			"layers": [
+				{
+					"files": [
+						"buttons/tonal-on#down1",
+						"buttons/tonal-on#down2",
+						"buttons/tonal-on#down3"
+					],
+					"gain": 0
+				},
+				{
+					"files": [
+						"buttons/tonal-on#up1",
+						"buttons/tonal-on#up2",
+						"buttons/tonal-on#up3"
+					],
+					"at": 80,
+					"trim": [
+						0,
+						160
+					],
+					"gain": -6
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 20
+			}
+		},
+		{
+			"take": "b",
+			"says": "Menu open: Button Sounds' soft low thump, like a card dropped on a desk",
+			"vary": {
+				"pitch": 0,
+				"gain": 0.5
+			},
+			"layers": [
+				{
+					"files": [
+						"buttons/low-thumps#down1",
+						"buttons/low-thumps#down2",
+						"buttons/low-thumps#down3"
+					],
+					"gain": 0
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 20
+			}
+		},
+		{
+			"take": "c",
+			"says": "Menu open: Button Sounds' camera latch popping open",
+			"vary": {
+				"pitch": 0,
+				"gain": 0.5
+			},
+			"layers": [
+				{
+					"files": [
+						"buttons/camera-latch#down1",
+						"buttons/camera-latch#down2",
+						"buttons/camera-latch#down3"
+					],
+					"gain": 0
+				},
+				{
+					"files": [
+						"buttons/camera-latch#up1",
+						"buttons/camera-latch#up2",
+						"buttons/camera-latch#up3"
+					],
+					"at": 80,
+					"trim": [
+						0,
+						160
+					],
+					"gain": -6
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 20
+			}
+		},
+		{
+			"take": "d",
+			"says": "Menu open: a real sheet of paper sliding out",
+			"vary": {
+				"pitch": 0,
+				"gain": 0.5
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/464302.mp3@190+230",
+						"freesound/464302.mp3@380+230",
+						"freesound/464302.mp3@500+230"
+					],
+					"gain": 0
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 20
+			}
+		},
+		{
+			"take": "e",
+			"says": "Menu open: Button Sounds' soft keyboard key, the plainest click",
+			"vary": {
+				"pitch": 0,
+				"gain": 0.5
+			},
+			"layers": [
+				{
+					"files": [
+						"buttons/uhk-soft#down1",
+						"buttons/uhk-soft#down2",
+						"buttons/uhk-soft#down3"
+					],
+					"gain": 0
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 20
+			}
+		}
+	]
+}

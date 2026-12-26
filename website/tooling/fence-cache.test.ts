@@ -69,7 +69,7 @@ test('worker-rendered fences match the in-process renderer and follow edits to t
 			`/** ${doc} */\nexport function fixtureValue(): number {\n\treturn 1;\n}\n`,
 		);
 	const name = fixture.pathname.split('/').pop()!;
-	const html = `<p>x</p><pre><code class="language-tsrx">import { fixtureValue } from './tooling/${name}';
+	const html = `<p>x</p><pre><code class="language-tsui">import { fixtureValue } from './tooling/${name}';
 fixtureValue();</code></pre><pre><code class="language-css">a { color: red; }</code></pre><pre><code class="language-nope">?</code></pre>`;
 	const render = (pool: ReturnType<typeof createFencePool>) => replaceFences(html, pool.render);
 

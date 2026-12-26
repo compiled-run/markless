@@ -1,0 +1,60 @@
+{
+	"event": "shared-god-hands-down",
+	"range": [
+		450,
+		750
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "A dropped islander falls: a real swanee (slide) whistle sliding down, about 600 ms",
+			"vary": {
+				"pitch": 0.5,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/497093.mp3@40+620",
+						"freesound/497093.mp3@150+600",
+						"freesound/497093.mp3@80+560"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 80
+						},
+						{
+							"type": "lowpass",
+							"freq": 12000
+						}
+					],
+					"env": {
+						"points": [
+							[
+								0,
+								0
+							],
+							[
+								8,
+								1
+							],
+							[
+								500,
+								0.9
+							],
+							[
+								620,
+								0
+							]
+						]
+					}
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 60
+			}
+		}
+	]
+}

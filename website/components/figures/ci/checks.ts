@@ -9,7 +9,7 @@ export const CHECKS = [
 	{ job: 'typecheck', took: '39s', required: true, fast: true, runs: '`pnpm typecheck` and `vp check --no-fmt`' },
 	{ job: 'website-boxes', took: '6m 47s', required: false, fast: false, runs: "this site's tooling tests and `test:boxes`" },
 	{ job: 'perf-guards', took: '6m 59s', required: false, fast: false, runs: '`pnpm perf:guard`: page weight and interaction budgets' },
-	{ job: 'test', took: '4s', required: true, fast: false, runs: 'the gate: fails unless every lane passed or hit its cache' },
+	{ job: 'test', took: '4s', required: true, fast: false, runs: 'fails if any other check failed' },
 ];
 
 /**

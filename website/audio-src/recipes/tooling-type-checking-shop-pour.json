@@ -1,0 +1,475 @@
+{
+	"event": "tooling-type-checking-shop-pour",
+	"range": [
+		700,
+		1400
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "123 gold coins landing on the wooden counter one after another for about 0.9 s: nineteen copies of one real coin set down on a wooden top (nicoproson), each a little higher or lower, closer together, then thinning out as the heap settles",
+			"layers": [
+				{
+					"files": [
+						"freesound/776504.mp3@1280+460"
+					],
+					"at": 0,
+					"pitch": -2,
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 220
+						}
+					],
+					"env": {
+						"attack": 1,
+						"hold": 120,
+						"decay": 260
+					},
+					"gain": -1,
+					"vary": {
+						"pitch": 1.2,
+						"gain": 1.5,
+						"at": 12
+					}
+				},
+				{
+					"files": [
+						"freesound/776504.mp3@1280+460"
+					],
+					"at": 40,
+					"pitch": 1,
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 220
+						}
+					],
+					"env": {
+						"attack": 1,
+						"hold": 120,
+						"decay": 260
+					},
+					"gain": -3,
+					"vary": {
+						"pitch": 1.2,
+						"gain": 1.5,
+						"at": 12
+					}
+				},
+				{
+					"files": [
+						"freesound/776504.mp3@1280+460"
+					],
+					"at": 70,
+					"pitch": 3,
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 220
+						}
+					],
+					"env": {
+						"attack": 1,
+						"hold": 120,
+						"decay": 260
+					},
+					"gain": -2,
+					"vary": {
+						"pitch": 1.2,
+						"gain": 1.5,
+						"at": 12
+					}
+				},
+				{
+					"files": [
+						"freesound/776504.mp3@1280+460"
+					],
+					"at": 115,
+					"pitch": -1,
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 220
+						}
+					],
+					"env": {
+						"attack": 1,
+						"hold": 120,
+						"decay": 260
+					},
+					"gain": -4,
+					"vary": {
+						"pitch": 1.2,
+						"gain": 1.5,
+						"at": 12
+					}
+				},
+				{
+					"files": [
+						"freesound/776504.mp3@1280+460"
+					],
+					"at": 150,
+					"pitch": 2,
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 220
+						}
+					],
+					"env": {
+						"attack": 1,
+						"hold": 120,
+						"decay": 260
+					},
+					"gain": -2,
+					"vary": {
+						"pitch": 1.2,
+						"gain": 1.5,
+						"at": 12
+					}
+				},
+				{
+					"files": [
+						"freesound/776504.mp3@1280+460"
+					],
+					"at": 200,
+					"pitch": 0,
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 220
+						}
+					],
+					"env": {
+						"attack": 1,
+						"hold": 120,
+						"decay": 260
+					},
+					"gain": -3,
+					"vary": {
+						"pitch": 1.2,
+						"gain": 1.5,
+						"at": 12
+					}
+				},
+				{
+					"files": [
+						"freesound/776504.mp3@1280+460"
+					],
+					"at": 235,
+					"pitch": -3,
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 220
+						}
+					],
+					"env": {
+						"attack": 1,
+						"hold": 120,
+						"decay": 260
+					},
+					"gain": -1,
+					"vary": {
+						"pitch": 1.2,
+						"gain": 1.5,
+						"at": 12
+					}
+				},
+				{
+					"files": [
+						"freesound/776504.mp3@1280+460"
+					],
+					"at": 285,
+					"pitch": 2,
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 220
+						}
+					],
+					"env": {
+						"attack": 1,
+						"hold": 120,
+						"decay": 260
+					},
+					"gain": -4,
+					"vary": {
+						"pitch": 1.2,
+						"gain": 1.5,
+						"at": 12
+					}
+				},
+				{
+					"files": [
+						"freesound/776504.mp3@1280+460"
+					],
+					"at": 320,
+					"pitch": 1,
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 220
+						}
+					],
+					"env": {
+						"attack": 1,
+						"hold": 120,
+						"decay": 260
+					},
+					"gain": -2,
+					"vary": {
+						"pitch": 1.2,
+						"gain": 1.5,
+						"at": 12
+					}
+				},
+				{
+					"files": [
+						"freesound/776504.mp3@1280+460"
+					],
+					"at": 370,
+					"pitch": -2,
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 220
+						}
+					],
+					"env": {
+						"attack": 1,
+						"hold": 120,
+						"decay": 260
+					},
+					"gain": -3,
+					"vary": {
+						"pitch": 1.2,
+						"gain": 1.5,
+						"at": 12
+					}
+				},
+				{
+					"files": [
+						"freesound/776504.mp3@1280+460"
+					],
+					"at": 410,
+					"pitch": 3,
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 220
+						}
+					],
+					"env": {
+						"attack": 1,
+						"hold": 120,
+						"decay": 260
+					},
+					"gain": -2,
+					"vary": {
+						"pitch": 1.2,
+						"gain": 1.5,
+						"at": 12
+					}
+				},
+				{
+					"files": [
+						"freesound/776504.mp3@1280+460"
+					],
+					"at": 460,
+					"pitch": 0,
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 220
+						}
+					],
+					"env": {
+						"attack": 1,
+						"hold": 120,
+						"decay": 260
+					},
+					"gain": -4,
+					"vary": {
+						"pitch": 1.2,
+						"gain": 1.5,
+						"at": 12
+					}
+				},
+				{
+					"files": [
+						"freesound/776504.mp3@1280+460"
+					],
+					"at": 500,
+					"pitch": -1,
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 220
+						}
+					],
+					"env": {
+						"attack": 1,
+						"hold": 120,
+						"decay": 260
+					},
+					"gain": -3,
+					"vary": {
+						"pitch": 1.2,
+						"gain": 1.5,
+						"at": 12
+					}
+				},
+				{
+					"files": [
+						"freesound/776504.mp3@1280+460"
+					],
+					"at": 555,
+					"pitch": 2,
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 220
+						}
+					],
+					"env": {
+						"attack": 1,
+						"hold": 120,
+						"decay": 260
+					},
+					"gain": -3,
+					"vary": {
+						"pitch": 1.2,
+						"gain": 1.5,
+						"at": 12
+					}
+				},
+				{
+					"files": [
+						"freesound/776504.mp3@1280+460"
+					],
+					"at": 600,
+					"pitch": -2,
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 220
+						}
+					],
+					"env": {
+						"attack": 1,
+						"hold": 120,
+						"decay": 260
+					},
+					"gain": -4,
+					"vary": {
+						"pitch": 1.2,
+						"gain": 1.5,
+						"at": 12
+					}
+				},
+				{
+					"files": [
+						"freesound/776504.mp3@1280+460"
+					],
+					"at": 650,
+					"pitch": 1,
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 220
+						}
+					],
+					"env": {
+						"attack": 1,
+						"hold": 120,
+						"decay": 260
+					},
+					"gain": -5,
+					"vary": {
+						"pitch": 1.2,
+						"gain": 1.5,
+						"at": 12
+					}
+				},
+				{
+					"files": [
+						"freesound/776504.mp3@1280+460"
+					],
+					"at": 700,
+					"pitch": 0,
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 220
+						}
+					],
+					"env": {
+						"attack": 1,
+						"hold": 120,
+						"decay": 260
+					},
+					"gain": -6,
+					"vary": {
+						"pitch": 1.2,
+						"gain": 1.5,
+						"at": 12
+					}
+				},
+				{
+					"files": [
+						"freesound/776504.mp3@1280+460"
+					],
+					"at": 760,
+					"pitch": -1,
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 220
+						}
+					],
+					"env": {
+						"attack": 1,
+						"hold": 120,
+						"decay": 260
+					},
+					"gain": -7,
+					"vary": {
+						"pitch": 1.2,
+						"gain": 1.5,
+						"at": 12
+					}
+				},
+				{
+					"files": [
+						"freesound/776504.mp3@1280+460"
+					],
+					"at": 820,
+					"pitch": 2,
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 220
+						}
+					],
+					"env": {
+						"attack": 1,
+						"hold": 120,
+						"decay": 260
+					},
+					"gain": -9,
+					"vary": {
+						"pitch": 1.2,
+						"gain": 1.5,
+						"at": 12
+					}
+				}
+			],
+			"bus": {
+				"tail": -50,
+				"fade": 40
+			}
+		}
+	]
+}

@@ -4,7 +4,7 @@
 export const SPECS = ['framework-design.md', 'framework/03-state-graph.md', 'framework/07-diagnostics.md', 'router/'];
 export const OPENED = { path: 'docs/specs/framework/03-state-graph.md', title: '# State Graph', line: 'Author-facing graph state semantics, async derivation, shared state, …' };
 
-/** A real pull request that changed behaviour and its spec in one go (#490). */
+/** A real pull request that changed behavior and its spec in one go (#490). */
 export const SAME_PR = { number: '#490', code: 'packages/web/src/fns/shared-start.ts', spec: 'docs/specs/framework/03-state-graph.md' };
 
 /** The source, the command, and the files it writes, each stamped with the source line Ruler writes into it. */
@@ -15,10 +15,10 @@ export const STAMP = '<!-- Source: .ruler/AGENTS.md -->';
 
 /** One caption per step. */
 export const STEPS = [
-	'docs/specs/ says how Markless behaves. Open one to read it.',
-	'Change behaviour, and change its spec in the same pull request.',
-	'.ruler/ is the one source. pnpm rules writes AGENTS.md and CLAUDE.md from it.',
-	'Write on a generated file, and the agent-files check goes red. Edit .ruler/ and run pnpm rules instead.',
+	'Each file in docs/specs/ says how one part of Markless should behave. Press the yellow drawer to read one.',
+	'This pull request changed the code and the spec that describes it, together.',
+	'pnpm rules writes AGENTS.md and CLAUDE.md from .ruler/. Each one names the file it came from.',
+	'Press ✎ to write on AGENTS.md: the check fails. Edit .ruler/ and run pnpm rules instead: it passes.',
 ];
 
 export const RAIL = STEPS.map((caption, key) => ({ key, caption, n: String(key + 1) }));

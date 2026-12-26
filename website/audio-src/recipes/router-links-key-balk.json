@@ -1,0 +1,40 @@
+{
+	"event": "router-links-key-balk",
+	"range": [150, 450],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Key won't go in: a real key jiggled at a lock it does not fit, its tip knocking at the keyhole, about 300 ms, as the typo key bumps the lock three times",
+			"vary": { "pitch": 0.6, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/202099.mp3@470+300", "freesound/202099.mp3@1010+300", "freesound/202099.mp3@3300+300"],
+					"filters": [{ "type": "highpass", "freq": 200 }],
+					"env": { "points": [[0, 1], [220, 0.8], [300, 0]] },
+					"gain": 0
+				}
+			],
+			"bus": { "tail": -46, "fade": 20 }
+		},
+		{
+			"take": "b",
+			"says": "Tip on the plate: a real key's tip scraping at a padlock's keyhole, shorter and drier than a",
+			"vary": { "pitch": 0.6, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/632483.mp3@60+140"],
+					"filters": [{ "type": "highpass", "freq": 250 }],
+					"gain": 0
+				},
+				{
+					"files": ["freesound/632483.mp3@60+140"],
+					"at": 110,
+					"pitch": -1,
+					"filters": [{ "type": "highpass", "freq": 250 }],
+					"gain": -4
+				}
+			],
+			"bus": { "tail": -46, "fade": 20 }
+		}
+	]
+}

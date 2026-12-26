@@ -1,0 +1,62 @@
+{
+	"event": "error",
+	"range": [25, 400],
+	"takes": [
+		{
+			"take": "e",
+			"says": "One wood knock: three real knocks on wood, one per variation, 70 to 85 ms, as the 'Not built yet' sheet fades in over the result (180 ms)",
+			"vary": { "pitch": 0.5, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/66397.mp3@14+160", "freesound/66397.mp3@214+170", "freesound/66397.mp3@446+150"],
+					"filters": [{ "type": "highpass", "freq": 90 }],
+					"env": { "attack": 0.3, "hold": 15, "decay": 150 },
+					"gain": 0
+				}
+			],
+			"bus": { "tail": -46, "fade": 20 }
+		},
+		{
+			"take": "f",
+			"says": "Muted double tap: two real knuckle taps 90 ms apart, dulled above 3 kHz, a small 'uh-uh' finished inside the 180 ms fade-in",
+			"vary": { "pitch": 0.5, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/594226.mp3@382+85", "freesound/594226.mp3@588+85", "freesound/594226.mp3@802+85"],
+					"filters": [{ "type": "lowpass", "freq": 3000 }],
+					"env": { "attack": 0.3, "hold": 10, "decay": 80 },
+					"gain": 0
+				},
+				{
+					"files": ["freesound/594226.mp3@588+110", "freesound/594226.mp3@802+110", "freesound/594226.mp3@382+110"],
+					"at": 90,
+					"filters": [{ "type": "lowpass", "freq": 2600 }],
+					"env": { "attack": 0.3, "hold": 10, "decay": 100 },
+					"gain": -3
+				}
+			],
+			"bus": { "tail": -46, "fade": 20 }
+		},
+		{
+			"take": "g",
+			"says": "Button Sounds: ps5-dull press, unprocessed apart from level; a dull controller button bottoming out, the plainest real 'no' in Josh Comeau's set",
+			"vary": { "gain": 0 },
+			"layers": [{ "files": ["buttons/ps5-dull#down1", "buttons/ps5-dull#down2", "buttons/ps5-dull#down3"], "gain": 0 }],
+			"bus": { "tail": -50, "fade": 10 }
+		},
+		{
+			"take": "h",
+			"says": "Low table thunk: three real knocks on a table, the lowest take, with the boom trimmed and the knuckle lifted so it still reads on laptop speakers",
+			"vary": { "pitch": 0.5, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/623079.mp3@92+180", "freesound/623079.mp3@354+170", "freesound/623079.mp3@634+200"],
+					"filters": [{ "type": "highpass", "freq": 70 }, { "type": "lowshelf", "freq": 140, "gain": -5 }, { "type": "peak", "freq": 1200, "gain": 4, "q": 0.8 }],
+					"env": { "attack": 0.3, "hold": 15, "decay": 170 },
+					"gain": 0
+				}
+			],
+			"bus": { "tail": -46, "fade": 20 }
+		}
+	]
+}

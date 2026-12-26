@@ -1,0 +1,32 @@
+{
+	"event": "home-receipt-cut",
+	"range": [285, 410],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Three snips as the scissors cross the receipt",
+			"vary": { "pitch": 0.25, "gain": 0.4 },
+			"layers": [
+				{
+					"files": ["freesound/390169.mp3@225+155"],
+					"filters": [{ "type": "highpass", "freq": 200 }],
+					"env": { "points": [[0, 0], [5, 1], [72, 0.95], [152, 0]] }
+				},
+				{
+					"files": ["freesound/390169.mp3@545+155"],
+					"at": 105,
+					"gain": -1.5,
+					"filters": [{ "type": "highpass", "freq": 200 }],
+					"env": { "points": [[0, 0], [5, 1], [68, 0.95], [150, 0]] }
+				},
+				{
+					"files": ["freesound/390169.mp3@880+168"],
+					"at": 222,
+					"filters": [{ "type": "highpass", "freq": 200 }],
+					"env": { "points": [[0, 0], [5, 1], [86, 1], [165, 0]] }
+				}
+			],
+			"bus": { "tail": -48, "fade": 18 }
+		}
+	]
+}
