@@ -20,21 +20,22 @@ export function installMarklessQueuedEdits(): void {
 
 const landsBesideQueued: Lands = (target, name, notes) => {
 	const field = target as HTMLInputElement;
-	const handled = notes?.map((note) => note.get('event') as FieldEvent);
+	const root = field.closest?.(`[${CONTAINER_ATTRIBUTE}]`) as HandlingRoot | null | undefined;
+	const waiting = (root?.[CONTAINER_HANDLING_PROPERTY]?.keys() ?? []) as Iterable<Event>;
 	if (
-		(name === 'value'
+		name === 'value'
 			? field.value !== field.defaultValue
-			: name === 'checked' && field.checked !== field.defaultChecked) &&
-		// What a handler of the field writes lands under the later text (field-at-event.ts).
-		!handled?.some((event) => event?.__mF)
+			: name === 'checked' && field.checked !== field.defaultChecked
 	)
-		for (const event of ((
-			field.closest?.(`[${CONTAINER_ATTRIBUTE}]`) as HandlingRoot | null | undefined
-		)?.[CONTAINER_HANDLING_PROPERTY]?.keys() ?? []) as Iterable<Event>)
+		for (const event of waiting)
 			if (
 				event.target === field &&
 				/^(?:input|change)$/.test(event.type) &&
-				!handled?.includes(event)
+				// What a handler of the field writes lands under the later text (field-at-event.ts).
+				!notes?.some((note) => {
+					const handled = note.get('event') as FieldEvent | undefined;
+					return handled === event || handled?.__mF;
+				})
 			)
 				return false;
 	return fieldLands?.(target, name, notes);

@@ -18,7 +18,7 @@
 				"bench /",
 				"jsGzipBytes"
 			],
-			"delta": 220,
+			"delta": 260,
 			"reason": "text typed while a served page handles its first press is kept; only pages that handle input or change load the check",
 			"date": "2026-12-26"
 		},
@@ -30,7 +30,7 @@
 				"bench /records",
 				"jsGzipBytes"
 			],
-			"delta": 220,
+			"delta": 260,
 			"reason": "text typed while a served page handles its first press is kept; only pages that handle input or change load the check",
 			"date": "2026-12-26"
 		},
@@ -42,7 +42,7 @@
 				"bench /settings",
 				"jsGzipBytes"
 			],
-			"delta": 220,
+			"delta": 260,
 			"reason": "text typed while a served page handles its first press is kept; only pages that handle input or change load the check",
 			"date": "2026-12-26"
 		}
