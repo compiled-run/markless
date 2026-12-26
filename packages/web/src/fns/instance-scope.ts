@@ -283,7 +283,6 @@ function marklessRowRootedGraphNodeId(
 	scope: MarklessRowScope,
 	registry: MarklessWidgetRegistry,
 ): string | undefined {
-	if (registry.rowRooted.size === 0) return undefined;
 	const definitionId = byDefinition(sharedId, (key) =>
 		registry.rowRooted.has(key) ? key : undefined,
 	);
@@ -1023,9 +1022,7 @@ function marklessUnresolvedWidgetGraphNodeId(
 	instancePath: string,
 	registry: MarklessWidgetRegistry,
 ): string {
-	const rowRooted = registry.rowRooted;
-	if (instancePath.includes('r:') || rowRooted.size === 0) return graphNodeId;
-	return byDefinition(graphNodeId, (key) => rowRooted.has(key) || undefined)
+	return !instancePath.includes('r:') && byDefinition(graphNodeId, (key) => registry.rowRooted.has(key) || undefined)
 		? instancePath + graphNodeId
 		: graphNodeId;
 }
