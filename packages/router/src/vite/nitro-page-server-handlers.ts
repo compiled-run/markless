@@ -18,8 +18,9 @@ interface HandlerScanningNitro {
 		readonly rootDir?: string;
 		readonly buildDir?: string;
 	};
-	readonly scannedHandlers: readonly RoutedHandler[];
+	scannedHandlers: readonly RoutedHandler[];
 	readonly routing: {
+		sync(): void;
 		readonly routes: {
 			readonly routes: Record<
 				string,

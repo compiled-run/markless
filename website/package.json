@@ -33,7 +33,6 @@
 		"@markless/compiler": "workspace:*",
 		"@markless/web": "workspace:*",
 		"@markless/yuku": "0.11.0",
-		"@types/node": "24.12.2",
 		"playwright-core": "^1.64.1",
 		"shiki": "^4.4.3",
 		"typescript": "7.1.2",

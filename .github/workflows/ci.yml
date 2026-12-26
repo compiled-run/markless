@@ -33,10 +33,10 @@ jobs:
         runs-on: ${{ github.event_name == 'merge_group' && (contains(format(' {0} ', vars.MERGE_QUEUE_RUNNER_JOBS), ' agent-files ') && vars.MERGE_QUEUE_RUNNER || vars.MERGE_QUEUE_LINUX_RUNNER) || 'ubuntu-26.04' }}
         timeout-minutes: 10
         steps:
+            # Two commits: the source rules check and the release checks below compare with the merge's first parent.
             - uses: actions/checkout@v4
               with:
                   persist-credentials: false
-                  # The parent too: the release checks below ask what changed since it.
                   fetch-depth: 2
 
             - uses: pnpm/action-setup@v4
@@ -71,6 +71,15 @@ jobs:
             # "No library-specific code in the framework" in .ruler/AGENTS.md, checked on package manifests and the yuku project graph.
             - name: Check that production packages know no library
               run: node scripts/ci/library-neutral.mjs
+
+            # "No dependence on Node" and "Strict types" in .ruler/AGENTS.md: no changed file may have more than at the base.
+            - name: Check that packages/*/src gains no Node use and no loose types
+              env:
+                  # Not set in the commit hook and ci:local, where the script finds the base itself.
+                  BASE: ${{ github.event.merge_group.base_sha || 'HEAD^1' }}
+              run: |
+                  if [ "${BASE:-HEAD^1}" != 'HEAD^1' ]; then git fetch --no-tags --depth=1 origin "$BASE"; fi
+                  node scripts/ci/source-rules.mjs ${BASE:+--base "$BASE"}
 
             # Markless files end in .tsui and its parser and tools are @markless packages, checked on paths, manifests and the yuku project graph.
             - name: Check that no .tsrx file and no @tsrx package is left
@@ -1322,6 +1331,7 @@ jobs:
                   GH_TOKEN: ${{ github.token }}
               run: |
                   for lane in unit browser boxes-bundler boxes-router boxes-music-player boxes-music-player-ssr website-boxes perf-guards demo-boxes build-scale build-warnings receipts; do echo ok > "$lane-completed.txt"; done
+                  echo 'unit=success unit-budget=success' > unit-completed.txt
                   names=$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${{ needs.lanes.outputs.queue_run }}/artifacts?per_page=100" --jq '[.artifacts[].name] | join(" ")')
                   echo "artifacts=$names" >> "$GITHUB_OUTPUT"
 
@@ -1513,11 +1523,18 @@ jobs:
                   GH_TOKEN: ${{ github.token }}
               run: node scripts/ci/unit-budget.mjs main --out "$RUNNER_TEMP/unit-budget-main"
 
+            # Each shard looks the marker up for itself, so another run's marker can appear between two of them. Read once, after all of them.
+            - name: Read the unit lane's green marker, for shards that skipped on it
+              uses: actions/cache/restore@v4
+              with:
+                  key: ${{ needs.unit.outputs.key }}
+                  path: unit-completed.txt
+
             - name: Check the unit shards against their CPU and memory budget
               run: |
                   changed=()
                   if [ -f "$RUNNER_TEMP/changed-files.txt" ]; then changed=(--changed "$RUNNER_TEMP/changed-files.txt"); fi
-                  node scripts/ci/unit-budget.mjs check --measurements "$RUNNER_TEMP/unit-budget" --main "$RUNNER_TEMP/unit-budget-main" "${changed[@]}"
+                  node scripts/ci/unit-budget.mjs check --measurements "$RUNNER_TEMP/unit-budget" --main "$RUNNER_TEMP/unit-budget-main" --marker unit-completed.txt "${changed[@]}"
 
     save-lane-markers:
         needs: [unit, unit-budget, browser, website-boxes]
@@ -1527,7 +1544,7 @@ jobs:
         steps:
             - name: Mark the unit lane complete
               if: needs.unit.outputs.run == 'true' && needs.unit.result == 'success' && needs.unit-budget.result == 'success'
-              run: echo ok > unit-completed.txt
+              run: echo 'unit=${{ needs.unit.result }} unit-budget=${{ needs.unit-budget.result }}' > unit-completed.txt
 
             - name: Save the unit lane marker
               if: needs.unit.outputs.run == 'true' && needs.unit.result == 'success' && needs.unit-budget.result == 'success'

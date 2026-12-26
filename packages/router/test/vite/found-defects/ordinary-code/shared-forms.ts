@@ -5,7 +5,7 @@ const page = (shown: string) => `import { box } from './box.tsui';
 export default function Page() @{
 	const a = box();
 	<main>
-		<button type="button" data-t="add" onClick={() => a.add()}>add</button>
+		<button type="button" data-t="add" onClick={() => { const step = 100; a.add(); console.debug(step); }}>add</button>
 		<button type="button" data-t="reset" onClick={() => { a.reset(); }}>reset</button>
 		<b>${shown}</b>
 	</main>

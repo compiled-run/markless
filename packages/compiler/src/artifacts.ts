@@ -671,7 +671,7 @@ export type SemanticGraphBinding = {
 	readonly functionSource?: string;
 	/** Computed only: an offset in the source whose scope the names in `functionSource` resolve from; its own name when it has one. */
 	readonly writtenAt?: number;
-	/** A `shared()` computed only: names its function reads that are declared in the factory around it. */
+	/** Inside `shared()` only: names a computed's function or a state's start value reads that are declared in the factory around it. */
 	readonly factoryLocals?: ReadonlyArray<string>;
 	/** Published shared() values only: the page asks its own address for this one after a save. */
 	readonly asksPage?: true;
@@ -843,6 +843,8 @@ export type ModuleGraphInterfaceArtifact = {
 	readonly placedBlocks?: true;
 	/** A component of this module renders an `attach` or `onVisible`, itself or through a component it renders, rows and arms included. */
 	readonly behaviorRecords?: true;
+	/** A component of this module has an `attach` in a `@for` row, itself or through a component it renders. */
+	readonly rowBehaviors?: true;
 	/** A component of this module has an `attach` or `onVisible` that calls one of its props, itself or through a component it renders. */
 	readonly behaviorCallbacks?: true;
 	/** A component of this module renders an element with onBeforeUpdate, onAfterUpdate or onBeforeRemove, itself or through a component it renders. */
@@ -896,6 +898,8 @@ export type ModuleGraphInterfaceArtifact = {
 			readonly blocks?: true;
 			/** This component or one it renders has an `attach` or `onVisible`. */
 			readonly behaviorRecords?: true;
+			/** This component or one it renders has an `attach` in a `@for` row. */
+			readonly rowBehaviors?: true;
 			/** This component or one it renders has an `attach` or `onVisible` that calls one of its props. */
 			readonly behaviorCallbacks?: true;
 			/** This component or one it renders has an element with onBeforeUpdate, onAfterUpdate or onBeforeRemove. */
@@ -1108,7 +1112,13 @@ export type ModuleGraphInterfaceElementCount = number | 'unknown';
  * importer that cannot see a component's tree must refuse rather than assume -
  * an unseen chunk could hold a boundary, so `'unknown'` outranks `'branches'`.
  */
-export type ModuleAsyncPlanes = { readonly async?: true; readonly held?: true; readonly chain?: true };
+export type ModuleAsyncPlanes = {
+	readonly async?: true;
+	readonly held?: true;
+	readonly chain?: true;
+	/** A component hands a sync computed the page does not send to a child that has async values. */
+	readonly unsent?: true;
+};
 
 export type ModuleGraphInterfaceConstructReach =
 	| 'free'
@@ -1383,6 +1393,8 @@ export type SemanticBranchSite = {
 	readonly armTestExpressions?: ReadonlyArray<SemanticExpression | null>;
 	// An `@else if` chain or a non-literal-case `@switch` answers its arm index here, evaluated in place of `testSource`.
 	readonly armIndexSource?: string;
+	/** An `@else if` chain inside another branch's arm: its index has no answer while that arm is off. */
+	readonly insideArm?: true;
 	// The test reads an enclosing row's item, whose name shadows a graph binding.
 	readonly testReadsRowItem?: true;
 	// The innermost keyed @for whose row holds the site: each row takes its own arm.
@@ -3273,6 +3285,8 @@ export type BoundSymbolResolverRow = {
 	>;
 	// The base symbol reads or writes a page-space node (`shared:`, `storage:`), which no instance path qualifies.
 	readonly touchesPageSpaceGraph?: true;
+	// The base symbol reads element() handles: its component's own, or only those of a widget.
+	readonly readsElementHandle?: 'own' | 'shared';
 	// An attach behavior: its result is its cleanup, so nothing waits for the callbacks it runs.
 	readonly behavior?: true;
 	readonly componentEdgePath: ReadonlyArray<string>;
@@ -3500,6 +3514,8 @@ export type ExtractedCaptureSymbol = {
 	// storage slot). A composing module that instance-scopes it must ask the
 	// runtime which space an id belongs to instead of prefixing the path.
 	readonly touchesPageSpaceGraph?: true;
+	/** Whose element() handles the symbol reads. For its component's own, a composer has to say which instance it runs in; a widget's are named by the widget. */
+	readonly readsElementHandle?: 'own' | 'shared';
 	/** A handler or callback in a keyed row of its own component: its event brings that row's item, and no item of a row around the component. */
 	readonly inOwnRow?: true;
 	/** Where the symbol's component sits below the edge that binds it, for a claim a child republished from its own child. */

@@ -174,13 +174,20 @@ class InputReader {
 		},
 	});
 
-	read(fence: string): void {
+	/** False when the content mapper is down, which leaves the fence empty and its imports unread. */
+	read(fence: string): boolean {
 		this.#fence = fence;
 		const previous = this.#snapshot;
 		this.#snapshot = previous
 			? previous.update({ fileNotifications: { changed: [FENCE_FILE] }, ensurePrograms: true })
 			: this.#api.createSnapshot({ openProjects: [CONFIG_FILE], ensurePrograms: true });
 		previous?.dispose();
+		const program = this.#snapshot.getConfiguredProject(CONFIG_FILE)?.program;
+		return Boolean(program?.getSourceFile(FENCE_FILE)?.text);
+	}
+
+	close(): void {
+		this.#api.close();
 	}
 }
 
@@ -282,8 +289,39 @@ async function askFence(server: TypeServer, code: string): Promise<readonly Quic
 	return [...found.values()];
 }
 
+/** TypeScript gives the content mapper 5 s to start, and a server that lost it answers every hover with nothing and no error. */
+async function mapsFences(server: TypeServer): Promise<boolean> {
+	await server.show('export const mapped = 1;\n');
+	return (await server.hover({ line: 0, character: 'export const '.length })) !== null;
+}
+
+const STARTS = 3;
+
+/** The hovers of one fence, from a server that is known to compile it. */
+async function askMapped(service: Shared, code: string): Promise<readonly QuickInfo[]> {
+	for (let start = 1; start <= STARTS; start++) {
+		const shown = await showWithCoreImports(service.server, code);
+		const asked = askFence(service.server, code);
+		const recorded = !recorder || (service.inputs ??= new InputReader()).read(shown);
+		const found = await asked;
+		const mapped = found.length > 0 || (await mapsFences(service.server));
+		if (mapped && recorded) return found;
+		if (!mapped) {
+			service.server.stop();
+			service.server = new TypeServer(PROJECT, FENCE_FILE);
+		}
+		if (!recorded) {
+			service.inputs?.close();
+			service.inputs = undefined;
+		}
+	}
+	throw new Error(
+		`TypeScript could not run the content mapper of @markless/compiler in ${STARTS} tries, so this example would lose its type tooltips:\n${code}`,
+	);
+}
+
 type Shared = {
-	readonly server: TypeServer;
+	server: TypeServer;
 	inputs: InputReader | undefined;
 	/** The one open file holds one fence at a time. */
 	turn: Promise<unknown>;
@@ -319,12 +357,7 @@ export function createQuickInfoService(): QuickInfoService {
 				// A docs snippet that opens a tag without closing it describes a prop, not code to type.
 				answer = hasNoTypes(code)
 					? Promise.resolve([])
-					: service.turn.then(async () => {
-							const shown = await showWithCoreImports(service.server, code);
-							const asked = askFence(service.server, code);
-							if (recorder) (service.inputs ??= new InputReader()).read(shown);
-							return asked;
-						});
+					: service.turn.then(() => askMapped(service, code));
 				service.turn = answer.catch(() => {});
 				cache.set(key, answer);
 			}

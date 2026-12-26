@@ -82,3 +82,45 @@ export function Note() @{
 			'event-handler',
 		);
 	});
+
+for (const [item, body, condition, arms] of [
+	['person', 'const opened = person.open;', 'opened', [0, 1]],
+	['entry', 'const shut = !entry.open;', '!shut', [0, 1]],
+	['person', 'const shown = all; const both = shown && person.open;', 'both', [0, 1]],
+] as const)
+	test(`a row's @if (${condition}) decides from \`${item}\` and page state alone`, async () => {
+		const result = await compile(`import { state } from '@markless/core';
+export function Rows() @{
+	let list = state([{ id: 1, open: true }]);
+	let all = state(true);
+	<ul onClick={() => { all = !all; }}>
+		@for (const ${item} of list; key ${item}.id) {
+			${body}
+			<li>@if (${condition}) { <b>open</b> }</li>
+		}
+	</ul>
+}
+`);
+		const branch = result.renderData.branches[0]!;
+		const decide = new Function(item, 'all', `return (${branch.armIndexSource});`);
+		expect([decide({ id: 1, open: true }, true), decide({ id: 1, open: false }, true)]).toEqual(arms);
+	});
+
+test('only a chain inside another branch may show nothing for want of an answer', async () => {
+	const chain = '@if (count > 2) { <b>many</b> } @else if (count > 1) { <b>two</b> } @else { <b>few</b> }';
+	const result = await compile(`import { state } from '@markless/core';
+export function Panel() @{
+	let shown = state(true);
+	let count = state(1);
+	<main onClick={() => { shown = !shown; count++; }}>
+		${chain}
+		@if (shown) { <section>${chain}</section> }
+	</main>
+}
+`);
+	const empty = (inside: boolean) =>
+		result.renderData.branches
+			.filter((branch) => branch.armTests && Boolean(result.semanticGraph.branchSites.find((site) => site.id === branch.branchSiteId)?.insideArm) === inside)
+			.map((branch) => branch.declaredEmptyArms);
+	expect([empty(false), empty(true)]).toEqual([[undefined], [[-1]]]);
+});
