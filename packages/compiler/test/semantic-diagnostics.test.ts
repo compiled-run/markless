@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { b } from 'yuku';
+import { b } from '@markless/yuku/yuku';
 import {
 	buildSemanticGraph,
 	collectTsrxModuleDiagnostics,

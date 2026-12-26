@@ -1,7 +1,7 @@
 // The printer behaviors `emit-codegen.ts` depends on, checked against the installed `@markless/yuku`.
 import { expect, test } from 'vitest';
 import { print } from '@markless/yuku';
-import { b, type Expression } from 'yuku';
+import { b, type Expression } from '@markless/yuku/yuku';
 import { PARAMETER_PROPERTY_REFUSAL } from '../src/passes/type-erase.ts';
 import {
 	EMISSION_CODEGEN_FAILED_CODE,

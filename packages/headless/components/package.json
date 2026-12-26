@@ -141,7 +141,7 @@
 		"@iconify/utils": "^3.1.7",
 		"@markless/core": "workspace:*",
 		"@markless/device": "workspace:*",
-		"@markless/yuku": "0.10.0",
+		"@markless/yuku": "0.11.0",
 		"magic-string": "^0.30.17"
 	},
 	"peerDependencies": {
@@ -161,7 +161,6 @@
 		"@markless/compiler": "workspace:*",
 		"@markless/vitest-browser": "workspace:*",
 		"axe-core": "4.13.0",
-		"yuku": "^0.30.2",
 		"playwright": "1.64.1"
 	}
 }

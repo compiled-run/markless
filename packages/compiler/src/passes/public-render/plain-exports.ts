@@ -1,4 +1,4 @@
-import type { Node } from 'yuku';
+import type { Node } from '@markless/yuku/yuku';
 import type { PlainExportsArtifact, PublicRenderModuleInput } from '../../artifacts.ts';
 import { moduleSemantics } from '../semantic-graph/shared-ast.ts';
 import { valueModuleImports } from '../semantic-graph/imports.ts';

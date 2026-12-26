@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { createProjectGraph } from '../../packages/analyzer/test-support/project-graph.ts';
-import { findOldNames, type Manifest } from './tsui-only.ts';
+import { findOldNames, findYukuUses, type Manifest } from './tsui-only.ts';
 
 async function found(input: {
 	readonly tracked?: readonly string[];
@@ -65,5 +65,34 @@ test('an import or re-export of a .tsrx file or an @tsrx package fails, a string
 		"a.ts imports '@tsrx/yuku'",
 		"a.ts imports './c.tsrx?raw'",
 		"a.ts imports './b.tsrx'",
+	]);
+});
+
+test('yuku listed or imported directly fails, through @markless/yuku it does not', async () => {
+	const files = new Map([
+		['a.ts', "import type { Node } from 'yuku';\nexport { is } from 'yuku/utils';\n"],
+		['b.ts', "const load = () => import('yuku');\n"],
+		[
+			'c.ts',
+			"import { walk } from '@markless/yuku/yuku';\nimport { is } from '@markless/yuku/yuku/utils';\nimport { parse } from 'yuku-css';\nexport const name = 'yuku';\n",
+		],
+	]);
+	const uses = findYukuUses({
+		manifests: [
+			{ file: 'a/package.json', fields: { devDependencies: { yuku: '^0.30.2' } } },
+			{ file: 'b/package.json', fields: { dependencies: { parser: 'npm:yuku@0.30.2' } } },
+			{
+				file: 'c/package.json',
+				fields: { dependencies: { '@markless/yuku': '0.11.0', 'yuku-css': '0.2.0' } },
+			},
+		],
+		graph: await createProjectGraph({ files, tracked: new Set(files.keys()), packages: [] }),
+	});
+	expect(uses.map(({ file, detail }) => `${file} ${detail}`)).toEqual([
+		'a/package.json devDependencies lists yuku (^0.30.2)',
+		'b/package.json dependencies lists parser (npm:yuku@0.30.2)',
+		"a.ts imports 'yuku'",
+		"a.ts imports 'yuku/utils'",
+		"b.ts imports 'yuku'",
 	]);
 });

@@ -5,7 +5,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { builtinModules } from 'node:module';
 import { join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { BindingFlags, parse } from 'yuku';
+import { BindingFlags, parse } from '@markless/yuku/yuku';
 
 const builtins = new Set(builtinModules);
 const NODE_GLOBALS = new Set(['process', 'Buffer', 'global', '__dirname', '__filename', 'require']);

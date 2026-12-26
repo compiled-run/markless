@@ -10,8 +10,8 @@ import {
 	type NewExpression,
 	type Node,
 	type NodeOfType,
-} from 'yuku';
-import { is, unwrap } from 'yuku/utils';
+} from '@markless/yuku/yuku';
+import { is, unwrap } from '@markless/yuku/yuku/utils';
 import { isFunctionNode, type FunctionNode } from '../../ast/nodes.ts';
 import { analyzeModule, testProvesGlobalDefined, type AnalyzedModule } from '../../js-ast.ts';
 import { childrenOf, closureKey, globalMethodOf, keyName } from './call-reach-ast.ts';

@@ -1,6 +1,6 @@
 import { parse } from '@markless/yuku';
-import { TokenKind, walk, type Node, type NodeType, type Reference, type SourceFile } from 'yuku';
-import { is } from 'yuku/utils';
+import { TokenKind, walk, type Node, type NodeType, type Reference, type SourceFile } from '@markless/yuku/yuku';
+import { is } from '@markless/yuku/yuku/utils';
 import { marklessAttributeName } from '@markless/web/fns/attribute-name';
 import { lowerEmptyArms } from './ast/empty-arm.ts';
 import { isMarklessSourceFile, refuseOldEnding } from './source-files.ts';
