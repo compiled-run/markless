@@ -1,0 +1,60 @@
+{
+	"event": "shared-god-night-douse",
+	"range": [
+		900,
+		1400
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Rain puts the campfire out: a real campfire hissing as water hits it, about 1.2 s",
+			"vary": {
+				"pitch": 0.4,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/879957.mp3@400+1200",
+						"freesound/879957.mp3@3000+1200",
+						"freesound/879957.mp3@6000+1200"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 100
+						},
+						{
+							"type": "lowpass",
+							"freq": 12000
+						}
+					],
+					"env": {
+						"points": [
+							[
+								0,
+								0
+							],
+							[
+								10,
+								1
+							],
+							[
+								1000,
+								0.9
+							],
+							[
+								1200,
+								0
+							]
+						]
+					}
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 80
+			}
+		}
+	]
+}

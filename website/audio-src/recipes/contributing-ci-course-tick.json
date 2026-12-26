@@ -1,0 +1,31 @@
+{
+	"event": "contributing-ci-course-tick",
+	"range": [
+		100,
+		400
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "A tick on the board: a real pencil writing one quick check mark on paper, as the job's box ticks",
+			"vary": {
+				"pitch": 0.5,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/577935.mp3@4290+230",
+						"freesound/577935.mp3@14140+210",
+						"freesound/577935.mp3@19530+220"
+					],
+					"gain": 0
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 20
+			}
+		}
+	]
+}

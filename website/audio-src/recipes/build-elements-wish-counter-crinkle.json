@@ -1,0 +1,20 @@
+{
+	"event": "build-elements-wish-counter-crinkle",
+	"range": [50, 300],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Thumb on the cellophane: a short real crinkle of a sweet wrapper as your press pushes the packet's window in, about 130 ms, from the press until the stick gives",
+			"vary": { "pitch": 0.5, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/860166.mp3@2165+140", "freesound/860166.mp3@795+90", "freesound/860166.mp3@2925+100"],
+					"filters": [{ "type": "highpass", "freq": 900 }],
+					"env": { "attack": 1, "hold": 40, "decay": 80 },
+					"gain": 0
+				}
+			],
+			"bus": { "tail": -44, "fade": 25 }
+		}
+	]
+}

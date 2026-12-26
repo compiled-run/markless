@@ -1,5 +1,5 @@
 // Recount rewritten HTML so the router’s island element offsets stay aligned.
-import type { Plugin } from 'vite';
+import { parseAst, type Plugin } from 'vite';
 import type { MdxRoutePart as RouterMdxRoutePart } from '../../packages/router/src/vite/runtime/mdx-route.ts';
 import * as core from '@markless/core';
 import { frameCodeBlocks } from '../components/docs/snippet/torn-strip.ts';
@@ -49,7 +49,7 @@ export function stackTables(html: string): string {
 	});
 }
 
-function slugify(text: string): string {
+export function slugify(text: string): string {
 	return (
 		text
 			.toLowerCase()
@@ -164,6 +164,105 @@ async function highlightParts(code: string, id: string): Promise<string> {
 	return next;
 }
 
+type AstNode = { readonly type: string; readonly start: number; readonly end: number; readonly [key: string]: unknown };
+
+function walk(node: unknown, visit: (node: AstNode) => void): void {
+	if (Array.isArray(node)) {
+		for (const item of node) walk(item, visit);
+		return;
+	}
+	if (!node || typeof node !== 'object' || typeof (node as AstNode).type !== 'string') return;
+	visit(node as AstNode);
+	for (const value of Object.values(node)) if (value && typeof value === 'object') walk(value, visit);
+}
+
+function propertyValue(object: unknown, name: string): AstNode | undefined {
+	if ((object as AstNode | undefined)?.type !== 'ObjectExpression') return undefined;
+	for (const entry of (object as { properties: AstNode[] }).properties) {
+		const key = entry.key as { name?: string; value?: unknown } | undefined;
+		if (entry.type === 'Property' && !entry.computed && (key?.name ?? key?.value) === name)
+			return entry.value as AstNode;
+	}
+	return undefined;
+}
+
+function stringLiteral(node: AstNode | undefined): (AstNode & { readonly value: string }) | undefined {
+	return node?.type === 'Literal' && typeof node.value === 'string'
+		? (node as AstNode & { readonly value: string })
+		: undefined;
+}
+
+type ChildrenSite = {
+	readonly literal: AstNode & { readonly value: string };
+	readonly tags?: AstNode;
+	readonly rendered: boolean;
+};
+
+// Markdown between a component's tags reaches it as a `children` prop, in the server render and in the render data alike.
+function childrenSites(code: string): ChildrenSite[] {
+	const sites: ChildrenSite[] = [];
+	walk(parseAst(code), (node) => {
+		if (node.type !== 'CallExpression') return;
+		const callee = (node.callee as { name?: string }).name;
+		const args = node.arguments as AstNode[];
+		if (callee === 'renderMdxChild') {
+			const literal = stringLiteral(propertyValue(args[2], 'children'));
+			if (literal) sites.push({ literal, tags: propertyValue(args[3], 'childrenElementTags'), rendered: true });
+		} else if (callee === 'createMdxRenderDataSurface' && args[1]?.type === 'ArrayExpression') {
+			for (const child of args[1].elements as AstNode[]) {
+				const literal = stringLiteral(propertyValue(propertyValue(child, 'props'), 'children'));
+				if (literal) sites.push({ literal, rendered: false });
+			}
+		}
+	});
+	return sites;
+}
+
+async function highlightChildren(code: string, id: string): Promise<string> {
+	const sites = childrenSites(code);
+	const rewrites = new Map<string, Promise<string>>();
+	for (const site of sites) {
+		if (site.rendered) {
+			const tags = site.tags?.type === 'ArrayExpression'
+				? (site.tags.elements as AstNode[]).map((tag) => stringLiteral(tag)?.value)
+				: [];
+			const counted = elementTags(site.literal.value);
+			if (tags.length !== counted.length || tags.some((tag, index) => tag !== counted[index]))
+				throw new Error(
+					`highlight-mdx: element counter disagrees with @markless/router for component children in ${id} ` +
+						`(counted ${counted.length}, childrenElementTags says ${tags.length}). Island offsets would move; refusing to rewrite.`,
+				);
+		}
+		if (!rewrites.has(site.literal.value))
+			rewrites.set(
+				site.literal.value,
+				highlightFences(site.literal.value)
+					.then(frameCodeBlocks)
+					.then((html) => stackTables(markApiCode(html))),
+			);
+	}
+	// All awaited at once: one at a time, a later failure has no handler yet and ends the dev server.
+	const rewritten = new Map(
+		await Promise.all([...rewrites].map(async ([before, after]) => [before, await after] as const)),
+	);
+	const splices: { start: number; end: number; text: string }[] = [];
+	for (const site of sites) {
+		const html = rewritten.get(site.literal.value)!;
+		if (html === site.literal.value) continue;
+		splices.push({ start: site.literal.start, end: site.literal.end, text: JSON.stringify(html) });
+		if (!site.rendered) continue;
+		if (site.tags?.type !== 'ArrayExpression')
+			throw new Error(
+				`highlight-mdx: component children in ${id} gained elements but carry no childrenElementTags to update. Refusing to rewrite.`,
+			);
+		splices.push({ start: site.tags.start, end: site.tags.end, text: JSON.stringify(elementTags(html)) });
+	}
+	let next = code;
+	for (const splice of splices.sort((a, b) => b.start - a.start))
+		next = next.slice(0, splice.start) + splice.text + next.slice(splice.end);
+	return next;
+}
+
 async function highlightSoloHtml(code: string): Promise<string> {
 	const solo = SOLO_HTML.exec(code);
 	if (!solo) return code;
@@ -198,7 +297,7 @@ export function highlightMdx(): Plugin {
 					);
 				if (!known) return;
 				const next = PARTS_LINE.test(code)
-					? await highlightParts(code, id)
+					? await highlightParts(await highlightChildren(code, id), id)
 					: await highlightSoloHtml(code);
 				return next === code ? undefined : { code: next, map: null };
 			},

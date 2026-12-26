@@ -10,13 +10,17 @@ import {
 	removeSourceFile,
 	takeSourceMisses,
 } from './source-fs.ts';
+import uiEntry from '../../../../packages/headless/components/src/index.ts?raw';
 import { isRuntimeSpecifier, sourcePackageManifests, sourcePackages } from './source-packages.ts';
 
 const GLOB_ROOT = '../../../../packages/';
 const PACKAGES = '/packages/';
+// Completions read the entry's text at once, so it is no lazy piece of its own.
+const ENTRY = '../../../../packages/headless/components/src/index.ts';
 const texts = import.meta.glob(
 	[
 		'../../../../packages/headless/components/src/**/*.{ts,tsui,js}',
+		'!../../../../packages/headless/components/src/index.ts',
 		'!**/*.{browser,sr,nvda,voiceover,test}.ts',
 		'!**/*-transcript.ts',
 		'!**/scenarios/**',
@@ -26,7 +30,7 @@ const texts = import.meta.glob(
 ) as Record<string, () => Promise<string>>;
 
 const loaders = new Map<string, () => Promise<string>>();
-for (const [key, load] of Object.entries(texts)) {
+for (const [key, load] of Object.entries({ ...texts, [ENTRY]: async () => uiEntry })) {
 	const path = `${PACKAGES}${key.slice(GLOB_ROOT.length)}`;
 	loaders.set(path, load);
 	addSourceFile(path);

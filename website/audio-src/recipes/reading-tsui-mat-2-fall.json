@@ -1,0 +1,52 @@
+{
+	"event": "reading-tsui-mat-2-fall",
+	"range": [
+		150,
+		700
+	],
+	"loudness": 0,
+	"takes": [
+		{
+			"take": "a",
+			"says": "The flamingo flaps and lands on its beak: a real wing flap (_stubb), then a soft heavy thud (Kenney)",
+			"vary": {
+				"pitch": 0.4,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/389634.mp3@140+260",
+						"freesound/389634.mp3@140+260",
+						"freesound/389634.mp3@140+260"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 150
+						}
+					],
+					"env": {
+						"attack": 2,
+						"hold": 160,
+						"decay": 90
+					},
+					"gain": -3
+				},
+				{
+					"files": [
+						"impact/impactSoft_heavy_000.ogg",
+						"impact/impactSoft_heavy_001.ogg",
+						"impact/impactSoft_heavy_002.ogg"
+					],
+					"gain": 0,
+					"at": 140
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 25
+			}
+		}
+	]
+}

@@ -1,0 +1,47 @@
+{
+	"event": "datam-tree-land",
+	"range": [
+		180,
+		400
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "The climber landing on a wooden ledge: a real plank hit on the ground (unfa), about 300 ms",
+			"vary": {
+				"pitch": 0.5,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/857862.mp3@730+300",
+						"freesound/857862.mp3@1130+260",
+						"freesound/857862.mp3@730+300"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 90
+						}
+					],
+					"env": {
+						"attack": 2,
+						"hold": 180,
+						"decay": 110
+					}
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 20,
+				"compress": {
+					"threshold": -34,
+					"ratio": 8,
+					"attack": 0.4,
+					"release": 60
+				}
+			}
+		}
+	]
+}

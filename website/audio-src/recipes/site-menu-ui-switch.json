@@ -1,0 +1,45 @@
+{
+	"event": "site-menu-ui-switch",
+	"range": [
+		60,
+		300
+	],
+	"loudness": -8,
+	"takes": [
+		{
+			"take": "a",
+			"says": "Switch flick: Button Sounds' LED blacklight switch, the site's switch flip, its press and a short release, as the switch's knob slides across",
+			"vary": {
+				"pitch": 0.3,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"buttons/led-blacklight#down1",
+						"buttons/led-blacklight#down2",
+						"buttons/led-blacklight#down3"
+					],
+					"gain": 0
+				},
+				{
+					"files": [
+						"buttons/led-blacklight#up1",
+						"buttons/led-blacklight#up2",
+						"buttons/led-blacklight#up3"
+					],
+					"at": 70,
+					"trim": [
+						0,
+						120
+					],
+					"gain": -6
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 20
+			}
+		}
+	]
+}

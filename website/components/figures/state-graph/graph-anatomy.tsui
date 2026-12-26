@@ -53,7 +53,7 @@ export default function GraphAnatomy() @{
 			const node = art.nodes.find((n) => n.key === hover.slice(5));
 			if (!node) return '';
 			if (!shown.includes(node.key)) return node.label + ': not on the page yet';
-			return node.column === 0 ? 'state: ' + node.label : node.column === 1 ? 'computed: ' + node.label + ', reads ' + node.roots.split(' ').join(' and ') : node.label + ': a spot on the page';
+			return node.column === 0 ? 'state: ' + node.label : node.column === 1 ? 'computed: ' + node.label + ', reads ' + node.roots.split(' ').join(' and ') : node.label + ': a part of the page';
 		}
 		return 'Drag a piece onto the page, then pick a song.';
 	});
@@ -72,7 +72,7 @@ export default function GraphAnatomy() @{
 	};
 	const like = () => {
 		if (liked.includes(playing)) {
-			said = playing + ' is already liked. Same value, so nothing ran.';
+			said = playing + ' is already liked, so nothing updated.';
 			return;
 		}
 		liked = [...liked, playing];
@@ -274,17 +274,17 @@ export default function GraphAnatomy() @{
 						</g>
 					}
 				</g>
-				<text class="pencil-text heading-note" data-on={placed.heading ? 'yes' : 'no'} x={art.headingNote.x} y={art.headingNote.y}>My playlist: plain HTML, no node</text>
-				<text class="print tally" x={art.tally.x} y={art.tally.y}>a song pick reaches {songReach} reader{songReach === 1 ? '' : 's'}</text>
+				<text class="pencil-text heading-note" data-on={placed.heading ? 'yes' : 'no'} x={art.headingNote.x} y={art.headingNote.y}>My playlist: shows no value</text>
+				<text class="print tally" x={art.tally.x} y={art.tally.y}>a new song updates {songReach} part{songReach === 1 ? '' : 's'}</text>
 			</svg>
 		</button>
 		<p class="hover-caption" aria-hidden="true">{caption}</p>
 		<figcaption class="sr">
 			A pen-and-ink drawing of a music page that starts with only a song list, a tray of pieces below it, and a state graph beside it,
-			laid out left to right: states, computed values, and the spots on the page that read them. The graph starts with three states,
+			laid out left to right: states, computed values, and the parts of the page that show them. The graph starts with three states,
 			playing, liked and volume, and one edge from playing to the song list's row class. Drag the Now playing header, the heart, the album
-			cover or the volume knob onto the page, or press it in the tray, or press 1 to 4: its computed value and its reader ink themselves
-			in. The heart brings isLiked, which reads both liked and playing. The My playlist heading, key 5, reads nothing and draws no node.
+			cover or the volume knob onto the page, or press it in the tray, or press 1 to 4: its computed value and the part that shows it are drawn
+			in. The heart brings isLiked, which reads both liked and playing. The My playlist heading, key 5, shows no value and adds nothing to the graph.
 			Pick a song: only playing's branch pulses. Press the heart, or L: only liked, isLiked and the heart pulse. Press the knob, or V:
 			only volume and its text pulse. Drag a piece back to the tray and its edges are erased. Escape starts again.
 		</figcaption>
@@ -681,6 +681,11 @@ export default function GraphAnatomy() @{
 			html.dark .scene {
 				.wash.yellow:not(.glow, .dot, .pick) {
 					opacity: 1;
+				}
+
+				.node .glow {
+					fill: color-mix(in oklch, var(--yellow) 40%, var(--sheet));
+					stroke: color-mix(in oklch, var(--yellow) 40%, var(--sheet));
 				}
 
 				.wash.pink {

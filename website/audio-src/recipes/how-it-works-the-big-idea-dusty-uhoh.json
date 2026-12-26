@@ -1,0 +1,36 @@
+{
+	"event": "how-it-works-the-big-idea-dusty-uhoh",
+	"range": [
+		1200,
+		1600
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "The real Roomba's own two-phrase tune from the same recording: Dusty calling out, lost under the bed",
+			"vary": {
+				"pitch": 0.15,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/495547.mp3@19700+1450",
+						"freesound/495547.mp3@19700+1450",
+						"freesound/495547.mp3@19700+1450"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 200
+						}
+					]
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 40
+			}
+		}
+	]
+}

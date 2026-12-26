@@ -1,0 +1,20 @@
+{
+	"event": "build-elements-pinball-drain",
+	"range": [150, 450],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Ball drains: a real pinball dropping past the flippers into the outhole and rattling to a stop, about 300 ms, as the ball leaves the bottom and comes back to the plunger",
+			"vary": { "pitch": 0.6, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/450266.mp3@716+300", "freesound/450266.mp3@2583+300", "freesound/384702.mp3@2933+300"],
+					"filters": [{ "type": "highpass", "freq": 60 }],
+					"env": { "points": [[0, 1], [180, 0.7], [300, 0]] },
+					"gain": 0
+				}
+			],
+			"bus": { "tail": -46, "fade": 40 }
+		}
+	]
+}

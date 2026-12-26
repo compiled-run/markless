@@ -1,0 +1,36 @@
+{
+	"event": "testing2-arm-buzz",
+	"range": [
+		400,
+		900
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "A car wash's buzzer (cognito perceptu, Freesound 17468), cut to one short burst, about 650 ms: the stack light's buzzer as the red lamp comes on",
+			"vary": {
+				"pitch": 0.4,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/17468.mp3@100+650",
+						"freesound/17468.mp3@500+650",
+						"freesound/17468.mp3@760+650"
+					],
+					"env": {
+						"attack": 4,
+						"hold": 520,
+						"decay": 120
+					},
+					"gain": 0
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 25
+			}
+		}
+	]
+}

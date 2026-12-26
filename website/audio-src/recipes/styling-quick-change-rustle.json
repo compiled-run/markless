@@ -1,0 +1,48 @@
+{
+	"event": "styling-quick-change-rustle",
+	"range": [150, 500],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Clothes rustle: real fabric rustling, about 400 ms, while his shadow hops and ducks behind the curtain into the next costume (200 to 600 ms into the change)",
+			"vary": { "pitch": 0.5, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/722675.mp3@3900+400", "freesound/722675.mp3@6500+400", "freesound/722675.mp3@4980+400"],
+					"filters": [{ "type": "highpass", "freq": 200 }],
+					"env": { "points": [[0, 0.6], [40, 1], [320, 0.8], [400, 0]] },
+					"gain": 0
+				}
+			],
+			"bus": { "tail": -46, "fade": 40 }
+		},
+		{
+			"take": "b",
+			"says": "Quick rustles: two or three short real clothes rustles, about 400 ms",
+			"vary": { "pitch": 0.5, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/566193.mp3@700+400", "freesound/566193.mp3@1080+400", "freesound/566193.mp3@0+400"],
+					"filters": [{ "type": "highpass", "freq": 200 }],
+					"env": { "points": [[0, 0.8], [30, 1], [320, 0.8], [400, 0]] },
+					"gain": 0
+				}
+			],
+			"bus": { "tail": -46, "fade": 40 }
+		},
+		{
+			"take": "c",
+			"says": "Shirt tug: a real shirt pulled on, short, about 250 ms",
+			"vary": { "pitch": 0.5, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/429080.mp3@2430+260", "freesound/429080.mp3@14940+260", "freesound/429080.mp3@3970+260"],
+					"filters": [{ "type": "highpass", "freq": 200 }],
+					"env": { "points": [[0, 0.8], [30, 1], [200, 0.8], [260, 0]] },
+					"gain": 0
+				}
+			],
+			"bus": { "tail": -46, "fade": 30 }
+		}
+	]
+}

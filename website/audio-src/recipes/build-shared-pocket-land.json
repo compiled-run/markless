@@ -1,0 +1,42 @@
+{
+	"event": "build-shared-pocket-land",
+	"range": [
+		100,
+		300
+	],
+	"loudness": -4,
+	"takes": [
+		{
+			"take": "a",
+			"says": "The runner lands past the hurdle: the same real sneakers landing on the ground",
+			"vary": {
+				"pitch": 0.5,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/689126.mp3@3430+300",
+						"freesound/689126.mp3@5610+300",
+						"freesound/689126.mp3@6690+300"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 90
+						}
+					],
+					"env": {
+						"attack": 2,
+						"hold": 120,
+						"decay": 160
+					}
+				}
+			],
+			"bus": {
+				"tail": -50,
+				"fade": 30
+			}
+		}
+	]
+}

@@ -1,43 +1,42 @@
-// Where things sit in a showcase card's drawing. tooling/showcase-sketch.ts draws the ink into public/showcase/sketch/; the card places the screenshot and labels with these same numbers.
-import type { ShowcaseApp } from './types.ts';
-
+// Where things sit in a showcase sketch. tooling/showcase-sketch.ts draws the ink into public/showcase/sketch/; the page places the screenshot with these same numbers.
 export const SKETCH_DIR = '/showcase/sketch/';
-export const VIEW = { width: 320, height: 200 };
-export const SHEET = { cx: 104, cy: 90, w: 164, h: 102.5, margin: 7 };
-/** Each card's sheet lies at its own slight angle, in degrees. */
+/** Each size is drawn on its own: one unit is about one pixel where it is shown, so the pen keeps its width. */
+export const SIZES = { card: 1, hero: 2.5, 'hero-phone': 1.1 } as const;
+export type SketchSize = keyof typeof SIZES;
+/** Each grid card's sheet lies at its own slight angle, in degrees; the app pages' drawings are level. */
 export const ANGLES = [-3, 2, -2, 2.5];
 /** The hatching angle every stroke of tone shares, as in the ink logos. */
 export const HATCH = -0.8;
-export const PILES = { base: 166, max: 88, w: 30, dx: 9, dy: -7, old: 210, moved: 266 };
-/** The layers of every sketch file, bottom to top; each is a `<g id>` the card draws with `<use>` in its own colour. */
-export const DESK_LAYERS = ['ground', 'pile-shadow', 'pile-paper', 'pile-tone', 'pile-wash', 'pile-hatch', 'pile-ink'] as const;
+/** The layers of every sketch file, bottom to top; each is a `<g id>` the page draws with `<use>` in its own colour. */
 export const CAST_LAYERS = ['sheet-shade', 'sheet-hatch'] as const;
 /** Drawn over the sheet: the paper under the screenshot, then the hatching and ink over it. */
 export const SHEET_UNDER = 'sheet-paper';
 export const SHEET_OVER = ['sheet-texture', 'sheet-ink'] as const;
 
-export const angleOf = (at: number) => ANGLES[at % ANGLES.length]!;
+export const angleOf = (at: number, size: SketchSize) => (size === 'card' ? ANGLES[at % ANGLES.length]! : 0);
 
-/** The screenshot's place on the sheet: the same rectangle and turn the tooling inks round. */
-export function shotPlacement(at: number) {
+/** The drawing's box and the sheet's place in it, at one size. */
+export function geometry(size: SketchSize) {
+	const k = SIZES[size];
+	// A level sheet needs no room to turn, so its left edge meets the text and it fills the width.
+	const sheet = size === 'card' ? { cx: 156, cy: 100, w: 272, h: 170 } : { cx: 157, cy: 101, w: 299, h: 187 };
 	return {
-		x: SHEET.cx - SHEET.w / 2,
-		y: SHEET.cy - SHEET.h / 2,
-		width: SHEET.w,
-		height: SHEET.h,
-		transform: `rotate(${angleOf(at)} ${SHEET.cx} ${SHEET.cy})`,
+		view: { width: 320 * k, height: 212 * k },
+		sheet: { cx: sheet.cx * k, cy: sheet.cy * k, w: sheet.w * k, h: sheet.h * k, margin: 7 * k },
+		cast: [6 * k, 7 * k] as const,
 	};
 }
 
-/** Pages still on the old app and pages moved; `null` before a coverage run. */
-export function pileCounts(app: ShowcaseApp): { readonly old: number; readonly moved: number } | null {
-	return app.coverage ? { old: app.coverage.total - app.coverage.ported, moved: app.coverage.ported } : null;
+/** The screenshot's place on the sheet: the same rectangle and turn the tooling inks round. */
+export function shotPlacement(at: number, size: SketchSize) {
+	const { sheet } = geometry(size);
+	return {
+		x: sheet.cx - sheet.w / 2,
+		y: sheet.cy - sheet.h / 2,
+		width: sheet.w,
+		height: sheet.h,
+		transform: `rotate(${angleOf(at, size)} ${sheet.cx} ${sheet.cy})`,
+	};
 }
 
-/** A pile's drawn height: in proportion to every page of the app, at least one sheet when it holds any. */
-export function pileHeight(pages: number, total: number): number {
-	if (pages <= 0 || total <= 0) return 0;
-	return Math.max(2.4, (PILES.max * pages) / total);
-}
-
-export const sketchFile = (slug: string) => `${SKETCH_DIR}${slug}.svg`;
+export const sketchFile = (slug: string, size: SketchSize) => `${SKETCH_DIR}${slug}${size === 'card' ? '' : '-' + size}.svg`;

@@ -1,0 +1,41 @@
+{
+	"event": "concepts-state-anatomy-strike",
+	"range": [
+		180,
+		400
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Pencil strike: one real pencil line drawn on paper, about 280 ms, for the line crossing out the old value",
+			"vary": {
+				"pitch": 0.5,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/683424.mp3@105+290",
+						"freesound/683424.mp3@110+260",
+						"freesound/632477.mp3@40+260"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 800
+						}
+					],
+					"env": {
+						"attack": 5,
+						"hold": 180,
+						"decay": 120
+					}
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 25
+			}
+		}
+	]
+}

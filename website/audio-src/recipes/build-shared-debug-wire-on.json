@@ -1,0 +1,72 @@
+{
+	"event": "build-shared-debug-wire-on",
+	"range": [
+		20,
+		400
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Button Sounds: synth-on, a soft switch on; the Wireframe box ticked",
+			"vary": {
+				"gain": 0
+			},
+			"layers": [
+				{
+					"files": [
+						"buttons/synth-on#down1",
+						"buttons/synth-on#down2",
+						"buttons/synth-on#down3"
+					],
+					"gain": 0
+				}
+			],
+			"bus": {
+				"tail": -50,
+				"fade": 10
+			}
+		},
+		{
+			"take": "b",
+			"says": "Button Sounds: guitar-toggle-on, a small metal toggle flicked on; the Wireframe box ticked",
+			"vary": {
+				"gain": 0
+			},
+			"layers": [
+				{
+					"files": [
+						"buttons/guitar-toggle-on#down1",
+						"buttons/guitar-toggle-on#down2",
+						"buttons/guitar-toggle-on#down3"
+					],
+					"gain": 0
+				}
+			],
+			"bus": {
+				"tail": -50,
+				"fade": 10
+			}
+		},
+		{
+			"take": "c",
+			"says": "Button Sounds: tonal-on, a click with a little pitch; the Wireframe box ticked",
+			"vary": {
+				"gain": 0
+			},
+			"layers": [
+				{
+					"files": [
+						"buttons/tonal-on#down1",
+						"buttons/tonal-on#down2",
+						"buttons/tonal-on#down3"
+					],
+					"gain": 0
+				}
+			],
+			"bus": {
+				"tail": -50,
+				"fade": 10
+			}
+		}
+	]
+}

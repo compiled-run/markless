@@ -1,4 +1,6 @@
 import type { Children } from '@markless/core';
+import { asset } from '../../site-base.ts';
+import { INK_MARKS } from './ink-marks.ts';
 
 export default function Collapsible({
 	summary,
@@ -9,24 +11,26 @@ export default function Collapsible({
 	readonly summary: string;
 	/** One paragraph; pass children instead for several. */
 	readonly text?: string;
-	/** `thought-bubble` (the default) or `star-badge`, drawn in ink beside the summary. */
+	/** `thought-bubble` (the default), or an ink mark drawn beside the summary: `balance`, the scales for a comparison, or `bulb` for a question. */
 	readonly sprite?: string;
 	readonly children?: Children;
 }) @{
-	const mark = sprite === 'star-badge' ? 'star-badge' : 'thought-bubble';
+	const mark = sprite === 'balance' || sprite === 'bulb' ? sprite : 'thought-bubble';
 
-	<div class="collapsible ink-card">
+	<div class="collapsible">
 		<details class="collapsible-note">
 			<summary class="collapsible-summary">
 				<svg class="collapsible-arrow" viewBox="0 0 24 24" aria-hidden="true">
 					<path d="M8.4 5.1C10.6 7.4 13.4 9.9 15.8 12.3C13.5 14.6 11 16.7 8.9 19.1" />
 					<path class="collapsible-retrace" d="M8.9 5.6C11 7.6 13.1 9.9 15.3 12C13.2 14.3 10.9 16.5 9.2 18.6" />
 				</svg>
-				@if (mark === 'star-badge') {
-					<svg class="collapsible-mark" viewBox="0 0 24 24" aria-hidden="true">
-						<path class="collapsible-wash" d="M11.4 2.6L13.9 9.2L20.9 9.7L15.4 14L17.4 20.8L11.3 16.8L5.3 20.5L7.2 13.8L1.8 9.4L8.7 9Z" />
-						<path d="M12.2 1.8L14.6 8.6L21.6 9.1L16 13.4L18.1 20.3L11.9 16.2L5.9 19.9L7.8 13.2L2.4 8.8L9.4 8.4Z" />
-						<path class="collapsible-retrace" d="M12.4 2.6L14.2 8.2M17.2 19.6L15.4 13.6L20.6 9.6" />
+				@if (mark === 'balance') {
+					<svg class="collapsible-sprite" viewBox="0 0 108 108" aria-hidden="true">
+						<use href={asset(INK_MARKS) + '#balance'} />
+					</svg>
+				} @else if (mark === 'bulb') {
+					<svg class="collapsible-sprite" viewBox="0 0 108 108" aria-hidden="true">
+						<use href={asset(INK_MARKS) + '#bulb'} />
 					</svg>
 				} @else {
 					<svg class="collapsible-mark" viewBox="0 0 24 24" aria-hidden="true">
@@ -46,16 +50,20 @@ export default function Collapsible({
 			</div>
 		</details>
 		<style>
+			/* An aside, not a card: one line closed, and open, the answer under a pencil rule down its left. */
 			.collapsible {
-				padding: 0;
+				margin-block: var(--flow-note);
 			}
 
 			.collapsible-summary {
 				display: flex;
 				gap: 0.45em;
 				align-items: center;
-				padding: var(--space-xs) calc(var(--space-s) + 18px) var(--space-xs) var(--space-xs);
-				border-radius: 9px;
+				inline-size: fit-content;
+				max-inline-size: 100%;
+				box-sizing: border-box;
+				padding: 0.15em 0.4em 0.15em 0;
+				border-radius: 6px;
 				font-weight: 700;
 				list-style: none;
 				cursor: pointer;
@@ -70,7 +78,7 @@ export default function Collapsible({
 
 			.collapsible-summary:focus-visible {
 				outline: 2px dashed currentColor;
-				outline-offset: -7px;
+				outline-offset: 2px;
 			}
 
 			.collapsible-summary:hover .collapsible-wash {
@@ -100,8 +108,15 @@ export default function Collapsible({
 				overflow: visible;
 			}
 
+			.collapsible-sprite {
+				flex: none;
+				width: 1.7em;
+				height: 1.7em;
+				overflow: visible;
+			}
+
 			.collapsible-wash {
-				fill: var(--pink);
+				fill: var(--note-wash);
 				stroke: none;
 				opacity: 0.6;
 				transition: opacity 160ms ease;
@@ -119,6 +134,7 @@ export default function Collapsible({
 			/* The rows grow from 0fr, which every engine interpolates; align-content: start keeps the summary row from stretching into the free space between 0fr and 1fr. Hidden by visibility, not the UA's content-visibility, which WebKit drops at once on close. */
 			.collapsible-note {
 				display: grid;
+				grid-template-columns: minmax(0, 1fr);
 				grid-template-rows: auto 0fr;
 				align-content: start;
 				transition: grid-template-rows var(--spring-slide-ms) var(--spring-slide);
@@ -145,7 +161,24 @@ export default function Collapsible({
 			}
 
 			.collapsible-body {
-				padding: 0 var(--space-s) var(--space-xs) calc(var(--space-xs) + 1.55em);
+				margin: 0.5em 0 0 0.5em;
+				position: relative;
+				padding: 0.1em 0 0.1em 1.1em;
+			}
+
+			/* A pencil rule down the left: two loose passes, stretched to the answer's height. */
+			.collapsible-body::before {
+				content: '';
+				position: absolute;
+				inset-block: 0;
+				inset-inline-start: -3px;
+				inline-size: 6px;
+				background: color-mix(in oklch, var(--ink) 50%, transparent);
+				mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 6 100' preserveAspectRatio='none'%3E%3Cpath d='M3.0 0.5 L2.2 7.0 L3.3 14.0 L2.1 21.0 L3.1 28.0 L2.7 35.0 L2.0 42.0 L3.0 49.0 L2.0 56.0 L2.9 63.0 L2.1 70.0 L2.1 77.0 L2.8 84.0 L3.7 91.0 L2.7 99.5' fill='none' stroke='black' stroke-width='1.3' stroke-linecap='round' stroke-linejoin='round' vector-effect='non-scaling-stroke'/%3E%3Cpath d='M3.0 0.5 L3.6 7.0 L3.0 14.0 L3.0 21.0 L2.8 28.0 L4.1 35.0 L2.5 42.0 L2.2 49.0 L2.5 56.0 L2.5 63.0 L2.6 70.0 L2.5 77.0 L2.1 84.0 L2.6 91.0 L3.1 99.5' fill='none' stroke='black' stroke-width='0.7' stroke-linecap='round' stroke-linejoin='round' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+			}
+
+			.collapsible-body > :last-child {
+				margin-bottom: 0;
 			}
 
 			.collapsible-body > :first-child {

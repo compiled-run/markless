@@ -1,0 +1,40 @@
+{
+	"event": "build-shared-fox-branch",
+	"range": [
+		50,
+		300
+	],
+	"loudness": -2,
+	"takes": [
+		{
+			"take": "a",
+			"says": "The fox runs into the branch: a real dry twig snapping",
+			"vary": {
+				"pitch": 1,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/447965.mp3@1190+320"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 150
+						}
+					],
+					"env": {
+						"attack": 1,
+						"hold": 150,
+						"decay": 160
+					}
+				}
+			],
+			"bus": {
+				"tail": -50,
+				"fade": 40
+			}
+		}
+	]
+}

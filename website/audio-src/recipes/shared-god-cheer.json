@@ -1,0 +1,61 @@
+{
+	"event": "shared-god-cheer",
+	"range": [
+		500,
+		1100
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "The little people cheer: a real small group shouting 'yay!' together, cut to about 800 ms and raised four semitones so it sounds small",
+			"vary": {
+				"pitch": 0.6,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/162395.mp3@30+850",
+						"freesound/393402.mp3@180+850",
+						"freesound/870655.mp3@120+850"
+					],
+					"pitch": 4,
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 200
+						},
+						{
+							"type": "lowpass",
+							"freq": 9000
+						}
+					],
+					"env": {
+						"points": [
+							[
+								0,
+								0
+							],
+							[
+								30,
+								1
+							],
+							[
+								500,
+								0.8
+							],
+							[
+								850,
+								0
+							]
+						]
+					}
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 80
+			}
+		}
+	]
+}

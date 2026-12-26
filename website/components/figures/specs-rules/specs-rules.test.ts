@@ -18,7 +18,8 @@ describe('specs and rules step-through', () => {
 	it('staples a code change to its spec change, both real files', () => {
 		expect(existsSync(at(SAME_PR.code))).toBe(true);
 		expect(existsSync(at(SAME_PR.spec))).toBe(true);
-		expect(toy).toContain('url="pull request ' + SAME_PR.number + '"');
+		expect(toy).toContain('pull request {SAME_PR.number}');
+		expect(SAME_PR.number).toBe('#490');
 	});
 
 	it('writes the outputs ruler.toml names, each stamped with its source the way Ruler writes it, from pnpm rules', () => {
@@ -31,6 +32,12 @@ describe('specs and rules step-through', () => {
 		expect(COMMAND).toBe('pnpm rules');
 		expect(JSON.parse(read('package.json')).scripts.rules).toContain('ruler');
 		expect(read('.github/workflows/ci.yml')).toMatch(/^ {4}agent-files:$/m);
+	});
+
+	it('paints every scene it names, in both themes', () => {
+		const names = [...toy.matchAll(/\/examples\/ink\/(specs-rules-[a-z-]+)\.(light|dark)\.svg/g)];
+		expect(new Set(names.map((m) => m[1])).size).toBe(9);
+		for (const [, name, theme] of names) expect(existsSync(at(`website/public/examples/ink/${name}.${theme}.svg`))).toBe(true);
 	});
 
 	it('walks four steps, and steps with Next, the rail, arrows and swipe', () => {

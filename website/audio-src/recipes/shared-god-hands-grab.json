@@ -1,0 +1,60 @@
+{
+	"event": "shared-god-hands-grab",
+	"range": [
+		60,
+		200
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "An islander is plucked up off the sand: one small real 'pop', like a cork",
+			"vary": {
+				"pitch": 1.5,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/527522.mp3@0+83",
+						"freesound/527522.mp3@0+83",
+						"freesound/527522.mp3@0+83"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 60
+						},
+						{
+							"type": "lowpass",
+							"freq": 14000
+						}
+					],
+					"env": {
+						"points": [
+							[
+								0,
+								0
+							],
+							[
+								8,
+								1
+							],
+							[
+								20,
+								0.9
+							],
+							[
+								83,
+								0
+							]
+						]
+					}
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 60
+			}
+		}
+	]
+}

@@ -1,0 +1,85 @@
+{
+	"event": "build-components-fireworks-ooh",
+	"range": [
+		800,
+		2000
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "The crowd's ooh: three real moments of a small crowd oohing at something, about 1.4 s each, one per variation",
+			"vary": {
+				"pitch": 1,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/264499.mp3@150+1400",
+						"freesound/264499.mp3@2150+1500",
+						"freesound/264499.mp3@5950+1400"
+					],
+					"env": {
+						"points": [
+							[
+								0,
+								1
+							],
+							[
+								1000,
+								0.8
+							],
+							[
+								1500,
+								0
+							]
+						]
+					},
+					"gain": 0
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 30
+			}
+		},
+		{
+			"take": "b",
+			"says": "A group's ooh: a real small group going 'ooh' together, about 1.9 s, rising and falling",
+			"vary": {
+				"pitch": 1,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/870651.mp3@350+1900",
+						"freesound/870651.mp3@350+1900",
+						"freesound/870651.mp3@350+1900"
+					],
+					"env": {
+						"points": [
+							[
+								0,
+								1
+							],
+							[
+								1400,
+								0.8
+							],
+							[
+								1900,
+								0
+							]
+						]
+					},
+					"gain": 0
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 30
+			}
+		}
+	]
+}

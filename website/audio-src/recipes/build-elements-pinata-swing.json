@@ -1,0 +1,48 @@
+{
+	"event": "build-elements-pinata-swing",
+	"range": [80, 350],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Small stick swish: three real swings of a thin stick, cut so the swish is loudest as the stick comes level with the piñata, about 75 ms after the tap, then dies away",
+			"vary": { "pitch": 0.6, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/855286.mp3@2236+170", "freesound/855286.mp3@1692+170", "freesound/855286.mp3@2496+170"],
+					"filters": [{ "type": "highpass", "freq": 250 }],
+					"env": { "points": [[0, 1], [110, 1], [170, 0]] },
+					"gain": 0
+				}
+			],
+			"bus": { "tail": -46, "fade": 20 }
+		},
+		{
+			"take": "b",
+			"says": "Long thin stick: one real swing of a long thin stick through the air, loudest about 75 ms in, so it peaks as the stick reaches the piñata",
+			"vary": { "pitch": 1, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/352719.mp3@62+260"],
+					"filters": [{ "type": "highpass", "freq": 200 }],
+					"env": { "points": [[0, 1], [150, 1], [260, 0]] },
+					"gain": 0
+				}
+			],
+			"bus": { "tail": -46, "fade": 20 }
+		},
+		{
+			"take": "c",
+			"says": "Bamboo stick: one real swing of a long bamboo stick, heavier and lower than a, loudest about 75 ms in",
+			"vary": { "pitch": 1, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/855844.mp3@68+280"],
+					"filters": [{ "type": "highpass", "freq": 150 }],
+					"env": { "points": [[0, 1], [160, 1], [280, 0]] },
+					"gain": 0
+				}
+			],
+			"bus": { "tail": -46, "fade": 20 }
+		}
+	]
+}

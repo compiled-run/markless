@@ -1,0 +1,74 @@
+{
+	"event": "lists-sorter-reject",
+	"range": [250, 900],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Rattle on the rim: three real wooden clacks, at 0, 150 and 300 ms and each quieter, as the shape tips -14 then +12 degrees on a hole it does not fit",
+			"vary": { "pitch": 0.6, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/596484.mp3@680+110", "freesound/596484.mp3@1040+100", "freesound/596484.mp3@2140+100"],
+					"filters": [{ "type": "highpass", "freq": 150 }],
+					"env": { "attack": 0.2, "hold": 8, "decay": 90 },
+					"gain": 0
+				},
+				{
+					"files": ["freesound/596484.mp3@1350+80", "freesound/596484.mp3@2140+80", "freesound/596484.mp3@1040+80"],
+					"at": 152,
+					"pitch": 2,
+					"filters": [{ "type": "highpass", "freq": 150 }],
+					"env": { "attack": 0.2, "hold": 6, "decay": 70 },
+					"gain": -4
+				},
+				{
+					"files": ["freesound/596484.mp3@2140+80", "freesound/596484.mp3@1040+80", "freesound/596484.mp3@1350+80"],
+					"at": 303,
+					"pitch": 3,
+					"filters": [{ "type": "highpass", "freq": 150 }],
+					"env": { "attack": 0.2, "hold": 6, "decay": 70 },
+					"gain": -8
+				}
+			],
+			"bus": { "tail": -46, "fade": 15 }
+		},
+		{
+			"take": "b",
+			"says": "Rattle, then home: the same three clacks on the rim at 0, 150 and 300 ms, silence while it hops back, and a soft clack as it lands on the tray at 700 ms",
+			"vary": { "pitch": 0.6, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/596484.mp3@680+110", "freesound/596484.mp3@1040+100", "freesound/596484.mp3@2140+100"],
+					"filters": [{ "type": "highpass", "freq": 150 }],
+					"env": { "attack": 0.2, "hold": 8, "decay": 90 },
+					"gain": 0
+				},
+				{
+					"files": ["freesound/596484.mp3@1350+80", "freesound/596484.mp3@2140+80", "freesound/596484.mp3@1040+80"],
+					"at": 152,
+					"pitch": 2,
+					"filters": [{ "type": "highpass", "freq": 150 }],
+					"env": { "attack": 0.2, "hold": 6, "decay": 70 },
+					"gain": -4
+				},
+				{
+					"files": ["freesound/596484.mp3@2140+80", "freesound/596484.mp3@1040+80", "freesound/596484.mp3@1350+80"],
+					"at": 303,
+					"pitch": 3,
+					"filters": [{ "type": "highpass", "freq": 150 }],
+					"env": { "attack": 0.2, "hold": 6, "decay": 70 },
+					"gain": -8
+				},
+				{
+					"files": ["freesound/596484.mp3@1040+100", "freesound/596484.mp3@1350+90", "freesound/596484.mp3@680+100"],
+					"at": 700,
+					"pitch": -2,
+					"filters": [{ "type": "highpass", "freq": 120 }],
+					"env": { "attack": 0.2, "hold": 6, "decay": 80 },
+					"gain": -5
+				}
+			],
+			"bus": { "tail": -46, "fade": 15 }
+		}
+	]
+}

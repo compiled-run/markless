@@ -1,0 +1,115 @@
+{
+	"event": "tooling-type-checking-shop-coins",
+	"range": [
+		200,
+		650
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "A handful of gold coins landing on the wooden counter: four copies of one real coin set down on a wooden top (nicoproson), about 0.5 s",
+			"layers": [
+				{
+					"files": [
+						"freesound/776504.mp3@1280+460"
+					],
+					"at": 0,
+					"pitch": 1,
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 220
+						}
+					],
+					"env": {
+						"attack": 1,
+						"hold": 120,
+						"decay": 260
+					},
+					"gain": -1,
+					"vary": {
+						"pitch": 1.2,
+						"gain": 1.5,
+						"at": 8
+					}
+				},
+				{
+					"files": [
+						"freesound/776504.mp3@1280+460"
+					],
+					"at": 30,
+					"pitch": -1,
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 220
+						}
+					],
+					"env": {
+						"attack": 1,
+						"hold": 120,
+						"decay": 260
+					},
+					"gain": -3,
+					"vary": {
+						"pitch": 1.2,
+						"gain": 1.5,
+						"at": 8
+					}
+				},
+				{
+					"files": [
+						"freesound/776504.mp3@1280+460"
+					],
+					"at": 55,
+					"pitch": 2,
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 220
+						}
+					],
+					"env": {
+						"attack": 1,
+						"hold": 120,
+						"decay": 260
+					},
+					"gain": -2,
+					"vary": {
+						"pitch": 1.2,
+						"gain": 1.5,
+						"at": 8
+					}
+				},
+				{
+					"files": [
+						"freesound/776504.mp3@1280+460"
+					],
+					"at": 85,
+					"pitch": 0,
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 220
+						}
+					],
+					"env": {
+						"attack": 1,
+						"hold": 120,
+						"decay": 260
+					},
+					"gain": -4,
+					"vary": {
+						"pitch": 1.2,
+						"gain": 1.5,
+						"at": 8
+					}
+				}
+			],
+			"bus": {
+				"tail": -50,
+				"fade": 30
+			}
+		}
+	]
+}

@@ -1,0 +1,14 @@
+.cafe-ink svg {
+	--ink: var(--on-accent);
+	--paper: var(--cream);
+	--figure-sheet: color-mix(in oklch, var(--cream) 54%, white);
+	--figure-kraft: color-mix(in oklch, var(--cream) 30%, oklch(78% 0.06 70));
+	--kraft: color-mix(in oklch, var(--cream) 48%, var(--figure-kraft));
+	--sleeve: color-mix(in srgb, darksalmon 76%, tan);
+	--cup-kraft: var(--kraft);
+	--cup-sleeve: var(--sleeve);
+	--soft: color-mix(in srgb, var(--ink) 65%, transparent);
+	--smoke: color-mix(in srgb, var(--ink) 45%, transparent);
+	--clay: var(--sleeve);
+	--copper: color-mix(in oklch, var(--ink) 38%, var(--clay));
+}

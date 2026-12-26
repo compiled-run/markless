@@ -1,0 +1,42 @@
+{
+	"event": "router-pages-district-map-tap",
+	"range": [
+		40,
+		300
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "A finger taps the paper map: one real light paper hit (HECKFRICKER), about 200 ms",
+			"vary": {
+				"pitch": 0.5,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/625305.mp3@405+200",
+						"freesound/625305.mp3@720+200",
+						"freesound/625305.mp3@1025+200"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 150
+						}
+					],
+					"env": {
+						"attack": 0.5,
+						"hold": 30,
+						"decay": 150
+					},
+					"gain": -2
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 20
+			}
+		}
+	]
+}

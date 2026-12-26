@@ -1,0 +1,51 @@
+{
+	"event": "start-migrate-report-live",
+	"range": [
+		250,
+		500
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Highlighter swipe: three real highlighter strokes across paper, cut to 0.4 s, as the row turns yellow",
+			"vary": {
+				"pitch": 0.6,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/461809.mp3@760+420",
+						"freesound/461809.mp3@2710+420",
+						"freesound/461809.mp3@3300+420"
+					],
+					"env": {
+						"points": [
+							[
+								0,
+								0.2
+							],
+							[
+								30,
+								1
+							],
+							[
+								330,
+								1
+							],
+							[
+								420,
+								0
+							]
+						]
+					},
+					"gain": 0
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 20
+			}
+		}
+	]
+}

@@ -1,0 +1,43 @@
+{
+	"event": "concepts-async-claw-prize",
+	"range": [800, 1200],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Won: the real motor carries the claw to the chute (0 to 240 ms), a small metal tick as the arms open over it, then a real soft thump on a plastic tray at 830 ms as the toy lands in the prize door",
+			"vary": { "pitch": 0.5, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/568479.mp3@200+260", "freesound/568479.mp3@600+260", "freesound/568479.mp3@1000+260"],
+					"pitch": 2,
+					"filters": [{ "type": "highpass", "freq": 200 }, { "type": "lowpass", "freq": 6000 }],
+					"env": { "points": [[0, 0], [20, 0.9], [220, 0.8], [260, 0]] },
+					"gain": -8
+				},
+				{
+					"files": ["impact/impactMetal_light_000.ogg", "impact/impactMetal_light_002.ogg", "impact/impactMetal_light_003.ogg"],
+					"at": 240,
+					"pitch": 5,
+					"trim": [0, 90],
+					"env": { "attack": 0.3, "decay": 80 },
+					"gain": -10
+				},
+				{
+					"files": ["impact/impactSoft_medium_001.ogg", "impact/impactSoft_medium_003.ogg", "impact/impactSoft_medium_004.ogg"],
+					"at": 830,
+					"pitch": -1,
+					"env": { "attack": 0.5, "decay": 170 }
+				},
+				{
+					"files": ["impact/impactPlate_light_000.ogg", "impact/impactPlate_light_002.ogg", "impact/impactPlate_light_003.ogg"],
+					"at": 832,
+					"pitch": 2,
+					"trim": [0, 150],
+					"env": { "attack": 0.3, "decay": 130 },
+					"gain": -9
+				}
+			],
+			"bus": { "tail": -46, "fade": 20 }
+		}
+	]
+}

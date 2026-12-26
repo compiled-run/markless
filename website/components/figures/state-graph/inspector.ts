@@ -70,7 +70,7 @@ export function drawing() {
 	k.say('print title', 356, 49, 'State graph');
 	k.say('pencil-text', 362, 74, 'state');
 	k.say('pencil-text', 476, 74, 'computed');
-	k.say('pencil-text', 590, 74, 'reads it');
+	k.say('pencil-text', 590, 74, 'on the page');
 
 	const nodes = (Object.keys(NODES) as NodeKey[]).map((key, i) => {
 		const { column, label } = NODES[key];

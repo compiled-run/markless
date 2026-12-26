@@ -1,0 +1,19 @@
+{
+	"event": "build-elements-mixer-purr",
+	"range": [2500, 4000],
+	"loudness": -14,
+	"takes": [
+		{
+			"take": "a",
+			"says": "The cat purring, loops: three seconds of a real cat purring close up, breath in and out, crossfaded end to start; plays while the Cat fader is up",
+			"vary": { "gain": 0 },
+			"layers": [
+				{
+					"files": ["freesound/263778.mp3@4000+3300", "freesound/263778.mp3@14000+3300", "freesound/263778.mp3@24000+3300"],
+					"filters": [{ "type": "highpass", "freq": 40 }]
+				}
+			],
+			"bus": { "tail": -90, "fade": 0, "loop": 300 }
+		}
+	]
+}

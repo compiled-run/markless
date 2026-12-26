@@ -1,0 +1,75 @@
+{
+	"event": "contributing-ci-course-launch",
+	"range": [
+		250,
+		450
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "git push: a real metal knock pitched down (Kenney), the spring snapping back, under a real stick swung through the air as the commit flies up",
+			"vary": {
+				"pitch": 0.5,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"impact/impactMetal_light_000.ogg",
+						"impact/impactMetal_light_001.ogg",
+						"impact/impactMetal_light_002.ogg"
+					],
+					"pitch": -4,
+					"trim": [
+						0,
+						200
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 120
+						}
+					],
+					"env": {
+						"attack": 0.3,
+						"decay": 190
+					},
+					"gain": 0
+				},
+				{
+					"at": 40,
+					"files": [
+						"freesound/352719.mp3@62+260"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 200
+						}
+					],
+					"env": {
+						"points": [
+							[
+								0,
+								1
+							],
+							[
+								150,
+								1
+							],
+							[
+								260,
+								0
+							]
+						]
+					},
+					"gain": -4
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 20
+			}
+		}
+	]
+}

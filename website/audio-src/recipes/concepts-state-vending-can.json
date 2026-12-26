@@ -1,0 +1,41 @@
+{
+	"event": "concepts-state-vending-can",
+	"range": [
+		150,
+		600
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Can lands in the tray: a real soda can dropped in a plastic bin, the hit and a short rattle, about 250 ms",
+			"vary": {
+				"pitch": 0.5,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/553527.mp3@585+260",
+						"freesound/553527.mp3@3525+300",
+						"freesound/553527.mp3@3305+250"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 100
+						}
+					],
+					"env": {
+						"attack": 0.3,
+						"hold": 40,
+						"decay": 240
+					}
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 25
+			}
+		}
+	]
+}

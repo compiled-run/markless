@@ -1,0 +1,111 @@
+{
+	"event": "concepts-state-gauntlet-dust",
+	"range": [
+		500,
+		1100
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Gems to glitter: real glass beads pouring into a glass bowl, swelling in over 150 ms as the first gem flares and thinning out by 850 ms as the last one blows away; for the six gems bursting one after another, 60 ms apart",
+			"vary": {
+				"pitch": 0.5,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/708193.mp3@700+900",
+						"freesound/708193.mp3@1500+900",
+						"freesound/708193.mp3@2700+900"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 400
+						}
+					],
+					"env": {
+						"points": [
+							[
+								0,
+								0.15
+							],
+							[
+								150,
+								1
+							],
+							[
+								450,
+								0.8
+							],
+							[
+								750,
+								0.35
+							],
+							[
+								880,
+								0
+							]
+						]
+					}
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 40
+			}
+		},
+		{
+			"take": "b",
+			"says": "Gems to sand: real sand sliding off a shovel, same 850 ms swell and fade, duller and grainier than take a",
+			"vary": {
+				"pitch": 0.5,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/467301.mp3@600+900",
+						"freesound/467301.mp3@1400+900",
+						"freesound/467301.mp3@2200+900"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 300
+						}
+					],
+					"env": {
+						"points": [
+							[
+								0,
+								0.15
+							],
+							[
+								150,
+								1
+							],
+							[
+								450,
+								0.8
+							],
+							[
+								750,
+								0.35
+							],
+							[
+								880,
+								0
+							]
+						]
+					}
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 40
+			}
+		}
+	]
+}

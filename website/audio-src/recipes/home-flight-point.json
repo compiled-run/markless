@@ -1,0 +1,23 @@
+{
+	"event": "home-flight-point",
+	"range": [145, 210],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Two rising notes as the bird clears a stack of cups",
+			"layers": [
+				{
+					"synth": { "kind": "tone", "wave": "triangle", "freq": 783.99, "length": 73 },
+					"env": { "points": [[0, 0], [3, 1], [35, 0.69], [70, 0]] }
+				},
+				{
+					"synth": { "kind": "tone", "wave": "triangle", "freq": 1174.66, "length": 130 },
+					"at": [63, 66, 60],
+					"gain": -1.3,
+					"env": { "points": [[0, 0], [3, 1], [24, 0.86], [64, 0.36], [112, 0.05], [129, 0]] }
+				}
+			],
+			"bus": { "filters": [{ "type": "lowpass", "freq": 3900 }] }
+		}
+	]
+}

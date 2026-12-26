@@ -1,0 +1,40 @@
+{
+	"event": "shared-snap-shutter",
+	"range": [
+		200,
+		400
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "The camera takes a photo: a real camera's shutter (Canon 350D by xef6, Canon Rebel T5 by Tony01726), one short mechanical click-clack",
+			"vary": {
+				"pitch": 0.4,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/61059.mp3@20+380",
+						"freesound/362817.mp3@330+300",
+						"freesound/362817.mp3@1690+300"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 220
+						}
+					],
+					"env": {
+						"attack": 2,
+						"decay": 260
+					}
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 30
+			}
+		}
+	]
+}

@@ -2,6 +2,7 @@
 
 export const BRANCH = 'fix/semantic-graph-test';
 export const FILE = 'packages/compiler/test/semantic-graph.test.ts';
+export const FILE_NAME = 'semantic-graph.test.ts';
 
 /** The prepare line pnpm prints for the root package's `prepare` script, and its closing line. */
 export const PREPARE = '. prepare$ git config core.hooksPath .githooks';
@@ -25,10 +26,10 @@ const out = (text: string, kind: '' | 'ok' | 'bad' | 'dim' = '') => ({ text, kin
 export const STEPS: readonly Step[] = [
 	{ caption: 'Clone the repo and step into it.', lines: [cmd('git clone https://github.com/compiled-run/markless.git'), out("Cloning into 'markless'...", 'dim'), cmd('cd markless')] },
 	{ caption: 'One install sets up every package and turns on the git hooks.', lines: [cmd('corepack enable'), cmd('pnpm install'), out('…', 'dim'), out(PREPARE, 'ok'), out(PNPM_DONE, 'dim')] },
-	{ caption: 'Run one test file. It is the quickest way to know your setup works.', lines: [cmd('pnpm exec vp test packages/compiler/test/semantic-graph.test.ts'), out(' Test Files  1 passed (1)', 'ok'), out('      Tests  26 passed (26)', 'ok')] },
+	{ caption: 'Run one test file. It is the quickest way to know your setup works.', lines: [cmd('pnpm exec vp test packages/compiler/test/semantic-graph.test.ts'), out(' Test Files  1 passed (1)', 'ok'), out('      Tests  28 passed (28)', 'ok')] },
 	{ caption: 'Make your change on your own branch.', lines: [cmd('git switch -c ' + BRANCH)] },
-	{ caption: 'git commit runs the hook first. Lint finds an unused import, so the commit stops.', lines: [cmd('git commit -am "Cover the empty graph"'), out(LINT_WARNING, 'bad'), out(LINT_FAIL[0]!, 'bad'), out(LINT_FAIL[1]!, 'dim')] },
-	{ caption: 'Remove it and commit again. Lint and CI’s three fast jobs pass.', lines: [cmd('git commit -am "Cover the empty graph"'), out('pass: Found no warnings or lint errors in … files', 'ok'), ...FAST.map((job) => out('  passed  ' + job, 'ok')), out('[' + BRANCH + ' …] Cover the empty graph', 'dim')] },
+	{ caption: 'The hook runs lint before the commit. Lint finds an unused import and stops it. Press the red line to remove it.', lines: [cmd('git commit -am "Cover the empty graph"'), out(LINT_WARNING, 'bad'), out(LINT_FAIL[0]!, 'bad'), out(LINT_FAIL[1]!, 'dim')] },
+	{ caption: 'Commit again. Lint and CI’s three fast checks pass, so the commit goes through.', lines: [cmd('git commit -am "Cover the empty graph"'), out('pass: Found no warnings or lint errors in … files', 'ok'), ...FAST.map((job) => out('  passed  ' + job, 'ok')), out('[' + BRANCH + ' …] Cover the empty graph', 'dim')] },
 	{ caption: 'Push your branch, then open the pull request.', lines: [cmd('git push -u origin ' + BRANCH), out("remote: Create a pull request for '" + BRANCH + "' on GitHub by visiting:", 'dim'), out('remote:      https://github.com/compiled-run/markless/pull/new/' + BRANCH, 'dim')] },
 ];
 

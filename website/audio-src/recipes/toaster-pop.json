@@ -1,0 +1,59 @@
+{
+	"event": "toaster-pop",
+	"range": [60, 600],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Real toaster pop: three different toasters' spring release, one per variation, 130 to 150 ms, for the toast shooting up (0.55 s with an overshoot) after the press",
+			"vary": { "pitch": 0.4, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/164557.mp3@255+280", "freesound/444430.mp3@53+280", "freesound/119107.mp3@333+280"],
+					"env": { "attack": 0.3, "hold": 30, "decay": 260 },
+					"gain": 0
+				}
+			],
+			"bus": { "tail": -46, "fade": 20 }
+		},
+		{
+			"take": "b",
+			"says": "Pop and settle: one real toaster's whole pop, the spring and then the toast knocking back down in its slot 370 ms later, about 445 ms in all, like the 0.55 s overshoot settling",
+			"vary": { "pitch": 0.5, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/444430.mp3@53+460"],
+					"env": { "points": [[0, 1], [400, 0.9], [460, 0]] },
+					"gain": 0
+				}
+			],
+			"bus": { "tail": -46, "fade": 20 }
+		},
+		{
+			"take": "c",
+			"says": "Bright pop with weight: a short real toaster-up click on a soft thud for the two slices, 100 to 175 ms, for the moment the toast jumps",
+			"vary": { "pitch": 0.5, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/56268.mp3@8+170", "freesound/709969.mp3@1216+170", "freesound/56268.mp3@8+170"],
+					"env": { "attack": 0.3, "hold": 20, "decay": 150 },
+					"gain": 0
+				},
+				{
+					"files": ["impact/impactSoft_medium_000.ogg", "impact/impactSoft_medium_002.ogg", "impact/impactSoft_medium_004.ogg"],
+					"at": 2,
+					"pitch": 3,
+					"env": { "attack": 0.5, "decay": 90 },
+					"gain": -9
+				}
+			],
+			"bus": { "tail": -46, "fade": 15 }
+		},
+		{
+			"take": "d",
+			"says": "Button Sounds: sd-distorted release, unprocessed apart from level, 80 to 95 ms; the site's heavy lever springing back up, as the toaster's lever does when the toast pops",
+			"vary": { "gain": 0 },
+			"layers": [{ "files": ["buttons/sd-distorted#up1", "buttons/sd-distorted#up2", "buttons/sd-distorted#up4"], "gain": 0 }],
+			"bus": { "tail": -50, "fade": 10 }
+		}
+	]
+}

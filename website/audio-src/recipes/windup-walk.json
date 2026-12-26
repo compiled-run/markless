@@ -1,0 +1,62 @@
+{
+	"event": "windup-walk",
+	"range": [15, 250],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Toy gears: one clatter of a real wind-up toy's walking mechanism, about 90 ms, once per step (the 0.3 s nursery-step beat)",
+			"vary": { "pitch": 0.5, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/118816.mp3@6312+110", "freesound/118816.mp3@7406+110", "freesound/118816.mp3@7680+110"],
+					"env": { "attack": 0.3, "hold": 30, "decay": 90 },
+					"gain": 0
+				}
+			],
+			"bus": { "tail": -46, "fade": 15 }
+		},
+		{
+			"take": "b",
+			"says": "Tin feet: a real light tin tap pitched up a fifth, cut to 70 ms, one per step of the tin robot",
+			"vary": { "pitch": 0.8, "gain": 1 },
+			"layers": [
+				{
+					"files": ["impact/impactTin_medium_001.ogg", "impact/impactTin_medium_003.ogg", "impact/impactTin_medium_004.ogg"],
+					"pitch": 7,
+					"trim": [0, 80],
+					"filters": [{ "type": "highpass", "freq": 350 }],
+					"env": { "attack": 0.3, "decay": 70 },
+					"gain": 0
+				}
+			],
+			"bus": { "tail": -46, "fade": 12 }
+		},
+		{
+			"take": "c",
+			"says": "Escapement tick-tick: two real spring ticks of a wind-up running down, about 75 ms apart, a step heard as the spring letting go",
+			"vary": { "pitch": 0.5, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/734580.mp3@1490+130", "freesound/734580.mp3@1634+140", "freesound/734580.mp3@1712+150"],
+					"env": { "points": [[0, 1], [110, 0.8], [130, 0]] },
+					"gain": 0
+				}
+			],
+			"bus": { "tail": -46, "fade": 12 }
+		},
+		{
+			"take": "d",
+			"says": "Robot stomp: one step of a real wind-up drum robot, its motor buzz under the hit, cut to 150 ms; the heaviest walk",
+			"vary": { "pitch": 0.5, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/652735.mp3@2698+150", "freesound/652735.mp3@3084+150", "freesound/652735.mp3@3491+150"],
+					"filters": [{ "type": "highpass", "freq": 120 }],
+					"env": { "attack": 0.3, "hold": 30, "decay": 120 },
+					"gain": 0
+				}
+			],
+			"bus": { "tail": -46, "fade": 15 }
+		}
+	]
+}

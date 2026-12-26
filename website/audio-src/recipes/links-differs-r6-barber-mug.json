@@ -1,0 +1,20 @@
+{
+	"event": "links-differs-r6-barber-mug",
+	"range": [150, 400],
+	"takes": [
+		{
+			"take": "a",
+			"says": "The brush's wooden handle knocks the ceramic mug as it drops back in: the first knock of a real mug set down (squidge316), short",
+			"vary": { "pitch": 0.8, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/404922.mp3@200+300", "freesound/404922.mp3@200+300", "freesound/404922.mp3@200+300"],
+					"filters": [{ "type": "highpass", "freq": 300 }],
+					"env": { "attack": 2, "hold": 90, "decay": 180 },
+					"pitch": 3
+				}
+			],
+			"bus": { "tail": -50, "fade": 40 }
+		}
+	]
+}

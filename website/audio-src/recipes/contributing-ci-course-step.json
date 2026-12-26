@@ -1,0 +1,45 @@
+{
+	"event": "contributing-ci-course-step",
+	"range": [
+		60,
+		220
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "A step on the grass at home: a real footstep on grass (Kenney), cut to 150 ms, one for each tile the commit walks",
+			"vary": {
+				"pitch": 0.5,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"impact/footstep_grass_000.ogg",
+						"impact/footstep_grass_002.ogg",
+						"impact/footstep_grass_004.ogg"
+					],
+					"trim": [
+						0,
+						160
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 150
+						}
+					],
+					"env": {
+						"attack": 0.3,
+						"decay": 150
+					},
+					"gain": 0
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 20
+			}
+		}
+	]
+}

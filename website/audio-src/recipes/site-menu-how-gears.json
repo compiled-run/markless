@@ -1,0 +1,49 @@
+{
+	"event": "site-menu-how-gears",
+	"range": [
+		40,
+		200
+	],
+	"loudness": -8,
+	"takes": [
+		{
+			"take": "a",
+			"says": "Gear tooth: one click of a real ratchet, a little lower for big gears, about 80 ms, as the gears turn a tooth",
+			"vary": {
+				"pitch": 0.5,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/193058.mp3@205+80",
+						"freesound/193058.mp3@236+80",
+						"freesound/193058.mp3@79+80"
+					],
+					"pitch": -2,
+					"env": {
+						"points": [
+							[
+								0,
+								1
+							],
+							[
+								32,
+								0.55
+							],
+							[
+								80,
+								0
+							]
+						]
+					},
+					"gain": 0
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 20
+			}
+		}
+	]
+}
