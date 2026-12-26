@@ -37,7 +37,7 @@ import {
 	type ArmHostPlacement,
 } from './arm-child-content.ts';
 import { rowsDecidedBy } from '../artifact-helpers/prop-deciders.ts';
-import { drawsRowArms, planRowChunk, type RowChunkPlan } from './row-chunk-plan.ts';
+import { drawsRowArms, holdsInnerBranch, planRowChunk, type RowChunkPlan } from './row-chunk-plan.ts';
 import {
 	constantInBrowser,
 	expressionSlotValue,
@@ -1598,7 +1598,13 @@ function rowComponentMint(
 	// A rebuilt row loses its elements, so a row a template can patch in place never takes the chunk mint.
 	if (mintableRowTemplate(input, render, null).rowTemplate) return null;
 	const plan = rowChunkPlan(input, render);
-	return plan && { componentName: plan.componentName, rowChunkId: plan.rowChunkId };
+	return (
+		plan && {
+			componentName: plan.componentName,
+			rowChunkId: plan.rowChunkId,
+			...(holdsInnerBranch(rowMintInput, render.rowChunkId) ? { swapsContent: true as const } : {}),
+		}
+	);
 }
 
 // The row names a component row shows where no patch reaches: a wrapper's own text and attributes are patched, a whole-chunk row's as its plan says.

@@ -848,6 +848,8 @@ export type ProtocolViewPayload = {
 			readonly itemPropName?: string;
 			readonly slotPath?: ReadonlyArray<number>;
 			readonly rowChunkId?: string;
+			/** The row holds an `@if` a new item can change that the row's own `branchSlots` do not reach, such as one inside a component. */
+			readonly swapsContent?: true;
 		};
 		readonly rowElementHandles?: ReadonlyArray<{
 			readonly hostPath: ProtocolElementAddress;
