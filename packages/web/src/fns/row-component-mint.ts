@@ -669,7 +669,7 @@ export function renderComponentRow(input: ComponentRowInput): Awaitable<Rendered
 				(rendered) => ({
 					// Page space, like the widget ids the row files: an island prefix belongs in front.
 					rowSegment: owner.symbolPrefix + rowSegment,
-					rendered: ownerRecordsInPageSpace(rendered, owner, modulePlace(found.symbolPrefix, ownerPrefix, segmentsOf), hostPrefix, instanceScopeModule, input.graph),
+					rendered: ownerRecordsInPageSpace(rendered, owner, owner.placed?.root ?? found.symbolPrefix, hostPrefix, instanceScopeModule, input.graph),
 				}),
 			);
 		},
@@ -1156,18 +1156,6 @@ type OwnerRecords = Pick<ProtocolViewPayload, 'events' | 'behaviors' | 'elementH
 	readonly domUpdates?: ProtocolViewPayload['domUpdates'];
 	readonly asyncBoundaries?: ReadonlyArray<Omit<ProtocolViewPayload['asyncBoundaries'][number], 'armRecords'>>;
 };
-
-// The walk to the owner's module names no rows; the owner's own path does, and it leads through the module's place.
-function modulePlace(modulePrefix: string, ownerPrefix: string, segmentsOf?: (path: string) => string[]): string {
-	let rowFree = '';
-	let placed = '';
-	for (const segment of segmentsOf?.(ownerPrefix) ?? []) {
-		if (rowFree === modulePrefix) break;
-		placed += segment;
-		if (!segment.startsWith('r:')) rowFree += segment;
-	}
-	return rowFree === modulePrefix ? placed : modulePrefix;
-}
 
 // A minted row has no render above it to qualify ids spelled in its owner's module, so they take its prefix here.
 function ownerRecordsInPageSpace<R extends { readonly state: ProtocolStatePayload; readonly view: ProtocolViewPayload }>(
