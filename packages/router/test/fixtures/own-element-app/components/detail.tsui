@@ -1,0 +1,13 @@
+import { state } from '@markless/core';
+import Part from './part.tsui';
+
+export default function Detail({ id }: { readonly id: string }) @{
+	let hasNotes = state(true);
+
+	<article>
+		<Part name={`${id} text`} />
+		@if (hasNotes) {
+			<Part name={`${id} notes`} />
+		}
+	</article>
+}

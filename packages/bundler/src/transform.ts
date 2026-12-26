@@ -1,7 +1,9 @@
 import { protocolGlobalEvent } from '@markless/serializer/protocol-global-events';
 import { factorRenderDataLiterals } from './render-data-literals.ts';
 import { dirname, isAbsolute, resolve } from 'pathe';
-import { parseSync, transformSync } from 'rolldown/utils';
+import { transformSync } from 'rolldown/utils';
+import { parse, walk, type Node, type Program } from '@markless/yuku/yuku';
+import { is } from '@markless/yuku/yuku/utils';
 import { sourceForModuleId } from './module-id.ts';
 import {
 	artifactChildCandidates,
@@ -213,37 +215,59 @@ async function fragmentCarriesTypeScript(code: string): Promise<boolean> {
 // A tree that will not parse as TypeScript is answered `true`, not `false`: the
 // verdict then belongs to the fail-closed strip, never to a silent pass-through.
 async function fragmentCarriesTypeScriptUncached(code: string): Promise<boolean> {
-	try {
-		const parsed = parseSync('markless-emitted.ts', code, { lang: 'ts' });
-		if ((parsed.errors?.length ?? 0) > 0) return true;
-		return carriesTypeScript(parsed.program);
-	} catch {
-		return true;
-	}
+	const { program, diagnostics } = parse(code, { lang: 'ts' });
+	return diagnostics.some(({ severity }) => severity === 'error') || carriesTypeScript(program);
 }
 
-// The node fields that spell TypeScript on a node type JavaScript also has;
-// every purely type-level node already answers to the `TS` type-name prefix.
-const TYPESCRIPT_FLAGS = ['declare', 'abstract', 'definite', 'override', 'accessibility'] as const;
+function carriesTypeScript(program: Program): boolean {
+	let found = false;
+	walk(program, {
+		enter(node, context) {
+			if (!isTypeScript(node)) return;
+			found = true;
+			context.stop();
+		},
+	});
+	return found;
+}
 
-function carriesTypeScript(node: unknown): boolean {
-	if (!node || typeof node !== 'object') return false;
-	if (Array.isArray(node)) return node.some((child) => carriesTypeScript(child));
-
-	const record = node as Record<string, unknown>;
-	if (typeof record.type === 'string' && record.type.startsWith('TS')) return true;
-	if (record.importKind === 'type' || record.exportKind === 'type') return true;
-	if (TYPESCRIPT_FLAGS.some((flag) => record[flag])) return true;
-	// `readonly` is TypeScript-only on a class member; an ordinary node never
-	// carries the field at all.
-	if (record.readonly === true) return true;
-	if (Array.isArray(record.implements) && record.implements.length > 0) return true;
-
-	for (const [key, value] of Object.entries(record)) {
-		if (key === 'type' || key === 'loc' || key === 'range' || key === 'parent') continue;
-		if (carriesTypeScript(value)) return true;
+function isTypeScript(node: Node): boolean {
+	if (node.type.startsWith('TS')) return true;
+	switch (node.type) {
+		case 'ImportDeclaration':
+		case 'ImportSpecifier':
+			return node.importKind === 'type';
+		case 'ExportNamedDeclaration':
+		case 'ExportAllDeclaration':
+		case 'ExportSpecifier':
+			return node.exportKind === 'type';
+		case 'VariableDeclaration':
+			return !!node.declare;
+		case 'VariableDeclarator':
+			return !!node.definite;
+		case 'ClassDeclaration':
+		case 'ClassExpression':
+			return !!(node.abstract || node.declare || node.implements?.length);
+		case 'MethodDefinition':
+			return !!(node.override || node.optional || node.accessibility);
+		case 'PropertyDefinition':
+		case 'AccessorProperty':
+			return !!(
+				node.declare ||
+				node.override ||
+				node.optional ||
+				node.definite ||
+				node.readonly ||
+				node.accessibility
+			);
+		case 'Identifier':
+		case 'ObjectPattern':
+		case 'ArrayPattern':
+		case 'AssignmentPattern':
+			return 'optional' in node && !!node.optional;
+		default:
+			return is.Function(node) && 'declare' in node && !!node.declare;
 	}
-	return false;
 }
 
 function typeStripError(moduleId: string, message: string): MarklessCompileError {

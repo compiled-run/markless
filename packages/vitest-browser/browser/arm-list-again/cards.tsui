@@ -1,0 +1,9 @@
+import Name from './name.tsui';
+
+export default function Cards({ group }: { readonly group: { readonly key: string; readonly rows: readonly string[] } }) @{
+	<ul>
+		@for (const row of group.rows; key row) {
+			<li><Name row={row} /></li>
+		}
+	</ul>
+}

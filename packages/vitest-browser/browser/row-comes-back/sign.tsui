@@ -1,0 +1,8 @@
+import { state } from '@markless/core';
+import { SHAPES } from './shape.tsui';
+
+export default function Sign({ tone, row }: { readonly tone: 'open' | 'done'; readonly row: string }) @{
+	let mark = state('!');
+
+	<svg data-tone={tone} aria-label={`${tone}${mark}`} data-row={`${row} row`}><path d={SHAPES[`sign-${tone}`]} /></svg>
+}
