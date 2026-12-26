@@ -32,13 +32,17 @@ function windowArt() {
 
 function reloadArt() {
 	const { cx, cy } = RELOAD;
+	const from = -Math.PI * 0.15;
+	const sweep = Math.PI * 1.5;
 	const arc: P[] = Array.from({ length: 22 }, (_, i) => {
-		const a = -Math.PI * 0.35 + (i / 21) * Math.PI * 1.6;
-		return [cx + Math.cos(a) * 10, cy + Math.sin(a) * 10] as P;
+		const a = from + (i / 21) * sweep;
+		return [cx + Math.cos(a) * 9, cy + Math.sin(a) * 9] as P;
 	});
-	const end = arc[arc.length - 1]!;
+	const tip = arc[arc.length - 1]!;
+	const heading = from + sweep + Math.PI / 2;
+	const barb = (turn: number): P => [tip[0] - Math.cos(heading + turn) * 7, tip[1] - Math.sin(heading + turn) * 7];
 	return {
-		ink: line(arc, { w: 1.8, seed: 4201, over: 0 }) + line([[end[0] - 7, end[1] - 1], end, [end[0] + 1, end[1] - 8]], { w: 1.6, seed: 4202, over: 0 }),
+		ink: line(arc, { w: 1.8, seed: 4201, over: 0 }) + line([barb(0.7), tip, barb(-0.7)], { w: 1.6, seed: 4202, over: 0 }),
 		cx,
 		cy,
 	};

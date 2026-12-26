@@ -1,0 +1,37 @@
+{
+	"event": "contributing-improve-the-docs-run-drop",
+	"range": [
+		150,
+		450
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "A short low swish of air: the courier dropping down the gap",
+			"vary": {
+				"pitch": 0.4,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/393811.mp3",
+						"freesound/393814.mp3",
+						"freesound/394101.mp3"
+					],
+					"pitch": -5,
+					"filters": [
+						{
+							"type": "lowpass",
+							"freq": 3500
+						}
+					]
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 30
+			}
+		}
+	]
+}

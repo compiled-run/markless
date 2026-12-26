@@ -1,0 +1,13 @@
+{
+	"event": "payload-ships-ducks",
+	"range": [100, 400],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Tub gets its rubber ducks: one real squeeze of a rubber duck (Rubber-Duck_Squeezes) as they bob up on its water",
+			"vary": { "pitch": 0.5, "gain": 1 },
+			"layers": [{ "files": ["freesound/403507.mp3@330+300", "freesound/403507.mp3@1290+380", "freesound/403507.mp3@2620+220"], "env": { "points": [[0, 1], [180, 1], [300, 0]] }, "gain": 0 }],
+			"bus": { "tail": -46, "fade": 20 }
+		}
+	]
+}

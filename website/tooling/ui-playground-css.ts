@@ -38,7 +38,7 @@ ${accent(card)}
 /**
  * The one tip recipe in a card: the control hints and the hover docs share it,
  * and each caller positions its own. Title, sentence and type line are the
- * `tsrx-tip-*` classes the site's fences already use.
+ * `tsui-tip-*` classes the site's fences already use.
  */
 function tipLook(tip: string): string {
 	return `			${tip} {
@@ -60,9 +60,9 @@ function tipLook(tip: string): string {
 				white-space: normal;
 			}
 
-			${tip} .tsrx-tip-title,
-			${tip} .tsrx-tip-body,
-			${tip} .tsrx-tip-type {
+			${tip} .tsui-tip-title,
+			${tip} .tsui-tip-body,
+			${tip} .tsui-tip-type {
 				display: block;
 				background: transparent;
 				border: 0;
@@ -70,26 +70,26 @@ function tipLook(tip: string): string {
 				overflow-wrap: anywhere;
 			}
 
-			${tip} .tsrx-tip-title {
+			${tip} .tsui-tip-title {
 				font-weight: 700;
 			}
 
-			${tip} .tsrx-tip-code {
+			${tip} .tsui-tip-code {
 				font-family: var(--font-mono);
 				font-weight: 500;
 			}
 
-			${tip} .tsrx-tip-body {
+			${tip} .tsui-tip-body {
 				margin-block-start: 0.45rem;
 				padding-block-start: 0.4rem;
 				border-block-start: 1px dashed color-mix(in oklch, var(--ink) 35%, transparent);
 			}
 
-			${tip} .tsrx-tip-body:empty {
+			${tip} .tsui-tip-body:empty {
 				display: none;
 			}
 
-			${tip} .tsrx-tip-type {
+			${tip} .tsui-tip-type {
 				margin-block-start: 0.45rem;
 				padding-block-start: 0.4rem;
 				border-block-start: 1px dashed color-mix(in oklch, var(--ink) 35%, transparent);
@@ -104,12 +104,14 @@ function tipLook(tip: string): string {
  * above (and to the other side) when that would leave the viewport. Fixed, so
  * the card's clip never cuts it; the caller names the anchor.
  */
-function anchored(anchor: string, area: string): string {
+/** A hover doc may also take the whole width above or below, so a wide one on a phone neither leaves the screen nor covers its token. */
+function anchored(anchor: string, area: string, doc = false): string {
+	const wide = doc ? ', block-end span-all, block-start span-all' : '';
 	return `position: fixed;
 				inset: auto;
 				position-anchor: ${anchor};
 				position-area: ${area};
-				position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;`;
+				position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline${wide};`;
 }
 
 /** The site's select: a 2px ink frame, paper inside, the sidebar's caret. */
@@ -391,7 +393,7 @@ ${tipLook('.pg-tip')}
 				}
 
 				.pg-tip {
-					${anchored('--pg-hint', 'block-end span-inline-end')}
+					${anchored('--pg-hint', 'block-end span-inline-end', true)}
 					margin-block: 0.35em;
 				}
 			}
@@ -732,25 +734,25 @@ export function docCss(root: string): string {
 
 ${tipLook(`${root} .cp-doc`)}
 
-			${root} .tsrx-hover:is(:hover, :focus-visible) {
+			${root} .tsui-hover:is(:hover, :focus-visible) {
 				anchor-name: --cp-hot;
 			}
 
-			${root}:has(.tsrx-hover:hover) .cp-doc {
-				animation: tsrx-tip-wait 1ms var(--tip-delay) backwards;
+			${root}:has(.tsui-hover:hover) .cp-doc {
+				animation: tsui-tip-wait 1ms var(--tip-delay) backwards;
 			}
 
-			${root}:has(.tsrx-hover:focus-visible) .cp-doc {
+			${root}:has(.tsui-hover:focus-visible) .cp-doc {
 				animation: none;
 			}
 
-			html.dark ${root} .cp-doc .tsrx-tip-title span {
+			html.dark ${root} .cp-doc .tsui-tip-title span {
 				color: var(--shiki-dark);
 			}
 
 			@supports (position-area: block-end) {
 				${root} .cp-doc {
-					${anchored('--cp-hot', 'block-end span-inline-end')}
+					${anchored('--cp-hot', 'block-end span-inline-end', true)}
 					margin-block: 0.35em;
 				}
 			}`;
@@ -762,7 +764,7 @@ export function docRules(keys: readonly string[], root: string): string {
 		.map(
 			(
 				key,
-			) => `			${root}:has(.tsrx-hover[data-doc="${key}"]:is(:hover, :focus-visible)) .cp-doc[data-doc="${key}"] {
+			) => `			${root}:has(.tsui-hover[data-doc="${key}"]:is(:hover, :focus-visible)) .cp-doc[data-doc="${key}"] {
 				display: block;
 			}`,
 		)

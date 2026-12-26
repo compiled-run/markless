@@ -166,12 +166,18 @@ export function drawing() {
 	return { torn: torn(), shade: shade() };
 }
 
-/** One SVG as a CSS `url()`; paths are black and only their alpha matters, because every piece is used as a mask over a token colour. */
-export function svgUrl(viewBox: string, width: number, height: number, body: string, stretch = false): string {
-	const svg =
+/** One mask SVG; paths are black and only their alpha matters, because every piece is used as a mask over a token colour. */
+export function maskSvg(viewBox: string, width: number, height: number, body: string, stretch = false): string {
+	return (
 		`<svg xmlns='http://www.w3.org/2000/svg' width='${width}' height='${height}' viewBox='${viewBox}'${stretch ? " preserveAspectRatio='none'" : ''}>` +
 		body +
-		'</svg>';
+		'</svg>'
+	);
+}
+
+/** One mask SVG inlined as a CSS `url()`. */
+export function svgUrl(viewBox: string, width: number, height: number, body: string, stretch = false): string {
+	const svg = maskSvg(viewBox, width, height, body, stretch);
 	return `url("data:image/svg+xml,${svg.replace(/%/g, '%25').replace(/#/g, '%23').replace(/</g, '%3C').replace(/>/g, '%3E').replace(/"/g, "'")}")`;
 }
 
@@ -233,22 +239,22 @@ const hatched = (d: string, alpha: number, width = 0.7) =>
 type Cast = { readonly wash: string; readonly core: string; readonly fade: string };
 const castBody = (c: Cast) => fill(c.wash, 0.08) + hatched(c.fade, 0.26) + hatched(c.core, 0.5);
 
-/** The frozen art as CSS custom properties on `.torn-strip`, ready for `mask-image`. */
-export function tornStripCss(art = drawing()): string {
+/** The frozen art as mask files, keyed by the name global.css loads them by (`styles/masks/torn-<name>.svg`). */
+export function tornStripMasks(art = drawing()): Record<string, string> {
 	const { torn: t, shade: s } = art;
 	const { below, beside, depth: D, tone: T } = SHADE;
-	const props: [string, string][] = [
-		['upper-paper', svgUrl(`0 0 ${BAND} ${UPPER}`, BAND, UPPER, fill(t.upper.paper))],
-		['upper-ink', svgUrl(`0 0 ${BAND} ${UPPER}`, BAND, UPPER, fill(t.upper.main, 0.7) + fill(t.upper.second, 0.45))],
-		['lower-paper', svgUrl(`0 0 ${BAND} ${LOWER}`, BAND, LOWER, fill(t.lower.paper))],
-		['lower-ink', svgUrl(`0 0 ${BAND} ${LOWER}`, BAND, LOWER, fill(t.lower.main) + fill(t.lower.second, 0.7))],
-		['left', svgUrl(`-10 0 20 ${RISE}`, 20, RISE, fill(t.left), true)],
-		['right', svgUrl(`-10 0 20 ${RISE}`, 20, RISE, fill(t.right), true)],
-		['below', svgUrl(`0 0 ${below} ${D}`, below, D, castBody(s.below))],
-		['beside', svgUrl(`0 0 ${D} ${beside}`, D, beside, castBody(s.beside))],
-		['corner', svgUrl(`0 0 ${D} ${D}`, D, D, castBody(s.corner))],
-		['tone-below', svgUrl(`0 ${-T} ${below} ${T}`, below, T, hatched(s.toneBelow, 0.3, 0.6))],
-		['tone-beside', svgUrl(`${-T} 0 ${T} ${beside}`, T, beside, hatched(s.toneBeside, 0.3, 0.6))],
+	const masks: [string, string][] = [
+		['upper-paper', maskSvg(`0 0 ${BAND} ${UPPER}`, BAND, UPPER, fill(t.upper.paper))],
+		['upper-ink', maskSvg(`0 0 ${BAND} ${UPPER}`, BAND, UPPER, fill(t.upper.main, 0.7) + fill(t.upper.second, 0.45))],
+		['lower-paper', maskSvg(`0 0 ${BAND} ${LOWER}`, BAND, LOWER, fill(t.lower.paper))],
+		['lower-ink', maskSvg(`0 0 ${BAND} ${LOWER}`, BAND, LOWER, fill(t.lower.main) + fill(t.lower.second, 0.7))],
+		['left', maskSvg(`-10 0 20 ${RISE}`, 20, RISE, fill(t.left), true)],
+		['right', maskSvg(`-10 0 20 ${RISE}`, 20, RISE, fill(t.right), true)],
+		['below', maskSvg(`0 0 ${below} ${D}`, below, D, castBody(s.below))],
+		['beside', maskSvg(`0 0 ${D} ${beside}`, D, beside, castBody(s.beside))],
+		['corner', maskSvg(`0 0 ${D} ${D}`, D, D, castBody(s.corner))],
+		['tone-below', maskSvg(`0 ${-T} ${below} ${T}`, below, T, hatched(s.toneBelow, 0.3, 0.6))],
+		['tone-beside', maskSvg(`${-T} 0 ${T} ${beside}`, T, beside, hatched(s.toneBeside, 0.3, 0.6))],
 	];
-	return `.torn-strip {\n${props.map(([name, value]) => `\t--torn-${name}: ${value};`).join('\n')}\n}\n`;
+	return Object.fromEntries(masks.map(([name, svg]) => [name, `${svg}\n`]));
 }

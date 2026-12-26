@@ -1,0 +1,27 @@
+{
+	"event": "concepts-events-safe-dial",
+	"range": [40, 500],
+	"takes": [
+		{
+			"take": "a",
+			"says": "One tumbler click: a single click from a real business safe's dial being turned, one per variation, about 150 ms, as the dial swings to the new digit",
+			"vary": { "pitch": 0.4, "gain": 1 },
+			"layers": [{ "files": ["freesound/17972.mp3@860+160", "freesound/17972.mp3@1740+160", "freesound/17972.mp3@6340+160"], "env": { "attack": 0.3, "hold": 30, "decay": 130 }, "gain": 0 }],
+			"bus": { "tail": -46, "fade": 20 }
+		},
+		{
+			"take": "b",
+			"says": "Dial ratchet: three or four detent clicks from the same real safe dial turning, 200 to 300 ms, inside the dial's 450 ms turn",
+			"vary": { "pitch": 0.4, "gain": 1 },
+			"layers": [{ "files": ["freesound/17972.mp3@1250+200", "freesound/17972.mp3@5290+240", "freesound/17972.mp3@9350+320"], "env": { "points": [[0, 1], [150, 1], [320, 0]] }, "gain": 0 }],
+			"bus": { "tail": -46, "fade": 25 }
+		},
+		{
+			"take": "c",
+			"says": "Vault dial: a run of detent clicks from a bank vault combination lock recording, about 450 ms, the whole length of the dial's turn",
+			"vary": { "pitch": 0.4, "gain": 1 },
+			"layers": [{ "files": ["freesound/678254.mp3@680+460"], "env": { "points": [[0, 1], [380, 1], [460, 0]] }, "gain": 0 }],
+			"bus": { "tail": -46, "fade": 30 }
+		}
+	]
+}

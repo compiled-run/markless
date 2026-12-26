@@ -1,0 +1,183 @@
+{
+	"event": "concepts-conditionals-boss-boom",
+	"range": [
+		300,
+		1100
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Boom: a real sharp explosion, the crack and its short tail, about 700 ms, as the star burst lands",
+			"vary": {
+				"pitch": 1,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/336011.mp3@0+800"
+					],
+					"env": {
+						"points": [
+							[
+								0,
+								1
+							],
+							[
+								600,
+								0.6
+							],
+							[
+								800,
+								0
+							]
+						]
+					},
+					"gain": 0
+				}
+			],
+			"bus": {
+				"tail": -44,
+				"fade": 60
+			}
+		},
+		{
+			"take": "b",
+			"says": "Rumbling boom: the first second of a real explosion, more body and rumble, fading with the burst",
+			"vary": {
+				"pitch": 1,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/446624.mp3@0+1000"
+					],
+					"env": {
+						"points": [
+							[
+								0,
+								1
+							],
+							[
+								300,
+								0.8
+							],
+							[
+								1000,
+								0
+							]
+						]
+					},
+					"gain": 0
+				}
+			],
+			"bus": {
+				"tail": -44,
+				"fade": 60
+			}
+		},
+		{
+			"take": "c",
+			"says": "Bang: a real firework bang with its short sizzle as the star burst lands on him, about 600 ms",
+			"vary": {
+				"pitch": 1,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/840510.mp3@0+600"
+					],
+					"env": {
+						"points": [
+							[
+								0,
+								1
+							],
+							[
+								300,
+								0.5
+							],
+							[
+								600,
+								0
+							]
+						]
+					},
+					"gain": 0
+				}
+			],
+			"bus": {
+				"tail": -44,
+				"fade": 60
+			}
+		},
+		{
+			"take": "d",
+			"says": "Spark and thud: a real electric snap and a heavy real thud as he is knocked flat, dry, about 500 ms",
+			"vary": {
+				"pitch": 1,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/403252.mp3@790+160"
+					],
+					"env": {
+						"points": [
+							[
+								0,
+								1
+							],
+							[
+								60,
+								0.3
+							],
+							[
+								160,
+								0
+							]
+						]
+					},
+					"gain": -6
+				},
+				{
+					"files": [
+						"freesound/513694.mp3@95+450"
+					],
+					"at": 20,
+					"filters": [
+						{
+							"type": "lowshelf",
+							"freq": 150,
+							"gain": 3
+						}
+					],
+					"env": {
+						"points": [
+							[
+								0,
+								1
+							],
+							[
+								200,
+								0.4
+							],
+							[
+								450,
+								0
+							]
+						]
+					},
+					"gain": 0
+				}
+			],
+			"bus": {
+				"tail": -44,
+				"fade": 60
+			}
+		}
+	]
+}

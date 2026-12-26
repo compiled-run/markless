@@ -1,0 +1,387 @@
+import TrialSound from '../components/figures/elements2/trial-sound.tsui';
+
+<TrialSound />
+
+Lather his face with the brush, then pick a haircut from the wall.
+
+<Code bleed resultSize={50} lines={11} entry="cut.tsui" steps={[{ label: 'Drag the brush across his face, then press the Mohawk card.', shows: 'mohawk cut' }, { label: 'In cut.tsui, change `<Customer />` to `<Customer cut={params.cut} />`, then pick another cut.', source: 'Customer cut={params.cut}' }]}>
+```tsui title="cut.tsui"
+import { state } from '@markless/core';
+import Customer from './customer.tsui';
+
+// The page at /cut/[cut].
+function Cut({
+	params,
+}: { params: { cut: string } }) @{
+	<div class="shop">
+		<Customer />
+		<p class="hair" data-cut={params.cut}>
+			{params.cut} cut
+		</p>
+	</div>
+}
+
+// Plays the router: a card is a link.
+export default function Barber() @{
+	let params = state({ cut: 'quiff' });
+
+	function follow(event: MouseEvent) {
+		const card = event.target;
+		if (!(card instanceof HTMLAnchorElement)) {
+			return;
+		}
+		event.preventDefault();
+		const path = card.pathname;
+		params.cut = path.replace('/cut/', '');
+	}
+
+	<div class="barber-chair" onClick={follow}>
+		<Cut params={params} />
+	</div>
+}
+```
+```tsui title="customer.tsui"
+import { computed, state } from '@markless/core';
+import { dab, hand, mood, mug } from './brush.ts';
+import type { Dab } from './brush.ts';
+
+const cuts = [
+	'quiff', 'mohawk', 'mullet', 'bowl',
+];
+
+// A new key replaces it, as the router would.
+export default function Customer({
+	cut = '',
+}: { cut?: string }) @{
+	<div class="customer">
+		@for (const visit of [cut]; key visit) {
+			<Visit />
+		}
+	</div>
+}
+
+function Visit() @{
+	let foam = state<Dab[]>([]);
+	let brush = state(mug);
+
+	const look = computed(() => mood(brush, foam));
+
+	function drag(event: PointerEvent) {
+		const at = hand(event, brush);
+		if (!at) return;
+		foam.push(...dab(foam, at, brush));
+		brush = at;
+	}
+
+	// Enter on the brush lathers one stroke.
+	function stroke(event: MouseEvent) {
+		if (!event.detail) foam.push(...dab(foam));
+	}
+
+	<div
+		class="visit"
+		data-mood={look}
+		onPointerDown={drag} onPointerMove={drag}
+		onPointerUp={drag} onPointerCancel={drag}
+	>
+		@for (const dab of foam; key dab.n) {
+			<i
+				class="foam"
+				style={{ '--x': dab.x, '--y': dab.y }}
+			/>
+		}
+		<button
+			class="brush"
+			aria-label="Shaving brush"
+			data-held={brush.held}
+			style={{ '--x': brush.x, '--y': brush.y }}
+			onClick={stroke}
+		/>
+		<i class="mug" />
+
+		<nav class="wall">
+			@for (const cut of cuts; key cut) {
+				<a class="card" href={`/cut/${cut}`}>
+					{cut}
+				</a>
+			}
+		</nav>
+	</div>
+}
+```
+```ts title="brush.ts"
+type Spot = { x: number; y: number };
+type Brush = Spot & { held: boolean };
+export type Dab = Spot & { n: number };
+
+// The brush rests in its mug; x, y is its tip.
+export const mug = {
+	x: 181, y: 136, held: false,
+};
+
+// Where the brush tip is now, in scene units.
+export function hand(
+	event: PointerEvent,
+	brush: Brush,
+) {
+	const { currentTarget: area, target } = event;
+	if (!(area instanceof Element)) return null;
+	const box = area.getBoundingClientRect();
+	const unit = box.width / 200;
+	const x = (event.clientX - box.left) / unit;
+	const y = (event.clientY - box.top) / unit;
+	if (event.type === 'pointerdown') {
+		if (!(target instanceof HTMLButtonElement)) {
+			return null;
+		}
+		const { pointerId, pointerType } = event;
+		// A finger already keeps its target.
+		if (pointerType !== 'touch') {
+			target.setPointerCapture(pointerId);
+		}
+	} else if (!brush.held) return null;
+	if (!event.buttons) return mug;
+	// The bristles come up under the hand.
+	return { x, y: y + 6, held: true };
+}
+
+// His face below the eyes, with a little give.
+function onFace({ x, y }: Spot) {
+	const across = (x - 124) / 20;
+	const down = (y - 96) / 15;
+	return across ** 2 + down ** 2 < 1;
+}
+
+// Dabs along the bristles' path, or by key a row.
+export function dab(
+	foam: Dab[],
+	to?: Brush,
+	from = to,
+) {
+	const n = foam.length;
+	if (!to || !from) {
+		const y = 88 + ((n / 5) % 5) * 4.5;
+		const xs = [112, 118, 124, 130, 136];
+		return xs.map((x, i) => ({ x, y, n: n + i }));
+	}
+	const start = from.held ? from : to;
+	const dx = to.x - start.x;
+	const dy = to.y - start.y;
+	const far = Math.hypot(dx, dy);
+	if (n > 400) return [];
+	if (from.held && far < 2) return [];
+	const length = Math.ceil(far / 3) || 1;
+	const path = Array.from({ length }, (_, i) => {
+		const t = (i + 1) / length;
+		const x = start.x + dx * t;
+		const y = start.y + dy * t - 5;
+		return { x, y };
+	});
+	return path
+		.filter(onFace)
+		.map((spot, i) => ({ ...spot, n: n + i }));
+}
+
+export function mood(brush: Brush, foam: Dab[]) {
+	if (brush.held && onFace(brush)) {
+		return 'tickled';
+	}
+	return foam.length > 30 ? 'pleased' : 'calm';
+}
+```
+```css title="style.css"
+/* The scene is 200 x 172 units. */
+.barber-chair {
+	container-type: inline-size;
+	font-family: 'Shantell Sans', sans-serif;
+	user-select: none;
+	-webkit-user-select: none;
+}
+
+.barber-chair .shop {
+	--u: calc(100cqw / 200);
+	position: relative;
+	aspect-ratio: 200 / 172;
+	overflow: hidden;
+	background: url(
+		/examples/ink/links-barber-shop.svg
+	) 0 0 / 100% 100% no-repeat;
+}
+
+.barber-chair .customer,
+.barber-chair .visit {
+	position: absolute;
+	inset: 0;
+}
+
+.barber-chair .visit {
+	background: url(
+		/examples/ink/links-barber-cape.svg
+	) 0 0 / 100% 100% no-repeat;
+}
+
+.barber-chair .visit::before,
+.barber-chair .visit > *,
+.barber-chair .hair,
+.barber-chair .card {
+	position: absolute;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	background: 0 0 / 100% 100% no-repeat;
+}
+
+/* His face: calm, tickled, pleased. */
+.barber-chair .visit::before {
+	content: '';
+	left: calc(96 * var(--u));
+	top: calc(56 * var(--u));
+	width: calc(56 * var(--u));
+	height: calc(60 * var(--u));
+	background: url(
+		/examples/ink/links-barber-face.svg
+	) 0 0 / 300% 100% no-repeat;
+}
+
+.barber-chair [data-mood='tickled']::before {
+	background-position-x: 50%;
+}
+
+.barber-chair [data-mood='pleased']::before {
+	background-position-x: 100%;
+}
+
+.barber-chair .foam {
+	left: calc((var(--x) - 7) * var(--u));
+	top: calc((var(--y) - 7) * var(--u));
+	width: calc(14 * var(--u));
+	height: calc(14 * var(--u));
+	background: url(
+		/examples/ink/links-barber-foam.svg
+	) 0 0 / 300% 100% no-repeat;
+	pointer-events: none;
+}
+
+.barber-chair .foam:nth-child(3n + 2) {
+	background-position-x: 50%;
+}
+
+.barber-chair .foam:nth-child(3n) {
+	background-position-x: 100%;
+}
+
+/* The page's hair, named for screen readers. */
+.barber-chair .hair {
+	left: calc(88 * var(--u));
+	top: calc(32 * var(--u));
+	width: calc(72 * var(--u));
+	height: calc(72 * var(--u));
+	background: url(
+		/examples/ink/links-barber-hair.svg
+	) 0 0 / 400% 100% no-repeat;
+	font-size: 0;
+	pointer-events: none;
+}
+
+.barber-chair .brush {
+	z-index: 2;
+	left: calc((var(--x) - 10) * var(--u));
+	top: calc((var(--y) - 44) * var(--u));
+	width: calc(20 * var(--u));
+	height: calc(45 * var(--u));
+	background-image: url(
+		/examples/ink/links-barber-brush.svg
+	);
+	cursor: grab;
+	touch-action: none;
+	-webkit-tap-highlight-color: transparent;
+}
+
+.barber-chair .brush[data-held='true'] {
+	cursor: grabbing;
+}
+
+.barber-chair .mug {
+	z-index: 3;
+	left: calc(170 * var(--u));
+	top: calc(122 * var(--u));
+	width: calc(24 * var(--u));
+	height: calc(22 * var(--u));
+	background-image: url(
+		/examples/ink/links-barber-mug.svg
+	);
+	pointer-events: none;
+}
+
+/* The haircut cards, pinned two by two. */
+.barber-chair .wall {
+	position: absolute;
+	left: calc(6 * var(--u));
+	top: calc(12 * var(--u));
+	display: grid;
+	grid-template-columns: repeat(2, auto);
+	gap: calc(6 * var(--u));
+}
+
+.barber-chair .card {
+	position: relative;
+	display: grid;
+	place-items: end center;
+	width: calc(34 * var(--u));
+	height: calc(41 * var(--u));
+	padding-bottom: calc(2.6 * var(--u));
+	box-sizing: border-box;
+	background: url(
+		/examples/ink/links-barber-cards.svg
+	) 0 0 / 400% 100% no-repeat;
+	color: #2d2a24;
+	font-size: calc(6 * var(--u));
+	font-weight: 700;
+	line-height: 1;
+	text-decoration: none;
+	text-transform: capitalize;
+	rotate: -3deg;
+	transition: rotate 0.15s, translate 0.15s;
+}
+
+.barber-chair .card:nth-child(even) {
+	rotate: 2deg;
+}
+
+.barber-chair .card:active {
+	translate: 0 calc(1 * var(--u));
+}
+
+.barber-chair .brush:focus-visible,
+.barber-chair .card:focus-visible {
+	outline: calc(0.8 * var(--u)) solid var(--pink);
+	outline-offset: calc(0.6 * var(--u));
+}
+
+/* One frame per cut, on the hair and its card. */
+.barber-chair [data-cut='mohawk'],
+.barber-chair .card:nth-child(2) {
+	background-position-x: 33.333%;
+}
+
+.barber-chair [data-cut='mullet'],
+.barber-chair .card:nth-child(3) {
+	background-position-x: 66.667%;
+}
+
+.barber-chair [data-cut='bowl'],
+.barber-chair .card:nth-child(4) {
+	background-position-x: 100%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.barber-chair .brush:not([data-held='true']) {
+		transition: left 0.3s, top 0.3s;
+	}
+
+	.barber-chair .brush[data-held='true'] {
+		transition: left 0.06s, top 0.06s;
+	}
+}
+```
+</Code>

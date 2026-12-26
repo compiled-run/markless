@@ -1,18 +1,35 @@
 // What a <Code> block's "Try this" steps and update marks read: pure checks over text and mutation records.
 
-/** One "Try this" step that ticks by itself once the reader has done it. Give one of `shows`, `source`, `rewrites` or `fails`. */
+/** One "Try this" step that ticks by itself once the reader has done it. Give one of `shows`, `presses`, `source`, `rewrites` or `fails`. */
 export type CodeStep = {
 	/** What to do. Text between backticks prints as code. */
 	readonly label: string;
 	/** Done once an element in the result shows exactly this text. */
 	readonly shows?: string;
+	/** Done once the reader has pressed the button with exactly this text `times` times (once when not given), whatever the result shows. */
+	readonly presses?: string;
+	readonly times?: number;
 	/** Done once the code contains this text, spaces ignored. */
 	readonly source?: string;
 	/** Done once one update rewrites at least this many places to the same text. */
 	readonly rewrites?: number;
 	/** Done once the build stops with this error code, for a "try breaking it" step. */
 	readonly fails?: string;
+	/** Adds a "Do it for me" button that writes this as a new line of `applyIn`, under its 1-based line `applyUnder` and indented like it. */
+	readonly apply?: string;
+	readonly applyIn?: string;
+	readonly applyUnder?: number;
 };
+
+/** Where a step's line goes in `code` and the text to insert there, or nothing when the code already has the line. */
+export function lineInsert(code: string, after: number, line: string): { readonly at: number; readonly value: string } | undefined {
+	if (sourceHas(code, line)) return undefined;
+	const text = code.replace(/\n$/, '');
+	const lines = text.split('\n');
+	const kept = lines.slice(0, Math.max(0, Math.min(after, lines.length)));
+	const indent = /^\s*/.exec(kept.at(-1) ?? '')![0];
+	return { at: kept.join('\n').length, value: `\n${indent}${line}` };
+}
 
 export type LabelPiece = { readonly id: number; readonly text: string; readonly code: boolean };
 
@@ -52,12 +69,13 @@ export function rewroteTogether(texts: readonly string[], count: number): boolea
 	return false;
 }
 
+const SPACE = /\s/;
 const ELEMENT = 1;
 const TEXT = 3;
 
 type Changed = Pick<MutationRecord, 'type' | 'target' | 'addedNodes' | 'removedNodes' | 'oldValue' | 'attributeName'>;
 
-/** The part of `now` that differs from `before`, as [start, end) offsets into `now`. */
+/** The words of `now` that differ from `before`, as [start, end) offsets into `now`; a changed digit marks its whole number. */
 export function changedSpan(before: string, now: string): readonly [number, number] {
 	let start = 0;
 	while (start < before.length && start < now.length && before[start] === now[start]) start++;
@@ -68,7 +86,10 @@ export function changedSpan(before: string, now: string): readonly [number, numb
 		before[before.length - 1 - end] === now[now.length - 1 - end]
 	)
 		end++;
-	return [start, Math.max(start, now.length - end)];
+	let stop = Math.max(start, now.length - end);
+	while (start > 0 && !SPACE.test(now[start - 1]!)) start--;
+	while (stop < now.length && !SPACE.test(now[stop]!)) stop++;
+	return [start, stop];
 }
 
 /** A rewritten node; `span` narrows a text node to the characters that changed. */

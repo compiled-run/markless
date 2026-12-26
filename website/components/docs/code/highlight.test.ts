@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { codePane } from '../../../tooling/code-blocks.ts';
+import { codePane, type CodeLine } from '../../../tooling/code-blocks.ts';
 import { loadHighlighter } from './highlight.ts';
 
 const counter = `import { state } from '@markless/core';
@@ -34,6 +34,14 @@ function painted(runs: readonly { readonly text: string; readonly style?: string
 	);
 }
 
+/** A pane line's runs in reading order, its bare text as unstyled runs. */
+function paneRuns(line: CodeLine): { text: string; style?: string }[] {
+	return [
+		...line.runs.flatMap((run) => [...(run.lead ? [{ text: run.lead }] : []), { text: run.text, style: run.style }]),
+		...(line.tail ? [{ text: line.tail }] : []),
+	];
+}
+
 function runsOf(markup: string): { text: string; style?: string }[] {
 	return [...markup.matchAll(/<span style="([^"]*)">([^<]*)<\/span>|([^<]+)/g)].map((match) =>
 		match[3] === undefined
@@ -50,7 +58,7 @@ describe('browser highlighter', { timeout: 20_000 }, () => {
 		const lines = highlighter.lines(pane.code, 'counter.tsui');
 		expect(lines).toHaveLength(pane.code.split('\n').length);
 		expect(lines.map((line) => painted(runsOf(line)))).toEqual(
-			pane.lines.map((line) => painted(line.runs)),
+			pane.lines.map((line) => painted(paneRuns(line))),
 		);
 	});
 
@@ -64,7 +72,7 @@ describe('browser highlighter', { timeout: 20_000 }, () => {
 		const pane = await codePane({ name: 'pair.ts', code });
 		const highlighter = await loadHighlighter(['pair.ts']);
 		expect(highlighter.lines(pane.code, 'pair.ts').map((line) => painted(runsOf(line)))).toEqual(
-			pane.lines.map((line) => painted(line.runs)),
+			pane.lines.map((line) => painted(paneRuns(line))),
 		);
 	});
 

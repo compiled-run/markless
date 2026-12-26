@@ -1,0 +1,16 @@
+{
+	"event": "concepts-events-form-refuse",
+	"range": [100, 400],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Two muted taps: two real knuckle taps 126 ms apart, one at each end of the empty email box's shake (the box swings left at 105 ms and right at 231 ms)",
+			"vary": { "pitch": 0.4, "gain": 1 },
+			"layers": [
+				{ "files": ["freesound/594226.mp3@382+85", "freesound/594226.mp3@588+85", "freesound/594226.mp3@802+85"], "filters": [{ "type": "lowpass", "freq": 3000 }], "gain": 0 },
+				{ "files": ["freesound/594226.mp3@588+110", "freesound/594226.mp3@802+110", "freesound/594226.mp3@382+110"], "at": 126, "filters": [{ "type": "lowpass", "freq": 3000 }], "gain": -2 }
+			],
+			"bus": { "tail": -46, "fade": 20 }
+		}
+	]
+}

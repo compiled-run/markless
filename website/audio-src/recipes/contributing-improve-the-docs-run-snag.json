@@ -1,0 +1,55 @@
+{
+	"event": "contributing-improve-the-docs-run-snag",
+	"range": [
+		500,
+		1000
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "A cotton sheet snapping on the washing line, then a body falling flat on the roof: the courier caught by the laundry",
+			"vary": {
+				"pitch": 0.6,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/637534.mp3@2620+600",
+						"freesound/637534.mp3@2620+600",
+						"freesound/637534.mp3@2620+600"
+					],
+					"env": {
+						"points": [
+							[
+								0,
+								1
+							],
+							[
+								420,
+								0.5
+							],
+							[
+								600,
+								0
+							]
+						]
+					}
+				},
+				{
+					"at": 280,
+					"files": [
+						"freesound/82027.mp3",
+						"freesound/82027.mp3",
+						"freesound/82027.mp3"
+					],
+					"gain": -3
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 30
+			}
+		}
+	]
+}

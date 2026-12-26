@@ -1,0 +1,41 @@
+{
+	"event": "start-try-tick",
+	"range": [
+		80,
+		400
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Pen check mark in a drawn box: one real check mark written with a pen, about 200 ms, as a Try this box fills and ticks",
+			"vary": {
+				"pitch": 0.5,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/577935.mp3@14140+210",
+						"freesound/577935.mp3@15770+200",
+						"freesound/577935.mp3@4290+230"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 200
+						}
+					],
+					"env": {
+						"attack": 1,
+						"hold": 140,
+						"decay": 60
+					}
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 20
+			}
+		}
+	]
+}

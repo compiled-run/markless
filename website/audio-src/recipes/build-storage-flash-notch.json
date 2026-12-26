@@ -1,0 +1,13 @@
+{
+	"event": "build-storage-flash-notch",
+	"range": [30, 400],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Button Sounds: hi75-knob detent, unprocessed apart from level; the time slider clicking past each 10 ms step as it is dragged",
+			"vary": { "gain": 0 },
+			"layers": [{ "files": ["buttons/hi75-knob#down1", "buttons/hi75-knob#down2", "buttons/hi75-knob#down3"], "gain": 0 }],
+			"bus": { "tail": -50, "fade": 10 }
+		}
+	]
+}

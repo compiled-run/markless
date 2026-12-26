@@ -388,9 +388,18 @@ export function splitLoadFiles(loaded, { playground, own }) {
 	return { page: loaded.filter((path) => own.has(path)), playground: prefetched };
 }
 
+/**
+ * What scrolling through a page downloads: every JS file that bringing any of its controls on screen fetched, each
+ * counted once, so a download moved from the press to the scroll is still weighed.
+ */
+export function scrollWeight(controls, read) {
+	const files = [...new Set(controls.flatMap((control) => control.scrollJs))].sort();
+	return { jsGzipBytes: files.reduce((total, path) => total + (read(path)?.gzipBytes ?? 0), 0), files };
+}
+
 // What a reader's browser downloads and runs from load until the page goes idle, before any input: JS downloaded
 // (gzip bytes of the files fetched, read from the build) and JS executed (V8 coverage), each the lowest of `loads` runs.
-// The window ends where G2's first input starts, at the first idle period that starts no request. `executedRuns` keeps each counted
+// The window ends where G2 starts scrolling to a control, at the first idle period that starts no request. `executedRuns` keeps each counted
 // load's count; `preloadRaceLost` counts the loads discarded because a head modulepreload arrived after the load event.
 // A site with a <Code> playground reports its prefetch apart, as `playground`.
 async function loadWeight(browser, origin, route, read, listed, loads = LOAD_WEIGHT_RUNS) {
@@ -408,7 +417,7 @@ async function loadWeight(browser, origin, route, read, listed, loads = LOAD_WEI
 		});
 		try {
 			await visit.goto(new URL(route, origin).href);
-			// The page as G2's first input finds it: idle, with what idle-time work fetches already fetched.
+			// The page as G2 finds it before it scrolls: idle, with what idle-time work fetches already fetched.
 			await visit.idle();
 			const executed = windowExecution(await visit.coverage.take()).executedChars;
 			// Preload race lost, not a regression: a load counts only if every head modulepreload arrived before its load event.
@@ -631,6 +640,7 @@ export async function measure({ build = true, sites = ['bench', 'docs'], log = (
 						: {}),
 					controls: sweep.controls.map(({ coverage: _coverage, ...control }) => ({
 						...control,
+						scrollJs: control.scrollJs.map((url) => new URL(url).pathname),
 						inputJs: control.inputJs.map((url) => new URL(url).pathname),
 					})),
 					...(site === 'bench'
@@ -639,6 +649,7 @@ export async function measure({ build = true, sites = ['bench', 'docs'], log = (
 				};
 				log(`${site} ${route}: load weight`);
 				routes[route].load = await loadWeight(browser, server.origin, route, read, playground);
+				routes[route].load.scroll = scrollWeight(routes[route].controls, read);
 				routes[route].html = staticInfo.html;
 				routes[route].resumeData = resumeDataBreakdown(staticInfo.html, pageRecords(publicDir)).total;
 			}

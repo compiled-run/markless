@@ -1,0 +1,49 @@
+{
+	"event": "concepts-conditionals-mine-cart",
+	"range": [
+		600,
+		1000
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Cart rolls: 900 ms of a real ore cart rolling on rails, easing in and out with the ride along the inked track",
+			"vary": {
+				"pitch": 1,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/435711.mp3@400+900"
+					],
+					"env": {
+						"points": [
+							[
+								0,
+								0.2
+							],
+							[
+								300,
+								1
+							],
+							[
+								650,
+								1
+							],
+							[
+								900,
+								0
+							]
+						]
+					},
+					"gain": 0
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 60
+			}
+		}
+	]
+}

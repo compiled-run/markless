@@ -1,0 +1,19 @@
+{
+	"event": "router-pages-many2-service-bell",
+	"range": [200, 1000],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Order up: one ring of a real counter service bell (FlashTrauma, 398281), about 900 ms, as the house classic is served",
+			"vary": { "pitch": 0.4, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/398281.mp3@0+950", "freesound/398281.mp3@0+950", "freesound/398281.mp3@0+950"],
+					"filters": [{ "type": "highpass", "freq": 250 }],
+					"env": { "attack": 0.5, "hold": 300, "decay": 600 }
+				}
+			],
+			"bus": { "tail": -50, "fade": 80 }
+		}
+	]
+}

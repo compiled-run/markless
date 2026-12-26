@@ -5,7 +5,7 @@ import { builtinModules, createRequire } from 'node:module';
 import { dirname, join, matchesGlob, normalize, posix } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
-import { Project, walk, type Core, type SourceFile as Module } from '@markless/yuku/yuku';
+import { parse, Project, walk, type Core, type SourceFile as Module } from '@markless/yuku/yuku';
 import { MARKLESS_SOURCE_ENDINGS } from '../../compiler/src/source-files.ts';
 
 export type WorkspacePackage = {
@@ -899,8 +899,9 @@ export async function createProjectGraph(input: ProjectGraphInput): Promise<Proj
 	const analyzer = new Project({ core, resolve });
 	graph = new ProjectGraph(analyzer, input.tracked);
 	for (const [path, source] of input.files) {
-		const module = analyzer.set(path, source);
-		scanImportSites(graph, module, {
+		analyzer.set(path, source);
+		// A parse of its own: the project would keep every tree this walk builds, over 1 GB for the repo.
+		scanImportSites(graph, parse(source, { core, path, analyze: true }), {
 			resolve,
 			templateTargets,
 			globTargets,

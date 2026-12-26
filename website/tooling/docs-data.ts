@@ -13,6 +13,7 @@ import {
 import { deriveAnatomy } from '../components/docs/anatomy/model.ts';
 import { scenes, type AnatomyScene } from '../components/docs/anatomy/scenes.ts';
 import { metaIfAny } from '../components/docs/ui-meta/index.ts';
+import { addSyntaxTips } from './syntax-tips.ts';
 
 export type DocsInputs = {
 	readonly manifest: ApiManifest;
@@ -43,7 +44,7 @@ let parsers:
 			parseJavaScriptModule: (source: string, filename: string) => { body: Statement[] };
 	  }>
 	| undefined;
-function loadParsers() {
+export function loadParsers() {
 	return (parsers ??= (async () => {
 		const router = createRequire(require.resolve('@markless/router/vite'));
 		const core = createRequire(require.resolve('@markless/core'));
@@ -261,7 +262,8 @@ export function docsData(): Plugin {
 			async handler(code, id) {
 				if (!id.split('?', 1)[0]?.endsWith('.mdx')) return;
 				this.addWatchFile(manifestFile);
-				const result = await prepareDocsData(code, id, root);
+				const tipped = addSyntaxTips(code, (await loadParsers()).mdxToHast);
+				const result = await prepareDocsData(tipped, id, root);
 				for (const item of result.modules) this.addWatchFile(item.file);
 				return result.code === code ? undefined : { code: result.code, map: null };
 			},
