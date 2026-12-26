@@ -17,8 +17,8 @@ import type {
 	Node,
 	NodeType,
 	Program,
-} from 'yuku';
-import { is, isIdentifierName } from 'yuku/utils';
+} from '@markless/yuku/yuku';
+import { is, isIdentifierName } from '@markless/yuku/yuku/utils';
 import { mentionsName } from '../../artifact-helpers/names.ts';
 import { globalEventAttribute, isEventAttribute, normalizeEventName } from '../../ast/events.ts';
 import { getIdentifierName, ownReturns, type FunctionNode } from '../../ast/nodes.ts';

@@ -21,7 +21,7 @@ import type {
 	ProgramStatement,
 	SwitchCase,
 	UpdateOperator,
-} from 'yuku';
+} from '@markless/yuku/yuku';
 import type { FunctionNode } from './ast/nodes.ts';
 import type { CompilerDiagnostic, SourceSpan } from './diagnostics.ts';
 import type { WalkState } from './passes/semantic-graph/types.ts';

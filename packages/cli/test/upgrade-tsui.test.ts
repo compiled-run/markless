@@ -343,7 +343,7 @@ export default defineConfig({
 		});
 		expect(after['package.json']).toBe(`{
 	"dependencies": {
-		"@markless/yuku": "^0.10.0"
+		"@markless/yuku": "^0.11.0"
 	},
 	"devDependencies": {
 		"@markless/compiler": "0.26.0",
@@ -357,7 +357,7 @@ export default defineConfig({
 }
 `);
 		expect(after['pnpm-workspace.yaml']).toBe(
-			"# Linters.\noverrides:\n  oxfmt: npm:@markless/oxc@0.27.0 # why\ncatalog:\n  '@markless/yuku': 0.10.0\n",
+			"# Linters.\noverrides:\n  oxfmt: npm:@markless/oxc@0.27.0 # why\ncatalog:\n  '@markless/yuku': 0.11.0\n",
 		);
 		expect(output).toContain('install your packages again');
 	});
