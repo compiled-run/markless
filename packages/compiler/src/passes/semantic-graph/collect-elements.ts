@@ -7,8 +7,8 @@ import type {
 	JSXSpreadAttribute,
 	Node,
 	ObjectExpression,
-} from 'yuku';
-import { is } from 'yuku/utils';
+} from '@markless/yuku/yuku';
+import { is } from '@markless/yuku/yuku/utils';
 import { PROTOCOL_VISIBLE_EVENT_NAME } from '@markless/serializer';
 import { PROTOCOL_PASSIVE_GLOBAL_EVENT_TYPES } from '@markless/serializer/protocol-global-events';
 import {

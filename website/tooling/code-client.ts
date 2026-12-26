@@ -225,8 +225,8 @@ const PLAYGROUND_PACKAGES = [
 	'shiki/themes/github-dark.mjs',
 	'shiki/themes/github-light.mjs',
 	'@markless/yuku',
-	'@markless/compiler > yuku',
-	'@markless/compiler > yuku/utils',
+	'@markless/yuku/yuku',
+	'@markless/yuku/yuku/utils',
 	'@markless/compiler > yuku-css',
 ];
 

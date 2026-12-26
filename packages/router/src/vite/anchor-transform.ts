@@ -110,7 +110,8 @@ export function anchorTransformPlugin(): Plugin {
 			await refreshRoutes();
 		},
 		async watchChange(_file, { event }) {
-			if (event !== 'update') await refreshRoutes();
+			// The route types plugin reports a refused page file; links keep the routes known before it.
+			if (event !== 'update') await refreshRoutes().catch(() => {});
 		},
 	};
 }

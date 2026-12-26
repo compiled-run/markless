@@ -1,5 +1,5 @@
 import type { JSXStyleElement } from '@markless/yuku';
-import { walk, type BinaryOperator, type JSXAttribute, type Node, type ObjectProperty, type Program } from 'yuku';
+import { walk, type BinaryOperator, type JSXAttribute, type Node, type ObjectProperty, type Program } from '@markless/yuku/yuku';
 import { parse as parseCss } from 'yuku-css';
 import { getIdentifierName } from '../../ast/nodes.ts';
 import { rawElementText } from '../../ast/raw-text.ts';

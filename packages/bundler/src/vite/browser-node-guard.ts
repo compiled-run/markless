@@ -12,8 +12,8 @@ import {
 	type SourceFile as Module,
 	type Span,
 	type StaticMemberExpression,
-} from 'yuku';
-import { is } from 'yuku/utils';
+} from '@markless/yuku/yuku';
+import { is } from '@markless/yuku/yuku/utils';
 import {
 	testProvesGlobalPresent,
 	type BrowserRunSite,

@@ -5,6 +5,7 @@ import type { InputOptions, Plugin } from 'rolldown';
 import {
 	DEBUGGING_PLAYBOOK_HINT,
 	clearCompileCache,
+	forgetSource,
 	computeExecutionAttribution,
 	resetParseCache,
 	type LinkedModuleChildResolution,
@@ -578,9 +579,19 @@ export function createMarklessRolldownPlugin(input: {
 function releaseTransformMemos(): void {
 	clearCompileCache();
 	resetParseCache();
+	clearEmittedCodeMemos();
+}
+
+function clearEmittedCodeMemos(): void {
 	clearStrippedCode();
 	clearModuleSpecifiers();
 	clearFactoredRenderDataLiterals();
+}
+
+/** A dev session outlives every version of a file, so each save drops what was remembered about the one it replaced. */
+export function forgetReplacedSource(source: string): void {
+	forgetSource(source);
+	clearEmittedCodeMemos();
 }
 
 function pluginName(environment: Environment) {

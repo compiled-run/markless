@@ -1,4 +1,4 @@
-import { walk, type Node } from 'yuku';
+import { walk, type Node } from '@markless/yuku/yuku';
 import { parseModule } from './parse-module.ts';
 
 type Site = { record: number; start: number; end: number; source: string };

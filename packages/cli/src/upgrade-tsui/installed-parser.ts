@@ -3,7 +3,7 @@ import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 import { dirname, join } from 'pathe';
 import type * as Satteri from 'satteri';
-import type * as Yuku from 'yuku';
+import type * as Yuku from '@markless/yuku/yuku';
 import { isRecord } from './json.ts';
 
 export type Parser = Pick<typeof Yuku, 'parse' | 'Project' | 'walk'> & { readonly core: Yuku.Core };

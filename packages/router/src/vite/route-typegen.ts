@@ -40,7 +40,15 @@ export function routeTypegenPlugin(): Plugin {
 			await writeTypes(bundlerFiles, root);
 		},
 		async watchChange(_file, { event }) {
-			if (event !== 'update') await writeTypes(bundlerFiles, root);
+			if (event === 'update') return;
+			// Thrown here, one refused page file would stop Vite from handling the change, and later pages with it.
+			try {
+				await writeTypes(bundlerFiles, root);
+			} catch (error) {
+				this.environment.logger.error(error instanceof Error ? error.message : String(error), {
+					timestamp: true,
+				});
+			}
 		},
 	};
 }
