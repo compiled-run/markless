@@ -1,0 +1,22 @@
+import { computed } from '@markless/core';
+import { desk } from '../lib/desk.tsui';
+import { nameOf } from '../lib/name-of.ts';
+import DeskRow from './desk-row.tsui';
+
+export default function DeskList({ open }: { readonly open: { readonly name: string } | null }) @{
+	const store = desk();
+	const openId = computed(() => (open === null ? '' : nameOf(open)));
+
+	<div>
+		<button type="button" data-show onClick={() => store.show()}>Show</button>
+		@switch (store.phase) {
+			@case 'loading': { <p>Loading</p> }
+			@default: {
+				<ul>
+					<DeskRow id="a" openId={openId} />
+					<DeskRow id="b" openId={openId} />
+				</ul>
+			}
+		}
+	</div>
+}

@@ -1,0 +1,11 @@
+import { shared, state } from '@markless/core';
+
+export const desk = shared(() => {
+	let phase = state('loading');
+	return {
+		phase,
+		show() {
+			phase = 'ready';
+		},
+	};
+}, { scope: 'app' });

@@ -1,0 +1,3 @@
+export default function DeskRow({ id, openId }: { readonly id: string; readonly openId: string }) @{
+	<li data-row>{id}: {id === openId ? 'open' : 'closed'}</li>
+}

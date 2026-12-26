@@ -1,8 +1,5 @@
-import type { RuntimeGraph } from '@markless/runtime';
 import { asyncPlanes } from './reconcile-plane-slot.ts';
 import type { ResumePreparedCore, ResumeRuntimeInput } from './resume-types.ts';
-
-type Records = NonNullable<ResumeRuntimeInput['state']>['computed'];
 
 // Held once loaded: every import() of an evaluated module still resolves a task later.
 let syncComputedModule: typeof import('./resume-sync-computed.ts') | undefined;
@@ -20,8 +17,10 @@ type DemandRecord = {
 	}>;
 };
 
-// Spec 03: the record lists a computed that only markup reads re-derives from when read.
-const onReadBatches = new WeakMap<RuntimeGraph, Records[]>();
+type DemandInput = Parameters<typeof wireSyncComputedDemandRecordsWithoutLoadingCapability>[0];
+
+// Spec 03: the records a value derives from when read, with what runs each derive, by page root: an arm's graph is a copy (fns/unsent-props.ts).
+export const syncComputedDemands = new WeakMap<DemandInput['root'], DemandInput[]>();
 
 export function wireSyncComputedDemandTriggersWithoutLoadingCapability(input: {
 	readonly graph: ResumeRuntimeInput['graph'];
@@ -58,8 +57,7 @@ export function wireSyncComputedDemandRecordsWithoutLoadingCapability(input: {
 	] as ReadonlyArray<DemandRecord>;
 	const graph = input.graph;
 	const all = input.allComputed ?? input.computed;
-	const batches = graph.pullBeforeRead && (onReadBatches.get(graph) ?? []);
-	if (batches) onReadBatches.set(graph, [...batches, all]);
+	syncComputedDemands.set(input.root, [...(syncComputedDemands.get(input.root) ?? []).filter((demand) => demand.graph === graph), { ...input, computed: all }]);
 	let byNode: import('./resume-sync-computed.ts').RecordsByNode | undefined;
 	const at = (module: NonNullable<typeof syncComputedModule>, computed: DemandRecord) => ({
 		computed,
@@ -80,8 +78,8 @@ export function wireSyncComputedDemandRecordsWithoutLoadingCapability(input: {
 						const done = graph.asyncPlane?.()?.startDerive(computed.graphNodeId);
 						const module = (syncComputedModule ??=
 							await import('./resume-sync-computed.ts'));
-						await (batches && computed.deriveOnRead
-							? module.refreshWhenShown(at(module, computed), onReadBatches.get(graph)!)
+						await (graph.pullBeforeRead && computed.deriveOnRead
+							? module.refreshWhenShown(at(module, computed), syncComputedDemands.get(input.root)!)
 							: module.refreshSyncComputed(at(module, computed))
 						).finally(done);
 					},
@@ -91,7 +89,7 @@ export function wireSyncComputedDemandRecordsWithoutLoadingCapability(input: {
 	}
 	// A value the page does not carry (a module constant, or a computed of a component the browser built) waits for no write: its first read derives it.
 	const constant =
-		batches &&
+		graph.pullBeforeRead &&
 		records.find(
 			(record) => record.deriveOnRead && graph.read(record.graphNodeId, []) === undefined,
 		);
@@ -107,7 +105,7 @@ export function wireSyncComputedDemandRecordsWithoutLoadingCapability(input: {
 				.then((module) =>
 					(syncComputedModule ??= module).refreshWhenShown(
 						at(module, constant),
-						onReadBatches.get(graph)!,
+						syncComputedDemands.get(input.root)!,
 						true,
 						input.built,
 					),

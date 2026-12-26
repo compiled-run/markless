@@ -16,6 +16,8 @@ import { wakeNoopResume } from '../payload-resume-registry.ts';
 import { serializeRuntimeAsyncSnapshots } from '@markless/serializer';
 import { adoptFilledArms } from '../prerender/adopt-filled-arms.ts';
 import { isSettleKernelUnsupported, renderSettledArm } from '../settle-kernel.ts';
+import { PROTOCOL_PROPS_GRAPH_NODE_ID } from '../../../serializer/src/protocol/constants.ts';
+import type { ComposedBranchGraph } from '../resume-branches.ts';
 import { branchOwnerPlacement } from '../prerender/owner-placement.ts';
 
 // The full prerender evaluator re-evaluates the ENTIRE render-data surface to
@@ -50,6 +52,10 @@ export async function renderPrerenderBranch(
 	ownerFilePath?: string,
 ) {
 	const evaluator = await loadPrerenderEvaluator();
+	const unsent = ((graph as ComposedBranchGraph).composedGraphProps ?? []).flatMap(({ name, graphNodeId }) =>
+		graph.read(PROTOCOL_PROPS_GRAPH_NODE_ID, [name]) === undefined ? [graphNodeId] : [],
+	);
+	if (root && unsent.length > 0) await (await import('./unsent-props.ts')).deriveUnsentProps(root as ResumeDomElement, unsent);
 	return evaluator.renderPrerenderBranch(
 		page as never,
 		branchSiteId,

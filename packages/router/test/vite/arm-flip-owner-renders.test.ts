@@ -7,7 +7,7 @@ import { startBuiltServer, type BuiltServer } from '../../../../scripts/test-uti
 import { launchBrowser } from '../../../../scripts/test-utils/browser.ts';
 import { buildFixture } from '../support/fixture-build.ts';
 
-// How many times a flip of a prerendered page's @if arms renders the owner in the browser.
+// What a flip renders in the browser: how often its owner, and with which props.
 
 vi.setConfig({ testTimeout: 30_000, hookTimeout: 240_000 });
 
@@ -102,5 +102,12 @@ test('an arm of markup and a component given a build-time constant flips both wa
 		);
 		expect(opening).toBe(0);
 		expect(await arm.evaluate((element) => element.outerHTML)).toBe(served);
+	});
+});
+
+test('an @switch arm drawn in the browser gets a computed the page only passes on', async () => {
+	await visit('/passed-on?open=b', async (page) => {
+		await page.locator('[data-show]').click();
+		await expect.poll(() => page.locator('[data-row]').allTextContents()).toEqual(['a: closed', 'b: open']);
 	});
 });

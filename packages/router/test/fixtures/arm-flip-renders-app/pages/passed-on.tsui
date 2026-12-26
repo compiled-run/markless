@@ -1,0 +1,12 @@
+import { computed } from '@markless/core';
+import type { PageProps } from '@markless/router';
+import DeskList from '../components/desk-list.tsui';
+
+export default function PassedOn({ url }: PageProps) @{
+	const open = computed(() => {
+		const name = url.searchParams.get('open');
+		return name === null ? null : { name };
+	});
+
+	<main><DeskList open={open} /></main>
+}

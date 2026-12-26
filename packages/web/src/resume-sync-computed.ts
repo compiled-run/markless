@@ -251,7 +251,7 @@ const onReadGraphs = new WeakMap<RuntimeGraph, OnReadGraph>();
  */
 export async function refreshWhenShown(
 	input: RefreshInput,
-	batches: ReadonlyArray<NonNullable<RefreshInput['records']>>,
+	batches: ReadonlyArray<{ readonly computed: NonNullable<RefreshInput['records']> }>,
 	// Nothing wrote it: every value the page does not carry, this one included, derives at its first read.
 	unwritten?: true,
 	built?: true,
@@ -371,7 +371,7 @@ export async function refreshWhenShown(
 		for (const reader of readers.get(graphNodeId) ?? []) markStale(reader, seen);
 	};
 	const fresh: OnReadRecord[] = [];
-	for (const batch of batches.slice(state.scanned)) {
+	for (const { computed: batch } of batches.slice(state.scanned)) {
 		indexRecordsByNode(batch, byNode);
 		for (const record of batch) {
 			if (record.async === true)
