@@ -16,6 +16,7 @@
 	"sideEffects": false,
 	"exports": {
 		".": "./src/index.ts",
+		"./client": "./src/client.ts",
 		"./vite": "./src/vite/index.ts",
 		"./vite/runtime/create-route-discovery": "./src/vite/runtime/create-route-discovery.ts",
 		"./vite/runtime/mdx-route": "./src/vite/runtime/mdx-route.ts",
@@ -31,6 +32,10 @@
 			".": {
 				"types": "./dist/index.d.ts",
 				"default": "./dist/index.js"
+			},
+			"./client": {
+				"types": "./dist/client.d.ts",
+				"default": "./dist/client.js"
 			},
 			"./vite": {
 				"types": "./dist/vite.d.ts",

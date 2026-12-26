@@ -99,6 +99,7 @@ import {
 	type CompressedAssetsState,
 } from './nitro-compressed-assets.ts';
 import { devWorkerGapPlugin } from './nitro-dev-worker-gap.ts';
+import { removedHandlersPlugin } from './nitro-removed-handlers.ts';
 import { devServerModulesModule, devServerModulesPlugin } from './nitro-dev-server-modules.ts';
 import { devProxyPrecedencePlugin } from './nitro-dev-proxy.ts';
 import { withoutDeprecatedSsrOption } from './nitro-vite-future.ts';
@@ -301,6 +302,7 @@ export function router(options: MarklessRouterOptions = {}): PluginOption[] {
 		pageStylesheetSourcesPlugin(routePreloads),
 		linkBridgeFilesPlugin(navigationEntry, fragmentEntry, routePreloads, options),
 		outsideVitest(devWorkerGapPlugin()),
+		outsideVitest(removedHandlersPlugin(pageServerHandlers)),
 		brotliCopiesPlugin(compressedAssets),
 		cloudflareNodeBuildsPlugin(),
 		cloudflareWorkerTrimPlugin(),
@@ -468,6 +470,7 @@ function routerConfigPlugin(
 	let productionBuild = false;
 	let pendingClientAssets: MarklessRouterClientAssetsManifest | undefined;
 	let capturedChunkNames = new Map<string, string | undefined>();
+	let clientBuildFact: (file: string) => string | undefined = () => undefined;
 	const navigationPolyfillIds = new Set<string>();
 	const swapModuleIds = new Map<string, Set<string>>();
 
@@ -557,8 +560,17 @@ function routerConfigPlugin(
 				(plugin) =>
 					typeof (plugin as { api?: { chunkImportMap?: unknown } }).api
 						?.chunkImportMap === 'function',
-			) as { api: { chunkImportMap(): boolean; enableChunkImportMap?(): void } } | undefined;
+			) as
+				| {
+						api: {
+							chunkImportMap(): boolean;
+							enableChunkImportMap?(): void;
+							clientBuildFact?(file: string): string | undefined;
+						};
+				  }
+				| undefined;
 			markless?.api.enableChunkImportMap?.();
+			clientBuildFact = (file) => markless?.api.clientBuildFact?.(file);
 			if (config.command === 'build')
 				(
 					markless?.api as { deliverStylesheetsInDocuments?(): void } | undefined
@@ -624,10 +636,12 @@ function routerConfigPlugin(
 			);
 			routePreloads.persisted = true;
 			routePreloads.importMap = manifest.importMap;
-			routePreloads.compiledRecords = await readFile(
-				marklessBuildManifestPath(clientOutDir, MARKLESS_COMPILED_RECORDS),
-				'utf8',
-			).catch(() => undefined);
+			routePreloads.compiledRecords =
+				clientBuildFact(MARKLESS_COMPILED_RECORDS) ??
+				(await readFile(
+					marklessBuildManifestPath(clientOutDir, MARKLESS_COMPILED_RECORDS),
+					'utf8',
+				).catch(() => undefined));
 			// Every component's module holds records; only these routes' pages name any.
 			const naming = routePreloads.compiledRecords
 				? (JSON.parse(routePreloads.compiledRecords) as CompiledRecordsAsset).routes
@@ -817,12 +831,9 @@ function routerConfigPlugin(
 				fragmentEntry.imports = pendingClientAssets.entries.fragmentImports;
 				fragmentEntry.swapModules = pendingClientAssets.entries.fragmentSwapModules;
 			}
-			const importMap = bundle?.[MARKLESS_IMPORT_MAP_ASSET];
-			if (importMap?.type === 'asset')
-				pendingClientAssets = {
-					...pendingClientAssets,
-					importMap: JSON.parse(String(importMap.source)),
-				};
+			const importMap = clientBuildFact(MARKLESS_IMPORT_MAP_ASSET);
+			if (importMap)
+				pendingClientAssets = { ...pendingClientAssets, importMap: JSON.parse(importMap) };
 			const resumeModules = routeResumeModulesFromBundle(
 				bundle ?? {},
 				routePreloads.base,

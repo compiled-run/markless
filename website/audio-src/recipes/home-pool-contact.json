@@ -1,0 +1,34 @@
+{
+	"event": "home-pool-contact",
+	"range": [
+		120,
+		290
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "The cue ball hits the nine",
+			"vary": {
+				"pitch": 0.22,
+				"gain": 0.4
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/42365.mp3@306+217"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 130
+						}
+					]
+				}
+			],
+			"bus": {
+				"tail": -48,
+				"fade": 54
+			}
+		}
+	]
+}

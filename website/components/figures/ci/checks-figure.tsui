@@ -7,17 +7,17 @@ import { FIXES } from './fixes.ts';
 const DONE_AT = [500, 1100, 2100, 2400];
 const GATE = art.rows.length - 1;
 const START = '00000';
+const READY = '11111';
 /** What each check runs, shown under the box on hover; the same strings checks.ts prints. */
 const RUNS = art.rows.map((row) => row.runs);
 
 export default function ChecksFigure() @{
-	let status = state(START);
+	let status = state(READY);
 	let fails = state('00000');
 	let elapsed = state(-1);
 	let merged = state(false);
 	let point = state(-1);
 	let beat = state('rest');
-	let touched = state(false);
 	let said = state('');
 	let hovered = state(-1);
 	let home = state(-1);
@@ -26,11 +26,12 @@ export default function ChecksFigure() @{
 	let runBeat = state('rest');
 	let sel = state(0);
 	let ticket = state(0);
-	const where = (i: number) => (art.rows[i]!.fast ? 'Also runs before every commit.' : 'Runs on GitHub; at home only when you ask.');
+	let pressed = state('');
+	const where = (i: number) => (art.rows[i]!.fast ? 'Also runs before every commit.' : 'Runs on GitHub, and at home only when you ask.');
 	const hint = computed(() => {
 		if (hovered >= 0) return art.rows[hovered]!.job + ': ' + RUNS[hovered]!.replaceAll('`', '') + '. ' + where(hovered);
 		if (home >= 0 && !homeDone) return 'Running ' + art.rows[home]!.job + ' at home, with the same command CI runs.';
-		if (home === GATE) return homeFail ? FIXES[home] : 'At home, test only checks the analyzer receipts; on GitHub it also fails when any lane fails.';
+		if (home === GATE) return homeFail ? FIXES[home] : 'At home, test runs only its own steps. On GitHub it also fails when any other check fails.';
 		if (home >= 0) return homeFail ? FIXES[home] : art.rows[home]!.job + ' passed at home, so it passes in CI too.';
 		return "Press a check's ›_ to run it at home.";
 	});
@@ -113,22 +114,14 @@ export default function ChecksFigure() @{
 		class="anatomy toy"
 		tabindex={0}
 		aria-label="A pull request's checks. Press Enter to run them, keys 1 to 5 make a check fail or pass, R runs the last check you picked at home, M presses Merge when ready, Escape resets."
-		onVisible={() => {
-			if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-			const hint = setTimeout(() => {
-				if (!touched) run();
-			}, 1200);
-			return () => clearTimeout(hint);
-		}}
 		onKeyDown={(event) => {
-			touched = true;
 			if (event.key === 'Enter' || event.key === ' ') {
 				event.preventDefault();
 				run();
 			} else if (event.key === 'm' || event.key === 'M') merge();
 			else if (event.key === 'r' || event.key === 'R') runHome(sel);
 			else if (event.key === 'Escape') {
-				status = START;
+				status = READY;
 				fails = '00000';
 				merged = false;
 				point = -1;
@@ -147,12 +140,13 @@ export default function ChecksFigure() @{
 		<svg
 			class="scene"
 			data-beat={beat}
+			data-press={pressed}
 			style={dials}
 			viewBox={art.view}
 			aria-hidden="true"
 			onClick={(event) => {
-				touched = true;
 				const target = event.target as Element;
+				if (target.closest('[data-run], [data-row], .press, .head-hit')) pressed = pressed === 'a' ? 'b' : 'a';
 				const runAt = target.closest('[data-run]');
 				if (runAt) return runHome(Number(runAt.getAttribute('data-run')));
 				const row = target.closest('[data-row]');

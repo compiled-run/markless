@@ -12,7 +12,7 @@ import type { ProtocolRepeatKeyParts } from '@markless/serializer/protocol';
 // False when no @for of the app joins its key from fields, so each joined-key branch folds away.
 declare const __MARKLESS_JOINED_KEYS__: boolean;
 
-type RowBoundRow = {
+export type RowBoundRow = {
 	readonly instancePath?: string;
 	readonly rowPieces?: ReadonlyArray<
 		readonly [hostSegment: string, instanceSegment: string, rows: number]

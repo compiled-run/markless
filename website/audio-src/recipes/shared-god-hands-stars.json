@@ -1,0 +1,60 @@
+{
+	"event": "shared-god-hands-stars",
+	"range": [
+		600,
+		1000
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Stars circle a dizzy islander's head: a real small chime twinkle, under a second",
+			"vary": {
+				"pitch": 0.8,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/787357.mp3@0+900",
+						"freesound/787357.mp3@0+800",
+						"freesound/787357.mp3@0+900"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 200
+						},
+						{
+							"type": "lowpass",
+							"freq": 14000
+						}
+					],
+					"env": {
+						"points": [
+							[
+								0,
+								0
+							],
+							[
+								8,
+								1
+							],
+							[
+								780,
+								0.9
+							],
+							[
+								900,
+								0
+							]
+						]
+					}
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 60
+			}
+		}
+	]
+}

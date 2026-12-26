@@ -1,0 +1,45 @@
+{
+	"event": "concepts-conditionals-battle-fireball",
+	"range": [
+		400,
+		800
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Fireball thrown: a real recorded fire spell, the flare and its rush, about 700 ms, for the 0.7 s the fireball flies at Sprig",
+			"vary": {
+				"pitch": 1,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/442872.mp3@0+700"
+					],
+					"env": {
+						"points": [
+							[
+								0,
+								1
+							],
+							[
+								500,
+								0.6
+							],
+							[
+								700,
+								0
+							]
+						]
+					},
+					"gain": 0
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 50
+			}
+		}
+	]
+}

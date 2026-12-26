@@ -1,0 +1,76 @@
+{
+	"event": "start-reading-tsui-doorway-grandalf",
+	"range": [
+		300,
+		800
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Grandalf arrives last: the real wooden door opening, then a real heavy thump on hollow wood 260 ms later, his staff on the floor",
+			"vary": {
+				"pitch": 0.5,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/607911.mp3@25+380",
+						"freesound/607911.mp3@25+380",
+						"freesound/607911.mp3@25+380"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 80
+						}
+					],
+					"env": {
+						"points": [
+							[
+								0,
+								0
+							],
+							[
+								5,
+								1
+							],
+							[
+								280,
+								0.6
+							],
+							[
+								380,
+								0
+							]
+						]
+					},
+					"gain": -3
+				},
+				{
+					"files": [
+						"freesound/481106.mp3@510+340",
+						"freesound/481106.mp3@2680+380",
+						"freesound/481106.mp3@9175+300"
+					],
+					"at": 260,
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 60
+						}
+					],
+					"env": {
+						"attack": 0.5,
+						"hold": 40,
+						"decay": 260
+					}
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 40
+			}
+		}
+	]
+}

@@ -1,0 +1,43 @@
+{
+	"event": "linksm-time-tick",
+	"loudness": -4,
+	"range": [
+		60,
+		400
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "The crank wheel clicks round one notch: a real small ratchet crank tightening (Oldome), about 180 ms",
+			"vary": {
+				"pitch": 0.4,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/854140.mp3@5200+200",
+						"freesound/854140.mp3@4420+200",
+						"freesound/854140.mp3@8770+200"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 60
+						}
+					],
+					"env": {
+						"attack": 1,
+						"hold": 120,
+						"decay": 70
+					},
+					"gain": 0
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 30
+			}
+		}
+	]
+}

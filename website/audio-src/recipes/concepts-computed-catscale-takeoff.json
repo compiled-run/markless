@@ -1,0 +1,20 @@
+{
+	"event": "concepts-computed-catscale-takeoff",
+	"range": [150, 650],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Weights lifted off: a real double metal clank, the stack knocking together as it comes off the pan, about 500 ms",
+			"vary": { "pitch": 1, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/171246.mp3@10+520"],
+					"filters": [{ "type": "highpass", "freq": 120 }],
+					"env": { "points": [[0, 1], [400, 0.5], [520, 0]] },
+					"gain": 0
+				}
+			],
+			"bus": { "tail": -46, "fade": 40 }
+		}
+	]
+}

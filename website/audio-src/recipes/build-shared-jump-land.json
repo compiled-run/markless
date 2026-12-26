@@ -1,0 +1,83 @@
+{
+	"event": "build-shared-jump-land",
+	"range": [
+		200,
+		900
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Feet landing on gravel: the astronaut back on the moon rock",
+			"vary": {
+				"pitch": 0.05,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/272376.mp3@2420+700",
+						"freesound/272376.mp3@2420+700",
+						"freesound/272376.mp3@2420+700"
+					],
+					"env": {
+						"points": [
+							[
+								0,
+								1
+							],
+							[
+								560,
+								0.5
+							],
+							[
+								700,
+								0
+							]
+						]
+					}
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 40
+			}
+		},
+		{
+			"take": "b",
+			"says": "Landing in gravel after a drop: the astronaut back down",
+			"vary": {
+				"pitch": 0.05,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/132901.mp3@820+800",
+						"freesound/132901.mp3@820+800",
+						"freesound/132901.mp3@820+800"
+					],
+					"env": {
+						"points": [
+							[
+								0,
+								1
+							],
+							[
+								650,
+								0.5
+							],
+							[
+								800,
+								0
+							]
+						]
+					}
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 40
+			}
+		}
+	]
+}

@@ -108,6 +108,10 @@ export async function runUpgradeCommand(
 		)
 	)
 		print('\nNext: install your packages again, since package.json changed.');
+	if (plan.formatsPages)
+		print(
+			`\nThe formatter ${options.dry ? 'will read' : 'reads'} your .tsui files from now on. Run it once, or your check may report them.`,
+		);
 }
 
 /** Ctrl-C waits for the writing, which takes seconds, so it cannot leave half of it. */

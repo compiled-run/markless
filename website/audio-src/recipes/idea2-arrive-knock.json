@@ -1,0 +1,27 @@
+{
+	"event": "idea2-arrive-knock",
+	"range": [100, 260],
+	"takes": [
+		{
+			"take": "a",
+			"says": "A big domino knocks into the next one: the same real domino clacks a few semitones lower for a bigger tile, over a light real wooden knock (Kenney Impact Sounds), about 180 ms",
+			"vary": { "pitch": 0.6, "gain": 1.5 },
+			"layers": [
+				{
+					"files": ["freesound/873306.mp3@570+170", "freesound/873306.mp3@800+170", "freesound/873306.mp3@5850+170"],
+					"pitch": -5,
+					"filters": [{ "type": "highpass", "freq": 150 }],
+					"env": { "attack": 1, "hold": 110, "decay": 60 },
+					"gain": 0
+				},
+				{
+					"files": ["impact/impactWood_light_000.ogg", "impact/impactWood_light_001.ogg", "impact/impactWood_light_002.ogg"],
+					"filters": [{ "type": "highpass", "freq": 120 }],
+					"env": { "attack": 1, "hold": 90, "decay": 70 },
+					"gain": -9
+				}
+			],
+			"bus": { "tail": -48, "fade": 20 }
+		}
+	]
+}

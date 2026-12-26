@@ -1,0 +1,57 @@
+{
+	"event": "home-name-rub",
+	"range": [
+		150,
+		320
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Eraser scrubbing paper: three real back-and-forth bursts of a pencil eraser on paper, 260 ms each, for each of the four places the drawn eraser scrubs for 200 ms",
+			"vary": {
+				"pitch": 0.6,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/383861.mp3@2490+260",
+						"freesound/383861.mp3@2790+260",
+						"freesound/383861.mp3@3070+260"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 200
+						}
+					],
+					"env": {
+						"points": [
+							[
+								0,
+								0.4
+							],
+							[
+								30,
+								1
+							],
+							[
+								200,
+								0.8
+							],
+							[
+								260,
+								0
+							]
+						]
+					},
+					"gain": 0
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 30
+			}
+		}
+	]
+}

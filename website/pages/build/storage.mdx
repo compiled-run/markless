@@ -1,83 +1,1347 @@
 import PageMeta from '../../components/page-meta.tsui';
+import Subtitle from '../../components/docs/subtitle.tsui';
+import Collapsible from '../../components/docs/collapsible.tsui';
 import SiteNavbar from '../../components/docs/navbar/site-navbar.tsui';
 import Sidebar from '../../components/docs/sidebar.tsui';
-import Subtitle from '../../components/docs/subtitle.tsui';
-import ReloadAnatomy from '../../components/figures/reload/reload-anatomy.tsui';
+import FlashSlow from '../../components/figures/storage-flash-slow/flash-slow.tsui';
 
 <SiteNavbar />
 <Sidebar />
 
 # Storage
 
-<PageMeta time="2 min" assumes="state" />
+<PageMeta time="3 min" assumes="state, conditionals" />
 
-<Subtitle text="storage() is a value the browser keeps for the reader, so a reload doesn't reset it." terms="storage" />
+<Subtitle text="Storage keeps a choice after a reload, and the next time the user comes back." terms="storage" />
 
-```tsrx title="theme.tsui"
+```tsui title="intro.tsui"
 import { storage } from '@markless/core';
 
-let theme = storage('theme', 'light');
+export default function Intro() @{
+	let seen = storage('seen-intro', 'no');
 
-export default function Theme() @{
-	<p>Theme: {theme}</p>
+	@if (seen === 'no') {
+		<section>
+			<video src="/intro.mp4" autoplay />
+
+			<button onClick={() => (seen = 'yes')}>
+				Skip intro. Forever.
+			</button>
+		</section>
+	} @else {
+		<p>Straight to the good part.</p>
+	}
 }
 ```
 
-**`storage()`** takes a **key**, `'theme'`, and a **starting value**, `'light'`. You read and write `theme` like any other variable.
+**`storage()`** is state the browser keeps. It takes two things:
 
-## A reload keeps storage(), not state()
+- **A key**, `'seen-intro'`: the name the value is saved under.
+- **A starting value**, `'no'`: what a first-time user gets.
 
-A *reload* starts the page over from its code. `state()` starts over with it, and `storage()` doesn't.
+Read and change `seen` like any state.
 
-- The dark-mode switch is `storage()`: it stays dark.
-- The sidebar is `state()`: it closes again.
-- Clear the site data, and `storage()` starts over too.
+<Collapsible sprite="bulb" summary="Can I leave the storage key out?">
 
-Flip the switch, open the sidebar, then press the reload arrow.
-
-<ReloadAnatomy />
-
-The key must be written as a plain string, so the build can find every saved value.
-
-<Code steps={[{ label: 'Press the button until it says dark, then reload this page.', shows: 'Mode: dark' }, { label: "Change the key to `'look'`, and the saved choice is gone.", source: "storage('look'" }, { label: "Try breaking it: build the key, `storage('mo' + 'de', 'light')`, and read the error under the result.", source: "storage('mo'+'de'" }]}>
-```tsrx title="mode-switch.tsui"
+```tsui title="keys.tsui"
 import { storage } from '@markless/core';
 
-export default function ModeSwitch() @{
-	let mode = storage('mode', 'light');
+export default function Checkout() @{
+	let shown = storage('checkout-help', 'on');
+	let tips = storage('on');
 
-	<button
-		onClick={() => {
-			mode = mode === 'light' ? 'dark' : 'light';
-		}}
+	<p>Help {shown}, tips {tips}</p>
+}
+```
+
+The second has no key, so Markless names it after the variable: `markless:tips`. Rename the variable and users lose what they saved, so write the key yourself for anything you ship.
+
+The key and the starting value are text in quotes; anything else [stops the build](/errors/MARKLESS_STORAGE_KEY_STATIC).
+
+</Collapsible>
+
+## A storage value is still there after a reload
+
+Reloading a page starts it over. What happens to a value depends on how you made it:
+
+- **`state()`** goes back to its starting value.
+- **`storage()`** comes back as the user left it.
+
+Play Snake, then reload this page. The score is gone, and the best is still there.
+
+<Code steps={[{ label: 'Play until you set a best score.', shows: 'New best, saved to the memory card.' }, { label: 'Reload this page to switch the console off and on: the score is gone, the best is still on the card.', shows: 'Your best is still on the memory card.' }]}>
+```tsui title="memory-card.tsui"
+import {
+	element, state, storage,
+} from '@markless/core';
+import * as snake from './snake.ts';
+
+export default function MemoryCard() @{
+	let score = state(0);
+	let best = storage('snake-best', '0');
+
+	let phase = state<snake.Phase>('ready');
+	const screen = element<HTMLCanvasElement>();
+
+	function ate() {
+		score++;
+		if (score > Number(best)) {
+			best = String(score);
+			phase = 'new best';
+		}
+	}
+
+	function crashed() {
+		phase = 'over';
+	}
+
+	function start(way?: snake.Way) {
+		score = 0;
+		phase = 'playing';
+		snake.play(screen, ate, crashed, way);
+	}
+
+	<section
+		class="memory-card"
+		tabindex="0"
+		aria-label="Snake console"
+		data-score={score}
+		data-phase={phase}
+		onKeyDown={(event) =>
+			snake.steer(event, start)}
+		onDocumentKeyDown={(event) =>
+			snake.steerFromPage(event, screen, start)}
 	>
-		Mode: {mode}
-	</button>
+		<p class="readout">
+			Score {score} <b>Best {best}</b>
+		</p>
+
+		<canvas
+			el={screen}
+			class="grid"
+			aria-hidden="true"
+		/>
+
+		@if (phase === 'ready' || phase === 'over') {
+			<p class="banner">{snake.banner(phase)}</p>
+		}
+
+		<i class="ram" />
+
+		<i class={snake.accessLight(best)} />
+
+		<span class="pad">
+			@for (const way of snake.ways; key way) {
+				<button
+					aria-label={way}
+					tabindex="-1"
+					onPointerDown={(event) =>
+						snake.press(event, start)}
+				/>
+			}
+		</span>
+
+		<button class="a" onClick={() => start()}>
+			A
+		</button>
+
+		<p class="said" aria-live="polite">
+			{snake.say(phase, score, best)}
+		</p>
+	</section>
+}
+```
+```ts title="snake.ts"
+export type Phase =
+	'ready' | 'playing' | 'new best' | 'over';
+export type Way =
+	'up' | 'down' | 'left' | 'right';
+type Cell = { x: number; y: number };
+
+type Game = {
+	heading: Way;
+	head: Cell;
+	body: Cell[];
+	apple: Cell;
+	ate: boolean;
+	over: boolean;
+};
+
+// The screen is a grid 14 cells wide and 6 tall.
+const COLS = 14;
+const ROWS = 6;
+const STEP_MS = 200;
+
+export const ways: Way[] = [
+	'up',
+	'down',
+	'left',
+	'right',
+];
+
+const back: Record<Way, Way> = {
+	up: 'down',
+	down: 'up',
+	left: 'right',
+	right: 'left',
+};
+
+const same = (a: Cell, b: Cell) =>
+	a.x === b.x && a.y === b.y;
+
+// The next cell that way. Going off one edge
+// comes back in at the opposite one.
+function ahead({ x, y }: Cell, way: Way): Cell {
+	if (way === 'up') y--;
+	if (way === 'down') y++;
+	if (way === 'left') x--;
+	if (way === 'right') x++;
+	return {
+		x: (x + COLS) % COLS,
+		y: (y + ROWS) % ROWS,
+	};
+}
+
+// A new snake starts in the middle, heading the
+// way that was pressed, its body behind it.
+function newGame(heading: Way): Game {
+	const head = { x: 6, y: 2 };
+	const neck = ahead(head, back[heading]);
+	const tail = ahead(neck, back[heading]);
+	const body = [neck, tail];
+	return {
+		heading,
+		head,
+		body,
+		apple: drop([head, ...body]) ?? head,
+		ate: false,
+		over: false,
+	};
+}
+
+// A new apple lands on any free cell.
+function drop(taken: Cell[]): Cell | undefined {
+	const free: Cell[] = [];
+	for (let y = 0; y < ROWS; y++) {
+		for (let x = 0; x < COLS; x++) {
+			const cell = { x, y };
+			if (!taken.some((t) => same(t, cell))) {
+				free.push(cell);
+			}
+		}
+	}
+	const at = Math.random() * free.length;
+	return free[Math.floor(at)];
+}
+
+// Turns asked for, oldest first; a snake can
+// never turn straight back into itself.
+let turns: Way[] = [];
+
+function turn(way: Way) {
+	if (way !== turns.at(-1) && turns.length < 3) {
+		turns.push(way);
+	}
+}
+
+function nextHeading(heading: Way): Way {
+	let way = turns.shift();
+	while (way) {
+		const turnsBack = way === back[heading];
+		if (way !== heading && !turnsBack) return way;
+		way = turns.shift();
+	}
+	return heading;
+}
+
+// One move: the head goes ahead and the tail
+// follows, unless an apple was eaten.
+function step(game: Game): Game {
+	const heading = nextHeading(game.heading);
+	const head = ahead(game.head, heading);
+	const ate = same(head, game.apple);
+	const body = [game.head, ...game.body];
+	if (!ate) body.pop();
+	const crashed = body.some((cell) =>
+		same(cell, head),
+	);
+	const apple = ate
+		? drop([head, ...body])
+		: game.apple;
+	if (crashed || !apple) {
+		return { ...game, ate: false, over: true };
+	}
+	return {
+		heading,
+		head,
+		body,
+		apple,
+		ate,
+		over: false,
+	};
+}
+
+// A press on the pad keeps focus where it was,
+// so the page never scrolls to show the pad.
+export function press(
+	event: PointerEvent,
+	start: (way: Way) => void,
+) {
+	event.preventDefault();
+	const button = event.target;
+	if (!(button instanceof HTMLElement)) return;
+	const label = button.getAttribute('aria-label');
+	const way = ways.find((w) => w === label);
+	if (way) go(way, start);
+}
+
+// The first press starts a game heading that
+// way; every press after it is a turn.
+function go(way: Way, start: (way: Way) => void) {
+	if (game.over) start(way);
+	else turn(way);
+}
+
+const keys: Record<string, Way> = {
+	ArrowUp: 'up',
+	ArrowDown: 'down',
+	ArrowLeft: 'left',
+	ArrowRight: 'right',
+	w: 'up',
+	s: 'down',
+	a: 'left',
+	d: 'right',
+};
+
+// Arrows and WASD steer; the page stays put.
+export function steer(
+	event: KeyboardEvent,
+	start: (way: Way) => void,
+) {
+	const way = keys[event.key];
+	if (!way) return;
+	event.preventDefault();
+	go(way, start);
+}
+
+const facing: Record<Way, number> = {
+	up: -0.5,
+	down: 0.5,
+	left: 1,
+	right: 0,
+};
+
+// The cells are ink drawings: body, head, apple.
+let sprite: HTMLImageElement | undefined;
+// No game is on until the first press.
+let game: Game = {
+	...newGame('right'),
+	over: true,
+};
+let canvas: HTMLCanvasElement | undefined;
+
+function draw() {
+	const pen = canvas?.getContext('2d');
+	if (!canvas || !pen || !sprite) return;
+	const ink = sprite;
+	const size = canvas.clientWidth / COLS;
+	canvas.width = Math.round(
+		canvas.clientWidth * devicePixelRatio,
+	);
+	canvas.height = Math.round(
+		(canvas.width / COLS) * ROWS,
+	);
+	pen.scale(devicePixelRatio, devicePixelRatio);
+	const cell = (at: Cell, frame: number) =>
+		pen.drawImage(
+			ink,
+			frame * 80, 0, 80, 80,
+			at.x * size, at.y * size, size, size,
+		);
+	cell(game.apple, 2);
+	for (const part of game.body) cell(part, 0);
+	// The head is drawn facing right, then turned.
+	const { x, y } = game.head;
+	pen.translate(
+		(x + 0.5) * size,
+		(y + 0.5) * size,
+	);
+	pen.rotate(facing[game.heading] * Math.PI);
+	cell({ x: -0.5, y: -0.5 }, 1);
+}
+
+// One clock, running only while a game is on,
+// the console is on screen and the tab is shown.
+let clock = 0;
+let onScreen = true;
+let events: { ate(): void; crashed(): void };
+const watched = new WeakSet<Element>();
+
+function tick() {
+	game = step(game);
+	draw();
+	if (game.ate) events.ate();
+	if (game.over) events.crashed();
+	wake();
+}
+
+function wake() {
+	const run =
+		!game.over && onScreen && !document.hidden;
+	if (run && !clock) {
+		clock = window.setInterval(tick, STEP_MS);
+	}
+	if (!run && clock) {
+		clearInterval(clock);
+		clock = 0;
+	}
+}
+
+export function play(
+	screen: HTMLCanvasElement,
+	ate: () => void,
+	crashed: () => void,
+	way: Way = 'right',
+) {
+	canvas = screen;
+	events = { ate, crashed };
+	game = newGame(way);
+	turns = [];
+	if (!sprite) {
+		sprite = new Image();
+		sprite.src =
+			'/examples/ink/sg-memory-card-cells.svg';
+		sprite.onload = draw;
+	}
+	if (!watched.has(screen)) {
+		watched.add(screen);
+		new IntersectionObserver(([seen]) => {
+			onScreen = seen?.isIntersecting ?? true;
+			wake();
+		}).observe(screen);
+		document.addEventListener(
+			'visibilitychange',
+			wake,
+		);
+	}
+	draw();
+	wake();
+}
+
+// While the console is in the middle of the
+// screen, the keys reach it from anywhere on
+// the page, unless the user is typing.
+export function steerFromPage(
+	event: KeyboardEvent,
+	screen: HTMLCanvasElement,
+	start: (way: Way) => void,
+) {
+	if (event.defaultPrevented) return;
+	if (typing(event)) return;
+	if (!inView(screen)) return;
+	screen.parentElement?.focus({
+		preventScroll: true,
+	});
+	steer(event, start);
+}
+
+function typing({ target }: KeyboardEvent) {
+	if (!(target instanceof HTMLElement)) {
+		return false;
+	}
+	return (
+		target.isContentEditable ||
+		target.matches('input, textarea, select')
+	);
+}
+
+function inView(screen: HTMLElement) {
+	const { top, height } =
+		screen.getBoundingClientRect();
+	const middle = top + height / 2;
+	return middle >= 0 && middle <= innerHeight;
+}
+
+export const banner = (phase: Phase) =>
+	phase === 'over'
+		? 'Game over'
+		: 'Press an arrow';
+
+// The light blinks each time the best is written;
+// two names so the blink starts over every time.
+export const accessLight = (best: string) =>
+	Number(best) % 2 ? 'access odd' : 'access even';
+
+export function say(
+	phase: Phase,
+	score: number,
+	best: string,
+) {
+	if (phase === 'over') {
+		return `Game over. Score ${score}.`;
+	}
+	if (phase === 'ready') {
+		return best === '0'
+			? 'Press an arrow to play.'
+			: 'Your best is still on the memory card.';
+	}
+	if (phase === 'new best') {
+		return 'New best, saved to the memory card.';
+	}
+	if (score === 0) return 'Steer to the apple.';
+	return `Score ${score}.`;
+}
+```
+```css title="style.css"
+/* The console is 240 x 330 units of --u. */
+.memory-card {
+	--u: calc(100cqw / 240);
+	container-type: inline-size;
+	position: relative;
+	width: 100%;
+	max-width: 28rem;
+	margin: 0 auto;
+	background: 0 0 / 100% no-repeat
+		url(/examples/ink/sg-memory-card-console.svg);
+	font-family: 'Shantell Sans', sans-serif;
+	text-align: center;
+	user-select: none;
+	-webkit-user-select: none;
+	-webkit-touch-callout: none;
+}
+
+/* The keys reach the console whenever it is in
+   view, so it shows no ring of its own. */
+.memory-card:focus-visible {
+	outline: none;
+}
+
+.memory-card > i,
+.memory-card > canvas,
+.memory-card .readout,
+.memory-card .banner,
+.memory-card .pad,
+.memory-card .a {
+	position: absolute;
+	box-sizing: border-box;
+	margin: 0;
+	background-repeat: no-repeat;
+}
+
+/* The screen: the scores, then a grid of
+   14 x 6 cells, each 10 units. */
+.memory-card .readout,
+.memory-card .banner {
+	color: #2f3a1f;
+	font: 700 calc(10 * var(--u)) / 1
+		ui-monospace, Menlo, monospace;
+	text-transform: uppercase;
+}
+
+.memory-card .readout {
+	top: calc(27 * var(--u));
+	left: calc(50 * var(--u));
+	width: calc(140 * var(--u));
+	text-align: left;
+}
+
+.memory-card .readout b {
+	float: right;
+}
+
+.memory-card .grid {
+	top: calc(39 * var(--u));
+	left: calc(50 * var(--u));
+	width: calc(140 * var(--u));
+	height: calc(60 * var(--u));
+}
+
+.memory-card .banner {
+	top: calc(70 * var(--u));
+	left: 50%;
+	translate: -50% -50%;
+	padding: calc(3 * var(--u)) calc(6 * var(--u));
+	background: #c5d6a0;
+	outline: calc(1 * var(--u)) solid;
+	font-size: calc(12 * var(--u));
+	white-space: nowrap;
+}
+
+/* The RAM holds the score while there is one. */
+.memory-card .ram {
+	top: calc(122 * var(--u));
+	left: calc(28 * var(--u));
+	width: calc(84 * var(--u));
+	aspect-ratio: 84 / 48;
+	background:
+		url(/examples/ink/sg-memory-card-ram.svg)
+		100% 0 / 200% 100%;
+}
+
+.memory-card[data-score='0'] .ram {
+	background-position-x: 0;
+}
+
+.memory-card .access {
+	top: calc(180 * var(--u));
+	left: calc(166 * var(--u));
+	width: calc(16 * var(--u));
+	aspect-ratio: 1;
+	background:
+		url(/examples/ink/sg-memory-card-light.svg)
+		100% 0 / 200% 100%;
+}
+
+/* The cross pad: four triangles meeting in the
+   middle, each a big target for a thumb. */
+.memory-card .pad {
+	top: calc(218 * var(--u));
+	left: calc(34 * var(--u));
+	width: calc(64 * var(--u));
+	aspect-ratio: 1;
+}
+
+.memory-card .pad button {
+	position: absolute;
+	inset: 0;
+	padding: 0;
+	border: 0;
+	background: none;
+	cursor: pointer;
+	touch-action: none;
+}
+
+.memory-card [aria-label='up'] {
+	clip-path: polygon(0 0, 100% 0, 50% 50%);
+}
+
+.memory-card [aria-label='down'] {
+	clip-path: polygon(0 100%, 100% 100%, 50% 50%);
+}
+
+.memory-card [aria-label='left'] {
+	clip-path: polygon(0 0, 0 100%, 50% 50%);
+}
+
+.memory-card [aria-label='right'] {
+	clip-path: polygon(100% 0, 100% 100%, 50% 50%);
+}
+
+.memory-card .a {
+	top: calc(226 * var(--u));
+	left: calc(146 * var(--u));
+	width: calc(48 * var(--u));
+	aspect-ratio: 1;
+	padding: 0 0 calc(4 * var(--u));
+	border: 0;
+	border-radius: 50%;
+	background:
+		url(/examples/ink/sg-memory-card-a.svg)
+		0 0 / 200% 100%;
+	color: #fbf6ea;
+	font: inherit;
+	font-size: calc(20 * var(--u));
+	font-weight: 700;
+	cursor: pointer;
+	touch-action: manipulation;
+}
+
+.memory-card .a:active {
+	background-position-x: 100%;
+	padding-top: calc(2 * var(--u));
+}
+
+.memory-card .a:focus-visible {
+	outline: 2px dashed;
+	outline-offset: 3px;
+}
+
+.memory-card .said {
+	margin: calc(332 * var(--u)) 0 0;
+	font-weight: 700;
+}
+
+@keyframes memory-card-odd {
+	from,
+	to {
+		background-position-x: 0;
+	}
+}
+
+@keyframes memory-card-even {
+	from,
+	to {
+		background-position-x: 0;
+	}
+}
+
+.memory-card .odd {
+	animation: memory-card-odd 0.25s step-end;
+}
+
+.memory-card .even {
+	animation: memory-card-even 0.25s step-end;
+}
+
+/* The light blinks only when the best is
+   written. */
+.memory-card:not([data-phase='new best'])
+	.access {
+	animation: none;
 }
 ```
 </Code>
 
-## Each write saves in three places
+## A first-time user gets the starting value
 
-- a cookie named `markless-theme`, so the server renders the value in the first byte
-- `localStorage`, under `theme`
-- `data-theme` on `<html>`, for your CSS
+Nothing is saved until the user changes the value. After that, every visit opens with theirs.
 
-A page that shows a `storage()` value answers `Cache-Control: private`, so a shared cache never hands one reader's page to another.
+This radio is new, so it is on its factory station. Tune it to a station, then press Reset to make it new again.
 
-## Every open tab shows the newest value
+<Code steps={[{ label: 'Turn the tuning knob to 94.2, Harbour Jazz.', shows: '94.2 FM: Harbour Jazz' }, { label: 'Press Reset. The radio is back on its factory station, as on a first visit.', presses: 'Reset' }]}>
+```tsui title="car-radio.tsui"
+import { state, storage } from '@markless/core';
+import * as radio from './stations.ts';
+import * as knob from './knob.ts';
 
-Change a saved value in one tab, and your other tabs of this site show it too, everywhere it appears. A tab you can't see waits until you look at it, and a text field you are typing in keeps your text until you leave it.
+export default function CarRadio() @{
+	let station = storage('car-radio', '87.5');
 
-## One argument names the key for you
+	let tuned = state(false);
 
-| Call | Saved under | Attribute on `<html>` |
-| --- | --- | --- |
-| `storage('theme', 'light')` | `theme` | `data-theme` |
-| `storage('light')` | `markless:theme` | `data-markless-theme` |
+	const tune = (steps: number) => {
+		if (!steps) return;
+		station = radio.moved(station, steps);
+		tuned = true;
+	};
 
-With one argument, the key comes from the variable name, so renaming the variable loses saved values. Pass the key yourself for anything you ship.
+	<section
+		class="car-radio"
+		data-lit={radio.onAir(station)}
+		data-tuned={tuned}
+		style={'--mhz:' + station}
+	>
+		<i class="needle" />
 
-The value is always a string. On a prerendered page, a small script sets the `<html>` attribute before the content, for the page file and, on an `.mdx` page, the components it imports directly.
+		<div
+			class="knob"
+			role="slider"
+			tabindex="0"
+			aria-label="Tuning knob"
+			aria-valuemin="87.5" aria-valuemax="108"
+			aria-valuenow={station}
+			onPointerMove={(event) =>
+				tune(knob.drag(event))}
+			onPointerUp={knob.release}
+			onKeyDown={(event) =>
+				tune(knob.press(event))}
+		/>
 
-When several components need one value, [share it with `shared()`](/build/shared).
+		<button
+			class="fuse"
+			aria-label="Reset the radio"
+			onClick={() => {
+				station = '87.5';
+				tuned = false;
+			}}
+		>
+			Reset
+		</button>
+
+		<p class="said">
+			{radio.say(station, tuned)}
+		</p>
+	</section>
+}
+```
+```ts title="stations.ts"
+const stations = new Map([
+	['89.1', 'Night Talk'],
+	['94.2', 'Harbour Jazz'],
+	['98.6', 'Radio Mango'],
+	['101.3', 'Golden Oldies'],
+	['105.8', 'Truckers Country'],
+]);
+
+export const onAir = (station: string) =>
+	stations.has(station);
+
+// Tuned in steps of 0.1 MHz, from 87.5 to 108.
+export function moved(
+	station: string,
+	steps: number,
+) {
+	const tenths = Math.round(Number(station) * 10);
+	const next = Math.max(875, tenths + steps);
+	return (Math.min(1080, next) / 10).toFixed(1);
+}
+
+export function say(
+	station: string,
+	tuned: boolean,
+) {
+	const name = stations.get(station) ?? 'static';
+	if (tuned) return `${station} FM: ${name}`;
+	if (station === '87.5')
+		return 'Factory station: 87.5, static.';
+	return `${station} FM, where you left it.`;
+}
+```
+```ts title="knob.ts"
+// The pointer's last angle round the knob, and
+// the turn not yet a whole step.
+let last: number | undefined;
+let turned = 0;
+
+function angle(event: PointerEvent, el: Element) {
+	const { left, top, width, height } =
+		el.getBoundingClientRect();
+	const x = event.clientX - left - width / 2;
+	const y = event.clientY - top - height / 2;
+	return (Math.atan2(y, x) * 180) / Math.PI;
+}
+
+// Each ninth of a turn clockwise is 0.1 MHz up.
+export function drag(event: PointerEvent) {
+	const el = event.currentTarget;
+	if (!(el instanceof HTMLElement)) return 0;
+	if (!event.buttons) return release();
+	const now = angle(event, el);
+	if (last === undefined) {
+		el.setPointerCapture(event.pointerId);
+		last = now;
+	}
+	turned += ((now - last + 540) % 360) - 180;
+	last = now;
+	const steps = Math.trunc(turned / 9);
+	turned -= steps * 9;
+	return steps;
+}
+
+export function release() {
+	last = undefined;
+	turned = 0;
+	return 0;
+}
+
+// Right or up is 0.1 MHz up, left or down 0.1
+// down; Page Up and Page Down move a whole MHz.
+export function press(event: KeyboardEvent) {
+	if (
+		event.key !== 'ArrowUp' &&
+		event.key !== 'ArrowRight' &&
+		event.key !== 'ArrowDown' &&
+		event.key !== 'ArrowLeft' &&
+		event.key !== 'PageUp' &&
+		event.key !== 'PageDown'
+	) return 0;
+	event.preventDefault();
+	if (event.key === 'PageUp') return 10;
+	if (event.key === 'PageDown') return -10;
+	const down = event.key === 'ArrowDown' ||
+		event.key === 'ArrowLeft';
+	return down ? -1 : 1;
+}
+```
+```css title="style.css"
+/* The dashboard is 240 x 200 units of --u. */
+.car-radio {
+	--u: calc(100cqw / 240);
+	--at: calc((var(--mhz) - 87.5) / 20.5);
+	container-type: inline-size;
+	position: relative;
+	width: 100%;
+	max-width: 28rem;
+	margin: 0 auto;
+	background: 0 0 / 100% no-repeat
+		url(/examples/ink/sg-car-radio-dashboard.svg);
+	font-family: 'Shantell Sans', sans-serif;
+	text-align: center;
+	user-select: none;
+}
+
+.car-radio > :not(.said),
+.car-radio::before,
+.car-radio::after {
+	position: absolute;
+	box-sizing: border-box;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	background-color: transparent;
+	background-repeat: no-repeat;
+}
+
+/* The red needle across the lit dial. */
+.car-radio .needle {
+	top: calc(101 * var(--u));
+	left: calc((29 + var(--at) * 132) * var(--u));
+	width: calc(2 * var(--u));
+	height: calc(32 * var(--u));
+	border-radius: calc(1 * var(--u));
+	background-color: #d8433a;
+}
+
+.car-radio .knob {
+	top: calc(96 * var(--u));
+	left: calc(178 * var(--u));
+	width: calc(44 * var(--u));
+	aspect-ratio: 1;
+	border-radius: 50%;
+	background-image:
+		url(/examples/ink/sg-car-radio-knob.svg);
+	background-size: 100%;
+	rotate: calc((var(--mhz) - 87.5) * 90deg);
+	cursor: grab;
+	touch-action: none;
+}
+
+.car-radio .knob:active {
+	cursor: grabbing;
+}
+
+/* The fuse, its legs hidden in the slot below
+   the button, and the panel's word for it. */
+.car-radio .fuse {
+	top: calc(163 * var(--u));
+	left: calc(38 * var(--u));
+	width: calc(28 * var(--u));
+	height: calc(29 * var(--u));
+	padding-top: calc(1 * var(--u));
+	background-image:
+		url(/examples/ink/sg-car-radio-fuse.svg);
+	background-size: calc(12 * var(--u)) auto;
+	background-position: 50% calc(14 * var(--u));
+	color: inherit;
+	font: inherit;
+	font-size: calc(9 * var(--u));
+	font-weight: 700;
+	line-height: 1;
+	display: flex;
+	justify-content: center;
+	align-items: start;
+	cursor: pointer;
+}
+
+.car-radio :focus-visible {
+	outline: 2px dashed;
+	outline-offset: 2px;
+}
+
+/* The stereo lamp, and what the speaker plays. */
+.car-radio::before,
+.car-radio::after {
+	content: '';
+	background-size: 200% 100%;
+	pointer-events: none;
+}
+
+.car-radio::before {
+	top: calc(123.5 * var(--u));
+	left: calc(83 * var(--u));
+	width: calc(10 * var(--u));
+	aspect-ratio: 1;
+	background-image:
+		url(/examples/ink/sg-car-radio-lamp.svg);
+}
+
+.car-radio::after {
+	top: calc(160 * var(--u));
+	left: calc(118 * var(--u));
+	width: calc(72 * var(--u));
+	aspect-ratio: 60 / 40;
+	background-image:
+		url(/examples/ink/sg-car-radio-sound.svg);
+}
+
+.car-radio[data-lit='true']::before,
+.car-radio[data-lit='true']::after {
+	background-position-x: 100%;
+}
+
+.car-radio .said {
+	min-height: 2.6em;
+	margin: calc(202 * var(--u)) 0 0;
+	font-weight: 700;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.car-radio .needle {
+		transition: left 0.2s ease-out;
+	}
+
+	.car-radio .knob {
+		transition: rotate 0.2s ease-out;
+	}
+
+	.car-radio .fuse {
+		transition: background-position-y 0.1s;
+	}
+}
+
+/* Held down, the fuse is pulled up out of
+   its slot. */
+.car-radio .fuse:active {
+	background-position-y: calc(5 * var(--u));
+}
+```
+</Code>
+
+## A saved value is ready before the page is shown
+
+A user saved night mode. Read that too late, and the page shows day first, then snaps to night. `storage()` reads it before the page appears.
+
+Press Play. The left page uses `storage()`; the right one reads too late.
+
+<FlashSlow />
+
+<Collapsible sprite="bulb" summary="How do I style the page by a saved value?">
+
+Use it like any other value. Here it is a class name:
+
+```tsui
+let mode = storage('mode', 'day');
+
+<main class={mode}>
+	<h1>The Pondside Post</h1>
+</main>
+```
+
+Then style that class:
+
+```css
+.night {
+	background: black;
+}
+```
+
+</Collapsible>
+
+## One key is one saved value, on every page
+
+A value saved on one page can be read on any other page. Use the same key.
+
+Both pages of this newspaper ask about cookies with the same key. Press Accept, then open Sport: it does not ask again.
+
+<Code steps={[{ label: 'Accept on the front page, then open Sport: no banner.', presses: 'Accept' }, { label: "In pages.tsui, change `Sport`'s key to `'sport-cookies'`. Press Cookies: ask again, accept on the front page, then open Sport: it asks again.", source: "storage('sport-cookies'" }]}>
+```tsui title="pondside.tsui"
+import { state } from '@markless/core';
+import { Front, Sport } from './pages.tsui';
+
+const titles = {
+	front: 'Front page',
+	sport: 'Sport',
+};
+type Page = keyof typeof titles;
+const pages: Page[] = ['front', 'sport'];
+
+export default function Pondside() @{
+	let page = state<Page>('front');
+
+	<section class="pondside" data-page={page}>
+		<p class="address">
+			pondside-post.example/
+			{page === 'front' ? '' : page}
+		</p>
+		<b class="masthead">The Pondside Post</b>
+
+		<nav class="links">
+			@for (const link of pages; key link) {
+				<a
+					href={'#' + link}
+					aria-current={
+					link === page ? 'page' : 'false'
+				}
+					onClick={(event) => {
+						event.preventDefault();
+						page = link;
+					}}
+				>
+					{titles[link]}
+				</a>
+			}
+		</nav>
+
+		<Front />
+
+		<Sport />
+	</section>
+}
+```
+```tsui title="pages.tsui"
+import { storage } from '@markless/core';
+import Banner from './banner.tsui';
+
+export function Front() @{
+	let cookies =
+		storage('pondside-cookies', 'ask');
+
+	<article class="page front">
+		<p class="headline">
+			Goose wins seat on town council
+		</p>
+
+		<Banner
+			shown={cookies === 'ask'}
+			onAnswer={(answer) => (cookies = answer)}
+		/>
+	</article>
+}
+
+export function Sport() @{
+	let cookies =
+		storage('pondside-cookies', 'ask');
+
+	<article class="page sport">
+		<p class="headline">
+			Cheese wins the cheese race, again
+		</p>
+
+		<Banner
+			shown={cookies === 'ask'}
+			onAnswer={(answer) => (cookies = answer)}
+		/>
+	</article>
+}
+```
+```tsui title="banner.tsui"
+export default function Banner({
+	shown,
+	onAnswer,
+}: {
+	shown: boolean;
+	onAnswer: (answer: string) => void;
+}) @{
+	@if (shown) {
+		<aside class="cookie-banner">
+			<p>
+				Read all about it.
+				But first, cookies.
+			</p>
+
+			<button onClick={() => onAnswer('yes')}>
+				Accept
+			</button>
+			<button onClick={() => onAnswer('no')}>
+				Decline
+			</button>
+		</aside>
+	} @else {
+		<button
+			class="again"
+			onClick={() => onAnswer('ask')}
+		>
+			Cookies: ask again
+		</button>
+	}
+}
+```
+```css title="style.css"
+/* The window is 200 x 236 units of --u. */
+.pondside {
+	--u: calc(100cqw / 200);
+	container-type: inline-size;
+	position: relative;
+	width: 100%;
+	max-width: 20rem;
+	aspect-ratio: 200 / 236;
+	margin: 0 auto;
+	background: 0 0 / 100% no-repeat
+		url(/examples/ink/storage-gazette-window.svg);
+	font-family: 'Shantell Sans', sans-serif;
+	line-height: 1.2;
+}
+
+.pondside > * {
+	position: absolute;
+	margin: 0;
+	font-size: calc(9.5 * var(--u));
+}
+
+/* Each page's photo and columns. */
+.pondside::before {
+	content: '';
+	position: absolute;
+	top: calc(110 * var(--u));
+	left: calc(6 * var(--u));
+	width: calc(188 * var(--u));
+	aspect-ratio: 188 / 120;
+	background: 0 0 / 200% 100% no-repeat
+		url(/examples/ink/storage-gazette-pages.svg);
+}
+
+.pondside[data-page='sport']::before {
+	background-position-x: 100%;
+}
+
+.pondside .address {
+	top: calc(6.5 * var(--u));
+	left: calc(40 * var(--u));
+	font-size: max(calc(7 * var(--u)), 0.6rem);
+	line-height: calc(11 * var(--u));
+	opacity: 0.8;
+}
+
+.pondside .masthead {
+	top: calc(25 * var(--u));
+	left: 0;
+	right: 0;
+	font-size: calc(19 * var(--u));
+	text-align: center;
+	letter-spacing: 0.04em;
+}
+
+.pondside .links {
+	top: calc(56 * var(--u));
+	left: calc(10 * var(--u));
+	display: flex;
+	gap: calc(12 * var(--u));
+}
+
+.pondside a {
+	color: inherit;
+	text-decoration: none;
+}
+
+.pondside a[aria-current='page'] {
+	font-weight: 700;
+	text-decoration: underline 2px;
+	text-underline-offset: 3px;
+}
+
+.pondside .page {
+	inset: calc(71 * var(--u)) calc(7 * var(--u))
+		auto;
+	height: calc(64 * var(--u));
+}
+
+.pondside .headline {
+	padding: 0 calc(3 * var(--u));
+	font-size: calc(11 * var(--u));
+	font-weight: 700;
+	line-height: 1.1;
+}
+
+/* Only the open page's article shows. */
+.pondside[data-page='front'] .sport,
+.pondside[data-page='sport'] .front {
+	display: none;
+}
+
+/* Across the bottom of the window, over the
+   story. */
+.pondside .cookie-banner {
+	position: absolute;
+	inset: calc(86 * var(--u)) 0 auto;
+	height: calc(64 * var(--u));
+	box-sizing: border-box;
+	display: flex;
+	flex-wrap: wrap;
+	align-content: center;
+	gap: calc(5 * var(--u)) calc(7 * var(--u));
+	padding: calc(3 * var(--u)) calc(10 * var(--u))
+		calc(7 * var(--u)) calc(44 * var(--u));
+	background: 0 0 / 100% no-repeat
+		url(/examples/ink/storage-gazette-banner.svg);
+	color: #2d2a24;
+	font-size: calc(9.5 * var(--u));
+}
+
+.pondside .cookie-banner p {
+	flex-basis: 100%;
+	margin: 0;
+	font-weight: 700;
+}
+
+.pondside button {
+	padding: 0.1em 0.7em;
+	border: 2px solid;
+	border-radius: 0.4em;
+	background: none;
+	color: inherit;
+	font: inherit;
+	cursor: pointer;
+	user-select: none;
+	-webkit-user-select: none;
+}
+
+/* Once answered, Cookies in the page links asks
+   again. */
+.pondside .again {
+	position: absolute;
+	top: calc(-15 * var(--u));
+	right: calc(3 * var(--u));
+	padding: 0 calc(3 * var(--u));
+	border: 1.5px solid;
+	border-radius: calc(2 * var(--u));
+	font-size: calc(7.5 * var(--u));
+}
+
+.pondside :focus-visible {
+	outline: 2px dashed;
+	outline-offset: 2px;
+}
+```
+</Code>
+
+
+<Collapsible sprite="bulb" summary="What if the page is open in two tabs?">
+
+Every tab shows the same value. You write nothing for this.
+
+- **Change it in tab A:** tab B shows the new value straight away.
+- **Change it in both:** the last change wins, in every tab.
+- **The user is typing in tab B:** the field keeps their text until they leave it.
+
+</Collapsible>
+
+<Collapsible sprite="bulb" summary="Can storage keep a number or a list?">
+
+Storage keeps text. Turn the value into text to save it, and back to read it.
+
+A number:
+
+```ts
+best = String(12);
+Number(best) + 1; // 13
+```
+
+A list:
+
+```ts
+saved = JSON.stringify(['milk', 'eggs']);
+JSON.parse(saved); // ['milk', 'eggs']
+```
+
+Skip the step back, and `best + 1` is `'121'`.
+
+</Collapsible>
+
+<Collapsible sprite="balance" summary="Coming from React?">
+
+In React:
+
+```tsx title="React"
+const [mode, setMode] = useState('day');
+
+useEffect(() => {
+	const saved = localStorage.getItem('mode');
+	if (saved) setMode(saved);
+}, []);
+
+useEffect(() => {
+	localStorage.setItem('mode', mode);
+}, [mode]);
+```
+
+Here:
+
+```tsui title="Markless"
+let mode = storage('mode', 'day');
+```
+
+The React page shows `'day'` until the first effect runs.
+
+</Collapsible>
+
+When several components need the same value while the page is open, [share it with `shared()`](/build/shared).

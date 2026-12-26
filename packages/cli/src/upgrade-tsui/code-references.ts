@@ -21,6 +21,8 @@ export type CodeResult = {
 	readonly edits: Edit[];
 	readonly mentions: Mention[];
 	readonly broken: boolean;
+	/** The formatter's settings no longer leave the pages out. */
+	formatsPages: boolean;
 };
 
 type Snippet = { readonly owner: string; readonly source: string; readonly base: number };
@@ -39,6 +41,12 @@ const GLOB_LISTS = new Set([
 	'include',
 	'includes',
 ]);
+// Starters up to 0.26 kept their pages from the formatter, which could not write them yet.
+const UNFORMATTED_PAGES = '**/*.tsrx';
+const STARTER_COMMENT = [
+	" oxfmt 0.68 ends each page's template with `;`, which the Markless docs do not write,",
+	' and pnpm rewrites pnpm-workspace.yaml in its own layout whenever it records a setting.',
+] as const;
 const ENTRY_KEYS = new Set(['entry', 'input']);
 const MODULE_CALLS = new Set([
 	'doMock',
@@ -89,11 +97,11 @@ export function findCodeReferences(input: {
 			const isPage = path.endsWith(OLD_ENDING) || path.endsWith(NEW_ENDING);
 			const id = isPage ? path.slice(0, -OLD_ENDING.length) + pageEnding : path;
 			paths.set(path, id);
-			results.set(path, { edits: [], mentions: [], broken: false });
+			results.set(path, { edits: [], mentions: [], broken: false, formatsPages: false });
 			add(id, { owner: path, source, base: 0 });
 		} else if (mdx && isMdxFile(path)) {
 			const { snippets: found, broken } = mdxSnippets(source, mdx);
-			results.set(path, { edits: [], mentions: [], broken });
+			results.set(path, { edits: [], mentions: [], broken, formatsPages: false });
 			for (const [index, snippet] of found.entries())
 				add(`${path}~${index}${pageEnding}`, { owner: path, ...snippet });
 		}
@@ -107,6 +115,7 @@ export function findCodeReferences(input: {
 		const file = project.files.get(id)!;
 		const result = results.get(snippet.owner)!;
 		const found = readModule(file, snippet, input, pathEndings, parser.walk);
+		if (found.formatsPages) result.formatsPages = true;
 		for (const edit of found.edits)
 			result.edits.push({
 				start: edit.start + snippet.base,
@@ -129,11 +138,12 @@ function readModule(
 	{ resolve, moves }: { readonly resolve: Resolver; readonly moves: ReadonlyMap<string, string> },
 	pathEndings: ReadonlySet<string>,
 	walk: Parser['walk'],
-): Pick<CodeResult, 'edits' | 'mentions'> {
+): Omit<CodeResult, 'broken'> {
 	const { owner, source } = snippet;
 	const edits: Edit[] = [];
 	const mentions: Mention[] = [];
 	const isConfig = CONFIG_FILE.test(basename(owner));
+	let formatsPages = false;
 
 	const newText = (text: string, reference: Reference): string | null | undefined => {
 		if (reference === 'glob') return renamedGlob(text);
@@ -161,6 +171,11 @@ function readModule(
 	const visit = (node: Node, text: string, context: WalkContext) => {
 		if (!namesOldFiles(text)) return;
 		const reference = referenceOf(node, context, isConfig);
+		if (isConfig && text === UNFORMATTED_PAGES && isFormatterIgnore(context)) {
+			formatsPages = true;
+			edits.push(withoutElement(node, context), ...starterComment(file));
+			return;
+		}
 		const [start, end] = [node.start + 1, node.end - 1];
 		const replacement = reference && newText(text, reference);
 		if (replacement && source.slice(start, end) === text)
@@ -207,7 +222,7 @@ function readModule(
 	});
 	for (const comment of file.comments)
 		if (namesOldFiles(comment.value)) mentions.push({ kind: 'comment', offset: comment.start });
-	return { edits, mentions };
+	return { edits, mentions, formatsPages };
 }
 
 const endsAPath = (node: Node, text: string) =>
@@ -306,6 +321,36 @@ function isConfigPath(node: Node, context: WalkContext): boolean {
 		if (name && (GLOB_LISTS.has(name) || ENTRY_KEYS.has(name))) return true;
 	}
 	return false;
+}
+
+/** An entry of `fmt: { ignorePatterns: [...] }`, the formatter's part of a Vite config. */
+function isFormatterIgnore(context: WalkContext): boolean {
+	const [list, patterns, , formatter] = context.ancestors().toReversed();
+	return (
+		list?.type === 'ArrayExpression' &&
+		isPropertyNamed(patterns, 'ignorePatterns') &&
+		isPropertyNamed(formatter, 'fmt')
+	);
+}
+
+const isPropertyNamed = (node: Node | undefined, name: string) =>
+	node?.type === 'Property' && node.key.type === 'Identifier' && node.key.name === name;
+
+function withoutElement(node: Node, { parent, index }: WalkContext): Edit {
+	const elements = parent?.type === 'ArrayExpression' ? parent.elements : [];
+	const [before, after] = [elements[index! - 1], elements[index! + 1]];
+	if (after) return { start: node.start, end: after.start, text: '' };
+	if (before) return { start: before.end, end: node.end, text: '' };
+	return { start: parent!.start + 1, end: parent!.end - 1, text: '' };
+}
+
+/** The starter's comment gave a reason for each of its two entries; the one for the pages goes. */
+function starterComment({ comments }: SourceFile): Edit[] {
+	const at = comments.findIndex(({ value }) => value === STARTER_COMMENT[0]);
+	const next = comments[at + 1];
+	if (at === -1 || next?.value !== STARTER_COMMENT[1]) return [];
+	const text = `//${next.value.replace('and ', '')}`;
+	return [{ start: comments[at]!.start, end: next.end, text }];
 }
 
 /** The JavaScript in an MDX page, each piece with its place in the page. */

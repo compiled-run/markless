@@ -1,0 +1,21 @@
+{
+	"event": "how-it-works-resuming-chess-capture",
+	"range": [60, 350],
+	"loudness": -2,
+	"takes": [
+		{
+			"take": "a",
+			"says": "Piece knocks piece: three real recordings of chess pieces hitting each other, two of them a quick double knock; plays with the set-down when a piece takes another",
+			"vary": { "pitch": 0.5, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/629182.mp3@11310+170", "freesound/629182.mp3@13075+170", "freesound/629182.mp3@28730+140"],
+					"filters": [{ "type": "highpass", "freq": 120 }],
+					"env": { "points": [[0, 1], [100, 1], [170, 0]] },
+					"gain": 0
+				}
+			],
+			"bus": { "tail": -46, "fade": 15 }
+		}
+	]
+}

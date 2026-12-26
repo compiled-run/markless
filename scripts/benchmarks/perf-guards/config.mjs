@@ -38,6 +38,7 @@ export const BUDGETS = {
 	// Gzip is not additive: a PR's download growth measured up to 48 B more in the merge queue than on its own run (42 queue runs, 2026-10-30 to 11-11).
 	loadDownloadCompositionBytes: 48,
 	// The <Code> playground's prefetch moves with every compiler, bundler and runtime change: 24 open PRs on 2026-11-17 moved docs / by -71 to +1,713 B each, about 6 KB together.
+	// What scrolling a docs page downloads is the same playground's code, so it has the same room.
 	loadPlaygroundGrowthBytes: 16 * 1024,
 	runtimeModuleGrowthBytes: 128,
 	constructGlueGrowthBytes: 24,

@@ -1,0 +1,111 @@
+{
+	"event": "home-pool-pocket",
+	"range": [
+		235,
+		760
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "A ball drops into a wooden pool table",
+			"vary": {
+				"pitch": 0.22,
+				"gain": 0.4
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/441857.mp3@0+680"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 72
+						}
+					]
+				}
+			],
+			"bus": {
+				"tail": -48,
+				"fade": 40
+			}
+		},
+		{
+			"take": "b",
+			"says": "A deeper pocket with a short rumble",
+			"vary": {
+				"pitch": 0.22,
+				"gain": 0.4
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/763601.mp3@2516+530",
+						"freesound/763601.mp3@3829+520",
+						"freesound/763601.mp3@4812+560"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 95
+						}
+					]
+				}
+			],
+			"bus": {
+				"tail": -48,
+				"fade": 75
+			}
+		},
+		{
+			"take": "c",
+			"says": "The rattle of a snooker ball in the return",
+			"vary": {
+				"pitch": 0.22,
+				"gain": 0.4
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/365525.mp3@2646+506"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 130
+						}
+					]
+				}
+			],
+			"bus": {
+				"tail": -48,
+				"fade": 62
+			}
+		},
+		{
+			"take": "d",
+			"says": "Two quick knocks inside the pocket",
+			"vary": {
+				"pitch": 0.22,
+				"gain": 0.4
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/441857.mp3@293+365"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 90
+						}
+					]
+				}
+			],
+			"bus": {
+				"tail": -48,
+				"fade": 32
+			}
+		}
+	]
+}

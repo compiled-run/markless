@@ -1,0 +1,19 @@
+{
+	"event": "middleware-locals-r6-5-robin",
+	"range": [700, 1400],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Ruby the robin sings: one real phrase of a European robin's song (Sacha.Julien), about a second of its liquid warble",
+			"vary": { "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/725201.mp3@7550+1250", "freesound/725201.mp3@139550+1050", "freesound/725201.mp3@22950+950"],
+					"filters": [{ "type": "highpass", "freq": 900 }],
+					"env": { "attack": 8, "hold": 800, "decay": 220 }
+				}
+			],
+			"bus": { "tail": -50, "fade": 60 }
+		}
+	]
+}

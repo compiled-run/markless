@@ -1,0 +1,54 @@
+{
+	"event": "site-menu-concepts-strike",
+	"range": [
+		60,
+		260
+	],
+	"loudness": -8,
+	"takes": [
+		{
+			"take": "a",
+			"says": "Jar tag cross-out: one quick felt-pen line on paper, about 180 ms, as the 3 is struck through",
+			"vary": {
+				"pitch": 0.5,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/428338.mp3@215+190",
+						"freesound/428338.mp3@1365+190",
+						"freesound/428338.mp3@1440+185"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 300
+						}
+					],
+					"env": {
+						"points": [
+							[
+								0,
+								1
+							],
+							[
+								114,
+								0.55
+							],
+							[
+								190,
+								0
+							]
+						]
+					},
+					"gain": 0
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 20
+			}
+		}
+	]
+}

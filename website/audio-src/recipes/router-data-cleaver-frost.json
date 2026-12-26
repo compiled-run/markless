@@ -1,0 +1,19 @@
+{
+	"event": "router-data-cleaver-frost",
+	"range": [150, 400],
+	"takes": [
+		{
+			"take": "a",
+			"says": "The frost rune lights: a real glass tinkle (FunWithSound), bright and cold",
+			"vary": { "pitch": 0.8, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/390735.mp3@135+300"],
+					"env": { "attack": 1, "decay": 280 },
+					"filters": [{ "type": "highpass", "freq": 600 }]
+				}
+			],
+			"bus": { "tail": -46, "fade": 40 }
+		}
+	]
+}

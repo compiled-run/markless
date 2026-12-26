@@ -2,7 +2,9 @@ import { box } from '@async/witness';
 import { chromium, expect } from '@playwright/test';
 import { unwatched } from '../../scripts/test-utils/unwatched-box.ts';
 
-const SLOW_SOURCE = `export function loadForecast(ms: number) {
+// Added to rooms.ts, so the starter still runs until the entry file changes too.
+const SLOW_SOURCE = `
+export function loadReview(ms: number) {
 	return new Promise<string>((done) => {
 		setTimeout(() => done('Lovely and lemony'), ms);
 	});
@@ -10,10 +12,10 @@ const SLOW_SOURCE = `export function loadForecast(ms: number) {
 `;
 
 const REVIEWS = `import { computed } from '@markless/core';
-import { loadForecast } from './forecast.ts';
+import { loadReview } from './rooms.ts';
 
 export default function Reviews() @{
-	const text = computed(async () => loadForecast(1500));
+	const text = computed(async () => loadReview(1500));
 
 	<section>
 		<h2>Reviews</h2>
@@ -37,6 +39,8 @@ export default box(
 	},
 	async ({ pipeline, receipt }) => {
 		const server = await pipeline.dev({ config: unwatched });
+		// A page's first compile writes its code-block modules, and a new module file reloads open pages.
+		expect((await fetch(new URL('/concepts/async', server.url))).status).toBe(200);
 		const browser = await chromium.launch({ headless: true });
 		const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
 		const errors: string[] = [];
@@ -54,12 +58,13 @@ export default box(
 			const runAgain = block.getByRole('button', { name: 'Run again' });
 			await runAgain.click();
 			const result = page.frameLocator('iframe.code-frame').first();
-			await expect(result.locator('body')).toContainText('Sunny, 31°', { timeout: 60_000 });
+			await expect(result.locator('body')).toContainText('In the corridor', { timeout: 60_000 });
 
-			await block.getByRole('tab', { name: 'forecast.ts', exact: true }).click();
-			await block.getByRole('textbox', { name: /^forecast\.ts,/ }).fill(SLOW_SOURCE);
-			await block.getByRole('tab', { name: 'forecast.tsui', exact: true }).click();
-			await block.getByRole('textbox', { name: /^forecast\.tsui,/ }).fill(REVIEWS);
+			await block.getByRole('tab', { name: 'rooms.ts', exact: true }).click();
+			const rooms = block.getByRole('textbox', { name: /^rooms\.ts,/ });
+			await rooms.fill((await rooms.inputValue()) + SLOW_SOURCE);
+			await block.getByRole('tab', { name: 'corridor.tsui', exact: true }).click();
+			await block.getByRole('textbox', { name: /^corridor\.tsui,/ }).fill(REVIEWS);
 			await expect(result.locator('body')).toContainText('Lovely and lemony', { timeout: 30_000 });
 
 			for (const wait of [300, 400, 500]) {

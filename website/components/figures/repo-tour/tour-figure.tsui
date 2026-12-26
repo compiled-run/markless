@@ -15,6 +15,7 @@ export default function TourFigure() @{
 	const label = computed(() => (stop === LAST ? 'Start again' : 'Next stop'));
 	const go = (to: number) => {
 		stop = Math.max(0, Math.min(LAST, to));
+		side = -1;
 		said = 'Stop ' + (stop + 1) + ' of ' + STOPS.length + ', ' + STOPS[stop]!.name + '. ' + STOPS[stop]!.says;
 	};
 	const next = () => go(stop === LAST ? 0 : stop + 1);
@@ -51,13 +52,15 @@ export default function TourFigure() @{
 				if (dx > 40) return go(stop - 1);
 				const hit = (event.target as Element).closest('[data-stop]');
 				if (hit) go(Number(hit.getAttribute('data-stop')));
+				const branch = (event.target as Element).closest('[data-side]');
+				if (branch) side = Number(branch.getAttribute('data-side'));
 			}}
 			onPointerMove={(event) => {
 				const hit = (event.target as Element).closest('[data-side]');
 				side = hit ? Number(hit.getAttribute('data-side')) : -1;
 			}}
-			onPointerLeave={() => {
-				side = -1;
+			onPointerLeave={(event) => {
+				if (event.pointerType === 'mouse') side = -1;
 				swipeFrom = -1;
 			}}
 		>
@@ -128,7 +131,7 @@ export default function TourFigure() @{
 			>
 				@for (const s of art.stops; key s.key) {
 					<li>
-						<button type="button" class={'dot' + (stop === s.key ? ' on' : '')} aria-current={stop === s.key ? 'step' : 'false'} data-dot={s.key}>
+						<button type="button" class={'dot' + (stop === s.key ? ' on' : '')} aria-current={stop === s.key ? 'step' : 'false'} data-dot={s.key} data-sound="rival-3-middle">
 							{s.name}
 						</button>
 					</li>
@@ -140,7 +143,7 @@ export default function TourFigure() @{
 		</div>
 		<p class="caption">{caption}</p>
 		<figcaption class="sr">
-			A pen-and-ink map of the Markless repo. An inked route runs through core, compiler, bundler, router on the server, serializer, web in the browser, runtime and the browser. A card for map.tsui rides it, and each stop opens a panel with that package's real folder and key files. Create-markless, ui, vitest-browser and analyzer sit on branches off the route.
+			A painted map of the Markless repo. A red route runs through core, compiler, bundler, router, serializer, web, runtime and the browser. A card for map.tsui rides it, and each stop opens a panel with that package's real folder and key files. Create-markless, ui, vitest-browser and analyzer sit on branches off the route.
 		</figcaption>
 		<p class="sr" aria-live="polite">{said}</p>
 		<style>
@@ -165,17 +168,27 @@ export default function TourFigure() @{
 				overflow: visible;
 				touch-action: pan-y;
 				user-select: none;
-				--sheet: color-mix(in oklch, var(--paper) 50%, white);
-				--sheet-ink: var(--ink);
+				--sheet: #fbf3e2;
+				--sheet-ink: #2d2a24;
 				--shade: color-mix(in oklch, var(--ink) 24%, transparent);
 				--shade-ink: var(--ink);
-				--line: color-mix(in oklch, var(--purple, oklch(60% 0.12 300)) 55%, var(--ink));
 
 				html.dark & {
-					--sheet: var(--figure-sheet);
 					--shade: var(--figure-shade);
 					--shade-ink: var(--figure-hatch);
 				}
+			}
+
+			.land {
+				fill: #9fcf86;
+			}
+
+			.river {
+				fill: #5aa7db;
+			}
+
+			.station {
+				fill: #fffaf0;
 			}
 
 			.sheet-paper {
@@ -223,35 +236,25 @@ export default function TourFigure() @{
 			}
 
 			.route {
-				fill: var(--line);
-				opacity: 0.85;
+				fill: #d9443a;
 			}
 
 			.route-core {
-				fill: var(--sheet);
-				opacity: 0.7;
+				fill: #fbf3e2;
 			}
 
 			.folder-fill,
 			.map-fill {
-				fill: color-mix(in oklch, var(--yellow) 30%, var(--sheet));
-
-				html.dark & {
-					fill: color-mix(in oklch, var(--yellow) 30%, color-mix(in oklch, var(--cream) 50%, white));
-				}
+				fill: #f2c55c;
 			}
 
 			.pin-fill {
-				fill: var(--pink);
+				fill: #e0567a;
 			}
 
 			.here-wash {
-				fill: var(--yellow);
-				opacity: 0.8;
-
-				html.dark & {
-					opacity: 1;
-				}
+				fill: #f6c83e;
+				mix-blend-mode: multiply;
 			}
 
 			text {
@@ -286,7 +289,6 @@ export default function TourFigure() @{
 				font-weight: 700;
 			}
 
-			.hand,
 			.side-label {
 				font-family: 'Joy Elia', system-ui, sans-serif;
 				font-size: 10px;
@@ -317,13 +319,8 @@ export default function TourFigure() @{
 				cursor: pointer;
 			}
 
-			.stop-hit:hover,
 			.side-hit.on {
-				fill: color-mix(in oklch, var(--yellow) 28%, transparent);
-
-				html.dark & {
-					fill: color-mix(in oklch, var(--ink) 12%, transparent);
-				}
+				fill: rgb(255 250 240 / 0.45);
 			}
 
 			.side-hit {

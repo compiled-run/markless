@@ -1,0 +1,74 @@
+{
+	"event": "build-storage-radio-country-edge",
+	"range": [
+		3500,
+		4500
+	],
+	"loudness": -11,
+	"bitrate": 64,
+	"takes": [
+		{
+			"take": "a",
+			"says": "105.8, Truckers Country a step or two off, loops: four seconds of take A's recording muffled, fading in and out as the signal comes and goes, noise rushing in at each dip and a faint whistle drifting over it",
+			"vary": {
+				"gain": 0
+			},
+			"layers": [
+				{
+					"files": [
+						"synth-radio/edge-country-a-1.wav",
+						"synth-radio/edge-country-a-2.wav",
+						"synth-radio/edge-country-a-3.wav"
+					]
+				}
+			],
+			"bus": {
+				"tail": -90,
+				"fade": 0,
+				"loop": 300
+			}
+		},
+		{
+			"take": "b",
+			"says": "105.8, Truckers Country a step or two off, loops: four seconds of take B's recording muffled, fading in and out as the signal comes and goes, noise rushing in at each dip and a faint whistle drifting over it",
+			"vary": {
+				"gain": 0
+			},
+			"layers": [
+				{
+					"files": [
+						"synth-radio/edge-country-b-1.wav",
+						"synth-radio/edge-country-b-2.wav",
+						"synth-radio/edge-country-b-3.wav"
+					]
+				}
+			],
+			"bus": {
+				"tail": -90,
+				"fade": 0,
+				"loop": 300
+			}
+		},
+		{
+			"take": "c",
+			"says": "105.8, Truckers Country a step or two off, loops: four seconds of take C's recording muffled, fading in and out as the signal comes and goes, noise rushing in at each dip and a faint whistle drifting over it",
+			"vary": {
+				"gain": 0
+			},
+			"layers": [
+				{
+					"files": [
+						"synth-radio/edge-country-c-1.wav",
+						"synth-radio/edge-country-c-2.wav",
+						"synth-radio/edge-country-c-3.wav"
+					]
+				}
+			],
+			"bus": {
+				"tail": -90,
+				"fade": 0,
+				"loop": 300
+			}
+		}
+	]
+}

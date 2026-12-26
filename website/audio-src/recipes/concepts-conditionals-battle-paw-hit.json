@@ -1,0 +1,35 @@
+{
+	"event": "concepts-conditionals-battle-paw-hit",
+	"range": [
+		100,
+		500
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Paw lands: a Kenney medium punch, one soft thump, about 300 ms",
+			"vary": {
+				"pitch": 1,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"impact/impactPunch_medium_000.ogg",
+						"impact/impactPunch_medium_001.ogg",
+						"impact/impactPunch_medium_002.ogg"
+					],
+					"env": {
+						"attack": 0.3,
+						"decay": 350
+					},
+					"gain": 0
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 30
+			}
+		}
+	]
+}

@@ -1,0 +1,45 @@
+{
+	"event": "concepts-conditionals-room-door-open",
+	"range": [
+		300,
+		800
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Door opens: a real door latch and the start of its creak, about 600 ms, as the hero steps through",
+			"vary": {
+				"pitch": 1,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/244425.mp3@440+620"
+					],
+					"env": {
+						"points": [
+							[
+								0,
+								1
+							],
+							[
+								450,
+								0.8
+							],
+							[
+								620,
+								0
+							]
+						]
+					},
+					"gain": 0
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 60
+			}
+		}
+	]
+}
