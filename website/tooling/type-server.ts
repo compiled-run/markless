@@ -93,6 +93,10 @@ export class TypeServer {
 		return report?.items ?? [];
 	}
 
+	stop(): void {
+		this.#process.kill();
+	}
+
 	#request(method: string, params: object): Promise<unknown> {
 		const id = ++this.#nextId;
 		this.#holdProcess(true);

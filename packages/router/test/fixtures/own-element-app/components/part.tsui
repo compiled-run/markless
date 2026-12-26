@@ -1,0 +1,20 @@
+import { element, state } from '@markless/core';
+import Press from './press.tsui';
+
+// Reads its own element from its own button, and from a callback it gives to another component.
+export default function Part({ name }: { readonly name: string }) @{
+	const box = element<HTMLButtonElement | undefined>();
+	let read = state('');
+	let called = state('');
+
+	<section>
+		<button type="button" el={box} data-part={name} onClick={() => {
+			read = box?.dataset.part === name ? `own ${name}` : `other than ${name}`;
+		}}>{name}</button>
+		<output>{read}</output>
+		<Press onPress={() => {
+			called = box?.dataset.part === name ? `own ${name}` : `other than ${name}`;
+		}}>Call</Press>
+		<output data-called>{called}</output>
+	</section>
+}

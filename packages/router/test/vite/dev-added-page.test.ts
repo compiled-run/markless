@@ -18,6 +18,10 @@ beforeAll(async () => {
 	root = await realpath(await mkdtemp(join(tmpdir(), 'markless-dev-added-page-')));
 	await mkdir(join(root, 'pages'));
 	await writeFile(join(root, 'pages/index.tsui'), component('Home'));
+	await writeFile(join(root, 'pages/leaving.tsui'), component('Leaving'));
+	await mkdir(join(root, 'api'));
+	for (const name of ['leaving', 'staying'])
+		await writeFile(join(root, `api/${name}.ts`), `export default () => ({ name: '${name}' });\n`);
 	await mkdir(join(root, 'node_modules/@markless'), { recursive: true });
 	for (const pkg of ['core', 'router'])
 		await symlink(join(packagesRoot, pkg), join(root, 'node_modules/@markless', pkg), 'dir');
@@ -61,4 +65,17 @@ test('a page added while the dev server runs opens, also after a page file the r
 	} finally {
 		await browser.close();
 	}
+});
+
+test.each([
+	['an endpoint', 'api/leaving.ts', '/api/leaving'],
+	['a page', 'pages/leaving.tsui', '/leaving'],
+])('%s deleted while the dev server runs answers 404 from the next request', async (_, file, path) => {
+	expect(await status(path)).toBe(200);
+	const removed = dev.removed(join(root, file));
+	await rm(join(root, file));
+	await removed;
+	expect(await status(path), dev.output()).toBe(404);
+	expect(await status('/api/staying')).toBe(200);
+	expect(await status('/')).toBe(200);
 });

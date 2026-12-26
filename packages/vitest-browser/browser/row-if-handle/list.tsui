@@ -1,0 +1,18 @@
+import Note from './note.tsui';
+import Section from './section.tsui';
+
+export type Step = { readonly id: string; readonly isNote: boolean };
+
+export default function List({ steps }: { readonly steps: readonly Step[] }) @{
+	<Section>
+		@for (const step of steps; key step.id) {
+			<div>
+				@if (step.isNote) {
+					<Note text={step.id} onRead={() => {}} />
+				} @else {
+					<i>{step.id}</i>
+				}
+			</div>
+		}
+	</Section>
+}

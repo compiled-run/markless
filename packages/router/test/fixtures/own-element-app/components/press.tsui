@@ -1,0 +1,5 @@
+import type { Children } from '@markless/core';
+
+export default function Press({ onPress, children }: { readonly onPress: () => void; readonly children: Children }) @{
+	<button type="button" onClick={() => onPress()}>{children}</button>
+}

@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, beforeAll, expect, test } from 'vitest';
@@ -204,3 +205,42 @@ test('a fragment that leaves out its @markless/core import still gets real types
 	expect(signatureOf('toDateString')).toBe('(method) Date.toDateString(): string');
 	expect(infos.every((info) => info.start + info.length <= code.length)).toBe(true);
 });
+
+const processes = () =>
+	execFileSync('ps', ['-A', '-o', 'pid=,ppid=,command='], { encoding: 'utf8' })
+		.split('\n')
+		.map((line) => /^\s*(\d+)\s+(\d+)\s+(.*)$/.exec(line))
+		.filter((match) => match !== null)
+		.map(([, pid, parent, command]) => ({ command, parent: Number(parent), pid: Number(pid) }));
+
+/** The content mappers this test's own language server and input reader run. */
+function contentMappers(): readonly number[] {
+	const all = processes();
+	const below = new Set([process.pid]);
+	for (let size = 0; size !== below.size; ) {
+		size = below.size;
+		for (const { parent, pid } of all) if (below.has(parent)) below.add(pid);
+	}
+	return all
+		.filter(({ command, pid }) => below.has(pid) && command.includes('compiler/content-mapper'))
+		.map(({ pid }) => pid);
+}
+
+test.skipIf(process.platform === 'win32')(
+	'a fence keeps its types and its recorded inputs after the content mapper died',
+	async () => {
+		const mappers = contentMappers();
+		expect(mappers.length).toBeGreaterThan(1);
+		for (const pid of mappers) process.kill(pid, 'SIGKILL');
+		reads.length = 0;
+		const code = `import { state } from '@markless/core';
+export default function Lamp() @{
+	let lit = state(false);
+	<button>{lit}</button>
+}`;
+		const infos = await createQuickInfoService().queryFence(code, 'tsui');
+		expect(infos.map((info) => info.signature)).toContain('let lit: boolean');
+		expect(reads.some((path) => path.includes('/packages/core/'))).toBe(true);
+	},
+	60_000,
+);

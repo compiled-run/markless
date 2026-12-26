@@ -1,0 +1,5 @@
+import Sign from './sign.tsui';
+
+export default function PlainRow({ row }: { readonly row: { readonly id: string; readonly tone: 'open' | 'done' } }) @{
+	<div><Sign tone={row.tone} row={row.id} /></div>
+}

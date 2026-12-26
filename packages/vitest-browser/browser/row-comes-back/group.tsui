@@ -1,0 +1,9 @@
+import Row from './row.tsui';
+
+export default function Group({ group }: { readonly group: { readonly key: string; readonly rows: readonly { readonly id: string; readonly tone: 'open' | 'done' }[] } }) @{
+	<ul>
+		@for (const row of group.rows; key row.id) {
+			<li><Row row={row} onOpen={() => console.log(row.id)} /></li>
+		}
+	</ul>
+}

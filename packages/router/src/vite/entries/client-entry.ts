@@ -2,13 +2,12 @@
 // compiled in the CONSUMER app's module graph (so import.meta.glob resolves
 // against the app root) — relative paths into src/ would escape the package.
 import { createRouteDiscovery } from '@markless/router/vite/runtime/create-route-discovery';
+import { buildRouteManifestFromFileIds, matchRouteManifest } from '@markless/router';
 import {
 	__marklessRouterStartSpaNavigation,
-	buildRouteManifestFromFileIds,
 	ensureNavigationRuntime,
-	matchRouteManifest,
 	startRouteUpdateRenderer,
-} from '@markless/router';
+} from '@markless/router/client';
 import { loadRouteStylesheets, preloadRouteModule } from 'virtual:markless-router/route-preloads';
 import { documentNavigation, startLinkIntentPreloading } from 'virtual:markless-router/options';
 
