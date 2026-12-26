@@ -1,0 +1,9 @@
+import type { Run } from './desk.tsui';
+
+export default function Runs({ runs }: { readonly runs: readonly Run[] }) @{
+	<span>
+		@for (const run of runs; key run.key) {
+			<b>{run.text}</b>
+		}
+	</span>
+}
