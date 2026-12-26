@@ -56,8 +56,12 @@ npx create-markless@latest upgrade tsui
 The first command shows the plan, and the second carries it out. It renames every `.tsrx` file
 of the project and fixes the imports, exports, `import.meta.glob` patterns and `new URL` paths
 that name one. It also updates `tsconfig.json`, lint, format and editor settings, `package.json`
-and `.gitattributes`. Strings, comments and prose that name a `.tsrx` file stay as they are, and
-the command lists each one with its line.
+and `.gitattributes`. An app that still uses `@markless/typescript-plugin` gets
+`@markless/compiler` and TypeScript 7.1 in its place.
+
+At the end the command lists every line that still names `.tsrx`, `@tsrx` or the old plugin.
+Scripts come first, because they can fail without an error: one that removes unused CSS would
+find no pages and take out styles your pages use. Comments and documents come last.
 
 The command reads your code with the parser that comes with your Markless packages, so run
 `npm install` first. It needs Markless 0.17 or newer.
