@@ -11,8 +11,8 @@ export default box(
 	},
 	async ({ pipeline, project, browser, expect, receipt }) => {
 		await project.edit('prepare nested decoration and independent controls', {
-			[`${FIXTURE}/src/root.tsrx`]: () => `import { state, storage } from '@markless/core';
-import Caption from './Caption.tsrx';
+			[`${FIXTURE}/src/root.tsui`]: () => `import { state, storage } from '@markless/core';
+import Caption from './Caption.tsui';
 
 export function App() @{
 	let count = state(0);
@@ -25,14 +25,14 @@ export function App() @{
 	</section>
 }
 `,
-			[`${FIXTURE}/src/Caption.tsrx`]: {
-				create: `import Badge from './Badge.tsrx';
+			[`${FIXTURE}/src/Caption.tsui`]: {
+				create: `import Badge from './Badge.tsui';
 export default function Caption() @{
 	<p><Badge /></p>
 }
 `,
 			},
-			[`${FIXTURE}/src/Badge.tsrx`]: {
+			[`${FIXTURE}/src/Badge.tsui`]: {
 				create: `export default function Badge() @{
 	<span data-badge>first</span>
 }
@@ -56,7 +56,7 @@ export default function Caption() @{
 		await page.click('[data-tone]', WAIT);
 		await expect.page.text(page, '[data-tone]', 'dark', WAIT);
 
-		const textEdit = await project.edit(`${FIXTURE}/src/Badge.tsrx`, {
+		const textEdit = await project.edit(`${FIXTURE}/src/Badge.tsui`, {
 			replace: ['first', 'second'],
 		});
 		await expect.edit(textEdit, { client: { hmr: 'full-reload' } }, WAIT);
@@ -67,7 +67,7 @@ export default function Caption() @{
 		await page.click('[data-tone]', WAIT);
 		await expect.page.text(page, '[data-tone]', 'light', WAIT);
 
-		const structureEdit = await project.edit(`${FIXTURE}/src/Badge.tsrx`, {
+		const structureEdit = await project.edit(`${FIXTURE}/src/Badge.tsui`, {
 			replace: ['<span data-badge>second</span>', '<em data-badge>third</em>'],
 		});
 		await expect.edit(structureEdit, { client: { hmr: 'full-reload' } }, WAIT);

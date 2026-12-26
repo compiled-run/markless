@@ -16,7 +16,7 @@ import {
 import type { MarklessManifest, MarklessTransformManifest } from '../src/types.ts';
 
 const transformManifest: MarklessTransformManifest = {
-	source: '/workspace/app/src/root.tsrx',
+	source: '/workspace/app/src/root.tsui',
 	payload: { virtualModuleId: 'virtual:markless:payload:root' },
 	resolver: { virtualModuleId: 'virtual:markless:resolver:root' },
 	symbols: [
@@ -40,8 +40,8 @@ describe('markless build metadata output', () => {
 					name: 'entry',
 					code: 'import "./chunk-symbol.js"; export default {};',
 					imports: ['build/chunk-symbol.js'],
-					moduleIds: ['/workspace/app/src/root.tsrx'],
-					facadeModuleId: '/workspace/app/src/root.tsrx',
+					moduleIds: ['/workspace/app/src/root.tsui'],
+					facadeModuleId: '/workspace/app/src/root.tsui',
 				}),
 				'build/chunk-symbol.js': chunk({
 					fileName: 'build/chunk-symbol.js',
@@ -74,7 +74,7 @@ describe('markless build metadata output', () => {
 		);
 
 		expect(metadata.modules[0]).toMatchObject({
-			source: '/workspace/app/src/root.tsrx',
+			source: '/workspace/app/src/root.tsui',
 			symbols: [
 				expect.objectContaining({
 					symbolId: 'root#click',
@@ -84,7 +84,7 @@ describe('markless build metadata output', () => {
 		});
 		expect(metadata.bundles['build/chunk-entry.js']).toMatchObject({
 			imports: ['build/chunk-symbol.js'],
-			origins: ['src/root.tsrx'],
+			origins: ['src/root.tsui'],
 		});
 		expect(metadata.bundles['build/chunk-symbol.js']).toMatchObject({
 			symbols: ['root#click'],
@@ -114,8 +114,8 @@ describe('markless build metadata output', () => {
 					fileName: 'build/root.js',
 					name: 'root',
 					code: 'export default {};',
-					moduleIds: ['/workspace/app/src/root.tsrx'],
-					facadeModuleId: '/workspace/app/src/root.tsrx',
+					moduleIds: ['/workspace/app/src/root.tsui'],
+					facadeModuleId: '/workspace/app/src/root.tsui',
 					viteMetadata: { importedCss: new Set(['build/root.css']) },
 				}),
 				'build/root.css': {
@@ -371,7 +371,7 @@ describe('markless build metadata output', () => {
 			[
 				{
 					...transformManifest,
-					source: '/workspace/app/src/Child.tsrx',
+					source: '/workspace/app/src/Child.tsui',
 					symbols: [
 						{
 							symbolId: 'symbol:0',
@@ -468,20 +468,20 @@ describe('markless build metadata output', () => {
 					size: 100,
 					total: 200,
 					dynamicImports: ['build/chunk-symbol.js'],
-					origins: ['src/root.tsrx'],
+					origins: ['src/root.tsui'],
 				},
 				'build/chunk-symbol.js': {
 					size: 50,
 					total: 50,
 					symbols: ['root#click'],
-					origins: ['src/root.tsrx'],
+					origins: ['src/root.tsui'],
 				},
 			},
 		};
 		const adders = new Set([
 			createPreloadGraphAdder(({ bundlesForOrigins }) => ({
 				'entry-preload': {
-					dynamicImports: bundlesForOrigins(['/src/root.tsrx']),
+					dynamicImports: bundlesForOrigins(['/src/root.tsui']),
 				},
 			})),
 		]);
@@ -529,13 +529,13 @@ function lazySymbolManifest(): MarklessManifest {
 				size: 900,
 				total: 1900,
 				imports: ['shared.js'],
-				origins: ['src/root.tsrx'],
+				origins: ['src/root.tsui'],
 			},
 			'text.js': {
 				size: 500,
 				total: 1500,
 				imports: ['shared.js'],
-				origins: ['src/root.tsrx'],
+				origins: ['src/root.tsui'],
 			},
 			'branch-runtime.js': {
 				size: 700,

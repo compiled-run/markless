@@ -1,0 +1,13 @@
+import Root from './projected-state-root.tsui';
+import Middle from './projected-state-middle.tsui';
+import Trigger from './projected-state-trigger.tsui';
+
+export default function ProjectedStateNestedPage() @{
+	<section data-projected-nested>
+		<Root>
+			<Middle>
+				<Trigger />
+			</Middle>
+		</Root>
+	</section>
+}

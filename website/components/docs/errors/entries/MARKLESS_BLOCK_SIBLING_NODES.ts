@@ -10,7 +10,7 @@ export const entry: ErrorEntry = {
 	severity: 'error',
 	description: 'A block holds two or more nodes side by side.',
 	printed: [
-		'MARKLESS_BLOCK_SIBLING_NODES: <subject> is a second node in the same block. A component body and each @if, @else, @for, @empty, @switch case, @try, @pending and @catch arm render exactly one node. (@tsrx/yuku reported: <message>)',
+		'MARKLESS_BLOCK_SIBLING_NODES: <subject> is a second node in the same block. A component body and each @if, @else, @for, @empty, @switch case, @try, @pending and @catch arm render exactly one node. (@markless/yuku reported: <message>)',
 		'Each block hands exactly one node to the place it renders into. A fragment `<>…</>` or one wrapping element is that node, and it can hold as many children as you need.',
 		'Wrap the nodes in one fragment: put `<>` before the first and `</>` after the last, as in `<><h2>Title</h2><ul>…</ul></>`. A fragment adds no element to the page. One wrapping element, like `<div>`, works too.',
 		'https://markless.dev/errors/MARKLESS_BLOCK_SIBLING_NODES',

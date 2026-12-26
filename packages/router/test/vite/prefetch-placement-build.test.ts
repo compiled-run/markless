@@ -17,8 +17,8 @@ async function app(misplacedPage: boolean) {
 	const root = await mkdtemp(join(tmpdir(), 'markless-prefetch-placement-'));
 	cleanups.push(() => rm(root, { recursive: true, force: true }));
 	await cp(resolve(import.meta.dirname, '../fixtures/prefetch-placement-app'), root, { recursive: true });
-	if (misplacedPage) await cp(join(root, 'misplaced.tsrx'), join(root, 'pages/misplaced.tsrx'));
-	await rm(join(root, 'misplaced.tsrx'));
+	if (misplacedPage) await cp(join(root, 'misplaced.tsui'), join(root, 'pages/misplaced.tsui'));
+	await rm(join(root, 'misplaced.tsui'));
 	await mkdir(join(root, 'node_modules/@markless'), { recursive: true });
 	for (const pkg of ['core', 'router'])
 		await symlink(join(packagesRoot, pkg), join(root, 'node_modules/@markless', pkg), 'dir');

@@ -35,7 +35,7 @@ function MeterLabel({ children }) @{
 
 async function compiled(children: string) {
 	const result = await compileTsrxModule({
-		filename: 'src/page.tsrx',
+		filename: 'src/page.tsui',
 		source: `${FAMILY}export function Page() @{
 	<MeterRoot>
 		<MeterBar value={30} />
@@ -74,7 +74,7 @@ test('text carrying an escaped character moves, and moves only to what it render
 	expect(page.diagnostics).toEqual([]);
 });
 
-// TSRX text decodes HTML entities, so `&nbsp;` is the character itself; the escaper
+// TSUI text decodes HTML entities, so `&nbsp;` is the character itself; the escaper
 // leaves it as written and does not turn it back into the entity text.
 test('an entity in text is the character it names, in the markup and in the seed prop', async () => {
 	const page = await compiled('a &nbsp; b');

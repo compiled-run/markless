@@ -91,7 +91,7 @@ vi.mock('@markless/compiler', async (importOriginal) => {
 test('transform selects the explicit demand map for each build class', async () => {
 	const { transformTsrxModule } = await import('../src/transform.ts');
 	const input = {
-		filename: '/workspace/app/src/App.tsrx',
+		filename: '/workspace/app/src/App.tsui',
 		source: 'export function App() @{}',
 		environment: 'client' as const,
 	};
@@ -111,7 +111,7 @@ test('payload tier selection does not escalate on component edges alone', async 
 	compiler.componentEdges = [
 		{
 			childComponentName: 'Child',
-			importSource: './Child.tsrx',
+			importSource: './Child.tsui',
 			props: [],
 			children: { childCount: 0 },
 		},
@@ -125,7 +125,7 @@ test('payload tier selection does not escalate on component edges alone', async 
 	const { transformTsrxModule } = await import('../src/transform.ts');
 
 	const result = await transformTsrxModule({
-		filename: '/workspace/app/src/App.tsrx',
+		filename: '/workspace/app/src/App.tsui',
 		source: 'export function App() @{}',
 		environment: 'client',
 	});

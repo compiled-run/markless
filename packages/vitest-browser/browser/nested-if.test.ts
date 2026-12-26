@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import Greeting from './nested-if/greeting.tsrx';
+import Greeting from './nested-if/greeting.tsui';
 
 // An @if directly inside another @if's arm keeps re-deciding on its own test while the outer arm is shown,
 // and comes back decided from the current values each time the outer arm reopens.

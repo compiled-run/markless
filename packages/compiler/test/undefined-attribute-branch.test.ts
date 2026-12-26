@@ -17,7 +17,7 @@ import { expect, test } from 'vitest';
 import { compileTsrxModule } from '../src/index.ts';
 import { buildSemanticGraph } from '../src/passes/semantic-graph/index.ts';
 
-const FILENAME = '/workspace/src/App.tsrx';
+const FILENAME = '/workspace/src/App.tsui';
 
 function source(alternate: string): string {
 	return `

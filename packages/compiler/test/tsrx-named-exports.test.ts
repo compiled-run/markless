@@ -1,9 +1,9 @@
 import { expect, test } from 'vitest';
 import { compileTsrxModulesWithInterfaces } from './multi-module-compile-support.ts';
 
-// A compiled `.tsrx` module is consumed by plain ESM as well as by member tags:
-// a `.ts` barrel writes `export { CheckboxRoot as root } from './checkbox.tsrx'`
-// and an app writes `import { Gallery } from './Gallery.tsrx'`. Both are named
+// A compiled `.tsui` module is consumed by plain ESM as well as by member tags:
+// a `.ts` barrel writes `export { CheckboxRoot as root } from './checkbox.tsui'`
+// and an app writes `import { Gallery } from './Gallery.tsui'`. Both are named
 // reads the bundler resolves at link time.
 //
 // The compiler does not emit those exports - it cannot, because the client
@@ -22,7 +22,7 @@ export function Badge({ text }) @{
 
 async function compileParts(source = PARTS) {
 	const [parts] = await compileTsrxModulesWithInterfaces([
-		{ filename: 'src/parts.tsrx', source },
+		{ filename: 'src/parts.tsui', source },
 	]);
 	return parts!;
 }
@@ -53,7 +53,7 @@ test('the ssr function each entry names is declared in the ssr module source', a
 
 test('a module whose only component is its root still lists that name', async () => {
 	// A single-component module is exactly what an app entry imports by name
-	// (`import { Gallery } from './Gallery.tsrx'`), so withholding its entry
+	// (`import { Gallery } from './Gallery.tsui'`), so withholding its entry
 	// would leave that import unanswerable.
 	const only = await compileParts(`export function Gallery() @{
 	<main><h1>Gallery</h1></main>

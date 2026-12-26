@@ -14,8 +14,8 @@ import type {
 	Node,
 	SourceFile,
 	Span,
-} from 'yuku';
-import { unwrap } from 'yuku/utils';
+} from '@markless/yuku/yuku';
+import { unwrap } from '@markless/yuku/yuku/utils';
 import { jsxName, parseSource } from './tsrx-ast.ts';
 
 const HELPER = '__marklessRouterHtmlAttributes';

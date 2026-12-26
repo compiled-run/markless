@@ -7,7 +7,7 @@ const UNSUPPORTED = 'MARKLESS_BRANCH_ARM_UPDATE_UNSUPPORTED';
 
 async function compile(test: string, arm: string, extra = '') {
 	const compiled = await compileTsrxModule({
-		filename: 'src/Range.tsrx',
+		filename: 'src/Range.tsui',
 		source: `import { state } from '@markless/core';
 const label = (route: string) => route + '!';
 ${extra}
@@ -64,7 +64,7 @@ test('an arm decided by state ships where the page re-renders and refuses as an 
 	<button onClick={() => hits++}>{hits}</button>
 }`;
 	const owned = (unlinked: string) => compileTsrxModule({
-		filename: 'src/Owned.tsrx',
+		filename: 'src/Owned.tsui',
 		source: `import { state } from '@markless/core';
 ${keeper}
 export default function Owned() @{

@@ -42,11 +42,11 @@ export function BoxTrigger({ children }) @{
 	<button onClick={() => box.toggle()}>{children}</button>
 }`;
 
-const DEFINITION_ID = 'shared:src/box.tsrx#boxState';
+const DEFINITION_ID = 'shared:src/box.tsui#boxState';
 const SLOT_NODE_ID = `${DEFINITION_ID}/slot:onChange`;
 
 async function compileFamily() {
-	return compileTsrxModule({ filename: 'src/box.tsrx', source: FAMILY_SOURCE, symbols: [] });
+	return compileTsrxModule({ filename: 'src/box.tsui', source: FAMILY_SOURCE, symbols: [] });
 }
 
 test('the part’s slot carries the widget’s own slot node beside the consumer claim', async () => {
@@ -84,9 +84,9 @@ test('a part projected through a page-local component still reaches the slot nod
 		(symbol) => symbol.kind === 'event-handler',
 	);
 	const app = await compileTsrxModule({
-		filename: 'src/App.tsrx',
+		filename: 'src/App.tsui',
 		source: `import { state } from '@markless/core';
-	import { BoxRoot, BoxTrigger } from './box.tsrx';
+	import { BoxRoot, BoxTrigger } from './box.tsui';
 	export function App() @{
 		let seen = state('none');
 		<main>

@@ -15,7 +15,7 @@ export function Layout({ children }) @{
 
 test('render data places a child without its authored markup or the text of a prop it has the value of', async () => {
 	const result = await transformTsrxModule({
-		filename: '/app/src/layout.tsrx',
+		filename: '/app/src/layout.tsui',
 		source: LAYOUT,
 		environment: 'client',
 		symbols: [],

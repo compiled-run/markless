@@ -46,8 +46,8 @@ export default function Panel() @{
 
 async function compileConsumer(family: string, consumer: string) {
 	const results = await compileTsrxModulesWithInterfaces([
-		{ filename: 'src/family.tsrx', source: family, importSource: './family.tsrx' },
-		{ filename: 'src/consumer.tsrx', source: consumer },
+		{ filename: 'src/family.tsui', source: family, importSource: './family.tsui' },
+		{ filename: 'src/consumer.tsui', source: consumer },
 	]);
 	const compiled = results.at(-1)!;
 	expect(
@@ -68,7 +68,7 @@ test('a consumer reading one leaf rebuilds that leaf only', async () => {
 		FAMILY,
 		`
 import { computed } from '@markless/core';
-import { box } from './family.tsrx';
+import { box } from './family.tsui';
 
 export default function Page() @{
 	const b = box();
@@ -86,7 +86,7 @@ test('the leaf carries its own dependencies and nothing beside them', async () =
 		FAMILY,
 		`
 import { computed } from '@markless/core';
-import { box } from './family.tsrx';
+import { box } from './family.tsui';
 
 export default function Page() @{
 	const b = box();
@@ -107,7 +107,7 @@ test('two reads of one instance keep both members', async () => {
 		FAMILY,
 		`
 import { computed } from '@markless/core';
-import { box } from './family.tsrx';
+import { box } from './family.tsui';
 
 export default function Page() @{
 	const b = box();
@@ -125,7 +125,7 @@ test('the same narrowing holds for a differently shaped factory', async () => {
 		OTHER_FAMILY,
 		`
 import { computed } from '@markless/core';
-import { panel } from './family.tsrx';
+import { panel } from './family.tsui';
 
 export default function Page() @{
 	const p = panel();
@@ -147,7 +147,7 @@ test('a cell read only through a composite residue still derives', async () => {
 	const ssr = await compileConsumer(
 		FAMILY,
 		`
-import { box } from './family.tsrx';
+import { box } from './family.tsui';
 
 export default function Page() @{
 	const b = box();
@@ -165,7 +165,7 @@ export default function Page() @{
 // change is keyed on the reading module being a different file.
 test('the defining module derives the read cell and not its sibling', async () => {
 	const results = await compileTsrxModulesWithInterfaces([
-		{ filename: 'src/family.tsrx', source: FAMILY, importSource: './family.tsrx' },
+		{ filename: 'src/family.tsui', source: FAMILY, importSource: './family.tsui' },
 	]);
 	const ssr = results[0]!.publicRenderModule.ssrModuleSource;
 

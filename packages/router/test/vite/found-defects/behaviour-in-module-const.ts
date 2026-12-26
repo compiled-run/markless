@@ -17,7 +17,7 @@ export const tag = (name: string) => (el: HTMLElement) => {
 	el.dataset.tag = name;
 };
 `,
-		'pages/module-factory.tsrx': `import { state } from '@markless/core';
+		'pages/module-factory.tsui': `import { state } from '@markless/core';
 import { listOf, tag } from '../lib/list-of.ts';
 
 const drawNames = listOf((names: string[], extra: string) =>

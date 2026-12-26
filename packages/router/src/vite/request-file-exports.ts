@@ -1,7 +1,7 @@
 import { normalize, relative } from 'pathe';
 import { withoutLeadingSlash } from 'ufo';
-import type { MemberExpression, Node } from 'yuku';
-import { is, unwrap } from 'yuku/utils';
+import type { MemberExpression, Node } from '@markless/yuku/yuku';
+import { is, unwrap } from '@markless/yuku/yuku/utils';
 import { analyzeModule, type AnalyzedModule } from '@markless/compiler';
 import {
 	HTTP_METHODS,

@@ -35,7 +35,7 @@ async function writeApp(root: string) {
 	);
 	for (const page of ['p0', 'p1'])
 		await writeFile(
-			join(root, `pages/${page}.tsrx`),
+			join(root, `pages/${page}.tsui`),
 			[
 				'import { copyFor } from "../lib/copy.ts";',
 				'export default function Page() @{',

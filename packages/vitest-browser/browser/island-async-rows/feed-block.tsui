@@ -1,0 +1,8 @@
+import Frame from './frame.tsui';
+import Feed from './feed.tsui';
+
+export default function Block() @{
+	<Frame>
+		<Feed />
+	</Frame>
+}

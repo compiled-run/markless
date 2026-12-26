@@ -1,7 +1,7 @@
 import { cleanup, render, renderSSR } from '@markless/vitest-browser';
 import { afterEach, expect, test } from 'vitest';
-import HandleInArmPage from './handle-in-arm-page.tsrx';
-import ServedOpenPage from './served-open-page.tsrx';
+import HandleInArmPage from './handle-in-arm-page.tsui';
+import ServedOpenPage from './served-open-page.tsui';
 
 // An element() handle bound inside a flippable @if arm. Presence follows the
 // arm: undefined while the arm is gone, the live element while it is rendered,

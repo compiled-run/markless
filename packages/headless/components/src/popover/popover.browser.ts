@@ -1,14 +1,14 @@
 import { render, renderCsrIslands, renderSSR, renderSSRIslands } from '@markless/vitest-browser';
 import { page, userEvent } from 'vite-plus/test/browser';
 import { afterEach, expect, test } from 'vitest';
-import Basic from './scenarios/basic.tsrx';
-import Rtl from './scenarios/rtl.tsrx';
-import ServedOpen from './scenarios/served-open.tsrx';
-import Fallback from './scenarios/fallback.tsrx';
-import Labelled from './scenarios/labelled.tsrx';
-import Unnamed from './scenarios/unnamed.tsrx';
-import WithOnChange from './scenarios/with-onchange.tsrx';
-import WithoutOnChange from './scenarios/without-onchange.tsrx';
+import Basic from './scenarios/basic.tsui';
+import Rtl from './scenarios/rtl.tsui';
+import ServedOpen from './scenarios/served-open.tsui';
+import Fallback from './scenarios/fallback.tsui';
+import Labelled from './scenarios/labelled.tsui';
+import Unnamed from './scenarios/unnamed.tsui';
+import WithOnChange from './scenarios/with-onchange.tsui';
+import WithoutOnChange from './scenarios/without-onchange.tsui';
 
 const Background = page.getByTestId('background');
 const Root = page.getByTestId('root');

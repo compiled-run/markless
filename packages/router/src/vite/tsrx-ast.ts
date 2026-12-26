@@ -1,5 +1,5 @@
-import { parse } from '@tsrx/yuku';
-import type { JSXAttribute, JSXTagName, SourceFile } from 'yuku';
+import { parse } from '@markless/yuku';
+import type { JSXAttribute, JSXTagName, SourceFile } from '@markless/yuku/yuku';
 
 export type TsrxNode = {
 	readonly type?: string;
@@ -16,7 +16,7 @@ export function parseSource(source: string, id: string): SourceFile {
 }
 
 export function parseTsrxModule(source: string): TsrxNode {
-	return parseSource(source, 'module.tsrx').program as unknown as TsrxNode;
+	return parseSource(source, 'module.tsui').program as unknown as TsrxNode;
 }
 
 export function jsxName(name: JSXTagName | JSXAttribute['name']): string | undefined {

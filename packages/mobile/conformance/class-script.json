@@ -18,7 +18,7 @@
 				"element": "main",
 				"parent": null,
 				"attributes": {
-					"class": "screen mk-dyjz6b"
+					"class": "screen mk-115wvzr"
 				}
 			},
 			{
@@ -27,7 +27,7 @@
 				"element": "h1",
 				"parent": "h0",
 				"attributes": {
-					"class": "mk-dyjz6b"
+					"class": "mk-115wvzr"
 				},
 				"defaultStyle": {
 					"bold": true,
@@ -75,11 +75,11 @@
 											}
 										}
 									},
-									" mk-dyjz6b"
+									" mk-115wvzr"
 								]
 							},
 							"whenFalse": {
-								"literal": "mk-dyjz6b"
+								"literal": "mk-115wvzr"
 							}
 						}
 					}
@@ -111,7 +111,7 @@
 				"element": "button",
 				"parent": "h0",
 				"attributes": {
-					"class": "tap mk-dyjz6b"
+					"class": "tap mk-115wvzr"
 				}
 			},
 			{
@@ -194,7 +194,7 @@
 		[
 			"h2",
 			"class",
-			"note mk-dyjz6b"
+			"note mk-115wvzr"
 		]
 	],
 	"steps": [
@@ -213,7 +213,7 @@
 					"op": "attribute",
 					"node": "h2",
 					"name": "class",
-					"value": "note loud mk-dyjz6b"
+					"value": "note loud mk-115wvzr"
 				},
 				{
 					"op": "text",
@@ -237,7 +237,7 @@
 					"op": "attribute",
 					"node": "h2",
 					"name": "class",
-					"value": "note mk-dyjz6b"
+					"value": "note mk-115wvzr"
 				},
 				{
 					"op": "text",

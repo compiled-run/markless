@@ -7,7 +7,7 @@ import {
 	transformWakeCapability,
 } from '../src/passes/link/transform-plan.ts';
 
-const SOURCE = '/workspace/app/src/page.tsrx';
+const SOURCE = '/workspace/app/src/page.tsui';
 
 const baseRequest = {
 	resume: false,

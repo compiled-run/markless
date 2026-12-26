@@ -21,7 +21,7 @@ import { SYMBOL_MODULE_UNRESOLVED_GRAPH_REFERENCE_CODE } from '../src/passes/sym
  */
 
 async function compile(source: string) {
-	return compileTsrxModule({ filename: 'src/Rows.tsrx', source, symbols: [] });
+	return compileTsrxModule({ filename: 'src/Rows.tsui', source, symbols: [] });
 }
 
 /**

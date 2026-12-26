@@ -47,7 +47,7 @@ const styledSource = source.replace(
 );
 
 describe('Vite adapter structure', () => {
-	// A cached .tsrx skips the transform that registers its virtual modules and symbol claims,
+	// A cached .tsui skips the transform that registers its virtual modules and symbol claims,
 	// so the next run's renderSSR waits forever on loads those registrations answer.
 	test("keeps compiled modules out of Vitest's cross-run module cache", () => {
 		const plugin = getAsyncPlugin() as { configureVitest?: (context: unknown) => void };
@@ -58,10 +58,10 @@ describe('Vite adapter structure', () => {
 		expect(generators).toHaveLength(1);
 		const cacheable = (id: string) => generators[0]!({ id }) !== false;
 
-		expect(cacheable('/app/pages/index.tsrx')).toBe(false);
-		expect(cacheable('/app/pages/index.tsrx?markless-symbols')).toBe(false);
-		expect(cacheable('\0virtual:markless:render-data:pages%2Findex.tsrx')).toBe(false);
-		expect(cacheable('virtual:markless:payload:pages%2Findex.tsrx')).toBe(false);
+		expect(cacheable('/app/pages/index.tsui')).toBe(false);
+		expect(cacheable('/app/pages/index.tsui?markless-symbols')).toBe(false);
+		expect(cacheable('\0virtual:markless:render-data:pages%2Findex.tsui')).toBe(false);
+		expect(cacheable('virtual:markless:payload:pages%2Findex.tsui')).toBe(false);
 		expect(cacheable('/app/src/plain.ts?markless-resume')).toBe(false);
 		expect(cacheable('/app/src/plain.ts')).toBe(true);
 		expect(cacheable('/app/node_modules/@markless/web/src/fns/ssr-data.ts')).toBe(true);
@@ -113,10 +113,10 @@ describe('Vite adapter structure', () => {
 
 	test('applies the Vite base to head links injected into built HTML', async () => {
 		const plugin = getAsyncPlugin();
-		const filename = '/workspace/app/src/App.tsrx';
+		const filename = '/workspace/app/src/App.tsui';
 		const transformed = await transformTsrxModule({
 			filename,
-			moduleId: 'src/App.tsrx',
+			moduleId: 'src/App.tsui',
 			source,
 			environment: 'client',
 		});
@@ -230,7 +230,7 @@ describe('Vite adapter structure', () => {
 
 	// Unpacked builds emit each symbol as a chunk, which shows the transform did emit; packed ones emit none.
 	test.each([false, true])(
-		'does not emit client resume chunks without a configured SSR TSRX root (packing: %s)',
+		'does not emit client resume chunks without a configured SSR TSUI root (packing: %s)',
 		async (packing) => {
 			const plugin = getAsyncPlugin({ packing });
 			const emitFile = vi.fn();
@@ -241,8 +241,8 @@ describe('Vite adapter structure', () => {
 				command: 'build',
 				root: '/workspace/app',
 			});
-			callBuildStart(plugin, { cwd: '/workspace/app', input: { symbols: 'src/App.tsrx' } });
-			await callTransform(plugin, source, '/workspace/app/src/App.tsrx', {
+			callBuildStart(plugin, { cwd: '/workspace/app', input: { symbols: 'src/App.tsui' } });
+			await callTransform(plugin, source, '/workspace/app/src/App.tsui', {
 				...createViteHookContext('client'),
 				emitFile,
 			});
@@ -256,12 +256,12 @@ describe('Vite adapter structure', () => {
 					]),
 				);
 			expect(emitFile.mock.calls.map((call) => call[0].id)).not.toContain(
-				`virtual:markless:resume:${encodeURIComponent('/workspace/app/src/App.tsrx')}`,
+				`virtual:markless:resume:${encodeURIComponent('/workspace/app/src/App.tsui')}`,
 			);
 		},
 	);
 
-	test('emits client resume chunks when an SSR TSRX root owns browser resume', async () => {
+	test('emits client resume chunks when an SSR TSUI root owns browser resume', async () => {
 		const plugin = getAsyncPlugin();
 		const emitFile = vi.fn();
 		const config = {
@@ -269,7 +269,7 @@ describe('Vite adapter structure', () => {
 				ssr: {
 					build: {
 						rolldownOptions: {
-							input: 'src/App.tsrx',
+							input: 'src/App.tsui',
 						},
 					},
 				},
@@ -282,14 +282,14 @@ describe('Vite adapter structure', () => {
 			command: 'build',
 			root: '/workspace/app',
 		});
-		callBuildStart(plugin, { cwd: '/workspace/app', input: { symbols: 'src/App.tsrx' } });
-		await callTransform(plugin, source, '/workspace/app/src/App.tsrx', {
+		callBuildStart(plugin, { cwd: '/workspace/app', input: { symbols: 'src/App.tsui' } });
+		await callTransform(plugin, source, '/workspace/app/src/App.tsui', {
 			...createViteHookContext('client'),
 			emitFile,
 		});
 
 		expect(emitFile.mock.calls.map((call) => call[0].id)).toContain(
-			`virtual:markless:resume:${encodeURIComponent('/workspace/app/src/App.tsrx')}`,
+			`virtual:markless:resume:${encodeURIComponent('/workspace/app/src/App.tsui')}`,
 		);
 	});
 
@@ -297,10 +297,10 @@ describe('Vite adapter structure', () => {
 		vi.stubEnv('MARKLESS_PRERENDER', '1');
 		try {
 			const plugin = getAsyncPlugin();
-			const filename = '/workspace/app/src/Static.tsrx';
+			const filename = '/workspace/app/src/Static.tsui';
 			const config = {
 				environments: {
-					ssr: { build: { rolldownOptions: { input: 'src/Static.tsrx' } } },
+					ssr: { build: { rolldownOptions: { input: 'src/Static.tsui' } } },
 				},
 			};
 
@@ -310,7 +310,7 @@ describe('Vite adapter structure', () => {
 				command: 'serve',
 				root: '/workspace/app',
 			});
-			callBuildStart(plugin, { cwd: '/workspace/app', input: 'src/Static.tsrx' });
+			callBuildStart(plugin, { cwd: '/workspace/app', input: 'src/Static.tsui' });
 			await callTransform(
 				plugin,
 				'export function App() @{ <main>Static prerendered page</main> }',
@@ -414,7 +414,7 @@ describe('Vite adapter structure', () => {
 		const result = (await callTransform(
 			plugin,
 			styledSource,
-			'/workspace/app/src/App.tsrx',
+			'/workspace/app/src/App.tsui',
 			createViteHookContext('server'),
 		)) as { code: string };
 
@@ -426,25 +426,25 @@ describe('Vite adapter structure', () => {
 		expect(result.code).toMatch(
 			/"href": "\/dev\/@id\/__x00__virtual:markless:style:.*\.css\?direct"/,
 		);
-		const styleId = `\0virtual:markless:style:${encodeURIComponent(moduleIdFor('/workspace/app/src/App.tsrx', '/workspace/app'))}.css`;
+		const styleId = `\0virtual:markless:style:${encodeURIComponent(moduleIdFor('/workspace/app/src/App.tsui', '/workspace/app'))}.css`;
 		const resolvedStyle = await callResolveId(plugin, `${styleId}?direct`);
 		expect(resolvedStyle).toMatchObject({ id: `${styleId}?direct` });
 		expect(await callLoad(plugin, `${styleId}?direct`)).toContain('background: red');
 
-		// Dev resume URL points at the SOURCE module so the .tsrx stays in the client
+		// Dev resume URL points at the SOURCE module so the .tsui stays in the client
 		// module graph (vite's no-accepting-boundary full-reload depends on it); the
 		// client source module re-exports resumeContainerEvent from the virtual
 		// resume module in dev only. It must use the /@fs/<absolute> form: a
-		// root-relative source path (e.g. /pages/r/[repo]/index.tsrx) is routed by
+		// root-relative source path (e.g. /pages/r/[repo]/index.tsui) is routed by
 		// framework dev servers (nitro) as an APP ROUTE and 404s, killing the first
 		// full-resume wake in dev (T104 living-proof regression).
 		expect(result.code).toContain(
-			'resumeModuleUrl: "/dev/@fs/workspace/app/src/App.tsrx?import"',
+			'resumeModuleUrl: "/dev/@fs/workspace/app/src/App.tsui?import"',
 		);
 	});
 
 	test('dev server transforms treat a plain dependency component as external, like the server build', async () => {
-		const parentFilename = '/workspace/app/document.tsrx';
+		const parentFilename = '/workspace/app/document.tsui';
 		const dependencyFilename = '/workspace/app/node_modules/@markless/router/dist/index.js';
 		const parentSource = `import { Html } from '@markless/router';
 export default function Document({ children }) @{ <Html><body>{children}</body></Html> }`;
@@ -490,10 +490,10 @@ export default function Document({ children }) @{ <Html><body>{children}</body><
 	});
 
 	test('dev transforms reject imported compiled children without capture metadata', async () => {
-		const childFilename = '/workspace/app/components/Child.tsrx';
-		const parentFilename = '/workspace/app/pages/App.tsrx';
+		const childFilename = '/workspace/app/components/Child.tsui';
+		const parentFilename = '/workspace/app/pages/App.tsui';
 		const childSource = 'export default function Child() @{ <button>Child</button> }';
-		const parentSource = `import Child from '../components/Child.tsrx';
+		const parentSource = `import Child from '../components/Child.tsui';
 export default function App() @{ <main><Child /></main> }`;
 		const validPlugin = getAsyncPlugin();
 		callConfig(validPlugin, {}, { command: 'serve', mode: 'development' });
@@ -539,18 +539,18 @@ export default function App() @{ <main><Child /></main> }`;
 		await expect(
 			callTransform(plugin, parentSource, parentFilename, createViteHookContext('server')),
 		).rejects.toThrow(
-			'MARKLESS_CAPTURE_METADATA_MISSING: Parent module "/workspace/app/pages/App.tsrx" composes imported child "../components/Child.tsrx", but its compiled artifact has no current capture metadata. Rebuild the child with the current Markless compiler and clear any stale build cache.',
+			'MARKLESS_CAPTURE_METADATA_MISSING: Parent module "/workspace/app/pages/App.tsui" composes imported child "../components/Child.tsui", but its compiled artifact has no current capture metadata. Rebuild the child with the current Markless compiler and clear any stale build cache.',
 		);
 	});
 
 	test('dev parent-first transforms bind imported sibling instances after eager child compilation', async () => {
-		const childFilename = '/workspace/app/components/Child.tsrx';
-		const parentFilename = '/workspace/app/pages/App.tsrx';
+		const childFilename = '/workspace/app/components/Child.tsui';
+		const parentFilename = '/workspace/app/pages/App.tsui';
 		const childSource = `export function Child({ label, onTrace }) @{
 	<button onClick={() => onTrace(label)}>{label}</button>
 }`;
 		const parentSource = `import { state } from '@markless/core';
-import { Child } from '../components/Child.tsrx';
+import { Child } from '../components/Child.tsui';
 export function App() @{
 	let first = state('Server spruce');
 	let second = state('Server copper');
@@ -618,7 +618,7 @@ export function App() @{
 		const childHandler = childResult!.manifest.captureMetadata.extractedSymbols.find(
 			(symbol) => symbol.kind === 'event-handler',
 		)!;
-		const loaderSymbolId = `imported:${encodeURIComponent('components/Child.tsrx')}:${childHandler.symbolId}`;
+		const loaderSymbolId = `imported:${encodeURIComponent('components/Child.tsui')}:${childHandler.symbolId}`;
 		const rows = parent.manifest.captureMetadata.boundResolverRows.filter(
 			(row) => row.baseSymbolId === loaderSymbolId,
 		);
@@ -642,13 +642,13 @@ export function App() @{
 			);
 	});
 
-	test('resolves and loads virtual module ids carrying the ?import suffix Vite adds to .tsrx-shaped imports', async () => {
+	test('resolves and loads virtual module ids carrying the ?import suffix Vite adds to .tsui-shaped imports', async () => {
 		// The dev resume module imports `virtual:markless:payload:<file>` — an id
-		// that ENDS in .tsrx, so Vite's import analysis treats it like an asset
+		// that ENDS in .tsui, so Vite's import analysis treats it like an asset
 		// and appends `?import`. Lookups must strip the query or the first
 		// full-resume wake 404s on its payload/view imports (T104 dev proof).
 		const plugin = getAsyncPlugin();
-		const filename = '/workspace/app/src/App.tsrx';
+		const filename = '/workspace/app/src/App.tsui';
 		callConfigResolved(plugin, {
 			base: '/dev/',
 			command: 'serve',
@@ -671,7 +671,7 @@ export function App() @{
 		// half-decoded and must still match the registered encodeURIComponent
 		// form (the dashboard branch-menu dev regression).
 		const plugin = getAsyncPlugin();
-		const filename = '/workspace/app/pages/r/[repo]/Menu.tsrx';
+		const filename = '/workspace/app/pages/r/[repo]/Menu.tsui';
 		callConfigResolved(plugin, {
 			base: '/dev/',
 			command: 'serve',
@@ -691,7 +691,7 @@ export function App() @{
 
 	test('serves dev symbol resolver tables with browser-loadable symbol module URLs', async () => {
 		const plugin = getAsyncPlugin();
-		const filename = '/workspace/app/src/App.tsrx';
+		const filename = '/workspace/app/src/App.tsui';
 		const tableSource = `
 import { state } from '@markless/core';
 
@@ -727,7 +727,7 @@ export function App() @{
 		const plugin = getAsyncPlugin();
 		const send = vi.fn();
 		const invalidated: unknown[] = [];
-		const virtualModule = { id: '\0virtual:markless:payload:/src/App.tsrx' };
+		const virtualModule = { id: '\0virtual:markless:payload:/src/App.tsui' };
 		const environment = {
 			config: { consumer: 'client' },
 			hot: { send },
@@ -750,13 +750,13 @@ export function App() @{
 		await callTransform(
 			plugin,
 			source,
-			'/workspace/app/src/App.tsrx',
+			'/workspace/app/src/App.tsui',
 			createViteHookContext('client'),
 		);
 		const result = await callHotUpdate(
 			plugin,
 			{
-				file: '/workspace/app/src/App.tsrx',
+				file: '/workspace/app/src/App.tsui',
 				modules: [],
 				timestamp: 123,
 			},
@@ -767,15 +767,15 @@ export function App() @{
 		expect(invalidated).toContain(virtualModule);
 		expect(send).toHaveBeenCalledWith({
 			type: 'full-reload',
-			path: '/src/App.tsrx',
-			triggeredBy: '/workspace/app/src/App.tsrx',
+			path: '/src/App.tsui',
+			triggeredBy: '/workspace/app/src/App.tsui',
 		});
 	});
 
 	test('invalid edits report a structured error without invalidation or reload, then clear before reload when fixed', async () => {
 		const plugin = getAsyncPlugin();
 		const send = vi.fn();
-		const filename = '/workspace/app/src/App.tsrx';
+		const filename = '/workspace/app/src/App.tsui';
 		const environment = {
 			config: { consumer: 'client' },
 			hot: { send },
@@ -827,7 +827,7 @@ export function App() @{
 	});
 
 	test('reports one error when client and SSR environments process the same invalid edit', async () => {
-		const filename = '/workspace/app/src/App.tsrx';
+		const filename = '/workspace/app/src/App.tsui';
 		const send = vi.fn();
 		const client = {
 			config: { consumer: 'client' },
@@ -866,7 +866,7 @@ export function App() @{
 	});
 
 	test('invalidates prerender snapshots before sending the edit reload', async () => {
-		const filename = '/workspace/app/src/App.tsrx';
+		const filename = '/workspace/app/src/App.tsui';
 		const order: string[] = [];
 		const send = vi.fn((message: { type?: string }) => {
 			if (message.type === 'full-reload') order.push('reload');
@@ -912,7 +912,7 @@ export function App() @{
 	// A page served before an edit reached the watcher, whose client connected after that edit's
 	// reload went out, never hears the reload; it says what it was served after and is told to reload.
 	test('a page served before an edit reloads when its client connects after the reload went out', async () => {
-		const filename = '/workspace/app/src/App.tsrx';
+		const filename = '/workspace/app/src/App.tsui';
 		const listeners = new Map<string, (data: unknown, client: { send: unknown }) => void>();
 		const send = vi.fn();
 		const client = {
@@ -930,7 +930,7 @@ export function App() @{
 						{
 							id: filename,
 							file: filename,
-							url: '/src/App.tsrx',
+							url: '/src/App.tsui',
 							type: 'js',
 							importers: new Set(),
 						},
@@ -995,11 +995,11 @@ export function App() @{
 		});
 		const entry = node(`${root}/entry.ts`);
 		const table = node(`${root}/routes.ts`, [entry]);
-		const harbor = node(`${root}/pages/harbor.tsrx`, [table]);
-		const quay = node(`${root}/pages/quay.tsrx`, [table]);
-		const badge = node(`${root}/parts/badge.tsrx`, [harbor]);
-		const shell = node(`${root}/shell.tsrx`, [entry]);
-		const banner = node(`${root}/parts/banner.tsrx`, [shell]);
+		const harbor = node(`${root}/pages/harbor.tsui`, [table]);
+		const quay = node(`${root}/pages/quay.tsui`, [table]);
+		const badge = node(`${root}/parts/badge.tsui`, [harbor]);
+		const shell = node(`${root}/shell.tsui`, [entry]);
+		const banner = node(`${root}/parts/banner.tsui`, [shell]);
 		const byFile = new Map(
 			[entry, table, harbor, quay, badge, shell, banner].map((module) => [
 				module.file,
@@ -1033,7 +1033,7 @@ export function App() @{
 			enabled: true,
 			isPage: (moduleId) => moduleId.startsWith('pages/'),
 			pageForUrl: (url) =>
-				({ '/harbor': 'pages/harbor.tsrx', '/quay': 'pages/quay.tsrx' })[
+				({ '/harbor': 'pages/harbor.tsui', '/quay': 'pages/quay.tsui' })[
 					new URL(url).pathname
 				],
 		});
@@ -1055,7 +1055,7 @@ export function App() @{
 				} as never,
 			);
 
-		await edit('parts/badge.tsrx', 1);
+		await edit('parts/badge.tsui', 1);
 		expect(send.mock.calls.map(([message]) => message)).toEqual([
 			{ type: 'custom', event: MARKLESS_DEV_PAGE_EDIT_EVENT, data: { edit: 0 } },
 		]);
@@ -1069,7 +1069,7 @@ export function App() @{
 		]);
 
 		send.mockClear();
-		await edit('parts/banner.tsrx', 2);
+		await edit('parts/banner.tsui', 2);
 		expect(send.mock.calls.map(([message]) => message)).toEqual([
 			expect.objectContaining({ type: 'full-reload' }),
 		]);
@@ -1117,7 +1117,7 @@ export function App() @{
 		await hmr.hotUpdate(
 			client as never,
 			{
-				file: `${root}/parts/badge.tsrx`,
+				file: `${root}/parts/badge.tsui`,
 				modules: [],
 				read: async () => source,
 				timestamp: 1,
@@ -1130,7 +1130,7 @@ export function App() @{
 				.map(([message]) => message)
 				.sort((a, b) => (a.triggeredBy < b.triggeredBy ? -1 : 1)),
 		).toEqual(
-			['entry.ts', 'pages/harbor.tsrx', 'parts/badge.tsrx', 'routes.ts'].map((file) => ({
+			['entry.ts', 'pages/harbor.tsui', 'parts/badge.tsui', 'routes.ts'].map((file) => ({
 				type: 'full-reload',
 				triggeredBy: `${root}/${file}`,
 			})),
@@ -1181,7 +1181,7 @@ export function App() @{
 		await hmr.hotUpdate(
 			client as never,
 			{
-				file: `${root}/pages/lighthouse.tsrx`,
+				file: `${root}/pages/lighthouse.tsui`,
 				modules: [],
 				read: async () => source,
 				timestamp: 3,
@@ -1201,7 +1201,7 @@ export function App() @{
 
 	test('rechecks invalid files on disk when the restoring watcher event is swallowed', async () => {
 		const fixtureRoot = await mkdtemp(join(tmpdir(), 'markless-vite-hmr-'));
-		const filename = join(fixtureRoot, 'alternate-root.tsrx');
+		const filename = join(fixtureRoot, 'alternate-root.tsui');
 		const broken = source.replace('</button>', '</button>>');
 		const send = vi.fn();
 		const clearIntervalSpy = vi.spyOn(globalThis, 'clearInterval');
@@ -1302,7 +1302,7 @@ export function App() @{
 
 	test('clears a deleted invalid file and stops polling it', async () => {
 		const fixtureRoot = await mkdtemp(join(tmpdir(), 'markless-vite-hmr-deleted-'));
-		const filename = join(fixtureRoot, 'deleted.tsrx');
+		const filename = join(fixtureRoot, 'deleted.tsui');
 		const send = vi.fn();
 		const environment = { config: { consumer: 'client' }, hot: { send } };
 		const hmr = createViteHmr({
@@ -1344,7 +1344,7 @@ export function App() @{
 
 	test('batches multiple invalid-file recoveries into one full reload', async () => {
 		const fixtureRoot = await mkdtemp(join(tmpdir(), 'markless-vite-hmr-batch-'));
-		const filenames = [join(fixtureRoot, 'one.tsrx'), join(fixtureRoot, 'two.tsrx')];
+		const filenames = [join(fixtureRoot, 'one.tsui'), join(fixtureRoot, 'two.tsui')];
 		const send = vi.fn();
 		const environment = { config: { consumer: 'client' }, hot: { send } };
 		const hmr = createViteHmr({
@@ -1405,7 +1405,7 @@ export function App() @{
 			hmr.reportError(environment as never, {
 				payload: {
 					version: 1,
-					id: '/workspace/app/src/Broken.tsrx',
+					id: '/workspace/app/src/Broken.tsui',
 					kind: 'compile',
 					diagnostics: [],
 					details: 'broken',
@@ -1440,7 +1440,7 @@ export function App() @{
 			callTransform(
 				plugin,
 				source.replace('</button>', '</button>>'),
-				'/workspace/app/src/Broken.tsrx',
+				'/workspace/app/src/Broken.tsui',
 				{ ...createViteHookContext('client'), environment },
 			),
 		).rejects.toThrow('MARKLESS_COMPILE_BLOCKED');
@@ -1453,7 +1453,7 @@ export function App() @{
 
 	test('hot updates invalidate direct virtual style modules', async () => {
 		const plugin = getAsyncPlugin();
-		const filename = '/workspace/app/src/App.tsrx';
+		const filename = '/workspace/app/src/App.tsui';
 		const directStyleId = `\0virtual:markless:style:${encodeURIComponent(moduleIdFor(filename, '/workspace/app'))}.css?direct`;
 		const directStyleModule = { id: directStyleId };
 		const environment = {
@@ -1497,7 +1497,7 @@ export function App() @{
 	test('hot updates with unchanged file content skip invalidation and full reload', async () => {
 		const plugin = getAsyncPlugin();
 		const send = vi.fn();
-		const virtualModule = { id: '\0virtual:markless:payload:/src/App.tsrx' };
+		const virtualModule = { id: '\0virtual:markless:payload:/src/App.tsui' };
 		const environment = {
 			config: { consumer: 'client' },
 			hot: { send },
@@ -1516,12 +1516,12 @@ export function App() @{
 		await callTransform(
 			plugin,
 			source,
-			'/workspace/app/src/App.tsrx',
+			'/workspace/app/src/App.tsui',
 			createViteHookContext('client'),
 		);
 
 		const hotUpdateOptions = {
-			file: '/workspace/app/src/App.tsrx',
+			file: '/workspace/app/src/App.tsui',
 			modules: [],
 			timestamp: 123,
 			type: 'update',
@@ -1551,8 +1551,8 @@ export function App() @{
 		);
 		expect(send).toHaveBeenCalledWith({
 			type: 'full-reload',
-			path: '/src/App.tsrx',
-			triggeredBy: '/workspace/app/src/App.tsrx',
+			path: '/src/App.tsui',
+			triggeredBy: '/workspace/app/src/App.tsui',
 		});
 	});
 
@@ -1590,7 +1590,7 @@ export function App() @{
 			environments: { client: environment },
 		});
 		const added = {
-			file: '/workspace/app/pages/notes.tsrx',
+			file: '/workspace/app/pages/notes.tsui',
 			modules: [],
 			read: async () => source,
 		};
@@ -1640,7 +1640,7 @@ export function App() @{
 		const result = await callHotUpdate(
 			plugin,
 			{
-				file: '/workspace/app/src/App.tsrx',
+				file: '/workspace/app/src/App.tsui',
 				modules: [],
 				timestamp: 456,
 			},
@@ -1650,8 +1650,8 @@ export function App() @{
 		expect(result).toEqual([]);
 		expect(browserSend).toHaveBeenCalledWith({
 			type: 'full-reload',
-			path: '/src/App.tsrx',
-			triggeredBy: '/workspace/app/src/App.tsrx',
+			path: '/src/App.tsui',
+			triggeredBy: '/workspace/app/src/App.tsui',
 		});
 		expect(defaultClientSend).not.toHaveBeenCalled();
 	});
@@ -1659,7 +1659,7 @@ export function App() @{
 	test('server hot updates invalidate the browser resume virtual module', async () => {
 		const plugin = getAsyncPlugin();
 		const send = vi.fn();
-		const filename = '/workspace/app/src/App.tsrx';
+		const filename = '/workspace/app/src/App.tsui';
 		const resumeId = `\0virtual:markless:resume:${encodeURIComponent(filename)}`;
 		const resumeModule = { id: resumeId };
 		const browser = {
@@ -1703,7 +1703,7 @@ export function App() @{
 		);
 		expect(send).toHaveBeenCalledWith({
 			type: 'full-reload',
-			path: '/src/App.tsrx',
+			path: '/src/App.tsui',
 			triggeredBy: filename,
 		});
 	});
@@ -1735,14 +1735,14 @@ test('watched barrel edits invalidate canonical importers across environments wi
 	const file = '/workspace/app/src/parts/index.ts';
 	const first = {
 		type: 'js',
-		id: '/workspace/app/src/One.tsrx?markless-render-data',
-		url: '/base/src/One.tsrx?markless-render-data',
+		id: '/workspace/app/src/One.tsui?markless-render-data',
+		url: '/base/src/One.tsui?markless-render-data',
 		importers: new Set(),
 	};
 	const second = {
 		type: 'js',
-		id: '/workspace/app/src/Two.tsrx?markless-route',
-		url: '/base/src/Two.tsrx?markless-route',
+		id: '/workspace/app/src/Two.tsui?markless-route',
+		url: '/base/src/Two.tsui?markless-route',
 		importers: new Set(),
 	};
 	const barrel = {
@@ -1782,16 +1782,16 @@ test('watched barrel edits invalidate canonical importers across environments wi
 		config: { root: '/workspace/app' },
 		environments: { client, ssr },
 	} as never);
-	const read = vi.fn(async () => 'throw new Error("not TSRX")');
+	const read = vi.fn(async () => 'throw new Error("not TSUI")');
 	await hmr.hotUpdate(client as never, { file, modules: [barrel], timestamp: 1, read } as never);
-	for (const source of ['/workspace/app/src/One.tsrx', '/workspace/app/src/Two.tsrx'])
+	for (const source of ['/workspace/app/src/One.tsui', '/workspace/app/src/Two.tsui'])
 		for (const environment of ['client', 'server'])
 			expect(invalidateGeneratedModules).toHaveBeenCalledWith(source, environment, undefined);
 	expect(invalidateGeneratedModules.mock.calls.some((args) => args[0] === file)).toBe(false);
 	expect(read).not.toHaveBeenCalled();
 	expect(send).toHaveBeenCalledWith({
 		type: 'full-reload',
-		path: '/base/src/One.tsrx',
+		path: '/base/src/One.tsui',
 		triggeredBy: file,
 	});
 	invalidateGeneratedModules.mockClear();

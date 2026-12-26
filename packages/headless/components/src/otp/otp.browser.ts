@@ -1,19 +1,19 @@
 import { render, renderSSR } from '@markless/vitest-browser';
 import { page, userEvent } from 'vite-plus/test/browser';
 import { expect, test } from 'vitest';
-import ArmedLength from './scenarios/armed-length.tsrx';
-import Basic from './scenarios/basic.tsrx';
-import DerivedLength from './scenarios/derived-length.tsrx';
-import Disabled from './scenarios/disabled.tsrx';
-import ItemsFromData from './scenarios/items-from-data.tsrx';
-import Prefilled from './scenarios/prefilled.tsrx';
-import TwoWidgets from './scenarios/two-widgets.tsrx';
-import VerificationForm from './scenarios/verification-form.tsrx';
-import WithOnChange from './scenarios/with-onchange.tsrx';
-import WithOnComplete from './scenarios/with-oncomplete.tsrx';
-import WithPattern from './scenarios/with-pattern.tsrx';
-import WithoutOnChange from './scenarios/without-onchange.tsrx';
-import WithoutShift from './scenarios/without-shift.tsrx';
+import ArmedLength from './scenarios/armed-length.tsui';
+import Basic from './scenarios/basic.tsui';
+import DerivedLength from './scenarios/derived-length.tsui';
+import Disabled from './scenarios/disabled.tsui';
+import ItemsFromData from './scenarios/items-from-data.tsui';
+import Prefilled from './scenarios/prefilled.tsui';
+import TwoWidgets from './scenarios/two-widgets.tsui';
+import VerificationForm from './scenarios/verification-form.tsui';
+import WithOnChange from './scenarios/with-onchange.tsui';
+import WithOnComplete from './scenarios/with-oncomplete.tsui';
+import WithPattern from './scenarios/with-pattern.tsui';
+import WithoutOnChange from './scenarios/without-onchange.tsui';
+import WithoutShift from './scenarios/without-shift.tsui';
 
 // A refusal is only proved by time passing: a gesture crosses the driver, the
 // dispatch and the family's demand load before anything it moved can be read.

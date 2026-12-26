@@ -1,7 +1,7 @@
-import type { Node } from 'yuku';
+import type { Node } from '@markless/yuku/yuku';
 import type { SourceSpan } from '../artifacts.ts';
 
-declare module 'yuku' {
+declare module '@markless/yuku/yuku' {
 	interface BaseNode {
 		/** The text of a node the compiler wrote rather than the author, such as an `@empty` arm's test. */
 		syntheticSource?: string;

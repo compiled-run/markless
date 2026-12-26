@@ -1,16 +1,16 @@
 import { afterEach, beforeEach, expect, onTestFinished, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
 import { derives, loads, resetLogs } from './api.ts';
-import ArmOpenPage from './arm-open-page.tsrx';
-import ArmPage from './arm-page.tsrx';
-import DirectPage from './direct-page.tsrx';
-import PropArmOpenPage from './prop-arm-open-page.tsrx';
-import PropArmPage from './prop-arm-page.tsrx';
-import ForwardArmOpenPage from './forward-arm-open-page.tsrx';
-import ForwardArmPage from './forward-arm-page.tsrx';
-import NestedArmPage from './nested-arm-page.tsrx';
-import OtherPropArmPage from './other-prop-arm-page.tsrx';
-import TryArmPage from './try-arm-page.tsrx';
+import ArmOpenPage from './arm-open-page.tsui';
+import ArmPage from './arm-page.tsui';
+import DirectPage from './direct-page.tsui';
+import PropArmOpenPage from './prop-arm-open-page.tsui';
+import PropArmPage from './prop-arm-page.tsui';
+import ForwardArmOpenPage from './forward-arm-open-page.tsui';
+import ForwardArmPage from './forward-arm-page.tsui';
+import NestedArmPage from './nested-arm-page.tsui';
+import OtherPropArmPage from './other-prop-arm-page.tsui';
+import TryArmPage from './try-arm-page.tsui';
 
 // What every reader of one prop sees, in each place a component can stand: the text, an attribute, an @if test, a @for,
 // a sync and an async computed, a handler and a child's prop all follow the owner's value, and a closed arm runs nothing.

@@ -1,8 +1,8 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
 import { answer, asked, forgetRequests } from './gate.ts';
-import InlineFilter from './inline-filter.tsrx';
-import { InlineSlice } from './inline-slice.tsrx';
+import InlineFilter from './inline-filter.tsui';
+import { InlineSlice } from './inline-slice.tsui';
 
 // A @for whose collection calls a method on an async value inside @try builds and follows both inputs.
 afterEach(() => {

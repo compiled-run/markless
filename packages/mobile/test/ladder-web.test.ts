@@ -35,7 +35,7 @@ import {
 	type LadderText,
 } from '../proofs/ladder.ts';
 
-// The web column of the ladder: each rung's App.tsrx built as the page of a real router app,
+// The web column of the ladder: each rung's App.tsui built as the page of a real router app,
 // served by its production server and driven through the steps its expected.json lists.
 const packagesRoot = resolve(import.meta.dirname, '../..');
 const documentSource = `import type { Children } from '@markless/core';
@@ -67,7 +67,7 @@ afterAll(() => browser.close(), 60_000);
  */
 const owns = (folder: string, name: string) => existsSync(join(proofsDir, folder, name));
 const SHARED = (folder: string, rung: LadderRung): boolean =>
-	!['pages', 'document.tsrx', 'styles', 'lib', 'public', 'vite.config.ts'].some((name) => owns(folder, name)) &&
+	!['pages', 'document.tsui', 'styles', 'lib', 'public', 'vite.config.ts'].some((name) => owns(folder, name)) &&
 	rung.route === undefined &&
 	rung.start === undefined &&
 	rung.web === undefined &&
@@ -80,7 +80,7 @@ const serveShared = () =>
 		return serveRung('shared', undefined, sharedCleanups, async (root) => {
 			await mkdir(join(root, 'pages'), { recursive: true });
 			for (const folder of folders)
-				await copyFile(join(proofsDir, folder, 'App.tsrx'), join(root, 'pages', `${folder}.tsrx`));
+				await copyFile(join(proofsDir, folder, 'App.tsui'), join(root, 'pages', `${folder}.tsui`));
 		});
 	})());
 afterAll(async () => {
@@ -100,9 +100,9 @@ async function serveRung(
 	else if (existsSync(join(proofsDir, folder, 'pages'))) {
 		await cp(join(proofsDir, folder, 'pages'), join(root, 'pages'), { recursive: true });
 	} else {
-		const page = join(root, 'pages', `${rung?.route ?? 'index'}.tsrx`);
+		const page = join(root, 'pages', `${rung?.route ?? 'index'}.tsui`);
 		await mkdir(dirname(page), { recursive: true });
-		await copyFile(join(proofsDir, folder, 'App.tsrx'), page);
+		await copyFile(join(proofsDir, folder, 'App.tsui'), page);
 	}
 	// Components a rung imports live in proofs/lib, which a page reaches as `../lib/...` from pages/ here too.
 	await cp(join(proofsDir, 'lib'), join(root, 'lib'), { recursive: true });
@@ -110,9 +110,9 @@ async function serveRung(
 	for (const own of ['lib', 'styles', 'public', 'api'])
 		if (existsSync(join(proofsDir, folder, own)))
 			await cp(join(proofsDir, folder, own), join(root, own), { recursive: true });
-	if (existsSync(join(proofsDir, folder, 'document.tsrx')))
-		await copyFile(join(proofsDir, folder, 'document.tsrx'), join(root, 'document.tsrx'));
-	else await writeFile(join(root, 'document.tsrx'), documentSource);
+	if (existsSync(join(proofsDir, folder, 'document.tsui')))
+		await copyFile(join(proofsDir, folder, 'document.tsui'), join(root, 'document.tsui'));
+	else await writeFile(join(root, 'document.tsui'), documentSource);
 	// An app rung with its own Vite config builds with its plugins, as its phone build reads its stylesheets.
 	const configFile = existsSync(join(proofsDir, folder, 'vite.config.ts'))
 		? join(root, 'vite.config.ts')

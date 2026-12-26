@@ -5,18 +5,18 @@
 		"component": "SharedMonth",
 		"cells": [
 			{
-				"id": "shared:src/shared-methods.tsrx#monthState/state:month.at",
+				"id": "shared:src/shared-methods.tsui#monthState/state:month.at",
 				"name": "month.at",
 				"initial": "2026-11"
 			},
 			{
-				"id": "shared:src/shared-methods.tsrx#monthState/state:month.open",
+				"id": "shared:src/shared-methods.tsui#monthState/state:month.open",
 				"name": "month.open",
 				"initial": false,
 				"styled": true
 			},
 			{
-				"id": "shared:src/shared-methods.tsrx#monthState/state:month.peek",
+				"id": "shared:src/shared-methods.tsui#monthState/state:month.peek",
 				"name": "month.peek",
 				"initial": ""
 			}
@@ -31,7 +31,7 @@
 					{
 						"attribute": "ui-open",
 						"value": {
-							"cell": "shared:src/shared-methods.tsrx#monthState/state:month.open"
+							"cell": "shared:src/shared-methods.tsui#monthState/state:month.open"
 						}
 					}
 				]
@@ -48,7 +48,7 @@
 				"parent": "h4",
 				"parts": [
 					{
-						"cell": "shared:src/shared-methods.tsrx#monthState/state:month.at"
+						"cell": "shared:src/shared-methods.tsui#monthState/state:month.at"
 					}
 				]
 			},
@@ -64,7 +64,7 @@
 				"parent": "h5",
 				"parts": [
 					{
-						"cell": "shared:src/shared-methods.tsrx#monthState/state:month.peek"
+						"cell": "shared:src/shared-methods.tsui#monthState/state:month.peek"
 					}
 				]
 			},
@@ -146,22 +146,22 @@
 							"monthState": {
 								"shared": {
 									"at": {
-										"cell": "shared:src/shared-methods.tsrx#monthState/state:month.at"
+										"cell": "shared:src/shared-methods.tsui#monthState/state:month.at"
 									},
 									"open": {
-										"cell": "shared:src/shared-methods.tsrx#monthState/state:month.open"
+										"cell": "shared:src/shared-methods.tsui#monthState/state:month.open"
 									},
 									"peek": {
-										"cell": "shared:src/shared-methods.tsrx#monthState/state:month.peek"
+										"cell": "shared:src/shared-methods.tsui#monthState/state:month.peek"
 									},
 									"next": {
 										"method": "fn:1",
 										"bindings": {
 											"month": {
 												"fields": {
-													"at": "shared:src/shared-methods.tsrx#monthState/state:month.at",
-													"open": "shared:src/shared-methods.tsrx#monthState/state:month.open",
-													"peek": "shared:src/shared-methods.tsrx#monthState/state:month.peek"
+													"at": "shared:src/shared-methods.tsui#monthState/state:month.at",
+													"open": "shared:src/shared-methods.tsui#monthState/state:month.open",
+													"peek": "shared:src/shared-methods.tsui#monthState/state:month.peek"
 												}
 											}
 										}
@@ -171,9 +171,9 @@
 										"bindings": {
 											"month": {
 												"fields": {
-													"at": "shared:src/shared-methods.tsrx#monthState/state:month.at",
-													"open": "shared:src/shared-methods.tsrx#monthState/state:month.open",
-													"peek": "shared:src/shared-methods.tsrx#monthState/state:month.peek"
+													"at": "shared:src/shared-methods.tsui#monthState/state:month.at",
+													"open": "shared:src/shared-methods.tsui#monthState/state:month.open",
+													"peek": "shared:src/shared-methods.tsui#monthState/state:month.peek"
 												}
 											}
 										}
@@ -183,9 +183,9 @@
 										"bindings": {
 											"month": {
 												"fields": {
-													"at": "shared:src/shared-methods.tsrx#monthState/state:month.at",
-													"open": "shared:src/shared-methods.tsrx#monthState/state:month.open",
-													"peek": "shared:src/shared-methods.tsrx#monthState/state:month.peek"
+													"at": "shared:src/shared-methods.tsui#monthState/state:month.at",
+													"open": "shared:src/shared-methods.tsui#monthState/state:month.open",
+													"peek": "shared:src/shared-methods.tsui#monthState/state:month.peek"
 												}
 											}
 										}
@@ -207,22 +207,22 @@
 							"monthState": {
 								"shared": {
 									"at": {
-										"cell": "shared:src/shared-methods.tsrx#monthState/state:month.at"
+										"cell": "shared:src/shared-methods.tsui#monthState/state:month.at"
 									},
 									"open": {
-										"cell": "shared:src/shared-methods.tsrx#monthState/state:month.open"
+										"cell": "shared:src/shared-methods.tsui#monthState/state:month.open"
 									},
 									"peek": {
-										"cell": "shared:src/shared-methods.tsrx#monthState/state:month.peek"
+										"cell": "shared:src/shared-methods.tsui#monthState/state:month.peek"
 									},
 									"next": {
 										"method": "fn:1",
 										"bindings": {
 											"month": {
 												"fields": {
-													"at": "shared:src/shared-methods.tsrx#monthState/state:month.at",
-													"open": "shared:src/shared-methods.tsrx#monthState/state:month.open",
-													"peek": "shared:src/shared-methods.tsrx#monthState/state:month.peek"
+													"at": "shared:src/shared-methods.tsui#monthState/state:month.at",
+													"open": "shared:src/shared-methods.tsui#monthState/state:month.open",
+													"peek": "shared:src/shared-methods.tsui#monthState/state:month.peek"
 												}
 											}
 										}
@@ -232,9 +232,9 @@
 										"bindings": {
 											"month": {
 												"fields": {
-													"at": "shared:src/shared-methods.tsrx#monthState/state:month.at",
-													"open": "shared:src/shared-methods.tsrx#monthState/state:month.open",
-													"peek": "shared:src/shared-methods.tsrx#monthState/state:month.peek"
+													"at": "shared:src/shared-methods.tsui#monthState/state:month.at",
+													"open": "shared:src/shared-methods.tsui#monthState/state:month.open",
+													"peek": "shared:src/shared-methods.tsui#monthState/state:month.peek"
 												}
 											}
 										}
@@ -244,9 +244,9 @@
 										"bindings": {
 											"month": {
 												"fields": {
-													"at": "shared:src/shared-methods.tsrx#monthState/state:month.at",
-													"open": "shared:src/shared-methods.tsrx#monthState/state:month.open",
-													"peek": "shared:src/shared-methods.tsrx#monthState/state:month.peek"
+													"at": "shared:src/shared-methods.tsui#monthState/state:month.at",
+													"open": "shared:src/shared-methods.tsui#monthState/state:month.open",
+													"peek": "shared:src/shared-methods.tsui#monthState/state:month.peek"
 												}
 											}
 										}
@@ -268,22 +268,22 @@
 							"monthState": {
 								"shared": {
 									"at": {
-										"cell": "shared:src/shared-methods.tsrx#monthState/state:month.at"
+										"cell": "shared:src/shared-methods.tsui#monthState/state:month.at"
 									},
 									"open": {
-										"cell": "shared:src/shared-methods.tsrx#monthState/state:month.open"
+										"cell": "shared:src/shared-methods.tsui#monthState/state:month.open"
 									},
 									"peek": {
-										"cell": "shared:src/shared-methods.tsrx#monthState/state:month.peek"
+										"cell": "shared:src/shared-methods.tsui#monthState/state:month.peek"
 									},
 									"next": {
 										"method": "fn:1",
 										"bindings": {
 											"month": {
 												"fields": {
-													"at": "shared:src/shared-methods.tsrx#monthState/state:month.at",
-													"open": "shared:src/shared-methods.tsrx#monthState/state:month.open",
-													"peek": "shared:src/shared-methods.tsrx#monthState/state:month.peek"
+													"at": "shared:src/shared-methods.tsui#monthState/state:month.at",
+													"open": "shared:src/shared-methods.tsui#monthState/state:month.open",
+													"peek": "shared:src/shared-methods.tsui#monthState/state:month.peek"
 												}
 											}
 										}
@@ -293,9 +293,9 @@
 										"bindings": {
 											"month": {
 												"fields": {
-													"at": "shared:src/shared-methods.tsrx#monthState/state:month.at",
-													"open": "shared:src/shared-methods.tsrx#monthState/state:month.open",
-													"peek": "shared:src/shared-methods.tsrx#monthState/state:month.peek"
+													"at": "shared:src/shared-methods.tsui#monthState/state:month.at",
+													"open": "shared:src/shared-methods.tsui#monthState/state:month.open",
+													"peek": "shared:src/shared-methods.tsui#monthState/state:month.peek"
 												}
 											}
 										}
@@ -305,9 +305,9 @@
 										"bindings": {
 											"month": {
 												"fields": {
-													"at": "shared:src/shared-methods.tsrx#monthState/state:month.at",
-													"open": "shared:src/shared-methods.tsrx#monthState/state:month.open",
-													"peek": "shared:src/shared-methods.tsrx#monthState/state:month.peek"
+													"at": "shared:src/shared-methods.tsui#monthState/state:month.at",
+													"open": "shared:src/shared-methods.tsui#monthState/state:month.open",
+													"peek": "shared:src/shared-methods.tsui#monthState/state:month.peek"
 												}
 											}
 										}
@@ -321,17 +321,17 @@
 		],
 		"readers": {
 			"cells": {
-				"shared:src/shared-methods.tsrx#monthState/state:month.open": {
+				"shared:src/shared-methods.tsui#monthState/state:month.open": {
 					"nodes": [
 						"h3"
 					]
 				},
-				"shared:src/shared-methods.tsrx#monthState/state:month.at": {
+				"shared:src/shared-methods.tsui#monthState/state:month.at": {
 					"nodes": [
 						"h4:text0"
 					]
 				},
-				"shared:src/shared-methods.tsrx#monthState/state:month.peek": {
+				"shared:src/shared-methods.tsui#monthState/state:month.peek": {
 					"nodes": [
 						"h5:text0"
 					]
@@ -419,7 +419,7 @@
 			"journal": [
 				{
 					"op": "state",
-					"cell": "shared:src/shared-methods.tsrx#monthState/state:month.open",
+					"cell": "shared:src/shared-methods.tsui#monthState/state:month.open",
 					"value": true
 				},
 				{
@@ -456,7 +456,7 @@
 			"journal": [
 				{
 					"op": "state",
-					"cell": "shared:src/shared-methods.tsrx#monthState/state:month.open",
+					"cell": "shared:src/shared-methods.tsui#monthState/state:month.open",
 					"value": false
 				},
 				{

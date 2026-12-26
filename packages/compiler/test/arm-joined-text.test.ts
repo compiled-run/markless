@@ -30,7 +30,7 @@ export default function Pager() @{
 `;
 
 test('each interpolation of a text joined inside a flipped arm reads a graph node', async () => {
-	const result = await compileTsrxModule({ filename: 'src/pager.tsrx', source: JOINED_ARM, symbols: [] });
+	const result = await compileTsrxModule({ filename: 'src/pager.tsui', source: JOINED_ARM, symbols: [] });
 	expect(errors(result)).toEqual([]);
 	const arm = result.semanticGraph.markup.chunks.find((chunk) => chunk.kind === 'branch-arm' && chunk.slots.length > 0);
 	const residues = arm?.slots.flatMap((slot) => (slot.kind === 'text' ? [slot.residue] : []));
@@ -44,7 +44,7 @@ test('each interpolation of a text joined inside a flipped arm reads a graph nod
 
 test('two expressions joined under an @if on plain state rebuild from their own graph nodes', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/steps.tsrx',
+		filename: 'src/steps.tsui',
 		source: `
 import { state } from '@markless/core';
 export default function Steps() @{
@@ -71,8 +71,8 @@ export default function Row({ entry, onPick }: { entry: { id: string }; onPick: 
 const NONE = `export function None() @{\n\t<tr><td>none</td></tr>\n}\n`;
 const tabs = (empty: string) => `
 import { computed, state } from '@markless/core';
-import Row from './row.tsrx';
-import { None } from './none.tsrx';
+import Row from './row.tsui';
+import { None } from './none.tsui';
 
 export default function Tabs() @{
 	const entries = computed(async () => [{ id: 'a', done: false }, { id: 'b', done: true }]);
@@ -108,15 +108,15 @@ export default function Tabs() @{
 `;
 
 async function compileTabs(empty: string) {
-	const row = await compileTsrxModule({ filename: 'src/row.tsrx', source: ROW, symbols: [] });
-	const none = await compileTsrxModule({ filename: 'src/none.tsrx', source: NONE, symbols: [] });
+	const row = await compileTsrxModule({ filename: 'src/row.tsui', source: ROW, symbols: [] });
+	const none = await compileTsrxModule({ filename: 'src/none.tsui', source: NONE, symbols: [] });
 	return compileTsrxModule({
-		filename: 'src/tabs.tsrx',
+		filename: 'src/tabs.tsui',
 		source: tabs(empty),
 		symbols: [],
 		importedModuleInterfaces: {
-			'./row.tsrx': row.moduleGraphInterface,
-			'./none.tsrx': none.moduleGraphInterface,
+			'./row.tsui': row.moduleGraphInterface,
+			'./none.tsui': none.moduleGraphInterface,
 		},
 	});
 }

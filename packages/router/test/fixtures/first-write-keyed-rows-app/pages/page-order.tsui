@@ -1,0 +1,7 @@
+import Order from '../components/order.tsui';
+
+export default function Page() @{
+	<main>
+		<Order />
+	</main>
+}

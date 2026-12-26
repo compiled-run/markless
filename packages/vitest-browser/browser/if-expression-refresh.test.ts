@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import Page from './fixtures/if-expression-refresh.tsrx';
+import Page from './fixtures/if-expression-refresh.tsui';
 
 // An @if gated on a recombined condition has to follow a write the same way the
 // plain-read and computed-gated arms beside it do. Before the branch-condition

@@ -8,7 +8,7 @@ export {
 	DrawerTrigger as trigger,
 	drawerState,
 	drawerState as state,
-} from './drawer.tsrx';
+} from './drawer.tsui';
 export type {
 	DrawerBackdropProps,
 	DrawerCloseProps,

@@ -1,6 +1,6 @@
 import { renderCsrIslands, renderSSRIslands } from '@markless/vitest-browser';
 import { runMultiEmbedConformance } from '../../test-support/multi-embed-conformance.ts';
-import MultiEmbed from './scenarios/multi-embed.tsrx';
+import MultiEmbed from './scenarios/multi-embed.tsui';
 
 // The island mounts are written out here rather than inside the shared battery:
 // the SSR island lever is a string-level transform that resolves each component

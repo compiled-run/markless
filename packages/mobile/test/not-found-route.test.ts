@@ -14,7 +14,7 @@ it("carries the app's 404 page as a route whose page names that route, as each h
 });
 
 it('leaves no link to a page that did not build: it opens the 404 page, or does nothing when the app has none', async () => {
-	const page = (name: string, source: string) => ({ page: `pages/${name}.tsrx`, filename: `src/pages/${name}.tsrx`, source });
+	const page = (name: string, source: string) => ({ page: `pages/${name}.tsui`, filename: `src/pages/${name}.tsui`, source });
 	const home = page(
 		'index',
 		`import { Link } from '@markless/router';

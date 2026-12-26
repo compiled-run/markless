@@ -644,7 +644,7 @@ function readPath(value: unknown, path: ReadonlyArray<string>): unknown {
 /**
  * Teaches this app's CSR render path to run a projecting component's shared
  * seeds before the components projected into it render. The bundler emits a
- * call to it in the render-data module of every .tsrx whose compiler planned a
+ * call to it in the render-data module of every .tsui whose compiler planned a
  * shared-seed symbol, so a build with no widget seeds never loads this module
  * and its render path renders projections unseeded. The call is explicit
  * because `@markless/web` declares `sideEffects: false`.

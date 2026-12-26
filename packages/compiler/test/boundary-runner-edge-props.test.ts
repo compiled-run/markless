@@ -28,7 +28,7 @@ test.each([
 	['volume', 'book'],
 ])('a @try arm handing its async value to prop "%s" (parent local "%s") gates on the parent computed', async (childProp, parentLocal) => {
 	const result = await compileTsrxModule({
-		filename: 'src/shelf.tsrx',
+		filename: 'src/shelf.tsui',
 		source: shadowed(childProp, parentLocal),
 		symbols: [],
 	});

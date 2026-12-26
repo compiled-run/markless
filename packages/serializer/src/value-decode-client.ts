@@ -1,7 +1,7 @@
-import type { SerializedGraphPayload, SerializedRecord, SerializedSlot } from './value.ts';
-import { setDataField } from './value-own-field.ts';
+import type { SerializedGraphPayload, SerializedRecord, SerializedSlot } from './value/value.ts';
+import { setDataField } from './value/own-field.ts';
 
-export type { SerializedGraphPayload, SerializedRecord, SerializedSlot } from './value.ts';
+export type { SerializedGraphPayload, SerializedRecord, SerializedSlot } from './value/value.ts';
 
 export type ValueDecodeExtensions = {
 	readonly recordShell: (
@@ -15,7 +15,7 @@ export async function deserializeGraphValueForClient(
 	payload: SerializedGraphPayload,
 ): Promise<unknown> {
 	const extensions = payloadNeedsExtendedDecoders(payload)
-		? (await import('./value-decode-extensions.ts')).valueDecodeExtensions
+		? (await import('./value/decode-extensions.ts')).valueDecodeExtensions
 		: undefined;
 	return deserializeGraphValueWithExtensions(payload, extensions);
 }

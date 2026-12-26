@@ -27,7 +27,7 @@ export default function Widget({ label }: WidgetProps) @{
 `;
 
 test('doc comments on top-level declarations reach the type-service output', () => {
-	const result = compileTsrxForTypeService(source, 'Widget.tsrx', { loose: true });
+	const result = compileTsrxForTypeService(source, 'Widget.tsui', { loose: true });
 
 	expect(result.errors).toEqual([]);
 	expect(result.code).toContain(' * Renders a widget.');
@@ -46,7 +46,7 @@ test('doc comments on top-level declarations reach the type-service output', () 
 });
 
 test('carried doc comments leave the emitted module parseable and correctly mapped', () => {
-	const result = compileTsrxForTypeService(source, 'Widget.tsrx', { loose: true });
+	const result = compileTsrxForTypeService(source, 'Widget.tsui', { loose: true });
 
 	expect(parseDiagnostics(result.code)).toEqual([]);
 	expectExactMapping(result, 'count++');
@@ -63,7 +63,7 @@ export default function Widget({ label }: { label: string; tone: Tone }) @{
 }
 `;
 
-	const result = compileTsrxForTypeService(plain, 'Widget.tsrx', { loose: true });
+	const result = compileTsrxForTypeService(plain, 'Widget.tsui', { loose: true });
 
 	expect(result.code).toBe(
 		`/** @jsxImportSource @markless/compiler */

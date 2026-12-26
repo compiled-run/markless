@@ -1,5 +1,5 @@
-import type { Node, NodeType, TSPropertySignature, TSSignature } from 'yuku';
-import { is } from 'yuku/utils';
+import type { Node, NodeType, TSPropertySignature, TSSignature } from '@markless/yuku/yuku';
+import { is } from '@markless/yuku/yuku/utils';
 import { asNodes, getIdentifierName, staticKey } from '../../ast/nodes.ts';
 import type { ModuleSemantics } from './shared-ast.ts';
 
