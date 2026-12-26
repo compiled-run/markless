@@ -4,7 +4,7 @@ import { cp, mkdir, mkdtemp, readdir, readFile, realpath, rm, symlink, writeFile
 import { tmpdir } from 'node:os';
 import { delimiter, dirname, join, resolve } from 'pathe';
 import { afterAll, beforeAll, expect, test } from 'vitest';
-import { releasePackages } from '../../../scripts/release/release-packages.mjs';
+import { RELEASED_ELSEWHERE, releasePackages } from '../../../scripts/release/release-packages.mjs';
 import { STARTER_CHOICES, type Starter } from '../src/index.ts';
 import { startBuiltServer } from '../../../scripts/test-utils/built-server.ts';
 import { servePackedRegistry, type PackedPackage } from './support/packed-registry.ts';
@@ -372,10 +372,21 @@ test.skipIf(!enabled)(
 		await cp(packed, source, { recursive: true, verbatimSymlinks: true });
 		const installed = await readdir(join(source, 'node_modules/@markless'));
 		const dirs = new Map(releasePackages().map((entry) => [entry.name, entry.packageDir]));
-		for (const name of installed) {
-			const link = join(source, 'node_modules/@markless', name);
+		// The parser, the linter and their per-platform packages have no source in this repository.
+		const fromNpm = new Set<string>(RELEASED_ELSEWHERE);
+		for (const name of RELEASED_ELSEWHERE) {
+			const manifest = await readFile(join(source, 'node_modules', name, 'package.json'), 'utf8');
+			const { optionalDependencies = {} } = JSON.parse(manifest);
+			for (const platform of Object.keys(optionalDependencies)) fromNpm.add(platform);
+		}
+		for (const folder of installed) {
+			const name = `@markless/${folder}`;
+			if (fromNpm.has(name)) continue;
+			const packageDir = dirs.get(name);
+			if (!packageDir) throw new Error(`${name} is installed but is not a release package`);
+			const link = join(source, 'node_modules/@markless', folder);
 			await rm(link, { recursive: true });
-			await symlink(dirs.get(`@markless/${name}`)!, link, 'dir');
+			await symlink(packageDir, link, 'dir');
 		}
 		await Promise.all(
 			[packed, source].map((app) =>
