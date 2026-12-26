@@ -142,8 +142,14 @@ export type RepeatRowComponentInput = {
 };
 
 export function renderRepeatRowComponent(
-	input: RepeatRowComponentInput,
+	given: RepeatRowComponentInput,
 ): Awaitable<RepeatRowComponentRender> {
+	const input: RepeatRowComponentInput = {
+		...given,
+		// The resume loader spells what a symbol reads from the page; this render, like the server's, from the symbol's own file.
+		loadSymbol: (symbolId) =>
+			marklessThen(given.loadSymbol(symbolId) as Awaitable<{ readonly marklessScopedBase?: unknown } | undefined>, (loaded) => loaded?.marklessScopedBase ?? loaded),
+	};
 	// A refusal still answers as a rejection, so only a warm render skips the wait.
 	try {
 		if (!input.enclosingWidgetRoots?.size) return renderRowComponentEdge(input);

@@ -1,0 +1,17 @@
+import { state } from '@markless/core';
+import Group from './group.tsui';
+
+type Row = { readonly id: string; readonly tone: 'open' | 'done' };
+const OPEN: readonly Row[] = [{ id: 'a', tone: 'open' }, { id: 'b', tone: 'open' }];
+const DONE: readonly Row[] = [{ id: 'c', tone: 'done' }];
+
+export default function Groups() @{
+	let groups = state([{ key: 'one', rows: OPEN }]);
+
+	<main>
+		<button type="button" onClick={() => (groups = [{ key: 'one', rows: groups[0]!.rows.length === 2 ? DONE : OPEN }])}>switch</button>
+		@for (const group of groups; key group.key) {
+			<Group group={group} />
+		}
+	</main>
+}
