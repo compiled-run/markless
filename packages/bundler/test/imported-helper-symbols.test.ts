@@ -3,7 +3,7 @@ import { transformTsrxModule } from '../src/transform.ts';
 
 test('transformTsrxModule serves imported helper assignment event symbols', async () => {
 	const result = await transformTsrxModule({
-		filename: '/workspace/app/src/ListControls.tsrx',
+		filename: '/workspace/app/src/ListControls.tsui',
 		source: `
 import { state } from '@markless/core';
 import { appendItems, makeItems } from './items';

@@ -21,7 +21,7 @@ export function Table() @{
 
 async function writeDiagnostics(derive: string, collection?: string) {
 	const compiled = await compileTsrxModule({
-		filename: 'src/Table.tsrx',
+		filename: 'src/Table.tsui',
 		source: moduleSource(derive, collection),
 		symbols: [],
 	});

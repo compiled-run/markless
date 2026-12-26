@@ -121,7 +121,7 @@ function manifestWithLazySymbolDeps(): MarklessManifest {
 		version: 1,
 		modules: [
 			{
-				source: '/workspace/app/src/root.tsrx',
+				source: '/workspace/app/src/root.tsui',
 				payload: { virtualModuleId: 'virtual:markless:payload:root' },
 				resolver: { virtualModuleId: 'virtual:markless:resolver:root' },
 				symbols: [
@@ -148,14 +148,14 @@ function manifestWithLazySymbolDeps(): MarklessManifest {
 				total: 1900,
 				imports: ['build/shared.js'],
 				symbols: ['symbol:press'],
-				origins: ['src/root.tsrx'],
+				origins: ['src/root.tsui'],
 			},
 			'build/text.js': {
 				size: 500,
 				total: 1500,
 				imports: ['build/shared.js'],
 				symbols: ['symbol:text'],
-				origins: ['src/root.tsrx'],
+				origins: ['src/root.tsui'],
 			},
 			'build/shared.js': {
 				size: 500,

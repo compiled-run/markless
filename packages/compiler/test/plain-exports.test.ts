@@ -1,12 +1,12 @@
 import { expect, test } from 'vitest';
 import { compileTsrxModule } from '../src/index.ts';
 
-// public-render-module: a .tsrx file's exported functions, constants and classes, with the module scope they reach.
+// public-render-module: a .tsui file's exported functions, constants and classes, with the module scope they reach.
 
 const compile = async (source: string) =>
 	(
 		await compileTsrxModule({
-			filename: 'src/cards.tsrx',
+			filename: 'src/cards.tsui',
 			source,
 			buildId: 'build',
 			resolverId: 'resolver',

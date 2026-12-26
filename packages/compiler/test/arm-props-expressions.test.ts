@@ -20,7 +20,7 @@ test.each([
 	['an expression of a prop', EXPRESSION],
 	['a table read keyed by a prop', TABLE],
 ])('an @if arm attribute computed from %s rebuilds on a flip', async (_, source) => {
-	const compiled = await compileTsrxModule({ filename: 'Item.tsrx', source, symbols: [] });
+	const compiled = await compileTsrxModule({ filename: 'Item.tsui', source, symbols: [] });
 	expect(
 		collectTsrxModuleDiagnostics(compiled).filter((diagnostic) => diagnostic.severity === 'error'),
 	).toEqual([]);

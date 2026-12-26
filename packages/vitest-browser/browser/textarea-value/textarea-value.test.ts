@@ -1,6 +1,6 @@
 import { cleanup, render, renderSSR } from '@markless/vitest-browser';
 import { afterEach, expect, test } from 'vitest';
-import Page from './tv-page.tsrx';
+import Page from './tv-page.tsui';
 
 afterEach(() => cleanup());
 

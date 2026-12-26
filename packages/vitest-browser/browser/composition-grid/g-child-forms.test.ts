@@ -1,8 +1,8 @@
 import { beforeEach, test } from 'vitest';
 import { render, renderSSR } from '../../src/index.ts';
-import EditorPage from './g-editor-page.tsrx';
-import FormsPage from './g-forms-page.tsrx';
-import StatusFormsPage from './g-status-page.tsrx';
+import EditorPage from './g-editor-page.tsui';
+import FormsPage from './g-forms-page.tsui';
+import StatusFormsPage from './g-status-page.tsui';
 import { installServer, resetServer, type Board } from './grid-server.ts';
 import { fullTimeline, type Shape } from './timeline.ts';
 

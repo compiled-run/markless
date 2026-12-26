@@ -1,4 +1,4 @@
-import type { JSXIfExpression } from '@tsrx/yuku';
+import type { JSXIfExpression } from '@markless/yuku';
 import type { Expression, Node } from 'yuku';
 import { tsrxNode } from '../../ast/tsrx.ts';
 

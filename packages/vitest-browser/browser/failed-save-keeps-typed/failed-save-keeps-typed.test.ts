@@ -1,9 +1,9 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
 import { api, installApi } from './api.ts';
-import { ClearPage } from './clear-page.tsrx';
-import { QuietFailPage } from './quiet-fail-page.tsrx';
-import { TypedPage } from './typed-page.tsrx';
+import { ClearPage } from './clear-page.tsui';
+import { QuietFailPage } from './quiet-fail-page.tsui';
+import { TypedPage } from './typed-page.tsui';
 
 // An input shows a loaded value, the person types over it, and the save fails: what was typed stays.
 

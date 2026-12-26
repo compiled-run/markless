@@ -8,7 +8,7 @@
 			"element": "main",
 			"parent": null,
 			"attributes": {
-				"class": "shelf mk-1cmrpqe"
+				"class": "shelf mk-6quw4i"
 			}
 		},
 		{
@@ -17,7 +17,7 @@
 			"element": "h1",
 			"parent": "h0",
 			"attributes": {
-				"class": "name mk-1cmrpqe"
+				"class": "name mk-6quw4i"
 			}
 		},
 		{
@@ -32,7 +32,7 @@
 			"element": "span",
 			"parent": "h0",
 			"attributes": {
-				"class": "tag mk-1ee9xe8"
+				"class": "tag mk-1xl5oe0"
 			}
 		},
 		{
@@ -47,7 +47,7 @@
 			"element": "button",
 			"parent": "h0",
 			"attributes": {
-				"class": "more mk-1cmrpqe"
+				"class": "more mk-6quw4i"
 			}
 		},
 		{
@@ -57,6 +57,6 @@
 			"text": "More about basil"
 		}
 	],
-	"css": "body {\n\tmargin: 0;\n\tfont-family: sans-serif;\n}\n\n.tag.mk-1ee9xe8 {\n\t\t\t\tdisplay: block;\n\t\t\t\tmargin-top: 12px;\n\t\t\t\tpadding: 6px 10px;\n\t\t\t\tborder: 2px solid #1b4332;\n\t\t\t\tborder-radius: 8px;\n\t\t\t\tbackground: #d8f3dc;\n\t\t\t\tcolor: #1b4332;\n\t\t\t\tfont-size: 15px;\n\t\t\t\tfont-weight: 700;\n\t\t\t}\n.shelf.mk-1cmrpqe {\n\t\t\t\tpadding: 24px;\n\t\t\t}\n\t\t\t.name.mk-1cmrpqe {\n\t\t\t\tfont-size: 26px;\n\t\t\t\tfont-weight: 700;\n\t\t\t\tcolor: #1b4332;\n\t\t\t}\n\t\t\t.more.mk-1cmrpqe {\n\t\t\t\tdisplay: block;\n\t\t\t\tmargin-top: 16px;\n\t\t\t\tpadding: 12px 20px;\n\t\t\t\tborder: 2px solid #1b4332;\n\t\t\t\tborder-radius: 12px;\n\t\t\t\tbackground: #ffffff;\n\t\t\t\tcolor: #1b4332;\n\t\t\t\tfont-family: inherit;\n\t\t\t\tfont-size: 18px;\n\t\t\t}\n\t\t\t.detail.mk-1cmrpqe {\n\t\t\t\tpadding: 24px;\n\t\t\t}",
+	"css": "body {\n\tmargin: 0;\n\tfont-family: sans-serif;\n}\n\n.tag.mk-1xl5oe0 {\n\t\t\t\tdisplay: block;\n\t\t\t\tmargin-top: 12px;\n\t\t\t\tpadding: 6px 10px;\n\t\t\t\tborder: 2px solid #1b4332;\n\t\t\t\tborder-radius: 8px;\n\t\t\t\tbackground: #d8f3dc;\n\t\t\t\tcolor: #1b4332;\n\t\t\t\tfont-size: 15px;\n\t\t\t\tfont-weight: 700;\n\t\t\t}\n.shelf.mk-6quw4i {\n\t\t\t\tpadding: 24px;\n\t\t\t}\n\t\t\t.name.mk-6quw4i {\n\t\t\t\tfont-size: 26px;\n\t\t\t\tfont-weight: 700;\n\t\t\t\tcolor: #1b4332;\n\t\t\t}\n\t\t\t.more.mk-6quw4i {\n\t\t\t\tdisplay: block;\n\t\t\t\tmargin-top: 16px;\n\t\t\t\tpadding: 12px 20px;\n\t\t\t\tborder: 2px solid #1b4332;\n\t\t\t\tborder-radius: 12px;\n\t\t\t\tbackground: #ffffff;\n\t\t\t\tcolor: #1b4332;\n\t\t\t\tfont-family: inherit;\n\t\t\t\tfont-size: 18px;\n\t\t\t}\n\t\t\t.detail.mk-6quw4i {\n\t\t\t\tpadding: 24px;\n\t\t\t}",
 	"states": []
 }

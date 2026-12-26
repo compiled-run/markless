@@ -1,3 +1,4 @@
+import { componentExportedAs } from '../link/component-target.ts';
 import { PROTOCOL_SHARED_SCOPES } from '@markless/serializer';
 import type {
 	CallExpression,
@@ -68,6 +69,7 @@ import { collectExpressionReads, resolvedSymbolAt } from './collect-expressions.
 import { getCallName, getFrameworkApiForCall, isFrameworkApiName } from './imports.ts';
 import { ownedProgram, type ModuleBinding, type ModuleSemantics } from './shared-ast.ts';
 import { getComponentFunction } from '../../ast/tsrx.ts';
+import { isMarklessSourceFile } from '../../source-files.ts';
 import type { SemanticGraphWalk, WalkState } from './types.ts';
 import { NATIVE_FACTS, nativeCollectors } from './native-facts-flag.ts';
 import { importedEdgeComponent } from '../link/component-target.ts';
@@ -616,7 +618,7 @@ export function collectUnboundSharedCall(
 /**
  * What a call spelled `family()`, `fam.state()` or `ui.checkbox.state()` names.
  * Reading is separate from adopting on purpose: the helper-return collector asks
- * the same question one step earlier, to stop claiming a `.tsrx` import that is
+ * the same question one step earlier, to stop claiming a `.tsui` import that is
  * really a shared definition, and it must not write anything into the graph.
  */
 export type ResolvedSharedCall = {
@@ -655,8 +657,8 @@ export function resolveSharedCall(init: Node, state: WalkState): ResolvedSharedC
 }
 
 /**
- * The pre-interface reading of `import { session } from './session.tsrx'`: a
- * name imported from a `.tsrx` and called is that module's shared definition,
+ * The pre-interface reading of `import { session } from './session.tsui'`: a
+ * name imported from a `.tsui` and called is that module's shared definition,
  * identified by the specifier because nothing here knows the module's own
  * filename. It stands only while no interface for that module is linked; once
  * one is, `resolveSharedCall` answers first with the definition's real identity.
@@ -673,7 +675,7 @@ function unlinkedImportedSharedTarget(
 			item.kind === 'named' &&
 			item.localName === callName &&
 			item.importedName !== undefined &&
-			item.source.endsWith('.tsrx'),
+			isMarklessSourceFile(item.source),
 	);
 	if (!moduleImport?.importedName) return null;
 
@@ -706,7 +708,7 @@ function importExportPath(
 /**
  * Follows an export path to the module that declares the definition. One segment
  * is either the definition the module publishes, or a re-export to follow:
- * `export { famState as state } from './fam.tsrx'` renames it, and
+ * `export { famState as state } from './fam.tsui'` renames it, and
  * `export * as fam from './fam/index.ts'` spends the segment on the namespace.
  */
 function resolvePublishedSharedDefinition(input: {
@@ -866,7 +868,7 @@ function reportUnresolvedSharedCall(init: Node, state: WalkState): void {
 	// export being used, not a shared definition that failed to resolve.
 	if (
 		moduleInterface?.exports.some((candidate) => candidate.exportName === memberName) ||
-		moduleInterface?.render.components.some((candidate) => candidate.exportName === memberName)
+		(moduleInterface && componentExportedAs(moduleInterface, memberName))
 	) {
 		return;
 	}
@@ -953,7 +955,7 @@ function unresolvedSharedCallDiagnostic(input: {
 		suggestions: [
 			{
 				message:
-					"Export the definition from the module this call names, and compile that module in this build. Before: `export const famState = shared(() => ..., { scope: 'subtree' })` in `fam.tsrx` with nothing re-exporting it; after: `export { famState as state } from './fam.tsrx';` in the family index, so `fam.state()` names it.",
+					"Export the definition from the module this call names, and compile that module in this build. Before: `export const famState = shared(() => ..., { scope: 'subtree' })` in `fam.tsui` with nothing re-exporting it; after: `export { famState as state } from './fam.tsui';` in the family index, so `fam.state()` names it.",
 			},
 		],
 		docsUrl: 'https://markless.dev/errors/MARKLESS_SHARED_CALL_UNRESOLVED',

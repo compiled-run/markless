@@ -1,0 +1,7 @@
+import DeepLeaf from './deep-leaf.tsui';
+
+export default function DeepMiddle() @{
+	<div>
+		<DeepLeaf />
+	</div>
+}

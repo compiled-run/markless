@@ -7,7 +7,7 @@ const macrotask = (): Promise<void> => new Promise((resolve) => setTimeout(resol
 
 async function compiledHandler(body: string, handler: string) {
 	const compiled = await compileTsrxModule({
-		filename: 'src/Panel.tsrx',
+		filename: 'src/Panel.tsui',
 		omitAuthoredSource: true,
 		symbols: [],
 		source: `import { state } from '@markless/core';

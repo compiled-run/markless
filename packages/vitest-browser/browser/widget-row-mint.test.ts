@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import { PROTOCOL_EVENT_HOST_ATTRIBUTE } from '../../serializer/src/protocol-event-host.ts';
 import { cleanup, renderSSR } from '../src/index.ts';
-import App, { Served } from './fixtures/widget-row-mint.tsrx';
+import App, { Served } from './fixtures/widget-row-mint.tsui';
 
 // The row component here IS a widget root: each rendered row gets its own
 // subtree-scoped shared() graph, and a row minted on the client has to bring one.

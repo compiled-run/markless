@@ -13,7 +13,7 @@ import {
 // only the composed qualifier says which node a read really lands on. The
 // unresolved-slot refusal has to ask the same question the read asked, or it
 // accuses a widget the page did render.
-const BOX_DEFINITION = 'shared:src/box.tsrx#boxState';
+const BOX_DEFINITION = 'shared:src/box.tsui#boxState';
 const SLOT_NODE_ID = `${BOX_DEFINITION}/slot:onChange`;
 const c0 = protocolInstanceSegment(0);
 const c1 = protocolInstanceSegment(1);
@@ -40,7 +40,7 @@ test('a slot reached through chained scope adapters resolves its rendered widget
 });
 
 test('a slot whose composed id still names no rendered widget is refused', () => {
-	const graph = chainedScope(pageGraphOf([`${c0}${c0}shared:src/other.tsrx#otherState`]));
+	const graph = chainedScope(pageGraphOf([`${c0}${c0}shared:src/other.tsui#otherState`]));
 	expect(() => marklessInvokeCallbackSlot({ graph }, SLOT_NODE_ID, [true])).toThrow(
 		/MARKLESS_CALLBACK_SLOT_UNRESOLVED/,
 	);
@@ -48,7 +48,7 @@ test('a slot whose composed id still names no rendered widget is refused', () =>
 
 // An `@if` arm the browser renders files the widget it rooted in the registry, not in the served definitions.
 test('a slot on a widget an arm rooted after load resolves its rendered widget', () => {
-	const page = pageGraphOf([`${c1}shared:src/other.tsrx#otherState`]);
+	const page = pageGraphOf([`${c1}shared:src/other.tsui#otherState`]);
 	marklessNoteWidgetRoot(marklessGraphWidgetRegistry(page), c0 + c0 + BOX_DEFINITION, c0 + c0);
 	expect(marklessInvokeCallbackSlot({ graph: chainedScope(page) }, SLOT_NODE_ID, [true])).toBeUndefined();
 });

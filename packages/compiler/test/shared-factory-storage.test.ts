@@ -19,8 +19,8 @@ function slotResidue(compiled: CompileTsrxModuleResult, componentName: string) {
 }
 
 const attic = {
-	filename: 'src/attic.tsrx',
-	importSource: './attic.tsrx',
+	filename: 'src/attic.tsui',
+	importSource: './attic.tsui',
 	source: `import { shared, storage } from '@markless/core';
 
 export const atticState = shared(() => {
@@ -34,8 +34,8 @@ test('a storage() in an app-wide factory is a member read and written through th
 	const [definition, reader, writer] = await compileTsrxModulesWithInterfaces([
 		attic,
 		{
-			filename: 'src/Reader.tsrx',
-			source: `import { atticState } from './attic.tsrx';
+			filename: 'src/Reader.tsui',
+			source: `import { atticState } from './attic.tsui';
 export function Reader() @{
 	const attic = atticState();
 	<p>{attic.lamp}</p>
@@ -43,8 +43,8 @@ export function Reader() @{
 `,
 		},
 		{
-			filename: 'src/Writer.tsrx',
-			source: `import { atticState } from './attic.tsrx';
+			filename: 'src/Writer.tsui',
+			source: `import { atticState } from './attic.tsui';
 export function Writer() @{
 	const attic = atticState();
 	<div>
@@ -70,7 +70,7 @@ export function Writer() @{
 		graphBindings: [
 			{
 				id: 'storage:claims-attic',
-				sharedDefinitionId: 'shared:src/attic.tsrx#atticState',
+				sharedDefinitionId: 'shared:src/attic.tsui#atticState',
 				storage: { key: 'claims-attic' },
 				initialValue: 'off',
 			},
@@ -97,8 +97,8 @@ export function Writer() @{
 test('a derived key beside state(), read only through a factory computed and an expression, still ships the saved value', async () => {
 	const [, panel] = await compileTsrxModulesWithInterfaces([
 		{
-			filename: 'lib/prefs.tsrx',
-			importSource: '../lib/prefs.tsrx',
+			filename: 'lib/prefs.tsui',
+			importSource: '../lib/prefs.tsui',
 			source: `import { computed, shared, state, storage } from '@markless/core';
 
 export const prefs = shared(() => {
@@ -110,8 +110,8 @@ export const prefs = shared(() => {
 `,
 		},
 		{
-			filename: 'pages/panel.tsrx',
-			source: `import { prefs } from '../lib/prefs.tsrx';
+			filename: 'pages/panel.tsui',
+			source: `import { prefs } from '../lib/prefs.tsui';
 export default function Panel() @{
 	const p = prefs();
 	<section data-loud={p.isLoud} onClick={() => p.shout()}>{p.tone + ' ' + p.visits}</section>
@@ -133,9 +133,9 @@ test('the same key in a factory and in a plain component storage() is one node',
 	const [, page] = await compileTsrxModulesWithInterfaces([
 		attic,
 		{
-			filename: 'src/Page.tsrx',
+			filename: 'src/Page.tsui',
 			source: `import { storage } from '@markless/core';
-import { atticState } from './attic.tsrx';
+import { atticState } from './attic.tsui';
 export function Badge() @{
 	let mine = storage('claims-attic', 'off');
 	<b onClick={() => (mine = 'on')}>{mine}</b>
@@ -163,8 +163,8 @@ export function Page() @{
 test('two definitions whose stored members share a local name render in one server module', async () => {
 	const [, , page] = await compileTsrxModulesWithInterfaces([
 		{
-			filename: 'src/left.tsrx',
-			importSource: './left.tsrx',
+			filename: 'src/left.tsui',
+			importSource: './left.tsui',
 			source: `import { shared, storage } from '@markless/core';
 export const left = shared(() => {
 	let side = storage('left-side', 'a');
@@ -173,8 +173,8 @@ export const left = shared(() => {
 `,
 		},
 		{
-			filename: 'src/right.tsrx',
-			importSource: './right.tsrx',
+			filename: 'src/right.tsui',
+			importSource: './right.tsui',
 			source: `import { shared, storage } from '@markless/core';
 export const right = shared(() => {
 	let side = storage('right-side', 'b');
@@ -183,9 +183,9 @@ export const right = shared(() => {
 `,
 		},
 		{
-			filename: 'src/Both.tsrx',
-			source: `import { left } from './left.tsrx';
-import { right } from './right.tsrx';
+			filename: 'src/Both.tsui',
+			source: `import { left } from './left.tsui';
+import { right } from './right.tsui';
 export function Both() @{
 	const l = left();
 	const r = right();
@@ -209,7 +209,7 @@ test('a storage() in a subtree or container factory is refused where it is decla
 	for (const scope of ['subtree', 'container']) {
 		const [compiled] = await compileTsrxModulesWithInterfaces([
 			{
-				filename: 'src/menu.tsrx',
+				filename: 'src/menu.tsui',
 				source: `import { shared, storage } from '@markless/core';
 export const menu = shared(() => {
 	let pinned = storage('menu-pinned', 'no');
@@ -229,7 +229,7 @@ export function Menu() @{
 		expect(refused).toMatchObject({
 			severity: 'error',
 			message: `shared() "menu" has scope "${scope}" and declares storage("menu-pinned").`,
-			primarySpan: { filename: 'src/menu.tsrx' },
+			primarySpan: { filename: 'src/menu.tsui' },
 		});
 	}
 });
@@ -238,8 +238,8 @@ test('a component body cannot seed a stored member', async () => {
 	const [, page] = await compileTsrxModulesWithInterfaces([
 		attic,
 		{
-			filename: 'src/Seeder.tsrx',
-			source: `import { atticState } from './attic.tsrx';
+			filename: 'src/Seeder.tsui',
+			source: `import { atticState } from './attic.tsui';
 export function Seeder() @{
 	const attic = atticState();
 	attic.lamp = 'on';
@@ -256,9 +256,9 @@ test('a body seed is refused even when the file also declares the key with a pla
 	const [, page] = await compileTsrxModulesWithInterfaces([
 		attic,
 		{
-			filename: 'src/Mixed.tsrx',
+			filename: 'src/Mixed.tsui',
 			source: `import { storage } from '@markless/core';
-import { atticState } from './attic.tsrx';
+import { atticState } from './attic.tsui';
 export function Badge() @{
 	let mine = storage('claims-attic', 'off');
 	<b>{mine}</b>

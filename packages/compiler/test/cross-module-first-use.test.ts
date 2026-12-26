@@ -52,12 +52,12 @@ function symbolsOfKind(result: CompileTsrxModuleResult, kind: string): string[] 
 		.map((symbol) => symbol.id);
 }
 
-const CHILD = '/workspace/src/Readout.tsrx';
-const PARENT = '/workspace/src/Panel.tsrx';
+const CHILD = '/workspace/src/Readout.tsui';
+const PARENT = '/workspace/src/Panel.tsui';
 
 const readout = (body: string): Module => ({
 	filename: CHILD,
-	importSource: './Readout.tsrx',
+	importSource: './Readout.tsui',
 	source: `
 		export default function Readout(props: { level: number; open: boolean; items: string[] }) @{
 			${body}
@@ -69,7 +69,7 @@ const panel = (markup: string): Module => ({
 	filename: PARENT,
 	source: `
 		import { state } from '@markless/core';
-		import Readout from './Readout.tsrx';
+		import Readout from './Readout.tsui';
 		export default function Panel() @{
 			let level = state(0);
 			let open = state(false);
@@ -159,12 +159,12 @@ test('projected children re-render through the slot the parent owns', async () =
 });
 
 test('a prop forwarded through a middle module reaches the grandchild', async () => {
-	const LEAF = '/workspace/src/parts/Gauge.tsrx';
-	const MIDDLE = '/workspace/src/Meter.tsrx';
+	const LEAF = '/workspace/src/parts/Gauge.tsui';
+	const MIDDLE = '/workspace/src/Meter.tsui';
 	const { result, firstUse } = await compile([
 		{
 			filename: LEAF,
-			importSource: './parts/Gauge.tsrx',
+			importSource: './parts/Gauge.tsui',
 			source: `
 				export default function Gauge(props: { value: number }) @{
 					<meter value={props.value}>{props.value}</meter>
@@ -173,9 +173,9 @@ test('a prop forwarded through a middle module reaches the grandchild', async ()
 		},
 		{
 			filename: MIDDLE,
-			importSource: './Meter.tsrx',
+			importSource: './Meter.tsui',
 			source: `
-				import Gauge from './parts/Gauge.tsrx';
+				import Gauge from './parts/Gauge.tsui';
 				export default function Meter(props: { reading: number }) @{
 					<figure><Gauge value={props.reading} /></figure>
 				}
@@ -185,7 +185,7 @@ test('a prop forwarded through a middle module reaches the grandchild', async ()
 			filename: PARENT,
 			source: `
 				import { state } from '@markless/core';
-				import Meter from './Meter.tsrx';
+				import Meter from './Meter.tsui';
 				export default function Panel() @{
 					let reading = state(3);
 					let other = state(0);
@@ -253,7 +253,7 @@ test('a same-module child re-renders through its props', async () => {
 test('a child whose interface is missing leaves its prop changes and resume start unknown', async () => {
 	const { firstUse, page } = await compile([
 		// Compiled without an import source, so the parent links no interface for it.
-		{ ...readout(`<span>{props.level}</span>`), importSource: './elsewhere.tsrx' },
+		{ ...readout(`<span>{props.level}</span>`), importSource: './elsewhere.tsui' },
 		panel(`<Readout level={level} open={false} items={[]} />`),
 	]);
 	expect(firstUse(PARENT, 'level++')).toBe('unknown');
@@ -265,7 +265,7 @@ test('resume start derives a composed child computed collection whichever contro
 	const { result, firstUse, page } = await compile([
 		{
 			filename: CHILD,
-			importSource: './Readout.tsrx',
+			importSource: './Readout.tsui',
 			source: `
 				import { computed, state } from '@markless/core';
 				export default function Readout(props: { level: number }) @{
@@ -291,7 +291,7 @@ test('resume start derives a composed child computed collection whichever contro
 
 const picker = (markup: string): Module => ({
 	filename: CHILD,
-	importSource: './Readout.tsrx',
+	importSource: './Readout.tsui',
 	source: `
 		import { state } from '@markless/core';
 		export default function Readout(props: { onPick: (value: string) => void; title: string }) @{
@@ -312,7 +312,7 @@ test('a handler calling a prop names the call; the composing module publishes wh
 			filename: PARENT,
 			source: `
 				import { state } from '@markless/core';
-				import Readout from './Readout.tsrx';
+				import Readout from './Readout.tsui';
 				export default function Panel() @{
 					let chosen = state('');
 					<section>
@@ -338,14 +338,14 @@ test('a handler calling a prop names the call; the composing module publishes wh
 });
 
 test('a forwarded or spread prop names the composing module prop, and opaque code is unknown', async () => {
-	const MIDDLE = '/workspace/src/Frame.tsrx';
+	const MIDDLE = '/workspace/src/Frame.tsui';
 	const { page } = await compile([
 		picker(''),
 		{
 			filename: MIDDLE,
-			importSource: './Frame.tsrx',
+			importSource: './Frame.tsui',
 			source: `
-				import Readout from './Readout.tsrx';
+				import Readout from './Readout.tsui';
 				export function Frame({ title, ...rest }: { title: string; onPick: (value: string) => void }) @{
 					<Readout title={title} {...rest} />
 				}
@@ -357,7 +357,7 @@ test('a forwarded or spread prop names the composing module prop, and opaque cod
 		{
 			filename: PARENT,
 			source: `
-				import Readout from './Readout.tsrx';
+				import Readout from './Readout.tsui';
 				import { pickers } from './pickers.ts';
 				export default function Panel() @{
 					<Readout title="x" onPick={pickers.first} />
@@ -376,11 +376,11 @@ test('a forwarded or spread prop names the composing module prop, and opaque cod
 });
 
 test('a write to a page-space cell names the cell; each reading module publishes what re-runs', async () => {
-	const READER = '/workspace/src/Badge.tsrx';
+	const READER = '/workspace/src/Badge.tsui';
 	const { result, firstUse, page } = await compile([
 		{
 			filename: CHILD,
-			importSource: './Readout.tsrx',
+			importSource: './Readout.tsui',
 			source: `
 				import { shared, state } from '@markless/core';
 				export const session = shared(() => {
@@ -396,7 +396,7 @@ test('a write to a page-space cell names the cell; each reading module publishes
 		{
 			filename: READER,
 			source: `
-				import { session } from './Readout.tsrx';
+				import { session } from './Readout.tsui';
 				export default function Badge() @{
 					const current = session();
 					<b>{current.count}</b>
@@ -418,7 +418,7 @@ test('a widget part invoking a callback slot names the slot the root binds to it
 	const { firstUse, page } = await compile([
 		{
 			filename: CHILD,
-			importSource: './Readout.tsrx',
+			importSource: './Readout.tsui',
 			source: `
 				import { shared, state } from '@markless/core';
 				export const switchState = shared(
@@ -455,12 +455,12 @@ test('a widget part invoking a callback slot names the slot the root binds to it
 });
 
 test('reach follows structure, not the names in one fixture', async () => {
-	const LEAF = '/app/widgets/Dial.tsrx';
-	const HOST = '/app/screens/Console.tsrx';
+	const LEAF = '/app/widgets/Dial.tsui';
+	const HOST = '/app/screens/Console.tsui';
 	const { result, firstUse } = await compile([
 		{
 			filename: LEAF,
-			importSource: '../widgets/Dial.tsrx',
+			importSource: '../widgets/Dial.tsui',
 			source: `
 				export function Dial({ angle, label }: { angle: number; label: string }) @{
 					<label>
@@ -476,7 +476,7 @@ test('reach follows structure, not the names in one fixture', async () => {
 			filename: HOST,
 			source: `
 				import { state } from '@markless/core';
-				import { Dial } from '../widgets/Dial.tsrx';
+				import { Dial } from '../widgets/Dial.tsui';
 				export function Console() @{
 					let caption = state('north');
 					let turn = state(0);
@@ -515,10 +515,10 @@ function anyFirstUse(result: CompileTsrxModuleResult, marker: string): RuntimeDe
 	return action.firstUse!;
 }
 
-const SEARCH = '/workspace/src/Search.tsrx';
+const SEARCH = '/workspace/src/Search.tsui';
 const search: Module = {
 	filename: SEARCH,
-	importSource: './Search.tsrx',
+	importSource: './Search.tsui',
 	source: `
 		import { computed, state } from '@markless/core';
 		export default function Search() @{
@@ -551,14 +551,14 @@ test.each([
 		markup: `<section><nav onKeydown={() => console.info('outer')}><a onClick={() => (tab = 'b')}>{tab}</a></nav>@switch (mode) { @case 'search': { <aside><Search /></aside> } @default: { <i>none</i> } }</section>`,
 	},
 ])('a control whose writes open no block around an imported child leaves the child out: $name', async ({ head, markup }) => {
-	const PAGE = '/workspace/src/Page.tsrx';
+	const PAGE = '/workspace/src/Page.tsui';
 	const { result } = await compile([
 		search,
 		{
 			filename: PAGE,
 			source: `
 				import { state } from '@markless/core';
-				import Search from './Search.tsrx';
+				import Search from './Search.tsui';
 				${head}
 				export default function Page() @{
 					let tab = state('a');
@@ -574,11 +574,11 @@ test.each([
 });
 
 test('a callback in a child a plain @for renders reads its row as data, not as a call', async () => {
-	const PANEL = '/workspace/src/Nav.tsrx';
+	const PANEL = '/workspace/src/Nav.tsui';
 	const { page } = await compile([
 		{
 			filename: CHILD,
-			importSource: './Readout.tsrx',
+			importSource: './Readout.tsui',
 			source: `
 				import { shared, state } from '@markless/core';
 				export const switchState = shared(
@@ -606,8 +606,8 @@ test('a callback in a child a plain @for renders reads its row as data, not as a
 			filename: PANEL,
 			source: `
 				import { shared, state } from '@markless/core';
-				import { SwitchRoot } from './Readout.tsrx';
-				import Unseen from './Unseen.tsrx';
+				import { SwitchRoot } from './Readout.tsui';
+				import Unseen from './Unseen.tsui';
 				const SECTIONS = [{ title: 'a' }, { title: 'b' }];
 				const opened = shared(() => state({ titles: [] as string[] }));
 				function Row({ section, page }: { section: { title: string }; page: string }) @{
@@ -630,13 +630,13 @@ test('a callback in a child a plain @for renders reads its row as data, not as a
 });
 
 test('a write leaves a child a constant @for renders mounted once', async () => {
-	const PANEL = '/workspace/src/List.tsrx';
+	const PANEL = '/workspace/src/List.tsui';
 	const { firstUse } = await compile([
 		{
 			filename: PANEL,
 			source: `
 				import { state } from '@markless/core';
-				import Unseen from './Unseen.tsrx';
+				import Unseen from './Unseen.tsui';
 				const ITEMS = [{ title: 'a' }, { title: 'b' }];
 				function Row({ item }: { item: { title: string } }) @{
 					<li>{item.title}</li>

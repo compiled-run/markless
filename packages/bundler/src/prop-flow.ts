@@ -84,7 +84,7 @@ export type ModulePropFlow = {
 	readonly serverReads?: ModuleServerReads;
 };
 
-/** A component a non-TSRX page renders with literal props, as an MDX page does. */
+/** A component a non-TSUI page renders with literal props, as an MDX page does. */
 export type LiteralComponentInstance = {
 	readonly childSource: string;
 	readonly exportName?: string;
@@ -116,8 +116,8 @@ export function modulePropFlow(
 		...(compiled.projectionArms?.components.length
 			? { liveComponents: compiled.projectionArms.components }
 			: {}),
-		components: (graph.components ?? []).map(({ name, exportName, laterExportNames = [] }) => {
-			const exportNames = [...(exportName ? [exportName] : []), ...laterExportNames];
+		components: (graph.components ?? []).map(({ name, exportName, otherExportNames = [] }) => {
+			const exportNames = [...(exportName ? [exportName] : []), ...otherExportNames];
 			return { name, ...(exportNames.length ? { exportNames } : {}) };
 		}),
 		decided: diagnostics.flatMap((diagnostic) => {
@@ -357,7 +357,7 @@ export class PropFlowRegistry {
 		});
 	}
 
-	/** Records the components a page outside TSRX renders, each with props fixed at build time. */
+	/** Records the components a page outside TSUI renders, each with props fixed at build time. */
 	recordLiteralInstances(source: string, instances: ReadonlyArray<LiteralComponentInstance>): void {
 		const edges = instances.map((instance, index) => ({
 			id: `literal-instance:${index}`,

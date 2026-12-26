@@ -10,7 +10,7 @@ import { compileTsrxModule } from '../src/index.ts';
  */
 test('a const shadowing the computed name inside its own body is not a dependency cycle', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/Ledger.tsrx',
+		filename: 'src/Ledger.tsui',
 		source: `
 import { computed, state } from '@markless/core';
 
@@ -40,7 +40,7 @@ export function Ledger() @{
 
 test('a parameter shadowing the computed name inside its own body is not a dependency cycle', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/Basket.tsrx',
+		filename: 'src/Basket.tsui',
 		source: `
 import { computed, state } from '@markless/core';
 
@@ -68,7 +68,7 @@ export function Basket() @{
 
 test('a computed that really reads another computed still records the dependency', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/Invoice.tsrx',
+		filename: 'src/Invoice.tsui',
 		source: `
 import { computed, state } from '@markless/core';
 
@@ -95,7 +95,7 @@ export function Invoice() @{
 
 test('two computeds that really depend on each other are still a dependency cycle', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/Loop.tsrx',
+		filename: 'src/Loop.tsui',
 		source: `
 import { computed } from '@markless/core';
 

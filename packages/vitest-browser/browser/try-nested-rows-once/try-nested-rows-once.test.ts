@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import BareShelves from './tnro-bare.tsrx';
-import WrappedShelves from './tnro-wrapped.tsrx';
+import BareShelves from './tnro-bare.tsui';
+import WrappedShelves from './tnro-wrapped.tsui';
 
 // The test opens the gate the shelves' async value waits on, so each case pins one
 // order of settle against runtime start instead of hoping a cold load lands in it.

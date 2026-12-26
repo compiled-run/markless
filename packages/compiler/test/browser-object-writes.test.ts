@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 import { buildSemanticGraph, lowerStateAccess } from '../src/index.ts';
 
 async function unresolved(source: string) {
-	const semanticGraph = await buildSemanticGraph({ filename: 'src/page.tsrx', source });
+	const semanticGraph = await buildSemanticGraph({ filename: 'src/page.tsui', source });
 	return lowerStateAccess({ semanticGraph })
 		.diagnostics.filter(({ code }) => code === 'MARKLESS_STATE_UNRESOLVED_WRITE')
 		.map(({ source: target }) => target);

@@ -164,7 +164,7 @@
 		"suite": {
 			"files": 0.036,
 			"everyFile": 0.083,
-			"anchored": "d620150db717",
+			"anchored": "d3e3f267b586",
 			"window": 10,
 			"readings": 145
 		}
@@ -202,31 +202,31 @@
 				"INTEL(R) XEON(R) PLATINUM 8573C": 0.83
 			}
 		},
-		"suite": "3c9affb05567",
+		"suite": "896b0eb1070a",
 		"shards": {
 			"1/4": {
-				"cpuS": 956.5,
+				"cpuS": 992.2,
 				"peakRssMb": 3474,
-				"suite": 957.7,
-				"typical": 964.3
+				"suite": 1006.6,
+				"typical": 994
 			},
 			"2/4": {
-				"cpuS": 977.8,
+				"cpuS": 886,
 				"peakRssMb": 3707,
-				"suite": 902.3,
-				"typical": 963.7
+				"suite": 894.3,
+				"typical": 899.1
 			},
 			"3/4": {
-				"cpuS": 887.6,
+				"cpuS": 979,
 				"peakRssMb": 3801,
-				"suite": 924.8,
-				"typical": 901.7
+				"suite": 967.2,
+				"typical": 990.3
 			},
 			"4/4": {
-				"cpuS": 915.2,
+				"cpuS": 879.9,
 				"peakRssMb": 3675,
-				"suite": 910.7,
-				"typical": 922.3
+				"suite": 856.7,
+				"typical": 890.3
 			}
 		},
 		"runs": [
@@ -3744,6 +3744,175 @@
 				"51850235900"
 			],
 			"reason": "the three-shard memory anchor of 4,030 MB stays, so the ceiling stays main's 4,348 MB: 3,801 MB came from two runs at the low end of what four shards peak at. These five runs peaked at 3,790, 3,812, 3,890, 4,067 and 4,410 MB, by which files run at the same moment; the last run was before fixture builds and dev servers kept a small young generation"
+		},
+		{
+			"date": "2026-12-25",
+			"change": "shard anchors",
+			"from": {
+				"pace7763": 0.985,
+				"shards": {
+					"1/4": {
+						"cpuS": 956.5,
+						"suite": 957.7,
+						"typical": 964.3
+					},
+					"2/4": {
+						"cpuS": 977.8,
+						"suite": 902.3,
+						"typical": 963.7
+					},
+					"3/4": {
+						"cpuS": 887.6,
+						"suite": 924.8,
+						"typical": 901.7
+					},
+					"4/4": {
+						"cpuS": 915.2,
+						"suite": 910.7,
+						"typical": 922.3
+					}
+				}
+			},
+			"to": {
+				"pace7763": 1.014,
+				"shards": {
+					"1/4": {
+						"cpuS": 992.2,
+						"suite": 1006.6,
+						"typical": 994
+					},
+					"2/4": {
+						"cpuS": 886,
+						"suite": 894.3,
+						"typical": 899.1
+					},
+					"3/4": {
+						"cpuS": 979,
+						"suite": 967.2,
+						"typical": 990.3
+					},
+					"4/4": {
+						"cpuS": 879.9,
+						"suite": 856.7,
+						"typical": 890.3
+					}
+				}
+			},
+			"runs": [
+				"51850235900",
+				"51855698657",
+				"51857387220",
+				"51857389480",
+				"51857392744",
+				"51857394608",
+				"51859457002",
+				"51859508324",
+				"51859548422",
+				"51859552689",
+				"51859574317",
+				"51859581017",
+				"51859610880",
+				"51859643180",
+				"51859650699",
+				"51859664401",
+				"51859666029",
+				"51859670170",
+				"51859687533",
+				"51860126173",
+				"51860151139",
+				"51860169081",
+				"51863175343",
+				"51863177537",
+				"51863180001",
+				"51863588720"
+			],
+			"ownFilesPercentBeforeAfter": {
+				"51855698657": [
+					1.9,
+					0.5
+				],
+				"51857389480": [
+					0.4,
+					-0.3
+				],
+				"51857394608": [
+					2.4,
+					1.7
+				],
+				"51859457002": [
+					0.6,
+					-0.7
+				],
+				"51859508324": [
+					0.7,
+					-0.8
+				],
+				"51859548422": [
+					2.8,
+					1.5
+				],
+				"51859552689": [
+					2.9,
+					0.8
+				],
+				"51859574317": [
+					0.8,
+					0.1
+				],
+				"51859581017": [
+					0.8,
+					0
+				],
+				"51859610880": [
+					2.5,
+					1.1
+				],
+				"51859643180": [
+					0.5,
+					-0.2
+				],
+				"51859664401": [
+					2.4,
+					0.1
+				],
+				"51859666029": [
+					0.3,
+					-0.5
+				],
+				"51859670170": [
+					3.1,
+					0.1
+				],
+				"51859687533": [
+					3.1,
+					-0.1
+				],
+				"51860126173": [
+					3.1,
+					1.7
+				],
+				"51860151139": [
+					3.5,
+					2
+				],
+				"51863175343": [
+					3.4,
+					0.9
+				],
+				"51863177537": [
+					3.7,
+					1.9
+				],
+				"51863180001": [
+					4.6,
+					0.7
+				],
+				"51863588720": [
+					3.8,
+					1.6
+				]
+			},
+			"reason": "recording the test times again (#2008) divided the files over the four shards anew, but the shard anchors still described the old division: shard 2/4 does 886 CPU-s, not 977.8, and 3/4 979, not 887.6. Each is now the median of every complete four-shard run since, with CPU-s and typical scaled so the total stays 3,737.1. The EPYC 7763 read 2.9% high by its own test files on average over the shards, so its pace goes from 0.985 to 1.014. CPU by the shards' own test files then reads -0.8% to +2% instead of +0.3% to +4.6%, and at most +2.1% for the later half of the runs when only the earlier half sets the numbers, so the 3.6% and 8.3% bands from landed runs stay"
 		}
 	],
 	"models": {
@@ -3788,7 +3957,7 @@
 	"suite": {
 		"minimumMs": 100,
 		"pace": {
-			"AMD EPYC 7763 64-Core Processor": 0.985,
+			"AMD EPYC 7763 64-Core Processor": 1.014,
 			"AMD EPYC 9V45 96-Core Processor": 1.002,
 			"AMD EPYC 9V74 80-Core Processor": 0.996,
 			"Intel(R) Xeon(R) 6975P-C": 1.009,

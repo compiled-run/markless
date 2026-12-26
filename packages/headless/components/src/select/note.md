@@ -94,7 +94,7 @@ It cannot, and the reason is not about mounting. QDS's folder listing has no
 reaches the label through its item registry (`itemLabelText`, read by
 `getSelectedLabels`). This family has no registry by design, and a consumer
 `computed()` cannot query the DOM, so nothing maps a value back to its option's
-label. `prefilled.tsrx` therefore authors the trigger's text directly, which is
+label. `prefilled.tsui` therefore authors the trigger's text directly, which is
 the honest shape. Restoring the QDS behaviour needs either a value-to-label
 registry or a `select.value` part that reads the chosen option — neither is in
 the QDS part list, so both are owner decisions rather than an implementation
@@ -125,8 +125,8 @@ Everything below was measured by running the suite, not assumed.
    **Re-anchored 2026-08-23 — counter-measured, and the arity rule does not
    hold.** The combobox family ships `choose(next: string, label: string)`, a
    shared method of arity two called from two handlers, and the handler runs to
-   completion: `packages/headless/components/src/combobox/combobox.tsrx:76`
-   declares it, `combobox.tsrx:223` and `:438` call it, and
+   completion: `packages/headless/components/src/combobox/combobox.tsui:76`
+   declares it, `combobox.tsui:223` and `:438` call it, and
    `packages/headless/components/src/combobox/note.md:165-167` records the
    measurement as that unit's own counter-measurement of this line (board unit
    `U275-combobox-family` receipt). The measurement above is kept as history: it
@@ -134,7 +134,7 @@ Everything below was measured by running the suite, not assumed.
    not re-measured here. What is now unsupported is the *rule* it was read as —
    "arity two aborts the handler" — not the red rows it recorded.
 
-   **Available, not done:** `select.tsrx:164-165` carries the comment *"Two cell
+   **Available, not done:** `select.tsui:164-165` carries the comment *"Two cell
    assignments rather than one method taking both: a shared method of arity two
    aborts the handler. See note.md."* On the counter-measurement above, that
    workaround could collapse into one `select.typed(search, now)` method and the
@@ -213,7 +213,7 @@ Measured 2026-08-23, writing the whole four-site conversion this family wants
 (the listbox read off `select.contentEl`, the trigger focused off a new
 `select.triggerEl` bound with `el=`): 54 browser rows, 53 green, with `CSR: the
 arrow walk skips an option nobody may choose` red. Its scenario,
-`unavailable-options.tsrx`, is the only keyboard scenario carrying two selects,
+`unavailable-options.tsui`, is the only keyboard scenario carrying two selects,
 and the walking one is first of the two. Focus never left the trigger, because
 `focusOpeningOption` was handed the *second* select's `hidden` listbox and
 nothing in a hidden subtree can take focus. Moving the locked select ahead of the
@@ -230,7 +230,7 @@ family's suite is 54/54 before the conversion. With the conversion re-applied
 exactly as written above: 53 green, the same row red, and the wrong element is
 gone — the read now throws
 `MARKLESS_ELEMENT_HANDLE_INSTANCE_AMBIGUOUS`, *"Element handle
-`shared:…/select.tsrx#selectState/element:contentEl` is registered by 2 rendered
+`shared:…/select.tsui#selectState/element:contentEl` is registered by 2 rendered
 widgets on this page, and the reading handler named no instance."* The throw is
 the fix working as designed: the fallback to the module-level id is refused
 rather than answered with whichever widget registered last.
@@ -451,12 +451,12 @@ yardstick settings page). The menu and combobox families use the same check.
 - **A widget-root part inside a flipping `@if` arm is refused** with
   `MARKLESS_BRANCH_ARM_UPDATE_UNSUPPORTED`, so "this option appears when a
   checkbox is on" — an everyday form — is a framework wall.
-  `optional-option.tsrx` decides its arm from a module constant, the same shape
-  otp's `armed-length.tsrx` and tabs' `arm-tabs.tsrx` settled on, and this note
+  `optional-option.tsui` decides its arm from a module constant, the same shape
+  otp's `armed-length.tsui` and tabs' `arm-tabs.tsui` settled on, and this note
   carries the verdict instead of a red row.
 - **`@if` and `@for` cannot be direct children of a component tag**
-  (`MARKLESS_PARSE_ERROR`), so both `options-from-data.tsrx` and
-  `optional-option.tsrx` wrap their arm in a `<div role="presentation">` inside
+  (`MARKLESS_PARSE_ERROR`), so both `options-from-data.tsui` and
+  `optional-option.tsui` wrap their arm in a `<div role="presentation">` inside
   `select.content`. Presentational children are re-parented in the accessibility
   tree, so the listbox still owns its options; the reader rows prove it.
 
@@ -465,7 +465,7 @@ yardstick settings page). The menu and combobox families use the same check.
 Research §9 question 5 called a `select.item` inside a keyed `@for` the
 highest-value spike of the tranche, unproven for any family: otp proved a *part*
 survives a repeat, but a `select.item` roots its own widget instance, which is
-the untested combination. **It works.** `options-from-data.tsrx` renders three
+the untested combination. **It works.** `options-from-data.tsui` renders three
 options from data, each gets its own instance, choosing lands in exactly one
 row, and the arrow walk moves between them — green in the browser suite with no
 pin. That closes the open question the research left for this family.
@@ -480,8 +480,8 @@ state, for instance, is announced as "not expanded", not "collapsed".
 
 Two honest limits are recorded in the file itself. A reader cannot walk into a
 `hidden` listbox, so every row that reads an option needs a scenario handed over
-open (`open-list.tsrx`, `long-open-list.tsrx`, and the first select in
-`unavailable-options.tsrx`). And aria-at's "13 options" set-size assertion has no
+open (`open-list.tsui`, `long-open-list.tsui`, and the first select in
+`unavailable-options.tsui`). And aria-at's "13 options" set-size assertion has no
 equivalent announcement in a virtual reader, so it is carried as reaching all
 thirteen names in authored order.
 

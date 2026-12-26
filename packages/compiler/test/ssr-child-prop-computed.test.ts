@@ -9,7 +9,7 @@ import { compileTsrxModule } from '../src/index.ts';
 // server render answers the same question two ways.
 const composedSource = `
 import { shared, state } from '@markless/core';
-import { Inner } from './inner.tsrx';
+import { Inner } from './inner.tsui';
 
 export const gate = shared(() => {
 	const cell = state({ picked: [] });
@@ -45,7 +45,7 @@ function seedPassOf(source: string, functionName: string): string {
 }
 
 test('the seed phase hands the composed children-root the props the render hands it', async () => {
-	const compiled = await compile('src/gate.tsrx', composedSource);
+	const compiled = await compile('src/gate.tsui', composedSource);
 	const seedPass = seedPassOf(compiled.publicRenderModule.ssrModuleSource ?? '', 'marklessRenderSsr');
 
 	expect(seedPass).toMatch(/on:marklessSsrReadPublicPath\(marklessSsrRenderStateValues\.get\(/);
@@ -53,7 +53,7 @@ test('the seed phase hands the composed children-root the props the render hands
 });
 
 test('a template expression over shared state handed only to a composed child is derived during SSR', async () => {
-	const compiled = await compile('src/gate.tsrx', composedSource);
+	const compiled = await compile('src/gate.tsui', composedSource);
 	const source = compiled.publicRenderModule.ssrModuleSource ?? '';
 	const propRead = source.match(
 		/on:marklessSsrReadPublicPath\(marklessSsrRenderStateValues\.get\("(computed:templateExpression:\d+)"\)/,
@@ -72,7 +72,7 @@ test('a template expression over shared state handed only to a composed child is
 // seed phase walks into a sibling that composes its own instance and the last
 // one written wins for every part in that scope.
 test('a component that composes a widget root around its children declares that root families', async () => {
-	const compiled = await compile('src/gate.tsrx', composedSource);
+	const compiled = await compile('src/gate.tsui', composedSource);
 
 	expect(compiled.publicRenderModule.ssrModuleSource).toMatch(
 		/marklessRenderSsr\.marklessWidgetRoots = \[[^\]]*\.\.\.marklessSsrWidgetRoots\(/,
@@ -83,10 +83,10 @@ test('a component that composes a widget root around its children declares that 
 // and the composed root takes two derived props rather than one.
 test('an alternate-shaped composition seeds the same way', async () => {
 	const compiled = await compile(
-		'src/panel.tsrx',
+		'src/panel.tsui',
 		`
 import { shared, state } from '@markless/core';
-import { Frame } from './frame.tsrx';
+import { Frame } from './frame.tsui';
 
 export const board = shared(() => {
 	const slots = state({ taken: [], locked: false });

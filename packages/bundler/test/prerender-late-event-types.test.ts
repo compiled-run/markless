@@ -19,8 +19,8 @@ const outRoots: string[] = [];
 afterAll(() => Promise.all(outRoots.map((path) => rm(path, { force: true, recursive: true }))));
 
 const pages = [
-	{ page: 'late-mount/TryIf.tsrx', script: 'data-markless-self-wake' },
-	{ page: 'late-mount/SettleTryIf.tsrx', script: 'data-markless-settle-module' },
+	{ page: 'late-mount/TryIf.tsui', script: 'data-markless-self-wake' },
+	{ page: 'late-mount/SettleTryIf.tsui', script: 'data-markless-settle-module' },
 ] as const;
 
 for (const { page, script } of pages) {

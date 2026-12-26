@@ -17,6 +17,6 @@ export default defineConfig({
 		singleQuote: true,
 		// oxfmt 0.68 ends each page's template with `;`, which the Markless docs do not write,
 		// and pnpm rewrites pnpm-workspace.yaml in its own layout whenever it records a setting.
-		ignorePatterns: ['**/*.tsrx', 'pnpm-workspace.yaml'],
+		ignorePatterns: ['**/*.tsui', 'pnpm-workspace.yaml'],
 	},
 });

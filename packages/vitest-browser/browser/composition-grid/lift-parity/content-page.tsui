@@ -1,0 +1,5 @@
+import ContentMiddle from './content-middle.tsui';
+
+export default function ContentPage() @{
+	<ContentMiddle />
+}

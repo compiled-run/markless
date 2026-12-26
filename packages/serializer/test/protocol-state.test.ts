@@ -50,7 +50,7 @@ test('storage protocol state emits version 2 records beside fallback cells', () 
 	const payload = createProtocolStatePayload({
 		cells: [
 			{
-				graphNodeId: 'storage:src/App.tsrx#theme-mode',
+				graphNodeId: 'storage:src/App.tsui#theme-mode',
 				name: 'theme',
 				valueKind: 'scalar',
 				value: 'light',
@@ -58,7 +58,7 @@ test('storage protocol state emits version 2 records beside fallback cells', () 
 		],
 		storage: [
 			{
-				graphNodeId: 'storage:src/App.tsrx#theme-mode',
+				graphNodeId: 'storage:src/App.tsui#theme-mode',
 				key: 'theme-mode',
 			},
 		],
@@ -67,7 +67,7 @@ test('storage protocol state emits version 2 records beside fallback cells', () 
 	expect(payload.version).toBe(2);
 	expect(payload.storage).toEqual([
 		{
-			graphNodeId: 'storage:src/App.tsrx#theme-mode',
+			graphNodeId: 'storage:src/App.tsui#theme-mode',
 			key: 'theme-mode',
 		},
 	]);

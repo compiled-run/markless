@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { cleanup, render } from '../../src/index.ts';
 import { answered } from './api.ts';
-import DeepPage from './deep-page.tsrx';
+import DeepPage from './deep-page.tsui';
 
 // Arms two levels inside a @try that settles in the browser, open from the first paint, follow a reload.
 

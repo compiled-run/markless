@@ -12,13 +12,13 @@ export const entry: ErrorEntry = {
 	printed: [
 		'MARKLESS_OVERLAY_HOST_ELEMENT_REQUIRED: Cannot mark overlay on component <owner>. overlay elevates one concrete host element above the rest of the UI and needs a host element owner.',
 		'Elevation is applied to a DOM element. A component is not a DOM locator and may render zero, one, or many host nodes, and overlay cannot be forwarded to one as a prop because its value must be a literal.',
-		'Move overlay onto the host element that should be elevated, inside the component TSRX body.',
+		'Move overlay onto the host element that should be elevated, inside the component TSUI body.',
 		'https://markless.dev/errors/MARKLESS_OVERLAY_HOST_ELEMENT_REQUIRED',
 	],
 	structured: true,
 	why: 'Elevation is applied to a DOM element. A component is not a DOM locator and may render zero, one, or many host nodes, and overlay cannot be forwarded to one as a prop because its value must be a literal.',
 	suggestion:
-		'Move overlay onto the host element that should be elevated, inside the component TSRX body.',
+		'Move overlay onto the host element that should be elevated, inside the component TSUI body.',
 	sources: [
 		{
 			id: 'f0',

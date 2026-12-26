@@ -186,52 +186,52 @@
 							},
 							{
 								"category": "author",
-								"key": "src/root.tsrx",
+								"key": "src/root.tsui",
 								"bytes": 6270
 							},
 							{
 								"category": "author",
-								"key": "virtual:markless:render-data:src/root.tsrx",
+								"key": "virtual:markless:render-data:src/root.tsui",
 								"bytes": 14177
 							},
 							{
 								"category": "author",
-								"key": "virtual:markless:symbol:src/root.tsrx:symbol:0",
+								"key": "virtual:markless:symbol:src/root.tsui:symbol:0",
 								"bytes": 442
 							},
 							{
 								"category": "author",
-								"key": "virtual:markless:symbol:src/root.tsrx:symbol:1",
+								"key": "virtual:markless:symbol:src/root.tsui:symbol:1",
 								"bytes": 446
 							},
 							{
 								"category": "author",
-								"key": "virtual:markless:symbol:src/root.tsrx:symbol:2",
+								"key": "virtual:markless:symbol:src/root.tsui:symbol:2",
 								"bytes": 404
 							},
 							{
 								"category": "author",
-								"key": "virtual:markless:symbol:src/root.tsrx:symbol:3",
+								"key": "virtual:markless:symbol:src/root.tsui:symbol:3",
 								"bytes": 405
 							},
 							{
 								"category": "author",
-								"key": "virtual:markless:symbol:src/root.tsrx:symbol:4",
+								"key": "virtual:markless:symbol:src/root.tsui:symbol:4",
 								"bytes": 417
 							},
 							{
 								"category": "author",
-								"key": "virtual:markless:symbol:src/root.tsrx:symbol:5",
+								"key": "virtual:markless:symbol:src/root.tsui:symbol:5",
 								"bytes": 397
 							},
 							{
 								"category": "author",
-								"key": "virtual:markless:symbol:src/root.tsrx:symbol:6",
+								"key": "virtual:markless:symbol:src/root.tsui:symbol:6",
 								"bytes": 403
 							},
 							{
 								"category": "author",
-								"key": "virtual:markless:symbol:src/root.tsrx:symbol:7",
+								"key": "virtual:markless:symbol:src/root.tsui:symbol:7",
 								"bytes": 423
 							},
 							{
@@ -697,7 +697,7 @@
 						"modules": [
 							{
 								"category": "author",
-								"key": "app.tsrx",
+								"key": "app.tsui",
 								"bytes": 5779
 							},
 							{
@@ -717,62 +717,62 @@
 							},
 							{
 								"category": "author",
-								"key": "virtual:markless:render-data:app.tsrx",
+								"key": "virtual:markless:render-data:app.tsui",
 								"bytes": 14026
 							},
 							{
 								"category": "author",
-								"key": "virtual:markless:symbol:app.tsrx:symbol:0",
+								"key": "virtual:markless:symbol:app.tsui:symbol:0",
 								"bytes": 1302
 							},
 							{
 								"category": "author",
-								"key": "virtual:markless:symbol:app.tsrx:symbol:1",
+								"key": "virtual:markless:symbol:app.tsui:symbol:1",
 								"bytes": 943
 							},
 							{
 								"category": "author",
-								"key": "virtual:markless:symbol:app.tsrx:symbol:2",
+								"key": "virtual:markless:symbol:app.tsui:symbol:2",
 								"bytes": 914
 							},
 							{
 								"category": "author",
-								"key": "virtual:markless:symbol:app.tsrx:symbol:3",
+								"key": "virtual:markless:symbol:app.tsui:symbol:3",
 								"bytes": 578
 							},
 							{
 								"category": "author",
-								"key": "virtual:markless:symbol:app.tsrx:symbol:4",
+								"key": "virtual:markless:symbol:app.tsui:symbol:4",
 								"bytes": 879
 							},
 							{
 								"category": "author",
-								"key": "virtual:markless:symbol:app.tsrx:symbol:5",
+								"key": "virtual:markless:symbol:app.tsui:symbol:5",
 								"bytes": 919
 							},
 							{
 								"category": "author",
-								"key": "virtual:markless:symbol:app.tsrx:symbol:6",
+								"key": "virtual:markless:symbol:app.tsui:symbol:6",
 								"bytes": 673
 							},
 							{
 								"category": "author",
-								"key": "virtual:markless:symbol:app.tsrx:symbol:7",
+								"key": "virtual:markless:symbol:app.tsui:symbol:7",
 								"bytes": 676
 							},
 							{
 								"category": "author",
-								"key": "virtual:markless:symbol:app.tsrx:symbol:8",
+								"key": "virtual:markless:symbol:app.tsui:symbol:8",
 								"bytes": 679
 							},
 							{
 								"category": "author",
-								"key": "virtual:markless:symbol:app.tsrx:symbol:9",
+								"key": "virtual:markless:symbol:app.tsui:symbol:9",
 								"bytes": 772
 							},
 							{
 								"category": "glue",
-								"key": "virtual:markless:resolver:app.tsrx",
+								"key": "virtual:markless:resolver:app.tsui",
 								"bytes": 3086
 							},
 							{
@@ -1238,7 +1238,7 @@
 						"modules": [
 							{
 								"category": "author",
-								"key": "app.tsrx",
+								"key": "app.tsui",
 								"bytes": 4587
 							},
 							{
@@ -1258,32 +1258,32 @@
 							},
 							{
 								"category": "author",
-								"key": "virtual:markless:render-data:app.tsrx",
+								"key": "virtual:markless:render-data:app.tsui",
 								"bytes": 9084
 							},
 							{
 								"category": "author",
-								"key": "virtual:markless:symbol:app.tsrx:symbol:0",
+								"key": "virtual:markless:symbol:app.tsui:symbol:0",
 								"bytes": 498
 							},
 							{
 								"category": "author",
-								"key": "virtual:markless:symbol:app.tsrx:symbol:1",
+								"key": "virtual:markless:symbol:app.tsui:symbol:1",
 								"bytes": 502
 							},
 							{
 								"category": "author",
-								"key": "virtual:markless:symbol:app.tsrx:symbol:2",
+								"key": "virtual:markless:symbol:app.tsui:symbol:2",
 								"bytes": 1053
 							},
 							{
 								"category": "author",
-								"key": "virtual:markless:symbol:app.tsrx:symbol:3",
+								"key": "virtual:markless:symbol:app.tsui:symbol:3",
 								"bytes": 785
 							},
 							{
 								"category": "author",
-								"key": "virtual:markless:symbol:app.tsrx:symbol:4",
+								"key": "virtual:markless:symbol:app.tsui:symbol:4",
 								"bytes": 1002
 							},
 							{

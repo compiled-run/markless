@@ -60,7 +60,7 @@ async function compileCounting() {
 	clearCompileCache();
 	parses.moduleSource = source;
 	parses.count = 0;
-	const result = await compileTsrxModule({ filename: 'src/Tally.tsrx', source, symbols: [] });
+	const result = await compileTsrxModule({ filename: 'src/Tally.tsui', source, symbols: [] });
 	return { result, snippetParses: parses.count };
 }
 

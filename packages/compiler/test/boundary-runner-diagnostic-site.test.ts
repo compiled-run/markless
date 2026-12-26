@@ -54,7 +54,7 @@ export function Station(props) @{
 		marker: 'bay of',
 	},
 ])('the no-runner @try error points at its own @try ($name)', async ({ source, marker }) => {
-	const result = await compileTsrxModule({ filename: 'src/Scene.tsrx', source, symbols: [] });
+	const result = await compileTsrxModule({ filename: 'src/Scene.tsui', source, symbols: [] });
 	const expectedStart = source.lastIndexOf('@try', source.indexOf(marker));
 	const sites = result.publicRenderPlan.diagnostics
 		.filter((diagnostic) => diagnostic.code === 'MARKLESS_PUBLIC_RENDER_GATE_PLAN_DISAGREEMENT')

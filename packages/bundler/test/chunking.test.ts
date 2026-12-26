@@ -100,7 +100,7 @@ describe('markless chunking defaults', () => {
 		const groups = runtimeGroups();
 		expect(groups.has('markless-symbols')).toBe(false);
 		expect(
-			firstMatchingGroupName(groups, 'virtual:markless:symbol:/src/root.tsrx:symbol:0'),
+			firstMatchingGroupName(groups, 'virtual:markless:symbol:/src/root.tsui:symbol:0'),
 		).toBe(undefined);
 	});
 

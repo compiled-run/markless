@@ -1,8 +1,8 @@
 import { afterEach, expect, test } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import Dashboard from './dashboard.tsrx';
-import Page from './page.tsrx';
+import Dashboard from './dashboard.tsui';
+import Page from './page.tsui';
 import { releaseAnswers, resetAnswers } from './answers.ts';
 
 // Several sibling @try blocks in one component, each with an @if or a list, mounted directly and inside a parent.
