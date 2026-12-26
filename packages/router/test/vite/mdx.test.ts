@@ -568,6 +568,14 @@ Hidden **copy** and <kbd data-key={"c"}>Ctrl</kbd>.
 		).rejects.toThrow('default imports from .tsui files only');
 	});
 
+	it.each([
+		['# Crème\n\n{1 +}\n', 'could not read /pages/notes.mdx:3:5: Could not parse expression'],
+		['# Hi\n\n<div>\n\nopen\n', 'could not read /pages/notes.mdx:3:1: Expected a closing tag for `<div>`'],
+		["# Hi\n\nimport { x from './x.tsui';\n", 'could not parse the import at /pages/notes.mdx:3:1.'],
+	])('names the file, line and column of what does not parse in %j', async (source, message) => {
+		await expect(transformMdxRoute(source, '/pages/notes.mdx?markless-route')).rejects.toThrow(message);
+	});
+
 	it('tells the author the default import to write for a named .tsui import', async () => {
 		await expect(
 			transformMdxRoute(

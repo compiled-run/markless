@@ -280,13 +280,19 @@ function parseMdxRoute(source: string, id: string): MdxRoute {
 	const importedComponents = new Map<string, MdxImportedComponent>();
 	const components: MdxComponent[] = [];
 
-	const handle = createMdxHastHandle(source);
+	const handle = mdxHandle(source, id);
 	let root: HastNode;
 	try {
 		const importCollector = defineHastPlugin({
 			name: 'markless-router-mdx-imports',
 			mdxjsEsm(node) {
-				for (const imported of tsrxImportsFromProgram(node.parseExpression(), id)) {
+				const program = node.parseExpression();
+				if (!program) {
+					throw new Error(
+						`Markless Router MDX could not parse the import at ${placeAfter(source.slice(0, Math.max(0, source.indexOf(node.value))), id)}. Write it as \`import Name from './name.tsui';\`, on a line of its own.`,
+					);
+				}
+				for (const imported of tsrxImportsFromProgram(program, id)) {
 					if (!importedComponents.has(imported.localName)) {
 						importedComponents.set(imported.localName, imported);
 						imports.push(
@@ -317,12 +323,30 @@ function parseMdxRoute(source: string, id: string): MdxRoute {
 	return { imports, components, parts };
 }
 
-function tsrxImportsFromProgram(program: EstreeProgram | null, id: string): MdxImportedComponent[] {
-	const imports: MdxImportedComponent[] = [];
-	if (!program) {
-		throw new Error(`Markless Router MDX could not parse ESM import syntax: ${id}`);
-	}
+/** `file:line:column` of the character that follows `before` in the page `id`. */
+function placeAfter(before: string, id: string): string {
+	const lines = before.split('\n');
+	return `${id.replace(/[?#].*$/s, '')}:${lines.length}:${lines.at(-1)!.length + 1}`;
+}
 
+// The parser says where it stopped only as a byte of the UTF-8 text, and never in which file.
+function mdxHandle(source: string, id: string) {
+	try {
+		return createMdxHastHandle(source);
+	} catch (error) {
+		const stop = /^MDX parse error at byte (\d+): (.*?)(?: \(\d+:\d+\))?$/s.exec((error as Error).message);
+		if (!stop) throw error;
+		const before = new TextDecoder().decode(
+			new TextEncoder().encode(source).subarray(0, Number(stop[1])),
+		);
+		throw new Error(`Markless Router MDX could not read ${placeAfter(before, id)}: ${stop[2]}`, {
+			cause: error,
+		});
+	}
+}
+
+function tsrxImportsFromProgram(program: EstreeProgram, id: string): MdxImportedComponent[] {
+	const imports: MdxImportedComponent[] = [];
 	for (const statement of program.body) {
 		if (statement.type !== 'ImportDeclaration') {
 			throw new Error(
