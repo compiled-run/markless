@@ -11,7 +11,7 @@ vi.setConfig({ testTimeout: 30_000 });
 // real project, judged by its exit code and the lines it prints.
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
 const fixtures = join(repoRoot, 'packages/compiler/test/fixtures/typecheck');
-const typescript7Tsc = join(repoRoot, 'scripts/typescript-7/node_modules/typescript/bin/tsc');
+const typescript7Tsc = join(repoRoot, 'node_modules/typescript/bin/tsc');
 
 type Run = { readonly status: number; readonly output: string };
 

@@ -43,6 +43,7 @@ import {
 	componentsWithBehaviorCallbacks, componentsWithBehaviors,
 	componentsWithBlockingTry,
 	componentsWithBlocks,
+	componentsWithRowBehaviors,
 	componentsWithIdleRecords,
 	componentsWithLiveShared,
 	componentsWithSharedRecords,
@@ -412,6 +413,7 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 	const pendingArmComponents = componentsWithPendingArms(graph, input.importedModuleInterfaces);
 	const blockingTryComponents = componentsWithBlockingTry(graph, input.importedModuleInterfaces);
 	const behaviorComponents = componentsWithBehaviors(graph, state.attachComponentNames, input.importedModuleInterfaces);
+	const rowBehaviorComponents = componentsWithRowBehaviors(graph, state.rowAttachComponentNames, input.importedModuleInterfaces);
 	const behaviorCallbackComponents = componentsWithBehaviorCallbacks(
 		graph,
 		state.behaviorCallbackComponentNames,
@@ -453,6 +455,7 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 		...(pendingArmComponents.size > 0 ? { pendingArms: true as const } : {}),
 		...(placesComponentWithBlocks(graph, input.importedModuleInterfaces) ? { placedBlocks: true as const } : {}),
 		...(behaviorComponents.size > 0 ? { behaviorRecords: true as const } : {}),
+		...(rowBehaviorComponents.size > 0 ? { rowBehaviors: true as const } : {}),
 		...(behaviorCallbackComponents.size > 0 ? { behaviorCallbacks: true as const } : {}),
 		...(momentComponents.size > 0 ? { updateMoments: true as const } : {}),
 		...(liveSharedComponents.size > 0 ? { liveShared: true as const } : {}),
@@ -526,6 +529,7 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 						...(blockingTryComponents.has(component.name) ? { blockingTry: true as const } : {}),
 						...(blockComponents.has(component.name) ? { blocks: true as const } : {}),
 						...(behaviorComponents.has(component.name) ? { behaviorRecords: true as const } : {}),
+						...(rowBehaviorComponents.has(component.name) ? { rowBehaviors: true as const } : {}),
 						...(behaviorCallbackComponents.has(component.name) ? { behaviorCallbacks: true as const } : {}),
 						...(momentComponents.has(component.name) ? { updateMoments: true as const } : {}),
 						...(liveSharedComponents.has(component.name) ? { liveShared: true as const } : {}),
@@ -1100,10 +1104,21 @@ function moduleAsyncPlanes(
 			showsAsyncChain(bindings, runner.reads.map((read) => read.graphNodeId)),
 		);
 	const blocking = fromImports.some((planes) => planes.blocking) || tryHoldsBlockingTry(graph, imported);
+	const unsent =
+		fromImports.some((planes) => planes.unsent) ||
+		graph.componentEdges.some(
+			(edge) =>
+				(edge.importSource === undefined || imported?.[edge.importSource]?.asyncPlanes?.async) &&
+				edge.props.some(
+					(prop) =>
+						prop.kind === 'graph-reference' && bindings.has(prop.graphNodeId) && !bindings.get(prop.graphNodeId)!.async,
+				),
+		);
 	return {
 		async: true,
 		...(held ? { held: true as const } : {}),
 		...(chain ? { chain: true as const } : {}),
 		...(blocking ? { blocking: true as const } : {}),
+		...(unsent ? { unsent: true as const } : {}),
 	};
 }

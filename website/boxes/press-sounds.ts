@@ -123,12 +123,11 @@ const drivers: Record<string, (page: Page) => Promise<void>> = {
 	'gift-lid': (page) => click(page, '.gift .lid'),
 	'campfire-add-log': (page) => click(page, '.camp button:nth-of-type(1)'),
 	'campfire-put-out': (page) => click(page, '.camp button:nth-of-type(2)'),
+	// The square hole takes every shape, so one press is one drop, however long the first press loads its code.
 	'shape-sorter-drop': async (page) => {
-		for (const hole of ['1', '2', '3', '4']) {
-			if (await (await find(page, '.sorter .bin .shape')).count()) return;
-			await keys(page, '.sorter button.shape', hole, 'Enter');
-			await page.waitForTimeout(700);
-		}
+		if (await (await find(page, '.sorter .bin .shape')).count()) return;
+		await keys(page, '.sorter button.shape', '1', 'Enter');
+		await expect.poll(async () => (await find(page, '.sorter .bin .shape')).count()).toBeGreaterThan(0);
 	},
 	'lineup-swap': (page) => keys(page, '.number-three .man .grip', 'ArrowRight'),
 	'curtain-quick-change': (page) => click(page, '.quick-change .curtain'),
