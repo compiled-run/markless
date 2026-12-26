@@ -325,6 +325,13 @@ export function fragmentNavigationSuite(name: string, browserType: BrowserType):
 				}
 			});
 			await page.locator('[data-nav="other"]').hover();
+			// A press on a page still arriving writes its entry first and the address once it lands: two writes.
+			await page.waitForFunction(() => {
+				const { __marklessFragmentNav: state } = document as unknown as {
+					__marklessFragmentNav?: { prefetches: Map<string, { phase: number }> };
+				};
+				return state?.prefetches.get('/other')?.phase === 2;
+			});
 			await page.locator('[data-nav="other"]').click();
 			await landedOn(page, 'other');
 			// One history entry write per navigation: an extra same-URL write reads as a second navigation to CDP.
