@@ -1,6 +1,7 @@
 import { box } from '@async/witness';
 import { chromium, expect, type Frame, type Locator, type Page } from '@playwright/test';
 import type { Plugin } from 'vite';
+import { unwatched } from '../../scripts/test-utils/unwatched-box.ts';
 
 const HAND = `import { state } from '@markless/core';
 
@@ -46,11 +47,8 @@ export default box(
 	},
 	async ({ pipeline, receipt }) => {
 		const server = await pipeline.dev({
-			config: (config) => ({
-				...config,
-				plugins: [slowMachine, ...(config.plugins ?? [])],
-				server: { ...config.server, watch: null },
-			}),
+			config: (config) =>
+				unwatched({ ...config, plugins: [slowMachine, ...(config.plugins ?? [])] }),
 		});
 		// A page's first compile writes its code-block modules, and a new module file reloads open pages.
 		expect((await fetch(new URL('/concepts/lists', server.url))).status).toBe(200);

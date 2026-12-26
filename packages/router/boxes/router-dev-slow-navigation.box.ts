@@ -1,4 +1,5 @@
 import { box } from '@async/witness';
+import { unwatched } from '../../../scripts/test-utils/unwatched-box.ts';
 
 const FIXTURE = 'fixtures/router';
 const DOCS_LINK = 'a[data-markless-router-link]';
@@ -14,12 +15,12 @@ export default box(
 	},
 	async ({ pipeline, browser, expect, receipt }) => {
 		await pipeline.dev({
-			config: (config) => ({
-				...config,
-				root: `${config.root}/${FIXTURE}`,
-				configFile: `${config.root}/${FIXTURE}/vite.config.ts`,
-				server: { ...config.server, watch: null },
-			}),
+			config: (config) =>
+				unwatched({
+					...config,
+					root: `${config.root}/${FIXTURE}`,
+					configFile: `${config.root}/${FIXTURE}/vite.config.ts`,
+				}),
 		});
 
 		const page = await browser.visit('/');
