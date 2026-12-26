@@ -6,6 +6,8 @@ import { compileTsrxModule } from '../src/index.ts';
 // change in the browser, so their record ships no row markup and the page demands
 // no row-building runtime. Rows over the query can: a query-only navigation
 // updates the page in place.
+const SERVER_RENDER = ['web/fns/html', 'web/fns/ssr', 'web/fns/ssr-data', 'web/fns/state'];
+
 async function compile(source: string, routeRoot: boolean) {
 	const result = await compileTsrxModule({
 		filename: 'pages/index.tsrx',
@@ -53,6 +55,33 @@ test('the same rows on a module that may be rendered as a child keep their row m
 	expect(repeat).not.toHaveProperty('fixed');
 	expect(repeat).toHaveProperty('rowTemplate');
 	expect(demand).toContain('web/fns/row-mint');
+	expect(demand.filter((id) => SERVER_RENDER.includes(id))).toEqual([]);
+});
+
+test('a row that is a component still asks for the code that renders one', async () => {
+	const { repeat, demand } = await compile(
+		`import { state } from '@markless/core';
+
+function Item({ label }) @{
+	<li>{label}</li>
+}
+
+export default function Page() @{
+	let items = state([{ id: 'a', label: 'A' }]);
+	<main>
+		<button onClick={() => (items = [...items, { id: 'b', label: 'B' }])}>Add</button>
+		<ul>
+			@for (const item of items; key item.id) {
+				<Item label={item.label} />
+			}
+		</ul>
+	</main>
+}
+`,
+		true,
+	);
+	expect(repeat).toHaveProperty('rowComponent');
+	expect(demand).toEqual(expect.arrayContaining(['web/fns/row-component-mint', 'web/fns/ssr']));
 });
 
 test("rows over a page root's query keep their row markup: a query-only navigation changes them in place", async () => {
