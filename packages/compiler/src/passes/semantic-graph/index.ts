@@ -549,6 +549,7 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 						...(blockCancels.relays.has(component.name)
 							? { blockRelays: [...blockCancels.relays.get(component.name)!].sort() }
 							: {}),
+						...(blockCancels.takesFieldKeys.has(component.name) ? { takesFieldKeys: true as const } : {}),
 						...(blockCancels.inBlock.has(component.name)
 							? { blockCancels: [...blockCancels.inBlock.get(component.name)!].sort() }
 							: {}),

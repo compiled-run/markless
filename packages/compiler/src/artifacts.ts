@@ -916,6 +916,8 @@ export type ModuleGraphInterfaceArtifact = {
 			readonly cancels?: ReadonlyArray<string>;
 			/** The events inside an `@if`, `@try` or `@for` row that this component or one it renders hands to a prop; `*` for one named after the prop. */
 			readonly blockRelays?: ReadonlyArray<string>;
+			/** This component or one it renders puts a key handler it is handed on a text field or a form. */
+			readonly takesFieldKeys?: true;
 			/** The events of `cancels` that sit inside such a block of this component or one it renders. */
 			readonly blockCancels?: ReadonlyArray<string>;
 			/** This component or one it renders resolves a shared() instance that outlives the page. */
