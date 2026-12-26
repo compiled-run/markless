@@ -6,6 +6,7 @@
 		"dev": "vp dev",
 		"build": "vp build",
 		"preview": "vp preview",
+		"start": "bun .output/server/index.mjs",
 		"check": "vp check && vp run typecheck",
 		"fmt": "vp fmt",
 		"lint": "vp lint",

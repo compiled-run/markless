@@ -613,6 +613,7 @@ export {
 	marklessBuildManifestPath,
 	marklessImportMapPath,
 } from './build/build-manifests.ts';
+export { browserExternalId } from './vite/browser-node-guard.ts';
 export {
 	MARKLESS_CHUNK_SPECIFIER_PREFIX,
 	MARKLESS_IMPORT_MAP_ASSET,

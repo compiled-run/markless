@@ -12,6 +12,7 @@ interface CloudflareNitro {
 		readonly preset?: string;
 		readonly dev?: boolean;
 		entry?: string;
+		rolldownConfig?: { readonly preserveEntrySignatures?: 'strict' };
 		readonly buildDir?: string;
 		readonly rootDir?: string;
 		readonly cloudflare?: {
@@ -90,6 +91,12 @@ export function cloudflareModule(configured: { readonly autoSubfolderIndex: bool
 		async setup(nitro: CloudflareNitro) {
 			if (nitro.options.dev || !isCloudflarePreset(nitro.options.preset)) return;
 			trim.pages = nitro.options.preset === 'cloudflare-pages';
+			// Wrangler renames the entry of a Pages Worker, so a chunk that imports from the entry would find no file.
+			if (trim.pages)
+				nitro.options.rolldownConfig = {
+					...nitro.options.rolldownConfig,
+					preserveEntrySignatures: 'strict',
+				};
 			trim.workerFirst =
 				Boolean(nitro.options.cloudflare?.wrangler?.assets?.run_worker_first) ||
 				(await nearestWranglerSays(nitro.options.rootDir ?? '.', /run_worker_first/));

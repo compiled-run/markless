@@ -425,6 +425,7 @@ test('creates a minimal Markless Router app with TSUI pages and Nitro-backed dep
 		fmt: 'vp fmt',
 		lint: 'vp lint',
 		preview: 'vp preview',
+		start: 'node .output/server/index.mjs',
 		test: 'vp test run',
 		'test:watch': 'vp test',
 		typecheck: 'node scripts/route-types.mjs && tsc --runExternalCode',

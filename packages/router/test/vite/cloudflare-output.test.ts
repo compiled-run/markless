@@ -149,6 +149,27 @@ beforeAll(async () => {
 			'}',
 		].join('\n'),
 	);
+	await writeFile(
+		join(root, 'pages/binding.tsui'),
+		[
+			"import { computed } from '@markless/core';",
+			"import { env } from 'cloudflare:workers';",
+			"import { greeting } from '../lib/greeting.ts';",
+			'',
+			'export default function Binding() @{',
+			'\tconst direct = computed(async () => ({ text: (env as { GREETING: string }).GREETING }));',
+			'\tconst imported = computed(async () => ({ text: greeting() }));',
+			'',
+			'\t<main data-page="binding">',
+			'\t\t@try {',
+			'\t\t\t<p>direct: {direct.text}, imported: {imported.text}</p>',
+			'\t\t} @pending {',
+			'\t\t\t<p>loading</p>',
+			'\t\t}',
+			'\t</main>',
+			'}',
+		].join('\n'),
+	);
 	// Like unicorn-magic: its default build, for runtimes without Node's APIs, lacks what its Node build exports.
 	const nodeOnly = join(root, 'node_modules/node-build-only');
 	await mkdir(nodeOnly, { recursive: true });
@@ -323,6 +344,18 @@ test("a page and an api route read a binding through the runtime's cloudflare:wo
 	expect(await page.text()).toContain('hello from a binding');
 	const api = await get('/api/greeting');
 	expect(await api.json()).toEqual({ greeting: 'hello from a binding' });
+});
+
+test("a page's computed reads a binding directly, and no browser file names the runtime module", async () => {
+	const page = await get('/binding');
+	expect(page.status).toBe(200);
+	const text = (await page.text()).replace(/<!--.*?-->/g, '');
+	expect(text).toContain('direct: hello from a binding, imported: hello from a binding');
+	const files = await readdir(join(root, '.output/public'), { recursive: true });
+	for (const file of files.filter((name) => name.endsWith('.js')))
+		expect(await readFile(join(root, '.output/public', file), 'utf8'), file).not.toContain(
+			'cloudflare:workers',
+		);
 });
 
 test('an api file whose default export is a handler imported from another module answers in the Worker', async () => {

@@ -568,6 +568,11 @@ export function serverInBrowserMessage(
 	].join('\n');
 }
 
+/** The id Vite would give a Node built-in, for a module that likewise only a server's runtime provides. */
+export function browserExternalId(specifier: string) {
+	return `${VITE_BROWSER_EXTERNAL}:${specifier}`;
+}
+
 /** A resolved id that stands in for a Node built-in, or for a file a package's "browser" field removes. */
 export function isBrowserExternal(id: string) {
 	return id === VITE_BROWSER_EXTERNAL || id.startsWith(`${VITE_BROWSER_EXTERNAL}:`);
