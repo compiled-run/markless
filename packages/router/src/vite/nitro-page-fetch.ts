@@ -10,6 +10,8 @@ import { isPageModuleFile, normalizeRouteFileId } from '../route-manifest.ts';
 
 export const PAGE_FETCH_ID = 'virtual:markless-router/page-fetch';
 const RESOLVED_PAGE_FETCH_ID = `\0${PAGE_FETCH_ID}`;
+/** Where the framework's own packages lie when they are not installed: in its repository, or linked from it. */
+const FRAMEWORK_PACKAGES = resolve(import.meta.dirname, '../../..');
 const APP_SCRIPT = /\.(?:[cm]?[jt]sx?|tsui)$/;
 
 /** The module Nitro's own server calls its routes in-process from. */
@@ -94,7 +96,16 @@ function boundFetchPlugin(state: PageFetchState, fetching: ReadonlySet<string>):
 }
 
 const isAppScript = (id: string) =>
-	isAbsolute(id) && APP_SCRIPT.test(id) && !id.split('/').includes('node_modules');
+	isAbsolute(id) &&
+	APP_SCRIPT.test(id) &&
+	!id.split('/').includes('node_modules') &&
+	!isFrameworkSource(id);
+
+/** The framework calls no `fetch` for a page, and reading all of it would slow every build that runs on its source. */
+function isFrameworkSource(id: string): boolean {
+	const [parent, folder] = relative(FRAMEWORK_PACKAGES, id).split('/');
+	return parent !== '..' && (folder === 'src' || folder === 'dist');
+}
 
 function callsGlobalFetch(filename: string, source: string): boolean {
 	return analyzeModuleCallReach({ filename, source }).units.some((unit) =>
