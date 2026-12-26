@@ -83,6 +83,7 @@ import {
 	collectMaybeAbsentElementHandles,
 	collectTemplateExpression,
 } from './collect-elements.ts';
+import { blockCancelFacts } from './block-cancels.ts';
 import { childrenAlwaysFacts } from './children-always.ts';
 import {
 	collectAssignment,
@@ -419,6 +420,7 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 		input.importedModuleInterfaces,
 	);
 	const momentComponents = componentsWithUpdateMoments(graph, input.importedModuleInterfaces);
+	const blockCancels = blockCancelFacts(graph, childrenAlways, input.importedModuleInterfaces);
 	const liveSharedComponents = componentsWithLiveShared(graph, input.importedModuleInterfaces);
 	const sharedRecordComponents = componentsWithSharedRecords(graph, input.importedModuleInterfaces);
 	const widgetComponents = componentsWithWidgets(graph, input.importedModuleInterfaces);
@@ -458,6 +460,9 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 		...(rowBehaviorComponents.size > 0 ? { rowBehaviors: true as const } : {}),
 		...(behaviorCallbackComponents.size > 0 ? { behaviorCallbacks: true as const } : {}),
 		...(momentComponents.size > 0 ? { updateMoments: true as const } : {}),
+		...(blockCancels.inBlock.size > 0
+			? { blockCancels: [...new Set([...blockCancels.inBlock.values()].flatMap((names) => [...names]))].sort() }
+			: {}),
 		...(liveSharedComponents.size > 0 ? { liveShared: true as const } : {}),
 		...(sharedRecordComponents.size > 0 ? { holdsShared: true as const } : {}),
 		render: {
@@ -532,6 +537,15 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 						...(rowBehaviorComponents.has(component.name) ? { rowBehaviors: true as const } : {}),
 						...(behaviorCallbackComponents.has(component.name) ? { behaviorCallbacks: true as const } : {}),
 						...(momentComponents.has(component.name) ? { updateMoments: true as const } : {}),
+						...(blockCancels.cancels.has(component.name)
+							? { cancels: [...blockCancels.cancels.get(component.name)!].sort() }
+							: {}),
+						...(blockCancels.relays.has(component.name)
+							? { blockRelays: [...blockCancels.relays.get(component.name)!].sort() }
+							: {}),
+						...(blockCancels.inBlock.has(component.name)
+							? { blockCancels: [...blockCancels.inBlock.get(component.name)!].sort() }
+							: {}),
 						...(liveSharedComponents.has(component.name) ? { liveShared: true as const } : {}),
 						...(sharedRecordComponents.has(component.name) ? { holdsShared: true as const } : {}),
 						...(widgetComponents.has(component.name) ? { widgets: true as const } : {}),

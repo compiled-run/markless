@@ -681,6 +681,13 @@ function emitAsyncPlanesInstall(planes: AsyncPlanesDemand | undefined): string |
 	].join('\n');
 }
 
+/** The one line a page needs whose block holds a handler that cancels: only a module whose analysis found one names the part. */
+export function lateCancelInstall(events: ReadonlyArray<string> | undefined): string | null {
+	return events
+		? `import { hearLateCancels } from '@markless/web/fns/late-cancel';\nhearLateCancels(${JSON.stringify(events)});`
+		: null;
+}
+
 // The graph is built synchronously from the page's first press, so the shared() half comes with the page's own module.
 export function emitSharedPlaneInstall(): string {
 	return [
@@ -1103,6 +1110,8 @@ export function resumeModule(input: {
 	readonly behaviorCallbacks?: boolean;
 	/** This module or a component it renders has update moments (the analyzer's `updateMoments`). */
 	readonly updateMoments?: boolean;
+	/** The events cancelled from inside a block of this module or a component it renders (the analyzer's `blockCancels`). */
+	readonly blockCancels?: ReadonlyArray<string>;
 	readonly symbols: ReadonlyArray<SourceSymbolRow>;
 	readonly symbolRoutes: ReadonlyArray<SourceLazySymbolRoute>;
 	readonly ownerFilePathSymbols?: ReadonlyArray<string>;
@@ -1251,6 +1260,7 @@ export function resumeModule(input: {
 		// A page whose overlay lives in a child component loads that child's module only on interaction, after the runtime
 		// read the installer at its start, so the page's own resume module names it.
 		demandsOverlay(input.runtimeDemandMap) || input.rendersOverlay === true ? emitOverlayLoaderInstall() : null,
+		lateCancelInstall(input.blockCancels),
 		input.hasLiveSharedState === true ||
 		hasLiveSharedDefinitions(input.payloadState as Parameters<typeof hasLiveSharedDefinitions>[0])
 			? emitSharedInstancesLoaderInstall()
