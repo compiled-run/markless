@@ -1,8 +1,8 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import BoxPage from './modal-state-in-content/box-page.tsrx';
-import DirectPage from './modal-state-in-content/direct-page.tsrx';
-import RowsPage from './modal-state-in-content/rows-page.tsrx';
+import BoxPage from './modal-state-in-content/box-page.tsui';
+import DirectPage from './modal-state-in-content/direct-page.tsui';
+import RowsPage from './modal-state-in-content/rows-page.tsui';
 
 // An attach function in a component reads a subtree shared() element handle another component binds, as a handler does.
 afterEach(async () => {

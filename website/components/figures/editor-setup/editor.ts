@@ -1,20 +1,20 @@
-// A VS Code-style window: the Extensions sidebar with the TSRX extension and its Install button, and profile.tsrx in the editor, plain before the install and in colour after, with a hover on `name` and a squiggle once `name` is misspelt.
+// A VS Code-style window: the Extensions sidebar with the TSUI extension and its Install button, and profile.tsui in the editor, plain before the install and in colour after, with a hover on `name` and a squiggle once `name` is misspelt.
 import { roundRect } from '../ink/desk.ts';
 import { hatch, line, outline, pathOf, stroke } from '../ink/ink.ts';
 import { desk, type Run, type SheetSpec } from '../ink/sheets.ts';
 import { ADV, boxOf, part, PITCH, squiggle } from './ui.ts';
 
-/** The extension as the Marketplace lists it: name, description and publisher from its package.json (2.2.4), installs from the Marketplace gallery API on 2026-11-07. */
-export const EXTENSION = { name: 'TSRX Syntax for VS Code', description: 'TSRX JavaScript/TypeScript language support', publisher: 'TSRX', id: 'TSRX.tsrx-vscode-plugin', installs: '134' };
+/** The extension as the Marketplace lists it: name and description from packages/vscode/package.json, the publisher's display name and downloads from the Marketplace gallery API on 2026-12-25. */
+export const EXTENSION = { name: 'TSUI', description: 'TypeScript with user interface elements.', publisher: 'compiled.run', id: 'compiled.tsui', installs: '13' };
 /** The words a search matches, as the Marketplace matches name, description and publisher. */
 export const MATCHES = (EXTENSION.name + ' ' + EXTENSION.description + ' ' + EXTENSION.publisher).toLowerCase();
 /** The steps the figure walks the reader through, and the pencil hint for each. */
-export const HINTS = { search: 'Search tsrx', install: 'Press Install', hover: 'Hover name', typo: 'Click {name} to make a typo' };
+export const HINTS = { search: 'Search tsui', install: 'Press Install', hover: 'Hover name', typo: 'Click {name} to make a typo' };
 /** What the editor shows: the hover on `name`, and the checker's message for the typo, from a real run. */
 export const HOVER = 'let name: string';
 export const TYPO = { message: "Cannot find name 'nmae'.", code: 2304 };
 
-/** profile.tsrx; line 7 is the one the reader breaks. */
+/** profile.tsui; line 7 is the one the reader breaks. */
 export const LINES: Run[][] = [
 	[{ t: 'import', tint: 'kw' }, { t: ' { state } ' }, { t: 'from', tint: 'kw' }, { t: ' ' }, { t: "'@markless/core'", tint: 'str' }, { t: ';' }],
 	[],
@@ -46,14 +46,16 @@ const INSTALL = { u0: ACT + 1.9, v0: BAR + 4.5, u1: ACT + 5.1, v1: BAR + 5.5 };
 const SEARCH = { u0: ACT + 0.3, v0: BAR + 1.25, u1: ACT + SIDE - 0.3, v1: BAR + 2.05 };
 const LOGO = { u: ACT + 1.0, v: BAR + 3.25, size: 0.82 };
 
-/** The TSRX extension's icon (icons/logo.png): a filled square with TSRX lettered in its bottom-right corner. */
+/** The TSUI extension's icon (packages/vscode/images/store-violet.svg): a filled square with UI lettered in its bottom-right corner. */
 function logo(k: ReturnType<typeof scene>, seed: number) {
 	const [u0, v0, u1, v1] = [LOGO.u - LOGO.size, LOGO.v - LOGO.size, LOGO.u + LOGO.size, LOGO.v + LOGO.size];
-	const [tu, tv] = [u1 - 1.3, v1 - 0.62];
+	const [tu, tv] = [u1 - 0.86, v1 - 0.78];
 	k.raw.path(hatch(k.raw.on('win', [[u0, v0], [u1, v0], [u1, tv], [tu, tv], [tu, v1], [u0, v1]]), 0.9, 1.6, seed, { cluster: 4, skip: 0.1 }), 'sheet-hatch');
 	k.raw.path(outline(k.raw.on('win', [[u0, v0], [u1, v0], [u1, v1], [u0, v1]]), { w: 1.1, seed: seed + 1 }), 'sheet-ink');
-	k.row('win', tu + 0.12, v1 - 0.16, 'TSRX', 'bold small');
+	k.row('win', tu + 0.12, v1 - 0.16, 'UI', 'bold');
 }
+
+const clip = (text: string, length: number) => (text.length > length ? text.slice(0, length).trimEnd() + '…' : text);
 
 const scene = () => desk(680, [WIN], [], { elevation: 72 });
 const draw = (fn: (k: ReturnType<typeof scene>) => void) => part(scene, fn);
@@ -75,7 +77,7 @@ export function drawing() {
 			k.raw.path(outline(search, { w: 0.7, seed: 3920 }), 'sheet-ink');
 			k.raw.path(pathOf(on([[U - 1.6, 0.25], [U - 1.6, BAR], [U - 1.6 + 4.2, BAR], [U - 1.6 + 4.2, 0.25]])), 'sheet-paper');
 			k.raw.path(line(on([[U - 1.6, BAR], [U - 1.6, 0.25], [U - 1.6 + 4.2, 0.25], [U - 1.6 + 4.2, BAR]]), { w: 0.9, seed: 3930 }), 'sheet-ink');
-			k.row('win', U - 1.2, 1.02, 'profile.tsrx', 'mono small');
+			k.row('win', U - 1.2, 1.02, 'profile.tsui', 'mono small');
 			LINES.forEach((_, i) => k.row('win', U - 1.1, row(i), String(i + 1).padStart(2, ' '), 'num'));
 		}),
 		plain: draw((k) => LINES.forEach((runs, i) => runs.length && k.print('win', U, row(i), plain(runs)))),
@@ -89,10 +91,10 @@ export function drawing() {
 		squiggle: draw((k) => squiggle(k, 'win', U, NAME_USE, NAME_USE + 4, row(H2), 3940)),
 		listing: draw((k) => {
 			logo(k, 3950);
-			k.row('win', ACT + 1.9, BAR + 2.85, EXTENSION.name.slice(0, 15) + '…', 'bold');
-			k.row('win', ACT + 1.9, BAR + 3.45, EXTENSION.description.slice(0, 21) + '…', 'dim small');
+			k.row('win', ACT + 1.9, BAR + 2.85, clip(EXTENSION.name, 15), 'bold');
+			k.row('win', ACT + 1.9, BAR + 3.45, clip(EXTENSION.description, 21), 'dim small');
 			k.row('win', ACT + 1.9, BAR + 4.05, EXTENSION.publisher, 'dim small');
-			const d: [number, number] = [ACT + 4.9, BAR + 3.8];
+			const d: [number, number] = [ACT + 5.3, BAR + 3.8];
 			k.raw.path(stroke(k.raw.on('win', [[d[0], d[1] - 0.25], [d[0], d[1] + 0.05]]), { w: 0.9, seed: 3960, over: 0 }) + stroke(k.raw.on('win', [[d[0] - 0.13, d[1] - 0.06], [d[0], d[1] + 0.07], [d[0] + 0.13, d[1] - 0.06]]), { w: 0.9, seed: 3961, over: 0 }) + stroke(k.raw.on('win', [[d[0] - 0.16, d[1] + 0.17], [d[0] + 0.16, d[1] + 0.17]]), { w: 0.9, seed: 3962, over: 0 }), 'sheet-ink');
 			k.row('win', d[0] + 0.3, BAR + 4.05, EXTENSION.installs, 'dim small');
 		}),

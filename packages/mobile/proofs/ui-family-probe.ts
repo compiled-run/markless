@@ -1,7 +1,7 @@
 // Compiles one synthetic app per @markless/ui family (its root holding every other part it exports) for native and prints
 // what the build refuses, as JSON: `node packages/mobile/proofs/ui-family-probe.ts`. The usage is synthetic, so a refusal
 // there names a missing capability of the native path, not proof that a real app of that family fails or passes; `scenario`
-// is the family's own scenarios/basic.tsrx, used by an app as the family's tests use it.
+// is the family's own scenarios/basic.tsui, used by an app as the family's tests use it.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import { buildSemanticGraph } from '@markless/compiler';
@@ -58,7 +58,7 @@ for (const folder of readdirSync(families, { withFileTypes: true })
 		.join('');
 	const body = parts.includes('root') ? `<${name}.root>${inner}</${name}.root>` : inner;
 	const build = await compileNativeComponent({
-		filename: `${probeDir}/probe-${folder}.tsrx`,
+		filename: `${probeDir}/probe-${folder}.tsui`,
 		source: usesCamera
 			? `import { ${name} } from '@markless/ui';\nimport { camera } from '@markless/device';\nexport default function App() @{\nconst cam = camera();\n<main>${body}</main>\n}\n`
 			: `import { ${name} } from '@markless/ui';\nexport default function App() @{\n<main>${body}</main>\n}\n`,
@@ -66,7 +66,7 @@ for (const folder of readdirSync(families, { withFileTypes: true })
 		// An app that shows a camera says why it asks for one, as an app's config does.
 		...(usesCamera ? { device: { usage: { camera: 'The probe shows a camera.' } } } : {}),
 	});
-	const basic = join(families, folder, 'scenarios', 'basic.tsrx');
+	const basic = join(families, folder, 'scenarios', 'basic.tsui');
 	// The scenario's component, by the name the module's analysis exports it under.
 	const exported = existsSync(basic)
 		? (
@@ -77,7 +77,7 @@ for (const folder of readdirSync(families, { withFileTypes: true })
 	const scenario = exported
 		? measure(
 				await compileNativeComponent({
-					filename: `${probeDir}/probe-${folder}-scenario.tsrx`,
+					filename: `${probeDir}/probe-${folder}-scenario.tsui`,
 					source: `${exported === 'default' ? `import Scenario from '${from}';` : `import { ${exported} as Scenario } from '${from}';`}\nexport default function App() @{\n<Scenario />\n}\n`,
 					readModule: readWorkspaceModule,
 				}),

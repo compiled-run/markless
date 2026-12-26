@@ -10,7 +10,7 @@
 				"initial": "alpha"
 			},
 			{
-				"id": "component-edge:0/shared:packages/headless/components/src/qr-code/qr-code.tsrx#qrCodeState/state:qr.value",
+				"id": "component-edge:0/shared:packages/headless/components/src/qr-code/qr-code.tsui#qrCodeState/state:qr.value",
 				"name": "qr.value",
 				"initial": "",
 				"follows": {
@@ -24,7 +24,7 @@
 				}
 			},
 			{
-				"id": "component-edge:0/shared:packages/headless/components/src/qr-code/qr-code.tsrx#qrCodeState/state:qr.recovery",
+				"id": "component-edge:0/shared:packages/headless/components/src/qr-code/qr-code.tsui#qrCodeState/state:qr.recovery",
 				"name": "qr.recovery",
 				"initial": "medium"
 			}
@@ -118,8 +118,8 @@
 										"bindings": {
 											"qr": {
 												"fields": {
-													"value": "component-edge:0/shared:packages/headless/components/src/qr-code/qr-code.tsrx#qrCodeState/state:qr.value",
-													"recovery": "component-edge:0/shared:packages/headless/components/src/qr-code/qr-code.tsrx#qrCodeState/state:qr.recovery"
+													"value": "component-edge:0/shared:packages/headless/components/src/qr-code/qr-code.tsui#qrCodeState/state:qr.value",
+													"recovery": "component-edge:0/shared:packages/headless/components/src/qr-code/qr-code.tsui#qrCodeState/state:qr.recovery"
 												}
 											}
 										}
@@ -156,8 +156,8 @@
 										"bindings": {
 											"qr": {
 												"fields": {
-													"value": "component-edge:0/shared:packages/headless/components/src/qr-code/qr-code.tsrx#qrCodeState/state:qr.value",
-													"recovery": "component-edge:0/shared:packages/headless/components/src/qr-code/qr-code.tsrx#qrCodeState/state:qr.recovery"
+													"value": "component-edge:0/shared:packages/headless/components/src/qr-code/qr-code.tsui#qrCodeState/state:qr.value",
+													"recovery": "component-edge:0/shared:packages/headless/components/src/qr-code/qr-code.tsui#qrCodeState/state:qr.recovery"
 												}
 											}
 										}
@@ -237,13 +237,13 @@
 						"h2:text0"
 					]
 				},
-				"component-edge:0/shared:packages/headless/components/src/qr-code/qr-code.tsrx#qrCodeState/state:qr.value": {
+				"component-edge:0/shared:packages/headless/components/src/qr-code/qr-code.tsui#qrCodeState/state:qr.value": {
 					"nodes": [
 						"component-edge:2/h2",
 						"component-edge:3/h3"
 					]
 				},
-				"component-edge:0/shared:packages/headless/components/src/qr-code/qr-code.tsrx#qrCodeState/state:qr.recovery": {
+				"component-edge:0/shared:packages/headless/components/src/qr-code/qr-code.tsui#qrCodeState/state:qr.recovery": {
 					"nodes": [
 						"component-edge:2/h2",
 						"component-edge:3/h3"

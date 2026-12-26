@@ -2,7 +2,12 @@ import { constants } from 'node:fs';
 import { dirname, extname, join, relative } from 'pathe';
 import type { Plugin } from 'vite';
 import { withLeadingSlash } from 'ufo';
-import { assertNoEndpointConflicts, buildRouteManifestFromFileIds } from '../route-manifest.ts';
+import { refuseOldEnding } from '@markless/compiler/source-files';
+import {
+	assertNoEndpointConflicts,
+	buildRouteManifestFromFileIds,
+	PAGE_EXTENSIONS,
+} from '../route-manifest.ts';
 import { API_DIR, REQUEST_FILE_EXTENSION } from '../request-files.ts';
 import { createRouteTypesDeclaration, routeTypesOutputPath } from '../route-types.ts';
 
@@ -21,7 +26,6 @@ export type RouteTypegenDirent = {
 	isFile(): boolean;
 };
 
-const PAGE_EXTENSIONS = new Set(['.tsrx', '.mdx']);
 const ENDPOINT_EXTENSIONS = new Set([REQUEST_FILE_EXTENSION]);
 
 export function routeTypegenPlugin(): Plugin {
@@ -36,7 +40,14 @@ export function routeTypegenPlugin(): Plugin {
 			await writeRouteTypes(this.fs, root);
 		},
 		async watchChange() {
-			await updateRouteTypes(this.fs, root);
+			// Thrown here, one refused page file would stop Vite from handling the change, and later pages with it.
+			try {
+				await updateRouteTypes(this.fs, root);
+			} catch (error) {
+				this.environment.logger.error(error instanceof Error ? error.message : String(error), {
+					timestamp: true,
+				});
+			}
 		},
 	};
 }
@@ -66,7 +77,12 @@ async function updateRouteTypes(fs: RouteTypegenFileSystem, root: string): Promi
 }
 
 async function routeTypesOf(fs: RouteTypegenFileSystem, root: string): Promise<string> {
-	const manifest = buildRouteManifestFromFileIds(await discoverPageFiles(fs, root));
+	const [pageFiles, beside] = await Promise.all([
+		discoverPageFiles(fs, root),
+		readdirIfExists(fs, root),
+	]);
+	if (beside.some(({ name }) => name === 'document.tsrx')) refuseOldEnding('document.tsrx');
+	const manifest = buildRouteManifestFromFileIds(pageFiles);
 	assertNoEndpointConflicts(
 		manifest,
 		await discoverFiles(fs, root, API_DIR, ENDPOINT_EXTENSIONS),
@@ -104,8 +120,10 @@ async function collectFiles(
 		entries.map(async (entry) => {
 			const path = join(dir, entry.name);
 			if (entry.isDirectory()) await collectFiles(fs, root, path, extensions, files);
-			else if (entry.isFile() && extensions.has(extname(path)))
-				files.push(withLeadingSlash(relative(root, path)));
+			else if (entry.isFile()) {
+				refuseOldEnding(relative(root, path));
+				if (extensions.has(extname(path))) files.push(withLeadingSlash(relative(root, path)));
+			}
 		}),
 	);
 }

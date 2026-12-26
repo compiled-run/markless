@@ -1,8 +1,8 @@
 import { beforeEach, test } from 'vitest';
 import { render, renderSSR } from '../../src/index.ts';
-import LookupPage from './h-lookup-page.tsrx';
-import OwnArmPage from './h-own-arm-page.tsrx';
-import ServedOpenPage from './h-served-open-page.tsrx';
+import LookupPage from './h-lookup-page.tsui';
+import OwnArmPage from './h-own-arm-page.tsui';
+import ServedOpenPage from './h-served-open-page.tsui';
 import { installServer, resetServer, type Board } from './grid-server.ts';
 import { fullTimeline, oneStep, someSteps, type Shape } from './timeline.ts';
 

@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
-import { parse as parseTsrx } from '@tsrx/yuku';
-import { parse } from 'yuku';
+import { parse as parseTsrx } from '@markless/yuku';
+import { parse } from '@markless/yuku/yuku';
 import { expect, test } from 'vitest';
 import { EMISSION_PRINT_OPTIONS, printJavaScript } from '../src/passes/emit-codegen.ts';
 import { eraseTypes, PARAMETER_PROPERTY_REFUSAL } from '../src/passes/type-erase.ts';

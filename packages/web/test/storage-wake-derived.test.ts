@@ -82,14 +82,14 @@ async function wake(input: {
 
 test('a computed over a storage cell follows the saved value the page wakes with', async () => {
 	const graph = await wake({
-		cell: 'storage:pages/list.tsrx#items',
+		cell: 'storage:pages/list.tsui#items',
 		key: 'items',
 		served: '["a"]',
 		saved: '["a","b"]',
 		computed: [
 			{
 				id: 'computed:rows',
-				reads: 'storage:pages/list.tsrx#items',
+				reads: 'storage:pages/list.tsui#items',
 				derive: (value) => JSON.parse(String(value)),
 				served: ['a'],
 			},
@@ -100,14 +100,14 @@ test('a computed over a storage cell follows the saved value the page wakes with
 
 test('a chain of computeds over a storage cell follows the saved value the page wakes with', async () => {
 	const graph = await wake({
-		cell: 'storage:lib/Bag.tsrx#bag',
+		cell: 'storage:lib/Bag.tsui#bag',
 		key: 'bag',
 		served: '3',
 		saved: '5',
 		computed: [
 			{
 				id: 'computed:count',
-				reads: 'storage:lib/Bag.tsrx#bag',
+				reads: 'storage:lib/Bag.tsui#bag',
 				derive: (value) => Number(value),
 				served: 3,
 			},
@@ -120,5 +120,5 @@ test('a chain of computeds over a storage cell follows the saved value the page 
 		],
 	});
 	await expect.poll(() => graph.read('computed:label')).toBe('5 in bag');
-	expect(graph.read('storage:lib/Bag.tsrx#bag')).toBe('5');
+	expect(graph.read('storage:lib/Bag.tsui#bag')).toBe('5');
 });

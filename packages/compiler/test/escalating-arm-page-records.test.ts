@@ -6,7 +6,7 @@ import { compileTsrxModule } from '../src/index.ts';
 // an arm with no such component keeps them in its per-arm record sets.
 async function compileArm(arm: string) {
 	const result = await compileTsrxModule({
-		filename: 'src/Page.tsrx',
+		filename: 'src/Page.tsui',
 		source: `import { state } from '@markless/core';
 function Counter() @{
 	let hits = state(0);
@@ -68,7 +68,7 @@ test.each([
 	const compile = async (markup: string) =>
 		(
 			await compileTsrxModule({
-				filename: 'src/Page.tsrx',
+				filename: 'src/Page.tsui',
 				source: `import { computed } from '@markless/core';
 import { load } from './load.ts';
 function Label() @{

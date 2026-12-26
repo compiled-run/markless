@@ -1,4 +1,5 @@
 import { optimizedDepsToInclude } from '@markless/bundler/preload';
+import { isMarklessSourceFile, refuseOldEnding } from '@markless/compiler/source-files';
 import { toHtml } from 'hast-util-to-html';
 import type { Plugin } from 'vite';
 import { extname } from 'pathe';
@@ -15,7 +16,7 @@ import {
 	visitHastHandle,
 } from 'satteri';
 import { decodePath, parsePath, parseURL, withQuery } from 'ufo';
-import { protocolIslandSegment } from '../../../serializer/src/protocol-constants.ts';
+import { protocolIslandSegment } from '../../../serializer/src/protocol/constants.ts';
 import {
 	emitQueuedResumeContainerEvent,
 	emitAsyncPlanesLoaderInstall,
@@ -322,7 +323,7 @@ function tsrxImportsFromProgram(program: EstreeProgram | null, id: string): MdxI
 	for (const statement of program.body) {
 		if (statement.type !== 'ImportDeclaration') {
 			throw new Error(
-				`Markless Router MDX only supports importing TSRX components before content: ${id}`,
+				`Markless Router MDX only supports importing TSUI components before content: ${id}`,
 			);
 		}
 
@@ -332,9 +333,10 @@ function tsrxImportsFromProgram(program: EstreeProgram | null, id: string): MdxI
 				importSpecifier.type === 'ImportDefaultSpecifier',
 		);
 
-		if (typeof specifier !== 'string' || !specifier.endsWith('.tsrx')) {
+		if (typeof specifier === 'string') refuseOldEnding(specifier);
+		if (typeof specifier !== 'string' || !isMarklessSourceFile(specifier)) {
 			throw new Error(
-				`Markless Router MDX currently supports default imports from .tsrx files only: ${id}`,
+				`Markless Router MDX currently supports default imports from .tsui files only: ${id}`,
 			);
 		}
 		if (!defaultImport || statement.specifiers.length !== 1) {
@@ -347,13 +349,13 @@ function tsrxImportsFromProgram(program: EstreeProgram | null, id: string): MdxI
 	return imports;
 }
 
-// Render data, symbols and storage seeds are emitted per .tsrx file for its default component.
+// Render data, symbols and storage seeds are emitted per .tsui file for its default component.
 function tsrxImportShapeMessage(
 	specifiers: EstreeImportDeclaration['specifiers'],
 	specifier: string,
 	id: string,
 ): string {
-	const intro = `Markless Router MDX imports a .tsrx component as that file's default export, one component per import: ${id}.`;
+	const intro = `Markless Router MDX imports a .tsui component as that file's default export, one component per import: ${id}.`;
 	const source = JSON.stringify(specifier).slice(1, -1);
 	const defaultImport = specifiers.find((entry) => entry.type === 'ImportDefaultSpecifier');
 	if (defaultImport) {
@@ -419,7 +421,7 @@ function componentPart(node: MdxJsxElementNode, context: RoutePartsContext): Mdx
 	const name = node.name;
 	const imported = name ? context.importedComponents.get(name) : undefined;
 	if (!imported) {
-		throw new Error(`Markless Router MDX component is not imported from .tsrx: ${name}`);
+		throw new Error(`Markless Router MDX component is not imported from .tsui: ${name}`);
 	}
 
 	const componentIndex = context.components.length;
@@ -485,7 +487,7 @@ function normalizeStaticHastNode(node: HastNode, context: RoutePartsContext): St
 	if (isMdxJsxFlowElement(node) || isMdxJsxTextElement(node)) {
 		if (!isIntrinsicElement(node, context)) {
 			throw new Error(
-				`Markless Router MDX only supports imported TSRX components as route-level MDX elements or static markdown children: ${id}`,
+				`Markless Router MDX only supports imported TSUI components as route-level MDX elements or static markdown children: ${id}`,
 			);
 		}
 		return [intrinsicElement(node, context)];
@@ -753,7 +755,7 @@ function hastCommentCount(nodes: readonly HastNode[]): number {
 	return comments;
 }
 
-// A compiled .tsrx child carries its own storage seeds; the MDX page is the
+// A compiled .tsui child carries its own storage seeds; the MDX page is the
 // artifact the host reads them off, so it has to gather its children's.
 function renderStorageSeeds(components: ReadonlyArray<MdxComponent>): string {
 	const localNames = [...new Set(components.map((component) => component.localName))];

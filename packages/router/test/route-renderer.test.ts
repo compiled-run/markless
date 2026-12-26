@@ -42,7 +42,7 @@ describe('route update renderer', () => {
 describe('navigated page props', () => {
 	it('gives the page its url as a URL, query included', () => {
 		const { url } = routePageProps({
-			file: 'pages/list.tsrx',
+			file: 'pages/list.tsui',
 			params: {},
 			status: 200,
 			url: 'http://markless-router.test/list?tab=done&sort=a&sort=b',

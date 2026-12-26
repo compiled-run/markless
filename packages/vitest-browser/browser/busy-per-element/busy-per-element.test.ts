@@ -1,19 +1,19 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import AwaitedInventory from './awaited-inventory.tsrx';
-import ComposedInventory from './composed-inventory.tsrx';
-import ComposedProfile from './composed-profile.tsrx';
-import ComposedRota from './composed-rota.tsrx';
-import ComposedTally from './composed-tally.tsrx';
-import ForecastDesk from './forecast-desk.tsrx';
-import InventoryPanel from './inventory-panel.tsrx';
-import InventoryRows from './inventory-rows.tsrx';
-import NestedInventory from './nested-inventory.tsrx';
-import NestedTryLedger from './nested-try-inventory.tsrx';
-import OpenedInventory from './opened-inventory.tsrx';
-import ProfileBoard from './profile-board.tsrx';
-import RotaCard from './rota-card.tsrx';
-import TallyCard from './tally-card.tsrx';
+import AwaitedInventory from './awaited-inventory.tsui';
+import ComposedInventory from './composed-inventory.tsui';
+import ComposedProfile from './composed-profile.tsui';
+import ComposedRota from './composed-rota.tsui';
+import ComposedTally from './composed-tally.tsui';
+import ForecastDesk from './forecast-desk.tsui';
+import InventoryPanel from './inventory-panel.tsui';
+import InventoryRows from './inventory-rows.tsui';
+import NestedInventory from './nested-inventory.tsui';
+import NestedTryLedger from './nested-try-inventory.tsui';
+import OpenedInventory from './opened-inventory.tsui';
+import ProfileBoard from './profile-board.tsui';
+import RotaCard from './rota-card.tsui';
+import TallyCard from './tally-card.tsui';
 
 // A refresh marks busy only the elements whose bindings read the refreshing async value, and each mark clears when its value settles.
 afterEach(() => cleanup());

@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 import { collectTsrxModuleDiagnostics, compileTsrxModule } from '../src/index.ts';
 
 async function staticWarnings(source: string) {
-	const result = await compileTsrxModule({ filename: 'src/Sheet.tsrx', source, symbols: [] });
+	const result = await compileTsrxModule({ filename: 'src/Sheet.tsui', source, symbols: [] });
 	return collectTsrxModuleDiagnostics(result)
 		.filter((diagnostic) => diagnostic.code === 'MARKLESS_TEMPLATE_EXPRESSION_STATIC')
 		.map((diagnostic) => diagnostic.source);
@@ -37,7 +37,7 @@ test.each([
 
 test('a name bound inside the expression does not read the state it shadows', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/Sheet.tsrx',
+		filename: 'src/Sheet.tsui',
 		source: sheet(`let lines = state(['e4']);`, `<text>{layout.sheet.lines.map((lines) => lines).join(' ')}</text>`),
 		symbols: [],
 	});

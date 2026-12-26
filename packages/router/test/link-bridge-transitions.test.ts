@@ -225,7 +225,7 @@ describe('link bridge phase moves', () => {
 			navigationEntryPath: '/build/navigation.js',
 			fragmentEntryPath: '/build/fragment.js',
 			pageModuleLoaders: {
-				'pages/index.tsrx': async () => ({
+				'pages/index.tsui': async () => ({
 					default: {
 						renderSsr: async () => ({
 							html: '<a data-markless-router-link href="/about">About</a>',
@@ -233,7 +233,7 @@ describe('link bridge phase moves', () => {
 					},
 				}),
 			},
-			routeFileIds: ['pages/index.tsrx'],
+			routeFileIds: ['pages/index.tsui'],
 			documentModuleLoader: undefined,
 		};
 		const dev = createServerEntry({ ...options, dev: true });

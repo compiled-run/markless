@@ -1,9 +1,9 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import ComponentSpreadPage from './callback-spread/component-spread.tsrx';
-import RootRelayPage from './callback-spread/root-relay.tsrx';
-import RootSpreadPage from './callback-spread/root-spread.tsrx';
-import WholePropsPage from './callback-spread/whole-props.tsrx';
+import ComponentSpreadPage from './callback-spread/component-spread.tsui';
+import RootRelayPage from './callback-spread/root-relay.tsui';
+import RootSpreadPage from './callback-spread/root-spread.tsui';
+import WholePropsPage from './callback-spread/whole-props.tsui';
 
 // A callback a component receives and hands on, by name or inside its props spread, reaches whatever it lands on.
 afterEach(() => cleanup());

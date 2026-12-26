@@ -7,14 +7,15 @@ import {
 	discoverPageFiles,
 	routeTypegenPlugin,
 	routeTypesOutputPath,
+	writeRouteTypes,
 	type RouteTypegenDirent,
 	type RouteTypegenFileSystem,
 } from '../src/vite/route-typegen.ts';
 
-test('discovers TSRX and MDX page files through the Vite host filesystem', async () => {
+test('discovers TSUI and MDX page files through the Vite host filesystem', async () => {
 	const fs = mockRouteTypegenFs({
 		'/project/pages': [
-			dirent('index.tsrx', 'file'),
+			dirent('index.tsui', 'file'),
 			dirent('about.mdx', 'file'),
 			dirent('ignored.tsx', 'file'),
 			dirent('docs', 'directory'),
@@ -25,7 +26,7 @@ test('discovers TSRX and MDX page files through the Vite host filesystem', async
 	await expect(discoverPageFiles(fs, '/project')).resolves.toEqual([
 		'/pages/about.mdx',
 		'/pages/docs/[...slug].mdx',
-		'/pages/index.tsrx',
+		'/pages/index.tsui',
 	]);
 });
 
@@ -35,7 +36,7 @@ async function project() {
 	onTestFinished(() => rm(root, { recursive: true, force: true }));
 	const page = (name: string) => join(root, 'pages', name);
 	await mkdir(page('.'));
-	await writeFile(page('index.tsrx'), '');
+	await writeFile(page('index.tsui'), '');
 	const run = (fs: RouteTypegenFileSystem = nodeFs) => {
 		const plugin = routeTypegenPlugin() as unknown as Record<
 			'configResolved' | 'buildStart' | 'watchChange',
@@ -64,7 +65,7 @@ test('a dev server puts nothing into the output folder a build has emptied, and 
 	await mkdir(output);
 	await dev.change();
 	expect(await readdir(output)).toEqual([]);
-	await writeFile(page('about.tsrx'), '');
+	await writeFile(page('about.tsui'), '');
 	await dev.change();
 	expect(await readdir(output)).toEqual([]);
 	await run().start();
@@ -84,7 +85,7 @@ test('a build that empties the output folder while a dev server writes a new pag
 			await nodeFs.writeFile(path, data, options);
 		},
 	};
-	await writeFile(page('about.tsrx'), '');
+	await writeFile(page('about.tsui'), '');
 	await run(emptying).change();
 	expect(await readdir(join(output, dirname(routeTypesOutputPath).replace('.output/', '')))).toEqual([]);
 });
@@ -94,12 +95,21 @@ test('a dev server keeps the types up to date as pages come and go', async () =>
 	const dev = run();
 	await dev.start();
 	const one = await types();
-	await writeFile(page('about.tsrx'), '');
+	await writeFile(page('about.tsui'), '');
 	await dev.change();
 	expect(await types()).toContain('/about');
-	await rm(page('about.tsrx'));
+	await rm(page('about.tsui'));
 	await dev.change();
 	expect(await types()).toBe(one);
+});
+
+test.each([
+	['pages/index.tsrx', { '/project/pages': [dirent('index.tsrx', 'file')] }],
+	['document.tsrx', { '/project': [dirent('document.tsrx', 'file')], '/project/pages': [] }],
+] as const)('stops at %s and names the command that renames it', async (file, directories) => {
+	await expect(writeRouteTypes(mockRouteTypegenFs(directories), '/project')).rejects.toThrow(
+		`MARKLESS_TSRX_FILE_UNSUPPORTED: ${file} ends in .tsrx, which Markless does not read. Rename the project's files with: npx create-markless upgrade tsui`,
+	);
 });
 
 function mockRouteTypegenFs(

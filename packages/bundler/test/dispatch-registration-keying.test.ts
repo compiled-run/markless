@@ -2,8 +2,8 @@ import { expect, test, vi } from 'vitest';
 import { marklessClient } from '../src/rolldown.ts';
 import { callBuildStart, callLoad, callTransform } from './helpers.ts';
 
-const childFilename = '/workspace/app/components/UpdateSummary.tsrx';
-const parentFilename = '/workspace/app/pages/live-feed.tsrx';
+const childFilename = '/workspace/app/components/UpdateSummary.tsui';
+const parentFilename = '/workspace/app/pages/live-feed.tsui';
 
 const childSource = `
 import { computed } from '@markless/core';
@@ -16,7 +16,7 @@ export function UpdateSummary({ updates, weight }) @{
 
 const parentSource = `
 import { state } from '@markless/core';
-import { UpdateSummary } from '../components/UpdateSummary.tsrx';
+import { UpdateSummary } from '../components/UpdateSummary.tsui';
 
 export default function LiveFeed() @{
 	let weight = state(2);
@@ -33,7 +33,7 @@ test('dispatch linking reads source symbols without assigning claims to a non-em
 		prerenderWakeChannel: true,
 	} as Parameters<typeof marklessClient>[0]);
 	const resolveImport = vi.fn(async (specifier: string) => {
-		if (!specifier.startsWith('../components/UpdateSummary.tsrx')) return null;
+		if (!specifier.startsWith('../components/UpdateSummary.tsui')) return null;
 		return { id: childFilename };
 	});
 
@@ -79,7 +79,7 @@ test('a data-only child facade cannot hide the symbol-emitting sibling from pare
 		prerenderWakeChannel: true,
 	} as Parameters<typeof marklessClient>[0]);
 	const resolveImport = vi.fn(async (specifier: string) => {
-		if (!specifier.startsWith('../components/UpdateSummary.tsrx')) return null;
+		if (!specifier.startsWith('../components/UpdateSummary.tsui')) return null;
 		return { id: childFilename };
 	});
 	const loaded: string[] = [];

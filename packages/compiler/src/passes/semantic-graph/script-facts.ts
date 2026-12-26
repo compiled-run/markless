@@ -7,8 +7,8 @@ import {
 	type Expression,
 	type MemberExpression,
 	type Node,
-} from 'yuku';
-import { is } from 'yuku/utils';
+} from '@markless/yuku/yuku';
+import { is } from '@markless/yuku/yuku/utils';
 import {
 	blockStatementNode,
 	callNode,
@@ -256,7 +256,7 @@ function isFrameworkCall(semantic: ModuleSemantics, init: Node | null): init is 
 	return !!entry && entry.specifier.startsWith(FRAMEWORK_PREFIX);
 }
 
-/** A component in TSRX: a function whose body is a template (`function App() @{ ... }`). */
+/** A component in TSUI: a function whose body is a template (`function App() @{ ... }`). */
 const isComponent = (node: Node | undefined): boolean =>
 	node?.type === 'FunctionDeclaration' && codeBlockOf(node) !== null;
 

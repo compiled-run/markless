@@ -1,0 +1,7 @@
+import { Panel } from './panel.tsui';
+
+export default function Page() @{
+	<main>
+		<Panel />
+	</main>
+}

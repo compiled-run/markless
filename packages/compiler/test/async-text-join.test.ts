@@ -22,7 +22,7 @@ export default function Page() @{
 
 async function compile(markup: string) {
 	const result = await compileTsrxModule({
-		filename: 'src/page.tsrx',
+		filename: 'src/page.tsui',
 		source: pageSource(markup),
 		symbols: [],
 	});
@@ -64,7 +64,7 @@ test('two async values joined with state in one @try settle on one gate over bot
 
 test('two reads of the same async value in one run of text stay a direct read', async () => {
 	const graph = await buildSemanticGraph({
-		filename: 'src/page.tsrx',
+		filename: 'src/page.tsui',
 		source: pageSource(`<p>{data.title} / {data.sub}</p>`),
 	});
 	expect(graph.diagnostics).toEqual([]);

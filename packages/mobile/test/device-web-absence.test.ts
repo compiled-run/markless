@@ -6,11 +6,11 @@ import { describe, expect, it } from 'vitest';
 // Web absence of `@markless/device`: a use that needs an answer builds only inside a `platform` check the build can
 // see in the same component; anything else is refused naming that check.
 const fixture = (name: string) =>
-	readFileSync(new URL(`./fixtures/web-guard/${name}.tsrx`, import.meta.url), 'utf8');
+	readFileSync(new URL(`./fixtures/web-guard/${name}.tsui`, import.meta.url), 'utf8');
 
 const web = (source: string) =>
 	compileTsrxModule({
-		filename: 'src/App.tsrx',
+		filename: 'src/App.tsui',
 		source,
 		symbols: [],
 		deviceTargetFacts: DEVICE_TARGET_FACTS,
@@ -85,7 +85,7 @@ export default function App() @{
 
 describe('W2: a device element renders nothing on the web', () => {
 	const part = readFileSync(
-		new URL('../../headless/components/src/base/camera.tsrx', import.meta.url),
+		new URL('../../headless/components/src/base/camera.tsui', import.meta.url),
 		'utf8',
 	);
 
@@ -96,7 +96,7 @@ describe('W2: a device element renders nothing on the web', () => {
 			onWeb.semanticGraph.markup.chunks.flatMap((chunk) => chunk.statics).join(''),
 		).not.toContain('ui-camera');
 		const onPhone = await compileTsrxModule({
-			filename: 'src/camera.tsrx',
+			filename: 'src/camera.tsui',
 			source: part,
 			symbols: [],
 			target: 'ios',

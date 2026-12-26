@@ -1,6 +1,6 @@
 import type { ProtocolStatePayload, ProtocolViewPayload } from './protocol.ts';
 import type { ResumeRecordSet } from './resume-record-merge.ts';
-import { serializeGraphValue } from './value.ts';
+import { serializeGraphValue } from './value/value.ts';
 
 export { mergeResumeRecordDelta, type ResumeRecordSet } from './resume-record-merge.ts';
 

@@ -12,7 +12,7 @@ export function Page({ size }: { size: number }) @{
 }`;
 
 async function errors(source: string) {
-	const result = await compileTsrxModule({ filename: 'src/page.tsrx', source, symbols: [] });
+	const result = await compileTsrxModule({ filename: 'src/page.tsui', source, symbols: [] });
 	return [
 		...result.semanticGraph.diagnostics,
 		...result.stateLowering.diagnostics,

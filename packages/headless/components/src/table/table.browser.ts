@@ -1,17 +1,17 @@
 import { render, renderSSR } from '@markless/vitest-browser';
 import { page, userEvent } from 'vite-plus/test/browser';
 import { expect, test } from 'vitest';
-import Basic from './scenarios/basic.tsrx';
-import Cells from './scenarios/cells.tsrx';
-import Disabled from './scenarios/disabled.tsrx';
-import Multiple from './scenarios/multiple.tsrx';
-import Overflowing from './scenarios/overflowing.tsrx';
-import PickedCells from './scenarios/picked-cells.tsrx';
-import Prepicked from './scenarios/prepicked.tsrx';
-import RowModel from './scenarios/row-model.tsrx';
-import Selectable from './scenarios/selectable.tsrx';
-import Sortable from './scenarios/sortable.tsrx';
-import TwoTables from './scenarios/two-tables.tsrx';
+import Basic from './scenarios/basic.tsui';
+import Cells from './scenarios/cells.tsui';
+import Disabled from './scenarios/disabled.tsui';
+import Multiple from './scenarios/multiple.tsui';
+import Overflowing from './scenarios/overflowing.tsui';
+import PickedCells from './scenarios/picked-cells.tsui';
+import Prepicked from './scenarios/prepicked.tsui';
+import RowModel from './scenarios/row-model.tsui';
+import Selectable from './scenarios/selectable.tsui';
+import Sortable from './scenarios/sortable.tsui';
+import TwoTables from './scenarios/two-tables.tsui';
 
 const Root = page.getByTestId('root');
 const Caption = page.getByTestId('caption');

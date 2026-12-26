@@ -70,7 +70,7 @@ async function buildApp(pages: ReadonlyArray<keyof typeof PAGES>): Promise<App> 
 	await mkdir(join(root, 'node_modules/@markless'), { recursive: true });
 	for (const name of ['core', 'router'])
 		await symlink(join(packagesRoot, name), join(root, 'node_modules/@markless', name), 'dir');
-	for (const page of pages) await writeFile(join(root, `pages/${page}.tsrx`), PAGES[page].join('\n'));
+	for (const page of pages) await writeFile(join(root, `pages/${page}.tsui`), PAGES[page].join('\n'));
 	await buildFixture({ root });
 	return { root, server: await startBuiltServer(join(root, '.output/server/index.mjs'), { cwd: root }) };
 }
@@ -96,11 +96,11 @@ async function buildFacts(app: App) {
 			category === 'runtime' ? [id] : [],
 		);
 	return {
-		preloads: (page: string) => manifest.routes.ssr[`pages/${page}.tsrx`] ?? [],
+		preloads: (page: string) => manifest.routes.ssr[`pages/${page}.tsui`] ?? [],
 		// Named by the page too, and fetched once it has painted.
-		afterPaint: (page: string) => manifest.routes.idle?.[`pages/${page}.tsrx`] ?? [],
+		afterPaint: (page: string) => manifest.routes.idle?.[`pages/${page}.tsui`] ?? [],
 		// The runtime modules a route's landing preloads.
-		landingRuntime: (page: string) => (manifest.routes.ssr[`pages/${page}.tsrx`] ?? []).flatMap(runtimeOf),
+		landingRuntime: (page: string) => (manifest.routes.ssr[`pages/${page}.tsui`] ?? []).flatMap(runtimeOf),
 		runtimeOf,
 	};
 }

@@ -1,8 +1,8 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import ChildElement from './fixtures/sbr-child-element.tsrx';
-import ChildPart from './fixtures/sbr-child-part.tsrx';
-import ChildRoot from './fixtures/sbr-child-root.tsrx';
+import ChildElement from './fixtures/sbr-child-element.tsui';
+import ChildPart from './fixtures/sbr-child-part.tsui';
+import ChildRoot from './fixtures/sbr-child-root.tsui';
 
 // What a seeded sibling part holds in its OWN children decides nothing about the
 // seed it reads. A root written in there starts its own instance, so its seeds

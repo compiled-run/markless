@@ -8,6 +8,7 @@ export { propDecidedArm, type KnownPropValue } from './artifact-helpers/prop-tes
 export { DEBUGGING_PLAYBOOK_HINT } from './debugging-playbook.ts';
 export { compileTsrxModule } from './compile-module.ts';
 export { ELEMENT_ONLY_ATTRIBUTE_MISPLACED_CODE } from './passes/semantic-graph/element-only-attributes.ts';
+export { forgetSource } from './forget-source.ts';
 export {
 	clearCompileCache,
 	setCompileCacheLimit,

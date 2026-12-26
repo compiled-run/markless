@@ -1,6 +1,6 @@
 import { cleanup, render, renderSSR } from '@markless/vitest-browser';
 import { afterEach, expect, test } from 'vitest';
-import App from './fixtures/part-props.tsrx';
+import App from './fixtures/part-props.tsui';
 
 afterEach(async () => {
 	await cleanup();

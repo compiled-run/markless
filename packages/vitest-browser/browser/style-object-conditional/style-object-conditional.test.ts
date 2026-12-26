@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import { Rows } from './rows.tsrx';
-import { Search } from './search.tsrx';
+import { Rows } from './rows.tsui';
+import { Search } from './search.tsui';
 import { holdSearches } from './search-fruit.ts';
 
 // A style object value may be any expression: a conditional over state, an arm const, a row item, or the @catch error.

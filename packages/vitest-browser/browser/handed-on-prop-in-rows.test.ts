@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import Page from './handed-on-prop-in-rows/page.tsrx';
+import Page from './handed-on-prop-in-rows/page.tsui';
 
 // The shapes of handed-on-prop, each in a list row: directly, through a component, and in a list of that component's own.
 

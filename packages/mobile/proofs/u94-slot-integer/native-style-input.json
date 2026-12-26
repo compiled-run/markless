@@ -8,7 +8,7 @@
 			"element": "main",
 			"parent": null,
 			"attributes": {
-				"class": "mk-582oxm"
+				"class": "mk-1a3ad12"
 			}
 		},
 		{
@@ -17,7 +17,7 @@
 			"element": "h1",
 			"parent": "h0",
 			"attributes": {
-				"class": "mk-582oxm"
+				"class": "mk-1a3ad12"
 			}
 		},
 		{
@@ -32,7 +32,7 @@
 			"element": "div",
 			"parent": "h0",
 			"attributes": {
-				"class": "list mk-582oxm"
+				"class": "list mk-1a3ad12"
 			}
 		},
 		{
@@ -41,7 +41,7 @@
 			"element": "span",
 			"parent": "h2",
 			"attributes": {
-				"class": "item mk-582oxm"
+				"class": "item mk-1a3ad12"
 			}
 		},
 		{
@@ -56,7 +56,7 @@
 			"element": "span",
 			"parent": "h2",
 			"attributes": {
-				"class": "item mk-582oxm"
+				"class": "item mk-1a3ad12"
 			}
 		},
 		{
@@ -71,7 +71,7 @@
 			"element": "span",
 			"parent": "h2",
 			"attributes": {
-				"class": "item moving mk-582oxm"
+				"class": "item moving mk-1a3ad12"
 			},
 			"styleTemplate": [
 				"order: ",
@@ -92,7 +92,7 @@
 			"element": "button",
 			"parent": "h0",
 			"attributes": {
-				"class": "tap mk-582oxm"
+				"class": "tap mk-1a3ad12"
 			}
 		},
 		{
@@ -107,7 +107,7 @@
 			"element": "p",
 			"parent": "h0",
 			"attributes": {
-				"class": "mk-582oxm"
+				"class": "mk-1a3ad12"
 			}
 		},
 		{
@@ -117,7 +117,7 @@
 			"text": "Rank -1"
 		}
 	],
-	"css": ".list.mk-582oxm {\n\t\t\t\tdisplay: flex;\n\t\t\t\tflex-direction: column;\n\t\t\t\tgap: 8px;\n\t\t\t\tmargin: 0 12px;\n\t\t\t}\n\t\t\t.item.mk-582oxm {\n\t\t\t\tfont-size: 16px;\n\t\t\t\twhite-space: nowrap;\n\t\t\t\tpadding: 6px;\n\t\t\t\tbackground: #edf2f4;\n\t\t\t}\n\t\t\t.moving.mk-582oxm {\n\t\t\t\tbackground: #ef476f;\n\t\t\t\tcolor: #ffffff;\n\t\t\t}\n\t\t\t.tap.mk-582oxm {\n\t\t\t\tdisplay: block;\n\t\t\t\tmargin: 12px;\n\t\t\t\tfont-family: inherit;\n\t\t\t\tfont-size: 18px;\n\t\t\t\tpadding: 10px 18px;\n\t\t\t\tborder: 2px solid #22223b;\n\t\t\t\tborder-radius: 10px;\n\t\t\t\tbackground: #ffd166;\n\t\t\t\tcolor: #22223b;\n\t\t\t}",
+	"css": ".list.mk-1a3ad12 {\n\t\t\t\tdisplay: flex;\n\t\t\t\tflex-direction: column;\n\t\t\t\tgap: 8px;\n\t\t\t\tmargin: 0 12px;\n\t\t\t}\n\t\t\t.item.mk-1a3ad12 {\n\t\t\t\tfont-size: 16px;\n\t\t\t\twhite-space: nowrap;\n\t\t\t\tpadding: 6px;\n\t\t\t\tbackground: #edf2f4;\n\t\t\t}\n\t\t\t.moving.mk-1a3ad12 {\n\t\t\t\tbackground: #ef476f;\n\t\t\t\tcolor: #ffffff;\n\t\t\t}\n\t\t\t.tap.mk-1a3ad12 {\n\t\t\t\tdisplay: block;\n\t\t\t\tmargin: 12px;\n\t\t\t\tfont-family: inherit;\n\t\t\t\tfont-size: 18px;\n\t\t\t\tpadding: 10px 18px;\n\t\t\t\tborder: 2px solid #22223b;\n\t\t\t\tborder-radius: 10px;\n\t\t\t\tbackground: #ffd166;\n\t\t\t\tcolor: #22223b;\n\t\t\t}",
 	"states": [],
 	"slots": [
 		{

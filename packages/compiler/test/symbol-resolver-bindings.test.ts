@@ -9,7 +9,7 @@ import { planSymbolResolver } from '../src/passes/symbol-resolver.ts';
 // sources keep their `count` read and which drop it.
 
 async function handlerReadCounts(source: string): Promise<ReadonlyArray<string>> {
-	const semanticGraph = await buildSemanticGraph({ filename: 'src/App.tsrx', source });
+	const semanticGraph = await buildSemanticGraph({ filename: 'src/App.tsui', source });
 	const stateLowering = lowerStateAccess({ semanticGraph });
 	const payloadArena = planPayloadArena({ semanticGraph, stateLowering });
 	const plan = planSymbolResolver({ semanticGraph, payloadArena, stateLowering });

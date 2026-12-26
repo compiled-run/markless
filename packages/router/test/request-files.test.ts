@@ -6,9 +6,9 @@ import {
 } from '../src/vite/request-file-exports.ts';
 
 test('classifies non-request files as neither API nor middleware', () => {
-	expect(parseRequestFile('pages/index.tsrx', 'export default function Page() {}')).toEqual({
+	expect(parseRequestFile('pages/index.tsui', 'export default function Page() {}')).toEqual({
 		diagnostics: [],
-		file: 'pages/index.tsrx',
+		file: 'pages/index.tsui',
 		kind: 'none',
 	});
 });

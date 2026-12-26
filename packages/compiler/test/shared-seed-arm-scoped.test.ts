@@ -9,7 +9,7 @@ import { armScopedSeedRefsUnder } from '../src/passes/public-render/shared-seed-
 
 async function compile(source: string) {
 	return compileTsrxModule({
-		filename: 'src/spike.tsrx',
+		filename: 'src/spike.tsui',
 		source,
 		buildId: 'build',
 		resolverId: 'resolver',

@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
 import { installApi } from './api.ts';
-import { ComputedEditPage } from './computed-edit-page.tsrx';
-import { EditPage } from './edit-page.tsrx';
+import { ComputedEditPage } from './computed-edit-page.tsui';
+import { EditPage } from './edit-page.tsui';
 
 // A failed save in a @try whose value reads a page prop, inside a wrapper that keeps state from another page prop.
 

@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSRPhased } from '../src/index.ts';
-import DeepBindery from './fixtures/chained-async-deep-bindery.tsrx';
+import DeepBindery from './fixtures/chained-async-deep-bindery.tsui';
 
 afterEach(() => cleanup());
 

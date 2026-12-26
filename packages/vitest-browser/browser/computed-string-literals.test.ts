@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render } from '../src/index.ts';
-import ComputedStringLiterals from './fixtures/computed-string-literals.tsrx';
+import ComputedStringLiterals from './fixtures/computed-string-literals.tsui';
 
 afterEach(() => cleanup());
 

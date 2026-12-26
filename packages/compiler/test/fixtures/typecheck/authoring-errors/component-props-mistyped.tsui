@@ -1,0 +1,5 @@
+import { Nav } from '../authoring/Nav.tsui';
+
+export function ComponentPropsMistyped() @{
+	<Nav label={42}>paired</Nav>
+}

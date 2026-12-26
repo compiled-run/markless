@@ -112,9 +112,9 @@ test('the full render data a client render loads is narrowed too', () => {
 	const filter = (plugin: ReturnType<typeof constantSlicesPlugin>) =>
 		(plugin.transform as { filter: { id: RegExp } }).filter.id;
 	const id = filter(constantSlicesPlugin());
-	expect(id.test('/app/components/figure.tsrx?markless-render-data')).toBe(true);
-	expect(id.test('/app/components/figure.tsrx?markless-render-data&markless-served')).toBe(true);
-	expect(id.test('/app/components/figure.tsrx?markless-symbols')).toBe(false);
+	expect(id.test('/app/components/figure.tsui?markless-render-data')).toBe(true);
+	expect(id.test('/app/components/figure.tsui?markless-render-data&markless-served')).toBe(true);
+	expect(id.test('/app/components/figure.tsui?markless-symbols')).toBe(false);
 });
 
 test('a constant whose slices would ship more bytes than the whole value stays whole', async () => {

@@ -62,10 +62,10 @@ async function buildVariant(notes, log) {
 	await cp(HIDDEN_CONTENT_FIXTURE, root, { recursive: true });
 	if (notes === 'long')
 		await copyFile(
-			join(root, 'components/long-notes.tsrx'),
-			join(root, 'components/notes.tsrx'),
+			join(root, 'components/long-notes.tsui'),
+			join(root, 'components/notes.tsui'),
 		);
-	await rm(join(root, 'components/long-notes.tsrx'));
+	await rm(join(root, 'components/long-notes.tsui'));
 	await writeFile(join(root, 'vite.config.ts'), VITE_CONFIG);
 	await writeFile(join(root, 'package.json'), '{ "private": true, "type": "module" }\n');
 	await mkdir(join(root, 'node_modules/@markless'), { recursive: true });

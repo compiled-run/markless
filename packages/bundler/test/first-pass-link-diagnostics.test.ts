@@ -26,7 +26,7 @@ const LIST = `export default function Card() @{
 
 // Each button sits between two Cards: its address in the arm is known only once Card's size is.
 const PAGE = `import { state } from '@markless/core';
-import Card from './Card.tsrx';
+import Card from './Card.tsui';
 const SHOWN = true;
 export default function Page() @{
 	let tab = state('a');
@@ -49,16 +49,16 @@ async function buildPage(
 	const directory = await realpath(await mkdtemp(join(tmpdir(), 'markless-first-pass-')));
 	const compiles: Array<{ readonly linked: boolean }> = [];
 	useCompileRunner((input) => {
-		if (input.filename.endsWith('Page.tsrx'))
+		if (input.filename.endsWith('Page.tsui'))
 			compiles.push({ linked: input.importedModuleInterfaces !== undefined });
 		return undefined;
 	});
 	try {
-		await writeFile(join(directory, 'Card.tsrx'), card);
-		await writeFile(join(directory, 'Page.tsrx'), page);
+		await writeFile(join(directory, 'Card.tsui'), card);
+		await writeFile(join(directory, 'Page.tsui'), page);
 		for (const [name, text] of Object.entries(extraFiles))
 			await writeFile(join(directory, name), text);
-		await writeFile(join(directory, 'entry.js'), `export { default } from './Page.tsrx';\n`);
+		await writeFile(join(directory, 'entry.js'), `export { default } from './Page.tsui';\n`);
 		const build = await rolldown({
 			input: join(directory, 'entry.js'),
 			external: [/^@markless\//],
@@ -86,12 +86,12 @@ test('an element no imported size can address still fails the build', async () =
 
 test('an element beside a component the build never links still fails the build', async () => {
 	await expect(
-		buildPage(CARD, PAGE.replace("from './Card.tsrx'", "from '@markless/external-card'")),
+		buildPage(CARD, PAGE.replace("from './Card.tsui'", "from '@markless/external-card'")),
 	).rejects.toThrow(/MARKLESS_ELEMENT_UNADDRESSABLE/);
 });
 
 test('a refusal held for the link throws if nothing linked replaces the compile', async () => {
-	const input = { filename: '/app/Page.tsrx', source: PAGE, linkPending: true };
+	const input = { filename: '/app/Page.tsui', source: PAGE, linkPending: true };
 	const unlinked = await transformTsrxModule(input);
 	expect(unlinked.linkPendingDiagnostics?.map((diagnostic) => diagnostic.code)).toEqual([
 		'MARKLESS_ELEMENT_UNADDRESSABLE',
@@ -104,11 +104,11 @@ test('a refusal held for the link throws if nothing linked replaces the compile'
 
 test('a page importing one component directly and another through a barrel still links the direct one', async () => {
 	const page = PAGE.replace(
-		"import Card from './Card.tsrx';",
-		"import Card from './Card.tsrx';\nimport { Badge } from './parts.ts';",
+		"import Card from './Card.tsui';",
+		"import Card from './Card.tsui';\nimport { Badge } from './parts.ts';",
 	).replace('<main>', '<main>\n\t\t<Badge />');
 	await buildPage(CARD, page, {
-		'Badge.tsrx': `export default function Badge() @{\n\t<span>new</span>\n}`,
-		'parts.ts': `export { default as Badge } from './Badge.tsrx';\n`,
+		'Badge.tsui': `export default function Badge() @{\n\t<span>new</span>\n}`,
+		'parts.ts': `export { default as Badge } from './Badge.tsui';\n`,
 	});
 });
