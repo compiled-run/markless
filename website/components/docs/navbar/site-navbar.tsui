@@ -8,6 +8,7 @@ import DocsSearch from '../search/docs-search.tsui';
 import { openDocsSearch, warmDocsSearch } from '../search/open.ts';
 import { playSound } from '../sound.ts';
 import { sheetOf, unlockScript } from '../sound-files.ts';
+import { swapFocus } from './swap-focus.ts';
 
 
 /** The site's header: a floating bar with two panels and the Migrate link on a wide screen, a top bar and a full-screen menu on a narrow one. */
@@ -1004,11 +1005,11 @@ function ThemeButton({ to }: { readonly to: 'dark' | 'light' }) @{
 			title={label}
 			onClick={(event) => {
 				const root = document.documentElement;
-				const island = (event.target as Element).closest('.theme-toggle-island');
+				const pressed = (event.target as Element).closest('button');
+				const island = pressed?.closest('.theme-toggle-island');
 				root.dataset.themeSwitching = '';
 				theme = to;
-				// The pressed button is hidden now, so focus moves to the one that took its place.
-				setTimeout(() => island?.querySelector<HTMLElement>(`[data-theme-toggle="${other}"]`)?.focus(), 0);
+				swapFocus(pressed, () => island?.querySelector<HTMLElement>(`[data-theme-toggle="${other}"]`));
 				setTimeout(() => delete root.dataset.themeSwitching, 700);
 			}}
 		>
@@ -1117,9 +1118,10 @@ function SoundButton({ to, bar }: { readonly to: 'on' | 'off'; readonly bar: str
 			aria-label={label}
 			title={label}
 			onClick={(event) => {
-				const island = (event.target as Element).closest('.sound-toggle-island');
+				const pressed = (event.target as Element).closest('button');
+				const island = pressed?.closest('.sound-toggle-island');
 				sound = to;
-				setTimeout(() => island?.querySelector<HTMLElement>(`[data-sound-toggle="${other}"]`)?.focus(), 0);
+				swapFocus(pressed, () => island?.querySelector<HTMLElement>(`[data-sound-toggle="${other}"]`));
 			}}
 		>
 			<svg class="sound-toggle-icon" viewBox={'0 0 ' + drawing.width + ' ' + drawing.height} aria-hidden="true">
