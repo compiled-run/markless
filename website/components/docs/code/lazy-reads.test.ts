@@ -76,8 +76,7 @@ describe('incremental compiles that read package source lazily', () => {
 			expect(coldMisses).toEqual([]);
 
 			unloadAll();
-			const misses: string[] = [];
-			const compiler = createBlockCompiler(lazyHost(misses), BUILD_ID);
+			const compiler = createBlockCompiler(lazyHost([]), BUILD_ID);
 			const mismatches: string[] = [];
 			for (const [index, step] of steps.entries()) {
 				const incremental = await compiler.compile(step.files);
@@ -94,7 +93,10 @@ describe('incremental compiles that read package source lazily', () => {
 			}
 			expect(mismatches).toEqual([]);
 			if (block.files.some((file) => file.code.includes('@markless/ui')))
-				expect(misses.length, 'a block reaching package source misses a read').toBeGreaterThan(0);
+				expect(
+					[...declared].filter(hasSourceContents).length,
+					'a block reaching package source loads it on demand',
+				).toBeGreaterThan(0);
 		},
 		120_000,
 	);

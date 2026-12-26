@@ -99,7 +99,10 @@ import { serverModuleImports } from '../hooks/server-module-imports.ts';
 import { moduleServerReads } from '../server-read-branches.ts';
 import { lateRuntimeParts } from './late-runtime-parts.ts';
 import { browserSourceMaps } from './browser-source-maps.ts';
+import type { BuildHost } from '../build-host.ts';
 import { constantSlicesPlugin } from '../constant-slices.ts';
+import { createModuleSources, type ModuleSources } from '../module-sources.ts';
+import { runtimeHost } from '../runtime-host.ts';
 import {
 	buildClientInChildProcess,
 	clientBuildRequest,
@@ -160,6 +163,8 @@ type InternalMarklessRolldownOptions = MarklessRolldownOptions & {
 	callerDecided?: CallerDecided;
 	finalClientBuild?: boolean;
 	clientBuildRunsAgain?: () => boolean;
+	host?: BuildHost;
+	sources?: ModuleSources;
 };
 type RolldownInputConfig = string | readonly string[] | Record<string, string> | undefined;
 const ROW_SKIP_REBUILD_WARNING =
@@ -177,6 +182,8 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 		packing: nativePackingEnabled(options),
 		chunkImportMap: options.experimentalNativePacking === true,
 	};
+	const sources = createModuleSources(rolldownOptions.host ?? runtimeHost);
+	rolldownOptions.sources = sources;
 	const prerender = process.env.MARKLESS_PRERENDER === '1';
 	const explicitPrerenderWake = process.env.MARKLESS_PRERENDER_WAKE;
 	rolldownOptions.prerender = false;
@@ -270,7 +277,7 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 	const packOwnership = packingPlugins?.[0]?.api;
 	if (packOwnership) basePlugin.api.declarePackOwnership(packOwnership);
 	const hmr = createViteHmr(hmrOptions);
-	const setupAtBuildTime = buildTimeSetup();
+	const setupAtBuildTime = buildTimeSetup(sources);
 	/** Derives what the client build reads of the prerendered entry; returns that entry. */
 	const prepareClientBuild = async (): Promise<string | undefined> => {
 		if (!(prerender || stagePrerenderWake) || !prerenderEntry) return undefined;
@@ -713,13 +720,14 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 
 	return markFrameworkPlugins([
 		marklessPlugin,
+		sources.plugin,
 		appPluginTimingsPlugin(),
 		browserSourceMaps(),
 		...fileModulesPlugins(),
 		browserNodeGuard(() => brokenChildReads.length > 0),
 		callReachResolver(),
 		lateParts.plugin,
-		constantSlicesPlugin(),
+		constantSlicesPlugin(sources),
 		setupAtBuildTime,
 		{
 			name: 'markless:shared-render-data-reach',

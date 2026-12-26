@@ -7,6 +7,8 @@ import {
 	missingFunctionWriteSources,
 } from '../src/hooks/function-writes.ts';
 import type { LinkResolveContext } from '../src/link-driver.ts';
+import { createModuleSources } from '../src/module-sources.ts';
+import { runtimeHost } from '../src/runtime-host.ts';
 
 const dir = mkdtempSync(join(tmpdir(), 'markless-function-writes-'));
 const helperFile = join(dir, 'shelf.ts');
@@ -30,11 +32,12 @@ const context = {
 } as unknown as LinkResolveContext;
 
 test('a project module is read for what each export writes, and a package or unresolved import is not', async () => {
-	const writes = await importedFunctionWrites(context, join(dir, 'Page.tsui'), [
-		'./shelf.ts',
-		'pkg',
-		'./missing.ts',
-	]);
+	const writes = await importedFunctionWrites(
+		context,
+		createModuleSources(runtimeHost),
+		join(dir, 'Page.tsui'),
+		['./shelf.ts', 'pkg', './missing.ts'],
+	);
 
 	expect(writes).toEqual({
 		'./shelf.ts': { shelve: { parameters: [[{ path: ['place'] }, { path: ['tags'] }], []] } },

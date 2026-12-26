@@ -1,5 +1,3 @@
-import { createHash } from 'node:crypto';
-import { readFileSync, statSync } from 'node:fs';
 import { isAbsolute } from 'pathe';
 import {
 	analyzeModuleCallReach,
@@ -8,6 +6,7 @@ import {
 	type ModuleCallReach,
 } from '@markless/compiler';
 import type { LinkResolveContext } from '../link-driver.ts';
+import type { ModuleSources } from '../module-sources.ts';
 import { TSRX_SOURCE_FILE, pathname } from '../virtual-ids.ts';
 
 type ResolveResult = Awaited<ReturnType<LinkResolveContext['resolve']>>;
@@ -45,60 +44,58 @@ const FILE_MODULE: ModuleCallReach = {
 	members: [],
 };
 
-const factsByFile = new Map<
-	string,
-	{ readonly mtimeMs: number; readonly size: number; readonly facts: ModuleCallReach }
->();
+const factsByFile = new Map<string, { readonly source: string; readonly facts: ModuleCallReach }>();
 const fileByImportByBuild = new WeakMap<
 	LinkResolveContext,
 	Map<string, Map<string, Promise<string | null>>>
 >();
-
-const hashByFile = new Map<string, { readonly mtimeMs: number; readonly size: number; readonly hash: string }>();
-
-/** A file's sha256, read once until the file changes. */
-export function fileHashOf(file: string): string {
-	const stat = statSync(file);
-	const cached = hashByFile.get(file);
-	if (cached && cached.mtimeMs === stat.mtimeMs && cached.size === stat.size) return cached.hash;
-	const hash = createHash('sha256').update(readFileSync(file)).digest('hex');
-	hashByFile.set(file, { mtimeMs: stat.mtimeMs, size: stat.size, hash });
-	return hash;
-}
 
 /** A module whose import runs no code and hands the importer the file's contents. */
 export function isDataModule(file: string): boolean {
 	return DATA_FILE.test(file);
 }
 
-/** One module's call-reach facts, read and analyzed once until the file changes; undefined when it does not exist. */
-export function moduleCallReachOf(file: string): ModuleCallReach | undefined {
-	const stat = statSync(file, { throwIfNoEntry: false });
-	if (!stat?.isFile()) return undefined;
-	if (!TSRX_SOURCE_FILE.test(file) && !SCRIPT_FILE.test(file)) return FILE_MODULE;
+/** One module's call-reach facts, analyzed once until its text changes; undefined when the file does not exist. */
+export async function moduleCallReachOf(
+	context: LinkResolveContext,
+	sources: ModuleSources,
+	file: string,
+): Promise<ModuleCallReach | undefined> {
+	if (!isScript(file)) return sources.host.isFile(file) ? FILE_MODULE : undefined;
+	const source = await sources.textOf(context, file);
+	return source === undefined ? undefined : callReachFactsOf(file, source);
+}
+
+/** The call-reach facts of a module whose text is at hand. */
+export function callReachFactsOf(file: string, source: string): ModuleCallReach {
+	if (!isScript(file)) return FILE_MODULE;
 	const cached = factsByFile.get(file);
-	if (cached && cached.mtimeMs === stat.mtimeMs && cached.size === stat.size) return cached.facts;
-	const facts = analyzeModuleCallReach({ filename: file, source: readFileSync(file, 'utf8') });
-	factsByFile.set(file, { mtimeMs: stat.mtimeMs, size: stat.size, facts });
+	if (cached?.source === source) return cached.facts;
+	const facts = analyzeModuleCallReach({ filename: file, source });
+	factsByFile.set(file, { source, facts });
 	return facts;
 }
 
+const isScript = (file: string) => TSRX_SOURCE_FILE.test(file) || SCRIPT_FILE.test(file);
+
 /**
  * The call reach of one export, read through the build's own resolver, dependency packages included. Runs only when
- * a caller asks: no module is read for it otherwise. A module named in `virtualSources` is read from there, not disk.
+ * a caller asks: no module is read for it otherwise. A module named in `virtualSources` exists only there.
  */
 export async function callReachOf(
 	context: LinkResolveContext,
+	sources: ModuleSources,
 	moduleId: string,
 	exportName: string,
 	virtualSources: ReadonlyMap<string, string> = new Map(),
 ): Promise<CallReachResult> {
-	return (await callReachWithFacts(context, moduleId, exportName, virtualSources)).reach;
+	return (await callReachWithFacts(context, sources, moduleId, exportName, virtualSources)).reach;
 }
 
 /** The call reach, with the facts of each module it read on the way, so later questions about them read nothing. */
 export async function callReachWithFacts(
 	context: LinkResolveContext,
+	sources: ModuleSources,
 	moduleId: string,
 	exportName: string,
 	virtualSources: ReadonlyMap<string, string> = new Map(),
@@ -108,7 +105,7 @@ export async function callReachWithFacts(
 	readonly factsOf: (module: string) => ModuleCallReach | undefined;
 }> {
 	const entry = pathname(moduleId);
-	const { factsByModule, fileByImport } = await collectFacts(context, entry, virtualSources);
+	const { factsByModule, fileByImport } = await collectFacts(context, sources, entry, virtualSources);
 	const factsOf = (module: string) => factsByModule.get(module);
 	const reach = linkCallReach(
 		{
@@ -124,6 +121,7 @@ export async function callReachWithFacts(
 
 async function collectFacts(
 	context: LinkResolveContext,
+	sources: ModuleSources,
 	entry: string,
 	virtualSources: ReadonlyMap<string, string>,
 ) {
@@ -133,13 +131,17 @@ async function collectFacts(
 	while (wave.length > 0) {
 		const next: string[] = [];
 		const resolutions: Promise<void>[] = [];
-		for (const module of wave) {
-			if (factsByModule.has(module)) continue;
-			const virtual = virtualSources.get(module);
-			const facts =
-				virtual === undefined
-					? moduleCallReachOf(module)
-					: analyzeModuleCallReach({ filename: module, source: virtual });
+		const fresh = [...new Set(wave)].filter((module) => !factsByModule.has(module));
+		const read = await Promise.all(
+			fresh.map((module) => {
+				const virtual = virtualSources.get(module);
+				return virtual === undefined
+					? moduleCallReachOf(context, sources, module)
+					: callReachFactsOf(module, virtual);
+			}),
+		);
+		for (const [index, module] of fresh.entries()) {
+			const facts = read[index];
 			factsByModule.set(module, facts);
 			const files = new Map<string, string | null>();
 			fileByImport.set(module, files);
