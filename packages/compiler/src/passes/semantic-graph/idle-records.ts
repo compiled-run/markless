@@ -65,6 +65,20 @@ export function componentsWithBehaviors(
 	);
 }
 
+/** Components with an `attach` in a `@for` row, or that render a component with one. */
+export function componentsWithRowBehaviors(
+	graph: Pick<SemanticGraphArtifact, 'componentEdges'>,
+	rowAttachComponents: Iterable<string>,
+	importedModuleInterfaces: ImportedInterfaces,
+): ReadonlySet<string> {
+	return componentsRenderingAny(
+		graph,
+		rowAttachComponents,
+		importedModuleInterfaces,
+		(component) => component.rowBehaviors === true,
+	);
+}
+
 /** Components with an `attach` or `onVisible` that calls one of their props, or that render a component with one. */
 export function componentsWithBehaviorCallbacks(
 	graph: Pick<SemanticGraphArtifact, 'componentEdges'>,

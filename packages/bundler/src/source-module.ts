@@ -291,6 +291,7 @@ export function emitSourceModule(input: {
 	readonly renderDataId?: string;
 	/** This module or a component it renders has an `attach` or `onVisible` (the analyzer's `behaviorRecords`). */
 	readonly rendersBehaviors?: boolean;
+	readonly rendersRowBehaviors?: boolean;
 	readonly behaviorCallbacks?: boolean;
 	// An imported component fills rows through its render-data reader.
 	readonly linkedRowSlotReaders?: boolean;
@@ -813,12 +814,14 @@ function demandsCapability(runtimeDemandMap: unknown, moduleId: string): boolean
 	return demand?.capabilityModuleIds?.includes(moduleId) === true;
 }
 
-/** The same one line for row attach: only a page whose analysis found attach in a `@for` row names the module. */
+/** The same one line for row attach: only a module whose analysis found one, itself or in a component it renders, names the module. */
 function rowBehaviorsLoader(
 	runtimeDemandMap: unknown,
+	rendersRowBehaviors: boolean | undefined,
 	behaviorCallbacks: boolean | undefined,
 ): string | null {
-	if (!(runtimeDemandMap as { readonly rowBehaviors?: true } | undefined)?.rowBehaviors) return null;
+	if (rendersRowBehaviors !== true && !(runtimeDemandMap as { readonly rowBehaviors?: true } | undefined)?.rowBehaviors)
+		return null;
 	return behaviorCallbacks
 		? "globalThis.__marklessRowBehaviors = () => import('@markless/web/fns/row-behavior-callbacks');"
 		: "globalThis.__marklessRowBehaviors ??= () => import('@markless/web/fns/row-behaviors');";
@@ -953,6 +956,7 @@ function clientRowMintLoader(input: {
 	readonly linkedRowTextRuns?: boolean;
 	readonly linkedEmptyArmSlots?: boolean;
 	readonly rendersBehaviors?: boolean;
+	readonly rendersRowBehaviors?: boolean;
 	readonly behaviorCallbacks?: boolean;
 }): string | null {
 	const mint = demandsRowComponentMint(input.runtimeDemandMap)
@@ -971,7 +975,7 @@ function clientRowMintLoader(input: {
 			input.linkedNestedPartRows,
 		),
 		rowBranchesLoader(input.runtimeDemandMap, input.linkedRowBranches, input.linkedEmptyArmSlots, undefined, input.linkedRowTextRuns),
-		rowBehaviorsLoader(input.runtimeDemandMap, input.behaviorCallbacks),
+		rowBehaviorsLoader(input.runtimeDemandMap, input.rendersRowBehaviors, input.behaviorCallbacks),
 		behaviorsLoader(input.runtimeDemandMap, input.rendersBehaviors, input.behaviorCallbacks),
 	].filter((line): line is string => line !== null);
 	return lines.length > 0 ? lines.join('\n') : null;
@@ -1075,6 +1079,7 @@ export function resumeModule(input: {
 	readonly rendersOverlay?: boolean;
 	/** This module or a component it renders has an `attach` or `onVisible` (the analyzer's `behaviorRecords`). */
 	readonly rendersBehaviors?: boolean;
+	readonly rendersRowBehaviors?: boolean;
 	readonly behaviorCallbacks?: boolean;
 	/** This module or a component it renders has update moments (the analyzer's `updateMoments`). */
 	readonly updateMoments?: boolean;
@@ -1260,7 +1265,7 @@ export function resumeModule(input: {
 			input.linkedNestedPartRows,
 		),
 		rowBranchesLoader(input.runtimeDemandMap, input.linkedRowBranches, input.linkedEmptyArmSlots, input.updateMoments === true, input.linkedRowTextRuns),
-		rowBehaviorsLoader(input.runtimeDemandMap, input.behaviorCallbacks),
+		rowBehaviorsLoader(input.runtimeDemandMap, input.rendersRowBehaviors, input.behaviorCallbacks),
 		behaviorsLoader(input.runtimeDemandMap, input.rendersBehaviors, input.behaviorCallbacks),
 		scalarSpecializations.length > 0
 			? [
