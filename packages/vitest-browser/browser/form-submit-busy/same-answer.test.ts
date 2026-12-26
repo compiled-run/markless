@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
 import { poll, shows, text } from '../back-revalidate/support.ts';
 import { installServer, resetServer, server } from '../mutations-refresh/server.ts';
-import { SameAnswerForm } from './same-answer-form.tsrx';
+import { SameAnswerForm } from './same-answer-form.tsui';
 
 // A @try with a @catch has its own gate over the values it shows; a reload that answers the same data still settles it.
 installServer();

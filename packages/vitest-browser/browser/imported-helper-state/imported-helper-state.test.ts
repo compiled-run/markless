@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import Page from './helper-state-page.tsrx';
+import Page from './helper-state-page.tsui';
 
 afterEach(cleanup);
 
@@ -16,12 +16,12 @@ async function eachCounterKeepsItsOwnState() {
 	await expect.poll(shown).toEqual(['1', '6', '11']);
 }
 
-test('CSR: state a helper in another .tsrx file creates renders and updates', async () => {
+test('CSR: state a helper in another .tsui file creates renders and updates', async () => {
 	await render(Page);
 	await eachCounterKeepsItsOwnState();
 });
 
-test('SSR: state a helper in another .tsrx file creates renders and updates after resume', async () => {
+test('SSR: state a helper in another .tsui file creates renders and updates after resume', async () => {
 	await renderSSR(Page);
 	await eachCounterKeepsItsOwnState();
 });

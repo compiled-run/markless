@@ -4,7 +4,7 @@ import { collectTsrxModuleDiagnostics, compileTsrxModule } from '../src/index.ts
 /** The texts the page writes into `<p>` when `count` is 4, each as the browser works it out. */
 async function writtenTexts(text: string) {
 	const compiled = await compileTsrxModule({
-		filename: '/app/page.tsrx',
+		filename: '/app/page.tsui',
 		symbols: [],
 		source: `import { state } from '@markless/core';
 export default function Page() @{

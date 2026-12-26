@@ -1,4 +1,4 @@
-import { isIdentifierName } from 'yuku/utils';
+import { isIdentifierName } from '@markless/yuku/yuku/utils';
 import { analyzeModule } from '../js-ast.ts';
 
 /**

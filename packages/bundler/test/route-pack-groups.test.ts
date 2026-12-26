@@ -1530,7 +1530,7 @@ test('keeps a pack whole when every page loading it has a first event that needs
 				...input,
 				closures: [...input.routes.keys()].map((route) => ({
 					route,
-					fallback: 'missing-demand-map:x.tsrx',
+					fallback: 'missing-demand-map:x.tsui',
 					consumers: [],
 				})),
 			}),
@@ -1701,8 +1701,8 @@ test("an app module's one deferred import keeps its app code out of the framewor
 
 // Art only a client render or a lazily loaded symbol draws must stay out of the packs a landing preloads.
 test('code a landing reaches only lazily stays out of every startup pack when one landing symbol carries no module', () => {
-	const page = '/app/pages/home.tsrx';
-	const figure = '/app/figures/printout.tsrx';
+	const page = '/app/pages/home.tsui';
+	const figure = '/app/figures/printout.tsui';
 	const art = '/app/figures/printout.art.ts';
 	const symbol = (file: string, id: string) => `\0${symbolVirtualModuleId(file, id)}`;
 	const modules = new Map([
@@ -1740,7 +1740,7 @@ test('code a landing reaches only lazily stays out of every startup pack when on
 		[art, { dependencies: [], source: art, size: 300_000 }],
 	]);
 	const routes = new Map([
-		['pages/home.tsrx', [`${page}?markless-resume`, `${page}?markless-route`]],
+		['pages/home.tsui', [`${page}?markless-resume`, `${page}?markless-route`]],
 	]);
 	const demandMap = (resume: string[]) => ({
 		version: 1 as const,

@@ -1,5 +1,5 @@
 import { renderToStream } from '../../../../../web/src/render-to-stream.ts';
-import Page from './siblings-page.tsrx';
+import Page from './siblings-page.tsui';
 
 export { Page as default };
 

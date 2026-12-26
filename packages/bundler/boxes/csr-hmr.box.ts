@@ -1,6 +1,6 @@
 import { box } from '@async/witness';
 
-// Product truth: editing a TSRX source file in the Vite CSR fixture runs
+// Product truth: editing a TSUI source file in the Vite CSR fixture runs
 // through the real Vite dev pipeline, invalidates generated markless
 // virtual modules, and falls back to a full browser reload.
 const FIXTURE = 'fixtures/vite-csr';
@@ -22,9 +22,9 @@ export default box(
 
 		await environment.client.request('/');
 		await environment.client.request('/src/main.ts');
-		await environment.client.request('/src/root.tsrx');
+		await environment.client.request('/src/root.tsui');
 
-		const change = await project.edit(`${FIXTURE}/src/root.tsrx`, {
+		const change = await project.edit(`${FIXTURE}/src/root.tsui`, {
 			replace: ['count++', 'count = count + 1'],
 		});
 
@@ -33,7 +33,7 @@ export default box(
 			{
 				client: {
 					hmr: 'full-reload',
-					invalidated: ['src/root.tsrx'],
+					invalidated: ['src/root.tsui'],
 				},
 			},
 			WAIT,

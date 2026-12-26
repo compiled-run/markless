@@ -1,0 +1,5 @@
+import { Plain } from '../components/orders.tsui';
+
+export default function PlainPage() @{
+	<main><Plain /></main>
+}

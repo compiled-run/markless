@@ -1,5 +1,5 @@
-import type { Node } from 'yuku';
-import { is, unwrap } from 'yuku/utils';
+import type { Node } from '@markless/yuku/yuku';
+import { is, unwrap } from '@markless/yuku/yuku/utils';
 import { hasNode, isFunctionNode, memberKey, type FunctionNode } from '../../ast/nodes.ts';
 import type { ModuleSemantics } from './shared-ast.ts';
 import { keyName } from './call-reach-ast.ts';

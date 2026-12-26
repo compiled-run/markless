@@ -1,0 +1,9 @@
+import { NameTag } from './name-tag.tsui';
+import { SearchBox } from './search-box.tsui';
+
+export default function HandleNameCollisionPage() @{
+	<main>
+		<SearchBox />
+		<NameTag />
+	</main>
+}

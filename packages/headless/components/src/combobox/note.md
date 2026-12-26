@@ -122,7 +122,7 @@ Everything below was measured by running the suite, not assumed.
    This is the sharpest finding in the unit and it is what pins the consumer
    filter. Measured twice, both shapes red in CSR and SSR:
    - source a `computed()` over the adopted instance
-     (`scenarios/filtered.tsrx`);
+     (`scenarios/filtered.tsui`);
    - source a plain `state()` array rewritten from the family's own `onInput`.
 
    In both, **the array itself updates** — the page renders `matches.length` and

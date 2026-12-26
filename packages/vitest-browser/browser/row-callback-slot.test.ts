@@ -1,7 +1,7 @@
 import { afterEach, expect, test, vi } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import Page from './row-callback-slot/page.tsrx';
-import Shapes from './row-callback-slot/shapes.tsrx';
+import Page from './row-callback-slot/page.tsui';
+import Shapes from './row-callback-slot/shapes.tsui';
 
 // A family root in a @for row fills its callback slot with the row's own arrow; the trigger's dispatch runs it as the composer's, reading that row.
 afterEach(() => cleanup());

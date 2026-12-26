@@ -1,15 +1,15 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import LocalComputed from './row-attribute-reads/local-computed.tsrx';
-import PropComputed from './row-attribute-reads/prop-computed.tsrx';
-import PropDirect from './row-attribute-reads/prop-direct.tsrx';
-import RootComputed from './row-attribute-reads/root-computed.tsrx';
-import SharedChild from './row-attribute-reads/shared-child.tsrx';
-import SharedChildRead from './row-attribute-reads/shared-child-read.tsrx';
-import SharedRoot from './row-attribute-reads/shared-root.tsrx';
-import WidgetRows from './row-attribute-reads/widget-rows-page.tsrx';
-import WidgetPair from './row-attribute-reads/widget-pair-page.tsrx';
-import WidgetPart from './row-attribute-reads/widget-part-page.tsrx';
+import LocalComputed from './row-attribute-reads/local-computed.tsui';
+import PropComputed from './row-attribute-reads/prop-computed.tsui';
+import PropDirect from './row-attribute-reads/prop-direct.tsui';
+import RootComputed from './row-attribute-reads/root-computed.tsui';
+import SharedChild from './row-attribute-reads/shared-child.tsui';
+import SharedChildRead from './row-attribute-reads/shared-child-read.tsui';
+import SharedRoot from './row-attribute-reads/shared-root.tsui';
+import WidgetRows from './row-attribute-reads/widget-rows-page.tsui';
+import WidgetPair from './row-attribute-reads/widget-pair-page.tsui';
+import WidgetPart from './row-attribute-reads/widget-part-page.tsui';
 
 // Every row repaints when the value its attribute reads changes, not only the clicked one.
 

@@ -4,7 +4,7 @@ import { join, resolve } from 'pathe';
 import { chromium, webkit, type Browser, type BrowserType, type Page } from '@playwright/test';
 import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest';
 import { startBuiltServer, type BuiltServer } from '../../../../scripts/test-utils/built-server.ts';
-import { PROTOCOL_CONTAINER_END_COMMENT } from '../../../serializer/src/protocol-page-markers.ts';
+import { PROTOCOL_CONTAINER_END_COMMENT } from '../../../serializer/src/protocol/page-markers.ts';
 import { launchBrowser } from '../../../../scripts/test-utils/browser.ts';
 import { buildFixture } from '../support/fixture-build.ts';
 
@@ -115,11 +115,11 @@ const branchesPage = [
 ].join('\n');
 
 const pages = {
-	'pages/index.tsrx': rowsPage,
-	'pages/other.tsrx': otherPage,
-	'pages/branches.tsrx': branchesPage,
-	'pages/tail.tsrx': tailPage,
-	'pages/empty.tsrx': emptyPage,
+	'pages/index.tsui': rowsPage,
+	'pages/other.tsui': otherPage,
+	'pages/branches.tsui': branchesPage,
+	'pages/tail.tsui': tailPage,
+	'pages/empty.tsui': emptyPage,
 };
 
 type App = { readonly origin: string; readonly close: () => Promise<void> };
@@ -166,11 +166,11 @@ const apps: Record<
 beforeAll(async () => {
 	[apps.bare.app, apps.leading.app] = await Promise.all([
 		serve('top-level-bare', {
-			'document.tsrx': documentWith('<body>{children}</body>'),
+			'document.tsui': documentWith('<body>{children}</body>'),
 			...pages,
 		}),
 		serve('top-level-leading', {
-			'document.tsrx': documentWith(
+			'document.tsui': documentWith(
 				'<body><header data-site><a href="/other" data-nav="site-other">Other</a></header>{children}<footer data-site-footer>Site footer</footer></body>',
 			),
 			...pages,

@@ -43,7 +43,7 @@ export function marklessWidgetInstanceKey(definitionId: string): string {
  * projected into it must read before they render. Answering means running the
  * projected-into child's seed symbols from its props, so the answer is
  * pay-per-use: the bundler emits the install only in the render-data module of a
- * .tsrx whose compiler planned a shared-seed symbol, and a page with no widget
+ * .tsui whose compiler planned a shared-seed symbol, and a page with no widget
  * seeds leaves this slot empty and never loads the module that fills it.
  */
 export type SharedSeedPass = {

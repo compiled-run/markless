@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import { compileTsrxModule } from '../src/compile-module.ts';
 
-const filename = '/workspace/app/pages/Records.tsrx';
+const filename = '/workspace/app/pages/Records.tsui';
 
 async function compile(source: string) {
 	const result = await compileTsrxModule({ filename, source, symbols: [], omitAuthoredSource: true });

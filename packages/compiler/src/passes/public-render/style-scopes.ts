@@ -1,5 +1,5 @@
-import type { JSXStyleElement } from '@tsrx/yuku';
-import { walk, type BinaryOperator, type JSXAttribute, type Node, type ObjectProperty, type Program } from 'yuku';
+import type { JSXStyleElement } from '@markless/yuku';
+import { walk, type BinaryOperator, type JSXAttribute, type Node, type ObjectProperty, type Program } from '@markless/yuku/yuku';
 import { parse as parseCss } from 'yuku-css';
 import { getIdentifierName } from '../../ast/nodes.ts';
 import { rawElementText } from '../../ast/raw-text.ts';
@@ -15,7 +15,7 @@ import { hyphenateStyleName } from '../semantic-graph/style-object.ts';
 import { componentMarkupRoot } from './component-markup-root.ts';
 import { unsupportedRenderConstructDiagnostic } from './diagnostics.ts';
 
-// Scoped <style> blocks (TSRX spec 4.5, https://tsrx.dev/specification): each component's blocks
+// Scoped <style> blocks (docs/specs/framework/01-tsui-host-contract.md): each component's blocks
 // share one hash class, so no rule reaches another component, in this file or any other.
 export type PublicRenderStyleScope = {
 	readonly scopeId: string;
@@ -167,7 +167,7 @@ function scopedStyleElement(styleNode: JSXStyleElement, scopeId: string): Scoped
 	return scoped;
 }
 
-// Until @tsrx/yuku returns each `<style>` with its parsed sheet, the sheet is parsed here, once per block.
+// Until @markless/yuku returns each `<style>` with its parsed sheet, the sheet is parsed here, once per block.
 function scopeStyleElement(styleNode: JSXStyleElement, scopeId: string): ScopedSheet | null {
 	const css = rawElementText(styleNode);
 	if (css === null) return null;
@@ -244,7 +244,7 @@ function selectorScopeInsert(selector: CssParent): number | null {
 	return parts[parts.length - 1]!.end;
 }
 
-// Keyframe names are document-global, so local ones take the scope hash (TSRX spec 4.5); `-global-` and `:global { }` opt out.
+// Keyframe names are document-global, so local ones take the scope hash (TSUI spec 4.5); `-global-` and `:global { }` opt out.
 function keyframeNameEdits(
 	css: string,
 	nodes: readonly CssNode[] | null | undefined,

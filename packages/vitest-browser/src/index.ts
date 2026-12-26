@@ -136,7 +136,7 @@ export function renderSSR(
 		'renderSSR(Component) was not transformed. Add testSSR() from ' +
 			'@markless/vitest-browser/ssr-plugin to the browser test project plugins ' +
 			'(before the markless plugin). v1 supports renderSSR(Component) with a ' +
-			'component imported from a separate .tsrx module and no props.',
+			'component imported from a separate .tsui module and no props.',
 	);
 }
 
@@ -155,7 +155,7 @@ export function renderSSRIslands(
 		'renderSSRIslands([Component, Component]) was not transformed. Add testSSR() from ' +
 			'@markless/vitest-browser/ssr-plugin to the browser test project plugins ' +
 			'(before the markless plugin). v1 supports an inline array of component ' +
-			'identifiers imported from separate .tsrx modules and no props.',
+			'identifiers imported from separate .tsui modules and no props.',
 	);
 }
 
@@ -172,7 +172,7 @@ export function renderSSRPhased(
 		'renderSSRPhased(Component) was not transformed. Add testSSR() from ' +
 			'@markless/vitest-browser/ssr-plugin to the browser test project plugins ' +
 			'(before the markless plugin). v1 supports renderSSRPhased(Component) with a ' +
-			'component imported from a separate .tsrx module and no props.',
+			'component imported from a separate .tsui module and no props.',
 	);
 }
 
@@ -189,7 +189,7 @@ export function renderStreamShell(
 		'renderStreamShell(Component) was not transformed. Add testSSR() from ' +
 			'@markless/vitest-browser/ssr-plugin to the browser test project plugins ' +
 			'(before the markless plugin). v1 supports renderStreamShell(Component) with a ' +
-			'component imported from a separate .tsrx module and no props.',
+			'component imported from a separate .tsui module and no props.',
 	);
 }
 
@@ -205,7 +205,7 @@ export function renderStream(
 		'renderStream(Component) was not transformed. Add testSSR() from ' +
 			'@markless/vitest-browser/ssr-plugin to the browser test project plugins ' +
 			'(before the markless plugin). v1 supports renderStream(Component) with a ' +
-			'component imported from a separate .tsrx module and no props.',
+			'component imported from a separate .tsui module and no props.',
 	);
 }
 

@@ -1,4 +1,4 @@
-import { isIdentifierName } from 'yuku/utils';
+import { isIdentifierName } from '@markless/yuku/yuku/utils';
 import type {
 	CaptureAnalysisArtifact,
 	GeneratedSymbolModule,
@@ -41,8 +41,8 @@ import {
 	type ProtocolStatePayload,
 	type ProtocolViewPayload,
 } from '@markless/serializer';
-import type { Node } from 'yuku';
-import { is } from 'yuku/utils';
+import type { Node } from '@markless/yuku/yuku';
+import { is } from '@markless/yuku/yuku/utils';
 import { getIdentifierName, isFunctionNode } from '../ast/nodes.ts';
 import { parseJavaScriptModule, type Program } from '../js-ast.ts';
 import { isUpdateMomentEvent } from '@markless/web/fns/update-moment-names';
@@ -111,7 +111,7 @@ const ASYNC_BOUNDARY = [
 	'web/fns/async-plane',
 ];
 // Per-element busy marks, their announcement and an async value's refresh half: no record demands them, so they load on the first refresh.
-const REFRESH_MARKS = ['web/fns/busy-elements', 'web/fns/refresh-announcer', 'web/fns/async-refresh'];
+export const REFRESH_MARKS: ReadonlyArray<string> = ['web/fns/busy-elements', 'web/fns/refresh-announcer', 'web/fns/async-refresh'];
 // Matched values load only where a reader pairs an async value with an input of its key.
 const HELD_INPUTS = ['web/fns/held-inputs-plane'];
 // A chain one block shows, kept matched after a failed link.
@@ -123,7 +123,8 @@ const SHARED_INSTANCES = ['web/fns/shared-instances'];
 const SUBMIT_HOLD = ['web/submit-hold'];
 // The before/after update moments: only a handler for one of them demands the module that calls them.
 export const UPDATE_MOMENTS = ['web/fns/update-moments'];
-const IN_PLACE_SUBMIT = ['web/form-send', ...SUBMIT_HOLD];
+const FORM_SEND = 'web/form-send';
+const IN_PLACE_SUBMIT = [FORM_SEND, ...SUBMIT_HOLD];
 // The router's swap binders: no record demands them, so they stay off every page until a navigation imports them.
 const SHARED_SWAP = ['web/shared-swap', 'web/kept-swap'];
 // Capabilities whose demand `capabilityModuleIds` enumerates for the whole module, arms and rows included.
@@ -438,9 +439,24 @@ function demandMapOf(
 	const armWidgets = [
 		...new Set(escalated.flatMap((candidate) => (candidate.rootsWidgets ? [candidate.componentName ?? ''] : []))),
 	];
+	const actions = actionDemandRecords(
+		scope,
+		scalarEvents ? scalarEventKeys : new Set(),
+		scalarRows,
+		closurePlans,
+	);
+	const armActions = armActionDemandRecords(scope, dispatchCore);
+	const sendsRequests =
+		[...actions, ...armActions].some((action) => action.runtimeModuleIds.includes(FORM_SEND)) ||
+		input.symbolResolver.symbols.some(
+			(symbol) =>
+				(symbol.kind === 'event-handler' || symbol.kind === 'callback-prop') &&
+				input.sendsRequest?.(symbol.sourceSpan?.start) === true,
+		);
 	return {
 		passId: 'runtime-demand-map',
 		version: 1,
+		...(sendsRequests ? { sendsRequests: true as const } : {}),
 		...((input.keyedRepeats ?? []).some((repeat) => repeat.keyParts)
 			? { joinedRepeatKeys: true as const }
 			: {}),
@@ -459,13 +475,8 @@ function demandMapOf(
 		recordKinds: recordKindPhases({ scalarEvents, scalarRows }),
 		symbols,
 		payloadRecords,
-		actions: actionDemandRecords(
-			scope,
-			scalarEvents ? scalarEventKeys : new Set(),
-			scalarRows,
-			closurePlans,
-		),
-		armActions: armActionDemandRecords(scope, dispatchCore),
+		actions,
+		armActions,
 		capabilityModuleIds: [
 			...capabilityModuleIds(input.symbolResolver, input.protocolView, input.protocolState),
 			// A cancel passed as a prop lands on a child's record only when the page composes it.
@@ -1171,6 +1182,17 @@ function runtimeModuleIdsFromSources(sources: ReadonlyArray<string>): ReadonlyAr
 	);
 }
 
+// Such a row is cloned and filled by the row mint, which runs nothing the render modules import.
+function buildsFromTemplateAlone(record: NonNullable<ProtocolViewPayload['keyedRepeats']>[number]): boolean {
+	return (
+		!!record.rowTemplate &&
+		!record.rowComponent &&
+		!record.rowTemplate.componentName &&
+		!record.enclosingRow &&
+		!drawsRowArms(record)
+	);
+}
+
 function payloadDemandRecords(
 	view: ProtocolViewPayload,
 	symbolDemand: ReadonlyMap<string, ReadonlyArray<string>>,
@@ -1250,7 +1272,9 @@ function payloadDemandRecords(
 				...(record.enclosingRow?.collection ? NESTED_ROW_COLLECTION : []),
 				...(record.rowRange ? ROW_RANGES : []),
 				...(record.branchArm ? ARM_ROWS : []),
-				...(replacement.scalarRows || record.fixed ? [] : renderRuntimeModuleIds),
+				...(replacement.scalarRows || record.fixed || buildsFromTemplateAlone(record)
+					? []
+					: renderRuntimeModuleIds),
 			]),
 		})),
 		...(view.branches ?? []).map((record): RuntimeDemandMapRecord => {

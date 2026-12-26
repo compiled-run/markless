@@ -1,5 +1,5 @@
 import { dirname, relative, resolve } from 'pathe';
-import { walk, type ImportExpression } from 'yuku';
+import { walk, type ImportExpression } from '@markless/yuku/yuku';
 import { parseModule } from './parse-module.ts';
 
 const TEMPLATE_IMPORT_RE = /\bimport\s*\(\s*`/;

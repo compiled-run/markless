@@ -6,7 +6,7 @@ import { SERVER_ONLY_PROP_BROWSER_READ_CODE } from '../src/passes/server-only-pr
 // evaluates the authored text, which names a local the render function does not have.
 async function branchOf(condition: string) {
 	const compiled = await compileTsrxModule({
-		filename: 'src/Page.tsrx',
+		filename: 'src/Page.tsui',
 		source: `import { computed, state } from '@markless/core';
 
 type Note = { status: string };
@@ -73,7 +73,7 @@ for (const [place, markup] of Object.entries({
 }))
 	test(`${place} may read past a non-null assertion inside a longer expression`, async () => {
 		const compiled = await compileTsrxModule({
-			filename: 'src/Page.tsrx',
+			filename: 'src/Page.tsui',
 			source: `import { computed } from '@markless/core';
 
 type Note = { status: string };
@@ -99,7 +99,7 @@ test.each([
 	'(http.locals as { id: string }).id.trim()',
 ])('text that reads a server-only prop through a cast stays with the server: %s', async (read) => {
 	const compiled = await compileTsrxModule({
-		filename: 'pages/visitor.tsrx',
+		filename: 'pages/visitor.tsui',
 		routeRoot: true,
 		source: `import { computed } from '@markless/core';
 
@@ -124,7 +124,7 @@ test.each([
 	['page.note.status', ['note', 'status']],
 ])('a component prop written `%s` follows the same path', async (read, path) => {
 	const { semanticGraph } = await compileTsrxModule({
-		filename: 'src/Page.tsrx',
+		filename: 'src/Page.tsui',
 		source: `import { computed } from '@markless/core';
 
 type Note = { status: string };

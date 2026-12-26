@@ -9,7 +9,7 @@ import type {
 import { MARKLESS_COMPONENT_PART_BRAND } from '@markless/web/render-to-string';
 import type { StorageSeedMetadata } from '@markless/serializer';
 import { ASYNC_PROTOCOL_VERSION, hasLiveSharedDefinitions } from '@markless/serializer';
-import { COMPILED_RECORDS_MARK } from '../../serializer/src/protocol-constants.ts';
+import { COMPILED_RECORDS_MARK } from '../../serializer/src/protocol/constants.ts';
 import { PAGE_URL_FOLLOW_EXPORT } from '../../serializer/src/page-url-follow.ts';
 import type {
 	PlainExportsArtifact,
@@ -490,7 +490,7 @@ export function emitSourceModule(input: {
 		symbolsOnly ? '' : 'export { payloadView };',
 		symbolsOnly ? '' : 'export { payloadRuntimeDemandMap };',
 		// Dev only: re-export the resume entry from the virtual resume module so the
-		// inline resumer can import THIS source module (keeping the .tsrx in the client
+		// inline resumer can import THIS source module (keeping the .tsui in the client
 		// module graph — vite's no-accepting-boundary full-reload depends on it).
 		// Production never emits this edge: CSR builds must not reach resume code.
 		// (emitted in every client variant incl. symbols-only — the inline resumer's
@@ -569,7 +569,7 @@ export const MARKLESS_SHARED_CALL_UNCOMPILED = 'MARKLESS_SHARED_CALL_UNCOMPILED'
  *
  * The export exists for two reasons, and neither is "run the definition".
  * Linking first: a `.ts` barrel writing `export { nscShared as state } from
- * './family.tsrx'` is resolved before anything runs, and the emitted module
+ * './family.tsui'` is resolved before anything runs, and the emitted module
  * replacing the authored one wholesale made that a SyntaxError. Failing closed
  * second: a compiled consumer's `family.state()` is lowered by the compiler and
  * never reaches this binding, so anything that DOES reach it is an uncompiled
@@ -1706,8 +1706,8 @@ function storageSeedsSource(own: ReadonlyArray<StorageSeedMetadata>, childCount:
 /**
  * One real ES named export per component the module serves, so plain ESM reaches
  * them: a `.ts` barrel writing `export { CheckboxRoot as root } from
- * './checkbox.tsrx'`, and an app writing `import { Gallery } from
- * './Gallery.tsrx'`, are both named reads the bundler resolves at LINK time.
+ * './checkbox.tsui'`, and an app writing `import { Gallery } from
+ * './Gallery.tsui'`, are both named reads the bundler resolves at LINK time.
  * Publishing components only on the default export's map answered neither
  * (MISSING_EXPORT at build, "does not provide an export named" in the browser).
  *

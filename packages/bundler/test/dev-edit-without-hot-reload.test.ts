@@ -16,7 +16,7 @@ import { fixtureSsrHost } from '../fixtures/vite-ssr/src/dev-server.ts';
 vi.setConfig({ testTimeout: 30_000 });
 
 const repo = resolve(import.meta.dirname, '../../..');
-const ENTRY = '/src/root.tsrx';
+const ENTRY = '/src/root.tsui';
 const cleanups: Array<() => Promise<unknown>> = [];
 afterEach(async () => {
 	for (const clean of cleanups.splice(0).reverse()) await clean();
@@ -37,14 +37,14 @@ async function start(off: 'vite' | 'plugin', host: PluginOption = fixtureSsrHost
 	await mkdir(join(root, 'node_modules/@markless'), { recursive: true });
 	await symlink(join(repo, 'packages/core'), join(root, 'node_modules/@markless/core'), 'dir');
 	await writeFile(join(root, 'index.html'), '<html><head></head><body></body></html>');
-	const files = { greeting: join(src, 'greeting.tsrx'), deep: join(src, 'deep.ts') };
+	const files = { greeting: join(src, 'greeting.tsui'), deep: join(src, 'deep.ts') };
 	await writeFile(files.greeting, greeting(1));
 	await writeFile(join(src, 'word.ts'), word);
 	await writeFile(files.deep, deep(1));
 	const entry = join(root, ENTRY);
 	await writeFile(
 		entry,
-		"import { Greeting } from './greeting.tsrx';\n\nexport function App() @{\n\t<main>\n\t\t<Greeting />\n\t</main>\n}\n",
+		"import { Greeting } from './greeting.tsui';\n\nexport function App() @{\n\t<main>\n\t\t<Greeting />\n\t</main>\n}\n",
 	);
 	const server = await createServer({
 		configFile: false,

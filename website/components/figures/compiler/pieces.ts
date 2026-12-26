@@ -1,4 +1,4 @@
-// Turns one compile of a .tsrx file into the pieces the compiler figure lists: each with its stable ID, a short label, and the source span it came from.
+// Turns one compile of a .tsui file into the pieces the compiler figure lists: each with its stable ID, a short label, and the source span it came from.
 import type { CompileTsrxModuleResult } from '../../../../packages/compiler/src/artifacts.ts';
 
 export type PieceKind = 'state' | 'handler' | 'update';

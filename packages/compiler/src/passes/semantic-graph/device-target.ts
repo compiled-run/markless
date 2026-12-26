@@ -1,6 +1,6 @@
 import { DEVICE_MODULE, targetConstants } from '@markless/serializer/native-device';
 import { PLATFORM_PIECES_NAMESPACE } from '@markless/serializer/native-view';
-import type { JSXIfExpression } from '@tsrx/yuku';
+import type { JSXIfExpression } from '@markless/yuku';
 import {
 	walk,
 	type CallExpression,
@@ -9,8 +9,8 @@ import {
 	type MemberExpression,
 	type Node,
 	type Program,
-} from 'yuku';
-import { is } from 'yuku/utils';
+} from '@markless/yuku/yuku';
+import { is } from '@markless/yuku/yuku/utils';
 import { getIdentifierName, memberKey } from '../../ast/nodes.ts';
 import { isEventAttribute } from '../../ast/events.ts';
 import { expressionSource } from '../../ast/source.ts';

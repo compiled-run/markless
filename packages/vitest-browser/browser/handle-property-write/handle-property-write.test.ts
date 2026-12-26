@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import ScrollPage from './scroll-page.tsrx';
+import ScrollPage from './scroll-page.tsui';
 
 afterEach(() => cleanup());
 

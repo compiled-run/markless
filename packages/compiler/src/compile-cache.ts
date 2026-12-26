@@ -197,6 +197,15 @@ export function clearCompileCache(): void {
 	entries = 0;
 }
 
+export function forgetCompiledSource(source: string): void {
+	const forgotten = compiles.get(source);
+	if (!forgotten) return;
+	compiles.delete(source);
+	entries -= forgotten.size;
+	// A compile still running for it finds nothing left to take back when it fails.
+	forgotten.clear();
+}
+
 /** Bounds the memo to `limit` entries (the default when undefined) and returns the bound it replaced. */
 export function setCompileCacheLimit(limit: number | undefined): number {
 	const previous = maxEntries;

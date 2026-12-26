@@ -101,8 +101,8 @@ afterAll(async () => {
 
 test('two pages calling the split loader build, and no browser chunk holds its server half', async () => {
 	const root = await app({
-		'pages/index.tsrx': loaderPage('Home'),
-		'pages/second.tsrx': loaderPage('Second'),
+		'pages/index.tsui': loaderPage('Home'),
+		'pages/second.tsui': loaderPage('Second'),
 	});
 	await buildFixture({ root });
 	const attribution = JSON.parse(
@@ -125,7 +125,7 @@ test('a page that imports a Node package at the top, outside server/, still fail
 			'import { openCounter } from "node-counter";',
 			'export const count = async () => openCounter().next();',
 		].join('\n'),
-		'pages/index.tsrx': [
+		'pages/index.tsui': [
 			'import { count } from "../lib/open.ts";',
 			'export default function Wrong() @{',
 			'\t<button onClick={async () => console.log(await count())}>Count</button>',

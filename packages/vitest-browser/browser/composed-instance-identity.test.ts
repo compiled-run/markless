@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import SameNamePage from './fixtures/instance-same-name-page.tsrx';
-import SiblingsPage from './fixtures/instance-siblings-page.tsrx';
+import SameNamePage from './fixtures/instance-same-name-page.tsui';
+import SiblingsPage from './fixtures/instance-siblings-page.tsui';
 import { decodeProtocolPayloadLists } from '../../serializer/src/protocol-record-templates.ts';
 
 afterEach(() => cleanup());

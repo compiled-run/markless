@@ -5,7 +5,7 @@ import { drawing, NAME_RIGHT, POSTMARK_LEFT } from './postcards.ts';
 
 const raceArt = drawing();
 const page = readFileSync(new URL('../../../pages/concepts/async.mdx', import.meta.url), 'utf8');
-const piece = readFileSync(new URL('./postcards-anatomy.tsrx', import.meta.url), 'utf8');
+const piece = readFileSync(new URL('./postcards-anatomy.tsui', import.meta.url), 'utf8');
 
 describe('the postcard race', () => {
 	it('pins a card only when nothing sent after it has landed', () => {
@@ -46,7 +46,7 @@ describe('the postcard race', () => {
 	});
 
 	it('is on the Async page under the old-answer section', () => {
-		expect(page).toContain("import PostcardsAnatomy from '../../components/figures/async/postcards-anatomy.tsrx';");
+		expect(page).toContain("import PostcardsAnatomy from '../../components/figures/async/postcards-anatomy.tsui';");
 		expect(page.indexOf('## The old answer stays until the new one is ready')).toBeLessThan(page.indexOf('<PostcardsAnatomy />'));
 	});
 });

@@ -8,7 +8,7 @@
 	},
 	"include": [
 		".output/markless/types/routes.d.ts",
-		"document.tsrx",
+		"document.tsui",
 		"pages",
 		"api",
 		"middleware",

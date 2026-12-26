@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 import { compileTsrxModule } from '../src/index.ts';
 
 async function compile(source: string) {
-	return compileTsrxModule({ filename: 'quoted-prop-keys.tsrx', source, symbols: [] });
+	return compileTsrxModule({ filename: 'quoted-prop-keys.tsui', source, symbols: [] });
 }
 
 function propReads(compiled: Awaited<ReturnType<typeof compile>>) {

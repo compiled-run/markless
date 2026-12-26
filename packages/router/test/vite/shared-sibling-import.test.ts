@@ -4,7 +4,7 @@ import { dirname, join, resolve } from 'pathe';
 import { afterAll, expect, test, vi } from 'vitest';
 import { buildFixture } from '../support/fixture-build.ts';
 
-// The sheet also uses a @markless/ui family, so its compile links that barrel too and must keep its own .tsrx imports.
+// The sheet also uses a @markless/ui family, so its compile links that barrel too and must keep its own .tsui imports.
 vi.setConfig({ testTimeout: 120_000 });
 
 const packagesRoot = resolve(import.meta.dirname, '../../..');
@@ -16,7 +16,7 @@ const files: Record<string, string> = {
 		type: 'module',
 		imports: { '#components/*': './components/*' },
 	}),
-	'document.tsrx': `import type { Children } from '@markless/core';
+	'document.tsui': `import type { Children } from '@markless/core';
 import { Html } from '@markless/router';
 export default function Document({ children }: { readonly children?: Children }) @{
 	<Html>
@@ -25,13 +25,13 @@ export default function Document({ children }: { readonly children?: Children })
 	</Html>
 }
 `,
-	'components/list-rows.tsrx': `import { element, shared } from '@markless/core';
+	'components/list-rows.tsui': `import { element, shared } from '@markless/core';
 export const listRows = shared(() => {
 	const rows = element<HTMLAnchorElement[]>();
 	return { rows };
 }, { scope: 'app' });
 `,
-	'components/queue.tsrx': `import { listRows } from './list-rows.tsrx';
+	'components/queue.tsui': `import { listRows } from './list-rows.tsui';
 export default function Queue({ items }: { readonly items: string[] }) @{
 	const list = listRows();
 	<ul>
@@ -47,8 +47,8 @@ import { ui } from '@markless/ui/vite';
 
 export default { plugins: [ui(), markless(), router()] };
 `,
-	'components/sheet.tsrx': `import { modal } from '@markless/ui';
-import { listRows } from './list-rows.tsrx';
+	'components/sheet.tsui': `import { modal } from '@markless/ui';
+import { listRows } from './list-rows.tsui';
 export default function Sheet({ label }: { readonly label: string }) @{
 	const list = listRows();
 	<modal.root open={true}>
@@ -58,8 +58,8 @@ export default function Sheet({ label }: { readonly label: string }) @{
 	</modal.root>
 }
 `,
-	'pages/index.tsrx': `import Queue from '#components/queue.tsrx';
-import Sheet from '#components/sheet.tsrx';
+	'pages/index.tsui': `import Queue from '#components/queue.tsui';
+import Sheet from '#components/sheet.tsui';
 export default function Page() @{
 	<main>
 		<Queue items={['a', 'b']} />
@@ -73,7 +73,7 @@ afterAll(async () => {
 	for (const root of roots) await rm(root, { recursive: true, force: true });
 });
 
-test('a component using a @markless/ui family calls a shared() its sibling .tsrx exports, and the app builds', async () => {
+test('a component using a @markless/ui family calls a shared() its sibling .tsui exports, and the app builds', async () => {
 	const root = await mkdtemp(join(tmpdir(), 'markless-shared-sibling-'));
 	roots.push(root);
 	for (const [name, source] of Object.entries(files)) {

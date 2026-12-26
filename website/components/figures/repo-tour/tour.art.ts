@@ -393,7 +393,7 @@ export const art: ReturnType<typeof drawing> = {
 		{
 			"key": 0,
 			"name": "core",
-			"says": "You import state from core. Its Vite plugin, the bundler's, hands map.tsrx to the compiler.",
+			"says": "You import state from core. Its Vite plugin, the bundler's, hands map.tsui to the compiler.",
 			"move": "translate(0px, 0px)",
 			"hit": "M50.6 94L134.1 93.4L132.7 156.9L48.5 157.5Z",
 			"here": {
@@ -493,7 +493,7 @@ export const art: ReturnType<typeof drawing> = {
 		{
 			"key": 1,
 			"name": "compiler",
-			"says": "The compiler cuts map.tsrx into pieces: its state, its updates and the code each click runs.",
+			"says": "The compiler cuts map.tsui into pieces: its state, its updates and the code each click runs.",
 			"move": "translate(143.1px, -1.1px)",
 			"hit": "M193.8 93L277.3 92.3L276.9 155.9L192.8 156.5Z",
 			"here": {
@@ -693,7 +693,7 @@ export const art: ReturnType<typeof drawing> = {
 		{
 			"key": 3,
 			"name": "router",
-			"says": "The router matches /map to pages/map.tsrx and renders it on the server.",
+			"says": "The router matches /map to pages/map.tsui and renders it on the server.",
 			"move": "translate(429.2px, -3.2px)",
 			"hit": "M480.2 90.8L563.7 90.2L565.3 153.7L481.2 154.3Z",
 			"here": {
@@ -863,7 +863,7 @@ export const art: ReturnType<typeof drawing> = {
 					},
 					{
 						"key": 2,
-						"text": "protocol-client.ts",
+						"text": "protocol/client.ts",
 						"cls": "mono",
 						"style": "",
 						"matrix": "matrix(1.549 0.015 -0.05 1.48 195.885 444.029)"
@@ -874,7 +874,7 @@ export const art: ReturnType<typeof drawing> = {
 		{
 			"key": 5,
 			"name": "web",
-			"says": "Web resumes the page on the first click, without running map.tsrx again.",
+			"says": "Web resumes the page on the first click, without running map.tsui again.",
 			"move": "translate(286.1px, 114.3px)",
 			"hit": "M337 208.6L421.6 207.9L422.2 273.1L337 273.7Z",
 			"here": {
@@ -1202,7 +1202,7 @@ export const art: ReturnType<typeof drawing> = {
 		"texts": [
 			{
 				"key": 0,
-				"text": "map.tsrx",
+				"text": "map.tsui",
 				"cls": "bold",
 				"style": "",
 				"matrix": "matrix(1.489 -0.011 -0.043 1.366 52.699 73.467)"

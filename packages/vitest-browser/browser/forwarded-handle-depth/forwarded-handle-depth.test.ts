@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import DeepFieldPage from './deep-field.tsrx';
-import DeepRowsPage from './deep-rows.tsrx';
+import DeepFieldPage from './deep-field.tsui';
+import DeepRowsPage from './deep-rows.tsui';
 
 // An element() handle passed on as a prop through components that only hand it
 // down reaches the element the innermost one binds, however many hops it takes.

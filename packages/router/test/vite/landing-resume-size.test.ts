@@ -16,7 +16,7 @@ async function writeApp(root: string, count: number) {
 	for (const name of ['core', 'router'])
 		await symlink(join(packagesRoot, name), join(root, 'node_modules/@markless', name), 'dir');
 	await writeFile(
-		join(root, 'components/Tally.tsrx'),
+		join(root, 'components/Tally.tsui'),
 		[
 			'import { state } from "@markless/core";',
 			'export default function Tally() @{',
@@ -27,11 +27,11 @@ async function writeApp(root: string, count: number) {
 	);
 	await writeFile(
 		join(root, 'pages/guide.mdx'),
-		'import Tally from "../components/Tally.tsrx";\n\n# Guide\n\n<Tally />\n',
+		'import Tally from "../components/Tally.tsui";\n\n# Guide\n\n<Tally />\n',
 	);
 	for (let index = 0; index < count; index++)
 		await writeFile(
-			join(root, `pages/shelf/item-${index}.tsrx`),
+			join(root, `pages/shelf/item-${index}.tsui`),
 			[
 				'import { state } from "@markless/core";',
 				'export default function Page() @{',

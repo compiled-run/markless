@@ -12,7 +12,7 @@ import {
 } from './support/typescript7-language-server.ts';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
-const pages = ['index.tsrx', 'library.tsrx', 'jobs/[id].tsrx', 'sites/[site]/[id].tsrx'];
+const pages = ['index.tsui', 'library.tsui', 'jobs/[id].tsui', 'sites/[site]/[id].tsui'];
 
 let project = '';
 let server: TypeScript7LanguageServer;
@@ -65,7 +65,7 @@ const linkSites = {
 } as const;
 
 async function routeCompletions(link: string): Promise<string[]> {
-	const file = join(project, 'pages/link.tsrx');
+	const file = join(project, 'pages/link.tsui');
 	const { text, position } = cursorAt(`import { Link } from '@markless/router';
 
 export default function Nav() @{
@@ -79,22 +79,22 @@ export default function Nav() @{
 }
 
 test.each(linkSites.empty)(
-	'TypeScript 7.1 offers every route in a .tsrx <Link> with %s',
+	'TypeScript 7.1 offers every route in a .tsui <Link> with %s',
 	async (_, link) => {
 		expect(await routeCompletions(link)).toEqual(expect.arrayContaining(routes));
 	},
 );
 
 test.each(linkSites.holdingAValue)(
-	'TypeScript 7.1 offers every route in a .tsrx <Link> with %s',
+	'TypeScript 7.1 offers every route in a .tsui <Link> with %s',
 	async (_, link) => {
 		expect(await routeCompletions(link)).toEqual(expect.arrayContaining(routes));
 	},
 );
 
-test('TypeScript 7.1 still checks a .tsrx <Link> href against its params', () => {
+test('TypeScript 7.1 still checks a .tsui <Link> href against its params', () => {
 	writeFileSync(
-		join(project, 'pages/checks.tsrx'),
+		join(project, 'pages/checks.tsui'),
 		`import { Link } from '@markless/router';
 
 export default function Checks() @{
@@ -119,7 +119,7 @@ export default function Checks() @{
 		cwd: project,
 		encoding: 'utf8',
 	});
-	const errorLines = [...run.stdout.matchAll(/checks\.tsrx\((\d+),\d+\): error (TS\d+)/g)].map(
+	const errorLines = [...run.stdout.matchAll(/checks\.tsui\((\d+),\d+\): error (TS\d+)/g)].map(
 		(match) => `${match[1]} ${match[2]}`,
 	);
 	// The project installs no JSX runtime, so the fragment's missing-runtime error (TS2875) is not a Link check.

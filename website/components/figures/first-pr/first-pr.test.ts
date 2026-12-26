@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { BRANCH, CHECKS, FINDING, RAIL, STEPS } from './review.ts';
 
 const page = readFileSync(new URL('../../../pages/contributing/first-pr.mdx', import.meta.url), 'utf8');
-const toy = readFileSync(new URL('./review-figure.tsrx', import.meta.url), 'utf8');
+const toy = readFileSync(new URL('./review-figure.tsui', import.meta.url), 'utf8');
 const workflow = readFileSync(new URL('../../../../.github/workflows/ci.yml', import.meta.url), 'utf8');
 
 describe('first pull request step-through', () => {

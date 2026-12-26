@@ -119,26 +119,26 @@ describe('module-record readers answer without the chunk tree', () => {
 
 describe('server copies of client-only source requests', () => {
 	test('only client-shaping queries on a component source share the plain module', () => {
-		expect(serverSharedSourceRequest('/a/App.tsrx?markless-render-data', 'server')).toBe(
-			'/a/App.tsrx',
+		expect(serverSharedSourceRequest('/a/App.tsui?markless-render-data', 'server')).toBe(
+			'/a/App.tsui',
 		);
 		expect(
 			serverSharedSourceRequest(
-				'/a/App.tsrx?markless-symbols&markless-scalar-plans',
+				'/a/App.tsui?markless-symbols&markless-scalar-plans',
 				'server',
 			),
-		).toBe('/a/App.tsrx');
+		).toBe('/a/App.tsui');
 		expect(
 			serverSharedSourceRequest(
-				'/a/App.tsrx?markless-render-data&markless-reached-from=route',
+				'/a/App.tsui?markless-render-data&markless-reached-from=route',
 				'server',
 			),
-		).toBe('/a/App.tsrx');
-		expect(serverSharedSourceRequest('/a/App.tsrx?markless-render-data', 'client')).toBe(
+		).toBe('/a/App.tsui');
+		expect(serverSharedSourceRequest('/a/App.tsui?markless-render-data', 'client')).toBe(
 			undefined,
 		);
-		expect(serverSharedSourceRequest('/a/App.tsrx?markless-resume', 'server')).toBe(undefined);
-		expect(serverSharedSourceRequest('/a/App.tsrx', 'server')).toBe(undefined);
+		expect(serverSharedSourceRequest('/a/App.tsui?markless-resume', 'server')).toBe(undefined);
+		expect(serverSharedSourceRequest('/a/App.tsui', 'server')).toBe(undefined);
 		expect(serverSharedSourceRequest('/a/app.ts?markless-render-data', 'server')).toBe(
 			undefined,
 		);
@@ -151,7 +151,7 @@ describe('server copies of client-only source requests', () => {
 			const directory = await realpath(
 				await mkdtemp(join(tmpdir(), 'markless-server-share-')),
 			);
-			const app = join(directory, 'Counter.tsrx');
+			const app = join(directory, 'Counter.tsui');
 			await writeFile(
 				app,
 				`import { state } from '@markless/core';
@@ -193,8 +193,8 @@ export function Counter() @{
 						for (const [id, module] of Object.entries(item.modules)) {
 							const labels =
 								(module.code ?? '').split('distinctive-counter-label').length - 1;
-							if (id.endsWith('Counter.tsrx')) counts.plain += labels;
-							else if (id.includes('Counter.tsrx?')) counts.variant += labels;
+							if (id.endsWith('Counter.tsui')) counts.plain += labels;
+							else if (id.includes('Counter.tsui?')) counts.variant += labels;
 						}
 					}
 					return counts;
@@ -203,13 +203,13 @@ export function Counter() @{
 				}
 			};
 			try {
-				const plain = await labelCounts(`export { Counter } from './Counter.tsrx';\n`);
+				const plain = await labelCounts(`export { Counter } from './Counter.tsui';\n`);
 				expect(plain.plain).toBeGreaterThan(0);
 				const withVariants = await labelCounts(
 					[
-						`export { Counter } from './Counter.tsrx';`,
-						`export const renderData = () => import('./Counter.tsrx?markless-render-data');`,
-						`export const symbols = () => import('./Counter.tsrx?markless-symbols&markless-scalar-plans');`,
+						`export { Counter } from './Counter.tsui';`,
+						`export const renderData = () => import('./Counter.tsui?markless-render-data');`,
+						`export const symbols = () => import('./Counter.tsui?markless-symbols&markless-scalar-plans');`,
 					].join('\n'),
 				);
 				expect(withVariants).toEqual(plain);
@@ -225,10 +225,10 @@ test('a production build carries no debug region comments', async () => {
 	const directory = await realpath(await mkdtemp(join(tmpdir(), 'markless-regions-')));
 	try {
 		await writeFile(
-			join(directory, 'Page.tsrx'),
+			join(directory, 'Page.tsui'),
 			'export default function Page() @{\n\t<main>hello</main>\n}\n',
 		);
-		await writeFile(join(directory, 'entry.js'), "export { default } from './Page.tsrx';\n");
+		await writeFile(join(directory, 'entry.js'), "export { default } from './Page.tsui';\n");
 		const build = await rolldown({
 			input: join(directory, 'entry.js'),
 			external: [/^@markless\//],
@@ -252,10 +252,10 @@ test('an unminified client build that asks for simple debug info writes no check
 	const directory = await realpath(await mkdtemp(join(tmpdir(), 'markless-regions-client-')));
 	try {
 		await writeFile(
-			join(directory, 'Page.tsrx'),
+			join(directory, 'Page.tsui'),
 			"import { state } from '@markless/core';\nexport default function Page() @{\n\tlet taps = state(0);\n\t<button onClick={() => taps++}>{taps}</button>\n}\n",
 		);
-		await writeFile(join(directory, 'entry.js'), "export { default } from './Page.tsrx';\n");
+		await writeFile(join(directory, 'entry.js'), "export { default } from './Page.tsui';\n");
 		const build = await rolldown({
 			input: join(directory, 'entry.js'),
 			cwd: directory,

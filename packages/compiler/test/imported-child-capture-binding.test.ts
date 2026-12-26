@@ -3,7 +3,7 @@ import { compileTsrxModule } from '../src/index.ts';
 
 test('imported child capture metadata produces one bound row per parent edge', async () => {
 	const child = await compileTsrxModule({
-		filename: 'src/Child.tsrx',
+		filename: 'src/Child.tsui',
 		source: `export function Child({ label, onTrace }) @{
 		<button onClick={() => onTrace(label)}>{label}</button>
 	}`,
@@ -13,9 +13,9 @@ test('imported child capture metadata produces one bound row per parent edge', a
 		(symbol) => symbol.kind === 'event-handler',
 	)!;
 	const parent = await compileTsrxModule({
-		filename: 'src/App.tsrx',
+		filename: 'src/App.tsui',
 		source: `import { state } from '@markless/core';
-	import { Child } from './Child.tsrx';
+	import { Child } from './Child.tsui';
 	export function App() @{
 		let first = state('First fir');
 		let second = state('Second cedar');
@@ -88,7 +88,7 @@ test('imported child capture metadata produces one bound row per parent edge', a
 
 test('an imported child whose own module forwards its callback prop binds the prop the importer fills', async () => {
 	const child = await compileTsrxModule({
-		filename: 'src/Child.tsrx',
+		filename: 'src/Child.tsui',
 		source: `export function Child({ onTick }) @{
 		<button onClick={() => onTick?.()}>tick</button>
 	}
@@ -101,9 +101,9 @@ test('an imported child whose own module forwards its callback prop binds the pr
 		(symbol) => symbol.kind === 'event-handler',
 	)!;
 	const parent = await compileTsrxModule({
-		filename: 'src/App.tsrx',
+		filename: 'src/App.tsui',
 		source: `import { state } from '@markless/core';
-	import { Child } from './Child.tsrx';
+	import { Child } from './Child.tsui';
 	export function App() @{
 		let count = state(0);
 		<main>
@@ -133,7 +133,7 @@ test('an imported child whose own module forwards its callback prop binds the pr
 
 test('a derive an imported child reads through its own list binds to each placed row instance props', async () => {
 	const child = await compileTsrxModule({
-		filename: 'src/List.tsrx',
+		filename: 'src/List.tsui',
 		source: `import { state } from '@markless/core';
 	export function List() @{
 		let ids = state(['a', 'b']);
@@ -155,9 +155,9 @@ test('a derive an imported child reads through its own list binds to each placed
 	expect(derive.captureSlots.map((slot) => slot.propName)).toEqual(['label']);
 	const parentFor = async (prop: string) =>
 		compileTsrxModule({
-			filename: 'src/Page.tsrx',
+			filename: 'src/Page.tsui',
 			source: `import { state } from '@markless/core';
-	import { Row } from './List.tsrx';
+	import { Row } from './List.tsui';
 	export function Page() @{
 		let ids = state(['north', 'south']);
 		<ul>
@@ -197,7 +197,7 @@ test('a derive an imported child reads through its own list binds to each placed
 
 test('a derive an imported child reads straight from its props gets no bound row from a row placement', async () => {
 	const child = await compileTsrxModule({
-		filename: 'src/Row.tsrx',
+		filename: 'src/Row.tsui',
 		source: `import { state } from '@markless/core';
 	export function Row({ label }) @{
 		let tries = state(1);
@@ -209,9 +209,9 @@ test('a derive an imported child reads straight from its props gets no bound row
 		(symbol) => symbol.kind === 'sync-computed-derive' && symbol.captureSlots.length > 0,
 	)!;
 	const parent = await compileTsrxModule({
-		filename: 'src/Page.tsrx',
+		filename: 'src/Page.tsui',
 		source: `import { state } from '@markless/core';
-	import { Row } from './Row.tsrx';
+	import { Row } from './Row.tsui';
 	export function Page() @{
 		let ids = state(['north', 'south']);
 		<ul>

@@ -1,5 +1,5 @@
-import type { Identifier, JSXElement, Node } from 'yuku';
-import { is } from 'yuku/utils';
+import type { Identifier, JSXElement, Node } from '@markless/yuku/yuku';
+import { is } from '@markless/yuku/yuku/utils';
 import type { ModuleGraphInterfacePropSpend, SemanticElementRosterCount } from '../../artifacts.ts';
 import {
 	forEachChildNode,

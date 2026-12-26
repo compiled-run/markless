@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { CODE_CSS, CONTROLS_CSS, STAGE_CSS } from '../../tooling/ui-playground-css.ts';
 
-const card = ['./preview-card.tsrx', './preview-card/code.tsrx']
+const card = ['./preview-card.tsui', './preview-card/code.tsui']
 	.map((file) => readFileSync(new URL(file, import.meta.url), 'utf8'))
 	.join('\n');
 

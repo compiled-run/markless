@@ -16,7 +16,7 @@ const source = [
 	'\t<button onClick={() => count++}>{count}</button>',
 	'}',
 ].join('\n');
-const input = { filename: '/app/Counter.tsrx', moduleId: 'Counter.tsrx', source, symbols: [] };
+const input = { filename: '/app/Counter.tsui', moduleId: 'Counter.tsui', source, symbols: [] };
 
 function files(directory: string): string[] {
 	return readdirSync(directory, { recursive: true }).filter((name) =>

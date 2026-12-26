@@ -33,7 +33,7 @@ export function Header() @{
 
 test('createProtocolStatePayloadFromArena serializes shared definition metadata', async () => {
 	const semanticGraph = await buildSemanticGraph({
-		filename: 'src/session.tsrx',
+		filename: 'src/session.tsui',
 		source: sharedSource,
 	});
 	const stateLowering = lowerStateAccess({ semanticGraph });
@@ -46,32 +46,32 @@ test('createProtocolStatePayloadFromArena serializes shared definition metadata'
 
 	expect(state.sharedDefinitions).toEqual([
 		{
-			id: 'shared:src/session.tsrx#session',
+			id: 'shared:src/session.tsui#session',
 			name: 'session',
 			exportedName: 'session',
 			scope: 'app',
 			version: 0,
 			graphNodeIds: [
-				'shared:src/session.tsrx#session/state:data',
-				'shared:src/session.tsrx#session/computed:signedIn',
+				'shared:src/session.tsui#session/state:data',
+				'shared:src/session.tsui#session/computed:signedIn',
 			],
 			returnProperties: [
 				{
 					kind: 'graph',
 					name: 'user',
-					graphNodeId: 'shared:src/session.tsrx#session/state:data',
+					graphNodeId: 'shared:src/session.tsui#session/state:data',
 					path: ['user'],
 				},
 				{
 					kind: 'graph',
 					name: 'status',
-					graphNodeId: 'shared:src/session.tsrx#session/state:data',
+					graphNodeId: 'shared:src/session.tsui#session/state:data',
 					path: ['status'],
 				},
 				{
 					kind: 'graph',
 					name: 'signedIn',
-					graphNodeId: 'shared:src/session.tsrx#session/computed:signedIn',
+					graphNodeId: 'shared:src/session.tsui#session/computed:signedIn',
 					path: [],
 				},
 				{
@@ -86,7 +86,7 @@ test('createProtocolStatePayloadFromArena serializes shared definition metadata'
 
 test('createProtocolStatePayloadFromArena leaves non-literal state initializers render-filled', async () => {
 	const semanticGraph = await buildSemanticGraph({
-		filename: 'src/init.tsrx',
+		filename: 'src/init.tsui',
 		source: `
 import { state } from '@markless/core';
 
@@ -117,7 +117,7 @@ export function App() @{
 
 test('B910 sync computed cell and dependencies are present in protocol payload', async () => {
 	const semanticGraph = await buildSemanticGraph({
-		filename: 'src/sync-computed.tsrx',
+		filename: 'src/sync-computed.tsui',
 		source: `
 import { state, computed } from '@markless/core';
 
@@ -151,7 +151,7 @@ export function App() @{
 
 async function deriveOnReadNames(source: string) {
 	const { protocolState } = await compileTsrxModule({
-		filename: 'src/derive-on-read.tsrx',
+		filename: 'src/derive-on-read.tsui',
 		source,
 		symbols: [],
 	});
@@ -165,7 +165,7 @@ test('a sync computed only markup reads derives on read; one a handler or a chil
 	expect(
 		await deriveOnReadNames(`
 import { state, computed } from '@markless/core';
-import { Child } from './child.tsrx';
+import { Child } from './child.tsui';
 
 export function App() @{
 	let seed = state(2);
@@ -193,7 +193,7 @@ export function App() @{
 for (const family of ['cells', 'computed'] as const) {
 	test(`payload emission refuses an unclassifiable ${family} graph node id`, async () => {
 		const semanticGraph = await buildSemanticGraph({
-			filename: 'src/mystery.tsrx',
+			filename: 'src/mystery.tsui',
 			source: `
 import { state, computed } from '@markless/core';
 

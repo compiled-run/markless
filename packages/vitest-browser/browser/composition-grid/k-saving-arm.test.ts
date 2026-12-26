@@ -1,11 +1,11 @@
 import { beforeEach, expect, test } from 'vitest';
 import { render, renderSSR } from '../../src/index.ts';
 import { boardRequest, installServer, refuse, release, resetServer, saveRequest, waitingRequests } from './grid-server.ts';
-import ArmTryPage from './k-arm-try-page.tsrx';
-import CatchArmPage from './k-catch-arm-page.tsrx';
-import SavingArmPage from './k-saving-arm-page.tsrx';
-import SavingNestedPage from './k-saving-nested-page.tsrx';
-import SavingShownPage from './k-saving-shown-page.tsrx';
+import ArmTryPage from './k-arm-try-page.tsui';
+import CatchArmPage from './k-catch-arm-page.tsui';
+import SavingArmPage from './k-saving-arm-page.tsui';
+import SavingNestedPage from './k-saving-nested-page.tsui';
+import SavingShownPage from './k-saving-shown-page.tsui';
 import { lines } from './timeline.ts';
 
 // A save's handler opens an @if holding a component from another file, inside the @try whose value the save reloads,

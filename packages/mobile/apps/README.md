@@ -81,7 +81,7 @@ that lays every page out twice, which the budget must fail.
   with `compileNativeApp` (keeping the routes whose page builds when others refuse); with `--styles` and
   `MARKLESS_DRAGON_DIR`, each screen that builds also runs through Dragon, asking for the exports the whole-app build
   asks for (`appStyleRequests`, layout plans included), and records `styled` (true, Dragon's refusal,
-  or null for a screen with no styles) (with `document.tsrx`, the app's `app.json`, the workspace module reader and stylesheets) and
+  or null for a screen with no styles) (with `document.tsui`, the app's `app.json`, the workspace module reader and stylesheets) and
   records, per screen, whether it builds and every error diagnostic (code, message, file, line). When
   `compileNativeApp` throws, every screen of that app records the message under the code `THROWN`. `yardstick.json` is
   that output.

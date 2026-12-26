@@ -1,4 +1,4 @@
-import type { Entry } from './history.tsrx';
+import type { Entry } from './history.tsui';
 
 const first: Entry[] = [
 	{ id: 2, kind: 'detail', notes: ['d', 'e'], tags: ['v', 'w'] },

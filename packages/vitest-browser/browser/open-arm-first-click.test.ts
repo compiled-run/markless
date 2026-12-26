@@ -1,8 +1,8 @@
 import { userEvent } from 'vite-plus/test/browser';
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import App from './fixtures/open-arm-first-click.tsrx';
-import Shapes from './fixtures/open-arm-first-click-shapes.tsrx';
+import App from './fixtures/open-arm-first-click.tsui';
+import Shapes from './fixtures/open-arm-first-click-shapes.tsui';
 
 // The first click lands inside an @if arm that was already open when the page appeared.
 afterEach(() => cleanup());

@@ -1,5 +1,5 @@
-import type { Node, NodeType } from 'yuku';
-import { is } from 'yuku/utils';
+import type { Node, NodeType } from '@markless/yuku/yuku';
+import { is } from '@markless/yuku/yuku/utils';
 import { childNodes, type FunctionNode } from '../../ast/nodes.ts';
 import { codeBlockOf } from '../../ast/tsrx.ts';
 import { implicitFragmentRoot } from './template.ts';

@@ -4,7 +4,7 @@ import type {
 	JSXIfExpression,
 	JSXSwitchExpression,
 	JSXTryExpression,
-} from '@tsrx/yuku';
+} from '@markless/yuku';
 import {
 	walk,
 	type ArrayPattern,
@@ -19,8 +19,8 @@ import {
 	type Node,
 	type ObjectPattern,
 	type TSTypeAnnotation,
-} from 'yuku';
-import { is } from 'yuku/utils';
+} from '@markless/yuku/yuku';
+import { is } from '@markless/yuku/yuku/utils';
 import {
 	type Program,
 	parseModule,
@@ -149,7 +149,7 @@ const mapEnd = '\0/markless-map\0';
 
 export function compileTsrxForTypeService(
 	source: string,
-	filename = 'module.tsrx',
+	filename = 'module.tsui',
 	options: TsrxTypeServiceOptions = {},
 ): MarklessTsrxTypeServiceResult {
 	const errors: MarklessCompileError[] = [];
@@ -182,7 +182,7 @@ export function compileTsrxForTypeService(
 export const compile_to_volar_mappings = compileTsrxForTypeService;
 
 // The CSS parser's own diagnostic codes; a `<style>` whose sheet it rejects comes back as a plain element holding its text.
-const CSS_PARSE_CODE = /^TSRX3\d{3}:/;
+const CSS_PARSE_CODE = /^TSUI3\d{3}:/;
 
 /**
  * A half-typed stylesheet must not cost the editor the whole file: a CSS parse error inside a
@@ -225,7 +225,7 @@ export function isCamelCaseAttributeSpelling(name: string): boolean {
  */
 export function collectTsrxAuthorWarnings(
 	source: string,
-	filename = 'module.tsrx',
+	filename = 'module.tsui',
 ): ReadonlyArray<CompilerDiagnostic> {
 	let semanticGraph: ReturnType<typeof buildSemanticGraphSync>;
 	try {
@@ -260,7 +260,7 @@ export type TsrxRefreshHover = { readonly start: number; readonly end: number; r
 /** Editor hovers on each `@try` and async read saying what a refresh does, from the facts the runtime's busy marks follow. */
 export function collectTsrxRefreshHovers(
 	source: string,
-	filename = 'module.tsrx',
+	filename = 'module.tsui',
 ): ReadonlyArray<TsrxRefreshHover> {
 	let graph: ReturnType<typeof buildSemanticGraphSync>;
 	let program: Program;

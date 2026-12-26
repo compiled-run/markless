@@ -1,6 +1,6 @@
 import { afterEach, expect, test, vi } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import Page from './state-through-same-file-owner/page.tsrx';
+import Page from './state-through-same-file-owner/page.tsui';
 
 // The component that holds the state is placed by another component of its file, and hands the state on through two more.
 

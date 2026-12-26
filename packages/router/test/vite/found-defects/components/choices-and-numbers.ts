@@ -58,7 +58,7 @@ export default function Choosing() @{
 `;
 
 const files: Record<string, string> = {
-	'pages/numbered.tsrx': `import { computed, state } from '@markless/core';
+	'pages/numbered.tsui': `import { computed, state } from '@markless/core';
 import { pagination } from '@markless/ui';
 
 export default function Numbered() @{
@@ -85,9 +85,9 @@ export default function Numbered() @{
 	</main>
 }
 `,
-	'pages/choice-wrapped.tsrx': choicePage(true, false),
-	'pages/choice-forwarded.tsrx': choicePage(false, true),
-	'pages/two-modals.tsrx': `import { element, state } from '@markless/core';
+	'pages/choice-wrapped.tsui': choicePage(true, false),
+	'pages/choice-forwarded.tsui': choicePage(false, true),
+	'pages/two-modals.tsui': `import { element, state } from '@markless/core';
 import { modal } from '@markless/ui';
 
 function Panel({ name }: { readonly name: string }) @{

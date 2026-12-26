@@ -1,8 +1,8 @@
 import { cleanup, render, renderSSR } from '@markless/vitest-browser';
 import { afterEach, expect, test } from 'vitest';
-import TwoBarePage from './two-bare-page.tsrx';
-import TwoRowPage from './two-row-page.tsrx';
-import TwoStaticPage from './two-static-page.tsrx';
+import TwoBarePage from './two-bare-page.tsui';
+import TwoRowPage from './two-row-page.tsui';
+import TwoStaticPage from './two-static-page.tsui';
 
 // Whether a widget family's plural element() handle answers per instance when
 // the family's OWN root binds it, held against the shape of the host that

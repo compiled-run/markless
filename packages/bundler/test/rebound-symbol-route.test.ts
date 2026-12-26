@@ -29,8 +29,8 @@ async function pageCode(root = fixtureRoot): Promise<string> {
 		plugins: [markless() as never],
 	});
 	try {
-		const result = await server.transformRequest('/page.tsrx');
-		if (!result) throw new Error('page.tsrx did not transform');
+		const result = await server.transformRequest('/page.tsui');
+		if (!result) throw new Error('page.tsui did not transform');
 		return result.code;
 	} finally {
 		await server.close();
@@ -70,7 +70,7 @@ test('a child symbol its edge binds is answered by that edge bound row, under th
 	const code = await pageCode();
 	expect(code).toMatch(REBOUND_IMPORT);
 	const routeSource = ROUTE_FUNCTION.exec(code)?.[0];
-	if (!routeSource) throw new Error('page.tsrx emitted no symbol route function');
+	if (!routeSource) throw new Error('page.tsui emitted no symbol route function');
 	const { route, calls } = runRoute(routeSource);
 
 	const second = route('c1:symbol:0') as {
@@ -85,19 +85,19 @@ test('a child symbol its edge binds is answered by that edge bound row, under th
 
 	// The unbound child symbol stays reachable for a caller the bound row cannot place.
 	await second.loadUnbound();
-	expect(calls.at(-1)).toBe('import /relay-row.tsrx?import&markless-symbols -> symbol:0');
+	expect(calls.at(-1)).toBe('import /relay-row.tsui?import&markless-symbols -> symbol:0');
 
 	// An id the edge does not bind still goes to the child module as spelled.
 	await route('c1:bound:symbol%3A0:0');
 	expect(calls.at(-1)).toBe(
-		'import /relay-row.tsrx?import&markless-symbols -> bound:symbol%3A0:0',
+		'import /relay-row.tsui?import&markless-symbols -> bound:symbol%3A0:0',
 	);
 });
 
 test('a same-module child two levels down is rebound under every prefix the table consumed', async () => {
 	const code = await pageCode(nestedFixtureRoot);
 	const routeSource = ROUTE_FUNCTION.exec(code)?.[0];
-	if (!routeSource) throw new Error('page.tsrx emitted no symbol route function');
+	if (!routeSource) throw new Error('page.tsui emitted no symbol route function');
 	const { route } = runRoute(routeSource);
 
 	const routed = (await route('c0:c1:symbol:1')) as { loaded: unknown; prefix: string };
@@ -108,7 +108,7 @@ test('a same-module child two levels down is rebound under every prefix the tabl
 test('each copy of a same-module owner reaches the bound row of its own instance path', async () => {
 	const code = await pageCode(copiesFixtureRoot);
 	const routeSource = ROUTE_FUNCTION.exec(code)?.[0];
-	if (!routeSource) throw new Error('page.tsrx emitted no symbol route function');
+	if (!routeSource) throw new Error('page.tsui emitted no symbol route function');
 	const { route } = runRoute(routeSource);
 
 	for (const copy of [0, 1, 2]) {
@@ -123,12 +123,12 @@ test("a child's answer goes through the table's forwarded rows, and a bound row 
 		routes: [
 			{
 				prefix: 'c1:',
-				importSource: '/own.tsrx',
+				importSource: '/own.tsui',
 				boundSymbols: { 'symbol:0': 'bound:symbol%3A0:1' },
 			},
 			{
 				prefix: 'c0:',
-				importSource: '/list.tsrx',
+				importSource: '/list.tsui',
 				forwardedSymbols: { 'bound:symbol%3A0:0': 'bound:(bound:symbol%3A0:0):0' },
 			},
 		],
@@ -165,20 +165,20 @@ test("a child's answer goes through the table's forwarded rows, and a bound row 
 		asked: 'c0:symbol:0',
 		forwarded: '0',
 		prefix: 'c0:',
-		child: '/list.tsrx c0:symbol:0',
+		child: '/list.tsui c0:symbol:0',
 	});
 	expect(await route('c1:symbol:0')).toEqual({
 		rebound: ['local bound:symbol%3A0:1', 'c1:', 'bound:symbol%3A0:1'],
 	});
-	expect(await route('c1:symbol:4')).toBe('/own.tsrx symbol:4');
+	expect(await route('c1:symbol:4')).toBe('/own.tsui symbol:4');
 });
 
 test('a symbol that needs it is told the path its component stands at in its own file', () => {
 	const source = emitSymbolRouteTable({
 		routes: [
 			{ prefix: 'c0:' },
-			{ prefix: 'c1:', importSource: './self.tsrx', selfRecursive: true },
-			{ prefix: 'c2:', importSource: './other.tsrx' },
+			{ prefix: 'c1:', importSource: './self.tsui', selfRecursive: true },
+			{ prefix: 'c2:', importSource: './other.tsui' },
 		],
 		functionName: 'route',
 		fallbackName: 'local',
@@ -208,7 +208,7 @@ test('a symbol that needs it is told the path its component stands at in its own
 	route('c0:c1:symbol:1');
 	route('c0:c2:symbol:1');
 	expect(asked).toEqual([
-		['./self.tsrx', 'symbol:1', '', 'c0:c1:'],
-		['./other.tsrx', 'symbol:1', '', ''],
+		['./self.tsui', 'symbol:1', '', 'c0:c1:'],
+		['./other.tsui', 'symbol:1', '', ''],
 	]);
 });

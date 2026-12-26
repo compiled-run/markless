@@ -1,15 +1,15 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import Deep from './forwarded-callback/deep.tsrx';
-import Handed from './forwarded-callback/handed.tsrx';
-import HandedDirect from './forwarded-callback/handed-direct.tsrx';
-import HandedDirectPage from './forwarded-callback/handed-direct-page.tsrx';
-import LocalStatePage from './forwarded-callback/local-state-page.tsrx';
-import Forwarded from './forwarded-callback/page.tsrx';
-import Repeated from './forwarded-callback/repeated.tsrx';
-import SameModule from './forwarded-callback/same-module.tsrx';
-import WidgetShared from './forwarded-callback/widget-shared.tsrx';
-import WidgetSharedPage from './forwarded-callback/widget-shared-page.tsrx';
+import Deep from './forwarded-callback/deep.tsui';
+import Handed from './forwarded-callback/handed.tsui';
+import HandedDirect from './forwarded-callback/handed-direct.tsui';
+import HandedDirectPage from './forwarded-callback/handed-direct-page.tsui';
+import LocalStatePage from './forwarded-callback/local-state-page.tsui';
+import Forwarded from './forwarded-callback/page.tsui';
+import Repeated from './forwarded-callback/repeated.tsui';
+import SameModule from './forwarded-callback/same-module.tsui';
+import WidgetShared from './forwarded-callback/widget-shared.tsui';
+import WidgetSharedPage from './forwarded-callback/widget-shared-page.tsui';
 
 afterEach(() => cleanup());
 

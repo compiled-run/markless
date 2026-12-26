@@ -1,8 +1,8 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
 import { answer, asked, forgetRequests } from './gate.ts';
-import CardPage from './card-page.tsrx';
-import InvoicesPage from './invoices-page.tsrx';
+import CardPage from './card-page.tsui';
+import InvoicesPage from './invoices-page.tsui';
 
 // A list priced in the currency a switch picks keeps following the switch after a refresh fails and keeps the list.
 afterEach(() => {

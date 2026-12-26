@@ -6,7 +6,7 @@ import { compileTsrxModule } from '../../src/index.ts';
 // form for a non-finite number and writes one as `null`, so the server rendered
 // from `null` while the client primed from `Infinity`.
 
-const CELL_ID = 'shared:src/seed.tsrx#gate/state:g';
+const CELL_ID = 'shared:src/seed.tsui#gate/state:g';
 
 function source(maxWidth: string) {
 	return `
@@ -27,7 +27,7 @@ export function Root(props) @{
 
 async function compile(maxWidth: string) {
 	const compiled = await compileTsrxModule({
-		filename: 'src/seed.tsrx',
+		filename: 'src/seed.tsui',
 		source: source(maxWidth),
 		buildId: 'build',
 		resolverId: 'resolver',
@@ -71,7 +71,7 @@ test('the SSR static values map keeps the bytes JSON already printed for a finit
 
 test('the emitted cell id is the one both printers name', async () => {
 	const compiled = await compileTsrxModule({
-		filename: 'src/seed.tsrx',
+		filename: 'src/seed.tsui',
 		source: source('1e400'),
 		buildId: 'build',
 		resolverId: 'resolver',

@@ -1,8 +1,8 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import Store from './arg-try-rows-host.tsrx';
-import CachedPicker from './arg-cached-rows.tsrx';
-import Picker from './arg-try-rows.tsrx';
+import Store from './arg-try-rows-host.tsui';
+import CachedPicker from './arg-cached-rows.tsui';
+import Picker from './arg-try-rows.tsui';
 
 afterEach(cleanup);
 

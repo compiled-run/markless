@@ -7,7 +7,7 @@ import { nodeScriptHost } from '../src/node-engine.ts';
 
 const build = (url: string, origin?: string) =>
 	compileNativeComponent({
-		filename: 'app/App.tsrx',
+		filename: 'app/App.tsui',
 		source: `import { state } from '@markless/core';
 export default function App() @{
 	let text = state('');

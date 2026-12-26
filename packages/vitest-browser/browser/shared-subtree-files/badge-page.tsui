@@ -1,0 +1,7 @@
+import { Badge } from './score-ui.tsui';
+
+export default function BadgePage() @{
+	<section>
+		<Badge />
+	</section>
+}

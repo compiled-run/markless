@@ -6,7 +6,7 @@ import {
 	type ImportExpression,
 	type Program,
 	type SourceFile,
-} from 'yuku';
+} from '@markless/yuku/yuku';
 
 export type ParsedChunk = {
 	readonly file: SourceFile;

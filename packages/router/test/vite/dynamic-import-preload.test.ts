@@ -17,7 +17,7 @@ import { buildFixture } from '../support/fixture-build.ts';
 const packagesRoot = resolve(import.meta.dirname, '../../..');
 
 const FILES = {
-	'pages/index.tsrx': [
+	'pages/index.tsui': [
 		'import { later, start } from "../lib/start.ts";',
 		'export default function Home() @{',
 		'\t<main>',
@@ -101,7 +101,7 @@ async function buildFacts(app: App) {
 	};
 	return {
 		landing: new Set(
-			manifest.routes.ssr['pages/index.tsrx']!.map((href) => href.split('/').pop()!),
+			manifest.routes.ssr['pages/index.tsui']!.map((href) => href.split('/').pop()!),
 		),
 		chunkOf,
 		staticClosure,

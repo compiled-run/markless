@@ -6,7 +6,7 @@ import {
 	type RuntimePayloadDiagnostic,
 	type RuntimePayloadErrorCode,
 	type RuntimePayloadType,
-} from '../../serializer/src/protocol-client-storage.ts';
+} from '../../serializer/src/protocol/client-storage.ts';
 import type {
 	ResumeDispatchOptions,
 	ResumeDomElement,

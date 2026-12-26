@@ -12,13 +12,13 @@ export const entry: ErrorEntry = {
 	printed: [
 		'MARKLESS_CALL_WRITES_ASSUMED: `<call>` is handed `<argument>`, and Markless cannot see which parts of it the call changes, so all of `<argument>` is treated as changed once the call returns.',
 		'The called function is looked up at run time, comes from a package, or passes the value on to code the compiler cannot read. Changes it makes before returning still reach the page; everything that reads the value updates, not only what changed.',
-		'Call a function from a .ts or .tsrx file in this project so Markless can read which paths it writes, or write the state in the handler itself.',
+		'Call a function from a .ts or .tsui file in this project so Markless can read which paths it writes, or write the state in the handler itself.',
 		'https://markless.dev/errors/MARKLESS_CALL_WRITES_ASSUMED',
 	],
 	structured: true,
 	why: 'The called function is looked up at run time, comes from a package, or passes the value on to code the compiler cannot read. Changes it makes before returning still reach the page; everything that reads the value updates, not only what changed.',
 	suggestion:
-		'Call a function from a .ts or .tsrx file in this project so Markless can read which paths it writes, or write the state in the handler itself.',
+		'Call a function from a .ts or .tsui file in this project so Markless can read which paths it writes, or write the state in the handler itself.',
 	sources: [
 		{
 			id: 'f0',

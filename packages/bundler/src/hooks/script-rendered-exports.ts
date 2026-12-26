@@ -83,7 +83,7 @@ async function readScripts(
 }
 
 /**
- * The exports of a `.tsrx` source that the plain script modules importing it use, read from their call-reach facts:
+ * The exports of a `.tsui` source that the plain script modules importing it use, read from their call-reach facts:
  * the components script code renders (`render(App, ...)`). A re-export renders nothing and is not counted.
  * Undefined when no script uses one.
  */

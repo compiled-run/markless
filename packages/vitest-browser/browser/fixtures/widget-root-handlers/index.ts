@@ -8,4 +8,4 @@ export {
 	Stopper as stopper,
 	innerState,
 	outerState,
-} from './parts.tsrx';
+} from './parts.tsui';

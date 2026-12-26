@@ -10,7 +10,7 @@ import { callBuildStart, callTransform } from './helpers.ts';
 // only into a package that declares its tarball is source this build compiles.
 
 const fixtures = resolve(import.meta.dirname, 'fixtures/package-shared-interface');
-const appFilename = `${fixtures}/consumer/App.tsrx`;
+const appFilename = `${fixtures}/consumer/App.tsui`;
 
 const packageRoots: Record<string, string> = {
 	'@fixture/ships-source': `${fixtures}/ships-source/src/index.ts`,
@@ -44,7 +44,7 @@ async function transformConsumer(packageName: string) {
 	const plugin = marklessClient({ dev: true });
 	const resolveId = packageResolve();
 	callBuildStart(plugin, { cwd: fixtures });
-	const dependency = `${dirname(packageRoots[packageName]!)}/fam/fam.tsrx`;
+	const dependency = `${dirname(packageRoots[packageName]!)}/fam/fam.tsui`;
 	await callTransform(plugin, readFileSync(dependency, 'utf8'), dependency, {
 		resolve: resolveId,
 	});
@@ -58,7 +58,7 @@ test('a consumer resolves a dependency package shared() through its package barr
 	const code = await transformConsumer('@fixture/ships-source');
 
 	// The call reached the declaring module, not the barrel that names it.
-	expect(code).toContain('/ships-source/src/fam/fam.tsrx');
+	expect(code).toContain('/ships-source/src/fam/fam.tsui');
 	expect(code).not.toContain("'@fixture/ships-source'");
 });
 

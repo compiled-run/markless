@@ -280,7 +280,7 @@ test('the ladder has one proof folder per rung, in rung order', () => {
 		106,
 	]);
 	for (const folder of rungFolders())
-		expect(existsSync(join(proofsDir, folder, 'App.tsrx'))).toBe(true);
+		expect(existsSync(join(proofsDir, folder, 'App.tsui'))).toBe(true);
 });
 
 test.each(allRungFolders())('%s: flow.yaml is the flow its expected.json describes', (folder) => {

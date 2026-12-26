@@ -12,8 +12,8 @@ import type {
 	ProgramStatement,
 	SwitchCase,
 	VariableDeclaration,
-} from 'yuku';
-import { is } from 'yuku/utils';
+} from '@markless/yuku/yuku';
+import { is } from '@markless/yuku/yuku/utils';
 import type { FunctionExpressionNode, FunctionNode } from '../../ast/nodes.ts';
 import { getIdentifierName, isFunctionExpressionNode, isFunctionNode } from '../../ast/nodes.ts';
 import type {

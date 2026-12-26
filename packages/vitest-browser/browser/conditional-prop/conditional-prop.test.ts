@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import ConditionalPropPage from './page.tsrx';
+import ConditionalPropPage from './page.tsui';
 
 // A child prop written as an inline conditional follows its condition, before and after the page resumes.
 let pageErrors: string[] = [];

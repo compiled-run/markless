@@ -1,5 +1,6 @@
 import { box } from '@async/witness';
 import { chromium, expect } from '@playwright/test';
+import { unwatched } from '../../scripts/test-utils/unwatched-box.ts';
 
 const SLOW_SOURCE = `export function loadForecast(ms: number) {
 	return new Promise<string>((done) => {
@@ -35,9 +36,7 @@ export default box(
 		modes: ['dev'],
 	},
 	async ({ pipeline, receipt }) => {
-		const server = await pipeline.dev({
-			config: (config) => ({ ...config, server: { ...config.server, watch: null } }),
-		});
+		const server = await pipeline.dev({ config: unwatched });
 		const browser = await chromium.launch({ headless: true });
 		const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
 		const errors: string[] = [];
@@ -59,8 +58,8 @@ export default box(
 
 			await block.getByRole('tab', { name: 'forecast.ts', exact: true }).click();
 			await block.getByRole('textbox', { name: /^forecast\.ts,/ }).fill(SLOW_SOURCE);
-			await block.getByRole('tab', { name: 'forecast.tsrx', exact: true }).click();
-			await block.getByRole('textbox', { name: /^forecast\.tsrx,/ }).fill(REVIEWS);
+			await block.getByRole('tab', { name: 'forecast.tsui', exact: true }).click();
+			await block.getByRole('textbox', { name: /^forecast\.tsui,/ }).fill(REVIEWS);
 			await expect(result.locator('body')).toContainText('Lovely and lemony', { timeout: 30_000 });
 
 			for (const wait of [300, 400, 500]) {

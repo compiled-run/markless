@@ -2,7 +2,7 @@ import type { AsyncComputedPlane } from '@markless/runtime';
 import { NODE_BLOCKED } from '@markless/runtime/graph-async-load';
 import type { FragmentHistoryState } from '../../../router/src/vite/entries/fragment-entry.ts';
 import { REPLACE_ATTRIBUTE } from '../../../router/src/link-attributes.ts';
-import { PROTOCOL_PROPS_GRAPH_NODE_ID } from '../../../serializer/src/protocol-constants.ts';
+import { PROTOCOL_PROPS_GRAPH_NODE_ID } from '../../../serializer/src/protocol/constants.ts';
 import type { SerializedGraphPayload } from '../../../serializer/src/value-decode-client.ts';
 import { IN_PLACE_LOCATION_HEADER } from './in-place-headers.ts';
 import { PAGE_BUILD_ATTRIBUTE, PAGE_VALUES_HEADER, pageValuesPath, type PageValues } from './page-values-protocol.ts';
@@ -213,7 +213,7 @@ async function answerOf(byId: ReadonlyMap<string, Snapshot>, graphNodeId: string
 }
 
 async function valueOf(snapshot: Snapshot): Promise<unknown> {
-	const { deserializeGraphValueForClient } = await import('../../../serializer/src/value-decode-client-lazy.ts');
+	const { deserializeGraphValueForClient } = await import('../../../serializer/src/value/decode-client-lazy.ts');
 	if (snapshot.status === 'rejected') throw await deserializeGraphValueForClient(snapshot.error as SerializedGraphPayload);
 	return deserializeGraphValueForClient(snapshot.value as SerializedGraphPayload);
 }

@@ -1,7 +1,7 @@
 import { page } from 'vite-plus/test/browser';
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import Page from './anchor-page.tsrx';
+import Page from './anchor-page.tsui';
 
 // Gate 2. An anchor name written imperatively onto the consumer's element, and a
 // card in an unrelated subtree that finds it from a <style> block under

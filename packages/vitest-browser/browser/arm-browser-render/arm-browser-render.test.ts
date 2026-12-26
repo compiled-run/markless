@@ -1,8 +1,8 @@
 import { cleanup, render, renderSSR } from '@markless/vitest-browser';
 import { afterEach, expect, test } from 'vitest';
-import ArmBrowserRenderPage from './arm-browser-render-page.tsrx';
-import ArmExpressionPage from './arm-expression-page.tsrx';
-import ArmRowAttributePage from './arm-row-attribute-page.tsrx';
+import ArmBrowserRenderPage from './arm-browser-render-page.tsui';
+import ArmExpressionPage from './arm-expression-page.tsui';
+import ArmRowAttributePage from './arm-row-attribute-page.tsui';
 
 afterEach(() => cleanup());
 

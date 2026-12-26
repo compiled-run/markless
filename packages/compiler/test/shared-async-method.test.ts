@@ -28,8 +28,8 @@ const errors = (result: Parameters<typeof collectTsrxModuleDiagnostics>[0]) =>
 
 async function compileApp(page: string) {
 	const [accountModule, pageModule] = await compileTsrxModulesWithInterfaces([
-		{ filename: 'src/account.tsrx', source: account, importSource: './account.tsrx' },
-		{ filename: 'src/page.tsrx', source: page },
+		{ filename: 'src/account.tsui', source: account, importSource: './account.tsui' },
+		{ filename: 'src/page.tsui', source: page },
 	]);
 	return { accountModule: accountModule!, pageModule: pageModule! };
 }
@@ -38,7 +38,7 @@ const handlerSource = (result: Awaited<ReturnType<typeof compileApp>>['pageModul
 	result.symbolModules.modules.find((item) => item.kind === 'event-handler')?.source ?? '';
 
 const awaitedWrites = [
-	'context.graph.write({ graphNodeId: "shared:src/account.tsrx#accountState/state:user", path: ["status"], value: \'loading\' })',
+	'context.graph.write({ graphNodeId: "shared:src/account.tsui#accountState/state:user", path: ["status"], value: \'loading\' })',
 	'await (context.releaseQueue?.(), response.text())',
 	'path: ["status"], value: \'in\'',
 ];
@@ -60,7 +60,7 @@ test('a call in the defining file becomes an async function with every write low
 });
 
 test('a call from another file compiles the same way', async () => {
-	const { pageModule } = await compileApp(`import { accountState } from './account.tsrx';
+	const { pageModule } = await compileApp(`import { accountState } from './account.tsui';
 export default function Page() @{
 	const account = accountState();
 	<button onClick={() => account.signIn('bo')}>{account.status}</button>
@@ -73,7 +73,7 @@ export default function Page() @{
 });
 
 test('a handler that awaits the call runs its own next write after the method finishes', async () => {
-	const { pageModule } = await compileApp(`import { accountState } from './account.tsrx';
+	const { pageModule } = await compileApp(`import { accountState } from './account.tsui';
 export default function Page() @{
 	const account = accountState();
 	<button onClick={async () => { await account.signIn('bo'); account.status = 'done'; }}>{account.status}</button>
@@ -87,7 +87,7 @@ export default function Page() @{
 });
 
 test('an async method called on the definition directly, with no call to it, compiles the same way', async () => {
-	const { pageModule } = await compileApp(`import { accountState } from './account.tsrx';
+	const { pageModule } = await compileApp(`import { accountState } from './account.tsui';
 export default function Page() @{
 	<button onClick={() => accountState.signIn('bo')}>{accountState.status}</button>
 }

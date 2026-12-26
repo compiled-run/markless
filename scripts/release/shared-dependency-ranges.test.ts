@@ -6,7 +6,7 @@ import { releasePackages } from './release-packages.mjs';
 type Manifest = { readonly dependencies?: Readonly<Record<string, string>> };
 
 // An exact pin beside a range lets a package manager install the dependency twice: the compiler pinned yuku 0.30.0
-// while @tsrx/yuku 0.9.0 asked for ^0.30.0, so pnpm installed 0.30.0 and 0.30.1 and every build failed to print.
+// while @markless/yuku 0.9.0 asked for ^0.30.0, so pnpm installed 0.30.0 and 0.30.1 and every build failed to print.
 test('a published package and its dependencies ask for a shared dependency with the same exact version, or both with a range', () => {
 	const mismatches: string[] = [];
 	for (const entry of releasePackages()) {

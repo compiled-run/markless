@@ -13,8 +13,8 @@ which is not part of this release.)
 
 The CLI asks which editor you use and writes only that editor's settings:
 `VS Code` writes `.vscode/settings.json` and `.vscode/extensions.json` (Cursor and
-Windsurf read them too), `Zed` writes `.zed/settings.json`, and `Other` writes
-neither. The preselected answer, and the one `--yes` uses, is the editor whose
+Windsurf read them too). `Zed` and `Other` write nothing: Zed has no extension
+for `.tsui` files yet. The preselected answer, and the one `--yes` uses, is the editor whose
 terminal is running the CLI (`TERM_PROGRAM=vscode` means VS Code, Cursor, or
 Windsurf; `TERM_PROGRAM=zed` or `ZED_TERM=true` means Zed), and VS Code
 otherwise. `--editor <vscode|zed|none>` answers up front.
@@ -45,5 +45,26 @@ npm before 11.6 stops with an error on the first install of Vite+ in a workspace
 ([npm/cli#9787](https://github.com/npm/cli/issues/9787)). There the CLI says so and runs
 that one install as `npx npm@11.21.3 install`. Your own npm works after it, as long as
 you keep `package-lock.json`. If you delete that file, run the same command again.
+
+## Renaming .tsrx files to .tsui
+
+```sh
+npx create-markless@latest upgrade tsui --dry
+npx create-markless@latest upgrade tsui
+```
+
+The first command shows the plan, and the second carries it out. It renames every `.tsrx` file
+of the project and fixes the imports, exports, `import.meta.glob` patterns and `new URL` paths
+that name one. It also updates `tsconfig.json`, lint, format and editor settings, `package.json`
+and `.gitattributes`. Strings, comments and prose that name a `.tsrx` file stay as they are, and
+the command lists each one with its line.
+
+The command reads your code with the parser that comes with your Markless packages, so run
+`npm install` first. It needs Markless 0.17 or newer.
+
+`--skip <folder>` leaves a folder alone, such as an app of another framework. Repeat it for more.
+
+Run it in a repository without uncommitted changes, or add `--allow-dirty`. It writes nothing
+until the whole plan is made. If a run is stopped halfway, the next run puts your files back first.
 
 See the repository for documentation: https://github.com/compiled-run/markless

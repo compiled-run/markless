@@ -38,10 +38,10 @@ export function Song({ song, onSelect }) @{
 }
 `;
 const parent = {
-	filename: 'src/Library.tsrx',
+	filename: 'src/Library.tsui',
 	source: `
 import { state } from '@markless/core';
-import { Song } from './Song.tsrx';
+import { Song } from './Song.tsui';
 export function Library() @{
 	let song = state({ name: 'Cedar' });
 	let selected = state('none');
@@ -55,7 +55,7 @@ export function Library() @{
 const plain = (id: string) => ({ id, chunk: `virtual:markless:symbol:${id}`, exportName: 'run' });
 
 async function capturing() {
-	const child = await compileTsrxModule({ filename: 'src/Song.tsrx', source: childSource, symbols: [] });
+	const child = await compileTsrxModule({ filename: 'src/Song.tsui', source: childSource, symbols: [] });
 	return {
 		...plain('imported:Song:symbol:0'),
 		componentEdgeId: 'component-edge:0',

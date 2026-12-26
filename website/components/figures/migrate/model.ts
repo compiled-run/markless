@@ -74,7 +74,7 @@ export function session(id: AgentId): readonly Line[] {
 		out('  200 /blog  "Journal · Beanshop"'),
 		out('Wrote .migrate/inventory.json', 'path', 200, { report: 'listed', say: `Markless Migrate planned 4 pages: ${ROUTES.slice(0, -1).join(', ')} and ${ROUTES.at(-1)}.` }),
 		agentSays(`Converting ${PAGE} to Markless first.`, 1100),
-		agentSays(`Converted ${PAGE}: pages/account.tsrx`, 2000),
+		agentSays(`Converted ${PAGE}: pages/account.tsui`, 2000),
 		shell(CHECK),
 		...ticks(true),
 		out(`FAIL  ${PAGE}  [${FAILING}]`, 'fail', 300, { report: 'red', say: `The check failed one thing: on the new ${PAGE}, the Settings button opens nothing.` }),

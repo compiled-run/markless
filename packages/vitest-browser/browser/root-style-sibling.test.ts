@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import RootStyleSibling from './fixtures/root-style-sibling.tsrx';
+import RootStyleSibling from './fixtures/root-style-sibling.tsui';
 
 // A <style> beside a component's root elements, or inside one of several roots, ships its scoped rules.
 afterEach(() => cleanup());

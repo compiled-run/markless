@@ -29,7 +29,7 @@ export default function ${name}({ panel }: { readonly panel: { readonly cards: r
 }
 `;
 
-const fixedPage = `import FixedMenu from '../components/fixed-menu.tsrx';
+const fixedPage = `import FixedMenu from '../components/fixed-menu.tsui';
 
 const panel = { cards: [{ id: 'a', label: 'A' }, { id: 'b', label: 'B' }] };
 
@@ -39,7 +39,7 @@ export default function Fixed() @{
 `;
 
 const growingPage = `import { state } from '@markless/core';
-import GrowingMenu from '../components/growing-menu.tsrx';
+import GrowingMenu from '../components/growing-menu.tsui';
 
 export default function Growing() @{
 	let panel = state({ cards: [{ id: 'a', label: 'A' }] });
@@ -54,10 +54,10 @@ beforeAll(async () => {
 	root = await mkdtemp(join(tmpdir(), 'markless-fixed-prop-list-app-'));
 	await cp(resolve(import.meta.dirname, '../fixtures/navigation-stream-app'), root, { recursive: true });
 	await mkdir(join(root, 'components'), { recursive: true });
-	await writeFile(join(root, 'components/fixed-menu.tsrx'), menu('FixedMenu'));
-	await writeFile(join(root, 'components/growing-menu.tsrx'), menu('GrowingMenu'));
-	await writeFile(join(root, 'pages/fixed.tsrx'), fixedPage);
-	await writeFile(join(root, 'pages/growing.tsrx'), growingPage);
+	await writeFile(join(root, 'components/fixed-menu.tsui'), menu('FixedMenu'));
+	await writeFile(join(root, 'components/growing-menu.tsui'), menu('GrowingMenu'));
+	await writeFile(join(root, 'pages/fixed.tsui'), fixedPage);
+	await writeFile(join(root, 'pages/growing.tsui'), growingPage);
 	await mkdir(join(root, 'node_modules/@markless'), { recursive: true });
 	for (const pkg of ['core', 'router'])
 		await symlink(join(packagesRoot, pkg), join(root, 'node_modules/@markless', pkg), 'dir');
@@ -86,9 +86,9 @@ async function rowBuildersOf(route: string): Promise<string[]> {
 }
 
 test('a list whose caller passes constants plans no row-building code for its page', async () => {
-	expect(await rowBuildersOf('pages/fixed.tsrx')).toEqual([]);
+	expect(await rowBuildersOf('pages/fixed.tsui')).toEqual([]);
 });
 
 test('the same list handed state still plans the code that builds its rows', async () => {
-	expect(await rowBuildersOf('pages/growing.tsrx')).toEqual(ROW_BUILDERS);
+	expect(await rowBuildersOf('pages/growing.tsui')).toEqual(ROW_BUILDERS);
 });

@@ -9,7 +9,7 @@ test.each([
 	'client residue preserves $name local dependencies per render',
 	async ({ name, prop, first, second, tag }) => {
 		const result = await compileTsrxModule({
-			filename: `src/${name}.tsrx`,
+			filename: `src/${name}.tsui`,
 			source: `export function ${name}({ ${prop}, format }) @{
 	const ${first} = format(${prop} ?? '');
 	const ${second} = ${first} === '' ? 'true' : 'false';
@@ -46,7 +46,7 @@ test.each(['export function Counter()', 'export const Counter = () =>'])(
 	'`%s` reads its state from the page, not from the initial value',
 	async (head) => {
 		const result = await compileTsrxModule({
-			filename: 'src/Counter.tsrx',
+			filename: 'src/Counter.tsui',
 			source: `import { state } from '@markless/core';
 ${head} @{
 	const count = state(1);
@@ -70,7 +70,7 @@ ${head} @{
 
 test('client render evaluates local and nested repeat collections', async () => {
 	const result = await compileTsrxModule({
-		filename: '/groups.tsrx',
+		filename: '/groups.tsui',
 		source: `export function Groups({ groups }) @{
 			const sections = groups.map(group => ({ ...group, title: group.title.toUpperCase() }));
 			<section>@for (const section of sections; key section.title) {
@@ -112,7 +112,7 @@ test.each([
 	'client $component state initializers share component-local derived objects',
 	async ({ component, property, tag }) => {
 		const result = await compileTsrxModule({
-			filename: '/state-local.tsrx',
+			filename: '/state-local.tsui',
 			source: `import { state } from '@markless/core';
 		export function ${component}({ label, format }) @{
 			const model = { selected: { ${property}: format(label) } };
@@ -171,7 +171,7 @@ test.each([
 	'a $name row calling $fn(), a function its component declares, reads it in the client reader',
 	async ({ name, fn, list, item, field }) => {
 		const result = await compileTsrxModule({
-			filename: `src/${name}.tsrx`,
+			filename: `src/${name}.tsui`,
 			source: `import { state } from '@markless/core';
 export function ${name}() @{
 	let ${list} = state([{ id: 'a', ${field}: 1 }, { id: 'b', ${field}: 3 }]);

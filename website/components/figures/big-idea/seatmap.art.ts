@@ -172,7 +172,7 @@ export const art: ReturnType<typeof drawing> = {
 				"key": "b4",
 				"cls": "code file-name",
 				"matrix": "translate(272 23)",
-				"text": "seatmap.tsrx"
+				"text": "seatmap.tsui"
 			},
 			{
 				"key": "b5",

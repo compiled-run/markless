@@ -8,8 +8,8 @@ import { marklessServer } from '../src/rolldown.ts';
 
 const root = '/workspace/server-chunk-size';
 const layerCount = 24;
-const layerFile = (index: number) => `${root}/layers/layer-${index}.tsrx`;
-const pageFiles = [`${root}/home.tsrx`, `${root}/about.tsrx`];
+const layerFile = (index: number) => `${root}/layers/layer-${index}.tsui`;
+const pageFiles = [`${root}/home.tsui`, `${root}/about.tsui`];
 // Enough markup that the layers together are well past the cap, as a site's portaled layers were.
 const paragraphs = Math.ceil((MARKLESS_SERVER_CHUNK_MAX_BYTES * 2) / layerCount / 120);
 
@@ -27,7 +27,7 @@ export default function Layer${index}() @{
 
 const pageSource = `${Array.from(
 	{ length: layerCount },
-	(_, i) => `import Layer${i} from './layers/layer-${i}.tsrx';`,
+	(_, i) => `import Layer${i} from './layers/layer-${i}.tsui';`,
 ).join('\n')}
 export default function Page() @{
 	<main>
@@ -39,13 +39,13 @@ const fixture: Plugin = {
 	name: 'server-chunk-size-fixture',
 	resolveId(id, importer) {
 		if (pageFiles.includes(id)) return id;
-		const match = /^\.\/layers\/layer-(\d+)\.tsrx$/.exec(id);
+		const match = /^\.\/layers\/layer-(\d+)\.tsui$/.exec(id);
 		if (match && importer && pageFiles.includes(importer)) return layerFile(Number(match[1]));
 		return null;
 	},
 	load(id) {
 		if (pageFiles.includes(id)) return pageSource;
-		const match = /\/layers\/layer-(\d+)\.tsrx$/.exec(id);
+		const match = /\/layers\/layer-(\d+)\.tsui$/.exec(id);
 		return match ? layerSource(Number(match[1])) : null;
 	},
 };

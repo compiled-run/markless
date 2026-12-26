@@ -2,8 +2,8 @@ import { afterEach, expect, test, vi } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
 import { deferred } from '../back-revalidate/support.ts';
 import { load } from './poll-load.ts';
-import { PollThroughNestedProps } from './poll-nested-props.tsrx';
-import { PollThroughProp } from './poll-prop.tsrx';
+import { PollThroughNestedProps } from './poll-nested-props.tsui';
+import { PollThroughProp } from './poll-prop.tsui';
 
 // A callback prop called through capture-slot dispatch is loud unless a repeating timer's tick calls it.
 afterEach(() => {

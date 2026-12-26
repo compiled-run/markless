@@ -1,14 +1,14 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import AddedPage from './nested-row-components/added.tsrx';
-import BesidePage from './nested-row-components/beside-page.tsrx';
-import FamilyRowsPage from './nested-row-components/family-page.tsrx';
-import FlatPage from './nested-row-components/flat.tsrx';
-import ImportedPage from './nested-row-components/imported.tsrx';
-import InnerListPage from './nested-row-components/inner-list.tsrx';
-import OuterReadsPage from './nested-row-components/outer-reads.tsrx';
-import RowedChainPage from './nested-row-components/rowed-chain.tsrx';
-import WrappedPage from './nested-row-components/wrapped.tsrx';
+import AddedPage from './nested-row-components/added.tsui';
+import BesidePage from './nested-row-components/beside-page.tsui';
+import FamilyRowsPage from './nested-row-components/family-page.tsui';
+import FlatPage from './nested-row-components/flat.tsui';
+import ImportedPage from './nested-row-components/imported.tsui';
+import InnerListPage from './nested-row-components/inner-list.tsui';
+import OuterReadsPage from './nested-row-components/outer-reads.tsui';
+import RowedChainPage from './nested-row-components/rowed-chain.tsui';
+import WrappedPage from './nested-row-components/wrapped.tsui';
 
 // A component placed inside nested keyed rows is one instance per row of every loop around it.
 afterEach(() => cleanup());

@@ -1,0 +1,9 @@
+import Nav from '../lib/nav.tsui';
+
+export default function Orders() @{
+	<main>
+		<title>Orders</title>
+		<Nav />
+		<h1>Orders</h1>
+	</main>
+}

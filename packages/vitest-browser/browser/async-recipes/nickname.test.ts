@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render } from '../../src/index.ts';
-import Nickname from './nickname.tsrx';
+import Nickname from './nickname.tsui';
 import { press, textOf, type, until } from './support.ts';
 
 type Held = { readonly name: string; readonly signal?: AbortSignal | null; answer: (status: number) => void };

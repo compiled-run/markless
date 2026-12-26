@@ -39,7 +39,7 @@ function runInitializer(
 
 test('a state() starting from a storage() value reads the stored cell through the graph', async () => {
 	const result = await compile(
-		'src/Page.tsrx',
+		'src/Page.tsui',
 		`import { state, storage } from '@markless/core';
 
 export default function Page() @{
@@ -59,7 +59,7 @@ export default function Page() @{
 
 test('a state() starting from a field of another state() reads that state through the graph', async () => {
 	const result = await compile(
-		'src/Editor.tsrx',
+		'src/Editor.tsui',
 		`import { state } from '@markless/core';
 
 export function Editor() @{
@@ -81,7 +81,7 @@ export function Editor() @{
 
 test('a state() mixing a prop, a computed() and a storage() value reads each through the graph', async () => {
 	const result = await compile(
-		'src/Counter.tsrx',
+		'src/Counter.tsui',
 		`import { computed, state, storage } from '@markless/core';
 
 export function Counter({ step }: { readonly step: number }) @{
@@ -102,7 +102,7 @@ export function Counter({ step }: { readonly step: number }) @{
 
 test('a state() starting from a module-scope storage() value reads the stored cell, not its default', async () => {
 	const result = await compile(
-		'src/Theme.tsrx',
+		'src/Theme.tsui',
 		`import { state, storage } from '@markless/core';
 
 export let mode = storage('theme-mode', 'light');

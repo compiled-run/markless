@@ -1,7 +1,7 @@
 import { page, userEvent } from 'vite-plus/test/browser';
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import Page from './nested-page.tsrx';
+import Page from './nested-page.tsui';
 import { parkPointerBeforeMount, settledCount, watchForThrows } from './counting.ts';
 
 // Same window as the flat page, deeper: the gesture lands two levels under the

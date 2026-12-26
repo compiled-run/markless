@@ -11,14 +11,14 @@ export const box = shared(() => {
 // One write changes two lists, and each row that opens holds a component with a list of its own.
 export const twoListsOneWrite: FoundDefects = {
 	files: {
-		'lib/two-lists/box.tsrx': box,
-		'lib/two-lists/tick.tsrx': `export default function Tick() @{ <i><button type="button" onClick={() => {}}></button>*</i> }\n`,
-		'lib/two-lists/line.tsrx': `import { box } from './box.tsrx';
-import Tick from './tick.tsrx';
+		'lib/two-lists/box.tsui': box,
+		'lib/two-lists/tick.tsui': `export default function Tick() @{ <i><button type="button" onClick={() => {}}></button>*</i> }\n`,
+		'lib/two-lists/line.tsui': `import { box } from './box.tsui';
+import Tick from './tick.tsui';
 export default function Line() @{ const store = box(); <u>@for (const row of store.items; key row.id) { <Tick /> }</u> }
 `,
-		'lib/two-lists/panel.tsrx': `import { box } from './box.tsrx';
-import Line from './line.tsrx';
+		'lib/two-lists/panel.tsui': `import { box } from './box.tsui';
+import Line from './line.tsui';
 export default function Panel() @{
 	const store = box();
 	<div>@for (const one of store.items; key one.id) {
@@ -26,11 +26,11 @@ export default function Panel() @{
 	}</div>
 }
 `,
-		'pages/two-lists-copies.tsrx': `import Panel from '../lib/two-lists/panel.tsrx';
+		'pages/two-lists-copies.tsui': `import Panel from '../lib/two-lists/panel.tsui';
 export default function Page() @{ <main><Panel /><div><Panel /></div></main> }
 `,
-		'pages/two-lists-beside.tsrx': `import Line from '../lib/two-lists/line.tsrx';
-import Panel from '../lib/two-lists/panel.tsrx';
+		'pages/two-lists-beside.tsui': `import Line from '../lib/two-lists/line.tsui';
+import Panel from '../lib/two-lists/panel.tsui';
 export default function Page() @{ <main><Line /><Panel /></main> }
 `,
 	},

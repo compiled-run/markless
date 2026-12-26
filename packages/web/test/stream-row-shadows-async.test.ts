@@ -7,7 +7,7 @@ import { renderToStream } from '../src/render-to-stream.ts';
 const HELPERS = /from '@markless\/web\/fns\/([^']+)'/g;
 
 async function compiledPage(source: string) {
-	const compiled = await compileTsrxModule({ filename: 'src/Shelf.tsrx', source, symbols: [] });
+	const compiled = await compileTsrxModule({ filename: 'src/Shelf.tsui', source, symbols: [] });
 	const errors = Object.values(compiled).flatMap((artifact) =>
 		(
 			(artifact as { diagnostics?: ReadonlyArray<{ severity: string; code: string }> })

@@ -3,7 +3,7 @@ import { compileTsrxModule } from '../src/compile-module.ts';
 
 async function derivesOf(body: string, kind: 'event-handler' | 'callback-prop' = 'event-handler') {
 	const result = await compileTsrxModule({
-		filename: 'src/Page.tsrx',
+		filename: 'src/Page.tsui',
 		source: `import { computed, state } from '@markless/core';
 
 function Child({ total, onAdd }: { readonly total: number; readonly onAdd: () => void }) @{
@@ -85,7 +85,7 @@ test('a callback derives the computed its own element also passes, and only that
 
 test('a derived input one use cannot route leaves the handler its callback in every use', async () => {
 	const { boundSymbolResolver, symbolResolver } = await compileTsrxModule({
-		filename: 'src/Page.tsrx',
+		filename: 'src/Page.tsui',
 		source: `import { computed, state } from '@markless/core';
 const stamp = () => 'now';
 function Pick({ tag, onPick }) @{

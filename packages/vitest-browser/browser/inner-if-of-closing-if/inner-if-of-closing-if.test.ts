@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import Page from './page.tsrx';
+import Page from './page.tsui';
 
 // One answer closes an @if and changes the @if inside it: the outer one's new content is all there is to draw.
 const escaped: string[] = [];

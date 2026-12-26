@@ -8,7 +8,7 @@ const pageSource = (
 	prop: string,
 	outside = '',
 ) => `import { computed, state } from '@markless/core';
-import { Chip } from './Chip.tsrx';
+import { Chip } from './Chip.tsui';
 
 export default function Board() @{
 	let mode = state({ tone: 'primary' as string | null });
@@ -62,7 +62,7 @@ function ssrTestModuleSource(page: Awaited<ReturnType<typeof compileTsrxModule>>
 
 async function renderRows(prop: string): Promise<unknown[]> {
 	const page = await compileTsrxModule({
-		filename: 'src/Board.tsrx',
+		filename: 'src/Board.tsui',
 		source: pageSource(prop),
 		symbols: [],
 	});
@@ -103,7 +103,7 @@ test.each([
 	['a computed outside the row', `fallback ? prefix + fallback : 'primary'`, outside],
 ])('a ternary with expression arms over %s is a build error at the prop', async (_, prop, page) => {
 	const source = page(prop);
-	const compiled = await compileTsrxModule({ filename: 'src/Board.tsrx', source, symbols: [] });
+	const compiled = await compileTsrxModule({ filename: 'src/Board.tsui', source, symbols: [] });
 	const refusal = collectTsrxModuleDiagnostics(compiled).find(
 		(diagnostic) => diagnostic.code === 'MARKLESS_COMPONENT_PROP_EXPRESSION_UNSUPPORTED',
 	);

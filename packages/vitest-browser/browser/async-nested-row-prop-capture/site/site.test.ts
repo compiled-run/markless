@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../../src/index.ts';
-import SiteDemo from './demo.tsrx';
+import SiteDemo from './demo.tsui';
 import { resetSiteApi, siteSaveCalls } from './api.ts';
 
 beforeEach(resetSiteApi);

@@ -1,5 +1,5 @@
 import { MeterTrack } from './index.ts';
-import type { MeterTrackProps } from './Meter.tsrx';
+import type { MeterTrackProps } from './Meter.tsui';
 
 // Same structure, different names, a star re-export and an upper-case module file.
 export const unit: MeterTrackProps['unit'] = 'ratio';

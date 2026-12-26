@@ -1,0 +1,8 @@
+import MixedText from './mixed-text.tsui';
+
+export default function PropText() @{
+	<main>
+		<MixedText label="solo" count={9} />
+		<MixedText label="pair" count={2} />
+	</main>
+}

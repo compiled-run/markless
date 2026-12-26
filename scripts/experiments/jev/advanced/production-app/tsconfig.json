@@ -1,9 +1,9 @@
 {
   "extends": "../../../../../tsconfig.check.json",
   "include": [
-    "document.tsrx",
-    "pages/**/*.tsrx",
-    "components/**/*.tsrx",
+    "document.tsui",
+    "pages/**/*.tsui",
+    "components/**/*.tsui",
     "vite.config.ts",
     "../../../../../packages/router/src/navigation-api.d.ts"
   ],
