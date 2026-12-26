@@ -100,7 +100,11 @@ import { moduleServerReads } from '../server-read-branches.ts';
 import { lateRuntimeParts } from './late-runtime-parts.ts';
 import { browserSourceMaps } from './browser-source-maps.ts';
 import { constantSlicesPlugin } from '../constant-slices.ts';
-import { buildClientInChildProcess, clientBuildRequest } from './separate-client-build.ts';
+import {
+	buildClientInChildProcess,
+	clientBuildRequest,
+	clientConfigDiffersMessage,
+} from './separate-client-build.ts';
 import { appPluginTimingsPlugin, markFrameworkPlugins } from './app-plugin-timings.ts';
 
 export { markFrameworkPlugins } from './app-plugin-timings.ts';
@@ -559,13 +563,11 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 				const clientEnvironment = viteEnvironmentName('client', options);
 				try {
 					const childRequest = clientBuildRequest(builder, clientEnvironment);
-					const handoff = childRequest && (await buildClientInChildProcess(childRequest));
-					if (childRequest && !handoff)
-						builder.config.logger.warn(
-							'markless: the client builds in this process, because a child process resolved this config differently.',
-						);
-					if (handoff) {
-						basePlugin.api.adoptClientBuildHandoff(handoff);
+					const child = childRequest && (await buildClientInChildProcess(childRequest));
+					if (child && 'differs' in child)
+						builder.config.logger.warn(clientConfigDiffersMessage(child.differs));
+					if (child && !('differs' in child)) {
+						basePlugin.api.adoptClientBuildHandoff(child);
 						builder.environments[clientEnvironment]!.isBuilt = true;
 					} else {
 						await prepareClientBuild();

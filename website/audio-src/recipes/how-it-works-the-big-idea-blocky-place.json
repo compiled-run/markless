@@ -1,0 +1,40 @@
+{
+	"event": "how-it-works-the-big-idea-blocky-place",
+	"range": [
+		30,
+		300
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Set a planks block in place: a real wooden footstep (Kenney impact sounds), short and dry",
+			"vary": {
+				"pitch": 0.5,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"impact/footstep_wood_000.ogg",
+						"impact/footstep_wood_002.ogg",
+						"impact/footstep_wood_004.ogg"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 80
+						}
+					],
+					"env": {
+						"attack": 0.3,
+						"decay": 140
+					}
+				}
+			],
+			"bus": {
+				"tail": -48,
+				"fade": 40
+			}
+		}
+	]
+}

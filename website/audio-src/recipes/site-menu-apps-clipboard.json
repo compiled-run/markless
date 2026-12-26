@@ -1,0 +1,58 @@
+{
+	"event": "site-menu-apps-clipboard",
+	"range": [
+		60,
+		260
+	],
+	"loudness": -8,
+	"takes": [
+		{
+			"take": "a",
+			"says": "Clipboard rock: one light slap of a real clipboard, softened, about 150 ms, as the board tips on its corner",
+			"vary": {
+				"pitch": 0.5,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/418331.mp3@2800+160",
+						"freesound/418331.mp3@3996+160",
+						"freesound/418331.mp3@5338+160"
+					],
+					"filters": [
+						{
+							"type": "lowpass",
+							"freq": 5000
+						},
+						{
+							"type": "highpass",
+							"freq": 120
+						}
+					],
+					"env": {
+						"points": [
+							[
+								0,
+								1
+							],
+							[
+								56,
+								0.55
+							],
+							[
+								160,
+								0
+							]
+						]
+					},
+					"gain": 0
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 20
+			}
+		}
+	]
+}

@@ -1,0 +1,13 @@
+{
+	"event": "build-elements-mixer-notch",
+	"range": [30, 400],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Button Sounds: hi75-knob detent, unprocessed apart from level; a fader clicking past a mark on the mixer as its sound gets louder or quieter",
+			"vary": { "gain": 0 },
+			"layers": [{ "files": ["buttons/hi75-knob#down1", "buttons/hi75-knob#down2", "buttons/hi75-knob#down3"], "gain": 0 }],
+			"bus": { "tail": -50, "fade": 10 }
+		}
+	]
+}

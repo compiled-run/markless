@@ -1,0 +1,28 @@
+{
+	"event": "how-it-works-compiler-bend-earth",
+	"range": [250, 600],
+	"takes": [
+		{
+			"take": "a",
+			"says": "The stone comes up a stage: a low real thump of earth (sand thrown at a wall, low-passed) with a few real stones scattering off it, about 450 ms",
+			"vary": { "pitch": 0.5, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/340307.mp3@400+420", "freesound/683788.mp3@5370+420", "freesound/340307.mp3@400+420"],
+					"pitch": -3,
+					"filters": [{ "type": "highpass", "freq": 40 }, { "type": "lowpass", "freq": 1800 }],
+					"env": { "attack": 2, "hold": 160, "decay": 260 },
+					"gain": 2
+				},
+				{
+					"files": ["freesound/574883.mp3@332+400", "freesound/574883.mp3@12383+400", "freesound/574883.mp3@332+400"],
+					"at": 60,
+					"filters": [{ "type": "highpass", "freq": 200 }],
+					"env": { "attack": 2, "hold": 120, "decay": 240 },
+					"gain": -10
+				}
+			],
+			"bus": { "tail": -48, "fade": 30 }
+		}
+	]
+}

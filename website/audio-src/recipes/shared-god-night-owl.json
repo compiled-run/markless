@@ -1,0 +1,60 @@
+{
+	"event": "shared-god-night-owl",
+	"range": [
+		700,
+		1400
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "A smoke ghost rises from the fire: a real tawny owl calling in the dark",
+			"vary": {
+				"pitch": 0.3,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/735744.mp3@2600+800",
+						"freesound/735744.mp3@4150+1300",
+						"freesound/735744.mp3@6560+800"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 150
+						},
+						{
+							"type": "lowpass",
+							"freq": 10000
+						}
+					],
+					"env": {
+						"points": [
+							[
+								0,
+								0
+							],
+							[
+								10,
+								1
+							],
+							[
+								700,
+								0.9
+							],
+							[
+								900,
+								0
+							]
+						]
+					}
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 80
+			}
+		}
+	]
+}

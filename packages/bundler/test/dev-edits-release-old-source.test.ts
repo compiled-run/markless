@@ -17,27 +17,37 @@ test('a dev server remembers one version of a component, however often it is sav
 	await writeFile(file, component(0));
 	clearCompileCache();
 	resetParseCache();
+	let handled = () => {};
 	const server = await createServer({
 		configFile: false,
 		logLevel: 'silent',
 		root,
-		plugins: markless(),
+		plugins: [
+			markless(),
+			{
+				name: 'change-handled',
+				hotUpdate: {
+					order: 'post',
+					handler() {
+						if (this.environment.name === 'ssr') handled();
+					},
+				},
+			},
+		],
 		server: { middlewareMode: true, ws: false, watch: null },
 	});
 	onTestFinished(() => server.close());
 	const { client } = server.environments;
 	const served = async (revision: number) => {
-		await client.transformRequest('/word.tsui');
-		const [code] = [...client.moduleGraph.idToModuleMap.values()].flatMap(
-			({ transformResult }) => transformResult?.code ?? [],
-		);
-		expect(code).toBeDefined();
+		const module = await client.transformRequest('/word.tsui');
+		expect(module?.code).toContain(`${revision} as number`);
 		return { revision, compiles: compileCacheSize(), trees: parseCacheStats().size };
 	};
 	const save = async (revision: number) => {
 		await writeFile(file, component(revision));
+		const change = new Promise<void>((resolve) => (handled = resolve));
 		server.watcher.emit('change', file);
-		await expect.poll(() => client.moduleGraph.getModuleById(file)?.transformResult ?? null).toBeNull();
+		await change;
 		return served(revision);
 	};
 

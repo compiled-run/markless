@@ -146,6 +146,7 @@ export const TITLES: Readonly<Record<string, string>> = {
 	MARKLESS_ASYNC_POST_AWAIT_READ: 'An async value looks something up after an await',
 	MARKLESS_ASYNC_ARIA_BUSY_MANAGED: 'aria-busy is set where Markless already sets it',
 	MARKLESS_ASYNC_PLANE_MISSING: 'A page reads an async value no compiled code set up',
+	MARKLESS_SHARED_PLANE_MISSING: 'A page reads a shared() value no compiled code set up',
 	MARKLESS_CATCH_RESET_GRAPH_MISSING: 'A @catch reset has no graph to re-run values in',
 	MARKLESS_EVENT_HANDLER_EMIT_UNSUPPORTED: 'A handler reads something the browser does not have',
 	MARKLESS_EVENT_HANDLER_NOT_A_FUNCTION: 'onClick gets a value, not a function',

@@ -1,0 +1,144 @@
+import SiteNavbar from '../components/docs/navbar/site-navbar.tsui';
+import Sidebar from '../components/docs/sidebar.tsui';
+
+<SiteNavbar />
+<Sidebar />
+
+[← Reading a .tsui file](/start/reading-tsui)
+
+# 2. One more scoop
+
+[1. Midnight catch](/_reading-variants) · **2. One more scoop** · [3. The bog choir](/_reading-3) · [4. Unidentified flying cow](/_reading-4) · [5. The last train](/_reading-5) · [6. Say boo!](/_reading-6)
+
+## Text, attributes and handlers
+
+Three scoops. One very small cone. Hungry?
+
+<Code bleed resultSize={40} lines={14} steps={[{ label: "Tap Pile it high. Watch the picture and the button label change.", shows: "Take a bite" }, { label: "Change `state(false)` to `state(true)` to start at the end.", source: "state(true)" }]}>
+```tsui title="sundae.tsui"
+import { state } from '@markless/core';
+import './style.css';
+
+export default function Sundae() @{
+	let full = state(false);
+
+	<button
+		class="scoops"
+		aria-pressed={full}
+		onClick={() => full = !full}
+	>
+		{full ? 'Take a bite' : 'Pile it high'}
+	</button>
+}
+```
+```css title="style.css"
+.scoops {
+	display: grid;
+	justify-items: center;
+	width: 100%;
+	margin: 4% auto;
+	border: 0;
+	padding: 0;
+	color: inherit;
+	background: none;
+	font: 700 1.05rem 'Shantell Sans', sans-serif;
+	cursor: pointer;
+}
+
+.scoops::before {
+	content: '';
+	width: 100%;
+	aspect-ratio: 320 / 216;
+	background: url(/examples/ink/reading-scoops.svg)
+		left center / 400% 100% no-repeat;
+}
+
+.scoops[aria-pressed=true]::before {
+	background-position-x: 100%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.scoops[aria-pressed=true]::before {
+		animation: scoops-play .5s steps(3);
+	}
+	@keyframes scoops-play {
+		from { background-position-x: 0%; }
+		to { background-position-x: 100%; }
+	}
+}
+```
+</Code>
+
+## Instructions, one step at a time
+
+Stack scoops at $2 each. Which flavor lands on top?
+
+<Code bleed resultSize={40} lines={17} steps={[{ label: "Add three scoops. The top flavor changes with the price.", shows: "Chocolate · $6" }, { label: "Try `state(2)` to start one tap from the end.", source: "state(2)" }]}>
+```tsui title="counter.tsui"
+import { state } from '@markless/core';
+import { flavors } from './flavors.ts';
+import './style.css';
+
+export default function Counter() @{
+	let scoops = state(0);
+	const lastStep = flavors.length - 1;
+
+	<section>
+		@{
+			const top = flavors[scoops];
+			const price = scoops * 2;
+			const done = scoops === lastStep;
+			<button
+				class="scoops-steps"
+				style={'--step:' + scoops}
+				onClick={() => {
+					scoops = done ? 0 : scoops + 1;
+				}}
+			>
+				{top} · ${price}
+				<span>{done ? 'Start over' : 'Add a scoop'}</span>
+			</button>
+		}
+	</section>
+}
+```
+```ts title="flavors.ts"
+export const flavors = [
+	'Empty cone',
+	'Strawberry',
+	'Mint chip',
+	'Chocolate',
+];
+```
+```css title="style.css"
+.scoops-steps {
+	display: grid;
+	justify-items: center;
+	width: 100%;
+	margin: 4% auto;
+	border: 0;
+	padding: 0;
+	color: inherit;
+	background: none;
+	font: 700 1.05rem 'Shantell Sans', sans-serif;
+	cursor: pointer;
+}
+
+.scoops-steps::before {
+	content: '';
+	width: 100%;
+	aspect-ratio: 320 / 216;
+	background: url(/examples/ink/reading-scoops.svg)
+		left center / 400% 100% no-repeat;
+	background-position-x: calc(var(--step) * 100% / 3);
+}
+
+.scoops-steps span {
+	margin-top: .3em;
+	font-size: .85em;
+	font-weight: 500;
+}
+```
+</Code>
+
+[1. Midnight catch](/_reading-variants) · **2. One more scoop** · [3. The bog choir](/_reading-3) · [4. Unidentified flying cow](/_reading-4) · [5. The last train](/_reading-5) · [6. Say boo!](/_reading-6)

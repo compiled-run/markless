@@ -1,0 +1,132 @@
+/* A routed block's result: a paper browser bar over the page it shows, in the docs page and in the result frame alike; the ink is in address-bar.art.css. */
+.code-routed {
+	display: flex;
+	flex-direction: column;
+}
+
+/* The page sits flush under the bar's line, square to it, so no corner of a scene leaves a gap beside the bar. */
+.code-routed-page {
+	overflow: clip;
+}
+
+.code-address {
+	position: relative;
+	flex: none;
+	height: 40px;
+	margin: 0.6rem 0 0;
+	border-radius: 10px 10px 0 0;
+	background: var(--figure-sheet);
+	font-family: 'Shantell Sans', system-ui, sans-serif;
+	font-size: 0.95rem;
+}
+
+.code-address::after {
+	content: '';
+	position: absolute;
+	inset: 0;
+	z-index: 2;
+	background-color: var(--ink);
+	pointer-events: none;
+	mask-repeat: no-repeat;
+	mask-position:
+		0 0,
+		62px 0,
+		100% 0;
+	mask-size:
+		62px 100%,
+		calc(100% - 84px) 100%,
+		22px 100%;
+}
+
+.code-address-bar {
+	position: absolute;
+	top: 8px;
+	bottom: 8px;
+	left: 50px;
+	right: 10px;
+	display: flex;
+	align-items: center;
+	padding: 0 11px;
+	border-radius: 11px;
+	background: var(--raised);
+	white-space: nowrap;
+	overflow: hidden;
+	cursor: text;
+}
+
+/* example.com is reserved for documentation, so the address names no real site. */
+.code-address-bar::before {
+	content: 'example.com';
+	flex: none;
+	color: color-mix(in oklch, var(--ink) 55%, transparent);
+}
+
+.code-address-path {
+	position: relative;
+	flex: 1;
+	min-width: 0;
+}
+
+.code-address input,
+.code-address-mark {
+	box-sizing: border-box;
+	height: 24px;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	font: inherit;
+	line-height: 24px;
+	letter-spacing: 0;
+}
+
+.code-address input {
+	display: block;
+	width: 100%;
+	background: transparent;
+	color: var(--ink);
+	text-overflow: ellipsis;
+	outline: none;
+}
+
+.code-address:focus-within .code-address-bar {
+	outline: 2px solid var(--ink);
+	outline-offset: 3px;
+}
+
+/* What changed in the last address, washed with highlighter for a moment. */
+.code-address-mark {
+	position: absolute;
+	inset: 0;
+	overflow: hidden;
+	color: transparent;
+	white-space: pre;
+	text-overflow: ellipsis;
+	pointer-events: none;
+	mix-blend-mode: multiply;
+}
+
+
+.code-address-mark mark {
+	margin: 0 -2px;
+	padding: 0 2px;
+	border-radius: 3px;
+	background: var(--yellow);
+	color: transparent;
+	opacity: 0;
+}
+
+/* In dark the wash keeps its light pastel and the letters on it turn to the accent's ink until it fades. */
+html.dark .code-address-mark {
+	mix-blend-mode: normal;
+}
+
+html.dark .code-address-mark mark {
+	color: var(--on-accent);
+}
+
+.code-response {
+	margin: 0;
+	font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+	font-size: 0.85rem;
+	white-space: pre-wrap;
+}

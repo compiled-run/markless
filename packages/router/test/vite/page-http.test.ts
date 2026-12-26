@@ -283,16 +283,14 @@ export default function Leak({ http }: PageProps) @{
 	await expect(buildFixture({ root })).rejects.toThrow(/MARKLESS_SERVER_ONLY_PROP_BROWSER_READ/);
 }, 240_000);
 
-test("the page data pattern the docs show builds, and keeps the visitor's cookie on both sides", async () => {
-	expect([...(await docsAppFiles()).keys()].toSorted()).toEqual([
-		'api/reviews/[name].get.ts',
-		'package.json',
-		'pages/recipes/[name].tsui',
-		'server/db.ts',
-		'server/session.ts',
-		'src/reviews.ts',
-		'vite.config.ts',
-	]);
+test('the page the docs open with builds and loads what its address names', async () => {
+	expect([...(await docsAppFiles()).keys()]).toEqual(['pages/teas/[name].tsui']);
+	const html = await (await fetch(`${origin}/teas/green`)).text();
+	expect(html.replace(/<!--.*?-->/g, '')).toContain('2 minutes at 80°C');
+	expect(html).toContain('href="/teas/builders"');
+});
+
+test("a page that loads through a signed-in session keeps the visitor's cookie on both sides", async () => {
 	const signedIn = await fetch(`${origin}/recipes/lemon-cake`, {
 		headers: { cookie: 'session=top-secret' },
 	});

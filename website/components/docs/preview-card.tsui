@@ -197,8 +197,8 @@ export function Hint({ title, text }: { readonly title: string; readonly text: s
 			<lucide.circlehelp class="ico" aria-hidden="true" />
 		</tooltip.trigger>
 		<tooltip.content class="pg-tip">
-			<span class="tsrx-tip-title">{title}</span>
-			<span class="tsrx-tip-body">{text}</span>
+			<span class="tsui-tip-title">{title}</span>
+			<span class="tsui-tip-body">{text}</span>
 		</tooltip.content>
 		<style>
 			.pg-hint {
@@ -256,9 +256,9 @@ export function Hint({ title, text }: { readonly title: string; readonly text: s
 				white-space: normal;
 			}
 
-			.pg-tip .tsrx-tip-title,
-			.pg-tip .tsrx-tip-body,
-			.pg-tip .tsrx-tip-type {
+			.pg-tip .tsui-tip-title,
+			.pg-tip .tsui-tip-body,
+			.pg-tip .tsui-tip-type {
 				display: block;
 				background: transparent;
 				border: 0;
@@ -266,26 +266,26 @@ export function Hint({ title, text }: { readonly title: string; readonly text: s
 				overflow-wrap: anywhere;
 			}
 
-			.pg-tip .tsrx-tip-title {
+			.pg-tip .tsui-tip-title {
 				font-weight: 700;
 			}
 
-			.pg-tip .tsrx-tip-code {
+			.pg-tip .tsui-tip-code {
 				font-family: var(--font-mono);
 				font-weight: 500;
 			}
 
-			.pg-tip .tsrx-tip-body {
+			.pg-tip .tsui-tip-body {
 				margin-block-start: 0.45rem;
 				padding-block-start: 0.4rem;
 				border-block-start: 1px dashed color-mix(in oklch, var(--ink) 35%, transparent);
 			}
 
-			.pg-tip .tsrx-tip-body:empty {
+			.pg-tip .tsui-tip-body:empty {
 				display: none;
 			}
 
-			.pg-tip .tsrx-tip-type {
+			.pg-tip .tsui-tip-type {
 				margin-block-start: 0.45rem;
 				padding-block-start: 0.4rem;
 				border-block-start: 1px dashed color-mix(in oklch, var(--ink) 35%, transparent);
@@ -312,7 +312,7 @@ export function Hint({ title, text }: { readonly title: string; readonly text: s
 				inset: auto;
 				position-anchor: --pg-hint;
 				position-area: block-end span-inline-end;
-				position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
+				position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline, block-end span-all, block-start span-all;
 					margin-block: 0.35em;
 				}
 			}

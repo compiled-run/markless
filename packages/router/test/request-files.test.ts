@@ -181,6 +181,25 @@ test('reads the default export and cache metadata from the module, whatever its 
 	]);
 });
 
+test('reads cache metadata and handlers written with a type or parentheses', () => {
+	expect(
+		parseRequestFile(
+			'api/e.ts',
+			'export const cache = { maxAge: 60 } as const;\nexport default (<T,>(http: T) => http) satisfies Handler;',
+		),
+	).toMatchObject({
+		cache: { maxAge: 60 },
+		defaultExport: { kind: 'function', parameterName: 'http' },
+		diagnostics: [],
+	});
+	expect(
+		parseRequestFile(
+			'api/f.ts',
+			'function read(http: string): string;\nfunction read(http: unknown) { return http; }\nexport default read;',
+		),
+	).toMatchObject({ defaultExport: { kind: 'function' }, diagnostics: [] });
+});
+
 describe('a default export written in another module', () => {
 	const sources: Record<string, string> = {
 		'/app/features/ledger/endpoints.ts':

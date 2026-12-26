@@ -468,6 +468,7 @@ function routerConfigPlugin(
 	let productionBuild = false;
 	let pendingClientAssets: MarklessRouterClientAssetsManifest | undefined;
 	let capturedChunkNames = new Map<string, string | undefined>();
+	let clientBuildFact: (file: string) => string | undefined = () => undefined;
 	const navigationPolyfillIds = new Set<string>();
 	const swapModuleIds = new Map<string, Set<string>>();
 
@@ -557,8 +558,17 @@ function routerConfigPlugin(
 				(plugin) =>
 					typeof (plugin as { api?: { chunkImportMap?: unknown } }).api
 						?.chunkImportMap === 'function',
-			) as { api: { chunkImportMap(): boolean; enableChunkImportMap?(): void } } | undefined;
+			) as
+				| {
+						api: {
+							chunkImportMap(): boolean;
+							enableChunkImportMap?(): void;
+							clientBuildFact?(file: string): string | undefined;
+						};
+				  }
+				| undefined;
 			markless?.api.enableChunkImportMap?.();
+			clientBuildFact = (file) => markless?.api.clientBuildFact?.(file);
 			if (config.command === 'build')
 				(
 					markless?.api as { deliverStylesheetsInDocuments?(): void } | undefined
@@ -624,10 +634,12 @@ function routerConfigPlugin(
 			);
 			routePreloads.persisted = true;
 			routePreloads.importMap = manifest.importMap;
-			routePreloads.compiledRecords = await readFile(
-				marklessBuildManifestPath(clientOutDir, MARKLESS_COMPILED_RECORDS),
-				'utf8',
-			).catch(() => undefined);
+			routePreloads.compiledRecords =
+				clientBuildFact(MARKLESS_COMPILED_RECORDS) ??
+				(await readFile(
+					marklessBuildManifestPath(clientOutDir, MARKLESS_COMPILED_RECORDS),
+					'utf8',
+				).catch(() => undefined));
 			// Every component's module holds records; only these routes' pages name any.
 			const naming = routePreloads.compiledRecords
 				? (JSON.parse(routePreloads.compiledRecords) as CompiledRecordsAsset).routes
@@ -817,12 +829,9 @@ function routerConfigPlugin(
 				fragmentEntry.imports = pendingClientAssets.entries.fragmentImports;
 				fragmentEntry.swapModules = pendingClientAssets.entries.fragmentSwapModules;
 			}
-			const importMap = bundle?.[MARKLESS_IMPORT_MAP_ASSET];
-			if (importMap?.type === 'asset')
-				pendingClientAssets = {
-					...pendingClientAssets,
-					importMap: JSON.parse(String(importMap.source)),
-				};
+			const importMap = clientBuildFact(MARKLESS_IMPORT_MAP_ASSET);
+			if (importMap)
+				pendingClientAssets = { ...pendingClientAssets, importMap: JSON.parse(importMap) };
 			const resumeModules = routeResumeModulesFromBundle(
 				bundle ?? {},
 				routePreloads.base,

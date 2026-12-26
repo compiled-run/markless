@@ -1,0 +1,40 @@
+{
+	"event": "build-shared-ghost-boo",
+	"range": [
+		250,
+		700
+	],
+	"loudness": 0,
+	"takes": [
+		{
+			"take": "a",
+			"says": "Boo: a real voice shouting boo",
+			"vary": {
+				"pitch": 0.4,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/187108.mp3@60+650"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 90
+						}
+					],
+					"env": {
+						"attack": 2,
+						"hold": 400,
+						"decay": 240
+					}
+				}
+			],
+			"bus": {
+				"tail": -50,
+				"fade": 60
+			}
+		}
+	]
+}

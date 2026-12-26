@@ -41,7 +41,7 @@ page gets the mirrored side with no extra prop.
 
 <MugSpot mood="shy" at="eyes" react="duck" />
 
-```tsrx
+```tsui
 <drawer.root orientation="horizontal" start>
 ```
 
@@ -51,7 +51,7 @@ page gets the mirrored side with no extra prop.
 A number above 1 counts as pixels. A slow swipe settles on the nearest rest position. A quick flick
 moves exactly one position.
 
-```tsrx
+```tsui
 <drawer.root snapPoints={[0.4, 1]} defaultSnapPoint={0.4}>
 ```
 
@@ -62,7 +62,7 @@ Swipe past the lowest position and let go, and the drawer closes. How far past i
 
 Set `modal={false}` and the page behind stays usable. The drawer still opens, swipes and closes.
 
-```tsrx
+```tsui
 <drawer.root modal={false}>
 ```
 

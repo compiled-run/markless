@@ -1,0 +1,36 @@
+{
+	"event": "start-migrate-report-tick",
+	"range": [
+		120,
+		350
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Pen tick: three real check marks written with a pen, one quick two-part stroke each",
+			"vary": {
+				"pitch": 0.6,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/577935.mp3@19530+220",
+						"freesound/577935.mp3@34500+200",
+						"freesound/577935.mp3@36780+220"
+					],
+					"env": {
+						"attack": 1,
+						"hold": 150,
+						"decay": 60
+					},
+					"gain": 0
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 20
+			}
+		}
+	]
+}

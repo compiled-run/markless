@@ -1,0 +1,85 @@
+{
+	"event": "build-components-fireworks-launch",
+	"range": [
+		200,
+		900
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Rocket away: the first half second of a real firework rocket launching, the whoosh as it leaves the stick",
+			"vary": {
+				"pitch": 1,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/750685.mp3@0+500",
+						"freesound/750685.mp3@0+500",
+						"freesound/750685.mp3@0+500"
+					],
+					"env": {
+						"points": [
+							[
+								0,
+								1
+							],
+							[
+								300,
+								0.8
+							],
+							[
+								500,
+								0
+							]
+						]
+					},
+					"gain": 0
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 30
+			}
+		},
+		{
+			"take": "b",
+			"says": "Bottle rocket hiss: a real bottle rocket leaving, cut to the jump and faded as it climbs",
+			"vary": {
+				"pitch": 1,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/404436.mp3@5920+400",
+						"freesound/404436.mp3@5920+400",
+						"freesound/404436.mp3@5920+400"
+					],
+					"env": {
+						"points": [
+							[
+								0,
+								1
+							],
+							[
+								250,
+								0.8
+							],
+							[
+								400,
+								0
+							]
+						]
+					},
+					"gain": 0
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 30
+			}
+		}
+	]
+}

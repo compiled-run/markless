@@ -1,0 +1,161 @@
+{
+	"event": "build-components-fireworks-burst",
+	"range": [
+		600,
+		1800
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Gold willow: a real firework's boom and the long crackle that follows it down, about 1.3 s, as the gold trails droop",
+			"vary": {
+				"pitch": 1,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/736643.mp3@2740+1300",
+						"freesound/736643.mp3@2740+1300",
+						"freesound/736643.mp3@2740+1300"
+					],
+					"env": {
+						"points": [
+							[
+								0,
+								1
+							],
+							[
+								900,
+								0.8
+							],
+							[
+								1300,
+								0
+							]
+						]
+					},
+					"gain": 0
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 30
+			}
+		},
+		{
+			"take": "b",
+			"says": "Red peony: one real sharp firework bang with a short tail, about 900 ms, as the ball of red stars opens",
+			"vary": {
+				"pitch": 1,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/212684.mp3@0+900",
+						"freesound/212684.mp3@0+900",
+						"freesound/212684.mp3@0+900"
+					],
+					"env": {
+						"points": [
+							[
+								0,
+								1
+							],
+							[
+								500,
+								0.8
+							],
+							[
+								900,
+								0
+							]
+						]
+					},
+					"gain": 0
+				}
+			],
+			"bus": {
+				"tail": -62,
+				"fade": 30
+			}
+		},
+		{
+			"take": "c",
+			"says": "Green chrysanthemum: a real single firework over a town, the bang and its echo off the buildings, about 1.3 s",
+			"vary": {
+				"pitch": 1,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/552699.mp3@40+1300",
+						"freesound/552699.mp3@40+1300",
+						"freesound/552699.mp3@40+1300"
+					],
+					"env": {
+						"points": [
+							[
+								0,
+								1
+							],
+							[
+								800,
+								0.8
+							],
+							[
+								1300,
+								0
+							]
+						]
+					},
+					"gain": 0
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 30
+			}
+		},
+		{
+			"take": "d",
+			"says": "Silver palm: a real firework cluster, a burst of cracks close together, about 800 ms, as the fronds open",
+			"vary": {
+				"pitch": 1,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/140717.mp3@128+800",
+						"freesound/140717.mp3@128+800",
+						"freesound/140717.mp3@128+800"
+					],
+					"env": {
+						"points": [
+							[
+								0,
+								1
+							],
+							[
+								550,
+								0.8
+							],
+							[
+								800,
+								0
+							]
+						]
+					},
+					"gain": 0
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 30
+			}
+		}
+	]
+}

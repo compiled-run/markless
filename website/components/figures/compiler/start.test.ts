@@ -17,7 +17,7 @@ describe('the compiler figure starts from a real compile', () => {
 
 	it('washes exactly the span each piece came from', () => {
 		const lines = START_SOURCE.split('\n');
-		expect(explored.pieces.map((p) => lines[p.line]!.slice(p.from, p.to))).toEqual(["let draft = state('Hi')", '{draft}', 'onInput={(e) => (draft = e.target.value)}']);
+		expect(explored.pieces.map((p) => lines[p.line]!.slice(p.from, p.to))).toEqual(["let draft = state('Hi')", '{draft}', 'onInput={(event) => (draft = event.currentTarget.value)}']);
 	});
 
 	it('freezes the starting pieces the figure shows before any edit (run with -u after editing)', async () => {

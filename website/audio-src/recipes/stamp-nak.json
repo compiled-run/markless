@@ -1,0 +1,168 @@
+{
+	"event": "stamp-nak",
+	"range": [
+		25,
+		350
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Heavy desk stamp: two real heavy wooden stamps slammed down, the lowest and weightiest take, 85 to 115 ms; NAK appears on the new row as Send a patch is pressed",
+			"vary": {
+				"pitch": 0.5,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/844058.mp3@92+230",
+						"freesound/470710.mp3@498+230",
+						"freesound/844058.mp3@92+230"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 60
+						},
+						{
+							"type": "peak",
+							"freq": 1500,
+							"gain": 3,
+							"q": 0.8
+						}
+					],
+					"env": {
+						"attack": 0.3,
+						"hold": 20,
+						"decay": 200
+					}
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 20
+			}
+		},
+		{
+			"take": "b",
+			"says": "Old mechanical stamp: a real cast-iron office stamp pressed hard, its frame clacking with the hit, 120 to 200 ms",
+			"vary": {
+				"pitch": 0.5,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/814249.mp3@1630+230",
+						"freesound/814249.mp3@2942+230",
+						"freesound/814249.mp3@52+230"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 80
+						}
+					],
+					"env": {
+						"attack": 0.3,
+						"hold": 20,
+						"decay": 200
+					}
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 20
+			}
+		},
+		{
+			"take": "c",
+			"says": "Slammed on the desk: a real rubber stamp hit with a real wooden desk thump under it, so the 'no' has a fist behind it, 120 to 165 ms",
+			"vary": {
+				"pitch": 0.5,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/448474.mp3@3036+200",
+						"freesound/448474.mp3@1006+200",
+						"freesound/448474.mp3@4452+200"
+					],
+					"pitch": -2,
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 120
+						}
+					],
+					"env": {
+						"attack": 0.3,
+						"hold": 20,
+						"decay": 160
+					}
+				},
+				{
+					"files": [
+						"impact/impactWood_heavy_000.ogg",
+						"impact/impactWood_heavy_002.ogg",
+						"impact/impactWood_heavy_004.ogg"
+					],
+					"trim": [
+						0,
+						180
+					],
+					"filters": [
+						{
+							"type": "lowpass",
+							"freq": 1200
+						}
+					],
+					"env": {
+						"attack": 0.5,
+						"decay": 170
+					},
+					"gain": -6
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 20
+			}
+		},
+		{
+			"take": "d",
+			"says": "Same stamp as DONE's take A, angrier: the real rubber stamps two semitones down with the hit pushed forward, about 75 ms",
+			"vary": {
+				"pitch": 0.5,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/362623.mp3@29+200",
+						"freesound/362624.mp3@72+200",
+						"freesound/362622.mp3@54+200"
+					],
+					"pitch": -2,
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 70
+						}
+					],
+					"env": {
+						"attack": 0.3,
+						"hold": 20,
+						"decay": 170
+					}
+				}
+			],
+			"bus": {
+				"transient": 4,
+				"tail": -46,
+				"fade": 20
+			}
+		}
+	]
+}
