@@ -34,6 +34,7 @@ import {
 	armShownGuard,
 	collectDefinitionReads,
 	markArmGuardDependencies,
+	spliceNestedRenames,
 } from './render-local-inline.ts';
 import type { WalkState } from './types.ts';
 import { rememberComputedBody, type ComputedBody } from './storage-lookup.ts';
@@ -450,9 +451,10 @@ export function collectCompositeTemplateExpression(
 	const readSources = pureCompositeReadSources(node, state, options);
 	if (!readSources) return null;
 
+	const spliced = spliceNestedRenames(node, state);
 	return mintTemplateExpressionComputed(
-		expressionSource(node, state.source),
-		readSources,
+		spliced?.source ?? expressionSource(node, state.source),
+		spliced ? joinReadSources([readSources, spliced.reads])! : readSources,
 		state,
 		options.scope,
 		false,
@@ -472,9 +474,10 @@ export function collectLiteralTemplateExpression(
 	if (node.type !== 'ArrayExpression' && node.type !== 'ObjectExpression') return null;
 	const readSources = callOperandReadSources(node, state, options);
 	if (!readSources) return null;
+	const spliced = spliceNestedRenames(node, state);
 	return mintTemplateExpressionComputed(
-		expressionSource(node, state.source),
-		readSources,
+		spliced?.source ?? expressionSource(node, state.source),
+		spliced ? joinReadSources([readSources, spliced.reads])! : readSources,
 		state,
 		undefined,
 		false,
