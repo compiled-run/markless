@@ -107,11 +107,13 @@ export type MutableSemanticGraphArtifact = {
 		readonly id: string;
 		readonly anchorOrder: number;
 		readonly parentBoundaryId?: string;
+		readonly parentBoundaryArm?: number;
 		readonly componentName?: string;
 		/** The name `@catch (name)` binds the rejection to. */
 		readonly errorName?: string;
 		errorGraphNodeId?: string;
 		readonly gateGraphNodeId?: string;
+		readonly waitsForInner?: true;
 		/** Where the `@try` keyword is written. */
 		readonly keywordSpan?: SourceSpan;
 	}>;

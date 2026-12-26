@@ -900,7 +900,7 @@ export type ModuleGraphInterfaceArtifact = {
 			readonly overlayRecords?: true;
 			/** This component or one it renders has a `@pending`. */
 			readonly pendingArms?: true;
-			/** This component or one it renders has a @try without a `@pending`. */
+			/** This component or one it renders has a @try that loads something and that no `@pending` of theirs covers. */
 			readonly blockingTry?: true;
 			/** This component or one it renders has an @if, @switch or @try, or may have one. */
 			readonly blocks?: true;
@@ -2598,6 +2598,8 @@ export type SemanticGraphArtifact = {
 		readonly id: string;
 		readonly anchorOrder: number;
 		readonly parentBoundaryId?: string;
+		/** Where in the parent it is written, when that is not the @try arm: 1 = @pending, 2 = @catch. */
+		readonly parentBoundaryArm?: number;
 		readonly componentName?: string;
 		/** The name `@catch (name)` binds the rejection to. */
 		readonly errorName?: string;
@@ -2605,6 +2607,8 @@ export type SemanticGraphArtifact = {
 		readonly errorGraphNodeId?: string;
 		/** The minted sync computed a boundary reading several async values settles on. */
 		readonly gateGraphNodeId?: string;
+		/** Loads nothing itself, and keeps its `@pending` for a @try without one inside it. */
+		readonly waitsForInner?: true;
 		/** Where the `@try` keyword is written. */
 		readonly keywordSpan?: SourceSpan;
 	}>;
