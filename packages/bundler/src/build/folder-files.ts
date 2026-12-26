@@ -1,4 +1,5 @@
 // Files outside an app's own bundle, reached through Rolldown's glob, loader and writer, so no runtime's file API is used.
+import { resolve } from 'pathe';
 import { type Plugin, rolldown } from 'rolldown';
 import { viteImportGlobPlugin } from 'rolldown/experimental';
 import { parseSync } from 'rolldown/utils';
@@ -34,7 +35,7 @@ export async function listFiles(folder: string): Promise<string[]> {
 	let listed = '';
 	await run("export default import.meta.glob('/**', { exhaustive: true });", [
 		{ name: 'markless:listed', resolveId: (id) => (id === ENTRY ? null : { id, external: true }) },
-		viteImportGlobPlugin({ root: folder }),
+		viteImportGlobPlugin({ root: resolve(folder) }),
 		{
 			name: 'markless:list',
 			transform(code, id) {
@@ -61,9 +62,9 @@ export async function listFiles(folder: string): Promise<string[]> {
 
 /** The text of each file there is, by the path it was asked for. */
 export async function readTextFiles(files: readonly string[]): Promise<Map<string, string>> {
-	const wanted = new Set(files);
-	const texts = new Map<string, string>();
-	if (wanted.size === 0) return texts;
+	const wanted = new Set(files.map((file) => resolve(file)));
+	const found = new Map<string, string>();
+	if (wanted.size === 0) return found;
 	await run([...wanted].map((file) => `import ${JSON.stringify(file)};`).join('\n'), [
 		{
 			name: 'markless:read',
@@ -75,11 +76,16 @@ export async function readTextFiles(files: readonly string[]): Promise<Map<strin
 			},
 			transform(code, id) {
 				if (!wanted.has(id)) return null;
-				texts.set(id, code);
+				found.set(id, code);
 				return { code: 'export {};', map: null, moduleType: 'js' };
 			},
 		},
 	]);
+	const texts = new Map<string, string>();
+	for (const file of files) {
+		const text = found.get(resolve(file));
+		if (text !== undefined) texts.set(file, text);
+	}
 	return texts;
 }
 

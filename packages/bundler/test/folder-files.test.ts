@@ -1,6 +1,6 @@
 import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'pathe';
+import { join, relative } from 'pathe';
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import { listFiles, readTextFiles, writeFiles } from '../src/build/folder-files.ts';
 
@@ -40,6 +40,14 @@ test.each(['real', 'linked'])('reads each file as it is, whatever it holds (%s)'
 	const texts = await readTextFiles([...files, join(root, folder, 'nothing.txt')]);
 	expect([...texts.keys()].sort()).toEqual([...files].sort());
 	for (const file of files) expect(texts.get(file)).toBe(await readFile(file, 'utf8'));
+});
+
+test('a folder named from the working directory is listed, read and written like any other', async () => {
+	const folder = relative(process.cwd(), join(root, 'near'));
+	const file = join(folder, 'build/note.json');
+	await writeFiles(folder, new Map([['build/note.json', '{"kept":true}']]));
+	expect(await listFiles(folder)).toEqual(['build/note.json']);
+	expect([...(await readTextFiles([file]))]).toEqual([[file, '{"kept":true}']]);
 });
 
 test('writes text and bytes and leaves the other files of the folder alone', async () => {
