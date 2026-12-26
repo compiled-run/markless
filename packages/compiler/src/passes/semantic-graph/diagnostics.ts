@@ -1577,18 +1577,15 @@ export function implicitFamilyScopeDiagnostic(input: {
 		severity: 'warning',
 		phase: 'semantic-graph',
 		title: 'shared() family has no declared scope',
-		message: `${input.componentNames.length} components in this module resolve shared() "${input.definitionName}" (${components}), which is the shape of a widget family, but no scope is declared so it has one copy for the whole app.`,
-		why: 'An app-scoped family gives every widget of that family on one page the same graph, so two of them move together. That is a real choice, but silence makes it a surprise.',
+		message: `${input.componentNames.length} components in this file use shared() "${input.definitionName}" (${components}), and it has no scope, so there is one copy for the whole app.`,
+		why: 'One copy is right when these components show the same value. It is wrong when they are the parts of a widget that a page uses twice, because both widgets then change together.',
 		primarySpan: input.span,
 		passId: 'tsrx-semantic-graph',
 		artifactKeys: ['semanticGraph'],
 		source: input.definitionName,
 		suggestions: [
 			{
-				message: `Add { scope: 'subtree' } to give each rendered widget its own graph.`,
-			},
-			{
-				message: `Write { scope: 'app' } explicitly to keep one graph shared across the app.`,
+				message: `Write { scope: 'app' } to keep one value for the whole app, as it works now: right for a score that one component changes and another shows. Write { scope: 'subtree' } to give each widget its own value: right for the parts inside one component, such as a menu's button and list, and wrong for components that stand side by side, which then stop sharing.`,
 			},
 		],
 		docsUrl: 'https://markless.dev/errors/MARKLESS_SHARED_FAMILY_SCOPE_IMPLICIT',

@@ -1148,9 +1148,10 @@ inside one `.tsui` module:
   the module that declares a definition resolve it, that is the shape of a widget
   family. Left without a scope it is app-scoped, so two of those widgets on one
   page share one graph and move together. The compiler emits the warning
-  `MARKLESS_SHARED_FAMILY_SCOPE_IMPLICIT`, naming the components and both fixes:
-  add `{ scope: 'subtree' }` for a graph per rendered widget, or write
-  `{ scope: 'app' }` to keep the sharing on purpose. It is a warning, not an
+  `MARKLESS_SHARED_FAMILY_SCOPE_IMPLICIT`, naming the components and, in the one
+  suggestion the terminal prints, both fixes and when each is right: write
+  `{ scope: 'app' }` to keep the sharing on purpose, or `{ scope: 'subtree' }`
+  for a graph per rendered widget. It is a warning, not an
   error, so existing app-scoped families keep compiling; either explicit
   spelling silences it.
 - **Subtree scope is per rendered widget.** A `subtree`-scoped definition's graph
