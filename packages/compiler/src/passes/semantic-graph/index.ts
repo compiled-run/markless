@@ -44,6 +44,7 @@ import {
 	componentsWithBlocks,
 	componentsWithIdleRecords,
 	componentsWithLiveShared,
+	componentsWithSharedRecords,
 	componentsWithOverlays,
 	componentsWithPendingArms,
 	componentsWithUpdateMoments,
@@ -415,6 +416,7 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 	);
 	const momentComponents = componentsWithUpdateMoments(graph, input.importedModuleInterfaces);
 	const liveSharedComponents = componentsWithLiveShared(graph, input.importedModuleInterfaces);
+	const sharedRecordComponents = componentsWithSharedRecords(graph, input.importedModuleInterfaces);
 	const widgetComponents = componentsWithWidgets(graph, input.importedModuleInterfaces);
 	const seedingComponents = componentsSeedingShared(graph, input.importedModuleInterfaces);
 	const importerRootedRoots = importerRootedWidgetRoots(graph);
@@ -451,6 +453,7 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 		...(behaviorCallbackComponents.size > 0 ? { behaviorCallbacks: true as const } : {}),
 		...(momentComponents.size > 0 ? { updateMoments: true as const } : {}),
 		...(liveSharedComponents.size > 0 ? { liveShared: true as const } : {}),
+		...(sharedRecordComponents.size > 0 ? { holdsShared: true as const } : {}),
 		render: {
 			version: 1,
 			components: graph.components.flatMap((component) => {
@@ -522,6 +525,7 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 						...(behaviorCallbackComponents.has(component.name) ? { behaviorCallbacks: true as const } : {}),
 						...(momentComponents.has(component.name) ? { updateMoments: true as const } : {}),
 						...(liveSharedComponents.has(component.name) ? { liveShared: true as const } : {}),
+						...(sharedRecordComponents.has(component.name) ? { holdsShared: true as const } : {}),
 						...(widgetComponents.has(component.name) ? { widgets: true as const } : {}),
 						...(seedingComponents.has(component.name) ? { sharedSeeds: true as const } : {}),
 						...(importerRootedRoots.get(component.name)

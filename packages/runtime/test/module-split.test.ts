@@ -25,6 +25,7 @@ test('runtime package exposes only host-agnostic graph modules', async () => {
 		'./graph-async-refresh': './src/graph-async-refresh.ts',
 		'./graph-held': './src/graph-held.ts',
 		'./graph-kept': './src/graph-kept.ts',
+		'./graph-shared': './src/graph/shared.ts',
 	});
 	expect(indexSource).toBe("export * from './graph.ts';\n");
 	expect(graphSource).toContain("from './graph/core.ts'");

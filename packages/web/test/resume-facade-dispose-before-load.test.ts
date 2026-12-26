@@ -1,5 +1,6 @@
 import { expect, test, vi } from 'vitest';
 import { createRuntimeGraph } from '@markless/runtime';
+import { createSharedGraphPlane } from '@markless/runtime/graph-shared';
 import { createResumeRuntime } from '../src/resume.ts';
 import type { ResumeDomElement } from '../src/resume-types.ts';
 
@@ -30,6 +31,7 @@ function resumeOnRoot() {
 		root,
 		graph: createRuntimeGraph({
 			cells: [],
+			shared: createSharedGraphPlane,
 			sharedDefinitions: [
 				{
 					id: 'session',

@@ -505,12 +505,12 @@ function createStagedGraph(container: StagedContainer, local: GraphSegment): Run
 		listSharedDefinitions: () => [
 			...new Map(
 				container.segments
-					.flatMap((segment) => segment.graph.listSharedDefinitions())
+					.flatMap((segment) => segment.graph.listSharedDefinitions?.() ?? [])
 					.map((definition) => [definition.id, definition] as const),
 			).values(),
 		],
 		takeSharedPatches: () =>
-			container.segments.flatMap((segment) => segment.graph.takeSharedPatches()),
+			container.segments.flatMap((segment) => segment.graph.takeSharedPatches?.() ?? []),
 		applySharedPatch: (patch) => {
 			let applied = false;
 			for (const segment of container.segments)
