@@ -172,11 +172,21 @@ export type ResumeArmRange = Pick<ResumeAsyncBoundaryRecord, 'id' | 'startAnchor
 export type ResumeRowRoot = ResumeDomElement | ResumeDomComment;
 export type ResumeBehaviorRecord = ProtocolViewPayload['behaviors'][number];
 export type ResumeKeyedRepeatRecord = NonNullable<ProtocolViewPayload['keyedRepeats']>[number];
+/** A row's element, or what a ranged row holds between its comments. */
+export type ResumeRowContent = Pick<ResumeDomNode, 'childNodes'> & {
+	/** Where a list stands that has no element of its own row around it. */
+	readonly placeList?: (record: ResumeKeyedRepeatRecord) =>
+		| {
+				readonly parent: ResumeDomElement;
+				readonly offsets: Pick<ResumeKeyedRepeatRecord, 'rowStartOffset' | 'rowEndOffset'>;
+		  }
+		| undefined;
+};
+
 /** Wires the nested repeats inside one row a keyed repeat registered. */
 export type ResumeRepeatRowHook = (
 	repeat: ResumeKeyedRepeatRecord,
-	/** The row's element, or what a ranged row holds between its comments. */
-	rowRoot: ResumeDomElement | { readonly childNodes: ReadonlyArray<ResumeDomNode> },
+	rowRoot: ResumeRowContent,
 	rowKey: unknown,
 	/** The element an arm-relative address names while the row shows that arm. */
 	armHost?: (at: ResumeKeyedRepeatRecord['rowEvents'][number]) => ResumeDomElement | undefined,

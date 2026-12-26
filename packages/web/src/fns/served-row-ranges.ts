@@ -5,6 +5,7 @@ import type {
 	ResumeDomElement,
 	ResumeDomNode,
 	ResumeKeyedRepeatRecord,
+	ResumeRowContent,
 } from '../resume-types.ts';
 
 // Loaded only by a page with a list whose rows are not one element each.
@@ -27,10 +28,29 @@ export function rowRangeNodes(start: ResumeDomNode): ResumeDomNode[] {
 }
 
 /** What the row renders between its comments, shaped as the parent an element address walks from. */
-export function rowRangeContent(start: ResumeDomNode): {
-	readonly childNodes: ReadonlyArray<ResumeDomNode>;
-} {
-	return { childNodes: rowRangeNodes(start).slice(1, -1) };
+export function rowRangeContent(start: ResumeDomNode): ResumeRowContent {
+	const childNodes = rowRangeNodes(start).slice(1, -1);
+	return { childNodes, placeList: (record) => placeBareList(childNodes, record) };
+}
+
+// A list straight in such a row shares its parent with the other rows' lists, whose elements it counts besides its own row's.
+function placeBareList(
+	row: ReadonlyArray<ResumeDomNode>,
+	{ enclosingRow, rowStartOffset = 0, rowEndOffset }: ResumeKeyedRepeatRecord,
+): ReturnType<NonNullable<ResumeRowContent['placeList']>> {
+	const parent = (row[0] as ResumeDomElement | undefined)?.parentElement;
+	if (!parent || enclosingRow!.arm || enclosingRow!.parentHostPath.length > 0) return;
+	const nodes = pageNodes<ResumeDomNode>(parent),
+		start = nodes.indexOf(row[0]!);
+	const elements = (from: number, to?: number) =>
+		nodes.slice(from, to).filter((node) => node.nodeType === 1).length;
+	return {
+		parent,
+		offsets:
+			rowEndOffset === undefined
+				? { rowStartOffset: elements(0, start) + rowStartOffset }
+				: { rowEndOffset: elements(start + row.length) + rowEndOffset },
+	};
 }
 
 /** The served rows of a repeat whose rows are ranges, by start comment, found from the elements around them. */
