@@ -1,8 +1,8 @@
 // Takes the owner's trial pages out of a deploy tree's website/: the `_` pages, their sound tables, and the designed sounds only they play.
 import { existsSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { parse, walk } from '@markless/yuku/yuku';
 
 /** Every file or folder under pages/ whose name starts with `_`, at any depth. */
 export function trialPagePaths(website) {
@@ -24,41 +24,44 @@ const isTrialPage = (page) => page.startsWith('/_') || page.includes('/_');
 async function dropTrialTables(website) {
 	const dir = join(website, 'components/docs/sounds');
 	const indexFile = join(dir, 'index.ts');
-	const ts = createRequire(join(website, 'package.json'))('typescript');
 	const source = readFileSync(indexFile, 'utf8');
-	const file = ts.createSourceFile(indexFile, source, ts.ScriptTarget.Latest, true);
+	const { program } = parse(source, { path: indexFile });
 	const cuts = [];
 	const dropped = new Set();
 	const files = [];
-	for (const statement of file.statements) {
-		if (!ts.isImportDeclaration(statement) || statement.importClause?.isTypeOnly) continue;
-		const local = statement.importClause?.name?.text;
-		const specifier = statement.moduleSpecifier.text;
+	let previousEnd = 0;
+	for (const statement of program.body) {
+		// A cut takes the space and comments before its statement along.
+		const start = previousEnd;
+		previousEnd = statement.end;
+		if (statement.type !== 'ImportDeclaration' || statement.importKind === 'type') continue;
+		const local = statement.specifiers.find((one) => one.type === 'ImportDefaultSpecifier')?.local.name;
+		const specifier = statement.source.value;
 		if (!local || !specifier.startsWith('./')) continue;
 		const table = (await import(pathToFileURL(join(dir, specifier)).href)).default;
 		if (typeof table?.page !== 'string' || !isTrialPage(table.page)) continue;
 		dropped.add(local);
 		files.push(join(dir, specifier));
-		cuts.push([statement.getFullStart(), statement.getEnd()]);
+		cuts.push([start, statement.end]);
 	}
-	const visit = (node) => {
-		if (ts.isArrayLiteralExpression(node) && node.elements.some((element) => ts.isIdentifier(element) && dropped.has(element.text))) {
-			const kept = node.elements.filter((element) => !(ts.isIdentifier(element) && dropped.has(element.text)));
-			cuts.push([node.getStart(), node.getEnd(), `[\n${kept.map((element) => `\t${element.getText()},\n`).join('')}]`]);
-			return;
-		}
-		ts.forEachChild(node, visit);
-	};
-	visit(file);
+	const isDropped = (element) => element?.type === 'Identifier' && dropped.has(element.name);
+	walk(program, {
+		ArrayExpression(node, context) {
+			if (!node.elements.some(isDropped)) return;
+			const kept = node.elements.filter((element) => !isDropped(element));
+			cuts.push([node.start, node.end, `[\n${kept.map((element) => `\t${source.slice(element.start, element.end)},\n`).join('')}]`]);
+			context.skip();
+		},
+	});
 	let next = source;
 	for (const [start, end, text = ''] of cuts.sort((a, b) => b[0] - a[0])) next = next.slice(0, start) + text + next.slice(end);
 	writeFileSync(indexFile, next);
 	// A page's table may borrow entries from a trial table, so a trial file another table still imports stays.
 	const imported = new Set();
 	for (const name of readdirSync(dir).filter((name) => name.endsWith('.ts') && !files.includes(join(dir, name)))) {
-		const other = ts.createSourceFile(name, readFileSync(join(dir, name), 'utf8'), ts.ScriptTarget.Latest);
-		for (const statement of other.statements)
-			if (ts.isImportDeclaration(statement)) imported.add(join(dir, statement.moduleSpecifier.text));
+		const other = parse(readFileSync(join(dir, name), 'utf8'), { path: name }).program;
+		for (const statement of other.body)
+			if (statement.type === 'ImportDeclaration') imported.add(join(dir, statement.source.value));
 	}
 	const removable = files.filter((path) => !imported.has(path));
 	for (const path of removable) rmSync(path);
