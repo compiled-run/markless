@@ -8,9 +8,9 @@
 				"bench /",
 				"jsGzipBytes"
 			],
-			"delta": -489,
-			"reason": "The code behind shared() now loads only with a module that defines a shared() value: pages without one drop 489 B, pages with one gain 267 to 381 B.",
-			"date": "2026-12-25"
+			"delta": -448,
+			"reason": "The code behind shared() now loads only with a module that defines a shared() value: pages without one drop 448 B, pages with one gain 270 to 349 B.",
+			"date": "2026-12-26"
 		},
 		{
 			"surface": "perf-guards",
@@ -20,9 +20,9 @@
 				"bench /records",
 				"jsGzipBytes"
 			],
-			"delta": -489,
-			"reason": "The code behind shared() now loads only with a module that defines a shared() value: pages without one drop 489 B, pages with one gain 267 to 381 B.",
-			"date": "2026-12-25"
+			"delta": -448,
+			"reason": "The code behind shared() now loads only with a module that defines a shared() value: pages without one drop 448 B, pages with one gain 270 to 349 B.",
+			"date": "2026-12-26"
 		},
 		{
 			"surface": "perf-guards",
@@ -32,9 +32,9 @@
 				"bench /settings",
 				"jsGzipBytes"
 			],
-			"delta": -489,
-			"reason": "The code behind shared() now loads only with a module that defines a shared() value: pages without one drop 489 B, pages with one gain 267 to 381 B.",
-			"date": "2026-12-25"
+			"delta": -448,
+			"reason": "The code behind shared() now loads only with a module that defines a shared() value: pages without one drop 448 B, pages with one gain 270 to 349 B.",
+			"date": "2026-12-26"
 		},
 		{
 			"surface": "perf-guards",
@@ -44,9 +44,9 @@
 				"docs /",
 				"jsGzipBytes"
 			],
-			"delta": 267,
-			"reason": "The code behind shared() now loads only with a module that defines a shared() value: pages without one drop 489 B, pages with one gain 267 to 381 B.",
-			"date": "2026-12-25"
+			"delta": 270,
+			"reason": "The code behind shared() now loads only with a module that defines a shared() value: pages without one drop 448 B, pages with one gain 270 to 349 B.",
+			"date": "2026-12-26"
 		},
 		{
 			"surface": "perf-guards",
@@ -56,9 +56,9 @@
 				"docs /concepts/state",
 				"jsGzipBytes"
 			],
-			"delta": 381,
-			"reason": "The code behind shared() now loads only with a module that defines a shared() value: pages without one drop 489 B, pages with one gain 267 to 381 B.",
-			"date": "2026-12-25"
+			"delta": 347,
+			"reason": "The code behind shared() now loads only with a module that defines a shared() value: pages without one drop 448 B, pages with one gain 270 to 349 B.",
+			"date": "2026-12-26"
 		},
 		{
 			"surface": "perf-guards",
@@ -68,9 +68,9 @@
 				"docs /ui/accordion",
 				"jsGzipBytes"
 			],
-			"delta": 352,
-			"reason": "The code behind shared() now loads only with a module that defines a shared() value: pages without one drop 489 B, pages with one gain 267 to 381 B.",
-			"date": "2026-12-25"
+			"delta": 349,
+			"reason": "The code behind shared() now loads only with a module that defines a shared() value: pages without one drop 448 B, pages with one gain 270 to 349 B.",
+			"date": "2026-12-26"
 		},
 		{
 			"surface": "perf-guards",
@@ -80,9 +80,9 @@
 				"docs / playground",
 				"jsGzipBytes"
 			],
-			"delta": 122,
-			"reason": "The code behind shared() now loads only with a module that defines a shared() value: pages without one drop 489 B, pages with one gain 267 to 381 B.",
-			"date": "2026-12-25"
+			"delta": 116,
+			"reason": "The code behind shared() now loads only with a module that defines a shared() value: pages without one drop 448 B, pages with one gain 270 to 349 B.",
+			"date": "2026-12-26"
 		},
 		{
 			"surface": "perf-guards",
@@ -92,9 +92,9 @@
 				"docs /concepts/state playground",
 				"jsGzipBytes"
 			],
-			"delta": 174,
-			"reason": "The code behind shared() now loads only with a module that defines a shared() value: pages without one drop 489 B, pages with one gain 267 to 381 B.",
-			"date": "2026-12-25"
+			"delta": 164,
+			"reason": "The code behind shared() now loads only with a module that defines a shared() value: pages without one drop 448 B, pages with one gain 270 to 349 B.",
+			"date": "2026-12-26"
 		}
 	]
 }
