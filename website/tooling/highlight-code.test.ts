@@ -2,10 +2,12 @@ import { expect, test } from 'vitest';
 import {
 	addQuickInfoHovers,
 	addTsrxHovers,
+	disposeHighlighter,
 	getHighlighter,
 	renderFence,
 	signaturePainter,
 } from './highlight-code.ts';
+import { LIGHT_THEME } from './shiki-surface.ts';
 import { plainDoc } from './twoslash-quickinfo.ts';
 import { ColourTable, DocRegistry, paneLines } from './ui-code-runs.ts';
 
@@ -113,4 +115,12 @@ test('a doc pointed at twice keeps one copy of its title runs', () => {
 		{ id: 's0', text: 'state', class: 'tsrx-tip-code' },
 		{ id: 's1', text: ' · Watched value' },
 	]);
+});
+
+test('a closed dev server gives its highlighter back, and the next fence gets a working one', async () => {
+	const closed = await getHighlighter();
+	await disposeHighlighter();
+	expect(() => closed.codeToHtml('let a = 1', { lang: 'tsrx', theme: LIGHT_THEME })).toThrow('disposed');
+	const next = await getHighlighter();
+	expect(next.codeToHtml('let a = 1', { lang: 'tsrx', theme: LIGHT_THEME })).toContain('let');
 });

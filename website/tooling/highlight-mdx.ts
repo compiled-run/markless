@@ -3,7 +3,7 @@ import type { Plugin } from 'vite';
 import type { MdxRoutePart as RouterMdxRoutePart } from '../../packages/router/src/vite/runtime/mdx-route.ts';
 import * as core from '@markless/core';
 import { frameCodeBlocks } from '../components/docs/snippet/torn-strip.ts';
-import { countElements, elementTags, highlightFences } from './highlight-code.ts';
+import { countElements, disposeHighlighter, elementTags, highlightFences } from './highlight-code.ts';
 import { closeSharedFencePool } from './fence-pool.ts';
 
 type MdxRoutePart = RouterMdxRoutePart & { readonly html: string };
@@ -181,7 +181,9 @@ export function highlightMdx(): Plugin {
 	return {
 		name: 'compiled-website:highlight-mdx',
 		// Vite runs this when a build finishes and when a dev server closes.
-		closeBundle: () => closeSharedFencePool(),
+		closeBundle: async () => {
+			await Promise.all([closeSharedFencePool(), disposeHighlighter()]);
+		},
 		transform: {
 			filter: { id: /\.mdx(?:$|\?)/ },
 			async handler(code: string, id: string) {
