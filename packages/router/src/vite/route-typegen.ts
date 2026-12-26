@@ -39,7 +39,14 @@ export function routeTypegenPlugin(): Plugin {
 			await writeRouteTypes(this.fs, root);
 		},
 		async watchChange() {
-			await writeRouteTypes(this.fs, root);
+			// Thrown here, one refused page file would stop Vite from handling the change, and later pages with it.
+			try {
+				await writeRouteTypes(this.fs, root);
+			} catch (error) {
+				this.environment.logger.error(error instanceof Error ? error.message : String(error), {
+					timestamp: true,
+				});
+			}
 		},
 	};
 }

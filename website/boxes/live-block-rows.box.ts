@@ -1,5 +1,6 @@
 import { box } from '@async/witness';
 import { chromium, expect } from '@playwright/test';
+import { unwatched } from '../../scripts/test-utils/unwatched-box.ts';
 
 // Every live block on a page is rooted at a component of the same name; a row added in one that is not the page's last must still render from its own block.
 export default box(
@@ -9,9 +10,7 @@ export default box(
 		modes: ['dev'],
 	},
 	async ({ pipeline, receipt }) => {
-		const server = await pipeline.dev({
-			config: (config) => ({ ...config, server: { ...config.server, watch: null } }),
-		});
+		const server = await pipeline.dev({ config: unwatched });
 		const browser = await chromium.launch({ headless: true });
 		const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
 		const errors: string[] = [];

@@ -1,6 +1,6 @@
 import { PROTOCOL_IDLE_EVENT_NAME, PROTOCOL_VISIBLE_EVENT_NAME } from '@markless/serializer';
 import { isEventAttribute, normalizeEventName } from '../../ast/events.ts';
-import type { Node } from 'yuku';
+import type { Node } from '@markless/yuku/yuku';
 import { getIdentifierName } from '../../ast/nodes.ts';
 import {
 	getElementAttributes,

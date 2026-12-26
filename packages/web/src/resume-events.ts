@@ -33,6 +33,7 @@ import {
 } from './event-current-target.ts';
 import type { OverlayFocusOriginHost } from './overlay-handoff.ts';
 import type {
+	ArmRegisteringRoot,
 	ResumeArmRegistration,
 	ElementHandleRegistry,
 	ResumeAsyncBoundaryRecord,
@@ -347,7 +348,7 @@ export function createEventWiring(input: {
 	readonly behaviorHostIdsForAncestors: (element: ResumeDomElement | undefined) => string[];
 	readonly delegatedTriggers?: ResumeRuntimeInput['delegatedTriggers'];
 	readonly asyncBoundaries?: () => Iterable<ResumeAsyncBoundaryRecord>;
-	readonly failEnclosingCatch?: (element: ResumeDomElement, error: unknown) => Promise<boolean>;
+	readonly failEnclosingCatch?: (element: ResumeDomElement, error: unknown) => Promise<boolean | undefined>;
 }) {
 	const readHandle = marklessHandleFocusReader(input.elementHandles.get);
 	const eventRecords = new WeakMap<ResumeDomElement, Map<string, ResumeEventRecord>>();
@@ -1078,7 +1079,6 @@ async function marklessLogInteraction(input: {
 	}
 }
 
-type ArmRegisteringRoot = { readonly __marklessArmRegistering?: ReadonlySet<ResumeArmRegistration> };
 type PressTurn = {
 	readonly entries: Set<ResumeArmRegistration>;
 	readonly started: Promise<void>;

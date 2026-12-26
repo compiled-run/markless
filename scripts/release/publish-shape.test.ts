@@ -12,7 +12,7 @@ import {
 	MARKLESS_SOURCE_ENDING_PATTERN,
 } from '../../packages/compiler/src/source-files.ts';
 import rootConfig from '../../vite.config.ts';
-import { RELEASED_ELSEWHERE, releasePackages } from './release-packages.mjs';
+import { dependencyProblem, releasePackages } from './release-packages.mjs';
 
 const repoRoot = resolve(import.meta.dirname, '../..');
 
@@ -262,15 +262,18 @@ describe('publish manifest shape', () => {
 		test(`${packageName} workspace dependencies stay on the workspace protocol`, () => {
 			const manifest = readManifest(packageName);
 			for (const [dependency, range] of Object.entries(manifest.dependencies ?? {})) {
-				if (dependency.startsWith('@markless/') && !RELEASED_ELSEWHERE.has(dependency)) {
-					expect(
-						range.startsWith('workspace:'),
-						`${packageName} -> ${dependency} must be workspace: so pnpm rewrites it`,
-					).toBe(true);
-				}
+				const problem = dependencyProblem(dependency, range);
+				expect(problem, `${packageName}: ${problem}`).toBeNull();
 			}
 		});
 	}
+
+	test('a package of this repo needs workspace:, one released elsewhere is pinned by version', () => {
+		expect(dependencyProblem('@markless/core', 'workspace:*')).toBeNull();
+		expect(dependencyProblem('@markless/core', '0.27.0')).toContain('workspace: protocol');
+		expect(dependencyProblem('@markless/yuku', '0.11.0')).toBeNull();
+		expect(dependencyProblem('pathe', 'link:../pathe')).toContain('would not resolve');
+	});
 
 	// The router vite plugin serves these files as APP-CONTEXT virtual entries:
 	// the consumer app's vite compiles them so import.meta.glob('/pages/**')

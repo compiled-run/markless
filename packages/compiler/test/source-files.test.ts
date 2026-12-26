@@ -5,6 +5,7 @@ import {
 	isMarklessSourceFile,
 	MARKLESS_SOURCE_ENDINGS,
 	MARKLESS_SOURCE_ID,
+	refuseOldEnding,
 	withoutMarklessEnding,
 } from '../src/source-files.ts';
 
@@ -39,6 +40,16 @@ test('a .tsrx file is refused with the command that renames it', async () => {
 		await expect(compile(filename)).rejects.toThrow(
 			"MARKLESS_TSRX_FILE_UNSUPPORTED: /app/a.tsrx ends in .tsrx, which Markless does not read. Rename the project's files with: npx create-markless upgrade tsui",
 		);
+});
+
+test.each([
+	['/app/node_modules/@markless/ui/dist/button.tsrx', '@markless/ui'],
+	['/app/node_modules/.pnpm/notices@1.0.0/node_modules/notices/a.tsrx', 'notices'],
+	['C:\\app\\node_modules\\notices\\a.tsrx', 'notices'],
+])('a .tsrx file of an installed package names the package to update: %s', (path, owner) => {
+	expect(() => refuseOldEnding(path)).toThrow(
+		`MARKLESS_TSRX_FILE_UNSUPPORTED: ${path} ends in .tsrx, which Markless does not read. The file belongs to the installed package ${owner}: update ${owner} to a version with .tsui files`,
+	);
 });
 
 test('the type checker reports a .tsrx file with the same words', () => {

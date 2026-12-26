@@ -1,4 +1,4 @@
-import { parse, type Diagnostic, type ModuleExportName, type SourceFile } from 'yuku';
+import { parse, type Diagnostic, type ModuleExportName, type SourceFile } from '@markless/yuku/yuku';
 
 export interface ParsedModule {
 	readonly file: SourceFile;

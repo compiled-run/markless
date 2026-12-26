@@ -1,6 +1,6 @@
 import { parse } from '@markless/yuku';
-import { TokenKind, walk, type Node, type NodeType, type Reference, type SourceFile } from 'yuku';
-import { is } from 'yuku/utils';
+import { TokenKind, walk, type Node, type NodeType, type Reference, type SourceFile } from '@markless/yuku/yuku';
+import { is } from '@markless/yuku/yuku/utils';
 import { marklessAttributeName } from '@markless/web/fns/attribute-name';
 import { lowerEmptyArms } from './ast/empty-arm.ts';
 import { isMarklessSourceFile, refuseOldEnding } from './source-files.ts';
@@ -230,6 +230,11 @@ export function resetParseCache(): void {
 	parseCacheSize = 0;
 	parseCacheHits = 0;
 	parseCacheMisses = 0;
+}
+
+export function forgetParsedSource(source: string): void {
+	parseCacheSize -= parseCache.get(source)?.size ?? 0;
+	parseCache.delete(source);
 }
 
 /** Test-only. Deep-freezes every shared tree, so a pass that mutates one throws here instead of leaking into the next compile of the same source. */

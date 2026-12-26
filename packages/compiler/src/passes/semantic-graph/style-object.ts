@@ -7,8 +7,8 @@ import {
 	type ObjectExpression,
 	type Property,
 	type SpreadElement,
-} from 'yuku';
-import { is } from 'yuku/utils';
+} from '@markless/yuku/yuku';
+import { is } from '@markless/yuku/yuku/utils';
 import { getIdentifierName, staticKey } from '../../ast/nodes.ts';
 import { expressionSource } from '../../ast/source.ts';
 import { moduleSemantics, type ModuleBinding, type ModuleSemantics } from './shared-ast.ts';

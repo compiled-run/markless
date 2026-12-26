@@ -7,6 +7,8 @@ export type ResumeArmRegistration = {
 	readonly settled: Promise<boolean>;
 	readonly holds: (node: unknown) => boolean;
 };
+// Arms and rows whose content shows before their records do.
+export type ArmRegisteringRoot = { readonly __marklessArmRegistering?: ReadonlySet<ResumeArmRegistration> };
 // `element<T[]>()` answers every live element it is bound to, in document
 // order; every other handle answers the one element or undefined.
 export type ResumeElementHandleValue =
@@ -44,6 +46,8 @@ export type ResumeDomElement = Element & {
 	// The arm each flipping branch shows, for rows written straight into an arm.
 	__marklessBranchArms?: Map<string, ResumeBranchArmEntry>;
 	__marklessShownAsyncArm?: (boundaryId: string) => ShownAsyncArm | undefined;
+	/** Set in debug builds: whether a @try has settled once. */
+	__marklessDebugSettledContent?: (boundaryId: string) => boolean;
 	// Set on a keyed row's root when its repeat wires the row: the items that row names, read at dispatch.
 	__marklessRowLocals?: () => Record<string, unknown>;
 	__marklessRepeatRows?: Map<string, () => ReadonlyArray<ResumeRowRoot>>;

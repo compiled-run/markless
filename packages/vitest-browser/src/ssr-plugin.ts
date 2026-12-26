@@ -4,6 +4,8 @@ import { fileURLToPath } from 'node:url';
 import { isMarklessSourceFile } from '@markless/compiler/source-files';
 import { dirname, isAbsolute, resolve } from 'pathe';
 import type { Plugin, ViteDevServer } from 'vite';
+// Vitest's types add the `test` field to Vite's config.
+import type {} from 'vitest/config';
 import type { BrowserCommand } from 'vitest/node';
 // The production island merge itself. Reached by path because @markless/router
 // is not a dependency of this test-only package; emulating it here would make
