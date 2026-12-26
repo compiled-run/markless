@@ -100,6 +100,8 @@ export type ResumeBranchArmEntry = {
 	start?: ResumeDomComment;
 	end?: ResumeDomComment;
 	readonly listeners: Set<() => void>;
+	/** Keeps the items an arm being prepared was drawn from; the returned call hands them to the rows it is about to show. */
+	hold?: (arm: number | undefined) => () => void;
 };
 export type ResumeDomEvent = {
 	readonly type: string;

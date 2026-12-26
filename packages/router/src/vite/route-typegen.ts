@@ -17,7 +17,7 @@ export type RouteTypegenFileSystem = {
 	mkdir(path: string, options?: { recursive?: boolean }): Promise<unknown>;
 	readdir(path: string, options?: { withFileTypes?: true }): Promise<RouteTypegenDirent[]>;
 	readFile(path: string, options: { encoding: 'utf8' }): Promise<string>;
-	writeFile(path: string, data: string, options?: { encoding?: 'utf8' }): Promise<void>;
+	writeFile(path: string, data: string, options?: { encoding?: 'utf8'; flag?: 'r+' }): Promise<void>;
 };
 
 export type RouteTypegenDirent = {
@@ -45,8 +45,9 @@ export function routeTypegenPlugin(): Plugin {
 		watchChange(_file, { event }) {
 			if (event === 'update') return;
 			const { logger } = this.environment;
+			const { fs } = this;
 			written = written
-				.then(() => writeTypes(bundlerFiles, root))
+				.then(() => updateTypes(fs, root))
 				.catch((error) => {
 					logger.error(error instanceof Error ? error.message : String(error), {
 						timestamp: true,
@@ -86,6 +87,32 @@ const bundlerFiles: RouteFiles = {
 };
 
 async function writeTypes(files: RouteFiles, root: string): Promise<void> {
+	const text = await routeTypesOf(files, root);
+	const path = join(root, routeTypesOutputPath);
+	if ((await files.read(path)) !== text) await files.write(path, text);
+}
+
+// Only a file that is there: a build may be emptying the output folder, and it writes the types itself afterwards.
+async function updateTypes(fs: Pick<RouteTypegenFileSystem, 'writeFile'>, root: string): Promise<void> {
+	const text = await routeTypesOf(bundlerFiles, root);
+	const path = join(root, routeTypesOutputPath);
+	try {
+		const current = await bundlerFiles.read(path);
+		if (current === undefined || current.trimEnd() === text.trimEnd()) return;
+		// 'r+' never creates the file, which the bundler's writer always does, but keeps what is past the new end: line breaks cover it.
+		const uncovered = Math.max(0, byteLength(current) - byteLength(text));
+		await fs.writeFile(path, text + '\n'.repeat(uncovered), { encoding: 'utf8', flag: 'r+' });
+	} catch (error) {
+		// The build took the file away in between.
+		if ((await bundlerFiles.read(path)) !== undefined) throw error;
+	}
+}
+
+function byteLength(text: string): number {
+	return new TextEncoder().encode(text).length;
+}
+
+async function routeTypesOf(files: RouteFiles, root: string): Promise<string> {
 	if ((await files.read(join(root, 'document.tsrx'))) !== undefined)
 		refuseOldEnding('document.tsrx');
 	const manifest = buildRouteManifestFromFileIds(
@@ -95,9 +122,7 @@ async function writeTypes(files: RouteFiles, root: string): Promise<void> {
 		manifest,
 		await discoverFiles(files, root, API_DIR, ENDPOINT_EXTENSIONS),
 	);
-	const path = join(root, routeTypesOutputPath);
-	const text = createRouteTypesDeclaration(manifest);
-	if ((await files.read(path)) !== text) await files.write(path, text);
+	return createRouteTypesDeclaration(manifest);
 }
 
 export function discoverPageFiles(root: string): Promise<string[]> {
