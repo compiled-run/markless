@@ -976,8 +976,9 @@ function enclosingRootPathFor(
  * projected INTO an outside root from inside the repeat carries the row in its
  * own path regardless. The walk below chops segments off the right, so a leading
  * `r:<key>:` blocks it from ever reaching that root. Rows are asked first, so a
- * per-row root always wins over the row-free reading; only a path no rendered
- * row answers is asked again with its rows dropped.
+ * per-row root always wins over the row-free reading; a path no rendered row
+ * answers drops its innermost row and asks again, so a root standing in an outer
+ * row still answers the parts of a list inside it.
  */
 function marklessWidgetRootPathThroughRows(
 	graphNodeId: string,
@@ -986,9 +987,15 @@ function marklessWidgetRootPathThroughRows(
 ): string {
 	// A root above the first row is the row-free walk's to answer: it also sees any deeper root the row hid.
 	const rowStart = instancePath.search(ROW_SEGMENT);
-	const withRows = widgetRootPathFor(graphNodeId, instancePath, registry, rowStart);
-	if (withRows !== undefined || rowStart < 0) return withRows ?? '';
-	return widgetRootPathFor(graphNodeId, instancePath.replace(ROW_SEGMENT, ''), registry) ?? '';
+	let found = widgetRootPathFor(graphNodeId, instancePath, registry, rowStart);
+	if (found !== undefined || rowStart < 0) return found ?? '';
+	const rows = [...instancePath.matchAll(ROW_SEGMENT)];
+	while (found === undefined && rows.length) {
+		const { index, 0: row } = rows.pop()!;
+		instancePath = instancePath.slice(0, index) + instancePath.slice(index + row.length);
+		found = widgetRootPathFor(graphNodeId, instancePath, registry, rows.length ? rowStart : 0);
+	}
+	return found ?? '';
 }
 
 /**
