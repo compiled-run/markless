@@ -4,10 +4,9 @@ import {
 	type LinkedModuleChildResolution,
 	linkedRouteArtifactRegistration,
 	planRenderDataModule,
-	parseJavaScriptModule,
 	renderDataClaimManifest,
 } from '@markless/compiler';
-import { parseSync } from 'rolldown/utils';
+import { parseModule } from '../build/chunk-ast.ts';
 import { invalidateAllGeneratedModules } from '../dev-invalidation.ts';
 import {
 	delegateLoadOptions,
@@ -466,40 +465,21 @@ export function clearModuleSpecifiers(): void {
 export function moduleSpecifiers(code: string): readonly string[] {
 	let specifiers = specifiersByCode.get(code);
 	if (specifiers) return specifiers;
-	specifiers = recordedModuleSpecifiers(code) ?? treeModuleSpecifiers(code);
+	specifiers = readModuleSpecifiers(code);
 	if (specifiersByCode.size >= SPECIFIERS_LIMIT)
 		specifiersByCode.delete(specifiersByCode.keys().next().value!);
 	specifiersByCode.set(code, specifiers);
 	return specifiers;
 }
 
-// The parser's module record lists import and re-export sources without building the data literals' tree.
-function recordedModuleSpecifiers(code: string): string[] | undefined {
-	const { module, errors } = parseSync('module.js', code);
-	if (errors.length) return undefined;
-	const statements: Array<{ readonly start: number; readonly source: string }> = [];
-	for (const statement of module.staticImports)
-		statements.push({ start: statement.start, source: statement.moduleRequest.value });
-	for (const statement of module.staticExports) {
-		if (statement.entries.length === 0) return undefined;
-		const request = statement.entries[0]!.moduleRequest;
-		if (request) statements.push({ start: statement.start, source: request.value });
-	}
-	return statements.sort((a, b) => a.start - b.start).map((statement) => statement.source);
-}
-
-function treeModuleSpecifiers(code: string): string[] {
-	const program = parseJavaScriptModule(code) as unknown as {
-		body: Array<{ type: string; source?: { value?: unknown } }>;
-	};
-	return program.body.flatMap((statement) =>
-		(statement.type === 'ImportDeclaration' ||
-			statement.type === 'ExportNamedDeclaration' ||
-			statement.type === 'ExportAllDeclaration') &&
-		typeof statement.source?.value === 'string'
-			? [statement.source.value]
-			: [],
-	);
+// The parser lists import and re-export sources without building the data literals' tree.
+function readModuleSpecifiers(code: string): string[] {
+	const { file, errors } = parseModule(code);
+	if (errors[0]) throw new SyntaxError(errors[0].message);
+	const sources = [...file.imports.filter(({ kind }) => kind !== 'dynamic'), ...file.exports]
+		.flatMap(({ node, specifier }) => (specifier === null ? [] : [{ at: node.start, specifier }]))
+		.sort((a, b) => a.at - b.at);
+	return [...new Set(sources.map(({ specifier }) => specifier))];
 }
 
 // Empty when the analysis found no attach or onVisible, so an importer that needs neither ships nothing.
