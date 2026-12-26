@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import ts from 'typescript';
+import { syntaxErrors } from '../../../scripts/test-utils/typescript.ts';
 import { compileTsrxForTypeService, compile_to_volar_mappings } from '../src/type-service.ts';
 
 test('compileTsrxForTypeService returns a Volar-shaped AST-backed type-service artifact', () => {
@@ -62,12 +62,7 @@ test('a destructured component parameter is declared as props, and each destruct
 		expect(result.errors).toEqual([]);
 		expect(result.code).toMatch(/\(props(: |\?)/);
 		expect(result.code).toContain(': typeof props) =>');
-		const parsed = ts.transpileModule(result.code, {
-			fileName: 'Shape.tsx',
-			reportDiagnostics: true,
-			compilerOptions: { jsx: ts.JsxEmit.Preserve },
-		});
-		expect(parsed.diagnostics).toEqual([]);
+		expect(syntaxErrors(result.code)).toEqual([]);
 		const parameter = (result.sourceAst.body[0] as any).declaration;
 		const fn =
 			parameter.type === 'VariableDeclaration' ? parameter.declarations[0].init : parameter;
@@ -151,7 +146,7 @@ test('compileTsrxForTypeService maps TSUI control-flow expressions through gener
 	expect(result.errors).toEqual([]);
 	expect(result.code).toContain("if (ready && kind === 'a')");
 	expect(result.code).toContain('switch (kind)');
-	expect(formatParseDiagnostics(result.code)).toEqual([]);
+	expect(syntaxErrors(result.code)).toEqual([]);
 	expect(result.code).not.toContain('@case');
 	expect(result.code).toContain('return <section>');
 	expectExactMapping(result, source, "ready && kind === 'a'");
@@ -174,7 +169,7 @@ test('compileTsrxForTypeService returns parseable TSX when a component renders o
 		const result = compileTsrxForTypeService(source, `${construct}.tsui`, { loose: true });
 
 		expect(result.errors, construct).toEqual([]);
-		expect(formatParseDiagnostics(result.code), construct).toEqual([]);
+		expect(syntaxErrors(result.code), construct).toEqual([]);
 		expectExactMapping(result, source, 'props.items.length');
 	}
 });
@@ -202,7 +197,7 @@ test('compileTsrxForTypeService keeps sibling markup inside control-flow arms pa
 	const result = compileTsrxForTypeService(source, 'Rows.tsui', { loose: true });
 
 	expect(result.errors).toEqual([]);
-	expect(formatParseDiagnostics(result.code)).toEqual([]);
+	expect(syntaxErrors(result.code)).toEqual([]);
 	expectExactMapping(result, source, 'rows.length');
 	expectExactMapping(result, source, 'row.name');
 });
@@ -230,7 +225,7 @@ test('compileTsrxForTypeService emits the ruled TSX envelopes for child construc
 	const compact = result.code.replace(/\s+/g, ' ');
 
 	expect(result.errors).toEqual([]);
-	expect(formatParseDiagnostics(result.code)).toEqual([]);
+	expect(syntaxErrors(result.code)).toEqual([]);
 	expect(compact).toContain(
 		"{(() => { if (value.kind === 'a') return <><span>{value.label}</span></>; else if (value.kind === 'b') return <>{(() => {const doubled = value.count * 2; return <><span>{doubled}</span></>;})()}</>; else return <><span>other</span></>; })()}",
 	);
@@ -284,7 +279,7 @@ test('compileTsrxForTypeService reuses the ruled construct expression outside JS
 	const compact = result.code.replace(/\s+/g, ' ');
 
 	expect(result.errors).toEqual([]);
-	expect(formatParseDiagnostics(result.code)).toEqual([]);
+	expect(syntaxErrors(result.code)).toEqual([]);
 	expect(compact).toContain(
 		'const chosen = (() => { if (ready) return <><span>yes</span></>; else return <><span>no</span></>; })();',
 	);
@@ -309,7 +304,7 @@ test('compileTsrxForTypeService lowers nested statement containers and expressio
 	const result = compileTsrxForTypeService(source, 'Blocks.tsui', { loose: true });
 
 	expect(result.errors).toEqual([]);
-	expect(formatParseDiagnostics(result.code)).toEqual([]);
+	expect(syntaxErrors(result.code)).toEqual([]);
 	expect(result.code).not.toContain('@{');
 	expect(result.code).not.toContain('@if');
 	expect(result.code).toContain('return <section>');
@@ -332,7 +327,7 @@ export function Spread({ attrs, id }: Props) @{
 	const result = compileTsrxForTypeService(source, 'Spread.tsui', { loose: true });
 
 	expect(result.errors).toEqual([]);
-	expect(formatParseDiagnostics(result.code)).toEqual([]);
+	expect(syntaxErrors(result.code)).toEqual([]);
 	expect(result.code).toContain('<section {...attrs} data-id={id}>{id}</section>');
 	expectExactMapping(result, source, 'attrs');
 	expectExactMapping(result, source, 'id');
@@ -349,7 +344,7 @@ test('compileTsrxForTypeService preserves fragments as TSX parser output', () =>
 	const result = compileTsrxForTypeService(source, 'Fragmented.tsui', { loose: true });
 
 	expect(result.errors).toEqual([]);
-	expect(formatParseDiagnostics(result.code)).toEqual([]);
+	expect(syntaxErrors(result.code)).toEqual([]);
 	expect(result.code).toContain('return <>');
 	expect(result.code).toContain('<header>{title}</header>');
 	expect(result.code).toContain('<span>{count + 1}</span>');
@@ -506,14 +501,6 @@ function expectExactMapping(
 	).toBeDefined();
 }
 
-function formatParseDiagnostics(source: string): string[] {
-	return ts
-		.createSourceFile('virtual.tsx', source, ts.ScriptTarget.ES2022, true, ts.ScriptKind.TSX)
-		.parseDiagnostics.map((diagnostic) =>
-			ts.flattenDiagnosticMessageText(diagnostic.messageText, '\n'),
-		);
-}
-
 test('compileTsrxForTypeService declares the @catch bindings as function parameters', () => {
 	const source = `export function Retry(props: { load: () => Promise<string> }) @{
 	<section>
@@ -524,7 +511,7 @@ test('compileTsrxForTypeService declares the @catch bindings as function paramet
 	const result = compileTsrxForTypeService(source, 'Retry.tsui', { loose: false });
 
 	expect(result.errors).toEqual([]);
-	expect(formatParseDiagnostics(result.code)).toEqual([]);
+	expect(syntaxErrors(result.code)).toEqual([]);
 	expect(result.code.replace(/\s+/g, ' ')).toContain('return ((failure: any, again: () => void) => {');
 	expect(result.code.replace(/\s+/g, ' ')).toContain('})(__caught, () => {});');
 	expectExactMapping(result, source, 'again');

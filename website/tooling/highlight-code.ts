@@ -352,7 +352,7 @@ export async function renderFence(
 			highlighter.getTheme(DARK_THEME).fg,
 		),
 		code,
-		hasQuickInfo(fenceLanguage) ? quickInfo().queryFence(code, fenceLanguage) : [],
+		hasQuickInfo(fenceLanguage) ? await quickInfo().queryFence(code, fenceLanguage) : [],
 		signaturePainter(highlighter),
 	);
 	return addTsuiHovers(typed).replace(

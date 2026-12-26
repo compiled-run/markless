@@ -4,5 +4,5 @@
 		"tsui": "html"
 	},
 	"js/ts.experimental.useTsgo": true,
-	"js/ts.tsdk.path": "scripts/typescript-7/node_modules/typescript"
+	"js/ts.tsdk.path": "node_modules/typescript"
 }

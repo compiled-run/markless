@@ -1,14 +1,19 @@
 import { readFileSync } from 'node:fs';
-import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
+import { messages, STRICT_OPTIONS, typeDiagnostics } from '../../../../scripts/test-utils/typescript.ts';
 import { CHECK, drawing, ERRORS, VARIANTS, wrap } from './editor.ts';
 import { compactArt } from '../ink/compact-path.ts';
 
 const art = drawing();
 const page = readFileSync(new URL('../../../pages/tooling/type-checking.mdx', import.meta.url), 'utf8');
-const D = (ts as unknown as { Diagnostics: Record<string, { code: number; message: string }> }).Diagnostics;
-const fill = (template: string, ...args: string[]) => args.reduce((text, arg, i) => text.replace('{' + i + '}', arg), template);
 const text = (runs: { t: string }[]) => runs.map((r) => r.t).join('');
+
+/** What TypeScript itself says about one line of code. */
+const printed = (code: string) => {
+	const file = '/figure.ts';
+	const found = typeDiagnostics([file], STRICT_OPTIONS, new Map([[file, `${code}\nexport {};`]]));
+	return found.map((error, i) => ({ code: error.code, message: messages(found)[i] }));
+};
 
 describe('type checking figure', () => {
 	it('draws the same scene twice', () => {
@@ -26,8 +31,8 @@ export const art: ReturnType<typeof drawing> = ${JSON.stringify(compactArt(art),
 
 	// The values came from running the type check on this card.tsui and avatar.tsui.
 	it('shows the messages TypeScript prints for these two mistakes', () => {
-		expect(ERRORS.size).toMatchObject({ code: D.Type_0_is_not_assignable_to_type_1!.code, message: fill(D.Type_0_is_not_assignable_to_type_1!.message, 'string', 'number') });
-		expect(ERRORS.titel).toMatchObject({ code: D.Cannot_find_name_0_Did_you_mean_1!.code, message: fill(D.Cannot_find_name_0_Did_you_mean_1!.message, 'titel', 'title') });
+		expect(ERRORS.size).toMatchObject(printed("declare const size: string; export const width: number = size;")[0]!);
+		expect(ERRORS.titel).toMatchObject(printed("const title = 'Hello'; void title; void titel;")[0]!);
 		expect(text(VARIANTS.size.wrong)).toContain('<Avatar size="large" />');
 		expect(text(VARIANTS.titel.wrong)).toContain('{titel}');
 	});

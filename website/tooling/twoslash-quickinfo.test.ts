@@ -1,11 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { afterAll, beforeAll, expect, test } from 'vitest';
 import { analyzeModule as analyze, findAll } from '../../packages/compiler/src/js-ast.ts';
-import { beforeAll, expect, test } from 'vitest';
-import ts from 'typescript';
 import { PAGES_DIR, shippedPages } from './docs-pages.ts';
 import { HTML_ELEMENTS, SVG_ELEMENTS } from './html-elements.ts';
-import { createQuickInfoService, readableSignature } from './twoslash-quickinfo.ts';
+import { createQuickInfoService, readableSignature, recordQuickInfoInputs } from './twoslash-quickinfo.ts';
 
 const fences = (file: string) =>
 	[
@@ -19,24 +18,38 @@ const files = gridlist.find((text) => text.includes('function Files()'))!;
 const multiple = gridlist.find((text) => text.startsWith('<gridlist.root multiple'))!;
 const wrap = gridlist.find((text) => text.startsWith('<gridlist.root wrap'))!;
 
-// The language service is shared and loads each package's types once (4.3 s on an M-series laptop, past 5 s inside one test on a CI runner): pay that here.
-beforeAll(() => {
-	createQuickInfoService().queryFence(
+const reads: string[] = [];
+let coldMs = 0;
+
+// The language server is shared and loads each package's types once (1.3 to 6 s on an M-series laptop): pay that here.
+beforeAll(async () => {
+	recordQuickInfoInputs({
+		read: (path) => reads.push(path),
+		fileExists() {},
+		directoryExists() {},
+		realpath() {},
+		unrepeatable() {},
+	});
+	const start = performance.now();
+	await createQuickInfoService().queryFence(
 		"import { state } from '@markless/core';\nimport { gridlist } from '@markless/ui';\nexport const warm = [state, gridlist];",
 		'tsui',
 	);
+	coldMs = performance.now() - start;
 }, 60_000);
 
-test.each([cups, files])('incomplete fences do not reuse the preceding document: %s', (prior) => {
+afterAll(() => recordQuickInfoInputs(undefined));
+
+test.each([cups, files])('incomplete fences do not reuse the preceding document: %s', async (prior) => {
 	const service = createQuickInfoService();
-	expect(service.queryFence(prior, 'tsui').length).toBeGreaterThan(0);
-	const first = service.queryFence(multiple, 'tsui');
+	expect((await service.queryFence(prior, 'tsui')).length).toBeGreaterThan(0);
+	const first = await service.queryFence(multiple, 'tsui');
 	expect(first).toEqual([]);
-	expect(service.queryFence(wrap, 'tsui')).toEqual([]);
-	expect(service.queryFence(multiple, 'tsui')).toBe(first);
+	expect(await service.queryFence(wrap, 'tsui')).toEqual([]);
+	expect(await service.queryFence(multiple, 'tsui')).toBe(first);
 });
 
-test('different incomplete tags and two callers keep their own fence results', () => {
+test('different incomplete tags and two callers keep their own fence results', async () => {
 	const first = createQuickInfoService(),
 		second = createQuickInfoService();
 	const source = `import { state as cell } from '@markless/core';
@@ -44,16 +57,16 @@ export default function Thermometer() @{
  let temperature=cell(23);
  <output>{temperature}</output>
 }`;
-	const expected = first.queryFence(source, 'tsui');
+	const expected = await first.queryFence(source, 'tsui');
 	expect(expected.some((info) => info.signature.includes('Thermometer'))).toBe(true);
-	expect(second.queryFence('<weather.reading degrees={temperature}>', 'tsui')).toEqual([]);
-	expect(first.queryFence(source, 'tsui')).toEqual(expected);
-	expect(second.queryFence(source, 'tsui')).toEqual(expected);
+	expect(await second.queryFence('<weather.reading degrees={temperature}>', 'tsui')).toEqual([]);
+	expect(await first.queryFence(source, 'tsui')).toEqual(expected);
+	expect(await second.queryFence(source, 'tsui')).toEqual(expected);
 });
 
-test('valid imported property documentation and source spans remain available', () => {
+test('valid imported property documentation and source spans remain available', async () => {
 	const service = createQuickInfoService();
-	const infos = service.queryFence(files, 'tsui');
+	const infos = await service.queryFence(files, 'tsui');
 	const info = infos.find(
 		(entry) => files.slice(entry.start, entry.start + entry.length) === 'multiple',
 	);
@@ -65,57 +78,59 @@ test('valid imported property documentation and source spans remain available', 
 		expect(entry.start).toBeGreaterThanOrEqual(0);
 		expect(entry.start + entry.length).toBeLessThanOrEqual(files.length);
 	}
-	expect(service.queryFence('unknownIdentifier;', 'unsupported')).toEqual([]);
+	expect(await service.queryFence('unknownIdentifier;', 'unsupported')).toEqual([]);
 });
 
-test('a previous synthetic root cannot supply a global to another fence', () => {
+test('a previous synthetic root cannot supply a global to another fence', async () => {
 	const first = createQuickInfoService(),
 		second = createQuickInfoService();
-	first.queryFence('const priorFenceOnly = 73;', 'tsui');
-	const infos = second.queryFence('priorFenceOnly;', 'tsui');
+	await first.queryFence('const priorFenceOnly = 73;', 'tsui');
+	const infos = await second.queryFence('priorFenceOnly;', 'tsui');
 	expect(infos.some((info) => info.signature.includes('73'))).toBe(false);
 	expect(infos.some((info) => info.signature.includes('const priorFenceOnly'))).toBe(false);
 });
 
-test('explicit global declarations remain isolated to their fence', () => {
+test('explicit global declarations remain isolated to their fence', async () => {
 	const service = createQuickInfoService();
-	const original = service.queryFence(
+	const original = await service.queryFence(
 		'export {}; declare global { var declaredFenceValue: "fence-only"; } declaredFenceValue;',
 		'tsui',
 	);
 	expect(original.some((info) => info.signature.includes('fence-only'))).toBe(true);
-	const next = service.queryFence('declaredFenceValue;', 'tsui');
+	const next = await service.queryFence('declaredFenceValue;', 'tsui');
 	expect(next.some((info) => info.signature.includes('fence-only'))).toBe(false);
 });
 
-test('switching fences retains parsed imported type documents', () => {
-	const timing = (
-		ts as typeof ts & {
-			performance: {
-				enable(): void;
-				disable(): void;
-				getCount(mark: string): number;
-			};
-		}
-	).performance;
+test('switching fences keeps the imported types loaded', async () => {
 	const service = createQuickInfoService();
-	timing.enable();
-	try {
-		service.queryFence(
-			"import { state } from '@markless/core';\nexport const score = state(2);",
-			'tsui',
-		);
-		service.queryFence('const unrelatedValue = 10;', 'tsui');
-		const before = timing.getCount('beforeParse');
-		const infos = service.queryFence(
-			"import { state } from '@markless/core';\nexport const temperature = state(3);",
-			'tsui',
-		);
-		expect(infos.some((info) => info.signature.includes('temperature'))).toBe(true);
-		expect(timing.getCount('beforeParse') - before).toBeLessThan(10);
-	} finally {
-		timing.disable();
-	}
+	await service.queryFence('const unrelatedValue = 10;', 'tsui');
+	expect(reads.some((path) => path.includes('packages/core/'))).toBe(true);
+	const before = reads.length;
+	const start = performance.now();
+	const infos = await service.queryFence(
+		"import { state } from '@markless/core';\nexport const temperature = state(3);",
+		'tsui',
+	);
+	expect(infos.some((info) => info.signature.includes('temperature'))).toBe(true);
+	expect(reads.length - before).toBeLessThan(10);
+	expect(performance.now() - start).toBeLessThan(coldMs / 2);
+});
+
+test('a hover shows the doc without its tags, and no path of the build machine', async () => {
+	const source = `import { gridlist } from '@markless/ui';
+/**
+ * How long tea steeps.
+ *
+ * @returns minutes
+ */
+export function steep() { return gridlist ? 4 : 5; }`;
+	const infos = await createQuickInfoService().queryFence(source, 'tsui');
+	const at = (word: string) => infos.find((info) => info.start === source.indexOf(word));
+	expect(at('gridlist')?.signature).toBe('import gridlist');
+	expect(at('steep()')).toMatchObject({
+		signature: 'function steep(): 4 | 5',
+		doc: 'How long tea steeps.',
+	});
 });
 
 const OPENERS: Readonly<Record<string, string>> = { ')': '(', ']': '[', '}': '{' };
@@ -143,8 +158,8 @@ export default function Visitor() @{
 	</section>
 }`;
 
-test('every hover is a whole type, and a tag hover names the element instead of its attribute type', () => {
-	const infos = createQuickInfoService().queryFence(elements, 'tsui');
+test('every hover is a whole type, and a tag hover names the element instead of its attribute type', async () => {
+	const infos = await createQuickInfoService().queryFence(elements, 'tsui');
 	const byText = (text: string) =>
 		infos.filter((info) => elements.slice(info.start, info.start + info.length) === text);
 	for (const info of infos) expect(isWholeType(info.signature), info.signature).toBe(true);
@@ -180,9 +195,9 @@ test('every tag written in a site code sample has an element line', () => {
 			}
 });
 
-test('a fragment that leaves out its @markless/core import still gets real types', () => {
+test('a fragment that leaves out its @markless/core import still gets real types', async () => {
 	const code = "let birthday = state(new Date('2026-11-05T00:00'));\n<p>{birthday.toDateString()}</p>\n";
-	const infos = createQuickInfoService().queryFence(code, 'tsui');
+	const infos = await createQuickInfoService().queryFence(code, 'tsui');
 	const signatureOf = (word: string): string | undefined =>
 		infos.find((info) => code.slice(info.start, info.start + info.length) === word)?.signature;
 	expect(signatureOf('birthday')).toBe('let birthday: Date');

@@ -11,7 +11,7 @@ import {
 } from './support/typescript7-language-server.ts';
 
 const repoRoot = resolve(import.meta.dirname, '../../..');
-const tsc = join(repoRoot, 'scripts/typescript-7/node_modules/typescript/bin/tsc');
+const tsc = join(repoRoot, 'node_modules/typescript/bin/tsc');
 const core = { '@markless/core': join(repoRoot, 'packages/core') };
 
 const price = `export type Item = { name: string; cents: number };

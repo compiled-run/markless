@@ -2,8 +2,9 @@ import { execFile } from 'node:child_process';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { promisify } from 'node:util';
 import { join, resolve } from 'pathe';
-import ts from 'typescript';
+import { ScriptTarget } from 'typescript/sync';
 import { expect, test } from 'vitest';
+import { messages, STRICT_OPTIONS, typeDiagnostics } from '../../../scripts/test-utils/typescript.ts';
 
 const MARKLESS_JSX_CONTRACT_FILE = resolve(import.meta.dirname, '../../compiler/src/markless-tsrx.d.ts');
 
@@ -53,17 +54,15 @@ void Html({ children: { not: 'a child' } });
 }, 120_000);
 
 function typeErrors(directory: string, rootNames: readonly string[]): string[] {
-	const program = ts.createProgram(rootNames, {
-		noEmit: true,
-		strict: true,
+	const diagnostics = typeDiagnostics(rootNames, {
+		...STRICT_OPTIONS,
 		skipLibCheck: false,
-		target: ts.ScriptTarget.ES2022,
-		module: ts.ModuleKind.ESNext,
-		moduleResolution: ts.ModuleResolutionKind.Bundler,
+		target: ScriptTarget.ES2022,
 		types: [],
 	});
-	return ts
-		.getPreEmitDiagnostics(program)
-		.filter((diagnostic) => !diagnostic.file || diagnostic.file.fileName.startsWith(directory))
-		.map((diagnostic) => ts.flattenDiagnosticMessageText(diagnostic.messageText, '\n'));
+	return messages(
+		diagnostics.filter(
+			(diagnostic) => !diagnostic.fileName || diagnostic.fileName.startsWith(directory),
+		),
+	);
 }

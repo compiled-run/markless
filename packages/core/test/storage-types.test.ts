@@ -9,13 +9,13 @@
 // and no config enables Vitest typecheck, so `expectTypeOf` and a bare
 // `@ts-expect-error` written in this file would be silent no-ops asserting
 // nothing — they would reproduce the exact defect class. So the real
-// src/framework-api.ts is fed to an in-memory `ts.createProgram` over virtual
+// src/framework-api.ts is fed to an in-memory TypeScript program over virtual
 // sources and the diagnostics are asserted, following
 // packages/router/test/route-types.test.ts.
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import ts from 'typescript';
 import { describe, expect, test, vi } from 'vitest';
+import { messages, STRICT_OPTIONS, typeDiagnostics } from '../../../scripts/test-utils/typescript.ts';
 
 // A TypeScript program per test: up to 2.8 s alone at load average 54, past 5 s in the pre-commit unit lane.
 vi.setConfig({ testTimeout: 30_000 });
@@ -160,42 +160,8 @@ function diagnosticsForCallSite(
 		[frameworkApiPath, frameworkApiSource],
 		[callSitePath, `${imports}\n${body}\n`],
 	]);
-	const program = ts.createProgram(
-		[callSitePath],
-		{
-			module: ts.ModuleKind.ESNext,
-			moduleResolution: ts.ModuleResolutionKind.Bundler,
-			noEmit: true,
-			skipLibCheck: true,
-			strict: true,
-			target: ts.ScriptTarget.ES2023,
-		},
-		createMemoryCompilerHost(sources),
-	);
+	const diagnostics = typeDiagnostics([callSitePath], STRICT_OPTIONS, sources);
 
 	// Only the call site's own: the packed types import workspace packages whose sources TypeScript checks on their own terms.
-	return ts
-		.getPreEmitDiagnostics(program)
-		.filter((diagnostic) => diagnostic.file?.fileName === callSitePath)
-		.map((diagnostic) => ts.flattenDiagnosticMessageText(diagnostic.messageText, '\n'));
-}
-
-function createMemoryCompilerHost(sources: ReadonlyMap<string, string>) {
-	const host = ts.createCompilerHost({});
-	const originalFileExists = host.fileExists.bind(host);
-	const originalReadFile = host.readFile.bind(host);
-	const originalGetSourceFile = host.getSourceFile.bind(host);
-
-	host.fileExists = (fileName) => sources.has(fileName) || originalFileExists(fileName);
-	host.readFile = (fileName) => sources.get(fileName) ?? originalReadFile(fileName);
-	host.getSourceFile = (fileName, languageVersion, onError, shouldCreateNewSourceFile) => {
-		const source = sources.get(fileName);
-		if (source !== undefined) {
-			return ts.createSourceFile(fileName, source, languageVersion);
-		}
-
-		return originalGetSourceFile(fileName, languageVersion, onError, shouldCreateNewSourceFile);
-	};
-
-	return host;
+	return messages(diagnostics.filter((diagnostic) => diagnostic.fileName === callSitePath));
 }

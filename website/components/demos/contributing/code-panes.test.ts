@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { codePane } from '../../../tooling/code-blocks.ts';
+import { expectCodePanes } from '../../../tooling/match-code-panes.ts';
 
 const here = (name: string) => readFileSync(new URL(name, import.meta.url), 'utf8');
 
@@ -34,8 +35,8 @@ const SOURCES = {
 	],
 };
 
-// A cold shiki start takes 2 to 3.3 s on an M-series Mac and passed 5 s on CI's runner.
-describe('contributing preview code bands', { timeout: 20_000 }, () => {
+// A cold shiki start takes 2 to 3.3 s on an M-series Mac and passed 20 s on a loaded one.
+describe('contributing preview code bands', { timeout: 60_000 }, () => {
 	it('show the demo files, highlighted (run with -u after editing a demo)', async () => {
 		const blocks: string[] = [];
 		for (const [name, files] of Object.entries(SOURCES)) {
@@ -47,7 +48,7 @@ import type { PreviewFile } from '../../docs/preview-card.tsui';
 
 ${blocks.join('\n\n')}
 `;
-		await expect(module).toMatchFileSnapshot('./code-panes.ts');
+		await expectCodePanes(module, new URL('./code-panes.ts', import.meta.url));
 	});
 
 	it('keep the wrapper band true to the card it describes', () => {

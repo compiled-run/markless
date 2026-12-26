@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import ts from 'typescript';
+import { syntaxErrors } from '../../../scripts/test-utils/typescript.ts';
 import { compileTsrxForTypeService } from '../src/type-service.ts';
 
 const source = `import { state } from '@markless/core';
@@ -48,7 +48,7 @@ test('doc comments on top-level declarations reach the type-service output', () 
 test('carried doc comments leave the emitted module parseable and correctly mapped', () => {
 	const result = compileTsrxForTypeService(source, 'Widget.tsui', { loose: true });
 
-	expect(parseDiagnostics(result.code)).toEqual([]);
+	expect(syntaxErrors(result.code)).toEqual([]);
 	expectExactMapping(result, 'count++');
 	expectExactMapping(result, 'label', 'last');
 	expectExactMapping(result, 'WidgetProps');
@@ -99,12 +99,4 @@ function expectExactMapping(
 		),
 		`exact mapping for ${text}`,
 	).toBeDefined();
-}
-
-function parseDiagnostics(code: string): string[] {
-	return ts
-		.createSourceFile('virtual.tsx', code, ts.ScriptTarget.ES2022, true, ts.ScriptKind.TSX)
-		.parseDiagnostics.map((diagnostic) =>
-			ts.flattenDiagnosticMessageText(diagnostic.messageText, '\n'),
-		);
 }

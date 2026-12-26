@@ -97,6 +97,7 @@
 	"devDependencies": {
 		"html-element-attributes": "3.5.0",
 		"satteri": "catalog:",
-		"svg-element-attributes": "2.2.0"
+		"svg-element-attributes": "2.2.0",
+		"typescript": "7.1.2"
 	}
 }

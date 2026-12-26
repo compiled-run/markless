@@ -83,7 +83,7 @@ export class TypeScript7LanguageServer {
 
 	private constructor(project: string, settings: Readonly<Record<string, unknown>>) {
 		this.#settings = settings;
-		const tsc = join(repoRoot, 'scripts/typescript-7/node_modules/typescript/bin/tsc');
+		const tsc = join(repoRoot, 'node_modules/typescript/bin/tsc');
 		this.#process = spawn(process.execPath, [tsc, '--lsp', '--stdio'], {
 			cwd: project,
 			stdio: 'pipe',
