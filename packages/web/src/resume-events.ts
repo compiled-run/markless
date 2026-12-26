@@ -145,13 +145,13 @@ type HandleElement = {
 
 const NATIVE_FOCUS = '__marklessNativeFocus';
 
-// The dispatch currently holding uncommitted writes, or 0 for none. A record is
+// The dispatches still running and whether each has writes to commit. A record is
 // held under the dispatch that made it and is landed only by that same dispatch:
 // a focus refused inside an abandoned or superseded dispatch must never be
 // replayed onto a page some later gesture has moved on, and dispatches overlap -
 // a handler that dispatches a synthetic event opens a second window inside the
 // first - so one ending must not take the other's hold with it.
-let openFocusDispatch = 0;
+const openFocusDispatches = new Map<number, (() => boolean) | undefined>();
 let nextFocusDispatch = 0;
 const pendingFocus = new Map<
 	number,
@@ -161,7 +161,6 @@ const pendingFocus = new Map<
 		readonly took: boolean;
 	}
 >();
-let openCommitPending: (() => boolean) | undefined;
 // The element a handler last focused and when, so a key that waited behind that handler can go where it put focus.
 let lastHandlerFocus: [HandleElement, number] | undefined;
 
@@ -174,8 +173,10 @@ function installFocusShim(target: HandleElement | undefined): void {
 			configurable: true,
 			writable: true,
 			value(options?: FocusOptions) {
+				// The newest dispatch still running: one that ended while this handler awaited leaves its hold alone.
+				const [dispatch, commitPending] = [...openFocusDispatches].at(-1) ?? [];
 				// Uncommitted writes land first, so focus never arrives on text about to change.
-				const held = openCommitPending?.() && marklessEditableControl(target);
+				const held = commitPending?.() && marklessEditableControl(target);
 				if (!held) {
 					native(options);
 					lastHandlerFocus = [target, performance.now()];
@@ -183,8 +184,8 @@ function installFocusShim(target: HandleElement | undefined): void {
 				// A call outside a dispatch has no commit to wait for. Inside one, the
 				// last call is the one the handler meant, whether the target refused it
 				// or took it: the commit can undo either.
-				if (openFocusDispatch !== 0)
-					pendingFocus.set(openFocusDispatch, {
+				if (dispatch)
+					pendingFocus.set(dispatch, {
 						target,
 						options,
 						took: target.ownerDocument?.activeElement === target,
@@ -222,8 +223,8 @@ export function marklessHandleFocusReader(
 
 /** Opens the window in which this dispatch's `focus()` is held for its commit; `commitPending` says writes still await it. */
 export function marklessBeginFocusCommit(commitPending?: () => boolean): number {
-	openCommitPending = commitPending;
-	return (openFocusDispatch = ++nextFocusDispatch);
+	openFocusDispatches.set(++nextFocusDispatch, commitPending);
+	return nextFocusDispatch;
 }
 
 /**
@@ -233,10 +234,7 @@ export function marklessBeginFocusCommit(commitPending?: () => boolean): number 
  * already fired, and the rows a keyed repeat re-inserted are back in place.
  */
 export function marklessEndFocusCommit(dispatch: number): void {
-	if (openFocusDispatch === dispatch) {
-		openFocusDispatch = 0;
-		openCommitPending = undefined;
-	}
+	openFocusDispatches.delete(dispatch);
 	const held = pendingFocus.get(dispatch);
 	if (!held) return;
 	pendingFocus.delete(dispatch);
