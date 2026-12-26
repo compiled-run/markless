@@ -71,8 +71,7 @@ export function createResumeRuntime(
 		value: (type: string) => (input.root.__marklessListen?.(type), addEventType(type)),
 	});
 	const ignoredDisposedEventTargets = new WeakSet<ResumeDomElement>();
-	const hostSubscriptionReleases = new Map<string, Array<() => void>>(),
-		subscribedHostIds = new WeakMap<ResumeDomElement, Set<string>>();
+	const hostSubscriptionReleases = new Map<string, Array<() => void>>();
 	const rowComponentHost: import('./fns/row-component-mint.ts').RowComponentMintHost = {
 		runtimeInput: input,
 		armRegistrationDeps,
@@ -80,7 +79,6 @@ export function createResumeRuntime(
 		elementsByHostId,
 		disposed: () => phase === 2,
 		hostSubscriptionReleases,
-		subscribedHostIds,
 	};
 	const containerSubscriptionReleases: Array<() => void> = [];
 	const asyncBoundariesById = prepared.asyncBoundariesById;
@@ -115,8 +113,7 @@ export function createResumeRuntime(
 		const releases = hostSubscriptionReleases.get(hostNodeId) ?? [];
 		releases.push(release);
 		hostSubscriptionReleases.set(hostNodeId, releases);
-		const element = elementsByHostId.get(hostNodeId);
-		if (element) subscribedHostIds.set(element, (subscribedHostIds.get(element) ?? new Set()).add(hostNodeId));
+		rowComponentHost.subscribed?.(hostNodeId);
 	};
 	const storeContainerSubscription = (release: () => void) => {
 		if (typeof release !== 'function') return;

@@ -104,7 +104,8 @@ export type RowComponentMintHost = {
 	/** True once the runtime that owns the container has been disposed. */
 	readonly disposed?: () => boolean;
 	readonly hostSubscriptionReleases?: Map<string, ReadonlyArray<() => void>>;
-	readonly subscribedHostIds?: WeakMap<ResumeDomElement, ReadonlySet<string>>;
+	/** Told each host the page subscribes for, once a list of components runs. */
+	subscribed?: (hostNodeId: string) => void;
 };
 
 export type MintedRow = {
@@ -136,6 +137,19 @@ type Uncommitted = {
 	readonly heldNodes: Set<unknown>;
 	release?: (committed: boolean) => void;
 };
+
+// Which hosts each element is subscribed for, so a row that leaves looks at no other row's.
+const subscribedIds = new WeakMap<RowComponentMintHost, WeakMap<ResumeDomElement, Set<string>>>();
+
+function indexSubscriptions(host: RowComponentMintHost): void {
+	const ids = new WeakMap<ResumeDomElement, Set<string>>();
+	subscribedIds.set(host, ids);
+	host.subscribed = (hostNodeId) => {
+		const element = host.elementsByHostId?.get(hostNodeId);
+		if (element) ids.set(element, (ids.get(element) ?? new Set()).add(hostNodeId));
+	};
+	for (const hostNodeId of host.hostSubscriptionReleases!.keys()) host.subscribed(hostNodeId);
+}
 
 export type RowComponentMintApi = {
 	/** Ends every subscription inside the rows that leave; their handlers and handles stay for a dispatch still running in them. */
@@ -239,18 +253,19 @@ export function marklessRowComponentMint(
 	// The page's render data ships in the page's own pack, so the first row build evaluates it, not the mint's load.
 	void Promise.resolve(loadEvaluator()).catch(() => undefined);
 	void Promise.resolve(loadInstanceScope()).catch(() => undefined);
+	if (host?.hostSubscriptionReleases && !host.subscribed) indexSubscriptions(host);
 	return {
 		releaseRows(rows, staying) {
 			const releaseInside = (node: ResumeDomNode): void => {
 				const element = node as ResumeDomElement;
-				for (const hostNodeId of host!.subscribedHostIds?.get(element) ?? []) {
+				for (const hostNodeId of subscribedIds.get(host!)!.get(element) ?? []) {
 					if (host!.elementsByHostId?.get(hostNodeId) !== element) continue;
 					for (const release of host!.hostSubscriptionReleases?.get(hostNodeId) ?? []) release();
 					host!.hostSubscriptionReleases?.delete(hostNodeId);
 				}
 				for (const child of element.childNodes ?? []) releaseInside(child);
 			};
-			if (!host?.subscribedHostIds) return;
+			if (!host || !subscribedIds.has(host)) return;
 			for (const row of rows.values())
 				if (!staying.has(row)) for (const node of row.nodeType === 1 ? [row] : rowRangeNodes(row)) releaseInside(node);
 		},
