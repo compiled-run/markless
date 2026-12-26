@@ -557,9 +557,8 @@ export function marklessInstanceScopedElementHandle(
 		);
 		// The qualified key alone: the compiled id names every instance on the page,
 		// and `scoped === handleIdOrName` is exactly the id no rendered widget owns.
-		return scoped === handleIdOrName
-			? getElementHandle(handleIdOrName, ownScope ?? hostScope)
-			: getElementHandle(scoped, ownScope ?? hostScope);
+		// `/` marks a whole scope: a layer above, which knows its own whole path too, adds nothing.
+		return getElementHandle(scoped, ownScope?.[0] === '/' ? ownScope : `/${hostScope}${ownScope ?? ''}`);
 	};
 	(scopedReader as ScopedHandleReader).marklessHandleScope = instancePath;
 	return scopedReader;

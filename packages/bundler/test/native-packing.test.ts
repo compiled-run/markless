@@ -140,13 +140,16 @@ test('route query roots pack their lazy actions without assuming a pages directo
 	const root = '/workspace';
 	const alpha = `${root}/screens/alpha.tsui?markless-route`;
 	const beta = `${root}/elsewhere/beta.mdx?markless-route`;
+	// The compiler's own module for an action; a file the author imports with import() would stay out of the landing.
+	const alphaAction = 'virtual:markless:symbol:alpha-action';
+	const betaAction = 'virtual:markless:symbol:beta-action';
 	const sources: Record<string, string> = {
 		[`${root}/entry.js`]: `export const alpha=()=>import(${JSON.stringify(alpha)});export const beta=()=>import(${JSON.stringify(beta)});`,
-		[alpha]: 'export const run=()=>import("/workspace/alpha-action.js");',
-		[beta]: 'export const run=()=>import("/workspace/beta-action.js");',
-		[`${root}/alpha-action.js`]:
+		[alpha]: `export const run=()=>import(${JSON.stringify(alphaAction)});`,
+		[beta]: `export const run=()=>import(${JSON.stringify(betaAction)});`,
+		[alphaAction]:
 			'import {read} from "/workspace/shared.js";export const run=read;',
-		[`${root}/beta-action.js`]:
+		[betaAction]:
 			'import {read} from "/workspace/shared.js";export const run=read;',
 		[`${root}/shared.js`]: 'export const read=()=>Date.now();',
 	};
@@ -166,11 +169,54 @@ test('route query roots pack their lazy actions without assuming a pages directo
 		const chunks = output.filter((chunk) => chunk.type === 'chunk');
 		const a = chunks.find((chunk) => chunk.moduleIds.includes(alpha))!;
 		const b = chunks.find((chunk) => chunk.moduleIds.includes(beta))!;
-		expect(a.moduleIds).toContain(`${root}/alpha-action.js`);
-		expect(b.moduleIds).toContain(`${root}/beta-action.js`);
+		expect(a.moduleIds).toContain(alphaAction);
+		expect(b.moduleIds).toContain(betaAction);
 		expect(a).not.toBe(b);
 		expect(a.moduleIds).not.toContain(`${root}/shared.js`);
 		expect(b.moduleIds).not.toContain(`${root}/shared.js`);
+	} finally {
+		await build.close();
+	}
+});
+
+test('an entry that is no page loads what it imports, not the rest of a group that names part of it', async () => {
+	const root = '/workspace';
+	const page = `${root}/pages/alpha.tsui?markless-route`;
+	const sources: Record<string, string> = {
+		[`${root}/entry.js`]: `export const alpha=()=>import(${JSON.stringify(page)});`,
+		[page]: 'export const value="page";',
+		[`${root}/frame.js`]: `import {mount} from "${root}/mount.js";mount();export const later=[()=>import("${root}/doors/mount.js"),()=>import("${root}/doors/server.js")];`,
+		[`${root}/doors/mount.js`]: `export {mount} from "${root}/mount.js";`,
+		[`${root}/doors/server.js`]: `export {server} from "${root}/server.js";`,
+		[`${root}/mount.js`]: 'export const mount=()=>console.log("mount");',
+		[`${root}/server.js`]: 'export const server=()=>console.log("server");',
+	};
+	const build = await rolldown({
+		input: [`${root}/entry.js`, `${root}/frame.js`],
+		plugins: [
+			{
+				name: 'memory',
+				resolveId: (id) => (id in sources ? id : null),
+				load: (id) => sources[id],
+			},
+			...nativePackingPlugins(() => root),
+		],
+	});
+	try {
+		const { output } = await build.generate({
+			format: 'es',
+			codeSplitting: { groups: [{ name: 'doors', test: /[\\/]doors[\\/]/ }] },
+		});
+		const chunks = new Map(output.flatMap((chunk) => (chunk.type === 'chunk' ? [[chunk.fileName, chunk]] : [])));
+		const start = new Set<string>();
+		const pending = [[...chunks.values()].find((chunk) => chunk.facadeModuleId === `${root}/frame.js`)!.fileName];
+		while (pending.length) {
+			const chunk = chunks.get(pending.pop()!)!;
+			for (const id of chunk.moduleIds) start.add(id);
+			pending.push(...chunk.imports.filter((name) => !chunks.get(name)!.moduleIds.every((id) => start.has(id))));
+		}
+		expect(start).toContain(`${root}/mount.js`);
+		expect(start).not.toContain(`${root}/server.js`);
 	} finally {
 		await build.close();
 	}
