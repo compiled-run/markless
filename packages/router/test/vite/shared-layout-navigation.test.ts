@@ -10,6 +10,7 @@ import {
 	PROTOCOL_OWN_ATTRIBUTE,
 } from '../../../serializer/src/protocol-keep.ts';
 import { buildFixture } from '../support/fixture-build.ts';
+import { fetchedAhead } from '../support/fetched-ahead.ts';
 
 // Two long pages render the same layout (a header with a hover transition, a sidebar, a stateful button):
 // a navigation between them keeps what both pages share, as a person resting the pointer on a link sees it.
@@ -278,7 +279,7 @@ test('a content element whose class changes across a navigation never animates b
 test('the swap reads no layout while it commits, so the next page paints in the frame after the click task', async () => {
 	const { page, errors } = await open('/alpha');
 	await page.locator('[data-top="beta"]').hover();
-	await page.waitForTimeout(300);
+	await fetchedAhead(page, '/beta');
 	await page.evaluate(() => {
 		const host = globalThis as { __reads?: number; __swapping?: boolean };
 		host.__reads = 0;
