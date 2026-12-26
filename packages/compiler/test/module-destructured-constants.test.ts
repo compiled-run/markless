@@ -10,7 +10,7 @@ async function load(source: string) {
 
 test('names bound by module-scope destructuring are carried into the modules that read them', async () => {
 	const result = await compileTsrxModule({
-		filename: '/workspace/app/pages/Overview.tsrx',
+		filename: '/workspace/app/pages/Overview.tsui',
 		source: `
 import { computed, state } from '@markless/core';
 const PANES = [{ id: 'summary' }, { id: 'activity' }, { id: 'notes' }];

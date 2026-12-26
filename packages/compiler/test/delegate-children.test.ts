@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
 import type { ArtifactChildMaterialization, LinkedArtifactChild } from '../src/artifacts.ts';
+import { artifactChildCandidates, compileTsrxModule } from '../src/index.ts';
 import { linkCompilerPasses } from '../src/pass-registry.ts';
 import {
 	DELEGATE_CHILDREN_PASS_ID,
@@ -55,13 +56,13 @@ test('a node_modules child with an external-delegate artifact is materializable'
 	expect(artifact.diagnostics).toEqual([]);
 });
 
-test('a compiled-TSRX child is never materializable, whatever the linker loaded for it', () => {
-	const specifierChild = planDelegateChildren([candidate('edge-1', './Child.tsrx')], {})[0]!;
+test('a compiled-TSUI child is never materializable, whatever the linker loaded for it', () => {
+	const specifierChild = planDelegateChildren([candidate('edge-1', './Child.tsui')], {})[0]!;
 	expect(specifierChild.kind).toBe('compiled-tsrx');
 	expect(specifierChild.loadable).toBe(false);
 
 	const resolvedChild = planDelegateChildren([candidate('edge-2', '#child')], {
-		'edge-2': '/workspace/app/components/Child.tsrx',
+		'edge-2': '/workspace/app/components/Child.tsui',
 	})[0]!;
 	expect(resolvedChild.kind).toBe('compiled-tsrx');
 
@@ -77,10 +78,10 @@ test('a compiled-TSRX child is never materializable, whatever the linker loaded 
 	).toEqual({});
 });
 
-test('a TSRX specifier never costs the linker a resolution', () => {
+test('a TSUI specifier never costs the linker a resolution', () => {
 	expect(
 		delegateChildResolutionRequests([
-			candidate('edge-1', './Child.tsrx'),
+			candidate('edge-1', './Child.tsui'),
 			candidate('edge-2', '@acme/frame'),
 		]).map((request) => request.edgeId),
 	).toEqual(['edge-2']);
@@ -195,6 +196,42 @@ test('build-known props and a static projection become the render props', () => 
 	expect(plan).toEqual({ ok: true, props: { label: 'Ready', children: '<b>Hi</b>' } });
 });
 
+const compiledChild = async (children: string) => {
+	const compiled = await compileTsrxModule({
+		filename: 'src/Page.tsui',
+		source: `import { Frame } from '@acme/frame';
+import { Icon } from './Icon.tsui';
+export default function Page({ open, tone }) @{ <main><Frame>${children}</Frame></main> }`,
+		symbols: [],
+	});
+	return artifactChildCandidates(compiled).find((child) => child.componentName === 'Frame')!;
+};
+
+test('children written as plain HTML reach a build-time render as that HTML', async () => {
+	const markup = '<b class="lead" hidden>Hi</b> there';
+	expect((await compiledChild(markup)).projection).toEqual({
+		kind: 'static-markup',
+		markup,
+		elementCount: 1,
+	});
+});
+
+test.each([
+	['an @if', '@if (open) { <b>yes</b> }'],
+	['an @for', '@for (const n of [1, 2]; key n) { <b>{n}</b> }'],
+	['an @switch', "@switch (tone) { @case 'a': { <b>a</b> } @default: { <b>b</b> } }"],
+	['a block inside an element', '<p>@if (open) { <b>yes</b> }</p>'],
+	['an attribute expression', '<b class={tone}>Hi</b>'],
+	['another component', '<p><Icon /></p>'],
+])('%s in the children is refused, not printed as template source', async (_, children) => {
+	const child = await compiledChild(children);
+	expect(child.hasChildren).toBe(true);
+	expect(delegateChildRenderPlan(child)).toMatchObject({
+		ok: false,
+		diagnostic: { code: 'MARKLESS_ARTIFACT_CHILD_PROP_NOT_BUILD_KNOWN' },
+	});
+});
+
 test('a delegate output without static HTML is a refusal, and a full output keeps its payloads', () => {
 	const child = candidate('edge-1', '@acme/frame');
 	expect(delegateChildRendering(child, { elementCount: 2 })).toMatchObject({
@@ -226,7 +263,7 @@ test('a delegate output without static HTML is a refusal, and a full output keep
 test('exact linked barrel members retain their compiled target before delegate classification', () => {
 	const target = {
 		exportPath: ['parts', 'label'],
-		source: './Leaf.tsrx',
+		source: './Leaf.tsui',
 		componentName: 'Caption',
 		importKind: 'named' as const,
 		importedName: 'Caption',
@@ -263,7 +300,7 @@ test.each([
 	(importKind, componentName, importedName, exportPath) => {
 		const target = {
 			exportPath,
-			source: './Different.tsrx',
+			source: './Different.tsui',
 			componentName: 'Actual',
 			importKind: 'named' as const,
 			importedName: 'Actual',

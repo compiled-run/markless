@@ -1,8 +1,8 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import Aviary from './rs-list-in-arm.tsrx';
-import Finder from './rs-inline-rows.tsrx';
-import Toolbox from './rs-shown-rows.tsrx';
+import Aviary from './rs-list-in-arm.tsui';
+import Finder from './rs-inline-rows.tsui';
+import Toolbox from './rs-shown-rows.tsui';
 
 // A @try that settles over and over must not leave the wiring of rows it replaced behind.
 

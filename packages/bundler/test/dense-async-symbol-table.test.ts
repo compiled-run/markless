@@ -136,7 +136,7 @@ function buildDenseAsyncShape(shape: DenseAsyncShape): Promise<DenseAsyncBuild> 
 
 async function captureDenseAsyncBuild(shape: DenseAsyncShape): Promise<DenseAsyncBuild> {
 	const name = `${shape.computeds}x${shape.boundaries}`;
-	const entryId = `dense-async-${name}.tsrx`;
+	const entryId = `dense-async-${name}.tsui`;
 	const sourceId = `\0${entryId}`;
 	const source = denseAsyncSource(shape);
 	const fixturePlugin: Plugin = {

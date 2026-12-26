@@ -3,7 +3,7 @@ import { compileTsrxModule } from '../src/index.ts';
 
 async function compile(name: string, source: string) {
 	const compiled = await compileTsrxModule({
-		filename: `/src/${name}.tsrx`,
+		filename: `/src/${name}.tsui`,
 		buildId: 'served-render-data',
 		resolverId: 'served-render-data',
 		symbols: [],
@@ -139,8 +139,8 @@ test('a child placed where the browser renders is named, so its full render data
 	const { compiled, served } = await compile(
 		'Board',
 		`import { state } from '@markless/core';
-import Card from './card.tsrx';
-import Badge from './badge.tsrx';
+import Card from './card.tsui';
+import Badge from './badge.tsui';
 export default function Board() @{
 	let cards = state([{ id: 'a' }]);
 	<main>
@@ -155,4 +155,40 @@ export default function Board() @{
 		compiled.semanticGraph.componentEdges.find((edge) => edge.childComponentName === child)?.id;
 	expect(served.browserRenderedEdgeIds).toEqual([edgeOf('Card')]);
 	expect(served.browserRenderedEdgeIds).not.toContain(edgeOf('Badge'));
+});
+
+test('markup the browser never renders ships no attribute slots but those that name an element', async () => {
+	const { compiled, served } = await compile(
+		'Panel',
+		`import { element, state } from '@markless/core';
+function Frame({ children, tone }) @{ <section class={tone}>{children}</section> }
+export default function Panel({ title }) @{
+	const hint = element<HTMLElement>();
+	let shown = state(false);
+	<div title={title} data-kind={title + '!'}>
+		<button aria-describedby={hint} onClick={() => (shown = !shown)}>toggle</button>
+		<Frame tone="calm"><p lang={title}>fixed</p></Frame>
+		@if (shown) { <span el={hint} title={title}>hint</span> }
+	</div>
+}`,
+	);
+	const slotsOf = (source: string) =>
+		new Map(
+			(
+				chunksOf(source) as unknown as Array<{
+					id: string;
+					slots: Array<{ kind: string; name?: string }>;
+				}>
+			).map((chunk) => [chunk.id, chunk.slots.map((slot) => slot.name ?? slot.kind)]),
+		);
+	const full = slotsOf(compiled.publicRenderModule.renderDataModuleSource);
+	const kept = slotsOf(served.renderDataModuleSource);
+
+	expect(full.get('template:Panel')).toEqual(expect.arrayContaining(['title', 'data-kind']));
+	expect(kept.get('template:Panel')).toEqual(['aria-describedby', 'child-component', 'branch']);
+	expect(kept.get('template:Frame')).toEqual(['text']);
+	const projection = [...kept.keys()].find((id) => id.startsWith('projection:'))!;
+	expect(kept.get(projection)).toEqual(['lang']);
+	const arm = [...kept.keys()].find((id) => id.startsWith('branch:') && full.get(id)?.length)!;
+	expect(kept.get(arm)).toEqual(full.get(arm));
 });

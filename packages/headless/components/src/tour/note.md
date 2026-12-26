@@ -165,7 +165,7 @@ Where the card lands against that anchor is the consumer's. The family ships
 `position: fixed`, `position-anchor: --tour-target` and a default
 `position-area: block-end` in the card's own `<style>` block; a rule outside
 `@layer markless` beats all of the last one with no specificity fight, and brings
-its own `position-try-fallbacks`. `placed.tsrx` is that scenario.
+its own `position-try-fallbacks`. `placed.tsui` is that scenario.
 
 ## The spotlight is the hole, not the layer
 
@@ -272,8 +272,8 @@ written that way on purpose.
 
 ## A consumer module cannot move a tour, and that decides what "controlled" means
 
-Measured while writing `scenarios/controlled.tsrx`: a handler in any module other
-than `tour.tsrx` may not call `tour.state().walk()`. The
+Measured while writing `scenarios/controlled.tsui`: a handler in any module other
+than `tour.tsui` may not call `tour.state().walk()`. The
 build refuses with `MARKLESS_SHARED_METHOD_CROSS_MODULE`, because calling a
 `shared()` method compiles by copying the method's authored body into the calling
 handler, and the copy arrives without this module's imports - `focusIntoCard`,

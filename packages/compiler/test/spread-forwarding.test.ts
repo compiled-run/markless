@@ -39,8 +39,8 @@ export function Knob({ children, onKeyDown, ...others }) @{
 
 async function compileConsumer(parts: string, consumer: string) {
 	const [, consumerResult] = await compileTsrxModulesWithInterfaces([
-		{ filename: 'src/Parts.tsrx', source: parts, importSource: './Parts.tsrx' },
-		{ filename: 'src/App.tsrx', source: consumer },
+		{ filename: 'src/Parts.tsui', source: parts, importSource: './Parts.tsui' },
+		{ filename: 'src/App.tsui', source: consumer },
 	]);
 	return consumerResult!;
 }
@@ -49,7 +49,7 @@ test('a consumer event prop the part never claims becomes a view record on the s
 	const result = await compileConsumer(
 		partsModule,
 		`import { state } from '@markless/core';
-import { Root, Trigger } from './Parts.tsrx';
+import { Root, Trigger } from './Parts.tsui';
 export function App() @{
 	let hovers = state(0);
 	<main>
@@ -84,7 +84,7 @@ test('a consumer el handle rides the spread alongside the part own handle', asyn
 	const result = await compileConsumer(
 		partsModule,
 		`import { element } from '@markless/core';
-import { Root, Trigger } from './Parts.tsrx';
+import { Root, Trigger } from './Parts.tsui';
 export function App() @{
 	const mine = element();
 	<main><Root><Trigger el={mine}>Hi</Trigger></Root></main>
@@ -100,7 +100,7 @@ export function App() @{
 test('a part given no consumer function props gains no forwarded records', async () => {
 	const result = await compileConsumer(
 		partsModule,
-		`import { Root, Trigger } from './Parts.tsrx';
+		`import { Root, Trigger } from './Parts.tsui';
 export function App() @{
 	<main><Root><Trigger>Hi</Trigger></Root></main>
 }
@@ -118,7 +118,7 @@ test('a prop the part destructured or already writes itself never rides the spre
 	const result = await compileConsumer(
 		partsModule,
 		`import { element, state } from '@markless/core';
-import { Root, Trigger } from './Parts.tsrx';
+import { Root, Trigger } from './Parts.tsui';
 export function App() @{
 	let clicks = state(0);
 	<main><Root><Trigger onClick={() => { clicks = clicks + 1; }}>Hi</Trigger></Root><output>{clicks}</output></main>
@@ -135,7 +135,7 @@ test('the join reads spread structure, not the names of one component family', a
 	const result = await compileConsumer(
 		alternateModule,
 		`import { element, state } from '@markless/core';
-import { Shell, Knob } from './Parts.tsrx';
+import { Shell, Knob } from './Parts.tsui';
 export function App() @{
 	let seen = state(0);
 	const spot = element();

@@ -1,8 +1,8 @@
 import { render } from '@markless/vitest-browser';
 import { afterEach, expect, test } from 'vitest';
 import { virtualDriver } from '../../test-support/virtual-driver.ts';
-import Basic from './scenarios/basic.tsrx';
-import Curve from './scenarios/curve.tsrx';
+import Basic from './scenarios/basic.tsui';
+import Curve from './scenarios/curve.tsui';
 
 // Rows assert the facts an announcement must convey - role, name, value, state - never a reader product's wording.
 const sr = virtualDriver;
@@ -46,7 +46,7 @@ async function open(component: Parameters<typeof render>[0]) {
 }
 
 afterEach(async () => {
-	await sr.stop().catch(() => {});
+	await sr.stop();
 });
 
 // An empty phrase is a reader with no word for the fact, not a fact it omitted.

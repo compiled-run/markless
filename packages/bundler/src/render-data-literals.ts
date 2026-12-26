@@ -1,6 +1,6 @@
-import { parseJavaScriptModule } from '@markless/compiler';
+import { walk, type Node } from '@markless/yuku/yuku';
+import { parseModule } from './parse-module.ts';
 
-type Node = { type: string; start: number; end: number; [key: string]: unknown };
 type Site = { record: number; start: number; end: number; source: string };
 
 type FactoredLiterals = { records: string[]; factories: string[] };
@@ -33,68 +33,26 @@ export function factorRenderDataLiterals(
 function factorUncached(records: readonly string[], declarations: string): FactoredLiterals {
 	const unchanged = { records: [...records], factories: [] as string[] };
 	const reserved = new Set<string>();
-	const visit = (value: unknown): void => {
-		if (!value || typeof value !== 'object') return;
-		if ((value as Node).type === 'Identifier') reserved.add(String((value as Node).name));
-		for (const child of Object.values(value)) {
-			if (Array.isArray(child)) child.forEach(visit);
-			else if (child && typeof child === 'object') visit(child);
-		}
-	};
 	const groups = new Map<string, Site[]>();
 	const parsed = new Map<string, Array<Omit<Site, 'record'>>>();
-	const prefix = 'const data=';
-	try {
-		// An escaped identifier can spell a factory name the text never shows, so only those need the tree.
-		if (declarations.includes('\\')) visit(parseJavaScriptModule(declarations));
-		else for (const name of declarations.match(FACTORY_NAME) ?? []) reserved.add(name);
-		records.forEach((source, record) => {
-			let sites = parsed.get(source);
-			sites ??= scannedLiteralSites(source);
-			if (!sites) {
-				const ast = parseJavaScriptModule(prefix + source + ';') as unknown as {
-					body: Array<{
-						declarations: Array<{
-							init: {
-								type: string;
-								properties: Array<{
-									type: string;
-									computed: boolean;
-									key: { value: unknown };
-									value: Node;
-								}>;
-							};
-						}>;
-					}>;
-				};
-				const literal = ast.body[0]?.declarations[0]?.init;
-				sites =
-					literal?.type === 'ObjectExpression'
-						? literal.properties.flatMap((property) => {
-								if (
-									property.type !== 'Property' ||
-									property.computed ||
-									!['state', 'view'].includes(String(property.key.value)) ||
-									!['ObjectExpression', 'ArrayExpression'].includes(
-										property.value.type,
-									)
-								)
-									return [];
-								const start = property.value.start - prefix.length,
-									end = property.value.end - prefix.length;
-								return [{ start, end, source: source.slice(start, end) }];
-							})
-						: [];
-				parsed.set(source, sites);
-			}
-			for (const site of sites) {
-				let group = groups.get(site.source);
-				if (!group) groups.set(site.source, (group = []));
-				group.push({ ...site, record });
-			}
-		});
-	} catch {
-		return unchanged;
+	// An escaped identifier can spell a factory name the text never shows, so only those need the tree.
+	if (declarations.includes('\\')) {
+		const { program, errors } = parseModule(declarations);
+		if (errors.length) return unchanged;
+		walk(program, { Identifier: ({ name }) => void reserved.add(name) });
+	} else for (const name of declarations.match(FACTORY_NAME) ?? []) reserved.add(name);
+	for (const [record, source] of records.entries()) {
+		let sites = parsed.get(source) ?? scannedLiteralSites(source);
+		if (!sites) {
+			sites = parsedLiteralSites(source);
+			if (!sites) return unchanged;
+			parsed.set(source, sites);
+		}
+		for (const site of sites) {
+			let group = groups.get(site.source);
+			if (!group) groups.set(site.source, (group = []));
+			group.push({ ...site, record });
+		}
 	}
 	const replacements = new Map<number, Array<Site & { replacement: string }>>();
 	const factories: string[] = [];
@@ -128,6 +86,30 @@ function factorUncached(records: readonly string[], declarations: string): Facto
 	};
 }
 
+// Undefined when the record does not parse.
+function parsedLiteralSites(source: string): Array<Omit<Site, 'record'>> | undefined {
+	const prefix = 'const data=';
+	const { program, errors } = parseModule(`${prefix}${source};`);
+	if (errors.length) return undefined;
+	const [statement] = program.body;
+	const literal =
+		statement?.type === 'VariableDeclaration' ? statement.declarations[0]?.init : undefined;
+	if (literal?.type !== 'ObjectExpression') return [];
+	return literal.properties.flatMap((property) => {
+		if (property.type !== 'Property' || property.computed || !isSharedField(property.key))
+			return [];
+		const { type, start, end } = property.value;
+		if (type !== 'ObjectExpression' && type !== 'ArrayExpression') return [];
+		const from = start - prefix.length;
+		const to = end - prefix.length;
+		return [{ start: from, end: to, source: source.slice(from, to) }];
+	});
+}
+
+function isSharedField(key: Node): boolean {
+	return key.type === 'Literal' && (key.value === 'state' || key.value === 'view');
+}
+
 // Only these names can collide with a factory, so the declarations need no tree.
 const FACTORY_NAME = /marklessRenderLiteral\d+/g;
 
@@ -138,7 +120,8 @@ function scannedLiteralSites(source: string): Array<Omit<Site, 'record'>> | unde
 	if (source[cursor] !== '{') return undefined;
 	const sites: Array<Omit<Site, 'record'>> = [];
 	cursor = skipSpace(source, cursor + 1);
-	if (source[cursor] === '}') return skipSpace(source, cursor + 1) === source.length ? sites : undefined;
+	if (source[cursor] === '}')
+		return skipSpace(source, cursor + 1) === source.length ? sites : undefined;
 	for (;;) {
 		if (source[cursor] !== '"') return undefined;
 		const keyEnd = stringEnd(source, cursor);

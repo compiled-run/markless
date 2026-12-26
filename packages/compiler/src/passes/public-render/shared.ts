@@ -1,5 +1,9 @@
-import { parseModule } from '../../js-ast.ts';
-import { createSourceMemo, ownedModuleAst } from '../semantic-graph/shared-ast.ts';
+import type { Declaration, Node, ProgramStatement } from '@markless/yuku/yuku';
+import { isIdentifierName } from '@markless/yuku/yuku/utils';
+import { mentionsName } from '../../artifact-helpers/names.ts';
+import { parseModule, type Program } from '../../js-ast.ts';
+import { MARKLESS_SOURCE_ID } from '../../source-files.ts';
+import { createSourceMemo, ownedProgram } from '../semantic-graph/shared-ast.ts';
 import { valueModuleImports } from '../semantic-graph/imports.ts';
 import {
 	deserializeGraphValue,
@@ -8,12 +12,18 @@ import {
 } from '@markless/serializer';
 import type { PublicRenderModuleInput, SemanticModuleImport } from '../../artifacts.ts';
 import { componentEdgeBoundSymbolEntries } from '../../component-edge-instance.ts';
-import { asNodes, childNodes, getIdentifierName, type AnyNode } from '../../ast/nodes.ts';
+import { renamedComponent } from '../../ast/component-exports.ts';
+import {
+	childNodes,
+	getIdentifierName,
+	isFunctionNode,
+	type FunctionNode,
+} from '../../ast/nodes.ts';
+import { patternIdentifiers } from '../../ast/patterns.ts';
 import { expressionSource } from '../../ast/source.ts';
 import { strippedExpressionSource } from './authored-strip.ts';
 import {
 	getComponentFunction,
-	getDynamicTagExpression,
 	getElementTagName,
 	isHostTagName,
 	isMemberTagName,
@@ -39,8 +49,8 @@ export {
  */
 export const SSR_CALLBACKS_PROP_NAME = '__marklessSsrCallbacks';
 
-export function isComponentRoot(root: AnyNode): boolean {
-	const tagName = getElementTagName(root);
+export function isComponentRoot(root: Node): boolean {
+	const tagName = root.type === 'JSXElement' ? getElementTagName(root) : null;
 	return !!tagName && !isHostTagName(tagName);
 }
 
@@ -83,21 +93,21 @@ function collectModuleScopeDeclarations(
 	source: string,
 	filename: string,
 ): ReadonlyArray<ModuleScopeDeclaration> {
-	const ast = parseModule(source, filename) as unknown as AnyNode;
+	const ast = parseModule(source, filename);
 	const storageImports = frameworkApiImportNames(ast, 'storage');
 	const sharedImports = frameworkApiImportNames(ast, 'shared');
-	return asNodes(ast.body).flatMap((statement) => {
+	const components = new Set(sameModuleComponentMap(ast).keys());
+	return ast.body.flatMap((statement) => {
 		if (statement.type === 'ImportDeclaration' || getComponentFunction(statement)) return [];
-		const declaration =
-			statement.type === 'ExportNamedDeclaration'
-				? (statement.declaration as AnyNode | undefined)
-				: statement;
-		if (!declaration) return [];
+		const declaration = declaredBy(statement);
 		if (
-			declaration.type !== 'VariableDeclaration' &&
-			declaration.type !== 'FunctionDeclaration' &&
-			declaration.type !== 'ClassDeclaration'
+			declaration?.type !== 'VariableDeclaration' &&
+			declaration?.type !== 'FunctionDeclaration' &&
+			declaration?.type !== 'ClassDeclaration'
 		)
+			return [];
+		// A component is no value here, so another name for one is not module code either.
+		if (declaration.type === 'VariableDeclaration' && renamedComponent(declaration, components))
 			return [];
 		// A shared() definition is graph data, not module code: its factory ships
 		// as payload nodes, so the authored call never reaches emitted source.
@@ -112,6 +122,10 @@ function collectModuleScopeDeclarations(
 				: lowered;
 		return sourceText ? [{ names: declaredNames(declaration), source: sourceText }] : [];
 	});
+}
+
+function declaredBy(statement: ProgramStatement): ProgramStatement | null {
+	return statement.type === 'ExportNamedDeclaration' ? statement.declaration : statement;
 }
 
 /**
@@ -152,29 +166,25 @@ function collectExportedSharedResolvingFunctions(
 	source: string,
 	filename: string,
 ): ReadonlyArray<ExportedSharedResolvingFunction> {
-	const ast = parseModule(source, filename) as unknown as AnyNode;
+	const ast = parseModule(source, filename);
 	const sharedImports = frameworkApiImportNames(ast, 'shared');
 	if (sharedImports.size === 0) return [];
 
 	const definitionNames = new Set<string>();
-	for (const statement of asNodes(ast.body)) {
-		const declaration =
-			statement.type === 'ExportNamedDeclaration'
-				? (statement.declaration as AnyNode | undefined)
-				: statement;
-		if (!declaration) continue;
-		if (isSharedDefinitionDeclaration(declaration, sharedImports)) {
+	for (const statement of ast.body) {
+		const declaration = declaredBy(statement);
+		if (declaration && isSharedDefinitionDeclaration(declaration, sharedImports)) {
 			for (const name of declaredNames(declaration)) definitionNames.add(name);
 		}
 	}
 	if (definitionNames.size === 0) return [];
 
-	return asNodes(ast.body).flatMap((statement) => {
+	return ast.body.flatMap((statement) => {
 		// A component is not a plain function: its body is where resolving a
 		// shared() definition is the supported, working shape.
 		if (statement.type !== 'ExportNamedDeclaration' || getComponentFunction(statement))
 			return [];
-		const declaration = statement.declaration as AnyNode | undefined;
+		const { declaration } = statement;
 		if (!declaration) return [];
 		const bodies = functionBodiesOf(declaration);
 		if (bodies.length === 0) return [];
@@ -188,31 +198,24 @@ function collectExportedSharedResolvingFunctions(
 }
 
 /** The function bodies an exported declaration introduces, if it introduces any. */
-function functionBodiesOf(declaration: AnyNode): ReadonlyArray<AnyNode> {
-	if (declaration.type === 'FunctionDeclaration') {
-		const body = declaration.body as AnyNode | undefined;
-		return body ? [body] : [];
-	}
-	if (declaration.type !== 'VariableDeclaration') return [];
-	return asNodes(declaration.declarations).flatMap((declarator) => {
-		const init = declarator.init as AnyNode | undefined;
-		if (init?.type !== 'ArrowFunctionExpression' && init?.type !== 'FunctionExpression')
-			return [];
-		const body = init.body as AnyNode | undefined;
-		return body ? [body] : [];
-	});
+function functionBodiesOf(declaration: Declaration): ReadonlyArray<Node> {
+	const functions =
+		declaration.type === 'VariableDeclaration'
+			? declaration.declarations.map((declarator) => declarator.init)
+			: [declaration];
+	return functions.flatMap((fn) => (isFunctionNode(fn) && fn.body ? [fn.body] : []));
 }
 
 /** The first shared() definition this body calls to resolve an instance. */
 function resolvedSharedDefinitionName(
-	body: AnyNode,
+	body: Node,
 	definitionNames: ReadonlySet<string>,
 ): string | null {
 	let found: string | null = null;
-	const visit = (node: AnyNode | null | undefined): void => {
-		if (found || !node || typeof node !== 'object') return;
+	const visit = (node: Node): void => {
+		if (found) return;
 		if (node.type === 'CallExpression') {
-			const callName = getIdentifierName(node.callee as AnyNode | undefined);
+			const callName = getIdentifierName(node.callee);
 			if (callName && definitionNames.has(callName)) {
 				found = callName;
 				return;
@@ -224,68 +227,43 @@ function resolvedSharedDefinitionName(
 	return found;
 }
 
-function declaredNames(declaration: AnyNode): ReadonlyArray<string> {
+function declaredNames(declaration: ProgramStatement): ReadonlyArray<string> {
 	if (declaration.type === 'VariableDeclaration') {
-		return asNodes(declaration.declarations).flatMap((declarator) =>
-			patternNames(declarator.id as AnyNode | undefined),
+		return declaration.declarations.flatMap((declarator) =>
+			patternIdentifiers(declarator.id).map((name) => name.name),
 		);
 	}
-	const name = getIdentifierName(declaration.id as AnyNode | undefined);
+	const name = 'id' in declaration ? getIdentifierName(declaration.id) : null;
 	return name ? [name] : [];
 }
 
-function patternNames(pattern: AnyNode | undefined): string[] {
-	if (!pattern) return [];
-	if (pattern.type === 'Identifier') {
-		const name = getIdentifierName(pattern);
-		return name ? [name] : [];
-	}
-	if (pattern.type === 'AssignmentPattern') return patternNames(pattern.left as AnyNode);
-	if (pattern.type === 'RestElement') return patternNames(pattern.argument as AnyNode);
-	if (pattern.type === 'ArrayPattern') return asNodes(pattern.elements).flatMap(patternNames);
-	if (pattern.type === 'ObjectPattern') {
-		return asNodes(pattern.properties).flatMap((property) =>
-			patternNames(
-				(property.type === 'RestElement' ? property.argument : property.value) as AnyNode,
-			),
-		);
-	}
-	return [];
-}
-
-function frameworkApiImportNames(ast: AnyNode, apiName: string): ReadonlySet<string> {
+function frameworkApiImportNames(ast: Program, apiName: string): ReadonlySet<string> {
 	const names = new Set<string>();
-	for (const statement of asNodes(ast.body)) {
-		if (statement.type !== 'ImportDeclaration') continue;
-		const importSource = (statement.source as AnyNode | undefined)?.value;
-		if (importSource !== '@markless/core') continue;
-		for (const specifier of asNodes(statement.specifiers)) {
-			if (specifier.type !== 'ImportSpecifier') continue;
-			if (getIdentifierName(specifier.imported as AnyNode | undefined) !== apiName) continue;
-			const localName = getIdentifierName(specifier.local as AnyNode | undefined);
-			if (localName) names.add(localName);
+	for (const statement of ast.body) {
+		if (statement.type !== 'ImportDeclaration' || statement.source.value !== '@markless/core')
+			continue;
+		for (const specifier of statement.specifiers) {
+			if (specifier.type === 'ImportSpecifier' && getIdentifierName(specifier.imported) === apiName)
+				names.add(specifier.local.name);
 		}
 	}
 	return names;
 }
 
 function isSharedDefinitionDeclaration(
-	declaration: AnyNode,
+	declaration: ProgramStatement,
 	sharedImports: ReadonlySet<string>,
 ): boolean {
 	if (declaration.type !== 'VariableDeclaration' || sharedImports.size === 0) return false;
-	const declarators = asNodes(declaration.declarations);
-	if (declarators.length === 0) return false;
-	return declarators.every((declarator) => {
-		const init = declarator.init as AnyNode | undefined;
+	return declaration.declarations.every(({ init }) => {
 		if (init?.type !== 'CallExpression') return false;
-		const callName = getIdentifierName(init.callee as AnyNode | undefined);
+		const callName = getIdentifierName(init.callee);
 		return !!callName && sharedImports.has(callName);
 	});
 }
 
 function lowerModuleStorageDeclaration(
-	declaration: AnyNode,
+	declaration: Declaration,
 	source: string,
 	storageImports: ReadonlySet<string>,
 ): string {
@@ -296,32 +274,28 @@ function lowerModuleStorageDeclaration(
 	) {
 		return declarationSource;
 	}
-	if (typeof declaration.start !== 'number') return declarationSource;
 
-	const replacements = asNodes(declaration.declarations).flatMap((declarator) => {
-		const init = declarator.init as AnyNode | undefined;
+	const replacements = declaration.declarations.flatMap(({ init }) => {
 		if (init?.type !== 'CallExpression') return [];
-		const callName = getIdentifierName(init.callee as AnyNode | undefined);
+		const callName = getIdentifierName(init.callee);
 		if (!callName || !storageImports.has(callName)) return [];
 		// storage(fallback) — derived key, single arg is the fallback.
 		// storage(key, fallback) — explicit verbatim key, second arg is the fallback.
-		const args = asNodes(init.arguments);
+		const args = init.arguments;
 		const explicit = args.length >= 2;
 		const key = explicit ? args[0] : undefined;
 		const fallback = explicit ? args[1] : args[0];
 		if (
 			(explicit && (key?.type !== 'Literal' || typeof key.value !== 'string')) ||
 			fallback?.type !== 'Literal' ||
-			typeof fallback.value !== 'string' ||
-			typeof init.start !== 'number' ||
-			typeof init.end !== 'number'
+			typeof fallback.value !== 'string'
 		) {
 			return [];
 		}
 		return [
 			{
-				start: init.start - declaration.start!,
-				end: init.end - declaration.start!,
+				start: init.start - declaration.start,
+				end: init.end - declaration.start,
 				value: expressionSource(fallback, source),
 			},
 		];
@@ -338,40 +312,32 @@ function lowerModuleStorageDeclaration(
 
 export function destructureProps(
 	propNames: ReadonlyArray<string>,
-	component: AnyNode | undefined,
+	component: FunctionNode,
 	source: string,
-	filename = 'module.tsrx',
+	filename = 'module.tsui',
 ): string | null {
 	if (propNames.length === 0) return null;
-	const param = component ? asNodes(component.params)[0] : undefined;
-	if (param?.type === 'Identifier') {
-		const name = getIdentifierName(param);
-		if (!name) return null;
-		return `	const ${name} = marklessSsrProps ?? {};`;
-	}
+	const param = component.params[0];
+	if (param?.type === 'Identifier') return `	const ${param.name} = marklessSsrProps ?? {};`;
 	if (param?.type !== 'ObjectPattern') {
 		return `	const { ${propNames.join(', ')} } = marklessSsrProps ?? {};`;
 	}
 
-	const bindings = asNodes(param.properties).flatMap((property) => {
+	const bindings = param.properties.flatMap((property) => {
 		if (property.type === 'RestElement') {
-			const restName = getIdentifierName(property.argument as AnyNode | undefined);
+			const restName = getIdentifierName(property.argument);
 			return restName ? [`...${restName}`] : [];
 		}
-		const key = property.key as AnyNode | undefined;
-		const value = property.value as AnyNode | undefined;
+		const { key, value } = property;
 		// The authored default is re-emitted here, so the body local means what
 		// JavaScript says it means for an omitted or explicitly undefined prop.
-		const pattern = value?.type === 'AssignmentPattern' ? value : undefined;
-		const local = pattern ? (pattern.left as AnyNode | undefined) : value;
+		const pattern = value.type === 'AssignmentPattern' ? value : undefined;
+		const local = pattern ? pattern.left : value;
 		const fallback = getIdentifierName(local) ?? getIdentifierName(key);
 		if (!fallback) return [];
-		const quotedKey =
-			property.type === 'Property' && !property.computed && key?.type === 'Literal'
-				? key.value
-				: undefined;
-		const defaultSource = pattern?.right
-			? ` = ${strippedExpressionSource(pattern.right as AnyNode, source, {
+		const quotedKey = !property.computed && key.type === 'Literal' ? key.value : undefined;
+		const defaultSource = pattern
+			? ` = ${strippedExpressionSource(pattern.right, source, {
 					filename,
 					what: "a prop's authored default",
 				})}`
@@ -380,17 +346,12 @@ export function destructureProps(
 			return [`${JSON.stringify(quotedKey)}: ${fallback}${defaultSource}`];
 		}
 		if (
-			property.type === 'Property' &&
 			!property.computed &&
-			key?.type === 'Identifier' &&
-			local?.type === 'Identifier'
-		) {
-			const authoredName = getIdentifierName(key);
-			const localName = getIdentifierName(local);
-			if (authoredName && localName && authoredName !== localName) {
-				return [`${authoredName}: ${localName}${defaultSource}`];
-			}
-		}
+			key.type === 'Identifier' &&
+			local.type === 'Identifier' &&
+			key.name !== local.name
+		)
+			return [`${key.name}: ${local.name}${defaultSource}`];
 		return [`${fallback}${defaultSource}`];
 	});
 	return `	const { ${bindings.join(', ')} } = marklessSsrProps ?? {};`;
@@ -401,10 +362,9 @@ export function destructureProps(
 // symbol modules (async computed runners, event handlers) read captured props
 // through that cell, so CSR mounts must seed it from the render props — during
 // server render the runners run inline with props in closure scope instead.
-export function componentPropCellId(component: AnyNode): string | null {
-	const param = asNodes(component.params)[0];
-	if (!param) return null;
-	return param.type === 'Identifier' || param.type === 'ObjectPattern' ? 'prop:props' : null;
+export function componentPropCellId(component: FunctionNode): string | null {
+	const type = component.params[0]?.type;
+	return type === 'Identifier' || type === 'ObjectPattern' ? 'prop:props' : null;
 }
 
 export function hasPropDependentComputed(input: PublicRenderModuleInput): boolean {
@@ -478,7 +438,7 @@ export function hasComponentImportSource(
 }
 
 // Where a member tag's part sits relative to the module SURFACE (a compiled
-// .tsrx module's default export). A namespace or default import already names
+// .tsui module's default export). A namespace or default import already names
 // that surface, so only the authored dots remain; a named import spends its
 // first segment on the imported name.
 function memberTagSurfacePath(
@@ -497,7 +457,7 @@ export function emitComponentImport(
 ): string {
 	const source = JSON.stringify(imported.importSource);
 	if (isMemberTagName(imported.componentName)) {
-		// A compiled .tsrx module publishes no ES named exports: its components
+		// A compiled .tsui module publishes no ES named exports: its components
 		// hang off the default export, so reading the authored path off a
 		// namespace or named binding resolves to nothing (MISSING_EXPORT for the
 		// named shape). Import the surface and let the edge's declared part name
@@ -529,9 +489,9 @@ export function emitComponentImport(
 	return `import ${imported.localName} from ${source};`;
 }
 
-export function sameModuleComponentMap(ast: AnyNode): ReadonlyMap<string, AnyNode> {
-	const components = new Map<string, AnyNode>();
-	for (const statement of asNodes(ast.body)) {
+export function sameModuleComponentMap(ast: Program): ReadonlyMap<string, FunctionNode> {
+	const components = new Map<string, FunctionNode>();
+	for (const statement of ast.body) {
 		const component = getComponentFunction(statement);
 		if (component) components.set(component.name, component.node);
 	}
@@ -588,16 +548,16 @@ function componentEdgeWithCaptureRouteHandoff(
 }
 
 export function isTsrxComponentImport(importSource: string): boolean {
-	return /\.tsrx(?:[?#].*)?$/.test(importSource);
+	return MARKLESS_SOURCE_ID.test(importSource);
 }
 
-// WHICH component of an imported .tsrx module's surface composes at this edge.
+// WHICH component of an imported .tsui module's surface composes at this edge.
 // A named import says it outright. A namespace member tag (<parts.Card />) asks
 // the same question with different spelling, and the linker already answered it
 // by resolving the dotted tag to a concrete component — without this the edge
 // falls back to the module's root, so <parts.Badge /> silently renders <Card />.
 // A tag still spelled dotted was never linked, so nothing resolved it for us -
-// but the surface it composes is still a compiled .tsrx module, whose parts live
+// but the surface it composes is still a compiled .tsui module, whose parts live
 // on the default export's component map rather than on ES named exports. Naming
 // its last segment here is what turns the deferred tag into the same lookup the
 // linked case makes; the import binding takes only the segments enclosing it.
@@ -629,13 +589,8 @@ export function publicRenderValueImports(
 	return valueModuleImports(moduleImports).filter(
 		(moduleImport) =>
 			!componentLocalNames.has(moduleImport.localName) ||
-			referencesIdentifier(moduleScopeSource, moduleImport.localName),
+			mentionsName(moduleScopeSource, moduleImport.localName),
 	);
-}
-
-export function referencesIdentifier(text: string, name: string): boolean {
-	if (!/^[A-Za-z_$][\w$]*$/.test(name)) return false;
-	return new RegExp(`(^|[^\\w$.])${name}([^\\w$]|$)`).test(text);
 }
 
 export function emitValueImport(moduleImport: SemanticModuleImport): string {
@@ -652,32 +607,6 @@ export function emitValueImport(moduleImport: SemanticModuleImport): string {
 	return `import ${moduleImport.localName} from ${source};`;
 }
 
-export function assignSsrHostIds(
-	root: AnyNode,
-	hostNodeIds: ReadonlyArray<string>,
-): ReadonlyMap<AnyNode, string> {
-	const hostIdByNode = new Map<AnyNode, string>();
-	let index = 0;
-
-	const visit = (node: AnyNode | null | undefined): void => {
-		if (!node || typeof node !== 'object') return;
-
-		if (node.type === 'Element' || node.type === 'JSXElement') {
-			const tagName = getElementTagName(node);
-			const isHost = tagName ? isHostTagName(tagName) : !!getDynamicTagExpression(node);
-			if (isHost) {
-				const hostNodeId = hostNodeIds[index++];
-				if (hostNodeId) hostIdByNode.set(node, hostNodeId);
-			}
-		}
-
-		for (const child of childNodes(node)) visit(child);
-	};
-
-	visit(root);
-	return hostIdByNode;
-}
-
 export function stateEntries(
 	input: PublicRenderModuleInput,
 	cellIndexes?: ReadonlyArray<number>,
@@ -691,7 +620,7 @@ export function stateEntries(
 }
 
 export function objectPropertyName(name: string): string {
-	return /^[A-Za-z_$][\w$]*$/.test(name) ? name : JSON.stringify(name);
+	return isIdentifierName(name) ? name : JSON.stringify(name);
 }
 
 export function joinSsrExpressions(parts: ReadonlyArray<string>): string {
@@ -700,33 +629,22 @@ export function joinSsrExpressions(parts: ReadonlyArray<string>): string {
 	return filtered.join(' + ');
 }
 
-export function componentPropNames(component: AnyNode | undefined): string[] {
-	const param = asNodes(component?.params)[0];
-	if (!param) return [];
-	if (param.type === 'Identifier') {
-		const name = getIdentifierName(param);
-		return name ? [name] : [];
-	}
-	if (param.type !== 'ObjectPattern') return [];
+export function componentPropNames(component: FunctionNode | undefined): string[] {
+	const param = component?.params[0];
+	if (param?.type === 'Identifier') return [param.name];
+	if (param?.type !== 'ObjectPattern') return [];
 
-	return asNodes(param.properties).flatMap((property) => {
-		const authored = property.value as AnyNode | undefined;
-		const value =
-			authored?.type === 'AssignmentPattern'
-				? (authored.left as AnyNode | undefined)
-				: authored;
-		const key = property.key as AnyNode | undefined;
+	return param.properties.flatMap((property) => {
 		// A rest binding names the remaining props, so it is a render-scope name too.
-		const name =
-			property.type === 'RestElement'
-				? getIdentifierName(property.argument as AnyNode | undefined)
-				: (getIdentifierName(value) ?? getIdentifierName(key));
+		if (property.type === 'RestElement') {
+			const name = getIdentifierName(property.argument);
+			return name ? [name] : [];
+		}
+		const { key, value } = property;
+		const local = value.type === 'AssignmentPattern' ? value.left : value;
+		const name = getIdentifierName(local) ?? getIdentifierName(key);
 		return name ? [name] : [];
 	});
-}
-
-export function isFragmentNode(node: AnyNode | undefined): boolean {
-	return node?.type === 'Fragment' || node?.type === 'JSXFragment';
 }
 
 // A shared() graph and a persisted storage slot are page-space by design: they
@@ -996,7 +914,7 @@ function resolvePayloadNodeOwners(
 	input: PublicRenderModuleInput,
 	rootComponentName: string,
 ): PayloadNodeOwners {
-	const ast = ownedModuleAst(input, input.source.source, input.source.filename);
+	const ast = ownedProgram(input, input.source.source, input.source.filename);
 	const componentMap = sameModuleComponentMap(ast);
 	const chunkOwner = new Map<string, string>();
 	for (const component of input.semanticGraph.components) {

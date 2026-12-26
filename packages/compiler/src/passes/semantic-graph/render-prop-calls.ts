@@ -1,8 +1,10 @@
-import { asNodes, getIdentifierName, type AnyNode } from '../../ast/nodes.ts';
+import type { CallExpression, Node } from '@markless/yuku/yuku';
+import { isFunctionNode, staticKey, type FunctionNode } from '../../ast/nodes.ts';
 import { sourceSpan } from '../../ast/source.ts';
 import { getComponentFunction } from '../../ast/tsrx.ts';
 import type { SemanticGraphDiagnostic } from '../../artifacts.ts';
 import { EVERY_PROP, propBindings } from './handler-props.ts';
+import { usedAs, type ModuleSemantics } from './shared-ast.ts';
 import type { WalkState } from './types.ts';
 
 /**
@@ -15,14 +17,14 @@ import type { WalkState } from './types.ts';
 export function collectRenderPropCallDiagnostics(state: WalkState): SemanticGraphDiagnostic[] {
 	const semantic = state.semantic();
 	const diagnostics: SemanticGraphDiagnostic[] = [];
-	for (const statement of asNodes(semantic.program.body as unknown)) {
+	for (const statement of semantic.program.body) {
 		const component = getComponentFunction(statement);
 		if (!component) continue;
 		for (const [bindingId, prop] of propBindings(component.node, semantic)) {
 			for (const reference of semantic.bindings[bindingId]?.references ?? []) {
 				if (reference.isWrite || reference.inTypePosition) continue;
 				const called = calledProp(
-					reference.node as unknown as AnyNode,
+					reference.node,
 					wholeProps(bindingId, component.node, semantic)
 						? EVERY_PROP
 						: prop === EVERY_PROP
@@ -46,116 +48,69 @@ export function collectRenderPropCallDiagnostics(state: WalkState): SemanticGrap
 	return diagnostics;
 }
 
-type Semantics = ReturnType<WalkState['semantic']>;
-
 // `isPicked(ink)` calls the prop a local holds; `props.isPicked(ink)` calls one member of the props object.
 function calledProp(
-	reference: AnyNode,
+	reference: Node,
 	prop: string,
-	semantic: Semantics,
-): { readonly call: AnyNode; readonly prop: string } | null {
-	const callee = grouped(reference, semantic);
+	semantic: ModuleSemantics,
+): { readonly call: CallExpression; readonly prop: string } | null {
 	if (prop !== EVERY_PROP) {
-		const call = semantic.parentOf(callee as never) as unknown as AnyNode | null;
-		return call?.type === 'CallExpression' && call.callee === callee ? { call, prop } : null;
+		const call = callOf(reference, semantic);
+		return call && { call, prop };
 	}
-	const parent = semantic.parentOf(callee as never) as unknown as AnyNode | null;
-	if (parent?.type !== 'MemberExpression' || parent.object !== callee) return null;
-	const member = memberName(parent);
+	const { value, parent } = usedAs(semantic, reference);
+	if (parent?.type !== 'MemberExpression' || parent.object !== value) return null;
+	const member = staticKey(parent.property, parent.computed);
 	// `props.hasOwnProperty('label')` is the object's own method, not a prop.
 	if (!member || member in Object.prototype) return null;
-	const memberCallee = grouped(parent, semantic);
-	const call = semantic.parentOf(memberCallee as never) as unknown as AnyNode | null;
-	return call?.type === 'CallExpression' && call.callee === memberCallee
-		? { call, prop: member }
-		: null;
+	const call = callOf(parent, semantic);
+	return call && { call, prop: member };
 }
 
-// `(isPicked)` and `isPicked!` are still `isPicked`: the outermost wrapper that only groups or retypes it.
-function grouped(node: AnyNode, semantic: Semantics): AnyNode {
-	let current = node;
-	for (;;) {
-		const parent = semantic.parentOf(current as never) as unknown as AnyNode | null;
-		if (
-			!parent ||
-			!(
-				parent.type === 'ParenthesizedExpression' ||
-				parent.type === 'TSNonNullExpression' ||
-				parent.type === 'TSAsExpression' ||
-				parent.type === 'TSSatisfiesExpression'
-			) ||
-			parent.expression !== current
-		)
-			return current;
-		current = parent;
-	}
-}
-
-// `props.isPicked` and `props['isPicked']` name the same prop; a key worked out at run time names none.
-function memberName(member: AnyNode): string | null {
-	const property = member.property as AnyNode | undefined;
-	if (member.computed !== true) return getIdentifierName(property);
-	return property?.type === 'Literal' && typeof property.value === 'string'
-		? property.value
-		: null;
+// The call whose callee a node is: `(isPicked)` and `isPicked!` are still `isPicked`.
+function callOf(callee: Node, semantic: ModuleSemantics): CallExpression | null {
+	const { value, parent } = usedAs(semantic, callee);
+	return parent?.type === 'CallExpression' && parent.callee === value ? parent : null;
 }
 
 // The local is the props object itself, `props` or `...rest`, not one prop a destructure names.
-function wholeProps(bindingId: number, component: AnyNode, semantic: Semantics): boolean {
+function wholeProps(bindingId: number, component: FunctionNode, semantic: ModuleSemantics): boolean {
 	const declared = semantic.bindings[bindingId]?.declarations[0];
-	let parent = declared ? (semantic.parentOf(declared) as unknown as AnyNode | null) : null;
-	if (parent?.type === 'AssignmentPattern')
-		parent = semantic.parentOf(parent as never) as unknown as AnyNode | null;
+	let parent = declared ? semantic.parentOf(declared) : null;
+	if (parent?.type === 'AssignmentPattern') parent = semantic.parentOf(parent);
 	return parent === component || parent?.type === 'RestElement';
 }
 
 // The call runs while the component renders: nothing stands between them but
 // a computed() derive, which the render evaluates, or a function called where it
 // is written, never a handler or a callback the component hands on.
-function rendersAt(call: AnyNode, component: AnyNode, state: WalkState): boolean {
+function rendersAt(call: CallExpression, component: FunctionNode, state: WalkState): boolean {
 	const semantic = state.semantic();
-	for (const ancestor of semantic.ancestors(call as never) as Iterable<unknown>) {
-		const node = ancestor as AnyNode;
+	for (const node of semantic.ancestors(call)) {
 		if (node === component) return true;
-		if (
-			(node.type === 'ArrowFunctionExpression' ||
-				node.type === 'FunctionExpression' ||
-				node.type === 'FunctionDeclaration') &&
-			!isComputedDerive(node, state) &&
-			!calledInPlace(node, semantic)
-		)
+		if (isFunctionNode(node) && !isComputedDerive(node, state) && !callOf(node, semantic))
 			return false;
 	}
 	return false;
 }
 
-// `(() => isPicked(label))()`: a function called where it is written runs right there.
-function calledInPlace(fn: AnyNode, semantic: Semantics): boolean {
-	const callee = grouped(fn, semantic);
-	const call = semantic.parentOf(callee as never) as unknown as AnyNode | null;
-	return call?.type === 'CallExpression' && call.callee === callee;
-}
-
 // `computed(() => ...)`, with `computed` the framework's own import.
-function isComputedDerive(fn: AnyNode, state: WalkState): boolean {
+function isComputedDerive(fn: FunctionNode, state: WalkState): boolean {
 	const semantic = state.semantic();
-	const call = semantic.parentOf(fn as never) as unknown as AnyNode | null;
-	if (call?.type !== 'CallExpression' || asNodes(call.arguments)[0] !== fn) return false;
-	const callee = call.callee as AnyNode;
-	const name = callee.type === 'Identifier' ? getIdentifierName(callee) : null;
-	if (!name || state.frameworkApiImports.get(name) !== 'computed') return false;
-	const declared = semantic.referenceOf(callee as never)?.binding?.declarations[0];
-	return (
-		!!declared &&
-		(semantic.parentOf(declared) as unknown as AnyNode | null)?.type === 'ImportSpecifier'
-	);
+	const call = semantic.parentOf(fn);
+	if (call?.type !== 'CallExpression' || call.arguments[0] !== fn) return false;
+	const { callee } = call;
+	if (callee.type !== 'Identifier' || state.frameworkApiImports.get(callee.name) !== 'computed')
+		return false;
+	const declared = semantic.referenceOf(callee)?.binding?.declarations[0];
+	return !!declared && semantic.parentOf(declared)?.type === 'ImportSpecifier';
 }
 
 function renderPropCallDiagnostic(input: {
 	readonly componentName: string;
 	readonly local: string;
 	readonly prop: string;
-	readonly call: AnyNode;
+	readonly call: CallExpression;
 	readonly filename: string;
 }): SemanticGraphDiagnostic {
 	const callee =

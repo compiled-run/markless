@@ -1,5 +1,21 @@
-import type { AnyNode } from '../../ast/nodes.ts';
-import { asNodes, getIdentifierName, isNode } from '../../ast/nodes.ts';
+import type {
+	Argument,
+	AssignmentOperator,
+	BindingPattern,
+	BlockStatement,
+	CallExpression,
+	Expression,
+	ForStatement,
+	MemberExpression,
+	Node,
+	ObjectExpression,
+	ProgramStatement,
+	SwitchCase,
+	VariableDeclaration,
+} from '@markless/yuku/yuku';
+import { is } from '@markless/yuku/yuku/utils';
+import type { FunctionExpressionNode, FunctionNode } from '../../ast/nodes.ts';
+import { getIdentifierName, isFunctionExpressionNode, isFunctionNode } from '../../ast/nodes.ts';
 import type {
 	NativeFactCollectors,
 	SemanticComponentNativeFacts,
@@ -9,92 +25,120 @@ import type {
 	SemanticModuleConstant,
 	SemanticModuleFunction,
 } from '../../artifacts.ts';
+import { propertyName } from './client-env.ts';
 import { returnsOf } from './value-set.ts';
 import { sourceSpan } from '../../ast/source.ts';
-import type { SourceSpan } from '../../diagnostics.ts';
+import { declarationOf, tsrxNode } from '../../ast/tsrx.ts';
 
-const UNARY = new Set(['!', '-', '+', 'typeof']);
-const BINARY = new Set(['+', '-', '*', '/', '%', '===', '!==', '<', '<=', '>', '>=']);
-const LOGICAL = new Set(['&&', '||', '??']);
-const COMPOUND = new Set(['+=', '-=', '*=', '/=', '%=']);
+type Maybe<T> = T | null | undefined;
+type OperatorOf<Kind extends 'unary' | 'binary' | 'logical'> = Extract<
+	SemanticExpression,
+	{ kind: Kind }
+>['operator'];
+
+const UNARY = new Set<OperatorOf<'unary'>>(['!', '-', '+', 'typeof']);
+const BINARY = new Set<OperatorOf<'binary'>>(['+', '-', '*', '/', '%', '===', '!==', '<', '<=', '>', '>=']);
+const LOGICAL = new Set<OperatorOf<'logical'>>(['&&', '||', '??']);
+const COMPOUND: Partial<Record<AssignmentOperator, OperatorOf<'binary'>>> = {
+	'+=': '+',
+	'-=': '-',
+	'*=': '*',
+	'/=': '/',
+	'%=': '%',
+};
 /** Calls with exact JavaScript meaning that a native host implements; any other call needs a script engine. */
 const BUILTINS = new Set(['String', 'Number', 'Boolean', 'Math.abs', 'Math.floor', 'Math.max', 'Math.min', 'Math.round', 'Date.now']);
 /** The DOM interfaces `instanceof` may test: element values. */
 const ELEMENT_TYPES = new Set(['Element', 'HTMLElement']);
 
-const lambdaOf = (node: AnyNode): SemanticExpression => {
-	const parameters = asNodes(node.params);
-	if (node.async || parameters.some((parameter) => parameter.type !== 'Identifier'))
-		return unsupported('a function with a pattern or async parameters');
-	const body = node.body as AnyNode | undefined;
-	if (!body || body.type === 'BlockStatement') return unsupported('a function with a block body');
-	return {
-		kind: 'lambda',
-		parameters: parameters.map((parameter) => String(parameter.name)),
-		body: expressionTreeOf(body),
-	};
-};
+const isIn = <T extends string>(names: ReadonlySet<T>, name: string): name is T =>
+	(names as ReadonlySet<string>).has(name);
 
-const unsupported = (construct: string): SemanticExpression => ({ kind: 'unsupported', construct });
+const unsupported = (construct: string) => ({ kind: 'unsupported', construct }) as const;
+const UNDEFINED = { kind: 'literal', value: null } as const;
+const read = (name: string): SemanticExpression => ({ kind: 'read', name });
+const member = (object: SemanticExpression, property: string): SemanticExpression => ({
+	kind: 'member',
+	object,
+	property,
+});
+/** What a defaulted name holds: its default applies when no value (undefined, which native values spell null) is passed. */
+const orDefault = (name: string, value: Node): SemanticExpression => ({
+	kind: 'logical',
+	operator: '??',
+	left: read(name),
+	right: expressionTreeOf(value),
+});
+
+/** A function's parameter names, or null when one is not a plain name. */
+function plainParameters({ params }: FunctionNode): string[] | null {
+	const names = params.flatMap((parameter) =>
+		parameter.type === 'Identifier' ? [parameter.name] : [],
+	);
+	return names.length === params.length ? names : null;
+}
+
+function lambdaOf(node: FunctionExpressionNode): SemanticExpression {
+	const parameters = plainParameters(node);
+	if (node.async || !parameters) return unsupported('a function with a pattern or async parameters');
+	if (!node.body || node.body.type === 'BlockStatement')
+		return unsupported('a function with a block body');
+	return { kind: 'lambda', parameters, body: expressionTreeOf(node.body) };
+}
 
 /** A function passed to `new` or a bare-name call (a promise executor, a timer callback) with its statements. */
-function functionValueOf(node: AnyNode): SemanticExpression {
-	const parameters = asNodes(node.params);
-	if (
-		node.async ||
-		node.generator ||
-		parameters.some((parameter) => parameter.type !== 'Identifier')
-	)
+function functionValueOf(node: FunctionExpressionNode): SemanticExpression {
+	const parameters = plainParameters(node);
+	if (node.async || node.generator || !parameters)
 		return unsupported('a function with a pattern, async or generator parameters');
-	const body = node.body as AnyNode | undefined;
+	const { body } = node;
 	return {
 		kind: 'function',
-		parameters: parameters.map((parameter) => String(parameter.name)),
+		parameters,
 		body:
 			body?.type === 'BlockStatement'
 				? functionStatementsOf(body)
-				: body?.type === 'CallExpression' &&
-					  (body.callee as AnyNode | undefined)?.type === 'Identifier'
-					? functionStatementsOf({
-							type: 'ExpressionStatement',
-							expression: body,
-						} as AnyNode)
+				: body?.type === 'CallExpression' && body.callee.type === 'Identifier'
+					? [expressionStatementOf(body)]
 					: [{ kind: 'return', value: expressionTreeOf(body) }],
 	};
 }
 
-const isFunctionNode = (node: AnyNode) =>
-	node.type === 'ArrowFunctionExpression' || node.type === 'FunctionExpression';
-const callArgumentsOf = (node: AnyNode) =>
-	asNodes(node.arguments).map((argument) =>
-		isFunctionNode(argument) ? functionValueOf(argument) : expressionTreeOf(argument),
+const callArgumentsOf = (args: Argument[]) =>
+	args.map((argument) =>
+		isFunctionExpressionNode(argument) ? functionValueOf(argument) : expressionTreeOf(argument),
 	);
 
-function calleeName(node: AnyNode | undefined): string | null {
-	if (node?.type === 'Identifier' && typeof node.name === 'string') return node.name;
-	if (node?.type === 'MemberExpression' && !node.computed) {
-		const object = calleeName(node.object as AnyNode | undefined);
-		const property = (node.property as AnyNode | undefined)?.name;
-		return object && typeof property === 'string' ? `${object}.${property}` : null;
-	}
-	return null;
+const hasSpread = (args: Argument[]) => args.some(({ type }) => type === 'SpreadElement');
+
+type NamePath = { readonly name: string; readonly path: ReadonlyArray<string> };
+
+/** `a.b.c` as its root name and member path, or null for anything else. */
+function memberPath(node: Node): NamePath | null {
+	if (node.type === 'Identifier') return { name: node.name, path: [] };
+	const property = node.type === 'MemberExpression' && propertyName(node);
+	if (!property) return null;
+	const object = memberPath(node.object);
+	return object && { name: object.name, path: [...object.path, property] };
 }
+
+const writtenPath = ({ name, path }: NamePath) => [name, ...path].join('.');
 
 /**
  * Whether a member read is at or after a `?.` of its chain (`a?.b`, the `.c` of `a?.b.c`): JavaScript ends the whole
  * chain with undefined at a nullish link. A parenthesized chain (`(a?.b).c`) is its own chain and ends that walk.
  */
-function inOptionalChain(node: AnyNode): boolean {
-	let link: AnyNode | undefined = node;
-	while (link && (link.type === 'MemberExpression' || link.type === 'CallExpression')) {
-		if (link.optional === true) return true;
-		link = (link.type === 'MemberExpression' ? link.object : link.callee) as AnyNode | undefined;
+function inOptionalChain(node: Node): boolean {
+	let link = node;
+	while (link.type === 'MemberExpression' || link.type === 'CallExpression') {
+		if (link.optional) return true;
+		link = link.type === 'MemberExpression' ? link.object : link.callee;
 	}
 	return false;
 }
 
 /** A template value, test or assigned value as a tree a native host evaluates; names are the component's bindings. */
-export function expressionTreeOf(node: AnyNode | undefined): SemanticExpression {
+export function expressionTreeOf(node: Maybe<Node>): SemanticExpression {
 	if (!node) return unsupported('a missing expression');
 	switch (node.type) {
 		case 'ParenthesizedExpression':
@@ -104,146 +148,69 @@ export function expressionTreeOf(node: AnyNode | undefined): SemanticExpression 
 		case 'TSSatisfiesExpression':
 		case 'TSNonNullExpression':
 		case 'TSTypeAssertion':
-			return expressionTreeOf(node.expression as AnyNode | undefined);
+			return expressionTreeOf(node.expression);
 		case 'Identifier':
-			if (node.name === 'undefined') return { kind: 'literal', value: null, undefined: true };
-			return typeof node.name === 'string'
-				? { kind: 'read', name: node.name }
-				: unsupported('a name');
+			return node.name === 'undefined'
+				? { kind: 'literal', value: null, undefined: true }
+				: read(node.name);
 		case 'Literal':
-			return typeof node.value === 'string' ||
-				typeof node.value === 'boolean' ||
-				typeof node.value === 'number' ||
-				node.value === null
-				? { kind: 'literal', value: node.value as string | number | boolean | null }
-				: unsupported('a regular expression or bigint literal');
+			return typeof node.value === 'bigint' || node.value instanceof RegExp
+				? unsupported('a regular expression or bigint literal')
+				: { kind: 'literal', value: node.value };
 		case 'TemplateLiteral': {
-			const quasis = asNodes(node.quasis).map((quasi) => {
-				const value = quasi.value as { cooked?: string } | undefined;
-				return value?.cooked ?? '';
-			});
-			const expressions = asNodes(node.expressions).map(expressionTreeOf);
+			const expressions = node.expressions.map(expressionTreeOf);
 			return {
 				kind: 'template',
-				parts: quasis.flatMap((text, index) =>
-					index < expressions.length ? [text, expressions[index]!] : [text],
-				),
+				parts: node.quasis.flatMap(({ value }, index) => [
+					value.cooked ?? '',
+					...expressions.slice(index, index + 1),
+				]),
 			};
 		}
 		case 'UnaryExpression':
-			return typeof node.operator === 'string' && UNARY.has(node.operator)
-				? {
-						kind: 'unary',
-						operator: node.operator as '!' | '-' | '+' | 'typeof',
-						value: expressionTreeOf(node.argument as AnyNode),
-					}
-				: unsupported(`the \`${String(node.operator)}\` operator`);
-		case 'BinaryExpression':
-			if (node.operator === 'instanceof') {
-				const type = (node.right as AnyNode | undefined)?.name;
-				return typeof type === 'string' && ELEMENT_TYPES.has(type)
-					? { kind: 'instanceof', value: expressionTreeOf(node.left as AnyNode), type }
+			return isIn(UNARY, node.operator)
+				? { kind: 'unary', operator: node.operator, value: expressionTreeOf(node.argument) }
+				: unsupported(`the \`${node.operator}\` operator`);
+		case 'BinaryExpression': {
+			const { left, operator, right } = node;
+			if (operator === 'instanceof')
+				return right.type === 'Identifier' && ELEMENT_TYPES.has(right.name)
+					? { kind: 'instanceof', value: expressionTreeOf(left), type: right.name }
 					: unsupported('`instanceof` of something other than an element type');
-			}
-			return typeof node.operator === 'string' && BINARY.has(node.operator)
-				? {
-						kind: 'binary',
-						operator: node.operator as Extract<
-							SemanticExpression,
-							{ kind: 'binary' }
-						>['operator'],
-						left: expressionTreeOf(node.left as AnyNode),
-						right: expressionTreeOf(node.right as AnyNode),
-					}
-				: unsupported(`the \`${String(node.operator)}\` operator`);
+			return isIn(BINARY, operator)
+				? { kind: 'binary', operator, left: expressionTreeOf(left), right: expressionTreeOf(right) }
+				: unsupported(`the \`${operator}\` operator`);
+		}
 		case 'LogicalExpression':
-			return typeof node.operator === 'string' && LOGICAL.has(node.operator)
+			return isIn(LOGICAL, node.operator)
 				? {
 						kind: 'logical',
-						operator: node.operator as '&&' | '||' | '??',
-						left: expressionTreeOf(node.left as AnyNode),
-						right: expressionTreeOf(node.right as AnyNode),
+						operator: node.operator,
+						left: expressionTreeOf(node.left),
+						right: expressionTreeOf(node.right),
 					}
-				: unsupported(`the \`${String(node.operator)}\` operator`);
+				: unsupported(`the \`${node.operator}\` operator`);
 		case 'ConditionalExpression':
 			return {
 				kind: 'conditional',
-				test: expressionTreeOf(node.test as AnyNode),
-				consequent: expressionTreeOf(node.consequent as AnyNode),
-				alternate: expressionTreeOf(node.alternate as AnyNode),
+				test: expressionTreeOf(node.test),
+				consequent: expressionTreeOf(node.consequent),
+				alternate: expressionTreeOf(node.alternate),
 			};
-		case 'MemberExpression': {
-			const key = node.property as AnyNode | undefined;
-			const property = node.computed
-				? key?.type === 'Literal' &&
-					typeof key.value === 'number' &&
-					Number.isInteger(key.value) &&
-					key.value >= 0
-					? String(key.value)
-					: undefined
-				: key?.name;
-			if (typeof property === 'string')
-				return {
-					kind: 'member',
-					object: expressionTreeOf(node.object as AnyNode),
-					property,
-					...(inOptionalChain(node) ? { optional: true as const } : {}),
-				};
-			return node.computed && key && key.type !== 'Literal'
-				? {
-						kind: 'index',
-						object: expressionTreeOf(node.object as AnyNode),
-						index: expressionTreeOf(key),
-					}
-				: unsupported('a computed member read');
-		}
-		case 'CallExpression': {
-			const callee = node.callee as AnyNode | undefined;
-			const method =
-				callee?.type === 'MemberExpression' && !callee.computed
-					? (callee.property as AnyNode | undefined)?.name
-					: undefined;
-			if (typeof method === 'string' && !BUILTINS.has(calleeName(callee) ?? '')) {
-				return {
-					kind: 'method',
-					method,
-					object: expressionTreeOf(callee!.object as AnyNode),
-					arguments: asNodes(node.arguments).map((argument) =>
-						argument.type === 'ArrowFunctionExpression'
-							? lambdaOf(argument)
-							: expressionTreeOf(argument),
-					),
-				};
-			}
-			const name = calleeName(callee);
-			if (name && BUILTINS.has(name))
-				return {
-					kind: 'call',
-					callee: name,
-					arguments: asNodes(node.arguments).map(expressionTreeOf),
-				};
-			if (
-				callee?.type === 'Identifier' &&
-				name &&
-				!asNodes(node.arguments).some((argument) => argument.type === 'SpreadElement')
-			)
-				return { kind: 'apply', callee: name, arguments: callArgumentsOf(node) };
-			return unsupported(`a call to \`${name ?? 'a computed function'}\``);
-		}
+		case 'MemberExpression':
+			return memberReadOf(node);
+		case 'CallExpression':
+			return callOf(node);
 		case 'AwaitExpression':
-			return { kind: 'await', value: expressionTreeOf(node.argument as AnyNode | undefined) };
+			return { kind: 'await', value: expressionTreeOf(node.argument) };
 		case 'NewExpression': {
-			const callee = node.callee as AnyNode | undefined;
-			if (
-				callee?.type !== 'Identifier' ||
-				typeof callee.name !== 'string' ||
-				asNodes(node.arguments).some((argument) => argument.type === 'SpreadElement')
-			)
+			const { callee, arguments: args } = node;
+			if (callee.type !== 'Identifier' || hasSpread(args))
 				return unsupported('a `new` of something other than a name');
 			// `new Date()` is a call the native build answers by name.
-			if (callee.name === 'Date')
-				return { kind: 'call', callee: 'new Date', arguments: asNodes(node.arguments).map(expressionTreeOf) };
-			return { kind: 'new', callee: callee.name, arguments: callArgumentsOf(node) };
+			return callee.name === 'Date'
+				? { kind: 'call', callee: 'new Date', arguments: args.map(expressionTreeOf) }
+				: { kind: 'new', callee: callee.name, arguments: callArgumentsOf(args) };
 		}
 		case 'ArrowFunctionExpression':
 		case 'FunctionExpression':
@@ -251,269 +218,256 @@ export function expressionTreeOf(node: AnyNode | undefined): SemanticExpression 
 		case 'ArrayExpression':
 			return {
 				kind: 'array',
-				items: asNodes(node.elements).map((element) =>
+				items: node.elements.map((element) =>
 					element?.type === 'SpreadElement'
-						? { spread: true, value: expressionTreeOf(element.argument as AnyNode) }
-						: { spread: false, value: expressionTreeOf(element ?? undefined) },
+						? { spread: true, value: expressionTreeOf(element.argument) }
+						: {
+								spread: false,
+								value: element ? expressionTreeOf(element) : { ...UNDEFINED, undefined: true },
+							},
 				),
 			};
-		case 'ObjectExpression': {
-			const entries: (readonly [string, SemanticExpression])[] = [];
-			const parts: SemanticExpression[] = [];
-			for (const property of asNodes(node.properties)) {
-				if (property.type === 'SpreadElement') {
-					if (entries.length > 0) parts.push({ kind: 'object', entries: entries.splice(0) });
-					parts.push(expressionTreeOf(property.argument as AnyNode));
-					continue;
-				}
-				const key = property.key as AnyNode | undefined;
-				const name =
-					key?.type === 'Identifier'
-						? key.name
-						: key?.type === 'Literal'
-							? key.value
-							: undefined;
-				if (
-					property.type !== 'Property' ||
-					property.computed ||
-					property.kind !== 'init' ||
-					typeof name !== 'string'
-				)
-					return unsupported('an object with a spread, computed key or method');
-				entries.push([name, expressionTreeOf(property.value as AnyNode)]);
-			}
-			if (parts.length === 0) return { kind: 'object', entries };
-			if (entries.length > 0) parts.push({ kind: 'object', entries });
-			return { kind: 'merge', parts };
-		}
+		case 'ObjectExpression':
+			return objectOf(node);
 		default:
-			return unsupported(`a ${String(node.type)}`);
+			return unsupported(`a ${node.type}`);
 	}
 }
 
-/** Whether a member chain has a `?.` link: `a?.b()` calls nothing when `a` is absent. */
-function optionalChain(node: AnyNode | undefined): boolean {
-	return (
-		node?.type === 'MemberExpression' &&
-		(node.optional === true || optionalChain(node.object as AnyNode | undefined))
-	);
-}
-
-/** `a.b.c` as its root name and member path, or null for anything else. */
-function memberPath(
-	node: AnyNode | undefined,
-): { readonly name: string; readonly path: string[] } | null {
-	if (node?.type === 'Identifier' && typeof node.name === 'string')
-		return { name: node.name, path: [] };
-	if (node?.type === 'MemberExpression' && !node.computed) {
-		const object = memberPath(node.object as AnyNode | undefined);
-		const property = (node.property as AnyNode | undefined)?.name;
-		return object && typeof property === 'string'
-			? { name: object.name, path: [...object.path, property] }
-			: null;
-	}
-	return null;
-}
-
-const assignTo = (
-	target: { readonly name: string; readonly path: ReadonlyArray<string> },
-	value: SemanticExpression,
-): SemanticHandlerStatement => ({
-	kind: 'assign',
-	target: target.name,
-	...(target.path.length > 0 ? { path: target.path } : {}),
-	value,
-});
-
-const readOf = (target: {
-	readonly name: string;
-	readonly path: ReadonlyArray<string>;
-}): SemanticExpression =>
-	target.path.reduce<SemanticExpression>(
-		(object, property) => ({ kind: 'member', object, property }),
-		{
-			kind: 'read',
-			name: target.name,
-		},
-	);
-
-const statementOf = (expression: AnyNode | null): SemanticHandlerStatement => {
-	if (!expression)
-		return { kind: 'unsupported', construct: 'a statement other than an expression' };
-	if (expression.type === 'ParenthesizedExpression' || expression.type === 'ChainExpression')
-		return statementOf((expression.expression as AnyNode | undefined) ?? null);
-	if (expression.type === 'AwaitExpression')
+function memberReadOf(node: MemberExpression): SemanticExpression {
+	const { computed, object, property: key } = node;
+	const index =
+		is.NumericLiteral(key) && Number.isInteger(key.value) ? String(key.value) : undefined;
+	const property = computed ? index : propertyName(node);
+	if (property !== undefined)
 		return {
-			kind: 'await',
-			value: expressionTreeOf(expression.argument as AnyNode | undefined),
+			...member(expressionTreeOf(object), property),
+			...(inOptionalChain(node) ? { optional: true } : {}),
 		};
-	if (expression.type === 'CallExpression') {
-		const callee = memberPath(expression.callee as AnyNode | undefined);
-		if (callee && !BUILTINS.has([callee.name, ...callee.path].join('.'))) {
-			const args = asNodes(expression.arguments).map(expressionTreeOf);
-			return {
-				kind: 'invoke',
-				name: callee.name,
-				...(callee.path.length > 0 ? { path: callee.path } : {}),
-				...(args.length > 0 ? { arguments: args } : {}),
-				...(expression.optional === true ||
-				optionalChain(expression.callee as AnyNode | undefined)
-					? { optional: true as const }
-					: {}),
-			};
-		}
-		const member = expression.callee as AnyNode | undefined;
-		const method = member?.type === 'MemberExpression' && !member.computed ? (member.property as AnyNode | undefined)?.name : undefined;
-		if (!callee && typeof method === 'string') {
-			const args = asNodes(expression.arguments).map(expressionTreeOf);
-			return {
-				kind: 'method-call',
-				object: expressionTreeOf(member!.object as AnyNode),
-				method,
-				...(args.length > 0 ? { arguments: args } : {}),
-				...(expression.optional === true || member!.optional === true ? { optional: true as const } : {}),
-			};
-		}
-	}
-	if (expression.type === 'UpdateExpression') {
-		const target = memberPath(expression.argument as AnyNode | undefined);
-		if (!target)
-			return {
-				kind: 'unsupported',
-				construct: 'an update of something other than a name or member',
-			};
-		return assignTo(target, {
-			kind: 'binary',
-			operator: expression.operator === '--' ? '-' : '+',
-			left: { kind: 'unary', operator: '+', value: readOf(target) },
-			right: { kind: 'literal', value: 1 },
-		});
-	}
-	if (expression.type === 'AssignmentExpression') {
-		const target = memberPath(expression.left as AnyNode | undefined);
-		if (!target)
-			return {
-				kind: 'unsupported',
-				construct: 'an assignment to something other than a name or member',
-			};
-		const value = expressionTreeOf(expression.right as AnyNode | undefined);
-		const operator = String(expression.operator);
-		if (operator === '=') return assignTo(target, value);
-		return COMPOUND.has(operator)
-			? assignTo(target, {
-					kind: 'binary',
-					operator: operator.slice(0, -1) as Extract<
-						SemanticExpression,
-						{ kind: 'binary' }
-					>['operator'],
-					left: readOf(target),
-					right: value,
-				})
-			: { kind: 'unsupported', construct: `the \`${operator}\` assignment` };
-	}
-	const tree = expressionTreeOf(expression);
-	return {
-		kind: 'unsupported',
-		construct: tree.kind === 'unsupported' ? tree.construct : 'an expression statement',
-	};
-};
+	return computed && key.type !== 'Literal'
+		? { kind: 'index', object: expressionTreeOf(object), index: expressionTreeOf(key) }
+		: unsupported('a computed member read');
+}
 
-/** `const a = x` and `const { a, b: c } = x` as names and values, or the construct no native build binds. */
-function constBindingsOf(
-	declaration: AnyNode,
-): ReadonlyArray<readonly [string, SemanticExpression]> | string {
-	if (declaration.kind !== 'const') return `a \`${String(declaration.kind)}\` declaration`;
-	const bindings: (readonly [string, SemanticExpression])[] = [];
-	for (const declarator of asNodes(declaration.declarations)) {
-		const id = declarator.id as AnyNode | undefined;
-		const value = expressionTreeOf(declarator.init as AnyNode | undefined);
-		if (id?.type === 'Identifier' && typeof id.name === 'string') {
-			bindings.push([id.name, value]);
+function callOf({ callee, arguments: args }: CallExpression): SemanticExpression {
+	const path = memberPath(callee);
+	const name = path && writtenPath(path);
+	if (name && BUILTINS.has(name))
+		return { kind: 'call', callee: name, arguments: args.map(expressionTreeOf) };
+	const method = callee.type === 'MemberExpression' && propertyName(callee);
+	if (method)
+		return {
+			kind: 'method',
+			method,
+			object: expressionTreeOf(callee.object),
+			arguments: args.map((argument) =>
+				argument.type === 'ArrowFunctionExpression'
+					? lambdaOf(argument)
+					: expressionTreeOf(argument),
+			),
+		};
+	return callee.type === 'Identifier' && !hasSpread(args)
+		? { kind: 'apply', callee: callee.name, arguments: callArgumentsOf(args) }
+		: unsupported(`a call to \`${name ?? 'a computed function'}\``);
+}
+
+function objectOf(node: ObjectExpression): SemanticExpression {
+	const entries: (readonly [string, SemanticExpression])[] = [];
+	const parts: SemanticExpression[] = [];
+	for (const property of node.properties) {
+		if (property.type === 'SpreadElement') {
+			if (entries.length > 0) parts.push({ kind: 'object', entries: entries.splice(0) });
+			parts.push(expressionTreeOf(property.argument));
 			continue;
 		}
-		if (id?.type !== 'ObjectPattern') return 'an array destructuring';
-		for (const property of asNodes(id.properties)) {
-			const key = property.key as AnyNode | undefined;
-			const local = property.value as AnyNode | undefined;
-			if (
-				property.type !== 'Property' ||
-				property.computed ||
-				key?.type !== 'Identifier' ||
-				typeof key.name !== 'string' ||
-				local?.type !== 'Identifier' ||
-				typeof local.name !== 'string'
-			)
-				return 'a destructuring with a default, rest or computed key';
-			bindings.push([local.name, { kind: 'member', object: value, property: key.name }]);
+		const { key } = property;
+		const name =
+			key.type === 'Identifier' ? key.name : is.StringLiteral(key) ? key.value : undefined;
+		if (property.computed || property.kind !== 'init' || name === undefined)
+			return unsupported('an object with a spread, computed key or method');
+		entries.push([name, expressionTreeOf(property.value)]);
+	}
+	if (parts.length === 0) return { kind: 'object', entries };
+	if (entries.length > 0) parts.push({ kind: 'object', entries });
+	return { kind: 'merge', parts };
+}
+
+const assignTo = ({ name, path }: NamePath, value: SemanticExpression) =>
+	({
+		kind: 'assign',
+		target: name,
+		...(path.length > 0 ? { path } : {}),
+		value,
+	}) as const;
+
+const readOf = ({ name, path }: NamePath): SemanticExpression => path.reduce(member, read(name));
+
+function statementOf(expression: Maybe<Node>): SemanticHandlerStatement {
+	switch (expression?.type) {
+		case undefined:
+			return unsupported('a statement other than an expression');
+		case 'ParenthesizedExpression':
+		case 'ChainExpression':
+			return statementOf(expression.expression);
+		case 'AwaitExpression':
+			return { kind: 'await', value: expressionTreeOf(expression.argument) };
+		case 'UpdateExpression': {
+			const target = memberPath(expression.argument);
+			return target
+				? assignTo(target, {
+						kind: 'binary',
+						operator: expression.operator === '--' ? '-' : '+',
+						left: { kind: 'unary', operator: '+', value: readOf(target) },
+						right: { kind: 'literal', value: 1 },
+					})
+				: unsupported('an update of something other than a name or member');
 		}
+		case 'AssignmentExpression': {
+			const target = memberPath(expression.left);
+			if (!target) return unsupported('an assignment to something other than a name or member');
+			const value = expressionTreeOf(expression.right);
+			if (expression.operator === '=') return assignTo(target, value);
+			const operator = COMPOUND[expression.operator];
+			return operator
+				? assignTo(target, { kind: 'binary', operator, left: readOf(target), right: value })
+				: unsupported(`the \`${expression.operator}\` assignment`);
+		}
+		case 'CallExpression': {
+			const call = callStatementOf(expression);
+			if (call) return call;
+		}
+	}
+	const tree = expressionTreeOf(expression);
+	return tree.kind === 'unsupported' ? tree : unsupported('an expression statement');
+}
+
+function callStatementOf(call: CallExpression): SemanticHandlerStatement | null {
+	const { callee } = call;
+	const args = call.arguments.map(expressionTreeOf);
+	const passed = args.length > 0 ? { arguments: args } : {};
+	const target = memberPath(callee);
+	if (target)
+		return BUILTINS.has(writtenPath(target))
+			? null
+			: {
+					kind: 'invoke',
+					name: target.name,
+					...(target.path.length > 0 ? { path: target.path } : {}),
+					...passed,
+					...(inOptionalChain(call) ? { optional: true } : {}),
+				};
+	const method = callee.type === 'MemberExpression' && propertyName(callee);
+	if (!method) return null;
+	return {
+		kind: 'method-call',
+		object: expressionTreeOf(callee.object),
+		method,
+		...passed,
+		...(call.optional || callee.optional ? { optional: true } : {}),
+	};
+}
+
+type NamedValue = readonly [name: string, value: SemanticExpression];
+
+/** The names a pattern gives a value and the member each reads; none for a default, a rest or a computed key. */
+function namesOf(pattern: BindingPattern, value: SemanticExpression): NamedValue[] {
+	switch (pattern.type) {
+		case 'Identifier':
+			return [[pattern.name, value]];
+		case 'ArrayPattern':
+			return pattern.elements.flatMap((element, index): NamedValue[] =>
+				element?.type === 'Identifier' ? [[element.name, member(value, String(index))]] : [],
+			);
+		case 'ObjectPattern':
+			return pattern.properties.flatMap((property): NamedValue[] =>
+				property.type === 'Property' &&
+				!property.computed &&
+				property.key.type === 'Identifier' &&
+				property.value.type === 'Identifier'
+					? [[property.value.name, member(value, property.key.name)]]
+					: [],
+			);
+		default:
+			return [];
+	}
+}
+
+/** `const a = x` and `const { a, b: c } = x` as names and values, or the construct no native build binds. */
+function constBindingsOf({ declarations, kind }: VariableDeclaration): NamedValue[] | string {
+	if (kind !== 'const') return `a \`${kind}\` declaration`;
+	const bindings: NamedValue[] = [];
+	for (const { id, init } of declarations) {
+		if (id.type !== 'Identifier' && id.type !== 'ObjectPattern') return 'an array destructuring';
+		const names = namesOf(id, expressionTreeOf(init));
+		if (id.type === 'ObjectPattern' && names.length < id.properties.length)
+			return 'a destructuring with a default, rest or computed key';
+		bindings.push(...names);
 	}
 	return bindings;
 }
 
-const declaresDirectly = (block: AnyNode): AnyNode | undefined =>
-	asNodes(block.body).find((statement) => statement.type === 'VariableDeclaration');
+const blockOf = (block: Maybe<BlockStatement>): SemanticHandlerStatement[] =>
+	(block?.body ?? []).flatMap((inner) => blockStatementsOf(inner, true));
 
-function blockStatementsOf(
-	statement: AnyNode | undefined,
-	inList = false,
-): SemanticHandlerStatement[] {
+function blockStatementsOf(statement: Maybe<Node>, inList = false): SemanticHandlerStatement[] {
 	if (!statement) return [];
-	if (statement.type === 'BlockStatement') {
-		const declaration = inList ? declaresDirectly(statement) : undefined;
-		if (declaration)
+	switch (statement.type) {
+		case 'EmptyStatement':
+			return [];
+		case 'BlockStatement': {
+			const declaration =
+				inList && statement.body.find((inner) => inner.type === 'VariableDeclaration');
+			return declaration
+				? [unsupported(`a \`${declaration.kind}\` inside a bare block`)]
+				: blockOf(statement);
+		}
+		case 'VariableDeclaration': {
+			const bindings = constBindingsOf(statement);
+			return typeof bindings === 'string'
+				? [unsupported(bindings)]
+				: bindings.map(([name, value]) => ({ kind: 'const', name, value }));
+		}
+		case 'ExpressionStatement':
+			return [statementOf(statement.expression)];
+		case 'ReturnStatement': {
+			const { argument } = statement;
+			if (!argument) return [{ kind: 'return' }];
+			const inner = argument.type === 'ChainExpression' ? argument.expression : argument;
+			// `return f()` runs the call as a statement; its value is known only to a caller that drops it.
+			return inner.type === 'CallExpression'
+				? [
+						statementOf(argument),
+						{ kind: 'return', value: unsupported("a returned call's value") },
+					]
+				: [{ kind: 'return', value: expressionTreeOf(argument) }];
+		}
+		case 'IfStatement':
 			return [
 				{
-					kind: 'unsupported',
-					construct: `a \`${String(declaration.kind)}\` inside a bare block`,
+					kind: 'if',
+					test: expressionTreeOf(statement.test),
+					whenTrue: blockStatementsOf(statement.consequent),
+					whenFalse: blockStatementsOf(statement.alternate),
 				},
 			];
-		return asNodes(statement.body).flatMap((inner) => blockStatementsOf(inner, true));
+		case 'TryStatement': {
+			const { block, handler, finalizer } = statement;
+			const param = handler?.param;
+			if (param && param.type !== 'Identifier')
+				return [unsupported('a `catch` with a destructured error')];
+			return [
+				{
+					kind: 'try',
+					body: blockOf(block),
+					...(param ? { catchName: param.name } : {}),
+					...(handler ? { handler: blockOf(handler.body) } : {}),
+					finalizer: blockOf(finalizer),
+				},
+			];
+		}
+		default:
+			return [unsupported(`a ${statement.type}`)];
 	}
-	if (statement.type === 'EmptyStatement') return [];
-	if (statement.type === 'VariableDeclaration') {
-		const bindings = constBindingsOf(statement);
-		return typeof bindings === 'string'
-			? [{ kind: 'unsupported', construct: bindings }]
-			: bindings.map(([name, value]) => ({ kind: 'const', name, value }));
-	}
-	if (statement.type === 'ExpressionStatement')
-		return [statementOf(statement.expression as AnyNode)];
-	if (statement.type === 'ReturnStatement') {
-		const argument = statement.argument as AnyNode | null | undefined;
-		if (!argument) return [{ kind: 'return' }];
-		const inner = argument.type === 'ChainExpression' ? (argument.expression as AnyNode) : argument;
-		// `return f()` runs the call as a statement; its value is known only to a caller that drops it.
-		if (inner.type === 'CallExpression')
-			return [statementOf(argument), { kind: 'return', value: unsupported("a returned call's value") }];
-		return [{ kind: 'return', value: expressionTreeOf(argument) }];
-	}
-	if (statement.type === 'IfStatement')
-		return [
-			{
-				kind: 'if',
-				test: expressionTreeOf(statement.test as AnyNode),
-				whenTrue: blockStatementsOf(statement.consequent as AnyNode),
-				whenFalse: blockStatementsOf((statement.alternate as AnyNode | null) ?? undefined),
-			},
-		];
-	if (statement.type === 'TryStatement') {
-		const clause = statement.handler as AnyNode | null | undefined;
-		const param = clause?.param as AnyNode | null | undefined;
-		if (param && (param.type !== 'Identifier' || typeof param.name !== 'string'))
-			return [{ kind: 'unsupported', construct: 'a `catch` with a destructured error' }];
-		const blockOf = (block: AnyNode | null | undefined) =>
-			asNodes(block?.body).flatMap((inner) => blockStatementsOf(inner, true));
-		return [
-			{
-				kind: 'try',
-				body: blockOf(statement.block as AnyNode),
-				...(param ? { catchName: String(param.name) } : {}),
-				...(clause ? { handler: blockOf(clause.body as AnyNode) } : {}),
-				finalizer: blockOf(statement.finalizer as AnyNode | null),
-			},
-		];
-	}
-	return [{ kind: 'unsupported', construct: `a ${String(statement.type)}` }];
 }
 
 /** Whether `name` is read in `tree` where it means the outer binding (not a lambda parameter or `let` of that name). */
@@ -525,6 +479,8 @@ function readsName(tree: SemanticExpression, name: string): boolean {
 		case 'unsupported':
 			return false;
 		case 'unary':
+		case 'instanceof':
+		case 'await':
 			return readsName(tree.value, name);
 		case 'binary':
 		case 'logical':
@@ -543,10 +499,6 @@ function readsName(tree: SemanticExpression, name: string): boolean {
 		case 'apply':
 		case 'new':
 			return tree.arguments.some((argument) => readsName(argument, name));
-		case 'instanceof':
-			return readsName(tree.value, name);
-		case 'await':
-			return readsName(tree.value, name);
 		case 'function':
 			return !tree.parameters.includes(name);
 		case 'method':
@@ -574,34 +526,29 @@ function readsName(tree: SemanticExpression, name: string): boolean {
  * `let`, `if` a conditional, `return` its value and falling off the end `undefined`.
  */
 function returnChainOf(
-	statements: ReadonlyArray<AnyNode>,
+	statements: ReadonlyArray<Node>,
 	after: SemanticExpression,
 ): SemanticExpression {
 	const [first, ...rest] = statements;
 	if (!first) return after;
-	const branch = (node: AnyNode | null | undefined, otherwise: SemanticExpression) =>
-		!node
-			? otherwise
-			: returnChainOf(
-					node.type === 'BlockStatement' ? asNodes(node.body) : [node],
-					otherwise,
-				);
+	const branch = (node: Node | null, otherwise: SemanticExpression) =>
+		node
+			? returnChainOf(node.type === 'BlockStatement' ? node.body : [node], otherwise)
+			: otherwise;
 	switch (first.type) {
 		case 'EmptyStatement':
 			return returnChainOf(rest, after);
 		case 'ReturnStatement':
-			return first.argument
-				? expressionTreeOf(first.argument as AnyNode)
-				: { kind: 'literal', value: null };
+			return first.argument ? expressionTreeOf(first.argument) : UNDEFINED;
 		case 'BlockStatement':
 			return branch(first, returnChainOf(rest, after));
 		case 'IfStatement': {
 			const otherwise = returnChainOf(rest, after);
 			return {
 				kind: 'conditional',
-				test: expressionTreeOf(first.test as AnyNode),
-				consequent: branch(first.consequent as AnyNode, otherwise),
-				alternate: branch(first.alternate as AnyNode | null, otherwise),
+				test: expressionTreeOf(first.test),
+				consequent: branch(first.consequent, otherwise),
+				alternate: branch(first.alternate, otherwise),
 			};
 		}
 		case 'VariableDeclaration': {
@@ -615,344 +562,225 @@ function returnChainOf(
 			);
 		}
 		default:
-			return unsupported(`a ${String(first.type)}`);
+			return unsupported(`a ${first.type}`);
 	}
 }
 
-/** A computed's block body as one tree a native host evaluates. */
-export function computedBodyOf(node: AnyNode): SemanticExpression {
-	return returnChainOf(asNodes(node.body), { kind: 'literal', value: null });
-}
-
 /** `for (let i = 0; i < list.length; i++)` (or `i += 1`, `++i`) as its index name and list. */
-function countedLoopOf(statement: AnyNode): { name: string; over: SemanticExpression } | undefined {
-	const init = statement.init as AnyNode | null | undefined;
-	const [declarator, ...more] =
-		init?.type === 'VariableDeclaration' && init.kind === 'let'
-			? asNodes(init.declarations)
-			: [];
-	const id = declarator?.id as AnyNode | undefined;
-	const start = declarator?.init as AnyNode | undefined;
-	if (
-		more.length > 0 ||
-		id?.type !== 'Identifier' ||
-		typeof id.name !== 'string' ||
-		start?.type !== 'Literal' ||
-		start.value !== 0
-	)
-		return undefined;
-	const name = id.name;
-	const isName = (node: AnyNode | undefined) => node?.type === 'Identifier' && node.name === name;
-	const test = statement.test as AnyNode | null | undefined;
-	const bound = test?.right as AnyNode | undefined;
+function countedLoopOf({
+	init,
+	test,
+	update,
+}: ForStatement): { name: string; over: SemanticExpression } | undefined {
+	if (init?.type !== 'VariableDeclaration' || init.kind !== 'let') return undefined;
+	const [declarator, ...more] = init.declarations;
+	if (more.length > 0 || declarator?.id.type !== 'Identifier') return undefined;
+	const isNumber = (node: Maybe<Node>, value: number) =>
+		is.NumericLiteral(node) && node.value === value;
+	if (!isNumber(declarator.init, 0)) return undefined;
+	const { name } = declarator.id;
+	const isName = (node: Node) => node.type === 'Identifier' && node.name === name;
 	if (
 		test?.type !== 'BinaryExpression' ||
 		test.operator !== '<' ||
-		!isName(test.left as AnyNode) ||
-		bound?.type !== 'MemberExpression' ||
-		bound.computed ||
-		(bound.property as AnyNode | undefined)?.name !== 'length'
+		!isName(test.left) ||
+		test.right.type !== 'MemberExpression' ||
+		propertyName(test.right) !== 'length'
 	)
 		return undefined;
-	const update = statement.update as AnyNode | null | undefined;
-	const step = update?.right as AnyNode | undefined;
 	const steps =
-		(update?.type === 'UpdateExpression' &&
-			update.operator === '++' &&
-			isName(update.argument as AnyNode)) ||
-		(update?.type === 'AssignmentExpression' &&
-			update.operator === '+=' &&
-			isName(update.left as AnyNode) &&
-			step?.type === 'Literal' &&
-			step.value === 1);
-	return steps ? { name, over: expressionTreeOf(bound.object as AnyNode) } : undefined;
+		update?.type === 'UpdateExpression'
+			? update.operator === '++' && isName(update.argument)
+			: update?.type === 'AssignmentExpression' &&
+				update.operator === '+=' &&
+				isName(update.left) &&
+				isNumber(update.right, 1);
+	return steps ? { name, over: expressionTreeOf(test.right.object) } : undefined;
 }
 
 /** A module function's statements as a native build evaluates them; anything else names its construct. */
-function functionStatementsOf(statement: AnyNode | null | undefined): SemanticFunctionStatement[] {
+function functionStatementsOf(statement: Maybe<Node>): SemanticFunctionStatement[] {
 	if (!statement) return [];
-	const unsupportedStatement = (construct: string): SemanticFunctionStatement[] => [
-		{ kind: 'unsupported', construct },
-	];
 	switch (statement.type) {
-		case 'BlockStatement':
-			return asNodes(statement.body).flatMap(functionStatementsOf);
 		case 'EmptyStatement':
 			return [];
+		case 'BlockStatement':
+			return statement.body.flatMap(functionStatementsOf);
 		case 'ReturnStatement':
 			return [
 				{
 					kind: 'return',
-					value: statement.argument
-						? expressionTreeOf(statement.argument as AnyNode)
-						: { kind: 'literal', value: null },
+					value: statement.argument ? expressionTreeOf(statement.argument) : UNDEFINED,
 				},
 			];
 		case 'IfStatement':
 			return [
 				{
 					kind: 'if',
-					test: expressionTreeOf(statement.test as AnyNode),
-					whenTrue: functionStatementsOf(statement.consequent as AnyNode),
-					whenFalse: functionStatementsOf(statement.alternate as AnyNode | null),
+					test: expressionTreeOf(statement.test),
+					whenTrue: functionStatementsOf(statement.consequent),
+					whenFalse: functionStatementsOf(statement.alternate),
 				},
 			];
-		case 'VariableDeclaration': {
+		case 'VariableDeclaration':
 			if (statement.kind !== 'const' && statement.kind !== 'let')
-				return unsupportedStatement(`a \`${String(statement.kind)}\` declaration`);
-			return asNodes(statement.declarations).flatMap(
-				(declarator): SemanticFunctionStatement[] => {
-					const id = declarator.id as AnyNode | undefined;
-					if (id?.type !== 'Identifier' || typeof id.name !== 'string')
-						return unsupportedStatement('a destructuring declaration');
-					const init = declarator.init as AnyNode | null | undefined;
-					return [
-						{
-							kind: 'let',
-							name: id.name,
-							value: init ? expressionTreeOf(init) : { kind: 'literal', value: null },
-						},
-					];
-				},
+				return [unsupported(`a \`${statement.kind}\` declaration`)];
+			return statement.declarations.map(({ id, init }) =>
+				id.type === 'Identifier'
+					? { kind: 'let', name: id.name, value: init ? expressionTreeOf(init) : UNDEFINED }
+					: unsupported('a destructuring declaration'),
 			);
-		}
 		case 'ForOfStatement': {
-			const left = statement.left as AnyNode | undefined;
-			const [declarator, ...more] =
-				left?.type === 'VariableDeclaration' ? asNodes(left.declarations) : [];
-			const id = declarator?.id as AnyNode | undefined;
-			if (
-				statement.await ||
-				more.length > 0 ||
-				id?.type !== 'Identifier' ||
-				typeof id.name !== 'string'
-			)
-				return unsupportedStatement('a `for...of` loop that does not declare one name');
+			const { left } = statement;
+			const [declarator, ...more] = left.type === 'VariableDeclaration' ? left.declarations : [];
+			if (statement.await || more.length > 0 || declarator?.id.type !== 'Identifier')
+				return [unsupported('a `for...of` loop that does not declare one name')];
 			return [
 				{
 					kind: 'each',
-					name: id.name,
-					list: expressionTreeOf(statement.right as AnyNode),
-					body: functionStatementsOf(statement.body as AnyNode),
+					name: declarator.id.name,
+					list: expressionTreeOf(statement.right),
+					body: functionStatementsOf(statement.body),
 				},
 			];
 		}
 		case 'ForStatement': {
 			const counted = countedLoopOf(statement);
-			return counted
-				? [
-						{
-							kind: 'count',
-							...counted,
-							body: functionStatementsOf(statement.body as AnyNode),
-						},
-					]
-				: unsupportedStatement("a `for` loop other than over an array's indices");
+			return [
+				counted
+					? { kind: 'count', ...counted, body: functionStatementsOf(statement.body) }
+					: unsupported("a `for` loop other than over an array's indices"),
+			];
 		}
-		case 'ExpressionStatement': {
-			const expression = statement.expression as AnyNode | undefined;
-			if (
-				expression?.type === 'AssignmentExpression' ||
-				expression?.type === 'UpdateExpression'
-			) {
-				const write = statementOf(expression);
-				return write.kind === 'assign' && !write.path
-					? [{ kind: 'set', name: write.target, value: write.value }]
-					: unsupportedStatement('a write to something other than a local');
-			}
-			const callee =
-				expression?.type === 'CallExpression'
-					? memberPath(expression.callee as AnyNode | undefined)
-					: null;
-			const [value, ...rest] = asNodes(expression?.arguments);
-			if (
-				callee?.path.length === 1 &&
-				callee.path[0] === 'push' &&
-				value &&
-				rest.length === 0 &&
-				value.type !== 'SpreadElement'
-			)
-				return [{ kind: 'push', name: callee.name, value: expressionTreeOf(value) }];
-			if (
-				callee?.path.length === 0 &&
-				!asNodes(expression?.arguments).some(
-					(argument) => argument.type === 'SpreadElement',
-				)
-			)
-				return [
-					{ kind: 'call', callee: callee.name, arguments: callArgumentsOf(expression!) },
-				];
-			return unsupportedStatement(
-				'an expression statement other than a write to a local or `push`',
-			);
-		}
+		case 'ExpressionStatement':
+			return [expressionStatementOf(statement.expression)];
 		default:
-			return unsupportedStatement(`a ${String(statement.type)}`);
+			return [unsupported(`a ${statement.type}`)];
 	}
 }
 
+function expressionStatementOf(expression: Expression): SemanticFunctionStatement {
+	if (expression.type === 'AssignmentExpression' || expression.type === 'UpdateExpression') {
+		const write = statementOf(expression);
+		return write.kind === 'assign' && !write.path
+			? { kind: 'set', name: write.target, value: write.value }
+			: unsupported('a write to something other than a local');
+	}
+	if (expression.type === 'CallExpression' && !hasSpread(expression.arguments)) {
+		const callee = memberPath(expression.callee);
+		const [value, ...rest] = expression.arguments;
+		if (callee?.path.length === 0)
+			return {
+				kind: 'call',
+				callee: callee.name,
+				arguments: callArgumentsOf(expression.arguments),
+			};
+		if (callee?.path.length === 1 && callee.path[0] === 'push' && value && rest.length === 0)
+			return { kind: 'push', name: callee.name, value: expressionTreeOf(value) };
+	}
+	return unsupported('an expression statement other than a write to a local or `push`');
+}
+
 /** A module-level function's parameters and statements; a defaulted parameter starts the body as `let p = p ?? default`. */
-export function functionBodyOf(node: AnyNode): {
-	parameters: string[];
-	statements: SemanticFunctionStatement[];
-} {
+function functionBodyOf(node: FunctionNode): SemanticModuleFunction['native'] {
 	const parameters: string[] = [];
 	const defaults: SemanticFunctionStatement[] = [];
-	for (const parameter of asNodes(node.params)) {
-		const target =
-			parameter.type === 'AssignmentPattern'
-				? (parameter.left as AnyNode | undefined)
-				: parameter;
-		if (target?.type !== 'Identifier' || typeof target.name !== 'string')
+	for (const parameter of node.params) {
+		const target = parameter.type === 'AssignmentPattern' ? parameter.left : parameter;
+		if (target.type !== 'Identifier')
 			return {
 				parameters,
-				statements: [
-					{
-						kind: 'unsupported',
-						construct: 'a function with a pattern or rest parameter',
-					},
-				],
+				statements: [unsupported('a function with a pattern or rest parameter')],
 			};
 		parameters.push(target.name);
 		if (parameter.type === 'AssignmentPattern')
 			defaults.push({
 				kind: 'let',
 				name: target.name,
-				value: {
-					kind: 'logical',
-					operator: '??',
-					left: { kind: 'read', name: target.name },
-					right: expressionTreeOf(parameter.right as AnyNode),
-				},
+				value: orDefault(target.name, parameter.right),
 			});
 	}
-	const body = node.body as AnyNode | undefined;
 	if (node.async || node.generator)
-		return {
-			parameters,
-			statements: [{ kind: 'unsupported', construct: 'an async or generator function' }],
-		};
+		return { parameters, statements: [unsupported('an async or generator function')] };
 	return {
 		parameters,
 		statements: [
 			...defaults,
-			...(body?.type === 'BlockStatement'
-				? functionStatementsOf(body)
-				: [{ kind: 'return' as const, value: expressionTreeOf(body) }]),
+			...(node.body?.type === 'BlockStatement'
+				? functionStatementsOf(node.body)
+				: [{ kind: 'return', value: expressionTreeOf(node.body) } as const]),
 		],
 	};
 }
 
 /** A handler's body as statements a native host runs: assignments, calls, `const`, `if` and bare `return`, each value a tree. */
-export function handlerStatementsOf(
-	node: AnyNode | undefined,
-): ReadonlyArray<SemanticHandlerStatement> | undefined {
-	if (
-		!node ||
-		(node.type !== 'ArrowFunctionExpression' &&
-			node.type !== 'FunctionExpression' &&
-			node.type !== 'FunctionDeclaration')
-	)
-		return undefined;
-	// A parameter's default applies when no value (undefined, which native values spell null) is passed.
-	const defaults = asNodes(node.params).flatMap((parameter): SemanticHandlerStatement[] => {
-		const name = (parameter.left as AnyNode | undefined)?.name;
-		return parameter.type === 'AssignmentPattern' && typeof name === 'string'
+function handlerStatementsOf(node: Node): SemanticHandlerStatement[] | undefined {
+	if (!isFunctionNode(node)) return undefined;
+	const defaults = node.params.flatMap((parameter): SemanticHandlerStatement[] =>
+		parameter.type === 'AssignmentPattern' && parameter.left.type === 'Identifier'
 			? [
 					{
 						kind: 'const',
-						name,
-						value: {
-							kind: 'logical',
-							operator: '??',
-							left: { kind: 'read', name },
-							right: expressionTreeOf(parameter.right as AnyNode),
-						},
+						name: parameter.left.name,
+						value: orDefault(parameter.left.name, parameter.right),
 					},
 				]
-			: [];
-	});
-	const body = node.body as AnyNode | undefined;
+			: [],
+	);
 	return [
 		...defaults,
-		...(body?.type === 'BlockStatement'
-			? blockStatementsOf(body)
-			: [statementOf(body ?? null)]),
+		...(node.body?.type === 'BlockStatement'
+			? blockStatementsOf(node.body)
+			: [statementOf(node.body)]),
 	];
 }
 
 /** A component's prop defaults, rest spread, `state()` initializers and the writes its body makes while rendering. */
-export function componentNativeFactsOf(
-	node: AnyNode,
-	isFrameworkCall: (node: AnyNode, api: 'state') => boolean,
+function componentNativeFactsOf(
+	node: FunctionNode,
+	isFrameworkCall: (call: CallExpression, api: 'state') => boolean,
 ): SemanticComponentNativeFacts {
 	const propDefaults: Record<string, SemanticExpression> = {};
 	let restProp: string | undefined;
-	const pattern = asNodes(node.params)[0];
-	if (pattern?.type === 'ObjectPattern') {
-		for (const property of asNodes(pattern.properties)) {
-			if (property.type === 'RestElement') {
-				const argument = property.argument as AnyNode | undefined;
-				if (argument?.type === 'Identifier' && typeof argument.name === 'string')
-					restProp = argument.name;
-				continue;
-			}
-			const value = property.value as AnyNode | undefined;
-			const local =
-				value?.type === 'AssignmentPattern'
-					? (value.left as AnyNode | undefined)
-					: undefined;
-			if (
-				value?.type === 'AssignmentPattern' &&
-				local?.type === 'Identifier' &&
-				typeof local.name === 'string'
-			)
-				propDefaults[local.name] = expressionTreeOf(value.right as AnyNode);
-		}
+	const [pattern] = node.params;
+	for (const property of pattern?.type === 'ObjectPattern' ? pattern.properties : []) {
+		if (property.type === 'RestElement') {
+			if (property.argument.type === 'Identifier') restProp = property.argument.name;
+		} else if (
+			property.value.type === 'AssignmentPattern' &&
+			property.value.left.type === 'Identifier'
+		)
+			propDefaults[property.value.left.name] = expressionTreeOf(property.value.right);
 	}
 	const stateInitializers: Record<string, SemanticExpression> = {};
 	const renderStatements: SemanticHandlerStatement[] = [];
 	const locals: Record<string, SemanticExpression> = {};
-	const body = node.body as AnyNode | undefined;
-	for (const statement of asNodes(body?.body)) {
+	const body = node.body && tsrxNode(node.body);
+	for (const statement of body && 'body' in body && Array.isArray(body.body) ? body.body : []) {
 		if (statement.type === 'VariableDeclaration') {
-			for (const declarator of asNodes(statement.declarations)) {
-				const id = declarator.id as AnyNode | undefined;
-				const init = declarator.init as AnyNode | undefined;
+			for (const { id, init } of statement.declarations) {
 				if (!init) continue;
-				if (id?.type === 'ObjectPattern' && statement.kind === 'const') {
-					const value = expressionTreeOf(init);
-					for (const property of asNodes(id.properties)) {
-						const key = property.key as AnyNode | undefined;
-						const local = property.value as AnyNode | undefined;
-						if (property.type !== 'Property' || property.computed || key?.type !== 'Identifier' || local?.type !== 'Identifier')
-							continue;
-						locals[String(local.name)] = { kind: 'member', object: value, property: String(key.name) };
-					}
-					continue;
-				}
-				if (id?.type === 'ArrayPattern' && statement.kind === 'const') {
-					const value = expressionTreeOf(init);
-					(Array.isArray(id.elements) ? id.elements : []).forEach((element: unknown, index) => {
-						if (isNode(element) && element.type === 'Identifier' && typeof element.name === 'string')
-							locals[element.name] = { kind: 'member', object: value, property: String(index) };
-					});
-					continue;
-				}
-				if (id?.type !== 'Identifier' || typeof id.name !== 'string') continue;
-				if (init.type === 'CallExpression' && isFrameworkCall(init, 'state'))
-					stateInitializers[id.name] = expressionTreeOf(asNodes(init.arguments)[0]);
-				else if (statement.kind === 'const') locals[id.name] = expressionTreeOf(init);
+				if (
+					id.type === 'Identifier' &&
+					init.type === 'CallExpression' &&
+					isFrameworkCall(init, 'state')
+				)
+					stateInitializers[id.name] = expressionTreeOf(init.arguments[0]);
+				else if (statement.kind === 'const')
+					Object.assign(locals, Object.fromEntries(namesOf(id, expressionTreeOf(init))));
 			}
 			continue;
 		}
 		if (statement.type !== 'ExpressionStatement') continue;
-		const expression = statement.expression as AnyNode | undefined;
-		if (expression?.type?.startsWith('JSX')) continue;
+		const { expression } = statement;
+		if (expression.type.startsWith('JSX')) continue;
 		// `void name;` (marking a prop used) reads a name and does nothing else, so rendering has nothing to run for it.
-		const voided = expression?.type === 'UnaryExpression' && expression.operator === 'void' ? (expression.argument as AnyNode | undefined) : undefined;
-		if (voided?.type === 'Identifier' || voided?.type === 'Literal') continue;
-		renderStatements.push(statementOf(expression ?? null));
+		const voided =
+			expression.type === 'UnaryExpression' && expression.operator === 'void'
+				? expression.argument.type
+				: undefined;
+		if (voided === 'Identifier' || voided === 'Literal') continue;
+		renderStatements.push(statementOf(expression));
 	}
 	return {
 		propDefaults,
@@ -963,38 +791,34 @@ export function componentNativeFactsOf(
 	};
 }
 
-/** What a native build passes as `nativeFacts`; nothing else imports this module. */
 /** The names each top-level declaration is exported by (`export const`, `export function`, `export { name as alias }`). */
-function localExportNames(statements: ReadonlyArray<AnyNode>): Map<string, string[]> {
+function localExportNames(statements: ReadonlyArray<ProgramStatement>): Map<string, string[]> {
 	const exportNames = new Map<string, string[]>();
+	const add = (local: string | null, name: string | null) => {
+		if (local && name) exportNames.set(local, [...(exportNames.get(local) ?? []), name]);
+	};
+	const addDeclared = (id: Maybe<Node>) => add(getIdentifierName(id), getIdentifierName(id));
 	for (const statement of statements) {
-		if (statement.type === 'ExportDefaultDeclaration') {
-			const local = getIdentifierName(statement.declaration as AnyNode | undefined);
-			if (local) exportNames.set(local, [...(exportNames.get(local) ?? []), 'default']);
-		}
+		if (statement.type === 'ExportDefaultDeclaration')
+			add(getIdentifierName(statement.declaration), 'default');
 		if (statement.type !== 'ExportNamedDeclaration' || statement.source) continue;
-		const declared = getIdentifierName((statement.declaration as AnyNode | undefined)?.id as AnyNode | undefined);
-		if (declared) exportNames.set(declared, [...(exportNames.get(declared) ?? []), declared]);
-		for (const specifier of asNodes(statement.specifiers)) {
-			const local = getIdentifierName(specifier.local as AnyNode | undefined);
-			const exported = specifier.exported as AnyNode | undefined;
-			const name = getIdentifierName(exported) ?? (typeof exported?.value === 'string' ? exported.value : undefined);
-			if (local && name) exportNames.set(local, [...(exportNames.get(local) ?? []), name]);
-		}
-		const declaration = statement.declaration as AnyNode | undefined;
+		const { declaration } = statement;
+		if (declaration && 'id' in declaration) addDeclared(declaration.id);
+		for (const { local, exported } of statement.specifiers)
+			add(
+				getIdentifierName(local),
+				exported.type === 'Literal' ? exported.value : exported.name,
+			);
 		if (declaration?.type === 'VariableDeclaration')
-			for (const declarator of asNodes(declaration.declarations)) {
-				const declared = getIdentifierName(declarator.id as AnyNode | undefined);
-				if (declared) exportNames.set(declared, [...(exportNames.get(declared) ?? []), declared]);
-			}
+			for (const { id } of declaration.declarations) addDeclared(id);
 	}
 	return exportNames;
 }
 
 /** Each top-level function that is not a component, with the names it is exported by, for a native build to inline. */
 function moduleFunctionsOf(
-	statements: ReadonlyArray<AnyNode>,
-	functions: ReadonlyMap<string, AnyNode>,
+	statements: ReadonlyArray<ProgramStatement>,
+	functions: ReadonlyMap<string, FunctionNode>,
 ): SemanticModuleFunction[] {
 	const exportNames = localExportNames(statements);
 	return [...functions].map(([name, node]) => {
@@ -1009,58 +833,32 @@ function moduleFunctionsOf(
 	});
 }
 
-const spanOf = (node: AnyNode, filename: string): { span?: SourceSpan } => {
-	const span = sourceSpan(node, filename);
-	return span ? { span } : {};
-};
-
 /** Each top-level `const` no statement of the module writes through, as a tree, for a native build to read by name. */
 function moduleConstantsOf(
-	statements: ReadonlyArray<AnyNode>,
+	statements: ReadonlyArray<ProgramStatement>,
 	mutated: ReadonlySet<string>,
 	filename: string,
 ): SemanticModuleConstant[] {
 	const exportNames = localExportNames(statements);
 	const constants: SemanticModuleConstant[] = [];
 	for (const statement of statements) {
-		const declaration =
-			statement.type === 'ExportNamedDeclaration' ? (statement.declaration as AnyNode | undefined) : statement;
-		if (declaration?.type !== 'VariableDeclaration' || declaration.kind !== 'const') continue;
-		for (const declarator of asNodes(declaration.declarations)) {
-			const id = declarator.id as AnyNode | undefined;
-			const init = declarator.init as AnyNode | undefined;
-			if (!init) continue;
-			const value = expressionTreeOf(init);
-			// `const [a, b] = list` and `const { a, b: c } = object` read those members of the value.
-			const names: [string, SemanticExpression][] = [];
-			if (id?.type === 'ArrayPattern')
-				asNodes(id.elements).forEach((element, index) => {
-					const name = element?.type === 'Identifier' ? getIdentifierName(element) : undefined;
-					if (name) names.push([name, { kind: 'member', object: value, property: String(index) }]);
-				});
-			else if (id?.type === 'ObjectPattern')
-				for (const property of asNodes(id.properties)) {
-					const key = property.key as AnyNode | undefined;
-					const local = getIdentifierName(property.value as AnyNode | undefined);
-					if (property.type === 'Property' && !property.computed && key?.type === 'Identifier' && local)
-						names.push([local, { kind: 'member', object: value, property: String(key.name) }]);
-				}
-			else {
-				const name = getIdentifierName(id);
-				if (name) names.push([name, value]);
-			}
+		const declaration = declarationOf(statement);
+		if (declaration.type !== 'VariableDeclaration' || declaration.kind !== 'const') continue;
+		for (const declarator of declaration.declarations) {
+			if (!declarator.init) continue;
+			const value = expressionTreeOf(declarator.init);
 			// An empty set's members change through its methods, which a native build keeps as one cell; the binding never does.
 			const emptySet =
 				value.kind === 'new' &&
 				(value.callee === 'Set' || value.callee === 'WeakSet') &&
 				value.arguments.length === 0;
-			for (const [name, read] of names) {
+			for (const [name, read] of namesOf(declarator.id, value)) {
 				if (mutated.has(name) && !emptySet) continue;
 				constants.push({
 					name,
 					exportNames: exportNames.get(name) ?? [],
 					value: read,
-					...spanOf(declarator, filename),
+					span: sourceSpan(declarator, filename),
 				});
 			}
 		}
@@ -1069,45 +867,57 @@ function moduleConstantsOf(
 }
 
 /** A computed's function as one tree: its block's statements, or its expression body; none without a body. */
-function computedValueOf(fn: AnyNode): SemanticExpression | undefined {
-	const body = fn.body as AnyNode | undefined;
-	if (!body) return undefined;
-	return body.type === 'BlockStatement' ? computedBodyOf(body) : expressionTreeOf(body);
+function computedValueOf(fn: Node): SemanticExpression | undefined {
+	if (!isFunctionNode(fn) || !fn.body) return undefined;
+	return fn.body.type === 'BlockStatement'
+		? returnChainOf(fn.body.body, UNDEFINED)
+		: expressionTreeOf(fn.body);
 }
 
 /** A `@switch`'s arm tests as `discriminant === test`; the `@default` arm has none. */
-function switchArmTestsOf(discriminant: AnyNode, cases: AnyNode): ReadonlyArray<SemanticExpression | null> {
-	return asNodes(cases).map((switchCase) => {
-		const test = switchCase.test as AnyNode | undefined;
-		return test
-			? { kind: 'binary', operator: '===', left: expressionTreeOf(discriminant), right: expressionTreeOf(test) }
-			: null;
-	});
-}
+const switchArmTestsOf = (
+	discriminant: Expression,
+	cases: ReadonlyArray<SwitchCase>,
+): ReadonlyArray<SemanticExpression | null> =>
+	cases.map(
+		({ test }) =>
+			test && {
+				kind: 'binary',
+				operator: '===',
+				left: expressionTreeOf(discriminant),
+				right: expressionTreeOf(test),
+			},
+	);
 
 /** An `@if` chain's arm tests in order, then none for its `@else` when it has one. */
-function ifArmTestsOf(tests: ReadonlyArray<AnyNode>, hasElse: boolean): ReadonlyArray<SemanticExpression | null> {
-	return [...tests.map(expressionTreeOf), ...(hasElse ? [null] : [])];
-}
+const ifArmTestsOf = (
+	tests: ReadonlyArray<Node>,
+	hasElse: boolean,
+): ReadonlyArray<SemanticExpression | null> => [
+	...tests.map(expressionTreeOf),
+	...(hasElse ? [null] : []),
+];
 
 /** A callback's parameter names in order; a destructured one is `''`. */
-function parameterNamesOf(node: AnyNode): ReadonlyArray<string> {
-	return asNodes(node.params).map((parameter) => {
-		const named = parameter.type === 'AssignmentPattern' ? (parameter.left as AnyNode) : parameter;
-		return named.type === 'Identifier' ? String(named.name) : '';
-	});
-}
+const parameterNamesOf = (node: Node): ReadonlyArray<string> =>
+	isFunctionNode(node)
+		? node.params.map((parameter) => {
+				const named = parameter.type === 'AssignmentPattern' ? parameter.left : parameter;
+				return named.type === 'Identifier' ? named.name : '';
+			})
+		: [];
 
+/** What a native build passes as `nativeFacts`; nothing else imports this module. */
 export const NATIVE_FACT_COLLECTORS: NativeFactCollectors = {
-	expression: expressionTreeOf as NativeFactCollectors['expression'],
-	computedValue: computedValueOf as NativeFactCollectors['computedValue'],
-	returns: returnsOf as NativeFactCollectors['returns'],
-	functionBody: functionBodyOf as NativeFactCollectors['functionBody'],
-	moduleFunctions: moduleFunctionsOf as NativeFactCollectors['moduleFunctions'],
-	moduleConstants: moduleConstantsOf as NativeFactCollectors['moduleConstants'],
-	switchArmTests: switchArmTestsOf as NativeFactCollectors['switchArmTests'],
-	ifArmTests: ifArmTestsOf as NativeFactCollectors['ifArmTests'],
-	parameterNames: parameterNamesOf as NativeFactCollectors['parameterNames'],
-	handlerStatements: handlerStatementsOf as NativeFactCollectors['handlerStatements'],
-	component: componentNativeFactsOf as unknown as NativeFactCollectors['component'],
+	expression: expressionTreeOf,
+	computedValue: computedValueOf,
+	returns: returnsOf,
+	functionBody: functionBodyOf,
+	moduleFunctions: moduleFunctionsOf,
+	moduleConstants: moduleConstantsOf,
+	switchArmTests: switchArmTestsOf,
+	ifArmTests: ifArmTestsOf,
+	parameterNames: parameterNamesOf,
+	handlerStatements: handlerStatementsOf,
+	component: componentNativeFactsOf,
 };

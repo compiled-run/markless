@@ -1,33 +1,23 @@
+import { b, walk, type CallExpression, type Node, type Program } from '@markless/yuku/yuku';
 import type { BuildResultCall, SemanticModuleImport } from '../../artifacts.ts';
-import type { AnyNode } from '../../ast/nodes.ts';
 import { findAll } from '../../js-ast.ts';
-import type { EmissionNode } from '../emit-codegen.ts';
 
 const READER_NAME = '__marklessBuildResult';
-const NOT_CODE = new Set([
-	'parent',
-	'loc',
-	'range',
-	'comments',
-	'leadingComments',
-	'trailingComments',
-	'metadata',
-]);
 
 /** The calls the build ran ahead of time, by where each starts in `source`. */
 export function collectBuildResultCalls(
-	ast: AnyNode,
+	program: Program,
 	source: string,
 	buildResults: Readonly<Record<string, string>>,
 ): BuildResultCall[] {
 	const calls: BuildResultCall[] = [];
-	for (const node of findAll(ast as never, 'CallExpression') as unknown as AnyNode[]) {
-		const specifier = buildResults[String(node.start)];
+	for (const { start, end } of findAll(program, 'CallExpression')) {
+		const specifier = buildResults[String(start)];
 		if (!specifier) continue;
 		calls.push({
-			start: node.start as number,
-			end: node.end as number,
-			source: source.slice(node.start as number, node.end as number),
+			start,
+			end,
+			source: source.slice(start, end),
 			localName: `${READER_NAME}${calls.length}`,
 			specifier,
 		});
@@ -49,51 +39,36 @@ export function buildResultImports(calls: ReadonlyArray<BuildResultCall>): Seman
  * same callee is the same result wherever it appears.
  */
 export function buildResultReadNode(
-	node: AnyNode,
-	text: string | null,
+	{ type, start, end }: Node,
+	text: string,
 	calls: ReadonlyArray<BuildResultCall> | undefined,
-): EmissionNode | null {
-	if (node.type !== 'CallExpression' || !text || !calls?.length) return null;
+): CallExpression | null {
+	if (type !== 'CallExpression' || !text || !calls?.length) return null;
 	const call = calls.find((candidate) => candidate.source === text);
 	if (!call) return null;
-	return {
-		type: 'CallExpression',
-		callee: { type: 'Identifier', name: call.localName, start: node.start, end: node.start },
-		arguments: [],
-		optional: false,
-		start: node.start,
-		end: node.end,
-	};
+	return b.CallExpression({
+		callee: b.Identifier({ name: call.localName, start, end: start }),
+		start,
+		end,
+	});
 }
 
 /** Replaces, in place, every call under `root` the build ran with the read of its stored result. */
 export function replaceBuildResultCalls(
-	root: AnyNode,
+	root: Node,
 	source: string,
 	calls: ReadonlyArray<BuildResultCall> | undefined,
 ): void {
 	if (!calls?.length) return;
-	const visit = (node: AnyNode) => {
-		for (const [key, value] of Object.entries(node)) {
-			if (NOT_CODE.has(key)) continue;
-			if (Array.isArray(value)) {
-				value.forEach((item, index) => {
-					if (isNode(item)) value[index] = replaced(item);
-				});
-				continue;
-			}
-			if (isNode(value)) (node as Record<string, unknown>)[key] = replaced(value);
-		}
-	};
-	const replaced = (node: AnyNode): AnyNode => {
-		const text =
-			typeof node.start === 'number' ? source.slice(node.start, node.end as number) : null;
-		const read = buildResultReadNode(node, text, calls);
-		if (read) return read as unknown as AnyNode;
-		visit(node);
-		return node;
-	};
-	visit(root);
+	walk(root, {
+		CallExpression(node, path) {
+			if (node === root) return;
+			const read = buildResultReadNode(node, source.slice(node.start, node.end), calls);
+			if (!read) return;
+			path.replace(read);
+			path.skip();
+		},
+	});
 }
 
 /** The authored text from `start` to `end` of `source`, each call the build ran inside it spelled as its read. */
@@ -115,18 +90,9 @@ export function sourceWithBuildResults(
 
 /** `expressionSource`, with each call the build ran inside the node spelled as its read. */
 export function nodeSourceWithBuildResults(
-	node: AnyNode,
+	node: Node,
 	source: string,
 	calls: ReadonlyArray<BuildResultCall> | undefined,
 ): string {
-	if (typeof node.start !== 'number' || typeof node.end !== 'number') return '';
 	return sourceWithBuildResults(source, node.start, node.end, calls).trim();
-}
-
-function isNode(value: unknown): value is AnyNode {
-	return (
-		!!value &&
-		typeof value === 'object' &&
-		typeof (value as { type?: unknown }).type === 'string'
-	);
 }

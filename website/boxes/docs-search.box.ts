@@ -4,7 +4,7 @@ import { SEARCH_INDEX_FILE } from '../components/docs/search/search-load.ts';
 import { asset } from '../site-base.ts';
 
 // The dialog's handlers, the families it is built from, and the index: none may load before the first open.
-const OPEN_COST = /search-index\.json|markless:symbol:[^?]*(?:components%2Fdocs%2Fsearch|modal%2Fmodal\.tsrx|combobox%2Fcombobox\.tsrx)/;
+const OPEN_COST = /search-index\.json|markless:symbol:[^?]*(?:components%2Fdocs%2Fsearch|modal%2Fmodal\.tsui|combobox%2Fcombobox\.tsui)/;
 
 // A cold dev server compiles every handler the first open and the first keystrokes reach.
 const COLD = { timeout: 30_000 };

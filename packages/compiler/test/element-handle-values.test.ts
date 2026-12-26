@@ -14,7 +14,7 @@ import { compileTsrxModule } from '../src/index.ts';
  */
 
 async function compile(source: string) {
-	return compileTsrxModule({ filename: 'src/Handles.tsrx', source, symbols: [] });
+	return compileTsrxModule({ filename: 'src/Handles.tsui', source, symbols: [] });
 }
 
 function eventSymbolSources(result: Awaited<ReturnType<typeof compile>>) {
@@ -73,7 +73,7 @@ export function Trigger() @{
 	// still lowers to a graph write, so only the handle read changed shape.
 	const [source] = eventSymbolSources(result);
 	expect(source).toContain(
-		'context.getElementHandle("shared:src/Handles.tsrx#tabs/element:panelEl").focus()',
+		'context.getElementHandle("shared:src/Handles.tsui#tabs/element:panelEl").focus()',
 	);
 	expect(source).toContain('context.graph.update(');
 });
@@ -214,9 +214,9 @@ export function Reader() @{
 	const source = behaviors[0]!.source;
 	expect(source).not.toContain('graph.read');
 	expect(source).toContain(
-		'String(context.getElementHandle("shared:src/Handles.tsrx#sheet/element:surfaceEl") === undefined)',
+		'String(context.getElementHandle("shared:src/Handles.tsui#sheet/element:surfaceEl") === undefined)',
 	);
 	expect(source).toContain(
-		'context.getElementHandle("shared:src/Handles.tsrx#sheet/element:surfaceEl")?.focus()',
+		'context.getElementHandle("shared:src/Handles.tsui#sheet/element:surfaceEl")?.focus()',
 	);
 });

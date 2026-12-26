@@ -1,8 +1,8 @@
-import PageMeta from '../../components/page-meta.tsrx';
-import SiteNavbar from '../../components/docs/navbar/site-navbar.tsrx';
-import Sidebar from '../../components/docs/sidebar.tsrx';
-import Subtitle from '../../components/docs/subtitle.tsrx';
-import ReloadAnatomy from '../../components/figures/reload/reload-anatomy.tsrx';
+import PageMeta from '../../components/page-meta.tsui';
+import SiteNavbar from '../../components/docs/navbar/site-navbar.tsui';
+import Sidebar from '../../components/docs/sidebar.tsui';
+import Subtitle from '../../components/docs/subtitle.tsui';
+import ReloadAnatomy from '../../components/figures/reload/reload-anatomy.tsui';
 
 <SiteNavbar />
 <Sidebar />
@@ -13,7 +13,7 @@ import ReloadAnatomy from '../../components/figures/reload/reload-anatomy.tsrx';
 
 <Subtitle text="storage() is a value the browser keeps for the reader, so a reload doesn't reset it." terms="storage" />
 
-```tsrx title="theme.tsrx"
+```tsrx title="theme.tsui"
 import { storage } from '@markless/core';
 
 let theme = storage('theme', 'light');
@@ -40,7 +40,7 @@ Flip the switch, open the sidebar, then press the reload arrow.
 The key must be written as a plain string, so the build can find every saved value.
 
 <Code steps={[{ label: 'Press the button until it says dark, then reload this page.', shows: 'Mode: dark' }, { label: "Change the key to `'look'`, and the saved choice is gone.", source: "storage('look'" }, { label: "Try breaking it: build the key, `storage('mo' + 'de', 'light')`, and read the error under the result.", source: "storage('mo'+'de'" }]}>
-```tsrx title="mode-switch.tsrx"
+```tsrx title="mode-switch.tsui"
 import { storage } from '@markless/core';
 
 export default function ModeSwitch() @{

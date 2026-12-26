@@ -1,5 +1,4 @@
 import { expect, test } from 'vitest';
-import type { AnyNode } from '../src/ast/nodes.ts';
 import {
 	collectAssignment,
 	collectCollectionCall,
@@ -11,151 +10,37 @@ import {
 	createMutableSemanticGraphArtifact,
 	createWalkState,
 } from '../src/passes/semantic-graph/types.ts';
+import { parsedNodes } from './parsed-nodes.ts';
+
+function collectorOf(source: string) {
+	const graph = createMutableSemanticGraphArtifact('src/App.tsui');
+	const state = createWalkState({
+		filename: 'src/App.tsui',
+		moduleId: 'src/App.tsui',
+		source,
+		graph,
+		frameworkApiImports: new Map(),
+	});
+	return { graph, state };
+}
 
 test('expression collector records graph reads and write targets', () => {
 	const source =
 		'count += increment;items.push(nextItem);cache.set(nextKey, nextValue);selected.add(nextItem);delete menu.open;menu.open;count++';
-	const countStart = source.indexOf('count');
-	const incrementStart = source.indexOf('increment');
-	const itemsStart = source.indexOf('items');
-	const nextItemStart = source.indexOf('nextItem');
-	const cacheStart = source.indexOf('cache');
-	const nextKeyStart = source.indexOf('nextKey');
-	const nextValueStart = source.indexOf('nextValue');
-	const selectedStart = source.indexOf('selected');
-	const selectedNextItemStart = source.lastIndexOf('nextItem');
-	const deleteMenuOpenStart = source.indexOf('menu.open');
-	const menuOpenStart = source.indexOf('menu.open', deleteMenuOpenStart + 'menu.open'.length);
-	const updateStart = source.lastIndexOf('count');
-	const graph = createMutableSemanticGraphArtifact('src/App.tsrx');
-	const state = createWalkState({
-		filename: 'src/App.tsrx',
-		source,
-		graph,
-	});
-	const assignment = {
-		type: 'AssignmentExpression',
-		operator: '+=',
-		left: {
-			type: 'Identifier',
-			start: countStart,
-			end: countStart + 'count'.length,
-		},
-		right: {
-			type: 'Identifier',
-			start: incrementStart,
-			end: incrementStart + 'increment'.length,
-		},
-	} satisfies AnyNode;
-	const collectionCall = {
-		type: 'CallExpression',
-		callee: {
-			type: 'MemberExpression',
-			object: {
-				type: 'Identifier',
-				start: itemsStart,
-				end: itemsStart + 'items'.length,
-			},
-			property: {
-				type: 'Identifier',
-				name: 'push',
-			},
-		},
-		arguments: [
-			{
-				type: 'Identifier',
-				start: nextItemStart,
-				end: nextItemStart + 'nextItem'.length,
-			},
-		],
-	} satisfies AnyNode;
-	const mapCollectionCall = {
-		type: 'CallExpression',
-		callee: {
-			type: 'MemberExpression',
-			object: {
-				type: 'Identifier',
-				start: cacheStart,
-				end: cacheStart + 'cache'.length,
-			},
-			property: {
-				type: 'Identifier',
-				name: 'set',
-			},
-		},
-		arguments: [
-			{
-				type: 'Identifier',
-				start: nextKeyStart,
-				end: nextKeyStart + 'nextKey'.length,
-			},
-			{
-				type: 'Identifier',
-				start: nextValueStart,
-				end: nextValueStart + 'nextValue'.length,
-			},
-		],
-	} satisfies AnyNode;
-	const setCollectionCall = {
-		type: 'CallExpression',
-		callee: {
-			type: 'MemberExpression',
-			object: {
-				type: 'Identifier',
-				start: selectedStart,
-				end: selectedStart + 'selected'.length,
-			},
-			property: {
-				type: 'Identifier',
-				name: 'add',
-			},
-		},
-		arguments: [
-			{
-				type: 'Identifier',
-				start: selectedNextItemStart,
-				end: selectedNextItemStart + 'nextItem'.length,
-			},
-		],
-	} satisfies AnyNode;
-	const menuRead = {
-		type: 'MemberExpression',
-		start: menuOpenStart,
-		end: menuOpenStart + 'menu.open'.length,
-		object: { type: 'Identifier', name: 'menu' },
-		property: { type: 'Identifier', name: 'open' },
-	} satisfies AnyNode;
-	const deleteMenuOpen = {
-		type: 'UnaryExpression',
-		operator: 'delete',
-		argument: {
-			type: 'MemberExpression',
-			start: deleteMenuOpenStart,
-			end: deleteMenuOpenStart + 'menu.open'.length,
-			object: { type: 'Identifier', name: 'menu' },
-			property: { type: 'Identifier', name: 'open' },
-		},
-	} satisfies AnyNode;
-	const update = {
-		type: 'UpdateExpression',
-		argument: {
-			type: 'Identifier',
-			start: updateStart,
-			end: updateStart + 'count'.length,
-		},
-	} satisfies AnyNode;
+	const { graph, state } = collectorOf(source);
+	const [assignment] = parsedNodes(source, 'AssignmentExpression');
+	const [deleteMenuOpen] = parsedNodes(source, 'UnaryExpression');
+	const [update] = parsedNodes(source, 'UpdateExpression');
 
 	collectAssignment(assignment, state);
 	collectExpressionReads(assignment, state);
-	collectCollectionCall(collectionCall, state);
-	collectExpressionReads(collectionCall, state);
-	collectCollectionCall(mapCollectionCall, state);
-	collectExpressionReads(mapCollectionCall, state);
-	collectCollectionCall(setCollectionCall, state);
-	collectExpressionReads(setCollectionCall, state);
+	for (const call of parsedNodes(source, 'CallExpression')) {
+		collectCollectionCall(call, state);
+		collectExpressionReads(call, state);
+	}
 	collectDelete(deleteMenuOpen, state);
 	collectExpressionReads(deleteMenuOpen, state);
-	collectExpressionReads(menuRead, state);
+	collectExpressionReads(parsedNodes(source, 'MemberExpression').at(-1), state);
 	collectUpdate(update, state);
 
 	expect(graph.stateWrites).toEqual([
@@ -215,41 +100,9 @@ test('expression collector records graph reads and write targets', () => {
 
 test('expression collector records update expression operator and prefix semantics', () => {
 	const source = 'count++;--total';
-	const countStart = source.indexOf('count');
-	const totalStart = source.indexOf('total');
-	const graph = createMutableSemanticGraphArtifact('src/App.tsrx');
-	const state = createWalkState({
-		filename: 'src/App.tsrx',
-		source,
-		graph,
-	});
+	const { graph, state } = collectorOf(source);
 
-	collectUpdate(
-		{
-			type: 'UpdateExpression',
-			operator: '++',
-			prefix: false,
-			argument: {
-				type: 'Identifier',
-				start: countStart,
-				end: countStart + 'count'.length,
-			},
-		},
-		state,
-	);
-	collectUpdate(
-		{
-			type: 'UpdateExpression',
-			operator: '--',
-			prefix: true,
-			argument: {
-				type: 'Identifier',
-				start: totalStart,
-				end: totalStart + 'total'.length,
-			},
-		},
-		state,
-	);
+	for (const update of parsedNodes(source, 'UpdateExpression')) collectUpdate(update, state);
 
 	expect(graph.stateWrites).toEqual([
 		expect.objectContaining({
@@ -269,42 +122,8 @@ test('expression collector records update expression operator and prefix semanti
 
 test('expression collector does not lower dynamic computed collection methods', () => {
 	const source = 'items[push](nextItem)';
-	const itemsStart = source.indexOf('items');
-	const pushStart = source.indexOf('push');
-	const nextItemStart = source.indexOf('nextItem');
-	const graph = createMutableSemanticGraphArtifact('src/App.tsrx');
-	const state = createWalkState({
-		filename: 'src/App.tsrx',
-		source,
-		graph,
-	});
-	const dynamicMethodCall = {
-		type: 'CallExpression',
-		callee: {
-			type: 'MemberExpression',
-			computed: true,
-			start: itemsStart,
-			end: source.indexOf('('),
-			object: {
-				type: 'Identifier',
-				start: itemsStart,
-				end: itemsStart + 'items'.length,
-			},
-			property: {
-				type: 'Identifier',
-				name: 'push',
-				start: pushStart,
-				end: pushStart + 'push'.length,
-			},
-		},
-		arguments: [
-			{
-				type: 'Identifier',
-				start: nextItemStart,
-				end: nextItemStart + 'nextItem'.length,
-			},
-		],
-	} satisfies AnyNode;
+	const { graph, state } = collectorOf(source);
+	const [dynamicMethodCall] = parsedNodes(source, 'CallExpression');
 
 	collectCollectionCall(dynamicMethodCall, state);
 	collectExpressionReads(dynamicMethodCall, state);
@@ -321,42 +140,8 @@ test('expression collector does not lower dynamic computed collection methods', 
 
 test('expression collector lowers static computed collection method literals', () => {
 	const source = "items['push'](nextItem)";
-	const itemsStart = source.indexOf('items');
-	const pushStart = source.indexOf("'push'");
-	const nextItemStart = source.indexOf('nextItem');
-	const graph = createMutableSemanticGraphArtifact('src/App.tsrx');
-	const state = createWalkState({
-		filename: 'src/App.tsrx',
-		source,
-		graph,
-	});
-	const staticMethodCall = {
-		type: 'CallExpression',
-		callee: {
-			type: 'MemberExpression',
-			computed: true,
-			start: itemsStart,
-			end: source.indexOf('('),
-			object: {
-				type: 'Identifier',
-				start: itemsStart,
-				end: itemsStart + 'items'.length,
-			},
-			property: {
-				type: 'Literal',
-				value: 'push',
-				start: pushStart,
-				end: pushStart + "'push'".length,
-			},
-		},
-		arguments: [
-			{
-				type: 'Identifier',
-				start: nextItemStart,
-				end: nextItemStart + 'nextItem'.length,
-			},
-		],
-	} satisfies AnyNode;
+	const { graph, state } = collectorOf(source);
+	const [staticMethodCall] = parsedNodes(source, 'CallExpression');
 
 	collectCollectionCall(staticMethodCall, state);
 	collectExpressionReads(staticMethodCall, state);
@@ -382,36 +167,8 @@ test('expression collector lowers static computed collection method literals', (
 
 test('expression collector lowers Date setter calls as graph writes', () => {
 	const source = 'currentDate.setTime(nextTime)';
-	const currentDateStart = source.indexOf('currentDate');
-	const nextTimeStart = source.indexOf('nextTime');
-	const graph = createMutableSemanticGraphArtifact('src/App.tsrx');
-	const state = createWalkState({
-		filename: 'src/App.tsrx',
-		source,
-		graph,
-	});
-	const dateSetterCall = {
-		type: 'CallExpression',
-		callee: {
-			type: 'MemberExpression',
-			object: {
-				type: 'Identifier',
-				start: currentDateStart,
-				end: currentDateStart + 'currentDate'.length,
-			},
-			property: {
-				type: 'Identifier',
-				name: 'setTime',
-			},
-		},
-		arguments: [
-			{
-				type: 'Identifier',
-				start: nextTimeStart,
-				end: nextTimeStart + 'nextTime'.length,
-			},
-		],
-	} satisfies AnyNode;
+	const { graph, state } = collectorOf(source);
+	const [dateSetterCall] = parsedNodes(source, 'CallExpression');
 
 	collectCollectionCall(dateSetterCall, state);
 	collectExpressionReads(dateSetterCall, state);
@@ -437,37 +194,8 @@ test('expression collector lowers Date setter calls as graph writes', () => {
 
 test('expression collector marks optional collection calls', () => {
 	const source = 'items?.push(nextItem)';
-	const itemsStart = source.indexOf('items');
-	const nextItemStart = source.indexOf('nextItem');
-	const graph = createMutableSemanticGraphArtifact('src/App.tsrx');
-	const state = createWalkState({
-		filename: 'src/App.tsrx',
-		source,
-		graph,
-	});
-	const optionalCall = {
-		type: 'CallExpression',
-		callee: {
-			type: 'MemberExpression',
-			optional: true,
-			object: {
-				type: 'Identifier',
-				start: itemsStart,
-				end: itemsStart + 'items'.length,
-			},
-			property: {
-				type: 'Identifier',
-				name: 'push',
-			},
-		},
-		arguments: [
-			{
-				type: 'Identifier',
-				start: nextItemStart,
-				end: nextItemStart + 'nextItem'.length,
-			},
-		],
-	} satisfies AnyNode;
+	const { graph, state } = collectorOf(source);
+	const [optionalCall] = parsedNodes(source, 'CallExpression');
 
 	collectCollectionCall(optionalCall, state);
 	collectExpressionReads(optionalCall, state);
@@ -491,25 +219,8 @@ test('expression collector marks optional collection calls', () => {
 
 test('expression collector marks optional delete writes', () => {
 	const source = 'delete menu?.open';
-	const menuStart = source.indexOf('menu');
-	const graph = createMutableSemanticGraphArtifact('src/App.tsrx');
-	const state = createWalkState({
-		filename: 'src/App.tsrx',
-		source,
-		graph,
-	});
-	const optionalDelete = {
-		type: 'UnaryExpression',
-		operator: 'delete',
-		argument: {
-			type: 'MemberExpression',
-			optional: true,
-			start: menuStart,
-			end: menuStart + 'menu?.open'.length,
-			object: { type: 'Identifier', name: 'menu' },
-			property: { type: 'Identifier', name: 'open' },
-		},
-	} satisfies AnyNode;
+	const { graph, state } = collectorOf(source);
+	const [optionalDelete] = parsedNodes(source, 'UnaryExpression');
 
 	collectDelete(optionalDelete, state);
 	collectExpressionReads(optionalDelete, state);

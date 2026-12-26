@@ -1,10 +1,10 @@
-import { transformSync } from 'rolldown/experimental';
+import { transformSync } from 'rolldown/utils';
 import { expect, test } from 'vitest';
 import { compileTsrxModule } from '../src/compile-module.ts';
 
 const compile = (source: string) =>
 	compileTsrxModule({
-		filename: 'frameless-callback-emission.tsrx',
+		filename: 'frameless-callback-emission.tsui',
 		source,
 		buildId: 'frameless-callback-emission',
 		resolverId: 'virtual:frameless-callback-emission-resolver',

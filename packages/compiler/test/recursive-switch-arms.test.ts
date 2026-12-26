@@ -47,7 +47,7 @@ export function Leaf({ node }) @{
 
 async function compile(source: string) {
 	const compiled = await compileTsrxModule({
-		filename: 'src/tree.tsrx',
+		filename: 'src/tree.tsui',
 		source,
 		buildId: 'b',
 		resolverId: 'r',

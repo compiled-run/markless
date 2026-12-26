@@ -19,7 +19,7 @@ import { compileTsrxModule } from '../src/index.ts';
 
 const page = (rows: string) => `
 import { state } from '@markless/core';
-import { Field, Item, Root } from './krs.tsrx';
+import { Field, Item, Root } from './krs.tsui';
 
 export default function KrsPage() @{
 	let plans = state(['monthly', 'annual']);
@@ -43,7 +43,7 @@ const flatRows = `<div data-row><Item /></div>`;
 
 async function compile(source: string) {
 	const compiled = await compileTsrxModule({
-		filename: 'browser/fixtures/krs-page.tsrx',
+		filename: 'browser/fixtures/krs-page.tsui',
 		source,
 		buildId: 'build',
 		resolverId: 'resolver',

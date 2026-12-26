@@ -22,26 +22,26 @@ export default function Page() @{
 `;
 
 const sources: Record<string, string> = {
-	'/text.tsrx': page('', "<p>{mode === 'night' ? 'Night' : 'Day'}</p>"),
-	'/value.tsrx': page('', '<p class={mode} title={mode}>{mode}</p>'),
-	'/attributes.tsrx': page(
+	'/text.tsui': page('', "<p>{mode === 'night' ? 'Night' : 'Day'}</p>"),
+	'/value.tsui': page('', '<p class={mode} title={mode}>{mode}</p>'),
+	'/attributes.tsui': page(
 		'',
 		"<button type=\"button\" disabled={mode === 'night'} aria-pressed={mode === 'night'} style={{ color: mode }}>Go</button>",
 	),
-	'/computed.tsrx': page(
+	'/computed.tsui': page(
 		"const icon = computed(() => ({ night: 'moon', day: 'sun' })[mode] ?? 'none');",
 		'<i>{icon}</i>',
 	),
-	'/branch.tsrx': page('', "@if (mode === 'night') { <b>Moon</b> } @else { <u>Sun</u> }"),
-	'/list.tsrx': page(
+	'/branch.tsui': page('', "@if (mode === 'night') { <b>Moon</b> } @else { <u>Sun</u> }"),
+	'/list.tsui': page(
 		"const parts = computed(() => (mode === 'night' ? ['moon', 'stars'] : ['sun']));",
 		'<ul>@for (const part of parts; key part) { <li>{part}</li> }</ul>',
 	),
-	'/reshaped.tsrx': page('const loud = computed(() => mode.toUpperCase());', '<p>{loud}</p>'),
-	'/unread.tsrx': page('', '<p>Nothing shows the value</p>'),
-	'/hostless.tsrx': page('let open = state(true);', '@if (open) { <>{mode}</> }'),
-	'/two-keys.tsrx': page("let name = storage('name', 'Guest');", "@if (mode === 'night') { <b>{name}</b> }"),
-	'/plain.tsrx': `
+	'/reshaped.tsui': page('const loud = computed(() => mode.toUpperCase());', '<p>{loud}</p>'),
+	'/unread.tsui': page('', '<p>Nothing shows the value</p>'),
+	'/hostless.tsui': page('let open = state(true);', '@if (open) { <>{mode}</> }'),
+	'/two-keys.tsui': page("let name = storage('name', 'Guest');", "@if (mode === 'night') { <b>{name}</b> }"),
+	'/plain.tsui': `
 import { state } from '@markless/core';
 
 export default function Plain() @{
@@ -83,7 +83,7 @@ async function render(id: string, prerendered: boolean) {
 		const html = await renderToString((await server.ssrLoadModule(id)).default, {
 			executionLog: 'never',
 			resumeModuleUrl: '/resume.js',
-			...(prerendered && { storagePaint: { page: id.replace('.tsrx', '') } }),
+			...(prerendered && { storagePaint: { page: id.replace('.tsui', '') } }),
 		});
 		return { html, warnings: warn.mock.calls.map(([message]) => String(message)) };
 	} finally {
@@ -105,7 +105,7 @@ const storageWake = '("tsrx.storage/1",[["mode","day","mode"]]';
 const painted = ',"__mPainted");';
 
 test('each kind of spot becomes data the head script fills in, and the page wakes only when it was not filled in', async () => {
-	const text = await render('/text.tsrx', true);
+	const text = await render('/text.tsui', true);
 	expect(plan(text.html)?.slice(0, 3)).toEqual([
 		[['mode', 'day', 'storage:mode']],
 		[[0, 0, null, { t: { night: 'Night' }, o: 'Day' }]],
@@ -115,23 +115,23 @@ test('each kind of spot becomes data the head script fills in, and the page wake
 	expect(text.html).toContain(painted);
 	expect(text.warnings).toEqual([]);
 
-	expect(plan((await render('/value.tsrx', true)).html)?.[1]).toEqual([
+	expect(plan((await render('/value.tsui', true)).html)?.[1]).toEqual([
 		[0, 1, 'class', 0],
 		[0, 1, 'title', 0],
 		[0, 0, null, 0],
 	]);
-	expect(plan((await render('/attributes.tsrx', true)).html)?.[1]).toEqual([
+	expect(plan((await render('/attributes.tsui', true)).html)?.[1]).toEqual([
 		[0, 1, 'disabled', { t: { night: '' }, o: null }],
 		[0, 1, 'aria-pressed', { t: { night: 'true' }, o: 'false' }],
 		[0, 1, 'style', { f: ['color:', ';', ''] }],
 	]);
-	expect(plan((await render('/computed.tsrx', true)).html)?.[1]).toEqual([
+	expect(plan((await render('/computed.tsui', true)).html)?.[1]).toEqual([
 		[0, 0, null, { t: { night: 'moon', day: 'sun' }, o: 'none' }],
 	]);
 });
 
 test('an @if over the value ships the other arm and the records of the page that shows it', async () => {
-	const { html, warnings } = await render('/branch.tsrx', true);
+	const { html, warnings } = await render('/branch.tsui', true);
 	const [, spots, structure] = plan(html) as [unknown, unknown[], [number, string[], unknown[]]];
 	expect(warnings).toEqual([]);
 	expect(spots).toEqual([]);
@@ -153,8 +153,8 @@ test('an @if over the value ships the other arm and the records of the page that
 
 test('a spot the build cannot prepare keeps the wake and warns with what to write instead', async () => {
 	for (const [id, reason] of [
-		['/list.tsrx', 'builds a list'],
-		['/reshaped.tsrx', 'works the saved value into something new'],
+		['/list.tsui', 'builds a list'],
+		['/reshaped.tsui', 'works the saved value into something new'],
 	] as const) {
 		const { html, warnings } = await render(id, true);
 		expect(plan(html)).toBeUndefined();
@@ -167,11 +167,11 @@ test('a spot the build cannot prepare keeps the wake and warns with what to writ
 			),
 		]);
 	}
-	expect((await render('/reshaped.tsrx', true)).warnings[0]).toContain('`() => mode.toUpperCase()`');
+	expect((await render('/reshaped.tsui', true)).warnings[0]).toContain('`() => mode.toUpperCase()`');
 });
 
 test('a page rendered per visit, and a page that shows no saved value, are served as before', async () => {
-	for (const id of ['/text.tsrx', '/branch.tsrx', '/value.tsrx']) {
+	for (const id of ['/text.tsui', '/branch.tsui', '/value.tsui']) {
 		const { html } = await render(id, false);
 		expect(plan(html)).toBeUndefined();
 		expect(html).not.toContain('m:s=');
@@ -179,18 +179,18 @@ test('a page rendered per visit, and a page that shows no saved value, are serve
 		expect(html).not.toContain(painted);
 		expect(html).not.toContain('storageLookup');
 	}
-	const plain = await render('/plain.tsrx', true);
-	expect(plain.html).toEqual((await render('/plain.tsrx', false)).html);
+	const plain = await render('/plain.tsui', true);
+	expect(plain.html).toEqual((await render('/plain.tsui', false)).html);
 	expect(plain.html).not.toContain('m-paint');
 	// Nothing on the page shows the value, so there is nothing for a wake to correct.
-	const unread = await render('/unread.tsrx', true);
+	const unread = await render('/unread.tsui', true);
 	expect(plan(unread.html)).toBeUndefined();
 	expect(unread.html).not.toContain(storageWake);
 });
 
 test('only a server module carries the lookups; the browser build names none of this', async () => {
 	const transformed = async (environment: 'client' | 'server') =>
-		(await transformTsrxModule({ filename: '/workspace/app/src/Text.tsrx', source: sources['/text.tsrx']!, environment }))
+		(await transformTsrxModule({ filename: '/workspace/app/src/Text.tsui', source: sources['/text.tsui']!, environment }))
 			.virtualModules.map((module) => module.source)
 			.join('\n') ?? '';
 	expect(await transformed('server')).toContain('storageLookup');
@@ -199,14 +199,14 @@ test('only a server module carries the lookups; the browser build names none of 
 });
 
 test('text an arm shows with no element of its own keeps the wake, with a warning', async () => {
-	const { html, warnings } = await render('/hostless.tsrx', true);
+	const { html, warnings } = await render('/hostless.tsui', true);
 	expect(plan(html)).toBeUndefined();
 	expect(html).toContain(storageWake);
 	expect(warnings).toEqual([expect.stringContaining("shows an `@if` or `@switch` arm the build cannot prepare")]);
 });
 
 test('an arm swapped in for one saved value still fills in the spots of another', async () => {
-	const { html } = await render('/two-keys.tsrx', true);
+	const { html } = await render('/two-keys.tsui', true);
 	const [, spots, structure] = plan(html) as [unknown, unknown[], [number, string[], unknown[]]];
 	const [night] = structure[2] as [[Array<[string, string, string]>]];
 	expect(night[0][0]![2]).toMatch(/^<b m:s="\d+">Guest<\/b>$/);

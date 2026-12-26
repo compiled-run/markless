@@ -1,37 +1,47 @@
+import type { BinaryOperator, Binding, Node } from '@markless/yuku/yuku';
+import { is, unwrap } from '@markless/yuku/yuku/utils';
 import type { AnalyzedModule } from '../../js-ast.ts';
-import { globalMethodOf, parentOf, unwrap, type Ast, type Binding } from './call-reach-ast.ts';
+import { globalMethodOf } from './call-reach-ast.ts';
 
-const NUMBER_OPERATORS = new Set(['-', '*', '/', '%', '**', '|', '&', '^', '<<', '>>', '>>>']);
+const NUMBER_OPERATORS = new Set<BinaryOperator>([
+	'-',
+	'*',
+	'/',
+	'%',
+	'**',
+	'|',
+	'&',
+	'^',
+	'<<',
+	'>>',
+	'>>>',
+]);
 
 /** Whether an expression always yields a number: arithmetic, a counter, a `Math` call, or a local only ever set to numbers. */
 export function isNumberExpression(
 	module: AnalyzedModule,
-	expression: Ast,
+	expression: Node,
 	seen = new Set<Binding>(),
 ): boolean {
+	const isNumber = (node: Node) => isNumberExpression(module, node, seen);
 	const node = unwrap(expression);
 	switch (node.type) {
 		case 'Literal':
-			return typeof node.value === 'number';
+			return is.NumericLiteral(node);
 		case 'UpdateExpression':
 			return true;
 		case 'UnaryExpression':
 			return node.operator === '-' || node.operator === '+' || node.operator === '~';
 		case 'BinaryExpression':
-			if (node.operator !== '+') return NUMBER_OPERATORS.has(String(node.operator));
-			return (
-				isNumberExpression(module, node.left as Ast, seen) &&
-				isNumberExpression(module, node.right as Ast, seen)
-			);
+			return node.operator === '+'
+				? isNumber(node.left) && isNumber(node.right)
+				: NUMBER_OPERATORS.has(node.operator);
 		case 'ConditionalExpression':
-			return (
-				isNumberExpression(module, node.consequent as Ast, seen) &&
-				isNumberExpression(module, node.alternate as Ast, seen)
-			);
+			return isNumber(node.consequent) && isNumber(node.alternate);
 		case 'CallExpression':
-			return globalMethodOf(module, unwrap(node.callee as Ast))?.global === 'Math';
+			return globalMethodOf(module, unwrap(node.callee))?.global === 'Math';
 		case 'Identifier':
-			return isNumberLocal(module, module.referenceOf(node as never)?.binding ?? null, seen);
+			return isNumberLocal(module, module.referenceOf(node)?.binding ?? null, seen);
 		default:
 			return false;
 	}
@@ -46,21 +56,24 @@ function isNumberLocal(
 	if (seen.has(binding)) return true;
 	if (binding.import || binding.scope.kind === 'module') return false;
 	seen.add(binding);
-	for (const declaration of binding.declarations) {
-		const declarator = parentOf(module, declaration as unknown as Ast);
-		if (declarator?.type !== 'VariableDeclarator' || declarator.id !== (declaration as unknown))
-			return false;
-		if (!declarator.init || !isNumberExpression(module, declarator.init as Ast, seen))
-			return false;
-	}
-	for (const reference of binding.references) {
-		if (!reference.isWrite) continue;
-		const write = parentOf(module, reference.node as unknown as Ast);
-		if (write?.type === 'UpdateExpression') continue;
-		if (write?.type !== 'AssignmentExpression' || write.left !== (reference.node as unknown))
-			return false;
-		if (write.operator !== '=' && write.operator !== '+=') continue;
-		if (!isNumberExpression(module, write.right as Ast, seen)) return false;
-	}
-	return true;
+	return (
+		binding.declarations.every((declaration) => {
+			const declarator = module.parentOf(declaration);
+			return (
+				declarator?.type === 'VariableDeclarator' &&
+				declarator.id === declaration &&
+				declarator.init !== null &&
+				isNumberExpression(module, declarator.init, seen)
+			);
+		}) &&
+		binding.references.every(({ isWrite, node }) => {
+			const write = isWrite ? module.parentOf(node) : null;
+			if (!isWrite || write?.type === 'UpdateExpression') return true;
+			if (write?.type !== 'AssignmentExpression' || write.left !== node) return false;
+			return (
+				(write.operator !== '=' && write.operator !== '+=') ||
+				isNumberExpression(module, write.right, seen)
+			);
+		})
+	);
 }

@@ -3,7 +3,7 @@ import type { ErrorEntry } from '../types.ts';
 
 export const entry: ErrorEntry = {
 	code: 'MARKLESS_PLAIN_EXPORT_NAME_RESERVED',
-	title: 'A .tsrx file exports a name its compiled module already uses',
+	title: 'A .tsui file exports a name its compiled module already uses',
 	area: 'internal',
 	packageName: '@markless/bundler',
 	stage: 'build',

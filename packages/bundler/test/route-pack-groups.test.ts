@@ -504,6 +504,32 @@ test('a closed arm moves only when the bytes it takes off the landing outweigh w
 	expect(isStartupPack(importing.get('a-arm')!)).toBe(true);
 });
 
+test('weighing a closed arm compresses the end of a large landing, not all of it', () => {
+	const input = revealInput(20_000);
+	const modules = new Map(input.modules);
+	const large = Array.from({ length: 20 }, (_, index) => `large-${index}`);
+	for (const id of large) modules.set(id, { dependencies: [], source: id, size: 20_000 });
+	modules.set('a', { ...modules.get('a')!, dependencies: large });
+	const [a, ...others] = input.closures;
+	const closures = [
+		{ ...a!, consumers: [...a!.consumers, { key: 'boot', kind: 'boot' as const, modules: large }] },
+		...others,
+	];
+	const weighed: string[][] = [];
+	planRoutePackGroups({
+		...input,
+		modules,
+		closures,
+		compressedBytes: (ids) => {
+			weighed.push([...ids]);
+			return 0;
+		},
+	});
+	const beside = weighed.filter((ids) => ids.length > 1 && ids.includes('a-arm'));
+	// Two modules of 20,000 bytes fill gzip's window of 32 kB.
+	expect(beside.map((ids) => ids.length)).toEqual([3]);
+});
+
 test("a closed arm's code another route's first use needs lands on both routes, as when arms rode their actions", () => {
 	const input = revealInput(20_000);
 	const modules = new Map(input.modules);
@@ -1504,7 +1530,7 @@ test('keeps a pack whole when every page loading it has a first event that needs
 				...input,
 				closures: [...input.routes.keys()].map((route) => ({
 					route,
-					fallback: 'missing-demand-map:x.tsrx',
+					fallback: 'missing-demand-map:x.tsui',
 					consumers: [],
 				})),
 			}),
@@ -1675,8 +1701,8 @@ test("an app module's one deferred import keeps its app code out of the framewor
 
 // Art only a client render or a lazily loaded symbol draws must stay out of the packs a landing preloads.
 test('code a landing reaches only lazily stays out of every startup pack when one landing symbol carries no module', () => {
-	const page = '/app/pages/home.tsrx';
-	const figure = '/app/figures/printout.tsrx';
+	const page = '/app/pages/home.tsui';
+	const figure = '/app/figures/printout.tsui';
 	const art = '/app/figures/printout.art.ts';
 	const symbol = (file: string, id: string) => `\0${symbolVirtualModuleId(file, id)}`;
 	const modules = new Map([
@@ -1714,7 +1740,7 @@ test('code a landing reaches only lazily stays out of every startup pack when on
 		[art, { dependencies: [], source: art, size: 300_000 }],
 	]);
 	const routes = new Map([
-		['pages/home.tsrx', [`${page}?markless-resume`, `${page}?markless-route`]],
+		['pages/home.tsui', [`${page}?markless-resume`, `${page}?markless-route`]],
 	]);
 	const demandMap = (resume: string[]) => ({
 		version: 1 as const,

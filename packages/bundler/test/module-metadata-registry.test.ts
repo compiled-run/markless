@@ -9,7 +9,7 @@ import type { MarklessTransformManifest } from '../src/types.ts';
 
 describe('module metadata identity registry', () => {
 	test('shares source capture metadata across route, resume, and render-data claims', () => {
-		const source = '/workspace/app/components/UpdateSummary.tsrx';
+		const source = '/workspace/app/components/UpdateSummary.tsui';
 		const registry = new ModuleMetadataRegistry();
 		const captureMetadata = {
 			passId: 'capture-analysis',
@@ -43,9 +43,9 @@ describe('module metadata identity registry', () => {
 
 	test('retains symbol claims only for exact emitted module owners', () => {
 		const registry = new ModuleMetadataRegistry();
-		const emitted = '/workspace/app/pages/index.tsrx?markless-prerender-wake';
+		const emitted = '/workspace/app/pages/index.tsui?markless-prerender-wake';
 		const strippedResolver =
-			'virtual:markless:resolver:%2Fworkspace%2Fapp%2Fpages%2Findex.tsrx';
+			'virtual:markless:resolver:%2Fworkspace%2Fapp%2Fpages%2Findex.tsui';
 		registry.recordSymbolClaims(emitted, manifest(emitted));
 		registry.recordSymbolClaims(strippedResolver, manifest(strippedResolver));
 
@@ -53,7 +53,7 @@ describe('module metadata identity registry', () => {
 	});
 
 	test('combines compatible source claims from emitted siblings without losing a linked boundary symbol', () => {
-		const source = '/workspace/app/components/WeatherPanel.tsrx';
+		const source = '/workspace/app/components/WeatherPanel.tsui';
 		const resolver = `virtual:markless:resolver:${encodeURIComponent(source)}`;
 		const registry = new ModuleMetadataRegistry();
 		const event = symbol(source, 'symbol:event', 'event-handler');
@@ -72,7 +72,7 @@ describe('module metadata identity registry', () => {
 	});
 
 	test('client claim sealing waits for every emitted sibling final publication', async () => {
-		const source = '/workspace/app/components/UpdateSummary.tsrx';
+		const source = '/workspace/app/components/UpdateSummary.tsui';
 		const resume = `${source}?markless-resume`;
 		const wake = `${source}?markless-prerender-wake`;
 		const symbols = `${source}?markless-symbols`;
@@ -109,7 +109,7 @@ describe('module metadata identity registry', () => {
 	});
 
 	test('a reader waits for the variant in flight in its own environment', async () => {
-		const source = '/workspace/app/components/Checkbox.tsrx';
+		const source = '/workspace/app/components/Checkbox.tsui';
 		const symbols = `${source}?markless-symbols`;
 		const resolver = `virtual:markless:resolver:${encodeURIComponent(source)}`;
 		const registry = new ModuleMetadataRegistry();
@@ -138,9 +138,9 @@ describe('module metadata identity registry', () => {
 	});
 
 	test('a child whose sibling starts while the reader waits on another child is waited on again', async () => {
-		const parent = '/workspace/app/routes/index.tsrx';
-		const first = '/workspace/app/components/Tabs.tsrx';
-		const second = '/workspace/app/components/Tooltip.tsrx';
+		const parent = '/workspace/app/routes/index.tsui';
+		const first = '/workspace/app/components/Tabs.tsui';
+		const second = '/workspace/app/components/Tooltip.tsui';
 		const firstSymbols = `${first}?markless-symbols`;
 		const resolver = `virtual:markless:resolver:${encodeURIComponent(first)}`;
 		const registry = new ModuleMetadataRegistry();
@@ -178,7 +178,7 @@ describe('module metadata identity registry', () => {
 	});
 
 	test('the publication ledger is per environment', async () => {
-		const source = '/workspace/app/components/Checkbox.tsrx';
+		const source = '/workspace/app/components/Checkbox.tsui';
 		const registry = new ModuleMetadataRegistry();
 		registry.beginSourceSymbolClaims('client', source, source);
 		registry.finishSourceSymbolClaims('client', source, source);
@@ -209,8 +209,8 @@ describe('module metadata identity registry', () => {
 	});
 
 	test('a source blocked on its reader is reported instead of deadlocking', async () => {
-		const parent = '/workspace/app/components/Tree.tsrx';
-		const child = '/workspace/app/components/Branch.tsrx';
+		const parent = '/workspace/app/components/Tree.tsui';
+		const child = '/workspace/app/components/Branch.tsui';
 		const registry = new ModuleMetadataRegistry();
 		registry.beginSourceSymbolClaims('server', parent, parent);
 		registry.beginSourceSymbolClaims('server', child, child);
@@ -247,7 +247,7 @@ describe('module metadata identity registry', () => {
 	});
 
 	test('a republication of an already published variant does not fail a concurrent read', () => {
-		const source = '/workspace/app/components/Checkbox.tsrx';
+		const source = '/workspace/app/components/Checkbox.tsui';
 		const symbols = `${source}?markless-symbols`;
 		const resolver = `virtual:markless:resolver:${encodeURIComponent(source)}`;
 		const registry = new ModuleMetadataRegistry();
@@ -269,7 +269,7 @@ describe('module metadata identity registry', () => {
 	});
 
 	test('a variant compiling for the first time still fails closed', () => {
-		const source = '/workspace/app/components/Checkbox.tsrx';
+		const source = '/workspace/app/components/Checkbox.tsui';
 		const symbols = `${source}?markless-symbols`;
 		const resolver = `virtual:markless:resolver:${encodeURIComponent(source)}`;
 		const registry = new ModuleMetadataRegistry();
@@ -285,7 +285,7 @@ describe('module metadata identity registry', () => {
 	});
 
 	test('one importer expectation list does not gate another reader', () => {
-		const source = '/workspace/app/components/Checkbox.tsrx';
+		const source = '/workspace/app/components/Checkbox.tsui';
 		const symbols = `${source}?markless-symbols`;
 		const resolver = `virtual:markless:resolver:${encodeURIComponent(source)}`;
 		const registry = new ModuleMetadataRegistry();
@@ -302,7 +302,7 @@ describe('module metadata identity registry', () => {
 	});
 
 	test('an invalidated variant recompiling is a first publication again', () => {
-		const source = '/workspace/app/components/Checkbox.tsrx';
+		const source = '/workspace/app/components/Checkbox.tsui';
 		const resolver = `virtual:markless:resolver:${encodeURIComponent(source)}`;
 		const registry = new ModuleMetadataRegistry();
 
@@ -321,7 +321,7 @@ describe('module metadata identity registry', () => {
 	});
 
 	test('a transform that fails releases its publication and the read stays fail-closed', async () => {
-		const source = '/workspace/app/components/Checkbox.tsrx';
+		const source = '/workspace/app/components/Checkbox.tsui';
 		const symbols = `${source}?markless-symbols`;
 		const registry = new ModuleMetadataRegistry();
 
@@ -337,7 +337,7 @@ describe('module metadata identity registry', () => {
 	});
 
 	test('a claim read of a source whose compile threw rethrows that compile error, not the barrier error', () => {
-		const source = '/workspace/app/components/Grid.tsrx';
+		const source = '/workspace/app/components/Grid.tsui';
 		const symbols = `${source}?markless-symbols`;
 		const registry = new ModuleMetadataRegistry();
 		const failure = new Error('MARKLESS_SYNC_POLICY_SECOND_CANCEL: two preventDefault calls');
@@ -349,7 +349,7 @@ describe('module metadata identity registry', () => {
 	});
 
 	test('a failed variant an importer still expects rejects its seal with the compile error', async () => {
-		const source = '/workspace/app/components/Shell.tsrx';
+		const source = '/workspace/app/components/Shell.tsui';
 		const symbols = `${source}?markless-symbols`;
 		const registry = new ModuleMetadataRegistry();
 		const failure = new Error('MARKLESS_CAPTURE_OPAQUE_PROP: child failed');
@@ -365,7 +365,7 @@ describe('module metadata identity registry', () => {
 	});
 
 	test('a seal already waiting on a variant rejects when that variant fails', async () => {
-		const source = '/workspace/app/components/Shell.tsrx';
+		const source = '/workspace/app/components/Shell.tsui';
 		const symbols = `${source}?markless-symbols`;
 		const registry = new ModuleMetadataRegistry();
 		const failure = new Error('child failed');
@@ -382,7 +382,7 @@ describe('module metadata identity registry', () => {
 	});
 
 	test('a variant that recompiles and publishes after a failure clears it', async () => {
-		const source = '/workspace/app/components/Shell.tsrx';
+		const source = '/workspace/app/components/Shell.tsui';
 		const symbols = `${source}?markless-symbols`;
 		const resolver = `virtual:markless:resolver:${encodeURIComponent(source)}`;
 		const registry = new ModuleMetadataRegistry();
@@ -399,7 +399,7 @@ describe('module metadata identity registry', () => {
 	});
 
 	test('refuses incompatible claims for the same source symbol', () => {
-		const source = '/workspace/app/components/WeatherPanel.tsrx';
+		const source = '/workspace/app/components/WeatherPanel.tsui';
 		const resolver = `virtual:markless:resolver:${encodeURIComponent(source)}`;
 		const registry = new ModuleMetadataRegistry();
 		registry.recordSymbolClaims(
@@ -422,13 +422,13 @@ describe('module metadata identity registry', () => {
 		const registry = new ModuleMetadataRegistry();
 		const shared = 'virtual:markless:resolver:shared';
 		const other = 'virtual:markless:resolver:other';
-		registry.recordSymbolClaims('/app/a.tsrx', manifest('/app/a.tsrx', shared));
-		registry.recordSymbolClaims('/app/b.tsrx', manifest('/app/b.tsrx', other));
-		registry.recordSymbolClaims('/app/c.tsrx', manifest('/app/c.tsrx', shared));
-		registry.recordSymbolClaims('/app/b.tsrx', manifest('/app/b.tsrx', shared));
-		registry.recordSymbolClaims('/app/d.tsrx', manifest('/app/d.tsrx', other));
-		registry.deleteSymbolClaims('/app/a.tsrx');
-		registry.recordSymbolClaims('/app/a.tsrx', manifest('/app/a.tsrx', shared));
+		registry.recordSymbolClaims('/app/a.tsui', manifest('/app/a.tsui', shared));
+		registry.recordSymbolClaims('/app/b.tsui', manifest('/app/b.tsui', other));
+		registry.recordSymbolClaims('/app/c.tsui', manifest('/app/c.tsui', shared));
+		registry.recordSymbolClaims('/app/b.tsui', manifest('/app/b.tsui', shared));
+		registry.recordSymbolClaims('/app/d.tsui', manifest('/app/d.tsui', other));
+		registry.deleteSymbolClaims('/app/a.tsui');
+		registry.recordSymbolClaims('/app/a.tsui', manifest('/app/a.tsui', shared));
 		const whole = (resolverId: string) =>
 			[...registry.symbolClaimMap()].filter(
 				([, item]) => item.resolver.virtualModuleId === resolverId,
@@ -439,15 +439,15 @@ describe('module metadata identity registry', () => {
 				whole(resolverId),
 			);
 		expect([...registry.symbolClaimMapForResolvers([shared])].map(([owner]) => owner)).toEqual([
-			'/app/b.tsrx',
-			'/app/c.tsrx',
-			'/app/a.tsrx',
+			'/app/b.tsui',
+			'/app/c.tsui',
+			'/app/a.tsui',
 		]);
 	});
 
 	test('a sibling variant’s first pass never replaces capture metadata a final compile recorded', () => {
 		// Linking can mint symbols, so a first pass numbers them differently from the final compile whose claims importers read.
-		const source = '/workspace/app/components/Card.tsrx';
+		const source = '/workspace/app/components/Card.tsui';
 		const capture = (symbolId: string) =>
 			({
 				captureMetadata: {
@@ -472,13 +472,13 @@ describe('module metadata identity registry', () => {
 
 	test('a client build forces a child no variant has compiled through its symbols module, never its plain module', async () => {
 		// A plain client module loaded only here brought its own import() targets into rolldown's module order on cold builds alone.
-		const parent = '/workspace/app/pages/docs.tsrx?markless-route';
-		const child = '/workspace/app/components/Badge.tsrx';
+		const parent = '/workspace/app/pages/docs.tsui?markless-route';
+		const child = '/workspace/app/components/Badge.tsui';
 		const force = async (environment: 'client' | 'server') => {
 			const loaded: string[] = [];
 			await forceImportedModules(
 				{ load: ({ id }) => void loaded.push(id) },
-				[{ parent, specifier: './Badge.tsrx', source: child, externalized: false }],
+				[{ parent, specifier: './Badge.tsui', source: child, externalized: false }],
 				new Map(),
 				new ModuleMetadataRegistry(),
 				{ dev: false },
@@ -494,7 +494,7 @@ describe('module metadata identity registry', () => {
 	test('reading one source’s claims does not scan every owner in the build', () => {
 		// Each transform reads its own source's claims; scanning every owner per read took 7.5 s here and 5 s of a 122-page build.
 		const registry = new ModuleMetadataRegistry();
-		const sources = Array.from({ length: 5_000 }, (_, index) => `/app/page-${index}.tsrx`);
+		const sources = Array.from({ length: 5_000 }, (_, index) => `/app/page-${index}.tsui`);
 		for (const source of sources) registry.recordSymbolClaims(source, manifest(source));
 		const started = performance.now();
 		for (const source of sources) sourceSymbolManifest(registry, source, 'client');

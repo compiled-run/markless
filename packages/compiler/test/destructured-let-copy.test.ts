@@ -3,7 +3,7 @@ import { compileTsrxModule } from '../src/index.ts';
 
 const compile = (handler: string) =>
 	compileTsrxModule({
-		filename: 'src/Copy.tsrx',
+		filename: 'src/Copy.tsui',
 		source: `import { state } from '@markless/core';
 export function App() @{
 	let obj = state({ a: 1, b: 10, tags: ['x'] });

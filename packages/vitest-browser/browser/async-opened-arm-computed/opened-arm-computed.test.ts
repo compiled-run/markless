@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import AltPage from './alt-page.tsrx';
-import Page from './page.tsrx';
+import AltPage from './alt-page.tsui';
+import Page from './page.tsui';
 
 // A child's sync computed over an async prop, inside another child's @if arm a click opened,
 // follows the prop when it reloads.

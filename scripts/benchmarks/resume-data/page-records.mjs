@@ -1,7 +1,7 @@
 // A served payload script's records in full: those the page names instead of sending come from its build's output.
 import { readFileSync } from 'node:fs';
 import { decodeProtocolPayloadLists } from '../../../packages/serializer/src/protocol-record-templates.ts';
-import { fillCompiledRecords } from '../../../packages/serializer/src/protocol-compiled-records.ts';
+import { fillCompiledRecords } from '../../../packages/serializer/src/records/compiled.ts';
 import { marklessBuildManifestPath } from '../../../packages/bundler/src/build/build-manifests.ts';
 import { MARKLESS_COMPILED_RECORDS } from '../../../packages/bundler/src/build/chunking.ts';
 

@@ -1,10 +1,10 @@
-import Subtitle from '../../components/docs/subtitle.tsrx';
-import ReleaseVersion from '../../components/docs/release-version.tsrx';
-import PageMeta from '../../components/page-meta.tsrx';
-import SiteNavbar from '../../components/docs/navbar/site-navbar.tsrx';
-import Sidebar from '../../components/docs/sidebar.tsrx';
-import InkCards from '../../components/docs/ink-cards.tsrx';
-import PackagesFigure from '../../components/figures/reference/packages-figure.tsrx';
+import Subtitle from '../../components/docs/subtitle.tsui';
+import ReleaseVersion from '../../components/docs/release-version.tsui';
+import PageMeta from '../../components/page-meta.tsui';
+import SiteNavbar from '../../components/docs/navbar/site-navbar.tsui';
+import Sidebar from '../../components/docs/sidebar.tsui';
+import InkCards from '../../components/docs/ink-cards.tsui';
+import PackagesFigure from '../../components/figures/reference/packages-figure.tsui';
 
 <SiteNavbar />
 <Sidebar />
@@ -49,7 +49,7 @@ A *dependency* is a package another package needs, which npm installs along with
 
 <InkCards label="Add when you need it" cards={[
 	{ icon: 'terminal', name: 'create-markless', line: 'Starts a new app with core, router and the compiler already in it.', command: 'npm create markless@latest my-app', href: '/reference/cli' },
-	{ icon: 'typecheck', name: '@markless/compiler', line: 'Lets TypeScript 7.1 read .tsrx files, through @tsrx/content-mapper: hovers and red lines.', command: 'npm install -D @markless/compiler @tsrx/content-mapper', href: '/tooling/editor-setup' },
+	{ icon: 'typecheck', name: '@markless/compiler', line: 'Lets TypeScript 7.1 read .tsui files: hovers and red lines.', command: 'npm install -D @markless/compiler', href: '/tooling/editor-setup' },
 	{ icon: 'flask', name: '@markless/vitest-browser', line: 'Tests a component in a real browser with render() and renderSSR().', command: 'npm install -D @markless/vitest-browser', href: '/tooling/testing' },
 	{ icon: 'lens', name: '@markless/analyzer', line: 'Checks a running app for console errors, requests, event wiring and JavaScript budgets.', command: 'npm install -D @markless/analyzer' },
 	{ icon: 'shapes', name: '@markless/ui', line: 'Headless, accessible UI components. Not on npm yet: npm still holds an old 0.4.0.', href: '/ui' },

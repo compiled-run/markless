@@ -1,4 +1,7 @@
-import { asNodes, childNodes, walkNode, type AnyNode } from '../../ast/nodes.ts';
+import type { JSXIfExpression, JSXSwitchExpression } from '@markless/yuku';
+import { walk, type Expression, type Node, type SwitchCase } from '@markless/yuku/yuku';
+import { is } from '@markless/yuku/yuku/utils';
+import { isFunctionExpressionNode, type FunctionExpressionNode } from '../../ast/nodes.ts';
 import { expressionSource, sourceSpan } from '../../ast/source.ts';
 import {
 	graphBindingMap,
@@ -15,8 +18,9 @@ import {
 	pureCompositeReadSources,
 	type GraphReadSource,
 } from './composite-reads.ts';
+import { readRoot } from './collect-expressions.ts';
 import { readsShadowingRowItem } from './collect-repeat.ts';
-import { ifChainOf, isElseIfLink } from './if-chain.ts';
+import { elseIfLink, ifChainOf } from './if-chain.ts';
 import { propTestOf, startTestOf } from './prop-test.ts';
 import {
 	stateWriteInTemplateDiagnostic,
@@ -61,7 +65,7 @@ const BRANCH_CONDITION_READ_OPTIONS: CompositeReadOptions = {
  * quotes back at the author, and a generated name reads as noise there.
  */
 function branchTest(
-	test: AnyNode | undefined,
+	test: Expression,
 	state: WalkState,
 ): {
 	readonly testSource: string;
@@ -69,7 +73,6 @@ function branchTest(
 	readonly testReadPath?: string;
 	readonly testReadsRowItem?: true;
 } {
-	if (!test) return { testSource: '' };
 	const testSource = expressionSource(test, state.source);
 	if (readsShadowingRowItem(test, state)) return { testSource, testReadsRowItem: true };
 	const composite = collectCompositeTemplateExpression(
@@ -84,58 +87,53 @@ function branchTest(
 }
 
 function presenceTestOf(
-	test: AnyNode | undefined,
+	test: Expression,
 ): { readonly name: string; readonly presentArm: 0 | 1 } | undefined {
 	const node = unparenthesized(test);
-	if (node?.type === 'Identifier' && typeof node.name === 'string' && node.name !== 'undefined')
+	if (node.type === 'Identifier' && node.name !== 'undefined')
 		return { name: node.name, presentArm: 0 };
-	if (node?.type === 'UnaryExpression' && node.operator === '!') {
-		const inner = presenceTestOf(node.argument as AnyNode | undefined);
-		return inner ? { name: inner.name, presentArm: inner.presentArm === 0 ? 1 : 0 } : undefined;
+	if (node.type === 'UnaryExpression' && node.operator === '!') {
+		const inner = presenceTestOf(node.argument);
+		return inner && { name: inner.name, presentArm: inner.presentArm === 0 ? 1 : 0 };
 	}
-	if (node?.type !== 'BinaryExpression') return undefined;
-	const operator = node.operator;
+	if (node.type !== 'BinaryExpression') return undefined;
+	const { operator } = node;
 	if (operator !== '===' && operator !== '==' && operator !== '!==' && operator !== '!=')
 		return undefined;
-	const left = unparenthesized(node.left as AnyNode | undefined);
-	const right = unparenthesized(node.right as AnyNode | undefined);
+	const left = unparenthesized(node.left);
+	const right = unparenthesized(node.right);
 	const local = isAbsent(right) ? left : isAbsent(left) ? right : undefined;
-	if (local?.type !== 'Identifier' || typeof local.name !== 'string' || isAbsent(local))
-		return undefined;
+	if (local?.type !== 'Identifier' || isAbsent(local)) return undefined;
 	const equal = operator === '===' || operator === '==';
 	return { name: local.name, presentArm: equal ? 1 : 0 };
 }
 
-function isAbsent(node: AnyNode | undefined): boolean {
-	return (
-		(node?.type === 'Literal' && node.value === null && node.raw === 'null') ||
-		(node?.type === 'Identifier' && node.name === 'undefined')
-	);
-}
+const isAbsent = (node: Node): boolean =>
+	is.NullLiteral(node) || (node.type === 'Identifier' && node.name === 'undefined');
 
-function unparenthesized(node: AnyNode | undefined): AnyNode | undefined {
+function unparenthesized(node: Node): Node {
 	let current = node;
-	while (current?.type === 'ParenthesizedExpression') current = current.expression as AnyNode;
+	while (current.type === 'ParenthesizedExpression') current = current.expression;
 	return current;
 }
 
 // A function the condition passes whose body hides its reads would leave a condition over state that never updates.
-function refuseUnreadableFunctionCondition(tests: ReadonlyArray<AnyNode>, state: WalkState): void {
+function refuseUnreadableFunctionCondition(tests: ReadonlyArray<Node>, state: WalkState): void {
 	// A row of a keyed @for decides its own branches when it renders, as text in a row does.
 	if (state.currentKeyedRepeatScopeIds.length > 0) return;
 	for (const test of tests) {
-		const functions: AnyNode[] = [];
-		walkNode(test, (node) => {
-			if (node.type === 'ArrowFunctionExpression' || node.type === 'FunctionExpression')
+		const functions: FunctionExpressionNode[] = [];
+		walk(test, {
+			enter(node, path) {
+				if (!isFunctionExpressionNode(node)) return;
 				functions.push(node);
+				path.skip();
+			},
 		});
 		const unreadable = functions.find(
 			(node) =>
-				!functions.some(
-					(outer) => outer !== node && outer.start! <= node.start! && node.end! <= outer.end!,
-				) &&
-				(node.type === 'FunctionExpression' ||
-					arrowReadSources(node, state, BRANCH_CONDITION_READ_OPTIONS) === null),
+				node.type === 'FunctionExpression' ||
+				arrowReadSources(node, state, BRANCH_CONDITION_READ_OPTIONS) === null,
 		);
 		if (!unreadable || !readsGraphValue(test, state)) continue;
 		state.graph.diagnostics.push(
@@ -149,7 +147,7 @@ function refuseUnreadableFunctionCondition(tests: ReadonlyArray<AnyNode>, state:
 	}
 }
 
-function readsGraphValue(test: AnyNode, state: WalkState): boolean {
+function readsGraphValue(test: Node, state: WalkState): boolean {
 	const bindings = graphBindingMap(state.graph, state.currentSharedDefinitionId, state.currentComponentName ?? undefined);
 	const aliases = semanticAliasMap(state.graph, state.currentSharedDefinitionId, state.currentComponentName ?? undefined);
 	return freeReadSources(test, state, true).some((source) => {
@@ -177,41 +175,43 @@ function branchRow(state: WalkState): { readonly keyedRepeatId?: string } {
 	return keyedRepeatId ? { keyedRepeatId } : {};
 }
 
-function branchKeywordSpan(node: AnyNode, keyword: string, state: WalkState) {
-	return typeof node.start === 'number'
-		? { keywordSpan: { filename: state.filename, start: node.start, end: node.start + keyword.length } }
-		: {};
-}
+const branchKeywordSpan = ({ start }: Node, keyword: string, { filename }: WalkState) => ({
+	keywordSpan: { filename, start, end: start + keyword.length },
+});
 
 // Records @if/@switch sites as first-class branch records sharing the unified
 // document-order comment-anchor allocator with async boundaries. The
 // public-render plan gates which sites become reactive; ungated sites keep
 // their static render.
-export function collectBranchSite(node: AnyNode, state: WalkState): void {
+export function collectBranchSite(
+	node: JSXIfExpression | JSXSwitchExpression,
+	state: WalkState,
+): void {
 	if (node.type === 'JSXIfExpression') {
-		const test = node.test as AnyNode | undefined;
-		if (isElseIfLink(node.alternate as AnyNode | undefined)) {
+		const { test } = node;
+		if (elseIfLink(node)) {
 			collectIfChainSite(node, state);
 			return;
 		}
 		collectBranchConditionAssignments(
 			test,
-			`@if (${test ? expressionSource(test, state.source) : ''})`,
+			`@if (${expressionSource(test, state.source)})`,
 			state,
 		);
 		const ifTest = branchTest(test, state);
-		const ifPropTest = ifTest.testReadsRowItem ? undefined : propTestOf(test, state);
+		const propTested = ifTest.testReadsRowItem ? undefined : test;
+		const ifPropTest = propTestOf(propTested, state);
 		const presenceTest = ifTest.testReadsRowItem ? undefined : presenceTestOf(test);
 		state.graph.branchSites.push({
 			id: `branch-site:${state.nextBranchSiteId++}`,
 			kind: 'if',
-			armCount: (node.consequent ? 1 : 0) + (node.alternate ? 1 : 0),
+			armCount: node.alternate ? 2 : 1,
 			...ifTest,
-			...(NATIVE_FACTS && test && state.nativeFacts
-				? { testExpression: nativeCollectors(state.nativeFacts).expression(test as never) }
+			...(NATIVE_FACTS && state.nativeFacts
+				? { testExpression: nativeCollectors(state.nativeFacts).expression(test) }
 				: {}),
 			...(ifPropTest ? { propTest: ifPropTest } : {}),
-			...(NATIVE_FACTS ? startTestOf(ifTest.testReadsRowItem ? undefined : test, state) : {}),
+			...(NATIVE_FACTS ? startTestOf(propTested, state) : {}),
 			...(presenceTest ? { presenceTest } : {}),
 			anchorOrder: state.nextAnchorOrder++,
 			...(state.currentComponentName ? { componentName: state.currentComponentName } : {}),
@@ -222,45 +222,44 @@ export function collectBranchSite(node: AnyNode, state: WalkState): void {
 		return;
 	}
 
-	if (node.type === 'JSXSwitchExpression') {
-		const discriminant = node.discriminant as AnyNode | undefined;
-		collectBranchConditionAssignments(
-			discriminant,
-			`@switch (${discriminant ? expressionSource(discriminant, state.source) : ''})`,
-			state,
-		);
-		const literalArmTests = switchArmTests(node);
-		const switchTest = literalArmTests
-			? branchTest(discriminant, state)
-			: switchArmIndexTest(node, state);
-		const switchPropTest =
-			switchTest.testReadsRowItem || !literalArmTests
-				? undefined
-				: propTestOf(discriminant, state);
-		state.graph.branchSites.push({
-			id: `branch-site:${state.nextBranchSiteId++}`,
-			kind: 'switch',
-			armCount: asNodes(node.cases).length,
-			...switchTest,
-			...(switchPropTest ? { propTest: switchPropTest } : {}),
-			...(NATIVE_FACTS
-				? startTestOf(switchTest.testReadsRowItem || !literalArmTests ? undefined : discriminant, state)
-				: {}),
-			anchorOrder: state.nextAnchorOrder++,
-			...(state.currentComponentName ? { componentName: state.currentComponentName } : {}),
-			armTests: literalArmTests ?? asNodes(node.cases).map((_, index) => index),
-			...(NATIVE_FACTS && state.nativeFacts && discriminant
-				? { armTestExpressions: nativeCollectors(state.nativeFacts).switchArmTests(discriminant as never, node.cases as never) }
-				: {}),
-			...branchKeywordSpan(node, '@switch', state),
-			...branchAsyncBoundary(state),
-			...branchRow(state),
-		});
-	}
+	const { discriminant, cases } = node;
+	collectBranchConditionAssignments(
+		discriminant,
+		`@switch (${expressionSource(discriminant, state.source)})`,
+		state,
+	);
+	const literalArmTests = switchArmTests(cases);
+	const switchTest = literalArmTests
+		? branchTest(discriminant, state)
+		: switchArmIndexTest(node, state);
+	const propTested = switchTest.testReadsRowItem || !literalArmTests ? undefined : discriminant;
+	const switchPropTest = propTestOf(propTested, state);
+	state.graph.branchSites.push({
+		id: `branch-site:${state.nextBranchSiteId++}`,
+		kind: 'switch',
+		armCount: cases.length,
+		...switchTest,
+		...(switchPropTest ? { propTest: switchPropTest } : {}),
+		...(NATIVE_FACTS ? startTestOf(propTested, state) : {}),
+		anchorOrder: state.nextAnchorOrder++,
+		...(state.currentComponentName ? { componentName: state.currentComponentName } : {}),
+		armTests: literalArmTests ?? cases.map((_, index) => index),
+		...(NATIVE_FACTS && state.nativeFacts
+			? {
+					armTestExpressions: nativeCollectors(state.nativeFacts).switchArmTests(
+						discriminant,
+						cases,
+					),
+				}
+			: {}),
+		...branchKeywordSpan(node, '@switch', state),
+		...branchAsyncBoundary(state),
+		...branchRow(state),
+	});
 }
 
 // An `@else if` chain is one site picked by index; a missing final `@else` is an empty last arm.
-function collectIfChainSite(node: AnyNode, state: WalkState): void {
+function collectIfChainSite(node: JSXIfExpression, state: WalkState): void {
 	const chain = ifChainOf(node);
 	for (const test of chain.tests)
 		collectBranchConditionAssignments(
@@ -292,7 +291,7 @@ function collectIfChainSite(node: AnyNode, state: WalkState): void {
 		...(NATIVE_FACTS && state.nativeFacts
 			? {
 					armTestExpressions: nativeCollectors(state.nativeFacts).ifArmTests(
-						chain.tests as never,
+						chain.tests,
 						Boolean(chain.arms[chain.arms.length - 1]),
 					),
 				}
@@ -307,7 +306,7 @@ function collectIfChainSite(node: AnyNode, state: WalkState): void {
 
 // A `@switch` with non-literal case tests is picked by index, comparing like `switch`; no match answers the `@default` arm or one past the last.
 function switchArmIndexTest(
-	node: AnyNode,
+	{ discriminant, cases }: JSXSwitchExpression,
 	state: WalkState,
 ): {
 	readonly testSource: string;
@@ -315,14 +314,10 @@ function switchArmIndexTest(
 	readonly testComputedGraphNodeId?: string;
 	readonly testReadsRowItem?: true;
 } {
-	const discriminant = node.discriminant as AnyNode | undefined;
-	const discriminantSource = discriminant ? expressionSource(discriminant, state.source) : '';
-	const cases = asNodes(node.cases);
+	const discriminantSource = expressionSource(discriminant, state.source);
 	const defaultIndex = cases.findIndex((switchCase) => !switchCase.test);
 	const fallback = defaultIndex === -1 ? cases.length : defaultIndex;
-	const tests = cases.flatMap((switchCase, index) =>
-		switchCase.test ? [{ index, test: switchCase.test as AnyNode }] : [],
-	);
+	const tests = cases.flatMap(({ test }, index) => (test ? [{ index, test }] : []));
 	const indexSource = tests
 		.map(
 			({ index, test }) =>
@@ -334,28 +329,34 @@ function switchArmIndexTest(
 		testSource: discriminantSource,
 		armIndexSource: indexSource,
 		...armIndexTest(
-			[...(discriminant ? [discriminant] : []), ...tests.map(({ test }) => test)],
+			[discriminant, ...tests.map(({ test }) => test)],
 			indexSource,
 			state,
-			discriminant &&
-				armIndexTree(
-					tests.map(({ index, test }) => ({
-						index,
-						test: { type: 'BinaryExpression', operator: '===', left: discriminant, right: test, start: test.start, end: test.end },
-					})),
-					fallback,
-				),
+			armIndexTree(
+				tests.map(({ index, test }) => ({
+					index,
+					test: {
+						type: 'BinaryExpression',
+						operator: '===',
+						left: discriminant,
+						right: test,
+						start: test.start,
+						end: test.end,
+					},
+				})),
+				fallback,
+			),
 		),
 	};
 }
 
 // The index computed over every read the arm decision makes, or the row-item mark when a test reads the row.
 function armIndexTest(
-	reads: ReadonlyArray<AnyNode>,
+	reads: ReadonlyArray<Node>,
 	indexSource: string,
 	state: WalkState,
 	// The index as one expression tree over the authored tests, for the value table a saved value shows from.
-	indexTree?: AnyNode,
+	indexTree: Expression,
 ): { readonly testComputedGraphNodeId?: string; readonly testReadsRowItem?: true } {
 	if (reads.some((read) => readsShadowingRowItem(read, state))) return { testReadsRowItem: true };
 	const readSources: GraphReadSource[] = [];
@@ -386,26 +387,34 @@ function armIndexTest(
 
 // `t0 ? 0 : t1 ? 1 : fallback`, built from the authored test nodes.
 function armIndexTree(
-	tests: ReadonlyArray<{ readonly index: number; readonly test: AnyNode }>,
+	tests: ReadonlyArray<{ readonly index: number; readonly test: Expression }>,
 	fallback: number,
-): AnyNode {
-	return tests.reduceRight<AnyNode>(
+): Expression {
+	const end = tests.at(-1)?.test.end ?? 0;
+	return tests.reduceRight<Expression>(
 		(alternate, { index, test }) => ({
 			type: 'ConditionalExpression',
 			test,
-			consequent: { type: 'Literal', value: index, start: test.start, end: test.end },
+			consequent: indexLiteral(index, test),
 			alternate,
 			start: test.start,
 			end: test.end,
 		}),
-		{ type: 'Literal', value: fallback },
+		indexLiteral(fallback, { start: end, end }),
 	);
 }
 
-function switchArmTests(node: AnyNode): ReadonlyArray<unknown> | null {
+const indexLiteral = (value: number, { start, end }: Pick<Node, 'start' | 'end'>): Expression => ({
+	type: 'Literal',
+	value,
+	raw: String(value),
+	start,
+	end,
+});
+
+function switchArmTests(cases: ReadonlyArray<SwitchCase>): ReadonlyArray<unknown> | null {
 	const tests: unknown[] = [];
-	for (const switchCase of asNodes(node.cases)) {
-		const test = switchCase.test as AnyNode | undefined;
+	for (const { test } of cases) {
 		if (!test) {
 			tests.push(null);
 			continue;
@@ -417,37 +426,27 @@ function switchArmTests(node: AnyNode): ReadonlyArray<unknown> | null {
 }
 
 function collectBranchConditionAssignments(
-	node: AnyNode | undefined,
+	condition: Expression,
 	branchSource: string,
 	state: WalkState,
 ): void {
-	if (!node) return;
-	if (node.type === 'AssignmentExpression') {
-		const target = assignmentTarget(node.left as AnyNode | undefined, state);
-		if (target) {
+	walk(condition, {
+		AssignmentExpression({ left }) {
+			const root = readRoot(left);
+			if (root.type !== 'Identifier' || !namesGraphValue(root.name, state)) return;
 			state.graph.diagnostics.push(
 				stateWriteInTemplateDiagnostic({
 					source: branchSource,
-					target: target.source,
-					targetSpan: sourceSpan(target.node, state.filename),
+					target: expressionSource(left, state.source),
+					targetSpan: sourceSpan(left, state.filename),
 					filename: state.filename,
 					branchCondition: true,
 				}),
 			);
-		}
-	}
-	for (const child of childNodes(node))
-		collectBranchConditionAssignments(child, branchSource, state);
+		},
+	});
 }
 
-function assignmentTarget(
-	node: AnyNode | undefined,
-	state: WalkState,
-): { readonly node: AnyNode; readonly source: string } | null {
-	if (!node) return null;
-	const source = expressionSource(node, state.source);
-	const root = source.split(/[.[?]/, 1)[0] ?? source;
-	if (state.graph.graphBindings.some((binding) => binding.name === root)) return { node, source };
-	if (state.graph.aliases.some((alias) => alias.name === root)) return { node, source };
-	return null;
-}
+const namesGraphValue = (name: string, { graph }: WalkState): boolean =>
+	graph.graphBindings.some((binding) => binding.name === name) ||
+	graph.aliases.some((alias) => alias.name === name);

@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 import { armRender, evaluatePrerenderDataComponent } from '../src/prerender/evaluator.ts';
 
 // A part an arm renders together with its widget root reads the root's seed: the live graph has no node for that widget yet.
-const panel = 'shared:components/panel.tsrx#panelState/state:panel';
+const panel = 'shared:components/panel.tsui#panelState/state:panel';
 
 const surface = {
 	rootComponentName: 'PanelPart',
@@ -37,7 +37,7 @@ const surface = {
 				computed: [],
 				sharedDefinitions: [
 					{
-						id: 'shared:components/panel.tsrx#panelState',
+						id: 'shared:components/panel.tsui#panelState',
 						name: 'panelState',
 						exportedName: 'panelState',
 						scope: 'subtree',

@@ -14,7 +14,7 @@ afterAll(async () => {
 	if (cacheDir) await rm(cacheDir, { recursive: true, force: true });
 });
 
-// Vitest's cross-run module cache once served a .tsrx without running its compile, and the
+// Vitest's cross-run module cache once served a .tsui without running its compile, and the
 // second run's renderSSR then waited forever on the registrations that compile makes.
 test('a renderSSR browser test passes again on a warm Vitest module cache', async () => {
 	cacheDir = await mkdtemp(join(tmpdir(), 'markless-ssr-module-cache-'));

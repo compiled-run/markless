@@ -15,6 +15,9 @@ catalogs:
     csstype:
       specifier: ^3.2.3
       version: 3.2.3
+    db0:
+      specifier: ^0.4.2
+      version: 0.4.2
     hast-util-to-html:
       specifier: ^9.0.5
       version: 9.0.5
@@ -50,9 +53,6 @@ patchedDependencies:
   '@async/witness@0.11.0':
     hash: 3ccdb1949b730ce7f878c7214c786271054af6d16a264e06bd521611bc10e822
     path: patches/@async__witness@0.11.0.patch
-  '@guidepup/virtual-screen-reader@0.32.1':
-    hash: 9ce58ec1d96ef27e71703b7a721c2b5c04f48592d96ecf2ed996890c1b4c51a7
-    path: patches/@guidepup__virtual-screen-reader@0.32.1.patch
 
 importers:
 
@@ -69,19 +69,19 @@ importers:
         version: 0.19.1(@guidepup/guidepup@0.33.2)(@playwright/test@1.64.1)
       '@guidepup/virtual-screen-reader':
         specifier: 0.32.1
-        version: 0.32.1(patch_hash=9ce58ec1d96ef27e71703b7a721c2b5c04f48592d96ecf2ed996890c1b4c51a7)
+        version: 0.32.1
       '@markless/compiler':
         specifier: workspace:*
         version: link:packages/compiler
+      '@markless/oxc':
+        specifier: 0.27.0
+        version: 0.27.0(vite-plus@1.3.0(@types/node@24.12.2)(@vitest/browser-playwright@5.0.5(@voidzero-dev/vite-plus-core@1.3.0(@types/node@24.12.2)(@volar/typescript@2.4.32(typescript@5.9.3))(esbuild@0.28.2)(jiti@2.7.0)(typescript@5.9.3)(yaml@2.9.1))(playwright@1.64.1)(vitest@5.0.5))(@vitest/ui@5.0.5(vitest@5.0.5))(@volar/typescript@2.4.32(typescript@5.9.3))(esbuild@0.28.2)(jiti@2.7.0)(playwright@1.64.1)(typescript@5.9.3)(yaml@2.9.1))
+      '@markless/yuku':
+        specifier: 0.11.0
+        version: 0.11.0
       '@playwright/test':
         specifier: 1.64.1
         version: 1.64.1
-      '@tsrx/content-mapper':
-        specifier: 0.1.2
-        version: 0.1.2
-      '@tsrx/oxc':
-        specifier: 0.21.0
-        version: 0.21.0(vite-plus@1.3.0(@types/node@24.12.2)(@vitest/browser-playwright@5.0.5(@voidzero-dev/vite-plus-core@1.3.0(@types/node@24.12.2)(@volar/typescript@2.4.32(typescript@5.9.3))(esbuild@0.28.2)(jiti@2.7.0)(typescript@5.9.3)(yaml@2.9.1))(playwright@1.64.1)(vitest@5.0.5))(@vitest/ui@5.0.5(vitest@5.0.5))(@volar/typescript@2.4.32(typescript@5.9.3))(esbuild@0.28.2)(jiti@2.7.0)(playwright@1.64.1)(typescript@5.9.3)(yaml@2.9.1))
       '@types/node':
         specifier: 24.12.2
         version: 24.12.2
@@ -124,9 +124,6 @@ importers:
       yaml:
         specifier: 2.9.1
         version: 2.9.1
-      yuku:
-        specifier: ^0.30.0
-        version: 0.30.1
 
   demos/async-waterfall:
     dependencies:
@@ -582,6 +579,9 @@ importers:
 
   packages/analyzer:
     dependencies:
+      '@markless/compiler':
+        specifier: workspace:*
+        version: link:../compiler
       ufo:
         specifier: 'catalog:'
         version: 1.6.4
@@ -601,6 +601,9 @@ importers:
       '@markless/web':
         specifier: workspace:*
         version: link:../web
+      '@markless/yuku':
+        specifier: 0.11.0
+        version: 0.11.0
       pathe:
         specifier: 'catalog:'
         version: 2.0.3
@@ -613,12 +616,9 @@ importers:
       vite:
         specifier: npm:@voidzero-dev/vite-plus-core@1.3.0
         version: '@voidzero-dev/vite-plus-core@1.3.0(@types/node@24.12.2)(@volar/typescript@2.4.32(typescript@5.9.3))(esbuild@0.28.2)(jiti@2.7.0)(typescript@5.9.3)(yaml@2.9.1)'
-      yuku:
-        specifier: ^0.30.0
-        version: 0.30.1
       yuku-css:
-        specifier: 0.1.0
-        version: 0.1.0
+        specifier: 0.2.0
+        version: 0.2.0
     devDependencies:
       '@markless/analyzer':
         specifier: workspace:*
@@ -964,12 +964,21 @@ importers:
         specifier: ^2.9.1
         version: 2.9.1
     devDependencies:
+      '@markless/compiler':
+        specifier: workspace:*
+        version: link:../compiler
+      '@markless/yuku':
+        specifier: 0.11.0
+        version: 0.11.0
       '@types/picomatch':
         specifier: ^4.0.2
         version: 4.0.3
       '@types/semver':
         specifier: 7.7.1
         version: 7.7.1
+      satteri:
+        specifier: 'catalog:'
+        version: 0.6.3
       semver:
         specifier: 7.8.5
         version: 7.8.5
@@ -982,22 +991,16 @@ importers:
       '@markless/web':
         specifier: workspace:*
         version: link:../web
-      '@tsrx/yuku':
-        specifier: 0.9.0
-        version: 0.9.0
+      '@markless/yuku':
+        specifier: 0.11.0
+        version: 0.11.0
       csstype:
         specifier: 'catalog:'
         version: 3.2.3
-      yuku:
-        specifier: ^0.30.0
-        version: 0.30.1
       yuku-css:
-        specifier: 0.1.0
-        version: 0.1.0
+        specifier: 0.2.0
+        version: 0.2.0
     devDependencies:
-      '@tsrx/language-server':
-        specifier: 0.6.3
-        version: 0.6.3(@tsrx/content-mapper@0.1.2)(@volar/language-service@2.4.32(typescript@5.9.3))(typescript@5.9.3)
       html-element-attributes:
         specifier: 3.5.0
         version: 3.5.0
@@ -1043,9 +1046,9 @@ importers:
       '@markless/device':
         specifier: workspace:*
         version: link:../../device
-      '@tsrx/yuku':
-        specifier: 0.9.0
-        version: 0.9.0
+      '@markless/yuku':
+        specifier: 0.11.0
+        version: 0.11.0
       magic-string:
         specifier: ^0.30.17
         version: 0.30.21
@@ -1062,18 +1065,12 @@ importers:
       '@markless/vitest-browser':
         specifier: workspace:*
         version: link:../../vitest-browser
-      '@tsrx/content-mapper':
-        specifier: 0.1.2
-        version: 0.1.2
       axe-core:
         specifier: 4.13.0
         version: 4.13.0
       playwright:
         specifier: 1.64.1
         version: 1.64.1
-      yuku:
-        specifier: ^0.30.0
-        version: 0.30.1
 
   packages/headless/sr-app:
     dependencies:
@@ -1139,15 +1136,18 @@ importers:
       '@markless/web':
         specifier: workspace:*
         version: link:../web
-      '@tsrx/yuku':
-        specifier: 0.9.0
-        version: 0.9.0
+      '@markless/yuku':
+        specifier: 0.11.0
+        version: 0.11.0
       '@virtualstate/navigation':
         specifier: 1.0.1-alpha.212
         version: 1.0.1-alpha.212
       confbox:
         specifier: 0.2.4
         version: 0.2.4
+      db0:
+        specifier: 'catalog:'
+        version: 0.4.2
       hast-util-to-html:
         specifier: 'catalog:'
         version: 9.0.5
@@ -1307,6 +1307,9 @@ importers:
 
   packages/vitest-browser:
     dependencies:
+      '@markless/compiler':
+        specifier: workspace:*
+        version: link:../compiler
       '@markless/core':
         specifier: workspace:*
         version: link:../core
@@ -1379,12 +1382,9 @@ importers:
       '@markless/compiler':
         specifier: workspace:*
         version: link:../packages/compiler
-      '@tsrx/content-mapper':
-        specifier: 0.1.2
-        version: 0.1.2
-      '@tsrx/yuku':
-        specifier: 0.9.0
-        version: 0.9.0
+      '@markless/yuku':
+        specifier: 0.11.0
+        version: 0.11.0
       '@types/node':
         specifier: 24.12.2
         version: 24.12.2
@@ -1396,7 +1396,7 @@ importers:
         version: 2.4.32(typescript@5.9.3)
       oxlint:
         specifier: ^1.88.0
-        version: 1.89.0(oxlint-tsgolint@7.0.2004)(vite-plus@1.3.0(@types/node@24.12.2)(@vitest/browser-playwright@5.0.5(@voidzero-dev/vite-plus-core@1.3.0(@types/node@24.12.2)(@volar/typescript@2.4.32(typescript@5.9.3))(esbuild@0.28.2)(jiti@2.7.0)(typescript@5.9.3)(yaml@2.9.1))(playwright@1.64.1)(vitest@5.0.5))(@vitest/ui@5.0.5(vitest@5.0.5))(@volar/typescript@2.4.32(typescript@5.9.3))(esbuild@0.28.2)(jiti@2.7.0)(playwright@1.64.1)(typescript@5.9.3)(yaml@2.9.1))
+        version: 1.89.0(oxlint-tsgolint@7.0.2009)(vite-plus@1.3.0(@types/node@24.12.2)(@vitest/browser-playwright@5.0.5(@voidzero-dev/vite-plus-core@1.3.0(@types/node@24.12.2)(@volar/typescript@2.4.32(typescript@5.9.3))(esbuild@0.28.2)(jiti@2.7.0)(typescript@5.9.3)(yaml@2.9.1))(playwright@1.64.1)(vitest@5.0.5))(@vitest/ui@5.0.5(vitest@5.0.5))(@volar/typescript@2.4.32(typescript@5.9.3))(esbuild@0.28.2)(jiti@2.7.0)(playwright@1.64.1)(typescript@5.9.3)(yaml@2.9.1))
       playwright-core:
         specifier: ^1.64.1
         version: 1.64.1
@@ -1955,15 +1955,72 @@ packages:
   '@jridgewell/trace-mapping@0.3.9':
     resolution: {integrity: sha512-3Belt6tdc8bPgAtbcmdtNJlirVoTmEb5e2gC94PnkwEW9jI6CAHUeoG85tjWP5WquqfavoMtMwiG4P926ZKKuQ==}
 
+  '@markless/oxc-darwin-arm64@0.27.0':
+    resolution: {integrity: sha512-M33/a73zDdfvMD+bTvylg4/tJydRY9/rBcQy+cs9EvkOYM1NYn4HoH9ZyWlVWXECx5IBfRsA9Ip623mGvFTvTw==}
+    engines: {node: ^20.19.0 || >=22.12.0}
+    cpu: [arm64]
+    os: [darwin]
+
+  '@markless/oxc-darwin-x64@0.27.0':
+    resolution: {integrity: sha512-3e3dKa9r0z54z0f5watXLgk81UCrnuv5L3nYntKBT2VdErikw4G6KGWuoWeIpg3QuQxwVMftdYDXm7elMTb4lQ==}
+    engines: {node: ^20.19.0 || >=22.12.0}
+    cpu: [x64]
+    os: [darwin]
+
+  '@markless/oxc-linux-arm64-gnu@0.27.0':
+    resolution: {integrity: sha512-d54u18e/Ok9OBhjIVA7OwetFQVGIt9hRek04yNYSW13IV3wHQA4cMF5ejRBSAV9vzu/Ry4i0GV/i8oZwePL63A==}
+    engines: {node: ^20.19.0 || >=22.12.0}
+    cpu: [arm64]
+    os: [linux]
+    libc: [glibc]
+
+  '@markless/oxc-linux-arm64-musl@0.27.0':
+    resolution: {integrity: sha512-jKPJtfjMny4kYiU7W9WFpu+1/iBzHGtl2WW37O6MSOq6KlfIKbEUF0hkbO7vEqXsYTZKr5AUX56j+1kzyPCgUA==}
+    engines: {node: ^20.19.0 || >=22.12.0}
+    cpu: [arm64]
+    os: [linux]
+    libc: [musl]
+
+  '@markless/oxc-linux-x64-gnu@0.27.0':
+    resolution: {integrity: sha512-bCEL4h14Dzx9PEcHPTZbnqK/GxA+pabO67B+FYws7ewO3rfEGj7657ZJkZgCV+Tl7O5FmMLhMB6QKPJP2/Tz4w==}
+    engines: {node: ^20.19.0 || >=22.12.0}
+    cpu: [x64]
+    os: [linux]
+    libc: [glibc]
+
+  '@markless/oxc-linux-x64-musl@0.27.0':
+    resolution: {integrity: sha512-BubXPPqSGSdY872SjKjYW8hJiR8/pyb2Bjj8SEh1NzHJ5HBNjFLo6mBF2+jeT+BfnhYisbQPUPS5eg76F488kg==}
+    engines: {node: ^20.19.0 || >=22.12.0}
+    cpu: [x64]
+    os: [linux]
+    libc: [musl]
+
+  '@markless/oxc-win32-arm64-msvc@0.27.0':
+    resolution: {integrity: sha512-7GZ1Bu5pXE1JzYaxcfL/OWixuIcGYZ1qX0VcrB84hJijqdYmRvMkx5ndNWsqbybVglZLDWmadPtsRXpZfbiojA==}
+    engines: {node: ^20.19.0 || >=22.12.0}
+    cpu: [arm64]
+    os: [win32]
+
+  '@markless/oxc-win32-x64-msvc@0.27.0':
+    resolution: {integrity: sha512-S71wtXo0B130Siv5D5pVJ1BjGRZF2ik2dDORalzL6LgxvH+f7joB3+QkfdcfXCAsBc+jOcJQNlyQtM27ECG7qw==}
+    engines: {node: ^20.19.0 || >=22.12.0}
+    cpu: [x64]
+    os: [win32]
+
+  '@markless/oxc@0.27.0':
+    resolution: {integrity: sha512-pv+L26GVqGj1kQ1JxxaqUb7upl30UltvLBWSm88KPpU0H7gN/HgwRXH06pfkFoLYgqK7soLD7Y3vQ5oP/fYZTQ==}
+    engines: {node: ^20.19.0 || >=22.12.0}
+    hasBin: true
+
+  '@markless/yuku@0.11.0':
+    resolution: {integrity: sha512-peKRLk7uazcVPIUl8gDHEBoXvlu+ll926r4sqlPCy3mq0kriaMVazHDBwGjwHo5T8rg99m1YbBmNIv8jnE1tsg==}
+    engines: {node: '>=16.4.0'}
+
   '@napi-rs/wasm-runtime@1.1.5':
     resolution: {integrity: sha512-AWPoBRJ9tsnVhor4sjO7rkni+7p+2IAEFj6cx06UgP10jkQHqay/36uRV/bFkgrh18D9vb4cr8Q0Pthskgzy+Q==}
     peerDependencies:
       '@emnapi/core': ^1.7.1
       '@emnapi/runtime': ^1.7.1
-
-  '@noble/hashes@2.4.0':
-    resolution: {integrity: sha512-X5XaVWZIBCT7HHZGm5I7ZQXDwLG+bGXuSrMQAW+7Zvl87h1kmc1ZB1VSRJcpUfoUrGQp4Fkoxm5kZ+Ms+aW+eA==}
-    engines: {node: '>= 20.19.0'}
 
   '@oozcitak/dom@2.0.2':
     resolution: {integrity: sha512-GjpKhkSYC3Mj4+lfwEyI1dqnsKTgwGy48ytZEhm4A/xnH/8z9M3ZVXKr/YGQi3uCLs1AEBS+x5T2JPiueEDW8w==}
@@ -2235,19 +2292,14 @@ packages:
     cpu: [x64]
     os: [win32]
 
-  '@oxlint-tsgolint/darwin-arm64@7.0.2002':
-    resolution: {integrity: sha512-E3yYb/tI+5M3SqGgKwrwUD0nmjA2FMGD1xFbma46qi8Y7+nPTlGY6bZk/hqxijc9Vda/tdtUxQ2d5zGIEX9qlg==}
-    cpu: [arm64]
-    os: [darwin]
-
   '@oxlint-tsgolint/darwin-arm64@7.0.2004':
     resolution: {integrity: sha512-uJk3ttju7Lz+Nv8WG4CsLyewoL1qf/Ny8S8OksJ7Bm/F14Tc9gMfW6arM1PCc57IzH/X/I79YsCWTgxX1FKibQ==}
     cpu: [arm64]
     os: [darwin]
 
-  '@oxlint-tsgolint/darwin-x64@7.0.2002':
-    resolution: {integrity: sha512-qEaMySdvzs8faaJwMO4dFtPFCa+degFCz+HbkFQ0REcIJqJ16KmC0smt30FAI9TeEHCoAtz6sU/6acJvi4uaxg==}
-    cpu: [x64]
+  '@oxlint-tsgolint/darwin-arm64@7.0.2009':
+    resolution: {integrity: sha512-yPUFODKwEHNvSI54M6samyEAkjwe+Tt+MgPy5k6f2tojZ1YIEufwubkY7B8Ry2EJ3uOBGwO+lrHTfd3d3/LNeg==}
+    cpu: [arm64]
     os: [darwin]
 
   '@oxlint-tsgolint/darwin-x64@7.0.2004':
@@ -2255,19 +2307,19 @@ packages:
     cpu: [x64]
     os: [darwin]
 
-  '@oxlint-tsgolint/linux-arm64@7.0.2002':
-    resolution: {integrity: sha512-bqPObCNIR6tDQSc0Xn9Nu7EfWRXFB+qFzADRl/q6YA8zT9YUg3pGUbmicV2hV91uLpiot74so9ocGjx35SaX6w==}
-    cpu: [arm64]
-    os: [linux]
+  '@oxlint-tsgolint/darwin-x64@7.0.2009':
+    resolution: {integrity: sha512-D2LJsW2RaIcG3bi0qL3e1VMIx6xEM6xeYaoXBScOCdxsJNkaGTOMfGOgZcTlm8vk2HnsCU4DPS10MgV1PMhxAw==}
+    cpu: [x64]
+    os: [darwin]
 
   '@oxlint-tsgolint/linux-arm64@7.0.2004':
     resolution: {integrity: sha512-TAehQc+qdRXyDN3nl/r/3/oPrBVrbtrDeGMkFyG6mf+XphpoJ2lAMVFLclyvrVZCw02RbKROjyw8h72XwQQHcw==}
     cpu: [arm64]
     os: [linux]
 
-  '@oxlint-tsgolint/linux-x64@7.0.2002':
-    resolution: {integrity: sha512-E5CcRALAYdiQMbdYjEqlLOiYuEdt21RtXiyxIoD8bfypdfkpWppacijKOR4i0DtLXFRVwCGQggZBWk5bOIpU1A==}
-    cpu: [x64]
+  '@oxlint-tsgolint/linux-arm64@7.0.2009':
+    resolution: {integrity: sha512-8rKl7j0naU4pIU7+N5hk3S6TLqQLP46LLnNcj5x5P2eDEjL8CpBsWMmuEB/NdYKV3R8CQ/RZuO8dr8TXXvvLmg==}
+    cpu: [arm64]
     os: [linux]
 
   '@oxlint-tsgolint/linux-x64@7.0.2004':
@@ -2275,23 +2327,28 @@ packages:
     cpu: [x64]
     os: [linux]
 
-  '@oxlint-tsgolint/win32-arm64@7.0.2002':
-    resolution: {integrity: sha512-L+ul0ZFDiz/ZmTwCQ1J/qS7S6s45ktiaFqb+ZIzx+1sSdtdRxm8/H0+p4VDQYrCKBFzKNb6VjUlm48bNEe3BUg==}
-    cpu: [arm64]
-    os: [win32]
+  '@oxlint-tsgolint/linux-x64@7.0.2009':
+    resolution: {integrity: sha512-VHD84yifxfJuaDq51SHWxqBfZ7h2JJ1HCvk8nKTOBtWmkFeBBLgh29gHdHrZVitR39FO07mdSatne6VUyCATfQ==}
+    cpu: [x64]
+    os: [linux]
 
   '@oxlint-tsgolint/win32-arm64@7.0.2004':
     resolution: {integrity: sha512-FVWplzDImWhiuawnIZVETaQecv4GWom6Jv4Fx2xj7hhXXDZ5okEgiw1gTCImHTIQsi2ycC5oSxVwrn69bMh7iw==}
     cpu: [arm64]
     os: [win32]
 
-  '@oxlint-tsgolint/win32-x64@7.0.2002':
-    resolution: {integrity: sha512-zkZeJfo4UmYiCzj77u85eCDpdxOiQiSAsV6j9Pvj5e7Vu5+MvwLtK1xmVutE77tJmUJ3eBOSXHR6WgY4AwHHGQ==}
-    cpu: [x64]
+  '@oxlint-tsgolint/win32-arm64@7.0.2009':
+    resolution: {integrity: sha512-2P7oJtofm6NJZ62TaEB89sexWDom0kpExL6ILBKN+F1Vwwrog1vrobeNQqCBwMSZw0kN0Uvfb711xUVidLqv0Q==}
+    cpu: [arm64]
     os: [win32]
 
   '@oxlint-tsgolint/win32-x64@7.0.2004':
     resolution: {integrity: sha512-7PsxuUx11Ry9DYTWcljTzRbmZY9B6O9fFFfZV+aodQEMy6pfRT3fhoQRv9PtGN/89z1pPz3nFKrsFm6WqNtX7w==}
+    cpu: [x64]
+    os: [win32]
+
+  '@oxlint-tsgolint/win32-x64@7.0.2009':
+    resolution: {integrity: sha512-DoJefH72ocXA2URCd07or65X0bR0UV1nTaJd6zFL6g3rHW3t4Ob/hsvRFRAPT4N/ufrfGXkcXxOEWUTsh6U5yg==}
     cpu: [x64]
     os: [win32]
 
@@ -2907,11 +2964,6 @@ packages:
   '@speed-highlight/core@1.2.24':
     resolution: {integrity: sha512-qeW2e1l78afw8VhRPfPQ1Gjj+KU5XFQ/OFV5ti6eTa9bruO7mJyZtA4vw0ofqmA3tKCkROE9xLk3VZoeRc98nw==}
 
-  '@sveltejs/acorn-typescript@1.0.13':
-    resolution: {integrity: sha512-wgKggnhZVL9Bfx1OaKKTrYY9BFRk6C8UAkQNUcIv1+llzYrIqy+RZm5HPKzn0NpEBvTVhTqB4kQyllZywsRBRQ==}
-    peerDependencies:
-      acorn: ^8.9.0
-
   '@tanstack/history@1.162.1':
     resolution: {integrity: sha512-DR9t6lfLVdrjgCwpglrR9DR7Ok8/HlXjcOE+goWXF3zyuLUO/ug7vMbSFxTqrQTtbRghJfyhmIZ0S6LhPIy44w==}
     engines: {node: '>=20.19'}
@@ -3072,116 +3124,6 @@ packages:
     engines: {node: '>=12', npm: '>=6'}
     peerDependencies:
       '@testing-library/dom': '>=7.21.4'
-
-  '@tsrx/content-mapper@0.1.2':
-    resolution: {integrity: sha512-rLKHpF/9WtOl2LAc1LpQtWb2rQhmpiVs2r2Mlp4RyQ1KJVVvn+ivZlHOt/krIZmPm9IJHxjTV8Dqf9gSfOfqJQ==}
-
-  '@tsrx/core@0.5.5':
-    resolution: {integrity: sha512-22Eym4Dtxm1d4INJHT560WQC9cxKT/YWXKztM7utjzHLtVB8egSycFmFt3D9g01Tb6G4g7GiF5YpgCOexx15uA==}
-
-  '@tsrx/language-server@0.6.3':
-    resolution: {integrity: sha512-a2CMbVGa7+aGMSzoZowyC8sXYlJjMoZ7rxZTcYAjiU2NW1J/WGoEijFdiKEHaGoVDAdTin4uvQMr39eomvXZyA==}
-    engines: {node: '>=22.0.0'}
-    hasBin: true
-    peerDependencies:
-      typescript: ^5.9.3 || ^6.0.0 || ^7.1.0-dev.20260923.1
-    peerDependenciesMeta:
-      typescript:
-        optional: true
-
-  '@tsrx/oxc-darwin-arm64@0.21.0':
-    resolution: {integrity: sha512-6ZILv7Tm+WVZeMfPDT+xkMjKXK2ZnDVVr4DCbx2LpiRPQ5vl5WiwoCqYfN3uCKnH1xE1+jE6GEFwBPs/Jr7ftg==}
-    engines: {node: ^20.19.0 || >=22.12.0}
-    cpu: [arm64]
-    os: [darwin]
-
-  '@tsrx/oxc-darwin-x64@0.21.0':
-    resolution: {integrity: sha512-VgiPUFnK4yYuLKUE13gH5UObE7QT8FzVVwGMsbe7ag5cyoacc0NWrCN0foXunrTXhgTH3P7RfFsKQNq2ORP7rA==}
-    engines: {node: ^20.19.0 || >=22.12.0}
-    cpu: [x64]
-    os: [darwin]
-
-  '@tsrx/oxc-linux-arm64-gnu@0.21.0':
-    resolution: {integrity: sha512-fFaVAVbrM3M88iy9iSAGu2op7khy1rhVpRPL/tv007gFsori+6/HozAQ5bEoQLuVyDr8neKaUgrF317AvkH3rQ==}
-    engines: {node: ^20.19.0 || >=22.12.0}
-    cpu: [arm64]
-    os: [linux]
-    libc: [glibc]
-
-  '@tsrx/oxc-linux-arm64-musl@0.21.0':
-    resolution: {integrity: sha512-izzclDbj7aWcO0IbEiaRM4ZYjTqYp/BsqIS0VPigmFu3Na7EXAS8y9vxBiFPNqJIsmDGlnIKDJ3yZji2F4yw5w==}
-    engines: {node: ^20.19.0 || >=22.12.0}
-    cpu: [arm64]
-    os: [linux]
-    libc: [musl]
-
-  '@tsrx/oxc-linux-x64-gnu@0.21.0':
-    resolution: {integrity: sha512-iQpAkTa3LQJZSORE2CsOimngV04IO4aWNFWY8IWsNO5Sw0IUHLEtbeqJrLYAd6QOEeRnyifHbxfITek8FAG82A==}
-    engines: {node: ^20.19.0 || >=22.12.0}
-    cpu: [x64]
-    os: [linux]
-    libc: [glibc]
-
-  '@tsrx/oxc-linux-x64-musl@0.21.0':
-    resolution: {integrity: sha512-KeCFb5DmrN5hBRlMyVkxNPUa/3sRn2lxwiEWpMprnVMQOEdHt5eOxuOGFV2num4bTGKWpsBdYav3bZfwfy7InA==}
-    engines: {node: ^20.19.0 || >=22.12.0}
-    cpu: [x64]
-    os: [linux]
-    libc: [musl]
-
-  '@tsrx/oxc-win32-arm64-msvc@0.21.0':
-    resolution: {integrity: sha512-h0RFo0giKMVWw3XPlxF9xdjGq7/IS6T5fVEhw0unuJ8x0BhJJKAfpnuoUJ0DUE1JvpoFavMHYmmow0eOau1Gwg==}
-    engines: {node: ^20.19.0 || >=22.12.0}
-    cpu: [arm64]
-    os: [win32]
-
-  '@tsrx/oxc-win32-x64-msvc@0.21.0':
-    resolution: {integrity: sha512-xfLW6XAnQoPDLR8g+v0nw1qtVq++nHKWtbums9l0jVuZ1UiGE+vxre9Mn8Vf01rkY+rNSQ7ElrLOCOIiTmW41g==}
-    engines: {node: ^20.19.0 || >=22.12.0}
-    cpu: [x64]
-    os: [win32]
-
-  '@tsrx/oxc@0.21.0':
-    resolution: {integrity: sha512-OxEkBTBBS6isSO7uOOGlJptSaU6daWZsqGUNLXuYOxHc3j+49QPuoEYIrrkg/kz+p2dlheXN244q1Js0vAYFkg==}
-    engines: {node: ^20.19.0 || >=22.12.0}
-    hasBin: true
-
-  '@tsrx/runtime@0.2.4':
-    resolution: {integrity: sha512-rLwKYml/Qbb1D9LtB+NE5bcJDs/SowSKaL+lMR0m6Mr61lKZNuK43IFK+jxFmLvRlG+7ico1kOszMyhA5rObNA==}
-
-  '@tsrx/typescript-plugin@0.6.3':
-    resolution: {integrity: sha512-987H5i0hgHDgClhojw8OtnSj8DC1xOWV6tTlFIQVIjy6OgmQeZCjj/yPkMVoYOJme5bNgOy7aJVoJw8nipv8cQ==}
-    hasBin: true
-    peerDependencies:
-      '@tsrx/content-mapper': 0.1.2
-      '@tsrx/preact': 0.3.5
-      '@tsrx/react': 0.4.5
-      '@tsrx/ripple': ^0.2.0
-      '@tsrx/solid': 0.3.5
-      '@tsrx/vue': 0.3.5
-      octane: '*'
-      typescript: ^5.9.3 || ^6.0.0 || ^7.1.0-dev.20260923.1
-    peerDependenciesMeta:
-      '@tsrx/content-mapper':
-        optional: true
-      '@tsrx/preact':
-        optional: true
-      '@tsrx/react':
-        optional: true
-      '@tsrx/ripple':
-        optional: true
-      '@tsrx/solid':
-        optional: true
-      '@tsrx/vue':
-        optional: true
-      octane:
-        optional: true
-      typescript:
-        optional: true
-
-  '@tsrx/yuku@0.9.0':
-    resolution: {integrity: sha512-dwyArxkWCi10sYYdjyyS3Z5G3boCisQocmRkggH1NPzy3841OlpWUgSoiwd76Q1G0QmqAbGGaUB7XRUnwydOsw==}
-    engines: {node: '>=16.4.0'}
 
   '@tybys/wasm-util@0.10.2':
     resolution: {integrity: sha512-RoBvJ2X0wuKlWFIjrwffGw1IqZHKQqzIchKaadZZfnNpsAYp2mM0h36JtPCjNDAHGgYez/15uMBpfGwchhiMgg==}
@@ -3541,14 +3483,6 @@ packages:
   '@volar/language-core@2.4.32':
     resolution: {integrity: sha512-Jsd5/I3vFwAEYCdlITJXPgWF5ZRDhRqGkgs27itCp9lE5ZBA4YaE+Q9w9gM8YUJhJUXR9jygXhhcWQ525fwuaw==}
 
-  '@volar/language-server@2.4.32':
-    resolution: {integrity: sha512-pFmhlLq7H9dQo2nqsORAKUHyaUKB+AHIj+cXm+R6sppOU25NhzS7JFlJX/Tx9jWgU2cmi05kPmoBiY9x5MpVig==}
-    peerDependencies:
-      typescript: <7
-    peerDependenciesMeta:
-      typescript:
-        optional: true
-
   '@volar/language-service@2.4.32':
     resolution: {integrity: sha512-8rHrkFj+/WX0jE+hecqYafnso2WXO0DADnoi3+GrNb6vN10k7le4GDnLJSG1JYm8VZTEhnFJBlao2CTCyLj6MQ==}
     peerDependencies:
@@ -3567,9 +3501,6 @@ packages:
     peerDependenciesMeta:
       typescript:
         optional: true
-
-  '@vscode/l10n@0.0.18':
-    resolution: {integrity: sha512-KYSIHVmslkaCDyw013pphY+d7x1qV8IZupYfeIfzNA+nsaWHbn5uPuQRvdRFsa9zFzGeudPuoGoZ1Op4jrJXIQ==}
 
   '@xmldom/xmldom@0.9.12':
     resolution: {integrity: sha512-5AXjrcMClTryPe9LgZrygpB1lj7s0S9E0+W+AHaVKAVyHanafK86iPSvG5xHVSp/jC+VH1UXu0TAEmY279xH7A==}
@@ -3641,43 +3572,38 @@ packages:
     cpu: [x64]
     os: [win32]
 
-  '@yuku-toolchain/darwin-arm64@0.30.1':
-    resolution: {integrity: sha512-Z5HPRP/iE8PX60dhwCchXBrlX8uHEVKQoBGt9kpJhy0e0iuA00B4vvMabbiL3/DH17wVJoasEFnXGdH30T0/Qw==}
+  '@yuku-toolchain/darwin-arm64@0.30.2':
+    resolution: {integrity: sha512-OiAT1wBr+OE73Z4Q95CysZUwMhKPxhdJ5HpdmsUSjtbttTxgjebQb7KJFp6o4Zw0tkSDXkKLjnu8PajmG5aUdg==}
     cpu: [arm64]
     os: [darwin]
 
-  '@yuku-toolchain/darwin-x64@0.30.1':
-    resolution: {integrity: sha512-qs2pFbIkhfaGdeCdkZPFBJDH4grc0YM9xnudkfkl0bV4La3/C1Q1nCZcVp3xTauS09rhyf1pb8Xwepw+ExXmAQ==}
+  '@yuku-toolchain/darwin-x64@0.30.2':
+    resolution: {integrity: sha512-9rYAZjbKd0gPAI8nlEme03kKRfj7FcyeZVSpiEhFFipJlYD1vXekeHXvctzhTpAw9Hxz5WshKZrW9e/cwTEmNA==}
     cpu: [x64]
     os: [darwin]
 
-  '@yuku-toolchain/linux-arm64@0.30.1':
-    resolution: {integrity: sha512-T43uzyYx5D+6/6n8DKHsk+X9rjNPY1hI/K3Rekq7Z/qO/wcOxYetNXDJ7M6CRq9EbDzQ/O304hPkLAe5m7Jyqw==}
+  '@yuku-toolchain/linux-arm64@0.30.2':
+    resolution: {integrity: sha512-/IfXZZCM1Uu9+tjMpba1NUqYsOCXg+4C2L5P8ZurcXK5tsIfsVaHhK9dXStc89GFOHVzNjGuLG1so84kwdp7Mw==}
     cpu: [arm64]
     os: [linux]
 
-  '@yuku-toolchain/linux-x64@0.30.1':
-    resolution: {integrity: sha512-2kNICrZhijgyA2ms2rqwEErpH2QDy8XRMHKElsb5eev5y06JXo/PfOUZLfMzdgLxDRpvXxpOO07+Vqw3FVOM4w==}
+  '@yuku-toolchain/linux-x64@0.30.2':
+    resolution: {integrity: sha512-eBetIcKNwdauAAmTSX7NBvwip1xNHWRmtRUMZLJENYdtN/fTO9rjzcBj32gvgmRGN+H4U9CexafALqsIgLlznw==}
     cpu: [x64]
     os: [linux]
 
   '@yuku-toolchain/types@0.19.0':
     resolution: {integrity: sha512-tFkNbsP4WXX9UMUC5syJGdK9dPMLK0PPaIuXCcCYH75sZ8MrebfBZ2XvCILRTw8AgLivSSCfDa4R67iYBDa4Kg==}
 
-  '@yuku-toolchain/win32-arm64@0.30.1':
-    resolution: {integrity: sha512-U5Zht4InuGgfCq3YUvJuEYg3oR6DdM8+vid3VkdS7ucR4Are24IRaqNZ++fQBwH9Zm/Xeq2r0slanMcnrZpPwg==}
+  '@yuku-toolchain/win32-arm64@0.30.2':
+    resolution: {integrity: sha512-eGg+ziV9CeHBKuXjfyMQcS6lmvbPiLMXuJ3u6qzqdgMchPWrIlnVFb4N7AZF5LiFLyO651SgL4yrbJ+jXzR+NQ==}
     cpu: [arm64]
     os: [win32]
 
-  '@yuku-toolchain/win32-x64@0.30.1':
-    resolution: {integrity: sha512-jdpqcFEhvwdUEdHxxN80wBLjKpYDtIs3RzFb9vwOeLImKpGKrEvvDIybiziTtVXqFmccmIwVjz0hoM+mQiY2ng==}
+  '@yuku-toolchain/win32-x64@0.30.2':
+    resolution: {integrity: sha512-VFgy7LafoNyz55BG+7CK0fHTaplhimu4my0GZOKmHFO6p/J0t4KXPwh2dxUKgKsobzrUTANxzGCzyXLYyXjw7A==}
     cpu: [x64]
     os: [win32]
-
-  acorn@8.19.0:
-    resolution: {integrity: sha512-oJlA3XiRm7Cyk6qFD2Jn8ak9B7jSy0qy00ADO3+8dpT0LSjFihQYv4C02LFCSYJV3Q37xYwwRy5m+IpIiUzqWw==}
-    engines: {node: '>=0.4.0'}
-    hasBin: true
 
   am-i-vibing@0.5.0:
     resolution: {integrity: sha512-KLcsDhqf1XRrJmJr+9I/C0EX2K+sGrAGZFgkmd84c8TJO9zJBu+/kFInjazu1KfJWFhWDKdRWkpBzEs7s35DVA==}
@@ -3807,6 +3733,9 @@ packages:
   csstype@3.2.3:
     resolution: {integrity: sha512-z1HGKcYy2xA8AGQfwrn0PAy+PB7X/GSj3UVJW9qKyn43xWa+gl5nXmU4qqLMRzWVLFC8KusUX8T/0kCiOYpAIQ==}
 
+  db0@0.4.2:
+    resolution: {integrity: sha512-OCBz+HiE8NgfQdlvvNrzdE+4RhmoAV3QnkxOhLU40bQH/N1msRwmPBvVyXmCUDmjhDl1+t4CFcSCccmi5jf+VQ==}
+
   debug@4.4.3:
     resolution: {integrity: sha512-RGwwWnwQvkVfavKVt22FGLw+xYSdzARwm0ru6DhTVA3umU5hZc28V3kO4stgYryrTlLpuvgI9GiijltAjNbcqA==}
     engines: {node: '>=6.0'}
@@ -3881,14 +3810,6 @@ packages:
     resolution: {integrity: sha512-WUj2qlxaQtO4g6Pq5c29GTcWGDyd8itL8zTlipgECz3JesAiiOKotd8JU6otB3PACgG6xkJUyVhboMS+bje/jA==}
     engines: {node: '>=6'}
 
-  esrap@2.4.2:
-    resolution: {integrity: sha512-WpVZsWnSheHBy+fGrO/0duwnbe6ODZH1QyBbjupreSCJGojaBWRncrq+HVeIJ8eHQjEwSJg9hC4yPJyNVOrpqg==}
-    peerDependencies:
-      '@typescript-eslint/types': ^8.2.0
-    peerDependenciesMeta:
-      '@typescript-eslint/types':
-        optional: true
-
   estree-walker@3.0.3:
     resolution: {integrity: sha512-7RUKfXgSMMkzt6ZuXmqapOurLGPPfgj6l9uRZ7lRGolvk0y2yocc35LdcxKC5PQZdn2DMqioAQ2NoWcrTKmm6g==}
 
@@ -3934,10 +3855,6 @@ packages:
   gensync@1.0.0-beta.2:
     resolution: {integrity: sha512-3hN7NaskYvMDLQY55gnW3NQ+mesEAepTqlg+VEbj7zzqEMBVNhzcGYYeqFo/TlYz6eQiFcp1HcsCZO+nGgS8zg==}
     engines: {node: '>=6.9.0'}
-
-  get-tsconfig@5.0.0-beta.6:
-    resolution: {integrity: sha512-X6fBC0pmImC70gvX2zm56go9hx0MyoGVdG0tUCkg/D+Xnh5TJsOZ7iDbOdI3PvmtrDxnu1YdDufpK2QJX1Meqw==}
-    engines: {node: '>=20.20.0'}
 
   giget@3.3.0:
     resolution: {integrity: sha512-gzi2D96p+AMfDcmJHGDj3KJ9NRiwvlFAU5yfa3ROwWZmFUjX4P43x3BcyRaOMMLto1vUo7C+86+MFhYTl6Ryiw==}
@@ -4222,12 +4139,12 @@ packages:
       vite-plus:
         optional: true
 
-  oxlint-tsgolint@7.0.2002:
-    resolution: {integrity: sha512-rQAj2RAQM57nCwTd3PhtnAkREGW2StqI47tzudNlJF8WwGommM7rVpeP4O1O8/ZiuDZ9f2GnTESzLHGTluwkvQ==}
-    hasBin: true
-
   oxlint-tsgolint@7.0.2004:
     resolution: {integrity: sha512-vQ9WDF3fiZJvRdSDosNOflerOCOpwol6vWzVDxW76RcU19cjTh7engvkHLvmv+tzedR8fAiJUVUGr6IVZdkzXQ==}
+    hasBin: true
+
+  oxlint-tsgolint@7.0.2009:
+    resolution: {integrity: sha512-KlIxq6cR8+O71Q9iUyFbkFat98FPfKwXMUIYXl91sdD2Cb4vBCDzviB9Yafk9OyUmYMGpqiDegn+aaGwHYCiog==}
     hasBin: true
 
   oxlint@1.83.0:
@@ -4368,12 +4285,6 @@ packages:
   regex@6.1.0:
     resolution: {integrity: sha512-6VwtthbV4o/7+OaAF9I5L5V3llLEsoPyq9P1JVXkedTP33c7MfCG0/5NOPcSJn0TzXcG9YUrR0gQSWioew3LDg==}
 
-  request-light@0.7.0:
-    resolution: {integrity: sha512-lMbBMrDoxgsyO+yB3sDcrDuX85yYt7sS8BfQd11jtbW/z5ZWgLZRcEGLsLoYw7I0WSUGQBs8CC8ScIxkTX1+6Q==}
-
-  resolve-pkg-maps@1.0.0:
-    resolution: {integrity: sha512-seS2Tj26TBVOC2NIc2rOe2y2ZO7efxITtLZcGSOnHHNOQ7CkiUBfw0Iw2ck6xkIhPwLhKNLS8BO+hEpngQlqzw==}
-
   rolldown@1.2.14:
     resolution: {integrity: sha512-eTBTTqMR6uHKLgcUqpJP8ntzDI6V4LYA8negAMBEI7gkgVvOdrx6VsvS2Ym+83KhOPdLCHWJu0w7UQFJZhHKNw==}
     engines: {node: ^20.19.0 || >=22.12.0}
@@ -4512,9 +4423,6 @@ packages:
 
   tslib@2.8.1:
     resolution: {integrity: sha512-oJFu94HQb+KVduSUQL7wnpmqnfmLsOA/nAh6b6EH0wCEoK0/mPeXU6c3wKDV83MkOuHPRHtSXKKU99IBazS/2w==}
-
-  typescript-auto-import-cache@0.3.6:
-    resolution: {integrity: sha512-RpuHXrknHdVdK7wv/8ug3Fr0WNsNi5l5aB8MYYuXhq2UH5lnEB1htJ1smhtD5VeCsGr2p8mUDtd83LCQDFVgjQ==}
 
   typescript@5.9.3:
     resolution: {integrity: sha512-jl1vZzPDinLr9eUt3J/t7V6FgNEw9QjvBPdysz9KfQDD41fQrC2Y4vKQdiaUpFT4bXlb1RHhLpp8wtm6M5TgSw==}
@@ -4718,35 +4626,9 @@ packages:
       jsdom:
         optional: true
 
-  volar-service-css@0.0.70:
-    resolution: {integrity: sha512-K1qyOvBpE3rzdAv3e4/6Rv5yizrYPy5R/ne3IWCAzLBuMO4qBMV3kSqWzj6KUVe6S0AnN6wxF7cRkiaKfYMYJw==}
-    peerDependencies:
-      '@volar/language-service': ~2.4.0
-    peerDependenciesMeta:
-      '@volar/language-service':
-        optional: true
-
-  volar-service-typescript@0.0.70:
-    resolution: {integrity: sha512-l46Bx4cokkUedTd74ojO5H/zqHZJ8SUuyZ0IB8JN4jfRqUM3bQFBHoOwlZCyZmOeO0A3RQNkMnFclxO4c++gsg==}
-    peerDependencies:
-      '@volar/language-service': ~2.4.0
-    peerDependenciesMeta:
-      '@volar/language-service':
-        optional: true
-
-  vscode-css-languageservice@6.3.10:
-    resolution: {integrity: sha512-eq5N9Er3fC4vA9zd9EFhyBG90wtCCuXgRSpAndaOgXMh1Wgep5lBgRIeDgjZBW9pa+332yC9+49cZMW8jcL3MA==}
-
   vscode-jsonrpc@10.0.2:
     resolution: {integrity: sha512-U6K7wa1t8jTZf7eoHJLKSNdHE0oi9r/+/4TSXWPSLQ2FSQVMYLR5TvzQHrYjwW/lLjq0eTm+pi8vWz4jSV7o4w==}
     engines: {node: '>=14.17.0'}
-
-  vscode-jsonrpc@8.2.0:
-    resolution: {integrity: sha512-C+r0eKJUIfiDIfwJhria30+TYWPtuHJXHtI7J0YlOmKAo7ogxP20T0zxB7HZQIFhIyvoBPwWskjxrvAtfjyZfA==}
-    engines: {node: '>=14.0.0'}
-
-  vscode-languageserver-protocol@3.17.5:
-    resolution: {integrity: sha512-mb1bvRJN8SVznADSGWM9u/b07H7Ecg0I3OgXDuLdn307rl/J3A9YD6/eYOssqhecL27hK1IPZAsaqh00i/Jljg==}
 
   vscode-languageserver-protocol@3.18.7:
     resolution: {integrity: sha512-5oItSZDTTehe0zXzwJCFUMso6RfUb2FWVTFfQxAesV3nTbkY1hjW3O6q8872M9TACEXFcALaU5xU37sGudYI8g==}
@@ -4754,18 +4636,8 @@ packages:
   vscode-languageserver-textdocument@1.0.16:
     resolution: {integrity: sha512-qeNEuOi9a3qkqRf7Gfez2WL2VwlBTLCNekHBGO9kxPVUp9XuY15yfTJ9jwvOwKI0I2MhUUfZq95NSp+LK1CLQg==}
 
-  vscode-languageserver-types@3.17.5:
-    resolution: {integrity: sha512-Ld1VelNuX9pdF39h2Hgaeb5hEZM2Z3jUrrMgWQAu82jMtZp7p3vJT3BzToKtZI7NgQssZje5o0zryOrhQvzQAg==}
-
   vscode-languageserver-types@3.18.6:
     resolution: {integrity: sha512-DEDtik4YupS+nOg4JxqJ2H5ec/m4tTD9a5mGcBVGYkQKZQo1AIF3ZToiP8+A0kUzyhyqX5dMnPDEnhtmzts7GA==}
-
-  vscode-languageserver@9.0.1:
-    resolution: {integrity: sha512-woByF3PDpkHFUreUa7Hos7+pUWdeWMXRd26+ZX2A8cFx6v/JPTtd4/uN0/jB6XQHYaOlHbio03NTHCqrgG5n7g==}
-    hasBin: true
-
-  vscode-nls@5.2.0:
-    resolution: {integrity: sha512-RAaHx7B14ZU04EU31pT+rKz2/zSl7xMsfIZuo8pd+KZO6PXtQmpevpq3vxvWNcrGbdmhM/rr5Uw5Mz+NBfhVng==}
 
   vscode-uri@3.1.0:
     resolution: {integrity: sha512-/BpdSx+yCQGnCvecbyXdxHDkuk55/G3xwnC0GqY4gmQ3j+A+g8kzzgB4Nk/SINjqn6+waqw3EgbVF2QKExkRxQ==}
@@ -4848,8 +4720,8 @@ packages:
     engines: {node: '>=14.18.0'}
     deprecated: 'Yuku is now one package with one core. Use "yuku" instead: https://yuku.fyi/javascript/. Existing installs keep working but get no more fixes.'
 
-  yuku-css@0.1.0:
-    resolution: {integrity: sha512-qt4gQYYTgaBcokM/bcwSpvkkpKT/OEJGabFEUfVX/lkfbMvPCER5SlHy6zCpwisAAev223Dm0aNciTLrOVactQ==}
+  yuku-css@0.2.0:
+    resolution: {integrity: sha512-/jK+jrtOAY5VLwSajX33NcjkPu9z7bcO9W5l30Hr7VsdzH5q6Y8cxzlkR41dtvizb7c9GWbTLMfla1ejVpYVYw==}
     engines: {node: '>=18'}
 
   yuku-parser@0.19.0:
@@ -4857,17 +4729,14 @@ packages:
     engines: {node: '>=14.18.0'}
     deprecated: 'Yuku is now one package with one core. Use "yuku" instead: https://yuku.fyi/javascript/. Existing installs keep working but get no more fixes.'
 
-  yuku@0.30.1:
-    resolution: {integrity: sha512-qOjSCZGybW2hHsUJCXIaPl7L9nzg1ZOhZ4aedL5AqvXNCHe1jlvqYdoOCajoKhDvUy92NE8p28bV+U99w0rk2A==}
+  yuku@0.30.2:
+    resolution: {integrity: sha512-kKeUUOX5Y8a0Yl21BVoNQKn0peozBH9TNmu2Y/8JR6ZaHwB4oMwhGq2MPbyvXt/ikIs0cSJo6BB8UATceEKW6A==}
     engines: {node: '>=16.4.0'}
     peerDependencies:
-      '@yuku-toolchain/wasm': 0.30.1
+      '@yuku-toolchain/wasm': 0.30.2
     peerDependenciesMeta:
       '@yuku-toolchain/wasm':
         optional: true
-
-  zimmerframe@1.1.5:
-    resolution: {integrity: sha512-msJxIvYDYcoNL+PJsu+7qmpDWsYmAxTY+2TNYXXF0hzBzBk0BMecOqDOG/EckUoKCuKwObfbugIl8QpqHDXeFA==}
 
   zod@4.4.3:
     resolution: {integrity: sha512-ytENFjIJFl2UwYglde2jchW2Hwm4GJFLDiSXWdTrJQBIN9Fcyp7n4DhxJEiWNAJMV1/BqWfW/kkg71UDcHJyTQ==}
@@ -5168,7 +5037,7 @@ snapshots:
       '@guidepup/guidepup': 0.33.2
       '@playwright/test': 1.64.1
 
-  '@guidepup/virtual-screen-reader@0.32.1(patch_hash=9ce58ec1d96ef27e71703b7a721c2b5c04f48592d96ecf2ed996890c1b4c51a7)':
+  '@guidepup/virtual-screen-reader@0.32.1':
     dependencies:
       '@testing-library/dom': 10.4.1
       '@testing-library/user-event': 14.6.1(@testing-library/dom@10.4.1)
@@ -5320,14 +5189,63 @@ snapshots:
       '@jridgewell/resolve-uri': 3.1.2
       '@jridgewell/sourcemap-codec': 1.6.0
 
+  '@markless/oxc-darwin-arm64@0.27.0':
+    optional: true
+
+  '@markless/oxc-darwin-x64@0.27.0':
+    optional: true
+
+  '@markless/oxc-linux-arm64-gnu@0.27.0':
+    optional: true
+
+  '@markless/oxc-linux-arm64-musl@0.27.0':
+    optional: true
+
+  '@markless/oxc-linux-x64-gnu@0.27.0':
+    optional: true
+
+  '@markless/oxc-linux-x64-musl@0.27.0':
+    optional: true
+
+  '@markless/oxc-win32-arm64-msvc@0.27.0':
+    optional: true
+
+  '@markless/oxc-win32-x64-msvc@0.27.0':
+    optional: true
+
+  '@markless/oxc@0.27.0(vite-plus@1.3.0(@types/node@24.12.2)(@vitest/browser-playwright@5.0.5(@voidzero-dev/vite-plus-core@1.3.0(@types/node@24.12.2)(@volar/typescript@2.4.32(typescript@5.9.3))(esbuild@0.28.2)(jiti@2.7.0)(typescript@5.9.3)(yaml@2.9.1))(playwright@1.64.1)(vitest@5.0.5))(@vitest/ui@5.0.5(vitest@5.0.5))(@volar/typescript@2.4.32(typescript@5.9.3))(esbuild@0.28.2)(jiti@2.7.0)(playwright@1.64.1)(typescript@5.9.3)(yaml@2.9.1))':
+    dependencies:
+      '@oxc-project/types': 0.150.0
+      oxfmt-current: oxfmt@0.68.0(vite-plus@1.3.0(@types/node@24.12.2)(@vitest/browser-playwright@5.0.5(@voidzero-dev/vite-plus-core@1.3.0(@types/node@24.12.2)(@volar/typescript@2.4.32(typescript@5.9.3))(esbuild@0.28.2)(jiti@2.7.0)(typescript@5.9.3)(yaml@2.9.1))(playwright@1.64.1)(vitest@5.0.5))(@vitest/ui@5.0.5(vitest@5.0.5))(@volar/typescript@2.4.32(typescript@5.9.3))(esbuild@0.28.2)(jiti@2.7.0)(playwright@1.64.1)(typescript@5.9.3)(yaml@2.9.1))
+      oxlint-current: oxlint@1.83.0(oxlint-tsgolint@7.0.2009)(vite-plus@1.3.0(@types/node@24.12.2)(@vitest/browser-playwright@5.0.5(@voidzero-dev/vite-plus-core@1.3.0(@types/node@24.12.2)(@volar/typescript@2.4.32(typescript@5.9.3))(esbuild@0.28.2)(jiti@2.7.0)(typescript@5.9.3)(yaml@2.9.1))(playwright@1.64.1)(vitest@5.0.5))(@vitest/ui@5.0.5(vitest@5.0.5))(@volar/typescript@2.4.32(typescript@5.9.3))(esbuild@0.28.2)(jiti@2.7.0)(playwright@1.64.1)(typescript@5.9.3)(yaml@2.9.1))
+      oxlint-tsgolint: 7.0.2009
+      pathe: 2.0.3
+      tinyglobby: 0.2.17
+    optionalDependencies:
+      '@markless/oxc-darwin-arm64': 0.27.0
+      '@markless/oxc-darwin-x64': 0.27.0
+      '@markless/oxc-linux-arm64-gnu': 0.27.0
+      '@markless/oxc-linux-arm64-musl': 0.27.0
+      '@markless/oxc-linux-x64-gnu': 0.27.0
+      '@markless/oxc-linux-x64-musl': 0.27.0
+      '@markless/oxc-win32-arm64-msvc': 0.27.0
+      '@markless/oxc-win32-x64-msvc': 0.27.0
+    transitivePeerDependencies:
+      - svelte
+      - vite-plus
+
+  '@markless/yuku@0.11.0':
+    dependencies:
+      yuku: 0.30.2
+    transitivePeerDependencies:
+      - '@yuku-toolchain/wasm'
+
   '@napi-rs/wasm-runtime@1.1.5(@emnapi/core@1.9.1)(@emnapi/runtime@1.9.1)':
     dependencies:
       '@emnapi/core': 1.9.1
       '@emnapi/runtime': 1.9.1
       '@tybys/wasm-util': 0.10.2
     optional: true
-
-  '@noble/hashes@2.4.0': {}
 
   '@oozcitak/dom@2.0.2':
     dependencies:
@@ -5466,40 +5384,40 @@ snapshots:
   '@oxfmt/binding-win32-x64-msvc@0.73.0':
     optional: true
 
-  '@oxlint-tsgolint/darwin-arm64@7.0.2002':
-    optional: true
-
   '@oxlint-tsgolint/darwin-arm64@7.0.2004':
     optional: true
 
-  '@oxlint-tsgolint/darwin-x64@7.0.2002':
+  '@oxlint-tsgolint/darwin-arm64@7.0.2009':
     optional: true
 
   '@oxlint-tsgolint/darwin-x64@7.0.2004':
     optional: true
 
-  '@oxlint-tsgolint/linux-arm64@7.0.2002':
+  '@oxlint-tsgolint/darwin-x64@7.0.2009':
     optional: true
 
   '@oxlint-tsgolint/linux-arm64@7.0.2004':
     optional: true
 
-  '@oxlint-tsgolint/linux-x64@7.0.2002':
+  '@oxlint-tsgolint/linux-arm64@7.0.2009':
     optional: true
 
   '@oxlint-tsgolint/linux-x64@7.0.2004':
     optional: true
 
-  '@oxlint-tsgolint/win32-arm64@7.0.2002':
+  '@oxlint-tsgolint/linux-x64@7.0.2009':
     optional: true
 
   '@oxlint-tsgolint/win32-arm64@7.0.2004':
     optional: true
 
-  '@oxlint-tsgolint/win32-x64@7.0.2002':
+  '@oxlint-tsgolint/win32-arm64@7.0.2009':
     optional: true
 
   '@oxlint-tsgolint/win32-x64@7.0.2004':
+    optional: true
+
+  '@oxlint-tsgolint/win32-x64@7.0.2009':
     optional: true
 
   '@oxlint/binding-android-arm-eabi@1.83.0':
@@ -5832,10 +5750,6 @@ snapshots:
 
   '@speed-highlight/core@1.2.24': {}
 
-  '@sveltejs/acorn-typescript@1.0.13(acorn@8.19.0)':
-    dependencies:
-      acorn: 8.19.0
-
   '@tanstack/history@1.162.1': {}
 
   '@tanstack/query-core@5.102.8': {}
@@ -6087,112 +6001,6 @@ snapshots:
   '@testing-library/user-event@14.6.8(@testing-library/dom@10.4.2)':
     dependencies:
       '@testing-library/dom': 10.4.2
-
-  '@tsrx/content-mapper@0.1.2':
-    dependencies:
-      jsonc-parser: 3.3.1
-
-  '@tsrx/core@0.5.5':
-    dependencies:
-      '@jridgewell/sourcemap-codec': 1.6.0
-      '@noble/hashes': 2.4.0
-      '@sveltejs/acorn-typescript': 1.0.13(acorn@8.19.0)
-      '@tsrx/runtime': 0.2.4
-      '@types/estree': 1.0.9
-      '@types/estree-jsx': 1.0.5
-      acorn: 8.19.0
-      esrap: 2.4.2
-      get-tsconfig: 5.0.0-beta.6
-      magic-string: 0.30.21
-      zimmerframe: 1.1.5
-    transitivePeerDependencies:
-      - '@typescript-eslint/types'
-
-  '@tsrx/language-server@0.6.3(@tsrx/content-mapper@0.1.2)(@volar/language-service@2.4.32(typescript@5.9.3))(typescript@5.9.3)':
-    dependencies:
-      '@tsrx/core': 0.5.5
-      '@tsrx/typescript-plugin': 0.6.3(@tsrx/content-mapper@0.1.2)(typescript@5.9.3)
-      '@volar/language-server': 2.4.32(typescript@5.9.3)
-      jsonc-parser: 3.3.1
-      volar-service-css: 0.0.70(@volar/language-service@2.4.32(typescript@5.9.3))
-      volar-service-typescript: 0.0.70(@volar/language-service@2.4.32(typescript@5.9.3))
-      vscode-languageserver-textdocument: 1.0.16
-      vscode-uri: 3.1.0
-    optionalDependencies:
-      typescript: 5.9.3
-    transitivePeerDependencies:
-      - '@tsrx/content-mapper'
-      - '@tsrx/preact'
-      - '@tsrx/react'
-      - '@tsrx/ripple'
-      - '@tsrx/solid'
-      - '@tsrx/vue'
-      - '@typescript-eslint/types'
-      - '@volar/language-service'
-      - octane
-
-  '@tsrx/oxc-darwin-arm64@0.21.0':
-    optional: true
-
-  '@tsrx/oxc-darwin-x64@0.21.0':
-    optional: true
-
-  '@tsrx/oxc-linux-arm64-gnu@0.21.0':
-    optional: true
-
-  '@tsrx/oxc-linux-arm64-musl@0.21.0':
-    optional: true
-
-  '@tsrx/oxc-linux-x64-gnu@0.21.0':
-    optional: true
-
-  '@tsrx/oxc-linux-x64-musl@0.21.0':
-    optional: true
-
-  '@tsrx/oxc-win32-arm64-msvc@0.21.0':
-    optional: true
-
-  '@tsrx/oxc-win32-x64-msvc@0.21.0':
-    optional: true
-
-  '@tsrx/oxc@0.21.0(vite-plus@1.3.0(@types/node@24.12.2)(@vitest/browser-playwright@5.0.5(@voidzero-dev/vite-plus-core@1.3.0(@types/node@24.12.2)(@volar/typescript@2.4.32(typescript@5.9.3))(esbuild@0.28.2)(jiti@2.7.0)(typescript@5.9.3)(yaml@2.9.1))(playwright@1.64.1)(vitest@5.0.5))(@vitest/ui@5.0.5(vitest@5.0.5))(@volar/typescript@2.4.32(typescript@5.9.3))(esbuild@0.28.2)(jiti@2.7.0)(playwright@1.64.1)(typescript@5.9.3)(yaml@2.9.1))':
-    dependencies:
-      '@oxc-project/types': 0.150.0
-      oxfmt-current: oxfmt@0.68.0(vite-plus@1.3.0(@types/node@24.12.2)(@vitest/browser-playwright@5.0.5(@voidzero-dev/vite-plus-core@1.3.0(@types/node@24.12.2)(@volar/typescript@2.4.32(typescript@5.9.3))(esbuild@0.28.2)(jiti@2.7.0)(typescript@5.9.3)(yaml@2.9.1))(playwright@1.64.1)(vitest@5.0.5))(@vitest/ui@5.0.5(vitest@5.0.5))(@volar/typescript@2.4.32(typescript@5.9.3))(esbuild@0.28.2)(jiti@2.7.0)(playwright@1.64.1)(typescript@5.9.3)(yaml@2.9.1))
-      oxlint-current: oxlint@1.83.0(oxlint-tsgolint@7.0.2002)(vite-plus@1.3.0(@types/node@24.12.2)(@vitest/browser-playwright@5.0.5(@voidzero-dev/vite-plus-core@1.3.0(@types/node@24.12.2)(@volar/typescript@2.4.32(typescript@5.9.3))(esbuild@0.28.2)(jiti@2.7.0)(typescript@5.9.3)(yaml@2.9.1))(playwright@1.64.1)(vitest@5.0.5))(@vitest/ui@5.0.5(vitest@5.0.5))(@volar/typescript@2.4.32(typescript@5.9.3))(esbuild@0.28.2)(jiti@2.7.0)(playwright@1.64.1)(typescript@5.9.3)(yaml@2.9.1))
-      oxlint-tsgolint: 7.0.2002
-      pathe: 2.0.3
-      tinyglobby: 0.2.17
-    optionalDependencies:
-      '@tsrx/oxc-darwin-arm64': 0.21.0
-      '@tsrx/oxc-darwin-x64': 0.21.0
-      '@tsrx/oxc-linux-arm64-gnu': 0.21.0
-      '@tsrx/oxc-linux-arm64-musl': 0.21.0
-      '@tsrx/oxc-linux-x64-gnu': 0.21.0
-      '@tsrx/oxc-linux-x64-musl': 0.21.0
-      '@tsrx/oxc-win32-arm64-msvc': 0.21.0
-      '@tsrx/oxc-win32-x64-msvc': 0.21.0
-    transitivePeerDependencies:
-      - svelte
-      - vite-plus
-
-  '@tsrx/runtime@0.2.4': {}
-
-  '@tsrx/typescript-plugin@0.6.3(@tsrx/content-mapper@0.1.2)(typescript@5.9.3)':
-    dependencies:
-      '@volar/language-core': 2.4.32
-      '@volar/typescript': 2.4.32(typescript@5.9.3)
-      jsonc-parser: 3.3.1
-      resolve-pkg-maps: 1.0.0
-    optionalDependencies:
-      '@tsrx/content-mapper': 0.1.2
-      typescript: 5.9.3
-
-  '@tsrx/yuku@0.9.0':
-    dependencies:
-      yuku: 0.30.1
-    transitivePeerDependencies:
-      - '@yuku-toolchain/wasm'
 
   '@tybys/wasm-util@0.10.2':
     dependencies:
@@ -6500,20 +6308,6 @@ snapshots:
     dependencies:
       '@volar/source-map': 2.4.32
 
-  '@volar/language-server@2.4.32(typescript@5.9.3)':
-    dependencies:
-      '@volar/language-core': 2.4.32
-      '@volar/language-service': 2.4.32(typescript@5.9.3)
-      '@volar/typescript': 2.4.32(typescript@5.9.3)
-      path-browserify: 1.0.1
-      request-light: 0.7.0
-      vscode-languageserver: 9.0.1
-      vscode-languageserver-protocol: 3.18.7
-      vscode-languageserver-textdocument: 1.0.16
-      vscode-uri: 3.1.0
-    optionalDependencies:
-      typescript: 5.9.3
-
   '@volar/language-service@2.4.32(typescript@5.9.3)':
     dependencies:
       '@volar/language-core': 2.4.32
@@ -6533,8 +6327,6 @@ snapshots:
       vscode-uri: 3.1.0
     optionalDependencies:
       typescript: 5.9.3
-
-  '@vscode/l10n@0.0.18': {}
 
   '@xmldom/xmldom@0.9.12': {}
 
@@ -6574,27 +6366,25 @@ snapshots:
   '@yuku-core/binding-win32-x64@0.19.0':
     optional: true
 
-  '@yuku-toolchain/darwin-arm64@0.30.1':
+  '@yuku-toolchain/darwin-arm64@0.30.2':
     optional: true
 
-  '@yuku-toolchain/darwin-x64@0.30.1':
+  '@yuku-toolchain/darwin-x64@0.30.2':
     optional: true
 
-  '@yuku-toolchain/linux-arm64@0.30.1':
+  '@yuku-toolchain/linux-arm64@0.30.2':
     optional: true
 
-  '@yuku-toolchain/linux-x64@0.30.1':
+  '@yuku-toolchain/linux-x64@0.30.2':
     optional: true
 
   '@yuku-toolchain/types@0.19.0': {}
 
-  '@yuku-toolchain/win32-arm64@0.30.1':
+  '@yuku-toolchain/win32-arm64@0.30.2':
     optional: true
 
-  '@yuku-toolchain/win32-x64@0.30.1':
+  '@yuku-toolchain/win32-x64@0.30.2':
     optional: true
-
-  acorn@8.19.0: {}
 
   am-i-vibing@0.5.0:
     dependencies:
@@ -6728,6 +6518,8 @@ snapshots:
 
   csstype@3.2.3: {}
 
+  db0@0.4.2: {}
+
   debug@4.4.3:
     dependencies:
       ms: 2.1.3
@@ -6803,10 +6595,6 @@ snapshots:
 
   escalade@3.2.0: {}
 
-  esrap@2.4.2:
-    dependencies:
-      '@jridgewell/sourcemap-codec': 1.6.0
-
   estree-walker@3.0.3:
     dependencies:
       '@types/estree': 1.0.9
@@ -6839,10 +6627,6 @@ snapshots:
     optional: true
 
   gensync@1.0.0-beta.2: {}
-
-  get-tsconfig@5.0.0-beta.6:
-    dependencies:
-      resolve-pkg-maps: 1.0.0
 
   giget@3.3.0: {}
 
@@ -7145,15 +6929,6 @@ snapshots:
       '@oxfmt/binding-win32-x64-msvc': 0.73.0
       vite-plus: 1.3.0(@types/node@24.12.2)(@vitest/browser-playwright@5.0.5)(@vitest/ui@5.0.5(vitest@5.0.5))(@volar/typescript@2.4.32(typescript@5.9.3))(esbuild@0.28.2)(jiti@2.7.0)(playwright@1.64.1)(typescript@5.9.3)(yaml@2.9.1)
 
-  oxlint-tsgolint@7.0.2002:
-    optionalDependencies:
-      '@oxlint-tsgolint/darwin-arm64': 7.0.2002
-      '@oxlint-tsgolint/darwin-x64': 7.0.2002
-      '@oxlint-tsgolint/linux-arm64': 7.0.2002
-      '@oxlint-tsgolint/linux-x64': 7.0.2002
-      '@oxlint-tsgolint/win32-arm64': 7.0.2002
-      '@oxlint-tsgolint/win32-x64': 7.0.2002
-
   oxlint-tsgolint@7.0.2004:
     optionalDependencies:
       '@oxlint-tsgolint/darwin-arm64': 7.0.2004
@@ -7163,7 +6938,16 @@ snapshots:
       '@oxlint-tsgolint/win32-arm64': 7.0.2004
       '@oxlint-tsgolint/win32-x64': 7.0.2004
 
-  oxlint@1.83.0(oxlint-tsgolint@7.0.2002)(vite-plus@1.3.0(@types/node@24.12.2)(@vitest/browser-playwright@5.0.5(@voidzero-dev/vite-plus-core@1.3.0(@types/node@24.12.2)(@volar/typescript@2.4.32(typescript@5.9.3))(esbuild@0.28.2)(jiti@2.7.0)(typescript@5.9.3)(yaml@2.9.1))(playwright@1.64.1)(vitest@5.0.5))(@vitest/ui@5.0.5(vitest@5.0.5))(@volar/typescript@2.4.32(typescript@5.9.3))(esbuild@0.28.2)(jiti@2.7.0)(playwright@1.64.1)(typescript@5.9.3)(yaml@2.9.1)):
+  oxlint-tsgolint@7.0.2009:
+    optionalDependencies:
+      '@oxlint-tsgolint/darwin-arm64': 7.0.2009
+      '@oxlint-tsgolint/darwin-x64': 7.0.2009
+      '@oxlint-tsgolint/linux-arm64': 7.0.2009
+      '@oxlint-tsgolint/linux-x64': 7.0.2009
+      '@oxlint-tsgolint/win32-arm64': 7.0.2009
+      '@oxlint-tsgolint/win32-x64': 7.0.2009
+
+  oxlint@1.83.0(oxlint-tsgolint@7.0.2009)(vite-plus@1.3.0(@types/node@24.12.2)(@vitest/browser-playwright@5.0.5(@voidzero-dev/vite-plus-core@1.3.0(@types/node@24.12.2)(@volar/typescript@2.4.32(typescript@5.9.3))(esbuild@0.28.2)(jiti@2.7.0)(typescript@5.9.3)(yaml@2.9.1))(playwright@1.64.1)(vitest@5.0.5))(@vitest/ui@5.0.5(vitest@5.0.5))(@volar/typescript@2.4.32(typescript@5.9.3))(esbuild@0.28.2)(jiti@2.7.0)(playwright@1.64.1)(typescript@5.9.3)(yaml@2.9.1)):
     optionalDependencies:
       '@oxlint/binding-android-arm-eabi': 1.83.0
       '@oxlint/binding-android-arm64': 1.83.0
@@ -7184,7 +6968,7 @@ snapshots:
       '@oxlint/binding-win32-arm64-msvc': 1.83.0
       '@oxlint/binding-win32-ia32-msvc': 1.83.0
       '@oxlint/binding-win32-x64-msvc': 1.83.0
-      oxlint-tsgolint: 7.0.2002
+      oxlint-tsgolint: 7.0.2009
       vite-plus: 1.3.0(@types/node@24.12.2)(@vitest/browser-playwright@5.0.5(@voidzero-dev/vite-plus-core@1.3.0(@types/node@24.12.2)(@volar/typescript@2.4.32(typescript@5.9.3))(esbuild@0.28.2)(jiti@2.7.0)(typescript@5.9.3)(yaml@2.9.1))(playwright@1.64.1)(vitest@5.0.5))(@vitest/ui@5.0.5(vitest@5.0.5))(@volar/typescript@2.4.32(typescript@5.9.3))(esbuild@0.28.2)(jiti@2.7.0)(playwright@1.64.1)(typescript@5.9.3)(yaml@2.9.1)
 
   oxlint@1.88.0(oxlint-tsgolint@7.0.2004)(vite-plus@1.3.0(@types/node@24.12.2)(@vitest/browser-playwright@5.0.5(@voidzero-dev/vite-plus-core@1.3.0(@types/node@24.12.2)(@volar/typescript@2.4.32(typescript@5.9.3))(esbuild@0.28.2)(jiti@2.7.0)(typescript@5.9.3)(yaml@2.9.1))(playwright@1.64.1)(vitest@5.0.5))(@vitest/ui@5.0.5(vitest@5.0.5))(@volar/typescript@2.4.32(typescript@5.9.3))(esbuild@0.28.2)(jiti@2.7.0)(playwright@1.64.1)(typescript@5.9.3)(yaml@2.9.1)):
@@ -7235,7 +7019,7 @@ snapshots:
       oxlint-tsgolint: 7.0.2004
       vite-plus: 1.3.0(@types/node@24.12.2)(@vitest/browser-playwright@5.0.5)(@vitest/ui@5.0.5(vitest@5.0.5))(@volar/typescript@2.4.32(typescript@5.9.3))(esbuild@0.28.2)(jiti@2.7.0)(playwright@1.64.1)(typescript@5.9.3)(yaml@2.9.1)
 
-  oxlint@1.89.0(oxlint-tsgolint@7.0.2004)(vite-plus@1.3.0(@types/node@24.12.2)(@vitest/browser-playwright@5.0.5(@voidzero-dev/vite-plus-core@1.3.0(@types/node@24.12.2)(@volar/typescript@2.4.32(typescript@5.9.3))(esbuild@0.28.2)(jiti@2.7.0)(typescript@5.9.3)(yaml@2.9.1))(playwright@1.64.1)(vitest@5.0.5))(@vitest/ui@5.0.5(vitest@5.0.5))(@volar/typescript@2.4.32(typescript@5.9.3))(esbuild@0.28.2)(jiti@2.7.0)(playwright@1.64.1)(typescript@5.9.3)(yaml@2.9.1)):
+  oxlint@1.89.0(oxlint-tsgolint@7.0.2009)(vite-plus@1.3.0(@types/node@24.12.2)(@vitest/browser-playwright@5.0.5(@voidzero-dev/vite-plus-core@1.3.0(@types/node@24.12.2)(@volar/typescript@2.4.32(typescript@5.9.3))(esbuild@0.28.2)(jiti@2.7.0)(typescript@5.9.3)(yaml@2.9.1))(playwright@1.64.1)(vitest@5.0.5))(@vitest/ui@5.0.5(vitest@5.0.5))(@volar/typescript@2.4.32(typescript@5.9.3))(esbuild@0.28.2)(jiti@2.7.0)(playwright@1.64.1)(typescript@5.9.3)(yaml@2.9.1)):
     optionalDependencies:
       '@oxlint/binding-android-arm-eabi': 1.89.0
       '@oxlint/binding-android-arm64': 1.89.0
@@ -7256,7 +7040,7 @@ snapshots:
       '@oxlint/binding-win32-arm64-msvc': 1.89.0
       '@oxlint/binding-win32-ia32-msvc': 1.89.0
       '@oxlint/binding-win32-x64-msvc': 1.89.0
-      oxlint-tsgolint: 7.0.2004
+      oxlint-tsgolint: 7.0.2009
       vite-plus: 1.3.0(@types/node@24.12.2)(@vitest/browser-playwright@5.0.5(@voidzero-dev/vite-plus-core@1.3.0(@types/node@24.12.2)(@volar/typescript@2.4.32(typescript@5.9.3))(esbuild@0.28.2)(jiti@2.7.0)(typescript@5.9.3)(yaml@2.9.1))(playwright@1.64.1)(vitest@5.0.5))(@vitest/ui@5.0.5(vitest@5.0.5))(@volar/typescript@2.4.32(typescript@5.9.3))(esbuild@0.28.2)(jiti@2.7.0)(playwright@1.64.1)(typescript@5.9.3)(yaml@2.9.1)
 
   package-manager-detector@1.7.0: {}
@@ -7356,10 +7140,6 @@ snapshots:
   regex@6.1.0:
     dependencies:
       regex-utilities: 2.3.0
-
-  request-light@0.7.0: {}
-
-  resolve-pkg-maps@1.0.0: {}
 
   rolldown@1.2.14:
     dependencies:
@@ -7513,10 +7293,6 @@ snapshots:
 
   tslib@2.8.1:
     optional: true
-
-  typescript-auto-import-cache@0.3.6:
-    dependencies:
-      semver: 7.8.5
 
   typescript@5.9.3: {}
 
@@ -7876,40 +7652,7 @@ snapshots:
     transitivePeerDependencies:
       - msw
 
-  volar-service-css@0.0.70(@volar/language-service@2.4.32(typescript@5.9.3)):
-    dependencies:
-      vscode-css-languageservice: 6.3.10
-      vscode-languageserver-textdocument: 1.0.16
-      vscode-uri: 3.1.0
-    optionalDependencies:
-      '@volar/language-service': 2.4.32(typescript@5.9.3)
-
-  volar-service-typescript@0.0.70(@volar/language-service@2.4.32(typescript@5.9.3)):
-    dependencies:
-      path-browserify: 1.0.1
-      semver: 7.8.5
-      typescript-auto-import-cache: 0.3.6
-      vscode-languageserver-textdocument: 1.0.16
-      vscode-nls: 5.2.0
-      vscode-uri: 3.1.0
-    optionalDependencies:
-      '@volar/language-service': 2.4.32(typescript@5.9.3)
-
-  vscode-css-languageservice@6.3.10:
-    dependencies:
-      '@vscode/l10n': 0.0.18
-      vscode-languageserver-textdocument: 1.0.16
-      vscode-languageserver-types: 3.17.5
-      vscode-uri: 3.1.0
-
   vscode-jsonrpc@10.0.2: {}
-
-  vscode-jsonrpc@8.2.0: {}
-
-  vscode-languageserver-protocol@3.17.5:
-    dependencies:
-      vscode-jsonrpc: 8.2.0
-      vscode-languageserver-types: 3.17.5
 
   vscode-languageserver-protocol@3.18.7:
     dependencies:
@@ -7918,15 +7661,7 @@ snapshots:
 
   vscode-languageserver-textdocument@1.0.16: {}
 
-  vscode-languageserver-types@3.17.5: {}
-
   vscode-languageserver-types@3.18.6: {}
-
-  vscode-languageserver@9.0.1:
-    dependencies:
-      vscode-languageserver-protocol: 3.17.5
-
-  vscode-nls@5.2.0: {}
 
   vscode-uri@3.1.0: {}
 
@@ -8010,23 +7745,21 @@ snapshots:
       '@yuku-core/binding-win32-arm64': 0.19.0
       '@yuku-core/binding-win32-x64': 0.19.0
 
-  yuku-css@0.1.0: {}
+  yuku-css@0.2.0: {}
 
   yuku-parser@0.19.0:
     dependencies:
       '@yuku-toolchain/types': 0.19.0
       yuku-core: 0.19.0
 
-  yuku@0.30.1:
+  yuku@0.30.2:
     optionalDependencies:
-      '@yuku-toolchain/darwin-arm64': 0.30.1
-      '@yuku-toolchain/darwin-x64': 0.30.1
-      '@yuku-toolchain/linux-arm64': 0.30.1
-      '@yuku-toolchain/linux-x64': 0.30.1
-      '@yuku-toolchain/win32-arm64': 0.30.1
-      '@yuku-toolchain/win32-x64': 0.30.1
-
-  zimmerframe@1.1.5: {}
+      '@yuku-toolchain/darwin-arm64': 0.30.2
+      '@yuku-toolchain/darwin-x64': 0.30.2
+      '@yuku-toolchain/linux-arm64': 0.30.2
+      '@yuku-toolchain/linux-x64': 0.30.2
+      '@yuku-toolchain/win32-arm64': 0.30.2
+      '@yuku-toolchain/win32-x64': 0.30.2
 
   zod@4.4.3: {}
 

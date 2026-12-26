@@ -1,5 +1,5 @@
 const mdxPageModuleLoaders = import.meta.glob('/pages/**/*.mdx');
-const tsrxPrerenderWakeModuleLoaders = import.meta.glob('/pages/**/*.tsrx', {
+const tsrxPrerenderWakeModuleLoaders = import.meta.glob('/pages/**/*.tsui', {
 	query: '?markless-prerender-wake',
 });
 

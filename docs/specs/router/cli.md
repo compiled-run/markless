@@ -34,7 +34,7 @@ export default defineConfig({
 });
 ```
 
-Starter route files must use `.tsrx` or `.mdx`; templates must not create TSX
+Starter route files must use `.tsui` or `.mdx`; templates must not create TSX
 or JSX pages. Interactive TTY runs are a Clack-backed onboarding flow, not raw
 flag collection or a manually printed text menu:
 
@@ -46,10 +46,10 @@ flag collection or a manually printed text menu:
 
 ? What are you building today?
   › Learn Markless
-    A small TSRX counter app. Best first project.
+    A small TSUI counter app. Best first project.
 
     Build an app
-    A routed app with document.tsrx plus 404 and 500 pages.
+    A routed app with document.tsui plus 404 and 500 pages.
 
     Write docs
     An MDX docs site with a layout and sidebar components.
@@ -71,6 +71,7 @@ flag collection or a manually printed text menu:
     Also Cursor and Windsurf.
 
     Zed
+    Writes no editor settings yet.
 
     Other
     Writes no editor settings.
@@ -86,8 +87,8 @@ an app -> `app`, Write docs -> `docs`, and Full-stack app -> `full-stack`.
 
 The editor prompt comes right after the runtime prompt and decides which editor
 settings files the app gets: VS Code -> `.vscode/settings.json` and
-`.vscode/extensions.json`, Zed -> `.zed/settings.json`, Other -> neither. Its
-preselected answer is detected from the host environment the runtime supplies:
+`.vscode/extensions.json`, Zed and Other -> none, because Zed has no extension
+for `.tsui` files yet. Its preselected answer is detected from the host environment the runtime supplies:
 `TERM_PROGRAM=vscode` (set by VS Code, Cursor, and Windsurf terminals) selects
 VS Code; `TERM_PROGRAM=zed` or `ZED_TERM=true` (set by Zed's terminal) selects
 Zed; anything else selects VS Code. A non-interactive run uses that detected

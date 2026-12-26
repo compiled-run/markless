@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import ObjectArgumentPage from './k-object-argument-page.tsrx';
+import ObjectArgumentPage from './k-object-argument-page.tsui';
 
 // An attribute calling a function with object and array literals built from an async value follows each new value.
 afterEach(cleanup);

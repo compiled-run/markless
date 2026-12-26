@@ -1,0 +1,12 @@
+import { state } from '@markless/core';
+import { Info } from './info.tsui';
+import { Swatch } from './swatch.tsui';
+
+export function Page() @{
+	let open = state(false);
+	<main>
+		<Swatch />
+		<button type="button" data-toggle="" onClick={() => (open = !open)}>toggle</button>
+		@if (open) { <Info /> }
+	</main>
+}

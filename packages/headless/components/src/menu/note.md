@@ -212,7 +212,7 @@ a match is `startsWith`, and both follow the item's own label rather than
 preceding it, so the label is still what answers. A consumer writing a
 decoration BEFORE the label makes that decoration typeable.
 
-**Three levels are measured**, in both render modes: `scenarios/deep.tsrx` plus
+**Three levels are measured**, in both render modes: `scenarios/deep.tsui` plus
 the arrow-in/arrow-out, per-surface-walk, deepest-activation and step-out-Escape
 rows.
 

@@ -32,7 +32,7 @@ IDs. New persisted verdicts use the canonical IDs.
   `PendingPolicy` and expected rejected-boundary list. They respectively mean a
   graph read or snapshot is missing, a boundary exceeded the owning liveness
   policy, or an unexpected rejection occurred. The default liveness deadline is
-  owned by `QA_LIVENESS_DEADLINE_MS` in `src/invariants.ts`.
+  owned by `QA_LIVENESS_DEADLINE_MS` in `src/checks/invariants.ts`.
 
 - `MLA-I4-WIRING-MISSING` and `MLA-I4-UNCLASSIFIED` inspect visible semantic
   interaction candidates and the debug channel's interaction explanations. A
@@ -129,7 +129,7 @@ for S4. Fault helpers are also exported for negative-control tests.
 `createVerdictReport` or `appendInvariantResult`. `validateVerdictReport` validates
 the current report shape, while `readVerdictReport` also upgrades legacy browser-QA
 reports and canonicalizes accepted `BQA-*` aliases. Report versions and accepted
-invariant IDs are owned by `src/contracts.ts` and `src/verdicts.ts`.
+invariant IDs are owned by `src/contracts.ts` and `src/report/verdicts.ts`.
 
 ## Minimal integration
 

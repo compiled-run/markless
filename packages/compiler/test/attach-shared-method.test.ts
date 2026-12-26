@@ -63,7 +63,7 @@ function runBehavior(source: string, values: Record<string, unknown>, element: u
 
 test('an attach calling a shared() method of its own module compiles, runs the body, and returns its cleanup', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/radio.tsrx',
+		filename: 'src/radio.tsui',
 		source: `${station}${radio('')}`,
 		symbols: [],
 	});
@@ -84,8 +84,8 @@ test('an attach calling a shared() method of its own module compiles, runs the b
 
 test('an attach calling a shared() method defined in another file compiles and runs the body', async () => {
 	const results = await compileTsrxModulesWithInterfaces([
-		{ filename: 'src/station.tsrx', importSource: './station.tsrx', source: station },
-		{ filename: 'src/radio.tsrx', source: radio(`import { station } from './station.tsrx';`) },
+		{ filename: 'src/station.tsui', importSource: './station.tsui', source: station },
+		{ filename: 'src/radio.tsui', source: radio(`import { station } from './station.tsui';`) },
 	]);
 
 	const page = results.at(-1)!;
@@ -102,8 +102,8 @@ test("an attach copying another file's method carries that file's import", async
 			source: `export function tone(name: string) { return '~' + name; }\n`,
 		},
 		{
-			filename: 'src/dial.tsrx',
-			importSource: './dial.tsrx',
+			filename: 'src/dial.tsui',
+			importSource: './dial.tsui',
 			source: `
 import { shared, state } from '@markless/core';
 import { tone } from './tone.ts';
@@ -115,9 +115,9 @@ export const dial = shared(() => {
 `,
 		},
 		{
-			filename: 'src/knob.tsrx',
+			filename: 'src/knob.tsui',
 			source: `
-import { dial } from './dial.tsrx';
+import { dial } from './dial.tsui';
 
 export default function Knob() @{
 	const d = dial();

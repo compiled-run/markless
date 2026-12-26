@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import GrovePage from './fixtures/grove-page.tsrx';
+import GrovePage from './fixtures/grove-page.tsui';
 
 // A composed child's async-arm records are minted by the CHILD module in its
 // own id space. Host and symbol ids took the instance path already; the graph

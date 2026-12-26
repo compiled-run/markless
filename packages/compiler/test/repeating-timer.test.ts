@@ -4,7 +4,7 @@ import { compileTsrxModule } from '../src/index.ts';
 // The tick of an authored `setInterval` runs as a repeating timer's turn, so the poll it drives refreshes quietly.
 
 async function symbolSources(source: string) {
-	const result = await compileTsrxModule({ filename: 'src/Poll.tsrx', source, symbols: [] });
+	const result = await compileTsrxModule({ filename: 'src/Poll.tsui', source, symbols: [] });
 	expect(result.symbolModules.diagnostics).toEqual([]);
 	return result.symbolModules.modules
 		.filter((module) => module.kind === 'event-handler' || module.kind === 'behavior')

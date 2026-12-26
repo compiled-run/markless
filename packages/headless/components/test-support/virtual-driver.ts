@@ -18,6 +18,46 @@ const FOCUS_FOLLOW_TURNS = 60;
 /** One turn of the task queue - the granularity this reader's own waits use. */
 const queueTurn = () => new Promise<void>((resolve) => setTimeout(resolve));
 
+/**
+ * The announcements this reader still has queued.
+ *
+ * It announces a live-region change one `setTimeout(0)` after its
+ * MutationObserver sees it, and `virtual.stop()` does not cancel that. If the
+ * container is unmounted first, the announcement walks a detached tree and
+ * throws. This observer watches the same container for the same changes and is
+ * created after the reader's, because observers are called in the order they
+ * were created. So each timer it sets is due right after the reader's own: when
+ * none is left, neither is an announcement.
+ */
+const queuedAnnouncements = new Set<Promise<void>>();
+let announcementObserver: MutationObserver | undefined;
+
+async function startReader(container: HTMLElement) {
+	await virtual.start({ container });
+	announcementObserver?.disconnect();
+	announcementObserver = new MutationObserver(() => {
+		const announced = queueTurn().then(() => {
+			queuedAnnouncements.delete(announced);
+		});
+		queuedAnnouncements.add(announced);
+	});
+	announcementObserver.observe(container, {
+		attributes: true,
+		characterData: true,
+		childList: true,
+		subtree: true,
+	});
+}
+
+/** Stop once every queued announcement is out, so the caller can unmount the container. */
+async function stopReader() {
+	// A change made just before this call reaches the observers in a microtask.
+	await Promise.resolve();
+	while (queuedAnnouncements.size > 0) await Promise.all(queuedAnnouncements);
+	announcementObserver?.disconnect();
+	await virtual.stop();
+}
+
 /** Enough of an element to find it in the scenario, for a failure message. */
 function describe(node: Node | null): string {
 	const element = node as Element | null;
@@ -32,7 +72,7 @@ function describe(node: Node | null): string {
  * reader written in JavaScript, so it needs no assistive technology installed
  * and speaks into a variable instead of a sound card. It reads the same DOM
  * Chromium hands a real reader, which is why this lane runs in the browser
- * project rather than in jsdom - the family's parts are compiled .tsrx, and
+ * project rather than in jsdom - the family's parts are compiled .tsui, and
  * their attributes, focus and event dispatch are only real in a real browser.
  */
 export const virtualDriver: ScreenReaderDriver = {
@@ -77,8 +117,8 @@ export const virtualDriver: ScreenReaderDriver = {
 	// The arrow keys are user-event's own names and need no such correction.
 	keys: { space: ' ', enter: 'Enter', arrowDown: 'ArrowDown', arrowRight: 'ArrowRight' },
 	segments: (phrase) => phrase.split(', '),
-	start: (container) => virtual.start({ container }),
-	stop: () => virtual.stop(),
+	start: startReader,
+	stop: stopReader,
 	next: () => virtual.next(),
 	previous: () => virtual.previous(),
 	press: (key) => virtual.press(key),
