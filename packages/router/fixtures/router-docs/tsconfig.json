@@ -9,7 +9,7 @@
 	"include": [
 		".output/markless/types/routes.d.ts",
 		"components",
-		"document.tsrx",
+		"document.tsui",
 		"pages",
 		"vite.config.ts"
 	]

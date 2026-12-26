@@ -1,6 +1,6 @@
 import { render, renderSSR } from '@markless/vitest-browser';
 import { afterEach, expect, test } from 'vitest';
-import SiblingTriggers from './scenarios/sibling-triggers.tsrx';
+import SiblingTriggers from './scenarios/sibling-triggers.tsui';
 
 afterEach(() => {
 	delete document.body.dataset.pressed;

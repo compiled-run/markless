@@ -6,7 +6,7 @@ const repo = (path: string) => readFileSync(new URL('../../../../' + path, impor
 const pkg = JSON.parse(repo('package.json')) as { scripts: Record<string, string>; packageManager: string };
 const hook = repo('.githooks/pre-commit');
 const ci = repo('.github/workflows/ci.yml');
-const toy = readFileSync(new URL('./terminal-figure.tsrx', import.meta.url), 'utf8');
+const toy = readFileSync(new URL('./terminal-figure.tsui', import.meta.url), 'utf8');
 
 describe('dev setup first-hour step-through', () => {
 	it('prints the prepare script pnpm install really runs, with the pinned pnpm', () => {

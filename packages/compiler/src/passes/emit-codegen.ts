@@ -1,8 +1,58 @@
 // The one module that turns an AST back into emitted source, and the one owner of the parse and print options: the printer ignores an unknown option silently.
-import { core, print } from '@tsrx/yuku';
-import { parse as parseWithCore, type Node, type PrintOptions, type SourceFile } from 'yuku';
+import { core, print } from '@markless/yuku';
+import {
+	b,
+	parse as parseWithCore,
+	walk,
+	type Argument,
+	type ArrayExpression,
+	type ArrowFunctionExpression,
+	type AwaitExpression,
+	type BinaryExpression,
+	type BinaryOperator,
+	type BlockStatement,
+	type CallExpression,
+	type ChainExpression,
+	type ConditionalExpression,
+	type Declaration,
+	type Directive,
+	type ExportNamedDeclaration,
+	type Expression,
+	type ExpressionStatement,
+	type ForStatement,
+	type ForStatementInit,
+	type FunctionDeclaration,
+	type Identifier,
+	type IfStatement,
+	type ImportDeclaration,
+	type Literal,
+	type LogicalExpression,
+	type LogicalOperator,
+	type MemberExpression,
+	type NewExpression,
+	type Node,
+	type NodeType,
+	type ObjectExpression,
+	type ObjectProperty,
+	type ObjectPropertyKind,
+	type PrintOptions,
+	type Program,
+	type ProgramStatement,
+	type ReturnStatement,
+	type SourceFile,
+	type SpreadElement,
+	type Statement,
+	type StringLiteral,
+	type UnaryExpression,
+	type UnaryOperator,
+	type UpdateExpression,
+	type UpdateOperator,
+	type VariableDeclaration,
+	type VariableDeclarationKind,
+} from 'yuku';
+import type { CompoundAssignmentOperator } from '../artifacts.ts';
 import type { CompilerDiagnostic } from '../diagnostics.ts';
-import { parseModule, type MarklessCompileError, type Program } from '../js-ast.ts';
+import { parseModule, type MarklessCompileError } from '../js-ast.ts';
 import { createSourceMemo } from './semantic-graph/shared-ast.ts';
 import { eraseTypes, type TypeEraseDiagnostic } from './type-erase.ts';
 
@@ -17,10 +67,10 @@ export type JavaScriptPrintResult = {
 
 /** Prints a tree as JavaScript: a copy with its types erased goes to the printer, and the tree is not modified. */
 export function printJavaScript(
-	node: unknown,
+	node: Node,
 	options: Omit<PrintOptions, 'core' | 'sourceMap'>,
 ): JavaScriptPrintResult {
-	const erased = eraseTypes(node as Node);
+	const erased = eraseTypes(node);
 	const result = print(erased.node, options);
 	return { code: result.code, map: null, diagnostics: [...erased.diagnostics, ...result.diagnostics] };
 }
@@ -29,33 +79,23 @@ export function printJavaScript(
 const sourceFiles = createSourceMemo<SourceFile>(16);
 
 function printJavaScriptFile(
-	node: unknown,
+	node: Program,
 	source: string,
 	sourceFileName: string,
 	options: PrintOptions,
 ): JavaScriptPrintResult {
-	const erased = eraseTypes(node as Node);
+	const erased = eraseTypes(node);
 	const file = sourceFiles(sourceFileName, source, () =>
 		parseWithCore(source, { path: sourceFileName, lang: 'tsx', core }),
 	);
-	const program = file.program as unknown as Record<string, unknown>;
-	for (const key of Object.keys(program)) delete program[key];
+	const program: Partial<Program> = file.program;
+	for (const key of Object.keys(program) as (keyof Program)[]) delete program[key];
 	Object.assign(program, erased.node);
 	const result = print(file, options);
 	return { code: result.code, map: result.map, diagnostics: [...erased.diagnostics, ...result.diagnostics] };
 }
 
-/** A node under construction. Emitters build these; the printer consumes them. */
-export type EmissionNode = {
-	readonly type: string;
-	readonly [key: string]: unknown;
-};
-
-/**
- * Where an emission failure happened, so the diagnostic can name its phase and
- * pass. Emission spans several passes, so the site supplies these rather than
- * this module guessing one.
- */
+/** Where an emission failure happened: emission spans several passes, so the site names its own. */
 export type EmissionSite = {
 	readonly phase: CompilerDiagnostic['phase'];
 	readonly passId: string;
@@ -80,37 +120,13 @@ export class EmissionDiagnosticError extends Error {
 	}
 }
 
-/**
- * Parse options for source that is on its way to the printer.
- *
- * `preserveParens: false` drops `ParenthesizedExpression` nodes so the printer
- * derives parentheses from precedence — the capability that retires the
- * hand-maintained precedence table. `attachComments: true` is half of the
- * comment contract; `comments` in the print options is the other half, and a
- * comment survives only when both are set.
- */
+/** Parse options for source on its way to the printer. A comment survives only when `attachComments` here and `comments` in the print options are both set. */
 export const EMISSION_PARSE_OPTIONS = Object.freeze({
 	preserveParens: false,
 	attachComments: true,
 } as const);
 
-/**
- * Print options for every emitted module. Types are not a print option: every
- * print erases them first (`printJavaScript`).
- *
- * - `format: 'pretty'` — emitted modules are read by humans in diffs and by
- *   source-map consumers; `compact` collapses the whole module onto one line.
- * - `indent: 2` — spaces per level. The printer has no tab mode, so emitted
- *   indentation differs from the tab-indented text the string scanners produce.
- * - `quotes: 'preserve'` — the maximum-parity choice. A literal parsed from
- *   authored source keeps its authored quote, matching what splicing did; a
- *   synthesized literal has no `raw` and prints double-quoted, matching what
- *   `JSON.stringify` produced for graph ids and paths.
- * - `comments: 'all'` — `'some'` drops line comments, and emission must not
- *   silently delete an authored comment.
- * - `minify: false` — stated so an upstream default change cannot minify
- *   emitted modules without this line changing.
- */
+/** Print options for every emitted module. `quotes: 'preserve'` keeps an authored literal's quote; a built literal has no `raw` and prints double-quoted. */
 export const EMISSION_PRINT_OPTIONS = Object.freeze({
 	format: 'pretty',
 	indent: 2,
@@ -119,16 +135,8 @@ export const EMISSION_PRINT_OPTIONS = Object.freeze({
 	minify: false,
 } as const) satisfies PrintOptions;
 
-/**
- * The node types only TSRX has.
- *
- * Plain JSX (`JSXElement`, `JSXExpressionContainer`, ...) is deliberately not
- * in this set: the `@tsrx/yuku` printer prints those without error, so refusing
- * them would be a false positive. `TSModuleDeclaration` and `TSModuleBlock`
- * also print without error today; they are kept because the TSRX specification
- * lists them, and no extracted symbol contains a namespace.
- */
-export const TSRX_ONLY_NODE_TYPES: ReadonlySet<string> = new Set([
+/** The node types only TSUI has, and namespaces. Plain JSX is not here: the printer prints it without error. */
+export const TSRX_ONLY_NODE_TYPES: ReadonlySet<NodeType> = new Set<NodeType>([
 	'JSXCodeBlock',
 	'JSXStyleElement',
 	'JSXIfExpression',
@@ -139,65 +147,33 @@ export const TSRX_ONLY_NODE_TYPES: ReadonlySet<string> = new Set([
 	'TSModuleBlock',
 ]);
 
-/**
- * Keys that are not tree structure. `parent` would cycle, and the location and
- * comment side tables are not nodes the printer walks.
- *
- * This walk deliberately does not reuse `ast/nodes.ts#childNodes`, which skips
- * `id`, `openingElement`, and `closingElement`. A safety assertion must not
- * inherit another walker's blind spots.
- */
-const NON_STRUCTURE_KEYS: ReadonlySet<string> = new Set([
-	'parent',
-	'loc',
-	'range',
-	'leadingComments',
-	'trailingComments',
-	'comments',
-]);
-
-/** The first TSRX-only node type in the tree, or `null` when there is none. */
-export function findTsrxOnlyNodeType(root: unknown): string | null {
-	const seen = new Set<object>();
-	const stack: object[] = root && typeof root === 'object' ? [root] : [];
-
-	while (stack.length > 0) {
-		const value = stack.pop() as object;
-		if (seen.has(value)) continue;
-		seen.add(value);
-
-		if (Array.isArray(value)) {
-			for (const item of value) if (item && typeof item === 'object') stack.push(item);
-			continue;
-		}
-
-		const type = (value as { type?: unknown }).type;
-		if (typeof type === 'string' && TSRX_ONLY_NODE_TYPES.has(type)) return type;
-
-		for (const key in value) {
-			if (NON_STRUCTURE_KEYS.has(key)) continue;
-			const child = (value as Record<string, unknown>)[key];
-			if (child && typeof child === 'object') stack.push(child);
-		}
-	}
-
-	return null;
+/** The first TSUI-only node type in the tree, or `null` when there is none. */
+export function findTsrxOnlyNodeType(root: Node): NodeType | null {
+	let found: NodeType | null = null;
+	walk(root, {
+		enter(node, path) {
+			if (!TSRX_ONLY_NODE_TYPES.has(node.type)) return;
+			found = node.type;
+			path.stop();
+		},
+	});
+	return found;
 }
 
-/** The printer writes a TSRX node back out as TSRX, so without this it would land in an emitted `.js` module. */
-export function assertTsrxFreeForEmission(root: unknown, site: EmissionSite): void {
+/** The printer writes a TSUI node back out as TSUI, so without this it would land in an emitted `.js` module. */
+export function assertTsrxFreeForEmission(root: Node, site: EmissionSite): void {
 	const nodeType = findTsrxOnlyNodeType(root);
 	if (!nodeType) return;
 
 	throw new EmissionDiagnosticError(
 		emissionDiagnostic(EMISSION_TSRX_NODE_CODE, site, {
-			title: 'This symbol still contains TSRX syntax at emission',
-			message: `Cannot emit${symbolLabel(site)} because the tree reaching the printer contains a TSRX-only node (${nodeType}).`,
-			why: 'Emission prints JavaScript modules, and TSRX syntax must be lowered by extraction before emission; without this check the printer writes the TSRX syntax back out and the emitted module fails when it loads instead of the compile reporting it.',
+			title: 'This symbol still contains TSUI syntax at emission',
+			message: `Cannot emit${symbolLabel(site)} because the tree reaching the printer contains a TSUI-only node (${nodeType}).`,
+			why: 'Emission prints JavaScript modules, and TSUI syntax must be lowered by extraction before emission; without this check the printer writes the TSUI syntax back out and the emitted module fails when it loads instead of the compile reporting it.',
 			suggestions: [
 				{
 					message:
-						'Check the extraction that produced this tree: a TSRX template node reached emission instead of being lowered to render data.',
+						'Check the extraction that produced this tree: a TSUI template node reached emission instead of being lowered to render data.',
 				},
 			],
 		}),
@@ -212,7 +188,7 @@ export type EmittedModule = {
 
 export type EmissionPrintInput = {
 	/** The tree to print. */
-	readonly program: Program | EmissionNode;
+	readonly program: Program;
 	/** The authored source the tree came from; the source map is printed through a file holding it. */
 	readonly source: string;
 	/** The name of the emitted module, embedded as the map's `file`. */
@@ -221,7 +197,7 @@ export type EmissionPrintInput = {
 };
 
 /**
- * Print an emitted module: assert TSRX-free, print with the owned options, and
+ * Print an emitted module: assert TSUI-free, print with the owned options, and
  * require a non-null source map.
  */
 export function printEmittedModule(input: EmissionPrintInput): EmittedModule {
@@ -284,33 +260,12 @@ export function printEmittedModule(input: EmissionPrintInput): EmittedModule {
 const EXPRESSION_WRAPPER_NAME = 'marklessEmittedExpression';
 const EXPRESSION_WRAPPER_PREFIX = `const ${EXPRESSION_WRAPPER_NAME} = `;
 
-/**
- * Print a single expression, for tests and for call-text comparisons.
- *
- * The expression is printed in an initializer position, not as an expression
- * statement: at statement start the printer must parenthesize a string literal
- * (it would otherwise be a directive), an object literal, and a function
- * expression, which would report those forms' call text wrongly.
- */
-export function printEmissionExpression(node: EmissionNode): string {
-	const program: EmissionNode = {
-		type: 'Program',
-		sourceType: 'module',
-		body: [
-			{
-				type: 'VariableDeclaration',
-				kind: 'const',
-				declarations: [
-					{
-						type: 'VariableDeclarator',
-						id: identifierNode(EXPRESSION_WRAPPER_NAME),
-						init: node,
-					},
-				],
-			},
-		],
-	};
-	const result = printJavaScript(program, EMISSION_PRINT_OPTIONS);
+/** Print a single expression, as an initializer: at statement start the printer would parenthesize a string, an object and a function. */
+export function printEmissionExpression(node: Expression): string {
+	const result = printJavaScript(
+		moduleProgramNode([constDeclarationNode(EXPRESSION_WRAPPER_NAME, node)]),
+		EMISSION_PRINT_OPTIONS,
+	);
 	if (result.diagnostics.length > 0) {
 		throw new Error(
 			`emission: printing an expression reported ${result.diagnostics.length} problem(s): ${result.diagnostics.map((diagnostic) => diagnostic.message).join('; ')}`,
@@ -322,13 +277,7 @@ export function printEmissionExpression(node: EmissionNode): string {
 	return result.code.slice(EXPRESSION_WRAPPER_PREFIX.length, -1);
 }
 
-/**
- * Parse source that is destined for the printer, under the owned options.
- *
- * An emitter names the authored `.tsrx` file for the source map while the text it
- * parses is plain TypeScript, so it passes `lang` instead of letting the
- * extension decide.
- */
+/** Parse source that is destined for the printer. An emitter names the authored `.tsui` file while its text is plain TypeScript, so it passes `lang`. */
 export function parseEmissionSource(
 	source: string,
 	filename: string,
@@ -393,285 +342,215 @@ export function assertDeterministicEmission(input: EmissionPrintInput): EmittedM
 	return first;
 }
 
-// ---------------------------------------------------------------------------
-// Node builders
-//
-// Small constructors, then the graph call shapes `symbol-modules.ts` emits as
-// text today. The call text these print is asserted against the current text in
-// `test/emission-foundation.test.ts`.
-// ---------------------------------------------------------------------------
-
-export function identifierNode(name: string): EmissionNode {
-	return { type: 'Identifier', name };
+export function identifierNode(name: string): Identifier {
+	return b.Identifier({ name });
 }
 
 /** A literal with no `raw`, so the printer's `quotes` option governs it. */
-export function literalNode(value: string | number | boolean | null): EmissionNode {
-	return { type: 'Literal', value };
+export function literalNode(value: string): StringLiteral;
+export function literalNode(value: string | number | boolean | null): Literal;
+export function literalNode(value: string | number | boolean | null): Literal {
+	return b.Literal({ value } as StringLiteral);
 }
 
-export function stringArrayNode(values: ReadonlyArray<string>): EmissionNode {
-	return { type: 'ArrayExpression', elements: values.map((value) => literalNode(value)) };
+export function stringArrayNode(values: ReadonlyArray<string>): ArrayExpression {
+	return arrayNode(values.map((value) => literalNode(value)));
 }
 
-export function arrayNode(elements: ReadonlyArray<EmissionNode>): EmissionNode {
-	return { type: 'ArrayExpression', elements: [...elements] };
+export function arrayNode(elements: ReadonlyArray<Argument | null>): ArrayExpression {
+	return b.ArrayExpression({ elements: [...elements] });
 }
 
-/** `a.b.c` from `'a.b.c'`. Dotted names only; emission builds no computed access. */
-export function memberChainNode(dottedName: string): EmissionNode {
+/** `a.b.c` from `'a.b.c'`. */
+export function memberChainNode(dottedName: string): Identifier | MemberExpression {
 	const [head, ...rest] = dottedName.split('.');
 	if (!head) throw new Error(`emission: memberChainNode requires a name, got ${dottedName}`);
-
-	let node: EmissionNode = identifierNode(head);
-	for (const property of rest) {
-		node = {
-			type: 'MemberExpression',
-			object: node,
-			property: identifierNode(property),
-			computed: false,
-			optional: false,
-		};
-	}
-	return node;
+	return rest.reduce<Identifier | MemberExpression>(memberNode, identifierNode(head));
 }
 
-/**
- * `<object>.<property>` where the object is already a node.
- *
- * `memberChainNode` starts from a name, so it cannot reach a property of a call
- * or a `new` expression. The behavior emitter needs exactly that, for
- * `new Array(n).fill(undefined)`.
- */
-export function memberNode(object: EmissionNode, property: string): EmissionNode {
-	return {
-		type: 'MemberExpression',
-		object,
-		property: identifierNode(property),
-		computed: false,
-		optional: false,
-	};
+/** `<object>.<property>`. */
+export function memberNode(object: Expression, property: string): MemberExpression {
+	return b.MemberExpression({ object, property: identifierNode(property), computed: false });
+}
+
+/** `<object>[<property>]`. */
+export function computedMemberNode(object: Expression, property: Expression): MemberExpression {
+	return b.MemberExpression({ object, property, computed: true });
+}
+
+/** `<object>?.<property>`. */
+export function optionalMemberNode(object: Expression, property: string): ChainExpression {
+	return b.ChainExpression({
+		expression: { ...memberNode(object, property), optional: true },
+	});
+}
+
+/** `<object>?.[<property>]`. */
+export function optionalComputedMemberNode(
+	object: Expression,
+	property: Expression,
+): ChainExpression {
+	return b.ChainExpression({
+		expression: { ...computedMemberNode(object, property), optional: true },
+	});
 }
 
 /** `new <callee>(<args>)`. */
 export function newNode(
-	callee: EmissionNode,
-	callArguments: ReadonlyArray<EmissionNode>,
-): EmissionNode {
-	return { type: 'NewExpression', callee, arguments: [...callArguments] };
-}
-
-/**
- * `<left> <operator> <right>` for the short-circuiting operators.
- *
- * The behavior emitter builds `??`; the printer derives the parentheses that
- * mixing `??` with `&&`/`||` requires, which is the capability that retires the
- * hand-maintained precedence table.
- */
-export function logicalNode(
-	operator: '??' | '&&' | '||',
-	left: EmissionNode,
-	right: EmissionNode,
-): EmissionNode {
-	return { type: 'LogicalExpression', operator, left, right };
-}
-
-/** `...<argument>`, in a call-argument or array-element position. */
-export function spreadNode(argument: EmissionNode): EmissionNode {
-	return { type: 'SpreadElement', argument };
-}
-
-/**
- * `<operator><argument>` — the prefix operators emission builds, which today is
- * only `!` in front of a call.
- */
-export function unaryNode(operator: '!' | '-' | 'typeof' | 'void', argument: EmissionNode): EmissionNode {
-	return { type: 'UnaryExpression', operator, prefix: true, argument };
-}
-
-/**
- * `<object>[<property>]`, where the property is an expression rather than a
- * name.
- *
- * `memberNode` and `memberChainNode` both build the non-computed form, which
- * cannot index by a variable. The arm emitters need exactly that, for
- * `marklessBranchArms[arm]` and `value[key]`.
- */
-export function computedMemberNode(object: EmissionNode, property: EmissionNode): EmissionNode {
-	return {
-		type: 'MemberExpression',
-		object,
-		property,
-		computed: true,
-		optional: false,
-	};
-}
-
-/**
- * `(<params>) => <expression>` — the concise-body arrow.
- *
- * Only the expression body is built here. Emission has no arrow with a block
- * body: a site that needs statements builds a `FunctionExpression` through
- * `methodPropertyNode` instead.
- */
-export function arrowFunctionNode(
-	parameterNames: ReadonlyArray<string>,
-	body: EmissionNode,
-): EmissionNode {
-	return {
-		type: 'ArrowFunctionExpression',
-		id: null,
-		async: false,
-		generator: false,
-		expression: true,
-		params: parameterNames.map((name) => identifierNode(name)),
-		body,
-	};
+	callee: Expression,
+	callArguments: ReadonlyArray<Argument>,
+): NewExpression {
+	return b.NewExpression({ callee, arguments: [...callArguments] });
 }
 
 export function callNode(
-	callee: EmissionNode,
-	callArguments: ReadonlyArray<EmissionNode>,
-): EmissionNode {
-	return {
-		type: 'CallExpression',
-		callee,
-		arguments: [...callArguments],
-		optional: false,
-	};
+	callee: Expression,
+	callArguments: ReadonlyArray<Argument>,
+): CallExpression {
+	return b.CallExpression({ callee, arguments: [...callArguments] });
+}
+
+/** `...<argument>`, in a call-argument or array-element position. */
+export function spreadNode(argument: Expression): SpreadElement {
+	return b.SpreadElement({ argument });
+}
+
+/** `<left> <operator> <right>` for the short-circuiting operators. */
+export function logicalNode(
+	operator: LogicalOperator,
+	left: Expression,
+	right: Expression,
+): LogicalExpression {
+	return b.LogicalExpression({ operator, left, right });
+}
+
+/** `<left> <operator> <right>`; the printer derives the parentheses from precedence. */
+export function binaryNode(
+	operator: BinaryOperator,
+	left: Expression,
+	right: Expression,
+): BinaryExpression {
+	return b.BinaryExpression({ operator, left, right });
+}
+
+/** The operator each compound assignment applies. */
+const COMPOUND_OPERATORS: Readonly<
+	Record<CompoundAssignmentOperator, BinaryOperator | LogicalOperator>
+> = {
+	'**=': '**',
+	'&&=': '&&',
+	'||=': '||',
+	'??=': '??',
+	'+=': '+',
+	'-=': '-',
+	'*=': '*',
+	'/=': '/',
+	'%=': '%',
+	'&=': '&',
+	'|=': '|',
+	'^=': '^',
+	'<<=': '<<',
+	'>>=': '>>',
+	'>>>=': '>>>',
+};
+
+/** `<current> + <value>` for `+=`: what a compound assignment comes to. */
+export function compoundValueNode(
+	assignment: CompoundAssignmentOperator,
+	current: Expression,
+	value: Expression,
+): LogicalExpression | BinaryExpression {
+	const operator = COMPOUND_OPERATORS[assignment];
+	return operator === '&&' || operator === '||' || operator === '??'
+		? logicalNode(operator, current, value)
+		: binaryNode(operator, current, value);
+}
+
+export function unaryNode(operator: UnaryOperator, argument: Expression): UnaryExpression {
+	return b.UnaryExpression({ operator, prefix: true, argument });
 }
 
 /** `<test> ? <consequent> : <alternate>`. */
 export function conditionalNode(
-	test: EmissionNode,
-	consequent: EmissionNode,
-	alternate: EmissionNode,
-): EmissionNode {
-	return { type: 'ConditionalExpression', test, consequent, alternate };
+	test: Expression,
+	consequent: Expression,
+	alternate: Expression,
+): ConditionalExpression {
+	return b.ConditionalExpression({ test, consequent, alternate });
 }
 
-/**
- * `<left> <operator> <right>` for a non-short-circuiting operator.
- *
- * No parentheses are built here and none are needed: `preserveParens: false`
- * means the printer derives them from precedence, which is the capability that
- * retires the hand-maintained precedence table.
- */
-export function binaryNode(
-	operator: string,
-	left: EmissionNode,
-	right: EmissionNode,
-): EmissionNode {
-	return { type: 'BinaryExpression', operator, left, right };
+/** `(<params>) => <expression>`. */
+export function arrowFunctionNode(
+	parameterNames: ReadonlyArray<string>,
+	body: Expression,
+): ArrowFunctionExpression {
+	return b.ArrowFunctionExpression({
+		expression: true,
+		params: parameterNames.map(identifierNode),
+		body,
+	});
 }
 
-/**
- * `<object>?.<property>`, wrapped in the `ChainExpression` ESTree requires
- * around an optional member access. The wrapper is the whole chain, so this
- * builds the outermost link; a longer chain nests its non-optional links inside
- * `object` with `memberChainNode`.
- */
-export function optionalMemberNode(object: EmissionNode, property: string): EmissionNode {
-	return {
-		type: 'ChainExpression',
-		expression: {
-			type: 'MemberExpression',
-			object,
-			property: identifierNode(property),
-			computed: false,
-			optional: true,
-		},
-	};
-}
-
-/**
- * Attach a leading block comment to a statement.
- *
- * The printer takes comments from a node's own `comments` array, in the shape
- * the parser attaches — `leadingComments` is ignored, which was checked against
- * the installed the `@tsrx/yuku` printer while writing this. `value` is the text
- * between the delimiters and excludes them: passing `" marker "` prints a block
- * comment whose body is `" marker "`, with the printer supplying `slash-star`
- * and `star-slash` itself.
- */
-export function withLeadingBlockComment(node: EmissionNode, value: string): EmissionNode {
+/** A node with a block comment on its own line; `value` is the text between the delimiters. */
+export function withBlockComment<Commented extends Node>(
+	node: Commented,
+	position: 'before' | 'after',
+	value: string,
+): Commented {
 	return {
 		...node,
-		comments: [{ type: 'Block', position: 'before', sameLine: false, value }],
+		comments: [{ type: 'Block', position, sameLine: false, value, start: 0, end: 0 }],
 	};
 }
 
-/**
- * `<object>?.[<property>]` — the computed twin of `optionalMemberNode`, for a
- * key that is not identifier-shaped.
- */
-export function optionalComputedMemberNode(
-	object: EmissionNode,
-	property: EmissionNode,
-): EmissionNode {
-	return {
-		type: 'ChainExpression',
-		expression: {
-			type: 'MemberExpression',
-			object,
-			property,
-			computed: true,
-			optional: true,
-		},
-	};
+/** A property written with this key node. */
+export function objectPropertyNode(
+	key: Expression,
+	value: Expression,
+	form: { readonly computed?: boolean; readonly method?: boolean; readonly shorthand?: boolean } = {},
+): ObjectProperty {
+	return b.Property({ kind: 'init', key, value, ...form } as ObjectProperty) as ObjectProperty;
 }
 
-export function propertyNode(key: string, value: EmissionNode): EmissionNode {
-	return {
-		type: 'Property',
-		kind: 'init',
-		method: false,
-		shorthand: false,
-		computed: false,
-		key: identifierNode(key),
-		value,
-	};
+/** `key: <value>`, for a key that is a valid name. */
+export function propertyNode(key: string, value: Expression): ObjectProperty {
+	return objectPropertyNode(identifierNode(key), value);
 }
 
-/**
- * `"key": <value>` — a property whose key is a string literal rather than a
- * bare identifier.
- *
- * `propertyNode` builds the identifier form, which is only legal for
- * identifier-shaped names. Data tables emitted from `JSON.stringify` quote every
- * key, so `jsonValueNode` builds this form and never has to decide per key
- * whether a name is identifier-shaped.
- */
-export function stringKeyPropertyNode(key: string, value: EmissionNode): EmissionNode {
-	return {
-		type: 'Property',
-		kind: 'init',
-		method: false,
-		shorthand: false,
-		computed: false,
-		key: literalNode(key),
-		value,
-	};
+/** `"key": <value>`. */
+export function stringKeyPropertyNode(key: string, value: Expression): ObjectProperty {
+	return objectPropertyNode(literalNode(key), value);
+}
+
+/** `{ read }` rather than `{ read: read }`. */
+export function shorthandPropertyNode(name: string): ObjectProperty {
+	return objectPropertyNode(identifierNode(name), identifierNode(name), { shorthand: true });
+}
+
+/** A method-shorthand property: `update(value) { ... }`. */
+export function methodPropertyNode(
+	key: string,
+	parameterNames: ReadonlyArray<string>,
+	body: ReadonlyArray<BodyStatement>,
+): ObjectProperty {
+	return objectPropertyNode(
+		identifierNode(key),
+		b.FunctionExpression({
+			params: parameterNames.map(identifierNode),
+			body: blockStatementNode(body),
+		}),
+		{ method: true },
+	);
+}
+
+export function objectNode(properties: ReadonlyArray<ObjectPropertyKind>): ObjectExpression {
+	return b.ObjectExpression({ properties: [...properties] });
 }
 
 type JsonValue = string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue };
 
-/**
- * A JSON-shaped data table as nodes: what `JSON.stringify` would have written,
- * built for the printer instead.
- *
- * The value is round-tripped through `JSON.stringify` and `JSON.parse` before
- * any node is built, so the tree reproduces `JSON.stringify`'s own coercions —
- * `undefined` object properties dropped, `undefined` array elements as `null`,
- * `NaN` and `Infinity` as `null` — rather than a second, subtly different set.
- * The arm emitters' text path writes these tables with `JSON.stringify`, so
- * matching its semantics exactly is what makes the two paths comparable.
- *
- * Strings are built without `raw`, so the printer's `quotes` option governs
- * them, which under `EMISSION_PRINT_OPTIONS` means double quotes — the quoting
- * `JSON.stringify` also produces.
- */
-export function jsonValueNode(value: unknown): EmissionNode {
+/** What `JSON.stringify` would have written, as nodes. The round trip gives its coercions exactly: `undefined` properties dropped, `NaN` as `null`. */
+export function jsonValueNode(value: unknown): Expression {
 	const text = JSON.stringify(value);
 	if (text === undefined) {
 		throw new Error('emission: jsonValueNode requires a JSON-serializable value');
@@ -679,7 +558,7 @@ export function jsonValueNode(value: unknown): EmissionNode {
 	return jsonNode(JSON.parse(text) as JsonValue);
 }
 
-function jsonNode(value: JsonValue): EmissionNode {
+function jsonNode(value: JsonValue): Expression {
 	if (value === null) return literalNode(null);
 	if (Array.isArray(value)) return arrayNode(value.map((item) => jsonNode(item)));
 	if (typeof value === 'object') {
@@ -692,128 +571,85 @@ function jsonNode(value: JsonValue): EmissionNode {
 	return literalNode(value);
 }
 
-/**
- * A shorthand property: `{ read }` rather than `{ read: read }`.
- *
- * `shorthand: true` with `key` and `value` both naming the same identifier is
- * the shape the parser produces for authored shorthand, so the printer renders
- * it the same way whether the node was parsed or synthesized.
- */
-export function shorthandPropertyNode(name: string): EmissionNode {
-	return {
-		type: 'Property',
-		kind: 'init',
-		method: false,
-		shorthand: true,
-		computed: false,
-		key: identifierNode(name),
-		value: identifierNode(name),
-	};
+export function returnStatementNode(argument: Expression | null): ReturnStatement {
+	return b.ReturnStatement({ argument });
 }
 
-/** A method-shorthand property: `update(value) { ... }`. */
-export function methodPropertyNode(
-	key: string,
-	parameterNames: ReadonlyArray<string>,
-	body: ReadonlyArray<EmissionNode>,
-): EmissionNode {
-	return {
-		type: 'Property',
-		kind: 'init',
-		method: true,
-		shorthand: false,
-		computed: false,
-		key: identifierNode(key),
-		value: {
-			type: 'FunctionExpression',
-			id: null,
-			async: false,
-			generator: false,
-			params: parameterNames.map((name) => identifierNode(name)),
-			body: { type: 'BlockStatement', body: [...body] },
-		},
-	};
+export function declarationNode(
+	kind: VariableDeclarationKind,
+	name: string,
+	init: Expression,
+): VariableDeclaration {
+	return b.VariableDeclaration({
+		kind,
+		declarations: [b.VariableDeclarator({ id: identifierNode(name), init })],
+	});
 }
 
-export function objectNode(properties: ReadonlyArray<EmissionNode>): EmissionNode {
-	return { type: 'ObjectExpression', properties: [...properties] };
+/** `const <name> = <init>;` */
+export function constDeclarationNode(name: string, init: Expression): VariableDeclaration {
+	return declarationNode('const', name, init);
 }
 
-export function returnStatementNode(argument: EmissionNode): EmissionNode {
-	return { type: 'ReturnStatement', argument };
+/** `let <name> = <init>`, for a loop counter. */
+export function letDeclarationNode(name: string, init: Expression): VariableDeclaration {
+	return declarationNode('let', name, init);
 }
 
-/** `const <name> = <init>;` — the declaration kind most stage-1 emission builds. */
-export function constDeclarationNode(name: string, init: EmissionNode): EmissionNode {
-	return {
-		type: 'VariableDeclaration',
-		kind: 'const',
-		declarations: [{ type: 'VariableDeclarator', id: identifierNode(name), init }],
-	};
+/** `<argument>++` / `<argument>--`. */
+export function postfixUpdateNode(operator: UpdateOperator, argument: Expression): UpdateExpression {
+	return b.UpdateExpression({ operator, prefix: false, argument });
 }
 
-/**
- * `let <name> = <init>` — built only as a `for` initializer, where the loop
- * counter has to be reassignable.
- */
-export function letDeclarationNode(name: string, init: EmissionNode): EmissionNode {
-	return {
-		type: 'VariableDeclaration',
-		kind: 'let',
-		declarations: [{ type: 'VariableDeclarator', id: identifierNode(name), init }],
-	};
-}
-
-/** `<argument>++` / `<argument>--`, in the postfix position. */
-export function postfixUpdateNode(operator: '++' | '--', argument: EmissionNode): EmissionNode {
-	return { type: 'UpdateExpression', operator, prefix: false, argument };
-}
+/** A statement of a function's body. */
+export type BodyStatement = Statement | Directive;
 
 /** `{ <body> }` — a statement block. */
-export function blockStatementNode(body: ReadonlyArray<EmissionNode>): EmissionNode {
-	return { type: 'BlockStatement', body: [...body] };
+export function blockStatementNode(body: ReadonlyArray<BodyStatement>): BlockStatement {
+	return b.BlockStatement({ body: [...body] });
 }
 
-/**
- * `if (<test>) <consequent>` — no `else` arm.
- *
- * The consequent is a statement, not a list, because the emitted guards this
- * builds are single unbraced statements (`if (...) return index;`) and wrapping
- * them in a block would change the emitted bytes for no reason.
- */
-export function ifStatementNode(test: EmissionNode, consequent: EmissionNode): EmissionNode {
-	return { type: 'IfStatement', test, consequent, alternate: null };
+export function expressionStatementNode(expression: Expression): ExpressionStatement {
+	return b.ExpressionStatement({ expression, directive: null }) as ExpressionStatement;
 }
 
-/** `for (<init>; <test>; <update>) { <body> }` — the C-style counted loop. */
+export function awaitNode(argument: Expression): AwaitExpression {
+	return b.AwaitExpression({ argument });
+}
+
+/** `if (<test>) <consequent>` — no `else` arm. */
+export function ifStatementNode(test: Expression, consequent: Statement): IfStatement {
+	return b.IfStatement({ test, consequent });
+}
+
+/** `for (<init>; <test>; <update>) { <body> }`. */
 export function forStatementNode(
-	init: EmissionNode,
-	test: EmissionNode,
-	update: EmissionNode,
-	body: ReadonlyArray<EmissionNode>,
-): EmissionNode {
-	return { type: 'ForStatement', init, test, update, body: blockStatementNode(body) };
+	init: ForStatementInit,
+	test: Expression,
+	update: Expression,
+	body: ReadonlyArray<Statement>,
+): ForStatement {
+	return b.ForStatement({ init, test, update, body: blockStatementNode(body) });
 }
 
 /** `function <name>(<params>) { <body> }`, as a declaration statement. */
 export function functionDeclarationNode(
 	name: string,
 	parameterNames: ReadonlyArray<string>,
-	body: ReadonlyArray<EmissionNode>,
-): EmissionNode {
-	return {
-		type: 'FunctionDeclaration',
+	body: ReadonlyArray<BodyStatement>,
+	form: { readonly async?: boolean } = {},
+): FunctionDeclaration {
+	return b.FunctionDeclaration({
+		...form,
 		id: identifierNode(name),
-		async: false,
-		generator: false,
-		params: parameterNames.map((parameterName) => identifierNode(parameterName)),
-		body: { type: 'BlockStatement', body: [...body] },
-	};
+		params: parameterNames.map(identifierNode),
+		body: blockStatementNode(body),
+	});
 }
 
-/** `export <declaration>` — the named-export form with no specifier list. */
-export function exportNamedDeclarationNode(declaration: EmissionNode): EmissionNode {
-	return { type: 'ExportNamedDeclaration', specifiers: [], source: null, declaration };
+/** `export <declaration>`. */
+export function exportNamedDeclarationNode(declaration: Declaration): ExportNamedDeclaration {
+	return b.ExportNamedDeclaration({ declaration });
 }
 
 export type ModuleImportShape =
@@ -826,159 +662,122 @@ export type ModuleImportShape =
 			readonly source: string;
 	  };
 
-/**
- * `import x from "m"` / `import * as x from "m"` / `import { a as b } from "m"`
- * — the three shapes `symbol-modules.ts` builds as text in `emitModuleImport`.
- *
- * The module specifier is a synthesized literal with no `raw`, so it prints
- * double-quoted, matching the `JSON.stringify` the text path used.
- */
-export function moduleImportNode(moduleImport: ModuleImportShape): EmissionNode {
+/** `import x from "m"` / `import * as x from "m"` / `import { a as b } from "m"`. */
+export function moduleImportNode(moduleImport: ModuleImportShape): ImportDeclaration {
 	const local = identifierNode(moduleImport.localName);
-	const specifier: EmissionNode =
+	const specifier =
 		moduleImport.kind === 'default'
-			? { type: 'ImportDefaultSpecifier', local }
+			? b.ImportDefaultSpecifier({ local })
 			: moduleImport.kind === 'namespace'
-				? { type: 'ImportNamespaceSpecifier', local }
-				: {
-						type: 'ImportSpecifier',
-						imported: identifierNode(
-							moduleImport.importedName ?? moduleImport.localName,
-						),
+				? b.ImportNamespaceSpecifier({ local })
+				: b.ImportSpecifier({
+						imported: identifierNode(moduleImport.importedName ?? moduleImport.localName),
 						local,
-					};
+					});
 
-	return {
-		type: 'ImportDeclaration',
+	return b.ImportDeclaration({
 		specifiers: [specifier],
 		source: literalNode(moduleImport.source),
-	};
+	});
 }
 
 /** A `Program` wrapper for a printed module. */
-export function moduleProgramNode(body: ReadonlyArray<EmissionNode>): EmissionNode {
-	return { type: 'Program', sourceType: 'module', body: [...body] };
+export function moduleProgramNode(body: ReadonlyArray<ProgramStatement>): Program {
+	return b.Program({ sourceType: 'module', body: [...body] });
 }
 
 export type GraphReadCallInput = {
-	/**
-	 * The read callee. `symbol-modules.ts` emits `context.graph.read` at most
-	 * sites and a bound local `read` inside computed derive modules.
-	 */
+	/** `context.graph.read` at most sites, a bound local `read` inside computed derive modules. */
 	readonly callee: string;
 	readonly graphNodeId: string;
 	readonly path: ReadonlyArray<string>;
 };
 
-/**
- * `context.graph.read("id")` / `context.graph.read("id", ["a"])` — the shape
- * `graphReadCallSource` builds as text today, which omits the path argument
- * when the path is empty.
- */
-export function graphReadCall(input: GraphReadCallInput): EmissionNode {
+/** `context.graph.read("id")` / `context.graph.read("id", ["a"])`. */
+export function graphReadCall(input: GraphReadCallInput): CallExpression {
 	return callNode(memberChainNode(input.callee), [
 		literalNode(input.graphNodeId),
 		...(input.path.length === 0 ? [] : [stringArrayNode(input.path)]),
 	]);
 }
 
-export type GraphWriteCallInput = {
+type GraphTargetInput = {
 	readonly callee?: string;
 	/** Replaces `callee` with a computed receiver, such as a write-through facade. */
-	readonly calleeNode?: EmissionNode;
+	readonly calleeNode?: Expression;
 	readonly graphNodeId: string;
 	readonly path: ReadonlyArray<string>;
 	/** Replaces `path` when the path is computed at dispatch. */
-	readonly pathNode?: EmissionNode;
-	readonly value: EmissionNode;
+	readonly pathNode?: Expression;
 };
 
-/** `context.graph.write({ graphNodeId, path, value })`. */
-export function graphWriteCall(input: GraphWriteCallInput): EmissionNode {
-	return callNode(input.calleeNode ?? memberChainNode(input.callee ?? 'context.graph.write'), [
-		objectNode([
-			propertyNode('graphNodeId', literalNode(input.graphNodeId)),
-			propertyNode('path', input.pathNode ?? stringArrayNode(input.path)),
-			propertyNode('value', input.value),
-		]),
-	]);
+function graphTargetCall(
+	operation: 'write' | 'update' | 'delete' | 'call',
+	input: GraphTargetInput,
+	rest: ReadonlyArray<ObjectProperty>,
+): CallExpression {
+	return callNode(
+		input.calleeNode ?? memberChainNode(input.callee ?? `context.graph.${operation}`),
+		[
+			objectNode([
+				propertyNode('graphNodeId', literalNode(input.graphNodeId)),
+				propertyNode('path', input.pathNode ?? stringArrayNode(input.path)),
+				...rest,
+			]),
+		],
+	);
 }
 
-export type GraphUpdateCallInput = {
-	readonly callee?: string;
-	/** Replaces `callee` with a computed receiver, such as a write-through facade. */
-	readonly calleeNode?: EmissionNode;
-	readonly graphNodeId: string;
-	readonly path: ReadonlyArray<string>;
-	/** Replaces `path` when the path is computed at dispatch. */
-	readonly pathNode?: EmissionNode;
+export type GraphWriteCallInput = GraphTargetInput & { readonly value: Expression };
+
+/** `context.graph.write({ graphNodeId, path, value })`. */
+export function graphWriteCall(input: GraphWriteCallInput): CallExpression {
+	return graphTargetCall('write', input, [propertyNode('value', input.value)]);
+}
+
+type GraphUpdater = {
 	readonly returnValue: string;
 	/** The updater parameter name; `symbol-modules.ts` uses `value`. */
 	readonly parameterName?: string;
 	/** The expression the updater returns. */
-	readonly updateExpression: EmissionNode;
+	readonly updateExpression: Expression;
 };
 
-/**
- * `context.graph.update({ graphNodeId, path, returnValue, update(value) { ... } })`.
- */
-export function graphUpdateCall(input: GraphUpdateCallInput): EmissionNode {
-	const parameterName = input.parameterName ?? 'value';
-	return callNode(input.calleeNode ?? memberChainNode(input.callee ?? 'context.graph.update'), [
-		objectNode([
-			propertyNode('graphNodeId', literalNode(input.graphNodeId)),
-			propertyNode('path', input.pathNode ?? stringArrayNode(input.path)),
-			propertyNode('returnValue', literalNode(input.returnValue)),
-			methodPropertyNode(
-				'update',
-				[parameterName],
-				[returnStatementNode(input.updateExpression)],
-			),
-		]),
-	]);
+function updaterProperties(input: GraphUpdater): ObjectProperty[] {
+	return [
+		propertyNode('returnValue', literalNode(input.returnValue)),
+		methodPropertyNode(
+			'update',
+			[input.parameterName ?? 'value'],
+			[returnStatementNode(input.updateExpression)],
+		),
+	];
 }
 
-export type GraphDeleteCallInput = {
-	readonly callee?: string;
-	/** Replaces `callee` with a computed receiver, such as a write-through facade. */
-	readonly calleeNode?: EmissionNode;
-	readonly graphNodeId: string;
-	readonly path: ReadonlyArray<string>;
-	/** Replaces `path` when the path is computed at dispatch. */
-	readonly pathNode?: EmissionNode;
-};
+export type GraphUpdateCallInput = GraphTargetInput & GraphUpdater;
+
+/** `context.graph.update({ graphNodeId, path, returnValue, update(value) { ... } })`. */
+export function graphUpdateCall(input: GraphUpdateCallInput): CallExpression {
+	return graphTargetCall('update', input, updaterProperties(input));
+}
+
+export type GraphDeleteCallInput = GraphTargetInput;
 
 /** `context.graph.delete({ graphNodeId, path })`. */
-export function graphDeleteCall(input: GraphDeleteCallInput): EmissionNode {
-	return callNode(input.calleeNode ?? memberChainNode(input.callee ?? 'context.graph.delete'), [
-		objectNode([
-			propertyNode('graphNodeId', literalNode(input.graphNodeId)),
-			propertyNode('path', input.pathNode ?? stringArrayNode(input.path)),
-		]),
-	]);
+export function graphDeleteCall(input: GraphDeleteCallInput): CallExpression {
+	return graphTargetCall('delete', input, []);
 }
 
-export type GraphMethodCallInput = {
-	readonly callee?: string;
-	/** Replaces `callee` with a computed receiver, such as a write-through facade. */
-	readonly calleeNode?: EmissionNode;
-	readonly graphNodeId: string;
-	readonly path: ReadonlyArray<string>;
-	/** Replaces `path` when the path is computed at dispatch. */
-	readonly pathNode?: EmissionNode;
+export type GraphMethodCallInput = GraphTargetInput & {
 	readonly method: string;
-	readonly args: ReadonlyArray<EmissionNode>;
+	readonly args: ReadonlyArray<Argument>;
 };
 
 /** `context.graph.call({ graphNodeId, path, method, args: [...] })`. */
-export function graphMethodCall(input: GraphMethodCallInput): EmissionNode {
-	return callNode(input.calleeNode ?? memberChainNode(input.callee ?? 'context.graph.call'), [
-		objectNode([
-			propertyNode('graphNodeId', literalNode(input.graphNodeId)),
-			propertyNode('path', input.pathNode ?? stringArrayNode(input.path)),
-			propertyNode('method', literalNode(input.method)),
-			propertyNode('args', arrayNode(input.args)),
-		]),
+export function graphMethodCall(input: GraphMethodCallInput): CallExpression {
+	return graphTargetCall('call', input, [
+		propertyNode('method', literalNode(input.method)),
+		propertyNode('args', arrayNode(input.args)),
 	]);
 }
 
@@ -986,46 +785,20 @@ export type ScalarWriteCallInput = {
 	readonly callee?: string;
 	readonly contextName?: string;
 	readonly graphNodeId: string;
-} & (
-	| { readonly value: EmissionNode; readonly returnValue?: undefined }
-	| {
-			readonly value?: undefined;
-			readonly returnValue: string;
-			readonly parameterName?: string;
-			readonly updateExpression: EmissionNode;
-	  }
-);
+} & ({ readonly value: Expression; readonly returnValue?: undefined } | (GraphUpdater & { readonly value?: undefined }));
 
-/**
- * The scalar-leaf write `symbol-modules.ts` emits for a single path-free write:
- * `marklessWriteScalar(context, { graphNodeId, value })`, or its updater form
- * `marklessWriteScalar(context, { graphNodeId, returnValue, update(value) { ... } })`.
- */
-export function graphScalarWriteCall(input: ScalarWriteCallInput): EmissionNode {
-	const properties: EmissionNode[] = [
-		propertyNode('graphNodeId', literalNode(input.graphNodeId)),
-	];
-
-	if (input.value !== undefined) {
-		properties.push(propertyNode('value', input.value));
-	} else {
-		properties.push(propertyNode('returnValue', literalNode(input.returnValue)));
-		properties.push(
-			methodPropertyNode(
-				'update',
-				[input.parameterName ?? 'value'],
-				[returnStatementNode(input.updateExpression)],
-			),
-		);
-	}
-
+/** `marklessWriteScalar(context, { graphNodeId, value })`, or its updater form. */
+export function graphScalarWriteCall(input: ScalarWriteCallInput): CallExpression {
 	return callNode(memberChainNode(input.callee ?? 'marklessWriteScalar'), [
 		identifierNode(input.contextName ?? 'context'),
-		objectNode(properties),
+		objectNode([
+			propertyNode('graphNodeId', literalNode(input.graphNodeId)),
+			...(input.value !== undefined
+				? [propertyNode('value', input.value)]
+				: updaterProperties(input)),
+		]),
 	]);
 }
-
-// ---------------------------------------------------------------------------
 
 function symbolLabel(site: EmissionSite): string {
 	return site.symbolId ? ` symbol "${site.symbolId}"` : ' this module';

@@ -5,6 +5,7 @@
 // Vite's module-runner protocol.
 import { readFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
+import { isMarklessSourceFile } from '@markless/compiler/source-files';
 import { dirname, isAbsolute, join } from 'pathe';
 import { moduleRunnerTransform } from 'vite';
 import {
@@ -31,12 +32,11 @@ import {
 import { isRelativeImport as isRelative, normalizeVirtualId, pathname } from '../virtual-ids.ts';
 import {
 	createLinkedModuleInterfaces,
-	isTsrxModule,
 	type DelegateSpecifierResolve,
 } from './linked-interfaces.ts';
 
 // Every extension whose file is authored source rather than runnable JavaScript.
-const SOURCE_MODULE = /\.(?:m|c)?tsx?$|\.tsrx$/;
+const isSourceModule = (file: string) => /\.(?:m|c)?tsx?$/.test(file) || isMarklessSourceFile(file);
 
 export type { DelegateSpecifierResolve };
 
@@ -63,7 +63,7 @@ export function marklessRuntimeSpecifierId(specifier: string): string | undefine
 
 export function createBuildDelegateLoader(): BuildDelegateLoader {
 	const evaluator = new ESModulesEvaluator();
-	// Compiling one `.tsrx` mints the sibling modules its code imports; they have
+	// Compiling one `.tsui` mints the sibling modules its code imports; they have
 	// no file behind them, so their code is kept here rather than read back.
 	let virtualSources = new Map<string, string>();
 	let graph = new Map<string, Promise<Record<string, unknown>>>();
@@ -91,7 +91,7 @@ export function createBuildDelegateLoader(): BuildDelegateLoader {
 		if (sharedInlineSources !== null) return sharedInlineSources;
 		const file = pathname(id);
 		const source = await readFile(file, 'utf8');
-		if (!isTsrxModule(file)) return await stripEmittedTypes(source, file);
+		if (!isMarklessSourceFile(file)) return await stripEmittedTypes(source, file);
 		const importedModuleInterfaces = await linkedInterfaces.importedInterfacesFor(
 			file,
 			source,
@@ -134,7 +134,7 @@ export function createBuildDelegateLoader(): BuildDelegateLoader {
 		const resolved = runtimeId ?? (await resolvedSource(specifier, importer, resolve));
 		if (resolved === undefined) return await import(specifier);
 		if (!isAbsolute(pathname(resolved))) return await import(resolved);
-		return SOURCE_MODULE.test(pathname(resolved))
+		return isSourceModule(pathname(resolved))
 			? await load(resolved, resolve, root)
 			: await import(pathToFileURL(pathname(resolved)).href);
 	}

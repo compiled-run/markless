@@ -14,7 +14,7 @@ export function VisuallyHidden({ children }) @{
 
 const fieldModule = `
 import { state } from '@markless/core';
-import { VisuallyHidden } from './visually-hidden.tsrx';
+import { VisuallyHidden } from './visually-hidden.tsui';
 
 export function Field({ onKeydown, ...rest }) @{
 	let moves = state(0);
@@ -50,15 +50,15 @@ const guardedKeydownPolicy = {
 
 async function compileField() {
 	const wrapper = await compileTsrxModule({
-		filename: 'src/visually-hidden.tsrx',
+		filename: 'src/visually-hidden.tsui',
 		source: wrapperModule,
 		symbols: [],
 	});
 	return compileTsrxModule({
-		filename: 'src/field.tsrx',
+		filename: 'src/field.tsui',
 		source: fieldModule,
 		symbols: [],
-		importedModuleInterfaces: { './visually-hidden.tsrx': wrapper.moduleGraphInterface },
+		importedModuleInterfaces: { './visually-hidden.tsui': wrapper.moduleGraphInterface },
 	});
 }
 

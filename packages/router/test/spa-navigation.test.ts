@@ -20,7 +20,7 @@ describe('SPA navigation', () => {
 			manifest: {
 				routes: [
 					{
-						file: 'pages/about.tsrx',
+						file: 'pages/about.tsui',
 						params: [],
 						pathname: '/about',
 						pattern: '/about',
@@ -29,7 +29,7 @@ describe('SPA navigation', () => {
 				statusPages: {},
 			},
 			pageModuleLoaders: {
-				'pages/about.tsrx': async () => ({ default: component('about') }),
+				'pages/about.tsui': async () => ({ default: component('about') }),
 			},
 			window: {
 				document,
@@ -44,7 +44,7 @@ describe('SPA navigation', () => {
 		await event.intercepted?.handler();
 
 		expect(update?.route).toEqual({
-			file: 'pages/about.tsrx',
+			file: 'pages/about.tsui',
 			params: {},
 			status: 200,
 			url: 'http://marklessrouter.test/about',
@@ -61,7 +61,7 @@ describe('SPA navigation', () => {
 		const route = aboutRouteContext();
 		const context = {
 			...route,
-			pageModuleLoaders: { 'pages/about.tsrx': () => Promise.reject(gone) },
+			pageModuleLoaders: { 'pages/about.tsui': () => Promise.reject(gone) },
 			window: { ...route.window, location: { href: 'http://marklessrouter.test/', assign } },
 		};
 		const event = navigateEvent('http://marklessrouter.test/about', {
@@ -95,7 +95,7 @@ describe('SPA navigation', () => {
 			manifest: {
 				routes: [
 					{
-						file: 'pages/about.tsrx',
+						file: 'pages/about.tsui',
 						params: [],
 						pathname: '/about',
 						pattern: '/about',
@@ -131,9 +131,9 @@ describe('SPA navigation', () => {
 
 		await __marklessRouterStartSpaNavigation({
 			pageModuleLoaders: {
-				'pages/index.tsrx': async () => ({ default: component('home') }),
+				'pages/index.tsui': async () => ({ default: component('home') }),
 			},
-			routeFileIds: ['/pages/index.tsrx'],
+			routeFileIds: ['/pages/index.tsui'],
 			window: runtimeWindow,
 		});
 		await __marklessRouterStartSpaNavigation({
@@ -183,9 +183,9 @@ describe('SPA navigation', () => {
 
 		await __marklessRouterStartSpaNavigation({
 			pageModuleLoaders: {
-				'pages/about.tsrx': async () => ({ default: component('about') }),
+				'pages/about.tsui': async () => ({ default: component('about') }),
 			},
-			routeFileIds: ['/pages/about.tsrx'],
+			routeFileIds: ['/pages/about.tsui'],
 			window: runtimeWindow,
 		});
 
@@ -211,12 +211,12 @@ describe('SPA navigation', () => {
 
 		await __marklessRouterStartSpaNavigation({
 			pageModuleLoaders: {
-				'pages/about.tsrx': async () => ({ default: component('about') }),
+				'pages/about.tsui': async () => ({ default: component('about') }),
 			},
 			preloadRouteModule(file) {
 				preloadedRoutes.push(file);
 			},
-			routeFileIds: ['/pages/about.tsrx'],
+			routeFileIds: ['/pages/about.tsui'],
 			window: runtimeWindow,
 		});
 
@@ -227,7 +227,7 @@ describe('SPA navigation', () => {
 		);
 		clickListener()?.(event as never);
 
-		expect(preloadedRoutes).toEqual(['pages/about.tsrx']);
+		expect(preloadedRoutes).toEqual(['pages/about.tsui']);
 		expect(navigatedUrls.map((navigation) => navigation.url)).toEqual([
 			'http://marklessrouter.test/about',
 		]);
@@ -255,9 +255,9 @@ describe('SPA navigation', () => {
 
 		await __marklessRouterStartSpaNavigation({
 			pageModuleLoaders: {
-				'pages/about.tsrx': async () => ({ default: component('about') }),
+				'pages/about.tsui': async () => ({ default: component('about') }),
 			},
-			routeFileIds: ['/pages/about.tsrx'],
+			routeFileIds: ['/pages/about.tsui'],
 			window: runtimeWindow,
 		});
 
@@ -297,9 +297,9 @@ describe('SPA navigation', () => {
 
 		await __marklessRouterStartSpaNavigation({
 			pageModuleLoaders: {
-				'pages/about.tsrx': async () => ({ default: component('about') }),
+				'pages/about.tsui': async () => ({ default: component('about') }),
 			},
-			routeFileIds: ['/pages/about.tsrx'],
+			routeFileIds: ['/pages/about.tsui'],
 			window: runtimeWindow,
 		});
 
@@ -395,9 +395,9 @@ describe('SPA navigation', () => {
 		await __marklessRouterStartSpaNavigation({
 			documentNavigation: 'document',
 			pageModuleLoaders: {
-				'pages/about.tsrx': async () => ({ default: component('about') }),
+				'pages/about.tsui': async () => ({ default: component('about') }),
 			},
-			routeFileIds: ['/pages/about.tsrx'],
+			routeFileIds: ['/pages/about.tsui'],
 			window: runtime.runtimeWindow,
 		});
 
@@ -444,7 +444,7 @@ describe('SPA navigation', () => {
 		await event.intercepted?.handler();
 
 		expect(update?.route).toEqual({
-			file: 'pages/about.tsrx',
+			file: 'pages/about.tsui',
 			params: {},
 			status: 200,
 			url: 'http://marklessrouter.test/about',
@@ -496,13 +496,13 @@ describe('SPA navigation', () => {
 			manifest: {
 				routes: [
 					{
-						file: 'pages/slow.tsrx',
+						file: 'pages/slow.tsui',
 						params: [],
 						pathname: '/slow',
 						pattern: '/slow',
 					},
 					{
-						file: 'pages/fast.tsrx',
+						file: 'pages/fast.tsui',
 						params: [],
 						pathname: '/fast',
 						pattern: '/fast',
@@ -511,8 +511,8 @@ describe('SPA navigation', () => {
 				statusPages: {},
 			},
 			pageModuleLoaders: {
-				'pages/fast.tsrx': async () => ({ default: component('fast') }),
-				'pages/slow.tsrx': () => slowPage.promise,
+				'pages/fast.tsui': async () => ({ default: component('fast') }),
+				'pages/slow.tsui': () => slowPage.promise,
 			},
 			window: {
 				document,
@@ -535,13 +535,13 @@ describe('SPA navigation', () => {
 		slowPage.resolve({ default: component('slow') });
 		await slowNavigation;
 
-		expect(updates.map((update) => update.route.file)).toEqual(['pages/fast.tsrx']);
+		expect(updates.map((update) => update.route.file)).toEqual(['pages/fast.tsui']);
 	});
 
 	it('leaves status-page fallback paths to document navigation', () => {
 		const context = aboutRouteContext({
 			statusPages: {
-				notFound: 'pages/404.tsrx',
+				notFound: 'pages/404.tsui',
 			},
 		});
 		const event = navigateEvent('http://marklessrouter.test/missing', {
@@ -654,9 +654,9 @@ async function startClickNavigation() {
 	const runtime = clickNavigationRuntime();
 	await __marklessRouterStartSpaNavigation({
 		pageModuleLoaders: {
-			'pages/about.tsrx': async () => ({ default: component('about') }),
+			'pages/about.tsui': async () => ({ default: component('about') }),
 		},
-		routeFileIds: ['/pages/about.tsrx'],
+		routeFileIds: ['/pages/about.tsui'],
 		window: runtime.runtimeWindow,
 	});
 	return runtime;
@@ -710,7 +710,7 @@ function aboutRouteContext(
 		manifest: {
 			routes: [
 				{
-					file: 'pages/about.tsrx',
+					file: 'pages/about.tsui',
 					params: [],
 					pathname: '/about',
 					pattern: '/about',
@@ -719,7 +719,7 @@ function aboutRouteContext(
 			statusPages: options.statusPages ?? {},
 		},
 		pageModuleLoaders: {
-			'pages/about.tsrx': async () => ({ default: component('about') }),
+			'pages/about.tsui': async () => ({ default: component('about') }),
 		},
 		window: {
 			document: options.document ?? new EventTarget(),
@@ -751,11 +751,11 @@ describe('hash mode', () => {
 			mode: 'hash',
 			documentModuleLoader: async () => ({ default: component('document') }),
 			manifest: buildRouteManifestFromFileIds([
-				'pages/index.tsrx',
-				'pages/r/[repo]/issues.tsrx',
+				'pages/index.tsui',
+				'pages/r/[repo]/issues.tsui',
 			]),
 			pageModuleLoaders: {
-				'pages/r/[repo]/issues.tsrx': async () => ({ default: component('issues') }),
+				'pages/r/[repo]/issues.tsui': async () => ({ default: component('issues') }),
 			},
 			window: {
 				document,
@@ -770,7 +770,7 @@ describe('hash mode', () => {
 		expect(handleNavigateEvent(event, context as never)).toBe(true);
 		await event.intercepted?.handler();
 		expect(update?.route).toMatchObject({
-			file: 'pages/r/[repo]/issues.tsrx',
+			file: 'pages/r/[repo]/issues.tsui',
 			params: { repo: 'alpha' },
 		});
 	});
@@ -800,16 +800,16 @@ describe('hash mode', () => {
 
 		await __marklessRouterStartSpaNavigation({
 			pageModuleLoaders: {
-				'pages/r/[repo]/issues.tsrx': async () => ({ default: component('issues') }),
+				'pages/r/[repo]/issues.tsui': async () => ({ default: component('issues') }),
 			},
-			routeFileIds: ['/pages/index.tsrx', '/pages/r/[repo]/issues.tsrx'],
+			routeFileIds: ['/pages/index.tsui', '/pages/r/[repo]/issues.tsui'],
 			window: runtimeWindow,
 		});
 		await new Promise((resolve) => setTimeout(resolve, 0));
 
 		expect(fetchedPaths).toEqual([]);
 		expect(update?.route).toMatchObject({
-			file: 'pages/r/[repo]/issues.tsrx',
+			file: 'pages/r/[repo]/issues.tsui',
 			params: { repo: 'alpha' },
 		});
 		expect(update?.page.default()).toBe('issues');
@@ -820,8 +820,8 @@ describe('hash mode', () => {
 			mode: 'hash',
 			documentModuleLoader: async () => ({}),
 			manifest: buildRouteManifestFromFileIds([
-				'pages/index.tsrx',
-				'pages/r/[repo]/issues.tsrx',
+				'pages/index.tsui',
+				'pages/r/[repo]/issues.tsui',
 			]),
 			pageModuleLoaders: {},
 			window: {
@@ -839,7 +839,7 @@ describe('hash mode', () => {
 		const context = {
 			mode: 'hash',
 			documentModuleLoader: async () => ({}),
-			manifest: buildRouteManifestFromFileIds(['pages/index.tsrx']),
+			manifest: buildRouteManifestFromFileIds(['pages/index.tsui']),
 			pageModuleLoaders: {},
 			window: {
 				document: new EventTarget(),
@@ -857,8 +857,8 @@ describe('hash mode', () => {
 		const context = {
 			mode: 'hash',
 			documentModuleLoader: async () => ({}),
-			manifest: buildRouteManifestFromFileIds(['pages/index.tsrx', 'pages/[...all].tsrx']),
-			pageModuleLoaders: { 'pages/[...all].tsrx': async () => ({}) },
+			manifest: buildRouteManifestFromFileIds(['pages/index.tsui', 'pages/[...all].tsui']),
+			pageModuleLoaders: { 'pages/[...all].tsui': async () => ({}) },
 			window: {
 				document: new EventTarget(),
 				location: { href: 'http://marklessrouter.test/' },
@@ -882,7 +882,7 @@ describe('hash mode', () => {
 		try {
 			const context = {
 				documentModuleLoader: async () => ({}),
-				manifest: buildRouteManifestFromFileIds(['pages/index.tsrx']),
+				manifest: buildRouteManifestFromFileIds(['pages/index.tsui']),
 				pageModuleLoaders: {},
 				window: {
 					document: new EventTarget(),

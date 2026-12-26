@@ -1,10 +1,11 @@
+import { walk, type BinaryExpression, type CallExpression, type IfStatement, type Node } from 'yuku';
 import {
-	asNodes,
 	childNodes,
 	getIdentifierName,
 	isFunctionNode,
+	memberKey,
 	walkNode,
-	type AnyNode,
+	type FunctionNode,
 } from '../../ast/nodes.ts';
 import { expressionSource, sourceSpan } from '../../ast/source.ts';
 import {
@@ -28,14 +29,11 @@ import type { WalkState } from './types.ts';
 // element, and that edge is collected in collect-components.
 export function unextractableSyncPolicyDiagnostic(
 	attributeName: string,
-	value: AnyNode | undefined,
-	handlers: ReadonlyArray<AnyNode>,
+	value: Node | undefined,
+	handlers: ReadonlyArray<Node>,
 	state: Pick<WalkState, 'filename' | 'source'>,
 ): SemanticGraphDiagnostic {
-	const detached = firstDetachedSyncPolicyReference({
-		type: 'ArrayExpression',
-		elements: handlers,
-	} as AnyNode);
+	const detached = firstDetachedSyncPolicyReference(...handlers);
 	if (detached) {
 		const source = state.source.slice(detached.start, detached.end).trim();
 		return {
@@ -90,7 +88,7 @@ export function unextractableSyncPolicyDiagnostic(
 
 export type StraySyncPolicyCall = {
 	readonly action: SemanticSyncPolicyAction;
-	readonly node: AnyNode;
+	readonly node: Node;
 	readonly eventParam: string;
 	readonly reason: SyncPolicyRefusal;
 };
@@ -142,23 +140,24 @@ function fallbackSpan(filename: string): SourceSpan {
 }
 
 export function extractSyncPolicy(
-	node: AnyNode | undefined,
+	node: Node | undefined,
 	state: Pick<WalkState, 'graph' | 'source' | 'currentComponentName'>,
 ): SemanticSyncPolicy | undefined {
-	if (!node) return undefined;
-
-	const eventParam = getIdentifierName(asNodes(node.params)[0]) ?? 'event';
-	return locateSyncPolicy(node.body as AnyNode | undefined, eventParam, state)?.policy;
+	return isFunctionNode(node)
+		? locateSyncPolicy(node.body, eventParameter(node), state)?.policy
+		: undefined;
 }
 
+const eventParameter = ({ params }: FunctionNode): string => getIdentifierName(params[0]) ?? 'event';
+
 export function uncoveredSyncPolicyCall(
-	node: AnyNode | undefined,
+	node: Node | undefined,
 	state: Pick<WalkState, 'graph' | 'source' | 'currentComponentName'>,
 ): StraySyncPolicyCall | null {
-	if (!node) return null;
+	if (!isFunctionNode(node)) return null;
 
-	const eventParam = getIdentifierName(asNodes(node.params)[0]) ?? 'event';
-	const body = node.body as AnyNode | undefined;
+	const eventParam = eventParameter(node);
+	const { body } = node;
 	const located = locateSyncPolicy(body, eventParam, state);
 	if (!located) return null;
 
@@ -175,14 +174,14 @@ export function uncoveredSyncPolicyCall(
 }
 
 // A cancel on a nested binding that reuses the event parameter's name: it may or may not be the event, so it is refused.
-function shadowedSyncPolicyCall(node: AnyNode | undefined): StraySyncPolicyCall | null {
-	if (!node) return null;
-	const eventParam = getIdentifierName(asNodes(node.params)[0]) ?? 'event';
-	const body = node.body as AnyNode | undefined;
+function shadowedSyncPolicyCall(node: Node): StraySyncPolicyCall | null {
+	if (!isFunctionNode(node)) return null;
+	const eventParam = eventParameter(node);
+	const { body } = node;
 	const own = new Set(syncActionCallNodes(body, eventParam, ALL_SYNC_POLICY_ACTIONS));
 	let found: StraySyncPolicyCall | null = null;
 	walkNode(body, (candidate) => {
-		if (found || own.has(candidate)) return;
+		if (found || candidate.type !== 'CallExpression' || own.has(candidate)) return;
 		const action = syncActionCall(candidate, eventParam);
 		if (action) found = { action, node: candidate, eventParam, reason: 'shadowed-event-name' };
 	});
@@ -194,26 +193,24 @@ const ALL_SYNC_POLICY_ACTIONS: ReadonlySet<SemanticSyncPolicyAction> = new Set([
 	'stopPropagation',
 ]);
 
-export function hasSyncEventPolicyCandidate(node: AnyNode | undefined): boolean {
+const isSyncPolicyAction = (name: string | null): name is SemanticSyncPolicyAction =>
+	name === 'preventDefault' || name === 'stopPropagation';
+
+export function hasSyncEventPolicyCandidate(node: Node | undefined): boolean {
 	return firstSyncPolicyActionCall(node) !== null;
 }
 
 export function firstSyncPolicyActionCall(
-	node: AnyNode | undefined,
-): { readonly action: SemanticSyncPolicyAction; readonly node: AnyNode } | null {
-	let found: { readonly action: SemanticSyncPolicyAction; readonly node: AnyNode } | null = null;
+	node: Node | undefined,
+): { readonly action: SemanticSyncPolicyAction; readonly node: CallExpression } | null {
+	let found: { readonly action: SemanticSyncPolicyAction; readonly node: CallExpression } | null =
+		null;
 
 	walkNode(node, (candidate) => {
-		if (found) return;
-		if (candidate.type !== 'CallExpression') return;
-
-		const callee = unwrapParens(candidate.callee as AnyNode | undefined);
-		if (callee?.type !== 'MemberExpression') return;
-
-		const propertyName = getStaticPropertyName(callee.property as AnyNode | undefined);
-		if (propertyName === 'preventDefault' || propertyName === 'stopPropagation') {
-			found = { action: propertyName, node: candidate };
-		}
+		if (found || candidate.type !== 'CallExpression') return;
+		const callee = unwrapParens(candidate.callee);
+		const action = callee.type === 'MemberExpression' ? memberKey(callee) : null;
+		if (isSyncPolicyAction(action)) found = { action, node: candidate };
 	});
 
 	return found;
@@ -221,32 +218,32 @@ export function firstSyncPolicyActionCall(
 
 // The cancel calls the policy already runs, so the lazy handler can drop them.
 export function extractedSyncPolicyActionCalls(
-	node: AnyNode | undefined,
+	node: Node | undefined,
 	eventParam: string,
 	actions: ReadonlySet<SemanticSyncPolicyAction>,
 	state: Pick<WalkState, 'graph' | 'source' | 'currentComponentName'>,
-): AnyNode[] {
+): Node[] {
 	if (!node || actions.size === 0) return [];
 	// Calls after the first plain statement stay in the lazy handler, as they always have.
-	const statements = node.type === 'BlockStatement' ? asNodes(node.body) : [node];
-	const horizon = statements.find(
+	const horizon = handlerStatements(node).find(
 		(statement) =>
 			statement.type !== 'IfStatement' &&
-			!syncActionCall(
-				statement.type === 'ExpressionStatement'
-					? (statement.expression as AnyNode | undefined)
-					: statement,
-				eventParam,
-			),
+			!syncActionCall(statementExpression(statement), eventParam),
 	);
 	const end = horizon?.start ?? Number.POSITIVE_INFINITY;
 	return (locateSyncPolicy(node, eventParam, state)?.calls ?? []).filter((call) => {
 		const action = syncActionCall(call, eventParam);
-		return action !== null && actions.has(action) && (call.start ?? 0) < end;
+		return action !== null && actions.has(action) && call.start < end;
 	});
 }
 
-export function firstDetachedSyncPolicyReference(node: AnyNode | undefined): {
+const handlerStatements = (body: Node): ReadonlyArray<Node> =>
+	body.type === 'BlockStatement' ? body.body : [body];
+
+const statementExpression = (statement: Node): Node =>
+	statement.type === 'ExpressionStatement' ? statement.expression : statement;
+
+export function firstDetachedSyncPolicyReference(...nodes: ReadonlyArray<Node>): {
 	readonly action: SemanticSyncPolicyAction;
 	readonly alias: string;
 	readonly start: number;
@@ -259,32 +256,26 @@ export function firstDetachedSyncPolicyReference(node: AnyNode | undefined): {
 		end: number;
 	} | null = null;
 
-	walkNode(node, (candidate) => {
-		if (detached || candidate.type !== 'VariableDeclarator') return;
-		const alias = getIdentifierName(candidate.id as AnyNode | undefined);
-		const init = candidate.init as AnyNode | undefined;
-		const target = unwrapParens(init);
-		if (!alias || target?.type !== 'MemberExpression') return;
+	const visit = (candidate: Node): void => {
+		if (detached || candidate.type !== 'VariableDeclarator' || !candidate.init) return;
+		const alias = getIdentifierName(candidate.id);
+		const target = unwrapParens(candidate.init);
+		if (!alias || target.type !== 'MemberExpression') return;
 
-		const action = getStaticPropertyName(target.property as AnyNode | undefined);
-		if (action !== 'preventDefault' && action !== 'stopPropagation') return;
-		if (!callsIdentifier(node, alias)) return;
+		const action = memberKey(target);
+		if (!isSyncPolicyAction(action) || !nodes.some((node) => callsIdentifier(node, alias))) return;
 
-		detached = {
-			action,
-			alias,
-			start: candidate.start ?? init?.start ?? 0,
-			end: candidate.end ?? init?.end ?? 0,
-		};
-	});
+		detached = { action, alias, start: candidate.start, end: candidate.end };
+	};
+	for (const node of nodes) walkNode(node, visit);
 
 	return detached;
 }
 
 type SyncPolicyLocation = {
 	readonly policy: SemanticSyncPolicy;
-	readonly calls: ReadonlyArray<AnyNode>;
-	readonly refused: ReadonlyMap<AnyNode, SyncPolicyRefusal>;
+	readonly calls: ReadonlyArray<Node>;
+	readonly refused: ReadonlyMap<Node, SyncPolicyRefusal>;
 };
 
 export type SyncPolicyRefusal =
@@ -297,8 +288,8 @@ type SyncPolicyScan = {
 	readonly eventParam: string;
 	readonly state: Pick<WalkState, 'graph' | 'source' | 'currentComponentName'>;
 	readonly branches: SemanticSyncPolicyBranch[];
-	readonly calls: AnyNode[];
-	readonly refused: Map<AnyNode, SyncPolicyRefusal>;
+	readonly calls: Node[];
+	readonly refused: Map<Node, SyncPolicyRefusal>;
 	mayHaveWritten: boolean;
 };
 
@@ -306,13 +297,12 @@ type SyncPolicyScan = {
 // them before the handler runs, so a guard is folded only when that is the same
 // answer the handler would reach at that statement.
 function locateSyncPolicy(
-	body: AnyNode | undefined,
+	body: Node | null | undefined,
 	eventParam: string,
 	state: Pick<WalkState, 'graph' | 'source' | 'currentComponentName'>,
 ): SyncPolicyLocation | undefined {
 	if (!body || rebindsName(body, eventParam)) return undefined;
 
-	const statements = body.type === 'BlockStatement' ? asNodes(body.body) : [body];
 	const scan: SyncPolicyScan = {
 		eventParam,
 		state,
@@ -323,21 +313,18 @@ function locateSyncPolicy(
 	};
 	// A cancel after `if (guard) return;` runs only where every guard before it is false.
 	const guards: SemanticSyncPolicyCondition[] = [];
-	for (const statement of statements) {
+	for (const statement of handlerStatements(body)) {
 		if (statement.type === 'IfStatement') {
 			scanIfStatement(statement, guards, scan, true);
 		} else {
-			const expression =
-				statement.type === 'ExpressionStatement'
-					? (statement.expression as AnyNode | undefined)
-					: statement;
+			const expression = statementExpression(statement);
 			const action = syncActionCall(expression, eventParam);
-			if (action && expression) {
+			if (action) {
 				scan.branches.push({
 					when: guardedCondition(guards, { type: 'constant-truthy', value: true }),
 					actions: [action],
 				});
-				scan.calls.push(unwrapParens(expression) ?? expression);
+				scan.calls.push(unwrapParens(expression));
 				continue;
 			}
 		}
@@ -349,14 +336,12 @@ function locateSyncPolicy(
 }
 
 function scanIfStatement(
-	statement: AnyNode,
+	statement: IfStatement,
 	guards: SemanticSyncPolicyCondition[],
 	scan: SyncPolicyScan,
 	topLevel: boolean,
 ): void {
-	const consequent = statement.consequent as AnyNode | undefined;
-	const alternate = statement.alternate as AnyNode | undefined;
-	const test = statement.test as AnyNode | undefined;
+	const { test, consequent, alternate } = statement;
 	const actions = extractSyncActions(consequent, scan.eventParam);
 	const alternateCancels = extractSyncActions(alternate, scan.eventParam).length > 0;
 	if (actions.length === 0 && !alternateCancels) {
@@ -429,9 +414,9 @@ function readsGraph(condition: SemanticSyncPolicyCondition): boolean {
 
 // Anything that can change state before a later guard reads it: assignments,
 // updates, deletes, and any call other than the event's own cancel methods.
-function mayWrite(node: AnyNode | undefined, eventParam: string): boolean {
+function mayWrite(node: Node, eventParam: string): boolean {
 	let writes = false;
-	const cancels = new Set(syncActionCallNodes(node, eventParam, ALL_SYNC_POLICY_ACTIONS));
+	const cancels = new Set<Node>(syncActionCallNodes(node, eventParam, ALL_SYNC_POLICY_ACTIONS));
 	walkNode(node, (candidate) => {
 		if (writes) return;
 		if (
@@ -481,7 +466,7 @@ function negatedCondition(condition: SemanticSyncPolicyCondition): SemanticSyncP
 
 // The readable part of a guard, with every unreadable piece taken as `unreadable`.
 function approximateCondition(
-	input: AnyNode | undefined,
+	input: Node,
 	eventParam: string,
 	state: Pick<WalkState, 'graph' | 'source' | 'currentComponentName'>,
 	unreadable: boolean,
@@ -489,213 +474,135 @@ function approximateCondition(
 	const exact = extractSyncCondition(input, eventParam, state);
 	if (exact) return exact;
 	const node = unwrapParens(input);
-	if (node?.type === 'LogicalExpression' && (node.operator === '&&' || node.operator === '||'))
+	if (node.type === 'LogicalExpression' && node.operator !== '??')
 		return combinedCondition(node.operator === '&&' ? 'and' : 'or', [
-			approximateCondition(node.left as AnyNode | undefined, eventParam, state, unreadable),
-			approximateCondition(node.right as AnyNode | undefined, eventParam, state, unreadable),
+			approximateCondition(node.left, eventParam, state, unreadable),
+			approximateCondition(node.right, eventParam, state, unreadable),
 		]);
-	if (node?.type === 'UnaryExpression' && node.operator === '!')
-		return negatedCondition(
-			approximateCondition(
-				node.argument as AnyNode | undefined,
-				eventParam,
-				state,
-				!unreadable,
-			),
-		);
+	if (node.type === 'UnaryExpression' && node.operator === '!')
+		return negatedCondition(approximateCondition(node.argument, eventParam, state, !unreadable));
 	return { type: 'constant-truthy', value: unreadable };
 }
 
 // A `return` or `throw` the handler itself reaches; a nested function's own exits are not its.
-function mayExitEarly(node: AnyNode | undefined): boolean {
+function mayExitEarly(statement: Node): boolean {
 	let exits = false;
-	const visit = (candidate: AnyNode | undefined): void => {
-		if (!candidate || exits) return;
-		if (candidate.type === 'ReturnStatement' || candidate.type === 'ThrowStatement') {
-			exits = true;
-			return;
-		}
-		if (isFunctionNode(candidate)) return;
-		for (const child of childNodes(candidate)) visit(child);
-	};
-	visit(node);
+	walk(statement, {
+		enter(node, path) {
+			if (node.type === 'ReturnStatement' || node.type === 'ThrowStatement') {
+				exits = true;
+				path.stop();
+			} else if (isFunctionNode(node)) path.skip();
+		},
+	});
 	return exits;
 }
 
 // Only a guard that always leaves is a guard: `if (x) { log(); return; }`, never `if (x) { if (y) return; }`.
-function exitsAtEnd(node: AnyNode | undefined): boolean {
-	if (!node) return false;
+function exitsAtEnd(node: Node): boolean {
 	if (node.type === 'ReturnStatement' || node.type === 'ThrowStatement') return true;
 	if (node.type !== 'BlockStatement') return false;
-	const body = asNodes(node.body);
-	const last = body.at(-1);
+	const last = node.body.at(-1);
 	if (!last || !exitsAtEnd(last)) return false;
-	return body.slice(0, -1).every((statement) => !mayExitEarly(statement));
+	return node.body.slice(0, -1).every((statement) => !mayExitEarly(statement));
 }
 
 // Visits the nodes where `name` still means the handler's event: a nested function, block, loop or catch that binds it holds its own value.
 function walkEventScope(
-	node: AnyNode | undefined,
+	node: Node | null | undefined,
 	name: string,
-	visit: (node: AnyNode) => void,
+	visit: (node: Node) => void,
 ): void {
-	if (!node || typeof node !== 'object' || rebindsName(node, name)) return;
+	if (!node || rebindsName(node, name)) return;
 	visit(node);
 	for (const child of childNodes(node)) walkEventScope(child, name, visit);
 }
 
-function rebindsName(node: AnyNode, name: string): boolean {
+function rebindsName(node: Node, name: string): boolean {
 	if (isFunctionNode(node))
 		return (
-			asNodes(node.params).some((parameter) => patternBindsName(parameter, name)) ||
-			declaresName(node.body as AnyNode | undefined, name, true)
+			node.params.some((parameter) => patternBindsName(parameter, name)) ||
+			(node.body?.type === 'BlockStatement' &&
+				(declaresName(node.body.body, name) || hoistsName(node.body, name)))
 		);
-	if (node.type === 'BlockStatement' || node.type === 'StaticBlock' || node.type === 'Program')
-		return declaresName(node, name, false);
+	if (node.type === 'BlockStatement' || node.type === 'StaticBlock')
+		return declaresName(node.body, name);
 	if (node.type === 'SwitchStatement')
-		return asNodes(node.cases).some((switchCase) =>
-			asNodes(switchCase.consequent).some((statement) =>
-				declaresName(statement, name, false, true),
-			),
-		);
-	if (node.type === 'CatchClause')
-		return patternBindsName(node.param as AnyNode | undefined, name);
-	if (node.type === 'ForStatement')
-		return declaresName(node.init as AnyNode | undefined, name, false, true);
+		return node.cases.some(({ consequent }) => declaresName(consequent, name));
+	if (node.type === 'CatchClause') return patternBindsName(node.param, name);
+	if (node.type === 'ForStatement') return declaresName([node.init], name);
 	if (node.type === 'ForInStatement' || node.type === 'ForOfStatement')
-		return declaresName(node.left as AnyNode | undefined, name, false, true);
+		return declaresName([node.left], name);
 	return false;
 }
 
-// Whether a scope's own statements declare `name`; `var` declarations count through nested blocks of a function body.
-function declaresName(
-	node: AnyNode | undefined,
-	name: string,
-	functionBody: boolean,
-	direct = false,
-): boolean {
-	if (!node) return false;
-	const statements = direct
-		? [node]
-		: node.type === 'BlockStatement' || node.type === 'StaticBlock' || node.type === 'Program'
-			? asNodes(node.body)
-			: [];
-	if (
-		statements.some(
-			(statement) =>
-				((statement.type === 'FunctionDeclaration' ||
-					statement.type === 'ClassDeclaration') &&
-					getIdentifierName(statement.id as AnyNode | undefined) === name) ||
-				(statement.type === 'VariableDeclaration' &&
-					asNodes(statement.declarations).some((declarator) =>
-						patternBindsName(declarator.id as AnyNode | undefined, name),
-					)),
-		)
-	)
-		return true;
-	if (!functionBody) return false;
+/** Whether one of these statements itself declares `name`. */
+function declaresName(statements: ReadonlyArray<Node | null>, name: string): boolean {
+	return statements.some((statement) => {
+		if (statement?.type === 'FunctionDeclaration' || statement?.type === 'ClassDeclaration')
+			return statement.id?.name === name;
+		return (
+			statement?.type === 'VariableDeclaration' &&
+			statement.declarations.some(({ id }) => patternBindsName(id, name))
+		);
+	});
+}
+
+/** Whether a `var` in a nested block of a function's body declares `name` for the whole function. */
+function hoistsName(body: Node, name: string): boolean {
 	let hoisted = false;
-	const visit = (candidate: AnyNode): void => {
-		if (hoisted || (candidate !== node && isFunctionNode(candidate))) return;
-		if (
-			candidate.type === 'VariableDeclaration' &&
-			candidate.kind === 'var' &&
-			asNodes(candidate.declarations).some((declarator) =>
-				patternBindsName(declarator.id as AnyNode | undefined, name),
-			)
-		)
-			hoisted = true;
-		for (const child of childNodes(candidate)) visit(child);
-	};
-	visit(node);
+	walk(body, {
+		enter(node, path) {
+			if (isFunctionNode(node)) path.skip();
+			else if (node.type === 'VariableDeclaration' && node.kind === 'var')
+				hoisted ||= declaresName([node], name);
+		},
+	});
 	return hoisted;
 }
 
-function patternBindsName(pattern: AnyNode | undefined, name: string): boolean {
+function patternBindsName(pattern: Node | null, name: string): boolean {
 	let binds = false;
 	walkNode(pattern, (candidate) => {
-		if (candidate.type === 'Identifier' && getIdentifierName(candidate) === name) binds = true;
+		if (candidate.type === 'Identifier' && candidate.name === name) binds = true;
 	});
 	return binds;
 }
 
-function extractSyncActions(
-	node: AnyNode | undefined,
-	eventParam: string,
-): SemanticSyncPolicyAction[] {
-	const actions: SemanticSyncPolicyAction[] = [];
-
-	walkEventScope(node, eventParam, (candidate) => {
-		if (candidate.type !== 'CallExpression') return;
-
-		const callee = unwrapParens(candidate.callee as AnyNode | undefined);
-		if (callee?.type !== 'MemberExpression') return;
-		if (getIdentifierName(unwrapParens(callee.object as AnyNode | undefined)) !== eventParam)
-			return;
-
-		const propertyName = getStaticPropertyName(callee.property as AnyNode | undefined);
-		if (propertyName === 'preventDefault' || propertyName === 'stopPropagation') {
-			actions.push(propertyName);
-		}
-	});
-
-	return uniqueBy(actions, (action) => action);
+function extractSyncActions(node: Node | null, eventParam: string): SemanticSyncPolicyAction[] {
+	const calls = syncActionCallNodes(node, eventParam, ALL_SYNC_POLICY_ACTIONS);
+	return uniqueBy(
+		calls.flatMap((call) => syncActionCall(call, eventParam) ?? []),
+		(action) => action,
+	);
 }
 
 function syncActionCallNodes(
-	node: AnyNode | undefined,
+	node: Node | null | undefined,
 	eventParam: string,
 	actions: ReadonlySet<SemanticSyncPolicyAction>,
-): AnyNode[] {
-	const calls: AnyNode[] = [];
-
+): CallExpression[] {
+	const calls: CallExpression[] = [];
 	walkEventScope(node, eventParam, (candidate) => {
 		if (candidate.type !== 'CallExpression') return;
-
-		const callee = unwrapParens(candidate.callee as AnyNode | undefined);
-		if (callee?.type !== 'MemberExpression') return;
-		if (getIdentifierName(unwrapParens(callee.object as AnyNode | undefined)) !== eventParam)
-			return;
-
-		const propertyName = getStaticPropertyName(callee.property as AnyNode | undefined);
-		if (
-			(propertyName === 'preventDefault' || propertyName === 'stopPropagation') &&
-			actions.has(propertyName)
-		) {
-			calls.push(candidate);
-		}
+		const action = syncActionCall(candidate, eventParam);
+		if (action && actions.has(action)) calls.push(candidate);
 	});
-
 	return calls;
 }
 
-function syncActionCall(
-	input: AnyNode | undefined,
-	eventParam: string,
-): SemanticSyncPolicyAction | null {
+function syncActionCall(input: Node, eventParam: string): SemanticSyncPolicyAction | null {
 	const node = unwrapParens(input);
-	if (node?.type !== 'CallExpression') return null;
-
-	const callee = unwrapParens(node.callee as AnyNode | undefined);
-	if (callee?.type !== 'MemberExpression') return null;
-	if (getIdentifierName(unwrapParens(callee.object as AnyNode | undefined)) !== eventParam)
-		return null;
-
-	const propertyName = getStaticPropertyName(callee.property as AnyNode | undefined);
-	if (propertyName === 'preventDefault' || propertyName === 'stopPropagation') {
-		return propertyName;
-	}
-	return null;
+	const action = node.type === 'CallExpression' ? eventFieldName(node.callee, eventParam) : null;
+	return isSyncPolicyAction(action) ? action : null;
 }
 
 // The parser keeps authored parentheses as nodes and the formatter re-adds them,
 // so every classifier below must see through them or the same guard is refused
 // with parentheses and accepted without.
-function unwrapParens(node: AnyNode | undefined): AnyNode | undefined {
+function unwrapParens(node: Node): Node {
 	let current = node;
-	while (current?.type === 'ParenthesizedExpression') {
-		current = current.expression as AnyNode | undefined;
-	}
+	while (current.type === 'ParenthesizedExpression') current = current.expression;
 	return current;
 }
 
@@ -710,31 +617,24 @@ const BOOLEAN_EVENT_FIELDS: ReadonlySet<string> = new Set([
 ]);
 
 function extractSyncCondition(
-	input: AnyNode | undefined,
+	input: Node,
 	eventParam: string,
 	state: Pick<WalkState, 'graph' | 'source' | 'currentComponentName'>,
 ): SemanticSyncPolicyCondition | undefined {
 	const node = unwrapParens(input);
-	if (!node) return undefined;
 
 	if (node.type === 'LogicalExpression') {
-		const operator = typeof node.operator === 'string' ? node.operator : '';
-		const left = extractSyncCondition(node.left as AnyNode | undefined, eventParam, state);
-		const right = extractSyncCondition(node.right as AnyNode | undefined, eventParam, state);
+		if (node.operator === '??') return undefined;
+		const left = extractSyncCondition(node.left, eventParam, state);
+		const right = extractSyncCondition(node.right, eventParam, state);
 		if (!left || !right) return undefined;
 
-		if (operator === '&&') {
-			return { type: 'and', conditions: flattenSyncConditions('and', [left, right]) };
-		}
-		if (operator === '||') {
-			return { type: 'or', conditions: flattenSyncConditions('or', [left, right]) };
-		}
-
-		return undefined;
+		const type = node.operator === '&&' ? 'and' : 'or';
+		return { type, conditions: flattenSyncConditions(type, [left, right]) };
 	}
 
 	if (node.type === 'BinaryExpression') {
-		const operator = typeof node.operator === 'string' ? node.operator : '';
+		const { operator } = node;
 		if (operator === '!==' || operator === '!=') {
 			const equality = extractSyncEquality(node, eventParam, state);
 			return equality ? { type: 'not', condition: equality } : undefined;
@@ -745,17 +645,9 @@ function extractSyncCondition(
 	}
 
 	if (node.type === 'UnaryExpression') {
-		const operator = typeof node.operator === 'string' ? node.operator : '';
-		if (operator !== '!') return undefined;
-
-		const condition = extractSyncCondition(
-			node.argument as AnyNode | undefined,
-			eventParam,
-			state,
-		);
-		if (!condition) return undefined;
-
-		return { type: 'not', condition };
+		if (node.operator !== '!') return undefined;
+		const condition = extractSyncCondition(node.argument, eventParam, state);
+		return condition && { type: 'not', condition };
 	}
 
 	const field = eventFieldName(node, eventParam);
@@ -786,34 +678,34 @@ function extractSyncCondition(
 
 // `a !== b` is `!(a === b)`, so both operators share one equality reader.
 function extractSyncEquality(
-	node: AnyNode,
+	{ left, right }: BinaryExpression,
 	eventParam: string,
 	state: Pick<WalkState, 'graph' | 'source' | 'currentComponentName'>,
 ): SemanticSyncPolicyCondition | undefined {
-	const leftField = eventFieldName(node.left as AnyNode | undefined, eventParam);
-	const rightValue = literalValue(node.right as AnyNode | undefined);
+	const leftField = eventFieldName(left, eventParam);
+	const rightValue = literalValue(right);
 	if (leftField && rightValue.ok) {
 		return { type: 'event-equals', field: leftField, value: rightValue.value };
 	}
 
-	const rightField = eventFieldName(node.right as AnyNode | undefined, eventParam);
-	const leftValue = literalValue(node.left as AnyNode | undefined);
+	const rightField = eventFieldName(right, eventParam);
+	const leftValue = literalValue(left);
 	if (rightField && leftValue.ok) {
 		return { type: 'event-equals', field: rightField, value: leftValue.value };
 	}
 
 	const constants = state.graph.syncPolicyConstants ?? [];
-	const leftSyncValue = syncPolicyStaticValue(node.left as AnyNode | undefined, constants);
-	const rightSyncValue = syncPolicyStaticValue(node.right as AnyNode | undefined, constants);
+	const leftSyncValue = syncPolicyStaticValue(left, constants);
+	const rightSyncValue = syncPolicyStaticValue(right, constants);
 	if (leftSyncValue.ok && rightSyncValue.ok) {
 		return { type: 'constant-truthy', value: leftSyncValue.value === rightSyncValue.value };
 	}
 
-	const graphSide = rightSyncValue.ok ? node.left : leftSyncValue.ok ? node.right : undefined;
+	const graphSide = rightSyncValue.ok ? left : leftSyncValue.ok ? right : undefined;
 	const compared = rightSyncValue.ok ? rightSyncValue : leftSyncValue;
 	if (!graphSide || !compared.ok || !isComparablePrimitive(compared.value)) return undefined;
 	const resolved = resolveGraphPath(
-		expressionSource(graphSide as AnyNode, state.source),
+		expressionSource(graphSide, state.source),
 		graphBindingMap(state.graph, undefined, state.currentComponentName ?? undefined),
 		semanticAliasMap(state.graph, undefined, state.currentComponentName ?? undefined),
 	);
@@ -833,26 +725,23 @@ function isComparablePrimitive(value: unknown): value is string | number | boole
 }
 
 function syncPolicyStaticValue(
-	node: AnyNode | undefined,
+	node: Node,
 	constants: ReadonlyArray<{ readonly name: string; readonly value: unknown }>,
 ): { readonly ok: true; readonly value: unknown } | { readonly ok: false } {
 	const literal = literalValue(node);
-	if (literal.ok) return literal;
-	if (!node) return { ok: false };
-	return syncPolicyConstantValue(node, constants);
+	return literal.ok ? literal : syncPolicyConstantValue(node, constants);
 }
 
-function callsIdentifier(node: AnyNode | undefined, name: string): boolean {
+function callsIdentifier(node: Node, name: string): boolean {
 	let found = false;
 	walkNode(node, (candidate) => {
-		if (found || candidate.type !== 'CallExpression') return;
-		found = getIdentifierName(candidate.callee as AnyNode | undefined) === name;
+		if (candidate.type === 'CallExpression') found ||= getIdentifierName(candidate.callee) === name;
 	});
 	return found;
 }
 
 function syncPolicyConstantValue(
-	node: AnyNode,
+	node: Node,
 	constants: ReadonlyArray<{ readonly name: string; readonly value: unknown }>,
 ): { readonly ok: true; readonly value: unknown } | { readonly ok: false } {
 	const path = staticExpressionPath(node);
@@ -869,20 +758,14 @@ function syncPolicyConstantValue(
 	return { ok: false };
 }
 
-function staticExpressionPath(input: AnyNode | undefined | null): ReadonlyArray<string> | null {
-	const node = unwrapParens(input ?? undefined);
-	if (!node) return null;
-
-	const name = getIdentifierName(node);
-	if (name) return [name];
-
+function staticExpressionPath(input: Node): ReadonlyArray<string> | null {
+	const node = unwrapParens(input);
+	if (node.type === 'Identifier') return [node.name];
 	if (node.type !== 'MemberExpression') return null;
 
-	const parent = staticExpressionPath(node.object as AnyNode | undefined);
-	const property = getStaticPropertyName(node.property as AnyNode | undefined);
-	if (!parent || !property) return null;
-
-	return [...parent, property];
+	const parent = staticExpressionPath(node.object);
+	const property = memberKey(node);
+	return parent && property ? [...parent, property] : null;
 }
 
 function readStaticPath(value: unknown, path: ReadonlyArray<string>): unknown {
@@ -906,27 +789,15 @@ function flattenSyncConditions(
 	});
 }
 
-function eventFieldName(input: AnyNode | undefined, eventParam: string): string | null {
+function eventFieldName(input: Node, eventParam: string): string | null {
 	const node = unwrapParens(input);
-	if (node?.type !== 'MemberExpression') return null;
-	if (getIdentifierName(unwrapParens(node.object as AnyNode | undefined)) !== eventParam)
-		return null;
-
-	return getStaticPropertyName(node.property as AnyNode | undefined);
+	if (node.type !== 'MemberExpression') return null;
+	return getIdentifierName(unwrapParens(node.object)) === eventParam ? memberKey(node) : null;
 }
 
 function literalValue(
-	input: AnyNode | undefined,
+	input: Node,
 ): { readonly ok: true; readonly value: unknown } | { readonly ok: false } {
 	const node = unwrapParens(input);
-	if (node?.type !== 'Literal') return { ok: false };
-
-	return { ok: true, value: node.value };
-}
-
-function getStaticPropertyName(node: AnyNode | undefined): string | null {
-	if (!node) return null;
-	if (typeof node.name === 'string') return node.name;
-	if (typeof node.value === 'string' || typeof node.value === 'number') return String(node.value);
-	return null;
+	return node.type === 'Literal' ? { ok: true, value: node.value } : { ok: false };
 }

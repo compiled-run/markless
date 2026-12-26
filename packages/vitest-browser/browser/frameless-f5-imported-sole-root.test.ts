@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render } from '../src/index.ts';
-import App from './fixtures/f5-parent.tsrx';
+import App from './fixtures/f5-parent.tsui';
 
 afterEach(() => cleanup());
 

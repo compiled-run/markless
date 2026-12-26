@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render } from '../src/index.ts';
-import OrchardPage from './fixtures/orchard-page.tsrx';
-import OrchardSibling from './fixtures/orchard-sibling.tsrx';
+import OrchardPage from './fixtures/orchard-page.tsui';
+import OrchardSibling from './fixtures/orchard-sibling.tsui';
 
 // Composed child-owned async boundaries on CSR mounts (the client-swap render
 // path): the child's compile-time per-arm record arrays are not positionally

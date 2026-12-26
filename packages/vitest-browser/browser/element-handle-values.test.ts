@@ -1,9 +1,9 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import AltPage from './fixtures/ehv-alt-page.tsrx';
-import SelfPage from './fixtures/ehv-self.tsrx';
-import SharedPage from './fixtures/ehv-shared-page.tsrx';
-import ValuePage from './fixtures/ehv-value.tsrx';
+import AltPage from './fixtures/ehv-alt-page.tsui';
+import SelfPage from './fixtures/ehv-self.tsui';
+import SharedPage from './fixtures/ehv-shared-page.tsui';
+import ValuePage from './fixtures/ehv-value.tsui';
 
 // An element() handle is a VALUE wherever a handler can read one: on the element
 // that binds it, through a shared() instance member, and passed into a plain

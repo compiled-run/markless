@@ -1,7 +1,7 @@
 import { afterEach, expect, test, vi } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
 import { answer, calls, requested, resetCalls } from './gate.ts';
-import Timeout from './timeout.tsrx';
+import Timeout from './timeout.tsui';
 import { press, settles, textOf } from './support.ts';
 
 afterEach(async () => {

@@ -3,7 +3,17 @@ import { builtinModules } from 'node:module';
 import { RolldownMagicString } from 'rolldown';
 import { isCSSRequest, type Plugin } from 'vite';
 import { basename, dirname, join, normalize, relative } from 'pathe';
-import { BindingFlags, parse, type Reference, type SourceFile as Module } from 'yuku';
+import {
+	BindingFlags,
+	parse,
+	type IdentifierReference,
+	type Node,
+	type Reference,
+	type SourceFile as Module,
+	type Span,
+	type StaticMemberExpression,
+} from 'yuku';
+import { is } from 'yuku/utils';
 import {
 	testProvesGlobalPresent,
 	type BrowserRunSite,
@@ -13,6 +23,7 @@ import { isAppModule } from '../build/byte-attribution.ts';
 import { CALL_REACH_RESOLVE } from '../hooks/call-reach.ts';
 import { BROWSER_RUN_SITE_META, PLAIN_EXPORT_IMPORTS_META } from '../source-module.ts';
 import { MARKLESS_VIRTUAL_PREFIX } from '../transform.ts';
+import { isWriteTarget } from '../write-target.ts';
 
 type PlainExportImports = PlainExportsArtifact['importSources'];
 import { STRING_EXPORT_QUERY } from '../virtual-ids.ts';
@@ -47,11 +58,6 @@ export interface NodeGlobalUse {
 	readonly code: string;
 }
 
-type AstNode = { readonly type: string; readonly start: number; readonly end: number } & Record<
-	string,
-	unknown
->;
-
 function parsed(code: string): Module | undefined {
 	for (const options of [
 		{ lang: 'js', sourceType: 'module' },
@@ -64,115 +70,107 @@ function parsed(code: string): Module | undefined {
 	return undefined;
 }
 
-function contains(outer: AstNode | undefined, inner: AstNode) {
+function contains(outer: Span | null, inner: Span) {
 	return !!outer && outer.start <= inner.start && inner.end <= outer.end;
 }
 
-function hasTypeof(module: Module, within: AstNode, name: string) {
-	return module.references.some((reference) => {
-		if (reference.binding !== null) return false;
-		const node = reference.node as unknown as AstNode;
-		if (reference.name !== name || !contains(within, node)) return false;
-		const parent = module.parentOf(reference.node) as unknown as AstNode | null;
-		return parent?.type === 'UnaryExpression' && parent.operator === 'typeof';
-	});
+function hasTypeof(module: Module, within: Node, name: string) {
+	return module.references.some(
+		(reference) =>
+			reference.binding === null &&
+			reference.name === name &&
+			contains(within, reference.node) &&
+			isTypeofOperand(module, reference.node),
+	);
+}
+
+function isTypeofOperand(module: Module, node: Node) {
+	const parent = module.parentOf(node);
+	return parent?.type === 'UnaryExpression' && parent.operator === 'typeof';
 }
 
 const NOT_A_FLAG =
 	BindingFlags.Parameter | BindingFlags.CatchVariable | BindingFlags.Import | BindingFlags.Exported;
 
 // A local variable declared once, never written after its initialiser, which tests `typeof name`.
-function isTypeofFlag(module: Module, identifier: AstNode, name: string) {
-	const binding = module.referenceOf(identifier as never)?.binding;
+function isTypeofFlag(module: Module, identifier: IdentifierReference, name: string) {
+	const binding = module.referenceOf(identifier)?.binding;
 	if (!binding || !binding.has(BindingFlags.Variable) || binding.has(NOT_A_FLAG)) return false;
 	if (binding.declarations.length !== 1 || binding.references.some((reference) => reference.isWrite)) return false;
-	const declarator = module.parentOf(binding.declarations[0]!) as unknown as AstNode | null;
+	const declarator = module.parentOf(binding.declarations[0]!);
 	if (declarator?.type !== 'VariableDeclarator' || declarator.id !== binding.declarations[0]) return false;
-	const init = declarator.init as AstNode | null;
-	return !!init && hasTypeof(module, init, name);
+	return !!declarator.init && hasTypeof(module, declarator.init, name);
 }
 
 // The identifiers a test reads directly or through `&&`, `||`, `!` and parentheses.
-function* testOperands(test: AstNode): Generator<AstNode> {
+function* testOperands(test: Node): Generator<IdentifierReference> {
 	if (test.type === 'Identifier') yield test;
 	else if (test.type === 'LogicalExpression' && test.operator !== '??') {
-		yield* testOperands(test.left as AstNode);
-		yield* testOperands(test.right as AstNode);
-	} else if (test.type === 'UnaryExpression' && test.operator === '!') yield* testOperands(test.argument as AstNode);
-	else if (test.type === 'ParenthesizedExpression') yield* testOperands(test.expression as AstNode);
+		yield* testOperands(test.left);
+		yield* testOperands(test.right);
+	} else if (test.type === 'UnaryExpression' && test.operator === '!') yield* testOperands(test.argument);
+	else if (test.type === 'ParenthesizedExpression') yield* testOperands(test.expression);
 }
 
 // `typeof X` anywhere in `test`, or held in a never-reassigned flag `test` reads, so a branch that runs only where X exists counts as guarded.
-function testsTypeof(module: Module, test: AstNode | undefined, name: string) {
-	if (!test) return false;
+function testsTypeof(module: Module, test: Node, name: string) {
 	if (hasTypeof(module, test, name)) return true;
 	for (const operand of testOperands(test)) if (isTypeofFlag(module, operand, name)) return true;
 	return false;
 }
 
-const provesPresent = (module: Module, test: AstNode, name: string, outcome: boolean) =>
-	testProvesGlobalPresent(module, test as never, name, outcome);
+const provesPresent = (module: Module, test: Node, name: string, outcome: boolean) =>
+	testProvesGlobalPresent(module, test, name, outcome);
 
 function allowedUse(module: Module, reference: Reference) {
-	const parent = module.parentOf(reference.node) as unknown as AstNode | null;
-	const name = reference.name;
-	if (
-		name === 'process' &&
-		parent?.type === 'MemberExpression' &&
-		parent.object === reference.node &&
-		!parent.computed &&
-		(parent.property as AstNode & { name?: string }).name === 'env'
-	)
-		return true;
+	const parent = module.parentOf(reference.node);
+	const { name } = reference;
+	if (name === 'process' && isEnvOf(parent, reference.node)) return true;
 	// A bundler-resolved `require("x")`: the import rule judges what it reaches.
 	if (
 		name === 'require' &&
 		parent?.type === 'CallExpression' &&
 		parent.callee === reference.node &&
-		(parent.arguments as AstNode[]).length === 1 &&
-		(parent.arguments as AstNode[])[0]!.type === 'Literal' &&
-		typeof (parent.arguments as Array<AstNode & { value?: unknown }>)[0]!.value === 'string'
+		parent.arguments.length === 1 &&
+		is.StringLiteral(parent.arguments[0])
 	)
 		return true;
 	return guardedUse(module, reference);
 }
 
+function isEnvOf(member: Node | null, process: Node): member is StaticMemberExpression {
+	return (
+		member?.type === 'MemberExpression' &&
+		member.object === process &&
+		!member.computed &&
+		member.property.type === 'Identifier' &&
+		member.property.name === 'env'
+	);
+}
+
 // `typeof X`, or a branch that runs only where X exists.
 function guardedUse(module: Module, reference: Reference) {
-	const node = reference.node as unknown as AstNode;
-	const parent = module.parentOf(reference.node) as unknown as AstNode | null;
-	if (parent?.type === 'UnaryExpression' && parent.operator === 'typeof') return true;
-	const name = reference.name;
-	for (const ancestor of module.ancestors(reference.node) as Iterable<AstNode>) {
+	const { node, name } = reference;
+	if (isTypeofOperand(module, node)) return true;
+	for (const ancestor of module.ancestors(node)) {
 		if (ancestor === node) continue;
-		if (
-			(ancestor.type === 'ConditionalExpression' || ancestor.type === 'IfStatement') &&
-			!contains(ancestor.test as AstNode, node) &&
-			((contains(ancestor.consequent as AstNode, node) &&
-				provesPresent(module, ancestor.test as AstNode, name, true)) ||
-				(contains((ancestor.alternate as AstNode | null) ?? undefined, node) &&
-					provesPresent(module, ancestor.test as AstNode, name, false)))
-		)
-			return true;
-		if (
-			ancestor.type === 'LogicalExpression' &&
-			contains(ancestor.right as AstNode, node) &&
-			(ancestor.operator === '&&' || ancestor.operator === '||') &&
-			provesPresent(module, ancestor.left as AstNode, name, ancestor.operator === '&&')
-		)
-			return true;
-		if (
-			(ancestor.type === 'ConditionalExpression' || ancestor.type === 'IfStatement') &&
-			!contains(ancestor.test as AstNode, node) &&
-			testsTypeof(module, ancestor.test as AstNode, name)
-		)
-			return true;
-		if (
-			ancestor.type === 'LogicalExpression' &&
-			contains(ancestor.right as AstNode, node) &&
-			testsTypeof(module, ancestor.left as AstNode, name)
-		)
-			return true;
+		if (ancestor.type === 'ConditionalExpression' || ancestor.type === 'IfStatement') {
+			const { test, consequent, alternate } = ancestor;
+			if (contains(test, node)) continue;
+			if (
+				(contains(consequent, node) && provesPresent(module, test, name, true)) ||
+				(contains(alternate, node) && provesPresent(module, test, name, false)) ||
+				testsTypeof(module, test, name)
+			)
+				return true;
+		} else if (ancestor.type === 'LogicalExpression' && contains(ancestor.right, node)) {
+			const { left, operator } = ancestor;
+			if (
+				(operator !== '??' && provesPresent(module, left, name, operator === '&&')) ||
+				testsTypeof(module, left, name)
+			)
+				return true;
+		}
 	}
 	return false;
 }
@@ -223,7 +221,7 @@ function globalUseSites(module: Module, code: string): GlobalUseSite[] {
 		if (!(NODE_ONLY_GLOBALS as readonly string[]).includes(reference.name)) continue;
 		if (reference.inTypePosition) continue;
 		if (allowedUse(module, reference)) continue;
-		const node = reference.node as unknown as AstNode;
+		const { node } = reference;
 		sites.push({
 			use: { name: reference.name, ...lineAndColumn(code, node.start) },
 			name: reference.name,
@@ -254,13 +252,6 @@ export interface ServerEnvRead {
 	readonly end: number;
 }
 
-function isWriteTarget(module: Module, node: AstNode) {
-	const parent = module.parentOf(node as never) as unknown as AstNode | null;
-	if (parent?.type === 'AssignmentExpression') return parent.left === node;
-	if (parent?.type === 'UpdateExpression') return true;
-	return parent?.type === 'UnaryExpression' && parent.operator === 'delete';
-}
-
 /** The `process.env` reads in `code` a browser gets `undefined` for: any but `NODE_ENV`, a write, or a guarded use. */
 export function serverEnvReads(code: string): ServerEnvRead[] {
 	if (!NODE_GLOBAL_WORD.test(code)) return [];
@@ -273,15 +264,16 @@ function envReadsIn(module: Module): ServerEnvRead[] {
 	for (const reference of module.references) {
 		if (reference.binding !== null || reference.name !== 'process' || reference.inTypePosition)
 			continue;
-		const env = module.parentOf(reference.node) as unknown as AstNode | null;
-		if (env?.type !== 'MemberExpression' || env.object !== reference.node || env.computed)
-			continue;
-		if ((env.property as AstNode & { name?: string }).name !== 'env') continue;
+		const env = module.parentOf(reference.node);
+		if (!isEnvOf(env, reference.node)) continue;
 		if (guardedUse(module, reference)) continue;
-		const member = module.parentOf(env as never) as unknown as AstNode | null;
+		const member = module.parentOf(env);
 		const named =
-			member?.type === 'MemberExpression' && member.object === env && !member.computed
-				? (member.property as AstNode & { name?: string }).name
+			member?.type === 'MemberExpression' &&
+			member.object === env &&
+			!member.computed &&
+			member.property.type === 'Identifier'
+				? member.property.name
 				: undefined;
 		if (named === 'NODE_ENV') continue;
 		const read = named ? member! : env;
@@ -424,7 +416,7 @@ function describeFinding(violation: NodeInBrowserViolation) {
 	}
 }
 
-/** The plain exports of `importer`, a compiled `.tsrx` module, whose code imports `imported` (a resolved id or a specifier). */
+/** The plain exports of `importer`, a compiled `.tsui` module, whose code imports `imported` (a resolved id or a specifier). */
 export type PlainExportCarriers = (importer: string, imported: string) => readonly string[];
 
 const noCarriers: PlainExportCarriers = () => [];
@@ -458,7 +450,7 @@ const browserRunCause = (named: ReadonlySet<BrowserRunSite>, needs: string) =>
 const carriedLine = (names: readonly string[], what = 'the next module') =>
 	`      its plain export${names.length > 1 ? 's' : ''} ${names.map((name) => `\`${name}\``).join(', ')} import${names.length > 1 ? '' : 's'} ${what}`;
 
-// Each chain module, and below a `.tsrx` module the plain exports that carry the next import.
+// Each chain module, and below a `.tsui` module the plain exports that carry the next import.
 function chainLines(
 	chain: readonly ChainLink[],
 	root: string,
@@ -486,7 +478,7 @@ const plainExportFix = (carried: Set<string>) =>
 	carried.size === 0
 		? []
 		: [
-				`Fix for ${[...carried].map((name) => `\`${name}\``).join(', ')}: a .tsrx file's plain exports ship to the browser with the file, so server-only code does not belong there. Move it into a .ts module that only server code imports, or load it inside \`if (import.meta.env.SSR)\` with \`await import(...)\`.`,
+				`Fix for ${[...carried].map((name) => `\`${name}\``).join(', ')}: a .tsui file's plain exports ship to the browser with the file, so server-only code does not belong there. Move it into a .ts module that only server code imports, or load it inside \`if (import.meta.env.SSR)\` with \`await import(...)\`.`,
 			];
 
 /** The error a browser build fails with: each import chain once, what its last module does, then how to fix it. */
@@ -940,7 +932,7 @@ export function browserNodeGuard(outputIsReplaced: () => boolean = () => false):
 					kept: (kept) => !standIns.has(id) || (kept.exports.get(id)?.length ?? 0) > 0,
 				});
 			}
-			// A compiled `.tsrx` module names the imports its plain exports reach; a refusal names those exports.
+			// A compiled `.tsui` module names the imports its plain exports reach; a refusal names those exports.
 			const carriedBy = new Map<string, readonly string[]>();
 			for (const id of this.getModuleIds()) {
 				const meta = this.getModuleInfo(id)?.meta as

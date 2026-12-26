@@ -1,9 +1,9 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import BarePropPage from './bare-prop-page.tsrx';
-import LayeredPage from './layered-page.tsrx';
-import SameModulePage from './same-module-page.tsrx';
-import SteppingPage from './stepping-page.tsrx';
+import BarePropPage from './bare-prop-page.tsui';
+import LayeredPage from './layered-page.tsui';
+import SameModulePage from './same-module-page.tsui';
+import SteppingPage from './stepping-page.tsui';
 
 // Gate 1. A tour cannot query for its target, so the family rests on a consumer
 // minting an element() handle and handing it to a part. The handle is a graph
@@ -108,7 +108,7 @@ test('SSR resume: the same-module part receives the handle after resume', async 
 // The shape the refusal's text actually names: a handle reached through a nested
 // object prop never resolves to one parent-owned handle the compiler can prove.
 test('a handle reached through a nested object prop is refused too', async () => {
-	const { status, body } = await moduleStatus('./nested-handle-page.tsrx?import');
+	const { status, body } = await moduleStatus('./nested-handle-page.tsui?import');
 	expect(status).toBe(500);
 	expect(body).toContain('MARKLESS_ELEMENT_HANDLE_PROP_UNSUPPORTED');
 	expect(body).toContain(
@@ -140,7 +140,7 @@ test('a parent write to the target is visible to the part that reads the handle'
 // The memo predicted the array-of-objects shape is refused. It is - when the
 // handler reads the array as a whole, `steps.length` demands the opaque value...
 test('an array of objects carrying the handle is refused when the handler reads the array', async () => {
-	const { status, body } = await moduleStatus('./steps-array-page.tsrx?import');
+	const { status, body } = await moduleStatus('./steps-array-page.tsui?import');
 	expect(status).toBe(500);
 	expect(body).toContain('MARKLESS_CAPTURE_OPAQUE_PROP');
 	expect(body).toContain(
@@ -155,10 +155,10 @@ test('an array of objects carrying the handle is refused when the handler reads 
 // capture read of `steps[0]`, so the part compiles and the page that hands it
 // an array literal is refused at that edge.
 test('the same array read one entry at a time is refused too', async () => {
-	const part = await moduleStatus('./spot-indexed.tsrx?import');
+	const part = await moduleStatus('./spot-indexed.tsui?import');
 	expect(part.status).toBe(200);
 
-	const { status, body } = await moduleStatus('./indexed-array-page.tsrx?import');
+	const { status, body } = await moduleStatus('./indexed-array-page.tsui?import');
 	expect(status).toBe(500);
 	expect(body).toContain('MARKLESS_CAPTURE_OPAQUE_PROP');
 	expect(body).toContain(

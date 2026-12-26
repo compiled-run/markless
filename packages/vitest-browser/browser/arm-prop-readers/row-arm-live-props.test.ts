@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, test } from 'vitest';
 import { __marklessLivePropPathsForTest } from '../../../web/src/fns/instance-scope.ts';
 import { cleanup, render } from '../../src/index.ts';
 import { resetLogs } from './api.ts';
-import RowArmPage from './row-arm-page.tsrx';
+import RowArmPage from './row-arm-page.tsui';
 
 // The owner routes an arm's symbols read go with the instance: a row re-keyed many times keeps only its live row's.
 beforeEach(resetLogs);

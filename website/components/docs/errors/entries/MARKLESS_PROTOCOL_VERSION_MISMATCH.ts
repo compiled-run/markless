@@ -21,11 +21,11 @@ export const entry: ErrorEntry = {
 	sources: [
 		{
 			id: 'f0',
-			file: 'packages/serializer/src/protocol-client.ts',
+			file: 'packages/serializer/src/protocol/client.ts',
 		},
 		{
 			id: 'f1',
-			file: 'packages/serializer/src/protocol-validation.ts',
+			file: 'packages/serializer/src/protocol/validation.ts',
 		},
 	],
 	moreSources: 0,

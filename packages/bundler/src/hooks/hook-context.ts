@@ -63,7 +63,7 @@ export type InternalMarklessRolldownOptions = MarklessRolldownOptions & {
 	graphChunkEmitted?: (id: string) => void;
 	/** Builds only: the calls in a module the build ran ahead of time, each with the module that reads its result. */
 	buildResults?: BuildResultsFor;
-	/** Builds only: the exports of a `.tsrx` source that the plain scripts importing it render. */
+	/** Builds only: the exports of a `.tsui` source that the plain scripts importing it render. */
 	scriptRenderedExports?: ScriptRenderedExportsFor;
 	// Set by the Vite plugin: the page imports that reach server-only code; without it every page is drawn in the browser.
 	serverModuleImports?: typeof serverModuleImports;

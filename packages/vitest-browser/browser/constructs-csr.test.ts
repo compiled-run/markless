@@ -1,23 +1,23 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render } from '../src/index.ts';
-import ArmEvents from './fixtures/arm-events.tsrx';
-import BranchComponent from './fixtures/branch-component.tsrx';
-import AsyncDetails from './fixtures/async-details.tsrx';
-import AttachBehavior from './fixtures/attach-behavior.tsrx';
-import DynamicTag from './fixtures/dynamic-tag.tsrx';
-import ElementHandle from './fixtures/element-handle.tsrx';
-import FragmentRoot from './fixtures/fragment-root.tsrx';
-import FragmentBranch from './fixtures/fragment-branch.tsrx';
-import ProjectedCard from './fixtures/projected-card.tsrx';
-import Dashboard from './fixtures/dashboard.tsrx';
-import InputEcho from './fixtures/input-echo.tsrx';
-import OnlyIf from './fixtures/only-if.tsrx';
-import RowsChoose from './fixtures/rows-choose.tsrx';
-import RowsEmpty from './fixtures/rows-empty.tsrx';
-import RowsIndex from './fixtures/rows-index.tsrx';
-import ScopedStyle from './fixtures/scoped-style.tsrx';
-import SpreadClass from './fixtures/spread-class.tsrx';
-import SwitchArms from './fixtures/switch-arms.tsrx';
+import ArmEvents from './fixtures/arm-events.tsui';
+import BranchComponent from './fixtures/branch-component.tsui';
+import AsyncDetails from './fixtures/async-details.tsui';
+import AttachBehavior from './fixtures/attach-behavior.tsui';
+import DynamicTag from './fixtures/dynamic-tag.tsui';
+import ElementHandle from './fixtures/element-handle.tsui';
+import FragmentRoot from './fixtures/fragment-root.tsui';
+import FragmentBranch from './fixtures/fragment-branch.tsui';
+import ProjectedCard from './fixtures/projected-card.tsui';
+import Dashboard from './fixtures/dashboard.tsui';
+import InputEcho from './fixtures/input-echo.tsui';
+import OnlyIf from './fixtures/only-if.tsui';
+import RowsChoose from './fixtures/rows-choose.tsui';
+import RowsEmpty from './fixtures/rows-empty.tsui';
+import RowsIndex from './fixtures/rows-index.tsui';
+import ScopedStyle from './fixtures/scoped-style.tsui';
+import SpreadClass from './fixtures/spread-class.tsui';
+import SwitchArms from './fixtures/switch-arms.tsui';
 
 afterEach(() => cleanup());
 
@@ -277,7 +277,7 @@ test('CSR: static children projection renders inside the wrapping component', as
 	const screen = await render(ProjectedCard);
 	const container = queryContainer(screen.container);
 
-	// card.tsrx puts <h2> before {children}, so the projected <p> follows it.
+	// card.tsui puts <h2> before {children}, so the projected <p> follows it.
 	expect(elementOrder(container)).toEqual(['main', 'section', 'h2', 'p', 'button', 'output']);
 
 	// Spec 01: children place as an opaque template projection.

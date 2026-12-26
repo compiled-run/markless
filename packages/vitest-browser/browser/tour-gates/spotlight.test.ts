@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import Page from './spotlight-page.tsrx';
+import Page from './spotlight-page.tsui';
 
 // Gate 3. The dim is a box-shadow on a box the size of the target, so the family
 // writes no geometry and installs no listener - and the shadow is not

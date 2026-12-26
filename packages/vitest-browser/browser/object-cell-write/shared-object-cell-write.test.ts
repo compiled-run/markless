@@ -1,6 +1,6 @@
 import { cleanup, render, renderSSR } from '@markless/vitest-browser';
 import { afterEach, expect, test } from 'vitest';
-import ObjectCellWriteFamilyPage from './family-page.tsrx';
+import ObjectCellWriteFamilyPage from './family-page.tsui';
 
 // The same whole-object write, one layer up: the cell's seed is a plain object
 // spread onto a `shared()` instance. Readers keyed on its fields have to see the

@@ -8,7 +8,7 @@ import type { ModuleGraphInterfaceArtifact } from '../src/artifacts.ts';
 async function compile(
 	source: string,
 	importedModuleInterfaces?: Record<string, ModuleGraphInterfaceArtifact>,
-	filename = 'src/page.tsrx',
+	filename = 'src/page.tsui',
 ) {
 	return compileTsrxModule({
 		filename,
@@ -67,11 +67,11 @@ export function Leaf({ name, size }) @{
 }
 `,
 		undefined,
-		'src/leaf.tsrx',
+		'src/leaf.tsui',
 	);
 	expect(handlerProps(leaf)).toEqual({ Leaf: ['name'] });
 	const compiled = await compile(
-		`import { Leaf } from './leaf.tsrx';
+		`import { Leaf } from './leaf.tsui';
 function Local({ caption }) @{
 	<Leaf name={caption} size="s" />
 }
@@ -79,7 +79,7 @@ export function Outer({ heading, width }) @{
 	<section><Local caption={heading} /><Leaf name="fixed" size={width} /></section>
 }
 `,
-		{ './leaf.tsrx': leaf.moduleGraphInterface },
+		{ './leaf.tsui': leaf.moduleGraphInterface },
 	);
 	expect(handlerProps(compiled)).toEqual({ Local: ['caption'], Outer: ['heading'] });
 });
@@ -237,17 +237,17 @@ export function PickTrigger({ children }) @{
 `;
 
 test('a prop a part puts in its shared callback slot is a prop a handler reads', async () => {
-	expect(handlerProps(await compile(SLOT_PART, undefined, 'src/pick.tsrx'))).toEqual({
+	expect(handlerProps(await compile(SLOT_PART, undefined, 'src/pick.tsui'))).toEqual({
 		PickRoot: ['onFlip'],
 		PickTrigger: [],
 	});
 });
 
 test('a module-constant list goes on the graph when a row component hands its item to a part callback slot', async () => {
-	const part = await compile(SLOT_PART, undefined, 'src/pick.tsrx');
+	const part = await compile(SLOT_PART, undefined, 'src/pick.tsui');
 	const compiled = await compile(
 		`import { state } from '@markless/core';
-import { PickRoot, PickTrigger } from './pick.tsrx';
+import { PickRoot, PickTrigger } from './pick.tsui';
 const shelves = [{ title: 'east' }, { title: 'west' }];
 function Shelf({ shelf }) @{
 	const seen = state({ text: '' });
@@ -263,7 +263,7 @@ export default function Page() @{
 	</main>
 }
 `,
-		{ './pick.tsrx': part.moduleGraphInterface },
+		{ './pick.tsui': part.moduleGraphInterface },
 	);
 	expect(handlerProps(compiled)).toEqual({ Shelf: ['shelf'], Page: [] });
 	expect(collections(compiled)).toEqual([expect.stringContaining('templateExpression')]);

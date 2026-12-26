@@ -4,17 +4,11 @@ import {
 	type FieldProperty,
 	type FieldReads,
 } from '@markless/web/fns/field-properties';
-import {
-	asNodes,
-	getIdentifierName,
-	isFunctionNode,
-	unwrapTypeAssertion,
-	type AnyNode,
-} from '../../ast/nodes.ts';
-import type { ModuleSemantics } from './shared-ast.ts';
+import type { Node } from 'yuku';
+import { isFunctionNode, staticKey, unwrapTypeAssertion, type FunctionNode } from '../../ast/nodes.ts';
+import { bindingDeclaredAt, usedAs, type ModuleBinding, type ModuleSemantics } from './shared-ast.ts';
 import type { WalkState } from './types.ts';
 
-type Binding = ModuleSemantics['bindings'][number];
 type Reads = Set<FieldProperty>;
 
 export const FIELD_TAGS: ReadonlySet<string> = new Set(['input', 'textarea', 'select']);
@@ -32,7 +26,7 @@ export const FOCUSED_FIELD_EVENTS: ReadonlySet<string> = new Set([
 const FORM_EVENTS: ReadonlySet<string> = new Set(['submit', 'reset', 'formdata']);
 const HANDED_ON: ReadonlyArray<FieldProperty> = ['value', 'checked'];
 // The value stays inside the expression: a test, a comparison or a discarded result.
-const KEEPS_VALUE = new Set<unknown>([
+const KEEPS_VALUE: ReadonlySet<Node['type']> = new Set<Node['type']>([
 	'BinaryExpression',
 	'ExpressionStatement',
 	'IfStatement',
@@ -47,7 +41,7 @@ const KEEPS_VALUE = new Set<unknown>([
  */
 export function eventFieldReads(
 	semantic: ModuleSemantics,
-	handler: AnyNode,
+	handler: Node,
 	eventName: string,
 	hostTagName?: string,
 ): ReadonlyArray<FieldProperty> {
@@ -62,15 +56,14 @@ export function eventFieldReads(
 		return [...reads];
 	}
 	const hostMayBeField = hostTagName === undefined || FIELD_TAGS.has(hostTagName);
-	const seen = new Set<Binding>();
+	const seen = new Set<ModuleBinding>();
 
-	const eachUse = (name: AnyNode, use: (node: AnyNode) => void) => {
-		const binding = bindingDeclaredAt(semantic, name.start as number);
+	const eachUse = (name: Node, use: (node: Node) => void) => {
+		const binding = bindingDeclaredAt(semantic, name.start);
 		if (!binding || seen.has(binding)) return;
 		seen.add(binding);
 		for (const reference of binding.references)
-			if (!reference.inTypePosition && !reference.isWrite)
-				use(reference.node as unknown as AnyNode);
+			if (!reference.inTypePosition && !reference.isWrite) use(reference.node);
 	};
 	const property = (name: string | null) => {
 		if (name === null) handOn();
@@ -79,61 +72,56 @@ export function eventFieldReads(
 	};
 	// A pattern or a name that takes a value: destructured members, or the value under another name.
 	const taken = (
-		pattern: AnyNode | undefined,
-		member: (name: string | null, into: AnyNode) => void,
-		use: (node: AnyNode) => void,
+		target: Node,
+		member: (name: string | null, into: Node) => void,
+		use: (node: Node) => void,
 	) => {
-		if (pattern?.type === 'AssignmentPattern') pattern = pattern.left as AnyNode;
-		if (pattern?.type === 'Identifier') return eachUse(pattern, use);
-		if (pattern?.type !== 'ObjectPattern') return handOn();
-		for (const entry of asNodes(pattern.properties)) {
+		const pattern: Node = target.type === 'AssignmentPattern' ? target.left : target;
+		if (pattern.type === 'Identifier') return eachUse(pattern, use);
+		if (pattern.type !== 'ObjectPattern') return handOn();
+		for (const entry of pattern.properties) {
 			if (entry.type !== 'Property') handOn();
-			else
-				member(
-					entry.computed ? null : keyName(entry.key as AnyNode),
-					entry.value as AnyNode,
-				);
+			else member(staticKey(entry.key, entry.computed), entry.value);
 		}
 	};
 	const used = (
-		node: AnyNode,
-		member: (name: string | null, at: AnyNode) => void,
-		destructured: (name: string | null, into: AnyNode) => void,
-		use: (node: AnyNode) => void,
+		node: Node,
+		member: (name: string | null, at: Node) => void,
+		destructured: (name: string | null, into: Node) => void,
+		use: (node: Node) => void,
 	) => {
-		const { value, parent } = usedAs(semantic, node);
+		const { value, parent } = usedAs(semantic, node, true);
 		if (parent?.type === 'MemberExpression' && parent.object === value)
-			return member(memberKey(parent), parent);
+			return member(staticKey(parent.property, parent.computed), parent);
 		if (parent?.type === 'VariableDeclarator' && parent.init === value)
-			return taken(parent.id as AnyNode, destructured, use);
+			return taken(parent.id, destructured, use);
 		if (parent?.type === 'CallExpression') {
-			const called = functionNamed(semantic, parent.callee as AnyNode);
-			const given = called && asNodes(called.params)[asNodes(parent.arguments).indexOf(value)];
+			const called = functionNamed(semantic, parent.callee);
+			const given = called?.params[parent.arguments.findIndex((argument) => argument === value)];
 			if (given && given.type !== 'RestElement') return taken(given, destructured, use);
 		}
 		if (parent && !KEEPS_VALUE.has(parent.type)) handOn();
 	};
 
 	const fieldMember = (name: string | null) => property(name);
-	const fieldUse = (node: AnyNode): void => used(node, fieldMember, fieldMember, fieldUse);
+	const fieldUse = (node: Node): void => used(node, fieldMember, fieldMember, fieldUse);
 	const holdsField = (name: string | null) =>
 		name === 'target' || (name === 'currentTarget' && hostMayBeField);
-	const eventTaken = (name: string | null, into: AnyNode) => {
+	const eventTaken = (name: string | null, into: Node) => {
 		if (holdsField(name)) taken(into, fieldMember, fieldUse);
 	};
-	const eventUse = (node: AnyNode): void =>
+	const eventUse = (node: Node): void =>
 		used(node, (name, at) => holdsField(name) && fieldUse(at), eventTaken, eventUse);
 
-	const event = asNodes(handler.params)[0];
+	const [event] = handler.params;
 	if (event) taken(event, eventTaken, eventUse);
-	const spans = FOCUSED_FIELD_EVENTS.has(eventName) ? reachedFunctionSpans(semantic, handler as Span) : [];
+	const spans = FOCUSED_FIELD_EVENTS.has(eventName) ? reachedFunctionSpans(semantic, handler) : [];
 	for (const span of spans)
-		for (const reference of referencesWithin(semantic, span)) {
-			const node = reference.node as unknown as AnyNode;
-			if (reference.binding && holdsElementHandle(semantic, reference.binding)) {
-				const { value, parent } = usedAs(semantic, node);
+		for (const { node, binding } of referencesWithin(semantic, span)) {
+			if (binding && holdsElementHandle(semantic, binding)) {
+				const { value, parent } = usedAs(semantic, node, true);
 				if (parent?.type === 'MemberExpression' && parent.object === value)
-					property(memberKey(parent));
+					property(staticKey(parent.property, parent.computed));
 			}
 		}
 	return [...reads].sort();
@@ -153,7 +141,7 @@ export function reachedFunctionSpans(semantic: ModuleSemantics, handler: Span): 
 	const spans: Span[] = [handler];
 	for (const span of spans)
 		for (const { node } of referencesWithin(semantic, span)) {
-			const named = functionNamed(semantic, node as unknown as AnyNode) as Span | null;
+			const named = functionNamed(semantic, node);
 			if (named && !spans.some((seen) => seen.start <= named.start && named.end <= seen.end)) spans.push(named);
 		}
 	return spans;
@@ -161,80 +149,50 @@ export function reachedFunctionSpans(semantic: ModuleSemantics, handler: Span): 
 
 /** Whether a handler's own run always makes the assignment whose target starts at `target`. */
 export function writesEachRun(semantic: ModuleSemantics, handler: Span, target: number): boolean {
-	const parentOf = (node: unknown) => semantic.parentOf(node as never) as unknown as AnyNode | null;
-	let node = semantic.references.find((reference) => reference.node.start === target)?.node as unknown as AnyNode | undefined;
-	let parent = node && parentOf(node);
+	let node: Node | undefined = semantic.references.find((reference) => reference.node.start === target)?.node;
+	let parent = node && semantic.parentOf(node);
 	while (parent?.type === 'MemberExpression' && parent.object === node) {
 		node = parent;
-		parent = parentOf(node);
+		parent = semantic.parentOf(node);
 	}
 	if (parent?.type !== 'AssignmentExpression' || parent.left !== node) return false;
-	let run = usedAs(semantic, parent).parent;
-	if (run?.type === 'ExpressionStatement') run = parentOf(run);
+	let run = usedAs(semantic, parent, true).parent;
+	if (run?.type === 'ExpressionStatement') run = semantic.parentOf(run);
 	if (
 		run?.type === 'BlockStatement' &&
-		asNodes(run.body).every(({ type }) => type === 'ExpressionStatement' || type === 'VariableDeclaration')
+		run.body.every(({ type }) => type === 'ExpressionStatement' || type === 'VariableDeclaration')
 	)
-		run = parentOf(run);
-	return !!run && isFunctionNode(run) && run.start === handler.start && run.end === handler.end && run.async !== true;
+		run = semantic.parentOf(run);
+	return isFunctionNode(run) && run.start === handler.start && run.end === handler.end && !run.async;
 }
 
 // The function a name stands for: declared once in this file and never given another value.
-function functionNamed(semantic: ModuleSemantics, name: AnyNode): AnyNode | null {
+function functionNamed(semantic: ModuleSemantics, name: Node): FunctionNode | null {
 	if (name.type !== 'Identifier') return null;
-	const binding = semantic.referenceOf(name as never)?.binding;
+	const binding = semantic.referenceOf(name)?.binding;
 	const [declared, ...others] = binding?.declarations ?? [];
 	if (!binding || !declared || others.length > 0 || binding.references.some((reference) => reference.isWrite))
 		return null;
-	const parent = semantic.parentOf(declared) as unknown as AnyNode | null;
-	const held = parent?.type === 'VariableDeclarator' ? unwrapTypeAssertion(parent.init as AnyNode | undefined) : parent;
-	return held && isFunctionNode(held) && (held === parent ? held.id === (declared as unknown) : true) ? held : null;
-}
-
-function bindingDeclaredAt(semantic: ModuleSemantics, start: number): Binding | undefined {
-	return semantic.bindings.find((binding) => binding.declarations[0]?.start === start);
-}
-
-function holdsElementHandle(semantic: ModuleSemantics, binding: Binding): boolean {
-	const name = binding.declarations[0];
-	const declarator = name && (semantic.parentOf(name) as unknown as AnyNode | null);
-	const call =
-		declarator?.type === 'VariableDeclarator'
-			? unwrapTypeAssertion(declarator.init as AnyNode | undefined)
-			: undefined;
-	const callee = call?.type === 'CallExpression' ? (call.callee as AnyNode) : undefined;
-	if (callee?.type !== 'Identifier') return false;
-	const imported = semantic.referenceOf(callee as never)?.binding?.import;
-	return imported?.name === 'element' && imported.specifier === '@markless/core';
-}
-
-// Casts, parentheses and an optional chain around a value leave it the same value.
-function usedAs(semantic: ModuleSemantics, node: AnyNode) {
-	let value = node;
-	let parent = semantic.parentOf(value as never) as unknown as AnyNode | null;
-	while (
-		parent &&
-		parent.expression === value &&
-		(parent.type === 'ChainExpression' || unwrapTypeAssertion(parent) !== parent)
-	) {
-		value = parent;
-		parent = semantic.parentOf(value as never) as unknown as AnyNode | null;
+	const parent = semantic.parentOf(declared);
+	if (parent?.type === 'VariableDeclarator') {
+		const held = unwrapTypeAssertion(parent.init);
+		return isFunctionNode(held) ? held : null;
 	}
-	return { value, parent };
+	return isFunctionNode(parent) && parent.id === declared ? parent : null;
 }
 
-function memberKey(member: AnyNode): string | null {
-	const key = member.property as AnyNode;
-	return member.computed && key.type === 'Identifier' ? null : keyName(key);
-}
-
-function keyName(key: AnyNode): string | null {
-	return getIdentifierName(key) ?? (typeof key.value === 'string' ? key.value : null);
+function holdsElementHandle(semantic: ModuleSemantics, binding: ModuleBinding): boolean {
+	const [name] = binding.declarations;
+	const declarator = name && semantic.parentOf(name);
+	const call = declarator?.type === 'VariableDeclarator' ? unwrapTypeAssertion(declarator.init) : null;
+	if (call?.type !== 'CallExpression' || call.callee.type !== 'Identifier') return false;
+	const imported = semantic.referenceOf(call.callee)?.binding?.import;
+	return imported?.name === 'element' && imported.specifier === '@markless/core';
 }
 
 /** The `fieldReads` entry of an event record or a callback prop; a document or window event has no field of its own. */
 export function eventFieldReadsField(
-	handler: AnyNode | undefined,
+	handler: Node | undefined,
 	eventName: string,
 	hostTagName: string | undefined,
 	state: Pick<WalkState, 'semantic' | 'target'>,

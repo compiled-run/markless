@@ -31,6 +31,27 @@ export function linkedComponentTarget(
 	);
 }
 
+type InterfaceComponent = ModuleGraphInterfaceArtifact['render']['components'][number];
+
+export function componentExportedAs(
+	moduleInterface: ModuleGraphInterfaceArtifact,
+	exportName: string,
+): InterfaceComponent | undefined {
+	return moduleInterface.render.components.find(
+		(component) =>
+			component.exportName === exportName || component.otherExportNames?.includes(exportName),
+	);
+}
+
+/** The import that names a component as every later pass looks it up: by the first name its module exports it under. */
+export function componentImport(
+	component: InterfaceComponent,
+): { readonly importKind: 'default' | 'named'; readonly importedName?: string } {
+	return component.exportName === 'default'
+		? { importKind: 'default' }
+		: { importKind: 'named', importedName: component.exportName };
+}
+
 /** The imported module's component an edge renders, found through the edge's import binding rather than its local tag name. */
 export function importedEdgeComponent(
 	edge: Pick<SemanticComponentEdge, 'childComponentName' | 'importKind' | 'importedName'>,

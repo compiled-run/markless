@@ -1,4 +1,6 @@
-import { asNodes, getIdentifierName, type AnyNode } from '../../ast/nodes.ts';
+import type { Node, NodeType, TSPropertySignature, TSSignature } from 'yuku';
+import { is } from 'yuku/utils';
+import { asNodes, getIdentifierName, staticKey } from '../../ast/nodes.ts';
 import type { ModuleSemantics } from './shared-ast.ts';
 
 type Scope = ReturnType<ModuleSemantics['scopeOf']>;
@@ -12,7 +14,11 @@ export type ValueShape = 'array' | 'keyed' | 'unknown';
 const KEYED_CONSTRUCTORS = new Set(['Map', 'Set', 'WeakMap', 'WeakSet']);
 const KEYED_TYPES = new Set(['Map', 'Set', 'WeakMap', 'WeakSet', 'ReadonlyMap', 'ReadonlySet']);
 const ARRAY_TYPES = new Set(['Array', 'ReadonlyArray']);
-const ASSERTIONS = new Set(['TSAsExpression', 'TSSatisfiesExpression', 'TSTypeAssertion']);
+const ASSERTIONS = [
+	'TSAsExpression',
+	'TSSatisfiesExpression',
+	'TSTypeAssertion',
+] as const satisfies readonly NodeType[];
 
 /**
  * The shape at `steps` inside the state `stateName` names where `from` stands. The starting
@@ -26,41 +32,34 @@ export function stateValueShape(
 	steps: ReadonlyArray<ValueStep>,
 ): ValueShape {
 	const binding = from.lookup(stateName);
-	const declaration = binding?.declarations[0] as unknown as AnyNode | undefined;
-	const declarator = declaration
-		? (semantic.parentOf(declaration as never) as unknown as AnyNode | null)
-		: null;
-	const call = declarator?.type === 'VariableDeclarator' ? (declarator.init as AnyNode) : null;
+	const declaration = binding?.declarations[0];
+	const declarator = declaration && semantic.parentOf(declaration);
+	const call = declarator?.type === 'VariableDeclarator' ? declarator.init : null;
 	if (call?.type !== 'CallExpression') return 'unknown';
-	const value = valueShape(asNodes(call.arguments)[0], steps, semantic);
+	const value = valueShape(call.arguments[0], steps, semantic);
 	if (value !== 'unknown') return value;
-	const typeArgument = asNodes((call.typeArguments as AnyNode | undefined)?.params)[0];
-	return typeShape(typeArgument, steps, semantic, new Set());
+	return typeShape(call.typeArguments?.params[0], steps, semantic, new Set());
 }
 
 function valueShape(
-	node: AnyNode | undefined,
+	node: Node | undefined,
 	steps: ReadonlyArray<ValueStep>,
 	semantic: ModuleSemantics,
 ): ValueShape {
 	if (!node) return 'unknown';
-	if (node.type === 'ParenthesizedExpression')
-		return valueShape(node.expression as AnyNode, steps, semantic);
-	if (ASSERTIONS.has(node.type ?? '')) {
-		const value = valueShape(node.expression as AnyNode, steps, semantic);
+	if (node.type === 'ParenthesizedExpression') return valueShape(node.expression, steps, semantic);
+	if (is.oneOf(node, ASSERTIONS)) {
+		const value = valueShape(node.expression, steps, semantic);
 		return value !== 'unknown'
 			? value
-			: typeShape(node.typeAnnotation as AnyNode, steps, semantic, new Set());
+			: typeShape(node.typeAnnotation, steps, semantic, new Set());
 	}
 	const [step, ...rest] = steps;
 	if (!step) {
 		if (node.type === 'ArrayExpression') return 'array';
-		if (
-			node.type === 'NewExpression' &&
-			isGlobal(node.callee as AnyNode, KEYED_CONSTRUCTORS, semantic)
-		)
-			return 'keyed';
-		return 'unknown';
+		return node.type === 'NewExpression' && isGlobal(node.callee, KEYED_CONSTRUCTORS, semantic)
+			? 'keyed'
+			: 'unknown';
 	}
 	if ('element' in step) {
 		if (node.type !== 'ArrayExpression') return 'unknown';
@@ -69,80 +68,68 @@ function valueShape(
 		return agree(elements.map((element) => valueShape(element, rest, semantic)));
 	}
 	if (node.type !== 'ObjectExpression') return 'unknown';
-	let found: AnyNode | undefined;
-	for (const property of asNodes(node.properties)) {
-		if (property.type !== 'Property' || property.computed === true) return 'unknown';
-		if (propertyKey(property.key as AnyNode) === step.property)
-			found = property.value as AnyNode;
+	let found: Node | undefined;
+	for (const property of node.properties) {
+		if (property.type !== 'Property' || property.computed) return 'unknown';
+		if (staticKey(property.key, false) === step.property) found = property.value;
 	}
 	return valueShape(found, rest, semantic);
 }
 
 function typeShape(
-	node: AnyNode | undefined,
+	node: Node | null | undefined,
 	steps: ReadonlyArray<ValueStep>,
 	semantic: ModuleSemantics,
-	seen: Set<AnyNode>,
+	seen: Set<Node>,
 ): ValueShape {
 	if (!node || seen.has(node)) return 'unknown';
 	if (node.type === 'TSTypeAnnotation' || node.type === 'TSParenthesizedType')
-		return typeShape(node.typeAnnotation as AnyNode, steps, semantic, seen);
+		return typeShape(node.typeAnnotation, steps, semantic, seen);
 	const [step, ...rest] = steps;
 	if (node.type === 'TSArrayType') {
 		if (!step) return 'array';
-		return 'element' in step
-			? typeShape(node.elementType as AnyNode, rest, semantic, seen)
-			: 'unknown';
+		return 'element' in step ? typeShape(node.elementType, rest, semantic, seen) : 'unknown';
 	}
 	if (node.type === 'TSTypeReference') {
-		const name = getIdentifierName(node.typeName as AnyNode);
-		const local = name
-			? semantic.scopeOf(node as never).lookup(name, 'type')
-			: null;
+		const name = getIdentifierName(node.typeName);
+		const local = name ? semantic.scopeOf(node).lookup(name, 'type') : null;
 		if (name && !local) {
 			if (KEYED_TYPES.has(name)) return step ? 'unknown' : 'keyed';
 			if (!ARRAY_TYPES.has(name)) return 'unknown';
 			if (!step) return 'array';
-			const element = asNodes((node.typeArguments as AnyNode | undefined)?.params)[0];
-			return 'element' in step ? typeShape(element, rest, semantic, seen) : 'unknown';
+			return 'element' in step
+				? typeShape(node.typeArguments?.params[0], rest, semantic, seen)
+				: 'unknown';
 		}
-		const declaration = local?.declarations[0] as unknown as AnyNode | undefined;
-		const declared = declaration
-			? (semantic.parentOf(declaration as never) as unknown as AnyNode | null)
-			: null;
+		const declaration = local?.declarations[0];
+		const declared = declaration && semantic.parentOf(declaration);
 		if (!declared) return 'unknown';
 		seen.add(node);
 		if (declared.type === 'TSTypeAliasDeclaration')
-			return typeShape(declared.typeAnnotation as AnyNode, steps, semantic, seen);
-		if (declared.type === 'TSInterfaceDeclaration' && !asNodes(declared.extends).length)
-			return membersShape(
-				asNodes((declared.body as AnyNode | undefined)?.body),
-				steps,
-				semantic,
-				seen,
-			);
+			return typeShape(declared.typeAnnotation, steps, semantic, seen);
+		if (declared.type === 'TSInterfaceDeclaration' && declared.extends.length === 0)
+			return membersShape(declared.body.body, steps, semantic, seen);
 		return 'unknown';
 	}
-	if (node.type === 'TSTypeLiteral')
-		return membersShape(asNodes(node.members), steps, semantic, seen);
+	if (node.type === 'TSTypeLiteral') return membersShape(node.members, steps, semantic, seen);
 	return 'unknown';
 }
 
 function membersShape(
-	members: ReadonlyArray<AnyNode>,
+	members: ReadonlyArray<TSSignature>,
 	steps: ReadonlyArray<ValueStep>,
 	semantic: ModuleSemantics,
-	seen: Set<AnyNode>,
+	seen: Set<Node>,
 ): ValueShape {
 	const [step, ...rest] = steps;
 	if (!step || 'element' in step) return 'unknown';
 	const member = members.find(
-		(candidate) =>
+		(candidate): candidate is TSPropertySignature =>
 			candidate.type === 'TSPropertySignature' &&
-			candidate.computed !== true &&
-			propertyKey(candidate.key as AnyNode) === step.property,
+			!candidate.computed &&
+			staticKey(candidate.key, false) === step.property,
 	);
-	return typeShape(member?.typeAnnotation as AnyNode | undefined, rest, semantic, seen);
+	return typeShape(member?.typeAnnotation, rest, semantic, seen);
 }
 
 function agree(shapes: ReadonlyArray<ValueShape>): ValueShape {
@@ -151,22 +138,11 @@ function agree(shapes: ReadonlyArray<ValueShape>): ValueShape {
 	return shapes.every((shape) => shape === 'array') ? 'array' : 'unknown';
 }
 
-function propertyKey(key: AnyNode | undefined): string | null {
-	if (!key) return null;
-	if (key.type === 'Identifier') return getIdentifierName(key);
-	return key.type === 'Literal' && typeof key.value === 'string' ? key.value : null;
-}
-
 // `Map`, not a local that shadows it.
-function isGlobal(
-	node: AnyNode | undefined,
-	names: ReadonlySet<string>,
-	semantic: ModuleSemantics,
-): boolean {
-	const name = getIdentifierName(node);
+function isGlobal(node: Node, names: ReadonlySet<string>, semantic: ModuleSemantics): boolean {
 	return (
-		!!name &&
-		names.has(name) &&
-		!semantic.scopeOf(node as never).lookup(name)
+		node.type === 'Identifier' &&
+		names.has(node.name) &&
+		!semantic.scopeOf(node).lookup(node.name)
 	);
 }

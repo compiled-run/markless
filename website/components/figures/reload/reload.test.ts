@@ -6,7 +6,7 @@ import { drawing } from './browser.ts';
 const browserArt = drawing();
 
 const page = readFileSync(new URL('../../../pages/build/storage.mdx', import.meta.url), 'utf8');
-const piece = readFileSync(new URL('./reload-anatomy.tsrx', import.meta.url), 'utf8');
+const piece = readFileSync(new URL('./reload-anatomy.tsui', import.meta.url), 'utf8');
 
 describe('the reload', () => {
 	it('keeps the storage() switch, closes the state() sidebar, and forgets the switch once the cookie is gone', () => {
@@ -49,7 +49,7 @@ describe('the reload', () => {
 	});
 
 	it('is on the Storage page under its own heading', () => {
-		expect(page).toContain("import ReloadAnatomy from '../../components/figures/reload/reload-anatomy.tsrx';");
+		expect(page).toContain("import ReloadAnatomy from '../../components/figures/reload/reload-anatomy.tsui';");
 		expect(page.indexOf('## A reload keeps storage(), not state()')).toBeLessThan(page.indexOf('<ReloadAnatomy />'));
 	});
 });

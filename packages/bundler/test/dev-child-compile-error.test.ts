@@ -21,7 +21,7 @@ async function createFixture() {
 	await mkdir(src, { recursive: true });
 	await writeFile(join(fixtureRoot, 'index.html'), '<html><head></head><body></body></html>');
 	await writeFile(
-		join(src, 'child.tsrx'),
+		join(src, 'child.tsui'),
 		"import { state } from '@markless/core';\n\n" +
 			'export default function Child() @{\n' +
 			'\tlet keys = state(0);\n' +
@@ -31,11 +31,11 @@ async function createFixture() {
 			'\t\tkeys++;\n' +
 			'\t}} />\n}\n',
 	);
-	const entry = join(src, 'root.tsrx');
+	const entry = join(src, 'root.tsui');
 	await writeFile(
 		entry,
 		"import { state } from '@markless/core';\n" +
-			"import Child from './child.tsrx';\n\n" +
+			"import Child from './child.tsui';\n\n" +
 			'export function App() @{\n' +
 			'\tlet count = state(0);\n\n' +
 			'\t<main>\n\t\t<button onClick={() => count++}>{count}</button>\n' +
@@ -71,7 +71,7 @@ test("the dev server reports a child's compile error, not the missing metadata o
 		const messages = (
 			await Promise.all(
 				[server.environments.ssr, server.environments.client].flatMap((environment) =>
-					['/src/root.tsrx', '/src/child.tsrx', '/src/root.tsrx?markless-symbols'].map(
+					['/src/root.tsui', '/src/child.tsui', '/src/root.tsui?markless-symbols'].map(
 						(id) => failureOf(environment.transformRequest(id)),
 					),
 				),

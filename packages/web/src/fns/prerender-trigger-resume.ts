@@ -1,8 +1,8 @@
-import { PROTOCOL_VISIBLE_EVENT_NAME } from '../../../serializer/src/protocol-event-names.ts';
+import { PROTOCOL_VISIBLE_EVENT_NAME } from '../../../serializer/src/protocol/event-names.ts';
 import type { RuntimeGraph, RuntimeGraphUpdate } from '@markless/runtime';
 import type { ArmCommitUpdate } from '../resume-commit-arm.ts';
-import type { DecodedPayloadScripts } from '../../../serializer/src/protocol-client-storage.ts';
-import { decodePayloadScripts } from '../../../serializer/src/protocol-client-storage.ts';
+import type { DecodedPayloadScripts } from '../../../serializer/src/protocol/client-storage.ts';
+import { decodePayloadScripts } from '../../../serializer/src/protocol/client-storage.ts';
 import {
 	mergeResumeRecordDelta,
 	type ResumeRecordSet,

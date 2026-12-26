@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import Page from './fixtures/cbslot-page.tsrx';
+import Page from './fixtures/cbslot-page.tsui';
 
 // A callback stored on a shared() instance by the widget root must be reachable
 // from the ROOT's own handler, not only from another part's. Both handlers call

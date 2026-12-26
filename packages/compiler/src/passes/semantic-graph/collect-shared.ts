@@ -1,10 +1,26 @@
+import { componentExportedAs } from '../link/component-target.ts';
 import { PROTOCOL_SHARED_SCOPES } from '@markless/serializer';
+import type {
+	CallExpression,
+	ClassDeclaration,
+	Expression,
+	FunctionDeclaration,
+	Node,
+	ObjectExpression,
+	VariableDeclaration,
+} from 'yuku';
+import { is, unwrap } from 'yuku/utils';
+import { mentionsName } from '../../artifact-helpers/names.ts';
 import {
-	asNodes,
 	childNodes,
+	forEachChildNode,
 	getIdentifierName,
 	isFunctionExpressionNode,
-	type AnyNode,
+	isFunctionNode,
+	returnedExpressions,
+	propertyKey,
+	walkNode,
+	type FunctionExpressionNode,
 } from '../../ast/nodes.ts';
 import { expressionSource, sourceSpan } from '../../ast/source.ts';
 import type {
@@ -51,20 +67,20 @@ import { collectComputedBinding,
 	enclosingFunctionLocals } from './collect-state.ts';
 import { collectExpressionReads, resolvedSymbolAt } from './collect-expressions.ts';
 import { getCallName, getFrameworkApiForCall, isFrameworkApiName } from './imports.ts';
-import { ownedModuleAst } from './shared-ast.ts';
+import { ownedProgram, type ModuleBinding, type ModuleSemantics } from './shared-ast.ts';
 import { getComponentFunction } from '../../ast/tsrx.ts';
+import { isMarklessSourceFile } from '../../source-files.ts';
 import type { SemanticGraphWalk, WalkState } from './types.ts';
 import { NATIVE_FACTS, nativeCollectors } from './native-facts-flag.ts';
 import { importedEdgeComponent } from '../link/component-target.ts';
 
 export function collectSharedDefinition(input: {
 	readonly name: string;
-	readonly init: AnyNode;
+	readonly init: CallExpression;
 	readonly state: WalkState;
 }): void {
-	const args = asNodes(input.init.arguments);
-	const factory = args[0];
-	const scope = sharedScopeFromOptions(args[1], input.state);
+	const [factory, options] = input.init.arguments;
+	const scope = sharedScopeFromOptions(options, input.state);
 	const factorySource = factory ? expressionSource(factory, input.state.source) : '';
 	const carried = factoryModuleScopeCarry(input.state, factorySource);
 	const definition: SemanticSharedDefinition = {
@@ -112,14 +128,14 @@ function factoryModuleScopeCarry(
 		changed = false;
 		for (const declaration of candidates) {
 			if (declarations.has(declaration)) continue;
-			if (!declaration.names.some((name) => namesIdentifier(text, name))) continue;
+			if (!declaration.names.some((name) => mentionsName(text, name))) continue;
 			declarations.add(declaration);
 			text += `\n${declaration.source}`;
 			changed = true;
 		}
 		for (const moduleImport of state.graph.moduleImports) {
 			if (imports.has(moduleImport)) continue;
-			if (!namesIdentifier(text, moduleImport.localName)) continue;
+			if (!mentionsName(text, moduleImport.localName)) continue;
 			imports.add(moduleImport);
 			changed = true;
 		}
@@ -141,31 +157,20 @@ function factoryModuleScopeCarry(
 function carryableModuleScopeDeclarations(
 	state: WalkState,
 ): ReadonlyArray<SemanticSharedModuleDeclaration> {
-	const ast = ownedModuleAst(state, state.source, state.filename);
-	return asNodes(ast.body).flatMap((statement) => {
-		if (statement.type === 'ImportDeclaration' || getComponentFunction(statement)) return [];
+	const { body } = ownedProgram(state, state.source, state.filename);
+	return body.flatMap((statement) => {
+		if (getComponentFunction(statement)) return [];
 		const declaration =
-			statement.type === 'ExportNamedDeclaration'
-				? (statement.declaration as AnyNode | undefined)
-				: statement;
-		if (!declaration) return [];
-		if (
-			declaration.type !== 'VariableDeclaration' &&
-			declaration.type !== 'FunctionDeclaration' &&
-			declaration.type !== 'ClassDeclaration'
-		)
+			statement.type === 'ExportNamedDeclaration' ? statement.declaration : statement;
+		if (!is.oneOf(declaration, ['VariableDeclaration', 'FunctionDeclaration', 'ClassDeclaration']))
 			return [];
 		const names = moduleDeclaredNames(declaration);
 		if (names.length === 0) return [];
 		const stateful = isStatefulModuleDeclaration(declaration);
 		if (
 			declaration.type === 'VariableDeclaration' &&
-			asNodes(declaration.declarations).some(
-				(declarator) =>
-					getFrameworkApiForCall(
-						declarator.init as AnyNode | undefined,
-						state.frameworkApiImports,
-					) !== null,
+			declaration.declarations.some(
+				({ init }) => getFrameworkApiForCall(init, state.frameworkApiImports) !== null,
 			)
 		)
 			return [];
@@ -180,17 +185,16 @@ function carryableModuleScopeDeclarations(
 }
 
 // A `let`, or a `const` whose value may be an object, can change after the file loads.
-function isStatefulModuleDeclaration(declaration: AnyNode): boolean {
+function isStatefulModuleDeclaration(declaration: ModuleDeclaration): boolean {
 	if (declaration.type !== 'VariableDeclaration') return false;
 	if (declaration.kind !== 'const') return true;
-	return asNodes(declaration.declarations).some(
-		(declarator) => !holdsPrimitiveOrFunction(declarator.init as AnyNode | undefined),
-	);
+	return declaration.declarations.some(({ init }) => !init || !holdsPrimitiveOrFunction(init));
 }
 
 // By the expression's shape alone: a name read inside it is a primitive's operand, not its value.
-function holdsPrimitiveOrFunction(node: AnyNode | undefined): boolean {
-	switch (node?.type) {
+function holdsPrimitiveOrFunction(expression: Expression): boolean {
+	const node = unwrap(expression);
+	switch (node.type) {
 		case 'Literal':
 		case 'TemplateLiteral':
 		case 'BinaryExpression':
@@ -198,38 +202,21 @@ function holdsPrimitiveOrFunction(node: AnyNode | undefined): boolean {
 		case 'ArrowFunctionExpression':
 		case 'FunctionExpression':
 			return true;
-		case 'ParenthesizedExpression':
-		case 'TSAsExpression':
-		case 'TSSatisfiesExpression':
-			return holdsPrimitiveOrFunction(node.expression as AnyNode | undefined);
 		case 'ConditionalExpression':
-			return (
-				holdsPrimitiveOrFunction(node.consequent as AnyNode | undefined) &&
-				holdsPrimitiveOrFunction(node.alternate as AnyNode | undefined)
-			);
+			return holdsPrimitiveOrFunction(node.consequent) && holdsPrimitiveOrFunction(node.alternate);
 		case 'LogicalExpression':
-			return (
-				holdsPrimitiveOrFunction(node.left as AnyNode | undefined) &&
-				holdsPrimitiveOrFunction(node.right as AnyNode | undefined)
-			);
+			return holdsPrimitiveOrFunction(node.left) && holdsPrimitiveOrFunction(node.right);
 		default:
 			return false;
 	}
 }
 
-function moduleDeclaredNames(declaration: AnyNode): ReadonlyArray<string> {
-	if (declaration.type === 'VariableDeclaration')
-		return asNodes(declaration.declarations).flatMap((declarator) => {
-			const name = getIdentifierName(declarator.id as AnyNode | undefined);
-			return name ? [name] : [];
-		});
-	const name = getIdentifierName(declaration.id as AnyNode | undefined);
-	return name ? [name] : [];
-}
+type ModuleDeclaration = VariableDeclaration | FunctionDeclaration | ClassDeclaration;
 
-function namesIdentifier(text: string, name: string): boolean {
-	if (!/^[A-Za-z_$][\w$]*$/.test(name)) return false;
-	return new RegExp(`(^|[^\\w$.])${name}([^\\w$]|$)`).test(text);
+function moduleDeclaredNames(declaration: ModuleDeclaration): ReadonlyArray<string> {
+	const declared =
+		declaration.type === 'VariableDeclaration' ? declaration.declarations : [declaration];
+	return declared.flatMap(({ id }) => (id?.type === 'Identifier' ? [id.name] : []));
 }
 
 const sharedInstancesByDeclarationStart = new WeakMap<
@@ -237,10 +224,20 @@ const sharedInstancesByDeclarationStart = new WeakMap<
 	Map<number, SemanticSharedInstance>
 >();
 
+function recordInstanceDeclaration(
+	start: number,
+	instance: SemanticSharedInstance,
+	state: WalkState,
+): void {
+	let byStart = sharedInstancesByDeclarationStart.get(state);
+	if (!byStart) sharedInstancesByDeclarationStart.set(state, (byStart = new Map()));
+	byStart.set(start, instance);
+}
+
 export function collectSharedInstance(input: {
 	readonly localName: string;
-	readonly declaration: AnyNode;
-	readonly init: AnyNode;
+	readonly declaration: Node;
+	readonly init: Node;
 	readonly state: WalkState;
 }): void {
 	const resolved = resolveSharedCall(input.init, input.state);
@@ -267,14 +264,7 @@ export function collectSharedInstance(input: {
 	};
 	if (instance.composedBy) input.state.graph.composedSharedInstances.push(instance);
 	else input.state.graph.sharedInstances.push(instance);
-	if (typeof input.declaration.start === 'number') {
-		let byStart = sharedInstancesByDeclarationStart.get(input.state);
-		if (!byStart) {
-			byStart = new Map();
-			sharedInstancesByDeclarationStart.set(input.state, byStart);
-		}
-		byStart.set(input.declaration.start, instance);
-	}
+	recordInstanceDeclaration(input.declaration.start, instance, input.state);
 }
 
 /**
@@ -282,7 +272,7 @@ export function collectSharedInstance(input: {
  * this module declares or imports by name: the component resolves that instance
  * under the definition's own binding, the record a call would have made.
  */
-export function collectDirectSharedReferences(component: AnyNode, state: WalkState): void {
+export function collectDirectSharedReferences(component: Node, state: WalkState): void {
 	const componentName = state.currentComponentName;
 	if (!componentName) return;
 	const recorded = new Set<string>();
@@ -313,20 +303,14 @@ export function collectDirectSharedReferences(component: AnyNode, state: WalkSta
 			sourceSpan: sourceSpan(reference.node, state.filename),
 		};
 		state.graph.sharedInstances.push(instance);
-		if (reference.declarationStart !== undefined) {
-			let byStart = sharedInstancesByDeclarationStart.get(state);
-			if (!byStart) {
-				byStart = new Map();
-				sharedInstancesByDeclarationStart.set(state, byStart);
-			}
-			byStart.set(reference.declarationStart, instance);
-		}
+		if (reference.declarationStart !== undefined)
+			recordInstanceDeclaration(reference.declarationStart, instance, state);
 	});
 }
 
 /** `const { won } = trophies()` keeps no name for the instance, so it is read as `trophies.won` would be. */
-export function collectCalledSharedInstance(call: AnyNode, state: WalkState): string | null {
-	const localName = getIdentifierName(call.callee as AnyNode | undefined);
+export function collectCalledSharedInstance(call: CallExpression, state: WalkState): string | null {
+	const localName = getCallName(call);
 	const componentName = state.currentComponentName;
 	const resolved = localName ? resolveSharedCall(call, state) : null;
 	if (!localName || !componentName || !resolved) return null;
@@ -352,7 +336,7 @@ export function collectCalledSharedInstance(call: AnyNode, state: WalkState): st
  * an instance there, so the emitted code would read the uncompiled export.
  */
 export function collectDirectSharedReferencesOutsideComponents(
-	statements: ReadonlyArray<AnyNode>,
+	statements: ReadonlyArray<Node>,
 	state: WalkState,
 ): void {
 	for (const statement of statements) {
@@ -360,7 +344,7 @@ export function collectDirectSharedReferencesOutsideComponents(
 		if (statement.type === 'ExportNamedDeclaration' && !statement.declaration) continue;
 		if (
 			statement.type === 'ExportDefaultDeclaration' &&
-			(statement.declaration as AnyNode | undefined)?.type === 'Identifier'
+			statement.declaration.type === 'Identifier'
 		)
 			continue;
 		const factoryOf = sharedFactoryOwner(statement, state);
@@ -380,22 +364,22 @@ export function collectDirectSharedReferencesOutsideComponents(
 
 // The definition whose callback holds a node of this statement, if any.
 function sharedFactoryOwner(
-	statement: AnyNode,
+	statement: Node,
 	state: WalkState,
-): (node: AnyNode) => string | null {
+): (node: Node) => string | null {
 	const declaration = moduleScopeVariableDeclaration(statement);
-	const factories = asNodes(declaration?.declarations).flatMap((declarator) => {
-		const init = declarator.init as AnyNode | undefined;
-		const name = getIdentifierName(declarator.id as AnyNode | undefined);
-		if (!name || getFrameworkApiForCall(init, state.frameworkApiImports) !== 'shared') return [];
-		return [{ name, start: init!.start ?? -1, end: init!.end ?? -1 }];
-	});
-	return (node) =>
-		factories.find(
-			(factory) =>
-				typeof node.start === 'number' && node.start >= factory.start && node.start < factory.end,
-		)?.name ?? null;
+	const factories = (declaration?.declarations ?? []).flatMap(({ id, init }) =>
+		id.type === 'Identifier' &&
+		init &&
+		getFrameworkApiForCall(init, state.frameworkApiImports) === 'shared'
+			? [{ name: id.name, init }]
+			: [],
+	);
+	return (node) => factories.find(({ init }) => startsWithin(node, init))?.name ?? null;
 }
+
+const startsWithin = (node: Node, region: Node): boolean =>
+	node.start >= region.start && node.start < region.end;
 
 // Own definitions, named imports that resolve to one, and namespace imports of a module publishing one.
 const candidateNamesByState = new WeakMap<WalkState, ReadonlySet<string>>();
@@ -427,62 +411,69 @@ function directSharedCandidateNames(state: WalkState): ReadonlySet<string> {
 }
 
 type DirectSharedReference = {
-	readonly node: AnyNode;
+	readonly node: Node;
 	readonly name: string;
 	readonly declarationStart?: number;
 	readonly target: Extract<DirectSharedTarget, { kind: 'binding' }>;
 };
 
+const candidateReadsByState = new WeakMap<WalkState, ReadonlyArray<CandidateRead>>();
+
+type CandidateRead = { readonly node: Node; readonly binding: ModuleBinding };
+
+// Reads of the candidate names that resolve to the module's own bindings, in source order, without the calls.
+function directSharedCandidateReads(state: WalkState): ReadonlyArray<CandidateRead> {
+	const cached = candidateReadsByState.get(state);
+	if (cached) return cached;
+	const names = directSharedCandidateNames(state);
+	const reads: CandidateRead[] = [];
+	if (names.size > 0) {
+		const semantic = state.semantic();
+		for (const { node, binding, inTypePosition } of semantic.references) {
+			if (inTypePosition || node.type !== 'Identifier' || binding?.scope.kind !== 'module') continue;
+			if (!names.has(binding.name)) continue;
+			const parent = semantic.parentOf(node);
+			if (parent?.type === 'CallExpression' && parent.callee === node) continue;
+			reads.push({ node, binding });
+		}
+		reads.sort((left, right) => left.node.start - right.node.start);
+	}
+	candidateReadsByState.set(state, reads);
+	return reads;
+}
+
 // Every read of a shared() definition's binding under `root` that is not a call
 // of it; a read through a namespace import is refused here, once per path.
 function forEachDirectSharedReference(
-	root: AnyNode,
+	root: Node,
 	state: WalkState,
 	visit: (reference: DirectSharedReference) => void,
 ): void {
-	const candidates = directSharedCandidateNames(state);
-	if (candidates.size === 0) return;
-	const semantic = state.semantic();
 	const refused = new Set<string>();
-	const parents = new WeakMap<AnyNode, AnyNode | null>();
-	parentsByState.set(state, parents);
-
-	visitWithParent(
-		root,
-		null,
-		(node, parent) => {
-			if (node.type !== 'Identifier' || typeof node.start !== 'number') return;
-			if (!candidates.has(node.name as string)) return;
-			const symbolId = resolvedSymbolAt(semantic, node.start);
-			if (symbolId === null) return;
-			const binding = semantic.bindings[symbolId]!;
-			if (binding.scope.kind !== 'module') return;
-			if (parent?.type === 'CallExpression' && parent.callee === node) return;
-
-			const target = directSharedTarget(binding.name, node, parent, state);
-			if (!target) return;
-			if (target.kind === 'namespace') {
-				if (refused.has(target.path)) return;
-				refused.add(target.path);
-				state.graph.diagnostics.push(
-					sharedNamespaceReferenceDiagnostic({
-						path: target.path,
-						definitionName: target.definition.name,
-						span: sourceSpan(node, state.filename),
-					}),
-				);
-				return;
-			}
-			const declarationStart = binding.declarations[0]?.start;
-			visit({
-				node,
-				name: binding.name,
-				...(typeof declarationStart === 'number' ? { declarationStart } : {}),
-				target,
-			});
-		},
-		parents,
-	);
+	for (const { node, binding } of directSharedCandidateReads(state)) {
+		if (!startsWithin(node, root)) continue;
+		const target = directSharedTarget(binding.name, node, state);
+		if (!target) continue;
+		if (target.kind === 'namespace') {
+			if (refused.has(target.path)) continue;
+			refused.add(target.path);
+			state.graph.diagnostics.push(
+				sharedNamespaceReferenceDiagnostic({
+					path: target.path,
+					definitionName: target.definition.name,
+					span: sourceSpan(node, state.filename),
+				}),
+			);
+			continue;
+		}
+		const [declared] = binding.declarations;
+		visit({
+			node,
+			name: binding.name,
+			...(declared ? { declarationStart: declared.start } : {}),
+			target,
+		});
+	}
 }
 
 type DirectSharedTarget =
@@ -499,8 +490,7 @@ type DirectSharedTarget =
 
 function directSharedTarget(
 	name: string,
-	node: AnyNode,
-	parent: AnyNode | null,
+	node: Node,
 	state: WalkState,
 ): DirectSharedTarget | null {
 	const own = state.graph.sharedDefinitions.find(
@@ -530,17 +520,12 @@ function directSharedTarget(
 
 	// `fam.state.value`: the first member prefix that names a published
 	// definition; a prefix that is then called is the call form.
+	const semantic = state.semantic();
 	const members: string[] = [];
-	let current: AnyNode = node;
-	let outer: AnyNode | null = parent;
-	while (
-		outer?.type === 'MemberExpression' &&
-		outer.object === current &&
-		outer.computed !== true
-	) {
-		const property = getIdentifierName(outer.property as AnyNode | undefined);
-		if (!property) break;
-		members.push(property);
+	let current = node;
+	let outer = semantic.parentOf(node);
+	while (is.StaticMemberExpression(outer) && outer.object === current) {
+		members.push(outer.property.name);
 		const published = resolvePublishedSharedDefinition({
 			moduleInterface,
 			exportPath: importExportPath(moduleImport, members),
@@ -548,7 +533,7 @@ function directSharedTarget(
 			seen: new Set(),
 		});
 		if (published) {
-			const grand = parentOf(outer, state);
+			const grand = semantic.parentOf(outer);
 			if (grand?.type === 'CallExpression' && grand.callee === outer) return null;
 			return {
 				kind: 'namespace',
@@ -557,68 +542,18 @@ function directSharedTarget(
 			};
 		}
 		current = outer;
-		outer = parentOf(outer, state);
+		outer = semantic.parentOf(outer);
 	}
 	return null;
 }
 
-const parentsByState = new WeakMap<WalkState, WeakMap<AnyNode, AnyNode | null>>();
-
-function parentOf(node: AnyNode, state: WalkState): AnyNode | null {
-	return parentsByState.get(state)?.get(node) ?? null;
-}
-
-function visitWithParent(
-	node: AnyNode,
-	parent: AnyNode | null,
-	visit: (node: AnyNode, parent: AnyNode | null) => void,
-	parents?: WeakMap<AnyNode, AnyNode | null>,
-): void {
-	parents?.set(node, parent);
-	visit(node, parent);
-	for (const key in node) {
-		if (nonChildKeys.has(key)) continue;
-		const value = node[key];
-		if (Array.isArray(value)) {
-			for (const item of value)
-				if (isAstNode(item)) visitWithParent(item, node, visit, parents);
-		} else if (isAstNode(value)) visitWithParent(value, node, visit, parents);
-	}
-}
-
-// Unlike `childNodes`, element attributes and binding patterns are walked: a
-// reference can sit in either.
-const nonChildKeys = new Set([
-	'comments',
-	'leadingComments',
-	'loc',
-	'metadata',
-	'parent',
-	'range',
-	'trailingComments',
-]);
-
-function isAstNode(value: unknown): value is AnyNode {
-	return typeof value === 'object' && value !== null && typeof (value as AnyNode).type === 'string';
-}
-
 // A binding of the same name declared inside the component: name-keyed lowering
 // could not tell its reads from the definition's.
-function componentShadowOf(
-	name: string,
-	component: AnyNode,
-	semantic: ReturnType<WalkState['semantic']>,
-): AnyNode | null {
-	if (typeof component.start !== 'number' || typeof component.end !== 'number') return null;
+function componentShadowOf(name: string, component: Node, semantic: ModuleSemantics): Node | null {
 	for (const binding of semantic.bindings) {
 		if (binding.name !== name || binding.scope.kind === 'module') continue;
-		const declaration = binding.declarations[0] as AnyNode | undefined;
-		if (
-			typeof declaration?.start === 'number' &&
-			declaration.start >= component.start &&
-			declaration.start < component.end
-		)
-			return declaration;
+		const [declaration] = binding.declarations;
+		if (declaration && startsWithin(declaration, component)) return declaration;
 	}
 	return null;
 }
@@ -629,11 +564,11 @@ function componentShadowOf(
  * that shadows the instance name is not mistaken for it.
  */
 export function callsSharedInstanceMethod(
-	receiver: AnyNode | undefined,
+	receiver: Node,
 	method: string,
 	state: WalkState,
 ): boolean {
-	if (receiver?.type !== 'Identifier' || typeof receiver.start !== 'number') return false;
+	if (receiver.type !== 'Identifier') return false;
 	const semantic = state.semantic();
 	const symbolId = resolvedSymbolAt(semantic, receiver.start);
 	if (symbolId === null) return false;
@@ -657,14 +592,16 @@ export function callsSharedInstanceMethod(
  * bound to, so the build refuses it here instead of letting the client drop it
  * and the server emit it into a prelude that throws.
  */
-export function collectUnboundSharedCall(statement: AnyNode, state: WalkState): void {
+export function collectUnboundSharedCall(
+	{ expression: call }: { readonly expression: Expression },
+	state: WalkState,
+): void {
 	// Inside a shared factory the same spelling is a dependency between
 	// definitions, which `collectSharedDependencies` already owns.
 	if (state.currentSharedDefinitionId) return;
 	if (!state.currentComponentName) return;
 
-	const call = statement.expression as AnyNode | undefined;
-	if (!call || call.type !== 'CallExpression') return;
+	if (call.type !== 'CallExpression') return;
 
 	const target =
 		resolveSharedCall(call, state)?.definition ?? unlinkedImportedSharedTarget(call, state);
@@ -681,7 +618,7 @@ export function collectUnboundSharedCall(statement: AnyNode, state: WalkState): 
 /**
  * What a call spelled `family()`, `fam.state()` or `ui.checkbox.state()` names.
  * Reading is separate from adopting on purpose: the helper-return collector asks
- * the same question one step earlier, to stop claiming a `.tsrx` import that is
+ * the same question one step earlier, to stop claiming a `.tsui` import that is
  * really a shared definition, and it must not write anything into the graph.
  */
 export type ResolvedSharedCall = {
@@ -690,7 +627,7 @@ export type ResolvedSharedCall = {
 	readonly published?: ModuleGraphInterfaceSharedDefinition;
 };
 
-export function resolveSharedCall(init: AnyNode, state: WalkState): ResolvedSharedCall | null {
+export function resolveSharedCall(init: Node, state: WalkState): ResolvedSharedCall | null {
 	const path = staticCalleePath(init);
 	if (!path) return null;
 
@@ -720,14 +657,14 @@ export function resolveSharedCall(init: AnyNode, state: WalkState): ResolvedShar
 }
 
 /**
- * The pre-interface reading of `import { session } from './session.tsrx'`: a
- * name imported from a `.tsrx` and called is that module's shared definition,
+ * The pre-interface reading of `import { session } from './session.tsui'`: a
+ * name imported from a `.tsui` and called is that module's shared definition,
  * identified by the specifier because nothing here knows the module's own
  * filename. It stands only while no interface for that module is linked; once
  * one is, `resolveSharedCall` answers first with the definition's real identity.
  */
 function unlinkedImportedSharedTarget(
-	init: AnyNode,
+	init: Node,
 	state: WalkState,
 ): { readonly id: string; readonly name: string } | null {
 	const callName = getCallName(init);
@@ -738,7 +675,7 @@ function unlinkedImportedSharedTarget(
 			item.kind === 'named' &&
 			item.localName === callName &&
 			item.importedName !== undefined &&
-			item.source.endsWith('.tsrx'),
+			isMarklessSourceFile(item.source),
 	);
 	if (!moduleImport?.importedName) return null;
 
@@ -771,7 +708,7 @@ function importExportPath(
 /**
  * Follows an export path to the module that declares the definition. One segment
  * is either the definition the module publishes, or a re-export to follow:
- * `export { famState as state } from './fam.tsrx'` renames it, and
+ * `export { famState as state } from './fam.tsui'` renames it, and
  * `export * as fam from './fam/index.ts'` spends the segment on the namespace.
  */
 function resolvePublishedSharedDefinition(input: {
@@ -908,9 +845,9 @@ function adoptSharedDefinition(
  * publishes shared definitions and this is not one of them. Both are read only
  * off a zero-argument call, because a shared definition is called with none.
  */
-function reportUnresolvedSharedCall(init: AnyNode, state: WalkState): void {
+function reportUnresolvedSharedCall(init: Node, state: WalkState): void {
 	if (!state.currentComponentName) return;
-	if (asNodes(init.arguments).length > 0) return;
+	if (init.type === 'CallExpression' && init.arguments.length > 0) return;
 
 	const path = staticCalleePath(init);
 	const memberName = path?.[path.length - 1];
@@ -931,7 +868,7 @@ function reportUnresolvedSharedCall(init: AnyNode, state: WalkState): void {
 	// export being used, not a shared definition that failed to resolve.
 	if (
 		moduleInterface?.exports.some((candidate) => candidate.exportName === memberName) ||
-		moduleInterface?.render.components.some((candidate) => candidate.exportName === memberName)
+		(moduleInterface && componentExportedAs(moduleInterface, memberName))
 	) {
 		return;
 	}
@@ -1018,7 +955,7 @@ function unresolvedSharedCallDiagnostic(input: {
 		suggestions: [
 			{
 				message:
-					"Export the definition from the module this call names, and compile that module in this build. Before: `export const famState = shared(() => ..., { scope: 'subtree' })` in `fam.tsrx` with nothing re-exporting it; after: `export { famState as state } from './fam.tsrx';` in the family index, so `fam.state()` names it.",
+					"Export the definition from the module this call names, and compile that module in this build. Before: `export const famState = shared(() => ..., { scope: 'subtree' })` in `fam.tsui` with nothing re-exporting it; after: `export { famState as state } from './fam.tsui';` in the family index, so `fam.state()` names it.",
 			},
 		],
 		docsUrl: 'https://markless.dev/errors/MARKLESS_SHARED_CALL_UNRESOLVED',
@@ -1029,23 +966,16 @@ function unresolvedSharedCallDiagnostic(input: {
  * `family` and `fam.state` and `ui.checkbox.state` as segment lists; a computed
  * or otherwise dynamic callee is not a path and answers with nothing.
  */
-function staticCalleePath(node: AnyNode | undefined | null): ReadonlyArray<string> | null {
-	if (node?.type !== 'CallExpression') return null;
+function staticCalleePath(node: Node): ReadonlyArray<string> | null {
+	if (node.type !== 'CallExpression') return null;
 
 	const segments: string[] = [];
-	let current = node.callee as AnyNode | undefined;
-	while (current?.type === 'MemberExpression') {
-		if (current.computed === true) return null;
-		const property = getIdentifierName(current.property as AnyNode | undefined);
-		if (!property) return null;
-		segments.unshift(property);
-		current = current.object as AnyNode | undefined;
+	let current: Node = node.callee;
+	while (is.StaticMemberExpression(current)) {
+		segments.unshift(current.property.name);
+		current = current.object;
 	}
-
-	const rootName = getIdentifierName(current);
-	if (!rootName) return null;
-
-	return [rootName, ...segments];
+	return current.type === 'Identifier' ? [current.name, ...segments] : null;
 }
 
 /**
@@ -1054,7 +984,7 @@ function staticCalleePath(node: AnyNode | undefined | null): ReadonlyArray<strin
  * factory nodes they name only exist once the factory graph has been collected.
  */
 export function moduleInterfaceSharedDefinitions(input: {
-	readonly statements: ReadonlyArray<AnyNode>;
+	readonly statements: ReadonlyArray<Node>;
 	readonly moduleId: string;
 	readonly graph: SemanticGraphArtifact;
 }): ReadonlyArray<ModuleGraphInterfaceSharedDefinition> {
@@ -1185,7 +1115,7 @@ function methodSpanTest(
 // `export const pnl = ...` and `export { pnl as state }` — the names this
 // module's own bindings answer to from outside.
 function exportedLocalNames(
-	statements: ReadonlyArray<AnyNode>,
+	statements: ReadonlyArray<Node>,
 ): ReadonlyMap<string, ReadonlyArray<string>> {
 	const names = new Map<string, string[]>();
 	const add = (localName: string, exportName: string): void => {
@@ -1195,21 +1125,18 @@ function exportedLocalNames(
 	for (const statement of statements) {
 		if (statement.type !== 'ExportNamedDeclaration') continue;
 
-		const declaration = statement.declaration as AnyNode | undefined;
+		const { declaration } = statement;
 		if (declaration?.type === 'VariableDeclaration') {
-			for (const declarator of asNodes(declaration.declarations)) {
-				const localName = getIdentifierName(declarator.id as AnyNode | undefined);
-				if (localName) add(localName, localName);
-			}
+			for (const name of moduleDeclaredNames(declaration)) add(name, name);
 			continue;
 		}
 
 		// A specifier with a source re-exports another module's binding, which is
 		// that module's definition to publish, not this one's.
 		if (statement.source) continue;
-		for (const specifier of asNodes(statement.specifiers)) {
-			const localName = getIdentifierName(specifier.local as AnyNode | undefined);
-			const exportName = getIdentifierName(specifier.exported as AnyNode | undefined);
+		for (const { local, exported } of statement.specifiers) {
+			const localName = getIdentifierName(local);
+			const exportName = getIdentifierName(exported);
 			if (localName && exportName) add(localName, exportName);
 		}
 	}
@@ -1218,7 +1145,7 @@ function exportedLocalNames(
 }
 
 export function collectSharedDefinitionDependencies(
-	statements: ReadonlyArray<AnyNode>,
+	statements: ReadonlyArray<Node>,
 	state: WalkState,
 ): void {
 	const definitions = new Map(
@@ -1252,7 +1179,7 @@ export function collectSharedDefinitionDependencies(
 }
 
 export function collectSharedFactoryGraph(
-	statements: ReadonlyArray<AnyNode>,
+	statements: ReadonlyArray<Node>,
 	state: WalkState,
 	walk: SemanticGraphWalk,
 ): void {
@@ -1263,7 +1190,7 @@ export function collectSharedFactoryGraph(
 
 	for (const declaration of sharedDefinitionDeclarations(statements, state)) {
 		const definition = definitions.get(declaration.name);
-		const body = declaration.factory?.body as AnyNode | undefined;
+		const body = declaration.factory?.body;
 		if (!definition || !body) continue;
 
 		const previousSharedDefinitionId = state.currentSharedDefinitionId;
@@ -1369,28 +1296,28 @@ export function sharedCallbackSlotNames(
  * spells when capture analysis binds the slot.
  */
 export function collectSharedCallbackInvocations(
-	statements: ReadonlyArray<AnyNode>,
+	statements: ReadonlyArray<Node>,
 	state: WalkState,
 ): void {
 	for (const declaration of sharedDefinitionDeclarations(statements, state)) {
 		const definition = state.graph.sharedDefinitions.find(
 			(item) => item.name === declaration.name,
 		);
-		const body = declaration.factory?.body as AnyNode | undefined;
+		const body = declaration.factory?.body;
 		if (!definition || !body) continue;
 
 		const slotNames = new Set(sharedCallbackSlotNames(definition));
 		if (slotNames.size === 0) continue;
 
 		const seen = new Set<string>();
-		walkSubtree(body, (node) => {
+		walkNode(body, (node) => {
 			if (node.type !== 'CallExpression') return;
 
-			const callee = node.callee as AnyNode | undefined;
-			if (callee?.type !== 'MemberExpression' || callee.computed === true) return;
+			const { callee } = node;
+			if (!is.StaticMemberExpression(callee)) return;
 
-			const slotName = getIdentifierName(callee.property as AnyNode | undefined);
-			if (!slotName || !slotNames.has(slotName)) return;
+			const slotName = callee.property.name;
+			if (!slotNames.has(slotName)) return;
 
 			const calleeSource = expressionSource(callee, state.source);
 			if (seen.has(calleeSource)) return;
@@ -1903,16 +1830,15 @@ export function findLast<T>(
 }
 
 function collectFactoryDependencies(input: {
-	readonly factory: AnyNode | undefined;
+	readonly factory: Factory | undefined;
 	readonly definitions: ReadonlyMap<string, SemanticSharedDefinition>;
 	readonly state: WalkState;
 }): SemanticSharedDependency[] {
 	const dependencies: SemanticSharedDependency[] = [];
 	const seen = new Set<string>();
-	const root = input.factory?.body as AnyNode | undefined;
-	if (!root) return [];
+	if (!input.factory) return [];
 
-	walkFactoryBody(root, (node) => {
+	walkFactoryBody(input.factory.body,(node) => {
 		if (node.type !== 'CallExpression') return;
 
 		const callName = getCallName(node);
@@ -1934,11 +1860,11 @@ function collectFactoryDependencies(input: {
 }
 
 function collectSharedReturnProperties(input: {
-	readonly factory: AnyNode | undefined;
+	readonly factory: Factory | undefined;
 	readonly definitionId: string;
 	readonly state: WalkState;
 }): SemanticSharedReturnProperty[] {
-	const returns = sharedReturnExpressions(input.factory);
+	const returns = input.factory ? returnedExpressions(input.factory) : [];
 	if (returns.length === 0) return [];
 
 	const seeds = factorySeedObjects(input.factory, input.state);
@@ -1979,40 +1905,23 @@ function collectSharedReturnProperties(input: {
  * whether or not the evaluator could fold the seed's VALUES into a constant.
  */
 function factorySeedObjects(
-	factory: AnyNode | undefined,
+	factory: Factory | undefined,
 	state: WalkState,
-): ReadonlyMap<string, AnyNode> {
-	const seeds = new Map<string, AnyNode>();
-	const body = factory?.body as AnyNode | undefined;
-	if (!body) return seeds;
+): ReadonlyMap<string, ObjectExpression> {
+	const seeds = new Map<string, ObjectExpression>();
+	if (!factory) return seeds;
 
-	walkFactoryBody(body, (node) => {
-		if (node.type !== 'VariableDeclarator') return;
-		const init = node.init as AnyNode | undefined;
-		if (!init || getFrameworkApiForCall(init, state.frameworkApiImports) !== 'state') return;
+	walkFactoryBody(factory.body, (node) => {
+		if (node.type !== 'VariableDeclarator' || node.id.type !== 'Identifier') return;
+		const { init } = node;
+		if (init?.type !== 'CallExpression') return;
+		if (getFrameworkApiForCall(init, state.frameworkApiImports) !== 'state') return;
 
-		const name = getIdentifierName(node.id as AnyNode | undefined);
-		if (!name) return;
-
-		const seed = unwrapSeedAssertion(asNodes(init.arguments)[0]);
-		if (seed?.type === 'ObjectExpression') seeds.set(name, seed);
+		const seed = unwrap(init.arguments[0]);
+		if (seed?.type === 'ObjectExpression') seeds.set(node.id.name, seed);
 	});
 
 	return seeds;
-}
-
-function unwrapSeedAssertion(node: AnyNode | undefined): AnyNode | undefined {
-	let current = node;
-	while (
-		current &&
-		(current.type === 'TSAsExpression' ||
-			current.type === 'TSSatisfiesExpression' ||
-			current.type === 'TSNonNullExpression' ||
-			current.type === 'ParenthesizedExpression')
-	) {
-		current = current.expression as AnyNode | undefined;
-	}
-	return current;
 }
 
 /**
@@ -2023,11 +1932,11 @@ function unwrapSeedAssertion(node: AnyNode | undefined): AnyNode | undefined {
  * local that threw at render.
  */
 function reportUnnamedSharedReturn(input: {
-	readonly factory: AnyNode | undefined;
+	readonly factory: Factory | undefined;
 	readonly definition: SemanticSharedDefinition;
 	readonly state: WalkState;
 }): void {
-	for (const returned of sharedReturnExpressions(input.factory)) {
+	for (const returned of input.factory ? returnedExpressions(input.factory) : []) {
 		const apiName = getFrameworkApiForCall(returned, input.state.frameworkApiImports);
 		if (apiName !== 'state' && apiName !== 'computed') continue;
 
@@ -2049,7 +1958,7 @@ function reportUnnamedSharedReturn(input: {
  * the shape lost every field and the error surfaced at each consumer instead.
  */
 function reportUnresolvedSharedSeeds(input: {
-	readonly factory: AnyNode | undefined;
+	readonly factory: Factory | undefined;
 	readonly definition: SemanticSharedDefinition;
 	readonly state: WalkState;
 }): void {
@@ -2058,12 +1967,12 @@ function reportUnresolvedSharedSeeds(input: {
 
 	const bindable = bindableSeedNames(input.factory, input.state);
 	for (const seed of seeds.values()) {
-		for (const property of asNodes(seed.properties)) {
+		for (const property of seed.properties) {
 			if (property.type !== 'Property') continue;
 
-			const fieldName = objectPropertyKey(property.key as AnyNode | undefined);
-			const value = property.value as AnyNode | undefined;
-			if (fieldName === null || !value) continue;
+			const { value } = property;
+			const fieldName = propertyKey(property);
+			if (fieldName === null) continue;
 
 			const freeName = unbindableSeedName(value, bindable);
 			if (freeName === null) continue;
@@ -2082,59 +1991,47 @@ function reportUnresolvedSharedSeeds(input: {
 }
 
 /** Every name a seed expression may stand on: factory locals, this file's carried module scope, its imports. */
-function bindableSeedNames(factory: AnyNode | undefined, state: WalkState): ReadonlySet<string> {
+function bindableSeedNames(factory: Factory | undefined,state: WalkState): ReadonlySet<string> {
 	const names = new Set<string>();
 	for (const declaration of carryableModuleScopeDeclarations(state)) {
 		for (const name of declaration.names) names.add(name);
 	}
 	for (const moduleImport of state.graph.moduleImports) names.add(moduleImport.localName);
 
-	const body = factory?.body as AnyNode | undefined;
-	if (body) {
-		walkFactoryBody(body, (node) => {
-			if (node.type === 'VariableDeclarator') {
-				const name = getIdentifierName(node.id as AnyNode | undefined);
-				if (name) names.add(name);
-				return;
-			}
-			if (node.type !== 'FunctionDeclaration' && node.type !== 'ClassDeclaration') return;
-			const name = getIdentifierName(node.id as AnyNode | undefined);
-			if (name) names.add(name);
+	if (factory)
+		walkFactoryBody(factory.body, (node) => {
+			if (!is.oneOf(node, ['VariableDeclarator', 'FunctionDeclaration', 'ClassDeclaration'])) return;
+			if (node.id?.type === 'Identifier') names.add(node.id.name);
 		});
-	}
 
 	return names;
 }
 
 /** The first name in a seed value that nothing would bind, or null when every name resolves. */
-function unbindableSeedName(value: AnyNode, bindable: ReadonlySet<string>): string | null {
+function unbindableSeedName(value: Node, bindable: ReadonlySet<string>): string | null {
 	let free: string | null = null;
-	const visit = (node: AnyNode | undefined) => {
-		if (!node || typeof node !== 'object' || free !== null) return;
+	const visit = (node: Node) => {
+		if (free !== null) return;
 
 		// A type annotation names types, not values: `null as { x: number } | null`
 		// spells `x` and binds nothing at runtime.
-		if (typeof node.type === 'string' && node.type.startsWith('TSType')) return;
-		if (
-			node.type === 'TSAsExpression' ||
-			node.type === 'TSSatisfiesExpression' ||
-			node.type === 'TSNonNullExpression'
-		) {
-			visit(node.expression as AnyNode | undefined);
+		if (node.type.startsWith('TSType')) return;
+		if (is.Wrapper(node)) {
+			visit(node.expression);
 			return;
 		}
-		if (node.type === 'MemberExpression' && node.computed !== true) {
+		if (node.type === 'MemberExpression' && !node.computed) {
 			// `Number.POSITIVE_INFINITY` binds on `Number`; the property name is not a reference.
-			visit(node.object as AnyNode | undefined);
+			visit(node.object);
 			return;
 		}
-		if (node.type === 'Property' && node.computed !== true) {
-			visit(node.value as AnyNode | undefined);
+		if (node.type === 'Property' && !node.computed) {
+			visit(node.value);
 			return;
 		}
 		if (node.type === 'Identifier') {
-			const name = getIdentifierName(node);
-			if (!name || name === 'undefined' || bindable.has(name)) return;
+			const { name } = node;
+			if (name === 'undefined' || bindable.has(name)) return;
 			if (Object.hasOwn(globalThis, name)) return;
 			free = name;
 			return;
@@ -2148,50 +2045,31 @@ function unbindableSeedName(value: AnyNode, bindable: ReadonlySet<string>): stri
 }
 
 /** The value names read inside `node` that resolve to no binding anywhere in this file, from yuku's reference table. */
-function unboundReferenceNames(state: WalkState, node: AnyNode): ReadonlyArray<string> {
-	const start = node.start as number;
-	const end = node.end as number;
+function unboundReferenceNames(state: WalkState, node: Node): ReadonlyArray<string> {
 	const names = new Set<string>();
 	for (const reference of state.semantic().references) {
 		if (reference.inTypePosition || reference.binding) continue;
-		if (reference.node.start < start || reference.node.start >= end) continue;
-		names.add(reference.name);
+		if (startsWithin(reference.node, node)) names.add(reference.name);
 	}
 	return [...names].sort();
 }
 
-function sharedReturnExpressions(factory: AnyNode | undefined): AnyNode[] {
-	const body = factory?.body as AnyNode | undefined;
-	if (!body) return [];
-	// A concise arrow body IS the return; only a block body carries statements.
-	if (body.type !== 'BlockStatement') return [body];
-
-	const returns: AnyNode[] = [];
-	walkFactoryBody(body, (node) => {
-		if (node.type !== 'ReturnStatement') return;
-
-		const argument = node.argument as AnyNode | undefined;
-		if (argument) returns.push(argument);
-	});
-
-	return returns;
-}
-
 function collectReturnedObjectProperties(input: {
-	readonly node: AnyNode;
+	readonly node: ObjectExpression;
 	readonly definitionId: string;
-	readonly seeds: ReadonlyMap<string, AnyNode>;
+	readonly seeds: ReadonlyMap<string, ObjectExpression>;
 	readonly state: WalkState;
 }): SemanticSharedReturnProperty[] {
 	const properties: SemanticSharedReturnProperty[] = [];
 	const bindings = graphBindingMap(input.state.graph, input.definitionId);
 	const aliases = semanticAliasMap(input.state.graph, input.definitionId);
 
-	for (const property of asNodes(input.node.properties)) {
+	for (const property of input.node.properties) {
 		if (property.type === 'SpreadElement') {
 			properties.push(
-				...spreadReturnProperties({
+				...graphPathReturnProperties({
 					node: property,
+					source: expressionSource(property.argument, input.state.source),
 					bindings,
 					aliases,
 					seeds: input.seeds,
@@ -2201,24 +2079,20 @@ function collectReturnedObjectProperties(input: {
 			continue;
 		}
 
-		if (property.type !== 'Property') continue;
-
-		const name = objectPropertyKey(property.key as AnyNode | undefined);
+		const name = propertyKey(property);
 		if (!name) continue;
 
-		const value = property.value as AnyNode | undefined;
-		if (!value) continue;
-
+		const { value } = property;
 		const propertySource = expressionSource(property, input.state.source);
 
-		if (property.method === true || isFunctionExpressionNode(value)) {
+		if (isFunctionExpressionNode(value)) {
 			// A method is inlined into every handler that calls it, so every read
 			// in its body must resolve to a graph node. The generic walk only
 			// records reads at assignment sites, which leaves a method local
 			// (`const next = s.checked !== true`) closing over the factory local.
-			collectExpressionReads(value.body as AnyNode | undefined, input.state);
+			collectExpressionReads(value.body,input.state);
 			const facts = NATIVE_FACTS ? input.state.nativeFacts : null;
-			const nativeStatements = facts ? nativeCollectors(facts).handlerStatements(value as never) : undefined;
+			const nativeStatements = facts ? nativeCollectors(facts).handlerStatements(value) : undefined;
 			const globalNames = unboundReferenceNames(input.state, value);
 			const factoryLocals = enclosingFunctionLocals(value, input.state);
 			properties.push({
@@ -2226,11 +2100,11 @@ function collectReturnedObjectProperties(input: {
 				name,
 				source: propertySource,
 				sourceSpan: sourceSpan(property, input.state.filename),
-				...(value.async === true ? { async: true as const } : {}),
+				...(value.async ?{ async: true as const } : {}),
 				...(globalNames.length > 0 ? { globalNames } : {}),
 				...(factoryLocals.length > 0 ? { factoryLocals } : {}),
 				...(nativeStatements
-					? { nativeStatements, parameters: nativeCollectors(facts!).parameterNames(value as never) }
+					? { nativeStatements, parameters: nativeCollectors(facts!).parameterNames(value) }
 					: {}),
 			});
 			continue;
@@ -2286,35 +2160,17 @@ function collectReturnedObjectProperties(input: {
 	return properties;
 }
 
-function spreadReturnProperties(input: {
-	readonly node: AnyNode;
-	readonly bindings: ReadonlyMap<string, SemanticGraphBinding>;
-	readonly aliases: ReturnType<typeof semanticAliasMap>;
-	readonly seeds: ReadonlyMap<string, AnyNode>;
-	readonly state: WalkState;
-}): SemanticSharedReturnProperty[] {
-	const argument = input.node.argument as AnyNode | undefined;
-	return graphPathReturnProperties({
-		node: input.node,
-		source: argument ? expressionSource(argument, input.state.source) : '',
-		bindings: input.bindings,
-		aliases: input.aliases,
-		seeds: input.seeds,
-		state: input.state,
-	});
-}
-
 /**
  * One returned graph object expanded into one property per key. `source` is the
  * path text to resolve, `node` the span the properties are attributed to — they
  * differ for a spread, whose text is `...s` but whose path is `s`.
  */
 function graphPathReturnProperties(input: {
-	readonly node: AnyNode;
+	readonly node: Node;
 	readonly source: string;
 	readonly bindings: ReadonlyMap<string, SemanticGraphBinding>;
 	readonly aliases: ReturnType<typeof semanticAliasMap>;
-	readonly seeds: ReadonlyMap<string, AnyNode>;
+	readonly seeds: ReadonlyMap<string, ObjectExpression>;
 	readonly state: WalkState;
 }): SemanticSharedReturnProperty[] {
 	const resolved = resolveGraphPath(input.source, input.bindings, input.aliases);
@@ -2338,7 +2194,7 @@ function graphPathReturnProperties(input: {
 // every field of the shape, literal-seeded ones included.
 function graphObjectReturnKeys(
 	binding: SemanticGraphBinding,
-	seeds: ReadonlyMap<string, AnyNode>,
+	seeds: ReadonlyMap<string, ObjectExpression>,
 ): string[] {
 	if (binding.valueKind !== 'object') return [];
 	if (isPlainRecord(binding.initialValue)) return Object.keys(binding.initialValue);
@@ -2347,15 +2203,15 @@ function graphObjectReturnKeys(
 	return seed ? seedObjectKeys(seed) : [];
 }
 
-function seedObjectKeys(node: AnyNode): string[] {
+function seedObjectKeys(node: ObjectExpression): string[] {
 	const keys: string[] = [];
-	for (const property of asNodes(node.properties)) {
+	for (const property of node.properties) {
 		// A spread or a computed key makes the field set a runtime answer; a
 		// partial key list would register some fields and drop others silently.
-		if (property.type !== 'Property') return [];
+		if (property.type !== 'Property' || property.computed) return [];
 
-		const key = objectPropertyKey(property.key as AnyNode | undefined);
-		if (key === null || property.computed === true) return [];
+		const key = propertyKey(property);
+		if (key === null) return [];
 		keys.push(key);
 	}
 
@@ -2367,97 +2223,47 @@ function isPlainRecord(value: unknown): value is Record<string, unknown> {
 	return !Array.isArray(value);
 }
 
-function objectPropertyKey(node: AnyNode | undefined): string | null {
-	if (!node) return null;
-	if (typeof node.name === 'string') return node.name;
-	if (typeof node.value === 'string' || typeof node.value === 'number') return String(node.value);
-	return null;
-}
-
 // `undefined as ((next: boolean) => void) | undefined` — the declaration form
 // for a callback slot: a placeholder value with a function-bearing type.
-function isCallbackSlotDeclaration(value: AnyNode): boolean {
-	if (value.type !== 'TSAsExpression') return false;
-	if (getIdentifierName(value.expression as AnyNode | undefined) !== 'undefined') return false;
-
-	return containsFunctionType(value.typeAnnotation as AnyNode | undefined);
-}
-
-function containsFunctionType(node: AnyNode | undefined): boolean {
-	if (!node || typeof node !== 'object') return false;
-	if (node.type === 'TSFunctionType') return true;
-
-	return childNodes(node).some((child) => containsFunctionType(child));
-}
-
-// The factory-body twin of `walkFactoryBody` that keeps descending into nested
-// functions, because a slot invocation lives inside a returned method.
-function walkSubtree(node: AnyNode | undefined, visit: (node: AnyNode) => void): void {
-	if (!node || typeof node !== 'object') return;
-
-	visit(node);
-	for (const child of childNodes(node)) walkSubtree(child, visit);
-}
-
-function walkFactoryBody(node: AnyNode | undefined, visit: (node: AnyNode) => void): void {
-	if (!node || typeof node !== 'object') return;
-
-	visit(node);
-	if (isNestedFunction(node)) return;
-
-	for (const child of childNodes(node)) {
-		walkFactoryBody(child, visit);
-	}
-}
-
-function isNestedFunction(node: AnyNode): boolean {
+function isCallbackSlotDeclaration(value: Expression): boolean {
 	return (
-		node.type === 'ArrowFunctionExpression' ||
-		node.type === 'FunctionExpression' ||
-		node.type === 'FunctionDeclaration'
+		value.type === 'TSAsExpression' &&
+		getIdentifierName(value.expression) === 'undefined' &&
+		containsFunctionType(value.typeAnnotation)
 	);
 }
 
-function sharedDefinitionDeclarations(
-	statements: ReadonlyArray<AnyNode>,
-	state: WalkState,
-): Array<{
-	readonly name: string;
-	readonly factory?: AnyNode;
-}> {
-	const declarations: Array<{ name: string; factory?: AnyNode }> = [];
-
-	for (const statement of statements) {
-		const declaration = moduleScopeVariableDeclaration(statement);
-		if (!declaration) continue;
-
-		for (const declarator of asNodes(declaration.declarations)) {
-			const id = declarator.id as AnyNode | undefined;
-			const init = declarator.init as AnyNode | undefined;
-			const name = getIdentifierName(id);
-			if (!name || !init) continue;
-			if (getFrameworkApiForCall(init, state.frameworkApiImports) !== 'shared') continue;
-
-			const args = asNodes(init.arguments);
-			declarations.push({
-				name,
-				factory: args[0],
-			});
-		}
-	}
-
-	return declarations;
+function containsFunctionType(node: Node): boolean {
+	return node.type === 'TSFunctionType' || childNodes(node).some(containsFunctionType);
 }
 
-function moduleScopeVariableDeclaration(statement: AnyNode): AnyNode | null {
-	if (statement.type === 'VariableDeclaration') return statement;
+function walkFactoryBody(node: Node | null, visit: (node: Node) => void): void {
+	if (!node) return;
+	visit(node);
+	if (!isFunctionNode(node)) forEachChildNode(node, (child) => walkFactoryBody(child, visit));
+}
 
-	if (statement.type === 'ExportNamedDeclaration') {
-		const declaration = statement.declaration as AnyNode | undefined;
-		return declaration?.type === 'VariableDeclaration' ? declaration : null;
-	}
+/** The function a `shared()` call is given. */
+type Factory = FunctionExpressionNode;
 
-	return null;
+function sharedDefinitionDeclarations(
+	statements: ReadonlyArray<Node>,
+	state: WalkState,
+): Array<{ readonly name: string; readonly factory?: Factory }> {
+	return statements.flatMap((statement) =>
+		(moduleScopeVariableDeclaration(statement)?.declarations ?? []).flatMap(({ id, init }) => {
+			if (id.type !== 'Identifier' || init?.type !== 'CallExpression') return [];
+			if (getFrameworkApiForCall(init, state.frameworkApiImports) !== 'shared') return [];
+			const [factory] = init.arguments;
+			return [{ name: id.name, ...(isFunctionExpressionNode(factory) ? { factory } : {}) }];
+		}),
+	);
+}
+
+function moduleScopeVariableDeclaration(statement: Node): VariableDeclaration | null {
+	const declaration =
+		statement.type === 'ExportNamedDeclaration' ? statement.declaration : statement;
+	return declaration?.type === 'VariableDeclaration' ? declaration : null;
 }
 
 function reportSharedDefinitionCycles(
@@ -2558,25 +2364,21 @@ const isSharedScope = (value: unknown): value is SemanticSharedScope =>
 	(PROTOCOL_SHARED_SCOPES as ReadonlyArray<unknown>).includes(value);
 
 function sharedScopeFromOptions(
-	node: AnyNode | undefined,
+	node: Node | undefined,
 	state: WalkState,
 ): SemanticSharedScope | undefined {
 	if (node?.type !== 'ObjectExpression') return undefined;
 
-	for (const property of asNodes(node.properties)) {
+	for (const property of node.properties) {
 		if (property.type !== 'Property') continue;
+		if (getIdentifierName(property.key) !== 'scope') continue;
 
-		const key = getIdentifierName(property.key as AnyNode | undefined);
-		if (key !== 'scope') continue;
-
-		const value = property.value as AnyNode | undefined;
-		if (value?.type !== 'Literal') {
+		const { value } = property;
+		if (value.type !== 'Literal') {
 			state.graph.diagnostics.push(
 				invalidSharedScopeDiagnostic({
-					valueSource: value ? expressionSource(value, state.source) : undefined,
-					valueSpan: value
-						? sourceSpan(value, state.filename)
-						: sourceSpan(property, state.filename),
+					valueSource: expressionSource(value, state.source),
+					valueSpan: sourceSpan(value, state.filename),
 				}),
 			);
 			return undefined;

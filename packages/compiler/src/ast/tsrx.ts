@@ -1,4 +1,5 @@
 import type {
+	ImportDeclaration,
 	JSXAttribute,
 	JSXAttributeItem,
 	JSXElement,
@@ -8,13 +9,13 @@ import type {
 	Literal,
 	JSXText,
 	Node,
+	Program,
+	ProgramStatement,
 } from 'yuku';
-import type { JSXCodeBlock, JSXStyleElement } from '@tsrx/yuku';
+import type { JSXCodeBlock, JSXStyleElement } from '@markless/yuku';
 import {
-	asNodes,
 	getIdentifierName,
 	isFunctionExpressionNode,
-	type AnyNode,
 	type FunctionNode,
 } from './nodes.ts';
 
@@ -22,14 +23,18 @@ export type ElementNode = JSXElement | JSXStyleElement;
 /** A static name, or the `{expr}` of a dynamic tag. */
 export type ElementTagNode = JSXElementName | JSXExpressionContainer;
 
-/** A field Yuku types by JavaScript's grammar, as any node: TSRX puts its own there too, such as a function's `@{ }` body. */
+/** A field Yuku types by JavaScript's grammar, as any node: TSUI puts its own there too, such as a function's `@{ }` body. */
 export const tsrxNode = (node: Node): Node => node;
+
+/** The module an import names, or null for the TSUI submodule of `import { load } from server`. */
+export function importedModule(statement: ImportDeclaration): string | null {
+	const source = tsrxNode(statement.source);
+	return source.type === 'Literal' && typeof source.value === 'string' ? source.value : null;
+}
 
 // Spread attributes carry no name node; callers that iterate named attributes
 // must branch on this before reading `attribute.name`.
-export function isSpreadAttribute(node: JSXAttributeItem): node is JSXSpreadAttribute;
-export function isSpreadAttribute(node: AnyNode): boolean;
-export function isSpreadAttribute(node: JSXAttributeItem | AnyNode): boolean {
+export function isSpreadAttribute(node: JSXAttributeItem): node is JSXSpreadAttribute {
 	return node.type === 'JSXSpreadAttribute';
 }
 
@@ -41,16 +46,11 @@ export function codeBlockOf(fn: FunctionNode): JSXCodeBlock | null {
 	return body?.type === 'JSXCodeBlock' ? body : null;
 }
 
-// Host decision (TSRX defers component recognition to the host): Markless
+// Host decision (TSUI defers component recognition to the host): Markless
 // treats these module statements as components — function declarations, and
 // const/let declarations whose initializer is an arrow or function expression
-// with a TSRX @{...} body. The name comes from the declaration or declarator.
-export function getComponentFunction(statement: Node): ComponentFunction | null;
-export function getComponentFunction(
-	statement: AnyNode,
-): { readonly node: AnyNode; readonly name: string } | null;
-export function getComponentFunction(statement: Node | AnyNode): unknown {
-	const node = statement as Node;
+// with a TSUI @{...} body. The name comes from the declaration or declarator.
+export function getComponentFunction(node: Node): ComponentFunction | null {
 	const declaration =
 		node.type === 'ExportNamedDeclaration' || node.type === 'ExportDefaultDeclaration'
 			? node.declaration
@@ -65,7 +65,7 @@ export function getComponentFunction(statement: Node | AnyNode): unknown {
 		const [declarator] = declaration.declarations;
 		const name = getIdentifierName(declarator?.id);
 		const init = declarator?.init;
-		// Only TSRX-producing bodies count; plain helper arrows stay helpers.
+		// Only TSUI-producing bodies count; plain helper arrows stay helpers.
 		return name && isFunctionExpressionNode(init) && codeBlockOf(init)
 			? { node: init, name }
 			: null;
@@ -74,32 +74,44 @@ export function getComponentFunction(statement: Node | AnyNode): unknown {
 	return null;
 }
 
-export function getElementTagNode(node: ElementNode): ElementTagNode;
-export function getElementTagNode(node: AnyNode): AnyNode | undefined;
-export function getElementTagNode(node: ElementNode | AnyNode): unknown {
-	return (node as Partial<ElementNode>).openingElement?.name;
+export type ModuleComponent = ComponentFunction & {
+	readonly block: JSXCodeBlock;
+	readonly statement: ProgramStatement;
+};
+
+/** The components a module declares, in source order. */
+export function moduleComponents(program: Program): ModuleComponent[] {
+	return program.body.flatMap((statement) => {
+		const component = getComponentFunction(statement);
+		const block = component && codeBlockOf(component.node);
+		return block ? [{ ...component, block, statement }] : [];
+	});
 }
+
+/** What a module statement declares, exported or not; the statement itself when it declares nothing. */
+export const declarationOf = (statement: ProgramStatement): ProgramStatement =>
+	statement.type === 'ExportNamedDeclaration' ? (statement.declaration ?? statement) : statement;
+
+export const getElementTagNode = (node: ElementNode): ElementTagNode => node.openingElement.name;
 
 // Dynamic tags author the tag position as an expression container:
 // <{expr}>...</{expr}>. Returns the tag expression, or undefined for a
 // statically named element.
-export function getDynamicTagExpression(node: ElementNode): Node | undefined;
-export function getDynamicTagExpression(node: AnyNode): AnyNode | undefined;
-export function getDynamicTagExpression(node: ElementNode | AnyNode): Node | AnyNode | undefined {
-	const name = getElementTagNode(node as AnyNode);
+export function getDynamicTagExpression(node: ElementNode): Node | undefined {
+	const name = getElementTagNode(node);
 	// Only true expression containers are dynamic tags; member-expression
 	// names (<ui.Row />) are component references, not runtime tag values.
-	return name?.type === 'JSXExpressionContainer' ? (name.expression as AnyNode) : undefined;
+	return name.type === 'JSXExpressionContainer' ? name.expression : undefined;
 }
 
-export function getElementTagName(node: ElementNode | AnyNode): string | null {
-	const name = getElementTagNode(node as ElementNode) as ElementTagNode | undefined;
+export function getElementTagName(node: ElementNode): string | null {
+	const name = getElementTagNode(node);
 	return getIdentifierName(name) ?? memberTagName(name);
 }
 
 // <checkbox.root />: the authored dotted path is the component's name.
-function memberTagName(node: Node | undefined): string | null {
-	if (node?.type !== 'JSXMemberExpression') return null;
+function memberTagName(node: Node): string | null {
+	if (node.type !== 'JSXMemberExpression') return null;
 	const objectName = getIdentifierName(node.object) ?? memberTagName(node.object);
 	return objectName ? `${objectName}.${node.property.name}` : null;
 }
@@ -108,8 +120,7 @@ function memberTagName(node: Node | undefined): string | null {
 // expression children — the shapes SSR string emission can render without
 // component, control-flow, or style handling. Used to gate repeat rows and
 // @empty branches, whose element counts must be statically known.
-export function isPlainHostTemplateNode(input: Node | AnyNode): boolean {
-	const node = input as Node;
+export function isPlainHostTemplateNode(node: Node): boolean {
 	if (isStaticTextNode(node)) return true;
 	if (node.type === 'JSXExpressionContainer' || node.type === 'JSXStyleElement') return true;
 	if (node.type !== 'JSXElement') return false;
@@ -125,10 +136,7 @@ export function isPlainHostTemplateNode(input: Node | AnyNode): boolean {
 // not as an expression container. Only call this in those statement positions:
 // an arrow handler body `() => { count++ }` has the identical shape and is a
 // real block.
-export function markupInterpolationExpression(node: Node): Node | undefined;
-export function markupInterpolationExpression(node: AnyNode): AnyNode | undefined;
-export function markupInterpolationExpression(input: Node | AnyNode): unknown {
-	const node = input as Node;
+export function markupInterpolationExpression(node: Node): Node | undefined {
 	if (node.type !== 'BlockStatement' || node.body.length !== 1) return undefined;
 	const [statement] = node.body;
 	return statement?.type === 'ExpressionStatement' ? statement.expression : undefined;
@@ -147,19 +155,13 @@ export function memberTagPropertyPath(name: string): ReadonlyArray<string> {
 	return name.split('.').slice(1);
 }
 
-export function getElementAttributes(node: ElementNode): JSXAttributeItem[];
-export function getElementAttributes(node: AnyNode): AnyNode[];
-export function getElementAttributes(node: ElementNode | AnyNode): unknown[] {
-	return asNodes((node as Partial<ElementNode>).openingElement?.attributes);
-}
+export const getElementAttributes = (node: ElementNode): JSXAttributeItem[] =>
+	node.openingElement.attributes;
 
-type AttributeValue = JSXAttribute['value'] | undefined;
-
-export function unwrapExpressionContainer(node: AttributeValue): Node | undefined;
-export function unwrapExpressionContainer(node: AnyNode | undefined): AnyNode | undefined;
-export function unwrapExpressionContainer(node: AttributeValue | AnyNode): unknown {
-	const value = node as AttributeValue;
-	return value?.type === 'JSXExpressionContainer' ? value.expression : value;
+export function unwrapExpressionContainer(
+	value: JSXAttribute['value'] | undefined,
+): Node | undefined {
+	return value?.type === 'JSXExpressionContainer' ? value.expression : (value ?? undefined);
 }
 
 export function isHostTagName(name: string): boolean {
@@ -168,20 +170,17 @@ export function isHostTagName(name: string): boolean {
 	return name.length > 0 && name[0] === name[0].toLowerCase();
 }
 
-export function isStaticTextNode(node: Node): node is JSXText | Literal;
-export function isStaticTextNode(node: AnyNode): boolean;
-export function isStaticTextNode(node: Node | AnyNode): boolean {
+export function isStaticTextNode(node: Node): node is JSXText | Literal {
 	return node.type === 'JSXText' || node.type === 'Literal';
 }
 
 // Text a fragment root can hold directly: static text, or a {...} whose value is a literal and never changes.
-export function isConstantTextNode(node: Node | AnyNode): boolean {
-	return isStaticTextNode(node as AnyNode) || literalContainerText(node) !== null;
+export function isConstantTextNode(node: Node): boolean {
+	return isStaticTextNode(node) || literalContainerText(node) !== null;
 }
 
 /** The text a `{"literal"}` child always renders, or null when the child is not a literal container. */
-export function literalContainerText(input: Node | AnyNode): string | null {
-	const node = input as Node;
+export function literalContainerText(node: Node): string | null {
 	if (node.type !== 'JSXExpressionContainer') return null;
 	const { expression } = node;
 	if (expression.type === 'Literal')
@@ -210,21 +209,20 @@ export function jsxTextValue(value: string): string {
 	return text;
 }
 
-export function staticTextValue(input: Node | AnyNode): string {
-	const node = input as Node;
+export function staticTextValue(node: Node): string {
 	if (node.type === 'JSXText') return jsxTextValue(node.value);
 	return node.type === 'Literal' && typeof node.value === 'string' ? node.value : '';
 }
 
-export function trimmedStaticTextValue(node: Node | AnyNode): string {
+export function trimmedStaticTextValue(node: Node): string {
 	return staticTextValue(node).trim();
 }
 
-export function isIgnorableStaticTextNode(node: Node | AnyNode): boolean {
-	return isStaticTextNode(node as AnyNode) && !staticTextValue(node);
+export function isIgnorableStaticTextNode(node: Node): boolean {
+	return isStaticTextNode(node) && !staticTextValue(node);
 }
 
-export function isIgnorableJsxTextNode(node: Node | AnyNode): boolean {
+export function isIgnorableJsxTextNode(node: Node): boolean {
 	return node.type === 'JSXText' && staticTextValue(node) === '';
 }
 

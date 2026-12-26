@@ -1,0 +1,9 @@
+import Pairing from './pairing.tsui';
+import SiteCard from './site-card.tsui';
+
+export default function SiteHeldPage() @{
+	<main>
+		<Pairing />
+		<SiteCard />
+	</main>
+}

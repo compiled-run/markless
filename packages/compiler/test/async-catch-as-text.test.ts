@@ -15,16 +15,16 @@ export function Panel() @{
 }`;
 
 async function codes(body: string) {
-	const result = await compileTsrxModule({ filename: 'src/Panel.tsrx', source: source(body), symbols: [] });
+	const result = await compileTsrxModule({ filename: 'src/Panel.tsui', source: source(body), symbols: [] });
 	return result.semanticGraph.diagnostics.map((diagnostic) => [diagnostic.code, diagnostic.severity]);
 }
 
 async function messages(body: string) {
-	const result = await compileTsrxModule({ filename: 'src/Panel.tsrx', source: source(body), symbols: [] });
+	const result = await compileTsrxModule({ filename: 'src/Panel.tsui', source: source(body), symbols: [] });
 	return result.semanticGraph.diagnostics.map((diagnostic) => [diagnostic.code, diagnostic.message]);
 }
 
-// TSRX 0.13 rejects an @catch that does not follow an @try or @pending, so the parser names it.
+// TSUI 0.13 rejects an @catch that does not follow an @try or @pending, so the parser names it.
 test('an @catch written after an element instead of an @try stops the build at the parse', async () => {
 	for (const body of [
 		'<section><h2>{report.title}</h2> @catch (error) { <p>{error.message}</p> }</section>',
@@ -32,7 +32,7 @@ test('an @catch written after an element instead of an @try stops the build at t
 		'<article><span>a</span> @catch { <b>Failed</b> }</article>',
 	])
 		expect(await messages(body), body).toEqual([
-			['MARKLESS_PARSE_ERROR', '@tsrx/yuku reported: TSRX1012: `@catch` must come right after an `@try` or `@pending` block. To write it as text, write `&#64;catch`.'],
+			['MARKLESS_PARSE_ERROR', '@markless/yuku reported: TSUI1012: `@catch` must come right after an `@try` or `@pending` block. To write it as text, write `&#64;catch`.'],
 		]);
 });
 
