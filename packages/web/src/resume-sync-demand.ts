@@ -90,18 +90,24 @@ export function wireSyncComputedDemandRecordsWithoutLoadingCapability(input: {
 			);
 		}
 	}
-	// One nothing carries or derives yet: its first read derives it, and the render that read it waits and runs again.
+	// One nothing carries or derives yet: the first render after the start that reads it derives it, waits and runs again. A read while the page starts leaves it: what it derives from is not followed yet.
 	for (const computed of batches ? records : []) {
-		const unserved = () => graph.read(computed.graphNodeId, []) === undefined;
+		const id = computed.graphNodeId;
+		const unserved = () => graph.read(id, []) === undefined;
 		if (!('async' in computed) || computed.deriveOnRead || !unserved()) continue;
 		let deriving: Promise<void> | undefined;
-		graph.pullBeforeRead!(computed.graphNodeId, () => {
-			if (unserved()) deriving = derive(computed).catch(() => {});
-		});
+		let armed = false;
 		input.storeContainerSubscription(
 			graph.subscribeWrite?.({
-				graphNodeId: computed.graphNodeId,
-				settle: () => [deriving, (deriving = undefined)][0],
+				graphNodeId: id,
+				settle() {
+					if (!armed && !graph.holds?.(id))
+						graph.pullBeforeRead!(id, () => {
+							if (unserved()) deriving = derive(computed).catch(() => {});
+						});
+					armed = true;
+					return [deriving, (deriving = undefined)][0];
+				},
 				run() {},
 			}) ?? (() => {}),
 		);

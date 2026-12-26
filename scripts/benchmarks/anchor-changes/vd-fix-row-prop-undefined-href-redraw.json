@@ -9,7 +9,7 @@
 			],
 			"delta": 216,
 			"reason": "a value the page did not send is worked out when it is first read, so a link in a streamed list row never becomes /undefined",
-			"date": "2026-12-25"
+			"date": "2026-12-26"
 		},
 		{
 			"surface": "fixture-runtime",
@@ -18,9 +18,9 @@
 				"@fixtures/vite-csr",
 				"web/resume-sync-demand"
 			],
-			"delta": 594,
+			"delta": 668,
 			"reason": "a value the page did not send is worked out when it is first read, so a link in a streamed list row never becomes /undefined",
-			"date": "2026-12-25"
+			"date": "2026-12-26"
 		},
 		{
 			"surface": "fixture-runtime",
@@ -31,7 +31,7 @@
 			],
 			"delta": 216,
 			"reason": "a value the page did not send is worked out when it is first read, so a link in a streamed list row never becomes /undefined",
-			"date": "2026-12-25"
+			"date": "2026-12-26"
 		},
 		{
 			"surface": "fixture-runtime",
@@ -40,9 +40,19 @@
 				"@fixtures/vite-plus",
 				"web/resume-sync-demand"
 			],
-			"delta": 594,
+			"delta": 668,
 			"reason": "a value the page did not send is worked out when it is first read, so a link in a streamed list row never becomes /undefined",
-			"date": "2026-12-25"
+			"date": "2026-12-26"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"web/resume-sync-demand"
+			],
+			"delta": 668,
+			"reason": "a value the page did not send is worked out when it is first read, so a link in a streamed list row never becomes /undefined",
+			"date": "2026-12-26"
 		}
 	]
 }
