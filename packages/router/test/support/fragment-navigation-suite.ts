@@ -400,6 +400,63 @@ export function fragmentNavigationSuite(name: string, browserType: BrowserType):
 			await page.close();
 		});
 
+		test('hover, focus or press on a link this tab never follows loads no more bridge code; a page link still does', async () => {
+			const page = await browser.newPage({ viewport: { width: 800, height: 600 } });
+			const errors: string[] = [];
+			const bridgeFiles: string[] = [];
+			page.on('pageerror', (error) => errors.push(String(error)));
+			page.on('request', (request) => {
+				const { pathname } = new URL(request.url());
+				if (isLinkBridgeModulePath(pathname)) bridgeFiles.push(pathname);
+			});
+			await page.addInitScript(() => {
+				(window as { requestIdleCallback?: unknown }).requestIdleCallback = () => 0;
+			});
+			await page.goto(productionOrigin + '/');
+			await page.locator('[data-increment]').waitFor();
+			expect(bridgeFiles).toHaveLength(1);
+			await page.evaluate(() => {
+				const links: [string, Record<string, string>][] = [
+					['https://elsewhere.test/blog', {}],
+					['/other', { target: '_blank', rel: 'noopener' }],
+					['/other', { download: '' }],
+					['/other', { rel: 'external' }],
+				];
+				links.forEach(([href, attributes], index) => {
+					const link = document.createElement('a');
+					link.href = href;
+					link.textContent = href;
+					link.dataset.unfollowed = String(index);
+					for (const [name, value] of Object.entries(attributes))
+						link.setAttribute(name, value);
+					document.body.prepend(link);
+				});
+			});
+			for (const index of [0, 1, 2, 3]) {
+				const link = page.locator(`[data-unfollowed="${index}"]`);
+				await link.focus();
+				await link.dispatchEvent('pointerover', { pointerType: 'mouse' });
+				await link.dispatchEvent('pointerdown', { pointerType: 'mouse', button: 0 });
+			}
+			const before = await page.evaluate(() => performance.now());
+			await page.locator('[data-nav="other"]').focus();
+			await expect.poll(() => bridgeFiles.length).toBe(2);
+			const started = async () =>
+				(
+					await page.evaluate(() =>
+						performance
+							.getEntriesByType('resource')
+							.map(
+								(entry) => [new URL(entry.name).pathname, entry.startTime] as const,
+							),
+					)
+				).find(([pathname]) => pathname === bridgeFiles[1])?.[1];
+			await expect.poll(started).toBeDefined();
+			expect(await started()).toBeGreaterThan(before);
+			expect(errors).toEqual([]);
+			await page.close();
+		});
+
 		// Lands after another document, holds the run half's file, and clicks a link before it arrives.
 		const clickBeforeRunHalf = async () => {
 			const page = await browser.newPage({ viewport: { width: 800, height: 600 } });

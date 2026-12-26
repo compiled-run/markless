@@ -305,6 +305,7 @@ export function startFragmentNavigation(
 			if (!anchor) return;
 			// A router link is taken ahead of page handlers; a plain anchor after them, once its click reaches the document.
 			if (event.type !== 'click') {
+				if (!followed(anchor)) return;
 				if (event.type !== 'pointerover')
 					press(
 						anchor,
