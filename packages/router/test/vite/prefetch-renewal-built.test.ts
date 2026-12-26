@@ -10,15 +10,15 @@ import {
 import { startBuiltServer } from '../../../../scripts/test-utils/built-server.ts';
 import { launchBrowser } from '../../../../scripts/test-utils/browser.ts';
 import { buildFixture } from '../support/fixture-build.ts';
+import { pressUnanswered } from '../support/press-unanswered.ts';
 
-// A link that has been in view since the page was shown answers its press from a page fetched ahead, on a server
-// that takes 400 ms per page: after the page sat idle past the time a fetch stays usable, after a write, and on
+// A link that has been in view since the page was shown answers its press from what was fetched ahead, so its page
+// shows while the server answers nothing: after the page sat idle past the time a fetch stays usable, after a write, and on
 // the way back to the page just left.
 
 vi.setConfig({ testTimeout: 60_000 });
 
 const ANSWER_MS = 400;
-const SHOWN_WITHIN_MS = 100;
 const packagesRoot = resolve(import.meta.dirname, '../../..');
 let origin = '';
 let close: (() => Promise<void>) | undefined;
@@ -66,8 +66,12 @@ async function openPage(path: string): Promise<Session> {
 	const started: string[] = [];
 	let answered = 0;
 	page.on('pageerror', (error) => errors.push(String(error)));
+	page.on('request', (request) => {
+		const { pathname } = new URL(request.url());
+		if (pathname.startsWith(`${FRAGMENT_PATH_PREFIX}/`))
+			started.push(pathname.slice(FRAGMENT_PATH_PREFIX.length));
+	});
 	await page.route(`**${FRAGMENT_PATH_PREFIX}/**`, async (route) => {
-		started.push(new URL(route.request().url()).pathname.slice(FRAGMENT_PATH_PREFIX.length));
 		await new Promise((done) => setTimeout(done, ANSWER_MS));
 		await route.continue().catch(() => {});
 		answered++;
@@ -83,28 +87,12 @@ async function fetchedAhead({ started, answered }: Session, count: number): Prom
 	await new Promise((done) => setTimeout(done, 100));
 }
 
-// Presses the link to `to`; returns the page fetches of `to` started at the press and when its heading showed.
+// Presses the link to `to` on a server that answers nothing from then on; returns the fetches of `to` made after the press.
 async function press({ page, started }: Session, link: string, to: string) {
 	const before = started.length;
-	const shown = page.evaluate(
-		(heading) =>
-			new Promise<number>((done) => {
-				let at = 0;
-				addEventListener('pointerdown', () => (at = performance.now()), {
-					capture: true,
-					once: true,
-				});
-				new MutationObserver(() => {
-					if (at && document.querySelector('main h1')?.textContent === heading)
-						done(performance.now() - at);
-				}).observe(document, { subtree: true, childList: true, characterData: true });
-			}),
-		to.slice(1).toUpperCase(),
-	);
-	await page.locator(link).click();
-	const ms = await shown;
+	await pressUnanswered(page, link, to.slice(1).toUpperCase());
 	await expect.poll(() => new URL(page.url()).pathname).toBe(to);
-	return { fetched: started.slice(before).filter((path) => path === to).length, ms };
+	return started.slice(before).filter((path) => path === to);
 }
 
 describe('a press on a link in view since the page was shown (chromium, 400 ms server)', () => {
@@ -115,9 +103,7 @@ describe('a press on a link in view since the page was shown (chromium, 400 ms s
 		await new Promise((done) => setTimeout(done, FRAGMENT_PREFETCH_TTL_MS * 2 + 1000));
 		expect(session.started.length).toBeGreaterThanOrEqual(2);
 		await fetchedAhead(session, 2);
-		const { fetched, ms } = await press(session, '[data-to-b]', '/b');
-		expect(fetched).toBe(0);
-		expect(ms).toBeLessThan(SHOWN_WITHIN_MS);
+		expect(await press(session, '[data-to-b]', '/b')).toEqual([]);
 		expect(session.errors).toEqual([]);
 		await session.page.close();
 	}, 120_000);
@@ -127,9 +113,7 @@ describe('a press on a link in view since the page was shown (chromium, 400 ms s
 		await fetchedAhead(session, 1);
 		await session.page.evaluate(() => fetch('/a', { method: 'POST' }).catch(() => {}));
 		await fetchedAhead(session, 2);
-		const { fetched, ms } = await press(session, '[data-to-b]', '/b');
-		expect(fetched).toBe(0);
-		expect(ms).toBeLessThan(SHOWN_WITHIN_MS);
+		expect(await press(session, '[data-to-b]', '/b')).toEqual([]);
 		expect(session.errors).toEqual([]);
 		await session.page.close();
 	});
@@ -142,9 +126,7 @@ describe('a press on a link in view since the page was shown (chromium, 400 ms s
 		await press(session, '[data-to-a]', '/a');
 		await fetchedAhead(session, 2);
 		// /b's fetch from the first visit to /a is still within the time it is kept, so nothing fetches it again.
-		const { fetched, ms } = await press(session, '[data-to-b]', '/b');
-		expect(fetched).toBe(0);
-		expect(ms).toBeLessThan(SHOWN_WITHIN_MS);
+		expect(await press(session, '[data-to-b]', '/b')).toEqual([]);
 		expect(session.started).toEqual(['/b', '/a']);
 		expect(session.errors).toEqual([]);
 		await session.page.close();
