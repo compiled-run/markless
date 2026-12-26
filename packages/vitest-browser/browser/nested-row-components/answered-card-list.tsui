@@ -1,0 +1,25 @@
+import { state } from '@markless/core';
+import Card, { type AnsweredCard } from './answered-card.tsui';
+
+export interface Group {
+	readonly name: string;
+	readonly cards: readonly AnsweredCard[];
+}
+
+export default function CardList({ groups }: { readonly groups: readonly Group[] }) @{
+	let open = state('');
+
+	<section>
+		<output>{open}</output>
+		<div>
+			@for (const group of groups; key group.name) {
+				<section>
+					<h2>{group.name}</h2>
+					@for (const card of group.cards; key card.id) {
+						<Card card={card} open={open} onOpen={(bar) => (open = bar)} />
+					}
+				</section>
+			}
+		</div>
+	</section>
+}

@@ -1262,6 +1262,8 @@ function ownerRecordsInPageSpace<R extends { readonly state: ProtocolStatePayloa
 						...repeat,
 						...instanceScope.marklessPrefixedRepeatId(repeat, ownerHostPrefix),
 						parentHostNodeId: ownerHostPrefix + repeat.parentHostNodeId,
+						...instanceScope.marklessRoutedListReads(repeat, route),
+						...(repeat.propRoutes && { propRoutes: repeat.propRoutes.map(route) }),
 						rowEvents: repeat.rowEvents.map((event) => ({
 							...event,
 							symbolIds: event.symbolIds.map(symbol),

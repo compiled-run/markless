@@ -989,8 +989,10 @@ function composedRowTemplate(
 			const mapped = marklessCsrRemapChildGraph(read, graphProps, instancePath);
 			if (mapped) return [{ graphNodeId: mapped.graphNodeId, path: mapped.path }];
 			const name = marklessCompositionPropName(read.graphNodeId, read.path);
-			const kind = graphProps?.find((prop) => prop.name === name)?.kind;
-			if (kind === 'opaque' || kind === 'projection') dropped = name;
+			const prop = graphProps?.find((each) => each.name === name);
+			// The child's own prop cell follows the item of the row it stands in.
+			if (prop?.rowItem) return [{ graphNodeId: marklessComposedGraphNodeId(read.graphNodeId, instancePath), path: read.path }];
+			if (prop?.kind === 'opaque' || prop?.kind === 'projection') dropped = name;
 			return own;
 		};
 		if ('source' in slot)
