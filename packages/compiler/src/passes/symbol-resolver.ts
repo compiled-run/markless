@@ -633,7 +633,7 @@ export function planBoundSymbolResolver(
 					...(symbol.touchesPageSpaceGraph
 						? { touchesPageSpaceGraph: true as const }
 						: {}),
-					...(symbol.readsElementHandle ? { readsElementHandle: true as const } : {}),
+					...(symbol.readsElementHandle ? { readsElementHandle: symbol.readsElementHandle } : {}),
 					...(symbol.kind === 'behavior' ? { behavior: true as const } : {}),
 					componentEdgePath,
 					ancestry,
@@ -719,10 +719,10 @@ function handleOwnerHostPath(
 ): string | undefined {
 	const owner = path.at(-1)?.childComponentName;
 	// An imported component's bindings are in its own module; its symbol says that it reads one.
-	const readsOwn =
-		symbol.readsElementHandle ??
-		(symbol.innerInstancePath === undefined &&
-			semanticGraph.elementHandleBindings.some((binding) => binding.componentName === owner));
+	const readsOwn = symbol.readsElementHandle
+		? symbol.readsElementHandle === 'own'
+		: symbol.innerInstancePath === undefined &&
+			semanticGraph.elementHandleBindings.some((binding) => binding.componentName === owner);
 	if (!readsOwn) return undefined;
 	return [
 		...path.map((edge) => componentEdgeHostSegment(edge, semanticGraph.componentEdges)),

@@ -343,7 +343,7 @@ test('emitSymbolResolverModule hands the dispatching graph to the widget-scope r
 	// An element() handle is spelled against the same instance path as this
 	// symbol's graph nodes: both halves name the widget by the bound edge.
 	expect(output).toContain(
-		'getElementHandle: (handleIdOrName, ownScope) => context.getElementHandle(marklessWidgetHandleId(handleIdOrName, path, marklessGraphWidgetRegistry(context.graph)), ownScope)',
+		'getElementHandle: (handleIdOrName) => context.getElementHandle(marklessWidgetHandleId(handleIdOrName, path, marklessGraphWidgetRegistry(context.graph)))',
 	);
 	for (const graphless of GRAPHLESS_RESOLVER_CALLS) expect(output).not.toContain(graphless);
 

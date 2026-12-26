@@ -12,7 +12,7 @@ import type { ProtocolRepeatKeyParts } from '@markless/serializer/protocol';
 // False when no @for of the app joins its key from fields, so each joined-key branch folds away.
 declare const __MARKLESS_JOINED_KEYS__: boolean;
 
-type RowBoundRow = {
+export type RowBoundRow = {
 	readonly instancePath?: string;
 	readonly rowPieces?: ReadonlyArray<
 		readonly [hostSegment: string, instanceSegment: string, rows: number]
@@ -54,16 +54,6 @@ export function marklessRowBoundPath(
 		spelled += instanceSegment.length;
 	}
 	return rowed + path.slice(spelled);
-}
-
-/** The host path a bound row's own element() handles are filed under: the dispatching record's, less the rows inside the part. `/` says it is whole, so no scope above adds its own. */
-export function marklessRowBoundHostScope(
-	bound: RowBoundRow,
-	graph: { readonly marklessRowHostPath?: string } | undefined,
-): string | undefined {
-	return bound.rowPieces && marklessRowBoundPath(bound, graph) !== bound.instancePath
-		? '/' + graph!.marklessRowHostPath!.replace(/(r:[^:]*:)+$/, '')
-		: undefined;
 }
 
 /**
@@ -255,16 +245,4 @@ export function marklessRowBoundGraphNodeId(
 		if (marklessInstancePath(rowed).includes('r:')) return rowed;
 	}
 	return marklessComposedGraphNodeId(graphNodeId, path, registry);
-}
-
-/** The id of a widget's element() handle, placed as `marklessRowBoundGraphNodeId` places the widget's nodes; a component's own handle keeps its id. */
-export function marklessRowBoundHandleId(
-	handleId: string,
-	path: string,
-	rowedPath: string,
-	registry: MarklessWidgetRegistry,
-): string {
-	return marklessPageSpaceId(handleId)
-		? marklessRowBoundGraphNodeId(handleId, path, rowedPath, registry)
-		: handleId;
 }

@@ -50,8 +50,25 @@ test('a component that binds no handle adds no host path', async () => {
 
 test('a handler that reads a handle says so for a composer in another module, and only that one', async () => {
 	const symbols = async (inner: string) => (await compile(inner)).captureAnalysis.extractedSymbols.filter((symbol) => symbol.kind === 'event-handler');
-	expect((await symbols('const mark = element<HTMLSpanElement>();')).map((symbol) => symbol.readsElementHandle)).toEqual([true]);
+	expect((await symbols('const mark = element<HTMLSpanElement>();')).map((symbol) => symbol.readsElementHandle)).toEqual(['own']);
 	expect((await symbols('')).map((symbol) => symbol.readsElementHandle)).toEqual([undefined]);
+});
+
+test("a handler that reads only a widget's handle is told apart: the widget's own path names it", async () => {
+	const result = await compileTsrxModule({
+		filename: 'src/widget.tsui',
+		symbols: [],
+		source: `import { element, shared } from '@markless/core';
+const box = shared(() => {
+	const mark = element<HTMLSpanElement>();
+	return { mark };
+});
+export function Mark() @{
+	const own = box();
+	<button type="button" onClick={() => { own.mark.dataset.seen = 'yes'; }}><span el={own.mark}>x</span></button>
+}`,
+	});
+	expect(result.captureAnalysis.extractedSymbols.filter((symbol) => symbol.kind === 'event-handler').map((symbol) => symbol.readsElementHandle)).toEqual(['shared']);
 });
 
 async function handleScopeOf(row: { readonly id: string; readonly baseSymbolId: string }) {
