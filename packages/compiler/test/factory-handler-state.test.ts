@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 import { compileTsrxModule } from '../src/index.ts';
 
 async function errorsOf(source: string) {
-	const result = await compileTsrxModule({ filename: 'src/page.tsrx', symbols: [], source });
+	const result = await compileTsrxModule({ filename: 'src/page.tsui', symbols: [], source });
 	return [
 		...result.semanticGraph.diagnostics,
 		...result.captureAnalysis.diagnostics,

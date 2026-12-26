@@ -61,7 +61,7 @@ a card holding a heading, three links and a Follow button produces one run-on
 utterance with every link welded together and none of them operable. The shipped
 tooltip's best property is exactly the one this family must not copy, so
 `hovercard.browser.ts` asserts the absence: a future copy-paste from
-`tooltip.tsrx` fails that row.
+`tooltip.tsui` fails that row.
 
 **No role on the content.** Not `tooltip` — that role is for a popup *describing*
 an element, and this is a tab stop holding buttons. Not `dialog` — that implies a
@@ -94,7 +94,7 @@ handlers on the root give hoverability structurally, with the residual named:
 > space that is inside neither element.
 
 For a tip that residual is small. For a card it is not: cards sit at a visible
-offset by convention and the pointer travel is long. `gapped.tsrx` is that case,
+offset by convention and the pointer travel is long. `gapped.tsui` is that case,
 and the row that crosses it is the evidence tooltip's note asked for.
 
 ## Timers: a scheduled callback cannot reach the graph
@@ -161,7 +161,7 @@ wins" would silently drag every card onto the wrong element. It cannot happen: t
 hash class is minted only onto elements the part renders, so a consumer's
 `<a>` inside `hovercard.content` carries no class and no rule here can reach it.
 Tooltip states this as a property of the scoping; here it is load-bearing, so
-`two-cards.tsrx` measures it — the consumer link's computed `anchor-name` is
+`two-cards.tsui` measures it — the consumer link's computed `anchor-name` is
 `none`.
 
 Everything about where the card lands beyond the `block-end` default is the
@@ -233,8 +233,8 @@ the card after resume.
 
 The geometry rows carry the consumer half of the contract themselves — a
 stylesheet appended in `beforeEach` that puts every card ABOVE its trigger — and
-**every one asserts a placement static flow cannot produce**. `served-open.tsrx`
-and `two-cards.tsrx` author the card last for exactly that reason: an absolutely
+**every one asserts a placement static flow cannot produce**. `served-open.tsui`
+and `two-cards.tsui` author the card last for exactly that reason: an absolutely
 positioned box with no resolved anchor lands at its static position, which is
 where a *working* below-the-trigger placement would put it. That is tooltip's
 false-green lesson, applied up front, and it is why those rows override the

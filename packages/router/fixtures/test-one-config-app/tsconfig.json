@@ -8,7 +8,7 @@
 	},
 	"include": [
 		"markless-router-env.d.ts",
-		"document.tsrx",
+		"document.tsui",
 		"pages",
 		"components",
 		"api",

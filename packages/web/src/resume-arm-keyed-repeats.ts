@@ -3,9 +3,9 @@ import type {
 	ResumeDomElement,
 	ResumeKeyedRepeatRecord,
 	ResumeRuntimeInput,
+	PaintSnapshot,
 } from './resume-types.ts';
 import type { ResumeEventWiring } from './resume-events.ts';
-import type { PaintSnapshot } from './resume-keyed-repeats.ts';
 import type { BuiltRowRepeats, RowBehaviorsRoot } from './fns/row-behaviors.ts';
 
 declare const __MARKLESS_ROW_BEHAVIORS__: boolean;

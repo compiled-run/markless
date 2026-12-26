@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import ConciseHandlerElide from './fixtures/concise-handler-elide.tsrx';
+import ConciseHandlerElide from './fixtures/concise-handler-elide.tsui';
 
 afterEach(() => cleanup());
 

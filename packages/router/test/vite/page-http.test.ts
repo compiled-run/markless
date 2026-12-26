@@ -271,7 +271,7 @@ test('a read of middleware locals in an arm that settles after the headers went 
 test('a page whose browser code reads http does not build', async () => {
 	const root = await fixtureCopy();
 	await writeFile(
-		join(root, 'pages/leak.tsrx'),
+		join(root, 'pages/leak.tsui'),
 		`import type { PageProps } from '@markless/router';
 
 export default function Leak({ http }: PageProps) @{
@@ -287,7 +287,7 @@ test("the page data pattern the docs show builds, and keeps the visitor's cookie
 	expect([...(await docsAppFiles()).keys()].toSorted()).toEqual([
 		'api/reviews/[name].get.ts',
 		'package.json',
-		'pages/recipes/[name].tsrx',
+		'pages/recipes/[name].tsui',
 		'server/db.ts',
 		'server/session.ts',
 		'src/reviews.ts',

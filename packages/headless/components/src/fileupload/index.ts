@@ -12,7 +12,7 @@ export {
 	fileuploadItemState as itemstate,
 	fileuploadState,
 	fileuploadState as state,
-} from './fileupload.tsrx';
+} from './fileupload.tsui';
 export type {
 	FileRecord,
 	FileUploadDropAreaProps,

@@ -65,7 +65,7 @@ test('the freeze bites: writing to a node of a shared tree throws', () => {
 	resetParseCache();
 	const program = parseModule(
 		`export function App() @{ <main>ok</main> }`,
-		'src/ParseCacheFreezeBites.tsrx',
+		'src/ParseCacheFreezeBites.tsui',
 	) as unknown as { readonly body: ReadonlyArray<{ type: string }> };
 	const statement = program.body[0]!;
 

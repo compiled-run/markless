@@ -1,14 +1,5 @@
 {
-	"contentMappers": [
-		{
-			"package": "@tsrx/content-mapper",
-			"extensions": [".tsrx"],
-			"options": { "compiler": "@markless/compiler/editor-strict" }
-		}
-	],
-	"tsrx": {
-		"compiler": "@markless/compiler/editor"
-	},
+	"contentMappers": [{ "package": "@markless/compiler", "extensions": [".tsui"] }],
 	"compilerOptions": {
 		"target": "ES2023",
 		"module": "ESNext",
@@ -20,5 +11,5 @@
 		"skipLibCheck": true,
 		"noEmit": true
 	},
-	"include": [".output/markless/types/routes.d.ts", "document.tsrx", "pages", "src", "vite.config.ts"]
+	"include": [".output/markless/types/routes.d.ts", "document.tsui", "pages", "src", "vite.config.ts"]
 }

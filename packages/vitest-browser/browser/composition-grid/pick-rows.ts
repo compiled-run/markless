@@ -1,1 +1,1 @@
-export { default as PickRow } from './pick-row.tsrx';
+export { default as PickRow } from './pick-row.tsui';

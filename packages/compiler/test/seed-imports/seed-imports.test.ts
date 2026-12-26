@@ -40,7 +40,7 @@ export function Root({ cap = ${options.capDefault} }) @{
 
 function compile(options: Parameters<typeof source>[0]) {
 	return compileTsrxModule({
-		filename: 'src/seed.tsrx',
+		filename: 'src/seed.tsui',
 		source: source(options),
 		buildId: 'build',
 		resolverId: 'resolver',
@@ -116,7 +116,7 @@ test('a default parameter that names no import carries none', async () => {
 test('an import the seed value itself names is refused at compile time, not carried', async () => {
 	const compiled = await compile({ imports: LIMITS_IMPORT, seedValue: '9', capDefault: '1' });
 	const refusing = await compileTsrxModule({
-		filename: 'src/seed.tsrx',
+		filename: 'src/seed.tsui',
 		source: source({ imports: LIMITS_IMPORT, seedValue: '9', capDefault: '1' }).replace(
 			'g.minWidth = cap;',
 			'g.minWidth = LIMIT;',

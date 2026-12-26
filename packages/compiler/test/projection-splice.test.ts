@@ -22,7 +22,7 @@ async function renderFixture(source: string): Promise<{
 		readonly elementCount: number;
 	};
 }> {
-	const result = await compileTsrxModule({ filename: 'src/Page.tsrx', source, symbols: [] });
+	const result = await compileTsrxModule({ filename: 'src/Page.tsui', source, symbols: [] });
 	// These fixtures are about the served locator table. A component-rooted row
 	// warns that it can never grow, which is true and unrelated.
 	expect(

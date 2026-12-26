@@ -24,7 +24,7 @@ import { ui } from '@markless/ui/vite';
 
 export default { plugins: [ui(), markless(), router()] };
 `,
-	'document.tsrx': `import type { Children } from '@markless/core';
+	'document.tsui': `import type { Children } from '@markless/core';
 import { Html } from '@markless/router';
 
 export default function Document({ children }: { readonly children?: Children }) @{
@@ -36,7 +36,7 @@ export default function Document({ children }: { readonly children?: Children })
 	</Html>
 }
 `,
-	'components/shell.tsrx': `import { Link } from '@markless/router';
+	'components/shell.tsui': `import { Link } from '@markless/router';
 import { modal } from '@markless/ui';
 
 export default function Shell() @{
@@ -52,7 +52,7 @@ export default function Shell() @{
 	</nav>
 }
 `,
-	'components/filter-select.tsrx': `import { computed, state } from '@markless/core';
+	'components/filter-select.tsui': `import { computed, state } from '@markless/core';
 import { select } from '@markless/ui';
 
 export default function FilterSelect({ name, choices }: { readonly name: string; readonly choices: readonly string[] }) @{
@@ -73,7 +73,7 @@ export default function FilterSelect({ name, choices }: { readonly name: string;
 	</select.root>
 }
 `,
-	'pages/index.tsrx': `import Shell from '../components/shell.tsrx';
+	'pages/index.tsui': `import Shell from '../components/shell.tsui';
 
 export default function Start() @{
 	<main>
@@ -82,9 +82,9 @@ export default function Start() @{
 	</main>
 }
 `,
-	'pages/filters.tsrx': `import { computed } from '@markless/core';
-import FilterSelect from '../components/filter-select.tsrx';
-import Shell from '../components/shell.tsrx';
+	'pages/filters.tsui': `import { computed } from '@markless/core';
+import FilterSelect from '../components/filter-select.tsui';
+import Shell from '../components/shell.tsui';
 
 export default function Filters() @{
 	const sites = computed(async () => {

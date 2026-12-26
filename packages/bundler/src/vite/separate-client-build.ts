@@ -262,14 +262,16 @@ export function waitForClientBuildProcess(
 				blockedReports = 0;
 				return;
 			}
-			if (!loopTurned) blockedReports++;
+			blockedReports = loopTurned ? 0 : blockedReports + 1;
 			if (++idleReports < stalledReports) return;
 			killChild();
-			const idleSeconds = Math.round((idleReports * intervalMs) / 1000);
+			const seconds = (reports: number) => Math.round((reports * intervalMs) / 1000);
+			const idleSeconds = seconds(idleReports);
 			const workedSeconds = Math.round(cpuMicros / 1e6);
 			const seen =
-				blockedReports === idleReports
-					? 'one step held its event loop all that time without working, such as a wait on a lock or on another program'
+				// One report without a turn can be a late timer.
+				blockedReports > 1
+					? `one step held its event loop for the last ${seconds(blockedReports)} s without working, such as a wait on a lock or on another program`
 					: 'its event loop ran, with no compile or chunk job on a build worker and no request, socket or process to wait on';
 			settle(() =>
 				reject(

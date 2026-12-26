@@ -7,7 +7,7 @@ const UNPAINTED = 'MARKLESS_KEYED_REPEAT_ROW_VALUE_UNPAINTED';
 
 async function compile(row: string, list = 'ROWS') {
 	const compiled = await compileTsrxModule({
-		filename: 'src/Page.tsrx',
+		filename: 'src/Page.tsui',
 		source: `
 import { computed, state } from '@markless/core';
 const ROWS = [{ id: 'a', t: 'A' }, { id: 'b', t: 'B' }];

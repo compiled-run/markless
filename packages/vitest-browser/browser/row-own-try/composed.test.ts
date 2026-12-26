@@ -1,9 +1,9 @@
 import { afterEach, beforeAll, expect, test } from 'vitest';
 import { installMarklessComposedArmRecords } from '../../../web/src/fns/instance-scope.ts';
 import { cleanup, render, renderServerHTML, renderSSR, renderStream } from '../../src/index.ts';
-import BesideChildPage from './beside-child-page.tsrx';
-import ChildInlineRowsPage from './child-inline-page.tsrx';
-import ChildMarkPage from './child-mark-page.tsrx';
+import BesideChildPage from './beside-child-page.tsui';
+import ChildInlineRowsPage from './child-inline-page.tsui';
+import ChildMarkPage from './child-mark-page.tsui';
 import { forgetRequests } from './gate.ts';
 import { appendStreamed, counts, own, refreshStreamed, settleInline } from './rows.ts';
 

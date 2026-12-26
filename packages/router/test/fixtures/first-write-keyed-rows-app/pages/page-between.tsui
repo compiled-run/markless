@@ -1,0 +1,7 @@
+import Between from "../components/between.tsui";
+
+export default function Page() @{
+	<main>
+		<Between />
+	</main>
+}

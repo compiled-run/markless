@@ -10,15 +10,15 @@ export const entry: ErrorEntry = {
 	severity: 'error-or-warning',
 	description: 'This component root cannot be rendered yet: a Markless build error.',
 	printed: [
-		'MARKLESS_PUBLIC_RENDER_ROOT_UNSUPPORTED: No component with a TSRX template root was found, so the compiled module would render nothing.',
+		'MARKLESS_PUBLIC_RENDER_ROOT_UNSUPPORTED: No component with a TSUI template root was found, so the compiled module would render nothing.',
 		"Markless anchors each component's HTML and interactivity to a single root element. Without a supported root the component would silently render nothing, so the compiler stops with an error instead.",
-		'Export a TSRX component with an @{...} template body, or pass an explicit compiled component artifact when multiple roots exist.',
+		'Export a TSUI component with an @{...} template body, or pass an explicit compiled component artifact when multiple roots exist.',
 		'https://markless.dev/errors/MARKLESS_PUBLIC_RENDER_ROOT_UNSUPPORTED',
 	],
 	structured: true,
 	why: "Markless anchors each component's HTML and interactivity to a single root element. Without a supported root the component would silently render nothing, so the compiler stops with an error instead.",
 	suggestion:
-		'Export a TSRX component with an @{...} template body, or pass an explicit compiled component artifact when multiple roots exist.',
+		'Export a TSUI component with an @{...} template body, or pass an explicit compiled component artifact when multiple roots exist.',
 	allow: [
 		{
 			id: 'l0',

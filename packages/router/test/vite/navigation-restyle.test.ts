@@ -23,12 +23,12 @@ beforeAll(async () => {
 	root = await mkdtemp(join(tmpdir(), 'markless-navigation-restyle-'));
 	await cp(resolve(import.meta.dirname, '../fixtures/shared-layout-app'), root, { recursive: true });
 	// Alpha links to Beta after its frame: the swap fills the frame with Beta's parts before it removes that link.
-	const alpha = join(root, 'pages/alpha.tsrx');
+	const alpha = join(root, 'pages/alpha.tsui');
 	await writeFile(alpha, (await readFile(alpha, 'utf8')).replace(`</Frame>`, `</Frame><p><a href="/beta" data-in-page>{'Read beta'}</a></p>`));
 	await mkdir(join(root, 'public'), { recursive: true });
 	for (const name of ['alpha', 'beta']) await writeFile(join(root, `public/${name}.css`), `${SHEET}\n/* ${name} */\n`);
 	await writeFile(
-		join(root, 'document.tsrx'),
+		join(root, 'document.tsui'),
 		`import type { Children } from '@markless/core';
 import { Html } from '@markless/router';
 

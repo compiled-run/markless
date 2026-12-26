@@ -16,7 +16,7 @@ const fs: RouteTypegenFileSystem = {
 	async mkdir() {},
 	async readdir(path) {
 		if (path === '/project/pages') return [entry('jobs', 'directory')];
-		if (path === '/project/pages/jobs') return [entry('[id].tsrx', 'file')];
+		if (path === '/project/pages/jobs') return [entry('[id].tsui', 'file')];
 		throw notFound(path);
 	},
 	async readFile(path) {
@@ -29,7 +29,7 @@ async function lowered(source: string): Promise<string> {
 	const plugin = anchorTransformPlugin();
 	const handler = (plugin.transform as { handler: Function }).handler;
 	(plugin.configResolved as Function)({ root: '/project' });
-	const result = await handler.call({ fs, parse: parseAst }, source, '/project/components/card.tsrx');
+	const result = await handler.call({ fs, parse: parseAst }, source, '/project/components/card.tsui');
 	return result.code;
 }
 
@@ -59,7 +59,7 @@ export default function ProposalCard({ proposal }: { readonly proposal: Proposal
 ])('a Link whose params read into the %s prop compiles to a computed href', async (_, source) => {
 	const code = await lowered(source);
 	expect(code).toContain('<a data-markless-router-link href={__marklessRouteHref(');
-	const result = await compileTsrxModule({ filename: '/project/components/card.tsrx', source: code, symbols: [] });
+	const result = await compileTsrxModule({ filename: '/project/components/card.tsui', source: code, symbols: [] });
 
 	expect(collectTsrxModuleDiagnostics(result).map((diagnostic) => diagnostic.code)).toEqual([]);
 	const href = result.semanticGraph.templateReads.find(

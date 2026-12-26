@@ -27,7 +27,7 @@ export default function Chip({ label }) @{
 // A row whose @if over the list's own state renders a component beside a nested list is one the browser cannot build after load.
 const list = `
 import { state } from '@markless/core';
-import Chip from './chip.tsrx';
+import Chip from './chip.tsui';
 
 export function List({ marks }) @{
 	let open = state(true);
@@ -61,8 +61,8 @@ async function buildPage(name: string, files: Readonly<Record<string, string>>, 
 	const directory = await mkdtemp(resolve(root, `.prop-decided-rows-${name}-`));
 	try {
 		for (const [file, source] of Object.entries({
-			'chip.tsrx': chip,
-			'list.tsrx': list,
+			'chip.tsui': chip,
+			'list.tsui': list,
 			...files,
 		}))
 			await writeFile(resolve(directory, file), source);
@@ -76,7 +76,7 @@ async function buildPage(name: string, files: Readonly<Record<string, string>>, 
 				target: 'es2022',
 				rolldownOptions: {
 					onwarn: (warning) => void warnings?.push(warning.message ?? String(warning)),
-					input: resolve(directory, 'page.tsrx'),
+					input: resolve(directory, 'page.tsui'),
 					preserveEntrySignatures: 'exports-only',
 				},
 			},
@@ -89,8 +89,8 @@ async function buildPage(name: string, files: Readonly<Record<string, string>>, 
 test('rows a browser cannot build ship when every caller passes a list that never changes', async () => {
 	await expect(
 		buildPage('fixed', {
-			'page.tsrx': `
-import { List, Tree } from './list.tsrx';
+			'page.tsui': `
+import { List, Tree } from './list.tsui';
 
 const TREE = [{ key: 'a', parts: ['p'], children: [{ key: 'b', parts: [], children: [] }] }];
 
@@ -108,9 +108,9 @@ export default function Page() @{
 test('the build fails when a caller passes state as the list those rows come from', async () => {
 	await expect(
 		buildPage('changing', {
-			'page.tsrx': `
+			'page.tsui': `
 import { state } from '@markless/core';
-import { List } from './list.tsrx';
+import { List } from './list.tsui';
 
 export default function Page() @{
 	let marks = state([{ key: 'x', parts: ['p'] }]);
@@ -122,16 +122,16 @@ export default function Page() @{
 `,
 		}),
 	).rejects.toThrow(
-		/MARKLESS_KEYED_REPEAT_ROW_MINT_UNSUPPORTED: .*list\.tsrx:\d+:\d+: <List>: This @for row holds @if.*The list comes from the prop `marks`, and <Page> in .*page\.tsrx passes it `marks`, which changes\./,
+		/MARKLESS_KEYED_REPEAT_ROW_MINT_UNSUPPORTED: .*list\.tsui:\d+:\d+: <List>: This @for row holds @if.*The list comes from the prop `marks`, and <Page> in .*page\.tsui passes it `marks`, which changes\./,
 	);
 });
 
 test('a list handed down through a row item is followed to the caller that passes state', async () => {
 	await expect(
 		buildPage('row-item', {
-			'page.tsrx': `
+			'page.tsui': `
 import { state } from '@markless/core';
-import { Tree } from './list.tsrx';
+import { Tree } from './list.tsui';
 
 export default function Page() @{
 	let nodes = state([{ key: 'a', parts: ['p'], children: [] }]);
@@ -142,11 +142,11 @@ export default function Page() @{
 }
 `,
 		}),
-	).rejects.toThrow(/<Page> in .*page\.tsrx passes it `nodes`, which changes\./);
+	).rejects.toThrow(/<Page> in .*page\.tsui passes it `nodes`, which changes\./);
 });
 
 const shown = `
-import Chip from './chip.tsrx';
+import Chip from './chip.tsui';
 
 const FIXED = [{ key: 'a' }, { key: 'b' }];
 
@@ -162,9 +162,9 @@ export function Shown({ openKey }) @{
 test('a component in an @if only a prop picks, in rows only props decide, ships while callers pass a fixed value, and fails when one passes state', async () => {
 	await expect(
 		buildPage('shown-fixed', {
-			'shown.tsrx': shown,
-			'page.tsrx': `
-import { Shown } from './shown.tsrx';
+			'shown.tsui': shown,
+			'page.tsui': `
+import { Shown } from './shown.tsui';
 
 export default function Page() @{
 	<Shown openKey="a" />
@@ -174,10 +174,10 @@ export default function Page() @{
 	).resolves.toBeUndefined();
 	await expect(
 		buildPage('shown-changing', {
-			'shown.tsrx': shown,
-			'page.tsrx': `
+			'shown.tsui': shown,
+			'page.tsui': `
 import { state } from '@markless/core';
-import { Shown } from './shown.tsrx';
+import { Shown } from './shown.tsui';
 
 export default function Page() @{
 	let openKey = state('a');
@@ -188,7 +188,7 @@ export default function Page() @{
 }
 `,
 		}),
-	).rejects.toThrow(/MARKLESS_ROW_BRANCH_FLIP_UNSUPPORTED: .*<Page> in .*page\.tsrx passes it `openKey`, which changes\./);
+	).rejects.toThrow(/MARKLESS_ROW_BRANCH_FLIP_UNSUPPORTED: .*<Page> in .*page\.tsui passes it `openKey`, which changes\./);
 });
 
 const tag = (title: string) => `
@@ -198,7 +198,7 @@ export function Tag({ item }) @{
 `;
 
 const fixedCaller = `
-import { Tag } from './tag.tsrx';
+import { Tag } from './tag.tsui';
 
 export default function Page() @{
 	<main><Tag item={{ label: 'a' }} /></main>
@@ -207,7 +207,7 @@ export default function Page() @{
 
 const changingCaller = `
 import { state } from '@markless/core';
-import { Tag } from './tag.tsrx';
+import { Tag } from './tag.tsui';
 
 export default function Page() @{
 	let item = state({ label: 'a' });
@@ -224,19 +224,19 @@ test('an expression into an object prop builds whether callers pass it a fixed v
 		['object-changing', changingCaller],
 	] as const)
 		await expect(
-			buildPage(name, { 'tag.tsrx': tag('item.label.toUpperCase()'), 'page.tsrx': page }),
+			buildPage(name, { 'tag.tsui': tag('item.label.toUpperCase()'), 'page.tsui': page }),
 		).resolves.toBeUndefined();
 });
 
 test('an expression the build cannot follow ships while callers pass a fixed value, and fails when one passes state', async () => {
 	const opaque = tag('((label) => label.toUpperCase())(item.label)');
 	await expect(
-		buildPage('opaque-fixed', { 'tag.tsrx': opaque, 'page.tsrx': fixedCaller }),
+		buildPage('opaque-fixed', { 'tag.tsui': opaque, 'page.tsui': fixedCaller }),
 	).resolves.toBeUndefined();
 	await expect(
-		buildPage('opaque-changing', { 'tag.tsrx': opaque, 'page.tsrx': changingCaller }),
+		buildPage('opaque-changing', { 'tag.tsui': opaque, 'page.tsui': changingCaller }),
 	).rejects.toThrow(
-		/MARKLESS_TEMPLATE_EXPRESSION_STATIC: .*tag\.tsrx:\d+:\d+: <Tag>: .*It holds only while the prop `item` never changes, and <Page> in .*page\.tsrx passes it `item`, which changes\./,
+		/MARKLESS_TEMPLATE_EXPRESSION_STATIC: .*tag\.tsui:\d+:\d+: <Tag>: .*It holds only while the prop `item` never changes, and <Page> in .*page\.tsui passes it `item`, which changes\./,
 	);
 });
 
@@ -253,9 +253,9 @@ export function Runs({ runs }) @{
 test('a list of rows that are not one element ships while callers pass it a fixed list, and fails when one passes state', async () => {
 	await expect(
 		buildPage('runs-fixed', {
-			'runs.tsrx': runs,
-			'page.tsrx': `
-import { Runs } from './runs.tsrx';
+			'runs.tsui': runs,
+			'page.tsui': `
+import { Runs } from './runs.tsui';
 
 export default function Page() @{
 	<Runs runs={[{ id: 1, bold: true, text: 'a' }, { id: 2, bold: false, text: 'b' }]} />
@@ -265,10 +265,10 @@ export default function Page() @{
 	).resolves.toBeUndefined();
 	await expect(
 		buildPage('runs-changing', {
-			'runs.tsrx': runs,
-			'page.tsrx': `
+			'runs.tsui': runs,
+			'page.tsui': `
 import { state } from '@markless/core';
-import { Runs } from './runs.tsrx';
+import { Runs } from './runs.tsui';
 
 export default function Page() @{
 	let list = state([{ id: 1, bold: true, text: 'a' }]);
@@ -280,7 +280,7 @@ export default function Page() @{
 `,
 		}),
 	).rejects.toThrow(
-		/MARKLESS_KEYED_REPEAT_ROW_NOT_ONE_ELEMENT: .*runs\.tsrx:\d+:\d+: <Runs>: .*passes it `list`, which changes\./,
+		/MARKLESS_KEYED_REPEAT_ROW_NOT_ONE_ELEMENT: .*runs\.tsui:\d+:\d+: <Runs>: .*passes it `list`, which changes\./,
 	);
 });
 
@@ -303,7 +303,7 @@ export function EditLink({ id }) @{
 `;
 
 const table = `
-import { Badge, EditLink, IconBadge } from './badge.tsrx';
+import { Badge, EditLink, IconBadge } from './badge.tsui';
 
 export function Table({ rows }) @{
 	<ul>
@@ -341,11 +341,11 @@ export function LinkTable({ rows }) @{
 test('rows fed by a changing prop build when each row is a component from another file the browser can build', async () => {
 	await expect(
 		buildPage('row-component', {
-			'badge.tsrx': badge,
-			'table.tsrx': table,
-			'page.tsrx': `
+			'badge.tsui': badge,
+			'table.tsui': table,
+			'page.tsui': `
 import { state } from '@markless/core';
-import { IconTable, LinkTable, PairTable, Table } from './table.tsrx';
+import { IconTable, LinkTable, PairTable, Table } from './table.tsui';
 
 export default function Page() @{
 	let rows = state([{ id: 'a', label: 'A' }]);
@@ -384,7 +384,7 @@ export function PillTable({ rows }) @{
 
 const pillPage = `
 import { state } from '@markless/core';
-import { PillTable } from './pill-table.tsrx';
+import { PillTable } from './pill-table.tsui';
 
 export default function Page() @{
 	let rows = state([{ id: 'a', label: 'A', parts: ['p'] }]);
@@ -397,13 +397,13 @@ export default function Page() @{
 
 for (const [name, imports, tag] of [
 	['through a barrel', "import { Pill } from './pills.ts';", 'Pill'],
-	['as a default import under another local name', "import Tag from './pill.tsrx';", 'Tag'],
+	['as a default import under another local name', "import Tag from './pill.tsui';", 'Tag'],
 ] as const) {
 	const files = (row: string) => ({
-		'pill.tsrx': pill,
-		'pills.ts': "export { default as Pill } from './pill.tsrx';\n",
-		'pill-table.tsrx': pillTable(imports, tag, row),
-		'page.tsrx': pillPage,
+		'pill.tsui': pill,
+		'pills.ts': "export { default as Pill } from './pill.tsui';\n",
+		'pill-table.tsui': pillTable(imports, tag, row),
+		'page.tsui': pillPage,
 	});
 
 	test(`a row component imported ${name} builds in rows fed by a changing prop, and a row that cannot grow names its real cause`, async () => {
@@ -425,7 +425,7 @@ for (const [name, imports, tag] of [
 
 // Rows of a list that never changes, whose text the browser cannot place when the prop changes.
 const slots = `
-import Chip from './chip.tsrx';
+import Chip from './chip.tsui';
 
 const SLOTS = [0, 1, 2, 3];
 const at = (items, slot) => items[slot] ?? '';
@@ -442,9 +442,9 @@ export function Slots({ items }) @{
 test('a row value a changing prop leaves stale warns with what to do, and says nothing when callers pass a fixed value', async () => {
 	const fixed: string[] = [];
 	await buildPage('stale-fixed', {
-		'slots.tsrx': slots,
-		'page.tsrx': `
-import { Slots } from './slots.tsrx';
+		'slots.tsui': slots,
+		'page.tsui': `
+import { Slots } from './slots.tsui';
 
 export default function Page() @{
 	<Slots items={['a', 'b']} />
@@ -454,10 +454,10 @@ export default function Page() @{
 	expect(fixed.filter((message) => message.includes('ROW_VALUE_UNPAINTED'))).toEqual([]);
 	const changing: string[] = [];
 	await buildPage('stale-changing', {
-		'slots.tsrx': slots,
-		'page.tsrx': `
+		'slots.tsui': slots,
+		'page.tsui': `
 import { state } from '@markless/core';
-import { Slots } from './slots.tsrx';
+import { Slots } from './slots.tsui';
 
 export default function Page() @{
 	let items = state(['a', 'b']);
@@ -470,7 +470,7 @@ export default function Page() @{
 	}, changing);
 	expect(changing.filter((message) => message.includes('ROW_VALUE_UNPAINTED'))).toEqual([
 		expect.stringMatching(
-			/slots\.tsrx:\d+:\d+: <Slots>: This @for row over slot .*The prop `items` changes: <Page> in .*page\.tsrx passes it `items`, which changes\. .*(element of its own|component of its own)/s,
+			/slots\.tsui:\d+:\d+: <Slots>: This @for row over slot .*The prop `items` changes: <Page> in .*page\.tsui passes it `items`, which changes\. .*(element of its own|component of its own)/s,
 		),
 	]);
 });

@@ -4,7 +4,7 @@ import { drawing } from './gallery.ts';
 
 const sceneArt = drawing();
 const page = readFileSync(new URL('../../../pages/how-it-works/lazy-chunks.mdx', import.meta.url), 'utf8');
-const piece = readFileSync(new URL('./gallery-anatomy.tsrx', import.meta.url), 'utf8');
+const piece = readFileSync(new URL('./gallery-anatomy.tsui', import.meta.url), 'utf8');
 
 describe('the lazy-chunks figure', () => {
 	it('draws the same scene every time, with enough ink to read', () => {
@@ -32,7 +32,7 @@ describe('the lazy-chunks figure', () => {
 	});
 
 	it('is on the Lazy chunks page', () => {
-		expect(page).toContain("from '../../components/figures/lazy-chunks/gallery-anatomy.tsrx';");
+		expect(page).toContain("from '../../components/figures/lazy-chunks/gallery-anatomy.tsui';");
 	});
 });
 

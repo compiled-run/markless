@@ -17,7 +17,7 @@ These are full `pnpm --dir website exec vp build` wall times, excluding the sepa
 - Cache router import scans per chunk, invalidating on source or filename changes.
 - Assemble packed-facade edits once and index reserved names once per chunk instead of repeatedly copying/scanning large packs.
 - Defer direct-loader name searches until the function qualifies; replace generated initializer names in one pass while preserving replacement order.
-- Use the installed Rolldown parser for emitted-JS import/helper scans and generate facade source maps only when requested. Authored TSRX still uses the compiler's existing parser.
+- Use the installed Rolldown parser for emitted-JS import/helper scans and generate facade source maps only when requested. Authored TSUI still uses the compiler's existing parser.
 
 ## Correctness and limits
 

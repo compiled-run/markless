@@ -5,7 +5,7 @@ import { compileTsrxModule } from '../src/index.ts';
 // resume can stop their values once the arm no longer shows.
 
 const compile = async (source: string) => {
-	const result = await compileTsrxModule({ filename: 'src/Page.tsrx', source, symbols: [] });
+	const result = await compileTsrxModule({ filename: 'src/Page.tsui', source, symbols: [] });
 	expect(result.semanticGraph.diagnostics.filter((diagnostic) => diagnostic.severity === 'error')).toEqual([]);
 	return result;
 };

@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, renderSSRPhased } from '../src/index.ts';
-import EventOnly from './fixtures/progressive-event-only.tsrx';
-import FullTier from './fixtures/progressive-full-tier.tsrx';
+import EventOnly from './fixtures/progressive-event-only.tsui';
+import FullTier from './fixtures/progressive-full-tier.tsui';
 import { executedModules, resetExecutedModules } from './support/progressive-helpers.ts';
 
 afterEach(async () => {
