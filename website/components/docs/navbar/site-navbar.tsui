@@ -1005,11 +1005,9 @@ function ThemeButton({ to }: { readonly to: 'dark' | 'light' }) @{
 			title={label}
 			onClick={(event) => {
 				const root = document.documentElement;
-				const pressed = (event.target as Element).closest('button');
-				const island = pressed?.closest('.theme-toggle-island');
 				root.dataset.themeSwitching = '';
 				theme = to;
-				swapFocus(pressed, () => island?.querySelector<HTMLElement>(`[data-theme-toggle="${other}"]`));
+				swapFocus(event, 'theme', other);
 				setTimeout(() => delete root.dataset.themeSwitching, 700);
 			}}
 		>
@@ -1118,10 +1116,8 @@ function SoundButton({ to, bar }: { readonly to: 'on' | 'off'; readonly bar: str
 			aria-label={label}
 			title={label}
 			onClick={(event) => {
-				const pressed = (event.target as Element).closest('button');
-				const island = pressed?.closest('.sound-toggle-island');
 				sound = to;
-				swapFocus(pressed, () => island?.querySelector<HTMLElement>(`[data-sound-toggle="${other}"]`));
+				swapFocus(event, 'sound', other);
 			}}
 		>
 			<svg class="sound-toggle-icon" viewBox={'0 0 ' + drawing.width + ' ' + drawing.height} aria-hidden="true">
