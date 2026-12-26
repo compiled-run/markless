@@ -847,6 +847,8 @@ export type ModuleGraphInterfaceArtifact = {
 	readonly behaviorCallbacks?: true;
 	/** A component of this module renders an element with onBeforeUpdate, onAfterUpdate or onBeforeRemove, itself or through a component it renders. */
 	readonly updateMoments?: true;
+	/** The events that can lose the page and that a handler cancels, or that send a form through the runtime, from inside an `@if`, `@try` or `@for` row of this module or of a component it renders. */
+	readonly blockCancels?: ReadonlyArray<string>;
 	/** A component of this module resolves a shared() instance that outlives the page, itself or through a component it renders. */
 	readonly liveShared?: true;
 	readonly render: {
@@ -898,6 +900,12 @@ export type ModuleGraphInterfaceArtifact = {
 			readonly behaviorCallbacks?: true;
 			/** This component or one it renders has an element with onBeforeUpdate, onAfterUpdate or onBeforeRemove. */
 			readonly updateMoments?: true;
+			/** The events that can lose the page and that a handler of this component or one it renders cancels, or that send a form through the runtime. */
+			readonly cancels?: ReadonlyArray<string>;
+			/** The events inside an `@if`, `@try` or `@for` row that this component or one it renders hands to a prop; `*` for one named after the prop. */
+			readonly blockRelays?: ReadonlyArray<string>;
+			/** The events of `cancels` that sit inside such a block of this component or one it renders. */
+			readonly blockCancels?: ReadonlyArray<string>;
 			/** This component or one it renders resolves a shared() instance that outlives the page. */
 			readonly liveShared?: true;
 			/** This component or one it renders has an async value the page asks its own address for after a save. */
