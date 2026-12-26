@@ -528,7 +528,7 @@ test('only the imports of a route table are taken for pages, also where a page s
 		'const other = () => import("./a.js");',
 	].join('\n');
 	expect(
-		pageImports(parseAst(code)).map(({ page, start, end }) => [page, code.slice(start, end)]),
+		pageImports(code).map(({ page, start, end }) => [page, code.slice(start, end)]),
 	).toEqual([
 		['/pages/a.tsui', 'import("./a.js")'],
 		['/pages/b.tsui', 'import("./b.js")'],

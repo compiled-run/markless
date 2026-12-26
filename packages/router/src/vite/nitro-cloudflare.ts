@@ -1,3 +1,5 @@
+import { parse, walk, type Node } from '@markless/yuku/yuku';
+import { unwrap } from '@markless/yuku/yuku/utils';
 import { parseJSONC } from 'confbox/jsonc';
 import { parseTOML } from 'confbox/toml';
 import { dirname, isAbsolute, join, resolve } from 'pathe';
@@ -216,35 +218,21 @@ export function unreachedChunks(bundle: OutputBundle): string[] {
 	return chunks.map((chunk) => chunk.fileName).filter((file) => !reached.has(file));
 }
 
-type SyntaxNode = {
-	readonly type?: string;
-	readonly start: number;
-	readonly end: number;
-	readonly [key: string]: unknown;
-};
-
 /** Each `"pages/…": () => import(…)` of a route table: the page, and where its import is. */
-export function pageImports(program: unknown): { page: string; start: number; end: number }[] {
+export function pageImports(code: string): { page: string; start: number; end: number }[] {
 	const found: { page: string; start: number; end: number }[] = [];
-	const pending: unknown[] = [program];
-	while (pending.length > 0) {
-		const node = pending.pop();
-		if (!node || typeof node !== 'object') continue;
-		pending.push(...Object.values(node));
-		const { type, key, value } = node as SyntaxNode;
-		if (type !== 'Property') continue;
-		const page = (key as SyntaxNode).value;
-		let body = (value as SyntaxNode).body as SyntaxNode | undefined;
-		// A page that shares its chunk is read from it: `import(…).then(…)`.
-		while (body?.type === 'CallExpression')
-			body = (body.callee as SyntaxNode).object as SyntaxNode | undefined;
-		if (
-			typeof page === 'string' &&
-			/^\/?pages\//.test(page) &&
-			body?.type === 'ImportExpression'
-		)
-			found.push({ page, start: body.start, end: body.end });
-	}
+	walk(parse(code, { path: 'module.js' }).program, {
+		Property({ key, value }) {
+			if (key.type !== 'Literal' || typeof key.value !== 'string') return;
+			if (!/^\/?pages\//.test(key.value) || value.type !== 'ArrowFunctionExpression') return;
+			let body: Node = unwrap(value.body);
+			// A page that shares its chunk is read from it: `import(…).then(…)`.
+			while (body.type === 'CallExpression' && body.callee.type === 'MemberExpression')
+				body = unwrap(body.callee.object);
+			if (body.type === 'ImportExpression')
+				found.push({ page: key.value, start: body.start, end: body.end });
+		},
+	});
 	return found.toSorted((a, b) => a.start - b.start);
 }
 
@@ -424,7 +412,7 @@ export function cloudflareWorkerPlugin(state: CloudflareState): Plugin {
 			if (state.prerendered.size === 0 || !code.includes('pages/')) return;
 			const patterns = await workerFirst(this, state);
 			if (!patterns) return;
-			const imports = pageImports(this.parse(code));
+			const imports = pageImports(code);
 			if (imports.length === 0) return;
 			const served = pagesServedAsFiles(
 				imports.map(({ page }) => page),
