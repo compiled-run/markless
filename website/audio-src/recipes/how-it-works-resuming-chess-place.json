@@ -1,0 +1,48 @@
+{
+	"event": "how-it-works-resuming-chess-place",
+	"range": [40, 300],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Wooden piece on a wooden board: three real chess pieces set down on a board, close-miked, each one clean knock of about 50 ms; plays as the piece comes to rest on its square",
+			"vary": { "pitch": 0.6, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/733927.mp3@24400+200", "freesound/733927.mp3@30120+200", "freesound/733927.mp3@38435+200"],
+					"filters": [{ "type": "highpass", "freq": 90 }],
+					"env": { "attack": 0.3, "hold": 30, "decay": 160 },
+					"gain": 0
+				}
+			],
+			"bus": { "tail": -46, "fade": 15 }
+		},
+		{
+			"take": "b",
+			"says": "Felted piece, softer: three real chess pieces placed on a different set, lower and rounder than a, more thud than clack",
+			"vary": { "pitch": 0.6, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/765866.mp3@26275+180", "freesound/765866.mp3@33710+180", "freesound/765866.mp3@35210+180"],
+					"filters": [{ "type": "highpass", "freq": 80 }],
+					"env": { "attack": 0.3, "hold": 25, "decay": 150 },
+					"gain": 0
+				}
+			],
+			"bus": { "tail": -46, "fade": 15 }
+		},
+		{
+			"take": "c",
+			"says": "Wooden piece, other three knocks: the same board as a, three other set-downs, a touch brighter",
+			"vary": { "pitch": 0.6, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/733927.mp3@40940+200", "freesound/733927.mp3@35675+200", "freesound/733927.mp3@19375+200"],
+					"filters": [{ "type": "highpass", "freq": 90 }],
+					"env": { "attack": 0.3, "hold": 30, "decay": 160 },
+					"gain": 0
+				}
+			],
+			"bus": { "tail": -46, "fade": 15 }
+		}
+	]
+}

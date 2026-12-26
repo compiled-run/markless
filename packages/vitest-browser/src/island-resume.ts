@@ -3,6 +3,7 @@ import {
 	type ResumePayloadDocumentInput,
 } from '@markless/core/web/resume';
 import type { ResumeDomEvent } from '@markless/web';
+import { installMarklessSharedPlane } from '@markless/web/fns/shared-plane';
 // The router's own island symbol router, not a copy: it is what applies the
 // instance-path scoping behind a `m<n>:` prefix. Reached by path because
 // @markless/router is not a dependency of this test-only package, the same way
@@ -86,6 +87,7 @@ export function createIslandResumeContainerEvent(
 	// that derives its place from a roster keeps its rendered one forever.
 	(globalThis as MarklessRosterResumeHost).__marklessRosterResume ??= () =>
 		import('@markless/web/fns/roster-resume');
+	installMarklessSharedPlane();
 	// loadMdxSymbol answers `unknown` because the router's own callers are the
 	// plain JS it emits; the resume input wants the symbol shape it returns.
 	const loadSymbol = ((symbolId: string) =>

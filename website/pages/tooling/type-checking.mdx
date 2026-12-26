@@ -2,6 +2,7 @@ import Subtitle from '../../components/docs/subtitle.tsui';
 import PageMeta from '../../components/page-meta.tsui';
 import SiteNavbar from '../../components/docs/navbar/site-navbar.tsui';
 import Sidebar from '../../components/docs/sidebar.tsui';
+import Collapsible from '../../components/docs/collapsible.tsui';
 import EditorFigure from '../../components/figures/type-checking/editor-figure.tsui';
 
 <SiteNavbar />
@@ -11,9 +12,9 @@ import EditorFigure from '../../components/figures/type-checking/editor-figure.t
 
 <PageMeta time="2 min" assumes="components,state" />
 
-<Subtitle text="Type checking is TypeScript reading each component as you type, and marking every mistake on your line." terms="component" />
+<Subtitle text="TypeScript points out each mistake in your components, with its line, before anyone opens the page." terms="component" />
 
-```tsrx title="card.tsui"
+```tsui title="card.tsui"
 import Avatar from './avatar.tsui';
 
 export default function Card() @{
@@ -23,41 +24,608 @@ export default function Card() @{
 }
 ```
 
-`Avatar` takes a **`size`** that is a number, and this file passes the **string** `"large"`. Your editor draws a red line under `size`: `Type 'string' is not assignable to type 'number'.`
+`Avatar` wants a number for **`size`**, but this file passes `"large"`, which is text (a *string*). TypeScript reports `Type 'string' is not assignable to type 'number'.`
 
 ## Type errors show up as squiggles
 
-A *squiggle* is the red wavy line your editor draws under a mistake, with TypeScript's message on hover. Click an error in the terminal to jump to it, then click the wrong value to fix it:
+Your editor underlines each mistake with a red wavy line, a *squiggle*, as you type.
+
+Point at a squiggle, or tap it, to read why. Then click `"large"` or `titel` to fix it.
 
 <EditorFigure />
 
-- Each fix clears its own squiggle.
-- Its line leaves the terminal, until only the `pass` lines remain.
-- The check runs on every file you open, once [your editor is set up](/tooling/editor-setup).
+Each fix also removes that error from the terminal below the editor. Your editor checks every file you open, once [it is set up](/tooling/editor-setup).
 
-## The check catches real mistakes
+## A wrong type still builds
 
-These are the messages TypeScript gives in a `.tsui` file:
+The build does not check types, so a wrong type reaches your users unless TypeScript catches it first.
+
+One price in this shop is text, not a number. Buy the sword.
+
+<Code bleed resultSize={42} lines={14} entry="shop.tsui" steps={[{ label: 'Drag the sword onto the counter, then drag your purse to the shopkeeper.', shows: '12 + 3 = 123' }, { label: "In shop.tsui, change `'12'` to `12`, then buy the sword again.", shows: '12 + 3 = 15' }]}>
+```tsui title="shop.tsui"
+import { Counter } from './counter.tsui';
+
+export default function Shop() @{
+	<Counter
+		purse={125}
+		tax={3}
+		wares={[
+			{ name: 'sword', price: '12' },
+			{ name: 'shield', price: 9 },
+			{ name: 'potion', price: 4 },
+		]}
+	/>
+}
+```
+```tsui title="counter.tsui"
+import {
+	computed, element, state,
+} from '@markless/core';
+import {
+	coins, far, place, spot,
+} from './hand.ts';
+
+type Ware = {
+	name: string;
+	price: number;
+};
+
+type Props = {
+	purse: number;
+	tax: number;
+	wares: Ware[];
+};
+
+export function Counter({
+	purse, tax, wares,
+}: Props) @{
+	const shop = element<HTMLElement>();
+	let gold = state(purse);
+	let onCounter = state('');
+	let bag = state<string[]>([]);
+	let paid = state(0);
+	let said = state('');
+	let hand = state({
+		holds: '', x: 0, y: 0, moved: 0,
+	});
+
+	const ware = computed(() =>
+		wares.find(
+			(item) => item.name === onCounter,
+		),
+	);
+	const total = computed(() =>
+		ware ? ware.price + tax : 0,
+	);
+	const sum = computed(() =>
+		ware ? ware.price + ' + ' + tax : '',
+	);
+	const bill = computed(() =>
+		ware
+			? `${sum} = ${total}`
+			: `Tax: ${tax} gold`,
+	);
+
+	function show(name: string) {
+		said = '';
+		paid = 0;
+		onCounter = name;
+	}
+
+	function pay() {
+		if (!ware) return;
+		if (bag.includes(ware.name)) return;
+		if (gold < total) {
+			said = 'Not enough!';
+			return;
+		}
+		gold -= total;
+		paid = total;
+		said = 'Thank you!';
+		bag.push(ware.name);
+	}
+
+	// A tap or a key acts as a short drag.
+	function use(name: string) {
+		if (bag.includes(name)) return;
+		if (name === 'purse') return pay();
+		show(onCounter === name ? '' : name);
+	}
+
+	function grab(
+		event: PointerEvent,
+		name: string,
+	) {
+		if (bag.includes(name)) return;
+		const at = spot(event, shop);
+		hand = {
+			...at, holds: name, moved: 0,
+		};
+	}
+
+	function drag(event: PointerEvent) {
+		if (!hand.holds) return;
+		const at = spot(event, shop);
+		hand.moved += far(at, hand);
+		hand.x = at.x;
+		hand.y = at.y;
+	}
+
+	function drop() {
+		const { holds, x, y, moved } = hand;
+		if (!holds) return;
+		hand.holds = '';
+		if (moved < 3) return use(holds);
+		if (holds === 'purse') {
+			if (x > 40) pay();
+			return;
+		}
+		if (y > 52) return show(holds);
+		if (onCounter === holds) show('');
+	}
+
+	function press(
+		event: KeyboardEvent,
+		name: string,
+	) {
+		if (
+			event.key !== 'Enter' &&
+			event.key !== ' '
+		)
+			return;
+		event.preventDefault();
+		use(name);
+	}
+
+	<section
+		el={shop}
+		class="weapon-shop"
+		data-said={said}
+		data-heap={
+			paid > 50 ? 'big' : 'small'
+		}
+		data-empty={gold < 10}
+		style={{
+			'--x': hand.x,
+			'--y': hand.y,
+		}}
+		onPointerMove={drag}
+		onPointerUp={drop}
+		onPointerCancel={drop}
+		onPointerLeave={drop}
+	>
+		<i class="keeper" />
+		<p class="slate">{bill}</p>
+		<p class="sign">No refunds</p>
+		<i class="bag-back" />
+		@for (
+			const item of wares;
+			key item.name
+		) {
+			<button
+				class={item.name}
+				data-at={place(
+					item.name,
+					hand.holds,
+					onCounter,
+					bag,
+				)}
+				aria-label={item.name}
+				disabled={
+					bag.includes(item.name)
+				}
+				onPointerDown={(event) =>
+					grab(event, item.name)}
+				onKeyDown={(event) =>
+					press(event, item.name)}
+			/>
+		}
+		<div
+			class="till"
+			style={{ '--paid': paid }}
+		>
+			@for (
+				const coin of coins(paid);
+				key coin
+			) {
+				<i style={{ '--coin': coin }} />
+			}
+		</div>
+		<i class="bag-front" />
+		<button
+			class="purse"
+			data-held={hand.holds === 'purse'}
+			aria-label="Your purse"
+			onPointerDown={(event) =>
+				grab(event, 'purse')}
+			onKeyDown={(event) =>
+				press(event, 'purse')}
+		>
+			{gold}
+		</button>
+		@if (said) {
+			<p class="said">{said}</p>
+		}
+	</section>
+}
+```
+```ts title="hand.ts"
+type Spot = { x: number; y: number };
+
+// In hundredths of the shop's width.
+export function spot(
+	event: PointerEvent,
+	shop: HTMLElement,
+): Spot {
+	const box = shop.getBoundingClientRect();
+	const unit = box.width / 100;
+	return {
+		x: (event.clientX - box.left) / unit,
+		y: (event.clientY - box.top) / unit,
+	};
+}
+
+export const far = (from: Spot, to: Spot) =>
+	Math.hypot(to.x - from.x, to.y - from.y);
+
+export function place(
+	name: string,
+	holds: string,
+	onCounter: string,
+	bag: string[],
+) {
+	if (bag.includes(name)) return 'bag';
+	if (holds === name) return 'hand';
+	return onCounter === name ? 'counter' : 'wall';
+}
+
+export const coins = (paid: number) =>
+	Array.from({ length: paid }, (_, n) => n);
+```
+```css title="style.css"
+/* The shop is 200 x 220 units: 2 to each 1cqw. */
+.weapon-shop {
+	container-type: inline-size;
+	position: relative;
+	overflow: hidden;
+	aspect-ratio: 200 / 220;
+	background: no-repeat 0 0 / 100% 100%
+		url(/examples/ink/types2-shop-scene.svg);
+	font-family: 'Shantell Sans', sans-serif;
+	user-select: none;
+	-webkit-user-select: none;
+}
+
+.weapon-shop > *,
+.weapon-shop .till > i {
+	position: absolute;
+	margin: 0;
+}
+
+.weapon-shop .till {
+	z-index: 1;
+	inset: 0;
+	pointer-events: none;
+}
+
+.weapon-shop .keeper {
+	left: 52cqw;
+	top: 25cqw;
+	width: 48cqw;
+	aspect-ratio: 96 / 92;
+	background: no-repeat 0 0 / 400% 100%
+		url(/examples/ink/types2-shop-keeper.svg);
+}
+
+.weapon-shop[data-said='Thank you!'] .keeper {
+	background-position: 66.667% 0;
+}
+
+.weapon-shop[data-heap='big'] .keeper {
+	background-position: 33.333% 0;
+}
+
+.weapon-shop[data-said='Not enough!'] .keeper {
+	background-position: 100% 0;
+}
+
+/* Chalk on the slate he holds. */
+.weapon-shop .slate {
+	left: 58.25cqw;
+	top: 53cqw;
+	width: 35.5cqw;
+	color: #f4f1e8;
+	font-size: 5cqw;
+	font-weight: 600;
+	line-height: 12cqw;
+	text-align: center;
+	white-space: nowrap;
+	text-shadow: 0 0 0.12em #f4f1e866;
+}
+
+.weapon-shop .sign {
+	left: 6cqw;
+	top: 82cqw;
+	width: 43.5cqw;
+	rotate: -1deg;
+	color: #2d2a24;
+	font-size: 6cqw;
+	font-weight: 700;
+	line-height: 15cqw;
+	text-align: center;
+}
+
+.weapon-shop .bag-back,
+.weapon-shop .bag-front {
+	left: 60cqw;
+	top: 76cqw;
+	width: 34cqw;
+	aspect-ratio: 68 / 64;
+	background: no-repeat 0 0 / 100% 100%
+		url(/examples/ink/types2-shop-bag-back.svg);
+}
+
+.weapon-shop .bag-front {
+	z-index: 2;
+	background-image:
+		url(/examples/ink/types2-shop-bag-front.svg);
+}
+
+.weapon-shop button {
+	--glow: var(--yellow);
+	--blur: 6px;
+	z-index: 1;
+	padding: 0;
+	border: 0;
+	background: none;
+	font: inherit;
+	cursor: grab;
+	touch-action: none;
+	outline: none;
+	filter: drop-shadow(0 0 1px var(--glow))
+		drop-shadow(0 0 var(--blur) var(--glow));
+	-webkit-tap-highlight-color: transparent;
+}
+
+.weapon-shop button:hover,
+.weapon-shop button:focus-visible,
+.weapon-shop [data-at='hand'],
+.weapon-shop [data-held='true'] {
+	--glow: var(--pink);
+	--blur: 9px;
+}
+
+.weapon-shop [data-at='hand'],
+.weapon-shop [data-held='true'] {
+	z-index: 3;
+	left: calc(var(--x) * 1cqw);
+	top: calc(var(--y) * 1cqw);
+	translate: -50% -50%;
+	cursor: grabbing;
+}
+
+.weapon-shop button:disabled {
+	cursor: default;
+	filter: none;
+}
+
+.weapon-shop .sword {
+	width: 44cqw;
+	aspect-ratio: 88 / 20;
+	background: no-repeat 0 0 / 100% 100%
+		url(/examples/ink/types2-shop-sword.svg);
+}
+
+.weapon-shop .shield {
+	width: 21cqw;
+	aspect-ratio: 1;
+	background: no-repeat 0 0 / 100% 100%
+		url(/examples/ink/types2-shop-shield.svg);
+}
+
+.weapon-shop .potion {
+	width: 10cqw;
+	aspect-ratio: 20 / 28;
+	background: no-repeat 0 0 / 100% 100%
+		url(/examples/ink/types2-shop-potion.svg);
+}
+
+.weapon-shop .sword[data-at='wall'] {
+	left: 3cqw;
+	top: 12cqw;
+}
+
+.weapon-shop .sword[data-at='counter'] {
+	left: 22cqw;
+	top: 65cqw;
+}
+
+.weapon-shop .sword[data-at='bag'] {
+	left: 56cqw;
+	top: 82.5cqw;
+	rotate: 66deg;
+}
+
+.weapon-shop .shield[data-at='wall'] {
+	left: 5cqw;
+	top: 27cqw;
+}
+
+.weapon-shop .shield[data-at='counter'] {
+	left: 30cqw;
+	top: 55cqw;
+}
+
+.weapon-shop .shield[data-at='bag'] {
+	left: 71cqw;
+	top: 76cqw;
+	rotate: 8deg;
+}
+
+.weapon-shop .potion[data-at='wall'] {
+	left: 39cqw;
+	top: 37cqw;
+}
+
+.weapon-shop .potion[data-at='counter'] {
+	left: 36cqw;
+	top: 60cqw;
+}
+
+.weapon-shop .potion[data-at='bag'] {
+	left: 61cqw;
+	top: 78cqw;
+	rotate: -6deg;
+}
+
+/* The gold count is written on the purse. */
+.weapon-shop .purse {
+	left: 2cqw;
+	top: 55cqw;
+	width: 22cqw;
+	aspect-ratio: 44 / 38;
+	padding: 11.4cqw 0 0 9cqw;
+	background: no-repeat 0 0 / 200% 100%
+		url(/examples/ink/types2-shop-purse.svg);
+	color: #2d2a24;
+	font-size: 4.6cqw;
+	font-weight: 600;
+	line-height: 5.6cqw;
+	text-align: left;
+}
+
+.weapon-shop[data-empty='true'] .purse {
+	padding-top: 13.4cqw;
+	background-position: 100% 0;
+}
+
+/* The coins he is paid, heaped on the counter:
+   the more there are, the wider and taller. */
+.weapon-shop .till > i {
+	--size: sqrt(var(--paid));
+	--up: calc(var(--coin) / var(--paid));
+	--spread: calc(
+		var(--size) * 1.6 * (1 - var(--up) * 0.8)
+	);
+	--cx: calc(
+		41 + mod(var(--coin) * 7.3, var(--spread) * 2)
+		- var(--spread)
+	);
+	--cy: calc(71 - var(--up) * var(--size) * 1.8);
+	left: calc(var(--cx) * 1cqw);
+	top: calc(var(--cy) * 1cqw);
+	width: 3.5cqw;
+	aspect-ratio: 7 / 5;
+	background: no-repeat 0 0 / 100% 100%
+		url(/examples/ink/types2-shop-coin.svg);
+}
+
+.weapon-shop .said {
+	z-index: 2;
+	left: 29cqw;
+	top: 22cqw;
+	width: 40cqw;
+	height: 13cqw;
+	padding-bottom: 3cqw;
+	box-sizing: border-box;
+	background: no-repeat 0 0 / 100% 100%
+		url(/examples/ink/types2-shop-bubble.svg);
+	color: #2d2a24;
+	font-size: 5cqw;
+	font-weight: 700;
+	line-height: 10cqw;
+	text-align: center;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.weapon-shop button:not(
+		[data-at='hand'], [data-held='true']
+	) {
+		transition-duration: 0.35s;
+		transition-property:
+			left, top, rotate, translate;
+	}
+
+	.weapon-shop .till > i {
+		animation: weapon-shop-coin 0.4s ease-in both;
+		animation-delay: calc(var(--coin) * 7ms);
+	}
+
+	/* He speaks once the last coin has landed. */
+	.weapon-shop .said {
+		animation: weapon-shop-pop 0.25s both;
+		animation-delay: 0.3s;
+	}
+
+	.weapon-shop[data-heap='big'] .said {
+		animation-delay: 1.1s;
+	}
+
+	.weapon-shop[data-said='Not enough!'] .said {
+		animation-delay: 0s;
+	}
+
+	.weapon-shop[data-said='Not enough!'] .purse {
+		animation: weapon-shop-shake 0.4s ease-in-out;
+	}
+
+	.weapon-shop[data-heap='big'] .keeper,
+	.weapon-shop[data-heap='big'] .slate {
+		animation: weapon-shop-hop 0.3s 1.1s 2;
+	}
+}
+
+@keyframes weapon-shop-coin {
+	from {
+		translate: calc((10 - var(--cx)) * 1cqw)
+			calc((60 - var(--cy)) * 1cqw);
+	}
+	50% {
+		translate:
+			calc((25 - var(--cx)) * 0.5cqw) -8cqw;
+	}
+}
+
+@keyframes weapon-shop-pop {
+	from { scale: 0.6; opacity: 0; }
+}
+
+@keyframes weapon-shop-hop {
+	50% { translate: 0 -2.5cqw; }
+}
+
+@keyframes weapon-shop-shake {
+	25% { rotate: -8deg; }
+	75% { rotate: 8deg; }
+}
+```
+</Code>
+
+The sword cost 123 gold because `'12' + 3` joins the two as text instead of adding them. The playground builds like `npm run build`, so it showed no error. `npm run check` on the same files reports line 8 of `shop.tsui`: `Type 'string' is not assignable to type 'number'.`
+
+<Collapsible sprite="bulb" summary="Which mistakes in a .tsui file does TypeScript catch?">
 
 - **A prop of the wrong type.** `<Avatar size="large" />` gets `Type 'string' is not assignable to type 'number'.`
-- **A misspelt name.** `{titel}`, when the state is called `title`, gets `Cannot find name 'titel'. Did you mean 'title'?`
-- **A misspelt event handler.** `<button onClik={...}>` gets `Property 'onClik' does not exist on type '…'. Did you mean 'onClick'?` The type it names is long, so it's cut here.
-- **An attribute HTML doesn't have**, like `className` (write `class`).
-  A camelCase spelling of a real attribute, like `strokeWidth` for `stroke-width`, works too: the build writes the real name.
-- **A handler whose code doesn't type-check.**
+- **A misspelled name.** `{titel}`, when the state is called `title`, gets `Cannot find name 'titel'. Did you mean 'title'?` The build stops this one too.
+- **A misspelled field.** `{user.nmae}` gets `Property 'nmae' does not exist on type '{ name: string; }'.` The build lets it through.
+- **A misspelled event.** `<button onClik={...}>` gets `Property 'onClik' does not exist on type '…'. Did you mean 'onClick'?` The type it names is long, so it's cut here.
+- **An attribute HTML doesn't have**, like `className` (write `class`). A real attribute written with a capital instead of a dash, like `strokeWidth` for `stroke-width`, is fine: the build writes the real name.
+- **A value used the wrong way in your code**, such as `count.push(1)` when `count` is a number.
+
+</Collapsible>
 
 ## `npm run check` checks the whole app
 
-From the next Markless release, `npm run check` type-checks every `.tsui` file too, so CI can run the same check on each pull request:
+Your editor checks only the files you open. `npm run check` checks every file in the app at once:
 
 ```text title="terminal"
 $ npm run check
 pass: All 8 files are correctly formatted (346ms, 18 threads)
 pass: Found no warnings or lint errors in 2 files (299ms, 18 threads)
-pages/card.tsui(8,11): error TS2322: Type 'string' is not assignable to type 'number'.
-pages/card.tsui(9,8): error TS2552: Cannot find name 'titel'. Did you mean 'title'?
+pages/card.tsui(5,11): error TS2322: Type 'string' is not assignable to type 'number'.
+pages/shop.tsui(8,21): error TS2322: Type 'string' is not assignable to type 'number'.
 ```
 
-Each error gives the file, the line and the column. It exits with code 2 until you fix them, then prints only the two `pass` lines. `npm run build` still stops only on Markless errors, so a wrong prop builds.
-
-[Editor setup](/tooling/editor-setup) turns the check on.
+- Each error starts with its file, then its line and column in brackets.
+- The command fails while any error is left, so a check that runs it on each pull request can stop the mistake before it is merged.

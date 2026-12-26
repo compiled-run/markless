@@ -1,0 +1,40 @@
+{
+	"event": "how-it-works-puppy-bark",
+	"range": [
+		400,
+		700
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "The puppy barks up at the postman: a real puppy's bark (AntumDeluge, Puppy Bark), about 600 ms",
+			"vary": {
+				"pitch": 0.12,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/583142.mp3@80+700"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 150
+						}
+					],
+					"env": {
+						"attack": 2,
+						"hold": 450,
+						"decay": 220
+					},
+					"gain": 0
+				}
+			],
+			"bus": {
+				"tail": -48,
+				"fade": 30
+			}
+		}
+	]
+}

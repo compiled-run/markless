@@ -1,0 +1,40 @@
+{
+	"event": "tooling-type-checking-shop-rattle",
+	"range": [
+		150,
+		450
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "The nearly empty purse shaken: the first part of a real jangle of a few coins in a hand (ekfink), about 350 ms",
+			"vary": {
+				"pitch": 0.6,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/235487.mp3@880+360"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 300
+						}
+					],
+					"env": {
+						"attack": 2,
+						"hold": 180,
+						"decay": 160
+					},
+					"gain": 0
+				}
+			],
+			"bus": {
+				"tail": -50,
+				"fade": 30
+			}
+		}
+	]
+}

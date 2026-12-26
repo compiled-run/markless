@@ -1,0 +1,40 @@
+{
+	"event": "native2-same-tick",
+	"range": [
+		150,
+		320
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "A step is ticked on the test's card: a real pen checkmark scratched on paper (Foxfire-), about 260 ms",
+			"vary": {
+				"pitch": 0.4,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/730381.mp3@110+270"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 250
+						}
+					],
+					"env": {
+						"attack": 3,
+						"hold": 180,
+						"decay": 80
+					},
+					"gain": 0
+				}
+			],
+			"bus": {
+				"tail": -48,
+				"fade": 20
+			}
+		}
+	]
+}

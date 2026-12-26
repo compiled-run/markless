@@ -1,0 +1,21 @@
+{
+	"event": "concepts-async-planes-land",
+	"range": [30, 300],
+	"loudness": -6,
+	"takes": [
+		{
+			"take": "a",
+			"says": "Down on the street: a real card dropped flat, high-passed so it reads as a paper plane, about 120 ms, as plane 1 lands on the pavement after bouncing off the glass (650 ms fall)",
+			"vary": { "pitch": 0.8, "gain": 1 },
+			"layers": [
+				{
+					"files": ["casino/card-place-1.ogg@140+160", "casino/card-place-2.ogg@185+160", "casino/card-slide-2.ogg@50+160"],
+					"pitch": 2,
+					"filters": [{ "type": "highpass", "freq": 300 }],
+					"env": { "attack": 0.3, "hold": 15, "decay": 140 }
+				}
+			],
+			"bus": { "tail": -46, "fade": 20 }
+		}
+	]
+}

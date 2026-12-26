@@ -1,0 +1,109 @@
+{
+	"event": "coin",
+	"range": [100, 650],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Ring and drop: a synthesized coin ring (4.3 to 11.8 kHz partials) on a click, a small metal tick as it falls and a low thunk",
+			"vary": { "pitch": 0.5, "gain": 1 },
+			"layers": [
+				{
+					"synth": {
+						"kind": "modes",
+						"length": 340,
+						"partials": [
+							{ "freq": 4300, "gain": 1, "decay": 320 },
+							{ "freq": 6950, "gain": 0.6, "decay": 200 },
+							{ "freq": 9400, "gain": 0.35, "decay": 120 },
+							{ "freq": 11800, "gain": 0.2, "decay": 60 }
+						]
+					},
+					"gain": -4
+				},
+				{
+					"synth": { "kind": "click", "width": 0.1, "length": 2 },
+					"gain": -2
+				},
+				{
+					"files": ["impact/impactMetal_light_002.ogg", "impact/impactMetal_light_004.ogg", "impact/impactMetal_light_000.ogg"],
+					"at": 240,
+					"pitch": 6,
+					"trim": [0, 120],
+					"env": { "attack": 0.5, "decay": 110 },
+					"gain": -8
+				},
+				{
+					"synth": { "kind": "tone", "freq": 220, "length": 80, "to": 160, "glide": 40 },
+					"at": 330,
+					"env": { "attack": 1, "decay": 70 },
+					"gain": -8
+				}
+			],
+			"bus": { "transient": 4, "tail": -46, "fade": 20 }
+		},
+		{
+			"take": "b",
+			"says": "Chip stack: a Kenney chip stack pitched up a fourth with a faint 5.2 kHz ring",
+			"vary": { "pitch": 0.5, "gain": 1 },
+			"layers": [
+				{ "files": ["casino/chips-stack-2.ogg", "casino/chips-stack-5.ogg", "casino/chips-stack-6.ogg"], "pitch": 5, "gain": 0 },
+				{
+					"synth": {
+						"kind": "modes",
+						"length": 220,
+						"partials": [
+							{ "freq": 5200, "gain": 1, "decay": 200 },
+							{ "freq": 8300, "gain": 0.5, "decay": 120 }
+						]
+					},
+					"gain": -10
+				}
+			],
+			"bus": { "transient": 3, "tail": -46 }
+		},
+		{
+			"take": "c",
+			"says": "Slot slide: a chip laid down pitched way up, a light metal tick as it enters and a soft low thud as it lands",
+			"vary": { "pitch": 0.5, "gain": 1 },
+			"layers": [
+				{ "files": ["casino/chip-lay-1.ogg", "casino/chip-lay-2.ogg", "casino/chip-lay-3.ogg"], "pitch": 8, "gain": -2 },
+				{
+					"files": ["impact/impactMetal_light_000.ogg", "impact/impactMetal_light_001.ogg", "impact/impactMetal_light_003.ogg"],
+					"at": 60,
+					"pitch": 4,
+					"trim": [0, 140],
+					"env": { "attack": 0.5, "decay": 130 },
+					"gain": -6
+				},
+				{ "files": ["impact/impactSoft_medium_000.ogg", "impact/impactSoft_medium_002.ogg", "impact/impactSoft_medium_004.ogg"], "at": 200, "pitch": -3, "gain": -4 }
+			],
+			"bus": { "transient": 4, "tail": -46 }
+		},
+		{
+			"take": "d",
+			"says": "Arcade chime: two square-wave notes, B5 then E6, over a chip click",
+			"vary": { "pitch": 0.15, "gain": 1 },
+			"layers": [
+				{
+					"synth": { "kind": "tone", "freq": 988, "length": 60, "wave": "square" },
+					"filters": [
+						{ "type": "lowpass", "freq": 5000 }
+					],
+					"env": { "attack": 1, "hold": 40, "decay": 30 },
+					"gain": -6
+				},
+				{
+					"synth": { "kind": "tone", "freq": 1319, "length": 220, "wave": "square" },
+					"at": 55,
+					"filters": [
+						{ "type": "lowpass", "freq": 5000 }
+					],
+					"env": { "attack": 1, "hold": 30, "decay": 190 },
+					"gain": -6
+				},
+				{ "files": ["casino/chip-lay-2.ogg", "casino/chip-lay-1.ogg", "casino/chip-lay-3.ogg"], "pitch": 6, "gain": -8 }
+			],
+			"bus": { "transient": 2, "tail": -46 }
+		}
+	]
+}

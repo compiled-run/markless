@@ -1,0 +1,28 @@
+{
+	"event": "build-elements-wish-counter-cat",
+	"range": [250, 900],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Cat in the slot: a real soft thump on paper-covered cardboard as the cat lands wedged in the display 20 ms after the snap, then a real short startled meow 110 ms later as it stares at you; about 450 ms",
+			"vary": { "pitch": 0.4, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/625306.mp3@874+200", "freesound/625306.mp3@4274+200", "freesound/625306.mp3@1846+200"],
+					"at": 20,
+					"filters": [{ "type": "highpass", "freq": 80 }, { "type": "lowpass", "freq": 4000 }],
+					"env": { "attack": 0.3, "hold": 30, "decay": 160 },
+					"gain": -9
+				},
+				{
+					"files": ["freesound/436540.mp3@20+240", "freesound/668825.mp3@0+420", "freesound/412017.mp3@290+420"],
+					"at": 130,
+					"filters": [{ "type": "highpass", "freq": 200 }],
+					"env": { "attack": 2, "hold": 160, "decay": 200 },
+					"gain": 0
+				}
+			],
+			"bus": { "tail": -46, "fade": 40 }
+		}
+	]
+}

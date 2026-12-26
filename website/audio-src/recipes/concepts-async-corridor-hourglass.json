@@ -1,0 +1,42 @@
+{
+	"event": "concepts-async-corridor-hourglass",
+	"range": [30, 700],
+	"loudness": -6,
+	"takes": [
+		{
+			"take": "a",
+			"says": "Hourglass lands: a light real wood knock pitched up, about 80 ms, as the loading screen's hourglass finishes each half turn (600 ms into every 1 s turn)",
+			"vary": { "pitch": 0.6, "gain": 1 },
+			"layers": [
+				{
+					"files": ["impact/impactWood_light_000.ogg", "impact/impactWood_light_002.ogg", "impact/impactWood_light_004.ogg"],
+					"pitch": 4,
+					"trim": [0, 140],
+					"env": { "attack": 0.3, "decay": 120 }
+				}
+			],
+			"bus": { "tail": -46, "fade": 15 }
+		},
+		{
+			"take": "b",
+			"says": "Sand and knock: 350 ms of real hourglass sand trickling while it turns, then the same light wood knock as it lands",
+			"vary": { "pitch": 0.6, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/825859.mp3@2000+600", "freesound/825859.mp3@6000+600", "freesound/825859.mp3@10000+600"],
+					"filters": [{ "type": "highpass", "freq": 800 }],
+					"env": { "points": [[0, 0], [150, 1], [450, 0.6], [600, 0]] },
+					"gain": -10
+				},
+				{
+					"files": ["impact/impactWood_light_000.ogg", "impact/impactWood_light_002.ogg", "impact/impactWood_light_004.ogg"],
+					"at": 580,
+					"pitch": 4,
+					"trim": [0, 140],
+					"env": { "attack": 0.3, "decay": 120 }
+				}
+			],
+			"bus": { "tail": -46, "fade": 15 }
+		}
+	]
+}

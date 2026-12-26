@@ -30,8 +30,9 @@ export default function Code({ files }: { readonly files: readonly CodePane[] })
 									@for (const line of first.lines; key line.id) {
 										<span class="pg-line">
 											@for (const run of line.runs; key run.id) {
-												<span style={run.style}>{run.text}</span>
+												{run.lead}<span style={run.style}>{run.text}</span>
 											}
+											{line.tail}
 										</span>
 									}
 								</pre>
@@ -42,8 +43,9 @@ export default function Code({ files }: { readonly files: readonly CodePane[] })
 										@for (const line of second.lines; key line.id) {
 											<span class="pg-line">
 												@for (const run of line.runs; key run.id) {
-													<span style={run.style}>{run.text}</span>
+													{run.lead}<span style={run.style}>{run.text}</span>
 												}
+												{line.tail}
 											</span>
 										}
 									</pre>
@@ -55,8 +57,9 @@ export default function Code({ files }: { readonly files: readonly CodePane[] })
 										@for (const line of third.lines; key line.id) {
 											<span class="pg-line">
 												@for (const run of line.runs; key run.id) {
-													<span style={run.style}>{run.text}</span>
+													{run.lead}<span style={run.style}>{run.text}</span>
 												}
+												{line.tail}
 											</span>
 										}
 									</pre>

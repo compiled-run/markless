@@ -1,0 +1,84 @@
+{
+	"changes": [
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/dom-journal"
+			],
+			"delta": -819,
+			"reason": "Text straight in an @if is taken over in place, so the @if module holds the check that used to run after the drawing; the range module it loads got smaller",
+			"date": "2026-12-25"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/resume-branches"
+			],
+			"delta": 56,
+			"reason": "Text straight in an @if is taken over in place, so the @if module holds the check that used to run after the drawing; the range module it loads got smaller",
+			"date": "2026-12-25"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"walls",
+				"@fixtures/vite-csr",
+				"maxEmittedRuntimeGzipBytes",
+				"measured"
+			],
+			"delta": 9,
+			"reason": "Text straight in an @if is taken over in place, so the @if module holds the check that used to run after the drawing; the range module it loads got smaller",
+			"date": "2026-12-25"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/dom-journal"
+			],
+			"delta": -819,
+			"reason": "Text straight in an @if is taken over in place, so the @if module holds the check that used to run after the drawing; the range module it loads got smaller",
+			"date": "2026-12-25"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/resume-branches"
+			],
+			"delta": 56,
+			"reason": "Text straight in an @if is taken over in place, so the @if module holds the check that used to run after the drawing; the range module it loads got smaller",
+			"date": "2026-12-25"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"walls",
+				"@fixtures/vite-plus",
+				"maxEmittedRuntimeGzipBytes",
+				"measured"
+			],
+			"delta": 15,
+			"reason": "Text straight in an @if is taken over in place, so the @if module holds the check that used to run after the drawing; the range module it loads got smaller",
+			"date": "2026-12-25"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"walls",
+				"@fixtures/vite-plus",
+				"maxRuntimeChunkGzipBytes",
+				"measured"
+			],
+			"delta": 1,
+			"reason": "Text straight in an @if is taken over in place, so the @if module holds the check that used to run after the drawing; the range module it loads got smaller",
+			"date": "2026-12-25"
+		}
+	]
+}

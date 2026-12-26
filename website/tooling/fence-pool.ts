@@ -14,13 +14,17 @@ export type FencePoolOptions = {
 
 export type FencePool = {
 	readonly render: FenceRenderer;
-	/** Ends every worker process; a later render starts new ones. */
+	/** Lets every fence already sent finish, then ends every worker process; a later render starts new ones. */
 	close(): Promise<void>;
 };
 
 type Reply = { readonly id: number; readonly html?: string | null; readonly error?: string };
 
-type Waiting = { resolve(html: string | undefined): void; reject(error: Error): void };
+type Waiting = {
+	resolve(html: string | undefined): void;
+	reject(error: Error): void;
+	readonly settled: Promise<unknown>;
+};
 
 type Lane = { readonly worker: ChildProcess; readonly waiting: Map<number, Waiting> };
 
@@ -73,15 +77,17 @@ export function createFencePool(options: FencePoolOptions): FencePool {
 		);
 	};
 
-	const send = (code: string, fenceLanguage: string): Promise<string | undefined> =>
-		new Promise((resolve, reject) => {
-			const lane = laneFor();
-			const id = nextId++;
-			// A pending reply keeps the process alive; an idle pool never does.
-			if (lane.waiting.size === 0) holdOpen(lane.worker, true);
-			lane.waiting.set(id, { resolve, reject });
-			lane.worker.send({ id, code, fenceLanguage });
-		});
+	const send = (code: string, fenceLanguage: string): Promise<string | undefined> => {
+		const lane = laneFor();
+		const id = nextId++;
+		let settle!: Pick<Waiting, 'resolve' | 'reject'>;
+		const html = new Promise<string | undefined>((resolve, reject) => (settle = { resolve, reject }));
+		// A pending reply keeps the process alive; an idle pool never does.
+		if (lane.waiting.size === 0) holdOpen(lane.worker, true);
+		lane.waiting.set(id, { ...settle, settled: html.catch(() => {}) });
+		lane.worker.send({ id, code, fenceLanguage });
+		return html;
+	};
 
 	return {
 		render(code, fenceLanguage) {
@@ -91,12 +97,9 @@ export function createFencePool(options: FencePoolOptions): FencePool {
 			return html;
 		},
 		async close() {
+			// A dev server restart closes the pool mid-render; rejecting the waiting fences failed renders no one could still catch.
 			const closing = lanes.splice(0);
-			for (const lane of closing) {
-				for (const wait of lane.waiting.values())
-					wait.reject(new Error('The fence pool closed before this fence rendered.'));
-				lane.waiting.clear();
-			}
+			await Promise.all(closing.flatMap((lane) => [...lane.waiting.values()].map((wait) => wait.settled)));
 			for (const [key, html] of rendered) html.catch(() => rendered.delete(key));
 			await Promise.all(closing.map((lane) => ended(lane.worker)));
 		},

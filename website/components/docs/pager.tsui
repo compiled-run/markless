@@ -1,4 +1,3 @@
-import { lucide } from '@markless/ui';
 import { pagerFor } from '../../nav.ts';
 import { asset } from '../../site-base.ts';
 import { PAGER_DOODLES } from './ink-marks.ts';
@@ -14,61 +13,20 @@ const doodles = [
 	{ name: 'moka', size: '2.6em' },
 ];
 
-export default function Pager({ pathname }: { readonly pathname: string }) @{
-	const steps = pagerFor(pathname);
+export default function Pager() @{
 	const sprite = asset(PAGER_DOODLES) + '#';
 
-	<nav class="pager" aria-label="Page navigation">
+	<div class="pager">
 		<style>
 			.pager {
 				display: flex;
 				gap: var(--space-s);
-				justify-content: space-between;
+				flex-wrap: wrap;
+				justify-content: center;
 				align-items: center;
 				margin-top: var(--space-xl);
 				padding-top: var(--space-m);
 				border-top: 2px dashed var(--code-edge);
-			}
-
-			.pager-link {
-				display: flex;
-				flex-direction: column;
-				gap: 0.1em;
-				max-width: 38%;
-				color: var(--ink);
-				text-decoration: none;
-			}
-
-			/* An end of the run keeps its box so the doodle strip stays put. */
-			.pager-link.is-empty {
-				visibility: hidden;
-			}
-
-			.pager-next {
-				text-align: right;
-				align-items: flex-end;
-			}
-
-			.pager-dir {
-				display: inline-flex;
-				gap: 0.25em;
-				align-items: center;
-				font-size: var(--step--1);
-				text-transform: uppercase;
-				letter-spacing: 0.08em;
-				opacity: 0.6;
-			}
-
-			.pager-title {
-				font-weight: 700;
-				line-height: 125%;
-			}
-
-			.pager-link:hover .pager-title {
-				text-decoration: underline;
-				text-decoration-color: var(--link-underline);
-				text-decoration-thickness: 0.12em;
-				text-underline-offset: 0.16em;
 			}
 
 			.pager-doodles {
@@ -205,14 +163,15 @@ export default function Pager({ pathname }: { readonly pathname: string }) @{
 					display: none;
 				}
 			}
+
+			.pager-credit {
+				flex-basis: 100%;
+				margin: 0;
+				font-size: var(--step--1, 0.85rem);
+				text-align: center;
+				opacity: 0.75;
+			}
 		</style>
-		<a
-			class={steps.prevHref ? 'pager-link pager-prev' : 'pager-link pager-prev is-empty'}
-			href={steps.prevHref || '/'}
-		>
-			<span class="pager-dir">← Previous</span>
-			<span class="pager-title">{steps.prevTitle}</span>
-		</a>
 		<span class="pager-doodles" aria-hidden="true">
 			@for (const doodle of doodles; key doodle.name) {
 				<span class="pager-doodle" style={'--doodle-size:' + doodle.size}>
@@ -222,12 +181,98 @@ export default function Pager({ pathname }: { readonly pathname: string }) @{
 				</span>
 			}
 		</span>
+		<p class="pager-credit">
+			{"Button sounds are from Josh Comeau's "}
+			<a href="https://buttons.joshwcomeau.com/" target="_blank" rel="noopener">Button Sounds</a>
+			{' library.'}
+		</p>
+	</div>
+}
+
+/** Previous and next as two arrows at the top right of the article, beside the title. */
+export function PagerArrows({
+	pathname,
+	inline,
+}: {
+	readonly pathname: string;
+	/** Sits where the caller places it instead of floating beside the title; an end of the run takes no room. */
+	readonly inline?: boolean;
+}) @{
+	const steps = pagerFor(pathname);
+
+	<nav class={inline ? 'pager-top is-inline' : 'pager-top'} aria-label="Page navigation">
+		<style>
+			.pager-top {
+				/* Above a positioned title wrapper, which would otherwise take the click. */
+				position: relative;
+				z-index: 1;
+				float: right;
+				display: flex;
+				gap: 0.7rem;
+				/* Centred on the title's first line: the h1's 0.67em top margin, then half of what its 115% line has over the 2.1rem arrow. */
+				margin: calc(var(--step-5) * 1.245 - 1.05rem) 0 0.5em 1.2rem;
+			}
+
+			.pager-top.is-inline {
+				float: none;
+				margin: 0;
+			}
+
+			.pager-arrow {
+				display: block;
+				padding: 0.35rem;
+				color: var(--ink);
+				opacity: 0.65;
+			}
+
+			.pager-arrow:hover,
+			.pager-arrow:focus-visible {
+				opacity: 1;
+			}
+
+			/* An end of the run keeps its box so the other arrow stays put. */
+			.pager-arrow.is-empty {
+				visibility: hidden;
+			}
+
+			.is-inline .pager-arrow.is-empty {
+				display: none;
+			}
+
+			.pager-arrow svg {
+				display: block;
+				width: 2.3rem;
+				height: 1.4rem;
+				fill: none;
+				stroke: currentColor;
+				stroke-width: 2.6;
+				stroke-linecap: round;
+				stroke-linejoin: round;
+			}
+
+			.pager-prev svg {
+				scale: -1 1;
+			}
+		</style>
 		<a
-			class={steps.nextHref ? 'pager-link pager-next' : 'pager-link pager-next is-empty'}
-			href={steps.nextHref || '/'}
+			class={steps.prevHref ? 'pager-arrow pager-prev' : 'pager-arrow pager-prev is-empty'}
+			href={steps.prevHref || '/'}
+			title={'Previous: ' + steps.prevTitle}
+			aria-label={'Previous: ' + steps.prevTitle}
 		>
-			<span class="pager-dir">Next <lucide.arrowright aria-hidden="true" /></span>
-			<span class="pager-title">{steps.nextTitle}</span>
+			<svg viewBox="0 0 40 24" aria-hidden="true">
+				<path d="M2 12 C12 9 22 14 35 12 M27 5 L36 12 L28 19" />
+			</svg>
+		</a>
+		<a
+			class={steps.nextHref ? 'pager-arrow pager-next' : 'pager-arrow pager-next is-empty'}
+			href={steps.nextHref || '/'}
+			title={'Next: ' + steps.nextTitle}
+			aria-label={'Next: ' + steps.nextTitle}
+		>
+			<svg viewBox="0 0 40 24" aria-hidden="true">
+				<path d="M2 12 C12 9 22 14 35 12 M27 5 L36 12 L28 19" />
+			</svg>
 		</a>
 	</nav>
 }

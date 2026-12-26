@@ -163,8 +163,8 @@ screenshots into the markless repo's goal notes.
   and companion the reader picked on `/mascot`: a tiny inline script copies them from
   `localStorage` onto `<html>` before the mug paints, so the page ships no other JavaScript for it.
 - `tooling/` — build-time code. `highlight-mdx.ts` is a Vite plugin registered after `router()`;
-  `highlight-code.ts` runs shiki; `tsrx-docs.ts` holds the one-sentence explanation of each TSUI
-  token; `tsrx.tmLanguage.json` is the TSUI TextMate grammar. It is not called `plugins/` because
+  `highlight-code.ts` runs shiki; `tsui-docs.ts` holds the one-sentence explanation of each TSUI
+  token; `tsui.tmLanguage.json` is the TSUI TextMate grammar. It is not called `plugins/` because
   Nitro claims that name for server plugins.
 
 ## Code blocks
@@ -174,16 +174,16 @@ module the router emits for each `.mdx` page, hands every `<pre><code class="lan
 shiki, and puts the result back, recounting the elements so the islands further down the page still
 resume against the right nodes.
 
-Supported fences: `tsrx`, `ts`, `tsx`, `js`, `json`, `css`, `sh`, `bash`, `html`. A fence in any
+Supported fences: `tsui`, `ts`, `tsx`, `js`, `json`, `css`, `sh`, `bash`, `html`. A fence in any
 other language is left as plain `<pre><code>`.
 
 `tooling/highlight-code.ts` runs shiki with two themes, `github-light` and `markless-dark` (github-dark's scopes painted with
 the site's `--syntax-*` tokens, from `tooling/shiki-surface.ts`). It drops
 each theme's background and default text colour, so a block sits on the site's own ground and ink.
 
-In a `tsrx` fence, the TSUI constructs and the framework calls carry a hover doc: point at `@if`,
+In a `tsui` fence, the TSUI constructs and the framework calls carry a hover doc: point at `@if`,
 `state`, `attach` or an `onClick`-style prop, or tab to it, and one sentence explains it. The
-sentences live in `tooling/tsrx-docs.ts`. There is no JavaScript behind them; the box is a child of
+sentences live in `tooling/tsui-docs.ts`. There is no JavaScript behind them; the box is a child of
 the token, shown by CSS on hover and on focus.
 
 ## Links

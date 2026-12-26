@@ -1,0 +1,19 @@
+{
+	"event": "how-it-works-resuming-scratch-rub",
+	"range": [800, 1000],
+	"takes": [
+		{
+			"take": "a",
+			"says": "The coin's edge rasping silver off the scratch card, looping while the coin moves over the foil: a real instant lottery ticket being scratched (Henaway), dry and papery",
+			"vary": { "pitch": 0.4, "gain": 0 },
+			"layers": [
+				{
+					"files": ["freesound/127979.mp3@60+940", "freesound/127979.mp3@100+900", "freesound/127979.mp3@10+960"],
+					"filters": [{ "type": "highpass", "freq": 280 }],
+					"gain": 0
+				}
+			],
+			"bus": { "tail": -90, "fade": 0, "loop": 90 }
+		}
+	]
+}

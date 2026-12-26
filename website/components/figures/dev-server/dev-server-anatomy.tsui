@@ -6,6 +6,7 @@ import { completesAt, describe, type Desk, enter, ghostFor, HEADING, HOST, inter
 import { every, fieldIn, halt } from './play.ts';
 import { art } from './dev-server.art.ts';
 import { recall, remember } from '../create/history.ts';
+import { THINGS } from '../../docs/sound.ts';
 
 const PRINT_MS = 260;
 const FOOT = art.terminal.rows.at(-1)!.matrix;
@@ -152,6 +153,8 @@ export default function DevServer() @{
 			<label class="term-hit" style={art.terminal.box}>
 				<input
 					class="line-in"
+					data-sound={THINGS.terminalKey}
+					data-sound-keys="any"
 					type="text"
 					aria-label={label}
 					readonly={desk.phase !== 'off'}
