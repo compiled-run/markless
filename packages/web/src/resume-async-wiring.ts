@@ -2,6 +2,7 @@ import type { DomJournalEntry, DomJournalResult, RuntimeGraphCommit } from '@mar
 import { ASYNC_BOUNDARY_ARM } from '@markless/serializer/async-boundary-arm';
 import { boundaryArmRecordSet, composedArmRecordQualifier } from './resume-arm-records.ts';
 import type { ArmCommitUpdate } from './resume-commit-arm.ts';
+import { armRows, drawnRows } from './resume-drawn-rows.ts';
 import { asyncPlanes } from './reconcile-plane-slot.ts';
 import { setBoundaryBusy } from './resume-refresh-busy.ts';
 import { reaskOnReturn, registerWriteRefresh } from './resume-return-reask.ts';
@@ -13,7 +14,6 @@ import type {
 	ResumeSymbolContext,
 	ResumePreparedCore,
 	ResumeRuntimeInput,
-	PaintSnapshot,
 } from './resume-types.ts';
 
 declare const __MARKLESS_DEV_ENABLED__: boolean;
@@ -492,17 +492,7 @@ async function prepareBoundarySettle(
 		update: Omit<ArmCommitUpdate, 'arm' | 'after'>,
 		ownRecords = true,
 	): Promise<RuntimeGraphCommit> => {
-		const rows = update.armRecords.keyedRepeats;
-		// Read before the first await, so a write landing while the arm loads is applied over these rows; the arm's own values are absent or stale until it registers.
-		const collections: PaintSnapshot['collections'] = new Map();
-		const owned = new Set([...(update.cells ?? []), ...(update.computed ?? [])].map((each) => each.graphNodeId));
-		for (const { id, collectionGraphNodeId: node, collectionPath, enclosingRow } of rows ?? []) {
-			const items = node && !enclosingRow && !owned.has(node) && input.graph.read(node, collectionPath);
-			if (Array.isArray(items)) collections.set(id, items);
-		}
-		const painted: PaintSnapshot | undefined = rows?.length
-			? { moved: (await import('./resume-keyed-repeats-lazy.ts')).movedSincePaint(input.graph, rows), collections }
-			: undefined;
+		const painted = await drawnRows(input.graph, armRows(update.armRecords), update);
 		// A failed refresh over shown @try content keeps it and draws the @catch in a range opened after it.
 		const after =
 			arm === ASYNC_BOUNDARY_ARM.catch && showsTry(boundary)
@@ -553,13 +543,14 @@ async function prepareBoundarySettle(
 		if (rawArmRecords !== undefined && !armRecords) throw emptySettleRenderError(boundary.id);
 		if (armRecords) {
 			if (claim?.() === false) return;
-			const { computed, sharedSeeds, cells, moduleRootPath } = update as Pick<ArmCommitUpdate, 'computed' | 'sharedSeeds' | 'cells'> & {
+			const { computed, sharedSeeds, cells, drawn, moduleRootPath } = update as Pick<ArmCommitUpdate, 'computed' | 'sharedSeeds' | 'cells' | 'drawn'> & {
 				readonly moduleRootPath?: string;
 			};
 			const own = {
 				...(computed && { computed }),
 				...(sharedSeeds && { sharedSeeds }),
 				...(cells && { cells }),
+				...(drawn && { drawn }),
 				...(moduleRootPath !== undefined && { moduleRootPath }),
 				armRecords,
 			};

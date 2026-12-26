@@ -3,6 +3,7 @@ import { loadRangeJournal } from './dom-journal-load.ts';
 import { marklessElementAt, pageCommentCensus } from './resume-anchor-census.ts';
 import { composedArmRecordQualifier } from './resume-handle-qualifier.ts';
 import type {
+	PaintSnapshot,
 	ResumeBehaviorRecord,
 	ResumeBranchRecord,
 	ResumeBranchUpdate,
@@ -30,7 +31,8 @@ export function wireBranches(input: any) {
 		startupArmLists: Array<Promise<void> | undefined> = [];
 	// Arm-scoped flips rewire per commit (fresh anchors); escalated records wire once per site.
 	const armFlipReleasesByBoundary = new Map<string, Array<() => void>>(),
-		wiredEscalationIds = new Set<string>();
+		wiredEscalationIds = new Set<string>(),
+		drawnByBranchId = new Map<string, PaintSnapshot | undefined>();
 	const { registerArmBranches, wireBranchRecord, wireEscalatedRecord } = createBranchRegistration(
 		input,
 		{
@@ -38,6 +40,7 @@ export function wireBranches(input: any) {
 			currentArmByBranchId,
 			armFlipReleasesByBoundary,
 			wiredEscalationIds,
+			drawnByBranchId,
 		},
 	);
 	for (const branch of materializeBranchLocators(input.root, input.view.branches ?? []))
@@ -71,7 +74,7 @@ export function wireBranches(input: any) {
 				if (symbolId) void Promise.resolve(input.loadSymbol(symbolId)).catch(() => {});
 			for (const hostNodeId of materializeBranchArmRecords(input, branch, arm))
 				await activate(hostNodeId);
-			await wireArmLists(input, branch, arm);
+			await wireArmLists(input, branch, arm, undefined, drawnByBranchId.get(branchId));
 			if (branch.takenArm === arm && branch.servedArmRecords)
 				await input.registerServedArmRecords?.(branch, branch.servedArmRecords);
 		}
@@ -126,9 +129,10 @@ function createBranchRegistration(
 		readonly currentArmByBranchId: Map<string, number>;
 		readonly armFlipReleasesByBoundary: Map<string, Array<() => void>>;
 		readonly wiredEscalationIds: Set<string>;
+		readonly drawnByBranchId: Map<string, PaintSnapshot | undefined>;
 	},
 ) {
-	const { branchesById, currentArmByBranchId, armFlipReleasesByBoundary, wiredEscalationIds } =
+	const { branchesById, currentArmByBranchId, armFlipReleasesByBoundary, wiredEscalationIds, drawnByBranchId } =
 		state;
 	function wireBranchRecord(branch: RegisteredResumeBranch): void {
 		branchesById.set(branch.id, branch);
@@ -183,6 +187,9 @@ function createBranchRegistration(
 				update = await symbol(context);
 			}
 			if (!isResumeBranchUpdate(update)) return;
+			const lists = branch.armRecords?.[update.arm]?.repeatParents;
+			const drawn = lists && (await (await import('./resume-arm-lists.ts')).drawnLists(input, branch, lists));
+			drawnByBranchId.set(branch.id, drawn);
 			currentArm = update.arm;
 			paintArm(update.arm);
 			const html = branchHtmlToString(update.html);
@@ -202,7 +209,7 @@ function createBranchRegistration(
 						// A @try arm's own markup records ride the branch, not the re-render.
 						if (branch.armBoundaryId)
 							for (const id of materializeBranchArmRecords(input, branch, update.arm)) await input.activateBehaviors(id);
-						return wireArmLists(input, branch, update.arm, armUpdate.armRecords?.keyedRepeats);
+						return wireArmLists(input, branch, update.arm, armUpdate.armRecords?.keyedRepeats, drawn);
 					});
 				};
 			}
@@ -291,6 +298,8 @@ function createBranchRegistration(
 		armLists?: ReadonlyArray<ResumeKeyedRepeatRecord>,
 		// The arm's computed records, which those lists' collections may derive from.
 		armComputed?: ReadonlyArray<{ readonly graphNodeId: string }>,
+		// What the commit that brought them drew their lists from.
+		painted?: PaintSnapshot,
 	): Promise<string[]> {
 		for (const release of armFlipReleasesByBoundary.get(boundaryId) ?? []) release();
 		armFlipReleasesByBoundary.delete(boundaryId);
@@ -317,7 +326,7 @@ function createBranchRegistration(
 			const arm = currentArmByBranchId.get(branch.id);
 			if (arm === undefined || !branch.armRecords?.[arm]) continue;
 			behaviorHostIds.push(...materializeBranchArmRecords(input, branch, arm));
-			lists.push(wireArmLists(input, branch, arm, undefined, true));
+			lists.push(wireArmLists(input, branch, arm, undefined, painted ?? true));
 		}
 		await Promise.all(lists);
 		return behaviorHostIds;
@@ -499,8 +508,8 @@ function wireArmLists(
 	armIndex: number,
 	// The lists an arm's own commit wired.
 	committed?: ReadonlyArray<{ readonly id: string }>,
-	// The arm's commit drew these rows, from the values its records carry.
-	drawn?: true,
+	// What the flip drew these rows from; `true`: the values the arm's records carry.
+	drawn?: PaintSnapshot | true,
 ): Promise<void> | undefined {
 	const lists = branch.armRecords?.[armIndex]?.repeatParents;
 	if (lists)

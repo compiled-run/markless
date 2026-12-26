@@ -309,6 +309,8 @@ export type RenderSsrDataInput = {
 		slot: Extract<SsrDataSlot, { readonly kind: 'repeat' }>,
 		context: SsrDataReadContext,
 	) => Awaitable<ReadonlyArray<unknown> | null | undefined>;
+	/** Told which items each list drew, by the list's id. */
+	readonly drewRows?: (repeatId: string, items: ReadonlyArray<unknown>) => void;
 	readonly selectAsyncArm?: (
 		slot: Extract<SsrDataSlot, { readonly kind: 'async' }>,
 		context: SsrDataReadContext,
@@ -912,6 +914,7 @@ export function renderSsrData(input: RenderSsrDataInput): Awaitable<RenderSsrDat
 							: typeof (collection as Iterable<unknown> | null)?.[Symbol.iterator] === 'function'
 								? [...(collection as Iterable<unknown>)]
 								: [];
+						input.drewRows?.(idPrefix + slot.repeatId, items);
 						if (items.length === 0)
 							return slot.emptyTemplateId
 								? renderChunk(slot.emptyTemplateId, {

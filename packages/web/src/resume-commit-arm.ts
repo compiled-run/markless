@@ -26,6 +26,7 @@ import type {
 	PaintSnapshot,
 } from './resume-types.ts';
 import { PROTOCOL_PROPS_GRAPH_NODE_ID, type ProtocolStatePayload } from '@markless/serializer';
+import { armRows, drawnRows } from './resume-drawn-rows.ts';
 
 // D1 tier 4: commitArm replaces the DOM range between an async boundary's
 // comment-anchor pair with freshly rendered arm content and re-registers the
@@ -49,6 +50,8 @@ export type ArmCommitUpdate = {
 	readonly arm?: number;
 	/** Keep the shown content and paint this arm after it, replacing only a previous `after` commit. */
 	readonly after?: boolean;
+	/** The items each list was drawn from, by its page id. */
+	readonly drawn?: ReadonlyMap<string, ReadonlyArray<unknown>>;
 	/** What this arm's keyed rows were rendered from. */
 	readonly painted?: PaintSnapshot;
 };
@@ -92,6 +95,17 @@ type CapturedFocusScroll = {
 	};
 };
 
+/** The commit of one update, with what its rows were drawn from taken before the arm lands. */
+export async function armCommit(
+	deps: ArmRegistrationDeps,
+	installEventType: (eventType: string) => void,
+	update: ArmCommitUpdate,
+): Promise<(boundary: ResumeArmRange) => Promise<void>> {
+	const painted = update.painted ?? (deps.graph && (await drawnRows(deps.graph, armRows(update.armRecords), update)));
+	const commit = createArmCommitter(deps, installEventType);
+	return (boundary) => commit(boundary, { ...update, ...(painted && { painted }) });
+}
+
 export function createArmCommitter(
 	deps: {
 		readonly root: ResumeDomElement;
@@ -117,6 +131,7 @@ export function createArmCommitter(
 			records: ReadonlyArray<ResumeArmBranchRecord>,
 			armLists?: ReadonlyArray<ResumeKeyedRepeatRecord>,
 			armComputed?: ArmCommitUpdate['computed'],
+			painted?: PaintSnapshot,
 		) => Promise<void>;
 		readonly graph?: import('@markless/runtime').RuntimeGraph;
 		// The live registration census: a born-late registration grows it, because a
@@ -243,7 +258,7 @@ function registerArmNow(
 	deps: ArmRegistrationDeps,
 	installEventType: (eventType: string) => void,
 	boundary: ResumeArmRange,
-	update: Pick<ArmCommitUpdate, 'armRecords' | 'elementsByHostId'> & {
+	update: Pick<ArmCommitUpdate, 'armRecords' | 'elementsByHostId' | 'painted'> & {
 		readonly comments?: ReadonlyArray<ResumeDomComment>;
 	},
 	deferred: DeferredArmWiring,
@@ -284,7 +299,7 @@ function registerArmNow(
 	deferred.repeats.push(...materialized.keyedRepeats);
 	for (const branch of materialized.branches)
 		if (branch.servedArmRecords && branch.startAnchor && 'nodeType' in branch.startAnchor)
-			registerArmNow(deps, installEventType, branch as ResumeArmRange, { armRecords: branch.servedArmRecords }, deferred, true);
+			registerArmNow(deps, installEventType, branch as ResumeArmRange, { armRecords: branch.servedArmRecords, painted: update.painted }, deferred, true);
 	for (const handle of materialized.elementHandles) {
 		const element = materialized.elementsByHostId.get(handle.hostNodeId);
 		if (!element) throw armRecordHostMissingError(handle.hostNodeId, 'element handle');
@@ -301,7 +316,7 @@ function registerArmNow(
 			for (const [hostNodeId, records] of byHost) await deps.addBehaviors(hostNodeId, records);
 		}
 		if (materialized.branches.length)
-			await deps.registerArmBranches?.(boundary.id, materialized.branches, update.armRecords.keyedRepeats, deferred.computed);
+			await deps.registerArmBranches?.(boundary.id, materialized.branches, update.armRecords.keyedRepeats, deferred.computed, update.painted);
 		if (update.armRecords.asyncBoundaries?.length)
 			await registerNestedAsyncBoundaries(
 				deps,

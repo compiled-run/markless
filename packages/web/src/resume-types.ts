@@ -257,6 +257,8 @@ export type ResumeBranchUpdate = {
 	readonly sharedSeeds?: ProtocolStatePayload['sharedSeeds'];
 	// State cells of components the escalated render created.
 	readonly cells?: ReadonlyArray<{ readonly graphNodeId: string; readonly value: unknown; readonly derived?: true }>;
+	/** The items each list was drawn from, by its page id. */
+	readonly drawn?: ReadonlyMap<string, ReadonlyArray<unknown>>;
 };
 // Async-arm records use indexes relative to the boundary's start anchor.
 export type ResumeArmLocator = {
