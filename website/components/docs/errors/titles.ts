@@ -224,7 +224,6 @@ export const TITLES: Readonly<Record<string, string>> = {
 	MARKLESS_ARM_COMMIT_ANCHORS_MISSING: 'An @try lost its place on the page',
 	MARKLESS_ARM_COMMIT_RENDERER_MISSING: 'An @try has nothing to render with',
 	MARKLESS_ASYNC_SETTLE_RECORDS_MISSING: 'A settled @try has no records',
-	MARKLESS_ASYNC_SETTLE_SOURCE_AMBIGUOUS: 'A settled @try has two sources',
 	MARKLESS_BRANCH_ARM_EMPTY: 'An @if branch rendered nothing',
 	MARKLESS_CALLBACK_SLOT_UNRESOLVED: 'A callback came from a part no widget owns',
 	MARKLESS_CANONICAL_CLIENT_ROOT_MISSING: 'The page’s root component is missing',
