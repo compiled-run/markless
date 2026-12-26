@@ -5,12 +5,12 @@
 		"component": "TypedTarget",
 		"cells": [
 			{
-				"id": "component-edge:0/shared:src/typed-target.tsrx#fieldState/state:field.value",
+				"id": "component-edge:0/shared:src/typed-target.tsui#fieldState/state:field.value",
 				"name": "field.value",
 				"initial": ""
 			},
 			{
-				"id": "component-edge:0/shared:src/typed-target.tsrx#fieldState/state:field.changes",
+				"id": "component-edge:0/shared:src/typed-target.tsui#fieldState/state:field.changes",
 				"name": "field.changes",
 				"initial": 0
 			},
@@ -45,7 +45,7 @@
 					{
 						"property": "value",
 						"value": {
-							"cell": "component-edge:0/shared:src/typed-target.tsrx#fieldState/state:field.value"
+							"cell": "component-edge:0/shared:src/typed-target.tsui#fieldState/state:field.value"
 						}
 					}
 				]
@@ -66,11 +66,11 @@
 							"template": [
 								"Kept ",
 								{
-									"cell": "component-edge:0/shared:src/typed-target.tsrx#fieldState/state:field.value"
+									"cell": "component-edge:0/shared:src/typed-target.tsui#fieldState/state:field.value"
 								},
 								" after ",
 								{
-									"cell": "component-edge:0/shared:src/typed-target.tsrx#fieldState/state:field.changes"
+									"cell": "component-edge:0/shared:src/typed-target.tsui#fieldState/state:field.changes"
 								},
 								""
 							]
@@ -114,25 +114,25 @@
 								"event": "value"
 							},
 							"right": {
-								"cell": "component-edge:0/shared:src/typed-target.tsrx#fieldState/state:field.value"
+								"cell": "component-edge:0/shared:src/typed-target.tsui#fieldState/state:field.value"
 							}
 						},
 						"whenTrue": [],
 						"whenFalse": [
 							{
 								"op": "assign",
-								"cell": "component-edge:0/shared:src/typed-target.tsrx#fieldState/state:field.value",
+								"cell": "component-edge:0/shared:src/typed-target.tsui#fieldState/state:field.value",
 								"value": {
 									"event": "value"
 								}
 							},
 							{
 								"op": "assign",
-								"cell": "component-edge:0/shared:src/typed-target.tsrx#fieldState/state:field.changes",
+								"cell": "component-edge:0/shared:src/typed-target.tsui#fieldState/state:field.changes",
 								"value": {
 									"binary": "+",
 									"left": {
-										"cell": "component-edge:0/shared:src/typed-target.tsrx#fieldState/state:field.changes"
+										"cell": "component-edge:0/shared:src/typed-target.tsui#fieldState/state:field.changes"
 									},
 									"right": {
 										"literal": 1
@@ -157,13 +157,13 @@
 		],
 		"readers": {
 			"cells": {
-				"component-edge:0/shared:src/typed-target.tsrx#fieldState/state:field.value": {
+				"component-edge:0/shared:src/typed-target.tsui#fieldState/state:field.value": {
 					"nodes": [
 						"component-edge:0/h1",
 						"component-edge:0/h2:text0"
 					]
 				},
-				"component-edge:0/shared:src/typed-target.tsrx#fieldState/state:field.changes": {
+				"component-edge:0/shared:src/typed-target.tsui#fieldState/state:field.changes": {
 					"nodes": [
 						"component-edge:0/h2:text0"
 					]

@@ -5,10 +5,10 @@ import { transformTsrxModule } from '../src/transform.ts';
 // through: an import the bundler cannot see loses its symbol's export when the symbol's module joins a pack.
 test('a packed page resolver imports each of its symbols where the bundler sees them', async () => {
 	const result = await transformTsrxModule({
-		filename: '/workspace/pages/index.tsrx',
+		filename: '/workspace/pages/index.tsui',
 		source: `
 import { computed } from '@markless/core';
-import Tabs from '../src/tabs.tsrx';
+import Tabs from '../src/tabs.tsui';
 
 export default function Page() @{
 	const items = computed(async () => ['x', 'y']);

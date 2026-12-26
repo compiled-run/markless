@@ -41,8 +41,8 @@ const lateChunk = (root: () => string): Plugin => {
 };
 const lateChunkApp = builtOnce(async () => {
 	const root = await writeApp(page('seat.row'));
-	await writeFile(join(root, 'src/late.tsrx'), unbuildable);
-	await writeFile(join(root, 'src/late.ts'), `import { render } from '@markless/core';\nimport { App } from './late.tsrx';\nrender(App, { target: document.body });\n`);
+	await writeFile(join(root, 'src/late.tsui'), unbuildable);
+	await writeFile(join(root, 'src/late.ts'), `import { render } from '@markless/core';\nimport { App } from './late.tsui';\nrender(App, { target: document.body });\n`);
 	const plugins = [lateChunk(() => root)];
 	return { decided: await build([], { root, plugins }), told: await build([], { root, plugins, told: ['unbuiltRows'] }) };
 });

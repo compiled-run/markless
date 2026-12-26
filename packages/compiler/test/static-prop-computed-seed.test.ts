@@ -13,7 +13,7 @@ function componentSsrSource(source: string, functionName: string) {
 // render and then re-derives at resume; the prop has to be in the payload.
 test('SSR seeds the prop cell a sync computed reads, narrowed to the read path', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/Panel.tsrx',
+		filename: 'src/Panel.tsui',
 		source: `
 import { computed, shared, state } from '@markless/core';
 export const panelState = shared(
@@ -49,7 +49,7 @@ export function PanelContent({ value, children }) @{
 
 test('SSR seeds no prop cell for a component whose derives read no prop', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/Gauge.tsrx',
+		filename: 'src/Gauge.tsui',
 		source: `
 import { computed, state } from '@markless/core';
 export function Gauge() @{
@@ -68,7 +68,7 @@ export function Gauge() @{
 // dependency records, not the fixture's spelling.
 test('SSR narrows the seed to every prop path the derives read and no more', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/Stepper.tsrx',
+		filename: 'src/Stepper.tsui',
 		source: `
 import { computed, shared, state } from '@markless/core';
 export const stepperState = shared(
@@ -117,7 +117,7 @@ export function StepperStep({ slug, badge, note, children }) @{
 // data; a function, or a build's forced-arm probe placeholder, stays out.
 test('a derive over a structured prop seeds a key carried as data', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/Summary.tsrx',
+		filename: 'src/Summary.tsui',
 		source: `
 import { computed, state } from '@markless/core';
 export function Board() @{
@@ -161,7 +161,7 @@ export function Summary({ updates, weight }) @{
 // A derive that reads some fields of a structured prop ships only those fields.
 test('a derive key is narrowed to the paths its derives read', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/Profile.tsrx',
+		filename: 'src/Profile.tsui',
 		source: `
 import { computed, state } from '@markless/core';
 export function Profile({ user, roles }) @{
@@ -207,7 +207,7 @@ export function Profile({ user, roles }) @{
 // Projected children a derive reads stay scalar-only: their markup is already in the served HTML.
 test('a derive over projected children keeps that key scalar-only', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/Frame.tsrx',
+		filename: 'src/Frame.tsui',
 		source: `
 import { computed, state } from '@markless/core';
 export function Frame({ children, tag }) @{
@@ -266,7 +266,7 @@ test('composition drops a seeded derive key the composer routes live, keeps a st
 // browser, so a prop it is handed has to be in the payload whatever its value.
 test('SSR seeds the prop cell a behavior input reads, only for its own component', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/Badge.tsrx',
+		filename: 'src/Badge.tsui',
 		source: `
 function tag(labels: readonly string[]) {
 	return (element: HTMLElement) => element.setAttribute('data-count', String(labels.length));
@@ -294,7 +294,7 @@ export function Plain({ labels }: { readonly labels: readonly string[] }) @{
 // matches served rows to items by reading it, so a prop collection is served.
 test('SSR seeds the prop a component iterates, and nothing else of the bag', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/Choices.tsrx',
+		filename: 'src/Choices.tsui',
 		source: `
 import { state } from '@markless/core';
 export function Choices({ heading, choices, children }) @{
@@ -324,7 +324,7 @@ for (const [component, prop, cell, tag] of [
 ] as const)
 	test(`SSR seeds the \`${prop}\` prop a joined text reads beside state`, async () => {
 		const result = await compileTsrxModule({
-			filename: `src/${component}.tsrx`,
+			filename: `src/${component}.tsui`,
 			source: `
 import { state } from '@markless/core';
 export function ${component}({ ${prop} }) @{
@@ -352,7 +352,7 @@ export function ${component}({ ${prop} }) @{
 // An @if the browser renders again rebuilds the attributes inside it from the payload's prop cell.
 test('SSR seeds the prop an attribute inside an @if reads', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/Shade.tsrx',
+		filename: 'src/Shade.tsui',
 		source: `
 import { state } from '@markless/core';
 export function Shade({ tone }) @{

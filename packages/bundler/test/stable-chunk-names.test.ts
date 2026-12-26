@@ -376,7 +376,7 @@ describe('fixture rebuilds: a file name never changes its bytes', () => {
 	].join('\n');
 	const files = (amount: number) =>
 		JSON.stringify({
-			'src/root.tsrx': root,
+			'src/root.tsui': root,
 			...Object.fromEntries(
 				Array.from({ length: handlers }, (_, index) => [
 					`src/step${index}.ts`,

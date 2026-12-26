@@ -1,8 +1,8 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import Page from './pcw-page.tsrx';
-import SplitPage from './pcw-split.tsrx';
-import InterleavedPage from './pcw-interleaved.tsrx';
+import Page from './pcw-page.tsui';
+import SplitPage from './pcw-split.tsui';
+import InterleavedPage from './pcw-interleaved.tsui';
 
 afterEach(cleanup);
 

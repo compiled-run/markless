@@ -15,7 +15,7 @@ const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
 
 // `«name»` marks where an author hovers; the marker is removed before the file is shown.
 const files: Record<string, string> = {
-	'lib/card.tsrx': `import type { Children } from '@markless/core';
+	'lib/card.tsui': `import type { Children } from '@markless/core';
 
 export type CardProps = { readonly title: string; readonly children?: Children };
 
@@ -34,7 +34,7 @@ export function Badge({ «inferredProp»tone = 'info' }) @{
 	<span class={tone}>{tone}</span>
 }
 `,
-	'lib/player.tsrx': `import { shared, state } from '@markless/core';
+	'lib/player.tsui': `import { shared, state } from '@markless/core';
 
 export const «sharedDefinition»player = «sharedCall»shared(() => {
 	const box = state({ track: 'Harbour Lights', playing: false });
@@ -46,7 +46,7 @@ export const «sharedDefinition»player = «sharedCall»shared(() => {
 	};
 });
 `,
-	'document.tsrx': `import type { Children } from '@markless/core';
+	'document.tsui': `import type { Children } from '@markless/core';
 import { «htmlImport»Html } from '@markless/router';
 
 export default function Document({ «documentChildren»children }: { readonly children?: Children }) @{
@@ -58,10 +58,10 @@ export default function Document({ «documentChildren»children }: { readonly ch
 	</Html>
 }
 `,
-	'pages/index.tsrx': `import { computed, element, state, storage } from '@markless/core';
+	'pages/index.tsui': `import { computed, element, state, storage } from '@markless/core';
 import { «linkImport»Link, type PageProps } from '@markless/router';
-import { «cardImport»Card, Panel, Badge } from '../lib/card.tsrx';
-import { player } from '../lib/player.tsrx';
+import { «cardImport»Card, Panel, Badge } from '../lib/card.tsui';
+import { player } from '../lib/player.tsui';
 
 type Job = { readonly id: number; readonly title: string; readonly done: boolean };
 
@@ -99,13 +99,13 @@ export default function Home({ «pageParams»params, «pageUrl»url, «pageStatu
 	</main>
 }
 `,
-	'pages/jobs/[id].tsrx': `import type { PageProps } from '@markless/router';
+	'pages/jobs/[id].tsui': `import type { PageProps } from '@markless/router';
 
 export default function «pageComponent»Job({ «patternParams»params }: PageProps<{ id: string }>) @{
 	<p>{params.id}</p>
 }
 `,
-	'pages/sweep.tsrx': `import { «computedFn»computed, «elementFn»element, «renderFn»render, «stateFn»state, «storageFn»storage, «sharedFn»shared, type «componentType»Component, type PropsOf } from '@markless/core';
+	'pages/sweep.tsui': `import { «computedFn»computed, «elementFn»element, «renderFn»render, «stateFn»state, «storageFn»storage, «sharedFn»shared, type «componentType»Component, type PropsOf } from '@markless/core';
 import { Link } from '@markless/router';
 import { «uiNamespace»checkbox, popover } from '@markless/ui';
 
@@ -127,7 +127,7 @@ export default function Sweep() @{
 	</div>
 }
 `,
-	'pages/tags.tsrx': `export default function Tags() @{
+	'pages/tags.tsui': `export default function Tags() @{
 	let «domElementVar»node: Element | undefined;
 	<«formTag»form>
 		<«ulTag»ul «ulClass»class="list">
@@ -140,7 +140,7 @@ export default function Sweep() @{
 	</form>
 }
 `,
-	'pages/narrowing.tsrx': `export default function Narrowing({ value }: { readonly value: string | number }) @{
+	'pages/narrowing.tsui': `export default function Narrowing({ value }: { readonly value: string | number }) @{
 	@if (typeof value === 'string') {
 		<p>{«ifNarrowed»value.length}</p>
 	}
@@ -348,7 +348,7 @@ test('no TypeScript 7.1 hover in the fixture names the internal type namespace',
 });
 
 test('attribute completions resolve to the same public names as their hovers', async () => {
-	const file = join(project, 'pages/complete.tsrx');
+	const file = join(project, 'pages/complete.tsui');
 	const { text, position } = cursorAt(`export default function Complete() @{
 	<button §></button>
 }

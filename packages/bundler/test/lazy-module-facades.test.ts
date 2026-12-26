@@ -435,7 +435,7 @@ test('a new facade leaves every other loader name and importer byte alone', () =
 		const bundle: Record<string, ReturnType<typeof chunk> & { isEntry?: boolean }> = {
 			...(withNewPage
 				? {
-						'a0.js': facade('a0.js', 'z', 'new-badge.tsrx'),
+						'a0.js': facade('a0.js', 'z', 'new-badge.tsui'),
 						'other.js': {
 							...chunk('other.js', 'export const load=()=>import("./a0.js");', {
 								dynamicImports: ['a0.js'],
@@ -457,10 +457,10 @@ test('a new facade leaves every other loader name and importer byte alone', () =
 				...chunk('pack.js', 'let x=1,y=2,z=3;export{x,y,z};', {
 					exports: ['x', 'y', 'z'],
 				}),
-				moduleIds: ['/app/counter.tsrx', '/app/toggle.tsrx', '/app/new-badge.tsrx'],
+				moduleIds: ['/app/counter.tsui', '/app/toggle.tsui', '/app/new-badge.tsui'],
 			},
-			'a1.js': facade('a1.js', 'x', 'counter.tsrx'),
-			'a2.js': facade('a2.js', 'y', 'toggle.tsrx'),
+			'a1.js': facade('a1.js', 'x', 'counter.tsui'),
+			'a2.js': facade('a2.js', 'y', 'toggle.tsui'),
 		};
 		collapseLazyModuleFacades(bundle, undefined, { root: '/app' });
 		return bundle;
@@ -494,7 +494,7 @@ test('a loader name already present in the target gets a deterministic suffix', 
 				imports: [] as string[],
 				dynamicImports: [] as string[],
 				exports: ['x'],
-				moduleIds: ['/app/counter.tsrx'],
+				moduleIds: ['/app/counter.tsui'],
 			},
 			'a1.js': {
 				type: 'chunk' as const,
@@ -504,7 +504,7 @@ test('a loader name already present in the target gets a deterministic suffix', 
 				dynamicImports: [] as string[],
 				exports: ['value'],
 				moduleIds: [] as string[],
-				facadeModuleId: '/app/counter.tsrx',
+				facadeModuleId: '/app/counter.tsui',
 			},
 		};
 		collapseLazyModuleFacades(bundle, undefined, { root: '/app' });
@@ -656,17 +656,17 @@ test('a pack preloaded beside its importer is evaluated a task later, and only w
 		'elsewhere-facade.js',
 	];
 	const packs: Record<string, string> = {
-		'a-root': 'route:pages/a.tsrx',
-		'a-leaf': 'route:pages/a.tsrx~2',
-		'a-busy': 'route:pages/a.tsrx~3',
+		'a-root': 'route:pages/a.tsui',
+		'a-leaf': 'route:pages/a.tsui~2',
+		'a-busy': 'route:pages/a.tsui~3',
 		common: 'shared~1',
-		'b-leaf': 'route:pages/b.tsrx~0',
+		'b-leaf': 'route:pages/b.tsui~0',
 		'a-and-c': 'shared:ac',
 		'b-and-c': 'shared:bc~1',
 	};
 	const routeSets: Record<string, string[]> = {
-		'shared:ac': ['pages/a.tsrx', 'pages/c.tsrx'],
-		'shared:bc': ['pages/b.tsrx', 'pages/c.tsrx'],
+		'shared:ac': ['pages/a.tsui', 'pages/c.tsui'],
+		'shared:bc': ['pages/b.tsui', 'pages/c.tsui'],
 	};
 	const result = collapseLazyModuleFacades(bundle, undefined, {
 		packOf: (id) => packs[id],
@@ -719,14 +719,14 @@ test("a pack only some routes preload, loaded from code every route runs, is eva
 	const packs: Record<string, string> = {
 		runtime: 'shared',
 		rows: 'shared:lg',
-		list: 'route:pages/list.tsrx',
-		grid: 'route:pages/grid.tsrx',
-		about: 'route:pages/about.tsrx',
+		list: 'route:pages/list.tsui',
+		grid: 'route:pages/grid.tsui',
+		about: 'route:pages/about.tsui',
 	};
 	collapseLazyModuleFacades(bundle, undefined, {
 		packOf: (id) => packs[id],
 		packRoutes: (pack) =>
-			pack === 'shared:lg' ? ['pages/list.tsrx', 'pages/grid.tsrx'] : undefined,
+			pack === 'shared:lg' ? ['pages/list.tsui', 'pages/grid.tsui'] : undefined,
 	});
 	const evaluates = 'setTimeout(()=>{for(const pack of[import("./rows.js")])';
 	expect(bundle['page-list.js'].code).toContain(evaluates);
@@ -782,15 +782,15 @@ test('a lazy sibling pack is evaluated a task after its importer on the routes o
 		bundle[`${name}-facade.js`] = facade(`${name}-facade.js`, `${name}.js`);
 	}
 	const packs: Record<string, string> = {
-		'a-root': 'route:pages/a.tsrx',
-		'own-lazy': lazyStartupPackName('route:pages/a.tsrx'),
+		'a-root': 'route:pages/a.tsui',
+		'own-lazy': lazyStartupPackName('route:pages/a.tsui'),
 		'shared-lazy': lazyStartupPackName('shared'),
-		'other-lazy': lazyStartupPackName('route:pages/b.tsrx'),
+		'other-lazy': lazyStartupPackName('route:pages/b.tsui'),
 		'subset-lazy': `${lazyStartupPackName('shared:ab')}~1`,
 	};
 	collapseLazyModuleFacades(bundle, undefined, {
 		packOf: (id) => packs[id],
-		packRoutes: (name) => (name === 'shared:ab' ? ['pages/a.tsrx', 'pages/b.tsrx'] : undefined),
+		packRoutes: (name) => (name === 'shared:ab' ? ['pages/a.tsui', 'pages/b.tsui'] : undefined),
 	});
 	expect(bundle['route-a.js']!.code).toContain(
 		'setTimeout(()=>{for(const pack of[import("./own-lazy.js"),import("./shared-lazy.js"),import("./subset-lazy.js")])',
@@ -800,8 +800,8 @@ test('a lazy sibling pack is evaluated a task after its importer on the routes o
 // A page whose first event needs the lazy half at once evaluates it with its own route pack, as if never cut.
 test('a lazy sibling pack is imported statically by the route packs of pages that need it at once', () => {
 	for (const [eagerRoute, leanRoute, lazyName] of [
-		['pages/harbor.tsrx', 'pages/index.tsrx', 'runtime-lazy'],
-		['pages/live.tsrx', 'pages/docs.tsrx', 'engine-lazy'],
+		['pages/harbor.tsui', 'pages/index.tsui', 'runtime-lazy'],
+		['pages/live.tsui', 'pages/docs.tsui', 'engine-lazy'],
 	] as const) {
 		const chunk = (
 			fileName: string,

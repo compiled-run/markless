@@ -957,7 +957,7 @@ export const art: ReturnType<typeof drawing> = {
 					"texts": [
 						{
 							"key": 0,
-							"text": "app.tsrx(4,7): error TS2322: Type 'number' is not",
+							"text": "app.tsui(4,7): error TS2322: Type 'number' is not",
 							"cls": "mono bad-text show",
 							"style": "--at:770ms",
 							"matrix": "matrix(1.597 -0.012 -0.062 1.472 58.305 559.824)"

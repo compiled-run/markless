@@ -304,7 +304,7 @@ async function routePackRenderData(): Promise<{ served: boolean; whole: boolean 
 			(asset.packFiles?.[name] ?? []).some((file) => routeFiles.has(file)) ? ids : [],
 		),
 	);
-	const root = encodeURIComponent('src/root.tsrx');
+	const root = encodeURIComponent('src/root.tsui');
 	return {
 		served: inRoutePacks.has(servedRenderDataEntryId(root)),
 		whole: inRoutePacks.has(lazyRenderDataEntryId(root)),

@@ -67,8 +67,8 @@ const touches = (rows: ReadonlyArray<Row>): NativeAction[] =>
 		}));
 
 async function replay(actions: ReadonlyArray<NativeAction>, related: boolean): Promise<string[]> {
-	const source = readFileSync(join(import.meta.dirname, 'fixtures', 'Recorder.tsrx'), 'utf8');
-	const { payload } = await compileNativeComponent({ filename: 'src/recorder.tsrx', source, readModule: readCaseModule });
+	const source = readFileSync(join(import.meta.dirname, 'fixtures', 'Recorder.tsui'), 'utf8');
+	const { payload } = await compileNativeComponent({ filename: 'src/recorder.tsui', source, readModule: readCaseModule });
 	const runtime = createNativeRuntime(payload!);
 	for (const action of actions) runtime.dispatch(action);
 	const log = runtime.texts().find(([node]) => node === 'h1:text0')![1];

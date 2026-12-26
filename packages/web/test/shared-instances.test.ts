@@ -5,7 +5,7 @@ import { bindRunningGraph, bindSharedCells, reconcileSharedCells, sameValue } fr
 
 // Two containers on one document bound to one shared() instance, without a DOM: the graph is the container.
 
-const id = 'shared:lib/pick.tsrx#pick';
+const id = 'shared:lib/pick.tsui#pick';
 const cell = `${id}/state:p`;
 const state = {
 	version: 1,

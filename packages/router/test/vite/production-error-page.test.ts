@@ -5,7 +5,7 @@ import { afterAll, beforeAll, expect, test, vi } from 'vitest';
 import { startBuiltServer } from '../../../../scripts/test-utils/built-server.ts';
 import { buildFixture } from '../support/fixture-build.ts';
 
-// pages/index.tsrx throws while it renders; its message names a value no visitor may see.
+// pages/index.tsui throws while it renders; its message names a value no visitor may see.
 
 vi.setConfig({ testTimeout: 30_000, hookTimeout: 180_000 });
 

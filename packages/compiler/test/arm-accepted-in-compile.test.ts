@@ -29,7 +29,7 @@ const codes = (result: Awaited<ReturnType<typeof compileTsrxModule>>) =>
 	collectTsrxModuleDiagnostics(result).map((diagnostic) => [diagnostic.code, diagnostic.severity]);
 
 test('a same-file component that has to run ships from the compile alone, with the warning that the browser renders it', async () => {
-	const result = await compileTsrxModule({ filename: 'src/accounts.tsrx', source: OWN_STATE_CHILD, symbols: [] });
+	const result = await compileTsrxModule({ filename: 'src/accounts.tsui', source: OWN_STATE_CHILD, symbols: [] });
 	expect(codes(result)).not.toContainEqual(['MARKLESS_BRANCH_ARM_UPDATE_UNSUPPORTED', 'error']);
 	expect(codes(result)).toContainEqual(['MARKLESS_BRANCH_ARM_RENDERS_IN_BROWSER', 'warning']);
 });
@@ -39,14 +39,14 @@ test('an @if that only checks the value its component reads for null ships witho
 		'@if (picked > 0)',
 		'@if (picked !== null)',
 	);
-	const result = await compileTsrxModule({ filename: 'src/accounts.tsrx', source, symbols: [] });
+	const result = await compileTsrxModule({ filename: 'src/accounts.tsui', source, symbols: [] });
 	expect(codes(result)).not.toContainEqual(['MARKLESS_BRANCH_ARM_UPDATE_UNSUPPORTED', 'error']);
 	expect(codes(result)).not.toContainEqual(['MARKLESS_BRANCH_ARM_RENDERS_IN_BROWSER', 'warning']);
 	expect(result.symbolModules.armEscalationCandidates ?? []).toHaveLength(1);
 });
 
 test('the escalation symbol the link emits is the arm the compile accepted', async () => {
-	const result = await compileTsrxModule({ filename: 'src/accounts.tsrx', source: OWN_STATE_CHILD, symbols: [] });
+	const result = await compileTsrxModule({ filename: 'src/accounts.tsui', source: OWN_STATE_CHILD, symbols: [] });
 	const symbols = linkedRenderDataBoundarySymbols({
 		compiled: result,
 		link: {},
@@ -64,7 +64,7 @@ test('the escalation symbol the link emits is the arm the compile accepted', asy
 
 test('a page that also renders a component whose interface the compile lacks keeps the refusal', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/accounts.tsrx',
+		filename: 'src/accounts.tsui',
 		source: OWN_STATE_CHILD + UNLINKED_RENDER,
 		symbols: [],
 	});
@@ -73,15 +73,15 @@ test('a page that also renders a component whose interface the compile lacks kee
 
 test('the same page ships once the compile is given that interface', async () => {
 	const badge = await compileTsrxModule({
-		filename: 'src/unlinked-badge.tsrx',
+		filename: 'src/unlinked-badge.tsui',
 		source: 'export function Badge() @{\n\t<b>new</b>\n}\n',
 		symbols: [],
 	});
 	const result = await compileTsrxModule({
-		filename: 'src/accounts.tsrx',
+		filename: 'src/accounts.tsui',
 		source: OWN_STATE_CHILD + UNLINKED_RENDER,
 		symbols: [],
-		importedModuleInterfaces: { './unlinked-badge.tsrx': badge.moduleGraphInterface },
+		importedModuleInterfaces: { './unlinked-badge.tsui': badge.moduleGraphInterface },
 	});
 	expect(codes(result)).not.toContainEqual(['MARKLESS_BRANCH_ARM_UPDATE_UNSUPPORTED', 'error']);
 });

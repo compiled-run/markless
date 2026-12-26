@@ -37,7 +37,7 @@ ${body}
 
 async function compilePanel(body: string) {
 	return await compileTsrxModule({
-		filename: 'src/Panel.tsrx',
+		filename: 'src/Panel.tsui',
 		source: moduleSource(body),
 		symbols: [],
 	});

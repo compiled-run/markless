@@ -104,7 +104,7 @@ export type BlockBuilder = {
 	readonly lastBuild: BuildReport;
 };
 
-const TSRX_FILE = /\.tsrx$/;
+const TSRX_FILE = /\.tsui$/;
 
 function moduleFile(id: string): string {
 	return splitQuery(keyOf(id))[0];
@@ -173,7 +173,7 @@ export function createBlockBuilder(host: SourceHost, buildId: string): BlockBuil
 		for (const file of files) await invalidateAll(file);
 	}
 
-	// What a dev server calls on save: an edited `.tsrx` itself, else the `.tsrx` files importing the edit.
+	// What a dev server calls on save: an edited `.tsui` itself, else the `.tsui` files importing the edit.
 	async function invalidateEdits(files: readonly CodeFile[]): Promise<void> {
 		const next = new Map(files.map((file) => [`${host.codeDir}${file.name}`, file.code]));
 		for (const path of new Set([...placed.keys(), ...next.keys()])) {

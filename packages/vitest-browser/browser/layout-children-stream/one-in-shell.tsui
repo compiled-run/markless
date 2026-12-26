@@ -1,0 +1,11 @@
+import Card from './card.tsui';
+import Shell from './shell.tsui';
+
+export default function OneInShell() @{
+	<Shell>
+		<main>
+			<h1>Revenue</h1>
+			<Card label="revenue" ms={120} />
+		</main>
+	</Shell>
+}

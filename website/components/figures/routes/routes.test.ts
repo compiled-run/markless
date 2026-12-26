@@ -6,7 +6,7 @@ import { drawing } from './routes.ts';
 const routesArt = drawing();
 
 const page = readFileSync(new URL('../../../pages/router/pages.mdx', import.meta.url), 'utf8');
-const piece = readFileSync(new URL('./routes-anatomy.tsrx', import.meta.url), 'utf8');
+const piece = readFileSync(new URL('./routes-anatomy.tsui', import.meta.url), 'utf8');
 
 group('a file in pages/ is an address', () => {
 	it('shows a page only while its file is in pages/', () => {
@@ -28,7 +28,7 @@ group('a file in pages/ is an address', () => {
 
 	it('draws three objects and only code names and page words', () => {
 		const words = [...piece.matchAll(/<text[^>]*>([^<]*)<\/text>/g)].map((m) => m[1]!.trim());
-		expect(words).toEqual(['pages/', 'index.tsrx', 'blog/', '{url}', 'Home', 'About', '{slug}', '404', 'about.tsrx', '[slug].tsrx', '{slug}']);
+		expect(words).toEqual(['pages/', 'index.tsui', 'blog/', '{url}', 'Home', 'About', '{slug}', '404', 'about.tsui', '[slug].tsui', '{slug}']);
 		expect(piece).not.toMatch(/cord|wire|parcel|pulse|crocodile|@for|@if/i);
 	});
 
@@ -50,7 +50,7 @@ group('a file in pages/ is an address', () => {
 	});
 
 	it('is on the Pages page under its own heading', () => {
-		expect(page).toContain("import RoutesAnatomy from '../../components/figures/routes/routes-anatomy.tsrx';");
+		expect(page).toContain("import RoutesAnatomy from '../../components/figures/routes/routes-anatomy.tsui';");
 		expect(page.indexOf("## A file's path is its address")).toBeLessThan(page.indexOf('<RoutesAnatomy />'));
 	});
 });

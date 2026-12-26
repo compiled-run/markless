@@ -31,10 +31,10 @@ async function scratchApp(fixtures: string, files: ReadonlyArray<string>, page: 
 		await symlink(join(packagesRoot, pkg), join(root, 'node_modules/@markless', pkg), 'dir');
 	await writeFile(join(root, 'package.json'), '{"name":"mutual-recursion","type":"module"}');
 	for (const file of [...files, page])
-		await copyFile(join(fixtures, `${file}.tsrx`), join(root, 'components', `${file}.tsrx`));
+		await copyFile(join(fixtures, `${file}.tsui`), join(root, 'components', `${file}.tsui`));
 	await writeFile(
-		join(root, 'pages/index.tsrx'),
-		`import Page from '../components/${page}.tsrx';\n\nexport default function Route() @{\n\t<Page />\n}\n`,
+		join(root, 'pages/index.tsui'),
+		`import Page from '../components/${page}.tsui';\n\nexport default function Route() @{\n\t<Page />\n}\n`,
 	);
 	return root;
 }
@@ -66,7 +66,7 @@ test.each(CYCLES)(
 			expect(outcome).not.toBe('stalled');
 			const error = outcome === 'stalled' ? '' : (outcome.error ?? '');
 			expect(error).toContain('MARKLESS_COMPONENT_IMPORT_CYCLE');
-			for (const file of files) expect(error).toContain(`components/${file}.tsrx`);
+			for (const file of files) expect(error).toContain(`components/${file}.tsui`);
 		} finally {
 			await rm(root, { recursive: true, force: true });
 		}
@@ -86,7 +86,7 @@ test(
 			server: { middlewareMode: true, hmr: false, ws: false },
 		});
 		try {
-			const outcome = await settle(server.transformRequest('/components/page.tsrx'));
+			const outcome = await settle(server.transformRequest('/components/page.tsui'));
 			expect(outcome).not.toBe('stalled');
 			expect(outcome === 'stalled' ? '' : outcome.error).toContain(
 				'MARKLESS_COMPONENT_IMPORT_CYCLE',

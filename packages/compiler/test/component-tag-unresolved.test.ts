@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 import { compileTsrxModule } from '../src/index.ts';
 
 async function tagDiagnostics(source: string) {
-	const result = await compileTsrxModule({ filename: 'src/Aside.tsrx', source, symbols: [] });
+	const result = await compileTsrxModule({ filename: 'src/Aside.tsui', source, symbols: [] });
 	return result.semanticGraph.diagnostics
 		.filter((diagnostic) => diagnostic.code === 'MARKLESS_COMPONENT_TAG_UNRESOLVED')
 		.map((diagnostic) => diagnostic.message);
@@ -12,7 +12,7 @@ async function tagDiagnostics(source: string) {
 test('a component tag that is neither imported nor declared is refused at build time', async () => {
 	expect(
 		await tagDiagnostics(`
-import { Badge } from './badge.tsrx';
+import { Badge } from './badge.tsui';
 export function Aside() @{
 	<div>
 		<Badge tone="a" />
@@ -25,8 +25,8 @@ export function Aside() @{
 test('imported, namespaced and same-file components, declared before or after use, resolve', async () => {
 	expect(
 		await tagDiagnostics(`
-import { Badge } from './badge.tsrx';
-import * as Parts from './parts.tsrx';
+import { Badge } from './badge.tsui';
+import * as Parts from './parts.tsui';
 function Before({ tone }: { tone: string }) @{ <i class={tone}>*</i> }
 export function Aside() @{
 	<div>
@@ -49,7 +49,7 @@ test('the refusal names the tag, the file and the line, once per tag', async () 
 		<Map />
 	</div>
 }`;
-	const result = await compileTsrxModule({ filename: 'src/Aside.tsrx', source, symbols: [] });
+	const result = await compileTsrxModule({ filename: 'src/Aside.tsui', source, symbols: [] });
 	const refused = result.semanticGraph.diagnostics.filter(
 		(diagnostic) => diagnostic.code === 'MARKLESS_COMPONENT_TAG_UNRESOLVED',
 	);
@@ -61,7 +61,7 @@ test('the refusal names the tag, the file and the line, once per tag', async () 
 			line: source.slice(0, primarySpan?.start).split('\n').length,
 		})),
 	).toEqual([
-		{ severity: 'error', tag: '<MergeIcon />', filename: 'src/Aside.tsrx', line: 4 },
-		{ severity: 'error', tag: '<Map />', filename: 'src/Aside.tsrx', line: 6 },
+		{ severity: 'error', tag: '<MergeIcon />', filename: 'src/Aside.tsui', line: 4 },
+		{ severity: 'error', tag: '<Map />', filename: 'src/Aside.tsui', line: 6 },
 	]);
 });

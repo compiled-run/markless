@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import RangePage from './fixtures/cblk-range-page.tsrx';
-import UnavailablePage from './fixtures/cblk-unavailable-page.tsrx';
+import RangePage from './fixtures/cblk-range-page.tsui';
+import UnavailablePage from './fixtures/cblk-unavailable-page.tsui';
 
 // Three framework behaviours the calendar family measured, each reduced to the
 // smallest widget that shows it: a boolean root prop read from a shared method

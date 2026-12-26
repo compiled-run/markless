@@ -19,8 +19,8 @@ export const ${name} = shared(() => {
 
 const page = `
 import { computed } from '@markless/core';
-import { notes } from './notes.tsrx';
-import { repo } from './repo.tsrx';
+import { notes } from './notes.tsui';
+import { repo } from './repo.tsui';
 
 function List({ rows }: { readonly rows: readonly number[] }) @{
 	<button onClick={() => console.log(rows.length)}>count</button>
@@ -38,9 +38,9 @@ export default function Page() @{
 
 test('a child handler reads the value the page passed when a store method has a local of the same name', async () => {
 	const results = await compileTsrxModulesWithInterfaces([
-		{ filename: 'src/notes.tsrx', source: store('notes'), importSource: './notes.tsrx' },
-		{ filename: 'src/repo.tsrx', source: store('repo'), importSource: './repo.tsrx' },
-		{ filename: 'src/page.tsrx', source: page },
+		{ filename: 'src/notes.tsui', source: store('notes'), importSource: './notes.tsui' },
+		{ filename: 'src/repo.tsui', source: store('repo'), importSource: './repo.tsui' },
+		{ filename: 'src/page.tsui', source: page },
 	]);
 	const compiled = results.at(-1)!;
 

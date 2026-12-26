@@ -5,6 +5,7 @@ import type { InputOptions, Plugin } from 'rolldown';
 import {
 	DEBUGGING_PLAYBOOK_HINT,
 	clearCompileCache,
+	forgetSource,
 	computeExecutionAttribution,
 	resetParseCache,
 	type LinkedModuleChildResolution,
@@ -58,6 +59,7 @@ import type {
 	MarklessRolldownOptions,
 	MarklessRolldownPluginApi,
 	MarklessTransformManifest,
+	RuntimeDemandMapManifest,
 } from './types.ts';
 import { clientSymbolEntries } from './virtual-ids.ts';
 import { relinkCallerDecided } from './hooks/caller-relink.ts';
@@ -212,11 +214,22 @@ export function createMarklessRolldownPlugin(input: {
 		return compiled;
 	}
 
+	// A list drawn from props that no caller of this build changes never gets a new row, so nothing plans the code that builds one.
+	function plannedDemandMap(source: string, map: RuntimeDemandMapManifest | undefined) {
+		const rows = map?.propDecidedRows;
+		const { propFlow } = state.moduleMetadata;
+		return rows?.owners.every(({ componentName, props }) =>
+			propFlow.neverChanges(source.split('?')[0]!, componentName, props),
+		)
+			? rows.map
+			: map;
+	}
+
 	function* runtimeDemandSources() {
 		for (const manifest of state.moduleMetadata.symbolClaimManifests())
 			yield {
 				source: manifest.source,
-				map: manifest.runtimeDemandMap,
+				map: plannedDemandMap(manifest.source, manifest.runtimeDemandMap),
 				...(manifest.symbolGroups
 					? { symbolGroups: new Map(Object.entries(manifest.symbolGroups)) }
 					: {}),
@@ -543,9 +556,19 @@ export function createMarklessRolldownPlugin(input: {
 function releaseTransformMemos(): void {
 	clearCompileCache();
 	resetParseCache();
+	clearEmittedCodeMemos();
+}
+
+function clearEmittedCodeMemos(): void {
 	clearStrippedCode();
 	clearModuleSpecifiers();
 	clearFactoredRenderDataLiterals();
+}
+
+/** A dev session outlives every version of a file, so each save drops what was remembered about the one it replaced. */
+export function forgetReplacedSource(source: string): void {
+	forgetSource(source);
+	clearEmittedCodeMemos();
 }
 
 function pluginName(environment: Environment) {

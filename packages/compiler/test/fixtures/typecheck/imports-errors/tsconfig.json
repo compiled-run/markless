@@ -6,5 +6,5 @@
 		"paths": { "@markless/core": ["../../../../../core/src/index.ts"] },
 		"types": ["node", "vite-plus/client"]
 	},
-	"include": ["**/*.ts", "**/*.tsrx"]
+	"include": ["**/*.ts", "**/*.tsui"]
 }

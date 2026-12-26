@@ -1,22 +1,22 @@
-import PageMeta from '../../components/page-meta.tsrx';
-import StateAnatomy from '../../components/figures/state/state-anatomy.tsrx';
-import IdCardAnatomy from '../../components/figures/state/idcard-anatomy.tsrx';
-import JCardAnatomy from '../../components/figures/state/jcard-anatomy.tsrx';
-import Subtitle from '../../components/docs/subtitle.tsrx';
-import Collapsible from '../../components/docs/collapsible.tsrx';
-import SiteNavbar from '../../components/docs/navbar/site-navbar.tsrx';
-import Sidebar from '../../components/docs/sidebar.tsrx';
+import PageMeta from '../../components/page-meta.tsui';
+import StateAnatomy from '../../components/figures/state/state-anatomy.tsui';
+import IdCardAnatomy from '../../components/figures/state/idcard-anatomy.tsui';
+import JCardAnatomy from '../../components/figures/state/jcard-anatomy.tsui';
+import Subtitle from '../../components/docs/subtitle.tsui';
+import Collapsible from '../../components/docs/collapsible.tsui';
+import SiteNavbar from '../../components/docs/navbar/site-navbar.tsui';
+import Sidebar from '../../components/docs/sidebar.tsui';
 
 <SiteNavbar />
 <Sidebar />
 
 # State
 
-<PageMeta time="6 min" assumes="reading-tsrx" />
+<PageMeta time="6 min" assumes="reading-tsui" />
 
 <Subtitle text="State is one of your values that the page watches: change it, and every spot that shows it updates." terms="values" />
 
-```tsrx title="profile.tsrx"
+```tsrx title="profile.tsui"
 import { state } from '@markless/core';
 
 export default function Profile() @{
@@ -53,7 +53,7 @@ It is still a `let`, read as `cart` and changed with `cart++`. Before the page r
 - The component function never runs again. It ran once, to set up the page.
 
 <Code steps={[{ label: "Change `'Ada'` to your own name, and press Switch user.", source: '(name =' }, { label: 'Add `<p>{name}</p>` under the heading, and press again. Both spots follow.', source: '<p>{name}</p>' }, { label: "Try breaking it: change `state('Jack')` to a plain `'Jack'`. The build stops, because a plain variable isn't watched.", fails: 'MARKLESS_HANDLER_READS_RENDER_LOCAL' }]}>
-```tsrx title="profile.tsrx"
+```tsrx title="profile.tsui"
 import { state } from '@markless/core';
 
 export default function Profile() @{
@@ -84,7 +84,7 @@ and the change goes straight to the spots that show it.
 `seconds += 10`, `count++`, `count--` and `playing = !playing` all count. So does any string method on the right of the `=`, like `name = name.trim()`.
 
 <Code steps={[{ label: 'Press Skip 10s twice.', shows: '20s, paused' }, { label: 'Add a Back 10s button that runs `seconds -= 10`.', source: 'seconds -= 10' }, { label: 'Show `{playing}` on its own line, and press Play or pause.', source: '{playing}</' }]}>
-```tsrx title="player.tsrx"
+```tsrx title="player.tsui"
 import { state } from '@markless/core';
 
 export default function Player() @{
@@ -113,7 +113,7 @@ Put an object in `state()` and change one field with a plain assignment. `person
 <IdCardAnatomy />
 
 <Code steps={[{ label: 'Press Birthday.', shows: 'Age 25' }, { label: "Add a Rename button that runs `person.name = 'Ada'`.", source: "person.name = 'Ada'" }, { label: 'Add `<p>{person.name} is {person.age}</p>`, and press Birthday again.', source: '<p>{person.name} is {person.age}</p>' }]}>
-```tsrx title="person.tsrx"
+```tsrx title="person.tsui"
 import { state } from '@markless/core';
 
 export default function Person() @{
@@ -143,7 +143,7 @@ let person = state({ name: 'Jack', address: { city: 'Austin' } });
 All three buttons below update the page. Pick the one that says what you mean: a new person, a copy with one change, or new values for some fields.
 
 <Code steps={[{ label: 'Press Copy older.', shows: 'Jack, 25' }, { label: 'Press Swap, then Assign.', shows: 'Bo, 36' }]}>
-```tsrx title="swap.tsrx"
+```tsrx title="swap.tsui"
 import { state } from '@markless/core';
 
 export default function Swap() @{
@@ -219,7 +219,7 @@ Change an array in place, or replace it with a new one. Both update the page.
 <JCardAnatomy />
 
 <Code steps={[{ label: 'Press Add, then Reverse.', shows: 'Freddie, Blue in Green, So What' }, { label: 'Add a Sort button that runs `songs.sort()`.', source: 'songs.sort()' }, { label: 'Add a Clear button that runs `songs = []`.', source: 'songs = []' }]}>
-```tsrx title="playlist.tsrx"
+```tsrx title="playlist.tsui"
 import { state } from '@markless/core';
 
 export default function Playlist() @{
@@ -247,7 +247,7 @@ export default function Playlist() @{
 Find the object and change its field: `chores[0].done = true`, a `for` loop, or `forEach` all update the page.
 
 <Code steps={[{ label: 'Press Do everything.', shows: 'Water plants: done' }, { label: 'Make the button flip only the first chore: `chores[0].done = !chores[0].done`.', source: 'chores[0].done = !chores[0].done' }]}>
-```tsrx title="chores.tsrx"
+```tsrx title="chores.tsui"
 import { state } from '@markless/core';
 
 export default function Chores() @{
@@ -280,7 +280,7 @@ To show every chore, not only the first, see [Lists](/concepts/lists).
 Put a `Map` in `state()`. `votes.get(...)`, `votes.has(...)` and `votes.size` update after `votes.set(...)`, `votes.delete(...)` and `votes.clear()`.
 
 <Code steps={[{ label: 'Press Add sushi.', shows: 'Dishes: 3' }, { label: "Add a Remove tacos button that runs `votes.delete('tacos')`.", source: "votes.delete('tacos')" }, { label: "Show `{votes.has('sushi') ? 'yes' : 'no'}`, and press Add sushi.", source: "votes.has('sushi')" }]}>
-```tsrx title="poll.tsrx"
+```tsrx title="poll.tsui"
 import { state } from '@markless/core';
 
 export default function Poll() @{
@@ -313,7 +313,7 @@ export default function Poll() @{
 A `Set` keeps one copy of each value, as it always does in JavaScript. `tags.has(...)` and `tags.size` update after `tags.add(...)` and `tags.delete(...)`.
 
 <Code steps={[{ label: 'Press Add bebop twice. The count stays at 2.', shows: 'Tags: 2' }, { label: 'Press Remove jazz.', shows: 'Jazz: no' }]}>
-```tsrx title="tags.tsrx"
+```tsrx title="tags.tsui"
 import { state } from '@markless/core';
 
 export default function Tags() @{
@@ -349,7 +349,7 @@ let birthday = state(new Date('2026-11-05T00:00:00Z'));
 A handler can change state after an `await` or inside a timer. The page shows each change when it happens.
 
 <Code steps={[{ label: 'Press the button and watch it say saving, then saved.', shows: 'saved' }, { label: 'Change 800 to 2000. Saving now stays on screen for two seconds.', source: 'wait(2000)' }]}>
-```tsrx title="save.tsrx"
+```tsrx title="save.tsui"
 import { state } from '@markless/core';
 
 function wait(ms: number) {
@@ -399,10 +399,10 @@ let todos = state<Todo[]>([]);
 
 ## Make state in the component body
 
-Write `state()` next to your other variables in the component body. Not above the component, not inside a handler, and not inside an `@if` or `@for`. It only works in `.tsrx` files. For a value that several components share, use [shared](/build/shared).
+Write `state()` next to your other variables in the component body. Not above the component, not inside a handler, and not inside an `@if` or `@for`. It only works in `.tsui` files. For a value that several components share, use [shared](/build/shared).
 
 <Code steps={[{ label: "Try breaking it: move `let name = state('Jack');` above `export default function`. The build stops, because state up there would be shared by every visitor.", fails: 'MARKLESS_STATE_MODULE_SCOPE' }]}>
-```tsrx title="profile.tsrx"
+```tsrx title="profile.tsui"
 import { state } from '@markless/core';
 
 export default function Profile() @{

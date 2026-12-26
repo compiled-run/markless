@@ -26,7 +26,7 @@ export default function Document({ children }: { readonly children?: Children })
 `;
 
 const files: Record<string, string> = {
-	'lib/Shell.tsrx': `import type { Children } from '@markless/core';
+	'lib/Shell.tsui': `import type { Children } from '@markless/core';
 import { storage } from '@markless/core';
 
 export default function Shell({ children }: { readonly children?: Children }) @{
@@ -38,8 +38,8 @@ export default function Shell({ children }: { readonly children?: Children }) @{
 	</main>
 }
 `,
-	'pages/shared.tsrx': `import { storage } from '@markless/core';
-import Shell from '../lib/Shell.tsrx';
+	'pages/shared.tsui': `import { storage } from '@markless/core';
+import Shell from '../lib/Shell.tsui';
 
 export default function Shared() @{
 	let count = storage('shell-count', '0');
@@ -50,7 +50,7 @@ export default function Shared() @{
 }
 `,
 	// The writer is the imported child and the reader the page, with a derived value on the reader side.
-	'lib/Picker.tsrx': `import { storage } from '@markless/core';
+	'lib/Picker.tsui': `import { storage } from '@markless/core';
 
 export function Picker() @{
 	let flavour = storage('pick', 'plain');
@@ -60,8 +60,8 @@ export function Picker() @{
 	</div>
 }
 `,
-	'pages/picked.tsrx': `import { computed, storage } from '@markless/core';
-import { Picker } from '../lib/Picker.tsrx';
+	'pages/picked.tsui': `import { computed, storage } from '@markless/core';
+import { Picker } from '../lib/Picker.tsui';
 
 export default function Picked() @{
 	let choice = storage('pick', 'plain');
@@ -73,7 +73,7 @@ export default function Picked() @{
 	</section>
 }
 `,
-	'pages/index.tsrx': `import { Link } from '@markless/router';
+	'pages/index.tsui': `import { Link } from '@markless/router';
 
 export default function Home() @{
 	<nav>
@@ -93,7 +93,7 @@ import { router } from '@markless/router/vite';
 
 export default { plugins: [markless(), router()] };
 `,
-		'document.tsrx': document,
+		'document.tsui': document,
 		...files,
 	};
 	for (const [path, source] of Object.entries(all)) {

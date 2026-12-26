@@ -10,7 +10,7 @@ section, and all three reader matrices in the workflow. The real reader lanes ar
 written and **not run** here: an owner rule forbids starting NVDA or VoiceOver on
 a development machine, so they are unmeasured locally and belong to CI.
 
-`scenarios/signature.tsrx` names `ink` through `../index.ts` and `textbox`
+`scenarios/signature.tsui` names `ink` through `../index.ts` and `textbox`
 through `../../index.ts`, and the root barrel re-exports the first. That
 double-barrel shape once lost the family's parts at compile time; the link pass
 now merges the two aliases of one module, so the scenario compiles and the
@@ -76,7 +76,7 @@ WCAG 1.1.1 wants a text equivalent for non-text content. A signature the family
 generated a description for would be a lie — nobody can read a scrawl back as a
 name. So the family names the surface and stops, and the note says plainly what a
 signature consumer owes: **a typed-name field beside the pad**, which is what
-`scenarios/signature.tsrx` shows and what the browser row asserts (the form is
+`scenarios/signature.tsui` shows and what the browser row asserts (the form is
 still invalid with a signature drawn and no name typed).
 
 ## State
@@ -119,10 +119,10 @@ The intended shape is a consumer's own button over `ink.state().clear()` or
 another module is text-spliced into that module without the family's imports or
 graph wiring, and the compiler refuses it by name:
 `MARKLESS_SHARED_METHOD_CROSS_MODULE` and
-`MARKLESS_SYMBOL_MODULE_UNRESOLVED_GRAPH_REFERENCE`. `scenarios/method.tsrx` is
+`MARKLESS_SYMBOL_MODULE_UNRESOLVED_GRAPH_REFERENCE`. `scenarios/method.tsui` is
 quarantined and a browser row pins the refusal, the way toaster's does.
 
-What works today is a plain **cell write**, which is what `scenarios/buttons.tsrx`
+What works today is a plain **cell write**, which is what `scenarios/buttons.tsui`
 shows:
 
 ```tsx
@@ -137,7 +137,7 @@ Two things a consumer has to get right, both measured:
    land nowhere visible. The scenario puts them in a small child component inside
    the root.
 2. A **controlled** consumer needs none of this: it owns the array and its buttons
-   write their own state. That is `scenarios/controlled.tsrx`, and it is the shape
+   write their own state. That is `scenarios/controlled.tsui`, and it is the shape
    to recommend until the compiler ships cross-module method calls.
 
 ## What the compiler forced — measured on this tip
@@ -146,7 +146,7 @@ Two things a consumer has to get right, both measured:
    the cross-module refusal above, the copied body may not name a module import or
    a factory-level computed; the diagnostic names each absent identifier. Since
    `undo`, `redo`, `clear`, `finish`, `toSvg` and `toDataUrl` read the `paths`
-   computed, the refusal on `scenarios/method.tsrx` now names `paths` alongside
+   computed, the refusal on `scenarios/method.tsui` now names `paths` alongside
    `pad`. Nothing was ever callable across modules, so no capability was lost.
 
 2. **The instance binding is `pad`, not `ink`.** A consumer module importing the
@@ -191,7 +191,7 @@ Two things a consumer has to get right, both measured:
     after it. Worth knowing before writing any pointer row against `renderSSR`.
 
 10. **A build-refused module paints a dev-server error overlay over the page.**
-    The quarantined `scenarios/method.tsrx` row therefore sits last in the browser
+    The quarantined `scenarios/method.tsui` row therefore sits last in the browser
     file: a real gesture after it is intercepted by the overlay and times out.
 
 ## What the methods read, and what it costs
@@ -211,7 +211,7 @@ needs it. `paths` is a three-branch pick with no walk under it.
 Measured on the family's own SSR module: **57,649 bytes before, 59,354 after —
 +1,705.** The whole delta is `InkRoot` deriving `paths` and emitting the one
 `marklessSsrServeComputed` line for it; the six other parts emit no serve call,
-and the compiled `scenarios/basic.tsrx` page module is unchanged at 14,931 bytes.
+and the compiled `scenarios/basic.tsui` page module is unchanged at 14,931 bytes.
 
 ## The stroke algorithm
 

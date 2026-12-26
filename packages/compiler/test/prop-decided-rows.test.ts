@@ -3,7 +3,7 @@ import { collectTsrxModuleDiagnostics, compileTsrxModule } from '../src/index.ts
 
 // A row the browser cannot build only matters when its list can change after load.
 const list = (head: string, collection: string) => `import { state } from '@markless/core';
-import Chip from './chip.tsrx';
+import Chip from './chip.tsui';
 const MARKS = [{ key: 'a', on: true }, { key: 'b', on: false }];
 export function List(${head}) @{
 	let live = state([{ key: 'a', on: true }]);
@@ -21,7 +21,7 @@ export function List(${head}) @{
 `;
 
 async function rowWarnings(source: string) {
-	const result = await compileTsrxModule({ filename: '/app/list.tsrx', source, symbols: [] });
+	const result = await compileTsrxModule({ filename: '/app/list.tsui', source, symbols: [] });
 	return collectTsrxModuleDiagnostics(result)
 		.filter((diagnostic) =>
 			['MARKLESS_KEYED_REPEAT_ROW_MINT_UNSUPPORTED', 'MARKLESS_ROW_BRANCH_FLIP_UNSUPPORTED'].includes(
@@ -51,7 +51,7 @@ test('rows over state warn with nothing a caller can settle', async () => {
 });
 
 async function staticWarnings(source: string) {
-	const result = await compileTsrxModule({ filename: '/app/tag.tsrx', source, symbols: [] });
+	const result = await compileTsrxModule({ filename: '/app/tag.tsui', source, symbols: [] });
 	return collectTsrxModuleDiagnostics(result)
 		.filter((diagnostic) => diagnostic.code === 'MARKLESS_TEMPLATE_EXPRESSION_STATIC')
 		.map((diagnostic) => diagnostic.decidedByProps ?? null);

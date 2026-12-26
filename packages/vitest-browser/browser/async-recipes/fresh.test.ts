@@ -1,8 +1,8 @@
 import { afterEach, expect, test, vi } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
 import { answer, requested, resetCalls } from './gate.ts';
-import Parcel from './parcel.tsrx';
-import Scores from './scores.tsrx';
+import Parcel from './parcel.tsui';
+import Scores from './scores.tsui';
 import { fakeClock, intervalStarted, press, restoreTab, setTabHidden, textOf, until } from './support.ts';
 
 afterEach(async () => {

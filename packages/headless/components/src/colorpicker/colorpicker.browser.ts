@@ -14,14 +14,14 @@ import {
 	withChannel,
 } from './colorpicker-math.ts';
 import { colorName } from './colorpicker-names.ts';
-import Alpha from './scenarios/alpha.tsrx';
-import Basic from './scenarios/basic.tsrx';
-import Channels from './scenarios/channels.tsrx';
-import Controlled from './scenarios/controlled.tsrx';
-import Form from './scenarios/form.tsrx';
-import Popup from './scenarios/popup.tsrx';
-import Swatches from './scenarios/swatches.tsrx';
-import TypedEntry from './scenarios/typed-entry.tsrx';
+import Alpha from './scenarios/alpha.tsui';
+import Basic from './scenarios/basic.tsui';
+import Channels from './scenarios/channels.tsui';
+import Controlled from './scenarios/controlled.tsui';
+import Form from './scenarios/form.tsui';
+import Popup from './scenarios/popup.tsui';
+import Swatches from './scenarios/swatches.tsui';
+import TypedEntry from './scenarios/typed-entry.tsui';
 
 // A refusal is only proved by time passing: a gesture crosses the driver, the
 // dispatch and the family's demand load before anything it moved can be read.

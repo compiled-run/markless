@@ -41,7 +41,7 @@ export default function Order() @{
 - Lines that start with `@` (`@if`, `@for`, `@switch`, `@try`) control which elements show.
 - `mugs` is a plain `let`. You read it and assign to it like any variable.
 
-[Reading a .tsrx file](https://markless.dev/start/reading-tsrx) walks through it line by line.
+[Reading a .tsui file](https://markless.dev/start/reading-tsui) walks through it line by line.
 
 ## What makes it different
 
@@ -63,7 +63,7 @@ export default function Order() @{
 
 ## Native: iOS and Android
 
-The same `.tsrx` pages you write for the web build for phones. Nothing is drawn in a WebView.
+The same `.tsui` pages you write for the web build for phones. Nothing is drawn in a WebView.
 
 - **Native views.** Each element becomes a platform view: UIKit on iOS, Android Views on Android. A `<button>` is a real button, text is the platform's text, and scrolling is the platform's scrolling.
 - **Your handlers stay JavaScript.** The compiler turns what a page shows into data, and the phone runs only your event handlers, in a JavaScript engine with no browser around it.
@@ -128,7 +128,7 @@ pnpm run typecheck
 
 Start with [CONTRIBUTING.md](./CONTRIBUTING.md) for the workspace layout and [markless.dev/contributing](https://markless.dev/contributing) for the guided version. Agent rules live in [`.ruler/`](./.ruler/) and are generated into `AGENTS.md` and `CLAUDE.md` with `pnpm rules`.
 
-For editor support, install [TSRX Syntax for VS Code](https://marketplace.visualstudio.com/items?itemName=TSRX.tsrx-vscode-plugin) (`TSRX.tsrx-vscode-plugin`), or get it [from Open VSX](https://open-vsx.org/extension/TSRX/tsrx-vscode-plugin) in Cursor, Windsurf and other VS Code forks. In VS Code, add the TypeScript 7 extension (`TypeScriptTeam.native-preview`) for types. Apps made with `npm create markless` come with the editor settings already in place.
+For editor support, install [TSUI](https://marketplace.visualstudio.com/items?itemName=compiled.tsui) (`compiled.tsui`) in VS Code, and add the TypeScript 7 extension (`TypeScriptTeam.native-preview`) for types. Apps made with `npm create markless` come with the editor settings already in place.
 
 ## License
 

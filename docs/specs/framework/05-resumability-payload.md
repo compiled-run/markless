@@ -293,7 +293,7 @@ Contract:
   already folds a few repeats, so small lists gain nothing worth the decode.
 - Field names travel as indexes into a key table generated from the protocol
   types (`packages/serializer/scripts/generate-record-keys.ts` writes
-  `protocol-record-keys.ts`; a test fails when the two drift). A name the table
+  `records/keys.ts`; a test fails when the two drift). A name the table
   does not spell travels as itself, so a record with an unforeseen field still
   round-trips.
 - A record no other record shares is served as a template of its own when its

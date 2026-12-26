@@ -82,7 +82,7 @@ function evaluateSymbol(source: string): Symbol {
 
 async function compileBoard() {
 	const compiled = await compileTsrxModule({
-		filename: '/src/Board.tsrx',
+		filename: '/src/Board.tsui',
 		buildId: 'differential',
 		resolverId: 'differential',
 		symbols: [],

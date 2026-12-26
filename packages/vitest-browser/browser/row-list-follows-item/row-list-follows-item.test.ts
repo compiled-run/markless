@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import Page from './page.tsrx';
+import Page from './page.tsui';
 
 // A row's component keeps its counter when the row's item changes, so the list it draws from that item follows in place.
 

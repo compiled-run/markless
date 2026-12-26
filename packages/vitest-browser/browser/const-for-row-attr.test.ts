@@ -1,12 +1,12 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import AddedSiblingLists from './const-for-row-attr/added-sibling-lists.tsrx';
-import ArmServedList from './const-for-row-attr/arm-served-list.tsrx';
-import Imported from './const-for-row-attr/imported.tsrx';
-import RowIndexedList from './const-for-row-attr/row-indexed-list.tsrx';
-import SiblingLists from './const-for-row-attr/sibling-lists.tsrx';
-import SlotAfterList from './const-for-row-attr/slot-after-list.tsrx';
-import SlotAfterServedList from './const-for-row-attr/slot-after-served-list.tsrx';
+import AddedSiblingLists from './const-for-row-attr/added-sibling-lists.tsui';
+import ArmServedList from './const-for-row-attr/arm-served-list.tsui';
+import Imported from './const-for-row-attr/imported.tsui';
+import RowIndexedList from './const-for-row-attr/row-indexed-list.tsui';
+import SiblingLists from './const-for-row-attr/sibling-lists.tsui';
+import SlotAfterList from './const-for-row-attr/slot-after-list.tsui';
+import SlotAfterServedList from './const-for-row-attr/slot-after-served-list.tsui';
 
 // Rows of an @for over module constant data repaint an attribute that reads page state, as the attribute outside the list does.
 

@@ -18,7 +18,7 @@ afterEach(async () => {
 
 // A page composing a drawer that composes rows that compose a ticket: each level adds handlers the page's resolver claims.
 const files: Record<string, string> = {
-	'ticket.tsrx': `import { state } from '@markless/core';
+	'ticket.tsui': `import { state } from '@markless/core';
 export default function Ticket({ id, onPick }: { readonly id: string; readonly onPick: (id: string) => void }) @{
 	let tab = state('overview');
 	<article>
@@ -30,7 +30,7 @@ export default function Ticket({ id, onPick }: { readonly id: string; readonly o
 	</article>
 }
 `,
-	'drawer-body.tsrx': `import Ticket from './ticket.tsrx';
+	'drawer-body.tsui': `import Ticket from './ticket.tsui';
 export default function DrawerBody({ ids, onPick }: { readonly ids: string[]; readonly onPick: (id: string) => void }) @{
 	<div>
 		@for (const id of ids; key id) {
@@ -39,8 +39,8 @@ export default function DrawerBody({ ids, onPick }: { readonly ids: string[]; re
 	</div>
 }
 `,
-	'drawer.tsrx': `import { state } from '@markless/core';
-import DrawerBody from './drawer-body.tsrx';
+	'drawer.tsui': `import { state } from '@markless/core';
+import DrawerBody from './drawer-body.tsui';
 export default function Drawer({ ids, onClose }: { readonly ids: string[]; readonly onClose: () => void }) @{
 	let open = state(true);
 	let picked = state('');
@@ -55,8 +55,8 @@ export default function Drawer({ ids, onClose }: { readonly ids: string[]; reado
 	</aside>
 }
 `,
-	'page.tsrx': `import { state } from '@markless/core';
-import Drawer from './drawer.tsrx';
+	'page.tsui': `import { state } from '@markless/core';
+import Drawer from './drawer.tsui';
 export function App() @{
 	let ids = state(['1', '2']);
 	let closed = state(0);
@@ -86,7 +86,7 @@ async function coldServer() {
 				enforce: 'pre',
 				async load(id) {
 					const ssr = this.environment.name === 'ssr';
-					if ((ssr && id.endsWith('/drawer-body.tsrx')) || (!ssr && id.endsWith('/ticket.tsrx')))
+					if ((ssr && id.endsWith('/drawer-body.tsui')) || (!ssr && id.endsWith('/ticket.tsui')))
 						await new Promise((resolve) => setTimeout(resolve, 150 + Math.random() * 150));
 					return null;
 				},
@@ -104,9 +104,9 @@ test('a cold dev server compiling one page for the server and the browser at onc
 	for (let round = 0; round < 40; round++) {
 		const server = await coldServer();
 		const results = await Promise.allSettled([
-			server.environments.ssr.transformRequest('/src/page.tsrx'),
-			server.environments.client.transformRequest('/src/page.tsrx'),
-			server.environments.client.transformRequest('/src/page.tsrx?markless-resume'),
+			server.environments.ssr.transformRequest('/src/page.tsui'),
+			server.environments.client.transformRequest('/src/page.tsui'),
+			server.environments.client.transformRequest('/src/page.tsui?markless-resume'),
 		]);
 		const refused = results.flatMap((result) => (result.status === 'rejected' ? [String(result.reason)] : []));
 		expect(refused.filter((reason) => reason.includes('MARKLESS_RESOLVER_CLAIMS_DIVERGED'))).toEqual([]);

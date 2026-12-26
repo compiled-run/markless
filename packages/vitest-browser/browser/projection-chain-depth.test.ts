@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import DeepPage from './fixtures/pwr-deep-page.tsrx';
+import DeepPage from './fixtures/pwr-deep-page.tsui';
 
 // T075: the children-projection chain is walked to ANY depth, not one link. A
 // composing root that wraps its children in a second pure composer before the

@@ -1,0 +1,8 @@
+import { NameCounter } from './name-counter.tsui';
+
+export function NameCounters() @{
+	<div>
+		<NameCounter name="first" />
+		<NameCounter name="second" />
+	</div>
+}

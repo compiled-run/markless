@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import CatchErrorCasesPage from './k-catch-error-cases-page.tsrx';
+import CatchErrorCasesPage from './k-catch-error-cases-page.tsui';
 
 // error.name, two different failures in a row while @catch stays shown, and a nested @try, each read by a component.
 afterEach(cleanup);

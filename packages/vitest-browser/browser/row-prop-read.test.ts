@@ -1,6 +1,6 @@
 import { afterEach, expect, test, vi } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import Page from './row-outer-read/ror-prop.tsrx';
+import Page from './row-outer-read/ror-prop.tsui';
 
 afterEach(() => {
 	cleanup();

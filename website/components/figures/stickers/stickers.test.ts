@@ -6,7 +6,7 @@ import { drawing, HOMES, SPOTS } from './stickers.ts';
 const stickerArt = drawing();
 
 const page = readFileSync(new URL('../../../pages/build/components.mdx', import.meta.url), 'utf8');
-const piece = readFileSync(new URL('./stickers-anatomy.tsrx', import.meta.url), 'utf8');
+const piece = readFileSync(new URL('./stickers-anatomy.tsui', import.meta.url), 'utf8');
 
 describe('the sticker sheet and the page', () => {
 	it('places an Avatar per sticker, and every placed one reads the page name live', () => {
@@ -66,7 +66,7 @@ describe('the sticker sheet and the page', () => {
 	});
 
 	it('is on the Components page under its own heading', () => {
-		expect(page).toContain("import StickersAnatomy from '../../components/figures/stickers/stickers-anatomy.tsrx';");
+		expect(page).toContain("import StickersAnatomy from '../../components/figures/stickers/stickers-anatomy.tsui';");
 		expect(page.indexOf('## A prop is a live read')).toBeLessThan(page.indexOf('<StickersAnatomy />'));
 	});
 });

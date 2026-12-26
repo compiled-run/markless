@@ -1,7 +1,7 @@
 import {
 	PROTOCOL_CONTAINER_END_COMMENT,
 	PROTOCOL_CONTAINER_START_COMMENT,
-} from '../../../serializer/src/protocol-page-markers.ts';
+} from '../../../serializer/src/protocol/page-markers.ts';
 
 // Shares the root's census slot with resume-locators by name, not by import:
 // an edge between the wake and resume chunks regroups the wall-counted graph.

@@ -1,4 +1,4 @@
-import type { Reference } from 'yuku';
+import type { Reference } from '@markless/yuku/yuku';
 import { analyzeModule, unresolvedReferences, type AnalyzedModule } from '../../js-ast.ts';
 
 type FragmentKind = 'expression' | 'declaration';

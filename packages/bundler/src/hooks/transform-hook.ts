@@ -5,6 +5,7 @@ import {
 	isReExportOnlyModule,
 	overlayBarrelInterfaces,
 } from '@markless/compiler';
+import { refuseOldEnding } from '@markless/compiler/source-files';
 import type { TransformPluginContext } from 'rolldown';
 import { importedModuleConstants, missingConstantSources } from './module-constants.ts';
 import { normalize } from 'pathe';
@@ -86,6 +87,7 @@ export async function transformHook(
 ) {
 	const currentEnvironment = ctx.getEnvironment(pluginContext);
 	const virtualId = normalizeVirtualId(id);
+	refuseOldEnding(pathname(id));
 	if (!TSRX_SOURCE_FILE.test(id) || STRING_EXPORT_QUERY.test(id)) {
 		return transformNonTsrxModule(ctx, pluginContext, code, id, currentEnvironment);
 	}
@@ -215,7 +217,7 @@ function reportCompilerWarnings(request: TransformRequest, transformed: Transfor
 	);
 }
 
-// Non-TSRX modules never compile, but the client build still accounts and hooks
+// Non-TSUI modules never compile, but the client build still accounts and hooks
 // them for the execution log.
 function transformNonTsrxModule(
 	ctx: MarklessHookContext,

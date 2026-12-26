@@ -1,8 +1,8 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import NestedPage from './fixtures/projected-state-nested-page.tsrx';
-import PairPage from './fixtures/projected-state-pair-page.tsrx';
-import Page from './fixtures/projected-state-page.tsrx';
+import NestedPage from './fixtures/projected-state-nested-page.tsui';
+import PairPage from './fixtures/projected-state-pair-page.tsui';
+import Page from './fixtures/projected-state-page.tsui';
 import { decodeProtocolPayloadLists } from '../../serializer/src/protocol-record-templates.ts';
 
 // A component written inside another component's tag is PROJECTED. The

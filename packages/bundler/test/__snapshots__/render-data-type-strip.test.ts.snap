@@ -3,8 +3,8 @@
 exports[`every virtual module a TypeScript-free source emits stays byte-identical > virtual modules for a source that carries no TypeScript 1`] = `
 "--- render-data ---
 const TONES = { calm: 'Calm', loud: 'Loud' };
-export const marklessRenderData = {"passId":"render-data","filename":"/workspace/app/src/untypedTone.tsrx","root":{"componentName":"UntypedTonePage","templateId":"template:UntypedTonePage"},"chunks":[{"id":"template:UntypedTonePage","kind":"template","componentName":"UntypedTonePage","statics":["<main","><!--markless-slot:1-->","</main>"],"hosts":[{"hostNodeId":"h0","tagName":"main","coordinate":{"kind":"child-index","path":[0]}}],"slots":[{"kind":"attribute","name":"data-label","coordinate":{"kind":"child-index","path":[0]},"residue":{"kind":"authored-expression","source":"((key) => TONES[key])(tone.key)"},"staticIndex":0},{"kind":"text","residue":{"kind":"graph-read","graphNodeId":"state:view","path":["count"]},"coordinate":{"kind":"comment-anchor","path":[0,0]},"staticIndex":1}]}],"hosts":[{"id":"h0","tagName":"main","hostNodeId":"h0"}],"initialValues":[{"graphNodeId":"state:view","value":{"kind":"constant","value":{"count":0}}}],"branches":[],"repeats":[],"boundaries":[],"interactions":[]};
-const marklessPrerenderComponents = {"UntypedTonePage":{...{"name":"UntypedTonePage","state":{"version":1,"cells":[{"graphNodeId":"state:view","name":"view","valueKind":"object","value":{"version":1,"root":{"$ref":0},"records":[{"id":0,"type":"object","fields":[["count",0]]}]}}],"computed":[],"sharedDefinitions":[]},"view":{"version":1,"locators":[{"hostNodeId":"h0","strategy":"dom-order","index":0,"tagName":"main"}],"events":[],"domUpdates":[{"hostNodeId":"h0","source":"view.count","graphNodeId":"state:view","path":["count"],"target":{"kind":"text"},"symbolId":"symbol:0"}],"behaviors":[],"elementHandles":[],"keyedRepeats":[],"branches":[],"asyncBoundaries":[]},"rootChunkId":"template:UntypedTonePage","chunks":[{"id":"template:UntypedTonePage","kind":"template","componentName":"UntypedTonePage","hosts":[{"hostNodeId":"h0","tagName":"main","coordinate":{"kind":"child-index","path":[0]}}],"slots":[{"kind":"attribute","name":"data-label","coordinate":{"kind":"child-index","path":[0]},"residue":{"kind":"authored-expression","source":"((key) => TONES[key])(tone.key)"},"staticIndex":0},{"kind":"text","residue":{"kind":"graph-read","graphNodeId":"state:view","path":["count"]},"coordinate":{"kind":"comment-anchor","path":[0,0]},"staticIndex":1}],"nativeTemplateId":"markless-render-data:%2Fworkspace%2Fapp%2Fsrc%2FuntypedTone.tsrx:UntypedTonePage:template:template%3AUntypedTonePage"}],"hostNodeIds":["h0"],"branchIds":[],"boundaryIds":[],"repeatIds":[],"initialValues":[{"graphNodeId":"state:view","value":{"kind":"constant","value":{"count":0}}}],"initialValueKinds":{},"stateGraphNodeIds":["prop:props","state:view"],"branches":[],"repeats":[],"boundaries":[],"edges":[],"propCellId":"prop:props","ownsModuleData":true},readResidue:(marklessResidue,marklessResidueContext)=>{const tone=marklessResidueContext.read("prop:tone");switch(marklessResidue.source){case "((key) => TONES[key])(tone.key)":return (((key) => TONES[key])(tone.key));default:throw new Error('MARKLESS_PRERENDER_RESIDUE_MISSING: '+marklessResidue.source);}}}};
+export const marklessRenderData = {"passId":"render-data","filename":"/workspace/app/src/untypedTone.tsui","root":{"componentName":"UntypedTonePage","templateId":"template:UntypedTonePage"},"chunks":[{"id":"template:UntypedTonePage","kind":"template","componentName":"UntypedTonePage","statics":["<main","><!--markless-slot:1-->","</main>"],"hosts":[{"hostNodeId":"h0","tagName":"main","coordinate":{"kind":"child-index","path":[0]}}],"slots":[{"kind":"attribute","name":"data-label","coordinate":{"kind":"child-index","path":[0]},"residue":{"kind":"authored-expression","source":"((key) => TONES[key])(tone.key)"},"staticIndex":0},{"kind":"text","residue":{"kind":"graph-read","graphNodeId":"state:view","path":["count"]},"coordinate":{"kind":"comment-anchor","path":[0,0]},"staticIndex":1}]}],"hosts":[{"id":"h0","tagName":"main","hostNodeId":"h0"}],"initialValues":[{"graphNodeId":"state:view","value":{"kind":"constant","value":{"count":0}}}],"branches":[],"repeats":[],"boundaries":[],"interactions":[]};
+const marklessPrerenderComponents = {"UntypedTonePage":{...{"name":"UntypedTonePage","state":{"version":1,"cells":[{"graphNodeId":"state:view","name":"view","valueKind":"object","value":{"version":1,"root":{"$ref":0},"records":[{"id":0,"type":"object","fields":[["count",0]]}]}}],"computed":[],"sharedDefinitions":[]},"view":{"version":1,"locators":[{"hostNodeId":"h0","strategy":"dom-order","index":0,"tagName":"main"}],"events":[],"domUpdates":[{"hostNodeId":"h0","source":"view.count","graphNodeId":"state:view","path":["count"],"target":{"kind":"text"},"symbolId":"symbol:0"}],"behaviors":[],"elementHandles":[],"keyedRepeats":[],"branches":[],"asyncBoundaries":[]},"rootChunkId":"template:UntypedTonePage","chunks":[{"id":"template:UntypedTonePage","kind":"template","componentName":"UntypedTonePage","hosts":[{"hostNodeId":"h0","tagName":"main","coordinate":{"kind":"child-index","path":[0]}}],"slots":[{"kind":"attribute","name":"data-label","coordinate":{"kind":"child-index","path":[0]},"residue":{"kind":"authored-expression","source":"((key) => TONES[key])(tone.key)"},"staticIndex":0},{"kind":"text","residue":{"kind":"graph-read","graphNodeId":"state:view","path":["count"]},"coordinate":{"kind":"comment-anchor","path":[0,0]},"staticIndex":1}],"nativeTemplateId":"markless-render-data:%2Fworkspace%2Fapp%2Fsrc%2FuntypedTone.tsui:UntypedTonePage:template:template%3AUntypedTonePage"}],"hostNodeIds":["h0"],"branchIds":[],"boundaryIds":[],"repeatIds":[],"initialValues":[{"graphNodeId":"state:view","value":{"kind":"constant","value":{"count":0}}}],"initialValueKinds":{},"stateGraphNodeIds":["prop:props","state:view"],"branches":[],"repeats":[],"boundaries":[],"edges":[],"propCellId":"prop:props","ownsModuleData":true},readResidue:(marklessResidue,marklessResidueContext)=>{const tone=marklessResidueContext.read("prop:tone");switch(marklessResidue.source){case "((key) => TONES[key])(tone.key)":return (((key) => TONES[key])(tone.key));default:throw new Error('MARKLESS_PRERENDER_RESIDUE_MISSING: '+marklessResidue.source);}}}};
 export const marklessPrerenderData = {
 	rootComponentName: "UntypedTonePage",
 	renderData: marklessRenderData,
@@ -12,9 +12,9 @@ export const marklessPrerenderData = {
 	imports: {},
 };
 --- render-data-entry ---
-export * from "virtual:markless:render-data:%2Fworkspace%2Fapp%2Fsrc%2FuntypedTone.tsrx";
+export * from "virtual:markless:render-data:%2Fworkspace%2Fapp%2Fsrc%2FuntypedTone.tsui";
 --- render-data-served ---
-export const marklessRenderData = {"passId":"render-data","filename":"/workspace/app/src/untypedTone.tsrx","root":{"componentName":"UntypedTonePage","templateId":"template:UntypedTonePage"},"chunks":[{"id":"template:UntypedTonePage","kind":"template","componentName":"UntypedTonePage","statics":["","",""],"hosts":[{"hostNodeId":"h0","tagName":"main","coordinate":{"kind":"child-index","path":[0]}}],"slots":[{"kind":"text","residue":{"kind":"graph-read","graphNodeId":"state:view","path":["count"]},"coordinate":{"kind":"comment-anchor","path":[0,0]},"staticIndex":1}]}],"hosts":[{"id":"h0","tagName":"main","hostNodeId":"h0"}],"initialValues":[{"graphNodeId":"state:view","value":{"kind":"constant","value":{"count":0}}}],"branches":[],"repeats":[],"boundaries":[],"interactions":[]};
+export const marklessRenderData = {"passId":"render-data","filename":"/workspace/app/src/untypedTone.tsui","root":{"componentName":"UntypedTonePage","templateId":"template:UntypedTonePage"},"chunks":[{"id":"template:UntypedTonePage","kind":"template","componentName":"UntypedTonePage","statics":["","",""],"hosts":[{"hostNodeId":"h0","tagName":"main","coordinate":{"kind":"child-index","path":[0]}}],"slots":[{"kind":"text","residue":{"kind":"graph-read","graphNodeId":"state:view","path":["count"]},"coordinate":{"kind":"comment-anchor","path":[0,0]},"staticIndex":1}]}],"hosts":[{"id":"h0","tagName":"main","hostNodeId":"h0"}],"initialValues":[{"graphNodeId":"state:view","value":{"kind":"constant","value":{"count":0}}}],"branches":[],"repeats":[],"boundaries":[],"interactions":[]};
 const marklessPrerenderComponents = {"UntypedTonePage":{"name":"UntypedTonePage","rootChunkId":"template:UntypedTonePage","hostNodeIds":["h0"],"branchIds":[],"boundaryIds":[],"repeatIds":[],"branches":[],"repeats":[],"boundaries":[],"edges":[],"propCellId":"prop:props","ownsModuleData":true}};
 export const marklessPrerenderData = {
 	rootComponentName: "UntypedTonePage",
@@ -23,9 +23,9 @@ export const marklessPrerenderData = {
 	imports: {},
 };
 --- render-data-entry ---
-export * from "virtual:markless:render-data-served:%2Fworkspace%2Fapp%2Fsrc%2FuntypedTone.tsrx";
+export * from "virtual:markless:render-data-served:%2Fworkspace%2Fapp%2Fsrc%2FuntypedTone.tsui";
 --- render-data-entry ---
-export * from "virtual:markless:render-data:%2Fworkspace%2Fapp%2Fsrc%2FuntypedTone.tsrx";
+export * from "virtual:markless:render-data:%2Fworkspace%2Fapp%2Fsrc%2FuntypedTone.tsui";
 --- payload ---
 export const state = {
 	"version": 1,
@@ -198,20 +198,20 @@ export const view = {
 
 --- resolver ---
 export async function loadSymbol(id) {
-	if (id === "symbol:0") return import(/* @vite-ignore */ "virtual:markless:symbol:%2Fworkspace%2Fapp%2Fsrc%2FuntypedTone.tsrx:symbol%3A0")
-		.then((mod) => { mod.init__virtual_markless_symbol?.(); return mod.symbol_0_740gat; });
+	if (id === "symbol:0") return import(/* @vite-ignore */ "virtual:markless:symbol:%2Fworkspace%2Fapp%2Fsrc%2FuntypedTone.tsui:symbol%3A0")
+		.then((mod) => { mod.init__virtual_markless_symbol?.(); return mod.symbol_0_2dxr0d; });
 	throw new Error(\`Unknown async symbol \${id}\`);
 }
 
 --- resume ---
-import { runtimeDemandMap as payloadRuntimeDemandMap } from 'virtual:markless:payload:%2Fworkspace%2Fapp%2Fsrc%2FuntypedTone.tsrx';
+import { runtimeDemandMap as payloadRuntimeDemandMap } from 'virtual:markless:payload:%2Fworkspace%2Fapp%2Fsrc%2FuntypedTone.tsui';
 
 
 
 globalThis.__mxLoadLog ||= () => import("virtual:markless:dev-log");
 
 function loadSymbol(symbolId) {
-	if (symbolId === "symbol:0") return readMarklessSourceSymbol(import('virtual:markless:symbol:%2Fworkspace%2Fapp%2Fsrc%2FuntypedTone.tsrx:symbol%3A0'), "symbol_0_740gat");
+	if (symbolId === "symbol:0") return readMarklessSourceSymbol(import('virtual:markless:symbol:%2Fworkspace%2Fapp%2Fsrc%2FuntypedTone.tsui:symbol%3A0'), "symbol_0_2dxr0d");
 	return Promise.reject(new Error(\`Unknown async symbol \${symbolId}\`));
 }
 import { marklessWhenLoaded as readMarklessSourceSymbolWhenLoaded } from '@markless/web/fns/resident-load';
@@ -274,7 +274,7 @@ export function resumeContainerEvent(input) {
 globalThis.__mxLog?.add("symbol:symbol:0");
 import { marklessUpdateText } from "@markless/web/fns/update-text";
 /* text update leaf marker: type: "setText" */
-export function symbol_0_740gat(context) {
+export function symbol_0_2dxr0d(context) {
 	return marklessUpdateText(context, "h0");
 }
 "

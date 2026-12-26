@@ -12,7 +12,7 @@ test('a few thousand modules stay memoized across one build', async () => {
 		return Promise.resolve({} as CompileTsrxModuleResult);
 	};
 	const input = (index: number) => ({
-		filename: `src/M${index}.tsrx`,
+		filename: `src/M${index}.tsui`,
 		source: `export const value = ${index};`,
 		symbols: [],
 	});

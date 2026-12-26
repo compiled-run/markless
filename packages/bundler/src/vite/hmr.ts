@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { isAbsolute } from 'node:path';
+import { MARKLESS_SOURCE_ID } from '@markless/compiler/source-files';
 import { joinURL, parsePath } from 'ufo';
 import {
 	normalizePath,
@@ -31,7 +32,6 @@ import {
 } from './environment.ts';
 import { moduleIdFor } from '../module-id.ts';
 
-const SOURCE_FILE_EXTENSION = /\.tsrx(?:[?#].*)?$/;
 const RESOLVED_DEV_ERROR_CLIENT_ID = `\0${MARKLESS_DEV_ERROR_CLIENT_ID}`;
 // How Vite spells a virtual id inside a request URL.
 const VITE_ID_PREFIX = '/@id/';
@@ -329,6 +329,7 @@ export function createViteHmr(options: ViteHmrOptions) {
 
 	const sources = new Map<string, SourceState>();
 	let recheck: RecheckState = { kind: 'idle' };
+	let compileErrorsReported = 0;
 
 	function someSourceInvalid() {
 		for (const state of sources.values()) if (isInvalidSource(state)) return true;
@@ -396,6 +397,23 @@ export function createViteHmr(options: ViteHmrOptions) {
 		};
 		updateSource(sourceId, { type: 'edit', edit });
 		return edit;
+	}
+
+	/** Compiles a saved file in each environment that has it, and says whether a failed compile told the page why. */
+	async function compileSaved(
+		environments: Iterable<DevEnvironment>,
+		file: string,
+	): Promise<'passed' | 'reported' | 'unknown'> {
+		const before = compileErrorsReported;
+		const compiles: Array<Promise<unknown>> = [];
+		for (const environment of environments) {
+			const [module] = environment.moduleGraph?.getModulesByFile?.(file) ?? [];
+			if (module) compiles.push(environment.transformRequest(module.url));
+		}
+		const settled = await Promise.allSettled(compiles);
+		if (settled.some(({ status }) => status === 'rejected'))
+			return compileErrorsReported > before ? 'reported' : 'unknown';
+		return settled.length > 0 ? 'passed' : 'unknown';
 	}
 
 	function editInFlight(sourceId: string, edit: SourceEdit) {
@@ -492,6 +510,7 @@ export function createViteHmr(options: ViteHmrOptions) {
 			const payload = normalizeMarklessDevError(error);
 			markSourceFailed(payload);
 			hot.send({ type: 'custom', event: MARKLESS_DEV_ERROR_EVENT, data: payload });
+			compileErrorsReported += 1;
 		},
 		async hotUpdate(environment: DevEnvironment | undefined, ctx: HotUpdateOptions) {
 			beginHotUpdatePass();
@@ -701,7 +720,7 @@ export function createViteHmr(options: ViteHmrOptions) {
 		}
 		const files = changedFiles([...modules]);
 		const root = server?.config?.root;
-		if (ctx.file && SOURCE_FILE_EXTENSION.test(ctx.file)) {
+		if (ctx.file && MARKLESS_SOURCE_ID.test(ctx.file)) {
 			const prefix = root && `${root}/`;
 			files.set(
 				parsePath(ctx.file).pathname,
@@ -715,8 +734,59 @@ export function createViteHmr(options: ViteHmrOptions) {
 			return undefined;
 		}
 
+		// Vite has dropped the saved file's own modules by now; the facts and generated modules of its old text go with them.
+		const dropOldCompiles = async (source?: string) => {
+			const invalidationEnvironments = [...targets.keys()];
+			const invalidationScopes = generatedModuleScopes(targets);
+			const invalidatedGeneratedIds = new Set<string>();
+			for (const [sourceId] of files) {
+				const candidates =
+					source !== undefined && ctx.file
+						? [ctx.file]
+						: hmrCandidates(
+								sourceId,
+								ctx.file && MARKLESS_SOURCE_ID.test(ctx.file) ? ctx.file : undefined,
+							);
+				for (const candidate of candidates) {
+					for (const scope of invalidationScopes) {
+						const invalidatedIds = await options.invalidateGeneratedModules?.(
+							candidate,
+							scope,
+							candidate === ctx.file ? source : undefined,
+						);
+						for (const id of invalidatedIds ?? []) {
+							invalidatedGeneratedIds.add(id);
+							for (const targetEnvironment of invalidationEnvironments) {
+								const module = targetEnvironment.moduleGraph?.getModuleById?.(id);
+								if (!module) continue;
+
+								const invalidated = new Set<EnvironmentModuleNode>();
+								targetEnvironment.moduleGraph?.invalidateModule?.(
+									module,
+									invalidated,
+									ctx.timestamp,
+									true,
+								);
+								recordInvalidation(targetEnvironment, invalidated);
+							}
+						}
+					}
+				}
+			}
+			if (invalidatedGeneratedIds.size > 0) {
+				options.invalidatePrerenderSnapshots?.([...invalidatedGeneratedIds].sort());
+			}
+
+			// The edited source and everything importing it must reach the out-of-process
+			// runners too, not just the generated modules linked off them.
+			invalidateFile();
+
+			reloadModuleRunner(ctx.type === 'update' ? runnerFiles : undefined);
+		};
+
 		let editedSource: string | undefined;
-		if (announce && ctx.file && SOURCE_FILE_EXTENSION.test(ctx.file) && ctx.read) {
+		let dropped = false;
+		if (announce && ctx.file && MARKLESS_SOURCE_ID.test(ctx.file) && ctx.read) {
 			const sourceId = parsePath(ctx.file).pathname;
 			try {
 				editedSource = await ctx.read();
@@ -732,7 +802,16 @@ export function createViteHmr(options: ViteHmrOptions) {
 					return [];
 				}
 				const edit = startEdit(sourceId, editedSource);
-				const error = await edit.verdict;
+				let error = await edit.verdict;
+				let reported = false;
+				if (error) {
+					dropped = true;
+					await dropOldCompiles(editedSource);
+					// The check read facts from before this save, and a file saved with this one may have changed them.
+					const compiled = await compileSaved(targets.keys(), sourceId);
+					if (compiled === 'passed') error = undefined;
+					else reported = compiled === 'reported';
+				}
 				const inFlight = editInFlight(sourceId, edit);
 				if (error) {
 					const ownError = error.id === sourceId && isTrackedSource(sourceId);
@@ -740,9 +819,11 @@ export function createViteHmr(options: ViteHmrOptions) {
 						updateSource(sourceId, {
 							type: 'edit-failed',
 							edit,
-							error: ownError ? error : undefined,
+							error: ownError && !reported ? error : undefined,
 						});
 					}
+					// The compile's own error is the one shown.
+					if (reported) return [];
 					if (!inFlight || !ownError) markSourceFailed(error);
 					hot.send({ type: 'custom', event: MARKLESS_DEV_ERROR_EVENT, data: error });
 					return [];
@@ -762,52 +843,7 @@ export function createViteHmr(options: ViteHmrOptions) {
 			}
 		}
 
-		const invalidationEnvironments = [...targets.keys()];
-		const invalidationScopes = generatedModuleScopes(targets);
-		const invalidatedGeneratedIds = new Set<string>();
-		for (const [sourceId] of files) {
-			const candidates =
-				editedSource !== undefined && ctx.file
-					? [ctx.file]
-					: hmrCandidates(
-							sourceId,
-							ctx.file && SOURCE_FILE_EXTENSION.test(ctx.file) ? ctx.file : undefined,
-						);
-			for (const candidate of candidates) {
-				for (const scope of invalidationScopes) {
-					const invalidatedIds = await options.invalidateGeneratedModules?.(
-						candidate,
-						scope,
-						candidate === ctx.file ? editedSource : undefined,
-					);
-					for (const id of invalidatedIds ?? []) {
-						invalidatedGeneratedIds.add(id);
-						for (const targetEnvironment of invalidationEnvironments) {
-							const module = targetEnvironment.moduleGraph?.getModuleById?.(id);
-							if (!module) continue;
-
-							const invalidated = new Set<EnvironmentModuleNode>();
-							targetEnvironment.moduleGraph?.invalidateModule?.(
-								module,
-								invalidated,
-								ctx.timestamp,
-								true,
-							);
-							recordInvalidation(targetEnvironment, invalidated);
-						}
-					}
-				}
-			}
-		}
-		if (invalidatedGeneratedIds.size > 0) {
-			options.invalidatePrerenderSnapshots?.([...invalidatedGeneratedIds].sort());
-		}
-
-		// The edited source and everything importing it must reach the out-of-process
-		// runners too, not just the generated modules linked off them.
-		invalidateFile();
-
-		reloadModuleRunner(ctx.type === 'update' ? runnerFiles : undefined);
+		if (!dropped) await dropOldCompiles(editedSource);
 		if (!announce) return [];
 		const pages = ctx.type === 'update' && ctx.file ? editedPages(targets, ctx.file) : 'all';
 		const edit = recordEdit(`${ctx.file}\0${ctx.timestamp}`, pages);
@@ -852,7 +888,7 @@ async function fetchedModuleNode(environment: DevEnvironment, id: string) {
 }
 
 function isTrackedSource(id: string) {
-	return isAbsolute(id) && SOURCE_FILE_EXTENSION.test(id);
+	return isAbsolute(id) && MARKLESS_SOURCE_ID.test(id);
 }
 
 function hasErrorCode(error: unknown, code: string) {
@@ -1013,7 +1049,7 @@ function changedFiles(modules: EnvironmentModuleNode[]) {
 
 function sourceUrl(module: EnvironmentModuleNode) {
 	const url = parsePath(module.url).pathname;
-	if (module.type === 'js' && SOURCE_FILE_EXTENSION.test(url)) {
+	if (module.type === 'js' && MARKLESS_SOURCE_ID.test(url)) {
 		return url;
 	}
 

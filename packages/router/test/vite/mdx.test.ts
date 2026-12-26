@@ -51,7 +51,7 @@ describe('Markless Router MDX transform', () => {
 		async (query) => {
 			const marker = 'Static prose must stay dormant during a counter click';
 			const code = await transformMdxRoute(
-				`import Control from './Control.tsrx';\n\n# ${marker}\n\n<Control value={8} />`,
+				`import Control from './Control.tsui';\n\n# ${marker}\n\n<Control value={8} />`,
 				`/project/pages/interaction.mdx?${query}`,
 			);
 			const parsed = parseSync('interaction.js', code);
@@ -152,9 +152,9 @@ This page is static markdown.
 		expect(code).toContain('<a href=\\"./guide\\">Guide</a>');
 	});
 
-	it('turns MDX routes with TSRX children into a resumable Markless SSR artifact', async () => {
+	it('turns MDX routes with TSUI children into a resumable Markless SSR artifact', async () => {
 		const code = await transformMdxRoute(
-			`import InteractiveCounter from '../../components/InteractiveCounter.tsrx';
+			`import InteractiveCounter from '../../components/InteractiveCounter.tsui';
 
 # Body
 
@@ -164,7 +164,7 @@ This page is static markdown.
 		);
 
 		expect(code).toContain(
-			`import InteractiveCounter from "../../components/InteractiveCounter.tsrx";`,
+			`import InteractiveCounter from "../../components/InteractiveCounter.tsui";`,
 		);
 		expect(code).toContain('renderSsr(props = {}, marklessMdxRenderContext)');
 		expect(code).not.toContain('renderCsr(props = {})');
@@ -174,8 +174,8 @@ This page is static markdown.
 		expect(code).toContain('resumeContainerEvent(input)');
 		expect(code).toContain(`'@markless/core/web/resume'`);
 		expect(code).toContain(`'@markless/router/vite/runtime/mdx-route'`);
-		expect(code).toContain(`../../components/InteractiveCounter.tsrx?markless-symbols`);
-		expect(code).toContain(`../../components/InteractiveCounter.tsrx?markless-render-data`);
+		expect(code).toContain(`../../components/InteractiveCounter.tsui?markless-symbols`);
+		expect(code).toContain(`../../components/InteractiveCounter.tsui?markless-render-data`);
 		expect(code).toContain('modules[0].marklessPrerenderData');
 		expect(code).not.toContain('modules[0].marklessRenderData');
 		expect(code).toContain('renderMdxChild(marklessMdxChildren, InteractiveCounter');
@@ -202,7 +202,7 @@ This page is static markdown.
 			'/project/pages/steps.mdx?markless-route',
 		]) {
 			const code = await transformMdxRoute(
-				`import Steps from './Steps.tsrx';\n\n# Steps\n\n<Steps />\n`,
+				`import Steps from './Steps.tsui';\n\n# Steps\n\n<Steps />\n`,
 				id,
 			);
 			const declared = (name: string) => {
@@ -232,7 +232,7 @@ This page is static markdown.
 	// never installs the stack and an outside press closes nothing.
 	it('composed routes install the overlay loader before any island resumes', async () => {
 		const code = await transformMdxRoute(
-			`import Share from '../../components/Share.tsrx';
+			`import Share from '../../components/Share.tsui';
 
 # Body
 
@@ -257,7 +257,7 @@ This page is static markdown.
 			'/project/pages/docs/beads.mdx?markless-resume',
 		]) {
 			const code = await transformMdxRoute(
-				`import Necklace from '../../components/Necklace.tsrx';
+				`import Necklace from '../../components/Necklace.tsui';
 
 # Beads
 
@@ -278,7 +278,7 @@ This page is static markdown.
 	it('composed and resume routes install the async planes loader before any island resumes', async () => {
 		for (const id of ['/project/pages/docs/weather.mdx', '/project/pages/docs/weather.mdx?markless-resume']) {
 			const code = await transformMdxRoute(
-				`import Forecast from '../../components/Forecast.tsrx';
+				`import Forecast from '../../components/Forecast.tsui';
 
 # Weather
 
@@ -304,7 +304,7 @@ This page is static markdown.
 
 	it('links MDX child render data through the materialized route context', async () => {
 		const code = await transformMdxRoute(
-			`import InteractiveCounter from '../../components/InteractiveCounter.tsrx';
+			`import InteractiveCounter from '../../components/InteractiveCounter.tsui';
 
 <InteractiveCounter />
 `,
@@ -312,7 +312,7 @@ This page is static markdown.
 		);
 
 		expect(code).toContain(
-			'../../components/InteractiveCounter.tsrx?markless-render-data&markless-reached-from=%2Fproject%2Fpages%2Fdocs%2F%5B...slug%5D.mdx',
+			'../../components/InteractiveCounter.tsui?markless-render-data&markless-reached-from=%2Fproject%2Fpages%2Fdocs%2F%5B...slug%5D.mdx',
 		);
 		expect(code).toContain('modules[0].marklessPrerenderData');
 		expect(code).not.toContain('modules[0].marklessRenderData');
@@ -320,8 +320,8 @@ This page is static markdown.
 
 	it('navigation modules load render data without server-rendering component imports', async () => {
 		const code = await transformMdxRoute(
-			`import Summary from '../../components/Summary.tsrx';
-import Choices from '../../components/Choices.tsrx';
+			`import Summary from '../../components/Summary.tsui';
+import Choices from '../../components/Choices.tsui';
 
 # Options
 
@@ -337,8 +337,8 @@ import Choices from '../../components/Choices.tsrx';
 		expect(code).not.toContain('renderSsr');
 		expect(code).toContain('renderData: marklessMdxRenderData');
 		expect(code).toContain('loadSymbol: marklessMdxLoadSymbol');
-		expect(code).toContain('Choices.tsrx?markless-symbols');
-		expect(code).toContain('Summary.tsrx?markless-render-data');
+		expect(code).toContain('Choices.tsui?markless-symbols');
+		expect(code).toContain('Summary.tsui?markless-render-data');
 		expect(code).toContain('"label": "Pick one"');
 		expect(code).toContain('"count": 3');
 		expect(code).toContain('globalThis.__marklessOverlay ??=');
@@ -346,7 +346,7 @@ import Choices from '../../components/Choices.tsrx';
 
 	it('resume modules leave component render data lazy and omit server rendering', async () => {
 		const code = await transformMdxRoute(
-			`import Meter from './Meter.tsrx';\n\n<Meter value={8} />`,
+			`import Meter from './Meter.tsui';\n\n<Meter value={8} />`,
 			'/project/pages/meter.mdx?markless-resume',
 		);
 		expect(code).not.toContain('import Meter from');
@@ -358,20 +358,20 @@ import Choices from '../../components/Choices.tsrx';
 			'tryResumeMdxScalar(input, marklessMdxLoadScalarPlan, marklessMdxLoadSymbol)',
 		);
 		expect(code).toContain('loadScalarActionPlan');
-		expect(code).toContain('./Meter.tsrx?markless-symbols&markless-scalar-plans');
+		expect(code).toContain('./Meter.tsui?markless-symbols&markless-scalar-plans');
 		expect(code).toContain('renderData: marklessMdxRenderData');
 		expect(code).toContain(
-			`return Promise.all([import(${JSON.stringify(servedRenderDataSourceReference('./Meter.tsrx?markless-render-data'))})])`,
+			`return Promise.all([import(${JSON.stringify(servedRenderDataSourceReference('./Meter.tsui?markless-render-data'))})])`,
 		);
 		expect(code).toContain('modules[0].marklessPrerenderData');
 	});
 
 	// The host reads storage seeds off the page artifact, which for an MDX route is
-	// the composed module, not the .tsrx child that declared the cell.
-	it('gathers each TSRX child storage seed onto the MDX page artifact', async () => {
+	// the composed module, not the .tsui child that declared the cell.
+	it('gathers each TSUI child storage seed onto the MDX page artifact', async () => {
 		const code = await transformMdxRoute(
-			`import ThemeToggle from '../../components/ThemeToggle.tsrx';
-import Density from '../../components/Density.tsrx';
+			`import ThemeToggle from '../../components/ThemeToggle.tsui';
+import Density from '../../components/Density.tsui';
 
 <ThemeToggle />
 
@@ -388,10 +388,10 @@ import Density from '../../components/Density.tsrx';
 		expect(code).toContain('storageSeeds: marklessMdxStorageSeeds');
 	});
 
-	it('reads TSRX imports and component placeholders from the MDX AST', async () => {
+	it('reads TSUI imports and component placeholders from the MDX AST', async () => {
 		const code = await transformMdxRoute(
 			`import InteractiveCounter
-  from '../../components/InteractiveCounter.tsrx';
+  from '../../components/InteractiveCounter.tsui';
 
 # Body
 
@@ -402,14 +402,14 @@ import Density from '../../components/Density.tsrx';
 		);
 
 		expect(code).toContain(
-			`import InteractiveCounter from "../../components/InteractiveCounter.tsrx";`,
+			`import InteractiveCounter from "../../components/InteractiveCounter.tsui";`,
 		);
 		expect(code).toContain('renderMdxChild(marklessMdxChildren, InteractiveCounter');
 	});
 
-	it('creates a separate placement for each repeated TSRX child', async () => {
+	it('creates a separate placement for each repeated TSUI child', async () => {
 		const code = await transformMdxRoute(
-			`import InteractiveCounter from '../../components/InteractiveCounter.tsrx';
+			`import InteractiveCounter from '../../components/InteractiveCounter.tsui';
 
 <InteractiveCounter />
 
@@ -424,9 +424,9 @@ import Density from '../../components/Density.tsrx';
 		expect(code).toContain('"m1:"');
 	});
 
-	it('passes literal-safe MDX props to TSRX components', async () => {
+	it('passes literal-safe MDX props to TSUI components', async () => {
 		const code = await transformMdxRoute(
-			`import Callout from '../../components/Callout.tsrx';
+			`import Callout from '../../components/Callout.tsui';
 
 <Callout title="Docs" featured count={2} tone={"info"} />
 `,
@@ -443,7 +443,7 @@ import Density from '../../components/Density.tsrx';
 
 	it('passes static MDX children as rendered HTML with their element tags', async () => {
 		const code = await transformMdxRoute(
-			`import Callout from '../../components/Callout.tsrx';
+			`import Callout from '../../components/Callout.tsui';
 
 <Callout title="Docs">
 Nested **copy**.
@@ -458,7 +458,7 @@ Nested **copy**.
 
 	it('names no children element tags for a component placed without children', async () => {
 		const code = await transformMdxRoute(
-			`import Callout from '../../components/Callout.tsrx';\n\n<Callout title="Docs" />\n`,
+			`import Callout from '../../components/Callout.tsui';\n\n<Callout title="Docs" />\n`,
 			'/project/pages/docs/bare.mdx',
 		);
 
@@ -496,7 +496,7 @@ Text
 
 	it('renders lowercase JSX tags as static HTML elements with their literal attributes', async () => {
 		const code = await transformMdxRoute(
-			`import Callout from '../../components/Callout.tsrx';
+			`import Callout from '../../components/Callout.tsui';
 
 <details class="admonition" open>
 <summary>More</summary>
@@ -521,7 +521,7 @@ Hidden **copy** and <kbd data-key={"c"}>Ctrl</kbd>.
 	it('still rejects an imported component nested inside a lowercase tag', async () => {
 		await expect(
 			transformMdxRoute(
-				`import Callout from '../../components/Callout.tsrx';
+				`import Callout from '../../components/Callout.tsui';
 
 <div>
 <Callout title="Docs" />
@@ -529,13 +529,13 @@ Hidden **copy** and <kbd data-key={"c"}>Ctrl</kbd>.
 `,
 				'/project/pages/docs/[...slug].mdx',
 			),
-		).rejects.toThrow('only supports imported TSRX components as route-level MDX elements');
+		).rejects.toThrow('only supports imported TSUI components as route-level MDX elements');
 	});
 
 	it('rejects MDX spread attributes because Markless cannot preserve their scope safely', async () => {
 		await expect(
 			transformMdxRoute(
-				`import Callout from '../../components/Callout.tsrx';
+				`import Callout from '../../components/Callout.tsui';
 
 <Callout {...props} />
 `,
@@ -547,7 +547,7 @@ Hidden **copy** and <kbd data-key={"c"}>Ctrl</kbd>.
 	it('rejects non-literal MDX expressions instead of executing route JavaScript', async () => {
 		await expect(
 			transformMdxRoute(
-				`import Callout from '../../components/Callout.tsrx';
+				`import Callout from '../../components/Callout.tsui';
 
 <Callout count={props.count} />
 `,
@@ -556,7 +556,7 @@ Hidden **copy** and <kbd data-key={"c"}>Ctrl</kbd>.
 		).rejects.toThrow('Markless Router MDX only supports literal-safe expressions');
 	});
 
-	it('diagnoses non-.tsrx MDX component imports explicitly', async () => {
+	it('diagnoses non-.tsui MDX component imports explicitly', async () => {
 		await expect(
 			transformMdxRoute(
 				`import Callout from '../../components/Callout.ts';
@@ -565,32 +565,32 @@ Hidden **copy** and <kbd data-key={"c"}>Ctrl</kbd>.
 `,
 				'/project/pages/docs/[...slug].mdx',
 			),
-		).rejects.toThrow('default imports from .tsrx files only');
+		).rejects.toThrow('default imports from .tsui files only');
 	});
 
-	it('tells the author the default import to write for a named .tsrx import', async () => {
+	it('tells the author the default import to write for a named .tsui import', async () => {
 		await expect(
 			transformMdxRoute(
-				`import { Sidebar as DocsNav } from '../../components/docs/Sidebar.tsrx';
+				`import { Sidebar as DocsNav } from '../../components/docs/Sidebar.tsui';
 
 <DocsNav />
 `,
 				'/project/pages/docs/[...slug].mdx',
 			),
 		).rejects.toThrow(
-			"Write `import DocsNav from '../../components/docs/Sidebar.tsrx';` and make Sidebar the file's `export default`",
+			"Write `import DocsNav from '../../components/docs/Sidebar.tsui';` and make Sidebar the file's `export default`",
 		);
 	});
 
-	it('tells the author to split a .tsrx import that names more than one binding', async () => {
+	it('tells the author to split a .tsui import that names more than one binding', async () => {
 		await expect(
 			transformMdxRoute(
-				`import Callout, { tones } from '../../components/Callout.tsrx';
+				`import Callout, { tones } from '../../components/Callout.tsui';
 
 <Callout />
 `,
 				'/project/pages/docs/[...slug].mdx',
 			),
-		).rejects.toThrow("Write `import Callout from '../../components/Callout.tsrx';` alone");
+		).rejects.toThrow("Write `import Callout from '../../components/Callout.tsui';` alone");
 	});
 });

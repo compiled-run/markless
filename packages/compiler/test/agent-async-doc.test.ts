@@ -25,7 +25,7 @@ test('the page has tsrx examples to check', () => {
 test.each(blocks.map((block, index) => [index, 'value' in block ? String(block.value) : '']))(
 	'tsrx block %i compiles as a whole component with no errors',
 	async (index, source) => {
-		const result = await compileTsrxModule({ filename: `src/block-${index}.tsrx`, source, symbols: [] });
+		const result = await compileTsrxModule({ filename: `src/block-${index}.tsui`, source, symbols: [] });
 		const errors = collectTsrxModuleDiagnostics(result).filter((diagnostic) => diagnostic.severity === 'error');
 		expect(errors.map((diagnostic) => `${diagnostic.code}: ${diagnostic.message}`)).toEqual([]);
 	},

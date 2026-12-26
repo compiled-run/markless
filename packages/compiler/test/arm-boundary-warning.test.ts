@@ -3,7 +3,7 @@ import { collectTsrxModuleDiagnostics, compileTsrxModule } from '../src/index.ts
 import { collectTsrxAuthorWarnings } from '../src/type-service.ts';
 
 const CODE = 'MARKLESS_BRANCH_ARM_RENDERS_IN_BROWSER';
-const FILENAME = 'src/JobPage.tsrx';
+const FILENAME = 'src/JobPage.tsui';
 
 const COMPONENTS = `
 import { computed, state } from '@markless/core';

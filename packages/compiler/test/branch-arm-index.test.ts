@@ -77,7 +77,7 @@ async function flipModule(filename: string, source: string) {
 }
 
 test('an @else if chain is one branch site picked by an index computed over every test', async () => {
-	const graph = await buildSemanticGraph({ filename: 'src/Battery.tsrx', source: chainSource });
+	const graph = await buildSemanticGraph({ filename: 'src/Battery.tsui', source: chainSource });
 	expect(graph.branchSites).toHaveLength(1);
 	const [site] = graph.branchSites;
 	expect(site).toMatchObject({
@@ -118,7 +118,7 @@ test('an @else if chain is one branch site picked by an index computed over ever
 });
 
 test('the chain flip module rebuilds the indexed arm from compiled markup, never by escalation', async () => {
-	const { result, pick } = await flipModule('src/Battery.tsrx', chainSource);
+	const { result, pick } = await flipModule('src/Battery.tsui', chainSource);
 	expect(result.protocolView.branches?.[0]).toEqual(
 		expect.objectContaining({
 			armTests: [0, 1, 2],
@@ -132,7 +132,7 @@ test('the chain flip module rebuilds the indexed arm from compiled markup, never
 
 test('a chain with no final @else ends in an empty arm the index computed answers when every test fails', async () => {
 	const graph = await buildSemanticGraph({
-		filename: 'src/Forecast.tsrx',
+		filename: 'src/Forecast.tsui',
 		source: alternateChainSource,
 	});
 	expect(graph.branchSites).toHaveLength(1);
@@ -149,7 +149,7 @@ test('a chain with no final @else ends in an empty arm the index computed answer
 		'state:temperature',
 		'state:windy',
 	]);
-	const { result, pick } = await flipModule('src/Forecast.tsrx', alternateChainSource);
+	const { result, pick } = await flipModule('src/Forecast.tsui', alternateChainSource);
 	expect(result.renderData?.branches[0]).toEqual(
 		expect.objectContaining({ declaredEmptyArms: [3] }),
 	);
@@ -159,7 +159,7 @@ test('a chain with no final @else ends in an empty arm the index computed answer
 
 test('a @switch whose case tests are expressions is picked by an index computed, like switch compares them', async () => {
 	const graph = await buildSemanticGraph({
-		filename: 'src/Battery.tsrx',
+		filename: 'src/Battery.tsui',
 		source: conditionSwitchSource,
 	});
 	expect(graph.branchSites).toHaveLength(1);
@@ -181,7 +181,7 @@ test('a @switch whose case tests are expressions is picked by an index computed,
 			local: { name: 'charge', members: [] },
 		},
 	]);
-	const { result, pick } = await flipModule('src/Battery.tsrx', conditionSwitchSource);
+	const { result, pick } = await flipModule('src/Battery.tsui', conditionSwitchSource);
 	expect(result.protocolView.branches?.[0]).toEqual(
 		expect.objectContaining({ armTests: [0, 1, 2] }),
 	);
@@ -191,7 +191,7 @@ test('a @switch whose case tests are expressions is picked by an index computed,
 
 test('a @switch with no @default and a non-literal case answers one past the last arm when nothing matches', async () => {
 	const graph = await buildSemanticGraph({
-		filename: 'src/Mode.tsrx',
+		filename: 'src/Mode.tsui',
 		source: `
 import { state } from '@markless/core';
 const NIGHT = 'night';
@@ -215,7 +215,7 @@ export function Mode() @{
 
 test('a plain @if/@else and a literal-case @switch keep their value-picked arms', async () => {
 	const graph = await buildSemanticGraph({
-		filename: 'src/Plain.tsrx',
+		filename: 'src/Plain.tsui',
 		source: `
 import { state } from '@markless/core';
 export function Plain() @{
@@ -241,7 +241,7 @@ export function Plain() @{
 
 test('a @switch whose index computed cannot be minted never reads the bare discriminant against arm indexes', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/Tabs.tsrx',
+		filename: 'src/Tabs.tsui',
 		source: `
 import { state } from '@markless/core';
 export function Tabs() @{

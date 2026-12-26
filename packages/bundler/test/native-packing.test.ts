@@ -138,7 +138,7 @@ test('the deprecated experimentalNativePacking alias still decides packing and w
 
 test('route query roots pack their lazy actions without assuming a pages directory', async () => {
 	const root = '/workspace';
-	const alpha = `${root}/screens/alpha.tsrx?markless-route`;
+	const alpha = `${root}/screens/alpha.tsui?markless-route`;
 	const beta = `${root}/elsewhere/beta.mdx?markless-route`;
 	const sources: Record<string, string> = {
 		[`${root}/entry.js`]: `export const alpha=()=>import(${JSON.stringify(alpha)});export const beta=()=>import(${JSON.stringify(beta)});`,
@@ -178,8 +178,8 @@ test('route query roots pack their lazy actions without assuming a pages directo
 
 test('dynamic-only modules outside every route stay out of the eager pack until import()', async () => {
 	const root = '/workspace';
-	const alpha = `${root}/pages/alpha.tsrx?markless-route`;
-	const beta = `${root}/pages/beta.tsrx?markless-route`;
+	const alpha = `${root}/pages/alpha.tsui?markless-route`;
+	const beta = `${root}/pages/beta.tsui?markless-route`;
 	const sources: Record<string, string> = {
 		[`${root}/entry.js`]: `import {navigate} from "/workspace/router.js";export {navigate};export const alpha=()=>import(${JSON.stringify(alpha)});export const beta=()=>import(${JSON.stringify(beta)});`,
 		[`${root}/router.js`]:
@@ -256,7 +256,7 @@ test('dynamic-only modules outside every route stay out of the eager pack until 
 });
 
 test('a route artifact source keeps literal symbol imports in the resolver its symbols pass publishes', async () => {
-	const filename = '/workspace/pages/home.tsrx';
+	const filename = '/workspace/pages/home.tsui';
 	const tallies = ['north', 'south', 'east', 'west', 'up', 'down', 'left', 'right', 'near'];
 	const source = `import { state } from '@markless/core';
 export default function Home() @{
@@ -282,7 +282,7 @@ ${tallies.map((name) => `\t\t<button type="button" onClick={() => ${name}++}>{${
 
 test('critical packs lead with the V8 eager-compile hint; deferred and lazy chunks do not', async () => {
 	const root = '/workspace';
-	const alpha = `${root}/pages/alpha.tsrx?markless-route`;
+	const alpha = `${root}/pages/alpha.tsui?markless-route`;
 	const deferredRuntime = `${root}/packages/web/src/resume-branches.ts`;
 	const dispatch = ['web/resume-runtime', 'web/resume-events'];
 	const sources: Record<string, string> = {
@@ -343,7 +343,7 @@ test('critical packs lead with the V8 eager-compile hint; deferred and lazy chun
 
 test('an app splits the same way however long the path of its folder is', async () => {
 	const packsIn = async (root: string) => {
-		const page = (name: string) => `${root}/pages/${name}.tsrx?markless-route`;
+		const page = (name: string) => `${root}/pages/${name}.tsui?markless-route`;
 		const mentions = Array.from({ length: 40 }, (_, at) => JSON.stringify(`${root}/part-${at}`));
 		const sources: Record<string, string> = {
 			[`${root}/entry.js`]: ['alpha', 'beta']
@@ -374,10 +374,10 @@ test('an app splits the same way however long the path of its folder is', async 
 
 test('packed init exports carry no trace of the build directory', async () => {
 	const root = '/home/ci/repo/app';
-	const shared = `\0virtual:markless:resolver:${encodeURIComponent(`${root}/shared.tsrx`)}`;
-	const linked = `\0virtual:markless:resolver:${encodeURIComponent('/home/ci/repo/lib/linked.tsrx')}`;
-	const alpha = `${root}/alpha.tsrx?markless-route`;
-	const beta = `${root}/beta.tsrx?markless-route`;
+	const shared = `\0virtual:markless:resolver:${encodeURIComponent(`${root}/shared.tsui`)}`;
+	const linked = `\0virtual:markless:resolver:${encodeURIComponent('/home/ci/repo/lib/linked.tsui')}`;
+	const alpha = `${root}/alpha.tsui?markless-route`;
+	const beta = `${root}/beta.tsui?markless-route`;
 	const sources: Record<string, string> = {
 		[`${root}/entry.js`]: `export const alpha=()=>import(${JSON.stringify(alpha)});export const beta=()=>import(${JSON.stringify(beta)});`,
 		[alpha]: `import {read} from ${JSON.stringify(shared)};import {tag} from ${JSON.stringify(linked)};export const run=()=>tag(read("alpha"));`,

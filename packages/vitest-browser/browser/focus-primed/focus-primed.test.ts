@@ -3,11 +3,11 @@ import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
 import { executedModules, resetExecutedModules } from '../support/progressive-helpers.ts';
 import { watchForThrows } from '../demand-load-replay/counting.ts';
-import ClientPage from './client-page.tsrx';
-import DescendantPage from './descendant-page.tsrx';
-import KeylessPage from './keyless-page.tsrx';
-import RacePage from './race-page.tsrx';
-import ServedPage from './served-page.tsrx';
+import ClientPage from './client-page.tsui';
+import DescendantPage from './descendant-page.tsui';
+import KeylessPage from './keyless-page.tsui';
+import RacePage from './race-page.tsui';
+import ServedPage from './served-page.tsui';
 
 // A key event can only reach an element that already holds focus, and focus
 // arrives first. These pin that the focus, not the first keystroke, spends the

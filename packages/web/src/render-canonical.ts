@@ -55,7 +55,7 @@ export async function renderCanonicalClientOutput(
 	}
 	if (!component.renderSsr) {
 		throw new TypeError(
-			'render(App) requires a compiled TSRX artifact with a canonical render surface.',
+			'render(App) requires a compiled TSUI artifact with a canonical render surface.',
 		);
 	}
 	const output = await component.renderSsr(undefined, {

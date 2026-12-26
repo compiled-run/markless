@@ -1,13 +1,13 @@
 import { page } from 'vite-plus/test/browser';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import AloofPage from './aloof-page.tsrx';
-import EmptyPage from './empty-page.tsrx';
-import FirstResolverPage from './first-resolver-page.tsrx';
-import NestedPage from './nested-page.tsrx';
-import SeededPage from './no-writer-page.tsrx';
-import RootlessPage from './rootless-page.tsrx';
-import SeededRootPage from './seeded-page.tsrx';
+import AloofPage from './aloof-page.tsui';
+import EmptyPage from './empty-page.tsui';
+import FirstResolverPage from './first-resolver-page.tsui';
+import NestedPage from './nested-page.tsui';
+import SeededPage from './no-writer-page.tsui';
+import RootlessPage from './rootless-page.tsui';
+import SeededRootPage from './seeded-page.tsui';
 
 /**
  * A widget-scope `shared()` collection no component body ever writes, pushed to

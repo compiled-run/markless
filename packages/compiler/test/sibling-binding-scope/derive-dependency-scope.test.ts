@@ -33,7 +33,7 @@ export default function Writer() @{
 `;
 
 test('each sibling derive keeps only the cells its own body reads', async () => {
-	const compiled = await compileModule('src/Siblings.tsrx', SIBLINGS);
+	const compiled = await compileModule('src/Siblings.tsui', SIBLINGS);
 
 	expect(errorCodes(compiled)).toEqual([]);
 	expect(dependencyEdges(bindingOf(compiled, 'Reader', 'label'))).toEqual([
@@ -45,7 +45,7 @@ test('each sibling derive keeps only the cells its own body reads', async () => 
 });
 
 test('each declaring component mints its own id for the shared local name', async () => {
-	const compiled = await compileModule('src/Siblings.tsrx', SIBLINGS);
+	const compiled = await compileModule('src/Siblings.tsui', SIBLINGS);
 
 	expect(bindingOf(compiled, 'Reader', 's')?.id).toBe('state:Reader.s');
 	expect(bindingOf(compiled, 'Writer', 's')?.id).toBe('state:Writer.s');
@@ -57,7 +57,7 @@ test('each declaring component mints its own id for the shared local name', asyn
 
 test('a derive still collects every cell its own body reads', async () => {
 	const compiled = await compileModule(
-		'src/Multi.tsrx',
+		'src/Multi.tsui',
 		`
 import { computed, state } from '@markless/core';
 
@@ -90,7 +90,7 @@ export default function Large() @{
 
 test('a shared-factory cell still reaches the sibling derives that read it', async () => {
 	const compiled = await compileModule(
-		'src/Widget.tsrx',
+		'src/Widget.tsui',
 		`
 import { computed, shared, state } from '@markless/core';
 
@@ -122,18 +122,18 @@ export default function Writer() @{
 
 	expect(errorCodes(compiled)).toEqual([]);
 	expect(dependencyEdges(bindingOf(compiled, 'Reader', 'label'))).toEqual([
-		'shared:src/Widget.tsrx#widget/state:w:theme',
+		'shared:src/Widget.tsui#widget/state:w:theme',
 		'state:Reader.s:tick',
 	]);
 	expect(dependencyEdges(bindingOf(compiled, 'Writer', 'label'))).toEqual([
-		'shared:src/Widget.tsrx#widget/state:w:theme',
+		'shared:src/Widget.tsui#widget/state:w:theme',
 		'state:Writer.s:beat',
 	]);
 });
 
 test('a derive chained onto a sibling-named derive stays inside its own part', async () => {
 	const compiled = await compileModule(
-		'src/Chained.tsrx',
+		'src/Chained.tsui',
 		`
 import { computed, state } from '@markless/core';
 

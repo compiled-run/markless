@@ -9,7 +9,7 @@ import { compileTsrxModule } from '../src/index.ts';
  */
 async function compile(source: string) {
 	return compileTsrxModule({
-		filename: 'src/story.tsrx',
+		filename: 'src/story.tsui',
 		omitAuthoredSource: true,
 		symbols: [],
 		source,

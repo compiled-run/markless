@@ -71,7 +71,7 @@ async function compileWithFamily(consumerFilename: string, consumerSource: strin
 			source: consumerHelpers,
 			importSource: './consumer-helpers.ts',
 		},
-		{ filename: 'src/family.tsrx', source: family, importSource: './family.tsrx' },
+		{ filename: 'src/family.tsui', source: family, importSource: './family.tsui' },
 		{ filename: consumerFilename, source: consumerSource },
 	]);
 	const consumer = results.at(-1);
@@ -84,7 +84,7 @@ async function compileWithFamily(consumerFilename: string, consumerSource: strin
 // the method performs into a graph write.
 test('the family module still inlines its own shared() method', async () => {
 	const { familyModule } = await compileWithFamily(
-		'src/unused.tsrx',
+		'src/unused.tsui',
 		`export default function Page() @{ <span>x</span> }`,
 	);
 
@@ -95,16 +95,16 @@ test('the family module still inlines its own shared() method', async () => {
 	// The body was copied in, the write it performs was lowered, and the import
 	// the body needs travelled with it, because all three live in one file.
 	expect(handler?.source).toContain('context.graph.write(');
-	expect(handler?.source).toContain('shared:src/family.tsrx#toaster/state:s');
+	expect(handler?.source).toContain('shared:src/family.tsui#toaster/state:s');
 	expect(handler?.source).toContain('from "./family-helpers.ts"');
 });
 
 // The definition module's own import travels with the copied body, rebased to the consumer.
 test("a consumer calling a shared() method carries the definition file's import", async () => {
 	const { consumer } = await compileWithFamily(
-		'src/absent.tsrx',
+		'src/absent.tsui',
 		`
-import { toaster } from './family.tsrx';
+import { toaster } from './family.tsui';
 
 export default function Page() @{
 	const s = toaster();
@@ -121,9 +121,9 @@ export default function Page() @{
 
 test('a consumer in another folder gets the import rebased to its own path', async () => {
 	const { consumer } = await compileWithFamily(
-		'src/pages/deep.tsrx',
+		'src/pages/deep.tsui',
 		`
-import { toaster } from '../family.tsrx';
+import { toaster } from '../family.tsui';
 
 export default function Page() @{
 	const s = toaster();
@@ -139,9 +139,9 @@ export default function Page() @{
 
 test('a consumer that imports the same binding itself compiles with one import of it', async () => {
 	const { consumer } = await compileWithFamily(
-		'src/same.tsrx',
+		'src/same.tsui',
 		`
-import { toaster } from './family.tsrx';
+import { toaster } from './family.tsui';
 import { announce } from './family-helpers.ts';
 
 export default function Page() @{
@@ -159,8 +159,8 @@ export default function Page() @{
 test("a method naming the definition file's module-scope constant carries it", async () => {
 	const results = await compileTsrxModulesWithInterfaces([
 		{
-			filename: 'src/bell.tsrx',
-			importSource: './bell.tsrx',
+			filename: 'src/bell.tsui',
+			importSource: './bell.tsui',
 			source: `
 import { shared, state } from '@markless/core';
 
@@ -173,9 +173,9 @@ export const bell = shared(() => {
 `,
 		},
 		{
-			filename: 'src/door.tsrx',
+			filename: 'src/door.tsui',
 			source: `
-import { bell } from './bell.tsrx';
+import { bell } from './bell.tsui';
 
 export default function Door() @{
 	const b = bell();
@@ -195,9 +195,9 @@ export default function Door() @{
 // cannot hold both, and by name alone the copy would call the consumer's.
 test('a consumer import of another binding under the same name is refused', async () => {
 	const { consumer } = await compileWithFamily(
-		'src/capture.tsrx',
+		'src/capture.tsui',
 		`
-import { toaster } from './family.tsrx';
+import { toaster } from './family.tsui';
 import { announce } from './consumer-helpers.ts';
 
 export default function Page() @{
@@ -210,7 +210,7 @@ export default function Page() @{
 	const refusals = errors(consumer).filter((item) => item.code === CROSS_MODULE_CODE);
 	expect(refusals).toHaveLength(1);
 	expect(refusals[0]?.message).toContain('"announce"');
-	expect(refusals[0]?.message).toContain('src/family.tsrx');
+	expect(refusals[0]?.message).toContain('src/family.tsui');
 	expect(refusals[0]?.message).toContain('./consumer-helpers.ts');
 });
 
@@ -227,13 +227,13 @@ export default function Child({ onPick }) @{
 			source: familyHelpers,
 			importSource: './family-helpers.ts',
 		},
-		{ filename: 'src/family.tsrx', source: family, importSource: './family.tsrx' },
-		{ filename: 'src/child.tsrx', source: child, importSource: './child.tsrx' },
+		{ filename: 'src/family.tsui', source: family, importSource: './family.tsui' },
+		{ filename: 'src/child.tsui', source: child, importSource: './child.tsui' },
 		{
-			filename: 'src/callback.tsrx',
+			filename: 'src/callback.tsui',
 			source: `
-import Child from './child.tsrx';
-import { toaster } from './family.tsrx';
+import Child from './child.tsui';
+import { toaster } from './family.tsui';
 
 export default function Page() @{
 	const s = toaster();
@@ -254,8 +254,8 @@ export default function Page() @{
 test('a consumer calling a shared() method that only uses its own state compiles', async () => {
 	const results = await compileTsrxModulesWithInterfaces([
 		{
-			filename: 'src/tray.tsrx',
-			importSource: './tray.tsrx',
+			filename: 'src/tray.tsui',
+			importSource: './tray.tsui',
 			source: `
 import { shared, state } from '@markless/core';
 
@@ -281,9 +281,9 @@ export const tray = shared(() => {
 `,
 		},
 		{
-			filename: 'src/desk.tsrx',
+			filename: 'src/desk.tsui',
 			source: `
-import { tray } from './tray.tsrx';
+import { tray } from './tray.tsui';
 
 export default function Desk() @{
 	const t = tray();
@@ -305,7 +305,7 @@ export default function Desk() @{
 	// The method's own Date stays a plain local; only the state write is lowered.
 	expect(handlers[2]?.source).toContain('at.setFullYear(2001)');
 	for (const handler of handlers) {
-		expect(handler.source).toContain('graphNodeId: "shared:src/tray.tsrx#tray/state:slot"');
+		expect(handler.source).toContain('graphNodeId: "shared:src/tray.tsui#tray/state:slot"');
 	}
 });
 
@@ -313,9 +313,9 @@ export default function Desk() @{
 // inversion is keyed on the mark, not on there being a shared() anywhere.
 test('a consumer that only reads the shared instance still compiles', async () => {
 	const { consumer } = await compileWithFamily(
-		'src/read-only.tsrx',
+		'src/read-only.tsui',
 		`
-import { toaster } from './family.tsrx';
+import { toaster } from './family.tsui';
 
 export default function Page() @{
 	const s = toaster();
@@ -333,7 +333,7 @@ export default function Page() @{
 // all. Both halves are stated instead of performed.
 test('an exported module-level function that resolves a shared() definition is refused', async () => {
 	const compiled = await compileTsrxModule({
-		filename: 'src/leaky.tsrx',
+		filename: 'src/leaky.tsui',
 		source: `
 import { shared, state } from '@markless/core';
 
@@ -370,7 +370,7 @@ export default function Family() @{
 // spelling, and the refusal above must not reach it.
 test('a component body resolving the same definition is not refused', async () => {
 	const compiled = await compileTsrxModule({
-		filename: 'src/clean.tsrx',
+		filename: 'src/clean.tsui',
 		source: `
 import { shared, state } from '@markless/core';
 
@@ -401,8 +401,8 @@ export default function Family() @{
 test('a helper declared inside the shared() callback is still refused, naming it', async () => {
 	const results = await compileTsrxModulesWithInterfaces([
 		{
-			filename: 'src/chime.tsrx',
-			importSource: './chime.tsrx',
+			filename: 'src/chime.tsui',
+			importSource: './chime.tsui',
 			source: `
 import { shared, state } from '@markless/core';
 
@@ -414,9 +414,9 @@ export const chime = shared(() => {
 `,
 		},
 		{
-			filename: 'src/hall.tsrx',
+			filename: 'src/hall.tsui',
 			source: `
-import { chime } from './chime.tsrx';
+import { chime } from './chime.tsui';
 
 export default function Hall() @{
 	const c = chime();
@@ -429,7 +429,7 @@ export default function Hall() @{
 	const refusals = errors(results.at(-1)!).filter((item) => item.code === CROSS_MODULE_CODE);
 	expect(refusals).toHaveLength(1);
 	expect(refusals[0]?.message).toContain('"tone"');
-	expect(refusals[0]?.suggestions[0]?.message).toContain('In src/chime.tsrx, move "tone" to module scope');
+	expect(refusals[0]?.suggestions[0]?.message).toContain('In src/chime.tsui, move "tone" to module scope');
 });
 
 test('two adopted methods are each carried only what their own body names', async () => {
@@ -437,8 +437,8 @@ test('two adopted methods are each carried only what their own body names', asyn
 		{ filename: 'src/fmt-a.ts', importSource: './fmt-a.ts', source: `export const fmt = (t) => 'a:' + t;\n` },
 		{ filename: 'src/fmt-b.ts', importSource: './fmt-b.ts', source: `export const fmt = (t) => 'b:' + t;\n` },
 		{
-			filename: 'src/left.tsrx',
-			importSource: './left.tsrx',
+			filename: 'src/left.tsui',
+			importSource: './left.tsui',
 			source: `
 import { shared, state } from '@markless/core';
 import { fmt } from './fmt-a.ts';
@@ -450,8 +450,8 @@ export const left = shared(() => {
 `,
 		},
 		{
-			filename: 'src/right.tsrx',
-			importSource: './right.tsrx',
+			filename: 'src/right.tsui',
+			importSource: './right.tsui',
 			source: `
 import { computed, shared, state } from '@markless/core';
 import { fmt } from './fmt-b.ts';
@@ -464,10 +464,10 @@ export const right = shared(() => {
 `,
 		},
 		{
-			filename: 'src/both.tsrx',
+			filename: 'src/both.tsui',
 			source: `
-import { left } from './left.tsrx';
-import { right } from './right.tsrx';
+import { left } from './left.tsui';
+import { right } from './right.tsui';
 
 export default function Both() @{
 	const l = left();
@@ -491,8 +491,8 @@ test.each([
 ])('a method using %s of its module is refused, since each handler would get its own', async (_label, declaration, body, name) => {
 	const results = await compileTsrxModulesWithInterfaces([
 		{
-			filename: 'src/ticket.tsrx',
-			importSource: './ticket.tsrx',
+			filename: 'src/ticket.tsui',
+			importSource: './ticket.tsui',
 			source: `
 import { shared, state } from '@markless/core';
 
@@ -505,9 +505,9 @@ export const ticket = shared(() => {
 `,
 		},
 		{
-			filename: 'src/counter.tsrx',
+			filename: 'src/counter.tsui',
 			source: `
-import { ticket } from './ticket.tsrx';
+import { ticket } from './ticket.tsui';
 
 export default function Counter() @{
 	const t = ticket();
@@ -545,8 +545,8 @@ export const bell = shared(() => {
 async function compileDecorated(consumer: string) {
 	const results = await compileTsrxModulesWithInterfaces([
 		{ filename: 'src/fmt.ts', importSource: './fmt.ts', source: `export const format = (t: string) => '<' + t + '>';\n` },
-		{ filename: 'src/bell.tsrx', importSource: './bell.tsrx', source: decorated },
-		{ filename: 'src/door.tsrx', source: consumer },
+		{ filename: 'src/bell.tsui', importSource: './bell.tsui', source: decorated },
+		{ filename: 'src/door.tsui', source: consumer },
 	]);
 	const door = results.at(-1)!;
 	return { door, handler: door.symbolModules.modules.find((item) => item.kind === 'event-handler')?.source ?? '' };
@@ -554,7 +554,7 @@ async function compileDecorated(consumer: string) {
 
 test('a constant built from another constant, and a helper whose callback shadows an import, both travel', async () => {
 	const { door, handler } = await compileDecorated(`
-import { bell } from './bell.tsrx';
+import { bell } from './bell.tsui';
 
 export default function Door() @{
 	const b = bell();
@@ -569,7 +569,7 @@ export default function Door() @{
 
 test("the calling file's own import of the same binding, unused by the handler, does not stop the carry", async () => {
 	const { door, handler } = await compileDecorated(`
-import { bell } from './bell.tsrx';
+import { bell } from './bell.tsui';
 import { format } from './fmt.ts';
 
 export default function Door() @{
@@ -592,8 +592,8 @@ for (const [label, call] of [
 	test(`a handler reading its own element() handle beside a foreign method called ${label} compiles`, async () => {
 		const results = await compileTsrxModulesWithInterfaces([
 			{
-				filename: 'src/tabs.tsrx',
-				importSource: './tabs.tsrx',
+				filename: 'src/tabs.tsui',
+				importSource: './tabs.tsui',
 				source: `
 import { shared, state } from '@markless/core';
 
@@ -604,10 +604,10 @@ export const tab = shared(() => {
 `,
 			},
 			{
-				filename: 'src/strip.tsrx',
+				filename: 'src/strip.tsui',
 				source: `
 import { element } from '@markless/core';
-import { tab } from './tabs.tsrx';
+import { tab } from './tabs.tsui';
 
 export default function Strip() @{
 	const pane = tab();
@@ -627,7 +627,7 @@ export default function Strip() @{
 
 test('a method called on the definition directly, with no call to it, carries the import too', async () => {
 	const { door, handler } = await compileDecorated(`
-import { bell } from './bell.tsrx';
+import { bell } from './bell.tsui';
 
 export default function Door() @{
 	<button onClick={() => bell.ring('door')}>{bell.last}</button>
@@ -645,8 +645,8 @@ test('an async method that awaits an imported client compiles when called from a
 			source: `export const authClient = { async signIn(email: string) { return { name: email }; } };\n`,
 		},
 		{
-			filename: 'src/account.tsrx',
-			importSource: './account.tsrx',
+			filename: 'src/account.tsui',
+			importSource: './account.tsui',
 			source: `
 import { shared, state } from '@markless/core';
 import { authClient } from './auth-client.ts';
@@ -664,9 +664,9 @@ export const accountState = shared(() => {
 `,
 		},
 		{
-			filename: 'src/header.tsrx',
+			filename: 'src/header.tsui',
 			source: `
-import { accountState } from './account.tsrx';
+import { accountState } from './account.tsui';
 
 export default function Header() @{
 	const account = accountState();
@@ -684,8 +684,8 @@ export default function Header() @{
 });
 
 const ledger = {
-	filename: 'src/ledger.tsrx',
-	importSource: './ledger.tsrx',
+	filename: 'src/ledger.tsui',
+	importSource: './ledger.tsui',
 	source: `
 import { shared, state } from '@markless/core';
 
@@ -711,10 +711,10 @@ async function compileLedgerConsumer(markup: string) {
 	const results = await compileTsrxModulesWithInterfaces([
 		ledger,
 		{
-			filename: 'src/desk.tsrx',
+			filename: 'src/desk.tsui',
 			source: `
 import { element } from '@markless/core';
-import { ledger } from './ledger.tsrx';
+import { ledger } from './ledger.tsui';
 
 export default function Desk() @{
 	const book = ledger();
@@ -780,8 +780,8 @@ test('an import under another name, read by an async method, is carried under th
 			source: `export async function tick(label: string) { return label + '!'; }\n`,
 		},
 		{
-			filename: 'src/timer.tsrx',
-			importSource: './timer.tsrx',
+			filename: 'src/timer.tsui',
+			importSource: './timer.tsui',
 			source: `
 import { shared, state } from '@markless/core';
 import { tick as advance } from './clock.ts';
@@ -793,10 +793,10 @@ export const timer = shared(() => {
 `,
 		},
 		{
-			filename: 'src/face.tsrx',
+			filename: 'src/face.tsui',
 			source: `
 import { element } from '@markless/core';
-import { timer } from './timer.tsrx';
+import { timer } from './timer.tsui';
 
 export default function Face() @{
 	const t = timer();
@@ -822,8 +822,8 @@ test("an import named like a platform global is carried as the definition file's
 			source: `export function link(path: string) { return '/' + path; }\n`,
 		},
 		{
-			filename: 'src/nav.tsrx',
-			importSource: './nav.tsrx',
+			filename: 'src/nav.tsui',
+			importSource: './nav.tsui',
 			source: `
 import { shared, state } from '@markless/core';
 import { link as URL } from './links.ts';
@@ -835,9 +835,9 @@ export const nav = shared(() => {
 `,
 		},
 		{
-			filename: 'src/bar.tsrx',
+			filename: 'src/bar.tsui',
 			source: `
-import { nav } from './nav.tsrx';
+import { nav } from './nav.tsui';
 
 export default function Bar() @{
 	const n = nav();
@@ -870,7 +870,7 @@ export const notes = shared(() => {
 }, { scope: 'app' });
 `;
 	const consumer = `
-import { notes } from './notes.tsrx';
+import { notes } from './notes.tsui';
 import type { Note } from './note.ts';
 
 export default function Page({ first }: { readonly first: Note }) @{
@@ -881,8 +881,8 @@ export default function Page({ first }: { readonly first: Note }) @{
 	const results = await compileTsrxModulesWithInterfaces([
 		{ filename: 'src/keep.ts', source: 'export function keep<T>(value: T, otherwise: T): T { return value ?? otherwise; }', importSource: './keep.ts' },
 		{ filename: 'src/note.ts', source: 'export interface Note { readonly title: string }', importSource: './note.ts' },
-		{ filename: 'src/notes.tsrx', source: typed, importSource: './notes.tsrx' },
-		{ filename: 'src/page.tsrx', source: consumer },
+		{ filename: 'src/notes.tsui', source: typed, importSource: './notes.tsui' },
+		{ filename: 'src/page.tsui', source: consumer },
 	]);
 
 	expect(errors(results.at(-1)!)).toEqual([]);

@@ -3,7 +3,7 @@ import type { ErrorEntry } from '../types.ts';
 
 export const entry: ErrorEntry = {
 	code: 'MARKLESS_ROUTER_DOCUMENT_SHARED_UNSUPPORTED',
-	title: 'document.tsrx reads shared()',
+	title: 'document.tsui reads shared()',
 	area: 'router',
 	packageName: '@markless/router',
 	stage: 'runtime',

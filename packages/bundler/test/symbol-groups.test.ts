@@ -196,7 +196,7 @@ test('only symbols the demand map cannot tell apart share a module, and statical
 });
 
 function routeClosures(actions: Array<[host: string, symbolIds: string[]]>) {
-	const file = '/app/menu.tsrx';
+	const file = '/app/menu.tsui';
 	const map = {
 		version: 1,
 		recordKinds: [],
@@ -228,7 +228,7 @@ function routeClosures(actions: Array<[host: string, symbolIds: string[]]>) {
 			[group, { dependencies: [], source: file }],
 			[lone, { dependencies: [], source: file }],
 		]),
-		routes: new Map([['menu.tsrx', [`${file}?markless-resume`]]]),
+		routes: new Map([['menu.tsui', [`${file}?markless-resume`]]]),
 		demand: [
 			{
 				source: `${file}?markless-resume`,

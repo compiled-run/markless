@@ -21,7 +21,7 @@ import { MARKLESS_WIDGET_INSTANCE_KEY } from '../src/passes/public-render/residu
 
 async function compile(source: string) {
 	return compileTsrxModule({
-		filename: 'src/spike.tsrx',
+		filename: 'src/spike.tsui',
 		source,
 		buildId: 'build',
 		resolverId: 'resolver',
@@ -175,8 +175,8 @@ test('the element and the reference read one handle, whatever the nesting', asyn
 		// by the attribute that names it. Everything below is about the token the
 		// two sides prepend to it.
 		expect(idSlots(compiled)).toEqual([
-			['aria-labelledby', 'shared:src/spike.tsrx#modal/element:titleEl'],
-			['id', 'shared:src/spike.tsrx#modal/element:titleEl'],
+			['aria-labelledby', 'shared:src/spike.tsui#modal/element:titleEl'],
+			['id', 'shared:src/spike.tsui#modal/element:titleEl'],
 		]);
 	}
 });

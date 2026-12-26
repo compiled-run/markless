@@ -4,7 +4,7 @@ import { nativeStyleInput } from '../src/style-input.ts';
 
 const imgsOf = async (body: string) => {
 	const build = await compileNativeComponent({
-		filename: 'packages/mobile/test/fixtures/RuntimeImages.tsrx',
+		filename: 'packages/mobile/test/fixtures/RuntimeImages.tsui',
 		source: `import { state } from '@markless/core';
 
 export default function App() @{
@@ -69,7 +69,7 @@ test('a page with an <img> whose src follows state packages every image the app 
 	const served: Record<string, Uint8Array> = { '/art/a.png': png, '/art/b.svg': svg, '/art/c.svg': styled, '/notes.txt': new Uint8Array([1, 2]) };
 	const build = (body: string) =>
 		compileNativeComponent({
-			filename: 'packages/mobile/test/fixtures/ServedImages.tsrx',
+			filename: 'packages/mobile/test/fixtures/ServedImages.tsui',
 			source: `import { state } from '@markless/core';
 
 export default function App() @{

@@ -1,4 +1,4 @@
-import type { AnyNode } from '../../ast/nodes.ts';
+import type { Node } from '@markless/yuku/yuku';
 import {
 	graphBindingMap,
 	resolveGraphPath,
@@ -18,7 +18,7 @@ import type { WalkState } from './types.ts';
  * navigation updates the page in place.
  */
 export function fixedPropValue(
-	expression: AnyNode,
+	expression: Node,
 	state: WalkState,
 ): Pick<Extract<SemanticComponentPropBinding, { readonly fixedReads?: unknown }>, 'fixedReads'> | null {
 	const inlined = inlineRenderLocals(expression, state);

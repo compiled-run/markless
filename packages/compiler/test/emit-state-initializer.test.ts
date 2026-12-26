@@ -8,8 +8,8 @@ import {
 	findTsrxOnlyNodeType,
 	parseEmissionSource,
 	printEmittedModule,
-	type EmissionNode,
 } from '../src/passes/emit-codegen.ts';
+import { withUnloweredComponent } from './unlowered-emission.ts';
 import { moduleScopeLines } from '../src/passes/public-render/shared.ts';
 import {
 	buildStateInitializerEmission,
@@ -31,7 +31,7 @@ const FIXTURES: ReadonlyArray<Fixture> = [
 	{
 		// The shape the existing suite exercises, in `symbol-modules.test.ts`.
 		name: 'same-module-helper',
-		filename: '/workspace/app/src/App.tsrx',
+		filename: '/workspace/app/src/App.tsui',
 		source: `
 import { state } from '@markless/core';
 function initialWeight() { return 2; }
@@ -43,7 +43,7 @@ export function App() @{ let weight = state(initialWeight()); <main>{weight}</ma
 		// A helper that needs a second module-scope declaration: the emitter's
 		// declaration selection has to reach transitively, in the same order.
 		name: 'transitive-helper',
-		filename: '/workspace/app/src/Transitive.tsrx',
+		filename: '/workspace/app/src/Transitive.tsui',
 		source: `
 import { state } from '@markless/core';
 const BASE = 2;
@@ -56,7 +56,7 @@ export function App() @{ let weight = state(initialWeight()); <main>{weight}</ma
 		// An object literal initializer: the form the text path has to wrap in
 		// parentheses after `return`, and the form the printer knows it need not.
 		name: 'object-literal-initializer',
-		filename: '/workspace/app/src/ObjectLiteral.tsrx',
+		filename: '/workspace/app/src/ObjectLiteral.tsui',
 		source: `
 import { state } from '@markless/core';
 function makeTitle() { return 'Draft'; }
@@ -68,7 +68,7 @@ export function App() @{ let card = state({ title: makeTitle(), count: 1 }); <ma
 		// Imports: only the ones the initializer still needs may survive, so the
 		// unused `other` must not be emitted by either path.
 		name: 'module-import-initializer',
-		filename: '/workspace/app/src/Imported.tsrx',
+		filename: '/workspace/app/src/Imported.tsui',
 		source: `
 import { state } from '@markless/core';
 import { seed, other } from './seed.ts';
@@ -80,7 +80,7 @@ export function App() @{ let weight = state(seed()); <main>{weight}</main> }
 		// A prop-reading initializer: the only shape that emits a `context`
 		// parameter and a graph read in the function body.
 		name: 'prop-read-initializer',
-		filename: '/workspace/app/src/PropRead.tsrx',
+		filename: '/workspace/app/src/PropRead.tsui',
 		source: `
 import { state } from '@markless/core';
 export function Child({ weight }) @{ let doubled = state(weight * 2); <span>{doubled}</span> }
@@ -251,21 +251,14 @@ test('every printed module carries a non-null source map naming the authored fil
 	}
 });
 
-test('the TSRX-node assertion is live at this site', async () => {
+test('the TSUI-node assertion is live at this site', async () => {
 	const fixture = FIXTURES[0]!;
 	const paths = await bothPaths(fixture);
 	const clean = buildStateInitializerEmission(paths.input);
 
 	expect(findTsrxOnlyNodeType(clean.program)).toBeNull();
 
-	const program = clean.program as unknown as { readonly body: EmissionNode[] };
-	const poisoned = {
-		...clean,
-		program: {
-			...program,
-			body: [...program.body, { type: 'JSXCodeBlock' } as EmissionNode],
-		} as unknown as EmissionNode,
-	};
+	const poisoned = withUnloweredComponent(clean);
 
 	expect(() => printEmittedModule(poisoned)).toThrowError(EmissionDiagnosticError);
 	try {

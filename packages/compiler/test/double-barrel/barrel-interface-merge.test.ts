@@ -54,14 +54,14 @@ const barrelInterface = (
 // family's `shared()` definition re-exported beside them.
 const familyBarrel = (family: string, prefix: string) =>
 	barrelInterface(`/app/${family}/index.ts`, [
-		{ exportName: 'label', source: `./${family}.tsrx`, importedName: `${prefix}Label` },
-		{ exportName: 'root', source: `./${family}.tsrx`, importedName: `${prefix}Root` },
-		{ exportName: 'state', source: `./${family}.tsrx`, importedName: `${prefix}State` },
+		{ exportName: 'label', source: `./${family}.tsui`, importedName: `${prefix}Label` },
+		{ exportName: 'root', source: `./${family}.tsui`, importedName: `${prefix}Root` },
+		{ exportName: 'state', source: `./${family}.tsui`, importedName: `${prefix}State` },
 	]);
 
 const fixture: Record<string, ModuleGraphInterfaceArtifact> = {
-	'/app/alpha/alpha.tsrx': partsInterface('/app/alpha/alpha.tsrx', 'Alpha'),
-	'/app/beta/beta.tsrx': partsInterface('/app/beta/beta.tsrx', 'Beta'),
+	'/app/alpha/alpha.tsui': partsInterface('/app/alpha/alpha.tsui', 'Alpha'),
+	'/app/beta/beta.tsui': partsInterface('/app/beta/beta.tsui', 'Beta'),
 	'/app/alpha/index.ts': familyBarrel('alpha', 'Alpha'),
 	'/app/beta/index.ts': familyBarrel('beta', 'Beta'),
 	'/app/index.ts': barrelInterface('/app/index.ts', [
@@ -134,7 +134,7 @@ const reexportNames = (published: ModuleGraphInterfaceArtifact | undefined) =>
 	(published?.reexports ?? []).map((reexport) => reexport.exportName).sort();
 
 test('the folder barrel named before the root barrel keeps its components and its shared re-export', () => {
-	const artifact = walkBarrels('/app/alpha/scenarios/folder-first.tsrx', [
+	const artifact = walkBarrels('/app/alpha/scenarios/folder-first.tsui', [
 		'../index.ts',
 		'../../index.ts',
 	]);
@@ -155,7 +155,7 @@ test('the folder barrel named before the root barrel keeps its components and it
 });
 
 test('the root barrel named first leaves the folder barrel with both halves too', () => {
-	const artifact = walkBarrels('/app/beta/scenarios/root-first.tsrx', [
+	const artifact = walkBarrels('/app/beta/scenarios/root-first.tsui', [
 		'../../index.ts',
 		'../index.ts',
 	]);
@@ -174,7 +174,7 @@ test('the root barrel named first leaves the folder barrel with both halves too'
 });
 
 test('a nested root-barrel re-export still steps into the folder barrel it republishes', () => {
-	const artifact = walkBarrels('/app/alpha/scenarios/folder-first.tsrx', [
+	const artifact = walkBarrels('/app/alpha/scenarios/folder-first.tsui', [
 		'../index.ts',
 		'../../index.ts',
 	]);
@@ -186,18 +186,18 @@ test('a nested root-barrel re-export still steps into the folder barrel it repub
 		{ exportName: 'beta', importedName: '*', source: '../../beta/index.ts' },
 	]);
 	expect(artifact.interfaces['../../beta/index.ts']?.reexports).toEqual([
-		{ exportName: 'state', importedName: 'BetaState', source: '../../beta/beta.tsrx' },
+		{ exportName: 'state', importedName: 'BetaState', source: '../../beta/beta.tsui' },
 	]);
 });
 
 test('a page that names one barrel once publishes exactly what it published before', () => {
-	const artifact = walkBarrels('/app/page.tsrx', ['./index.ts']);
+	const artifact = walkBarrels('/app/page.tsui', ['./index.ts']);
 
 	expect(artifact.diagnostics).toEqual([]);
 	expect(Object.keys(artifact.interfaces).sort()).toEqual([
-		'./alpha/alpha.tsrx',
+		'./alpha/alpha.tsui',
 		'./alpha/index.ts',
-		'./beta/beta.tsrx',
+		'./beta/beta.tsui',
 		'./beta/index.ts',
 		'./index.ts',
 	]);
@@ -210,28 +210,28 @@ test('a page that names one barrel once publishes exactly what it published befo
 		linkedComponents: [
 			{
 				exportPath: ['alpha', 'label'],
-				source: './alpha/alpha.tsrx',
+				source: './alpha/alpha.tsui',
 				importKind: 'named',
 				importedName: 'AlphaLabel',
 				componentName: 'AlphaLabel',
 			},
 			{
 				exportPath: ['alpha', 'root'],
-				source: './alpha/alpha.tsrx',
+				source: './alpha/alpha.tsui',
 				importKind: 'named',
 				importedName: 'AlphaRoot',
 				componentName: 'AlphaRoot',
 			},
 			{
 				exportPath: ['beta', 'label'],
-				source: './beta/beta.tsrx',
+				source: './beta/beta.tsui',
 				importKind: 'named',
 				importedName: 'BetaLabel',
 				componentName: 'BetaLabel',
 			},
 			{
 				exportPath: ['beta', 'root'],
-				source: './beta/beta.tsrx',
+				source: './beta/beta.tsui',
 				importKind: 'named',
 				importedName: 'BetaRoot',
 				componentName: 'BetaRoot',
@@ -243,6 +243,6 @@ test('a page that names one barrel once publishes exactly what it published befo
 		],
 		render: { version: 1, components: [] },
 	});
-	// The `.tsrx` specifier still carries the real interface, untouched.
-	expect(artifact.interfaces['./alpha/alpha.tsrx']).toBe(fixture['/app/alpha/alpha.tsrx']);
+	// The `.tsui` specifier still carries the real interface, untouched.
+	expect(artifact.interfaces['./alpha/alpha.tsui']).toBe(fixture['/app/alpha/alpha.tsui']);
 });

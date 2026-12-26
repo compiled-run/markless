@@ -1,8 +1,8 @@
 import { page, userEvent } from 'vite-plus/test/browser';
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import DialogFieldPage from './dialog-field-page.tsrx';
-import LaterFieldPage from './later-field-page.tsrx';
+import DialogFieldPage from './dialog-field-page.tsui';
+import LaterFieldPage from './later-field-page.tsui';
 
 // A handler writes the cell bound onto a field's value, opens a dialog and
 // focuses the field. Once the modules the commit uses are loaded, the write

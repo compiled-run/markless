@@ -21,7 +21,7 @@ export default function Header() @{
 const ARM_ELEMENT = ARM_TEXT.replace('<>Editing "{todo.name}"</>', '<h2>Editing "{todo.name}"</h2>');
 
 async function view(source: string) {
-	const compiled = await compileTsrxModule({ filename: 'src/Header.tsrx', source, symbols: [] });
+	const compiled = await compileTsrxModule({ filename: 'src/Header.tsui', source, symbols: [] });
 	return compiled.protocolView as unknown as {
 		readonly locators: ReadonlyArray<{ readonly hostNodeId: string; readonly tagName?: string }>;
 		readonly domUpdates: ReadonlyArray<{

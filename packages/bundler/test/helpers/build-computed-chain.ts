@@ -16,7 +16,7 @@ await symlink(resolve(fixture, 'node_modules'), resolve(root, 'node_modules'));
 await writeFile(resolve(root, 'index.html'), await readFile(resolve(fixture, 'index.html'), 'utf8'));
 await writeFile(
 	resolve(root, 'src/main.ts'),
-	"import { render } from '@markless/core';\nimport App from './app.tsrx';\n\nawait render(App, { target: document.querySelector('#app')! });\n",
+	"import { render } from '@markless/core';\nimport App from './app.tsui';\n\nawait render(App, { target: document.querySelector('#app')! });\n",
 );
 const files = generateFixtureFiles({ levels: Number(levelsArg), owners: ownersArg.split(',').map(Number) });
 for (const [name, source] of files) await writeFile(resolve(root, 'src', name), source);

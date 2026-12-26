@@ -5,7 +5,7 @@ const HELPERS = /from '@markless\/web\/fns\/([^']+)'/g;
 
 // The server render a built app runs: the compiled SSR module, not the browser's evaluator.
 async function compiledPage(source: string) {
-	const compiled = await compileTsrxModule({ filename: 'src/Shelf.tsrx', source, symbols: [] });
+	const compiled = await compileTsrxModule({ filename: 'src/Shelf.tsui', source, symbols: [] });
 	const ssr = compiled.publicRenderModule.ssrModuleSource.replace(
 		HELPERS,
 		(_match, helper: string) => `from '${new URL(`../src/fns/${helper}.ts`, import.meta.url).href}'`,

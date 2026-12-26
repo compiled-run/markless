@@ -15,7 +15,7 @@ pnpm docs:build      # production build into website/.output/
 pnpm docs:preview    # serve the production build
 ```
 
-Inside `website/`: `pnpm typecheck`, `pnpm typecheck:tsrx`, `pnpm exec vp check`, `pnpm witness`.
+Inside `website/`: `pnpm typecheck`, `pnpm exec vp check`, `pnpm witness`.
 The root formatter and lint config apply here; `public/` and the generated playground modules are
 excluded from both.
 
@@ -58,7 +58,7 @@ PORT=4310 node website/.output/server/index.mjs
 
 `nav.ts` is the only place a page's title and its one-sentence description are written. Every entry
 carries a `description`; `headFor(pathname)` turns an entry into the `<title>` and the
-`<meta name="description">` that `document.tsrx` renders, along with `lang="en"`, a canonical link,
+`<meta name="description">` that `document.tsui` renders, along with `lang="en"`, a canonical link,
 the Open Graph tags and the favicon. An unknown path falls back to the site's own name and sentence.
 
 `tooling/seo-files.ts` writes `robots.txt`, `sitemap.xml` and `llms.txt` from the same array straight
@@ -109,7 +109,7 @@ npm run witness    # builds must exist: serves .output, curls the routes, clicks
 `playwright-core`. It checks the routes answer, that every page serves a title and a description no
 other page serves, that `robots.txt`, `sitemap.xml` and `llms.txt` answer with what they exist for,
 that no rendered code block prints the `computed(async ({ signal }) => …)` form that does not
-typecheck, that the code blocks are really highlighted, that a TSRX token shows its hover
+typecheck, that the code blocks are really highlighted, that a TSUI token shows its hover
 doc, that a phone gets the article's `h1` inside the first screenful with the nav collapsed, and
 that the Counter island still resumes on a page whose first code block sits above it. It writes
 screenshots into the markless repo's goal notes.
@@ -117,17 +117,17 @@ screenshots into the markless repo's goal notes.
 ## Layout
 
 - `pages/**.mdx` — one file per page. Prose is markdown; interactive pieces are default
-  exports of `.tsrx` files, imported at the top and used as top-level blocks.
+  exports of `.tsui` files, imported at the top and used as top-level blocks.
 - `components/demos/` — the demos, grouped by the docs section that shows them (`build/`,
   `concepts/`, `contributing/`, `home/`, `router/`, `start/`, `tooling/`) and, for UI families,
-  `ui/<family>/` with `basic.tsrx` as the hero and one file per further example. In a section folder
-  `counter.tsrx` is the teaching component shown verbatim on the page and `counter-demo.tsrx` wraps
-  it in the playground frame, because a page places each component as its own top-level block. `callout.tsrx` and
-  `collapsible.tsrx` are docs chrome, not demos, and live in `components/docs/`. Both sit on the
+  `ui/<family>/` with `basic.tsui` as the hero and one file per further example. In a section folder
+  `counter.tsui` is the teaching component shown verbatim on the page and `counter-demo.tsui` wraps
+  it in the playground frame, because a page places each component as its own top-level block. `callout.tsui` and
+  `collapsible.tsui` are docs chrome, not demos, and live in `components/docs/`. Both sit on the
   `.ink-card` paper card that every MDX `>` blockquote also gets; its inked edge and the callout's
   `info`, `warning` and `tip` marks are drawn in `components/docs/ink-card/card-ink.ts`.
-- `components/docs/sidebar.tsrx`, `document.tsrx`, `nav.ts` — the chrome. `nav.ts` is the single
-  source for the page list: the sidebar loops it, and the pager and the witness read it. Adding a page means adding an entry there and nothing else. `document.tsrx` renders a plain
+- `components/docs/sidebar.tsui`, `document.tsui`, `nav.ts` — the chrome. `nav.ts` is the single
+  source for the page list: the sidebar loops it, and the pager and the witness read it. Adding a page means adding an entry there and nothing else. `document.tsui` renders a plain
   `<html>` root.
 - `styles/global.css` — the look, copied from the markless repo's `docs/` app, plus the code-block
   palette, the hover-doc box and the dark theme. Below `70rem` the sidebar's list is collapsed
@@ -138,7 +138,7 @@ screenshots into the markless repo's goal notes.
 - `public/theme/sun.png`, `public/theme/moon.png` — the old raster theme drawings, cut from the top
   pair of `theme-icons-sheet.png` by `tooling/cut-sprites.ts theme`. Only the linked accordion
   examples page still paints them; the docs toggle draws in ink.
-- `components/docs/navbar/` — the site header. `site-navbar.tsrx` is the `@markless/ui` navbar laid
+- `components/docs/navbar/` — the site header. `site-navbar.tsui` is the `@markless/ui` navbar laid
   out like the QDS docs header: a floating bar of three panels from `80rem` wide and `37.5rem` tall up, and a top bar with a
   full-screen `modal` menu below it, whose links show the same drawings as the cards. `sections.ts` names the panels and their cards. `decor.ts`
   draws each card's picture, the dotted edges of the cards and panels, and the theme toggle's sun
@@ -148,14 +148,14 @@ screenshots into the markless repo's goal notes.
   moon into `theme-art.art.ts` (run it with `-u` after editing a drawing). `public/navbar.js` slides the floating
   bar away while the reader scrolls down, and closes the full-screen menu when the window widens
   into the desktop layout.
-- `components/sprite.tsrx`, `components/mascot.tsrx`, `components/sticker.tsrx` — the hand-drawn
+- `components/sprite.tsui`, `components/mascot.tsui`, `components/sticker.tsui` — the hand-drawn
   accents. `public/sprites/`, `public/mascots/` and `public/stickers/` hold the cut assets;
   `tooling/cut-sprites.ts` is what cut them and is not part of the build. Sprites are the flat
   crayon doodles and ship twice, once as drawn and once lifted to chalk for the dark ground.
   Stickers are die-cut, with their own white border and shadow, so they carry depth and one file
   reads on both grounds; they are the larger accents — the landing hero and the
   footer strip — while sprites stay small and inline.
-- `components/mascot/mug-spot.tsrx`: the mug hiding on a few pages, peeking over the top edge of
+- `components/mascot/mug-spot.tsui`: the mug hiding on a few pages, peeking over the top edge of
   the code block, callout, figure or pager that follows it, with a face or pose that fits the text
   there. At most one per page. Where the browser supports scroll-driven animations he rises from
   behind the edge as the spot scrolls in (`react="duck"` sinks him back down as you look); with
@@ -163,8 +163,8 @@ screenshots into the markless repo's goal notes.
   and companion the reader picked on `/mascot`: a tiny inline script copies them from
   `localStorage` onto `<html>` before the mug paints, so the page ships no other JavaScript for it.
 - `tooling/` — build-time code. `highlight-mdx.ts` is a Vite plugin registered after `router()`;
-  `highlight-code.ts` runs shiki; `tsrx-docs.ts` holds the one-sentence explanation of each TSRX
-  token; `tsrx.tmLanguage.json` is the TSRX TextMate grammar. It is not called `plugins/` because
+  `highlight-code.ts` runs shiki; `tsrx-docs.ts` holds the one-sentence explanation of each TSUI
+  token; `tsrx.tmLanguage.json` is the TSUI TextMate grammar. It is not called `plugins/` because
   Nitro claims that name for server plugins.
 
 ## Code blocks
@@ -181,7 +181,7 @@ other language is left as plain `<pre><code>`.
 the site's `--syntax-*` tokens, from `tooling/shiki-surface.ts`). It drops
 each theme's background and default text colour, so a block sits on the site's own ground and ink.
 
-In a `tsrx` fence, the TSRX constructs and the framework calls carry a hover doc: point at `@if`,
+In a `tsrx` fence, the TSUI constructs and the framework calls carry a hover doc: point at `@if`,
 `state`, `attach` or an `onClick`-style prop, or tab to it, and one sentence explains it. The
 sentences live in `tooling/tsrx-docs.ts`. There is no JavaScript behind them; the box is a child of
 the token, shown by CSS on hover and on focus.
@@ -197,7 +197,7 @@ The dark theme is the paper design with the ground and the ink swapped and the s
 accents. Every dark value sits nested inside the rule that holds its light value, under an
 `html.dark &` (or `&.dark` on `:root`) selector, so the two are never apart.
 
-The toggle's `ThemeToggle` in `components/docs/navbar/site-navbar.tsrx` is the control, and `storage('theme', 'system')` is the whole of
+The toggle's `ThemeToggle` in `components/docs/navbar/site-navbar.tsui` is the control, and `storage('theme', 'system')` is the whole of
 it: assigning to that binding writes `localStorage.theme` and stamps `data-theme` on `<html>`, and
 the seed script the router puts in the head applies the stored value before the first paint.
 `public/theme.js` resolves that stored choice (`system` against the OS setting) into a `dark` or
@@ -223,18 +223,18 @@ explains how to write one.
 Pages use only the visuals the Start here pages use: a `<Code>` block with `steps`, a textbook
 column (a live demo on an `InkScreen` sheet with numbered margin notes beside it), an ink figure
 drawn with the `markless-anatomy` skill, `<Commands>`, plain fenced blocks and tables.
-`pages/contributing/improve-the-docs.mdx` lists which one fits which idea. A figure is a `.tsrx`
+`pages/contributing/improve-the-docs.mdx` lists which one fits which idea. A figure is a `.tsui`
 component in `components/figures/<page>/`, with its CSS in its own `<style>`. A textbook column
-composes `components/figures/ink/margin-notes.tsrx` and `ring.tsrx`. Never put `Ring` or any other
+composes `components/figures/ink/margin-notes.tsui` and `ring.tsui`. Never put `Ring` or any other
 imported component inside an `@if` arm or `@for` row: draw the ring inline from `art.ring.ink`, as
-`figures/reading/blocks-demo.tsrx` does, or the arm renders in the browser and its code joins the
+`figures/reading/blocks-demo.tsui` does, or the arm renders in the browser and its code joins the
 page's prefetch.
 
-`components/docs/preview-card.tsrx` and the `<Playground>` generator are being retired. Don't use
+`components/docs/preview-card.tsui` and the `<Playground>` generator are being retired. Don't use
 them on a new or rewritten page; the pages that still import them move off them batch by batch.
 
 An `.mdx` page cannot wrap a component in another, so a figure that composes parts is its own
-`.tsrx` file that the page renders as a top-level block. Each part carries its own `<style>`,
+`.tsui` file that the page renders as a top-level block. Each part carries its own `<style>`,
 because a block's rules never reach another component, even one in the same file. Option
 lists are fixed slots, not `@for`: an item built by a repeat loses its value or its handler when
 the page resumes.

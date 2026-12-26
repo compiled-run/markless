@@ -31,7 +31,7 @@ export default function Page() @{
 
 async function compile(condition: string) {
 	return await compileTsrxModule({
-		filename: 'src/Page.tsrx',
+		filename: 'src/Page.tsui',
 		source: page(condition),
 		symbols: [],
 	});

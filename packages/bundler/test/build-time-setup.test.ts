@@ -70,7 +70,7 @@ test('calls to imported and same-module functions with arguments the build knows
 	]);
 });
 
-test('in a .tsrx module, calls in a component body, a handler, attach and a computed are candidates; state and props are refused by name', () => {
+test('in a .tsui module, calls in a component body, a handler, attach and a computed are candidates; state and props are refused by name', () => {
 	const { calls, refused } = setupCalls(
 		`import { computed, state } from '@markless/core';
 import { tally } from './tally.ts';
@@ -85,7 +85,7 @@ export default function Board({ size }: { size: number }) @{
 		<div attach={(element: HTMLElement) => { element.textContent = String(tally(5)); }} />
 	</main>
 }`,
-		'board.tsrx',
+		'board.tsui',
 	);
 	expect(calls.map((found) => [calleeOf(found), found.args])).toEqual([
 		['tally', [4]],
@@ -108,7 +108,7 @@ const width = window.innerWidth;
 function grid(size: number) { return Array.from({ length: size }, (_, index) => scale(index * STEP)); }
 function counted() { hits++; return hits; }
 export default function Grid() @{ const cells = grid(4); const seen = counted(); <p>{cells.length}{seen}{width}{unused}</p> }`,
-		'grid.tsrx',
+		'grid.tsui',
 	);
 	expect(calls.map((found) => ('local' in found ? found.local.module : ''))).toEqual([
 		[
@@ -124,11 +124,25 @@ export default function Grid() @{ const cells = grid(4); const seen = counted();
 	]);
 });
 
+test('a same-module function keeps an import made by a string name', () => {
+	const { calls } = setupCalls(
+		`import { 'scale-up' as scale } from './math.ts';
+function grid(size: number) { return scale(size); }
+export const cells = grid(4);`,
+		'grid.ts',
+	);
+	expect(calls.map((found) => ('local' in found ? found.local.module : ''))).toEqual([
+		`import { "scale-up" as scale } from "./math.ts";
+function grid(size: number) { return scale(size); }
+export { grid as __marklessBuildCall };`,
+	]);
+});
+
 // Each module calls a same-module function from a component, so the whole module has loaded before the call runs.
 function localCallIn(top: string, call: string) {
 	const { calls, refused } = setupCalls(
 		`${top}\nexport default function Page() @{ const shown = ${call}; <p>{shown}</p> }`,
-		'page.tsrx',
+		'page.tsui',
 	);
 	return [
 		...calls.map((found) => ('local' in found ? found.local.module : found.exportName)),
@@ -218,15 +232,15 @@ test('reading the page, writing a value other modules can read, or waiting on a 
 	);
 });
 
-test('a call that reaches a .tsrx module is declined by the analysis: the run executes plain modules only', async () => {
-	writeFileSync(join(app, 'rows.tsrx'), `export const SEED = 5;\nexport function Row() @{ <span>{SEED}</span> }\n`);
+test('a call that reaches a .tsui module is declined by the analysis: the run executes plain modules only', async () => {
+	writeFileSync(join(app, 'rows.tsui'), `export const SEED = 5;\nexport function Row() @{ <span>{SEED}</span> }\n`);
 	writeFileSync(
 		join(app, 'seeded.ts'),
-		`import { SEED } from './rows.tsrx';\nexport function seeded(size: number) { return { size: size * SEED }; }\n`,
+		`import { SEED } from './rows.tsui';\nexport function seeded(size: number) { return { size: size * SEED }; }\n`,
 	);
 	const rows = {
 		resolve: async (specifier: string) =>
-			({ './seeded.ts': join(app, 'seeded.ts'), './rows.tsrx': join(app, 'rows.tsrx') })[specifier] ??
+			({ './seeded.ts': join(app, 'seeded.ts'), './rows.tsui': join(app, 'rows.tsui') })[specifier] ??
 			null,
 	} as unknown as LinkResolveContext;
 	const decision = await decideSetupCall(
@@ -238,7 +252,7 @@ test('a call that reaches a .tsrx module is declined by the analysis: the run ex
 	expect(decision.reasons).toEqual([
 		{
 			basis: 'proven',
-			text: `reaches ${join(app, 'rows.tsrx')}, a .tsrx module, which the run does not compile`,
+			text: `reaches ${join(app, 'rows.tsui')}, a .tsui module, which the run does not compile`,
 		},
 	]);
 });

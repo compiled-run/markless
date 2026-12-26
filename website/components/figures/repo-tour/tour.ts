@@ -1,4 +1,4 @@
-// A guided tour of the repo: an inked route through the packages a .tsrx file passes on its way to the browser, a file card that rides it, a folder panel that opens at each stop, and side packages as labelled branches.
+// A guided tour of the repo: an inked route through the packages a .tsui file passes on its way to the browser, a file card that rides it, a folder panel that opens at each stop, and side packages as labelled branches.
 import { ellipse, roundRect } from '../ink/desk.ts';
 import { hatch, line, outline, pathOf, r1, resample, stroke, wash } from '../ink/ink.ts';
 import { desk, type DeskArt, type Item, type P, type SheetSpec, type TextItem } from '../ink/sheets.ts';
@@ -159,7 +159,7 @@ export function drawing() {
 		k.raw.path(pathOf(k.raw.on('map', cast, 0.3), true), 'shadow-wash light');
 		k.raw.path(pathOf(k.raw.on('map', c, 0.35), true), 'sheet-paper');
 		k.raw.path(outline(k.raw.on('map', c, 0.35), { w: 1.3, heavy: 1, seed: 5500 }) + line(k.raw.on('map', [[u + 1.3, v - 2.15], [u + 1.3, v - 1.75], [u + 1.7, v - 1.75]], 0.35), { w: 0.6, seed: 5501, over: 0 }), 'sheet-ink');
-		k.row('map', u - 1.35, v - 1.55, 'map.tsrx', 'bold');
+		k.row('map', u - 1.35, v - 1.55, 'map.tsui', 'bold');
 		k.row('map', u - 1.35, v - 1.1, CODE[0]!.slice(0, 18) + '…', 'mono tiny');
 	});
 	return { view: baseArt.view, base: flat(baseArt), stops, sides, card };

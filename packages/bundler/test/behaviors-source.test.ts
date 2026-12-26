@@ -8,7 +8,7 @@ const installsLoader = "globalThis.__marklessBehaviors ??= () => import('@markle
 async function behaviorsModule(name: string, source: string): Promise<string> {
 	const plugin = marklessClient({ executionLog: 'never' });
 	callBuildStart(plugin, { cwd: '/workspace/app' });
-	const id = behaviorsSourceReference(`/workspace/app/${name}.tsrx`);
+	const id = behaviorsSourceReference(`/workspace/app/${name}.tsui`);
 	const result = (await callTransform(plugin, source, id)) as { code: string };
 	return result.code.trim();
 }

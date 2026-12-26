@@ -67,11 +67,11 @@ beforeAll(async () => {
 	await cp(resolve(import.meta.dirname, 'fixtures/navigation-stream-app'), root, {
 		recursive: true,
 	});
-	await writeFile(join(root, 'pages/drive.tsrx'), drivePage);
-	await writeFile(join(root, 'pages/tall.tsrx'), tallPage);
+	await writeFile(join(root, 'pages/drive.tsui'), drivePage);
+	await writeFile(join(root, 'pages/tall.tsui'), tallPage);
 	for (const name of ['away', 'broken'])
 		await writeFile(
-			join(root, `pages/${name}.tsrx`),
+			join(root, `pages/${name}.tsui`),
 			`export default function Page() @{\n\t<main data-page="${name}">${name}</main>\n}\n`,
 		);
 	const site = (outside = createServer((_, answer) =>

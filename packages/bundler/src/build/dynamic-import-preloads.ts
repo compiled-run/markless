@@ -1,5 +1,4 @@
 import { dirname, join, relative } from 'pathe';
-import { Visitor } from 'rolldown/utils';
 import { chunkDynamicImports, mayContainDynamicImport, parseChunkCode } from './chunk-ast.ts';
 import { isAuthoredLazyImport } from './interaction-closures.ts';
 
@@ -20,55 +19,19 @@ const preloadDependenciesSource = (name: string) =>
 // A chunk named `.shared.js` is `.shared.js` relative to its importer, which a browser reads as a bare specifier.
 const isRelativeSpecifier = (path: string) => path.startsWith('./') || path.startsWith('../');
 
-type Pattern = { readonly type: string; readonly [key: string]: unknown };
-
-// Rolldown's Visitor keeps every instance's callbacks in a module-level cache, so one visitor writes into
-// sets it clears after each walk instead of a new visitor capturing each chunk's sets.
-const usedNames = new Set<string>();
-const boundNames = new Set<string>();
-const bind = (node: unknown): void => {
-	const pattern = node as Pattern | null;
-	if (pattern?.type === 'Identifier') boundNames.add(pattern.name as string);
-	else if (pattern?.type === 'AssignmentPattern') bind(pattern.left);
-	else if (pattern?.type === 'RestElement') bind(pattern.argument);
-	else if (pattern?.type === 'ArrayPattern') (pattern.elements as unknown[]).forEach(bind);
-	else if (pattern?.type === 'ObjectPattern')
-		for (const property of pattern.properties as Pattern[])
-			bind(property.type === 'RestElement' ? property.argument : property.value);
-};
-const bindFunction = (node: { readonly id?: unknown; readonly params: readonly unknown[] }) => {
-	bind(node.id);
-	node.params.forEach(bind);
-};
-const nameVisitor = new Visitor({
-	Identifier: (node) => void usedNames.add(node.name),
-	VariableDeclarator: (node) => bind(node.id),
-	FunctionDeclaration: bindFunction,
-	FunctionExpression: bindFunction,
-	ArrowFunctionExpression: (node) => node.params.forEach(bind),
-	ClassDeclaration: (node) => bind(node.id),
-	ClassExpression: (node) => bind(node.id),
-	CatchClause: (node) => bind(node.param),
-	ImportSpecifier: (node) => bind(node.local),
-	ImportDefaultSpecifier: (node) => bind(node.local),
-	ImportNamespaceSpecifier: (node) => bind(node.local),
-});
-
 /**
  * A helper name no identifier in the chunk uses, so no authored binding can collide with or shadow it;
  * undefined when the chunk binds one of the helper's globals anywhere, which leaves the chunk as it was.
  */
 function unusedHelperName(fileName: string, code: string): string | undefined {
-	try {
-		nameVisitor.visit(parseChunkCode(fileName, code).program);
-		if (HELPER_GLOBALS.some((global) => boundNames.has(global))) return undefined;
-		let name = PRELOAD_DEPENDENCIES;
-		for (let suffix = 1; usedNames.has(name); suffix++) name = `${PRELOAD_DEPENDENCIES}${suffix}`;
-		return name;
-	} finally {
-		usedNames.clear();
-		boundNames.clear();
-	}
+	const { bindings, references } = parseChunkCode(fileName, code).file;
+	const bound = new Set(bindings.map((binding) => binding.name));
+	if (HELPER_GLOBALS.some((global) => bound.has(global))) return undefined;
+	const used = new Set(references.map((reference) => reference.name));
+	let name = PRELOAD_DEPENDENCIES;
+	for (let suffix = 1; bound.has(name) || used.has(name); suffix++)
+		name = `${PRELOAD_DEPENDENCIES}${suffix}`;
+	return name;
 }
 
 /**
@@ -102,8 +65,11 @@ export function preloadDynamicImportDependencies(
 		const sites = chunkDynamicImports(chunk.fileName, chunk.code);
 		if (!sites?.length) continue;
 		const loaded = staticClosure(chunk.fileName);
-		const edits: { readonly start: number; readonly end: number; readonly specifiers: string }[] =
-			[];
+		const edits: {
+			readonly start: number;
+			readonly end: number;
+			readonly specifiers: string;
+		}[] = [];
 		for (const site of sites) {
 			if (!site.plain || !site.specifier || !isRelativeSpecifier(site.specifier)) continue;
 			const target = join(dirname(chunk.fileName), site.specifier);

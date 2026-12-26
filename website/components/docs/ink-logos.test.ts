@@ -6,8 +6,8 @@ import { drawing, inkSprite, logoArt, rings } from './ink-logos.ts';
 import { INK_MARKS } from './ink-marks.ts';
 
 const art = drawing();
-const logo = readFileSync(new URL('./ink-logo.tsrx', import.meta.url), 'utf8');
-const agents = readFileSync(new URL('./agent-logos.tsrx', import.meta.url), 'utf8');
+const logo = readFileSync(new URL('./ink-logo.tsui', import.meta.url), 'utf8');
+const agents = readFileSync(new URL('./agent-logos.tsui', import.meta.url), 'utf8');
 
 describe('ink logos', () => {
 	it('draws the coding agents Markless Migrate sets up, the frameworks it moves apps from, the checks it runs and its own mark, each with tone, hatching and ink', () => {

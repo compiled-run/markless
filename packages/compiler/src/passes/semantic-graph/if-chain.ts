@@ -1,39 +1,34 @@
-import { asNodes, type AnyNode } from '../../ast/nodes.ts';
+import type { JSXIfExpression } from '@markless/yuku';
+import type { Expression, Node } from '@markless/yuku/yuku';
+import { tsrxNode } from '../../ast/tsrx.ts';
 
 // The parser nests each `@else if` in the previous link's `alternate`; the whole chain is one branch site.
 export type IfChain = {
-	readonly tests: ReadonlyArray<AnyNode>;
+	readonly tests: ReadonlyArray<Expression>;
 	// `tests.length + 1` entries; the last is the final @else or undefined.
-	readonly arms: ReadonlyArray<AnyNode | undefined>;
+	readonly arms: ReadonlyArray<Node | undefined>;
 	// The nested JSXIfExpression links, which are not branch sites of their own.
-	readonly links: ReadonlyArray<AnyNode>;
+	readonly links: ReadonlyArray<JSXIfExpression>;
 };
 
-export function isElseIfLink(alternate: AnyNode | undefined): boolean {
-	return alternate?.type === 'JSXIfExpression';
+/** The `@else if` after a link, or null when its `alternate` is a final `@else` or nothing. */
+export function elseIfLink({ alternate }: JSXIfExpression): JSXIfExpression | null {
+	const link = alternate && tsrxNode(alternate);
+	return link?.type === 'JSXIfExpression' ? link : null;
 }
 
-export function ifChainOf(node: AnyNode): IfChain {
-	const tests: AnyNode[] = [];
-	const arms: Array<AnyNode | undefined> = [];
-	const links: AnyNode[] = [];
-	let link: AnyNode | undefined = node;
-	while (link) {
-		if (link !== node) links.push(link);
-		tests.push(link.test as AnyNode);
-		arms.push(link.consequent as AnyNode | undefined);
-		const alternate = link.alternate as AnyNode | undefined;
-		if (!isElseIfLink(alternate)) {
-			arms.push(alternate);
-			break;
-		}
-		link = alternate;
-	}
-	return { tests, arms, links };
+export function ifChainOf(node: JSXIfExpression): IfChain {
+	const all: JSXIfExpression[] = [];
+	for (let link: JSXIfExpression | null = node; link; link = elseIfLink(link)) all.push(link);
+	return {
+		tests: all.map((link) => link.test),
+		arms: [...all.map((link) => link.consequent), all.at(-1)!.alternate ?? undefined],
+		links: all.slice(1),
+	};
 }
 
 /** An arm body's statements: a block's body, or the one node the arm is. */
-export function armStatements(arm: AnyNode | undefined): AnyNode[] {
+export function armStatements(arm: Node | undefined): Node[] {
 	if (!arm) return [];
-	return arm.type === 'BlockStatement' ? asNodes(arm.body) : [arm];
+	return arm.type === 'BlockStatement' ? arm.body : [arm];
 }

@@ -3,7 +3,7 @@ import { gzipSync } from 'node:zlib';
 import { protocolEventDispatchesMarkless, type ProtocolViewPayload } from '@markless/serializer';
 import { resolve } from 'pathe';
 import { beforeAll, expect, test } from 'vitest';
-import { decodePayloadScripts } from '../../serializer/src/protocol-client.ts';
+import { decodePayloadScripts } from '../../serializer/src/protocol/client.ts';
 import { MARKLESS_BUILD_PREFIX } from '../src/build/chunking.ts';
 import type { ParsedBundleGraphRecord } from '../src/build/preload-plan.ts';
 import { withoutDemand } from '../../../scripts/benchmarks/perf-guards/attribution.mjs';

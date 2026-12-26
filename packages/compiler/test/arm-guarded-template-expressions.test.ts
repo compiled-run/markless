@@ -3,7 +3,7 @@ import { compileTsrxModule } from '../src/index.ts';
 
 // A computed is derived wherever its inputs move, shown or not, so an expression an arm shows holds only under its arm's tests.
 async function lifted(source: string) {
-	const result = await compileTsrxModule({ filename: 'src/Page.tsrx', source, symbols: [] });
+	const result = await compileTsrxModule({ filename: 'src/Page.tsui', source, symbols: [] });
 	expect(result.semanticGraph.diagnostics.filter((entry) => entry.severity === 'error')).toEqual([]);
 	return result.semanticGraph.graphBindings.filter((binding) =>
 		binding.id.startsWith('computed:templateExpression:'),

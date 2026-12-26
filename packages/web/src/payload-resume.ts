@@ -8,8 +8,8 @@ import {
 	type ResumePayloadScriptsInput,
 	type ResumePayloadScriptsResult,
 } from './payload-full.ts';
-import type { decodePayloadScripts } from '../../serializer/src/protocol-client.ts';
-import type { DecodedPayloadScripts } from '../../serializer/src/protocol-client-storage.ts';
+import type { decodePayloadScripts } from '../../serializer/src/protocol/client.ts';
+import type { DecodedPayloadScripts } from '../../serializer/src/protocol/client-storage.ts';
 import { createRuntimeGraphFromResumePayload } from './payload-graph-construct.ts';
 import { applyDirectJournalEntries } from './dom-journal-direct.ts';
 import { isDirectJournalEntry, loadRangeJournal } from './dom-journal-load.ts';

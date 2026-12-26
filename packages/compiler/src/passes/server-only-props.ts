@@ -16,7 +16,6 @@ import type {
 import type { SourceSpan } from '../diagnostics.ts';
 import { createSymbolSourceSemanticsReader } from './capture-semantics.ts';
 import { rowsDecidedBy } from '../artifact-helpers/prop-deciders.ts';
-import type { AnyNode } from '../ast/nodes.ts';
 import { rowRenderChunkIds } from './row-chunk-plan.ts';
 import { createResidueDependencyReader } from './public-render/residue-dependencies.ts';
 import { componentAstsForResidueReaders, residueReadsAny } from './public-render/residue-reader.ts';
@@ -237,7 +236,7 @@ function rowReads(input: PublicRenderModuleInput, component: ServerOnlyComponent
 	if (inRows.size === 0) return [];
 	const ast = componentAstsForResidueReaders(input.source.source, input.source.filename).get(
 		componentName,
-	) as AnyNode | undefined;
+	);
 	const readDependencies = createResidueDependencyReader();
 	const reads = (source: string) =>
 		residueReadsAny(input, componentName, ast, source, component.taintedNames, readDependencies);

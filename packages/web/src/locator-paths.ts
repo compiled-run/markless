@@ -1,11 +1,11 @@
 import { isUncountedComment } from './resume-anchor-census.ts';
-import { PROTOCOL_BLOCK_START_COMMENT } from '../../serializer/src/protocol-page-markers.ts';
-import { PROTOCOL_LOCATOR_PATHS_DIGITS } from '../../serializer/src/protocol-locator-paths-format.ts';
+import { PROTOCOL_BLOCK_START_COMMENT } from '../../serializer/src/protocol/page-markers.ts';
+import { PROTOCOL_LOCATOR_PATHS_DIGITS } from '../../serializer/src/protocol/locator-paths-format.ts';
 import {
 	PROTOCOL_DECLARATIVE_SHADOW_ROOT_ATTRIBUTE,
 	PROTOCOL_RAW_TEXT_TAGS,
 	PROTOCOL_TEMPLATE_CONTENT_TAG,
-} from '../../serializer/src/protocol-detached-content.ts';
+} from '../../serializer/src/protocol/detached-content.ts';
 
 // Server side of PROTOCOL_LOCATOR_PATHS_ATTRIBUTE: reads the element tree the
 // browser will build from the container's html, the way its parser does.

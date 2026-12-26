@@ -12,7 +12,7 @@
 				]
 			},
 			{
-				"id": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.value",
+				"id": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.value",
 				"name": "taglist.value",
 				"initial": [],
 				"follows": {
@@ -20,65 +20,65 @@
 				}
 			},
 			{
-				"id": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.disabled",
+				"id": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.disabled",
 				"name": "taglist.disabled",
 				"initial": false,
 				"styled": true
 			},
 			{
-				"id": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.required",
+				"id": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.required",
 				"name": "taglist.required",
 				"initial": false,
 				"styled": true
 			},
 			{
-				"id": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.invalid",
+				"id": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.invalid",
 				"name": "taglist.invalid",
 				"initial": false,
 				"styled": true
 			},
 			{
-				"id": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.max",
+				"id": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.max",
 				"name": "taglist.max",
 				"initial": 0
 			},
 			{
-				"id": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.delimiter",
+				"id": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.delimiter",
 				"name": "taglist.delimiter",
 				"initial": ","
 			},
 			{
-				"id": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.editable",
+				"id": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.editable",
 				"name": "taglist.editable",
 				"initial": false
 			},
 			{
-				"id": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.name",
+				"id": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.name",
 				"name": "taglist.name",
 				"initial": "topics"
 			},
 			{
-				"id": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.input",
+				"id": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.input",
 				"name": "taglist.input",
 				"initial": ""
 			},
 			{
-				"id": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.highlighted",
+				"id": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.highlighted",
 				"name": "taglist.highlighted",
 				"initial": ""
 			},
 			{
-				"id": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.editing",
+				"id": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.editing",
 				"name": "taglist.editing",
 				"initial": ""
 			},
 			{
-				"id": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.spoken",
+				"id": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.spoken",
 				"name": "taglist.spoken",
 				"initial": ""
 			},
 			{
-				"id": "component-edge:2/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistItemState/state:item.value",
+				"id": "component-edge:2/shared:packages/headless/components/src/taglist/taglist.tsui#taglistItemState/state:item.value",
 				"name": "item.value",
 				"initial": "",
 				"row": "repeat:0",
@@ -163,19 +163,19 @@
 					{
 						"attribute": "ui-disabled",
 						"value": {
-							"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.disabled"
+							"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.disabled"
 						}
 					},
 					{
 						"attribute": "ui-required",
 						"value": {
-							"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.required"
+							"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.required"
 						}
 					},
 					{
 						"attribute": "ui-invalid",
 						"value": {
-							"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.invalid"
+							"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.invalid"
 						}
 					},
 					{
@@ -184,7 +184,7 @@
 							"binary": "===",
 							"left": {
 								"member": {
-									"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.value"
+									"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.value"
 								},
 								"property": "length"
 							},
@@ -230,7 +230,7 @@
 				"parent": "component-edge:0/h1",
 				"parts": [
 					{
-						"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.spoken"
+						"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.spoken"
 					}
 				]
 			},
@@ -285,7 +285,7 @@
 					{
 						"attribute": "ui-value",
 						"value": {
-							"cell": "component-edge:2/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistItemState/state:item.value"
+							"cell": "component-edge:2/shared:packages/headless/components/src/taglist/taglist.tsui#taglistItemState/state:item.value"
 						}
 					},
 					{
@@ -293,10 +293,10 @@
 						"value": {
 							"binary": "===",
 							"left": {
-								"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.highlighted"
+								"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.highlighted"
 							},
 							"right": {
-								"cell": "component-edge:2/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistItemState/state:item.value"
+								"cell": "component-edge:2/shared:packages/headless/components/src/taglist/taglist.tsui#taglistItemState/state:item.value"
 							}
 						}
 					},
@@ -305,17 +305,17 @@
 						"value": {
 							"binary": "===",
 							"left": {
-								"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.editing"
+								"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.editing"
 							},
 							"right": {
-								"cell": "component-edge:2/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistItemState/state:item.value"
+								"cell": "component-edge:2/shared:packages/headless/components/src/taglist/taglist.tsui#taglistItemState/state:item.value"
 							}
 						}
 					},
 					{
 						"attribute": "ui-disabled",
 						"value": {
-							"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.disabled"
+							"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.disabled"
 						}
 					}
 				],
@@ -332,10 +332,10 @@
 						"value": {
 							"binary": "===",
 							"left": {
-								"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.editing"
+								"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.editing"
 							},
 							"right": {
-								"cell": "component-edge:2/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistItemState/state:item.value"
+								"cell": "component-edge:2/shared:packages/headless/components/src/taglist/taglist.tsui#taglistItemState/state:item.value"
 							}
 						}
 					}
@@ -358,7 +358,7 @@
 				"parent": "component-edge:3/h5",
 				"parts": [
 					{
-						"cell": "component-edge:2/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistItemState/state:item.value"
+						"cell": "component-edge:2/shared:packages/headless/components/src/taglist/taglist.tsui#taglistItemState/state:item.value"
 					}
 				],
 				"row": "repeat:0",
@@ -381,20 +381,20 @@
 					{
 						"property": "value",
 						"value": {
-							"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.input"
+							"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.input"
 						}
 					},
 					{
 						"attribute": "disabled",
 						"value": {
-							"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.disabled"
+							"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.disabled"
 						}
 					},
 					{
 						"attribute": "aria-invalid",
 						"value": {
 							"if": {
-								"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.invalid"
+								"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.invalid"
 							},
 							"whenTrue": {
 								"literal": "true"
@@ -408,7 +408,7 @@
 						"attribute": "aria-required",
 						"value": {
 							"if": {
-								"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.required"
+								"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.required"
 							},
 							"whenTrue": {
 								"literal": "true"
@@ -423,7 +423,7 @@
 						"value": {
 							"binary": "===",
 							"left": {
-								"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.input"
+								"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.input"
 							},
 							"right": {
 								"literal": ""
@@ -478,40 +478,40 @@
 							"taglistState": {
 								"shared": {
 									"value": {
-										"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.value"
+										"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.value"
 									},
 									"disabled": {
-										"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.disabled"
+										"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.disabled"
 									},
 									"required": {
-										"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.required"
+										"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.required"
 									},
 									"invalid": {
-										"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.invalid"
+										"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.invalid"
 									},
 									"max": {
-										"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.max"
+										"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.max"
 									},
 									"delimiter": {
-										"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.delimiter"
+										"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.delimiter"
 									},
 									"editable": {
-										"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.editable"
+										"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.editable"
 									},
 									"name": {
-										"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.name"
+										"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.name"
 									},
 									"input": {
-										"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.input"
+										"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.input"
 									},
 									"highlighted": {
-										"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.highlighted"
+										"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.highlighted"
 									},
 									"editing": {
-										"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.editing"
+										"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.editing"
 									},
 									"spoken": {
-										"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.spoken"
+										"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.spoken"
 									},
 									"labelEl": {
 										"elements": {
@@ -549,40 +549,40 @@
 											"taglist": {
 												"object": {
 													"value": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.value"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.value"
 													},
 													"disabled": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.disabled"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.disabled"
 													},
 													"required": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.required"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.required"
 													},
 													"invalid": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.invalid"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.invalid"
 													},
 													"max": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.max"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.max"
 													},
 													"delimiter": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.delimiter"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.delimiter"
 													},
 													"editable": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.editable"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.editable"
 													},
 													"name": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.name"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.name"
 													},
 													"input": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.input"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.input"
 													},
 													"highlighted": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.highlighted"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.highlighted"
 													},
 													"editing": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.editing"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.editing"
 													},
 													"spoken": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.spoken"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.spoken"
 													},
 													"onChange": {
 														"method": "fn:2",
@@ -604,40 +604,40 @@
 											"taglist": {
 												"object": {
 													"value": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.value"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.value"
 													},
 													"disabled": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.disabled"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.disabled"
 													},
 													"required": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.required"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.required"
 													},
 													"invalid": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.invalid"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.invalid"
 													},
 													"max": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.max"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.max"
 													},
 													"delimiter": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.delimiter"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.delimiter"
 													},
 													"editable": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.editable"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.editable"
 													},
 													"name": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.name"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.name"
 													},
 													"input": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.input"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.input"
 													},
 													"highlighted": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.highlighted"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.highlighted"
 													},
 													"editing": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.editing"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.editing"
 													},
 													"spoken": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.spoken"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.spoken"
 													},
 													"onChange": {
 														"method": "fn:2",
@@ -659,40 +659,40 @@
 											"taglist": {
 												"object": {
 													"value": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.value"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.value"
 													},
 													"disabled": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.disabled"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.disabled"
 													},
 													"required": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.required"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.required"
 													},
 													"invalid": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.invalid"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.invalid"
 													},
 													"max": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.max"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.max"
 													},
 													"delimiter": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.delimiter"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.delimiter"
 													},
 													"editable": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.editable"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.editable"
 													},
 													"name": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.name"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.name"
 													},
 													"input": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.input"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.input"
 													},
 													"highlighted": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.highlighted"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.highlighted"
 													},
 													"editing": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.editing"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.editing"
 													},
 													"spoken": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.spoken"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.spoken"
 													},
 													"onChange": {
 														"method": "fn:2",
@@ -714,40 +714,40 @@
 											"taglist": {
 												"object": {
 													"value": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.value"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.value"
 													},
 													"disabled": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.disabled"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.disabled"
 													},
 													"required": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.required"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.required"
 													},
 													"invalid": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.invalid"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.invalid"
 													},
 													"max": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.max"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.max"
 													},
 													"delimiter": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.delimiter"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.delimiter"
 													},
 													"editable": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.editable"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.editable"
 													},
 													"name": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.name"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.name"
 													},
 													"input": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.input"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.input"
 													},
 													"highlighted": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.highlighted"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.highlighted"
 													},
 													"editing": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.editing"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.editing"
 													},
 													"spoken": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.spoken"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.spoken"
 													},
 													"onChange": {
 														"method": "fn:2",
@@ -774,40 +774,40 @@
 											"taglist": {
 												"object": {
 													"value": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.value"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.value"
 													},
 													"disabled": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.disabled"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.disabled"
 													},
 													"required": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.required"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.required"
 													},
 													"invalid": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.invalid"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.invalid"
 													},
 													"max": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.max"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.max"
 													},
 													"delimiter": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.delimiter"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.delimiter"
 													},
 													"editable": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.editable"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.editable"
 													},
 													"name": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.name"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.name"
 													},
 													"input": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.input"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.input"
 													},
 													"highlighted": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.highlighted"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.highlighted"
 													},
 													"editing": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.editing"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.editing"
 													},
 													"spoken": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.spoken"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.spoken"
 													},
 													"onChange": {
 														"method": "fn:2",
@@ -828,7 +828,7 @@
 							"taglistItemState": {
 								"shared": {
 									"value": {
-										"cell": "component-edge:2/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistItemState/state:item.value"
+										"cell": "component-edge:2/shared:packages/headless/components/src/taglist/taglist.tsui#taglistItemState/state:item.value"
 									}
 								}
 							}
@@ -852,40 +852,40 @@
 							"taglistState": {
 								"shared": {
 									"value": {
-										"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.value"
+										"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.value"
 									},
 									"disabled": {
-										"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.disabled"
+										"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.disabled"
 									},
 									"required": {
-										"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.required"
+										"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.required"
 									},
 									"invalid": {
-										"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.invalid"
+										"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.invalid"
 									},
 									"max": {
-										"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.max"
+										"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.max"
 									},
 									"delimiter": {
-										"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.delimiter"
+										"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.delimiter"
 									},
 									"editable": {
-										"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.editable"
+										"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.editable"
 									},
 									"name": {
-										"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.name"
+										"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.name"
 									},
 									"input": {
-										"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.input"
+										"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.input"
 									},
 									"highlighted": {
-										"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.highlighted"
+										"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.highlighted"
 									},
 									"editing": {
-										"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.editing"
+										"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.editing"
 									},
 									"spoken": {
-										"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.spoken"
+										"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.spoken"
 									},
 									"labelEl": {
 										"elements": {
@@ -923,40 +923,40 @@
 											"taglist": {
 												"object": {
 													"value": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.value"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.value"
 													},
 													"disabled": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.disabled"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.disabled"
 													},
 													"required": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.required"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.required"
 													},
 													"invalid": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.invalid"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.invalid"
 													},
 													"max": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.max"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.max"
 													},
 													"delimiter": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.delimiter"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.delimiter"
 													},
 													"editable": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.editable"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.editable"
 													},
 													"name": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.name"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.name"
 													},
 													"input": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.input"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.input"
 													},
 													"highlighted": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.highlighted"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.highlighted"
 													},
 													"editing": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.editing"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.editing"
 													},
 													"spoken": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.spoken"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.spoken"
 													},
 													"onChange": {
 														"method": "fn:2",
@@ -978,40 +978,40 @@
 											"taglist": {
 												"object": {
 													"value": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.value"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.value"
 													},
 													"disabled": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.disabled"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.disabled"
 													},
 													"required": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.required"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.required"
 													},
 													"invalid": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.invalid"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.invalid"
 													},
 													"max": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.max"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.max"
 													},
 													"delimiter": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.delimiter"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.delimiter"
 													},
 													"editable": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.editable"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.editable"
 													},
 													"name": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.name"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.name"
 													},
 													"input": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.input"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.input"
 													},
 													"highlighted": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.highlighted"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.highlighted"
 													},
 													"editing": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.editing"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.editing"
 													},
 													"spoken": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.spoken"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.spoken"
 													},
 													"onChange": {
 														"method": "fn:2",
@@ -1033,40 +1033,40 @@
 											"taglist": {
 												"object": {
 													"value": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.value"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.value"
 													},
 													"disabled": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.disabled"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.disabled"
 													},
 													"required": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.required"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.required"
 													},
 													"invalid": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.invalid"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.invalid"
 													},
 													"max": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.max"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.max"
 													},
 													"delimiter": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.delimiter"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.delimiter"
 													},
 													"editable": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.editable"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.editable"
 													},
 													"name": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.name"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.name"
 													},
 													"input": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.input"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.input"
 													},
 													"highlighted": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.highlighted"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.highlighted"
 													},
 													"editing": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.editing"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.editing"
 													},
 													"spoken": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.spoken"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.spoken"
 													},
 													"onChange": {
 														"method": "fn:2",
@@ -1088,40 +1088,40 @@
 											"taglist": {
 												"object": {
 													"value": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.value"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.value"
 													},
 													"disabled": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.disabled"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.disabled"
 													},
 													"required": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.required"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.required"
 													},
 													"invalid": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.invalid"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.invalid"
 													},
 													"max": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.max"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.max"
 													},
 													"delimiter": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.delimiter"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.delimiter"
 													},
 													"editable": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.editable"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.editable"
 													},
 													"name": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.name"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.name"
 													},
 													"input": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.input"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.input"
 													},
 													"highlighted": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.highlighted"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.highlighted"
 													},
 													"editing": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.editing"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.editing"
 													},
 													"spoken": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.spoken"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.spoken"
 													},
 													"onChange": {
 														"method": "fn:2",
@@ -1148,40 +1148,40 @@
 											"taglist": {
 												"object": {
 													"value": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.value"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.value"
 													},
 													"disabled": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.disabled"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.disabled"
 													},
 													"required": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.required"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.required"
 													},
 													"invalid": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.invalid"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.invalid"
 													},
 													"max": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.max"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.max"
 													},
 													"delimiter": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.delimiter"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.delimiter"
 													},
 													"editable": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.editable"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.editable"
 													},
 													"name": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.name"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.name"
 													},
 													"input": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.input"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.input"
 													},
 													"highlighted": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.highlighted"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.highlighted"
 													},
 													"editing": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.editing"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.editing"
 													},
 													"spoken": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.spoken"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.spoken"
 													},
 													"onChange": {
 														"method": "fn:2",
@@ -1219,40 +1219,40 @@
 							"taglistState": {
 								"shared": {
 									"value": {
-										"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.value"
+										"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.value"
 									},
 									"disabled": {
-										"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.disabled"
+										"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.disabled"
 									},
 									"required": {
-										"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.required"
+										"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.required"
 									},
 									"invalid": {
-										"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.invalid"
+										"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.invalid"
 									},
 									"max": {
-										"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.max"
+										"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.max"
 									},
 									"delimiter": {
-										"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.delimiter"
+										"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.delimiter"
 									},
 									"editable": {
-										"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.editable"
+										"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.editable"
 									},
 									"name": {
-										"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.name"
+										"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.name"
 									},
 									"input": {
-										"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.input"
+										"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.input"
 									},
 									"highlighted": {
-										"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.highlighted"
+										"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.highlighted"
 									},
 									"editing": {
-										"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.editing"
+										"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.editing"
 									},
 									"spoken": {
-										"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.spoken"
+										"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.spoken"
 									},
 									"labelEl": {
 										"elements": {
@@ -1290,40 +1290,40 @@
 											"taglist": {
 												"object": {
 													"value": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.value"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.value"
 													},
 													"disabled": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.disabled"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.disabled"
 													},
 													"required": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.required"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.required"
 													},
 													"invalid": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.invalid"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.invalid"
 													},
 													"max": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.max"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.max"
 													},
 													"delimiter": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.delimiter"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.delimiter"
 													},
 													"editable": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.editable"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.editable"
 													},
 													"name": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.name"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.name"
 													},
 													"input": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.input"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.input"
 													},
 													"highlighted": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.highlighted"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.highlighted"
 													},
 													"editing": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.editing"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.editing"
 													},
 													"spoken": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.spoken"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.spoken"
 													},
 													"onChange": {
 														"method": "fn:2",
@@ -1345,40 +1345,40 @@
 											"taglist": {
 												"object": {
 													"value": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.value"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.value"
 													},
 													"disabled": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.disabled"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.disabled"
 													},
 													"required": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.required"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.required"
 													},
 													"invalid": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.invalid"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.invalid"
 													},
 													"max": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.max"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.max"
 													},
 													"delimiter": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.delimiter"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.delimiter"
 													},
 													"editable": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.editable"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.editable"
 													},
 													"name": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.name"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.name"
 													},
 													"input": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.input"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.input"
 													},
 													"highlighted": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.highlighted"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.highlighted"
 													},
 													"editing": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.editing"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.editing"
 													},
 													"spoken": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.spoken"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.spoken"
 													},
 													"onChange": {
 														"method": "fn:2",
@@ -1400,40 +1400,40 @@
 											"taglist": {
 												"object": {
 													"value": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.value"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.value"
 													},
 													"disabled": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.disabled"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.disabled"
 													},
 													"required": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.required"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.required"
 													},
 													"invalid": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.invalid"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.invalid"
 													},
 													"max": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.max"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.max"
 													},
 													"delimiter": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.delimiter"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.delimiter"
 													},
 													"editable": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.editable"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.editable"
 													},
 													"name": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.name"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.name"
 													},
 													"input": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.input"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.input"
 													},
 													"highlighted": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.highlighted"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.highlighted"
 													},
 													"editing": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.editing"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.editing"
 													},
 													"spoken": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.spoken"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.spoken"
 													},
 													"onChange": {
 														"method": "fn:2",
@@ -1455,40 +1455,40 @@
 											"taglist": {
 												"object": {
 													"value": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.value"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.value"
 													},
 													"disabled": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.disabled"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.disabled"
 													},
 													"required": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.required"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.required"
 													},
 													"invalid": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.invalid"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.invalid"
 													},
 													"max": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.max"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.max"
 													},
 													"delimiter": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.delimiter"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.delimiter"
 													},
 													"editable": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.editable"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.editable"
 													},
 													"name": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.name"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.name"
 													},
 													"input": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.input"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.input"
 													},
 													"highlighted": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.highlighted"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.highlighted"
 													},
 													"editing": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.editing"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.editing"
 													},
 													"spoken": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.spoken"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.spoken"
 													},
 													"onChange": {
 														"method": "fn:2",
@@ -1515,40 +1515,40 @@
 											"taglist": {
 												"object": {
 													"value": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.value"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.value"
 													},
 													"disabled": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.disabled"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.disabled"
 													},
 													"required": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.required"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.required"
 													},
 													"invalid": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.invalid"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.invalid"
 													},
 													"max": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.max"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.max"
 													},
 													"delimiter": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.delimiter"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.delimiter"
 													},
 													"editable": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.editable"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.editable"
 													},
 													"name": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.name"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.name"
 													},
 													"input": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.input"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.input"
 													},
 													"highlighted": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.highlighted"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.highlighted"
 													},
 													"editing": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.editing"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.editing"
 													},
 													"spoken": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.spoken"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.spoken"
 													},
 													"onChange": {
 														"method": "fn:2",
@@ -1586,40 +1586,40 @@
 							"taglistState": {
 								"shared": {
 									"value": {
-										"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.value"
+										"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.value"
 									},
 									"disabled": {
-										"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.disabled"
+										"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.disabled"
 									},
 									"required": {
-										"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.required"
+										"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.required"
 									},
 									"invalid": {
-										"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.invalid"
+										"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.invalid"
 									},
 									"max": {
-										"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.max"
+										"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.max"
 									},
 									"delimiter": {
-										"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.delimiter"
+										"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.delimiter"
 									},
 									"editable": {
-										"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.editable"
+										"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.editable"
 									},
 									"name": {
-										"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.name"
+										"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.name"
 									},
 									"input": {
-										"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.input"
+										"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.input"
 									},
 									"highlighted": {
-										"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.highlighted"
+										"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.highlighted"
 									},
 									"editing": {
-										"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.editing"
+										"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.editing"
 									},
 									"spoken": {
-										"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.spoken"
+										"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.spoken"
 									},
 									"labelEl": {
 										"elements": {
@@ -1657,40 +1657,40 @@
 											"taglist": {
 												"object": {
 													"value": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.value"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.value"
 													},
 													"disabled": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.disabled"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.disabled"
 													},
 													"required": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.required"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.required"
 													},
 													"invalid": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.invalid"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.invalid"
 													},
 													"max": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.max"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.max"
 													},
 													"delimiter": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.delimiter"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.delimiter"
 													},
 													"editable": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.editable"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.editable"
 													},
 													"name": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.name"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.name"
 													},
 													"input": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.input"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.input"
 													},
 													"highlighted": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.highlighted"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.highlighted"
 													},
 													"editing": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.editing"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.editing"
 													},
 													"spoken": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.spoken"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.spoken"
 													},
 													"onChange": {
 														"method": "fn:2",
@@ -1712,40 +1712,40 @@
 											"taglist": {
 												"object": {
 													"value": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.value"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.value"
 													},
 													"disabled": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.disabled"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.disabled"
 													},
 													"required": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.required"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.required"
 													},
 													"invalid": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.invalid"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.invalid"
 													},
 													"max": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.max"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.max"
 													},
 													"delimiter": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.delimiter"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.delimiter"
 													},
 													"editable": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.editable"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.editable"
 													},
 													"name": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.name"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.name"
 													},
 													"input": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.input"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.input"
 													},
 													"highlighted": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.highlighted"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.highlighted"
 													},
 													"editing": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.editing"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.editing"
 													},
 													"spoken": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.spoken"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.spoken"
 													},
 													"onChange": {
 														"method": "fn:2",
@@ -1767,40 +1767,40 @@
 											"taglist": {
 												"object": {
 													"value": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.value"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.value"
 													},
 													"disabled": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.disabled"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.disabled"
 													},
 													"required": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.required"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.required"
 													},
 													"invalid": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.invalid"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.invalid"
 													},
 													"max": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.max"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.max"
 													},
 													"delimiter": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.delimiter"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.delimiter"
 													},
 													"editable": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.editable"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.editable"
 													},
 													"name": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.name"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.name"
 													},
 													"input": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.input"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.input"
 													},
 													"highlighted": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.highlighted"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.highlighted"
 													},
 													"editing": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.editing"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.editing"
 													},
 													"spoken": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.spoken"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.spoken"
 													},
 													"onChange": {
 														"method": "fn:2",
@@ -1822,40 +1822,40 @@
 											"taglist": {
 												"object": {
 													"value": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.value"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.value"
 													},
 													"disabled": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.disabled"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.disabled"
 													},
 													"required": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.required"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.required"
 													},
 													"invalid": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.invalid"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.invalid"
 													},
 													"max": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.max"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.max"
 													},
 													"delimiter": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.delimiter"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.delimiter"
 													},
 													"editable": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.editable"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.editable"
 													},
 													"name": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.name"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.name"
 													},
 													"input": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.input"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.input"
 													},
 													"highlighted": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.highlighted"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.highlighted"
 													},
 													"editing": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.editing"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.editing"
 													},
 													"spoken": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.spoken"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.spoken"
 													},
 													"onChange": {
 														"method": "fn:2",
@@ -1882,40 +1882,40 @@
 											"taglist": {
 												"object": {
 													"value": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.value"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.value"
 													},
 													"disabled": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.disabled"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.disabled"
 													},
 													"required": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.required"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.required"
 													},
 													"invalid": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.invalid"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.invalid"
 													},
 													"max": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.max"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.max"
 													},
 													"delimiter": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.delimiter"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.delimiter"
 													},
 													"editable": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.editable"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.editable"
 													},
 													"name": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.name"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.name"
 													},
 													"input": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.input"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.input"
 													},
 													"highlighted": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.highlighted"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.highlighted"
 													},
 													"editing": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.editing"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.editing"
 													},
 													"spoken": {
-														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.spoken"
+														"cell": "component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.spoken"
 													},
 													"onChange": {
 														"method": "fn:2",
@@ -1950,54 +1950,54 @@
 						"component-edge:3/h5:text0"
 					]
 				},
-				"component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.disabled": {
+				"component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.disabled": {
 					"nodes": [
 						"component-edge:0/h0",
 						"component-edge:2/h4",
 						"component-edge:4/h3"
 					]
 				},
-				"component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.required": {
+				"component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.required": {
 					"nodes": [
 						"component-edge:0/h0",
 						"component-edge:4/h3"
 					]
 				},
-				"component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.invalid": {
+				"component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.invalid": {
 					"nodes": [
 						"component-edge:0/h0",
 						"component-edge:4/h3"
 					]
 				},
-				"component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.value": {
+				"component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.value": {
 					"nodes": [
 						"component-edge:0/h0"
 					]
 				},
-				"component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.spoken": {
+				"component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.spoken": {
 					"nodes": [
 						"component-edge:0/h1:text0"
 					]
 				},
-				"component-edge:2/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistItemState/state:item.value": {
+				"component-edge:2/shared:packages/headless/components/src/taglist/taglist.tsui#taglistItemState/state:item.value": {
 					"nodes": [
 						"component-edge:2/h4",
 						"component-edge:3/h5",
 						"component-edge:3/h5:text0"
 					]
 				},
-				"component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.highlighted": {
+				"component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.highlighted": {
 					"nodes": [
 						"component-edge:2/h4"
 					]
 				},
-				"component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.editing": {
+				"component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.editing": {
 					"nodes": [
 						"component-edge:2/h4",
 						"component-edge:3/h5"
 					]
 				},
-				"component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsrx#taglistState/state:taglist.input": {
+				"component-edge:0/shared:packages/headless/components/src/taglist/taglist.tsui#taglistState/state:taglist.input": {
 					"nodes": [
 						"component-edge:4/h3"
 					]

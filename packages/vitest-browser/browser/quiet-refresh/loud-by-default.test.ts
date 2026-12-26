@@ -1,8 +1,8 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import { AttachPoll } from './attach-poll.tsrx';
-import { OtherCallers } from './other-callers.tsrx';
-import { PollAwaiting } from './poll-awaiting.tsrx';
+import { AttachPoll } from './attach-poll.tsui';
+import { OtherCallers } from './other-callers.tsui';
+import { PollAwaiting } from './poll-awaiting.tsui';
 
 // A refresh is loud whoever started it, unless a repeating timer (a poll) did; a first load is never marked or announced.
 afterEach(() => cleanup());

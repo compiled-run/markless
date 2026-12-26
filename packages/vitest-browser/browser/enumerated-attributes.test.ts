@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import Page from './enumerated-attributes/page.tsrx';
+import Page from './enumerated-attributes/page.tsui';
 
 // draggable, contenteditable and spellcheck take the words "true" and "false": an empty value means the default, not true.
 

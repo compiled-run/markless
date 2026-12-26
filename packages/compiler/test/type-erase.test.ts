@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
-import { parse as parseTsrx } from '@tsrx/yuku';
-import { parse } from 'yuku';
+import { parse as parseTsrx } from '@markless/yuku';
+import { parse } from '@markless/yuku/yuku';
 import { expect, test } from 'vitest';
 import { EMISSION_PRINT_OPTIONS, printJavaScript } from '../src/passes/emit-codegen.ts';
 import { eraseTypes, PARAMETER_PROPERTY_REFUSAL } from '../src/passes/type-erase.ts';
@@ -97,6 +97,17 @@ test('a derived class writes its parameter properties after its super() statemen
 	);
 	expect(printJavaScript(file.program, EMISSION_PRINT_OPTIONS)).toEqual({
 		code: 'class Dog extends Animal {\n  name;\n  tail = 1;\n  constructor(name, sound) {\n    const loud = sound.toUpperCase();\n    super(loud);\n    this.name = name;\n    this.wag();\n  }\n}',
+		map: null,
+		diagnostics: [],
+	});
+});
+
+test('a class writes its parameter properties when its constructor has overloads', () => {
+	const source =
+		'class Tag {\n  constructor(text: string);\n  constructor(text: string, mark: string);\n  constructor(private text: string, readonly mark = "#") {}\n}';
+	const file = parseTsrx(source, { path: 'module.ts' });
+	expect(printJavaScript(file.program, EMISSION_PRINT_OPTIONS)).toEqual({
+		code: 'class Tag {\n  text;\n  mark;\n  constructor(text, mark = "#") {\n    this.text = text;\n    this.mark = mark;\n  }\n}',
 		map: null,
 		diagnostics: [],
 	});

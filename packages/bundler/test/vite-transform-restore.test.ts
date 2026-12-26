@@ -12,7 +12,7 @@ import {
 } from './helpers.ts';
 
 const root = '/workspace/app';
-const file = `${root}/src/Panel.tsrx`;
+const file = `${root}/src/Panel.tsui`;
 const renderDataId = `\0virtual:markless:render-data:${encodeURIComponent(moduleIdFor(file, root))}`;
 
 function devServer() {
@@ -48,7 +48,7 @@ function devServer() {
 
 const reload = {
 	type: 'full-reload',
-	path: '/src/Panel.tsrx',
+	path: '/src/Panel.tsui',
 	triggeredBy: file,
 };
 

@@ -77,7 +77,7 @@ async function planFixture(filename: string, source: string) {
 
 test('protocol view nests the arm-scoped flip record under the boundary in an arm-local anchor space', async () => {
 	const { payloadArena, symbolResolver, renderData, plan } = await planFixture(
-		'src/DrawerMenu.tsrx',
+		'src/DrawerMenu.tsui',
 		menuShapedSource,
 	);
 	const view = createProtocolViewPayload({
@@ -112,7 +112,7 @@ test('protocol view nests the arm-scoped flip record under the boundary in an ar
 
 test('the arm-scoped flip module rebuilds the range from parts + repeat rows, no component execution', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/DrawerMenu.tsrx',
+		filename: 'src/DrawerMenu.tsui',
 		source: menuShapedSource,
 		symbols: [],
 	});
@@ -140,15 +140,15 @@ test('the arm-scoped flip module rebuilds the range from parts + repeat rows, no
 test('an @if containing a component flips its own range from a render AND says so in author words', async () => {
 	const childSource = `export function Panel({ label }) @{ <em class="panel">{label}</em> }`;
 	const child = await compileTsrxModule({
-		filename: 'src/Panel.tsrx',
+		filename: 'src/Panel.tsui',
 		source: childSource,
 		symbols: [],
 	});
 	const result = await compileTsrxModule({
-		filename: 'src/EscalatedDetails.tsrx',
+		filename: 'src/EscalatedDetails.tsui',
 		source: `
 import { computed, state } from '@markless/core';
-import { Panel } from './Panel.tsrx';
+import { Panel } from './Panel.tsui';
 
 export function App() @{
 	let detailsOpen = state(false);
@@ -174,7 +174,7 @@ export function App() @{
 }
 `,
 		symbols: [],
-		importedModuleInterfaces: { './Panel.tsrx': child.moduleGraphInterface },
+		importedModuleInterfaces: { './Panel.tsui': child.moduleGraphInterface },
 	});
 
 	// D2: escalation is never silent — and D4: the message speaks the author's
@@ -229,7 +229,7 @@ export function App() @{
 
 test('a page-level @if that shows a markup-only component rebuilds it without running it', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/PageBadge.tsrx',
+		filename: 'src/PageBadge.tsui',
 		source: pageLevelComponentSource,
 		symbols: [],
 	});
@@ -251,7 +251,7 @@ test('a page-level @if that shows a markup-only component rebuilds it without ru
 // leave the page-absolute streams and ride the arm's records instead.
 test('a page-level @if rebuilds a component whose markup the module already carries', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/LiftedPanel.tsrx',
+		filename: 'src/LiftedPanel.tsui',
 		source: `
 import { state } from '@markless/core';
 
@@ -289,15 +289,15 @@ export function App() @{
 // the flip rebuilds the arm from it with the caller's props substituted in.
 test('a page-level @if rebuilds a component imported from another file', async () => {
 	const child = await compileTsrxModule({
-		filename: 'src/Panel.tsrx',
+		filename: 'src/Panel.tsui',
 		source: `export function Panel({ label }) @{ <em class="panel">{label}</em> }`,
 		symbols: [],
 	});
 	const result = await compileTsrxModule({
-		filename: 'src/ImportedPanel.tsrx',
+		filename: 'src/ImportedPanel.tsui',
 		source: `
 import { state } from '@markless/core';
-import { Panel } from './Panel.tsrx';
+import { Panel } from './Panel.tsui';
 
 export function App() @{
 	let armed = state(false);
@@ -309,7 +309,7 @@ export function App() @{
 }
 `,
 		symbols: [],
-		importedModuleInterfaces: { './Panel.tsrx': child.moduleGraphInterface },
+		importedModuleInterfaces: { './Panel.tsui': child.moduleGraphInterface },
 	});
 	expect(result.symbolModules.diagnostics).toEqual([]);
 	const record = result.protocolView.branches?.[0];
@@ -327,15 +327,15 @@ export function App() @{
 
 test('a page-level @if rebuilds an imported component given a local constant, and same-file one too', async () => {
 	const child = await compileTsrxModule({
-		filename: 'src/Mark.tsrx',
+		filename: 'src/Mark.tsui',
 		source: `export function Mark({ path }) @{ <span class="mark">{path}</span> }`,
 		symbols: [],
 	});
 	const result = await compileTsrxModule({
-		filename: 'src/ConstantMark.tsrx',
+		filename: 'src/ConstantMark.tsui',
 		source: `
 import { state } from '@markless/core';
-import { Mark } from './Mark.tsrx';
+import { Mark } from './Mark.tsui';
 
 function Tag({ word }) @{ <b class="tag">{word}</b> }
 
@@ -351,7 +351,7 @@ export function App() @{
 }
 `,
 		symbols: [],
-		importedModuleInterfaces: { './Mark.tsrx': child.moduleGraphInterface },
+		importedModuleInterfaces: { './Mark.tsui': child.moduleGraphInterface },
 	});
 	expect(result.symbolModules.diagnostics).toEqual([]);
 	expect(result.symbolModules.armEscalationCandidates ?? []).toEqual([]);
@@ -369,13 +369,13 @@ export function App() @{
 // the browser when the page can be re-rendered, and is refused otherwise.
 test('a page-level @if runs an imported component showing a value that changes, and refuses it where the page cannot re-render', async () => {
 	const child = await compileTsrxModule({
-		filename: 'src/Panel.tsrx',
+		filename: 'src/Panel.tsui',
 		source: `export function Panel({ label }) @{ <em class="panel">{label}</em> }`,
 		symbols: [],
 	});
 	const page = `
 import { state } from '@markless/core';
-import { Panel } from './Panel.tsrx';
+import { Panel } from './Panel.tsui';
 
 export function App() @{
 	let armed = state(false);
@@ -389,10 +389,10 @@ export function App() @{
 `;
 	const compile = (source: string) =>
 		compileTsrxModule({
-			filename: 'src/LivePanel.tsrx',
+			filename: 'src/LivePanel.tsui',
 			source,
 			symbols: [],
-			importedModuleInterfaces: { './Panel.tsrx': child.moduleGraphInterface },
+			importedModuleInterfaces: { './Panel.tsui': child.moduleGraphInterface },
 		});
 	expect(refusalOf(await compile(page))).toBeUndefined();
 	expect(refusalOf(await compile(page + UNLINKED_RENDER))?.message).toContain(
@@ -404,7 +404,7 @@ export function App() @{
 // it in the browser, and is refused where the page cannot be re-rendered.
 test('a page-level @if whose imported component has to run refuses where the page cannot re-render', async () => {
 	const child = await compileTsrxModule({
-		filename: 'src/Counter.tsrx',
+		filename: 'src/Counter.tsui',
 		source: `
 import { state } from '@markless/core';
 
@@ -417,11 +417,11 @@ export function Counter({ label }) @{
 	});
 	expect(child.moduleGraphInterface.render.components[0]?.armMaterial).toBeUndefined();
 	const compileWith = (unlinked: string) => compileTsrxModule({
-		filename: 'src/ImportedCounter.tsrx',
+		filename: 'src/ImportedCounter.tsui',
 		source:
 			`
 import { state } from '@markless/core';
-import { Counter } from './Counter.tsrx';
+import { Counter } from './Counter.tsui';
 
 export function App() @{
 	let armed = state(false);
@@ -433,7 +433,7 @@ export function App() @{
 }
 ` + unlinked,
 		symbols: [],
-		importedModuleInterfaces: { './Counter.tsrx': child.moduleGraphInterface },
+		importedModuleInterfaces: { './Counter.tsui': child.moduleGraphInterface },
 	});
 	expect(refusalOf(await compileWith(''))).toBeUndefined();
 	const result = await compileWith(UNLINKED_RENDER);
@@ -442,7 +442,7 @@ export function App() @{
 
 test('a page-level @if whose component has to run refuses where the page cannot re-render, in author words', async () => {
 	const compileWith = (unlinked: string) => compileTsrxModule({
-		filename: 'src/PagePanel.tsrx',
+		filename: 'src/PagePanel.tsui',
 		source:
 			`
 import { state } from '@markless/core';
@@ -488,7 +488,7 @@ export function App() @{
 
 test('a prop-decided @if with the same content warns instead of blocking the build', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/PropPanel.tsrx',
+		filename: 'src/PropPanel.tsui',
 		source: `
 import { state } from '@markless/core';
 
@@ -519,7 +519,7 @@ export function Frame({ info }) @{
 // rewired event still carries the caller's capture.
 test('a page-level @if rebuilds a component handed a function prop, capture intact', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/HandlerPanel.tsrx',
+		filename: 'src/HandlerPanel.tsui',
 		source: `
 import { state } from '@markless/core';
 
@@ -566,7 +566,7 @@ export function App() @{
 // to SHOW it keeps refusing: the lift is about wiring, not about rendering.
 test('a page-level @if still refuses a component that shows the function it was handed', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/ShownHandler.tsrx',
+		filename: 'src/ShownHandler.tsui',
 		source: `
 import { state } from '@markless/core';
 
@@ -609,7 +609,7 @@ export function App() @{
 // refusal stays fail-closed and names the value that blocked it.
 test('a page-level @if whose component brings state of its own refuses where the page cannot re-render', async () => {
 	const compileWith = (unlinked: string) => compileTsrxModule({
-		filename: 'src/OwnStatePanel.tsrx',
+		filename: 'src/OwnStatePanel.tsui',
 		source:
 			`
 import { state } from '@markless/core';
@@ -646,7 +646,7 @@ export function App() @{
 
 test('an @if decided by props alone that cannot rebuild names its component and props for the build to check callers', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/Panel.tsrx',
+		filename: 'src/Panel.tsui',
 		source: `
 import { state, computed } from '@markless/core';
 
@@ -726,7 +726,7 @@ export default function Toggle({ inBar }) @{
 	'a prop-decided @if names no flip symbol in its demand map: $name',
 	async ({ source, component, props }) => {
 		const result = await compileTsrxModule({
-			filename: 'src/Decided.tsrx',
+			filename: 'src/Decided.tsui',
 			source,
 			symbols: [],
 		});

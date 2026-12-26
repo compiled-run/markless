@@ -11,7 +11,7 @@ export {
 	treeItemState as itemstate,
 	treeState,
 	treeState as state,
-} from './tree.tsrx';
+} from './tree.tsui';
 export type {
 	TreeItemContentProps,
 	TreeItemIndicatorProps,

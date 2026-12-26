@@ -25,7 +25,7 @@ function measurement(): Json {
 							attribution: { runtime: 30_000, glue: 8_000, author: 12_000 },
 						},
 						payPerUse: {
-							pageMaps: ['pages/records.tsrx'],
+							pageMaps: ['pages/records.tsui'],
 							shipped: 12,
 							demandedFeatures: ['web/resume-keyed-repeats'],
 							undemanded: [],
@@ -325,7 +325,7 @@ describe('performance guards', () => {
 		m.sites.bench.routes['/records'].payPerUse.undemanded = ['web/resume-behaviors'];
 		expect(failures(m)).toEqual([
 			expect.stringContaining(
-				"[G11] bench /records: runtime feature module web/resume-behaviors ships in the page's download, but no compiled demand of the page's own modules (pages/records.tsrx) names it",
+				"[G11] bench /records: runtime feature module web/resume-behaviors ships in the page's download, but no compiled demand of the page's own modules (pages/records.tsui) names it",
 			),
 		]);
 	});

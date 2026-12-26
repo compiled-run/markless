@@ -58,7 +58,7 @@ test('execution size asset maps runtime and symbol log ids to raw and gzip chunk
 				dynamicImports: [],
 				moduleIds: [
 					'/workspace/packages/web/src/event-only-resume.ts',
-					'\0virtual:markless:symbol:%2Fworkspace%2Fsrc%2FApp.tsrx:play',
+					'\0virtual:markless:symbol:%2Fworkspace%2Fsrc%2FApp.tsui:play',
 				],
 				facadeModuleId: null,
 			},
@@ -67,7 +67,7 @@ test('execution size asset maps runtime and symbol log ids to raw and gzip chunk
 			version: 1,
 			modules: [
 				{
-					source: '/workspace/src/App.tsrx',
+					source: '/workspace/src/App.tsui',
 					payload: { virtualModuleId: 'virtual:markless:payload' },
 					resolver: { virtualModuleId: 'virtual:markless:resolver' },
 					symbols: [
@@ -76,7 +76,7 @@ test('execution size asset maps runtime and symbol log ids to raw and gzip chunk
 							kind: 'event',
 							exportName: 'play',
 							virtualModuleId:
-								'virtual:markless:symbol:%2Fworkspace%2Fsrc%2FApp.tsrx:play',
+								'virtual:markless:symbol:%2Fworkspace%2Fsrc%2FApp.tsui:play',
 							fileName: 'chunk-play.js',
 						},
 					],
@@ -86,9 +86,9 @@ test('execution size asset maps runtime and symbol log ids to raw and gzip chunk
 		},
 		(fileName) => fileName.replace(/^build\//, ''),
 		{
-			'pages/app.tsrx': {
-				'': encodeURIComponent('/workspace/src/App.tsrx'),
-				'c0:': encodeURIComponent('/workspace/src/Child.tsrx'),
+			'pages/app.tsui': {
+				'': encodeURIComponent('/workspace/src/App.tsui'),
+				'c0:': encodeURIComponent('/workspace/src/Child.tsui'),
 			},
 		},
 	);
@@ -99,9 +99,9 @@ test('execution size asset maps runtime and symbol log ids to raw and gzip chunk
 
 	expect(asset.fileName).toBe('build/execution-sizes.json');
 	expect(sizes.attribution).toEqual({
-		'pages/app.tsrx': {
-			'': encodeURIComponent('/workspace/src/App.tsrx'),
-			'c0:': encodeURIComponent('/workspace/src/Child.tsrx'),
+		'pages/app.tsui': {
+			'': encodeURIComponent('/workspace/src/App.tsui'),
+			'c0:': encodeURIComponent('/workspace/src/Child.tsui'),
 		},
 	});
 	expect(sizes['web:event-only-resume']).toMatchObject({
@@ -113,7 +113,7 @@ test('execution size asset maps runtime and symbol log ids to raw and gzip chunk
 	// Symbol sizes are keyed by the symbol virtual module id (which embeds the
 	// source filename) so same-numbered symbols from different sources cannot
 	// overwrite each other.
-	expect(sizes['virtual:markless:symbol:%2Fworkspace%2Fsrc%2FApp.tsrx:play']).toEqual(
+	expect(sizes['virtual:markless:symbol:%2Fworkspace%2Fsrc%2FApp.tsui:play']).toEqual(
 		sizes['web:event-only-resume'],
 	);
 });
@@ -245,8 +245,8 @@ test('execution size asset rejects a dev-log chunk shared with app log ids', asy
 });
 
 test('same-numbered symbols from two source files keep distinct size entries', async () => {
-	const appSymbolId = `virtual:markless:symbol:${encodeURIComponent('/workspace/src/App.tsrx')}:${encodeURIComponent('symbol:0')}`;
-	const librarySymbolId = `virtual:markless:symbol:${encodeURIComponent('/workspace/src/Library.tsrx')}:${encodeURIComponent('symbol:0')}`;
+	const appSymbolId = `virtual:markless:symbol:${encodeURIComponent('/workspace/src/App.tsui')}:${encodeURIComponent('symbol:0')}`;
+	const librarySymbolId = `virtual:markless:symbol:${encodeURIComponent('/workspace/src/Library.tsui')}:${encodeURIComponent('symbol:0')}`;
 	const chunk = (fileName: string, code: string, moduleId: string) => ({
 		type: 'chunk' as const,
 		fileName,
@@ -284,8 +284,8 @@ test('same-numbered symbols from two source files keep distinct size entries', a
 		{
 			version: 1,
 			modules: [
-				module('/workspace/src/App.tsrx', appSymbolId, 'chunk-app.js'),
-				module('/workspace/src/Library.tsrx', librarySymbolId, 'chunk-library.js'),
+				module('/workspace/src/App.tsui', appSymbolId, 'chunk-app.js'),
+				module('/workspace/src/Library.tsui', librarySymbolId, 'chunk-library.js'),
 			],
 			bundles: {},
 		},
@@ -309,11 +309,11 @@ test('requalify rewrites the injected hook id and leaves unhooked sources alone'
 	);
 	const qualified = requalifyExecutionLogModuleHook(
 		hooked,
-		'virtual:markless:symbol:%2Fsrc%2FApp.tsrx:symbol%3A0',
+		'virtual:markless:symbol:%2Fsrc%2FApp.tsui:symbol%3A0',
 	);
 
 	expect(qualified).toBe(
-		'globalThis.__mxLog?.add("virtual:markless:symbol:%2Fsrc%2FApp.tsrx:symbol%3A0");\nexport const value = 1;',
+		'globalThis.__mxLog?.add("virtual:markless:symbol:%2Fsrc%2FApp.tsui:symbol%3A0");\nexport const value = 1;',
 	);
 	expect(requalifyExecutionLogModuleHook('export const value = 1;', 'symbol:0')).toBe(
 		'export const value = 1;',
@@ -455,7 +455,7 @@ test('render summary coalesces callers arriving across separate task checkpoints
 
 test('interaction rows resolve qualified symbol ids and display them short', async () => {
 	const attributes = stubExecutionLogDom();
-	const appSymbol = `virtual:markless:symbol:${encodeURIComponent('/workspace/src/App.tsrx')}:${encodeURIComponent('symbol:0')}`;
+	const appSymbol = `virtual:markless:symbol:${encodeURIComponent('/workspace/src/App.tsui')}:${encodeURIComponent('symbol:0')}`;
 	(globalThis as ExecutionLogGlobal).__mxLog = new Set([appSymbol]);
 	const headers: string[] = [];
 	const rows: string[] = [];
@@ -487,10 +487,10 @@ test('interaction rows resolve qualified symbol ids and display them short', asy
 	expect(rows[0]).toBe('click [button] · woke 1 modules · ran warm 1 modules');
 	expect(rows.at(-1)).toBe('total 1.0 KB executed, 0.0 KB of it at load');
 	expect(
-		rows.some((row) => row.startsWith('woke symbol:0 (App.tsrx) (1.0 KB est. source)')),
+		rows.some((row) => row.startsWith('woke symbol:0 (App.tsui) (1.0 KB est. source)')),
 	).toBe(true);
 	expect(
-		rows.some((row) => row.startsWith('ran warm symbol:0 (App.tsrx) (1.0 KB est. source)')),
+		rows.some((row) => row.startsWith('ran warm symbol:0 (App.tsui) (1.0 KB est. source)')),
 	).toBe(true);
 	expect(attributes.get('data-markless-log-app-bytes')).toBe('1024');
 	expect(attributes.get('data-markless-log-instrument-bytes')).toBe('0');
@@ -498,7 +498,7 @@ test('interaction rows resolve qualified symbol ids and display them short', asy
 
 test('interaction rows label woken and warm ids with size and instrument category', async () => {
 	stubExecutionLogDom();
-	const appSymbol = `virtual:markless:symbol:${encodeURIComponent('/workspace/src/Deck.tsrx')}:${encodeURIComponent('symbol:4')}`;
+	const appSymbol = `virtual:markless:symbol:${encodeURIComponent('/workspace/src/Deck.tsui')}:${encodeURIComponent('symbol:4')}`;
 	(globalThis as ExecutionLogGlobal).__mxLog = new Set([appSymbol, MARKLESS_EXECUTION_LOG_MODULE_ID]);
 	const rows: string[] = [];
 	vi.spyOn(console, 'log').mockImplementation((line: unknown) => rows.push(String(line)));
@@ -517,8 +517,8 @@ test('interaction rows label woken and warm ids with size and instrument categor
 	});
 
 	const cause = ' <- input matched event record c1:h4';
-	expect(rows).toContain(`woke symbol:4 (Deck.tsrx) (2.0 KB est. source)${cause}`);
-	expect(rows).toContain(`ran warm symbol:4 (Deck.tsrx) (2.0 KB est. source)${cause}`);
+	expect(rows).toContain(`woke symbol:4 (Deck.tsui) (2.0 KB est. source)${cause}`);
+	expect(rows).toContain(`ran warm symbol:4 (Deck.tsui) (2.0 KB est. source)${cause}`);
 	expect(
 		rows.some((row) =>
 			new RegExp(
@@ -529,8 +529,8 @@ test('interaction rows label woken and warm ids with size and instrument categor
 });
 
 test('pull attribution resolves both first-call lazy and direct installed-hook paths', async () => {
-	const attributes = stubExecutionLogDom('pages/player.tsrx');
-	const appSymbol = `virtual:markless:symbol:${encodeURIComponent('/workspace/src/Player.tsrx')}:${encodeURIComponent('symbol:3')}`;
+	const attributes = stubExecutionLogDom('pages/player.tsui');
+	const appSymbol = `virtual:markless:symbol:${encodeURIComponent('/workspace/src/Player.tsui')}:${encodeURIComponent('symbol:3')}`;
 	vi.stubGlobal(
 		'fetch',
 		vi.fn(async () => ({
@@ -539,8 +539,8 @@ test('pull attribution resolves both first-call lazy and direct installed-hook p
 				'web:resume-events': { raw: 1646, gzip: 1646, chunk: 'resume.js' },
 				[appSymbol]: { raw: 182, gzip: 184, chunk: 'player.js' },
 				attribution: {
-					'pages/player.tsrx': {
-						'c1:c0:': encodeURIComponent('/workspace/src/Player.tsrx'),
+					'pages/player.tsui': {
+						'c1:c0:': encodeURIComponent('/workspace/src/Player.tsui'),
 					},
 				},
 			}),
@@ -583,13 +583,13 @@ test('pull attribution resolves both first-call lazy and direct installed-hook p
 });
 
 test('embedded attribution selects the child-owned symbol without fetching or guessing', async () => {
-	const attributes = stubExecutionLogDom('routes/arena.tsrx');
+	const attributes = stubExecutionLogDom('routes/arena.tsui');
 	const parent = await transformTsrxModule({
-		filename: '/workspace/routes/Arena.tsrx',
+		filename: '/workspace/routes/Arena.tsui',
 		source: `
 import { state } from '@markless/core';
-import Banner from '../widgets/Banner.tsrx';
-import ScorePad from '../widgets/ScorePad.tsrx';
+import Banner from '../widgets/Banner.tsui';
+import ScorePad from '../widgets/ScorePad.tsui';
 export default function Arena() @{
 	let round = state(0);
 	<main>
@@ -601,7 +601,7 @@ export default function Arena() @{
 		environment: 'client',
 	});
 	const child = await transformTsrxModule({
-		filename: '/workspace/widgets/ScorePad.tsrx',
+		filename: '/workspace/widgets/ScorePad.tsui',
 		source: `
 import { state } from '@markless/core';
 export default function ScorePad() @{
@@ -613,7 +613,7 @@ export default function ScorePad() @{
 	const parentSymbol = parent.manifest.symbols[0]!;
 	const childSymbol = child.manifest.symbols[0]!;
 	const childRoute = parent.manifest.symbolRoutes?.find((route) =>
-		route.importSource.includes('ScorePad.tsrx'),
+		route.importSource.includes('ScorePad.tsui'),
 	);
 	if (!childRoute) throw new Error('expected compiler-produced child route');
 	const fetch = vi.fn();
@@ -634,7 +634,7 @@ export default function ScorePad() @{
 				[childSymbol.virtualModuleId, 4096],
 			]),
 			attribution: {
-				'routes/arena.tsrx': {
+				'routes/arena.tsui': {
 					'': encodeURIComponent(parent.manifest.source),
 					[childRoute.prefix]: encodeURIComponent(child.manifest.source),
 				},
@@ -659,14 +659,14 @@ export default function ScorePad() @{
 	expect(headers[0]).toBe('markless: click on button.score ran 1 module, +4.0 KB');
 	expect(attributes.get('data-markless-log-unit')).toBe('estimated-source-bytes');
 	expect(rows).toContainEqual(
-		expect.stringContaining('ran warm symbol:0 (ScorePad.tsrx) (4.0 KB est. source)'),
+		expect.stringContaining('ran warm symbol:0 (ScorePad.tsui) (4.0 KB est. source)'),
 	);
 	expect(attributes.get('data-markless-log-app-bytes')).toBe('4096');
 });
 
 test('bound symbol attribution charges the base module once and preserves the observed id', async () => {
-	const attributes = stubExecutionLogDom('routes/arena.tsrx');
-	const childSource = '/workspace/widgets/ScorePad.tsrx';
+	const attributes = stubExecutionLogDom('routes/arena.tsui');
+	const childSource = '/workspace/widgets/ScorePad.tsui';
 	const baseSymbol = symbolVirtualModuleId(childSource, 'symbol:0');
 	const boundSymbolId = `bound:${encodeURIComponent('symbol:0')}:${encodeURIComponent('component-edge:0')}`;
 	(globalThis as ExecutionLogGlobal).__mxLog = new Set([baseSymbol]);
@@ -682,7 +682,7 @@ test('bound symbol attribution charges the base module once and preserves the ob
 		executionLogVirtualModuleSource({
 			moduleSizes: new Map([[baseSymbol, 4096]]),
 			attribution: {
-				'routes/arena.tsrx': { 'c1:': encodeURIComponent(childSource) },
+				'routes/arena.tsui': { 'c1:': encodeURIComponent(childSource) },
 			},
 		}),
 	);
@@ -702,21 +702,21 @@ test('bound symbol attribution charges the base module once and preserves the ob
 	expect(headers).toEqual(['markless: click on button.score ran 1 module, +4.0 KB']);
 	expect(rows[0]).toBe('click [button.score] · woke 1 modules · ran warm 1 modules');
 	expect(rows).toContainEqual(
-		expect.stringContaining(`ran warm ${boundSymbolId} (ScorePad.tsrx) (4.0 KB est. source)`),
+		expect.stringContaining(`ran warm ${boundSymbolId} (ScorePad.tsui) (4.0 KB est. source)`),
 	);
 	expect(attributes.get('data-markless-log-app-bytes')).toBe('4096');
 });
 
 test.each([
-	['missing route', 'routes/missing.tsrx', 'c1:symbol:0', 'c1:h4'],
-	['unknown scope', 'routes/arena.tsrx', 'c9:symbol:0', 'c9:h4'],
-	['ambiguous local symbol', 'routes/arena.tsrx', 'symbol:0', 'h4'],
+	['missing route', 'routes/missing.tsui', 'c1:symbol:0', 'c1:h4'],
+	['unknown scope', 'routes/arena.tsui', 'c9:symbol:0', 'c9:h4'],
+	['ambiguous local symbol', 'routes/arena.tsui', 'symbol:0', 'h4'],
 ])(
 	'embedded attribution excludes %s from the totals',
 	async (_, routeFile, symbolId, hostNodeId) => {
 		const attributes = stubExecutionLogDom(routeFile);
-		const parentSource = '/workspace/routes/Arena.tsrx';
-		const childSource = '/workspace/widgets/ScorePad.tsrx';
+		const parentSource = '/workspace/routes/Arena.tsui';
+		const childSource = '/workspace/widgets/ScorePad.tsui';
 		(globalThis as ExecutionLogGlobal).__mxLog = new Set();
 		const headers: string[] = [];
 		vi.spyOn(console, 'groupCollapsed').mockImplementation((line: unknown) =>
@@ -731,7 +731,7 @@ test.each([
 					[symbolVirtualModuleId(childSource, 'symbol:0'), 4096],
 				]),
 				attribution: {
-					'routes/arena.tsrx': { 'c1:': encodeURIComponent(childSource) },
+					'routes/arena.tsui': { 'c1:': encodeURIComponent(childSource) },
 				},
 			}),
 		);
@@ -753,8 +753,8 @@ test.each([
 );
 
 test('generated logger inherits unprefixed symbol scope from the event host', async () => {
-	const attributes = stubExecutionLogDom('pages/player.tsrx');
-	const source = (name: string) => encodeURIComponent(`/workspace/src/${name}.tsrx`);
+	const attributes = stubExecutionLogDom('pages/player.tsui');
+	const source = (name: string) => encodeURIComponent(`/workspace/src/${name}.tsui`);
 	const symbol = (name: string, id: string) =>
 		`virtual:markless:symbol:${source(name)}:${encodeURIComponent(id)}`;
 	const entries = [
@@ -771,7 +771,7 @@ test('generated logger inherits unprefixed symbol scope from the event host', as
 			json: async () => ({
 				...Object.fromEntries(entries.map(([id, gzip]) => [id, { raw: gzip, gzip }])),
 				attribution: {
-					'pages/player.tsrx': {
+					'pages/player.tsui': {
 						'': source('Root'),
 						'c2:': source('Player'),
 						'c7:': source('Self'),
@@ -1120,8 +1120,8 @@ test('ambiguous local symbol ids refuse to guess a size instead of joining wrong
 	const attributes = stubExecutionLogDom();
 	attributes.set('data-markless-log-app-bytes', '999');
 	attributes.set('data-markless-log-instrument-bytes', '999');
-	const appSymbol = `virtual:markless:symbol:${encodeURIComponent('/workspace/src/App.tsrx')}:${encodeURIComponent('symbol:0')}`;
-	const librarySymbol = `virtual:markless:symbol:${encodeURIComponent('/workspace/src/Library.tsrx')}:${encodeURIComponent('symbol:0')}`;
+	const appSymbol = `virtual:markless:symbol:${encodeURIComponent('/workspace/src/App.tsui')}:${encodeURIComponent('symbol:0')}`;
+	const librarySymbol = `virtual:markless:symbol:${encodeURIComponent('/workspace/src/Library.tsui')}:${encodeURIComponent('symbol:0')}`;
 	(globalThis as ExecutionLogGlobal).__mxLog = new Set();
 	const rows: string[] = [];
 	vi.spyOn(console, 'log').mockImplementation((line: unknown) => rows.push(String(line)));
@@ -1158,7 +1158,7 @@ test('ambiguous local symbol ids refuse to guess a size instead of joining wrong
 
 // --- Slice 1: complete, fail-closed size map -------------------------------
 
-const APP_SYMBOL_ID = 'virtual:markless:symbol:%2Fworkspace%2Fsrc%2FApp.tsrx:play';
+const APP_SYMBOL_ID = 'virtual:markless:symbol:%2Fworkspace%2Fsrc%2FApp.tsui:play';
 
 function sizeChunk(fileName: string, moduleIds: readonly string[], code = 'export const a = 1;') {
 	return {
@@ -1179,7 +1179,7 @@ function sizeMetadata(symbol: { fileName?: string } = {}) {
 		version: 1 as const,
 		modules: [
 			{
-				source: '/workspace/src/App.tsrx',
+				source: '/workspace/src/App.tsui',
 				payload: { virtualModuleId: 'virtual:markless:payload' },
 				resolver: { virtualModuleId: 'virtual:markless:resolver' },
 				symbols: [
@@ -1408,8 +1408,8 @@ test('a dispatch id joins the emitted map and the runtime total is never nullabl
 });
 
 test('one chunk reached under two names is charged once', async () => {
-	const attributes = stubExecutionLogDom('pages/index.tsrx');
-	const symbolId = `virtual:markless:symbol:${encodeURIComponent('/workspace/src/Player.tsrx')}:${encodeURIComponent('symbol:3')}`;
+	const attributes = stubExecutionLogDom('pages/index.tsui');
+	const symbolId = `virtual:markless:symbol:${encodeURIComponent('/workspace/src/Player.tsui')}:${encodeURIComponent('symbol:3')}`;
 	// Rolldown rewrites a symbol module's own hook literal to the specifier it
 	// emits, so the same chunk arrives once as `./chunk-play.js` (what executed)
 	// and once as the symbol id (what the event record names).
@@ -1424,7 +1424,7 @@ test('one chunk reached under two names is charged once', async () => {
 				'web:resume-events': { raw: 4000, gzip: 1500, chunk: 'chunk-events.js' },
 				'virtual:markless:dev-log': { raw: 900, gzip: 400, chunk: 'chunk-log.js', instrument: true },
 				attribution: {
-					'pages/index.tsrx': { 'c2:': encodeURIComponent('/workspace/src/Player.tsrx') },
+					'pages/index.tsui': { 'c2:': encodeURIComponent('/workspace/src/Player.tsui') },
 				},
 			}),
 		})),
@@ -1532,8 +1532,8 @@ test('a packed chunk charges each module its own share, not the whole chunk per 
 });
 
 test('a prop-passed handler joins through the owning ancestor scope', async () => {
-	const attributes = stubExecutionLogDom('pages/index.tsrx');
-	const source = (name: string) => encodeURIComponent(`/workspace/src/${name}.tsrx`);
+	const attributes = stubExecutionLogDom('pages/index.tsui');
+	const source = (name: string) => encodeURIComponent(`/workspace/src/${name}.tsui`);
 	const appSymbol = `virtual:markless:symbol:${source('App')}:${encodeURIComponent('symbol:2')}`;
 	vi.stubGlobal(
 		'fetch',
@@ -1550,7 +1550,7 @@ test('a prop-passed handler joins through the owning ancestor scope', async () =
 				},
 				'virtual:markless:dev-log': { raw: 900, gzip: 400, chunk: 'chunk-log.js', instrument: true },
 				attribution: {
-					'pages/index.tsrx': { '': source('App'), 'c0:': source('Nav') },
+					'pages/index.tsui': { '': source('App'), 'c0:': source('Nav') },
 				},
 			}),
 		})),
@@ -1576,7 +1576,7 @@ test('a prop-passed handler joins through the owning ancestor scope', async () =
 
 test('a routeless document reads the single-root attribution table', async () => {
 	const attributes = stubExecutionLogDom();
-	const symbolId = `virtual:markless:symbol:${encodeURIComponent('/workspace/src/Player.tsrx')}:${encodeURIComponent('symbol:3')}`;
+	const symbolId = `virtual:markless:symbol:${encodeURIComponent('/workspace/src/Player.tsui')}:${encodeURIComponent('symbol:3')}`;
 	vi.stubGlobal(
 		'fetch',
 		vi.fn(async () => ({
@@ -1586,7 +1586,7 @@ test('a routeless document reads the single-root attribution table', async () =>
 				'virtual:markless:dev-log': { raw: 900, gzip: 400, chunk: 'chunk-log.js', instrument: true },
 				attribution: {
 					// A CSR page names no route file; one root is the only page there is.
-					'src/App.tsrx': { 'c2:': encodeURIComponent('/workspace/src/Player.tsrx') },
+					'src/App.tsui': { 'c2:': encodeURIComponent('/workspace/src/Player.tsui') },
 				},
 			}),
 		})),
@@ -1610,7 +1610,7 @@ test('a routeless document reads the single-root attribution table', async () =>
 });
 
 test('the resume summary publishes into the ledger without printing a line', async () => {
-	const attributes = stubExecutionLogDom('pages/index.tsrx');
+	const attributes = stubExecutionLogDom('pages/index.tsui');
 	(globalThis as ExecutionLogGlobal).__mxLog = new Set();
 	const logged: string[] = [];
 	vi.spyOn(console, 'log').mockImplementation((line: unknown) => logged.push(String(line)));

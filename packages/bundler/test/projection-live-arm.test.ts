@@ -71,7 +71,7 @@ export function Check(props: { readonly label: string }) @{
 async function buildPage(name: string, files: Readonly<Record<string, string>>) {
 	const directory = await mkdtemp(resolve(root, `.projection-arm-${name}-`));
 	try {
-		for (const [file, source] of Object.entries({ 'panels.tsrx': panels, ...files }))
+		for (const [file, source] of Object.entries({ 'panels.tsui': panels, ...files }))
 			await writeFile(resolve(directory, file), source);
 		await viteBuild({
 			configFile: false,
@@ -83,7 +83,7 @@ async function buildPage(name: string, files: Readonly<Record<string, string>>) 
 				write: false,
 				target: 'es2022',
 				rolldownOptions: {
-					input: resolve(directory, 'page.tsrx'),
+					input: resolve(directory, 'page.tsui'),
 					preserveEntrySignatures: 'exports-only',
 				},
 			},
@@ -110,30 +110,30 @@ const button = `<button type="button" data-projected onClick={() => (count = cou
 test('children that handle events, imported into an @if its own state flips, fail the build', async () => {
 	await expect(
 		buildPage('imported-if', {
-			'page.tsrx': page(`import { Panel } from './panels.tsrx';`, `<Panel>${button}</Panel>`),
+			'page.tsui': page(`import { Panel } from './panels.tsui';`, `<Panel>${button}</Panel>`),
 		}),
 	).rejects.toThrow(
-		/MARKLESS_PROJECTION_LIVE_IN_BRANCH: <Page> in .*page\.tsrx passes <Panel> children that respond to events or show changing state \(its <button> handles click\), and <Panel> in .*panels\.tsrx renders its children inside @if \(shown\)\. When that arm changes, the browser redraws it from fixed HTML, and the children stop responding\. Move the state into <Panel>, or render \{children\} outside the @if/,
+		/MARKLESS_PROJECTION_LIVE_IN_BRANCH: <Page> in .*page\.tsui passes <Panel> children that respond to events or show changing state \(its <button> handles click\), and <Panel> in .*panels\.tsui renders its children inside @if \(shown\)\. When that arm changes, the browser redraws it from fixed HTML, and the children stop responding\. Move the state into <Panel>, or render \{children\} outside the @if/,
 	);
 });
 
 test('the same shape written in one file fails the build', async () => {
 	await expect(
 		buildPage('same-file', {
-			'page.tsrx': `${panels}
+			'page.tsui': `${panels}
 export default function Page() @{
 	let count = state(0);
 	<main><Panel>${button}</Panel></main>
 }
 `,
 		}),
-	).rejects.toThrow(/MARKLESS_PROJECTION_LIVE_IN_BRANCH: <Page> in .*page\.tsrx passes <Panel> children/);
+	).rejects.toThrow(/MARKLESS_PROJECTION_LIVE_IN_BRANCH: <Page> in .*page\.tsui passes <Panel> children/);
 });
 
 test('children that only show changing state fail the build too', async () => {
 	await expect(
 		buildPage('reads-state', {
-			'page.tsrx': page(`import { Panel } from './panels.tsrx';`, `<Panel><p>Count {count}</p></Panel>`),
+			'page.tsui': page(`import { Panel } from './panels.tsui';`, `<Panel><p>Count {count}</p></Panel>`),
 		}),
 	).rejects.toThrow(/passes <Panel> children .*\(it shows `count`, which changes\)/);
 });
@@ -141,17 +141,17 @@ test('children that only show changing state fail the build too', async () => {
 test('children inside a @try fail the build', async () => {
 	await expect(
 		buildPage('try', {
-			'page.tsrx': page(`import { Card } from './panels.tsrx';`, `<Card>${button}</Card>`),
+			'page.tsui': page(`import { Card } from './panels.tsui';`, `<Card>${button}</Card>`),
 		}),
 	).rejects.toThrow(
-		/MARKLESS_PROJECTION_LIVE_IN_TRY: <Page> in .*page\.tsrx passes <Card> children .*renders its children inside @try\./,
+		/MARKLESS_PROJECTION_LIVE_IN_TRY: <Page> in .*page\.tsui passes <Card> children .*renders its children inside @try\./,
 	);
 });
 
 test('a component in the children that holds its own state counts as live', async () => {
 	await expect(
 		buildPage('nested-live', {
-			'page.tsrx': page(`import { Counter, Panel } from './panels.tsrx';`, `<Panel><Counter /></Panel>`),
+			'page.tsui': page(`import { Counter, Panel } from './panels.tsui';`, `<Panel><Counter /></Panel>`),
 		}),
 	).rejects.toThrow(/passes <Panel> children .*\(<Counter> inside them: its <button> handles click\)/);
 });
@@ -159,42 +159,42 @@ test('a component in the children that holds its own state counts as live', asyn
 test('children handed through another component are followed to the caller that wrote them', async () => {
 	await expect(
 		buildPage('forwarded', {
-			'middle.tsrx': `
+			'middle.tsui': `
 import type { Children } from '@markless/core';
-import { Panel } from './panels.tsrx';
+import { Panel } from './panels.tsui';
 
 export function Middle({ children }: { readonly children?: Children }) @{
 	<div><Panel>{children}</Panel></div>
 }
 `,
-			'page.tsrx': page(`import { Middle } from './middle.tsrx';`, `<Middle>${button}</Middle>`),
+			'page.tsui': page(`import { Middle } from './middle.tsui';`, `<Middle>${button}</Middle>`),
 		}),
 	).rejects.toThrow(
-		/<Middle> in .*middle\.tsrx passes <Panel> children .*they pass on the children <Page> gives <Middle>, and its <button> handles click/,
+		/<Middle> in .*middle\.tsui passes <Panel> children .*they pass on the children <Page> gives <Middle>, and its <button> handles click/,
 	);
 });
 
 test('an @if a prop picks fails only where the caller changes that prop', async () => {
 	await expect(
 		buildPage('fixed-prop', {
-			'page.tsrx': page(`import { Shown } from './panels.tsrx';`, `<Shown open>${button}</Shown>`),
+			'page.tsui': page(`import { Shown } from './panels.tsui';`, `<Shown open>${button}</Shown>`),
 		}),
 	).resolves.toBeUndefined();
 	await expect(
 		buildPage('changing-prop', {
-			'page.tsrx': page(
-				`import { Shown } from './panels.tsrx';`,
+			'page.tsui': page(
+				`import { Shown } from './panels.tsui';`,
 				`<Shown open={count > 1}>${button}</Shown>`,
 			),
 		}),
-	).rejects.toThrow(/inside @if \(open\)\. Its test reads the prop `open`, and <Page> in .*page\.tsrx passes it `count > 1`, which changes\./);
+	).rejects.toThrow(/inside @if \(open\)\. Its test reads the prop `open`, and <Page> in .*page\.tsui passes it `count > 1`, which changes\./);
 });
 
 test('static children, children that pick the arm, and a static component in them all build', async () => {
 	await expect(
 		buildPage('static', {
-			'page.tsrx': page(
-				`import { Check, Framed, Panel } from './panels.tsrx';`,
+			'page.tsui': page(
+				`import { Check, Framed, Panel } from './panels.tsui';`,
 				`<Panel><span>Projected <em>entry</em></span><Check label="ticked" /></Panel>
 		<Framed>${button}</Framed>`,
 			),
@@ -205,7 +205,7 @@ test('static children, children that pick the arm, and a static component in the
 test('a markless-allow comment on an arm that never changes lets live children build', async () => {
 	await expect(
 		buildPage('allowed', {
-			'page.tsrx': `
+			'page.tsui': `
 import type { Children } from '@markless/core';
 import { computed, state } from '@markless/core';
 
@@ -228,7 +228,7 @@ export default function Page() @{
 test('a headless slider with live children builds', async () => {
 	await expect(
 		buildPage('slider', {
-			'page.tsrx': `
+			'page.tsui': `
 import { state } from '@markless/core';
 import { slider } from '@markless/ui';
 
@@ -249,9 +249,9 @@ export default function Page() @{
 test('a headless checkbox indicator holding a component builds', async () => {
 	await expect(
 		buildPage('checkbox', {
-			'page.tsrx': `
+			'page.tsui': `
 import { checkbox } from '@markless/ui';
-import { Check } from './panels.tsrx';
+import { Check } from './panels.tsui';
 
 export default function Page() @{
 	<main>
@@ -269,41 +269,41 @@ export default function Page() @{
 });
 
 const barrelCases: ReadonlyArray<readonly [string, Readonly<Record<string, string>>, string]> = [
-	['named', { 'index.ts': `export { Panel } from './panels.tsrx';\n` }, `import { Panel } from './index.ts';`],
-	['star', { 'index.ts': `export * from './panels.tsrx';\n` }, `import { Panel } from './index.ts';`],
+	['named', { 'index.ts': `export { Panel } from './panels.tsui';\n` }, `import { Panel } from './index.ts';`],
+	['star', { 'index.ts': `export * from './panels.tsui';\n` }, `import { Panel } from './index.ts';`],
 	[
 		'aliased',
-		{ 'index.ts': `export { Panel as Disclosure } from './panels.tsrx';\n` },
+		{ 'index.ts': `export { Panel as Disclosure } from './panels.tsui';\n` },
 		`import { Disclosure as Panel } from './index.ts';`,
 	],
 	[
 		'chained',
 		{
 			'index.ts': `export * from './inner.ts';\n`,
-			'inner.ts': `export { Counter, Panel as Panel } from './panels.tsrx';\n`,
+			'inner.ts': `export { Counter, Panel as Panel } from './panels.tsui';\n`,
 		},
 		`import { Panel } from './index.ts';`,
 	],
 	[
 		'directory',
-		{ 'index.ts': `export * from './panels.tsrx';\n` },
+		{ 'index.ts': `export * from './panels.tsui';\n` },
 		`import { Panel } from './';`,
 	],
 ];
 
 test.each(barrelCases)('a relative .ts barrel (%s re-export) is followed to the component', async (name, files, imports) => {
 	await expect(
-		buildPage(`barrel-${name}`, { ...files, 'page.tsrx': page(imports, `<Panel>${button}</Panel>`) }),
+		buildPage(`barrel-${name}`, { ...files, 'page.tsui': page(imports, `<Panel>${button}</Panel>`) }),
 	).rejects.toThrow(
-		/MARKLESS_PROJECTION_LIVE_IN_BRANCH: <Page> in .*page\.tsrx passes <Panel> children .*and <Panel> in .*panels\.tsrx renders its children inside @if \(shown\)/,
+		/MARKLESS_PROJECTION_LIVE_IN_BRANCH: <Page> in .*page\.tsui passes <Panel> children .*and <Panel> in .*panels\.tsui renders its children inside @if \(shown\)/,
 	);
 });
 
 test('a component reached through a relative .ts barrel inside the children counts as live', async () => {
 	await expect(
 		buildPage('barrel-nested', {
-			'index.ts': `export * from './panels.tsrx';\n`,
-			'page.tsrx': page(`import { Counter, Panel } from './index.ts';`, `<Panel><Counter /></Panel>`),
+			'index.ts': `export * from './panels.tsui';\n`,
+			'page.tsui': page(`import { Counter, Panel } from './index.ts';`, `<Panel><Counter /></Panel>`),
 		}),
 	).rejects.toThrow(/\(<Counter> inside them: its <button> handles click\)/);
 });
@@ -311,8 +311,8 @@ test('a component reached through a relative .ts barrel inside the children coun
 test('static children through a relative .ts barrel still build', async () => {
 	await expect(
 		buildPage('barrel-static', {
-			'index.ts': `export * from './panels.tsrx';\n`,
-			'page.tsrx': page(`import { Check, Panel } from './index.ts';`, `<Panel><Check label="ticked" /></Panel>`),
+			'index.ts': `export * from './panels.tsui';\n`,
+			'page.tsui': page(`import { Check, Panel } from './index.ts';`, `<Panel><Check label="ticked" /></Panel>`),
 		}),
 	).resolves.toBeUndefined();
 });
@@ -338,7 +338,7 @@ export default function Page() @{
 test('a keyed @for projected straight into an @if arm builds, because its rows follow the arm', async () => {
 	await expect(
 		buildPage('repeat-in-if', {
-			'page.tsrx': rowsPage(`import { Panel } from './panels.tsrx';`, `<Panel>${pickRows}</Panel>`),
+			'page.tsui': rowsPage(`import { Panel } from './panels.tsui';`, `<Panel>${pickRows}</Panel>`),
 		}),
 	).resolves.toBeUndefined();
 });
@@ -346,8 +346,8 @@ test('a keyed @for projected straight into an @if arm builds, because its rows f
 test('a projected keyed @for beside other live children still fails in an @if', async () => {
 	await expect(
 		buildPage('repeat-and-button-in-if', {
-			'page.tsrx': rowsPage(
-				`import { Panel } from './panels.tsrx';`,
+			'page.tsui': rowsPage(
+				`import { Panel } from './panels.tsui';`,
 				`<Panel><button type="button" data-clear onClick={() => (box.picked = 'none')}>Clear</button>${pickRows}</Panel>`,
 			),
 		}),
@@ -357,7 +357,7 @@ test('a projected keyed @for beside other live children still fails in an @if', 
 test('a keyed @for projected into a @try still fails', async () => {
 	await expect(
 		buildPage('repeat-in-try', {
-			'page.tsrx': rowsPage(`import { Card } from './panels.tsrx';`, `<Card>${pickRows}</Card>`),
+			'page.tsui': rowsPage(`import { Card } from './panels.tsui';`, `<Card>${pickRows}</Card>`),
 		}),
-	).rejects.toThrow(/MARKLESS_PROJECTION_LIVE_IN_TRY: <Page> in .*page\.tsrx passes <Card> children/);
+	).rejects.toThrow(/MARKLESS_PROJECTION_LIVE_IN_TRY: <Page> in .*page\.tsui passes <Card> children/);
 });

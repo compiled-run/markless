@@ -40,7 +40,7 @@ const moduleIds = [
 	'/repo/packages/web/src/resume-branches.ts',
 	'/repo/packages/web/src/dom-journal.ts?direct',
 	'/repo/packages/web/src/fns/write.ts',
-	'/repo/app/page.tsrx?markless-resume',
+	'/repo/app/page.tsui?markless-resume',
 ];
 
 test('names runtime modules no compiled record demands', () => {
@@ -105,7 +105,7 @@ test('open demand defers nothing', () => {
 test('a visible event keeps the behavior runtime the resume runtime installs at startup', async () => {
 	const behaviors = '/repo/packages/web/src/resume-behaviors.ts';
 	const compiled = async (source: string) =>
-		(await compileTsrxModule({ filename: '/workspace/src/Page.tsrx', symbols: [], source }))
+		(await compileTsrxModule({ filename: '/workspace/src/Page.tsui', symbols: [], source }))
 			.runtimeDemandMaps.prerender;
 	const header = `import { state } from '@markless/core';\nexport default function Page() @{ let n = state(0);`;
 	const clickOnly = await compiled(`${header} <p><b onClick={() => n++}>{n}</b></p> }`);
@@ -169,7 +169,7 @@ test('a behavior or visible event inside an arm or row keeps the behavior runtim
 	const compiled = async (body: string) =>
 		(
 			await compileTsrxModule({
-				filename: '/workspace/src/Panel.tsrx',
+				filename: '/workspace/src/Panel.tsui',
 				symbols: [],
 				source: `import { computed, state } from '@markless/core';\nexport default function Panel() @{ let open = state(true); let items = state([{ id: 1 }]); let n = state(0); ${body} }`,
 			})
@@ -207,7 +207,7 @@ test('a map that enumerates its arm and row records lets every feature module be
 	const compiled = async (body: string) =>
 		(
 			await compileTsrxModule({
-				filename: '/workspace/src/Panel.tsrx',
+				filename: '/workspace/src/Panel.tsui',
 				symbols: [],
 				source: `import { state } from '@markless/core';\nfunction Row(props: { item: { id: number } }) @{ <b>{props.item.id}</b> }\nexport default function Panel() @{ let open = state(true); let items = state([{ id: 1 }]); ${body} }`,
 			})
@@ -246,11 +246,11 @@ test('a map that enumerates its arm and row records lets every feature module be
 // that runs a component with its own async value, a form that saves and a poll.
 test('a page whose rows are components lets every feature module be judged', async () => {
 	const source = await readFile(
-		resolve(import.meta.dirname, 'fixtures/component-row-demand/src/root.tsrx'),
+		resolve(import.meta.dirname, 'fixtures/component-row-demand/src/root.tsui'),
 		'utf8',
 	);
 	const maps = (
-		await compileTsrxModule({ filename: '/workspace/src/root.tsrx', symbols: [], source })
+		await compileTsrxModule({ filename: '/workspace/src/root.tsui', symbols: [], source })
 	).runtimeDemandMaps;
 	const web = (id: string) => `/repo/packages/web/src/${id}.ts`;
 	const unused = web('shared-swap');

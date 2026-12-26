@@ -40,7 +40,7 @@ const sections: NavSection[] = [
 	},
 ];
 
-test('the index lists sidebar pages in order; a .tsrx page falls back to its sidebar description, and an .mdx page with no facts stops the build', () => {
+test('the index lists sidebar pages in order; a .tsui page falls back to its sidebar description, and an .mdx page with no facts stops the build', () => {
 	const facts = new Map<string, PageFacts>([['/concepts/state', { title: 'State is a variable', parts: [['', '', 'Body']] }]]);
 	expect(searchIndex(facts, (href) => href !== '/errors', sections)).toEqual({
 		pages: [

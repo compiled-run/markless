@@ -4,7 +4,7 @@ import { compileTsrxModule } from '../src/index.ts';
 // A component passed as a prop value cannot be rendered as a tag yet, so the build names the prop and the tag instead of crashing at render.
 
 const compile = (source: string) =>
-	compileTsrxModule({ filename: '/w/src/frame.tsrx', source, symbols: [] });
+	compileTsrxModule({ filename: '/w/src/frame.tsui', source, symbols: [] });
 
 const refusals = async (source: string) =>
 	(await compile(source)).semanticGraph.diagnostics.filter(
@@ -33,10 +33,10 @@ test('a renamed prop and a tag inside an arm are refused under the prop name the
 
 test('a component of the same name is not mistaken for the prop', async () => {
 	const imported = await refusals(
-		`import { Body } from './body.tsrx';\n\nexport function Frame({ Body: content }) @{\n\t<section><Body />{content}</section>\n}\n`,
+		`import { Body } from './body.tsui';\n\nexport function Frame({ Body: content }) @{\n\t<section><Body />{content}</section>\n}\n`,
 	);
 	const sibling = await refusals(
-		`import { Body } from './body.tsrx';\n\nfunction Holder({ Body }) @{\n\t<p>{String(!!Body)}</p>\n}\n\nexport function Frame() @{\n\t<section><Holder Body={1} /><Body /></section>\n}\n`,
+		`import { Body } from './body.tsui';\n\nfunction Holder({ Body }) @{\n\t<p>{String(!!Body)}</p>\n}\n\nexport function Frame() @{\n\t<section><Holder Body={1} /><Body /></section>\n}\n`,
 	);
 	const local = await refusals(
 		`function Body() @{\n\t<b>body</b>\n}\n\nexport function Frame({ items }) @{\n\t<ul>@for (const item of items; key item) {<li><Body /></li>}</ul>\n}\n`,

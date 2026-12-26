@@ -30,7 +30,7 @@ export function DayList() @{
 `;
 
 test('a @for over an undeclared name is refused, naming the identifier and the site', async () => {
-	const compiled = await compile('src/undeclared.tsrx', undeclaredCollection);
+	const compiled = await compile('src/undeclared.tsui', undeclaredCollection);
 	const [diagnostic, ...rest] = errors(compiled);
 
 	expect(rest).toEqual([]);
@@ -41,12 +41,12 @@ test('a @for over an undeclared name is refused, naming the identifier and the s
 	expect(diagnostic?.docsUrl).toBe(
 		'https://markless.dev/errors/MARKLESS_REPEAT_COLLECTION_UNREADABLE',
 	);
-	expect(diagnostic?.primarySpan?.filename).toBe('src/undeclared.tsrx');
+	expect(diagnostic?.primarySpan?.filename).toBe('src/undeclared.tsui');
 	expect(spanText(undeclaredCollection, diagnostic?.primarySpan)).toContain('of NOPE; key day');
 });
 
 test('the refused undeclared collection reaches no repeat and no emitted server read', async () => {
-	const compiled = await compile('src/undeclared.tsrx', undeclaredCollection);
+	const compiled = await compile('src/undeclared.tsui', undeclaredCollection);
 
 	expect(compiled.semanticGraph.keyedRepeats).toEqual([]);
 	expect(compiled.publicRenderModule.ssrModuleSource).not.toContain('(NOPE)');
@@ -56,7 +56,7 @@ test('the refused undeclared collection reaches no repeat and no emitted server 
 // leaves them on the supported authored-collection path.
 test('a @for over a module-level const still compiles', async () => {
 	const compiled = await compile(
-		'src/module-const.tsrx',
+		'src/module-const.tsui',
 		`
 const WEEKDAYS = ['mon', 'tue'];
 
@@ -76,7 +76,7 @@ export function DayList() @{
 
 test('a @for over an imported collection still compiles', async () => {
 	const compiled = await compile(
-		'src/imported.tsrx',
+		'src/imported.tsui',
 		`
 import { WEEKDAYS } from './weekdays.ts';
 
@@ -96,7 +96,7 @@ export function DayList() @{
 
 test('a @for over an inline array literal still compiles', async () => {
 	const compiled = await compile(
-		'src/inline.tsrx',
+		'src/inline.tsui',
 		`
 export function DayList() @{
 	<div>
@@ -120,11 +120,11 @@ export const calendarState = shared(() => {
 }, { scope: 'subtree' });
 `;
 
-const definitionId = 'shared:src/cal.tsrx#calendarState';
+const definitionId = 'shared:src/cal.tsui#calendarState';
 
 test('the const-aliased instance computed still compiles and still resolves', async () => {
 	const compiled = await compile(
-		'src/cal.tsrx',
+		'src/cal.tsui',
 		`${family}
 export function CalendarList() @{
 	const cal = calendarState();
@@ -144,7 +144,7 @@ export function CalendarList() @{
 
 test('the direct instance computed still compiles and still resolves', async () => {
 	const compiled = await compile(
-		'src/cal.tsrx',
+		'src/cal.tsui',
 		`${family}
 export function CalendarList() @{
 	const cal = calendarState();
@@ -163,7 +163,7 @@ export function CalendarList() @{
 
 test('a plain component state path still compiles and still resolves', async () => {
 	const compiled = await compile(
-		'src/plain.tsrx',
+		'src/plain.tsui',
 		`
 import { state } from '@markless/core';
 export function List() @{
@@ -186,7 +186,7 @@ export function List() @{
 
 test('a nested @for over the outer row item is not refused', async () => {
 	const compiled = await compile(
-		'src/nested.tsrx',
+		'src/nested.tsui',
 		`
 import { state } from '@markless/core';
 export function List() @{
@@ -208,7 +208,7 @@ export function List() @{
 
 test('a component prop collection is not refused', async () => {
 	const compiled = await compile(
-		'src/prop.tsrx',
+		'src/prop.tsui',
 		`
 export function List({ items }: { items: readonly string[] }) @{
 	<div>

@@ -1,6 +1,7 @@
 import { ASYNC_PROTOCOL_VERSION, protocolInstanceQualifies } from '@markless/serializer';
 import { MARKLESS_SYMBOL_UNKNOWN } from '@markless/web/fns/symbol-unknown';
 import type { SymbolResolverModuleInput, SymbolResolverModuleManifest } from '../artifacts.ts';
+import { memberStep } from '../artifact-helpers/names.ts';
 import { decodeBoundRow, factorBoundRows, type JsonBoundRow } from './bound-row-table.ts';
 
 const SMALL_SYMBOL_SWITCH_LIMIT = 3;
@@ -605,7 +606,7 @@ function literalModuleLoads(manifest: SymbolResolverModuleManifest): string {
 function emitSmallSymbolResolverModule(input: SymbolResolverModuleInput): string {
 	const symbolBranches = input.symbols.flatMap((symbol) => [
 		`	if (id === ${JSON.stringify(symbol.id)}) return import(${input.bundlerVisibleImports ? '' : '/* @vite-ignore */ '}${JSON.stringify(symbol.chunk)})`,
-		`		.then((mod) => { mod.init__virtual_markless_symbol?.(); return mod${moduleExportAccess(symbol.exportName)}; });`,
+		`		.then((mod) => { mod.init__virtual_markless_symbol?.(); return mod${memberStep(symbol.exportName)}; });`,
 	]);
 
 	return [
@@ -615,12 +616,6 @@ function emitSmallSymbolResolverModule(input: SymbolResolverModuleInput): string
 		'}',
 		'',
 	].join('\n');
-}
-
-function moduleExportAccess(exportName: string): string {
-	return /^[$A-Z_a-z][$\w]*$/.test(exportName)
-		? `.${exportName}`
-		: `[${JSON.stringify(exportName)}]`;
 }
 
 function tableIndex(indexes: Map<string, number>, values: string[], value: string): number {

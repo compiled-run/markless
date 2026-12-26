@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render } from '../../src/index.ts';
-import CatchText from './catch-text.tsrx';
+import CatchText from './catch-text.tsui';
 import { answer, requested, resetCalls } from './gate.ts';
 import { press, settles, textOf } from './support.ts';
 
