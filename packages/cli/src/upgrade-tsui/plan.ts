@@ -24,6 +24,8 @@ export type Plan = {
 	/** What the run leaves alone, by the file's new path and its lines after the run. */
 	readonly left: ReadonlyMap<LeftKind, ReadonlyMap<string, readonly number[]>>;
 	readonly problems: readonly string[];
+	/** The formatter covers the pages from now on, so they may need one run of it. */
+	readonly formatsPages: boolean;
 };
 
 const DECLARATION = '.d.ts';
@@ -104,7 +106,8 @@ export function planUpgrade(
 		if (known !== -1) changes.splice(known, 1);
 		if (after !== before) changes.push({ path, before, after });
 	}
-	return { moves, changes, left, problems };
+	const formatsPages = [...code.values()].some((result) => result.formatsPages);
+	return { moves, changes, left, problems, formatsPages };
 }
 
 function planMoves(paths: ReadonlySet<string>, problems: string[]): Map<string, string> {
