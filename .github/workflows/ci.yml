@@ -36,6 +36,8 @@ jobs:
             - uses: actions/checkout@v4
               with:
                   persist-credentials: false
+                  # The parent too: the release checks below ask what changed since it.
+                  fetch-depth: 2
 
             - uses: pnpm/action-setup@v4
               with:
@@ -77,6 +79,31 @@ jobs:
             # The website's build reads the committed error pages; only its dev server regenerates them.
             - name: Check the website's error pages match the error codes in packages/*/src
               run: pnpm docs:errors:check
+
+            # A release runs these two after its tag exists, too late to stop for a manifest. An unreadable base runs them.
+            - name: Decide whether a package manifest or a release script changed
+              id: release-files
+              if: github.event_name != 'push'
+              env:
+                  BASE: ${{ github.event.merge_group.base_sha || 'HEAD^1' }}
+              run: |
+                  git cat-file -e "$BASE^{commit}" 2>/dev/null || git fetch --no-tags --depth=1 origin "$BASE" || true
+                  changed=true
+                  if git diff --quiet "$BASE" HEAD -- ':(glob)**/package.json' pnpm-workspace.yaml scripts/release; then changed=false; fi
+                  echo "changed=$changed" >> "$GITHUB_OUTPUT"
+                  echo "a package manifest or a release script changed since $BASE: $changed"
+
+            - name: Build the packages as a release does
+              if: steps.release-files.outputs.changed == 'true'
+              run: pnpm build
+
+            - name: Check that every release package is ready to publish
+              if: steps.release-files.outputs.changed == 'true'
+              run: node scripts/release/verify-publish-ready.mjs --all
+
+            - name: Check the tarballs a release would upload
+              if: steps.release-files.outputs.changed == 'true'
+              run: node scripts/release/verify-packed-manifests.mjs
 
     # Fast static gate in front of the 30-minute `test` job, so type red kills
     # the run in seconds instead of half an hour. tsc is the gate of record;
