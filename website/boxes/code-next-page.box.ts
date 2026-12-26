@@ -1,5 +1,6 @@
 import { box } from '@async/witness';
 import { chromium, expect, type Page } from '@playwright/test';
+import { unwatched } from '../../scripts/test-utils/unwatched-box.ts';
 
 const FIRST = '/router/pages';
 const NEXT = '/router/api-routes';
@@ -11,9 +12,7 @@ export default box(
 		modes: ['dev'],
 	},
 	async ({ pipeline }) => {
-		const server = await pipeline.dev({
-			config: (config) => ({ ...config, server: { ...config.server, watch: null } }),
-		});
+		const server = await pipeline.dev({ config: unwatched });
 		// A page's first compile writes its code-block modules, and a new module file reloads open pages.
 		for (const path of [FIRST, NEXT]) expect((await fetch(new URL(path, server.url))).status).toBe(200);
 		const browser = await chromium.launch({ headless: true });

@@ -1,5 +1,6 @@
 import { box } from '@async/witness';
 import { chromium, expect } from '@playwright/test';
+import { unwatched } from '../../scripts/test-utils/unwatched-box.ts';
 
 // Every live block on a page is rooted at a component of the same name; content opened in one that is not the page's last must still render from its own block.
 export default box(
@@ -9,9 +10,7 @@ export default box(
 		modes: ['dev'],
 	},
 	async ({ pipeline, receipt }) => {
-		const server = await pipeline.dev({
-			config: (config) => ({ ...config, server: { ...config.server, watch: null } }),
-		});
+		const server = await pipeline.dev({ config: unwatched });
 		// A page's first compile writes its code-block modules, and a new module file reloads open pages.
 		expect((await fetch(new URL('/concepts/async', server.url))).status).toBe(200);
 		const browser = await chromium.launch({ headless: true });

@@ -1,5 +1,6 @@
 import { box } from '@async/witness';
 import { chromium, expect, type Page } from '@playwright/test';
+import { unwatched } from '../../scripts/test-utils/unwatched-box.ts';
 
 const idle = (page: Page) =>
 	page.evaluate(
@@ -17,9 +18,7 @@ export default box(
 		modes: ['dev'],
 	},
 	async ({ pipeline, receipt }) => {
-		const server = await pipeline.dev({
-			config: (config) => ({ ...config, server: { ...config.server, watch: null } }),
-		});
+		const server = await pipeline.dev({ config: unwatched });
 		const browser = await chromium.launch({ headless: true, args: ['--mute-audio'] });
 		try {
 			const url = new URL('/build/elements', server.url).href;

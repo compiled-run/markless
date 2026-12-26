@@ -3,6 +3,7 @@ import { box } from '@async/witness';
 import { type Browser, chromium, expect, type Locator, type Page } from '@playwright/test';
 import { SOUNDS } from '../components/docs/sound.ts';
 import { type Check, homeOf, SOUND_ENTRIES, type SoundEntry } from '../components/docs/sounds/index.ts';
+import { unwatched } from '../../scripts/test-utils/unwatched-box.ts';
 
 const designed = JSON.parse(
 	readFileSync(new URL('../components/docs/soundboard/fx-takes.json', import.meta.url), 'utf8'),
@@ -590,9 +591,7 @@ export const pressSounds = (section: Section) =>
 			modes: ['dev'],
 		},
 		async ({ pipeline, receipt }) => {
-			const server = await pipeline.dev({
-				config: (config) => ({ ...config, server: { ...config.server, watch: null } }),
-			});
+			const server = await pipeline.dev({ config: unwatched });
 			const browser = await chromium.launch({ headless: true });
 			const visited = pages.filter((path) => sectionOf(path) === section);
 			expect(visited.length, `pages with sounds in ${section}`).toBeGreaterThan(0);

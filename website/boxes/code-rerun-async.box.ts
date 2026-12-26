@@ -1,5 +1,6 @@
 import { box } from '@async/witness';
 import { chromium, expect } from '@playwright/test';
+import { unwatched } from '../../scripts/test-utils/unwatched-box.ts';
 
 // Added to rooms.ts, so the starter still runs until the entry file changes too.
 const SLOW_SOURCE = `
@@ -37,9 +38,7 @@ export default box(
 		modes: ['dev'],
 	},
 	async ({ pipeline, receipt }) => {
-		const server = await pipeline.dev({
-			config: (config) => ({ ...config, server: { ...config.server, watch: null } }),
-		});
+		const server = await pipeline.dev({ config: unwatched });
 		// A page's first compile writes its code-block modules, and a new module file reloads open pages.
 		expect((await fetch(new URL('/concepts/async', server.url))).status).toBe(200);
 		const browser = await chromium.launch({ headless: true });

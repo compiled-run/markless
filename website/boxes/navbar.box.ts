@@ -4,6 +4,7 @@ import { github, panels } from '../components/docs/navbar/sections.ts';
 import { SEARCH_INDEX_FILE } from '../components/docs/search/search-load.ts';
 import { pagerFor } from '../nav.ts';
 import { asset } from '../site-base.ts';
+import { unwatched } from '../../scripts/test-utils/unwatched-box.ts';
 
 const POLL = { timeout: 15_000 };
 
@@ -105,9 +106,7 @@ export default box(
 		modes: ['dev'],
 	},
 	async ({ pipeline, receipt }) => {
-		const server = await pipeline.dev({
-			config: (config) => ({ ...config, server: { ...config.server, watch: null } }),
-		});
+		const server = await pipeline.dev({ config: unwatched });
 		const url = (path: string) => new URL(path, server.url).href;
 		// A page's first compile writes its code-block modules, and a new module file reloads open pages.
 		const nextFromHome = [pagerFor('/').nextHref];

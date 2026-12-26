@@ -1,5 +1,6 @@
 import { box } from '@async/witness';
 import { chromium, expect, type Locator, type Page } from '@playwright/test';
+import { unwatched } from '../../scripts/test-utils/unwatched-box.ts';
 
 interface Look {
 	badge: string;
@@ -51,9 +52,7 @@ export default box(
 		modes: ['dev'],
 	},
 	async ({ pipeline, receipt }) => {
-		const server = await pipeline.dev({
-			config: (config) => ({ ...config, server: { ...config.server, watch: null } }),
-		});
+		const server = await pipeline.dev({ config: unwatched });
 		const url = new URL('/concepts/state', server.url).href;
 		// A page's first compile writes its code-block modules, and a new module file reloads open pages.
 		expect((await fetch(url)).status).toBe(200);
