@@ -11,7 +11,7 @@ const keeper = `function Keeper() @{
 
 async function diagnose(declaration: string, test: string) {
 	const compiled = await compileTsrxModule({
-		filename: 'src/Page.tsrx',
+		filename: 'src/Page.tsui',
 		source: `import { state } from '@markless/core';
 ${declaration}
 ${keeper}

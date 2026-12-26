@@ -22,7 +22,7 @@ export function Page() @{
 `;
 
 async function handler(method: string, call: string) {
-	const compiled = await compileTsrxModule({ filename: 'src/box.tsrx', source: source(method, call), buildId: 'build', resolverId: 'resolver', symbols: [] });
+	const compiled = await compileTsrxModule({ filename: 'src/box.tsui', source: source(method, call), buildId: 'build', resolverId: 'resolver', symbols: [] });
 	const errors = [...compiled.semanticGraph.diagnostics, ...compiled.stateLowering.diagnostics].filter((each) => each.severity === 'error');
 	const symbol = compiled.symbolResolver.symbols.find((each) => each.kind === 'event-handler');
 	return { errors, module: compiled.symbolModules.modules.find((each) => each.symbolId === symbol?.id)?.source ?? '' };

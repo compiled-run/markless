@@ -16,7 +16,7 @@ import { decodeProtocolPayloadLists } from '../../serializer/src/protocol-record
 
 // Product truth: SSR resumability needs server-produced HTML. This box uses the
 // fixture's real Vite app build, then serves it through Vite preview. Preview
-// must render the built TSRX artifact for HTML requests; the box must not
+// must render the built TSUI artifact for HTML requests; the box must not
 // rewrite built HTML to make the assertion pass.
 const FIXTURE = 'fixtures/vite-ssr';
 const DIST = `${FIXTURE}/dist`;
@@ -42,7 +42,7 @@ const MAX_FIRST_INTERACTION_TOTAL_GZIP_BYTES = 40_900; // shipped-byte pin; test
 
 export default box(
 	{
-		name: 'ssr preview: built TSRX artifact resumes counter click',
+		name: 'ssr preview: built TSUI artifact resumes counter click',
 		tags: ['ssr', 'build', 'preview', 'browser'],
 		modes: ['build', 'preview'],
 	},

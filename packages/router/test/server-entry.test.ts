@@ -29,13 +29,13 @@ describe('server entry with async compiled artifacts', () => {
 				},
 			}),
 			pageModuleLoaders: {
-				'pages/index.tsrx': async () => ({
+				'pages/index.tsui': async () => ({
 					default: {
 						renderSsr: async () => ({ html: '<main>Hello async</main>' }),
 					},
 				}),
 			},
-			routeFileIds: ['pages/index.tsrx'],
+			routeFileIds: ['pages/index.tsui'],
 		});
 
 		const response = await entry.fetch(new Request('http://localhost/'));
@@ -48,10 +48,10 @@ describe('server entry with async compiled artifacts', () => {
 	it('links the document stylesheets on every route ahead of the route’s own, once', async () => {
 		const entry = createServerEntry({
 			documentStylesheets: ['/assets/site-header.css', '/assets/document.css'],
-			routeModulePreloads: { 'pages/index.tsrx': [] },
-			routeSsrModulePreloads: { 'pages/index.tsrx': [] },
+			routeModulePreloads: { 'pages/index.tsui': [] },
+			routeSsrModulePreloads: { 'pages/index.tsui': [] },
 			routeStylesheets: {
-				'pages/index.tsrx': ['/assets/document.css', '/assets/index-page.css'],
+				'pages/index.tsui': ['/assets/document.css', '/assets/index-page.css'],
 			},
 			documentModuleLoader: async () => ({
 				default: {
@@ -61,11 +61,11 @@ describe('server entry with async compiled artifacts', () => {
 				},
 			}),
 			pageModuleLoaders: {
-				'pages/index.tsrx': async () => ({
+				'pages/index.tsui': async () => ({
 					default: { renderSsr: async () => ({ html: '<main>Styled</main>' }) },
 				}),
 			},
-			routeFileIds: ['pages/index.tsrx'],
+			routeFileIds: ['pages/index.tsui'],
 		});
 
 		const html = await (await entry.fetch(new Request('http://localhost/'))).text();
@@ -94,14 +94,14 @@ describe('server entry with async compiled artifacts', () => {
 				},
 			}),
 			pageModuleLoaders: {
-				'pages/index.tsrx': async () => ({
+				'pages/index.tsui': async () => ({
 					default: {
 						headInjections: [link('/dev/document.css'), link('/dev/island.css')],
 						renderSsr: async () => ({ html: '<main>Styled</main>' }),
 					},
 				}),
 			},
-			routeFileIds: ['pages/index.tsrx'],
+			routeFileIds: ['pages/index.tsui'],
 		});
 
 		const html = await (await entry.fetch(new Request('http://localhost/'))).text();
@@ -124,7 +124,7 @@ describe('server entry with async compiled artifacts', () => {
 							cells: [],
 							computed: [],
 							sharedDefinitions: [],
-							storage: [{ graphNodeId: 'storage:pages/index.tsrx#theme', key: 'theme' }],
+							storage: [{ graphNodeId: 'storage:pages/index.tsui#theme', key: 'theme' }],
 						},
 					};
 				},
@@ -133,8 +133,8 @@ describe('server entry with async compiled artifacts', () => {
 		const entry = (page: unknown) =>
 			createServerEntry({
 				documentModuleLoader: undefined,
-				pageModuleLoaders: { 'pages/index.tsrx': async () => page },
-				routeFileIds: ['pages/index.tsrx'],
+				pageModuleLoaders: { 'pages/index.tsui': async () => page },
+				routeFileIds: ['pages/index.tsui'],
 			});
 		const withCookie = await entry(storagePage).fetch(
 			new Request('http://localhost/', {
@@ -160,7 +160,7 @@ describe('server entry with async compiled artifacts', () => {
 		const entry = createServerEntry({
 			documentModuleLoader: undefined,
 			pageModuleLoaders: {
-				'pages/index.tsrx': async () => ({
+				'pages/index.tsui': async () => ({
 					default: {
 						renderSsr: async () => {
 							throw new Error('boom from page render');
@@ -168,7 +168,7 @@ describe('server entry with async compiled artifacts', () => {
 					},
 				}),
 			},
-			routeFileIds: ['pages/index.tsrx'],
+			routeFileIds: ['pages/index.tsui'],
 		});
 
 		const response = await entry.fetch(new Request('http://localhost/'));
@@ -195,11 +195,11 @@ function pageEntry(
 		documentModuleLoader: undefined,
 		...(render_mode ? { render: render_mode } : {}),
 		pageModuleLoaders: {
-			'pages/invoices/[id].tsrx': async () => ({
+			'pages/invoices/[id].tsui': async () => ({
 				default: { renderSsr: async (props: PageHttpProps) => render(props) },
 			}),
 		},
-		routeFileIds: ['pages/invoices/[id].tsrx'],
+		routeFileIds: ['pages/invoices/[id].tsui'],
 	});
 }
 

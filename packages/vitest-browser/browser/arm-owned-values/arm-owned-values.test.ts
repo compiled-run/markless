@@ -1,14 +1,14 @@
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
 import { aborted, derives, loads, resetLoads, settleAll, waitingFor } from './api.ts';
-import FlightOpenPage from './flight-open-page.tsrx';
-import FlightPage from './flight-page.tsrx';
-import HandedOpenPage from './handed-page.tsrx';
-import NestedOpenPage from './nested-open-page.tsrx';
-import NestedPage from './nested-page.tsrx';
-import PlainRowsPage from './plain-rows-page.tsrx';
-import RowsPage from './rows-page.tsrx';
-import SwitchPage from './switch-page.tsrx';
+import FlightOpenPage from './flight-open-page.tsui';
+import FlightPage from './flight-page.tsui';
+import HandedOpenPage from './handed-page.tsui';
+import NestedOpenPage from './nested-open-page.tsui';
+import NestedPage from './nested-page.tsui';
+import PlainRowsPage from './plain-rows-page.tsui';
+import RowsPage from './rows-page.tsui';
+import SwitchPage from './switch-page.tsui';
 
 // The values of a component an @if or @switch arm holds run only while that arm shows.
 beforeEach(resetLoads);

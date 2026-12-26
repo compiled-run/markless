@@ -29,7 +29,7 @@ export function Page() @{
 
 test('the group that flips an escalated arm carries the symbols its component names', async () => {
 	const compiled = await compileTsrxModule({
-		filename: 'src/Page.tsrx',
+		filename: 'src/Page.tsui',
 		source: PAGE,
 		buildId: 'build',
 		resolverId: 'resolver',
@@ -38,7 +38,7 @@ test('the group that flips an escalated arm carries the symbols its component na
 	const branch = compiled.protocolView.branches?.[0];
 	expect(branch?.escalates).toBe(true);
 	const groups = planPrerenderTriggerGroups({
-		filename: 'src/Page.tsrx',
+		filename: 'src/Page.tsui',
 		state: compiled.protocolState,
 		view: compiled.protocolView,
 		triggerGroups: compiled.triggerGroups,
@@ -80,7 +80,7 @@ test('the group that flips an escalated arm carries the symbols its component na
 // the flip must ship that node's derive, whether the component or the page wrote the text.
 test('the group that flips an escalated arm carries the derive behind a joined text', async () => {
 	const compiled = await compileTsrxModule({
-		filename: 'src/Panel.tsrx',
+		filename: 'src/Panel.tsui',
 		source: `
 import { computed, state } from '@markless/core';
 
@@ -133,7 +133,7 @@ export function Panel() @{
 	const served = <T extends { readonly hostNodeId: string }>(records: ReadonlyArray<T>) =>
 		records.filter((record) => !armHosts.has(record.hostNodeId));
 	const groups = planPrerenderTriggerGroups({
-		filename: 'src/Panel.tsrx',
+		filename: 'src/Panel.tsui',
 		state: {
 			...compiled.protocolState,
 			computed: compiled.protocolState.computed.filter(

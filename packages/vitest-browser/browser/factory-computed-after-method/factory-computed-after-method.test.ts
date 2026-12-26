@@ -1,6 +1,6 @@
 import { cleanup, render, renderSSR } from '@markless/vitest-browser';
 import { afterEach, expect, test } from 'vitest';
-import GaugePage from './gauge-page.tsrx';
+import GaugePage from './gauge-page.tsui';
 
 // A computed declared inside the shared() factory, over cells declared beside it,
 // must re-derive after a factory method writes one of those cells. The raw cell on

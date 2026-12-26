@@ -25,7 +25,7 @@ export function ReleaseFeed() @{
 `;
 
 test('browser arm render, SSR runner, and settle symbol agree on one boundary graph node', async () => {
-	const filename = 'src/ReleaseFeed.tsrx';
+	const filename = 'src/ReleaseFeed.tsui';
 	const result = await compileTsrxModule({ filename, source: boundarySource, symbols: [] });
 	const boundaryId = result.semanticGraph.asyncBoundaries[0]?.id;
 	const browserGraphNodeId = result.renderData.boundaries.find(
@@ -70,7 +70,7 @@ test('browser arm render, SSR runner, and settle symbol agree on one boundary gr
 });
 
 test('boundary runner agreement is structural across alternate names and markup', async () => {
-	const filename = 'src/KilnRoster.tsrx';
+	const filename = 'src/KilnRoster.tsui';
 	const source = `
 import { computed, state } from '@markless/core';
 export function KilnRoster() @{
@@ -108,7 +108,7 @@ export function KilnRoster() @{
 
 test('a boundary with no authored sync gate and two async reads settles on one minted gate', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/CompassCard.tsrx',
+		filename: 'src/CompassCard.tsui',
 		source: `
 import { computed } from '@markless/core';
 export function CompassCard() @{
@@ -135,7 +135,7 @@ export function CompassCard() @{
 
 test('a supported boundary with no resolvable async runner fails loudly', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/CalledCollection.tsrx',
+		filename: 'src/CalledCollection.tsui',
 		source: `
 import { computed } from '@markless/core';
 export function CalledCollection() @{

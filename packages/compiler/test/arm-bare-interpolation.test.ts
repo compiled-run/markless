@@ -16,7 +16,7 @@ import {
 } from '../src/passes/semantic-graph/diagnostics.ts';
 
 async function compile(source: string) {
-	return compileTsrxModule({ filename: 'src/Page.tsrx', source, symbols: [] });
+	return compileTsrxModule({ filename: 'src/Page.tsui', source, symbols: [] });
 }
 
 async function chunks(source: string): Promise<ReadonlyArray<SemanticMarkupChunk>> {

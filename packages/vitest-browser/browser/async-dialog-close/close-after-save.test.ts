@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import PlainPage from './plain-page.tsrx';
-import ResetPage from './reset-page.tsrx';
+import PlainPage from './plain-page.tsui';
+import ResetPage from './reset-page.tsui';
 import { answerSaves } from './units.ts';
 
 // A component inside an @if inside a @try closes its own @if after an awaited save, with and without a @catch (error, reset).

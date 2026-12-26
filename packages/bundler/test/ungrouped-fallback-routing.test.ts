@@ -14,7 +14,7 @@ import { emitResumeModule } from '../src/source-module.ts';
 // looked right.
 
 const baseInput = {
-	filename: '/workspace/app/src/App.tsrx',
+	filename: '/workspace/app/src/App.tsui',
 	payloadId: 'virtual:markless:payload',
 	resolverId: 'virtual:markless:resolver',
 	environment: 'client' as const,

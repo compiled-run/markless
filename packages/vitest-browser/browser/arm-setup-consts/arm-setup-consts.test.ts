@@ -1,9 +1,9 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import { Counter } from './if-arm.tsrx';
-import { Rows } from './for-row.tsrx';
-import { Tabs } from './switch-arm.tsrx';
-import { Search } from './try-arm.tsrx';
+import { Counter } from './if-arm.tsui';
+import { Rows } from './for-row.tsui';
+import { Tabs } from './switch-arm.tsui';
+import { Search } from './try-arm.tsui';
 import { holdSearches } from './search-fruit.ts';
 
 // A const written at the top of an arm or row body re-runs with that block, so markup reading it stays live.

@@ -6,7 +6,7 @@ import { drawing } from './key.ts';
 const keyArt = drawing();
 
 const page = readFileSync(new URL('../../../pages/router/links.mdx', import.meta.url), 'utf8');
-const piece = readFileSync(new URL('./route-key.tsrx', import.meta.url), 'utf8');
+const piece = readFileSync(new URL('./route-key.tsui', import.meta.url), 'utf8');
 
 describe('the door and its keys', () => {
 	it('opens for the key of a route that exists, and refuses the typo', () => {
@@ -43,7 +43,7 @@ describe('the door and its keys', () => {
 	});
 
 	it('is on the Links page under its own heading', () => {
-		expect(page).toContain("import RouteKey from '../../components/figures/route-key/route-key.tsrx';");
+		expect(page).toContain("import RouteKey from '../../components/figures/route-key/route-key.tsui';");
 		expect(page.indexOf('## The build checks every link')).toBeLessThan(page.indexOf('<RouteKey />'));
 	});
 });

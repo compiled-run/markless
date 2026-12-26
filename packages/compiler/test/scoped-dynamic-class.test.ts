@@ -31,7 +31,7 @@ export function Item({ children, ...rest }) @{
 }`;
 
 const CONSUMER = `import { state } from '@markless/core';
-import { Item } from './item.tsrx';
+import { Item } from './item.tsui';
 export function Page() @{
 	let danger = state(false);
 	const page = state({ tone: 'warm' });
@@ -62,7 +62,7 @@ export function Page() @{
 // The same structure with every name, tag and literal changed, so the
 // composition is read off the shape rather than these fixtures.
 const CONSUMER_ALTERNATE = `import { state } from '@markless/core';
-import { Item } from './item.tsrx';
+import { Item } from './item.tsui';
 export function Board() @{
 	let lit = state(true);
 	const board = state({ hue: 'amber' });
@@ -153,8 +153,8 @@ async function renderItem(family: Compiled, props: Readonly<Record<string, unkno
 
 async function compilePair(consumer: string) {
 	const [family, page] = await compileTsrxModulesWithInterfaces([
-		{ filename: '/parts/item.tsrx', source: FAMILY, importSource: './item.tsrx' },
-		{ filename: '/pages/page.tsrx', source: consumer },
+		{ filename: '/parts/item.tsui', source: FAMILY, importSource: './item.tsui' },
+		{ filename: '/pages/page.tsui', source: consumer },
 	]);
 	return { family: family!, page: page! };
 }
@@ -323,8 +323,8 @@ test('the alternate-shaped consumer plans the same forwarded updates', async () 
 test('an unscoped part takes the consumer class through its spread with no leading class', async () => {
 	const unscopedFamily = FAMILY.replace(/\t*<style>[\s\S]*?<\/style>\n/, '');
 	const [family, page] = await compileTsrxModulesWithInterfaces([
-		{ filename: '/parts/item.tsrx', source: unscopedFamily, importSource: './item.tsrx' },
-		{ filename: '/pages/page.tsrx', source: CONSUMER },
+		{ filename: '/parts/item.tsui', source: unscopedFamily, importSource: './item.tsui' },
+		{ filename: '/pages/page.tsui', source: CONSUMER },
 	]);
 	expect(family!.publicRenderPlan.styleScopes).toHaveLength(0);
 	const host = spreadHostOf(family!);

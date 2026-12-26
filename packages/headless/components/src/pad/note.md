@@ -131,7 +131,7 @@ reader story is not.
 The value range, never pixels. `minX`/`maxX`/`minY`/`maxY` default to 0..1 and
 `step` to 0.01, but an audio pad can hold Hz and a pan/tilt head degrees without
 rescaling in every callback. The axes need not share a range, a sign or a
-meaning; `scenarios/bounds.tsrx` runs x over 0..180 and y over -30..30.
+meaning; `scenarios/bounds.tsui` runs x over 0..180 and y over -30..30.
 
 Geometry leaves as `--pad-x` and `--pad-y` on each handle, as percentages of that
 axis's own range. It is per handle rather than on the root — colorpicker's

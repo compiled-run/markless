@@ -7,7 +7,7 @@ import { compileTsrxModule } from '../src/index.ts';
 // it collapses onto one instance.
 async function compileRepeat(keyExpression: string, header = 'const row of rows') {
 	return compileTsrxModule({
-		filename: 'src/rows.tsrx',
+		filename: 'src/rows.tsui',
 		source: `import { state } from '@markless/core';
 export default function Rows() @{
 	let rows = state(['lettuce', 'tomato']);
@@ -44,7 +44,7 @@ test('a position key carries the marker that separates it from an item key', asy
 
 test('a field key keeps the path it always had', async () => {
 	const compiled = await compileTsrxModule({
-		filename: 'src/rows.tsrx',
+		filename: 'src/rows.tsui',
 		source: `import { state } from '@markless/core';
 export default function Rows() @{
 	let rows = state([{ id: 'a' }]);

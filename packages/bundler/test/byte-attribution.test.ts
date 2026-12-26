@@ -25,24 +25,24 @@ describe('shipped module classification', () => {
 			'runtime',
 			'serializer/protocol-client',
 		],
-		['/work/app/pages/index.tsrx', 'author', 'pages/index.tsrx'],
+		['/work/app/pages/index.tsui', 'author', 'pages/index.tsui'],
 		['/work/app/src/data.ts', 'author', 'src/data.ts'],
-		['/work/app/pages/index.tsrx?markless-resume', 'glue', 'pages/index.tsrx?markless-resume'],
+		['/work/app/pages/index.tsui?markless-resume', 'glue', 'pages/index.tsui?markless-resume'],
 		[
-			'\0virtual:markless:resolver:%2Fwork%2Fapp%2Fpages%2Findex.tsrx',
+			'\0virtual:markless:resolver:%2Fwork%2Fapp%2Fpages%2Findex.tsui',
 			'glue',
-			'virtual:markless:resolver:pages/index.tsrx',
+			'virtual:markless:resolver:pages/index.tsui',
 		],
 		[
-			'\0virtual:markless:symbol:%2Fwork%2Fapp%2Fpages%2Findex.tsrx:symbol%3A0',
+			'\0virtual:markless:symbol:%2Fwork%2Fapp%2Fpages%2Findex.tsui:symbol%3A0',
 			'author',
-			'virtual:markless:symbol:pages/index.tsrx:symbol:0',
+			'virtual:markless:symbol:pages/index.tsui:symbol:0',
 		],
 		['\0rolldown/runtime.js', 'glue', 'rolldown/runtime.js'],
 		[
-			'\0virtual:markless:render-data:%2Fwork%2Fapp%2Fpages%2Findex.tsrx',
+			'\0virtual:markless:render-data:%2Fwork%2Fapp%2Fpages%2Findex.tsui',
 			'author',
-			'virtual:markless:render-data:pages/index.tsrx',
+			'virtual:markless:render-data:pages/index.tsui',
 		],
 		[
 			'/work/repo/packages/router/src/vite/entries/client-entry.ts?markless-router-root=%2Fwork%2Fapp&lang.ts',
@@ -78,7 +78,7 @@ describe('byte attribution asset', () => {
 			dynamicImports: [],
 			moduleIds: [],
 			modules: {
-				'/work/app/pages/index.tsrx': { renderedLength: 30 },
+				'/work/app/pages/index.tsui': { renderedLength: 30 },
 				'/work/repo/packages/web/src/resume-runtime.ts': { renderedLength: 50 },
 				'/work/repo/packages/web/src/empty.ts': { renderedLength: 0 },
 			},
@@ -99,7 +99,7 @@ describe('byte attribution asset', () => {
 				'chunk-a.js': {
 					bytes: 90,
 					modules: [
-						[BYTE_CATEGORY.author, 'pages/index.tsrx', 30],
+						[BYTE_CATEGORY.author, 'pages/index.tsui', 30],
 						[BYTE_CATEGORY.runtime, 'web/resume-runtime', 50],
 					],
 				},

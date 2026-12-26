@@ -606,7 +606,7 @@ test('renderToStream emits the same leading storage seed contract as renderToStr
 	const stream = await renderToStream({
 		storageSeeds: [
 			{
-				slotKey: 'src/StreamSettings.tsrx#contrast',
+				slotKey: 'src/StreamSettings.tsui#contrast',
 				driverKey: 'contrast',
 				fallback: 'standard',
 			},
@@ -617,7 +617,7 @@ test('renderToStream emits the same leading storage seed contract as renderToStr
 				cells: [],
 				storage: [
 					{
-						graphNodeId: 'storage:src/StreamSettings.tsrx#contrast',
+						graphNodeId: 'storage:src/StreamSettings.tsui#contrast',
 						key: 'contrast',
 					},
 				],

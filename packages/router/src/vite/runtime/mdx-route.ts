@@ -136,7 +136,7 @@ function mdxChildImportKey(componentIndex: number): string {
 	return `mdx:${componentIndex}`;
 }
 
-// MDX contributes only static markup records. Imported TSRX children keep their
+// MDX contributes only static markup records. Imported TSUI children keep their
 // compiler-emitted render-data surfaces and compose through ordinary child edges.
 export function createMdxRenderDataSurface(
 	parts: ReadonlyArray<MdxRoutePart>,

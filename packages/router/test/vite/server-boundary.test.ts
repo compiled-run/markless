@@ -27,7 +27,7 @@ import { PAGE_VALUES_HEADER, PAGE_VALUES_PATH_PREFIX, pageValuesPath } from '../
 import { valuesAddress } from '../../src/vite/runtime/asked-values.ts';
 import { IN_PLACE_LOCATION_HEADER } from '../../../web/src/fns/in-place-headers.ts';
 
-// server/ reads the vendor key; pages/index.tsrx reaches it only through lib/quotes.ts's import.meta.env.SSR half.
+// server/ reads the vendor key; pages/index.tsui reaches it only through lib/quotes.ts's import.meta.env.SSR half.
 // Each cases/ page reaches a server env read at top level, as an author might by mistake, or code that may ship.
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 180_000 });
@@ -51,8 +51,8 @@ async function app(...extraPages: string[]): Promise<string> {
 	for (const extraPage of extraPages) {
 		await mkdir(dirname(join(root, 'pages', extraPage)), { recursive: true });
 		await cp(
-			join(fixture, 'cases', `${extraPage}.tsrx`),
-			join(root, 'pages', `${extraPage}.tsrx`),
+			join(fixture, 'cases', `${extraPage}.tsui`),
+			join(root, 'pages', `${extraPage}.tsui`),
 		);
 	}
 	await mkdir(join(root, 'node_modules/@markless'), { recursive: true });
@@ -73,7 +73,7 @@ async function app(...extraPages: string[]): Promise<string> {
 	return root;
 }
 
-// Vite applies tsconfig paths only to files the tsconfig includes, and a folder entry covers no .tsrx file.
+// Vite applies tsconfig paths only to files the tsconfig includes, and a folder entry covers no .tsui file.
 async function withAliasSetup(root: string): Promise<void> {
 	await writeFile(
 		join(root, 'package.json'),
@@ -87,7 +87,7 @@ async function withAliasSetup(root: string): Promise<void> {
 		join(root, 'tsconfig.json'),
 		JSON.stringify({
 			compilerOptions: { paths: { '@/*': ['./*'] } },
-			include: ['**/*.ts', '**/*.tsrx'],
+			include: ['**/*.ts', '**/*.tsui'],
 			exclude: ['node_modules', '.output'],
 		}),
 	);
@@ -182,18 +182,18 @@ beforeAll(async () => {
 async function refusalOf(page: string): Promise<string> {
 	const message = await browserReadRefusal();
 	expect(message).toContain(SERVER_IN_BROWSER_ERROR);
-	const sections = message.split('\n\n').filter((section) => errorLines(section).includes(`pages/${page}.tsrx`));
+	const sections = message.split('\n\n').filter((section) => errorLines(section).includes(`pages/${page}.tsui`));
 	expect(sections, message).toHaveLength(1);
 	return sections[0]!;
 }
 
 describe('server-only code and server env values stay out of the browser', () => {
 	test('a page that imports a server/ module at top level stops the build with the import chain', async () => {
-		expectChain(await refusalOf('server-import'), ['pages/server-import.tsrx', 'server/vendors.ts']);
+		expectChain(await refusalOf('server-import'), ['pages/server-import.tsui', 'server/vendors.ts']);
 	});
 
 	test('a package reached through a server/ module stops the build at the server/ module', async () => {
-		expectChain(await refusalOf('server-pool-import'), ['pages/server-pool-import.tsrx', 'server/pool.ts']);
+		expectChain(await refusalOf('server-pool-import'), ['pages/server-pool-import.tsui', 'server/pool.ts']);
 	});
 
 	test('a server/ module that needs no Node and reads no env value builds into the browser like any module', async () => {
@@ -205,24 +205,24 @@ describe('server-only code and server env values stay out of the browser', () =>
 		['tsconfig paths read by resolve.tsconfigPaths', 'aliased-server-import', 'server/by-tsconfig-path.ts'],
 		['a package.json imports entry', 'subpath-server-import', 'server/by-package-import.ts'],
 	])('a page that imports a server/ module through %s stops the build', async (_, page, module) => {
-		expectChain(await refusalOf(page), [`pages/${page}.tsrx`, module]);
+		expectChain(await refusalOf(page), [`pages/${page}.tsui`, module]);
 	});
 
 	test('page code that reads a server env value stops the build and names the value', async () => {
 		const refusal = await refusalOf('env-read');
 		expect(refusal).toContain('VENDOR_API_KEY');
-		expectChain(refusal, ['pages/env-read.tsrx']);
+		expectChain(refusal, ['pages/env-read.tsui']);
 		expect(await browserReadRefusal()).not.toContain(BUILD_KEY);
 	});
 
-	test('a plain export of a .tsrx file that reaches a server/ module stops the build and names the export', async () => {
+	test('a plain export of a .tsui file that reaches a server/ module stops the build and names the export', async () => {
 		const refusal = await refusalOf('plain-export-server');
-		expectChain(refusal, ['pages/plain-export-server.tsrx', 'server/by-plain-export.ts']);
+		expectChain(refusal, ['pages/plain-export-server.tsui', 'server/by-plain-export.ts']);
 		expect(refusal).toContain('its plain export `totalFor` imports the next module');
 		expect(await browserReadRefusal()).toContain('Fix for `totalFor`');
 	});
 
-	test('a plain export of a .tsrx file that reaches a Node built-in stops the build and names the export', async () => {
+	test('a plain export of a .tsui file that reaches a Node built-in stops the build and names the export', async () => {
 		const message = await nodeExportRefusal();
 		expect(message).toContain('MARKLESS_NODE_IN_BROWSER');
 		expect(message).toContain('node:fs');
@@ -497,7 +497,7 @@ describe('a server module a page reaches only before the page is shown stays out
 
 	test('a helper shared by a computed shown before the page and a handler stops the build and names the handler', async () => {
 		const refusal = await refusalOf('server-read-shared-helper');
-		expectChain(refusal, ['pages/server-read-shared-helper.tsrx', 'server/key-size.ts']);
+		expectChain(refusal, ['pages/server-read-shared-helper.tsui', 'server/key-size.ts']);
 		expect(refusal).toContain('handler');
 		expect(refusal).toContain('it runs in the browser when the `click` event fires');
 	});
@@ -1286,7 +1286,7 @@ describe('a server read that follows the page address asks the page, never runni
 
 	test('an input from the address next to a plain state() input stays refused, naming the state', async () => {
 		const message = await refusalOf('server-read-address-and-state');
-		expectChain(message, ['pages/server-read-address-and-state.tsrx', 'server/pages.ts']);
+		expectChain(message, ['pages/server-read-address-and-state.tsui', 'server/pages.ts']);
 		expect(message).toContain('the async computed "rows"');
 		expect(message).toContain('it runs again in the browser when `size` changes');
 	});
@@ -1582,7 +1582,7 @@ describe('a server read in a child whose props the server knows asks the page', 
 		expect(message).toContain('server/picked.ts');
 		expect(message).toContain('the async computed "picked"');
 		expect(message).toContain('it runs again in the browser when `name` changes');
-		expect(message).toMatch(/<PickedState> in \S*pages\/child-read-picked-state\.tsrx passes it `chosen`/);
+		expect(message).toMatch(/<PickedState> in \S*pages\/child-read-picked-state\.tsui passes it `chosen`/);
 		expect(message).not.toContain('<PickedLiteral>');
 		expect(message).toContain('put it in the page address');
 		expect(message).toContain('find it in data the page already loaded');

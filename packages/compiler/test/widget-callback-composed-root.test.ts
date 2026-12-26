@@ -38,7 +38,7 @@ export function WcbTrigger() @{
 }`;
 
 const MIDDLE_SOURCE = `import { shared, state } from '@markless/core';
-import { WcbRoot, WcbTrigger } from './wcb.tsrx';
+import { WcbRoot, WcbTrigger } from './wcb.tsui';
 export const grp = shared(
 	() => {
 		const g = state({ name: '', count: 0 });
@@ -64,7 +64,7 @@ export function GrpCount() @{
 // its OWN and its method dispatches through it, so the method body carries a
 // widget-callback claim wherever it is inlined.
 const DISPATCHING_MIDDLE_SOURCE = `import { shared, state } from '@markless/core';
-import { WcbRoot, WcbTrigger } from './wcb.tsrx';
+import { WcbRoot, WcbTrigger } from './wcb.tsui';
 export const grp = shared(
 	() => {
 		const g = state({ name: '', count: 0 });
@@ -91,7 +91,7 @@ export function GrpTrigger() @{
 }`;
 
 async function compileFamily() {
-	return compileTsrxModule({ filename: 'src/wcb.tsrx', source: FAMILY_SOURCE, symbols: [] });
+	return compileTsrxModule({ filename: 'src/wcb.tsui', source: FAMILY_SOURCE, symbols: [] });
 }
 
 async function bindInMiddleModule() {
@@ -100,7 +100,7 @@ async function bindInMiddleModule() {
 		(symbol) => symbol.kind === 'event-handler',
 	)!;
 	const bare = await compileTsrxModule({
-		filename: 'src/wcb-group.tsrx',
+		filename: 'src/wcb-group.tsui',
 		source: MIDDLE_SOURCE,
 		symbols: [],
 	});
@@ -108,7 +108,7 @@ async function bindInMiddleModule() {
 		(edge) => edge.childComponentName === 'WcbTrigger',
 	)!;
 	const middle = await compileTsrxModule({
-		filename: 'src/wcb-group.tsrx',
+		filename: 'src/wcb-group.tsui',
 		source: MIDDLE_SOURCE,
 		symbols: [
 			{
@@ -181,7 +181,7 @@ test('a part with no enclosing root in its own module routes the slot through th
 // and the route is resolved here rather than published.
 test('a dispatching shared method inlined into a callback prop routes through its own slot node', async () => {
 	const module = await compileTsrxModule({
-		filename: 'src/wcb-group.tsrx',
+		filename: 'src/wcb-group.tsui',
 		source: DISPATCHING_MIDDLE_SOURCE,
 		symbols: [],
 	});

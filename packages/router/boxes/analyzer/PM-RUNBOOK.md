@@ -5,7 +5,7 @@ The preview box invalidates `analyzer-route-actions.json` before building and re
 
 Fault controls available to the PM:
 
-- Route closure: run `pnpm exec vitest run packages/router/test/analyzer-gate.test.ts`; its red controls remove `pages/404.tsrx` from the matrix view and add `pages/undeclared.tsrx` to discovery.
+- Route closure: run `pnpm exec vitest run packages/router/test/analyzer-gate.test.ts`; its red controls remove `pages/404.tsui` from the matrix view and add `pages/undeclared.tsui` to discovery.
 - Network declaration: the same test injects `/build/bundle-graph.json`, which E1 intentionally excludes because browser observation must make zero bundle-graph requests.
 - Post-settlement chunk: the same test injects a second navigation module after the destination settlement count and requires MLA-S1 to fail.
 - Pending policy: Harbor is measured only after the existing streaming-settle box observes its 300ms commit. No boundary allowance is declared without an observed boundary ID.

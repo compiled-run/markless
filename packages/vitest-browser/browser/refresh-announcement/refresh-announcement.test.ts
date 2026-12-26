@@ -1,8 +1,8 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import Catalog from './catalog.tsrx';
-import Ticker from './own-region.tsrx';
-import MugShelf from './reload-shelf.tsrx';
+import Catalog from './catalog.tsui';
+import Ticker from './own-region.tsui';
+import MugShelf from './reload-shelf.tsui';
 
 // A refresh over shown content is announced in one shared polite status region the framework owns.
 afterEach(() => cleanup());

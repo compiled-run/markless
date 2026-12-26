@@ -22,7 +22,7 @@ type SpreadSlot = {
 
 async function spreadSlots(source: string): Promise<ReadonlyArray<SpreadSlot>> {
 	const result = await compileTsrxModule({
-		filename: '/parts/family.tsrx',
+		filename: '/parts/family.tsui',
 		source,
 		symbols: [],
 		importedModuleInterfaces: {},
@@ -132,7 +132,7 @@ type DynamicSpread = { readonly kind: 'spread'; readonly excludeNames?: Readonly
 
 async function dynamicSpreads(source: string): Promise<ReadonlyArray<DynamicSpread>> {
 	const result = await compileTsrxModule({
-		filename: '/parts/family.tsrx',
+		filename: '/parts/family.tsui',
 		source,
 		symbols: [],
 		importedModuleInterfaces: {},

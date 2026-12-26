@@ -1,9 +1,9 @@
-import Subtitle from '../../components/docs/subtitle.tsrx';
-import MarkedList from '../../components/docs/marked-list.tsrx';
-import PageMeta from '../../components/page-meta.tsrx';
-import SiteNavbar from '../../components/docs/navbar/site-navbar.tsrx';
-import Sidebar from '../../components/docs/sidebar.tsrx';
-import SessionFigure from '../../components/figures/cli/session-figure.tsrx';
+import Subtitle from '../../components/docs/subtitle.tsui';
+import MarkedList from '../../components/docs/marked-list.tsui';
+import PageMeta from '../../components/page-meta.tsui';
+import SiteNavbar from '../../components/docs/navbar/site-navbar.tsui';
+import Sidebar from '../../components/docs/sidebar.tsui';
+import SessionFigure from '../../components/figures/cli/session-figure.tsui';
 
 <SiteNavbar />
 <Sidebar />
@@ -28,7 +28,7 @@ create-markless agents <add|remove> [--agents <list|none>]
 | `--yes`, `-y` | off | Asks nothing and takes every default. Needs a `<target>`. |
 | `--starter <name>` | `minimal` | The starter to copy: `minimal`, `app`, `docs` or `full-stack`. |
 | `--format <name>` | `node` | A `package.json` set up for `node` or `bun`. |
-| `--editor <name>` | your terminal's editor, else `vscode` | Which settings folder to write: `vscode`, `zed` or `none`. |
+| `--editor <name>` | your terminal's editor, else `vscode` | Your editor: `vscode`, `zed` or `none`. Only `vscode` writes a settings folder. |
 | `--agents <list>` | the agent running it, if any | Comma-separated `claude-code`, `codex`, `gemini-cli`, `github-copilot`, or `none`. |
 | `--no-install` | install | Skips the package manager's `install`. `--install` forces it. |
 | `--no-git` | `git init` | Skips `git init`. `--git` forces it. |
@@ -67,34 +67,34 @@ With npm, everything after **`--`** goes to the CLI. Without it, npm reads `--ye
 
 ## Each starter's files
 
-Every starter is an app with pages, built on `@markless/router` and Nitro. Each also gets `package.json`, `tsconfig.json`, `vite.config.ts`, `README.md`, `.gitignore`, `public/` and `scripts/route-types.mjs`, plus `.vscode/` or `.zed/` for the editor you pick. `tsconfig.json` type-checks the files and folders the starter writes, and nothing it doesn't.
+Every starter is an app with pages, built on `@markless/router` and Nitro. Each also gets `package.json`, `tsconfig.json`, `vite.config.ts`, `README.md`, `.gitignore`, `public/` and `scripts/route-types.mjs`, plus `.vscode/` if you pick VS Code. `tsconfig.json` type-checks the files and folders the starter writes, and nothing it doesn't.
 
 ```txt title="minimal"
-document.tsrx
-pages/index.tsrx
+document.tsui
+pages/index.tsui
 ```
 
 ```txt title="app"
-document.tsrx
-pages/index.tsrx
-pages/404.tsrx
-pages/500.tsrx
+document.tsui
+pages/index.tsui
+pages/404.tsui
+pages/500.tsui
 ```
 
 ```txt title="full-stack"
-document.tsrx
-pages/index.tsrx, pages/404.tsrx, pages/500.tsrx
+document.tsui
+pages/index.tsui, pages/404.tsui, pages/500.tsui
 api/health.ts
 middleware/request.ts
 ```
 
 ```txt title="docs"
-document.tsrx
+document.tsui
 pages/index.mdx
 pages/docs/index.mdx
 pages/docs/[...slug].mdx
-components/docs/Article.tsrx
-components/docs/Nav.tsrx
+components/docs/Article.tsui
+components/docs/Nav.tsui
 ```
 
 ## A new app's scripts
@@ -107,7 +107,7 @@ components/docs/Nav.tsrx
 | `check` | `vp check && vp run typecheck` | Checks formatting and lint, then runs `typecheck`. |
 | `fmt` | `vp fmt` | Formats the code. |
 | `test` | `vp test` | Runs Vitest. |
-| `typecheck` | `node scripts/route-types.mjs && tsc --runExternalCode` | Writes the route types, then type-checks every `.ts` and `.tsrx` file with TypeScript 7.1. `--runExternalCode` lets TypeScript run `@tsrx/content-mapper`, which reads `.tsrx`. |
+| `typecheck` | `node scripts/route-types.mjs && tsc --runExternalCode` | Writes the route types, then type-checks every `.ts` and `.tsui` file with TypeScript 7.1. `--runExternalCode` lets TypeScript run `@markless/compiler`, which reads `.tsui`. |
 
 `vp` is the Vite+ command line, so run `vp build`, not `vite build`. `node .output/server/index.mjs` runs the built server and reads the `PORT` variable.
 

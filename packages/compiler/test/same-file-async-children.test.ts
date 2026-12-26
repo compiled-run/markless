@@ -6,7 +6,7 @@ import { collectTsrxModuleDiagnostics } from '../src/index.ts';
 
 const errorCodes = async (source: string) =>
 	collectTsrxModuleDiagnostics(
-		await compileTsrxModule({ filename: 'src/Ledger.tsrx', source, symbols: [] }),
+		await compileTsrxModule({ filename: 'src/Ledger.tsui', source, symbols: [] }),
 	)
 		.filter((diagnostic) => diagnostic.severity === 'error')
 		.map((diagnostic) => diagnostic.code);
@@ -54,7 +54,7 @@ export default function Weather() @{
 });
 
 const compile = (source: string) =>
-	compileTsrxModule({ filename: 'src/Totals.tsrx', source, symbols: [] });
+	compileTsrxModule({ filename: 'src/Totals.tsui', source, symbols: [] });
 
 const runnerSource = (result: Awaited<ReturnType<typeof compile>>) =>
 	result.symbolModules.modules.find((module) => module.kind === 'async-computed-runner')?.source;

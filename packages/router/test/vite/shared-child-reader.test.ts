@@ -28,10 +28,10 @@ async function serveApp(mode: 'page' | 'document'): Promise<BuiltServer> {
 	});
 	if (mode === 'document')
 		await writeFile(
-			join(root, 'document.tsrx'),
+			join(root, 'document.tsui'),
 			[
 				"import { Html } from '@markless/router';",
-				"import { ui } from './components/ui.tsrx';",
+				"import { ui } from './components/ui.tsui';",
 				'export default function Document({ children }) @{',
 				'\tconst u = ui();',
 				'\t<Html lang="en" class={u.open ? \'open\' : undefined}><head><meta charset="utf-8" /></head><body>{children}</body></Html>',

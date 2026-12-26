@@ -6,7 +6,7 @@ type Run = (context: Record<string, unknown>) => unknown;
 /** The last module of this kind: the markup under test follows `Picker`. */
 async function lastModule(markup: string, kind: string): Promise<Run> {
 	const result = await compileTsrxModule({
-		filename: 'src/Page.tsrx',
+		filename: 'src/Page.tsui',
 		source: `import { state } from '@markless/core';
 
 const LIMIT = 3;

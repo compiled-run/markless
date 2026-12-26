@@ -258,7 +258,7 @@ export async function narrowConstantImports(
 export function constantSlicesPlugin(): Plugin {
 	return {
 		name: 'markless:constant-slices',
-		// After the Markless plugin, which turns a render-data source request's .tsrx into its module,
+		// After the Markless plugin, which turns a render-data source request's .tsui into its module,
 		// and before Vite's import analysis, which must see the slice imports this adds.
 		enforce: 'post',
 		applyToEnvironment(environment) {

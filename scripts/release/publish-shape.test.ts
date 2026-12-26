@@ -7,8 +7,12 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { basename, matchesGlob, relative, resolve } from 'node:path';
 import { describe, expect, test } from 'vitest';
+import {
+	isMarklessSourceFile,
+	MARKLESS_SOURCE_ENDING_PATTERN,
+} from '../../packages/compiler/src/source-files.ts';
 import rootConfig from '../../vite.config.ts';
-import { releasePackages } from './release-packages.mjs';
+import { RELEASED_ELSEWHERE, releasePackages } from './release-packages.mjs';
 
 const repoRoot = resolve(import.meta.dirname, '../..');
 
@@ -116,7 +120,7 @@ function staticImportSpecifiers(code: string): string[] {
 	return specifiers;
 }
 
-const SOURCE_FILE = /\.(?:[cm]?[jt]s|tsrx)$/;
+const SOURCE_FILE = new RegExp(`\\.(?:[cm]?[jt]s|${MARKLESS_SOURCE_ENDING_PATTERN})$`);
 const TEST_FILE = /\.(?:test|spec)\.[cm]?[jt]sx?$/;
 
 /** The source files that reach the tarball: src minus tests and the manifest's `!` file patterns. */
@@ -145,8 +149,8 @@ const namesPackage = (specifier: string | undefined, name: string) =>
 	specifier === name || specifier?.startsWith(`${name}/`) === true;
 
 /**
- * A shipped tsconfig.json resolves its content mapper and `.tsrx` compiler from the package, and the editor TypeScript
- * that compiler makes of each published `.tsrx` file imports from the package too, so those count as uses of a peer.
+ * A shipped tsconfig.json resolves its content mapper and `.tsui` compiler from the package, and the editor TypeScript
+ * that compiler makes of each published `.tsui` file imports from the package too, so those count as uses of a peer.
  */
 async function editorConfigUsers(
 	packageDir: string,
@@ -159,7 +163,9 @@ async function editorConfigUsers(
 	const compiler = tsconfig.tsrx?.compiler;
 	const named = [...(tsconfig.contentMappers ?? []).map((mapper) => mapper.package), compiler];
 	if (named.some((specifier) => namesPackage(specifier, peer))) return [tsconfigPath];
-	const tsrxFile = publishedSourceFiles(packageDir, manifest).find((path) => path.endsWith('.tsrx'));
+	const tsrxFile = publishedSourceFiles(packageDir, manifest).find((path) =>
+		isMarklessSourceFile(path),
+	);
 	if (!compiler || !tsrxFile) return [];
 	const editor = (await import(createRequire(tsconfigPath).resolve(compiler))) as {
 		compileToVolarMappings(source: string, filename: string): { code: string };
@@ -256,7 +262,7 @@ describe('publish manifest shape', () => {
 		test(`${packageName} workspace dependencies stay on the workspace protocol`, () => {
 			const manifest = readManifest(packageName);
 			for (const [dependency, range] of Object.entries(manifest.dependencies ?? {})) {
-				if (dependency.startsWith('@markless/')) {
+				if (dependency.startsWith('@markless/') && !RELEASED_ELSEWHERE.has(dependency)) {
 					expect(
 						range.startsWith('workspace:'),
 						`${packageName} -> ${dependency} must be workspace: so pnpm rewrites it`,

@@ -16,5 +16,5 @@ export function describeHost(host: Host): string {
 }
 
 export const describeSeat = (host: Host, seat: string) => `Picked seat ${seat} on the ${host}. Only that seat changed.`;
-export const ONE_FILE = 'There is one seatmap.tsrx. You change it once, and every host gets the change, because the plan is worked out at compile time.';
-export const START_SAID = 'One file, seatmap.tsrx, and three hosts: a browser, a phone and a server. Drag the file onto a host, or press.';
+export const ONE_FILE = 'There is one seatmap.tsui. You change it once, and every host gets the change, because the plan is worked out at compile time.';
+export const START_SAID = 'One file, seatmap.tsui, and three hosts: a browser, a phone and a server. Drag the file onto a host, or press.';

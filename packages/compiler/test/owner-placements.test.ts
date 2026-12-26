@@ -45,7 +45,7 @@ type Definition = {
 };
 
 async function definitions(source: string): Promise<ReadonlyMap<string, Definition>> {
-	const compiled = await compileTsrxModule({ filename: 'src/Owner.tsrx', source, symbols: [] });
+	const compiled = await compileTsrxModule({ filename: 'src/Owner.tsui', source, symbols: [] });
 	const all = compiled.publicRenderModule.componentDefinitions as ReadonlyArray<Definition>;
 	return new Map(all.map((definition) => [definition.name, definition]));
 }

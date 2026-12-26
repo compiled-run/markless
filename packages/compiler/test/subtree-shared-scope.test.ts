@@ -41,7 +41,7 @@ export function PopRoot({ children }) @{
 `;
 
 const pageSource = `
-import * as sel from './sel.tsrx';
+import * as sel from './sel.tsui';
 
 export default function SelPage() @{
 	<section data-sel-page>
@@ -66,7 +66,7 @@ async function compile(filename: string, source: string) {
 }
 
 test('widget is an accepted shared() scope and is recorded on the definition', async () => {
-	const compiled = await compile('src/sel.tsrx', familySource);
+	const compiled = await compile('src/sel.tsui', familySource);
 
 	expect(
 		compiled.semanticGraph.diagnostics.filter((diagnostic) => diagnostic.severity === 'error'),
@@ -77,13 +77,13 @@ test('widget is an accepted shared() scope and is recorded on the definition', a
 			definition.scope,
 		]),
 	).toEqual([
-		['shared:src/sel.tsrx#sel', 'subtree'],
-		['shared:src/sel.tsrx#pop', 'subtree'],
+		['shared:src/sel.tsui#sel', 'subtree'],
+		['shared:src/sel.tsui#pop', 'subtree'],
 	]);
 });
 
 test('a subtree-scoped definition records the component that resolves it', async () => {
-	const compiled = await compile('src/sel.tsrx', familySource);
+	const compiled = await compile('src/sel.tsui', familySource);
 
 	expect(
 		compiled.semanticGraph.sharedInstances.map((instance) => [
@@ -91,9 +91,9 @@ test('a subtree-scoped definition records the component that resolves it', async
 			instance.componentName,
 		]),
 	).toEqual([
-		['shared:src/sel.tsrx#sel', 'Root'],
-		['shared:src/sel.tsrx#sel', 'Trigger'],
-		['shared:src/sel.tsrx#pop', 'PopRoot'],
+		['shared:src/sel.tsui#sel', 'Root'],
+		['shared:src/sel.tsui#sel', 'Trigger'],
+		['shared:src/sel.tsui#pop', 'PopRoot'],
 	]);
 });
 
@@ -101,7 +101,7 @@ test('a subtree-scoped definition records the component that resolves it', async
 // Giving those cells to the module root instead would make one widget of every
 // family declared in the module.
 test('subtree-scoped cells belong to the first component that resolves the definition', async () => {
-	const compiled = await compile('src/sel.tsrx', familySource);
+	const compiled = await compile('src/sel.tsui', familySource);
 	const definitions = compiled.publicRenderModule.componentDefinitions;
 	const cellIdsFor = (name: string) => {
 		const definition = definitions.find((candidate) => candidate.name === name);
@@ -110,14 +110,14 @@ test('subtree-scoped cells belong to the first component that resolves the defin
 		);
 	};
 
-	expect(cellIdsFor('Root')).toContain('shared:src/sel.tsrx#sel/state:s');
-	expect(cellIdsFor('Root')).not.toContain('shared:src/sel.tsrx#pop/state:p');
-	expect(cellIdsFor('PopRoot')).toContain('shared:src/sel.tsrx#pop/state:p');
+	expect(cellIdsFor('Root')).toContain('shared:src/sel.tsui#sel/state:s');
+	expect(cellIdsFor('Root')).not.toContain('shared:src/sel.tsui#pop/state:p');
+	expect(cellIdsFor('PopRoot')).toContain('shared:src/sel.tsui#pop/state:p');
 });
 
 test('an unsupported shared scope still fails the compile closed', async () => {
 	const compiled = await compile(
-		'src/bad-scope.tsrx',
+		'src/bad-scope.tsui',
 		`
 import { shared, state } from '@markless/core';
 
@@ -142,7 +142,7 @@ export function App() @{
 // distinct path per widget and per projected piece, and those paths are what
 // qualify the widget's shared ids.
 test('a page composing two widgets spells one instance path per piece', async () => {
-	const compiled = await compile('src/sel-page.tsrx', pageSource);
+	const compiled = await compile('src/sel-page.tsui', pageSource);
 
 	expect(compiled.boundSymbolResolver.componentEdgeInstancePaths).toEqual([
 		{ componentEdgeId: 'component-edge:0', instancePath: 'c0:' },

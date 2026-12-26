@@ -10,7 +10,7 @@ const SERVER_RENDER = ['web/fns/html', 'web/fns/ssr', 'web/fns/ssr-data', 'web/f
 
 async function compile(source: string, routeRoot: boolean) {
 	const result = await compileTsrxModule({
-		filename: 'pages/index.tsrx',
+		filename: 'pages/index.tsui',
 		source,
 		symbols: [],
 		...(routeRoot ? { routeRoot: true } : {}),
@@ -124,7 +124,7 @@ export default function Page() @{
 	</main>
 }
 `;
-	const result = await compileTsrxModule({ filename: 'pages/index.tsrx', source: fromAsync, symbols: [], routeRoot: true });
+	const result = await compileTsrxModule({ filename: 'pages/index.tsui', source: fromAsync, symbols: [], routeRoot: true });
 	expect(result.protocolView.keyedRepeats?.[0]).not.toHaveProperty('fixed');
 	expect(result.protocolView.keyedRepeats?.[0]).toHaveProperty('rowTemplate');
 	expect(result.protocolView.asyncBoundaries[0]).not.toHaveProperty('rerendersOnRefresh');

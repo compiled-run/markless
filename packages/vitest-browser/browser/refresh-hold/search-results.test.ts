@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render } from '../../src/index.ts';
-import { Search } from './search-results.tsrx';
+import { Search } from './search-results.tsui';
 
 // An author-side staleness flag over a held refresh: the held @try content keeps updating its own reads while busy.
 afterEach(() => cleanup());

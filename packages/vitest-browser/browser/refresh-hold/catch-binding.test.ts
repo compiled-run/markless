@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import FirstReject from './first-reject.tsrx';
+import FirstReject from './first-reject.tsui';
 
 // The @catch (error) binding reaches the arm's markup through the arm chunk's read context.
 afterEach(() => cleanup());

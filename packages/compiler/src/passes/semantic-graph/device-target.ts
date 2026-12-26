@@ -1,6 +1,6 @@
 import { DEVICE_MODULE, targetConstants } from '@markless/serializer/native-device';
 import { PLATFORM_PIECES_NAMESPACE } from '@markless/serializer/native-view';
-import type { JSXIfExpression } from '@tsrx/yuku';
+import type { JSXIfExpression } from '@markless/yuku';
 import {
 	walk,
 	type CallExpression,

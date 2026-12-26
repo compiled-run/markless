@@ -4,7 +4,7 @@ import { compileTsrxModule } from '../src/index.ts';
 // A boundary update module returns the records of the arm it renders, as a served arm carries them.
 
 async function boundaryModule(source: string) {
-	const result = await compileTsrxModule({ filename: 'src/Pier.tsrx', source, symbols: [] });
+	const result = await compileTsrxModule({ filename: 'src/Pier.tsui', source, symbols: [] });
 	const module = result.symbolModules.modules.find(
 		(candidate) => candidate.kind === 'async-boundary-update',
 	);

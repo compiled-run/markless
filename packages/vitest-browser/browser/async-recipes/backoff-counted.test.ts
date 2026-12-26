@@ -1,7 +1,7 @@
 import { afterEach, expect, test, vi } from 'vitest';
 import { cleanup, render } from '../../src/index.ts';
 import { answer, requested, resetCalls } from './gate.ts';
-import BackoffCounted from './backoff-counted.tsrx';
+import BackoffCounted from './backoff-counted.tsui';
 import { fakeClock, listOf, press, until } from './support.ts';
 
 // The Async page's way to say how many tries failed: the count rides the error the loop throws, so @catch shows it.
