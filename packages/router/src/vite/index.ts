@@ -72,7 +72,7 @@ import type { FragmentSwapModules } from './entries/fragment-entry.ts';
 import { htmlTransformPlugin } from './html-transform.ts';
 import { mdxTransformPlugin } from './mdx.ts';
 import { compactRoutePreloadData, routePreloadDecoderSource } from './route-preload-data.ts';
-import { routeTypegenPlugin } from './route-typegen.ts';
+import { discoverPageFiles, routeTypegenPlugin } from './route-typegen.ts';
 import { nitroOutsideVitest, outsideVitest } from './test-runs.ts';
 import { LINK_ATTRIBUTE, PREFETCH_ATTRIBUTE } from '../link-attributes.ts';
 import { NAVIGATION_POLYFILL_MODULE } from '../navigation-polyfill.ts';
@@ -251,7 +251,7 @@ export function router(options: MarklessRouterOptions = {}): PluginOption[] {
 			pageServerOnlyPropsPlugin(),
 			mdxTransformPlugin(),
 			routeTypegenPlugin(),
-			anchorTransformPlugin(),
+			anchorTransformPlugin(discoverPageFiles),
 			htmlTransformPlugin(),
 			virtualModulesPlugin(undefined, undefined, undefined, undefined, options),
 		]);
@@ -286,7 +286,7 @@ export function router(options: MarklessRouterOptions = {}): PluginOption[] {
 		pageServerOnlyPropsPlugin(),
 		mdxTransformPlugin(),
 		routeTypegenPlugin(),
-		anchorTransformPlugin(),
+		anchorTransformPlugin(discoverPageFiles),
 		htmlTransformPlugin(),
 		virtualModulesPlugin(
 			resumeEntry,

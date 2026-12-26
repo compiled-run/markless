@@ -5,6 +5,7 @@ import { collectTsrxModuleDiagnostics, compileTsrxModule } from '@markless/compi
 import { parseAst } from 'vite';
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import { anchorTransformPlugin } from '../../src/vite/anchor-transform.ts';
+import { discoverPageFiles } from '../../src/vite/route-typegen.ts';
 
 // A typed <Link> whose params read a field of an object prop builds clean, and its href follows the prop.
 
@@ -19,7 +20,7 @@ beforeAll(async () => {
 afterAll(() => rm(project, { recursive: true, force: true }));
 
 async function lowered(source: string): Promise<string> {
-	const plugin = anchorTransformPlugin();
+	const plugin = anchorTransformPlugin(discoverPageFiles);
 	const handler = (plugin.transform as { handler: Function }).handler;
 	(plugin.configResolved as Function)({ root: project });
 	const result = await handler.call({ parse: parseAst }, source, '/project/components/card.tsui');

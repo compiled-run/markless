@@ -5,6 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { parseAst } from 'vite';
 import { __marklessRouteHref } from '../../src/vite/entries/route-href.ts';
 import { anchorTransformPlugin, transformAnchorSource } from '../../src/vite/anchor-transform.ts';
+import { discoverPageFiles } from '../../src/vite/route-typegen.ts';
 
 const routePatterns = new Map([
 	['/blog/[slug]', [{ name: 'slug', kind: 'dynamic' }]],
@@ -31,7 +32,7 @@ export default function Menu({ pages, replace, scroll }) @{
 		<RouteLink href={page.href} class={page.active ? 'active' : 'link'} replace={replace} scroll={scroll} prefetch={false}><span>{page.title}</span></RouteLink>
 	}
 }`;
-			const plugin = anchorTransformPlugin();
+			const plugin = anchorTransformPlugin(discoverPageFiles);
 			const handler = (plugin.transform as { handler: Function }).handler;
 			(plugin.configResolved as Function)({ root: project });
 			const result = await handler.call(
@@ -65,7 +66,7 @@ export default function Nav({ mode }) @{
 		<Link href="/f" prefetch={'viewport'}>F</Link>
 	</nav>
 }`;
-		const plugin = anchorTransformPlugin();
+		const plugin = anchorTransformPlugin(discoverPageFiles);
 		const handler = (plugin.transform as { handler: Function }).handler;
 		(plugin.configResolved as Function)({ root: project });
 		const result = await handler.call(
@@ -95,7 +96,7 @@ export default function Nav({ mode }) @{
 	});
 
 	async function lowered(source: string) {
-		const plugin = anchorTransformPlugin();
+		const plugin = anchorTransformPlugin(discoverPageFiles);
 		const handler = (plugin.transform as { handler: Function }).handler;
 		(plugin.configResolved as Function)({ root: project });
 		return handler.call({ parse: parseAst }, source, '/project/nav.tsui');
@@ -147,7 +148,7 @@ export default function Nav() @{
 export default function Tag({ tag }) @{
 	<Link class="nav-link"><i class="icon"></i>{tag}</Link>
 }`;
-		const plugin = anchorTransformPlugin();
+		const plugin = anchorTransformPlugin(discoverPageFiles);
 		const handler = (plugin.transform as { handler: Function }).handler;
 		(plugin.configResolved as Function)({ root: project });
 		const result = await handler.call(
@@ -277,20 +278,20 @@ export default function Home() {
 	});
 
 	it('runs as a Vite transform for TSUI modules', () => {
-		const plugin = anchorTransformPlugin();
+		const plugin = anchorTransformPlugin(discoverPageFiles);
 		expect(transformsId(plugin, '/project/pages/index.tsui')).toBe(true);
 		expect(transformsId(plugin, '/project/pages/index.tsui?markless-symbols')).toBe(true);
 	});
 
 	it('leaves virtual modules, whose ids can end in .tsui, to the plugin that made them', () => {
-		const plugin = anchorTransformPlugin();
+		const plugin = anchorTransformPlugin(discoverPageFiles);
 
 		expect(transformsId(plugin, '\0virtual:markless:render-data:pages%2Fdocs%2Findex.tsui')).toBe(false);
 		expect(transformsId(plugin, '\0virtual:markless:payload:pages%2Fdocs%2Findex.tsui')).toBe(false);
 	});
 
 	it('transforms route-pattern markup from ids with package-cache-looking segments', async () => {
-		const plugin = anchorTransformPlugin();
+		const plugin = anchorTransformPlugin(discoverPageFiles);
 		const transformHandler = (
 			plugin.transform as {
 				handler: (

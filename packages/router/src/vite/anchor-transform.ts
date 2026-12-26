@@ -8,7 +8,6 @@ import type { RouteManifestRoute } from '../route-manifest.ts';
 import { buildRouteManifestFromFileIds } from '../route-manifest.ts';
 import type { Plugin } from 'vite';
 import { __marklessRouteHref } from './entries/route-href.ts';
-import { discoverPageFiles } from './route-typegen.ts';
 import {
 	LINK_ATTRIBUTE,
 	PREFETCH_ATTRIBUTE,
@@ -44,7 +43,10 @@ type Edit = {
 	readonly text: string;
 };
 
-export function anchorTransformPlugin(): Plugin {
+/** Takes the page files' lister, since the docs' in-browser compiler shares this file and has no folders to list. */
+export function anchorTransformPlugin(
+	discoverPageFiles: (root: string) => Promise<string[]>,
+): Plugin {
 	let root = '';
 	let routePatterns: RoutePatternMap = new Map();
 	let routesLoaded = false;
