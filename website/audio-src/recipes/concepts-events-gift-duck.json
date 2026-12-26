@@ -1,0 +1,20 @@
+{
+	"event": "concepts-events-gift-duck",
+	"range": [40, 400],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Rubber duck squeak: one real squeeze of a rubber duck, about 200 ms, as the duck pops up out of the box",
+			"vary": { "pitch": 0.6, "gain": 1 },
+			"layers": [{ "files": ["freesound/350917.mp3@90+230", "freesound/350917.mp3@1590+170", "freesound/350917.mp3@2430+120"], "env": { "points": [[0, 1], [100, 1], [230, 0]] }, "gain": 0 }],
+			"bus": { "tail": -46, "fade": 20 }
+		},
+		{
+			"take": "b",
+			"says": "Small toy squeak: a second real rubber duck, higher and shorter, 80 to 100 ms",
+			"vary": { "pitch": 0.6, "gain": 1 },
+			"layers": [{ "files": ["freesound/201285.mp3@170+110", "freesound/201285.mp3@710+90", "freesound/201285.mp3@1840+90"], "env": { "points": [[0, 1], [60, 1], [110, 0]] }, "gain": 0 }],
+			"bus": { "tail": -46, "fade": 15 }
+		}
+	]
+}

@@ -1,0 +1,19 @@
+{
+	"event": "spages4-boombox-play",
+	"range": [100, 200],
+	"loudness": -2,
+	"takes": [
+		{
+			"take": "a",
+			"says": "Play key: one hard press of a real boombox's piano key going down and latching, from a Sony radio-cassette player; cut before the key's release, since play stays down",
+			"vary": { "gain": 0 },
+			"layers": [
+				{
+					"files": ["freesound/403247.mp3@1565+150", "freesound/403247.mp3@4195+150", "freesound/403247.mp3@12985+150"],
+					"filters": [{ "type": "highpass", "freq": 120 }]
+				}
+			],
+			"bus": { "tail": -50, "fade": 25 }
+		}
+	]
+}

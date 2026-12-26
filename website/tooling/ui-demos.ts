@@ -253,7 +253,7 @@ function dropUnusedImport(code: string, name: string): string {
 function panesOf(family: string, demo: Demo): PanelPane[] {
 	const { code, css } = splitDemo(readFileSync(demo.file, 'utf8'));
 	const panes: PanelPane[] = [
-		{ value: 'source', label: `${demo.stem}.tsui`, code, language: 'tsrx' },
+		{ value: 'source', label: `${demo.stem}.tsui`, code, language: 'tsui' },
 	];
 	if (css !== '')
 		panes.push({ value: 'css', label: `${family}.css`, code: css, language: 'css' });
@@ -368,7 +368,7 @@ async function playgroundSource(
 	const registry = new DocRegistry(`pg-${family}-${stem}`);
 	const colours = new ColourTable();
 	const sourceLines = paneLines(
-		await highlightHtml(displaySource(analysis, slots), 'tsrx'),
+		await highlightHtml(displaySource(analysis, slots), 'tsui'),
 		registry,
 		colours,
 	);

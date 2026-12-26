@@ -1,0 +1,36 @@
+{
+	"event": "testing2-arm-beep",
+	"range": [
+		100,
+		300
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "A cash machine's key beep (kyles, Freesound 637157), about 200 ms: the robot's beep as the green lamp comes on",
+			"vary": {
+				"pitch": 0.4,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/637157.mp3@0+200",
+						"freesound/637157.mp3@0+200",
+						"freesound/637157.mp3@0+200"
+					],
+					"env": {
+						"attack": 1,
+						"hold": 120,
+						"decay": 70
+					},
+					"gain": 0
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 25
+			}
+		}
+	]
+}

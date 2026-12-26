@@ -1,0 +1,20 @@
+{
+	"event": "concepts-events-gift-tag",
+	"range": [40, 400],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Card flipped over: a real card flipping, the flutter and its little slap, about 250 ms, for the tag turning over in 350 ms",
+			"vary": { "pitch": 0.6, "gain": 1 },
+			"layers": [{ "files": ["freesound/84322.mp3@410+260"], "env": { "points": [[0, 1], [180, 0.8], [260, 0]] }, "gain": 0 }],
+			"bus": { "tail": -46, "fade": 20 }
+		},
+		{
+			"take": "b",
+			"says": "Paper flick: a real sheet of paper flicked, about 140 ms, the tag swinging round on its string",
+			"vary": { "pitch": 0.6, "gain": 1 },
+			"layers": [{ "files": ["freesound/699314.mp3@15+150"], "gain": 0 }],
+			"bus": { "tail": -46, "fade": 20 }
+		}
+	]
+}

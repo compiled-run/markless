@@ -1,0 +1,19 @@
+{
+	"event": "build-elements-mixer-vinyl",
+	"range": [2500, 4000],
+	"loudness": -14,
+	"takes": [
+		{
+			"take": "a",
+			"says": "The record turning with nothing on it but its surface, loops: three seconds of a real vinyl record's crackle and soft pops, no music, crossfaded end to start; plays while the Vinyl fader is up",
+			"vary": { "gain": 0 },
+			"layers": [
+				{
+					"files": ["freesound/434822.mp3@9500+3300", "freesound/434822.mp3@19000+3300", "freesound/434822.mp3@13500+3300"],
+					"filters": [{ "type": "highpass", "freq": 150 }, { "type": "lowpass", "freq": 9000 }]
+				}
+			],
+			"bus": { "tail": -90, "fade": 0, "loop": 300 }
+		}
+	]
+}

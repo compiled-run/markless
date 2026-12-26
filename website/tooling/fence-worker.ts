@@ -51,7 +51,7 @@ const loadTooling = () =>
 			},
 		});
 		const code = await import('./highlight-code.ts');
-		recordFile(code.TSRX_GRAMMAR_URL);
+		recordFile(code.TSUI_GRAMMAR_URL);
 		return code;
 	})());
 

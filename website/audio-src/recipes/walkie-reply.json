@@ -1,0 +1,643 @@
+{
+	"event": "walkie-reply",
+	"range": [
+		300,
+		1900
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Wah-wah base: an original muted-trombone voice, one muffled 'wah' per syllable of base's line ('Base here. Over.', 'Copy. Ask nicely. Over.', 'Copy. One biscuit. Over.'), through a toy radio's 300 Hz to 3 kHz band with a little distortion, a real squelch in and a real squelch out; 1.1 to 1.7 s, fired when the reply text appears (800 ms after the first call, up to 2.5 s later ones)",
+			"vary": {
+				"gain": 0.5
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/522164.mp3@8+85"
+					],
+					"env": {
+						"attack": 0.2,
+						"decay": 80
+					},
+					"gain": -6
+				},
+				{
+					"synth": [
+						{
+							"kind": "wah",
+							"closed": 320,
+							"open": 1150,
+							"length": 1040,
+							"syllables": [
+								{
+									"at": 0,
+									"length": 180,
+									"freq": 233,
+									"to": 247
+								},
+								{
+									"at": 200,
+									"length": 280,
+									"freq": 262,
+									"to": 220
+								},
+								{
+									"at": 560,
+									"length": 150,
+									"freq": 233,
+									"to": 262
+								},
+								{
+									"at": 720,
+									"length": 300,
+									"freq": 220,
+									"to": 185
+								}
+							]
+						},
+						{
+							"kind": "wah",
+							"closed": 320,
+							"open": 1150,
+							"length": 1470,
+							"syllables": [
+								{
+									"at": 0,
+									"length": 140,
+									"freq": 247,
+									"to": 262
+								},
+								{
+									"at": 150,
+									"length": 160,
+									"freq": 233,
+									"to": 220
+								},
+								{
+									"at": 400,
+									"length": 170,
+									"freq": 262
+								},
+								{
+									"at": 590,
+									"length": 130,
+									"freq": 294,
+									"to": 262
+								},
+								{
+									"at": 730,
+									"length": 200,
+									"freq": 247,
+									"to": 208
+								},
+								{
+									"at": 1020,
+									"length": 140,
+									"freq": 233,
+									"to": 247
+								},
+								{
+									"at": 1170,
+									"length": 280,
+									"freq": 208,
+									"to": 175
+								}
+							]
+						},
+						{
+							"kind": "wah",
+							"closed": 320,
+							"open": 1150,
+							"length": 1600,
+							"syllables": [
+								{
+									"at": 0,
+									"length": 140,
+									"freq": 247
+								},
+								{
+									"at": 150,
+									"length": 170,
+									"freq": 220
+								},
+								{
+									"at": 420,
+									"length": 220,
+									"freq": 277,
+									"to": 262
+								},
+								{
+									"at": 660,
+									"length": 140,
+									"freq": 262,
+									"to": 247
+								},
+								{
+									"at": 810,
+									"length": 220,
+									"freq": 233,
+									"to": 196
+								},
+								{
+									"at": 1130,
+									"length": 140,
+									"freq": 233
+								},
+								{
+									"at": 1280,
+									"length": 300,
+									"freq": 208,
+									"to": 165
+								}
+							]
+						}
+					],
+					"at": 60,
+					"drive": 1.6,
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 300
+						},
+						{
+							"type": "lowpass",
+							"freq": 3000
+						},
+						{
+							"type": "peak",
+							"freq": 1800,
+							"gain": 3,
+							"q": 1
+						}
+					],
+					"gain": 0
+				},
+				{
+					"files": [
+						"freesound/524204.mp3@900+1080",
+						"freesound/524204.mp3@2100+1510",
+						"freesound/524204.mp3@3300+1640"
+					],
+					"at": 40,
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 300
+						},
+						{
+							"type": "lowpass",
+							"freq": 3000
+						},
+						{
+							"type": "peak",
+							"freq": 1800,
+							"gain": 3,
+							"q": 1
+						}
+					],
+					"gain": -22,
+					"env": {
+						"points": [
+							[
+								0,
+								1
+							],
+							[
+								1000,
+								1
+							],
+							[
+								1600,
+								0.4
+							]
+						]
+					}
+				},
+				{
+					"files": [
+						"freesound/524205.mp3@96+110"
+					],
+					"at": [
+						1100,
+						1530,
+						1660
+					],
+					"env": {
+						"attack": 0.2,
+						"decay": 100
+					},
+					"gain": -5
+				}
+			],
+			"bus": {
+				"filters": [
+					{
+						"type": "highpass",
+						"freq": 300
+					},
+					{
+						"type": "lowpass",
+						"freq": 3000
+					},
+					{
+						"type": "peak",
+						"freq": 1800,
+						"gain": 3,
+						"q": 1
+					}
+				],
+				"tail": -46,
+				"fade": 15
+			}
+		},
+		{
+			"take": "b",
+			"says": "Garbled voice: the same trombone voice faster, higher and more distorted, with real static loud underneath, like base talking from too far away; 0.9 to 1.3 s, fired when the reply appears",
+			"vary": {
+				"gain": 0.5
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/522164.mp3@8+85"
+					],
+					"env": {
+						"attack": 0.2,
+						"decay": 80
+					},
+					"gain": -6
+				},
+				{
+					"synth": [
+						{
+							"kind": "wah",
+							"closed": 450,
+							"open": 1500,
+							"length": 785,
+							"syllables": [
+								{
+									"at": 0,
+									"length": 135,
+									"freq": 291,
+									"to": 309
+								},
+								{
+									"at": 150,
+									"length": 210,
+									"freq": 328,
+									"to": 275
+								},
+								{
+									"at": 420,
+									"length": 112,
+									"freq": 291,
+									"to": 328
+								},
+								{
+									"at": 540,
+									"length": 225,
+									"freq": 275,
+									"to": 231
+								}
+							]
+						},
+						{
+							"kind": "wah",
+							"closed": 450,
+							"open": 1500,
+							"length": 1107,
+							"syllables": [
+								{
+									"at": 0,
+									"length": 105,
+									"freq": 309,
+									"to": 328
+								},
+								{
+									"at": 112,
+									"length": 120,
+									"freq": 291,
+									"to": 275
+								},
+								{
+									"at": 300,
+									"length": 127,
+									"freq": 328
+								},
+								{
+									"at": 442,
+									"length": 97,
+									"freq": 368,
+									"to": 328
+								},
+								{
+									"at": 547,
+									"length": 150,
+									"freq": 309,
+									"to": 260
+								},
+								{
+									"at": 765,
+									"length": 105,
+									"freq": 291,
+									"to": 309
+								},
+								{
+									"at": 877,
+									"length": 210,
+									"freq": 260,
+									"to": 219
+								}
+							]
+						},
+						{
+							"kind": "wah",
+							"closed": 450,
+							"open": 1500,
+							"length": 1205,
+							"syllables": [
+								{
+									"at": 0,
+									"length": 105,
+									"freq": 309
+								},
+								{
+									"at": 112,
+									"length": 127,
+									"freq": 275
+								},
+								{
+									"at": 315,
+									"length": 165,
+									"freq": 346,
+									"to": 328
+								},
+								{
+									"at": 495,
+									"length": 105,
+									"freq": 328,
+									"to": 309
+								},
+								{
+									"at": 607,
+									"length": 165,
+									"freq": 291,
+									"to": 245
+								},
+								{
+									"at": 847,
+									"length": 105,
+									"freq": 291
+								},
+								{
+									"at": 960,
+									"length": 225,
+									"freq": 260,
+									"to": 206
+								}
+							]
+						}
+					],
+					"at": 50,
+					"drive": 3,
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 500
+						},
+						{
+							"type": "lowpass",
+							"freq": 2500
+						}
+					],
+					"gain": 0
+				},
+				{
+					"files": [
+						"freesound/524204.mp3@700+800",
+						"freesound/524204.mp3@1900+1120",
+						"freesound/524204.mp3@3100+1220"
+					],
+					"at": 30,
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 300
+						},
+						{
+							"type": "lowpass",
+							"freq": 3000
+						},
+						{
+							"type": "peak",
+							"freq": 1800,
+							"gain": 3,
+							"q": 1
+						}
+					],
+					"gain": -11
+				},
+				{
+					"files": [
+						"freesound/524205.mp3@96+110"
+					],
+					"at": [
+						820,
+						1140,
+						1240
+					],
+					"env": {
+						"attack": 0.2,
+						"decay": 100
+					},
+					"gain": -5
+				}
+			],
+			"bus": {
+				"filters": [
+					{
+						"type": "highpass",
+						"freq": 300
+					},
+					{
+						"type": "lowpass",
+						"freq": 3000
+					},
+					{
+						"type": "peak",
+						"freq": 1800,
+						"gain": 3,
+						"q": 1
+					}
+				],
+				"tail": -46,
+				"fade": 15
+			}
+		},
+		{
+			"take": "c",
+			"says": "Static and roger beep, no voice: 400 ms of real radio static swelling in, then a real roger beep with its squelch; about 0.6 s, fired when the reply appears",
+			"vary": {
+				"pitch": 0.3,
+				"gain": 0.5
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/524204.mp3@600+420",
+						"freesound/524204.mp3@1800+420",
+						"freesound/524204.mp3@3000+420"
+					],
+					"at": 0,
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 300
+						},
+						{
+							"type": "lowpass",
+							"freq": 3000
+						},
+						{
+							"type": "peak",
+							"freq": 1800,
+							"gain": 3,
+							"q": 1
+						}
+					],
+					"gain": 0,
+					"env": {
+						"points": [
+							[
+								0,
+								0.3
+							],
+							[
+								120,
+								1
+							],
+							[
+								380,
+								0.9
+							],
+							[
+								420,
+								0
+							]
+						]
+					}
+				},
+				{
+					"files": [
+						"freesound/321906.mp3@0+300"
+					],
+					"at": 400,
+					"gain": -2
+				}
+			],
+			"bus": {
+				"filters": [
+					{
+						"type": "highpass",
+						"freq": 300
+					},
+					{
+						"type": "lowpass",
+						"freq": 3000
+					},
+					{
+						"type": "peak",
+						"freq": 1800,
+						"gain": 3,
+						"q": 1
+					}
+				],
+				"tail": -46,
+				"fade": 15
+			}
+		},
+		{
+			"take": "d",
+			"says": "Two-tone call: an original two-note chime, C6 then G5, 110 ms each, squared and pushed through the radio band, between a real squelch in and out; about 0.4 s, a 'message for you' rather than a voice",
+			"vary": {
+				"pitch": 0.2,
+				"gain": 0.5
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/522164.mp3@8+85"
+					],
+					"env": {
+						"attack": 0.2,
+						"decay": 80
+					},
+					"gain": -6
+				},
+				{
+					"synth": {
+						"kind": "tone",
+						"wave": "square",
+						"freq": 1047,
+						"length": 110
+					},
+					"at": 60,
+					"env": {
+						"attack": 3,
+						"hold": 90,
+						"decay": 30
+					},
+					"gain": -4
+				},
+				{
+					"synth": {
+						"kind": "tone",
+						"wave": "square",
+						"freq": 784,
+						"length": 130
+					},
+					"at": 180,
+					"env": {
+						"attack": 3,
+						"hold": 100,
+						"decay": 40
+					},
+					"gain": -4
+				},
+				{
+					"files": [
+						"freesound/524205.mp3@96+110"
+					],
+					"at": 330,
+					"env": {
+						"attack": 0.2,
+						"decay": 100
+					},
+					"gain": -5
+				}
+			],
+			"bus": {
+				"drive": 1.4,
+				"filters": [
+					{
+						"type": "highpass",
+						"freq": 300
+					},
+					{
+						"type": "lowpass",
+						"freq": 3000
+					},
+					{
+						"type": "peak",
+						"freq": 1800,
+						"gain": 3,
+						"q": 1
+					}
+				],
+				"tail": -46,
+				"fade": 15
+			}
+		}
+	]
+}

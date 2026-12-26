@@ -1,0 +1,33 @@
+{
+	"event": "concepts-state-tiles-set",
+	"range": [
+		80,
+		300
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "A tile set on the rack: a real Scrabble tile put down on wood, the click and its little rattle, about 180 ms",
+			"vary": {
+				"pitch": 0.5,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/817568.mp3@22+200"
+					],
+					"env": {
+						"attack": 0.2,
+						"hold": 10,
+						"decay": 200
+					}
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 15
+			}
+		}
+	]
+}

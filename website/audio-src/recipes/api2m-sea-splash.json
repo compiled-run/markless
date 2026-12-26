@@ -1,0 +1,41 @@
+{
+	"event": "api2m-sea-splash",
+	"loudness": -2,
+	"range": [
+		500,
+		1000
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "A cannonball misses: a real big chunk of ice kicked into water (jakubp.jp), the heavy splash, about 800 ms",
+			"vary": {
+				"pitch": 0.3,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/560886.mp3@990+900"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 60
+						}
+					],
+					"env": {
+						"attack": 1,
+						"hold": 350,
+						"decay": 550
+					},
+					"gain": 0
+				}
+			],
+			"bus": {
+				"tail": -50,
+				"fade": 40
+			}
+		}
+	]
+}

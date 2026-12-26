@@ -1,0 +1,58 @@
+{
+	"event": "site-menu-migrate-page",
+	"range": [
+		80,
+		300
+	],
+	"loudness": -8,
+	"takes": [
+		{
+			"take": "a",
+			"says": "Page out of the box: a sheet of paper sliding up against cardboard, about 220 ms, as the app's page lifts out",
+			"vary": {
+				"pitch": 0.5,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/464302.mp3@190+230",
+						"freesound/464302.mp3@380+230",
+						"freesound/464302.mp3@500+230"
+					],
+					"filters": [
+						{
+							"type": "lowpass",
+							"freq": 7000
+						}
+					],
+					"env": {
+						"points": [
+							[
+								0,
+								0.3
+							],
+							[
+								40,
+								1
+							],
+							[
+								140,
+								0.6
+							],
+							[
+								230,
+								0
+							]
+						]
+					},
+					"gain": 0
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 20
+			}
+		}
+	]
+}

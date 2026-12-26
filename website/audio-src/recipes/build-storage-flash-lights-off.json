@@ -1,0 +1,13 @@
+{
+	"event": "build-storage-flash-lights-off",
+	"range": [20, 400],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Button Sounds: guitar-toggle-off with its top rolled off, so it lands as a wall switch rather than a keyboard; the page snapping from day to night like a room's light going off",
+			"vary": { "gain": 0 },
+			"layers": [{ "files": ["buttons/guitar-toggle-off#up1", "buttons/guitar-toggle-off#up2", "buttons/guitar-toggle-off#up3"], "gain": 0, "filters": [{ "type": "lowpass", "freq": 5200 }] }],
+			"bus": { "tail": -50, "fade": 10 }
+		}
+	]
+}

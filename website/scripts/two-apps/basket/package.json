@@ -1,0 +1,11 @@
+{
+	"name": "@inkwell/basket",
+	"private": true,
+	"type": "module",
+	"exports": {
+		".": "./index.ts"
+	},
+	"publishConfig": {
+		"marklessShipsSource": true
+	}
+}

@@ -1,0 +1,27 @@
+{
+	"event": "build-elements-wish-hands-snap",
+	"range": [60, 400],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Willow snap in your hands: three real dry twig snaps, each a sharp crack of wood fibres, with a real lower woody crack under it for the thickness of the stick; about 200 ms, on the frame the stick comes apart",
+			"vary": { "pitch": 0.5, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/552006.mp3@4840+200", "freesound/552006.mp3@12985+200", "freesound/552006.mp3@6055+200"],
+					"filters": [{ "type": "highpass", "freq": 160 }],
+					"env": { "attack": 0.2, "hold": 40, "decay": 150 },
+					"gain": 0
+				},
+				{
+					"files": ["freesound/447965.mp3@1210+190", "freesound/447965.mp3@1210+190", "freesound/447965.mp3@1210+190"],
+					"vary": { "pitch": 1.5 },
+					"filters": [{ "type": "highpass", "freq": 90 }, { "type": "lowpass", "freq": 6000 }],
+					"env": { "attack": 0.3, "hold": 30, "decay": 150 },
+					"gain": -7
+				}
+			],
+			"bus": { "tail": -46, "fade": 30 }
+		}
+	]
+}

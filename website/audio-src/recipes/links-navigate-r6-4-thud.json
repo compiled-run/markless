@@ -1,0 +1,20 @@
+{
+	"event": "links-navigate-r6-4-thud",
+	"range": [400, 800],
+	"loudness": -2,
+	"takes": [
+		{
+			"take": "a",
+			"says": "The lid tips off the end and lands against the box: a real heavy stone impact (kasparsj), about 650 ms",
+			"vary": { "pitch": 0.5, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/513694.mp3@60+700"],
+					"filters": [{ "type": "highpass", "freq": 50 }],
+					"env": { "attack": 1, "hold": 250, "decay": 400 }
+				}
+			],
+			"bus": { "tail": -50, "fade": 60 }
+		}
+	]
+}

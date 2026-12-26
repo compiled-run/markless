@@ -1,0 +1,54 @@
+{
+	"event": "site-menu-native-phone",
+	"range": [
+		40,
+		200
+	],
+	"loudness": -8,
+	"takes": [
+		{
+			"take": "a",
+			"says": "Phone tip: one soft knuckle knock on a screen, darkened, about 100 ms, as the phone rocks back against the laptop",
+			"vary": {
+				"pitch": 0.5,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/368680.mp3@84+100",
+						"freesound/368680.mp3@476+100",
+						"freesound/368682.mp3@16+100"
+					],
+					"filters": [
+						{
+							"type": "lowpass",
+							"freq": 4000
+						}
+					],
+					"env": {
+						"points": [
+							[
+								0,
+								1
+							],
+							[
+								40,
+								0.55
+							],
+							[
+								100,
+								0
+							]
+						]
+					},
+					"gain": 0
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 20
+			}
+		}
+	]
+}

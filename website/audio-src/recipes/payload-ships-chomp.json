@@ -1,0 +1,13 @@
+{
+	"event": "payload-ships-chomp",
+	"range": [100, 400],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Gulp shuts its mouth on the doughnuts: a real open-mouthed chomp (princessemilu, Open Mouth Chomp)",
+			"vary": { "pitch": 0.4, "gain": 1 },
+			"layers": [{ "files": ["freesound/457475.mp3@770+320"], "filters": [{ "type": "highpass", "freq": 120 }], "env": { "points": [[0, 1], [220, 1], [320, 0]] }, "gain": 0 }],
+			"bus": { "tail": -46, "fade": 20 }
+		}
+	]
+}

@@ -1,0 +1,25 @@
+{
+	"event": "how-it-works-state-graph-rocket-off",
+	"range": [150, 500],
+	"loudness": -4,
+	"takes": [
+		{
+			"take": "a",
+			"says": "A rocket stage tips over and lands on its side in the pile: one real heavy hollow metal hit (Kenney impact sounds), low end kept, about 350 ms",
+			"vary": { "pitch": 0.6, "gain": 1 },
+			"layers": [
+				{
+					"files": [
+						"impact/impactMetal_heavy_000.ogg",
+						"impact/impactMetal_heavy_002.ogg",
+						"impact/impactMetal_heavy_003.ogg"
+					],
+					"pitch": -3,
+					"filters": [{ "type": "highpass", "freq": 60 }],
+					"env": { "attack": 1, "hold": 60, "decay": 260 }
+				}
+			],
+			"bus": { "tail": -46, "fade": 25 }
+		}
+	]
+}

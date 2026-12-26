@@ -1,0 +1,23 @@
+{
+	"event": "how-it-works-resuming-scratch-bag",
+	"range": [250, 700],
+	"takes": [
+		{
+			"take": "a",
+			"says": "A cloth bag full of coins set down on the counter: the cloth grab (j1987) with the coins-on-wood recording (nicoproson) stacked four times inside it",
+			"layers": [
+				{
+					"files": ["freesound/237047.mp3@13150+260"],
+					"filters": [{ "type": "highpass", "freq": 90 }],
+					"env": { "attack": 2, "hold": 120, "decay": 140 },
+					"gain": -2
+				},
+				{ "files": ["freesound/776504.mp3@1280+460"], "at": 10, "pitch": -3, "filters": [{ "type": "highpass", "freq": 200 }], "env": { "attack": 1, "hold": 100, "decay": 220 }, "gain": -4, "vary": { "pitch": 1, "gain": 1, "at": 6 } },
+				{ "files": ["freesound/776504.mp3@1280+460"], "at": 28, "pitch": -1, "filters": [{ "type": "highpass", "freq": 200 }], "env": { "attack": 1, "hold": 100, "decay": 220 }, "gain": -6, "vary": { "pitch": 1, "gain": 1, "at": 6 } },
+				{ "files": ["freesound/776504.mp3@1280+460"], "at": 50, "pitch": 1, "filters": [{ "type": "highpass", "freq": 200 }], "env": { "attack": 1, "hold": 100, "decay": 220 }, "gain": -7, "vary": { "pitch": 1, "gain": 1, "at": 6 } },
+				{ "files": ["freesound/776504.mp3@1280+460"], "at": 75, "pitch": 0, "filters": [{ "type": "highpass", "freq": 200 }], "env": { "attack": 1, "hold": 100, "decay": 220 }, "gain": -9, "vary": { "pitch": 1, "gain": 1, "at": 6 } }
+			],
+			"bus": { "tail": -50, "fade": 30 }
+		}
+	]
+}

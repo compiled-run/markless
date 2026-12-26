@@ -1,0 +1,5 @@
+{
+	"name": "@hop/controller",
+	"private": true,
+	"type": "module"
+}

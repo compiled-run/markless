@@ -17,8 +17,9 @@ it('keeps the frame its own preloads and drops the site-wide list the bundler in
 		'/build/frame.js',
 		{
 			'ShantellSans-latin-variable.woff2': '/assets/shantell-1.woff2',
-			'JoyElia-Regular.woff2': '/assets/joy-2.woff2',
-			'JoyElia-Bold.woff2': '/assets/joy-bold-3.woff2',
+			'JoyElia-Regular-site.woff2': '/assets/joy-2.woff2',
+			'JoyElia-Bold-site.woff2': '/assets/joy-bold-3.woff2',
+			'Recursive-upright-300-800.woff2': '/assets/recursive-4.woff2',
 		},
 		['/build/runtime.js'],
 	);
@@ -32,7 +33,7 @@ it('keeps the frame its own preloads and drops the site-wide list the bundler in
 	expect(kept).not.toContain('/build/a.js');
 	expect(kept).not.toContain('/build/b.js');
 	expect(kept).toContain('<body class="code-stage" data-code-frame>');
-	for (const font of ['/assets/shantell-1.woff2', '/assets/joy-2.woff2', '/assets/joy-bold-3.woff2'])
+	for (const font of ['/assets/shantell-1.woff2', '/assets/joy-2.woff2', '/assets/joy-bold-3.woff2', '/assets/recursive-4.woff2'])
 		expect(kept).toContain(`url('${font}')`);
 });
 

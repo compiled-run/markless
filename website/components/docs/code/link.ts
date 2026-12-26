@@ -27,7 +27,18 @@ export function moduleKey(specifier: string): string {
 export function createLinker(modules: readonly CompiledModule[], host: LinkHost): Linker {
 	const byId = new Map(modules.map((module) => [module.id, module]));
 	const urls = new Map<string, Promise<string>>();
-	const linking = new Set<string>();
+	const imported = (module: CompiledModule) =>
+		module.kind === 'style'
+			? []
+			: module.imports.filter((site) => !site.dynamic && !host.runtime(site.specifier)).map((site) => moduleKey(site.specifier));
+	// Asked of the import graph, not of what is linking right now: two modules may wait on the same one at once without a cycle.
+	function reaches(from: string, target: string, seen = new Set<string>()): boolean {
+		if (from === target) return true;
+		if (seen.has(from)) return false;
+		seen.add(from);
+		const module = byId.get(from);
+		return module !== undefined && imported(module).some((next) => reaches(next, target, seen));
+	}
 	const styles: string[] = [];
 
 	async function linkModule(module: CompiledModule): Promise<string> {
@@ -35,31 +46,24 @@ export function createLinker(modules: readonly CompiledModule[], host: LinkHost)
 			styles.push(module.code);
 			return host.url('');
 		}
-		linking.add(module.id);
-		try {
-			let code = module.code;
-			for (const site of [...module.imports].sort((a, b) => b.start - a.start)) {
-				const replacement = site.dynamic
-					? site.computed
-						? host.dynamicImport(`(${site.specifier})`)
-						: host.dynamicImport(JSON.stringify(site.specifier), site.specifier)
-					: JSON.stringify(await url(site.specifier));
-				code = code.slice(0, site.start) + replacement + code.slice(site.end);
-			}
-			return host.url(code);
-		} finally {
-			linking.delete(module.id);
+		const cycle = imported(module).find((key) => reaches(key, module.id));
+		if (cycle !== undefined) throw new Error(`${cycle} imports itself through a cycle, which a Code block cannot run.`);
+		let code = module.code;
+		for (const site of [...module.imports].sort((a, b) => b.start - a.start)) {
+			const replacement = site.dynamic
+				? site.computed
+					? host.dynamicImport(`(${site.specifier})`)
+					: host.dynamicImport(JSON.stringify(site.specifier), site.specifier)
+				: JSON.stringify(await url(site.specifier));
+			code = code.slice(0, site.start) + replacement + code.slice(site.end);
 		}
+		return host.url(code);
 	}
 
 	function url(specifier: string): Promise<string> {
 		const runtime = host.runtime(specifier);
 		if (runtime) return runtime;
 		const key = moduleKey(specifier);
-		if (linking.has(key))
-			return Promise.reject(
-				new Error(`${key} imports itself through a cycle, which a Code block cannot run.`),
-			);
 		let linked = urls.get(key);
 		if (linked) return linked;
 		const module = byId.get(key);

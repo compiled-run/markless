@@ -44,16 +44,16 @@ Open `localhost:3000`. You'll see a heading and a button that counts.
 
 ## Make a change
 
-That whole page is one file, `pages/index.tsui`. Here it is, live. Click **Count 0** a few times, then work through these:
+That whole page is one file, `pages/index.tsui`. Here is the same file with a stylesheet and one extra attribute on `<main>`, so a seedling grows as you count. Click **Count 0** a few times, then work through these:
 
-<Code steps={[{ label: 'Change the heading to `My first app`.', shows: 'My first app' }, { label: 'Start the count at `10` instead of `0`.', source: 'state(10)' }, { label: 'Under the button, add `<p>Clicked {count} times</p>`. Click the button, and both lines update.', rewrites: 2 }]}>
-```tsrx title="index.tsui"
+<Code steps={[{ label: 'Change the heading to `My first app`.', shows: 'My first app' }, { label: 'Start the count at `10` instead of `0`. It opens in full flower.', source: 'state(10)' }, { label: 'Under the button, add `<p>Clicked {count} times</p>`. Click the button, and both lines update.', rewrites: 2 }]}>
+```tsui title="index.tsui"
 import { state } from '@markless/core';
 
 export default function Home() @{
 	let count = state(0);
 
-	<main>
+	<main class="sprout" style={'--n:' + count}>
 		<h1>Markless Router</h1>
 		<button onClick={() => count++}>
 			Count {count}
@@ -61,9 +61,50 @@ export default function Home() @{
 	</main>
 }
 ```
+```css title="style.css"
+.sprout {
+	display: grid;
+	justify-items: center;
+	gap: 0.5rem;
+	font-family: 'Shantell Sans', sans-serif;
+	text-align: center;
+}
+
+.sprout h1 {
+	order: -1;
+	margin: 0;
+	font-size: 1.3rem;
+}
+
+/* One drawing per click, up to the flower. */
+.sprout::before {
+	--frame: min(var(--n), 5);
+	content: '';
+	width: 7rem;
+	height: 7rem;
+	background: url(/examples/ink/sprout.svg)
+		0 0 / 42rem 7rem;
+	background-position:
+		calc(var(--frame) * -7rem) 0;
+}
+
+.sprout p {
+	margin: 0;
+}
+
+.sprout button {
+	padding: 0.4em 1.2em;
+	border: 2px solid;
+	border-radius: 6px;
+	background: none;
+	color: inherit;
+	font: inherit;
+	cursor: pointer;
+}
+```
 </Code>
 
-Now make the same edit in your real file and save. The page updates on its own.
+Now make the same edits in your real file and save. The page updates on its own.
 
 One thing worth knowing: the file name is the URL. `index` is `/`, so `pages/about.tsui` is `/about`.
 

@@ -1,9 +1,9 @@
 import PageMeta from '../../components/page-meta.tsui';
 import Subtitle from '../../components/docs/subtitle.tsui';
-import TentAnatomy from '../../components/figures/lists/tent-anatomy.tsui';
-import DrawerAnatomy from '../../components/figures/lists/drawer-anatomy.tsui';
+import Collapsible from '../../components/docs/collapsible.tsui';
 import SiteNavbar from '../../components/docs/navbar/site-navbar.tsui';
 import Sidebar from '../../components/docs/sidebar.tsui';
+import NumberThreeAnatomy from '../../components/figures/lists2/number-three/number-three-anatomy.tsui';
 
 <SiteNavbar />
 <Sidebar />
@@ -12,357 +12,1292 @@ import Sidebar from '../../components/docs/sidebar.tsui';
 
 <PageMeta time="5 min" assumes="state, events, computed" />
 
-<Subtitle text="@for draws one row per item, and a key tells the page which row is which." />
+<Subtitle text="@for repeats an element once for every item in a list." />
 
-```tsrx title="shelf.tsui"
+```tsui title="weekend.tsui"
 import { state } from '@markless/core';
 
-export default function Shelf() @{
-	let books = state([
-		{ id: 'dune', title: 'Dune' },
-		{ id: 'emma', title: 'Emma' },
-	]);
+export default function Weekend() @{
+	let plans = state(['gym', 'laundry', 'taxes']);
 
-	<ul>
-		@for (const book of books; key book.id) {
-			<li>{book.title}</li>
-		}
-	</ul>
+	<section>
+		<ul>
+			@for (const plan of plans; key plan) {
+				<li>{plan}</li>
+			}
+		</ul>
+		<button onClick={() => plans.pop()}>
+			Feel a bit tired
+		</button>
+	</section>
 }
 ```
 
-**`@for`** draws one `<li>` per book. **`key book.id`** names each row by its data, so the page can tell the rows apart.
+**`@for`** repeats the `<li>` once for each plan in `plans`, and **`key`** tells the items apart. The button removes the last plan from `plans`, and its `<li>` leaves the screen.
 
-## Every row needs a key
+## The key says which item is which
 
-A *key* is a value that names one item for good, like an id. Every `@for` needs one, even over a list that never changes.
+Give each loop item a key, and whatever the reader did to it (a like, a tick, half-typed text) stays with it when the list changes order.
 
-<Code steps={[{ label: "Add `{ id: 'kim', title: 'Kim' }` to the shelf.", shows: 'Kim' }, { label: 'Try breaking it: delete `; key book.id`. The build stops, because every row needs a key.', fails: 'MARKLESS_REPEAT_KEY_REQUIRED' }]}>
-```tsrx title="shelf.tsui"
+Drag any man to another spot, and see who each slip points at.
+
+<NumberThreeAnatomy />
+
+`key suspect.id` tells the items apart by who the man is, so the slip follows him. `key i` tells them apart by where they stand, so the slip stays on spot 3 and accuses whoever is there now.
+
+## Try it on a timeline
+
+Key items by their position and a like lands on the wrong post as soon as a new one arrives. Like the engagement, then show the new post.
+
+<Code steps={[{ label: 'Like “We got engaged!!”, then press Show 1 post. Look at which post your like is on now.', shows: 'RIP Bubbles, the best goldfish a boy could have.' }, { label: 'Change `index i; key i` to `key post.id` and run it again. Like the engagement, then press Show 1 post: your like stays on the engagement.', source: 'key post.id' }]}>
+```tsui title="feed.tsui" allow="23 MARKLESS_REPEAT_KEY_IS_INDEX: the example shows a like staying with its position"
 import { state } from '@markless/core';
+import { glide } from './glide.ts';
+import * as feed from './posts.ts';
 
-export default function Shelf() @{
-	let books = state([
-		{ id: 'dune', title: 'Dune' },
-		{ id: 'emma', title: 'Emma' },
-	]);
+export default function Feed() @{
+	let posts = state(feed.start());
 
-	<ul>
-		@for (const book of books; key book.id) {
-			<li>{book.title}</li>
+	let hasNew = state(true);
+
+	<section class="feed">
+		@if (hasNew) {
+			<button
+				class="pill"
+				onClick={() => glide(() => {
+					hasNew = false;
+					posts = [feed.bubbles(), ...posts];
+				})}
+			>
+				Show 1 post
+			</button>
 		}
-	</ul>
+
+		@for (const post of posts; index i; key i) {
+			<article class="post" style={post.face}>
+				<b class="name">{post.name}</b>
+				<span class="at">{post.at}</span>
+
+				<p class="text">{post.text}</p>
+
+				<input
+					class="like"
+					type="checkbox"
+					aria-label={post.like}
+				/>
+			</article>
+		}
+	</section>
 }
 ```
-</Code>
+```ts title="posts.ts"
+export type Post = {
+	id: string;
+	name: string;
+	at: string;
+	text: string;
+	face: string;
+	like: string;
+};
 
-## Add and remove rows
+type Said = Pick<Post, 'id' | 'name' | 'text'> & {
+	time: string;
+	face: number;
+};
 
-Change the array the way you change any array: `push`, `splice` or `filter`. The page adds or removes just those rows. **`@empty`** shows instead when the list has no rows. Keys must be unique: two books with the id `ulysses` would be one row too many.
+function post({ id, time, face, ...said }: Said) {
+	return {
+		...said,
+		id,
+		at: `@${id} · ${time}`,
+		face: `--face: ${face}`,
+		like: `Like: ${said.text}`,
+	};
+}
 
-<Code steps={[{ label: 'Remove Emma, then Dune. The `@empty` line takes over.', shows: 'The shelf is empty.' }, { label: "Add a button that runs `books.splice(0, 1)` to take the first book off.", source: 'books.splice(0, 1)' }]}>
-```tsrx title="shelf-edit.tsui"
-import { state } from '@markless/core';
+export const start = (): Post[] => [
+	post({
+		id: 'samandalex', name: 'Sam & Alex',
+		time: '2m', face: 0,
+		text: 'We got engaged!!',
+	}),
+	post({
+		id: 'threecoffees', name: 'Priya',
+		time: '1h', face: 2,
+		text: 'Monday. Coffee number three.',
+	}),
+];
 
-export default function ShelfEdit() @{
-	let books = state([
-		{ id: 'dune', title: 'Dune' },
-		{ id: 'emma', title: 'Emma' },
-	]);
-	function remove(id: string) {
-		books = books.filter((b) => b.id !== id);
+export const bubbles = (): Post => post({
+	id: 'tommy_age9', name: 'Tommy',
+	time: 'now', face: 1,
+	text: 'RIP Bubbles, the best goldfish '
+		+ 'a boy could have.',
+});
+```
+```ts title="glide.ts"
+// Runs a change as a view transition: the browser
+// animates from the old page to the new one.
+export function glide(change: () => void) {
+	if (document.startViewTransition) {
+		// A quick second press skips this one: fine.
+		document
+			.startViewTransition(change)
+			.ready.catch(() => {});
+	} else {
+		change();
+	}
+}
+```
+```css title="style.css"
+.feed {
+	container-type: inline-size;
+	display: grid;
+	max-width: 28rem;
+	margin: 0 auto;
+	font-family: 'Shantell Sans', sans-serif;
+}
+
+.feed button,
+.feed input {
+	margin: 0;
+	padding: 0;
+	border: 0;
+	background: none;
+	color: inherit;
+	font: inherit;
+	cursor: pointer;
+	touch-action: manipulation;
+}
+
+.feed :focus-visible {
+	outline: 2px dashed currentColor;
+	outline-offset: 2px;
+}
+
+/* The app's pill: the arrow, the new poster's
+   face, then the words. */
+.feed .pill {
+	justify-self: center;
+	display: flex;
+	align-items: center;
+	gap: 0.4rem;
+	min-height: 2.75rem;
+	margin-bottom: 0.4rem;
+	padding: 0 1.1rem 0 2.6rem;
+	color: #2d2a24;
+	font-weight: 700;
+	white-space: nowrap;
+	background: 0 0 / 100% 100% no-repeat
+		url(/examples/ink/ls-feed-1-pill.svg);
+}
+
+.feed .pill::before {
+	content: '';
+	width: 1.7rem;
+	aspect-ratio: 1;
+	background:
+		url(/examples/ink/ls-feed-1-faces.svg)
+		50% 0 / 300% 100%;
+}
+
+/* A post: the face, then its lines, then the
+   heart. */
+.feed .post {
+	--avatar: 3rem;
+	display: grid;
+	grid-template-columns: var(--avatar) auto 1fr;
+	align-items: baseline;
+	column-gap: 0.4rem;
+	padding: 0.9rem 0 0.3rem;
+	background: 0 100% / 100% 6px no-repeat
+		url(/examples/ink/ls-timeline-rule.svg);
+}
+
+.feed .post::before {
+	content: '';
+	grid-area: 1 / 1 / 4;
+	align-self: start;
+	margin-right: 0.5rem;
+	width: 100%;
+	aspect-ratio: 1;
+	background:
+		url(/examples/ink/ls-feed-1-faces.svg)
+		0 0 / 300% 100%;
+	background-position: calc(var(--face) * 50%) 0;
+}
+
+.feed .name {
+	grid-column: 2;
+}
+
+.feed .at {
+	grid-column: 3;
+	min-width: 0;
+	overflow: hidden;
+	font-size: 0.85em;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+	opacity: 0.65;
+}
+
+.feed .text {
+	grid-column: 2 / -1;
+	margin: 0.15rem 0 0;
+}
+
+/* The heart is a checkbox: one frame of the
+   timeline's icons, filled once ticked. */
+.feed .like {
+	grid-column: 2;
+	appearance: none;
+	box-sizing: border-box;
+	width: 2.75rem;
+	height: 2.75rem;
+	margin-left: -0.6rem;
+	padding: 0.5rem;
+	background:
+		url(/examples/ink/ls-timeline-icons.svg)
+		60% 0 / 600% 100% no-repeat content-box;
+}
+
+.feed .like:checked {
+	background-position-x: 80%;
+}
+
+@container (width < 18rem) {
+	.feed .post {
+		--avatar: 2.2rem;
+		font-size: 0.85rem;
 	}
 
-	<section>
-		<ul>
-			@for (const book of books; key book.id) {
-				<li>
-					{book.title}
-					<button onClick={() => remove(book.id)}>
-						Remove
-					</button>
-				</li>
-			} @empty {
-				<li>The shelf is empty.</li>
-			}
-		</ul>
-		<button
-			onClick={() =>
-				books.push({
-					id: 'ulysses',
-					title: 'Ulysses',
-				})
-			}
-		>
-			Add Ulysses
-		</button>
-	</section>
+	.feed .pill {
+		font-size: 0.85rem;
+	}
+}
+
+/* The page stays put while posts move. */
+::view-transition-old(root) {
+	display: none;
+}
+
+::view-transition-new(root) {
+	animation: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.feed .post,
+	.feed .pill {
+		view-transition-name: match-element;
+		view-transition-class: feed;
+	}
+
+	::view-transition-group(*.feed) {
+		animation-duration: 0.18s;
+	}
+
+	::view-transition-new(*.feed):only-child {
+		animation: feed-arrive 0.18s ease-out;
+	}
+
+	::view-transition-old(*.feed):only-child {
+		animation: feed-leave 0.12s ease-in forwards;
+	}
+
+	.feed .like:checked {
+		animation: feed-pop 0.2s;
+	}
+}
+
+@keyframes feed-arrive {
+	from { opacity: 0; translate: 0 -2rem; }
+}
+
+@keyframes feed-leave {
+	to { opacity: 0; }
+}
+
+@keyframes feed-pop {
+	40% { scale: 1.3; }
 }
 ```
 </Code>
 
-`@empty` is an arm like an `@if` arm. It can hold components, `@if` and `@for`, and a component in it starts fresh each time the list empties:
+## Sort and filter without changing the list
 
-```tsrx
-import { state } from '@markless/core';
+Show a list sorted or filtered without changing it, and the copy keeps itself up to date: put the sorted list in a computed value and loop over that.
 
-export default function Wishlist() @{
-	let books = state<{ id: string; title: string }[]>([]);
-	let asked = state(false);
+Tap a snail to cheer it on.
 
-	<ul>
-		@for (const book of books; key book.id) {
-			<li>{book.title}</li>
+<Code steps={[{ label: 'Cheer Pebble, the pink snail, all the way to the lettuce.', shows: 'Pebble wins!' }, { label: 'Put the last snail on top: in race.tsui, change `b.distance - a.distance` to `a.distance - b.distance`, then race again.', source: 'a.distance - b.distance' }, { label: 'Show only the podium: add `.slice(0, 3)` after the sort, then race. Watch a snail drop off the board and come back.', source: '.slice(0, 3)' }]}>
+```tsui title="race.tsui"
+import {
+	computed, element, state,
+} from '@markless/core';
+import * as snails from './snails.ts';
+import { slide } from './slide.ts';
+
+export default function Race() @{
+	let runners = state(snails.start());
+
+	const board = computed(() =>
+		runners
+			.toSorted((a, b) => b.distance - a.distance)
+			.map(snails.standing),
+	);
+
+	const lanes = computed(() =>
+		runners.map(snails.lane));
+
+	const rows = element<HTMLLIElement[]>();
+
+	<section
+		class="race"
+		data-phase={snails.phase(runners)}
+	>
+		<ol class="board">
+			@for (const snail of board; key snail.id) {
+				<li
+					el={rows}
+					class="standing"
+					style={snail.look}
+				>
+					<b class="place">{snail.place}</b>
+					<i class="shell" />
+					<span class="name">{snail.name}</span>
+					<small class="distance">
+						{snail.distance}
+					</small>
+				</li>
+			}
+		</ol>
+
+		<p class="track" inert={snails.over(runners)}>
+			@for (const lane of lanes; key lane.id) {
+				<button
+					class="snail"
+					style={lane.look}
+					aria-label={lane.label}
+					onClick={() => slide(rows, () =>
+						snails.cheer(runners, lane.id))}
+				/>
+			}
+		</p>
+
+		<output onAnimationIteration={() =>
+			slide(rows, () => snails.step(runners))}>
+			{snails.say(runners)}
+		</output>
+
+		<button class="again" onClick={() =>
+			slide(rows, () => snails.again(runners))}>
+			Race again
+		</button>
+	</section>
+}
+```
+```ts title="snails.ts"
+export type Snail = {
+	id: number;
+	name: string;
+	distance: number;
+};
+
+const FINISH = 60;
+const names = [
+	'Pebble', 'Doris', 'Slick', 'Nibbles',
+];
+
+// Centimetres per beat, for each 10 cm.
+const paces = [
+	[4, 1, 2, 2, 3, 1],
+	[3, 2, 4, 1, 2, 1],
+	[3, 3, 1, 1, 3, 1],
+	[4, 2, 3, 2, 1, 2],
+];
+
+export const start = (): Snail[] =>
+	names.map((name, id) =>
+		({ id, name, distance: 0 }));
+
+const home = (snail: Snail) =>
+	snail.distance >= FINISH;
+
+const ahead = (runners: Snail[]) =>
+	runners.toSorted((a, b) =>
+		b.distance - a.distance)[0];
+
+export const over = (runners: Snail[]) =>
+	runners.some(home);
+
+export function phase(runners: Snail[]) {
+	if (over(runners)) return 'over';
+	const off = runners.some((one) => one.distance);
+	return off ? 'running' : 'ready';
+}
+
+export function say(runners: Snail[]) {
+	const winner = runners.find(home);
+	if (winner) return `${winner.name} wins!`;
+	const first = ahead(runners);
+	if (!first?.distance)
+		return 'Tap a snail to cheer it on.';
+	return `${first.name} is in front.`;
+}
+
+const nth = (place: number) =>
+	['1st', '2nd', '3rd', '4th'][place] ?? '';
+
+const look = (snail: Snail) =>
+	`--shell:${snail.id};` +
+	`--at:${snail.distance / FINISH};` +
+	`--home:${Number(home(snail))}`;
+
+// A row of the board: its
+// place, as the board has it.
+export const standing = (
+	snail: Snail,
+	at: number,
+) => ({
+	...snail,
+	place: nth(at),
+	look: look(snail),
+});
+
+export const lane = (snail: Snail) => ({
+	...snail,
+	look: look(snail),
+	label: `Cheer ${snail.name}`,
+});
+
+const pace = ({ id, distance }: Snail) =>
+	paces[id]?.[Math.floor(distance / 10)] ?? 1;
+
+function creep(snail: Snail, by: number) {
+	const to = snail.distance + by;
+	snail.distance = Math.min(FINISH, to);
+}
+
+// The race ends the moment one gets there.
+export function step(runners: Snail[]) {
+	for (const snail of runners)
+		if (!over(runners))
+			creep(snail, pace(snail));
+}
+
+export function cheer(
+	runners: Snail[],
+	id: number,
+) {
+	const snail = runners.find((one) =>
+		one.id === id);
+	if (snail && !over(runners)) creep(snail, 1);
+}
+
+export function again(runners: Snail[]) {
+	for (const snail of runners)
+		snail.distance = 0;
+}
+```
+```ts title="slide.ts"
+const still = '(prefers-reduced-motion:reduce)';
+
+// Runs `change`; next frame each row that
+// moved glides from where it stood.
+export function slide(
+	rows: HTMLElement[] = [],
+	change: () => void,
+) {
+	const from = new Map(
+		rows.map((row) => [row, row.offsetTop]),
+	);
+	change();
+	if (matchMedia(still).matches) return;
+	requestAnimationFrame(() => {
+		for (const row of rows) {
+			const was = from.get(row);
+			const by = (was ?? 0) - row.offsetTop;
+			if (was !== undefined && by) glide(row, by);
+		}
+	});
+}
+
+const glide = (row: HTMLElement, by: number) =>
+	row.animate(
+		{ translate: [`0 ${by}px`, '0 0'] },
+		{ duration: 450, easing: 'ease-out',
+			composite: 'add' },
+	);
+```
+```css title="style.css"
+/* The scene is 240 units wide: 1cqw is 2.4. */
+.race {
+	container-type: inline-size;
+	position: relative;
+	display: grid;
+	gap: 0.3rem;
+	font-family: 'Shantell Sans', sans-serif;
+	user-select: none;
+}
+
+/* The board: four rows of 20 units from y 10. */
+.race .board {
+	aspect-ratio: 240 / 100;
+	margin: 0;
+	padding: 4.17cqw 6.5cqw 0 7.5cqw;
+	background: 0 0 / 100% no-repeat
+		url(/examples/ink/ls-race-board.svg);
+	list-style: none;
+}
+
+/* Paper behind each row, so rows passing
+   each other don't show through. */
+.race .standing {
+	--paper: light-dark(oklch(0.914 0.033 79),
+		oklch(0.23 0.012 90));
+	position: relative;
+	display: grid;
+	grid-template-columns: 9cqw 7cqw 1fr auto;
+	align-items: center;
+	gap: 2cqw;
+	height: 8.33cqw;
+	background:
+		linear-gradient(var(--paper), var(--paper))
+		0 50% / 100% 76% no-repeat;
+	font-size: clamp(0.7rem, 5.2cqw, 1rem);
+}
+
+.race .place {
+	font-weight: 700;
+}
+
+.race .shell {
+	height: 6.5cqw;
+	aspect-ratio: 1;
+	background:
+		url(/examples/ink/ls-race-shells.svg)
+		0 0 / 400% 100%;
+	background-position:
+		calc(var(--shell) * 33.333%) 0;
+}
+
+.race .distance {
+	font-size: 0.85em;
+}
+
+.race .distance::after {
+	content: ' cm';
+}
+
+/* The winner's rosette, pinned to the frame. */
+.race .standing::after {
+	content: '';
+	position: absolute;
+	top: 0;
+	left: -8.5cqw;
+	width: 8cqw;
+	aspect-ratio: 20 / 28;
+	background: 0 0 / 100% no-repeat
+		url(/examples/ink/ls-race-rosette.svg);
+	scale: var(--home);
+}
+
+/* Four lanes of 34 units from y 16. */
+.race .track {
+	display: grid;
+	grid-template-rows: repeat(4, 14.17cqw);
+	aspect-ratio: 240 / 160;
+	margin: 0;
+	padding-top: 6.67cqw;
+	background: 0 0 / 100% no-repeat
+		url(/examples/ink/ls-race-track.svg);
+}
+
+/* A frame of ls-race-snails.svg: a row per shell,
+   a column per pose (crawling, cheered, won). */
+.race .snail {
+	--cheer: 0;
+	align-self: end;
+	width: 20cqw;
+	aspect-ratio: 40 / 28;
+	padding: 0;
+	border: 0;
+	border-radius: 30%;
+	background:
+		url(/examples/ink/ls-race-snails.svg)
+		0 0 / 300% 400%;
+	background-position:
+		calc(max(var(--cheer), var(--home) * 2) * 50%)
+		calc(var(--shell) * 33.333%);
+	translate: calc(var(--at) * 67.5cqw) 0;
+	cursor: pointer;
+	touch-action: manipulation;
+}
+
+.race .snail:active {
+	--cheer: 1;
+}
+
+.race button:focus-visible {
+	outline: 2px dashed currentColor;
+	outline-offset: 2px;
+}
+
+/* The race clock: each beat moves them on. */
+.race[data-phase='running'] output {
+	animation: beat 0.4s infinite;
+}
+
+@keyframes beat {
+	to {
+		--beat: 1;
+	}
+}
+
+.race output {
+	min-height: 1.6em;
+	font-weight: 700;
+	text-align: center;
+}
+
+.race .again {
+	display: none;
+	justify-self: center;
+	padding: 0.3em 0.9em;
+	border: 2px solid;
+	border-radius: 6px;
+	background: none;
+	color: inherit;
+	font: inherit;
+	cursor: pointer;
+}
+
+.race[data-phase='over'] .again {
+	display: block;
+}
+
+/* Confetti over everything once someone wins. */
+.race[data-phase='over']::after {
+	content: '';
+	position: absolute;
+	inset: 0;
+	background: 0 0 / 100% auto
+		url(/examples/ink/ls-race-confetti.svg);
+	pointer-events: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.race .snail {
+		transition: translate 0.4s linear;
+	}
+
+	.race[data-phase='running'] .snail {
+		animation: crawl 0.4s ease-in-out infinite
+			alternate;
+	}
+
+	.race .standing::after {
+		transition: scale 0.4s 0.3s
+			cubic-bezier(0.3, 1.6, 0.5, 1);
+	}
+
+	.race[data-phase='over']::after {
+		animation: fall 2.4s ease-in forwards;
+	}
+}
+
+@keyframes crawl {
+	to {
+		scale: 1.06 0.96;
+	}
+}
+
+@keyframes fall {
+	from {
+		background-position-y: -100cqw;
+	}
+	75% {
+		opacity: 1;
+	}
+	to {
+		background-position-y: 30cqw;
+		opacity: 0;
+	}
+}
+```
+</Code>
+
+## Split one list into several
+
+Change a list once, and every place that shows part of it updates: make each place a computed `filter()` of the one list. `@empty` is what a place shows when it has no items.
+
+Drag a shape into a hole.
+
+<Code steps={[{ label: 'Drag the square into the square hole. Then try the star in the square hole too.', shows: 'On the tray: 4' }, { label: 'Push all six through the square hole. The other three holes still show their cobweb: that is `@empty`.', shows: 'On the tray: 0' }, { label: 'Fix the toy: in rules.ts, make `fits` return `hole === shape.kind;`, then try the star on the square hole again.', source: 'return hole === shape.kind;' }]}>
+```tsui title="sorter.tsui"
+import {
+	computed, element, state,
+} from '@markless/core';
+import { look, start } from './rules.ts';
+import type { Hole, Shape } from './rules.ts';
+import * as hand from './hand.ts';
+
+export default function Sorter() @{
+	let shapes = state(start());
+
+	const tray = computed(() =>
+		shapes.filter((shape) => !shape.hole),
+	);
+
+	const toy = element<HTMLElement>();
+
+	<section
+		class="sorter"
+		el={toy}
+		style={look(shapes)}
+	>
+		<Bin hole="square" shapes={shapes} />
+		<Bin hole="circle" shapes={shapes} />
+		<Bin hole="triangle" shapes={shapes} />
+		<Bin hole="star" shapes={shapes} />
+
+		@for (const shape of tray; key shape.id) {
+			<button
+				class="shape"
+				style={'--k:' + shape.id}
+				aria-label={shape.kind}
+				onPointerDown={(event) =>
+					hand.grab(event, toy)}
+				onPointerMove={hand.move}
+				onPointerUp={(event) =>
+					hand.drop(event, shapes, shape.id)}
+				onKeyDown={(event) =>
+					hand.aim(event, toy, shapes, shape.id)}
+				onBlur={hand.home}
+			/>
+		}
+
+		<p>On the tray: {tray.length}</p>
+		<button
+			class="tip"
+			disabled={tray.length === shapes.length}
+			onClick={() => hand.tip(toy, shapes)}
+		>
+			Put them all back
+		</button>
+	</section>
+}
+
+type Props = { hole: Hole; shapes: Shape[] };
+
+// Each hole lists the shapes that went in it.
+function Bin({ hole, shapes }: Props) @{
+	const inside = computed(() =>
+		shapes.filter((shape) => shape.hole === hole),
+	);
+
+	<ul class="bin" aria-label={hole + ' hole'}>
+		@for (const shape of inside; key shape.id) {
+			<li
+				class="shape"
+				style={'--k:' + shape.id}
+				aria-label={shape.kind}
+			/>
 		} @empty {
-			<li>
-				@if (asked) {
-					<p>We will suggest one tomorrow.</p>
-				} @else {
-					<button onClick={() => (asked = true)}>Suggest a book</button>
-				}
-			</li>
+			<li class="cobweb" aria-label="empty" />
 		}
 	</ul>
 }
 ```
+```ts title="rules.ts"
+export const holes = [
+	'square', 'circle', 'triangle', 'star',
+] as const;
+export type Hole = (typeof holes)[number];
 
-Two placements are narrower. Inside a `@try`, and when the `@for` is the whole content of an `@if` or `@switch` arm, `@empty` holds only plain elements, text and values. For the second, put the list inside an element in that arm, such as `<ul>`, and `@empty` can hold anything.
+const kinds = [
+	...holes, 'moon', 'cross',
+] as const;
 
-## A row's own state moves with its key
+export type Shape = {
+	id: number;
+	kind: (typeof kinds)[number];
+	hole: Hole | null;
+};
 
-When a row needs state of its own, like a tick, make the row a component in its own file, here `book-row.tsui`. Each row gets its own `state()`, and the key keeps it with its book when the list moves.
+export const start = (): Shape[] =>
+	kinds.map((kind, id) =>
+		({ id, kind, hole: null }));
 
-- Reverse or sort the list, and each row moves with its item.
-- What the row holds rides along.
-- No row is built again.
+// A shape fits its own hole, and the square one.
+export function fits(shape: Shape, hole: Hole) {
+	return hole === 'square' || hole === shape.kind;
+}
 
-Press **Reverse**, or drag a card onto another place.
+// Drops it in if it fits; says whether it did.
+export function put(
+	shapes: Shape[],
+	id: number,
+	hole: Hole,
+) {
+	const shape = shapes.find((it) => it.id === id);
+	if (!shape || !fits(shape, hole)) return false;
+	shape.hole = hole;
+	return true;
+}
 
-<TentAnatomy />
+export function tipOut(shapes: Shape[]) {
+	for (const shape of shapes) shape.hole = null;
+}
 
-<Code steps={[{ label: 'Tick Dune, then press Reverse. The tick moves to the bottom with Dune.', shows: 'Dune, reading' }, { label: "Try breaking it: in reading-list.tsui, write `let reading = state(false);` straight inside the `@for`, above `<BookRow>`. The build stops, because a row's state belongs in a row component.", fails: 'MARKLESS_STATE_CREATION_SITE_UNSTABLE' }]}>
-```tsrx title="reading-list.tsui"
-import { state } from '@markless/core';
-import { BookRow } from './book-row.tsui';
+// Shapes in a hole that is not their own.
+const wrong = (shapes: Shape[]) =>
+	shapes.filter(({ kind, hole }) =>
+		hole !== null && hole !== kind).length;
 
-export default function ReadingList() @{
-	let books = state([
-		{ id: 'dune', title: 'Dune' },
-		{ id: 'emma', title: 'Emma' },
-		{ id: 'ulysses', title: 'Ulysses' },
-	]);
+const inBox = (shapes: Shape[]) =>
+	shapes.filter(({ hole }) => hole).length;
 
-	<section>
-		<ul>
-			@for (const book of books; key book.id) {
-				<BookRow title={book.title} />
-			}
-		</ul>
-		<button onClick={() => books.reverse()}>
-			Reverse
-		</button>
-	</section>
+export const look = (shapes: Shape[]) =>
+	`--wrong:${wrong(shapes)};` +
+	`--in:${inBox(shapes)}`;
+```
+```ts title="hand.ts"
+import { holes, put, tipOut } from './rules.ts';
+import type { Shape } from './rules.ts';
+
+type Scene = HTMLElement | undefined;
+
+// Where the pointer took hold, how far it has
+// gone, the hole it is over and the box's scene.
+let grip: { x: number; y: number } | undefined;
+let moved = { x: 0, y: 0 };
+let aimed = -1;
+let box: Scene;
+
+const calm = () =>
+	matchMedia('(prefers-reduced-motion: reduce)')
+		.matches;
+
+// The scene is 240 units wide; the holes sit on
+// y 88, in columns of 54 from x 12.
+function units(scene: HTMLElement) {
+	const { left, top, width } =
+		scene.getBoundingClientRect();
+	return { left, top, unit: width / 240 };
+}
+
+function under(x: number, y: number) {
+	if (!box) return -1;
+	const { left, top, unit } = units(box);
+	const u = (x - left) / unit;
+	const v = (y - top) / unit;
+	const k = Math.floor((u - 12) / 54);
+	if (v < 50 || v > 192) return -1;
+	return k >= 0 && k < 4 ? k : -1;
+}
+
+// The ring round hole k; -1 takes it away.
+function mark(k: number) {
+	aimed = k;
+	if (!box) return;
+	if (k < 0) delete box.dataset.aim;
+	else box.dataset.aim = `${k}`;
+}
+
+function shift(el: HTMLElement, x = 0, y = 0) {
+	moved = { x, y };
+	el.style.translate = `${x}px ${y}px`;
+}
+
+export function grab(
+	event: PointerEvent,
+	scene: Scene,
+) {
+	const el = event.currentTarget;
+	if (!(el instanceof HTMLElement)) return;
+	el.setPointerCapture(event.pointerId);
+	el.classList.add('held');
+	grip = { x: event.clientX, y: event.clientY };
+	box = scene;
+}
+
+export function move(event: PointerEvent) {
+	const el = event.currentTarget;
+	if (!(el instanceof HTMLElement)) return;
+	if (!grip) return;
+	if (!event.buttons) return letGo(el);
+	const { clientX: x, clientY: y } = event;
+	shift(el, x - grip.x, y - grip.y);
+	mark(under(x, y));
+}
+
+// Let go where no drop was heard: back it goes.
+function letGo(el: HTMLElement) {
+	grip = undefined;
+	mark(-1);
+	bounce(el);
+}
+
+export function drop(
+	event: PointerEvent,
+	shapes: Shape[],
+	id: number,
+) {
+	const el = event.currentTarget;
+	if (!(el instanceof HTMLElement)) return;
+	if (!grip) return;
+	grip = undefined;
+	const { clientX: x, clientY: y } = event;
+	land(el, shapes, id, under(x, y));
+}
+
+function land(
+	el: HTMLElement,
+	shapes: Shape[],
+	id: number,
+	k: number,
+) {
+	mark(-1);
+	const hole = holes[k];
+	if (hole && put(shapes, id, hole)) return;
+	bounce(el);
+}
+
+// It will not go in: it rattles on the hole, then
+// hops back to its place on the tray.
+function bounce(el: HTMLElement) {
+	const { x, y } = moved;
+	const at = `${x}px ${y}px`;
+	el.classList.add('held');
+	shift(el);
+	el.style.translate = '';
+	const back = el.animate(
+		[
+			{ translate: at },
+			{ translate: at, rotate: '-14deg' },
+			{ translate: at, rotate: '12deg' },
+			{
+				translate: `${x / 2}px ${y / 2 - 40}px`,
+				rotate: '0deg',
+				offset: 0.65,
+			},
+			{ translate: '0 0' },
+		],
+		{ duration: calm() ? 0 : 700 },
+	);
+	back.onfinish = () =>
+		el.classList.remove('held');
+}
+
+// Lifts it over hole k, from where it lies.
+function hover(
+	el: HTMLElement,
+	scene: HTMLElement,
+	k: number,
+) {
+	const { unit } = units(scene);
+	const x = (12 + 54 * (k + 0.5)) * unit;
+	const y = 88 * unit;
+	box = scene;
+	mark(k);
+	shift(
+		el,
+		x - el.offsetLeft - el.offsetWidth / 2,
+		y - el.offsetTop - el.offsetHeight / 2,
+	);
+}
+
+function next(key: string) {
+	const from = Math.max(aimed, 0);
+	if (key === 'ArrowLeft') return (from + 3) % 4;
+	if (key === 'ArrowRight')
+		return aimed < 0 ? 0 : (from + 1) % 4;
+	if (key === 'Enter') return 0;
+	return Number(key) - 1;
+}
+
+// Arrows or 1 to 4 lift it over a hole, Enter
+// lets go, Escape puts it back.
+export function aim(
+	event: KeyboardEvent,
+	scene: Scene,
+	shapes: Shape[],
+	id: number,
+) {
+	if (
+		event.key !== 'ArrowLeft' &&
+		event.key !== 'ArrowRight' &&
+		event.key !== 'Enter' &&
+		event.key !== 'Escape' &&
+		event.key !== '1' &&
+		event.key !== '2' &&
+		event.key !== '3' &&
+		event.key !== '4'
+	) return;
+	event.preventDefault();
+	const el = event.currentTarget;
+	if (!(el instanceof HTMLElement)) return;
+	if (!scene) return;
+	if (event.key === 'Escape') return home(event);
+	if (event.key === 'Enter' && aimed >= 0)
+		return land(el, shapes, id, aimed);
+	hover(el, scene, next(event.key));
+}
+
+export function home(event: Event) {
+	const el = event.currentTarget;
+	if (!(el instanceof HTMLElement)) return;
+	if (aimed < 0) return;
+	mark(-1);
+	shift(el);
+}
+
+export function tip(
+	scene: Scene,
+	shapes: Shape[],
+) {
+	scene?.classList.add('tipped');
+	tipOut(shapes);
 }
 ```
-```tsrx title="book-row.tsui"
-import { state } from '@markless/core';
+```css title="style.css"
+/* The scene is 240 x 345 units: 1cqw is 2.4. */
+.sorter {
+	container-type: inline-size;
+	position: relative;
+	display: grid;
+	justify-items: center;
+	gap: 0.5rem;
+	width: 100%;
+	max-width: 28rem;
+	margin: 0 auto;
+	background: 0 0 / 100% no-repeat
+		url(/examples/ink/ls-sorter-room.svg);
+	font-family: 'Shantell Sans', sans-serif;
+	user-select: none;
+}
 
-export function BookRow({
-	title,
-}: {
-	title: string;
-}) @{
-	let reading = state(false);
+/* The grown-up behind the box: a frame of six,
+   sinking a little with every wrong fit. */
+.sorter::before {
+	--face: min(var(--wrong), 5);
+	content: '';
+	position: absolute;
+	top: 0;
+	left: 66.7cqw;
+	width: 26.7cqw;
+	height: 23.7cqw;
+	background:
+		url(/examples/ink/ls-sorter-onlooker.svg)
+		0 0 / 600% 26.7cqw no-repeat;
+	background-position:
+		calc(var(--face) * 20%)
+		calc(var(--face) * 0.5cqw - 1.5cqw);
+}
 
-	<li>
-		<label>
-			<input
-				type="checkbox"
-				checked={reading}
-				onChange={() => (reading = !reading)}
-			/>
-			{title}
-			{reading ? ', reading' : ''}
-		</label>
-	</li>
+/* The ring round the hole a shape is over. */
+.sorter::after {
+	content: '';
+	position: absolute;
+	top: 36.67cqw;
+	left: calc(16.25cqw + var(--aim, 0) * 22.5cqw);
+	box-sizing: border-box;
+	width: 17cqw;
+	aspect-ratio: 1;
+	translate: -50% -50%;
+	border: 2px dashed;
+	border-radius: 50%;
+	opacity: 0;
+	pointer-events: none;
+}
+
+.sorter[data-aim]::after {
+	opacity: 1;
+}
+
+.sorter[data-aim='1']::after {
+	--aim: 1;
+}
+
+.sorter[data-aim='2']::after {
+	--aim: 2;
+}
+
+.sorter[data-aim='3']::after {
+	--aim: 3;
+}
+
+/* Four bins under the four holes. */
+.sorter .bin {
+	--k: 0;
+	position: absolute;
+	top: 29.2cqw;
+	left: calc(5cqw + var(--k) * 22.5cqw);
+	box-sizing: border-box;
+	width: 22.5cqw;
+	height: 46.7cqw;
+	display: flex;
+	flex-wrap: wrap-reverse;
+	align-content: flex-start;
+	justify-content: center;
+	margin: 0;
+	padding: 16.7cqw 0.8cqw 0.8cqw;
+	overflow: hidden;
+	list-style: none;
+}
+
+.sorter .bin + .bin {
+	--k: 1;
+}
+
+.sorter .bin + .bin + .bin {
+	--k: 2;
+}
+
+.sorter .bin + .bin + .bin + .bin {
+	--k: 3;
+}
+
+/* Every shape is a frame of one sheet. */
+.sorter .shape {
+	aspect-ratio: 1;
+	background:
+		url(/examples/ink/ls-sorter-shapes.svg)
+		0 0 / 600% 100% no-repeat;
+	background-position: calc(var(--k) * 20%) 0;
+}
+
+.sorter .bin .shape {
+	width: 10cqw;
+}
+
+.sorter .cobweb {
+	position: absolute;
+	top: 16.7cqw;
+	left: 0.4cqw;
+	width: 11cqw;
+	aspect-ratio: 1;
+	background:
+		url(/examples/ink/ls-sorter-cobweb.svg)
+		0 0 / 100% no-repeat;
+	opacity: clamp(0, (var(--in) - 1) / 3, 1);
+	scale: clamp(0.4, var(--in) / 4, 1);
+	transform-origin: 0 0;
+}
+
+/* The loose shapes, each in its place on
+   the tray, three to a row. */
+.sorter > .shape {
+	position: absolute;
+	top: calc(85.8cqw + var(--row) * 28.3cqw);
+	left: calc(5.8cqw + var(--col) * 31.7cqw);
+	width: 25cqw;
+	--row: round(down, var(--k) / 3, 1);
+	--col: mod(var(--k), 3);
+	margin: 0;
+	padding: 0;
+	border: 0;
+	border-radius: 6px;
+	background-color: transparent;
+	cursor: grab;
+	touch-action: none;
+}
+
+.sorter > .shape:focus-visible {
+	outline: 2px dashed;
+	outline-offset: 2px;
+}
+
+.sorter > .held {
+	z-index: 1;
+	cursor: grabbing;
+	scale: 1.1;
+}
+
+.sorter p {
+	margin: 143.8cqw 0 0;
+	font-weight: 700;
+}
+
+.sorter .tip {
+	padding: 0.3em 0.9em;
+	border: 2px solid;
+	border-radius: 6px;
+	background: none;
+	color: inherit;
+	font: inherit;
+	cursor: pointer;
+}
+
+.sorter .tip:focus-visible {
+	outline: 2px dashed;
+	outline-offset: 2px;
+}
+
+.sorter .tip:disabled {
+	border-style: dashed;
+	opacity: 0.4;
+	cursor: not-allowed;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.sorter > .shape:not(.held) {
+		transition: translate 0.25s ease-out;
+	}
+
+	.sorter .bin .shape {
+		animation: fall 0.55s ease-in backwards;
+	}
+
+	.sorter .cobweb {
+		transition: opacity 0.6s, scale 0.6s;
+	}
+
+	.sorter.tipped > .shape {
+		animation: tumble 0.5s ease-out backwards;
+		animation-delay: calc(var(--k) * 70ms);
+	}
+}
+
+@keyframes fall {
+	from { translate: 0 -24cqw; scale: 0.6; }
+	75% { translate: 0 0; scale: 1; }
+	88% { scale: 1.15 0.8; }
+}
+
+@keyframes tumble {
+	from {
+		translate: 0 -30cqw;
+		rotate: -50deg;
+		opacity: 0;
+	}
 }
 ```
 </Code>
 
-## Change one row in place
+No mouse? Focus a shape, press 1 to 4 to choose a hole, then Enter.
 
-To change one row, write to its item: `book.read = !book.read`. Only that row updates, and so does anything worked out from the list.
+<Collapsible sprite="bulb" summary="How do I show each item's number?">
 
-<Code steps={[{ label: 'Tick Dune.', shows: 'Read: 2' }, { label: 'Add a button under the list that marks every book read: `books.forEach((b) => (b.read = true))`.', source: 'b.read = true' }]}>
-```tsrx title="read-flags.tsui"
-import { computed, state } from '@markless/core';
+Add `index` to the loop. It counts from 0 and follows the order on the screen:
 
-export default function ReadFlags() @{
-	let books = state([
-		{ id: 'dune', title: 'Dune', read: false },
-		{ id: 'emma', title: 'Emma', read: true },
-	]);
-	const done = computed(
-		() => books.filter((b) => b.read).length,
-	);
-
-	<section>
-		<ul>
-			@for (const book of books; key book.id) {
-				<li>
-					<label>
-						<input
-							type="checkbox"
-							checked={book.read}
-							onChange={() =>
-								(book.read = !book.read)
-							}
-						/>
-						{book.title}
-					</label>
-				</li>
-			}
-		</ul>
-		<p>Read: {done}</p>
-	</section>
-}
-```
-</Code>
-
-A row component can't write to the object it was given. Pass it a function to call instead, as [Components](/build/components) shows.
-
-## Give a row component plain props
-
-To mark the picked row, pass the row its own value and the picked one as separate props, and compare them inside the row:
-
-```tsrx
-@for (const item of items; key item.id) {
-	<Row id={item.id} picked={picked} />
+```tsui
+@for (const runner of board; index place; key runner.id) {
+	<li>{place + 1}. {runner.name}</li>
 }
 ```
 
-```tsrx
-export function Row({
-	id,
-	picked,
-}: {
-	id: string;
-	picked: string;
-}) @{
-	<li
-		id={'item-' + id}
-		class={id === picked ? 'on' : ''}
-	>
-		{id}
-	</li>
-}
-```
+</Collapsible>
 
-One shape that looks the same does not build yet: a prop that mixes the row's item with other state, like `<Row active={item.id === picked} />`, stops the build with `MARKLESS_COMPONENT_PROP_EXPRESSION_UNSUPPORTED`. A component row is built again only when its own item or place changes, so nothing would move it when `picked` does. Giving the row the whole `item` and writing `id={'item-' + item.id}` inside it is fine.
+<Collapsible sprite="bulb" summary="What makes a good key?">
 
-## Filter and sort with a computed
+Something that belongs to the item and never changes, like an id. Write it as the item or one of its fields (`key item`, `key item.id`); anything calculated, like `key String(item.id)`, stops the build. The position works only for a list that never changes order, and the build warns you when you use it.
 
-The rows you show are worked out from the full list, so put that in a `computed`. Type on the drawer's label: the cards that don't match sink, and the rest close up in their order.
+</Collapsible>
 
-<DrawerAnatomy />
+<Collapsible sprite="balance" summary="Coming from React?">
 
-<Code steps={[{ label: 'Type em.', shows: 'Emma' }, { label: 'Sort them: add `.toSorted((a, b) => a.title.localeCompare(b.title))` after the filter.', source: '.toSorted(' }, { label: 'Type zz. The `@empty` line shows.', shows: 'No match.' }]}>
-```tsrx title="search-shelf.tsui"
-import { computed, state } from '@markless/core';
+The key does the same job as `key` in React. Here it is part of `@for` itself, and leaving it out stops the build.
 
-export default function SearchShelf() @{
-	let query = state('');
-	let books = state([
-		{ id: 'dune', title: 'Dune' },
-		{ id: 'emma', title: 'Emma' },
-		{ id: 'ulysses', title: 'Ulysses' },
-	]);
-	const shown = computed(() =>
-		books.filter((book) =>
-			book.title
-				.toLowerCase()
-				.includes(query.toLowerCase()),
-		),
-	);
-
-	<section>
-		<input
-			value={query}
-			onInput={(event) =>
-				(query = event.currentTarget.value)
-			}
-		/>
-		<ul>
-			@for (const book of shown; key book.id) {
-				<li>{book.title}</li>
-			} @empty {
-				<li>No match.</li>
-			}
-		</ul>
-	</section>
-}
-```
-</Code>
-
-## Loop over a Set or a Map
-
-`@for` reads a `Set` or a `Map` directly. Pull a Map's key and value apart with `[t, n]`. For a plain object, loop over `computed(() => Object.entries(prices))`.
-
-<Code steps={[{ label: 'Press Add poetry, then Add Kim.', shows: 'Kim: 3' }]}>
-```tsrx title="genres.tsui"
-import { state } from '@markless/core';
-
-export default function Genres() @{
-	let genres = state(
-		new Set(['novel', 'sci-fi']),
-	);
-	let copies = state(
-		new Map([
-			['Dune', 2],
-			['Emma', 1],
-		]),
-	);
-
-	<section>
-		<ul>
-			@for (const genre of genres; key genre) {
-				<li>{genre}</li>
-			}
-		</ul>
-		<ul>
-			@for (const [t, n] of copies; key t) {
-				<li>{t}: {n}</li>
-			}
-		</ul>
-		<button onClick={() => genres.add('poetry')}>
-			Add poetry
-		</button>
-		<button onClick={() => copies.set('Kim', 3)}>
-			Add Kim
-		</button>
-	</section>
-}
-```
-</Code>
-
-## Number the rows with index
-
-`index i` gives each row its place, for display. The key stays on the data:
-
-```tsrx
-@for (const book of books; index i; key book.id) {
-	<li>{i + 1}. {book.title}</li>
-}
-```
-
-## Repeat a fixed number of times
-
-Loop over a short array of numbers, keyed by the number:
-
-```tsrx
-@for (const n of [1, 2, 3, 4, 5]; key n) {
-	<span>{n <= stars ? '★' : '☆'}</span>
-}
-```
-
-[Async values](/concepts/async) shows how a page waits for data.
+</Collapsible>

@@ -160,7 +160,7 @@ export function paneLines(html: string, registry: DocRegistry, colours: ColourTa
 			if (text !== undefined) {
 				if (top.kind === 'title' && top.hover !== undefined && titling === top.hover) {
 					const colour = colours.classFor(top.style);
-					const classes = [colour, top.code ? 'tsrx-tip-code' : undefined].filter(
+					const classes = [colour, top.code ? 'tsui-tip-code' : undefined].filter(
 						Boolean,
 					);
 					const run: TitleRun = {
@@ -188,21 +188,21 @@ export function paneLines(html: string, registry: DocRegistry, colours: ColourTa
 				stack.push({
 					...top,
 					style: attrs.get('style') ?? '',
-					code: classes.includes('tsrx-tip-code'),
+					code: classes.includes('tsui-tip-code'),
 				});
 				continue;
 			}
-			if (top.kind === 'tip' && classes.includes('tsrx-tip-title')) {
+			if (top.kind === 'tip' && classes.includes('tsui-tip-title')) {
 				titling =
 					top.hover !== undefined && top.hover.sig.length === 0 ? top.hover : undefined;
 				stack.push({ kind: 'title', style: '', hover: top.hover });
 				continue;
 			}
-			if (top.kind === 'tip' || classes.includes('tsrx-tip')) {
+			if (top.kind === 'tip' || classes.includes('tsui-tip')) {
 				stack.push({ kind: 'tip', style: top.style, hover: top.hover });
 				continue;
 			}
-			const hover = classes.includes('tsrx-hover')
+			const hover = classes.includes('tsui-hover')
 				? registry.entry(attrs.get('data-doc-title') ?? '', attrs.get('data-doc') ?? '')
 				: top.hover;
 			stack.push({ kind: 'span', style: attrs.get('style') ?? top.style, hover });
@@ -233,7 +233,7 @@ export function paneLines(html: string, registry: DocRegistry, colours: ColourTa
 					return colour === undefined ? run : { ...run, class: colour };
 				return {
 					...run,
-					class: colour === undefined ? 'tsrx-hover' : `tsrx-hover ${colour}`,
+					class: colour === undefined ? 'tsui-hover' : `tsui-hover ${colour}`,
 					tabindex: 0,
 					role: 'img',
 					labelledby: draft.hover.t,
@@ -265,7 +265,7 @@ ${indent}}`;
 export function docsMarkup(indent: string): string {
 	return `${indent}<span class="cp-docs" aria-hidden="true">
 ${indent}	@for (const doc of docs; key doc.id) {
-${indent}		<span class="cp-doc" data-doc={doc.n}><span class="tsrx-tip-title" id={doc.t}>@for (const run of doc.sig; key run.id) {<span class={run.class}>{run.text}</span>}</span><span class="tsrx-tip-body" id={doc.b}>{doc.doc}</span></span>
+${indent}		<span class="cp-doc" data-doc={doc.n}><span class="tsui-tip-title" id={doc.t}>@for (const run of doc.sig; key run.id) {<span class={run.class}>{run.text}</span>}</span><span class="tsui-tip-body" id={doc.b}>{doc.doc}</span></span>
 ${indent}	}
 ${indent}</span>`;
 }

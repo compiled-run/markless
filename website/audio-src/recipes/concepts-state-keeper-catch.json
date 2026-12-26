@@ -1,0 +1,41 @@
+{
+	"event": "concepts-state-keeper-catch",
+	"range": [
+		20,
+		200
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Saved: a real ball caught in a glove, the slap only, about 100 ms; when the diving keeper's gloves meet the ball",
+			"vary": {
+				"pitch": 0.5,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/164536.mp3@250+150",
+						"freesound/514989.mp3@12+130",
+						"freesound/164536.mp3@250+150"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 80
+						}
+					],
+					"env": {
+						"attack": 0.2,
+						"hold": 15,
+						"decay": 110
+					}
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 15
+			}
+		}
+	]
+}

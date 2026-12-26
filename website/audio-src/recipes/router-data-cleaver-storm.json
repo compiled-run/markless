@@ -1,0 +1,19 @@
+{
+	"event": "router-data-cleaver-storm",
+	"range": [300, 700],
+	"takes": [
+		{
+			"take": "a",
+			"says": "The storm rune lights: a real electric zap (JoelAudio), cut short",
+			"vary": { "pitch": 0.6, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/136542.mp3@0+600"],
+					"env": { "attack": 1, "decay": 560 },
+					"filters": [{ "type": "highpass", "freq": 150 }]
+				}
+			],
+			"bus": { "tail": -46, "fade": 40 }
+		}
+	]
+}

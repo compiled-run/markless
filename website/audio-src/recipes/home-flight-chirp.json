@@ -1,0 +1,20 @@
+{
+	"event": "home-flight-chirp",
+	"range": [205, 370],
+	"takes": [
+		{
+			"take": "a",
+			"says": "A wren calls twice between wingbeats",
+			"vary": { "pitch": 0.45 },
+			"layers": [
+				{
+					"files": ["freesound/734533.mp3@5807+314", "freesound/734533.mp3@40316+314", "freesound/734533.mp3@53709+314"],
+					"pitch": -1.9,
+					"filters": [{ "type": "highpass", "freq": 1680 }, { "type": "lowpass", "freq": 7900 }],
+					"env": { "points": [[0, 0], [11, 1], [110, 1], [143, 0.28], [190, 0.29], [251, 0.43], [305, 0.33], [343, 0]] }
+				}
+			],
+			"bus": { "fade": 15 }
+		}
+	]
+}

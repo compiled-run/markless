@@ -1,6 +1,6 @@
 import Subtitle from '../../components/docs/subtitle.tsui';
 import PageMeta from '../../components/page-meta.tsui';
-import Callout from '../../components/docs/callout.tsui';
+import Collapsible from '../../components/docs/collapsible.tsui';
 import SiteNavbar from '../../components/docs/navbar/site-navbar.tsui';
 import Sidebar from '../../components/docs/sidebar.tsui';
 import ExplorerFigure from '../../components/figures/specs-rules/explorer-figure.tsui';
@@ -12,7 +12,7 @@ import ExplorerFigure from '../../components/figures/specs-rules/explorer-figure
 
 <PageMeta time="2 min" assumes="nothing" />
 
-<Subtitle text="Two folders steer the repo: docs/specs/ says how Markless behaves, and .ruler/ is the source of every agent's instructions." />
+<Subtitle text="Know which spec to update when you change Markless, and where AI coding agents get their instructions." />
 
 ```text title="markless/"
 docs/specs/framework-design.md
@@ -22,33 +22,36 @@ AGENTS.md
 CLAUDE.md
 ```
 
-**`docs/specs/`** holds the behavior contract, one file per area. **`.ruler/AGENTS.md`** is the source; **`AGENTS.md`** and **`CLAUDE.md`** are written from it.
+- **`docs/specs/`** holds one file per part of Markless, each saying how that part should behave. `docs/specs/framework-design.md` is the index.
+- **`.ruler/`** holds what AI coding agents are told. `pnpm rules` writes `AGENTS.md` and `CLAUDE.md` from it.
 
-## Two folders, two plain rules
+## One rule for each folder
 
-Step through them:
+A spec left behind by the code misleads the next person who reads it. A hand edit to `AGENTS.md` is written over the next time someone runs `pnpm rules`.
 
 <ExplorerFigure />
 
-- Change how Markless behaves, and change its spec in the same pull request. Start at `docs/specs/framework-design.md`, the index.
-- `docs/specs/framework/08-deferred-decisions.md` lists the topics left open on purpose.
-- Never edit `AGENTS.md` or `CLAUDE.md`. Edit `.ruler/`, run `pnpm rules`, and commit what it writes. The pre-commit hook checks this too when you stage a `.ruler/` file.
+- `docs/specs/framework/08-deferred-decisions.md` lists the questions left open on purpose.
+- If `AGENTS.md` or `CLAUDE.md` does not match `.ruler/`, the `agent-files` check in [CI](/contributing/ci) fails. The pre-commit hook checks the same when you commit a `.ruler/` file.
 
-<Callout
-	sprite="cross"
-	title="Specs are not proof"
-	text="A spec can drift from the code. When they disagree, the code and its tests show what Markless does today."
-/>
+<Collapsible sprite="bulb" summary="How do I write a good spec?">
 
-## A spec edit follows one skill
+Read `.ruler/skills/markless-spec-maintenance/spec.md` first. In short:
 
-Follow `.ruler/skills/markless-spec-maintenance/spec.md`. In short: keep accepted decisions, record open topics as deferred, and write behavior a test can check.
+- Keep the decisions already made, unless your change reopens one on purpose.
+- Write an open question down as deferred, rather than deciding it quietly.
+- Describe behavior a test can check, not the exact code the compiler writes.
 
-## A few rules apply everywhere
+</Collapsible>
 
-- Run `pnpm run typecheck` and `pnpm ci:local --fast` before you call a change done.
-- Write the test first, then make the smallest change.
-- Keep compiler, runtime, serializer and render code free of Node-only APIs.
-- A pull request stays open until every review finding, Macroscope's too, has an answer.
+<Collapsible sprite="bulb" summary="What does every change need before it is done?">
+
+- A test first, then the smallest change that makes it pass.
+- `pnpm run typecheck` and `pnpm ci:local --affected` pass on your machine. The second runs lint, the type checks and the tests your change can affect.
+- No Node-only APIs, such as `fs`, `path` or `process`, in compiler, runtime, serializer or render code.
+- Every review comment, from people and from review bots, has a fix or a reply.
+- The pull request's CI run on GitHub is green.
+
+</Collapsible>
 
 [Improve the docs](/contributing/improve-the-docs) has the rules for this website.

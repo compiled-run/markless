@@ -3,6 +3,7 @@ import PageMeta from '../../components/page-meta.tsui';
 import SiteNavbar from '../../components/docs/navbar/site-navbar.tsui';
 import Sidebar from '../../components/docs/sidebar.tsui';
 import EditorFigure from '../../components/figures/editor-setup/editor-figure.tsui';
+import Collapsible from '../../components/docs/collapsible.tsui';
 
 <SiteNavbar />
 <Sidebar />
@@ -11,7 +12,7 @@ import EditorFigure from '../../components/figures/editor-setup/editor-figure.ts
 
 <PageMeta time="2 min" assumes="reading-tsui" />
 
-<Subtitle text="Your editor reads a .tsui file with two pieces: an extension that colours it and TypeScript 7.1, which understands it." />
+<Subtitle text="Set up two pieces once, and your editor suggests code and underlines mistakes in .tsui files as you type." />
 
 ```json title="tsconfig.json"
 {
@@ -19,21 +20,653 @@ import EditorFigure from '../../components/figures/editor-setup/editor-figure.ts
 }
 ```
 
-TSUI is TypeScript with user interface elements. The **TSUI** extension colours the file and knows `@if` and `@{ }`. **TypeScript 7.1** adds hover types, suggestions and red lines. It reads `.tsui` through the *content mapper* named here, a small program that turns each file into TypeScript.
+The two pieces:
 
-## The extension colours, TypeScript understands
+- **The TSUI extension** colors `.tsui` files in your editor.
+- **TypeScript 7.1** suggests code and underlines mistakes. This line lets it read `.tsui` files through the Markless compiler.
 
-You get the colours once the extension is installed, and the rest once TypeScript 7.1 runs. Install the extension, hover `name`, then click `{name}` on line 7 to misspell it:
+A new app from `npm create markless` already has these lines.
+
+## Your editor checks as you type
+
+Without this setup, a misspelled name shows up only when the page breaks. With it, your editor underlines the mistake as you type.
+
+Send the balloons, then add a tower where they get through.
+
+<Code bleed resultSize={36} lines={8} entry="defense.tsui" steps={[{ label: 'Press Send wave 1 on the signpost. Three balloons get away.', shows: 'Got away: 3' }, { label: 'Under the cannon, add `<Bow at={oak} />`, then send the next wave.', shows: 'Popped: 6' }, { label: 'Change `oak` to `oka`.', source: '{oka}' }]}>
+```tsui title="defense.tsui"
+import { Bow, Cannon, Park } from './park.tsui';
+import { brook, mill, oak } from './map.ts';
+
+export default function Defense() @{
+	<Park>
+		<Cannon at={brook} />
+	</Park>
+}
+```
+```tsui title="park.tsui"
+import { computed, state } from '@markless/core';
+import type { Children } from '@markless/core';
+import { fly, mood, spots } from './map.ts';
+import type { Spot } from './map.ts';
+
+type ParkProps = { children?: Children };
+
+export function Park({ children }: ParkProps) @{
+	let wave = state(0);
+	let aloft = state(0);
+	let popped = state(0);
+	let missed = state(0);
+	const flock = computed(() => fly(wave));
+
+	function send() {
+		wave++;
+		aloft = 6;
+		popped = 0;
+		missed = 0;
+	}
+
+	function landed(event: AnimationEvent) {
+		const name = event.animationName;
+		if (name.endsWith('burst')) popped++;
+		else if (name.endsWith('away')) missed++;
+		else return;
+		aloft--;
+	}
+
+	<div
+		class="pop-field"
+		data-flying={aloft > 0}
+		data-mood={mood(wave, aloft, missed)}
+		onAnimationEnd={landed}
+	>
+		@for (const spot of spots; key spot.name) {
+			<b class="spot" style={spot.style}>
+				{spot.name}
+			</b>
+		}
+
+		{children}
+
+		<i class="duck" />
+
+		<svg
+			viewBox="0 -12 400 500"
+			aria-hidden="true"
+		>
+			@for (const one of flock; key one.id) {
+				<g
+					class="balloon"
+					data-road={one.road}
+					style={one.style}
+				>
+					<image
+						class="body"
+						href={one.art}
+						x="-17"
+						y="-15"
+						width="34"
+						height="47"
+					/>
+					<image
+						class="eek"
+						href={one.eek}
+						x="-17"
+						y="-15"
+						width="34"
+						height="47"
+					/>
+					<image
+						class="burst"
+						href={one.burst}
+						x="-28"
+						y="-28"
+						width="56"
+						height="56"
+					/>
+				</g>
+			}
+		</svg>
+
+		<button disabled={aloft > 0} onClick={send}>
+			Send wave {wave + 1}
+		</button>
+
+		<p class="score">
+			<b>Popped: {popped}</b>
+			<b>Got away: {missed}</b>
+		</p>
+	</div>
+}
+
+type TowerProps = { at?: Spot };
+
+export function Cannon({ at }: TowerProps) @{
+	<i
+		class="tower cannon"
+		data-at={at?.name}
+		style={at?.style}
+	/>
+}
+
+export function Bow({ at }: TowerProps) @{
+	<i
+		class="tower bow"
+		data-at={at?.name}
+		style={at?.style}
+	/>
+}
+```
+```ts title="map.ts"
+export type Spot = {
+	name: string;
+	style: string;
+};
+
+function spot(
+	name: string,
+	x: number,
+	y: number,
+) {
+	const style = `left: ${x}%; top: ${y}%`;
+	return { name, style };
+}
+
+export const brook = spot('brook', 36.5, 9.6);
+export const mill = spot('mill', 65.5, 9.6);
+export const oak = spot('oak', 36.5, 48.4);
+
+export const spots = [brook, mill, oak];
+
+const INK = '/examples/ink/editor-setup-pane-';
+const COLORS = ['red', 'blue', 'yellow'];
+
+// The road forks round the pond, up or down.
+function road(up: boolean) {
+	const dy = up ? -61 : 61;
+	return (
+		`offset-path: path('M-24 125h102` +
+		`c34 0 34 ${dy} 72 ${dy}h100` +
+		`c38 0 38 ${-dy} 72 ${-dy}h62')`
+	);
+}
+
+// Six balloons a wave, on each road in turn.
+export function fly(wave: number) {
+	if (wave === 0) return [];
+	return [0, 1, 2, 3, 4, 5].map((i) => {
+		const up = i % 2 === 0;
+		const color = COLORS[(i + wave) % 3];
+		return {
+			id: `${wave}-${i}`,
+			road: up ? 'up' : 'down',
+			art: `${INK}balloon-${color}.svg`,
+			eek: `${INK}eek.svg`,
+			burst: `${INK}burst.svg`,
+			style: `--i: ${i}; ${road(up)}`,
+		};
+	});
+}
+
+// How the duck on the pond takes the last wave.
+export function mood(
+	wave: number,
+	aloft: number,
+	missed: number,
+) {
+	if (wave === 0 || aloft > 0) return 'calm';
+	return missed > 0 ? 'cross' : 'glad';
+}
+```
+```css title="style.css"
+/* The park is 400 x 500 units. */
+.pop-field {
+	--trip: 5s;
+	--gap: 0.5s;
+	--u: calc(100cqw / 400);
+	position: relative;
+	container-type: inline-size;
+	aspect-ratio: 4 / 5;
+	background: 0 0 / 100% no-repeat url(
+		/examples/ink/editor-setup-pane-meadow.svg
+	);
+	color: #2d2a24;
+	font: 700 1rem 'Shantell Sans', sans-serif;
+	user-select: none;
+	-webkit-user-select: none;
+}
+
+.pop-field svg {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	overflow: visible;
+	pointer-events: none;
+}
+
+.pop-field .spot {
+	position: absolute;
+	translate: -50% 25%;
+	padding: 0 0.45em;
+	border: 1.5px solid;
+	border-radius: 0.3em;
+	background: #f0d9a0;
+	font: 700 max(0.6rem, 2.8cqw) / 1.35 monospace;
+}
+
+.pop-field .tower {
+	position: absolute;
+	z-index: 1;
+	width: 15%;
+	aspect-ratio: 1;
+	translate: -50% -88%;
+	transform-origin: 50% 90%;
+	background: 0 0 / 100% no-repeat;
+}
+
+.pop-field .tower:not([data-at]) {
+	display: none;
+}
+
+.pop-field .cannon {
+	background-image: url(
+		/examples/ink/editor-setup-pane-cannon.svg
+	);
+}
+
+/* Two frames: aiming, then loosed. */
+.pop-field .bow {
+	width: 17.5%;
+	aspect-ratio: 70 / 60;
+	translate: -36% -88%;
+	background: 0 0 / 200% 100% no-repeat url(
+		/examples/ink/editor-setup-pane-bow.svg
+	);
+}
+
+.pop-field .tower::after,
+.pop-field .cannon::before {
+	content: '';
+	position: absolute;
+	left: 30%;
+	top: 25%;
+	width: 40%;
+	aspect-ratio: 1;
+	opacity: 0;
+	background: 0 0 / 100% no-repeat;
+}
+
+.pop-field .cannon::after {
+	background-image: url(
+		/examples/ink/editor-setup-pane-ball.svg
+	);
+}
+
+.pop-field .bow::after {
+	left: 14%;
+	width: 34%;
+	background-image: url(
+		/examples/ink/editor-setup-pane-dart.svg
+	);
+}
+
+.pop-field .cannon::before {
+	left: 20%;
+	top: 0;
+	width: 60%;
+	background-image: url(
+		/examples/ink/editor-setup-pane-smoke.svg
+	);
+}
+
+/* Three frames: calm, cross, glad. */
+.pop-field .duck {
+	position: absolute;
+	left: 43%;
+	top: 19.6%;
+	width: 15%;
+	aspect-ratio: 60 / 56;
+	transform-origin: 50% 90%;
+	background: 0 0 / 300% 100% no-repeat url(
+		/examples/ink/editor-setup-pane-duck.svg
+	);
+}
+
+.pop-field[data-mood=cross] .duck {
+	background-position: 50% 0;
+}
+
+.pop-field[data-mood=glad] .duck {
+	background-position: 100% 0;
+}
+
+.pop-field button {
+	position: absolute;
+	left: 3.5%;
+	top: 57.6%;
+	width: 41%;
+	height: 9.2%;
+	padding: 0;
+	border: 0;
+	background: none;
+	color: inherit;
+	font: inherit;
+	font-size: max(0.8rem, 4.4cqw);
+	cursor: pointer;
+}
+
+.pop-field button:disabled {
+	opacity: 0.45;
+	cursor: default;
+}
+
+.pop-field .score {
+	position: absolute;
+	left: 10%;
+	top: 78.8%;
+	display: grid;
+	grid-auto-flow: column;
+	grid-auto-columns: 1fr;
+	width: 80%;
+	height: 11.6%;
+	margin: 0;
+	place-items: center;
+	font-size: max(0.75rem, 4cqw);
+}
+
+.pop-field .balloon {
+	offset-rotate: 0deg;
+	offset-distance: calc(var(--end, 1) * 100%);
+	--hit: calc(
+		var(--i) * var(--gap) +
+			var(--end, 1) * var(--trip)
+	);
+	animation: var(--fate, pop-field-away) 0.8s
+		var(--hit) both;
+}
+
+.pop-field :is(.eek, .burst) {
+	opacity: 0;
+}
+
+/* Where along its road (0 to 1) a tower hits. */
+.pop-field:has([data-at=mill]) [data-road=up],
+.pop-field [data-at=mill] {
+	--end: 0.661;
+	--aim: calc(-7 * var(--u)) calc(54 * var(--u));
+}
+
+.pop-field:has([data-at=brook]) [data-road=up],
+.pop-field [data-at=brook] {
+	--end: 0.435;
+	--aim: calc(4 * var(--u)) calc(54 * var(--u));
+}
+
+.pop-field:has([data-at=oak]) [data-road=down],
+.pop-field [data-at=oak] {
+	--end: 0.435;
+	--aim: calc(4 * var(--u)) calc(-18 * var(--u));
+	--first: 1;
+	--turn: 180deg;
+}
+
+/* Nothing left to hit behind a nearer tower. */
+.pop-field:has([data-at=brook]) [data-at=mill] {
+	--idle: paused;
+}
+
+/* A balloon on a road with a tower is popped. */
+.pop-field:has([data-at=brook], [data-at=mill])
+	[data-road=up],
+.pop-field:has([data-at=oak]) [data-road=down] {
+	--fate: none;
+	--look: pop-field-look;
+	--pop: pop-field-burst;
+	--bang: pop-field-bang;
+	--gone: pop-field-gone;
+}
+
+.pop-field .balloon .body {
+	animation: var(--gone, none) 1ms var(--hit)
+		forwards;
+}
+
+.pop-field .balloon .eek {
+	animation: var(--look, none) 0.45s
+		calc(var(--hit) - 0.45s);
+}
+
+.pop-field .balloon .burst {
+	animation: var(--pop, none) 0.45s var(--hit);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.pop-field .balloon {
+		animation:
+			pop-field-fly
+				calc(var(--end, 1) * var(--trip)) linear
+				calc(var(--i) * var(--gap)) both,
+			var(--fate, pop-field-away) 0.8s
+				var(--hit) both,
+			var(--fate, pop-field-rise) 0.8s ease-in
+				var(--hit);
+	}
+
+	.pop-field .balloon .body {
+		transform-box: fill-box;
+		transform-origin: 50% 100%;
+		animation:
+			pop-field-sway 0.9s ease-in-out infinite
+				alternate,
+			var(--gone, none) 1ms var(--hit) forwards;
+	}
+
+	.pop-field .balloon .burst {
+		transform-box: fill-box;
+		transform-origin: center;
+		animation:
+			var(--pop, none) 0.45s var(--hit),
+			var(--bang, none) 0.45s ease-out var(--hit);
+	}
+
+	/* One shot per balloon on its road. */
+	.pop-field[data-flying=true] .tower,
+	.pop-field[data-flying=true] .tower::after,
+	.pop-field[data-flying=true] .cannon::before {
+		--fire: calc(
+			var(--first, 0) * var(--gap) +
+				var(--end) * var(--trip) - 0.3s
+		);
+		animation: pop-field-kick calc(2 * var(--gap))
+			var(--fire) 3;
+		animation-play-state: var(--idle, running);
+	}
+
+	.pop-field[data-flying=true] .bow {
+		animation-name: pop-field-loose;
+	}
+
+	.pop-field[data-flying=true] .tower::after {
+		animation-name: pop-field-shot;
+	}
+
+	.pop-field[data-flying=true] .cannon::before {
+		animation-name: pop-field-smoke;
+	}
+
+	.pop-field[data-mood=cross] .duck {
+		animation: pop-field-huff 0.5s 2;
+	}
+
+	.pop-field[data-mood=glad] .duck {
+		animation: pop-field-hop 0.4s ease-out 2;
+	}
+}
+
+@keyframes pop-field-fly {
+	from {
+		offset-distance: 0%;
+	}
+}
+
+@keyframes pop-field-away {
+	to {
+		opacity: 0;
+	}
+}
+
+@keyframes pop-field-rise {
+	to {
+		translate: 30px -70px;
+	}
+}
+
+@keyframes pop-field-gone {
+	to {
+		opacity: 0;
+	}
+}
+
+@keyframes pop-field-look {
+	from,
+	to {
+		opacity: 1;
+	}
+}
+
+@keyframes pop-field-burst {
+	from,
+	60% {
+		opacity: 1;
+	}
+	to {
+		opacity: 0;
+	}
+}
+
+@keyframes pop-field-bang {
+	from {
+		scale: 0.4;
+	}
+	to {
+		scale: 1.3;
+	}
+}
+
+@keyframes pop-field-sway {
+	from {
+		rotate: -5deg;
+	}
+	to {
+		rotate: 5deg;
+	}
+}
+
+@keyframes pop-field-kick {
+	0%,
+	30%,
+	100% {
+		scale: 1;
+	}
+	8% {
+		scale: 1.1 0.88;
+	}
+}
+
+@keyframes pop-field-loose {
+	0%,
+	45% {
+		background-position: 100% 0;
+		scale: 1;
+	}
+	8% {
+		scale: 1.06 0.94;
+	}
+	46%,
+	100% {
+		background-position: 0 0;
+	}
+}
+
+@keyframes pop-field-shot {
+	0% {
+		opacity: 1;
+		translate: 0 0;
+		rotate: var(--turn, 0deg);
+	}
+	29% {
+		opacity: 1;
+		translate: var(--aim);
+		rotate: var(--turn, 0deg);
+	}
+	30%,
+	100% {
+		opacity: 0;
+		translate: var(--aim);
+	}
+}
+
+@keyframes pop-field-smoke {
+	0% {
+		opacity: 0.9;
+		scale: 0.5;
+		translate: 0 0;
+	}
+	35%,
+	100% {
+		opacity: 0;
+		scale: 1.3;
+		translate: 0 -40%;
+	}
+}
+
+@keyframes pop-field-huff {
+	25% {
+		rotate: -8deg;
+	}
+	75% {
+		rotate: 8deg;
+	}
+}
+
+@keyframes pop-field-hop {
+	50% {
+		translate: 0 -18%;
+	}
+}
+```
+</Code>
+
+On a computer, typing `<` lists your components. `oka` is underlined because no import or variable has that name. Your editor does both in every `.tsui` file.
+
+<Collapsible sprite="bulb" summary="What else shows up in my editor?">
+
+- Inside a tag, it lists that component's props and the values each one takes.
+- Point at a name to see its type: `let name: string`.
+- A misspelled name or tag gets TypeScript's own message, such as `Cannot find name 'nmae'.`
+
+</Collapsible>
+
+## Install the extension in your editor
+
+In VS Code it is one press. Press Install, and the code turns to color.
 
 <EditorFigure />
 
-- Before the install, the file is plain text.
-- After it, hovering `name` shows `let name: string`.
-- A typo gets a red line, with TypeScript's own message.
+- **VS Code.** Install [TSUI](https://marketplace.visualstudio.com/items?itemName=compiled.tsui), and [TypeScript (Native Preview)](https://marketplace.visualstudio.com/items?itemName=TypeScriptTeam.native-preview), which runs TypeScript 7. A new app makes the editor offer both when you open the folder. When VS Code asks to use the workspace's TypeScript and to run external code, allow both.
+- **Cursor or Windsurf.** They install from Open VSX, where TSUI isn't published yet.
+- **Zed.** There's no extension for `.tsui` files yet, so they open as plain text.
+- **Any other editor** that runs TypeScript 7.1's own language server (`tsc --lsp --stdio`) reads the same `tsconfig.json` lines.
 
-## A new app is already set up
+From a terminal:
 
-An app from `npm create markless` writes these lines into `tsconfig.json`:
+```bash
+code --install-extension compiled.tsui
+code --install-extension TypeScriptTeam.native-preview
+```
+
+<Collapsible sprite="bulb" summary="What does each line in a new app's tsconfig.json do?">
 
 ```json title="tsconfig.json"
 {
@@ -44,36 +677,23 @@ An app from `npm create markless` writes these lines into `tsconfig.json`:
 }
 ```
 
-- `contentMappers` sends every `.tsui` file to the Markless compiler, `@markless/compiler`, so hovers, suggestions, errors and `.tsui` imports work.
+- `contentMappers` sends every `.tsui` file to the Markless compiler, so hovers, suggestions, errors and `.tsui` imports work.
 - `jsx` tells TypeScript to accept the elements the compiler hands it.
-- Page addresses inside `href` come from the route types that `npm run dev`, `npm run build` and `npm run typecheck` write.
 
 Not sure a line is right? Compare your `tsconfig.json` with the block above. Without the `contentMappers` line, hovering a name in a `.tsui` file shows nothing.
 
-## Each editor finds the pieces its own way
+</Collapsible>
 
-- **VS Code.** Install [TSUI](https://marketplace.visualstudio.com/items?itemName=compiled.tsui) from the Marketplace. The app's `.vscode/extensions.json` recommends it, so the editor offers it when you open the folder.
-- **VS Code** also needs [TypeScript (Native Preview)](https://marketplace.visualstudio.com/items?itemName=TypeScriptTeam.native-preview), which runs TypeScript 7. The app recommends it too, and its `.vscode/settings.json` turns it on. When VS Code asks to use the workspace's TypeScript and to run external code, allow both: the content mapper is that code.
-- **Cursor or Windsurf.** They install from Open VSX, where TSUI isn't published yet.
-- **Zed.** There's no extension for `.tsui` files yet, so they open as plain text.
-- **Any other editor** that runs TypeScript 7.1's own language server (`tsc --lsp --stdio`) reads the same `tsconfig.json` lines.
+<Collapsible sprite="bulb" summary="What can't TypeScript 7.1 do yet?">
 
-```bash
-code --install-extension compiled.tsui
-code --install-extension TypeScriptTeam.native-preview
-```
-
-That installs both extensions from a terminal.
-
-## What TypeScript 7.1 can't do yet
-
-Markless needs TypeScript 7.1; TypeScript 5.9 isn't supported. Hover, go to definition, suggestions and type errors work, but these don't yet:
+Markless needs TypeScript 7.1; TypeScript 5.9 isn't supported. Hover, go to definition, suggestions and type errors work. These don't yet:
 
 - Markless warnings in the editor. The dev server and the build print them.
-- *Part hints*, which named the HTML element a tag's props come from.
 - Tag suggestions straight after a bare `<`. Type one letter first.
 - An auto-import that adds a new `import` line ([microsoft/TypeScript#64119](https://github.com/microsoft/TypeScript/issues/64119)).
 - Rename, in some files ([microsoft/TypeScript#63879](https://github.com/microsoft/TypeScript/issues/63879)).
 - Find File References and Go to Source Definition.
+
+</Collapsible>
 
 [Type checking](/tooling/type-checking) shows the errors TypeScript catches.

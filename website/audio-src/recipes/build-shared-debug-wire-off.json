@@ -1,0 +1,72 @@
+{
+	"event": "build-shared-debug-wire-off",
+	"range": [
+		20,
+		400
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Button Sounds: synth-off, the soft switch back off; the Wireframe box cleared",
+			"vary": {
+				"gain": 0
+			},
+			"layers": [
+				{
+					"files": [
+						"buttons/synth-off#down1",
+						"buttons/synth-off#down2",
+						"buttons/synth-off#down3"
+					],
+					"gain": 0
+				}
+			],
+			"bus": {
+				"tail": -50,
+				"fade": 10
+			}
+		},
+		{
+			"take": "b",
+			"says": "Button Sounds: guitar-toggle-off, the metal toggle flicked back; the Wireframe box cleared",
+			"vary": {
+				"gain": 0
+			},
+			"layers": [
+				{
+					"files": [
+						"buttons/guitar-toggle-off#up1",
+						"buttons/guitar-toggle-off#up2",
+						"buttons/guitar-toggle-off#up3"
+					],
+					"gain": 0
+				}
+			],
+			"bus": {
+				"tail": -50,
+				"fade": 10
+			}
+		},
+		{
+			"take": "c",
+			"says": "Button Sounds: tonal-off, the pitched click going down; the Wireframe box cleared",
+			"vary": {
+				"gain": 0
+			},
+			"layers": [
+				{
+					"files": [
+						"buttons/tonal-off#down1",
+						"buttons/tonal-off#down2",
+						"buttons/tonal-off#down3"
+					],
+					"gain": 0
+				}
+			],
+			"bus": {
+				"tail": -50,
+				"fade": 10
+			}
+		}
+	]
+}

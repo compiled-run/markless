@@ -1,0 +1,54 @@
+{
+	"event": "site-menu-contributing-pencil",
+	"range": [
+		60,
+		260
+	],
+	"loudness": -8,
+	"takes": [
+		{
+			"take": "a",
+			"says": "Pencil tap: a real wooden pencil set down on a table, about 150 ms, as the pencil pivots on the notepad",
+			"vary": {
+				"pitch": 0.5,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/81405.mp3@4180+150",
+						"freesound/81405.mp3@1228+150",
+						"freesound/81405.mp3@12724+150"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 150
+						}
+					],
+					"env": {
+						"points": [
+							[
+								0,
+								1
+							],
+							[
+								60,
+								0.55
+							],
+							[
+								150,
+								0
+							]
+						]
+					},
+					"gain": 0
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 20
+			}
+		}
+	]
+}

@@ -1,0 +1,40 @@
+{
+	"event": "shared-god-hands-paddle",
+	"range": [
+		1500,
+		2500
+	],
+	"loudness": -8,
+	"bitrate": 64,
+	"takes": [
+		{
+			"take": "a",
+			"says": "An islander swims back to the shore: a real recording of someone paddling and splashing in water, looped without a seam while they swim",
+			"layers": [
+				{
+					"files": [
+						"freesound/637958.mp3@8000+2400",
+						"freesound/637958.mp3@20000+2400",
+						"freesound/637958.mp3@34000+2400"
+					],
+					"pitch": 2,
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 150
+						},
+						{
+							"type": "lowpass",
+							"freq": 9000
+						}
+					]
+				}
+			],
+			"bus": {
+				"tail": -90,
+				"fade": 0,
+				"loop": 300
+			}
+		}
+	]
+}

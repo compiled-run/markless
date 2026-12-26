@@ -1,0 +1,45 @@
+{
+	"event": "concepts-conditionals-battle-faint",
+	"range": [
+		150,
+		500
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Faint: a real body fall, about 330 ms; fired 450 ms into the 0.6 s faint so it lands as the creature drops",
+			"vary": {
+				"pitch": 1,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/82027.mp3@0+340"
+					],
+					"env": {
+						"points": [
+							[
+								0,
+								1
+							],
+							[
+								250,
+								0.6
+							],
+							[
+								340,
+								0
+							]
+						]
+					},
+					"gain": 0
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 30
+			}
+		}
+	]
+}

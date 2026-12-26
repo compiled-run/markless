@@ -1,0 +1,145 @@
+{
+	"event": "build-storage-radio-mango",
+	"range": [
+		6800,
+		8600
+	],
+	"loudness": -7,
+	"bitrate": 64,
+	"takes": [
+		{
+			"take": "a",
+			"says": "98.6, Radio Mango comes in: about seven and a half seconds of a real recording through a station's compressor and a car door speaker: the Hawaiian Quintette, Aloha Oe (Queen Lili'uokalani), Victor 1913: Hawaiian voices in harmony over guitars and ukulele; each variation is a different phrase, held on the dial it plays once and fades",
+			"vary": {
+				"gain": 0
+			},
+			"layers": [
+				{
+					"files": [
+						"internet-archive/jukebox-133081-aloha-oe.mp3@70100+7700",
+						"internet-archive/jukebox-133081-aloha-oe.mp3@61740+7700",
+						"internet-archive/jukebox-133081-aloha-oe.mp3@79260+7700"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 120,
+							"q": 0.6
+						},
+						{
+							"type": "highpass",
+							"freq": 108,
+							"q": 0.8
+						},
+						{
+							"type": "peak",
+							"freq": 230,
+							"q": 0.9,
+							"gain": 2.5
+						},
+						{
+							"type": "peak",
+							"freq": 1500,
+							"q": 1.4,
+							"gain": 1.5
+						},
+						{
+							"type": "peak",
+							"freq": 3200,
+							"q": 2,
+							"gain": -1.5
+						},
+						{
+							"type": "lowpass",
+							"freq": 6000,
+							"q": 0.7
+						},
+						{
+							"type": "lowpass",
+							"freq": 6600,
+							"q": 0.6
+						}
+					]
+				}
+			],
+			"bus": {
+				"compress": {
+					"threshold": -20,
+					"ratio": 3,
+					"attack": 4,
+					"release": 160
+				},
+				"tail": -90,
+				"fade": 500,
+				"loop": 300
+			}
+		},
+		{
+			"take": "b",
+			"says": "98.6, Radio Mango comes in: about seven and a half seconds of a real recording through a station's compressor and a car door speaker: Prince's Orchestra, Aloha Oe (Queen Lili'uokalani), Columbia 1914: a light orchestra playing the Hawaiian farewell song; each variation is a different phrase, held on the dial it plays once and fades",
+			"vary": {
+				"gain": 0
+			},
+			"layers": [
+				{
+					"files": [
+						"internet-archive/jukebox-650263-aloha-oe.mp3@3340+7700",
+						"internet-archive/jukebox-650263-aloha-oe.mp3@36780+7700",
+						"internet-archive/jukebox-650263-aloha-oe.mp3@22060+7700"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 120,
+							"q": 0.6
+						},
+						{
+							"type": "highpass",
+							"freq": 108,
+							"q": 0.8
+						},
+						{
+							"type": "peak",
+							"freq": 230,
+							"q": 0.9,
+							"gain": 2.5
+						},
+						{
+							"type": "peak",
+							"freq": 1500,
+							"q": 1.4,
+							"gain": 1.5
+						},
+						{
+							"type": "peak",
+							"freq": 3200,
+							"q": 2,
+							"gain": -1.5
+						},
+						{
+							"type": "lowpass",
+							"freq": 6000,
+							"q": 0.7
+						},
+						{
+							"type": "lowpass",
+							"freq": 6600,
+							"q": 0.6
+						}
+					]
+				}
+			],
+			"bus": {
+				"compress": {
+					"threshold": -20,
+					"ratio": 3,
+					"attack": 4,
+					"release": 160
+				},
+				"tail": -90,
+				"fade": 500,
+				"loop": 300
+			}
+		}
+	]
+}

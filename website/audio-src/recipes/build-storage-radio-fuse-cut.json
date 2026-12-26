@@ -1,0 +1,49 @@
+{
+	"event": "build-storage-radio-fuse-cut",
+	"range": [
+		50,
+		900
+	],
+	"loudness": -1,
+	"takes": [
+		{
+			"take": "a",
+			"says": "The fuse let go and the power gone: Button Sounds camera-latch release with the soft low thump of a car speaker as the radio dies",
+			"vary": {
+				"gain": 0
+			},
+			"layers": [
+				{
+					"files": [
+						"buttons/camera-latch#up1",
+						"buttons/camera-latch#up2",
+						"buttons/camera-latch#up3"
+					]
+				},
+				{
+					"synth": {
+						"kind": "tone",
+						"freq": 95,
+						"to": 42,
+						"length": 120
+					},
+					"gain": -9,
+					"env": {
+						"attack": 2,
+						"decay": 90
+					},
+					"filters": [
+						{
+							"type": "lowpass",
+							"freq": 400
+						}
+					]
+				}
+			],
+			"bus": {
+				"tail": -50,
+				"fade": 15
+			}
+		}
+	]
+}

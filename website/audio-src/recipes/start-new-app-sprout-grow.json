@@ -1,0 +1,42 @@
+{
+	"event": "start-new-app-sprout-grow",
+	"range": [
+		150,
+		400
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "New leaves: three real handfuls of fern and plant leaves rustled, cut short, one per drawing of the seedling",
+			"vary": {
+				"pitch": 1,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/770112.mp3@5900+260",
+						"freesound/770112.mp3@13880+260",
+						"freesound/770112.mp3@14610+230"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 250
+						}
+					],
+					"env": {
+						"attack": 2,
+						"hold": 80,
+						"decay": 170
+					},
+					"gain": 0
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 20
+			}
+		}
+	]
+}

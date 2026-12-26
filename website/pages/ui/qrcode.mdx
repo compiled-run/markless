@@ -13,7 +13,7 @@ import Callout from '../../components/docs/callout.tsui';
 `qrcode` draws a string as a QR code. Use it for a link a phone can scan, a pairing code, or a
 two-factor setup secret.
 
-```tsrx
+```tsui
 import { qrcode } from '@markless/ui';
 
 export default function Scan() @{
@@ -42,9 +42,9 @@ path. If `value` changes later, the pattern changes with it.
 
 This family writes no `ui-*` attributes. Nothing about a code changes while a person uses the page.
 
-## Size and colour
+## Size and color
 
-The whole code is one `<path>`, so `fill` sets its colour. The `width` and `height` you give
+The whole code is one `<path>`, so `fill` sets its color. The `width` and `height` you give
 `qrcode.patternsvg`, or your CSS, set its size. The `viewBox` holds the squares alone, with no
 margin.
 

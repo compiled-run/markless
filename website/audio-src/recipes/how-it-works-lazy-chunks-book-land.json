@@ -1,0 +1,19 @@
+{
+	"event": "how-it-works-lazy-chunks-book-land",
+	"range": [150, 450],
+	"takes": [
+		{
+			"take": "a",
+			"says": "The book lands on the wooden display stand: the loudest knock in a real recording of books handled in a bookcase (Caitlin_100), board on wood, about 300 ms",
+			"vary": { "pitch": 0.4, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/365527.mp3@2370+320"],
+					"filters": [{ "type": "highpass", "freq": 70 }],
+					"env": { "attack": 3, "hold": 160, "decay": 150 }
+				}
+			],
+			"bus": { "tail": -46, "fade": 20 }
+		}
+	]
+}

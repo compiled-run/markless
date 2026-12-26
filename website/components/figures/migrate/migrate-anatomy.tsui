@@ -3,6 +3,7 @@ import { computed, state } from '@markless/core';
 import { completesAt, describe, FOOTERS, focusRow, ghostFor, interrupt, JS, labelOf, MAX_TYPED, openSentence, PAGE, pickAgent, print, printAll, printing, reportOf, ROUTES, ROWS, type Run, screen, sent, servedBy, showsFooter, START, submit, TICK_MS, tour, TOUR_START, type Tour } from './model.ts';
 import { art } from './migrate.art.ts';
 import { recall, remember } from '../create/history.ts';
+import { THINGS } from '../../docs/sound.ts';
 
 const FOOT = art.rows[ROWS - 1]!.matrix;
 
@@ -82,6 +83,8 @@ export default function MigrateAnatomy() @{
 		>
 			<input
 				class="line-in"
+				data-sound={THINGS.terminalKey}
+				data-sound-keys="any"
 				type="text"
 				aria-label={label}
 				maxlength={MAX_TYPED}

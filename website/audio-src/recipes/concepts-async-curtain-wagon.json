@@ -1,0 +1,20 @@
+{
+	"event": "concepts-async-curtain-wagon",
+	"range": [1200, 1700],
+	"loudness": -4,
+	"takes": [
+		{
+			"take": "a",
+			"says": "Wagon on the boards: 1.5 s of real castors rolling over a wooden floor, rising as the stagehand pushes the set piece on from the wings and easing off as he stops beside the old one (the cue light's 1500 ms)",
+			"vary": { "pitch": 0.6, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/443055.mp3@200+1500", "freesound/443055.mp3@1000+1500", "freesound/443055.mp3@500+1500"],
+					"filters": [{ "type": "highpass", "freq": 80 }],
+					"env": { "points": [[0, 0], [200, 0.8], [1100, 1], [1500, 0]] }
+				}
+			],
+			"bus": { "tail": -46, "fade": 40 }
+		}
+	]
+}

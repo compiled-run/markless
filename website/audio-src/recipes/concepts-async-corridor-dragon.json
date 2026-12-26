@@ -1,0 +1,20 @@
+{
+	"event": "concepts-async-corridor-dragon",
+	"range": [900, 1900],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Sleeping dragon: one real dragon snore, pitched down a little, about 1.4 s, as the Dragon's Hoard fades in with its Zzz",
+			"vary": { "pitch": 0.6, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/536476.mp3@1300+1500", "freesound/536476.mp3@5500+1500", "freesound/536476.mp3@7700+1500"],
+					"pitch": -2,
+					"filters": [{ "type": "lowpass", "freq": 6000 }],
+					"env": { "points": [[0, 0], [120, 0.7], [700, 1], [1500, 0]] }
+				}
+			],
+			"bus": { "tail": -46, "fade": 60 }
+		}
+	]
+}

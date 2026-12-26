@@ -1,0 +1,45 @@
+{
+	"event": "reading-tsui-steps-6-crash",
+	"range": [
+		400,
+		1100
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "A named move: the same kit's real crash cymbal, cut to about a second, as he throws his wings out",
+			"vary": {
+				"pitch": 0.25,
+				"gain": 0.8
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/581472.mp3@0+1000"
+					],
+					"gain": 0,
+					"env": {
+						"points": [
+							[
+								0,
+								1
+							],
+							[
+								500,
+								0.7
+							],
+							[
+								1000,
+								0
+							]
+						]
+					}
+				}
+			],
+			"bus": {
+				"tail": -44,
+				"fade": 20
+			}
+		}
+	]
+}

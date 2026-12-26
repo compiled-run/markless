@@ -1,0 +1,72 @@
+{
+	"event": "build-shared-debug-detent",
+	"range": [
+		20,
+		400
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Button Sounds: hi75-knob, a small knob's click; each 15\u00b0 notch of a debug slider",
+			"vary": {
+				"gain": 0
+			},
+			"layers": [
+				{
+					"files": [
+						"buttons/hi75-knob#down1",
+						"buttons/hi75-knob#down2",
+						"buttons/hi75-knob#down3"
+					],
+					"gain": 0
+				}
+			],
+			"bus": {
+				"tail": -50,
+				"fade": 10
+			}
+		},
+		{
+			"take": "b",
+			"says": "Button Sounds: rival-3-middle, a mouse wheel's notch; each 15\u00b0 notch of a debug slider",
+			"vary": {
+				"gain": 0
+			},
+			"layers": [
+				{
+					"files": [
+						"buttons/rival-3-middle#down1",
+						"buttons/rival-3-middle#down2",
+						"buttons/rival-3-middle#down3"
+					],
+					"gain": 0
+				}
+			],
+			"bus": {
+				"tail": -50,
+				"fade": 10
+			}
+		},
+		{
+			"take": "c",
+			"says": "Button Sounds: treadmill-flinty, a hard plastic tick; each 15\u00b0 notch of a debug slider",
+			"vary": {
+				"gain": 0
+			},
+			"layers": [
+				{
+					"files": [
+						"buttons/treadmill-flinty#down1",
+						"buttons/treadmill-flinty#down2",
+						"buttons/treadmill-flinty#down3"
+					],
+					"gain": 0
+				}
+			],
+			"bus": {
+				"tail": -50,
+				"fade": 10
+			}
+		}
+	]
+}

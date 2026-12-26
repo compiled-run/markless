@@ -1,0 +1,35 @@
+{
+	"event": "how-it-works-the-big-idea-dusty-gulp",
+	"range": [
+		300,
+		600
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "A real vacuum cleaner's suck rising as something blocks the nozzle: a sock going into Dusty",
+			"vary": {
+				"pitch": 0.15,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/159347.mp3@11050+480",
+						"freesound/159347.mp3@13880+460",
+						"freesound/159347.mp3@6380+460"
+					],
+					"env": {
+						"attack": 30,
+						"hold": 250,
+						"decay": 180
+					}
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 40
+			}
+		}
+	]
+}

@@ -1,0 +1,20 @@
+{
+	"event": "build-elements-wish-desk-snap",
+	"range": [25, 350],
+	"takes": [
+		{
+			"take": "a",
+			"says": "A real dry twig snapping in the air between finger and thumb: a sharp crack and the fibres tearing, nothing under it; one recording per variation, 150 to 200 ms",
+			"vary": { "pitch": 0.5, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/763612.mp3@2195+160", "freesound/322416.mp3@80+190", "freesound/447965.mp3@1220+200"],
+					"filters": [{ "type": "highpass", "freq": 220 }],
+					"env": { "attack": 0.2, "hold": 15, "decay": 150 },
+					"gain": 0
+				}
+			],
+			"bus": { "tail": -46, "fade": 20 }
+		}
+	]
+}

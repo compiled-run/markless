@@ -1,0 +1,57 @@
+{
+	"event": "home-name-peel",
+	"range": [
+		150,
+		360
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Tape peeled off paper: real painter's tape pulled off a surface, about 300 ms, as each taped note lifts and flies off in 620 ms",
+			"vary": {
+				"pitch": 0.6,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/383856.mp3@3310+300",
+						"freesound/383856.mp3@3640+300",
+						"freesound/383856.mp3@3900+300"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 250
+						}
+					],
+					"env": {
+						"points": [
+							[
+								0,
+								0.6
+							],
+							[
+								40,
+								1
+							],
+							[
+								220,
+								0.7
+							],
+							[
+								300,
+								0
+							]
+						]
+					},
+					"gain": 0
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 30
+			}
+		}
+	]
+}

@@ -1,0 +1,49 @@
+{
+	"event": "shared-r4b-town-snore",
+	"range": [
+		600,
+		1500
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Asleep at the inn: one real man's snore, breathing in, about 1.2 s, while the room is dark",
+			"vary": {
+				"pitch": 0.3,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/432996.mp3@380+1220"
+					],
+					"env": {
+						"points": [
+							[
+								0,
+								0.6
+							],
+							[
+								200,
+								1
+							],
+							[
+								1000,
+								0.8
+							],
+							[
+								1220,
+								0
+							]
+						]
+					},
+					"gain": 0
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 40
+			}
+		}
+	]
+}

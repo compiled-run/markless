@@ -1,0 +1,50 @@
+{
+	"event": "build-components-children4-phone-slide",
+	"range": [
+		60,
+		300
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "A screen sliding across glass: three real soft swishes, high-passed and kept short, about 180 ms, matching the 260 ms spring after the finger lets go",
+			"vary": {
+				"pitch": 0.6,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/394101.mp3@0+190",
+						"freesound/393811.mp3@5+200",
+						"freesound/393814.mp3@0+195"
+					],
+					"pitch": 3,
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 900
+						},
+						{
+							"type": "lowpass",
+							"freq": 9000
+						}
+					],
+					"env": {
+						"points": [
+							[0, 0],
+							[30, 0.8],
+							[70, 1],
+							[180, 0]
+						]
+					},
+					"gain": -4
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 20
+			}
+		}
+	]
+}

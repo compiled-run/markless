@@ -1,0 +1,61 @@
+{
+	"event": "build-components-toys-release",
+	"range": [25, 400],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Gears let go: the moment a real wound-up wind-up toy is put down and its gears start to run, cut to 250 ms, as the toy you wound is let go",
+			"vary": { "pitch": 0.5, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/118816.mp3@5880+250", "freesound/118816.mp3@5900+250", "freesound/118816.mp3@5920+250"],
+					"filters": [{ "type": "highpass", "freq": 200 }],
+					"env": { "points": [[0, 1], [200, 0.7], [250, 0]] },
+					"gain": 0
+				}
+			],
+			"bus": { "tail": -46, "fade": 20 }
+		},
+		{
+			"take": "b",
+			"says": "Motor start: the first whirr of a real wind-up drum robot's motor before its first step, cut to 250 ms",
+			"vary": { "pitch": 0.5, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/652735.mp3@250+250", "freesound/652735.mp3@270+250", "freesound/652735.mp3@290+250"],
+					"filters": [{ "type": "highpass", "freq": 150 }],
+					"env": { "points": [[0, 0.6], [40, 1], [200, 0.8], [250, 0]] },
+					"gain": 0
+				}
+			],
+			"bus": { "tail": -46, "fade": 20 }
+		},
+		{
+			"take": "c",
+			"says": "Pawl click: one real ratchet click from a wind-up mechanism, three semitones down, the catch letting the spring go",
+			"vary": { "pitch": 0.5, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/445966.mp3@4+80", "freesound/445966.mp3@176+80", "freesound/445966.mp3@386+100"],
+					"pitch": -3,
+					"env": { "attack": 0.2, "hold": 10, "decay": 80 },
+					"gain": 0
+				}
+			],
+			"bus": { "tail": -46, "fade": 15 }
+		},
+		{
+			"take": "d",
+			"says": "Spring starts: the first ticks of a real wind-up spring starting to unwind, cut to 220 ms",
+			"vary": { "pitch": 0.5, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/734580.mp3@800+220", "freesound/734580.mp3@820+220", "freesound/734580.mp3@840+220"],
+					"env": { "points": [[0, 1], [180, 0.8], [220, 0]] },
+					"gain": 0
+				}
+			],
+			"bus": { "tail": -46, "fade": 15 }
+		}
+	]
+}

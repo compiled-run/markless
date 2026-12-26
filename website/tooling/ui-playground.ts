@@ -1058,7 +1058,7 @@ function trimEdge(runs: readonly Run[], char: string, side: 'end' | 'start'): re
 
 /** The colour class alone: a piece cut off a run keeps its colour, not its hover. */
 function colourOf(run: Run): string | undefined {
-	const kept = (run.class ?? '').replace(/\btsrx-hover\b/, '').trim();
+	const kept = (run.class ?? '').replace(/\btsui-hover\b/, '').trim();
 	return kept === '' ? undefined : kept;
 }
 
@@ -1230,9 +1230,9 @@ function hintFor(control: PlaygroundControl): string {
 							<lucide.circlehelp class="ico" aria-hidden="true" />
 						</tooltip.trigger>
 						<tooltip.content class="pg-tip">
-							<span class="tsrx-tip-title"><span class="tsrx-tip-code">${control.prop}</span></span>
-							<span class="tsrx-tip-body">{${quote(control.doc)}}</span>
-							<span class="tsrx-tip-type">{${quote(control.type)}}</span>
+							<span class="tsui-tip-title"><span class="tsui-tip-code">${control.prop}</span></span>
+							<span class="tsui-tip-body">{${quote(control.doc)}}</span>
+							<span class="tsui-tip-type">{${quote(control.type)}}</span>
 						</tooltip.content>
 					</tooltip.root>`;
 }

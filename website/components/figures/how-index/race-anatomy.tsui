@@ -1,6 +1,5 @@
 // The shadcn/ui docs home, original and Markless port, side by side: race them on a 3G phone and watch what each executes before its first click works.
 import { computed, state } from '@markless/core';
-import CoverageAnatomy from './coverage-anatomy.tsui';
 import { clock, describeRace, EXEC_KB, executedSoFar, FIRST_CLICK_S, fill, LIVE, ready, SOURCE, SPEED } from './race-model.ts';
 import { art } from './race.art.ts';
 
@@ -13,7 +12,6 @@ export default function RaceAnatomy() @{
 	let clickedOriginal = state(false);
 	let note = state('');
 	let hover = state('');
-	let mode = state('race');
 	let timer = state(0);
 	const origReady = computed(() => ready('original', ms));
 	const portReady = computed(() => ready('port', ms));
@@ -25,7 +23,7 @@ export default function RaceAnatomy() @{
 	const portClock = computed(() => (ms === 0 ? 'first click: not loaded yet' : portReady ? 'first click answered at ' + FIRST_CLICK_S.port + ' s' : 'loading… ' + clock('port', ms)));
 	const said = computed(() => note || describeRace(ms, { port: clickedPort, original: clickedOriginal }));
 	const caption = computed(() => {
-		if (hover === 'go:port') return portReady ? 'press it: one small chunk loads and runs' : 'not ready yet: the page is still loading';
+		if (hover === 'go:port') return portReady ? 'press it: one small file of code runs' : 'not ready yet: the page is still loading';
 		if (hover === 'go:original') return origReady ? 'press it: its code already ran at load' : 'not ready yet: the page is still loading';
 		if (hover === 'port') return 'Markless port: 153 kB run by the first click';
 		if (hover === 'original') return 'original (Next.js): 1,403 kB run by the first click';
@@ -70,13 +68,9 @@ export default function RaceAnatomy() @{
 	};
 	const keyOf = (target: EventTarget | null) => (target as Element | null)?.closest?.('[data-key]')?.getAttribute('data-key') ?? '';
 
-	<figure class="race" data-mode={mode}>
+	<figure class="race">
 		<div class="controls">
 			<button type="button" class="run" onClick={race}>{running ? 'Loading…' : ms ? 'Run it again' : 'Load on a 3G phone'}</button>
-			<div class="modes" role="group" aria-label="View">
-				<button type="button" aria-pressed={mode === 'race' ? 'true' : 'false'} onClick={() => (mode = 'race')}>Race</button>
-				<button type="button" aria-pressed={mode === 'coverage' ? 'true' : 'false'} onClick={() => (mode = 'coverage')}>Coverage</button>
-			</div>
 		</div>
 		<div class="race-view">
 			<button
@@ -140,16 +134,13 @@ export default function RaceAnatomy() @{
 					<text class="print kb" x={art.port.figures.x} y={art.port.figures.y - 2}>{portKb}</text>
 					<text class="hand clock" data-ready={origReady ? 'yes' : 'no'} x={art.original.chunk.x} y={art.original.chunk.y - 6}>{origClock}</text>
 					<text class="hand clock" data-ready={portReady ? 'yes' : 'no'} x={art.port.chunk.x} y={art.port.chunk.y - 6}>{portClock}</text>
-					<text class="code chunk" data-on={clickedPort ? 'yes' : 'no'} x={art.port.chunk.x + 190} y={art.port.chunk.y - 6}>+ 1 chunk on click</text>
+					<text class="hand chunk" data-on={clickedPort ? 'yes' : 'no'} x={art.port.figures.x + art.port.meter.w} y={art.port.figures.y - 2} text-anchor="end">+ one small file on click</text>
 				</svg>
 			</button>
 			<p class="hover-caption" aria-hidden="true">{caption}</p>
 		</div>
-		<div class="coverage-view">
-			<CoverageAnatomy />
-		</div>
 		<p class="links">
-			See it live: <a href={LIVE.port} rel="noopener" target="_blank">the Markless port</a> and <a href={LIVE.original} rel="noopener" target="_blank">the original</a>. Both are work-in-progress previews, not official shadcn/ui sites. Numbers: <a href={SOURCE}>the Markless README</a>, Chromium, both on Cloudflare, median of 3.
+			See it live: <a href={LIVE.port} rel="noopener" target="_blank">the Markless port</a> and <a href={LIVE.original} rel="noopener" target="_blank">the original</a>. Both are work-in-progress previews, not official shadcn/ui sites. Numbers from <a href={SOURCE}>the Markless README</a>.
 		</p>
 		<p class="sr" aria-live="polite">{said}</p>
 		<style>
@@ -443,25 +434,6 @@ export default function RaceAnatomy() @{
 				}
 			}
 
-			.modes {
-				display: flex;
-				gap: 0.3rem;
-			}
-
-			.modes button[aria-pressed='true'] {
-				background: var(--yellow);
-
-				html.dark & {
-					background: var(--yellow);
-					color: var(--on-accent);
-				}
-			}
-
-			.race[data-mode='race'] .coverage-view,
-			.race[data-mode='coverage'] .race-view {
-				display: none;
-			}
-
 			.scene .tiny {
 				font-size: 7px;
 			}
@@ -548,7 +520,7 @@ export default function RaceAnatomy() @{
 			}
 
 			.scene .chunk {
-				font-size: 11px;
+				font-size: 13px;
 				fill: color-mix(in srgb, var(--pink) 70%, #c0403c);
 			}
 

@@ -1,0 +1,69 @@
+{
+	"event": "router-pages-files4-ship-settle",
+	"range": [
+		80,
+		500
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "The hull settles on its keel blocks: a real heavy wood impact (Kenney impactWood_heavy) pitched down for the timber blocks, with a real heavy metal knock (Kenney impactMetal_heavy) low under it for the steel hull, about 350 ms",
+			"vary": {
+				"pitch": 0.5,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"impact/impactWood_heavy_000.ogg",
+						"impact/impactWood_heavy_002.ogg",
+						"impact/impactWood_heavy_004.ogg"
+					],
+					"pitch": -4,
+					"trim": [
+						0,
+						350
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 60
+						}
+					],
+					"env": {
+						"attack": 0.5,
+						"decay": 300
+					},
+					"gain": -2
+				},
+				{
+					"files": [
+						"impact/impactMetal_heavy_000.ogg",
+						"impact/impactMetal_heavy_003.ogg",
+						"impact/impactMetal_heavy_004.ogg"
+					],
+					"pitch": -7,
+					"trim": [
+						0,
+						300
+					],
+					"filters": [
+						{
+							"type": "lowpass",
+							"freq": 2500
+						}
+					],
+					"env": {
+						"attack": 0.5,
+						"decay": 260
+					},
+					"gain": -9
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 30
+			}
+		}
+	]
+}

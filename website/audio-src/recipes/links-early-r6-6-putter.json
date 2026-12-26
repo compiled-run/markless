@@ -1,0 +1,33 @@
+{
+	"event": "links-early-r6-6-putter",
+	"range": [
+		200,
+		350
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "The putter tapping the ball off the tee: a real putt (lmbubec), a soft tock",
+			"vary": {
+				"pitch": 0.3,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/119451.mp3@565+300"
+					],
+					"env": {
+						"attack": 2,
+						"hold": 80,
+						"decay": 200
+					}
+				}
+			],
+			"bus": {
+				"tail": -45,
+				"fade": 60
+			}
+		}
+	]
+}

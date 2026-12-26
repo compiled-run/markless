@@ -2,57 +2,94 @@ import PageMeta from '../../components/page-meta.tsui';
 import Subtitle from '../../components/docs/subtitle.tsui';
 import SiteNavbar from '../../components/docs/navbar/site-navbar.tsui';
 import Sidebar from '../../components/docs/sidebar.tsui';
-import DeviceAnatomy from '../../components/figures/native/device-anatomy.tsui';
+import Collapsible from '../../components/docs/collapsible.tsui';
+import SameChat from '../../components/figures/native-targets-chat/chat.tsui';
+import ViewLayers from '../../components/figures/native-targets-views/views.tsui';
 
 <SiteNavbar />
 <Sidebar />
 
-# Native targets, an early proof
+# Native targets
 
-<PageMeta time="2 min" assumes="state, events" />
+<PageMeta time="3 min" assumes="state, events" />
 
-<Subtitle text="Markless is built to compile one web-like component to any device. Today the web ships; iOS and macOS are early proofs." terms="component" />
+<Subtitle text="Markless is learning to turn your .tsui files into iOS and Android apps. It isn't ready for your apps yet." />
 
-```tsrx title="App.tsui"
+```tsui title="pages/settings.tsui, shortened"
 import { state } from '@markless/core';
+import { Link } from '@markless/router';
 
-export function Counter() @{
-	let count = state(0);
-
-	<button onClick={() => count++}>Count {count}</button>
+export default function Settings() @{
+	let on = state(false);
+	<main class="settings">
+		<title>Settings</title>
+		<h1>Notifications</h1>
+		<button onClick={() => (on = !on)}>
+			{on ? 'Alerts on' : 'Alerts off'}
+		</button>
+		<Link href="/help">Open help</Link>
+	</main>
 }
 ```
 
-This is the proof's real source. **`<button>`** becomes a native `UIButton` on iOS and an `NSButton` on macOS, and **`onClick`** runs in JavaScriptCore when you tap it.
+This file is one of Markless's own phone tests. It is built for the web, for iOS and for Android.
 
-## The views are native, not a web page
+## The same page on the web and on both phones
 
-Press **Debug View Hierarchy**, then search the layers for `WebView`:
+An app written three times, once for the web and once for each phone, slowly drifts apart. Markless builds all three from one file, and its tests check that each phone shows what the web shows.
 
-<DeviceAnatomy />
+Open a channel or send a reply on any screen. The same tap happens on the other two, and both phones are checked again.
 
-- The layers are the proof's own views: `UIWindow`, `UIView`, `UIStackView`, `UILabel`, `UIButton`.
-- There is no `WKWebView` anywhere, and a check script in the proof makes sure of it.
-- Tapping the button runs the handler, and the native button sets its own title.
+<SameChat />
 
-## How the proof works today
+Only each phone's own parts differ: its status bar, and a top bar with the page's `<title>` and a Back button. A browser shows that `<title>` on its tab.
 
-The plan the proof runs, its `artifact.json`, is written by hand. It lists the state, the views, the event and the text binding:
+<Collapsible summary="How is a phone checked against the web?">
 
-```json title="artifact.json, the event"
-{
-	"node": "host:button",
-	"authoredEvent": "onClick",
-	"semanticEvent": "activate",
-	"nativeEvent": "touchUpInside",
-	"symbolId": "symbol:counter.increment"
-}
-```
+The test runs your file in Chrome sized like a phone, on an iPhone simulator and on an Android emulator. Both are phones that run on a computer. It taps the same things on each, and after every tap each phone must show what Chrome shows.
 
-Not yet:
+Back is the one place a phone differs on purpose. It keeps the screen you go back to as you left it, as phone apps do. A browser starts that page over.
 
-- The compiler doesn't write `artifact.json`.
-- The proofs don't use `@markless/runtime`, and don't cover styling, lists, navigation or packaging.
-- Android, Windows and Linux are not started.
+</Collapsible>
 
-Want a device sooner? [Contributing](/contributing) shows where to start.
+## Your elements become the phone's own controls
+
+An app that only shows a web page inside it still feels like a web page. Markless turns each element into the phone's own view: the same buttons and text every other app on that phone is made of.
+
+Pull the pink tab to take this screen apart.
+
+<ViewLayers />
+
+Each layer is one element. The `<iframe>`, in yellow, is the one exception: it shows a web page, so it stays one.
+
+<Collapsible summary="What runs on the phone when someone taps?">
+
+A tap that only changes state, like `on = !on`, needs no JavaScript on the phone. The build turns it into a small instruction the phone follows.
+
+A tap that calls one of your own functions runs that function as JavaScript: in JavaScriptCore, the engine built into iOS, and in Hermes on Android. The screen is still made of the phone's own views.
+
+</Collapsible>
+
+<Collapsible summary="How does a phone use my CSS?">
+
+When the app is built, your `<style>` blocks go through Dragon, the CSS engine Markless uses. Dragon turns them into each phone's own style settings, so colors, borders and fonts match what Chrome shows.
+
+</Collapsible>
+
+## What works today
+
+You can't build your own phone app yet: there is no command for it. These already run in Markless's own phone tests:
+
+- state, events, `@if`, `@for`, components and `storage()`
+- several pages, with links, Back, and opening a page from its address
+- your CSS, through Dragon
+- `@markless/ui` components such as toggle, tabs and accordion, unchanged
+- the camera, location, sharing and vibration, from `@markless/device`
+
+<Collapsible summary="How does a phone app ask to use the camera?">
+
+Call `camera()` from `@markless/device`, and the build writes each phone's permission request for you. iOS also shows the user a sentence saying why the app wants the camera, so the build stops until your `app.json` gives one.
+
+</Collapsible>
+
+Not every `@markless/ui` component runs on a phone yet. Want to help? [Contributing](/contributing) shows where to start.

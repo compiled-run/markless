@@ -1,0 +1,37 @@
+{
+	"event": "links-early-r6-6-land",
+	"range": [
+		150,
+		300
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "The ball dropping onto the turf by the flag: a soft real impact (Kenney), dull and short",
+			"vary": {
+				"pitch": 0.3,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"impact/impactSoft_medium_000.ogg",
+						"impact/impactSoft_medium_001.ogg",
+						"impact/impactSoft_medium_002.ogg"
+					],
+					"gain": -4,
+					"filters": [
+						{
+							"type": "lowpass",
+							"freq": 2500
+						}
+					]
+				}
+			],
+			"bus": {
+				"tail": -45,
+				"fade": 60
+			}
+		}
+	]
+}

@@ -1,0 +1,47 @@
+{
+	"event": "tooling-type-checking-shop-potion",
+	"range": [
+		80,
+		400
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "The glass potion flask set down on the wooden counter: a Kenney light glass impact on a soft light wood knock",
+			"vary": {
+				"pitch": 0.6,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"impact/impactGlass_light_000.ogg",
+						"impact/impactGlass_light_001.ogg",
+						"impact/impactGlass_light_003.ogg"
+					],
+					"gain": 0
+				},
+				{
+					"files": [
+						"impact/impactWood_light_000.ogg",
+						"impact/impactWood_light_001.ogg",
+						"impact/impactWood_light_002.ogg"
+					],
+					"trim": [
+						0,
+						140
+					],
+					"env": {
+						"attack": 0.5,
+						"decay": 120
+					},
+					"gain": -9
+				}
+			],
+			"bus": {
+				"tail": -50,
+				"fade": 30
+			}
+		}
+	]
+}

@@ -1,3 +1,4 @@
+import Collapsible from '../../components/docs/collapsible.tsui';
 import Subtitle from '../../components/docs/subtitle.tsui';
 import PageMeta from '../../components/page-meta.tsui';
 import SiteNavbar from '../../components/docs/navbar/site-navbar.tsui';
@@ -9,58 +10,916 @@ import RunnerFigure from '../../components/figures/testing/runner-figure.tsui';
 
 # Testing
 
-<PageMeta time="3 min" assumes="state,events" />
+<PageMeta time="2 min" assumes="state,events" />
 
-<Subtitle text="A browser test puts your component in a real browser, clicks its elements the way a visitor would, and checks what the page shows." terms="component elements" />
+<Subtitle text="A browser test presses your component's buttons in a real browser and checks what the page shows." terms="component" />
 
-```ts title="todo.browser.ts"
+```ts title="coin-block.browser.ts"
 import { render } from '@markless/vitest-browser';
 import { expect, test } from 'vite-plus/test';
 import { page } from 'vite-plus/test/browser';
-import TodoItem from './TodoItem.tsui';
+import CoinBlock from './coin-block.tsui';
 
-test('a click marks it done', async () => {
-	await render(TodoItem);
-	const item = page.getByRole('button', { name: /buy milk/i });
-	await item.click();
-	await expect.element(item).toHaveTextContent('Buy milk: done');
+test('a bump pops one coin', async () => {
+	await render(CoinBlock);
+	const block = page.getByRole('button', { name: 'Coin block' });
+	await block.click();
+	const score = page.getByRole('status');
+	await expect.element(score).toHaveTextContent('Coins: 1');
 });
 ```
 
-**`render(TodoItem)`** puts the component on a real page. **`page.getByRole`** finds the button the way a visitor would, by its role and name. **`click()`** presses it, and **`expect.element`** waits until it reads `Buy milk: done`.
+- **`render(CoinBlock)`** puts the component on a real page.
+- **`page.getByRole`** finds the button by its name, the words a screen reader says for it. `'status'` finds the `<output>` that shows the score.
+- **`click()`** presses the button, so its own function runs.
+- **`expect.element`** checks that the score now reads `Coins: 1`.
 
-## A test clicks a real button
+## A test catches a broken button before your users do
 
-A *browser test* runs in Chromium, so a click runs your real handler. Press **Run**, then click the handler to break it and run again:
+A broken button looks like a working one until someone presses it. A test presses it on every run and says what it expected and what it found.
 
-<RunnerFigure />
+This robot runs `test.ts` on the Skip ad button from [Events](/concepts/events). Press the button on its chest.
 
-- With the handler working, the row goes green.
-- With it broken, the text never changes and the test fails at its `expect`, printing what it expected and what it found.
+<Code bleed resultSize={45} lines={9} entry="robot.tsui" steps={[{ label: "Press the button on the robot's chest.", shows: 'Failed: expected “starts in 0 seconds”, found “Your video starts in 10 seconds. Skip ad”' }, { label: 'In skip-ad.tsui, change `seconds += 5` to `seconds = 0`, then press the robot again.', source: 'seconds = 0' }]}>
+```ts title="test.ts"
+import type { Robot }
+	from './robot.tsui';
 
-## The component is plain Markless
-
-This is the `TodoItem` the test clicks. Change it, and watch the result:
-
-<Code steps={[{ label: 'Rename the item to `Buy bread`.', shows: 'Buy bread: to do' }, { label: 'Start it done.', source: 'state(true)' }]}>
-```tsrx title="TodoItem.tsui"
+export function test(robot: Robot) {
+	robot.press('Skip ad');
+	robot.expect('starts in 0 seconds');
+}
+```
+```tsui title="skip-ad.tsui"
 import { state } from '@markless/core';
 
-export default function TodoItem() @{
-	let done = state(false);
+export default function SkipAd() @{
+	let seconds = state(5);
 
-	<button onClick={() => (done = !done)}>
-		Buy milk: {done ? 'done' : 'to do'}
-	</button>
+	function skip() {
+		// every single time 🙄
+		seconds += 5;
+	}
+
+	<section>
+		<p>
+			Your video starts
+			in {seconds} seconds.
+		</p>
+		<button onClick={skip}>
+			Skip ad
+		</button>
+	</section>
+}
+```
+```tsui title="robot.tsui"
+import {
+	computed,
+	element,
+	state,
+} from '@markless/core';
+import SkipAd from './skip-ad.tsui';
+import { test } from './test.ts';
+
+export type Robot = {
+	press(name: string): void;
+	expect(text: string): void;
+};
+
+type Step =
+	| { press: string }
+	| { expect: string };
+type Phase = 'ready' | 'reach' | 'back'
+	| 'read' | 'pass' | 'fail';
+
+// The test's steps, in the order it wrote them.
+function read() {
+	const steps: Step[] = [];
+	test({
+		press: (press) => steps.push({ press }),
+		expect: (expect) => steps.push({ expect }),
+	});
+	return steps;
+}
+const steps = read();
+
+export default function RobotPlayer() @{
+	const tv = element<HTMLDivElement>();
+	let runs = state(0);
+	let at = state(0);
+	let phase = state<Phase>('ready');
+	let report = state('Press me to run the test.');
+
+	const running = computed(() =>
+		['reach', 'back', 'read'].includes(phase));
+
+	// A test finds a button by its name.
+	const find = (name: string) =>
+		[...tv.querySelectorAll('button')].find(
+			(button) => button.innerText === name,
+		);
+
+	const shown = () =>
+		tv.innerText.trim().replace(/\s+/g, ' ');
+
+	function fail(why: string) {
+		report = `Failed: ${why}`;
+		phase = 'fail';
+	}
+
+	function next() {
+		const step = steps[at];
+		if (!step) {
+			if (phase !== 'read') report = 'Passed';
+			phase = 'pass';
+		} else if ('expect' in step) {
+			report = 'Reading the screen…';
+			phase = 'read';
+		} else if (find(step.press)) {
+			report = `Pressing “${step.press}”…`;
+			phase = 'reach';
+		} else {
+			fail(`no button named “${step.press}”`);
+		}
+	}
+
+	function start() {
+		runs++;
+		at = 0;
+		next();
+	}
+
+	// Each step happens when the arm gets there.
+	function arrive() {
+		const step = steps[at];
+		if (!step || !running) return;
+		if (phase === 'reach' && 'press' in step) {
+			find(step.press)?.click();
+			phase = 'back';
+			return;
+		}
+		if ('expect' in step) {
+			const seen = shown();
+			if (!seen.includes(step.expect)) {
+				const want = `expected “${step.expect}”`;
+				return fail(`${want}, found “${seen}”`);
+			}
+			report = `Passed: found “${step.expect}”`;
+		}
+		at++;
+		next();
+	}
+
+	<section
+		class="robot-player"
+		data-phase={phase}
+	>
+		<div class="room">
+			<div class="tv" el={tv}>
+				@for (const run of [runs]; key run) {
+					<SkipAd />
+				}
+			</div>
+			<div class="robot">
+				<i class="thumb" />
+				{/* a new arm restarts its motion */}
+				@for (const id of [at + phase]; key id) {
+					<i
+						class="arm"
+						onAnimationEnd={arrive}
+					/>
+				}
+				<button
+					class="power"
+					aria-label="Run the test"
+					disabled={running}
+					onClick={start}
+				/>
+			</div>
+			<p class="says">{report}</p>
+		</div>
+	</section>
+}
+```
+```css title="style.css"
+@property --aim {
+	syntax: '<angle>';
+	inherits: false;
+	initial-value: 90deg;
+}
+
+@property --out {
+	syntax: '<number>';
+	inherits: true;
+	initial-value: 0;
+}
+
+/* The room is 244 units wide and 240 tall. */
+.robot-player {
+	container-type: inline-size;
+	font-family: 'Shantell Sans', sans-serif;
+}
+
+.robot-player .room {
+	--u: calc(100cqw / 244);
+	position: relative;
+	aspect-ratio: 244 / 240;
+	background-image:
+		url(/examples/ink/robot-player-room.svg);
+	background-size: 100% 100%;
+}
+
+.robot-player .tv {
+	position: absolute;
+	left: calc(10 * var(--u));
+	top: calc(58 * var(--u));
+	width: calc(114 * var(--u));
+	height: calc(82 * var(--u));
+	overflow: hidden;
+	color: #2d2a24;
+	font-size: calc(7.2 * var(--u));
+	line-height: 1.25;
+}
+
+.robot-player .tv p {
+	position: absolute;
+	left: calc(5 * var(--u));
+	bottom: calc(4 * var(--u));
+	width: calc(68 * var(--u));
+	margin: 0;
+	font-weight: 700;
+}
+
+.robot-player .tv button {
+	all: unset;
+	position: absolute;
+	right: calc(4 * var(--u));
+	bottom: calc(4 * var(--u));
+	padding: calc(2 * var(--u)) calc(4 * var(--u));
+	border: 2px solid;
+	border-radius: 3px;
+	background: #f4f1ea;
+	white-space: nowrap;
+}
+
+.robot-player .tv::after {
+	content: '';
+	position: absolute;
+	inset: 0 0 auto;
+	height: 3px;
+	background: var(--pink);
+	box-shadow: 0 0 8px 2px var(--pink);
+	opacity: 0;
+}
+
+.robot-player .robot {
+	position: absolute;
+	left: calc(150 * var(--u));
+	top: calc(44 * var(--u));
+	width: calc(94 * var(--u));
+	height: calc(156 * var(--u));
+	background-image:
+		url(/examples/ink/robot-player-body.svg);
+	background-size: 100% 100%;
+	pointer-events: none;
+}
+
+.robot-player .robot > *,
+.robot-player .robot::before,
+.robot-player .robot::after {
+	position: absolute;
+	background-repeat: no-repeat;
+}
+
+/* Faces: wait, press, read, pass, fail. */
+.robot-player .robot::before {
+	content: '';
+	left: calc(8 * var(--u));
+	top: 0;
+	width: calc(72 * var(--u));
+	height: calc(80 * var(--u));
+	background-image:
+		url(/examples/ink/robot-player-head.svg);
+	background-size: 500% 100%;
+	background-position-x:
+		calc(var(--face, 0) * 25%);
+}
+
+.robot-player:is(
+		[data-phase='reach'],
+		[data-phase='back']
+	) {
+	--face: 1;
+}
+
+.robot-player[data-phase='read'] {
+	--face: 2;
+}
+
+.robot-player[data-phase='pass'] {
+	--face: 3;
+	--up: 1;
+}
+
+.robot-player[data-phase='fail'] {
+	--face: 4;
+}
+
+.robot-player .robot::after {
+	content: '';
+	left: 0;
+	top: calc(26 * var(--u));
+	width: calc(94 * var(--u));
+	height: calc(16 * var(--u));
+	background-image:
+		url(/examples/ink/robot-player-steam.svg),
+		url(/examples/ink/robot-player-steam.svg);
+	background-size: calc(20 * var(--u)) 100%;
+	background-position: 0 0, 100% 0;
+	opacity: 0;
+}
+
+.robot-player[data-phase='fail'] .robot::after {
+	opacity: 1;
+}
+
+.robot-player .thumb {
+	left: calc(70 * var(--u));
+	top: calc(52 * var(--u));
+	width: calc(24 * var(--u));
+	height: calc(78 * var(--u));
+	background-image:
+		url(/examples/ink/robot-player-wave.svg);
+	background-size: 200% 100%;
+	background-position-x:
+		calc(var(--up, 0) * 100%);
+}
+
+/* The arm turns, then its forearm slides out. */
+.robot-player .arm {
+	left: calc(4 * var(--u));
+	top: calc(84 * var(--u));
+	width: calc(27 * var(--u));
+	height: calc(12 * var(--u));
+	transform-origin: calc(6 * var(--u)) 50%;
+	rotate: var(--aim);
+	animation: 1ms both;
+}
+
+.robot-player .arm::before,
+.robot-player .arm::after {
+	content: '';
+	position: absolute;
+	background: 0 0 / 100% 100% no-repeat;
+}
+
+.robot-player .arm::before {
+	left: calc(5 * var(--u));
+	top: calc(-2 * var(--u));
+	width: calc(35 * var(--u));
+	height: calc(15 * var(--u));
+	background-image:
+		url(/examples/ink/robot-player-fore.svg);
+	translate: calc(var(--out) * var(--u)) 0;
+}
+
+.robot-player .arm::after {
+	inset: 0;
+	background-image:
+		url(/examples/ink/robot-player-upper.svg);
+}
+
+.robot-player[data-phase='reach'] .arm {
+	--ms: 800ms;
+	animation-name: robot-player-reach;
+}
+
+.robot-player[data-phase='back'] .arm {
+	--ms: 600ms;
+	animation-name: robot-player-back;
+}
+
+.robot-player[data-phase='read'] .arm {
+	--ms: 1400ms;
+	animation-name: robot-player-wait;
+}
+
+.robot-player[data-phase='fail'] .arm {
+	--ms: 700ms;
+	animation-name: robot-player-point;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.robot-player .arm {
+		animation-duration: var(--ms);
+	}
+
+	.robot-player[data-phase='read'] .tv::after {
+		animation:
+			robot-player-scan 1100ms 150ms both;
+	}
+
+	.robot-player[data-phase='pass'] .robot {
+		animation: robot-player-hop 700ms 100ms;
+	}
+
+	.robot-player[data-phase='fail'] .robot {
+		animation: robot-player-shake 500ms;
+	}
+
+	.robot-player[data-phase='fail'] .robot::after {
+		animation: robot-player-steam 700ms 3 both;
+	}
+}
+
+@keyframes robot-player-reach {
+	55% { --aim: 184deg; --out: 5; }
+	80% { --aim: 184deg; --out: 17; }
+	to { --aim: 184deg; --out: 19.5; }
+}
+
+@keyframes robot-player-back {
+	from { --aim: 184deg; --out: 19.5; }
+	35% { --aim: 184deg; --out: 3; }
+}
+
+@keyframes robot-player-wait {
+	to { --aim: 90deg; }
+}
+
+@keyframes robot-player-point {
+	50% { --aim: 182deg; --out: 11; }
+	70% { --aim: 182deg; --out: 7; }
+	to { --aim: 182deg; --out: 9; }
+}
+
+@keyframes robot-player-scan {
+	from { opacity: 1; }
+	to {
+		opacity: 1;
+		translate: 0 calc(80 * var(--u));
+	}
+}
+
+@keyframes robot-player-hop {
+	30% { translate: 0 calc(-7 * var(--u)); }
+	55% { translate: 0; }
+	75% { translate: 0 calc(-3 * var(--u)); }
+}
+
+@keyframes robot-player-shake {
+	20%, 60% { translate: calc(-1.5 * var(--u)) 0; }
+	40%, 80% { translate: calc(1.5 * var(--u)) 0; }
+}
+
+@keyframes robot-player-steam {
+	from {
+		opacity: 0;
+		translate: 0 calc(5 * var(--u));
+	}
+	40% { opacity: 1; }
+}
+
+.robot-player :is(.power, .tv button) {
+	--glow: var(--yellow);
+	--blur: 6px;
+}
+
+.robot-player :is(.power, .tv button):enabled {
+	cursor: pointer;
+	filter: drop-shadow(0 0 1px var(--glow))
+		drop-shadow(0 0 1px var(--glow))
+		drop-shadow(0 0 var(--blur) var(--glow));
+}
+
+.robot-player :is(.power, .tv button):is(
+		:hover,
+		:focus-visible
+	) {
+	--glow: var(--pink);
+	--blur: 10px;
+	outline: none;
+}
+
+.robot-player .power {
+	all: unset;
+	position: absolute;
+	left: calc(32 * var(--u));
+	top: calc(92 * var(--u));
+	width: calc(24 * var(--u));
+	height: calc(24 * var(--u));
+	border-radius: 50%;
+	background-image:
+		url(/examples/ink/robot-player-power.svg);
+	background-size: 100% 100%;
+	pointer-events: auto;
+}
+
+.robot-player .power:is(:active, :disabled) {
+	scale: 0.9;
+}
+
+.robot-player .says {
+	position: absolute;
+	left: calc(7 * var(--u));
+	top: calc(4 * var(--u));
+	display: flex;
+	align-items: center;
+	width: calc(144 * var(--u));
+	min-height: calc(36 * var(--u));
+	margin: 0;
+	font-size: max(10px, calc(7 * var(--u)));
+	font-weight: 700;
+	line-height: 1.25;
+}
+
+.robot-player[data-phase='fail'] .says {
+	color: #d0455b;
+}
+
+.robot-player[data-phase='pass'] .says {
+	color: #2f9a4a;
 }
 ```
 </Code>
 
-Rename it, and the test above fails too: it still expects `Buy milk: done`.
+The robot did what a test does: it pressed Skip ad by its name, then read the screen. In a real test, `click()` is the press and `expect.element` is the read.
+
+## You test the component you ship
+
+A test of a stand-in built only for testing can pass while the real component is broken. The test at the top of this page renders `coin-block.tsui`, the same file this level uses.
+
+Bump the coin block.
+
+<Code bleed resultSize={45} lines={13} entry="level.tsui" steps={[{ label: 'Bump the coin block.', shows: 'found “Coins: 1”' }, { label: 'In coin-block.tsui, change `coins++` to `coins += 5`, then bump the block.', source: 'coins += 5' }]}>
+```tsui title="coin-block.tsui"
+import { state } from '@markless/core';
+
+export default function CoinBlock() @{
+	let coins = state(0);
+	let isEmpty = state(false);
+
+	function bump() {
+		if (isEmpty) return;
+		coins++;
+		isEmpty = true;
+	}
+
+	<div class="coin-block">
+		<output>Coins: {coins}</output>
+		<button
+			class={isEmpty ? 'empty' : 'full'}
+			aria-label="Coin block"
+			onClick={bump}
+		>
+			@if (isEmpty) {
+				<i class="coin" />
+			}
+		</button>
+	</div>
+}
+```
+```tsui title="level.tsui"
+import {
+	computed,
+	element,
+	state,
+} from '@markless/core';
+import CoinBlock
+	from './coin-block.tsui';
+
+// What the test at the top expects.
+const expected = 'Coins: 1';
+
+// One coin, so later jumps bonk.
+function pose(jump: number) {
+	if (jump === 0) return 'stand';
+	return jump === 1 ? 'hit' : 'bonk';
+}
+
+export default function Level() @{
+	const game = element<HTMLDivElement>();
+	let hops = state(0);
+	let found = state('');
+
+	const verdict = computed(() =>
+		found.includes(expected)
+			? 'pass'
+			: 'fail',
+	);
+
+	// Read the screen when he lands.
+	function land() {
+		found = game.innerText.trim();
+	}
+
+	<section class="coin-level">
+		<div class="world">
+			<div
+				class="game"
+				el={game}
+				onClick={() => hops++}
+			>
+				<CoinBlock />
+			</div>
+
+			{/* each jump is a new jumper */}
+			@for (const hop of [hops]; key hop) {
+				<i
+					class="jumper"
+					data-pose={pose(hop)}
+					onAnimationEnd={land}
+				/>
+			}
+
+			<p class="test">
+				The test expects “{expected}”
+				@if (found) {
+					<b
+						class="stamp"
+						data-verdict={verdict}
+					>
+						{verdict}
+						<small>
+							found “{found}”
+						</small>
+					</b>
+				}
+			</p>
+		</div>
+	</section>
+}
+```
+```css title="style.css"
+/* The level is 240 units wide and 240 tall. */
+.coin-level {
+	container-type: inline-size;
+	font-family: 'Shantell Sans', sans-serif;
+	font-weight: 700;
+}
+
+.coin-level .world {
+	--u: calc(100cqw / 240);
+	position: relative;
+	aspect-ratio: 1;
+	overflow: hidden;
+	background:
+		url(/examples/ink/coin-level-world.svg)
+		0 0 / 100% 100%;
+}
+
+.coin-level :is(output, button, .jumper, .test) {
+	position: absolute;
+	box-sizing: border-box;
+}
+
+.coin-level output {
+	left: calc(6 * var(--u));
+	top: calc(6 * var(--u));
+	width: calc(88 * var(--u));
+	height: calc(24 * var(--u));
+	padding-left: calc(22 * var(--u));
+	align-content: center;
+	background:
+		url(/examples/ink/coin-level-hud.svg)
+		0 0 / 100% 100%;
+	font-size: max(10px, calc(11 * var(--u)));
+	pointer-events: none;
+}
+
+.coin-level button {
+	all: unset;
+	position: absolute;
+	left: calc(106 * var(--u));
+	top: calc(70 * var(--u));
+	width: calc(28 * var(--u));
+	height: calc(28 * var(--u));
+	background:
+		url(/examples/ink/coin-level-block.svg)
+		0 0 / 200% 100%;
+	cursor: pointer;
+	user-select: none;
+}
+
+.coin-level .full {
+	--glow: var(--yellow);
+	filter: drop-shadow(0 0 1px var(--glow))
+		drop-shadow(0 0 1px var(--glow))
+		drop-shadow(0 0 6px var(--glow));
+}
+
+.coin-level button:is(:hover, :focus-visible) {
+	--glow: var(--pink);
+	outline: none;
+}
+
+.coin-level .empty {
+	background-position-x: 100%;
+	animation: coin-level-bump 1ms both;
+}
+
+.coin-level .empty:focus-visible {
+	filter: drop-shadow(0 0 4px var(--pink));
+}
+
+.coin-level .coin {
+	position: absolute;
+	left: calc(6 * var(--u));
+	top: calc(-21 * var(--u));
+	width: calc(16 * var(--u));
+	height: calc(20 * var(--u));
+	background:
+		url(/examples/ink/coin-level-coin.svg)
+		0 0 / 100% 100%;
+	pointer-events: none;
+	opacity: 0;
+	animation: coin-level-pop 1ms both;
+}
+
+/* Poses: stand, jump, dizzy, cheer. */
+.coin-level .jumper {
+	left: calc(81 * var(--u));
+	top: calc(126 * var(--u));
+	width: calc(48 * var(--u));
+	height: calc(75 * var(--u));
+	background:
+		url(/examples/ink/coin-level-jumper.svg)
+		0 0 / 400% 100%;
+	pointer-events: none;
+}
+
+.coin-level [data-pose='hit'] {
+	animation: coin-level-hit 1ms both;
+}
+
+.coin-level [data-pose='bonk'] {
+	animation: coin-level-bonk 1ms both;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.coin-level .empty {
+		animation-duration: 300ms;
+	}
+
+	.coin-level .coin {
+		animation-duration: 760ms;
+		animation-delay: 130ms;
+	}
+
+	.coin-level [data-pose='hit'] {
+		animation-duration: 600ms;
+	}
+
+	.coin-level [data-pose='bonk'] {
+		animation-duration: 1400ms;
+	}
+
+	.coin-level .stamp {
+		animation: coin-level-stamp 220ms both;
+	}
+}
+
+@keyframes coin-level-hit {
+	from {
+		background-position-x: 33.333%;
+		animation-timing-function: ease-out;
+	}
+	22% {
+		translate: 0 calc(-28 * var(--u));
+		animation-timing-function: ease-in;
+	}
+	85% {
+		background-position-x: 33.333%;
+		translate: 0;
+	}
+	86%, to {
+		background-position-x: 100%;
+		translate: 0;
+	}
+}
+
+@keyframes coin-level-bonk {
+	from {
+		background-position-x: 33.333%;
+		animation-timing-function: ease-out;
+	}
+	10% {
+		background-position-x: 33.333%;
+		translate: 0 calc(-28 * var(--u));
+		animation-timing-function: ease-in;
+	}
+	11% {
+		background-position-x: 66.667%;
+	}
+	40% {
+		translate: 0;
+	}
+	85% {
+		background-position-x: 66.667%;
+		translate: 0;
+	}
+	86%, to {
+		background-position-x: 0%;
+		translate: 0;
+	}
+}
+
+@keyframes coin-level-bump {
+	0%, 43% {
+		background-position-x: 0%;
+		translate: 0;
+	}
+	44% {
+		background-position-x: 100%;
+		translate: 0;
+	}
+	60% {
+		translate: 0 calc(-6 * var(--u));
+	}
+}
+
+@keyframes coin-level-pop {
+	from {
+		opacity: 0;
+		translate: 0 calc(8 * var(--u));
+		rotate: y 0deg;
+		animation-timing-function: ease-out;
+	}
+	6% {
+		opacity: 1;
+	}
+	45% {
+		translate: 0 calc(-34 * var(--u));
+		animation-timing-function: ease-in;
+	}
+	85% {
+		opacity: 1;
+		translate: 0 calc(-6 * var(--u));
+	}
+	to {
+		opacity: 0;
+		translate: 0 calc(-6 * var(--u));
+		rotate: y 1080deg;
+	}
+}
+
+@keyframes coin-level-stamp {
+	from {
+		opacity: 0;
+		scale: 1.8;
+	}
+}
+
+/* The test's tag, hung from the top. */
+.coin-level .test {
+	left: calc(126 * var(--u));
+	top: 0;
+	width: calc(110 * var(--u));
+	min-height: calc(69 * var(--u));
+	margin: 0;
+	padding: calc(16 * var(--u)) calc(8 * var(--u))
+		calc(3 * var(--u));
+	background:
+		url(/examples/ink/coin-level-tag.svg)
+		0 0 / 100% 100%;
+	font-size: max(10px, calc(9 * var(--u)));
+	line-height: 1.2;
+	text-align: center;
+}
+
+.coin-level .stamp {
+	display: grid;
+	place-content: center;
+	width: calc(94 * var(--u));
+	height: calc(26 * var(--u));
+	margin: calc(2 * var(--u)) auto 0;
+	background:
+		url(/examples/ink/coin-level-stamp.svg)
+		0 0 / 200% 100%;
+	color: light-dark(#2f9a4a, #6fcf7f);
+	font-size: max(10px, calc(10 * var(--u)));
+	line-height: 1;
+	text-transform: uppercase;
+	rotate: -5deg;
+}
+
+.coin-level .stamp small {
+	font-size: 0.7em;
+	text-transform: none;
+}
+
+.coin-level [data-verdict='fail'] {
+	background-position-x: 100%;
+	color: light-dark(#d0455b, #ff8f8f);
+}
+```
+</Code>
+
+After the change, players get five coins, and so does the test. It fails: it expected `Coins: 1` and found `Coins: 5`.
 
 ## Set it up once
 
-The starters don't include this yet. In an app from `npm create markless`, add the packages and a browser:
+The starters don't include browser testing yet. In an app from `npm create markless`, add the test packages and a browser for them to use:
 
 ```bash
 npm install -D @markless/vitest-browser playwright \
@@ -68,7 +927,7 @@ npm install -D @markless/vitest-browser playwright \
 npx playwright install chromium
 ```
 
-A new app's `vite-plus` 1.3.0 runs Vitest 5.0.5, and `@vitest/browser-playwright` must match it exactly.
+*Vitest* is the program that runs your tests. A new app's `vite-plus` 1.3.0 runs Vitest 5.0.5, and `@vitest/browser-playwright` must match it exactly. Save this beside `package.json`:
 
 ```ts title="vitest.config.ts"
 import { markless } from '@markless/core/vite';
@@ -90,59 +949,24 @@ export default defineProject({
 });
 ```
 
-Put both files in `src/`, and run `npx vp test run --config vitest.config.ts`.
+Put `coin-block.tsui` and `coin-block.browser.ts` in `src/`, then run `npx vp test run --config vitest.config.ts`. Vitest shows each test as a row: green when it passes, red when it fails.
+
+<RunnerFigure />
 
 - `expect.element` keeps checking until the text matches or it times out, so a change that lands a moment after the click still passes.
 - Each test starts on an empty page: the package removes what it mounted after every test.
 
-## Server pages use `renderSSR`
+## Test a page that arrives as HTML with `renderSSR`
 
-If your app renders its pages on a server, use `renderSSR(TodoItem)` instead of `render`. It renders the component to HTML on the test server and puts that HTML in the page, and your test clicks the same button.
+If your app sends pages as finished HTML before any script runs, test them that way: write `renderSSR(CoinBlock)` in place of `render(CoinBlock)`.
 
-- `testSSR()` must come before `markless()` in the config. Without it, `renderSSR()` throws `was not transformed`.
-- Write `renderSSR(TodoItem)` by name, with a component from its own `.tsui` file and no props. A helper that gets `renderSSR` passed in as a value skips the rewrite and throws.
+Markless turns the component into HTML and puts that HTML on the page. Your test then presses the same button, and the same function runs.
 
-## Test an API route without a server
+<Collapsible sprite="bulb" summary="Why does renderSSR() throw “was not transformed”?">
 
-An [API route](/router/api-routes)'s default export is a plain function, so a test can import it and call it with a context it builds. The app's one `vite.config.ts` runs the test: a new app's `test` script is `vp test`, and it needs no second config.
+- **`testSSR()` is missing** from the config's `plugins`.
+- **`renderSSR` was not called by name.** Write `renderSSR(CoinBlock)` with a component from its own `.tsui` file and no props. A helper that is handed `renderSSR` as a value throws the same error.
 
-```ts title="test/orders.test.ts"
-import type { EndpointHttpContext } from '@markless/router';
-import { expect, test } from 'vite-plus/test';
-import createOrder from '../api/orders.post.ts';
-import { orders } from '../server/store.ts';
-
-function context(request: Request): EndpointHttpContext {
-	return {
-		request,
-		url: new URL(request.url),
-		params: {},
-		locals: {},
-		response: { headers: new Headers() },
-	};
-}
-
-test('POST /api/orders saves the order', async () => {
-	const request = new Request('http://localhost/api/orders', {
-		method: 'POST',
-		body: JSON.stringify({ item: 'bolts' }),
-	});
-	const response = await createOrder(context(request));
-	expect(response.status).toBe(201);
-	expect(orders).toEqual(['bolts']);
-});
-```
-
-- The test calls your function directly. It skips what the server adds around it, such as the 403 for a [write from another site](/router/api-routes#writes-from-other-sites-are-refused).
-- A test run starts no server and loads none of your Nitro plugins. A module in `server/` that needs a setting can get it from a setup file, which runs before the test imports it:
-
-```ts title="vite.config.ts"
-export default defineConfig({
-	plugins: [markless(), router()],
-	test: { setupFiles: ['test/setup.ts'] },
-});
-```
-
-- A module in `server/`, a [loader](/router/data#keep-the-database-on-the-server) that reads `import.meta.env.SSR`, and a `.tsui` component are imported the same way. Tests run as server code, so the loader takes its server half.
+</Collapsible>
 
 [Diagnostics](/tooling/diagnostics) reads what Markless says when something fails to build.

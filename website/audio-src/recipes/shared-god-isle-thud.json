@@ -1,0 +1,57 @@
+{
+	"event": "shared-god-isle-thud",
+	"range": [
+		150,
+		600
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "The coconut lands: a real heavy thing dropped on sand, one dull low thud, cut to about 400 ms and pitched up a little for a coconut-sized fall",
+			"vary": {
+				"pitch": 0.8,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/683788.mp3@1290+420",
+						"freesound/683788.mp3@3290+420",
+						"freesound/683788.mp3@9220+420"
+					],
+					"pitch": 2,
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 45
+						},
+						{
+							"type": "lowpass",
+							"freq": 5000
+						}
+					],
+					"env": {
+						"points": [
+							[
+								0,
+								1
+							],
+							[
+								120,
+								0.7
+							],
+							[
+								420,
+								0
+							]
+						]
+					}
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 60
+			}
+		}
+	]
+}
