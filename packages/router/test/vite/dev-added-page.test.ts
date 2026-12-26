@@ -39,15 +39,17 @@ const status = async (path: string) => {
 test('a page added while the dev server runs opens, also after a page file the router refuses', async () => {
 	const browser = await launchBrowser(chromium);
 	try {
-		const page = await browser.newPage();
-		await page.goto(dev.origin);
+		// The server reloads every open page when one is added, so this tab stays open and each new page gets its own.
+		await (await browser.newPage()).goto(dev.origin);
 		const opens = async (file: string, source: string, title: string) => {
 			const path = `/${file.replace(/\.\w+$/, '')}`;
 			expect(await status(path)).toBe(404);
 			await writeFile(join(root, 'pages', file), source);
 			await expect.poll(() => status(path), { timeout: 15_000, message: dev.output() }).toBe(200);
+			const page = await browser.newPage();
 			await page.goto(dev.origin + path);
 			expect(await page.locator('h1').textContent()).toBe(title);
+			await page.close();
 		};
 		await opens('written.mdx', '# Written\n', 'Written');
 		await opens('component.tsui', component('Component'), 'Component');
