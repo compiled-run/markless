@@ -95,7 +95,7 @@ const BUNDLER_SWAPS: Readonly<Record<string, string>> = {
 const BUNDLER_SWAP_SOURCE = new RegExp(
 	`^(?:${[...Object.keys(BUNDLER_SWAPS), 'node:path']
 		.map((source) => source.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&'))
-		.join('|')})$`,
+		.join('|')})$|(?:^|/)event-loop\\.ts$`,
 );
 
 // The playground compiles for the browser only, so the bundler never builds a server page's inline scripts there.
@@ -155,6 +155,7 @@ export function codeCompilerSwaps(): Plugin {
 				// The bundler's hooks run in the worker over an in-memory copy of the block's source.
 				if (source === 'node:path')
 					return (await this.resolve('pathe', importer, { skipSelf: true }))?.id ?? null;
+				if (/(?:^|\/)event-loop\.ts$/.test(source)) return `${CODE_DIR}bundler-shims.ts`;
 				return BUNDLER_SWAPS[source] ?? null;
 			},
 		},

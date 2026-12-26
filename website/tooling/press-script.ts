@@ -3,7 +3,7 @@ import type { Plugin } from 'vite';
 import { asset } from '../site-base.ts';
 import { smallScript } from './small-scripts.ts';
 import { SOUNDS } from '../components/docs/sound.ts';
-import { listenForPresses, listenFromFirstEvent, sheetsFor, type Voices } from '../components/docs/sound-listener.ts';
+import { listenForPresses, listenForUnlock, sheetsFor, type Voices } from '../components/docs/sound-listener.ts';
 import { takesOf } from '../components/docs/soundboard/all-takes.ts';
 import { PAGES } from '../components/docs/sounds/index.ts';
 import type { SoundSheet } from '../components/docs/sounds/sheet.ts';
@@ -48,10 +48,13 @@ export function pressFiles(trials: boolean): { files: Map<string, string>; press
 	const folder = `assets/sounds-${fnv(written.flat().join('\n'))}/`;
 	const sheets = { folder: asset(folder), pages: [...new Set(tables.map(({ page }) => page))].filter((page) => page !== '*') };
 	const voices: Voices = { ...SOUNDS, sheets };
-	const listener = smallScript('press.js', `(${listenFromFirstEvent.toString()})(document, ${JSON.stringify(voices)}, ${sheetsFor.toString()}, ${listenForPresses.toString()});`);
+	const listener = smallScript('press.js', `((voices) => (${listenForPresses.toString()})(document, voices, (${sheetsFor.toString()})(document, voices)))(${JSON.stringify(voices)});`);
 	const press = `assets/press-${fnv(listener)}.js`;
 	return { files: new Map([[press, listener], ...written.map(([name, text]) => [folder + name, text] as const)]), press, sheets };
 }
+
+/** The script the page inlines, which fetches the listener at `press`. */
+export const unlockScript = (press: string) => smallScript('unlock.js', `(${listenForUnlock.toString()})(document, ${JSON.stringify(asset(press))});`);
 
 export function pressScriptFile(): Plugin {
 	let base = '/';
@@ -79,7 +82,7 @@ export function pressScriptFile(): Plugin {
 		},
 		load: {
 			filter: { id: /^\0virtual:press-sounds$/ },
-			handler: () => `export const PRESS_FILE = ${JSON.stringify(press)};\nexport const SHEETS = ${JSON.stringify(sheets)};\n`,
+			handler: () => `export const UNLOCK = ${JSON.stringify(unlockScript(press))};\nexport const SHEETS = ${JSON.stringify(sheets)};\n`,
 		},
 		generateBundle() {
 			if (this.environment?.config.consumer !== 'client') return;

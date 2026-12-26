@@ -2,6 +2,8 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { describeSwap, landing, NAMED, NUMBER, RESET, SUSPECTS, swap } from './model.ts';
 import { drawing } from './scene.ts';
+import { compactArt } from '../../ink/compact-path.ts';
+import { spriteArt } from '../../ink/sprite.ts';
 
 const art = drawing();
 const page = readFileSync(new URL('../../../../pages/_lists-key-1.mdx', import.meta.url), 'utf8');
@@ -82,11 +84,14 @@ describe('one lineup, two slips', () => {
 
 describe('frozen art', () => {
 	it('freezes the drawing into a plain-data module the compiler can read (run with -u after editing)', async () => {
+		// The arrows stay path data: one is drawn in along its length.
+		const sprite = spriteArt(compactArt(art), new Set(['number', 'name']));
 		const module = `// Written by number-three.test.ts from scene.ts. Run the figure tests with -u to refresh.
 import type { drawing } from './scene.ts';
 
-export const art: ReturnType<typeof drawing> = ${JSON.stringify(art, null, '\t')};
+export const art: ReturnType<typeof drawing> = ${JSON.stringify(sprite.art, null, '\t')};
 `;
 		await expect(module).toMatchFileSnapshot('./number-three.art.ts');
+		await expect(sprite.svg).toMatchFileSnapshot('./number-three.ink.svg');
 	});
 });

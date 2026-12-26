@@ -4,6 +4,7 @@ import { capture } from '../../ink/pointer.ts';
 import { describeSwap, landing, NAMED, NONE, NUMBER, RESET, swap } from './model.ts';
 import { inkIn, inOrder, settle } from './motion.ts';
 import { art } from './number-three.art.ts';
+import INK from './number-three.ink.svg?url';
 
 const START = art.suspects;
 const COUNT = START.length;
@@ -167,13 +168,13 @@ export default function NumberThreeAnatomy() @{
 		<div el={scene} class="scene">
 			<div class="stage">
 				<svg class="wall" viewBox={'0 0 ' + art.width + ' ' + art.height} aria-hidden="true">
-					<path class="hatch" d={art.wall.band} />
-					<path class="pencil" d={art.wall.guides} />
-					<path class="rule" d={art.wall.ruled} />
-					<path class="rule thin" d={art.wall.ruledThin} />
-					<path class="ink" d={art.wall.ink} />
-					<path class="hatch" d={art.wall.floor} />
-					<path class="ink" d={art.wall.tape} />
+					<use class="hatch" href={INK + art.wall.band} />
+					<use class="pencil" href={INK + art.wall.guides} />
+					<use class="rule" href={INK + art.wall.ruled} />
+					<use class="rule thin" href={INK + art.wall.ruledThin} />
+					<use class="ink" href={INK + art.wall.ink} />
+					<use class="hatch" href={INK + art.wall.floor} />
+					<use class="ink" href={INK + art.wall.tape} />
 					<text class="number" x={art.wall.numbers[0]} y={art.wall.numberY}>1</text>
 					<text class="number" x={art.wall.numbers[1]} y={art.wall.numberY}>2</text>
 					<text class="number" x={art.wall.numbers[2]} y={art.wall.numberY}>3</text>
@@ -207,22 +208,22 @@ export default function NumberThreeAnatomy() @{
 							<input class="mark" type="checkbox" tabindex="-1" hidden />
 
 							<svg class="person" viewBox={art.box} aria-hidden="true">
-								<path class="alarm wash" d={suspect.alarm.wash} />
-								<path class="shade" d={suspect.shadow} />
-								<path class="paper" d={suspect.fill} />
-								<path class="kraft" d={suspect.kraft} />
-								<path class="hatch" d={suspect.tone} />
-								<path class="ink" d={suspect.dark} />
-								<path class="ink" d={suspect.ink} />
-								<path class="ink calm" d={suspect.calm} />
-								<path class="card" d={suspect.held.paper} />
-								<path class="paper" d={suspect.held.hands} />
-								<path class="ink" d={suspect.held.ink} />
+								<use class="alarm wash" href={INK + suspect.alarm.wash} />
+								<use class="shade" href={INK + suspect.shadow} />
+								<use class="paper" href={INK + suspect.fill} />
+								<use class="kraft" href={INK + suspect.kraft} />
+								<use class="hatch" href={INK + suspect.tone} />
+								<use class="ink" href={INK + suspect.dark} />
+								<use class="ink" href={INK + suspect.ink} />
+								<use class="ink calm" href={INK + suspect.calm} />
+								<use class="card" href={INK + suspect.held.paper} />
+								<use class="paper" href={INK + suspect.held.hands} />
+								<use class="ink" href={INK + suspect.held.ink} />
 								<text class="name" x={suspect.held.nameX} y={suspect.held.nameY}>{suspect.name}</text>
 								<g class="alarm">
-									<path class="paper" d={suspect.alarm.mouth} />
-									<path class="drop" d={suspect.alarm.drop} />
-									<path class="ink" d={suspect.alarm.ink} />
+									<use class="paper" href={INK + suspect.alarm.mouth} />
+									<use class="drop" href={INK + suspect.alarm.drop} />
+									<use class="ink" href={INK + suspect.alarm.ink} />
 								</g>
 							</svg>
 
@@ -235,8 +236,8 @@ export default function NumberThreeAnatomy() @{
 			<div class="slips">
 				<div class="slip">
 					<svg viewBox={art.slip.box} preserveAspectRatio="none" aria-hidden="true">
-						<path class="paper" d={art.slip.paper} />
-						<path class="ink" d={art.slip.ink} />
+						<use class="paper" href={INK + art.slip.paper} />
+						<use class="ink" href={INK + art.slip.ink} />
 					</svg>
 					<p>It was number 3.</p>
 					<code>key i</code>
@@ -244,8 +245,8 @@ export default function NumberThreeAnatomy() @{
 
 				<div class="slip">
 					<svg viewBox={art.slip.box} preserveAspectRatio="none" aria-hidden="true">
-						<path class="paper" d={art.slip.paper} />
-						<path class="ink" d={art.slip.ink} />
+						<use class="paper" href={INK + art.slip.paper} />
+						<use class="ink" href={INK + art.slip.ink} />
 					</svg>
 					<p>It was Mr Moss.</p>
 					<code>key suspect.id</code>

@@ -41,27 +41,6 @@ export function sheetsFor(doc: Document, voices: Voices): SheetAt {
 }
 
 /**
- * Loads the page's sheet now and runs `listen`, the press listener, at the reader's first event: until then the browser
- * lets nothing sound. The window hears an event before the document does, so the listener hears that first event too.
- * Self-contained, since the page loads its source.
- */
-export function listenFromFirstEvent(doc: Document, voices: Voices, sheets: typeof sheetsFor, listen: typeof listenForPresses): void {
-	const view = doc.defaultView!;
-	const sheetAt = sheets(doc, voices);
-	// Pressed before this file arrived, or a browser that cannot say.
-	if (view.navigator.userActivation?.hasBeenActive !== false) return listen(doc, voices, sheetAt);
-	sheetAt(view.location.pathname);
-	const first = new AbortController();
-	const start = () => {
-		first.abort();
-		listen(doc, voices, sheetAt);
-	};
-	// `blur` is the page's only word of a press inside a result frame, which lets this page sound as well.
-	for (const type of ['pointerover', 'pointerdown', 'pointerup', 'keydown', 'focusin', 'click', 'input', 'popstate', 'blur'])
-		view.addEventListener(type, start, { capture: true, signal: first.signal });
-}
-
-/**
  * Listens in `doc`, the docs page or a playground's result frame, and sends each sounding press or moment to the
  * page's `[data-sound-hub]` as `soundpress` events: a press now and its release when the same pointer or key comes
  * up, as the library advises; a moment's press and release at once; a looping moment's start, and its stop when it
@@ -696,12 +675,13 @@ export function listenForPresses(doc: Document, voices: Voices, sheetAt: SheetAt
 
 /**
  * Starts the page's audio context inside the reader's gesture, as WebKit requires (a touchend, pointerup, click or
- * keydown), and loads `listener`, the page's press listener, straight away at low priority without holding up the parse;
- * a press before it runs is silent but still unlocks. Small and self-contained, since the page
- * inlines its source.
+ * keydown). Fetches `listener`, the page's press listener, and the sheet its parent element names in `data-sounds` straight
+ * away at low priority, and runs the listener at the reader's first event: until then the browser lets nothing sound.
+ * It runs inside that event, ahead of the document, so it hears that event too; one still on its way runs when it lands.
+ * Small and self-contained, since the page inlines its source.
  */
 export function listenForUnlock(doc: Document, listener?: string): void {
-	const listening = doc as Document & { __soundUnlock?: true; __soundPresses?: true };
+	const listening = doc as Document & { __soundUnlock?: true };
 	if (listening.__soundUnlock) return;
 	listening.__soundUnlock = true;
 	const view = doc.defaultView!;
@@ -721,17 +701,21 @@ export function listenForUnlock(doc: Document, listener?: string): void {
 	};
 	for (const type of ['pointerup', 'touchend', 'click', 'keydown']) doc.addEventListener(type, unlock, true);
 	if (!listener) return;
-	let asked = false;
-	const load = () => {
-		if (asked || listening.__soundPresses) return;
-		asked = true;
+	let source = '';
+	// Waiting for the page's load event left the first press silent on a slow connection.
+	const ahead = (url: string) => view.fetch(url, { priority: 'low' }).then((response) => (response.ok ? response.text() : ''), () => '');
+	void ahead(listener).then((text) => void (source = text));
+	const sheet = doc.currentScript?.parentElement?.dataset.sounds;
+	if (sheet) void ahead(sheet);
+	const first = new AbortController();
+	const start = () => {
+		first.abort();
 		const script = doc.createElement('script');
-		script.async = true;
-		script.setAttribute('fetchpriority', 'low');
-		script.src = listener;
+		if (source) script.textContent = source;
+		else script.src = listener;
 		doc.head.append(script);
 	};
-	// Fetched straight away at low priority: waiting for the page's load event left the first press silent on a slow connection.
-	load();
-	for (const type of ['pointerdown', 'keydown']) doc.addEventListener(type, load, { capture: true, once: true });
+	// `blur` is the page's only word of a press inside a result frame, which lets this page sound as well.
+	for (const type of ['pointerover', 'pointerdown', 'pointerup', 'keydown', 'focusin', 'click', 'input', 'popstate', 'blur'])
+		view.addEventListener(type, start, { capture: true, signal: first.signal });
 }

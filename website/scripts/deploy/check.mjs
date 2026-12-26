@@ -63,6 +63,24 @@ const PRESSES = [
 			);
 		},
 	},
+	{
+		page: '/concepts/state',
+		does: 'edit the Beanshop playground, which compiles in the browser; the result shows the new words',
+		async run(page) {
+			const block = page.locator('.code-block', { has: page.locator('.beanshop') });
+			await block.scrollIntoViewIfNeeded();
+			await block.getByRole('textbox').first().click();
+			await page.waitForTimeout(3000);
+			const code = block.getByRole('textbox').first();
+			await code.fill((await code.inputValue()).replace('Add to cart', 'Put in the bag'));
+			await page
+				.frameLocator('iframe.code-frame')
+				.locator('button', { hasText: 'Put in the bag' })
+				.or(block.locator('.beanshop button', { hasText: 'Put in the bag' }))
+				.first()
+				.waitFor({ timeout: 20_000 });
+		},
+	},
 ];
 
 const freePort = () =>

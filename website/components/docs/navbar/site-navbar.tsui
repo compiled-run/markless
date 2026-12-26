@@ -7,12 +7,12 @@ import { art } from './theme-art.art.ts';
 import DocsSearch from '../search/docs-search.tsui';
 import { openDocsSearch, warmDocsSearch } from '../search/open.ts';
 import { playSound } from '../sound.ts';
-import { unlockScript } from '../sound-files.ts';
+import { sheetOf, unlockScript } from '../sound-files.ts';
 
 
 /** The site's header: a floating bar with two panels and the Migrate link on a wide screen, a top bar and a full-screen menu on a narrow one. */
 export default function SiteNavbar({ pathname }: { readonly pathname: string }) @{
-	<header class="site-navbar">
+	<header class="site-navbar" data-sounds={sheetOf(pathname)}>
 		<script>{unlockScript}</script>
 		<MobileMenu pathname={pathname} />
 		<DesktopNav pathname={pathname} />

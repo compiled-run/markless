@@ -1,6 +1,8 @@
 import { expect, test } from 'vitest';
 import { PAGES } from '../components/docs/sounds/index.ts';
-import { listenForPresses, listenFromFirstEvent, sheetsFor, type Voices } from '../components/docs/sound-listener.ts';
+import { asset } from '../site-base.ts';
+import { listenForUnlock } from '../components/docs/sound-listener.ts';
+import { sheetUrl } from '../components/docs/sheet-url.ts';
 import type { SoundSheet } from '../components/docs/sounds/sheet.ts';
 import { pressFiles, pressScriptFile, soundSheets } from './press-script.ts';
 
@@ -83,38 +85,51 @@ test('the listener carries no page sounds of its own', () => {
 	for (const { control } of home.entries) expect(listener).not.toContain(JSON.stringify(control));
 });
 
-function pageWith(userActivation?: { hasBeenActive: boolean }) {
+/** A page around the unlock script; `files` answers its fetches, and an appended script is what the browser would run. */
+function pageWith(files: Record<string, string>) {
 	const fetched: string[] = [];
+	const ran: { text: string; src: string }[] = [];
 	const view = Object.assign(new EventTarget(), {
-		navigator: { userActivation },
-		location: { pathname: '/ui/accordion' },
 		frameElement: null,
-		fetch: (url: string) => (fetched.push(url), Promise.resolve({ json: () => ({ entries: [], takes: {} }) })),
+		fetch: (url: string) => (fetched.push(url), Promise.resolve({ ok: url in files, text: () => Promise.resolve(files[url] ?? 'Not found') })),
 	});
-	const started: string[] = [];
-	const listen = ((_doc, _voices, sheetAt) => {
-		// What the listener asks for when it starts is the sheet already on its way.
-		sheetAt('/ui/accordion');
-		started.push('listener');
-	}) as typeof listenForPresses;
-	const voices = { sheets: { folder: '/s/', pages: ['/ui/accordion'] } } as unknown as Voices;
-	listenFromFirstEvent({ defaultView: view } as unknown as Document, voices, sheetsFor, listen);
-	return { view, fetched, started };
+	const doc = Object.assign(new EventTarget(), {
+		defaultView: view,
+		currentScript: { parentElement: { dataset: { sounds: '/s/ui-accordion.json' } } },
+		createElement: () => ({ textContent: '', src: '' }),
+		head: { append: (script: { textContent: string; src: string }) => ran.push({ text: script.textContent, src: script.src }) },
+	});
+	Object.assign(view, { document: doc });
+	listenForUnlock(doc as unknown as Document, '/press.js');
+	return { view, fetched, ran };
 }
+const settled = () => new Promise((resolve) => setTimeout(resolve));
 
-test("the page's sheet loads at once and the listener starts once, at the reader's first event", () => {
-	const { view, fetched, started } = pageWith({ hasBeenActive: false });
-	expect(fetched).toEqual(['/s/ui-accordion.json']);
-	expect(started).toEqual([]);
+test("the listener and the page's sheet are fetched at once, and the listener runs once, inside the reader's first event", async () => {
+	const { view, fetched, ran } = pageWith({ '/press.js': 'listen()', '/s/ui-accordion.json': '{}' });
+	expect(fetched).toEqual(['/press.js', '/s/ui-accordion.json']);
+	await settled();
 	view.dispatchEvent(new Event('scroll'));
-	expect(started).toEqual([]);
+	expect(ran).toEqual([]);
 	view.dispatchEvent(new Event('pointerdown'));
+	expect(ran).toEqual([{ text: 'listen()', src: '' }]);
 	view.dispatchEvent(new Event('click'));
-	expect(started).toEqual(['listener']);
-	expect(fetched).toHaveLength(1);
+	expect(ran).toHaveLength(1);
 });
 
-test('a page pressed before the listener arrived, or one that cannot say, starts it at once', () => {
-	expect(pageWith({ hasBeenActive: true }).started).toEqual(['listener']);
-	expect(pageWith().started).toEqual(['listener']);
+test('a listener still on its way, or one the fetch could not get, loads by its address at the first event', async () => {
+	const early = pageWith({ '/press.js': 'listen()' });
+	early.view.dispatchEvent(new Event('pointerdown'));
+	expect(early.ran).toEqual([{ text: '', src: '/press.js' }]);
+	const missing = pageWith({});
+	await settled();
+	missing.view.dispatchEvent(new Event('pointerdown'));
+	expect(missing.ran).toEqual([{ text: '', src: '/press.js' }]);
+});
+
+test("the navbar names each page's own sheet, or the one every page has", () => {
+	const names = new Set([...files.keys()].map(asset));
+	for (const page of [...sheets.pages, '/no-sounds-here']) expect(names, page).toContain(sheetUrl(sheets, page));
+	expect(sheetUrl(sheets, '/')).toContain('/home.json');
+	expect(sheetUrl(sheets, '/no-sounds-here')).toContain('/site.json');
 });

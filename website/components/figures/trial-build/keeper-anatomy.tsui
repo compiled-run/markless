@@ -11,7 +11,6 @@ export default function KeeperAnatomy() @{
 	let view = state<View>(START);
 	let said = state('');
 	let play = state('tour');
-	let seen = state('yes');
 	let markX = state(START.x);
 	let markY = state(START.y);
 	let aiming = state('no');
@@ -40,13 +39,6 @@ export default function KeeperAnatomy() @{
 
 	<figure
 		class="anatomy keeper"
-		onVisible={(event) => {
-			const watcher = new IntersectionObserver((entries) => {
-				seen = entries.at(-1)?.isIntersecting ? 'yes' : 'no';
-			});
-			watcher.observe(event.target as Element);
-			return () => watcher.disconnect();
-		}}
 		onKeyDown={(event) => {
 			if (event.key !== 'Escape') return;
 			play = 'touched';
@@ -58,7 +50,7 @@ export default function KeeperAnatomy() @{
 			said = describe(START);
 		}}
 	>
-		<svg class="scene" viewBox={'0 0 ' + art.view.w + ' ' + art.view.h} style={sceneStyle} data-beat={view.beat} data-pose={pose} data-shot={view.shots === 0 ? 'no' : 'yes'} data-play={play} data-seen={seen} data-aiming={aiming}>
+		<svg class="scene" viewBox={'0 0 ' + art.view.w + ' ' + art.view.h} style={sceneStyle} data-beat={view.beat} data-pose={pose} data-shot={view.shots === 0 ? 'no' : 'yes'} data-play={play} data-aiming={aiming}>
 			<use class="pencil" href={INK + art.pencil} />
 			<use class="ink" href={INK + art.pitch.lines} />
 			<use class="ink grass" href={INK + art.pitch.grass} />
@@ -509,7 +501,7 @@ export default function KeeperAnatomy() @{
 				opacity: 1;
 			}
 
-			.scene[data-play='tour'][data-seen='yes'] .ball-art {
+			.scene[data-play='tour'] .ball-art {
 				animation: rock 2600ms ease-in-out infinite;
 			}
 
