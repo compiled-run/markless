@@ -114,7 +114,11 @@ export function collectObjectAssign(node: CallExpression, state: WalkState): voi
 }
 
 // State a handler hands to a function that may change it in place; an unseen callee changes all of it.
-export function collectPassedStateWrites(node: CallExpression, state: WalkState): void {
+export function collectPassedStateWrites(
+	node: CallExpression,
+	state: WalkState,
+	certainty: 'known' | 'assumed' = 'assumed',
+): void {
 	if (state.currentFunctionSite !== 'handler' || !state.currentComponentName) return;
 	if (state.currentSharedDefinitionId) return;
 	const passedArguments = node.arguments.map((argument) => {
@@ -142,7 +146,10 @@ export function collectPassedStateWrites(node: CallExpression, state: WalkState)
 		const facts = shifted ? null : callee.facts;
 		const known = facts ? argumentWrites(facts, argumentIndex) : WHOLE_VALUE;
 		// Lowering refuses a known write to a value nothing may write, as it refuses the same write in the handler.
-		const writes = passed === 'writable' ? known : known.filter((write) => !write.assumed);
+		const writes =
+			passed === 'writable' && certainty === 'assumed'
+				? known
+				: known.filter((write) => !write.assumed);
 		if (writes.length === 0) return;
 		const source = expressionSource(value, state.source);
 		for (const write of writes)
@@ -457,6 +464,7 @@ export function collectWritesIn(node: Node, state: WalkState): void {
 	if (node.type === 'CallExpression') {
 		collectCollectionCall(node, state);
 		collectObjectAssign(node, state);
+		collectPassedStateWrites(node, state, 'known');
 	}
 
 	for (const child of childNodes(node)) collectWritesIn(child, state);
