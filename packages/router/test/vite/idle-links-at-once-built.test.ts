@@ -7,14 +7,14 @@ import { FRAGMENT_PATH_PREFIX } from '../../src/vite/fragment-navigation.ts';
 import { startBuiltServer } from '../../../../scripts/test-utils/built-server.ts';
 import { launchBrowser } from '../../../../scripts/test-utils/browser.ts';
 import { buildFixture } from '../support/fixture-build.ts';
+import { pressUnanswered } from '../support/press-unanswered.ts';
 
 // The links in view when a page goes idle are fetched together, so one server answer after load every one of them
-// is on hand: on a server taking 400 ms per page, a press then shows its page within 100 ms.
+// is on hand: a press then shows its page while the server answers nothing.
 
 vi.setConfig({ testTimeout: 60_000 });
 
 const ANSWER_MS = 400;
-const SHOWN_WITHIN_MS = 100;
 const packagesRoot = resolve(import.meta.dirname, '../../..');
 let origin = '';
 let close: (() => Promise<void>) | undefined;
@@ -73,25 +73,12 @@ describe('the links in view after load (chromium, 400 ms server)', () => {
 		expect(started.at(-1)!.at - started[0]!.at).toBeLessThan(ANSWER_MS / 2);
 
 		const last = paths.at(-1)!;
-		const before = started.length;
-		const shown = page.evaluate(
-			(heading) =>
-				new Promise<number>((done) => {
-					let at = 0;
-					addEventListener('pointerdown', () => (at = performance.now()), {
-						capture: true,
-						once: true,
-					});
-					new MutationObserver(() => {
-						if (at && document.querySelector('main h1')?.textContent === heading)
-							done(performance.now() - at);
-					}).observe(document, { subtree: true, childList: true, characterData: true });
-				}),
+		const requested = await pressUnanswered(
+			page,
+			`[data-to="${last.slice(1)}"]`,
 			last.slice(1, 2).toUpperCase() + last.slice(2),
 		);
-		await page.locator(`[data-to="${last.slice(1)}"]`).click();
-		expect(await shown).toBeLessThan(SHOWN_WITHIN_MS);
-		expect(started.slice(before).filter((fetch) => fetch.path === last)).toEqual([]);
+		expect(requested).not.toContain(`${FRAGMENT_PATH_PREFIX}${last}`);
 		expect(errors).toEqual([]);
 		await page.close();
 	});
