@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import ListPage from './row-moves-while-drawn/list.tsrx';
+import ListPage from './row-moves-while-drawn/list.tsui';
 
 afterEach(() => cleanup());
 
