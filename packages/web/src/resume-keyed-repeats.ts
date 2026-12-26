@@ -284,8 +284,14 @@ export function wireKeyedRepeats(
 				rowBehaviors?.sync(input, repeat, rowRootsByKey);
 		};
 		const follow = repeat.branchArm
-			? armRows!.followBranchArm(parent, repeat, input, arm, adopt, () =>
-					readKeyedRepeatCollection(input.graph, repeat),
+			? armRows!.followBranchArm(
+					parent,
+					repeat,
+					input,
+					arm,
+					adopt,
+					() => readKeyedRepeatCollection(input.graph, repeat),
+					() => void readyMint()?.then(apply),
 				)
 			: undefined;
 		if (!follow) {
