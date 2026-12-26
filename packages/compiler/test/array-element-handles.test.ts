@@ -8,7 +8,7 @@ import { lowerStateAccess } from '../src/passes/state-lowering.ts';
 // including the spellings the compiler deliberately refuses to guess at.
 
 async function graphOf(name: string, source: string) {
-	return await buildSemanticGraph({ filename: `src/${name}.tsrx`, source });
+	return await buildSemanticGraph({ filename: `src/${name}.tsui`, source });
 }
 
 const codes = (graph: Awaited<ReturnType<typeof buildSemanticGraph>>) =>

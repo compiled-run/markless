@@ -6,8 +6,8 @@ import type {
 	RuntimeGraphAsyncSnapshot,
 	RuntimeGraphRead,
 } from './graph.ts';
-import { pathsIntersect, readPath } from './graph-core.ts';
-import { isAsyncSnapshotMetaKey } from './graph-scheduler.ts';
+import { pathsIntersect, readPath } from './graph/core.ts';
+import { isAsyncSnapshotMetaKey } from './graph/scheduler.ts';
 import type { HeldInputsPlane } from './graph-held.ts';
 
 /** One input a key read, with the value it had when the run started. */

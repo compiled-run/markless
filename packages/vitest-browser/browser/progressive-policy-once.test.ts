@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, renderSSRPhased } from '../src/index.ts';
-import EventOnly from './fixtures/progressive-event-only.tsrx';
+import EventOnly from './fixtures/progressive-event-only.tsui';
 import {
 	dispatchSubmit,
 	renderProgressiveSSR,

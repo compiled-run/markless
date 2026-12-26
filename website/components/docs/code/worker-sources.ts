@@ -16,7 +16,7 @@ const GLOB_ROOT = '../../../../packages/';
 const PACKAGES = '/packages/';
 const texts = import.meta.glob(
 	[
-		'../../../../packages/headless/components/src/**/*.{ts,tsrx,js}',
+		'../../../../packages/headless/components/src/**/*.{ts,tsui,js}',
 		'!**/*.{browser,sr,nvda,voiceover,test}.ts',
 		'!**/*-transcript.ts',
 		'!**/scenarios/**',

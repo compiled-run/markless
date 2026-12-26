@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { transformSync } from 'rolldown/experimental';
+import { transformSync } from 'rolldown/utils';
 import { afterEach, expect, test, vi } from 'vitest';
 
 type Input = { root: ParentNode; value?: unknown; event?: unknown };
@@ -102,10 +102,10 @@ test('reads the current route on navigation without retaining an old route handl
 	const secondHandler = vi.fn();
 	const firstLoad = vi.fn<Loader>().mockResolvedValue({ resumeContainerEvent: firstHandler });
 	const secondLoad = vi.fn<Loader>().mockResolvedValue({ resumeContainerEvent: secondHandler });
-	const resume = entry({ '/pages/first.mdx': firstLoad }, { '/pages/second.tsrx': secondLoad });
+	const resume = entry({ '/pages/first.mdx': firstLoad }, { '/pages/second.tsui': secondLoad });
 	const current = root('pages/first.mdx');
 	await resume({ root: current.element, value: 1 });
-	current.route.file = 'pages/second.tsrx';
+	current.route.file = 'pages/second.tsui';
 	await resume({ root: current.element, value: 2 });
 	current.route.file = 'pages/first.mdx';
 	await resume({ root: current.element, value: 3 });
@@ -164,7 +164,7 @@ test('a built page imports the resume module its route script names, once, and e
 	const evaluate = vi.fn(() => ({ resumeContainerEvent: handler }));
 	const load = vi.fn(async (_url: string) => ({ $mlPage: evaluate }));
 	const resume = entry(undefined, undefined, load);
-	const page = root('pages/shelf/a.tsrx', ['/build/chunk-a.js', '$mlPage']).element;
+	const page = root('pages/shelf/a.tsui', ['/build/chunk-a.js', '$mlPage']).element;
 	await Promise.all([resume({ root: page, value: 1 }), resume({ root: page, value: 2 })]);
 	await resume({ root: page, value: 3 });
 	expect(load.mock.calls).toEqual([['/build/chunk-a.js']]);
@@ -191,7 +191,7 @@ test('a click whose named resume chunk a deploy removed loads the page again onc
 	const reload = stubPage();
 	const gone = new TypeError('Failed to fetch dynamically imported module: /build/chunk-c.js');
 	const resume = entry(undefined, undefined, () => Promise.reject(gone));
-	const page = root('pages/gone.tsrx', ['/build/chunk-c.js', '$mlGone']).element;
+	const page = root('pages/gone.tsui', ['/build/chunk-c.js', '$mlGone']).element;
 	await resume({ root: page, event: { type: 'click' } });
 	expect(reload).toHaveBeenCalledTimes(1);
 	await expect(resume({ root: page, event: { type: 'click' } })).rejects.toBe(gone);

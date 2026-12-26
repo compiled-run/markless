@@ -144,7 +144,7 @@ describe('router debug registration', () => {
 		const entry = createServerEntry({
 			navigationEntryPath: '/navigation.js',
 			pageModuleLoaders: {
-				'pages/index.tsrx': async () => ({
+				'pages/index.tsui': async () => ({
 					default: {
 						renderSsr: async () => ({
 							html: '<a data-markless-router-link href="/about">About</a>',
@@ -152,7 +152,7 @@ describe('router debug registration', () => {
 					},
 				}),
 			},
-			routeFileIds: ['pages/index.tsrx'],
+			routeFileIds: ['pages/index.tsui'],
 		});
 
 		const response = await entry.fetch(new Request('http://router.test/'));
@@ -225,7 +225,7 @@ describe('router debug registration', () => {
 		const entry = createServerEntry({
 			navigationEntryPath: '/build/navigation.js',
 			pageModuleLoaders: {
-				'pages/index.tsrx': async () => ({
+				'pages/index.tsui': async () => ({
 					default: {
 						renderSsr: async () => ({
 							html: '<a data-markless-router-link href="/about">About</a>',
@@ -233,7 +233,7 @@ describe('router debug registration', () => {
 					},
 				}),
 			},
-			routeFileIds: ['pages/index.tsrx'],
+			routeFileIds: ['pages/index.tsui'],
 		});
 		const html = await (await entry.fetch(new Request('http://router.test/'))).text();
 		const source = requiredBridge(servedLinkBridge(html, entry));
@@ -299,7 +299,7 @@ describe('router debug registration', () => {
 			const entry = createServerEntry({
 				navigationEntryPath: '/navigation.js',
 				pageModuleLoaders: {
-					'pages/index.tsrx': async () => ({
+					'pages/index.tsui': async () => ({
 						default: {
 							renderSsr: async () => ({
 								html: '<a data-markless-router-link href="/about">About</a>',
@@ -307,7 +307,7 @@ describe('router debug registration', () => {
 						},
 					}),
 				},
-				routeFileIds: ['pages/index.tsrx'],
+				routeFileIds: ['pages/index.tsui'],
 			});
 			const response = await entry.fetch(new Request('http://router.test/'));
 			const source = requiredBridge(servedLinkBridge(await response.text(), entry));

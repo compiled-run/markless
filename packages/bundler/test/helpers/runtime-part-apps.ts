@@ -1,7 +1,7 @@
 import { mkdir, mkdtemp, readdir, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, relative, resolve } from 'node:path';
-import { parseSync } from 'rolldown/experimental';
+import { parseSync } from 'rolldown/utils';
 import { afterAll, beforeAll, expect } from 'vitest';
 import { createBuilder, type Plugin } from 'vite';
 import { marklessBuildManifestPath } from '../../src/build/build-manifests.ts';
@@ -94,7 +94,7 @@ export function PicksItem({ value }: { readonly value: string }) @{
 `;
 
 export const picks = (arm: string) => `import { state } from '@markless/core';
-import { PicksItem, PicksRoot } from './picks.tsrx';
+import { PicksItem, PicksRoot } from './picks.tsui';
 
 function Note() @{
 	<p>shown</p>
@@ -226,11 +226,11 @@ export async function writeApp(...sources: readonly string[]): Promise<string> {
 	await writeFile(
 		join(root, 'src/main.ts'),
 		`import { render } from '@markless/core';\n${sources
-			.map((_, app) => `import { App as App${app} } from './root${app || ''}.tsrx';\nawait render(App${app}, { target: document.querySelector('#app')! });\n`)
+			.map((_, app) => `import { App as App${app} } from './root${app || ''}.tsui';\nawait render(App${app}, { target: document.querySelector('#app')! });\n`)
 			.join('')}`,
 	);
-	await Promise.all(sources.map((source, app) => writeFile(join(root, `src/root${app || ''}.tsrx`), source)));
-	await writeFile(join(root, 'src/picks.tsrx'), picksFamily);
+	await Promise.all(sources.map((source, app) => writeFile(join(root, `src/root${app || ''}.tsui`), source)));
+	await writeFile(join(root, 'src/picks.tsui'), picksFamily);
 	return root;
 }
 

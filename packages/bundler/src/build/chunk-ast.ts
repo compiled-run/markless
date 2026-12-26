@@ -1,12 +1,25 @@
-import { parse, parseSync } from 'rolldown/experimental';
+import {
+	parse,
+	walk,
+	type Diagnostic,
+	type Expression,
+	type ImportExpression,
+	type Program,
+	type SourceFile,
+} from '@markless/yuku/yuku';
 
-type ParseResult = ReturnType<typeof parseSync>;
+export type ParsedChunk = {
+	readonly file: SourceFile;
+	readonly errors: readonly Diagnostic[];
+	// Built on first read.
+	readonly program: Program;
+};
 
 // Callers that hold a chunk's code but not its name pass this placeholder.
 const UNNAMED_CHUNK = 'chunk.js';
 
 // Keyed by exact code: a rewritten chunk is a new string, so a later pass never reads a stale tree.
-const parsedByExtension = new Map<string, Map<string, ParseResult>>();
+const parsedByExtension = new Map<string, Map<string, ParsedChunk>>();
 // A tree and its parser buffers take ~30 times its code, so a large site's chunks parse uncached past this budget.
 export const PARSED_CHUNK_CACHE_MAX_CODE_LENGTH = 16 * 1024 * 1024;
 // Each tree also costs a fixed amount however short its code, and a site renders thousands of tiny facade chunks.
@@ -16,7 +29,7 @@ let cachedEntries = 0;
 // A chunk's superseded code is dropped once its new code is parsed.
 const codeByFile = new Map<string, string>();
 
-function parsedFor(fileName: string): Map<string, ParseResult> {
+function parsedFor(fileName: string): Map<string, ParsedChunk> {
 	const extension = fileName.slice(fileName.lastIndexOf('.'));
 	let parsed = parsedByExtension.get(extension);
 	if (!parsed) parsedByExtension.set(extension, (parsed = new Map()));
@@ -50,7 +63,7 @@ function admits(fileName: string, code: string): boolean {
 	);
 }
 
-function remember(fileName: string, code: string, result: ParseResult): void {
+function remember(fileName: string, code: string, result: ParsedChunk): void {
 	const parsed = parsedFor(fileName);
 	if (parsed.has(code) || cachedEntries >= PARSED_CHUNK_CACHE_MAX_ENTRIES) return;
 	if (fileName !== UNNAMED_CHUNK) codeByFile.set(fileName, code);
@@ -59,40 +72,19 @@ function remember(fileName: string, code: string, result: ParseResult): void {
 	cachedEntries++;
 }
 
-export function parseChunkCode(fileName: string, code: string): ParseResult {
+export function parseChunkCode(fileName: string, code: string): ParsedChunk {
 	const cached = parsedFor(fileName).get(code);
 	if (cached) return cached;
-	const result = parseSync(fileName, code);
+	const file = parse(code, { path: fileName, analyze: true });
+	const result: ParsedChunk = {
+		file,
+		errors: file.diagnostics.filter(({ severity }) => severity === 'error'),
+		get program() {
+			return file.program;
+		},
+	};
 	if (admits(fileName, code)) remember(fileName, code, result);
 	return result;
-}
-
-// Parses on the native thread pool, all at once, so the passes that follow read cached results.
-export async function prefetchChunkParses(
-	chunks: Iterable<{ readonly fileName: string; readonly code: string }>,
-): Promise<void> {
-	const pending: Promise<void>[] = [];
-	let reserved = 0;
-	let reservedEntries = 0;
-	for (const { fileName, code } of chunks) {
-		if (parsedFor(fileName).has(code)) continue;
-		if (
-			!admits(fileName, code) ||
-			cachedEntries + reservedEntries >= PARSED_CHUNK_CACHE_MAX_ENTRIES ||
-			cachedCodeLength + reserved + code.length > PARSED_CHUNK_CACHE_MAX_CODE_LENGTH
-		)
-			continue;
-		reserved += code.length;
-		reservedEntries++;
-		pending.push(
-			parse(fileName, code).then(
-				(result) => remember(fileName, code, result),
-				// A parse that throws is left to the synchronous path, which reports it where it did.
-				() => {},
-			),
-		);
-	}
-	await Promise.all(pending);
 }
 
 export function clearParsedChunkCode(): void {
@@ -101,6 +93,17 @@ export function clearParsedChunkCode(): void {
 	codeByFile.clear();
 	cachedCodeLength = 0;
 	cachedEntries = 0;
+}
+
+// Every place an `import(`, `import.defer(` or `import.source(` may start, in strings and comments too.
+function dynamicImportOffsets(code: string): number[] {
+	return textOffsets(code, 'import').filter((offset) => {
+		const next = nextTokenStart(code, offset + 'import'.length);
+		if (next < 0 || code[next] === '(') return true;
+		if (code[next] !== '.') return false;
+		const phase = nextTokenStart(code, next + 1);
+		return phase < 0 || !code.startsWith('meta', phase);
+	});
 }
 
 // Over-approximates: an `import` keyword followed, past whitespace and comments, by `(`.
@@ -212,8 +215,8 @@ export type ChunkDynamicImport = {
 	readonly plain: boolean;
 };
 
-// Reads dynamic imports from the parser's module record, which skips materializing the chunk's tree.
-// Undefined when the chunk has parse errors or a specifier this scanner cannot read without the tree.
+// Reads dynamic imports from the parser's import list, which skips materializing the chunk's tree.
+// Undefined when the chunk has parse errors.
 export function chunkDynamicImports(
 	fileName: string,
 	code: string,
@@ -249,38 +252,44 @@ export function readChunkDynamicImports(
 	fileName: string,
 	code: string,
 ): readonly ChunkDynamicImport[] | undefined {
-	const parsed = parseChunkCode(fileName, code);
-	if (parsed.errors.length) return undefined;
-	const found: ChunkDynamicImport[] = [];
-	const starts = new Set<number>();
-	for (const entry of parsed.module.dynamicImports) {
-		// Rolldown lists an import() twice when it reads the code around it a second time.
-		if (starts.has(entry.start)) continue;
-		starts.add(entry.start);
-		const request = entry.moduleRequest;
-		const text = code.slice(request.start, request.end);
-		const quote = text[0];
-		let specifier: string | undefined;
-		if (quote === '"' || quote === "'" || quote === '`') {
-			if (text.length < 2 || text[text.length - 1] !== quote) return undefined;
-			const body = text.slice(1, -1);
-			if (body.includes('\\') || body.includes(quote)) return undefined;
-			specifier = quote === '`' && body.includes('${') ? undefined : body;
-		}
-		const afterKeyword = nextTokenStart(code, entry.start + 'import'.length);
-		let cursor = nextTokenStart(code, request.end);
-		if (cursor >= 0 && code[cursor] === ',') cursor = nextTokenStart(code, cursor + 1);
-		found.push({
-			start: entry.start,
-			end: entry.end,
-			specifier,
-			plain: code[afterKeyword] === '(' && code[cursor] === ')',
-		});
-	}
+	const { file, errors } = parseChunkCode(fileName, code);
+	if (errors.length) return undefined;
+	return importExpressions(file).map((node) => ({
+		start: node.start,
+		end: node.end,
+		specifier: staticSpecifier(node.source),
+		plain: !node.options && !node.phase,
+	}));
+}
+
+// Yuku lists only the dynamic imports whose address is a literal; any other needs the tree.
+function importExpressions(file: SourceFile): ImportExpression[] {
+	const listed: ImportExpression[] = [];
+	for (const { node } of file.imports) if (node.type === 'ImportExpression') listed.push(node);
+	const starts = new Set(listed.map(({ start }) => start));
+	const offsets = dynamicImportOffsets(file.source);
+	if (offsets.every((offset) => starts.has(offset))) return listed;
+	const found: ImportExpression[] = [];
+	walk(file.program, {
+		enter(node, context) {
+			if (!spansAnyOffset(offsets, node)) context.skip();
+		},
+		ImportExpression(node) {
+			found.push(node);
+		},
+	});
 	return found;
 }
 
-// `export { local as exported }` bindings without a source, read from the module record.
+export function staticSpecifier(source: Expression): string | undefined {
+	if (source.type === 'Literal')
+		return typeof source.value === 'string' ? source.value : undefined;
+	if (source.type === 'TemplateLiteral' && source.expressions.length === 0)
+		return source.quasis[0]?.value.cooked ?? undefined;
+	return undefined;
+}
+
+// `export { local as exported }` bindings without a source, read from the parser's export list.
 // Undefined when the chunk has parse errors or an export this reader cannot classify without the tree.
 export function chunkLocalExportSpecifiers(
 	fileName: string,
@@ -305,17 +314,15 @@ export function readChunkLocalExportSpecifiers(
 	fileName: string,
 	code: string,
 ): Map<string, string> | undefined {
-	const parsed = parseChunkCode(fileName, code);
-	if (parsed.errors.length) return undefined;
+	const { file, errors } = parseChunkCode(fileName, code);
+	if (errors.length) return undefined;
 	const bindings = new Map<string, string>();
-	for (const statement of parsed.module.staticExports) {
-		const braced = code[nextTokenStart(code, statement.start + 'export'.length)] === '{';
-		for (const entry of statement.entries) {
-			if (!braced || entry.moduleRequest) continue;
-			if (entry.exportName.kind !== 'Name' || entry.localName.kind !== 'Name')
-				return undefined;
-			bindings.set(entry.exportName.name!, entry.localName.name!);
-		}
+	for (const { node, name, specifier, local } of file.exports) {
+		if (node.type !== 'ExportSpecifier' || specifier !== null || name === null) continue;
+		// A re-exported import binding belongs to the module it came from.
+		if (local?.import?.kind === 'named') continue;
+		if (node.local.type !== 'Identifier') return undefined;
+		bindings.set(name, node.local.name);
 	}
 	return bindings;
 }

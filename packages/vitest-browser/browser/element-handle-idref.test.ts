@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSRPhased } from '../src/index.ts';
-import LocalPage from './fixtures/idref-local-page.tsrx';
-import WidgetPage from './fixtures/idref-widget-page.tsrx';
+import LocalPage from './fixtures/idref-local-page.tsui';
+import WidgetPage from './fixtures/idref-widget-page.tsui';
 
 // An element() handle in an IDREF position is a relationship, not a value: the
 // compiler mints the id, writes it on the element `el=` bound and on every

@@ -6,7 +6,7 @@ import { drawing } from './wired.ts';
 const art = drawing();
 
 const page = readFileSync(new URL('../../../pages/index.mdx', import.meta.url), 'utf8');
-const piece = readFileSync(new URL('./devices-anatomy.tsrx', import.meta.url), 'utf8');
+const piece = readFileSync(new URL('./devices-anatomy.tsui', import.meta.url), 'utf8');
 
 describe('one API, every device', () => {
 	it('draws the same pipeline twice: wide for the prose column, tall for phones', () => {
@@ -95,7 +95,7 @@ describe('one API, every device', () => {
 	});
 
 	it('sits on the intro page under the three outcome lines and before the counter', () => {
-		expect(page).toContain("import DevicesAnatomy from '../components/figures/devices/devices-anatomy.tsrx';");
+		expect(page).toContain("import DevicesAnatomy from '../components/figures/devices/devices-anatomy.tsui';");
 		const at = page.indexOf('<DevicesAnatomy />');
 		expect(at).toBeGreaterThan(page.indexOf('title="One API, every device."'));
 		expect(page.indexOf('title="Code your agent picks up in one read."')).toBeGreaterThan(page.indexOf('<IntroAnatomy />'));

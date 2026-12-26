@@ -1,0 +1,7 @@
+import { Themed } from '../lib/arms.tsui';
+
+export default function Page() @{
+	<main data-page="shared">
+		<Themed />
+	</main>
+}

@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import AttachAwaitsPage from './attach-awaits-page.tsrx';
+import AttachAwaitsPage from './attach-awaits-page.tsui';
 
 const page = globalThis as { __answer?: Promise<string>; __stopped?: number };
 const panel = () => document.querySelector<HTMLElement>('[data-panel]')!;

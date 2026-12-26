@@ -84,7 +84,7 @@ export type ModulePropFlow = {
 	readonly serverReads?: ModuleServerReads;
 };
 
-/** A component a non-TSRX page renders with literal props, as an MDX page does. */
+/** A component a non-TSUI page renders with literal props, as an MDX page does. */
 export type LiteralComponentInstance = {
 	readonly childSource: string;
 	readonly exportName?: string;
@@ -116,8 +116,8 @@ export function modulePropFlow(
 		...(compiled.projectionArms?.components.length
 			? { liveComponents: compiled.projectionArms.components }
 			: {}),
-		components: (graph.components ?? []).map(({ name, exportName, laterExportNames = [] }) => {
-			const exportNames = [...(exportName ? [exportName] : []), ...laterExportNames];
+		components: (graph.components ?? []).map(({ name, exportName, otherExportNames = [] }) => {
+			const exportNames = [...(exportName ? [exportName] : []), ...otherExportNames];
 			return { name, ...(exportNames.length ? { exportNames } : {}) };
 		}),
 		decided: diagnostics.flatMap((diagnostic) => {
@@ -357,7 +357,7 @@ export class PropFlowRegistry {
 		});
 	}
 
-	/** Records the components a page outside TSRX renders, each with props fixed at build time. */
+	/** Records the components a page outside TSUI renders, each with props fixed at build time. */
 	recordLiteralInstances(source: string, instances: ReadonlyArray<LiteralComponentInstance>): void {
 		const edges = instances.map((instance, index) => ({
 			id: `literal-instance:${index}`,
@@ -831,6 +831,19 @@ export class PropFlowRegistry {
 		return changing;
 	}
 
+	/** Whether what this module compiles to still depends on what its callers pass. */
+	callersDecide(source: string): boolean {
+		return (
+			this.#modules.get(source)?.flow.decided.some(({ browserRender }) => browserRender === 'available') === true ||
+			this.#clientReads.get(source)?.reads.some((read) => read.needs) === true
+		);
+	}
+
+	/** Drops the server reads of a module about to compile again, which may record none. */
+	forgetServerReads(source: string): void {
+		this.#clientReads.delete(source);
+	}
+
 	/** The @if blocks that `changingProps` would link. */
 	changingPropsBranches(): ReadonlyArray<ModulePropFlow['decided'][number]> {
 		const changing = this.changingProps();
@@ -852,6 +865,31 @@ export class PropFlowRegistry {
 					return target.source === source && target.componentName === componentName;
 				const child = edge.importSource ? childSources.get(edge.id) : undefined;
 				return child === undefined || child === source;
+			}),
+		);
+	}
+
+	/** Whether every recorded caller gives this component a value for `props` that no browser write reaches; false for a component nothing recorded renders. */
+	neverChanges(source: string, componentName: string, props: ReadonlyArray<string>, seen = new Set<string>()): boolean {
+		const unseen = props.filter((prop) => !seen.has(`${source}\0${componentName}\0${prop}`));
+		if (unseen.length === 0) return true;
+		for (const prop of unseen) seen.add(`${source}\0${componentName}\0${prop}`);
+		const callers = this.#callerSites(source, componentName);
+		if (callers.length === 0) return this.isPage(source, componentName);
+		return callers.every((caller) =>
+			unseen.every((prop) => {
+				const passed = caller.edge.props[prop] ?? caller.edge.spread;
+				if (!passed || passed.kind === 'fixed') return true;
+				return (
+					passed.kind === 'forwarded' &&
+					!passed.pageQuery &&
+					this.neverChanges(
+						caller.source,
+						caller.edge.parentComponentName,
+						passed.props.length > 0 ? passed.props : [prop],
+						seen,
+					)
+				);
 			}),
 		);
 	}

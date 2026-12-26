@@ -139,9 +139,9 @@ const jobsModule = `export async function loadJobs(): Promise<ReadonlyArray<{ re
 const files: Record<string, string> = { 'src/jobs.ts': jobsModule };
 for (const [name, shape] of Object.entries(shapes)) {
 	const title = name[0]!.toUpperCase() + name.slice(1);
-	files[`pages/press-${name}.tsrx`] = pressPage(`Press${title}Page`, shape, false);
-	files[`pages/seeded-${name}.tsrx`] = pressPage(`Seeded${title}Page`, shape, true);
-	files[`pages/refetch-${name}.tsrx`] = refetchPage(`Refetch${title}Page`, shape);
+	files[`pages/press-${name}.tsui`] = pressPage(`Press${title}Page`, shape, false);
+	files[`pages/seeded-${name}.tsui`] = pressPage(`Seeded${title}Page`, shape, true);
+	files[`pages/refetch-${name}.tsui`] = refetchPage(`Refetch${title}Page`, shape);
 }
 
 const titles = (page: Page) => page.getByTestId('title').allTextContents();

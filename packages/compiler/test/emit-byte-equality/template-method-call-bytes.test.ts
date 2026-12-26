@@ -55,7 +55,7 @@ const compiled = Object.fromEntries(
 		Object.entries(sources).map(async ([name, source]) => [
 			name,
 			await compileTsrxModule({
-				filename: 'src/Panel.tsrx',
+				filename: 'src/Panel.tsui',
 				source,
 				buildId: 'build',
 				resolverId: 'resolver',

@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, renderSSR } from '../../src/index.ts';
-import EscapeDuringWakePage from './escape-during-wake-page.tsrx';
+import EscapeDuringWakePage from './escape-during-wake-page.tsui';
 
 // The window the Escape primer exists for does not end when the page starts
 // waking. A wake is a dynamic import; the overlay behaviour - and with it the

@@ -1,10 +1,10 @@
 import { expect, test } from 'vitest';
 import { render, renderSSR } from '../../../src/index.ts';
-import AsyncOther from './async-other.tsrx';
-import AsyncSame from './async-same.tsrx';
-import MemberBool from './member-bool.tsrx';
-import SyncBare from './sync-bare.tsrx';
-import SyncOther from './sync-other.tsrx';
+import AsyncOther from './async-other.tsui';
+import AsyncSame from './async-same.tsui';
+import MemberBool from './member-bool.tsui';
+import SyncBare from './sync-bare.tsui';
+import SyncOther from './sync-other.tsui';
 
 // A child's @if whose test computes over a member of an object prop, such as `value.n > 1`.
 const shown = () => document.querySelector('[data-r]')?.textContent?.trim();

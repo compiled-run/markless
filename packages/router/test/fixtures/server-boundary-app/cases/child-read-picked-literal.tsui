@@ -1,0 +1,7 @@
+import { PickedReader } from '../components/picked-reader.tsui';
+
+export default function PickedLiteral() @{
+	<main>
+		<PickedReader name="fixed" />
+	</main>
+}

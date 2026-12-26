@@ -1,1 +1,1 @@
-export { Watched as Ticking } from './arms.tsrx';
+export { Watched as Ticking } from './arms.tsui';

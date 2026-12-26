@@ -33,10 +33,10 @@ const chromeDocument = documentWith(
 );
 // The common layout: site chrome before and after the page, in the same element.
 const leadingFiles = {
-	'document.tsrx': documentWith(
+	'document.tsui': documentWith(
 		'<body><header data-site><a href="/" data-nav="home">Home</a><a href="/other" data-nav="other">Other</a><a href="/slow" data-nav="slow">Slow</a><button type="button" data-site-button>Menu</button></header>{children}<footer data-site-footer>Site footer</footer></body>',
 	),
-	'pages/index.tsrx': [
+	'pages/index.tsui': [
 		"import { state } from '@markless/core';",
 		'export default function Home() @{',
 		'\tlet count = state(0);',
@@ -46,14 +46,14 @@ const leadingFiles = {
 		'\t</>',
 		'}',
 	].join('\n'),
-	'pages/other.tsrx': [
+	'pages/other.tsui': [
 		"import { state } from '@markless/core';",
 		'export default function Other() @{',
 		'\tlet taps = state(0);',
 		'\t<main data-page="other"><button type="button" data-tap onClick={() => taps++}>Tap</button><output data-taps>{taps}</output></main>',
 		'}',
 	].join('\n'),
-	'pages/slow.tsrx': [
+	'pages/slow.tsui': [
 		"import { computed, state } from '@markless/core';",
 		'export default function Slow() @{',
 		'\tlet taps = state(0);',
@@ -122,7 +122,7 @@ let prerendered: App;
 
 beforeAll(async () => {
 	const chromeFiles = {
-		'document.tsrx': chromeDocument,
+		'document.tsui': chromeDocument,
 		'public/site.css':
 			'body > header:first-child { color: rgb(1, 2, 3); }\nheader + main { color: rgb(4, 5, 6); }\nbody > footer { color: rgb(7, 8, 9); }\nfooter ~ aside { color: rgb(10, 11, 12); }\n',
 	};

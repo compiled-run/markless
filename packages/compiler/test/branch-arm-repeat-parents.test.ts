@@ -17,7 +17,7 @@ export default function Page() @{
 `;
 
 async function view(body: string) {
-	const { protocolView } = await compileTsrxModule({ filename: 'src/Page.tsrx', symbols: [], source: page(body) });
+	const { protocolView } = await compileTsrxModule({ filename: 'src/Page.tsui', symbols: [], source: page(body) });
 	return protocolView;
 }
 

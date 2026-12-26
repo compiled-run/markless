@@ -25,13 +25,13 @@ export function emitCreatePublicGraph(
 	const trackDirtyArrayIndexes = options.trackArrayIndexes;
 	const optionalMethods = [
 		methods.has('call')
-			? `\t\tcall(call) { const target = readMarklessPublicPath(cells.get(call.graphNodeId), call.path ?? []); const method = target?.[call.method]; if (typeof method !== "function") throw new TypeError("Unsupported Markless public graph call."); dirtyGraphNodeIds.add(call.graphNodeId); ${trackDirtyArrayIndexes ? 'dirtyArrayIndexes.delete(call.graphNodeId); ' : ''}const result = method.apply(target, call.args ?? []); written?.(); return result; },`
+			? `\t\tcall(call) { const target = readMarklessPublicPath(cells.get(call.graphNodeId), call.path ?? []); const method = target?.[call.method]; if (typeof method !== "function") throw new TypeError("Unsupported Markless public graph call."); dirtyGraphNodeIds.add(call.graphNodeId); ${trackDirtyArrayIndexes ? 'dirtyArrayIndexes.set(call.graphNodeId, null); ' : ''}const result = method.apply(target, call.args ?? []); written?.(); return result; },`
 			: null,
 		methods.has('delete')
-			? `\t\tdelete(deletion) { const path = deletion.path ?? []; if (path.length === 0) return false; const parent = readMarklessPublicPath(cells.get(deletion.graphNodeId), path.slice(0, -1)); if (!parent || typeof parent !== "object") return true; dirtyGraphNodeIds.add(deletion.graphNodeId); ${trackDirtyArrayIndexes ? 'dirtyArrayIndexes.delete(deletion.graphNodeId); ' : ''}const deleted = delete parent[path[path.length - 1]]; written?.(); return deleted; },`
+			? `\t\tdelete(deletion) { const path = deletion.path ?? []; if (path.length === 0) return false; const parent = readMarklessPublicPath(cells.get(deletion.graphNodeId), path.slice(0, -1)); if (!parent || typeof parent !== "object") return true; dirtyGraphNodeIds.add(deletion.graphNodeId); ${trackDirtyArrayIndexes ? 'dirtyArrayIndexes.set(deletion.graphNodeId, null); ' : ''}const deleted = delete parent[path[path.length - 1]]; written?.(); return deleted; },`
 			: null,
 		methods.has('changed')
-			? `\t\tchanged(change) { dirtyGraphNodeIds.add(change.graphNodeId); ${trackDirtyArrayIndexes ? 'dirtyArrayIndexes.delete(change.graphNodeId); ' : ''}written?.(); },`
+			? `\t\tchanged(change) { dirtyGraphNodeIds.add(change.graphNodeId); ${trackDirtyArrayIndexes ? 'dirtyArrayIndexes.set(change.graphNodeId, null); ' : ''}written?.(); },`
 			: null,
 	].filter((method): method is string => method !== null);
 	const trackDirtyArrayIndexesDeclaration = trackDirtyArrayIndexes

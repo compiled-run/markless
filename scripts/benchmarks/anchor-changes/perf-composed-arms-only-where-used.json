@@ -1,0 +1,100 @@
+{
+	"changes": [
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /",
+				"jsGzipBytes"
+			],
+			"delta": -2018,
+			"reason": "a page loads the code that places the records of its components' @if, @switch and @try only when it renders such a component; the playground's compiler carries the step that finds this out",
+			"date": "2026-12-25"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /records",
+				"jsGzipBytes"
+			],
+			"delta": -2018,
+			"reason": "a page loads the code that places the records of its components' @if, @switch and @try only when it renders such a component; the playground's compiler carries the step that finds this out",
+			"date": "2026-12-25"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /settings",
+				"jsGzipBytes"
+			],
+			"delta": -2018,
+			"reason": "a page loads the code that places the records of its components' @if, @switch and @try only when it renders such a component; the playground's compiler carries the step that finds this out",
+			"date": "2026-12-25"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /",
+				"jsGzipBytes"
+			],
+			"delta": -1,
+			"reason": "a page loads the code that places the records of its components' @if, @switch and @try only when it renders such a component; the playground's compiler carries the step that finds this out",
+			"date": "2026-12-25"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state",
+				"jsGzipBytes"
+			],
+			"delta": -1,
+			"reason": "a page loads the code that places the records of its components' @if, @switch and @try only when it renders such a component; the playground's compiler carries the step that finds this out",
+			"date": "2026-12-25"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /ui/accordion",
+				"jsGzipBytes"
+			],
+			"delta": -1,
+			"reason": "a page loads the code that places the records of its components' @if, @switch and @try only when it renders such a component; the playground's compiler carries the step that finds this out",
+			"date": "2026-12-25"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs / playground",
+				"jsGzipBytes"
+			],
+			"delta": 144,
+			"reason": "a page loads the code that places the records of its components' @if, @switch and @try only when it renders such a component; the playground's compiler carries the step that finds this out",
+			"date": "2026-12-25"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state playground",
+				"jsGzipBytes"
+			],
+			"delta": 144,
+			"reason": "a page loads the code that places the records of its components' @if, @switch and @try only when it renders such a component; the playground's compiler carries the step that finds this out",
+			"date": "2026-12-25"
+		}
+	]
+}

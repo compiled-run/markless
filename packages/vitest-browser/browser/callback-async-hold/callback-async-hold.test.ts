@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
 import { answerSave, saveIsPending } from './api.ts';
-import SaverPage from './saver-page.tsrx';
+import SaverPage from './saver-page.tsui';
 
 // A callback a handler calls holds the handler's writes only through its own synchronous run, not until its promise settles.
 afterEach(() => {

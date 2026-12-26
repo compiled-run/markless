@@ -4,7 +4,7 @@ import { buildSemanticGraph } from '../src/index.ts';
 const codesFor = async (initial: string) =>
 	(
 		await buildSemanticGraph({
-			filename: 'src/Handlers.tsrx',
+			filename: 'src/Handlers.tsui',
 			source: `import { state } from '@markless/core';
 const pick = () => 1;
 export function App() @{
@@ -34,7 +34,7 @@ test.each([
 
 test('the refusal names the function and the state in author terms', async () => {
 	const graph = await buildSemanticGraph({
-		filename: 'src/Handlers.tsrx',
+		filename: 'src/Handlers.tsui',
 		source: `import { state } from '@markless/core';
 export function App() @{
 	let handlers = state({ fn: () => 1 });

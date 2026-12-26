@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import SocketPatchPage from './socket-patch-page.tsrx';
+import SocketPatchPage from './socket-patch-page.tsui';
 
 afterEach(cleanup);
 

@@ -31,9 +31,23 @@ import {
 	valueAlongPaths,
 } from '@markless/serializer';
 import { componentEdgeInstancePath, componentEdgePathsEndingAt } from '../component-edge-instance.ts';
-import { asNodes, childNodes, unwrapTypeAssertion, type AnyNode } from '../ast/nodes.ts';
+import type { Node } from '@markless/yuku/yuku';
+import {
+	isFunctionNode,
+	memberKey,
+	propertyKey,
+	returnedExpressions,
+	unwrapTypeAssertion,
+} from '../ast/nodes.ts';
 import { isEventAttribute } from '../ast/events.ts';
-import { lineStarts, parseJavaScriptModule, sourcePosition } from '../js-ast.ts';
+import {
+	analyzeModule,
+	lineStarts,
+	parseJavaScriptModule,
+	sourcePosition,
+	unresolvedReferences,
+	type AnalyzedModule,
+} from '../js-ast.ts';
 import { isClassInstanceValue } from './semantic-graph/collect-state.ts';
 import {
 	createSymbolSourceSemanticsReader,
@@ -43,6 +57,8 @@ import {
 import { sharedCallbackSlotGraphNodeId } from './semantic-graph/collect-shared.ts';
 import { createSourceMemo } from './semantic-graph/shared-ast.ts';
 import { PROJECTION_PROP_NAME } from './public-render/shared-seed-pass.ts';
+import { isIdentifierName } from '@markless/yuku/yuku/utils';
+import { leadingName } from '../artifact-helpers/names.ts';
 import { aliasedItemPath } from './semantic-graph/repeat-item-binding.ts';
 import { unaskedAsyncValueDiagnostics } from './unasked-async-values.ts';
 
@@ -61,7 +77,7 @@ export const SHARED_FACTORY_CLASS_INSTANCE_CODE = 'MARKLESS_SHARED_FACTORY_CLASS
 export const STATE_PROPERTY_CLASS_INSTANCE_CODE = 'MARKLESS_STATE_PROPERTY_CLASS_INSTANCE' as const;
 export const STATE_CLASS_INSTANCE_CODE = 'MARKLESS_STATE_CLASS_INSTANCE' as const;
 
-// Every source this pass re-parses came out of a `.tsrx` module, so it is
+// Every source this pass re-parses came out of a `.tsui` module, so it is
 // TypeScript. `parseJavaScriptModule` picks its dialect from the filename and
 // defaults to `.js`, which rejects annotations and casts.
 const CAPTURE_SOURCE_PARSE_FILENAME = 'generated.ts';
@@ -91,8 +107,9 @@ export function analyzeCaptures(input: CaptureAnalysisInput): CaptureAnalysisArt
 		}),
 	);
 	const localSymbols = input.symbolResolver.symbols.map((symbol) => {
+		const inOwnRow = writtenInOwnRow(symbol, input);
 		// The flip of an @if a caller opens reads props by the routes its branch record carries, never through an edge's binding.
-		const captureSlots = input.callerOpened?.has(symbol.id) ? [] : symbolCaptureSlots(symbol, input, semantics);
+		const captureSlots = input.callerOpened?.has(symbol.id) ? [] : symbolCaptureSlots(symbol, inOwnRow ? { ...input, inOwnRow } : input, semantics);
 		const firstOwner = captureSlots[0]?.owner;
 		const start = handlerSourceStart(symbol, input);
 		return {
@@ -123,6 +140,7 @@ export function analyzeCaptures(input: CaptureAnalysisInput): CaptureAnalysisArt
 			...(symbolTouchesPageSpaceGraph(symbol, captureSlots)
 				? { touchesPageSpaceGraph: true as const }
 				: {}),
+			...(inOwnRow ? { inOwnRow } : {}),
 			captureSlots,
 		};
 	});
@@ -183,6 +201,18 @@ export function analyzeCaptures(input: CaptureAnalysisInput): CaptureAnalysisArt
 		extractedSymbols,
 		diagnostics,
 	};
+}
+
+function writtenInOwnRow(symbol: PlannedSymbol, input: CaptureAnalysisInput): true | undefined {
+	if (symbol.kind === 'callback-prop') {
+		const edge = input.semanticGraph.componentEdges.find((each) => each.id === symbol.componentEdgeId);
+		return edge && edge.keyedRepeatScopeIds.length > 0 ? true : undefined;
+	}
+	return symbol.kind === 'event-handler'
+		? input.semanticGraph.events.find(
+				(event) => event.hostNodeId === symbol.hostNodeId && event.eventName === symbol.eventName,
+			)?.inKeyedRow
+		: undefined;
 }
 
 // A component's symbol cannot close over a local of another component's body.
@@ -254,11 +284,13 @@ function symbolTouchesPageSpaceGraph(
 }
 
 function importedCaptureSymbols(
-	input: CaptureAnalysisInput,
+	moduleInput: CaptureAnalysisInput,
 	semantics: SymbolSourceSemanticsReader,
 ): CaptureAnalysisArtifact['extractedSymbols'] {
-	return (input.symbols ?? []).flatMap((symbol) => {
+	return (moduleInput.symbols ?? []).flatMap((symbol) => {
 		if (!symbol.captureSymbol || !symbol.componentEdgeId) return [];
+		const { inOwnRow } = symbol.captureSymbol;
+		const input = inOwnRow ? { ...moduleInput, inOwnRow } : moduleInput;
 		const edge = input.semanticGraph.componentEdges.find(
 			(candidate) => candidate.id === symbol.componentEdgeId,
 		);
@@ -1077,7 +1109,7 @@ function templateComputedPropDeclaration(
 	const componentName = input.semanticGraph.graphBindings.find(
 		(binding) => binding.id === symbol.graphNodeId,
 	)?.componentName;
-	const name = rootIdentifierName(source);
+	const name = leadingName(source);
 	if (!componentName || !name) return undefined;
 	return input.semanticGraph.componentPropBindings.find(
 		(declaration) =>
@@ -1136,9 +1168,9 @@ function componentPropDeclarationForSymbol(
 	const propName =
 		symbol.kind === 'dom-update' && symbol.graphNodeId.startsWith('prop:')
 			? symbol.graphNodeId === 'prop:props'
-				? rootIdentifierName(symbol.source)
+				? leadingName(symbol.source)
 				: symbol.graphNodeId.slice('prop:'.length)
-			: rootIdentifierName(symbolSource(symbol));
+			: leadingName(symbolSource(symbol));
 	return input.semanticGraph.componentPropBindings.find((declaration) => {
 		if (declaration.localName !== propName && declaration.propPath[0] !== propName)
 			return false;
@@ -1151,10 +1183,6 @@ function componentPropDeclarationForSymbol(
 function componentSourceRange(componentId: string) {
 	const match = /^component:(\d+):(\d+)$/.exec(componentId);
 	return match ? { start: Number(match[1]), end: Number(match[2]) } : undefined;
-}
-
-function rootIdentifierName(source: string): string | undefined {
-	return /^\s*([A-Za-z_$][\w$]*)/.exec(source)?.[1];
 }
 
 /**
@@ -1270,7 +1298,7 @@ function captureSlot(
 		...(behaviorMayCall ? { mayCall: true as const } : {}),
 		...(propName &&
 		routes.some((route) => route.componentEdgeId !== undefined) &&
-		input.semanticGraph.components.some((component) => component.name === componentName && (component.exportName || component.laterExportNames))
+		input.semanticGraph.components.some((component) => component.name === componentName && (component.exportName || component.otherExportNames))
 			? { exportedOwner: true as const }
 			: {}),
 		path: routePath,
@@ -1457,7 +1485,7 @@ function resolvePropCaptureRoute(
 	}
 	if (prop.kind === 'callback' && forwardedPath.length === 0 && readPath.length === 0) {
 		const callbackSymbol = input.symbolResolver.symbols.find(
-			(symbol) =>
+			(symbol): symbol is CallbackPropSymbol =>
 				symbol.kind === 'callback-prop' &&
 				symbol.componentEdgeId === edge.id &&
 				symbol.propName === propName,
@@ -1473,6 +1501,10 @@ function resolvePropCaptureRoute(
 				componentEdgePath: edgePathIds,
 				callbackSymbolId: callbackSymbol.id,
 				...(composerPath ? { composerPath } : {}),
+				...(edge.keyedRepeatScopeIds.length > 0 && usesOwnInstance(callbackSymbol)
+					? { writerPieces: edgeIndex }
+					: {}),
+				...callbackRowItems(callbackSymbol.source, edge, input),
 			};
 		}
 	}
@@ -1481,10 +1513,10 @@ function resolvePropCaptureRoute(
 	if (rowItem && deriveRead && edgeIndex === componentEdgePath.length - 1)
 		return ownInstancePropRoute(terminalEdgeId, edgePathIds, deriveRead);
 	const rows =
-		rowItem && edge.keyedRepeatScopeIds.length > 1
+		rowItem && (edge.keyedRepeatScopeIds.length > 1 || input.inOwnRow)
 			? nestedRowSteps(rowItem.itemName, edge, input)
 			: undefined;
-	if (rowItem && (edge.keyedRepeatScopeIds.length < 2 || rows))
+	if (rowItem && ((edge.keyedRepeatScopeIds.length < 2 && !input.inOwnRow) || rows))
 		return {
 			kind: 'row-local',
 			componentEdgeId: terminalEdgeId,
@@ -1507,6 +1539,33 @@ function resolvePropCaptureRoute(
 	};
 }
 
+type CallbackPropSymbol = Extract<PlannedSymbol, { readonly kind: 'callback-prop' }>;
+
+function usesOwnInstance(symbol: CallbackPropSymbol): boolean {
+	return [...(symbol.reads ?? []), ...(symbol.writes ?? [])].some(
+		({ graphNodeId }) => protocolInstanceQualifies(graphNodeId) === true,
+	);
+}
+
+function callbackRowItems(
+	source: string,
+	edge: SemanticComponentEdge,
+	input: CaptureAnalysisInput,
+): Pick<Extract<CaptureSlotRoute, { readonly kind: 'callback-route' }>, 'rowItems' | 'rowEdgeId'> {
+	if (!input.inOwnRow || edge.keyedRepeatScopeIds.length === 0) return {};
+	const { freeNames } = rowLocalReader(input).read(source);
+	const names = new Set(
+		input.semanticGraph.keyedRepeats
+			.filter((repeat) => edge.keyedRepeatScopeIds.includes(repeat.id) && freeNames.has(repeat.itemName))
+			.map((repeat) => repeat.itemName),
+	);
+	const rowItems = [...names].flatMap((name) => {
+		const rows = nestedRowSteps(name, edge, input);
+		return rows ? [{ name, rows }] : [];
+	});
+	return rowItems.length > 0 ? { rowItems, rowEdgeId: edge.id } : {};
+}
+
 // An edge prop that is the item of a keyed row the edge renders in, or a static member path on it.
 function rowItemPath(
 	source: string | undefined,
@@ -1515,7 +1574,7 @@ function rowItemPath(
 ): { readonly itemName: string; readonly path: ReadonlyArray<string> } | undefined {
 	if (!source || edge.keyedRepeatScopeIds.length === 0) return undefined;
 	const segments = source.trim().split('.');
-	if (!segments.every((segment) => /^[A-Za-z_$][\w$]*$/.test(segment))) return undefined;
+	if (!segments.every(isIdentifierName)) return undefined;
 	const [itemName, ...path] = segments;
 	const enclosing = input.semanticGraph.keyedRepeats.filter((repeat) =>
 		edge.keyedRepeatScopeIds.includes(repeat.id),
@@ -1582,9 +1641,7 @@ function readsOnlyRowLocals(
 				: [],
 		),
 	);
-	let reader = rowLocalReaders.get(input);
-	if (!reader) rowLocalReaders.set(input, (reader = createSymbolSourceSemanticsReader()));
-	const semantics = reader.read(source);
+	const semantics = rowLocalReader(input).read(source);
 	return (
 		!semantics.analysisFailed &&
 		semantics.freeNames.size > 0 &&
@@ -1593,6 +1650,12 @@ function readsOnlyRowLocals(
 }
 
 const rowLocalReaders = new WeakMap<CaptureAnalysisInput, SymbolSourceSemanticsReader>();
+
+function rowLocalReader(input: CaptureAnalysisInput): SymbolSourceSemanticsReader {
+	let reader = rowLocalReaders.get(input);
+	if (!reader) rowLocalReaders.set(input, (reader = createSymbolSourceSemanticsReader()));
+	return reader;
+}
 
 function withAbsentUse(route: CaptureSlotRoute, use: RefusedAbsentUse | null): CaptureSlotRoute {
 	return route.kind === 'unsupported-opaque' && route.absentProp && use !== null
@@ -1660,60 +1723,26 @@ function propFieldPaths(
 	source: string,
 	localName: string,
 ): ReadonlyArray<ReadonlyArray<string>> | null {
-	let ast: AnyNode;
-	try {
-		ast = parseJavaScriptModule(`(${source});`, CAPTURE_SOURCE_PARSE_FILENAME) as AnyNode;
-	} catch {
-		return null;
-	}
-	const paths: string[][] = [];
-	const visit = (node: AnyNode, ancestors: AnyNode[]): void => {
-		if (
-			node.type === 'Identifier' &&
-			node.name === localName &&
-			!isNonReadName(node, ancestors.at(-1))
-		) {
-			paths.push(memberPathAbove(node, ancestors));
-		}
-		const next = [...ancestors, node];
-		for (const child of childNodes(node)) visit(child, next);
-	};
-	visit(ast, []);
-	return paths;
+	const semantic = analyzeModule(`(${source});`, { path: CAPTURE_SOURCE_PARSE_FILENAME });
+	if (semantic.diagnostics.some(({ severity }) => severity === 'error')) return null;
+	return unresolvedReferences(semantic).flatMap(({ name, node, inTypePosition }) =>
+		name === localName && !inTypePosition ? [memberPathAbove(node, semantic)] : [],
+	);
 }
 
-// A member name or object key spelled like the prop is not a read of it.
-function isNonReadName(identifier: AnyNode, parent: AnyNode | undefined): boolean {
-	if (parent?.type === 'MemberExpression')
-		return parent.property === identifier && parent.computed !== true;
-	if (parent?.type === 'Property')
-		return parent.key === identifier && parent.computed !== true && parent.shorthand !== true;
-	return false;
-}
-
-function memberPathAbove(identifier: AnyNode, ancestors: ReadonlyArray<AnyNode>): string[] {
+function memberPathAbove(identifier: Node, semantic: AnalyzedModule): string[] {
 	const path: string[] = [];
 	let current = identifier;
-	for (let index = ancestors.length - 1; index >= 0; index -= 1) {
-		const parent = ancestors[index]!;
+	for (const parent of [...semantic.ancestors(identifier)].slice(1)) {
 		if (unwrapTypeAssertion(parent) !== parent || parent.type === 'ChainExpression') {
 			current = parent;
 			continue;
 		}
 		if (parent.type !== 'MemberExpression' || parent.object !== current) break;
-		const property = parent.property as AnyNode | undefined;
-		const key =
-			parent.computed === true
-				? property?.type === 'Literal' &&
-					(typeof property.value === 'string' || typeof property.value === 'number')
-					? String(property.value)
-					: null
-				: typeof property?.name === 'string'
-					? property.name
-					: null;
+		const key = memberKey(parent);
 		if (key === null) break;
-		const grandparent = ancestors[index - 1];
-		if (grandparent?.type === 'CallExpression' && grandparent.callee === parent) break;
+		const above = semantic.parentOf(parent);
+		if (above?.type === 'CallExpression' && above.callee === parent) break;
 		path.push(key);
 		current = parent;
 	}
@@ -1783,14 +1812,6 @@ function lazySymbolRole(kind: string | undefined): string {
 	if (kind === 'async-computed-runner') return 'an async computed';
 	if (kind === 'behavior') return 'an attach behavior';
 	return 'code';
-}
-
-function asNode(value: unknown): AnyNode | undefined {
-	return typeof value === 'object' &&
-		value !== null &&
-		typeof (value as AnyNode).type === 'string'
-		? (value as AnyNode)
-		: undefined;
 }
 
 function opaqueSlotDiagnostics(
@@ -2174,37 +2195,10 @@ function classInstancePropertyShared(
 	};
 }
 
-/**
- * The expressions a factory returns: the body of an expression-bodied arrow, or
- * every `return` argument the function's own body spells. Nested functions are
- * not descended into — their returns belong to them, not to the factory.
- */
-function factoryReturnExpressions(factorySource: string): ReadonlyArray<AnyNode> {
+/** The expressions a factory returns, without the parentheses around them. */
+function factoryReturnExpressions(factorySource: string): ReadonlyArray<Node> {
 	const factory = parsedExpression(factorySource);
-	if (
-		factory?.type !== 'ArrowFunctionExpression' &&
-		factory?.type !== 'FunctionExpression' &&
-		factory?.type !== 'FunctionDeclaration'
-	) {
-		return [];
-	}
-	const body = asNode(factory.body);
-	if (!body) return [];
-	if (body.type !== 'BlockStatement') return [unwrapParens(body)];
-
-	const found: AnyNode[] = [];
-	const visit = (node: AnyNode): void => {
-		if (isFunctionLikeNode(node)) return;
-		if (node.type === 'ReturnStatement') {
-			const argument = asNode(node.argument);
-			if (argument) found.push(unwrapParens(argument));
-			return;
-		}
-		for (const child of childNodes(node)) visit(child);
-	};
-	for (const child of childNodes(body)) visit(child);
-
-	return found;
+	return isFunctionNode(factory) ? returnedExpressions(factory).map(unwrapParens) : [];
 }
 
 /**
@@ -2213,72 +2207,37 @@ function factoryReturnExpressions(factorySource: string): ReadonlyArray<AnyNode>
  * the same hole one level down — but arrays and function bodies do not, because
  * neither is a field the graph declares.
  */
-function classInstanceProperties(node: AnyNode, prefix = ''): ReadonlyArray<ClassInstanceProperty> {
-	const expression = unwrapParens(node);
-	if (expression.type !== 'ObjectExpression') return [];
+function classInstanceProperties(node: Node, prefix = ''): ReadonlyArray<ClassInstanceProperty> {
+	if (node.type !== 'ObjectExpression') return [];
 
-	return asNodes(expression.properties).flatMap((property) => {
-		if (property.type !== 'Property' && property.type !== 'ObjectProperty') return [];
-		const key = propertyKeyName(property);
-		if (key === undefined) return [];
-		const value = asNode(property.value);
-		if (!value) return [];
+	return node.properties.flatMap((property) => {
+		const key = property.type === 'Property' ? propertyKey(property) : null;
+		if (property.type !== 'Property' || key === null) return [];
 		const path = prefix ? `${prefix}.${key}` : key;
-		const unwrapped = unwrapParens(value);
-		if (isClassInstanceValue(unwrapped)) {
-			return [{ path, constructorName: constructorDisplayName(unwrapped) }];
-		}
-
-		return classInstanceProperties(unwrapped, path);
+		const value = unwrapParens(property.value);
+		return isClassInstanceValue(value)
+			? [{ path, constructorName: constructorDisplayName(value) }]
+			: classInstanceProperties(value, path);
 	});
 }
 
-function propertyKeyName(property: AnyNode): string | undefined {
-	if (property.computed === true) return undefined;
-	const key = asNode(property.key);
-	if (key?.type === 'Identifier' && typeof key.name === 'string') return key.name;
-	if (key?.type === 'Literal' && typeof key.value === 'string') return key.value;
-
-	return undefined;
-}
-
 /** How the message names the constructor. Display only — the classification is `isClassInstanceValue`. */
-function constructorDisplayName(node: AnyNode): string {
-	const callee = asNode(node.callee);
-	const name =
-		callee?.type === 'Identifier' && typeof callee.name === 'string' ? callee.name : '';
-	if (name.startsWith('new ')) return `a \`${name.slice('new '.length)}\` instance`;
+const constructorDisplayName = (node: Node): string =>
+	node.type === 'NewExpression' && node.callee.type === 'Identifier'
+		? `a \`new ${node.callee.name}()\``
+		: 'a class instance';
 
-	return name ? `a \`new ${name}()\`` : 'a class instance';
-}
+const unwrapParens = (node: Node): Node =>
+	node.type === 'ParenthesizedExpression' ? unwrapParens(node.expression) : node;
 
-function isFunctionLikeNode(node: AnyNode): boolean {
-	return (
-		node.type === 'ArrowFunctionExpression' ||
-		node.type === 'FunctionExpression' ||
-		node.type === 'FunctionDeclaration' ||
-		node.type === 'ClassDeclaration' ||
-		node.type === 'ClassExpression'
-	);
-}
-
-function unwrapParens(node: AnyNode): AnyNode {
-	return node.type === 'ParenthesizedExpression' ? (asNode(node.expression) ?? node) : node;
-}
-
-/** The single expression a source spells, or `undefined` when it does not parse as one. */
-function parsedExpression(source: string): AnyNode | undefined {
-	let ast: AnyNode;
+/** The single expression a source spells, or null when it does not parse as one. */
+function parsedExpression(source: string): Node | null {
 	try {
-		ast = parseJavaScriptModule(`(${source});`, CAPTURE_SOURCE_PARSE_FILENAME);
+		const [statement] = parseJavaScriptModule(`(${source});`, CAPTURE_SOURCE_PARSE_FILENAME).body;
+		return statement?.type === 'ExpressionStatement' ? unwrapParens(statement.expression) : null;
 	} catch {
-		return undefined;
+		return null;
 	}
-	const statement = asNodes(ast.body)[0];
-	if (statement?.type !== 'ExpressionStatement') return undefined;
-	const expression = asNode(statement.expression);
-
-	return expression ? unwrapParens(expression) : undefined;
 }
 
 const UNREADABLE_SOURCE_REASON =

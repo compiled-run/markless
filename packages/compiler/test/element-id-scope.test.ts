@@ -33,7 +33,7 @@ test('the server and browser mints spell one id from the same scope and prefix',
 
 test('the emitted server module reads its scope from the render context', async () => {
 	const compiled = await compileTsrxModule({
-		filename: 'src/card.tsrx',
+		filename: 'src/card.tsui',
 		source: `import { element } from '@markless/core';
 export default function Card() @{
 	const box = element<HTMLInputElement>();

@@ -1,4 +1,4 @@
-import { marklessRuntimeSpecifierId } from './delegate-loader.ts';
+import { runtimeModuleIdsOf } from './bundle-graph.ts';
 
 /** The code a handler reads its form field with. */
 export const FIELD_SPECIFIERS: ReadonlyArray<string> = [
@@ -6,14 +6,13 @@ export const FIELD_SPECIFIERS: ReadonlyArray<string> = [
 	'@markless/web/fns/field-writes',
 ];
 
-let moduleIds: ReadonlySet<string | undefined> | undefined;
+const PAGE_OWN_MODULE_IDS: ReadonlySet<string> = new Set(
+	[...FIELD_SPECIFIERS, '@markless/web/fns/field-capture'].map((specifier) =>
+		specifier.slice('@markless/'.length),
+	),
+);
 
 /** Runtime that only pages whose handlers read their form field may load: no other page downloads or names it. */
 export function isPageOwnRuntime(moduleId: string): boolean {
-	moduleIds ??= new Set(
-		[...FIELD_SPECIFIERS, '@markless/web/fns/field-capture'].map(
-			marklessRuntimeSpecifierId,
-		),
-	);
-	return moduleIds.has(moduleId.split('?')[0]);
+	return runtimeModuleIdsOf(moduleId.split('?')[0]!).some((id) => PAGE_OWN_MODULE_IDS.has(id));
 }

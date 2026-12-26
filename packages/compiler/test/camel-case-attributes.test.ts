@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 import { buildSemanticGraph, compileTsrxModule } from '../src/index.ts';
 
 async function graphOf(source: string) {
-	return await buildSemanticGraph({ filename: 'src/Camel.tsrx', source });
+	return await buildSemanticGraph({ filename: 'src/Camel.tsui', source });
 }
 
 const statics = (graph: Awaited<ReturnType<typeof graphOf>>) =>
@@ -69,7 +69,7 @@ test('className and htmlFor are React renames, not spellings, and are written as
 
 test('writing one attribute in both spellings on one element is a build error', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/Camel.tsrx',
+		filename: 'src/Camel.tsui',
 		source: `export function App() @{ <svg><line strokeWidth={4} stroke-width="2" /></svg> }`,
 		buildId: 'build',
 		resolverId: 'resolver',
@@ -86,7 +86,7 @@ test('writing one attribute in both spellings on one element is a build error', 
 test('only a module that spreads attributes hands the renderer the camelCase name table', async () => {
 	const compile = (source: string) =>
 		compileTsrxModule({
-			filename: 'src/Camel.tsrx',
+			filename: 'src/Camel.tsui',
 			source,
 			buildId: 'build',
 			resolverId: 'resolver',

@@ -1,12 +1,12 @@
 import { userEvent } from 'vite-plus/test/browser';
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import ArmTags from './arm-tags.tsrx';
-import NamedRows from './named-rows.tsrx';
-import SeatGrid from './seat-grid.tsrx';
-import SpanRows from './span-rows.tsrx';
-import Halls from './halls.tsrx';
-import TypedNotAList from './typed-not-a-list.tsrx';
+import ArmTags from './arm-tags.tsui';
+import NamedRows from './named-rows.tsui';
+import SeatGrid from './seat-grid.tsui';
+import SpanRows from './span-rows.tsui';
+import Halls from './halls.tsui';
+import TypedNotAList from './typed-not-a-list.tsui';
 
 afterEach(cleanup);
 

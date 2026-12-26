@@ -5,7 +5,8 @@ import { builtinModules, createRequire } from 'node:module';
 import { dirname, join, matchesGlob, normalize, posix } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
-import { Project, walk, type Core, type SourceFile as Module } from 'yuku';
+import { Project, walk, type Core, type SourceFile as Module } from '@markless/yuku/yuku';
+import { MARKLESS_SOURCE_ENDINGS } from '../../compiler/src/source-files.ts';
 
 export type WorkspacePackage = {
 	dir: string;
@@ -81,7 +82,7 @@ export const CODE_EXTENSIONS = [
 	'.tsx',
 	'.mts',
 	'.cts',
-	'.tsrx',
+	...MARKLESS_SOURCE_ENDINGS,
 	'.js',
 	'.jsx',
 	'.mjs',
@@ -89,7 +90,7 @@ export const CODE_EXTENSIONS = [
 ] as const;
 
 const TS_FOR_JS: Record<string, readonly string[]> = {
-	'.js': ['.ts', '.tsx', '.tsrx'],
+	'.js': ['.ts', '.tsx', ...MARKLESS_SOURCE_ENDINGS],
 	'.jsx': ['.tsx'],
 	'.mjs': ['.mts'],
 	'.cjs': ['.cts'],
@@ -157,7 +158,10 @@ export const DISK_INPUT_READERS: readonly { glob: string; tests: readonly string
 		glob: 'scripts/benchmarks/anchor-changes/**',
 		tests: ['packages/bundler/test/fixture-builds.test.ts'],
 	},
-	{ glob: '**/*.tsrx', tests: ['packages/compiler/test/sync-policy/key-cancel-guard.test.ts'] },
+	...MARKLESS_SOURCE_ENDINGS.map((ending) => ({
+		glob: `**/*${ending}`,
+		tests: ['packages/compiler/test/sync-policy/key-cancel-guard.test.ts'],
+	})),
 	// No node-project test reads the website from disk; its modules still reach tests through imports.
 	{ glob: 'website/**', tests: [] },
 ];
@@ -474,9 +478,9 @@ const isImportMetaMember = (node: AstNode | undefined, name: string) =>
 	node?.type === 'MemberExpression' && isImportMeta(node.object) && node.property?.name === name;
 
 const loadTsrxCore = async (): Promise<Core> => {
-	// @tsrx/yuku, the yuku core with the TSRX dialect, is the compiler's dependency.
+	// @markless/yuku, the yuku core with the TSUI dialect, is the compiler's dependency.
 	const compilerManifest = fileURLToPath(new URL('../../compiler/package.json', import.meta.url));
-	const entry = createRequire(compilerManifest).resolve('@tsrx/yuku');
+	const entry = createRequire(compilerManifest).resolve('@markless/yuku');
 	return ((await import(pathToFileURL(entry).href)) as { core: Core }).core;
 };
 

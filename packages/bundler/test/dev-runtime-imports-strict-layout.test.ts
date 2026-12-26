@@ -62,9 +62,9 @@ async function createStrictLayoutApp() {
 		join(card, 'package.json'),
 		JSON.stringify({ name: '@acme/card', type: 'module', exports: './index.ts' }),
 	);
-	await writeFile(join(card, 'index.ts'), "export { Card } from './card.tsrx';\n");
+	await writeFile(join(card, 'index.ts'), "export { Card } from './card.tsui';\n");
 	await writeFile(
-		join(card, 'card.tsrx'),
+		join(card, 'card.tsui'),
 		'export function Card({ title }: { readonly title: string }) @{\n' +
 			'\t<article class="card">{title}</article>\n}\n',
 	);
@@ -73,12 +73,12 @@ async function createStrictLayoutApp() {
 
 	await mkdir(join(appRoot, 'pages'), { recursive: true });
 	await writeFile(
-		join(appRoot, 'pages/index.tsrx'),
+		join(appRoot, 'pages/index.tsui'),
 		"import { Card } from '@acme/card';\n\n" +
 			'export default function Home() @{\n' +
 			'\t<main>\n\t\t<h1>Home</h1>\n\t\t<Card title="Shipping" />\n\t</main>\n}\n',
 	);
-	return { appRoot, cardModule: join(card, 'card.tsrx') };
+	return { appRoot, cardModule: join(card, 'card.tsui') };
 }
 
 test('a page in a pnpm-strict app loads the runtime helpers a dependency component also imports', async () => {
@@ -97,12 +97,12 @@ test('a page in a pnpm-strict app loads the runtime helpers a dependency compone
 
 		// Compiled first, the dependency makes Vite cache the helpers as external for the page too.
 		await ssr.transformRequest(app.cardModule);
-		const page = await ssr.transformRequest('/pages/index.tsrx');
+		const page = await ssr.transformRequest('/pages/index.tsui');
 		expect(page?.code).toMatch(/__vite_ssr_import__\("@markless\/web\/fns\//);
 
 		const runner = createServerModuleRunner(ssr, { hmr: false });
 		try {
-			const module = (await runner.import('/pages/index.tsrx')) as { default?: unknown };
+			const module = (await runner.import('/pages/index.tsui')) as { default?: unknown };
 			expect(module.default).toBeDefined();
 		} finally {
 			await runner.close();

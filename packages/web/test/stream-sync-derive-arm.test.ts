@@ -6,7 +6,7 @@ import { decodeProtocolPayloadLists } from '../../serializer/src/protocol-record
 const HELPERS = /from '@markless\/web\/fns\/([^']+)'/g;
 
 async function compiledPage(source: string) {
-	const compiled = await compileTsrxModule({ filename: 'src/Dock.tsrx', source, symbols: [] });
+	const compiled = await compileTsrxModule({ filename: 'src/Dock.tsui', source, symbols: [] });
 	const ssr = compiled.publicRenderModule.ssrModuleSource.replace(
 		HELPERS,
 		(_match, helper: string) =>

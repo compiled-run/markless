@@ -1,8 +1,8 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import ShapesPage from './row-callback/shapes.tsrx';
-import TreePage from './row-callback/page.tsrx';
-import UnshadowedTreePage from './row-callback/page-unshadowed.tsrx';
+import ShapesPage from './row-callback/shapes.tsui';
+import TreePage from './row-callback/page.tsui';
+import UnshadowedTreePage from './row-callback/page-unshadowed.tsui';
 
 // A component a constant @for renders gets its props from the row, so a callback it passes on runs with that row's values.
 afterEach(() => cleanup());

@@ -55,25 +55,44 @@ export function createPersistentCompileCache(input: {
 		used.add(entry.hash);
 		return entry.path;
 	};
+	const unlinkedPathOf = (source: string, unlinkedKey: string) => pathOf(source, `unlinked\0${unlinkedKey}`);
+	const readEntry = (path: string) => {
+		let bytes: Buffer;
+		try {
+			bytes = readFileSync(path);
+		} catch {
+			return undefined;
+		}
+		try {
+			const result = deserialize(
+				zlib.zstdDecompressSync(bytes),
+			) as CompileTsrxModuleResult;
+			const now = new Date();
+			void utimes(path, now, now).catch(() => {});
+			return result;
+		} catch {
+			return undefined;
+		}
+	};
 	return {
-		read(source, key) {
-			const path = pathOf(source, key);
-			let bytes: Buffer;
+		read: (source, key) => readEntry(pathOf(source, key)),
+		noteUnlinked(source, unlinkedKey, key) {
+			if (flushed) return;
+			const { hash } = compileStoreEntry(input.directory, input.fingerprint, source, key);
+			const pending = writeStoreFile(unlinkedPathOf(source, unlinkedKey), hash).finally(() =>
+				writes.delete(pending),
+			);
+			writes.add(pending);
+		},
+		readUnlinked(source, unlinkedKey) {
+			let hash: string;
 			try {
-				bytes = readFileSync(path);
+				hash = readFileSync(unlinkedPathOf(source, unlinkedKey), 'utf8');
 			} catch {
 				return undefined;
 			}
-			try {
-				const result = deserialize(
-					zlib.zstdDecompressSync(bytes),
-				) as CompileTsrxModuleResult;
-				const now = new Date();
-				void utimes(path, now, now).catch(() => {});
-				return result;
-			} catch {
-				return undefined;
-			}
+			used.add(hash);
+			return readEntry(storePath(input.directory, hash));
 		},
 		write(source, key, result) {
 			// A compile that outlives its build would otherwise write after `flush` has resolved.
@@ -120,16 +139,25 @@ export function compileStoreEntry(
 		.update('\0')
 		.update(source)
 		.digest('hex');
-	return { hash, path: join(directory, hash.slice(0, 2), `${hash}.bin`) };
+	return { hash, path: storePath(directory, hash) };
+}
+
+function storePath(directory: string, hash: string): string {
+	return join(directory, hash.slice(0, 2), `${hash}.bin`);
 }
 
 /** Writes one serialized result; a failed write only costs a recompile next time. */
 export async function writeCompileStoreEntry(path: string, bytes: Uint8Array): Promise<void> {
 	try {
-		const packed = await promisify(zlib.zstdCompress)(bytes);
+		await writeStoreFile(path, await promisify(zlib.zstdCompress)(bytes));
+	} catch {}
+}
+
+async function writeStoreFile(path: string, content: Uint8Array | string): Promise<void> {
+	try {
 		await mkdir(dirname(path), { recursive: true });
 		const partial = `${path}.${process.pid}.${threadId}.tmp`;
-		await writeFile(partial, packed);
+		await writeFile(partial, content);
 		await rename(partial, path);
 	} catch {}
 }
@@ -212,13 +240,13 @@ export function compilerFingerprint(): string {
 	const fromCompiler = createRequire(join(compiler, 'package.json'));
 	const serializer = packageDirectory(fromCompiler, '@markless/serializer');
 	for (const directory of [compiler, serializer]) hashPackage(hash, directory);
-	for (const name of ['@tsrx/yuku', 'yuku', 'yuku-css']) {
-		try {
-			hash.update(readFileSync(join(packageDirectory(fromCompiler, name), 'package.json')));
-		} catch {
-			hash.update(`${name}:missing`);
-		}
-	}
+	const manifest = (from: NodeJS.Require, name: string) => {
+		const path = join(packageDirectory(from, name), 'package.json');
+		hash.update(readFileSync(path));
+		return createRequire(path);
+	};
+	manifest(manifest(fromCompiler, '@markless/yuku'), 'yuku');
+	manifest(fromCompiler, 'yuku-css');
 	return hash.digest('hex');
 }
 

@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { compileNativeApp } from '../src/index.ts';
 
-const page = (name: string, source: string) => ({ page: `pages/${name}.tsrx`, filename: `src/pages/${name}.tsrx`, source });
+const page = (name: string, source: string) => ({ page: `pages/${name}.tsui`, filename: `src/pages/${name}.tsui`, source });
 
 // A keyboard-only handler is a warning, so the page and the app still build (the checkin yardstick's settings page has two).
 it('builds an app whose only diagnostics are warnings, and still reports them', async () => {

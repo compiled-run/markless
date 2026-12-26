@@ -1,8 +1,8 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import NotesDrawer from './abr-notes.tsrx';
-import SearchDialog from './abr-search.tsrx';
-import SlowPicker from './abr-slow.tsrx';
+import NotesDrawer from './abr-notes.tsui';
+import SearchDialog from './abr-search.tsui';
+import SlowPicker from './abr-slow.tsui';
 
 afterEach(cleanup);
 

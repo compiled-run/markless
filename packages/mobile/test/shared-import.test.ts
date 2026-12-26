@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import { compileNativeApp } from '../src/index.ts';
 
 const modules: Record<string, string> = {
-	'src/lib/counter.tsrx': `import { shared, state } from '@markless/core';
+	'src/lib/counter.tsui': `import { shared, state } from '@markless/core';
 export const counter = shared(() => {
 	const box = state({ count: 0, phase: 'idle' as 'idle' | 'counting' });
 	return {
@@ -22,8 +22,8 @@ const readModule = (specifier: string, importer: string) => {
 };
 
 const page = (name: string, source: string) => ({
-	page: `pages/${name}.tsrx`,
-	filename: `src/pages/${name}.tsrx`,
+	page: `pages/${name}.tsui`,
+	filename: `src/pages/${name}.tsui`,
 	source,
 });
 
@@ -32,7 +32,7 @@ const page = (name: string, source: string) => ({
 it('builds a page that calls a shared() definition imported from another module', async () => {
 	const home = page(
 		'index',
-		`import { counter } from '../lib/counter.tsrx';
+		`import { counter } from '../lib/counter.tsui';
 export default function Home() @{
 	const tally = counter();
 	<main>
@@ -46,7 +46,7 @@ export default function Home() @{
 	);
 	const other = page(
 		'other',
-		`import { counter as tallyStore } from '../lib/counter.tsrx';
+		`import { counter as tallyStore } from '../lib/counter.tsui';
 export default function Other() @{
 	const store = tallyStore();
 	<section>
@@ -61,8 +61,8 @@ export default function Other() @{
 			.map((diagnostic) => diagnostic.code),
 	).toEqual([]);
 	const [homePage, otherPage] = payload!.routes.map((route) => route.page);
-	const count = 'app/shared:src/lib/counter.tsrx#counter/state:box.count';
-	const phase = 'app/shared:src/lib/counter.tsrx#counter/state:box.phase';
+	const count = 'app/shared:src/lib/counter.tsui#counter/state:box.count';
+	const phase = 'app/shared:src/lib/counter.tsui#counter/state:box.phase';
 	// One app-wide cell per field, the same on both pages, as the web build's one shared instance.
 	expect(homePage!.cells.map((cell) => [cell.id, cell.initial, cell.app])).toEqual([
 		[count, 0, true],
@@ -89,7 +89,7 @@ it('runs, as script in its own module, a shared() method from another module tha
 		'src/lib/label.ts': `export function label(count: number): string {
 	return 'n=' + String(count);
 }`,
-		'src/lib/labelled.tsrx': `import { shared, state } from '@markless/core';
+		'src/lib/labelled.tsui': `import { shared, state } from '@markless/core';
 import { label } from './label.ts';
 export const labelled = shared(() => {
 	const box = state({ count: 0, text: '' });
@@ -109,7 +109,7 @@ export const labelled = shared(() => {
 	};
 	const home = page(
 		'index',
-		`import { labelled } from '../lib/labelled.tsrx';
+		`import { labelled } from '../lib/labelled.tsui';
 export default function Home() @{
 	const tally = labelled();
 	<main>
@@ -126,8 +126,8 @@ export default function Home() @{
 	).toEqual([]);
 	const homePage = payload!.routes[0]!.page;
 	const [op] = homePage.handlers[0]!.ops;
-	const count = 'app/shared:src/lib/labelled.tsrx#labelled/state:box.count';
-	const text = 'app/shared:src/lib/labelled.tsrx#labelled/state:box.text';
+	const count = 'app/shared:src/lib/labelled.tsui#labelled/state:box.count';
+	const text = 'app/shared:src/lib/labelled.tsui#labelled/state:box.text';
 	// The handler's script holds the page's store: its cells, and its method run over the same cells.
 	expect(op).toMatchObject({
 		op: 'script',
@@ -151,7 +151,7 @@ export default function Home() @{
 it('links a shared() into every component that calls it, however deep the page renders it', async () => {
 	const nested: Record<string, string> = {
 		...modules,
-		'src/components/Inner.tsrx': `import { counter } from '../lib/counter.tsrx';
+		'src/components/Inner.tsui': `import { counter } from '../lib/counter.tsui';
 export default function Inner() @{
 	const tally = counter();
 	<section>
@@ -161,8 +161,8 @@ export default function Inner() @{
 		<button type="button" disabled={tally.count > 3} onClick={() => tally.bump()}>Bump</button>
 	</section>
 }`,
-		'src/components/Outer.tsrx': `import { counter } from '../lib/counter.tsrx';
-import Inner from './Inner.tsrx';
+		'src/components/Outer.tsui': `import { counter } from '../lib/counter.tsui';
+import Inner from './Inner.tsui';
 export default function Outer() @{
 	const tally = counter();
 	<div>
@@ -178,7 +178,7 @@ export default function Outer() @{
 	};
 	const home = page(
 		'index',
-		`import Outer from '../components/Outer.tsrx';
+		`import Outer from '../components/Outer.tsui';
 export default function Home() @{
 	<main>
 		<Outer />
@@ -192,8 +192,8 @@ export default function Home() @{
 			.map((diagnostic) => diagnostic.code),
 	).toEqual([]);
 	expect(payload!.routes[0]!.page.cells.map((cell) => cell.id)).toEqual([
-		'app/shared:src/lib/counter.tsrx#counter/state:box.count',
-		'app/shared:src/lib/counter.tsrx#counter/state:box.phase',
+		'app/shared:src/lib/counter.tsui#counter/state:box.count',
+		'app/shared:src/lib/counter.tsui#counter/state:box.phase',
 	]);
 });
 
@@ -214,7 +214,7 @@ export async function ask(text: string): Promise<{ ok: boolean }> {
 	await Promise.resolve();
 	return { ok: text !== '' };
 }`,
-		'src/lib/store.tsrx': `import { shared, state } from '@markless/core';
+		'src/lib/store.tsui': `import { shared, state } from '@markless/core';
 import { ask, watch } from './feed.ts';
 export const feed = shared(() => {
 	const box = state({ phase: 'idle' as 'idle' | 'live', ticks: 0, ok: false });
@@ -241,7 +241,7 @@ export const feed = shared(() => {
 	};
 	const home = page(
 		'index',
-		`import { feed as appFeed } from '../lib/store.tsrx';
+		`import { feed as appFeed } from '../lib/store.tsui';
 export default function Home() @{
 	const app = appFeed();
 	<main>
@@ -263,7 +263,7 @@ export default function Home() @{
 			.map((diagnostic) => diagnostic.message),
 	).toEqual([]);
 	const homePage = payload!.routes[0]!.page;
-	const cell = (field: string) => `app/shared:src/lib/store.tsrx#feed/state:box.${field}`;
+	const cell = (field: string) => `app/shared:src/lib/store.tsui#feed/state:box.${field}`;
 	expect(homePage.cells.map((entry) => entry.id)).toEqual([
 		cell('phase'),
 		cell('ticks'),

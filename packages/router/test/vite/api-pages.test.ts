@@ -152,6 +152,17 @@ test('an address no endpoint answers stays 404 and a wrong method 405 once Nitro
 	}
 }, 120_000);
 
+test.each([undefined, { features: { websocket: true } }])(
+	'a .ws endpoint file stops the build and names the file, with nitro %o',
+	async (nitro) => {
+		const root = await app({ 'api/live.ws.ts': 'export default {};\n' });
+		await expect(buildFixture({ root, ...(nitro && { nitro }) })).rejects.toThrow(
+			'Markless does not support .ws files yet, so api/live.ws.ts cannot answer websockets.',
+		);
+	},
+	120_000,
+);
+
 test('a link to a page under /api navigates by fragment and the page resumes', async () => {
 	const tab = await browser!.newPage();
 	const errors: string[] = [];
@@ -178,7 +189,7 @@ test('the build stops when a page and an endpoint answer one address', async () 
 		'api/index.ts': 'export default function index() {\n\treturn Response.json({});\n}\n',
 	});
 	await expect(buildFixture({ root })).rejects.toThrow(
-		'Route conflict: /api is answered by both a page and an endpoint:\n- pages/api/index.tsrx\n- api/index.ts',
+		'Route conflict: /api is answered by both a page and an endpoint:\n- pages/api/index.tsui\n- api/index.ts',
 	);
 });
 

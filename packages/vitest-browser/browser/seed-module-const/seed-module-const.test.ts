@@ -1,6 +1,6 @@
 import { cleanup, render, renderSSR } from '@markless/vitest-browser';
 import { afterEach, expect, test } from 'vitest';
-import SeedModuleConstPage from './seed-module-const-page.tsrx';
+import SeedModuleConstPage from './seed-module-const-page.tsui';
 
 // A `state()` seed inside a `shared()` factory may be a module-scope const, a
 // member expression on a global, or an imported const — not only a bare literal.

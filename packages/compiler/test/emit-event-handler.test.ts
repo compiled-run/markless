@@ -9,8 +9,8 @@ import {
 	findTsrxOnlyNodeType,
 	parseEmissionSource,
 	printEmittedModule,
-	type EmissionNode,
 } from '../src/passes/emit-codegen.ts';
+import { withUnloweredComponent } from './unlowered-emission.ts';
 import {
 	buildEventHandlerEmission,
 	emitEventHandlerModuleNodes,
@@ -33,7 +33,7 @@ const FIXTURES: ReadonlyArray<Fixture> = [
 		// the `/* scalar leaf marker: ... */` comment, and the only one whose
 		// import the emitter writes rather than forwards.
 		name: 'scalar-leaf-step',
-		filename: '/workspace/app/src/Counter.tsrx',
+		filename: '/workspace/app/src/Counter.tsui',
 		source: `import { state } from '@markless/core';
 export function App() @{
 	let weight = state(0);
@@ -45,7 +45,7 @@ export function App() @{
 		// `context.locals?.update?.id`, which exercises the local-name rewrite
 		// inside the leaf rather than inside a spliced body.
 		name: 'scalar-leaf-local',
-		filename: '/workspace/app/src/Feed.tsrx',
+		filename: '/workspace/app/src/Feed.tsui',
 		source: `import { state } from '@markless/core';
 export default function Feed() @{
 	let selectedKey = state('none');
@@ -61,7 +61,7 @@ export default function Feed() @{
 		// The leaf gate's other half: guard calls are allowed alongside the write,
 		// so this stays a leaf while anything else in the body would not.
 		name: 'guarded-scalar-leaf',
-		filename: '/workspace/app/src/Guarded.tsrx',
+		filename: '/workspace/app/src/Guarded.tsui',
 		source: `import { state } from '@markless/core';
 export function App() @{
 	let open = state(false);
@@ -71,7 +71,7 @@ export function App() @{
 	{
 		// An imported handler reference, event call form.
 		name: 'imported-reference',
-		filename: '/workspace/app/src/Save.tsrx',
+		filename: '/workspace/app/src/Save.tsui',
 		source: `import { save } from './api.ts';
 export function App() @{
 	<button onClick={save}>Save</button>
@@ -84,7 +84,7 @@ export function App() @{
 		// compound assignment's right-hand side is itself a graph read, so it also
 		// covers a read nested inside a write's value.
 		name: 'authored-body-writes',
-		filename: '/workspace/app/src/Form.tsrx',
+		filename: '/workspace/app/src/Form.tsui',
 		source: `import { state } from '@markless/core';
 export function App() @{
 	let count = state(0);
@@ -100,7 +100,7 @@ export function App() @{
 	{
 		// A method call on state, lowered to `graph.call` with an argument vector.
 		name: 'method-call-write',
-		filename: '/workspace/app/src/List.tsrx',
+		filename: '/workspace/app/src/List.tsui',
 		source: `import { state } from '@markless/core';
 export function App() @{
 	const items = state(['a']);
@@ -112,7 +112,7 @@ export function App() @{
 		// comment, a leading block comment, and a trailing same-line comment, all
 		// on the statement whose expression the emitter replaces.
 		name: 'commented-body',
-		filename: '/workspace/app/src/Commented.tsrx',
+		filename: '/workspace/app/src/Commented.tsui',
 		source: `import { state } from '@markless/core';
 export function App() @{
 	let count = state(0);
@@ -129,7 +129,7 @@ export function App() @{
 		// `context.capture.read` and `await context.capture.invoke`, and the
 		// invocation's arguments carry a read and an event field.
 		name: 'capture-child-handler',
-		filename: '/workspace/app/src/Captures.tsrx',
+		filename: '/workspace/app/src/Captures.tsui',
 		source: `function Child({ label, onTrace }: { label: string; onTrace: (payload: { value: number }, reason: string) => void }) @{
 	<button onClick={(event) => onTrace({ value: label.length }, event.type)}>{label}</button>
 }
@@ -143,7 +143,7 @@ export function App() @{
 		// place the emitter writes the `/* legacy callback binding was: ... */`
 		// comment.
 		name: 'capture-callback-prop',
-		filename: '/workspace/app/src/Captures.tsrx',
+		filename: '/workspace/app/src/Captures.tsui',
 		source: `function Child({ label, onTrace }: { label: string; onTrace: (payload: { value: number }, reason: string) => void }) @{
 	<button onClick={(event) => onTrace({ value: label.length }, event.type)}>{label}</button>
 }
@@ -155,7 +155,7 @@ export function App() @{
 	{
 		// An empty body, which both paths answer with `void context;`.
 		name: 'empty-body',
-		filename: '/workspace/app/src/Empty.tsrx',
+		filename: '/workspace/app/src/Empty.tsui',
 		source: `import { state } from '@markless/core';
 export function App() @{
 	let count = state(0);
@@ -579,20 +579,13 @@ test('every printed handler module carries a non-null source map naming the auth
 	});
 });
 
-test('the TSRX-node assertion is live at this site', async () => {
+test('the TSUI-node assertion is live at this site', async () => {
 	const paths = await bothPaths(FIXTURES[0]!);
 	const clean = buildEventHandlerEmission(paths.input)!;
 
 	expect(findTsrxOnlyNodeType(clean.program)).toBeNull();
 
-	const program = clean.program as unknown as { readonly body: EmissionNode[] };
-	const poisoned = {
-		...clean,
-		program: {
-			...program,
-			body: [...program.body, { type: 'JSXCodeBlock' } as EmissionNode],
-		} as unknown as EmissionNode,
-	};
+	const poisoned = withUnloweredComponent(clean);
 
 	expect(() => printEmittedModule(poisoned)).toThrowError(EmissionDiagnosticError);
 	try {
@@ -640,7 +633,7 @@ test('an imported callback reference with several parameters calls through the a
 		localNames: new Set<string>(),
 		captureSlots: [],
 		usesArgumentVector: false,
-		sourceFileName: '/workspace/app/src/Forward.tsrx',
+		sourceFileName: '/workspace/app/src/Forward.tsui',
 	})!.code;
 
 	// A spread argument is an assignment expression, so `...context.args ?? []`
@@ -662,7 +655,7 @@ test('an imported callback reference with several parameters calls through the a
 // get wrong: replace too much and the guard disappears, replace too little and
 // the emitted module still names a binding that does not exist in it.
 //
-// These are built as symbols rather than compiled from `.tsrx`, because at this
+// These are built as symbols rather than compiled from `.tsui`, because at this
 // lane's HEAD an optional prop the parent omits is refused by capture analysis
 // with `MARKLESS_CAPTURE_OPAQUE_PROP` and the symbol never reaches an emitter —
 // verified by compiling all five shapes, which produced zero handler modules.
@@ -780,7 +773,7 @@ function guardPaths(shape: GuardShape): { readonly spliced: string; readonly pri
 		localNames: new Set<string>(),
 		captureSlots: [slot],
 		usesArgumentVector: false,
-		sourceFileName: '/workspace/app/src/Guarded.tsrx',
+		sourceFileName: '/workspace/app/src/Guarded.tsui',
 	})!.code;
 
 	return { spliced, printed };
@@ -882,13 +875,13 @@ test('guarded callback emission is deterministic and carries a source map', () =
 			localNames: new Set<string>(),
 			captureSlots: [guardSlot(shape)],
 			usesArgumentVector: false,
-			sourceFileName: '/workspace/app/src/Guarded.tsrx',
+			sourceFileName: '/workspace/app/src/Guarded.tsui',
 		});
 		expect(emission, `${shape.name}: no emission`).not.toBeNull();
 
 		const emitted = assertDeterministicEmission(emission!);
 
-		expect(emitted.map.sources ?? []).toEqual(['/workspace/app/src/Guarded.tsrx']);
+		expect(emitted.map.sources ?? []).toEqual(['/workspace/app/src/Guarded.tsui']);
 		expect(emitted.map.mappings.length, `${shape.name}: empty mappings`).toBeGreaterThan(0);
 		expect(emitted.code).toBe(guardPaths(shape).printed);
 	}

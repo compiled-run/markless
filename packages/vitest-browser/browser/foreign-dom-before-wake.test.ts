@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, renderServerHTML, renderSSRPhased } from '../src/index.ts';
-import App from './fixtures/foreign-dom-before-wake.tsrx';
+import App from './fixtures/foreign-dom-before-wake.tsui';
 
 // The script runs where a third-party one would: after the markup it edits, before the page's own boot.
 afterEach(() => cleanup());

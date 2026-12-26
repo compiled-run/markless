@@ -4,10 +4,12 @@ import { parseModule } from '../../js-ast.ts';
 import { createResidueDependencyReader, residueReferences } from './residue-dependencies.ts';
 import { COUNT_VALUE_PARAMETER } from '../semantic-graph/roster-count.ts';
 import type { PublicRenderModuleInput, SemanticMarkupResidue } from '../../artifacts.ts';
-import { asNodes, getIdentifierName, type AnyNode } from '../../ast/nodes.ts';
+import { getIdentifierName, type FunctionNode } from '../../ast/nodes.ts';
+import { patternIdentifiers } from '../../ast/patterns.ts';
+import { codeBlockOf } from '../../ast/tsrx.ts';
 import { splitStaticGraphPath } from '../../artifact-helpers/graph-paths.ts';
+import { leadingName, mentionsName, mentionsOf } from '../../artifact-helpers/names.ts';
 import { nodeSourceWithBuildResults } from '../semantic-graph/build-results.ts';
-import { patternIdentifiers } from '../semantic-graph/collect-aliases.ts';
 import {
 	resolveSharedInstanceGraphPath,
 	sharedInstanceVisibleFrom,
@@ -471,7 +473,7 @@ function sharedInstanceReads(
 		// component's same-named instance would rebuild the wrong widget's members
 		// under that name, and the emitted scope would read them.
 		if (!sharedInstanceVisibleFrom(instance, componentName)) continue;
-		if (!references(text, instance.localName)) continue;
+		if (!mentionsName(text, instance.localName)) continue;
 
 		const definition = semanticGraph.sharedDefinitions.find(
 			(candidate) => candidate.id === instance.definitionId,
@@ -526,7 +528,7 @@ function sharedPathNames(
 			alias.componentName !== componentName ||
 			alias.sharedDefinitionId !== undefined ||
 			bound.has(alias.name) ||
-			!references(text, alias.name)
+			!mentionsName(text, alias.name)
 		)
 			return [];
 		const read = resolveSharedInstanceGraphPath(alias.target, semanticGraph, componentName);
@@ -685,7 +687,7 @@ function componentBodyLookup(
 		(scope) => scope.kind === 'function' && scope.node.start === component?.start,
 	);
 	if (!functionScope) return () => false;
-	const bodyStart = (component?.body as AnyNode | undefined)?.start;
+	const bodyStart = component?.body?.start;
 	const from =
 		semantics.scopes.find(
 			(scope) => scope.parent?.id === functionScope.id && scope.node.start === bodyStart,
@@ -742,8 +744,13 @@ export function componentInitializerResidues(
 					binding.componentName === componentName,
 			);
 			if (!binding) return [];
-			return componentResidueLocals(input, ast, [symbol.source], readDependencies)
-				.declarations.length
+			return componentResidueLocals(
+				input,
+				componentName,
+				ast,
+				[symbol.source],
+				readDependencies,
+			).declarations.length
 				? [[symbol.id, symbol.source]]
 				: [];
 		}),
@@ -754,13 +761,13 @@ export function componentInitializerResidues(
 
 function componentResidueLocals(
 	input: PublicRenderModuleInput,
-	componentAst: AnyNode | undefined,
+	componentName: string,
+	componentAst: FunctionNode | undefined,
 	sources: ReadonlyArray<string>,
 	readDependencies: ReturnType<typeof createResidueDependencyReader>,
 ) {
 	const dependencies = sources.map((source) => readDependencies(source, 'expression'));
 	const reads = (name: string) => dependencies.some((entry) => residueReferences(entry, name));
-	const componentName = getIdentifierName(componentAst?.id as AnyNode | undefined);
 	const graphNames = new Set(
 		input.semanticGraph.graphBindings
 			.filter((binding) => binding.componentName === componentName || !binding.componentName)
@@ -771,10 +778,11 @@ function componentResidueLocals(
 			?.filter((instance) => sharedInstanceVisibleFrom(instance, componentName))
 			.map((instance) => instance.localName),
 	);
-	const candidates = asNodes((componentAst?.body as AnyNode | undefined)?.body).flatMap(
+	const body = (componentAst && codeBlockOf(componentAst)?.body) ?? [];
+	const candidates = body.flatMap(
 		(statement) => {
 			if (statement.type === 'FunctionDeclaration') {
-				const name = getIdentifierName(statement.id as AnyNode | undefined);
+				const name = getIdentifierName(statement.id);
 				return name && !graphNames.has(name) && !sharedNames.has(name)
 					? [
 							{
@@ -785,11 +793,10 @@ function componentResidueLocals(
 					: [];
 			}
 			if (statement.type !== 'VariableDeclaration' || statement.kind !== 'const') return [];
-			return asNodes(statement.declarations).flatMap((declaration) => {
-				const name = getIdentifierName(declaration.id as AnyNode | undefined);
-				const init = declaration.init as AnyNode | undefined;
+			return statement.declarations.flatMap(({ id, init }) => {
+				const name = getIdentifierName(id);
 				if (!name && init)
-					return patternIdentifiers(declaration.id as AnyNode).flatMap((local) => {
+					return patternIdentifiers(id).flatMap((local) => {
 						const alias = input.semanticGraph.aliases.find(
 							(candidate) =>
 								candidate.name === local.name &&
@@ -842,7 +849,7 @@ function componentResidueLocals(
 function unshownServerOnlyResidues(
 	input: PublicRenderModuleInput,
 	componentName: string,
-	componentAst: AnyNode | undefined,
+	componentAst: FunctionNode | undefined,
 	sources: ReadonlyArray<string>,
 	shown: ClientResidueScope,
 	readDependencies: ReturnType<typeof createResidueDependencyReader>,
@@ -868,7 +875,7 @@ function unshownServerOnlyResidues(
 		sources.filter(
 			(source) =>
 				!kept.has(source) &&
-				residueReadsAny(input, componentAst, source, names, readDependencies),
+				residueReadsAny(input, componentName, componentAst, source, names, readDependencies),
 		),
 	);
 }
@@ -876,7 +883,8 @@ function unshownServerOnlyResidues(
 /** Whether one of a component's authored expressions reads any of `names`, itself or through a body `const`. */
 export function residueReadsAny(
 	input: PublicRenderModuleInput,
-	componentAst: AnyNode | undefined,
+	componentName: string,
+	componentAst: FunctionNode | undefined,
 	source: string,
 	names: ReadonlySet<string>,
 	readDependencies: ReturnType<typeof createResidueDependencyReader>,
@@ -887,9 +895,13 @@ export function residueReadsAny(
 	};
 	return (
 		readsName(source) ||
-		componentResidueLocals(input, componentAst, [source], readDependencies).declarations.some(
-			(local) => readsName(local.source),
-		)
+		componentResidueLocals(
+			input,
+			componentName,
+			componentAst,
+			[source],
+			readDependencies,
+		).declarations.some((local) => readsName(local.source))
 	);
 }
 
@@ -900,7 +912,7 @@ export function emitClientResidueReader(
 	input: PublicRenderModuleInput,
 	componentName: string,
 	rootComponentName: string | undefined,
-	componentAst: AnyNode | undefined,
+	componentAst: FunctionNode | undefined,
 	scope?: ClientResidueScope,
 	// What the browser shows; the rest it draws only around a @try it settles, and drops.
 	shown?: ClientResidueScope,
@@ -930,7 +942,13 @@ export function emitClientResidueReader(
 		declarations: locals,
 		text,
 		reads,
-	} = componentResidueLocals(input, componentAst, evaluatedSources, readDependencies);
+	} = componentResidueLocals(
+		input,
+		componentName,
+		componentAst,
+		evaluatedSources,
+		readDependencies,
+	);
 	const bound = new Set<string>();
 	const lines: string[] = [];
 	const repeats = componentKeyedRepeats(input, componentName);
@@ -1039,6 +1057,7 @@ export function emitClientResidueReader(
 			.map((entry, index) => {
 				const needed = componentResidueLocals(
 					input,
+					componentName,
 					componentAst,
 					[evaluatedSources[index]!],
 					readDependencies,
@@ -1090,6 +1109,7 @@ export function emitClientResidueReaderPrelude(
 		);
 		const locals = componentResidueLocals(
 			input,
+			componentName,
 			componentAsts.get(componentName),
 			sources,
 			readDependencies,
@@ -1135,12 +1155,7 @@ export function emitClientResidueReaderPrelude(
 }
 
 export function componentAstsForResidueReaders(source: string, filename: string) {
-	return sameModuleComponentMap(parseModule(source, filename) as unknown as AnyNode);
-}
-
-function references(text: string, name: string): boolean {
-	if (!/^[A-Za-z_$][\w$]*$/.test(name)) return false;
-	return new RegExp(`(^|[^\\w$.])${name}([^\\w$]|$)`).test(text);
+	return sameModuleComponentMap(parseModule(source, filename));
 }
 
 /**
@@ -1151,14 +1166,12 @@ function references(text: string, name: string): boolean {
  * so those give up and the whole instance is rebuilt.
  */
 function instanceMemberReads(text: string, localName: string): ReadonlySet<string> | null {
-	if (!/^[A-Za-z_$][\w$]*$/.test(localName)) return null;
 	const members = new Set<string>();
-	for (const match of text.matchAll(new RegExp(`(^|[^\\w$.])${localName}(?![\\w$])`, 'g'))) {
-		const member = /^\s*\??\.\s*([A-Za-z_$][\w$]*)/.exec(
-			text.slice((match.index ?? 0) + match[0].length),
-		);
-		if (!member?.[1]) return null;
-		members.add(member[1]);
+	for (const at of mentionsOf(text, localName)) {
+		const after = /^\s*\??\.(.*)/s.exec(text.slice(at + localName.length));
+		const member = after && leadingName(after[1]!);
+		if (!member) return null;
+		members.add(member);
 	}
 	return members;
 }

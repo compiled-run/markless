@@ -160,7 +160,7 @@ pre-commit hook uses to pick unit tests. No text in the code is searched.
 | Anything under `src/adapters/`, `src/harness/shells/` or `conformance/` (the hosts)                                              | every rung                           |
 | A module that the harness or the runner imports, directly or not: compiler, runtime, router, web, serializer, the harness itself | every rung                           |
 | A file inside a rung's folder                                                                                                    | that rung                            |
-| A module that a rung's `App.tsrx`, pages or `document.tsrx` imports, directly or not                                             | that rung                            |
+| A module that a rung's `App.tsui`, pages or `document.tsui` imports, directly or not                                             | that rung                            |
 | `proofs/app.json`                                                                                                                | every rung                           |
 | A rung whose imports include one that does not resolve                                                                           | that rung, whenever anything changed |
 

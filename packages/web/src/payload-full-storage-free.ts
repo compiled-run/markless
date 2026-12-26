@@ -6,7 +6,7 @@ import {
 	type RuntimePayloadDiagnostic,
 	type RuntimePayloadErrorCode,
 	type RuntimePayloadType,
-} from '../../serializer/src/protocol-client.ts';
+} from '../../serializer/src/protocol/client.ts';
 import type { ResumePayloadScriptsInput, ResumePayloadScriptsResult } from './payload-full.ts';
 import {
 	readPayloadScriptsFromDocument,
@@ -37,13 +37,13 @@ export {
 	createRuntimeGraphFromStatePayload,
 } from './payload-graph-construct.ts';
 
-type DevProtocolValidationModule = typeof import('../../serializer/src/protocol-validation.ts');
+type DevProtocolValidationModule = typeof import('../../serializer/src/protocol/validation.ts');
 declare const __MARKLESS_DEV_ENABLED__: boolean;
 
 export const decodePayloadScripts =
 	typeof __MARKLESS_DEV_ENABLED__ === 'undefined' || __MARKLESS_DEV_ENABLED__
 		? decodeWithDevValidation(
-				(await import('../../serializer/src/protocol-validation.ts')).decodePayloadScripts,
+				(await import('../../serializer/src/protocol/validation.ts')).decodePayloadScripts,
 			)
 		: decodePayloadScriptsClient;
 

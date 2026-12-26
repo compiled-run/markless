@@ -9,7 +9,7 @@ function shown(source: string): string {
 	return source.replace(/\n[ \t]*<style>[\s\S]*?<\/style>/g, '');
 }
 
-/** drink-pick.tsrx is the card itself, so its band shows the component the reader would write. */
+/** drink-pick.tsui is the card itself, so its band shows the component the reader would write. */
 const DRINK_PICK = `import { storage } from '@markless/core';
 
 export default function DrinkPick() @{
@@ -24,22 +24,22 @@ export default function DrinkPick() @{
 `;
 
 const SOURCES = {
-	namePicker: [{ name: 'name-picker.tsrx', code: shown(here('./name-picker.tsrx')) }],
+	namePicker: [{ name: 'name-picker.tsui', code: shown(here('./name-picker.tsui')) }],
 	talliesApp: [
-		{ name: 'tally.tsrx', code: shown(here('./tally-app.tsrx')) },
+		{ name: 'tally.tsui', code: shown(here('./tally-app.tsui')) },
 		{
-			name: 'tallies.tsrx',
-			code: shown(here('./tallies-app.tsrx')).replace('./tally-app.tsrx', './tally.tsrx'),
+			name: 'tallies.tsui',
+			code: shown(here('./tallies-app.tsui')).replace('./tally-app.tsui', './tally.tsui'),
 		},
 	],
 	talliesSubtree: [
-		{ name: 'tally.tsrx', code: shown(here('./tally-subtree.tsrx')) },
+		{ name: 'tally.tsui', code: shown(here('./tally-subtree.tsui')) },
 		{
-			name: 'tallies.tsrx',
-			code: shown(here('./tallies-subtree.tsrx')).replace('./tally-subtree.tsrx', './tally.tsrx'),
+			name: 'tallies.tsui',
+			code: shown(here('./tallies-subtree.tsui')).replace('./tally-subtree.tsui', './tally.tsui'),
 		},
 	],
-	drinkPick: [{ name: 'drink-pick.tsrx', code: DRINK_PICK }],
+	drinkPick: [{ name: 'drink-pick.tsui', code: DRINK_PICK }],
 };
 
 // A cold shiki start takes 2 to 3.3 s on an M-series Mac and passed 5 s on CI's runner.
@@ -51,7 +51,7 @@ describe('build preview code bands', { timeout: 20_000 }, () => {
 			blocks.push(`export const ${name}: readonly PreviewFile[] = ${JSON.stringify(panes)};`);
 		}
 		const module = `// Written by code-panes.test.ts from the demo files beside it. Run \`vp test -u\` to refresh.
-import type { PreviewFile } from '../../docs/preview-card.tsrx';
+import type { PreviewFile } from '../../docs/preview-card.tsui';
 
 ${blocks.join('\n\n')}
 `;
@@ -59,7 +59,7 @@ ${blocks.join('\n\n')}
 	});
 
 	it('keep the drink-pick band true to the card it describes', () => {
-		const card = here('./drink-pick.tsrx');
+		const card = here('./drink-pick.tsui');
 		expect(card).toContain("storage('docs-drink', 'tea')");
 		for (const drink of ['tea', 'coffee', 'cocoa'])
 			expect(card).toContain(`<button class="${drink}" onClick={() => (drink = '${drink}')}>`);

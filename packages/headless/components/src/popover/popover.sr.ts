@@ -2,12 +2,12 @@ import { render } from '@markless/vitest-browser';
 import { afterEach, expect, test } from 'vitest';
 import { missingFacts, readUntil, type Conveys } from '../../test-support/driver.ts';
 import { virtualDriver } from '../../test-support/virtual-driver.ts';
-import Basic from './scenarios/basic.tsrx';
-import Fallback from './scenarios/fallback.tsrx';
-import Labelled from './scenarios/labelled.tsrx';
-import Renamed from './scenarios/renamed.tsrx';
-import ServedOpen from './scenarios/served-open.tsrx';
-import Unnamed from './scenarios/unnamed.tsrx';
+import Basic from './scenarios/basic.tsui';
+import Fallback from './scenarios/fallback.tsui';
+import Labelled from './scenarios/labelled.tsui';
+import Renamed from './scenarios/renamed.tsui';
+import ServedOpen from './scenarios/served-open.tsui';
+import Unnamed from './scenarios/unnamed.tsui';
 
 // Rows assert the facts an announcement must convey - role, name, state - never a reader product's wording.
 const sr = virtualDriver;
@@ -45,7 +45,7 @@ async function pressTrigger() {
 }
 
 afterEach(async () => {
-	await sr.stop().catch(() => {});
+	await sr.stop();
 	// The overlay stack is page-wide, so a row that leaves a surface enlisted leaves the next row's page inert.
 	for (let unwind = 0; unwind < 4; unwind++) {
 		document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));

@@ -5,7 +5,7 @@ export {
 	TabsTrigger as trigger,
 	tabsState,
 	tabsState as state,
-} from './tabs.tsrx';
+} from './tabs.tsui';
 export type {
 	TabsContentProps,
 	TabsListProps,

@@ -1,4 +1,4 @@
-// One seatmap.tsrx card above three hosts of equal weight: a browser, a phone and a server terminal, joined by dashed lines.
+// One seatmap.tsui card above three hosts of equal weight: a browser, a phone and a server terminal, joined by dashed lines.
 import { flatKit, rect, roundRect } from '../how/flat-kit.ts';
 import { SEATS } from './model.ts';
 
@@ -26,7 +26,7 @@ export function drawing() {
 	const file = k.group(() => {
 		k.card(rect(card.x, card.y, card.w, card.h), 9500, { shadow: 5 });
 		k.put('hatch light', k.hatch(rect(card.x + 1, card.y + 1, card.w - 2, 20), 0.1, 2.4, 9501, { cluster: 5 }));
-		k.say('code file-name', card.x + 10, card.y + 15, 'seatmap.tsrx');
+		k.say('code file-name', card.x + 10, card.y + 15, 'seatmap.tsui');
 		["let seat = state('A2');", '', '<p>Your seat: {seat}</p>', '<button>…</button>'].forEach((line, i) => k.say('code file-code', card.x + 10, card.y + 40 + i * 16, line));
 	});
 	const [b, p, t] = COLS;

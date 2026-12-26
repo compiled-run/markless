@@ -25,7 +25,7 @@ export default function Page() @{
 `;
 
 async function branches(source: string) {
-	const result = await compileTsrxModule({ filename: 'src/page.tsrx', source, symbols: [] });
+	const result = await compileTsrxModule({ filename: 'src/page.tsui', source, symbols: [] });
 	return (result.protocolView.branches ?? []).map((branch) => ({
 		id: branch.id,
 		escalates: 'escalates' in branch && branch.escalates === true,

@@ -8,7 +8,7 @@ import { KEYED_REPEAT_ROW_MINT_UNSUPPORTED_CODE } from '../src/passes/public-ren
 
 async function compilePage(body: string) {
 	return compileTsrxModule({
-		filename: 'src/Rows.tsrx',
+		filename: 'src/Rows.tsui',
 		source: `import { state } from '@markless/core';
 
 function Cell({ label }) @{
@@ -104,6 +104,43 @@ test('an @if passed as children mints when the row item decides it, and warns wh
 	for (const byPage of [await pass(`chosen === 'a'`, 'on'), await pass('row.on', '{chosen}')]) {
 		expect(rowMintWarnings(byPage)).toEqual([['warning', expect.stringContaining('<Frame>')]]);
 		expect(rowRecord(byPage)?.rowComponent).toBeUndefined();
+	}
+});
+
+test('the warning for such an @if says first which rows keep the old content, and names only fixes that work there', async () => {
+	const warn = async (row: string) => {
+		const compiled = await compilePage(`<ul>@for (const row of rows; key row.id) { ${row} }</ul>`);
+		const found = compiled.publicRenderPlan.diagnostics.filter(
+			(entry) => entry.code === KEYED_REPEAT_ROW_MINT_UNSUPPORTED_CODE,
+		);
+		expect(found).toHaveLength(1);
+		return { message: found[0]!.message, fix: found[0]!.suggestions![0]!.message };
+	};
+	const own = 'Move the @if into a component of its own';
+	const around = 'Or put the @if around <Frame>';
+
+	const byPage = await warn(`<li><Frame>@if (chosen === 'a') { <em>on</em> } @else { <b>off</b> }</Frame></li>`);
+	expect(byPage.message).toMatch(
+		/^When `chosen === 'a'` changes, only the last row of this @for over row changes, and the other rows keep showing the old content of the @if \(chosen === 'a'\) inside <Frame>\. /,
+	);
+	expect(byPage.message).toContain('silently ignore every new one');
+	expect(byPage.fix).toContain(own);
+	expect(byPage.fix).toContain(around);
+
+	const byBoth = await warn(`<li><Frame>@if (row.id === chosen) { <em>on</em> } @else { <b>off</b> }</Frame></li>`);
+	expect(byBoth.message).toMatch(/^When `row\.id === chosen` or a value it shows changes, every row of this @for over row keeps showing the old content /);
+	expect(byBoth.fix).toContain(around);
+
+	for (const [row, start] of [
+		[`<li><Frame>@if (row.on) { <em>{chosen}</em> } @else { <b>off</b> }</Frame></li>`, 'When `row.on`'],
+		[`<li><Frame>@if (row.on) { <button onClick={() => chosen = row.id}>on</button> } @else { <b>off</b> }</Frame></li>`, 'When `row.on`'],
+		[`<Frame>@if (chosen === 'a') { <em>on</em> } @else { <b>off</b> }</Frame>`, "When `chosen === 'a'` changes, only the last row"],
+		[`<li><Frame><q>@if (chosen === 'a') { <em>on</em> } @else { <b>off</b> }</q></Frame><Cell label={row.label} /></li>`, "When `chosen === 'a'` changes, only the last row"],
+	] as const) {
+		const warned = await warn(row);
+		expect(warned.message.startsWith(start)).toBe(true);
+		expect(warned.fix).toContain(own);
+		expect(warned.fix).not.toContain(around);
 	}
 });
 
@@ -264,9 +301,9 @@ test('a row of two components mints its whole row chunk and stays silent', async
 // Unlinked, the second child's markup is unknown, so the clause names that child rather than the first.
 test('a row whose component from another module was not compiled names that component', async () => {
 	const compiled = await compileTsrxModule({
-		filename: 'src/Rows.tsrx',
+		filename: 'src/Rows.tsui',
 		source: `import { state } from '@markless/core';
-import { Far } from './far.tsrx';
+import { Far } from './far.tsui';
 function Cell({ label }) @{
 	<span>{label}</span>
 }

@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, renderSSR } from '../src/index.ts';
-import BasketPage from './shared-passed-to-function/basket-page.tsrx';
+import BasketPage from './shared-passed-to-function/basket-page.tsui';
 
 // A shared() value that is one state object, passed to a plain function that changes it.
 afterEach(() => cleanup());

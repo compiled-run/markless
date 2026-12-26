@@ -1,9 +1,9 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
 import { answer, asked, forgetRequests } from './gate.ts';
-import DetailPage from './detail-page.tsrx';
-import PricePage from './price-page.tsrx';
-import RestartPage from './restart-page.tsrx';
+import DetailPage from './detail-page.tsui';
+import PricePage from './price-page.tsui';
+import RestartPage from './restart-page.tsui';
 
 // A component a keyed @for recreates in the browser keeps its answers, its parent's reload, and its async fields' calls.
 afterEach(() => {
@@ -117,8 +117,8 @@ test('SSR: rows created in the browser read and follow a reload the parent forwa
 	await detailsFollowReload();
 });
 
-import CallPage from './call/page.tsrx';
-import StuckPage from './stuck/page.tsrx';
+import CallPage from './call/page.tsui';
+import StuckPage from './stuck/page.tsui';
 
 const inA = (selector: string) => `[data-wrapper="a"] ${selector}`;
 
@@ -173,9 +173,9 @@ test('SSR: a call on a pending field in a restarted imported row waits for its a
 	await callRowWaits();
 });
 
-import ConstPage from './const-page.tsrx';
-import OpenDetailPage from './open-detail-page.tsrx';
-import PlainPage from './plain-page.tsrx';
+import ConstPage from './const-page.tsui';
+import OpenDetailPage from './open-detail-page.tsui';
+import PlainPage from './plain-page.tsui';
 
 test('CSR: a row created in the browser reads a constant its owner was handed', async () => {
 	await render(ConstPage);
@@ -225,7 +225,7 @@ test('SSR: a component two levels down follows a reload its parent forwards afte
 	await forwardedReloadReaches('[data-detail="ada"]');
 });
 
-import BoardPage from './board-page.tsrx';
+import BoardPage from './board-page.tsui';
 
 async function boardFollows() {
 	click('[data-range]');
@@ -255,7 +255,7 @@ test('SSR: a recipe reading a row value its parent forwards follows the row and 
 	await boardFollows();
 });
 
-import WatchPage from './watch-page.tsrx';
+import WatchPage from './watch-page.tsui';
 
 const price = (symbol: string) => text(`[data-symbol="${symbol}"] [data-price]`);
 

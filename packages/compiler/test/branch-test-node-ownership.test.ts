@@ -37,7 +37,7 @@ type Definition = {
 
 async function definitions(source: string): Promise<ReadonlyArray<Definition>> {
 	const compiled = await compileTsrxModule({
-		filename: 'src/Nested.tsrx',
+		filename: 'src/Nested.tsui',
 		source,
 		symbols: [],
 	});
@@ -66,7 +66,7 @@ test('the module root does not claim a child branch test it cannot evaluate', as
 
 test('a branch test resolves to its own component’s cell over a same-named cell elsewhere', async () => {
 	const compiled = await compileTsrxModule({
-		filename: 'src/Nested.tsrx',
+		filename: 'src/Nested.tsui',
 		source: `
 import { state } from '@markless/core';
 

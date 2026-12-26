@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import { App } from './fixtures/attach-body-function.tsrx';
+import { App } from './fixtures/attach-body-function.tsui';
 
 // Functions declared in the component body and passed to `attach` run in the browser, where there is no body to find them in.
 afterEach(() => cleanup());

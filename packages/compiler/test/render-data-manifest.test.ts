@@ -12,8 +12,8 @@ import {
 	renderDataReachImportSources,
 } from '../src/passes/link/module-link.ts';
 
-const CHILD_STYLE_ID = 'virtual:markless:style:%2Fapp%2Fcard.tsrx.css';
-const PAGE_STYLE_ID = 'virtual:markless:style:%2Fapp%2Fpage.tsrx.css';
+const CHILD_STYLE_ID = 'virtual:markless:style:%2Fapp%2Fcard.tsui.css';
+const PAGE_STYLE_ID = 'virtual:markless:style:%2Fapp%2Fpage.tsui.css';
 
 const manifest = (source: string): LinkedClaimManifest => ({
 	source,
@@ -67,7 +67,7 @@ test('contentHash is the exact FNV-1a mrd1 value the dev prerender feed compares
 	expect(renderDataContentHash('')).toBe('mrd1-ztntfp');
 	expect(
 		renderDataModule({
-			source: '/app/page.tsrx',
+			source: '/app/page.tsui',
 			moduleSource: 'export const marklessPrerenderData = undefined;',
 		}).contentHash,
 	).toBe('mrd1-in88tb');
@@ -75,7 +75,7 @@ test('contentHash is the exact FNV-1a mrd1 value the dev prerender feed compares
 
 test('a scoped style survives being consumed by another module link', () => {
 	const card = renderDataModule({
-		source: '/app/card.tsrx',
+		source: '/app/card.tsui',
 		styleModules: [CHILD_STYLE_ID],
 		linkedModules: [CHILD_STYLE_ID],
 	});
@@ -86,9 +86,9 @@ test('a scoped style survives being consumed by another module link', () => {
 	// module as well as its own: a published component's styleModules are what
 	// the consuming app links, not something the child keeps to itself.
 	const page = renderDataModule({
-		source: '/app/page.tsrx',
+		source: '/app/page.tsui',
 		styleModules: [PAGE_STYLE_ID, ...card.styleModules],
-		linkedModules: [PAGE_STYLE_ID, CHILD_STYLE_ID, 'virtual:markless:payload:%2Fapp%2Fpage.tsrx'],
+		linkedModules: [PAGE_STYLE_ID, CHILD_STYLE_ID, 'virtual:markless:payload:%2Fapp%2Fpage.tsui'],
 	});
 	expect(page.styleModules).toContain(CHILD_STYLE_ID);
 	expect(page.diagnostics).toEqual([]);
@@ -96,7 +96,7 @@ test('a scoped style survives being consumed by another module link', () => {
 
 test('a style module missing from the link is a diagnostic, not silence', () => {
 	const page = renderDataModule({
-		source: '/app/page.tsrx',
+		source: '/app/page.tsui',
 		styleModules: [PAGE_STYLE_ID, CHILD_STYLE_ID],
 		linkedModules: [PAGE_STYLE_ID],
 	});
@@ -105,30 +105,30 @@ test('a style module missing from the link is a diagnostic, not silence', () => 
 		code: 'MARKLESS_RENDER_DATA_STYLE_UNLINKED',
 		severity: 'error',
 		passId: RENDER_DATA_MODULE_PASS_ID,
-		source: '/app/page.tsrx',
+		source: '/app/page.tsui',
 	});
 	expect(page.diagnostics[0].message).toContain(CHILD_STYLE_ID);
 });
 
 test('an unasked link reports no style diagnostics at all', () => {
 	expect(
-		renderDataModule({ source: '/app/page.tsrx', styleModules: [PAGE_STYLE_ID] }).diagnostics,
+		renderDataModule({ source: '/app/page.tsui', styleModules: [PAGE_STYLE_ID] }).diagnostics,
 	).toEqual([]);
 });
 
 test('the claim manifest of a data-only facade owns no symbols', () => {
-	const page = renderDataModule({ source: '/app/page.tsrx', styleModules: [PAGE_STYLE_ID] });
-	expect(manifest('/app/page.tsrx').symbols).toHaveLength(1);
+	const page = renderDataModule({ source: '/app/page.tsui', styleModules: [PAGE_STYLE_ID] });
+	expect(manifest('/app/page.tsui').symbols).toHaveLength(1);
 	expect(page.claimManifest.symbols).toEqual([]);
-	expect(page.claimManifest.source).toBe('/app/page.tsrx?markless-render-data');
-	expect(page.claimManifest.resolver).toEqual(manifest('/app/page.tsrx').resolver);
+	expect(page.claimManifest.source).toBe('/app/page.tsui?markless-render-data');
+	expect(page.claimManifest.resolver).toEqual(manifest('/app/page.tsui').resolver);
 	expect(
-		renderDataModule({ source: '/app/card.tsrx', styleModules: [] }).claimManifest.symbols,
+		renderDataModule({ source: '/app/card.tsui', styleModules: [] }).claimManifest.symbols,
 	).toEqual([]);
 });
 
 const child = (specifier: string, source: string): LinkedModuleChildResolution => ({
-	parent: '/app/page.tsrx',
+	parent: '/app/page.tsui',
 	specifier,
 	source,
 	externalized: false,
@@ -155,48 +155,48 @@ const reachedGraph = (
 
 test('the reach a render-data link was qualified by is recorded on the module graph', () => {
 	const graph = reachedGraph(
-		[child('./card.tsrx', '/app/card.tsrx'), child('../card', '/app/card.tsrx')],
-		'/app/page.tsrx',
+		[child('./card.tsui', '/app/card.tsui'), child('../card', '/app/card.tsui')],
+		'/app/page.tsui',
 	);
 	expect(Object.keys(graph.reachedRenderData)).toHaveLength(1);
 	expect(Object.values(graph.reachedRenderData)[0]).toMatchObject({
-		root: '/app/page.tsrx',
-		source: '/app/card.tsrx',
-		specifiers: ['./card.tsrx', '../card'],
+		root: '/app/page.tsui',
+		source: '/app/card.tsui',
+		specifiers: ['./card.tsui', '../card'],
 	});
 	// Every specifier of one `(root, source)` reach reads back to one module source.
 	expect(renderDataReachImportSources(graph)).toEqual({
-		'./card.tsrx':
-			'/app/card.tsrx?markless-render-data&markless-reached-from=/app/page.tsrx',
-		'../card': '/app/card.tsrx?markless-render-data&markless-reached-from=/app/page.tsrx',
+		'./card.tsui':
+			'/app/card.tsui?markless-render-data&markless-reached-from=/app/page.tsui',
+		'../card': '/app/card.tsui?markless-render-data&markless-reached-from=/app/page.tsui',
 	});
 });
 
 test('an unqualified link records no reach', () => {
-	const graph = reachedGraph([child('./card.tsrx', '/app/card.tsrx')], undefined);
+	const graph = reachedGraph([child('./card.tsui', '/app/card.tsui')], undefined);
 	expect(graph.reachedRenderData).toEqual({});
 	expect(renderDataReachImportSources(graph)).toEqual({});
 });
 
 test('a materialized source is its own reach root, otherwise the transport answers', () => {
-	const materialized = new Map([['/app/page.tsrx', {}]]);
+	const materialized = new Map([['/app/page.tsui', {}]]);
 	expect(
 		linkedRenderDataReachRoot({
-			source: '/app/page.tsrx',
+			source: '/app/page.tsui',
 			materializedSources: materialized,
 			reachedFrom: undefined,
 		}),
-	).toBe('/app/page.tsrx');
+	).toBe('/app/page.tsui');
 	expect(
 		linkedRenderDataReachRoot({
-			source: '/app/card.tsrx',
+			source: '/app/card.tsui',
 			materializedSources: materialized,
-			reachedFrom: '/app/page.tsrx',
+			reachedFrom: '/app/page.tsui',
 		}),
-	).toBe('/app/page.tsrx');
+	).toBe('/app/page.tsui');
 	expect(
 		linkedRenderDataReachRoot({
-			source: '/app/card.tsrx',
+			source: '/app/card.tsui',
 			materializedSources: materialized,
 			reachedFrom: undefined,
 		}),

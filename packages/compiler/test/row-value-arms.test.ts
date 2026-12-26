@@ -20,13 +20,13 @@ export function FarPlain({ label }) @{
 `;
 
 async function compile(row: string) {
-	const far = await compileTsrxModule({ filename: '/w/src/far.tsrx', source: FAR, symbols: [] });
+	const far = await compileTsrxModule({ filename: '/w/src/far.tsui', source: FAR, symbols: [] });
 	const result = await compileTsrxModule({
-		filename: '/w/src/list.tsrx',
-		importedModuleInterfaces: { './far.tsrx': far.moduleGraphInterface },
+		filename: '/w/src/list.tsui',
+		importedModuleInterfaces: { './far.tsui': far.moduleGraphInterface },
 		source: `
 import { computed, state } from '@markless/core';
-import { Far, FarKept, FarPlain } from './far.tsrx';
+import { Far, FarKept, FarPlain } from './far.tsui';
 
 function Entry({ label }) @{
 	let open = state(false);

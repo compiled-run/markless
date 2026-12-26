@@ -1,4 +1,7 @@
-import { asNodes, getIdentifierName, type AnyNode } from '../../ast/nodes.ts';
+import type { JSXForExpression } from '@markless/yuku';
+import type { Node } from '@markless/yuku/yuku';
+import { isIdentifierName } from '@markless/yuku/yuku/utils';
+import { getIdentifierName } from '../../ast/nodes.ts';
 
 /** A name a destructured `@for` binds, and where on the row item its value sits. */
 export type RepeatItemAlias = { readonly name: string; readonly path: ReadonlyArray<string> };
@@ -15,21 +18,19 @@ export type RepeatItemBinding = {
  * one item as it does for a plain name. Null when the header binds nothing this
  * can follow: a default value, a rest element or a computed key.
  */
-export function repeatItemBinding(node: AnyNode): RepeatItemBinding | null {
+export function repeatItemBinding(node: JSXForExpression): RepeatItemBinding | null {
 	const id = repeatItemPattern(node);
+	if (!id) return null;
 	const name = getIdentifierName(id);
 	if (name) return { itemName: name, aliases: [] };
-	if (!id || typeof id.start !== 'number') return null;
 	const aliases: RepeatItemAlias[] = [];
 	if (!collectAliases(id, [], aliases)) return null;
 	return { itemName: `marklessRowItem${id.start}`, aliases };
 }
 
 /** The binding target of a `@for` header: an identifier or a destructuring pattern. */
-export function repeatItemPattern(node: AnyNode): AnyNode | undefined {
-	const left = node.left as AnyNode | undefined;
-	if (left?.type !== 'VariableDeclaration') return left;
-	return asNodes(left.declarations)[0]?.id as AnyNode | undefined;
+export function repeatItemPattern({ left }: JSXForExpression): Node | undefined {
+	return left.type === 'VariableDeclaration' ? left.declarations[0]?.id : left;
 }
 
 /** The path on the row item a source rooted in an alias reads (`name` or `name.first`), or null. */
@@ -41,42 +42,34 @@ export function aliasedItemPath(
 		if (source === alias.name) return alias.path;
 		if (!source.startsWith(`${alias.name}.`)) continue;
 		const rest = source.slice(alias.name.length + 1).split('.');
-		return rest.every((segment) => /^[A-Za-z_$][\w$]*$/.test(segment))
-			? [...alias.path, ...rest]
-			: null;
+		return rest.every(isIdentifierName) ? [...alias.path, ...rest] : null;
 	}
 	return null;
 }
 
 function collectAliases(
-	node: AnyNode,
+	node: Node,
 	path: ReadonlyArray<string>,
 	out: RepeatItemAlias[],
 ): boolean {
 	if (node.type === 'Identifier') {
-		const name = getIdentifierName(node);
-		if (!name) return false;
-		out.push({ name, path });
+		out.push({ name: node.name, path });
 		return true;
 	}
-	if (node.type === 'ArrayPattern') {
-		const elements = Array.isArray(node.elements)
-			? (node.elements as Array<AnyNode | null>)
-			: [];
-		return elements.every(
+	if (node.type === 'ArrayPattern')
+		return node.elements.every(
 			(element, index) =>
 				element === null ||
 				(element.type !== 'RestElement' &&
 					collectAliases(element, [...path, String(index)], out)),
 		);
-	}
 	if (node.type === 'ObjectPattern')
-		return asNodes(node.properties).every((property) => {
-			if (property.type !== 'Property' || property.computed === true) return false;
-			const key = property.key as AnyNode | undefined;
-			const name =
-				getIdentifierName(key) ?? (typeof key?.value === 'string' ? key.value : null);
-			return name !== null && collectAliases(property.value as AnyNode, [...path, name], out);
+		return node.properties.every((property) => {
+			if (property.type !== 'Property' || property.computed) return false;
+			const { key, value } = property;
+			const quoted = key.type === 'Literal' && typeof key.value === 'string' ? key.value : null;
+			const name = getIdentifierName(key) ?? quoted;
+			return name !== null && collectAliases(value, [...path, name], out);
 		});
 	return false;
 }

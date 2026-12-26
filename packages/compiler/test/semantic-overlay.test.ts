@@ -7,7 +7,7 @@ import { buildSemanticGraph } from '../src/index.ts';
 // `@if` owns whether the element exists, `overlay` owns how it is stacked.
 
 async function graphOf(name: string, source: string) {
-	return await buildSemanticGraph({ filename: `src/${name}.tsrx`, source });
+	return await buildSemanticGraph({ filename: `src/${name}.tsui`, source });
 }
 
 const statics = (graph: Awaited<ReturnType<typeof buildSemanticGraph>>) =>
@@ -73,7 +73,7 @@ export function App() @{
 			message:
 				'Cannot bind overlay={isOpen}. overlay must be written on the element itself as bare `overlay`, `overlay={true}`, or `overlay={false}`.',
 			primarySpan: {
-				filename: 'src/ReactiveOverlay.tsrx',
+				filename: 'src/ReactiveOverlay.tsui',
 				start: valueStart,
 				end: valueStart + 'isOpen'.length,
 			},
@@ -101,7 +101,7 @@ test('overlay on a component element is refused with MARKLESS_OVERLAY_HOST_ELEME
 	// by design. Accepting it on a component would be useless but silent.
 	const graph = await graphOf(
 		'ComponentOverlay',
-		`import { Dialog } from './dialog.tsrx';
+		`import { Dialog } from './dialog.tsui';
 export function App() @{
 		<main><Dialog overlay>Menu</Dialog></main>
 	}`,

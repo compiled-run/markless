@@ -1,8 +1,8 @@
 import { page, userEvent } from 'vite-plus/test/browser';
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, renderSSRIslands } from '../src/index.ts';
-import Page from './fixtures/overlay-primitive.tsrx';
-import ServedOpenPage from './fixtures/overlay-served-open-page.tsrx';
+import Page from './fixtures/overlay-primitive.tsui';
+import ServedOpenPage from './fixtures/overlay-served-open-page.tsui';
 
 // A composed page's resume entry is the route module, and an island's own module
 // - the one place the bundler names the overlay behaviour - is reached only

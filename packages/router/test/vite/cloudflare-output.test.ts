@@ -66,16 +66,16 @@ beforeAll(async () => {
 	for (const [name, mark] of Object.entries(SHEET_MARKS))
 		await writeFile(join(root, `styles/${name}.css`), `.${name} { --sheet: ${mark}; }\n`);
 	await writeFile(
-		join(root, 'pages/docs/intro.tsrx'),
+		join(root, 'pages/docs/intro.tsui'),
 		'import \'../../styles/intro.css\';\nimport \'../../styles/shared.css\';\n\nexport default function Intro() @{\n\t<main data-page="intro" class="intro shared">Prerendered intro</main>\n}\n',
 	);
 	await mkdir(join(root, 'pages/live'), { recursive: true });
 	await writeFile(
-		join(root, 'pages/live/[id].tsrx'),
+		join(root, 'pages/live/[id].tsui'),
 		'import \'../../styles/shared.css\';\n\nexport default function Live() @{\n\t<main data-page="live" class="shared">Live page</main>\n}\n',
 	);
 	await writeFile(
-		join(root, 'pages/held.tsrx'),
+		join(root, 'pages/held.tsui'),
 		[
 			"import { computed } from '@markless/core';",
 			"import '../styles/held.css';",
@@ -131,7 +131,7 @@ beforeAll(async () => {
 		].join('\n'),
 	);
 	await writeFile(
-		join(root, 'pages/greeting.tsrx'),
+		join(root, 'pages/greeting.tsui'),
 		[
 			"import { computed } from '@markless/core';",
 			"import { loadGreeting } from '../lib/load-greeting.ts';",
@@ -235,7 +235,7 @@ beforeAll(async () => {
 	for (const name of ['plans', 'live']) {
 		await mkdir(join(root, 'pages/build'), { recursive: true });
 		await writeFile(
-			join(root, `pages/build/${name}.tsrx`),
+			join(root, `pages/build/${name}.tsui`),
 			`export default function Page() @{ <h1>${name}</h1> }\n`,
 		);
 	}
@@ -349,7 +349,7 @@ test('browser code that imports cloudflare:workers fails the build with a messag
 			"import { env } from 'cloudflare:workers';\nexport const greeting = (): string => (env as { GREETING: string }).GREETING;\n",
 		);
 		await writeFile(
-			join(app, 'pages/shout.tsrx'),
+			join(app, 'pages/shout.tsui'),
 			[
 				"import { state } from '@markless/core';",
 				"import { greeting } from '../lib/greeting.ts';",
@@ -495,7 +495,7 @@ test('a page whose URL, in either spelling, run_worker_first sends to the Worker
 	try {
 		await writeFile(
 			join(dir, 'index.mjs'),
-			'export const pages = { "/pages/a.tsrx": () => import("./a.mjs"), "/pages/b.tsrx": () => import("./b.mjs") };\n',
+			'export const pages = { "/pages/a.tsui": () => import("./a.mjs"), "/pages/b.tsui": () => import("./b.mjs") };\n',
 		);
 		await writeFile(join(dir, 'a.mjs'), 'export default "a";\n');
 		await writeFile(join(dir, 'b.mjs'), 'export default "b";\n');

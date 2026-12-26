@@ -1,9 +1,9 @@
 import { beforeEach, test } from 'vitest';
 import { render, renderSSR, renderStream } from '../../src/index.ts';
-import LayoutOwnPage from './d-layout-own-page.tsrx';
-import ShellOwnPage from './d-shell-own-page.tsrx';
-import FixedInLayoutPage from './d-fixed-page.tsrx';
-import FixedAlonePage from './d-fixed-alone-page.tsrx';
+import LayoutOwnPage from './d-layout-own-page.tsui';
+import ShellOwnPage from './d-shell-own-page.tsui';
+import FixedInLayoutPage from './d-fixed-page.tsui';
+import FixedAlonePage from './d-fixed-alone-page.tsui';
 import { installServer, resetServer, type Board } from './grid-server.ts';
 import { fullTimeline, playStream, type Shape } from './timeline.ts';
 

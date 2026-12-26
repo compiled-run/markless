@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import { Chart } from './attach-async-read/chart.tsrx';
-import { SharedMap } from './attach-async-read/shared-map.tsrx';
+import { Chart } from './attach-async-read/chart.tsui';
+import { SharedMap } from './attach-async-read/shared-map.tsui';
 
 afterEach(cleanup);
 

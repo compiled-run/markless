@@ -5,7 +5,7 @@ import { drawing } from './board.ts';
 
 const boardArt = drawing();
 const page = readFileSync(new URL('../../../pages/concepts/async.mdx', import.meta.url), 'utf8');
-const piece = readFileSync(new URL('./board-anatomy.tsrx', import.meta.url), 'utf8');
+const piece = readFileSync(new URL('./board-anatomy.tsui', import.meta.url), 'utf8');
 
 describe('the flap board', () => {
 	it('keeps only the newest pick, and names each part for the caption', () => {
@@ -39,7 +39,7 @@ describe('the flap board', () => {
 	});
 
 	it('is on the Async page under the first section', () => {
-		expect(page).toContain("import BoardAnatomy from '../../components/figures/async/board-anatomy.tsrx';");
+		expect(page).toContain("import BoardAnatomy from '../../components/figures/async/board-anatomy.tsui';");
 		expect(page.indexOf('## Only the slow spot waits')).toBeLessThan(page.indexOf('<BoardAnatomy />'));
 	});
 });

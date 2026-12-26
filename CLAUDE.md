@@ -7,7 +7,7 @@
 Agent rules and skills for this repo are generated from `.ruler/` by [Ruler](https://github.com/intellectronica/ruler). Edit sources in `.ruler/` and run `pnpm rules` to sync; never edit generated files directly.
 
 A change known to affect a consuming application must pass that application's checks before it lands; the framework's own suite passing is not sufficient evidence.
-Every write-task verify array must include `pnpm run typecheck`, TypeScript 7.1 reading `.tsrx` through the content mapper; type red or test red blocks task completion, so never report a write task complete on a tree that does not typecheck or whose tests fail.
+Every write-task verify array must include `pnpm run typecheck`, TypeScript 7.1 reading `.tsui` through the content mapper; type red or test red blocks task completion, so never report a write task complete on a tree that does not typecheck or whose tests fail.
 Every write-task verify array must also include `pnpm ci:local --affected`, which runs CI's fast jobs with the exact commands from `.github/workflows/ci.yml`: lint, the typecheck and the agent-file check in full, plus the unit tests the yuku module graph selects for the diff from the merge base with origin/main (commits, staged and unstaged edits, untracked files), leaving the selected tests that `scripts/ci/heavy-tests.json` declares (app builds, browser launches) to the PR's unit job unless you pass `--with-heavy`; a config, lockfile, workspace manifest or unclassified change runs every unit test, heavy ones included. The pre-commit hook runs the same selection for the staged change, and skips it when a passing `ci:local` run recorded the exact tree being committed (git's tree hash) and covered the tests the commit selects, so commit straight after a passing `--affected` run on a fully staged tree. Neither is the receipt: the full unit suite and everything heavier (browser, boxes-*, build-scale, perf-guards, benchmark, demo and website boxes, migrate checks) run on GitHub Actions, the pull request's green CI run is the receipt, and no task is reported done before that run is green. Do not sit watching your own CI (`gh pr checks --watch`, `gh run watch`): push, do the next piece of work or send your report, and check the run once when it should be done (a PR CI run takes a median of 13.8 minutes). Run the whole unit suite (`pnpm ci:local --fast`) or a heavy job (`pnpm ci:local --job <id>`) locally only to debug a specific CI failure. `VITEST_MAX_WORKERS=<n>` caps a local unit run's workers. Passing only tests you picked by hand is not verification.
 When your PR merges or your task ends, remove your git worktree (`git worktree remove`) and your /tmp scratch, and stop any servers you started.
 Before adding a boolean, nullable field, timer or promise that tracks a lifecycle, or another flag beside an existing one, read `docs/rules/one-state.md`.
@@ -21,6 +21,19 @@ Agents: before writing any check, scan, probe or rewrite over code or build outp
 
 Assume the build knows. Markless compiles the whole app, so before putting a decision, a check, a cost or a registry in the browser, name the build fact that settles it and use that fact. Whether a page uses a feature is such a fact: a page that does not use a feature downloads and runs nothing for it, and its bytes match a build without the feature. Code for an opt-in feature lives in its own chunk, reached only from pages whose analysis shows the feature; the always-loaded runtime and router never reference it.
 Do the work at runtime only when deciding at build time is seriously impractical, and say why in the pull request with the evidence. A byte or time cost on pages that do not use the feature is never recorded as an accepted budget change; it is a defect to remove.
+
+## No dependence on Node
+
+Markless does not depend on Node, in apps or at build time. Code in `packages/*/src` imports no `node:` module and uses no Node global (`process`, `Buffer`, `__dirname`).
+In the bundler and router, do not read or write the disk yourself: get modules through `this.load` and `this.resolve`, keep build facts in memory or in the bundle, and hand output to Vite with `this.emitFile` and `generateBundle`. `this.fs` is no way out: it is Node's `fs` under another name and throws in Rolldown's browser build. For the rest use web standards (`URL`, `crypto.subtle`, `CompressionStream`) and `pathe` for paths.
+Work that only makes a build faster, such as extra processes, threads or a cache on disk, may use the host's own features behind one small host file, and a build without that file gives the same output.
+Older files still import `node:`; add no new ones, and remove the import when you change such a file if the replacement is in scope. Tests, scripts and the `create-markless` command may use Node. An experimental Vite or Rolldown API is fine; a deprecated one is not.
+
+## Strict types, above all for syntax trees
+
+A syntax tree keeps the types its parser gives it: Yuku's `Node` and its members, with the TSUI nodes `@markless/yuku` adds. Narrow on `node.type` and let the compiler check each field.
+Never describe a node with a home-made shape such as `{ type?: string; [key: string]: unknown }`, and never cast one with `as unknown as`. Write a union of literal names where a value has a known set of values, not `string`. `unknown` is for data from outside, checked once where it enters.
+Older code still has loose trees (`AnyNode` in the compiler, `Syntax` in the bundler): add no new uses, and type what you change. A cast that has to stay says why in one line.
 
 ## No library-specific code in the framework
 
@@ -89,15 +102,15 @@ Any work adding or renaming a part in packages/headless/components follows `pack
 
 ## @markless/ui DOM access
 
-Family source in packages/headless/components (`*.tsrx` and helper `.ts` beside it) reaches other elements only through `element()` handles the family binds. `closest`, `querySelector*`, `matches`, `getElementById`, `getElementsBy*`, `parentElement`/`parentNode`, `children`/`childNodes`, `*ElementChild`, `*ElementSibling` and selector-string lookups are banned there; walks iterate registered handles, never the DOM; `handle.contains(node)` on a family-bound handle is the one allowed predicate. Tests, scenarios and transcripts may query freely. See `packages/headless/components/SPEC.md` "DOM access".
+Family source in packages/headless/components (`*.tsui` and helper `.ts` beside it) reaches other elements only through `element()` handles the family binds. `closest`, `querySelector*`, `matches`, `getElementById`, `getElementsBy*`, `parentElement`/`parentNode`, `children`/`childNodes`, `*ElementChild`, `*ElementSibling` and selector-string lookups are banned there; walks iterate registered handles, never the DOM; `handle.contains(node)` on a family-bound handle is the one allowed predicate. Tests, scenarios and transcripts may query freely. See `packages/headless/components/SPEC.md` "DOM access".
 
 ## @markless/ui CSS and recursion
 
-Family CSS defaults (anchor positioning, hidden-until-open, stacking) live in a `<style>` block inside the part's `.tsrx` under `@layer markless`, keyed off `ui-*` attributes; JS never builds CSS strings. Nesting families recurse with the same parts (`item` > `content` > `item`), each nesting `item` rooting its own instance — no second root. See `packages/headless/components/SPEC.md` "CSS defaults" and "Recursive composition".
+Family CSS defaults (anchor positioning, hidden-until-open, stacking) live in a `<style>` block inside the part's `.tsui` under `@layer markless`, keyed off `ui-*` attributes; JS never builds CSS strings. Nesting families recurse with the same parts (`item` > `content` > `item`), each nesting `item` rooting its own instance — no second root. See `packages/headless/components/SPEC.md` "CSS defaults" and "Recursive composition".
 
 ## Website CSS lives with its component
 
-A rule whose subject element is rendered by exactly one component belongs in a `<style>` block inside that component's `.tsrx` (its rules reach only that component's elements, never another component's, even in the same file), not in `website/styles/global.css` or `brand.css`. The global stylesheets keep only what one component cannot own: tokens on `:root`/`html`, typography for MDX prose, markup emitted by tooling or generated playground modules, and classes several components share. Before adding a global rule, name the file that renders its subject; if there is one, put the rule there.
+A rule whose subject element is rendered by exactly one component belongs in a `<style>` block inside that component's `.tsui` (its rules reach only that component's elements, never another component's, even in the same file), not in `website/styles/global.css` or `brand.css`. The global stylesheets keep only what one component cannot own: tokens on `:root`/`html`, typography for MDX prose, markup emitted by tooling or generated playground modules, and classes several components share. Before adding a global rule, name the file that renders its subject; if there is one, put the rule there.
 
 ## @markless/ui timing
 

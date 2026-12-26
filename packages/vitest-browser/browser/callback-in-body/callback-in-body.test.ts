@@ -1,8 +1,8 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import Page from './cib-page.tsrx';
-import RelayPage from './cib-relay-page.tsrx';
-import SharedPage from './cib-shared-page.tsrx';
+import Page from './cib-page.tsui';
+import RelayPage from './cib-relay-page.tsui';
+import SharedPage from './cib-shared-page.tsui';
 
 afterEach(cleanup);
 

@@ -31,22 +31,22 @@ export default function ${shape.name}() @{
  const data = model();
  <${shape.tag} overlay hidden={!data.open} onClick={() => { throw new Error('lazy-handler'); }}>content</${shape.tag}>
 }`;
-			await writeFile(join(root, 'surface.tsrx'), source);
+			await writeFile(join(root, 'surface.tsui'), source);
 			await writeFile(
-				join(root, 'plain.tsrx'),
+				join(root, 'plain.tsui'),
 				'export default function Plain() @{ <p>plain</p> }',
 			);
 			await writeFile(
-				join(root, 'parent.tsrx'),
-				`import ${shape.name} from './surface.tsrx';\nexport default function Page() @{ <main><${shape.name} /><${shape.name} /></main> }`,
+				join(root, 'parent.tsui'),
+				`import ${shape.name} from './surface.tsui';\nexport default function Page() @{ <main><${shape.name} /><${shape.name} /></main> }`,
 			);
 			await writeFile(
 				join(root, 'entry.js'),
-				`export { marklessPrerenderData } from './${shape.nested ? 'parent' : 'surface'}.tsrx?markless-render-data';`,
+				`export { marklessPrerenderData } from './${shape.nested ? 'parent' : 'surface'}.tsui?markless-render-data';`,
 			);
 			await writeFile(
 				join(root, 'plain.js'),
-				"export { marklessPrerenderData } from './plain.tsrx?markless-render-data';",
+				"export { marklessPrerenderData } from './plain.tsui?markless-render-data';",
 			);
 			const output = await build({
 				configFile: false,
@@ -123,7 +123,7 @@ export default function ${shape.name}() @{
 			await host.__marklessOverlay!(marked);
 			expect(host.__overlayEvaluations).toBe(1);
 			const compiled = await transformTsrxModule({
-				filename: join(root, 'surface.tsrx'),
+				filename: join(root, 'surface.tsui'),
 				source,
 				environment: 'client',
 			});
@@ -161,7 +161,7 @@ test.each(['client', 'server'] as const)(
 	'overlay registration respects the %s environment',
 	async (environment) => {
 		const result = await transformTsrxModule({
-			filename: '/workspace/Surface.tsrx',
+			filename: '/workspace/Surface.tsui',
 			source: 'export default function Surface() @{ <div overlay>content</div> }',
 			environment,
 			prerenderRecords: true,

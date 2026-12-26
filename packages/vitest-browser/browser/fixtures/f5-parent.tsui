@@ -1,0 +1,5 @@
+import Child from './f5-child.tsui';
+
+export function App() @{
+	<Child />
+}

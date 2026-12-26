@@ -1,5 +1,5 @@
 import type { ConsoleMessage, Page, Request, Response } from 'playwright';
-import type { AnalyzerRequiredDebugChannel } from './debug-channel-contract.ts';
+import type { AnalyzerRequiredDebugChannel } from './checks/debug-channel-contract.ts';
 import type {
 	AnalyzerCandidateActionReport,
 	AnalyzerKnownAuditItem,
@@ -11,27 +11,27 @@ import type {
 	PendingPolicy,
 } from './contracts.ts';
 import { executedJavaScriptBytes, type V8CoverageEntry } from './coverage.ts';
-import { evaluateBoundaries, evaluateCandidate } from './invariants.ts';
+import { evaluateBoundaries, evaluateCandidate } from './checks/invariants.ts';
 import {
 	evaluateLocatorResolution,
 	locatorPlansFromView,
 	type LocatorResolutionEvaluation,
-} from './locator-resolution.ts';
+} from './checks/locator-resolution.ts';
 import {
 	evaluatePreloadIntegrity,
 	type PreloadActionKind,
 	type PreloadIntegrityEvaluation,
 	type PreloadRequestObservation,
-} from './preload-integrity.ts';
+} from './checks/preload-integrity.ts';
 import {
 	parsePayloadEventClaims,
 	reconcilePayloadWiring,
 	type ChannelEventRegistration,
 	type PayloadWiringEvaluation,
-} from './payload-wiring.ts';
+} from './checks/payload-wiring.ts';
 import { classifyRequest, type RequestClassificationInput } from './requests.ts';
 import { decodeProtocolPayloadLists } from '../../serializer/src/protocol-record-templates.ts';
-import type { AnalyzerTextArtifact } from './strip-guarantee.ts';
+import type { AnalyzerTextArtifact } from './checks/strip-guarantee.ts';
 
 export async function collectServedBuildArtifacts(page: Page): Promise<AnalyzerTextArtifact[]> {
 	return page.evaluate(async () => {

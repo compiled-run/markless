@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import Page from './fixtures/multi-param-method.tsrx';
+import Page from './fixtures/multi-param-method.tsui';
 
 // Defect 47: a shared method called from a handler was reported to compile with
 // no diagnostic and then silently kill the rest of the handler body. Arity was

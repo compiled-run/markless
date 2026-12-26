@@ -4,7 +4,7 @@ import { cleanup, render, renderSSR } from '../../src/index.ts';
 import { poll } from '../back-revalidate/support.ts';
 import { settled, text, watch } from '../hold-after-save/support.ts';
 import { installServer, resetServer, server } from './server.ts';
-import StarList from './star-list.tsrx';
+import StarList from './star-list.tsui';
 
 // Quick presses on one optimistic toggle: each press sends its save, and the first save's own `finally` lands while the others are still out.
 installServer();

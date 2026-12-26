@@ -1,4 +1,4 @@
-import type { DecodedPayloadScripts } from '../../serializer/src/protocol-client.ts';
+import type { DecodedPayloadScripts } from '../../serializer/src/protocol/client.ts';
 import type {
 	ProtocolStreamedArmPatch,
 	ProtocolStreamedStatePatch,

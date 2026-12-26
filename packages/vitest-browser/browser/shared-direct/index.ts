@@ -1,1 +1,1 @@
-export { theme as look } from './theme.tsrx';
+export { theme as look } from './theme.tsui';

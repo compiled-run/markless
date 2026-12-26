@@ -8,7 +8,7 @@ export {
 	buttongroupItemState as itemstate,
 	buttongroupState,
 	buttongroupState as state,
-} from './buttongroup.tsrx';
+} from './buttongroup.tsui';
 export type {
 	ButtonGroupItemFieldProps,
 	ButtonGroupItemProps,

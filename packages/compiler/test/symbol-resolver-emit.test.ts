@@ -313,7 +313,7 @@ function widgetScopedResolverInput(baseChunk: string) {
 						route: {
 							kind: 'graph-reference' as const,
 							componentEdgeId: 'edge:0',
-							graphNodeId: 'shared:/src/Dialog.tsrx#Dialog',
+							graphNodeId: 'shared:/src/Dialog.tsui#Dialog',
 							path: [],
 						},
 					},
@@ -327,10 +327,10 @@ test('emitSymbolResolverModule hands the dispatching graph to the widget-scope r
 	const baseChunk = `data:text/javascript,${encodeURIComponent(
 		[
 			'export async function symbol_dialog(context) {',
-			'	context.graph.write({ graphNodeId: "shared:/src/Dialog.tsrx#Dialog/state:open", value: true });',
+			'	context.graph.write({ graphNodeId: "shared:/src/Dialog.tsui#Dialog/state:open", value: true });',
 			'	context.graph.read("state:label", []);',
 			'	context.read("state:legacy", []);',
-			'	context.getElementHandle("shared:/src/Dialog.tsrx#Dialog/element:panel");',
+			'	context.getElementHandle("shared:/src/Dialog.tsui#Dialog/element:panel");',
 			'}',
 		].join('\n'),
 	)}`;
@@ -392,7 +392,7 @@ test('emitSymbolResolverModule hands the dispatching graph to the widget-scope r
 	const asked: string[] = [];
 
 	expect(await dispatch('graph:A')).toEqual([
-		{ graphNodeId: 'c0:p2:shared:/src/Dialog.tsrx#Dialog/state:open', value: true },
+		{ graphNodeId: 'c0:p2:shared:/src/Dialog.tsui#Dialog/state:open', value: true },
 	]);
 	expect(calls.length).toBeGreaterThanOrEqual(3);
 	expect(new Set(calls.map((call) => call.registry))).toEqual(new Set(['graph:A']));
@@ -402,12 +402,12 @@ test('emitSymbolResolverModule hands the dispatching graph to the widget-scope r
 	// with two rendered widgets has two registrations under it and refuses.
 	expect(handleCalls).toEqual([
 		{
-			handleId: 'shared:/src/Dialog.tsrx#Dialog/element:panel',
+			handleId: 'shared:/src/Dialog.tsui#Dialog/element:panel',
 			path: 'c0:p2:',
 			registry: 'graph:A',
 		},
 	]);
-	expect(asked).toEqual(['c0:p2:shared:/src/Dialog.tsrx#Dialog/element:panel']);
+	expect(asked).toEqual(['c0:p2:shared:/src/Dialog.tsui#Dialog/element:panel']);
 
 	// The second container's dispatch must reach its own registry, not the one the
 	// first dispatch left behind.
@@ -454,7 +454,7 @@ test('emitSymbolResolverModule leaves page-local instance scoping free of the wi
 test('emitSymbolResolverModule exports the symbol manifest with protocol and build identity', async () => {
 	const output = emitSymbolResolverModule({
 		buildId: 'build:abc123',
-		resolverId: 'resolver:/src/App.tsrx',
+		resolverId: 'resolver:/src/App.tsui',
 		symbols: [
 			{
 				id: 'symbol:key',
@@ -487,7 +487,7 @@ test('emitSymbolResolverModule exports the symbol manifest with protocol and bui
 	expect(generatedModule.symbolManifest).toEqual([
 		1,
 		'build:abc123',
-		'resolver:/src/App.tsrx',
+		'resolver:/src/App.tsui',
 		[
 			'/assets/menu.handlers.ab12.js',
 			'/assets/private.cd34.js',

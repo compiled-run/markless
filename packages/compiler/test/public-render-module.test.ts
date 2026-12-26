@@ -93,7 +93,7 @@ test('public render module literal gate accepts only directly embeddable state v
 
 test('public render definitions and SSR bind sibling child events to distinct resolver IDs', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/BoundChildren.tsrx',
+		filename: 'src/BoundChildren.tsui',
 		source: `
 function Child({ label }: { label: string }) @{
 	<button onClick={() => console.log(label)}>{label}</button>
@@ -116,7 +116,7 @@ export function App() @{
 
 test('SSR child props preserve callback symbols through a forwarding component', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/ForwardedAction.tsrx',
+		filename: 'src/ForwardedAction.tsui',
 		source: `
 function Action({ onChoose }) @{
 	<button onClick={() => onChoose('cobalt')}>Choose</button>
@@ -138,7 +138,7 @@ export function App() @{
 
 test('same-module child SSR evaluates only template computed values owned by that child', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/ComputedOwner.tsrx',
+		filename: 'src/ComputedOwner.tsui',
 		source: `
 import { state } from '@markless/core';
 function Child({ label }: { label: string }) @{
@@ -163,7 +163,7 @@ export function App() @{
 
 test('SSR branch selection reads an async computed through its graph binding', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/TelescopePanel.tsrx',
+		filename: 'src/TelescopePanel.tsui',
 		source: `
 import { computed } from '@markless/core';
 export function TelescopePanel() @{
@@ -187,22 +187,22 @@ export function TelescopePanel() @{
 
 test('linked component definitions carry the async boundary owning a composed edge', async () => {
 	const child = await compileTsrxModule({
-		filename: 'src/StatusBadge.tsrx',
+		filename: 'src/StatusBadge.tsui',
 		source: `export function StatusBadge({ active }) @{ <p>@if (active) { Live } @else { Idle }</p> }`,
 		symbols: [],
 	});
 	const result = await compileTsrxModule({
-		filename: 'src/Dashboard.tsrx',
+		filename: 'src/Dashboard.tsui',
 		source: `
 import { computed } from '@markless/core';
-import { StatusBadge } from './StatusBadge.tsrx';
+import { StatusBadge } from './StatusBadge.tsui';
 export function Dashboard() @{
 	const status = computed(async () => ({ active: true }));
 	<main>@try { <StatusBadge active={status.active} /> } @pending { <p>Wait</p> } @catch { <p>Failed</p> }</main>
 }
 `,
 		symbols: [],
-		importedModuleInterfaces: { './StatusBadge.tsrx': child.moduleGraphInterface },
+		importedModuleInterfaces: { './StatusBadge.tsui': child.moduleGraphInterface },
 	});
 
 	expect(result.publicRenderModule.componentDefinitions).toEqual([
@@ -220,7 +220,7 @@ export function Dashboard() @{
 
 test('SSR repeat rows come from the authored collection when it is not a graph read', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/StaticNav.tsrx',
+		filename: 'src/StaticNav.tsui',
 		source: `
 import { navLinks } from './nav-links.ts';
 const extras = [{ href: '/help', title: 'Help' }];
@@ -247,7 +247,7 @@ export function App() @{
 
 test('SSR repeat items keep graph-backed collections on their graph read', async () => {
 	const mixed = await compileTsrxModule({
-		filename: 'src/MixedRepeats.tsrx',
+		filename: 'src/MixedRepeats.tsui',
 		source: `
 import { state } from '@markless/core';
 const tags = ['new', 'hot'];
@@ -262,7 +262,7 @@ export function App() @{
 		symbols: [],
 	});
 	const graphOnly = await compileTsrxModule({
-		filename: 'src/StateRepeat.tsrx',
+		filename: 'src/StateRepeat.tsui',
 		source: `
 import { state } from '@markless/core';
 export function App() @{
@@ -284,7 +284,7 @@ export function App() @{
 
 test('SSR repeat rows over a shared instance come from the graph, not a callback', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/SharedList.tsrx',
+		filename: 'src/SharedList.tsui',
 		source: `
 import { shared, state } from '@markless/core';
 export const listBox = shared(() => {
@@ -304,12 +304,12 @@ export function List() @{
 	// module scope that declares no `box`, throwing on the first server render.
 	expect(source).not.toContain('repeatItems:');
 	expect(source).not.toContain('box.items');
-	expect(source).toContain('"shared:src/SharedList.tsrx#listBox/state:box"');
+	expect(source).toContain('"shared:src/SharedList.tsui#listBox/state:box"');
 });
 
 test('SSR seeds only the prop cells an arm rebuild reads back', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/Lantern.tsrx',
+		filename: 'src/Lantern.tsui',
 		source: `
 import { state } from '@markless/core';
 export function Lantern() @{
@@ -338,7 +338,7 @@ export function Shade({ children }) @{
 
 test('SSR composition keeps the branch records a same-module component anchored', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/Beacon.tsrx',
+		filename: 'src/Beacon.tsui',
 		source: `
 import { state } from '@markless/core';
 export function Lamp() @{
@@ -364,7 +364,7 @@ export function Beacon() @{
 test('a component with a storage() cell is left to the full runtime, which reads and saves its value', async () => {
 	const compile = (declaration: string) =>
 		compileTsrxModule({
-			filename: 'src/theme.tsrx',
+			filename: 'src/theme.tsui',
 			source: `import { state, storage } from '@markless/core';
 
 export function App() @{
@@ -389,7 +389,7 @@ export function App() @{
 // The component a compile roots at, as each pass that chooses it reports: the emitted module, then the markup its render data is built from.
 const rootOf = async (source: string, scriptRenderedExports?: readonly string[]) => {
 	const result = await compileTsrxModule({
-		filename: 'src/page.tsrx',
+		filename: 'src/page.tsui',
 		source,
 		symbols: [],
 		...(scriptRenderedExports ? { scriptRenderedExports } : {}),

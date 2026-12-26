@@ -1,0 +1,7 @@
+import { Toggle } from './async-pair.tsui';
+
+export default function AsyncPairPage() @{
+	<main>
+		<Toggle depth={2} />
+	</main>
+}

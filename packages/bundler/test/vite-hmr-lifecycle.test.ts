@@ -86,7 +86,7 @@ function devServer(
 	return { hmr, send, client, httpServer, watcher, configure, save, report };
 }
 
-const missingFile = '/markless-hmr-lifecycle/src/App.tsrx';
+const missingFile = '/markless-hmr-lifecycle/src/App.tsui';
 
 describe('HMR invalid-source recovery (characterisation)', () => {
 	afterEach(() => {
@@ -157,7 +157,7 @@ describe('HMR invalid-source recovery (characterisation)', () => {
 			expect(await save(valid)).toEqual([]);
 		});
 
-		test('errors with ids that are not .tsrx files are reported but never polled', async () => {
+		test('errors with ids that are not .tsui files are reported but never polled', async () => {
 			fakeIntervals();
 			const { report, send } = devServer(missingFile);
 			report('navigation:unknown');
@@ -170,7 +170,7 @@ describe('HMR invalid-source recovery (characterisation)', () => {
 	describe('recheck poller', () => {
 		async function fixture(name: string) {
 			const root = await mkdtemp(join(tmpdir(), `markless-hmr-lifecycle-${name}-`));
-			return { root, filename: join(root, 'App.tsrx') };
+			return { root, filename: join(root, 'App.tsui') };
 		}
 
 		test('recovers a broken file fixed on disk without a save: clear, then one reload, then the poller stops', async () => {

@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import App from './fixtures/text-beside-elements.tsrx';
+import App from './fixtures/text-beside-elements.tsui';
 
 // A text hole that shares its element with child elements updates only its own
 // text: the elements beside it survive every write.

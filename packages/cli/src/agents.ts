@@ -225,12 +225,12 @@ async function removeAgentSkill(
 async function managedSkill(runtime: ProgramRuntime): Promise<string> {
 	const payload = `---
 name: markless
-description: Use only when working in a Markless project, identified by an @markless/* dependency or .tsrx source, to load the project's versioned Markless guidance.
+description: Use only when working in a Markless project, identified by an @markless/* dependency or .tsui source, to load the project's versioned Markless guidance.
 ---
 
 # Markless project guidance
 
-1. Find the current project's manifest and confirm it has an \`@markless/*\` dependency or contains \`.tsrx\` source files.
+1. Find the current project's manifest and confirm it has an \`@markless/*\` dependency or contains \`.tsui\` source files.
 2. Using the project-local runtime or module resolver, resolve the installed \`@markless/core\` entry from that project.
 3. Walk upward from the resolved entry to the package root whose \`package.json\` has \`"name": "@markless/core"\`.
 4. Read and follow \`agent/markless.md\` from that package root.
