@@ -185,8 +185,10 @@ export function wireKeyedRepeats(
 	rowComponentHost?: RowComponentHost,
 	onRow?: ResumeRepeatRowHook,
 ): void | Promise<void> {
-	const pageRepeats = input.pageRepeats ?? input.view.keyedRepeats ?? [];
-	const painted = input.painted ?? { moved: movedSincePaint(input.graph, pageRepeats) };
+	const repeats = input.view.keyedRepeats ?? [],
+		pageRepeats = input.pageRepeats ?? repeats;
+	// A list in a row built since the page loaded is in no page record, so its own reads are noted too.
+	const painted = input.painted ?? { moved: movedSincePaint(input.graph, repeats.concat(pageRepeats)) };
 	// Only a changeable component row rewrites a prop node composition left in place; with none, every such list is fixed.
 	const rowsChange = pageRepeats.some(
 		(each) =>
@@ -199,12 +201,12 @@ export function wireKeyedRepeats(
 	const deferredStart = !input.built && typeof input.root?.__marklessDelegatedDispatch === 'string';
 	const nested = !onRow && (globalThis as ResumeNestedRepeatsHost).__marklessNestedRepeats;
 	if (nested) return nested({ ...input, pageRepeats, painted }, rowComponentHost);
-	if (!armRows && input.view.keyedRepeats?.some((repeat) => repeat.branchArm))
+	if (!armRows && repeats.some((repeat) => repeat.branchArm))
 		return import('./resume-repeat-branch-arm.ts').then((module) => {
 			armRows = module;
 			return wireKeyedRepeats({ ...input, painted }, rowComponentHost, onRow);
 		});
-	if (!rowRanges && input.view.keyedRepeats?.some((repeat) => repeat.rowRange))
+	if (!rowRanges && repeats.some((repeat) => repeat.rowRange))
 		return import('./fns/served-row-ranges.ts').then((module) => {
 			rowRanges = module;
 			return wireKeyedRepeats({ ...input, painted }, rowComponentHost, onRow);
@@ -213,15 +215,15 @@ export function wireKeyedRepeats(
 		(typeof __MARKLESS_ROW_BEHAVIORS__ === 'undefined' || __MARKLESS_ROW_BEHAVIORS__) &&
 		!rowBehaviors &&
 		(globalThis as RowBehaviorsLoader).__marklessRowBehaviors &&
-		input.view.keyedRepeats?.some((repeat) => repeat.rowBehaviors)
+		repeats.some((repeat) => repeat.rowBehaviors)
 	)
 		return (globalThis as RowBehaviorsLoader).__marklessRowBehaviors!().then((module) => {
 			rowBehaviors = module;
 			return wireKeyedRepeats({ ...input, painted }, rowComponentHost, onRow);
 		});
-	for (const repeat of input.view.keyedRepeats ?? []) validateOneRepeat(input.graph, repeat);
+	for (const repeat of repeats) validateOneRepeat(input.graph, repeat);
 	const armsWired: Array<Promise<unknown>> = [];
-	for (const repeat of input.view.keyedRepeats ?? []) {
+	for (const repeat of repeats) {
 		const parent = input.elementsByHostId.get(repeat.parentHostNodeId);
 		if (!parent) continue;
 		const items = painted.collections?.get(repeat.id) ?? readKeyedRepeatCollection(input.graph, repeat),

@@ -219,17 +219,6 @@ export const errorCodes: Readonly<
 		allow: false,
 		load: () => import('./entries/MARKLESS_ASYNC_SETTLE_RECORDS_MISSING.ts'),
 	},
-	MARKLESS_ASYNC_SETTLE_SOURCE_AMBIGUOUS: {
-		description: 'A Markless runtime error from @markless/web.',
-		internal: true,
-		guide: false,
-		before: false,
-		example: false,
-		why: false,
-		suggestion: false,
-		allow: false,
-		load: () => import('./entries/MARKLESS_ASYNC_SETTLE_SOURCE_AMBIGUOUS.ts'),
-	},
 	MARKLESS_ATTACH_HOST_ELEMENT_REQUIRED: {
 		description: 'attach can only be bound to host elements: a Markless build error.',
 		internal: false,

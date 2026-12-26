@@ -467,7 +467,16 @@ export function MenuContent({
 					left: var(--x);
 					top: var(--y);
 					position-area: block-end span-inline-end;
+					position-try-fallbacks: --ui-menu-above-point, --ui-menu-before-point, --ui-menu-above-before-point;
 				}
+			}
+			@position-try --ui-menu-above-point { top: auto; bottom: calc(100% - var(--y)); }
+			@position-try --ui-menu-before-point { left: auto; right: calc(100% - var(--x)); }
+			@position-try --ui-menu-above-before-point {
+				top: auto;
+				bottom: calc(100% - var(--y));
+				left: auto;
+				right: calc(100% - var(--x));
 			}
 		</style>
 		{children}

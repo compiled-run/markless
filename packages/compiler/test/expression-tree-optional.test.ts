@@ -1,13 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import type { AnyNode } from '../src/js-ast.ts';
 import { parseModule } from '../src/js-ast.ts';
 import { expressionTreeOf } from '../src/passes/semantic-graph/expression-tree.ts';
 
 const tree = (text: string) => {
-	const program = parseModule(`(${text});`, 'expression.ts') as unknown as {
-		body: Array<{ expression: AnyNode }>;
-	};
-	return expressionTreeOf(program.body[0]!.expression);
+	const [statement] = parseModule(`(${text});`, 'expression.ts').body;
+	if (statement?.type !== 'ExpressionStatement') throw new Error(`no expression in ${text}`);
+	return expressionTreeOf(statement.expression);
 };
 const read = (name: string) => ({ kind: 'read', name });
 
