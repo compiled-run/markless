@@ -25,4 +25,4 @@ export {
 	PaginationItemLink as itemlink,
 	PaginationItemTrigger as itemtrigger,
 	PaginationRoot as root,
-} from './pagination.tsrx';
+} from './pagination.tsui';

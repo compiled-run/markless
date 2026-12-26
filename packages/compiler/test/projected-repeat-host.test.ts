@@ -62,7 +62,7 @@ const constructs = {
 } as const;
 
 const spellings = {
-	identifier: { importLine: `import { Panel } from './panel.tsrx';`, tag: 'Panel' },
+	identifier: { importLine: `import { Panel } from './panel.tsui';`, tag: 'Panel' },
 	member: { importLine: `import { ui } from './index.ts';`, tag: 'ui.panel' },
 } as const;
 
@@ -100,7 +100,7 @@ async function compileConsumerModule(
 	enclosed = true,
 ) {
 	const [panel] = await compileTsrxModulesWithInterfaces([
-		{ filename: 'src/panel.tsrx', source: child, importSource: './panel.tsrx' },
+		{ filename: 'src/panel.tsui', source: child, importSource: './panel.tsui' },
 	]);
 	// The barrel is what makes `ui` an object of components: `<ui.panel>` links to `Panel`.
 	const barrel: ModuleGraphInterfaceArtifact = {
@@ -110,7 +110,7 @@ async function compileConsumerModule(
 		linkedComponents: [
 			{
 				exportPath: ['ui', 'panel'],
-				source: './panel.tsrx',
+				source: './panel.tsui',
 				importKind: 'named',
 				importedName: 'Panel',
 				componentName: 'Panel',
@@ -119,11 +119,11 @@ async function compileConsumerModule(
 		render: { version: 1, components: [] },
 	};
 	return compileTsrxModule({
-		filename: 'src/page.tsrx',
+		filename: 'src/page.tsui',
 		source: pageWith(spelling, body, enclosed),
 		symbols: [],
 		importedModuleInterfaces: {
-			'./panel.tsrx': panel!.moduleGraphInterface,
+			'./panel.tsui': panel!.moduleGraphInterface,
 			'./index.ts': barrel,
 		},
 	});
@@ -293,7 +293,7 @@ for (const spelling of Object.keys(spellings) as ReadonlyArray<keyof typeof spel
 for (const spelling of Object.keys(spellings) as ReadonlyArray<keyof typeof spellings>) {
 	test(`@for under an ${spelling} root tag whose child has no interface here: left out of the placed repeats, kept as unplaced`, async () => {
 		const consumer = await compileTsrxModule({
-			filename: 'src/page.tsrx',
+			filename: 'src/page.tsui',
 			source: pageWith(spelling, constructs['@for'], false),
 			symbols: [],
 		});

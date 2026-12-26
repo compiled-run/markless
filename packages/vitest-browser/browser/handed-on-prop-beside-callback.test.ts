@@ -1,6 +1,6 @@
 import { afterEach, expect, test, vi } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import Page from './handed-on-prop/page.tsrx';
+import Page from './handed-on-prop/page.tsui';
 
 // A handler that calls a callback its parent wrote also reads a prop that parent only hands on from its own props.
 

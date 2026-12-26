@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { cleanup, render } from '../../src/index.ts';
 import { poll, shows } from '../back-revalidate/support.ts';
 import { installServer, resetServer, server } from '../mutations-refresh/server.ts';
-import { NoteForm } from './note-form.tsrx';
+import { NoteForm } from './note-form.tsui';
 
 // The hold fails as it starts, the path a module that cannot load also takes: the submission still goes, unmarked, and nothing is left unhandled.
 vi.mock('../../../web/src/submit-hold.ts', () => ({

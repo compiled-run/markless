@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import TodoApp from './todo-app.tsrx';
+import TodoApp from './todo-app.tsui';
 import { configureSave, resetSaveApi, saveCalls, ssrCallCount, toggleCalls } from './save-api.ts';
 
 beforeEach(resetSaveApi);

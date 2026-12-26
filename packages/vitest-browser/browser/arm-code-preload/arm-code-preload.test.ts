@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render } from '../../src/index.ts';
 import { releaseTitle, resetTitleGate, titleAsked } from './gate.ts';
-import { Report } from './report.tsrx';
+import { Report } from './report.tsui';
 
 afterEach(() => {
 	cleanup();

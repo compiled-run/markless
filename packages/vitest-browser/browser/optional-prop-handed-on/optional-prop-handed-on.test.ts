@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import Page from './page.tsrx';
+import Page from './page.tsui';
 
 // A component hands `me.picture?.src` and `me.picture!.src` of its own prop on: both follow it, in an attribute and in text.
 afterEach(() => cleanup());

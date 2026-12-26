@@ -70,6 +70,10 @@ jobs:
             - name: Check that production packages know no library
               run: node scripts/ci/library-neutral.mjs
 
+            # Markless files end in .tsui and its parser and tools are @markless packages, checked on paths, manifests and the yuku project graph.
+            - name: Check that no .tsrx file and no @tsrx package is left
+              run: node scripts/ci/tsui-only.mjs
+
             # The website's build reads the committed error pages; only its dev server regenerates them.
             - name: Check the website's error pages match the error codes in packages/*/src
               run: pnpm docs:errors:check
@@ -114,7 +118,7 @@ jobs:
             - name: Validate the CI workflow structure
               run: node scripts/ci/check-workflow.mjs .github/workflows/ci.yml
 
-            # TypeScript 7.1 over the root and website/, reading .tsrx through @tsrx/content-mapper.
+            # TypeScript 7.1 over the root and website/, reading .tsui through @markless/compiler.
             - name: Typecheck
               run: pnpm typecheck
 
@@ -2071,6 +2075,7 @@ jobs:
                   set -euo pipefail
                   mkdir -p "$MARKLESS_CI_TEMP/markless-jsfb"
                   digest() {
+                    node "$MARKLESS_REPO_ROOT/scripts/benchmarks/prepare-jsfb-markless.mjs" --jsfb-root "$JSFB_ROOT" --built-by "$1" >&2
                     MARKLESS_REPO_ROOT="$1" node --input-type=module -e "import { rebuildFrameworks } from './cli/rebuild-build-single.js'; if (!rebuildFrameworks(['keyed/markless'], true)) process.exit(1);" >&2
                     node "$MARKLESS_REPO_ROOT/scripts/benchmarks/jsfb-bundle-digest.mjs" digest frameworks/keyed/markless/dist "$1"
                   }
@@ -2112,6 +2117,7 @@ jobs:
                   run_side() {
                     side="$1"; bench="$2"; repo_root="$3"; results_dir="$4"; traces_dir="$5"
                     rm -rf webdriver-ts/results webdriver-ts/traces
+                    node "$MARKLESS_REPO_ROOT/scripts/benchmarks/prepare-jsfb-markless.mjs" --jsfb-root "$JSFB_ROOT" --built-by "$repo_root"
                     MARKLESS_REPO_ROOT="$repo_root" node --input-type=module -e "import { rebuildFrameworks } from './cli/rebuild-build-single.js'; if (!rebuildFrameworks(['keyed/markless'], true)) process.exit(1);"
                     CHROME_BIN="$(command -v google-chrome || command -v google-chrome-stable || command -v chromium-browser || echo /usr/bin/google-chrome)"
                     MARKLESS_REPO_ROOT="$repo_root" npm run bench -- \

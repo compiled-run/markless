@@ -3,10 +3,10 @@ import axe from 'axe-core';
 import { page, userEvent } from 'vite-plus/test/browser';
 import { afterEach, expect, test } from 'vitest';
 import { parkPointerClearOfMount } from '../../test-support/pointer-parking.ts';
-import Basic from './scenarios/basic.tsrx';
-import InToolbar from './scenarios/in-toolbar.tsrx';
-import ServedOpen from './scenarios/served-open.tsrx';
-import TwoBars from './scenarios/two-bars.tsrx';
+import Basic from './scenarios/basic.tsui';
+import InToolbar from './scenarios/in-toolbar.tsui';
+import ServedOpen from './scenarios/served-open.tsui';
+import TwoBars from './scenarios/two-bars.tsui';
 
 // The SSR harness rewrites a literal `renderSSR` call site, so each test must
 // branch on the mode rather than take the mount by reference.

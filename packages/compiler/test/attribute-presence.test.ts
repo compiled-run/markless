@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 import { buildSemanticGraph } from '../src/passes/semantic-graph/index.ts';
 
 async function staticsOf(source: string, componentName = 'App') {
-	const graph = await buildSemanticGraph({ filename: 'src/Presence.tsrx', source });
+	const graph = await buildSemanticGraph({ filename: 'src/Presence.tsui', source });
 	return (
 		graph.markup.chunks
 			.find((chunk) => chunk.id === `template:${componentName}`)
@@ -21,7 +21,7 @@ test('a dynamic attribute keeps its name out of the statics so the runtime can d
 
 test('an attribute whose arms are both string literals keeps its name in the statics', async () => {
 	const graph = await buildSemanticGraph({
-		filename: 'src/Presence.tsrx',
+		filename: 'src/Presence.tsui',
 		source: `import { state } from '@markless/core';
 export function App() @{
 	const active = state(true);

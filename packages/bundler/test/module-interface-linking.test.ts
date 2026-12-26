@@ -4,14 +4,14 @@ import { moduleIdFor } from '../src/module-id.ts';
 import { callBuildStart, callLoad, callResolveId, callTransform } from './helpers.ts';
 import { resolve } from 'pathe';
 
-const helperFilename = '/workspace/app/src/counter.tsrx';
-const importerFilename = '/workspace/app/src/App.tsrx';
+const helperFilename = '/workspace/app/src/counter.tsui';
+const importerFilename = '/workspace/app/src/App.tsui';
 const helperSource = `
 import { state } from '@markless/core';
 export function counter() { const value = state(0); return value; }
 `;
 const importerSource = `
-import { counter } from './counter.tsrx';
+import { counter } from './counter.tsui';
 export function App() @{ const count = counter(); <button onClick={() => count++}>{count}</button> }
 `;
 
@@ -26,7 +26,7 @@ test('transformTsrxModule compiles an importer with its child module graph inter
 		source: importerSource,
 		environment: 'server',
 		importedModuleInterfaces: {
-			'./counter.tsrx': child.moduleGraphInterface,
+			'./counter.tsui': child.moduleGraphInterface,
 		},
 	});
 
@@ -34,9 +34,9 @@ test('transformTsrxModule compiles an importer with its child module graph inter
 });
 
 test('symbols-only wake roots do not retain linked child SSR imports', async () => {
-	const childFilename = '/workspace/app/src/UpdateSummary.tsrx';
+	const childFilename = '/workspace/app/src/UpdateSummary.tsui';
 	const childSource = `export default function UpdateSummary() @{ <p>Ready</p> }`;
-	const parentSource = `import UpdateSummary from './UpdateSummary.tsrx';
+	const parentSource = `import UpdateSummary from './UpdateSummary.tsui';
 export default function App() @{ <main><UpdateSummary /></main> }`;
 	const child = await transformTsrxModule({
 		filename: childFilename,
@@ -51,7 +51,7 @@ export default function App() @{ <main><UpdateSummary /></main> }`;
 		clientOutput: 'symbols-only',
 		prerenderRecords: true,
 		importedModuleInterfaces: {
-			'./UpdateSummary.tsrx': child.moduleGraphInterface,
+			'./UpdateSummary.tsui': child.moduleGraphInterface,
 		},
 	});
 
@@ -62,11 +62,11 @@ test('concurrent symbols-only transforms preserve sibling render-data artifacts'
 	const plugin = marklessClient();
 	const children = [
 		{
-			filename: '/workspace/app/src/LeftChild.tsrx',
+			filename: '/workspace/app/src/LeftChild.tsui',
 			source: `export function LeftChild() @{ <button onClick={() => undefined}>Left</button> }`,
 		},
 		{
-			filename: '/workspace/app/src/RightChild.tsrx',
+			filename: '/workspace/app/src/RightChild.tsui',
 			source: `export function RightChild() @{ <button onClick={() => undefined}>Right</button> }`,
 		},
 	];
@@ -86,12 +86,12 @@ test('concurrent symbols-only transforms preserve sibling render-data artifacts'
 });
 
 test('linked child symbol resolution fails loudly when its registered module is absent', async () => {
-	const childFilename = '/workspace/app/src/Child.tsrx';
+	const childFilename = '/workspace/app/src/Child.tsui';
 	const childSource = `export function Child() @{ <button onClick={() => undefined}>Child</button> }`;
-	const parentSource = `import { Child } from './Child.tsrx'; export function App() @{ <Child /> }`;
+	const parentSource = `import { Child } from './Child.tsui'; export function App() @{ <Child /> }`;
 	const plugin = marklessClient();
 	const resolve = vi.fn(async (specifier: string) =>
-		specifier === './Child.tsrx' ? { id: childFilename } : null,
+		specifier === './Child.tsui' ? { id: childFilename } : null,
 	);
 	callBuildStart(plugin, { cwd: '/workspace/app' });
 	const child = await callTransform(plugin, childSource, childFilename, { resolve });
@@ -162,7 +162,7 @@ test('server document children stay in request-time composition and are not mate
 	const source = `import { Html } from '@markless/core/router';
 export default function Document({ children }) @{ <Html>{children}</Html> }`;
 	callBuildStart(plugin, { cwd: '/workspace/app' });
-	const result = await callTransform(plugin, source, '/workspace/app/document.tsrx', {
+	const result = await callTransform(plugin, source, '/workspace/app/document.tsui', {
 		resolve: vi.fn(async (specifier: string) =>
 			specifier === '@markless/core/router' ? { id: routerModule } : null,
 		),
@@ -177,7 +177,7 @@ export default function Document({ children }) @{ <Html>{children}</Html> }`;
 });
 
 test('prerender child render-data imports use the linked interface filename', async () => {
-	const childFilename = '/workspace/packages/ui/src/Badge.tsrx';
+	const childFilename = '/workspace/packages/ui/src/Badge.tsui';
 	const child = await transformTsrxModule({
 		filename: childFilename,
 		source: `export function Badge() @{ <strong>Ready</strong> }`,
@@ -186,11 +186,11 @@ test('prerender child render-data imports use the linked interface filename', as
 	});
 	const parent = await transformTsrxModule({
 		filename: importerFilename,
-		source: `import { Badge } from '@workspace/ui/Badge.tsrx'; export function App() @{ <Badge /> }`,
+		source: `import { Badge } from '@workspace/ui/Badge.tsui'; export function App() @{ <Badge /> }`,
 		environment: 'client',
 		prerenderRecords: true,
 		importedModuleInterfaces: {
-			'@workspace/ui/Badge.tsrx': child.moduleGraphInterface,
+			'@workspace/ui/Badge.tsui': child.moduleGraphInterface,
 		},
 	});
 	const renderDataModule = parent.virtualModules.find(
@@ -201,24 +201,24 @@ test('prerender child render-data imports use the linked interface filename', as
 		`from ${JSON.stringify(`virtual:markless:render-data:${encodeURIComponent(childFilename)}`)}`,
 	);
 	expect(renderDataModule?.source).not.toContain(
-		'virtual:markless:render-data:%40workspace%2Fui%2FBadge.tsrx',
+		'virtual:markless:render-data:%40workspace%2Fui%2FBadge.tsui',
 	);
 });
 
 test('a trigger-free prerender page keeps its wake when a linked child has browser triggers', async () => {
-	const childFilename = '/workspace/app/src/Child.tsrx';
-	const parentFilename = '/workspace/app/src/Page.tsrx';
+	const childFilename = '/workspace/app/src/Child.tsui';
+	const parentFilename = '/workspace/app/src/Page.tsui';
 	const childSource = `
 import { state } from '@markless/core';
 export function Child() @{ let count = state(0); <button onClick={() => count++}>{count}</button> }
 `;
 	const parentSource = `
-import { Child } from './Child.tsrx';
+import { Child } from './Child.tsui';
 export function Page() @{ <main><Child /></main> }
 `;
 	const plugin = marklessClient({ prerender: true } as Parameters<typeof marklessClient>[0]);
 	const resolve = vi.fn(async (specifier: string) =>
-		specifier === './Child.tsrx' ? { id: childFilename } : null,
+		specifier === './Child.tsui' ? { id: childFilename } : null,
 	);
 	callBuildStart(plugin, { cwd: '/workspace/app' });
 	await callTransform(plugin, childSource, childFilename, { resolve });
@@ -231,16 +231,16 @@ export function Page() @{ <main><Child /></main> }
 });
 
 test('a prerender page with only trigger-free linked children emits no wake import', async () => {
-	const childFilename = '/workspace/app/src/StaticChild.tsrx';
-	const parentFilename = '/workspace/app/src/StaticPage.tsrx';
+	const childFilename = '/workspace/app/src/StaticChild.tsui';
+	const parentFilename = '/workspace/app/src/StaticPage.tsui';
 	const childSource = `export function StaticChild() @{ <p>Static child</p> }`;
 	const parentSource = `
-import { StaticChild } from './StaticChild.tsrx';
+import { StaticChild } from './StaticChild.tsui';
 export function StaticPage() @{ <main><StaticChild /></main> }
 `;
 	const plugin = marklessClient({ prerender: true } as Parameters<typeof marklessClient>[0]);
 	const resolve = vi.fn(async (specifier: string) =>
-		specifier === './StaticChild.tsrx' ? { id: childFilename } : null,
+		specifier === './StaticChild.tsui' ? { id: childFilename } : null,
 	);
 	callBuildStart(plugin, { cwd: '/workspace/app' });
 	await callTransform(plugin, childSource, childFilename, { resolve });
@@ -255,7 +255,7 @@ export function StaticPage() @{ <main><StaticChild /></main> }
 test('build transforms link a previously compiled child interface into its importer', async () => {
 	const plugin = marklessServer();
 	const resolve = vi.fn(async (specifier: string) =>
-		specifier === './counter.tsrx' ? { id: helperFilename } : null,
+		specifier === './counter.tsui' ? { id: helperFilename } : null,
 	);
 	callBuildStart(plugin, { cwd: '/workspace/app' });
 	await callTransform(plugin, helperSource, helperFilename, { resolve });
@@ -265,7 +265,7 @@ test('build transforms link a previously compiled child interface into its impor
 	})) as { code: string };
 
 	expect(importer.code).toContain('state:App.count.counter.value');
-	expect(resolve).toHaveBeenCalledWith('./counter.tsrx', importerFilename, {
+	expect(resolve).toHaveBeenCalledWith('./counter.tsui', importerFilename, {
 		skipSelf: true,
 	});
 });
@@ -273,7 +273,7 @@ test('build transforms link a previously compiled child interface into its impor
 test('dev transforms force a child artifact before linking its interface', async () => {
 	let plugin: ReturnType<typeof marklessServer>;
 	const resolve = vi.fn(async (specifier: string) =>
-		specifier === './counter.tsrx' ? { id: helperFilename } : null,
+		specifier === './counter.tsui' ? { id: helperFilename } : null,
 	);
 	const transformRequest = vi.fn(async (url: string) =>
 		callTransform(plugin, helperSource, url, { resolve }),
@@ -294,7 +294,7 @@ test('dev transforms force a child artifact before linking its interface', async
 
 test('a missing child interface degrades to the existing absent-interface behavior', async () => {
 	const source = `
-import { formatLabel } from './missing.tsrx';
+import { formatLabel } from './missing.tsui';
 export function App() @{ <p>Ready</p> }
 `;
 	const plugin = marklessServer();
@@ -303,24 +303,24 @@ export function App() @{ <p>Ready</p> }
 
 	const result = (await callTransform(plugin, source, importerFilename, {
 		load,
-		resolve: vi.fn(async () => ({ id: '/workspace/app/src/missing.tsrx' })),
+		resolve: vi.fn(async () => ({ id: '/workspace/app/src/missing.tsui' })),
 	})) as { code: string };
 
-	expect(load).toHaveBeenCalledExactlyOnceWith({ id: '/workspace/app/src/missing.tsrx' });
+	expect(load).toHaveBeenCalledExactlyOnceWith({ id: '/workspace/app/src/missing.tsui' });
 	expect(result.code).toContain('virtual:markless:render-data:');
 	const renderDataModule = result.virtualModules.find((module) => module.type === 'render-data');
 	expect(renderDataModule?.source).toContain('"statics":["<p>Ready</p>"]');
 });
 
 test('cyclic tsrx imports use available artifacts without recursively forcing parents', async () => {
-	const childFilename = '/workspace/app/src/Child.tsrx';
-	const parentSource = `import { Child } from './Child.tsrx'; export function App() @{ <main>Parent</main> }`;
-	const childSource = `import { App } from './App.tsrx'; export function Child() @{ <aside>Child</aside> }`;
+	const childFilename = '/workspace/app/src/Child.tsui';
+	const parentSource = `import { Child } from './Child.tsui'; export function App() @{ <main>Parent</main> }`;
+	const childSource = `import { App } from './App.tsui'; export function Child() @{ <aside>Child</aside> }`;
 	let plugin: ReturnType<typeof marklessServer>;
 	const transformRequest = vi.fn(async (url: string) =>
 		callTransform(plugin, childSource, url, {
 			resolve: vi.fn(async (specifier: string) => ({
-				id: specifier === './App.tsrx' ? importerFilename : childFilename,
+				id: specifier === './App.tsui' ? importerFilename : childFilename,
 			})),
 		}),
 	);
@@ -352,12 +352,12 @@ test('linking leaves source-module output unchanged when there are no tsrx impor
 });
 
 test('a child implementation edit reuses the parent while its versioned interface is unchanged', async () => {
-	const childFilename = '/workspace/app/src/Child.tsrx';
-	const parentSource = `import { Child } from './Child.tsrx'; export function App() @{ <main><Child /></main> }`;
+	const childFilename = '/workspace/app/src/Child.tsui';
+	const parentSource = `import { Child } from './Child.tsui'; export function App() @{ <main><Child /></main> }`;
 	let childSource = `export function Child() @{ <p>Before</p> }`;
 	let plugin: ReturnType<typeof marklessServer>;
 	const resolve = vi.fn(async (specifier: string) =>
-		specifier === './Child.tsrx' ? { id: childFilename } : null,
+		specifier === './Child.tsui' ? { id: childFilename } : null,
 	);
 	const transformRequest = vi.fn(async (url: string) =>
 		callTransform(plugin, childSource, url, { resolve }),
@@ -378,12 +378,12 @@ test('a child implementation edit reuses the parent while its versioned interfac
 });
 
 test('a child interface edit recompiles the parent', async () => {
-	const childFilename = '/workspace/app/src/Child.tsrx';
-	const parentSource = `import { Child } from './Child.tsrx'; export function App() @{ <main><Child /></main> }`;
+	const childFilename = '/workspace/app/src/Child.tsui';
+	const parentSource = `import { Child } from './Child.tsui'; export function App() @{ <main><Child /></main> }`;
 	let childSource = `export function Child() @{ <p>Child</p> }`;
 	let plugin: ReturnType<typeof marklessServer>;
 	const resolve = vi.fn(async (specifier: string) =>
-		specifier === './Child.tsrx' ? { id: childFilename } : null,
+		specifier === './Child.tsui' ? { id: childFilename } : null,
 	);
 	const transformRequest = vi.fn(async (url: string) =>
 		callTransform(plugin, childSource, url, { resolve }),
@@ -400,12 +400,12 @@ test('a child interface edit recompiles the parent', async () => {
 });
 
 test('render-data-only invalidation keeps the linked module graph intact', async () => {
-	const childFilename = '/workspace/app/src/Child.tsrx';
-	const parentSource = `import { Child } from './Child.tsrx'; export function App() @{ <main><Child /></main> }`;
+	const childFilename = '/workspace/app/src/Child.tsui';
+	const parentSource = `import { Child } from './Child.tsui'; export function App() @{ <main><Child /></main> }`;
 	let childSource = `export function Child() @{ <p>Before</p> }`;
 	let plugin: ReturnType<typeof marklessClient>;
 	const resolve = vi.fn(async (specifier: string) =>
-		specifier === './Child.tsrx' ? { id: childFilename } : null,
+		specifier === './Child.tsui' ? { id: childFilename } : null,
 	);
 	const transformRequest = vi.fn(async (url: string) =>
 		callTransform(plugin, childSource, url, { resolve }),
@@ -437,7 +437,7 @@ test('render-data-only invalidation keeps the linked module graph intact', async
 });
 
 test('a symbol implementation edit still invalidates all generated modules', async () => {
-	const filename = '/workspace/app/src/Counter.tsrx';
+	const filename = '/workspace/app/src/Counter.tsui';
 	const before = `export function Counter() @{ <button onClick={() => console.log('before')}>Go</button> }`;
 	const after = before.replace("console.log('before')", "console.log('after')");
 	const plugin = marklessClient({ dev: true });

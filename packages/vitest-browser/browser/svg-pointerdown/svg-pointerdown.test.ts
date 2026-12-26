@@ -2,8 +2,8 @@ import { page, userEvent } from 'vite-plus/test/browser';
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
 import { parkPointerBeforeMount, watchForThrows } from '../demand-load-replay/counting.ts';
-import SvgGrabPage from './svg-grab-page.tsrx';
-import SvgPressPage from './svg-press-page.tsrx';
+import SvgGrabPage from './svg-grab-page.tsui';
+import SvgPressPage from './svg-press-page.tsui';
 
 afterEach(async () => {
 	await cleanup();

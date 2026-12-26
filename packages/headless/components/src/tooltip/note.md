@@ -40,7 +40,7 @@ every other library ships and this one does not:
   in an IDREF position, which is `MARKLESS_ELEMENT_HANDLE_IDREF_COMPOSITE`; and
   it is not wanted anyway, because an icon-only trigger must carry its own
   accessible name regardless. The consumer writes `aria-label` on their button
-  and the tip describes it. `icon-button.tsrx` is that case, with no library prop
+  and the tip describes it. `icon-button.tsui` is that case, with no library prop
   in sight.
 - **`closeDelay`** — its job elsewhere is to bridge the gap between trigger and
   tip so a crossing pointer does not dismiss. The pointer handlers on the root
@@ -133,14 +133,14 @@ geometry belongs to the consumer either way:
 `position-area`, `@position-try`, `position-visibility`, offsets and any polyfill
 are all the consumer's, which is where the support floor is actually known.
 Nothing here measures a box, nothing runs on scroll, and a tip served already
-showing is placed on its first layout with no interaction — `served-open.tsrx`
+showing is placed on its first layout with no interaction — `served-open.tsui`
 plus the SSR geometry row.
 
 ## Measured, against the research: DOM order does not decide the anchor here
 
 The memo's §4e reads the anchor spec's "laid out strictly before" wording as a
 hard rule that `tooltip.content` must follow `tooltip.trigger` or the placement
-silently fails. **That is not what happens.** `reversed.tsrx` authors the tip
+silently fails. **That is not what happens.** `reversed.tsui` authors the tip
 first and it still lands against the trigger: measured `tip.top` 162 against
 `anchor.bottom` 162, with `position-area: bottom span-all` resolved.
 
@@ -290,14 +290,14 @@ stylesheet appended in `beforeEach` — because the family emits no
 that silently did not resolve.
 
 **Every geometry row asserts a placement static flow cannot produce.** An earlier
-pair of them was false green: `served-open.tsrx` placed the tip below with the tip
+pair of them was false green: `served-open.tsui` placed the tip below with the tip
 authored last, so an absolutely positioned box with no resolved anchor lands at
 its static position — directly below the trigger — which is precisely where a
 working below-the-trigger placement puts it. The two rows passed with the
 anchoring entirely dead. The scenario now takes the family's `block-start`
 default, so "above the trigger" is a placement only a resolved anchor reaches, and
 the rows were confirmed red by renaming the trigger's anchor to something nothing
-points at: 39px off, not green. `reversed.tsrx` stays honest by the opposite trick
+points at: 39px off, not green. `reversed.tsui` stays honest by the opposite trick
 — it authors the tip *first*, so static flow would put it above, and the suite's
 own consumer rule puts it below.
 

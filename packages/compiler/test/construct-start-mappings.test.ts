@@ -111,14 +111,14 @@ test.each(Object.entries(sites).filter(([site]) => !fatal.has(site)))(
 	'a lone @ at %s maps for completion',
 	(_site, text) => {
 		const { source, at } = marked(text);
-		const compiled = compileToVolarMappings(source, 'sites.tsrx');
+		const compiled = compileToVolarMappings(source, 'sites.tsui');
 		expect(completionMappingsOver(compiled.mappings, at)).not.toHaveLength(0);
 	},
 );
 
 test.each([...fatal])('a lone @ %s leaves the file fatal for the editor host', (site) => {
 	const { source } = marked(sites[site as keyof typeof sites]);
-	expect(() => compileToVolarMappings(source, 'sites.tsrx')).toThrow(
+	expect(() => compileToVolarMappings(source, 'sites.tsui')).toThrow(
 		expect.objectContaining({ type: 'fatal' }),
 	);
 });
@@ -134,7 +134,7 @@ test.each(removedByRecovery)(
 	'a lone @ the recovery removes at %s maps only for completion, to a generated @ inside a comment',
 	(site) => {
 		const { source, at } = marked(sites[site]);
-		const compiled = compileToVolarMappings(source, 'sites.tsrx');
+		const compiled = compileToVolarMappings(source, 'sites.tsui');
 		const [mapping, ...others] = completionMappingsOver(compiled.mappings, at);
 		expect(others).toEqual([]);
 		expect(isCompletionOnly(mapping!)).toBe(true);
@@ -142,22 +142,22 @@ test.each(removedByRecovery)(
 		expect(compiled.code.slice(generatedAt - 2, generatedAt + 3)).toBe('/*@*/');
 		expect(syntaxErrors(compiled.code)).toEqual([]);
 		// The checker compiles without recovery, so it still reports the half-typed construct.
-		expect(() => compileStrict(source, 'sites.tsrx')).toThrow();
+		expect(() => compileStrict(source, 'sites.tsui')).toThrow();
 	},
 );
 
 test('a body without a lone @ gets no completion-only construct mapping', () => {
 	const { source } = marked(sites['a component body statement position, before the rendered element']);
 	const complete = source.replace('\t@\n', '');
-	const compiled = compileToVolarMappings(complete, 'sites.tsrx');
+	const compiled = compileToVolarMappings(complete, 'sites.tsui');
 	expect(compiled.mappings.filter(isCompletionOnly)).toEqual([]);
 	expect(compiled.code).not.toContain('/*@*/');
-	expect(compileStrict(complete, 'sites.tsrx').code).toBe(compiled.code);
+	expect(compileStrict(complete, 'sites.tsui').code).toBe(compiled.code);
 });
 
 test('the mappings after the restored @ still land on their authored text', () => {
 	const { source } = marked(sites['a component body statement position, before the rendered element']);
-	const compiled = compileToVolarMappings(source, 'sites.tsrx');
+	const compiled = compileToVolarMappings(source, 'sites.tsui');
 	for (const mapping of compiled.mappings) {
 		if (!mapping.data.verification || mapping.lengths[0] !== mapping.generatedLengths[0]) continue;
 		const authored = source.slice(mapping.sourceOffsets[0], mapping.sourceOffsets[0] + mapping.lengths[0]);

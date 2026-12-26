@@ -25,7 +25,7 @@ const errors = (result: Awaited<ReturnType<typeof compile>>) =>
 	result.semanticGraph.diagnostics.filter((entry) => entry.severity === 'error');
 
 test('a top-level keyed @for records the container as its rows parent', async () => {
-	const result = await compile('src/board.tsrx', topLevelRows(keyed));
+	const result = await compile('src/board.tsui', topLevelRows(keyed));
 	expect(errors(result)).toEqual([]);
 	const [repeat] = result.semanticGraph.keyedRepeats;
 	expect(repeat?.parentHostNodeId).toBe(PROTOCOL_CONTAINER_HOST_NODE_ID);
@@ -40,7 +40,7 @@ test('a top-level keyed @for records the container as its rows parent', async ()
 });
 
 test('a @for inside an element keeps that element as its parent and publishes no container rows', async () => {
-	const result = await compile('src/board.tsrx', topLevelRows(`<section>${keyed}</section>`));
+	const result = await compile('src/board.tsui', topLevelRows(`<section>${keyed}</section>`));
 	expect(errors(result)).toEqual([]);
 	expect(result.semanticGraph.keyedRepeats[0]?.parentHostNodeId).not.toBe(
 		PROTOCOL_CONTAINER_HOST_NODE_ID,
@@ -54,7 +54,7 @@ test('a @for inside an element keeps that element as its parent and publishes no
 
 test('a top-level @for without a key is refused the way one inside an element is', async () => {
 	const result = await compile(
-		'src/board.tsrx',
+		'src/board.tsui',
 		topLevelRows('@for (const card of cards) { <article>{card.title}</article> }'),
 	);
 	expect(errors(result).map((entry) => entry.code)).toContain('MARKLESS_REPEAT_KEY_REQUIRED');
@@ -76,15 +76,15 @@ export default function Page() @{
 }`;
 
 test('placing a component with top-level rows inside another component is refused by name', async () => {
-	const local = await compile('src/page.tsrx', consumer('', childRows));
+	const local = await compile('src/page.tsui', consumer('', childRows));
 	const [imported] = await compileTsrxModulesWithInterfaces([
-		{ filename: 'src/cards.tsrx', source: childRows, importSource: './cards.tsrx' },
+		{ filename: 'src/cards.tsui', source: childRows, importSource: './cards.tsui' },
 	]);
 	const remote = await compileTsrxModule({
-		filename: 'src/page.tsrx',
-		source: consumer("import { Cards } from './cards.tsrx';", ''),
+		filename: 'src/page.tsui',
+		source: consumer("import { Cards } from './cards.tsui';", ''),
 		symbols: [],
-		importedModuleInterfaces: { './cards.tsrx': imported!.moduleGraphInterface },
+		importedModuleInterfaces: { './cards.tsui': imported!.moduleGraphInterface },
 	});
 	for (const result of [local, remote]) {
 		const refusals = errors(result).filter(

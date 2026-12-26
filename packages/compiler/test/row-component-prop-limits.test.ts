@@ -5,14 +5,14 @@ import { compileTsrxModulesWithInterfaces } from './multi-module-compile-support
 async function codes(row: string, rowSignature: string, page: string) {
 	const results = await compileTsrxModulesWithInterfaces([
 		{
-			filename: 'src/row.tsrx',
-			importSource: './row.tsrx',
+			filename: 'src/row.tsui',
+			importSource: './row.tsui',
 			source: `export default function Row(${rowSignature}) @{\n\t${row}\n}\n`,
 		},
 		{
-			filename: 'src/page.tsrx',
+			filename: 'src/page.tsui',
 			source: `import { state } from '@markless/core';
-import Row from './row.tsrx';
+import Row from './row.tsui';
 
 export default function Page() @{
 	let picked = state('a');

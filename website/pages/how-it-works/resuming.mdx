@@ -1,9 +1,9 @@
-import PageMeta from '../../components/page-meta.tsrx';
-import Subtitle from '../../components/docs/subtitle.tsrx';
-import SiteNavbar from '../../components/docs/navbar/site-navbar.tsrx';
-import Sidebar from '../../components/docs/sidebar.tsrx';
-import InkCards from '../../components/docs/ink-cards.tsrx';
-import ResumeAnatomy from '../../components/figures/resuming/resume-anatomy.tsrx';
+import PageMeta from '../../components/page-meta.tsui';
+import Subtitle from '../../components/docs/subtitle.tsui';
+import SiteNavbar from '../../components/docs/navbar/site-navbar.tsui';
+import Sidebar from '../../components/docs/sidebar.tsui';
+import InkCards from '../../components/docs/ink-cards.tsui';
+import ResumeAnatomy from '../../components/figures/resuming/resume-anatomy.tsui';
 
 <SiteNavbar />
 <Sidebar />
@@ -14,7 +14,7 @@ import ResumeAnatomy from '../../components/figures/resuming/resume-anatomy.tsrx
 
 <Subtitle text="Markless works the page out ahead of time, so the browser can resume mid-game on your first press instead of running your components again." terms="resume" />
 
-```tsrx title="like.tsrx"
+```tsrx title="like.tsui"
 import { state } from '@markless/core';
 
 export default function Like() @{
@@ -58,7 +58,7 @@ Who hears the first press depends on how the page was made:
 - A press during loading is replayed in order, and a pointer or focus landing on a handler loads its code early.
 
 <Code steps={[{ label: 'Start with `liked` set to `true`.', source: 'state(true)' }, { label: "Change `'Liked'` to `'Liked ♥'` and press the button.", shows: 'Liked ♥' }]}>
-```tsrx title="like.tsrx"
+```tsrx title="like.tsui"
 import { state } from '@markless/core';
 
 export default function Like() @{

@@ -1,5 +1,5 @@
-import type { Node, SourceFile } from 'yuku';
-import { is } from 'yuku/utils';
+import type { Node, SourceFile } from '@markless/yuku/yuku';
+import { is } from '@markless/yuku/yuku/utils';
 
 /** Whether code writes to `node`: assigns, updates or deletes it, or fills it by destructuring or a loop. */
 export function isWriteTarget(file: SourceFile, node: Node): boolean {

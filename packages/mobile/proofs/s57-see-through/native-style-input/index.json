@@ -8,7 +8,7 @@
 			"element": "div",
 			"parent": null,
 			"attributes": {
-				"class": "shell mk-1raxe3k"
+				"class": "shell mk-68izw4"
 			}
 		},
 		{
@@ -17,7 +17,7 @@
 			"element": "header",
 			"parent": "h0",
 			"attributes": {
-				"class": "bar mk-1raxe3k"
+				"class": "bar mk-68izw4"
 			}
 		},
 		{
@@ -26,7 +26,7 @@
 			"element": "span",
 			"parent": "h2",
 			"attributes": {
-				"class": "mk-1raxe3k"
+				"class": "mk-68izw4"
 			}
 		},
 		{
@@ -41,7 +41,7 @@
 			"element": "nav",
 			"parent": "h2",
 			"attributes": {
-				"class": "links mk-1raxe3k"
+				"class": "links mk-68izw4"
 			}
 		},
 		{
@@ -50,7 +50,7 @@
 			"element": "span",
 			"parent": "h4",
 			"attributes": {
-				"class": "link mk-1raxe3k"
+				"class": "link mk-68izw4"
 			}
 		},
 		{
@@ -72,13 +72,13 @@
 					"when": {
 						"state:pressed": false
 					},
-					"value": "button mk-1raxe3k"
+					"value": "button mk-68izw4"
 				},
 				{
 					"when": {
 						"state:pressed": true
 					},
-					"value": "button pressed mk-1raxe3k"
+					"value": "button pressed mk-68izw4"
 				}
 			]
 		},
@@ -94,7 +94,7 @@
 			"element": "main",
 			"parent": "h0",
 			"attributes": {
-				"class": "content mk-1raxe3k"
+				"class": "content mk-68izw4"
 			}
 		},
 		{
@@ -103,7 +103,7 @@
 			"element": "p",
 			"parent": "h7",
 			"attributes": {
-				"class": "mk-1raxe3k"
+				"class": "mk-68izw4"
 			}
 		},
 		{
@@ -118,7 +118,7 @@
 			"element": "a",
 			"parent": "h7",
 			"attributes": {
-				"class": "button mk-1raxe3k",
+				"class": "button mk-68izw4",
 				"href": "/"
 			}
 		},
@@ -134,7 +134,7 @@
 			"element": "p",
 			"parent": "h7",
 			"attributes": {
-				"class": "mk-1raxe3k"
+				"class": "mk-68izw4"
 			}
 		},
 		{
@@ -149,7 +149,7 @@
 			"element": "div",
 			"parent": "h7",
 			"attributes": {
-				"class": "card mk-1raxe3k"
+				"class": "card mk-68izw4"
 			}
 		},
 		{
@@ -158,7 +158,7 @@
 			"element": "button",
 			"parent": "h11",
 			"attributes": {
-				"class": "button live mk-1raxe3k"
+				"class": "button live mk-68izw4"
 			}
 		},
 		{
@@ -173,7 +173,7 @@
 			"element": "button",
 			"parent": "h7",
 			"attributes": {
-				"class": "toggle mk-1raxe3k"
+				"class": "toggle mk-68izw4"
 			}
 		},
 		{
@@ -202,7 +202,7 @@
 			"element": "div",
 			"parent": "h7",
 			"attributes": {
-				"class": "card mk-1raxe3k"
+				"class": "card mk-68izw4"
 			}
 		},
 		{
@@ -216,13 +216,13 @@
 					"when": {
 						"state:pressed": false
 					},
-					"value": "button mk-1raxe3k"
+					"value": "button mk-68izw4"
 				},
 				{
 					"when": {
 						"state:pressed": true
 					},
-					"value": "button pressed mk-1raxe3k"
+					"value": "button pressed mk-68izw4"
 				}
 			]
 		},
@@ -233,7 +233,7 @@
 			"text": "Edit note"
 		}
 	],
-	"css": "body {\n\tmargin: 0;\n\tfont-family: sans-serif;\n\tbackground: #fbf8f1;\n\tcolor: #1f1d1a;\n}\n\n.bar.mk-1raxe3k {\n\t\t\t\tposition: sticky;\n\t\t\t\ttop: 0;\n\t\t\t\tdisplay: flex;\n\t\t\t\talign-items: center;\n\t\t\t\tjustify-content: space-between;\n\t\t\t\tgap: 12px;\n\t\t\t\tpadding: 12px 20px;\n\t\t\t\tborder-bottom: 1px solid #e4ddcf;\n\t\t\t\tbackground: #fbf8f1;\n\t\t\t}\n\t\t\t.links.mk-1raxe3k { display: flex; gap: 8px; }\n\t\t\t.link.mk-1raxe3k { padding: 8px 12px; border-radius: 999px; color: #6b645a; }\n\t\t\t.button.mk-1raxe3k {\n\t\t\t\tdisplay: flex;\n\t\t\t\talign-items: center;\n\t\t\t\tpadding: 10px 18px;\n\t\t\t\tborder: 1px solid #c2410c;\n\t\t\t\tborder-radius: 999px;\n\t\t\t\tbackground: #c2410c;\n\t\t\t\tcolor: #ffffff;\n\t\t\t\tfont-weight: 600;\n\t\t\t\tfont-family: inherit;\n\t\t\t\tfont-size: 16px;\n\t\t\t\ttext-decoration: none;\n\t\t\t}\n\t\t\t.button.pressed.mk-1raxe3k { transform: scale(0.97); opacity: 0.85; }\n\t\t\t.button.live.mk-1raxe3k:active { transform: scale(0.97); opacity: 0.85; }\n\t\t\t.content.mk-1raxe3k { padding: 20px; }\n\t\t\t.card.mk-1raxe3k { display: flex; gap: 8px; padding: 16px; border: 1px solid #e4ddcf; border-radius: 12px; background: #ffffff; }\n\t\t\t.toggle.mk-1raxe3k {\n\t\t\t\tdisplay: block;\n\t\t\t\twidth: 100%;\n\t\t\t\tmargin-bottom: 16px;\n\t\t\t\tpadding: 10px 16px;\n\t\t\t\tborder: 2px solid #264653;\n\t\t\t\tborder-radius: 10px;\n\t\t\t\tbackground: #ffffff;\n\t\t\t\tcolor: #264653;\n\t\t\t\tfont-family: inherit;\n\t\t\t\tfont-size: 16px;\n\t\t\t}",
+	"css": "body {\n\tmargin: 0;\n\tfont-family: sans-serif;\n\tbackground: #fbf8f1;\n\tcolor: #1f1d1a;\n}\n\n.bar.mk-68izw4 {\n\t\t\t\tposition: sticky;\n\t\t\t\ttop: 0;\n\t\t\t\tdisplay: flex;\n\t\t\t\talign-items: center;\n\t\t\t\tjustify-content: space-between;\n\t\t\t\tgap: 12px;\n\t\t\t\tpadding: 12px 20px;\n\t\t\t\tborder-bottom: 1px solid #e4ddcf;\n\t\t\t\tbackground: #fbf8f1;\n\t\t\t}\n\t\t\t.links.mk-68izw4 { display: flex; gap: 8px; }\n\t\t\t.link.mk-68izw4 { padding: 8px 12px; border-radius: 999px; color: #6b645a; }\n\t\t\t.button.mk-68izw4 {\n\t\t\t\tdisplay: flex;\n\t\t\t\talign-items: center;\n\t\t\t\tpadding: 10px 18px;\n\t\t\t\tborder: 1px solid #c2410c;\n\t\t\t\tborder-radius: 999px;\n\t\t\t\tbackground: #c2410c;\n\t\t\t\tcolor: #ffffff;\n\t\t\t\tfont-weight: 600;\n\t\t\t\tfont-family: inherit;\n\t\t\t\tfont-size: 16px;\n\t\t\t\ttext-decoration: none;\n\t\t\t}\n\t\t\t.button.pressed.mk-68izw4 { transform: scale(0.97); opacity: 0.85; }\n\t\t\t.button.live.mk-68izw4:active { transform: scale(0.97); opacity: 0.85; }\n\t\t\t.content.mk-68izw4 { padding: 20px; }\n\t\t\t.card.mk-68izw4 { display: flex; gap: 8px; padding: 16px; border: 1px solid #e4ddcf; border-radius: 12px; background: #ffffff; }\n\t\t\t.toggle.mk-68izw4 {\n\t\t\t\tdisplay: block;\n\t\t\t\twidth: 100%;\n\t\t\t\tmargin-bottom: 16px;\n\t\t\t\tpadding: 10px 16px;\n\t\t\t\tborder: 2px solid #264653;\n\t\t\t\tborder-radius: 10px;\n\t\t\t\tbackground: #ffffff;\n\t\t\t\tcolor: #264653;\n\t\t\t\tfont-family: inherit;\n\t\t\t\tfont-size: 16px;\n\t\t\t}",
 	"states": [
 		{
 			"cell": "state:pressed",

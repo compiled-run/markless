@@ -1,0 +1,7 @@
+import { MarkRows } from './child-mark-rows.tsui';
+
+export default function ChildMarkPage() @{
+	<main>
+		<MarkRows sign="+" />
+	</main>
+}

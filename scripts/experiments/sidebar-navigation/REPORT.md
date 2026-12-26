@@ -4,7 +4,7 @@ The URL-only UI navigation failure was reproduced from `/markless/ui/select` to 
 
 The fixes address the consuming path:
 
-- Sidebar markup now uses the public router Link. The router transform lowers supported TSRX Links to marked anchors, retaining dynamic attributes and lazy navigation loading.
+- Sidebar markup now uses the public router Link. The router transform lowers supported TSUI Links to marked anchors, retaining dynamic attributes and lazy navigation loading.
 - Client render data retains required local constant dependencies, authored repeat collections, and state initializers that depend on those locals. Local values are cached per component render and shared between initializer and markup reads.
 - Website highlighting preserves MDX element tags alongside element counts, so destination locator indexes match its HTML.
 - State composition retains child storage subscriptions and the owning protocol version, so destination theme changes work.
@@ -22,7 +22,7 @@ The running dev server retained old compiler output after source changes. Restar
 - Automated history check: destination, back and forward rendered correctly; one document request, no page errors, original header stayed connected. See `history-result.json`.
 - Router dev Witness: passed lazy startup, SPA navigation and destination MDX interaction. Receipt: `/tmp/markless-router-final/2026-09-19T19-32-33.492Z/receipt.json`.
 - Website tests: 42 passed, one pre-existing failure in `components/docs/anatomy/scenes.test.ts`, which tries to read a route directory as a file.
-- Website Markless-aware typecheck: still blocked by 28 existing SVG opacity errors in `mug-art.tsrx` and 72 possibly-undefined selection errors in `mug-studio.tsrx`. The change is not ready to land while these consuming checks are red.
+- Website Markless-aware typecheck: still blocked by 28 existing SVG opacity errors in `mug-art.tsui` and 72 possibly-undefined selection errors in `mug-studio.tsui`. The change is not ready to land while these consuming checks are red.
 
 Website Witness receipt: `/tmp/markless-sidebar-check/2026-09-19T19-26-11.164Z/receipt.json`.
 

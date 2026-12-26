@@ -19,7 +19,7 @@ const packagesRoot = resolve(import.meta.dirname, '../../..');
 const latches = Array.from({ length: 24 }, (_, at) => `<i class={open ? 'on' : 'off'} title={'latch ${at} ' + name} onClick={() => (open = !open)}></i>`).join('\n\t\t');
 
 const files = {
-	'components/jar.tsrx': `import { state } from '@markless/core';
+	'components/jar.tsui': `import { state } from '@markless/core';
 
 export function Jar({ name, place }: { readonly name: string; readonly place: number }) @{
 	let open = state(false);
@@ -55,8 +55,8 @@ export function Dash() @{
 	</b>
 }
 `,
-	'pages/shelf/[id].tsrx': `import { state } from '@markless/core';
-import { Dash, Dot, Jar } from '../../components/jar.tsrx';
+	'pages/shelf/[id].tsui': `import { state } from '@markless/core';
+import { Dash, Dot, Jar } from '../../components/jar.tsui';
 
 const SHELVES: Record<string, string[]> = { top: ['plum', 'fig', 'pear'], low: ['oats', 'rye'] };
 
@@ -75,8 +75,8 @@ export default function Shelf({ params }: { readonly params: { readonly id: stri
 	</main>
 }
 `,
-	'pages/clock/[id].tsrx': `import { state } from '@markless/core';
-import { Jar } from '../../components/jar.tsrx';
+	'pages/clock/[id].tsui': `import { state } from '@markless/core';
+import { Jar } from '../../components/jar.tsui';
 
 export default function Clock({ params }: { readonly params: { readonly id: string } }) @{
 	let more = state<string[]>([]);
@@ -90,7 +90,7 @@ export default function Clock({ params }: { readonly params: { readonly id: stri
 	</main>
 }
 `,
-	'pages/small.tsrx': `import { state } from '@markless/core';
+	'pages/small.tsui': `import { state } from '@markless/core';
 
 export default function Small() @{
 	let presses = state(0);
@@ -98,7 +98,7 @@ export default function Small() @{
 	<button type="button" onClick={() => presses++}>{'pressed ' + presses}</button>
 }
 `,
-	'pages/about.tsrx': `export default function About() @{
+	'pages/about.tsui': `export default function About() @{
 	<p>about</p>
 }
 `,
@@ -140,9 +140,9 @@ const script = (html: string, name: 'state' | 'view') =>
 
 describe('a page served as references to its compiled records', () => {
 	test('names only records its own route holds, and they read back in full', async () => {
-		const route = asset.routes['pages/shelf/[id].tsrx'];
+		const route = asset.routes['pages/shelf/[id].tsui'];
 		expect(route?.length).toBeGreaterThan(0);
-		const html = await text(`${FRAGMENT_PATH_PREFIX}/shelf/top`, await holding('pages/shelf/[id].tsrx'));
+		const html = await text(`${FRAGMENT_PATH_PREFIX}/shelf/top`, await holding('pages/shelf/[id].tsui'));
 		for (const name of ['state', 'view'] as const) {
 			const served = script(html, name);
 			const { compiled } = JSON.parse(served) as { compiled?: { keys: string[] } };
@@ -161,7 +161,7 @@ describe('a page served as references to its compiled records', () => {
 		const { routes } = JSON.parse(await readFile(join(root, '.output/markless/build/router-client-manifest.json'), 'utf8')) as {
 			routes: { records: Record<string, string[]> };
 		};
-		const fills = routes.records['pages/shelf/[id].tsrx']!;
+		const fills = routes.records['pages/shelf/[id].tsui']!;
 		expect(fills.length).toBeGreaterThan(0);
 		const document = await text('/shelf/top');
 		const about = await text(`${FRAGMENT_PATH_PREFIX}/about`);
@@ -169,7 +169,7 @@ describe('a page served as references to its compiled records', () => {
 		const preloaded = (html: string) => fills.filter((href) => html.includes(`rel="modulepreload" href="${href}"`));
 		expect(preloaded(document)).toEqual([]);
 		expect(preloaded(await text(`${FRAGMENT_PATH_PREFIX}/shelf/top`))).toEqual(fills);
-		expect(routes.records['pages/about.tsrx'] ?? []).toSatisfy((files: string[]) =>
+		expect(routes.records['pages/about.tsui'] ?? []).toSatisfy((files: string[]) =>
 			files.every((href) => !about.includes(href)),
 		);
 	});
@@ -178,30 +178,30 @@ describe('a page served as references to its compiled records', () => {
 		const { routes } = JSON.parse(await readFile(join(root, '.output/markless/build/router-client-manifest.json'), 'utf8')) as {
 			routes: { records: Record<string, string[]> };
 		};
-		expect(Object.keys(routes.records).sort()).toEqual(['pages/clock/[id].tsrx', 'pages/shelf/[id].tsrx']);
+		expect(Object.keys(routes.records).sort()).toEqual(['pages/clock/[id].tsui', 'pages/shelf/[id].tsui']);
 		const { chunks } = JSON.parse(await readFile(join(root, '.output/markless/build/byte-attribution.json'), 'utf8')) as {
 			chunks: Record<string, { modules: Array<[string, string, number]> }>;
 		};
 		const modules = Object.values(chunks).flatMap((chunk) => chunk.modules.map(([, id]) => id));
 		const records = modules.filter((id) => id.includes('render-data-records:')).map((id) => decodeURIComponent(id.split('render-data-records:')[1]!));
-		expect(records.sort()).toEqual(['pages/clock/[id].tsrx', 'pages/shelf/[id].tsrx']);
+		expect(records.sort()).toEqual(['pages/clock/[id].tsui', 'pages/shelf/[id].tsui']);
 	});
 
 	test('the page whose code holds no such records sends its own', async () => {
-		expect(asset.routes['pages/about.tsrx']).toBeUndefined();
+		expect(asset.routes['pages/about.tsui']).toBeUndefined();
 		// Its few records would save less than the code that fills them in.
-		expect(asset.routes['pages/small.tsrx']).toBeUndefined();
+		expect(asset.routes['pages/small.tsui']).toBeUndefined();
 		expect(await text(`${FRAGMENT_PATH_PREFIX}/small`)).not.toContain('"compiled":{');
 		expect(await text('/about')).not.toContain('"compiled":{');
 	});
 
 	test('a document that starts by itself is served its records, and the same page swapped in refers to them', async () => {
 		expect(await text('/clock/first')).not.toContain('"compiled":{');
-		expect(await text(`${FRAGMENT_PATH_PREFIX}/clock/first`, await holding('pages/clock/[id].tsrx'))).toContain('"compiled":{');
+		expect(await text(`${FRAGMENT_PATH_PREFIX}/clock/first`, await holding('pages/clock/[id].tsui'))).toContain('"compiled":{');
 	});
 
 	test('an answer names records only to a browser that has loaded all of their files, and varies on that', async () => {
-		const files = (await recordsFiles())['pages/shelf/[id].tsrx']!;
+		const files = (await recordsFiles())['pages/shelf/[id].tsui']!;
 		const url = `${server!.origin}${FRAGMENT_PATH_PREFIX}/shelf/top`;
 		const ask = (held?: string) => fetch(url, held === undefined ? {} : { headers: { [RECORDS_HEADER]: held } });
 		for (const held of [undefined, '/other.js', files.slice(1).join(' '), files.map((file) => `${file}x`).join(' ')])
@@ -216,7 +216,7 @@ describe('a page served as references to its compiled records', () => {
 		['webkit', webkit],
 	];
 	test.each(engines)('a page shows while its records file is still on its way, and the next answer names what that file brought in %s', async (_name, type) => {
-		const files = (await recordsFiles())['pages/shelf/[id].tsrx']!;
+		const files = (await recordsFiles())['pages/shelf/[id].tsui']!;
 		const browser = await launchBrowser(type);
 		try {
 			const page = await browser.newPage();
@@ -261,7 +261,7 @@ describe('a page served as references to its compiled records', () => {
 	}, 60_000);
 
 	test.each(engines)('a page fetched by a resting mouse shows at the press while its records file is on its way in %s', async (_name, type) => {
-		const files = (await recordsFiles())['pages/shelf/[id].tsrx']!;
+		const files = (await recordsFiles())['pages/shelf/[id].tsui']!;
 		const browser = await launchBrowser(type);
 		try {
 			const page = await browser.newPage();

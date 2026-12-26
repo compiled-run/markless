@@ -12,7 +12,7 @@ import { compileTsrxModule } from '../src/index.ts';
 
 /** `<TagBadge>` sits under the arm of an `@if` inside the keyed row. */
 const armRowsPageSource = `import { state } from '@markless/core';
-import { TagBadge } from './TagBadge.tsrx';
+import { TagBadge } from './TagBadge.tsui';
 
 export default function Catalog() @{
 	let picked = state('none');
@@ -65,7 +65,7 @@ function interactiveRowChild() {
 }
 
 async function compilePage(source: string) {
-	return compileTsrxModule({ filename: 'src/Catalog.tsrx', source, symbols: [] });
+	return compileTsrxModule({ filename: 'src/Catalog.tsui', source, symbols: [] });
 }
 
 function ssrTestModuleSource(page: Awaited<ReturnType<typeof compileTsrxModule>>): string {

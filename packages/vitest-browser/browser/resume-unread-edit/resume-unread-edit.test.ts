@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, renderSSR } from '../../src/index.ts';
 import { close, isWaiting, open, reset } from './gates.ts';
-import Page from './page.tsrx';
+import Page from './page.tsui';
 
 afterEach(async () => {
 	reset();

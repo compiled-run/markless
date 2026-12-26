@@ -16,18 +16,18 @@ function bridgeEntry(options: BridgeOptions = {}) {
 	return createServerEntry({
 		navigationEntryPath: '/build/navigation.js',
 		pageModuleLoaders: {
-			'pages/index.tsrx': async () => ({
+			'pages/index.tsui': async () => ({
 				default: {
 					renderSsr: async () => ({
 						html: '<a data-markless-router-link href="/about">About</a>',
 					}),
 				},
 			}),
-			'pages/about.tsrx': async () => ({
+			'pages/about.tsui': async () => ({
 				default: { renderSsr: async () => ({ html: '<p>About</p>' }) },
 			}),
 		},
-		routeFileIds: ['pages/index.tsrx', 'pages/about.tsrx'],
+		routeFileIds: ['pages/index.tsui', 'pages/about.tsui'],
 		...options,
 	});
 }

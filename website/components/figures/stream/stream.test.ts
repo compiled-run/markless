@@ -6,7 +6,7 @@ import { drawing } from './stream.ts';
 const streamArt = drawing();
 
 const page = readFileSync(new URL('../../../pages/router/data.mdx', import.meta.url), 'utf8');
-const piece = readFileSync(new URL('./stream-anatomy.tsrx', import.meta.url), 'utf8');
+const piece = readFileSync(new URL('./stream-anatomy.tsui', import.meta.url), 'utf8');
 
 describe('one response, slow part last', () => {
 	it('waits longer only for a slower database', () => {
@@ -51,7 +51,7 @@ describe('one response, slow part last', () => {
 	});
 
 	it('is on the Page data page under its own heading', () => {
-		expect(page).toContain("import StreamAnatomy from '../../components/figures/stream/stream-anatomy.tsrx';");
+		expect(page).toContain("import StreamAnatomy from '../../components/figures/stream/stream-anatomy.tsui';");
 		expect(page.indexOf('## The slow part arrives in the same response')).toBeLessThan(page.indexOf('<StreamAnatomy />'));
 	});
 });

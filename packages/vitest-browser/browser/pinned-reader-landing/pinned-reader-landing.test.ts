@@ -2,7 +2,7 @@ import { afterEach, expect } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
 import { asked, hold, release, reset } from '../matched-values/gates.ts';
 import { busy, each, poll, text } from '../async-uc-witnesses/support.ts';
-import { Places } from './places.tsrx';
+import { Places } from './places.tsui';
 
 // A reader held at the inputs a value was fetched with moves on when that value lands, even when what it reads compares equal.
 afterEach(() => {

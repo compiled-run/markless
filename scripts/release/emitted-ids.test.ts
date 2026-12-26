@@ -1,11 +1,12 @@
 // Every `@markless/*` module id the compiler, bundler or router can write into an app must be one the packed package
 // exports and builds. Inside this repo ids resolve to source files, so a missing export only shows once an app installs the packages.
 import { readdirSync, readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { join, relative } from 'node:path';
 import { expect, test } from 'vitest';
-import { parse, walk } from 'yuku';
+import { parse, walk } from '@markless/yuku/yuku';
 import rootConfig from '../../vite.config.ts';
-import { preparedPackages, repoRoot } from './release-packages.mjs';
+import { preparedPackages, RELEASED_ELSEWHERE, repoRoot } from './release-packages.mjs';
 
 const EMITTERS = ['compiler', 'bundler', 'router', 'core', 'web'];
 
@@ -32,12 +33,23 @@ const packed = new Map<string, Packed>(
 	}),
 );
 
+/** What a package released from its own repository exports, read from the copy installed here. */
+function installedExports(name: string): Readonly<Record<string, unknown>> {
+	const manifest = createRequire(join(repoRoot, 'package.json')).resolve(`${name}/package.json`);
+	return JSON.parse(readFileSync(manifest, 'utf8')).exports;
+}
+
 /** Why an installed app could not load `id`; an id ending in `*` stands for every name an emitter fills in there. */
 function whyMissing(id: string): string | undefined {
 	const [scope, name, ...rest] = id.split('/');
-	const target = packed.get(`${scope}/${name}`);
-	if (!target) return 'no release package has this name';
+	const packageName = `${scope}/${name}`;
 	const subpath = rest.length ? `./${rest.join('/')}` : '.';
+	if (RELEASED_ELSEWHERE.has(packageName))
+		return !rest.length || subpath in installedExports(packageName)
+			? undefined
+			: 'the installed package does not export it';
+	const target = packed.get(packageName);
+	if (!target) return 'no release package has this name';
 	const wildcard = Object.keys(target.exports).find(
 		(key) => key.endsWith('*') && subpath.startsWith(key.slice(0, -1)),
 	);
@@ -80,7 +92,10 @@ function emittedIds(): Map<string, string> {
 test('every module id written into an app is exported and built by its packed package', () => {
 	const ids = emittedIds();
 	expect([...ids.keys()]).toEqual(
-		expect.arrayContaining(['@markless/web/fns/*', '@markless/web/inline/sync-policy-core-lazy']),
+		expect.arrayContaining([
+			'@markless/web/fns/*',
+			'@markless/web/inline/sync-policy-core-lazy',
+		]),
 	);
 	const missing = [...ids].flatMap(([id, file]) => {
 		const why = NOT_MODULES.has(id) ? undefined : whyMissing(id);

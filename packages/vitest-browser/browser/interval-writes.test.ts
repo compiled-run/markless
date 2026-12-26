@@ -1,6 +1,6 @@
 import { cleanup, render, renderSSR } from '@markless/vitest-browser';
 import { afterEach, expect, test } from 'vitest';
-import TickerApp from './fixtures/interval-writes.tsrx';
+import TickerApp from './fixtures/interval-writes.tsui';
 
 // Defect 79. A graph write inside a `setInterval`/`setTimeout` callback that is
 // itself the VALUE of another graph write used to be emitted as

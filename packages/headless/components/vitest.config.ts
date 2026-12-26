@@ -6,7 +6,7 @@ import { noErrorOverlay } from '../../../scripts/test-utils/no-error-overlay.ts'
 
 // Browser test project for @markless/ui. Each family's browser suite is
 // colocated in its own src/<family>/ folder beside the component, next to the
-// .tsrx test apps it renders. The markless plugin compiles those apps; testSSR
+// .tsui test apps it renders. The markless plugin compiles those apps; testSSR
 // turns the SSR markers in the shared harness into browser commands.
 //
 // The chaos lane in chaos/vitest.config.ts is this package's second browser

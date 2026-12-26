@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderServerHTML, renderSSR, renderStream } from '../../src/index.ts';
 import { forgetRequests } from './gate.ts';
-import RowMarkPage from './row-mark-page.tsrx';
+import RowMarkPage from './row-mark-page.tsui';
 import { appendStreamed, counts, own, settleInline } from './rows.ts';
 
 // Text in a keyed row's @try arm that reads the row's item beside page state follows a write, each row with its own item.

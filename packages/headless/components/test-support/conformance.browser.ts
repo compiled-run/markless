@@ -1,49 +1,49 @@
 import { render, renderSSR } from '@markless/vitest-browser';
-import Accordion from '../src/accordion/scenarios/basic.tsrx';
-import BaseParts from '../src/base/scenarios/basic.tsrx';
-import ButtonGroup from '../src/buttongroup/scenarios/basic.tsrx';
-import Calendar from '../src/calendar/scenarios/basic.tsrx';
-import Carousel from '../src/carousel/scenarios/basic.tsrx';
-import Checkbox from '../src/checkbox/scenarios/basic.tsrx';
-import Checklist from '../src/checklist/scenarios/basic.tsrx';
-import Collapsible from '../src/collapsible/scenarios/basic.tsrx';
-import Colorpicker from '../src/colorpicker/scenarios/basic.tsrx';
-import Crop from '../src/crop/scenarios/basic.tsrx';
-import DateBox from '../src/datebox/scenarios/basic.tsrx';
-import Editable from '../src/editable/scenarios/basic.tsrx';
-import FileUpload from '../src/fileupload/scenarios/basic.tsrx';
-import GridList from '../src/gridlist/scenarios/basic.tsrx';
-import Hovercard from '../src/hovercard/scenarios/basic.tsrx';
-import Ink from '../src/ink/scenarios/basic.tsrx';
-import Menu from '../src/menu/scenarios/basic.tsrx';
-import Menubar from '../src/menubar/scenarios/basic.tsrx';
-import { Basic as Combobox } from '../src/combobox/scenarios/basic.tsrx';
-import Drawer from '../src/drawer/scenarios/basic.tsrx';
-import Modal from '../src/modal/scenarios/basic.tsrx';
-import Navbar from '../src/navbar/scenarios/basic.tsrx';
-import Numberbox from '../src/numberbox/scenarios/basic.tsrx';
-import Otp from '../src/otp/scenarios/basic.tsrx';
-import Pad from '../src/pad/scenarios/basic.tsrx';
-import Pagination from '../src/pagination/scenarios/basic.tsrx';
-import Popover from '../src/popover/scenarios/basic.tsrx';
-import Progress from '../src/progress/scenarios/basic.tsrx';
-import QrCode from '../src/qr-code/scenarios/basic.tsrx';
-import { Basic as RadioGroup } from '../src/radio-group/scenarios/basic.tsrx';
-import { Basic as Rating } from '../src/rating/scenarios/basic.tsrx';
-import Resizable from '../src/resizable/scenarios/basic.tsrx';
-import { Basic as Select } from '../src/select/scenarios/basic.tsrx';
-import Slider from '../src/slider/scenarios/basic.tsrx';
-import Table from '../src/table/scenarios/basic.tsrx';
-import Tabs from '../src/tabs/scenarios/basic.tsrx';
-import TagList from '../src/taglist/scenarios/basic.tsrx';
-import Textbox from '../src/textbox/scenarios/basic.tsrx';
-import TimeBox from '../src/timebox/scenarios/basic.tsrx';
-import Toaster from '../src/toaster/scenarios/basic.tsrx';
-import Toggle from '../src/toggle/scenarios/basic.tsrx';
-import Toolbar from '../src/toolbar/scenarios/basic.tsrx';
-import Tooltip from '../src/tooltip/scenarios/basic.tsrx';
-import Tour from '../src/tour/scenarios/basic.tsrx';
-import Tree from '../src/tree/scenarios/basic.tsrx';
+import Accordion from '../src/accordion/scenarios/basic.tsui';
+import BaseParts from '../src/base/scenarios/basic.tsui';
+import ButtonGroup from '../src/buttongroup/scenarios/basic.tsui';
+import Calendar from '../src/calendar/scenarios/basic.tsui';
+import Carousel from '../src/carousel/scenarios/basic.tsui';
+import Checkbox from '../src/checkbox/scenarios/basic.tsui';
+import Checklist from '../src/checklist/scenarios/basic.tsui';
+import Collapsible from '../src/collapsible/scenarios/basic.tsui';
+import Colorpicker from '../src/colorpicker/scenarios/basic.tsui';
+import Crop from '../src/crop/scenarios/basic.tsui';
+import DateBox from '../src/datebox/scenarios/basic.tsui';
+import Editable from '../src/editable/scenarios/basic.tsui';
+import FileUpload from '../src/fileupload/scenarios/basic.tsui';
+import GridList from '../src/gridlist/scenarios/basic.tsui';
+import Hovercard from '../src/hovercard/scenarios/basic.tsui';
+import Ink from '../src/ink/scenarios/basic.tsui';
+import Menu from '../src/menu/scenarios/basic.tsui';
+import Menubar from '../src/menubar/scenarios/basic.tsui';
+import { Basic as Combobox } from '../src/combobox/scenarios/basic.tsui';
+import Drawer from '../src/drawer/scenarios/basic.tsui';
+import Modal from '../src/modal/scenarios/basic.tsui';
+import Navbar from '../src/navbar/scenarios/basic.tsui';
+import Numberbox from '../src/numberbox/scenarios/basic.tsui';
+import Otp from '../src/otp/scenarios/basic.tsui';
+import Pad from '../src/pad/scenarios/basic.tsui';
+import Pagination from '../src/pagination/scenarios/basic.tsui';
+import Popover from '../src/popover/scenarios/basic.tsui';
+import Progress from '../src/progress/scenarios/basic.tsui';
+import QrCode from '../src/qr-code/scenarios/basic.tsui';
+import { Basic as RadioGroup } from '../src/radio-group/scenarios/basic.tsui';
+import { Basic as Rating } from '../src/rating/scenarios/basic.tsui';
+import Resizable from '../src/resizable/scenarios/basic.tsui';
+import { Basic as Select } from '../src/select/scenarios/basic.tsui';
+import Slider from '../src/slider/scenarios/basic.tsui';
+import Table from '../src/table/scenarios/basic.tsui';
+import Tabs from '../src/tabs/scenarios/basic.tsui';
+import TagList from '../src/taglist/scenarios/basic.tsui';
+import Textbox from '../src/textbox/scenarios/basic.tsui';
+import TimeBox from '../src/timebox/scenarios/basic.tsui';
+import Toaster from '../src/toaster/scenarios/basic.tsui';
+import Toggle from '../src/toggle/scenarios/basic.tsui';
+import Toolbar from '../src/toolbar/scenarios/basic.tsui';
+import Tooltip from '../src/tooltip/scenarios/basic.tsui';
+import Tour from '../src/tour/scenarios/basic.tsui';
+import Tree from '../src/tree/scenarios/basic.tsui';
 import { describe, expect, test } from 'vitest';
 import { runConformance, type FamilyDescriptor } from './conformance.ts';
 
@@ -53,7 +53,7 @@ import { runConformance, type FamilyDescriptor } from './conformance.ts';
 //
 // The mounts are written out rather than passed by reference because the SSR
 // harness rewrites the marker call site itself, and only accepts an argument
-// that is an identifier imported from a separate `.tsrx` module. That is why the
+// that is an identifier imported from a separate `.tsui` module. That is why the
 // imports above are static and every SSR mount below is spelled in full.
 
 const descriptors: readonly FamilyDescriptor[] = [

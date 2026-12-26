@@ -29,7 +29,7 @@ function constantsFor(
 
 test('same-module components declaring one state name keep their own initial value', async () => {
 	const result = await compileTsrxModule({
-		filename: 'pages/same-name.tsrx',
+		filename: 'pages/same-name.tsui',
 		source: `import { state } from '@markless/core';
 
 function SameNameLeft() @{
@@ -60,7 +60,7 @@ export default function SameNamePage() @{
 // component, not from anything spelled in the fixture above.
 test('each initial value stays with its own part in a differently shaped module', async () => {
 	const result = await compileTsrxModule({
-		filename: 'pages/alternate.tsrx',
+		filename: 'pages/alternate.tsui',
 		source: `import { state } from '@markless/core';
 
 function AlternateThird() @{

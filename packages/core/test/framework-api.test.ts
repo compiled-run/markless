@@ -8,21 +8,21 @@ import {
 	storage,
 } from '../src/index.ts';
 
-test('framework APIs fail loudly when executed without the TSRX compiler', () => {
+test('framework APIs fail loudly when executed without the TSUI compiler', () => {
 	expect(() => state(0)).toThrow(
-		'markless state() must be compiled from a .tsrx file before it can run.',
+		'markless state() must be compiled from a .tsui file before it can run.',
 	);
 	expect(() => computed(() => 1)).toThrow(
-		'markless computed() must be compiled from a .tsrx file before it can run.',
+		'markless computed() must be compiled from a .tsui file before it can run.',
 	);
 	expect(() => element()).toThrow(
-		'markless element() must be compiled from a .tsrx file before it can run.',
+		'markless element() must be compiled from a .tsui file before it can run.',
 	);
 	expect(() => shared(() => ({ user: 'Ada' }), { scope: 'app' })).toThrow(
-		'markless shared() must be compiled from a .tsrx file before it can run.',
+		'markless shared() must be compiled from a .tsui file before it can run.',
 	);
 	expect(() => storage('theme', 'light')).toThrow(
-		'markless storage() must be compiled from a .tsrx file before it can run.',
+		'markless storage() must be compiled from a .tsui file before it can run.',
 	);
 });
 
@@ -39,12 +39,12 @@ test('framework APIs expose structured runtime diagnostics when executed directl
 		docsUrl: 'https://markless.dev/errors/MARKLESS_FRAMEWORK_API_RUNTIME_CALL',
 		suggestions: [
 			{
-				message: expect.stringContaining('.tsrx'),
+				message: expect.stringContaining('.tsui'),
 			},
 		],
 	});
 	expect(error).toMatchObject({
-		message: 'markless state() must be compiled from a .tsrx file before it can run.',
+		message: 'markless state() must be compiled from a .tsui file before it can run.',
 		why: expect.stringContaining('state()'),
 	});
 });

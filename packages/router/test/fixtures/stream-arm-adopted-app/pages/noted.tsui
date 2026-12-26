@@ -1,0 +1,7 @@
+import { Noted } from '../lib/arms.tsui';
+
+export default function Page() @{
+	<main data-page="noted">
+		<Noted />
+	</main>
+}

@@ -1,4 +1,4 @@
-// The calendar the payload figure shows, and its View Source abridged from a real renderToString() of calendar.tsrx.
+// The calendar the payload figure shows, and its View Source abridged from a real renderToString() of calendar.tsui.
 export const START_DAY = 13;
 
 /** A token's colour class (shiki's github theme) and, if it maps to the page, the wash it shares: `booked` for the Booked line, `day` for the day buttons. */

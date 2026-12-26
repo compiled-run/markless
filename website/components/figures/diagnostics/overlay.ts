@@ -16,7 +16,7 @@ export const ALLOW = {
 export const ERROR = {
 	code: 'MARKLESS_REPEAT_KEY_REQUIRED',
 	message: '@for (const item of items) repeats reactive state without a key. When items changes, the rows of this list have no identity to update, reorder, or resume by.',
-	location: 'pages/list.tsrx:8:4',
+	location: 'pages/list.tsui:8:4',
 	why: 'A keyed loop item keeps its state, events, and DOM attached to the same logical item across reorder, insert, and delete; without a key there is no stable identity root.',
 	fix: 'Add a stable domain key such as `@for (const item of items; key item.id)`, or key by position with `index i; key i` when state should follow the slot.',
 	frame: ['   6 | \t<section>', '   7 | \t\t<ul>', '>  8 | \t\t\t@for (const item of items) {', '     |    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^', '   9 | \t\t\t\t<li>{item}</li>', '  10 | \t\t\t}'].join('\n'),

@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import AddRowPage from './add-row-page.tsrx';
+import AddRowPage from './add-row-page.tsui';
 import { forgetRequests } from './gate.ts';
 import { counts, reply } from './rows.ts';
 

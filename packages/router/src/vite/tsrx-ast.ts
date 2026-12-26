@@ -1,11 +1,11 @@
-import { parse } from '@tsrx/yuku';
+import { parse } from '@markless/yuku';
 
 export type TsrxNode = {
 	readonly type?: string;
 	readonly [key: string]: unknown;
 };
 
-/** A `.tsrx` module's tree; throws a `SyntaxError` naming the first error, as a module that does not parse has no tree to read. */
+/** A `.tsui` module's tree; throws a `SyntaxError` naming the first error, as a module that does not parse has no tree to read. */
 export function parseTsrxModule(source: string): TsrxNode {
 	const { program, diagnostics } = parse(source, { preserveParens: true });
 	const error = diagnostics.find((diagnostic) => diagnostic.severity === 'error');

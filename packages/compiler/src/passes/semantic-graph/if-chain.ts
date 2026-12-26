@@ -1,5 +1,5 @@
-import type { JSXIfExpression } from '@tsrx/yuku';
-import type { Expression, Node } from 'yuku';
+import type { JSXIfExpression } from '@markless/yuku';
+import type { Expression, Node } from '@markless/yuku/yuku';
 import { tsrxNode } from '../../ast/tsrx.ts';
 
 // The parser nests each `@else if` in the previous link's `alternate`; the whole chain is one branch site.

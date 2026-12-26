@@ -45,7 +45,7 @@ const pages: Record<string, string> = {
 		<Label />
 		<select data-select value={mode}><option value="day">Day</option><option value="night">Night</option><option value="dusk">Dusk</option></select>`,
 		"const icon = computed(() => ({ night: 'moon', day: 'sun' })[mode] ?? 'none');",
-		"import Badge from '../../src/badge.tsrx';\nimport Label from '../../src/label.tsrx';",
+		"import Badge from '../../src/badge.tsui';\nimport Label from '../../src/label.tsui';",
 	),
 	branches: pageSource(
 		`@if (mode === 'night') { <p data-spot>Moon</p> } @else if (mode === 'dusk') { <p data-spot>Dusk</p> } @else { <p data-spot>Sun</p> }
@@ -53,10 +53,10 @@ const pages: Record<string, string> = {
 		@if (mode !== 'day') { <section data-spot><Label /></section> }
 		<svg data-svg width="10" height="10">@if (mode === 'night') { <circle r="4" cx="5" cy="5" /> }</svg>`,
 		'',
-		"import Label from '../../src/label.tsrx';",
+		"import Label from '../../src/label.tsui';",
 	),
-	shared: `import Bar from '../../src/bar.tsrx';
-import Label from '../../src/label.tsrx';
+	shared: `import Bar from '../../src/bar.tsui';
+import Label from '../../src/label.tsui';
 
 export default function Page() @{
 	<main>
@@ -77,7 +77,7 @@ export default function Page() @{
 
 const files: Record<string, string> = {
 	'package.json': '{ "type": "module" }\n',
-	'document.tsrx': `import type { Children } from '@markless/core';
+	'document.tsui': `import type { Children } from '@markless/core';
 import { Html } from '@markless/router';
 
 export default function Document({ children }: { readonly children?: Children }) @{
@@ -89,18 +89,18 @@ export default function Document({ children }: { readonly children?: Children })
 	</Html>
 }
 `,
-	'src/badge.tsrx': `export default function Badge({ mode }: { readonly mode: string }) @{
+	'src/badge.tsui': `export default function Badge({ mode }: { readonly mode: string }) @{
 	<b data-spot>{mode}</b>
 }
 `,
-	'src/label.tsrx': `import { storage } from '@markless/core';
+	'src/label.tsui': `import { storage } from '@markless/core';
 
 export default function Label() @{
 	let mode = storage('mode', 'day');
 	<em data-spot>{mode}</em>
 }
 `,
-	'src/bar.tsrx': `import { storage } from '@markless/core';
+	'src/bar.tsui': `import { storage } from '@markless/core';
 
 export default function Bar() @{
 	let mode = storage('mode', 'day');
@@ -111,8 +111,8 @@ export default function Bar() @{
 `,
 	...Object.fromEntries(
 		Object.entries(pages).flatMap(([name, source]) => [
-			[`pages/pre/${name}.tsrx`, source],
-			[`pages/visit/${name}.tsrx`, source],
+			[`pages/pre/${name}.tsui`, source],
+			[`pages/visit/${name}.tsui`, source],
 		]),
 	),
 };
@@ -245,7 +245,11 @@ async function open(browser: Browser, name: string, saved: string | undefined, p
 	if (chromiumPage) await page.coverage.startJSCoverage({ resetOnNavigation: false });
 	await page.goto(`${proxy.origin}/pre/${name}${profile.chunked ? '?chunked' : ''}`, { waitUntil: 'load' });
 	await page.evaluate(
-		() => new Promise((done) => setTimeout(() => (globalThis.requestIdleCallback ?? setTimeout)(done), 300)),
+		// Then one more frame: a busy machine can take longer than that to draw the first.
+		() =>
+			new Promise((done) =>
+				setTimeout(() => (globalThis.requestIdleCallback ?? setTimeout)(() => requestAnimationFrame(done)), 300),
+			),
 	);
 	const ran = chromiumPage
 		? (await page.coverage.stopJSCoverage())

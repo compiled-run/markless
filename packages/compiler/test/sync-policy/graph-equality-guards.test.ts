@@ -26,7 +26,7 @@ export function NavLink({ href }: { href: string }) @{
 
 async function syncPolicyFor(guard: string) {
 	const semanticGraph = await buildSemanticGraph({
-		filename: 'src/NavLink.tsrx',
+		filename: 'src/NavLink.tsui',
 		source: linkModule(guard),
 	});
 	return {

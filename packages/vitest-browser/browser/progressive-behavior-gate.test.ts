@@ -6,7 +6,7 @@ import {
 import { cleanup, renderSSRPhased } from '../src/index.ts';
 import PlainVsBehavior, {
 	payloadRuntimeDemandMap as plainVsBehaviorRuntimeDemandMap,
-} from './fixtures/progressive-plain-vs-behavior.tsrx';
+} from './fixtures/progressive-plain-vs-behavior.tsui';
 import {
 	actionForElement,
 	executedModules,

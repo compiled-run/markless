@@ -1,4 +1,4 @@
-import type { JSXChild, JSXFragment, Node } from 'yuku';
+import type { JSXChild, JSXFragment, Node } from '@markless/yuku/yuku';
 
 /** The `<>…</>` an author could have written around these neighbours. */
 export function fragmentAround(children: readonly Node[]): JSXFragment {

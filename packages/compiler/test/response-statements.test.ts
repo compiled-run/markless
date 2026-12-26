@@ -10,7 +10,7 @@ const HTTP: ServerOnlyProp = {
 
 async function compile(source: string, serverOnlyProps: readonly ServerOnlyProp[] = [HTTP]) {
 	const compiled = await compileTsrxModule({
-		filename: 'pages/order.tsrx',
+		filename: 'pages/order.tsui',
 		source,
 		symbols: [],
 		...(serverOnlyProps.length > 0 ? { serverOnlyProps } : {}),

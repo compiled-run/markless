@@ -34,7 +34,7 @@ describe('module preload planning', () => {
 			version: 1,
 			modules: [
 				{
-					source: '/workspace/app/src/wizard.tsrx',
+					source: '/workspace/app/src/wizard.tsui',
 					payload: { virtualModuleId: 'virtual:markless:payload:wizard' },
 					resolver: { virtualModuleId: 'virtual:markless:resolver:wizard' },
 					symbols: [
@@ -55,7 +55,7 @@ describe('module preload planning', () => {
 					imports: [],
 					dynamicImports: ['build/validator.js'],
 					symbols: ['symbol:advance'],
-					origins: ['src/wizard.tsrx'],
+					origins: ['src/wizard.tsui'],
 				},
 				// Unrelated origin + large total mirrors the real pruned chunks
 				// (framework runtime modules dynamically imported cross-origin):
@@ -211,7 +211,7 @@ function manifestWithComplexSymbolDeps(): MarklessManifest {
 		version: 1,
 		modules: [
 			{
-				source: '/workspace/app/src/root.tsrx',
+				source: '/workspace/app/src/root.tsui',
 				payload: { virtualModuleId: 'virtual:markless:payload:root' },
 				resolver: { virtualModuleId: 'virtual:markless:resolver:root' },
 				symbols: [
@@ -253,28 +253,28 @@ function manifestWithComplexSymbolDeps(): MarklessManifest {
 				imports: ['build/shared.js'],
 				dynamicImports: ['build/nested.js'],
 				symbols: ['symbol:click'],
-				origins: ['src/root.tsrx'],
+				origins: ['src/root.tsui'],
 			},
 			'build/visible.js': {
 				size: 900,
 				total: 1900,
 				imports: ['build/shared.js'],
 				symbols: ['symbol:visible'],
-				origins: ['src/root.tsrx'],
+				origins: ['src/root.tsui'],
 			},
 			'build/behavior.js': {
 				size: 900,
 				total: 1900,
 				imports: ['build/shared.js'],
 				symbols: ['symbol:behavior'],
-				origins: ['src/root.tsrx'],
+				origins: ['src/root.tsui'],
 			},
 			'build/async-runner.js': {
 				size: 900,
 				total: 1900,
 				imports: ['build/shared.js'],
 				symbols: ['symbol:async-runner'],
-				origins: ['src/root.tsrx'],
+				origins: ['src/root.tsui'],
 			},
 			'build/shared.js': {
 				size: 500,
@@ -301,7 +301,7 @@ function manifestWithResolverChunk(): MarklessManifest {
 		version: 1,
 		modules: [
 			{
-				source: '/workspace/app/src/root.tsrx',
+				source: '/workspace/app/src/root.tsui',
 				payload: { virtualModuleId: 'virtual:markless:payload:root' },
 				resolver: {
 					fileName: 'build/resolver.js',
@@ -323,12 +323,12 @@ function manifestWithResolverChunk(): MarklessManifest {
 				size: 900,
 				total: 900,
 				symbols: ['symbol:click'],
-				origins: ['src/root.tsrx'],
+				origins: ['src/root.tsui'],
 			},
 			'build/resolver.js': {
 				size: 500,
 				total: 500,
-				origins: ['src/root.tsrx'],
+				origins: ['src/root.tsui'],
 			},
 		},
 	};

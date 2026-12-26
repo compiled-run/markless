@@ -1,4 +1,5 @@
 import { findNodeAtLocation, parseTree } from 'jsonc-parser';
+import { isMarklessSourceFile } from '@markless/compiler/source-files';
 import { basename, dirname, normalize, resolve } from 'pathe';
 import { withoutTrailingSlash } from 'ufo';
 import {
@@ -66,12 +67,12 @@ export const STARTER_CHOICES = [
 	{
 		value: 'minimal',
 		label: 'Learn Markless',
-		hint: 'A small TSRX counter app. Best first project.',
+		hint: 'A small TSUI counter app. Best first project.',
 	},
 	{
 		value: 'app',
 		label: 'Build an app',
-		hint: 'A routed app with document.tsrx plus 404 and 500 pages.',
+		hint: 'A routed app with document.tsui plus 404 and 500 pages.',
 	},
 	{
 		value: 'docs',
@@ -87,11 +88,11 @@ export const STARTER_CHOICES = [
 
 export const EDITOR_CHOICES = [
 	{ value: 'vscode', label: 'VS Code', hint: 'Also Cursor and Windsurf.' },
-	{ value: 'zed', label: 'Zed', hint: '' },
+	{ value: 'zed', label: 'Zed', hint: 'Writes no editor settings yet.' },
 	{ value: 'none', label: 'Other', hint: 'Writes no editor settings.' },
 ] as const satisfies readonly Choice<Editor>[];
 
-const EDITOR_SETTINGS_DIRECTORIES = { vscode: '.vscode/', zed: '.zed/' } as const;
+const EDITOR_SETTINGS_DIRECTORIES = { vscode: '.vscode/' } as const;
 
 /** Picks the editor whose integrated terminal is running this setup, falling back to VS Code. */
 export function detectEditor(env: ProgramRuntime['env']): Editor {
@@ -473,6 +474,11 @@ export class CreateProgram {
 	async run(args: readonly string[], runtime: ProgramRuntime): Promise<void> {
 		if (args[0] === 'agents') {
 			await this.runAgentsCommand(args.slice(1), runtime);
+			return;
+		}
+		if (args[0] === 'upgrade') {
+			const { runUpgradeCommand } = await import('./upgrade-tsui/command.ts');
+			await runUpgradeCommand(args.slice(1), runtime);
 			return;
 		}
 		const input = this.validate(args, runtime);
@@ -876,7 +882,7 @@ async function starterFiles(
 	);
 }
 
-const TYPE_CHECKED_FILE = /\.(?:ts|tsrx)$/;
+const isTypeCheckedFile = (path: string) => path.endsWith('.ts') || isMarklessSourceFile(path);
 
 // tsconfig `include` lists the template's own entry, then each top-level file or folder the starter writes TypeScript into, and nothing it does not write.
 // `pages` counts even when every page is MDX: nothing imports a page, so one added later is checked only from here.
@@ -887,7 +893,7 @@ function withTypeCheckedPaths(tsconfig: string, files: readonly StarterFile[]): 
 		.filter(
 			(file) =>
 				file.path.startsWith('pages/') ||
-				(TYPE_CHECKED_FILE.test(file.path) && !file.path.startsWith('scripts/')),
+				(isTypeCheckedFile(file.path) && !file.path.startsWith('scripts/')),
 		)
 		.map((file) => file.path.split('/')[0]!);
 	const include = [...new Set(written)].toSorted((left, right) => left.localeCompare(right));
@@ -1135,6 +1141,7 @@ ${config.description}
 
 Usage:
   create-markless <target> [--yes]
+  create-markless upgrade tsui [folder] [--dry] [--allow-dirty] [--skip <folder>]
 
 Options:
   --yes, -y          Use defaults

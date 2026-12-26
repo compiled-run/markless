@@ -1,6 +1,6 @@
 import { cleanup, render, renderSSR } from '@markless/vitest-browser';
 import { afterEach, expect, test } from 'vitest';
-import SeedProjectedChildrenPage from './page.tsrx';
+import SeedProjectedChildrenPage from './page.tsui';
 
 // The seed pass runs before a projection renders, so a part seeding from its own
 // `children` used to see undefined whenever the consumer wrote that text between

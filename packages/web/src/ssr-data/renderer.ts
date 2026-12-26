@@ -1,7 +1,7 @@
 import { PROJECTION_MARK_PATTERN, PROJECTION_MARK_PREFIX } from '../fns/projection-html.ts';
 import { marklessAttributeValue } from '../dom-attribute.ts';
 import type { KeepParts } from '../fns/keep-parts-hook.ts';
-import { PROTOCOL_ROW_COMMENT } from '../../../serializer/src/protocol-page-markers.ts';
+import { PROTOCOL_ROW_COMMENT } from '../../../serializer/src/protocol/page-markers.ts';
 import {
 	MARKLESS_DEFERRED_COUNT_CLOSE,
 	MARKLESS_DEFERRED_COUNT_NAME,
@@ -59,7 +59,13 @@ type LocatedSlot = { readonly staticIndex: number; readonly coordinate: SsrDataC
 
 export type SsrDataSlot = LocatedSlot &
 	(
-		| { readonly kind: 'text'; readonly residue: SsrDataResidue; readonly raw?: boolean }
+		| {
+				readonly kind: 'text';
+				readonly residue: SsrDataResidue;
+				readonly raw?: boolean;
+				/** In a `<style>`: CSS as written, but for a `<` that could begin or end an element (in an <svg> a <style> is markup too). */
+				readonly inStyle?: boolean;
+		  }
 		| {
 				readonly kind: 'attribute';
 				readonly name: string;
@@ -673,7 +679,7 @@ export function renderSsrData(input: RenderSsrDataInput): Awaitable<RenderSsrDat
 						(context.enclosingBoundaryIds?.length ?? 0) > 0,
 					);
 					if (slot.raw) return { html: claimed.text, tokens: claimed.tokens };
-					return { html: value == null ? '' : escapeHtml(claimed.text), tokens: [] };
+					return { html: value == null ? '' : escapeHtml(claimed.text, slot.inStyle), tokens: [] };
 				});
 			case 'attribute':
 				return marklessThen(input.read(slot.residue, context), (value) => ({
@@ -1289,7 +1295,8 @@ function renderSpreadAttributes(
 const MARKUP_CHARACTER = /[&<>"]/;
 const MARKUP_ENTITY: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' };
 
-function escapeHtml(value: string): string {
+function escapeHtml(value: string, inStyle?: boolean): string {
+	if (inStyle) return value.replace(/<(?=[a-z/!?])/gi, '\\3c ');
 	return MARKUP_CHARACTER.test(value) ? value.replace(/[&<>"]/g, (character) => MARKUP_ENTITY[character]!) : value;
 }
 

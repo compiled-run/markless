@@ -559,7 +559,7 @@ test('a storage page carries the values it was rendered with to the idle wake ch
 			version: 2 as const,
 			cells: [
 				{
-					graphNodeId: 'storage:src/App.tsrx#theme',
+					graphNodeId: 'storage:src/App.tsui#theme',
 					name: 'theme',
 					valueKind: 'scalar' as const,
 					value: { version: 1, root: rendered, records: [] },
@@ -568,7 +568,7 @@ test('a storage page carries the values it was rendered with to the idle wake ch
 			computed: [],
 			sharedDefinitions: [],
 			...(storage
-				? { storage: [{ graphNodeId: 'storage:src/App.tsrx#theme', key: 'theme' }] }
+				? { storage: [{ graphNodeId: 'storage:src/App.tsui#theme', key: 'theme' }] }
 				: {}),
 		},
 		view: {
@@ -588,7 +588,7 @@ test('a storage page carries the values it was rendered with to the idle wake ch
 
 	const page = await assemblePrerenderContainer(artifact, container('light'), {});
 	expect(page).toContain(
-		`${JSON.stringify(STORAGE_SLOT_SYMBOL_KEY)},[["src/App.tsrx#theme","light","theme"]]`,
+		`${JSON.stringify(STORAGE_SLOT_SYMBOL_KEY)},[["src/App.tsui#theme","light","theme"]]`,
 	);
 
 	const escaped = await assemblePrerenderContainer(artifact, container(hostile), {});
@@ -746,8 +746,8 @@ test('a branch render hands back the shared definitions it rendered', async () =
 					cells: [],
 					computed: [],
 					sharedDefinitions: [
-						definition('c2:shared:lib/panel.tsrx#panelState', 'subtree'),
-						definition('shared:lib/theme.tsrx#themeState', 'page'),
+						definition('c2:shared:lib/panel.tsui#panelState', 'subtree'),
+						definition('shared:lib/theme.tsui#themeState', 'page'),
 					],
 				},
 				structure: {
@@ -779,8 +779,8 @@ test('a branch render hands back the shared definitions it rendered', async () =
 	const rendered = await renderPrerenderBranch(artifact, 'branch-site:4', { read: () => undefined } as never);
 
 	expect(rendered.sharedDefinitions).toEqual([
-		definition('c2:shared:lib/panel.tsrx#panelState', 'subtree'),
-		definition('shared:lib/theme.tsrx#themeState', 'page'),
+		definition('c2:shared:lib/panel.tsui#panelState', 'subtree'),
+		definition('shared:lib/theme.tsui#themeState', 'page'),
 	]);
 });
 
@@ -1051,7 +1051,7 @@ test('linked boundary evaluation carries a composed child computed into settled 
 			path: [],
 		},
 	]) as any;
-	const child = surface.imports['./status-badge.tsrx'];
+	const child = surface.imports['./status-badge.tsui'];
 	const childDefinition = child.components.StatusBadge;
 	const childTemplate = child.renderData.chunks.find(
 		(chunk: { readonly id: string }) => chunk.id === 'template:StatusBadge',
@@ -1366,7 +1366,7 @@ function linkedBoundaryWithComposedBranch(
 					{
 						id: 'component-edge:0',
 						childComponentName: 'StatusBadge',
-						importSource: './status-badge.tsrx',
+						importSource: './status-badge.tsui',
 						hostPrefix: 'c0:',
 						symbolPrefix: 'c0:',
 						asyncBoundaryId: 'boundary:0',
@@ -1376,7 +1376,7 @@ function linkedBoundaryWithComposedBranch(
 				propCellId: null,
 			},
 		},
-		imports: { './status-badge.tsrx': childSurface },
+		imports: { './status-badge.tsui': childSurface },
 	};
 }
 

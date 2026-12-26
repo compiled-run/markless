@@ -1,11 +1,11 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import ParentState from './direct-callback/parent-state.tsrx';
-import ParentStatePage from './direct-callback/parent-state-page.tsrx';
-import TwoCallbacks from './direct-callback/two-callbacks.tsrx';
-import TwoCallbacksPage from './direct-callback/two-callbacks-page.tsrx';
-import WidgetShared from './direct-callback/widget-shared.tsrx';
-import WidgetSharedPage from './direct-callback/widget-shared-page.tsrx';
+import ParentState from './direct-callback/parent-state.tsui';
+import ParentStatePage from './direct-callback/parent-state-page.tsui';
+import TwoCallbacks from './direct-callback/two-callbacks.tsui';
+import TwoCallbacksPage from './direct-callback/two-callbacks-page.tsui';
+import WidgetShared from './direct-callback/widget-shared.tsui';
+import WidgetSharedPage from './direct-callback/widget-shared-page.tsui';
 
 // A received callback prop handed straight to a native element (`<button onClick={onPress}>`).
 

@@ -1,9 +1,9 @@
-import PageMeta from '../../components/page-meta.tsrx';
-import Subtitle from '../../components/docs/subtitle.tsrx';
-import SiteNavbar from '../../components/docs/navbar/site-navbar.tsrx';
-import Sidebar from '../../components/docs/sidebar.tsrx';
-import PassList from '../../components/figures/compiler/pass-list.tsrx';
-import ExplorerAnatomy from '../../components/figures/compiler/explorer-anatomy.tsrx';
+import PageMeta from '../../components/page-meta.tsui';
+import Subtitle from '../../components/docs/subtitle.tsui';
+import SiteNavbar from '../../components/docs/navbar/site-navbar.tsui';
+import Sidebar from '../../components/docs/sidebar.tsui';
+import PassList from '../../components/figures/compiler/pass-list.tsui';
+import ExplorerAnatomy from '../../components/figures/compiler/explorer-anatomy.tsui';
 
 <SiteNavbar />
 <Sidebar />
@@ -12,9 +12,9 @@ import ExplorerAnatomy from '../../components/figures/compiler/explorer-anatomy.
 
 <PageMeta time="2 min" assumes="state, events" />
 
-<Subtitle text="When you compile a .tsrx file, it becomes small pieces with stable IDs, before the page runs anywhere." terms="compile" />
+<Subtitle text="When you compile a .tsui file, it becomes small pieces with stable IDs, before the page runs anywhere." terms="compile" />
 
-```tsrx title="chat.tsrx"
+```tsrx title="chat.tsui"
 import { state } from '@markless/core';
 
 export default function Chat() @{

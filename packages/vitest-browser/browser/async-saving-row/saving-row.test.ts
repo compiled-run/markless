@@ -1,10 +1,10 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR, renderServerHTML, renderStream } from '../../src/index.ts';
-import FailingPage from './failing-page.tsrx';
-import InstantPage from './instant-page.tsrx';
-import Page from './page.tsrx';
-import ProfilePage from './profile-page.tsrx';
-import RowPage from './row-page.tsrx';
+import FailingPage from './failing-page.tsui';
+import InstantPage from './instant-page.tsui';
+import Page from './page.tsui';
+import ProfilePage from './profile-page.tsui';
+import RowPage from './row-page.tsui';
 import { answerSaves } from './save.ts';
 
 // A component rendered inside an @try arm opens its own @if from its own state:

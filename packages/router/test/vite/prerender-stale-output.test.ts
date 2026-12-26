@@ -33,7 +33,7 @@ async function app(): Promise<string> {
 		await symlink(join(packagesRoot, name), join(root, 'node_modules/@markless', name), 'dir');
 	await writeFile(join(root, 'package.json'), '{"name":"prerender-stale-app","type":"module"}');
 	await writeFile(
-		join(root, 'document.tsrx'),
+		join(root, 'document.tsui'),
 		[
 			"import type { Children } from '@markless/core';",
 			"import { Html } from '@markless/router';",
@@ -42,12 +42,12 @@ async function app(): Promise<string> {
 			'}',
 		].join('\n'),
 	);
-	await writeFile(join(root, 'parts/toggle.tsrx'), toggle('first'));
+	await writeFile(join(root, 'parts/toggle.tsui'), toggle('first'));
 	await writeFile(
-		join(root, 'pages/index.tsrx'),
+		join(root, 'pages/index.tsui'),
 		[
 			"import { state } from '@markless/core';",
-			"import Toggle from '../parts/toggle.tsrx';",
+			"import Toggle from '../parts/toggle.tsui';",
 			'export default function Home() @{',
 			'\tlet count = state(0);',
 			'\t<main>',
@@ -58,9 +58,9 @@ async function app(): Promise<string> {
 		].join('\n'),
 	);
 	await writeFile(
-		join(root, 'pages/about.tsrx'),
+		join(root, 'pages/about.tsui'),
 		[
-			"import Toggle from '../parts/toggle.tsrx';",
+			"import Toggle from '../parts/toggle.tsui';",
 			'export default function About() @{',
 			'\t<Toggle label="about" />',
 			'}',
@@ -110,11 +110,11 @@ test('a rebuild prerenders pages that load only files the rebuild emitted, whate
 	await build(root);
 	expect(await missingFiles(join(root, '.output/public'))).toEqual([]);
 
-	await writeFile(join(root, 'parts/toggle.tsrx'), toggle('second'));
+	await writeFile(join(root, 'parts/toggle.tsui'), toggle('second'));
 	await build(root);
 	expect(await missingFiles(join(root, '.output/public'))).toEqual([]);
 
-	await writeFile(join(root, 'parts/toggle.tsrx'), toggle('third'));
+	await writeFile(join(root, 'parts/toggle.tsui'), toggle('third'));
 	await build(root, { preset: 'vercel' });
 	expect(await missingFiles(join(root, '.vercel/output/static'))).toEqual([]);
 	const vercelPage = await readFile(join(root, '.vercel/output/static/about/index.html'), 'utf8');

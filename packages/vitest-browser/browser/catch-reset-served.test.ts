@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import { Child } from './catch-reset-served/child.tsrx';
-import { FirstLoad } from './catch-reset-served/first-load.tsrx';
-import { Nested } from './catch-reset-served/nested.tsrx';
-import { Refresh } from './catch-reset-served/refresh.tsrx';
+import { Child } from './catch-reset-served/child.tsui';
+import { FirstLoad } from './catch-reset-served/first-load.tsui';
+import { Nested } from './catch-reset-served/nested.tsui';
+import { Refresh } from './catch-reset-served/refresh.tsui';
 import { service } from './catch-reset-served/service.ts';
 
 // `@catch (error, reset)` re-runs the failed value and swaps back to `@try`, whether the page was served or built in the browser.

@@ -14,7 +14,7 @@ vi.setConfig({ testTimeout: 30_000 });
 const packagesRoot = resolve(import.meta.dirname, '../../..');
 
 const files = {
-	'document.tsrx': `import type { Children } from '@markless/core';
+	'document.tsui': `import type { Children } from '@markless/core';
 import { Html } from '@markless/router';
 
 export default function Document({ children }: { readonly children?: Children }) @{
@@ -30,7 +30,7 @@ export default function Document({ children }: { readonly children?: Children })
 	return 'Ada';
 }
 `,
-	'components/account.tsrx': `import { computed, shared } from '@markless/core';
+	'components/account.tsui': `import { computed, shared } from '@markless/core';
 import { loadAccountName } from '../lib/load-account.ts';
 
 export const accountState = shared(() => {
@@ -38,7 +38,7 @@ export const accountState = shared(() => {
 	return { name };
 });
 `,
-	'pages/index.tsrx': `import { accountState } from '../components/account.tsrx';
+	'pages/index.tsui': `import { accountState } from '../components/account.tsui';
 
 export default function Home() @{
 	const account = accountState();
@@ -53,7 +53,7 @@ export default function Home() @{
 	</main>
 }
 `,
-	'pages/fallback.tsrx': `import { accountState } from '../components/account.tsrx';
+	'pages/fallback.tsui': `import { accountState } from '../components/account.tsui';
 
 export default function Fallback() @{
 	const account = accountState();

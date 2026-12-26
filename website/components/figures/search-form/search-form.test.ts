@@ -6,7 +6,7 @@ import { drawing } from './search-form.ts';
 const formArt = drawing();
 
 const page = readFileSync(new URL('../../../pages/build/elements.mdx', import.meta.url), 'utf8');
-const piece = readFileSync(new URL('./search-form-anatomy.tsrx', import.meta.url), 'utf8');
+const piece = readFileSync(new URL('./search-form-anatomy.tsui', import.meta.url), 'utf8');
 
 describe('the search form and its handle', () => {
 	it('reaches the real input, or nothing once it is gone', () => {
@@ -48,7 +48,7 @@ describe('the search form and its handle', () => {
 	});
 
 	it('is on the Elements page under its own heading', () => {
-		expect(page).toContain("import SearchFormAnatomy from '../../components/figures/search-form/search-form-anatomy.tsrx';");
+		expect(page).toContain("import SearchFormAnatomy from '../../components/figures/search-form/search-form-anatomy.tsui';");
 		expect(page.indexOf('## Reach the real element')).toBeLessThan(page.indexOf('<SearchFormAnatomy />'));
 	});
 });

@@ -166,6 +166,10 @@ describe.each([
 		const page = await browser!.newPage();
 		const answers = await hold(page, pages);
 		await page.goto(`${server!.origin}/?q=mug`);
+		// The field's own search, sent 60 ms after a letter, is a newer request and would win over page two.
+		await page.evaluate(() => {
+			document.querySelector<HTMLFormElement>('[data-form]')!.requestSubmit = () => {};
+		});
 		await page.click('[data-to-two]');
 		await answers.asked();
 		await page.fill('[data-q]', 'typed late');

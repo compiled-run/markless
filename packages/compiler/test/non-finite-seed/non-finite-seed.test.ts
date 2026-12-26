@@ -6,7 +6,7 @@ import { compileTsrxModule } from '../../src/index.ts';
 // a non-finite number denotes it exactly. The fold used to refuse these outright
 // and hand the whole seed to the carried-expression path instead.
 
-const CELL_ID = 'shared:src/seed.tsrx#gate/state:g';
+const CELL_ID = 'shared:src/seed.tsui#gate/state:g';
 
 function sharedSource(cap: string) {
 	return `
@@ -27,7 +27,7 @@ export function Root(props) @{
 
 async function compileShared(cap: string) {
 	return await compileTsrxModule({
-		filename: 'src/seed.tsrx',
+		filename: 'src/seed.tsui',
 		source: sharedSource(cap),
 		buildId: 'build',
 		resolverId: 'resolver',
@@ -108,7 +108,7 @@ test('a finite seed keeps the bytes JSON already printed for it', async () => {
 // module off that path when any cell held a non-finite number.
 async function compileDirect(cap: string) {
 	return await compileTsrxModule({
-		filename: 'src/Scoreboard.tsrx',
+		filename: 'src/Scoreboard.tsui',
 		source: `
 import { state } from '@markless/core';
 
@@ -154,7 +154,7 @@ test('the direct-DOM CSR entries keep the bytes JSON already printed for a finit
 // input plus a decoder on both read paths.
 test('a behavior input literal that overflows to Infinity records no input value', async () => {
 	const compiled = await compileTsrxModule({
-		filename: 'src/BehaviorElement.tsrx',
+		filename: 'src/BehaviorElement.tsui',
 		source: `import { element, state } from '@markless/core'; const install = (cap) => (host) => { host.dataset.cap = String(cap); }; export function App() @{ const label = state('ready'); const box = element(); <section el={box} attach={install(1e400)}>{label}</section> }`,
 		buildId: 'build',
 		resolverId: 'resolver',

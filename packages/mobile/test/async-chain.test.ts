@@ -6,7 +6,7 @@ import { compileNativeComponent } from '../src/index.ts';
 describe('an async value that reads another', () => {
 	it('builds, binds the other as a cell and runs it wherever the reader is shown', async () => {
 		const { payload, diagnostics } = await compileNativeComponent({
-			filename: 'app/App.tsrx',
+			filename: 'app/App.tsui',
 			source: `import { computed, state } from '@markless/core';
 async function level(n: number, version: number) {
 	return { version: version + n };

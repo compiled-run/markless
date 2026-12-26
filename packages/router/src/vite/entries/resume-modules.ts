@@ -2,6 +2,6 @@
 export const mdxResumeModules = import.meta.glob('/pages/**/*.mdx', {
 	query: '?markless-resume',
 });
-export const tsrxResumeModules = import.meta.glob('/pages/**/*.tsrx', {
+export const tsrxResumeModules = import.meta.glob('/pages/**/*.tsui', {
 	query: '?markless-resume',
 });

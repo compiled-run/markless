@@ -1,8 +1,8 @@
-// A small editor with card.tsrx and two type errors as red squiggles: a string passed to a number prop, and a misspelt state name. Each fix is its own part, so the figure can clear one squiggle at a time.
+// A small editor with card.tsui and two type errors as red squiggles: a string passed to a number prop, and a misspelt state name. Each fix is its own part, so the figure can clear one squiggle at a time.
 import { desk, type Run, type SheetSpec } from '../ink/sheets.ts';
 import { ADV, band, boxOf, part, PITCH, squiggle } from '../editor-setup/ui.ts';
 
-/** The messages the checker printed for card.tsrx, as an editor shows them on hover. */
+/** The messages the checker printed for card.tsui, as an editor shows them on hover. */
 export const ERRORS = {
 	size: { line: 8, col: 11, message: "Type 'string' is not assignable to type 'number'.", code: 2322 },
 	titel: { line: 9, col: 8, message: "Cannot find name 'titel'. Did you mean 'title'?", code: 2552 },
@@ -16,7 +16,7 @@ const FIRST = 2.4;
 const row = (i: number) => FIRST + i * PITCH;
 const LINES: Run[][] = [
 	[{ t: 'import', tint: 'kw' }, { t: ' { state } ' }, { t: 'from', tint: 'kw' }, { t: ' ' }, { t: "'@markless/core'", tint: 'str' }, { t: ';' }],
-	[{ t: 'import', tint: 'kw' }, { t: ' Avatar ' }, { t: 'from', tint: 'kw' }, { t: ' ' }, { t: "'./avatar.tsrx'", tint: 'str' }, { t: ';' }],
+	[{ t: 'import', tint: 'kw' }, { t: ' Avatar ' }, { t: 'from', tint: 'kw' }, { t: ' ' }, { t: "'./avatar.tsui'", tint: 'str' }, { t: ';' }],
 	[],
 	[{ t: 'export default function', tint: 'kw' }, { t: ' ' }, { t: 'Card', tint: 'fn' }, { t: '() ' }, { t: '@{', tint: 'kw' }],
 	[{ t: '  ' }, { t: 'let', tint: 'kw' }, { t: ' title = ' }, { t: 'state', tint: 'fn' }, { t: '(' }, { t: "'Hello'", tint: 'str' }, { t: ');' }],
@@ -48,8 +48,8 @@ export const CHECK = {
 	command: 'npm run check',
 	pass: ['pass: All 8 files are correctly formatted (346ms, 18 threads)', 'pass: Found no warnings or lint errors in 2 files (299ms, 18 threads)'],
 	errors: [
-		{ key: 'size', text: 'pages/card.tsrx(' + ERRORS.size.line + ',' + ERRORS.size.col + '): error TS' + ERRORS.size.code + ': ' + ERRORS.size.message },
-		{ key: 'titel', text: 'pages/card.tsrx(' + ERRORS.titel.line + ',' + ERRORS.titel.col + '): error TS' + ERRORS.titel.code + ': ' + ERRORS.titel.message },
+		{ key: 'size', text: 'pages/card.tsui(' + ERRORS.size.line + ',' + ERRORS.size.col + '): error TS' + ERRORS.size.code + ': ' + ERRORS.size.message },
+		{ key: 'titel', text: 'pages/card.tsui(' + ERRORS.titel.line + ',' + ERRORS.titel.col + '): error TS' + ERRORS.titel.code + ': ' + ERRORS.titel.message },
 	],
 };
 /** Columns a narrow terminal wraps at. */
@@ -67,7 +67,7 @@ export const wrap = (text: string): string[] => {
 };
 
 const W = 1.4 + WRAP * ADV + 0.6;
-const ED: SheetSpec = { key: 'ed', x: 0, y: 0, w: W, h: row(LINES.length) + 0.4, bar: 'editor', title: 'card.tsrx', curl: false };
+const ED: SheetSpec = { key: 'ed', x: 0, y: 0, w: W, h: row(LINES.length) + 0.4, bar: 'editor', title: 'card.tsui', curl: false };
 const T_FIRST = 2.4;
 const trow = (i: number) => T_FIRST + i * PITCH;
 const T_ROWS = 1 + CHECK.pass.reduce((n, l) => n + wrap(l).length, 0) + CHECK.errors.reduce((n, e) => n + wrap(e.text).length, 0);

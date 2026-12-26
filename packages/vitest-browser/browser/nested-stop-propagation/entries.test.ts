@@ -5,7 +5,7 @@ import { resumePrerenderTriggerGroup } from '@markless/web/fns/prerender-trigger
 import { decodePayloadScriptsFromDocument, resumeFromPayloadDocument } from '@markless/web/payload';
 import { renderSSRPhased } from '../../src/index.ts';
 import { settledCount } from '../demand-load-replay/counting.ts';
-import StopHtmlPage from './stop-html-page.tsrx';
+import StopHtmlPage from './stop-html-page.tsui';
 
 // Resume entries a production build reaches, driven the way the served boot drives them: its
 // capture listener applies the stop policy while the browser dispatches, then forwards the event
@@ -28,7 +28,7 @@ type Root = HTMLElement & {
 	__marklessDelegatedDispatch?: boolean;
 };
 
-const symbols = new URL('./stop-html-page.tsrx?markless-symbols', import.meta.url).href;
+const symbols = new URL('./stop-html-page.tsui?markless-symbols', import.meta.url).href;
 const loadSymbol = (symbolId: string) =>
 	import(/* @vite-ignore */ symbols).then((module) => module.loadSymbol(symbolId));
 

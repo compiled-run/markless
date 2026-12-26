@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import App from './fixtures/computed-module-const.tsrx';
+import App from './fixtures/computed-module-const.tsui';
 
 // A component-body computed() that reads a module-scope declaration.
 //

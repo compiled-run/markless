@@ -99,7 +99,7 @@ export function App() @{
 
 test('planPayloadArena separates graph state from view wiring metadata', async () => {
 	const semanticGraph = await buildSemanticGraph({
-		filename: 'src/App.tsrx',
+		filename: 'src/App.tsui',
 		source,
 	});
 	const stateLowering = lowerStateAccess({ semanticGraph });
@@ -269,7 +269,7 @@ test('planPayloadArena separates graph state from view wiring metadata', async (
 
 test('planPayloadArena carries keyed repeat metadata into the resumable view plan', async () => {
 	const semanticGraph = await buildSemanticGraph({
-		filename: 'src/ItemList.tsrx',
+		filename: 'src/ItemList.tsui',
 		source: keyedListSource,
 	});
 	const stateLowering = lowerStateAccess({ semanticGraph });
@@ -297,7 +297,7 @@ test('planPayloadArena carries keyed repeat metadata into the resumable view pla
 
 test('B918 places a repeated direct element handle on its keyed row record', async () => {
 	const semanticGraph = await buildSemanticGraph({
-		filename: 'src/RepeatedHandles.tsrx',
+		filename: 'src/RepeatedHandles.tsui',
 		source: repeatedHandleSource,
 	});
 	const stateLowering = lowerStateAccess({ semanticGraph });
@@ -313,7 +313,7 @@ test('B918 places a repeated direct element handle on its keyed row record', asy
 
 test('planPayloadArena places keyed row handles and behaviors on the repeat record', async () => {
 	const semanticGraph = await buildSemanticGraph({
-		filename: 'src/EffectfulRows.tsrx',
+		filename: 'src/EffectfulRows.tsui',
 		source: `import { element, state } from '@markless/core';
 import { installRow } from './row-behavior.ts';
 export function App() @{
@@ -349,7 +349,7 @@ export function App() @{
 
 test('B918 plans a prop-forwarded handle on the child host under the parent handle id', async () => {
 	const semanticGraph = await buildSemanticGraph({
-		filename: 'src/ForwardedHandle.tsrx',
+		filename: 'src/ForwardedHandle.tsui',
 		source: `import { element } from '@markless/core'; function Field(props: { input: unknown }) @{ <input el={props.input} /> } export function App() @{ const field = element<HTMLInputElement | undefined>(); <section><Field input={field} /></section> }`,
 	});
 	const stateLowering = lowerStateAccess({ semanticGraph });
@@ -368,7 +368,7 @@ test('B918 plans a prop-forwarded handle on the child host under the parent hand
 
 test('planPayloadArena keeps distinct targets for repeated graph reads on one host', async () => {
 	const semanticGraph = await buildSemanticGraph({
-		filename: 'src/RepeatedTarget.tsrx',
+		filename: 'src/RepeatedTarget.tsui',
 		source: `
 import { state } from '@markless/core';
 
@@ -411,7 +411,7 @@ export function App() @{
 
 test('planPayloadArena serializes known behavior input values without running behavior code', async () => {
 	const semanticGraph = await buildSemanticGraph({
-		filename: 'src/BehaviorInputs.tsrx',
+		filename: 'src/BehaviorInputs.tsui',
 		source: `
 import { state, computed } from '@markless/core';
 
@@ -468,7 +468,7 @@ export function App() @{
 
 test('planPayloadArena serializes array, object and module-constant behavior inputs', async () => {
 	const semanticGraph = await buildSemanticGraph({
-		filename: 'src/ConstantBehaviorInputs.tsrx',
+		filename: 'src/ConstantBehaviorInputs.tsui',
 		source: `
 const PALETTE = { accent: 'teal', steps: [1, 2] };
 const PULSE = [PALETTE.accent];
@@ -511,7 +511,7 @@ export function Gallery({ tone }: { readonly tone: string }) @{
 
 test('planPayloadArena classifies class and style binding targets', async () => {
 	const semanticGraph = await buildSemanticGraph({
-		filename: 'src/ClassStyleTargets.tsrx',
+		filename: 'src/ClassStyleTargets.tsui',
 		source: `
 import { state } from '@markless/core';
 
@@ -568,7 +568,7 @@ test('planPayloadArena nests in-arm records under their boundary in arm-relative
 	// plain-content plan; branch-bearing arms get their rendered truth from
 	// the SSR compose step.
 	const semanticGraph = await buildSemanticGraph({
-		filename: 'src/ArmRecords.tsrx',
+		filename: 'src/ArmRecords.tsui',
 		source: `
 import { computed, state } from '@markless/core';
 
@@ -638,7 +638,7 @@ export function App() @{
 
 test('planPayloadArena records shared definition state planning metadata', async () => {
 	const semanticGraph = await buildSemanticGraph({
-		filename: 'src/session.tsrx',
+		filename: 'src/session.tsui',
 		source: sharedSource,
 	});
 	const stateLowering = lowerStateAccess({ semanticGraph });
@@ -650,31 +650,31 @@ test('planPayloadArena records shared definition state planning metadata', async
 
 	expect(payload.state.sharedDefinitions).toEqual([
 		{
-			id: 'shared:src/session.tsrx#session',
+			id: 'shared:src/session.tsui#session',
 			name: 'session',
 			exportedName: 'session',
 			scope: 'app',
 			graphNodeIds: [
-				'shared:src/session.tsrx#session/state:data',
-				'shared:src/session.tsrx#session/computed:signedIn',
+				'shared:src/session.tsui#session/state:data',
+				'shared:src/session.tsui#session/computed:signedIn',
 			],
 			returnProperties: expect.arrayContaining([
 				expect.objectContaining({
 					kind: 'graph',
 					name: 'user',
-					graphNodeId: 'shared:src/session.tsrx#session/state:data',
+					graphNodeId: 'shared:src/session.tsui#session/state:data',
 					path: ['user'],
 				}),
 				expect.objectContaining({
 					kind: 'graph',
 					name: 'status',
-					graphNodeId: 'shared:src/session.tsrx#session/state:data',
+					graphNodeId: 'shared:src/session.tsui#session/state:data',
 					path: ['status'],
 				}),
 				expect.objectContaining({
 					kind: 'graph',
 					name: 'signedIn',
-					graphNodeId: 'shared:src/session.tsrx#session/computed:signedIn',
+					graphNodeId: 'shared:src/session.tsui#session/computed:signedIn',
 					path: [],
 				}),
 				expect.objectContaining({
@@ -687,7 +687,7 @@ test('planPayloadArena records shared definition state planning metadata', async
 	expect(payload.state.cells).toEqual(
 		expect.arrayContaining([
 			{
-				graphNodeId: 'shared:src/session.tsrx#session/state:data',
+				graphNodeId: 'shared:src/session.tsui#session/state:data',
 				name: 'data',
 				valueKind: 'object',
 			},
@@ -697,7 +697,7 @@ test('planPayloadArena records shared definition state planning metadata', async
 
 test('planPayloadArena keeps a conditional class whose test is an expression on state', async () => {
 	const semanticGraph = await buildSemanticGraph({
-		filename: 'src/ExpressionClass.tsrx',
+		filename: 'src/ExpressionClass.tsui',
 		source: `import { state } from '@markless/core';
 export function App() @{
 	let picked = state('body');

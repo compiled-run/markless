@@ -26,7 +26,7 @@ export function PicksItem({ value }: { readonly value: string }) @{
 }
 `;
 
-const wrapped = `import { PicksItem, PicksRoot } from './picks.tsrx';
+const wrapped = `import { PicksItem, PicksRoot } from './picks.tsui';
 
 function Inner() @{
 	<PicksRoot chosen={['one']}><PicksItem value="one" /></PicksRoot>
@@ -38,8 +38,8 @@ export function Picked() @{
 `;
 
 const page = (body: string) => `import { computed, state } from '@markless/core';
-import { PicksItem, PicksRoot } from './picks.tsrx';
-import { Picked } from './wrapped.tsrx';
+import { PicksItem, PicksRoot } from './picks.tsui';
+import { Picked } from './wrapped.tsui';
 
 function Note() @{
 	let hits = state(0);
@@ -64,15 +64,15 @@ type Interfaces = NonNullable<Parameters<typeof compileTsrxModule>[0]['importedM
 const compile = (filename: string, source: string, importedModuleInterfaces: Interfaces = {}) =>
 	compileTsrxModule({ filename, source, symbols: [], importedModuleInterfaces });
 
-const picks = compile('src/picks.tsrx', family);
+const picks = compile('src/picks.tsui', family);
 const picked = picks.then(({ moduleGraphInterface }) =>
-	compile('src/wrapped.tsrx', wrapped, { './picks.tsrx': moduleGraphInterface }),
+	compile('src/wrapped.tsui', wrapped, { './picks.tsui': moduleGraphInterface }),
 );
 
 async function demand(body: string) {
-	const compiled = await compile('src/page.tsrx', page(body), {
-		'./picks.tsrx': (await picks).moduleGraphInterface,
-		'./wrapped.tsrx': (await picked).moduleGraphInterface,
+	const compiled = await compile('src/page.tsui', page(body), {
+		'./picks.tsui': (await picks).moduleGraphInterface,
+		'./wrapped.tsui': (await picked).moduleGraphInterface,
 	});
 	return compiled.runtimeDemandMaps['plain-ssr'].freshSharedSeeds;
 }

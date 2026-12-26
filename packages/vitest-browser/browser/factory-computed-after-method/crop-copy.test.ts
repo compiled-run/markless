@@ -1,7 +1,7 @@
 import { cleanup, render, renderSSR } from '@markless/vitest-browser';
 import { afterEach, expect, test } from 'vitest';
 import { userEvent } from 'vite-plus/test/browser';
-import Basic from './crop-copy/basic.tsrx';
+import Basic from './crop-copy/basic.tsui';
 
 // The crop family's own source, with the two rectangle derivations moved back
 // into the shared() factory: `held` as an object and `readoutText` as its label.

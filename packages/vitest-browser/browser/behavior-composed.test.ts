@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import App from './fixtures/behavior-composed.tsrx';
+import App from './fixtures/behavior-composed.tsui';
 
 // The composition-shaped sibling of `behavior-app-scope.test.ts`. CSR
 // activates authored behaviors BEFORE it demand-loads the runtime graph, so a
@@ -16,7 +16,7 @@ import App from './fixtures/behavior-composed.tsrx';
 // back when that shape could not be rendered at all.
 //
 // The page composes that shape twice - once from a child declared in the page's
-// own module, once from `fixtures/behavior-composed-child.tsrx` - so the rows
+// own module, once from `fixtures/behavior-composed-child.tsui` - so the rows
 // below pin the same four properties (behavior stamp, derived prop text, parent
 // write refreshes it, child dispatch still works) on both sides of a module
 // boundary.

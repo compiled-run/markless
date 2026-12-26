@@ -1,0 +1,5 @@
+import SavePage from './save-page.tsui';
+
+export default function SaveOpenPage() @{
+	<SavePage start={1} />
+}

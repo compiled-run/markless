@@ -88,7 +88,7 @@ family bound, which is the one containment predicate SPEC allows.
 `fixed` picks the other interaction model in the field (react-easy-crop's, Ark's
 `fixedCropArea`): the rectangle stays put and the content pans underneath it. The
 family moves nothing it does not own — the root publishes `--pan-x` and `--pan-y`
-and the consumer applies them, as `scenarios/fixed.tsrx` shows:
+and the consumer applies them, as `scenarios/fixed.tsui` shows:
 
 ```css
 transform: translate(var(--pan-x, 0px), var(--pan-y, 0px));
@@ -157,7 +157,7 @@ Retiring 3 and 4 costs one thing worth naming. The widget root serves whatever
 factory computed a method reads, so `held` — the only one the methods read — adds
 one `marklessSsrServeComputed` call to the root's server render. The module still
 shrank, because five copies of the same nine-cell derivation collapsed into one:
-`crop.tsrx`'s served module went **78,099 → 69,998 bytes**, and the object cell
+`crop.tsui`'s served module went **78,099 → 69,998 bytes**, and the object cell
 and the factory move each paid for themselves (−6,016 and −2,085).
 
 ## Measurement, and what it costs

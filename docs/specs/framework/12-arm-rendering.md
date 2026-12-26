@@ -320,7 +320,7 @@ across all three cases:
   `window` listener (a keyboard shortcut), a one-off `setTimeout` (a
   debounced search), a write an attach makes, and a promise continuation all
   start loud refreshes. Quiet means a `setInterval` callback written in a
-  `.tsrx` handler, callback prop or attach: the compiler sees the call
+  `.tsui` handler, callback prop or attach: the compiler sees the call
   through the analyzer (`setInterval`, `window.setInterval`,
   `globalThis.setInterval` or `self.setInterval`, when the module binds none
   of those names itself) and passes the tick through
@@ -485,7 +485,7 @@ across all three cases:
   check exists, because the analyzer has no fact for a fetch call site's
   method or for what a recipe reaches across functions. Validated by
   `packages/vitest-browser/browser/mutations-refresh` and the docs recipe
-  `async-recipes/mugs.tsrx`; the marks from the send by
+  `async-recipes/mugs.tsui`; the marks from the send by
   `packages/vitest-browser/browser/save-busy`.
   A field the person changed after the save was sent keeps what they typed or
   chose, with its cursor and selection, when the refresh would write its value
@@ -814,7 +814,7 @@ renderer. The timing state machine is pure and tested under a fake clock
 across sweeps of settle times. Reveal choreography is
 tier-aware: value-slot commits are layout-safe and commit immediately; range
 commits join dependency-ordered reveal trains. All timing behavior is
-structural or latency-decided — never per-block configuration. TSRX syntax is
+structural or latency-decided — never per-block configuration. TSUI syntax is
 unchanged.
 
 ## Open items

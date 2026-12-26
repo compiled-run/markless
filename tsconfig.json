@@ -1,5 +1,5 @@
 {
-	"contentMappers": [{ "package": "@tsrx/content-mapper", "extensions": [".tsrx"] }],
+	"contentMappers": [{ "package": "@markless/compiler", "extensions": [".tsui"] }],
 	"compilerOptions": {
 		"allowImportingTsExtensions": true,
 		"jsx": "preserve",
@@ -34,15 +34,12 @@
 	"include": [
 		"packages/*/src/**/*.d.ts",
 		"packages/*/src/**/*.ts",
-		"packages/*/src/**/*.tsrx",
+		"packages/*/src/**/*.tsui",
 		"packages/headless/*/src/**/*.d.ts",
 		"packages/headless/*/src/**/*.ts",
-		"packages/headless/*/src/**/*.tsrx",
+		"packages/headless/*/src/**/*.tsui",
 		"packages/headless/*/test-support/**/*.ts",
 		"packages/headless/*/chaos/**/*.ts",
 		"vite.config.ts"
-	],
-	"tsrx": {
-		"compiler": "@markless/compiler/editor"
-	}
+	]
 }

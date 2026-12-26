@@ -6,7 +6,7 @@ import { createPluginState } from '../src/plugin-state.ts';
 import { transformTsrxModuleWithPrerenderWakeClosure } from '../src/transform.ts';
 import type { TransformTsrxModuleInput } from '../src/types.ts';
 
-const source = '/workspace/app/src/Panel.tsrx';
+const source = '/workspace/app/src/Panel.tsui';
 // No browser trigger of its own: the capability under test is the one an
 // imported child contributed, which only one of the two cache entries carries.
 const code = `export function Panel() @{ <p>Ready</p> }`;

@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import First from './fixtures/component-row-mint.tsrx';
-import Second from './fixtures/component-row-branch-mint.tsrx';
+import First from './fixtures/component-row-mint.tsui';
+import Second from './fixtures/component-row-branch-mint.tsui';
 
 // Two page modules with component rows in one document. Each compiled page
 // writes its row-minting loader into one unqualified global, so the last module

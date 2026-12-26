@@ -12,9 +12,9 @@ import type { CodeDiagnostic, CodeFile, CompileOutcome } from './protocol.ts';
 
 export { importSites } from './import-sites.ts';
 
-/** The file a block runs: its first `.tsrx`, whose default export is the component shown. */
+/** The file a block runs: its first `.tsui`, whose default export is the component shown. */
 export function entryFile(files: readonly CodeFile[]): CodeFile | undefined {
-	return files.find((file) => file.name.endsWith('.tsrx'));
+	return files.find((file) => file.name.endsWith('.tsui'));
 }
 
 function diagnosticsOf(error: unknown, file: string): CodeDiagnostic[] {
@@ -67,7 +67,7 @@ export function createBlockCompiler(host: SourceHost, buildId: string): BlockCom
 							line: 1,
 							column: 1,
 							message:
-								'A Code block needs one .tsrx file whose default export is the component to show.',
+								'A Code block needs one .tsui file whose default export is the component to show.',
 						},
 					],
 				};

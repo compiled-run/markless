@@ -10,7 +10,7 @@ export {
 	padState as state,
 	PadThumb as thumb,
 	PadValueLabel as valuelabel,
-} from './pad.tsrx';
+} from './pad.tsui';
 export type {
 	PadAreaProps,
 	PadAxis,

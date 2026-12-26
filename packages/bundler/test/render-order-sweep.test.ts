@@ -10,8 +10,8 @@ const census = resolve(import.meta.dirname, 'helpers/render-order-census.ts');
 // in child processes one after another, each over at most this many scenarios, and never in this worker.
 const SCENARIOS_PER_PROCESS = 180;
 
-// method.tsrx does not compile; the study excluded it and so does this sweep.
-const EXCLUDED = new Set(['method.tsrx']);
+// method.tsui does not compile; the study excluded it and so does this sweep.
+const EXCLUDED = new Set(['method.tsui']);
 
 function scenarioPaths(): ReadonlyArray<string> {
 	const src = resolve(componentsRoot, 'src');
@@ -22,7 +22,7 @@ function scenarioPaths(): ReadonlyArray<string> {
 			const dir = resolve(src, family.name, 'scenarios');
 			if (!existsSync(dir)) return [];
 			return readdirSync(dir)
-				.filter((file) => file.endsWith('.tsrx') && !EXCLUDED.has(file))
+				.filter((file) => file.endsWith('.tsui') && !EXCLUDED.has(file))
 				.map((file) => `src/${family.name}/scenarios/${file}`);
 		})
 		.sort();
@@ -46,10 +46,10 @@ async function censusInChildProcesses(paths: ReadonlyArray<string>): Promise<Rea
 // come from data, a toaster's custom content, an accordion, and a select whose
 // parts nest several levels deep.
 const REPRESENTATIVE = [
-	'src/navbar/scenarios/items-from-data.tsrx',
-	'src/toaster/scenarios/basic.tsrx',
-	'src/accordion/scenarios/basic.tsrx',
-	'src/select/scenarios/basic.tsrx',
+	'src/navbar/scenarios/items-from-data.tsui',
+	'src/toaster/scenarios/basic.tsui',
+	'src/accordion/scenarios/basic.tsui',
+	'src/select/scenarios/basic.tsui',
 ] as const;
 
 describe('render-order oracle', () => {

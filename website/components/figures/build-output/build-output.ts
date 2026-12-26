@@ -114,9 +114,9 @@ export function drawing() {
 	const source = tree(SOURCE, [
 		{ name: 'my-app/', depth: 0, dir: true },
 		{ name: 'pages/', depth: 1, dir: true },
-		{ name: 'index.tsrx', depth: 2, dir: false },
-		{ name: 'about.tsrx', depth: 2, dir: false },
-		{ name: 'document.tsrx', depth: 1, dir: false },
+		{ name: 'index.tsui', depth: 2, dir: false },
+		{ name: 'about.tsui', depth: 2, dir: false },
+		{ name: 'document.tsui', depth: 1, dir: false },
 		{ name: 'vite.config.ts', depth: 1, dir: false },
 	], 700);
 	const node = tree(OUTPUT, [

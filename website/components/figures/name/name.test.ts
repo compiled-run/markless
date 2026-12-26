@@ -6,7 +6,7 @@ import { drawing } from './name.ts';
 const art = drawing();
 
 const page = readFileSync(new URL('../../../pages/index.mdx', import.meta.url), 'utf8');
-const piece = readFileSync(new URL('./name-anatomy.tsrx', import.meta.url), 'utf8');
+const piece = readFileSync(new URL('./name-anatomy.tsui', import.meta.url), 'utf8');
 const plain = (row: readonly (readonly [string, string])[]) => row.map(([t]) => t).join('');
 
 describe('the marked-up sheet', () => {
@@ -88,7 +88,7 @@ describe('the marked-up sheet', () => {
 	});
 
 	it('is on the intro page, under "Why the name Markless?", after its prose', () => {
-		expect(page).toContain("import NameAnatomy from '../components/figures/name/name-anatomy.tsrx';");
+		expect(page).toContain("import NameAnatomy from '../components/figures/name/name-anatomy.tsui';");
 		const section = page.indexOf('## Why the name Markless?');
 		const at = page.indexOf('<NameAnatomy />');
 		expect(at).toBeGreaterThan(page.indexOf('That is the name.', section));

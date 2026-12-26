@@ -4,25 +4,25 @@
 export const SHOWN_SCRIPTS = ['dev', 'build', 'preview'] as const;
 
 /** Files every starter gets, before its own. */
-export const COMMON_FILES = ['package.json', 'vite.config.ts', 'tsconfig.json', 'README.md', '.gitignore', 'scripts/route-types.mjs', 'public/', '.vscode/', '.zed/'] as const;
+export const COMMON_FILES = ['package.json', 'vite.config.ts', 'tsconfig.json', 'README.md', '.gitignore', 'scripts/route-types.mjs', 'public/', '.vscode/'] as const;
 
 /** The four starters as the menu shows them, and the files each writes on top of the common ones. The first file is the page you edit. */
 export const STARTERS = [
-	{ key: 0, id: 'minimal', label: 'Learn Markless', note: 'One counter page. The default.', files: ['pages/index.tsrx', 'document.tsrx'] },
-	{ key: 1, id: 'app', label: 'Build an app', note: 'The counter page, plus 404 and 500 pages.', files: ['pages/index.tsrx', 'document.tsrx', 'pages/404.tsrx', 'pages/500.tsrx'] },
+	{ key: 0, id: 'minimal', label: 'Learn Markless', note: 'One counter page. The default.', files: ['pages/index.tsui', 'document.tsui'] },
+	{ key: 1, id: 'app', label: 'Build an app', note: 'The counter page, plus 404 and 500 pages.', files: ['pages/index.tsui', 'document.tsui', 'pages/404.tsui', 'pages/500.tsui'] },
 	{
 		key: 2,
 		id: 'full-stack',
 		label: 'Full-stack app',
 		note: 'Build an app, plus an api/ file, a middleware/ file and a test of the api/ file.',
-		files: ['pages/index.tsrx', 'document.tsrx', 'pages/404.tsrx', 'pages/500.tsrx', 'api/health.ts', 'middleware/request.ts', 'test/health.test.ts'],
+		files: ['pages/index.tsui', 'document.tsui', 'pages/404.tsui', 'pages/500.tsui', 'api/health.ts', 'middleware/request.ts', 'test/health.test.ts'],
 	},
 	{
 		key: 3,
 		id: 'docs',
 		label: 'Write docs',
 		note: 'A docs site written in MDX, with an article and a nav.',
-		files: ['pages/index.mdx', 'document.tsrx', 'pages/docs/index.mdx', 'pages/docs/[...slug].mdx', 'components/docs/Article.tsrx', 'components/docs/Nav.tsrx'],
+		files: ['pages/index.mdx', 'document.tsui', 'pages/docs/index.mdx', 'pages/docs/[...slug].mdx', 'components/docs/Article.tsui', 'components/docs/Nav.tsui'],
 	},
 ] as const;
 

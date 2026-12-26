@@ -4,7 +4,7 @@ export {
 	CollapsibleTrigger as trigger,
 	collapsibleState,
 	collapsibleState as state,
-} from './collapsible.tsrx';
+} from './collapsible.tsui';
 export type {
 	CollapsibleContentProps,
 	CollapsibleRootProps,

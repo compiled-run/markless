@@ -1,8 +1,8 @@
 import { expect, test, vi } from 'vitest';
 
 const parses = vi.hoisted(() => ({ count: 0, records: 0 }));
-vi.mock('yuku', async (importOriginal) => {
-	const actual = await importOriginal<typeof import('yuku')>();
+vi.mock('@markless/yuku/yuku', async (importOriginal) => {
+	const actual = await importOriginal<typeof import('@markless/yuku/yuku')>();
 	return {
 		...actual,
 		parse: (...args: Parameters<typeof actual.parse>) => {

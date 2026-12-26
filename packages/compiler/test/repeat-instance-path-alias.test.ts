@@ -26,7 +26,7 @@ export function CalendarRoot({ children }) @{
 }
 `;
 
-const definitionId = 'shared:src/cal.tsrx#calendarState';
+const definitionId = 'shared:src/cal.tsui#calendarState';
 
 // A part adopts the instance, names one of its cells with a `const`, and repeats
 // over the name. The instance local exists only inside the component function,
@@ -42,7 +42,7 @@ export function CalendarList() @{
 `;
 
 test('a const naming an instance computed carries that cell into the repeat header', async () => {
-	const compiled = await compile('src/cal.tsrx', aliasRepeat);
+	const compiled = await compile('src/cal.tsui', aliasRepeat);
 
 	expect(
 		compiled.semanticGraph.keyedRepeats.map((repeat) => [
@@ -56,7 +56,7 @@ test('a const naming an instance computed carries that cell into the repeat head
 // The emitted server body drops the instance local, so a declaration reading
 // through it would throw before the first row is built.
 test('the emitted server body keeps no local declared from the instance', async () => {
-	const compiled = await compile('src/cal.tsrx', aliasRepeat);
+	const compiled = await compile('src/cal.tsui', aliasRepeat);
 	const ssr = compiled.publicRenderModule.ssrModuleSource;
 
 	expect(ssr).not.toContain('const days = cal.days');
@@ -64,7 +64,7 @@ test('the emitted server body keeps no local declared from the instance', async 
 });
 
 test('the repeat compiles with no diagnostic', async () => {
-	const compiled = await compile('src/cal.tsrx', aliasRepeat);
+	const compiled = await compile('src/cal.tsui', aliasRepeat);
 
 	expect(
 		[...compiled.semanticGraph.diagnostics, ...compiled.stateLowering.diagnostics].filter(
@@ -77,7 +77,7 @@ test('the repeat compiles with no diagnostic', async () => {
 // `const weekdays = cal.weekdays` has to answer wherever it is read.
 test('a const naming an instance cell resolves in a template read', async () => {
 	const compiled = await compile(
-		'src/cal.tsrx',
+		'src/cal.tsui',
 		`${family}
 export function CalendarCount() @{
 	const cal = calendarState();
@@ -100,7 +100,7 @@ export function CalendarCount() @{
 // no shared instance in it.
 test('a const naming a plain state path carries that path into the repeat header', async () => {
 	const compiled = await compile(
-		'src/plain.tsrx',
+		'src/plain.tsui',
 		`
 import { state } from '@markless/core';
 export function List() @{
@@ -125,7 +125,7 @@ export function List() @{
 // local rather than becoming a path alias.
 test('a let naming a graph path is not carried as an alias', async () => {
 	const compiled = await compile(
-		'src/let.tsrx',
+		'src/let.tsui',
 		`
 import { state } from '@markless/core';
 export function List() @{

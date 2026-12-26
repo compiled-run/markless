@@ -32,7 +32,7 @@ export function Root({ label = 'hi' }: { label?: string }) @{
 
 async function compile(seedSource: string, extra?: string) {
 	return compileTsrxModule({
-		filename: 'src/seed.tsrx',
+		filename: 'src/seed.tsui',
 		source: source(seedSource, extra),
 		buildId: 'build',
 		resolverId: 'resolver',
@@ -136,7 +136,7 @@ test('a partly foldable seed publishes the constant and the carry together', asy
 // in for it would answer for the live value every reader of the shape is owed.
 test('a carried seed no root writes publishes no constant record', async () => {
 	const compiled = await compileTsrxModule({
-		filename: 'src/seed.tsrx',
+		filename: 'src/seed.tsui',
 		source: `
 import { shared, state } from '@markless/core';
 export const gate = shared(() => {

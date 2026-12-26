@@ -30,7 +30,7 @@ const context = {
 } as unknown as LinkResolveContext;
 
 test('a project module is read for what each export writes, and a package or unresolved import is not', async () => {
-	const writes = await importedFunctionWrites(context, join(dir, 'Page.tsrx'), [
+	const writes = await importedFunctionWrites(context, join(dir, 'Page.tsui'), [
 		'./shelf.ts',
 		'pkg',
 		'./missing.ts',

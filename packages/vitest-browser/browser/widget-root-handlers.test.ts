@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import Page from './fixtures/widget-root-handlers-page.tsrx';
+import Page from './fixtures/widget-root-handlers-page.tsui';
 
 // Two silent-dispatch defects on widget-rooting elements:
 //

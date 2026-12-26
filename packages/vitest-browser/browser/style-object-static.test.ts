@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import StyleObjectStatic from './fixtures/style-object-static.tsrx';
+import StyleObjectStatic from './fixtures/style-object-static.tsui';
 
 afterEach(() => cleanup());
 

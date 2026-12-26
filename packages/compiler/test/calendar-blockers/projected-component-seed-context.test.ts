@@ -13,7 +13,7 @@ import { compileTsrxModule } from '../../src/index.ts';
 
 const page = `
 import { state } from '@markless/core';
-import { Content, Item, Root, Title, widget } from './widget.tsrx';
+import { Content, Item, Root, Title, widget } from './widget.tsui';
 
 export default function Page() @{
 	let seen = state('none');
@@ -40,7 +40,7 @@ function Month() @{
 
 async function ssrSource(source: string) {
 	const compiled = await compileTsrxModule({
-		filename: 'src/page.tsrx',
+		filename: 'src/page.tsui',
 		source,
 		buildId: 'build',
 		resolverId: 'resolver',

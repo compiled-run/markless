@@ -110,7 +110,7 @@ export const art: ReturnType<typeof drawing> = {
 				"texts": [
 					{
 						"key": 0,
-						"text": "card.tsrx",
+						"text": "card.tsui",
 						"cls": "mono small",
 						"style": "",
 						"matrix": "matrix(1.733 0 -0.033 1.595 154.687 58.606)"
@@ -193,7 +193,7 @@ export const art: ReturnType<typeof drawing> = {
 					},
 					{
 						"key": 10,
-						"text": "'./avatar.tsrx'",
+						"text": "'./avatar.tsui'",
 						"cls": "mono tint-str",
 						"style": "",
 						"matrix": "matrix(1.743 0 -0.014 1.614 296.179 128.532)"
@@ -760,7 +760,7 @@ export const art: ReturnType<typeof drawing> = {
 							"texts": [
 								{
 									"key": 0,
-									"text": "pages/card.tsrx(8,11): error TS2322: Type 'string'",
+									"text": "pages/card.tsui(8,11): error TS2322: Type 'string'",
 									"cls": "mono",
 									"style": "",
 									"matrix": "matrix(1.822 0 -0.046 1.763 76.447 661.368)"
@@ -796,7 +796,7 @@ export const art: ReturnType<typeof drawing> = {
 							"texts": [
 								{
 									"key": 0,
-									"text": "pages/card.tsrx(9,8): error TS2552: Cannot find",
+									"text": "pages/card.tsui(9,8): error TS2552: Cannot find",
 									"cls": "mono",
 									"style": "",
 									"matrix": "matrix(1.83 0 -0.047 1.779 74.957 718.021)"

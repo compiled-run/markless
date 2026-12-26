@@ -1,7 +1,7 @@
 import { cleanup, render, renderSSR } from '@markless/vitest-browser';
 import { afterEach, expect, test } from 'vitest';
-import BoardPage from './board-page.tsrx';
-import LibraryPage from './library-page.tsrx';
+import BoardPage from './board-page.tsui';
+import LibraryPage from './library-page.tsui';
 
 // A nested @for whose list is computed per enclosing row from page state shows rows that arrive after load.
 afterEach(() => cleanup());

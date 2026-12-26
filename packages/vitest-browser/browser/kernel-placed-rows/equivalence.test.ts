@@ -8,12 +8,12 @@ import {
 } from '../../../web/src/fns/instance-scope.ts';
 import { branchOwnerPlacement } from '../../../web/src/prerender/owner-placement.ts';
 import { composedArmRecordQualifier } from '../../../web/src/resume-handle-qualifier.ts';
-import './lists.tsrx';
-import './twins.tsrx';
-import './deep.tsrx';
-import './arm.tsrx';
-import './still.tsrx';
-import './caught.tsrx';
+import './lists.tsui';
+import './twins.tsui';
+import './deep.tsui';
+import './arm.tsui';
+import './still.tsui';
+import './caught.tsui';
 
 // The kernel, on the whole render data and on the served subset, and the evaluator settle the same arm of a
 // component placed below the module root; through the qualifier that re-spells them in page space, they must
@@ -84,7 +84,7 @@ type Fixture = {
 
 const fixtures: ReadonlyArray<Fixture> = [
 	{
-		file: 'lists.tsrx',
+		file: 'lists.tsui',
 		chain: ['Root', 'App', 'Todos'],
 		rowsBefore: { Todos: 'r:10:' },
 		values: ({ symbols, parentSymbols }) => ({
@@ -101,7 +101,7 @@ const fixtures: ReadonlyArray<Fixture> = [
 		shows: ['Dune 0', 'Emma 0'],
 	},
 	{
-		file: 'lists.tsrx',
+		file: 'lists.tsui',
 		chain: ['Root', 'App', 'Todos'],
 		rowsBefore: { Todos: 'r:20:' },
 		values: ({ symbols, parentSymbols }) => ({
@@ -118,7 +118,7 @@ const fixtures: ReadonlyArray<Fixture> = [
 		shows: ['Emma 0'],
 	},
 	{
-		file: 'twins.tsrx',
+		file: 'twins.tsui',
 		chain: ['Pair', 'Shelf'],
 		values: ({ symbols, parentSymbols }) => ({
 			[`${parentSymbols}state:poll`]: 1,
@@ -127,7 +127,7 @@ const fixtures: ReadonlyArray<Fixture> = [
 		shows: ['Dune 0', 'Emma 0'],
 	},
 	{
-		file: 'deep.tsrx',
+		file: 'deep.tsui',
 		chain: ['Outer', 'Middle', 'Board'],
 		values: ({ symbols }) => ({
 			[`${MODULE_ROOT}state:round`]: 0,
@@ -138,7 +138,7 @@ const fixtures: ReadonlyArray<Fixture> = [
 	},
 	{
 		// The parent renamed the topic after the arm opened and before the answer landed; the prop cell follows it.
-		file: 'arm.tsrx',
+		file: 'arm.tsui',
 		chain: ['Toggle', 'Picker'],
 		values: ({ symbols }) => ({
 			[`${MODULE_ROOT}state:open`]: true,
@@ -150,7 +150,7 @@ const fixtures: ReadonlyArray<Fixture> = [
 	},
 	{
 		// The arm shows the prop its parent's @if feeds, in its own markup.
-		file: 'arm.tsrx',
+		file: 'arm.tsui',
 		chain: ['Toggle', 'Panel'],
 		values: ({ symbols }) => ({
 			[`${MODULE_ROOT}state:open`]: true,
@@ -162,7 +162,7 @@ const fixtures: ReadonlyArray<Fixture> = [
 	},
 	{
 		// No prop the parent routes: the repeat names its rows without prop routes.
-		file: 'still.tsrx',
+		file: 'still.tsui',
 		chain: ['Still', 'Shelf'],
 		values: ({ symbols }) => ({
 			[`${MODULE_ROOT}state:note`]: 'n',
@@ -173,7 +173,7 @@ const fixtures: ReadonlyArray<Fixture> = [
 	},
 	{
 		// The module root owns this boundary and its answer failed: the kernel draws the @catch arm unplaced.
-		file: 'caught.tsrx',
+		file: 'caught.tsui',
 		chain: ['Caught'],
 		status: 'rejected',
 		values: ({ symbols }) => ({

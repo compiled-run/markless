@@ -179,7 +179,7 @@ describe('SSR browser HMR', () => {
 		}
 	});
 
-	test('a new .tsrx file nothing loaded imports sends no reload and no error', async () => {
+	test('a new .tsui file nothing loaded imports sends no reload and no error', async () => {
 		const fixture = await createSsrFixture();
 		const hookedFiles: string[] = [];
 		let server: ViteDevServer | undefined;
@@ -209,8 +209,8 @@ describe('SSR browser HMR', () => {
 			expect(await requestHtml(server)).toContain('<span>hello</span>');
 			const environments = Object.keys(server.environments).length;
 
-			const unrelated = join(fixture.root, 'src/code-block.tsrx');
-			const broken = join(fixture.root, 'src/broken.tsrx');
+			const unrelated = join(fixture.root, 'src/code-block.tsui');
+			const broken = join(fixture.root, 'src/broken.tsui');
 			await writeFile(unrelated, 'export function Block() @{\n\t<pre>block</pre>\n}\n');
 			await writeFile(broken, 'export function Broken() @{\n\t<pre>block</pre>>\n}\n');
 			server.watcher.emit('add', unrelated);
@@ -453,7 +453,7 @@ describe('SSR browser HMR', () => {
 		}
 	});
 
-	test('sends full reloads for repeated TSRX edits after the page is refetched', async () => {
+	test('sends full reloads for repeated TSUI edits after the page is refetched', async () => {
 		const fixture = await createSsrFixture();
 		let server: ViteDevServer | undefined;
 		try {
@@ -493,7 +493,7 @@ describe('SSR browser HMR', () => {
 				fixture.entry,
 				fixture.source.replace('count++', 'count = count + 2'),
 				// Browser reloads can leave the client environment tracking the
-				// resume-source request rather than the bare TSRX module.
+				// resume-source request rather than the bare TSUI module.
 				`${fixture.entry}?markless-resume`,
 			);
 			await waitForFullReloadCountAbove(send, firstReloads, fixture.root);
@@ -515,7 +515,7 @@ async function createSsrFixture() {
 		'\t<section>\n\t\t<button data-counter onClick={() => count++}>{count}</button>\n' +
 		'\t\t<span>hello</span>\n\t</section>\n}\n';
 	await writeFile(join(root, 'index.html'), '<html><head></head><body></body></html>');
-	const entry = join(src, 'root.tsrx');
+	const entry = join(src, 'root.tsui');
 	await writeFile(entry, source);
 	return { entry, root, source };
 }
@@ -544,17 +544,17 @@ async function createComponentSsrFixture() {
 		'\t\t<p>{label}</p>\n' +
 		'\t\t<button data-child-button onClick={() => clicks++}>{clicks}</button>\n' +
 		'\t</section>\n}\n';
-	const child = join(src, 'child.tsrx');
+	const child = join(src, 'child.tsui');
 	await writeFile(child, childSource);
 
 	const source =
 		"import { state } from '@markless/core';\n" +
-		"import { Child } from './child.tsrx';\n\n" +
+		"import { Child } from './child.tsui';\n\n" +
 		'export function App() @{\n' +
 		'\tlet count = state(0);\n\n' +
 		'\t<main>\n\t\t<button data-counter onClick={() => count++}>{count}</button>\n' +
 		'\t\t<Child label="child original" />\n\t</main>\n}\n';
-	const entry = join(src, 'root.tsrx');
+	const entry = join(src, 'root.tsui');
 	await writeFile(entry, source);
 
 	return { child, childSource, entry, root, source };

@@ -1,4 +1,4 @@
-import { PROTOCOL_VISIBLE_EVENT_NAME } from '../../../serializer/src/protocol-event-names.ts';
+import { PROTOCOL_VISIBLE_EVENT_NAME } from '../../../serializer/src/protocol/event-names.ts';
 
 // The page lifetime each host was observed in: a navigation that keeps the host starts a new one.
 const observed = new WeakMap<object, unknown>();
