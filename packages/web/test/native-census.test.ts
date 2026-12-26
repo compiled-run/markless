@@ -5,7 +5,7 @@ import { marklessFindElementAtDomOrderIndex } from '../src/fns/dom-order.ts';
 import {
 	PROTOCOL_CONTAINER_END_COMMENT,
 	PROTOCOL_CONTAINER_START_COMMENT,
-} from '../../serializer/src/protocol-page-markers.ts';
+} from '../../serializer/src/protocol/page-markers.ts';
 import { launchBrowser } from '../../../scripts/test-utils/browser.ts';
 
 // The recursive childNodes walk the census used before it took the native walker.

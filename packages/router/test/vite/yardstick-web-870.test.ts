@@ -5,7 +5,7 @@ import { chromium, type Browser } from '@playwright/test';
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import { launchBrowser } from '../../../../scripts/test-utils/browser.ts';
 import { startBuiltServer, type BuiltServer } from '../../../../scripts/test-utils/built-server.ts';
-import { storageCookieName } from '../../../serializer/src/storage-slot.ts';
+import { storageCookieName } from '../../../serializer/src/storage/slot.ts';
 import { buildFixture } from '../support/fixture-build.ts';
 
 // A state() whose initial value is a storage() value builds, starts from the saved value, and then moves on its own.

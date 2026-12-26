@@ -8,7 +8,7 @@ import {
 	PROTOCOL_PROP_GRAPH_NODE_PREFIX as PROP,
 	PROTOCOL_PROPS_GRAPH_NODE_ID as PROPS,
 	protocolBoundSymbolBase,
-} from '../../../serializer/src/protocol-constants.ts';
+} from '../../../serializer/src/protocol/constants.ts';
 import { marklessSettled, marklessThen, type Awaitable } from '../ssr-data/awaitable.ts';
 
 declare const __MARKLESS_ROW_BEHAVIORS__: boolean;

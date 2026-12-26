@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promis
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'pathe';
 import { chromium, webkit, type Browser, type BrowserContext, type Page } from '@playwright/test';
-import { STORAGE_SLOT_SYMBOL_KEY, storageCookieName } from '../../../serializer/src/storage-slot.ts';
+import { STORAGE_SLOT_SYMBOL_KEY, storageCookieName } from '../../../serializer/src/storage/slot.ts';
 import { marklessBuildManifestPath } from '../../../bundler/src/build/build-manifests.ts';
 import { MARKLESS_BYTE_ATTRIBUTION } from '../../../bundler/src/build/chunking.ts';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
@@ -409,7 +409,7 @@ test('a page without storage() fetches no storage code and keeps no saved-value 
 		expect(fetched.length).toBeGreaterThan(0);
 		const modules = fetched.flatMap((file) => attribution.chunks[file]?.modules.map(([, id]) => id) ?? []);
 		expect(modules.length).toBeGreaterThan(0);
-		expect(modules.filter((id) => id.includes('storage-plane') || id === 'serializer/storage-slot')).toEqual([]);
+		expect(modules.filter((id) => id.includes('storage-plane') || id === 'serializer/storage/slot')).toEqual([]);
 		expect(
 			await tab!.page.evaluate((key) => (globalThis as Record<symbol, unknown>)[Symbol.for(key)] === undefined, STORAGE_SLOT_SYMBOL_KEY),
 		).toBe(true);

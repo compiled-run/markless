@@ -1182,6 +1182,17 @@ function runtimeModuleIdsFromSources(sources: ReadonlyArray<string>): ReadonlyAr
 	);
 }
 
+// Such a row is cloned and filled by the row mint, which runs nothing the render modules import.
+function buildsFromTemplateAlone(record: NonNullable<ProtocolViewPayload['keyedRepeats']>[number]): boolean {
+	return (
+		!!record.rowTemplate &&
+		!record.rowComponent &&
+		!record.rowTemplate.componentName &&
+		!record.enclosingRow &&
+		!drawsRowArms(record)
+	);
+}
+
 function payloadDemandRecords(
 	view: ProtocolViewPayload,
 	symbolDemand: ReadonlyMap<string, ReadonlyArray<string>>,
@@ -1261,7 +1272,9 @@ function payloadDemandRecords(
 				...(record.enclosingRow?.collection ? NESTED_ROW_COLLECTION : []),
 				...(record.rowRange ? ROW_RANGES : []),
 				...(record.branchArm ? ARM_ROWS : []),
-				...(replacement.scalarRows || record.fixed ? [] : renderRuntimeModuleIds),
+				...(replacement.scalarRows || record.fixed || buildsFromTemplateAlone(record)
+					? []
+					: renderRuntimeModuleIds),
 			]),
 		})),
 		...(view.branches ?? []).map((record): RuntimeDemandMapRecord => {

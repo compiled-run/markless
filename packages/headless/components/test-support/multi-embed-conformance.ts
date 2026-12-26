@@ -9,7 +9,7 @@ import { describe, expect, test } from 'vitest';
 import {
 	protocolInstancePath,
 	protocolIslandSegment,
-} from '../../../serializer/src/protocol-constants.ts';
+} from '../../../serializer/src/protocol/constants.ts';
 import { decodeProtocolPayloadLists } from '../../../serializer/src/protocol-record-templates.ts';
 
 /**

@@ -21,9 +21,9 @@ describe('shipped module classification', () => {
 			'router/link-resumer',
 		],
 		[
-			'/work/repo/packages/serializer/src/protocol-client.ts',
+			'/work/repo/packages/serializer/src/protocol/client.ts',
 			'runtime',
-			'serializer/protocol-client',
+			'serializer/protocol/client',
 		],
 		['/work/app/pages/index.tsui', 'author', 'pages/index.tsui'],
 		['/work/app/src/data.ts', 'author', 'src/data.ts'],
