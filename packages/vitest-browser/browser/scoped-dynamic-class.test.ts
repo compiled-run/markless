@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import App from './fixtures/scoped-dynamic-class.tsrx';
+import App from './fixtures/scoped-dynamic-class.tsui';
 
 // A scoped <style> rewrites `.line` to `.line.mk-xxx`, so the rule only paints an
 // element that carries the scope class. An element whose class is an expression

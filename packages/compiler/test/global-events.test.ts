@@ -14,7 +14,7 @@ export function App() @{
 }`;
 
 const diagnostics = async (body: string) =>
-	(await buildSemanticGraph({ filename: 'src/Global.tsrx', source: app(body) })).diagnostics;
+	(await buildSemanticGraph({ filename: 'src/Global.tsui', source: app(body) })).diagnostics;
 
 test('onDocument* and onWindow* name the target and the DOM type the record listens for', () => {
 	expect(normalizeEventName('onDocumentKeyDown')).toBe('document.keydown');
@@ -35,7 +35,7 @@ test('onDocument* and onWindow* name the target and the DOM type the record list
 
 test('a document or window prop is recorded like an element event, on the element that owns it', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/GlobalRecords.tsrx',
+		filename: 'src/GlobalRecords.tsui',
 		source: app(`<dialog
 		open={open}
 		onKeyDown={() => (open = true)}
@@ -55,7 +55,7 @@ test('a document or window prop is recorded like an element event, on the elemen
 
 test('a document keydown handler that cancels Escape carries its sync policy', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/GlobalPolicy.tsrx',
+		filename: 'src/GlobalPolicy.tsui',
 		source: app(`<section
 		onDocumentKeyDown={(event) => {
 			if (open && event.key === 'Escape') {
@@ -92,7 +92,7 @@ test('an event that never reaches the document or window fails the build with a 
 	expect(unknown[0]).toEqual(
 		expect.objectContaining({
 			docsUrl: 'https://markless.dev/errors/MARKLESS_GLOBAL_EVENT_UNKNOWN',
-			primarySpan: expect.objectContaining({ filename: 'src/Global.tsrx' }),
+			primarySpan: expect.objectContaining({ filename: 'src/Global.tsui' }),
 		}),
 	);
 	expect(found.filter((diagnostic) => diagnostic.severity === 'error')).toHaveLength(5);
@@ -144,7 +144,7 @@ test('preventDefault in a passive document or window event fails the build', asy
 test('a document or window handler loads on first use exactly what the same handler on the element would', async () => {
 	const compile = async (prop: string) =>
 		await compileTsrxModule({
-			filename: 'src/Shortcut.tsrx',
+			filename: 'src/Shortcut.tsui',
 			source: `import { state } from '@markless/core';
 export function App() @{
 	let count = state(0);

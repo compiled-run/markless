@@ -33,7 +33,7 @@ export const MENUBAR_ANCHOR = FAMILY_ANCHORS.menubar;
 /** The name the reader lanes import. */
 export const MENUBAR_SECTION = MENUBAR_ANCHOR;
 
-/** The bar's own names, matching `scenarios/basic.tsrx`. */
+/** The bar's own names, matching `scenarios/basic.tsui`. */
 const BAR_FIRST = 'File';
 const BAR_SECOND = 'Edit';
 const BAR_FIRST_COMMAND = 'New';

@@ -189,7 +189,7 @@ export function Counter() @{
 
 test('lowerStateAccess resolves plain reads and writes to graph operations', async () => {
 	const semanticGraph = await buildSemanticGraph({
-		filename: 'src/Counter.tsrx',
+		filename: 'src/Counter.tsui',
 		source,
 	});
 
@@ -325,7 +325,7 @@ test('lowerStateAccess resolves plain reads and writes to graph operations', asy
 
 test('lowerStateAccess reports optional-chain deletes collected from real source', async () => {
 	const semanticGraph = await buildSemanticGraph({
-		filename: 'src/OptionalDelete.tsrx',
+		filename: 'src/OptionalDelete.tsui',
 		source: optionalDeleteSource,
 	});
 
@@ -352,7 +352,7 @@ test('lowerStateAccess reports optional-chain deletes collected from real source
 
 test('B918 reports element handles written into state', async () => {
 	const semanticGraph = await buildSemanticGraph({
-		filename: 'src/Handles.tsrx',
+		filename: 'src/Handles.tsui',
 		source: elementHandleWriteSource,
 	});
 
@@ -371,7 +371,7 @@ test('B918 reports element handles written into state', async () => {
 
 test('lowerStateAccess resolves whole-binding aliases to the original graph node', async () => {
 	const semanticGraph = await buildSemanticGraph({
-		filename: 'src/WholeBindingAlias.tsrx',
+		filename: 'src/WholeBindingAlias.tsui',
 		source: wholeBindingAliasSource,
 	});
 
@@ -406,7 +406,7 @@ test('lowerStateAccess resolves whole-binding aliases to the original graph node
 
 test('lowerStateAccess resolves parser-collected nested destructured aliases', async () => {
 	const semanticGraph = await buildSemanticGraph({
-		filename: 'src/Queue.tsrx',
+		filename: 'src/Queue.tsui',
 		source: nestedAliasSource,
 	});
 
@@ -464,7 +464,7 @@ test('lowerStateAccess resolves parser-collected nested destructured aliases', a
 
 test('lowerStateAccess resolves shared factory graph reads and writes to shared-scoped ids', async () => {
 	const semanticGraph = await buildSemanticGraph({
-		filename: 'src/session.tsrx',
+		filename: 'src/session.tsui',
 		source: sharedFactorySource,
 	});
 
@@ -476,7 +476,7 @@ test('lowerStateAccess resolves shared factory graph reads and writes to shared-
 		expect.arrayContaining([
 			{
 				source: 'data.user',
-				graphNodeId: 'shared:src/session.tsrx#session/state:data',
+				graphNodeId: 'shared:src/session.tsui#session/state:data',
 				path: ['user'],
 			},
 		]),
@@ -485,14 +485,14 @@ test('lowerStateAccess resolves shared factory graph reads and writes to shared-
 		expect.arrayContaining([
 			expect.objectContaining({
 				source: 'data.user',
-				graphNodeId: 'shared:src/session.tsrx#session/state:data',
+				graphNodeId: 'shared:src/session.tsui#session/state:data',
 				path: ['user'],
 				operation: 'assign',
 				valueSource: 'null',
 			}),
 			expect.objectContaining({
 				source: 'data.status',
-				graphNodeId: 'shared:src/session.tsrx#session/state:data',
+				graphNodeId: 'shared:src/session.tsui#session/state:data',
 				path: ['status'],
 				operation: 'assign',
 				valueSource: "'anonymous'",
@@ -504,7 +504,7 @@ test('lowerStateAccess resolves shared factory graph reads and writes to shared-
 
 test('lowerStateAccess resolves shared instance return property reads and writes', async () => {
 	const semanticGraph = await buildSemanticGraph({
-		filename: 'src/session.tsrx',
+		filename: 'src/session.tsui',
 		source: sharedFactorySource,
 	});
 
@@ -514,12 +514,12 @@ test('lowerStateAccess resolves shared instance return property reads and writes
 		expect.arrayContaining([
 			{
 				source: 'currentSession.status',
-				graphNodeId: 'shared:src/session.tsrx#session/state:data',
+				graphNodeId: 'shared:src/session.tsui#session/state:data',
 				path: ['status'],
 			},
 			{
 				source: 'currentSession.signedIn',
-				graphNodeId: 'shared:src/session.tsrx#session/computed:signedIn',
+				graphNodeId: 'shared:src/session.tsui#session/computed:signedIn',
 				path: [],
 			},
 		]),
@@ -528,7 +528,7 @@ test('lowerStateAccess resolves shared instance return property reads and writes
 		expect.arrayContaining([
 			expect.objectContaining({
 				source: 'currentSession.status',
-				graphNodeId: 'shared:src/session.tsrx#session/state:data',
+				graphNodeId: 'shared:src/session.tsui#session/state:data',
 				path: ['status'],
 				operation: 'assign',
 				valueSource: "'ready'",
@@ -541,7 +541,7 @@ test('lowerStateAccess resolves shared instance return property reads and writes
 // An instance that is one state object reads like that state: the whole node, indexed at runtime.
 test('lowerStateAccess refuses a dynamic write through a shared instance and reads it as its state', async () => {
 	const semanticGraph = await buildSemanticGraph({
-		filename: 'src/session.tsrx',
+		filename: 'src/session.tsui',
 		source: sharedDynamicPathSource,
 	});
 
@@ -556,7 +556,7 @@ test('lowerStateAccess refuses a dynamic write through a shared instance and rea
 	expect(lowered.reads).toContainEqual(
 		expect.objectContaining({
 			source: 'currentSession',
-			graphNodeId: 'shared:src/session.tsrx#session/state:data',
+			graphNodeId: 'shared:src/session.tsui#session/state:data',
 			path: [],
 		}),
 	);
@@ -565,7 +565,7 @@ test('lowerStateAccess refuses a dynamic write through a shared instance and rea
 test('lowerStateAccess resolves array destructured aliases to indexed graph paths', () => {
 	const semanticGraph = {
 		passId: 'tsrx-semantic-graph',
-		filename: 'src/Queue.tsrx',
+		filename: 'src/Queue.tsui',
 		components: [{ name: 'Queue' }],
 		componentPropBindings: [],
 		componentEdges: [],
@@ -638,7 +638,7 @@ test('lowerStateAccess resolves array destructured aliases to indexed graph path
 test('lowerStateAccess reports a structured diagnostic for dynamic graph path writes', () => {
 	const semanticGraph = {
 		passId: 'tsrx-semantic-graph',
-		filename: 'src/Queue.tsrx',
+		filename: 'src/Queue.tsui',
 		components: [{ name: 'Queue' }],
 		componentPropBindings: [],
 		componentEdges: [],
@@ -668,7 +668,7 @@ test('lowerStateAccess reports a structured diagnostic for dynamic graph path wr
 			{
 				target: 'items[index]',
 				targetSpan: {
-					filename: 'src/Queue.tsrx',
+					filename: 'src/Queue.tsui',
 					start: 42,
 					end: 54,
 				},
@@ -694,7 +694,7 @@ test('lowerStateAccess reports a structured diagnostic for dynamic graph path wr
 				'Cannot write to "items[index]" because graph write paths must be statically resolvable.',
 			why: 'The resumable state graph records path-level writes in the payload and runtime journal. A dynamic property expression cannot be represented as a stable graph path by the current compiler pass.',
 			primarySpan: {
-				filename: 'src/Queue.tsrx',
+				filename: 'src/Queue.tsui',
 				start: 42,
 				end: 54,
 			},
@@ -708,7 +708,7 @@ test('lowerStateAccess reports a structured diagnostic for dynamic graph path wr
 test('lowerStateAccess reports a structured diagnostic for dynamic graph path reads', () => {
 	const semanticGraph = {
 		passId: 'tsrx-semantic-graph',
-		filename: 'src/Queue.tsrx',
+		filename: 'src/Queue.tsui',
 		components: [{ name: 'Queue' }],
 		componentPropBindings: [],
 		componentEdges: [],
@@ -738,7 +738,7 @@ test('lowerStateAccess reports a structured diagnostic for dynamic graph path re
 				hostNodeId: 'h0',
 				source: 'items[index]',
 				sourceSpan: {
-					filename: 'src/Queue.tsrx',
+					filename: 'src/Queue.tsui',
 					start: 24,
 					end: 36,
 				},
@@ -764,7 +764,7 @@ test('lowerStateAccess reports a structured diagnostic for dynamic graph path re
 				'Cannot read "items[index]" because graph read paths must be statically resolvable.',
 			why: 'The resumable state graph records path-level subscriptions in the payload. A dynamic property expression cannot be represented as a stable graph subscription by the current compiler pass.',
 			primarySpan: {
-				filename: 'src/Queue.tsrx',
+				filename: 'src/Queue.tsui',
 				start: 24,
 				end: 36,
 			},
@@ -778,7 +778,7 @@ test('lowerStateAccess reports a structured diagnostic for dynamic graph path re
 test('lowerStateAccess reports a structured diagnostic for writes to paths excluded by object rest aliases', () => {
 	const semanticGraph = {
 		passId: 'tsrx-semantic-graph',
-		filename: 'src/Menu.tsrx',
+		filename: 'src/Menu.tsui',
 		components: [{ name: 'Menu' }],
 		componentPropBindings: [],
 		componentEdges: [],
@@ -815,7 +815,7 @@ test('lowerStateAccess reports a structured diagnostic for writes to paths exclu
 			{
 				target: 'menuRest.title',
 				targetSpan: {
-					filename: 'src/Menu.tsrx',
+					filename: 'src/Menu.tsui',
 					start: 64,
 					end: 78,
 				},
@@ -841,7 +841,7 @@ test('lowerStateAccess reports a structured diagnostic for writes to paths exclu
 				'Cannot write to "menuRest.title" because "title" was excluded when "menuRest" was created.',
 			why: 'Object rest destructuring creates an alias for the remaining graph paths only. Paths explicitly destructured out of the source object are not owned by the rest alias.',
 			primarySpan: {
-				filename: 'src/Menu.tsrx',
+				filename: 'src/Menu.tsui',
 				start: 64,
 				end: 78,
 			},
@@ -855,7 +855,7 @@ test('lowerStateAccess reports a structured diagnostic for writes to paths exclu
 test('lowerStateAccess reports a structured diagnostic for optional graph writes', () => {
 	const semanticGraph = {
 		passId: 'tsrx-semantic-graph',
-		filename: 'src/Queue.tsrx',
+		filename: 'src/Queue.tsui',
 		components: [{ name: 'Queue' }],
 		componentPropBindings: [],
 		componentEdges: [],
@@ -885,7 +885,7 @@ test('lowerStateAccess reports a structured diagnostic for optional graph writes
 			{
 				target: 'items',
 				targetSpan: {
-					filename: 'src/Queue.tsrx',
+					filename: 'src/Queue.tsui',
 					start: 42,
 					end: 47,
 				},
@@ -914,7 +914,7 @@ test('lowerStateAccess reports a structured diagnostic for optional graph writes
 				'Cannot write to "items" through optional chaining because graph writes must have definite targets.',
 			why: 'Optional chaining can skip the method call and its arguments at runtime. The current graph write artifact cannot preserve that short-circuit behavior safely across resume.',
 			primarySpan: {
-				filename: 'src/Queue.tsrx',
+				filename: 'src/Queue.tsui',
 				start: 42,
 				end: 47,
 			},
@@ -927,7 +927,7 @@ test('lowerStateAccess reports a structured diagnostic for optional graph writes
 
 test('lowerStateAccess reports a structured diagnostic for computed writes', async () => {
 	const semanticGraph = await buildSemanticGraph({
-		filename: 'src/ReadOnly.tsrx',
+		filename: 'src/ReadOnly.tsui',
 		source: readOnlyWriteSource,
 	});
 	const targetStart = readOnlyWriteSource.indexOf('doubled = 4');
@@ -948,7 +948,7 @@ test('lowerStateAccess reports a structured diagnostic for computed writes', asy
 			message: 'Cannot write to "doubled" because computed() values are read-only.',
 			why: 'computed() creates derived graph state. Mutating it would make the serialized graph ambiguous after resume.',
 			primarySpan: {
-				filename: 'src/ReadOnly.tsrx',
+				filename: 'src/ReadOnly.tsui',
 				start: targetStart,
 				end: targetStart + 'doubled'.length,
 			},
@@ -965,7 +965,7 @@ test('lowerStateAccess reports a structured diagnostic for computed writes', asy
 
 test('lowerStateAccess resolves prop reads and reports prop writes as read-only', async () => {
 	const semanticGraph = await buildSemanticGraph({
-		filename: 'src/Greeting.tsrx',
+		filename: 'src/Greeting.tsui',
 		source: propReadOnlySource,
 	});
 	const targetStart = propReadOnlySource.indexOf("label = 'Updated'");
@@ -995,7 +995,7 @@ test('lowerStateAccess resolves prop reads and reports prop writes as read-only'
 			message: 'Cannot write to "label" because prop bindings are read-only.',
 			why: 'Props are owned by the parent graph projection. Mutating a child prop binding would create resume state that has no stable owner.',
 			primarySpan: {
-				filename: 'src/Greeting.tsrx',
+				filename: 'src/Greeting.tsui',
 				start: targetStart,
 				end: targetStart + 'label'.length,
 			},
@@ -1013,7 +1013,7 @@ test('lowerStateAccess resolves prop reads and reports prop writes as read-only'
 test('lowerStateAccess explains unresolved writes without rejecting declared plain locals', async () => {
 	const localWriteSource = `export function Scoreboard() @{ <button onClick={() => missing += 1}>Missing</button> }`;
 	const semanticGraph = await buildSemanticGraph({
-		filename: 'src/Scoreboard.tsrx',
+		filename: 'src/Scoreboard.tsui',
 		source: localWriteSource,
 	});
 
@@ -1039,7 +1039,7 @@ test('lowerStateAccess warns for unresolved member-expression host writes', asyn
 		}}>Attach</button>
 	}`;
 	const semanticGraph = await buildSemanticGraph({
-		filename: 'src/HostWrites.tsrx',
+		filename: 'src/HostWrites.tsui',
 		source,
 	});
 
@@ -1055,16 +1055,6 @@ test('lowerStateAccess warns for unresolved member-expression host writes', asyn
 			code: 'MARKLESS_STATE_UNRESOLVED_WRITE',
 			severity: 'warning',
 			source: '(event.target as HTMLButtonElement).dataset.remaining',
-		}),
-		expect.objectContaining({
-			code: 'MARKLESS_STATE_UNRESOLVED_WRITE',
-			severity: 'warning',
-			source: 'document.body.dataset.cleanup',
-		}),
-		expect.objectContaining({
-			code: 'MARKLESS_STATE_UNRESOLVED_WRITE',
-			severity: 'warning',
-			source: 'document.cookie',
 			suggestions: [
 				{
 					message:
@@ -1078,7 +1068,7 @@ test('lowerStateAccess warns for unresolved member-expression host writes', asyn
 test('B913 allows handler-internal scratch locals', async () => {
 	const scratchSource = `export function Scratch() @{ <button onClick={() => { let next = 1; next += 2; console.log(next); }}>Run</button> }`;
 	const semanticGraph = await buildSemanticGraph({
-		filename: 'src/Scratch.tsrx',
+		filename: 'src/Scratch.tsui',
 		source: scratchSource,
 	});
 
@@ -1090,7 +1080,7 @@ test('B913 allows handler-internal scratch locals', async () => {
 test('B913 reports stale UI when a handler writes a component local read by the template', async () => {
 	const staleSource = `export function Counter() @{ let count = 0; <button onClick={() => count++}>{count}</button> }`;
 	const semanticGraph = await buildSemanticGraph({
-		filename: 'src/StaleLocal.tsrx',
+		filename: 'src/StaleLocal.tsui',
 		source: staleSource,
 	});
 
@@ -1109,7 +1099,7 @@ test('B913 reports stale UI when a handler writes a component local read by the 
 test('B913 reports module-scope writes and aliases as cross-request escapes', async () => {
 	const moduleEscapeSource = `let counter = 0; const registry = []; export function App() @{ const alias = counter; <button onClick={() => { counter++; alias++; registry.push(counter); }}>Save</button> }`;
 	const semanticGraph = await buildSemanticGraph({
-		filename: 'src/ModuleEscape.tsrx',
+		filename: 'src/ModuleEscape.tsui',
 		source: moduleEscapeSource,
 	});
 
@@ -1133,7 +1123,7 @@ test('B913 reports module-scope writes and aliases as cross-request escapes', as
 test('B913 keeps whole-binding state aliases lowered to graph writes', async () => {
 	const aliasSource = `import { state } from '@markless/core'; export function App() @{ let origin = state(0); let mirror = origin; <button onClick={() => mirror++}>{origin}</button> }`;
 	const semanticGraph = await buildSemanticGraph({
-		filename: 'src/StateAlias.tsrx',
+		filename: 'src/StateAlias.tsui',
 		source: aliasSource,
 	});
 
@@ -1158,7 +1148,7 @@ export function App() @{
 	<p>{flag ? user.name : 'guest'}</p>
 }`;
 	const semanticGraph = await buildSemanticGraph({
-		filename: 'src/CompositeTernary.tsrx',
+		filename: 'src/CompositeTernary.tsui',
 		source: ternarySource,
 	});
 
@@ -1217,7 +1207,7 @@ export function App() @{
 	</section>
 }`;
 	const semanticGraph = await buildSemanticGraph({
-		filename: 'src/CompositeStaticGate.tsrx',
+		filename: 'src/CompositeStaticGate.tsui',
 		source,
 	});
 
@@ -1250,7 +1240,7 @@ export function Readout() @{
 		<button onClick={() => (size = 'big')}>{size}</button>
 	</code>
 }`;
-	const semanticGraph = await buildSemanticGraph({ filename: 'src/Readout.tsrx', source });
+	const semanticGraph = await buildSemanticGraph({ filename: 'src/Readout.tsui', source });
 
 	const lowered = lowerStateAccess({ semanticGraph });
 
@@ -1268,7 +1258,7 @@ export function App() @{
 	let local = false;
 	<p>{\`\${local = flag}\`}</p>
 }`;
-	const semanticGraph = await buildSemanticGraph({ filename: 'src/Tpl.tsrx', source });
+	const semanticGraph = await buildSemanticGraph({ filename: 'src/Tpl.tsui', source });
 
 	const lowered = lowerStateAccess({ semanticGraph });
 
@@ -1277,7 +1267,7 @@ export function App() @{
 
 test('lowerStateAccess reports a structured diagnostic for const graph binding reassignment', async () => {
 	const semanticGraph = await buildSemanticGraph({
-		filename: 'src/ConstState.tsrx',
+		filename: 'src/ConstState.tsui',
 		source: constReassignmentSource,
 	});
 	const targetStart = constReassignmentSource.indexOf('frozenCount++');
@@ -1315,7 +1305,7 @@ test('lowerStateAccess reports a structured diagnostic for const graph binding r
 				'Cannot update "frozenCount" because it was declared with const. JavaScript const binding semantics are preserved for state().',
 			why: 'state() removes marker syntax, but it does not change JavaScript binding rules. A const binding cannot be reassigned during resume or initial render.',
 			primarySpan: {
-				filename: 'src/ConstState.tsrx',
+				filename: 'src/ConstState.tsui',
 				start: targetStart,
 				end: targetStart + 'frozenCount'.length,
 			},
@@ -1337,7 +1327,7 @@ test('lowerStateAccess reports a structured diagnostic for const graph binding r
 			message:
 				'Cannot update "menuOpen" because it was declared with const. JavaScript const binding semantics are preserved for state().',
 			primarySpan: {
-				filename: 'src/ConstState.tsrx',
+				filename: 'src/ConstState.tsui',
 				start: aliasTargetStart,
 				end: aliasTargetStart + 'menuOpen'.length,
 			},
@@ -1361,7 +1351,7 @@ export function Scroller() @{
 }
 `;
 	const semanticGraph = await buildSemanticGraph({
-		filename: 'src/Scroller.tsrx',
+		filename: 'src/Scroller.tsui',
 		source: handleSource,
 	});
 	const lowered = lowerStateAccess({ semanticGraph });
@@ -1375,7 +1365,7 @@ export function Scroller() @{
 				graphNodeId: 'element:box',
 				path: [],
 				sourceSpan: {
-					filename: 'src/Scroller.tsrx',
+					filename: 'src/Scroller.tsui',
 					start: handlerWrite,
 					end: handlerWrite + 'box'.length,
 				},

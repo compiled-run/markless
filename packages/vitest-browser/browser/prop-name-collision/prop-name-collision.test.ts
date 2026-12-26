@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import Page from './pnc-page.tsrx';
+import Page from './pnc-page.tsui';
 
 // A component handing its child a value under one of its own prop names keeps reading its own prop.
 afterEach(cleanup);

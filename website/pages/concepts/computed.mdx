@@ -1,10 +1,10 @@
-import PageMeta from '../../components/page-meta.tsrx';
-import Subtitle from '../../components/docs/subtitle.tsrx';
-import WatchAnatomy from '../../components/figures/computed/watch-anatomy.tsrx';
-import ThermometerAnatomy from '../../components/figures/computed/thermometer-anatomy.tsrx';
-import Collapsible from '../../components/docs/collapsible.tsrx';
-import SiteNavbar from '../../components/docs/navbar/site-navbar.tsrx';
-import Sidebar from '../../components/docs/sidebar.tsrx';
+import PageMeta from '../../components/page-meta.tsui';
+import Subtitle from '../../components/docs/subtitle.tsui';
+import WatchAnatomy from '../../components/figures/computed/watch-anatomy.tsui';
+import ThermometerAnatomy from '../../components/figures/computed/thermometer-anatomy.tsui';
+import Collapsible from '../../components/docs/collapsible.tsui';
+import SiteNavbar from '../../components/docs/navbar/site-navbar.tsui';
+import Sidebar from '../../components/docs/sidebar.tsui';
 
 <SiteNavbar />
 <Sidebar />
@@ -15,7 +15,7 @@ import Sidebar from '../../components/docs/sidebar.tsrx';
 
 <Subtitle text="A computed is one of your values, worked out from other values and kept up to date." terms="computed values" />
 
-```tsrx title="pace.tsrx"
+```tsrx title="pace.tsui"
 import { computed, state } from '@markless/core';
 
 export default function Pace() @{
@@ -48,7 +48,7 @@ Turn the minutes on the watch, then try to set the pace.
 <WatchAnatomy />
 
 <Code steps={[{ label: 'Press Run faster.', shows: 'Pace: 4.8 min/km' }, { label: 'Add a Run further button that runs `km++`.', source: 'km++' }, { label: 'Try breaking it: make Run faster set `pace = 4` instead. The build stops, because a computed only reads.', fails: 'MARKLESS_STATE_READ_ONLY_WRITE' }]}>
-```tsrx title="pace.tsrx"
+```tsrx title="pace.tsui"
 import { computed, state } from '@markless/core';
 
 export default function Pace() @{
@@ -74,7 +74,7 @@ export default function Pace() @{
 <ThermometerAnatomy />
 
 <Code steps={[{ label: 'Press Warmer until the advice changes.', shows: 'No coat' }, { label: "Add a third computed that reads `advice`, like `computed(() => advice + '!')`, and show it.", source: 'advice +' }]}>
-```tsrx title="weather.tsrx"
+```tsrx title="weather.tsui"
 import { computed, state } from '@markless/core';
 
 export default function Weather() @{
@@ -102,7 +102,7 @@ export default function Weather() @{
 Short expressions like `{minutes * 60}` or `{done ? 'yes' : 'no'}` work right in the markup. One with an arrow function or a spread, like `[...tags].join(', ')`, can't stay up to date there. Give it a name with `computed`.
 
 <Code steps={[{ label: 'Press Add swing.', shows: 'jazz, bebop, swing' }, { label: "Try breaking it: replace `{line}` with `{[...tags].join(', ')}`. The build stops, because the page can't keep that expression up to date.", fails: 'MARKLESS_TEMPLATE_EXPRESSION_UNSUPPORTED' }]}>
-```tsrx title="tag-line.tsrx"
+```tsrx title="tag-line.tsui"
 import { computed, state } from '@markless/core';
 
 export default function TagLine() @{

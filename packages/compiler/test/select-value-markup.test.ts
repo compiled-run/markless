@@ -6,7 +6,7 @@ import { buildSemanticGraph } from '../src/passes/semantic-graph/index.ts';
 
 async function chunks(markup: string) {
 	const result = await compileTsrxModule({
-		filename: 'src/Order.tsrx',
+		filename: 'src/Order.tsui',
 		source: `
 import { state } from '@markless/core';
 
@@ -107,8 +107,8 @@ export function Page() @{
 }
 `;
 	return createNativeViewPayload(
-		await buildSemanticGraph({ filename: 'src/App.tsrx', source, nativeFacts: NATIVE_FACT_COLLECTORS }),
-		{ readSource: (file) => (file === 'src/App.tsrx' ? source : undefined) },
+		await buildSemanticGraph({ filename: 'src/App.tsui', source, nativeFacts: NATIVE_FACT_COLLECTORS }),
+		{ readSource: (file) => (file === 'src/App.tsui' ? source : undefined) },
 	);
 };
 

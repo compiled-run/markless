@@ -133,7 +133,7 @@ describe('a server module value across dev edits', () => {
 			const { origin } = server;
 			const before = await resource(origin);
 			expect(await page(origin)).toContain(shown(before));
-			await edit(server, root, 'pages/index.tsrx', '<main>', '<main data-edited>');
+			await edit(server, root, 'pages/index.tsui', '<main>', '<main data-edited>');
 			await expect
 				.poll(async () => page(origin), { timeout: 20_000 })
 				.toContain('data-edited');

@@ -1,0 +1,7 @@
+import Views from './views.tsui';
+
+export default function RowsInChild() @{
+	<main>
+		<Views />
+	</main>
+}

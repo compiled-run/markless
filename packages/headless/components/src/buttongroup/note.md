@@ -106,7 +106,7 @@ no special handling, and single-select submits it once.
 by the root and by nothing else. What a *part* writes to the group instance never
 reaches parts built inside a keyed `@for` row, and button group items are usually
 written from a loop, so this is the common case rather than a corner —
-`scenarios/items-from-data.tsrx` is the row that holds it.
+`scenarios/items-from-data.tsui` is the row that holds it.
 
 `required` is behaviour, not validation: the group refuses to give up its last
 pressed value. It is deliberately not written onto the hidden fields, because a

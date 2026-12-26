@@ -7,11 +7,11 @@ import { callBuildStart, callLoad, callTransform } from './helpers.ts';
 
 // A headless component package ships its parts through a barrel, and an app may
 // alias what it imports. Both hide the module that owns a child's render data,
-// so the linker has to resolve the export back to the declaring `.tsrx` file
+// so the linker has to resolve the export back to the declaring `.tsui` file
 // before prerender data can name it.
 
 const fixtures = resolve(import.meta.dirname, 'fixtures/barrel-components');
-const appFilename = `${fixtures}/App.tsrx`;
+const appFilename = `${fixtures}/App.tsui`;
 
 function fileResolve() {
 	return vi.fn(async (specifier: string, importer?: string) => {
@@ -22,9 +22,9 @@ function fileResolve() {
 }
 
 const children = [
-	'checkbox/checkbox-root.tsrx',
-	'checkbox/checkbox-trigger.tsrx',
-	'status-badge.tsrx',
+	'checkbox/checkbox-root.tsui',
+	'checkbox/checkbox-trigger.tsui',
+	'status-badge.tsui',
 ];
 
 async function transformApp(source: string) {
@@ -60,9 +60,9 @@ export function App() @{
 	);
 
 	// The barrel is a plain .ts module with no render data of its own, so the
-	// composition must reach the .tsrx files behind it.
-	expect(code).toContain('/checkbox/checkbox-root.tsrx');
-	expect(code).toContain('/checkbox/checkbox-trigger.tsrx');
+	// composition must reach the .tsui files behind it.
+	expect(code).toContain('/checkbox/checkbox-root.tsui');
+	expect(code).toContain('/checkbox/checkbox-trigger.tsui');
 	expect(code).not.toContain('/checkbox/index.ts');
 	// Prerender data names children the way the child module declares them.
 	expect(renderData).toContain('"CheckboxRoot"');
@@ -77,14 +77,14 @@ export function App() @{
 }`,
 	);
 
-	expect(code).toContain('/checkbox/checkbox-root.tsrx');
+	expect(code).toContain('/checkbox/checkbox-root.tsui');
 	expect(code).not.toContain('./ui.ts');
 	expect(renderData).toContain('"CheckboxRoot"');
 });
 
 test('an aliased import renders as the component its own module declares', async () => {
 	const { renderData } = await transformApp(
-		`import { StatusBadge as Badge } from './status-badge.tsrx';
+		`import { StatusBadge as Badge } from './status-badge.tsui';
 export function App() @{
 	<main><Badge label="Ready" /></main>
 }`,
@@ -102,7 +102,7 @@ test('a barrel re-export that does not resolve names the specifier it could not 
 export function App() @{
 	<broken.gone />
 }`),
-	).rejects.toThrow(/MARKLESS_COMPONENT_BARREL_UNRESOLVED.*missing-part\.tsrx/s);
+	).rejects.toThrow(/MARKLESS_COMPONENT_BARREL_UNRESOLVED.*missing-part\.tsui/s);
 });
 
 test.each([
@@ -172,7 +172,7 @@ test('a mixed barrel retains genuine delegate rendering beside a compiled compon
 	});
 	callBuildStart(plugin, { cwd: fixtures });
 	const resolveId = fileResolve();
-	const filename = `${fixtures}/status-badge.tsrx`;
+	const filename = `${fixtures}/status-badge.tsui`;
 	await callTransform(plugin, readFileSync(filename, 'utf8'), filename, { resolve: resolveId });
 	const warn = vi.fn();
 	const result = await callTransform(
@@ -189,17 +189,17 @@ export function App() @{
 	expect(importModule).toHaveBeenCalledExactlyOnceWith(`${fixtures}/mixed-barrel.ts`);
 	expect(result.code).toContain('External frame</aside>');
 	expect(result.code).toContain('"StatusBadge"');
-	expect(result.code).toContain('status-badge.tsrx');
+	expect(result.code).toContain('status-badge.tsui');
 	expect(warn).not.toHaveBeenCalled();
 });
 
 test('static barrel reads are watched per importing transform including cached leaf interfaces', async () => {
 	const { linkBarrelComponentInterfaces } = await import('../src/link-driver.ts');
 	const { compileTsrxModuleLinkArtifact } = await import('@markless/compiler');
-	const leaf = `${fixtures}/checkbox/checkbox-root.tsrx`;
+	const leaf = `${fixtures}/checkbox/checkbox-root.tsui`;
 	const artifact = await compileTsrxModuleLinkArtifact({
 		filename: leaf,
-		moduleId: 'checkbox/checkbox-root.tsrx',
+		moduleId: 'checkbox/checkbox-root.tsui',
 		source: readFileSync(leaf, 'utf8'),
 	});
 	const artifacts = new Map([[leaf, artifact]]);
@@ -217,7 +217,7 @@ test('static barrel reads are watched per importing transform including cached l
 		'throwing-barrel.ts',
 		'ui.ts',
 		'checkbox/index.ts',
-		'checkbox/checkbox-root.tsrx',
+		'checkbox/checkbox-root.tsui',
 	])
 		expect(addWatchFile).toHaveBeenCalledWith(`${fixtures}/${dependency}`);
 	addWatchFile.mockClear();

@@ -15,17 +15,17 @@ import {
 	snapToStep,
 	steppedValue,
 } from './numberbox-math.ts';
-import Basic from './scenarios/basic.tsrx';
-import Controlled from './scenarios/controlled.tsrx';
-import Currency from './scenarios/currency.tsrx';
-import Disabled from './scenarios/disabled.tsrx';
-import FineStep from './scenarios/fine-step.tsrx';
-import Form from './scenarios/form.tsrx';
-import Invalid from './scenarios/invalid.tsrx';
-import MinMaxStep from './scenarios/min-max-step.tsrx';
-import PartReadOnly from './scenarios/part-readonly.tsrx';
-import ReadOnly from './scenarios/readonly.tsrx';
-import Required from './scenarios/required.tsrx';
+import Basic from './scenarios/basic.tsui';
+import Controlled from './scenarios/controlled.tsui';
+import Currency from './scenarios/currency.tsui';
+import Disabled from './scenarios/disabled.tsui';
+import FineStep from './scenarios/fine-step.tsui';
+import Form from './scenarios/form.tsui';
+import Invalid from './scenarios/invalid.tsui';
+import MinMaxStep from './scenarios/min-max-step.tsui';
+import PartReadOnly from './scenarios/part-readonly.tsui';
+import ReadOnly from './scenarios/readonly.tsui';
+import Required from './scenarios/required.tsui';
 
 const Root = page.getByTestId('root');
 const Label = page.getByTestId('label');

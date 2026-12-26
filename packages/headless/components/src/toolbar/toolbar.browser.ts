@@ -2,11 +2,11 @@ import { render, renderSSR } from '@markless/vitest-browser';
 import axe from 'axe-core';
 import { page, userEvent } from 'vite-plus/test/browser';
 import { expect, test } from 'vitest';
-import Basic from './scenarios/basic.tsrx';
-import Disabled from './scenarios/disabled.tsrx';
-import Mixed from './scenarios/mixed.tsrx';
-import TwoBars from './scenarios/two-bars.tsrx';
-import Vertical from './scenarios/vertical.tsrx';
+import Basic from './scenarios/basic.tsui';
+import Disabled from './scenarios/disabled.tsui';
+import Mixed from './scenarios/mixed.tsui';
+import TwoBars from './scenarios/two-bars.tsui';
+import Vertical from './scenarios/vertical.tsui';
 
 const Root = page.getByTestId('root');
 const Label = page.getByTestId('label');

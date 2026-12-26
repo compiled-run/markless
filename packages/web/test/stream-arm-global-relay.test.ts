@@ -6,7 +6,7 @@ import { renderToStream } from '../src/render-to-stream.ts';
 const HELPERS = /from '@markless\/web\/fns\/([^']+)'/g;
 
 async function compiledPage(source: string) {
-	const compiled = await compileTsrxModule({ filename: 'src/Queue.tsrx', source, symbols: [] });
+	const compiled = await compileTsrxModule({ filename: 'src/Queue.tsui', source, symbols: [] });
 	const ssr = compiled.publicRenderModule.ssrModuleSource.replace(
 		HELPERS,
 		(_match, helper: string) => `from '${new URL(`../src/fns/${helper}.ts`, import.meta.url).href}'`,

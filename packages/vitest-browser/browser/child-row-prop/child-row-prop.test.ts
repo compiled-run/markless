@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import { Page } from './page.tsrx';
+import { Page } from './page.tsui';
 
 // A row inside a child's @try reads the prop its parent passes, after the rows are rebuilt in the browser.
 afterEach(() => cleanup());

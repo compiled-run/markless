@@ -421,7 +421,7 @@ test('the row mint reaches a row action through its own repeat record', () => {
 test('a visible event demands the behavior runtime the resume runtime installs at startup', async () => {
 	const { compileTsrxModule } = await import('../src/index.ts');
 	const result = await compileTsrxModule({
-		filename: '/workspace/src/Reveal.tsrx',
+		filename: '/workspace/src/Reveal.tsui',
 		symbols: [],
 		source: `
 		import { state } from '@markless/core';
@@ -446,7 +446,7 @@ test('a visible event demands the behavior runtime the resume runtime installs a
 async function panelDemandMap(source: string) {
 	const { compileTsrxModule } = await import('../src/index.ts');
 	const result = await compileTsrxModule({
-		filename: '/workspace/src/Panel.tsrx',
+		filename: '/workspace/src/Panel.tsui',
 		symbols: [],
 		source,
 	});
@@ -730,11 +730,11 @@ test('a handler write to a page-space cell is named for the page join; a callbac
 			},
 			protocolState: { version: 1, cells: [], computed: [] },
 		}) as never;
-	const cell = 'shared:widgets/dial.tsrx#dialState/state:box';
+	const cell = 'shared:widgets/dial.tsui#dialState/state:box';
 	const map = createRuntimeDemandMap(input(cell), 'prerender');
 	expect(map.actions[0]?.firstUse).toMatchObject({ pageSpaceWrites: [cell] });
 	expect(map.firstUsePage?.resume).toEqual({ symbolIds: [], runtimeModuleIds: expect.any(Array) });
-	const slot = 'shared:widgets/dial.tsrx#dialState/slot:onTurn';
+	const slot = 'shared:widgets/dial.tsui#dialState/slot:onTurn';
 	expect(createRuntimeDemandMap(input(slot), 'prerender').actions[0]?.firstUse).toBe('unknown');
 });
 
@@ -756,7 +756,7 @@ test('lean dispatch marker modules name existing web runtime sources', () => {
 test('an event inside an async boundary arm is a planner action owned by its boundary record', async () => {
 	for (const [filename, source, eventName] of [
 		[
-			'/workspace/src/Harbor.tsrx',
+			'/workspace/src/Harbor.tsui',
 			`import { computed, state } from '@markless/core';
 			export default function Harbor() @{
 				let logged = state(0);
@@ -773,7 +773,7 @@ test('an event inside an async boundary arm is a planner action owned by its bou
 			'click',
 		],
 		[
-			'/workspace/src/Orders.tsrx',
+			'/workspace/src/Orders.tsui',
 			`import { computed, state } from '@markless/core';
 			export default function Orders() @{
 				let picked = state('');
@@ -815,7 +815,7 @@ test('an event inside an async boundary arm is a planner action owned by its bou
 test('the submit hold is demanded by an async submit handler and the in-place sender by a form sent in place, and by nothing else', async () => {
 	const { compileTsrxModule } = await import('../src/index.ts');
 	const result = await compileTsrxModule({
-		filename: '/workspace/src/Desk.tsrx',
+		filename: '/workspace/src/Desk.tsui',
 		symbols: [],
 		source: `import { state } from '@markless/core';
 		export default function Desk() @{
@@ -856,7 +856,7 @@ test('the submit hold is demanded by an async submit handler and the in-place se
 test('busy marks, the refresh announcement and the async refresh half are demanded only by a control whose writes reach an async value', async () => {
 	const { compileTsrxModule } = await import('../src/index.ts');
 	const result = await compileTsrxModule({
-		filename: '/workspace/src/Tide.tsrx',
+		filename: '/workspace/src/Tide.tsui',
 		symbols: [],
 		source: `import { computed, state } from '@markless/core';
 		export default function Tide() @{
@@ -913,7 +913,7 @@ test.each([
 	},
 ])('a branch record names only a flip symbol the module ships: $name', async ({ source }) => {
 	const { compileTsrxModule } = await import('../src/index.ts');
-	const result = await compileTsrxModule({ filename: '/workspace/src/Shell.tsrx', symbols: [], source });
+	const result = await compileTsrxModule({ filename: '/workspace/src/Shell.tsui', symbols: [], source });
 	const shipped = new Set(result.symbolModules.modules.map((module) => module.symbolId));
 	const branches = result.runtimeDemandMaps.prerender.payloadRecords.filter(
 		(record) => record.kind === 'branch',
@@ -952,7 +952,7 @@ test.each([
 	'a control inside a branch that never flips takes the updates its write reaches into its first use: $name',
 	async ({ source, updates }) => {
 		const { compileTsrxModule } = await import('../src/index.ts');
-		const result = await compileTsrxModule({ filename: '/workspace/src/Page.tsrx', symbols: [], source });
+		const result = await compileTsrxModule({ filename: '/workspace/src/Page.tsui', symbols: [], source });
 		const map = result.runtimeDemandMaps.prerender;
 		const domUpdates = map.symbols
 			.filter((symbol) => symbol.kind === 'dom-update')
@@ -973,7 +973,7 @@ test.each([
 test.each([
 	{
 		name: 'a row that is the component',
-		filename: '/workspace/src/Shelf.tsrx',
+		filename: '/workspace/src/Shelf.tsui',
 		source: `import { state } from '@markless/core';
 		function Book(props) @{
 			let open = state(false);
@@ -987,7 +987,7 @@ test.each([
 	},
 	{
 		name: 'a row element wrapping the component',
-		filename: '/workspace/src/Roster.tsrx',
+		filename: '/workspace/src/Roster.tsui',
 		source: `import { state } from '@markless/core';
 		function Crew({ member }) @{
 			let shown = state('');
@@ -1001,7 +1001,7 @@ test.each([
 	},
 	{
 		name: 'an @if whose arm runs a component holding an async value',
-		filename: '/workspace/src/Directory.tsrx',
+		filename: '/workspace/src/Directory.tsui',
 		source: `import { computed, state } from '@markless/core';
 		function Profile(props) @{
 			const user = computed(async () => ({ name: 'u' + props.id }));
@@ -1040,7 +1040,7 @@ test.each([
 	const { compileTsrxModule } = await import('../src/index.ts');
 	const loop = `<ul>@for (const part of ${list}; key part.id) { <li>${row}<button onClick={() => (last = part.id)}>pick</button></li> }</ul>`;
 	const result = await compileTsrxModule({
-		filename: '/workspace/src/Parts.tsrx',
+		filename: '/workspace/src/Parts.tsui',
 		symbols: [],
 		source: `import { state } from '@markless/core';
 		function Tag({ of }) @{ <b>{of}</b> }
@@ -1059,7 +1059,7 @@ test('the arm gate is demanded only by a branch whose arm holds a component that
 	const { compileTsrxModule } = await import('../src/index.ts');
 	const gate = 'web/fns/arm-gate';
 	const owning = await compileTsrxModule({
-		filename: '/workspace/src/Shelf.tsrx',
+		filename: '/workspace/src/Shelf.tsui',
 		symbols: [],
 		source: `import { computed, state } from '@markless/core';
 		function Spine({ id }: { id: number }) @{ const title = computed(() => 'vol ' + id); <p>{title}</p> }
@@ -1079,7 +1079,7 @@ test('the arm gate is demanded only by a branch whose arm holds a component that
 		expect(map.nestedRecordModuleIds).toContain(gate);
 	}
 	const plain = await compileTsrxModule({
-		filename: '/workspace/src/Lamp.tsrx',
+		filename: '/workspace/src/Lamp.tsui',
 		symbols: [],
 		source: `import { state } from '@markless/core';
 		function Icon({ name }: { name: string }) @{ <i>{name}</i> }
@@ -1095,4 +1095,23 @@ test('the arm gate is demanded only by a branch whose arm holds a component that
 		expect(map.capabilityModuleIds ?? []).not.toContain(gate);
 		expect(map.nestedRecordModuleIds ?? []).not.toContain(gate);
 	}
+});
+
+test.each([
+	{ handler: "async () => { await fetch('/api/tide', { method: 'POST' }); }", sends: true },
+	{ handler: '() => likes++', sends: undefined },
+])('a module says whether a handler of its own may send a request: $handler', async ({ handler, sends }) => {
+	const { compileTsrxModule } = await import('../src/index.ts');
+	const result = await compileTsrxModule({
+		filename: '/workspace/src/Save.tsui',
+		symbols: [],
+		source: `
+			import { state } from '@markless/core';
+			export default function Save() @{
+				let likes = state(0);
+				<button onClick={${handler}}>Save {likes}</button>
+			}
+		`,
+	});
+	for (const map of Object.values(result.runtimeDemandMaps)) expect(map.sendsRequests).toBe(sends);
 });

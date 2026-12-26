@@ -22,7 +22,7 @@ import { router } from '@markless/router/vite';
 
 export default { plugins: [markless(), router()] };
 `,
-	'document.tsrx': `import type { Children } from '@markless/core';
+	'document.tsui': `import type { Children } from '@markless/core';
 import { Html } from '@markless/router';
 
 export default function Document({ children }: { readonly children?: Children }) @{
@@ -48,7 +48,7 @@ export default function Document({ children }: { readonly children?: Children })
 	return await response.json();
 }
 `,
-	'pages/list.tsrx': `import { computed, state } from '@markless/core';
+	'pages/list.tsui': `import { computed, state } from '@markless/core';
 import { Link, type PageProps } from '@markless/router';
 import { loadItems } from '../lib/load.ts';
 
@@ -82,7 +82,7 @@ export default function List({ url }: PageProps) @{
 	</main>
 }
 `,
-	'pages/index.tsrx': `import { Link } from '@markless/router';
+	'pages/index.tsui': `import { Link } from '@markless/router';
 
 export default function Home() @{
 	<nav>

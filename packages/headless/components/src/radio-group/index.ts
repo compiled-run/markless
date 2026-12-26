@@ -13,7 +13,7 @@ export {
 	radiogroupItemState as itemstate,
 	radiogroupState,
 	radiogroupState as state,
-} from './radio-group.tsrx';
+} from './radio-group.tsui';
 export type {
 	RadioGroupDescriptionProps,
 	RadioGroupErrorProps,

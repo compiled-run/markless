@@ -4,7 +4,7 @@ import { compileTsrxModule } from '../src/index.ts';
 const RESET_IMPORT = '@markless/web/fns/catch-reset';
 
 async function compile(source: string) {
-	const result = await compileTsrxModule({ filename: 'src/Page.tsrx', source, symbols: [] });
+	const result = await compileTsrxModule({ filename: 'src/Page.tsui', source, symbols: [] });
 	const callbackProps = result.symbolModules.modules.filter((module) => module.kind === 'callback-prop');
 	return {
 		codes: result.semanticGraph.diagnostics.map((diagnostic) => diagnostic.code),

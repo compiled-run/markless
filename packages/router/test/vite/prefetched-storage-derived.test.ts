@@ -26,7 +26,7 @@ export default function Document({ children }: { readonly children?: Children })
 `;
 
 const files: Record<string, string> = {
-	'pages/prefetched/index.tsrx': `import { storage } from '@markless/core';
+	'pages/prefetched/index.tsui': `import { storage } from '@markless/core';
 import { Link } from '@markless/router';
 
 export default function Writer() @{
@@ -38,7 +38,7 @@ export default function Writer() @{
 	</main>
 }
 `,
-	'pages/prefetched/reader.tsrx': `import { computed, storage } from '@markless/core';
+	'pages/prefetched/reader.tsui': `import { computed, storage } from '@markless/core';
 
 export default function Reader() @{
 	let list = storage('prefetched', '["a"]');
@@ -51,7 +51,7 @@ export default function Reader() @{
 	</ul>
 }
 `,
-	'pages/bag/index.tsrx': `import { storage } from '@markless/core';
+	'pages/bag/index.tsui': `import { storage } from '@markless/core';
 import { Link } from '@markless/router';
 
 export default function Shop() @{
@@ -63,7 +63,7 @@ export default function Shop() @{
 	</section>
 }
 `,
-	'pages/bag/summary.tsrx': `import { computed, storage } from '@markless/core';
+	'pages/bag/summary.tsui': `import { computed, storage } from '@markless/core';
 
 export default function Summary() @{
 	let bag = storage('bag-lines', '[]');
@@ -90,7 +90,7 @@ import { router } from '@markless/router/vite';
 
 export default { plugins: [markless(), router()] };
 `,
-		'document.tsrx': document,
+		'document.tsui': document,
 		...files,
 	};
 	for (const [path, source] of Object.entries(all)) {

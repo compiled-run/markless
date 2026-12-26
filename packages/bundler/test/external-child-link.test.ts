@@ -10,7 +10,7 @@ test(
 	'an externalized dependency is never loaded by the link driver',
 	{ timeout: 120_000 },
 	async () => {
-		const parentFilename = '/workspace/app/pages/App.tsrx';
+		const parentFilename = '/workspace/app/pages/App.tsui';
 		const load = vi.fn(async () => undefined);
 		const resolve = vi.fn(async (specifier: string) =>
 			specifier === '@markless/router'

@@ -19,7 +19,14 @@ export type ServerModuleWalk = {
 	readonly envDir: string | undefined;
 	/** What this build found about each package, by the file an import of it leads to. */
 	readonly packages: PackageVerdicts;
+	/** Where the static imports of each app module lead, resolved once until the module changes. */
+	readonly targets: ImportTargets;
 };
+
+export type ImportTargets = Map<
+	string,
+	{ readonly facts: ModuleCallReach | undefined; readonly ids: Promise<readonly string[]> }
+>;
 
 export type PackageVerdicts = Map<string, Promise<PackageVerdict>>;
 
@@ -37,7 +44,7 @@ const ownCodeByFile = new Map<
 /**
  * The value imports of `importer` (the analyzer's, framework API imports left out) whose module, or an app module
  * it statically imports, is server-only code as the browser guard defines it. A package is judged by whether the
- * files a browser would get for it import a Node module; a `.tsrx` module by its own compile.
+ * files a browser would get for it import a Node module; a `.tsui` module by its own compile.
  */
 export async function serverModuleImports(
 	context: LinkResolveContext,
@@ -52,50 +59,102 @@ export async function serverModuleImports(
 			),
 		),
 	];
-	const reaching = await Promise.all(
-		specifiers.map(async (specifier) =>
-			(await reachesServerCode(context, importer, specifier, walk, new Set()))
-				? specifier
-				: undefined,
-		),
+	const reaching: string[] = [];
+	const clean = new Set<string>();
+	const entries = await Promise.all(
+		specifiers.map((specifier) => importTarget(context, importer, specifier)),
 	);
-	return reaching.filter((specifier): specifier is string => specifier !== undefined);
+	for (const [index, specifier] of specifiers.entries()) {
+		const entry = entries[index];
+		if (entry !== undefined && (await reachesServerCode(context, entry, walk, clean)))
+			reaching.push(specifier);
+	}
+	return reaching;
 }
 
-async function reachesServerCode(
+/** The id an import leads to in the browser build; a Node module is its own specifier. */
+async function importTarget(
 	context: LinkResolveContext,
 	importer: string,
 	specifier: string,
-	walk: ServerModuleWalk,
-	visited: Set<string>,
-): Promise<boolean> {
-	if (isNodeBuiltinSpecifier(specifier)) return true;
+): Promise<string | undefined> {
+	return isNodeBuiltinSpecifier(specifier) ? specifier : resolvedId(context, importer, specifier);
+}
+
+async function resolvedId(
+	context: LinkResolveContext,
+	importer: string,
+	specifier: string,
+): Promise<string | undefined> {
 	const resolved = await context.resolve(specifier, importer, {
 		skipSelf: true,
 		custom: { [CALL_REACH_RESOLVE]: true },
 	});
-	const id =
-		typeof resolved === 'string' ? resolved : resolved?.external ? undefined : resolved?.id;
-	if (!id) return false;
-	if (isBrowserExternal(id)) return true;
-	if (isEnvFileIn(walk.envDir, id)) return true;
-	const file = pathname(id);
-	if (
-		file !== id ||
-		!isAbsolute(file) ||
-		visited.has(file) ||
-		TSRX_SOURCE_FILE.test(file) ||
-		!SCRIPT_FILE.test(file)
-	)
-		return false;
-	visited.add(file);
-	if (!isAppModule(file, walk.root)) return packageNeedsNode(context, file, walk.packages);
-	context.addWatchFile?.(file);
-	if (ownCodeIsServerOnly(file, walk.root)) return true;
-	for (const entry of moduleCallReachOf(file)?.imports ?? []) {
-		if (entry.dynamic) continue;
-		if (await reachesServerCode(context, file, entry.specifier, walk, visited)) return true;
+	return typeof resolved === 'string' ? resolved : resolved?.external ? undefined : resolved?.id;
+}
+
+function importTargetsOf(
+	context: LinkResolveContext,
+	file: string,
+	targets: ImportTargets,
+): Promise<readonly string[]> {
+	const facts = moduleCallReachOf(file);
+	const known = targets.get(file);
+	if (known && known.facts === facts) return known.ids;
+	const specifiers = (facts?.imports ?? []).flatMap((entry) =>
+		entry.dynamic ? [] : [entry.specifier],
+	);
+	const forget = () => {
+		if (targets.get(file)?.ids === ids) targets.delete(file);
+	};
+	const ids = Promise.all(
+		specifiers.map((specifier) => importTarget(context, file, specifier)),
+	).then((found) => {
+		// An import that leads nowhere yet can lead somewhere once its file is written.
+		if (found.includes(undefined)) forget();
+		return found.filter((id): id is string => id !== undefined);
+	});
+	targets.set(file, { facts, ids });
+	ids.catch(forget);
+	return ids;
+}
+
+/** Walks the app modules `entry` statically imports; a walk that finds nothing adds all it saw to `clean`. */
+async function reachesServerCode(
+	context: LinkResolveContext,
+	entry: string,
+	walk: ServerModuleWalk,
+	clean: Set<string>,
+): Promise<boolean> {
+	const seen = new Set<string>();
+	let wave: readonly string[] = [entry];
+	while (wave.length > 0) {
+		const modules: string[] = [];
+		for (const id of wave) {
+			if (seen.has(id) || clean.has(id)) continue;
+			if (isNodeBuiltinSpecifier(id) || isBrowserExternal(id) || isEnvFileIn(walk.envDir, id))
+				return true;
+			seen.add(id);
+			if (
+				pathname(id) !== id ||
+				!isAbsolute(id) ||
+				TSRX_SOURCE_FILE.test(id) ||
+				!SCRIPT_FILE.test(id)
+			)
+				continue;
+			if (!isAppModule(id, walk.root)) {
+				if (await packageNeedsNode(context, id, walk.packages)) return true;
+				continue;
+			}
+			context.addWatchFile?.(id);
+			if (ownCodeIsServerOnly(id, walk.root)) return true;
+			modules.push(id);
+		}
+		wave = (
+			await Promise.all(modules.map((file) => importTargetsOf(context, file, walk.targets)))
+		).flat();
 	}
+	for (const id of seen) clean.add(id);
 	return false;
 }
 
@@ -133,19 +192,14 @@ async function importsNode(context: LinkResolveContext, entry: string): Promise<
 		if (imports.some(({ specifier }) => specifier.startsWith('node:')))
 			return { needsNode: true, editable };
 		const ids = await Promise.all(
-			imports.map(async ({ file, specifier }) => {
-				const resolved = await context.resolve(specifier, file, {
-					skipSelf: true,
-					custom: { [CALL_REACH_RESOLVE]: true },
-				});
-				return typeof resolved === 'string' ? resolved : resolved?.external ? undefined : resolved?.id;
-			}),
+			imports.map(({ file, specifier }) => resolvedId(context, file, specifier)),
 		);
 		wave = [];
 		for (const id of ids) {
 			if (id === undefined) continue;
 			if (isBrowserExternal(id)) return { needsNode: true, editable };
-			if (seen.has(id) || pathname(id) !== id || !isAbsolute(id) || !SCRIPT_FILE.test(id)) continue;
+			if (seen.has(id) || pathname(id) !== id || !isAbsolute(id) || !SCRIPT_FILE.test(id))
+				continue;
 			seen.add(id);
 			wave.push(id);
 		}

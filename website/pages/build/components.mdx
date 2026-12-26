@@ -1,8 +1,8 @@
-import PageMeta from '../../components/page-meta.tsrx';
-import SiteNavbar from '../../components/docs/navbar/site-navbar.tsrx';
-import Sidebar from '../../components/docs/sidebar.tsrx';
-import Subtitle from '../../components/docs/subtitle.tsrx';
-import StickersAnatomy from '../../components/figures/stickers/stickers-anatomy.tsrx';
+import PageMeta from '../../components/page-meta.tsui';
+import SiteNavbar from '../../components/docs/navbar/site-navbar.tsui';
+import Sidebar from '../../components/docs/sidebar.tsui';
+import Subtitle from '../../components/docs/subtitle.tsui';
+import StickersAnatomy from '../../components/figures/stickers/stickers-anatomy.tsui';
 
 <SiteNavbar />
 <Sidebar />
@@ -13,7 +13,7 @@ import StickersAnatomy from '../../components/figures/stickers/stickers-anatomy.
 
 <Subtitle text="A component is a function that returns elements, and props are the values you hand it." terms="component elements" />
 
-```tsrx title="welcome.tsrx"
+```tsrx title="welcome.tsui"
 function NameTag({ name }: { name: string }) @{
 	<p>Hello, {name}</p>
 }
@@ -38,7 +38,7 @@ Drag a few `Avatar` stickers onto the page, then turn its `name` selector.
 <StickersAnatomy />
 
 <Code steps={[{ label: 'Press Grace. The greeting changes, and the tag number stays.', shows: 'Hello, Grace' }, { label: 'Under the tag, add `<NameTag name={name.toUpperCase()} />`. Press Linus, and both follow `name`.', source: 'name={name.toUpperCase()}' }]}>
-```tsrx title="profile.tsrx"
+```tsrx title="profile.tsui"
 import { state } from '@markless/core';
 
 function NameTag({ name }: { name: string }) @{
@@ -76,7 +76,7 @@ A child can't change the parent's state. The parent hands it a *callback*: a fun
 A callback takes one value at most, so send more as one object.
 
 <Code steps={[{ label: 'Press Grace.', shows: 'Host: Grace' }, { label: 'Add a third guest, `<Guest name="Linus" onPick={choose} />`, and press it.', shows: 'Host: Linus' }, { label: "Try breaking it: give Ada `onPick={(name, seat) => (host = name)}`, and read the error under the result.", source: '(name, seat) =>' }]}>
-```tsrx title="host-pick.tsrx"
+```tsrx title="host-pick.tsui"
 import { state } from '@markless/core';
 
 type GuestProps = {
@@ -108,7 +108,7 @@ export default function HostPick() @{
 Elements between a component's tags arrive as its `children` prop, typed `Children`.
 
 <Code steps={[{ label: 'Inside `Card`, under the first line, add `<p>Free delivery</p>`.', shows: 'Free delivery' }, { label: 'Wrap `{children}` in `<div class="inner">` and `</div>`. Both lines still show.', source: '<div class="inner">{children}</div>' }]}>
-```tsrx title="card.tsrx"
+```tsrx title="card.tsui"
 import type { Children } from '@markless/core';
 
 type CardProps = { children?: Children };

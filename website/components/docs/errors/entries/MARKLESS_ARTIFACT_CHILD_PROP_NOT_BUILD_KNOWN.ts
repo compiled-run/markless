@@ -12,12 +12,12 @@ export const entry: ErrorEntry = {
 	printed: [
 		'MARKLESS_ARTIFACT_CHILD_PROP_NOT_BUILD_KNOWN: MARKLESS_ARTIFACT_CHILD_PROP_NOT_BUILD_KNOWN: <<componentName>> prop <prop> must be a build-known static value. Runtime component execution is not a fallback.',
 		'A delegate is rendered once at build time, so every prop it reads must be a value the compiler can read at build time.',
-		'Pass a static value, or compose the child as TSRX source.',
+		'Pass a static value, or compose the child as TSUI source.',
 		'https://markless.dev/errors/MARKLESS_ARTIFACT_CHILD_PROP_NOT_BUILD_KNOWN',
 	],
 	structured: true,
 	why: 'A delegate is rendered once at build time, so every prop it reads must be a value the compiler can read at build time.',
-	suggestion: 'Pass a static value, or compose the child as TSRX source.',
+	suggestion: 'Pass a static value, or compose the child as TSUI source.',
 	sources: [
 		{
 			id: 'f0',

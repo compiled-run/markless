@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render } from '../src/index.ts';
-import BroadcastDiamond from './fixtures/chained-async-broadcast-diamond.tsrx';
+import BroadcastDiamond from './fixtures/chained-async-broadcast-diamond.tsui';
 
 afterEach(() => cleanup());
 

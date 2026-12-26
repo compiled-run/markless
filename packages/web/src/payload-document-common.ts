@@ -3,7 +3,7 @@ import {
 	RuntimePayloadError,
 	type EncodedPayloadScripts,
 	type RuntimePayloadType,
-} from '../../serializer/src/protocol-client.ts';
+} from '../../serializer/src/protocol/client.ts';
 import type { ResumeRuntimeInput } from './resume.ts';
 import type {
 	ResumeDomCreatedElement,

@@ -39,7 +39,7 @@ function MeterLabel({ children }) @{
 
 async function compilePage(children: string) {
 	return compileTsrxModule({
-		filename: 'src/page.tsrx',
+		filename: 'src/page.tsui',
 		source: `${FAMILY}export function Page() @{
 	<MeterRoot>
 		<MeterBar value={30} />

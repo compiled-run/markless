@@ -1,4 +1,4 @@
-import { parseSync } from 'rolldown/experimental';
+import { parseSync } from 'rolldown/utils';
 
 export function createCallbackProbe() {
 	const slotMarker = Symbol('rendered-callback-probe');

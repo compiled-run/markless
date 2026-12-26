@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSRPhased } from '../src/index.ts';
-import LocalPage from './fixtures/idref-list-local.tsrx';
-import ListPage from './fixtures/idref-list-page.tsrx';
+import LocalPage from './fixtures/idref-list-local.tsui';
+import ListPage from './fixtures/idref-list-page.tsui';
 
 // An IDREF position the platform defines as a list takes a static array of
 // element() handles: the author names a description AND an error, the compiler

@@ -42,7 +42,7 @@ function open(label: string, value: string | Error = `${label} ready`) {
 }
 
 async function compiledPage(source: string) {
-	const compiled = await compileTsrxModule({ filename: 'src/Page.tsrx', source, symbols: [] });
+	const compiled = await compileTsrxModule({ filename: 'src/Page.tsui', source, symbols: [] });
 	const errors = Object.values(compiled).flatMap((artifact) =>
 		((artifact as { diagnostics?: ReadonlyArray<{ severity: string; code: string }> })?.diagnostics ?? []).filter(
 			(diagnostic) => diagnostic.severity === 'error',
@@ -191,7 +191,7 @@ export function Page() @{
 		outputs.push(output);
 		return output;
 	};
-	const graphNodeId = 'shared:src/Page.tsrx#store/computed:stock';
+	const graphNodeId = 'shared:src/Page.tsui#store/computed:stock';
 	const values = await renderPageValues({ renderSsr } as never, { graphNodeIds: new Set([graphNodeId]) });
 	expect(values).toEqual([{ graphNodeId, snapshot: expect.objectContaining({ status: 'fulfilled' }) }]);
 	expect(outputs.at(-1)!.state!.computed!.map((record) => [record.graphNodeId, record.snapshot?.status])).toEqual([[graphNodeId, 'fulfilled']]);

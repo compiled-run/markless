@@ -124,7 +124,7 @@ ${body}
 
 // Rows that are a whole @if arm, with their @empty arm, and a list inside an element of an @if arm.
 const armPages: Record<string, string> = {
-	'pages/arm.tsrx': `import { state } from '@markless/core';
+	'pages/arm.tsui': `import { state } from '@markless/core';
 
 export default function ArmPage() @{
 	let crew = state<string[]>([]);
@@ -150,7 +150,7 @@ export default function ArmPage() @{
 	</main>
 }
 `,
-	'pages/wrapped.tsrx': `import { state } from '@markless/core';
+	'pages/wrapped.tsui': `import { state } from '@markless/core';
 
 function Counter() @{
 	let clicks = state(0);
@@ -192,9 +192,9 @@ import { ui } from '@markless/ui/vite';
 
 export default { plugins: [ui(), markless(), router()] };
 `,
-		'document.tsrx': document,
+		'document.tsui': document,
 		...Object.fromEntries(
-			Object.entries(cases).map(([name, entry]) => [`pages/${name}.tsrx`, page(name, entry)]),
+			Object.entries(cases).map(([name, entry]) => [`pages/${name}.tsui`, page(name, entry)]),
 		),
 		...armPages,
 	};

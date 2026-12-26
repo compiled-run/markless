@@ -23,13 +23,15 @@ export async function refusedChildReads(
 	context: ChildReadGraph,
 	propFlow: PropFlowRegistry,
 	root: string | undefined,
+	/** False while the graph may still gain modules, so a component without a caller may yet get one. */
+	whole = true,
 ): Promise<ReadonlyArray<ChildReadRefusal>> {
 	const reads = propFlow.childReads();
 	if (reads.length === 0) return [];
 	const callers = callerSearch(context, propFlow, root);
 	const refused: ChildReadRefusal[] = [];
 	for (const read of reads) {
-		const proof = propFlow.childRead(read.source, read.graphNodeId, true);
+		const proof = propFlow.childRead(read.source, read.graphNodeId, whole);
 		let reason = typeof proof === 'string' ? proof : undefined;
 		if (typeof proof !== 'string') {
 			for (const { source, where, passes, entries } of proof.computed) {

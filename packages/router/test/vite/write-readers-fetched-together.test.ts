@@ -37,7 +37,7 @@ afterAll(async () => {
 function readerFile(url: string): string | undefined {
 	const id = decodeURIComponent(new URL(url).pathname);
 	if (!id.includes('virtual:markless:symbol:')) return undefined;
-	return READER_FILES.find((file) => id.includes(`/src/${file}.tsrx:`));
+	return READER_FILES.find((file) => id.includes(`/src/${file}.tsui:`));
 }
 
 test('the first click asks for every reader of its write before any reader arrives', async () => {

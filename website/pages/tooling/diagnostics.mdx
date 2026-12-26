@@ -1,9 +1,9 @@
-import Subtitle from '../../components/docs/subtitle.tsrx';
-import PageMeta from '../../components/page-meta.tsrx';
-import SiteNavbar from '../../components/docs/navbar/site-navbar.tsrx';
-import Sidebar from '../../components/docs/sidebar.tsrx';
-import MugSpot from '../../components/mascot/mug-spot.tsrx';
-import OverlayFigure from '../../components/figures/diagnostics/overlay-figure.tsrx';
+import Subtitle from '../../components/docs/subtitle.tsui';
+import PageMeta from '../../components/page-meta.tsui';
+import SiteNavbar from '../../components/docs/navbar/site-navbar.tsui';
+import Sidebar from '../../components/docs/sidebar.tsui';
+import MugSpot from '../../components/mascot/mug-spot.tsui';
+import OverlayFigure from '../../components/figures/diagnostics/overlay-figure.tsui';
 
 <SiteNavbar />
 <Sidebar />
@@ -15,12 +15,12 @@ import OverlayFigure from '../../components/figures/diagnostics/overlay-figure.t
 <Subtitle text="A diagnostic is the message Markless gives when it can't compile your code: what broke, why, how to fix it, and where to read more." terms="compile" />
 
 ```text title="npm run build"
-MARKLESS_COMPILE_BLOCKED: pages/list.tsrx has 1 compiler error(s).
+MARKLESS_COMPILE_BLOCKED: pages/list.tsui has 1 compiler error(s).
 
-MARKLESS_REPEAT_KEY_REQUIRED: @for (const item of items) repeats reactive state without a key. When items changes, the rows of this list have no identity to update, reorder, or resume by. (pages/list.tsrx:8:4)
+MARKLESS_REPEAT_KEY_REQUIRED: @for (const item of items) repeats reactive state without a key. When items changes, the rows of this list have no identity to update, reorder, or resume by. (pages/list.tsui:8:4)
 ```
 
-**`MARKLESS_REPEAT_KEY_REQUIRED`** is the code, and every code has [its own page](/errors/MARKLESS_REPEAT_KEY_REQUIRED). The sentence after it says what broke, and **`pages/list.tsrx:8:4`** is the file, line and column.
+**`MARKLESS_REPEAT_KEY_REQUIRED`** is the code, and every code has [its own page](/errors/MARKLESS_REPEAT_KEY_REQUIRED). The sentence after it says what broke, and **`pages/list.tsui:8:4`** is the file, line and column.
 
 ## An error has four parts
 
@@ -38,7 +38,7 @@ An *error* stops the page. In the dev server, the browser shows it on top of the
 This list builds. Try it:
 
 <Code steps={[{ label: 'Press Add an item.', shows: 'Tea 2' }, { label: 'Key the rows by position: change `key item` to `index i; key i`.', source: 'index i; key i' }]}>
-```tsrx title="list.tsrx"
+```tsrx title="list.tsui"
 import { state } from '@markless/core';
 
 export default function List() @{

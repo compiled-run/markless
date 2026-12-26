@@ -32,7 +32,7 @@ function constantsFor(
 
 test('same-named sibling state keeps its own initial value under its own key', async () => {
 	const compiled = await compileModule(
-		'pages/same-name.tsrx',
+		'pages/same-name.tsui',
 		`import { state } from '@markless/core';
 
 function SameNameLeft() @{
@@ -61,7 +61,7 @@ export default function SameNamePage() @{
 // neither component can be seeded from the OTHER one's declaration.
 test('neither sibling can be seeded from the other declaration', async () => {
 	const compiled = await compileModule(
-		'pages/same-name.tsrx',
+		'pages/same-name.tsui',
 		`import { state } from '@markless/core';
 
 function SameNameLeft() @{

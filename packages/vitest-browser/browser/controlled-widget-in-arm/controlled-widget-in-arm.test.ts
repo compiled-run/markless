@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import CwaNestedPage from './cwa-nested-page.tsrx';
-import CwaPage from './cwa-page.tsrx';
+import CwaNestedPage from './cwa-nested-page.tsui';
+import CwaPage from './cwa-page.tsui';
 
 afterEach(() => cleanup());
 

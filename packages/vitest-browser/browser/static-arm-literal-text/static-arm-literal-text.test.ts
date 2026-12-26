@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import StaticArmTabs from './static-arm-tabs.tsrx';
+import StaticArmTabs from './static-arm-tabs.tsui';
 
 afterEach(cleanup);
 

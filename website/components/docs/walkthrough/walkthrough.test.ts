@@ -95,7 +95,7 @@ describe('the package-manager commands', () => {
 	});
 
 	it('styles a block for every manager and draws a tab for each', () => {
-		const source = readFileSync(new URL('commands.tsrx', import.meta.url), 'utf8');
+		const source = readFileSync(new URL('commands.tsui', import.meta.url), 'utf8');
 		for (const manager of MANAGERS) expect(source, manager.id).toContain(`html[data-package-manager='${manager.id}'] .variant[data-package-manager='${manager.id}']`);
 	});
 

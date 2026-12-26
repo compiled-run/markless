@@ -1,10 +1,10 @@
-import Subtitle from '../../components/docs/subtitle.tsrx';
-import PageMeta from '../../components/page-meta.tsrx';
-import Callout from '../../components/docs/callout.tsrx';
-import SiteNavbar from '../../components/docs/navbar/site-navbar.tsrx';
-import Sidebar from '../../components/docs/sidebar.tsrx';
-import MugSpot from '../../components/mascot/mug-spot.tsrx';
-import ReviewFigure from '../../components/figures/first-pr/review-figure.tsrx';
+import Subtitle from '../../components/docs/subtitle.tsui';
+import PageMeta from '../../components/page-meta.tsui';
+import Callout from '../../components/docs/callout.tsui';
+import SiteNavbar from '../../components/docs/navbar/site-navbar.tsui';
+import Sidebar from '../../components/docs/sidebar.tsui';
+import MugSpot from '../../components/mascot/mug-spot.tsui';
+import ReviewFigure from '../../components/figures/first-pr/review-figure.tsui';
 
 <SiteNavbar />
 <Sidebar />
@@ -26,7 +26,7 @@ git commit -m "Show the time on each chat message"
 
 ## The rules for your area come first
 
-Read `AGENTS.md`, then `specs/framework-design.md` and the one spec in `specs/framework/` for your change. For a UI component, also read `packages/headless/components/SPEC.md`.
+Read `AGENTS.md`, then `docs/specs/framework-design.md` and the one spec in `docs/specs/framework/` for your change. For a UI component, also read `packages/headless/components/SPEC.md`.
 
 ## A change starts with a failing test
 
@@ -42,7 +42,7 @@ pnpm exec vp test packages/compiler/test/semantic-graph.test.ts
 
 ## Two checks run before you commit
 
-`pnpm run typecheck` reads `.tsrx` files, which plain `tsc` can't. `pnpm ci:local --fast` runs CI's fast jobs with the commands from `ci.yml`.
+`pnpm run typecheck` reads `.tsui` files, which plain `tsc` can't. `pnpm ci:local --fast` runs CI's fast jobs with the commands from `ci.yml`.
 
 - Touched the bundler, router, web, runtime, compiler or demos? Run the matching jobs too, like `pnpm ci:local --job browser --job boxes-router`.
 - The `pre-commit` hook runs `vp lint --deny-warnings`, then the fast jobs with `--bail`.

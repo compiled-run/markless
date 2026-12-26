@@ -36,7 +36,7 @@ export function BoxTrigger({ children }) @{
 }`;
 
 async function compileFamily(source = FAMILY_SOURCE) {
-	return compileTsrxModule({ filename: 'src/box.tsrx', source, symbols: [] });
+	return compileTsrxModule({ filename: 'src/box.tsui', source, symbols: [] });
 }
 
 test('a function-typed placeholder on the returned object is a callback slot, not a value property', async () => {
@@ -159,9 +159,9 @@ test('a composing module resolves the slot against the enclosing root, per insta
 		(symbol) => symbol.kind === 'event-handler',
 	)!;
 	const app = await compileTsrxModule({
-		filename: 'src/App.tsrx',
+		filename: 'src/App.tsui',
 		source: `import { state } from '@markless/core';
-	import { BoxRoot, BoxTrigger } from './box.tsrx';
+	import { BoxRoot, BoxTrigger } from './box.tsui';
 	export function App() @{
 		let seen = state('none');
 		<main>
@@ -208,8 +208,8 @@ test('a widget-callback claim binds the slot alone and leaves the part its own c
 		(symbol) => symbol.kind === 'event-handler',
 	)!;
 	const app = await compileTsrxModule({
-		filename: 'src/App.tsrx',
-		source: `import { BoxRoot, BoxTrigger } from './box.tsrx';
+		filename: 'src/App.tsui',
+		source: `import { BoxRoot, BoxTrigger } from './box.tsui';
 	export function App() @{
 		<main><BoxRoot><BoxTrigger>A</BoxTrigger></BoxRoot></main>
 	}`,

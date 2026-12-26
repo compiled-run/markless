@@ -4,7 +4,7 @@ import { clampTo, describePace, dial, KM, paceOf, START } from './watch-model.ts
 import { drawing } from './watch.ts';
 
 const watchArt = drawing();
-const piece = readFileSync(new URL('./watch-anatomy.tsrx', import.meta.url), 'utf8');
+const piece = readFileSync(new URL('./watch-anatomy.tsui', import.meta.url), 'utf8');
 
 describe('a running watch works out pace', () => {
 	it('dials km and minutes and works pace out from both', () => {

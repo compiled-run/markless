@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import Uses from './for-destructured-uses/page.tsrx';
+import Uses from './for-destructured-uses/page.tsui';
 
 // Destructured @for names reach a child's props, a handler, an @if test and a nested @for.
 afterEach(() => cleanup());

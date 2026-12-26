@@ -1,7 +1,7 @@
 import { userEvent } from 'vite-plus/test/browser';
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import Page from './ccr-page.tsrx';
+import Page from './ccr-page.tsui';
 
 // The calendar's grid, reduced: a 42-key collection COMPUTED off a month cell,
 // with rows that are a component rather than a template. A page key writes the

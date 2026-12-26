@@ -8,7 +8,7 @@ import { projectedEdgeIdsUnder } from '../src/passes/public-render/shared-seed-p
 
 async function compile(source: string) {
 	return compileTsrxModule({
-		filename: 'src/spike.tsrx',
+		filename: 'src/spike.tsui',
 		source,
 		buildId: 'build',
 		resolverId: 'resolver',

@@ -41,7 +41,7 @@ export async function caseVector(
 ) {
 	const compile = (scriptEngine?: NativeScriptEngine) =>
 		compileNativeComponent({
-			filename: entry.modules ? `packages/mobile/${entry.fixture}` : `src/${entry.name}.tsrx`,
+			filename: entry.modules ? `packages/mobile/${entry.fixture}` : `src/${entry.name}.tsui`,
 			...(entry.page ? { page: entry.page } : {}),
 			...(entry.device ? { device: entry.device } : {}),
 			source: readFileSync(join(import.meta.dirname, '..', entry.fixture), 'utf8'),

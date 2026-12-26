@@ -1,9 +1,9 @@
-import PageMeta from '../../components/page-meta.tsrx';
-import Subtitle from '../../components/docs/subtitle.tsrx';
-import SiteNavbar from '../../components/docs/navbar/site-navbar.tsrx';
-import Sidebar from '../../components/docs/sidebar.tsrx';
-import InkCards from '../../components/docs/ink-cards.tsrx';
-import GalleryAnatomy from '../../components/figures/lazy-chunks/gallery-anatomy.tsrx';
+import PageMeta from '../../components/page-meta.tsui';
+import Subtitle from '../../components/docs/subtitle.tsui';
+import SiteNavbar from '../../components/docs/navbar/site-navbar.tsui';
+import Sidebar from '../../components/docs/sidebar.tsui';
+import InkCards from '../../components/docs/ink-cards.tsui';
+import GalleryAnatomy from '../../components/figures/lazy-chunks/gallery-anatomy.tsui';
 
 <SiteNavbar />
 <Sidebar />
@@ -14,7 +14,7 @@ import GalleryAnatomy from '../../components/figures/lazy-chunks/gallery-anatomy
 
 <Subtitle text="Each chunk of click code downloads with the page, and runs only when its own click happens." terms="chunk" />
 
-```tsrx title="gallery.tsrx"
+```tsrx title="gallery.tsui"
 import { state } from '@markless/core';
 
 export default function Gallery() @{
@@ -68,7 +68,7 @@ Each module in a pack still starts only when something first imports it. Set `pa
 A handler runs later than the component body, so it can only use what Markless can find again, like state and element handles.
 
 <Code steps={[{ label: 'Change `Focus` to `Focus the note`.', shows: 'Focus the note' }, { label: "Try breaking it: above the elements, add `const box = document.querySelector('input');` and change `field?.focus()` to `box?.focus()`. The result pane shows the error and why `box` can't cross.", source: 'box?.focus()' }]}>
-```tsrx title="gift-note.tsrx"
+```tsrx title="gift-note.tsui"
 import { element, state } from '@markless/core';
 
 export default function GiftNote() @{

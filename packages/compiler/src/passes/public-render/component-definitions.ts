@@ -4,7 +4,14 @@ import {
 } from '../../artifact-helpers/addressed-hosts.ts';
 import { parseModule } from '../../js-ast.ts';
 import type { PublicRenderModuleInput } from '../../artifacts.ts';
-import { asNodes, walkNode, type AnyNode } from '../../ast/nodes.ts';
+import type { JSXElement, Node } from '@markless/yuku/yuku';
+import { walkNode, type FunctionNode } from '../../ast/nodes.ts';
+import {
+	getElementAttributes,
+	getElementTagName,
+	isHostTagName,
+	isStaticTextNode,
+} from '../../ast/tsrx.ts';
 import { firstComponentRoot } from './plan.ts';
 import { sharedCallbackSlotGraphNodeId } from '../semantic-graph/collect-shared.ts';
 import {
@@ -50,18 +57,16 @@ export function collectPublicRenderComponentDefinitions(
 	input: PublicRenderModuleInput,
 	rootInfo: PublicRenderRoot,
 ): ReadonlyArray<Readonly<Record<string, unknown>>> {
-	const ast = parseModule(input.source.source, input.source.filename) as unknown as AnyNode;
+	const ast = parseModule(input.source.source, input.source.filename);
 	const componentMap = sameModuleComponentMap(ast);
 	const materializations = input.source.artifactChildMaterializations ?? {};
 	const componentNames = new Set(
 		input.semanticGraph.components.map((component) => component.name),
 	);
 	const callbacks = callbackSymbolIds(input);
-	const componentInvocations = new Map<number, AnyNode>();
+	const componentInvocations = new Map<number, JSXElement>();
 	walkNode(ast, (node) => {
-		if (node.type === 'JSXElement' && typeof node.start === 'number') {
-			componentInvocations.set(node.start, node);
-		}
+		if (node.type === 'JSXElement') componentInvocations.set(node.start, node);
 	});
 
 	const residueReaderPrelude = emitClientResidueReaderPrelude(input, [...componentNames]);
@@ -571,7 +576,7 @@ function withComponentSharedSeeds(
 
 function childComponentInputs(
 	input: PublicRenderModuleInput,
-	componentMap: ReadonlyMap<string, AnyNode>,
+	componentMap: ReadonlyMap<string, FunctionNode>,
 	edge: PublicRenderModuleInput['semanticGraph']['componentEdges'][number],
 ): ReadonlyArray<string> {
 	if (!edge.importSource) return componentPropNames(componentMap.get(edge.childComponentName));
@@ -583,30 +588,40 @@ function childComponentInputs(
 	).flatMap((input) => input.path[0] ?? input.localName);
 }
 
-function projectionProp(source: string, node: AnyNode | undefined): Record<string, unknown> {
-	const children = asNodes(node?.children);
-	if (children.length === 0) return {};
-	let dynamic = false;
+function projectionProp(source: string, node: JSXElement | undefined): Record<string, unknown> {
+	const children = node?.children ?? [];
+	const [first] = children;
+	const last = children.at(-1);
+	if (!first || !last || !children.every(isAuthoredHtml)) return {};
 	let elementCount = 0;
-	for (const child of children) {
+	for (const child of children)
 		walkNode(child, (candidate) => {
 			if (candidate.type === 'JSXElement') elementCount++;
-			if (
-				candidate.type === 'JSXExpressionContainer' ||
-				candidate.type === 'TSRXIfStatement' ||
-				candidate.type === 'TSRXForOfStatement' ||
-				candidate.type === 'TSRXTryStatement'
-			) {
-				dynamic = true;
-			}
 		});
-	}
-	const start = children[0]?.start;
-	const end = children.at(-1)?.end;
-	if (dynamic || typeof start !== 'number' || typeof end !== 'number') return {};
 	return {
-		projection: { kind: 'static-markup', markup: source.slice(start, end), elementCount },
+		projection: {
+			kind: 'static-markup',
+			markup: source.slice(first.start, last.end),
+			elementCount,
+		},
 	};
+}
+
+/** Whether the source of this child is already its HTML: text, and host elements whose attributes are all text. */
+function isAuthoredHtml(node: Node): boolean {
+	if (isStaticTextNode(node)) return true;
+	if (node.type !== 'JSXElement') return false;
+	const tagName = getElementTagName(node);
+	return (
+		!!tagName &&
+		isHostTagName(tagName) &&
+		getElementAttributes(node).every(
+			(attribute) =>
+				attribute.type === 'JSXAttribute' &&
+				(!attribute.value || attribute.value.type === 'Literal'),
+		) &&
+		node.children.every(isAuthoredHtml)
+	);
 }
 
 /**

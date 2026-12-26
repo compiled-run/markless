@@ -8,7 +8,7 @@
 			"element": "main",
 			"parent": null,
 			"attributes": {
-				"class": "home mk-1m1e5jz"
+				"class": "home mk-1jzyj1z"
 			}
 		},
 		{
@@ -17,7 +17,7 @@
 			"element": "h1",
 			"parent": "h0",
 			"attributes": {
-				"class": "mk-1m1e5jz"
+				"class": "mk-1jzyj1z"
 			}
 		},
 		{
@@ -32,7 +32,7 @@
 			"element": "a",
 			"parent": "h0",
 			"attributes": {
-				"class": "open mk-1m1e5jz",
+				"class": "open mk-1jzyj1z",
 				"href": "/form"
 			}
 		},
@@ -43,6 +43,6 @@
 			"text": "Open the form"
 		}
 	],
-	"css": "body {\n\tmargin: 0;\n\tfont-family: sans-serif;\n}\n\n.home.mk-1m1e5jz {\n\t\t\t\tpadding: 16px;\n\t\t\t}\n\t\t\t.open.mk-1m1e5jz {\n\t\t\t\tdisplay: block;\n\t\t\t\tmargin-top: 16px;\n\t\t\t\tpadding: 12px 16px;\n\t\t\t\tborder: 2px solid #44403c;\n\t\t\t\tborder-radius: 8px;\n\t\t\t\tbackground: #f5f5f4;\n\t\t\t\tcolor: #1c1917;\n\t\t\t\tfont-size: 16px;\n\t\t\t\ttext-decoration: none;\n\t\t\t}",
+	"css": "body {\n\tmargin: 0;\n\tfont-family: sans-serif;\n}\n\n.home.mk-1jzyj1z {\n\t\t\t\tpadding: 16px;\n\t\t\t}\n\t\t\t.open.mk-1jzyj1z {\n\t\t\t\tdisplay: block;\n\t\t\t\tmargin-top: 16px;\n\t\t\t\tpadding: 12px 16px;\n\t\t\t\tborder: 2px solid #44403c;\n\t\t\t\tborder-radius: 8px;\n\t\t\t\tbackground: #f5f5f4;\n\t\t\t\tcolor: #1c1917;\n\t\t\t\tfont-size: 16px;\n\t\t\t\ttext-decoration: none;\n\t\t\t}",
 	"states": []
 }

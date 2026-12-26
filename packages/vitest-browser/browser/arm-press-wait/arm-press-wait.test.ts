@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render } from '../../src/index.ts';
-import Page from './page.tsrx';
+import Page from './page.tsui';
 
 // A press waits only for content of its own that is still registering; a press elsewhere starts at once.
 afterEach(() => cleanup());

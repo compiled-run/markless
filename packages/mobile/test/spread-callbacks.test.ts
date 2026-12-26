@@ -6,8 +6,8 @@ import { readWorkspaceModule } from '../src/harness/rung.ts';
 
 test("a callback a part spreads onto its element runs after the part's own handler there, as data or as JavaScript", async () => {
 	const { payload, diagnostics } = await compileNativeComponent({
-		filename: 'packages/mobile/proofs/r117-spread-callback/App.tsrx',
-		source: readFileSync(join(import.meta.dirname, '../proofs/r117-spread-callback/App.tsrx'), 'utf8'),
+		filename: 'packages/mobile/proofs/r117-spread-callback/App.tsui',
+		source: readFileSync(join(import.meta.dirname, '../proofs/r117-spread-callback/App.tsui'), 'utf8'),
 		readModule: readWorkspaceModule,
 	});
 	expect(diagnostics).toEqual([]);

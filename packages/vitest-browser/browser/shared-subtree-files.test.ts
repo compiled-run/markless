@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import Page from './shared-subtree-files/page.tsrx';
-import BadgePage from './shared-subtree-files/badge-page.tsrx';
+import Page from './shared-subtree-files/page.tsui';
+import BadgePage from './shared-subtree-files/badge-page.tsui';
 
 // A subtree shared() value declared in a file of its own and used by a widget in another file.
 afterEach(() => cleanup());

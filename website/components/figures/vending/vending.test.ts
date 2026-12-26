@@ -6,7 +6,7 @@ import { drawing } from './vending.ts';
 const vendArt = drawing();
 
 const page = readFileSync(new URL('../../../pages/router/api-routes.mdx', import.meta.url), 'utf8');
-const piece = readFileSync(new URL('./vending-anatomy.tsrx', import.meta.url), 'utf8');
+const piece = readFileSync(new URL('./vending-anatomy.tsui', import.meta.url), 'utf8');
 
 describe('the vending machine', () => {
 	it('lets only the file that matches the method and path answer', () => {
@@ -61,7 +61,7 @@ describe('the vending machine', () => {
 	});
 
 	it('is on the API routes page under its own heading', () => {
-		expect(page).toContain("import VendingAnatomy from '../../components/figures/vending/vending-anatomy.tsrx';");
+		expect(page).toContain("import VendingAnatomy from '../../components/figures/vending/vending-anatomy.tsui';");
 		expect(page.indexOf('## The file name picks the method')).toBeLessThan(page.indexOf('<VendingAnatomy />'));
 	});
 });

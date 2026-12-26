@@ -55,7 +55,7 @@ test.each([
 	['Carded', 'Card', CARDED],
 	['Shelf', 'Spine', SHELF],
 ])('a row handler under exported %s calls its callback through a row named from that component', async (composer, row, source) => {
-	const compiled = await compileTsrxModule({ filename: 'src/list.tsrx', source, symbols: [] });
+	const compiled = await compileTsrxModule({ filename: 'src/list.tsui', source, symbols: [] });
 	const edge = compiled.semanticGraph.componentEdges.find(
 		(candidate) => candidate.parentComponentName === composer && candidate.childComponentName === row,
 	)!;

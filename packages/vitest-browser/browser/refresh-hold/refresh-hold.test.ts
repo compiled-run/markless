@@ -2,14 +2,14 @@ import { afterEach, expect, test, vi } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
 import { asked, fail, hold, release, reset } from '../matched-values/gates.ts';
 import { underBusy, watch } from '../async-uc-witnesses/support.ts';
-import DelayedCue from './delayed-cue.tsrx';
-import FailingRefresh from './failing-refresh.tsrx';
-import FirstLoad from './first-load.tsrx';
-import Nested from './nested.tsrx';
-import Search from './search.tsrx';
-import ServerSettled from './server-settled.tsrx';
-import Siblings from './siblings.tsrx';
-import LongRefresh from './long-refresh.tsrx';
+import DelayedCue from './delayed-cue.tsui';
+import FailingRefresh from './failing-refresh.tsui';
+import FirstLoad from './first-load.tsui';
+import Nested from './nested.tsui';
+import Search from './search.tsui';
+import ServerSettled from './server-settled.tsui';
+import Siblings from './siblings.tsui';
+import LongRefresh from './long-refresh.tsui';
 
 // Spec D8 re-settle, frame-sampled: a refresh keeps the settled content with the elements reading it aria-busy,
 // however long it takes, and never shows @pending.

@@ -8,8 +8,8 @@ const wrap = <T,>(value: T): T => value;
 
 const compile = async (code: string, page = 'export default function Page() @{ <main></main> }') => {
 	const [cards, shown] = await compileTsrxModulesWithInterfaces([
-		{ filename: 'src/cards.tsrx', source: CARDS + code, importSource: './cards.tsrx' },
-		{ filename: 'src/Page.tsrx', source: page },
+		{ filename: 'src/cards.tsui', source: CARDS + code, importSource: './cards.tsui' },
+		{ filename: 'src/Page.tsui', source: page },
 	]);
 	return { cards: cards!, page: shown! };
 };
@@ -38,11 +38,11 @@ test.each([
 test('another name for an imported component is that component', async () => {
 	const { page } = await compile(
 		'export { Card };',
-		`import { Card } from './cards.tsrx';\nconst Row = Card;\nexport default function Page() @{ <main><Row /></main> }`,
+		`import { Card } from './cards.tsui';\nconst Row = Card;\nexport default function Page() @{ <main><Row /></main> }`,
 	);
 	expect(messages(page)).toEqual([]);
 	expect(page.semanticGraph.componentEdges).toMatchObject([
-		{ childComponentName: 'Card', importSource: './cards.tsrx' },
+		{ childComponentName: 'Card', importSource: './cards.tsui' },
 	]);
 });
 
@@ -58,9 +58,9 @@ test.each([
 ])('%s names no component the build can link', async (code, imports, tag) => {
 	const { page } = await compile(
 		code,
-		`${imports} from './cards.tsrx';\nexport default function Page() @{ <main><${tag} /></main> }`,
+		`${imports} from './cards.tsui';\nexport default function Page() @{ <main><${tag} /></main> }`,
 	);
-	expect(messages(page)).toEqual([unknown(tag, '`./cards.tsrx`')]);
+	expect(messages(page)).toEqual([unknown(tag, '`./cards.tsui`')]);
 });
 
 test('a tag naming a value of its own file is refused', async () => {
@@ -72,8 +72,8 @@ const picking = async (code: string) => {
 	const { page } = await compile(
 		'export { First, Card };',
 		`import { state } from '@markless/core';
-import { First, Card } from './cards.tsrx';
-import * as cards from './cards.tsrx';
+import { First, Card } from './cards.tsui';
+import * as cards from './cards.tsui';
 const list = [First, Card];
 const by = { card: Card, deep: { list: [First, Card] } };
 ${code}`,
@@ -94,7 +94,7 @@ test.each([
 	const page = await picking(`export default function Page() @{ ${picked} <main><One /></main> }`);
 	expect(messages(page)).toEqual([]);
 	expect(page.semanticGraph.componentEdges).toMatchObject([
-		{ childComponentName: component, importSource: './cards.tsrx' },
+		{ childComponentName: component, importSource: './cards.tsui' },
 	]);
 });
 

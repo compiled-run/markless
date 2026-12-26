@@ -14,7 +14,7 @@ import { boundSymbolIdPrefix, planBoundSymbolResolver } from '../src/passes/symb
 
 async function compileCaptureArtifacts(source: string) {
 	const semanticGraph = await buildSemanticGraph({
-		filename: 'src/CaptureSlots.tsrx',
+		filename: 'src/CaptureSlots.tsui',
 		source,
 	});
 	const stateLowering = lowerStateAccess({ semanticGraph });
@@ -33,7 +33,7 @@ async function compileCaptureArtifacts(source: string) {
 
 test('an imported child capture preserves a forwarding component own-prop route', async () => {
 	const child = await compileTsrxModule({
-		filename: 'src/LibrarySong.tsrx',
+		filename: 'src/LibrarySong.tsui',
 		source: `
 export function LibrarySong({ song, onSelect }) @{
 	<button onClick={() => onSelect(song.name)}>{song.name}</button>
@@ -45,9 +45,9 @@ export function LibrarySong({ song, onSelect }) @{
 		(symbol) => symbol.kind === 'event-handler',
 	)!;
 	const library = await compileTsrxModule({
-		filename: 'src/Library.tsrx',
+		filename: 'src/Library.tsui',
 		source: `
-import { LibrarySong } from './LibrarySong.tsrx';
+import { LibrarySong } from './LibrarySong.tsui';
 
 export function Library({ songOne, onSelectOne }) @{
 	<LibrarySong song={songOne} onSelect={onSelectOne} />
@@ -110,10 +110,10 @@ export function Library({ songOne, onSelectOne }) @{
 	);
 
 	const app = await compileTsrxModule({
-		filename: 'src/App.tsrx',
+		filename: 'src/App.tsui',
 		source: `
 import { state } from '@markless/core';
-import { Library } from './Library.tsrx';
+import { Library } from './Library.tsui';
 
 export function App() @{
 	let song = state({ name: 'Cedar' });
@@ -145,7 +145,7 @@ export function App() @{
 
 test('an imported child projection does not demand an opaque children capture', async () => {
 	const card = await compileTsrxModule({
-		filename: 'src/Card.tsrx',
+		filename: 'src/Card.tsui',
 		source: `
 export function Card({ children }) @{
 	<section>{children}</section>
@@ -157,9 +157,9 @@ export function Card({ children }) @{
 		symbol.captureSlots.some((slot) => slot.propName === 'children'),
 	)!;
 	const page = await compileTsrxModule({
-		filename: 'src/Page.tsrx',
+		filename: 'src/Page.tsui',
 		source: `
-import { Card } from './Card.tsrx';
+import { Card } from './Card.tsui';
 
 export function Page() @{
 	<Card><p>Projected content</p></Card>
@@ -209,7 +209,7 @@ function Second({ label }: { label: string }) @{
 		expect.objectContaining({
 			componentId: expect.stringMatching(/^component:/),
 			componentName: 'First',
-			sourceSpan: expect.objectContaining({ filename: 'src/CaptureSlots.tsrx' }),
+			sourceSpan: expect.objectContaining({ filename: 'src/CaptureSlots.tsui' }),
 		}),
 	);
 	expect(first).toEqual(
@@ -218,7 +218,7 @@ function Second({ label }: { label: string }) @{
 			localName: 'label',
 			propPath: ['label'],
 			bindingId: expect.stringMatching(/^binding:/),
-			sourceSpan: expect.objectContaining({ filename: 'src/CaptureSlots.tsrx' }),
+			sourceSpan: expect.objectContaining({ filename: 'src/CaptureSlots.tsui' }),
 		}),
 	);
 	expect(second).toEqual(
@@ -237,7 +237,7 @@ function Second({ label }: { label: string }) @{
 				componentName: 'First',
 				graphNodeId: 'prop:props',
 				path: ['label'],
-				sourceSpan: expect.objectContaining({ filename: 'src/CaptureSlots.tsrx' }),
+				sourceSpan: expect.objectContaining({ filename: 'src/CaptureSlots.tsui' }),
 			}),
 			expect.objectContaining({
 				bindingId: second?.bindingId,
@@ -332,7 +332,7 @@ export function App() @{
 
 test('sibling child computed derives read their instance-bound prop capture', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/ComputedCaptureSiblings.tsrx',
+		filename: 'src/ComputedCaptureSiblings.tsui',
 		source: `
 import { computed, state } from '@markless/core';
 
@@ -408,19 +408,9 @@ export function App() @{
 			],
 		}),
 	);
-	expect(rows).toEqual([
-		expect.objectContaining({
-			componentEdgePath: ['component-edge:0'],
-			captureSlots: [
-				expect.objectContaining({
-					route: expect.objectContaining({
-						kind: 'graph-reference',
-						graphNodeId: 'state:sidebarOpen',
-					}),
-				}),
-			],
-		}),
-	]);
+	// The write is handed its value, so no place needs code of its own.
+	expect(rows).toEqual([]);
+
 });
 
 test('a named component-local arrow classifies as a callback and captures its body', async () => {
@@ -624,7 +614,7 @@ export function App() @{
 
 test('an imported update-only capture classifies an absent prop as undefined', async () => {
 	const child = await compileTsrxModule({
-		filename: 'src/OptionalFrame.tsrx',
+		filename: 'src/OptionalFrame.tsui',
 		source: `
 export function OptionalFrame({ info }) @{
 	@if (info) { <span>{info.owner.name}</span> }
@@ -636,9 +626,9 @@ export function OptionalFrame({ info }) @{
 		(symbol) => symbol.kind === 'dom-update' && symbol.captureSlots[0]?.propName === 'info',
 	)!;
 	const parent = await compileTsrxModule({
-		filename: 'src/Page.tsrx',
+		filename: 'src/Page.tsui',
 		source: `
-import { OptionalFrame } from './OptionalFrame.tsrx';
+import { OptionalFrame } from './OptionalFrame.tsui';
 
 export function Page() @{
 	<OptionalFrame />
@@ -917,7 +907,7 @@ export function App() @{
 						kind: 'unsupported-opaque',
 						componentEdgeId: 'component-edge:0',
 						expression: 'makeFormatter()',
-						sourceSpan: expect.objectContaining({ filename: 'src/CaptureSlots.tsrx' }),
+						sourceSpan: expect.objectContaining({ filename: 'src/CaptureSlots.tsui' }),
 					}),
 				],
 			}),
@@ -931,7 +921,7 @@ export function App() @{
 			componentName: 'Child',
 			propName: 'formatter',
 			source: 'makeFormatter()',
-			primarySpan: expect.objectContaining({ filename: 'src/CaptureSlots.tsrx' }),
+			primarySpan: expect.objectContaining({ filename: 'src/CaptureSlots.tsui' }),
 		}),
 	]);
 });

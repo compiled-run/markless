@@ -34,7 +34,7 @@ elements (`el={[otp.itemEls, mine]}`) and asks it two questions:
 
 So writing six boxes gives a six-character code, adding a seventh next sprint
 changes nothing else at the call site, and reordering or looping the boxes
-cannot make a box lie about its place. `derived-length.tsrx` is the dedicated
+cannot make a box lie about its place. `derived-length.tsui` is the dedicated
 witness: five boxes, nothing anywhere saying five, `onComplete` silent at four
 characters and firing at the fifth.
 
@@ -54,7 +54,7 @@ read path has to be statically resolvable.
 
 A box out of a construct arm used to be the hole in this: the length was a
 shared cell each box wrote as it rendered, and that write was dropped inside an
-arm, so `items-from-data.tsrx` (`@for`) and `armed-length.tsrx` (`@if`) painted
+arm, so `items-from-data.tsui` (`@for`) and `armed-length.tsui` (`@if`) painted
 their boxes and left the length at `0`. The roster has no such gap — an arm is
 just another place a box can stand — and the three rows pinned on it are green
 and un-skipped.
@@ -164,7 +164,7 @@ paints them, and they count. An arm
 that **flips** is refused at compile time: `<otp.item>` inside `@if (someState)`
 fails the module with `MARKLESS_BRANCH_ARM_UPDATE_UNSUPPORTED` — "cannot be
 rebuilt when ... changes because `<otp.item>` has to run to produce its content".
-That is a framework limit, not a family one, so `armed-length.tsrx` decides its
+That is a framework limit, not a family one, so `armed-length.tsui` decides its
 arm from a module constant and this note carries the verdict instead of a red
 row.
 

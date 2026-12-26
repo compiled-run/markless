@@ -7,7 +7,7 @@ import { compileTsrxModule } from '../src/index.ts';
 
 async function compilePage(params: string) {
 	return await compileTsrxModule({
-		filename: 'pages/repo.tsrx',
+		filename: 'pages/repo.tsui',
 		source: `import { computed } from '@markless/core';
 import { fetchView, pickRepo } from './lib.ts';
 
@@ -33,7 +33,7 @@ test('linked definitions identify the prop:props cell', async () => {
 
 test('an identifier parameter shares the prop:props cell', async () => {
 	const result = await compileTsrxModule({
-		filename: 'pages/whole-props.tsrx',
+		filename: 'pages/whole-props.tsui',
 		source: `import { computed } from '@markless/core';
 import { fetchView } from './lib.ts';
 
@@ -56,7 +56,7 @@ test('pages without props publish no prop cell', async () => {
 
 test('prop-dependent computeds publish linked graph metadata and the per-instance SSR remap hook', async () => {
 	const result = await compileTsrxModule({
-		filename: 'pages/computed-prop-chain.tsrx',
+		filename: 'pages/computed-prop-chain.tsui',
 		source: `import { computed, state } from '@markless/core';
 
 function Child({ input }) @{
@@ -86,7 +86,7 @@ export default function Page() @{
 
 test('capture routes hand parent state through linked child prop metadata and SSR', async () => {
 	const result = await compileTsrxModule({
-		filename: 'pages/state-prop-handoff.tsrx',
+		filename: 'pages/state-prop-handoff.tsui',
 		source: `import { state } from '@markless/core';
 
 function Library({ libraryOpen }) @{
@@ -112,7 +112,7 @@ export default function Page() @{
 
 test('components without prop-dependent computeds do not import the SSR graph remapper', async () => {
 	const result = await compileTsrxModule({
-		filename: 'pages/presentational-child.tsrx',
+		filename: 'pages/presentational-child.tsui',
 		source: `function Child({ input }) @{
 	<output>{input}</output>
 }

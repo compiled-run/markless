@@ -1,8 +1,8 @@
-import Subtitle from '../../components/docs/subtitle.tsrx';
-import PageMeta from '../../components/page-meta.tsrx';
-import SiteNavbar from '../../components/docs/navbar/site-navbar.tsrx';
-import Sidebar from '../../components/docs/sidebar.tsrx';
-import TourFigure from '../../components/figures/repo-tour/tour-figure.tsrx';
+import Subtitle from '../../components/docs/subtitle.tsui';
+import PageMeta from '../../components/page-meta.tsui';
+import SiteNavbar from '../../components/docs/navbar/site-navbar.tsui';
+import Sidebar from '../../components/docs/sidebar.tsui';
+import TourFigure from '../../components/figures/repo-tour/tour-figure.tsui';
 
 <SiteNavbar />
 <Sidebar />
@@ -11,7 +11,7 @@ import TourFigure from '../../components/figures/repo-tour/tour-figure.tsrx';
 
 <PageMeta time="2 min" assumes="nothing" />
 
-<Subtitle text="The Markless repo is one pnpm workspace whose packages form a pipeline: half of them compile your .tsrx files before your app runs, and half run the result." terms="compile" />
+<Subtitle text="The Markless repo is one pnpm workspace whose packages form a pipeline: half of them compile your .tsui files before your app runs, and half run the result." terms="compile" />
 
 ```bash title="Terminal"
 $ ls packages
@@ -19,11 +19,11 @@ analyzer  bundler  cli  compiler  core  headless  router
 runtime  serializer  vitest-browser  web
 ```
 
-**`core`** is the one package an app imports. The rest either turn a `.tsrx` file into code before your app runs, or run that code.
+**`core`** is the one package an app imports. The rest either turn a `.tsui` file into code before your app runs, or run that code.
 
 ## Follow one file through the repo
 
-A *pipeline* is a chain where each package hands its output to the next. Press **Next stop**, or use the arrow keys, to follow `map.tsrx` from the code you write to a live page:
+A *pipeline* is a chain where each package hands its output to the next. Press **Next stop**, or use the arrow keys, to follow `map.tsui` from the code you write to a live page:
 
 <TourFigure />
 
@@ -33,9 +33,9 @@ A *pipeline* is a chain where each package hands its output to the next. Press *
 
 ## The rest of the repo holds specs, demos and this site
 
-- `specs/` holds the behavior contract, `.ruler/` the agent rules and skills, and `docs/` the CI process.
+- `docs/specs/` holds the behavior contract, `.ruler/` the agent rules and skills, and `docs/` the CI process.
 - `demos/` holds demo apps, `scripts/` the CI, release and benchmark tools, and `website/` this site.
 
-Start at `specs/framework-design.md`. `CONTRIBUTING.md` lists `goals/`, `dist/` and `.witness/` as local or generated output, so skip them while you read.
+Start at `docs/specs/framework-design.md`. `CONTRIBUTING.md` lists `goals/`, `dist/` and `.witness/` as local or generated output, so skip them while you read.
 
 [Dev setup](/contributing/dev-setup) gets every package building on your machine.

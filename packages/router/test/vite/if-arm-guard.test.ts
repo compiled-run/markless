@@ -51,7 +51,7 @@ export function Box({ children }: { readonly children?: unknown }) @{
 // One page per shape: each puts a helper call over the async value in an arm the server does not take.
 const asyncArm = (id: string, arms: string) => `import { computed, state } from '@markless/core';
 import { find, label } from '../lookup.ts';
-import { Box, Name } from '../parts.tsrx';
+import { Box, Name } from '../parts.tsui';
 
 export default function Page() @{
 	let id = state('${id}');
@@ -85,10 +85,10 @@ const asyncShapes: Record<string, string> = {
 
 const pages: Record<string, string> = {
 	...Object.fromEntries(
-		Object.entries(asyncShapes).map(([shape, arms]) => [`async-${shape}.tsrx`, asyncArm('missing', arms)]),
+		Object.entries(asyncShapes).map(([shape, arms]) => [`async-${shape}.tsui`, asyncArm('missing', arms)]),
 	),
-	'async-flip.tsrx': asyncArm('a', `${NONE}<><p><Name name={label(found)} /></p><p title={label(found)}>{label(found)}</p></> }`),
-	'row-arm.tsrx': `import { computed, state } from '@markless/core';
+	'async-flip.tsui': asyncArm('a', `${NONE}<><p><Name name={label(found)} /></p><p title={label(found)}>{label(found)}</p></> }`),
+	'row-arm.tsui': `import { computed, state } from '@markless/core';
 import { find, label } from '../lookup.ts';
 
 export default function RowArm() @{
@@ -115,9 +115,9 @@ export default function RowArm() @{
 	</main>
 }
 `,
-	'sync-prop.tsrx': `import { state } from '@markless/core';
+	'sync-prop.tsui': `import { state } from '@markless/core';
 import { label } from '../lookup.ts';
-import { Name } from '../parts.tsrx';
+import { Name } from '../parts.tsui';
 
 export default function SyncProp() @{
 	let found = state<{ name: string; tags: string[] } | null>({ name: 'ada', tags: [] });
@@ -132,7 +132,7 @@ export default function SyncProp() @{
 	</article>
 }
 `,
-	'guarded.tsrx': `import { computed, storage } from '@markless/core';
+	'guarded.tsui': `import { computed, storage } from '@markless/core';
 
 export default function Guarded() @{
 	let saved = storage('guarded', '{"title":"First"}');
@@ -150,7 +150,7 @@ export default function Guarded() @{
 	</main>
 }
 `,
-	'profile.tsrx': `import { state } from '@markless/core';
+	'profile.tsui': `import { state } from '@markless/core';
 
 export default function Profile() @{
 	let person = state<{ name: { first: string }; age: number } | null>({ name: { first: 'ada' }, age: 36 });
@@ -168,7 +168,7 @@ export default function Profile() @{
 	</article>
 }
 `,
-	'absent.tsrx': `import { state } from '@markless/core';
+	'absent.tsui': `import { state } from '@markless/core';
 
 export default function Absent() @{
 	let item = state<{ label: string } | undefined>(undefined);
@@ -194,9 +194,9 @@ import { router } from '@markless/router/vite';
 
 export default { plugins: [markless(), router()] };
 `,
-		'document.tsrx': document,
+		'document.tsui': document,
 		'lookup.ts': lookup,
-		'parts.tsrx': parts,
+		'parts.tsui': parts,
 		...Object.fromEntries(Object.entries(pages).map(([path, source]) => [`pages/${path}`, source])),
 	};
 	for (const [path, source] of Object.entries(files)) {

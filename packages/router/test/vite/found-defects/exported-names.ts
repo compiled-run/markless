@@ -14,22 +14,22 @@ const values = ['array 1', 'map 1', 'record First,Card', 'route /card', 'functio
 
 export const exportedNames: FoundDefects = {
 	files: {
-		'lib/exported/list.tsrx': `${card}export { Card as Listed };`,
-		'lib/exported/default.tsrx': `${card}export default Card;`,
-		'lib/exported/const.tsrx': `${card}export const Renamed = Card;`,
-		'lib/exported/barrel.ts': `export { Listed as Barrel } from './list.tsrx';`,
-		'lib/exported/star.ts': `export * from './const.tsrx';`,
-		'lib/exported/handed.tsrx': `import { Listed } from './list.tsrx';
+		'lib/exported/list.tsui': `${card}export { Card as Listed };`,
+		'lib/exported/default.tsui': `${card}export default Card;`,
+		'lib/exported/const.tsui': `${card}export const Renamed = Card;`,
+		'lib/exported/barrel.ts': `export { Listed as Barrel } from './list.tsui';`,
+		'lib/exported/star.ts': `export * from './const.tsui';`,
+		'lib/exported/handed.tsui': `import { Listed } from './list.tsui';
 export function Zero() @{ <i>wrong</i> }
 export { Listed as Handed };`,
-		'lib/exported/same.tsrx': `${card}const Row = Card;
+		'lib/exported/same.tsui': `${card}const Row = Card;
 export function Same() @{ <Row name="same" /> }`,
-		'lib/exported/parts.tsrx': `${card}const parts = { Row: Card };
+		'lib/exported/parts.tsui': `${card}const parts = { Row: Card };
 export function Parts() @{ <parts.Row name="parts" /> }`,
-		'lib/exported/imported.tsrx': `import { Listed } from './list.tsrx';
+		'lib/exported/imported.tsui': `import { Listed } from './list.tsui';
 const Row = Listed;
 export function Imported() @{ <Row name="imported" /> }`,
-		'lib/exported/values.tsrx': `${card}const list = [Card];
+		'lib/exported/values.tsui': `${card}const list = [Card];
 const byName = new Map([['card', Card]]);
 const record: Record<string, unknown> = { First, Card };
 export const routes = [{ path: '/card', page: Card }];
@@ -45,9 +45,9 @@ export function Values() @{
 		<li>body {own.length}</li>
 	</ul>
 }`,
-		'lib/exported/picked.tsrx': `import { state } from '@markless/core';
-import { Listed } from './list.tsrx';
-import * as cards from './const.tsrx';
+		'lib/exported/picked.tsui': `import { state } from '@markless/core';
+import { Listed } from './list.tsui';
+import * as cards from './const.tsui';
 ${card.slice(card.indexOf('export function First'))}
 const list = [First, Card];
 const by = { listed: Listed, deep: [Card] };
@@ -68,20 +68,20 @@ export function Picked() @{
 		@if (open) { <Own name="later" /> }
 	</div>
 }`,
-		'pages/component-picks.tsrx': `import { Picked } from '../lib/exported/picked.tsrx';
+		'pages/component-picks.tsui': `import { Picked } from '../lib/exported/picked.tsui';
 export default function Page() @{ <main><Picked /></main> }`,
-		'pages/component-values.tsrx': `import { Values } from '../lib/exported/values.tsrx';
+		'pages/component-values.tsui': `import { Values } from '../lib/exported/values.tsui';
 export default function Page() @{ <main><Values /></main> }`,
-		'pages/exported-names.tsrx': `import { Listed } from '../lib/exported/list.tsrx';
-import Defaulted from '../lib/exported/default.tsrx';
-import { Renamed } from '../lib/exported/const.tsrx';
-import * as parts from '../lib/exported/list.tsrx';
+		'pages/exported-names.tsui': `import { Listed } from '../lib/exported/list.tsui';
+import Defaulted from '../lib/exported/default.tsui';
+import { Renamed } from '../lib/exported/const.tsui';
+import * as parts from '../lib/exported/list.tsui';
 import { Barrel } from '../lib/exported/barrel.ts';
 import { Renamed as Starred } from '../lib/exported/star.ts';
-import { Handed } from '../lib/exported/handed.tsrx';
-import { Same } from '../lib/exported/same.tsrx';
-import { Parts } from '../lib/exported/parts.tsrx';
-import { Imported } from '../lib/exported/imported.tsrx';
+import { Handed } from '../lib/exported/handed.tsui';
+import { Same } from '../lib/exported/same.tsui';
+import { Parts } from '../lib/exported/parts.tsui';
+import { Imported } from '../lib/exported/imported.tsui';
 export default function Page() @{
 	<main>
 		<Listed name="list" />

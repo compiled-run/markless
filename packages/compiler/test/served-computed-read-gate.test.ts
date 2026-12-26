@@ -38,7 +38,7 @@ export function Thumb() @{
 
 async function ssr(source: string) {
 	const compiled = await compileTsrxModule({
-		filename: 'src/slider.tsrx',
+		filename: 'src/slider.tsui',
 		source,
 		buildId: 'build',
 		resolverId: 'resolver',
@@ -56,7 +56,7 @@ test('the computed a handler reads is served, and the one it does not read is no
 	const source = await ssr(HANDLER_READS_COMPUTED);
 
 	expect(source).toContain(
-		'marklessSsrServeComputed(marklessSsrPayloadState, marklessSsrRenderStateValues, ["shared:src/slider.tsrx#slider/computed:percent"]);',
+		'marklessSsrServeComputed(marklessSsrPayloadState, marklessSsrRenderStateValues, ["shared:src/slider.tsui#slider/computed:percent"]);',
 	);
 	// `label` is rendered but no handler reads it, so it carries no served value.
 	expect(source).not.toContain('"computed:label"]');
@@ -96,7 +96,7 @@ export function Thumb() @{
 
 	expect(source).toContain('#slider/computed:percent",(({read})');
 	expect(source).toContain(
-		'marklessSsrServeComputed(marklessSsrPayloadState, marklessSsrRenderStateValues, ["shared:src/slider.tsrx#slider/computed:percent"]);',
+		'marklessSsrServeComputed(marklessSsrPayloadState, marklessSsrRenderStateValues, ["shared:src/slider.tsui#slider/computed:percent"]);',
 	);
 });
 
@@ -147,7 +147,7 @@ export function Picks() @{
 
 test('a CSR mount keeps the value of a computed a keyed @for repeats', async () => {
 	const compiled = await compileTsrxModule({
-		filename: 'src/rows.tsrx',
+		filename: 'src/rows.tsui',
 		source: `
 import { computed, state } from '@markless/core';
 

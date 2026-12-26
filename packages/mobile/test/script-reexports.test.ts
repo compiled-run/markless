@@ -23,7 +23,7 @@ const readModule = (specifier: string) => {
 describe('a module that exports a name it imports', () => {
 	it('gives the imported value, renamed or whole namespace, as the browser does', async () => {
 		const built = await compileNativeComponent({
-			filename: 'app/App.tsrx',
+			filename: 'app/App.tsui',
 			source: `import { state } from '@markless/core';
 import * as relay from './relay.ts';
 export default function App() @{

@@ -14,7 +14,7 @@ vi.mock('@markless/compiler', async (importOriginal) => ({
 }));
 
 test('a failing provisional compile never masks the transform diagnostic', async () => {
-	const filename = '/workspace/app/src/Broken.tsrx';
+	const filename = '/workspace/app/src/Broken.tsui';
 	const source = `import { state } from '@markless/core';
 export function Broken( @{ <p>x</p> }`;
 

@@ -104,7 +104,7 @@ test.each([
 ])(
 	'a state() starting from %s fails the build by name, not with an internal error or a failing page',
 	async (_shape, seed, derived) => {
-		const seeded = await writeApp({ 'pages/seeded.tsrx': asyncSeededPage(seed, derived) });
+		const seeded = await writeApp({ 'pages/seeded.tsui': asyncSeededPage(seed, derived) });
 		try {
 			const inOneProcess = process.env.MARKLESS_CLIENT_BUILD_PROCESS;
 			// One process puts the compiler's error in the thrown message.

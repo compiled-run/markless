@@ -9,8 +9,8 @@ import {
 	findTsrxOnlyNodeType,
 	parseEmissionSource,
 	printEmittedModule,
-	type EmissionNode,
 } from '../src/passes/emit-codegen.ts';
+import { withUnloweredComponent } from './unlowered-emission.ts';
 import {
 	buildBehaviorEmission,
 	canEmitBehaviorModule,
@@ -39,7 +39,7 @@ const FIXTURES: ReadonlyArray<Fixture> = [
 		// only form that emits `const inputs = [];` and calls the factory result
 		// without a spread.
 		name: 'inline-arrow-no-inputs',
-		filename: '/workspace/app/src/InlineArrow.tsrx',
+		filename: '/workspace/app/src/InlineArrow.tsui',
 		source: `
 export function App() @{
 	<canvas attach={(el) => { el.dataset.ready = 'yes'; }} />
@@ -54,7 +54,7 @@ export function App() @{
 		// whole `function` declaration is spliced into an initializer position,
 		// so the text path has to parenthesize it and the printer does not.
 		name: 'same-file-factory',
-		filename: '/workspace/app/src/BehaviorFactory.tsrx',
+		filename: '/workspace/app/src/BehaviorFactory.tsui',
 		source: `
 import { state } from '@markless/core';
 
@@ -77,7 +77,7 @@ export function App() @{
 		// An imported factory: the only shape that emits an import, and the shape
 		// whose `functionSource` is a bare identifier rather than a function.
 		name: 'imported-factory',
-		filename: '/workspace/app/src/Imported.tsrx',
+		filename: '/workspace/app/src/Imported.tsui',
 		source: `
 import { installRow } from './row-behavior.ts';
 
@@ -93,7 +93,7 @@ export function App() @{
 		// An aliased default import, to cover the other two `moduleImportNode`
 		// shapes the behavior emitter can reach.
 		name: 'default-import-factory',
-		filename: '/workspace/app/src/DefaultImport.tsrx',
+		filename: '/workspace/app/src/DefaultImport.tsui',
 		source: `
 import installDefault from './default-behavior.ts';
 
@@ -280,21 +280,14 @@ test('every printed behavior module carries a non-null source map naming the aut
 	}
 });
 
-test('the TSRX-node assertion is live at this site', async () => {
+test('the TSUI-node assertion is live at this site', async () => {
 	const fixture = FIXTURES[0]!;
 	const paths = await bothPaths(fixture);
 	const clean = buildBehaviorEmission(paths.input);
 
 	expect(findTsrxOnlyNodeType(clean.program)).toBeNull();
 
-	const program = clean.program as unknown as { readonly body: EmissionNode[] };
-	const poisoned = {
-		...clean,
-		program: {
-			...program,
-			body: [...program.body, { type: 'JSXCodeBlock' } as EmissionNode],
-		} as unknown as EmissionNode,
-	};
+	const poisoned = withUnloweredComponent(clean);
 
 	expect(() => printEmittedModule(poisoned)).toThrowError(EmissionDiagnosticError);
 	try {

@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import { collectTsrxModuleDiagnostics, compileTsrxModule } from '../src/index.ts';
 
-async function compile(source: string, filename = 'src/stars.tsrx') {
+async function compile(source: string, filename = 'src/stars.tsui') {
 	return compileTsrxModule({ filename, source, symbols: [] });
 }
 

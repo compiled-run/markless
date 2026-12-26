@@ -106,6 +106,31 @@ test('HEAD at a GET endpoint answers as GET, without a body', async () => {
 	expect(head.bytes).toBe(0);
 });
 
+test('HEAD at a GET endpoint beside a catch-all is answered by the GET endpoint, and a .query file answers QUERY', async () => {
+	const answer = (name: string) =>
+		`export default () => new Response('${name}', { headers: { 'x-answered-by': '${name}' } });\n`;
+	const root = await app({
+		'api/shop/stock.get.ts': answer('stock.get'),
+		'api/shop/[...x].ts': answer('catch-all'),
+		'api/shop/search.query.ts': answer('search.query'),
+	});
+	await buildFixture({ root });
+	const built = await startBuiltServer(join(root, '.output/server/index.mjs'), {
+		env: { PATH: process.env.PATH, HOST: '127.0.0.1' },
+	});
+	const answeredBy = async (path: string, method: string) =>
+		(await fetch(`${built.origin}${path}`, { method })).headers.get('x-answered-by');
+	try {
+		expect(await answeredBy('/api/shop/stock', 'GET')).toBe('stock.get');
+		expect(await answeredBy('/api/shop/stock', 'HEAD')).toBe('stock.get');
+		expect(await answeredBy('/api/shop/stock', 'DELETE')).toBe('catch-all');
+		expect(await answeredBy('/api/shop/search', 'QUERY')).toBe('search.query');
+		expect(await answeredBy('/api/shop/other', 'HEAD')).toBe('catch-all');
+	} finally {
+		await built.close();
+	}
+}, 120_000);
+
 test('an address no endpoint answers stays 404 and a wrong method 405 once Nitro also routes a websocket', async () => {
 	const root = await app({
 		'live.ts': "export default { websocket: {}, fetch: () => new Response('live') };\n",
@@ -126,6 +151,17 @@ test('an address no endpoint answers stays 404 and a wrong method 405 once Nitro
 		await live.close();
 	}
 }, 120_000);
+
+test.each([undefined, { features: { websocket: true } }])(
+	'a .ws endpoint file stops the build and names the file, with nitro %o',
+	async (nitro) => {
+		const root = await app({ 'api/live.ws.ts': 'export default {};\n' });
+		await expect(buildFixture({ root, ...(nitro && { nitro }) })).rejects.toThrow(
+			'Markless does not support .ws files yet, so api/live.ws.ts cannot answer websockets.',
+		);
+	},
+	120_000,
+);
 
 test('a link to a page under /api navigates by fragment and the page resumes', async () => {
 	const tab = await browser!.newPage();
@@ -153,7 +189,7 @@ test('the build stops when a page and an endpoint answer one address', async () 
 		'api/index.ts': 'export default function index() {\n\treturn Response.json({});\n}\n',
 	});
 	await expect(buildFixture({ root })).rejects.toThrow(
-		'Route conflict: /api is answered by both a page and an endpoint:\n- pages/api/index.tsrx\n- api/index.ts',
+		'Route conflict: /api is answered by both a page and an endpoint:\n- pages/api/index.tsui\n- api/index.ts',
 	);
 });
 

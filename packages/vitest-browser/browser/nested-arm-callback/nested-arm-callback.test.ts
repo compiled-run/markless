@@ -1,8 +1,8 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import LoudPage from './loud-page.tsrx';
-import OneFilePage from './one-file-page.tsrx';
-import Page from './page.tsrx';
+import LoudPage from './loud-page.tsui';
+import OneFilePage from './one-file-page.tsui';
+import Page from './page.tsui';
 
 // A component passes a callback to a child two @ifs deep: the press runs it.
 

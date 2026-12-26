@@ -120,7 +120,7 @@ describe('analyzer contracts', () => {
 			build: { debugEnabled: true, marklessSha: 'abc', artifactHash: 'def' },
 			actions: [
 				{
-					routeFile: 'pages/index.tsrx',
+					routeFile: 'pages/index.tsui',
 					fixtureUrlId: 'home',
 					actionId: 'bootstrap',
 					startedAt: '2026-07-10T00:00:00.000Z',
@@ -291,7 +291,7 @@ describe('analyzer contracts', () => {
 			reset: { mode: 'none' },
 		};
 		const route = {
-			routeFile: 'pages/index.tsrx',
+			routeFile: 'pages/index.tsui',
 			fixtureUrls: [{ id: 'home', url: '/#/' }],
 			apiContracts: [],
 			actions: [action],
@@ -335,7 +335,7 @@ describe('analyzer contracts', () => {
 			}),
 		).toThrow(/fixtureUrlId.*missing/i);
 		expect(() =>
-			assertMatrixFileSetEquality(valid as never, ['pages/index.tsrx']),
+			assertMatrixFileSetEquality(valid as never, ['pages/index.tsui']),
 		).not.toThrow();
 		expect(() => assertMatrixFileSetEquality(valid as never, ['pages/other.mdx'])).toThrow(
 			/missing=.*other.*stale=.*index/i,

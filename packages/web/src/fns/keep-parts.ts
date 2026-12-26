@@ -4,14 +4,14 @@ import {
 	PROTOCOL_PROP_GRAPH_NODE_PREFIX,
 	PROTOCOL_PROPS_GRAPH_NODE_ID,
 } from '@markless/serializer';
-import { PROTOCOL_EVENT_HOST_ATTRIBUTE } from '../../../serializer/src/protocol-event-host.ts';
+import { PROTOCOL_EVENT_HOST_ATTRIBUTE } from '../../../serializer/src/protocol/event-host.ts';
 import {
 	PROTOCOL_KEEP_ATTRIBUTE,
 	PROTOCOL_KEEP_INSTANCE_ATTRIBUTE,
 	PROTOCOL_OWN_ATTRIBUTE,
 	PROTOCOL_VARY_ATTRIBUTE,
 	PROTOCOL_VARY_TEXT,
-} from '../../../serializer/src/protocol-keep.ts';
+} from '../../../serializer/src/protocol/keep.ts';
 import { KEEP_PARTS_HOOK, type KeepParts } from './keep-parts-hook.ts';
 
 export {

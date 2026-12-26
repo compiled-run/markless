@@ -5,7 +5,7 @@ import { marklessClient } from '../src/rolldown.ts';
 import { transformTsrxModule } from '../src/transform.ts';
 import { callBuildStart, callLoad, callResolveId, callTransform } from './helpers.ts';
 
-const filename = '/workspace/app/pages/tabs.tsrx';
+const filename = '/workspace/app/pages/tabs.tsui';
 
 const page = `import { state } from '@markless/core';
 export default function Tabs() @{
@@ -66,10 +66,10 @@ test('a sibling first pass never replaces a module its source already published'
 		expect(state.virtualModules.get(module.id)?.source, module.id).toContain('// relinked');
 });
 
-const parentFilename = '/workspace/app/pages/columns.tsrx';
-const childFilename = '/workspace/app/components/HeaderCell.tsrx';
+const parentFilename = '/workspace/app/pages/columns.tsui';
+const childFilename = '/workspace/app/components/HeaderCell.tsui';
 const parent = `import { state } from '@markless/core';
-import { HeaderCell } from '../components/HeaderCell.tsrx';
+import { HeaderCell } from '../components/HeaderCell.tsui';
 export default function Columns() @{
 	let sort = state('');
 	<section>
@@ -84,14 +84,14 @@ const child = `export function HeaderCell({ label, onSort }) @{
 test('a payload load waits for its owner to finish linking', async () => {
 	const firstPass = await transformTsrxModule({
 		filename: parentFilename,
-		moduleId: 'pages/columns.tsrx',
+		moduleId: 'pages/columns.tsui',
 		source: parent,
 		environment: 'client',
 	});
 	const payload = firstPass.virtualModules.find((module) => module.type === 'payload')!;
 	const plugin = marklessClient();
 	const resolve = vi.fn(async (specifier: string) =>
-		specifier === '../components/HeaderCell.tsrx' ? { id: childFilename } : null,
+		specifier === '../components/HeaderCell.tsui' ? { id: childFilename } : null,
 	);
 	let earlyLoad: Promise<unknown> | undefined;
 	let loadedBeforeLink = false;

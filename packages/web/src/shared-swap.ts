@@ -1,7 +1,7 @@
 // Binds the next page of an in-place navigation, still off screen, to the document's live shared() instances.
 import type { ProtocolStatePayload, ProtocolViewPayload } from '@markless/serializer/protocol';
 import type { DomJournalResult } from '@markless/runtime';
-import { decodePayloadScriptsWithVersion } from '../../serializer/src/protocol-client.ts';
+import { decodePayloadScriptsWithVersion } from '../../serializer/src/protocol/client.ts';
 import { applyDirectJournalEntries } from './dom-journal-direct.ts';
 import { marklessInstanceScopedLoadSymbol } from './fns/instance-scope.ts';
 import { bindDefinitions, cloneValue, moduleHref, sameValue } from './fns/shared-instances.ts';
@@ -18,7 +18,7 @@ import {
 	hasLiveSharedDefinitions,
 	PROTOCOL_SHARED_INSTANCES_PROPERTY,
 	type ProtocolSharedInstances,
-} from '../../serializer/src/protocol-shared-instances.ts';
+} from '../../serializer/src/protocol/shared-instances.ts';
 
 import { wakeSharedContainer } from './fns/shared-instances.ts';
 

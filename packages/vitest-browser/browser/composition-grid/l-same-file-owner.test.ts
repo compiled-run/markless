@@ -1,6 +1,6 @@
 import { beforeEach, test } from 'vitest';
 import { render, renderSSR } from '../../src/index.ts';
-import SameFileOwnerPage from './l-same-file-owner-page.tsrx';
+import SameFileOwnerPage from './l-same-file-owner-page.tsui';
 import { installServer, resetServer, type Board } from './grid-server.ts';
 import { fullTimeline, type Shape } from './timeline.ts';
 

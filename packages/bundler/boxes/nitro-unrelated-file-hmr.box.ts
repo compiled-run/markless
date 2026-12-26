@@ -1,9 +1,9 @@
 import { box } from '@async/witness';
 
 const FIXTURE = 'fixtures/vite-nitro';
-const COMPONENT = `${FIXTURE}/components/counter.tsrx`;
-const UNRELATED = `${FIXTURE}/components/unrelated.tsrx`;
-const BADGE = `${FIXTURE}/components/badge.tsrx`;
+const COMPONENT = `${FIXTURE}/components/counter.tsui`;
+const UNRELATED = `${FIXTURE}/components/unrelated.tsui`;
+const BADGE = `${FIXTURE}/components/badge.tsui`;
 const WAIT = { timeoutMs: 20_000 };
 
 const component = (name: string, marker: string) =>
@@ -11,7 +11,7 @@ const component = (name: string, marker: string) =>
 
 export default box(
 	{
-		name: 'nitro dev hmr: a new .tsrx file no page imports reloads no page',
+		name: 'nitro dev hmr: a new .tsui file no page imports reloads no page',
 		tags: ['nitro', 'ssr', 'hmr', 'browser'],
 		modes: ['dev'],
 	},
@@ -46,7 +46,7 @@ export default box(
 			code
 				.replace(
 					"import { state } from '@markless/core';",
-					"import { state } from '@markless/core';\nimport Badge from './badge.tsrx';",
+					"import { state } from '@markless/core';\nimport Badge from './badge.tsui';",
 				)
 				.replace('\t</section>', '\t\t<Badge />\n\t</section>'),
 		);

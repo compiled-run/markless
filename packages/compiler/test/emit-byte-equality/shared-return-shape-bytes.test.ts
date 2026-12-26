@@ -31,7 +31,7 @@ export function FamNote() @{
 
 const emitted = async (returned: string) => {
 	const result = await compileTsrxModule({
-		filename: '/app/fam/fam.tsrx',
+		filename: '/app/fam/fam.tsui',
 		source: family(returned),
 		symbols: [],
 	});
@@ -52,6 +52,6 @@ test('the direct return and the wrapper that spreads it emit the same bytes', as
 test('the wrapper shape still carries its cells into the emitted render data', async () => {
 	// The equality above would also hold if both shapes emitted nothing.
 	const wrapped = await emitted('{ ...tones }');
-	expect(wrapped.renderDataModuleSource).toContain('shared:/app/fam/fam.tsrx#famState/state:tones');
+	expect(wrapped.renderDataModuleSource).toContain('shared:/app/fam/fam.tsui#famState/state:tones');
 	expect(wrapped.renderDataModuleSource).not.toContain('fam.tone');
 });

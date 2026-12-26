@@ -15,7 +15,7 @@ export default function Grid() @{
 `;
 
 function rowReads(header: string, props: string) {
-	const graph = buildSemanticGraphSync({ filename: 'grid.tsrx', source: list(header, props) });
+	const graph = buildSemanticGraphSync({ filename: 'grid.tsui', source: list(header, props) });
 	const edge = graph.componentEdges.find((candidate) => candidate.childComponentName === 'Cell')!;
 	const repeatId = graph.keyedRepeats[0]!.id;
 	return {
@@ -64,7 +64,7 @@ export default function Grid() @{
 	} @pending { <p>Loading</p> }
 }
 `;
-	const graph = buildSemanticGraphSync({ filename: 'grid.tsrx', source });
+	const graph = buildSemanticGraphSync({ filename: 'grid.tsui', source });
 	const prop = graph.componentEdges.find((edge) => edge.childComponentName === 'Cell')!.props[0]!;
 	expect('rowRead' in prop ? prop.rowRead : undefined).toBeUndefined();
 });

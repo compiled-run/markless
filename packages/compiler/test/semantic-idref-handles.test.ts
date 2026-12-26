@@ -9,7 +9,7 @@ import { IDREF_ATTRIBUTES } from '../src/passes/semantic-graph/idref-attributes.
 // the consuming emitter's lowering concern.
 
 async function graphOf(name: string, source: string) {
-	return await buildSemanticGraph({ filename: `src/${name}.tsrx`, source });
+	return await buildSemanticGraph({ filename: `src/${name}.tsui`, source });
 }
 
 const statics = (graph: Awaited<ReturnType<typeof buildSemanticGraph>>) =>
@@ -65,7 +65,7 @@ export function App() @{
 			componentName: 'App',
 			order: 0,
 			sourceSpan: {
-				filename: 'src/Idref.tsrx',
+				filename: 'src/Idref.tsui',
 				start: referenceStart,
 				end: referenceStart + 'label'.length,
 			},
@@ -145,7 +145,7 @@ export function App() @{
 			message:
 				'Cannot resolve aria-labelledby={label} because "label" is never bound with el={label} in this component.',
 			primarySpan: {
-				filename: 'src/Dangling.tsrx',
+				filename: 'src/Dangling.tsui',
 				start: referenceStart,
 				end: referenceStart + 'label'.length,
 			},
@@ -370,7 +370,7 @@ export function App() @{
 			severity: 'error',
 			title: 'One element() handle per IDREF attribute',
 			primarySpan: {
-				filename: 'src/MultiIdref.tsrx',
+				filename: 'src/MultiIdref.tsui',
 				start: valueStart,
 				end: valueStart + '[first, second]'.length,
 			},
@@ -540,8 +540,8 @@ export function Lab() @{
 	// registered before they rendered is the only thing that separates one
 	// rendered widget's id from another's.
 	expect(idSlots(graph)).toEqual([
-		['id', 'shared:src/SharedIdref.tsrx#wid/element:triggerEl'],
-		['for', 'shared:src/SharedIdref.tsrx#wid/element:triggerEl'],
+		['id', 'shared:src/SharedIdref.tsui#wid/element:triggerEl'],
+		['for', 'shared:src/SharedIdref.tsui#wid/element:triggerEl'],
 	]);
 	// Neither side is a value binding: the root's {children} is the only read.
 	expect(graph.templateReads.map((read) => read.source)).toEqual(['children']);

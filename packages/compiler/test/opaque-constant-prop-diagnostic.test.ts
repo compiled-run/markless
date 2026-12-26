@@ -16,7 +16,7 @@ async function compileParent(
 	importedModuleConstants?: Readonly<Record<string, Readonly<Record<string, unknown>>>>,
 ): Promise<CompileTsrxModuleResult> {
 	const child = await compileTsrxModule({
-		filename: 'src/Group.tsrx',
+		filename: 'src/Group.tsui',
 		source: groupSource,
 		symbols: [],
 	});
@@ -24,7 +24,7 @@ async function compileParent(
 		(symbol) => symbol.kind === 'dom-update' && symbol.source === 'group.title',
 	)!;
 	return compileTsrxModule({
-		filename: 'src/Sidebar.tsrx',
+		filename: 'src/Sidebar.tsui',
 		source,
 		symbols: [
 			{
@@ -52,7 +52,7 @@ function titleRoutes(result: CompileTsrxModuleResult): ReadonlyArray<CaptureSlot
 }
 
 const importedGroupsParent = `
-import { Group } from './Group.tsrx';
+import { Group } from './Group.tsui';
 import { GROUPS } from './groups.ts';
 
 export function Sidebar() @{
@@ -98,7 +98,7 @@ export function findGroup(id: string) { return GROUPS.find((group) => group.id =
 
 test('a same-file constant prop and a static index into it route as constants', async () => {
 	const parent = await compileParent(`
-import { Group } from './Group.tsrx';
+import { Group } from './Group.tsui';
 
 const SECTIONS = [
 	{ title: 'Intro', body: 'unused in the browser' },
@@ -118,7 +118,7 @@ export function Sidebar() @{
 
 test('runtime values and constants their module mutates are fixed at render, so the child keeps its own copy', async () => {
 	const computed = await compileParent(`
-import { Group } from './Group.tsrx';
+import { Group } from './Group.tsui';
 import { loadGroups } from './groups.ts';
 
 export function Sidebar() @{
@@ -126,7 +126,7 @@ export function Sidebar() @{
 }
 `);
 	const mutated = await compileParent(`
-import { Group } from './Group.tsrx';
+import { Group } from './Group.tsui';
 
 const SECTIONS = [{ title: 'Intro' }];
 SECTIONS.push({ title: 'Late' });
@@ -153,7 +153,7 @@ export function Sidebar() @{
 test('a runtime value over a prop the browser can change keeps the refusal, in plain words', async () => {
 	const live = await compileParent(`
 import { state } from '@markless/core';
-import { Group } from './Group.tsrx';
+import { Group } from './Group.tsui';
 
 function Panel({ groups }) @{
 	<Group group={groups.find((group) => group.title !== '')} />
@@ -183,7 +183,7 @@ export function Sidebar() @{
 test('a prop passed a keyed row value binds a DOM update, and a handler reads it from its row', async () => {
 	const rowParent = (expression: string) =>
 		compileParent(`
-import { Group } from './Group.tsrx';
+import { Group } from './Group.tsui';
 
 const SECTIONS = [{ id: 'intro', title: 'Intro' }, { id: 'outro', title: 'Outro' }];
 
@@ -201,7 +201,7 @@ export function Sidebar() @{
 	expect(opaqueDiagnostics(await rowParent('pick(section)'))).toHaveLength(1);
 
 	const child = await compileTsrxModule({
-		filename: 'src/Group.tsrx',
+		filename: 'src/Group.tsui',
 		source: `export function Group({ group }) @{
 	<button onClick={() => console.log(group.title)}>{group.title}</button>
 }`,
@@ -211,9 +211,9 @@ export function Sidebar() @{
 		(symbol) => symbol.kind === 'event-handler',
 	)!;
 	const handlerParent = await compileTsrxModule({
-		filename: 'src/Sidebar.tsrx',
+		filename: 'src/Sidebar.tsui',
 		source: `
-import { Group } from './Group.tsrx';
+import { Group } from './Group.tsui';
 const SECTIONS = [{ id: 'intro', title: 'Intro' }];
 export function Sidebar() @{
 	<nav>

@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render } from '../src/index.ts';
-import TelescopePanel from './fixtures/arm-flip-pending-hold.tsrx';
+import TelescopePanel from './fixtures/arm-flip-pending-hold.tsui';
 
 // Spec D8 (T116): pending is for first appearances only — and that includes
 // tier-3 branch FLIPS inside a settled arm. When a mutation re-runs the

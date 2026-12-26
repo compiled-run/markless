@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import SameModulePage from './same-module.tsrx';
-import SplitModulesPage from './split-modules.tsrx';
+import SameModulePage from './same-module.tsui';
+import SplitModulesPage from './split-modules.tsui';
 
 // A keyed row's item stores its prop in a subtree-scoped shared(); its click reads it back, rendered directly or as another component's children.
 afterEach(() => cleanup());

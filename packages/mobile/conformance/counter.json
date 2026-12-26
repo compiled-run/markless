@@ -17,7 +17,7 @@
 				"element": "main",
 				"parent": null,
 				"attributes": {
-					"class": "screen mk-u81dxg"
+					"class": "screen mk-jbs40g"
 				}
 			},
 			{
@@ -26,7 +26,7 @@
 				"element": "h1",
 				"parent": "h0",
 				"attributes": {
-					"class": "title mk-u81dxg"
+					"class": "title mk-jbs40g"
 				},
 				"defaultStyle": {
 					"bold": true,
@@ -49,7 +49,7 @@
 				"element": "button",
 				"parent": "h0",
 				"attributes": {
-					"class": "tap mk-u81dxg"
+					"class": "tap mk-jbs40g"
 				}
 			},
 			{

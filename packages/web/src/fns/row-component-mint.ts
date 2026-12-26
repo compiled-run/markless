@@ -51,8 +51,8 @@ import {
 	PROTOCOL_PAGE_SPACE_ID_PREFIXES,
 	PROTOCOL_PROPS_GRAPH_NODE_ID as PROPS,
 	protocolBoundSymbolBase,
-} from '../../../serializer/src/protocol-constants.ts';
-import { PROTOCOL_PROP_GRAPH_NODE_PREFIX as PROP } from '../../../serializer/src/protocol-prop-prefix.ts';
+} from '../../../serializer/src/protocol/constants.ts';
+import { PROTOCOL_PROP_GRAPH_NODE_PREFIX as PROP } from '../../../serializer/src/protocol/prop-prefix.ts';
 import type {
 	ElementHandleRegistry,
 	ResumeArmRegistration,
@@ -165,8 +165,8 @@ export type RowComponentMintApi = {
 		repeat: ResumeKeyedRepeatRecord,
 		parent: ResumeDomElement,
 		live: Map<unknown, ResumeRowRoot>,
-		servedItems?: ReadonlyMap<unknown, readonly [unknown, number]>,
-		registerRow?: (rowRoot: ResumeRowRoot, rowKey: unknown) => void,
+		servedItems?: ReadonlyMap<unknown, readonly [unknown, number, unknown?]>,
+		registerRow?: (rowRoot: ResumeRowRoot, rowKey: unknown, arms?: true) => void,
 	): Awaitable<() => Promise<void>>;
 };
 
@@ -174,6 +174,7 @@ export function marklessRowComponentMint(
 	renderData: ResumeRenderDataThunk | undefined,
 	graph?: RuntimeGraph,
 	host?: RowComponentMintHost,
+	withoutArms?: RowWithoutArms,
 ): RowComponentMintApi {
 	// Keyed by repeat, not by row key alone: two repeats over ONE collection are
 	// asked to build in the same tick and hold the same key, and one shared map
@@ -218,18 +219,7 @@ export function marklessRowComponentMint(
 			resolve(committed);
 		};
 	};
-	let surface: PrerenderDataSurface | undefined;
-	let surfacePromise: Promise<PrerenderDataSurface> | undefined;
-	const primeSurface = (): void => {
-		if (!renderData || surface || surfacePromise) return;
-		const answered = renderData();
-		if (!marklessIsThenable(answered)) {
-			surface = answered;
-			return;
-		}
-		surfacePromise = answered.then((loaded) => (surface = loaded));
-		void surfacePromise.catch(() => undefined);
-	};
+	let surface: Awaitable<PrerenderDataSurface> | undefined;
 	// The page is threaded in per container, so a record naming a component with
 	// no page behind it cannot be rendered at all - and a half-built list is
 	// worse than a loud refusal.
@@ -240,8 +230,7 @@ export function marklessRowComponentMint(
 				'MARKLESS_REPEAT_ROW_COMPONENT_SURFACE_MISSING',
 				'names a component row, but this container was resumed with no render-data surface to render it against.',
 			);
-		primeSurface();
-		return surface ?? surfacePromise!;
+		return (surface ??= marklessThen(renderData(), (loaded) => (surface = loaded)));
 	};
 	// The page's render data ships in the page's own pack, so the first row build evaluates it, not the mint's load.
 	void Promise.resolve(loadEvaluator()).catch(() => undefined);
@@ -368,13 +357,14 @@ export function marklessRowComponentMint(
 																rowIndex: from?.[1] ?? rowIndex,
 																outer: from?.[2],
 															}),
-													(before) => {
+													(before) => marklessThen(before && from && !moved && withoutArms?.(rowInput, from, liveRow), (still) => {
 														rendered.set(rowKey, [itemCopy(item), rowIndex, itemCopy(outer)]);
+														const [was, now, shown] = still || [before, after];
 														const writes =
-															!unregistered && before && (moved ? [] : rowWrites(rowGraph, parent, repeat, before, after, liveRow));
+															!unregistered && was && (moved ? [] : rowWrites(rowGraph, parent, repeat, was, now, liveRow, shown));
 														if (writes) {
 															wait(undefined);
-															return marklessThen(followRowItem(rowInput, after, from?.[0]), (write) => {
+															return marklessThen(followRowItem(rowInput, now, from?.[0]), (write) => {
 																uncommittedOf(live).kept.set(liveRow, { from, writes: write ? [...writes, write] : writes });
 															});
 														}
@@ -394,7 +384,7 @@ export function marklessRowComponentMint(
 															// A later write may have taken the row off the list.
 															place: () => live.get(rowKey) === liveRow && (place(), true),
 														});
-													},
+													}),
 												);
 											});
 										});
@@ -447,12 +437,7 @@ export function settledSymbol(load: (symbolId: string) => unknown): (symbolId: s
 	const settled = held;
 	return (symbolId) => {
 		if (settled.has(symbolId)) return settled.get(symbolId);
-		const answered = load(symbolId);
-		if (!marklessIsThenable(answered as never)) {
-			settled.set(symbolId, answered);
-			return answered;
-		}
-		return (answered as Promise<unknown>).then((symbol) => {
+		return marklessThen(load(symbolId), (symbol) => {
 			settled.set(symbolId, symbol);
 			return symbol;
 		});
@@ -518,17 +503,12 @@ type RowRegistration = RowComponentMintHost;
 let rowRenderQueue: Promise<unknown> | undefined;
 
 function oneRowRenderAtATime<T>(render: () => Awaitable<T>): Awaitable<T> {
-	const held = rowRenderQueue;
-	const answered = held ? held.then(render) : render();
-	if (!marklessIsThenable(answered as never)) return answered;
-	const queued = (answered as Promise<T>).then(
-		() => undefined,
-		() => undefined,
-	);
-	rowRenderQueue = queued;
-	void queued.then(() => {
+	const answered = marklessThen(rowRenderQueue, render);
+	if (!marklessIsThenable(answered)) return answered;
+	const release = () => {
 		if (rowRenderQueue === queued) rowRenderQueue = undefined;
-	});
+	};
+	const queued: Promise<unknown> = (rowRenderQueue = answered.then(release, release));
 	return answered;
 }
 
@@ -559,7 +539,19 @@ type ComponentRowInput = {
 	readonly registration: RowRegistration;
 	/** The wrapper's slot values, text slots first, as the repeat runtime reads them. */
 	readonly wrapperValues?: ReadonlyArray<unknown>;
+	/** What to render in place of the owner's own surface. */
+	readonly renders?: (owner: PrerenderDataSurface) => PrerenderDataSurface;
 };
+
+/** A row's old and new render without the arms that are drawn by themselves, and the nodes those arms show now. */
+export type RowWithoutArms = (
+	input: ComponentRowInput,
+	from: RenderedFrom,
+	live: ResumeRowRoot,
+) => Awaitable<
+	| readonly [before: RenderedComponentRow, after: RenderedComponentRow, shown: ReadonlyArray<ResumeDomNode>]
+	| undefined
+>;
 
 // A wrapper slot that reads page state is answered by the owning component's reader, as a template row's is.
 function wrapperSlotReader(
@@ -653,7 +645,7 @@ export function renderComponentRow(input: ComponentRowInput): Awaitable<Rendered
 								ownerProjectionView(view, projectionHostIds(chunks, projectionChunkId)),
 								idPrefix,
 							),
-						surface: owner.surface,
+						surface: input.renders?.(owner.surface) ?? owner.surface,
 						ownerComponentName: rowComponent.componentName,
 						...(rowComponent.rowChunkId
 							? { rowChunkId: rowComponent.rowChunkId }
@@ -844,6 +836,7 @@ function rowWrites(
 	before: RenderedComponentRow,
 	after: RenderedComponentRow,
 	live: ResumeRowRoot,
+	shown?: ReadonlyArray<ResumeDomNode>,
 ): Array<() => void> | undefined {
 	if (before.rendered.html === after.rendered.html) return [];
 	const parsed = (render: RenderedComponentRow) => {
@@ -864,7 +857,7 @@ function rowWrites(
 	const cell = follows && propCell;
 	const own = followedSites(propCell, next, after);
 	// An @if the child flips itself draws its new arm from the new item.
-	const flipped = new Set<ResumeDomNode>();
+	const flipped = new Set<ResumeDomNode>(shown);
 	if (cell)
 		for (const branch of next.branches) {
 			const was = old.branches.find(({ id }) => id === branch.id);
@@ -1081,7 +1074,7 @@ function renderedSitesDiffer(
 	const text = ownText(after, flipped);
 	if (
 		ownText(before, flipped) !== text &&
-		(!live || ownText(live) !== text) &&
+		(!live || ownText(live, flipped) !== text) &&
 		!followsText(before, after, written)
 	) {
 		if (![before, after, live].every(holdsOnlyText) || ownText(live!) !== ownText(before) || ownSite(after)) return true;
@@ -1090,7 +1083,7 @@ function renderedSitesDiffer(
 	if (repeatParents.has(before) || repeatParents.has(after)) return false;
 	const beforeChildren = childElements(before, flipped),
 		afterChildren = childElements(after, flipped),
-		liveChildren = live ? childElements(live) : [];
+		liveChildren = live ? childElements(live, flipped) : [];
 	if (beforeChildren.length !== afterChildren.length) return true;
 	const aligned = liveChildren.length === afterChildren.length;
 	return beforeChildren.some((child, at) =>
@@ -1146,27 +1139,18 @@ function ownerProjectionView(
 	view: ProtocolViewPayload,
 	hosts: ReadonlySet<string>,
 ): ProtocolViewPayload {
-	const empty: ProtocolViewPayload = {
-		...view,
-		locators: [],
-		events: [],
-		domUpdates: [],
-		behaviors: [],
-		elementHandles: [],
-		asyncBoundaries: [],
-		keyedRepeats: [],
-		branches: [],
-	};
-	if (hosts.size === 0) return empty;
 	const own = <R extends { readonly hostNodeId: string }>(records: ReadonlyArray<R>): R[] =>
 		records.flatMap((record) => (hosts.has(record.hostNodeId) ? [{ ...record }] : []));
 	return {
-		...empty,
+		...view,
 		locators: own(view.locators),
 		events: own(view.events),
 		domUpdates: own(view.domUpdates),
 		behaviors: own(view.behaviors),
 		elementHandles: own(view.elementHandles),
+		asyncBoundaries: [],
+		keyedRepeats: [],
+		branches: [],
 	};
 }
 
@@ -1797,7 +1781,7 @@ let valueDecoderPromise:
 	| Promise<typeof import('../../../serializer/src/value-decode-client.ts')>
 	| undefined;
 async function deserializeGraphValue(payload: SerializedGraphPayload): Promise<unknown> {
-	valueDecoderPromise ??= import('../../../serializer/src/value-decode-client-lazy.ts');
+	valueDecoderPromise ??= import('../../../serializer/src/value/decode-client-lazy.ts');
 	return (await valueDecoderPromise).deserializeGraphValueForClient(payload);
 }
 

@@ -103,12 +103,12 @@ async function buildApp(preset: string, gateUrl: string): Promise<string> {
 	const root = await mkdtemp(join(tmpdir(), `markless-request-context-${preset}-`));
 	roots.push(root);
 	await cp(
-		resolve(import.meta.dirname, '../fixtures/prerender-app/document.tsrx'),
-		join(root, 'document.tsrx'),
+		resolve(import.meta.dirname, '../fixtures/prerender-app/document.tsui'),
+		join(root, 'document.tsui'),
 	);
 	await mkdir(join(root, 'pages'), { recursive: true });
 	await mkdir(join(root, 'server'), { recursive: true });
-	await writeFile(join(root, 'pages/whose.tsrx'), page(gateUrl));
+	await writeFile(join(root, 'pages/whose.tsui'), page(gateUrl));
 	await writeFile(join(root, 'server/asked.ts'), asked);
 	await writeFile(
 		join(root, 'package.json'),

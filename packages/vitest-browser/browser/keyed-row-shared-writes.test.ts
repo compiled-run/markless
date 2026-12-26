@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import Page from './fixtures/krs-page.tsrx';
+import Page from './fixtures/krs-page.tsui';
 
 /**
  * Defect 56. `radiogroup.field` writes the form `name` onto the group's shared

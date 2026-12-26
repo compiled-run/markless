@@ -17,7 +17,7 @@ import { buildFixture } from '../support/fixture-build.ts';
 const packagesRoot = resolve(import.meta.dirname, '../../..');
 
 const FILES: Record<string, string> = {
-	'pages/index.tsrx': [
+	'pages/index.tsui': [
 		'import { state } from "@markless/core";',
 		'export default function Home() @{',
 		'\tlet count = state(0);',
@@ -26,7 +26,7 @@ const FILES: Record<string, string> = {
 		'\t</main>',
 		'}',
 	].join('\n'),
-	'pages/files.tsrx': [
+	'pages/files.tsui': [
 		'import { state } from "@markless/core";',
 		'import photo from "../media/photo.png";',
 		'import { loadLevel } from "../lib/level.ts";',
@@ -123,18 +123,18 @@ describe('files an app imports', () => {
 		for (const file of [level, chime, photo]) {
 			expect(file.emitted).toMatch(/^(build\/)?assets\/[a-z]+-[\w-]{8,10}\.[a-z0-9]+$/);
 			expect(file.bytes).toBe(MEDIA[file.file]);
-			expect(Object.keys(file.fetched)).toEqual(['pages/files.tsrx']);
+			expect(Object.keys(file.fetched)).toEqual(['pages/files.tsui']);
 			expect(await readFile(join(app!.root, '.output/public', file.emitted))).toEqual(
 				await readFile(join(app!.root, file.file)),
 			);
 		}
 		expect(level.emitted).toMatch(/^build\/assets\/level-/);
 		expect(chime.emitted).toMatch(/^assets\/chime-/);
-		expect(level.fetched['pages/files.tsrx']).toEqual([FILE_FETCHED.headPreload]);
-		expect(level.firstLoadBytes['pages/files.tsrx']).toBe(MEDIA['media/level.glb']);
+		expect(level.fetched['pages/files.tsui']).toEqual([FILE_FETCHED.headPreload]);
+		expect(level.firstLoadBytes['pages/files.tsui']).toBe(MEDIA['media/level.glb']);
 		const control = chime.usedBy.find(({ kind }) => kind === 'action')!;
 		expect(control.consumer).toMatch(/:click$/);
-		expect(chime.fetched['pages/files.tsrx']).toEqual(
+		expect(chime.fetched['pages/files.tsui']).toEqual(
 			expect.arrayContaining([
 				`${FILE_FETCHED.intent}${control.consumer}`,
 				FILE_FETCHED.idle,
@@ -142,7 +142,7 @@ describe('files an app imports', () => {
 		);
 		expect(photo).toMatchObject({
 			as: 'image',
-			fetched: { 'pages/files.tsrx': [FILE_FETCHED.byBrowser] },
+			fetched: { 'pages/files.tsui': [FILE_FETCHED.byBrowser] },
 		});
 	});
 

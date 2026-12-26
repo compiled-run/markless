@@ -1249,7 +1249,7 @@ export type NativeViewOptions = {
 	}>;
 	/**
 	 * The route the app's not-found page is under, when it has one: a path inside the app that no route matches opens it,
-	 * as the web's router answers that path with the app's `pages/404.tsrx`.
+	 * as the web's router answers that path with the app's `pages/404.tsui`.
 	 */
 	readonly notFound?: string;
 	/** Routes of the app whose page did not build: a link to one opens the not-found page when there is one, else does nothing. */

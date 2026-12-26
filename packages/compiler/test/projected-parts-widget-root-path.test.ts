@@ -6,12 +6,12 @@ import { compileTsrxModulesWithInterfaces } from './multi-module-compile-support
 // each part's instance path already spells the parts it is projected through, so the
 // chain marker names each path once rather than prefixing it with the one before.
 const modal = readFileSync(
-	new URL('../../headless/components/src/modal/modal.tsrx', import.meta.url),
+	new URL('../../headless/components/src/modal/modal.tsui', import.meta.url),
 	'utf8',
 );
 
 const drawer = `import type { Children } from '@markless/core';
-import { ModalBackdrop, ModalContent, ModalRoot } from './modal.tsrx';
+import { ModalBackdrop, ModalContent, ModalRoot } from './modal.tsui';
 
 export default function Drawer({ children }: { readonly children?: Children }) @{
 	<div>
@@ -25,8 +25,8 @@ export default function Drawer({ children }: { readonly children?: Children }) @
 
 test('the widget root a component composes around its children is named by its own instance path', async () => {
 	const [, compiled] = await compileTsrxModulesWithInterfaces([
-		{ filename: 'src/modal/modal.tsrx', source: modal, importSource: './modal.tsrx' },
-		{ filename: 'src/modal/drawer.tsrx', source: drawer },
+		{ filename: 'src/modal/modal.tsui', source: modal, importSource: './modal.tsui' },
+		{ filename: 'src/modal/drawer.tsui', source: drawer },
 	]);
 	const marker = (compiled!.publicRenderModule.ssrModuleSource ?? '')
 		.split('\n')

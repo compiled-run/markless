@@ -51,7 +51,7 @@ ${body}
 
 test('a string literal seed is lowered even when its content spells an identifier', async () => {
 	const { errors, seeds } = await emittedSeed(
-		'/workspace/app/src/SeedStringLiteral.tsrx',
+		'/workspace/app/src/SeedStringLiteral.tsui',
 		moduleSource(`
 export function BoxRoot() @{
 	const box = boxState();
@@ -72,7 +72,7 @@ test('a string literal whose content names a real module-scope const is still lo
 	// this pins that the scan classifies by position, not by whether the text
 	// happens to resolve.
 	const diagnostics = await seedDiagnostics(
-		'/workspace/app/src/SeedStringShadow.tsrx',
+		'/workspace/app/src/SeedStringShadow.tsui',
 		`
 import { shared, state } from '@markless/core';
 
@@ -98,7 +98,7 @@ export function BoxRoot() @{
 
 test('an out-of-scope identifier in a seed is still refused loudly', async () => {
 	const diagnostics = await seedDiagnostics(
-		'/workspace/app/src/SeedModuleConst.tsrx',
+		'/workspace/app/src/SeedModuleConst.tsui',
 		`
 import { shared, state } from '@markless/core';
 
@@ -128,7 +128,7 @@ test('an out-of-scope identifier inside a template interpolation is still refuse
 	// Template text is blanked, but `${}` holds code: `TAG` there is a name the
 	// emitted seed module would have to reach, and it has no carry channel.
 	const diagnostics = await seedDiagnostics(
-		'/workspace/app/src/SeedTemplateInterpolation.tsrx',
+		'/workspace/app/src/SeedTemplateInterpolation.tsui',
 		`
 import { shared, state } from '@markless/core';
 
@@ -155,7 +155,7 @@ export function BoxRoot() @{
 
 test('a template literal whose text alone spells an identifier is lowered', async () => {
 	const { errors, seeds } = await emittedSeed(
-		'/workspace/app/src/SeedTemplateText.tsrx',
+		'/workspace/app/src/SeedTemplateText.tsui',
 		moduleSource(`
 export function BoxRoot() @{
 	const box = boxState();
@@ -173,7 +173,7 @@ export function BoxRoot() @{
 
 test('a prop interpolated into a template seed is lowered', async () => {
 	const diagnostics = await seedDiagnostics(
-		'/workspace/app/src/SeedTemplateProp.tsrx',
+		'/workspace/app/src/SeedTemplateProp.tsui',
 		moduleSource(`
 export function BoxRoot({ tag }) @{
 	const box = boxState();

@@ -8,21 +8,21 @@ import { rootRelativeId } from '../src/module-id.ts';
 const root = '/checkout/app';
 
 test('rootRelativeId respells every id shape a build writes into output', () => {
-	expect(rootRelativeId('/checkout/app/src/a.tsrx?markless-symbols', root)).toBe(
-		'src/a.tsrx?markless-symbols',
+	expect(rootRelativeId('/checkout/app/src/a.tsui?markless-symbols', root)).toBe(
+		'src/a.tsui?markless-symbols',
 	);
 	expect(
 		rootRelativeId(
-			`virtual:markless:symbol:${encodeURIComponent('/checkout/app/src/a.tsrx')}:symbol%3A0`,
+			`virtual:markless:symbol:${encodeURIComponent('/checkout/app/src/a.tsui')}:symbol%3A0`,
 			root,
 		),
-	).toBe(`virtual:markless:symbol:${encodeURIComponent('src/a.tsrx')}:symbol%3A0`);
-	expect(rootRelativeId('\0virtual:markless:resolver:/checkout/app/src/a.tsrx', root)).toBe(
-		'\0virtual:markless:resolver:src/a.tsrx',
+	).toBe(`virtual:markless:symbol:${encodeURIComponent('src/a.tsui')}:symbol%3A0`);
+	expect(rootRelativeId('\0virtual:markless:resolver:/checkout/app/src/a.tsui', root)).toBe(
+		'\0virtual:markless:resolver:src/a.tsui',
 	);
 	expect(
-		rootRelativeId(`imported:${encodeURIComponent('/checkout/app/b.tsrx')}:symbol:1`, root),
-	).toBe(`imported:${encodeURIComponent('b.tsrx')}:symbol:1`);
+		rootRelativeId(`imported:${encodeURIComponent('/checkout/app/b.tsui')}:symbol:1`, root),
+	).toBe(`imported:${encodeURIComponent('b.tsui')}:symbol:1`);
 	expect(rootRelativeId('web/dev-log', root)).toBe('web/dev-log');
 	expect(rootRelativeId('virtual:markless:dev-log', root)).toBe('virtual:markless:dev-log');
 });
@@ -43,20 +43,20 @@ test('withoutMachinePaths drops a root spelled bare, as a query value or inside 
 test('machinePathLeaks names every emitted file that spells a checkout path, raw or encoded', () => {
 	const leaks = machinePathLeaks(
 		{
-			'build/clean.js': { type: 'chunk', code: 'export const id = "src/a.tsrx";' },
-			'build/raw.js': { type: 'chunk', code: 'x("/checkout/app/src/a.tsrx")' },
+			'build/clean.js': { type: 'chunk', code: 'export const id = "src/a.tsui";' },
+			'build/raw.js': { type: 'chunk', code: 'x("/checkout/app/src/a.tsui")' },
 			'build/encoded.js': {
 				type: 'chunk',
-				code: `x("${encodeURIComponent('/checkout/app/src/a.tsrx')}")`,
+				code: `x("${encodeURIComponent('/checkout/app/src/a.tsui')}")`,
 			},
-			'build/demand.json': { type: 'asset', source: '{"/checkout/app/src/a.tsrx":1}' },
+			'build/demand.json': { type: 'asset', source: '{"/checkout/app/src/a.tsui":1}' },
 			'build/bytes.bin': {
 				type: 'asset',
 				source: new TextEncoder().encode('/checkout/app/x'),
 			},
 		},
 		[root],
-		['/checkout/app/src/a.tsrx', '/checkout/app/x'],
+		['/checkout/app/src/a.tsui', '/checkout/app/x'],
 	);
 	expect(leaks).toEqual([
 		'build/bytes.bin',
@@ -67,7 +67,7 @@ test('machinePathLeaks names every emitted file that spells a checkout path, raw
 });
 
 test('machinePathLeaks catches a checkout path minted into an identifier', () => {
-	const minted = `_virtual_markless_symbol_${encodeURIComponent('/checkout/app/src/a.tsrx').replace(/[^\w$]/g, '_')}_exports`;
+	const minted = `_virtual_markless_symbol_${encodeURIComponent('/checkout/app/src/a.tsui').replace(/[^\w$]/g, '_')}_exports`;
 	const leaks = machinePathLeaks(
 		{
 			'build/clean.js': {
@@ -81,7 +81,7 @@ test('machinePathLeaks catches a checkout path minted into an identifier', () =>
 			},
 		},
 		[root],
-		[`virtual:markless:symbol:${encodeURIComponent('/checkout/app/src/a.tsrx')}:symbol%3A0`],
+		[`virtual:markless:symbol:${encodeURIComponent('/checkout/app/src/a.tsui')}:symbol%3A0`],
 	);
 	expect(leaks).toEqual(['build/minted.js', 'build/raw-minted.js']);
 });
@@ -122,8 +122,8 @@ test('an app built at a short root such as /src ships clean output whose ids car
 		},
 		[shortRoot],
 		[
-			'/src/src/routes/index.tsrx',
-			'/src/routes/about.tsrx',
+			'/src/src/routes/index.tsui',
+			'/src/routes/about.tsui',
 			'/src/node_modules/@markless/router/src/vite/client.ts',
 		],
 	);
@@ -134,11 +134,11 @@ test('an app built at a short root such as /src still reports a module id spelle
 	const shortRoot = '/src';
 	const leaks = machinePathLeaks(
 		{
-			'build/raw.js': { type: 'chunk', code: 'import("/src/routes/index.tsrx?markless-symbols")' },
-			'build/url.js': { type: 'chunk', code: 'x("file:///src/routes/about.tsrx")' },
+			'build/raw.js': { type: 'chunk', code: 'import("/src/routes/index.tsui?markless-symbols")' },
+			'build/url.js': { type: 'chunk', code: 'x("file:///src/routes/about.tsui")' },
 			'build/encoded.js': {
 				type: 'chunk',
-				code: `x("virtual:markless:symbol:${encodeURIComponent('/src/routes/index.tsrx')}:symbol%3A0")`,
+				code: `x("virtual:markless:symbol:${encodeURIComponent('/src/routes/index.tsui')}:symbol%3A0")`,
 			},
 			'build/minted.js': { type: 'chunk', code: 'function init__src_routes_about() {}' },
 			'build/scoped.js.map': {
@@ -148,8 +148,8 @@ test('an app built at a short root such as /src still reports a module id spelle
 		},
 		[shortRoot],
 		[
-			'/src/routes/index.tsrx',
-			'/src/routes/about.tsrx',
+			'/src/routes/index.tsui',
+			'/src/routes/about.tsui',
 			`/src/node_modules/@markless/router/src/vite/entries/client-entry.ts?markless-router-root=${encodeURIComponent(shortRoot)}&lang.ts`,
 		],
 	);
@@ -236,11 +236,11 @@ function leaksBySpelling(
 test('machinePathLeaks reports exactly the files the per-spelling search reports, at every boundary', () => {
 	const roots = ['/work/space/app', '/work/space', '/s'];
 	const moduleIds = [
-		'/work/space/app/src/a.tsrx',
-		'/work/space/app/src/a-b.tsrx?markless-symbols',
+		'/work/space/app/src/a.tsui',
+		'/work/space/app/src/a-b.tsui?markless-symbols',
 		'/work/space/node_modules/@markless/router/src/client.ts?markless-router-root=%2Fwork%2Fspace%2Fapp&lang.ts',
-		`virtual:markless:symbol:${encodeURIComponent('/work/space/app/src/c.tsrx')}:symbol%3A0`,
-		'/s/routes/index.tsrx',
+		`virtual:markless:symbol:${encodeURIComponent('/work/space/app/src/c.tsui')}:symbol%3A0`,
+		'/s/routes/index.tsui',
 		'\0virtual:markless:resolver:/s/routes/x.ts',
 		'src/relative.ts',
 	];
@@ -279,7 +279,7 @@ test('machinePathLeaks reports exactly the files the per-spelling search reports
 
 test('a build with thousands of modules is checked in one pass per root spelling, not one per module id', () => {
 	const roots = ['/home/dev/site'];
-	const moduleIds = Array.from({ length: 6000 }, (_, i) => `/home/dev/site/pages/p${i}/index.tsrx`);
+	const moduleIds = Array.from({ length: 6000 }, (_, i) => `/home/dev/site/pages/p${i}/index.tsui`);
 	const clean = 'import{a as _p_x}from"./chunk-ab_cd.js";/* pages/p1/index */ '.repeat(1600);
 	const bundle: Record<string, { type: string; code: string }> = {};
 	for (let i = 0; i < 60; i++) bundle[`build/c${i}.js`] = { type: 'chunk', code: clean };
@@ -293,9 +293,9 @@ test('a file linked in from outside the checkout is spelled by its package, not 
 		await mkdir(join(base, 'app'));
 		await mkdir(join(base, 'linked/src'), { recursive: true });
 		await writeFile(join(base, 'linked/package.json'), '{"name":"@acme/widgets"}');
-		await writeFile(join(base, 'linked/src/dial.tsrx'), '');
-		const id = rootRelativeId(join(base, 'linked/src/dial.tsrx'), join(base, 'app'));
-		expect(id).toBe('node_modules/@acme/widgets/src/dial.tsrx');
+		await writeFile(join(base, 'linked/src/dial.tsui'), '');
+		const id = rootRelativeId(join(base, 'linked/src/dial.tsui'), join(base, 'app'));
+		expect(id).toBe('node_modules/@acme/widgets/src/dial.tsui');
 	} finally {
 		await rm(base, { recursive: true, force: true });
 	}

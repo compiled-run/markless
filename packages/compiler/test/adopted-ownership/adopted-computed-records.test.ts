@@ -13,7 +13,7 @@ const FAMILY = `import { computed, element, shared, state } from '@markless/core
 export const gauge = shared(() => { const g = state({ label: 'quiet' }); const loud = computed(() => g.label.toUpperCase()); const marks = element(); return { ...g, loud, marks }; }, { scope: 'subtree' });
 export function Panel({ children }) @{ const g = gauge(); <div data-panel data-loud={g.loud}>{children}</div> }`;
 
-const PARTS = `import { gauge } from './gauge.tsrx';
+const PARTS = `import { gauge } from './gauge.tsui';
 export function Mark({ name }) @{ const g = gauge(); <button el={g.marks} onClick={() => { g.label = name; }}>{name}</button> }
 export function Tick({ name }) @{ const g = gauge(); <button data-loud={g.loud}>{name}</button> }`;
 
@@ -25,8 +25,8 @@ type OwnedNodes = {
 
 async function compileAdopters(parts: string) {
 	const [family, adopter] = await compileTsrxModulesWithInterfaces([
-		{ filename: 'src/gauge.tsrx', source: FAMILY, importSource: './gauge.tsrx' },
-		{ filename: 'src/parts.tsrx', source: parts },
+		{ filename: 'src/gauge.tsui', source: FAMILY, importSource: './gauge.tsui' },
+		{ filename: 'src/parts.tsui', source: parts },
 	]);
 	return { family: family!, adopter: adopter! };
 }
@@ -67,15 +67,15 @@ test('a family carrying no element() handle is adopted the same way', async () =
 	// follows what the record IS, so a handle-less family answers identically.
 	const [, adopter] = await compileTsrxModulesWithInterfaces([
 		{
-			filename: 'src/box.tsrx',
+			filename: 'src/box.tsui',
 			source: `import { computed, shared, state } from '@markless/core';
 export const box = shared(() => { const b = state({ label: 'quiet' }); const loud = computed(() => b.label.toUpperCase()); return { ...b, loud }; }, { scope: 'subtree' });
 export function BoxPanel({ children }) @{ const b = box(); <div data-label={b.label}>{children}</div> }`,
-			importSource: './box.tsrx',
+			importSource: './box.tsui',
 		},
 		{
-			filename: 'src/page.tsrx',
-			source: `import { box } from './box.tsrx';
+			filename: 'src/page.tsui',
+			source: `import { box } from './box.tsui';
 export default function Page() @{ const b = box(); <section data-loud={b.loud}><button onClick={() => { b.label = 'louder'; }}>write</button></section> }`,
 		},
 	]);

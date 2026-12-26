@@ -165,12 +165,12 @@ console.log(String(clientBuildRequest(builder, 'client')));`;
 	).toBe('undefined');
 });
 
-const stallChild = (mode: 'stall' | 'busy' | 'io', ...args: string[]) =>
+const stallChild = (mode: 'stall' | 'busy' | 'long-step' | 'io', ...args: string[]) =>
 	spawn(
 		process.execPath,
 		[join(import.meta.dirname, 'fixtures/client-build-stall/child.ts'), mode, ...args],
 		{
-			stdio: ['ignore', 'inherit', 'inherit', 'ipc'],
+			stdio: ['ignore', 'inherit', 'inherit', 'pipe'],
 		},
 	);
 
@@ -182,6 +182,10 @@ test('a client build process that waits on something that never settles fails th
 
 test('a client build process that keeps working is never called stalled', async () => {
 	await expect(waitForClientBuildProcess(stallChild('busy'))).resolves.toBeNull();
+}, 30_000);
+
+test('a step that works far longer than the stall window without yielding is never called stalled', async () => {
+	await expect(waitForClientBuildProcess(stallChild('long-step'))).resolves.toBeNull();
 }, 30_000);
 
 test('a client build process waiting on a socket is never called stalled', async () => {

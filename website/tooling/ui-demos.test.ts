@@ -17,7 +17,7 @@ it("adding a demo invalidates its family module in every dev environment's graph
 	root = realpathSync(mkdtempSync(join(tmpdir(), 'ui-demos-')));
 	const family = join(root, 'components/demos/ui/tabs');
 	mkdirSync(family, { recursive: true });
-	writeFileSync(join(family, 'basic.tsrx'), 'export default function Basic() {}\n');
+	writeFileSync(join(family, 'basic.tsui'), 'export default function Basic() {}\n');
 	server = await createServer({
 		root,
 		configFile: false,
@@ -30,7 +30,7 @@ it("adding a demo invalidates its family module in every dev environment's graph
 	const families = environments.map((environment) => environment.moduleGraph.getModuleById('\0ui-demos:tabs'));
 	for (const module of families) expect(module?.transformResult).toBeTruthy();
 
-	const added = join(family, 'second.tsrx');
+	const added = join(family, 'second.tsui');
 	writeFileSync(added, 'export default function Second() {}\n');
 	server.watcher.emit('add', added);
 

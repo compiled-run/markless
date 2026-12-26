@@ -1,23 +1,15 @@
 import type { ModuleSemantics } from './shared-ast.ts';
 import { renamedComponent } from '../../ast/component-exports.ts';
-import type { AnyNode } from '../../ast/nodes.ts';
-import { getComponentFunction } from '../../ast/tsrx.ts';
+import { declarationOf, getComponentFunction, moduleComponents } from '../../ast/tsrx.ts';
 
 /** Each name of this module's components, `const Row = Card` included, with the component it stands for. */
 export function moduleComponentNames(module: ModuleSemantics): ReadonlyMap<string, string> {
-	const statements = module.program.body as unknown as ReadonlyArray<AnyNode>;
-	const names = new Map<string, string>();
-	for (const statement of statements) {
-		const component = getComponentFunction(statement)?.name;
-		if (component) names.set(component, component);
-	}
+	const names = new Map(moduleComponents(module.program).map(({ name }) => [name, name]));
 	const components = new Set(names.keys());
-	for (const statement of statements) {
-		const declaration =
-			statement.type === 'ExportNamedDeclaration'
-				? (statement.declaration as AnyNode | undefined)
-				: statement;
-		const renamed = declaration && renamedComponent(declaration, components);
+	for (const statement of module.program.body) {
+		const declaration = declarationOf(statement);
+		if (declaration.type !== 'VariableDeclaration') continue;
+		const renamed = renamedComponent(declaration, components);
 		if (renamed) names.set(renamed.name, renamed.component);
 	}
 	return names;
@@ -38,12 +30,12 @@ export function componentValueReads(
 			names.has(binding.name) &&
 			binding.scope === module.rootScope &&
 			!inTypePosition &&
-			(node as unknown as AnyNode).type !== 'JSXIdentifier',
+			node.type !== 'JSXIdentifier',
 	);
 	if (reads.length === 0) return { inModuleCode, inComponents };
 	const kept = [...moduleCode].flatMap((name) => module.rootScope.find(name)?.declarations[0] ?? []);
 	for (const statement of module.program.body) {
-		const target = getComponentFunction(statement as unknown as AnyNode)
+		const target = getComponentFunction(statement)
 			? inComponents
 			: kept.some(({ start, end }) => statement.start <= start && end <= statement.end)
 				? inModuleCode
