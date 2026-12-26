@@ -66,7 +66,7 @@ export default function Page() @{
 
 // The collect-components step of the semantic-graph pass: a prop handed on unchanged to a spreading part is a callback of this instance.
 test('a received handler handed to a spreading part is bound as a callback of the passing instance', async () => {
-	const result = await compileTsrxModule({ filename: 'src/relay.tsrx', source: RELAY_SOURCE, symbols: [] });
+	const result = await compileTsrxModule({ filename: 'src/relay.tsui', source: RELAY_SOURCE, symbols: [] });
 	const edges = result.semanticGraph.componentEdges.filter((edge) => edge.parentComponentName === 'Relay');
 	const onClick = (child: string) =>
 		edges.find((edge) => edge.childComponentName === child)?.props.find((prop) => prop.name === 'onClick');

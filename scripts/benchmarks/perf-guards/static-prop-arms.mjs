@@ -48,10 +48,10 @@ async function buildVariant(gloss, log) {
 	await cp(STATIC_PROP_ARM_FIXTURE, root, { recursive: true });
 	if (gloss === 'long')
 		await copyFile(
-			join(root, 'components/long-gloss.tsrx'),
-			join(root, 'components/gloss.tsrx'),
+			join(root, 'components/long-gloss.tsui'),
+			join(root, 'components/gloss.tsui'),
 		);
-	await rm(join(root, 'components/long-gloss.tsrx'));
+	await rm(join(root, 'components/long-gloss.tsui'));
 	await writeFile(join(root, 'vite.config.ts'), VITE_CONFIG);
 	await writeFile(join(root, 'package.json'), '{ "private": true, "type": "module" }\n');
 	await mkdir(join(root, 'node_modules/@markless'), { recursive: true });

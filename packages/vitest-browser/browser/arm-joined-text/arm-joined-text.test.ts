@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import AsyncPage from './async-page.tsrx';
-import StatePage from './state-page.tsrx';
+import AsyncPage from './async-page.tsui';
+import StatePage from './state-page.tsui';
 
 // Two interpolations in one text node, one of them an expression, inside an arm that flips.
 afterEach(cleanup);

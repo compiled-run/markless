@@ -5,13 +5,13 @@ import { marklessClient } from '../src/rolldown.ts';
 import { transformTsrxModule } from '../src/transform.ts';
 import { callBuildStart, callLoad, callResolveId, callTransform } from './helpers.ts';
 
-const filename = '/workspace/app/pages/settings.tsrx';
-const childFilename = '/workspace/app/components/Choice.tsrx';
+const filename = '/workspace/app/pages/settings.tsui';
+const childFilename = '/workspace/app/components/Choice.tsui';
 
 function fixture(prop: string, value: string) {
 	return {
 		page: `import { state } from '@markless/core';
-import { Choice } from '../components/Choice.tsrx';
+import { Choice } from '../components/Choice.tsui';
 export default function Settings() @{
 	let selected = state('none');
 	<section><Choice ${prop}={(next) => selected = next} /><output>{selected}</output></section>
@@ -25,7 +25,7 @@ export default function Settings() @{
 async function callbackModule(page: string) {
 	const result = await transformTsrxModule({
 		filename,
-		moduleId: 'pages/settings.tsrx',
+		moduleId: 'pages/settings.tsui',
 		source: page,
 		environment: 'client',
 	});
@@ -44,7 +44,7 @@ test.each([
 	const module = await callbackModule(source.page);
 	const plugin = marklessClient();
 	const resolve = vi.fn(async (specifier: string) =>
-		specifier === '../components/Choice.tsrx' ? { id: childFilename } : null,
+		specifier === '../components/Choice.tsui' ? { id: childFilename } : null,
 	);
 	let earlyLoad: Promise<unknown> | undefined;
 	let loadedBeforeLink = false;

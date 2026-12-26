@@ -33,7 +33,7 @@ written in JavaScript. It speaks into a variable instead of a sound card, so
 there is no assistive technology to install and no audio to listen to.
 
 It runs in a **browser project**, not in jsdom, because the parts under test
-are compiled `.tsrx`: their attributes, focus behaviour and event dispatch are
+are compiled `.tsui`: their attributes, focus behaviour and event dispatch are
 only real in a real browser, and the reader reads the same DOM Chromium hands
 NVDA. Chromium comes from the Playwright install the other browser suites
 already use.
@@ -237,14 +237,14 @@ of `@markless/ui` — loses exports through the compiler's public-render pass:
 
 - **Serving** (`pnpm --dir packages/headless/sr-app dev`) answers 200, then the browser
   reports
-  `SyntaxError: The requested module '…/packages/headless/components/src/checkbox/checkbox.tsrx?import' does not provide an export named 'CheckboxDescription'`,
+  `SyntaxError: The requested module '…/packages/headless/components/src/checkbox/checkbox.tsui?import' does not provide an export named 'CheckboxDescription'`,
   and nothing mounts.
 - **Building** (`pnpm --dir packages/headless/sr-app build`) fails in the client
   environment with `MISSING_EXPORT`, including for the app's own component:
-  `"Gallery" is not exported by "src/Gallery.tsrx"`.
+  `"Gallery" is not exported by "src/Gallery.tsui"`.
 
 It is not about crossing a package boundary. A component in the app's own
-`src/` that uses a member tag over a namespace imported from a sibling `.tsrx`
+`src/` that uses a member tag over a namespace imported from a sibling `.tsui`
 in the same folder drops its own export the same way, so the trigger is the
 member tag, not `@markless/ui`.
 

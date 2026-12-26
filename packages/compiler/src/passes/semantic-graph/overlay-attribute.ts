@@ -1,4 +1,4 @@
-import type { Node } from 'yuku';
+import type { Node } from '@markless/yuku/yuku';
 
 /**
  * The DOM spelling of the `overlay` mark.

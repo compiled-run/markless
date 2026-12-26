@@ -8,14 +8,14 @@
  * parses clean as two comparisons, so it is pinned by its stripped text instead.
  */
 import { expect, test } from 'vitest';
-import { parse } from 'yuku';
+import { parse } from '@markless/yuku/yuku';
 import { collectTsrxModuleDiagnostics, compileTsrxModule } from '../../src/index.ts';
 
 type Compiled = Awaited<ReturnType<typeof compileTsrxModule>>;
 
 function compile(source: string) {
 	return compileTsrxModule({
-		filename: 'src/bands.tsrx',
+		filename: 'src/bands.tsui',
 		source,
 		buildId: 'build',
 		resolverId: 'resolver',

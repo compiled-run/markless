@@ -1,8 +1,8 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import OpenPanel from './branch-state/open-panel.tsrx';
-import NestedPanel from './branch-state/nested-panel.tsrx';
-import Panel from './branch-state/panel.tsrx';
+import OpenPanel from './branch-state/open-panel.tsui';
+import NestedPanel from './branch-state/nested-panel.tsui';
+import Panel from './branch-state/panel.tsui';
 
 // Spec 01 "Conditional identity": state() declared inside an @if arm is disposed with the arm
 // and starts fresh from its starting value each time the arm opens.

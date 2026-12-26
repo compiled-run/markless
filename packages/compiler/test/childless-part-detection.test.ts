@@ -47,7 +47,7 @@ export function ValueLabel({ children, ...rest }) @{
 // Both placements sit in the family root's projection, which is where a consumer
 // writes a part and the one arrangement the workaround note was written about.
 const PAGE = `
-import * as ui from './family.tsrx';
+import * as ui from './family.tsui';
 
 export default function Page() @{
 	<main>
@@ -61,18 +61,18 @@ export default function Page() @{
 
 async function compileFamilyAndPage() {
 	const family = await compileTsrxModule({
-		filename: '/workspace/src/family.tsrx',
+		filename: '/workspace/src/family.tsui',
 		resolverId: 'virtual:resolver',
 		symbols: [],
 		source: FAMILY,
 		importedModuleInterfaces: {},
 	});
 	const page = await compileTsrxModule({
-		filename: '/workspace/src/Page.tsrx',
+		filename: '/workspace/src/Page.tsui',
 		resolverId: 'virtual:resolver',
 		symbols: [],
 		source: PAGE,
-		importedModuleInterfaces: { './family.tsrx': family.moduleGraphInterface },
+		importedModuleInterfaces: { './family.tsui': family.moduleGraphInterface },
 	});
 	return { family, page };
 }

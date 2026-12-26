@@ -3,7 +3,7 @@ import { compileTsrxModule } from '../src/index.ts';
 
 test('chained async runners travel independently from boundary-authored reads', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/CeramicLedger.tsrx',
+		filename: 'src/CeramicLedger.tsui',
 		source: `
 import { computed, state } from '@markless/core';
 
@@ -59,7 +59,7 @@ export function CeramicLedger() @{
 });
 test('async runner transport crosses a sync computed dependency hop', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/GlassArchive.tsrx',
+		filename: 'src/GlassArchive.tsui',
 		source: `
 import { computed, state } from '@markless/core';
 
@@ -145,7 +145,7 @@ export function GlassArchive() @{
 
 test('sync computed without an async dependency stays available to linked render data', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/InlineCard.tsrx',
+		filename: 'src/InlineCard.tsui',
 		source: `
 import { computed, state } from '@markless/core';
 
@@ -172,7 +172,7 @@ export function InlineCard() @{
 
 test('a template-read sync computed gates its boundary on every async ancestor', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/SignalCard.tsrx',
+		filename: 'src/SignalCard.tsui',
 		source: `
 import { computed } from '@markless/core';
 
@@ -257,7 +257,7 @@ export function Grove() @{
 ])(
 	'a @try content call expression on an async value settles through its template computed ($name)',
 	async ({ source }) => {
-		const result = await compileTsrxModule({ filename: 'src/Scene.tsrx', source, symbols: [] });
+		const result = await compileTsrxModule({ filename: 'src/Scene.tsui', source, symbols: [] });
 
 		expect(
 			result.publicRenderPlan.diagnostics.map((diagnostic) => diagnostic.code),

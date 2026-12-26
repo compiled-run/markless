@@ -1,11 +1,11 @@
 import { render } from '@markless/vitest-browser';
 import { afterEach, expect, test } from 'vitest';
 import { virtualDriver } from '../../test-support/virtual-driver.ts';
-import Basic from './scenarios/basic.tsrx';
-import CheckboxItems from './scenarios/checkbox-items.tsrx';
-import Disabled from './scenarios/disabled.tsrx';
-import RadioItems from './scenarios/radio-items.tsrx';
-import Submenu from './scenarios/submenu.tsrx';
+import Basic from './scenarios/basic.tsui';
+import CheckboxItems from './scenarios/checkbox-items.tsui';
+import Disabled from './scenarios/disabled.tsui';
+import RadioItems from './scenarios/radio-items.tsui';
+import Submenu from './scenarios/submenu.tsui';
 import { assistiveActivate } from '../../test-support/assistive-activation.ts';
 
 // Rows assert the facts an announcement must convey - role, name, state - never a reader product's wording.

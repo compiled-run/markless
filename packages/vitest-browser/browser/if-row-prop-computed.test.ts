@@ -1,9 +1,9 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import LayerPage from './row-attribute-reads/if-layer-props-computed.tsrx';
-import Page from './row-attribute-reads/if-prop-computed.tsrx';
-import SkyPage from './row-attribute-reads/if-imported-prop-computed.tsrx';
-import ChartPage from './row-attribute-reads/if-imported-layer-props.tsrx';
+import LayerPage from './row-attribute-reads/if-layer-props-computed.tsui';
+import Page from './row-attribute-reads/if-prop-computed.tsui';
+import SkyPage from './row-attribute-reads/if-imported-prop-computed.tsui';
+import ChartPage from './row-attribute-reads/if-imported-layer-props.tsui';
 
 afterEach(cleanup);
 

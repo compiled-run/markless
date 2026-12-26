@@ -7,7 +7,7 @@ import { compileTsrxModule } from '../src/index.ts';
 const compile = async (name: string, body: string) =>
 	(
 		await compileTsrxModule({
-			filename: `src/${name}.tsrx`,
+			filename: `src/${name}.tsui`,
 			source: `import { state } from '@markless/core';
 export function App() @{
 	let runs = state(0);

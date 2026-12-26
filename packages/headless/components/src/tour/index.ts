@@ -11,7 +11,7 @@ export {
 	tourState as state,
 	TourTitle as title,
 	TourValueLabel as valuelabel,
-} from './tour.tsrx';
+} from './tour.tsui';
 export type {
 	TourBackdropProps,
 	TourBackTriggerProps,

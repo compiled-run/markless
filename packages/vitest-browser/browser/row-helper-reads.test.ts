@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import RowHelperReads from './row-helper-reads/page.tsrx';
+import RowHelperReads from './row-helper-reads/page.tsui';
 
 // A row value that calls a body helper reading state repaints when that state moves.
 afterEach(() => cleanup());

@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import Imported from './imported.tsrx';
-import SameFile from './same-file.tsrx';
+import Imported from './imported.tsui';
+import SameFile from './same-file.tsui';
 
 afterEach(() => cleanup());
 

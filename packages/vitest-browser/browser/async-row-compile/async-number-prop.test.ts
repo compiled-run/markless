@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
 import { answer, asked, forgetRequests } from './gate.ts';
-import UnreadPage from './unread-page.tsrx';
+import UnreadPage from './unread-page.tsui';
 
 // An async value that is a plain number, passed whole as a prop, renders the number after every refresh.
 afterEach(() => {

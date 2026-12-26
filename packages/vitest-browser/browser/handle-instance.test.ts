@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import ThreePage from './fixtures/hi-three-page.tsrx';
-import TwoPage from './fixtures/hi-two-page.tsrx';
+import ThreePage from './fixtures/hi-three-page.tsui';
+import TwoPage from './fixtures/hi-two-page.tsui';
 
 // A subtree-scoped element() handle names one element PER RENDERED WIDGET. With
 // two instances of the same widget on one page, every handler must reach its own

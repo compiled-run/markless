@@ -59,7 +59,7 @@ async function moduleParsesFor(rows: number): Promise<number> {
 	const source = rowsSource(rows);
 	parses.source = source;
 	parses.count = 0;
-	await buildSemanticGraph({ filename: `src/Rows${rows}.tsrx`, source });
+	await buildSemanticGraph({ filename: `src/Rows${rows}.tsui`, source });
 	return parses.count;
 }
 
@@ -76,8 +76,8 @@ test('module-scope declarations are read from one parse however many emitters as
 	parses.source = source;
 	parses.count = 0;
 
-	const first = moduleScopeDeclarations(source, 'src/Memo.tsrx');
-	const second = moduleScopeDeclarations(source, 'src/Memo.tsrx');
+	const first = moduleScopeDeclarations(source, 'src/Memo.tsui');
+	const second = moduleScopeDeclarations(source, 'src/Memo.tsui');
 
 	expect(parses.count).toBe(1);
 	expect(second).toBe(first);
@@ -90,11 +90,11 @@ test('one owner holds one tree, and a second owner of the same source causes no 
 	resetParseCache();
 	const owner = {};
 
-	const first = ownedProgram(owner, source, 'src/Owned.tsrx');
+	const first = ownedProgram(owner, source, 'src/Owned.tsui');
 	const missesAfterFirst = parseCacheStats().misses;
 
-	expect(ownedProgram(owner, source, 'src/Owned.tsrx')).toBe(first);
+	expect(ownedProgram(owner, source, 'src/Owned.tsui')).toBe(first);
 	expect(parses.count).toBe(1);
-	expect(ownedProgram({}, source, 'src/Owned.tsrx')).toBe(first);
+	expect(ownedProgram({}, source, 'src/Owned.tsui')).toBe(first);
 	expect(parseCacheStats().misses).toBe(missesAfterFirst);
 });

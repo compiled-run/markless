@@ -1,14 +1,14 @@
 import { render, renderSSR } from '@markless/vitest-browser';
 import { page, userEvent } from 'vite-plus/test/browser';
 import { afterEach, beforeEach, expect, test } from 'vitest';
-import Basic from './scenarios/basic.tsrx';
-import Gapped from './scenarios/gapped.tsrx';
-import InsidePopover from './scenarios/inside-popover.tsrx';
-import Rich from './scenarios/rich.tsrx';
-import ServedOpen from './scenarios/served-open.tsrx';
-import TwoCards from './scenarios/two-cards.tsrx';
-import TwoCardsAtRest from './scenarios/two-cards-at-rest.tsrx';
-import WithOnChange from './scenarios/with-onchange.tsrx';
+import Basic from './scenarios/basic.tsui';
+import Gapped from './scenarios/gapped.tsui';
+import InsidePopover from './scenarios/inside-popover.tsui';
+import Rich from './scenarios/rich.tsui';
+import ServedOpen from './scenarios/served-open.tsui';
+import TwoCards from './scenarios/two-cards.tsui';
+import TwoCardsAtRest from './scenarios/two-cards-at-rest.tsui';
+import WithOnChange from './scenarios/with-onchange.tsui';
 
 const Background = page.getByTestId('background');
 const After = page.getByTestId('after');

@@ -2,11 +2,11 @@ import { refusedWithoutErrorScreen } from '../../test-support/dev-error-overlay.
 import { cleanup, render, renderSSR } from '@markless/vitest-browser';
 import { page } from 'vite-plus/test/browser';
 import { afterEach, expect, test } from 'vitest';
-import Basic from './scenarios/basic.tsrx';
-import Held from './scenarios/held.tsrx';
-import Limits from './scenarios/limits.tsrx';
-import OneMessage from './scenarios/one-message.tsrx';
-import OverModal from './scenarios/over-modal.tsrx';
+import Basic from './scenarios/basic.tsui';
+import Held from './scenarios/held.tsui';
+import Limits from './scenarios/limits.tsui';
+import OneMessage from './scenarios/one-message.tsui';
+import OverModal from './scenarios/over-modal.tsui';
 
 const Root = page.getByTestId('root');
 const Save = page.getByTestId('save');
@@ -351,6 +351,6 @@ test('CSR: a dialog does not take the live region out of reach', async () => {
 // The browser sees only the failed fetch; the diagnostic text itself is pinned
 // in packages/compiler/test/cross-module-shared-method.test.ts.
 test('the imperative surface is refused at build time until the capability ships', async () => {
-	await expect(import('./scenarios/method.tsrx')).rejects.toThrow();
-	await refusedWithoutErrorScreen(new URL('./scenarios/method.tsrx?import', import.meta.url));
+	await expect(import('./scenarios/method.tsui')).rejects.toThrow();
+	await refusedWithoutErrorScreen(new URL('./scenarios/method.tsui?import', import.meta.url));
 });

@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import FixedPropPage from './k-fixed-prop-page.tsrx';
+import FixedPropPage from './k-fixed-prop-page.tsui';
 
 // A prop the parent works out with plain code from fixed values, read by a child's async value and arm, both run again in the browser.
 afterEach(cleanup);

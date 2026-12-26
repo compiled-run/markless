@@ -1,6 +1,6 @@
 import { cleanup, render, renderSSR } from '../src/index.ts';
 import { afterEach, expect, test } from 'vitest';
-import Page from './fixtures/arm-guarded-body-consts.tsrx';
+import Page from './fixtures/arm-guarded-body-consts.tsui';
 
 // A body const an @if arm reads is only evaluated while the arm's guard holds.
 

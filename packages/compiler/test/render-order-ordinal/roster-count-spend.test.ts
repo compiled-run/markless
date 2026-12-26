@@ -33,7 +33,7 @@ export const ic = shared(
 `;
 
 async function compile(source: string) {
-	return compileTsrxModule({ filename: 'src/Ic.tsrx', source: PRELUDE + source, symbols: [] });
+	return compileTsrxModule({ filename: 'src/Ic.tsui', source: PRELUDE + source, symbols: [] });
 }
 
 function refusals(result: Awaited<ReturnType<typeof compile>>) {

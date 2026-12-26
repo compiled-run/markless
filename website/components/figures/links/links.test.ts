@@ -6,7 +6,7 @@ import { drawing } from './clipboard.ts';
 const boardArt = drawing();
 
 const page = readFileSync(new URL('../../../pages/router/links.mdx', import.meta.url), 'utf8');
-const piece = readFileSync(new URL('./link-anatomy.tsrx', import.meta.url), 'utf8');
+const piece = readFileSync(new URL('./link-anatomy.tsui', import.meta.url), 'utf8');
 
 describe('the clipboard', () => {
 	it('swaps the sheet and re-inks the address, and the clip snaps back', () => {
@@ -47,7 +47,7 @@ describe('the clipboard', () => {
 	});
 
 	it('is on the Links page under its own heading', () => {
-		expect(page).toContain("import LinkAnatomy from '../../components/figures/links/link-anatomy.tsrx';");
+		expect(page).toContain("import LinkAnatomy from '../../components/figures/links/link-anatomy.tsui';");
 		expect(page.indexOf('## A click swaps in only the page')).toBeLessThan(page.indexOf('<LinkAnatomy />'));
 	});
 });

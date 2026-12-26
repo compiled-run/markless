@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, renderSSR } from '../src/index.ts';
-import App from './fixtures/wake-without-input.tsrx';
+import App from './fixtures/wake-without-input.tsui';
 
 // Nothing here clicks, types or moves the pointer: the page has to wake on its own.
 afterEach(() => cleanup());

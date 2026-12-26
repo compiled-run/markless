@@ -1,9 +1,10 @@
 import { markUnshownBrowserWrites } from './browser-object-writes.ts';
 import { collectStorageLookups } from './storage-lookup.ts';
 import { parseModule } from '../../js-ast.ts';
-import type { FunctionDeclaration, Node, ProgramStatement } from 'yuku';
-import type { JSXCodeBlock } from '@tsrx/yuku';
+import type { FunctionDeclaration, Node, Program, ProgramStatement } from '@markless/yuku/yuku';
+import type { JSXCodeBlock } from '@markless/yuku';
 import { childNodes, getIdentifierName, isFunctionNode } from '../../ast/nodes.ts';
+import { componentExportNames, moduleExportName, renamedComponent } from '../../ast/component-exports.ts';
 import { expressionSource, sourceSpan } from '../../ast/source.ts';
 import type {
 	ModuleAsyncPlanes,
@@ -115,7 +116,6 @@ import { armStatements, ifChainOf } from './if-chain.ts';
 import {
 	collectModuleGraphInterface,
 	collectVariableDeclaration,
-	moduleExportName,
 } from './collect-state.ts';
 import { moduleHandlerProps } from './handler-props.ts';
 import {
@@ -200,7 +200,7 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 		})
 	)
 		graph.pageQueryInPlace = true;
-	collectMemberTagTargets(statements, state);
+	collectMemberTagTargets(program, state);
 	for (const statement of statements) {
 		const declaration = declarationOf(statement);
 		if (declaration.type !== 'FunctionDeclaration' || getComponentFunction(statement)) continue;
@@ -232,17 +232,15 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 		state.deviceTarget?.componentsAbsentOnTarget(program, state) ?? new Set<string>();
 	const bodyStatementReads: BodyStatementReads[] = [];
 	const laterExportNames = namesExportedLater(statements);
+	const componentNames = componentExportNames(program);
 	for (const componentFunction of moduleComponents(program)) {
 		if (absentComponents.has(componentFunction.name)) continue;
 
-		const { statement } = componentFunction;
-		const exportName = componentExportName(statement, componentFunction.name);
+		const [exportName, ...otherNames] = componentNames.get(componentFunction.name) ?? [];
 		graph.components.push({
 			name: componentFunction.name,
 			...(exportName ? { exportName } : {}),
-			...(laterExportNames.has(componentFunction.name)
-				? { laterExportNames: laterExportNames.get(componentFunction.name) }
-				: {}),
+			...(otherNames.length > 0 ? { otherExportNames: otherNames } : {}),
 			...(NATIVE_FACTS && state.nativeFacts
 				? {
 						native: nativeCollectors(state.nativeFacts).component(
@@ -434,7 +432,7 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 		),
 	);
 	const listedExports = new Set([
-		...graph.components.map((component) => component.exportName),
+		...graph.components.flatMap((component) => [component.exportName, ...(component.otherExportNames ?? [])]),
 		...graph.moduleGraphInterface.exports.map((entry) => entry.exportName),
 	]);
 	const otherExports = [...laterExportNames.values(), exportedVariableNames(statements)]
@@ -465,6 +463,7 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 					{
 						componentName: component.name,
 						...(component.exportName ? { exportName: component.exportName } : {}),
+						...(component.otherExportNames ? { otherExportNames: component.otherExportNames } : {}),
 						rootChunkId: root.id,
 						childChunks: chunks
 							.filter((chunk) => chunk.id !== root.id)
@@ -890,13 +889,6 @@ function walk(node: Node | null | undefined, state: WalkState): void {
 	}
 }
 
-// How the module exports a component, so an importer can match its own local
-// name (or a barrel export name) back to the declared component.
-function componentExportName(statement: Node, componentName: string): string | null {
-	if (statement.type === 'ExportDefaultDeclaration') return 'default';
-	return statement.type === 'ExportNamedDeclaration' ? componentName : null;
-}
-
 function exportedVariableNames(statements: ReadonlyArray<ProgramStatement>): ReadonlyArray<string> {
 	return statements.flatMap((statement) =>
 		statement.type === 'ExportNamedDeclaration' &&
@@ -924,13 +916,13 @@ function namesExportedLater(
 }
 
 // `const checkbox = { root: CheckboxRoot }` lets <checkbox.root /> collapse to CheckboxRoot.
-function collectMemberTagTargets(
-	statements: ReadonlyArray<ProgramStatement>,
-	state: WalkState,
-): void {
-	for (const statement of statements) {
+function collectMemberTagTargets(program: Program, state: WalkState): void {
+	const components = new Set(moduleComponents(program).map(({ name }) => name));
+	for (const statement of program.body) {
 		const declaration = declarationOf(statement);
 		if (declaration.type !== 'VariableDeclaration') continue;
+		const renamed = renamedComponent(declaration, components);
+		if (renamed) state.memberTagTargets.set(renamed.name, renamed.component);
 
 		for (const { id, init } of declaration.declarations) {
 			if (id.type !== 'Identifier' || init?.type !== 'ObjectExpression') continue;
@@ -944,7 +936,7 @@ function collectMemberTagTargets(
 	}
 }
 
-// Fail-loud placeholder for TSRX submodules until the host boundary decision
+// Fail-loud placeholder for TSUI submodules until the host boundary decision
 // in docs/specs/framework/08-deferred-decisions.md is accepted and implemented.
 function collectSubmoduleDiagnostics(statement: ProgramStatement, state: WalkState): void {
 	const declaration = declarationOf(statement);

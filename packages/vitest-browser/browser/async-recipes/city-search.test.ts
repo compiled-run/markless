@@ -1,6 +1,6 @@
 import { afterEach, expect, test, vi } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import CitySearch from './city-search.tsrx';
+import CitySearch from './city-search.tsui';
 import { answerAt, calls, requested, resetCalls } from './gate.ts';
 import { pause } from './pause.ts';
 import { fakeClock, frames, listOf, type, until } from './support.ts';

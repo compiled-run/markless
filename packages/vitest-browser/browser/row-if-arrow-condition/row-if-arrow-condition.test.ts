@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import AsyncRows from './async-rows.tsrx';
-import ImportedRows from './imported-rows.tsrx';
-import InlineBlockRows from './inline-block-rows.tsrx';
-import InlineRows from './inline-rows.tsrx';
-import SameFileRows from './same-file-rows.tsrx';
+import AsyncRows from './async-rows.tsui';
+import ImportedRows from './imported-rows.tsui';
+import InlineBlockRows from './inline-block-rows.tsui';
+import InlineRows from './inline-rows.tsui';
+import SameFileRows from './same-file-rows.tsui';
 
 // A row @if whose condition passes an arrow to an array method over parent state, reading the row item inside the arrow.
 

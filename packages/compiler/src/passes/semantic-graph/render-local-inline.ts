@@ -1,5 +1,5 @@
-import type { BinaryExpression, Node } from 'yuku';
-import { is } from 'yuku/utils';
+import type { BinaryExpression, Node } from '@markless/yuku/yuku';
+import { is } from '@markless/yuku/yuku/utils';
 import {
 	PROTOCOL_PROP_GRAPH_NODE_PREFIX,
 	PROTOCOL_PROPS_GRAPH_NODE_ID,

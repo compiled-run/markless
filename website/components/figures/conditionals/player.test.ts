@@ -5,8 +5,8 @@ import { drawing } from './player.ts';
 
 const playerArt = drawing();
 const page = readFileSync(new URL('../../../pages/concepts/conditionals.mdx', import.meta.url), 'utf8');
-const note = readFileSync(new URL('./pause-note-anatomy.tsrx', import.meta.url), 'utf8');
-const status = readFileSync(new URL('./status-anatomy.tsrx', import.meta.url), 'utf8');
+const note = readFileSync(new URL('./pause-note-anatomy.tsui', import.meta.url), 'utf8');
+const status = readFileSync(new URL('./status-anatomy.tsui', import.meta.url), 'utf8');
 
 describe('the video player model', () => {
 	it('picks one status from the position and the play state', () => {
@@ -68,8 +68,8 @@ describe('the drawing', () => {
 	});
 
 	it('is on the Conditionals page, one figure per idea', () => {
-		expect(page).toContain("import PauseNoteAnatomy from '../../components/figures/conditionals/pause-note-anatomy.tsrx';");
-		expect(page).toContain("import StatusAnatomy from '../../components/figures/conditionals/status-anatomy.tsrx';");
+		expect(page).toContain("import PauseNoteAnatomy from '../../components/figures/conditionals/pause-note-anatomy.tsui';");
+		expect(page).toContain("import StatusAnatomy from '../../components/figures/conditionals/status-anatomy.tsui';");
 		expect(page.indexOf('## A closed `@if` is gone, not covered')).toBeLessThan(page.indexOf('<PauseNoteAnatomy />'));
 		expect(page.indexOf('## `@switch` picks one case')).toBeLessThan(page.indexOf('<StatusAnatomy />'));
 	});
