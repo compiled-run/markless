@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { parseAst } from 'vite';
 import { __marklessRouteHref } from '../../src/vite/entries/route-href.ts';
 import { anchorTransformPlugin, transformAnchorSource } from '../../src/vite/anchor-transform.ts';
 import type { RouteTypegenFileSystem } from '../../src/vite/route-typegen.ts';
+import { parseSource } from '../../src/vite/tsrx-ast.ts';
 
 const routePatterns = new Map([
 	['/blog/[slug]', [{ name: 'slug', kind: 'dynamic' }]],
@@ -23,7 +23,7 @@ export default function Menu({ pages, replace, scroll }) @{
 			const handler = (plugin.transform as { handler: Function }).handler;
 			(plugin.configResolved as Function)({ root: '/project' });
 			const result = await handler.call(
-				{ fs: routeTypegenFs(), parse: parseAst },
+				{ fs: routeTypegenFs() },
 				source,
 				'/project/menu.tsui',
 			);
@@ -56,11 +56,7 @@ export default function Nav({ mode }) @{
 		const plugin = anchorTransformPlugin();
 		const handler = (plugin.transform as { handler: Function }).handler;
 		(plugin.configResolved as Function)({ root: '/project' });
-		const result = await handler.call(
-			{ fs: routeTypegenFs(), parse: parseAst },
-			source,
-			'/project/nav.tsui',
-		);
+		const result = await handler.call({ fs: routeTypegenFs() }, source, '/project/nav.tsui');
 		expect(result?.code).toContain('<a data-markless-router-link href="/a">A</a>');
 		expect(result?.code).toContain(
 			'<a data-markless-router-link href="/b" data-markless-router-prefetch="none">B</a>',
@@ -73,7 +69,7 @@ export default function Nav({ mode }) @{
 			'<a data-markless-router-link href="/f" data-markless-router-prefetch="viewport">F</a>',
 		);
 		expect(result?.code).toContain(
-			"data-markless-router-prefetch={__marklessPrefetchAttribute(mode)}",
+			'data-markless-router-prefetch={__marklessPrefetchAttribute(mode)}',
 		);
 		// A dynamic value is read once, through one helper import.
 		expect(result?.code.match(/\(mode\)|\bmode\b(?=\))/g)).toHaveLength(1);
@@ -86,7 +82,7 @@ export default function Nav({ mode }) @{
 		const plugin = anchorTransformPlugin();
 		const handler = (plugin.transform as { handler: Function }).handler;
 		(plugin.configResolved as Function)({ root: '/project' });
-		return handler.call({ fs: routeTypegenFs(), parse: parseAst }, source, '/project/nav.tsui');
+		return handler.call({ fs: routeTypegenFs() }, source, '/project/nav.tsui');
 	}
 
 	it('lowers prefetch on a plain anchor the way it does on Link', async () => {
@@ -100,7 +96,7 @@ export default function Nav({ mode }) @{
 		expect(result?.code).toContain('<a href="/b" data-markless-router-prefetch="none">B</a>');
 		expect(result?.code).toContain('<a href="/c">C</a>');
 		expect(result?.code).toContain(
-			"<a href=\"/d\" data-markless-router-prefetch={__marklessPrefetchAttribute(mode)}>D</a>",
+			'<a href="/d" data-markless-router-prefetch={__marklessPrefetchAttribute(mode)}>D</a>',
 		);
 	});
 
@@ -138,11 +134,7 @@ export default function Tag({ tag }) @{
 		const plugin = anchorTransformPlugin();
 		const handler = (plugin.transform as { handler: Function }).handler;
 		(plugin.configResolved as Function)({ root: '/project' });
-		const result = await handler.call(
-			{ fs: routeTypegenFs(), parse: parseAst },
-			source,
-			'/project/tag.tsui',
-		);
+		const result = await handler.call({ fs: routeTypegenFs() }, source, '/project/tag.tsui');
 		expect(result?.code).toContain(
 			'<a data-markless-router-link href="#" class="nav-link"><i class="icon"></i>{tag}</a>',
 		);
@@ -273,8 +265,12 @@ export default function Home() {
 	it('leaves virtual modules, whose ids can end in .tsui, to the plugin that made them', () => {
 		const plugin = anchorTransformPlugin();
 
-		expect(transformsId(plugin, '\0virtual:markless:render-data:pages%2Fdocs%2Findex.tsui')).toBe(false);
-		expect(transformsId(plugin, '\0virtual:markless:payload:pages%2Fdocs%2Findex.tsui')).toBe(false);
+		expect(
+			transformsId(plugin, '\0virtual:markless:render-data:pages%2Fdocs%2Findex.tsui'),
+		).toBe(false);
+		expect(transformsId(plugin, '\0virtual:markless:payload:pages%2Fdocs%2Findex.tsui')).toBe(
+			false,
+		);
 	});
 
 	it('transforms route-pattern markup from ids with package-cache-looking segments', async () => {
@@ -284,7 +280,6 @@ export default function Home() {
 				handler: (
 					this: {
 						fs: RouteTypegenFileSystem;
-						parse: (code: string, options: Record<string, unknown>) => unknown;
 					},
 					code: string,
 					id: string,
@@ -300,8 +295,6 @@ export default function Home() {
 		const result = await transformHandler.call(
 			{
 				fs: routeTypegenFs(),
-				parse: (code, options) =>
-					parseAst(code, options as Parameters<typeof parseAst>[1], id),
 			},
 			source,
 			id,
@@ -363,6 +356,15 @@ export default () => <Link href="/missing/[slug]" params={{ slug: "x" }} />;`,
 		).toThrow('Typed route error: /blog/[slug] requires params:\n- slug');
 	});
 
+	it('checks params written through parentheses or a type', () => {
+		expect(
+			transform(`<a href="/blog/[slug]" params={({ slug: 'a' }) as const}>Post</a>`),
+		).toContain('href="/blog/a"');
+		expect(() => transform(`<a href="/blog/[slug]" params={({ post: 'a' })}>Post</a>`)).toThrow(
+			'does not define param',
+		);
+	});
+
 	it('keeps a query written after a route pattern and fills only the path', () => {
 		expect(
 			transform(
@@ -414,7 +416,7 @@ export default () => <Link href="/missing/[slug]" params={{ slug: "x" }} />;`,
 function transform(source: string) {
 	return transformAnchorSource(
 		source,
-		parseAst(source, { astType: 'ts', lang: 'tsx', range: true }, '/project/page.tsx'),
+		parseSource(source, '/project/page.tsx').program,
 		routePatterns,
 	);
 }
