@@ -5,7 +5,7 @@ const NOT_ONE_ELEMENT = 'MARKLESS_KEYED_REPEAT_ROW_NOT_ONE_ELEMENT';
 
 async function compileList(body: string) {
 	return compileTsrxModule({
-		filename: 'src/Lists.tsrx',
+		filename: 'src/Lists.tsui',
 		source: `import { computed, state } from '@markless/core';
 
 export function Lists() @{
@@ -109,7 +109,7 @@ test('a nested row of two elements still fails the build inside an outer row', a
 
 test('a row of two elements that binds an element() handle or cancels before code loads still fails the build', async () => {
 	const handle = await compileTsrxModule({
-		filename: 'src/Lists.tsrx',
+		filename: 'src/Lists.tsui',
 		source: `import { element, state } from '@markless/core';
 export function Lists() @{
 	let parts = state([{ k: 0, text: 'x' }]);
@@ -208,7 +208,7 @@ test('an @if with an @else, an @if inside the row element, or a fixed list never
 
 test('a list decided by props leaves both row checks to every caller', async () => {
 	const compiled = await compileTsrxModule({
-		filename: 'src/Runs.tsrx',
+		filename: 'src/Runs.tsui',
 		source: `export function Runs({ runs }: { runs: ReadonlyArray<{ id: number; kind: string; text: string }> }) @{
 	<p>
 		@for (const run of runs; key run.id) {

@@ -9,7 +9,7 @@ export default function Oops({ message }) @{
 
 const page = (catchBody: string) => `
 import { computed } from '@markless/core';
-import Oops from './oops.tsrx';
+import Oops from './oops.tsui';
 
 export default function Page() @{
 	const item = computed(async () => {
@@ -26,12 +26,12 @@ class NotFound extends Error {}
 `;
 
 async function compilePage(catchBody: string) {
-	const child = await compileTsrxModule({ filename: 'src/oops.tsrx', source: oops, symbols: [] });
+	const child = await compileTsrxModule({ filename: 'src/oops.tsui', source: oops, symbols: [] });
 	const update = child.captureAnalysis.extractedSymbols.find(
 		(symbol) => symbol.kind === 'dom-update',
 	)!;
 	return compileTsrxModule({
-		filename: 'src/page.tsrx',
+		filename: 'src/page.tsui',
 		source: page(catchBody),
 		symbols: [
 			{
@@ -107,7 +107,7 @@ test('error.name reaches a component from the error cell', async () => {
 test('a nested @try reads its own boundary error cell', async () => {
 	const source = `
 import { computed } from '@markless/core';
-import Oops from './oops.tsrx';
+import Oops from './oops.tsui';
 
 export default function Page() @{
 	const outer = computed(async () => 'outer');
@@ -126,7 +126,7 @@ export default function Page() @{
 	}
 }
 `;
-	const result = await compileTsrxModule({ filename: 'src/page.tsrx', source, symbols: [] });
+	const result = await compileTsrxModule({ filename: 'src/page.tsui', source, symbols: [] });
 	const cells = result.semanticGraph.asyncBoundaries.map((boundary) => boundary.errorGraphNodeId);
 	const props = result.semanticGraph.componentEdges.map(
 		(edge) => edge.props.find((item) => item.name === 'message') as { graphNodeId?: string } | undefined,

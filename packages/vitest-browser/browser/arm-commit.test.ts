@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render } from '../src/index.ts';
-import ArmCommitChild from './fixtures/arm-commit-child.tsrx';
-import ArmCommitRefresh from './fixtures/arm-commit-refresh.tsrx';
+import ArmCommitChild from './fixtures/arm-commit-child.tsui';
+import ArmCommitRefresh from './fixtures/arm-commit-refresh.tsui';
 
 // T103 commitArm: CSR-mounted composed @try arms settle through the tier-4
 // arm-render module and must come back INTERACTIVE — the settled range's

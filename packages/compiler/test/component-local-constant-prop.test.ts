@@ -5,7 +5,7 @@ import { compileTsrxModule } from '../src/index.ts';
 // in the parent's body whose initializer is constant data is known at build time.
 async function compile(declaration: string) {
 	const compiled = await compileTsrxModule({
-		filename: 'src/page.tsrx',
+		filename: 'src/page.tsui',
 		source: `import { state } from '@markless/core';
 function Say({ word }: { readonly word: string }) @{
 	let said = state('');

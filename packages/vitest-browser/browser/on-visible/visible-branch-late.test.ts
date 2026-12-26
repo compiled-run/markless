@@ -1,8 +1,8 @@
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import { commands } from 'vitest/browser';
 import { render, renderSSR } from '../../src/index.ts';
-import AttachBranch from './attach-branch.tsrx';
-import VisibleBranch from './visible-branch.tsrx';
+import AttachBranch from './attach-branch.tsui';
+import VisibleBranch from './visible-branch.tsui';
 
 beforeAll(() => commands.serveLate('resume-branches.ts', 400));
 afterAll(() => commands.serveLate('resume-branches.ts', 0));

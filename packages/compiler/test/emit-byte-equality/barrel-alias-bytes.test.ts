@@ -41,7 +41,7 @@ export default function Page() @{
 `;
 
 const compiledFamily = await compileTsrxModule({
-	filename: '/app/fam/fam.tsrx',
+	filename: '/app/fam/fam.tsui',
 	source: family,
 	symbols: [],
 });
@@ -58,11 +58,11 @@ const barrelInterface = (
 });
 
 const fixture: Record<string, ModuleGraphInterfaceArtifact> = {
-	'/app/fam/fam.tsrx': compiledFamily.moduleGraphInterface,
+	'/app/fam/fam.tsui': compiledFamily.moduleGraphInterface,
 	'/app/fam/index.ts': barrelInterface('/app/fam/index.ts', [
-		{ exportName: 'label', source: './fam.tsrx', importedName: 'FamLabel' },
-		{ exportName: 'root', source: './fam.tsrx', importedName: 'FamRoot' },
-		{ exportName: 'state', source: './fam.tsrx', importedName: 'famState' },
+		{ exportName: 'label', source: './fam.tsui', importedName: 'FamLabel' },
+		{ exportName: 'root', source: './fam.tsui', importedName: 'FamRoot' },
+		{ exportName: 'state', source: './fam.tsui', importedName: 'famState' },
 	]),
 	'/app/index.ts': barrelInterface('/app/index.ts', [
 		{ exportName: 'fam', source: './fam/index.ts', importedName: '*' },
@@ -97,7 +97,7 @@ const relativeTo = (parent: string, target: string): string => {
 	return up === 0 ? `./${rest}` : `${'../'.repeat(up)}${rest}`;
 };
 
-const PARENT = '/app/fam/scenarios/page.tsrx';
+const PARENT = '/app/fam/scenarios/page.tsui';
 
 function walkBarrels(moduleImports: ReadonlyArray<string>) {
 	const resolution: Record<string, string | null> = {};
@@ -149,7 +149,7 @@ const doubled = walkBarrels(['../index.ts', '../../index.ts']);
 test('the folder barrel a page names twice publishes what naming it once published', () => {
 	// The root barrel adds its own key; the shared key must be untouched by it.
 	expect(doubled.interfaces['../index.ts']).toEqual(single.interfaces['../index.ts']);
-	expect(doubled.interfaces['../fam.tsrx']).toBe(single.interfaces['../fam.tsrx']);
+	expect(doubled.interfaces['../fam.tsui']).toBe(single.interfaces['../fam.tsui']);
 });
 
 test('a single-alias page emits the same bytes with and without the second reach', async () => {

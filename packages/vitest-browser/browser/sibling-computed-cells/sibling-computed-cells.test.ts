@@ -1,6 +1,6 @@
 import { cleanup, render, renderSSR } from '@markless/vitest-browser';
 import { afterEach, expect, test } from 'vitest';
-import StepperPage from './stepper-page.tsrx';
+import StepperPage from './stepper-page.tsui';
 
 // Two sibling parts in one module each declare `const isOff = computed(...)` over
 // a DIFFERENT formula. Each part's cell must answer its own formula: one shared

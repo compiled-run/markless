@@ -20,7 +20,7 @@ const cases = {
 
 async function compile(template: string, name: string) {
 	const source = `import { computed, state } from '@markless/core';\n${template.replaceAll('NAME', name)}`;
-	const result = await compileTsrxModule({ filename: 'App.tsrx', source, symbols: [] });
+	const result = await compileTsrxModule({ filename: 'App.tsui', source, symbols: [] });
 	expect(collectTsrxModuleDiagnostics(result)).toEqual([]);
 	return JSON.stringify(result, (_, value) =>
 		value instanceof Map || value instanceof Set ? [...value] : value,

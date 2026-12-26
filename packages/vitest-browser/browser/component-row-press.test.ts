@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import App from './fixtures/component-row-press.tsrx';
+import App from './fixtures/component-row-press.tsui';
 
 const notes = (container: Element): string[] =>
 	Array.from(container.querySelectorAll('[data-note]')).map(

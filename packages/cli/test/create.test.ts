@@ -208,14 +208,14 @@ test('prompts interactively when a TTY run has no target', async () => {
 		"note:Let's build you an app.:Choose a starting point, and Markless will set up the routes, scripts, and defaults.",
 	);
 	expect(events).toContain(
-		'select:What are you building today?:minimal:Learn Markless|A small TSRX counter app. Best first project.,Build an app|A routed app with document.tsrx plus 404 and 500 pages.,Write docs|An MDX docs site with a layout and sidebar components.,Full-stack app|App routes plus api/ and middleware/ files.',
+		'select:What are you building today?:minimal:Learn Markless|A small TSUI counter app. Best first project.,Build an app|A routed app with document.tsui plus 404 and 500 pages.,Write docs|An MDX docs site with a layout and sidebar components.,Full-stack app|App routes plus api/ and middleware/ files.',
 	);
 	expect(events).toContain('text:What should we call it?:my-markless-app:my-markless-app');
 	expect(events).toContain(
 		'select:Where should it run?:node:Node|Creates a package.json project for pnpm, npm, or yarn.,Bun|Creates a package.json project tuned for Bun.',
 	);
 	expect(events).toContain(
-		'select:Which editor do you use?:vscode:VS Code|Also Cursor and Windsurf.,Zed|,Other|Writes no editor settings.',
+		'select:Which editor do you use?:vscode:VS Code|Also Cursor and Windsurf.,Zed|Writes no editor settings yet.,Other|Writes no editor settings.',
 	);
 	const selects = events.filter((event) => event.startsWith('select:'));
 	expect(selects.findIndex((event) => event.startsWith('select:Which editor do you use?:'))).toBe(
@@ -239,15 +239,15 @@ test('prompts interactively when a TTY run has no target', async () => {
 	);
 	expect(events).toContain('outro:Markless app ready.');
 	await expect(exists(join(root, 'interactive-docs/pages/index.mdx'))).resolves.toBe(true);
-	await expect(exists(join(root, 'interactive-docs/document.tsrx'))).resolves.toBe(true);
-	await expect(exists(join(root, 'interactive-docs/.zed/settings.json'))).resolves.toBe(true);
+	await expect(exists(join(root, 'interactive-docs/document.tsui'))).resolves.toBe(true);
+	await expect(exists(join(root, 'interactive-docs/.zed'))).resolves.toBe(false);
 	await expect(exists(join(root, 'interactive-docs/.vscode'))).resolves.toBe(false);
 });
 
 test('preselects the editor whose terminal runs the CLI, and VS Code otherwise', () => {
 	expect(EDITOR_CHOICES.map(({ value, label, hint }) => ({ value, label, hint }))).toEqual([
 		{ value: 'vscode', label: 'VS Code', hint: 'Also Cursor and Windsurf.' },
-		{ value: 'zed', label: 'Zed', hint: '' },
+		{ value: 'zed', label: 'Zed', hint: 'Writes no editor settings yet.' },
 		{ value: 'none', label: 'Other', hint: 'Writes no editor settings.' },
 	]);
 	expect(detectEditor({ TERM_PROGRAM: 'vscode' })).toBe('vscode');
@@ -304,7 +304,7 @@ test('--yes writes the settings of the editor detected from the environment', as
 		expect(options.editor).toBe(editor);
 		await program.execute({ ...options, install: false, git: false }, host);
 		await expect(exists(join(root, 'my-app/.vscode'))).resolves.toBe(editor === 'vscode');
-		await expect(exists(join(root, 'my-app/.zed'))).resolves.toBe(editor === 'zed');
+		await expect(exists(join(root, 'my-app/.zed'))).resolves.toBe(false);
 	}
 });
 
@@ -333,7 +333,8 @@ test('an --editor that npm create kept as its own setting still picks the editor
 test('--editor writes only the chosen editor settings, and the README is the same for every editor', async () => {
 	const written = {
 		vscode: ['.vscode/extensions.json', '.vscode/settings.json'],
-		zed: ['.zed/settings.json'],
+		// Zed has no TSUI extension to install.
+		zed: [],
 		none: [],
 	} as const;
 	for (const editor of ['vscode', 'zed', 'none'] as const) {
@@ -367,14 +368,6 @@ test('--editor writes only the chosen editor settings, and the README is the sam
 	}
 });
 
-// Zed's TSX grammar cannot parse `@{`, `@for` or `<style>`, so a TSX mapping breaks highlighting.
-test('the Zed settings install the TSRX extension and never open .tsrx as TSX', async () => {
-	const settings = JSON.parse(
-		await readFile(new URL('../templates/common/.zed/settings.json', import.meta.url), 'utf-8'),
-	) as unknown;
-	expect(settings).toEqual({ auto_install_extensions: { tsrx: true } });
-});
-
 test('--editor= form is accepted and an unknown editor lists the valid ones', async () => {
 	const root = await makeWorkspace();
 	const program = new CreateProgram();
@@ -397,7 +390,7 @@ test('lists --editor in the help output', async () => {
 	expect(stdoutWrites.join('')).toContain('  --editor <name>   vscode, zed, or none\n');
 });
 
-test('creates a minimal Markless Router app with TSRX pages and Nitro-backed deps', async () => {
+test('creates a minimal Markless Router app with TSUI pages and Nitro-backed deps', async () => {
 	const root = await makeWorkspace();
 
 	const program = new CreateProgram();
@@ -415,7 +408,6 @@ test('creates a minimal Markless Router app with TSRX pages and Nitro-backed dep
 	const gitignore = await readFile(join(appRoot, '.gitignore'), 'utf-8');
 	const tsconfig = JSON.parse(await readFile(join(appRoot, 'tsconfig.json'), 'utf-8')) as {
 		contentMappers?: Array<{ package: string; extensions: string[] }>;
-		tsrx?: { compiler?: string };
 		compilerOptions: Record<string, unknown>;
 		include: string[];
 	};
@@ -445,22 +437,20 @@ test('creates a minimal Markless Router app with TSRX pages and Nitro-backed dep
 	expect(packageJson.dependencies).not.toHaveProperty('nitro');
 	expect(Object.keys(packageJson.devDependencies ?? {}).toSorted()).toEqual([
 		'@markless/compiler',
-		'@tsrx/content-mapper',
-		'@tsrx/oxc',
+		'@markless/oxc',
 		'typescript',
 		'vite',
 	]);
-	// The TSRX extension claims `.tsrx` itself; a `files.associations` entry would name a language id it no longer has.
+	// The TSUI extension claims `.tsui` and closes tags by default, so neither needs a setting.
 	expect(vscodeSettings).toEqual({
 		'js/ts.experimental.useTsgo': true,
 		'js/ts.tsdk.path': 'node_modules/typescript',
-		'tsrx.autoClosingTags.enabled': true,
 		'emmet.includeLanguages': {
-			tsrx: 'html',
+			tsui: 'html',
 		},
 	});
 	expect(vscodeExtensions).toEqual({
-		recommendations: ['TSRX.tsrx-vscode-plugin', 'TypeScriptTeam.native-preview'],
+		recommendations: ['compiled.tsui', 'TypeScriptTeam.native-preview'],
 	});
 	await expect(exists(join(appRoot, '.zed'))).resolves.toBe(false);
 	await expect(exists(join(appRoot, 'AGENTS.md'))).resolves.toBe(false);
@@ -472,7 +462,7 @@ test('creates a minimal Markless Router app with TSRX pages and Nitro-backed dep
 	await expect(exists(join(appRoot, '.cursor'))).resolves.toBe(false);
 	expect(packageJson.scripts).not.toHaveProperty('doctor');
 	await expect(readdir(join(appRoot, 'scripts'))).resolves.toEqual(['route-types.mjs']);
-	await expect(exists(join(appRoot, 'pages/index.tsrx'))).resolves.toBe(true);
+	await expect(exists(join(appRoot, 'pages/index.tsui'))).resolves.toBe(true);
 	await expect(exists(join(appRoot, 'public'))).resolves.toBe(true);
 	await expect(exists(join(appRoot, 'nitro.config.ts'))).resolves.toBe(false);
 	await expect(exists(join(appRoot, 'markless.config.ts'))).resolves.toBe(false);
@@ -490,9 +480,9 @@ test('creates a minimal Markless Router app with TSRX pages and Nitro-backed dep
 	await expect(readFile(join(appRoot, 'tsconfig.json'), 'utf-8')).resolves.not.toContain('tsx');
 	await expect(exists(join(appRoot, 'pages/index.tsx'))).resolves.toBe(false);
 	expect(tsconfig.contentMappers).toEqual([
-		{ package: '@tsrx/content-mapper', extensions: ['.tsrx'] },
+		{ package: '@markless/compiler', extensions: ['.tsui'] },
 	]);
-	expect(tsconfig.tsrx?.compiler).toBe('@markless/compiler/editor');
+	expect(tsconfig).not.toHaveProperty('tsrx');
 	// The content mapper hands TypeScript JSX; without a jsx setting every element is TS17004.
 	expect(tsconfig.compilerOptions).toEqual({
 		jsx: 'preserve',
@@ -503,14 +493,14 @@ test('creates a minimal Markless Router app with TSRX pages and Nitro-backed dep
 	});
 	expect(tsconfig.include).toEqual([
 		'.output/markless/types/routes.d.ts',
-		'document.tsrx',
+		'document.tsui',
 		'pages',
 		'vite.config.ts',
 	]);
 	await expect(exists(join(appRoot, 'markless-router-env.d.ts'))).resolves.toBe(false);
 	expect(viteConfig).not.toContain('markless-router-env');
 	expect(viteConfig).toContain("lint: {\n\t\tcategories: { correctness: 'error' },\n\t},");
-	expect(viteConfig).toContain("ignorePatterns: ['**/*.tsrx', 'pnpm-workspace.yaml'],");
+	expect(viteConfig).toContain("ignorePatterns: ['**/*.tsui', 'pnpm-workspace.yaml'],");
 	// `test` passes on a new app before it has a test file.
 	expect(viteConfig).toContain('test: {\n\t\tpassWithNoTests: true,\n\t},');
 });
@@ -555,9 +545,9 @@ test('every starter type-checks exactly the files and folders it writes, with th
 			include: string[];
 		};
 		expect(tsconfig.contentMappers, starter).toEqual([
-			{ package: '@tsrx/content-mapper', extensions: ['.tsrx'] },
+			{ package: '@markless/compiler', extensions: ['.tsui'] },
 		]);
-		expect(tsconfig.tsrx, starter).toEqual({ compiler: '@markless/compiler/editor' });
+		expect(tsconfig, starter).not.toHaveProperty('tsrx');
 		expect(tsconfig.compilerOptions.plugins, starter).toBeUndefined();
 		const [routeTypes, ...written] = tsconfig.include;
 		expect(routeTypes, starter).toBe('.output/markless/types/routes.d.ts');
@@ -569,14 +559,13 @@ test('every starter type-checks exactly the files and folders it writes, with th
 		) as Record<string, unknown>;
 		expect(settings, starter).toMatchObject({
 			'js/ts.experimental.useTsgo': true,
-			'tsrx.autoClosingTags.enabled': true,
-			'emmet.includeLanguages': { tsrx: 'html' },
+			'emmet.includeLanguages': { tsui: 'html' },
 		});
 		const extensions = JSON.parse(
 			await readFile(join(appRoot, '.vscode/extensions.json'), 'utf-8'),
 		) as { recommendations: string[] };
 		expect(extensions.recommendations, starter).toEqual([
-			'TSRX.tsrx-vscode-plugin',
+			'compiled.tsui',
 			'TypeScriptTeam.native-preview',
 		]);
 	}
@@ -594,7 +583,7 @@ test('every starter type-checks exactly the files and folders it writes, with th
 	};
 	expect(await includes('full-stack')).toEqual([
 		'api',
-		'document.tsrx',
+		'document.tsui',
 		'middleware',
 		'pages',
 		'test',
@@ -602,7 +591,7 @@ test('every starter type-checks exactly the files and folders it writes, with th
 	]);
 	expect(await includes('docs')).toEqual([
 		'components',
-		'document.tsrx',
+		'document.tsui',
 		'pages',
 		'vite.config.ts',
 	]);
@@ -623,14 +612,14 @@ test('generates app and full-stack status pages under pages', async () => {
 			const tsconfigJson = await readFile(join(appRoot, 'tsconfig.json'), 'utf-8');
 			const gitignore = await readFile(join(appRoot, '.gitignore'), 'utf-8');
 
-			await expect(exists(join(appRoot, 'pages/404.tsrx'))).resolves.toBe(true);
-			await expect(exists(join(appRoot, 'pages/500.tsrx'))).resolves.toBe(true);
-			await expect(exists(join(appRoot, '404.tsrx'))).resolves.toBe(false);
-			await expect(exists(join(appRoot, '500.tsrx'))).resolves.toBe(false);
+			await expect(exists(join(appRoot, 'pages/404.tsui'))).resolves.toBe(true);
+			await expect(exists(join(appRoot, 'pages/500.tsui'))).resolves.toBe(true);
+			await expect(exists(join(appRoot, '404.tsui'))).resolves.toBe(false);
+			await expect(exists(join(appRoot, '500.tsui'))).resolves.toBe(false);
 			expect(tsconfigJson).toContain('"pages"');
-			expect(tsconfigJson).toContain('"compiler": "@markless/compiler/editor"');
-			expect(tsconfigJson).not.toContain('"404.tsrx"');
-			expect(tsconfigJson).not.toContain('"500.tsrx"');
+			expect(tsconfigJson).toContain('"package": "@markless/compiler"');
+			expect(tsconfigJson).not.toContain('"404.tsui"');
+			expect(tsconfigJson).not.toContain('"500.tsui"');
 			expect(gitignore).toBe(GITIGNORE);
 			await expect(exists(join(appRoot, 'gitignore'))).resolves.toBe(false);
 		}),
@@ -648,18 +637,18 @@ test('generates docs with MDX routes and the components they show', async () => 
 	const indexMdx = await readFile(join(appRoot, 'pages/index.mdx'), 'utf-8');
 	const catchAllMdx = await readFile(join(appRoot, 'pages/docs/[...slug].mdx'), 'utf-8');
 
-	await expect(exists(join(appRoot, 'document.tsrx'))).resolves.toBe(true);
-	await expect(exists(join(appRoot, 'pages/index.tsrx'))).resolves.toBe(false);
+	await expect(exists(join(appRoot, 'document.tsui'))).resolves.toBe(true);
+	await expect(exists(join(appRoot, 'pages/index.tsui'))).resolves.toBe(false);
 	await expect(exists(join(appRoot, 'pages/docs/index.mdx'))).resolves.toBe(true);
 	await expect(readdir(join(appRoot, 'components'))).resolves.toEqual(['docs']);
 	await expect(
 		readdir(join(appRoot, 'components/docs')).then((names) => names.toSorted()),
-	).resolves.toEqual(['Article.tsrx', 'Nav.tsrx']);
+	).resolves.toEqual(['Article.tsui', 'Nav.tsui']);
 	expect(indexMdx).toContain('# Markless Router Docs');
 	expect(catchAllMdx).toContain('<Nav />');
 	expect(catchAllMdx).toContain('<Article title="Guide">');
 	expect(catchAllMdx).toContain('</Article>');
-	expect(catchAllMdx).toContain("import Article from '../../components/docs/Article.tsrx';");
+	expect(catchAllMdx).toContain("import Article from '../../components/docs/Article.tsui';");
 	expect(viteConfig).not.toContain('mdx');
 
 	await expect(exists(join(appRoot, 'content'))).resolves.toBe(false);
@@ -728,11 +717,11 @@ test('a node-format manifest lets npm and pnpm install the vite-plus vite alias'
 	expect(manifest.pnpm).toBeUndefined();
 });
 
-const TSRX_OXC = 'npm:@tsrx/oxc@0.25.0';
+const MARKLESS_OXC = 'npm:@markless/oxc@0.27.0';
 const VITE = 'npm:@voidzero-dev/vite-plus-core@1.3.0';
 
-test('an app of its own names the .tsrx linter where its package manager reads overrides, with no postinstall', async () => {
-	const linters = { oxfmt: TSRX_OXC, oxlint: TSRX_OXC };
+test('an app of its own names the .tsui linter where its package manager reads overrides, with no postinstall', async () => {
+	const linters = { oxfmt: MARKLESS_OXC, oxlint: MARKLESS_OXC };
 	const cases = [
 		['npm/11.6.2', 'node', { overrides: { ...linters, vite: VITE } }],
 		['bun/1.3.14', 'bun', { overrides: linters }],
@@ -753,7 +742,7 @@ test('an app of its own names the .tsrx linter where its package manager reads o
 	}
 });
 
-test('an app inside a workspace sets up the .tsrx linter itself, because only the root is read for overrides', async () => {
+test('an app inside a workspace sets up the .tsui linter itself, because only the root is read for overrides', async () => {
 	const root = await makeWorkspace();
 	await writeFiles(root, {
 		'package.json': '{ "name": "host", "private": true, "workspaces": ["packages/*"] }\n',
@@ -784,7 +773,9 @@ test('a pnpm app gets its own pnpm-workspace.yaml in the syntax the installing p
 		await expect(
 			readFile(join(root, 'pnpm-app/pnpm-workspace.yaml'), 'utf-8'),
 			userAgent,
-		).resolves.toBe(`overrides:\n  oxfmt: ${TSRX_OXC}\n  oxlint: ${TSRX_OXC}\n${settings}`);
+		).resolves.toBe(
+			`overrides:\n  oxfmt: ${MARKLESS_OXC}\n  oxlint: ${MARKLESS_OXC}\n${settings}`,
+		);
 	}
 
 	const root = await makeWorkspace();
@@ -837,7 +828,7 @@ test('every starter document gives its pages the project name as their title', a
 		);
 
 		await expect(
-			readFile(join(root, 'titled-app/document.tsrx'), 'utf-8'),
+			readFile(join(root, 'titled-app/document.tsui'), 'utf-8'),
 			starter,
 		).resolves.toContain('<title>titled-app</title>');
 	}

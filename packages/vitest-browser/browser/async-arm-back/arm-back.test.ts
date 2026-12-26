@@ -1,16 +1,16 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import DeepNested from './deep-nested.tsrx';
-import EditorNested from './editor-nested.tsrx';
-import EditorRoot from './editor-root.tsrx';
-import EditorRootNoArg from './editor-root-noarg.tsrx';
-import ServedNested from './served-nested.tsrx';
-import KeyedBoards from './keyed-boards.tsrx';
-import KeyedTwins from './keyed-twins.tsrx';
-import TripleBoards from './triple-boards.tsrx';
-import TwinBoards from './twin-boards.tsrx';
-import TwinImported from './twin-imported.tsrx';
-import TwinServed from './twin-served.tsrx';
+import DeepNested from './deep-nested.tsui';
+import EditorNested from './editor-nested.tsui';
+import EditorRoot from './editor-root.tsui';
+import EditorRootNoArg from './editor-root-noarg.tsui';
+import ServedNested from './served-nested.tsui';
+import KeyedBoards from './keyed-boards.tsui';
+import KeyedTwins from './keyed-twins.tsui';
+import TripleBoards from './triple-boards.tsui';
+import TwinBoards from './twin-boards.tsui';
+import TwinImported from './twin-imported.tsui';
+import TwinServed from './twin-served.tsui';
 
 // A same-module child invokes a callback prop its parent passed; the write must reach the parent's own state.
 afterEach(cleanup);

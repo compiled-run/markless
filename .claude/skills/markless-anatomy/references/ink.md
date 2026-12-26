@@ -61,7 +61,7 @@ a dark ground".
 
 - Uniform stroke width, closed perfect outlines, evenly spaced parallel hatching: it reads as a
   vector diagram.
-- Grey fills for shadow, SVG filters, patterns or noise textures (TSRX rejects them anyway).
+- Grey fills for shadow, SVG filters, patterns or noise textures (TSUI rejects them anyway).
 - Colour on things that do not change, or a second accent colour.
 - A frame, card background, figure number, legend or title around the drawing.
 - Isometric projection: text on the paper slants and the scene reads as a technical drawing.

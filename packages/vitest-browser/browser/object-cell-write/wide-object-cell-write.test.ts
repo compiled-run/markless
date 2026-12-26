@@ -1,6 +1,6 @@
 import { cleanup, render, renderSSR } from '@markless/vitest-browser';
 import { afterEach, expect, test } from 'vitest';
-import ObjectCellWriteWidePage from './wide-page.tsrx';
+import ObjectCellWriteWidePage from './wide-page.tsui';
 
 // The whole-object write inside the seed shape a real family has: a wide
 // `state()` mixing literals, `undefined` and `as` casts, one field seeded a

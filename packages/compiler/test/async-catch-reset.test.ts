@@ -5,7 +5,7 @@ const RENDER_LOCAL = 'MARKLESS_HANDLER_READS_RENDER_LOCAL';
 const RESET_IMPORT = '@markless/web/fns/catch-reset';
 
 async function compile(source: string) {
-	const result = await compileTsrxModule({ filename: 'src/Page.tsrx', source, symbols: [] });
+	const result = await compileTsrxModule({ filename: 'src/Page.tsui', source, symbols: [] });
 	const handlers = result.symbolModules.modules.filter((module) => module.kind === 'event-handler');
 	return {
 		codes: result.semanticGraph.diagnostics.map((diagnostic) => diagnostic.code),
@@ -154,7 +154,7 @@ test('an attach function in @catch lowers reset the way a handler does, also pas
 		'() => { const timer = setTimeout(() => reset(), 1000); return () => clearTimeout(timer); }',
 	]) {
 		const page = balancePage(`@catch (error, again) { <p attach={${attach.replaceAll('reset', 'again')}} onIdle={() => {}}>{error.message}</p> }`);
-		const result = await compileTsrxModule({ filename: 'src/Page.tsrx', source: page, symbols: [] });
+		const result = await compileTsrxModule({ filename: 'src/Page.tsui', source: page, symbols: [] });
 		expect(result.semanticGraph.diagnostics.map((diagnostic) => diagnostic.code), attach).toEqual([]);
 		expect(result.semanticGraph.behaviors.map((behavior) => behavior.catchResets), attach).toEqual([
 			[{ name: 'again', boundaryId: 'boundary:0' }],
@@ -168,7 +168,7 @@ test('an attach function in @catch lowers reset the way a handler does, also pas
 
 test('an attach function that does not name reset keeps its plain behavior module', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/Page.tsrx',
+		filename: 'src/Page.tsui',
 		source: balancePage('@catch (error, reset) { <p attach={() => console.info("down")} onIdle={() => {}}>Down</p> }'),
 		symbols: [],
 	});

@@ -1,0 +1,11 @@
+import type { PageProps } from '@markless/router';
+import Frame from '../../../components/frame.tsui';
+import NoteDetail from '../../../components/note-detail.tsui';
+
+export default function NoteFramed({ params, url }: PageProps<{ id: string }>) @{
+	<main>
+		<Frame>
+			<NoteDetail id={params.id} url={url} />
+		</Frame>
+	</main>
+}

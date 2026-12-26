@@ -1,7 +1,7 @@
 import { render } from '@markless/vitest-browser';
 import { page } from 'vite-plus/test/browser';
 import { afterEach, expect, test } from 'vitest';
-import UnavailableKinds from './scenarios/unavailable-kinds.tsrx';
+import UnavailableKinds from './scenarios/unavailable-kinds.tsui';
 
 // The overlay behaviour keeps one module-level stack for the whole page, so a row
 // that leaves a surface enlisted leaves the next row's dismissals going to it.

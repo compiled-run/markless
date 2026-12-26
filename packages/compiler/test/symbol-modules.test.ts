@@ -5,7 +5,7 @@ import { collectTsrxModuleDiagnostics } from '../src/collect-diagnostics.ts';
 
 test('state initializer symbols carry referenced same-module helpers', async () => {
 	const result = await compileTsrxModule({
-		filename: '/workspace/app/src/App.tsrx',
+		filename: '/workspace/app/src/App.tsui',
 		source: `
 import { state } from '@markless/core';
 function initialWeight() { return 2; }
@@ -31,7 +31,7 @@ export function App() @{
 `;
 
 test('symbol modules carry authoredSource unless the build asks for it to be omitted', async () => {
-	const filename = '/workspace/app/src/App.tsrx';
+	const filename = '/workspace/app/src/App.tsui';
 	const kept = await compileTsrxModule({
 		filename,
 		source: AUTHORED_SOURCE_APP,
@@ -1895,7 +1895,7 @@ test('B908 emits async handler bodies with await ordering before spliced writes'
 
 test('bound symbols read capture slots, await callback vectors, and keep DOM events separate', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/Captures.tsrx',
+		filename: 'src/Captures.tsui',
 		source: `
 function Child({ label, onTrace }: { label: string; onTrace: (payload: { value: number }, reason: string) => void }) @{
 	<button onClick={(event) => onTrace({ value: label.length }, event.type)}>{label}</button>
@@ -1944,7 +1944,7 @@ export function App() @{
 
 test('a direct callback prop event reference invokes its graph-routable prop with the event, or nothing when absent', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/Controls.tsrx',
+		filename: 'src/Controls.tsui',
 		source: `
 export function Controls({ onActivate }) @{
 	<button onClick={onActivate}>Activate</button>
@@ -1963,7 +1963,7 @@ export function Controls({ onActivate }) @{
 
 test('local declarations shadow component props when callback arguments are emitted', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/ShadowedCapture.tsrx',
+		filename: 'src/ShadowedCapture.tsui',
 		source: `
 function Child({ label, onTrace }: { label: string; onTrace: (value: string) => void }) @{
 	<>
@@ -2011,7 +2011,7 @@ export function App() @{
 
 test('a callback forwarded through two component edges emits capture.invoke for the child call', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/ForwardedCallback.tsrx',
+		filename: 'src/ForwardedCallback.tsui',
 		source: `
 function Child({ onForward }: { onForward: (value: number) => void }) @{
 	<button onClick={() => onForward(7)}>Forward</button>
@@ -2046,7 +2046,7 @@ export function App() @{
 
 test('a callback capture read without a call emits a diagnostic and no runnable symbol', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/CallbackRead.tsrx',
+		filename: 'src/CallbackRead.tsui',
 		source: `
 function Child({ onForward }: { onForward: (value: number) => void }) @{
 	<button onClick={() => console.log(onForward)}>Inspect</button>
@@ -2091,7 +2091,7 @@ test('B908 preserves guard clauses around spliced handler writes', () => {
 
 test('B908 reports unsupported captured body locals by name for handler emit', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/UnsupportedCapture.tsrx',
+		filename: 'src/UnsupportedCapture.tsui',
 		source: `
 import { state } from '@markless/core';
 
@@ -2131,7 +2131,7 @@ test('B908 preserves simple count++ handler semantics as a spliced graph write',
 
 test('B908 Unit B emits authored optional-chain element handle calls', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/OptionalFocusBox.tsrx',
+		filename: 'src/OptionalFocusBox.tsui',
 		source: `
 import { element } from '@markless/core';
 
@@ -2153,7 +2153,7 @@ export function App() @{
 
 test('B908 Unit B collects element handle calls inside nested callbacks', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/DeferredFocusBox.tsrx',
+		filename: 'src/DeferredFocusBox.tsui',
 		source: `
 import { element } from '@markless/core';
 
@@ -2177,7 +2177,7 @@ export function App() @{
 
 test('B908 Unit B ignores element handle lookalikes inside string literals', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/StringLookalikeFocusBox.tsrx',
+		filename: 'src/StringLookalikeFocusBox.tsui',
 		source: `
 import { element, state } from '@markless/core';
 
@@ -2201,7 +2201,7 @@ export function App() @{
 
 test('B918 emits parent handler handle calls for same-module prop-forwarded handles', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/ForwardedFocusBox.tsrx',
+		filename: 'src/ForwardedFocusBox.tsui',
 		source: `
 import { element } from '@markless/core';
 
@@ -2797,7 +2797,7 @@ test('emitSymbolModules emits logical compound assignments for event handler mod
 
 test('emitSymbolModules emits branch-update flip modules from plan arm parts', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/BranchFlipModule.tsrx',
+		filename: 'src/BranchFlipModule.tsui',
 		source: `
 import { state } from '@markless/core';
 
@@ -2841,7 +2841,7 @@ export function App() @{
 
 test('emitSymbolModules emits switch flip modules selecting arms by case tests', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/SwitchFlipModule.tsrx',
+		filename: 'src/SwitchFlipModule.tsui',
 		source: `
 import { state } from '@markless/core';
 
@@ -2880,7 +2880,7 @@ export function App() @{
 
 test('emitSymbolModules keeps element-handle calls in event handlers, in statement order', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/FocusBox.tsrx',
+		filename: 'src/FocusBox.tsui',
 		source: `
 import { element, state } from '@markless/core';
 
@@ -2909,7 +2909,7 @@ export function App() @{
 
 test('emitSymbolModules emits async-boundary-update modules rendering settled arms', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/AsyncFlip.tsrx',
+		filename: 'src/AsyncFlip.tsui',
 		source: `
 import { computed, state } from '@markless/core';
 
@@ -2960,7 +2960,7 @@ export function App() @{
 
 test('plain-content @try arms keep the cheap parts-based update module (no component machinery)', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/AsyncPlain.tsrx',
+		filename: 'src/AsyncPlain.tsui',
 		source: `
 import { computed } from '@markless/core';
 
@@ -2985,7 +2985,7 @@ export function App() @{
 
 test('a same-module helper holding @try settles through its own compiled arms', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/Widgets.tsrx',
+		filename: 'src/Widgets.tsui',
 		source: `
 import { computed, state } from '@markless/core';
 
@@ -3016,7 +3016,7 @@ export function Widget() @{
 
 test('branch-update modules defer to the runtime-computed arm when provided', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/PropBranch.tsrx',
+		filename: 'src/PropBranch.tsui',
 		source: `
 export function Badge({ active }) @{
 	<span>
@@ -3044,7 +3044,7 @@ export function Badge({ active }) @{
 
 test('branch-update arm parts read a bare async computed through its snapshot value', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/BareAsyncBranchArm.tsrx',
+		filename: 'src/BareAsyncBranchArm.tsui',
 		source: `
 import { computed, state } from '@markless/core';
 

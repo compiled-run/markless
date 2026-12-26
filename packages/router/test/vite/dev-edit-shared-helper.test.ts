@@ -20,9 +20,9 @@ const keyHandler = `
 				if (event.key === 'Enter') event.currentTarget.form?.requestSubmit();
 			}}`;
 
-// Calls a shared() helper from another .tsrx module, which the compiler only understands through that module's analysis.
+// Calls a shared() helper from another .tsui module, which the compiler only understands through that module's analysis.
 const composer = (revision: number, withKeyHandler: boolean) => `import { state } from '@markless/core';
-import { chat } from '../lib/chat.tsrx';
+import { chat } from '../lib/chat.tsui';
 
 export default function Composer({ inThread }: { readonly inThread: boolean }) @{
 	const box = chat();
@@ -47,7 +47,7 @@ export default function Composer({ inThread }: { readonly inThread: boolean }) @
 `;
 
 const composerFiles: Record<string, string> = {
-	'lib/chat.tsrx': `import { shared, state } from '@markless/core';
+	'lib/chat.tsui': `import { shared, state } from '@markless/core';
 
 export const chat = shared(() => {
 	const box = state({ sending: false, sent: 0 });
@@ -59,7 +59,7 @@ export const chat = shared(() => {
 	};
 });
 `,
-	'pages/index.tsrx': `import Composer from '../components/Composer.tsrx';
+	'pages/index.tsui': `import Composer from '../components/Composer.tsui';
 
 export default function Home() @{
 	<main>
@@ -67,7 +67,7 @@ export default function Home() @{
 	</main>
 }
 `,
-	'components/Composer.tsrx': composer(1, true),
+	'components/Composer.tsui': composer(1, true),
 };
 
 async function app(files: Record<string, string> = composerFiles): Promise<string> {
@@ -120,7 +120,7 @@ test('dev server: removing and restoring a handler in a component that calls a s
 	const server = await startFixtureDev(root, { watch: true });
 	const hot = await hotChannel(server.origin);
 	try {
-		const file = join(root, 'components/Composer.tsrx');
+		const file = join(root, 'components/Composer.tsui');
 		const page = async () => {
 			const response = await fetch(`${server.origin}/`);
 			return { status: response.status, body: await response.text() };
@@ -184,7 +184,7 @@ export const score = shared(() => {
 });
 `;
 const board = (revision: number) => `import { state } from '@markless/core';
-import { score } from '../lib/score.tsrx';
+import { score } from '../lib/score.tsui';
 
 export function Board() @{
 	const box = score();
@@ -197,7 +197,7 @@ export function Board() @{
 	</section>
 }
 `;
-const boardPage = (name: string) => `import { Board } from '../components/Board.tsrx';
+const boardPage = (name: string) => `import { Board } from '../components/Board.tsui';
 
 export default function ${name}() @{
 	<main>
@@ -206,37 +206,37 @@ export default function ${name}() @{
 }
 `;
 const boardFiles = {
-	'lib/score.tsrx': store(1),
-	'components/Board.tsrx': board(1),
-	'pages/index.tsrx': boardPage('Home'),
-	'pages/other.tsrx': boardPage('Other'),
+	'lib/score.tsui': store(1),
+	'components/Board.tsui': board(1),
+	'pages/index.tsui': boardPage('Home'),
+	'pages/other.tsui': boardPage('Other'),
 };
 
 // A git merge saves both files at once, and the component calls what only the new helper has.
 test.each([
-	['helper', ['lib/score.tsrx', 'components/Board.tsrx']],
-	['component', ['components/Board.tsrx', 'lib/score.tsrx']],
+	['helper', ['lib/score.tsui', 'components/Board.tsui']],
+	['component', ['components/Board.tsui', 'lib/score.tsui']],
 ])('dev server: a component and the shared helper it uses saved together, the %s first, reach both pages', async (_, order) => {
 	const root = await app(boardFiles);
 	const server = await startFixtureDev(root);
 	try {
 		const text = async (url: string) => {
-			const script = url.includes('.tsrx');
+			const script = url.includes('.tsui');
 			const response = await fetch(`${server.origin}${url}`, script ? { headers: { 'sec-fetch-dest': 'script' } } : {});
 			return `${response.status} ${await response.text()}`;
 		};
 		// The code of every handler the browser can load for the component.
 		const handlers = async () => {
-			expect(await text('/components/Board.tsrx?markless-symbols')).toMatch(/^200/);
-			const id = encodeURIComponent(join(root, 'components/Board.tsrx'));
+			expect(await text('/components/Board.tsui?markless-symbols')).toMatch(/^200/);
+			const id = encodeURIComponent(join(root, 'components/Board.tsui'));
 			const resolver = await text(`/@id/__x00__virtual:markless:resolver:${id}`);
-			const urls = resolver.match(/\/@id\/[^"']*Board\.tsrx:symbol[^"']*/g) ?? [];
+			const urls = resolver.match(/\/@id\/[^"']*Board\.tsui:symbol[^"']*/g) ?? [];
 			return (await Promise.all([...new Set(urls)].map(text))).join('\n');
 		};
 		for (const page of ['/', '/other']) expect(await text(page)).toContain('board 1<');
 		expect(await handlers()).toContain('turns');
 
-		const saved: Record<string, string> = { 'lib/score.tsrx': store(2), 'components/Board.tsrx': board(2) };
+		const saved: Record<string, string> = { 'lib/score.tsui': store(2), 'components/Board.tsui': board(2) };
 		for (const file of order) await writeFile(join(root, file), saved[file]!);
 		for (const file of order) server.changed(join(root, file));
 

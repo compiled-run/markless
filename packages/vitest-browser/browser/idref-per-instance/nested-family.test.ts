@@ -1,6 +1,6 @@
 import { cleanup, render, renderSSR } from '@markless/vitest-browser';
 import { afterEach, expect, test } from 'vitest';
-import NestedFamilyPage from './nested-family-page.tsrx';
+import NestedFamilyPage from './nested-family-page.tsui';
 import { danglingIdrefs } from './idrefs.ts';
 
 // The menu shape: the widget root of the inner family is itself a part of the

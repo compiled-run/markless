@@ -7,7 +7,7 @@ import type { PropsOf, Seeded } from '@markless/core';
  *
  * Not natural-image pixels. The family has no image — `crop.area` may hold a
  * picture, a video, a map or nothing — so the conversion to a media's intrinsic
- * size belongs to the consumer, and `scenarios/image.tsrx` shows it.
+ * size belongs to the consumer, and `scenarios/image.tsui` shows it.
  */
 export type CropRect = {
 	readonly x: number;

@@ -10,10 +10,10 @@ import { buildFixture } from '../support/fixture-build.ts';
 const page = (title: string) => `export default function Page() @{ <h1>${title}</h1> }\n`;
 
 const APP_FILES: Record<string, string | Buffer> = {
-	'pages/index.tsrx':
+	'pages/index.tsui':
 		'import level from "../media/level.glb";\nexport default function Home() @{ <a href={level}>Level</a> }\n',
-	'pages/build/plans.tsrx': page('Plans'),
-	'pages/build/live.tsrx': page('Live'),
+	'pages/build/plans.tsui': page('Plans'),
+	'pages/build/live.tsui': page('Live'),
 	'media/level.glb': Buffer.alloc(6000),
 	'public/build/notes.txt': 'notes',
 	'public/build/app.js': 'globalThis.app = 1;\n',
@@ -43,8 +43,8 @@ async function builtApp(nitro: Record<string, unknown>): Promise<string> {
 	const root = await mkdtemp(join(tmpdir(), 'markless-build-file-cache-'));
 	roots.push(root);
 	await cp(
-		resolve(import.meta.dirname, '../fixtures/prerender-app/document.tsrx'),
-		join(root, 'document.tsrx'),
+		resolve(import.meta.dirname, '../fixtures/prerender-app/document.tsui'),
+		join(root, 'document.tsui'),
 	);
 	for (const [file, source] of Object.entries(APP_FILES)) {
 		await mkdir(dirname(join(root, file)), { recursive: true });

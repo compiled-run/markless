@@ -10,7 +10,7 @@ export {
 	TimeBoxSecondInput as secondinput,
 	timeboxState,
 	timeboxState as state,
-} from './timebox.tsrx';
+} from './timebox.tsui';
 export type {
 	TimeBoxDayPeriodInputProps,
 	TimeBoxDescriptionProps,

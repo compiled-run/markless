@@ -1,3 +1,4 @@
+import { MARKLESS_SOURCE_ID } from '@markless/compiler/source-files';
 import type { CodeSplittingOptions, OutputOptions } from 'rolldown';
 import type { MarklessEnvironment } from '../types.ts';
 import { EXECUTION_LOG_CHUNK_MODULE_PATTERN } from '../execution-log.ts';
@@ -165,7 +166,7 @@ const MARKLESS_RUNTIME_GROUPS = [
 const MARKLESS_SERVER_COMPILED_GROUP = {
 	name: 'markless-server',
 	minShareCount: 2,
-	test: /\.tsrx(?:[?#]|$)|^\0?virtual:markless:/,
+	test: new RegExp(`${MARKLESS_SOURCE_ID.source}|^\\0?virtual:markless:`),
 	entriesAware: true,
 	maxSize: MARKLESS_SERVER_CHUNK_MAX_BYTES,
 } satisfies NonNullable<CodeSplittingOptions['groups']>[number];

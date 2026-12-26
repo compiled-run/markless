@@ -1,6 +1,6 @@
 import { box } from '@async/witness';
 
-// Product truth: a TSRX edit in dev falls back to Vite's full page reload.
+// Product truth: a TSUI edit in dev falls back to Vite's full page reload.
 // Granular HMR can replace this later, but the current adapter must still get
 // the browser onto the updated source instead of silently doing nothing.
 const FIXTURE = 'fixtures/vite-csr';
@@ -24,7 +24,7 @@ export default box(
 		await expect.page.text(page, '[data-counter]', '0', WAIT);
 
 		// The edit shows on the page, so only the reloaded page can answer the wait below.
-		const change = await project.edit(`${FIXTURE}/src/root.tsrx`, {
+		const change = await project.edit(`${FIXTURE}/src/root.tsui`, {
 			replace: ['>{count}</button>', '>edited {count}</button>'],
 		});
 
@@ -33,7 +33,7 @@ export default box(
 			{
 				client: {
 					hmr: 'full-reload',
-					invalidated: ['src/root.tsrx'],
+					invalidated: ['src/root.tsui'],
 				},
 			},
 			WAIT,

@@ -1,0 +1,5 @@
+import { Menu } from './menu.tsui';
+
+export default function Iterated() @{
+	<main><Menu items={['red', 'green', 'blue']} /></main>
+}

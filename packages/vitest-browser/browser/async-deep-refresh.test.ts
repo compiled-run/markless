@@ -1,9 +1,9 @@
 import { expect, test } from 'vitest';
 import { render, renderSSR } from '../src/index.ts';
-import DeepTwo from './async-deep-refresh/deep-two.tsrx';
-import DeepTwoIf from './async-deep-refresh/deep-two-if.tsrx';
-import DeepThree from './async-deep-refresh/deep-three.tsrx';
-import DeepThreeIf from './async-deep-refresh/deep-three-if.tsrx';
+import DeepTwo from './async-deep-refresh/deep-two.tsui';
+import DeepTwoIf from './async-deep-refresh/deep-two-if.tsui';
+import DeepThree from './async-deep-refresh/deep-three.tsui';
+import DeepThreeIf from './async-deep-refresh/deep-three-if.tsui';
 
 // An async value in a component two or more levels under the page refreshes when a parent bumps its input.
 

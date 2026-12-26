@@ -14,7 +14,7 @@ async function misplaced(
 	importedModuleInterfaces?: Parameters<typeof compileTsrxModule>[0]['importedModuleInterfaces'],
 ) {
 	const compiled = await compileTsrxModule({
-		filename: 'header.tsrx',
+		filename: 'header.tsui',
 		source,
 		symbols: [],
 		elementOnlyAttributes: [PREFETCH],
@@ -26,7 +26,7 @@ async function misplaced(
 }
 
 async function moduleInterface(source: string) {
-	const compiled = await compileTsrxModule({ filename: 'parts.tsrx', source, symbols: [] });
+	const compiled = await compileTsrxModule({ filename: 'parts.tsui', source, symbols: [] });
 	return compiled.semanticGraph.moduleGraphInterface;
 }
 
@@ -46,11 +46,11 @@ export function NavLabel({ children }: { children?: unknown }) @{
 
 test('a component that spreads its props onto an <a> may take the attribute', async () => {
 	const diagnostics = await misplaced(
-		`import { NavLink } from './parts.tsrx';
+		`import { NavLink } from './parts.tsui';
 export default function Header() @{
 	<nav><NavLink href="/" data-router-prefetch="none">Home</NavLink></nav>
 }`,
-		{ './parts.tsrx': await moduleInterface(parts) },
+		{ './parts.tsui': await moduleInterface(parts) },
 	);
 	expect(diagnostics).toEqual([]);
 });
@@ -68,11 +68,11 @@ export default function Header() @{
 
 test('a component that spreads onto another element is refused', async () => {
 	const diagnostics = await misplaced(
-		`import { NavButton } from './parts.tsrx';
+		`import { NavButton } from './parts.tsui';
 export default function Header() @{
 	<nav><NavButton data-router-prefetch="none">Theme</NavButton></nav>
 }`,
-		{ './parts.tsrx': await moduleInterface(parts) },
+		{ './parts.tsui': await moduleInterface(parts) },
 	);
 	expect(diagnostics).toHaveLength(1);
 	expect(diagnostics[0]).toMatchObject({
@@ -83,17 +83,17 @@ export default function Header() @{
 
 test('a component that spreads nothing is refused', async () => {
 	const diagnostics = await misplaced(
-		`import { NavLabel } from './parts.tsrx';
+		`import { NavLabel } from './parts.tsui';
 export default function Header() @{
 	<nav><NavLabel data-router-prefetch="none">Docs</NavLabel></nav>
 }`,
-		{ './parts.tsrx': await moduleInterface(parts) },
+		{ './parts.tsui': await moduleInterface(parts) },
 	);
 	expect(diagnostics).toHaveLength(1);
 });
 
 test('a component this build cannot see is refused rather than trusted', async () => {
-	const diagnostics = await misplaced(`import { Mystery } from './mystery.tsrx';
+	const diagnostics = await misplaced(`import { Mystery } from './mystery.tsui';
 export default function Header() @{
 	<nav><Mystery data-router-prefetch="none">Docs</Mystery></nav>
 }`);

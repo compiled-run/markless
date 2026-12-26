@@ -6,7 +6,7 @@ This measurement package is under admission development. Its partial script is n
 
 ## Frozen intended protocol
 
-Pairs: Select → Accordion, Accordion → Select, Select → accordion-examples TSRX gallery. Destination content and a working interaction must both pass. A URL change alone does not pass.
+Pairs: Select → Accordion, Accordion → Select, Select → accordion-examples TSUI gallery. Destination content and a working interaction must both pass. A URL change alone does not pass.
 
 Fresh dev uses a new process and unique experiment cache per sample. Warm dev explicitly loads the destination in a discarded context, then uses another context. Each condition requires ten independently cold browser visits. Service workers are blocked; no persistent browser profile or destination hover/focus prefetch is allowed. Source readiness is DOMContentLoaded, expected content, then 500 ms without script requests; failure is bounded at 30 seconds. Naturally shared source dependencies are inventoried.
 

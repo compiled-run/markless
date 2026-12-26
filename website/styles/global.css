@@ -760,7 +760,7 @@ html.dark .shiki span:not(.tsrx-tip):not(.tsrx-tip-title):not(.tsrx-tip-body) {
 	display: none;
 }
 
-/* The editor repaints these spans at run time, so they carry no scope class for code-files.tsrx to match. */
+/* The editor repaints these spans at run time, so they carry no scope class for code-files.tsui to match. */
 .code-block .highlight span {
 	font-family: var(--font-mono);
 }
@@ -1070,7 +1070,7 @@ html.dark .prose .torn-strip {
 }
 
 /* ---------------------------------------------------------------------------
-   Hover docs on TSRX tokens. No script: the tooltip is a child of the token and
+   Hover docs on TSUI tokens. No script: the tooltip is a child of the token and
    CSS shows it on hover and on keyboard focus. The token carries the same text
    as an aria-label, so a screen reader gets it without the visual box.
    --------------------------------------------------------------------------- */

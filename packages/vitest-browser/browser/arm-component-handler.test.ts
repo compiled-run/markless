@@ -1,6 +1,6 @@
 import { cleanup, render } from '../src/index.ts';
 import { afterEach, beforeEach, expect, test } from 'vitest';
-import App from './fixtures/arm-component-handler.tsrx';
+import App from './fixtures/arm-component-handler.tsui';
 
 // The defect below escapes the failing dispatch as an unhandled rejection and as
 // a window error. Both are captured here so they cannot masquerade as a failure

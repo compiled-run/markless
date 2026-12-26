@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import Palette from './arg-palette.tsrx';
+import Palette from './arg-palette.tsui';
 
 afterEach(cleanup);
 

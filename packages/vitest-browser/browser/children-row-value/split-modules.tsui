@@ -1,0 +1,11 @@
+import Card from './card.tsui';
+import Picker from './picker.tsui';
+
+const choices = [{ value: 'apple' }, { value: 'banana' }];
+
+export default function SplitModulesPage() @{
+	<main>
+		<Picker name="direct" choices={choices} />
+		<Card><Picker name="child" choices={choices} /></Card>
+	</main>
+}

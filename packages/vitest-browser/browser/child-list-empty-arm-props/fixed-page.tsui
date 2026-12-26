@@ -1,0 +1,5 @@
+import { Shelf } from './shelf.tsui';
+
+export function FixedPage() @{
+	<main><Shelf name="books" first={['dune']} /></main>
+}

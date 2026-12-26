@@ -2,9 +2,9 @@ import { expect, test } from 'vitest';
 import { transformTsrxModule } from '../src/transform.ts';
 import { PropFlowRegistry, type ModulePropFlow } from '../src/prop-flow.ts';
 
-const caption = '/app/components/caption.tsrx';
-const gloss = '/app/components/gloss.tsrx';
-const icon = '/app/components/icon.tsrx';
+const caption = '/app/components/caption.tsui';
+const gloss = '/app/components/gloss.tsui';
+const icon = '/app/components/icon.tsui';
 
 // Caption renders Gloss only in its @if (word) arm, and Icon outside any branch.
 const captionFlow: ModulePropFlow = {
@@ -15,7 +15,7 @@ const captionFlow: ModulePropFlow = {
 			id: 'component-edge:0',
 			parentComponentName: 'Caption',
 			childComponentName: 'Gloss',
-			importSource: './gloss.tsrx',
+			importSource: './gloss.tsui',
 			props: { word: { kind: 'forwarded', props: ['word'], source: 'word' } },
 			childCount: 0,
 			branchArms: [{ branchSiteId: 'branch-site:0', arm: 0 }],
@@ -24,7 +24,7 @@ const captionFlow: ModulePropFlow = {
 			id: 'component-edge:1',
 			parentComponentName: 'Caption',
 			childComponentName: 'Icon',
-			importSource: './icon.tsrx',
+			importSource: './icon.tsui',
 			props: {},
 			childCount: 0,
 		},
@@ -49,7 +49,7 @@ function page(props: ModulePropFlow['edges'][number]['props']): ModulePropFlow {
 				id: 'component-edge:0',
 				parentComponentName: 'Page',
 				childComponentName: 'Caption',
-				importSource: '../components/caption.tsrx',
+				importSource: '../components/caption.tsui',
 				props,
 				childCount: 0,
 			},
@@ -92,17 +92,17 @@ function unreachable(
 }
 
 test('a route whose every Caption caller passes only text never reaches Gloss, and still reaches Icon', () => {
-	const flows = registry({ '/app/pages/a.tsrx': textOnly, '/app/pages/b.tsrx': textOnly });
-	expect(unreachable(flows, ['/app/pages/a.tsrx', '/app/pages/b.tsrx'])).toEqual({
+	const flows = registry({ '/app/pages/a.tsui': textOnly, '/app/pages/b.tsui': textOnly });
+	expect(unreachable(flows, ['/app/pages/a.tsui', '/app/pages/b.tsui'])).toEqual({
 		[caption]: [gloss],
 	});
 });
 
 test('one caller on the route that passes the word keeps Gloss', () => {
-	const flows = registry({ '/app/pages/a.tsrx': textOnly, '/app/pages/b.tsrx': withWord });
-	expect(unreachable(flows, ['/app/pages/a.tsrx', '/app/pages/b.tsrx'])).toEqual({});
+	const flows = registry({ '/app/pages/a.tsui': textOnly, '/app/pages/b.tsui': withWord });
+	expect(unreachable(flows, ['/app/pages/a.tsui', '/app/pages/b.tsui'])).toEqual({});
 	// A caller on another route does not count.
-	expect(unreachable(flows, ['/app/pages/a.tsrx'])).toEqual({ [caption]: [gloss] });
+	expect(unreachable(flows, ['/app/pages/a.tsui'])).toEqual({ [caption]: [gloss] });
 });
 
 test.each([
@@ -110,8 +110,8 @@ test.each([
 	['a value the build cannot see', { kind: 'unknown', source: 'pick()' }],
 	['a fixed callback with no value', { kind: 'fixed' }],
 ] as const)('a caller passing the word %s keeps Gloss', (_, word) => {
-	const flows = registry({ '/app/pages/a.tsrx': page({ word }) });
-	expect(unreachable(flows, ['/app/pages/a.tsrx'])).toEqual({});
+	const flows = registry({ '/app/pages/a.tsui': page({ word }) });
+	expect(unreachable(flows, ['/app/pages/a.tsui'])).toEqual({});
 });
 
 test('projected children decide a children test, not a children attribute beside them', () => {
@@ -135,39 +135,39 @@ test('projected children decide a children test, not a children attribute beside
 			childCount,
 		}));
 	flows.record(
-		'/app/pages/a.tsrx',
+		'/app/pages/a.tsui',
 		{ ...textOnly, edges: caller(1) },
 		new Map([['component-edge:0', caption]]),
 	);
-	expect(unreachable(flows, ['/app/pages/a.tsrx'])).toEqual({});
+	expect(unreachable(flows, ['/app/pages/a.tsui'])).toEqual({});
 	flows.record(
-		'/app/pages/a.tsrx',
+		'/app/pages/a.tsui',
 		{ ...textOnly, edges: caller(0) },
 		new Map([['component-edge:0', caption]]),
 	);
-	expect(unreachable(flows, ['/app/pages/a.tsrx'])).toEqual({ [caption]: [gloss] });
+	expect(unreachable(flows, ['/app/pages/a.tsui'])).toEqual({ [caption]: [gloss] });
 });
 
 test('a caller spreading props keeps Gloss', () => {
 	const flows = registry({
-		'/app/pages/a.tsrx': {
+		'/app/pages/a.tsui': {
 			...textOnly,
 			edges: [{ ...textOnly.edges[0]!, spread: { kind: 'changing', source: 'rest' } }],
 		},
 	});
-	expect(unreachable(flows, ['/app/pages/a.tsrx'])).toEqual({});
+	expect(unreachable(flows, ['/app/pages/a.tsui'])).toEqual({});
 });
 
 test('Caption keeps every arm when a file the registry has no record of imports it', () => {
-	const flows = registry({ '/app/pages/a.tsrx': textOnly });
+	const flows = registry({ '/app/pages/a.tsui': textOnly });
 	expect(
-		unreachable(flows, ['/app/pages/a.tsrx', '/app/lib/barrel.ts'], {
-			importers: { [caption]: ['/app/pages/a.tsrx', '/app/lib/barrel.ts'] },
+		unreachable(flows, ['/app/pages/a.tsui', '/app/lib/barrel.ts'], {
+			importers: { [caption]: ['/app/pages/a.tsui', '/app/lib/barrel.ts'] },
 		}),
 	).toEqual({});
 	expect(
-		unreachable(flows, ['/app/pages/a.tsrx'], {
-			importers: { [caption]: ['/app/pages/a.tsrx'] },
+		unreachable(flows, ['/app/pages/a.tsui'], {
+			importers: { [caption]: ['/app/pages/a.tsui'] },
 		}),
 	).toEqual({ [caption]: [gloss] });
 });
@@ -175,11 +175,11 @@ test('Caption keeps every arm when a file the registry has no record of imports 
 test('Caption keeps every arm with no recorded caller on the route, or as a route root itself', () => {
 	const flows = registry({});
 	expect(unreachable(flows, [])).toEqual({});
-	const called = registry({ '/app/pages/a.tsrx': textOnly });
-	expect(unreachable(called, ['/app/pages/a.tsrx'], { roots: [caption] })).toEqual({});
+	const called = registry({ '/app/pages/a.tsui': textOnly });
+	expect(unreachable(called, ['/app/pages/a.tsui'], { roots: [caption] })).toEqual({});
 });
 
-test('an MDX page recorded with its literal props decides the arm as a TSRX caller does', () => {
+test('an MDX page recorded with its literal props decides the arm as a TSUI caller does', () => {
 	const flows = registry({});
 	flows.recordLiteralInstances('/app/pages/notes.mdx', [
 		{ childSource: caption, props: { text: 'plain' } },
@@ -194,14 +194,14 @@ test('an MDX page recorded with its literal props decides the arm as a TSRX call
 });
 
 test.each([
-	['its own name', 'export function Panel', '', "import { Panel } from './panel.tsrx';", '<Panel open={shown} />'],
-	['a namespace import', 'export function Panel', '', "import * as ui from './panel.tsrx';", '<ui.Panel open={shown} />'],
-	['another exported name', 'function Panel', 'export { Panel as Sheet };', "import { Sheet } from './panel.tsrx';", '<Sheet open={shown} />'],
-	['a second exported name', 'export function Panel', 'export { Panel as Sheet };', "import { Sheet as Shown } from './panel.tsrx';", '<Shown open={shown} />'],
-	['a default export written after it', 'function Panel', 'export default Panel;', "import Any from './panel.tsrx';", '<Any open={shown} />'],
+	['its own name', 'export function Panel', '', "import { Panel } from './panel.tsui';", '<Panel open={shown} />'],
+	['a namespace import', 'export function Panel', '', "import * as ui from './panel.tsui';", '<ui.Panel open={shown} />'],
+	['another exported name', 'function Panel', 'export { Panel as Sheet };', "import { Sheet } from './panel.tsui';", '<Sheet open={shown} />'],
+	['a second exported name', 'export function Panel', 'export { Panel as Sheet };', "import { Sheet as Shown } from './panel.tsui';", '<Shown open={shown} />'],
+	['a default export written after it', 'function Panel', 'export default Panel;', "import Any from './panel.tsui';", '<Any open={shown} />'],
 ])('a caller that changes a prop is found through %s', async (_, declared, exported, imports, use) => {
-	const panel = '/app/panel.tsrx';
-	const main = '/app/main.tsrx';
+	const panel = '/app/panel.tsui';
+	const main = '/app/main.tsui';
 	const flows = new PropFlowRegistry();
 	const record = async (filename: string, source: string) => {
 		const { propFlow } = await transformTsrxModule({ filename, source, environment: 'client' });
@@ -249,10 +249,10 @@ test('a prop never changes only while every caller, up to one nobody renders, pa
 		edges: [{ ...withWord.edges[0]!, props: { word: { kind: 'forwarded', props: ['term'], source: 'term' } } }],
 	};
 	const never = (pages: Record<string, ModulePropFlow>) => registry(pages).neverChanges(caption, 'Caption', ['word']);
-	expect(never({ '/app/pages/a.tsrx': withWord })).toBe(true);
-	expect(never({ '/app/pages/a.tsrx': withWord, '/app/pages/b.tsrx': textOnly })).toBe(true);
+	expect(never({ '/app/pages/a.tsui': withWord })).toBe(true);
+	expect(never({ '/app/pages/a.tsui': withWord, '/app/pages/b.tsui': textOnly })).toBe(true);
 	expect(never({})).toBe(false);
-	expect(never({ '/app/pages/a.tsrx': middle })).toBe(false);
+	expect(never({ '/app/pages/a.tsui': middle })).toBe(false);
 	for (const kind of ['changing', 'unknown'] as const)
-		expect(never({ '/app/pages/a.tsrx': withWord, '/app/pages/b.tsrx': page({ word: { kind, source: 'w' } }) })).toBe(false);
+		expect(never({ '/app/pages/a.tsui': withWord, '/app/pages/b.tsui': page({ word: { kind, source: 'w' } }) })).toBe(false);
 });

@@ -21,7 +21,7 @@ import { SYMBOL_MODULE_UNRESOLVED_GRAPH_REFERENCE_CODE } from '../src/passes/sym
  */
 
 async function compile(source: string) {
-	return compileTsrxModule({ filename: 'src/Ticker.tsrx', source, symbols: [] });
+	return compileTsrxModule({ filename: 'src/Ticker.tsui', source, symbols: [] });
 }
 
 function eventSymbolSources(result: Awaited<ReturnType<typeof compile>>) {
@@ -63,7 +63,7 @@ export function Panel() @{
 	expect(result.stateLowering.diagnostics).toEqual([]);
 	expect(result.symbolModules.diagnostics).toEqual([]);
 
-	const node = 'shared:src/Ticker.tsrx#ticker/state:t';
+	const node = 'shared:src/Ticker.tsui#ticker/state:t';
 	expect(eventSymbolSources(result)).toEqual([
 		expect.stringContaining(
 			`context.graph.update({ graphNodeId: "${node}", path: ["count"], returnValue: "next", update(value) {`,

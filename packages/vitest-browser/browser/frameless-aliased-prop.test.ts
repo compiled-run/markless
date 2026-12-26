@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render } from '../src/index.ts';
-import App from './fixtures/frameless-aliased-prop-parent.tsrx';
+import App from './fixtures/frameless-aliased-prop-parent.tsui';
 
 afterEach(() => cleanup());
 

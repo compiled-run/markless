@@ -1,8 +1,8 @@
 import { cleanup, render } from '@markless/vitest-browser';
 import { afterEach, expect, test } from 'vitest';
 import { storageAttributeName, storageCookieName } from '../../../serializer/src/storage-slot.ts';
-import ModuleScopeTheme from '../fixtures/storage-derived.tsrx';
-import MoodPage from './mood-page.tsrx';
+import ModuleScopeTheme from '../fixtures/storage-derived.tsui';
+import MoodPage from './mood-page.tsui';
 
 // A client render of a component whose storage() value was saved earlier, as a playground re-run is.
 afterEach(async () => {

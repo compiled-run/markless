@@ -1522,7 +1522,7 @@ export function fragmentNavigationSuite(name: string, browserType: BrowserType):
 		);
 
 		test('the idle tier starts only once the code the page landed with has arrived', async () => {
-			const held = new URL(landing['pages/index.tsrx']!.at(-1)!, origin).pathname;
+			const held = new URL(landing['pages/index.tsui']!.at(-1)!, origin).pathname;
 			const page = await browser.newPage({ viewport: { width: 800, height: 600 } });
 			// The page reads its link as fast whatever this machine's load: transfers that took 300 ms on a busy runner read slow and the tier never ran.
 			await page.addInitScript(() => {
@@ -1605,8 +1605,8 @@ export function fragmentNavigationSuite(name: string, browserType: BrowserType):
 					scripts.push(new URL(request.url()).pathname);
 			});
 			await page.waitForTimeout(3500);
-			const destinations = ['pages/other.tsrx', 'pages/form.tsrx', 'pages/slow.tsrx'];
-			const own = new Set(landing['pages/index.tsrx'] ?? []);
+			const destinations = ['pages/other.tsui', 'pages/form.tsui', 'pages/slow.tsui'];
+			const own = new Set(landing['pages/index.tsui'] ?? []);
 			const expected = [
 				fragmentEntry,
 				...destinations

@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import ForDestructured from './for-destructured/page.tsrx';
+import ForDestructured from './for-destructured/page.tsui';
 
 // A destructured @for loop name renders a row per item and follows later writes.
 afterEach(() => cleanup());

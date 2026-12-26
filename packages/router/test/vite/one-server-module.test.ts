@@ -44,7 +44,7 @@ async function expectOneCounter(origin: string, mode: 'dev' | 'prod'): Promise<v
 	expect(await json(origin, '/api/bump', { method: 'POST' })).toEqual({ count: 1 });
 	expect(await json(origin, '/api/count')).toEqual({ count: 1, pageRequests: 1, afterNext: 1 });
 	expect(await text(origin, '/')).toContain('<p data-counts="">1/2</p>');
-	// The server half of pages/total.tsrx imports api/total.ts itself; the page and the route still share one copy.
+	// The server half of pages/total.tsui imports api/total.ts itself; the page and the route still share one copy.
 	expect(await text(origin, '/total')).toContain('<p data-total="">total 1</p>');
 	expect(await json(origin, '/api/total')).toEqual({ total: 'total 1' });
 	expect(await json(origin, '/api/mode')).toEqual({ mode });

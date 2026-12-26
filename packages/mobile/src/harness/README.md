@@ -9,7 +9,7 @@ One command runs ladder rungs end to end on both platforms:
 pnpm --filter @markless/mobile proof proofs/03-counter [proofs/01-static-text ...]
 ```
 
-For each rung folder it compiles `App.tsrx` with `compileNativeComponent()`, builds (or reuses from cache) the iOS app and the
+For each rung folder it compiles `App.tsui` with `compileNativeComponent()`, builds (or reuses from cache) the iOS app and the
 Android APK around the hosts in `src/adapters/`, embeds the payload, installs both on a simulator and an emulator it boots
 itself (and shuts down afterwards unless `--keep-devices`), runs the rung's `flow.yaml` with Maestro on each, saves a
 screenshot after every step and before every action to `<rung>/screenshots/{ios,android}/`, and checks every step of

@@ -1,8 +1,8 @@
 import { expect, test } from 'vitest';
 import { render, renderSSR } from '../../src/index.ts';
-import IfAsyncChildEdit from './if-async-child-edit.tsrx';
-import IfAsyncChildPlain from './if-async-child-plain.tsrx';
-import IfChildBoundDerive from './if-child-bound-derive.tsrx';
+import IfAsyncChildEdit from './if-async-child-edit.tsui';
+import IfAsyncChildPlain from './if-async-child-plain.tsui';
+import IfChildBoundDerive from './if-child-bound-derive.tsui';
 
 // An @if holding a same-file child with its own async value builds, and each flip renders and settles the child.
 

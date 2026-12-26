@@ -14,7 +14,7 @@ const codes = (diagnostics: ReadonlyArray<{ readonly code: string }>): string[] 
 
 test('a write to a derive-local shadowing a state name is not a computed write', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/Ledger.tsrx',
+		filename: 'src/Ledger.tsui',
 		source: `
 import { computed, state } from '@markless/core';
 
@@ -39,7 +39,7 @@ export function Ledger() @{
 
 test('a write to the graph cell itself is still a computed write', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/Counter.tsrx',
+		filename: 'src/Counter.tsui',
 		source: `
 import { computed, state } from '@markless/core';
 
@@ -61,7 +61,7 @@ export function Counter() @{
 
 test('a post-await read of a derive-local shadowing a state name is not a graph read', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/Report.tsrx',
+		filename: 'src/Report.tsui',
 		source: `
 import { computed, state } from '@markless/core';
 
@@ -90,7 +90,7 @@ export function Report() @{
 
 test('a post-await read of the graph cell itself is captured into the key', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/Inventory.tsrx',
+		filename: 'src/Inventory.tsui',
 		source: `
 import { computed, state } from '@markless/core';
 

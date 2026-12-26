@@ -4,7 +4,7 @@ import { join, resolve } from 'pathe';
 import { afterAll, beforeAll, expect, test, vi } from 'vitest';
 import { buildFixture } from '../support/fixture-build.ts';
 
-// The server-boundary app built with source maps on: lib/quotes.ts and cases/inline-server-half.tsrx each keep an
+// The server-boundary app built with source maps on: lib/quotes.ts and cases/inline-server-half.tsui each keep an
 // import.meta.env.SSR half the browser build drops.
 
 vi.setConfig({ testTimeout: 30_000, hookTimeout: 180_000 });
@@ -20,7 +20,7 @@ beforeAll(async () => {
 	root = await realpath(await mkdtemp(join(tmpdir(), 'markless-source-maps-')));
 	const fixture = resolve(import.meta.dirname, '../fixtures/server-boundary-app');
 	await cp(fixture, root, { recursive: true, filter: (source) => !source.startsWith(join(fixture, 'cases')) });
-	await cp(join(fixture, 'cases/inline-server-half.tsrx'), join(root, 'pages/inline-server-half.tsrx'));
+	await cp(join(fixture, 'cases/inline-server-half.tsui'), join(root, 'pages/inline-server-half.tsui'));
 	await mkdir(join(root, 'node_modules/@markless'), { recursive: true });
 	for (const pkg of ['core', 'router'])
 		await symlink(join(packagesRoot, pkg), join(root, 'node_modules/@markless', pkg), 'dir');
@@ -66,7 +66,7 @@ test('a public source map carries the browser half of a shared loader but not it
 });
 
 test("a page's import.meta.env.SSR half is not in any public source map", () => {
-	const page = sourceText('pages/inline-server-half.tsrx');
+	const page = sourceText('pages/inline-server-half.tsui');
 	expect(page.length).toBeGreaterThan(0);
 	for (const text of page) expect(text).toContain('browser:${jobs}');
 	for (const text of mapText.values()) expect(text).not.toContain('inline-server-half-8d21');

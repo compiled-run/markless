@@ -1,7 +1,7 @@
 import { cleanup, render, renderSSR } from '@markless/vitest-browser';
 import { afterEach, expect, test } from 'vitest';
 import { storageCookieName } from '../../../serializer/src/storage-slot.ts';
-import CountersPage from './counters-page.tsrx';
+import CountersPage from './counters-page.tsui';
 
 // Two copies of a component that call storage() with one key show one value, as the page and one copy do.
 afterEach(async () => {
