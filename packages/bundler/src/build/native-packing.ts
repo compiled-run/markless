@@ -22,6 +22,7 @@ import {
 	computeInteractionClosures,
 	interactionClosuresAsset,
 	type InteractionDemandSource,
+	isAuthoredLazyImport,
 	type RouteInteractionClosures,
 	type UnreachableChildren,
 } from './interaction-closures.ts';
@@ -141,6 +142,7 @@ export function nativePackingPlugins(
 						handler?: boolean;
 						size?: number;
 						app?: boolean;
+						authored?: boolean;
 						stylesheet?: boolean;
 						reExportsOnly?: boolean;
 						pageOwn?: boolean;
@@ -194,6 +196,7 @@ export function nativePackingPlugins(
 						reachedFrom: renderDataReachedFromQuery(id),
 						size: weighed.get(id)!.length,
 						app: isAppModule(id, root()),
+						authored: isAuthoredLazyImport(id),
 						stylesheet: isStylesheet?.(id) ?? false,
 						reExportsOnly: isReExportDoor(info),
 						pageOwn: isPageOwnRuntime(id),
@@ -329,6 +332,9 @@ export function nativePackingPlugins(
 					minifyInternalExports: false,
 					codeSplitting: {
 						...output.codeSplitting,
+						// The groups below take the code no page reaches. One takes only what it names: with all that code imports, an
+						// entry that is no page would load the rest of the group for the one module it shares with it.
+						includeDependenciesRecursively: false,
 						groups: [
 							{
 								debugName: 'markless-native-packs',

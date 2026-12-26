@@ -222,6 +222,7 @@ const buildOrder: PackUserConfig[] = [
 		dts: { eager: true },
 		entry: {
 			index: './src/index.ts',
+			client: './src/client.ts',
 			vite: './src/vite/index.ts',
 			'vite/runtime/create-route-discovery': './src/vite/runtime/create-route-discovery.ts',
 			'vite/runtime/mdx-route': './src/vite/runtime/mdx-route.ts',
