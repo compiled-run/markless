@@ -18,7 +18,7 @@ import { router } from '@markless/router/vite';
 
 export default { plugins: [markless(), router()] };
 `,
-	'document.tsrx': `import type { Children } from '@markless/core';
+	'document.tsui': `import type { Children } from '@markless/core';
 import { Html } from '@markless/router';
 
 export default function Document({ children }: { readonly children?: Children }) @{
@@ -35,7 +35,7 @@ export default function Document({ children }: { readonly children?: Children })
 	return value;
 }
 `,
-	'pages/leaving.tsrx': `import { state } from '@markless/core';
+	'pages/leaving.tsui': `import { state } from '@markless/core';
 
 export default function Leaving() @{
 	let items = state(['a1', 'a2']);
@@ -51,7 +51,7 @@ export default function Leaving() @{
 	</main>
 }
 `,
-	'pages/plain.tsrx': `import { state } from '@markless/core';
+	'pages/plain.tsui': `import { state } from '@markless/core';
 
 export default function Plain() @{
 	let items = state(['b1', 'b2']);
@@ -67,7 +67,7 @@ export default function Plain() @{
 	</main>
 }
 `,
-	'pages/arm-rows.tsrx': `import { computed, state } from '@markless/core';
+	'pages/arm-rows.tsui': `import { computed, state } from '@markless/core';
 import { later } from '../src/later.ts';
 
 export default function ArmRows() @{

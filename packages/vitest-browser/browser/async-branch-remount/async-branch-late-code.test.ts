@@ -1,7 +1,7 @@
 import { afterAll, afterEach, beforeAll, expect, test } from 'vitest';
 import { commands } from 'vitest/browser';
 import { cleanup, render } from '../../src/index.ts';
-import SlowPicker from './abr-slow.tsrx';
+import SlowPicker from './abr-slow.tsui';
 
 // The code that wires a @try arrives after its @pending row shows, as on a first visit.
 beforeAll(() => commands.serveLate('resume-async-wiring', 400));

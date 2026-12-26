@@ -25,7 +25,7 @@ const packagesRoot = resolve(import.meta.dirname, '../../..');
 
 const slowPage = [
 	"import { computed, state } from '@markless/core';",
-	"import Layout from '../src/layout.tsrx';",
+	"import Layout from '../src/layout.tsui';",
 	'export default function Slow() @{',
 	'\tlet taps = state(0);',
 	'\tconst report = computed(async () => {',
@@ -52,7 +52,7 @@ beforeAll(async () => {
 	await cp(resolve(import.meta.dirname, '../fixtures/page-region-app'), root, {
 		recursive: true,
 	});
-	await writeFile(join(root, 'pages/slow.tsrx'), slowPage);
+	await writeFile(join(root, 'pages/slow.tsui'), slowPage);
 	await mkdir(join(root, 'node_modules/@markless'), { recursive: true });
 	for (const pkg of ['core', 'router'])
 		await symlink(join(packagesRoot, pkg), join(root, 'node_modules/@markless', pkg), 'dir');

@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import ForRowTry from './for-row-try/page.tsrx';
+import ForRowTry from './for-row-try/page.tsui';
 
 // A row added after first render appears, and settles again, when its component holds an @try,
 // whether the component is the row, sits inside the row's element, or is the row's component's child.

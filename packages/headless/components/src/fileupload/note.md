@@ -29,7 +29,7 @@ element, so nothing about it needs widget plumbing and it goes away with the pag
 Every mutation rebuilds a `DataTransfer` and assigns `field.files = dt.files`.
 That assignment is what makes a drop-only upload submit anything: files added by
 drop are never in the input's own list otherwise. All DOM writes are in the plain
-`.ts` module; the `.tsrx` never touches `.files`.
+`.ts` module; the `.tsui` never touches `.files`.
 
 ## The drag guard shape
 

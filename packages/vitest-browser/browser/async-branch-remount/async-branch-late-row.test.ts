@@ -1,7 +1,7 @@
 import { afterAll, afterEach, beforeAll, expect, test } from 'vitest';
 import { commands } from 'vitest/browser';
 import { cleanup, render } from '../../src/index.ts';
-import LateRows from './abr-late-rows.tsrx';
+import LateRows from './abr-late-rows.tsui';
 
 // The code that registers a new row arrives after the row shows, as on a first visit.
 beforeAll(() => commands.serveLate('resume-commit-arm', 400));

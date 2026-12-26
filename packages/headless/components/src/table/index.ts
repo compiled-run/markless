@@ -7,7 +7,7 @@ export {
 	tableItemState as itemstate,
 	tableState,
 	tableState as state,
-} from './table.tsrx';
+} from './table.tsui';
 export type {
 	TableColTriggerProps,
 	TableItemProps,

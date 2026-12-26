@@ -1,10 +1,10 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import NormalizePage from './normalize-page.tsrx';
-import RegistryPage from './registry-page.tsrx';
-import RenamePage from './rename-page.tsrx';
-import RowsPage from './rows-page.tsrx';
-import StartedPage from './started-page.tsrx';
+import NormalizePage from './normalize-page.tsui';
+import RegistryPage from './registry-page.tsui';
+import RenamePage from './rename-page.tsui';
+import RowsPage from './rows-page.tsui';
+import StartedPage from './started-page.tsui';
 
 afterEach(cleanup);
 

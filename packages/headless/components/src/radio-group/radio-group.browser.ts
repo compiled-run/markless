@@ -1,16 +1,16 @@
 import { render, renderSSR } from '@markless/vitest-browser';
 import { page, userEvent } from 'vite-plus/test/browser';
 import { expect, test } from 'vitest';
-import { Basic } from './scenarios/basic.tsrx';
-import { LockedChoice } from './scenarios/locked-choice.tsrx';
-import { OptionsFromData } from './scenarios/options-from-data.tsrx';
-import { PlanPickerForm } from './scenarios/plan-picker-form.tsrx';
-import { Prefilled } from './scenarios/prefilled.tsrx';
-import { SegmentedControl } from './scenarios/segmented-control.tsrx';
-import { TwoGroups } from './scenarios/two-groups.tsrx';
-import { UnavailableOptions } from './scenarios/unavailable-options.tsrx';
-import { WithHelp } from './scenarios/with-help.tsrx';
-import { WithOnChange } from './scenarios/with-onchange.tsrx';
+import { Basic } from './scenarios/basic.tsui';
+import { LockedChoice } from './scenarios/locked-choice.tsui';
+import { OptionsFromData } from './scenarios/options-from-data.tsui';
+import { PlanPickerForm } from './scenarios/plan-picker-form.tsui';
+import { Prefilled } from './scenarios/prefilled.tsui';
+import { SegmentedControl } from './scenarios/segmented-control.tsui';
+import { TwoGroups } from './scenarios/two-groups.tsui';
+import { UnavailableOptions } from './scenarios/unavailable-options.tsui';
+import { WithHelp } from './scenarios/with-help.tsui';
+import { WithOnChange } from './scenarios/with-onchange.tsui';
 
 const Root = page.getByTestId('root');
 const Label = page.getByTestId('label');

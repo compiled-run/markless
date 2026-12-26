@@ -1,7 +1,7 @@
 import { afterAll, afterEach, beforeAll, expect, test } from 'vitest';
 import { commands } from 'vitest/browser';
 import { cleanup, render } from '../../src/index.ts';
-import { Nested } from './nested.tsrx';
+import { Nested } from './nested.tsui';
 
 // Its own file, so the press finds the component's code not loaded yet, as a visitor on a slow line does.
 beforeAll(() => commands.serveLate('nested', 400));

@@ -6,15 +6,15 @@ import { createPluginState } from '../src/plugin-state.ts';
 import { transformTsrxModuleWithPrerenderWakeClosure } from '../src/transform.ts';
 import type { TransformTsrxModuleInput } from '../src/types.ts';
 
-const row = '/workspace/app/components/Row.tsrx';
+const row = '/workspace/app/components/Row.tsui';
 const flagSource = `export default function Flag({ label, onRaise }) @{
 	<button onClick={() => onRaise()}>{label}</button>
 }`;
-const rowWithFlag = `import Mark from './Flag.tsrx';
+const rowWithFlag = `import Mark from './Flag.tsui';
 export default function Row({ name, onMoor }) @{
 	<li><Mark label={name} onRaise={onMoor} /></li>
 }`;
-const rowWithPennant = `import Mark from './Pennant.tsrx';
+const rowWithPennant = `import Mark from './Pennant.tsui';
 export default function Row({ name }) @{
 	<li><Mark label={name} /></li>
 }`;
@@ -36,7 +36,7 @@ async function linkedRow() {
 	const state = createPluginState();
 	const flag = await transformTsrxModuleWithPrerenderWakeClosure(
 		{
-			filename: '/workspace/app/components/Flag.tsrx',
+			filename: '/workspace/app/components/Flag.tsui',
 			source: flagSource,
 			environment: 'client',
 		},
@@ -46,7 +46,7 @@ async function linkedRow() {
 		filename: row,
 		source: rowWithFlag,
 		environment: 'client',
-		importedModuleInterfaces: { './Flag.tsrx': flag.moduleGraphInterface },
+		importedModuleInterfaces: { './Flag.tsui': flag.moduleGraphInterface },
 	};
 	state.linkedTransformCache.set(`client\0${row}`, {
 		source: row,

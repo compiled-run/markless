@@ -2,10 +2,10 @@ import { render } from '@markless/vitest-browser';
 import { afterEach, expect, test } from 'vitest';
 import { missingFacts, type Conveys } from '../../test-support/driver.ts';
 import { virtualDriver } from '../../test-support/virtual-driver.ts';
-import Aspect from './scenarios/aspect.tsrx';
-import Basic from './scenarios/basic.tsrx';
-import Disabled from './scenarios/disabled.tsrx';
-import Form from './scenarios/form.tsrx';
+import Aspect from './scenarios/aspect.tsui';
+import Basic from './scenarios/basic.tsui';
+import Disabled from './scenarios/disabled.tsui';
+import Form from './scenarios/form.tsui';
 
 // Rows assert the facts an announcement must convey — role, name, description —
 // never a reader product's wording.

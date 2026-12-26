@@ -1,7 +1,7 @@
 // The Styling figure's values: the two components, the colours a rule can take, each component's extra class, and what the live region says.
 export const COLOURS = ['#f6d6a8', '#c9e4c5', '#f3c4d0', '#c8d8f2', '#e6d4f5'] as const;
 export const NAMES = ['peach', 'sage', 'rose', 'sky', 'lilac'] as const;
-export const FILES = ['ProfileCard.tsrx', 'ProductCard.tsrx'] as const;
+export const FILES = ['ProfileCard.tsui', 'ProductCard.tsui'] as const;
 
 export const nextColour = (index: number) => (index + 1) % COLOURS.length;
 /** Pixels of sideways drag per colour step on a swatch. */

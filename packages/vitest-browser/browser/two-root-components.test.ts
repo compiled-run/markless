@@ -1,8 +1,8 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import TwoRoots from './fixtures/two-roots.tsrx';
-import TwoRootsBare from './fixtures/two-roots-bare.tsrx';
-import TwoRootsTyped from './fixtures/two-roots-typed.tsrx';
+import TwoRoots from './fixtures/two-roots.tsui';
+import TwoRootsBare from './fixtures/two-roots-bare.tsui';
+import TwoRootsTyped from './fixtures/two-roots-typed.tsui';
 
 // A component body may hold several root elements, with or without `;` between them.
 afterEach(() => cleanup());

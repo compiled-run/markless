@@ -8,16 +8,16 @@ const COMMAND = scriptCommand('npm', 'dev');
 const ids = MANAGERS.map((m) => m.id);
 
 const scene = drawing();
-const starter = readFileSync(new URL('../../../../packages/cli/templates/starters/minimal/pages/index.tsrx', import.meta.url), 'utf8');
+const starter = readFileSync(new URL('../../../../packages/cli/templates/starters/minimal/pages/index.tsui', import.meta.url), 'utf8');
 const cli = readFileSync(new URL('../../../../packages/cli/src/index.ts', import.meta.url), 'utf8');
-const piece = readFileSync(new URL('./dev-server-anatomy.tsrx', import.meta.url), 'utf8');
+const piece = readFileSync(new URL('./dev-server-anatomy.tsui', import.meta.url), 'utf8');
 
 describe('the dev server figure shows the real starter', () => {
 	it('draws the starter page the CLI writes, and names its file', () => {
 		expect(starter).toContain(`<h1>${HEADING}</h1>`);
 		expect(starter).toContain(`<button onClick={() => count++}>${LABEL} {count}</button>`);
 		expect(starter).toContain('let count = state(0);');
-		expect(PAGE_FILE).toBe('pages/index.tsrx');
+		expect(PAGE_FILE).toBe('pages/index.tsui');
 		expect(cli).toContain(`const DEFAULT_TARGET = '${TARGET}';`);
 	});
 
@@ -135,7 +135,7 @@ describe('the dev server figure shows the real starter', () => {
 		expect(say(enter(START, 'ls'))).toBe('Try npm run dev');
 		let on = enter(START, '');
 		while (on.phase === 'starting') on = print(on);
-		expect(say(on)).toBe('The dev server is running at http://localhost:3000/. The browser shows pages/index.tsrx: a Markless Router heading and a Count 0 button. Press it to count.');
+		expect(say(on)).toBe('The dev server is running at http://localhost:3000/. The browser shows pages/index.tsui: a Markless Router heading and a Count 0 button. Press it to count.');
 		expect(say(press(on), true)).toBe('Count 1. The button on the page counted the click.');
 	});
 

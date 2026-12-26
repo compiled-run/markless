@@ -1,9 +1,9 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
 import { answer, asked, forgetRequests } from './gate.ts';
-import StockCount from './stock-count.tsrx';
-import StockPlain from './stock-plain.tsrx';
-import StockRows from './stock-rows.tsrx';
+import StockCount from './stock-count.tsui';
+import StockPlain from './stock-plain.tsui';
+import StockRows from './stock-rows.tsui';
 
 afterEach(() => {
 	cleanup();

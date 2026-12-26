@@ -1,7 +1,7 @@
 import { afterAll, afterEach, beforeAll, expect, test } from 'vitest';
 import { commands } from 'vitest/browser';
 import { cleanup, render } from '../../src/index.ts';
-import LateList from './abr-late-list.tsrx';
+import LateList from './abr-late-list.tsui';
 
 // The code of the list beside the @try arrives after both show, as on a first visit.
 beforeAll(() => commands.serveLate('resume-arm-keyed-repeats', 400));

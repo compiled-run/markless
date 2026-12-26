@@ -16,8 +16,8 @@ afterEach(async () => {
 const FILES = {
 	'index.html': '<html><body><div id="app"></div><script type="module" src="/src/main.ts"></script></body></html>',
 	'src/main.ts':
-		"import { render } from '@markless/core';\nimport { App } from './root.tsrx';\nawait render(App, { target: document.querySelector('#app')! });\n",
-	'src/root.tsrx': `import { state } from '@markless/core';
+		"import { render } from '@markless/core';\nimport { App } from './root.tsui';\nawait render(App, { target: document.querySelector('#app')! });\n",
+	'src/root.tsui': `import { state } from '@markless/core';
 
 export function App() @{
 	let rows = state(['a', 'b']);
@@ -51,7 +51,7 @@ export default {
 		{ name: 'say-process', buildStart() { console.log('building ' + this.environment.name + ' in ' + process.pid); } },
 	],
 	resolve: { alias: ${aliases} },
-	environments: { ssr: { build: { outDir: 'dist/server', rolldownOptions: { input: './src/root.tsrx' } } } },
+	environments: { ssr: { build: { outDir: 'dist/server', rolldownOptions: { input: './src/root.tsui' } } } },
 	builder: {},
 };
 `,
@@ -69,5 +69,5 @@ await builder.buildApp();
 	expect(status, output).toBe(0);
 	const processes = new Set([...output.matchAll(/building \w+ in (\d+)/g)].map((match) => match[1]));
 	expect(processes.size, output).toBe(2);
-	expect(output.split('MARKLESS_REPEAT_KEY_IS_INDEX src/root.tsrx:6:'), output).toHaveLength(2);
+	expect(output.split('MARKLESS_REPEAT_KEY_IS_INDEX src/root.tsui:6:'), output).toHaveLength(2);
 });

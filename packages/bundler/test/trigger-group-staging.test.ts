@@ -9,7 +9,7 @@ import {
 
 test('external delegation does not stage a browser wake group', () => {
 	const groups = planPrerenderTriggerGroups({
-		filename: '/workspace/src/LinkPage.tsrx',
+		filename: '/workspace/src/LinkPage.tsui',
 		state: { version: 1, cells: [], computed: [] },
 		view: {
 			version: 1,
@@ -53,7 +53,7 @@ test('external delegation does not stage a browser wake group', () => {
 
 test('plans an exact bound trigger without pulling an unrelated state and patch group', () => {
 	const groups = planPrerenderTriggerGroups({
-		filename: '/workspace/src/App.tsrx',
+		filename: '/workspace/src/App.tsui',
 		state: {
 			version: 1,
 			cells: [
@@ -190,7 +190,7 @@ test('plans an exact bound trigger without pulling an unrelated state and patch 
 
 test('plans zero-input behavior activation from the compiler-owned trigger group', () => {
 	const groups = planPrerenderTriggerGroups({
-		filename: '/workspace/src/App.tsrx',
+		filename: '/workspace/src/App.tsui',
 		state: {
 			version: 1,
 			cells: [
@@ -310,8 +310,8 @@ test('keeps symbol route tables exhaustive while the routed symbols stay lazy', 
 		symbols: [{ id: 'symbol:local', chunk: './local.js', exportName: 'local' }],
 		boundRows: [],
 		symbolRoutes: [
-			{ prefix: 'c0:', importSource: './ChildA.tsrx' },
-			{ prefix: 'c1:', importSource: './ChildB.tsrx' },
+			{ prefix: 'c0:', importSource: './ChildA.tsui' },
+			{ prefix: 'c1:', importSource: './ChildB.tsui' },
 		],
 	});
 
@@ -394,7 +394,7 @@ test('trigger groups that bind symbols the same way import one copy of the bound
 	];
 	const symbols = [{ id: 'symbol:base', chunk: './base.js', exportName: 'base' }];
 	const boundRows = [bound('bound:play'), bound('bound:skip'), bound('bound:row', 'c0:')];
-	const plan = planTriggerGroupHelpers({ filename: '/app/Player.tsrx', groups, symbols, boundRows });
+	const plan = planTriggerGroupHelpers({ filename: '/app/Player.tsui', groups, symbols, boundRows });
 	const [play, skip, row, plain] = plan.helpersModuleIds;
 	expect(play).toBeDefined();
 	expect(skip).toBe(play);
@@ -504,7 +504,7 @@ test('a boundary prepared on two graphs at once renders each graph its own arm',
 
 test('keeps every arm record and its lazy symbols when a staged group touches a branch', () => {
 	const groups = planPrerenderTriggerGroups({
-		filename: '/workspace/src/Branch.tsrx',
+		filename: '/workspace/src/Branch.tsui',
 		state: {
 			version: 1,
 			cells: [
@@ -619,7 +619,7 @@ test('keeps every arm record and its lazy symbols when a staged group touches a 
 // arm reads through a child component edge, and a row click inside the arm.
 function settledArmPageInput(withWeightButton: boolean) {
 	return {
-		filename: '/workspace/src/AsyncFeed.tsrx',
+		filename: '/workspace/src/AsyncFeed.tsui',
 		state: {
 			version: 1 as const,
 			cells: [
@@ -901,7 +901,7 @@ test('a button group whose cell a settled arm reads owns that arm and its render
 	// Adoption re-derives the arm through the boundary renderer the self-wake
 	// group already ships; without it the group wakes against @pending records.
 	expect(weight?.armRendererModuleId).toBe(
-		'virtual:markless:trigger-group:%2Fworkspace%2Fsrc%2FAsyncFeed.tsrx:2',
+		'virtual:markless:trigger-group:%2Fworkspace%2Fsrc%2FAsyncFeed.tsui:2',
 	);
 	expect(groups.find((group) => group.id === 'self-wake')?.armRendererModuleId).toBeUndefined();
 });
@@ -955,7 +955,7 @@ test('a page with no settled-arm reader leaves the self-wake group sole arm owne
 
 test('plans event-less async settlement as a complete self-wake trigger group', () => {
 	const groups = planPrerenderTriggerGroups({
-		filename: '/workspace/src/AsyncFeed.tsrx',
+		filename: '/workspace/src/AsyncFeed.tsui',
 		state: {
 			version: 1,
 			cells: [
@@ -1226,7 +1226,7 @@ test('plans event-less async settlement as a complete self-wake trigger group', 
 test('a group that selects a sync computed carries its derive symbol and the derives it depends on', () => {
 	const plan = (withComputed: boolean) =>
 		planPrerenderTriggerGroups({
-			filename: '/workspace/src/Counter.tsrx',
+			filename: '/workspace/src/Counter.tsui',
 			state: {
 				version: 1,
 				cells: [
@@ -1420,7 +1420,7 @@ test('a group that writes a list of component rows carries the symbols those com
 		slots: [],
 	});
 	const groups = planPrerenderTriggerGroups({
-		filename: '/workspace/src/Playlist.tsrx',
+		filename: '/workspace/src/Playlist.tsui',
 		state: {
 			version: 1,
 			cells: [{ graphNodeId: 'state:tracks', name: 'tracks', valueKind: 'array', value: [] }],

@@ -10,7 +10,7 @@ import {
 	protocolIslandSegment,
 	ASYNC_PROTOCOL_VERSION,
 	STORAGE_PROTOCOL_VERSION,
-} from '../../serializer/src/protocol-constants.ts';
+} from '../../serializer/src/protocol/constants.ts';
 import {
 	marklessComposedGraphNodeId,
 	marklessComposedInstancePath,
@@ -25,7 +25,7 @@ import {
 } from '../src/fns/instance-scope.ts';
 
 test('composition carries child storage subscriptions and their protocol version', () => {
-	const storage = [{ graphNodeId: 'storage:settings.tsrx#theme', key: 'theme' }];
+	const storage = [{ graphNodeId: 'storage:settings.tsui#theme', key: 'theme' }];
 	const child = {
 		output: { state: { version: STORAGE_PROTOCOL_VERSION, cells: [], computed: [], storage } },
 		hostPrefix: 'c0:',
@@ -45,7 +45,7 @@ test('composition carries child storage subscriptions and their protocol version
 // protocol module. These tests are the seam that fails when the protocol moves.
 test('composition leaves every protocol page-space id family unqualified', () => {
 	for (const prefix of PROTOCOL_PAGE_SPACE_ID_PREFIXES) {
-		const graphNodeId = `${prefix}src/lib.tsrx#thing`;
+		const graphNodeId = `${prefix}src/lib.tsui#thing`;
 		expect(marklessComposedGraphNodeId(graphNodeId, 'c0:')).toBe(graphNodeId);
 	}
 });
@@ -57,12 +57,12 @@ test('composition leaves every protocol page-space id family unqualified', () =>
 // composing component collapse onto one widget's cells.
 test('a nested compose re-qualifies a composed widget id and leaves page space alone', () => {
 	for (const prefix of PROTOCOL_PAGE_SPACE_ID_PREFIXES) {
-		const composed = `${protocolInstanceSegment(0)}${prefix}src/lib.tsrx#thing`;
+		const composed = `${protocolInstanceSegment(0)}${prefix}src/lib.tsui#thing`;
 		expect(marklessComposedGraphNodeId(composed, 'c1:')).toBe(
 			prefix === 'shared:' ? `c1:${composed}` : composed,
 		);
-		expect(marklessComposedGraphNodeId(`${prefix}src/lib.tsrx#thing`, 'c1:')).toBe(
-			`${prefix}src/lib.tsrx#thing`,
+		expect(marklessComposedGraphNodeId(`${prefix}src/lib.tsui#thing`, 'c1:')).toBe(
+			`${prefix}src/lib.tsui#thing`,
 		);
 	}
 });
@@ -73,7 +73,7 @@ test('composition qualifies a component-owned id with its instance path', () => 
 
 test('a projected segment is page-space transparent and instance-qualifying alike', () => {
 	for (const prefix of PROTOCOL_PAGE_SPACE_ID_PREFIXES) {
-		const graphNodeId = `${protocolInstanceSegment(0)}${protocolProjectionSegment(1)}${prefix}src/lib.tsrx#thing`;
+		const graphNodeId = `${protocolInstanceSegment(0)}${protocolProjectionSegment(1)}${prefix}src/lib.tsui#thing`;
 		expect(marklessComposedGraphNodeId(graphNodeId, 'c2:')).toBe(
 			prefix === 'shared:' ? `c2:${graphNodeId}` : graphNodeId,
 		);
@@ -174,7 +174,7 @@ test('the instance-scoped graph exempts page-space ids in every record it rewrit
 	) as unknown as typeof graph;
 
 	for (const prefix of PROTOCOL_PAGE_SPACE_ID_PREFIXES) {
-		const graphNodeId = `${prefix}src/lib.tsrx#thing`;
+		const graphNodeId = `${prefix}src/lib.tsui#thing`;
 		expect(scoped.read(graphNodeId)).toBe(graphNodeId);
 		seen.length = 0;
 		scoped.write({ graphNodeId });
@@ -271,8 +271,8 @@ test('a loader nested under resume scopes the row-free id onto the row path once
 // node no rendered row owns.
 test('a row widget resolves to its own row root behind an island segment', () => {
 	const row = protocolRowSegment('styles');
-	const part = 'shared:src/tabs.tsrx#tabsPartState';
-	const tabs = 'shared:src/tabs.tsrx#tabsState';
+	const part = 'shared:src/tabs.tsui#tabsPartState';
+	const tabs = 'shared:src/tabs.tsui#tabsState';
 	for (const island of ['', protocolIslandSegment(0)]) {
 		const rowRoot = `${island}${row}c0:p1:p2:`;
 		const definitions = [
@@ -298,10 +298,10 @@ test('a row widget resolves to its own row root behind an island segment', () =>
 });
 
 test('two children carrying one app-scoped shared() cell compose to one record of it', () => {
-	const graphNodeId = 'shared:src/theme.tsrx#theme/state:value';
+	const graphNodeId = 'shared:src/theme.tsui#theme/state:value';
 	const sharedDefinitions = [
 		{
-			id: 'shared:src/theme.tsrx#theme',
+			id: 'shared:src/theme.tsui#theme',
 			name: 'theme',
 			exportedName: 'theme',
 			version: 0,

@@ -2,8 +2,8 @@ import { box } from '@async/witness';
 import { MARKLESS_DEV_PAGE_EDIT_EVENT } from '../src/dev-error/index.ts';
 
 const FIXTURE = 'fixtures/vite-nitro';
-const COUNTER = `${FIXTURE}/components/counter.tsrx`;
-const NOTES = `${FIXTURE}/pages/notes.tsrx`;
+const COUNTER = `${FIXTURE}/components/counter.tsui`;
+const NOTES = `${FIXTURE}/pages/notes.tsui`;
 const WAIT = { timeoutMs: 20_000 };
 
 export default box(

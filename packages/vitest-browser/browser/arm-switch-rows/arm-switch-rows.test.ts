@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import QueuePage from './queue-page.tsrx';
+import QueuePage from './queue-page.tsui';
 
 // Tabs as a @switch whose arms each hold a keyed list of imported row components.
 afterEach(cleanup);

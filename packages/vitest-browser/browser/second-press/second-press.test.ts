@@ -2,9 +2,9 @@ import { afterEach, beforeEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
 import { poll } from '../back-revalidate/support.ts';
 import { click, frames, text } from '../hold-after-save/support.ts';
-import FavoritePage from './favorite-page.tsrx';
+import FavoritePage from './favorite-page.tsui';
 import { installServer, resetServer, server } from './server.ts';
-import WantedPage from './wanted-page.tsrx';
+import WantedPage from './wanted-page.tsui';
 
 // A press while an earlier press's save or reload is out shows its own change at once, and the page settles on the last press.
 installServer();

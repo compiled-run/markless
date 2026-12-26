@@ -5,7 +5,7 @@
 		"component": "App",
 		"cells": [
 			{
-				"id": "component-edge:3/shared:src/roster-place.tsrx#trackState/state:track.current",
+				"id": "component-edge:3/shared:src/roster-place.tsui#trackState/state:track.current",
 				"name": "track.current",
 				"initial": 0
 			}
@@ -120,7 +120,7 @@
 							"left": {
 								"binary": "===",
 								"left": {
-									"cell": "component-edge:3/shared:src/roster-place.tsrx#trackState/state:track.current"
+									"cell": "component-edge:3/shared:src/roster-place.tsui#trackState/state:track.current"
 								},
 								"right": {
 									"literal": 0
@@ -199,7 +199,7 @@
 							"left": {
 								"binary": "===",
 								"left": {
-									"cell": "component-edge:3/shared:src/roster-place.tsrx#trackState/state:track.current"
+									"cell": "component-edge:3/shared:src/roster-place.tsui#trackState/state:track.current"
 								},
 								"right": {
 									"literal": 1
@@ -278,7 +278,7 @@
 							"left": {
 								"binary": "===",
 								"left": {
-									"cell": "component-edge:3/shared:src/roster-place.tsrx#trackState/state:track.current"
+									"cell": "component-edge:3/shared:src/roster-place.tsui#trackState/state:track.current"
 								},
 								"right": {
 									"literal": 2
@@ -320,11 +320,11 @@
 				"ops": [
 					{
 						"op": "assign",
-						"cell": "component-edge:3/shared:src/roster-place.tsrx#trackState/state:track.current",
+						"cell": "component-edge:3/shared:src/roster-place.tsui#trackState/state:track.current",
 						"value": {
 							"binary": "+",
 							"left": {
-								"cell": "component-edge:3/shared:src/roster-place.tsrx#trackState/state:track.current"
+								"cell": "component-edge:3/shared:src/roster-place.tsui#trackState/state:track.current"
 							},
 							"right": {
 								"literal": 1
@@ -342,7 +342,7 @@
 					"left": {
 						"binary": "===",
 						"left": {
-							"cell": "component-edge:3/shared:src/roster-place.tsrx#trackState/state:track.current"
+							"cell": "component-edge:3/shared:src/roster-place.tsui#trackState/state:track.current"
 						},
 						"right": {
 							"literal": 0
@@ -360,7 +360,7 @@
 					"left": {
 						"binary": "===",
 						"left": {
-							"cell": "component-edge:3/shared:src/roster-place.tsrx#trackState/state:track.current"
+							"cell": "component-edge:3/shared:src/roster-place.tsui#trackState/state:track.current"
 						},
 						"right": {
 							"literal": 1
@@ -378,7 +378,7 @@
 					"left": {
 						"binary": "===",
 						"left": {
-							"cell": "component-edge:3/shared:src/roster-place.tsrx#trackState/state:track.current"
+							"cell": "component-edge:3/shared:src/roster-place.tsui#trackState/state:track.current"
 						},
 						"right": {
 							"literal": 2
@@ -392,7 +392,7 @@
 		],
 		"readers": {
 			"cells": {
-				"component-edge:3/shared:src/roster-place.tsrx#trackState/state:track.current": {
+				"component-edge:3/shared:src/roster-place.tsui#trackState/state:track.current": {
 					"nodes": [
 						"component-edge:3/component-edge:0/h2",
 						"component-edge:3/component-edge:1/h2",

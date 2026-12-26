@@ -1,11 +1,11 @@
 import { afterEach, expect } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
 import { asked, fail, hold, release, reset } from '../matched-values/gates.ts';
-import { ChainMarks } from './chain-marks.tsrx';
-import { RangeChart } from './range-chart.tsrx';
-import { KeyedByData } from './seeded-editor-by-data.tsrx';
-import { KeyedByInput } from './seeded-editor.tsrx';
-import { Sentences } from './sentences.tsrx';
+import { ChainMarks } from './chain-marks.tsui';
+import { RangeChart } from './range-chart.tsui';
+import { KeyedByData } from './seeded-editor-by-data.tsui';
+import { KeyedByInput } from './seeded-editor.tsui';
+import { Sentences } from './sentences.tsui';
 import { busy, click, each, poll, text, watch } from './support.ts';
 
 // Witnesses for Maïeul's inline-pending cases about which values wait and what they show during a refresh.

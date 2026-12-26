@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 import { collectTsrxModuleDiagnostics, compileTsrxModule } from '../src/index.ts';
 
 async function compiled(source: string) {
-	const result = await compileTsrxModule({ filename: 'src/Probe.tsrx', source, symbols: [] });
+	const result = await compileTsrxModule({ filename: 'src/Probe.tsui', source, symbols: [] });
 	return {
 		diagnostics: collectTsrxModuleDiagnostics(result),
 		modules: result.symbolModules.modules,

@@ -8,7 +8,7 @@
 			"element": "main",
 			"parent": null,
 			"attributes": {
-				"class": "day mk-181txvo"
+				"class": "day mk-1k7e3q0"
 			}
 		},
 		{
@@ -17,7 +17,7 @@
 			"element": "h1",
 			"parent": "h0",
 			"attributes": {
-				"class": "heading mk-181txvo"
+				"class": "heading mk-1k7e3q0"
 			}
 		},
 		{
@@ -32,7 +32,7 @@
 			"element": "p",
 			"parent": "h0",
 			"attributes": {
-				"class": "mk-181txvo"
+				"class": "mk-1k7e3q0"
 			}
 		},
 		{
@@ -42,6 +42,6 @@
 			"text": "No color-scheme: white in dark mode too"
 		}
 	],
-	"css": "body {\n\tmargin: 0;\n\tfont-family: sans-serif;\n}\n\n.day.mk-181txvo {\n\t\t\t\tpadding: 24px;\n\t\t\t}\n\t\t\t.heading.mk-181txvo {\n\t\t\t\tfont-size: 26px;\n\t\t\t\tfont-weight: 700;\n\t\t\t}",
+	"css": "body {\n\tmargin: 0;\n\tfont-family: sans-serif;\n}\n\n.day.mk-1k7e3q0 {\n\t\t\t\tpadding: 24px;\n\t\t\t}\n\t\t\t.heading.mk-1k7e3q0 {\n\t\t\t\tfont-size: 26px;\n\t\t\t\tfont-weight: 700;\n\t\t\t}",
 	"states": []
 }

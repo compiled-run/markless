@@ -47,8 +47,8 @@ test('full resume avoids the server value decoder in browser chunks', async () =
 	// T115: static edge — the demand map co-demands graph construction with
 	// payload-full on every tier that loads it; chunk groups keep them split.
 	expect(payloadSource).toContain("from './payload-graph-construct.ts'");
-	expect(payloadSource).not.toContain("import('../../serializer/src/value-decode-client");
-	expect(graphSource).toContain("import('../../serializer/src/value-decode-client-lazy.ts')");
+	expect(payloadSource).not.toContain("import('../../serializer/src/value");
+	expect(graphSource).toContain("import('../../serializer/src/value/decode-client-lazy.ts')");
 	expect(repeatSource).toContain('@markless/serializer/decode-client');
 	expect(payloadSource).not.toContain("@markless/serializer/decode'");
 	expect(repeatSource).not.toContain("@markless/serializer/decode'");
@@ -74,13 +74,13 @@ test('payload-full keeps heavy resume dependencies behind dynamic gates', async 
 
 test('storage-free resume statically selects only storage-free payload validation', async () => {
 	const payloadSource = await readSource('../src/payload-full-storage-free.ts');
-	const clientSource = await readSource('../../serializer/src/protocol-client.ts');
-	const validationSource = await readSource('../../serializer/src/protocol-validation.ts');
+	const clientSource = await readSource('../../serializer/src/protocol/client.ts');
+	const validationSource = await readSource('../../serializer/src/protocol/validation.ts');
 
-	expect(payloadSource).toContain("from '../../serializer/src/protocol-client.ts'");
-	expect(payloadSource).not.toMatch(/protocol-client-storage|protocol-validation-storage/);
+	expect(payloadSource).toContain("from '../../serializer/src/protocol/client.ts'");
+	expect(payloadSource).not.toMatch(/protocol\/client-storage|protocol-validation-storage/);
 	for (const source of [clientSource, validationSource])
-		expect(source).not.toMatch(/storage-key|storage-record-client|isValidStorageKey/);
+		expect(source).not.toMatch(/storage\/key|storage\/record-client|isValidStorageKey/);
 });
 
 test('event action policy imports its protocol owner directly', async () => {
@@ -155,8 +155,8 @@ test('lean scalar core does not import row or full payload-document code', async
 	expect(scalarCoreSource).not.toContain('readScalarCorePayloadRecordsFromDocument');
 	expect(scalarCoreSource).not.toContain('resume-keyed-repeats');
 	expect(scalarCoreSource).not.toContain('payload-document');
-	expect(scalarCoreSource).not.toContain('protocol-validation');
-	expect(leanSharedSource).not.toContain('protocol-validation');
+	expect(scalarCoreSource).not.toMatch(/protocol[-/]validation/);
+	expect(leanSharedSource).not.toMatch(/protocol[-/]validation/);
 	expect(rowSource).toContain('resume-keyed-repeats');
 	expect(rowSource).not.toContain('readRowPayloadRecordsFromDocument');
 	expect(rowSource).not.toContain("from './scalar-core.ts'");

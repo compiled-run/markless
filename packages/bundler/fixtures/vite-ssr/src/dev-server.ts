@@ -171,7 +171,7 @@ async function renderDevRequest(runner: SsrRunner, request: Request, renderEntry
 		return new Response('Not found', { status: 404 });
 	}
 
-	const entry = (await runner.import(renderEntry ?? '/src/root.tsrx')) as SsrEntry;
+	const entry = (await runner.import(renderEntry ?? '/src/root.tsui')) as SsrEntry;
 	const html = renderEntry ? await entry.render!(undefined) : await renderToString(entry.default);
 	return new Response(html, {
 		headers: { 'Content-Type': 'text/html;charset=utf-8' },
@@ -273,7 +273,7 @@ function isScriptRequest(request: DevRequest, pathname: string): boolean {
 		pathname.endsWith('.js') ||
 		pathname.endsWith('.mjs') ||
 		pathname.endsWith('.ts') ||
-		pathname.endsWith('.tsrx')
+		pathname.endsWith('.tsui')
 	);
 }
 

@@ -1,7 +1,7 @@
 import { renderSSR } from '@markless/vitest-browser';
 import { page, userEvent } from 'vite-plus/test/browser';
 import { expect, test } from 'vitest';
-import WrapperProjectedAccordion from './wrapper-projected-accordion.tsrx';
+import WrapperProjectedAccordion from './wrapper-projected-accordion.tsui';
 
 const Frame = page.getByTestId('frame');
 const ShippingTrigger = page.getByTestId('shipping-trigger');

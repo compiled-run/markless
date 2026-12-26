@@ -1,6 +1,6 @@
 import { cleanup, render } from '@markless/vitest-browser';
 import { afterEach, expect, test } from 'vitest';
-import SoleReaderPage from '../seeded-write/sole-reader.tsrx';
+import SoleReaderPage from '../seeded-write/sole-reader.tsui';
 
 // One test per file on purpose: its write is the first in the file to move a branch, so the journal's range code is not loaded yet.
 const errors: string[] = [];

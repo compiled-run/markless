@@ -4,7 +4,7 @@ import { compileTsrxModule } from '../src/index.ts';
 // A page loads async values and matched values as planes, only where its records say it serves them.
 async function compile(body: string) {
 	const result = await compileTsrxModule({
-		filename: 'src/Page.tsrx',
+		filename: 'src/Page.tsui',
 		source: `import { computed, state } from '@markless/core';\n\nexport function Page() @{\n${body}\n}\n`,
 		symbols: [],
 	});
@@ -66,7 +66,7 @@ test('a module without async values names no plane, and its sync computeds carry
 
 test('a module composing a child that serves async values names the plane for it', async () => {
 	const child = await compileTsrxModule({
-		filename: 'src/Lookup.tsrx',
+		filename: 'src/Lookup.tsui',
 		source: `import { computed } from '@markless/core';
 
 export function Lookup() @{
@@ -81,15 +81,15 @@ export function Lookup() @{
 		symbols: [],
 	});
 	const parent = await compileTsrxModule({
-		filename: 'src/Shelf.tsrx',
-		source: `import { Lookup } from './Lookup.tsrx';
+		filename: 'src/Shelf.tsui',
+		source: `import { Lookup } from './Lookup.tsui';
 
 export function Shelf() @{
 	<section><Lookup /></section>
 }
 `,
 		symbols: [],
-		importedModuleInterfaces: { './Lookup.tsrx': child.moduleGraphInterface },
+		importedModuleInterfaces: { './Lookup.tsui': child.moduleGraphInterface },
 	});
 	expect(child.moduleGraphInterface.asyncPlanes).toEqual({ async: true });
 	expect(parent.moduleGraphInterface.asyncPlanes).toEqual({ async: true });

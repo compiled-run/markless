@@ -1,13 +1,13 @@
 import { afterEach, expect, test } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import FieldRow from './field-row.tsrx';
-import CoalesceRow from './coalesce-row.tsrx';
-import BracketRow from './bracket-row.tsrx';
-import OptionalIndexRow from './optional-index-row.tsrx';
-import BranchRow from './branch-row.tsrx';
-import GroupRows from './group-rows.tsrx';
-import HandlerRow from './handler-row.tsrx';
+import FieldRow from './field-row.tsui';
+import CoalesceRow from './coalesce-row.tsui';
+import BracketRow from './bracket-row.tsui';
+import OptionalIndexRow from './optional-index-row.tsui';
+import BranchRow from './branch-row.tsui';
+import GroupRows from './group-rows.tsui';
+import HandlerRow from './handler-row.tsui';
 
 // A keyed list in an @if inside another @if follows its state after the inner @if opens late, whatever its rows read.
 afterEach(cleanup);

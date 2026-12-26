@@ -100,11 +100,11 @@ collision, which is what a keyed row of an array needs and a single string does 
   first render never carried gets no input, ever. An attribute binding over `taglist.value` on the
   field's own host element refreshes on the same write, so the cell is subscribed and the write
   reaches the DOM — the row minting is what is missing. Not the `<form>`, not `required`/`invalid`,
-  not the `error`/`description` parts: `basic.tsrx` fails the same way and only looked green because
+  not the `error`/`description` parts: `basic.tsui` fails the same way and only looked green because
   no row read the hidden inputs after an add. Two rows stay pinned `test.fails`. Framework, not
   family; the measurements and the reduction are in
   `goals/headless-components/notes/U697-taglist-defects.md`.
-- **A consumer component's text over `taglist.value` does not refresh.** `scenarios/consumer-state.tsrx`
+- **A consumer component's text over `taglist.value` does not refresh.** `scenarios/consumer-state.tsui`
   mounts a consumer-owned component inside the root that calls `taglist.state()`. Every seeded cell
   reads correctly, so U692's "empty cells" does not reproduce. After an add, an attribute over the
   collection refreshes and a text child derived from it on the same element does not. One pinned row.

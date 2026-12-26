@@ -22,18 +22,18 @@ test('two module manifests and a child table produce the fixture route keys and 
 	const artifact = computeExecutionAttribution({
 		moduleManifests: [
 			// The queried transform variant merges into the bare source node.
-			{ source: '/app/pages/home.tsrx?markless-symbols', symbolRoutes: [] },
+			{ source: '/app/pages/home.tsui?markless-symbols', symbolRoutes: [] },
 			{
-				source: '/app/pages/home.tsrx',
-				symbolRoutes: [{ prefix: 'a', importSource: './widget.tsrx' }],
+				source: '/app/pages/home.tsui',
+				symbolRoutes: [{ prefix: 'a', importSource: './widget.tsui' }],
 			},
-			{ source: '/app/pages/widget.tsrx', symbolRoutes: [] },
+			{ source: '/app/pages/widget.tsui', symbolRoutes: [] },
 		],
 		childTable: [
 			{
-				parent: '/app/pages/home.tsrx',
-				specifier: './widget.tsrx',
-				source: '/app/pages/widget.tsrx',
+				parent: '/app/pages/home.tsui',
+				specifier: './widget.tsui',
+				source: '/app/pages/widget.tsui',
 			},
 		],
 		root: '/app/',
@@ -43,11 +43,11 @@ test('two module manifests and a child table produce the fixture route keys and 
 
 	expect(artifact.passId).toBe('execution-attribution');
 	expect(artifact.diagnostics).toEqual([]);
-	expect(artifact.roots).toEqual(['/app/pages/home.tsrx']);
+	expect(artifact.roots).toEqual(['/app/pages/home.tsui']);
 	expect(artifact.tables).toEqual({
-		'pages/home.tsrx': {
-			'': encodeURIComponent('/app/pages/home.tsrx'),
-			a: encodeURIComponent('/app/pages/widget.tsrx'),
+		'pages/home.tsui': {
+			'': encodeURIComponent('/app/pages/home.tsui'),
+			a: encodeURIComponent('/app/pages/widget.tsui'),
 		},
 	});
 });
@@ -55,8 +55,8 @@ test('two module manifests and a child table produce the fixture route keys and 
 test('two distinct routes never collapse to one key', () => {
 	const artifact = computeExecutionAttribution({
 		moduleManifests: [
-			{ source: '/app/pages/one.tsrx', symbolRoutes: [] },
-			{ source: '/app/pages/two.tsrx', symbolRoutes: [] },
+			{ source: '/app/pages/one.tsui', symbolRoutes: [] },
+			{ source: '/app/pages/two.tsui', symbolRoutes: [] },
 		],
 		childTable: [],
 		root: '/app',
@@ -64,11 +64,11 @@ test('two distinct routes never collapse to one key', () => {
 		encodeSource,
 	});
 
-	expect(Object.keys(artifact.tables)).toEqual(['pages/one.tsrx', 'pages/two.tsrx']);
-	expect(artifact.tables['pages/one.tsrx']).toEqual({
-		'': encodeURIComponent('/app/pages/one.tsrx'),
+	expect(Object.keys(artifact.tables)).toEqual(['pages/one.tsui', 'pages/two.tsui']);
+	expect(artifact.tables['pages/one.tsui']).toEqual({
+		'': encodeURIComponent('/app/pages/one.tsui'),
 	});
-	expect(artifact.tables['pages/two.tsrx']).toEqual({
-		'': encodeURIComponent('/app/pages/two.tsrx'),
+	expect(artifact.tables['pages/two.tsui']).toEqual({
+		'': encodeURIComponent('/app/pages/two.tsui'),
 	});
 });

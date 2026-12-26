@@ -40,7 +40,7 @@ export default function Page() @{
 
 async function compileFixture() {
 	return await compileTsrxModule({
-		filename: 'fixture.tsrx',
+		filename: 'fixture.tsui',
 		source: PROP_AND_STATE,
 		buildId: 'b',
 		resolverId: 'r',
