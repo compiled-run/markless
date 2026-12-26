@@ -1,0 +1,8 @@
+import Signs from './signs.tsui';
+
+export default function Said({ said, onSaid }: { readonly said: { readonly id: string; readonly words: string }; readonly onSaid: (id: string) => void }) @{
+	<article>
+		<p>{said.words}</p>
+		<Signs name={said.words} onPick={(sign) => onSaid(`${said.id}:${sign}`)} />
+	</article>
+}

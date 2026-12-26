@@ -123,6 +123,26 @@ export function marklessRowWriterGraph(
 	return { ...page, marklessRowHostPath, marklessWidgetHostGraph: graph.marklessWidgetHostGraph ?? page };
 }
 
+/** The page graph a callback runs on when a row of a component below its writer calls it, saying again which row the writer stands in. */
+export function marklessWriterRowGraph(
+	graph: { readonly marklessRowHostPath?: string; readonly marklessPageGraph?: object; readonly marklessWidgetHostGraph?: object },
+	edges: number,
+): object {
+	const page = graph.marklessPageGraph ?? graph;
+	const segments = marklessInstanceSegments(graph.marklessRowHostPath ?? '');
+	const leaveRows = () => {
+		while (segments.at(-1)?.startsWith('r:')) segments.pop();
+	};
+	leaveRows();
+	for (let edge = 0; edge < edges; edge += 1) {
+		segments.pop();
+		leaveRows();
+	}
+	return segments.length === 0
+		? page
+		: { ...page, marklessRowHostPath: segments.join(''), marklessWidgetHostGraph: graph.marklessWidgetHostGraph ?? page };
+}
+
 type RowLocalRoute = {
 	readonly rowPiece?: number;
 	readonly rows?: ReadonlyArray<{

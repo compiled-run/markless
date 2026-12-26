@@ -3380,6 +3380,8 @@ export type CaptureSlotRoute =
 			readonly callbackRowPieces?: number;
 			// The callback was written in a keyed row and reads its component's own props or state: how many of the bound row's pieces lead to that component.
 			readonly writerPieces?: number;
+			// The callback reads its component's own props and is called from a row further down: how many edges lie between the two.
+			readonly callerEdges?: number;
 			// The row items the callback reads, when it is called from a row of the child's own, whose event brings only that row's.
 			readonly rowItems?: ReadonlyArray<{ readonly name: string; readonly rows: ReadonlyArray<RowLocalStep> }>;
 			// As a row-local route's: the edge whose rows those are, then its place on the bound row's path.
@@ -3513,7 +3515,7 @@ export type ExtractedCaptureSymbol = {
 	readonly touchesPageSpaceGraph?: true;
 	/** Whose element() handles the symbol reads. For its component's own, a composer has to say which instance it runs in; a widget's are named by the widget. */
 	readonly readsElementHandle?: 'own' | 'shared';
-	/** A handler or callback in a keyed row of its own component: its event brings that row's item, and no item of a row around the component. */
+	/** A handler or callback in a keyed row of its own component, or a callback its component's child calls from such a row: its event brings that row's item, and no item of a row around the component. */
 	readonly inOwnRow?: true;
 	/** Where the symbol's component sits below the edge that binds it, for a claim a child republished from its own child. */
 	readonly innerInstancePath?: string;
