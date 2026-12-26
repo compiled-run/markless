@@ -486,8 +486,8 @@ export const guides: Readonly<Record<string, GuideSource>> = {
 	},
 	MARKLESS_SHARED_FAMILY_SCOPE_IMPLICIT: {
 		summary: 'Several components share a shared() definition that has no scope.',
-		what: 'Several components in one file use the same `shared()` value, and it has no scope. So every copy of the widget on the page shares one value.',
-		how: "Pass `{ scope: 'subtree' }` to give each widget its own value. Pass `{ scope: 'app' }` if one value for the whole app is what you want.",
+		what: 'Several components in one file use the same `shared()` value, and it has no scope. So there is one value for the whole app. Markless asks whether you meant that.',
+		how: "Pass `{ scope: 'app' }` when the components should all see the same value, such as a score that one changes and another shows. It works as it does now. Pass `{ scope: 'subtree' }` when they are the parts inside one component, such as a menu's button and list, and each menu needs its own value. Components that stand side by side stop sharing with `'subtree'`.",
 	},
 	MARKLESS_SHARED_SCOPE_RENAMED: {
 		summary: 'A shared() uses a scope name that Markless renamed.',
