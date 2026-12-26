@@ -176,7 +176,7 @@ const stallChild = (mode: 'stall' | 'busy' | 'long-step' | 'io', ...args: string
 
 test('a client build process that waits on something that never settles fails the build', async () => {
 	const child = stallChild('stall');
-	await expect(waitForClientBuildProcess(child)).rejects.toThrow('MARKLESS_CLIENT_BUILD_STALLED');
+	await expect(waitForClientBuildProcess(child, 4)).rejects.toThrow('MARKLESS_CLIENT_BUILD_STALLED');
 	expect(child.killed).toBe(true);
 }, 30_000);
 
