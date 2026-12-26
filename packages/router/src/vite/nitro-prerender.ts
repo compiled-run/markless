@@ -2,6 +2,7 @@ import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import type { OutputBundle } from 'rolldown';
 import { join, resolve } from 'pathe';
 import { joinURL, parseURL, withoutBase } from 'ufo';
+import type { PageFetchState } from './nitro-page-fetch.ts';
 
 export interface ServerBuildState {
 	entry: string | undefined;
@@ -51,7 +52,11 @@ interface PrerenderNitro {
 }
 
 // Nitro builds its prerenderer without the Vite services, so it never reaches the built page server on its own.
-export function prerenderRendererModule(state: ServerBuildState, clientDirs: readonly string[]) {
+export function prerenderRendererModule(
+	state: ServerBuildState,
+	pageFetch: PageFetchState,
+	clientDirs: readonly string[],
+) {
 	return {
 		name: 'markless-router:prerender-renderer',
 		setup(nitro: PrerenderNitro) {
@@ -67,7 +72,8 @@ export function prerenderRendererModule(state: ServerBuildState, clientDirs: rea
 			nitro.hooks.hook('prerender:config', async (config) => {
 				// The prerenderer serves static files ahead of pages; under another preset its default folder holds an earlier build's pages.
 				config.output = { ...config.output, publicDir: nitro.options.output.publicDir };
-				if (!state.entry) return;
+				// Nitro's own page route is then the one that renders inside the router's `fetch`.
+				if (!state.entry || pageFetch.built) return;
 				const dir = join(nitro.options.buildDir, 'markless-router');
 				const handler = join(dir, 'prerender-renderer.mjs');
 				await mkdir(dir, { recursive: true });
