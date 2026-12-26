@@ -588,7 +588,11 @@ export function planBoundSymbolResolver(
 						: [];
 				});
 				if (symbol.kind === 'behavior') {
-					if (!edgeDependentSlots.some((slot) => slotMayRunCallback(slot, componentEdgePath)))
+					// A prop nothing can change is read from the instance it was drawn with.
+					if (
+						!edgeDependentSlots.some((slot) => slotMayRunCallback(slot, componentEdgePath)) &&
+						!captureSlots.some(({ route }) => route.kind === 'graph-reference')
+					)
 						continue;
 				} else if (captureSlots.length !== edgeDependentSlots.length) continue;
 				if (
