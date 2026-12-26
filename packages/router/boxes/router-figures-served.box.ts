@@ -1,6 +1,5 @@
 import { box } from '@async/witness';
 import type { UserConfig } from 'vite';
-import { expectNoFailedRequests } from './failed-requests.ts';
 
 const WAIT = { timeoutMs: 10_000 };
 const NITRO_BUILD_DIR = 'node_modules/.nitro-router-figures';
@@ -66,8 +65,7 @@ export default box(
 							`${script.url} ships ${marker}, which only the served HTML needs.`,
 						);
 			}
-			await expect.page.outcome(page, { consoleErrors: 0 }, WAIT);
-			await expectNoFailedRequests(page);
+			await expect.page.outcome(page, { consoleErrors: 0, failedRequests: 0 }, WAIT);
 			await receipt.capture(
 				'figures resumed and navigated with their fixed data left in the HTML',
 			);
