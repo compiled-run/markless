@@ -105,7 +105,7 @@ export function startFragmentNavigation(
 	).connection;
 	// Set once the page's own downloads are measured; until then the browser's report stands in.
 	let fast: boolean | undefined;
-	// The rate the page's own downloads crossed the link at so far, a lower bound on its speed; 0 before any has.
+	// The page's own downloads so far in bytes, and the rate they crossed the link at, a lower bound on its speed; 0 before any has.
 	const crossed = () => {
 		let bytes = 0;
 		const spans: [number, number][] = [];
@@ -123,13 +123,13 @@ export function startFragmentNavigation(
 			busy += Math.max(0, to - Math.max(from, reach));
 			reach = Math.max(reach, to);
 		}
-		return { bytes, rate: bytes && (bytes / busy) * 1000 };
+		return [bytes, bytes && (bytes / busy) * 1000] as const;
 	};
 	// Idle downloads need evidence of a fast link.
 	host.__marklessFragmentIdle = landed.then(() => {
 		const intent = intentOf();
 		if (!intent) return false;
-		const { bytes, rate } = crossed();
+		const [bytes, rate] = crossed();
 		if (rate >= intent.idleBytesPerSecond) return (fast = true);
 		if (bytes >= intent.idleMeasuredBytes) return (fast = false);
 		// Too few bytes crossed the link to tell round trips from bandwidth: only a browser reporting a fast connection says so.
@@ -283,7 +283,6 @@ export function startFragmentNavigation(
 	let at = '';
 	let over: Element | false | null | undefined;
 	const listen = (event: Event) => {
-		const target = (event.composedPath()[0] ?? event.target) as Element;
 		if (event.type === 'pointermove') {
 			const pointer = event as PointerEvent;
 			const anchor = phase < RUNNING && pointer.pointerType === 'mouse' && anchorOf(event);
@@ -295,7 +294,7 @@ export function startFragmentNavigation(
 			const dwell = !still && anchor && intentOf()?.hoverDwellMs;
 			if (dwell) rest = w.setTimeout(() => phase < RUNNING && press(anchor), dwell);
 		} else if (event.type === 'scroll') {
-			if (target !== (d as Node)) scrolled.add(target);
+			if (event.target !== d) scrolled.add(event.target as Element);
 		} else if (event.type === 'popstate') {
 			w.clearTimeout(leaving);
 			const then = steppedOff;
@@ -377,7 +376,7 @@ export function startFragmentNavigation(
 	// The idle tier only fetches destinations the server listed, so a page listing none never schedules it.
 	if (d.querySelector(`script[${tableAttribute}]`)) {
 		// A link that brought the page fast brings this beside the page's last code; on a slower one it waits for all of that.
-		if (crossed().rate >= loadAtBytesPerSecond) loadRun().catch(() => {});
+		if (crossed()[1] >= loadAtBytesPerSecond) loadRun().catch(() => {});
 		void landed.then(() =>
 			w.requestIdleCallback
 				? w.requestIdleCallback(() => wake(), { timeout: 3000 })
