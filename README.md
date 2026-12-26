@@ -47,7 +47,7 @@ export default function Order() @{
 
 **One way to build UI, designed for any device.** You write web-style elements, events and CSS. The compiler turns what a page shows into data (the state, the planned updates and where each lands) and keeps your event handlers as JavaScript. Any host that can draw that data can run your UI. The web ships today. On iOS and Android the same pages become native views, with no WebView, and are in active development.
 
-**Decided at compile time, resumed on interaction.** The compiler works out ahead of time what each piece of your app needs, on the server, in the browser or on a future host. In the example above it already knows that a click on "Add a mug" updates two numbers, and that the coffee line appears once there are more than three mugs. Nothing is rediscovered when the page runs, and a piece of code resumes only when someone interacts with it. On our shadcn/ui port, the home page runs about a tenth of the original's JavaScript before the first click, and answers that click 3 to 4x sooner on a 3G phone.
+**Decided at compile time, resumed on interaction.** The compiler works out ahead of time what each piece of your app needs, on the server, in the browser or on a future host. In the example above it already knows that a click on "Add a mug" updates two numbers, and that the coffee line appears once there are more than three mugs. Nothing is rediscovered when the page runs, and a piece of code resumes only when someone interacts with it. On our shadcn/ui port, the home page has run about a tenth of the original's JavaScript when it answers the first click, and answers that click 3 to 4x sooner on a 3G phone.
 
 **Plain JavaScript values, nothing to mark up.** `mugs++`, `person.name = "Frank"` and `items.push(item)` just work, with no signals, stores or wrappers to write. During the build, Markless maps your whole project once, so each change updates only what shows it. Data fetching is an async `computed()`, and fetches that don't depend on each other start in parallel. That's also where the name comes from: there's nothing to mark.
 
@@ -79,7 +79,7 @@ What exists today:
 - A ladder of small proofs in [`packages/mobile/proofs`](./packages/mobile/proofs), each run on both platforms and compared with its web version.
 - A speed budget that CI guards. A touch that changes no layout takes 2 to 4 ms at the median on a simulator. The target is 16 ms for every event, and page open and layout-changing touches are not there yet.
 
-What is not there yet: a published package, a command that creates and runs a native app for you, measurements on real phones, and store builds. `@markless/mobile` and `@markless/device` are private packages in this repository until that work is proven.
+What is not there yet: a published package, a command that creates and runs a native app for you, measurements on real phones, and store builds. `@markless/mobile` is a private package in this repository until that work is proven.
 
 ## Quick start
 
@@ -93,14 +93,16 @@ Every question has a default, so pressing Enter is fine. Then run `npm run dev` 
 
 [Markless Migrate](https://github.com/compiled-run/markless-migrate) moves a web app to Markless one page at a time. Your coding agent rewrites a page. Then a checker opens the old page and the new one side by side and compares what people see, what search engines get, what screen readers get, how fast it loads, and how each control behaves when it is used. A page switches over only once it matches the original.
 
-It is a preview. These are work-in-progress ports of public sites, not official ones. JavaScript executed at page load, before and after:
+It is a preview. These are work-in-progress ports of public sites, not official ones. JavaScript the browser runs, before and after:
 
 | Port | Original | Markless |
 | --- | --- | --- |
-| shadcn/ui docs, home page | 1,403 kB | 131 kB |
-| Docusaurus website | ~650 kB | ~107 kB |
+| shadcn/ui docs, home page, up to the first answered click | 1,403 kB | 150 kB |
+| Docusaurus website, page load, average of three pages | 665 kB | 100 kB |
 
-On a 3G phone the same shadcn/ui home page answers its first click in 3.9 s instead of 14.6 s (Chromium, both sites on Cloudflare, median of 3 runs, November 2026).
+On a 3G phone the same shadcn/ui home page answers its first click in 4.5 s instead of 14.8 s.
+
+Measured in December 2026 with Markless 0.28.0 in Chromium, median of 5 runs, with the originals and the ports served from the same computer. The 3G phone is simulated. The three Docusaurus pages are the home page, the introduction and the installation guide.
 
 More ports and their full reports: [markless.dev/start/migrate](https://markless.dev/start/migrate).
 
@@ -113,7 +115,7 @@ More ports and their full reports: [markless.dev/start/migrate](https://markless
 | [`create-markless`](./packages/cli) | `npm create markless`, the app scaffolder |
 | [`@markless/ui`](./packages/headless/components) | Headless, accessible components (work in progress) |
 | [`@markless/mobile`](./packages/mobile) | iOS and Android: the native build, the UIKit and Android Views hosts, and the proofs (private, in development) |
-| [`@markless/device`](./packages/device) | Camera, location, haptics, connectivity and the system sheet, the same calls on the web, iOS and Android (private, in development) |
+| [`@markless/device`](./packages/device) | Camera, location, haptics, connectivity and the system sheet, the same calls on the web, iOS and Android (in development) |
 | [`@markless/vitest-browser`](./packages/vitest-browser) | Test components in a real browser with Vitest |
 | [`@markless/analyzer`](./packages/analyzer) | Browser QA checks, with an optional Playwright driver |
 | [`@markless/compiler`](./packages/compiler), [`runtime`](./packages/runtime), [`web`](./packages/web), [`serializer`](./packages/serializer), [`bundler`](./packages/bundler) | The internals behind `@markless/core`. You don't import these directly. |

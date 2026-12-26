@@ -270,7 +270,7 @@ export const nav: readonly NavSection[] = [
 				icon: 'balance',
 				number: '1',
 				description:
-					'Markless decides how each page works when you compile it, so the browser runs less: the shadcn/ui home page executes 131 kB at load instead of 1,403 kB.',
+					'Markless decides how each page works when you compile it, so the browser runs less: the shadcn/ui home page has run 150 kB when it answers the first click, instead of 1,403 kB.',
 			},
 			{
 				title: 'The big idea',

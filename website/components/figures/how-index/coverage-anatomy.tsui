@@ -1,4 +1,4 @@
-// A docs home page beside a DevTools Coverage panel. Flip between work done in the browser and work done at compile time; the measured JavaScript executed at load redraws.
+// A docs home page beside a DevTools Coverage panel. Flip between work done in the browser and work done at compile time; the measured JavaScript run by the first click redraws.
 import { computed, state } from '@markless/core';
 import { AFTER_KB, BEFORE_KB, CLICK_ROW, describeCoverage, ROWS, type Side } from './model.ts';
 import { art } from './coverage.art.ts';
@@ -12,7 +12,7 @@ export default function CoverageAnatomy() @{
 	const rows = computed(() => (side === 'browser' ? [...ROWS.browser] : clicked ? [...ROWS.compile, CLICK_ROW] : [...ROWS.compile]));
 	const kb = computed(() => (side === 'browser' ? BEFORE_KB : AFTER_KB));
 	const fill = computed(() => 'transform:scaleX(' + (kb / BEFORE_KB).toFixed(3) + ')');
-	const total = computed(() => kb.toLocaleString('en-US') + ' kB executed at load');
+	const total = computed(() => kb.toLocaleString('en-US') + ' kB run by the first click');
 	const said = computed(() => note || describeCoverage(side, clicked));
 	const caption = computed(() => {
 		if (hover.startsWith('row')) {
@@ -129,8 +129,8 @@ export default function CoverageAnatomy() @{
 		<figcaption class="sr">
 			A pen-and-ink drawing of the shadcn/ui docs home page in a browser, beside a DevTools Coverage panel. A switch above reads work
 			done in the browser, or worked out at compile time. With the browser side on, the panel lists the framework runtime, the
-			components run again, and the event setup, and the bar reads 1,403 kB executed at load. Flip the switch and the rows shrink to the
-			page's own code and the bar to 131 kB executed at load. On that side, press Get Started and one row appears: its handler, loaded
+			components run again, and the event setup, and the bar reads 1,403 kB run by the first click. Flip the switch and the rows shrink to the
+			page's own code and the bar to 150 kB run by the first click. On that side, press Get Started and one row appears: its handler, loaded
 			and run only on the click. The numbers are the measured figures for this page in the Markless README.
 		</figcaption>
 		<p class="sr" aria-live="polite">{said}</p>

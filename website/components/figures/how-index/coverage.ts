@@ -1,4 +1,4 @@
-// A docs home page in a browser beside a DevTools Coverage panel: the same page, its JavaScript executed at load measured two ways.
+// A docs home page in a browser beside a DevTools Coverage panel: the same page, its JavaScript run by the first click measured two ways.
 import { flatKit, rect, roundRect } from '../how/flat-kit.ts';
 
 export const WIDTH = 680;

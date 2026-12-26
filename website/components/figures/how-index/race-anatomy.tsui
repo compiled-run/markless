@@ -19,16 +19,16 @@ export default function RaceAnatomy() @{
 	const portReady = computed(() => ready('port', ms));
 	const origFill = computed(() => 'transform:scaleX(' + fill('original', ms).toFixed(3) + ')');
 	const portFill = computed(() => 'transform:scaleX(' + fill('port', ms).toFixed(3) + ')');
-	const origKb = computed(() => executedSoFar('original', ms).toLocaleString('en-US') + ' kB executed at load');
-	const portKb = computed(() => executedSoFar('port', ms).toLocaleString('en-US') + ' kB executed at load');
+	const origKb = computed(() => executedSoFar('original', ms).toLocaleString('en-US') + ' kB run by the first click');
+	const portKb = computed(() => executedSoFar('port', ms).toLocaleString('en-US') + ' kB run by the first click');
 	const origClock = computed(() => (ms === 0 ? 'first click: not loaded yet' : origReady ? 'first click answered at ' + FIRST_CLICK_S.original + ' s' : 'loading… ' + clock('original', ms)));
 	const portClock = computed(() => (ms === 0 ? 'first click: not loaded yet' : portReady ? 'first click answered at ' + FIRST_CLICK_S.port + ' s' : 'loading… ' + clock('port', ms)));
 	const said = computed(() => note || describeRace(ms, { port: clickedPort, original: clickedOriginal }));
 	const caption = computed(() => {
 		if (hover === 'go:port') return portReady ? 'press it: one small chunk loads and runs' : 'not ready yet: the page is still loading';
 		if (hover === 'go:original') return origReady ? 'press it: its code already ran at load' : 'not ready yet: the page is still loading';
-		if (hover === 'port') return 'Markless port: 131 kB executed at load';
-		if (hover === 'original') return 'original (Next.js): 1,403 kB executed at load';
+		if (hover === 'port') return 'Markless port: 150 kB run by the first click';
+		if (hover === 'original') return 'original (Next.js): 1,403 kB run by the first click';
 		return running ? 'Racing on a simulated 3G phone, ' + Math.round(1 / SPEED * 10) / 10 + '× speed. The numbers are the real ones.' : 'Press Load on a 3G phone, then Get Started on each page.';
 	});
 	const race = () => {
