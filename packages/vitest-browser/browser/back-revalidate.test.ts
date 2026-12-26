@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR, renderServerHTML, renderStreamShell } from '../src/index.ts';
-import { Quote } from './back-revalidate/quote.tsrx';
+import { Quote } from './back-revalidate/quote.tsui';
 import { quotes, type Quote as QuoteValue } from './back-revalidate/quote-source.ts';
 import { deferred, listen, poll, resetQuotes, shows, text, watchPending } from './back-revalidate/support.ts';
 

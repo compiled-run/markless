@@ -1,14 +1,14 @@
 // The repo tour's stops and side packages: names, real paths and files, and the one sentence each shows under the drawing.
 export type P = [number, number];
 
-/** The stops, in the order map.tsrx meets them. Paths and files are real (checked by repo-tour.test.ts); the last stop is the browser. */
+/** The stops, in the order map.tsui meets them. Paths and files are real (checked by repo-tour.test.ts); the last stop is the browser. */
 export const STOPS = [
-	{ name: 'core', path: 'packages/core/src/', files: ['framework-api.ts', 'vite.ts', 'render.ts'], says: "You import state from core. Its Vite plugin, the bundler's, hands map.tsrx to the compiler." },
-	{ name: 'compiler', path: 'packages/compiler/src/', files: ['compile-module.ts', 'collect-diagnostics.ts', 'diagnostics.ts'], says: 'The compiler cuts map.tsrx into pieces: its state, its updates and the code each click runs.' },
+	{ name: 'core', path: 'packages/core/src/', files: ['framework-api.ts', 'vite.ts', 'render.ts'], says: "You import state from core. Its Vite plugin, the bundler's, hands map.tsui to the compiler." },
+	{ name: 'compiler', path: 'packages/compiler/src/', files: ['compile-module.ts', 'collect-diagnostics.ts', 'diagnostics.ts'], says: 'The compiler cuts map.tsui into pieces: its state, its updates and the code each click runs.' },
 	{ name: 'bundler', path: 'packages/bundler/src/', files: ['compile-store.ts', 'dev.ts', 'build/bundle-graph.ts'], says: 'The bundler packs the pieces into chunks, for the dev server and the build.' },
-	{ name: 'router', path: 'packages/router/src/', files: ['route-manifest.ts', 'vite/runtime/create-server-entry.ts', 'navigate.ts'], says: 'The router matches /map to pages/map.tsrx and renders it on the server.' },
-	{ name: 'serializer', path: 'packages/serializer/src/', files: ['payload-scripts.ts', 'protocol-client.ts'], says: "The serializer writes the page's state next to its HTML." },
-	{ name: 'web', path: 'packages/web/src/', files: ['payload-resume.ts', 'event-resume.ts', 'render-to-stream.ts'], says: 'Web resumes the page on the first click, without running map.tsrx again.' },
+	{ name: 'router', path: 'packages/router/src/', files: ['route-manifest.ts', 'vite/runtime/create-server-entry.ts', 'navigate.ts'], says: 'The router matches /map to pages/map.tsui and renders it on the server.' },
+	{ name: 'serializer', path: 'packages/serializer/src/', files: ['payload-scripts.ts', 'protocol/client.ts'], says: "The serializer writes the page's state next to its HTML." },
+	{ name: 'web', path: 'packages/web/src/', files: ['payload-resume.ts', 'event-resume.ts', 'render-to-stream.ts'], says: 'Web resumes the page on the first click, without running map.tsui again.' },
 	{ name: 'runtime', path: 'packages/runtime/src/', files: ['graph.ts', 'graph/computed.ts', 'graph/scheduler.ts'], says: 'The runtime keeps pin up to date, and repaints only the spots that read it.' },
 	{ name: 'browser', path: 'localhost:3000/map', files: [], says: 'The page is live: change pin, and only the heading repaints.' },
 ];

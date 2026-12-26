@@ -13,8 +13,8 @@ const manifest = Object.values(
 		eager: true,
 	}),
 )[0]!.default;
-const modules = import.meta.glob<{ default: unknown }>('./generated/*.tsrx');
-const load = (entry: Entry) => modules[`./generated/${entry.name}.tsrx`]!();
+const modules = import.meta.glob<{ default: unknown }>('./generated/*.tsui');
+const load = (entry: Entry) => modules[`./generated/${entry.name}.tsui`]!();
 
 const hit = (container: ParentNode) => container.querySelector('[data-hit]')?.textContent;
 

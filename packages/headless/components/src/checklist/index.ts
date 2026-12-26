@@ -12,7 +12,7 @@ export {
 	ChecklistSelectAllIndicator as selectallindicator,
 	checklistState,
 	checklistState as state,
-} from './checklist.tsrx';
+} from './checklist.tsui';
 export type {
 	ChecklistChecked,
 	ChecklistErrorProps,

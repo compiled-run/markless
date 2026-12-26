@@ -98,14 +98,14 @@ test.each([[{}], [{ nitro: false }]] as const)(
 		};
 		(plugin!.configResolved as (config: unknown) => void)({ plugins: [markless] });
 
-		expect(resolve?.('pages/invoices/[id].tsrx')).toEqual([
+		expect(resolve?.('pages/invoices/[id].tsui')).toEqual([
 			expect.objectContaining({ exportName: 'default', propName: 'http' }),
 		]);
 		expect(resolve?.('pages/docs/index.mdx')).toEqual([
 			expect.objectContaining({ propName: 'http' }),
 		]);
-		expect(resolve?.('src/nav.tsrx')).toBeUndefined();
-		expect(resolve?.('components/pages/card.tsrx')).toBeUndefined();
+		expect(resolve?.('src/nav.tsui')).toBeUndefined();
+		expect(resolve?.('components/pages/card.tsui')).toBeUndefined();
 	},
 );
 
@@ -416,7 +416,7 @@ test('wires the routed prerender-wake entry path through the server entry', asyn
 	expect(serverEntry).toContain('prerenderWakeEntryPath,');
 });
 
-test('router resume entry imports TSRX virtual resume modules instead of page modules', async () => {
+test('router resume entry imports TSUI virtual resume modules instead of page modules', async () => {
 	const source = await readFile(
 		new URL('../src/vite/entries/resume-modules.ts', import.meta.url),
 		'utf8',
@@ -428,7 +428,7 @@ test('router resume entry imports TSRX virtual resume modules instead of page mo
 
 	expect(source).toContain("query: '?markless-resume'");
 	expect(source).toContain('tsrxResumeModules');
-	expect(source).not.toContain("import.meta.glob(['/pages/**/*.tsrx', '/pages/**/*.mdx'])");
+	expect(source).not.toContain("import.meta.glob(['/pages/**/*.tsui', '/pages/**/*.mdx'])");
 	expect(entry).not.toContain('import.meta.glob');
 	expect(entry).not.toContain('pageModule.resumeContainerEvent');
 });
@@ -484,18 +484,20 @@ test('resolves the client route-href helper to one root-free module', () => {
 test.each([
 	['serve', true],
 	['build', false],
-] as const)('a generated server entry under vite %s shows error details: %s, whatever NODE_ENV says', (command, dev) => {
+] as const)('a generated server entry under vite %s shows error details: %s, whatever NODE_ENV says', async (command, dev) => {
 	const routePlugin = flattenPlugins([router()]).find(
 		(plugin) => plugin.name === 'markless-router:routes',
 	);
 	const resolve = hookHandler(routePlugin?.resolveId) as
 		| ((id: string) => string | undefined)
 		| undefined;
-	const load = hookHandler(routePlugin?.load) as ((id: string) => string | undefined) | undefined;
+	const load = hookHandler(routePlugin?.load) as
+		| ((id: string) => Promise<string> | undefined)
+		| undefined;
 
 	routePlugin?.configResolved?.({ root: '/alternate/project', command } as never);
 	const id = resolve?.('virtual:markless-router/server-entry');
-	const source = id ? load?.(id) : undefined;
+	const source = id ? await load?.(id) : undefined;
 
 	expect(source).toContain(`dev: ${dev},`);
 });
@@ -523,13 +525,13 @@ test('persists client assets for a fresh server plugin instance', async () => {
 	const bundle = {
 		'build/navigation-A1.js': navigationChunk,
 		'build/resume-B2.js': chunk({
-			code: `const routes = {"/pages/index.tsrx":()=>import("./page-C3.js")};`,
+			code: `const routes = {"/pages/index.tsui":()=>import("./page-C3.js")};`,
 			dynamicImports: ['build/page-C3.js'],
 			fileName: 'build/resume-B2.js',
 			moduleIds: ['/repo/packages/router/src/vite/entries/resume-entry.ts'],
 		}),
 		'build/prerender-wake-K1.js': chunk({
-			code: `const wakeRoutes = {"/pages/index.tsrx":()=>import("./page-C3.js")};`,
+			code: `const wakeRoutes = {"/pages/index.tsui":()=>import("./page-C3.js")};`,
 			dynamicImports: ['build/page-C3.js'],
 			fileName: 'build/prerender-wake-K1.js',
 			moduleIds: ['/repo/packages/router/src/vite/entries/prerender-wake-entry.ts'],
@@ -537,39 +539,39 @@ test('persists client assets for a fresh server plugin instance', async () => {
 		'build/page-C3.js': chunk({
 			fileName: 'build/page-C3.js',
 			imports: ['build/styled-child-D4.js'],
-			moduleIds: [join(root, 'pages/index.tsrx')],
+			moduleIds: [join(root, 'pages/index.tsui')],
 			viteMetadata: { importedCss: ['assets/page-E5.css'] },
 		}),
 		'build/styled-child-D4.js': chunk({
 			fileName: 'build/styled-child-D4.js',
-			moduleIds: [join(root, 'components/StyledChild.tsrx')],
+			moduleIds: [join(root, 'components/StyledChild.tsui')],
 			viteMetadata: { importedCss: ['assets/child-F6.css'] },
 		}),
 		'build/page-symbols-G7.js': chunk({
 			fileName: 'build/page-symbols-G7.js',
-			moduleIds: [`${join(root, 'pages/index.tsrx')}?markless-symbols`],
+			moduleIds: [`${join(root, 'pages/index.tsui')}?markless-symbols`],
 		}),
 		'build/page-handler-H8.js': chunk({
 			fileName: 'build/page-handler-H8.js',
 			moduleIds: [
-				`\0virtual:markless:symbol:${encodeURIComponent(join(root, 'pages/index.tsrx'))}:${encodeURIComponent('symbol:0')}`,
+				`\0virtual:markless:symbol:${encodeURIComponent(join(root, 'pages/index.tsui'))}:${encodeURIComponent('symbol:0')}`,
 			],
 		}),
 		'build/other-I9.js': chunk({
 			fileName: 'build/other-I9.js',
-			moduleIds: [join(root, 'pages/other.tsrx')],
+			moduleIds: [join(root, 'pages/other.tsui')],
 		}),
 		'build/other-handler-J0.js': chunk({
 			fileName: 'build/other-handler-J0.js',
 			moduleIds: [
-				`\0virtual:markless:symbol:${encodeURIComponent(join(root, 'pages/other.tsrx'))}:${encodeURIComponent('symbol:0')}`,
+				`\0virtual:markless:symbol:${encodeURIComponent(join(root, 'pages/other.tsui'))}:${encodeURIComponent('symbol:0')}`,
 			],
 		}),
 	};
 
 	try {
 		await mkdir(join(root, 'pages'), { recursive: true });
-		await writeFile(join(root, 'pages/index.tsrx'), 'export default function Page() @{}');
+		await writeFile(join(root, 'pages/index.tsui'), 'export default function Page() @{}');
 
 		const clientPlugins = flattenPlugins([router()]);
 		const clientConfigPlugin = clientPlugins.find(
@@ -616,27 +618,27 @@ test('persists client assets for a fresh server plugin instance', async () => {
 			prerenderWake: '/docs/build/prerender-wake-K1.js',
 			resume: '/docs/build/resume-B2.js',
 		});
-		expect(persisted.routes.styles['pages/index.tsrx']).toEqual([
+		expect(persisted.routes.styles['pages/index.tsui']).toEqual([
 			'/docs/assets/child-F6.css',
 			'/docs/assets/page-E5.css',
 		]);
-		expect(persisted.routes.navigation['pages/index.tsrx']).toEqual([
+		expect(persisted.routes.navigation['pages/index.tsui']).toEqual([
 			'/docs/build/navigation-A1.js',
 			'/docs/build/page-C3.js',
 			'/docs/build/styled-child-D4.js',
 			'/docs/build/page-handler-H8.js',
 		]);
-		expect(persisted.routes.ssr['pages/index.tsrx']).toEqual([
+		expect(persisted.routes.ssr['pages/index.tsui']).toEqual([
 			'/docs/build/resume-B2.js',
 			'/docs/build/page-C3.js',
 			'/docs/build/styled-child-D4.js',
 			'/docs/build/prerender-wake-K1.js',
 			'/docs/build/page-handler-H8.js',
 		]);
-		expect(persisted.routes.navigation['pages/index.tsrx']).not.toContain(
+		expect(persisted.routes.navigation['pages/index.tsui']).not.toContain(
 			'/docs/build/other-handler-J0.js',
 		);
-		expect(persisted.routes.ssr['pages/index.tsrx']).not.toContain(
+		expect(persisted.routes.ssr['pages/index.tsui']).not.toContain(
 			'/docs/build/other-handler-J0.js',
 		);
 
@@ -685,7 +687,7 @@ test('persists client assets for a fresh server plugin instance', async () => {
 			{ environment: { config: resolvedConfig.environments.ssr } },
 			'\0virtual:markless-router/route-preloads',
 		);
-		expect(resetPreloadsSource).not.toContain('pages/index.tsrx');
+		expect(resetPreloadsSource).not.toContain('pages/index.tsui');
 		expect(() =>
 			hookHandler(clientConfigPlugin?.generateBundle)?.call(
 				{ environment: { config: resolvedConfig.environments.browser } },
@@ -721,7 +723,7 @@ test('a page whose resolver lists no symbol gets no landing plan; the swap modul
 			moduleIds: ['/repo/packages/router/src/vite/entries/client-entry.ts'],
 		}),
 		'build/resume.js': chunk({
-			code: `const routes = {"/pages/index.tsrx":()=>import("./home.js"),"/pages/notes.tsrx":()=>import("./notes.js")};`,
+			code: `const routes = {"/pages/index.tsui":()=>import("./home.js"),"/pages/notes.tsui":()=>import("./notes.js")};`,
 			dynamicImports: ['build/home.js', 'build/notes.js'],
 			fileName: 'build/resume.js',
 			imports: ['build/runtime.js'],
@@ -730,17 +732,17 @@ test('a page whose resolver lists no symbol gets no landing plan; the swap modul
 		'build/runtime.js': chunk({ fileName: 'build/runtime.js' }),
 		'build/home.js': chunk({
 			fileName: 'build/home.js',
-			moduleIds: [join(root, 'pages/index.tsrx'), resolverId('pages/index.tsrx')],
+			moduleIds: [join(root, 'pages/index.tsui'), resolverId('pages/index.tsui')],
 		}),
 		'build/home-handler.js': chunk({
 			fileName: 'build/home-handler.js',
 			moduleIds: [
-				`\0virtual:markless:symbol:${encodeURIComponent(join(root, 'pages/index.tsrx'))}:${encodeURIComponent('symbol:0')}`,
+				`\0virtual:markless:symbol:${encodeURIComponent(join(root, 'pages/index.tsui'))}:${encodeURIComponent('symbol:0')}`,
 			],
 		}),
 		'build/notes.js': chunk({
 			fileName: 'build/notes.js',
-			moduleIds: [join(root, 'pages/notes.tsrx'), resolverId('pages/notes.tsrx')],
+			moduleIds: [join(root, 'pages/notes.tsui'), resolverId('pages/notes.tsui')],
 		}),
 		'build/fragment.js': chunk({
 			dynamicImports: ['build/kept-swap.js', 'build/shared-swap.js'],
@@ -801,8 +803,8 @@ test('a page whose resolver lists no symbol gets no landing plan; the swap modul
 			['/build/shared-swap.js'],
 			['/build/kept-swap.js', '/build/kept-helper.js'],
 		]);
-		expect(persisted.routes.ssr['pages/notes.tsrx']).toEqual([]);
-		expect(persisted.routes.ssr['pages/index.tsrx']).toEqual([
+		expect(persisted.routes.ssr['pages/notes.tsui']).toEqual([]);
+		expect(persisted.routes.ssr['pages/index.tsui']).toEqual([
 			'/build/resume.js',
 			'/build/runtime.js',
 			'/build/home.js',
@@ -816,7 +818,7 @@ test('a page whose resolver lists no symbol gets no landing plan; the swap modul
 test('rejects invalid persisted client-assets manifests and writes only the v1 schema', async () => {
 	const clientOutDir = await mkdtemp(join(tmpdir(), 'markless-router-invalid-assets-'));
 	const manifestPath = clientAssetsManifestPath(clientOutDir);
-	const routeFile = 'pages/index.tsrx';
+	const routeFile = 'pages/index.tsui';
 	const validManifest = () => ({
 		version: 1 as const,
 		base: '/docs/',
@@ -842,8 +844,8 @@ test('rejects invalid persisted client-assets manifests and writes only the v1 s
 			'is malformed',
 		);
 
-		const encodedRoute = 'pages/%2e%2e/secret.tsrx';
-		const controlRoute = 'pages/index.tsrx\n';
+		const encodedRoute = 'pages/%2e%2e/secret.tsui';
+		const controlRoute = 'pages/index.tsui\n';
 		const invalidManifests = [
 			{
 				manifest: { ...validManifest(), version: 2 },
@@ -1027,7 +1029,7 @@ test('emits exact route modulepreload maps from client build chunks', () => {
 	// map, and the SSR plan must still preload the CURRENT route's container
 	// or the first interaction pays a waterfall fetch on slow networks.
 	const resumeChunk = chunk({
-		code: `tsrxResumeModuleLoaders = Object.assign({"/pages/docs/[...slug].mdx":()=>import("./docs-resume.js"),"/pages/index.tsrx":()=>import("./home-resume.js")});`,
+		code: `tsrxResumeModuleLoaders = Object.assign({"/pages/docs/[...slug].mdx":()=>import("./docs-resume.js"),"/pages/index.tsui":()=>import("./home-resume.js")});`,
 		dynamicImports: [
 			'build/docs.js',
 			'build/home.js',
@@ -1057,7 +1059,7 @@ test('emits exact route modulepreload maps from client build chunks', () => {
 			}),
 			'build/home.js': chunk({
 				fileName: 'build/home.js',
-				moduleIds: ['/project/pages/index.tsrx'],
+				moduleIds: ['/project/pages/index.tsui'],
 				viteMetadata: { importedCss: ['assets/home.css', 'assets/shared.css'] },
 			}),
 			'build/docs-runtime.js': chunk({
@@ -1152,8 +1154,8 @@ test('emits exact route modulepreload maps from client build chunks', () => {
 	// The CURRENT route's resume container must be planned even when rolldown
 	// splits it from the page chunk; other routes' containers must not be.
 	expect(ssrPreloads['pages/docs/[...slug].mdx']).not.toContain('/app/build/home-resume.js');
-	expect(ssrPreloads['pages/index.tsrx']).toContain('/app/build/home-resume.js');
-	expect(ssrPreloads['pages/index.tsrx']).not.toContain('/app/build/docs-resume.js');
+	expect(ssrPreloads['pages/index.tsui']).toContain('/app/build/home-resume.js');
+	expect(ssrPreloads['pages/index.tsui']).not.toContain('/app/build/docs-resume.js');
 });
 
 // Route changes are fragment swaps that run no destination render code, so no
@@ -1186,7 +1188,7 @@ for (const [thin, heavy] of [
 			{
 				'build/navigation.js': navigationChunk,
 				'build/resume.js': chunk({
-					code: `tsrxResumeModuleLoaders = Object.assign({"/pages/index.tsrx":()=>import("./home-resume.js")});`,
+					code: `tsrxResumeModuleLoaders = Object.assign({"/pages/index.tsui":()=>import("./home-resume.js")});`,
 					dynamicImports: ['build/home-resume.js'],
 					fileName: 'build/resume.js',
 					imports: ['build/runtime.js'],
@@ -1194,7 +1196,7 @@ for (const [thin, heavy] of [
 				}),
 				'build/home.js': chunk({
 					fileName: 'build/home.js',
-					moduleIds: ['/project/pages/index.tsrx'],
+					moduleIds: ['/project/pages/index.tsui'],
 				}),
 				'build/home-resume.js': chunk({ fileName: 'build/home-resume.js' }),
 				'build/runtime.js': chunk({
@@ -1233,7 +1235,7 @@ for (const [thin, heavy] of [
 				'build/other.js': chunk({
 					code: 'export const other = 1;',
 					fileName: 'build/other.js',
-					moduleIds: ['/project/pages/other.tsrx'],
+					moduleIds: ['/project/pages/other.tsui'],
 				}),
 			},
 		);
@@ -1248,7 +1250,7 @@ for (const [thin, heavy] of [
 					/routePreloadData = routePreloadsJson === .* \? (\{.*\}) :/,
 				)?.[1] ?? '{}',
 			) as { readonly ssr?: Record<string, string[]> }
-		).ssr?.['pages/index.tsrx'];
+		).ssr?.['pages/index.tsui'];
 
 		expect(ssrPreloads).not.toContain('/app/build/navigation.js');
 		expect(ssrPreloads).not.toContain('/app/build/nav-shared.js');
@@ -1301,7 +1303,7 @@ test('leaves the navigation polyfill out of navigation and landing preloads', as
 		{
 			'build/navigation.js': navigationChunk,
 			'build/resume.js': chunk({
-				code: `tsrxResumeModuleLoaders = Object.assign({"/pages/index.tsrx":()=>import("./home-resume.js")});`,
+				code: `tsrxResumeModuleLoaders = Object.assign({"/pages/index.tsui":()=>import("./home-resume.js")});`,
 				dynamicImports: ['build/home-resume.js'],
 				fileName: 'build/resume.js',
 				imports: ['build/runtime.js'],
@@ -1309,7 +1311,7 @@ test('leaves the navigation polyfill out of navigation and landing preloads', as
 			}),
 			'build/home.js': chunk({
 				fileName: 'build/home.js',
-				moduleIds: ['/project/pages/index.tsrx'],
+				moduleIds: ['/project/pages/index.tsui'],
 			}),
 			'build/home-resume.js': chunk({ fileName: 'build/home-resume.js' }),
 			'build/runtime.js': chunk({
@@ -1352,8 +1354,8 @@ test('leaves the navigation polyfill out of navigation and landing preloads', as
 		readonly navigation?: Record<string, string[]>;
 		readonly ssr?: Record<string, string[]>;
 	};
-	const navigationPreloads = routePreloadData.navigation?.['pages/index.tsrx'];
-	const landingPreloads = routePreloadData.ssr?.['pages/index.tsrx'];
+	const navigationPreloads = routePreloadData.navigation?.['pages/index.tsui'];
+	const landingPreloads = routePreloadData.ssr?.['pages/index.tsui'];
 	expect(navigationPreloads).toEqual([
 		'/app/build/navigation.js',
 		'/app/build/nav-shared.js',
@@ -1394,7 +1396,7 @@ function planIntentFixture(
 				moduleIds: ['/repo/packages/router/src/vite/entries/client-entry.ts'],
 			}),
 			'build/resume.js': chunk({
-				code: `tsrxResumeModuleLoaders = Object.assign({"/pages/landing.tsrx":()=>import("./landing-resume.js")});`,
+				code: `tsrxResumeModuleLoaders = Object.assign({"/pages/landing.tsui":()=>import("./landing-resume.js")});`,
 				dynamicImports: ['build/landing-resume.js'],
 				fileName: 'build/resume.js',
 				imports: ['build/runtime.js'],
@@ -1404,7 +1406,7 @@ function planIntentFixture(
 				dynamicImports: ['build/capability.js', 'build/wiring.js', 'build/dev-log.js'],
 				fileName: 'build/landing.js',
 				imports: ['build/runtime.js'],
-				moduleIds: ['/project/pages/landing.tsrx'],
+				moduleIds: ['/project/pages/landing.tsui'],
 			}),
 			'build/landing-resume.js': chunk({
 				code: `export const wake = () => import("./capability.js"); export const log = () => import("./dev-log.js");${warmsWiring ? warmPacksSuffix(['./wiring.js']) : ''}`,
@@ -1484,7 +1486,7 @@ function planIntentFixture(
 							source: JSON.stringify({
 								routes: [
 									{
-										route: 'pages/landing.tsrx',
+										route: 'pages/landing.tsui',
 										...(planned.fallback ? { fallback: planned.fallback } : {}),
 										files: { firstUse: planned.firstUse, render: [] },
 									},
@@ -1507,8 +1509,8 @@ function planIntentFixture(
 		readonly ssr?: Record<string, string[]>;
 	};
 	return {
-		navigation: data.navigation?.['pages/landing.tsrx'] ?? [],
-		ssr: data.ssr?.['pages/landing.tsrx'] ?? [],
+		navigation: data.navigation?.['pages/landing.tsui'] ?? [],
+		ssr: data.ssr?.['pages/landing.tsui'] ?? [],
 	};
 }
 
@@ -1572,7 +1574,7 @@ test('a planned landing preloads its first-use files and what they statically im
 		expect(
 			planIntentFixture(options, 'rest', false, {
 				firstUse: [],
-				fallback: 'missing-demand-map:pages/landing.tsrx',
+				fallback: 'missing-demand-map:pages/landing.tsui',
 			}).ssr,
 		).toEqual(unplanned.ssr);
 	}
@@ -1680,13 +1682,13 @@ test('a navigation plan carries every static import of what it lists, another ro
 			'build/alpha.js': chunk({
 				code: 'export const alpha = 1;',
 				fileName: 'build/alpha.js',
-				moduleIds: ['/project/pages/alpha.tsrx'],
+				moduleIds: ['/project/pages/alpha.tsui'],
 			}),
 			'build/beta.js': chunk({
 				code: 'import "./beta-helper.js"; export const beta = 1;',
 				fileName: 'build/beta.js',
 				imports: ['build/beta-helper.js'],
-				moduleIds: ['/project/pages/beta.tsrx'],
+				moduleIds: ['/project/pages/beta.tsui'],
 			}),
 			'build/beta-helper.js': chunk({
 				code: 'export const helper = 1;',
@@ -1703,7 +1705,7 @@ test('a navigation plan carries every static import of what it lists, another ro
 			serverSource?.match(/routePreloadData = routePreloadsJson === .* \? (\{.*\}) :/)?.[1] ??
 				'{}',
 		) as { readonly navigation?: Record<string, string[]> }
-	).navigation?.['pages/alpha.tsrx'];
+	).navigation?.['pages/alpha.tsui'];
 	expect(navigation).toContain('/app/build/render.js');
 	expect(navigation).toContain('/app/build/beta.js');
 	expect(navigation).toContain('/app/build/beta-helper.js');
@@ -1734,12 +1736,12 @@ test('a navigation plan leaves another route pack out when only a dynamic import
 				code: 'export const later = () => import("./beta.js");',
 				dynamicImports: ['build/beta.js'],
 				fileName: 'build/alpha.js',
-				moduleIds: ['/project/pages/alpha.tsrx'],
+				moduleIds: ['/project/pages/alpha.tsui'],
 			}),
 			'build/beta.js': chunk({
 				code: 'export const beta = 1;',
 				fileName: 'build/beta.js',
-				moduleIds: ['/project/pages/beta.tsrx'],
+				moduleIds: ['/project/pages/beta.tsui'],
 			}),
 		},
 	);
@@ -1752,7 +1754,7 @@ test('a navigation plan leaves another route pack out when only a dynamic import
 			serverSource?.match(/routePreloadData = routePreloadsJson === .* \? (\{.*\}) :/)?.[1] ??
 				'{}',
 		) as { readonly navigation?: Record<string, string[]> }
-	).navigation?.['pages/alpha.tsrx'];
+	).navigation?.['pages/alpha.tsui'];
 	expect(navigation).toContain('/app/build/alpha.js');
 	expect(navigation).not.toContain('/app/build/beta.js');
 });
@@ -1767,9 +1769,9 @@ test('includes destination route resume chunks reached from the navigation route
 	const navigationChunk = chunk({
 		code: `const routePreloadsJson = "__MARKLESS_ROUTER_ROUTE_PRELOADS__";
 function loadSymbol(file, symbol) {
-  return file === "pages/docs.tsrx" && symbol === "symbol:0"
+  return file === "pages/docs.tsui" && symbol === "symbol:0"
     ? import("./docs-resume.js")
-    : file === "pages/index.tsrx" && symbol === "symbol:0"
+    : file === "pages/index.tsui" && symbol === "symbol:0"
       ? import("./home-resume.js")
       : undefined;
 }`,
@@ -1787,12 +1789,12 @@ function loadSymbol(file, symbol) {
 			'build/navigation.js': navigationChunk,
 			'build/docs.js': chunk({
 				fileName: 'build/docs.js',
-				moduleIds: ['/project/pages/docs.tsrx'],
+				moduleIds: ['/project/pages/docs.tsui'],
 			}),
 			'build/docs-resume.js': chunk({ fileName: 'build/docs-resume.js' }),
 			'build/home.js': chunk({
 				fileName: 'build/home.js',
-				moduleIds: ['/project/pages/index.tsrx'],
+				moduleIds: ['/project/pages/index.tsui'],
 			}),
 			'build/home-resume.js': chunk({ fileName: 'build/home-resume.js' }),
 		},
@@ -1803,8 +1805,8 @@ function loadSymbol(file, symbol) {
 		source?.match(/routePreloadData = routePreloadsJson === .* \? (\{.*\}) :/)?.[1] ?? '{}',
 	) as { readonly navigation?: Record<string, string[]> };
 	const routePreloads = routePreloadData.navigation ?? {};
-	expect(routePreloads['pages/docs.tsrx']).toContain('/app/build/docs-resume.js');
-	expect(routePreloads['pages/docs.tsrx']).not.toContain('/app/build/home-resume.js');
+	expect(routePreloads['pages/docs.tsui']).toContain('/app/build/docs-resume.js');
+	expect(routePreloads['pages/docs.tsui']).not.toContain('/app/build/home-resume.js');
 });
 
 test('includes the current route resume module closure in ssr modulepreloads', () => {
@@ -1816,9 +1818,9 @@ test('includes the current route resume module closure in ssr modulepreloads', (
 		| undefined;
 	const resumeChunk = chunk({
 		code: `function loadResumeModule(file) {
-  return file === "pages/docs.tsrx"
+  return file === "pages/docs.tsui"
     ? import("./docs-resume.js")
-    : file === "pages/index.tsrx"
+    : file === "pages/index.tsui"
       ? import("./home-resume.js")
       : undefined;
 }`,
@@ -1837,11 +1839,11 @@ test('includes the current route resume module closure in ssr modulepreloads', (
 			'build/resume.js': resumeChunk,
 			'build/docs.js': chunk({
 				fileName: 'build/docs.js',
-				moduleIds: ['/project/pages/docs.tsrx'],
+				moduleIds: ['/project/pages/docs.tsui'],
 			}),
 			'build/home.js': chunk({
 				fileName: 'build/home.js',
-				moduleIds: ['/project/pages/index.tsrx'],
+				moduleIds: ['/project/pages/index.tsui'],
 			}),
 			'build/docs-resume.js': chunk({
 				dynamicImports: ['build/docs-click-symbol.js'],
@@ -1860,12 +1862,12 @@ test('includes the current route resume module closure in ssr modulepreloads', (
 		source?.match(/routePreloadData = routePreloadsJson === .* \? (\{.*\}) :/)?.[1] ?? '{}',
 	) as { readonly ssr?: Record<string, string[]> };
 	const ssrPreloads = routePreloadData.ssr ?? {};
-	expect(ssrPreloads['pages/docs.tsrx']).toContain('/app/build/docs-resume.js');
-	expect(ssrPreloads['pages/docs.tsrx']).toContain('/app/build/resume-spine.js');
-	expect(ssrPreloads['pages/docs.tsrx']).toContain('/app/build/docs-click-symbol.js');
-	expect(ssrPreloads['pages/docs.tsrx']).not.toContain('/app/build/home-resume.js');
-	expect(ssrPreloads['pages/index.tsrx']).toContain('/app/build/home-resume.js');
-	expect(ssrPreloads['pages/index.tsrx']).not.toContain('/app/build/docs-resume.js');
+	expect(ssrPreloads['pages/docs.tsui']).toContain('/app/build/docs-resume.js');
+	expect(ssrPreloads['pages/docs.tsui']).toContain('/app/build/resume-spine.js');
+	expect(ssrPreloads['pages/docs.tsui']).toContain('/app/build/docs-click-symbol.js');
+	expect(ssrPreloads['pages/docs.tsui']).not.toContain('/app/build/home-resume.js');
+	expect(ssrPreloads['pages/index.tsui']).toContain('/app/build/home-resume.js');
+	expect(ssrPreloads['pages/index.tsui']).not.toContain('/app/build/docs-resume.js');
 });
 
 test('includes route-scoped symbol-module and symbol facade chunks in ssr and navigation modulepreloads', () => {
@@ -1898,44 +1900,44 @@ test('includes route-scoped symbol-module and symbol facade chunks in ssr and na
 			'build/gallery.js': chunk({
 				fileName: 'build/gallery.js',
 				moduleIds: [
-					'/project/pages/gallery.tsrx',
-					'/project/src/components/light-table.tsrx?markless-symbols',
+					'/project/pages/gallery.tsui',
+					'/project/src/components/light-table.tsui?markless-symbols',
 				],
 			}),
 			'build/journal.js': chunk({
 				fileName: 'build/journal.js',
-				moduleIds: ['/project/pages/journal.tsrx'],
+				moduleIds: ['/project/pages/journal.tsui'],
 			}),
 			// An event-handler symbol of the gallery page (resolved ids carry \0).
 			'build/gallery-tap-symbol.js': chunk({
 				fileName: 'build/gallery-tap-symbol.js',
-				moduleIds: [`\0${symbolModuleId('/project/pages/gallery.tsrx', 'symbol:0')}`],
+				moduleIds: [`\0${symbolModuleId('/project/pages/gallery.tsui', 'symbol:0')}`],
 			}),
 			// An attach-behavior symbol whose static import must ride along.
 			'build/gallery-lens-symbol.js': chunk({
 				fileName: 'build/gallery-lens-symbol.js',
 				imports: ['build/lens-runtime.js'],
-				moduleIds: [`\0${symbolModuleId('/project/pages/gallery.tsrx', 'symbol:1')}`],
+				moduleIds: [`\0${symbolModuleId('/project/pages/gallery.tsui', 'symbol:1')}`],
 			}),
 			// A symbol of a non-page component in the gallery route's closure.
 			'build/light-table-symbol.js': chunk({
 				fileName: 'build/light-table-symbol.js',
-				moduleIds: [symbolModuleId('/project/src/components/light-table.tsrx', 'symbol:0')],
+				moduleIds: [symbolModuleId('/project/src/components/light-table.tsui', 'symbol:0')],
 			}),
 			'build/journal-save-symbol.js': chunk({
 				fileName: 'build/journal-save-symbol.js',
-				moduleIds: [symbolModuleId('/project/pages/journal.tsrx', 'symbol:0')],
+				moduleIds: [symbolModuleId('/project/pages/journal.tsui', 'symbol:0')],
 			}),
 			'build/lens-runtime.js': chunk({ fileName: 'build/lens-runtime.js' }),
 			// A symbol whose module was hoisted into a shared chunk: its entry chunk is a facade that renders no module.
 			'build/gallery-submit-facade.js': chunk({
-				facadeModuleId: `\0${symbolModuleId('/project/pages/gallery.tsrx', 'symbol:2')}`,
+				facadeModuleId: `\0${symbolModuleId('/project/pages/gallery.tsui', 'symbol:2')}`,
 				fileName: 'build/gallery-submit-facade.js',
 				imports: ['build/gallery-shared.js'],
 			}),
 			'build/gallery-shared.js': chunk({ fileName: 'build/gallery-shared.js' }),
 			'build/journal-submit-facade.js': chunk({
-				facadeModuleId: symbolModuleId('/project/pages/journal.tsrx', 'symbol:1'),
+				facadeModuleId: symbolModuleId('/project/pages/journal.tsui', 'symbol:1'),
 				fileName: 'build/journal-submit-facade.js',
 			}),
 		},
@@ -1952,39 +1954,39 @@ test('includes route-scoped symbol-module and symbol facade chunks in ssr and na
 		['navigation', routePreloadData.navigation ?? {}],
 		['ssr', routePreloadData.ssr ?? {}],
 	] as const) {
-		expect(preloads['pages/gallery.tsrx'], label).toContain('/app/build/gallery-tap-symbol.js');
-		expect(preloads['pages/gallery.tsrx'], label).toContain(
+		expect(preloads['pages/gallery.tsui'], label).toContain('/app/build/gallery-tap-symbol.js');
+		expect(preloads['pages/gallery.tsui'], label).toContain(
 			'/app/build/gallery-lens-symbol.js',
 		);
-		expect(preloads['pages/gallery.tsrx'], label).toContain('/app/build/lens-runtime.js');
-		expect(preloads['pages/gallery.tsrx'], label).toContain('/app/build/light-table-symbol.js');
-		expect(preloads['pages/gallery.tsrx'], label).toContain(
+		expect(preloads['pages/gallery.tsui'], label).toContain('/app/build/lens-runtime.js');
+		expect(preloads['pages/gallery.tsui'], label).toContain('/app/build/light-table-symbol.js');
+		expect(preloads['pages/gallery.tsui'], label).toContain(
 			'/app/build/gallery-submit-facade.js',
 		);
-		expect(preloads['pages/gallery.tsrx'], label).toContain('/app/build/gallery-shared.js');
-		expect(preloads['pages/gallery.tsrx'], label).not.toContain(
+		expect(preloads['pages/gallery.tsui'], label).toContain('/app/build/gallery-shared.js');
+		expect(preloads['pages/gallery.tsui'], label).not.toContain(
 			'/app/build/journal-submit-facade.js',
 		);
-		expect(preloads['pages/journal.tsrx'], label).toContain(
+		expect(preloads['pages/journal.tsui'], label).toContain(
 			'/app/build/journal-submit-facade.js',
 		);
-		expect(preloads['pages/journal.tsrx'], label).not.toContain(
+		expect(preloads['pages/journal.tsui'], label).not.toContain(
 			'/app/build/gallery-submit-facade.js',
 		);
 		// Cross-route exclusion: the other route's symbol chunks never preload.
-		expect(preloads['pages/gallery.tsrx'], label).not.toContain(
+		expect(preloads['pages/gallery.tsui'], label).not.toContain(
 			'/app/build/journal-save-symbol.js',
 		);
-		expect(preloads['pages/journal.tsrx'], label).toContain(
+		expect(preloads['pages/journal.tsui'], label).toContain(
 			'/app/build/journal-save-symbol.js',
 		);
-		expect(preloads['pages/journal.tsrx'], label).not.toContain(
+		expect(preloads['pages/journal.tsui'], label).not.toContain(
 			'/app/build/gallery-tap-symbol.js',
 		);
-		expect(preloads['pages/journal.tsrx'], label).not.toContain(
+		expect(preloads['pages/journal.tsui'], label).not.toContain(
 			'/app/build/gallery-lens-symbol.js',
 		);
-		expect(preloads['pages/journal.tsrx'], label).not.toContain(
+		expect(preloads['pages/journal.tsui'], label).not.toContain(
 			'/app/build/light-table-symbol.js',
 		);
 	}
@@ -2015,7 +2017,7 @@ function chunk(overrides: {
 	};
 }
 
-test.each(['tsrx', 'mdx'])(
+test.each(['tsui', 'mdx'])(
 	'selects semantic primary %s roots independently of chunk order and hashes',
 	async (extension) => {
 		const source = `/project/pages/study.${extension}`;
@@ -2082,7 +2084,7 @@ test.each(['tsrx', 'mdx'])(
 					facadeModuleId: source + query[role],
 				});
 			chunks.push(
-				chunk({ fileName: file('foreign'), moduleIds: ['/project/pages/foreign.tsrx'] }),
+				chunk({ fileName: file('foreign'), moduleIds: ['/project/pages/foreign.tsui'] }),
 			);
 			chunks.push(
 				chunk({
@@ -2092,7 +2094,7 @@ test.each(['tsrx', 'mdx'])(
 						? [file('route'), file('foreign')]
 						: [file('foreign')],
 					code: roles.includes('route')
-						? `const loaders={"/pages/study.${extension}":()=>import("./route-${suffix}.js"),"/pages/foreign.tsrx":()=>import("./foreign-${suffix}.js")};`
+						? `const loaders={"/pages/study.${extension}":()=>import("./route-${suffix}.js"),"/pages/foreign.tsui":()=>import("./foreign-${suffix}.js")};`
 						: '',
 				}),
 			);
@@ -2102,7 +2104,7 @@ test.each(['tsrx', 'mdx'])(
 						fileName: file(channel + '-entry'),
 						moduleIds: [`/repo/packages/router/src/vite/entries/${channel}-entry.ts`],
 						dynamicImports: [file(channel + '-current'), file('foreign')],
-						code: `const loaders={"/pages/study.${extension}":()=>import("./${channel}-current-${suffix}.js"),"/pages/foreign.tsrx":()=>import("./foreign-${suffix}.js")};`,
+						code: `const loaders={"/pages/study.${extension}":()=>import("./${channel}-current-${suffix}.js"),"/pages/foreign.tsui":()=>import("./foreign-${suffix}.js")};`,
 					}),
 				);
 				chunks.push(
@@ -2127,7 +2129,7 @@ test.each(['tsrx', 'mdx'])(
 				chunk({
 					fileName: file('foreign-handler'),
 					moduleIds: [
-						`virtual:markless:symbol:${encodeURIComponent('/project/pages/foreign.tsrx')}:symbol%3A0`,
+						`virtual:markless:symbol:${encodeURIComponent('/project/pages/foreign.tsui')}:symbol%3A0`,
 					],
 					viteMetadata: { importedCss: ['assets/foreign.css'] },
 				}),
@@ -2315,7 +2317,7 @@ test('no landing or navigation plan names the execution log chunk', () => {
 test('tells the dev server which page module each URL shows', async () => {
 	const root = await mkdtemp(join(tmpdir(), 'markless-router-page-for-url-'));
 	onTestFinished(() => rm(root, { recursive: true, force: true }));
-	for (const file of ['index.tsrx', '404.tsrx', 'tides/[harbor].tsrx', 'charts/index.mdx']) {
+	for (const file of ['index.tsui', '404.tsui', 'tides/[harbor].tsui', 'charts/index.mdx']) {
 		await mkdir(join(root, 'pages', file, '..'), { recursive: true });
 		await writeFile(join(root, 'pages', file), '');
 	}
@@ -2333,17 +2335,17 @@ test('tells the dev server which page module each URL shows', async () => {
 	};
 
 	const pageForUrl = lookup({}, '/');
-	expect(pageForUrl('http://localhost/')).toBe('pages/index.tsrx');
-	expect(pageForUrl('http://localhost/tides/pier?x=1#top')).toBe('pages/tides/[harbor].tsrx');
+	expect(pageForUrl('http://localhost/')).toBe('pages/index.tsui');
+	expect(pageForUrl('http://localhost/tides/pier?x=1#top')).toBe('pages/tides/[harbor].tsui');
 	expect(pageForUrl('http://localhost/charts')).toBe('pages/charts/index.mdx');
-	expect(pageForUrl('http://localhost/no-such-chart')).toBe('pages/404.tsrx');
+	expect(pageForUrl('http://localhost/no-such-chart')).toBe('pages/404.tsui');
 	expect(lookup({}, '/docs/')('http://localhost/docs/tides/pier')).toBe(
-		'pages/tides/[harbor].tsrx',
+		'pages/tides/[harbor].tsui',
 	);
 	expect(lookup({ mode: 'hash' }, '/')('http://localhost/#/charts')).toBe(
 		'pages/charts/index.mdx',
 	);
 
-	await writeFile(join(root, 'pages/lighthouse.tsrx'), '');
-	expect(pageForUrl('http://localhost/lighthouse')).toBe('pages/lighthouse.tsrx');
+	await writeFile(join(root, 'pages/lighthouse.tsui'), '');
+	expect(pageForUrl('http://localhost/lighthouse')).toBe('pages/lighthouse.tsui');
 });

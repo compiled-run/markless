@@ -23,19 +23,19 @@ await writeFile(
 	`import {markless} from '@markless/core/vite';import {router} from '@markless/router/vite';export default {plugins:[markless({experimentalNativePacking:true}),router()]};`,
 );
 await writeFile(
-	directory + '/document.tsrx',
+	directory + '/document.tsui',
 	`import type {Children} from '@markless/core';import {Html} from '@markless/core/router';export default function Document({children}:{readonly children?:Children}) @{ <Html><head><title>Scalar propagation</title></head><body>{children}</body></Html> }`,
 );
 const inner = (stop) =>
 	`import {state} from '@markless/core';export default function Inner() @{ let count=state(0); <div><button onClick={${stop ? '(event: MouseEvent) => { event.stopPropagation(); count++; }' : '() => count++'}}><span>Increment child</span></button><output data-child>{count}</output></div> }`;
-await writeFile(directory + '/components/Inner.tsrx', inner(false));
-await writeFile(directory + '/components/Stopped.tsrx', inner(true));
+await writeFile(directory + '/components/Inner.tsui', inner(false));
+await writeFile(directory + '/components/Stopped.tsui', inner(true));
 await writeFile(
-	directory + '/components/ComplexStopped.tsrx',
+	directory + '/components/ComplexStopped.tsui',
 	`import {state} from '@markless/core';export default function Inner() @{ let count=state(0); let extra=state(0); <div><button onClick={(event: MouseEvent) => { event.stopPropagation(); count++; extra++; }}><span>Increment child</span></button><output data-child>{count}</output><output data-child-extra>{extra}</output></div> }`,
 );
 await writeFile(
-	directory + '/components/Unrelated.tsrx',
+	directory + '/components/Unrelated.tsui',
 	`import {state} from '@markless/core';export default function Unrelated() @{ let untouched=state(50); <aside><button onClick={() => untouched++}>Unrelated</button><output data-unrelated>{untouched}</output></aside> }`,
 );
 for (const [name, tag, stop, complex] of [
@@ -46,12 +46,12 @@ for (const [name, tag, stop, complex] of [
 	['complex-stop', 'article', true, false],
 ]) {
 	await writeFile(
-		directory + '/components/' + name + '.tsrx',
-		`import {state} from '@markless/core';import Inner from './${name === 'complex-stop' ? 'ComplexStopped' : stop ? 'Stopped' : 'Inner'}.tsrx';export default function Outer() @{ let outer=state(10);${complex ? 'let extra=state(0);' : ''}<${tag} onClick={${complex ? '() => { outer++; extra++; }' : '() => outer++'}}><Inner /><output data-parent>{outer}</output>${complex ? '<output data-extra>{extra}</output>' : ''}</${tag}> }`,
+		directory + '/components/' + name + '.tsui',
+		`import {state} from '@markless/core';import Inner from './${name === 'complex-stop' ? 'ComplexStopped' : stop ? 'Stopped' : 'Inner'}.tsui';export default function Outer() @{ let outer=state(10);${complex ? 'let extra=state(0);' : ''}<${tag} onClick={${complex ? '() => { outer++; extra++; }' : '() => outer++'}}><Inner /><output data-parent>{outer}</output>${complex ? '<output data-extra>{extra}</output>' : ''}</${tag}> }`,
 	);
 	await writeFile(
 		directory + '/pages/' + name + '.mdx',
-		`import Outer from '../components/${name}.tsrx';\nimport Unrelated from '../components/Unrelated.tsrx';\n\n# ${name}\n\n<Outer />\n\n<Unrelated />\n`,
+		`import Outer from '../components/${name}.tsui';\nimport Unrelated from '../components/Unrelated.tsui';\n\n# ${name}\n\n<Outer />\n\n<Unrelated />\n`,
 	);
 }
 console.log(JSON.stringify({ directory, directSsr, versions }));

@@ -1,10 +1,10 @@
 import { userEvent } from 'vite-plus/test/browser';
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import Lanes from './nr-lanes.tsrx';
-import Three from './nr-three.tsrx';
-import TryArm from './nr-try.tsrx';
-import FlatTry from './nr-try-flat.tsrx';
+import Lanes from './nr-lanes.tsui';
+import Three from './nr-three.tsui';
+import TryArm from './nr-try.tsui';
+import FlatTry from './nr-try-flat.tsui';
 
 afterEach(cleanup);
 

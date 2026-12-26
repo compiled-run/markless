@@ -82,16 +82,16 @@ beforeAll(async () => {
 	for (const [name, mark] of Object.entries(SHEET_MARKS))
 		await writeFile(join(root, `styles/${name}.css`), `.${name} { --sheet: ${mark}; }\n`);
 	await writeFile(
-		join(root, 'pages/docs/intro.tsrx'),
+		join(root, 'pages/docs/intro.tsui'),
 		'import \'../../styles/intro.css\';\nimport \'../../styles/shared.css\';\n\nexport default function Intro() @{\n\t<main data-page="intro" class="intro shared">Prerendered intro</main>\n}\n',
 	);
 	await mkdir(join(root, 'pages/live'), { recursive: true });
 	await writeFile(
-		join(root, 'pages/live/[id].tsrx'),
+		join(root, 'pages/live/[id].tsui'),
 		'import \'../../styles/shared.css\';\n\nexport default function Live() @{\n\t<main data-page="live" class="shared">Live page</main>\n}\n',
 	);
 	await writeFile(
-		join(root, 'pages/held.tsrx'),
+		join(root, 'pages/held.tsui'),
 		[
 			"import { computed } from '@markless/core';",
 			"import '../styles/held.css';",
@@ -147,7 +147,7 @@ beforeAll(async () => {
 		].join('\n'),
 	);
 	await writeFile(
-		join(root, 'pages/greeting.tsrx'),
+		join(root, 'pages/greeting.tsui'),
 		[
 			"import { computed } from '@markless/core';",
 			"import { loadGreeting } from '../lib/load-greeting.ts';",
@@ -251,7 +251,7 @@ beforeAll(async () => {
 	for (const name of ['plans', 'live']) {
 		await mkdir(join(root, 'pages/build'), { recursive: true });
 		await writeFile(
-			join(root, `pages/build/${name}.tsrx`),
+			join(root, `pages/build/${name}.tsui`),
 			`export default function Page() @{ <h1>${name}</h1> }\n`,
 		);
 	}
@@ -365,7 +365,7 @@ test('browser code that imports cloudflare:workers fails the build with a messag
 			"import { env } from 'cloudflare:workers';\nexport const greeting = (): string => (env as { GREETING: string }).GREETING;\n",
 		);
 		await writeFile(
-			join(app, 'pages/shout.tsrx'),
+			join(app, 'pages/shout.tsui'),
 			[
 				"import { state } from '@markless/core';",
 				"import { greeting } from '../lib/greeting.ts';",
@@ -509,29 +509,29 @@ test('the Worker carries the text of only the stylesheets its runtime pages use,
 });
 
 test('a page whose URL, in either spelling, run_worker_first sends to the Worker keeps its module', () => {
-	const pages = ['/pages/a.tsrx', '/pages/b.tsrx', '/pages/[id].tsrx'];
+	const pages = ['/pages/a.tsui', '/pages/b.tsui', '/pages/[id].tsui'];
 	const prerendered = new Set(
 		['/a', '/b', '/7'].flatMap((path) => [path, `${FRAGMENT_PATH_PREFIX}${path}`]),
 	);
 	const served = (workerFirst: string[]) => [
 		...pagesServedAsFiles(pages, prerendered, workerFirst),
 	];
-	expect(served(['/b/', '!/b/static/*'])).toEqual(['pages/a.tsrx']);
-	expect(served(['/*', '!/b', '!/b/', '!/_markless/fragment/*'])).toEqual(['pages/b.tsrx']);
+	expect(served(['/b/', '!/b/static/*'])).toEqual(['pages/a.tsui']);
+	expect(served(['/*', '!/b', '!/b/', '!/_markless/fragment/*'])).toEqual(['pages/b.tsui']);
 	expect([...pagesServedAsFiles(pages, new Set(['/a', '/b']))]).toEqual([]);
 });
 
 test('only the imports of a route table are taken for pages, also where a page shares its chunk', () => {
 	const code = [
-		'const styles = { "pages/a.tsrx": ["/a.css"], "/pages/a.tsrx": () => "pages/a.tsrx" };',
-		'const pages = { "/pages/a.tsrx": () => import("./a.js"), "/pages/b.tsrx": () => import("./b.js").then((n) => n.t) };',
+		'const styles = { "pages/a.tsui": ["/a.css"], "/pages/a.tsui": () => "pages/a.tsui" };',
+		'const pages = { "/pages/a.tsui": () => import("./a.js"), "/pages/b.tsui": () => import("./b.js").then((n) => n.t) };',
 		'const other = () => import("./a.js");',
 	].join('\n');
 	expect(
 		pageImports(parseAst(code)).map(({ page, start, end }) => [page, code.slice(start, end)]),
 	).toEqual([
-		['/pages/a.tsrx', 'import("./a.js")'],
-		['/pages/b.tsrx', 'import("./b.js")'],
+		['/pages/a.tsui', 'import("./a.js")'],
+		['/pages/b.tsui', 'import("./b.js")'],
 	]);
 });
 

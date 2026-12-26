@@ -14,7 +14,7 @@ vi.setConfig({ testTimeout: 30_000 });
 const packagesRoot = resolve(import.meta.dirname, '../../..');
 
 const files = {
-	'document.tsrx': `import type { Children } from '@markless/core';
+	'document.tsui': `import type { Children } from '@markless/core';
 import { Html } from '@markless/router';
 
 export default function Document({ children }: { readonly children?: Children }) @{
@@ -26,7 +26,7 @@ export default function Document({ children }: { readonly children?: Children })
 	</Html>
 }
 `,
-	'components/account.tsrx': `import { shared, state } from '@markless/core';
+	'components/account.tsui': `import { shared, state } from '@markless/core';
 
 export const accountState = shared(() => {
 	const user = state({ name: '', status: 'out' });
@@ -46,7 +46,7 @@ export function SignInHere() @{
 	<button type="button" data-here onClick={() => account.signIn('ada')}>here</button>
 }
 `,
-	'pages/index.tsrx': `import { accountState, SignInHere } from '../components/account.tsrx';
+	'pages/index.tsui': `import { accountState, SignInHere } from '../components/account.tsui';
 
 export default function Home() @{
 	const account = accountState();

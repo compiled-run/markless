@@ -5,7 +5,7 @@ import { drawing } from './source.ts';
 
 const sceneArt = drawing();
 const page = readFileSync(new URL('../../../pages/how-it-works/payload.mdx', import.meta.url), 'utf8');
-const piece = readFileSync(new URL('./source-anatomy.tsrx', import.meta.url), 'utf8');
+const piece = readFileSync(new URL('./source-anatomy.tsui', import.meta.url), 'utf8');
 const response = page.slice(page.indexOf('```html title="response"'));
 const text = (i: number) => SOURCE[i]!.tokens.map((token) => token.t).join('');
 
@@ -38,7 +38,7 @@ describe('the payload figure', () => {
 	});
 
 	it('is on the payload page', () => {
-		expect(page).toContain("from '../../components/figures/payload/source-anatomy.tsrx';");
+		expect(page).toContain("from '../../components/figures/payload/source-anatomy.tsui';");
 	});
 });
 

@@ -24,7 +24,7 @@ import { createSourceMemo } from './semantic-graph/shared-ast.ts';
 // only has to avoid colliding with an authored binding.
 const SYMBOL_SOURCE_PREFIX = 'const __marklessCaptureSource = ';
 
-// Emitted symbol sources come from TSRX component bodies, so they may still
+// Emitted symbol sources come from TSUI component bodies, so they may still
 // carry TypeScript syntax such as `as` casts and annotated parameters.
 const SYMBOL_SOURCE_PATH = 'markless-capture-source.ts';
 

@@ -1,7 +1,7 @@
 import { beforeEach, test } from 'vitest';
 import { render, renderSSR } from '../../src/index.ts';
-import BadgePage from './b-badge-page.tsrx';
-import HeaderPage from './b-header-page.tsrx';
+import BadgePage from './b-badge-page.tsui';
+import HeaderPage from './b-header-page.tsui';
 import { installServer, resetServer, type Board } from './grid-server.ts';
 import { fullTimeline, type Shape } from './timeline.ts';
 

@@ -1,0 +1,7 @@
+import AliasedPropChild from './frameless-aliased-prop-child.tsui';
+
+export default function App() @{
+	<section data-aliased-prop-parent>
+		<AliasedPropChild label="authored key delivered" />
+	</section>
+}

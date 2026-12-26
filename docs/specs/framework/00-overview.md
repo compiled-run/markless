@@ -2,7 +2,7 @@
 
 High-level product contract and index. Use this as the entry point before loading a narrower spec.
 
-**Original title:** Markless TSRX Framework — Design
+**Original title:** Markless TSUI Framework — Design
 
 **Date:** 2026-06-12
 **Tagline:** A resumable UI framework for async-first apps.
@@ -16,9 +16,9 @@ any author-facing markers (no `$`, no `.value`, no `track()`, no `&` lazy
 destructuring). CSR remains a normal browser render mode: `render()` creates a
 live runtime container from an app bundle and target element, without requiring
 SSR payload scripts or the resumer. The framework achieves this split by
-supporting exactly one authoring language: **TSRX** (https://tsrx.dev — `.tsrx`
-files, `@{}` component blocks, first-class `@if`/`@for`, co-located `<style>`).
-Because the framework owns the language via a TSRX codegen plugin, the compiler
+supporting exactly one authoring syntax: **TSUI**, TypeScript with user interface
+elements (`.tsui` files, `@{}` component blocks, first-class `@if`/`@for`, co-located `<style>`).
+Because the framework owns the syntax via a TSUI codegen plugin, the compiler
 sees every component, every state creation site, every closure, and every async
 boundary structurally — which is what makes marker-free resumability, async
 dataflow, and a plain-value state API tractable.
@@ -55,11 +55,11 @@ JSX/TSX is explicitly **not** supported.
    compile to real DOM operations; each dynamic DOM update is its own
    subscription.
    "Signal" is an implementation detail of compiled output, never API vocabulary.
-4. **TSRX-only.** State and reactivity are language features of `.tsrx` files,
+4. **TSUI-only.** State and reactivity are language features of `.tsui` files,
    surfaced through compiler-rewritten imports from `@markless/core`, not a
    runtime library usable from arbitrary TS.
 5. **First-class async.** Async dataflow is a compiler-tracked graph feature, not
-   an effect/task/resource wrapper. Pending/error UI is expressed with TSRX
+   an effect/task/resource wrapper. Pending/error UI is expressed with TSUI
    boundaries, and async dependencies are serializable and resumable.
 
 ## Non-Goals
@@ -74,9 +74,9 @@ JSX/TSX is explicitly **not** supported.
 
 Four implementation areas:
 
-1. **Compiler** — implemented in JS/TS on `@tsrx/yuku`, a WebAssembly TSRX
+1. **Compiler** — implemented in JS/TS on `@markless/yuku`, a WebAssembly TSUI
    parser, analyzer and printer that runs in Node, Bun, Deno, Workers and
-   browsers (the framework is a TSRX compile target, alongside React/Solid/Vue
+   browsers (the framework is a TSUI compile target, alongside React/Solid/Vue
    targets). Responsible for: rewriting state reads and writes, compiling
    templates to DOM instructions, extracting closures into lazily-loadable
    symbols, splitting async derivations into key functions and run functions,
@@ -155,15 +155,14 @@ Initial internal production package map:
 - `packages/serializer` — tiered value serializer and compact payload
   encode/decode, private graph/view payload contract types, diagnostics, and
   protocol/version constants.
-- `packages/compiler` — TSRX semantic graph, lowering passes, capture analysis,
-  symbol extraction, artifact planning, and diagnostics. It also owns the two
-  compilers editors and type checkers load by name from tsconfig:
-  `@markless/compiler/editor` (`tsrx.compiler`, with half-typed-file recovery)
-  and `@markless/compiler/editor-strict`, the entry TypeScript 7.1 runs
-  through `@tsrx/content-mapper` (`tsc --runExternalCode`). The strict entry is
-  the editor's TSX without that recovery, so a file that does not compile
-  fails the check; `packages/compiler/test/typecheck-typescript7.test.ts` runs
-  it over every fixture project. The compiler also owns the JSX contract
+- `packages/compiler` — TSUI semantic graph, lowering passes, capture analysis,
+  symbol extraction, artifact planning, and diagnostics. It also owns the
+  content mapper TypeScript 7.1 loads by name from tsconfig
+  (`contentMappers`, `@markless/compiler`), which turns each `.tsui` file into
+  the TypeScript it checks, in the editor and in `tsc --runExternalCode`. A
+  file that does not compile fails the check;
+  `packages/compiler/test/typecheck-typescript7.test.ts` runs it over every
+  fixture project. The compiler also owns the JSX contract
   (`@markless/compiler/jsx-runtime`) its generated TSX names as
   `jsxImportSource`.
 - `packages/bundler` — Qwik-bundler-shaped build package containing the
@@ -245,7 +244,7 @@ that is a framework bug.
 
 ## Split Spec Index
 
-- [TSRX Host Contract](./01-tsrx-host-contract.md)
+- [TSUI Host Contract](./01-tsui-host-contract.md)
 - [Compiler Pipeline](./02-compiler-pipeline.md)
 - [State Graph](./03-state-graph.md)
 - [Events, Symbols, And Behaviors](./04-events-symbols-behaviors.md)

@@ -7,12 +7,12 @@ import {
 	writeBuildFacts,
 } from '@markless/bundler/rolldown';
 import type { IdleFile, TrackedFilePreload } from '@markless/bundler/preload';
+import { PAGE_FILE } from '../page-files.ts';
 import type { FragmentSwapModules } from './entries/fragment-entry.ts';
 
 export const MARKLESS_ROUTER_CLIENT_ASSETS_MANIFEST = 'router-client-manifest.json';
 
 const MARKLESS_ROUTER_CLIENT_ASSETS_MANIFEST_VERSION = 1;
-const VALID_ROUTE_FILE = /^pages\/.+\.(?:tsrx|mdx)$/;
 const ABSOLUTE_OR_PROTOCOL_RELATIVE_URL = /^(?:[a-z][a-z\d+.-]*:|\/\/)/i;
 
 export interface MarklessRouterClientAssetRoutes {
@@ -367,7 +367,7 @@ function routeMap(input: unknown, label: string): Record<string, readonly string
 			);
 		}
 		if (
-			!VALID_ROUTE_FILE.test(routeFile) ||
+			!PAGE_FILE.test(routeFile) ||
 			hasControlCharacter(routeFile) ||
 			decodedRouteFile !== routeFile ||
 			routeFile.includes('\\') ||

@@ -2,7 +2,12 @@ import { basename, dirname, extname, join, relative } from 'pathe';
 import type { Plugin } from 'vite';
 import { listFiles, readTextFiles, writeFiles } from '@markless/bundler/rolldown';
 import { withLeadingSlash } from 'ufo';
-import { assertNoEndpointConflicts, buildRouteManifestFromFileIds } from '../route-manifest.ts';
+import { refuseOldEnding } from '@markless/compiler/source-files';
+import {
+	assertNoEndpointConflicts,
+	buildRouteManifestFromFileIds,
+	PAGE_EXTENSIONS,
+} from '../route-manifest.ts';
 import { API_DIR, REQUEST_FILE_EXTENSION } from '../request-files.ts';
 import { createRouteTypesDeclaration, routeTypesOutputPath } from '../route-types.ts';
 
@@ -21,7 +26,6 @@ export type RouteTypegenDirent = {
 	isFile(): boolean;
 };
 
-const PAGE_EXTENSIONS = new Set(['.tsrx', '.mdx']);
 const ENDPOINT_EXTENSIONS = new Set([REQUEST_FILE_EXTENSION]);
 
 export function routeTypegenPlugin(): Plugin {
@@ -71,6 +75,8 @@ const bundlerFiles: RouteFiles = {
 };
 
 async function writeTypes(files: RouteFiles, root: string): Promise<void> {
+	if ((await files.read(join(root, 'document.tsrx'))) !== undefined)
+		refuseOldEnding('document.tsrx');
 	const manifest = buildRouteManifestFromFileIds(
 		await discoverFiles(files, root, 'pages', PAGE_EXTENSIONS),
 	);
@@ -93,7 +99,9 @@ async function discoverFiles(
 	dir: string,
 	extensions: ReadonlySet<string>,
 ): Promise<string[]> {
-	return (await files.list(join(root, dir)))
+	const found = await files.list(join(root, dir));
+	for (const file of found) refuseOldEnding(relative(root, file));
+	return found
 		.filter((file) => extensions.has(extname(file)))
 		.map((file) => withLeadingSlash(relative(root, file)))
 		.sort((left, right) => left.localeCompare(right));

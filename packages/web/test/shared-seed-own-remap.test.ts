@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 import { marklessCsrRemapGraphOutput } from '../src/fns/composition.ts';
 
 const SEED = {
-	graphNodeId: 'shared:src/group.tsrx#group/state:group',
+	graphNodeId: 'shared:src/group.tsui#group/state:group',
 	deriveSymbolId: 'symbol:8',
 	dependencies: [
 		{
@@ -25,7 +25,7 @@ test('a module remapping its own output leaves the seeds of its own props alone'
 	marklessCsrRemapGraphOutput(own, [
 		{
 			name: 'disabled',
-			graphNodeId: 'shared:src/group.tsrx#group/state:group',
+			graphNodeId: 'shared:src/group.tsui#group/state:group',
 			path: ['disabled'],
 		},
 	]);

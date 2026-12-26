@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, renderSSRPhased } from '../src/index.ts';
-import NestedDispatch from './fixtures/chained-async-nested-dispatch.tsrx';
+import NestedDispatch from './fixtures/chained-async-nested-dispatch.tsui';
 
 afterEach(() => cleanup());
 

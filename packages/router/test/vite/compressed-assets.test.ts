@@ -46,7 +46,7 @@ beforeAll(async () => {
 	await new Promise<void>((listening) => gate.listen(0, '127.0.0.1', listening));
 	const gateUrl = `http://127.0.0.1:${(gate.address() as AddressInfo).port}/`;
 	await writeFile(
-		join(root, 'pages/held.tsrx'),
+		join(root, 'pages/held.tsui'),
 		[
 			"import { computed } from '@markless/core';",
 			'',
@@ -68,7 +68,7 @@ beforeAll(async () => {
 			'}',
 		].join('\n'),
 	);
-	await cp(join(root, 'pages/large.tsrx'), join(root, 'pages/cached.tsrx'));
+	await cp(join(root, 'pages/large.tsui'), join(root, 'pages/cached.tsui'));
 	otherHosts = `${root}-other-hosts`;
 	await cp(root, otherHosts, { recursive: true });
 	for (const app of [root, otherHosts]) {

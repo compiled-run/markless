@@ -5,7 +5,7 @@ import { transformTsrxModule } from '../src/transform.ts';
 const clientCode = async (name: string, arm: string) =>
 	(
 		await transformTsrxModule({
-			filename: `/workspace/app/src/${name}.tsrx`,
+			filename: `/workspace/app/src/${name}.tsui`,
 			source: `
 import { state } from '@markless/core';
 
@@ -38,7 +38,7 @@ test('only the resume module of a page with an onIdle record hands the runtime t
 	const resume = async (name: string, arm: string) =>
 		(
 			await transformTsrxModule({
-				filename: `/workspace/app/src/${name}.tsrx`,
+				filename: `/workspace/app/src/${name}.tsui`,
 				source: `export default function App() @{
 	<main><button type="button" onClick={() => {}}>Open</button>${arm}</main>
 }
@@ -55,7 +55,7 @@ test('only the resume module of a page with an onIdle record hands the runtime t
 test('a resume module installs the idle queue for an onIdle record only inside a streamed @try arm', async () => {
 	const resume = (
 		await transformTsrxModule({
-			filename: '/workspace/app/src/StreamedIdle.tsrx',
+			filename: '/workspace/app/src/StreamedIdle.tsui',
 			source: `import { computed } from '@markless/core';
 
 export default function App() @{

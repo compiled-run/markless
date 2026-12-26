@@ -18,8 +18,8 @@ const outRoots: string[] = [];
 afterAll(() => Promise.all(outRoots.map((path) => rm(path, { force: true, recursive: true }))));
 
 const pages = [
-	{ page: 'App.tsrx', boot: 'prerender', press: '[data-left-increment]', shows: '[data-counter-side="left"]', text: /^1$/ },
-	{ page: 'late-mount/SettleTryIf.tsrx', boot: 'settle', press: '[data-open]', shows: '[data-chip]', text: /chip 0\/0/ },
+	{ page: 'App.tsui', boot: 'prerender', press: '[data-left-increment]', shows: '[data-counter-side="left"]', text: /^1$/ },
+	{ page: 'late-mount/SettleTryIf.tsui', boot: 'settle', press: '[data-open]', shows: '[data-chip]', text: /chip 0\/0/ },
 ] as const;
 
 const unhandled = (tab: Page) =>

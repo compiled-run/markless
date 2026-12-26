@@ -31,7 +31,7 @@ export function Content() @{
 
 test('a server module exposes one SSR entry per exported component of its family', async () => {
 	const result = await transformTsrxModule({
-		filename: '/workspace/app/src/sel.tsrx',
+		filename: '/workspace/app/src/sel.tsui',
 		source: familySource,
 		environment: 'server',
 	});
@@ -49,7 +49,7 @@ test('a server module exposes one SSR entry per exported component of its family
 
 test('a single-component module keeps its root entry alone', async () => {
 	const result = await transformTsrxModule({
-		filename: '/workspace/app/src/page.tsrx',
+		filename: '/workspace/app/src/page.tsui',
 		source: `export default function Page() @{ <main>Hi</main> }`,
 		environment: 'server',
 	});
@@ -60,9 +60,9 @@ test('a single-component module keeps its root entry alone', async () => {
 
 test('a composed child names the component it declared, not the module', async () => {
 	const result = await transformTsrxModule({
-		filename: '/workspace/app/src/page.tsrx',
+		filename: '/workspace/app/src/page.tsui',
 		source: `
-import { Content, Root, Trigger } from './sel.tsrx';
+import { Content, Root, Trigger } from './sel.tsui';
 
 export default function SelPage() @{
 	<section><Root><Trigger /><Content /></Root></section>
@@ -80,7 +80,7 @@ export default function SelPage() @{
 // component the family module declares, so the same per-component entry answers.
 test('a barrel-aliased member tag resolves the part its export names', async () => {
 	const result = await transformTsrxModule({
-		filename: '/workspace/app/src/page.tsrx',
+		filename: '/workspace/app/src/page.tsui',
 		source: `
 import * as sel from './sel-barrel.ts';
 
@@ -97,14 +97,14 @@ export default function SelPage() @{
 				linkedComponents: [
 					{
 						exportPath: ['root'],
-						source: './sel.tsrx',
+						source: './sel.tsui',
 						importKind: 'named',
 						importedName: 'Root',
 						componentName: 'Root',
 					},
 					{
 						exportPath: ['trigger'],
-						source: './sel.tsrx',
+						source: './sel.tsui',
 						importKind: 'named',
 						importedName: 'Trigger',
 						componentName: 'Trigger',

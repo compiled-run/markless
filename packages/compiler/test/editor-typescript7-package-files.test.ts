@@ -26,7 +26,7 @@ afterAll(async () => {
 	if (project) removeEditorProject(project);
 });
 
-test("a @markless/ui file opened from node_modules resolves the family's .tsrx module with its types", async () => {
+test("a @markless/ui file opened from node_modules resolves the family's .tsui module with its types", async () => {
 	const index = join(project, 'node_modules/@markless/ui/src/select/index.ts');
 	const text = readFileSync(index, 'utf8');
 	server.show(index, text);

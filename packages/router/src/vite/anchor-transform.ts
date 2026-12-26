@@ -1,4 +1,8 @@
 import { ELEMENT_ONLY_ATTRIBUTE_MISPLACED_CODE } from '@markless/compiler';
+import {
+	MARKLESS_SOURCE_ENDING_PATTERN,
+	MARKLESS_SOURCE_ENDINGS,
+} from '@markless/compiler/source-files';
 import { parseTsrxModule } from './tsrx-ast.ts';
 import type { RouteManifestRoute } from '../route-manifest.ts';
 import { buildRouteManifestFromFileIds } from '../route-manifest.ts';
@@ -16,7 +20,9 @@ import {
 
 const ROUTE_HREF_HELPER_ID = 'virtual:markless-router/route-href';
 const PREFETCH_HELPER = '__marklessPrefetchAttribute';
-const JSX_FILE_FILTER = /\.(?:[jt]sx|tsrx)(?:$|\?)/;
+const JSX_FILE_FILTER = new RegExp(`\\.(?:[jt]sx|${MARKLESS_SOURCE_ENDING_PATTERN})(?:$|\\?)`);
+const isMarklessModule = (id: string) =>
+	MARKLESS_SOURCE_ENDINGS.some((ending) => id.includes(ending));
 const VIRTUAL_MODULE_ID = /^\0/;
 const REWRITE_CACHE_LIMIT = 2048;
 const ROUTER_IMPORT_SOURCES = new Set(['@markless/router', '@markless/core/router']);
@@ -73,14 +79,14 @@ export function anchorTransformPlugin(): Plugin {
 					await refreshRoutes();
 				}
 
-				const key = `${id.includes('.tsrx') ? 'tsrx' : id.includes('.jsx') ? 'jsx' : 'tsx'}\0${code}`;
+				const key = `${isMarklessModule(id) ? 'tsrx' : id.includes('.jsx') ? 'jsx' : 'tsx'}\0${code}`;
 				let transformed = rewrites.get(key);
 				if (transformed === undefined) {
 					const ast = parseTransformAst(code, id, (source, options) =>
 						this.parse(source, options),
 					);
 					transformed = transformAnchorSource(code, ast, routePatterns);
-					if (id.includes('.tsrx')) {
+					if (isMarklessModule(id)) {
 						const linkedAst =
 							transformed === code
 								? ast
@@ -198,7 +204,7 @@ function parseTransformAst(
 	id: string,
 	parse: (source: string, options: Record<string, unknown>) => unknown,
 ): Node {
-	if (id.includes('.tsrx')) {
+	if (isMarklessModule(id)) {
 		return parseTsrxModule(code) as unknown as Node;
 	}
 

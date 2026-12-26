@@ -24,7 +24,7 @@ const build = async (
 	scriptHandlers?: 'all' | 'never',
 ) => {
 	const { payload, diagnostics } = await compileNativeComponent({
-		filename: entry.modules ? `packages/mobile/${entry.fixture}` : `src/${entry.name}.tsrx`,
+		filename: entry.modules ? `packages/mobile/${entry.fixture}` : `src/${entry.name}.tsui`,
 		...(entry.page ? { page: entry.page } : {}),
 		...(entry.device ? { device: entry.device } : {}),
 		readModule: entry.modules ? readWorkspaceModule : readCaseModule,
@@ -160,9 +160,9 @@ describe('a handler means the same as data and as JavaScript', () => {
 	});
 
 	it('refuses J7, a handler that touches document, at build time by name, file and line', async () => {
-		const filename = 'packages/mobile/proofs/j7-page-refused/App.tsrx';
+		const filename = 'packages/mobile/proofs/j7-page-refused/App.tsui';
 		const source = readFileSync(
-			join(import.meta.dirname, '../proofs/j7-page-refused/App.tsrx'),
+			join(import.meta.dirname, '../proofs/j7-page-refused/App.tsui'),
 			'utf8',
 		);
 		const { payload, diagnostics } = await compileNativeComponent({ filename, source });

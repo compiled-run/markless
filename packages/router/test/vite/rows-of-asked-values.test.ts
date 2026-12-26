@@ -23,7 +23,7 @@ import { router } from '@markless/router/vite';
 
 export default { plugins: [markless(), router()] };
 `,
-	'document.tsrx': `import type { Children } from '@markless/core';
+	'document.tsui': `import type { Children } from '@markless/core';
 import { Html } from '@markless/router';
 
 export default function Document({ children }: { readonly children?: Children }) @{
@@ -45,7 +45,7 @@ export async function shelf(search: string) {
 	return { keeper, params: { sort } };
 }
 `,
-	'pages/columns.tsrx': `import { computed } from '@markless/core';
+	'pages/columns.tsui': `import { computed } from '@markless/core';
 import { navigate, type PageProps } from '@markless/router';
 import { shelf } from '../server/shelf.ts';
 
@@ -72,13 +72,13 @@ export default function Columns({ url }: PageProps) @{
 	}
 }
 `,
-	'components/named.tsrx': `export function Named({ name, chosen }: { name: string; chosen: string }) @{
+	'components/named.tsui': `export function Named({ name, chosen }: { name: string; chosen: string }) @{
 	<b data-named={chosen}>{name}</b>
 }
 `,
-	'pages/reads.tsrx': `import { computed, state } from '@markless/core';
+	'pages/reads.tsui': `import { computed, state } from '@markless/core';
 import { navigate, type PageProps } from '@markless/router';
-import { Named } from '../components/named.tsrx';
+import { Named } from '../components/named.tsui';
 import { shelf } from '../server/shelf.ts';
 
 const FIELDS = [{ field: 'title' }, { field: 'author' }];

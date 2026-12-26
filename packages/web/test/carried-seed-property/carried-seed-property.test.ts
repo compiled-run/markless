@@ -9,7 +9,7 @@ import type { PrerenderDataDefinition, PrerenderDataSurface } from '../../src/pr
 // kinds map keys them by SYMBOL id: read per node, the factory default was
 // classified as a per-instance seed, ran on top of the real ones, and ate them.
 
-const BOX = 'shared:src/box.tsrx#boxState';
+const BOX = 'shared:src/box.tsui#boxState';
 const BOX_NODE = `${BOX}/state:box`;
 
 function rooting(name: string, definitionId: string): PrerenderDataDefinition {

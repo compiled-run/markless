@@ -1,0 +1,9 @@
+import { FirstAloofRoot, FirstField } from './first-resolver-family.tsui';
+
+export default function FirstResolverPage() @{
+	<section data-page>
+		<FirstAloofRoot>
+			<FirstField />
+		</FirstAloofRoot>
+	</section>
+}

@@ -1,6 +1,6 @@
 import { cleanup, render, renderSSR } from '@markless/vitest-browser';
 import { afterEach, expect, test } from 'vitest';
-import TwoWidgetsPage from './two-widgets-page.tsrx';
+import TwoWidgetsPage from './two-widgets-page.tsui';
 
 // Two rendered widgets on one page, each binding the same authored handle
 // inside its own flippable arm. The arm files its handle at resume, so the

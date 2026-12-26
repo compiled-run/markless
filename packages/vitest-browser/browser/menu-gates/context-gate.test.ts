@@ -1,7 +1,7 @@
 import { page, userEvent } from 'vite-plus/test/browser';
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import Page from './context-gate.tsrx';
+import Page from './context-gate.tsui';
 
 // A widget root binds `onContextmenu` and cancels the default action. On a
 // served document the handler symbol is not loaded yet when the first gesture

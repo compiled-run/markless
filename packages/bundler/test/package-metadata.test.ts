@@ -162,16 +162,16 @@ describe('package metadata', () => {
 		expect(config).not.toContain('@markless/router');
 		expect(config).toContain('...markless({ executionLog, packing })');
 		expect(config).toContain("process.env.MARKLESS_PRERENDER !== '0'");
-		expect(config).toContain("input: { prerender: resolve(root, 'src/App.tsrx') }");
+		expect(config).toContain("input: { prerender: resolve(root, 'src/App.tsui') }");
 		await expect(access(resolve(root, 'demos/music-player/index.html'))).resolves.toBe(
 			undefined,
 		);
 		await expect(access(resolve(root, 'demos/music-player/src/main.ts'))).resolves.toBe(
 			undefined,
 		);
-		await expect(access(resolve(root, 'demos/music-player/document.tsrx'))).rejects.toThrow();
+		await expect(access(resolve(root, 'demos/music-player/document.tsui'))).rejects.toThrow();
 		await expect(
-			access(resolve(root, 'demos/music-player/pages/index.tsrx')),
+			access(resolve(root, 'demos/music-player/pages/index.tsui')),
 		).rejects.toThrow();
 		await expect(
 			access(resolve(root, 'demos/music-player/src/dev-server.ts')),
@@ -195,11 +195,11 @@ describe('package metadata', () => {
 		// opt-out the staged box uses to keep measuring the wake-only lane.
 		expect(config).toContain("process.env.MARKLESS_PRERENDER !== '0'");
 		expect(config).not.toContain("process.env.MARKLESS_PRERENDER === '1'");
-		expect(config).toContain("input: { prerender: resolve(root, 'src/App.tsrx') }");
+		expect(config).toContain("input: { prerender: resolve(root, 'src/App.tsui') }");
 		await expect(access(resolve(root, 'demos/live-feed/index.html'))).resolves.toBe(undefined);
 		await expect(access(resolve(root, 'demos/live-feed/src/main.ts'))).resolves.toBe(undefined);
-		await expect(access(resolve(root, 'demos/live-feed/document.tsrx'))).rejects.toThrow();
-		await expect(access(resolve(root, 'demos/live-feed/pages/index.tsrx'))).rejects.toThrow();
+		await expect(access(resolve(root, 'demos/live-feed/document.tsui'))).rejects.toThrow();
+		await expect(access(resolve(root, 'demos/live-feed/pages/index.tsui'))).rejects.toThrow();
 		await expect(access(resolve(root, 'demos/live-feed/src/dev-server.ts'))).rejects.toThrow();
 	});
 
@@ -220,11 +220,11 @@ describe('package metadata', () => {
 		expect(config).toContain("import { router } from '@markless/router/vite';");
 		expect(config).toContain('plugins: [markless({ executionLog, packing }), router()]');
 		expect(config).not.toContain('musicPlayerSsrHost');
-		await expect(access(resolve(root, 'demos/music-player-ssr/document.tsrx'))).resolves.toBe(
+		await expect(access(resolve(root, 'demos/music-player-ssr/document.tsui'))).resolves.toBe(
 			undefined,
 		);
 		await expect(
-			access(resolve(root, 'demos/music-player-ssr/pages/index.tsrx')),
+			access(resolve(root, 'demos/music-player-ssr/pages/index.tsui')),
 		).resolves.toBe(undefined);
 		await expect(access(resolve(root, 'demos/music-player-ssr/index.html'))).rejects.toThrow();
 		await expect(access(resolve(root, 'demos/music-player-ssr/src/main.ts'))).rejects.toThrow();

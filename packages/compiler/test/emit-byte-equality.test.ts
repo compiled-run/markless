@@ -12,84 +12,84 @@ type Fixture = {
 const fixtures: ReadonlyArray<Fixture> = [
 	{
 		name: 'state-and-handlers',
-		filename: 'src/StateHandlers.tsrx',
+		filename: 'src/StateHandlers.tsui',
 		source: `import { state } from '@markless/core'; export function App() @{ let count = state(0); <button onClick={(event) => { event.preventDefault(); count++; }}>{count}</button> }`,
 	},
 	{
 		name: 'keyed-repeat',
-		filename: 'src/KeyedRepeat.tsrx',
+		filename: 'src/KeyedRepeat.tsui',
 		source: `import { state } from '@markless/core'; export function App() @{ let entries = state([{ code: 'a', title: 'Alpha' }]); let chosen = state('a'); <main><section>@for (const entry of entries; key entry.code) { <article class={chosen === entry.code ? 'picked' : 'plain'}><h2>{entry.title}</h2><button onClick={() => chosen = entry.code}>Choose</button></article> }</section></main> }`,
 	},
 	{
 		name: 'template-rows',
-		filename: 'src/TemplateRows.tsrx',
+		filename: 'src/TemplateRows.tsui',
 		source: `import { state } from '@markless/core'; export function App() @{ let groups = state([{ id: 'g', open: true, items: [{ id: 'i', label: 'I' }] }]); let picked = state(''); <section>@for (const group of groups; key group.id) { <div class={picked === group.id ? 'on' : 'off'}><button onClick={() => picked = group.id}>Pick</button>@if (group.open) { <b>{picked}</b> } @else { <i>shut</i> }<ol>@for (const entry of group.items; key entry.id) { <li>{entry.label}</li> }</ol></div> }</section> }`,
 	},
 	{
 		name: 'component-rows',
-		filename: 'src/ComponentRows.tsrx',
+		filename: 'src/ComponentRows.tsui',
 		source: `import { state } from '@markless/core'; function Card({ title }) @{ let seen = state(0); <article onClick={() => seen++}>{title}{seen}</article> } export function App() @{ let cards = state([{ id: 'c', title: 'C' }]); let picked = state(''); <section>@for (const card of cards; key card.id) { <div data-picked={picked}><Card title={card.title} /></div> }</section> }`,
 	},
 	{
 		name: 'positional-keyed-repeat',
-		filename: 'src/PositionalRepeat.tsrx',
+		filename: 'src/PositionalRepeat.tsui',
 		source: `import { state } from '@markless/core'; export function App() @{ let records = state([{ label: 'Zero' }]); <ol>@for (const record of records; index slot; key slot) { <li>{record.label}</li> }</ol> }`,
 	},
 	{
 		name: 'branches',
-		filename: 'src/Branches.tsrx',
+		filename: 'src/Branches.tsui',
 		source: `import { state } from '@markless/core'; export function App() @{ let open = state(true); <section>@if (open) { <p>Shown</p> } @else { <p>Hidden</p> }</section> }`,
 	},
 	{
 		name: 'async-boundary',
-		filename: 'src/AsyncBoundary.tsrx',
+		filename: 'src/AsyncBoundary.tsui',
 		source: `import { computed, state } from '@markless/core'; export function App() @{ const query = state('Ada'); const details = computed(async () => ({ title: query })); <main>@try { <p>{details.title}</p> } @pending { <p>Loading</p> } @catch { <p>Broken</p> }</main> }`,
 	},
 	{
 		name: 'sync-computed',
-		filename: 'src/SyncComputed.tsrx',
+		filename: 'src/SyncComputed.tsui',
 		source: `import { computed, state } from '@markless/core'; export function App() @{ const count = state(2); const doubled = computed(() => count * 2); <output>{doubled}</output> }`,
 	},
 	{
 		name: 'behavior-and-element-handle',
-		filename: 'src/BehaviorElement.tsrx',
+		filename: 'src/BehaviorElement.tsui',
 		source: `import { element, state } from '@markless/core'; const install = (label) => (host) => { host.dataset.label = label; }; export function App() @{ const label = state('ready'); const box = element(); <section el={box} attach={install(label)}>{label}</section> }`,
 	},
 	{
 		name: 'same-module-child',
-		filename: 'src/SameModuleChild.tsrx',
+		filename: 'src/SameModuleChild.tsui',
 		source: `import { state } from '@markless/core'; function Badge({ active }) @{ <span>@if (active) { <em>Live</em> } @else { <em>Idle</em> }</span> } export function App() @{ let active = state(true); <main><Badge active={active} /></main> }`,
 	},
 	{
 		name: 'imported-child',
-		filename: 'src/ImportedParent.tsrx',
-		source: `import { state } from '@markless/core'; import { Child } from './ImportedChild.tsrx'; export function App() @{ let active = state(true); <main><Child active={active} /></main> }`,
+		filename: 'src/ImportedParent.tsui',
+		source: `import { state } from '@markless/core'; import { Child } from './ImportedChild.tsui'; export function App() @{ let active = state(true); <main><Child active={active} /></main> }`,
 		imports: [
 			{
 				name: 'imported-child-dependency',
-				filename: 'src/ImportedChild.tsrx',
+				filename: 'src/ImportedChild.tsui',
 				source: `export function Child({ active }) @{ <span>@if (active) { <em>Live</em> } @else { <em>Idle</em> }</span> }`,
 			},
 		],
 	},
 	{
 		name: 'spread-attributes',
-		filename: 'src/SpreadAttributes.tsrx',
+		filename: 'src/SpreadAttributes.tsui',
 		source: `export function App() @{ const meta = { 'data-kind': 'card', title: 'Draft' }; <section {...meta} title="Final">Hi</section> }`,
 	},
 	{
 		name: 'guard-clauses',
-		filename: 'src/GuardClauses.tsrx',
+		filename: 'src/GuardClauses.tsui',
 		source: `import { state } from '@markless/core'; export function App() @{ let count = state(0); <button onClick={() => { if (count > 2) return; count++; }}>{count}</button> }`,
 	},
 	{
 		name: 'module-scope-constants',
-		filename: 'src/ModuleScopeConstants.tsrx',
+		filename: 'src/ModuleScopeConstants.tsui',
 		source: `const labels = { title: 'Hello', mode: 'compact' }; export function App() @{ <section data-mode={labels.mode}>{labels.title}</section> }`,
 	},
 	{
 		name: 'helper-created-state',
-		filename: 'src/HelperState.tsrx',
+		filename: 'src/HelperState.tsui',
 		source: `import { state } from '@markless/core'; function createCount() { const count = state(5); return count; } export function App() @{ const count = createCount(); <button onClick={() => count++}>{count}</button> }`,
 	},
 ];

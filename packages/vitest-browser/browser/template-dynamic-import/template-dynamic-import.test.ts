@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import { TemplateImportPage } from './template-import-page.tsrx';
+import { TemplateImportPage } from './template-import-page.tsui';
 
 afterEach(() => cleanup());
 

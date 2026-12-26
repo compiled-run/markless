@@ -1,0 +1,10 @@
+import { Link } from '@markless/router';
+import Counter from '../src/counter.tsui';
+
+export default function Home() @{
+	<main data-page="home">
+		<h1>Orders</h1>
+		<Counter label="bolts" />
+		<Link href="/orders/7" data-order>Order 7</Link>
+	</main>
+}

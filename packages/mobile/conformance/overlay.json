@@ -15,34 +15,34 @@
 				"initial": 0
 			},
 			{
-				"id": "component-edge:0/shared:packages/headless/components/src/modal/modal.tsrx#modalState/state:modal.open",
+				"id": "component-edge:0/shared:packages/headless/components/src/modal/modal.tsui#modalState/state:modal.open",
 				"name": "modal.open",
 				"initial": false,
 				"styled": true
 			},
 			{
-				"id": "component-edge:0/shared:packages/headless/components/src/modal/modal.tsrx#modalState/state:modal.alert",
+				"id": "component-edge:0/shared:packages/headless/components/src/modal/modal.tsui#modalState/state:modal.alert",
 				"name": "modal.alert",
 				"initial": false
 			},
 			{
-				"id": "component-edge:0/shared:packages/headless/components/src/modal/modal.tsrx#modalState/state:modal.isTriggerOpened",
+				"id": "component-edge:0/shared:packages/headless/components/src/modal/modal.tsui#modalState/state:modal.isTriggerOpened",
 				"name": "modal.isTriggerOpened",
 				"initial": false
 			},
 			{
-				"id": "component-edge:7/shared:packages/headless/components/src/modal/modal.tsrx#modalState/state:modal.open",
+				"id": "component-edge:7/shared:packages/headless/components/src/modal/modal.tsui#modalState/state:modal.open",
 				"name": "modal.open",
 				"initial": false,
 				"styled": true
 			},
 			{
-				"id": "component-edge:7/shared:packages/headless/components/src/modal/modal.tsrx#modalState/state:modal.alert",
+				"id": "component-edge:7/shared:packages/headless/components/src/modal/modal.tsui#modalState/state:modal.alert",
 				"name": "modal.alert",
 				"initial": true
 			},
 			{
-				"id": "component-edge:7/shared:packages/headless/components/src/modal/modal.tsrx#modalState/state:modal.isTriggerOpened",
+				"id": "component-edge:7/shared:packages/headless/components/src/modal/modal.tsui#modalState/state:modal.isTriggerOpened",
 				"name": "modal.isTriggerOpened",
 				"initial": false
 			},
@@ -146,7 +146,7 @@
 					{
 						"attribute": "ui-open",
 						"value": {
-							"cell": "component-edge:0/shared:packages/headless/components/src/modal/modal.tsrx#modalState/state:modal.open"
+							"cell": "component-edge:0/shared:packages/headless/components/src/modal/modal.tsui#modalState/state:modal.open"
 						}
 					},
 					{
@@ -154,7 +154,7 @@
 						"value": {
 							"binary": "!==",
 							"left": {
-								"cell": "component-edge:0/shared:packages/headless/components/src/modal/modal.tsrx#modalState/state:modal.open"
+								"cell": "component-edge:0/shared:packages/headless/components/src/modal/modal.tsui#modalState/state:modal.open"
 							},
 							"right": {
 								"literal": true
@@ -177,7 +177,7 @@
 						"attribute": "aria-expanded",
 						"value": {
 							"if": {
-								"cell": "component-edge:0/shared:packages/headless/components/src/modal/modal.tsrx#modalState/state:modal.open"
+								"cell": "component-edge:0/shared:packages/headless/components/src/modal/modal.tsui#modalState/state:modal.open"
 							},
 							"whenTrue": {
 								"literal": "true"
@@ -190,7 +190,7 @@
 					{
 						"attribute": "ui-open",
 						"value": {
-							"cell": "component-edge:0/shared:packages/headless/components/src/modal/modal.tsrx#modalState/state:modal.open"
+							"cell": "component-edge:0/shared:packages/headless/components/src/modal/modal.tsui#modalState/state:modal.open"
 						}
 					},
 					{
@@ -198,7 +198,7 @@
 						"value": {
 							"binary": "!==",
 							"left": {
-								"cell": "component-edge:0/shared:packages/headless/components/src/modal/modal.tsrx#modalState/state:modal.open"
+								"cell": "component-edge:0/shared:packages/headless/components/src/modal/modal.tsui#modalState/state:modal.open"
 							},
 							"right": {
 								"literal": true
@@ -237,7 +237,7 @@
 						"value": {
 							"binary": "!==",
 							"left": {
-								"cell": "component-edge:0/shared:packages/headless/components/src/modal/modal.tsrx#modalState/state:modal.open"
+								"cell": "component-edge:0/shared:packages/headless/components/src/modal/modal.tsui#modalState/state:modal.open"
 							},
 							"right": {
 								"literal": true
@@ -247,7 +247,7 @@
 					{
 						"attribute": "ui-open",
 						"value": {
-							"cell": "component-edge:0/shared:packages/headless/components/src/modal/modal.tsrx#modalState/state:modal.open"
+							"cell": "component-edge:0/shared:packages/headless/components/src/modal/modal.tsui#modalState/state:modal.open"
 						}
 					},
 					{
@@ -255,7 +255,7 @@
 						"value": {
 							"binary": "!==",
 							"left": {
-								"cell": "component-edge:0/shared:packages/headless/components/src/modal/modal.tsrx#modalState/state:modal.open"
+								"cell": "component-edge:0/shared:packages/headless/components/src/modal/modal.tsui#modalState/state:modal.open"
 							},
 							"right": {
 								"literal": true
@@ -277,7 +277,7 @@
 						"attribute": "role",
 						"value": {
 							"if": {
-								"cell": "component-edge:0/shared:packages/headless/components/src/modal/modal.tsrx#modalState/state:modal.alert"
+								"cell": "component-edge:0/shared:packages/headless/components/src/modal/modal.tsui#modalState/state:modal.alert"
 							},
 							"whenTrue": {
 								"literal": "alertdialog"
@@ -299,7 +299,7 @@
 					{
 						"attribute": "ui-open",
 						"value": {
-							"cell": "component-edge:0/shared:packages/headless/components/src/modal/modal.tsrx#modalState/state:modal.open"
+							"cell": "component-edge:0/shared:packages/headless/components/src/modal/modal.tsui#modalState/state:modal.open"
 						}
 					},
 					{
@@ -307,7 +307,7 @@
 						"value": {
 							"binary": "!==",
 							"left": {
-								"cell": "component-edge:0/shared:packages/headless/components/src/modal/modal.tsrx#modalState/state:modal.open"
+								"cell": "component-edge:0/shared:packages/headless/components/src/modal/modal.tsui#modalState/state:modal.open"
 							},
 							"right": {
 								"literal": true
@@ -403,7 +403,7 @@
 					{
 						"attribute": "ui-open",
 						"value": {
-							"cell": "component-edge:7/shared:packages/headless/components/src/modal/modal.tsrx#modalState/state:modal.open"
+							"cell": "component-edge:7/shared:packages/headless/components/src/modal/modal.tsui#modalState/state:modal.open"
 						}
 					},
 					{
@@ -411,7 +411,7 @@
 						"value": {
 							"binary": "!==",
 							"left": {
-								"cell": "component-edge:7/shared:packages/headless/components/src/modal/modal.tsrx#modalState/state:modal.open"
+								"cell": "component-edge:7/shared:packages/headless/components/src/modal/modal.tsui#modalState/state:modal.open"
 							},
 							"right": {
 								"literal": true
@@ -434,7 +434,7 @@
 						"attribute": "aria-expanded",
 						"value": {
 							"if": {
-								"cell": "component-edge:7/shared:packages/headless/components/src/modal/modal.tsrx#modalState/state:modal.open"
+								"cell": "component-edge:7/shared:packages/headless/components/src/modal/modal.tsui#modalState/state:modal.open"
 							},
 							"whenTrue": {
 								"literal": "true"
@@ -447,7 +447,7 @@
 					{
 						"attribute": "ui-open",
 						"value": {
-							"cell": "component-edge:7/shared:packages/headless/components/src/modal/modal.tsrx#modalState/state:modal.open"
+							"cell": "component-edge:7/shared:packages/headless/components/src/modal/modal.tsui#modalState/state:modal.open"
 						}
 					},
 					{
@@ -455,7 +455,7 @@
 						"value": {
 							"binary": "!==",
 							"left": {
-								"cell": "component-edge:7/shared:packages/headless/components/src/modal/modal.tsrx#modalState/state:modal.open"
+								"cell": "component-edge:7/shared:packages/headless/components/src/modal/modal.tsui#modalState/state:modal.open"
 							},
 							"right": {
 								"literal": true
@@ -494,7 +494,7 @@
 						"value": {
 							"binary": "!==",
 							"left": {
-								"cell": "component-edge:7/shared:packages/headless/components/src/modal/modal.tsrx#modalState/state:modal.open"
+								"cell": "component-edge:7/shared:packages/headless/components/src/modal/modal.tsui#modalState/state:modal.open"
 							},
 							"right": {
 								"literal": true
@@ -504,7 +504,7 @@
 					{
 						"attribute": "ui-open",
 						"value": {
-							"cell": "component-edge:7/shared:packages/headless/components/src/modal/modal.tsrx#modalState/state:modal.open"
+							"cell": "component-edge:7/shared:packages/headless/components/src/modal/modal.tsui#modalState/state:modal.open"
 						}
 					},
 					{
@@ -512,7 +512,7 @@
 						"value": {
 							"binary": "!==",
 							"left": {
-								"cell": "component-edge:7/shared:packages/headless/components/src/modal/modal.tsrx#modalState/state:modal.open"
+								"cell": "component-edge:7/shared:packages/headless/components/src/modal/modal.tsui#modalState/state:modal.open"
 							},
 							"right": {
 								"literal": true
@@ -534,7 +534,7 @@
 						"attribute": "role",
 						"value": {
 							"if": {
-								"cell": "component-edge:7/shared:packages/headless/components/src/modal/modal.tsrx#modalState/state:modal.alert"
+								"cell": "component-edge:7/shared:packages/headless/components/src/modal/modal.tsui#modalState/state:modal.alert"
 							},
 							"whenTrue": {
 								"literal": "alertdialog"
@@ -556,7 +556,7 @@
 					{
 						"attribute": "ui-open",
 						"value": {
-							"cell": "component-edge:7/shared:packages/headless/components/src/modal/modal.tsrx#modalState/state:modal.open"
+							"cell": "component-edge:7/shared:packages/headless/components/src/modal/modal.tsui#modalState/state:modal.open"
 						}
 					},
 					{
@@ -564,7 +564,7 @@
 						"value": {
 							"binary": "!==",
 							"left": {
-								"cell": "component-edge:7/shared:packages/headless/components/src/modal/modal.tsrx#modalState/state:modal.open"
+								"cell": "component-edge:7/shared:packages/headless/components/src/modal/modal.tsui#modalState/state:modal.open"
 							},
 							"right": {
 								"literal": true
@@ -688,7 +688,7 @@
 				"ops": [
 					{
 						"op": "assign",
-						"cell": "component-edge:0/shared:packages/headless/components/src/modal/modal.tsrx#modalState/state:modal.isTriggerOpened",
+						"cell": "component-edge:0/shared:packages/headless/components/src/modal/modal.tsui#modalState/state:modal.isTriggerOpened",
 						"value": {
 							"literal": true
 						}
@@ -698,7 +698,7 @@
 						"test": {
 							"binary": "===",
 							"left": {
-								"cell": "component-edge:0/shared:packages/headless/components/src/modal/modal.tsrx#modalState/state:modal.open"
+								"cell": "component-edge:0/shared:packages/headless/components/src/modal/modal.tsui#modalState/state:modal.open"
 							},
 							"right": {
 								"literal": true
@@ -708,7 +708,7 @@
 						"whenFalse": [
 							{
 								"op": "assign",
-								"cell": "component-edge:0/shared:packages/headless/components/src/modal/modal.tsrx#modalState/state:modal.open",
+								"cell": "component-edge:0/shared:packages/headless/components/src/modal/modal.tsui#modalState/state:modal.open",
 								"value": {
 									"literal": true
 								}
@@ -733,7 +733,7 @@
 						"test": {
 							"logical": "&&",
 							"left": {
-								"cell": "component-edge:0/shared:packages/headless/components/src/modal/modal.tsrx#modalState/state:modal.alert"
+								"cell": "component-edge:0/shared:packages/headless/components/src/modal/modal.tsui#modalState/state:modal.alert"
 							},
 							"right": {
 								"literal": "component-edge:6/h6"
@@ -768,7 +768,7 @@
 								"left": {
 									"binary": "===",
 									"left": {
-										"cell": "component-edge:0/shared:packages/headless/components/src/modal/modal.tsrx#modalState/state:modal.alert"
+										"cell": "component-edge:0/shared:packages/headless/components/src/modal/modal.tsui#modalState/state:modal.alert"
 									},
 									"right": {
 										"literal": true
@@ -794,7 +794,7 @@
 								"test": {
 									"binary": "===",
 									"left": {
-										"cell": "component-edge:0/shared:packages/headless/components/src/modal/modal.tsrx#modalState/state:modal.open"
+										"cell": "component-edge:0/shared:packages/headless/components/src/modal/modal.tsui#modalState/state:modal.open"
 									},
 									"right": {
 										"literal": false
@@ -804,7 +804,7 @@
 								"whenFalse": [
 									{
 										"op": "assign",
-										"cell": "component-edge:0/shared:packages/headless/components/src/modal/modal.tsrx#modalState/state:modal.open",
+										"cell": "component-edge:0/shared:packages/headless/components/src/modal/modal.tsui#modalState/state:modal.open",
 										"value": {
 											"literal": false
 										}
@@ -828,7 +828,7 @@
 								"op": "command",
 								"node": {
 									"if": {
-										"cell": "component-edge:0/shared:packages/headless/components/src/modal/modal.tsrx#modalState/state:modal.isTriggerOpened"
+										"cell": "component-edge:0/shared:packages/headless/components/src/modal/modal.tsui#modalState/state:modal.isTriggerOpened"
 									},
 									"whenTrue": {
 										"literal": "component-edge:1/h1"
@@ -869,7 +869,7 @@
 							},
 							{
 								"op": "assign",
-								"cell": "component-edge:0/shared:packages/headless/components/src/modal/modal.tsrx#modalState/state:modal.isTriggerOpened",
+								"cell": "component-edge:0/shared:packages/headless/components/src/modal/modal.tsui#modalState/state:modal.isTriggerOpened",
 								"value": {
 									"literal": false
 								}
@@ -1056,7 +1056,7 @@
 							"right": {
 								"binary": "!==",
 								"left": {
-									"cell": "component-edge:0/shared:packages/headless/components/src/modal/modal.tsrx#modalState/state:modal.alert"
+									"cell": "component-edge:0/shared:packages/headless/components/src/modal/modal.tsui#modalState/state:modal.alert"
 								},
 								"right": {
 									"literal": true
@@ -1069,7 +1069,7 @@
 								"test": {
 									"binary": "===",
 									"left": {
-										"cell": "component-edge:0/shared:packages/headless/components/src/modal/modal.tsrx#modalState/state:modal.open"
+										"cell": "component-edge:0/shared:packages/headless/components/src/modal/modal.tsui#modalState/state:modal.open"
 									},
 									"right": {
 										"literal": false
@@ -1079,7 +1079,7 @@
 								"whenFalse": [
 									{
 										"op": "assign",
-										"cell": "component-edge:0/shared:packages/headless/components/src/modal/modal.tsrx#modalState/state:modal.open",
+										"cell": "component-edge:0/shared:packages/headless/components/src/modal/modal.tsui#modalState/state:modal.open",
 										"value": {
 											"literal": false
 										}
@@ -1103,7 +1103,7 @@
 								"op": "command",
 								"node": {
 									"if": {
-										"cell": "component-edge:0/shared:packages/headless/components/src/modal/modal.tsrx#modalState/state:modal.isTriggerOpened"
+										"cell": "component-edge:0/shared:packages/headless/components/src/modal/modal.tsui#modalState/state:modal.isTriggerOpened"
 									},
 									"whenTrue": {
 										"literal": "component-edge:1/h1"
@@ -1144,7 +1144,7 @@
 							},
 							{
 								"op": "assign",
-								"cell": "component-edge:0/shared:packages/headless/components/src/modal/modal.tsrx#modalState/state:modal.isTriggerOpened",
+								"cell": "component-edge:0/shared:packages/headless/components/src/modal/modal.tsui#modalState/state:modal.isTriggerOpened",
 								"value": {
 									"literal": false
 								}
@@ -1162,7 +1162,7 @@
 						"test": {
 							"binary": "===",
 							"left": {
-								"cell": "component-edge:0/shared:packages/headless/components/src/modal/modal.tsrx#modalState/state:modal.open"
+								"cell": "component-edge:0/shared:packages/headless/components/src/modal/modal.tsui#modalState/state:modal.open"
 							},
 							"right": {
 								"literal": false
@@ -1172,7 +1172,7 @@
 						"whenFalse": [
 							{
 								"op": "assign",
-								"cell": "component-edge:0/shared:packages/headless/components/src/modal/modal.tsrx#modalState/state:modal.open",
+								"cell": "component-edge:0/shared:packages/headless/components/src/modal/modal.tsui#modalState/state:modal.open",
 								"value": {
 									"literal": false
 								}
@@ -1196,7 +1196,7 @@
 						"op": "command",
 						"node": {
 							"if": {
-								"cell": "component-edge:0/shared:packages/headless/components/src/modal/modal.tsrx#modalState/state:modal.isTriggerOpened"
+								"cell": "component-edge:0/shared:packages/headless/components/src/modal/modal.tsui#modalState/state:modal.isTriggerOpened"
 							},
 							"whenTrue": {
 								"literal": "component-edge:1/h1"
@@ -1237,7 +1237,7 @@
 					},
 					{
 						"op": "assign",
-						"cell": "component-edge:0/shared:packages/headless/components/src/modal/modal.tsrx#modalState/state:modal.isTriggerOpened",
+						"cell": "component-edge:0/shared:packages/headless/components/src/modal/modal.tsui#modalState/state:modal.isTriggerOpened",
 						"value": {
 							"literal": false
 						}
@@ -1265,7 +1265,7 @@
 				"ops": [
 					{
 						"op": "assign",
-						"cell": "component-edge:7/shared:packages/headless/components/src/modal/modal.tsrx#modalState/state:modal.isTriggerOpened",
+						"cell": "component-edge:7/shared:packages/headless/components/src/modal/modal.tsui#modalState/state:modal.isTriggerOpened",
 						"value": {
 							"literal": true
 						}
@@ -1275,7 +1275,7 @@
 						"test": {
 							"binary": "===",
 							"left": {
-								"cell": "component-edge:7/shared:packages/headless/components/src/modal/modal.tsrx#modalState/state:modal.open"
+								"cell": "component-edge:7/shared:packages/headless/components/src/modal/modal.tsui#modalState/state:modal.open"
 							},
 							"right": {
 								"literal": true
@@ -1285,7 +1285,7 @@
 						"whenFalse": [
 							{
 								"op": "assign",
-								"cell": "component-edge:7/shared:packages/headless/components/src/modal/modal.tsrx#modalState/state:modal.open",
+								"cell": "component-edge:7/shared:packages/headless/components/src/modal/modal.tsui#modalState/state:modal.open",
 								"value": {
 									"literal": true
 								}
@@ -1297,7 +1297,7 @@
 						"test": {
 							"logical": "&&",
 							"left": {
-								"cell": "component-edge:7/shared:packages/headless/components/src/modal/modal.tsrx#modalState/state:modal.alert"
+								"cell": "component-edge:7/shared:packages/headless/components/src/modal/modal.tsui#modalState/state:modal.alert"
 							},
 							"right": {
 								"literal": "component-edge:12/h6"
@@ -1332,7 +1332,7 @@
 								"left": {
 									"binary": "===",
 									"left": {
-										"cell": "component-edge:7/shared:packages/headless/components/src/modal/modal.tsrx#modalState/state:modal.alert"
+										"cell": "component-edge:7/shared:packages/headless/components/src/modal/modal.tsui#modalState/state:modal.alert"
 									},
 									"right": {
 										"literal": true
@@ -1358,7 +1358,7 @@
 								"test": {
 									"binary": "===",
 									"left": {
-										"cell": "component-edge:7/shared:packages/headless/components/src/modal/modal.tsrx#modalState/state:modal.open"
+										"cell": "component-edge:7/shared:packages/headless/components/src/modal/modal.tsui#modalState/state:modal.open"
 									},
 									"right": {
 										"literal": false
@@ -1368,7 +1368,7 @@
 								"whenFalse": [
 									{
 										"op": "assign",
-										"cell": "component-edge:7/shared:packages/headless/components/src/modal/modal.tsrx#modalState/state:modal.open",
+										"cell": "component-edge:7/shared:packages/headless/components/src/modal/modal.tsui#modalState/state:modal.open",
 										"value": {
 											"literal": false
 										}
@@ -1379,7 +1379,7 @@
 								"op": "command",
 								"node": {
 									"if": {
-										"cell": "component-edge:7/shared:packages/headless/components/src/modal/modal.tsrx#modalState/state:modal.isTriggerOpened"
+										"cell": "component-edge:7/shared:packages/headless/components/src/modal/modal.tsui#modalState/state:modal.isTriggerOpened"
 									},
 									"whenTrue": {
 										"literal": "component-edge:8/h1"
@@ -1420,7 +1420,7 @@
 							},
 							{
 								"op": "assign",
-								"cell": "component-edge:7/shared:packages/headless/components/src/modal/modal.tsrx#modalState/state:modal.isTriggerOpened",
+								"cell": "component-edge:7/shared:packages/headless/components/src/modal/modal.tsui#modalState/state:modal.isTriggerOpened",
 								"value": {
 									"literal": false
 								}
@@ -1607,7 +1607,7 @@
 							"right": {
 								"binary": "!==",
 								"left": {
-									"cell": "component-edge:7/shared:packages/headless/components/src/modal/modal.tsrx#modalState/state:modal.alert"
+									"cell": "component-edge:7/shared:packages/headless/components/src/modal/modal.tsui#modalState/state:modal.alert"
 								},
 								"right": {
 									"literal": true
@@ -1620,7 +1620,7 @@
 								"test": {
 									"binary": "===",
 									"left": {
-										"cell": "component-edge:7/shared:packages/headless/components/src/modal/modal.tsrx#modalState/state:modal.open"
+										"cell": "component-edge:7/shared:packages/headless/components/src/modal/modal.tsui#modalState/state:modal.open"
 									},
 									"right": {
 										"literal": false
@@ -1630,7 +1630,7 @@
 								"whenFalse": [
 									{
 										"op": "assign",
-										"cell": "component-edge:7/shared:packages/headless/components/src/modal/modal.tsrx#modalState/state:modal.open",
+										"cell": "component-edge:7/shared:packages/headless/components/src/modal/modal.tsui#modalState/state:modal.open",
 										"value": {
 											"literal": false
 										}
@@ -1641,7 +1641,7 @@
 								"op": "command",
 								"node": {
 									"if": {
-										"cell": "component-edge:7/shared:packages/headless/components/src/modal/modal.tsrx#modalState/state:modal.isTriggerOpened"
+										"cell": "component-edge:7/shared:packages/headless/components/src/modal/modal.tsui#modalState/state:modal.isTriggerOpened"
 									},
 									"whenTrue": {
 										"literal": "component-edge:8/h1"
@@ -1682,7 +1682,7 @@
 							},
 							{
 								"op": "assign",
-								"cell": "component-edge:7/shared:packages/headless/components/src/modal/modal.tsrx#modalState/state:modal.isTriggerOpened",
+								"cell": "component-edge:7/shared:packages/headless/components/src/modal/modal.tsui#modalState/state:modal.isTriggerOpened",
 								"value": {
 									"literal": false
 								}
@@ -1700,7 +1700,7 @@
 						"test": {
 							"binary": "===",
 							"left": {
-								"cell": "component-edge:7/shared:packages/headless/components/src/modal/modal.tsrx#modalState/state:modal.open"
+								"cell": "component-edge:7/shared:packages/headless/components/src/modal/modal.tsui#modalState/state:modal.open"
 							},
 							"right": {
 								"literal": false
@@ -1710,7 +1710,7 @@
 						"whenFalse": [
 							{
 								"op": "assign",
-								"cell": "component-edge:7/shared:packages/headless/components/src/modal/modal.tsrx#modalState/state:modal.open",
+								"cell": "component-edge:7/shared:packages/headless/components/src/modal/modal.tsui#modalState/state:modal.open",
 								"value": {
 									"literal": false
 								}
@@ -1721,7 +1721,7 @@
 						"op": "command",
 						"node": {
 							"if": {
-								"cell": "component-edge:7/shared:packages/headless/components/src/modal/modal.tsrx#modalState/state:modal.isTriggerOpened"
+								"cell": "component-edge:7/shared:packages/headless/components/src/modal/modal.tsui#modalState/state:modal.isTriggerOpened"
 							},
 							"whenTrue": {
 								"literal": "component-edge:8/h1"
@@ -1762,7 +1762,7 @@
 					},
 					{
 						"op": "assign",
-						"cell": "component-edge:7/shared:packages/headless/components/src/modal/modal.tsrx#modalState/state:modal.isTriggerOpened",
+						"cell": "component-edge:7/shared:packages/headless/components/src/modal/modal.tsui#modalState/state:modal.isTriggerOpened",
 						"value": {
 							"literal": false
 						}
@@ -1782,7 +1782,7 @@
 						"h3:text0"
 					]
 				},
-				"component-edge:0/shared:packages/headless/components/src/modal/modal.tsrx#modalState/state:modal.open": {
+				"component-edge:0/shared:packages/headless/components/src/modal/modal.tsui#modalState/state:modal.open": {
 					"nodes": [
 						"component-edge:0/h0",
 						"component-edge:1/h1",
@@ -1790,12 +1790,12 @@
 						"component-edge:3/h3"
 					]
 				},
-				"component-edge:0/shared:packages/headless/components/src/modal/modal.tsrx#modalState/state:modal.alert": {
+				"component-edge:0/shared:packages/headless/components/src/modal/modal.tsui#modalState/state:modal.alert": {
 					"nodes": [
 						"component-edge:3/h3"
 					]
 				},
-				"component-edge:7/shared:packages/headless/components/src/modal/modal.tsrx#modalState/state:modal.open": {
+				"component-edge:7/shared:packages/headless/components/src/modal/modal.tsui#modalState/state:modal.open": {
 					"nodes": [
 						"component-edge:7/h0",
 						"component-edge:8/h1",
@@ -1803,7 +1803,7 @@
 						"component-edge:10/h3"
 					]
 				},
-				"component-edge:7/shared:packages/headless/components/src/modal/modal.tsrx#modalState/state:modal.alert": {
+				"component-edge:7/shared:packages/headless/components/src/modal/modal.tsui#modalState/state:modal.alert": {
 					"nodes": [
 						"component-edge:10/h3"
 					]
@@ -2020,7 +2020,7 @@
 			"journal": [
 				{
 					"op": "state",
-					"cell": "component-edge:0/shared:packages/headless/components/src/modal/modal.tsrx#modalState/state:modal.open",
+					"cell": "component-edge:0/shared:packages/headless/components/src/modal/modal.tsui#modalState/state:modal.open",
 					"value": true
 				},
 				{
@@ -2130,7 +2130,7 @@
 			"journal": [
 				{
 					"op": "state",
-					"cell": "component-edge:0/shared:packages/headless/components/src/modal/modal.tsrx#modalState/state:modal.open",
+					"cell": "component-edge:0/shared:packages/headless/components/src/modal/modal.tsui#modalState/state:modal.open",
 					"value": false
 				},
 				{
@@ -2219,7 +2219,7 @@
 			"journal": [
 				{
 					"op": "state",
-					"cell": "component-edge:0/shared:packages/headless/components/src/modal/modal.tsrx#modalState/state:modal.open",
+					"cell": "component-edge:0/shared:packages/headless/components/src/modal/modal.tsui#modalState/state:modal.open",
 					"value": true
 				},
 				{
@@ -2309,7 +2309,7 @@
 			"journal": [
 				{
 					"op": "state",
-					"cell": "component-edge:0/shared:packages/headless/components/src/modal/modal.tsrx#modalState/state:modal.open",
+					"cell": "component-edge:0/shared:packages/headless/components/src/modal/modal.tsui#modalState/state:modal.open",
 					"value": false
 				},
 				{
@@ -2398,7 +2398,7 @@
 			"journal": [
 				{
 					"op": "state",
-					"cell": "component-edge:0/shared:packages/headless/components/src/modal/modal.tsrx#modalState/state:modal.open",
+					"cell": "component-edge:0/shared:packages/headless/components/src/modal/modal.tsui#modalState/state:modal.open",
 					"value": true
 				},
 				{
@@ -2501,7 +2501,7 @@
 			"journal": [
 				{
 					"op": "state",
-					"cell": "component-edge:0/shared:packages/headless/components/src/modal/modal.tsrx#modalState/state:modal.open",
+					"cell": "component-edge:0/shared:packages/headless/components/src/modal/modal.tsui#modalState/state:modal.open",
 					"value": false
 				},
 				{
@@ -2595,7 +2595,7 @@
 			"journal": [
 				{
 					"op": "state",
-					"cell": "component-edge:7/shared:packages/headless/components/src/modal/modal.tsrx#modalState/state:modal.open",
+					"cell": "component-edge:7/shared:packages/headless/components/src/modal/modal.tsui#modalState/state:modal.open",
 					"value": true
 				},
 				{
@@ -2694,7 +2694,7 @@
 			"journal": [
 				{
 					"op": "state",
-					"cell": "component-edge:7/shared:packages/headless/components/src/modal/modal.tsrx#modalState/state:modal.open",
+					"cell": "component-edge:7/shared:packages/headless/components/src/modal/modal.tsui#modalState/state:modal.open",
 					"value": false
 				},
 				{
