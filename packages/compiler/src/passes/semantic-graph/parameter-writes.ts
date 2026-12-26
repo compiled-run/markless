@@ -182,6 +182,30 @@ export class FunctionWritesAnalysis {
 		}
 	}
 
+	/** Whether any code of the module changes, or may change, the value `binding` is declared with; `flat` when nothing it holds can change. */
+	changesValue(binding: Binding, flat: boolean): boolean {
+		const out = new WriteSet();
+		const seen = new Set<string>();
+		for (const { inTypePosition, isWrite, node } of binding.references) {
+			if (inTypePosition || isWrite) continue;
+			if (flat && this.#readsMember(node)) continue;
+			this.#use(node, [], true, out, seen);
+		}
+		return out.list().length > 0;
+	}
+
+	#readsMember(node: Node): boolean {
+		const member = this.#module.parentOf(node);
+		if (member?.type !== 'MemberExpression' || member.object !== node) return false;
+		const parent = this.#module.parentOf(member);
+		return (
+			(parent?.type !== 'CallExpression' || parent.callee !== member) &&
+			(parent?.type !== 'AssignmentExpression' || parent.left !== member) &&
+			parent?.type !== 'UpdateExpression' &&
+			(parent?.type !== 'UnaryExpression' || parent.operator !== 'delete')
+		);
+	}
+
 	#analyze(fn: FunctionNode): FunctionParameterWrites {
 		const { params } = fn;
 		if (usesArguments(fn, this.#module)) {
