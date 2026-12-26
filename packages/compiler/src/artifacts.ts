@@ -2322,6 +2322,8 @@ export type SemanticMarkupSlot = SemanticMarkupLocatedSlot &
 				readonly kind: 'text';
 				readonly residue: SemanticMarkupResidue;
 				readonly raw?: boolean;
+				/** In a `<style>`, whose text a browser reads as written. */
+				readonly inStyle?: boolean;
 				/** The interpolation as a tree, for native builds only (`nativeFacts`). */
 				readonly nativeExpression?: SemanticExpression;
 				/** Where the interpolation is written, for native builds only. */
