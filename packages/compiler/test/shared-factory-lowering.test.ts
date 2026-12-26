@@ -38,9 +38,9 @@ export function Box() @{
 `;
 
 test('an as-cast in a factory state initializer still yields a known initial value', async () => {
-	const compiled = await compile('src/spike.tsrx', castSource);
+	const compiled = await compile('src/spike.tsui', castSource);
 	const binding = compiled.semanticGraph.graphBindings.find(
-		(candidate) => candidate.id === 'shared:src/spike.tsrx#spike/state:s',
+		(candidate) => candidate.id === 'shared:src/spike.tsui#spike/state:s',
 	);
 
 	expect(binding).toMatchObject({
@@ -50,7 +50,7 @@ test('an as-cast in a factory state initializer still yields a known initial val
 });
 
 test('a part reading a cast-initialised factory field resolves to the shared node', async () => {
-	const compiled = await compile('src/spike.tsrx', castSource);
+	const compiled = await compile('src/spike.tsui', castSource);
 	const template = compiled.renderData.chunks.find((chunk) => chunk.id === 'template:Box');
 	const slot = template?.slots.find(
 		(candidate) => candidate.kind === 'attribute' && candidate.name === 'ui-checked',
@@ -58,7 +58,7 @@ test('a part reading a cast-initialised factory field resolves to the shared nod
 
 	expect(slot && 'residue' in slot ? slot.residue : null).toEqual({
 		kind: 'graph-read',
-		graphNodeId: 'shared:src/spike.tsrx#spike/state:s',
+		graphNodeId: 'shared:src/spike.tsui#spike/state:s',
 		path: ['checked'],
 	});
 	expect(errors(compiled)).toEqual([]);
@@ -68,7 +68,7 @@ test('a part reading a cast-initialised factory field resolves to the shared nod
 // family, state name, and property names.
 test('an alternate-shaped assertion in a factory initializer lowers the same way', async () => {
 	const compiled = await compile(
-		'src/gate.tsrx',
+		'src/gate.tsui',
 		`
 import { shared, state } from '@markless/core';
 
@@ -85,7 +85,7 @@ export function Panel() @{
 `,
 	);
 	const binding = compiled.semanticGraph.graphBindings.find(
-		(candidate) => candidate.id === 'shared:src/gate.tsrx#gate/state:cell',
+		(candidate) => candidate.id === 'shared:src/gate.tsui#gate/state:cell',
 	);
 
 	expect(binding).toMatchObject({
@@ -118,7 +118,7 @@ export function Box() @{
 `;
 
 test('a factory method local reads the shared cell through the graph, not a factory local', async () => {
-	const compiled = await compile('src/spike.tsrx', methodLocalSource);
+	const compiled = await compile('src/spike.tsui', methodLocalSource);
 	const handler = compiled.symbolResolver.symbols.find(
 		(candidate) => candidate.kind === 'event-handler',
 	);
@@ -127,7 +127,7 @@ test('a factory method local reads the shared cell through the graph, not a fact
 	);
 
 	expect(module?.source).toContain(
-		'const next = context.graph.read("shared:src/spike.tsrx#spike/state:s", ["checked"]) !== true;',
+		'const next = context.graph.read("shared:src/spike.tsui#spike/state:s", ["checked"]) !== true;',
 	);
 	// No bare factory local survives into the browser module.
 	expect(module?.source).not.toMatch(/(^|[^."\w])s\.checked/);
@@ -135,7 +135,7 @@ test('a factory method local reads the shared cell through the graph, not a fact
 });
 
 test('a second statement in the same factory method also lowers its reads', async () => {
-	const compiled = await compile('src/spike.tsrx', methodLocalSource);
+	const compiled = await compile('src/spike.tsui', methodLocalSource);
 	const handler = compiled.symbolResolver.symbols.find(
 		(candidate) => candidate.kind === 'event-handler',
 	);
@@ -144,7 +144,7 @@ test('a second statement in the same factory method also lowers its reads', asyn
 	);
 
 	expect(module?.source).toContain(
-		'context.graph.update({ graphNodeId: "shared:src/spike.tsrx#spike/state:s"',
+		'context.graph.update({ graphNodeId: "shared:src/spike.tsui#spike/state:s"',
 	);
 	expect(module?.source).toContain('return value + 1');
 });
@@ -152,7 +152,7 @@ test('a second statement in the same factory method also lowers its reads', asyn
 // Alternate shape: a method whose local feeds a callback the factory holds.
 test('an alternate-shaped factory method lowers its locals the same way', async () => {
 	const compiled = await compile(
-		'src/gate.tsrx',
+		'src/gate.tsui',
 		`
 import { shared, state } from '@markless/core';
 
@@ -182,7 +182,7 @@ export function Panel() @{
 	);
 
 	expect(module?.source).toContain(
-		'const wanted = !context.graph.read("shared:src/gate.tsrx#gate/state:cell", ["open"]);',
+		'const wanted = !context.graph.read("shared:src/gate.tsui#gate/state:cell", ["open"]);',
 	);
 });
 
@@ -210,21 +210,21 @@ export function Box({ disabled }) @{
 `;
 
 test('a composite over a shared read binds the instance in the client residue reader', async () => {
-	const compiled = await compile('src/spike.tsrx', compositeSource);
+	const compiled = await compile('src/spike.tsui', compositeSource);
 	const clientSource = compiled.publicRenderModule.renderDataModuleSource ?? '';
 
-	expect(clientSource).toContain('"shared:src/spike.tsrx#spike/state:s"');
+	expect(clientSource).toContain('"shared:src/spike.tsui#spike/state:s"');
 	expect(errors(compiled)).toEqual([]);
 });
 
 test('a composite over a shared read reads the graph in the SSR module', async () => {
-	const compiled = await compile('src/spike.tsrx', compositeSource);
+	const compiled = await compile('src/spike.tsui', compositeSource);
 
 	// Each recombined expression stands behind its own synthetic computed, whose
 	// SSR derive binds the instance from the factory's graph node: the authored
 	// expression evaluates without the factory's local, which does not exist here.
 	expect(compiled.publicRenderModule.ssrModuleSource).toContain(
-		'const s=read("shared:src/spike.tsrx#spike/state:s",[])',
+		'const s=read("shared:src/spike.tsui#spike/state:s",[])',
 	);
 	expect(compiled.publicRenderModule.ssrModuleSource).toMatch(
 		/marklessSsrRenderStateValues\.set\("computed:templateExpression:\d+"/,
@@ -250,12 +250,12 @@ export function Trigger() @{
 `;
 
 test('el= through a shared instance binds the factory element node', async () => {
-	const compiled = await compile('src/spike.tsrx', factoryHandleSource);
+	const compiled = await compile('src/spike.tsui', factoryHandleSource);
 
 	expect(compiled.payloadArena.view.elementHandles).toEqual([
 		{
 			hostNodeId: expect.any(String),
-			handleId: 'shared:src/spike.tsrx#spike/element:triggerEl',
+			handleId: 'shared:src/spike.tsui#spike/element:triggerEl',
 			name: 'triggerEl',
 		},
 	]);
@@ -265,7 +265,7 @@ test('el= through a shared instance binds the factory element node', async () =>
 // Alternate shape: a different family, handle name, and host tag.
 test('an alternate-shaped factory handle binds the same way', async () => {
 	const compiled = await compile(
-		'src/gate.tsrx',
+		'src/gate.tsui',
 		`
 import { shared, state, element } from '@markless/core';
 
@@ -286,7 +286,7 @@ export function Panel() @{
 	expect(compiled.payloadArena.view.elementHandles).toEqual([
 		{
 			hostNodeId: expect.any(String),
-			handleId: 'shared:src/gate.tsrx#gate/element:panelEl',
+			handleId: 'shared:src/gate.tsui#gate/element:panelEl',
 			name: 'panelEl',
 		},
 	]);
@@ -320,13 +320,13 @@ const defaultedSeedSource = omittedSeedSource.replace(
 );
 
 test('a seed with no destructuring default writes unconditionally during SSR', async () => {
-	const compiled = await compile('src/spike.tsrx', omittedSeedSource);
+	const compiled = await compile('src/spike.tsui', omittedSeedSource);
 
 	expect(compiled.publicRenderModule.ssrModuleSource).toContain(
 		'{ const marklessSharedSeed = (checked); ' +
 			'marklessStateValue(marklessSsrRenderStateValues, marklessSsrPayloadState, ' +
-			'"shared:src/spike.tsrx#spike/state:s", ' +
-			'{ ...marklessSsrRenderStateValues.get("shared:src/spike.tsrx#spike/state:s"), ' +
+			'"shared:src/spike.tsui#spike/state:s", ' +
+			'{ ...marklessSsrRenderStateValues.get("shared:src/spike.tsui#spike/state:s"), ' +
 			'["checked"]: marklessSharedSeed }); }',
 	);
 	expect(errors(compiled)).toEqual([]);
@@ -336,7 +336,7 @@ test('a seed with no destructuring default writes unconditionally during SSR', a
 // reached this render's value map left the served payload holding the factory
 // initial and the widget resumed from a value the server never rendered.
 test('an SSR seed writes the served payload, not just this render values', async () => {
-	const compiled = await compile('src/spike.tsrx', defaultedSeedSource);
+	const compiled = await compile('src/spike.tsui', defaultedSeedSource);
 	const source = compiled.publicRenderModule.ssrModuleSource ?? '';
 	const seedWrite = source.slice(source.lastIndexOf('const marklessSharedSeed'));
 
@@ -344,7 +344,7 @@ test('an SSR seed writes the served payload, not just this render values', async
 	// carries the seeded value.
 	expect(seedWrite).toContain(
 		'marklessStateValue(marklessSsrRenderStateValues, marklessSsrPayloadState, ' +
-			'"shared:src/spike.tsrx#spike/state:s",',
+			'"shared:src/spike.tsui#spike/state:s",',
 	);
 	// The draft is cloned before the seed writes it and composed after, so the
 	// served payload is the one carrying the seed.
@@ -358,7 +358,7 @@ test('an SSR seed writes the served payload, not just this render values', async
 });
 
 test('the CSR seed symbol writes the evaluated value with no undefined guard', async () => {
-	const compiled = await compile('src/spike.tsrx', omittedSeedSource);
+	const compiled = await compile('src/spike.tsui', omittedSeedSource);
 	const seed = compiled.symbolResolver.symbols.find(
 		(candidate) => candidate.kind === 'shared-seed',
 	);
@@ -368,14 +368,14 @@ test('the CSR seed symbol writes the evaluated value with no undefined guard', a
 
 	expect(module?.source).not.toContain('undefined');
 	expect(module?.source).toContain(
-		'return { ...context.graph.read("shared:src/spike.tsrx#spike/state:s", []), ' +
+		'return { ...context.graph.read("shared:src/spike.tsui#spike/state:s", []), ' +
 			'"checked": marklessSharedSeed };',
 	);
 	expect(errors(compiled)).toEqual([]);
 });
 
 test('a destructuring default reaches the SSR body local the seed reads', async () => {
-	const compiled = await compile('src/spike.tsrx', defaultedSeedSource);
+	const compiled = await compile('src/spike.tsui', defaultedSeedSource);
 
 	expect(compiled.publicRenderModule.ssrModuleSource).toContain(
 		'const { checked = false, children } = marklessSsrProps ?? {};',
@@ -384,7 +384,7 @@ test('a destructuring default reaches the SSR body local the seed reads', async 
 });
 
 test('the CSR seed symbol applies the destructuring default to the prop it reads', async () => {
-	const compiled = await compile('src/spike.tsrx', defaultedSeedSource);
+	const compiled = await compile('src/spike.tsui', defaultedSeedSource);
 	const seed = compiled.symbolResolver.symbols.find(
 		(candidate) => candidate.kind === 'shared-seed',
 	);
@@ -404,7 +404,7 @@ test('the CSR seed symbol applies the destructuring default to the prop it reads
 });
 
 test('the projected-child seed pass writes the seed unconditionally too', async () => {
-	const compiled = await compile('src/spike.tsrx', defaultedSeedSource);
+	const compiled = await compile('src/spike.tsui', defaultedSeedSource);
 	const seedPass = (compiled.publicRenderModule.ssrModuleSource ?? '').split(
 		'marklessSharedSeeds',
 	)[2];
@@ -414,7 +414,7 @@ test('the projected-child seed pass writes the seed unconditionally too', async 
 
 test('a defaulted prop read beside a body seed reads the default too', async () => {
 	const compiled = await compile(
-		'src/spike.tsrx',
+		'src/spike.tsui',
 		`
 import { shared, state } from '@markless/core';
 
@@ -446,7 +446,7 @@ export function Root({ checked = false, children }) @{
 // B6 (owner ruling) — a family shape that is app-scoped only by omission.
 test('a multi-component family with no declared scope warns and names both fixes', async () => {
 	const compiled = await compile(
-		'src/spike.tsrx',
+		'src/spike.tsui',
 		`
 import { shared, state } from '@markless/core';
 
@@ -483,7 +483,7 @@ export function Trigger() @{
 
 test('an explicit app scope on the same family shape silences the warning', async () => {
 	const compiled = await compile(
-		'src/spike.tsrx',
+		'src/spike.tsui',
 		`
 import { shared, state } from '@markless/core';
 
@@ -515,7 +515,7 @@ export function Trigger() @{
 
 test('a single-component shared() with no declared scope does not warn', async () => {
 	const compiled = await compile(
-		'src/solo.tsrx',
+		'src/solo.tsui',
 		`
 import { shared, state } from '@markless/core';
 
@@ -566,7 +566,7 @@ export function Panel({ locked = false, children }) @{
 `;
 
 test('a subtree-scoped cell is owned by the component that seeds it, not the first one', async () => {
-	const compiled = await compile('src/gate.tsrx', partFirstSeedSource);
+	const compiled = await compile('src/gate.tsui', partFirstSeedSource);
 	const source = compiled.publicRenderModule.ssrModuleSource ?? '';
 	const seeding = source.slice(source.indexOf('async function marklessRenderSsrPanel'));
 	const part = source.slice(source.indexOf('async function marklessRenderSsr('));
@@ -580,7 +580,7 @@ test('a subtree-scoped cell is owned by the component that seeds it, not the fir
 	);
 	expect(seeding).toContain(
 		'marklessStateValue(marklessSsrRenderStateValues, marklessSsrPayloadState, ' +
-			'"shared:src/gate.tsrx#gate/state:cell",',
+			'"shared:src/gate.tsui#gate/state:cell",',
 	);
 	expect(errors(compiled)).toEqual([]);
 });
@@ -607,11 +607,11 @@ export function Themed() @{
 `;
 
 test('a component that is not the module root carries the app-scoped cell it reads', async () => {
-	const compiled = await compile('src/theme.tsrx', secondComponentReaderSource);
+	const compiled = await compile('src/theme.tsui', secondComponentReaderSource);
 	const source = compiled.publicRenderModule.ssrModuleSource ?? '';
 	const themed = source.slice(source.indexOf('async function marklessRenderSsrThemed'));
 	const cell = compiled.payloadScripts.state.cells.findIndex(
-		(entry) => entry.graphNodeId === 'shared:src/theme.tsrx#theme/state:value',
+		(entry) => entry.graphNodeId === 'shared:src/theme.tsui#theme/state:value',
 	);
 
 	expect(cell).toBeGreaterThanOrEqual(0);

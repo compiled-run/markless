@@ -1,13 +1,13 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR, renderSSRPhased } from '../src/index.ts';
-import Control from './fixtures/rpt-control.tsrx';
-import IndexKeyedPage from './fixtures/rpt-index-page.tsrx';
-import PlainChild from './fixtures/rpt-plain-child.tsrx';
-import Page from './fixtures/rpt-page.tsrx';
-import ReorderPage from './fixtures/rpt-reorder-page.tsrx';
-import StaticPage from './fixtures/rpt-static-page.tsrx';
-import UiPage from './fixtures/rpt-ui-page.tsrx';
-import UiStaticPage from './fixtures/rpt-ui-static-page.tsrx';
+import Control from './fixtures/rpt-control.tsui';
+import IndexKeyedPage from './fixtures/rpt-index-page.tsui';
+import PlainChild from './fixtures/rpt-plain-child.tsui';
+import Page from './fixtures/rpt-page.tsui';
+import ReorderPage from './fixtures/rpt-reorder-page.tsui';
+import StaticPage from './fixtures/rpt-static-page.tsui';
+import UiPage from './fixtures/rpt-ui-page.tsui';
+import UiStaticPage from './fixtures/rpt-ui-static-page.tsui';
 
 // Spike T065: can a widget family root be authored inside a keyed `@for`?
 // Each row below pins ONE finding so a fix can be measured piece by piece. Rows

@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import StyleObjectSpread from './fixtures/style-object-spread.tsrx';
+import StyleObjectSpread from './fixtures/style-object-spread.tsui';
 
 afterEach(() => cleanup());
 

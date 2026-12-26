@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 import { compileTsrxModule } from '../src/index.ts';
 
 const compile = (source: string) =>
-	compileTsrxModule({ filename: 'pages/reads.tsrx', source, symbols: [] });
+	compileTsrxModule({ filename: 'pages/reads.tsui', source, symbols: [] });
 
 test('an optional member read of an async value renders from the graph like a plain one', async () => {
 	const result = await compile(`
@@ -52,7 +52,7 @@ export default function Reads() @{
 }`);
 	const ssr = result.publicRenderModule?.ssrModuleSource ?? '';
 	expect(ssr).toContain(
-		'const s=marklessSsrReadPublicPath(marklessSsrRenderStateValues.get("shared:pages/reads.tsrx#settings/state:prefs"),[]);',
+		'const s=marklessSsrReadPublicPath(marklessSsrRenderStateValues.get("shared:pages/reads.tsui#settings/state:prefs"),[]);',
 	);
 });
 

@@ -47,7 +47,7 @@ async function boundaryGate(filename: string, source: string) {
 
 test('a @try reading two async values directly settles on one gate over both', async () => {
 	const { codes, runner, gate, agreed, gatedAsync } = await boundaryGate(
-		'src/Profile.tsrx',
+		'src/Profile.tsui',
 		`
 import { computed } from '@markless/core';
 export function Profile() @{
@@ -75,7 +75,7 @@ export function Profile() @{
 
 test('the gate is structural across three values, one behind a sync computed, in another order', async () => {
 	const { codes, runner, gate, agreed, gatedAsync } = await boundaryGate(
-		'src/Harbor.tsrx',
+		'src/Harbor.tsui',
 		`
 import { computed } from '@markless/core';
 export function Harbor() @{
@@ -106,7 +106,7 @@ export function Harbor() @{
 
 test('a sync computed whose closure covers every other read stays the gate', async () => {
 	const { codes, runner } = await boundaryGate(
-		'src/Kiln.tsrx',
+		'src/Kiln.tsui',
 		`
 import { computed } from '@markless/core';
 export function Kiln() @{
@@ -122,7 +122,7 @@ export function Kiln() @{
 
 test('a chain of async values one block shows settles on a gate over every link, never on the last link', async () => {
 	const { codes, runner, gate, agreed } = await boundaryGate(
-		'src/Ferry.tsrx',
+		'src/Ferry.tsui',
 		`
 import { computed, state } from '@markless/core';
 export function Ferry() @{
@@ -145,7 +145,7 @@ export function Ferry() @{
 
 test('a sync computed over a chain covers it only through sync computeds', async () => {
 	const { codes, runner } = await boundaryGate(
-		'src/Loom.tsrx',
+		'src/Loom.tsui',
 		`
 import { computed } from '@markless/core';
 export function Loom() @{
@@ -162,7 +162,7 @@ export function Loom() @{
 
 test('one async value read twice mints no gate', async () => {
 	const { codes, runner } = await boundaryGate(
-		'src/Orchard.tsrx',
+		'src/Orchard.tsui',
 		`
 import { computed } from '@markless/core';
 export function Orchard() @{

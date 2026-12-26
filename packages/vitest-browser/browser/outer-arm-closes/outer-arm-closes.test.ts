@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import OacPage from './oac-page.tsrx';
+import OacPage from './oac-page.tsui';
 
 const failures: string[] = [];
 const onFailure = (event: PromiseRejectionEvent | ErrorEvent) => {

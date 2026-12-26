@@ -17,7 +17,7 @@ afterEach(() => {
 function storageState(
 	records = [
 		{
-			graphNodeId: 'storage:src/App.tsrx#theme-mode',
+			graphNodeId: 'storage:src/App.tsui#theme-mode',
 			key: 'theme-mode',
 		},
 	],
@@ -32,14 +32,14 @@ function storageState(
 
 test('wake construction overrides storage fallbacks from the protocol slot', async () => {
 	(globalThis as typeof globalThis & Record<symbol, unknown>)[storageSlotSymbol] = {
-		'src/App.tsrx#theme-mode': 'dark',
+		'src/App.tsui#theme-mode': 'dark',
 	};
 	const getItem = vi.fn();
 	vi.stubGlobal('localStorage', { getItem });
 
 	const graph = await createRuntimeGraphFromStatePayload(storageState() as never);
 
-	expect(graph.read('storage:src/App.tsrx#theme-mode')).toBe('dark');
+	expect(graph.read('storage:src/App.tsui#theme-mode')).toBe('dark');
 	expect(getItem).not.toHaveBeenCalled();
 });
 
@@ -49,7 +49,7 @@ test('immediate warm mount reconciles a dependent from fallback to the seeded va
 	// and the slot-seeded value must reconcile it to 'dark' on the cell's first
 	// read after the plane mounts — without an extra driver read.
 	(globalThis as typeof globalThis & Record<symbol, unknown>)[storageSlotSymbol] = {
-		'src/App.tsrx#theme-mode': 'dark',
+		'src/App.tsui#theme-mode': 'dark',
 	};
 	const getItem = vi.fn();
 	const setItem = vi.fn();
@@ -65,18 +65,18 @@ test('immediate warm mount reconciles a dependent from fallback to the seeded va
 	const rendered: string[] = [];
 	graph.subscribe({
 		id: 'text:theme',
-		graphNodeId: 'storage:src/App.tsrx#theme-mode',
+		graphNodeId: 'storage:src/App.tsui#theme-mode',
 		run(value) {
 			rendered.push(String(value));
 		},
 	});
 
 	createStoragePlane({ graph, state: state as never });
-	graph.read('storage:src/App.tsrx#theme-mode');
+	graph.read('storage:src/App.tsui#theme-mode');
 	await graph.flush();
 
 	expect(rendered).toEqual(['dark']); // reconciled from fallback, exactly once
-	expect(graph.read('storage:src/App.tsrx#theme-mode')).toBe('dark');
+	expect(graph.read('storage:src/App.tsui#theme-mode')).toBe('dark');
 	expect(getItem).not.toHaveBeenCalled(); // adopted from slot, no extra driver read
 });
 
@@ -86,15 +86,15 @@ test('an absent slot lazily reads storage once on the first graph read', async (
 	const graph = await createRuntimeGraphFromStatePayload(storageState() as never);
 
 	expect(getItem).not.toHaveBeenCalled();
-	expect(graph.read('storage:src/App.tsrx#theme-mode')).toBe('dark');
-	expect(graph.read('storage:src/App.tsrx#theme-mode')).toBe('dark');
+	expect(graph.read('storage:src/App.tsui#theme-mode')).toBe('dark');
+	expect(graph.read('storage:src/App.tsui#theme-mode')).toBe('dark');
 	expect(getItem).toHaveBeenCalledOnce();
 });
 
 test('one throwing driver write does not block attributes or later storage subscriptions', async () => {
 	const records = [
-		{ graphNodeId: 'storage:src/App.tsrx#theme-mode', key: 'theme-mode' },
-		{ graphNodeId: 'storage:src/App.tsrx#contrast', key: 'contrast' },
+		{ graphNodeId: 'storage:src/App.tsui#theme-mode', key: 'theme-mode' },
+		{ graphNodeId: 'storage:src/App.tsui#contrast', key: 'contrast' },
 	];
 	const graph = createRuntimeGraph({
 		cells: records.map((record) => ({ graphNodeId: record.graphNodeId, value: 'fallback' })),
@@ -120,7 +120,7 @@ test('one throwing driver write does not block attributes or later storage subsc
 
 test('a write updates the protocol slot, so a page woken later on the same document adopts it', async () => {
 	(globalThis as typeof globalThis & Record<symbol, unknown>)[storageSlotSymbol] = {
-		'src/App.tsrx#theme-mode': 'light',
+		'src/App.tsui#theme-mode': 'light',
 	};
 	vi.stubGlobal('localStorage', { getItem: vi.fn(), setItem: vi.fn() });
 	vi.stubGlobal('document', { documentElement: { setAttribute: vi.fn() } });
@@ -129,11 +129,11 @@ test('a write updates the protocol slot, so a page woken later on the same docum
 	const state = storageState();
 	const first = await createRuntimeGraphFromStatePayload(state as never);
 	const plane = createStoragePlane({ graph: first, state: state as never });
-	first.read('storage:src/App.tsrx#theme-mode');
-	first.write({ graphNodeId: 'storage:src/App.tsrx#theme-mode', value: 'dark' });
+	first.read('storage:src/App.tsui#theme-mode');
+	first.write({ graphNodeId: 'storage:src/App.tsui#theme-mode', value: 'dark' });
 	await first.flush();
 	plane.dispose();
 
 	const next = await createRuntimeGraphFromStatePayload(state as never);
-	expect(next.read('storage:src/App.tsrx#theme-mode')).toBe('dark');
+	expect(next.read('storage:src/App.tsui#theme-mode')).toBe('dark');
 });

@@ -5,10 +5,10 @@ import {
 	type SourceSymbolRow,
 } from '../src/source-module.ts';
 
-// A compiled `.tsrx` module has to keep its authored shared-definition exports
+// A compiled `.tsui` module has to keep its authored shared-definition exports
 // at runtime. The emitted module replaces the authored one wholesale, so
 // `export const nscShared = shared(...)` vanished, and a `.ts` barrel writing
-// `export { nscShared as state } from './family.tsrx'` failed to LINK — a
+// `export { nscShared as state } from './family.tsui'` failed to LINK — a
 // SyntaxError before anything ran, not a wrong value at runtime.
 //
 // The binding that answers the link is deliberately inert. A compiled consumer's
@@ -18,9 +18,9 @@ import {
 // second, unratified way to run a shared definition.
 
 const baseInput = {
-	filename: '/workspace/app/src/family.tsrx',
-	payloadId: 'virtual:markless:payload:/workspace/app/src/family.tsrx',
-	resolverId: 'virtual:markless:resolver:/workspace/app/src/family.tsrx',
+	filename: '/workspace/app/src/family.tsui',
+	payloadId: 'virtual:markless:payload:/workspace/app/src/family.tsui',
+	resolverId: 'virtual:markless:resolver:/workspace/app/src/family.tsui',
 	environment: 'client' as const,
 	clientOutput: 'full' as const,
 	publicRenderModuleSource: '',
@@ -31,7 +31,7 @@ const baseInput = {
 		{ exportName: 'Root', ssrFunctionName: 'marklessRenderSsr' },
 		{ exportName: 'Trigger', ssrFunctionName: 'marklessSsrRenderTrigger' },
 	],
-	renderDataId: 'virtual:markless:render-data:/workspace/app/src/family.tsrx',
+	renderDataId: 'virtual:markless:render-data:/workspace/app/src/family.tsui',
 	symbols: [] as ReadonlyArray<SourceSymbolRow>,
 	symbolRoutes: [],
 };

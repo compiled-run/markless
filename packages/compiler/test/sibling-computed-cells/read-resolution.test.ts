@@ -63,7 +63,7 @@ function unscopedRead(compiled: CompiledModule, source: string) {
 }
 
 test('a lookup scoped to the reading component answers that component own cell', async () => {
-	const compiled = await compileModule('src/stepper.tsrx', FAMILY);
+	const compiled = await compileModule('src/stepper.tsui', FAMILY);
 
 	expect(scopedRead(compiled, 'StepperBackTrigger', 'isOff')?.binding.id).toBe(
 		'computed:StepperBackTrigger.isOff',
@@ -74,7 +74,7 @@ test('a lookup scoped to the reading component answers that component own cell',
 });
 
 test('the module-wide lookup answers only the last declarer, which is the defect', async () => {
-	const compiled = await compileModule('src/stepper.tsrx', FAMILY);
+	const compiled = await compileModule('src/stepper.tsui', FAMILY);
 
 	expect(unscopedRead(compiled, 'isOff')?.binding.id).toBe(
 		'computed:StepperForwardTrigger.isOff',
@@ -82,7 +82,7 @@ test('the module-wide lookup answers only the last declarer, which is the defect
 });
 
 test('each template chunk slot reads the cell its own component declared', async () => {
-	const compiled = await compileModule('src/stepper.tsrx', FAMILY);
+	const compiled = await compileModule('src/stepper.tsui', FAMILY);
 	const residues = compiled.renderData.chunks.flatMap((chunk) =>
 		chunk.componentName
 			? (chunk.slots ?? []).flatMap((slot) =>
@@ -98,7 +98,7 @@ test('each template chunk slot reads the cell its own component declared', async
 });
 
 test('each host DOM update reads the cell its own component declared', async () => {
-	const compiled = await compileModule('src/stepper.tsrx', FAMILY);
+	const compiled = await compileModule('src/stepper.tsui', FAMILY);
 	const backHost = compiled.renderData.chunks
 		.find((chunk) => chunk.componentName === 'StepperBackTrigger')
 		?.hosts?.[0]?.hostNodeId;

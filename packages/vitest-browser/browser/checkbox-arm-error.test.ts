@@ -1,7 +1,7 @@
 import { renderSSR } from '@markless/vitest-browser';
 import { expect, test } from 'vitest';
-import ArmErrorApp from './fixtures/checkbox-arm-error.tsrx';
-import BaselineApp from './fixtures/arm-seed-baseline.tsrx';
+import ArmErrorApp from './fixtures/checkbox-arm-error.tsui';
+import BaselineApp from './fixtures/arm-seed-baseline.tsui';
 
 // T052: a part an @if arm holds seeds the widget when its arm is the taken one.
 // The compiler knows the seed and which arm chunk holds the part; only WHICH arm

@@ -16,7 +16,7 @@ import {
 it('keeps scenario editing outside the file tabs widget', () => {
 	const chrome = codePanelChrome({
 		scenario: 'accordion/basic',
-		panes: [{ value: 'source', label: 'basic.tsrx', markup: 'source' }],
+		panes: [{ value: 'source', label: 'basic.tsui', markup: 'source' }],
 		bar: '<select.root class="pg-bar-pick">Scenario</select.root>',
 		indent: '',
 	});
@@ -41,7 +41,7 @@ describe('playground source preview', () => {
 			const demo: DemoAnalysis = {
 				family,
 				stem: 'basic',
-				file: '/site/basic.tsrx',
+				file: '/site/basic.tsui',
 				source,
 				tag: `${family}.root`,
 				openingStart: prelude.length + 1,
@@ -70,7 +70,7 @@ describe('playground source preview', () => {
 				docs: [],
 				colourCss: '',
 				chromeCss: '',
-				sourceLabel: 'basic.tsrx',
+				sourceLabel: 'basic.tsui',
 				cssLabel: `${family}.css`,
 				cssLines: [],
 				sourceLines: source.split('\n').map((text, index) => ({
@@ -99,7 +99,7 @@ describe('playground source preview', () => {
 describe('generator controls', () => {
 	const dir = mkdtempSync(join(tmpdir(), 'ui-playground-'));
 	const demoFile = (name: string, source: string) => {
-		const file = join(dir, `${name}.tsrx`);
+		const file = join(dir, `${name}.tsui`);
 		writeFileSync(file, source);
 		return file;
 	};
@@ -134,7 +134,7 @@ describe('generator controls', () => {
 				docs: [],
 				colourCss: '',
 				chromeCss: '',
-				sourceLabel: 'basic.tsrx',
+				sourceLabel: 'basic.tsui',
 				cssLabel: 'x.css',
 				cssLines: [],
 				sourceLines: [{ id: '0', runs: [{ id: '0', text: displaySource(demo, slots) }] }],

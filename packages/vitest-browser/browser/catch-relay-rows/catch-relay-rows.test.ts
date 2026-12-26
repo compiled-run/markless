@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import { RelayLists } from './lists.tsrx';
+import { RelayLists } from './lists.tsui';
 import { server } from './server.ts';
 
 afterEach(() => {

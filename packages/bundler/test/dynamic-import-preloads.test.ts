@@ -46,7 +46,12 @@ describe('preloadDynamicImportDependencies', () => {
 		);
 		const chunks = [
 			page,
-			chunk('build/engine.js', 'import"./shared.js";', ['build/shared.js'], '/app/lib/engine.ts'),
+			chunk(
+				'build/engine.js',
+				'import"./shared.js";',
+				['build/shared.js'],
+				'/app/lib/engine.ts',
+			),
 			chunk('build/shared.js', 'export const s=1;'),
 		];
 		preloadDynamicImportDependencies(chunks);
@@ -75,7 +80,12 @@ describe('preloadDynamicImportDependencies', () => {
 		const page = chunk('build/page.js', 'export const go=()=>import("./engine.js");');
 		const chunks = [
 			page,
-			chunk('build/engine.js', 'import"./.shared.js";', ['build/.shared.js'], '/app/lib/engine.ts'),
+			chunk(
+				'build/engine.js',
+				'import"./.shared.js";',
+				['build/.shared.js'],
+				'/app/lib/engine.ts',
+			),
 			chunk('build/.shared.js', 'export const s=1;'),
 		];
 		preloadDynamicImportDependencies(chunks);
@@ -95,7 +105,12 @@ describe('preloadDynamicImportDependencies', () => {
 			);
 			const chunks = [
 				page,
-				chunk('build/engine.js', 'import"./shared.js";', ['build/shared.js'], '/app/lib/engine.ts'),
+				chunk(
+					'build/engine.js',
+					'import"./shared.js";',
+					['build/shared.js'],
+					'/app/lib/engine.ts',
+				),
 				chunk('build/shared.js', 'export const s=1;'),
 			];
 			const before = page.code;
@@ -122,7 +137,7 @@ describe('preloadDynamicImportDependencies', () => {
 				'build/resume.js',
 				'import"./shared.js";',
 				['build/shared.js'],
-				'\0virtual:markless:resume:/app/pages/index.tsrx',
+				'\0virtual:markless:resume:/app/pages/index.tsui',
 			),
 			chunk('build/shared.js', 'export const s=1;'),
 		];

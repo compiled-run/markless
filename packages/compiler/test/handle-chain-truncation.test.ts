@@ -15,7 +15,7 @@ import { compileTsrxModule } from '../src/index.ts';
  */
 
 async function compile(source: string) {
-	return compileTsrxModule({ filename: 'src/Handles.tsrx', source, symbols: [] });
+	return compileTsrxModule({ filename: 'src/Handles.tsui', source, symbols: [] });
 }
 
 function eventSymbolSources(result: Awaited<ReturnType<typeof compile>>) {
@@ -223,7 +223,7 @@ export function Trigger() @{
 	expect(result.symbolModules.diagnostics).toEqual([]);
 	expect(eventSymbolSources(result)).toEqual([
 		expect.stringContaining(
-			'context.getElementHandle("shared:src/Handles.tsrx#tabs/element:panelEl")?.tagName.length',
+			'context.getElementHandle("shared:src/Handles.tsui#tabs/element:panelEl")?.tagName.length',
 		),
 	]);
 });

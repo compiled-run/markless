@@ -5,7 +5,7 @@ import { createPluginState, registerTransformArtifacts } from '../src/plugin-sta
 import { transformTsrxModule } from '../src/transform.ts';
 import type { MarklessVirtualModule } from '../src/types.ts';
 
-const filename = '/workspace/app/pages/approvals.tsrx';
+const filename = '/workspace/app/pages/approvals.tsui';
 const page = `import { state } from '@markless/core';
 export default function Approvals() @{
 	let shown = state(0);
@@ -50,7 +50,7 @@ async function published() {
 		...result,
 		virtualModules: withResolverClaims(result.virtualModules, (claims) => [
 			...claims.slice(1),
-			'components/Quote.tsrx:symbol:0',
+			'components/Quote.tsui:symbol:0',
 		]),
 	};
 	return { state, input, resolver, edited };
@@ -67,7 +67,7 @@ test("a dev server's re-transform after an edit publishes the resolver's new cla
 	});
 
 	expect(state.virtualModules.get(resolver.id)?.symbolClaims).toContain(
-		'components/Quote.tsrx:symbol:0',
+		'components/Quote.tsui:symbol:0',
 	);
 });
 
@@ -97,8 +97,8 @@ test('after an edit the server and client transforms keep the claim set a fresh 
 	publish(client, claims.slice(1));
 	const edited = [
 		...claims.slice(1),
-		'components/Quote.tsrx:symbol:0',
-		'components/Quote.tsrx:symbol:1',
+		'components/Quote.tsui:symbol:0',
+		'components/Quote.tsui:symbol:1',
 	];
 
 	publish(server, edited);

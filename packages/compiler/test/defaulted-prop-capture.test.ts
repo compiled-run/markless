@@ -30,7 +30,7 @@ export default function Board() @{
 
 async function derives(signature: string, read: string) {
 	const result = await compileTsrxModule({
-		filename: 'src/board.tsrx',
+		filename: 'src/board.tsui',
 		source: source(signature, read),
 		symbols: [],
 	});
@@ -71,7 +71,7 @@ test('the computed applying a default in a list row component reads the prop thr
 // One emitted body serves every use, so each use has to answer the read, or none may.
 async function usesOf(signature: string, uses: string, read = 'tag') {
 	const result = await compileTsrxModule({
-		filename: 'src/uses.tsrx',
+		filename: 'src/uses.tsui',
 		source: `import { computed, state } from '@markless/core';
 const stamp = () => 'now';
 function Tagged(${signature}) @{

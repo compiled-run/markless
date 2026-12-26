@@ -32,7 +32,7 @@ export function Search() @{
 `;
 
 async function definitions(source: string) {
-	const result = await compileTsrxModule({ filename: 'src/search.tsrx', source, symbols: [] });
+	const result = await compileTsrxModule({ filename: 'src/search.tsui', source, symbols: [] });
 	return result.publicRenderModule.componentDefinitions as ReadonlyArray<{
 		readonly name: string;
 		readonly propCaptures?: Readonly<Record<string, ReadonlyArray<string>>>;
@@ -56,7 +56,7 @@ test('a component its module does not compose carries no prop captures', async (
 
 test('a component prop computed from a prop two components share a name for reads its own component', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/tags.tsrx',
+		filename: 'src/tags.tsui',
 		source: `
 function Tag({ id }: { id: string }) @{ <b title={id}>{id}</b> }
 function First({ name }: { name: string }) @{ <i><Tag id={name + '-a'} /></i> }

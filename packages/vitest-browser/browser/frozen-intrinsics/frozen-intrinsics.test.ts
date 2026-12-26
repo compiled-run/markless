@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import { FrozenIntrinsicsPage } from './frozen-intrinsics-page.tsrx';
+import { FrozenIntrinsicsPage } from './frozen-intrinsics-page.tsui';
 
 // Lockdown-style hardening freezes the built-in prototypes for the rest of this file's frame.
 afterEach(() => cleanup());

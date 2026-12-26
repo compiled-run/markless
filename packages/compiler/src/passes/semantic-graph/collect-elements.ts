@@ -1,4 +1,4 @@
-import type { JSXIfExpression } from '@tsrx/yuku';
+import type { JSXIfExpression } from '@markless/yuku';
 import type {
 	JSXAttribute,
 	JSXAttributeItem,
@@ -7,8 +7,8 @@ import type {
 	JSXSpreadAttribute,
 	Node,
 	ObjectExpression,
-} from 'yuku';
-import { is } from 'yuku/utils';
+} from '@markless/yuku/yuku';
+import { is } from '@markless/yuku/yuku/utils';
 import { PROTOCOL_VISIBLE_EVENT_NAME } from '@markless/serializer';
 import { PROTOCOL_PASSIVE_GLOBAL_EVENT_TYPES } from '@markless/serializer/protocol-global-events';
 import {
@@ -776,7 +776,7 @@ function refuseUnroutedExpression(expression: Node, target: string, state: WalkS
 	walkNode(expression, (node) => {
 		// Markup values and writes each have their own diagnostic.
 		if (
-			/^(?:JSX|Element$|Fragment$|TSRX|AssignmentExpression$|UpdateExpression$)/.test(
+			/^(?:JSX|Element$|Fragment$|TSUI|AssignmentExpression$|UpdateExpression$)/.test(
 				String(node.type),
 			)
 		)

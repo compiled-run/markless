@@ -8,9 +8,12 @@ import {
 	type SourceFile,
 	type TSType,
 	type TSTypeParameterInstantiation,
-} from 'yuku';
-import { is, unwrap } from 'yuku/utils';
-import type { ProjectGraph } from '../../packages/analyzer/test-support/project-graph.ts';
+} from '@markless/yuku/yuku';
+import { is, unwrap } from '@markless/yuku/yuku/utils';
+import {
+	CODE_EXTENSIONS,
+	type ProjectGraph,
+} from '../../packages/analyzer/test-support/project-graph.ts';
 
 export const TYPE_RULES = ['any', 'asUnknownAs', 'openShape'] as const;
 export type TypeRule = (typeof TYPE_RULES)[number];
@@ -29,11 +32,8 @@ export type Remaining = { readonly node?: readonly string[] } & {
 	readonly [rule in TypeRule]?: number;
 };
 
-export type RemainingList = {
-	/** The one file that may use the host's own features to make a build faster, or null while there is none. */
-	readonly hostFile: string | null;
-	readonly files: { readonly [path: string]: Remaining };
-};
+/** The entries of the files that have any, by path. */
+export type RemainingFiles = { readonly [path: string]: Remaining };
 
 export type Problem = { readonly file: string; readonly line?: number; readonly message: string };
 
@@ -45,6 +45,8 @@ const SOURCE = /^packages\/(?:headless\/)?[^/]+\/src\//;
 const TEST = /\.(?:test|spec|browser|sr|voiceover|nvda)\.[cm]?[jt]sx?$/;
 /** `create-markless` writes a new app to disk, so the rule lets it use Node. */
 const MAY_USE_NODE = 'packages/cli/src/';
+/** The one file that may use the host's own features to make a build faster; null while there is none. */
+export const HOST_FILE: string | null = null;
 
 const TYPE_RULE_TEXT: Readonly<Record<TypeRule, string>> = {
 	any: 'any',
@@ -52,12 +54,12 @@ const TYPE_RULE_TEXT: Readonly<Record<TypeRule, string>> = {
 	openShape: '[key: string]: unknown or Record<string, unknown>',
 };
 
-/** The package source the rules cover: `packages/*\/src`, tests left out. */
-export function coveredFiles(graph: ProjectGraph): string[] {
-	return [...graph.analyzer.files.keys()]
-		.filter((path) => SOURCE.test(path) && !TEST.test(path))
-		.sort();
-}
+/** Whether the rules cover a file: `packages/*\/src`, tests left out. */
+export const isCovered = (path: string) =>
+	SOURCE.test(path) && !TEST.test(path) && CODE_EXTENSIONS.some((end) => path.endsWith(end));
+
+export const coveredFiles = (graph: ProjectGraph): string[] =>
+	[...graph.analyzer.files.keys()].filter(isCovered).sort();
 
 const isNodeModule = (specifier: string) =>
 	specifier.startsWith('node:') || BUILTINS.has(specifier);
@@ -189,8 +191,8 @@ export function findRuleBreaks(graph: ProjectGraph, hostFile: string | null): Fi
 	});
 }
 
-/** The findings as list entries: the exact entry each file must have. */
-export function remainingOf(findings: readonly Finding[]): RemainingList['files'] {
+/** What each file has, counted from its findings. */
+export function remainingOf(findings: readonly Finding[]): RemainingFiles {
 	const byFile = new Map<string, Finding[]>();
 	for (const finding of findings) {
 		const list = byFile.get(finding.file);
@@ -213,99 +215,50 @@ export function remainingOf(findings: readonly Finding[]): RemainingList['files'
 	return files;
 }
 
-/** Every way the list disagrees with the source: something new, or something gone that the list still allows. */
-export function checkAgainstList(findings: readonly Finding[], list: RemainingList): Problem[] {
-	const problems: Problem[] = [];
+const lost = (before: Remaining, now: Remaining, rule: TypeRule) =>
+	Math.max(0, (before[rule] ?? 0) - (now[rule] ?? 0));
+
+/**
+ * What the change adds. `before` holds every changed file the base had, `{}` when it was clean, with a renamed file
+ * under its new path. A file the base did not have may hold what the same change took out of other files, so splitting
+ * a file is fine.
+ */
+export function checkAgainstBase(findings: readonly Finding[], before: RemainingFiles): Problem[] {
 	const now = remainingOf(findings);
-	for (const [file, found] of Object.entries(now)) {
-		const listed = list.files[file] ?? {};
-		for (const what of found.node ?? []) {
-			if (listed.node?.includes(what)) continue;
+	const freedNode = new Set<string>();
+	const freed = { any: 0, asUnknownAs: 0, openShape: 0 };
+	for (const [file, had] of Object.entries(before)) {
+		const has = now[file] ?? {};
+		for (const what of had.node ?? []) if (!has.node?.includes(what)) freedNode.add(what);
+		for (const rule of TYPE_RULES) freed[rule] += lost(had, has, rule);
+	}
+	const problems: Problem[] = [];
+	for (const [file, has] of Object.entries(now)) {
+		const had = before[file];
+		for (const what of has.node ?? []) {
+			if (had ? had.node?.includes(what) : freedNode.has(what)) continue;
 			const first = findings.find((entry) => entry.file === file && entry.what === what);
 			problems.push({
 				file,
 				line: first?.line,
-				message: `uses Node's '${what}'. Package source does not depend on Node (see "No dependence on Node" in .ruler/AGENTS.md).`,
+				message: `now uses Node's '${what}'. Package source does not depend on Node (see "No dependence on Node" in .ruler/AGENTS.md).`,
 			});
 		}
 		for (const rule of TYPE_RULES) {
-			const count = found[rule] ?? 0;
-			const ceiling = listed[rule] ?? 0;
-			if (count <= ceiling) continue;
+			const count = has[rule] ?? 0;
+			const moved = had ? 0 : Math.min(count, freed[rule]);
+			freed[rule] -= moved;
+			const allowed = had ? (had[rule] ?? 0) : moved;
+			if (count <= allowed) continue;
 			const lines = findings
 				.filter((entry) => entry.file === file && entry.rule === rule)
 				.map(({ line }) => line);
 			problems.push({
 				file,
 				line: lines.at(-1),
-				message: `has ${count} '${TYPE_RULE_TEXT[rule]}' (lines ${lines.join(', ')}), and ${ceiling} is the most it may have. Write the type that is true (see "Strict types" in .ruler/AGENTS.md).`,
+				message: `has ${count} '${TYPE_RULE_TEXT[rule]}' (lines ${lines.join(', ')}), and ${had ? `had ${allowed} before` : `is a new file, which may have ${allowed}`}. Write the type that is true (see "Strict types" in .ruler/AGENTS.md).`,
 			});
 		}
 	}
-	for (const [file, listed] of Object.entries(list.files)) {
-		const found = now[file] ?? {};
-		const better = [
-			...(listed.node ?? [])
-				.filter((what) => !found.node?.includes(what))
-				.map((what) => `no longer uses '${what}'`),
-			...TYPE_RULES.filter((rule) => (found[rule] ?? 0) < (listed[rule] ?? 0)).map(
-				(rule) =>
-					`has ${found[rule] ?? 0} '${TYPE_RULE_TEXT[rule]}', and the list says ${listed[rule]}`,
-			),
-		];
-		if (better.length || !Object.keys(listed).length)
-			problems.push({
-				file,
-				message: `${better.join('; ') || 'has an empty entry'}. Run 'node scripts/ci/source-rules.mjs --write' and commit the shorter list.`,
-			});
-	}
 	return problems;
-}
-
-const covers = (allowed: Remaining, wanted: Remaining) =>
-	(wanted.node ?? []).every((what) => allowed.node?.includes(what)) &&
-	TYPE_RULES.every((rule) => (wanted[rule] ?? 0) <= (allowed[rule] ?? 0));
-
-/** Entries that allow more than the base's list did. A moved file may take along the entry of the path that is gone. */
-export function checkOnlyShorter(
-	list: RemainingList,
-	base: RemainingList,
-	exists: (path: string) => boolean,
-): Problem[] {
-	const freed = Object.entries(base.files).filter(([path]) => !exists(path));
-	const problems: Problem[] = [];
-	for (const [file, entry] of Object.entries(list.files)) {
-		if (covers(base.files[file] ?? {}, entry)) continue;
-		const moved = base.files[file]
-			? -1
-			: freed.findIndex(([, allowed]) => covers(allowed, entry));
-		if (moved >= 0) {
-			freed.splice(moved, 1);
-			continue;
-		}
-		problems.push({
-			file,
-			message:
-				'may do more in scripts/ci/source-rules-remaining.json than on main. That list only gets shorter: fix the file instead.',
-		});
-	}
-	return problems;
-}
-
-/** The list with everything that got better taken out. It never allows more than before. */
-export function shortened(list: RemainingList, findings: readonly Finding[]): RemainingList {
-	const now = remainingOf(findings);
-	const files: { [path: string]: Remaining } = {};
-	for (const [path, listed] of Object.entries(list.files)) {
-		const found = now[path] ?? {};
-		const node = (listed.node ?? []).filter((what) => found.node?.includes(what));
-		const counts: { [rule in TypeRule]?: number } = {};
-		for (const rule of TYPE_RULES) {
-			const count = Math.min(found[rule] ?? 0, listed[rule] ?? 0);
-			if (count) counts[rule] = count;
-		}
-		if (node.length || Object.keys(counts).length)
-			files[path] = { ...(node.length ? { node } : {}), ...counts };
-	}
-	return { hostFile: list.hostFile, files };
 }

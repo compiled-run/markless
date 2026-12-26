@@ -1,13 +1,6 @@
 import { expect, test } from 'vitest';
 import { createProjectGraph } from '../../packages/analyzer/test-support/project-graph.ts';
-import {
-	checkAgainstList,
-	checkOnlyShorter,
-	findRuleBreaks,
-	remainingOf,
-	shortened,
-	type RemainingList,
-} from './source-rules.ts';
+import { checkAgainstBase, findRuleBreaks, remainingOf } from './source-rules.ts';
 
 async function findings(files: Record<string, string>, hostFile: string | null = null) {
 	const graph = await createProjectGraph({
@@ -19,7 +12,6 @@ async function findings(files: Record<string, string>, hostFile: string | null =
 }
 const remaining = async (files: Record<string, string>, hostFile?: string) =>
 	remainingOf(await findings(files, hostFile));
-const listOf = (files: RemainingList['files']): RemainingList => ({ hostFile: null, files });
 
 test('every way to load a Node module counts, with or without node:', async () => {
 	expect(
@@ -146,7 +138,7 @@ test('loose types are counted from the syntax tree, a cast with its reason inclu
 				'export type Open = { type?: string; [key: string]: unknown };',
 				'export interface AlsoOpen { readonly [name: string]: unknown }',
 			].join('\n'),
-			'packages/a/src/view.tsrx':
+			'packages/a/src/view.tsui':
 				'export function View({ item }: { item: any }) @{\n\t<p>{(item as unknown as { name: string }).name}</p>\n}\n',
 			'packages/a/src/fine.ts': [
 				"export const any = 'as unknown as any';",
@@ -158,71 +150,71 @@ test('loose types are counted from the syntax tree, a cast with its reason inclu
 		}),
 	).toEqual({
 		'packages/a/src/types.ts': { any: 2, asUnknownAs: 3, openShape: 2 },
-		'packages/a/src/view.tsrx': { any: 1, asUnknownAs: 1 },
+		'packages/a/src/view.tsui': { any: 1, asUnknownAs: 1 },
 	});
 });
 
-test('a listed file may keep what it has; anything more fails, and so does a new file', async () => {
-	const found = await findings({
-		'packages/a/src/old.ts':
-			"import 'node:fs';\nimport 'node:os';\nexport let a: any;\nexport let b: any;\n",
-		'packages/a/src/new.ts': 'export let a: any;\n',
-	});
-	const problems = checkAgainstList(
-		found,
-		listOf({ 'packages/a/src/old.ts': { node: ['node:fs'], any: 1 } }),
-	);
-	expect(problems.map(({ file, line }) => `${file}:${line}`)).toEqual([
+/** The files a change leaves with more than they may have, given each changed file's source before and after. */
+async function worse(before: Record<string, string>, after: Record<string, string>) {
+	const had = await remaining(before);
+	const all = Object.fromEntries(Object.keys(before).map((path) => [path, had[path] ?? {}]));
+	return checkAgainstBase(await findings(after), all).map(({ file, line }) => `${file}:${line}`);
+}
+
+test('a changed file may keep what it had; anything more fails', async () => {
+	const old = "import 'node:fs';\nexport let a: any;\n";
+	expect(await worse({ 'packages/a/src/a.ts': old }, { 'packages/a/src/a.ts': old })).toEqual([]);
+	expect(
+		await worse(
+			{ 'packages/a/src/a.ts': old },
+			{ 'packages/a/src/a.ts': `${old}import 'node:os';\nexport let b: any;\n` },
+		),
+	).toEqual(['packages/a/src/a.ts:3', 'packages/a/src/a.ts:4']);
+	expect(
+		await worse(
+			{ 'packages/a/src/a.ts': '' },
+			{ 'packages/a/src/a.ts': 'export let a: any;\n' },
+		),
+	).toEqual(['packages/a/src/a.ts:1']);
+});
+
+test('one kind gone does not pay for another, nor does another file for an old one', async () => {
+	expect(
+		await worse(
+			{ 'packages/a/src/a.ts': 'export let a: any;\n', 'packages/a/src/b.ts': '' },
+			{
+				'packages/a/src/a.ts': 'export type Open = Record<string, unknown>;\n',
+				'packages/a/src/b.ts': 'export let a: any;\n',
+			},
+		),
+	).toEqual(['packages/a/src/a.ts:1', 'packages/a/src/b.ts:1']);
+});
+
+test('a file that got better needs nothing else', async () => {
+	expect(
+		await worse(
+			{ 'packages/a/src/a.ts': "import 'node:fs';\nexport let a: any;\n" },
+			{ 'packages/a/src/a.ts': 'export let a: string;\n' },
+		),
+	).toEqual([]);
+});
+
+test('a new file starts at zero, but may hold what the change took out of other files', async () => {
+	const two = "import 'node:fs';\nexport let a: any;\nexport let b: any;\n";
+	const one = "import 'node:fs';\nexport let a: any;\n";
+	expect(await worse({}, { 'packages/a/src/new.ts': 'export let a: any;\n' })).toEqual([
 		'packages/a/src/new.ts:1',
-		'packages/a/src/old.ts:2',
-		'packages/a/src/old.ts:4',
-	]);
-	expect(checkAgainstList(found, listOf(remainingOf(found)))).toEqual([]);
-});
-
-test('a file that got better fails until its entry says so', async () => {
-	const found = await findings({ 'packages/a/src/better.ts': 'export let a: any;\n' });
-	const list = listOf({
-		'packages/a/src/better.ts': { node: ['node:fs'], any: 2 },
-		'packages/a/src/clean.ts': { any: 1 },
-		'packages/a/src/gone.ts': { node: ['process'] },
-	});
-	expect(checkAgainstList(found, list).map(({ file }) => file)).toEqual([
-		'packages/a/src/better.ts',
-		'packages/a/src/clean.ts',
-		'packages/a/src/gone.ts',
-	]);
-	const next = shortened(list, found);
-	expect(next.files).toEqual({ 'packages/a/src/better.ts': { any: 1 } });
-	expect(checkAgainstList(found, next)).toEqual([]);
-});
-
-test('--write never lets a file have more', async () => {
-	const found = await findings({
-		'packages/a/src/worse.ts': "import 'node:fs';\nexport let a: any;\nexport let b: any;\n",
-	});
-	expect(shortened(listOf({ 'packages/a/src/worse.ts': { any: 1 } }), found).files).toEqual({
-		'packages/a/src/worse.ts': { any: 1 },
-	});
-});
-
-test('the list may not allow more than main does, but a moved file takes its entry along', () => {
-	const base = listOf({
-		'packages/a/src/stays.ts': { any: 2 },
-		'packages/a/src/moved.ts': { node: ['node:fs'], any: 1 },
-	});
-	const exists = (path: string) => path !== 'packages/a/src/moved.ts';
-	const problemsOf = (files: RemainingList['files']) =>
-		checkOnlyShorter(listOf(files), base, exists).map(({ file }) => file);
-	expect(problemsOf({ 'packages/a/src/stays.ts': { any: 1 } })).toEqual([]);
-	expect(problemsOf({ 'packages/a/src/stays.ts': { any: 3 } })).toEqual([
-		'packages/a/src/stays.ts',
-	]);
-	expect(problemsOf({ 'packages/a/src/there.ts': { node: ['node:fs'] } })).toEqual([]);
-	expect(problemsOf({ 'packages/a/src/there.ts': { node: ['node:os'] } })).toEqual([
-		'packages/a/src/there.ts',
 	]);
 	expect(
-		problemsOf({ 'packages/a/src/one.ts': { any: 1 }, 'packages/a/src/two.ts': { any: 1 } }),
-	).toEqual(['packages/a/src/two.ts']);
+		await worse(
+			{ 'packages/a/src/a.ts': two },
+			{ 'packages/a/src/a.ts': 'export let a: any;\n', 'packages/a/src/half.ts': one },
+		),
+	).toEqual([]);
+	expect(
+		await worse(
+			{ 'packages/a/src/gone.ts': one },
+			{ 'packages/a/src/x.ts': one, 'packages/a/src/y.ts': 'export let a: any;\n' },
+		),
+	).toEqual(['packages/a/src/y.ts:1']);
 });

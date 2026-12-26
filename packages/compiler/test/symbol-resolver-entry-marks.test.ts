@@ -4,7 +4,7 @@ import { planSymbolResolver } from '../src/passes/symbol-resolver.ts';
 
 // The compiler decides which async values a handler marks busy from its entry, from its writes and each value's key inputs.
 async function entryMarksOf(source: string) {
-	const semanticGraph = await buildSemanticGraph({ filename: 'src/App.tsrx', source });
+	const semanticGraph = await buildSemanticGraph({ filename: 'src/App.tsui', source });
 	const stateLowering = lowerStateAccess({ semanticGraph });
 	const payloadArena = planPayloadArena({ semanticGraph, stateLowering });
 	const plan = planSymbolResolver({ semanticGraph, payloadArena, stateLowering });
@@ -77,7 +77,7 @@ export function App() @{
 
 // A handler on a component prop is a `callback-prop` symbol, and needs the same mark as an `event-handler`.
 async function callbackPropEntryMarksOf(source: string) {
-	const semanticGraph = await buildSemanticGraph({ filename: 'src/App.tsrx', source });
+	const semanticGraph = await buildSemanticGraph({ filename: 'src/App.tsui', source });
 	const stateLowering = lowerStateAccess({ semanticGraph });
 	const payloadArena = planPayloadArena({ semanticGraph, stateLowering });
 	const plan = planSymbolResolver({ semanticGraph, payloadArena, stateLowering });

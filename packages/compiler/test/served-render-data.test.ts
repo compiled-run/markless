@@ -3,7 +3,7 @@ import { compileTsrxModule } from '../src/index.ts';
 
 async function compile(name: string, source: string) {
 	const compiled = await compileTsrxModule({
-		filename: `/src/${name}.tsrx`,
+		filename: `/src/${name}.tsui`,
 		buildId: 'served-render-data',
 		resolverId: 'served-render-data',
 		symbols: [],
@@ -139,8 +139,8 @@ test('a child placed where the browser renders is named, so its full render data
 	const { compiled, served } = await compile(
 		'Board',
 		`import { state } from '@markless/core';
-import Card from './card.tsrx';
-import Badge from './badge.tsrx';
+import Card from './card.tsui';
+import Badge from './badge.tsui';
 export default function Board() @{
 	let cards = state([{ id: 'a' }]);
 	<main>

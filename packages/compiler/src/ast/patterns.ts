@@ -1,4 +1,4 @@
-import type { Identifier, Node } from 'yuku';
+import type { Identifier, Node } from '@markless/yuku/yuku';
 
 /** The identifiers a binding or assignment pattern names, in source order. */
 export function patternIdentifiers(pattern: Node | null | undefined): Identifier[] {

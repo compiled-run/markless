@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import Board from './board.tsrx';
-import ComposedBoard from './composed-board.tsrx';
-import ComposedCounterBoard from './composed-counter-board.tsrx';
+import Board from './board.tsui';
+import ComposedBoard from './composed-board.tsui';
+import ComposedCounterBoard from './composed-counter-board.tsui';
 import { resetNotes } from './notes-api.ts';
-import TwiceComposedBoard from './twice-composed-board.tsrx';
+import TwiceComposedBoard from './twice-composed-board.tsui';
 
 // A page that mounts its app as a child component: row handlers, a row-local @if and a form beside a @try list respond.
 beforeEach(() => resetNotes());

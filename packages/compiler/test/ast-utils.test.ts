@@ -22,8 +22,8 @@ test('AST helpers expose raw traversal and source-span utilities', () => {
 		'Identifier',
 	]);
 	expect(expressionSource(ast.right, source)).toBe('menu.title');
-	expect(sourceSpan(ast.left, 'src/App.tsrx')).toEqual({
-		filename: 'src/App.tsrx',
+	expect(sourceSpan(ast.left, 'src/App.tsui')).toEqual({
+		filename: 'src/App.tsui',
 		start: 0,
 		end: 5,
 	});

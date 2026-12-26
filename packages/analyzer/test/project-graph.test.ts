@@ -89,15 +89,15 @@ describe('module edges', () => {
 		]);
 	});
 
-	test('analyzes .tsrx modules in the same graph', async () => {
+	test('analyzes .tsui modules in the same graph', async () => {
 		const files = {
 			'pkg/src/count.ts': 'export const start = 0;',
-			'pkg/src/Counter.tsrx':
+			'pkg/src/Counter.tsui':
 				"import { start } from './count.ts';\nexport function Counter() @{\n\t<button>{start}</button>\n}\n",
-			'pkg/test/counter.test.ts': "import { Counter } from '../src/Counter.tsrx'; Counter;",
+			'pkg/test/counter.test.ts': "import { Counter } from '../src/Counter.tsui'; Counter;",
 		};
 		const graph = await graphOf({ files });
-		expect(graph.analyzer.files.get('pkg/src/Counter.tsrx')?.diagnostics).toEqual([]);
+		expect(graph.analyzer.files.get('pkg/src/Counter.tsui')?.diagnostics).toEqual([]);
 		expect(graph.affectedTests(['pkg/src/count.ts'], testsIn(files)).tests).toEqual([
 			'pkg/test/counter.test.ts',
 		]);
@@ -177,10 +177,10 @@ describe('module edges', () => {
 	});
 	test("a package.json imports entry links a #specifier to the file it maps to, from that package's files only", async () => {
 		const files = {
-			'app/components/filters.tsrx':
+			'app/components/filters.tsui':
 				"import { shout } from '#lib/format.ts'; export const f = shout;",
 			'app/lib/format.ts': 'export const shout = 1;',
-			'app/test/filters.test.ts': "import { f } from '#components/filters.tsrx'; f;",
+			'app/test/filters.test.ts': "import { f } from '#components/filters.tsui'; f;",
 			'other/test/other.test.ts': "import { x } from '#lib/format.ts'; x;",
 		};
 		const packages = [
@@ -288,20 +288,20 @@ describe('computed specifiers with static parts', () => {
 		const graph = await graphOf({
 			files: {
 				'router/entry.ts':
-					"export const docs = import.meta.glob(['/document.tsrx']);\n" +
+					"export const docs = import.meta.glob(['/document.tsui']);\n" +
 					"export const pages = import.meta.glob('./pages/*.ts');",
 				'router/pages/home.ts': 'export {};',
-				'site/document.tsrx': 'export function Document() @{\n\t<html />\n}\n',
+				'site/document.tsui': 'export function Document() @{\n\t<html />\n}\n',
 				'router/test/entry.test.ts': "import '../entry.ts';",
 			},
 		});
 		expect(graph.opaque.has('router/entry.ts')).toBe(false);
 		expect(graph.dependenciesOf('router/entry.ts').sort()).toEqual([
 			'router/pages/home.ts',
-			'site/document.tsrx',
+			'site/document.tsui',
 		]);
 		expect(
-			graph.affectedTests(['site/document.tsrx'], ['router/test/entry.test.ts']).tests,
+			graph.affectedTests(['site/document.tsui'], ['router/test/entry.test.ts']).tests,
 		).toEqual(['router/test/entry.test.ts']);
 	});
 
@@ -309,12 +309,12 @@ describe('computed specifiers with static parts', () => {
 		const graph = await graphOf({
 			files: {
 				'packages/router/src/entry.ts':
-					"export const pages = import.meta.glob('/pages/**/*.tsrx');\n" +
+					"export const pages = import.meta.glob('/pages/**/*.tsui');\n" +
 					"export const near = import.meta.glob('./parts/*.ts');",
 				'packages/router/src/parts/a.ts': 'export {};',
-				'website/pages/home.tsrx': 'export function Home() @{\n\t<p />\n}\n',
+				'website/pages/home.tsui': 'export function Home() @{\n\t<p />\n}\n',
 				'demos/app/src/entry.ts':
-					"export const pages = import.meta.glob('/pages/**/*.tsrx');",
+					"export const pages = import.meta.glob('/pages/**/*.tsui');",
 			},
 			packages: [
 				{ dir: 'packages/router', name: '@markless/router', exports: './src/entry.ts' },
@@ -325,7 +325,7 @@ describe('computed specifiers with static parts', () => {
 		expect(graph.dependenciesOf('packages/router/src/entry.ts')).toEqual([
 			'packages/router/src/parts/a.ts',
 		]);
-		expect(graph.dependenciesOf('demos/app/src/entry.ts')).toEqual(['website/pages/home.tsrx']);
+		expect(graph.dependenciesOf('demos/app/src/entry.ts')).toEqual(['website/pages/home.tsui']);
 	});
 
 	test('a workspace package prefix links every file in that package with the right ending', async () => {
@@ -571,7 +571,7 @@ describe('path rules', () => {
 		expect((await select(project, ['pkg/src/notes.md'])).tests).toEqual([
 			'pkg/test/notes.test.ts',
 		]);
-		expect((await select(project, ['website/pages/home.tsrx'])).tests).toEqual([
+		expect((await select(project, ['website/pages/home.tsui'])).tests).toEqual([
 			'packages/compiler/test/sync-policy/key-cancel-guard.test.ts',
 		]);
 		expect((await select(project, ['packages/web/test/fixtures/page.md'])).tests).toEqual([
@@ -593,7 +593,7 @@ describe('path rules', () => {
 			runAll: null,
 		});
 		expect(
-			(await select({ files }, ['packages/headless/components/test/fixtures/x.tsrx'])).tests,
+			(await select({ files }, ['packages/headless/components/test/fixtures/x.tsui'])).tests,
 		).toEqual(['packages/headless/components/test/menu.test.ts']);
 		expect((await select({ files }, ['packages/web/test/b.test.ts'])).tests).toEqual([
 			'packages/web/test/b.test.ts',
@@ -607,7 +607,7 @@ describe('path rules', () => {
 	});
 
 	test('demos changes run the test folders that read them from disk; website changes only follow imports', async () => {
-		expect((await select({ files }, ['demos/todomvc/src/App.tsrx'])).tests).toEqual([
+		expect((await select({ files }, ['demos/todomvc/src/App.tsui'])).tests).toEqual([
 			'packages/bundler/test/build.test.ts',
 			'packages/web/test/a.test.ts',
 			'packages/web/test/b.test.ts',
@@ -860,7 +860,7 @@ describe("this repo's declarations", () => {
 				).toEqual([fixtureTest, reaching]);
 			expect(
 				graph.affectedTests(
-					['packages/bundler/fixtures/vite-ssr-updates/src/root.tsrx'],
+					['packages/bundler/fixtures/vite-ssr-updates/src/root.tsui'],
 					tests,
 					{
 						ignoreUndeclaredImports: true,

@@ -1,6 +1,6 @@
-// TSRX static text is JSX text: line-break whitespace is layout, same-line whitespace is content.
+// TSUI static text is JSX text: line-break whitespace is layout, same-line whitespace is content.
 // The formatter reflows text on that assumption, so formatting must never change the page.
-import { format } from '@tsrx/oxc/format';
+import { format } from '@markless/oxc/format';
 import { expect, test } from 'vitest';
 import rootConfig from '../../../vite.config.ts';
 import { jsxTextValue } from '../src/ast/tsrx.ts';
@@ -9,7 +9,7 @@ import { compileTsrxModule } from '../src/index.ts';
 const HELPERS = /from '@markless\/web\/fns\/([^']+)'/g;
 
 async function serverRender(source: string): Promise<string> {
-	const compiled = await compileTsrxModule({ filename: 'src/Page.tsrx', source, symbols: [] });
+	const compiled = await compileTsrxModule({ filename: 'src/Page.tsui', source, symbols: [] });
 	expect(
 		compiled.semanticGraph.diagnostics.filter((diagnostic) => diagnostic.severity === 'error'),
 	).toEqual([]);
@@ -92,7 +92,7 @@ test('server-rendered text follows the JSX whitespace rule', async () => {
 
 test('client templates carry the same text as the server render', async () => {
 	const compiled = await compileTsrxModule({
-		filename: 'src/Page.tsrx',
+		filename: 'src/Page.tsui',
 		source: PAGE,
 		symbols: [],
 	});
@@ -122,7 +122,7 @@ export default function List() @{
 
 test('row templates drop line-break whitespace too', async () => {
 	const compiled = await compileTsrxModule({
-		filename: 'src/Page.tsrx',
+		filename: 'src/Page.tsui',
 		source: ROWS,
 		symbols: [],
 	});
@@ -143,7 +143,7 @@ export default function Crumbs() @{
 `;
 
 test('formatting a module with the repo formatter leaves its rendered HTML unchanged', async () => {
-	const formatted = await format('Crumbs.tsrx', UNFORMATTED, rootConfig.fmt ?? {});
+	const formatted = await format('Crumbs.tsui', UNFORMATTED, rootConfig.fmt ?? {});
 	expect(formatted.errors).toEqual([]);
 	expect(formatted.code).not.toBe(UNFORMATTED);
 	expect(formatted.code).toMatch(/<p>\n\s+Home/);

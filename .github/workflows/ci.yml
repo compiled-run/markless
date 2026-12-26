@@ -22,12 +22,18 @@ concurrency:
 permissions:
     contents: read
 
+# Git gives up on a transfer under 1 MB/s for 30 s, and the checkout action then connects again: 9 of 3,179 checkouts
+# on 2026-12-25 crawled for 5 to 10 minutes, the rest took 6 s.
+env:
+    GIT_HTTP_LOW_SPEED_LIMIT: '1000000'
+    GIT_HTTP_LOW_SPEED_TIME: '30'
+
 jobs:
     agent-files:
         runs-on: ${{ github.event_name == 'merge_group' && (contains(format(' {0} ', vars.MERGE_QUEUE_RUNNER_JOBS), ' agent-files ') && vars.MERGE_QUEUE_RUNNER || vars.MERGE_QUEUE_LINUX_RUNNER) || 'ubuntu-26.04' }}
         timeout-minutes: 10
         steps:
-            # Two commits: the source rules check reads a pull request's base from the merge's first parent.
+            # Two commits: the source rules check compares with the merge's first parent.
             - uses: actions/checkout@v4
               with:
                   persist-credentials: false
@@ -66,20 +72,18 @@ jobs:
             - name: Check that production packages know no library
               run: node scripts/ci/library-neutral.mjs
 
-            # "No dependence on Node" and "Strict types" in .ruler/AGENTS.md. What is left is listed in
-            # scripts/ci/source-rules-remaining.json, and the base comparison keeps that list from growing.
-            - name: Check that packages/*/src uses no Node and no loose types
+            # "No dependence on Node" and "Strict types" in .ruler/AGENTS.md: no changed file may have more than at the base.
+            - name: Check that packages/*/src gains no Node use and no loose types
               env:
-                  QUEUE_BASE: ${{ github.event.merge_group.base_sha }}
+                  # Not set in the commit hook and ci:local, where the script finds the base itself.
+                  BASE: ${{ github.event.merge_group.base_sha || 'HEAD^1' }}
               run: |
-                  base=""
-                  if [ -n "$QUEUE_BASE" ]; then
-                    git fetch --no-tags --depth=1 origin "$QUEUE_BASE"
-                    base="$QUEUE_BASE"
-                  elif [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
-                    base="$(git rev-parse HEAD^1)"
-                  fi
-                  node scripts/ci/source-rules.mjs ${base:+--base "$base"}
+                  if [ "${BASE:-HEAD^1}" != 'HEAD^1' ]; then git fetch --no-tags --depth=1 origin "$BASE"; fi
+                  node scripts/ci/source-rules.mjs ${BASE:+--base "$BASE"}
+
+            # Markless files end in .tsui and its parser and tools are @markless packages, checked on paths, manifests and the yuku project graph.
+            - name: Check that no .tsrx file and no @tsrx package is left
+              run: node scripts/ci/tsui-only.mjs
 
             # The website's build reads the committed error pages; only its dev server regenerates them.
             - name: Check the website's error pages match the error codes in packages/*/src
@@ -125,7 +129,7 @@ jobs:
             - name: Validate the CI workflow structure
               run: node scripts/ci/check-workflow.mjs .github/workflows/ci.yml
 
-            # TypeScript 7.1 over the root and website/, reading .tsrx through @tsrx/content-mapper.
+            # TypeScript 7.1 over the root and website/, reading .tsui through @markless/compiler.
             - name: Typecheck
               run: pnpm typecheck
 
@@ -272,7 +276,7 @@ jobs:
     # is a per-distro build (the ubuntu24 one needs ICU 74, which ubuntu26 lacks); WebKit rides along for the
     # node tests that drive both engines; the browsers sit beside the checkout, so a lint of the tree never sees them.
     # No lane needs this job: waiting on it cost a merge group a second runner queue (12 minutes on
-    # 2026-10-27), and only a Playwright bump misses the cache, when each lane installs its own copy.
+    # 2026-10-27), and only a Playwright bump or a new runner image misses a cache, when each lane installs its own copy.
     # Only main fills it: a cache saved by a pull request or merge-queue run is readable by that ref alone.
     prepare-playwright:
         needs: lanes
@@ -311,13 +315,18 @@ jobs:
                   path: ${{ github.workspace }}-ms-playwright
                   lookup-only: true
 
+            - name: Name this runner's image version
+              id: image
+              if: runner.environment == 'github-hosted'
+              run: echo "version=${ImageVersion:?}" >> "$GITHUB_OUTPUT"
+
             # Every lane installs Playwright's system libraries from these packages instead of the runner's
-            # apt mirror, which has stalled lanes for up to 20 minutes downloading the same 119 MB.
+            # apt mirror. A set fits one runner image version, so main saves a new one when the image changes.
             - name: Look up the cached Playwright system packages
               id: apt-cache
               uses: actions/cache/restore@v4
               with:
-                  key: playwright-apt-${{ runner.os }}-${{ needs.lanes.outputs.image_os }}-${{ needs.lanes.outputs.playwright_version }}
+                  key: playwright-apt-${{ runner.os }}-${{ needs.lanes.outputs.image_os }}-${{ needs.lanes.outputs.playwright_version }}-${{ steps.image.outputs.version }}
                   path: ${{ github.workspace }}-playwright-apt
                   lookup-only: true
 
@@ -348,32 +357,16 @@ jobs:
                   key: playwright-${{ runner.os }}-${{ needs.lanes.outputs.image_os }}-chromium-webkit-${{ needs.lanes.outputs.playwright_version }}
                   path: ${{ github.workspace }}-ms-playwright
 
-            # A new key starts from the newest older entry, so the mirror only serves what changed.
-            - name: Restore the previous Playwright system packages
-              if: steps.apt-cache.outputs.cache-hit != 'true'
-              uses: actions/cache/restore@v4
-              with:
-                  key: playwright-apt-${{ runner.os }}-${{ needs.lanes.outputs.image_os }}-${{ needs.lanes.outputs.playwright_version }}
-                  restore-keys: |
-                      playwright-apt-${{ runner.os }}-${{ needs.lanes.outputs.image_os }}-
-                  path: ${{ github.workspace }}-playwright-apt
-
             - name: Download the Playwright system packages
               if: steps.apt-cache.outputs.cache-hit != 'true'
               timeout-minutes: 10
-              run: |
-                  echo 'APT::Keep-Downloaded-Packages "true";' | sudo tee /etc/apt/apt.conf.d/99keep-downloaded-packages
-                  if compgen -G '${{ github.workspace }}-playwright-apt/*.deb' > /dev/null; then sudo cp ${{ github.workspace }}-playwright-apt/*.deb /var/cache/apt/archives/; fi
-                  sudo scripts/ci/apt-ubuntu-archive.sh
-                  pnpm --dir packages/vitest-browser exec playwright install-deps chromium webkit
-                  mkdir -p ${{ github.workspace }}-playwright-apt
-                  cp /var/cache/apt/archives/*.deb ${{ github.workspace }}-playwright-apt/
+              run: scripts/ci/playwright-packages.sh save
 
             - name: Save the Playwright system packages
               if: steps.apt-cache.outputs.cache-hit != 'true'
               uses: actions/cache/save@v4
               with:
-                  key: playwright-apt-${{ runner.os }}-${{ needs.lanes.outputs.image_os }}-${{ needs.lanes.outputs.playwright_version }}
+                  key: playwright-apt-${{ runner.os }}-${{ needs.lanes.outputs.image_os }}-${{ needs.lanes.outputs.playwright_version }}-${{ steps.image.outputs.version }}
                   path: ${{ github.workspace }}-playwright-apt
 
     # The steps that used to run back-to-back inside one 30-minute `test` job
@@ -382,7 +375,7 @@ jobs:
     # this file fails unless every lane succeeded, so the required status check
     # keeps its name and its meaning.
 
-    # Node vitest project, split by test file across three runners (~200 files).
+    # Node vitest project, its test files divided by measured time over four runners (scripts/ci/unit-shards.ts).
     # Its fixture tests launch Chromium and WebKit, so it restores the prepared browser cache.
     unit:
         runs-on: ubuntu-26.04
@@ -397,7 +390,7 @@ jobs:
         strategy:
             fail-fast: false
             matrix:
-                shard: ['1/3', '2/3', '3/3']
+                shard: ['1/4', '2/4', '3/4', '4/4']
         env:
             PLAYWRIGHT_BROWSERS_PATH: ${{ github.workspace }}-ms-playwright
             NPM_CONFIG_AUDIT: 'false'
@@ -447,20 +440,14 @@ jobs:
               id: apt-cache
               uses: actions/cache/restore@v4
               with:
-                  key: playwright-apt-${{ runner.os }}-${{ steps.lane.outputs.image_os }}-${{ steps.lane.outputs.playwright_version }}
+                  key: playwright-apt-${{ runner.os }}-${{ steps.lane.outputs.image_os }}-${{ steps.lane.outputs.playwright_version }}-${{ steps.lane.outputs.image_version }}
                   restore-keys: |
                       playwright-apt-${{ runner.os }}-${{ steps.lane.outputs.image_os }}-
                   path: ${{ github.workspace }}-playwright-apt
 
-            - name: Hand the cached system packages to apt
-              if: steps.lane.outputs.run == 'true' && (steps.apt-cache.outputs.cache-matched-key != '')
-              run: sudo cp ${{ github.workspace }}-playwright-apt/*.deb /var/cache/apt/archives/
-
             - name: Install Playwright system dependencies
               if: steps.lane.outputs.run == 'true'
-              run: |
-                  sudo scripts/ci/apt-ubuntu-archive.sh
-                  pnpm --dir packages/vitest-browser exec playwright install-deps chromium webkit
+              run: scripts/ci/playwright-packages.sh install chromium webkit
 
             - name: Install Playwright browsers for the node fixture tests
               if: steps.lane.outputs.run == 'true' && (steps.playwright-cache.outputs.cache-hit != 'true')
@@ -476,7 +463,7 @@ jobs:
               env:
                   MARKLESS_UNIT_BUDGET_OUT: ${{ runner.temp }}/unit-budget/measurement.json
                   MARKLESS_UNIT_BUDGET_SHARD: ${{ matrix.shard }}
-              run: node scripts/ci/unit-budget.mjs measure -- pnpm exec vp test --project node --shard=${{ matrix.shard }}
+              run: node scripts/ci/unit-budget.mjs measure -- pnpm exec vp test --project node --project compiler --shard=${{ matrix.shard }}
 
             - name: Upload the unit budget measurement
               if: steps.lane.outputs.run == 'true' && !cancelled()
@@ -543,7 +530,7 @@ jobs:
               if: steps.lane.outputs.run == 'true'
               run: pnpm install --frozen-lockfile
 
-            # The system libraries are per-runner, so install-deps always runs; the browser only downloads if the cache missed.
+            # The system libraries are per-runner, so they are always installed; the browser only downloads if the cache missed.
             - name: Restore the Playwright browser cache
               if: steps.lane.outputs.run == 'true'
               id: playwright-cache
@@ -557,20 +544,14 @@ jobs:
               id: apt-cache
               uses: actions/cache/restore@v4
               with:
-                  key: playwright-apt-${{ runner.os }}-${{ steps.lane.outputs.image_os }}-${{ steps.lane.outputs.playwright_version }}
+                  key: playwright-apt-${{ runner.os }}-${{ steps.lane.outputs.image_os }}-${{ steps.lane.outputs.playwright_version }}-${{ steps.lane.outputs.image_version }}
                   restore-keys: |
                       playwright-apt-${{ runner.os }}-${{ steps.lane.outputs.image_os }}-
                   path: ${{ github.workspace }}-playwright-apt
 
-            - name: Hand the cached system packages to apt
-              if: steps.lane.outputs.run == 'true' && runner.environment == 'github-hosted' && (steps.apt-cache.outputs.cache-matched-key != '')
-              run: sudo cp ${{ github.workspace }}-playwright-apt/*.deb /var/cache/apt/archives/
-
             - name: Install Playwright system dependencies
               if: steps.lane.outputs.run == 'true' && runner.environment == 'github-hosted'
-              run: |
-                  sudo scripts/ci/apt-ubuntu-archive.sh
-                  pnpm --dir packages/vitest-browser exec playwright install-deps chromium
+              run: scripts/ci/playwright-packages.sh install chromium
 
             - name: Install Playwright browsers for the vitest browser project
               if: steps.lane.outputs.run == 'true' && (steps.playwright-cache.outputs.cache-hit != 'true')
@@ -650,20 +631,14 @@ jobs:
               id: apt-cache
               uses: actions/cache/restore@v4
               with:
-                  key: playwright-apt-${{ runner.os }}-${{ steps.lane.outputs.image_os }}-${{ steps.lane.outputs.playwright_version }}
+                  key: playwright-apt-${{ runner.os }}-${{ steps.lane.outputs.image_os }}-${{ steps.lane.outputs.playwright_version }}-${{ steps.lane.outputs.image_version }}
                   restore-keys: |
                       playwright-apt-${{ runner.os }}-${{ steps.lane.outputs.image_os }}-
                   path: ${{ github.workspace }}-playwright-apt
 
-            - name: Hand the cached system packages to apt
-              if: steps.lane.outputs.run == 'true' && (steps.apt-cache.outputs.cache-matched-key != '')
-              run: sudo cp ${{ github.workspace }}-playwright-apt/*.deb /var/cache/apt/archives/
-
             - name: Install Playwright system dependencies
               if: steps.lane.outputs.run == 'true'
-              run: |
-                  sudo scripts/ci/apt-ubuntu-archive.sh
-                  pnpm --dir packages/vitest-browser exec playwright install-deps chromium
+              run: scripts/ci/playwright-packages.sh install chromium
 
             - name: Install Playwright browsers for the pipeline boxes
               if: steps.lane.outputs.run == 'true' && (steps.playwright-cache.outputs.cache-hit != 'true')
@@ -1047,20 +1022,14 @@ jobs:
               id: apt-cache
               uses: actions/cache/restore@v4
               with:
-                  key: playwright-apt-${{ runner.os }}-${{ steps.lane.outputs.image_os }}-${{ steps.lane.outputs.playwright_version }}
+                  key: playwright-apt-${{ runner.os }}-${{ steps.lane.outputs.image_os }}-${{ steps.lane.outputs.playwright_version }}-${{ steps.lane.outputs.image_version }}
                   restore-keys: |
                       playwright-apt-${{ runner.os }}-${{ steps.lane.outputs.image_os }}-
                   path: ${{ github.workspace }}-playwright-apt
 
-            - name: Hand the cached system packages to apt
-              if: steps.lane.outputs.run == 'true' && (steps.apt-cache.outputs.cache-matched-key != '')
-              run: sudo cp ${{ github.workspace }}-playwright-apt/*.deb /var/cache/apt/archives/
-
             - name: Install Playwright system dependencies
               if: steps.lane.outputs.run == 'true'
-              run: |
-                  sudo scripts/ci/apt-ubuntu-archive.sh
-                  pnpm --dir packages/vitest-browser exec playwright install-deps chromium
+              run: scripts/ci/playwright-packages.sh install chromium
 
             - name: Install Playwright browsers for the website boxes
               if: steps.lane.outputs.run == 'true' && (steps.playwright-cache.outputs.cache-hit != 'true')
@@ -1168,20 +1137,14 @@ jobs:
               id: apt-cache
               uses: actions/cache/restore@v4
               with:
-                  key: playwright-apt-${{ runner.os }}-${{ steps.lane.outputs.image_os }}-${{ steps.lane.outputs.playwright_version }}
+                  key: playwright-apt-${{ runner.os }}-${{ steps.lane.outputs.image_os }}-${{ steps.lane.outputs.playwright_version }}-${{ steps.lane.outputs.image_version }}
                   restore-keys: |
                       playwright-apt-${{ runner.os }}-${{ steps.lane.outputs.image_os }}-
                   path: ${{ github.workspace }}-playwright-apt
 
-            - name: Hand the cached system packages to apt
-              if: steps.lane.outputs.run == 'true' && runner.environment == 'github-hosted' && (steps.apt-cache.outputs.cache-matched-key != '')
-              run: sudo cp ${{ github.workspace }}-playwright-apt/*.deb /var/cache/apt/archives/
-
             - name: Install Playwright system dependencies
               if: steps.lane.outputs.run == 'true' && runner.environment == 'github-hosted'
-              run: |
-                  sudo scripts/ci/apt-ubuntu-archive.sh
-                  pnpm --dir packages/vitest-browser exec playwright install-deps chromium
+              run: scripts/ci/playwright-packages.sh install chromium
 
             - name: Install Playwright browsers for the perf guards
               if: steps.lane.outputs.run == 'true' && (steps.playwright-cache.outputs.cache-hit != 'true')
@@ -1280,20 +1243,14 @@ jobs:
               id: apt-cache
               uses: actions/cache/restore@v4
               with:
-                  key: playwright-apt-${{ runner.os }}-${{ steps.lane.outputs.image_os }}-${{ steps.lane.outputs.playwright_version }}
+                  key: playwright-apt-${{ runner.os }}-${{ steps.lane.outputs.image_os }}-${{ steps.lane.outputs.playwright_version }}-${{ steps.lane.outputs.image_version }}
                   restore-keys: |
                       playwright-apt-${{ runner.os }}-${{ steps.lane.outputs.image_os }}-
                   path: ${{ github.workspace }}-playwright-apt
 
-            - name: Hand the cached system packages to apt
-              if: steps.lane.outputs.run == 'true' && (steps.apt-cache.outputs.cache-matched-key != '')
-              run: sudo cp ${{ github.workspace }}-playwright-apt/*.deb /var/cache/apt/archives/
-
             - name: Install Playwright system dependencies
               if: steps.lane.outputs.run == 'true'
-              run: |
-                  sudo scripts/ci/apt-ubuntu-archive.sh
-                  pnpm --dir packages/vitest-browser exec playwright install-deps chromium
+              run: scripts/ci/playwright-packages.sh install chromium
 
             - name: Install Playwright browsers for the demo boxes
               if: steps.lane.outputs.run == 'true' && (steps.playwright-cache.outputs.cache-hit != 'true')
@@ -1520,7 +1477,9 @@ jobs:
             - name: Fetch main's recent history and the base this change is compared with
               env:
                   BASE: ${{ needs.changes.outputs.base }}
-              run: git fetch --no-tags --depth=200 origin +refs/heads/main:refs/remotes/origin/main ${BASE:+"$BASE"}
+              run: |
+                  fetch() { git fetch --no-tags --depth=200 origin +refs/heads/main:refs/remotes/origin/main ${BASE:+"$BASE"}; }
+                  fetch || fetch
 
             - name: Download the unit budget measurements
               uses: actions/download-artifact@v4
@@ -1985,7 +1944,7 @@ jobs:
                     base="$(git rev-parse HEAD^1)"
                   elif [ "$GITHUB_EVENT_NAME" = "merge_group" ]; then
                     base="${{ github.event.merge_group.base_sha }}"
-                    git fetch --no-tags --depth=1 origin "$base"
+                    git fetch --no-tags --depth=1 origin "$base" || git fetch --no-tags --depth=1 origin "$base"
                   elif [ "$GITHUB_EVENT_NAME" = "push" ] && [ -n "$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/ci.yml/runs?head_sha=${GITHUB_SHA}&event=merge_group&status=success&per_page=1" --jq '.workflow_runs[0].id // empty' || true)" ]; then
                     echo "the merge queue already benchmarked ${GITHUB_SHA}"
                     echo "bench=false" >> "$GITHUB_OUTPUT"
@@ -2076,7 +2035,7 @@ jobs:
 
             - name: Checkout benchmark baseline revision
               run: |
-                  git fetch --no-tags --depth=1 origin "$MARKLESS_BASE_SHA"
+                  git fetch --no-tags --depth=1 origin "$MARKLESS_BASE_SHA" || git fetch --no-tags --depth=1 origin "$MARKLESS_BASE_SHA"
                   git worktree add "$MARKLESS_BASE_REPO_ROOT" "$MARKLESS_BASE_SHA"
 
             - name: Install baseline Markless dependencies
@@ -2127,6 +2086,7 @@ jobs:
                   set -euo pipefail
                   mkdir -p "$MARKLESS_CI_TEMP/markless-jsfb"
                   digest() {
+                    node "$MARKLESS_REPO_ROOT/scripts/benchmarks/prepare-jsfb-markless.mjs" --jsfb-root "$JSFB_ROOT" --built-by "$1" >&2
                     MARKLESS_REPO_ROOT="$1" node --input-type=module -e "import { rebuildFrameworks } from './cli/rebuild-build-single.js'; if (!rebuildFrameworks(['keyed/markless'], true)) process.exit(1);" >&2
                     node "$MARKLESS_REPO_ROOT/scripts/benchmarks/jsfb-bundle-digest.mjs" digest frameworks/keyed/markless/dist "$1"
                   }
@@ -2168,6 +2128,7 @@ jobs:
                   run_side() {
                     side="$1"; bench="$2"; repo_root="$3"; results_dir="$4"; traces_dir="$5"
                     rm -rf webdriver-ts/results webdriver-ts/traces
+                    node "$MARKLESS_REPO_ROOT/scripts/benchmarks/prepare-jsfb-markless.mjs" --jsfb-root "$JSFB_ROOT" --built-by "$repo_root"
                     MARKLESS_REPO_ROOT="$repo_root" node --input-type=module -e "import { rebuildFrameworks } from './cli/rebuild-build-single.js'; if (!rebuildFrameworks(['keyed/markless'], true)) process.exit(1);"
                     CHROME_BIN="$(command -v google-chrome || command -v google-chrome-stable || command -v chromium-browser || echo /usr/bin/google-chrome)"
                     MARKLESS_REPO_ROOT="$repo_root" npm run bench -- \

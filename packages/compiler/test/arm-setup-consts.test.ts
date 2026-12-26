@@ -23,7 +23,7 @@ export function Search() @{
 }`;
 
 async function compile(arm: string) {
-	return compileTsrxModule({ filename: 'src/Search.tsrx', source: source(arm), symbols: [] });
+	return compileTsrxModule({ filename: 'src/Search.tsui', source: source(arm), symbols: [] });
 }
 
 test('a plain read of an @try arm const derives from its definition', async () => {

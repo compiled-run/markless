@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import ArmDynamicAttributes from './fixtures/arm-dynamic-attributes.tsrx';
+import ArmDynamicAttributes from './fixtures/arm-dynamic-attributes.tsui';
 import logo from './fixtures/arm-logo.svg';
 
 // An @if arm rebuilds from graph reads, so module values (imports, consts) it shows must survive the flip.

@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { MARKLESS_SOURCE_ID } from '@markless/compiler/source-files';
 import type { Plugin } from 'vite';
 import { scenes } from '../components/docs/anatomy/scenes.ts';
 import type { ApiManifest } from '../components/docs/api-derive/manifest.ts';
@@ -33,9 +34,9 @@ export function anatomy(): Plugin {
 		name: 'compiled-website:anatomy',
 		enforce: 'pre',
 		transform: {
-			filter: { id: /\.tsrx(?:$|\?)/ },
-			handler(source, id) {
-				if (!id.split('?', 1)[0]?.endsWith('.tsrx') || (!source.includes(directive) && !source.includes(treeDirective))) return;
+			filter: { id: MARKLESS_SOURCE_ID },
+			handler(source) {
+				if (!source.includes(directive) && !source.includes(treeDirective)) return;
 				this.addWatchFile(manifestFile);
 				const metadata = JSON.parse(readFileSync(manifestFile, 'utf8')) as ApiManifest;
 				const parts = Object.values(metadata).flatMap((family) => family.parts.map((part) => part.part));

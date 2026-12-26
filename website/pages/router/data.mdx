@@ -1,9 +1,9 @@
-import PageMeta from '../../components/page-meta.tsrx';
-import Collapsible from '../../components/docs/collapsible.tsrx';
-import SiteNavbar from '../../components/docs/navbar/site-navbar.tsrx';
-import Sidebar from '../../components/docs/sidebar.tsrx';
-import Subtitle from '../../components/docs/subtitle.tsrx';
-import StreamAnatomy from '../../components/figures/stream/stream-anatomy.tsrx';
+import PageMeta from '../../components/page-meta.tsui';
+import Collapsible from '../../components/docs/collapsible.tsui';
+import SiteNavbar from '../../components/docs/navbar/site-navbar.tsui';
+import Sidebar from '../../components/docs/sidebar.tsui';
+import Subtitle from '../../components/docs/subtitle.tsui';
+import StreamAnatomy from '../../components/figures/stream/stream-anatomy.tsui';
 
 <SiteNavbar />
 <Sidebar />
@@ -14,7 +14,7 @@ import StreamAnatomy from '../../components/figures/stream/stream-anatomy.tsrx';
 
 <Subtitle text="A page loads its data with async values inside @try, and the slow part arrives later in the same response." terms="values" />
 
-```tsrx title="pages/recipes/[name].tsrx"
+```tsrx title="pages/recipes/[name].tsui"
 import { computed, state } from '@markless/core';
 import type { PageProps } from '@markless/router';
 import { loadReviews } from '../../src/reviews.ts';
@@ -112,7 +112,7 @@ To write `#server/db.ts` instead of `../../server/db.ts`, declare the alias once
 }
 ```
 
-The build checks an aliased import like any other: browser code that imports `#server/db.ts` still stops it with `MARKLESS_SERVER_IN_BROWSER`. A `resolve.alias` in `vite.config.ts` works too, but TypeScript then needs the same alias again as tsconfig `paths`. To use tsconfig `paths` alone, set `resolve: { tsconfigPaths: true }` in `vite.config.ts` and add `"**/*.tsrx"` to the tsconfig's `include`. Vite applies `paths` only to files the tsconfig includes, and a folder entry such as `"pages"` covers no `.tsrx` file.
+The build checks an aliased import like any other: browser code that imports `#server/db.ts` still stops it with `MARKLESS_SERVER_IN_BROWSER`. A `resolve.alias` in `vite.config.ts` works too, but TypeScript then needs the same alias again as tsconfig `paths`. To use tsconfig `paths` alone, set `resolve: { tsconfigPaths: true }` in `vite.config.ts` and add `"**/*.tsui"` to the tsconfig's `include`. Vite applies `paths` only to files the tsconfig includes, and a folder entry such as `"pages"` covers no `.tsui` file.
 
 ## What the build can't check
 
@@ -171,7 +171,7 @@ Reload the recipe, then turn the database dial towards the snail and reload agai
 <StreamAnatomy />
 
 <Code steps={[{ label: 'Wait for the review to replace Loading reviews…', shows: 'Lovely and lemony' }, { label: 'Change `1500` to `4000`. Loading reviews… stays for four seconds, and the heading never waits.', source: 'slowReview(4000)' }]}>
-```tsrx title="reviews.tsrx"
+```tsrx title="reviews.tsui"
 import { computed } from '@markless/core';
 import { slowReview } from './slow.ts';
 

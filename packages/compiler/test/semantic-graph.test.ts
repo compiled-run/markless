@@ -8,17 +8,17 @@ import {
 
 test('records each import declaration in source order, stylesheets included and type-only ones left out', async () => {
 	const graph = await buildSemanticGraph({
-		filename: 'src/Page.tsrx',
+		filename: 'src/Page.tsui',
 		source: [
 			"import './first.css';",
 			"import type { Shape } from './shape';",
-			"import Card from './card.tsrx';",
+			"import Card from './card.tsui';",
 			"import './last.css';",
-			"import Card2 from './card.tsrx';",
+			"import Card2 from './card.tsui';",
 			'export default function Page() @{ <Card /> }',
 		].join('\n'),
 	});
-	expect(graph.importOrder).toEqual(['./first.css', './card.tsrx', './last.css']);
+	expect(graph.importOrder).toEqual(['./first.css', './card.tsui', './last.css']);
 });
 
 const source = `
@@ -217,7 +217,7 @@ export function App() @{
 
 const componentEdgeSource = `
 import { state } from '@markless/core';
-import { Player } from './Player.tsrx';
+import { Player } from './Player.tsui';
 export function App() @{
 	let current = state({ name: 'First' });
 	let playing = state(false);
@@ -227,7 +227,7 @@ export function App() @{
 
 const scopedComponentEdgeSource = `
 import { state } from '@markless/core';
-import { Row } from './Row.tsrx';
+import { Row } from './Row.tsui';
 export function App() @{
 	const open = state(true);
 	const rows = state([]);
@@ -237,7 +237,7 @@ export function App() @{
 
 test('buildSemanticGraph creates the first production compiler artifact', async () => {
 	const graph = await buildSemanticGraph({
-		filename: 'src/App.tsrx',
+		filename: 'src/App.tsui',
 		source,
 	});
 
@@ -308,7 +308,7 @@ test('buildSemanticGraph creates the first production compiler artifact', async 
 			target: 'marklessProps.label',
 			declarationKind: 'const',
 			sourceSpan: expect.objectContaining({
-				filename: 'src/App.tsrx',
+				filename: 'src/App.tsui',
 			}),
 		}),
 		{
@@ -317,7 +317,7 @@ test('buildSemanticGraph creates the first production compiler artifact', async 
 			target: 'menu.title',
 			declarationKind: 'const',
 			sourceSpan: expect.objectContaining({
-				filename: 'src/App.tsrx',
+				filename: 'src/App.tsui',
 			}),
 		},
 		{
@@ -326,7 +326,7 @@ test('buildSemanticGraph creates the first production compiler artifact', async 
 			target: 'menu.meta.label',
 			declarationKind: 'const',
 			sourceSpan: expect.objectContaining({
-				filename: 'src/App.tsrx',
+				filename: 'src/App.tsui',
 			}),
 		},
 		{
@@ -335,7 +335,7 @@ test('buildSemanticGraph creates the first production compiler artifact', async 
 			target: 'menu.title',
 			declarationKind: 'const',
 			sourceSpan: expect.objectContaining({
-				filename: 'src/App.tsrx',
+				filename: 'src/App.tsui',
 			}),
 		},
 		{
@@ -345,7 +345,7 @@ test('buildSemanticGraph creates the first production compiler artifact', async 
 			declarationKind: 'const',
 			excludedPaths: [['title']],
 			sourceSpan: expect.objectContaining({
-				filename: 'src/App.tsrx',
+				filename: 'src/App.tsui',
 			}),
 		},
 	]);
@@ -403,7 +403,7 @@ test('buildSemanticGraph creates the first production compiler artifact', async 
 });
 
 async function graphAndProtocolState(source: string) {
-	const semanticGraph = await buildSemanticGraph({ filename: 'src/App.tsrx', source });
+	const semanticGraph = await buildSemanticGraph({ filename: 'src/App.tsui', source });
 	const stateLowering = lowerStateAccess({ semanticGraph });
 	const payloadArena = planPayloadArena({ semanticGraph, stateLowering });
 	return {
@@ -496,20 +496,20 @@ test('buildSemanticGraph keeps stable component-body and module-scope creation a
 test('B905s2 helper-created state records call-site cells and keeps unsupported sites gated', async () => {
 	const [same, two, branch, cross] = await Promise.all([
 		buildSemanticGraph({
-			filename: 'src/HelperCounter.tsrx',
+			filename: 'src/HelperCounter.tsui',
 			source: `import { state } from '@markless/core'; function counterPair() { const n = state(3); return n; } export function App() @{ const count = counterPair(); <button onClick={() => count++}>{count}</button> }`,
 		}),
 		buildSemanticGraph({
-			filename: 'src/TwoCounters.tsrx',
+			filename: 'src/TwoCounters.tsui',
 			source: `import { state } from '@markless/core'; function counterPair() { const n = state(1); return n; } export function Left() @{ const left = counterPair(); <button onClick={() => left++}>{left}</button> } export function Right() @{ const right = counterPair(); <button onClick={() => right++}>{right}</button> }`,
 		}),
 		buildSemanticGraph({
-			filename: 'src/HelperBranch.tsrx',
+			filename: 'src/HelperBranch.tsui',
 			source: `import { state } from '@markless/core'; function makeToggle() { if (true) { const enabled = state(false); return enabled; } return false; } export function App() @{ const active = makeToggle(); <p>{active}</p> }`,
 		}),
 		buildSemanticGraph({
-			filename: 'src/App.tsrx',
-			source: `import { counterPair } from './helpers.tsrx'; export function App() @{ const count = counterPair(); <button onClick={() => count++}>{count}</button> }`,
+			filename: 'src/App.tsui',
+			source: `import { counterPair } from './helpers.tsui'; export function App() @{ const count = counterPair(); <button onClick={() => count++}>{count}</button> }`,
 		}),
 	]);
 
@@ -541,13 +541,13 @@ test('B905s2 helper-created state records call-site cells and keeps unsupported 
 	);
 });
 
-test('buildSemanticGraph records component edges from TSRX AST', async () => {
+test('buildSemanticGraph records component edges from TSUI AST', async () => {
 	const graph = await buildSemanticGraph({
-		filename: 'src/App.tsrx',
+		filename: 'src/App.tsui',
 		source: componentEdgeSource,
 	});
 	const scopedGraph = await buildSemanticGraph({
-		filename: 'src/App.tsrx',
+		filename: 'src/App.tsui',
 		source: scopedComponentEdgeSource,
 	});
 	const edge = graph.componentEdges[0];
@@ -555,7 +555,7 @@ test('buildSemanticGraph records component edges from TSRX AST', async () => {
 	expect(edge).toMatchObject({
 		parentComponentName: 'App',
 		childComponentName: 'Player',
-		importSource: './Player.tsrx',
+		importSource: './Player.tsui',
 	});
 	expect(edge?.props).toEqual(
 		expect.arrayContaining([
@@ -580,7 +580,7 @@ test('buildSemanticGraph records component edges from TSRX AST', async () => {
 
 test('component edges classify supported destructured callback parameters as callbacks', async () => {
 	const graph = await buildSemanticGraph({
-		filename: 'src/Callbacks.tsrx',
+		filename: 'src/Callbacks.tsui',
 		source: `
 function Child({ onObject, onArray }) @{
 	<button onClick={() => { onObject({ count: 1, source: 'object' }); onArray([2, 'array']); }}>Run</button>
@@ -612,7 +612,7 @@ export function App() @{
 
 test('B918 records element handle props and accepts same-module prop forwarding', async () => {
 	const graph = await buildSemanticGraph({
-		filename: 'src/ForwardedHandle.tsrx',
+		filename: 'src/ForwardedHandle.tsui',
 		source: `import { element } from '@markless/core'; function Field(props: { input: unknown }) @{ <input el={props.input} /> } export function App() @{ const field = element<HTMLInputElement | undefined>(); <section><Field input={field} /><button onClick={() => field.focus()}>Focus</button></section> }`,
 	});
 
@@ -644,15 +644,15 @@ test('B918 records element handle props and accepts same-module prop forwarding'
 
 test('B918 records element handle props on imported child edges', async () => {
 	const graph = await buildSemanticGraph({
-		filename: 'src/App.tsrx',
-		source: `import { element } from '@markless/core'; import { Field } from './Field.tsrx'; export function App() @{ const field = element<HTMLInputElement | undefined>(); <section><Field input={field} /><button onClick={() => field.focus()}>Focus</button></section> }`,
+		filename: 'src/App.tsui',
+		source: `import { element } from '@markless/core'; import { Field } from './Field.tsui'; export function App() @{ const field = element<HTMLInputElement | undefined>(); <section><Field input={field} /><button onClick={() => field.focus()}>Focus</button></section> }`,
 	});
 
 	expect(graph.diagnostics).toEqual([]);
 	expect(graph.componentEdges[0]).toEqual(
 		expect.objectContaining({
 			childComponentName: 'Field',
-			importSource: './Field.tsrx',
+			importSource: './Field.tsui',
 			props: [
 				expect.objectContaining({
 					name: 'input',
@@ -666,7 +666,7 @@ test('B918 records element handle props on imported child edges', async () => {
 
 test('buildSemanticGraph records keyed repeat structure across alternate host shapes', async () => {
 	const panelGraph = await buildSemanticGraph({
-		filename: 'src/Panels.tsrx',
+		filename: 'src/Panels.tsui',
 		source: keyedPanelSource,
 	});
 	const panelParent = panelGraph.hostNodes.find((hostNode) => hostNode.tagName === 'section');
@@ -687,7 +687,7 @@ test('buildSemanticGraph records keyed repeat structure across alternate host sh
 	]);
 
 	const listGraph = await buildSemanticGraph({
-		filename: 'src/ItemList.tsrx',
+		filename: 'src/ItemList.tsui',
 		source: keyedListSource,
 	});
 	const listParent = listGraph.hostNodes.find((hostNode) => hostNode.tagName === 'ul');
@@ -710,7 +710,7 @@ test('buildSemanticGraph records keyed repeat structure across alternate host sh
 
 test('buildSemanticGraph keeps keyed repeats registered when an index clause is authored', async () => {
 	const graph = await buildSemanticGraph({
-		filename: 'src/IndexedList.tsrx',
+		filename: 'src/IndexedList.tsui',
 		source: indexedKeyedListSource,
 	});
 	const parent = graph.hostNodes.find((hostNode) => hostNode.tagName === 'ul');
@@ -734,7 +734,7 @@ test('buildSemanticGraph keeps keyed repeats registered when an index clause is 
 
 test('buildSemanticGraph diagnoses dynamic repeats that omit a key', async () => {
 	const graph = await buildSemanticGraph({
-		filename: 'src/MissingKey.tsrx',
+		filename: 'src/MissingKey.tsui',
 		source: `
 import { state } from '@markless/core';
 
@@ -762,7 +762,7 @@ export function App() @{
 
 test('buildSemanticGraph accepts positional repeat keys and warns about slot identity', async () => {
 	const graph = await buildSemanticGraph({
-		filename: 'src/PositionKey.tsrx',
+		filename: 'src/PositionKey.tsui',
 		source: `
 import { state } from '@markless/core';
 
@@ -807,7 +807,7 @@ export function App() @{
 
 test('buildSemanticGraph diagnoses repeat keys that are not stable item identity', async () => {
 	const graph = await buildSemanticGraph({
-		filename: 'src/RandomKey.tsrx',
+		filename: 'src/RandomKey.tsui',
 		source: `
 import { state } from '@markless/core';
 
@@ -835,7 +835,7 @@ export function App() @{
 
 test('buildSemanticGraph recognizes arrow-function components', async () => {
 	const graph = await buildSemanticGraph({
-		filename: 'src/ArrowApp.tsrx',
+		filename: 'src/ArrowApp.tsui',
 		source: `
 import { state } from '@markless/core';
 
@@ -857,9 +857,9 @@ export const App = () => @{
 	expect(graph.hostNodes.map((host) => host.tagName)).toEqual(['main', 'button']);
 });
 
-test('buildSemanticGraph diagnoses TSRX submodules as unsupported', async () => {
+test('buildSemanticGraph diagnoses TSUI submodules as unsupported', async () => {
 	const graph = await buildSemanticGraph({
-		filename: 'src/ServerData.tsrx',
+		filename: 'src/ServerData.tsui',
 		source: `
 import { state } from '@markless/core';
 
@@ -887,7 +887,7 @@ export function App() @{
 			severity: 'error',
 			phase: 'semantic-graph',
 			passId: 'tsrx-semantic-graph',
-			primarySpan: expect.objectContaining({ filename: 'src/ServerData.tsrx' }),
+			primarySpan: expect.objectContaining({ filename: 'src/ServerData.tsui' }),
 			docsUrl: 'https://markless.dev/errors/MARKLESS_SUBMODULE_UNSUPPORTED',
 		}),
 		expect.objectContaining({
@@ -899,7 +899,7 @@ export function App() @{
 
 test('buildSemanticGraph records branch sites with anchor order shared with async boundaries', async () => {
 	const graph = await buildSemanticGraph({
-		filename: 'src/BranchSites.tsrx',
+		filename: 'src/BranchSites.tsui',
 		source: `
 import { state } from '@markless/core';
 
@@ -932,10 +932,10 @@ export function App() @{
 
 test('buildSemanticGraph records branch scopes for @switch cases', async () => {
 	const graph = await buildSemanticGraph({
-		filename: 'src/SwitchScopes.tsrx',
+		filename: 'src/SwitchScopes.tsui',
 		source: `
 import { state } from '@markless/core';
-import { Badge } from './Badge.tsrx';
+import { Badge } from './Badge.tsui';
 
 export function App() @{
 	let kind = state('a');
@@ -964,7 +964,7 @@ export function App() @{
 
 test('buildSemanticGraph records shared definitions and instance calls', async () => {
 	const graph = await buildSemanticGraph({
-		filename: 'src/session.tsrx',
+		filename: 'src/session.tsui',
 		source: sharedSource,
 	});
 	const sharedStart = sharedSource.indexOf('shared(() =>');
@@ -972,13 +972,13 @@ test('buildSemanticGraph records shared definitions and instance calls', async (
 
 	expect(graph.sharedDefinitions).toEqual([
 		expect.objectContaining({
-			id: 'shared:src/session.tsrx#session',
+			id: 'shared:src/session.tsui#session',
 			name: 'session',
 			exportedName: 'session',
 			scope: 'app',
 			factorySource: expect.stringContaining('const data = state'),
 			sourceSpan: {
-				filename: 'src/session.tsrx',
+				filename: 'src/session.tsui',
 				start: sharedStart,
 				end: sharedSource.indexOf(';\n\nexport function Header'),
 			},
@@ -986,13 +986,13 @@ test('buildSemanticGraph records shared definitions and instance calls', async (
 	]);
 	expect(graph.sharedInstances).toEqual([
 		{
-			definitionId: 'shared:src/session.tsrx#session',
+			definitionId: 'shared:src/session.tsui#session',
 			definitionName: 'session',
 			localName: 'currentSession',
 			componentName: 'Header',
 			source: 'session()',
 			sourceSpan: {
-				filename: 'src/session.tsrx',
+				filename: 'src/session.tsui',
 				start: instanceStart,
 				end: instanceStart + 'session()'.length,
 			},
@@ -1003,7 +1003,7 @@ test('buildSemanticGraph records shared definitions and instance calls', async (
 
 test('buildSemanticGraph records imported shared instance calls with stable source identity', async () => {
 	const importedSharedSource = `
-import { session as useSession } from './session.tsrx';
+import { session as useSession } from './session.tsui';
 
 export function Header() @{
 	const currentSession = useSession();
@@ -1012,7 +1012,7 @@ export function Header() @{
 }
 `;
 	const graph = await buildSemanticGraph({
-		filename: 'src/Header.tsrx',
+		filename: 'src/Header.tsui',
 		source: importedSharedSource,
 	});
 	const instanceStart = importedSharedSource.indexOf('useSession();');
@@ -1021,20 +1021,20 @@ export function Header() @{
 		{
 			localName: 'useSession',
 			importedName: 'session',
-			source: './session.tsrx',
+			source: './session.tsui',
 			kind: 'named',
 		},
 	]);
 	expect(graph.sharedDefinitions).toEqual([]);
 	expect(graph.sharedInstances).toEqual([
 		{
-			definitionId: 'shared:./session.tsrx#session',
+			definitionId: 'shared:./session.tsui#session',
 			definitionName: 'session',
 			localName: 'currentSession',
 			componentName: 'Header',
 			source: 'useSession()',
 			sourceSpan: {
-				filename: 'src/Header.tsrx',
+				filename: 'src/Header.tsui',
 				start: instanceStart,
 				end: instanceStart + 'useSession()'.length,
 			},
@@ -1045,7 +1045,7 @@ export function Header() @{
 
 test('buildSemanticGraph records same-module shared definition dependencies', async () => {
 	const graph = await buildSemanticGraph({
-		filename: 'src/cart.tsrx',
+		filename: 'src/cart.tsui',
 		source: sharedDependencySource,
 	});
 	const dependencyStart = sharedDependencySource.indexOf('session();');
@@ -1054,17 +1054,17 @@ test('buildSemanticGraph records same-module shared definition dependencies', as
 
 	expect(cart).toEqual(
 		expect.objectContaining({
-			id: 'shared:src/cart.tsrx#cart',
+			id: 'shared:src/cart.tsui#cart',
 			name: 'cart',
 			exportedName: 'cart',
 			scope: 'container',
 			dependencies: [
 				{
-					definitionId: 'shared:src/cart.tsrx#session',
+					definitionId: 'shared:src/cart.tsui#session',
 					definitionName: 'session',
 					source: 'session()',
 					sourceSpan: {
-						filename: 'src/cart.tsrx',
+						filename: 'src/cart.tsui',
 						start: dependencyStart,
 						end: dependencyStart + 'session()'.length,
 					},
@@ -1074,13 +1074,13 @@ test('buildSemanticGraph records same-module shared definition dependencies', as
 	);
 	expect(graph.sharedInstances).toEqual([
 		{
-			definitionId: 'shared:src/cart.tsrx#cart',
+			definitionId: 'shared:src/cart.tsui#cart',
 			definitionName: 'cart',
 			localName: 'activeCart',
 			componentName: 'CartButton',
 			source: 'cart()',
 			sourceSpan: {
-				filename: 'src/cart.tsrx',
+				filename: 'src/cart.tsui',
 				start: instanceStart,
 				end: instanceStart + 'cart()'.length,
 			},
@@ -1088,9 +1088,9 @@ test('buildSemanticGraph records same-module shared definition dependencies', as
 	]);
 	expect(graph.composedSharedInstances).toEqual([
 		expect.objectContaining({
-			definitionId: 'shared:src/cart.tsrx#session',
+			definitionId: 'shared:src/cart.tsui#session',
 			localName: 's',
-			composedBy: 'shared:src/cart.tsrx#cart',
+			composedBy: 'shared:src/cart.tsui#cart',
 		}),
 	]);
 	expect(graph.diagnostics).toEqual([]);
@@ -1098,17 +1098,17 @@ test('buildSemanticGraph records same-module shared definition dependencies', as
 
 test('buildSemanticGraph records graph bindings inside shared factories', async () => {
 	const graph = await buildSemanticGraph({
-		filename: 'src/session.tsrx',
+		filename: 'src/session.tsui',
 		source: sharedSource,
 	});
 
 	expect(graph.graphBindings).toEqual(
 		expect.arrayContaining([
 			expect.objectContaining({
-				id: 'shared:src/session.tsrx#session/state:data',
+				id: 'shared:src/session.tsui#session/state:data',
 				name: 'data',
 				kind: 'state',
-				sharedDefinitionId: 'shared:src/session.tsrx#session',
+				sharedDefinitionId: 'shared:src/session.tsui#session',
 				writable: true,
 				valueKind: 'object',
 				initialValue: {
@@ -1117,16 +1117,16 @@ test('buildSemanticGraph records graph bindings inside shared factories', async 
 				},
 			}),
 			expect.objectContaining({
-				id: 'shared:src/session.tsrx#session/computed:signedIn',
+				id: 'shared:src/session.tsui#session/computed:signedIn',
 				name: 'signedIn',
 				kind: 'computed',
-				sharedDefinitionId: 'shared:src/session.tsrx#session',
+				sharedDefinitionId: 'shared:src/session.tsui#session',
 				writable: false,
 				async: false,
 				dependencies: [
 					{
 						source: 'data.user',
-						graphNodeId: 'shared:src/session.tsrx#session/state:data',
+						graphNodeId: 'shared:src/session.tsui#session/state:data',
 						path: ['user'],
 						local: { name: 'data', members: ['user'] },
 					},
@@ -1140,21 +1140,21 @@ test('buildSemanticGraph records graph bindings inside shared factories', async 
 				kind: 'graph',
 				name: 'user',
 				source: '...data',
-				graphNodeId: 'shared:src/session.tsrx#session/state:data',
+				graphNodeId: 'shared:src/session.tsui#session/state:data',
 				path: ['user'],
 			}),
 			expect.objectContaining({
 				kind: 'graph',
 				name: 'status',
 				source: '...data',
-				graphNodeId: 'shared:src/session.tsrx#session/state:data',
+				graphNodeId: 'shared:src/session.tsui#session/state:data',
 				path: ['status'],
 			}),
 			expect.objectContaining({
 				kind: 'graph',
 				name: 'signedIn',
 				source: 'signedIn',
-				graphNodeId: 'shared:src/session.tsrx#session/computed:signedIn',
+				graphNodeId: 'shared:src/session.tsui#session/computed:signedIn',
 				path: [],
 			}),
 			expect.objectContaining({
@@ -1168,7 +1168,7 @@ test('buildSemanticGraph records graph bindings inside shared factories', async 
 		expect.arrayContaining([
 			expect.objectContaining({
 				source: 'data.user',
-				sharedDefinitionId: 'shared:src/session.tsrx#session',
+				sharedDefinitionId: 'shared:src/session.tsui#session',
 			}),
 		]),
 	);
@@ -1176,13 +1176,13 @@ test('buildSemanticGraph records graph bindings inside shared factories', async 
 		expect.arrayContaining([
 			expect.objectContaining({
 				target: 'data.user',
-				sharedDefinitionId: 'shared:src/session.tsrx#session',
+				sharedDefinitionId: 'shared:src/session.tsui#session',
 				operation: 'assign',
 				valueSource: 'null',
 			}),
 			expect.objectContaining({
 				target: 'data.status',
-				sharedDefinitionId: 'shared:src/session.tsrx#session',
+				sharedDefinitionId: 'shared:src/session.tsui#session',
 				operation: 'assign',
 				valueSource: "'anonymous'",
 			}),
@@ -1193,7 +1193,7 @@ test('buildSemanticGraph records graph bindings inside shared factories', async 
 
 test('buildSemanticGraph resolves a keyed repeat over a shared instance to its graph cell', async () => {
 	const graph = await buildSemanticGraph({
-		filename: 'src/List.tsrx',
+		filename: 'src/List.tsui',
 		source: sharedRepeatSource,
 	});
 	const parent = graph.hostNodes.find((hostNode) => hostNode.tagName === 'ul');
@@ -1209,7 +1209,7 @@ test('buildSemanticGraph resolves a keyed repeat over a shared instance to its g
 			collectionSource: 'box.items',
 			// Without this the repeat carried only `box.items`, and the SSR module
 			// re-emitted that into a scope with no `box`: a first-render ReferenceError.
-			collectionGraphNodeId: 'shared:src/List.tsrx#listBox/state:box',
+			collectionGraphNodeId: 'shared:src/List.tsui#listBox/state:box',
 			collectionPath: ['items'],
 			keySource: 'item.id',
 			keyPath: ['id'],
@@ -1219,7 +1219,7 @@ test('buildSemanticGraph resolves a keyed repeat over a shared instance to its g
 
 test('buildSemanticGraph refuses a keyed repeat whose shared instance exposes no cell for it', async () => {
 	const graph = await buildSemanticGraph({
-		filename: 'src/List.tsrx',
+		filename: 'src/List.tsui',
 		source: bareReturnRepeatSource,
 	});
 

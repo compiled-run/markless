@@ -64,7 +64,7 @@ async function printedModuleParses(
 ): Promise<{ parses: number; modules: number }> {
 	parses.bySource.clear();
 	const result = await compileTsrxModule({
-		filename: `src/Rows${rows}.tsrx`,
+		filename: `src/Rows${rows}.tsui`,
 		source: rowsSource(rows, salt),
 		symbols: [],
 	});

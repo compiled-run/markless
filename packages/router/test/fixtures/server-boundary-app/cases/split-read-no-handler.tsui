@@ -1,0 +1,7 @@
+import { QuoteReader } from '../components/quote-reader.tsui';
+
+export default function ReaderAlone() @{
+	<main>
+		<QuoteReader />
+	</main>
+}

@@ -1,9 +1,9 @@
 import { afterEach, expect, test } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import PickedPage from './picked-page.tsrx';
-import HandedPage from './handed-page.tsrx';
-import LoadedPage from './loaded-page.tsrx';
+import PickedPage from './picked-page.tsui';
+import HandedPage from './handed-page.tsui';
+import LoadedPage from './loaded-page.tsui';
 
 // The selected-row pattern the lists page recommends: the row gets plain props and works out `active` and its id itself.
 afterEach(cleanup);

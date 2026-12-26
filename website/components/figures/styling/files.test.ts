@@ -5,20 +5,20 @@ import { drawing } from './files.ts';
 
 const filesArt = drawing();
 const page = readFileSync(new URL('../../../pages/concepts/styling.mdx', import.meta.url), 'utf8');
-const piece = readFileSync(new URL('./files-anatomy.tsrx', import.meta.url), 'utf8');
+const piece = readFileSync(new URL('./files-anatomy.tsui', import.meta.url), 'utf8');
 const scopes = readFileSync(new URL('../../../../packages/compiler/src/passes/public-render/style-scopes.ts', import.meta.url), 'utf8');
 
 describe('two files that both style .card', () => {
 	it('hashes each file the way the compiler does', () => {
 		expect(scopes).toContain('return `mk-${hash.toString(36)}`;');
-		expect(scopeOf('src/a.tsrx')).toMatch(/^mk-[0-9a-z]+$/);
+		expect(scopeOf('src/a.tsui')).toMatch(/^mk-[0-9a-z]+$/);
 		expect(SCOPES[0]).not.toBe(SCOPES[1]);
 	});
 
 	it('steps and scrubs colours, and says which cards changed', () => {
 		expect(nextColour(4)).toBe(0);
 		expect(scrub(0, 100, 150)).toBe(2);
-		expect(describeRepaint(0, 1)).toBe('ProfileCard.tsrx painted its own .card sage. The other card, same class name, stayed put.');
+		expect(describeRepaint(0, 1)).toBe('ProfileCard.tsui painted its own .card sage. The other card, same class name, stayed put.');
 		expect(describeRepaint('global', 3)).toBe('global.css now paints every .card sky: both cards changed.');
 	});
 
@@ -35,7 +35,7 @@ describe('two files that both style .card', () => {
 	});
 
 	it('is on the Styling page under its own heading', () => {
-		expect(page).toContain("import FilesAnatomy from '../../components/figures/styling/files-anatomy.tsrx';");
+		expect(page).toContain("import FilesAnatomy from '../../components/figures/styling/files-anatomy.tsui';");
 		expect(page.indexOf('## Same name, different file')).toBeLessThan(page.indexOf('<FilesAnatomy />'));
 	});
 });

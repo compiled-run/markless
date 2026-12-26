@@ -8,7 +8,7 @@ const header = `import { computed, element, shared, state } from '@markless/core
 
 async function graphOf(body: string, importedModuleInterfaces?: Record<string, never>) {
 	return await buildSemanticGraph({
-		filename: 'src/App.tsrx',
+		filename: 'src/App.tsui',
 		source: header + body,
 		...(importedModuleInterfaces ? { importedModuleInterfaces } : {}),
 	});
@@ -110,16 +110,16 @@ export function App() @{
 
 test('children of an imported component count as present only when its interface says so', async () => {
 	const layout = await buildSemanticGraph({
-		filename: 'src/layout.tsrx',
+		filename: 'src/layout.tsui',
 		source: `export function Layout(props: { children?: unknown }) @{ <main>{props.children}</main> }`,
 	});
-	const app = `import { Layout } from './layout.tsrx';
+	const app = `import { Layout } from './layout.tsui';
 export function App() @{
 	const clip = element<HTMLVideoElement>();
 	<Layout><video el={clip} /></Layout>
 }`;
 
-	expect(absent(await graphOf(app, { './layout.tsrx': layout.moduleGraphInterface } as never))).toEqual([]);
+	expect(absent(await graphOf(app, { './layout.tsui': layout.moduleGraphInterface } as never))).toEqual([]);
 	expect(absent(await graphOf(app))).toHaveLength(1);
 });
 
@@ -141,18 +141,18 @@ export function Trigger() @{
 
 test('a factory adopted from another module is checked only where it is written', async () => {
 	const factory = await buildSemanticGraph({
-		filename: 'src/family.tsrx',
+		filename: 'src/family.tsui',
 		source: `${header}export const family = shared(() => { const triggerEl = element<HTMLButtonElement>(); return { triggerEl }; });`,
 	});
 	expect(absent(factory)).toHaveLength(1);
 
 	const consumer = await graphOf(
-		`import { family } from './family.tsrx';
+		`import { family } from './family.tsui';
 export function Trigger() @{
 	const f = family();
 	<button el={f.triggerEl}>Open</button>
 }`,
-		{ './family.tsrx': factory.moduleGraphInterface } as never,
+		{ './family.tsui': factory.moduleGraphInterface } as never,
 	);
 	expect(absent(consumer)).toEqual([]);
 });
@@ -206,7 +206,7 @@ test('element<T[] | undefined>() is refused: an array handle is never undefined'
 
 async function clickHandler(declaration: string) {
 	const result = await compileTsrxModule({
-		filename: 'src/App.tsrx',
+		filename: 'src/App.tsui',
 		source: `${header}export function App() @{
 	${declaration}
 	<><video el={clip} /><button onClick={() => clip?.play()}>Play</button></>

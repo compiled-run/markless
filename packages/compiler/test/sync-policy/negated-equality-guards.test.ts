@@ -24,7 +24,7 @@ export function Group() @{
 
 async function syncPolicyFor(guard: string) {
 	const semanticGraph = await buildSemanticGraph({
-		filename: 'src/Group.tsrx',
+		filename: 'src/Group.tsui',
 		source: groupModule(guard),
 	});
 
