@@ -258,3 +258,95 @@ export function App() @{
 		).diagnostics.filter((diagnostic) => diagnostic.severity === 'error'),
 	).toEqual([]);
 });
+
+const TALLY = `class Base { reset() { this.n = 0; } }
+class Tally extends Base {
+	n = 7;
+	list = [1];
+	add() { this.n++; }
+	bump() { this.n += 1; }
+	drop() { delete this.n; }
+	twice() { this.bump(); }
+	later() { [1].forEach(() => { this.n++; }); }
+	collect() { this.list.push(2); }
+	arrow = () => { this.n++; };
+	label() { return 'n' + this.n; }
+	both() { return this.label() + this.list.length; }
+	own() { const other = { n: 0, set() { this.n = 1; } }; other.set(); return other.n; }
+	static make() { return 1; }
+}`;
+const assigned = (press: string, initial = 'null', write = 'cart = new Tally()', prelude = TALLY) =>
+	component(
+		prelude,
+		initial,
+		`<main><button onClick={() => { ${press}; }}>go</button><button onClick={() => { ${write}; }}>set</button><p>{String(cart)}</p></main>`,
+	);
+
+test.each([
+	['named like a Set method', 'cart.add()'],
+	['that changes a field', 'cart.bump()'],
+	['that deletes a field', 'cart.drop()'],
+	['that calls another method that does', 'cart.twice()'],
+	['that changes a field in a callback', 'cart.later()'],
+	['that changes a list it holds', 'cart.collect()'],
+	['written as an arrow field', 'cart.arrow()'],
+	['of the class it extends', 'cart.reset()'],
+	['through ?.', 'cart?.bump()'],
+	['through !', 'cart!.bump()'],
+])('a method %s, on an instance a handler put in state, fails the build', async (_, call) => {
+	const { diagnostics, modules } = await compiled(assigned(call));
+	const refusal = diagnostics.find((item) => item.code === 'MARKLESS_STATE_CLASS_METHOD_CALL');
+	expect(refusal?.severity).toBe('error');
+	expect(refusal?.message).toContain(`\`${call}\``);
+	expect(refusal?.message).toContain('`Tally` instance state "cart"');
+	expect(modules.map((module) => module.source).join('\n')).not.toContain('graph.call(');
+});
+
+test.each([
+	['assigned with ??=', 'cart.bump()', 'null', 'cart ??= new Tally()'],
+	['in a field', 'cart.tally.bump()', '{ tally: null }', 'cart.tally = new Tally()'],
+	['inside a new object', 'cart.tally.bump()', 'null', 'cart = { tally: new Tally() }'],
+	['through a constant', 'cart.bump()', 'null', 'const next = new Tally(); cart = next'],
+])('the refusal follows an instance %s', async (_, press, initial, write) => {
+	expect(await codes(assigned(press, initial, write))).toContain('MARKLESS_STATE_CLASS_METHOD_CALL');
+});
+
+test.each([
+	['pushed into the list', 'lines.push(new Line())'],
+	['in a new list', 'lines = [new Line()]'],
+])('the refusal follows a row whose item is an instance %s', async (_, write) => {
+	expect(
+		await codes(`import { state } from '@markless/core';
+class Line { qty = 0; sku = 'a'; bump() { this.qty += 1; } }
+export function App() @{
+	let lines = state<Line[]>([]);
+	<main>
+		<button onClick={() => { ${write}; }}>add</button>
+		<ul>@for (const line of lines; key line.sku) { <li><button onClick={() => { line.bump(); }}>{line.qty}</button></li> }</ul>
+	</main>
+}`),
+	).toContain('MARKLESS_STATE_CLASS_METHOD_CALL');
+});
+
+test.each([
+	['changing its fields', 'cart.n++'],
+	['a method that only reads', "document.title = cart.label()"],
+	['a method that calls one that only reads', 'document.title = cart.both()'],
+	['a method that changes an object of its own', 'document.title = String(cart.own())'],
+])('%s on an instance a handler put in state builds', async (_, press) => {
+	expect((await codes(assigned(press))).filter((code) => code.startsWith('MARKLESS_STATE_CLASS'))).toEqual([]);
+});
+
+test.each([
+	['a browser object', 'cart.abort()', 'cart = new AbortController()', ''],
+	['a Map', "cart.set('a', 1)", 'cart = new Map()', ''],
+	['a plain object with a method name of its own', 'cart.bump = 1', 'cart = { bump: 0 }', ''],
+])('a call on %s a handler put in state builds', async (_, press, write, prelude) => {
+	expect((await codes(assigned(press, 'null', write, prelude))).filter((code) => code.startsWith('MARKLESS_STATE_CLASS'))).toEqual([]);
+});
+
+test('a name over the state is not the state the instance was put in', async () => {
+	expect(
+		await codes(assigned('[new Tally()].forEach((cart) => { cart.bump(); })')),
+	).not.toContain('MARKLESS_STATE_CLASS_METHOD_CALL');
+});
