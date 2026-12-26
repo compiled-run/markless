@@ -600,7 +600,12 @@ test('every starter type-checks exactly the files and folders it writes, with th
 		'test',
 		'vite.config.ts',
 	]);
-	expect(await includes('docs')).toEqual(['components', 'document.tsrx', 'vite.config.ts']);
+	expect(await includes('docs')).toEqual([
+		'components',
+		'document.tsrx',
+		'pages',
+		'vite.config.ts',
+	]);
 });
 
 test('generates app and full-stack status pages under pages', async () => {

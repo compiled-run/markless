@@ -269,7 +269,11 @@ export function marklessStreamedArms<Load extends SymbolLoader>(
 					cells: await Promise.all(
 						(arm.state?.cells ?? []).map(async (cell) => ({
 							graphNodeId: cell.graphNodeId,
-							value: await deserialize(cell.value as SerializedGraphPayload),
+							// A callback slot is served with no value, as in the shell's state.
+							value:
+								cell.value === undefined
+									? undefined
+									: await deserialize(cell.value as SerializedGraphPayload),
 						})),
 					),
 				};

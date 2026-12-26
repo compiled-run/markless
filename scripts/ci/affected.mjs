@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Picks the node-project unit tests a change can reach, from the yuku module graph. The pre-commit hook runs the pick and logs it.
+// Picks the unit tests a change can reach, from the yuku module graph. The pre-commit hook runs the pick and logs it.
 
 import { execFileSync } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
@@ -10,9 +10,9 @@ import {
 	isVersionOnlyManifestChange,
 	loadProjectGraph,
 } from '../../packages/analyzer/test-support/project-graph.ts';
+import { unitProjects } from './unit-projects.mjs';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
-const NODE_PROJECT = 'node';
 const SHADOW_LOG =
 	process.env.MARKLESS_AFFECTED_SHADOW_LOG ?? join(homedir(), '.markless/affected-shadow.jsonl');
 
@@ -27,7 +27,7 @@ const USAGE = `usage: node scripts/ci/affected.mjs (--staged | --base [<ref>] | 
   --with-heavy      keep the tests scripts/ci/heavy-tests.json declares (app builds, browser
                     launches); by default a selection leaves them to the PR's unit job. A runAll
                     selection always runs every test
-  --print           print the selected ${NODE_PROJECT}-project test files, or "ALL: <reason>"
+  --print           print the selected unit test files, or "ALL: <reason>"
   --json            print the selection as JSON (default)
   --shadow-log      append one line to ${SHADOW_LOG}: the selection, and the unit
                     job's failing files from its JSON report; never fails
@@ -41,34 +41,14 @@ const git = (...args) =>
 
 const lines = (text) => text.split('\n').filter(Boolean);
 
-/** The node project's test files and its include/exclude globs, as Vitest resolves them. */
-async function nodeProjectTests() {
-	const { createVitest } = await import('vitest/node');
-	const vitest = await createVitest(
-		'test',
-		{ project: [NODE_PROJECT], watch: false, run: true },
-		{},
-		{ stdout: process.stderr, stderr: process.stderr },
-	);
-	try {
-		const project = vitest.projects.find((candidate) => candidate.name === NODE_PROJECT);
-		if (!project) throw new Error(`Vitest has no "${NODE_PROJECT}" project`);
-		const { testFiles } = await project.globTestFiles();
-		return {
-			files: testFiles.map((file) => relative(repoRoot, file)).sort(),
-			include: [...project.config.include],
-			exclude: [...project.config.exclude],
-		};
-	} finally {
-		await vitest.close();
-	}
-}
-
-const testsInTree = (paths, { include, exclude }) =>
+const testsInTree = (paths, projects) =>
 	paths.filter(
 		(path) =>
-			include.some((glob) => matchesGlob(path, glob)) &&
-			!exclude.some((glob) => matchesGlob(path, glob)),
+			projects.some(
+				({ include, exclude }) =>
+					include.some((glob) => matchesGlob(path, glob)) &&
+					!exclude.some((glob) => matchesGlob(path, glob)),
+			),
 	);
 
 /** `git show <rev>:<path>`, or null when the path is absent at that revision. */
@@ -96,11 +76,12 @@ const versionOnlyManifests = (changed, before, after) =>
 
 async function select(changed, withHeavy, sources) {
 	const started = performance.now();
-	const [{ graph, buildMs, fileCount }, project] = await Promise.all([
+	const [{ graph, buildMs, fileCount }, projects] = await Promise.all([
 		loadProjectGraph(repoRoot),
-		nodeProjectTests(),
+		unitProjects(repoRoot),
 	]);
-	const selection = graph.affectedTests(changed, project.files, {
+	const files = projects.flatMap((project) => project.files).sort();
+	const selection = graph.affectedTests(changed, files, {
 		versionOnlyManifests: sources
 			? versionOnlyManifests(changed, sources.before, sources.after)
 			: undefined,
@@ -112,8 +93,8 @@ async function select(changed, withHeavy, sources) {
 		selected: tests && tests.filter((test) => !heavy.has(test)),
 		heavyLeftToCi: tests ? tests.filter((test) => heavy.has(test)) : [],
 		runAll: selection.runAll,
-		total: project.files.length,
-		undeclaredTests: graph.testsReachingUndeclaredImports(project.files).length,
+		total: files.length,
+		undeclaredTests: graph.testsReachingUndeclaredImports(files).length,
 		graphMs: Math.round(buildMs),
 		totalMs: Math.round(performance.now() - started),
 		graphFiles: fileCount,
@@ -180,7 +161,7 @@ const percentile = (values, fraction) => {
 };
 
 async function history(count, rev, durationsPath, durationsRoot = repoRoot) {
-	const project = await nodeProjectTests();
+	const projects = await unitProjects(repoRoot);
 	const durations = new Map();
 	if (durationsPath) {
 		const report = JSON.parse(readFileSync(durationsPath, 'utf8'));
@@ -199,7 +180,7 @@ async function history(count, rev, durationsPath, durationsRoot = repoRoot) {
 			git('diff-tree', '--no-commit-id', '--name-only', '-r', '-m', '--first-parent', sha),
 		);
 		const { graph, buildMs } = await loadProjectGraph(repoRoot, { rev: sha });
-		const tests = testsInTree(lines(git('ls-tree', '-r', '--name-only', sha)), project);
+		const tests = testsInTree(lines(git('ls-tree', '-r', '--name-only', sha)), projects);
 		const versionOnly = versionOnlyManifests(
 			changed,
 			(path) => showAt(`${sha}^`, path),
