@@ -71,7 +71,8 @@ async function build(app: string, pidLog: string, separate: boolean) {
 					.digest('hex'),
 			);
 		}
-	return { pids, files };
+	const compiles = (await readdir(join(app, 'node_modules/.vite/markless-compile'), { recursive: true })).sort();
+	return { pids, files, compiles };
 }
 
 // Nitro stamps its build time, and its public asset table lists each file's write time in completion order.
@@ -138,6 +139,8 @@ test(
 			const together = await build(app, pidLog, false);
 			expect(together.pids.client).toBe(String(process.pid));
 			expect(together.pids.ssr).toBe(String(process.pid));
+			// The server build finds what the client's process compiled.
+			expect(separate.compiles).toEqual(together.compiles);
 
 			expect(together.files.size).toBeGreaterThan(0);
 			expect(separate.files).toEqual(together.files);

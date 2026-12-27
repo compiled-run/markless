@@ -58,7 +58,7 @@ export async function decideSetupCalls(
 			? new Map<string, CallRuns>()
 			: await safely(labels[0]!, () =>
 					callRuns(context, importer, runnable, options, (plan, first) =>
-						worthSecondRun(plan, first, options),
+						worthSecondRun(context, plan, first, options),
 					),
 				);
 	return Promise.all(plans.map(async (plan, index): Promise<SetupDecision> => {
@@ -67,7 +67,7 @@ export async function decideSetupCalls(
 		const bounded = boundedRefusal(plan);
 		if (bounded) return { call: plan.label, chosen: false, reasons: [...plan.reasons, bounded] };
 		if (isDecision(runs)) return { ...runs, call: plan.label };
-		return safely(plan.label, () => decided(plan, runs.get(plan.codeKey)!, options));
+		return safely(plan.label, () => decided(context, plan, runs.get(plan.codeKey)!, options));
 	}));
 }
 
@@ -143,7 +143,9 @@ function firstRunRefusal(first: SetupRunOutput): SetupReason | null {
 	return null;
 }
 
-async function priced(plan: PlannedCall, first: Run, options: SetupDecideOptions): Promise<Priced> {
+async function priced(
+	context: LinkResolveContext,
+	plan: PlannedCall, first: Run, options: SetupDecideOptions): Promise<Priced> {
 	const stored = first.result;
 	const files = first.reads.map((read) => read.file!);
 	const key = (
@@ -168,7 +170,7 @@ async function priced(plan: PlannedCall, first: Run, options: SetupDecideOptions
 	const dataBytes = await Promise.all(
 		plan.reach.modules
 			.filter(isDataModule)
-			.map((module) => gzipBytes(options.sources.host.readText(module) ?? '')),
+			.map(async (module) => gzipBytes((await options.sources.textOf(context, module)) ?? '')),
 	);
 	const cost = storingSetupPays({
 		resultGzipBytes: await gzipBytes(stored),
@@ -183,17 +185,19 @@ async function priced(plan: PlannedCall, first: Run, options: SetupDecideOptions
 
 /** A second run only checks a result the first run says is worth storing. */
 export async function worthSecondRun(
+	context: LinkResolveContext,
 	plan: PlannedCall,
 	first: SetupRunOutput,
 	options: SetupDecideOptions,
 ): Promise<boolean> {
 	if (firstRunRefusal(first)) return false;
-	const price = await priced(plan, first as Run, options);
+	const price = await priced(context, plan, first as Run, options);
 	return !price.refusal && price.cost!.store;
 }
 
 // The first run's checks and the cost model, then the second run's check.
 async function decided(
+	context: LinkResolveContext,
 	plan: PlannedCall,
 	{ runs, reused }: CallRuns,
 	options: SetupDecideOptions,
@@ -205,7 +209,7 @@ async function decided(
 	const [first, second] = runs as readonly [SetupRunOutput, SetupRunOutput | undefined];
 	const refusal = firstRunRefusal(first);
 	if (refusal) return declined([refusal]);
-	const price = await priced(plan, first as Run, options);
+	const price = await priced(context, plan, first as Run, options);
 	const finished: SetupReason = {
 		basis: 'checked',
 		text: 'finished in the build host, and its result is plain data',

@@ -65,7 +65,7 @@ import { moduleRelayedProps, relayCancelDiagnostics } from './relayed-props.ts';
 import { callbackSlotPropsField, relayWidgetCallbackProps } from './widget-callback-relays.ts';
 import { elementOnlyAttributeDiagnostics } from './element-only-attributes.ts';
 import { armMaterialField } from './arm-material.ts';
-import { componentConstructReach, componentRootBoundary } from '../construct-reach.ts';
+import { componentConstructReach, componentRootBoundary, rowHolds } from '../construct-reach.ts';
 import { componentEdgeReads, pairedAsyncValues, showsAsyncChain } from '../paired-async-values.ts';
 import {
 	chunkElementCount,
@@ -88,6 +88,7 @@ import {
 	collectTemplateExpression,
 } from './collect-elements.ts';
 import { blockCancelFacts } from './block-cancels.ts';
+import { closedRowListFacts } from './closed-row-lists.ts';
 import { childrenAlwaysFacts } from './children-always.ts';
 import {
 	collectAssignment,
@@ -429,9 +430,14 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 			? { importedModuleInterfaces: input.importedModuleInterfaces }
 			: {}),
 	};
-	for (const [at, repeat] of graph.keyedRepeats.entries())
-		if (!chunkRootIsOneElement(constructReachInput, `repeat:${repeat.id}:row`))
-			graph.keyedRepeats[at] = { ...repeat, rowRange: true };
+	for (const [at, repeat] of graph.keyedRepeats.entries()) {
+		const rowChunkId = `repeat:${repeat.id}:row`;
+		graph.keyedRepeats[at] = {
+			...repeat,
+			...(chunkRootIsOneElement(constructReachInput, rowChunkId) ? {} : { rowRange: true as const }),
+			...rowHoldsField(rowHolds(constructReachInput, rowChunkId)),
+		};
+	}
 	// Published for a module that routes a roster count into one of these props:
 	// the count is a placeholder until the page composes, and only this module
 	// knows what its own components do with the value once it lands.
@@ -455,6 +461,7 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 	const blockCancels = blockCancelFacts(graph, childrenAlways, input.importedModuleInterfaces);
 	const liveSharedComponents = componentsWithLiveShared(graph, input.importedModuleInterfaces);
 	const rowComponents = componentsWithRows(graph, input.importedModuleInterfaces);
+	const closedRowLists = closedRowListFacts(graph, input.importedModuleInterfaces);
 	const sharedRecordComponents = componentsWithSharedRecords(graph, input.importedModuleInterfaces);
 	const widgetComponents = componentsWithWidgets(graph, input.importedModuleInterfaces);
 	const seedingComponents = componentsSeedingShared(graph, input.importedModuleInterfaces);
@@ -498,6 +505,7 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 		...(blockCancels.inBlock.size > 0
 			? { blockCancels: [...new Set([...blockCancels.inBlock.values()].flatMap((names) => [...names]))].sort() }
 			: {}),
+		...(closedRowLists.inRow ? { closedRowLists: true as const } : {}),
 		...(liveSharedComponents.size > 0 ? { liveShared: true as const } : {}),
 		...(sharedRecordComponents.size > 0 ? { holdsShared: true as const } : {}),
 		render: {
@@ -544,6 +552,7 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 							}),
 						),
 						constructReach: componentConstructReach(constructReachInput, root.id),
+						...rowHoldsField(rowHolds(constructReachInput, root.id, 'any')),
 						...(componentRootBoundary(constructReachInput, root.id)
 							? { rootBoundary: true as const }
 							: {}),
@@ -586,6 +595,8 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 							: {}),
 						...(liveSharedComponents.has(component.name) ? { liveShared: true as const } : {}),
 						...(rowComponents.has(component.name) ? { rows: true as const } : {}),
+						...(closedRowLists.components.has(component.name) ? { closedLists: true as const } : {}),
+						...(closedRowLists.childrenInRows.has(component.name) ? { childrenInRows: true as const } : {}),
 						...(sharedRecordComponents.has(component.name) ? { holdsShared: true as const } : {}),
 						...(widgetComponents.has(component.name) ? { widgets: true as const } : {}),
 						...(seedingComponents.has(component.name) ? { sharedSeeds: true as const } : {}),
@@ -1158,3 +1169,5 @@ function moduleAsyncPlanes(
 		...(unsent ? { unsent: true as const } : {}),
 	};
 }
+
+const rowHoldsField = (holds: ReturnType<typeof rowHolds>) => (holds ? { rowHolds: holds } : {});

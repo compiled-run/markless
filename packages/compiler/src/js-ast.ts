@@ -2,7 +2,7 @@ import { parse } from '@markless/yuku';
 import { TokenKind, walk, type Node, type NodeType, type Reference, type SourceFile } from '@markless/yuku/yuku';
 import { is } from '@markless/yuku/yuku/utils';
 import { marklessAttributeName } from '@markless/web/fns/attribute-name';
-import { lowerEmptyArms } from './ast/empty-arm.ts';
+import { settleMarkup } from './ast/empty-arm.ts';
 import { isMarklessSourceFile, refuseOldEnding } from './source-files.ts';
 
 export type Program = SourceFile['program'];
@@ -193,8 +193,8 @@ export type MarklessParseOptions = {
 	collect?: boolean;
 	/** Keep camelCase attribute names as written, for the type checker, rather than the real names they spell. */
 	authoredAttributeNames?: boolean;
-	/** Keep each `@for`'s `@empty` arm where it was written, for the type checker, rather than as the `@if` the compiler reads. */
-	authoredEmptyArms?: boolean;
+	/** Keep each `@for`'s `@empty` arm and the types around markup values as written, for the type checker, rather than as the compiler reads them. */
+	authoredMarkup?: boolean;
 	loose?: boolean;
 	errors?: MarklessCompileError[];
 	comments?: MarklessParserComment[];
@@ -540,7 +540,7 @@ function parseModuleWith(
 		preserveParens = true,
 		attachComments = outputComments !== undefined,
 		authoredAttributeNames = false,
-		authoredEmptyArms = false,
+		authoredMarkup = false,
 	} = options;
 	const result = parse(source, {
 		...languageOptions(lang),
@@ -574,7 +574,7 @@ function parseModuleWith(
 		if (fatal) throw fatal;
 	}
 	settleTemplateShapes(program, source, result.comments, !authoredAttributeNames);
-	if (!authoredEmptyArms) lowerEmptyArms(program, source);
+	if (!authoredMarkup) settleMarkup(program, source);
 	if (!cacheable) return program;
 	const shared = freezeParsedTrees ? deepFreeze(program) : program;
 	const byFile = parseCache.get(source) ?? new Map<string, Program>();

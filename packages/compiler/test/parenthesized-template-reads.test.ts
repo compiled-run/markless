@@ -48,11 +48,6 @@ test.each([
 		expected: 10,
 	},
 	{
-		markup: `<p onClick={() => count++}>{((mode))}</p>`,
-		values: { mode: 'z' },
-		expected: 'z',
-	},
-	{
 		markup: `<p onClick={() => count++}>{(mode || 'none').toUpperCase()}</p>`,
 		values: { mode: '' },
 		expected: 'NONE',
@@ -71,6 +66,15 @@ test.each([
 	expect(rest).toEqual([]);
 	expect(update?.graphNodeId).toMatch(/^computed:templateExpression:/);
 	expect(derive(result, update?.graphNodeId, values)).toEqual(expected);
+});
+
+test('a state alone in parentheses is followed as the state itself, with no derive', async () => {
+	const result = await compile(`<p onClick={() => count++}>{((mode))}</p>`);
+	expect(result.semanticGraph.diagnostics).toEqual([]);
+	const updates = result.protocolView.domUpdates.filter(
+		(candidate) => candidate.target?.kind === 'text' && candidate.source !== 'props.label',
+	);
+	expect(updates.map((update) => update.graphNodeId)).toEqual(['state:mode']);
 });
 
 test.each([
