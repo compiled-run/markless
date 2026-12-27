@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { messages, STRICT_OPTIONS, typeDiagnostics } from '../../../../scripts/test-utils/typescript.ts';
 import { CHECK, drawing, ERRORS, VARIANTS, wrap } from './editor.ts';
 import { compactArt } from '../ink/compact-path.ts';
@@ -14,6 +14,14 @@ const printed = (code: string) => {
 	const found = typeDiagnostics([file], STRICT_OPTIONS, new Map([[file, `${code}\nexport {};`]]));
 	return found.map((error, i) => ({ code: error.code, message: messages(found)[i] }));
 };
+
+// Starting TypeScript belongs to no test, so each test keeps its own limit.
+let size: ReturnType<typeof printed>;
+let titel: ReturnType<typeof printed>;
+beforeAll(() => {
+	size = printed('declare const size: string; export const width: number = size;');
+	titel = printed("const title = 'Hello'; void title; void titel;");
+}, 60_000);
 
 describe('type checking figure', () => {
 	it('draws the same scene twice', () => {
@@ -31,8 +39,8 @@ export const art: ReturnType<typeof drawing> = ${JSON.stringify(compactArt(art),
 
 	// The values came from running the type check on this card.tsui and avatar.tsui.
 	it('shows the messages TypeScript prints for these two mistakes', () => {
-		expect(ERRORS.size).toMatchObject(printed("declare const size: string; export const width: number = size;")[0]!);
-		expect(ERRORS.titel).toMatchObject(printed("const title = 'Hello'; void title; void titel;")[0]!);
+		expect(ERRORS.size).toMatchObject(size[0]!);
+		expect(ERRORS.titel).toMatchObject(titel[0]!);
 		expect(text(VARIANTS.size.wrong)).toContain('<Avatar size="large" />');
 		expect(text(VARIANTS.titel.wrong)).toContain('{titel}');
 	});
