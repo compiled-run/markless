@@ -18,12 +18,12 @@ import {
 	ssrModuleExportsKey,
 	type ModuleRunnerContext,
 } from 'vite/module-runner';
+import { fileUrlFor } from '../file-url.ts';
 import {
 	marklessVirtualModuleSourceFile,
 	stripEmittedTypes,
 	transformTsrxModule,
 } from '../transform.ts';
-import { fileUrlFor } from '../file-url.ts';
 import { moduleIdFor } from '../module-id.ts';
 import {
 	isSharedInlineSourcesModuleId,
