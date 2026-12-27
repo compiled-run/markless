@@ -49,6 +49,7 @@ export const tokenboxState = shared(
 			multiline: false,
 			triggers: [] as readonly string[],
 			name: '',
+			segments: [] as readonly TokenBoxSegment[],
 			reported: [] as readonly TokenBoxSegment[],
 			typed: undefined as readonly TokenBoxSegment[] | undefined,
 			landing: -1,
@@ -120,6 +121,7 @@ export const tokenboxState = shared(
 					label,
 				);
 				tokenbox.reported = edit.segments;
+				tokenbox.segments = edit.segments;
 				tokenbox.landing = edit.at;
 				tokenbox.trigger = undefined;
 				tokenbox.onChange?.(edit.segments);
@@ -133,6 +135,7 @@ export const tokenboxState = shared(
 				const next = withoutToken(current, value);
 				if (same(next, tokenbox.reported)) return;
 				tokenbox.reported = next;
+				tokenbox.segments = next;
 				tokenbox.onChange?.(next);
 			},
 
@@ -151,6 +154,7 @@ export const tokenboxState = shared(
 				const caret = selectionRange(surface);
 				const edit = textInto(current, caret?.start ?? end, caret?.end ?? end, flat);
 				tokenbox.reported = edit.segments;
+				tokenbox.segments = edit.segments;
 				tokenbox.landing = edit.at;
 				tokenbox.trigger = undefined;
 				tokenbox.onChange?.(edit.segments);
@@ -196,6 +200,7 @@ export function TokenBoxRoot({
 	tokenbox.name = name;
 	// Assigned straight across, never derived: a component body seeds a shared
 	// instance only from its own props or from constants.
+	tokenbox.segments = value ?? defaultValue ?? [];
 	tokenbox.reported = value ?? defaultValue ?? [];
 
 	<div

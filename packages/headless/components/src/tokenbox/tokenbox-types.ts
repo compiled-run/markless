@@ -128,6 +128,8 @@ export type TokenBoxInstanceState = Seeded<
 	TokenBoxRootProps,
 	'disabled' | 'required' | 'invalid' | 'multiline' | 'triggers' | 'name'
 > & {
+	/** The value as the page or the family last wrote it, without what was typed since. */
+	segments: readonly TokenBoxSegment[];
 	/**
 	 * The value as it stands right now, including text the browser has typed into
 	 * the surface. This is what `tokenbox.field` submits and what a consumer's own
