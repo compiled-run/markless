@@ -13,7 +13,7 @@ describe('lowerRouteAnchors', () => {
 
 	it("refuses a pattern none of the block's pages has, in the file that links to it", () => {
 		expect(lowerRouteAnchors([home(`<a href="/blgo/[slug]" params={{ slug: 'x' }}>Post</a>`), post])).toEqual({
-			problems: [{ file: 'pages/index.tsui', line: 0, column: 0, message: 'Typed route error: /blgo/[slug] does not match any route in pages/.' }],
+			problems: [{ file: 'pages/index.tsui', line: 0, column: 0, message: 'Typed route error: /blgo/[slug] does not match any route in pages/. Did you mean /blog/[slug]?' }],
 		});
 	});
 

@@ -18,6 +18,8 @@ export interface PackedPackage {
 /** An npm registry that serves the packed packages and sends every other request to npmjs.org. */
 export async function servePackedRegistry(
 	packages: readonly PackedPackage[],
+	// Old enough for a package manager that holds back fresh releases.
+	releasedAt = '2020-01-01T00:00:00.000Z',
 ): Promise<{ readonly url: string; close(): Promise<void> }> {
 	const documents = new Map<string, (origin: string) => string>();
 	const tarballs = new Map<string, string>();
@@ -29,8 +31,7 @@ export async function servePackedRegistry(
 			JSON.stringify({
 				name: entry.name,
 				'dist-tags': { latest: entry.version },
-				// Old enough for a package manager that holds back fresh releases.
-				time: { [entry.version]: '2020-01-01T00:00:00.000Z' },
+				time: { [entry.version]: releasedAt },
 				versions: {
 					[entry.version]: {
 						...entry.manifest,

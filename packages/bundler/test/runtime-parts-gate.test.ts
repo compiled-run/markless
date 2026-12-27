@@ -53,14 +53,29 @@ test.each<[string, (gate: ReturnType<typeof createClientGraphGate>) => void]>([
 		},
 	],
 	['a compile that never ends', (gate) => void gate.compile(never)],
-])('%s holds the runtime for a while, not for good', async (_what, happens) => {
+])('%s holds the runtime and a waiting render data form for a while, not for good', async (_what, happens) => {
 	const gate = createClientGraphGate(() => ALL_PARTS, async () => {}, () => {});
 	happens(gate);
+	const form = vi.fn();
+	void gate.afterCallers('form', resolve).then(form);
 	expect(await letsGo(gate.hold('runtime', resolve))).toEqual(ALL_PARTS);
+	expect(form).toHaveBeenCalledOnce();
 });
 
 test('a module held after the decision gets it at once', async () => {
 	const gate = createClientGraphGate(() => ALL_PARTS, async () => {}, () => {});
 	gate.settle();
 	expect(await gate.hold('runtime', resolve)).toEqual(ALL_PARTS);
+});
+
+test('a form asked for after the others were let go, or after the build is over, does not wait', async () => {
+	const gate = createClientGraphGate(() => ALL_PARTS, async () => {}, () => {});
+	void gate.afterCallers('form', resolve);
+	await vi.advanceTimersByTimeAsync(60_000);
+	await gate.afterCallers('late form', resolve);
+	const over = createClientGraphGate(() => ALL_PARTS, async () => {}, () => {});
+	const waiting = over.afterCallers('form', never);
+	over.close();
+	await waiting;
+	await over.afterCallers('late form', never);
 });

@@ -10,7 +10,7 @@ function Chosen({ person, chosen }) @{ <q>@if (person.id === chosen) { <em>{pers
 function Word({ person, word }) @{ <q>@if (person.open) { <em>{word}</em> } @else { <b>shut</b> }</q> }
 function Pick({ person, onPick }) @{ <q>@if (person.open) { <button type="button" data-pick onClick={onPick}>pick</button> } @else { <b>shut</b> }</q> }
 
-// The two ways out the build warning names for an @if that page state changes among a row component's children.
+// An @if that page state changes among a row component's children, and two other ways to write it.
 export default function Page() @{
 	let people = state([{ id: 1, name: 'Ann', open: false }, { id: 2, name: 'Bo', open: false }, { id: 3, name: 'Cy', open: false }]);
 	let all = state(false);
@@ -23,6 +23,13 @@ export default function Page() @{
 		<button type="button" data-word onClick={() => { word += '!'; }}>word</button>
 		<button type="button" data-add onClick={() => { people = [...people, { id: 4, name: 'Di', open: true }]; }}>add</button>
 		<output>{chosen}</output>
+		<section data-way="children">
+			<ul data-shape="page state">@for (const p of people; key p.id) { <li><Frame>@if (all) { <em>{p.name}</em> } @else { <b>shut</b> }</Frame></li> }</ul>
+			<ul data-shape="item and page state">@for (const p of people; key p.id) { <li><Frame>@if (p.id === chosen) { <em>{p.name}</em> } @else { <b>shut</b> }</Frame></li> }</ul>
+			<ul data-shape="page text">@for (const p of people; key p.id) { <li><Frame>@if (p.open) { <em>{word}</em> } @else { <b>shut</b> }</Frame></li> }</ul>
+			<ul data-shape="press">@for (const p of people; key p.id) { <li><Frame>@if (p.open) { <button type="button" data-pick onClick={() => { chosen = p.id; }}>pick</button> } @else { <b>shut</b> }</Frame></li> }</ul>
+			<ul data-shape="row is the component">@for (const p of people; key p.id) { <Frame>@if (p.id === chosen) { <em>{p.name}</em> } @else { <b>shut</b> }</Frame> }</ul>
+		</section>
 		<section data-way="own component">
 			<ul data-shape="page state">@for (const p of people; key p.id) { <li><Frame><Details person={p} all={all} /></Frame></li> }</ul>
 			<ul data-shape="item and page state">@for (const p of people; key p.id) { <li><Frame><Chosen person={p} chosen={chosen} /></Frame></li> }</ul>

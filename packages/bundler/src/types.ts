@@ -76,6 +76,8 @@ export interface MarklessVirtualModule {
 	/** `render-data-records` only: the records themselves, for the build to list. */
 	compiledRecords?: ReadonlyArray<import('@markless/serializer').CompiledRecordSource>;
 	/** `render-data` only: what a route's build is known by, so a page can tell that its server runs another one. */
+	/** The render data of each child this render data imports, in the form it imports. */
+	renderDataChildren?: ReadonlyArray<string>;
 	wiring?: { readonly key: string; readonly children: ReadonlyArray<string>; readonly asksPage: boolean };
 	symbolClaims?: ReadonlyArray<string>;
 	/** A grouped symbol module: the symbols whose code it holds. */
@@ -98,6 +100,8 @@ export interface TransformTsrxModuleInput {
 	/** Root-relative id the compiler spells every minted id from; defaults to `filename`. */
 	moduleId?: string;
 	source: string;
+	/** The text of another module, for an error that points into it. */
+	textOf?: (file: string) => Promise<string | undefined>;
 	dev?: boolean;
 	importedModuleInterfaces?: SemanticGraphInput['importedModuleInterfaces'];
 	importedModuleConstants?: SemanticGraphInput['importedModuleConstants'];
@@ -354,8 +358,11 @@ export type MarklessRolldownPluginApi = {
 	writtenClientOutput: () => { readonly dir: string; readonly files: ReadonlyArray<string> } | undefined;
 	/** A fact of the last client build by asset name, such as `build/compiled-records.json`, for a later environment to read. */
 	clientBuildFact: (file: string) => string | undefined;
+	/** Keeps a fact of another plugin's with the client build's own, also when the client is built in a process of its own. */
+	handOnClientBuildFact: (file: string, source: string) => void;
 	unbuiltRows: () => boolean;
 	armWidgets: (linksNext?: boolean) => boolean;
+	blockCancels: () => boolean;
 	changingProps: () => ReadonlyMap<string, ChangingProps>;
 	runtimeDemandSources: () => Iterable<{
 		readonly source: string;
@@ -386,13 +393,13 @@ export type MarklessRolldownPluginApi = {
 };
 
 export type ClientBuildHandoff = {
+	/** The build facts later environments read, by asset name. */
+	readonly buildFacts: ReadonlyArray<readonly [string, string]>;
 	readonly resumeModuleUrls: ReadonlyArray<readonly [string, string]>;
 	readonly prerenderWakeModuleUrls: ReadonlyArray<readonly [string, string]>;
 	readonly settleModuleUrls: ReadonlyArray<readonly [string, string]>;
 	readonly prerenderWakeCapabilities: ReadonlyArray<readonly [string, boolean]>;
 	readonly styleClosures: ReadonlyArray<readonly [string, ReadonlyArray<string>]>;
 	readonly changingProps: ReadonlyArray<readonly [string, ChangingProps]>;
-	/** The build facts later environments read, by asset name. */
-	readonly buildFacts: ReadonlyArray<readonly [string, string]>;
 	readonly printedWarnings: import('./compiler-warnings.ts').PrintedCompilerWarnings;
 };

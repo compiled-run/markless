@@ -8,11 +8,7 @@ export type SyncPolicyGraph = {
 	read(graphNodeId: string, path?: ReadonlyArray<string>): unknown;
 };
 
-export type SyncPolicyDomEvent = {
-	readonly preventDefault?: () => void;
-	readonly stopPropagation?: () => void;
-	readonly [key: string]: unknown;
-};
+export type SyncPolicyDomEvent = Partial<Omit<Event, 'target' | 'composedPath'>>;
 
 export function runSyncPolicyActions(
 	policy: ProtocolSyncPolicy,
@@ -22,11 +18,11 @@ export function runSyncPolicyActions(
 	// The analyzer's in-place policy cancels only after every listener has run (serializer `isInPlaceSubmitPolicy`, not imported so it ships no module).
 	if (!('branches' in policy) && policy.when.type === 'submits-in-place') {
 		const methods = policy.when.methods ?? ['post'];
-		if (methods.includes('post')) inPlaceSubmission(event as unknown as SubmitEvent, true);
+		if (methods.includes('post')) inPlaceSubmission(event as SubmitEvent, true);
 		// The page's boot carries the GET check (IN_PLACE_NAVIGATION), so a page with no such form ships none of it.
 		if (methods.includes('get'))
 			(globalThis as { __mGo?: (event: SubmitEvent, later: true) => unknown }).__mGo?.(
-				event as unknown as SubmitEvent,
+				event as SubmitEvent,
 				true,
 			);
 		return;
@@ -60,7 +56,7 @@ function evaluateSyncPolicy(
 	if (condition.type === 'constant-truthy') return Boolean(condition.value);
 	if (condition.type === 'submits-in-place') return false;
 
-	return event[condition.field] === condition.value;
+	return (event as Record<string, unknown>)[condition.field] === condition.value;
 }
 
 function syncPolicyBranches(policy: ProtocolSyncPolicy): ReadonlyArray<ProtocolSyncPolicyBranch> {
@@ -94,7 +90,7 @@ export function inPlaceSubmission(event: SubmitEvent, later?: boolean): KeptSubm
 	const prototype = HTMLFormElement.prototype;
 	const own = (name: string) => Object.getOwnPropertyDescriptor(prototype, name)!.get!.call(form);
 	const chosen = (name: string, property: string) =>
-		by && by.hasAttribute('form' + name) ? (by as unknown as Record<string, string>)[property] : own(name);
+		by && by.hasAttribute('form' + name) ? (by as Submitter & Record<string, string>)[property] : own(name);
 	if (later) {
 		const marked = event as SubmitEvent & { __mKept?: Promise<KeptSubmission | undefined> };
 		if (marked.__mKept) return;

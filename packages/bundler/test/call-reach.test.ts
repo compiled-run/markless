@@ -4,6 +4,8 @@ import { join } from 'pathe';
 import { expect, test } from 'vitest';
 import { callReachOf } from '../src/hooks/call-reach.ts';
 import type { LinkResolveContext } from '../src/link-driver.ts';
+import { createModuleSources } from '../src/module-sources.ts';
+import { runtimeHost } from '../src/runtime-host.ts';
 
 const dir = mkdtempSync(join(tmpdir(), 'markless-call-reach-'));
 const setupFile = join(dir, 'setup.ts');
@@ -39,7 +41,7 @@ const context = {
 } as unknown as LinkResolveContext;
 
 test('a call is followed into a dependency package through the build resolver, and a file import runs no code', async () => {
-	const result = await callReachOf(context, setupFile, 'field');
+	const result = await callReachOf(context, createModuleSources(runtimeHost), setupFile, 'field');
 	expect(result.modules).toEqual([setupFile, sheetFile, packageFile]);
 	expect(result.hostReads).toEqual([]);
 	expect(result.unfollowable.map((entry) => `${entry.reason} ${entry.detail}`)).toEqual([

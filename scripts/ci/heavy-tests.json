@@ -41,19 +41,21 @@
 			"inProcess": true
 		},
 		{
-			"module": "packages/mobile/src/harness/ios.ts",
+			"module": "packages/mobile/src/harness/ios/ios.ts",
 			"why": "builds the iOS proof app and boots an iOS simulator"
 		},
 		{
-			"module": "packages/mobile/src/harness/android.ts",
+			"module": "packages/mobile/src/harness/android/android.ts",
 			"why": "builds the Android proof APK and boots an Android emulator"
 		}
 	],
 	"tests": [
 		"packages/bundler/test/arm-flip-same-task.test.ts",
 		"packages/bundler/test/browser-node-guard.test.ts",
+		"packages/bundler/test/browser-only-late-cancel.test.ts",
 		"packages/bundler/test/build-directory-independence.test.ts",
 		"packages/bundler/test/build-emit-burst.test.ts",
+		"packages/bundler/test/build-host.test.ts",
 		"packages/bundler/test/bundle-size-symbol-table.test.ts",
 		"packages/bundler/test/bundler-timings-notice.test.ts",
 		"packages/bundler/test/chunk-import-map.test.ts",
@@ -82,6 +84,7 @@
 		"packages/bundler/test/nested-child-compile-error.test.ts",
 		"packages/bundler/test/node-in-browser-fixture.test.ts",
 		"packages/bundler/test/old-ending.test.ts",
+		"packages/bundler/test/preload-cleanup-run.test.ts",
 		"packages/bundler/test/prerender-arm-children.test.ts",
 		"packages/bundler/test/prerender-inline-event-record.test.ts",
 		"packages/bundler/test/prerender-late-event-types.test.ts",
@@ -124,10 +127,11 @@
 		"packages/bundler/test/transform-memos-released.test.ts",
 		"packages/cli/test/starter-build.test.ts",
 		"packages/cli/test/starter-packed-install.test.ts",
-		"packages/mobile/test/app-server.test.ts",
-		"packages/mobile/test/harness-android-release-build.test.ts",
-		"packages/mobile/test/harness-release-build.test.ts",
+		"packages/mobile/test/harness/android-release-build.test.ts",
+		"packages/mobile/test/harness/app-server.test.ts",
+		"packages/mobile/test/harness/release-build.test.ts",
 		"packages/router/test/navigate-promise.test.ts",
+		"packages/router/test/page-fetch-build.test.ts",
 		"packages/router/test/vite/api-pages.test.ts",
 		"packages/router/test/vite/app-found-defects.test.ts",
 		"packages/router/test/vite/app-needs-no-nitro.test.ts",
@@ -155,6 +159,7 @@
 		"packages/router/test/vite/destructured-rows.test.ts",
 		"packages/router/test/vite/dev-added-page.test.ts",
 		"packages/router/test/vite/dev-assets-folder.test.ts",
+		"packages/router/test/vite/dev-edit-constant-slice.test.ts",
 		"packages/router/test/vite/dev-edit-shared-helper.test.ts",
 		"packages/router/test/vite/dev-worker-gap.test.ts",
 		"packages/router/test/vite/dev-worker-start.test.ts",
@@ -207,15 +212,20 @@
 		"packages/router/test/vite/migration-defects.test.ts",
 		"packages/router/test/vite/migration-shapes.test.ts",
 		"packages/router/test/vite/native-packing-build.test.ts",
+		"packages/router/test/vite/navigate-page-weight.test.ts",
 		"packages/router/test/vite/navigation-pending-deadline.test.ts",
 		"packages/router/test/vite/navigation-release.test.ts",
 		"packages/router/test/vite/navigation-restyle.test.ts",
 		"packages/router/test/vite/navigation-stream.test.ts",
 		"packages/router/test/vite/nested-rows-refresh.test.ts",
+		"packages/router/test/vite/one-render-data-form.test.ts",
 		"packages/router/test/vite/one-server-module.test.ts",
 		"packages/router/test/vite/overlay-dismiss.test.ts",
+		"packages/router/test/vite/own-element-built.test.ts",
 		"packages/router/test/vite/page-http.test.ts",
+		"packages/router/test/vite/page-imports-model.test.ts",
 		"packages/router/test/vite/page-region.test.ts",
+		"packages/router/test/vite/page-relative-fetch.test.ts",
 		"packages/router/test/vite/page-state-after-navigation.test.ts",
 		"packages/router/test/vite/page-url-prop.test.ts",
 		"packages/router/test/vite/palette-port.test.ts",
@@ -277,6 +287,7 @@
 		"packages/router/test/vite/stream-arm-adopted.test.ts",
 		"packages/router/test/vite/stream-settle-failure.test.ts",
 		"packages/router/test/vite/streamed-select-after-navigation.test.ts",
+		"packages/router/test/vite/submit-arm-wiring.test.ts",
 		"packages/router/test/vite/submit-hold-preload.test.ts",
 		"packages/router/test/vite/tabs-streamed-arm-built.test.ts",
 		"packages/router/test/vite/top-level-control-flow.test.ts",
@@ -359,6 +370,10 @@
 				"why": "reads the build's in-memory output (write: false) through plugins written in the test, which cannot cross a process boundary"
 			},
 			{
+				"test": "packages/bundler/test/preload-cleanup-run.test.ts",
+				"why": "bundles two plain modules with no Markless in them, and reads the in-memory output (write: false)"
+			},
+			{
 				"test": "packages/bundler/test/runtime-parts-rebuild.test.ts",
 				"why": "reads the build's in-memory output (write: false) through plugins written in the test, which cannot cross a process boundary"
 			},
@@ -413,6 +428,10 @@
 			{
 				"test": "packages/bundler/test/transform-memos-released.test.ts",
 				"why": "reads the compiler's in-process transform memos from a plugin"
+			},
+			{
+				"test": "packages/router/test/page-fetch-build.test.ts",
+				"why": "reads what the plugin decided in the state it was given, which cannot cross a process boundary; each build holds a few one-line files"
 			}
 		]
 	},
@@ -480,6 +499,24 @@
 				"why": "builds the music-player demo under its own demo lock, not the build slot, and serves it"
 			},
 			{
+				"test": "packages/bundler/test/prerender-arm-children.test.ts",
+				"peakMb": 1050,
+				"run": "51985799857",
+				"why": "builds through execFile, outside the build slot, and serves its app; its pages run in the shared Chromium, charged to no file"
+			},
+			{
+				"test": "packages/bundler/test/prerender-inline-event-record.test.ts",
+				"peakMb": 1110,
+				"run": "51985799857",
+				"why": "builds through execFile, outside the build slot, and serves its app; its pages run in the shared Chromium, charged to no file"
+			},
+			{
+				"test": "packages/bundler/test/prerender-late-event-types.test.ts",
+				"peakMb": 1058,
+				"run": "51985799857",
+				"why": "builds through execFile, outside the build slot, and serves its app; its pages run in the shared Chromium, charged to no file"
+			},
+			{
 				"test": "packages/bundler/test/prerender-wake-try.test.ts",
 				"peakMb": 1413,
 				"run": "51698889999",
@@ -501,6 +538,12 @@
 				"test": "packages/bundler/test/ssr-arm-nested-rows-fixture.test.ts",
 				"peakMb": 1475,
 				"run": "44721932991",
+				"why": "builds through execFile, outside the build slot, and serves its app; its pages run in the shared Chromium, charged to no file"
+			},
+			{
+				"test": "packages/bundler/test/ssr-body-local-rows-fixture.test.ts",
+				"peakMb": 1048,
+				"run": "51985799857",
 				"why": "builds through execFile, outside the build slot, and serves its app; its pages run in the shared Chromium, charged to no file"
 			},
 			{
@@ -540,13 +583,43 @@
 				"why": "builds and serves its fixture; its pages run in the shared Chromium, charged to no file"
 			},
 			{
+				"test": "packages/bundler/test/ssr-scalar-wake-fixture.test.ts",
+				"peakMb": 1025,
+				"run": "51985799857",
+				"why": "builds through execFile, outside the build slot, and serves its app; its pages run in the shared Chromium, charged to no file"
+			},
+			{
+				"test": "packages/bundler/test/ssr-updates-fixture.test.ts",
+				"peakMb": 1062,
+				"run": "51985799857",
+				"why": "builds through execFile, outside the build slot, and serves its app; its pages run in the shared Chromium, charged to no file"
+			},
+			{
+				"test": "packages/bundler/test/ssr-visible-fixture.test.ts",
+				"peakMb": 1068,
+				"run": "51985799857",
+				"why": "builds through execFile, outside the build slot, and serves its app; its pages run in the shared Chromium, charged to no file"
+			},
+			{
+				"test": "packages/bundler/test/ssr-visible-wake-fixture.test.ts",
+				"peakMb": 1309,
+				"run": "51985799857",
+				"why": "builds through execFile, outside the build slot, and serves its app; its pages run in the shared Chromium, charged to no file"
+			},
+			{
+				"test": "packages/bundler/test/stream-adoption-race.test.ts",
+				"peakMb": 1118,
+				"run": "51985799857",
+				"why": "builds through execFile, outside the build slot, and serves its app; its pages run in the shared Chromium, charged to no file"
+			},
+			{
 				"test": "packages/cli/test/starter-build.test.ts",
 				"peakMb": 1543,
 				"run": "44705540466",
 				"why": "creates, builds and serves a starter app through the CLI in child processes, outside the build slot"
 			},
 			{
-				"test": "packages/mobile/test/phone-runner.test.ts",
+				"test": "packages/mobile/test/harness/phone-runner.test.ts",
 				"peakMb": 1682,
 				"run": "44705540466",
 				"why": "builds the analyzer project graph in its worker"

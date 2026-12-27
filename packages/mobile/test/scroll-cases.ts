@@ -1,5 +1,5 @@
-import type { ScrollBox, ScrollVectorCase } from '../src/scroll.ts';
-import { FOCUS_INTO_VIEW, SCROLL_INTO_VIEW } from '../src/scroll.ts';
+import type { ScrollBox, ScrollVectorCase } from '../src/page/scroll.ts';
+import { FOCUS_INTO_VIEW, SCROLL_INTO_VIEW } from '../src/page/scroll.ts';
 
 // A 400 by 700 page whose content is 3500 tall, holding a 300 tall box at y 200 whose content is 2040 tall.
 const page = (y = 0, maxY = 2800): ScrollBox => ({

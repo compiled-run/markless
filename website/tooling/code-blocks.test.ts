@@ -113,8 +113,11 @@ export default function Card() @{
 </Code>
 `;
 
-// The first highlight stands up shiki and the quick-info TypeScript program, seconds on a cold runner.
-beforeAll(() => codePane({ name: 'Warm.tsui', code: 'export default function Warm() {}' }), 60_000);
+// Each highlight worker stands up shiki and a TypeScript program at its first fence, seconds on a cold runner; fences sent together start every worker.
+beforeAll(
+	() => Promise.all([1, 2, 3, 4].map((worker) => codePane({ name: 'Warm.tsui', code: `export default function Warm${worker}() {}` }))),
+	60_000,
+);
 
 describe('several .tsui files in one block', () => {
 	it('runs the first .tsui fence when no entry is named', () => {

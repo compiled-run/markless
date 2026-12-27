@@ -72,7 +72,7 @@ function hiddenBoundElements(
 	for (const update of view.domUpdates) {
 		if (update.target?.kind !== 'attribute' || update.target.name !== 'hidden') continue;
 		const element = elementsByHostId.get(update.hostNodeId);
-		if (element) bound.push(element as unknown as Element);
+		if (element) bound.push(element);
 	}
 	return bound;
 }
@@ -80,7 +80,6 @@ function hiddenBoundElements(
 export async function startResumeRuntime(input: {
 	readonly runtimeInput: ResumeRuntimeInput;
 	readonly prepared: ResumePreparedCore;
-	readonly eventTypes: Set<string>;
 	readonly getEvents: () => Promise<EventWiring>;
 	readonly loadBehaviorRuntime: () => Promise<BehaviorRuntime>;
 	readonly loadBranchRuntime: () => Promise<BranchRuntime>;
@@ -114,12 +113,13 @@ export async function startResumeRuntime(input: {
 		servedBehaviors?: string[],
 	) => Promise<import('./resume-commit-arm.ts').ArmRegistrationDeps>;
 	readonly installArmEventType: (eventType: string) => void;
+	/** Listens for every event type known so far, and from now on for each new one. */
+	readonly listenForEvents: () => void;
 	readonly rowComponentHost: import('./fns/row-component-mint.ts').RowComponentMintHost;
 }): Promise<void> {
 	const {
 		runtimeInput,
 		prepared,
-		eventTypes,
 		getEvents,
 		loadBehaviorRuntime,
 		loadBranchRuntime,
@@ -337,34 +337,12 @@ export async function startResumeRuntime(input: {
 		// The installer's own gate is the mark query; this scan is behind the same
 		// `undefined` an app with no `overlay` demand already answers, so a page
 		// without elevation walks no records.
-		(runtimeInput.root as unknown as OverlayHiddenBoundRoot).__marklessOverlayHiddenBound =
+		(runtimeInput.root as ResumeDomElement & OverlayHiddenBoundRoot).__marklessOverlayHiddenBound =
 			hiddenBoundElements(runtimeInput.view, prepared.elementsByHostId);
-		const overlayTeardown = await installOverlay(runtimeInput.root as unknown as Element);
+		const overlayTeardown = await installOverlay(runtimeInput.root);
 		if (overlayTeardown) storeContainerSubscription(overlayTeardown);
 	}
-	// Container capture listeners see every DOM event of a registered type,
-	// including non-markless ones (router links): unmatched must pass through.
-	const dispatchCaptured = (event: Parameters<typeof events.dispatch>[0]) =>
-		events.dispatch(event, { ignoreUnmatched: true });
-	// Another listener owns dispatch and forwards after an await, so the policy runs from one of the runtime's own.
-	if (runtimeInput.root.__marklessDelegatedDispatch)
-		for (const eventType of eventTypes) {
-			runtimeInput.root.addEventListener?.(eventType, events.applySyncPolicy, { capture: true });
-			storeContainerSubscription(() =>
-				runtimeInput.root.removeEventListener?.(eventType, events.applySyncPolicy, { capture: true }),
-			);
-		}
-	if (!runtimeInput.root.__marklessDelegatedDispatch)
-		for (const eventType of eventTypes) {
-			runtimeInput.root.addEventListener?.(eventType, dispatchCaptured, { capture: true });
-			// The wrapper has its own identity; pair removal with registration so
-			// dispose drops these listeners too.
-			storeContainerSubscription(() =>
-				runtimeInput.root.removeEventListener?.(eventType, dispatchCaptured, {
-					capture: true,
-				}),
-			);
-		}
+	input.listenForEvents();
 	// Preload listeners are per container, not per wiring: staged trigger groups
 	// build several wirings on one root. Its own marker, never the dispatch one -
 	// the inline resumer sets that, and the runtime still owes this root a listener.

@@ -83,6 +83,23 @@ export default box(
 			}
 			await button.click();
 			await expect(status).toHaveText('Copied to your clipboard');
+
+			// A page's first press on a navbar button loads its code, so its handler runs after the reader has moved on to Copy.
+			for (const toggle of ['[data-theme-toggle]', '[data-sound-toggle]']) {
+				await page.reload({ waitUntil: 'networkidle' });
+				const pressed = page.locator(`${toggle}:visible`);
+				const label = (await pressed.getAttribute('aria-label'))!;
+				await pressed.evaluate((element) => {
+					(element as HTMLElement).focus();
+					(element as HTMLElement).click();
+					document.querySelector<HTMLElement>('.command-strip button.copy')!.focus();
+				});
+				await expect(page.locator(`${toggle}:visible`)).not.toHaveAttribute('aria-label', label);
+				await page.waitForTimeout(1_000);
+				await expect(button, `${label} leaves the focus the reader moved`).toBeFocused();
+				await page.keyboard.press(' ');
+				await expect(status).toHaveText('Copied to your clipboard');
+			}
 			expect(errors).toEqual([]);
 			receipt.note(JSON.stringify({ command: COMMAND, screenshots: directory }));
 			await receipt.capture('setup command copies by Enter, Space and click in light and dark themes, then reverts');

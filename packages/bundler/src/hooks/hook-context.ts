@@ -7,6 +7,8 @@ import type { ScriptRenderedExportsFor } from './script-rendered-exports.ts';
 import type { serverModuleImports } from './server-module-imports.ts';
 import type { moduleServerReads } from '../server-read-branches.ts';
 import type { ChildReadRefusal } from '../prop-flow.ts';
+import type { BuildHost } from '../build-host.ts';
+import type { ModuleSources } from '../module-sources.ts';
 import type { BuiltPrerenderRecords } from '../build/prerender.ts';
 import type { createMarklessDevGraph } from '../dev.ts';
 import type { ExecutionAttributionTables } from '../execution-log.ts';
@@ -39,6 +41,7 @@ export type InternalMarklessRolldownOptions = MarklessRolldownOptions & {
 	freshSharedSeeds?: boolean;
 	unbuiltRows?: boolean;
 	armWidgets?: boolean;
+	blockCancels?: boolean;
 	// By file, the props some caller changes that decide an @if only the browser can render; the client build finds them.
 	changingProps?: ReadonlyMap<string, ChangingProps>;
 	// What this build already said about rows a changing prop leaves stale.
@@ -76,11 +79,16 @@ export type InternalMarklessRolldownOptions = MarklessRolldownOptions & {
 	finalClientBuild?: boolean;
 	// Whether this client build's output is about to be replaced by another run, so its verdicts on it are moot.
 	clientBuildRunsAgain?: () => boolean;
+	/** The machine the build runs on; the runtime's own file functions when left out. */
+	host?: BuildHost;
+	// Set by the Vite plugin, whose own plugin list then loads each text.
+	sources?: ModuleSources;
 };
 
 export type MarklessHookContext = {
 	readonly state: MarklessPluginState;
 	readonly internalOptions: InternalMarklessRolldownOptions;
+	readonly sources: ModuleSources;
 	readonly dev: ReturnType<typeof createMarklessDevGraph>;
 	// The configured environment, read only where a call arrives without one.
 	readonly environment: Environment;

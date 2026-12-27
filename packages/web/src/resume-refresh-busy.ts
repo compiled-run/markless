@@ -16,12 +16,12 @@ export const isForm = (node: BusyNode) => node.tagName === 'FORM';
 
 // Decided at runtime because a component whose root is the block cannot see its parent at build time.
 export function boundaryBusyHosts(boundary: Pick<ResumeArmRange, 'startAnchor' | 'endAnchor'>): BusyNode[] {
-	const start = boundary.startAnchor as unknown as BusyNode;
+	const start = boundary.startAnchor;
 	const parent = start?.parentNode;
 	if (!parent) return [];
 	const siblings = Array.from(parent.childNodes);
 	const from = siblings.indexOf(start);
-	const to = siblings.indexOf(boundary.endAnchor as unknown as BusyNode);
+	const to = siblings.indexOf(boundary.endAnchor);
 	if (from === -1 || to <= from) return [];
 	const shown = (node: BusyNode) =>
 		node.nodeType === 1 || (node.nodeType === 3 && (node.textContent ?? '').trim() !== '');

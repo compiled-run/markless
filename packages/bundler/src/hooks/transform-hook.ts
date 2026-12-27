@@ -28,6 +28,8 @@ import {
 	resolveImportedModuleInterfaces,
 } from '../link-driver.ts';
 import { yieldToEventLoop } from '../event-loop.ts';
+import { learnModuleId } from '../module-id.ts';
+import type { ModuleSources } from '../module-sources.ts';
 import { MARKLESS_VIRTUAL_PREFIX, throwIfLinkPending, transformTsrxModule } from '../transform.ts';
 import type {
 	MarklessEnvironment,
@@ -74,7 +76,7 @@ function scriptRenderedExportsFor(
 	if (!read) return undefined;
 	const known = ctx.state.scriptRenderedExports.get(source);
 	if (known) return known;
-	const reading = read(pluginContext, source, ctx.state.scripts);
+	const reading = read(pluginContext, ctx.sources, source, ctx.state.scripts);
 	ctx.state.scriptRenderedExports.set(source, reading);
 	return reading;
 }
@@ -85,6 +87,7 @@ export async function transformHook(
 	code: string,
 	id: string,
 ) {
+	await learnModuleId(pathname(id), ctx.getRoot(), (file) => ctx.sources.textOf(pluginContext, file));
 	const currentEnvironment = ctx.getEnvironment(pluginContext);
 	const virtualId = normalizeVirtualId(id);
 	refuseOldEnding(pathname(id));
@@ -195,7 +198,7 @@ async function runTransformSteps(request: TransformRequest): Promise<CompiledReq
 		linkedTransformInput,
 		linked.linkedChildHasBrowserTriggers,
 	);
-	throwIfLinkPending(request.transformInput, transformed);
+	await throwIfLinkPending(request.transformInput, transformed);
 	registerFinalTransformArtifacts(request, transformed);
 	reportCompilerWarnings(request, transformed);
 	recordLinkedTransform(request, transformed, linkedTransformInput, linked);
@@ -313,8 +316,14 @@ async function runFirstPassTransform(
 		if (
 			cached.importedInterfaceHashes === cachedLink.signature &&
 			cached.importedSymbolClaims === cachedLink.claimSignature &&
-			(await importedConstantsUnchanged(pluginContext, manifestSource, cached.input)) &&
-			(await importedFunctionWritesUnchanged(pluginContext, manifestSource, cached.input)) &&
+			(await importedConstantsUnchanged(pluginContext, ctx.sources, manifestSource, cached.input)) &&
+			(await importedFunctionWritesUnchanged(
+				pluginContext,
+				ctx.sources,
+				manifestSource,
+				cached.input,
+				cached.result.moduleImports,
+			)) &&
 			(currentEnvironment !== 'client' ||
 				(await serverImportsOf(request, cached.result.moduleImports)).join('\n') ===
 					(cached.input.serverModuleImports ?? []).join('\n')) &&
@@ -360,6 +369,7 @@ async function runFirstPassTransform(
 			try {
 				provisionalBarrels = await linkBarrelComponentInterfaces(
 					pluginContext,
+					ctx.sources,
 					manifestSource,
 					provisional.moduleImports,
 					moduleLinkArtifacts,
@@ -412,7 +422,7 @@ async function runFirstPassTransform(
 				...linkedTransformInput,
 				importedModuleConstants: {
 					...linkedTransformInput.importedModuleConstants,
-					...(await importedModuleConstants(pluginContext, manifestSource, missing)),
+					...(await importedModuleConstants(pluginContext, ctx.sources, manifestSource, missing)),
 				},
 			};
 			linkedTransformResult = await transformTsrxModule(linkedTransformInput);
@@ -426,7 +436,13 @@ async function runFirstPassTransform(
 				...linkedTransformInput,
 				importedFunctionWrites: {
 					...linkedTransformInput.importedFunctionWrites,
-					...(await importedFunctionWrites(pluginContext, manifestSource, missingWrites)),
+					...(await importedFunctionWrites(
+						pluginContext,
+						ctx.sources,
+						manifestSource,
+						missingWrites,
+						linkedTransformResult.moduleImports,
+					)),
 				},
 			};
 			linkedTransformResult = await transformTsrxModule(linkedTransformInput);
@@ -464,6 +480,7 @@ function serverImportsOf(
 				envDir,
 				packages: ctx.state.packageVerdicts,
 				targets: ctx.state.appImportTargets,
+				sources: ctx.sources,
 			})
 		: Promise.resolve([]);
 }
@@ -471,23 +488,32 @@ function serverImportsOf(
 // A constant module edited under an unchanged importer changes what its props send.
 async function importedConstantsUnchanged(
 	pluginContext: TransformPluginContext,
+	sources: ModuleSources,
 	importer: string,
 	input: TransformTsrxModuleInput,
 ): Promise<boolean> {
 	const known = input.importedModuleConstants;
 	if (!known || Object.keys(known).length === 0) return true;
-	const current = await importedModuleConstants(pluginContext, importer, Object.keys(known));
+	const current = await importedModuleConstants(pluginContext, sources, importer, Object.keys(known));
 	return JSON.stringify(current) === JSON.stringify(known);
 }
 
 // A helper module edited under an unchanged importer changes which paths its calls mark changed.
 async function importedFunctionWritesUnchanged(
 	pluginContext: TransformPluginContext,
+	sources: ModuleSources,
 	importer: string,
 	input: TransformTsrxModuleInput,
+	moduleImports: TransformTsrxModuleResult['moduleImports'],
 ): Promise<boolean> {
 	const known = input.importedFunctionWrites;
 	if (!known || Object.keys(known).length === 0) return true;
-	const current = await importedFunctionWrites(pluginContext, importer, Object.keys(known));
+	const current = await importedFunctionWrites(
+		pluginContext,
+		sources,
+		importer,
+		Object.keys(known),
+		moduleImports,
+	);
 	return JSON.stringify(current) === JSON.stringify(known);
 }

@@ -37,7 +37,7 @@ import {
 	type ArmHostPlacement,
 } from './arm-child-content.ts';
 import { rowsDecidedBy } from '../artifact-helpers/prop-deciders.ts';
-import { drawsRowArms, planRowChunk, type RowChunkPlan } from './row-chunk-plan.ts';
+import { drawsRowArms, holdsInnerBranch, planRowChunk, type RowChunkPlan } from './row-chunk-plan.ts';
 import {
 	constantInBrowser,
 	expressionSlotValue,
@@ -1028,9 +1028,12 @@ function enclosingRowField(
 	emitted: ReadonlySet<string>,
 ): NonNullable<NonNullable<ProtocolViewPayload['keyedRepeats']>[number]['enclosingRow']> | null {
 	if (!enclosing || !emitted.has(enclosing.repeatId)) return null;
-	const parentHostPath = hostPathsForChunk(input, enclosing.rowChunkId, true).get(
-		repeat.parentHostNodeId,
-	);
+	const parentHostPath =
+		enclosing.rowRange && repeat.parentHostNodeId === enclosing.parentHostNodeId
+			? []
+			: hostPathsForChunk(input, enclosing.rowChunkId, !enclosing.rowRange).get(
+					repeat.parentHostNodeId,
+				);
 	const inArm = parentHostPath ? undefined : rowArmParent(input, enclosing, repeat.parentHostNodeId);
 	if (!parentHostPath && !inArm) return null;
 	return {
@@ -1510,6 +1513,8 @@ function fixedRows(
 ): boolean {
 	const graph = input.semanticGraph;
 	const root = renderDataOf(input).root?.componentName;
+	// Ranged rows hold a list only when nothing can change either.
+	if (render.rowRange && graph?.keyedRepeats.some((each) => each.enclosingRepeatId === repeat.id)) return true;
 	if (input.source?.routeRoot !== true || !graph || graph.pageQueryInPlace || !root || repeat.enclosingRepeatId)
 		return false;
 	const semantic = graph.keyedRepeats.find((candidate) => candidate.id === repeat.id);
@@ -1598,7 +1603,13 @@ function rowComponentMint(
 	// A rebuilt row loses its elements, so a row a template can patch in place never takes the chunk mint.
 	if (mintableRowTemplate(input, render, null).rowTemplate) return null;
 	const plan = rowChunkPlan(input, render);
-	return plan && { componentName: plan.componentName, rowChunkId: plan.rowChunkId };
+	return (
+		plan && {
+			componentName: plan.componentName,
+			rowChunkId: plan.rowChunkId,
+			...(holdsInnerBranch(rowMintInput, render.rowChunkId) ? { swapsContent: true as const } : {}),
+		}
+	);
 }
 
 // The row names a component row shows where no patch reaches: a wrapper's own text and attributes are patched, a whole-chunk row's as its plan says.

@@ -4,7 +4,7 @@ import Sidebar from '../../components/docs/sidebar.tsui';
 import Subtitle from '../../components/docs/subtitle.tsui';
 import Collapsible from '../../components/docs/collapsible.tsui';
 import WishHandsAnatomy from '../../components/figures/elements2/wish-hands/wish-hands-anatomy.tsui';
-import TermParagraph from '../../components/docs/term-paragraph.tsui';
+import PinballLine from '../../components/docs/pinball-line.tsui';
 
 <SiteNavbar />
 <Sidebar />
@@ -235,7 +235,7 @@ Drag down on the stick to bend it until it snaps, then try to bend it again.
 
 The variable is the real DOM element, so anything the browser lets you do with an element works. Here `getBoundingClientRect()` tells each press where the ball and the flipper are.
 
-<TermParagraph text="Pull the plunger, then press a flipper as the ball reaches it." terms="plunger flipper" />
+<PinballLine />
 
 <Code steps={[{ label: 'Pull the plunger back and let go: the longer you hold it, the harder it shoots. Then hit the ball with a flipper as it comes down. A hit scores +500.', shows: '+500' }, { label: 'Make a flipper hit worth more: in pinball.tsui, change `scored(500)` to `scored(5000)`, then hit the ball again.', source: 'scored(5000)' }]}>
 ```tsui title="pinball.tsui"

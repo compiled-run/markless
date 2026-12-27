@@ -1,5 +1,5 @@
 import { createRequire } from 'node:module';
-import ts from 'typescript';
+import { parse } from '@markless/yuku/yuku';
 
 type Point = { readonly offset: number };
 type Node = {
@@ -51,14 +51,16 @@ export function dropPending(source: string): string {
 	const cuts: [number, number][] = removed.map((node) => [node.position!.start.offset, node.position!.end.offset]);
 	for (const esm of root.children ?? []) {
 		if (esm.type !== 'mdxjsEsm' || !esm.position || esm.value === undefined) continue;
-		const program = ts.createSourceFile('page.mdx.ts', esm.value, ts.ScriptTarget.Latest);
-		for (const statement of program.statements) {
-			const local = ts.isImportDeclaration(statement) ? statement.importClause?.name?.text : undefined;
-			if (local && unused.has(local))
-				cuts.push([esm.position.start.offset + statement.getStart(program), esm.position.start.offset + statement.getEnd()]);
+		const { value, position } = esm;
+		const at = (offset: number) => position.start.offset + Array.from(value.slice(0, offset)).length;
+		for (const statement of parse(value, { lang: 'ts' }).program.body) {
+			if (statement.type !== 'ImportDeclaration') continue;
+			const named = statement.specifiers.find((one) => one.type === 'ImportDefaultSpecifier');
+			if (named && unused.has(named.local.name)) cuts.push([at(statement.start), at(statement.end)]);
 		}
 	}
-	let next = source;
-	for (const [start, end] of cuts.sort((a, b) => b[0] - a[0])) next = next.slice(0, start) + next.slice(end);
-	return next;
+	// The parser counts whole characters, where a string counts an emoji as two.
+	const points = Array.from(source);
+	for (const [start, end] of cuts.sort((a, b) => b[0] - a[0])) points.splice(start, end - start);
+	return points.join('');
 }

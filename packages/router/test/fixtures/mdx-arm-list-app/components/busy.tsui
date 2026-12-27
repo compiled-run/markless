@@ -5,7 +5,8 @@ export default function Busy() @{
 	let query = state(1);
 	const results = computed(async () => {
 		const n = query;
-		await new Promise((done) => setTimeout(done, 400));
+		if (typeof document !== 'undefined')
+			await new Promise((done) => document.addEventListener('answer', done, { once: true }));
 		return Array.from({ length: n }, (_, at) => at);
 	});
 	const total = computed(() => results.length);

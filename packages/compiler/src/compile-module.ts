@@ -653,6 +653,12 @@ function defaultRunnableCompilerPasses(): ReadonlyArray<RunnableCompilerPassDefi
 						loadsValues:
 							(inputs.semanticGraph as SemanticGraphArtifact).moduleGraphInterface
 								.asyncPlanes?.async === true,
+						blockCancels:
+							(inputs.semanticGraph as SemanticGraphArtifact).moduleGraphInterface
+								.blockCancels !== undefined,
+						blockingTry:
+							(inputs.semanticGraph as SemanticGraphArtifact).moduleGraphInterface
+								.asyncPlanes?.blocking === true,
 						sendsRequest: requestReach({
 							filename: (inputs.source as CompileTsrxModuleInput).filename,
 							source: (inputs.source as CompileTsrxModuleInput).source,

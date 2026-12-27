@@ -1,0 +1,111 @@
+{
+	"changes": [
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /",
+				"jsGzipBytes"
+			],
+			"delta": -448,
+			"reason": "The code behind shared() now loads only with a module that defines a shared() value: pages without one drop 448 B, pages with one gain 270 to 349 B.",
+			"date": "2026-12-26"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /records",
+				"jsGzipBytes"
+			],
+			"delta": -448,
+			"reason": "The code behind shared() now loads only with a module that defines a shared() value: pages without one drop 448 B, pages with one gain 270 to 349 B.",
+			"date": "2026-12-26"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /settings",
+				"jsGzipBytes"
+			],
+			"delta": -448,
+			"reason": "The code behind shared() now loads only with a module that defines a shared() value: pages without one drop 448 B, pages with one gain 270 to 349 B.",
+			"date": "2026-12-26"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /",
+				"jsGzipBytes"
+			],
+			"delta": 270,
+			"reason": "The code behind shared() now loads only with a module that defines a shared() value: pages without one drop 448 B, pages with one gain 270 to 349 B.",
+			"date": "2026-12-26"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state",
+				"jsGzipBytes"
+			],
+			"delta": 347,
+			"reason": "The code behind shared() now loads only with a module that defines a shared() value: pages without one drop 448 B, pages with one gain 270 to 349 B.",
+			"date": "2026-12-26"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /ui/accordion",
+				"jsGzipBytes"
+			],
+			"delta": 349,
+			"reason": "The code behind shared() now loads only with a module that defines a shared() value: pages without one drop 448 B, pages with one gain 270 to 349 B.",
+			"date": "2026-12-26"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs / playground",
+				"jsGzipBytes"
+			],
+			"delta": 116,
+			"reason": "The code behind shared() now loads only with a module that defines a shared() value: pages without one drop 448 B, pages with one gain 270 to 349 B.",
+			"date": "2026-12-26"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state playground",
+				"jsGzipBytes"
+			],
+			"delta": 164,
+			"reason": "The code behind shared() now loads only with a module that defines a shared() value: pages without one drop 448 B, pages with one gain 270 to 349 B.",
+			"date": "2026-12-26"
+		},
+		{
+			"surface": "build-scale",
+			"path": [
+				"budgets",
+				"clientModules",
+				"value"
+			],
+			"delta": -1,
+			"reason": "The page-swap code takes the shared() code the page already loaded, so an app without shared() no longer has that module in its client build.",
+			"date": "2026-12-26"
+		}
+	]
+}

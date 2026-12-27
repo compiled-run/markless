@@ -45,7 +45,7 @@ export const wavy = (x0: number, x1: number, y: number, lift: number): P[] =>
 		return [x0 + (x1 - x0) * t, y + Math.sin(t * Math.PI * 3) * lift] as P;
 	});
 
-const tilt = (key: string, x: number, y: number, text: string, deg: number): Label => ({ key, x, y, text, tilt: deg });
+export const tilt = (key: string, x: number, y: number, text: string, deg: number): Label => ({ key, x, y, text, tilt: deg });
 
 /** A page with a heading bar, two lines of text and a pink button, each tagged with the element that draws it. */
 function elements(): Sketch {
@@ -78,7 +78,7 @@ function elements(): Sketch {
 }
 
 /** A cursor pressing a pink button, a little burst where it clicks, and the onClick note that hears it. */
-function events(): Sketch {
+export function events(): Sketch {
 	const button = box(22, 50, 132, 90, 10);
 	const tip: P = [104, 74];
 	const k = 1.4;
@@ -290,7 +290,7 @@ function file(x: number, y: number, w: number, h: number, seed: number) {
 
 /** A loose arrow on a slight bow, with an open head. */
 
-function pointer(from: P, to: P, seed: number) {
+export function pointer(from: P, to: P, seed: number) {
 	const steps = [0, 0.25, 0.5, 0.75, 1];
 	const shaft = steps.map((step): P => [
 		from[0] + (to[0] - from[0]) * step,

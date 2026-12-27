@@ -1,8 +1,14 @@
-import { expect, test } from 'vitest';
+import { beforeAll, expect, test } from 'vitest';
 import { transformMdxRoute } from '../../packages/router/src/vite/mdx.ts';
 import { readFileSync } from 'node:fs';
 import { parseAst } from 'vite';
+import { highlightFences } from './highlight-code.ts';
 import { OUTLINE_RESTORE_SCRIPT, OUTLINE_STORAGE_KEY, highlightMdx, stackTables } from './highlight-mdx.ts';
+
+// The first fence starts a worker with shiki and a TypeScript server, up to 3 s on CI; paid here so each test keeps its own limit.
+beforeAll(async () => {
+	await highlightFences('<pre><code class="language-ts">const count: number = 1;</code></pre>');
+}, 60_000);
 
 test('the outline keeps native heading links inside an independently mounted reader', async () => {
 	const code = await transformMdxRoute(
@@ -165,9 +171,9 @@ const fences = text => [...text.matchAll(/^\x60\x60\x60tsui\\n([\\s\\S]*?)^\x60\
 const grid = fences(source), state = fences(fs.readFileSync(statePath, 'utf8'));
 const prior = process.argv[1] === 'cups' ? state.find(text=>text.includes('function Cups()')) : grid.find(text=>text.includes('function Files()'));
 const service = createQuickInfoService();
-const priorInfo = service.queryFence(prior, 'tsui');
+const priorInfo = await service.queryFence(prior, 'tsui');
 const incomplete = grid.filter(text=>text.startsWith('<gridlist.root multiple')||text.startsWith('<gridlist.root wrap'));
-const infos = incomplete.map(text=>service.queryFence(text, 'tsui'));
+const infos = await Promise.all(incomplete.map(text=>service.queryFence(text, 'tsui')));
 const code = await transformMdxRoute(source,gridPath);
 const transformed = await highlightMdx().transform.handler(code,gridPath);
 process.stdout.write(JSON.stringify({priorInfo,infos,code:transformed.code}));
@@ -210,4 +216,4 @@ process.stdout.write(JSON.stringify({priorInfo,infos,code:transformed.code}));
 		results.push(result.code);
 	}
 	expect(results[0]).toBe(results[1]);
-}, 30000);
+}, 60_000);

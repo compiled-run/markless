@@ -20,6 +20,7 @@ import type { SemanticGraphDependency } from '../../artifacts.ts';
 import type { SourceSpan } from '../../diagnostics.ts';
 import {
 	graphBindingMap,
+	graphMemberSource,
 	resolveGraphPath,
 	semanticAliasMap,
 } from '../../artifact-helpers/graph-paths.ts';
@@ -33,6 +34,7 @@ import {
 	joinReadSources,
 	pureCompositeReadSources,
 	type CompositeReadOptions,
+	type GraphReadSource,
 } from './composite-reads.ts';
 import {
 	handlerReadsRenderLocalDiagnostic,
@@ -41,6 +43,7 @@ import {
 import { rebuiltLocalWrite, type RebuiltLocalWrite } from './rebuilt-local-writes.ts';
 import { findSharedInstance, resolveSharedInstanceGraphPath } from './collect-shared.ts';
 import { repeatRowBindsName } from './collect-repeat.ts';
+import { patternPaths } from './repeat-item-binding.ts';
 import { getCallName, getFrameworkApiForCall, isFrameworkApiName } from './imports.ts';
 import {
 	constInitializer,
@@ -102,6 +105,12 @@ export function inlineRenderLocals(
 		readonly inlineFunctions?: boolean;
 		// Only locals declared where this answers true are spliced; any other is left as written.
 		readonly inlineOnly?: (declarationStart: number) => boolean;
+		// A row or arm local that only renames a graph read is spliced too, as its name is in scope of no render body.
+		readonly inlineAliases?: boolean;
+		// A slot of a row or arm: a function declared there is spliced, as nothing else could supply it.
+		readonly inlineNestedFunctions?: boolean;
+		// A `let` is refused even when nothing writes it after its declaration.
+		readonly refuseLets?: boolean;
 		// A `@catch (error)` binding is left free, for the caller to read from the boundary's error cell.
 		readonly catchErrors?: boolean;
 	} = {},
@@ -118,6 +127,9 @@ export function inlineRenderLocals(
 		leaveRowItems: options.leaveRowItems === true,
 		inlineFunctions: options.inlineFunctions === true,
 		inlineOnly: options.inlineOnly,
+		inlineAliases: options.inlineAliases ?? !options.leaveCaptureOwned,
+		inlineNestedFunctions: options.inlineNestedFunctions === true,
+		refuseLets: options.refuseLets === true,
 		catchErrors: options.catchErrors === true,
 	});
 	return 'source' in result
@@ -142,6 +154,9 @@ function inlineWithin(
 		readonly leaveRowItems: boolean;
 		readonly inlineFunctions: boolean;
 		readonly inlineOnly: ((declarationStart: number) => boolean) | undefined;
+		readonly inlineAliases: boolean;
+		readonly inlineNestedFunctions: boolean;
+		readonly refuseLets: boolean;
 		readonly catchErrors: boolean;
 	},
 ):
@@ -167,6 +182,7 @@ function inlineWithin(
 			if (symbolId !== null) {
 				const { scope, declarations } = semantic.bindings[symbolId]!;
 				const declaredAt = declarations[0]?.start ?? -1;
+				const renamesRead = scope.kind !== 'module' && readsGraph(name, state);
 				if (scope.node.start >= region.start && scope.node.end <= region.end) {
 					boundInside.add(name);
 				} else if (options.inlineFunctions && state.catchResetBoundaries.has(declaredAt)) {
@@ -196,13 +212,22 @@ function inlineWithin(
 					else refusal = { kind: 'row-item', name };
 				} else if (
 					scope.kind === 'module' ||
-					readsGraph(name, state) ||
+					(renamesRead &&
+						!(options.inlineAliases && inNestedTemplate(declaredAt, state))) ||
 					(options.inlineOnly && !options.inlineOnly(declaredAt))
 				) {
 					freeNames.add(name);
 				} else {
-					const local = classifyLocal(symbolId, name, state, options.inlineFunctions);
-					if (local.kind === 'definition' && local.named && inlining.has(symbolId)) {
+					const local = classifyLocal(
+						symbolId,
+						name,
+						state,
+						options.inlineFunctions || options.inlineNestedFunctions,
+						options.refuseLets,
+					);
+					if (renamesRead && local.kind !== 'definition') {
+						freeNames.add(name);
+					} else if (local.kind === 'definition' && local.named && inlining.has(symbolId)) {
 						// A function declaration is spliced as a named function expression, which binds its own name.
 					} else if (
 						local.kind === 'graph' ||
@@ -249,9 +274,16 @@ function inlineWithin(
 							new Set([...inlining, symbolId]),
 							options,
 						);
+						const value =
+							'source' in inner && local.pattern
+								? patternValue(name, inner.source, local.pattern, state)
+								: null;
 						if (!('source' in inner)) {
 							refusal = inner;
+						} else if (local.pattern && value === null) {
+							refusal = { kind: 'render-local', name };
 						} else {
+							const spliced = value ?? inner.source;
 							for (const free of inner.freeNames) {
 								freeNames.add(free);
 								splicedNames.add(free);
@@ -264,8 +296,8 @@ function inlineWithin(
 								start: candidate.start,
 								end: candidate.end,
 								text: shorthand
-									? `${name}: (${inner.source})`
-									: `(${inner.source})`,
+									? `${name}: (${spliced})`
+									: `(${spliced})`,
 							});
 						}
 					}
@@ -292,6 +324,24 @@ function inlineWithin(
 			replacement.text +
 			text.slice(replacement.end - region.start);
 	return { source: text, freeNames };
+}
+
+// What a destructuring `const` gives one of its names, from the source of the value it takes apart.
+function patternValue(name: string, value: string, pattern: Node, state: WalkState): string | null {
+	const path = patternPaths(pattern)?.find((alias) => alias.name === name)?.path;
+	if (path) return path.reduce((source, key) => graphMemberSource(source, key), `(${value})`);
+	let readsLocal = false;
+	const semantic = state.semantic();
+	walkNode(pattern, (candidate) => {
+		if (candidate.type !== 'Identifier') return;
+		const symbolId = resolvedSymbolAt(semantic, candidate.start);
+		if (symbolId === null) return;
+		const { scope, declarations } = semantic.bindings[symbolId]!;
+		const declares = declarations.some(({ start }) => start === candidate.start);
+		if (!declares && scope.kind !== 'module') readsLocal = true;
+	});
+	// A default that names another local has no scope to read it from here.
+	return readsLocal ? null : `((${expressionSource(pattern, state.source)}) => ${name})(${value})`;
 }
 
 // `message` for the `error` of `(error as Error)?.message`.
@@ -345,15 +395,112 @@ export function catchResetUses(
 
 // A row, an arm and a nested `@{ ... }` have no body of their own in the render, so a slot
 // reading a `const` declared in one carries that const's definition instead.
-export function inlineNestedTemplateLocals(node: Node, state: WalkState): string | null {
-	const scopes = nestedTemplateScopes(state);
-	if (scopes.length === 0) return null;
+export function inlineNestedTemplateLocals(
+	node: Node,
+	state: WalkState,
+	inlineAliases = false,
+): string | null {
+	if (nestedTemplateScopes(state).length === 0) return null;
 	const inlined = inlineRenderLocals(node, state, {
 		leaveCaptureOwned: true,
 		leaveRowItems: true,
-		inlineOnly: (start) => scopes.some((scope) => start >= scope.start && start < scope.end),
+		inlineAliases,
+		inlineNestedFunctions: true,
+		inlineOnly: (start) => inNestedTemplate(start, state),
 	});
-	return inlined.kind === 'inlined' && inlined.definitions.length > 0 ? inlined.source : null;
+	return inlined.kind === 'inlined' && inlined.source !== expressionSource(node, state.source)
+		? inlined.source
+		: null;
+}
+
+/** An expression as the component's own body can evaluate it. */
+export const bodyScopedSource = (node: Node, state: WalkState): string =>
+	inlineNestedTemplateLocals(node, state, true) ?? expressionSource(node, state.source);
+
+/** An expression naming row or arm locals that rename graph reads, spelled as those reads; null when it names none. */
+export function spliceNestedRenames(
+	node: Node,
+	state: WalkState,
+): { readonly source: string; readonly reads: ReadonlyArray<GraphReadSource> } | null {
+	if (nestedTemplateScopes(state).length === 0) return null;
+	const inlined = inlineRenderLocals(node, state, {
+		leaveCaptureOwned: true,
+		leaveRowItems: true,
+		inlineAliases: true,
+		inlineOnly: (start) => inNestedTemplate(start, state),
+	});
+	if (inlined.kind !== 'inlined' || inlined.definitions.length === 0) return null;
+	return {
+		source: inlined.source,
+		reads: inlined.definitions.flatMap((definition) => collectGraphDependencies(definition, state)),
+	};
+}
+
+const inNestedTemplate = (start: number, state: WalkState) =>
+	nestedTemplateScopes(state).some((scope) => start >= scope.start && start < scope.end);
+
+/** The computed a branch follows when its tests name a const of an arm; a row decides its own branches as it renders. */
+export function nestedLocalTest(
+	reads: ReadonlyArray<Node>,
+	indexOf: (sourceOf: (test: Node, state: WalkState) => string | null) => string,
+	state: WalkState,
+): { readonly testComputedGraphNodeId?: string } {
+	if (state.currentKeyedRepeatScopeIds.length > 0 || state.currentSharedDefinitionId) return {};
+	return splicedTest(reads, indexOf, state, { inlineNestedFunctions: true });
+}
+
+/** The same for tests that name a const or call a function of the component body, which the browser cannot find. */
+export function bodyLocalTest(
+	reads: ReadonlyArray<Node>,
+	indexOf: (sourceOf: (test: Node, state: WalkState) => string | null) => string,
+	state: WalkState,
+): { readonly testComputedGraphNodeId?: string } {
+	if (state.currentKeyedRepeatScopeIds.length > 0 || state.currentSharedDefinitionId) return {};
+	return splicedTest(
+		reads,
+		indexOf,
+		state,
+		{ inlineFunctions: reads.some((read) => callsBodyFunction(read, state)) },
+		(definitions, dependencies) =>
+			definitions.length > 0 &&
+			// Nothing the browser can change decides it, so the server's render of it stands.
+			!dependencies.every((dependency) => readsServerOnlyProp(dependency, state)) &&
+			definitions.every((definition) =>
+				isFunctionNode(definition)
+					? !writesOutside(definition, state)
+					: // A const over state or a prop keeps the value it had when the component ran.
+						collectGraphDependencies(definition, state).length === 0,
+			),
+	);
+}
+
+function splicedTest(
+	reads: ReadonlyArray<Node>,
+	indexOf: (sourceOf: (test: Node, state: WalkState) => string | null) => string,
+	state: WalkState,
+	options: Parameters<typeof inlineRenderLocals>[2],
+	followed: (definitions: ReadonlyArray<Node>, dependencies: ReadonlyArray<SemanticGraphDependency>) => boolean = () =>
+		true,
+): { readonly testComputedGraphNodeId?: string } {
+	const inlined = new Map(reads.map((read) => [read, inlineRenderLocals(read, state, options)]));
+	const definitions: Node[] = [];
+	for (const read of inlined.values()) {
+		if (read.kind !== 'inlined') return {};
+		definitions.push(...read.definitions);
+	}
+	const dependencies = [...reads, ...definitions].flatMap((node) =>
+		collectGraphDependencies(node, state).filter((read) => readsGraphRoot(read.source, state)),
+	);
+	if (!followed(definitions, dependencies)) return {};
+	const sources = joinReadSources([dependencies])!;
+	const indexSource = indexOf((test) => {
+		const read = inlined.get(test);
+		return read?.kind === 'inlined' ? read.source : null;
+	});
+	const minted = mintTemplateExpressionComputed(indexSource, sources, state);
+	if (!minted) return {};
+	for (const definition of new Set(definitions)) collectDefinitionReads(definition, state);
+	return { testComputedGraphNodeId: minted.graphNodeId };
 }
 
 type Span = { readonly start: number; readonly end: number };
@@ -567,6 +714,8 @@ export function liftArmRenderLocalValue(
 		state.currentSharedDefinitionId
 	)
 		return null;
+	const read = memberReadPath(expression);
+	if (read && readsGraphRoot(read, state)) return null;
 	const inlined = inlineRenderLocals(expression, state);
 	if (inlined.kind !== 'inlined') return null;
 	// A plain read already resolves to its graph node; a props-only composite has no other route a flip can rebuild from.
@@ -750,7 +899,12 @@ function readsGraph(name: string, state: WalkState): boolean {
 
 type LocalKind =
 	| { readonly kind: 'graph' | 'capture-owned' | 'row-binding' | 'opaque' }
-	| { readonly kind: 'definition'; readonly init: Node; readonly named?: boolean };
+	| {
+			readonly kind: 'definition';
+			readonly init: Node;
+			readonly named?: boolean;
+			readonly pattern?: Node;
+	  };
 
 // What a component-body local is, from its declaration: a graph cell declared later in the
 // body, a value the capture pass owns, a @for row binding, a `const` definition to recompute,
@@ -760,10 +914,11 @@ function classifyLocal(
 	name: string,
 	state: WalkState,
 	inlineFunctions = false,
+	refuseLets = false,
 ): LocalKind {
 	const binding = state.semantic().bindings[symbolId]!;
 	if (binding.declarations.length !== 1) return { kind: 'opaque' };
-	const declared = classifyDeclaration(binding.declarations[0]!, state, inlineFunctions);
+	const declared = classifyDeclaration(binding, state, inlineFunctions, refuseLets);
 	// A reassigned function's declaration is not the value a caller sees.
 	if (
 		declared.kind === 'definition' &&
@@ -789,14 +944,31 @@ function classifyLocal(
 }
 
 function classifyDeclaration(
-	name: Node,
+	binding: ModuleBinding,
 	state: WalkState,
 	inlineFunctions: boolean,
+	refuseLets: boolean,
 ): LocalKind {
 	const semantic = state.semantic();
+	const name = binding.declarations[0]!;
 	const loop = [...semantic.ancestors(name)].find((node) => node.type === 'JSXForExpression');
 	if (loop && (contains(loop.left, name) || (loop.index && contains(loop.index, name))))
 		return { kind: 'row-binding' };
+
+	const nested = inNestedTemplate(name.start, state);
+	// In a row or an arm, a `let` nothing writes after its declaration holds its first value, as a `const` does.
+	const fixed = (declarator: Node) => {
+		const statement = semantic.parentOf(declarator);
+		return (
+			statement?.type === 'VariableDeclaration' &&
+			(statement.kind === 'const' ||
+				(nested &&
+					!refuseLets &&
+					!binding.references.some(
+						(reference) => reference.isWrite && reference.node.start !== name.start,
+					)))
+		);
+	};
 
 	const declaring = semantic.parentOf(name);
 	if (declaring?.type === 'FunctionDeclaration' && declaring.id === name)
@@ -804,10 +976,15 @@ function classifyDeclaration(
 			? { kind: 'definition', init: declaring, named: true }
 			: { kind: 'capture-owned' };
 
+	const taken = [...semantic.ancestors(name)].find((node) => node.type === 'VariableDeclarator');
+	if (nested && taken?.init && taken.id !== name && contains(taken.id, name))
+		return fixed(taken)
+			? { kind: 'definition', init: taken.init, pattern: taken.id }
+			: { kind: 'opaque' };
+
 	if (declaring?.type !== 'VariableDeclarator' || declaring.id !== name || !declaring.init)
 		return { kind: 'opaque' };
-	const statement = semantic.parentOf(declaring);
-	const constant = statement?.type === 'VariableDeclaration' && statement.kind === 'const';
+	const constant = fixed(declaring);
 	const init = unwrapTypeAssertion(declaring.init);
 	if (callsFrameworkApi(init, state)) return { kind: 'graph' };
 	if (inlineFunctions && constant && isFunctionNode(init)) return { kind: 'definition', init };

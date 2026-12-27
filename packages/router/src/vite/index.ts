@@ -69,18 +69,18 @@ import { anchorTransformPlugin } from './anchor-transform.ts';
 import {
 	clientAssetFileName,
 	createClientAssetsManifest,
+	MARKLESS_ROUTER_CLIENT_ASSETS_MANIFEST,
 	type MarklessRouterClientAssetRoutes,
 	type MarklessRouterClientAssetsManifest,
 	readClientAssetsManifest,
-	removeClientAssetsManifest,
 	renameClientAssetChunks,
 	writeClientAssetsManifest,
 } from './client-assets-manifest.ts';
-import type { FragmentSwapModules } from './entries/fragment-entry.ts';
+import { FRAGMENT_STATE_SHAPE, type FragmentSwapModules } from './entries/fragment-entry.ts';
 import { htmlTransformPlugin } from './html-transform.ts';
 import { mdxTransformPlugin } from './mdx.ts';
 import { compactRoutePreloadData, routePreloadDecoderSource } from './route-preload-data.ts';
-import { routeTypegenPlugin } from './route-typegen.ts';
+import { discoverPageFiles, routeTypegenPlugin } from './route-typegen.ts';
 import { nitroOutsideVitest, outsideVitest } from './test-runs.ts';
 import { parseSource } from './tsrx-ast.ts';
 import { LINK_ATTRIBUTE, PREFETCH_ATTRIBUTE } from '../link-attributes.ts';
@@ -100,6 +100,13 @@ import { fetchFilesAtIdle } from './runtime/idle-files.ts';
 import { nitroPackagePaths } from './nitro-packages.ts';
 import { endpointMethodsModule } from './nitro-endpoint-methods.ts';
 import { fragmentRequestModule } from './nitro-fragment-requests.ts';
+import {
+	PAGE_FETCH_ID,
+	pageFetchPlugin,
+	pageFetchRoutePlugin,
+	pageFetchState,
+	type PageFetchState,
+} from './nitro-page-fetch.ts';
 import { requestContextModule } from './nitro-request-context.ts';
 import {
 	brotliCopiesPlugin,
@@ -108,14 +115,12 @@ import {
 	type CompressedAssetsState,
 } from './nitro-compressed-assets.ts';
 import { devWorkerGapPlugin } from './nitro-dev-worker-gap.ts';
+import { removedHandlersPlugin } from './nitro-removed-handlers.ts';
 import { devServerModulesModule, devServerModulesPlugin } from './nitro-dev-server-modules.ts';
 import { devProxyPrecedencePlugin } from './nitro-dev-proxy.ts';
 import { withoutDeprecatedSsrOption } from './nitro-vite-future.ts';
 import {
-	prerenderRendererModule,
-	recordServerEntry,
-	serverBuildState,
-	type ServerBuildState,
+	prerenderedFilesModule,
 } from './nitro-prerender.ts';
 import { missingBuildFilesModule } from './nitro-missing-build-files.ts';
 import {
@@ -126,13 +131,14 @@ import {
 	pageServerHandlersState,
 	type PageServerHandlersState,
 } from './nitro-page-server-handlers.ts';
-import { routerNitroImportsPlugin } from './nitro-imports.ts';
 export { parseRequestFile } from './request-file-exports.ts';
 import { buildFileCacheModule } from './nitro-build-file-cache.ts';
 import {
 	cloudflareModule,
 	cloudflareNodeBuildsPlugin,
-	cloudflareWorkerTrimPlugin,
+	cloudflareState,
+	type CloudflareState,
+	cloudflareWorkerPlugin,
 } from './nitro-cloudflare.ts';
 import { targetRuntimeModulesPlugin } from './nitro-runtime-modules.ts';
 import {
@@ -238,6 +244,9 @@ const virtualEntryFiles = {
 	[ROUTE_HREF_ID]: 'route-href.ts',
 } as const;
 
+// Loads Nitro's typing of `nitro` in the app's Vite config: the type build drops an import that names nothing.
+export type { NitroPluginConfig } from 'nitro/vite';
+
 export interface MarklessRouterOptions {
 	// 'hash' routes by location.hash paths (#/r/x -> route /r/x) for apps whose
 	// URLs live in the fragment; 'path' (default) routes by pathname.
@@ -262,7 +271,7 @@ export function router(options: MarklessRouterOptions = {}): PluginOption[] {
 			pageServerOnlyPropsPlugin(),
 			mdxTransformPlugin(),
 			routeTypegenPlugin(),
-			anchorTransformPlugin(),
+			anchorTransformPlugin(discoverPageFiles),
 			htmlTransformPlugin(),
 			virtualModulesPlugin(undefined, undefined, undefined, undefined, options),
 		]);
@@ -274,9 +283,10 @@ export function router(options: MarklessRouterOptions = {}): PluginOption[] {
 	const navigationEntry = resumeEntryState();
 	const fragmentEntry = resumeEntryState();
 	const routePreloads = routePreloadState();
-	const serverBuild = serverBuildState();
 	const compressedAssets = compressedAssetsState();
 	const pageServerHandlers = pageServerHandlersState();
+	const cloudflare = cloudflareState();
+	const pageFetch = pageFetchState();
 
 	return markFrameworkPlugins([
 		routerConfigPlugin(
@@ -286,18 +296,20 @@ export function router(options: MarklessRouterOptions = {}): PluginOption[] {
 			navigationEntry,
 			routePreloads,
 			fragmentEntry,
-			serverBuild,
 			compressedAssets,
 			pageServerHandlers,
+			cloudflare,
+			pageFetch,
 		),
 		pageServerHandlerChunksPlugin(pageServerHandlers),
+		pageFetchPlugin(pageFetch),
 		devSourceModuleRequestPlugin(),
 		outsideVitest(devProxyPrecedencePlugin()),
 		devPageForUrlPlugin(options),
 		pageServerOnlyPropsPlugin(),
 		mdxTransformPlugin(),
 		routeTypegenPlugin(),
-		anchorTransformPlugin(),
+		anchorTransformPlugin(discoverPageFiles),
 		htmlTransformPlugin(),
 		virtualModulesPlugin(
 			resumeEntry,
@@ -310,9 +322,10 @@ export function router(options: MarklessRouterOptions = {}): PluginOption[] {
 		pageStylesheetSourcesPlugin(routePreloads),
 		linkBridgeFilesPlugin(navigationEntry, fragmentEntry, routePreloads, options),
 		outsideVitest(devWorkerGapPlugin()),
+		outsideVitest(removedHandlersPlugin(pageServerHandlers)),
 		brotliCopiesPlugin(compressedAssets),
 		cloudflareNodeBuildsPlugin(),
-		cloudflareWorkerTrimPlugin(),
+		cloudflareWorkerPlugin(cloudflare),
 		targetRuntimeModulesPlugin(),
 		nitroPlugins,
 	]);
@@ -466,9 +479,10 @@ function routerConfigPlugin(
 	navigationEntry: ResumeEntryState,
 	routePreloads: RoutePreloadState,
 	fragmentEntry: ResumeEntryState = resumeEntryState(),
-	serverBuild: ServerBuildState = serverBuildState(),
 	compressedAssets: CompressedAssetsState = compressedAssetsState(),
 	pageServerHandlers: PageServerHandlersState = pageServerHandlersState(),
+	cloudflare: CloudflareState = cloudflareState(),
+	pageFetch: PageFetchState = pageFetchState(),
 ): Plugin {
 	let clientOutDir = '';
 	let clientEnvironmentName = '';
@@ -478,6 +492,7 @@ function routerConfigPlugin(
 	let pendingClientAssets: MarklessRouterClientAssetsManifest | undefined;
 	let capturedChunkNames = new Map<string, string | undefined>();
 	let clientBuildFact: (file: string) => string | undefined = () => undefined;
+	let handOnClientBuildFact: (file: string, source: string) => void = () => {};
 	const navigationPolyfillIds = new Set<string>();
 	const swapModuleIds = new Map<string, Set<string>>();
 
@@ -494,8 +509,11 @@ function routerConfigPlugin(
 			async handler(source, importer, options) {
 				const swap = source === SHARED_SWAP_MODULE || source === KEPT_SWAP_MODULE;
 				if (source !== NAVIGATION_POLYFILL_MODULE && !swap) return null;
+				// Named fields only: spreading the hook's options reads its deprecated `ssr` flag.
 				const resolved = await this.resolve(source, importer, {
-					...options,
+					kind: options.kind,
+					custom: options.custom,
+					isEntry: options.isEntry,
 					skipSelf: true,
 				});
 				if (resolved && swap)
@@ -528,9 +546,10 @@ function routerConfigPlugin(
 				config.root,
 				serverWatch.ignored,
 				env?.command === 'build',
-				serverBuild,
 				compressedAssets,
 				pageServerHandlers,
+				cloudflare,
+				pageFetch,
 			);
 			if (config.server?.watch !== null)
 				config.server = { ...config.server, watch: serverWatch };
@@ -573,11 +592,14 @@ function routerConfigPlugin(
 							chunkImportMap(): boolean;
 							enableChunkImportMap?(): void;
 							clientBuildFact?(file: string): string | undefined;
+							handOnClientBuildFact?(file: string, source: string): void;
 						};
 				  }
 				| undefined;
 			markless?.api.enableChunkImportMap?.();
 			clientBuildFact = (file) => markless?.api.clientBuildFact?.(file);
+			handOnClientBuildFact = (file, source) =>
+				markless?.api.handOnClientBuildFact?.(file, source);
 			if (config.command === 'build')
 				(
 					markless?.api as { deliverStylesheetsInDocuments?(): void } | undefined
@@ -615,12 +637,15 @@ function routerConfigPlugin(
 				routePreloads.persisted = false;
 				routePreloads.importMap = undefined;
 				routePreloads.compiledRecords = undefined;
-				await removeClientAssetsManifest(clientOutDir);
 				return;
 			}
 			if (!isRouterServerEnvironment) return;
 
-			const manifest = await readClientAssetsManifest(clientOutDir, routePreloads.base);
+			const manifest = await readClientAssetsManifest(
+				clientOutDir,
+				routePreloads.base,
+				clientBuildFact(MARKLESS_ROUTER_CLIENT_ASSETS_MANIFEST),
+			);
 			resumeEntry.fileName = clientAssetFileName(manifest.entries.resume, manifest.base);
 			prerenderWakeEntry.fileName = manifest.entries.prerenderWake
 				? clientAssetFileName(manifest.entries.prerenderWake, manifest.base)
@@ -811,10 +836,6 @@ function routerConfigPlugin(
 			const isClientEnvironment = environment?.name
 				? environment.name === clientEnvironmentName
 				: environment?.config === clientEnvironmentConfig;
-			if (productionBuild && environment?.name === 'ssr')
-				recordServerEntry(serverBuild, options.dir, bundle, (id) =>
-					id.startsWith(`\0${SERVER_ENTRY_ID}`),
-				);
 			if (!productionBuild || !isClientEnvironment) return;
 			if (!pendingClientAssets) {
 				throw new Error(
@@ -849,7 +870,10 @@ function routerConfigPlugin(
 			);
 			routePreloads.resumeModules = resumeModules;
 			pendingClientAssets = { ...pendingClientAssets, resumeModules };
-			await writeClientAssetsManifest(clientOutDir, pendingClientAssets);
+			handOnClientBuildFact(
+				MARKLESS_ROUTER_CLIENT_ASSETS_MANIFEST,
+				await writeClientAssetsManifest(clientOutDir, pendingClientAssets),
+			);
 		},
 	};
 }
@@ -885,9 +909,10 @@ function createNitroConfig(
 	root = '.',
 	serverWatchIgnored: readonly WatchIgnorePattern[] = [],
 	isBuild = false,
-	serverBuild: ServerBuildState = serverBuildState(),
 	compressedAssets: CompressedAssetsState = compressedAssetsState(),
 	pageServerHandlers: PageServerHandlersState = pageServerHandlersState(),
+	cloudflare: CloudflareState = cloudflareState(),
+	pageFetch: PageFetchState = pageFetchState(),
 ): NonNullable<UserConfig['nitro']> {
 	const scanDirs = Array.isArray(nitroConfig?.scanDirs)
 		? nitroConfig.scanDirs.filter((dir): dir is string => typeof dir === 'string')
@@ -906,7 +931,6 @@ function createNitroConfig(
 			// In dev Nitro answers 404 for every address under these that its folders lack, which hides the app's own files there.
 			...(isBuild
 				? [
-						{ baseURL: '/assets', dir: join(root, 'dist/assets') },
 						{
 							baseURL: '/assets',
 							dir: join(root, 'node_modules/.nitro/vite/services/ssr/assets'),
@@ -930,15 +954,18 @@ function createNitroConfig(
 				nitroConfig?.compressPublicAssets !== undefined,
 				compressedAssets,
 			),
-			cloudflareModule({
-				autoSubfolderIndex: nitroConfig?.prerender?.autoSubfolderIndex !== undefined,
-			}),
+			cloudflareModule(
+				{
+					autoSubfolderIndex: nitroConfig?.prerender?.autoSubfolderIndex !== undefined,
+				},
+				cloudflare,
+			),
 			...(isBuild ? [buildFileCacheModule()] : []),
 			pageServerHandlersModule(pageServerHandlers),
 			...(isBuild
 				? [
 						missingBuildFilesModule(),
-						prerenderRendererModule(serverBuild, [MARKLESS_BUILD_PREFIX, LINK_BRIDGE_DIR]),
+						prerenderedFilesModule([MARKLESS_BUILD_PREFIX, LINK_BRIDGE_DIR]),
 					]
 				: [devServerModulesModule()]),
 		],
@@ -958,6 +985,7 @@ function createNitroConfig(
 		}),
 		rolldownConfig: withRouterNitroPlugins(nitroConfig?.rolldownConfig, [
 			pageServerHandlerImportsPlugin(pageServerHandlers, !isBuild),
+			pageFetchRoutePlugin(pageFetch, !isBuild),
 			...(isBuild ? [] : [devServerModulesPlugin()]),
 		]),
 		rollupConfig: withRouterNitroPlugins(nitroConfig?.rollupConfig),
@@ -1015,7 +1043,7 @@ function withRouterNitroPlugins(
 
 	return {
 		...configObject,
-		plugins: [routerNitroImportsPlugin(VITE_PLUGIN_FILE), ...extraPlugins, ...plugins],
+		plugins: [...extraPlugins, ...plugins],
 	};
 }
 
@@ -1442,6 +1470,7 @@ function linkBridgeFilesPlugin(
 						minifiedFragmentNavigationSource(runFragmentNavigation, headTexts, records),
 					headTexts,
 					records,
+					fragmentStateShape: FRAGMENT_STATE_SHAPE,
 					fragmentNavigationViewportSource:
 						minifiedFragmentNavigationSource(watchViewport),
 					prefetch: options.prefetch,
@@ -1514,6 +1543,7 @@ function serverEntrySource(
 		`  fragmentInPlaceSource: ${JSON.stringify(minifiedFragmentNavigationSource(updateQueryInPlace))},`,
 		`  fragmentNavigationSource: ${JSON.stringify(minifiedFragmentNavigationSource())},`,
 		`  fragmentNavigationRunSource: ${JSON.stringify(minifiedFragmentNavigationSource(runFragmentNavigation))},`,
+		`  fragmentStateShape: ${FRAGMENT_STATE_SHAPE},`,
 		`  fragmentNavigationViewportSource: ${JSON.stringify(minifiedFragmentNavigationSource(watchViewport))},`,
 		`  idleFilesSource: ${JSON.stringify(minifiedFragmentNavigationSource(fetchFilesAtIdle))},`,
 		...(options.prefetch === undefined
@@ -1542,7 +1572,10 @@ function serverEntrySource(
 		`export const fetch = entry.fetch;`,
 		...(options.nitro === false
 			? []
-			: [`export { pageServerHandlers } from ${JSON.stringify(PAGE_SERVER_HANDLERS_ID)};`]),
+			: [
+					`export { pageServerHandlers } from ${JSON.stringify(PAGE_SERVER_HANDLERS_ID)};`,
+					`export { renderWithPageFetch } from ${JSON.stringify(PAGE_FETCH_ID)};`,
+				]),
 		`export default entry;`,
 	].join('\n');
 }

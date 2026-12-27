@@ -1,8 +1,8 @@
 // The shadcn/ui race: the README's measured numbers for the docs home page, and the sentences the live region speaks.
-/** JavaScript executed at load, kB (README "Migrate an existing app" table). */
-export const EXEC_KB = { original: 1403, port: 131 } as const;
-/** First click answered on a 3G phone, seconds (README: Chromium, both sites on Cloudflare, median of 3 runs, November 2026). */
-export const FIRST_CLICK_S = { original: 14.6, port: 3.9 } as const;
+/** JavaScript run up to the first answered click, kB (README "Migrate an existing app" table). */
+export const EXEC_KB = { original: 1403, port: 153 } as const;
+/** First click answered on a 3G phone, seconds (README: Chromium, both sites served locally, median of 5 runs, December 2026). */
+export const FIRST_CLICK_S = { original: 14.9, port: 4.3 } as const;
 /** The race plays at this fraction of real time; the numbers shown stay real. */
 export const SPEED = 0.4;
 export const LIVE = {
@@ -25,8 +25,8 @@ export function describeRace(ms: number, clicked: Readonly<Record<Side, boolean>
 	const t = realSeconds(ms);
 	if (ms === 0) return 'Two copies of the shadcn/ui docs home page: the original in Next.js and the Markless port. Press Load on a 3G phone.';
 	const parts = [
-		ready('port', ms) ? `The Markless port answered its first click at ${FIRST_CLICK_S.port} s after executing ${EXEC_KB.port} kB of JavaScript at load.` : '',
-		ready('original', ms) ? `The original answered at ${FIRST_CLICK_S.original} s after executing ${EXEC_KB.original.toLocaleString('en-US')} kB.` : `The original is still loading at ${t.toFixed(1)} s.`,
+		ready('port', ms) ? `The Markless port answered its first click at ${FIRST_CLICK_S.port} s after running ${EXEC_KB.port} kB of JavaScript.` : '',
+		ready('original', ms) ? `The original answered at ${FIRST_CLICK_S.original} s after running ${EXEC_KB.original.toLocaleString('en-US')} kB.` : `The original is still loading at ${t.toFixed(1)} s.`,
 		clicked.port ? 'Get Started on the port ran just one small file of code.' : '',
 	];
 	return parts.filter(Boolean).join(' ');

@@ -1,0 +1,5 @@
+import type { Children } from '@markless/core';
+
+export default function Section({ children }: { readonly children: Children }) @{
+	<section>{children}</section>
+}

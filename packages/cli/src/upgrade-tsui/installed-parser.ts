@@ -1,10 +1,11 @@
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 import { dirname, join } from 'pathe';
 import type * as Satteri from 'satteri';
+import { compare, valid } from 'semver';
 import type * as Yuku from '@markless/yuku/yuku';
-import { isRecord } from './json.ts';
+import { isRecord, readJson } from './json.ts';
 
 export type Parser = Pick<typeof Yuku, 'parse' | 'Project' | 'walk'> & { readonly core: Yuku.Core };
 export type MdxReader = Pick<typeof Satteri, 'mdxToMdast'>;
@@ -23,17 +24,31 @@ const isPageParser = (value: unknown): value is { readonly core: Yuku.Core } =>
 	isRecord(value) && isRecord(value.core);
 const isMdxReader = (value: unknown): value is MdxReader => hasFunctions(value, ['mdxToMdast']);
 
-function isInstalledAbove(name: string, from: string): boolean {
+function installedAbove(name: string, from: string): string | null {
 	for (let folder = dirname(from); ; folder = dirname(folder)) {
-		if (existsSync(join(folder, 'node_modules', name))) return true;
-		if (folder === dirname(folder)) return false;
+		const installed = join(folder, 'node_modules', name);
+		if (existsSync(installed)) return installed;
+		if (folder === dirname(folder)) return null;
 	}
+}
+
+/** The oldest version of a package that the folders use; null when none has it installed. */
+export function oldestInstalled(name: string, folders: readonly string[]): string | null {
+	const versions = folders.flatMap((folder) => {
+		const installed = installedAbove(name, join(folder, 'package.json'));
+		const manifest = installed && join(installed, 'package.json');
+		if (!manifest || !existsSync(manifest)) return [];
+		const value = readJson(readFileSync(manifest, 'utf8'));
+		const version = isRecord(value) ? valid(String(value.version)) : null;
+		return version ? [version] : [];
+	});
+	return versions.toSorted(compare)[0] ?? null;
 }
 
 /** The file a package starts at, looked up as Node does from `from`; null when it is not installed. */
 function find(name: string, from: string): string | null {
 	// Node also looks in NODE_PATH, which pnpm sets for its own commands and which is not the project.
-	if (!isInstalledAbove(name, from)) return null;
+	if (!installedAbove(name, from)) return null;
 	try {
 		return createRequire(from).resolve(name);
 	} catch {

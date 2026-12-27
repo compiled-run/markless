@@ -36,13 +36,14 @@ function sent(send: ReturnType<typeof vi.fn>) {
 
 function devServer(
 	filename: string,
-	options: { recheckMs?: number; loadedNowhere?: boolean; configure?: boolean } = {},
+	options: { recheckMs?: number; loadedNowhere?: boolean; configure?: boolean; module?: object; compiledText?: string } = {},
 ) {
 	const send = vi.fn();
 	const moduleGraph = {
 		getModuleById: vi.fn(),
 		invalidateModule: vi.fn(),
 		...(options.loadedNowhere ? { getModulesByFile: () => new Set() } : {}),
+		...(options.module ? { getModulesByFile: () => new Set([options.module]) } : {}),
 	};
 	const client = { config: { consumer: 'client' }, hot: { send }, moduleGraph };
 	const ssr = { config: { consumer: 'server' }, moduleGraph };
@@ -52,6 +53,9 @@ function devServer(
 		base: '/',
 		clientEnvironment: 'client',
 		enabled: true,
+		...(options.compiledText === undefined
+			? {}
+			: { texts: { textOf: async () => options.compiledText, changed: () => {} } }),
 		...(options.recheckMs === undefined ? {} : { invalidSourceRecheckMs: options.recheckMs }),
 	});
 	const configure = () =>
@@ -214,6 +218,27 @@ describe('HMR invalid-source recovery (characterisation)', () => {
 			} finally {
 				setIntervalSpy.mockRestore();
 				clearIntervalSpy.mockRestore();
+				await rm(root, { force: true, recursive: true });
+			}
+		});
+
+		test('a reported file whose text did not change is not reloaded, and is cleared once it compiled again', async () => {
+			const { root, filename } = await fixture('linked');
+			try {
+				// Valid alone: only the compile together with the files it imports refuses it.
+				await writeFile(filename, valid);
+				const module: { transformResult: object | null } = { transformResult: null };
+				const { report, send } = devServer(filename, { recheckMs: 10, module, compiledText: valid });
+				report(filename);
+				send.mockClear();
+				await new Promise((done) => setTimeout(done, 100));
+				expect(send).not.toHaveBeenCalled();
+
+				module.transformResult = {};
+				await vi.waitFor(() => expect(sent(send)).toEqual([CLEAR]));
+				await new Promise((done) => setTimeout(done, 50));
+				expect(sent(send)).toEqual([CLEAR]);
+			} finally {
 				await rm(root, { force: true, recursive: true });
 			}
 		});

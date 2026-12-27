@@ -2,6 +2,7 @@ import { expect, test, vi } from 'vitest';
 import { createRuntimeGraph as createGraph } from '@markless/runtime';
 import { createAsyncComputedPlane } from '@markless/runtime/graph-async';
 import { createHeldInputsPlane } from '@markless/runtime/graph-held';
+import { createSharedGraphPlane } from '@markless/runtime/graph-shared';
 import { installMarklessAsyncPlane } from '../src/fns/async-plane.ts';
 
 import {
@@ -29,7 +30,7 @@ import type {
 // Each module serving async values installs their plane; these tests build such graphs by hand.
 installMarklessAsyncPlane();
 const createRuntimeGraph: typeof createGraph = (input) =>
-	createGraph({ async: createAsyncComputedPlane, held: createHeldInputsPlane, ...input });
+	createGraph({ async: createAsyncComputedPlane, held: createHeldInputsPlane, shared: createSharedGraphPlane, ...input });
 
 type FakeElement = {
 	readonly nodeType: 1;
@@ -650,7 +651,7 @@ test('resume runtime dispatches versioned shared patches after lazy event writes
 	await root.listeners[0].listener(event('click', button, ''));
 
 	expect(graph.readShared('shared:src/session.tsui#session', 'status')).toBe('ready');
-	expect(graph.takeSharedPatches()).toEqual([]);
+	expect(graph.takeSharedPatches!()).toEqual([]);
 	expect(root.dispatchedEvents).toHaveLength(1);
 	expect(root.dispatchedEvents[0]).toEqual(
 		expect.objectContaining({
@@ -737,7 +738,7 @@ test('resume runtime folds received shared patch events into graph state', async
 			version: 1,
 		}),
 	);
-	expect(graph.takeSharedPatches()).toEqual([]);
+	expect(graph.takeSharedPatches!()).toEqual([]);
 	expect(root.dispatchedEvents).toEqual([]);
 });
 

@@ -297,6 +297,34 @@ export default endpointHandler(handler);
 		},
 	);
 
+	test.each(['api/jobs.get.ts', 'middleware/request.ts'])(
+		'names the place of a syntax error instead of a missing default export: %s',
+		async (file) => {
+			const result = await moduleFor(
+				file,
+				"const session = 1;\nexport default function handler(http { return 'x'; }\n",
+			);
+			expect(result).toEqual({
+				error: expect.stringMatching(
+					new RegExp(`^Markless Router: ${file.replaceAll('.', '\\.')}:2:\\d+ has a syntax error: .+`),
+				),
+			});
+			expect(result).not.toHaveProperty('error', expect.stringContaining('default export'));
+		},
+	);
+
+	test('names the file with the syntax error when the default export is imported from it', async () => {
+		const result = await requestFileModule(
+			'api/jobs.ts',
+			'/app/api/jobs.ts',
+			"export { run as default } from './run.ts';",
+			{ resolve: async () => '/app/api/run.ts', read: async () => 'let a = 1;\nexport function run( {\n' },
+		);
+		expect(result).toEqual({
+			error: expect.stringMatching(/^Markless Router: \/app\/api\/run\.ts:\d+:\d+ has a syntax error: /),
+		});
+	});
+
 	test('a request file with another diagnostic fails rather than being served unwrapped', async () => {
 		expect(
 			await moduleFor(

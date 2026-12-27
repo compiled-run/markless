@@ -5,7 +5,7 @@ import {
 import type { SemanticGraphArtifact } from '../artifacts.ts';
 import { createSymbolSourceSemanticsReader, type SymbolSourceSemanticsReader } from './capture-semantics.ts';
 import { hostReadKind } from './semantic-graph/call-reach-host-reads.ts';
-import { moduleSemantics, type ModuleSemantics } from './semantic-graph/shared-ast.ts';
+import { exportOrigin, moduleSemantics, type ModuleSemantics } from './semantic-graph/shared-ast.ts';
 
 /** A computed behind a value, kept so its own code can be read when a verdict needs it. */
 export type ServerKnownComputed = {
@@ -180,7 +180,6 @@ export function moduleNameUses(source: string, filename: string): ModuleNameUses
 		if (type === 'JSXOpeningElement' || type === 'JSXClosingElement') asTag.add(reference.name);
 		else if (type !== 'ExportSpecifier' && type !== 'ExportDefaultDeclaration') asValue.add(reference.name);
 	}
-	const importOf = new Map(module.imports.flatMap((entry) => (entry.local ? [[entry.local.name, entry] as const] : [])));
 	return {
 		imports: module.imports.flatMap((entry) => {
 			if (entry.typeOnly || entry.kind === 'sideEffect' || entry.kind === 'augmentation') return [];
@@ -197,22 +196,11 @@ export function moduleNameUses(source: string, filename: string): ModuleNameUses
 		}),
 		exports: module.exports.flatMap((entry) => {
 			if (entry.typeOnly) return [];
-			if (entry.specifier !== null)
-				return [
-					{
-						name: entry.kind === 'star' ? null : entry.name,
-						from: { specifier: entry.specifier, name: entry.kind === 'reExport' ? (entry.fromName ?? '*') : '*' },
-					},
-				];
-			const local = entry.local?.name;
-			const imported = local === undefined ? undefined : importOf.get(local);
+			const from = exportOrigin(entry, module);
 			return [
-				imported
-					? {
-							name: entry.name,
-							from: { specifier: imported.specifier, name: imported.kind === 'named' ? (imported.name ?? '*') : '*' },
-						}
-					: { name: entry.name, ...(local === undefined ? {} : { local }) },
+				from
+					? { name: entry.kind === 'star' ? null : entry.name, from }
+					: { name: entry.name, ...(entry.local ? { local: entry.local.name } : {}) },
 			];
 		}),
 		valueNames: [...asValue],

@@ -47,9 +47,12 @@ export function existsSync(path: string | URL): boolean {
 	return files.has(at) || folders.has(at);
 }
 
-export function statSync(path: string | URL) {
+export function statSync(path: string | URL, options?: { readonly throwIfNoEntry?: boolean }) {
 	const at = clean(path);
-	if (!existsSync(at)) throw missing(at);
+	if (!existsSync(at)) {
+		if (options?.throwIfNoEntry === false) return undefined;
+		throw missing(at);
+	}
 	return { isFile: () => files.has(at), isDirectory: () => folders.has(at) };
 }
 

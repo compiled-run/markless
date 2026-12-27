@@ -1,0 +1,22 @@
+import { state } from '@markless/core';
+
+type Line = { readonly id: number; done: boolean };
+
+function Basket({ order }: { order: { lines: Line[] } | null }) @{
+	<p data-at="prop">@if ((order?.lines ?? []).length) { <b>some</b> } @else { <i>none</i> }</p>
+}
+
+export default function Page() @{
+	let order = state<{ lines: Line[] } | null>(null);
+	<main>
+		<button type="button" data-order onClick={() => (order = { lines: [{ id: 1, done: false }] })}>order</button>
+		<button type="button" data-done onClick={() => { if (order) order.lines[0].done = true; }}>done</button>
+		<button type="button" data-more onClick={() => { if (order) order.lines.push({ id: 2, done: false }); }}>more</button>
+		<button type="button" data-cancel onClick={() => (order = null)}>cancel</button>
+		<p data-at="fallback">@if (!(order?.lines ?? []).length) { <i>none</i> } @else { <b>some</b> }</p>
+		<p data-at="filtered">@if ((order?.lines ?? []).filter((line) => line.done).length) { <b>some</b> } @else { <i>none</i> }</p>
+		<p data-at="keys">@if (Object.keys(order ?? {}).length) { <b>some</b> } @else { <i>none</i> }</p>
+		<p data-at="switch">@switch ([...(order?.lines ?? [])].length) { @case 0: { <i>none</i> } @case 1: { <b>one</b> } @default: { <b>some</b> } }</p>
+		<Basket order={order} />
+	</main>
+}

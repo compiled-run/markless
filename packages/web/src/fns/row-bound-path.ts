@@ -12,7 +12,7 @@ import type { ProtocolRepeatKeyParts } from '@markless/serializer/protocol';
 // False when no @for of the app joins its key from fields, so each joined-key branch folds away.
 declare const __MARKLESS_JOINED_KEYS__: boolean;
 
-type RowBoundRow = {
+export type RowBoundRow = {
 	readonly instancePath?: string;
 	readonly rowPieces?: ReadonlyArray<
 		readonly [hostSegment: string, instanceSegment: string, rows: number]
@@ -112,15 +112,27 @@ export function marklessRowBoundCallbackGraph<T extends { readonly marklessRowHo
 	return { ...graph, marklessRowHostPath: segments.slice(0, at).join('') };
 }
 
-/** The page graph a callback written in a keyed row runs on, still saying which row its writer stands in. */
-export function marklessRowWriterGraph(
-	bound: RowBoundRow,
-	graph: { readonly marklessRowHostPath?: string; readonly marklessPageGraph?: object; readonly marklessWidgetHostGraph?: object },
-	pieces: number,
-): object {
+type WriterGraph = { readonly marklessRowHostPath?: string; readonly marklessPageGraph?: object; readonly marklessWidgetHostGraph?: object };
+
+// The page graph, saying which row a callback's writer stands in.
+function writerGraph(graph: WriterGraph, marklessRowHostPath: string | undefined): object {
 	const page = graph.marklessPageGraph ?? graph;
-	const { marklessRowHostPath } = marklessRowBoundCallbackGraph(bound, graph, pieces);
-	return { ...page, marklessRowHostPath, marklessWidgetHostGraph: graph.marklessWidgetHostGraph ?? page };
+	return marklessRowHostPath
+		? { ...page, marklessRowHostPath, marklessWidgetHostGraph: graph.marklessWidgetHostGraph ?? page }
+		: page;
+}
+
+/** The page graph a callback written in a keyed row runs on, still saying which row its writer stands in. */
+export function marklessRowWriterGraph(bound: RowBoundRow, graph: WriterGraph, pieces: number): object {
+	return writerGraph(graph, marklessRowBoundCallbackGraph(bound, graph, pieces).marklessRowHostPath);
+}
+
+/** The page graph a callback runs on when a component below its writer calls it: the caller's edges leave from the end, each with the rows around it. */
+export function marklessWriterRowGraph(graph: WriterGraph, edges: number): object {
+	return writerGraph(
+		graph,
+		graph.marklessRowHostPath?.replace(RegExp(`((r:[^:]*:)*[cpm]\\d+:){0,${edges}}(r:[^:]*:)*$`), ''),
+	);
 }
 
 type RowLocalRoute = {

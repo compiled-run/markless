@@ -1,7 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import ts from 'typescript';
-import { describe, expect, it } from 'vitest';
+import { parse, walk } from '@markless/yuku/yuku';
+import { API } from 'typescript/sync';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { STRICT_OPTIONS } from '../../scripts/test-utils/typescript.ts';
 import { CONSTRUCT_DOCS, HANDLER_DOC, IDENTIFIER_DOCS, docForToken } from './tsui-docs.ts';
 
 const repo = new URL('../../', import.meta.url);
@@ -24,39 +26,33 @@ const AUTHORED_NAMES = ['style', 'children'];
 
 function exportsOf(entry: string): Set<string> {
 	const file = fileURLToPath(new URL(entry, repo));
-	const program = ts.createProgram([file], {
-		allowImportingTsExtensions: true,
-		module: ts.ModuleKind.ESNext,
-		moduleResolution: ts.ModuleResolutionKind.Bundler,
-		noEmit: true,
-		skipLibCheck: true,
-		target: ts.ScriptTarget.ES2023,
-		types: [],
-	});
-	const checker = program.getTypeChecker();
+	using api = new API({});
+	using program = api.createProgram([file], { ...STRICT_OPTIONS, allowImportingTsExtensions: true, types: [] });
+	const { checker } = program.getProject();
 	const symbol = checker.getSymbolAtLocation(program.getSourceFile(file)!)!;
 	return new Set(checker.getExportsOfModule(symbol).map((one) => one.name));
 }
 
-const TSUI_TYPES = ts.createSourceFile(
-	'markless-tsrx.d.ts',
-	read('packages/compiler/src/markless-tsrx.d.ts'),
-	ts.ScriptTarget.Latest,
-	true,
-);
+// Starting TypeScript belongs to no test, so each test keeps its own limit.
+const exported = new Map<string, Set<string>>();
+beforeAll(() => {
+	for (const entry of new Set(Object.values(PACKAGE_EXPORTS))) exported.set(entry, exportsOf(entry));
+}, 60_000);
+
+const TSUI_TYPES = parse(read('packages/compiler/src/markless-tsrx.d.ts'), { lang: 'dts' }).program;
 
 function membersOfTypeAlias(name: string): Set<string> {
 	const names = new Set<string>();
-	const visit = (node: ts.Node): void => {
-		if (ts.isTypeAliasDeclaration(node) && node.name.text === name) {
-			node.forEachChild(function collect(child: ts.Node): void {
-				if (ts.isPropertySignature(child) && ts.isIdentifier(child.name)) names.add(child.name.text);
-				child.forEachChild(collect);
+	walk(TSUI_TYPES, {
+		TSTypeAliasDeclaration(alias) {
+			if (alias.id.name !== name) return;
+			walk(alias, {
+				TSPropertySignature({ key }) {
+					if (key.type === 'Identifier') names.add(key.name);
+				},
 			});
-		}
-		node.forEachChild(visit);
-	};
-	visit(TSUI_TYPES);
+		},
+	});
 	return names;
 }
 
@@ -72,11 +68,8 @@ describe('identifier hovers', () => {
 	});
 
 	it('names only real exports of @markless/core and @markless/router', () => {
-		const byEntry = new Map<string, Set<string>>();
-		for (const [name, entry] of Object.entries(PACKAGE_EXPORTS)) {
-			if (!byEntry.has(entry)) byEntry.set(entry, exportsOf(entry));
-			expect(byEntry.get(entry), `${name} in ${entry}`).toContain(name);
-		}
+		for (const [name, entry] of Object.entries(PACKAGE_EXPORTS))
+			expect(exported.get(entry), `${name} in ${entry}`).toContain(name);
 	});
 
 	it('names only attributes every element accepts', () => {
@@ -94,7 +87,7 @@ describe('identifier hovers', () => {
 	});
 
 	it('says children cannot be looked inside, which the compiler enforces as an error', () => {
-		expect(exportsOf('packages/core/src/index.ts')).toContain('Children');
+		expect(exported.get('packages/core/src/index.ts')).toContain('Children');
 		expect(read('packages/compiler/src/passes/public-render/diagnostics.ts')).toMatch(
 			/code: 'MARKLESS_CHILDREN_OPAQUE',\s+severity: 'error'/,
 		);

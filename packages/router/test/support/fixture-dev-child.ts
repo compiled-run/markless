@@ -2,7 +2,7 @@ import { resolve } from 'pathe';
 import { createServer } from 'vite';
 import { markless } from '@markless/bundler/vite';
 import { router } from '../../src/vite/index.ts';
-import { FIXTURE_DEV_READY } from './fixture-dev.ts';
+import { FIXTURE_DEV_READY, FIXTURE_DEV_REMOVED } from './fixture-dev.ts';
 
 const root = process.argv[2]!;
 const port = Number(process.argv[3]);
@@ -20,18 +20,21 @@ const server = await createServer({
 		fs: { allow: [root, resolve(import.meta.dirname, '../../../..')] },
 	},
 });
+server.watcher.on('unlink', (file) => process.stdout.write(`${FIXTURE_DEV_REMOVED} ${file}\n`));
 await server.listen();
 process.stdout.write(`${FIXTURE_DEV_READY} http://127.0.0.1:${port}\n`);
 const close = () => void server.close().then(() => process.exit(0));
 process.once('SIGTERM', close);
 process.stdin.once('end', close);
-// Each stdin line names a file the test changed, so an edit does not depend on the OS watcher delivering it.
+// Each stdin line is a watcher event and the file the test changed or added, so an edit does not depend on the OS watcher delivering it.
 let pending = '';
 process.stdin.setEncoding('utf8');
 process.stdin.on('data', (chunk: string) => {
 	pending += chunk;
 	for (let end = pending.indexOf('\n'); end >= 0; end = pending.indexOf('\n')) {
-		server.watcher.emit('change', pending.slice(0, end));
+		const [, event, file] = /^(\w+) (.*)$/.exec(pending.slice(0, end))!;
+		server.watcher.emit(event!, file!);
+		server.watcher.emit('all', event!, file!);
 		pending = pending.slice(end + 1);
 	}
 });

@@ -2,7 +2,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { parseAllDocuments, stringify } from 'yaml';
 import { backMenuChoice, flowSteps, type LadderRung } from '../../proofs/ladder.ts';
 import { PROOF_APP_ID, PROOF_APP_ID_VARIABLE } from './proof-app.ts';
-import { COUNTS_ARGUMENT, COUNTS_URL_VARIABLE, RELAYOUT_FAULT_ARGUMENT } from './speed-budget.ts';
+import { COUNTS_ARGUMENT, COUNTS_URL_VARIABLE, RELAYOUT_FAULT_ARGUMENT } from './checks/speed-budget.ts';
 
 export type ProofFlowStep = {
 	/** `launch`, or the step's `do` action (`tap`, `type`, `relaunch`, `wait`). */

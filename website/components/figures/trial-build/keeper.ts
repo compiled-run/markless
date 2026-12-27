@@ -5,13 +5,13 @@ import { pencil } from '../ink/plane.ts';
 import { MISTAKES, MOUTH as AIM_BOX } from './keeper-model.ts';
 import { cross, MONO, rect, strike, tick, washOver } from './sheet.ts';
 
-export const VIEW = { w: 560, h: 430 } as const;
+export const VIEW = { w: 560, h: 456 } as const;
 const GROUND = 246;
 const BAR = { x0: 92, x1: 468, y0: 52, y1: 64, post: 12 } as const;
 const MOUTH = { x0: BAR.x0 + BAR.post, x1: BAR.x1 - BAR.post, y0: BAR.y1, y1: GROUND } as const;
 const SPOT: P = [280, 318];
 const BALL_R = 19;
-const TAG = { x: 128, y: 346, w: 304, h: 80, size: 21 } as const;
+const TAG = { x: 114, y: 346, w: 332, h: 106, size: 21 } as const;
 /** The ball shrinks to this as it flies into the goal. */
 export const FAR = 0.78;
 export const GLOVE_R = 11.5;
@@ -255,7 +255,7 @@ function tag() {
 	const { x, y, w, h, size } = TAG;
 	const body = rect(x, y, x + w, y + h, 5, 12401, 0.7, 5);
 	const textX = x + 46;
-	const rows = { one: y + h / 2 + size * 0.36, first: y + 32, second: y + 66 };
+	const rows = { where: y + 27, one: y + 68, first: y + 58, second: y + 91 };
 	const wide = (t: string) => t.length * size * MONO;
 	return {
 		body: pathOf(body, true),

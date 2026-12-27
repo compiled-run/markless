@@ -61,6 +61,13 @@ export function getHighlighter(): Promise<HighlighterGeneric<string, string>> {
 	return highlighterPromise;
 }
 
+/** Its compiled patterns live in WebAssembly memory shared by the whole process, which only `dispose` gives back. */
+export async function disposeHighlighter(): Promise<void> {
+	const made = highlighterPromise;
+	highlighterPromise = undefined;
+	(await made)?.dispose();
+}
+
 /** Every `<pre><code class="language-x">` block in one chunk of static HTML. */
 const FENCE = /<pre><code class="language-([\w+#-]+)">([\s\S]*?)<\/code><\/pre>/g;
 
@@ -352,7 +359,7 @@ export async function renderFence(
 			highlighter.getTheme(DARK_THEME).fg,
 		),
 		code,
-		hasQuickInfo(fenceLanguage) ? quickInfo().queryFence(code, fenceLanguage) : [],
+		hasQuickInfo(fenceLanguage) ? await quickInfo().queryFence(code, fenceLanguage) : [],
 		signaturePainter(highlighter),
 	);
 	return addTsuiHovers(typed).replace(

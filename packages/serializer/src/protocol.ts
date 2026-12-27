@@ -479,6 +479,7 @@ export type ProtocolRowTemplateArm = {
 };
 
 export type ProtocolRowTemplateBranchSlot = {
+	/** Empty for a branch the row hands a component as children: it is found by its markers, wherever the component puts it. */
 	readonly path: ReadonlyArray<number>;
 	readonly branchId: string;
 	readonly armTests?: ReadonlyArray<unknown>;
@@ -602,7 +603,8 @@ export type ProtocolViewPayload = {
 		 * repeat's record by host keeps or moves this one with it.
 		 *
 		 * `parentHostPath` walks from an enclosing row's root to this repeat's parent,
-		 * ROW-ROOT-relative like `rowEvents[].hostPath`. `itemPath` is present when
+		 * ROW-ROOT-relative like `rowEvents[].hostPath`; `[]` in a `rowRange` row is the
+		 * element the row itself stands in. `itemPath` is present when
 		 * the collection is a path on the enclosing row's item (`group.items`); the
 		 * collection then reads the outermost enclosing collection with a `'*'`
 		 * segment for each enclosing row (`['*', 'items']`), which reads nothing on
@@ -848,6 +850,8 @@ export type ProtocolViewPayload = {
 			readonly itemPropName?: string;
 			readonly slotPath?: ReadonlyArray<number>;
 			readonly rowChunkId?: string;
+			/** The row holds an `@if` a new item can change that the row's own `branchSlots` do not reach, such as one inside a component. */
+			readonly swapsContent?: true;
 		};
 		readonly rowElementHandles?: ReadonlyArray<{
 			readonly hostPath: ProtocolElementAddress;

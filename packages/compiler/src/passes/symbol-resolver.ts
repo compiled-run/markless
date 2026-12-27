@@ -8,6 +8,7 @@ import type {
 	BoundSymbolResolverRow,
 	BoundSymbolCaptureRoute,
 	RowLocalStep,
+	ExtractedCaptureSymbol,
 	LoweredElementHandleRead,
 	LoweredStateRead,
 	LoweredStateWrite,
@@ -190,6 +191,9 @@ export function planSymbolResolver(input: SymbolResolverInput): SymbolResolverPl
 					}
 				: {}),
 			...(catchRunnerGraphNodeId ? { catchRunnerGraphNodeId } : {}),
+			...(event.eventName === 'submit' && (event.handlerReturnsPromise || event.handlerMayReject)
+				? { submitsOnce: true as const }
+				: {}),
 			...(event.fieldReads && !event.relayedPropName
 				? { seesFieldAtEvent: true as const, ...(event.notesFieldWrites && { notesFieldWrites: true as const }) }
 				: {}),
@@ -615,8 +619,8 @@ export function planBoundSymbolResolver(
 					symbol.innerRowPieces,
 				);
 				const hostPath =
-					instancePath && !rowPieces && symbol.innerInstancePath === undefined
-						? handleOwnerHostPath(path, input.semanticGraph)
+					instancePath && !rowPieces
+						? handleOwnerHostPath(path, input.semanticGraph, symbol)
 						: undefined;
 				rows.push({
 					id: boundSymbolId(symbol.symbolId, ancestry),
@@ -632,6 +636,7 @@ export function planBoundSymbolResolver(
 					...(symbol.touchesPageSpaceGraph
 						? { touchesPageSpaceGraph: true as const }
 						: {}),
+					...(symbol.readsElementHandle ? { readsElementHandle: symbol.readsElementHandle } : {}),
 					...(symbol.kind === 'behavior' ? { behavior: true as const } : {}),
 					componentEdgePath,
 					ancestry,
@@ -713,11 +718,19 @@ function qualifiedRoute(
 function handleOwnerHostPath(
 	path: ReadonlyArray<SymbolResolverInput['semanticGraph']['componentEdges'][number]>,
 	semanticGraph: SymbolResolverInput['semanticGraph'],
+	symbol: ExtractedCaptureSymbol,
 ): string | undefined {
 	const owner = path.at(-1)?.childComponentName;
-	if (!semanticGraph.elementHandleBindings.some((binding) => binding.componentName === owner))
-		return undefined;
-	return path.map((edge) => componentEdgeHostSegment(edge, semanticGraph.componentEdges)).join('');
+	// An imported component's bindings are in its own module; its symbol says that it reads one.
+	const readsOwn = symbol.readsElementHandle
+		? symbol.readsElementHandle === 'own'
+		: symbol.innerInstancePath === undefined &&
+			semanticGraph.elementHandleBindings.some((binding) => binding.componentName === owner);
+	if (!readsOwn) return undefined;
+	return [
+		...path.map((edge) => componentEdgeHostSegment(edge, semanticGraph.componentEdges)),
+		...(symbol.innerRowPieces ?? []).map(([hostSegment]) => hostSegment),
+	].join('');
 }
 
 // A row inside a keyed repeat is one instance per rendered row, and only the dispatching record's host id names the row.
@@ -968,11 +981,10 @@ function inlineInstanceMethodCalls(
 			if (replaced === emitted) continue;
 			emitted = replaced;
 			if (dispatches) awaits = true;
-			if (property.sourceSpan) {
-				spans.push(property.sourceSpan);
-				if (names.size > 0)
-					context.renames.push({ span: property.sourceSpan, names, definitionId: definition.id });
-			}
+			const bodySpans = [...(property.sourceSpan ? [property.sourceSpan] : []), ...(property.usedSpans ?? [])];
+			spans.push(...bodySpans);
+			if (names.size > 0)
+				for (const span of bodySpans) context.renames.push({ span, names, definitionId: definition.id });
 			// The definition file the body was adopted from. A body from THIS file
 			// is the supported same-module inline; a body from another file arrived
 			// with its own module scope, which this module does not have.

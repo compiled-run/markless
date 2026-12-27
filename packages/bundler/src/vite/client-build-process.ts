@@ -3,6 +3,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import type { Plugin, ViteBuilder } from 'vite';
 import {
 	CLIENT_CONFIG_MISMATCH_EXIT,
+	clientBuildFailureReason,
 	configDifferences,
 	configFingerprint,
 	MARKLESS_VITE_PLUGIN_NAME,
@@ -35,5 +36,6 @@ try {
 	process.exit(0);
 } catch (error) {
 	console.error(error);
+	writeFileSync(request.handoffFile, JSON.stringify(clientBuildFailureReason(error)));
 	process.exit(1);
 }
