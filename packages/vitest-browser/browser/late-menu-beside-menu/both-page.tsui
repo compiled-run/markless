@@ -1,0 +1,21 @@
+import { state } from '@markless/core';
+import ColourMenu from './colour-menu.tsui';
+import Tools from './tools.tsui';
+
+export default function BothPage() @{
+	let tabs = state([] as readonly { readonly id: string }[]);
+	let hasOwn = state(false);
+
+	<main>
+		<button type="button" onClick={() => (tabs = [{ id: 'one' }])}>Open</button>
+		<button type="button" onClick={() => (hasOwn = true)}>Own</button>
+		<aside>
+			@if (hasOwn) {
+				<ColourMenu />
+			}
+		</aside>
+		@for (const tab of tabs; key tab.id) {
+			<section title={tab.id}><Tools /></section>
+		}
+	</main>
+}
