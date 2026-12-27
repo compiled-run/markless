@@ -3,7 +3,7 @@ import type { FunctionParameter, JSXSpreadAttribute, Node } from '@markless/yuku
 import { is } from '@markless/yuku/yuku/utils';
 import { componentExportedAs, componentExportPath, componentImport, linkedComponentTarget } from '../link/component-target.ts';
 import { isEventAttribute, normalizeEventName } from '../../ast/events.ts';
-import { getIdentifierName, isFunctionNode, unwrapTypeAssertion } from '../../ast/nodes.ts';
+import { asNodes, getIdentifierName, isFunctionNode, unwrapTypeAssertion } from '../../ast/nodes.ts';
 import {
 	expressionSource,
 	expressionSourceOrFallback,
@@ -48,8 +48,10 @@ import { tagRenderedProp } from './prop-tag.ts';
 import { tagNamesValue, tagTarget } from './tag-target.ts';
 import { resolveSharedInstanceGraphPath } from './collect-shared.ts';
 import {
+	type CompositeReadOptions,
 	type GraphReadScope,
 	collectCompositeTemplateExpression,
+	collectLiteralTemplateExpression,
 	liftArmModuleValue,
 	memberReadPath,
 	mintTemplateExpressionComputed,
@@ -79,10 +81,12 @@ import { moduleHandlerCall, namedHandler } from './named-handler.ts';
 import { eventFieldReadsField } from './event-field-reads.ts';
 import { handlerMayReturnPromise } from './handler-returns-promise.ts';
 import {
+	bodyLocalReads,
 	collectDefinitionReads,
 	factoryHandlerSource,
 	inlineHandlerRenderLocals,
 	liftArmRenderLocalValue,
+	liftRenderLocalComposite,
 	resetRelay,
 } from './render-local-inline.ts';
 import {
@@ -579,15 +583,15 @@ function componentPropBindings(
 		// seeded once and never hears about the group again; a props-only one (`depth - 1`)
 		// moves when the parent's value does. `!board.wide` is the same recombination behind one operator, and leaving it
 		// out sent it to the refusal below instead of the route it already had.
+		// A scoped class joins its value with the scope, so an array or object there stays opaque.
+		const scopedClass = name === 'class' && !!state.currentStyleScopeClass;
+		const options = { ...PROP_READ_OPTIONS, literalBranches: !scopedClass };
 		const composite = expression
-			? collectCompositeTemplateExpression(expression, state, {
-					scope: propScope,
-					methodCalls: true,
-					unaryOperators: true,
-					throughTypeAssertions: true,
-					// A scoped class joins its value with the scope, so an array or object there stays opaque.
-					literalBranches: !(name === 'class' && state.currentStyleScopeClass),
-				})
+			? (collectCompositeTemplateExpression(expression, state, { scope: propScope, ...options }) ??
+				(scopedClass || holdsFunctionValue(expression)
+					? null
+					: (collectLiteralTemplateExpression(expression, state, options) ??
+						liftRenderLocalComposite(expression, state, options, true))))
 			: null;
 		if (composite) {
 			if (
@@ -619,7 +623,18 @@ function componentPropBindings(
 		}
 
 		const literal = serializableLiteralValue(expression);
-		if (!literal.known && expression && readsUnroutedGraphCell(expression, state, scope)) {
+		// A function handed over is only read when it runs.
+		const locals =
+			!expression || expression.type === 'Identifier' || isFunctionNode(expression)
+				? 'first-value'
+				: bodyLocalReads(expression, state);
+		if (
+			!literal.known &&
+			expression &&
+			name !== 'attach' &&
+			(locals === 'live' ||
+				readsUnroutedGraphCell(expression, state, scope, options, locals !== 'first-value'))
+		) {
 			state.graph.diagnostics.push(
 				componentPropExpressionUnsupportedDiagnostic({
 					propName: name,
@@ -690,6 +705,32 @@ function componentPropBindings(
 	}
 
 	return props;
+}
+
+const PROP_READ_OPTIONS: CompositeReadOptions = {
+	methodCalls: true,
+	unaryOperators: true,
+	throughTypeAssertions: true,
+	arrowArguments: true,
+	workedOutMembers: true,
+};
+
+// `{ label, onPick: () => … }`: a computed's value is sent with the page, and a function cannot be.
+function holdsFunctionValue(node: Node): boolean {
+	const value = unwrapTypeAssertion(node);
+	if (isFunctionNode(value)) return true;
+	if (value.type === 'ParenthesizedExpression' || value.type === 'SpreadElement')
+		return holdsFunctionValue(value.type === 'SpreadElement' ? value.argument : value.expression);
+	if (value.type === 'ConditionalExpression')
+		return holdsFunctionValue(value.consequent) || holdsFunctionValue(value.alternate);
+	if (value.type === 'LogicalExpression') return holdsFunctionValue(value.left) || holdsFunctionValue(value.right);
+	if (value.type === 'ArrayExpression') return asNodes(value.elements).some(holdsFunctionValue);
+	return (
+		value.type === 'ObjectExpression' &&
+		value.properties.some((property) =>
+			property.type === 'SpreadElement' ? holdsFunctionValue(property) : property.method || holdsFunctionValue(property.value),
+		)
+	);
 }
 
 /**
