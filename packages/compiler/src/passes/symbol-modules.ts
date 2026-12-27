@@ -126,6 +126,7 @@ import { asyncRunnerScopeNames } from './capture-semantics.ts';
 import { componentsSeedingShared, componentsWithLiveShared, componentsWithRows, componentsWithWidgets } from './semantic-graph/idle-records.ts';
 import { importedEdgeComponent } from './link/component-target.ts';
 import { readRoot } from './semantic-graph/collect-expressions.ts';
+import { slotChunkIds } from './semantic-graph/slot-chunks.ts';
 import { createSourceMemo, moduleSemantics } from './semantic-graph/shared-ast.ts';
 import { collectModuleImports, valueModuleImports } from './semantic-graph/imports.ts';
 import { readsFollowedPageQuery } from './semantic-graph/page-query-reads.ts';
@@ -228,7 +229,8 @@ export function callerOpenedBranches(
 	readonly symbolIds: ReadonlySet<string>;
 	readonly armChunks: ReadonlyArray<RenderDataArtifact['chunks'][number]>;
 } {
-	if (!input.source?.changingProps) return { symbolIds: new Set(), armChunks: [] };
+	const changing = input.source?.changingProps;
+	if (!changing || (changing !== true && Object.keys(changing).length === 0)) return { symbolIds: new Set(), armChunks: [] };
 	const opened = renderBranchArms(
 		input as SymbolModulesInput,
 		asyncComputedGraphNodeIds(input.semanticGraph),
@@ -1978,15 +1980,6 @@ function* armSlots(
 			pending.push(...slotChunkIds(slot));
 		}
 	}
-}
-
-// The chunks a slot renders in the same component: arms, rows, projected children, an element's own content.
-export function slotChunkIds(slot: RenderDataArtifact['chunks'][number]['slots'][number]): ReadonlyArray<string> {
-	if (slot.kind === 'child-component') return slot.projectionChunkId ? [slot.projectionChunkId] : [];
-	if (slot.kind === 'branch') return slot.armTemplateIds;
-	if (slot.kind === 'repeat') return [slot.rowTemplateId, ...(slot.emptyTemplateId ? [slot.emptyTemplateId] : [])];
-	if (slot.kind === 'async') return Object.values(slot.armTemplateIds).flatMap((arm) => (arm ? [arm] : []));
-	return slot.kind === 'dynamic-host' ? [slot.childChunkId] : [];
 }
 
 // A computed over props counts as one, except an async one (a save or retry reads it again) or one over a query its page follows in place.

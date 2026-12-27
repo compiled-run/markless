@@ -168,7 +168,7 @@ test('reads an @empty arm holding a component as the @if after its list that sho
 	expect(source.slice(empty.start as number, empty.end as number)).toBe('{ <li><None /></li> }');
 	expect(empty.alternate).toBeNull();
 
-	const authored = findNode(parseModule(source, 'module.tsui', { authoredEmptyArms: true }), 'JSXForExpression');
+	const authored = findNode(parseModule(source, 'module.tsui', { authoredMarkup: true }), 'JSXForExpression');
 	expect((authored.empty as AstNode).type).toBe('BlockStatement');
 });
 

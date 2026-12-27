@@ -371,6 +371,7 @@ export type MarklessRolldownPluginApi = {
 	unbuiltRows: () => boolean;
 	armWidgets: (linksNext?: boolean) => boolean;
 	blockCancels: () => boolean;
+	closedRowLists: () => boolean;
 	changingProps: () => ReadonlyMap<string, ChangingProps>;
 	runtimeDemandSources: () => Iterable<{
 		readonly source: string;
@@ -408,6 +409,7 @@ export type ClientBuildHandoff = {
 	readonly settleModuleUrls: ReadonlyArray<readonly [string, string]>;
 	readonly prerenderWakeCapabilities: ReadonlyArray<readonly [string, boolean]>;
 	readonly styleClosures: ReadonlyArray<readonly [string, ReadonlyArray<string>]>;
-	readonly changingProps: ReadonlyArray<readonly [string, ChangingProps]>;
+	/** Absent when the client build did not look at its callers. */
+	readonly changingProps?: ReadonlyArray<readonly [string, ChangingProps]>;
 	readonly printedWarnings: import('./compiler-warnings.ts').PrintedCompilerWarnings;
 };
