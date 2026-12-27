@@ -267,44 +267,30 @@ function patchBranches(
 	return true;
 }
 
-// Where a branch's shown arm stands in a live row: between its anchor pair in the marker's element, or the row itself.
+// Where a branch's shown arm stands in a live row: between its anchor pair, or the row itself.
 export function armRange(
 	row: ResumeDomElement,
 	repeat: ResumeKeyedRepeatRecord,
 	branch: BranchSlot,
 ): ArmRange | undefined {
-	const template = repeat.rowTemplate!;
-	if (!branch.path.length) return handedRange(row, anchorId(repeat, branch));
-	if (rowIsBranch(template)) return { childNodes: [row] };
-	let address = markerParents.get(branch);
-	if (!address) {
-		const nodes = parse(template.html, row);
-		address = templateAddress(nodes, branch.path.slice(0, -1), markerBlocks(template, nodes));
-		if (!address) return;
-		markerParents.set(branch, address);
-	}
-	return rangeBetween(marklessElementAt({ childNodes: [row] }, address), anchorId(repeat, branch));
+	if (branch.path.length && rowIsBranch(repeat.rowTemplate!)) return { childNodes: [row] };
+	const id = anchorId(repeat, branch),
+		childNodes: Linked[] = [];
+	let node = markerIn(row, `markless:branch:${id}`);
+	while ((node = node?.nextSibling) && !isAnchor(node, `/markless:branch:${id}`)) childNodes.push(node);
+	return node ? { childNodes, end: node } : undefined;
 }
 
-// A branch the row hands a component as children stands wherever that component puts it.
-function handedRange(within: ResumeDomElement, id: string): ArmRange | undefined {
-	const own = rangeBetween(within, id);
-	if (own) return own;
-	for (const node of Array.from(within.childNodes ?? [])) {
-		const found = node.nodeType === 1 && handedRange(node as ResumeDomElement, id);
+type Linked = ResumeDomNode & { readonly firstChild?: Linked | null; readonly nextSibling?: Linked | null };
+
+function markerIn(within: Linked, data: string): Linked | null | undefined {
+	let node = within.firstChild;
+	for (; node; node = node.nextSibling) {
+		const found = isAnchor(node, data) ? node : markerIn(node, data);
 		if (found) return found;
 	}
+	return node;
 }
-
-function rangeBetween(holder: Partial<Holder> | undefined, id: string): ArmRange | undefined {
-	const children = Array.from(holder?.childNodes ?? []),
-		start = children.findIndex((node) => isAnchor(node, `markless:branch:${id}`)),
-		end = children.findIndex((node, at) => at > start && isAnchor(node, `/markless:branch:${id}`));
-	if (start < 0 || end < 0) return;
-	return { childNodes: children.slice(start + 1, end), end: children[end] };
-}
-
-const markerParents = new WeakMap<object, number[]>();
 
 function isAnchor(node: ResumeDomNode, data: string): boolean {
 	return node.nodeType === 8 && (node as { readonly data?: string }).data === data;

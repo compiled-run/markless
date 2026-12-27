@@ -135,10 +135,10 @@ export type RepeatRowComponentInput = {
 	readonly projectedView?: (
 		view: import('@markless/serializer').ProtocolViewPayload,
 		chunks: ReadonlyArray<PrerenderRenderData['chunks'][number]>,
-		projectionChunkIds: ReadonlyArray<string>,
+		chunkId: string,
 		structure: SsrDataStructure,
 		idPrefix: string,
-	) => import('@markless/serializer').ProtocolViewPayload;
+	) => import('@markless/serializer').ProtocolViewPayload | undefined;
 };
 
 export function renderRepeatRowComponent(
@@ -530,7 +530,7 @@ function renderRowComponentEdge(
 							input.projectedView?.(
 								definition.view,
 								ownerChunks,
-								[projectionChunkId],
+								projectionChunkId,
 								output.structure!,
 								ownerIdPrefix,
 							)) ??
@@ -603,18 +603,17 @@ function renderRowChunk(
 						: [],
 				),
 			);
-			const handed = scope.ownerChunks
-				.find((chunk) => chunk.id === rowChunkId)!
-				.slots.flatMap((slot) =>
-					slot.kind === 'child-component' && slot.projectionChunkId ? [slot.projectionChunkId] : [],
-				);
 			// The owner's @try records, named by the row each one renders in.
 			const composition = marklessSsrComposeView(
 				rendered.structure,
 				{
-					...((handed.length > 0 &&
-						input.projectedView?.(definition.view, scope.ownerChunks, handed, rendered.structure, scope.ownerIdPrefix)) ||
-						emptyRowView()),
+					...(input.projectedView?.(
+						definition.view,
+						scope.ownerChunks,
+						rowChunkId,
+						rendered.structure,
+						scope.ownerIdPrefix,
+					) ?? emptyRowView()),
 					asyncBoundaries: definition.view.asyncBoundaries,
 				} as unknown as SsrComposableView,
 				definition.rowHosts?.follow?.(scope.projected) ?? scope.projected,
