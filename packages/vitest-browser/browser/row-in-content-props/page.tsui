@@ -1,0 +1,17 @@
+import { state } from '@markless/core';
+import Fruit from './Fruit.tsui';
+import Panel from './Panel.tsui';
+
+export default function Page() @{
+	let fruits = state([{ id: 'fig' }, { id: 'pear' }]);
+
+	<main>
+		<Panel>
+			<h2>Fruit</h2>
+			@for (const fruit of fruits; key fruit.id) {
+				<Fruit id={fruit.id} />
+			}
+		</Panel>
+		<button type="button" class="add" onClick={() => (fruits = [...fruits, { id: 'banana' }])}>Add</button>
+	</main>
+}

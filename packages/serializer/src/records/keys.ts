@@ -7,7 +7,7 @@ export const PROTOCOL_RECORD_KEYS = {
 		sharedDefinitions: 'id name exportedName scope version graphNodeIds projectionIds dependencies definitionId definitionName returnProperties kind graphNodeId path',
 	},
 	'markless/view': {
-		domUpdates: 'hostNodeId source graphNodeId path target kind prefix suffix trueValue falseValue textNode name constantClass leadingClass symbolId',
+		domUpdates: 'hostNodeId source graphNodeId path target kind prefix suffix trueValue falseValue textNode mark name constantClass leadingClass symbolId',
 		behaviors: 'hostNodeId source functionSource inputSources inputValues inputGraphReads inputIndex graphNodeId path symbolId usesGraph',
 		elementHandles: 'hostNodeId handleId name plural',
 	},

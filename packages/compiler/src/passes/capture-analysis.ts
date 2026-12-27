@@ -56,7 +56,7 @@ import {
 } from './capture-semantics.ts';
 import { sharedCallbackSlotGraphNodeId } from './semantic-graph/collect-shared.ts';
 import { createSourceMemo } from './semantic-graph/shared-ast.ts';
-import { PROJECTION_PROP_NAME } from './public-render/shared-seed-pass.ts';
+import { PROJECTION_PROP_NAME, readsProjectedChildren } from './public-render/shared-seed-pass.ts';
 import { isIdentifierName } from '@markless/yuku/yuku/utils';
 import { leadingName } from '../artifact-helpers/names.ts';
 import { aliasedItemPath } from './semantic-graph/repeat-item-binding.ts';
@@ -197,8 +197,9 @@ export function analyzeCaptures(input: CaptureAnalysisInput): CaptureAnalysisArt
 
 			// A child's symbol was written in the child's own file.
 			if (index >= localSymbols.length) return [];
+			const writtenIn = componentWrittenIn(input.symbolResolver.symbols[index], input.semanticGraph);
 			return componentScopeBindings.flatMap((binding) =>
-				freeNames.has(binding.name) && mayReach(symbol, binding) ? [unsupportedCaptureDiagnostic(symbol, binding)] : [],
+				freeNames.has(binding.name) && mayReach(symbol.owner?.componentName ?? writtenIn, binding) ? [unsupportedCaptureDiagnostic(symbol, binding)] : [],
 			);
 		}),
 		...classInstanceValueDiagnostics(input.semanticGraph),
@@ -228,6 +229,31 @@ function writtenInOwnRow(
 				(event) => event.hostNodeId === symbol.hostNodeId && event.eventName === symbol.eventName,
 			)?.inKeyedRow
 		: undefined;
+}
+
+function componentWrittenIn(symbol: PlannedSymbol, graph: CaptureAnalysisInput['semanticGraph']): string | undefined {
+	switch (symbol.kind) {
+		case 'event-handler':
+			return graph.events.find(
+				(event) => event.hostNodeId === symbol.hostNodeId && event.eventName === symbol.eventName,
+			)?.componentName;
+		case 'callback-prop':
+			return graph.componentEdges.find((edge) => edge.id === symbol.componentEdgeId)?.parentComponentName;
+		case 'dom-update':
+			return graph.templateReads.find(
+				(read) => read.hostNodeId === symbol.hostNodeId && read.source === symbol.source,
+			)?.componentName;
+		case 'behavior':
+			return graph.behaviors.find((behavior) => behavior.hostNodeId === symbol.hostNodeId)?.componentName;
+		case 'branch-update':
+			return graph.branchSites.find((site) => site.id === symbol.branchSiteId)?.componentName;
+		case 'shared-seed':
+			return symbol.componentName;
+		case 'async-boundary-update':
+			return undefined;
+		default:
+			return graph.graphBindings.find((binding) => binding.id === symbol.graphNodeId)?.componentName;
+	}
 }
 
 // Whether the component that gets this callback calls it from a keyed row of its own.
@@ -277,9 +303,7 @@ function propDeclaration(read: LoweredStateRead, input: CaptureAnalysisInput) {
 }
 
 // A component's symbol cannot close over a local of another component's body.
-function mayReach(
-	symbol: CaptureAnalysisArtifact['extractedSymbols'][number], { componentName }: SemanticLocalBinding): boolean {
-	const owner = symbol.owner?.componentName;
+function mayReach(owner: string | undefined, { componentName }: SemanticLocalBinding): boolean {
 	return owner === undefined || componentName === undefined || owner === componentName;
 }
 
@@ -711,11 +735,13 @@ function edgePropBinding(
 	propName: string,
 ): SemanticComponentEdge['props'][number] | undefined {
 	const prop = edge.props.find((candidate) => candidate.name === propName);
-	if (prop || propName !== PROJECTION_PROP_NAME || !edge.children.text) return prop;
+	const text = edge.children.text;
+	// Children passed on ride the projection, so no value of the composer's stands for them.
+	if (prop || propName !== PROJECTION_PROP_NAME || !text || readsProjectedChildren(text)) return prop;
 	return {
 		name: propName,
 		kind: 'graph-reference',
-		...edge.children.text,
+		...text,
 	};
 }
 
@@ -1027,6 +1053,8 @@ function lazySymbolReads(
 	if ('reads' in symbol && symbol.reads) return symbol.reads;
 
 	if (symbol.kind === 'dom-update') {
+		// Its record hands it the value, and the element it writes is another component's.
+		if (symbol.contentOfEdgeId) return [];
 		return propReadForLazySymbol(
 			{
 				source: symbol.source,

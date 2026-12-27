@@ -1,0 +1,21 @@
+import { state } from '@markless/core';
+import Notes from './Notes.tsui';
+
+export default function Page() @{
+	let isOpen = state(true);
+	let isReady = state(false);
+	let count = state(0);
+
+	<main>
+		@if (isOpen) {
+			<p class="open" attach={() => {
+				isReady = true;
+			}}>Open</p>
+		}
+		@if (isReady) {
+			<Notes />
+		}
+		<button type="button" class="count" onClick={() => count++}>{count}</button>
+		<button type="button" class="close" onClick={() => (isOpen = false)}>Close</button>
+	</main>
+}

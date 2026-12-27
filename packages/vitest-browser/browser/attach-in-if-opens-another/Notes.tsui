@@ -1,0 +1,12 @@
+import { state } from '@markless/core';
+
+export default function Notes() @{
+	let isLong = state(false);
+
+	<section>
+		<button type="button" class="more" onClick={() => (isLong = !isLong)}>More</button>
+		@if (isLong) {
+			<p class="long">All of it</p>
+		}
+	</section>
+}
