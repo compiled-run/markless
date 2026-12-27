@@ -206,64 +206,6 @@ export const art: ReturnType<typeof drawing> = {
 				"tilt": 2
 			}
 		]
-	},
-	"inText": {
-		"paper": "#pu",
-		"cover": "#p1",
-		"pink": "#pv",
-		"hatch": "#p1",
-		"ink": "#pw",
-		"fine": "#px",
-		"labels": [
-			{
-				"key": "code",
-				"x": 24,
-				"y": 22,
-				"text": "<p>{cool}% cool</p>",
-				"tilt": -1
-			},
-			{
-				"key": "page",
-				"x": 72,
-				"y": 97,
-				"text": "40% cool",
-				"tilt": -3
-			}
-		]
-	},
-	"inAttribute": {
-		"paper": "#p1",
-		"cover": "#p1",
-		"pink": "#py",
-		"hatch": "#p1",
-		"ink": "#pz",
-		"fine": "#p10",
-		"labels": [
-			{
-				"key": "code",
-				"x": 18,
-				"y": 22,
-				"text": "style={'--cool:' + cool}",
-				"tilt": -1
-			}
-		]
-	},
-	"asHandler": {
-		"paper": "#p1",
-		"cover": "#p6",
-		"pink": "#p11",
-		"hatch": "#p8",
-		"ink": "#p12",
-		"fine": "#p1",
-		"labels": [
-			{
-				"key": "code",
-				"x": 50,
-				"y": 22,
-				"text": "onClick={push}",
-				"tilt": -1
-			}
-		]
 	}
 };
 

@@ -3,21 +3,25 @@ import { popover } from '@markless/ui';
 import { art, BLANK_INK } from './term-art.ts';
 import INK from './term-art.ink.svg?url';
 import { liveTermInk } from './card-ink-picks.ts';
-import { PICTURES, captionOf, glossaryHref, inGlossary, type Picture } from './term-glossary.ts';
+import { captionOf, glossaryHref, inGlossary, type Picture } from './term-glossary.ts';
 import type { Mark } from './term-split.ts';
 
-type Sketch = (typeof art)['events'];
+type Sketch = Omit<(typeof art)['events'], 'labels'> & {
+	readonly labels: readonly (typeof art)['events']['labels'][number][];
+	/** The sprite its outlines are in, when a page brings its own. */
+	readonly sheet?: string;
+};
 
 const BLANK: Sketch = { paper: BLANK_INK, cover: BLANK_INK, pink: BLANK_INK, hatch: BLANK_INK, ink: BLANK_INK, fine: BLANK_INK, labels: [] };
 const NO_PICTURE: Picture = { src: '', width: 0, ratio: 1, room: 0, origin: '', poses: [] };
 
 const sketchOf = (word: string): Sketch | null =>
-	word === 'events' ? art.events : word === 'values' ? art.values : word === 'instructions' ? art.instructions : word === 'elements' ? art.elements : word === 'component' ? art.component : word === 'pages folder' ? art.pagesFolder : word === 'middleware' ? art.middleware : word === 'in text' ? art.inText : word === 'in an attribute' ? art.inAttribute : word === 'as a handler' ? art.asHandler : null;
+	word === 'events' ? art.events : word === 'values' ? art.values : word === 'instructions' ? art.instructions : word === 'elements' ? art.elements : word === 'component' ? art.component : word === 'pages folder' ? art.pagesFolder : word === 'middleware' ? art.middleware : null;
 
-/** A word in running text that shows what it means: its one-line caption, with a small ink sketch for the words that have one, or the example's own drawing for a word from an example. `word` must be a key of `GLOSSARY`, `PICTURES` or `PLACES` in term-glossary.ts. Hover, keyboard focus or a tap opens it. */
-export default function Term({ word }: { readonly word: string }) @{
+/** A word in running text that shows what it means: its one-line caption, with a small ink sketch for the words that have one. `word` must be a key of `GLOSSARY` or `PLACES` in term-glossary.ts, unless the page brings its own `caption` with a `sketch` or an example's `picture`, which no other page then downloads. Hover, keyboard focus or a tap opens it. */
+export default function Term({ word, caption, sketch, picture }: { readonly word: string; readonly caption?: string; readonly sketch?: Sketch; readonly picture?: Picture }) @{
 	<popover.root class="term">
-		<TermTip word={word} caption={captionOf(word)} sketch={sketchOf(word)}>{word}</TermTip>
+		<TermTip word={word} caption={caption ?? captionOf(word)} sketch={sketch ?? sketchOf(word)} picture={picture}>{word}</TermTip>
 		<style>
 			.term {
 				display: inline;
@@ -43,7 +47,7 @@ export function MarkedTerm({ word, marks }: { readonly word: string; readonly ma
 }
 
 // Popover gives tap, Escape and outside-press; hover and keyboard focus are added here, outside the headless family.
-function TermTip({ word, caption, sketch, children }: { readonly word: string; readonly caption: string; readonly sketch: Sketch | null; readonly children: Children }) @{
+function TermTip({ word, caption, sketch, picture, children }: { readonly word: string; readonly caption: string; readonly sketch: Sketch | null; readonly picture?: Picture; readonly children: Children }) @{
 	const tip = popover.state();
 
 	<>
@@ -80,7 +84,7 @@ function TermTip({ word, caption, sketch, children }: { readonly word: string; r
 				if (went === null || (tip.contentEl?.contains(went) !== true && tip.triggerEl?.contains(went) !== true)) tip.open = false;
 			}}
 		>
-			<TermCard word={word} caption={caption} sketch={sketch} />
+			<TermCard word={word} caption={caption} sketch={sketch} picture={picture} />
 		</popover.content>
 		<style>
 			.word {
@@ -168,11 +172,11 @@ export function Marks({ marks }: { readonly marks: readonly Mark[] }) @{
 	</span>
 }
 
-function TermCard({ word, caption, sketch }: { readonly word: string; readonly caption: string; readonly sketch: Sketch | null }) @{
-	const picture = PICTURES[word]?.picture ?? null;
+function TermCard({ word, caption, sketch, picture }: { readonly word: string; readonly caption: string; readonly sketch: Sketch | null; readonly picture?: Picture }) @{
 	// An @if here could not be rebuilt when the props change, since its rows bind attributes; the empty card is hidden instead.
 	const shown = picture ?? NO_PICTURE;
 	const drawn = sketch ?? BLANK;
+	const sheet = drawn.sheet ?? INK;
 	const ink = liveTermInk(word) ?? '';
 
 	<>
@@ -192,12 +196,12 @@ function TermCard({ word, caption, sketch }: { readonly word: string; readonly c
 			}
 		</span>
 		<svg class={sketch ? 'sketch' : 'sketch none'} viewBox={'0 0 ' + art.width + ' ' + art.height} aria-hidden="true">
-			<use class="paper" href={INK + drawn.paper} />
-			<use class="pink" href={INK + drawn.pink} />
-			<use class="hatch" href={INK + drawn.hatch} />
-			<use class="paper" href={INK + drawn.cover} />
-			<use class="fine" href={INK + drawn.fine} />
-			<use class="ink" href={INK + drawn.ink} />
+			<use class="paper" href={sheet + drawn.paper} />
+			<use class="pink" href={sheet + drawn.pink} />
+			<use class="hatch" href={sheet + drawn.hatch} />
+			<use class="paper" href={sheet + drawn.cover} />
+			<use class="fine" href={sheet + drawn.fine} />
+			<use class="ink" href={sheet + drawn.ink} />
 			@for (const label of drawn.labels; key label.key) {
 				<text class="hand" x={label.x} y={label.y} transform={'rotate(' + label.tilt + ' ' + label.x + ' ' + label.y + ')'}>{label.text}</text>
 			}
