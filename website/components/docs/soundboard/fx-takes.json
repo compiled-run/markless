@@ -13632,6 +13632,39 @@
 			]
 		},
 		{
+			"event": "start-reading-tsui-dance-cheer",
+			"range": [
+				1700,
+				2700
+			],
+			"takes": [
+				{
+					"take": "a",
+					"says": "A small crowd round the dance floor: a real handful of people cheering and clapping at once, 2.5 s, as long as the confetti falls",
+					"variations": [
+						{
+							"file": "start-reading-tsui-dance-cheer-a-1.mp3",
+							"ms": 2390,
+							"lufs": -31,
+							"dbtp": -19.4
+						},
+						{
+							"file": "start-reading-tsui-dance-cheer-a-2.mp3",
+							"ms": 2410,
+							"lufs": -31,
+							"dbtp": -19.3
+						},
+						{
+							"file": "start-reading-tsui-dance-cheer-a-3.mp3",
+							"ms": 2376,
+							"lufs": -31,
+							"dbtp": -19.4
+						}
+					]
+				}
+			]
+		},
+		{
 			"event": "start-reading-tsui-doorway-arrive",
 			"range": [
 				150,

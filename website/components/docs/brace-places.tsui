@@ -1,0 +1,32 @@
+import Term from './term.tsui';
+import { art } from './brace-places-art.ts';
+import INK from './brace-places-art.ink.svg?url';
+
+const PLACES = [
+	{ before: 'Braces go in three places: ', word: 'in text', caption: 'The result shows as words on the page.', sketch: { ...art.inText, sheet: INK } },
+	{ before: ', ', word: 'in an attribute', caption: 'The result sets the attribute. Here it grows the balloon.', sketch: { ...art.inAttribute, sheet: INK } },
+	{ before: ', and ', word: 'as a handler', caption: 'The function named here runs on every press.', sketch: { ...art.asHandler, sheet: INK } },
+];
+
+/** MDX cannot put a component inside a markdown paragraph, so this sentence, whose three places each open a sketch, is one. `number` is the state its examples use. */
+export default function BracePlaces({ number }: { readonly number: string }) @{
+	// Terms inside an @if reuse the popup code every docs page has; outside one the build adds a second copy, 5 kB.
+	@if (number) {
+		// A div: each term's popup is a div, which a <p> cannot hold.
+		<div class="places" role="paragraph">
+			@for (const place of PLACES; key place.word) {
+				<>
+					{place.before}
+					<Term word={place.word} caption={place.caption} sketch={place.sketch} />
+				</>
+			}
+			. All three below use one number, <code>{number}</code>.
+			<style>
+				.places {
+					margin-block: var(--space-s);
+					font-family: 'Shantell Sans', 'Shantell Sans fallback', system-ui, sans-serif;
+				}
+			</style>
+		</div>
+	}
+}
