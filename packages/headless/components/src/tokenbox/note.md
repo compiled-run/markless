@@ -29,8 +29,8 @@ marker leaks sideways into another family.
 
 This is the one decision to know before reading anything else.
 
-`segments` — the cell the surface renders from — is written only when the family
-changes the *shape* of the value: a seed, an external `value`, a token, a paste.
+`drawn.runs` — the cell the surface renders from — is written only when the value
+changes by any other way than typing: the page's `value`, a token, a paste.
 Ordinary typing writes nothing. The browser edits its own text nodes, and
 afterwards the family derives the value back off the DOM with `Range`
 arithmetic and reports it through `reported` and `onChange`.
@@ -51,9 +51,8 @@ What that buys:
 
 What it costs, stated plainly:
 
-- `segments` goes stale against the DOM between structural changes. Anything that
-  needs the current value reads `reported`, never `segments`. `tokenbox.field`
-  and any consumer summary read `reported`.
+- `drawn.runs` goes stale against the DOM while a person types. Anything that needs
+  the current value reads `reported`, as `tokenbox.field` does.
 - A structural change re-renders the whole surface and clears the platform undo
   stack for that step.
 - The value the family reports is whatever the browser left in the DOM. A
@@ -65,14 +64,17 @@ What it costs, stated plainly:
 
 `value` controls; `defaultValue` seeds once. The controlled path has one rule the
 consumer has to know, and it is documented on the prop: **hold the value on a
-state object and hand back exactly what `onChange` gave you.** The root passes an
-array over when it is the one this family emitted (identity, then structural
-equality against the last emit), so an echo does not re-render the surface under
-the caret. A genuinely different array does re-render — that is what controlling
-it is for, and `scenarios/controlled.tsui` witnesses both halves.
+state object and hand back exactly what `onChange` gave you.** The root writes
+`value` into `reported`, and an `attach` on the surface sends it a
+`slotchange` event when `reported` moved, because a behavior may not write state. The handler compares it with `typed`, the value
+last read off the surface. Equal is an echo, and nothing is touched. Anything else
+is drawn afresh: whatever the browser put outside the runs is deleted, and the runs
+get new keys, because it may have edited or removed the elements of the old ones.
+`scenarios/controlled.tsui` and `scenarios/page-value.tsui` show both halves.
 
-The comparison is made against a plain closure mirror, deliberately not a cell:
-a reactive read in the root body would re-run the root on every keystroke.
+The runs live in a cell of the surface and not in one derived from `reported`. A
+repeat over a derived cell runs again on every write behind it, and would put back
+a token the person just deleted.
 
 ## Why there is no `item` part
 
@@ -237,73 +239,10 @@ type checker and all four shaped the design.
    constants.** `MARKLESS_SHARED_SEED_UNSUPPORTED`. `tokenbox.segments = <prop>`
    is legal; `tokenbox.segments = withIds(defaultValue)` is not.
 
-## What the redesign changed, and the two walls it hit
+## Spaces
 
-The root now assigns `tokenbox.segments = value ?? defaultValue ?? []` and
-`tokenbox.reported` the same way — both legal seeds, both live: a changed `value`
-prop DOES reach the cell (witnessed: a component reading `segments.length` went
-0 to 2 when a reset button replaced the value). So the note's earlier claim that
-`reported` cannot be seeded from the root is wrong, and `tokenbox.field` needs no
-fallback. `id` is off the public segment type and `withIds`/`mintId` are gone.
-
-Two framework walls stopped the rest, both witnessed in the ui lane:
-
-1. **A `@for` is reactive only over a state cell read directly.** Over a
-   `computed()` — component-local OR on the shared factory, written
-   self-contained the way ink writes its `rows` — the surface rendered its first
-   pass and then never patched again, while a plain text binding on the same cell
-   in another component updated. Repeating over `tokenbox.segments` itself
-   re-rendered immediately.
-2. **A repeat key must be a static property path on the row item.**
-   `MARKLESS_REPEAT_KEY_UNSTABLE` refuses `key keyOf(segment, at)`; the key is
-   required (`MARKLESS_REPEAT_KEY_REQUIRED`); `index at; key at` compiles with a
-   `MARKLESS_REPEAT_KEY_IS_INDEX` warning. So "key on content plus position"
-   cannot be written at all — the only content key available is a field the
-   segment already carries, which is the `id` this redesign removed because the
-   root cannot mint one.
-
-The surface therefore keys by position today. That renders correctly and holds
-the caret through ordinary typing, but an external value change does not reach
-the surface, so the controlled row is still red.
-
-Also found and fixed: every engine stores a space that would collapse at the end
+Every engine stores a space that would collapse at the end
 of a line as U+00A0, so the derived value came back with non-breaking spaces in
 it. `asValueText` in `token-range.ts` normalises them where the DOM's text
 becomes the value; the substitution is one character for one, so caret offsets
 survive it.
-
-## Lane state after the redesign
-
-32 of 40 rows pass. The 8 red are four rows in both modes: the trigger context
-never opens (cause not yet found — `settle` derives and reports correctly, so it
-is the `trigger` cell or its cross-module read), the token-insertion row that
-polls the same trigger, the controlled row (wall 1 above), and the axe row, whose
-`textContent` poll still spells a plain space where the DOM holds U+00A0.
-
-## Superseded: known red, and the redesign it needs
-
-**The family compiles and the ui lane runs 40 rows: 10 pass, 30 fail.** Everything
-that asserts rendered content fails, because the surface renders empty.
-
-The cause is rule 4 above meeting rule 3. The root currently seeds through
-`tokenbox.seed(defaultValue)` / `tokenbox.adopt(value)` — shared-method calls from
-an eagerly-rendered component body, which do not take effect, so `segments` stays
-empty. Writing the same logic inline in the root is refused by rule 4, because it
-derives a local (`withIds(...)`) instead of assigning a prop straight across.
-
-The redesign that fits the framework, not yet done:
-
-- The root assigns `tokenbox.segments = value` directly, taglist-style, with no
-  derivation in the body. That means the id-minting the current value model
-  depends on cannot happen there.
-- So `id` comes off the public segment type, and the surface's repeat keys on
-  content plus position instead — computed inside the surface part, where a
-  `computed()` is legal. An echo of structurally identical content then yields
-  identical keys and patches nothing, which is what protects the caret; a real
-  change yields different keys and re-renders. That preserves the v1 bet without
-  needing the echo-suppression the root can no longer express.
-- `reported` cannot be seeded from the root either, so `tokenbox.field` submits
-  an empty value until the first edit. It needs to fall back to `segments`.
-
-The pure value arithmetic in `token-walk.ts` and the Range work in
-`token-range.ts` are unaffected by all of this — those rows pass.

@@ -2,16 +2,19 @@ import { computed, element, shared, state } from '@markless/core';
 import {
 	caretOffset,
 	caretToEndOf,
+	clearOutside,
 	elementAt,
 	readValue,
 	rectBehindCaret,
 	selectionRange,
+	tellValue,
 } from './token-range.ts';
 import {
 	flatten,
 	insertText as textInto,
 	insertToken as tokenInto,
 	removeToken as withoutToken,
+	runsOf,
 	same,
 	textOf,
 	valueOf,
@@ -32,12 +35,10 @@ import type {
 } from './tokenbox-types.ts';
 
 // The v1 bet, in one place: the browser owns text editing and this family owns
-// structure. `segments` is written only when the family changes the shape of the
-// value - a seed, an external `value`, a token, a paste - because writing it
-// re-renders the surface, and re-rendering a contenteditable moves the caret out
-// from under the person typing. Ordinary typing is derived back off the DOM
-// through Ranges instead, into `reported`, which is what the form field submits.
-// `note.md` records what that buys and what it costs.
+// structure. Ordinary typing is derived back off the DOM through Ranges into
+// `reported`, and renders nothing: re-rendering a contenteditable moves the caret
+// out from under the person typing. Only a value that did not come from typing is
+// drawn. `note.md` records what that buys and what it costs.
 
 export const tokenboxState = shared(
 	() => {
@@ -48,8 +49,9 @@ export const tokenboxState = shared(
 			multiline: false,
 			triggers: [] as readonly string[],
 			name: '',
-			segments: [] as readonly TokenBoxSegment[],
 			reported: [] as readonly TokenBoxSegment[],
+			typed: undefined as readonly TokenBoxSegment[] | undefined,
+			landing: -1,
 			trigger: undefined as TokenBoxInstanceState['trigger'],
 			composing: false,
 		});
@@ -60,6 +62,7 @@ export const tokenboxState = shared(
 		// One handle on every rendered run, read back in document order, so a segment's
 		// index is its element's index and no run needs an identity attribute.
 		const segmentEls = element<HTMLSpanElement[]>();
+		const childrenEl = element<HTMLSpanElement | undefined>();
 
 		return {
 			...tokenbox,
@@ -68,6 +71,7 @@ export const tokenboxState = shared(
 			descriptionEl,
 			errorEl,
 			segmentEls,
+			childrenEl,
 			// literal function type: a callback slot is only recognised from the written annotation
 			onChange: undefined as ((value: readonly TokenBoxSegment[]) => void) | undefined,
 
@@ -89,6 +93,7 @@ export const tokenboxState = shared(
 						? undefined
 						: { ...found, rect: rectBehindCaret(surface, found.end - found.start) };
 				if (same(next, tokenbox.reported)) return;
+				tokenbox.typed = next;
 				tokenbox.reported = next;
 				tokenbox.onChange?.(next);
 			},
@@ -115,13 +120,9 @@ export const tokenboxState = shared(
 					label,
 				);
 				tokenbox.reported = edit.segments;
-				tokenbox.segments = edit.segments;
+				tokenbox.landing = edit.at;
 				tokenbox.trigger = undefined;
 				tokenbox.onChange?.(edit.segments);
-				// Read after the write: the roster holds the runs the repeat just rendered.
-				const runs = segmentEls;
-				const landing = elementAt(runs, edit.at);
-				if (landing !== undefined) caretToEndOf(landing);
 			},
 
 			/** Take every token carrying this value back out of the box. */
@@ -132,7 +133,6 @@ export const tokenboxState = shared(
 				const next = withoutToken(current, value);
 				if (same(next, tokenbox.reported)) return;
 				tokenbox.reported = next;
-				tokenbox.segments = next;
 				tokenbox.onChange?.(next);
 			},
 
@@ -151,12 +151,9 @@ export const tokenboxState = shared(
 				const caret = selectionRange(surface);
 				const edit = textInto(current, caret?.start ?? end, caret?.end ?? end, flat);
 				tokenbox.reported = edit.segments;
-				tokenbox.segments = edit.segments;
+				tokenbox.landing = edit.at;
 				tokenbox.trigger = undefined;
 				tokenbox.onChange?.(edit.segments);
-				const runs = segmentEls;
-				const landing = elementAt(runs, edit.at);
-				if (landing !== undefined) caretToEndOf(landing);
 			},
 
 		};
@@ -199,7 +196,6 @@ export function TokenBoxRoot({
 	tokenbox.name = name;
 	// Assigned straight across, never derived: a component body seeds a shared
 	// instance only from its own props or from constants.
-	tokenbox.segments = value ?? defaultValue ?? [];
 	tokenbox.reported = value ?? defaultValue ?? [];
 
 	<div
@@ -242,13 +238,8 @@ export function TokenBoxLabel({ children, onClick, ...rest }: TokenBoxLabelProps
 	>{children}</label>
 }
 
-/**
- * The editing surface. It renders the value itself: tokens as
- * `contenteditable="false"` islands, which is what makes them atomic to the
- * browser's own editing engine rather than to key handling this family would
- * have to write.
- */
-export function TokenBoxInput({
+function Surface({
+	first,
 	children,
 	onBeforeinput,
 	onInput,
@@ -259,12 +250,39 @@ export function TokenBoxInput({
 	onClick,
 	onFocus,
 	...rest
-}: TokenBoxInputProps) @{
+}: TokenBoxInputProps & { readonly first: readonly TokenBoxSegment[] }) @{
 	const tokenbox = tokenboxState();
+	// The runs on the surface. Typing never writes them, because the browser is
+	// editing their elements; every other change of the value replaces them all.
+	const drawn = state({ value: first, turn: 0, runs: runsOf(first, 0) });
 
 	<div
 		{...rest}
 		el={tokenbox.surfaceEl}
+		attach={tellValue(tokenbox.reported)}
+		// Sent by `tellValue`; the platform sends it only to a slot.
+		onSlotchange={() => {
+			const surface = tokenbox.surfaceEl;
+			if (surface === undefined || tokenbox.composing) return;
+			const value = tokenbox.reported;
+			let landing = tokenbox.landing;
+			if (!same(value, tokenbox.typed ?? drawn.value)) {
+				const before = tokenbox.segmentEls;
+				const own = tokenbox.childrenEl;
+				// A page that changes the value leaves the caret at its end, as an input does.
+				if (landing < 0 && caretOffset(surface) !== undefined) landing = value.length - 1;
+				clearOutside(surface, before, own);
+				drawn.turn = drawn.turn + 1;
+				drawn.runs = runsOf(value, drawn.turn);
+				tokenbox.typed = value;
+			}
+			if (landing < 0) return;
+			tokenbox.landing = -1;
+			// Read after the write: the roster holds the runs the repeat just rendered.
+			const runs = tokenbox.segmentEls;
+			const run = elementAt(runs, landing);
+			if (run !== undefined) caretToEndOf(run);
+		}}
 		role="textbox"
 		ui-editor={true}
 		contenteditable={tokenbox.disabled === true ? 'false' : 'true'}
@@ -344,18 +362,29 @@ export function TokenBoxInput({
 	>
 		{/* A token's label IS its text: that is what a reader speaks crossing it,
 		    and what a copy of a range spanning it yields. */}
-		// markless-allow MARKLESS_REPEAT_KEY_IS_INDEX: a segment has no identity of its own; its node follows its position in the text
-		@for (const segment of tokenbox.segments; index at; key at) {
+		@for (const run of drawn.runs; key run.key) {
 			<span
 				el={tokenbox.segmentEls}
-				ui-token={segment.kind === 'token'}
-				ui-text={segment.kind === 'text'}
-				ui-value={segment.kind === 'token' ? valueOf(segment) : undefined}
-				contenteditable={segment.kind === 'token' ? 'false' : undefined}
-			>{textOf(segment)}</span>
+				ui-token={run.segment.kind === 'token'}
+				ui-text={run.segment.kind === 'text'}
+				ui-value={run.segment.kind === 'token' ? valueOf(run.segment) : undefined}
+				contenteditable={run.segment.kind === 'token' ? 'false' : undefined}
+			>{textOf(run.segment)}</span>
 		}
-		{children}
+		<span el={tokenbox.childrenEl} contenteditable="false">{children}</span>
 	</div>
+}
+
+/**
+ * The editing surface. It renders the value itself: tokens as
+ * `contenteditable="false"` islands, which is what makes them atomic to the
+ * browser's own editing engine rather than to key handling this family would
+ * have to write.
+ */
+export function TokenBoxInput({ children, ...rest }: TokenBoxInputProps) @{
+	const tokenbox = tokenboxState();
+
+	<Surface {...rest} first={tokenbox.reported}>{children}</Surface>
 }
 
 // The insertion control, and the only route a consumer has to it: a shared()
