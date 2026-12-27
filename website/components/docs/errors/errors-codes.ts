@@ -623,6 +623,17 @@ export const errorCodes: Readonly<
 		allow: false,
 		load: () => import('./entries/MARKLESS_COMPONENT_BARREL_UNRESOLVED.ts'),
 	},
+	MARKLESS_COMPONENT_BLOCK_SPELLING: {
+		description: 'A component starts with { instead of @{.',
+		internal: false,
+		guide: true,
+		before: true,
+		example: true,
+		why: true,
+		suggestion: true,
+		allow: false,
+		load: () => import('./entries/MARKLESS_COMPONENT_BLOCK_SPELLING.ts'),
+	},
 	MARKLESS_COMPONENT_EXPORT_NAME_RESERVED: {
 		description: 'A Markless build tooling error from @markless/bundler.',
 		internal: false,

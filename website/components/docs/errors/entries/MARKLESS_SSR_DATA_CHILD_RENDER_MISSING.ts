@@ -9,7 +9,9 @@ export const entry: ErrorEntry = {
 	stage: 'build',
 	severity: 'error',
 	description: 'A Markless build tooling error from @markless/compiler.',
-	printed: ['MARKLESS_SSR_DATA_CHILD_RENDER_MISSING: ${edge.id}'],
+	printed: [
+		'MARKLESS_SSR_DATA_CHILD_RENDER_MISSING: <${edge.childComponentName} /> has nothing to show. The file it comes from exports no component with an @{ ... } body.',
+	],
 	structured: false,
 	sources: [
 		{

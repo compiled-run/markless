@@ -15,6 +15,9 @@ catalogs:
     hast-util-to-html:
       specifier: ^9.0.5
       version: 9.0.5
+    mime:
+      specifier: ^4.1.2
+      version: 4.1.2
     nitro:
       specifier: 3.0.26122300
       version: 3.0.26122300
@@ -1049,6 +1052,9 @@ importers:
       hast-util-to-html:
         specifier: 'catalog:'
         version: 9.0.5
+      mime:
+        specifier: 'catalog:'
+        version: 4.1.2
       nitro:
         specifier: 'catalog:'
         version: 3.0.26122300
@@ -3775,6 +3781,11 @@ packages:
   micromark-util-types@2.0.2:
     resolution: {integrity: sha512-Yw0ECSpJoViF1qTU4DC6NwtC4aWGt1EkzaQB8KPPyCRR8z9TWeV0HbEFGTO+ZY1wB22zmxnJqhPyTpOVCpeHTA==}
 
+  mime@4.1.2:
+    resolution: {integrity: sha512-ikRzZ2RwbUVDyL9SsU0f2Phcmav4yq5r8faH5ZZKHtOZrMBLnrQOrj0uvqZ5R1uQnj+RO7Wcklw/lAf81mP9LQ==}
+    engines: {node: '>=16'}
+    hasBin: true
+
   miniflare@5.20261023.3-beta:
     resolution: {integrity: sha512-thdXzlktu5GE1o/BlmMAPeJ0Cu6Tu5LpMbRlyfRrpVvMRrhd6p52TMqcITCZZLVzt1UO92VGBkLDhLOpryUAyQ==}
     engines: {node: '>=22.0.0'}
@@ -6326,6 +6337,8 @@ snapshots:
   micromark-util-symbol@2.0.1: {}
 
   micromark-util-types@2.0.2: {}
+
+  mime@4.1.2: {}
 
   miniflare@5.20261023.3-beta(@types/node@24.12.2):
     dependencies:

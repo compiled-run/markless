@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { MARKLESS_SOURCE_ID } from '@markless/compiler/source-files';
-import { isAbsolute } from 'pathe';
+import { dirname, isAbsolute, resolve } from 'pathe';
 import { joinURL, parsePath } from 'ufo';
 import {
 	normalizePath,
@@ -59,7 +59,7 @@ interface ViteHmrOptions {
 	invalidSourceRecheckMs?: number;
 	// Both come from the host that routes pages; without them every edit reloads every open page.
 	isPage?: (moduleId: string) => boolean;
-	pageForUrl?: (url: string) => string | undefined;
+	pageForUrl?: (url: string) => string | undefined | Promise<string | undefined>;
 }
 
 // The root-relative page module ids one edit reached, or every page.
@@ -222,13 +222,13 @@ export function createViteHmr(options: ViteHmrOptions) {
 	}
 
 	// A page reports the edit count it was served after and its URL; it is stale when a later edit reached it.
-	function servedPageIsStale(data: { reloads?: unknown; href?: unknown } | undefined) {
+	async function servedPageIsStale(data: { reloads?: unknown; href?: unknown } | undefined) {
 		const since = typeof data?.reloads === 'number' ? data.reloads : edits.length;
 		const later = edits.slice(Math.max(0, since));
 		if (later.length === 0) return false;
 		const page =
 			typeof data?.href === 'string' && options.pageForUrl
-				? options.pageForUrl(data.href)
+				? await options.pageForUrl(data.href)
 				: undefined;
 		return later.some((pages) => pages === 'all' || page === undefined || pages.has(page));
 	}
@@ -516,8 +516,8 @@ export function createViteHmr(options: ViteHmrOptions) {
 				});
 				nextServer.environments?.[options.clientEnvironment]?.hot?.on?.(
 					MARKLESS_DEV_RELOADS_EVENT,
-					(data: { reloads?: unknown; href?: unknown } | undefined, client) => {
-						if (servedPageIsStale(data)) client.send({ type: 'full-reload' });
+					async (data: { reloads?: unknown; href?: unknown } | undefined, client) => {
+						if (await servedPageIsStale(data)) client.send({ type: 'full-reload' });
 					},
 				);
 			}
@@ -727,10 +727,13 @@ export function createViteHmr(options: ViteHmrOptions) {
 		}
 		// Adding or removing a file changes what every environment's glob imports list, the router's page table among them.
 		const listingModules = new Map<DevEnvironment, Set<EnvironmentModuleNode>>();
+		let awaited = false;
 		if (ctx.type !== 'update') {
 			listingModules.set(environment, new Set(ctx.modules ?? []));
 			for (const target of targets.keys()) {
-				for (const module of await globImporters(target, ctx)) {
+				const awaiting = importersAwaiting(target, ctx);
+				if (awaiting.length > 0) awaited = true;
+				for (const module of [...(await globImporters(target, ctx)), ...awaiting]) {
 					const listed = listingModules.get(target) ?? new Set<EnvironmentModuleNode>();
 					listed.add(module);
 					listingModules.set(target, listed);
@@ -758,9 +761,32 @@ export function createViteHmr(options: ViteHmrOptions) {
 					: ctx.file,
 			);
 		}
+		// Tells the open pages the edit reached.
+		const announceEdit = (source: string) => {
+			const pages = ctx.type === 'update' && ctx.file ? editedPages(targets, ctx.file) : 'all';
+			// Each environment's pass reads the file again, so a later one can be the first to see a newer save.
+			const edit = recordEdit(`${ctx.file}\0${ctx.timestamp}\0${source}`, pages);
+			if (pages === 'all') {
+				hot.send({
+					type: 'full-reload',
+					path: firstChangedFile(files),
+					triggeredBy: ctx.file,
+				});
+			} else if (edit !== undefined) {
+				hot.send({ type: 'custom', event: MARKLESS_DEV_PAGE_EDIT_EVENT, data: { edit } });
+			}
+		};
 		if (!files.size) {
-			if (!announce) invalidateFile();
-			return undefined;
+			// A page written in another language, such as .mdx, has no Markless source to compile or check.
+			const page = ctx.file && root ? moduleIdFor(ctx.file, root) : undefined;
+			const editsPage = page !== undefined && options.isPage?.(page) === true;
+			if (!announce || editsPage) invalidateFile();
+			// An added file may be imported only by modules between it and a page.
+			if (!editsPage && !awaited) return undefined;
+			reloadModuleRunner(ctx.type === 'update' ? runnerFiles : undefined);
+			if (!announce) return undefined;
+			announceEdit('');
+			return editsPage ? [] : undefined;
 		}
 
 		// Vite has dropped the saved file's own modules by now; the facts and generated modules of its old text go with them.
@@ -874,19 +900,7 @@ export function createViteHmr(options: ViteHmrOptions) {
 
 		if (!dropped) await dropOldCompiles(editedSource);
 		if (!announce) return [];
-		const pages = ctx.type === 'update' && ctx.file ? editedPages(targets, ctx.file) : 'all';
-		// Each environment's pass reads the file again, so a later one can be the first to see a newer save.
-		const edit = recordEdit(`${ctx.file}\0${ctx.timestamp}\0${editedSource ?? ''}`, pages);
-		if (pages === 'all') {
-			hot.send({
-				type: 'full-reload',
-				path: firstChangedFile(files),
-				triggeredBy: ctx.file,
-			});
-		} else if (edit !== undefined) {
-			hot.send({ type: 'custom', event: MARKLESS_DEV_PAGE_EDIT_EVENT, data: { edit } });
-		}
-
+		announceEdit(editedSource ?? '');
 		return [];
 	}
 }
@@ -904,6 +918,29 @@ async function globImporters(environment: DevEnvironment, ctx: HotUpdateOptions)
 	if (!handler) return [];
 	const modules = await handler.call({ environment } as never, { ...ctx, modules: [] });
 	return Array.isArray(modules) ? (modules as EnvironmentModuleNode[]) : [];
+}
+
+// A server module keeps an import that found no file as it was written, and its compile passes;
+// only compiling it again gives the import the address of the file that has now been added.
+function importersAwaiting(environment: DevEnvironment, ctx: HotUpdateOptions) {
+	const importers: EnvironmentModuleNode[] = [];
+	if (ctx.type !== 'create') return importers;
+	for (const module of environment.moduleGraph?.idToModuleMap?.values() ?? []) {
+		const { file, transformResult } = module;
+		if (!file || !transformResult) continue;
+		const imports = [...(transformResult.deps ?? []), ...(transformResult.dynamicDeps ?? [])];
+		const names = (url: string) => {
+			if (!url.startsWith('.')) return false;
+			const path = resolve(dirname(file), parsePath(url).pathname);
+			// The import may leave out the file's ending, or name the folder of an index file.
+			return (
+				ctx.file.startsWith(path) &&
+				/^(?:(?:\/index)?\.\w+)?$/.test(ctx.file.slice(path.length))
+			);
+		};
+		if (imports.some(names)) importers.push(module);
+	}
+	return importers;
 }
 
 // The runner asks by request URL; the pending set holds resolved module ids.

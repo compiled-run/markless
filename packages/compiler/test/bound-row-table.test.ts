@@ -5,6 +5,7 @@ import {
 	type JsonBoundRow,
 } from '../src/passes/bound-row-table.ts';
 import { emitSymbolResolverModule } from '../src/passes/symbol-resolver-module.ts';
+import { withCallbackCalls } from './support/callback-calls-url.ts';
 
 function itemRow(edge: number, symbol: number): JsonBoundRow {
 	const componentEdgeId = `component-edge:${edge}`;
@@ -102,7 +103,7 @@ test('the emitted resolver answers each bound id with the row it replaced', asyn
 		boundSymbols: rows as never,
 	});
 	expect(source).toContain('boundRowTables');
-	const resolver = (await import(`data:text/javascript,${encodeURIComponent(source)}`)) as {
+	const resolver = (await import(`data:text/javascript,${encodeURIComponent(withCallbackCalls(source))}`)) as {
 		loadSymbol(id: string): Promise<unknown>;
 	};
 	await expect(resolver.loadSymbol(rows[2]!.id)).resolves.toBeTypeOf('function');
@@ -139,7 +140,7 @@ test('a row-local slot for a whole row item reads that item', async () => {
 		],
 		boundSymbols: [row] as never,
 	});
-	const resolver = (await import(`data:text/javascript,${encodeURIComponent(source)}`)) as {
+	const resolver = (await import(`data:text/javascript,${encodeURIComponent(withCallbackCalls(source))}`)) as {
 		loadSymbol(id: string): Promise<(context: object) => unknown>;
 	};
 	const handler = await resolver.loadSymbol(row.id);

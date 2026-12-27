@@ -110,7 +110,7 @@ test.each([
 	class Box { value; constructor(value = live('default')) { this.value = live(value); } }
 	class Field { value = live('field'); }
 	function make(value) { return new Box(value); }
-	export function Text({ item }) @{ <p title={${expression}} /> }`,
+	export function Text({ item }) @{ const shown = ${expression}; <p title={shown} /> }`,
 		});
 		const definition = result.publicRenderModule.componentDefinitions.find(
 			(entry) => entry.name === 'Text',
@@ -126,7 +126,7 @@ test.each([
 			'live',
 			`${(definition.residueReaderDeclarations as string[] | undefined)?.join('\n') ?? ''}; return (${definition.residueReaderSource});`,
 		)((text: string) => text.toUpperCase());
-		expect(reader({ source: expression }, { read: () => ({ label: 'ok' }) })).toBe(expected);
+		expect(reader({ source: 'shown' }, { read: () => ({ label: 'ok' }) })).toBe(expected);
 	},
 );
 
@@ -177,7 +177,8 @@ test('repeat bindings do not hide module references outside the repeat', async (
 		symbols: [],
 		source: `import { row } from './live';
 		export function List({ rows, label }) @{
-			<section title={((text) => row(text))(label.text)}>@for (const row of rows; key row.id) { <p>{row.label}</p> }</section>
+			const shown = ((text) => row(text))(label.text);
+			<section title={shown}>@for (const row of rows; key row.id) { <p>{row.label}</p> }</section>
 		}`,
 	});
 	const definition = result.publicRenderModule.componentDefinitions.find(
@@ -200,7 +201,8 @@ test('component locals do not shadow imports used inside module helpers', async 
 		function caption(value) { return format(value); }
 		export function Label({ value }) @{
 			const format = value.text + '!';
-			<p title={((text) => caption(text))(format)} />
+			const shown = ((text) => caption(text))(format);
+			<p title={shown} />
 		}`,
 	});
 	const definition = result.publicRenderModule.componentDefinitions.find(
@@ -217,7 +219,7 @@ test('component locals do not shadow imports used inside module helpers', async 
 		'format',
 		`${(definition.residueReaderDeclarations as string[]).join('\n')}; return (${definition.residueReaderSource});`,
 	)((text: string) => text.toUpperCase());
-	expect(reader({ source: '((text) => caption(text))(format)' }, { read: () => ({ text: 'ready' }) })).toBe('READY!');
+	expect(reader({ source: 'shown' }, { read: () => ({ text: 'ready' }) })).toBe('READY!');
 });
 
 test.each([
@@ -255,3 +257,30 @@ test.each([
 		expect(reader({ source: 'label' }, { read: () => '!' })).toBe('ABC!');
 	},
 );
+
+test.each([
+	'`${((value) => live(value))(item.label)}`',
+	'({ live }).live(item.label)',
+	'Object.keys({ [live(item.label)]: item.label })[0]',
+	'make(item.label).value',
+])('an expression that follows its prop takes its dependencies into its own module: %s', async (expression) => {
+	const result = await compileTsrxModule({
+		filename: '/value.tsui',
+		symbols: [],
+		source: `import { live } from './live';
+	class Box { value; constructor(value) { this.value = live(value); } }
+	function make(value) { return new Box(value); }
+	export function Text({ item }) @{ <p title={${expression}} /> }`,
+	});
+	const derive = result.symbolModules.modules.find(({ kind }) => kind === 'sync-computed-derive')!;
+	expect(importNames(derive.source)).toEqual(['live']);
+	const statements = parseModule(derive.source, 'derive.ts').body.flatMap((node) => {
+		if (node.type === 'ImportDeclaration') return [];
+		const { start, end } = (node.type === 'ExportNamedDeclaration' && node.declaration) || node;
+		return [derive.source.slice(start, end)];
+	});
+	const run = new Function('live', `${statements.join('\n')}; return ${derive.exportName};`)(
+		(text: string) => text.toUpperCase(),
+	);
+	expect(run({ graph: { read: () => 'ok' } })).toBe('OK');
+});

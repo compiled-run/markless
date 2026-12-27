@@ -137,6 +137,7 @@ import {
 import { collectSemanticMarkup, componentStyleScopeClass } from './collect-markup.ts';
 import { moduleIdOf } from '../../module-id.ts';
 import { inlineNestedTemplateLocals } from './render-local-inline.ts';
+import { collectComponentsWithoutBlock } from './component-without-block.ts';
 import { collectDirectEvalDiagnostics } from './direct-eval.ts';
 import { collectMarkupInCode, holdsMarkup } from './markup-in-code.ts';
 import { collectRenderPropCallDiagnostics } from './render-prop-calls.ts';
@@ -200,6 +201,9 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 		...(input.deviceTargetFacts ? { deviceTargetFacts: input.deviceTargetFacts } : {}),
 	});
 	state.walk = walk;
+	const withoutBlock = collectComponentsWithoutBlock(program, input.source, input.filename);
+	state.componentsWithoutBlock = withoutBlock.names;
+	graph.diagnostics.push(...withoutBlock.diagnostics);
 	if (
 		state.routeRoot &&
 		pageReadsQueryOnlyInComputedsAndMarkup(state.semantic(), {

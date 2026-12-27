@@ -25,13 +25,16 @@ type GraphContext = {
 type LateRuntimeParts = {
 	/** `compiled` says which parts the client build that just ran compiled into its runtime. */
 	readonly plugin: Plugin<{ compiled(): RuntimeParts }>;
-	begin(): ClientGraphGate;
+	/** `waitOut`: an import nobody found ends no wait, for a build that succeeded although one was missing. */
+	begin(waitOut?: boolean): ClientGraphGate;
 	end(): void;
 	/** Runs a compile the graph waits for. */
 	compile<T>(run: () => Promise<T>): Promise<T>;
 	expect(id: string): void;
 	/** The parts the last build's runtime was compiled with. */
 	shipped(): RuntimeParts;
+	/** Whether the last build was taken for failed, so if it succeeded it has to run again. */
+	gaveUp(): boolean;
 };
 
 /** Decides the runtime's optional parts inside the one client build, once every module of the app is compiled. */
@@ -43,6 +46,9 @@ export function lateRuntimeParts(
 ): LateRuntimeParts {
 	let gate: ClientGraphGate | undefined;
 	let shipped = NO_RUNTIME_PARTS;
+	let gaveUp = false;
+	let waitsOut = false;
+	const transformed = new Set<string>();
 	const resolver = (context: GraphContext) => (id: string) => context.resolve(id);
 	const plugin: Plugin<{ compiled(): RuntimeParts }> = {
 		name: 'markless:late-runtime-parts',
@@ -60,10 +66,23 @@ export function lateRuntimeParts(
 				this.resolve(entry, undefined, { isEntry: true }),
 			);
 		},
+		// Last of all, so asked only for an import no other plugin found.
+		resolveId: {
+			order: 'post',
+			handler(source, importer, { custom }) {
+				// Before its importer is transformed, or with `custom`, a plugin is only trying the import.
+				if (!gate || waitsOut || importer === undefined || custom || !transformed.has(importer)) return null;
+				// An app that reads the bundler's messages itself may let a package stay missing, never a file.
+				const { onLog, onwarn } = this.environment.config.build.rolldownOptions;
+				if (/^[./]/.test(source) || (!onLog && !onwarn)) gate.fail();
+				return null;
+			},
+		},
 		transform: {
 			order: 'post',
 			async handler(code, id) {
 				if (!gate) return null;
+				transformed.add(id);
 				// Only routes modules here: the bundler's own define reads the constants from the syntax tree.
 				if (!Object.values(RUNTIME_PARTS).some((constant) => code.includes(constant)))
 					return null;
@@ -89,8 +108,10 @@ export function lateRuntimeParts(
 	};
 	return {
 		plugin,
-		begin() {
+		begin(waitOut = false) {
+			waitsOut = waitOut;
 			shipped = NO_RUNTIME_PARTS;
+			transformed.clear();
 			gate = createClientGraphGate(needed, relink, (error) =>
 				warn(
 					`markless: which optional runtime parts this app needs could not be decided while its modules were read, so the client may build twice: ${error instanceof Error ? (error.stack ?? error.message) : String(error)}`,
@@ -101,11 +122,13 @@ export function lateRuntimeParts(
 		end() {
 			gate?.close();
 			shipped = gate?.decided() ?? NO_RUNTIME_PARTS;
+			gaveUp = gate?.gaveUp() ?? false;
 			gate = undefined;
 		},
 		compile: (run) => (gate ? gate.compile(run) : run()),
 		expect: (id) => gate?.expect(id),
 		shipped: () => shipped,
+		gaveUp: () => gaveUp,
 	};
 }
 

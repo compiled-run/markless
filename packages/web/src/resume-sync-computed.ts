@@ -149,7 +149,7 @@ function writeDerived(
 export function deriveSyncComputedNow(
 	input: RefreshInput,
 	symbol: ResumeSymbol,
-): boolean | Promise<unknown> {
+): boolean | typeof HELD | Promise<unknown> {
 	const load = (globalThis as RosterResumeHost).__marklessRosterResume;
 	const roster = load && rosters.get(load);
 	if (
@@ -157,8 +157,8 @@ export function deriveSyncComputedNow(
 		(input.byNode && asyncPlanes.awaitsAncestor?.(input.computed, input.byNode, input.graph))
 	)
 		return false;
-	const write = (value: unknown): boolean | Promise<unknown> =>
-		value === HELD || (writeDerived(input, symbol, roster || undefined, value) ?? true);
+	const write = (value: unknown): boolean | typeof HELD | Promise<unknown> =>
+		value === HELD ? value : (writeDerived(input, symbol, roster || undefined, value) ?? true);
 	const value = derive(input, symbol, roster || undefined);
 	if (typeof (value as PromiseLike<unknown> | null)?.then === 'function')
 		return Promise.resolve(value as unknown).then(write);
@@ -178,7 +178,7 @@ export async function refreshSyncComputed(
 		readonly byNode?: RecordsByNode;
 	},
 	deriving = new Set<string>(),
-): Promise<void> {
+): Promise<unknown> {
 	const byNode = input.byNode ?? indexRecordsByNode(input.records ?? []);
 	// No value is served for a computed only other computeds read: derive it before its reader.
 	deriving.add(input.computed.graphNodeId);
@@ -195,8 +195,7 @@ export async function refreshSyncComputed(
 	const roster = await loadRosterResume(input.computed);
 	const symbol = input.derive ?? (await loadDerive(input.loadSymbol, input.computed));
 	const result = await derive(input, symbol, roster);
-	const written = result === HELD ? undefined : writeDerived(input, symbol, roster, result);
-	if (written) await written;
+	return result === HELD ? result : writeDerived(input, symbol, roster, result);
 }
 
 // A shared seed re-runs its own authored expression, so its prop reads have to
@@ -320,14 +319,14 @@ export async function refreshWhenShown(
 	const refresh = async (node: OnReadNode) => {
 		const version = node.version;
 		await prepare(node);
-		await refreshSyncComputed(at(node.record, node.derive));
-		if (node.version === version) node.stale = false;
+		const wrote = await refreshSyncComputed(at(node.record, node.derive));
+		if (wrote !== HELD && node.version === version) node.stale = false;
 	};
 	const pull = (node: OnReadNode) => {
 		if (!node.stale) return;
-		const id = node.record.graphNodeId;
+		const again = () => graph.pullBeforeRead!(node.record.graphNodeId, () => pull(node));
 		// A read while the derive settles still answers the held value; the next one derives.
-		if (node.pending) return graph.pullBeforeRead!(id, () => pull(node));
+		if (node.pending) return again();
 		const waits = [prepare(node)];
 		// Reading a stale source starts its own derive, which this one waits for.
 		for (const { graphNodeId } of node.record.dependencies ?? []) {
@@ -337,21 +336,20 @@ export async function refreshWhenShown(
 		// A derive the page already loaded answers this read.
 		const derived = !waits.some(Boolean) && deriveSyncComputedNow(at(node.record), node.derive!);
 		if (derived === true) node.stale = false;
+		// Held back, it wrote nothing: the next read derives it.
+		else if (derived === HELD) again();
 		else if (derived) {
 			const version = node.version;
 			// A rejected derive wrote nothing, so the node stays stale for its next read.
-			const settled = (fulfilled: boolean) => {
+			const settled = (wrote: unknown) => {
 				node.pending = undefined;
-				if (fulfilled && node.version === version) node.stale = false;
-				else graph.pullBeforeRead!(id, () => pull(node));
+				if (wrote !== HELD && node.version === version) node.stale = false;
+				else again();
 			};
-			node.pending = derived.then(
-				() => settled(true),
-				() => settled(false),
-			);
+			node.pending = derived.then(settled, () => settled(HELD));
 		} else {
 			// Read before its symbol arrived: once it has, a stale reader derives.
-			graph.pullBeforeRead!(id, () => pull(node));
+			again();
 			const cleared = () => void (node.pending = undefined);
 			// Held in pending, so a flip settling the write observers waits for this derive too.
 			node.pending = Promise.all(waits)

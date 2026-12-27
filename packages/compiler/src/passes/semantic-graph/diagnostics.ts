@@ -354,6 +354,32 @@ export function componentSpreadUnsupportedDiagnostic(input: {
 	});
 }
 
+export function componentBlockSpellingDiagnostic(input: {
+	readonly name: string | null;
+	readonly spelled: string;
+	/** The name to use it by, where its own is in lower case. */
+	readonly tag: string | null;
+	readonly node: SourceNode;
+	readonly filename: string;
+}): SemanticGraphDiagnostic {
+	const use = input.tag ? ` Then write \`<${input.tag} />\` where it should show.` : '';
+	return {
+		code: 'MARKLESS_COMPONENT_BLOCK_SPELLING',
+		severity: 'error',
+		phase: 'semantic-graph',
+		title: 'A component is missing the `@` before its `{`',
+		message: `Write \`@{\` to make ${input.name ? `\`${input.name}\`` : 'this function'} a component. Without the \`@\` it is an ordinary function, which cannot show an element.`,
+		why: 'The body of a component stands in `@{ }`: first its code, then the one element it shows. That element is not returned.',
+		primarySpan: sourceSpan(input.node, input.filename),
+		passId: 'tsrx-semantic-graph',
+		artifactKeys: ['semanticGraph'],
+		suggestions: [
+			{ message: `Write \`${input.spelled}\`, with the element last and without \`return\`.${use}` },
+		],
+		docsUrl: 'https://markless.dev/errors/MARKLESS_COMPONENT_BLOCK_SPELLING',
+	};
+}
+
 export function componentTagUnresolvedDiagnostic(input: {
 	readonly tagName: string;
 	readonly node: SourceNode;

@@ -455,6 +455,13 @@ export const guides: Readonly<Record<string, GuideSource>> = {
 			'<button onClick={() => (list = [...list, list.length + 1])}>Add</button>',
 		],
 	},
+	MARKLESS_COMPONENT_BLOCK_SPELLING: {
+		summary: 'A component starts with { instead of @{.',
+		what: 'The body of a component stands in `@{ }`. With a plain `{`, it is an ordinary function, and an ordinary function cannot show an element.',
+		how: 'Write `@{` instead of `{`. Put the element last and leave out `return`.',
+		example: ['export default function Home() @{', '\t<h1>Hello</h1>', '}'],
+		before: ['export default function Home() {', '\treturn <h1>Hello</h1>;', '}'],
+	},
 	MARKLESS_TEMPLATE_AS_VALUE: {
 		summary: 'Markup is stored in a variable, in state, or in an array.',
 		what: 'In Markless, markup is not a value. You cannot store it in a variable, in state, or in an array.',
