@@ -1,0 +1,8 @@
+import Detail from '../components/detail.tsui';
+
+export default function Page() @{
+	<main>
+		<p>content</p>
+		<Detail />
+	</main>
+}

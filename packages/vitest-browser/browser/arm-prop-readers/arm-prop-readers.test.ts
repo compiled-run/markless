@@ -154,9 +154,7 @@ for (const mode of ['CSR', 'SSR'] as const) {
 		expect(errors).toEqual([]);
 	});
 
-	// Known defect: an arm drawn in the browser inside another one routes its owner's props only as far as the outer
-	// arm's owner, which its file placed, so committing it finds no `prop:props` node and its readers stop following.
-	test.fails(`${mode}: in an arm whose owner stands in another arm, both placed in one file, every reader follows the prop`, async () => {
+	test(`${mode}: in an arm whose owner stands in another arm, both placed in one file, every reader follows the prop`, async () => {
 		const errors = pageErrors();
 		await pages.nestedArm[mode]();
 		click('[data-open-outer]');

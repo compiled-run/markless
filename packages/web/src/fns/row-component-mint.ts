@@ -102,6 +102,10 @@ export type RowComponentMintHost = {
 	readonly elementsByHostId?: ReadonlyMap<string, ResumeDomElement>;
 	/** True once the runtime that owns the container has been disposed. */
 	readonly disposed?: () => boolean;
+	readonly hostSubscriptionReleases?: Map<string, ReadonlyArray<() => void>>;
+	/** Told each host the page subscribes for, once a list of components runs. */
+	subscribed?: (hostNodeId: string) => void;
+	endInside?: (node: ResumeDomNode) => void;
 };
 
 export type MintedRow = {
@@ -134,7 +138,30 @@ type Uncommitted = {
 	release?: (committed: boolean) => void;
 };
 
+// Ends the subscriptions inside a node, found by element so a row that leaves looks at no other row's.
+function subscriptionEnder(host: RowComponentMintHost): (node: ResumeDomNode) => void {
+	const releases = host.hostSubscriptionReleases,
+		elements = host.elementsByHostId,
+		ids = new WeakMap<object, Set<string>>();
+	host.subscribed = (hostNodeId) => {
+		const element = elements?.get(hostNodeId);
+		if (element) ids.set(element, (ids.get(element) ?? new Set()).add(hostNodeId));
+	};
+	releases?.forEach((_, hostNodeId) => host.subscribed!(hostNodeId));
+	const end = (node: ResumeDomNode): void => {
+		for (const hostNodeId of ids.get(node) ?? [])
+			if (elements!.get(hostNodeId) === node) {
+				releases!.get(hostNodeId)?.forEach((release) => release());
+				releases!.delete(hostNodeId);
+			}
+		for (const child of (node as ResumeDomElement).childNodes ?? []) end(child);
+	};
+	return end;
+}
+
 export type RowComponentMintApi = {
+	/** Ends every subscription inside the rows that leave; their handlers and handles stay for a dispatch still running in them. */
+	readonly releaseRows: (rows: ReadonlyArray<ResumeRowRoot>, staying: ReadonlySet<ResumeRowRoot>) => void;
 	readonly renderEmptyArm: typeof renderEmptyArm;
 	readonly servedEmptyArm: typeof servedEmptyArm;
 	readonly focusPath: typeof focusPath;
@@ -234,7 +261,11 @@ export function marklessRowComponentMint(
 	// The page's render data ships in the page's own pack, so the first row build evaluates it, not the mint's load.
 	void Promise.resolve(loadEvaluator()).catch(() => undefined);
 	void Promise.resolve(loadInstanceScope()).catch(() => undefined);
+	if (host) host.endInside ??= subscriptionEnder(host);
 	return {
+		releaseRows(rows, staying) {
+			for (const row of rows) if (!staying.has(row)) (row.nodeType === 1 ? [row] : rowRangeNodes(row)).forEach((node) => host?.endInside?.(node));
+		},
 		renderEmptyArm,
 		servedEmptyArm,
 		focusPath,
@@ -940,7 +971,7 @@ function followedSites(
 	];
 	for (const [element, { graphNodeId, target }] of updates) {
 		if (!element || !target || !follows(graphNodeId)) continue;
-		if (target.kind === 'text' && target.sibling) continue;
+		if (target.kind === 'text' && (target.sibling || target.mark)) continue;
 		const written = sites.get(element) ?? new Set();
 		sites.set(
 			element,
@@ -1509,13 +1540,15 @@ export async function commitMintedRow(
 		readonly outgoing?: ReadonlyArray<ResumeDomNode>;
 	},
 ): Promise<void> {
+	const { branches } = row;
 	let lists = rendered.view.keyedRepeats ?? [];
-	const running = row.branches.filter((branch) => branch.escalates);
-	if (running.length && lists.some((list) => !elementsByHostId.has(list.parentHostNodeId))) {
+	if (branches.some((branch) => branch.escalates)) {
 		const { marklessInstancePath: at } = await loadInstanceScope();
 		// A list in an @if that has to run comes with that @if's own render, once it shows.
 		lists = lists.filter(
-			(list) => elementsByHostId.has(list.parentHostNodeId) || !running.some(({ id }) => at(id) === at(list.id)),
+			(list) =>
+				elementsByHostId.has(list.parentHostNodeId) ||
+				!branches.some((branch) => branch.escalates && at(branch.id) === at(list.id)),
 		);
 	}
 	const armRecords: ResumeArmRecordSet = {
@@ -1524,14 +1557,9 @@ export async function commitMintedRow(
 		domUpdates: rendered.view.domUpdates,
 		behaviors: rendered.view.behaviors,
 		elementHandles: rendered.view.elementHandles,
-		...(lists.length ? { keyedRepeats: lists } : {}),
-		...(row.branches.length ? { branches: row.branches } : {}),
-		...(rendered.view.asyncBoundaries.length
-			? {
-					asyncBoundaries: rendered.view
-						.asyncBoundaries as ResumeArmRecordSet['asyncBoundaries'],
-				}
-			: {}),
+		keyedRepeats: lists,
+		branches,
+		asyncBoundaries: rendered.view.asyncBoundaries as ResumeArmRecordSet['asyncBoundaries'],
 	};
 	const deps = await registration.armRegistrationDeps(armRecords);
 	// A row built again under its key releases every host its old row registered.
@@ -1720,7 +1748,11 @@ async function seedMintedGraphNodes(
 	for (const computed of state.computed) {
 		deps.graphNodeIds?.add?.(computed.graphNodeId);
 		// A served-style value, which a keyed @for in the row reads before any dependency moves.
-		if (computed.async || (computed.directValue === undefined && computed.value === undefined)) continue;
+		if (computed.async || (computed.directValue === undefined && computed.value === undefined)) {
+			// A row that was here before drew this anew; what the graph kept from then would hide the next change.
+			if (!computed.async && graph.holds?.(computed.graphNodeId)) graph.read(computed.graphNodeId, []);
+			continue;
+		}
 		graph.write({
 			graphNodeId: computed.graphNodeId,
 			value:
