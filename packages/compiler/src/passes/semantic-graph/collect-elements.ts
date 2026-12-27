@@ -4,6 +4,7 @@ import type {
 	JSXAttributeItem,
 	JSXElement,
 	JSXExpressionContainer,
+	JSXFragment,
 	JSXSpreadAttribute,
 	Node,
 	ObjectExpression,
@@ -32,8 +33,11 @@ import {
 	unwrapTypeAssertion,
 	walkNode,
 	type FunctionNode,
+	staticKey,
 } from '../../ast/nodes.ts';
-import { eventFieldReadsField } from './event-field-reads.ts';
+import { eventFieldReadsField, reachedFunctionSpans } from './event-field-reads.ts';
+import { textareaHole } from './collect-markup.ts';
+import { splitStaticGraphPath } from '../../artifact-helpers/graph-paths.ts';
 import { handlerMayReturnPromise } from './handler-returns-promise.ts';
 import { expressionSource, sourceSpan } from '../../ast/source.ts';
 import { NAME } from '../../artifact-helpers/names.ts';
@@ -281,6 +285,8 @@ export function collectElement(node: JSXElement, state: WalkState, walk: Semanti
 	}
 	state.currentStyleScopeClass = componentScopeClass;
 
+	if (hostNodeId && tagName?.toLowerCase() === 'textarea' && writesItsText(node, hostNodeId, state))
+		state.valueTextareas.add(node);
 	if (isHostElement) {
 		joinHostText(node, state);
 		if (hostNodeId) collectAttachDefaultStart(node,hostNodeId, state);
@@ -305,7 +311,9 @@ export function collectElement(node: JSXElement, state: WalkState, walk: Semanti
 		}
 		state.currentTextTarget =
 			isHostElement && isTemplateExpressionChild(child)
-				? childrenInRawText(node, child, textExpressionTarget(node, child, state))
+				? state.valueTextareas.has(node)
+					? { kind: 'property', name: 'value' }
+					: childrenInRawText(node, child, textExpressionTarget(node, child, state))
 				: null;
 		if (isHostElement && child.type === 'JSXTryExpression') placeAsyncBoundary(node, child, state);
 		walk(child, state);
@@ -380,8 +388,9 @@ export function collectTemplateExpression(expression: Node | undefined, state: W
 		...(NATIVE_FACTS ? expressionField(joined ? undefined : expression, state) : {}),
 		...(joined?.armHoles.length ? { armHoles: joined.armHoles } : {}),
 		sourceSpan: sourceSpan(expression, state.filename),
-		target: armText ?? state.currentTextTarget ?? { kind: 'text' },
+		target: armText?.target ?? state.currentTextTarget ?? { kind: 'text' },
 		asyncBoundaryId: state.currentAsyncBoundaryId ?? undefined,
+		...(armText?.mark ? { asyncArmMark: armText.mark } : {}),
 		...(armScoped ? { armScopeBranchSiteId: state.currentArmScope!.branchSiteId } : {}),
 		...(asyncArmScoped ? { armScopeBoundaryId: state.currentAsyncBoundaryId! } : {}),
 		...(projected
@@ -457,6 +466,36 @@ const joinedTextExpressions = new WeakMap<
 		readonly armHoles: NonNullable<SemanticTemplateRead['armHoles']>;
 	} | null
 >();
+
+/**
+ * The text inside a textarea is its first value, and nothing follows it once someone types. A textarea whose own handler
+ * writes the state that text shows is that state's field, so its value follows.
+ */
+function writesItsText(host: JSXElement, hostNodeId: string, state: WalkState): boolean {
+	const hole = NATIVE_FACTS && state.nativeFacts ? null : textareaHole(host);
+	if (!hole) return false;
+	const semantic = state.semantic();
+	const spans = state.graph.events.flatMap((event) =>
+		event.hostNodeId === hostNodeId && event.handlerSpan ? reachedFunctionSpans(semantic, event.handlerSpan) : [],
+	);
+	const within = (at: number, span: { readonly start: number; readonly end: number }) => at >= span.start && at < span.end;
+	const written = state.graph.stateWrites.flatMap(({ target, targetSpan }) => {
+		if (!targetSpan || !spans.some((span) => within(targetSpan.start, span))) return [];
+		const binding = semantic.references.find(({ node }) => node.start === targetSpan.start)?.binding;
+		return binding ? [{ binding, path: splitStaticGraphPath(target).slice(1) }] : [];
+	});
+	return semantic.references.some(({ node, binding }) => {
+		if (!within(node.start, hole)) return false;
+		const path: string[] = [];
+		for (let at: Node | null = node, parent = semantic.parentOf(node); parent?.type === 'MemberExpression' && parent.object === at; parent = semantic.parentOf(at)) {
+			const key = staticKey(parent.property, parent.computed);
+			if (key === null) break;
+			path.push(key);
+			at = parent;
+		}
+		return written.some((write) => write.binding === binding && write.path.every((name, at) => (path[at] ?? name) === name));
+	});
+}
 
 // A text write replaces the host's whole text, so several interpolations update as one joined derive.
 function joinHostText(host: JSXElement, state: WalkState): void {
@@ -931,7 +970,7 @@ const asyncBoundaryPlacements = new WeakMap<
 	{ readonly before: number | null; readonly after: number | null }
 >();
 
-const asyncArmTextTargets = new WeakMap<Node, SemanticTemplateBindingTarget>();
+const asyncArmTextTargets = new WeakMap<Node, { readonly target: SemanticTemplateBindingTarget; readonly mark?: string }>();
 
 function placeAsyncBoundary(host: JSXElement, boundary: Node, state: WalkState): void {
 	const children = hostChildren(host, state);
@@ -952,8 +991,22 @@ export function placeAsyncArmText(boundary: Node, arm: Node, state: WalkState): 
 	const fragment = body.length === 1 ? body[0] : undefined;
 	if (fragment?.type !== 'JSXFragment') return;
 	const children = renderedChildren(fragment);
+	// A row writes its own runs of text.
+	if (state.currentKeyedRepeatScopeIds.length === 0) {
+		for (const run of textRuns(children.map(hostChildShape)).reverse()) {
+			const parts = children.slice(run.start, run.end);
+			// The same text in two parts of a block shares one write, so it shares one name.
+			const text = parts.map((part) =>
+				isTemplateExpressionChild(part) ? `{${expressionSource(part.expression, state.source)}}` : textPartValue(part),
+			);
+			const mark = `t:${shortHash(`${state.graph.moduleId}:${boundary.start}:${text.join('')}`)}`;
+			children.splice(run.start, 0, textSeparator(parts[0]!, mark));
+		}
+		placedChildren.set(fragment, children);
+	}
 	const shapes = children.map(hostChildShape);
 	for (const run of textRuns(shapes)) {
+		const mark = run.start > 0 ? textMark(children[run.start - 1]!) : undefined;
 		const armBefore = staticNodeCount(shapes.slice(0, run.start));
 		const armAfter = staticNodeCount(shapes.slice(run.end));
 		const textNode =
@@ -969,15 +1022,11 @@ export function placeAsyncArmText(boundary: Node, arm: Node, state: WalkState): 
 		const holes = parts.filter(isTemplateExpressionChild);
 		if (run.holes > 1) {
 			if (!joinTextParts(parts, state)) continue;
-			asyncArmTextTargets.set(holes[0]!.expression, { kind: 'text', textNode });
+			asyncArmTextTargets.set(holes[0]!.expression, { target: { kind: 'text', textNode }, mark });
 			continue;
 		}
 		const hole = holes[0]!;
-		asyncArmTextTargets.set(hole.expression, {
-			kind: 'text',
-			...holeAffixes(parts, hole),
-			textNode,
-		});
+		asyncArmTextTargets.set(hole.expression, { target: { kind: 'text', ...holeAffixes(parts, hole), textNode }, mark });
 	}
 }
 
@@ -1067,6 +1116,9 @@ function textSeparator({ start, end }: Node, mark?: string): Node {
 }
 
 const placedChildren = new WeakMap<Node, Node[]>();
+
+/** What a fragment renders: its children, with the comments that name the texts of a @try part. The parsed tree is shared, so they never go into it. */
+export const fragmentChildren = (fragment: JSXFragment): ReadonlyArray<Node> => placedChildren.get(fragment) ?? fragment.children;
 
 /** An element's or component's children, with a comment wherever text would run into `{children}` or could not be found again. */
 export function hostChildren(host: JSXElement, state?: WalkState): Node[] {

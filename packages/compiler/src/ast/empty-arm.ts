@@ -4,6 +4,7 @@ import { is } from '@markless/yuku/yuku/utils';
 import { isEventAttribute } from './event-attribute.ts';
 import { fragmentAround } from './fragment.ts';
 import { isNode } from './nodes.ts';
+import { takeOffTypes } from './markup-values.ts';
 import { expressionSource } from './source.ts';
 import {
 	getDynamicTagExpression,
@@ -14,8 +15,8 @@ import {
 
 type Fields = Record<string, unknown>;
 
-/** Lowers `@for (...) {...} @empty { arm }` whose arm holds a component, control flow or an element the list cannot finish by itself to the list followed by `@if (!list?.length) { arm }`, so every later pass treats the arm as an `@if` arm. */
-export function lowerEmptyArms(program: Program, source: string): void {
+/** Settles markup once for every later pass: types and parentheses around a whole value come off, as {@link takeOffTypes} says, and `@for (...) {...} @empty { arm }` whose arm holds a component, control flow or an element the list cannot finish by itself becomes the list followed by `@if (!list?.length) { arm }`. */
+export function settleMarkup(program: Program, source: string): void {
 	const pending: Node[] = [program];
 	const armBodies = new Set<unknown>();
 	const inTry = new Set<Node>();
@@ -39,6 +40,7 @@ export function lowerEmptyArms(program: Program, source: string): void {
 					const child = list[index];
 					if (!child || typeof child.type !== 'string') continue;
 					pending.push(child);
+					takeOffTypes(child);
 					if (tried) inTry.add(child);
 					// An @if reading a @try's value does not render in its pending shell, so lists there keep @empty.
 					const arm = wholeArm || tried ? undefined : emptyArmOf(child, source);
@@ -53,6 +55,7 @@ export function lowerEmptyArms(program: Program, source: string): void {
 			} else if (isNode(value)) {
 				const child = value as Node;
 				pending.push(child);
+				takeOffTypes(child);
 				if (tried) inTry.add(child);
 				const arm = tried ? undefined : emptyArmOf(child, source);
 				if (!arm) continue;

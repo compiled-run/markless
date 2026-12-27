@@ -126,6 +126,7 @@ import { asyncRunnerScopeNames } from './capture-semantics.ts';
 import { componentsSeedingShared, componentsWithLiveShared, componentsWithRows, componentsWithWidgets } from './semantic-graph/idle-records.ts';
 import { importedEdgeComponent } from './link/component-target.ts';
 import { readRoot } from './semantic-graph/collect-expressions.ts';
+import { slotChunkIds } from './semantic-graph/slot-chunks.ts';
 import { createSourceMemo, moduleSemantics } from './semantic-graph/shared-ast.ts';
 import { collectModuleImports, valueModuleImports } from './semantic-graph/imports.ts';
 import { readsFollowedPageQuery } from './semantic-graph/page-query-reads.ts';
@@ -228,7 +229,8 @@ export function callerOpenedBranches(
 	readonly symbolIds: ReadonlySet<string>;
 	readonly armChunks: ReadonlyArray<RenderDataArtifact['chunks'][number]>;
 } {
-	if (!input.source?.changingProps) return { symbolIds: new Set(), armChunks: [] };
+	const changing = input.source?.changingProps;
+	if (!changing || (changing !== true && Object.keys(changing).length === 0)) return { symbolIds: new Set(), armChunks: [] };
 	const opened = renderBranchArms(
 		input as SymbolModulesInput,
 		asyncComputedGraphNodeIds(input.semanticGraph),
@@ -1980,15 +1982,6 @@ function* armSlots(
 	}
 }
 
-// The chunks a slot renders in the same component: arms, rows, projected children, an element's own content.
-export function slotChunkIds(slot: RenderDataArtifact['chunks'][number]['slots'][number]): ReadonlyArray<string> {
-	if (slot.kind === 'child-component') return slot.projectionChunkId ? [slot.projectionChunkId] : [];
-	if (slot.kind === 'branch') return slot.armTemplateIds;
-	if (slot.kind === 'repeat') return [slot.rowTemplateId, ...(slot.emptyTemplateId ? [slot.emptyTemplateId] : [])];
-	if (slot.kind === 'async') return Object.values(slot.armTemplateIds).flatMap((arm) => (arm ? [arm] : []));
-	return slot.kind === 'dynamic-host' ? [slot.childChunkId] : [];
-}
-
 // A computed over props counts as one, except an async one (a save or retry reads it again) or one over a query its page follows in place.
 export function readsOnlyCallerProps(
 	read: { readonly graphNodeId: string; readonly path: ReadonlyArray<string> },
@@ -2985,7 +2978,7 @@ export function buildDomBindingEmission(input: DomBindingEmissionInput): Emissio
 		symbolId: input.symbol.id,
 	};
 
-	const finder = input.symbol.target.kind === 'text' ? textNodeFinder(input.symbol.target) : null;
+	const finder = input.symbol.target.kind === 'text' ? textNodeFinder(input.symbol.target, input.symbol.asyncArmMark) : null;
 	const body = isPlainTextUpdateLeaf(input.symbol.target)
 		? domTextLeafBody(exportName, input.symbol.hostNodeId)
 		: [
@@ -3029,7 +3022,14 @@ function isPlainTextUpdateLeaf(target: DomUpdateTarget): boolean {
 /** The runtime helper that finds the one text node a write owns; absent when it owns its element's whole text. */
 function textNodeFinder(
 	target: DomTextTarget,
+	asyncArmMark?: string,
 ): { readonly localName: string; readonly source: string; readonly argument: Expression } | null {
+	if (asyncArmMark)
+		return {
+			localName: 'marklessTryText',
+			source: '@markless/web/fns/try-text',
+			argument: literalNode(asyncArmMark),
+		};
 	if (target.textNode !== undefined)
 		return {
 			localName: 'marklessTextNode',
@@ -3094,7 +3094,7 @@ function domJournalEntryNode(
 	const target = symbol.target;
 
 	if (target.kind === 'text') {
-		const finder = textNodeFinder(target);
+		const finder = textNodeFinder(target, symbol.asyncArmMark);
 		return objectNode([
 			propertyNode('type', literalNode('setText')),
 			propertyNode('locator', locator),

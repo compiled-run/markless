@@ -1,3 +1,4 @@
+import { browserExternalId } from '@markless/bundler/rolldown';
 import type { Plugin } from 'vite';
 
 interface NitroBuiltins {
@@ -19,6 +20,7 @@ export function targetRuntimeModulesPlugin(): Plugin {
 		const resolved = builtins.resolveId.handler(source, undefined, {});
 		return typeof resolved === 'object' && resolved.id === source;
 	};
+	const standIns = new Map<string, string>();
 	return {
 		name: 'markless-router:target-runtime-modules',
 		apply: 'build',
@@ -26,13 +28,28 @@ export function targetRuntimeModulesPlugin(): Plugin {
 			const plugins: unknown = config.environments.nitro?.build.rolldownOptions.plugins;
 			builtins = Array.isArray(plugins) ? (plugins as unknown[]).find(isNitroBuiltins) : undefined;
 		},
-		resolveId(source, importer) {
+		resolveId(source) {
 			const environment = this.environment;
 			if (environment.name === 'nitro' || !providedAtRunTime(source)) return;
 			if (environment.config.consumer === 'server') return { id: source, external: true };
-			this.error(
-				`"${source}" is provided by the deploy target's server runtime, so browser code cannot import it${importer ? ` (imported by ${importer})` : ''}.\nFix: inside \`if (import.meta.env.SSR)\`, load the code that imports it with \`await import(...)\`; in the browser half, fetch an API route that calls it.`,
-			);
+			// The build also asks where an import leads to learn which code is server code, so only an import kept in the graph is an error.
+			const id = browserExternalId(source);
+			standIns.set(id, source);
+			return { id, moduleSideEffects: false };
+		},
+		load(id) {
+			if (standIns.has(id)) return 'module.exports = {};';
+		},
+		buildEnd(error) {
+			if (error) return;
+			for (const [id, source] of standIns) {
+				const info = this.getModuleInfo(id);
+				const importer = info?.importers[0] ?? info?.dynamicImporters[0];
+				if (importer === undefined) continue;
+				this.error(
+					`"${source}" is provided by the deploy target's server runtime, so browser code cannot import it (imported by ${importer}).\nFix: read it inside a \`computed(async () => ...)\` or an API route, which run before the page is shown; code that runs on a press fetches an API route.`,
+				);
+			}
 		},
 	};
 }

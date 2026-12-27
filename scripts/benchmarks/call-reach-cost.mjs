@@ -6,7 +6,6 @@ import { parseArgs } from 'node:util';
 import { createBuilder } from 'vite';
 import { callReachOf, moduleCallReachOf } from '../../packages/bundler/src/hooks/call-reach.ts';
 import { createModuleSources } from '../../packages/bundler/src/module-sources.ts';
-import { runtimeHost } from '../../packages/bundler/src/runtime-host.ts';
 import { markless } from '../../packages/core/src/vite.ts';
 import { router } from '../../packages/router/src/vite/index.ts';
 import { generateBuildScaleApp } from './build-scale/generate.mjs';
@@ -20,7 +19,7 @@ const { values } = parseArgs({
 });
 const SCRIPT = /\.(?:[cm]?[jt]sx?|tsui)$/;
 const measured = {};
-const sources = createModuleSources(runtimeHost);
+const sources = createModuleSources();
 const costPlugin = {
 	name: 'call-reach-cost',
 	buildEnd: {

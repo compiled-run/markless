@@ -51,16 +51,14 @@ export function dropPending(source: string): string {
 	const cuts: [number, number][] = removed.map((node) => [node.position!.start.offset, node.position!.end.offset]);
 	for (const esm of root.children ?? []) {
 		if (esm.type !== 'mdxjsEsm' || !esm.position || esm.value === undefined) continue;
-		const { value, position } = esm;
-		const at = (offset: number) => position.start.offset + Array.from(value.slice(0, offset)).length;
-		for (const statement of parse(value, { lang: 'ts' }).program.body) {
+		const start = esm.position.start.offset;
+		for (const statement of parse(esm.value, { lang: 'ts' }).program.body) {
 			if (statement.type !== 'ImportDeclaration') continue;
 			const named = statement.specifiers.find((one) => one.type === 'ImportDefaultSpecifier');
-			if (named && unused.has(named.local.name)) cuts.push([at(statement.start), at(statement.end)]);
+			if (named && unused.has(named.local.name)) cuts.push([start + statement.start, start + statement.end]);
 		}
 	}
-	// The parser counts whole characters, where a string counts an emoji as two.
-	const points = Array.from(source);
-	for (const [start, end] of cuts.sort((a, b) => b[0] - a[0])) points.splice(start, end - start);
-	return points.join('');
+	let next = source;
+	for (const [start, end] of cuts.sort((a, b) => b[0] - a[0])) next = next.slice(0, start) + next.slice(end);
+	return next;
 }

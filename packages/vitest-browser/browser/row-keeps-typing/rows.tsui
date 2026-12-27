@@ -1,0 +1,27 @@
+export type RowProps = { name: string; on: boolean };
+
+export function TextAfter({ on }: RowProps) @{ <div><input />{on ? '*' : ''}</div> }
+export function TextBefore({ on }: RowProps) @{ <div>{on ? '*' : ''}<input /></div> }
+export function TextBetween({ name, on }: RowProps) @{ <div>{name}: <input />{on ? '*' : ''} for {name}<b>!</b>{on ? 'yes' : 'no'}</div> }
+export function If({ on }: RowProps) @{ <div class={on ? 'on' : 'off'}><input />@if (on) { <b>x</b> }</div> }
+export function IfFirst({ on }: RowProps) @{ <div>@if (on) { <b>x</b> }<input /></div> }
+export function IfNot({ on }: RowProps) @{ <div><input />@if (!on) { <em>required</em> }</div> }
+export function IfElse({ on }: RowProps) @{ <div><input />@if (on) { <b>x</b> } @else { <i>y</i> }</div> }
+export function IfReads({ name, on }: RowProps) @{ <div><input />@if (on) { <em class={name}>{name}</em> }</div> }
+export function IfText({ name, on }: RowProps) @{ <div><input />{name}@if (on) { <b>x</b> }{on ? '*' : ''}</div> }
+export function IfThenText({ name, on }: RowProps) @{ <div>@if (on) { <b>x</b> }<input />{name}<i>{name}</i></div> }
+export function IfTwo({ name, on }: RowProps) @{ <div>@if (on) { <b>x</b> }<input />@if (!on) { <i>{name}</i> }</div> }
+export function IfInside({ name, on }: RowProps) @{ <div><input />@if (on) { <b>@if (name !== 'bob') { <u>{name}</u> }</b> }</div> }
+export function IfHandler({ on, onPress }: RowProps & { onPress: () => void }) @{
+	<div><input />@if (on) { <button type="button" onClick={onPress}>clear</button> }</div>
+}
+function Mark({ on }: { on: boolean }) @{ <b>{on ? '*' : '-'}</b> }
+export function IfPart({ on }: RowProps) @{ <div><input />@if (on) { <Mark on={on} /> }</div> }
+export function IfPartText({ name, on }: RowProps) @{ <div class={name}><input />{name}@if (on) { <Mark on={on} /> }<i title={name}>{name}</i></div> }
+export function IfTwins({ on, onPress, onOther }: RowProps & { onPress: () => void; onOther: () => void }) @{
+	<div><input />@if (on) { <button type="button" onClick={onPress}>go</button> } @else { <button type="button" onClick={onOther}>go</button> }</div>
+}
+export function Part({ on }: RowProps) @{ <div><input /><Mark on={on} />{on ? 'yes' : ''}</div> }
+export function Switch({ name, on }: RowProps) @{
+	<div><input />@switch (on ? name : 'none') { @case 'ann': { <b>first</b> } @case 'bob': { <i>second</i> } @default: { <u>none</u> } }</div>
+}

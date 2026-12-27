@@ -62,6 +62,7 @@ import {
 } from '@markless/web/fns/keep-parts';
 import {
 	MARKLESS_DEV_STALE_CODE_PROPERTY,
+	MARKLESS_DEV_ERROR_EVENT,
 	normalizeMarklessDevError,
 	renderMarklessDevErrorDocument,
 } from '@markless/bundler/dev-error';
@@ -76,6 +77,7 @@ import {
 	LINK_TABLE_SCRIPT_ATTRIBUTE,
 	linkBridgeModulePath,
 } from './link-bridge-module.ts';
+import { requestFailed } from './failed-request.ts';
 import { documentHandlersMessage } from './document-handlers.ts';
 import { fetchFilesAtIdle } from './idle-files.ts';
 import {
@@ -85,7 +87,7 @@ import {
 	valuesAddress,
 	visitPage,
 } from './asked-values.ts';
-import { createPageHttp, pageReadsVisitor } from './page-http.ts';
+import { createPageHttp, pageReadsVisitor, pageSetsCookies, type PagePropReads } from './page-http.ts';
 import {
 	MARKLESS_NAV_SETTLE_DEADLINE_MS,
 	MARKLESS_NAV_SWAP_DEADLINE_MS,
@@ -118,7 +120,7 @@ import {
 	watchViewport,
 	type FragmentNavigationConfig,
 } from '../fragment-navigation.ts';
-import type { FragmentPreload, FragmentSwapModules } from '../entries/fragment-entry.ts';
+import type { FragmentPreload, FragmentRoute, FragmentSwapModules } from '../entries/fragment-entry.ts';
 import { fetchSwapModulesAtPress, SWAP_MODULES_SCRIPT_ATTRIBUTE } from '../swap-modules-at-press.ts';
 import { updateQueryInPlace } from '../query-in-place.ts';
 import { PAGE_URL_FOLLOW_EXPORT } from '../../../../serializer/src/page-url-follow.ts';
@@ -199,6 +201,8 @@ export interface ServerEntryOptions {
 	readonly idleFilesSource?: string;
 	// The link bridge files the build wrote into the client output; without them the entry derives the paths itself.
 	readonly linkBridgePaths?: readonly [withoutHashLinks: string, withHashLinks: string];
+	// The page files the build found setting cookies: links to them wait for the click.
+	readonly cookiePages?: readonly string[];
 }
 
 interface RenderOutput {
@@ -216,7 +220,7 @@ interface SsrArtifact {
 	readonly inlineResumerSources?: SsrRenderArtifact['inlineResumerSources'];
 	readonly headInjections?: ReadonlyArray<RenderHeadInjection>;
 	readonly storageSeeds?: SsrRenderArtifact['storageSeeds'];
-	readonly serverOnlyPropReads?: Parameters<typeof pageReadsVisitor>[0];
+	readonly serverOnlyPropReads?: PagePropReads;
 }
 
 /** The page module export, added by the build, holding the text of the stylesheets its route links. */
@@ -362,6 +366,7 @@ export function createServerEntry(options: ServerEntryOptions) {
 		const values = valuesAddress(requestUrl);
 		if (values && !asksForValues(request)) return visitPage(values.page);
 		const url = values?.page ?? fragmentUrl ?? requestUrl;
+		if (requestFailed(request)) return renderErrorPage(url, fragment, request);
 		const match = matchRouteManifest(url.pathname, manifest);
 		// Under the endpoint prefix only a page file in pages/api/ answers; a root catch-all never does.
 		if (
@@ -389,23 +394,61 @@ export function createServerEntry(options: ServerEntryOptions) {
 			if (options.dev) {
 				return renderDevelopmentError(url, error);
 			}
-			try {
-				return await renderStatusPage(
-					url,
-					manifest.statusPages.error,
-					500,
-					'Internal Server Error',
-					fragment,
-					request,
-				);
-			} catch (errorPageError) {
-				console.error('[markless-router] error page render failed:', errorPageError);
-				return new Response('Internal Server Error', {
-					status: 500,
-					headers: { 'content-type': 'text/plain;charset=utf-8' },
-				});
-			}
+			return renderErrorPage(url, fragment, request);
 		}
+	}
+
+	async function renderErrorPage(url: URL, fragment: boolean, request: Request): Promise<Response> {
+		try {
+			return await renderStatusPage(
+				url,
+				manifest.statusPages.error,
+				500,
+				'Internal Server Error',
+				fragment,
+				request,
+			);
+		} catch (errorPageError) {
+			console.error('[markless-router] error page render failed:', errorPageError);
+			return new Response('Internal Server Error', {
+				status: 500,
+				headers: { 'content-type': 'text/plain;charset=utf-8' },
+			});
+		}
+	}
+
+	// Every failed load reaches the log once; in dev, one no @catch shows is also kept for the error page.
+	function watchLoads(url: URL) {
+		const logged = new Set<unknown>();
+		let uncaught: { readonly error: unknown } | undefined;
+		return {
+			reports: {
+				loadFailed(error: unknown) {
+					if (logged.has(error)) return;
+					logged.add(error);
+					console.error(`[markless-router] a load failed on ${url.pathname}${url.search}:`, error);
+				},
+				loadUncaught(error: unknown) {
+					if (options.dev) uncaught ??= { error };
+				},
+			},
+			takeUncaught() {
+				const taken = uncaught;
+				uncaught = undefined;
+				return taken;
+			},
+		};
+	}
+
+	function developmentErrorPayload(url: URL, error: unknown) {
+		return normalizeMarklessDevError(error, {
+			id: `navigation:${url.pathname}`,
+			root: options.root,
+		});
+	}
+
+	function developmentErrorScript(url: URL, error: unknown): string {
+		return `<script>window.__MARKLESS_DEV_ERROR__=${escapeScriptJson(developmentErrorPayload(url, error))};dispatchEvent(new Event(${JSON.stringify(MARKLESS_DEV_ERROR_EVENT)}))</script>`;
 	}
 
 	function renderDevelopmentError(url: URL, error: unknown): Response {
@@ -414,11 +457,7 @@ export function createServerEntry(options: ServerEntryOptions) {
 			'content-type': 'text/html;charset=utf-8',
 		};
 		try {
-			const payload = normalizeMarklessDevError(error, {
-				id: `navigation:${url.pathname}`,
-				root: options.root,
-			});
-			return new Response(renderMarklessDevErrorDocument(payload), {
+			return new Response(renderMarklessDevErrorDocument(developmentErrorPayload(url, error)), {
 				status: 500,
 				headers,
 			});
@@ -442,6 +481,15 @@ export function createServerEntry(options: ServerEntryOptions) {
 		request: Request,
 	) {
 		if (!file) {
+			// The dev server adds its client to a document, so an open tab shows the page once its file is made.
+			if (options.dev && !fragment) {
+				return new Response(
+					`<!doctype html><html><head><meta charset="utf-8"><title>${fallbackText}</title></head><body><p>${fallbackText}</p></body></html>`,
+					createPageHttp(request, url).commit(status, {
+						'content-type': 'text/html;charset=utf-8',
+					}),
+				);
+			}
 			return new Response(fallbackText, createPageHttp(request, url).commit(status, {}));
 		}
 
@@ -464,19 +512,27 @@ export function createServerEntry(options: ServerEntryOptions) {
 		const cookie = request.headers.get('cookie');
 		const pageModule = (await loadPageModule()) as PageModule;
 		const http = createPageHttp(request, url);
+		// Nobody has clicked yet: the browser loads this page's files and asks again on the click.
+		if (
+			fragment &&
+			request.headers.get('purpose') === 'prefetch' &&
+			pageSetsCookies(pageModule.default?.serverOnlyPropReads)
+		)
+			return new Response(null, http.commit(204, { 'cache-control': 'no-store' }));
 		const pageProps: PageComponentProps = {
 			http: http.context,
 			params,
 			url: new URL(url),
 			status,
 		};
+		const loads = watchLoads(url);
 		const values = valuesAddress(new URL(request.url));
 		if (values) {
 			const renderSsr = pageModule.default?.renderSsr ?? pageModule.marklessRenderSsr;
 			const graphNodeIds = askedGraphNodeIds(values.names);
 			if (!renderSsr || !graphNodeIds) return new Response('Bad request', http.commit(400, {}));
 			// The page's own load with the same request: it answers only what that load would put in the payload.
-			const settled = await renderPageValues((pageModule.default?.renderSsr ? pageModule.default : { renderSsr }) as never, { cookie, props: pageProps, graphNodeIds });
+			const settled = await renderPageValues((pageModule.default?.renderSsr ? pageModule.default : { renderSsr }) as never, { cookie, props: pageProps, graphNodeIds, loadReports: loads.reports });
 			const build = (await options.compiledRecords?.())?.builds[file];
 			const answer: PageValues = {
 				address: pageProps.url.pathname + pageProps.url.search,
@@ -538,6 +594,7 @@ export function createServerEntry(options: ServerEntryOptions) {
 							manifest,
 							destinationPreloads,
 							fragmentNavigation,
+							options.cookiePages,
 							fragmentNavigation
 								? (destination, match) =>
 										requestedStylesheetsAt(
@@ -600,6 +657,7 @@ export function createServerEntry(options: ServerEntryOptions) {
 		if (holdsRecords) varyOn(RECORDS_HEADER);
 		const renderOptions = {
 			cookie,
+			loadReports: loads.reports,
 			arrives: fragment,
 			holds: heldTexts,
 			compiledRecords: holdsRecords ? await routeCompiledRecords(options, file) : undefined,
@@ -635,6 +693,8 @@ export function createServerEntry(options: ServerEntryOptions) {
 			const pageHtml = splitPageHtml(
 				await renderToString(routedArtifact as never, renderOptions),
 			);
+			const uncaught = loads.takeUncaught();
+			if (uncaught) return renderDevelopmentError(url, uncaught.error);
 			const shell = await renderDocumentShell(
 				documentModule,
 				pageProps,
@@ -654,6 +714,11 @@ export function createServerEntry(options: ServerEntryOptions) {
 		// deadline render inline; the rest flush @pending and settle on the
 		// same open response.
 		const stream = await renderToStream(routedArtifact as never, renderOptions);
+		const uncaught = loads.takeUncaught();
+		if (uncaught) {
+			stream.cancel();
+			return renderDevelopmentError(url, uncaught.error);
+		}
 		const pageHtml = splitPageHtml(stream.shell);
 		const shell = await renderDocumentShell(
 			documentModule,
@@ -686,7 +751,9 @@ export function createServerEntry(options: ServerEntryOptions) {
 				try {
 					for await (const chunk of stream.appends()) {
 						if (cancelled) return;
-						controller.enqueue(encoder.encode(chunk + appendEnd));
+						const late = loads.takeUncaught();
+						const shown = late ? developmentErrorScript(url, late.error) : '';
+						controller.enqueue(encoder.encode(chunk + shown + appendEnd));
 					}
 				} catch (error) {
 					if (cancelled) return;
@@ -824,7 +891,7 @@ function routedPageArtifact(
 	navigationEntryPath: string | undefined,
 	stylesheetInjections: ReadonlyArray<RenderHeadInjection>,
 	documentHeadInjections: ReadonlyArray<RenderHeadInjection> = [],
-	intentPreloads?: (html: string) => Promise<Record<string, readonly FragmentPreload[]>>,
+	intentPreloads?: (html: string) => Promise<Record<string, FragmentRoute>>,
 	documentLoads = false,
 	fragment?: FragmentBridge,
 	linkBridgePaths?: readonly [string, string],
@@ -992,9 +1059,10 @@ async function linkIntentPreloads(
 	manifest: ReturnType<typeof buildRouteManifestFromFileIds>,
 	routes: ServerEntryOptions['routeModulePreloads'],
 	plainAnchors = false,
+	cookiePages: readonly string[] = [],
 	stylesheetsOf?: StylesheetsOf,
-): Promise<Record<string, readonly FragmentPreload[]>> {
-	const destinations: Record<string, readonly FragmentPreload[]> = Object.create(null);
+): Promise<Record<string, FragmentRoute>> {
+	const destinations: Record<string, FragmentRoute> = Object.create(null);
 	const here = new URL(baseHref);
 	const herePage = stylesheetsOf && matchRouteManifest(here.pathname, manifest);
 	const have = new Set(herePage ? await stylesheetsOf(here, herePage) : []);
@@ -1013,9 +1081,12 @@ async function linkIntentPreloads(
 		const styles = stylesheetsOf
 			? (await stylesheetsOf(url, match)).filter((href) => !have.has(href))
 			: [];
-		destinations[url.pathname] = styles.length
+		const needed = styles.length
 			? [...preloads, ...styles.map((href) => ({ href, as: 'style' as const }))]
 			: preloads;
+		destinations[url.pathname] = cookiePages.includes(match.route.file)
+			? Object.assign([...needed], { waits: true as const })
+			: needed;
 	}
 	return destinations;
 }
@@ -1027,9 +1098,10 @@ function stylesheetHrefs(html: string): string[] {
 	return [...html.matchAll(STYLESHEET_LINK)].map((match) => unescapeHtmlAttribute(match[1]!));
 }
 
-function indexedPreloads(intentPreloads: Record<string, readonly FragmentPreload[]>): {
+function indexedPreloads(intentPreloads: Record<string, FragmentRoute>): {
 	readonly preloads: FragmentPreload[];
 	readonly destinations: Record<string, number[]>;
+	readonly waiting: string[];
 } {
 	const preloads: ModulePreloadInput[] = [];
 	const indexes = new Map<string, number>();
@@ -1044,7 +1116,8 @@ function indexedPreloads(intentPreloads: Record<string, readonly FragmentPreload
 			}
 			return index;
 		});
-	return { preloads, destinations };
+	const waiting = Object.keys(intentPreloads).filter((pathname) => intentPreloads[pathname]!.waits);
+	return { preloads, destinations, waiting };
 }
 
 function parseSameOriginUrl(href: string, base: string): URL | undefined {
@@ -1361,7 +1434,7 @@ function renderIdleFiles(
 
 // Per page: the destinations this page links, and whether it links a '#/' route.
 interface LinkBridgePage {
-	readonly intentPreloads?: Record<string, readonly FragmentPreload[]>;
+	readonly intentPreloads?: Record<string, FragmentRoute>;
 	readonly hashLinks: boolean;
 }
 
@@ -1535,7 +1608,7 @@ function contentHash(text: string): string {
 
 function renderLinkBridgeScript(
 	resumeEntryPath: string,
-	intentPreloads?: Record<string, readonly FragmentPreload[]>,
+	intentPreloads?: Record<string, FragmentRoute>,
 	documentLoads = false,
 	fragment?: FragmentBridge,
 	hashLinks = false,
@@ -1555,8 +1628,8 @@ function renderLinkBridgeScript(
 	// Inert JSON, each preload once: parsed at idle or on the first link intent, never evaluated at load.
 	const table =
 		fragment && intentPreloads && Object.keys(intentPreloads).length
-			? (({ preloads, destinations }) =>
-					`<script type="application/json" ${LINK_TABLE_SCRIPT_ATTRIBUTE}>${escapeScriptJson([preloads, destinations])}</script>`)(
+			? (({ preloads, destinations, waiting }) =>
+					`<script type="application/json" ${LINK_TABLE_SCRIPT_ATTRIBUTE}>${escapeScriptJson([preloads, destinations, ...(waiting.length ? [waiting] : [])])}</script>`)(
 					indexedPreloads(intentPreloads),
 				)
 			: '';
