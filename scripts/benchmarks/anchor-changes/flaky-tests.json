@@ -1,0 +1,64 @@
+{
+	"changes": [
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /",
+				"jsGzipBytes"
+			],
+			"delta": 2,
+			"reason": "scrolling to a playground loads the compiler, which now writes a comment in front of text that stands straight in a @try; the page itself moves 2 B because file names in its list of links changed",
+			"date": "2026-12-27"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state",
+				"jsGzipBytes"
+			],
+			"delta": 2,
+			"reason": "scrolling to a playground loads the compiler, which now writes a comment in front of text that stands straight in a @try; the page itself moves 2 B because file names in its list of links changed",
+			"date": "2026-12-27"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /ui/accordion",
+				"jsGzipBytes"
+			],
+			"delta": 2,
+			"reason": "scrolling to a playground loads the compiler, which now writes a comment in front of text that stands straight in a @try; the page itself moves 2 B because file names in its list of links changed",
+			"date": "2026-12-27"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs / scroll",
+				"jsGzipBytes"
+			],
+			"delta": 263,
+			"reason": "scrolling to a playground loads the compiler, which now writes a comment in front of text that stands straight in a @try; the page itself moves 2 B because file names in its list of links changed",
+			"date": "2026-12-27"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state scroll",
+				"jsGzipBytes"
+			],
+			"delta": 263,
+			"reason": "scrolling to a playground loads the compiler, which now writes a comment in front of text that stands straight in a @try; the page itself moves 2 B because file names in its list of links changed",
+			"date": "2026-12-27"
+		}
+	]
+}

@@ -1,5 +1,6 @@
 import type { Children } from '@markless/core';
 import { computed, state } from '@markless/core';
+import { saving } from './work.ts';
 
 function delay(ms: number): Promise<void> {
 	return new Promise((resolve) => setTimeout(resolve, ms));
@@ -23,7 +24,7 @@ export function WrapperEarlyReturn() @{
 		<button type="button" data-toggle onClick={() => (ok = !ok)}>Toggle</button>
 		<Button
 			onClick={async () => {
-				await delay(30);
+				await saving(30);
 				if (!ok) return;
 				reload = reload + 1;
 			}}

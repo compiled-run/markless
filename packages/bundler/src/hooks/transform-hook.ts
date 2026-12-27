@@ -2,6 +2,7 @@
 // first-pass transform, then drives the link and emit steps in order.
 import {
 	compileTsrxModuleLinkArtifact,
+	importSpecifierSpans,
 	isReExportOnlyModule,
 	overlayBarrelInterfaces,
 } from '@markless/compiler';
@@ -9,6 +10,7 @@ import { refuseOldEnding } from '@markless/compiler/source-files';
 import type { TransformPluginContext } from 'rolldown';
 import { importedModuleConstants, missingConstantSources } from './module-constants.ts';
 import { normalize } from 'pathe';
+import { throwMissingImports } from './missing-imports.ts';
 import { importedFunctionWrites, missingFunctionWriteSources } from './function-writes.ts';
 import {
 	MARKLESS_EXECUTION_LOG_MODULE_ID,
@@ -28,6 +30,8 @@ import {
 	resolveImportedModuleInterfaces,
 } from '../link-driver.ts';
 import { yieldToEventLoop } from '../event-loop.ts';
+import { learnModuleId } from '../module-id.ts';
+import type { ModuleSources } from '../module-sources.ts';
 import { MARKLESS_VIRTUAL_PREFIX, throwIfLinkPending, transformTsrxModule } from '../transform.ts';
 import type {
 	MarklessEnvironment,
@@ -74,7 +78,7 @@ function scriptRenderedExportsFor(
 	if (!read) return undefined;
 	const known = ctx.state.scriptRenderedExports.get(source);
 	if (known) return known;
-	const reading = read(pluginContext, source, ctx.state.scripts);
+	const reading = read(pluginContext, ctx.sources, source, ctx.state.scripts);
 	ctx.state.scriptRenderedExports.set(source, reading);
 	return reading;
 }
@@ -85,6 +89,7 @@ export async function transformHook(
 	code: string,
 	id: string,
 ) {
+	await learnModuleId(pathname(id), ctx.getRoot(), (file) => ctx.sources.textOf(pluginContext, file));
 	const currentEnvironment = ctx.getEnvironment(pluginContext);
 	const virtualId = normalizeVirtualId(id);
 	refuseOldEnding(pathname(id));
@@ -195,7 +200,7 @@ async function runTransformSteps(request: TransformRequest): Promise<CompiledReq
 		linkedTransformInput,
 		linked.linkedChildHasBrowserTriggers,
 	);
-	throwIfLinkPending(request.transformInput, transformed);
+	await throwIfLinkPending(request.transformInput, transformed);
 	registerFinalTransformArtifacts(request, transformed);
 	reportCompilerWarnings(request, transformed);
 	recordLinkedTransform(request, transformed, linkedTransformInput, linked);
@@ -263,6 +268,34 @@ function transformNonTsrxModule(
 	return null;
 }
 
+function refuseMissingImports(
+	{ ctx, pluginContext, code, source }: TransformRequest,
+	{
+		moduleImports,
+		importOrder = [],
+	}: Pick<TransformTsrxModuleResult, 'moduleImports'> &
+		Partial<Pick<TransformTsrxModuleResult, 'importOrder'>>,
+): Promise<void> {
+	const types = new Set(
+		moduleImports.flatMap((entry) => (entry.typeOnly ? [entry.source] : [])),
+	);
+	return throwMissingImports({
+		filename: source,
+		source: code,
+		root: ctx.getRoot(),
+		host: ctx.sources.host,
+		specifiers: [
+			...moduleImports.flatMap((entry) => (entry.typeOnly ? [] : [entry.source])),
+			// Imports for effect alone bind no name; a stylesheet that was not found keeps its specifier.
+			...importOrder
+				.map((entry) => ('specifier' in entry ? entry.specifier : entry.stylesheet))
+				.filter((specifier) => !types.has(specifier)),
+		],
+		spans: () => importSpecifierSpans(code, source, { usedAsValue: true }),
+		resolve: (specifier) => pluginContext.resolve(specifier, source, { skipSelf: true }),
+	});
+}
+
 // Serves the cached transform when its imported interfaces and claims still
 // match, and otherwise compiles, publishing a provisional link artifact so a
 // cycle that diagnoses before linking never waits on itself.
@@ -283,6 +316,7 @@ async function runFirstPassTransform(
 	let linkedTransformInput = transformInput;
 	let reusedLinkedTransform = false;
 	if (cached?.code === code) {
+		await refuseMissingImports(request, cached.result);
 		const cachedImports = await resolveImportedModuleInterfaces(
 			pluginContext,
 			manifestSource,
@@ -313,8 +347,14 @@ async function runFirstPassTransform(
 		if (
 			cached.importedInterfaceHashes === cachedLink.signature &&
 			cached.importedSymbolClaims === cachedLink.claimSignature &&
-			(await importedConstantsUnchanged(pluginContext, manifestSource, cached.input)) &&
-			(await importedFunctionWritesUnchanged(pluginContext, manifestSource, cached.input)) &&
+			(await importedConstantsUnchanged(pluginContext, ctx.sources, manifestSource, cached.input)) &&
+			(await importedFunctionWritesUnchanged(
+				pluginContext,
+				ctx.sources,
+				manifestSource,
+				cached.input,
+				cached.result.moduleImports,
+			)) &&
 			(currentEnvironment !== 'client' ||
 				(await serverImportsOf(request, cached.result.moduleImports)).join('\n') ===
 					(cached.input.serverModuleImports ?? []).join('\n')) &&
@@ -343,6 +383,7 @@ async function runFirstPassTransform(
 			} catch {
 				throw error;
 			}
+			await refuseMissingImports(request, provisional);
 			publishModuleLinkArtifact(moduleLinkArtifacts, source, provisional, {
 				provisionalUntil: request.id,
 				dev: internalOptions.dev === true,
@@ -360,6 +401,7 @@ async function runFirstPassTransform(
 			try {
 				provisionalBarrels = await linkBarrelComponentInterfaces(
 					pluginContext,
+					ctx.sources,
 					manifestSource,
 					provisional.moduleImports,
 					moduleLinkArtifacts,
@@ -403,6 +445,7 @@ async function runFirstPassTransform(
 		}
 	}
 	if (!reusedLinkedTransform) {
+		await refuseMissingImports(request, linkedTransformResult);
 		const missing = missingConstantSources(
 			linkedTransformResult.importedConstantRequests,
 			linkedTransformInput.importedModuleConstants,
@@ -412,7 +455,7 @@ async function runFirstPassTransform(
 				...linkedTransformInput,
 				importedModuleConstants: {
 					...linkedTransformInput.importedModuleConstants,
-					...(await importedModuleConstants(pluginContext, manifestSource, missing)),
+					...(await importedModuleConstants(pluginContext, ctx.sources, manifestSource, missing)),
 				},
 			};
 			linkedTransformResult = await transformTsrxModule(linkedTransformInput);
@@ -426,7 +469,13 @@ async function runFirstPassTransform(
 				...linkedTransformInput,
 				importedFunctionWrites: {
 					...linkedTransformInput.importedFunctionWrites,
-					...(await importedFunctionWrites(pluginContext, manifestSource, missingWrites)),
+					...(await importedFunctionWrites(
+						pluginContext,
+						ctx.sources,
+						manifestSource,
+						missingWrites,
+						linkedTransformResult.moduleImports,
+					)),
 				},
 			};
 			linkedTransformResult = await transformTsrxModule(linkedTransformInput);
@@ -464,6 +513,7 @@ function serverImportsOf(
 				envDir,
 				packages: ctx.state.packageVerdicts,
 				targets: ctx.state.appImportTargets,
+				sources: ctx.sources,
 			})
 		: Promise.resolve([]);
 }
@@ -471,23 +521,32 @@ function serverImportsOf(
 // A constant module edited under an unchanged importer changes what its props send.
 async function importedConstantsUnchanged(
 	pluginContext: TransformPluginContext,
+	sources: ModuleSources,
 	importer: string,
 	input: TransformTsrxModuleInput,
 ): Promise<boolean> {
 	const known = input.importedModuleConstants;
 	if (!known || Object.keys(known).length === 0) return true;
-	const current = await importedModuleConstants(pluginContext, importer, Object.keys(known));
+	const current = await importedModuleConstants(pluginContext, sources, importer, Object.keys(known));
 	return JSON.stringify(current) === JSON.stringify(known);
 }
 
 // A helper module edited under an unchanged importer changes which paths its calls mark changed.
 async function importedFunctionWritesUnchanged(
 	pluginContext: TransformPluginContext,
+	sources: ModuleSources,
 	importer: string,
 	input: TransformTsrxModuleInput,
+	moduleImports: TransformTsrxModuleResult['moduleImports'],
 ): Promise<boolean> {
 	const known = input.importedFunctionWrites;
 	if (!known || Object.keys(known).length === 0) return true;
-	const current = await importedFunctionWrites(pluginContext, importer, Object.keys(known));
+	const current = await importedFunctionWrites(
+		pluginContext,
+		sources,
+		importer,
+		Object.keys(known),
+		moduleImports,
+	);
 	return JSON.stringify(current) === JSON.stringify(known);
 }

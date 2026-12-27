@@ -2,8 +2,8 @@
 import type { ErrorIndex } from './types.ts';
 
 export const errorIndex: ErrorIndex = {
-	total: 370,
-	guided: 69,
+	total: 381,
+	guided: 72,
 	groups: [
 		{
 			area: 'state',
@@ -316,6 +316,22 @@ export const errorIndex: ErrorIndex = {
 					words: 'a shared() factory must return named state markless_shared_return_unnamed a shared() factory must return named state: a markless build error.',
 				},
 				{
+					code: 'MARKLESS_SHARED_RETURNS_TWICE',
+					title: 'A shared() function must return in one place',
+					chip: 'error',
+					kind: 'compile error',
+					guided: false,
+					words: 'a shared() function must return in one place markless_shared_returns_twice a shared() function must return in one place: a markless build error.',
+				},
+				{
+					code: 'MARKLESS_SHARED_IMPORT_UNKNOWN',
+					title: 'A shared() function returns an import the build knows no function for',
+					chip: 'error',
+					kind: 'compile error',
+					guided: false,
+					words: 'a shared() function returns an import the build knows no function for markless_shared_import_unknown a shared() function returns an import the build knows no function for: a markless build error.',
+				},
+				{
 					code: 'MARKLESS_SHARED_METHOD_CROSS_MODULE',
 					title: 'A shared() method\'s "<name>" cannot be carried into this file (<methods>)',
 					chip: 'error',
@@ -338,6 +354,22 @@ export const errorIndex: ErrorIndex = {
 					kind: 'build error',
 					guided: false,
 					words: 'a shared() uses a name markless reserves markless_shared_export_name_reserved a markless build tooling error from @markless/bundler.',
+				},
+				{
+					code: 'MARKLESS_SHARED_SETTER_UNSUPPORTED',
+					title: 'A shared() value cannot have a setter',
+					chip: 'error',
+					kind: 'compile error',
+					guided: false,
+					words: 'a shared() value cannot have a setter markless_shared_setter_unsupported a shared() value cannot have a setter: a markless build error.',
+				},
+				{
+					code: 'MARKLESS_SHARED_THIS_UNSUPPORTED',
+					title: 'A shared() value has no this',
+					chip: 'error',
+					kind: 'compile error',
+					guided: false,
+					words: 'a shared() value has no this markless_shared_this_unsupported a shared() value has no this: a markless build error.',
 				},
 				{
 					code: 'MARKLESS_SHARED_REFERENCE_SHADOWED',
@@ -490,6 +522,14 @@ export const errorIndex: ErrorIndex = {
 					kind: 'compile error',
 					guided: false,
 					words: 'imported module-scope state is not resumable markless_state_cross_module_import imported module-scope state is not resumable: a markless build error.',
+				},
+				{
+					code: 'MARKLESS_SHARED_METHOD_IN_MARKUP',
+					title: 'Markup cannot call a method of a shared() value',
+					chip: 'error',
+					kind: 'compile error',
+					guided: false,
+					words: 'markup cannot call a method of a shared() value markless_shared_method_in_markup markup cannot call a method of a shared() value: a markless build error.',
 				},
 				{
 					code: 'MARKLESS_STATE_MODULE_ESCAPE',
@@ -1132,6 +1172,14 @@ export const errorIndex: ErrorIndex = {
 					words: 'a component calls a function prop while it renders markless_component_prop_called_in_render a component calls a function it received as a prop while it renders.',
 				},
 				{
+					code: 'MARKLESS_COMPONENT_BLOCK_SPELLING',
+					title: 'A component is missing its @',
+					chip: 'error',
+					kind: 'compile error',
+					guided: true,
+					words: 'a component is missing its @ markless_component_block_spelling a component starts with { instead of @{.',
+				},
+				{
 					code: 'MARKLESS_COMPONENT_ROOT_CONDITIONAL',
 					title: 'A component returns markup from two places',
 					chip: 'error',
@@ -1282,6 +1330,14 @@ export const errorIndex: ErrorIndex = {
 					kind: 'compile error',
 					guided: false,
 					words: 'a prop expression that reads state needs a route the child can follow markless_component_prop_expression_unsupported a prop expression that reads state needs a route the child can follow: a markless build error.',
+				},
+				{
+					code: 'MARKLESS_HTML_COMMENT_SHOWN',
+					title: 'An HTML comment shows on the page as text',
+					chip: 'warning',
+					kind: 'compile warning',
+					guided: false,
+					words: 'an html comment shows on the page as text markless_html_comment_shown an html comment shows on the page as text: a markless build warning.',
 				},
 				{
 					code: 'MARKLESS_ATTRIBUTE_OBJECT_VALUE',
@@ -1538,6 +1594,22 @@ export const errorIndex: ErrorIndex = {
 					kind: 'build error',
 					guided: true,
 					words: 'a server env value reaches the browser markless_server_in_browser code the browser loads reads a server env value or imports an env file.',
+				},
+				{
+					code: 'MARKLESS_CONTROL_FLOW_SPELLING',
+					title: 'An element stands in braces or under a plain if',
+					chip: 'error',
+					kind: 'compile error',
+					guided: true,
+					words: 'an element stands in braces or under a plain if markless_control_flow_spelling an element is shown or repeated with javascript instead of @if or @for.',
+				},
+				{
+					code: 'MARKLESS_IMPORT_NOT_FOUND',
+					title: 'An import leads to no file',
+					chip: 'error',
+					kind: 'build error',
+					guided: true,
+					words: 'an import leads to no file markless_import_not_found an import names a file that is not there.',
 				},
 				{
 					code: 'MARKLESS_ALLOW_ERROR_UNSUPPRESSIBLE',
@@ -2580,6 +2652,14 @@ export const errorIndex: ErrorIndex = {
 					words: 'build data was read before it was ready markless_render_data_unpublished a markless build tooling error from @markless/bundler.',
 				},
 				{
+					code: 'MARKLESS_BLOCK_CANCELS_REBUILD_UNAVAILABLE',
+					title: 'Cancelling an event inside a block that opens later needs Vite’s app builder',
+					chip: 'warning',
+					kind: 'build warning',
+					guided: false,
+					words: 'cancelling an event inside a block that opens later needs vite’s app builder markless_block_cancels_rebuild_unavailable a markless build tooling warning from @markless/bundler.',
+				},
+				{
 					code: 'MARKLESS_RESOLVER_UNPUBLISHED',
 					title: 'Code was loaded before it was ready',
 					chip: 'error',
@@ -2882,6 +2962,14 @@ export const errorIndex: ErrorIndex = {
 					kind: 'runtime error',
 					guided: false,
 					words: 'the page has a different element than the server sent markless_resume_locator_mismatch a markless runtime error from @markless/web.',
+				},
+				{
+					code: 'MARKLESS_TEXT_MARK_MISSING',
+					title: 'The page has lost the place of a text',
+					chip: 'error',
+					kind: 'runtime error',
+					guided: false,
+					words: 'the page has lost the place of a text markless_text_mark_missing a markless runtime error from @markless/web.',
 				},
 				{
 					code: 'MARKLESS_PROTOCOL_VERSION_MISMATCH',

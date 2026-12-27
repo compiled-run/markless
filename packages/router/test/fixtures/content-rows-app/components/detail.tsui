@@ -1,0 +1,36 @@
+import { desk } from '../lib/desk.tsui';
+import Box from './box.tsui';
+import Comment from './comment.tsui';
+import Event from './event.tsui';
+import Signs from './signs.tsui';
+
+export default function Detail() @{
+	const store = desk();
+
+	<div>
+		<button type="button" data-more onClick={() => store.open(false)}>More</button>
+		<button type="button" data-all onClick={() => store.open(true)}>All</button>
+		<button type="button" data-allow onClick={() => store.allow()}>Allow</button>
+		@if (store.view.steps.length === 0) {
+			<p>Loading</p>
+		} @else {
+			<div>
+				<Signs on="top" given={store.view.steps[0]?.given ?? []} />
+				<Box>
+					<ol>
+						@for (const step of store.view.steps; key step.id) {
+							<li>
+								@if (step.kind === 'comment') {
+									<Comment step={step} />
+								} @else {
+									<Event id={step.id} onOpen={(id: string) => store.pick('event', id)} />
+								}
+							</li>
+						}
+					</ol>
+				</Box>
+			</div>
+		}
+		<p data-picked>{store.picked}</p>
+	</div>
+}

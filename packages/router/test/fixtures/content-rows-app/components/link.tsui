@@ -1,0 +1,3 @@
+export default function Link({ name, onOpen }: { readonly name: string; readonly onOpen: (id: string) => void }) @{
+	<button type="button" data-event={name} onClick={() => onOpen(name)}>{name}</button>
+}

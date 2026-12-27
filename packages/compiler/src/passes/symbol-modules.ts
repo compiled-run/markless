@@ -1,4 +1,12 @@
 import {
+	joinedOrigins,
+	movedOrigin,
+	placeAuthored,
+	takeAuthoredMarks,
+	type AuthoredPositions,
+	type AuthoredTexts,
+} from '../authored-positions.ts';
+import {
 	b,
 	walk,
 	type Argument,
@@ -56,6 +64,8 @@ import type {
 	SemanticGraphInput,
 	SemanticMarkupChunk,
 	SemanticMarkupSlot,
+	SelectedOptionOperands,
+	SelectedOptionPart,
 	SemanticGraphDependency,
 	SemanticModuleImport,
 	BuildResultCall,
@@ -113,7 +123,7 @@ import {
 import { isClassInstanceValue } from './semantic-graph/collect-state.ts';
 import { memberReadPath } from './semantic-graph/composite-reads.ts';
 import { asyncRunnerScopeNames } from './capture-semantics.ts';
-import { componentsSeedingShared, componentsWithLiveShared, componentsWithWidgets } from './semantic-graph/idle-records.ts';
+import { componentsSeedingShared, componentsWithLiveShared, componentsWithRows, componentsWithWidgets } from './semantic-graph/idle-records.ts';
 import { importedEdgeComponent } from './link/component-target.ts';
 import { readRoot } from './semantic-graph/collect-expressions.ts';
 import { createSourceMemo, moduleSemantics } from './semantic-graph/shared-ast.ts';
@@ -315,6 +325,14 @@ export function emitSymbolModules(input: SymbolModulesInput): SymbolModulesArtif
 	const sourceFileName = input.source?.filename ?? 'markless-module.tsui';
 	const authoredSource = input.source?.source ?? '';
 	const timerGlobals = quietTurnGlobals(input.source);
+	const written: WrittenModule | undefined = input.semanticGraph?.authoredTexts && {
+		source: authoredSource,
+		texts: input.semanticGraph.authoredTexts,
+		starts: new Map(input.semanticGraph.graphBindings.map((binding) => [binding.id, binding.writtenAt])),
+		declarations: moduleScopeDeclarations(authoredSource, input.semanticGraph.filename).map(
+			({ source, start }) => ({ text: source, start }),
+		),
+	};
 	const emittedModules: GeneratedSymbolModule[] = input.symbolResolver.symbols.flatMap(
 		(symbol) => {
 			if (unsupportedCaptureSymbolIds.has(symbol.id)) return [];
@@ -378,6 +396,7 @@ export function emitSymbolModules(input: SymbolModulesInput): SymbolModulesArtif
 				input.omitAuthoredSource === true,
 				sourceFileName,
 				timerGlobals,
+				written,
 			);
 		},
 	);
@@ -467,6 +486,15 @@ function readOnlyRowWriteNames(graph: SemanticGraphArtifact | undefined): Readon
 // nothing here: the lowering turns `other` into a graph read, and the sibling's
 // own derive module gets this carry in its own right.
 
+function withCodeAbove(module: GeneratedSymbolModule, lines: ReadonlyArray<string>): GeneratedSymbolModule {
+	const above = `${lines.join('\n')}\n`;
+	return {
+		...module,
+		source: above + module.source,
+		...(module.written ? { written: { ...module.written, above: module.written.above + above.length } } : {}),
+	};
+}
+
 function foreignFactoryScopeCarry(
 	input: SymbolModulesInput,
 	modules: ReadonlyArray<GeneratedSymbolModule>,
@@ -502,10 +530,7 @@ function foreignFactoryScopeCarry(
 				diagnostics.push(foreignMethodScopeDiagnostic(refusal, module, mark, definitions));
 			return carry.scope.importLines.length === 0 && carry.scope.declarations.length === 0
 				? module
-				: {
-						...module,
-						source: [...carry.scope.importLines, ...carry.scope.declarations, '', module.source].join('\n'),
-					};
+				: withCodeAbove(module, [...carry.scope.importLines, ...carry.scope.declarations, '']);
 		}
 		if (
 			symbol?.kind !== 'sync-computed-derive' &&
@@ -547,10 +572,7 @@ function foreignFactoryScopeCarry(
 			diagnostics.push(foreignFactoryScopeDiagnostic(refusal, module));
 		if (scope.importLines.length === 0 && scope.declarations.length === 0) return module;
 
-		return {
-			...module,
-			source: [...scope.importLines, ...scope.declarations, '', module.source].join('\n'),
-		};
+		return withCodeAbove(module, [...scope.importLines, ...scope.declarations, '']);
 	});
 
 	return { modules: carried, diagnostics, methodScopeNames };
@@ -697,7 +719,7 @@ function unboundForeignBodyNames(
 			true,
 			[],
 			[],
-		),
+		).printed.code,
 	};
 	return new Set([...freeIdentifierNames(bare)].filter((name) => !isPlatformGlobal(name)));
 }
@@ -1726,6 +1748,7 @@ function renderBranchArms(
 					symbolId: symbol.id,
 					...(armSeedsShared(input, branch) && { seedsShared: true as const }),
 					...(armShowsKeptAsync(input, branch) && { showsKeptAsync: true as const }),
+					...(armDrawsRows(input, branch) && { drawsRows: true as const }),
 				});
 				const warning =
 					site && input.semanticGraph
@@ -1827,6 +1850,7 @@ function renderBranchArms(
 						}),
 						...(seedsShared && { seedsShared: true as const }),
 						...(armShowsKeptAsync(input, branch) && { showsKeptAsync: true as const }),
+						...(armDrawsRows(input, branch) && { drawsRows: true as const }),
 						...(emptyArms.length > 0 && { emptyArms }),
 						...(rendersForCaller && { decidedByProps: true as const }),
 					});
@@ -1899,6 +1923,17 @@ function armShowsKeptAsync(input: SymbolModulesInput, branch: RenderDataBranch):
 	return (
 		[...armSlots(input.renderData?.chunks ?? [], branch.armChunkIds)].some((slot) => slot.kind === 'async') ||
 		armRenders(input, branch, live, (component) => component.liveShared === true)
+	);
+}
+
+// Whether any arm draws a list, itself or through a component it renders.
+function armDrawsRows(input: SymbolModulesInput, branch: RenderDataBranch): boolean {
+	const semanticGraph = input.semanticGraph;
+	if (!semanticGraph) return false;
+	const drawing = componentsWithRows(semanticGraph, input.source?.importedModuleInterfaces);
+	return (
+		[...armSlots(input.renderData?.chunks ?? [], branch.armChunkIds)].some((slot) => slot.kind === 'repeat') ||
+		armRenders(input, branch, drawing, (component) => component.rows === true)
 	);
 }
 
@@ -2134,8 +2169,13 @@ function renderChunkParts(
 		for (const slot of chunk.slots.filter(
 			(candidate) => candidate.staticIndex === staticIndex,
 		)) {
-			// A rebuilt select takes its value from its own `value` write, not from its options.
-			if (slot.kind === 'attribute' && slot.selectedOption) continue;
+			if (slot.kind === 'attribute' && slot.selectedOption) {
+				const selected = selectedOptionPart(slot.selectedOption, scope, asyncComputedNodeIds);
+				if (!selected || (child?.imported && selected.selected.some((operand) => 'read' in operand)))
+					return refuse('a <select> it holds compares its options with a value that cannot be recomputed');
+				parts.push(selected);
+				continue;
+			}
 			if (slot.kind === 'text' && slot.residue.kind === 'graph-read') {
 				const scoped = scopedPropPart(scope, slot.residue.graphNodeId, slot.residue.path);
 				if (scoped === 'unsupported')
@@ -2185,6 +2225,8 @@ function renderChunkParts(
 				continue;
 			}
 			if (slot.kind === 'repeat') {
+				// List ids count up per module, so an imported child's id would name one of this module's lists.
+				if (child?.imported) return refuse(`<${child.componentName}> shows a list`);
 				const repeat = renderData.repeats.find(
 					(candidate) => candidate.repeatId === slot.repeatId,
 				);
@@ -2197,6 +2239,7 @@ function renderChunkParts(
 					| { text: string }
 					| { read: { graphNodeId: string; path: ReadonlyArray<string> } }
 					| { itemPath: ReadonlyArray<string> }
+					| SelectedPart
 					| RowAttributePart
 				> = [];
 				// A boundary's update module rebuilds row markup but wires no row handler.
@@ -2215,7 +2258,20 @@ function renderChunkParts(
 					for (const rowSlot of row.slots.filter(
 						(candidate) => candidate.staticIndex === rowIndex,
 					)) {
-						if (rowSlot.kind === 'attribute' && rowSlot.selectedOption) continue;
+						if (rowSlot.kind === 'attribute' && rowSlot.selectedOption) {
+							const selected = selectedOptionPart(
+								rowSlot.selectedOption,
+								scope,
+								asyncComputedNodeIds,
+							);
+							if (!selected)
+								return renderedHere(
+									'a <select> inside it compares its options with a value that cannot be recomputed',
+									'the @for block it holds',
+								);
+							rowParts.push(selected);
+							continue;
+						}
 						if (
 							rowAttributes &&
 							rowSlot.kind === 'attribute' &&
@@ -2389,6 +2445,42 @@ function renderChunkParts(
 		}
 	}
 	return parts;
+}
+
+/** What tells an option drawn with the arm that its select's value names it, or null when a flip cannot read one side. */
+function selectedOptionPart(
+	operands: SelectedOptionOperands,
+	scope: ArmPropScope | undefined,
+	asyncComputedNodeIds: ReadonlySet<string>,
+): SelectedPart | null {
+	const selected: SelectedOptionPart[] = [];
+	for (const operand of operands) {
+		if ('literal' in operand) {
+			selected.push(operand);
+			continue;
+		}
+		if (operand.kind === 'repeat-item') {
+			selected.push({ itemPath: operand.path });
+			continue;
+		}
+		if (operand.kind !== 'graph-read') return null;
+		const constant = scopedPropConstant(scope, operand.graphNodeId, operand.path);
+		if (constant) {
+			selected.push({ literal: String(constant.value) });
+			continue;
+		}
+		const scoped = scopedPropPart(scope, operand.graphNodeId, operand.path);
+		if (scoped !== null && (scoped === 'unsupported' || !('read' in scoped))) return null;
+		selected.push(
+			scoped ?? {
+				read: {
+					graphNodeId: operand.graphNodeId,
+					path: browserReadPath(operand.graphNodeId, operand.path, asyncComputedNodeIds),
+				},
+			},
+		);
+	}
+	return { selected };
 }
 
 // `el={handle}` alone leaves no slot behind and flips fine; what a flip cannot
@@ -2700,7 +2792,7 @@ function renderChunkHostIds(
 								(candidate): candidate is string => candidate !== undefined,
 							)
 						: slot.kind === 'child-component'
-							? [slot.childTemplateId]
+							? [slot.childTemplateId, ...(slot.projectionChunkId ? [slot.projectionChunkId] : [])]
 							: slot.kind === 'dynamic-host'
 								? [slot.childChunkId]
 								: [];
@@ -2724,26 +2816,33 @@ function emitSymbolModule(
 	omitAuthoredSource: boolean,
 	sourceFileName: string,
 	quietTurnGlobals: ReadonlySet<string>,
+	written: WrittenModule | undefined,
 ): GeneratedSymbolModule[] {
+	const placed = (emission: EmissionPrintInput, printed: EmittedModule, above = 0) => {
+		const from = written && symbolPositions(symbol, emission, written);
+		return from ? { written: { mappings: printed.map.mappings, from, above } } : {};
+	};
 	if (symbol.kind === 'sync-computed-derive') {
+		const derive = emitSyncComputedDeriveModule(
+			symbol,
+			captureSlots,
+			omitAuthoredSource,
+			moduleDeclarations,
+			moduleImports,
+			semanticGraph?.buildResultCalls,
+		);
 		return [
 			{
 				symbolId: symbol.id,
 				kind: symbol.kind,
 				exportName: symbolExportName(symbol.id),
-				source: emitSyncComputedDeriveModule(
-					symbol,
-					captureSlots,
-					omitAuthoredSource,
-					moduleDeclarations,
-					moduleImports,
-					semanticGraph?.buildResultCalls,
-				),
+				source: derive.above + derive.printed.code + '\n',
+				...placed(derive.emission, derive.printed, derive.above.length),
 			},
 		];
 	}
 
-	const emitted = emitSymbolModuleNodes({
+	const emission = buildSymbolModuleEmission({
 		symbol,
 		moduleDeclarations,
 		moduleImports,
@@ -2756,7 +2855,8 @@ function emitSymbolModule(
 		usesArgumentVector,
 		quietTurnGlobals,
 	});
-	if (!emitted) return [];
+	if (!emission) return [];
+	const emitted = printEmittedModule(emission);
 
 	return [
 		{
@@ -2764,6 +2864,7 @@ function emitSymbolModule(
 			kind: symbol.kind,
 			exportName: symbolExportName(symbol.id),
 			source: emitted.code,
+			...placed(emission, emitted),
 			...('readsAfterWrite' in symbol && symbol.readsAfterWrite
 				? {
 						symbolImports: symbol.readsAfterWrite.map(({ deriveSymbolId }) => ({
@@ -2774,6 +2875,39 @@ function emitSymbolModule(
 				: {}),
 		},
 	];
+}
+
+/** What places the symbols of one module, gathered once for all of them. */
+type WrittenModule = {
+	readonly source: string;
+	readonly texts: AuthoredTexts;
+	readonly starts: ReadonlyMap<string, number | undefined>;
+	readonly declarations: ReadonlyArray<{ readonly text: string; readonly start: number }>;
+};
+
+/** Where the text a symbol is printed from was written: its own code, and the module declarations carried in above it. */
+function symbolPositions(
+	symbol: PlannedSymbol,
+	emission: EmissionPrintInput,
+	written: WrittenModule,
+): AuthoredPositions | undefined {
+	if (!('source' in symbol)) return undefined;
+	const start =
+		'graphNodeId' in symbol
+			? written.starts.get(symbol.graphNodeId)
+			: 'sourceSpan' in symbol
+				? symbol.sourceSpan?.start
+				: undefined;
+	const own = symbol.source.trim();
+	// The declarations stand first and the symbol's own code last, inside the parentheses that make it an expression.
+	const at = emission.source.replace(/\s*\);$/, '').length - own.length;
+	if (!emission.source.startsWith(own, at)) return undefined;
+	const placed = takeAuthoredMarks(placeAuthored(written.texts, own, start, written.source));
+	const origins = [
+		...joinedOrigins(emission.source, written.declarations, written.source),
+		...placed.origins.map((origin) => movedOrigin(origin, at)),
+	];
+	return origins.length > 0 ? { code: emission.source, origins } : undefined;
 }
 
 function callbackCaptureSlot(slot: CaptureSlot): boolean {
@@ -2851,22 +2985,12 @@ export function buildDomBindingEmission(input: DomBindingEmissionInput): Emissio
 		symbolId: input.symbol.id,
 	};
 
+	const finder = input.symbol.target.kind === 'text' ? textNodeFinder(input.symbol.target, input.symbol.asyncArmMark) : null;
 	const body = isPlainTextUpdateLeaf(input.symbol.target)
 		? domTextLeafBody(exportName, input.symbol.hostNodeId)
 		: [
-				...(input.symbol.target.kind === 'text' &&
-				(input.symbol.target.textNode !== undefined || input.symbol.target.sibling !== undefined)
-					? [
-							moduleImportNode({
-								kind: 'named',
-								...(input.symbol.target.textNode !== undefined
-									? { localName: 'marklessTextNode', source: '@markless/web/fns/text-node' }
-									: {
-											localName: 'marklessSiblingText',
-											source: '@markless/web/fns/sibling-text',
-										}),
-							}),
-						]
+				...(finder
+					? [moduleImportNode({ kind: 'named', localName: finder.localName, source: finder.source })]
 					: []),
 				exportNamedDeclarationNode(
 					functionDeclarationNode(
@@ -2898,9 +3022,43 @@ function isPlainTextUpdateLeaf(target: DomUpdateTarget): boolean {
 		target.suffix === undefined &&
 		target.trueValue === undefined &&
 		target.falseValue === undefined &&
-		target.textNode === undefined &&
-		target.sibling === undefined
+		textNodeFinder(target) === null
 	);
+}
+
+/** The runtime helper that finds the one text node a write owns; absent when it owns its element's whole text. */
+function textNodeFinder(
+	target: DomTextTarget,
+	asyncArmMark?: string,
+): { readonly localName: string; readonly source: string; readonly argument: Expression } | null {
+	if (asyncArmMark)
+		return {
+			localName: 'marklessTryText',
+			source: '@markless/web/fns/try-text',
+			argument: literalNode(asyncArmMark),
+		};
+	if (target.textNode !== undefined)
+		return {
+			localName: 'marklessTextNode',
+			source: '@markless/web/fns/text-node',
+			argument:
+				target.textNode < 0
+					? unaryNode('-', literalNode(-target.textNode))
+					: literalNode(target.textNode),
+		};
+	if (target.sibling !== undefined)
+		return {
+			localName: 'marklessSiblingText',
+			source: '@markless/web/fns/sibling-text',
+			argument: literalNode(target.sibling),
+		};
+	if (target.mark !== undefined)
+		return {
+			localName: 'marklessMarkedText',
+			source: '@markless/web/fns/marked-text',
+			argument: literalNode(target.mark),
+		};
+	return null;
 }
 
 function domTextLeafBody(exportName: string, hostNodeId: string): ProgramStatement[] {
@@ -2943,15 +3101,22 @@ function domJournalEntryNode(
 	const target = symbol.target;
 
 	if (target.kind === 'text') {
+		const finder = textNodeFinder(target, symbol.asyncArmMark);
 		return objectNode([
 			propertyNode('type', literalNode('setText')),
 			propertyNode('locator', locator),
 			propertyNode('value', textDomUpdateValueNode(target)),
-			...(target.textNode !== undefined
-				? [propertyNode('node', textNodeLocatorNode(target.textNode))]
-				: target.sibling !== undefined
-					? [propertyNode('node', siblingTextLocatorNode(target.sibling))]
-					: []),
+			...(finder
+				? [
+						propertyNode(
+							'node',
+							arrowFunctionNode(
+								['host'],
+								callNode(identifierNode(finder.localName), [identifierNode('host'), finder.argument]),
+							),
+						),
+					]
+				: []),
 		]);
 	}
 
@@ -2982,23 +3147,6 @@ function domJournalEntryNode(
 		propertyNode('name', literalNode(target.kind === 'style' ? 'style' : target.name)),
 		propertyNode('value', domUpdateValueNode()),
 	]);
-}
-
-/** `(host) => marklessTextNode(host, <textNode>)`. */
-function textNodeLocatorNode(textNode: number): Expression {
-	const at = textNode < 0 ? unaryNode('-', literalNode(-textNode)) : literalNode(textNode);
-	return arrowFunctionNode(
-		['host'],
-		callNode(identifierNode('marklessTextNode'), [identifierNode('host'), at]),
-	);
-}
-
-/** `(host) => marklessSiblingText(host, <side>)`. */
-function siblingTextLocatorNode(side: 'previous' | 'next'): Expression {
-	return arrowFunctionNode(
-		['host'],
-		callNode(identifierNode('marklessSiblingText'), [identifierNode('host'), literalNode(side)]),
-	);
 }
 
 /** `context.domUpdate?.hostNodeId ?? "<hostNodeId>"`. */
@@ -4134,7 +4282,7 @@ function emitSyncComputedDeriveModule(
 	moduleDeclarations: readonly string[],
 	moduleImports: readonly SemanticModuleImport[],
 	buildResultCalls: ReadonlyArray<BuildResultCall> = [],
-): string {
+): { readonly above: string; readonly printed: EmittedModule; readonly emission: EmissionPrintInput } {
 	const emission = syncComputedDeriveEmission(
 		symbol,
 		captureSlots,
@@ -4157,14 +4305,14 @@ function emitSyncComputedDeriveModule(
 		].filter((moduleImport) => referenced.has(moduleImport.localName)),
 	);
 
-	return [
+	const above = [
 		...imports.map(emitModuleImport),
 		...(imports.length > 0 ? [''] : []),
 		...authoredSourceLines(symbol.source, omitAuthoredSource),
 		'',
-		printed.code,
 		'',
 	].join('\n');
+	return { above, printed, emission: emission.input };
 }
 
 /** The fields holding a node's types, which name nothing at runtime. */
@@ -4887,9 +5035,11 @@ export function buildBranchUpdateEmission(input: BranchUpdateEmissionInput): Emi
 	const hasAttributeParts = arms.arms.some((arm) => arm.some((part) => 'attribute' in part));
 	const hasRowAttributeParts = armsHaveRowAttributeParts(arms.arms);
 	const hasRawParts = armsHaveRawParts(arms.arms);
+	const hasSelectedParts = armsHaveSelectedParts(arms.arms);
 
 	const body: ProgramStatement[] = [
 		...(hasRawParts ? [projectionHtmlImportNode()] : []),
+		...(hasSelectedParts ? [selectedHtmlImportNode()] : []),
 		...(hasAttributeParts || hasRowAttributeParts
 			? [
 					moduleImportNode({
@@ -4933,6 +5083,7 @@ export function buildBranchUpdateEmission(input: BranchUpdateEmissionInput): Emi
 							hasRepeatParts,
 							hasAttributeParts,
 							hasRawParts,
+							hasSelectedParts,
 						),
 					),
 					returnStatementNode(
@@ -4952,6 +5103,7 @@ export function buildBranchUpdateEmission(input: BranchUpdateEmissionInput): Emi
 						'marklessBranchText',
 						hasEmptyRepeatParts,
 						hasRowAttributeParts,
+						hasSelectedParts,
 					),
 				]
 			: []),
@@ -5020,8 +5172,10 @@ export function buildAsyncBoundaryUpdateEmission(
 		: armRecordsAt();
 	const hasRawParts = armsHaveRawParts(input.arms.arms);
 	const hasRowAttributeParts = armsHaveRowAttributeParts(input.arms.arms);
+	const hasSelectedParts = armsHaveSelectedParts(input.arms.arms);
 	const body: ProgramStatement[] = [
 		...(hasRawParts ? [projectionHtmlImportNode()] : []),
+		...(hasSelectedParts ? [selectedHtmlImportNode()] : []),
 		...(hasRowAttributeParts
 			? [
 					moduleImportNode({
@@ -5092,6 +5246,7 @@ export function buildAsyncBoundaryUpdateEmission(
 							hasRepeatParts,
 							false,
 							hasRawParts,
+							hasSelectedParts,
 						),
 					),
 					returnStatementNode(
@@ -5111,6 +5266,7 @@ export function buildAsyncBoundaryUpdateEmission(
 						'marklessBoundaryText',
 						hasEmptyRepeatParts,
 						hasRowAttributeParts,
+						hasSelectedParts,
 					),
 				]
 			: []),
@@ -5240,6 +5396,8 @@ function boundaryArmRecordsFunctionNode(): FunctionDeclaration {
  * paths are already character-identical apart from the escaper name; a shared
  * builder means a future change cannot drift them apart silently.
  */
+type SelectedPart = { selected: ReadonlyArray<SelectedOptionPart> };
+
 type RowAttributePart = {
 	attribute: {
 		name: string;
@@ -5259,11 +5417,46 @@ function armsHaveRowAttributeParts(
 	);
 }
 
+/** Whether an arm draws an option its select's value may choose, in a list or beside one. */
+function armsHaveSelectedParts(
+	arms: ReadonlyArray<ReadonlyArray<PublicRenderPlanBranchArmPart>>,
+): boolean {
+	return arms.some((arm) =>
+		arm.some(
+			(part) =>
+				'selected' in part ||
+				('repeat' in part && part.repeat.rowParts.some((row) => 'selected' in row)),
+		),
+	);
+}
+
+const selectedHtmlImportNode = () =>
+	moduleImportNode({
+		kind: 'named',
+		localName: 'marklessSelectedHtml',
+		source: '@markless/web/fns/selected-html',
+	});
+
+/** `part.selected ? marklessSelectedHtml(part.selected, graph) : otherwise` */
+function selectedOr(
+	part: string,
+	graph: Expression,
+	item: ReadonlyArray<Expression>,
+	otherwise: Expression,
+): Expression {
+	return conditionalNode(
+		memberChainNode(`${part}.selected`),
+		callNode(identifierNode('marklessSelectedHtml'), [memberChainNode(`${part}.selected`), graph, ...item]),
+		otherwise,
+	);
+}
+
 function armPartsHtmlExpression(
 	escaperName: string,
 	hasRepeatParts: boolean,
 	hasAttributeParts = false,
 	hasRawParts = false,
+	hasSelectedParts = false,
 ): Expression {
 	const partRead = (): Expression =>
 		callNode(memberChainNode('context.graph.read'), [
@@ -5298,7 +5491,7 @@ function armPartsHtmlExpression(
 			)
 		: escapedRead;
 
-	const nonTextPart = hasAttributeParts
+	const valuePart = hasAttributeParts
 		? conditionalNode(
 				binaryNode('!==', memberChainNode('part.attribute'), identifierNode('undefined')),
 				callNode(identifierNode('marklessAttributeHtml'), [
@@ -5312,6 +5505,9 @@ function armPartsHtmlExpression(
 				readOrRows,
 			)
 		: readOrRows;
+	const nonTextPart = hasSelectedParts
+		? selectedOr('part', memberChainNode('context.graph'), [], valuePart)
+		: valuePart;
 
 	return callNode(
 		memberNode(
@@ -5433,6 +5629,7 @@ function branchRowsFunctionNode(
 	escaperName = 'marklessBranchText',
 	withEmpty = false,
 	withAttributes = false,
+	withSelected = false,
 ): FunctionDeclaration {
 	const walkItem = (path: string): Expression =>
 		callNode(memberChainNode(`${path}.reduce`), [
@@ -5461,7 +5658,7 @@ function branchRowsFunctionNode(
 		),
 	);
 
-	const rowExpression = withAttributes
+	const attributeRow = withAttributes
 		? conditionalNode(
 				binaryNode('!==', memberChainNode('row.attribute'), identifierNode('undefined')),
 				callNode(identifierNode('marklessAttributeHtml'), [
@@ -5483,6 +5680,9 @@ function branchRowsFunctionNode(
 				valueRow,
 			)
 		: valueRow;
+	const rowExpression = withSelected
+		? selectedOr('row', identifierNode('graph'), [identifierNode('item')], attributeRow)
+		: attributeRow;
 	const rowHtml = callNode(
 		memberNode(
 			callNode(memberChainNode('repeat.rowParts.map'), [
@@ -6088,7 +6288,9 @@ export type EventHandlerEmissionInput = {
 const EVENT_SCALAR_LEAF_MARKER = ' scalar leaf marker: context.graph.update({ ';
 
 const FIELD_AT_EVENT_FN = 'marklessFieldAtEvent';
+const SUBMIT_ONCE_FN = 'marklessSubmitOnce';
 const NOTE_FIELD_WRITES_FN = 'marklessNoteFieldWrites';
+const FIELD_FOLLOWS_FN = 'marklessFieldFollows';
 
 /** The one import a scalar-leaf module carries. */
 const EVENT_SCALAR_WRITE_IMPORT: SemanticModuleImport = {
@@ -6191,7 +6393,7 @@ export function buildEventHandlerEmission(
 	const isAsync =
 		!importedReference &&
 		(symbol.source.trimStart().startsWith('async ') ||
-			input.captureSlots.some(callbackCaptureSlot));
+			input.captureSlots.some((slot) => resolvedCallbackSlotRoute(slot) !== undefined));
 	const bodyStatements = !catchRunner
 		? carried.bodyStatements
 		: isAsync
@@ -6353,6 +6555,24 @@ export function buildEventHandlerEmission(
 						}),
 					]
 				: []),
+			...(symbol.kind === 'event-handler' && symbol.submitsOnce
+				? [
+						moduleImportNode({
+							kind: 'named' as const,
+							localName: SUBMIT_ONCE_FN,
+							source: '@markless/web/fns/submit-once',
+						}),
+					]
+				: []),
+			...(symbol.kind === 'event-handler' && symbol.fieldFollows
+				? [
+						moduleImportNode({
+							kind: 'named' as const,
+							localName: FIELD_FOLLOWS_FN,
+							source: '@markless/web/fns/field-follows',
+						}),
+					]
+				: []),
 			...(symbol.notesFieldWrites
 				? [
 						moduleImportNode({
@@ -6363,7 +6583,7 @@ export function buildEventHandlerEmission(
 					]
 				: []),
 			exportNamedDeclarationNode(
-				fieldAtEventFunctionNode(exportName, isAsync, [
+				wrappedHandlerFunctionNode(exportName, isAsync, [
 					...(navigation ? [afterNavigateStatement(navigation.localName)] : []),
 					...(readsAfterWrite
 						? [readsAfterWriteStatement(readsAfterWrite, input.captureSlots)]
@@ -6587,32 +6807,45 @@ function eventHandlerFunctionNode(
 	});
 }
 
-// `function name(context) { return marklessFieldAtEvent(context, (context) => { ... }) }`.
-function fieldAtEventFunctionNode(
+// `function name(context) { return marklessFieldAtEvent(context, (context) => { ... }) }`, inside `marklessSubmitOnce` for an async submit.
+function wrappedHandlerFunctionNode(
 	name: string,
 	isAsync: boolean,
 	statements: ReadonlyArray<BodyStatement>,
 	symbol: EventHandlerSymbol,
 ): FunctionDeclaration {
-	if (!symbol.seesFieldAtEvent) return eventHandlerFunctionNode(name, isAsync, statements, symbol);
-	return functionDeclarationNode(
-		name,
-		['context'],
-		[
-			returnStatementNode(
-				callNode(identifierNode(FIELD_AT_EVENT_FN), [
-					symbol.notesFieldWrites
-						? callNode(identifierNode(NOTE_FIELD_WRITES_FN), [identifierNode('context')])
-						: identifierNode('context'),
-					b.ArrowFunctionExpression({
-						async: isAsync,
-						params: [identifierNode('context')],
-						body: blockStatementNode(eventHandlerBody(statements, symbol)),
-					}),
-				]),
-			),
-		],
-	);
+	const submitsOnce = symbol.kind === 'event-handler' && symbol.submitsOnce;
+	if (!symbol.seesFieldAtEvent && !submitsOnce)
+		return eventHandlerFunctionNode(name, isAsync, statements, symbol);
+	const context = identifierNode('context');
+	const follows = symbol.kind === 'event-handler' ? symbol.fieldFollows : undefined;
+	const followed = follows
+		? callNode(identifierNode(FIELD_FOLLOWS_FN), [
+				context,
+				literalNode(follows.property),
+				jsonValueNode(follows.graphNodeIds),
+			])
+		: context;
+	const handler = b.ArrowFunctionExpression({
+		async: isAsync,
+		params: [context],
+		body: blockStatementNode(eventHandlerBody(statements, symbol)),
+	});
+	const atEvent = symbol.seesFieldAtEvent
+		? callNode(identifierNode(FIELD_AT_EVENT_FN), [
+				symbol.notesFieldWrites
+					? callNode(identifierNode(NOTE_FIELD_WRITES_FN), [followed])
+					: followed,
+				handler,
+			])
+		: undefined;
+	const call = submitsOnce
+		? callNode(identifierNode(SUBMIT_ONCE_FN), [
+				context,
+				atEvent ? b.ArrowFunctionExpression({ params: [context], body: atEvent }) : handler,
+			])
+		: atEvent!;
+	return functionDeclarationNode(name, ['context'], [returnStatementNode(call)]);
 }
 
 // The relay's carrier says whether this owner still hears the browser's event; the handler then runs on that event.
@@ -6812,9 +7045,7 @@ function eventHandlerAuthoredStatements(
 	if (directCallbackSlot) {
 		return [
 			returnStatementNode(
-				awaitNode(
-					callbackSlotInvokeNode(directCallbackSlot, [memberChainNode('context.event')]),
-				),
+				callbackCallNode(directCallbackSlot, [memberChainNode('context.event')]),
 			),
 		];
 	}
@@ -6944,13 +7175,24 @@ function eventHandlerRewrite(
 	// A callback prop's parameters are its arguments, not a DOM event to read fields off.
 	const eventParameters =
 		takesArgumentVector(symbol) || input.parametersFrom === 'element' ? [] : parameters;
+	const callbackSlots = input.captureSlots.filter(callbackCaptureSlot);
+	const valueSlots = [
+		...input.captureSlots.filter((slot) => !callbackCaptureSlot(slot)),
+		// `if (onSave) onSave()`: no payload holds the function, so asking for it asks the slot the call goes through.
+		...(symbol.reads ?? []).flatMap((read) => {
+			const called = callbackSlots.find(
+				(slot) => slot.bindingId === read.bindingId && slot.source === read.source,
+			);
+			return called && read.sourceSpan ? [{ ...called, sourceSpan: read.sourceSpan }] : [];
+		}),
+	];
 
 	return {
 		source,
 		symbol,
 		reads: symbol.reads ?? [],
-		valueSlots: input.captureSlots.filter((slot) => !callbackCaptureSlot(slot)),
-		callbackSlots: input.captureSlots.filter(callbackCaptureSlot),
+		valueSlots,
+		callbackSlots,
 		unfilledCallbackSlotSources: input.unfilledCallbackSlotSources ?? new Set(),
 		eventParameters,
 		writeValueInput: {
@@ -6958,7 +7200,7 @@ function eventHandlerRewrite(
 			eventParameters,
 			graphReads: symbol.reads ?? [],
 			elementHandleReads: handleReads,
-			captureSlots: input.captureSlots.filter((slot) => !callbackCaptureSlot(slot)),
+			captureSlots: valueSlots,
 			moduleImports: symbol.moduleImports ?? [],
 			localNames: input.localNames,
 			sourceFileName: input.sourceFileName,
@@ -7331,11 +7573,9 @@ function captureInvocationNode(node: Node, rewrite: EventHandlerRewrite): Expres
 	const slot = rewrite.callbackSlots.find((candidate) => candidate.source === calleeText);
 	if (!slot) return null;
 
-	return awaitNode(
-		callbackSlotInvokeNode(
-			slot,
-			node.arguments.map((argument) => rewriteCaptureArgumentNode(argument, undefined, rewrite)),
-		),
+	return callbackCallNode(
+		slot,
+		node.arguments.map((argument) => rewriteCaptureArgumentNode(argument, undefined, rewrite)),
 	);
 }
 
@@ -7400,6 +7640,12 @@ function captureInvokeNode(
 		invocation,
 		identifierNode('undefined'),
 	);
+}
+
+// A callback a composing module bound answers in place; a slot this module resolved itself may still be loading.
+function callbackCallNode(slot: CaptureSlot, args: ReadonlyArray<Argument>): Expression {
+	const call = callbackSlotInvokeNode(slot, args);
+	return resolvedCallbackSlotRoute(slot) ? awaitNode(call) : call;
 }
 
 /**

@@ -4,7 +4,7 @@ import type { drawing } from './keeper.ts';
 export const art: ReturnType<typeof drawing> = {
 	"view": {
 		"w": 560,
-		"h": 430
+		"h": 456
 	},
 	"aimMap": {
 		"spot": {
@@ -572,12 +572,13 @@ export const art: ReturnType<typeof drawing> = {
 		"shadow": "#p7w",
 		"cross": "#p7x",
 		"tick": "#p7y",
-		"markX": 144,
-		"textX": 174,
+		"markX": 130,
+		"textX": 160,
 		"rows": {
-			"one": 393.56,
-			"first": 378,
-			"second": 412
+			"where": 373,
+			"one": 414,
+			"first": 404,
+			"second": 437
 		},
 		"strikeMarks": [
 			{
@@ -586,22 +587,31 @@ export const art: ReturnType<typeof drawing> = {
 			},
 			{
 				"d": "#p80",
-				"length": 239
+				"length": 227
+			},
+			{
+				"d": "#p81",
+				"length": 252
 			}
 		],
 		"fixBands": [
 			{
-				"wash": "#p81",
-				"pool": "#p82",
-				"edge": "#p83"
+				"wash": "#p82",
+				"pool": "#p83",
+				"edge": "#p84"
 			},
 			{
-				"wash": "#p84",
-				"pool": "#p85",
-				"edge": "#p86"
+				"wash": "#p85",
+				"pool": "#p86",
+				"edge": "#p87"
+			},
+			{
+				"wash": "#p88",
+				"pool": "#p89",
+				"edge": "#p8a"
 			}
 		]
 	},
-	"aim": "#p87",
-	"pencil": "#p88"
+	"aim": "#p8b",
+	"pencil": "#p8c"
 };

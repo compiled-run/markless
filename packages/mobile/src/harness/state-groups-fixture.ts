@@ -92,4 +92,4 @@ const expected = Object.fromEntries(
 	}),
 );
 writeFileSync(outPath, `${JSON.stringify({ nodes: pool, ...expected })}\n`);
-writeFileSync(appPath, `${JSON.stringify(nativeAppStyle([{ pattern: '/', exported: exported as unknown as DragonStyleExport }]))}\n`);
+writeFileSync(appPath, `${JSON.stringify(nativeAppStyle([{ pattern: '/', exported: exported as DragonStyleExport }]))}\n`);

@@ -1,0 +1,7 @@
+export default function SignList({ name, choices, onPick }: { readonly name: string; readonly choices: readonly string[]; readonly onPick: (sign: string) => void }) @{
+	<div>
+		@for (const each of choices; key each) {
+			<button type="button" data-sign={name} onClick={() => onPick(each)}>{each}</button>
+		}
+	</div>
+}

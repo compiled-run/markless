@@ -146,6 +146,13 @@ export default function Alone() @{
 		last = 'skipped';
 	}
 
+	function keep(event: KeyboardEvent) {
+		if (event.key === 'Enter') {
+			event.preventDefault();
+			last = 'kept';
+		}
+	}
+
 	<main>
 		<button type="button" data-testid="open" onClick={() => (open = true)}>Open</button>
 		<output data-testid="last">{last}</output>
@@ -182,6 +189,17 @@ const blocks = {
 				}`,
 };
 
+const field = `<form method="post" action="/parcels/field"><input name="a" data-testid="field" onKeyDown={keep} /></form>`;
+
+// Enter in the field sends the form unless the page's only cancelling handler keeps it.
+const fields = {
+	'key-plain': field,
+	'key-form': `<form method="post" action="/parcels/field" onKeyDown={keep}><input name="a" data-testid="field" /></form>`,
+	'key-row': `@for (const stop of stops; key stop.id) { ${field} }`,
+	'key-branch': `@if (total > 0) { ${field} }`,
+	'key-tried': `@try { ${field} } @catch (error) { <p>{String(error)}</p> }`,
+};
+
 beforeAll(async () => {
 	root = await mkdtemp(join(tmpdir(), 'markless-submit-arm-wiring-'));
 	const files: Record<string, string> = {
@@ -194,7 +212,7 @@ export default { plugins: [markless(), router()] };
 		'document.tsui': document,
 		'pages/index.tsui': page,
 		...Object.fromEntries(
-			Object.entries(blocks).map(([name, block]) => [`pages/${name}.tsui`, alone(block)]),
+			Object.entries({ ...blocks, ...fields }).map(([name, block]) => [`pages/${name}.tsui`, alone(block)]),
 		),
 		'components/alone.tsui': alone(blocks.tried),
 		'pages/island.mdx': `import Alone from '../components/alone.tsui';\n\n# Parcels\n\n<Alone />\n`,
@@ -335,6 +353,34 @@ test.each([...Object.keys(blocks), 'island'])(
 			} finally {
 				await context.close();
 			}
+		}
+	},
+);
+
+test.each(Object.keys(fields))(
+	'Enter in a field of a %s form while the runtime still wires its block is kept by its handler, and so is the next one',
+	async (name) => {
+		const context = await browser.newContext({ baseURL: app.origin });
+		const tab = await context.newPage();
+		try {
+			await tab.goto(`/${name}`);
+			// A key the page itself makes sends no form, so the test asks the browser's question: was it cancelled when it returned?
+			await tab.evaluate(() => {
+				new MutationObserver((_records, observer) => {
+					const field = document.querySelector('[data-testid="field"]');
+					if (!field) return;
+					observer.disconnect();
+					const enter = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
+					document.body.dataset.sends = String(field.dispatchEvent(enter));
+				}).observe(document.body, { childList: true, subtree: true });
+			});
+			await tab.getByTestId('open').click();
+			await expect.poll(() => tab.evaluate(() => document.body.dataset.sends)).toBe('false');
+			await expect.poll(() => tab.getByTestId('last').textContent()).toBe('kept');
+			await tab.getByTestId('field').press('Enter');
+			expect(new URL(tab.url()).pathname).toBe(`/${name}`);
+		} finally {
+			await context.close();
 		}
 	},
 );

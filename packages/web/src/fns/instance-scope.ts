@@ -394,23 +394,20 @@ export function marklessIslandSpacedSymbol(
 ): ResumeSymbol {
 	const island = ISLAND_SEGMENT.exec(symbolPrefix)?.[0];
 	if (!island) return symbol;
+	const onIsland = (symbolId: string) =>
+		ISLAND_SEGMENT.test(symbolId) ? symbolId : island + symbolId;
 	const spaced: ResumeSymbol = (context: ResumeSymbolContext) => {
-		const invokeSymbol = context.invokeSymbol;
-		return symbol(
-			invokeSymbol
-				? {
-						...context,
-						invokeSymbol: (symbolId, invokeContext) =>
-							invokeSymbol(
-								ISLAND_SEGMENT.test(symbolId) ? symbolId : island + symbolId,
-								invokeContext,
-							),
-					}
-				: context,
-		);
+		const { invokeSymbol, loadSymbol } = context;
+		return symbol({
+			...context,
+			...(invokeSymbol && {
+				invokeSymbol: (symbolId, invokeContext) => invokeSymbol(onIsland(symbolId), invokeContext),
+			}),
+			...(loadSymbol && { loadSymbol: (symbolId) => loadSymbol(onIsland(symbolId)) }),
+		});
 	};
 	if (composedSymbols.has(symbol)) composedSymbols.add(spaced);
-	return spaced;
+	return Object.assign(spaced, { marklessCalls: symbol.marklessCalls });
 }
 
 export function marklessInstanceScopedLoadSymbol(
@@ -482,7 +479,11 @@ function scopeSymbol(symbol: ResumeSymbol, instancePath: string): ResumeSymbol {
 				: {}),
 		});
 	};
-	return Object.assign(scoped, { marklessScopedBase: symbol, marklessScopedPath: instancePath });
+	return Object.assign(scoped, {
+		marklessScopedBase: symbol,
+		marklessScopedPath: instancePath,
+		marklessCalls: symbol.marklessCalls,
+	});
 }
 
 /**
@@ -1160,6 +1161,11 @@ function composedBoundaryArmRecords(
 			graphNodeId: marklessComposedGraphNodeId(read.graphNodeId, instancePath, registry),
 		}),
 	});
+	const qualifyRoutes = (nested: Pick<ResumeAsyncBoundaryRecord, 'composedInstancePath' | 'composedGraphProps'>) =>
+		nested.composedGraphProps && {
+			composedInstancePath: instancePath + (nested.composedInstancePath ?? ''),
+			composedGraphProps: nested.composedGraphProps.map((route) => qualifyRead({ ...route, path: route.path ?? [] })),
+		};
 	const ownSymbol = (record: { readonly symbolId?: unknown }) =>
 		record.symbolId ? { symbolId: symbol(String(record.symbolId)) } : {};
 	const qualifyBehavior = <T extends BehaviorReads>(behavior: T): T => ({
@@ -1184,14 +1190,15 @@ function composedBoundaryArmRecords(
 	// space, exactly as the repeat's collection id does; a slot reading the item
 	// carries no graph id and rides through untouched.
 	const qualifyRowSlot = <S extends RowTemplateSlot>(slot: S): S => {
-		const loose = slot as unknown as Record<string, unknown> & {
+		const loose = slot as S & {
+			graphNodeId?: string;
 			reads?: ReadonlyArray<{ graphNodeId: string; path: ReadonlyArray<string> }>;
 			graphPath?: ReadonlyArray<string>;
 		};
-		if (loose.reads) return { ...loose, reads: loose.reads.map(qualifyRead) } as unknown as S;
+		if (loose.reads) return { ...loose, reads: loose.reads.map(qualifyRead) };
 		if (typeof loose.graphNodeId !== 'string') return slot;
 		const read = qualifyRead({ graphNodeId: loose.graphNodeId, path: loose.graphPath ?? [] });
-		return { ...loose, graphNodeId: read.graphNodeId, graphPath: read.path } as unknown as S;
+		return { ...loose, graphNodeId: read.graphNodeId, graphPath: read.path };
 	};
 	const qualifySlots = <
 		T extends {
@@ -1249,9 +1256,10 @@ function composedBoundaryArmRecords(
 				)),
 			instancePath: instancePath + (repeat.instancePath ?? ''),
 			rowElementHandles: repeat.rowElementHandles?.map(ownHandle),
-			...(routes.length > 0 && {
-				propRoutes: routes.map((route) => ({ ...route, path: route.path ?? [] })),
-			}),
+			// A list inside a row's component has routes of its own, which name nodes of this module.
+			propRoutes:
+				repeat.propRoutes?.map(qualifyRead) ??
+				(routes[0] && routes.map((route) => ({ ...route, path: route.path ?? [] }))),
 			...(repeat.rowTemplate && { rowTemplate: qualifyRowTemplate(repeat.rowTemplate) }),
 			...(repeat.emptyArm && { emptyArm: qualifySlots(repeat.emptyArm) }),
 			rowEvents: repeat.rowEvents.map((event) => ({
@@ -1266,6 +1274,8 @@ function composedBoundaryArmRecords(
 						id: prefix + branch.id,
 						sourceId: branch.sourceId ?? branch.id,
 						testReads: branch.testReads.map(qualifyRead),
+						// An @if a component in the arm draws names its props in this module's space.
+						...(marklessInstancePath(branch.id) && qualifyRoutes(branch)),
 						...(branch.armSeeds && {
 							armSeeds: branch.armSeeds.map((seed) => ({ ...seed, graphNodeId: node(seed.graphNodeId) })),
 						}),
@@ -1322,14 +1332,7 @@ function composedBoundaryArmRecords(
 						composedGraphProps: routes,
 					}),
 					// The owner's render spelled the nested boundary's own routes in its space.
-					...(moduleRootPath !== undefined &&
-						nested.composedGraphProps && {
-							composedInstancePath: instancePath + (nested.composedInstancePath ?? ''),
-							composedGraphProps: nested.composedGraphProps.map((route) => ({
-								...route,
-								...qualifyRead({ graphNodeId: route.graphNodeId, path: route.path ?? [] }),
-							})),
-						}),
+					...(moduleRootPath !== undefined && qualifyRoutes(nested)),
 					...(symbols !== prefix && { composedSymbolPrefix: symbols }),
 					...(moduleRootPath !== undefined &&
 						nested.updateSymbolId && {

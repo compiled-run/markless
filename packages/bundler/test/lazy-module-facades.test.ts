@@ -3,7 +3,7 @@ import {
 	renameChunksToContentHashes,
 	staleContentHashNames,
 } from '../src/build/content-hash-names.ts';
-import { collapseLazyModuleFacades } from '../src/build/lazy-module-facades.ts';
+import { collapseLazyModuleFacades, readChunkTopLevelAwait } from '../src/build/lazy-module-facades.ts';
 import { lazyStartupPackName } from '../src/build/route-pack-groups.ts';
 import { execFileSync } from 'node:child_process';
 import { mkdtemp, realpath, writeFile, rm } from 'node:fs/promises';
@@ -472,6 +472,14 @@ test('a new facade leaves every other loader name and importer byte alone', () =
 	expect(loaders(before['entry.js']!.code)).toHaveLength(2);
 	for (const declaration of before['pack.js']!.code.split('\n').slice(1))
 		expect(after['pack.js']!.code).toContain(declaration);
+});
+
+test.each([
+	['await using file = open();', true],
+	['for await (const part of parts);', true],
+	['async function later() { await using file = open(); }', false],
+])('%s waits at the top level: %s', (code, waits) => {
+	expect(readChunkTopLevelAwait('pack.js', `${code}\nimport("./next.js");`)).toBe(waits);
 });
 
 test('a loader name already present in the target gets a deterministic suffix', () => {

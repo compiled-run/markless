@@ -1,5 +1,6 @@
 import { isAbsolute } from 'pathe';
 import type { PluginContext, TransformPluginContext } from 'rolldown';
+import type { ModuleSources } from '../module-sources.ts';
 import { TSRX_SOURCE_FILE, pathname } from '../virtual-ids.ts';
 import { CALL_REACH_RESOLVE, moduleCallReachOf } from './call-reach.ts';
 
@@ -44,9 +45,10 @@ export async function resolvePageScript(
 	return resolved;
 }
 
-// Follows the app's files from the entries on disk, so a script counts before the build has loaded it.
+// Follows the app's files from the entries, so a script counts before the build has loaded it.
 async function readScripts(
 	context: TransformPluginContext,
+	sources: ModuleSources,
 	graph: ScriptGraph,
 ): Promise<void> {
 	const { entries, imports } = graph;
@@ -67,8 +69,9 @@ async function readScripts(
 		}
 		const component = TSRX_SOURCE_FILE.test(file);
 		if (file !== id || (!component && !SCRIPT_FILE.test(file))) return [];
+		const facts = await moduleCallReachOf(context, sources, file);
 		const found = await Promise.all(
-			(moduleCallReachOf(file)?.imports ?? []).map(({ specifier }) => resolve(specifier, file)),
+			(facts?.imports ?? []).map(({ specifier }) => resolve(specifier, file)),
 		);
 		if (!component) imports.set(id, new Set(found.filter((other) => other !== undefined)));
 		return found;
@@ -89,6 +92,7 @@ async function readScripts(
  */
 export async function scriptRenderedExportsOf(
 	pluginContext: TransformPluginContext,
+	sources: ModuleSources,
 	source: string,
 	graph: ScriptGraph,
 ): Promise<readonly string[] | undefined> {
@@ -97,7 +101,7 @@ export async function scriptRenderedExportsOf(
 		typeof pluginContext.getModuleInfo !== 'function'
 	)
 		return undefined;
-	await (graph.reading ??= readScripts(pluginContext, graph));
+	await (graph.reading ??= readScripts(pluginContext, sources, graph));
 	const scriptImports = graph.imports;
 	// What no file names, as a module a plugin wrote: a script that imports `source` has resolved it already.
 	for (const id of pluginContext.getModuleIds()) {
@@ -117,7 +121,7 @@ export async function scriptRenderedExportsOf(
 		.map(([importer]) => importer);
 	const names = new Set<string>();
 	for (const importer of importers.sort()) {
-		const facts = moduleCallReachOf(importer);
+		const facts = await moduleCallReachOf(pluginContext, sources, importer);
 		if (!facts) continue;
 		const fromSource = new Set<number>();
 		for (const [index, entry] of facts.imports.entries()) {

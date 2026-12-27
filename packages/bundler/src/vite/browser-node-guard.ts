@@ -1,5 +1,3 @@
-import { statSync } from 'node:fs';
-import { builtinModules } from 'node:module';
 import { RolldownMagicString } from 'rolldown';
 import { isCSSRequest, type Plugin } from 'vite';
 import { basename, dirname, join, normalize, relative } from 'pathe';
@@ -35,12 +33,22 @@ const VITE_BROWSER_EXTERNAL = '__vite-browser-external';
 // The dependency optimizer names a browser-externalized built-in `browser-external:<specifier>`.
 const OPTIMIZER_BROWSER_EXTERNAL = 'browser-external:';
 
-const builtinNames = builtinModules.filter((name) => !name.includes(':'));
-const escape = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+// Node gives a new module only a `node:` name, so the bare names no longer grow.
+// prettier-ignore
+const BARE_BUILTIN_NAMES = [
+	'_http_agent', '_http_client', '_http_common', '_http_incoming', '_http_outgoing',
+	'_http_server', '_stream_duplex', '_stream_passthrough', '_stream_readable',
+	'_stream_transform', '_stream_wrap', '_stream_writable', '_tls_common', '_tls_wrap', 'assert',
+	'async_hooks', 'buffer', 'child_process', 'cluster', 'console', 'constants', 'crypto',
+	'dgram', 'diagnostics_channel', 'dns', 'domain', 'events', 'fs', 'http', 'http2', 'https',
+	'inspector', 'module', 'net', 'os', 'path', 'perf_hooks', 'process', 'punycode',
+	'querystring', 'readline', 'repl', 'stream', 'string_decoder', 'sys', 'timers', 'tls',
+	'trace_events', 'tty', 'url', 'util', 'v8', 'vm', 'wasi', 'worker_threads', 'zlib',
+];
 
 /** Specifiers that name a Node built-in: `node:*`, `bun:*`, or a bare built-in and its subpaths. */
 export const NODE_BUILTIN_SPECIFIER = new RegExp(
-	`^(?:node:|bun:|(?:${builtinNames.map(escape).join('|')})(?:/|$))`,
+	`^(?:node:|bun:|(?:${BARE_BUILTIN_NAMES.join('|')})(?:/|$))`,
 );
 
 export function isNodeBuiltinSpecifier(specifier: string): boolean {
@@ -568,6 +576,11 @@ export function serverInBrowserMessage(
 	].join('\n');
 }
 
+/** The id Vite would give a Node built-in, for a module that likewise only a server's runtime provides. */
+export function browserExternalId(specifier: string) {
+	return `${VITE_BROWSER_EXTERNAL}:${specifier}`;
+}
+
 /** A resolved id that stands in for a Node built-in, or for a file a package's "browser" field removes. */
 export function isBrowserExternal(id: string) {
 	return id === VITE_BROWSER_EXTERNAL || id.startsWith(`${VITE_BROWSER_EXTERNAL}:`);
@@ -616,7 +629,7 @@ export function guardsEnvironment(environment: GuardedEnvironment) {
 	return environment.config.consumer === 'client';
 }
 
-// The existing file a dev request names: a root-relative path or Vite's `/@fs/<absolute path>`.
+// The file a dev request names: a root-relative path or Vite's `/@fs/<absolute path>`.
 function requestedFile(
 	config: { readonly root: string; readonly base: string },
 	url: string | undefined,
@@ -630,10 +643,9 @@ function requestedFile(
 	}
 	if (config.base !== '/' && pathname.startsWith(config.base))
 		pathname = pathname.slice(config.base.length - 1);
-	const file = pathname.startsWith('/@fs/')
+	return pathname.startsWith('/@fs/')
 		? normalize(pathname.slice('/@fs'.length))
 		: join(config.root, pathname);
-	return statSync(file, { throwIfNoEntry: false })?.isFile() ? file : undefined;
 }
 
 function devChain(environment: GuardedEnvironment, id: string): ChainLink[] {
@@ -756,9 +768,13 @@ export function browserNodeGuard(outputIsReplaced: () => boolean = () => false):
 		},
 		configureServer(server) {
 			// The browser never needs an env file's text; any request for one fails the way a broken import does.
-			server.middlewares.use((request, _response, next) => {
+			server.middlewares.use(async (request, _response, next) => {
 				const file = requestedFile(server.config, request.url);
 				if (file === undefined || !isEnvFile(file)) return next();
+				const found = await server.environments.client.pluginContainer
+					.resolveId(file)
+					.catch(() => null);
+				if (!found) return next();
 				const environment = server.environments.client as unknown as GuardedEnvironment;
 				next(
 					new Error(

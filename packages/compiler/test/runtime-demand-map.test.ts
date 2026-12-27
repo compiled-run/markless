@@ -851,6 +851,11 @@ test('the submit hold is demanded by an async submit handler and the in-place se
 			expect(action.runtimeModuleIds).not.toContain(sender);
 		}
 	}
+	// The check for a repeat travels in the async submit handler's own module, so no other page loads it.
+	const once = result.symbolModules.modules.filter((module) => module.source.includes('@markless/web/fns/submit-once'));
+	const submits = result.symbolResolver.symbols.filter((symbol) => symbol.kind === 'event-handler' && symbol.submitsOnce);
+	expect(submits).toHaveLength(1);
+	expect(once.map((module) => module.symbolId)).toEqual(submits.map((symbol) => symbol.id));
 });
 
 test('busy marks, the refresh announcement and the async refresh half are demanded only by a control whose writes reach an async value', async () => {

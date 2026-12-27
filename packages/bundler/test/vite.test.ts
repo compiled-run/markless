@@ -953,9 +953,9 @@ export function App() @{
 			const html = await (await nitro.dispatchFetch(new Request('http://localhost/'))).text();
 			return new RegExp(`${MARKLESS_DEV_RELOADS_ATTRIBUTE}="(\\d+)"`).exec(html)?.[1];
 		};
-		const connect = (reloads: string | undefined) => {
+		const connect = async (reloads: string | undefined) => {
 			const reply = vi.fn();
-			listeners.get(MARKLESS_DEV_RELOADS_EVENT)!(
+			await listeners.get(MARKLESS_DEV_RELOADS_EVENT)!(
 				{ reloads: Number(reloads) },
 				{ send: reply },
 			);
@@ -964,7 +964,7 @@ export function App() @{
 
 		const stale = await servedAfter();
 		expect(stale).toBe('0');
-		expect(connect(stale)).toEqual([]);
+		expect(await connect(stale)).toEqual([]);
 
 		const edit = {
 			file: filename,
@@ -978,10 +978,10 @@ export function App() @{
 			1,
 		);
 
-		expect(connect(stale)).toEqual([{ type: 'full-reload' }]);
+		expect(await connect(stale)).toEqual([{ type: 'full-reload' }]);
 		const fresh = await servedAfter();
 		expect(fresh).toBe('1');
-		expect(connect(fresh)).toEqual([]);
+		expect(await connect(fresh)).toEqual([]);
 	});
 
 	// Server graph: badge <- the harbor page only; banner <- the shared layout <- the server entry.
@@ -1015,13 +1015,13 @@ export function App() @{
 
 	test('an edit only the harbor page imports reloads only the clients showing the harbor page', async () => {
 		const root = '/workspace/docks';
-		const listeners = new Map<string, (data: unknown, client: { send: unknown }) => void>();
+		const listeners = new Map<string, (data: unknown, client: { send: unknown }) => unknown>();
 		const send = vi.fn();
 		const client = {
 			config: { consumer: 'client' },
 			hot: {
 				send,
-				on: (event: string, listener: (data: unknown, client: { send: unknown }) => void) =>
+				on: (event: string, listener: (data: unknown, client: { send: unknown }) => unknown) =>
 					listeners.set(event, listener),
 			},
 			moduleGraph: { getModuleById: vi.fn(), invalidateModule: vi.fn() },
@@ -1038,9 +1038,9 @@ export function App() @{
 				],
 		});
 		hmr.configureServer({ config: { root }, environments: { client, ssr } } as never);
-		const report = (data: object) => {
+		const report = async (data: object) => {
 			const reply = vi.fn();
-			listeners.get(MARKLESS_DEV_RELOADS_EVENT)!(data, { send: reply });
+			await listeners.get(MARKLESS_DEV_RELOADS_EVENT)!(data, { send: reply });
 			return reply.mock.calls.map(([message]) => message);
 		};
 		const edit = (file: string, timestamp: number) =>
@@ -1059,12 +1059,12 @@ export function App() @{
 		expect(send.mock.calls.map(([message]) => message)).toEqual([
 			{ type: 'custom', event: MARKLESS_DEV_PAGE_EDIT_EVENT, data: { edit: 0 } },
 		]);
-		expect(report({ reloads: 0, href: 'http://localhost/harbor' })).toEqual([
+		expect(await report({ reloads: 0, href: 'http://localhost/harbor' })).toEqual([
 			{ type: 'full-reload' },
 		]);
-		expect(report({ reloads: 0, href: 'http://localhost/quay?tab=1' })).toEqual([]);
+		expect(await report({ reloads: 0, href: 'http://localhost/quay?tab=1' })).toEqual([]);
 		// A URL no page matches reloads, since nothing says the edit missed it.
-		expect(report({ reloads: 0, href: 'http://localhost/unknown' })).toEqual([
+		expect(await report({ reloads: 0, href: 'http://localhost/unknown' })).toEqual([
 			{ type: 'full-reload' },
 		]);
 
@@ -1074,10 +1074,50 @@ export function App() @{
 			expect.objectContaining({ type: 'full-reload' }),
 		]);
 		// The quay page skipped the badge edit but not the banner edit every page shares.
-		expect(report({ reloads: 0, href: 'http://localhost/quay' })).toEqual([
+		expect(await report({ reloads: 0, href: 'http://localhost/quay' })).toEqual([
 			{ type: 'full-reload' },
 		]);
-		expect(report({ reloads: 2, href: 'http://localhost/quay' })).toEqual([]);
+		expect(await report({ reloads: 2, href: 'http://localhost/quay' })).toEqual([]);
+	});
+
+	test('a file saved again between two environments of one edit announces both saves', async () => {
+		const root = '/workspace/docks';
+		const send = vi.fn();
+		const client = {
+			config: { consumer: 'client' },
+			hot: { send },
+			moduleGraph: { getModuleById: vi.fn(), invalidateModule: vi.fn() },
+		};
+		const ssr = { name: 'ssr', config: { consumer: 'server' }, moduleGraph: pageGraph(root) };
+		const hmr = createViteHmr({
+			base: '/',
+			clientEnvironment: 'client',
+			enabled: true,
+			isPage: (moduleId) => moduleId.startsWith('pages/'),
+			pageForUrl: () => 'pages/harbor.tsui',
+		});
+		hmr.configureServer({ config: { root }, environments: { client, ssr } } as never);
+		let saved = source.replace('{count}', '{count + 1}');
+		const update = {
+			file: `${root}/parts/badge.tsui`,
+			modules: [],
+			read: async () => saved,
+			timestamp: 1,
+			type: 'update',
+		};
+		const announced = () => send.mock.calls.map(([message]) => message.data);
+
+		await hmr.hotUpdate(client as never, update as never);
+		expect(announced()).toEqual([{ edit: 0 }]);
+		saved = source.replace('{count}', '{count + 2}');
+		await hmr.hotUpdate(ssr as never, update as never);
+		expect(announced()).toEqual([{ edit: 0 }, { edit: 1 }]);
+
+		// The second save's own event finds its text handled.
+		const next = { ...update, timestamp: 2 };
+		await hmr.hotUpdate(client as never, next as never);
+		await hmr.hotUpdate(ssr as never, next as never);
+		expect(announced()).toEqual([{ edit: 0 }, { edit: 1 }]);
 	});
 
 	test('an edit reloads only the edited file and its importers in a server runner, so server modules keep their values', async () => {

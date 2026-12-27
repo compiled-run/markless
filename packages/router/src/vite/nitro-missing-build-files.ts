@@ -1,15 +1,15 @@
-import { mkdir, writeFile } from 'node:fs/promises';
-import { join } from 'pathe';
 import { joinURL } from 'ufo';
 import { MARKLESS_BUILD_PREFIX } from '@markless/bundler/rolldown';
 
 interface MissingBuildFilesNitro {
 	readonly options: {
 		readonly baseURL: string;
-		readonly buildDir: string;
+		readonly virtual: Record<string, string>;
 		handlers: { route: string; middleware: true; handler: string }[];
 	};
 }
+
+const HANDLER_ID = '#markless-router/missing-build-files';
 
 /** The names a client build gives its own files below the build folder: each ends in a content hash. */
 const BUILD_FILE =
@@ -22,15 +22,12 @@ const BUILD_FILE =
 export function missingBuildFilesModule() {
 	return {
 		name: 'markless-router:missing-build-files',
-		async setup({ options }: MissingBuildFilesNitro) {
-			const dir = join(options.buildDir, 'markless-router');
-			const handler = join(dir, 'missing-build-files.mjs');
-			await mkdir(dir, { recursive: true });
-			await writeFile(handler, missingBuildFilesSource(options.baseURL));
+		setup({ options }: MissingBuildFilesNitro) {
+			options.virtual[HANDLER_ID] = missingBuildFilesSource(options.baseURL);
 			options.handlers.push({
 				route: `/${MARKLESS_BUILD_PREFIX}**`,
 				middleware: true,
-				handler,
+				handler: HANDLER_ID,
 			});
 		},
 	};

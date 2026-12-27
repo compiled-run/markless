@@ -3,6 +3,7 @@ import { isUpdateMomentEvent } from '@markless/web/fns/update-moment-names';
 import type { ModuleGraphInterfaceArtifact, SemanticGraphArtifact } from '../../artifacts.ts';
 import { normalizeEventName } from '../../ast/events.ts';
 import { importedEdgeComponent } from '../link/component-target.ts';
+import { resolveBoundaryRunners } from '../public-render/boundary-runner.ts';
 import { componentSharedSeedWrite } from './collect-shared.ts';
 
 type ImportedInterfaces = Readonly<Record<string, ModuleGraphInterfaceArtifact>> | undefined;
@@ -30,6 +31,21 @@ function componentsRenderingAny(
 		}
 	}
 	return found;
+}
+
+/** Components with a `@for` themselves, or that render a component with one. */
+export function componentsWithRows(
+	graph: Pick<SemanticGraphArtifact, 'markup' | 'componentEdges'>,
+	importedModuleInterfaces: ImportedInterfaces,
+): ReadonlySet<string> {
+	return componentsRenderingAny(
+		graph,
+		graph.markup.chunks.flatMap((chunk) =>
+			chunk.slots.some((slot) => slot.kind === 'repeat') ? [chunk.componentName] : [],
+		),
+		importedModuleInterfaces,
+		(component) => component.rows === true,
+	);
 }
 
 /** Components that render an `onIdle` record themselves, or render a component that does. */
@@ -177,6 +193,68 @@ export function componentsWithPendingArms(
 		importedModuleInterfaces,
 		(component) => component.pendingArms === true,
 	);
+}
+
+/**
+ * Where a @try with no `@pending` is waited for: `boundaryIds` holds the blocks around one, up to the nearest that shows
+ * a `@pending`; `showing` those nearest ones; `components` those with one that no `@pending` of their own covers.
+ */
+export type InnerWaits = {
+	readonly boundaryIds: ReadonlySet<string>;
+	readonly showing: ReadonlySet<string>;
+	readonly components: ReadonlySet<string>;
+};
+
+export function innerWaits(graph: SemanticGraphArtifact, importedModuleInterfaces: ImportedInterfaces): InnerWaits {
+	const withPending = new Set(
+		graph.markup.chunks.flatMap((chunk) =>
+			chunk.slots.flatMap((slot) =>
+				slot.kind === 'async' && slot.armTemplateIds.pending !== undefined ? [slot.boundaryId] : [],
+			),
+		),
+	);
+	const boundaries = new Map(graph.asyncBoundaries.map((boundary) => [boundary.id, boundary]));
+	const around = (id: string | undefined, arm: number | undefined) => {
+		const ids: string[] = [];
+		while (id !== undefined && !arm) {
+			ids.push(id);
+			if (withPending.has(id)) return { ids, showing: id };
+			const boundary = boundaries.get(id);
+			id = boundary?.parentBoundaryId;
+			arm = boundary?.parentBoundaryArm;
+		}
+		return { ids, showing: undefined };
+	};
+	const runners = resolveBoundaryRunners(graph);
+	const waiting = graph.asyncBoundaries
+		.filter((boundary) => !withPending.has(boundary.id) && !runners.get(boundary.id)!.waitsOnNothing)
+		.map((boundary) => ({
+			componentName: boundary.componentName,
+			...around(boundary.parentBoundaryId, boundary.parentBoundaryArm),
+		}));
+	const edges = graph.componentEdges.map((edge) => ({
+		edge,
+		...around(edge.asyncBoundaryId, edge.asyncBoundaryArm),
+	}));
+	const components = componentsRenderingAny(
+		{ componentEdges: edges.flatMap(({ edge, showing }) => (showing === undefined ? [edge] : [])) },
+		waiting.flatMap(({ componentName, showing }) => (componentName && showing === undefined ? [componentName] : [])),
+		importedModuleInterfaces,
+		(component) => component.blockingTry === true,
+	);
+	const held = [
+		...waiting,
+		...edges.filter(({ edge }) =>
+			edge.importSource
+				? importedEdgeComponent(edge, importedModuleInterfaces?.[edge.importSource])?.blockingTry === true
+				: components.has(edge.childComponentName),
+		),
+	];
+	return {
+		boundaryIds: new Set(held.flatMap(({ ids }) => ids)),
+		showing: new Set(held.flatMap(({ showing }) => showing ?? [])),
+		components,
+	};
 }
 
 type BlockGraph = Pick<SemanticGraphArtifact, 'branchSites' | 'asyncBoundaries' | 'components' | 'componentEdges'>;

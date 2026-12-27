@@ -1072,7 +1072,9 @@ test('a less-than inside an expression container is text, not a parse error', as
 	const literal = await compileContainer('<3');
 	const plain = await compileContainer('ok');
 
-	expect(literal.semanticGraph.diagnostics).toEqual([]);
+	// Markup in braces is refused whatever text it holds; a parse error would be another code.
+	for (const { semanticGraph } of [literal, plain])
+		expect(semanticGraph.diagnostics.map(({ code }) => code)).toEqual(['MARKLESS_TEMPLATE_AS_VALUE']);
 	expect(literal.publicRenderPlan.diagnostics.map((diagnostic) => diagnostic.code)).toEqual(
 		plain.publicRenderPlan.diagnostics.map((diagnostic) => diagnostic.code),
 	);

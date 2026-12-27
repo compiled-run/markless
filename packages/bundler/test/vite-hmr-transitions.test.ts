@@ -32,7 +32,7 @@ describe('source state transitions', () => {
 		['clean -edit-> preflighting', clean, { type: 'edit', edit: saved }, preflighting],
 		['clean -failed-> invalid', clean, { type: 'failed', error: shown }, invalid],
 		['clean -passed-> clean', clean, { type: 'passed' }, clean],
-		['clean -deleted-> clean', clean, { type: 'deleted' }, clean],
+		['clean -deleted-> clean', clean, { type: 'deleted' }, { kind: 'clean' }],
 		['clean -cleanup-> clean', clean, { type: 'cleanup' }, clean],
 		[
 			'preflighting -ok-> clean',
@@ -89,10 +89,10 @@ describe('source state transitions', () => {
 			preflighting,
 		],
 		[
-			'preflighting, was invalid -deleted-> preflighting',
+			'preflighting, was invalid -deleted-> clean',
 			preflightingShown,
 			{ type: 'deleted' },
-			preflighting,
+			{ kind: 'clean' },
 		],
 		[
 			'preflighting, was invalid -cleanup-> preflighting',
@@ -113,13 +113,13 @@ describe('source state transitions', () => {
 			{ kind: 'invalid', error: other, edit: previous },
 		],
 		['invalid -recheck ok-> clean', invalid, { type: 'passed' }, clean],
-		['invalid -deleted-> clean', invalid, { type: 'deleted' }, clean],
+		['invalid -deleted-> clean', invalid, { type: 'deleted' }, { kind: 'clean' }],
 		['invalid -cleanup-> clean', invalid, { type: 'cleanup' }, clean],
 	])('%s', (_row, state, event, next) => {
 		expect(transitionSourceState(state, event)).toEqual(next);
 	});
 
-	test('the handled edit survives every move, so a byte-identical save is recognised', () => {
+	test('the handled edit survives every move but a deletion, so a byte-identical save is recognised', () => {
 		let state: SourceState = { kind: 'clean' };
 		state = transitionSourceState(state, { type: 'edit', edit: saved });
 		state = transitionSourceState(state, { type: 'edit-failed', edit: saved, error: shown });
