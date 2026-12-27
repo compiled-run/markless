@@ -2584,6 +2584,8 @@ export type SemanticMarkupArtifact = {
 	readonly loneTextPaths?: Readonly<Record<string, ReadonlyArray<ReadonlyArray<number>>>>;
 	/** Each run of text with a value in it in a row's elements, by row chunk; absent when none. */
 	readonly rowTextRuns?: Readonly<Record<string, ReadonlyArray<SemanticTextRun>>>;
+	/** The lists whose element holds more than the list: an element, text or another list; absent when none. */
+	readonly listsBesideNodes?: ReadonlyArray<string>;
 };
 
 /** Text a row element holds between its other children, with at least one value in it. */
