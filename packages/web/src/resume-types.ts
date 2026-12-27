@@ -173,7 +173,14 @@ export type ResumeArmRange = Pick<ResumeAsyncBoundaryRecord, 'id' | 'startAnchor
 // A keyed row: its one element, or the start comment of a row that renders between row comments.
 export type ResumeRowRoot = ResumeDomElement | ResumeDomComment;
 export type ResumeBehaviorRecord = ProtocolViewPayload['behaviors'][number];
-export type ResumeKeyedRepeatRecord = NonNullable<ProtocolViewPayload['keyedRepeats']>[number];
+export type ResumeKeyedRepeatRecord = NonNullable<ProtocolViewPayload['keyedRepeats']>[number] & {
+	/** What an arm's render read for these rows, by position, so it survives the ids being spelled for the page (fns/drawn-rows.ts). */
+	drawn?: {
+		readonly items?: ReadonlyArray<unknown> | undefined;
+		readonly slots: ReadonlyArray<unknown>;
+		readonly painted: typeof import('./fns/drawn-rows.ts').paintedAsDrawn;
+	};
+};
 /** A row's element, or what a ranged row holds between its comments. */
 export type ResumeRowContent = Pick<ResumeDomElement, 'nodeType' | 'childNodes'>;
 

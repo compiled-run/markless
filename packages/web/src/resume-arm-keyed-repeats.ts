@@ -29,6 +29,7 @@ export async function wireArmKeyedRepeats(
 ): Promise<void> {
 	const { primeKeyedRepeatCollections, wireKeyedRepeats, readKeyedRepeatCollection } =
 		await import('./resume-keyed-repeats-lazy.ts');
+	painted ??= records.find((record) => record.drawn)?.drawn!.painted(runtime.graph, records);
 	await primeKeyedRepeatCollections({
 		graph: runtime.graph,
 		repeats: records,

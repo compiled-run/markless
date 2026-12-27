@@ -32,6 +32,21 @@ function componentsRenderingAny(
 	return found;
 }
 
+/** Components with a `@for` themselves, or that render a component with one. */
+export function componentsWithRows(
+	graph: Pick<SemanticGraphArtifact, 'markup' | 'componentEdges'>,
+	importedModuleInterfaces: ImportedInterfaces,
+): ReadonlySet<string> {
+	return componentsRenderingAny(
+		graph,
+		graph.markup.chunks.flatMap((chunk) =>
+			chunk.slots.some((slot) => slot.kind === 'repeat') ? [chunk.componentName] : [],
+		),
+		importedModuleInterfaces,
+		(component) => component.rows === true,
+	);
+}
+
 /** Components that render an `onIdle` record themselves, or render a component that does. */
 export function componentsWithIdleRecords(
 	graph: Pick<SemanticGraphArtifact, 'events' | 'componentEdges'>,

@@ -1,0 +1,40 @@
+import { state } from '@markless/core';
+
+export default function PlainBoard() @{
+	let phase = state<'loading' | 'ready'>('ready');
+	let label = state('old');
+	let groups = state([{ key: 'one', rows: [{ id: 'a' }] }]);
+
+	<section>
+		<button type="button" data-again onClick={() => {
+			phase = 'loading';
+			setTimeout(() => (phase = 'ready'), 20);
+		}}>Load again</button>
+		<button type="button" data-relabel onClick={() => (label = label + '!')}>Relabel</button>
+		<button type="button" data-change onClick={() => (groups = [{ key: 'one', rows: [...groups[0]!.rows, { id: 'more ' + groups[0]!.rows.length }] }])}>Change</button>
+		@switch (phase) {
+			@case 'loading': {
+				<p>Loading</p>
+			}
+			@default: {
+				<div>
+					@for (const group of groups; key group.key) {
+						<section>
+							<h3>{label + ' ' + group.key}</h3>
+							<ul>
+								@for (const row of group.rows; key row.id) {
+									<li data-item>{label + ' ' + row.id}</li>
+								}
+							</ul>
+						</section>
+					}
+					<ul>
+						@for (const group of groups; key group.key) {
+							<li data-item>{label + ' ' + group.key + ' ' + group.rows.length}</li>
+						}
+					</ul>
+				</div>
+			}
+		}
+	</section>
+}
