@@ -414,6 +414,43 @@ export function inlineNestedTemplateLocals(
 		: null;
 }
 
+/** The value a name stands for where it is a const of the `@for` row or arm it is used in; any other expression is itself. */
+export function rowConstValue(expression: Node, state: WalkState): Node {
+	let value = expression;
+	for (const seen = new Set<Node>(); value.type === 'Identifier' && !seen.has(value); ) {
+		seen.add(value);
+		const binding = bindingAt(value, state);
+		if (!binding || !inNestedTemplate(binding.declarations[0]?.start ?? -1, state)) break;
+		const declared = classifyDeclaration(binding, state, true, false);
+		if (declared.kind !== 'definition' || declared.pattern) break;
+		value = unwrapTypeAssertion(declared.init);
+	}
+	return value;
+}
+
+/** An expression in a `@for` row with the consts of that row it names written out, and their definitions; null where one cannot be. */
+export function rowConstsWritten(
+	expression: Node,
+	state: WalkState,
+): { readonly source: string; readonly definitions: ReadonlyArray<Node> } | null {
+	let named = false;
+	walkNode(expression, (node) => {
+		if (node.type !== 'Identifier') return;
+		const start = bindingAt(node, state)?.declarations[0]?.start ?? -1;
+		const inside = start >= expression.start && start < expression.end;
+		named ||= !inside && !repeatRowBindsName(node.name, state) && inNestedTemplate(start, state);
+	});
+	if (!named) return { source: expressionSource(expression, state.source), definitions: [] };
+	const inlined = inlineRenderLocals(expression, state, {
+		leaveCaptureOwned: true,
+		leaveRowItems: true,
+		inlineAliases: true,
+		inlineNestedFunctions: true,
+		inlineOnly: (start) => inNestedTemplate(start, state),
+	});
+	return inlined.kind === 'inlined' ? inlined : null;
+}
+
 /** An expression as the component's own body can evaluate it. */
 export const bodyScopedSource = (node: Node, state: WalkState): string =>
 	inlineNestedTemplateLocals(node, state, true) ?? expressionSource(node, state.source);

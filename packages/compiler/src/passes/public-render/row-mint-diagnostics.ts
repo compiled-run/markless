@@ -29,6 +29,7 @@ import {
 	rowFollowedProps,
 	rowValueDecidedBy,
 	staleChildrenBranch,
+	staleChildrenValue,
 	stepsAfterNestedRows,
 	textRunIsPlaced,
 	textRunOf,
@@ -92,12 +93,27 @@ export function collectKeyedRepeatRowMintDiagnostics(input: {
 		if (!repeat) return;
 		paired.add(repeat.id);
 		const followed = input.records?.find((candidate) => candidate.id === repeat.id)?.rowTemplate?.propSlots;
-		for (const { edge, prop } of rowFollowedProps(input.semanticGraph, repeat.id))
-			if (prop.rowFollows!.readsState && !followed?.some((slot) => slot.source === prop.source))
+		const unfollowed = rowFollowedProps(input.semanticGraph, repeat.id).filter(
+			({ prop }) => prop.rowFollows!.readsState && !followed?.some((slot) => slot.source === prop.source),
+		);
+		const passed = unfollowed.length > 0 ? staleChildren(repeat, input) : null;
+		if (passed)
+			diagnostics.push(
+				keyedRepeatRowValueUnpaintedDiagnostic({
+					itemName: rowItemLabel(repeat),
+					source: passed.source,
+					...(passed.attributeName ? { attributeName: passed.attributeName } : {}),
+					cause: { kind: 'children', componentName: passed.componentName },
+					node,
+					filename: input.filename,
+				}),
+			);
+		else
+			for (const { edge, prop } of unfollowed)
 				diagnostics.push(
 					componentPropExpressionUnsupportedDiagnostic({
 						propName: prop.name,
-						source: prop.source,
+						source: prop.sourceSpan ? input.source.slice(prop.sourceSpan.start, prop.sourceSpan.end) : prop.source,
 						childComponentName: edge.childComponentName,
 						node: prop.sourceSpan ?? node,
 						filename: input.filename,
@@ -430,6 +446,26 @@ function textBesideNodes(
 			},
 		];
 	});
+}
+
+// Children the page cannot keep current hold back the whole row, so its props are not what to change.
+function staleChildren(repeat: Repeat, input: Parameters<typeof collectKeyedRepeatRowMintDiagnostics>[0]) {
+	const { chunks } = input.semanticGraph.markup;
+	const chunk = chunks.find((candidate) => candidate.id === `repeat:${repeat.id}:row`);
+	return (
+		chunk &&
+		staleChildrenValue(
+			{
+				chunks,
+				componentEdges: input.semanticGraph.componentEdges,
+				componentNames: input.semanticGraph.components.map(({ name }) => name),
+				semanticGraph: input.semanticGraph,
+				...(input.liveHostIds ? { liveHostIds: input.liveHostIds } : {}),
+			},
+			chunk,
+			rowBoundNames(repeat),
+		)
+	);
 }
 
 function rowValueLabel(

@@ -3524,6 +3524,8 @@ export type CaptureSlotRoute =
 			};
 			// The expression reads only the keyed row's item or index: rendered with the row, never live.
 			readonly rowValue?: true;
+			// The expression reads the keyed row, maybe with page state: the row keeps it current in the props of the component it is handed to.
+			readonly heldByRow?: true;
 			// The expression reads nothing the browser can change: the child's own props hold the value it rendered with.
 			readonly fixedValue?: true;
 			readonly unroutableHandler?: { readonly why: string; readonly rewrite: string };

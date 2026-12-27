@@ -1,0 +1,35 @@
+import { state } from '@markless/core';
+import type { Children } from '@markless/core';
+import { FileItem } from './item.tsui';
+
+type Row = { id: number; name: string; done: boolean };
+
+function Mark({ text, on }: { text: string; on: boolean }) @{
+	<i>{text}{on ? '*' : ''}</i>
+}
+
+function Item({ name, on, onPick }: { name: string; on: boolean; onPick: () => void }) @{
+	<li onClick={onPick}><Mark text={name} on={on} /></li>
+}
+
+function List({ rows, chosen, onPick }: { rows: Row[]; chosen: number; onPick: (id: number) => void }) @{
+	<ul data-at="through">@for (const row of rows; key row.id) { <Item name={row.name} on={chosen === row.id} onPick={() => onPick(row.id)} /> }</ul>
+}
+
+function Card({ on, children }: { on: boolean; children?: Children }) @{
+	<article class={on ? 'on' : 'off'}>{children}</article>
+}
+
+export default function Page() @{
+	let rows = state<Row[]>([{ id: 1, name: 'ann', done: false }, { id: 2, name: 'bob', done: true }, { id: 3, name: 'cat', done: false }]);
+	let selectedId = state(1);
+	<main>
+		<button data-next onClick={() => { selectedId = (selectedId % 3) + 1; }}>next</button>
+		<button data-toggle onClick={() => { rows = rows.map((row) => ({ ...row, done: !row.done })); }}>toggle</button>
+		<ul data-at="direct">@for (const row of rows; key row.id) { <Item name={row.name} on={selectedId === row.id} onPick={() => { selectedId = row.id; }} /> }</ul>
+		<ul data-at="files">@for (const row of rows; key row.id) { <FileItem name={row.name} on={selectedId === row.id} onPick={() => { selectedId = row.id; }} /> }</ul>
+		<ul data-at="own">@for (const row of rows; key row.id) { <Item name={row.name} on={row.done} onPick={() => { selectedId = row.id; }} /> }</ul>
+		<List rows={rows} chosen={selectedId} onPick={(id) => { selectedId = id; }} />
+		<div data-at="card">@for (const row of rows; key row.id) { <Card on={selectedId === row.id}><span>{row.name}</span>@if (selectedId === row.id) { <b>x</b> }</Card> }</div>
+	</main>
+}

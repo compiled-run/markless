@@ -320,6 +320,34 @@ export function staleChildrenBranch(
 	return null;
 }
 
+/** The first value among what a row passes to a component as children that the page would not keep current. */
+export function staleChildrenValue(
+	input: RowMintInput,
+	rowChunk: SemanticMarkupChunk,
+	rowNames: ReadonlyArray<string>,
+): { readonly componentName: string; readonly source: string; readonly attributeName?: string } | null {
+	for (const part of rowChunk.slots) {
+		if (part.kind !== 'child-component' || part.projectionChunkId === undefined) continue;
+		const chunk = input.chunks.find((candidate) => candidate.id === part.projectionChunkId);
+		if (!chunk) continue;
+		for (const slot of chunk.slots)
+			if (
+				(slot.kind === 'text' || slot.kind === 'attribute') &&
+				slot.residue.kind === 'authored-expression' &&
+				!mintableSlotValue(slot) &&
+				!projectedExpressionStaysCurrent(input, chunk, slot, rowNames)
+			)
+				return {
+					componentName: part.childComponentName,
+					source: slot.residue.source,
+					...(slot.kind === 'attribute' ? { attributeName: slot.name } : {}),
+				};
+		const inner = staleChildrenValue(input, chunk, rowNames);
+		if (inner) return inner;
+	}
+	return null;
+}
+
 function rowContentIsMintable(
 	input: RowMintInput,
 	chunkId: string,

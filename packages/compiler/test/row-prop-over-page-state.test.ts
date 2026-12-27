@@ -52,6 +52,37 @@ test('a value only the row, a constant or an import decides names nothing and sh
 		});
 });
 
+for (const [value, written] of [
+	['on', '(selectedId === item.id)'],
+	["on ? '*' : item.name", "(selectedId === item.id) ? '*' : item.name"],
+] as const)
+	test(`a const of the row handed over as ${value} is written out`, async () => {
+		const row = `const on = selectedId === item.id; <Row on={${value}} name={item.name} />`;
+		const source = value === 'on' ? written.slice(1, -1) : written;
+		expect(await compile(page(row))).toEqual({
+			slots: [[source, ['state:selectedId']]],
+			demanded: true,
+			errors: [],
+		});
+	});
+
+test('a let the row writes again cannot be written out, so it stops the build', async () => {
+	const row = 'let on = item.id === 1; on = !on; <Row on={on} name={item.name} />';
+	expect((await compile(page(row))).errors).toEqual(['MARKLESS_COMPONENT_PROP_EXPRESSION_UNSUPPORTED']);
+});
+
+test('children that read page state are named, not the props beside them', async () => {
+	const card = '<b class={on ? "on" : "off"}>{children}</b>';
+	const compiled = await compileTsrxModule({
+		filename: 'src/Page.tsui',
+		symbols: [],
+		source: page('<Row on={selectedId === item.id}><i>{selectedId === item.id ? "yes" : "no"}</i></Row>', card).replace('{ on, name }', '{ on, children }'),
+	});
+	const errors = collectTsrxModuleDiagnostics(compiled).filter(({ severity }) => severity === 'error');
+	expect(errors.map(({ code }) => code)).toEqual(['MARKLESS_KEYED_REPEAT_ROW_VALUE_UNPAINTED']);
+	expect(errors[0]!.message).toContain('renders `selectedId === item.id ? "yes" : "no"` among the children it passes to <Row>');
+});
+
 test('two components handed the same value name it once', async () => {
 	const row = '<li><Row on={selectedId === item.id} name="x" /><Row on={selectedId === item.id} name="y" /></li>';
 	expect((await compile(page(row))).slots).toEqual([['selectedId === item.id', ['state:selectedId']]]);

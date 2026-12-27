@@ -55,9 +55,12 @@ export function withoutPlainContent(
 		shown,
 		swap: () => {
 			if (!cut) return;
-			const incoming = contents(parseRowNodes(parent, repeat, renders[1].rendered.html));
+			const incoming = contents(parseRowNodes(parent, repeat, renders[1].rendered.html)),
+				current = contents([live]);
 			for (const [id, at] of swaps)
-				replaceArm(at.start.parentElement!, { childNodes: at.nodes, end: at.end }, incoming.get(id)!.nodes);
+				// An @if on page state may have been flipped by the list itself since.
+				if (current.get(id)?.nodes.length === at.nodes.length && at.nodes.every((node, index) => node === current.get(id)!.nodes[index]))
+					replaceArm(at.start.parentElement!, { childNodes: at.nodes, end: at.end }, incoming.get(id)!.nodes);
 		},
 	};
 }

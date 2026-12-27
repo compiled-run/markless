@@ -3,7 +3,7 @@ import type { ErrorEntry } from '../types.ts';
 
 export const entry: ErrorEntry = {
 	code: 'MARKLESS_ROW_PROP_VALUES_REBUILD_UNAVAILABLE',
-	title: '',
+	title: 'A list row’s value that mixes the row with page state needs Vite’s app builder',
 	area: 'lists',
 	packageName: '@markless/bundler',
 	stage: 'build',

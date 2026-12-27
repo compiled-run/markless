@@ -90,6 +90,8 @@ import {
 	liftArmRenderLocalValue,
 	liftRenderLocalComposite,
 	resetRelay,
+	rowConstsWritten,
+	rowConstValue,
 } from './render-local-inline.ts';
 import {
 	extractSyncPolicy,
@@ -315,8 +317,8 @@ function componentPropBindings(
 
 		const value = attribute.value;
 		// `id={selected!}` hands the child the same value as `id={selected}`.
-		const expression = unwrapTypeAssertion(unwrapExpressionContainer(value));
-		const source = expression
+		let expression = unwrapTypeAssertion(unwrapExpressionContainer(value));
+		let source = expression
 			? expressionSource(expression, state.source)
 			: expressionSourceOrFallback(value ?? undefined, state.source, 'true');
 		const span = expression
@@ -360,9 +362,11 @@ function componentPropBindings(
 			continue;
 		}
 		const factoryCall = named?.kind === 'factory' ? expression : undefined;
+		const inRow = state.currentKeyedRepeatScopeIds.length > 0;
+		const rowValue = expression && inRow ? rowConstValue(expression, state) : expression;
 		const callback =
-			expression && isFunctionNode(expression)
-				? expression
+			rowValue && isFunctionNode(rowValue)
+				? rowValue
 				: named?.kind === 'function'
 					? named.node
 					: named?.kind === 'factory'
@@ -505,6 +509,12 @@ function componentPropBindings(
 			continue;
 		}
 
+		const authored = expression;
+		if (rowValue && rowValue !== authored) {
+			expression = rowValue;
+			source = expressionSource(rowValue, state.source);
+		}
+
 		// A class on a child tag reaches the DOM through the child's rest spread, so
 		// the caller's scoped selectors match it only if the scope crosses the edge.
 		if (name === 'class' && state.currentStyleScopeClass) {
@@ -625,6 +635,8 @@ function componentPropBindings(
 		}
 
 		const literal = serializableLiteralValue(expression);
+		const written = expression && inRow && !literal.known ? rowConstsWritten(expression, state) : undefined;
+		const definitions = written?.definitions ?? [];
 		// A function handed over is only read when it runs.
 		const locals =
 			!expression || expression.type === 'Identifier' || isFunctionNode(expression)
@@ -635,21 +647,25 @@ function componentPropBindings(
 			expression &&
 			name !== 'attach' &&
 			(locals === 'live' ||
-				readsUnroutedGraphCell(expression, state, scope, options, locals !== 'first-value'));
+				readsUnroutedGraphCell(expression, state, scope, options, locals !== 'first-value') ||
+				definitions.some((definition) => readsUnroutedGraphCell(definition, state, scope, options, true)));
 		const rowFollows =
-			expression && !literal.known && !caught && name !== 'attach' ? rowFollowing(expression, state, unrouted === true) : undefined;
-		if (unrouted && !rowFollows) {
+			expression && !literal.known && !caught && name !== 'attach'
+				? rowFollowing(expression, definitions, state, unrouted === true)
+				: undefined;
+		if (expression && (written === null || (unrouted && !rowFollows))) {
 			state.graph.diagnostics.push(
 				componentPropExpressionUnsupportedDiagnostic({
 					propName: name,
-					source,
+					source: expressionSource(authored!, state.source),
 					childComponentName,
-					node: expression,
+					node: authored!,
 					filename: state.filename,
 				}),
 			);
 			continue;
 		}
+		if (written) source = written.source;
 		// A class no computed could carry - a `@for` row read, a local the graph
 		// does not own - still owes the scope, so it rides the expression itself.
 		const opaqueSource =
@@ -696,7 +712,7 @@ function componentPropBindings(
 			kind: 'opaque',
 			sourceSpan: span,
 			...(rowRead ? { rowRead } : {}),
-			...(!rowRead && expression && readsRowItem(expression as Node, state)
+			...(!rowRead && expression && [expression, ...definitions].some((read) => readsRowItem(read, state))
 				? { readsRow: true as const }
 				: {}),
 			...(rowFollows ? { rowFollows } : {}),
@@ -715,14 +731,16 @@ function componentPropBindings(
 /** The `@for` whose rows are drawn again when this value of theirs (`selectedId === item.id`) changes, if its record can say so. */
 function rowFollowing(
 	expression: Node,
+	definitions: ReadonlyArray<Node>,
 	state: WalkState,
 	readsState: boolean,
 ): { readonly repeatId: string; readonly readsState?: true } | undefined {
 	const repeatId = state.currentKeyedRepeatScopeIds.at(-1);
 	if (!repeatId || (NATIVE_FACTS && state.nativeFacts)) return undefined;
-	if (rowItemRead(expression, state) || !readsRowItem(expression, state)) return undefined;
-	if (holdsFunctionValue(expression) || holdsMarkupOrWrite(expression)) return undefined;
-	collectRowLocalReads(expression, state, false);
+	const read = [expression, ...definitions];
+	if (rowItemRead(expression, state) || !read.some((node) => readsRowItem(node, state))) return undefined;
+	if (read.some((node) => holdsFunctionValue(node) || holdsMarkupOrWrite(node))) return undefined;
+	for (const node of read) collectRowLocalReads(node, state, false);
 	return { repeatId, ...(readsState ? { readsState: true } : {}) };
 }
 

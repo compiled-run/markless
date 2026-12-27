@@ -56,6 +56,7 @@ import {
 } from './capture-semantics.ts';
 import { sharedCallbackSlotGraphNodeId } from './semantic-graph/collect-shared.ts';
 import { createSourceMemo } from './semantic-graph/shared-ast.ts';
+import { rowItemProp } from './public-render/component-wiring.ts';
 import { PROJECTION_PROP_NAME, readsProjectedChildren } from './public-render/shared-seed-pass.ts';
 import { isIdentifierName } from '@markless/yuku/yuku/utils';
 import { leadingName } from '../artifact-helpers/names.ts';
@@ -1525,7 +1526,8 @@ function resolvePropCaptureRoute(
 					absentPropIsUndefined,
 					deriveRead,
 				);
-				if (upstream.kind !== 'row-local' || !deriveRead) return upstream;
+				if (!deriveRead || (upstream.kind !== 'row-local' && !(upstream.kind === 'unsupported-opaque' && upstream.heldByRow)))
+					return upstream;
 				return {
 					kind: 'graph-reference',
 					componentEdgeId: terminalEdgeId,
@@ -1633,6 +1635,7 @@ function resolvePropCaptureRoute(
 		expression: prop.source,
 		...(prop.sourceSpan ? { sourceSpan: prop.sourceSpan } : {}),
 		...(readsOnlyRowLocals(prop.source, edge, input) ? { rowValue: true as const } : {}),
+		...(rowItemProp(prop) ? { heldByRow: true as const } : {}),
 		...(prop.kind === 'opaque' && prop.fixedValue ? { fixedValue: true as const } : {}),
 		...('unroutableHandler' in prop && prop.unroutableHandler
 			? { unroutableHandler: prop.unroutableHandler }

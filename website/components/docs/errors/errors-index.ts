@@ -900,14 +900,6 @@ export const errorIndex: ErrorIndex = {
 					words: 'two rows of a list have the same key markless_repeat_key_duplicate two items in an @for list produced the same key.',
 				},
 				{
-					code: 'MARKLESS_ROW_PROP_VALUES_REBUILD_UNAVAILABLE',
-					title: '',
-					chip: 'error',
-					kind: 'build error',
-					guided: false,
-					words: ' markless_row_prop_values_rebuild_unavailable a markless build tooling error from @markless/bundler.',
-				},
-				{
 					code: 'MARKLESS_REPEAT_KEY_UNSTABLE',
 					title: '@for key must identify the item stably',
 					chip: 'error',
@@ -930,6 +922,14 @@ export const errorIndex: ErrorIndex = {
 					kind: 'runtime error',
 					guided: false,
 					words: 'a component in a position-keyed row has its own state markless_row_component_interactive a markless runtime error from @markless/web.',
+				},
+				{
+					code: 'MARKLESS_ROW_PROP_VALUES_REBUILD_UNAVAILABLE',
+					title: 'A list row’s value that mixes the row with page state needs Vite’s app builder',
+					chip: 'error',
+					kind: 'build error',
+					guided: false,
+					words: 'a list row’s value that mixes the row with page state needs vite’s app builder markless_row_prop_values_rebuild_unavailable a markless build tooling error from @markless/bundler.',
 				},
 				{
 					code: 'MARKLESS_ROW_SKIP_REBUILD_UNAVAILABLE',

@@ -87,7 +87,11 @@ export function marklessRowArmMint(
 		if (live.nodeType !== 1 || !repeat.rowTemplate?.branchSlots) return undefined;
 		return marklessThen(readers.get(repeat) ?? marklessRowSlotReader(renderData, repeat, graph!), (read) => {
 			const branches: ReadonlyArray<Branch> = repeat.rowTemplate!.branchSlots!,
-				old = branchValues(repeat, from[0], from[1], graph, read),
+				drawn = asDrawn(repeat, from, from[1]),
+				// Page state may have moved since, so a test the row was drawn by is asked for its value then.
+				readDrawn: RowSlotReader = (source, ...row) =>
+					drawn.propValues?.has(source) ? drawn.propValues.get(source) : read!(source, ...row),
+				old = branchValues(repeat, from[0], from[1], graph, read && readDrawn),
 				next = branchValues(repeat, input.item, input.rowIndex, graph, read),
 				moved = branches.filter((branch, at) => branch.drawnArms && old[at]![0] !== next[at]![0]);
 			if (moved.length === 0) return undefined;
@@ -106,7 +110,7 @@ export function marklessRowArmMint(
 				}),
 			};
 			return marklessThen(
-				renderComponentRow({ ...bare, ...asDrawn(repeat, from, from[1]) }),
+				renderComponentRow({ ...bare, ...drawn }),
 				(before) =>
 					marklessThen(renderComponentRow(bare), (after) => [
 						before,
