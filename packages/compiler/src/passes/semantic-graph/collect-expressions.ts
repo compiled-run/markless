@@ -37,6 +37,7 @@ import type {
 	FunctionParameterWrites,
 	ModuleFunctionWrites,
 	ParameterWrite,
+	PlainValue,
 	SemanticGraphBinding,
 	SemanticStateWrite,
 } from '../../artifacts.ts';
@@ -65,8 +66,21 @@ export function collectAssignment(node: AssignmentExpression, state: WalkState):
 		operation: 'assign',
 		assignmentOperator: operator === '=' ? undefined : operator,
 		valueSource: expressionSource(value, state.source),
+		...plainValueOf(value),
 		valueSpan: sourceSpan(value, state.filename),
 	});
+}
+
+function plainValueOf(expression: Node): { readonly plainValue?: PlainValue } {
+	const node = unwrapValueWrappers(expression);
+	if (node.type === 'Identifier') return node.name === 'undefined' ? { plainValue: {} } : {};
+	const negated = node.type === 'UnaryExpression' && node.operator === '-';
+	const literal = negated ? node.argument : node;
+	if (literal.type !== 'Literal' || 'regex' in literal || 'bigint' in literal) return {};
+	const { value } = literal;
+	if (typeof value === 'number')
+		return Number.isFinite(value) ? { plainValue: { value: negated ? -value : value } } : {};
+	return negated ? {} : { plainValue: { value } };
 }
 
 export function collectUpdate(node: UpdateExpression, state: WalkState): void {

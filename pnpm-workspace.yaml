@@ -32,7 +32,7 @@ catalogs:
     mime: ^4.1.2
     nitro: 3.0.26122300
     pathe: ^2.0.3
-    satteri: 0.6.3
+    satteri: 0.11.7
     ufo: ^1.6.4
     unenv: ^2.0.0-rc.25
     unstorage: ^2.0.0-beta.0
@@ -40,6 +40,7 @@ catalogs:
     zimmerframe: ^1.1.2
 
 overrides:
+  "@types/hast": 3.0.5
   "@types/node": 24.12.2
   # Each folder that lists vite-plus or vitest lists vite too: both need it as a peer, and without the entry pnpm may pick plain Vite.
   vite: npm:@voidzero-dev/vite-plus-core@8.4.5000

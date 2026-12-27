@@ -235,9 +235,10 @@ export function tracksSourcePublication(request: TransformRequest): boolean {
 	return !request.renderDataRequest && !request.clientRouteArtifact;
 }
 
-// A dev server compiles a module before it has seen every caller, so there any prop may change.
-function changingPropsOf({ internalOptions }: MarklessHookContext, source: string) {
-	return internalOptions.dev === true ? true : internalOptions.changingProps?.get(source);
+// A dev server compiles a module before it has seen every caller, so there any prop may change. A client build that compiles again for its callers starts from none; the server build uses what it found, or it would compile every file again.
+function changingPropsOf({ internalOptions: { changingProps, dev, joinedKeysRebuild } }: MarklessHookContext, source: string) {
+	if (dev === true) return true;
+	return changingProps || joinedKeysRebuild === true ? (changingProps?.get(source) ?? {}) : undefined;
 }
 
 /** What a module's own first transform compiles it with, for readers that need only its interface. */

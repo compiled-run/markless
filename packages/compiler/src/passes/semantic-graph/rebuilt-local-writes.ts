@@ -162,6 +162,19 @@ export function rebuiltLocalWrite(
 	return isChangedByStatic(node, parent, source) ? written() : null;
 }
 
+/** Whether running a statement again could change, through `reference`, a value the statement did not make. */
+export function mayChangeAgain(
+	reference: Identifier,
+	ancestors: ReadonlyArray<Node>,
+	init: Node,
+	source: string,
+): boolean {
+	const write = rebuiltLocalWrite(reference, ancestors, init, source);
+	if (!write?.call) return write !== null;
+	const method = memberUse(reference, ancestors).path.at(-1);
+	return !method || !Object.values(READS).some((reads) => reads.has(method));
+}
+
 /** The outermost member chain over `reference`, the names it goes through, and what holds it. */
 function memberUse(reference: Identifier, ancestors: ReadonlyArray<Node>) {
 	let node: Node = reference;

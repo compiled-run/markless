@@ -2,6 +2,12 @@
 
 Every published Markless package is released together under one version number; entries start at 0.2.0.
 
+## 0.30.0
+
+No user-facing changes in the released packages.
+
+[All 15 commits since v0.29.0](https://github.com/compiled-run/markless/compare/a65d947bd3948b2696a2e56d87d1ded6b06f1c3e...v0.30.0)
+
 ## 0.29.0
 
 ### @markless/bundler
