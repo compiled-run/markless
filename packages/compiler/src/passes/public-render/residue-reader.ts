@@ -1,3 +1,4 @@
+import type { Node } from '@markless/yuku/yuku';
 import { rowDrawnBranchIds } from '../row-chunk-plan.ts';
 import { componentCatchErrorNames } from './boundary-runner.ts';
 import { parseModule } from '../../js-ast.ts';
@@ -779,6 +780,13 @@ function componentResidueLocals(
 			.map((instance) => instance.localName),
 	);
 	const body = (componentAst && codeBlockOf(componentAst)?.body) ?? [];
+	const semantics = moduleSemantics(input.source.source, input.source.filename);
+	const isReassigned = (pattern: Node) =>
+		patternIdentifiers(pattern).some((local) =>
+			semantics.bindings
+				.find(({ declarations }) => declarations.some((id) => id.start === local.start))
+				?.references.some((reference) => reference.isWrite),
+		);
 	const candidates = body.flatMap(
 		(statement) => {
 			if (statement.type === 'FunctionDeclaration') {
@@ -792,31 +800,39 @@ function componentResidueLocals(
 						]
 					: [];
 			}
-			if (statement.type !== 'VariableDeclaration' || statement.kind !== 'const') return [];
+			if (statement.type !== 'VariableDeclaration') return [];
 			return statement.declarations.flatMap(({ id, init }) => {
+				if (!init || (statement.kind !== 'const' && isReassigned(id))) return [];
 				const name = getIdentifierName(id);
-				if (!name && init)
-					return patternIdentifiers(id).flatMap((local) => {
-						const alias = input.semanticGraph.aliases.find(
-							(candidate) =>
-								candidate.name === local.name &&
-								candidate.componentName === componentName &&
-								sharedNames.has(splitStaticGraphPath(candidate.target)[0] ?? ''),
-						);
-						return alias ? [{ name: alias.name, source: alias.target }] : [];
-					});
-				return name && init && !graphNames.has(name) && !sharedNames.has(name)
-					? [
-							{
-								name,
-								source: nodeSourceWithBuildResults(
-									init,
-									input.source.source,
-									input.semanticGraph.buildResultCalls,
-								),
-							},
-						]
-					: [];
+				const authored = (node: Node) =>
+					nodeSourceWithBuildResults(
+						node,
+						input.source.source,
+						input.semanticGraph.buildResultCalls,
+					);
+				if (name)
+					return !graphNames.has(name) && !sharedNames.has(name)
+						? [{ name, source: authored(init) }]
+						: [];
+				const names = patternIdentifiers(id).map((local) => local.name);
+				const shared = names.flatMap((local) => {
+					const alias = input.semanticGraph.aliases.find(
+						(candidate) =>
+							candidate.name === local &&
+							candidate.componentName === componentName &&
+							sharedNames.has(splitStaticGraphPath(candidate.target)[0] ?? ''),
+					);
+					return alias ? [{ name: alias.name, source: alias.target }] : [];
+				});
+				if (shared.length > 0) return shared;
+				// One value holds every name of the pattern, so its initializer runs once.
+				const parts = `marklessParts${id.start}`;
+				return [
+					{ name: parts, source: `((${authored(id)})=>({${names.join(',')}}))(${authored(init)})` },
+					...names
+						.filter((local) => !graphNames.has(local))
+						.map((local) => ({ name: local, source: `${parts}.${local}` })),
+				];
 			});
 		},
 	);

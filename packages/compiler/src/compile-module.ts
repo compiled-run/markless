@@ -656,6 +656,9 @@ function defaultRunnableCompilerPasses(): ReadonlyArray<RunnableCompilerPassDefi
 						blockCancels:
 							(inputs.semanticGraph as SemanticGraphArtifact).moduleGraphInterface
 								.blockCancels !== undefined,
+						closedRowLists:
+							(inputs.semanticGraph as SemanticGraphArtifact).moduleGraphInterface
+								.closedRowLists === true,
 						blockingTry:
 							(inputs.semanticGraph as SemanticGraphArtifact).moduleGraphInterface
 								.asyncPlanes?.blocking === true,
@@ -871,6 +874,8 @@ function parserErrorSpan(
  * still emit, and their tests assert on that emitted source.
  */
 const unserveableDiagnosticCodes: ReadonlySet<string> = new Set([
+	// Its elements would be copied out as they stand, which no JavaScript parser reads.
+	'MARKLESS_COMPONENT_BLOCK_SPELLING',
 	'MARKLESS_PARSE_ERROR',
 	'MARKLESS_SHARED_CALL_UNBOUND',
 	// A plain `else` leaves the alternative as literal text plus a swallowed

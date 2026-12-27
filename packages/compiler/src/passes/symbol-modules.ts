@@ -118,6 +118,7 @@ import { asyncRunnerScopeNames } from './capture-semantics.ts';
 import { componentsSeedingShared, componentsWithLiveShared, componentsWithRows, componentsWithWidgets } from './semantic-graph/idle-records.ts';
 import { importedEdgeComponent } from './link/component-target.ts';
 import { readRoot } from './semantic-graph/collect-expressions.ts';
+import { slotChunkIds } from './semantic-graph/slot-chunks.ts';
 import { createSourceMemo, moduleSemantics } from './semantic-graph/shared-ast.ts';
 import { collectModuleImports, valueModuleImports } from './semantic-graph/imports.ts';
 import { readsFollowedPageQuery } from './semantic-graph/page-query-reads.ts';
@@ -1960,15 +1961,6 @@ function* armSlots(
 	}
 }
 
-// The chunks a slot renders in the same component: arms, rows, projected children, an element's own content.
-export function slotChunkIds(slot: RenderDataArtifact['chunks'][number]['slots'][number]): ReadonlyArray<string> {
-	if (slot.kind === 'child-component') return slot.projectionChunkId ? [slot.projectionChunkId] : [];
-	if (slot.kind === 'branch') return slot.armTemplateIds;
-	if (slot.kind === 'repeat') return [slot.rowTemplateId, ...(slot.emptyTemplateId ? [slot.emptyTemplateId] : [])];
-	if (slot.kind === 'async') return Object.values(slot.armTemplateIds).flatMap((arm) => (arm ? [arm] : []));
-	return slot.kind === 'dynamic-host' ? [slot.childChunkId] : [];
-}
-
 // A computed over props counts as one, except an async one (a save or retry reads it again) or one over a query its page follows in place.
 export function readsOnlyCallerProps(
 	read: { readonly graphNodeId: string; readonly path: ReadonlyArray<string> },
@@ -2205,6 +2197,8 @@ function renderChunkParts(
 				continue;
 			}
 			if (slot.kind === 'repeat') {
+				// List ids count up per module, so an imported child's id would name one of this module's lists.
+				if (child?.imported) return refuse(`<${child.componentName}> shows a list`);
 				const repeat = renderData.repeats.find(
 					(candidate) => candidate.repeatId === slot.repeatId,
 				);
@@ -6321,7 +6315,7 @@ export function buildEventHandlerEmission(
 	const isAsync =
 		!importedReference &&
 		(symbol.source.trimStart().startsWith('async ') ||
-			input.captureSlots.some(callbackCaptureSlot));
+			input.captureSlots.some((slot) => resolvedCallbackSlotRoute(slot) !== undefined));
 	const bodyStatements = !catchRunner
 		? carried.bodyStatements
 		: isAsync
@@ -6956,9 +6950,7 @@ function eventHandlerAuthoredStatements(
 	if (directCallbackSlot) {
 		return [
 			returnStatementNode(
-				awaitNode(
-					callbackSlotInvokeNode(directCallbackSlot, [memberChainNode('context.event')]),
-				),
+				callbackCallNode(directCallbackSlot, [memberChainNode('context.event')]),
 			),
 		];
 	}
@@ -7475,11 +7467,9 @@ function captureInvocationNode(node: Node, rewrite: EventHandlerRewrite): Expres
 	const slot = rewrite.callbackSlots.find((candidate) => candidate.source === calleeText);
 	if (!slot) return null;
 
-	return awaitNode(
-		callbackSlotInvokeNode(
-			slot,
-			node.arguments.map((argument) => rewriteCaptureArgumentNode(argument, undefined, rewrite)),
-		),
+	return callbackCallNode(
+		slot,
+		node.arguments.map((argument) => rewriteCaptureArgumentNode(argument, undefined, rewrite)),
 	);
 }
 
@@ -7544,6 +7534,12 @@ function captureInvokeNode(
 		invocation,
 		identifierNode('undefined'),
 	);
+}
+
+// A callback a composing module bound answers in place; a slot this module resolved itself may still be loading.
+function callbackCallNode(slot: CaptureSlot, args: ReadonlyArray<Argument>): Expression {
+	const call = callbackSlotInvokeNode(slot, args);
+	return resolvedCallbackSlotRoute(slot) ? awaitNode(call) : call;
 }
 
 /**

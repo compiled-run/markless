@@ -1,0 +1,17 @@
+import { computed, shared, state } from '@markless/core';
+
+const seat = shared(
+	() => {
+		const s = state({ off: false });
+		return { ...s };
+	},
+	{ scope: 'subtree' },
+);
+
+export function Seat({ name, off }: { name: string; off: boolean }) @{
+	const w = seat();
+	w.off = off;
+	const word = computed(() => (w.off ? 'off' : 'on'));
+
+	<p data-seat aria-disabled={w.off ? 'true' : 'false'}>{name} {word}</p>
+}

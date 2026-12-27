@@ -15,6 +15,7 @@ import type {
 	SourceSpan,
 } from '../../artifacts.ts';
 import type { FrameworkApiName } from './imports.ts';
+import type { UndeclaredCall } from './state-advice.ts';
 import type { UnwiredReason } from './static-repeat-lift.ts';
 import type { PendingElementHandleIdref, WalkState } from './types.ts';
 
@@ -210,6 +211,8 @@ export function handlerReadsRenderLocalDiagnostic(input: {
 	readonly filename: string;
 	// A handler named by the local itself, with the reason its function cannot be rebuilt.
 	readonly unroutable?: { readonly why: string; readonly rewrite: string };
+	/** `let count = state(0)` when the handler's variable is one that changes. */
+	readonly asState?: string | null;
 }): SemanticGraphDiagnostic {
 	return semanticGraphDiagnostic({
 		code: 'MARKLESS_HANDLER_READS_RENDER_LOCAL',
@@ -219,7 +222,27 @@ export function handlerReadsRenderLocalDiagnostic(input: {
 			input.unroutable?.why ??
 			'A handler runs in the browser from graph reads, props, and module values. A `const` local built only from those is recomputed in place; any other local has no value the browser can reach.',
 		span: sourceSpan(input.handler, input.filename),
-		suggestion: input.unroutable?.rewrite ?? `Declare \`${input.localName}\` as \`const ${input.localName} = ...\` built only from module values, props, and state; move it to module scope; or make it state: \`const ${input.localName} = state(...)\`.`,
+		suggestion: input.unroutable?.rewrite ?? (input.asState ? `Declare it as \`${input.asState}\`, with \`state\` from \`@markless/core\`. Assigning to \`${input.localName}\` then changes the page.` : `Declare \`${input.localName}\` as \`const ${input.localName} = ...\` built only from module values, props, and state; move it to module scope; or make it state: \`const ${input.localName} = state(...)\`.`),
+		docsUrl: 'https://markless.dev/errors/MARKLESS_HANDLER_READS_RENDER_LOCAL',
+	});
+}
+
+export function undeclaredCallDiagnostic(input: {
+	readonly handlerLabel: string;
+	readonly localName: string;
+	readonly undeclared: UndeclaredCall;
+	readonly filename: string;
+}): SemanticGraphDiagnostic {
+	const { call, callee, changes } = input.undeclared;
+	return semanticGraphDiagnostic({
+		code: 'MARKLESS_HANDLER_READS_RENDER_LOCAL',
+		title: 'A handler reads a component-body local the browser cannot recompute',
+		message: `This file neither declares nor imports \`${callee}\`, and the \`${input.handlerLabel}\` handler reads \`${input.localName}\` from its result.`,
+		why: 'The component body runs once, during the initial render. A handler runs later, in the browser, and reads state, props and module values.',
+		span: sourceSpan(call, input.filename),
+		suggestion: changes
+			? `For a value that changes, write \`${changes.spelled}\`, with \`state\` from \`@markless/core\`. Assign to \`${changes.name}\` where you call \`${changes.by}\`.`
+			: `Import \`${callee}\` or declare it in this file. If it is a global of the browser, call it inside the handler.`,
 		docsUrl: 'https://markless.dev/errors/MARKLESS_HANDLER_READS_RENDER_LOCAL',
 	});
 }
@@ -241,7 +264,7 @@ export function handlerWritesRenderLocalDiagnostic(input: {
 		message: `The \`${input.handlerLabel}\` handler ${how}. \`${input.localName}\` is a const of the component body, and the browser builds it again from its definition each time the handler runs, so any change would be lost before the next run.`,
 		why: 'The component body runs only during the initial render. A handler that reads a body const carries its definition and builds a fresh copy when it runs; only state() keeps a value between runs. A method the compiler cannot prove only reads the value counts as a change.',
 		span: sourceSpan(input.handler, input.filename),
-		suggestion: `Keep data that changes in state(): \`const ${input.localName} = state(...)\`, and assign a new value to it, for example a copy with the change applied.`,
+		suggestion: `Keep data that changes in state(): \`let ${input.localName} = state(...)\`, and assign a new value to it, for example a copy with the change applied.`,
 		docsUrl: 'https://markless.dev/errors/MARKLESS_HANDLER_WRITES_RENDER_LOCAL',
 	});
 }
@@ -352,6 +375,32 @@ export function componentSpreadUnsupportedDiagnostic(input: {
 			"Spread the rest binding of this component's own props (`function Part({ known, ...rest })` then `<Child {...rest} />`), or write the props you mean out by name on the tag.",
 		docsUrl: 'https://markless.dev/errors/MARKLESS_COMPONENT_SPREAD_UNSUPPORTED',
 	});
+}
+
+export function componentBlockSpellingDiagnostic(input: {
+	readonly name: string | null;
+	readonly spelled: string;
+	/** The name to use it by, where its own is in lower case. */
+	readonly tag: string | null;
+	readonly node: SourceNode;
+	readonly filename: string;
+}): SemanticGraphDiagnostic {
+	const use = input.tag ? ` Then write \`<${input.tag} />\` where it should show.` : '';
+	return {
+		code: 'MARKLESS_COMPONENT_BLOCK_SPELLING',
+		severity: 'error',
+		phase: 'semantic-graph',
+		title: 'A component is missing the `@` before its `{`',
+		message: `Write \`@{\` to make ${input.name ? `\`${input.name}\`` : 'this function'} a component. Without the \`@\` it is an ordinary function, which cannot show an element.`,
+		why: 'The body of a component stands in `@{ }`: first its code, then the one element it shows. That element is not returned.',
+		primarySpan: sourceSpan(input.node, input.filename),
+		passId: 'tsrx-semantic-graph',
+		artifactKeys: ['semanticGraph'],
+		suggestions: [
+			{ message: `Write \`${input.spelled}\`, with the element last and without \`return\`.${use}` },
+		],
+		docsUrl: 'https://markless.dev/errors/MARKLESS_COMPONENT_BLOCK_SPELLING',
+	};
 }
 
 export function componentTagUnresolvedDiagnostic(input: {

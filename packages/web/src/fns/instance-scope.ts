@@ -394,23 +394,20 @@ export function marklessIslandSpacedSymbol(
 ): ResumeSymbol {
 	const island = ISLAND_SEGMENT.exec(symbolPrefix)?.[0];
 	if (!island) return symbol;
+	const onIsland = (symbolId: string) =>
+		ISLAND_SEGMENT.test(symbolId) ? symbolId : island + symbolId;
 	const spaced: ResumeSymbol = (context: ResumeSymbolContext) => {
-		const invokeSymbol = context.invokeSymbol;
-		return symbol(
-			invokeSymbol
-				? {
-						...context,
-						invokeSymbol: (symbolId, invokeContext) =>
-							invokeSymbol(
-								ISLAND_SEGMENT.test(symbolId) ? symbolId : island + symbolId,
-								invokeContext,
-							),
-					}
-				: context,
-		);
+		const { invokeSymbol, loadSymbol } = context;
+		return symbol({
+			...context,
+			...(invokeSymbol && {
+				invokeSymbol: (symbolId, invokeContext) => invokeSymbol(onIsland(symbolId), invokeContext),
+			}),
+			...(loadSymbol && { loadSymbol: (symbolId) => loadSymbol(onIsland(symbolId)) }),
+		});
 	};
 	if (composedSymbols.has(symbol)) composedSymbols.add(spaced);
-	return spaced;
+	return Object.assign(spaced, { marklessCalls: symbol.marklessCalls });
 }
 
 export function marklessInstanceScopedLoadSymbol(
@@ -482,7 +479,11 @@ function scopeSymbol(symbol: ResumeSymbol, instancePath: string): ResumeSymbol {
 				: {}),
 		});
 	};
-	return Object.assign(scoped, { marklessScopedBase: symbol, marklessScopedPath: instancePath });
+	return Object.assign(scoped, {
+		marklessScopedBase: symbol,
+		marklessScopedPath: instancePath,
+		marklessCalls: symbol.marklessCalls,
+	});
 }
 
 /**

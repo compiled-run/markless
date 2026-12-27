@@ -2,8 +2,8 @@
 import type { ErrorIndex } from './types.ts';
 
 export const errorIndex: ErrorIndex = {
-	total: 377,
-	guided: 69,
+	total: 379,
+	guided: 70,
 	groups: [
 		{
 			area: 'state',
@@ -1172,6 +1172,14 @@ export const errorIndex: ErrorIndex = {
 					words: 'a component calls a function prop while it renders markless_component_prop_called_in_render a component calls a function it received as a prop while it renders.',
 				},
 				{
+					code: 'MARKLESS_COMPONENT_BLOCK_SPELLING',
+					title: 'A component is missing its @',
+					chip: 'error',
+					kind: 'compile error',
+					guided: true,
+					words: 'a component is missing its @ markless_component_block_spelling a component starts with { instead of @{.',
+				},
+				{
 					code: 'MARKLESS_COMPONENT_ROOT_CONDITIONAL',
 					title: 'A component returns markup from two places',
 					chip: 'error',
@@ -2114,6 +2122,14 @@ export const errorIndex: ErrorIndex = {
 					kind: 'runtime error',
 					guided: false,
 					words: 'a new list row is empty markless_repeat_row_mint_empty a markless runtime error from @markless/web.',
+				},
+				{
+					code: 'MARKLESS_CLOSED_ROW_LISTS_REBUILD_UNAVAILABLE',
+					title: 'A new row with a list in a closed @if needs Vite’s app builder to work',
+					chip: 'warning',
+					kind: 'build warning',
+					guided: false,
+					words: 'a new row with a list in a closed @if needs vite’s app builder to work markless_closed_row_lists_rebuild_unavailable a markless build tooling warning from @markless/bundler.',
 				},
 				{
 					code: 'MARKLESS_COMPILED_RECORDS_MISSING',
