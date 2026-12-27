@@ -42,25 +42,23 @@ test('an empty value served no node, so the first write puts one in its place', 
 	expect(last.childNodes.map((node) => node.name)).toEqual(['i', '#new']);
 });
 
-test('a write to text inside a @try that is not showing its content stays off the page', () => {
-	const page = (away: boolean, ...inside: string[]) => {
-		const made = host('b', '<!--', ...inside, '-->', '#after');
-		for (const node of made.childNodes)
-			if (node.name === '<!--' || node.name === '-->') Object.assign(node, { nodeType: 8, marklessTryAway: away });
+test('text straight in a @try block is written only while its own part shows', () => {
+	const page = (...inside: { name: string; nodeType: number; data?: string }[]) => {
+		const made = host('b');
+		made.childNodes.push({ name: '<!--', nodeType: 8 }, ...inside, { name: '-->', nodeType: 8 });
 		return made;
 	};
-	const names = (made: ReturnType<typeof host>) => made.childNodes.map((node) => node.name);
-	for (const at of [3, -3]) {
-		const waiting = page(true);
-		expect(marklessTryText(waiting, at)).toMatchObject({ name: '#new' });
-		expect(names(waiting)).toEqual(['b', '<!--', '-->', '#after']);
+	const mark = { name: '#mark', nodeType: 8, data: 't:1' };
+	const shown = page(mark, { name: '#text', nodeType: 3 });
+	expect(marklessTryText(shown, 't:1')).toBe(shown.childNodes[3]);
+	const empty = page(mark);
+	marklessTryText(empty, 't:1');
+	expect(empty.childNodes.map((node) => node.name)).toEqual(['b', '<!--', '#mark', '#new', '-->']);
+	for (const other of [page(), page({ name: '#loading', nodeType: 3 })]) {
+		const before = [...other.childNodes];
+		expect(before).not.toContain(marklessTryText(other, 't:1'));
+		expect(other.childNodes).toEqual(before);
 	}
-	const caught = page(true, 'i', '#sorry');
-	expect(marklessTryText(caught, 3)).not.toBe(caught.childNodes[3]);
-	const shown = page(false, 'i', '#text');
-	expect(marklessTryText(shown, 3)).toBe(shown.childNodes[3]);
-	expect(marklessTryText(shown, -3)).toBe(shown.childNodes[3]);
-	expect(marklessTryText(page(true), -1)).toMatchObject({ name: '#after' });
 });
 
 function siblings(...names: string[]) {

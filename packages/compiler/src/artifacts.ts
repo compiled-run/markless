@@ -2078,8 +2078,8 @@ export type SemanticTemplateRead = {
 	readonly armScopeBranchSiteId?: string;
 	// The @try whose arm body holds this read with no host of its own; the arm re-renders on refresh.
 	readonly armScopeBoundaryId?: string;
-	// Text straight inside a @try, placed in the element around the block: it is there only while the block shows its content.
-	readonly placedInTry?: true;
+	// Text straight inside a part of a @try block: the comment in front of it, on the page only while the block shows that part.
+	readonly asyncArmMark?: string;
 	// The component edge whose children hold this read directly. It is projected
 	// into that child, so this module owns no element for it to write.
 	readonly projectedComponentEdgeId?: string;
@@ -3204,8 +3204,8 @@ export type PlannedSymbol =
 			readonly target: PayloadArenaArtifact['view']['domUpdates'][number]['target'];
 			/** The edge whose content holds this text: the child's element shows it, and the record says which one. */
 			readonly contentOfEdgeId?: string;
-			/** The text stands straight inside a @try, so a write first asks whether the block shows its content. */
-			readonly placedInTry?: true;
+			/** The text stands straight inside a part of a @try block, behind this comment while that part shows. */
+			readonly asyncArmMark?: string;
 	  }
 	| {
 			readonly id: string;

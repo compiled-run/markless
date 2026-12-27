@@ -153,8 +153,6 @@ test('a settle in flight when the runtime is disposed commits nothing and flushe
 	vi.useRealTimers();
 	const boundary = {
 		id: 'report',
-		startAnchor: { nodeType: 8 },
-		endAnchor: { nodeType: 8 },
 		runnerGraphNodeId: 'computed:report',
 		initiallyServedArm: ASYNC_BOUNDARY_ARM.try,
 		updateSymbolId: 'symbol:update',

@@ -22,14 +22,16 @@ export default function Page() @{
 
 function Note({ id }: { id: number }) @{
 	const title = computed(async () => answer(id));
+	let looks = state(0);
 	const author = computed(async () => after(300, `author ${id}`));
 
 	<section>
+		<button data-look onClick={() => looks++}>Look</button>
 		<div data-head>
 			@try {
 				<><b>Note</b> {title} (#{id}) <i>{author}</i></>
 			} @pending {
-				<><b>Wait</b> loading</>
+				<><b>Wait</b> loading #{id}, look {looks}</>
 			} @catch {
 				<><b>Sorry</b> not found</>
 			}

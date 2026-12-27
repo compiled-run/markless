@@ -26,7 +26,17 @@ for (const [mode, show] of [
 		click('[data-open]');
 		await expect.poll(() => seen.at(-1), { timeout: 10_000 }).toContain('author 1');
 		await new Promise((resolve) => setTimeout(resolve, 100));
-		expect(seen).toEqual(['Wait loading', 'Note note 1 (#1) author 1']);
+		expect(seen).toEqual(['Wait loading #1, look 0', 'Note note 1 (#1) author 1']);
+	});
+
+	test(`${mode}: text straight in a shown @pending follows its value`, async () => {
+		await show();
+		const seen = watchHead();
+		click('[data-open]');
+		await expect.poll(() => seen.at(-1), { timeout: 10_000 }).toContain('Wait loading');
+		click('[data-look]');
+		await expect.poll(() => seen, { timeout: 10_000 }).toContain('Wait loading #1, look 1');
+		await expect.poll(() => seen.at(-1), { timeout: 10_000 }).toBe('Note note 1 (#1) author 1');
 	});
 
 	test(`${mode}: a shown @catch keeps its own text when a value the @try prints changes`, async () => {
@@ -36,7 +46,7 @@ for (const [mode, show] of [
 		const seen = watchHead();
 		click('[data-missing-next]');
 		await new Promise((resolve) => setTimeout(resolve, 500));
-		expect(seen.filter((text) => text !== 'Sorry not found' && text !== 'Wait loading')).toEqual([]);
+		expect(seen.filter((text) => text !== 'Sorry not found' && !text.startsWith('Wait loading'))).toEqual([]);
 		expect(document.querySelector('[data-head]')!.textContent).toBe('Sorry not found');
 	});
 }
