@@ -14,15 +14,23 @@ function Field({ n }: { n: number }) @{
 	<li><input /><b>{n}</b></li>
 }
 
-function Badge({ n }: { n: number }) @{ <b title={'n' + n}>{n}</b> }
+function Badge({ n, told }: { n: number; told: (n: number) => void }) @{
+	<button type="button" data-badge title={'n' + n} onClick={() => told(-n)}>{n}</button>
+}
 
-function Nested({ item }: { item: Item }) @{
-	<li class={item.n > 2 ? 'big' : 'small'}><input /><Badge n={item.n} /></li>
+function Nested({ item, told }: { item: Item; told: (n: number) => void }) @{
+	<li class={item.n > 2 ? 'big' : 'small'}><input /><Badge n={item.n} told={told} /></li>
 }
 
 function Tells({ item, told }: { item: Item; told: (n: number) => void }) @{
 	<li><input /><button type="button" data-tell onClick={() => told(item.n)}>{item.n}</button></li>
 }
+
+function Plain({ item }: { item: Item }) @{
+	<li><input /><Inner n={item.n} /></li>
+}
+
+function Inner({ n }: { n: number }) @{ <b>{n}</b> }
 
 function Mixed({ item, unit }: { item: Item; unit: string }) @{
 	const twice = item.n * 2;
@@ -40,7 +48,8 @@ export default function Page() @{
 		<ul data-list="pressed">@for (const item of items; key item.id) { <Pressed item={item} bump={() => item.n++} /> }</ul>
 		<ul data-list="shown">@for (const item of items; key item.id) { <Shown item={item} /> }</ul>
 		<ul data-list="field">@for (const item of items; key item.id) { <Field n={item.n} /> }</ul>
-		<ul data-list="nested">@for (const item of items; key item.id) { <Nested item={item} /> }</ul>
+		<ul data-list="nested">@for (const item of items; key item.id) { <Nested item={item} told={(n) => (told = n)} /> }</ul>
+		<ul data-list="plain">@for (const item of items; key item.id) { <Plain item={item} /> }</ul>
 		<ul data-list="tells">@for (const item of items; key item.id) { <Tells item={item} told={(n) => (told = n)} /> }</ul>
 		<ul data-list="mixed">@for (const item of items; key item.id) { <Mixed item={item} unit="pcs" /> }</ul>
 	</main>
