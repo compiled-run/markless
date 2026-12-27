@@ -45,8 +45,8 @@ const SOURCE = /^packages\/(?:headless\/)?[^/]+\/src\//;
 const TEST = /\.(?:test|spec|browser|sr|voiceover|nvda)\.[cm]?[jt]sx?$/;
 /** `create-markless` writes a new app to disk, so the rule lets it use Node. */
 const MAY_USE_NODE = 'packages/cli/src/';
-/** The one file that may use the host's own features to make a build faster; null while there is none. */
-export const HOST_FILE: string | null = null;
+/** The one file that may use the host's own features to make a build faster. */
+export const HOST_FILE: string | null = 'packages/router/src/vite/compress-host.ts';
 
 const TYPE_RULE_TEXT: Readonly<Record<TypeRule, string>> = {
 	any: 'any',

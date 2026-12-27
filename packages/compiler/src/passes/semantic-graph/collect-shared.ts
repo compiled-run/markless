@@ -59,12 +59,26 @@ import {
 	sharedReferenceOutsideComponentDiagnostic,
 	sharedReferenceShadowedDiagnostic,
 	sharedSeedUnresolvedValueDiagnostic,
+	sharedSetterDiagnostic,
+	sharedImportUnknownDiagnostic,
+	sharedThisDiagnostic,
+	sharedReturnsTwiceDiagnostic,
 	unboundCallbackSlotDiagnostic,
 	unboundSharedCallDiagnostic,
 	unnamedSharedReturnDiagnostic,
 } from './diagnostics.ts';
-import { collectComputedBinding,
-	enclosingFunctionLocals } from './collect-state.ts';
+import { collectGraphDependencies } from './collect-async.ts';
+import { collectComputedBinding, declareComputed, enclosingFunctionLocals } from './collect-state.ts';
+import {
+	factoryLocals,
+	hidesNamesOf,
+	isConstantValue,
+	localsUsedBy,
+	methodSource,
+	moduleFunctionName,
+	readsOwnThis,
+	type FactoryLocal,
+} from './shared-factory-locals.ts';
 import { collectExpressionReads, resolvedSymbolAt } from './collect-expressions.ts';
 import { getCallName, getFrameworkApiForCall, isFrameworkApiName } from './imports.ts';
 import { ownedProgram, type ModuleBinding, type ModuleSemantics } from './shared-ast.ts';
@@ -1100,7 +1114,9 @@ function methodSpanTest(
 	definition: SemanticSharedDefinition,
 ): (span: SourceSpan | undefined) => boolean {
 	const methodSpans = (definition.returnProperties ?? []).flatMap((property) =>
-		property.kind === 'method' && property.sourceSpan ? [property.sourceSpan] : [],
+		property.kind === 'method' && property.sourceSpan
+			? [property.sourceSpan, ...(property.usedSpans ?? [])]
+			: [],
 	);
 	return (span) =>
 		span !== undefined &&
@@ -1195,6 +1211,7 @@ export function collectSharedFactoryGraph(
 
 		const previousSharedDefinitionId = state.currentSharedDefinitionId;
 		state.currentSharedDefinitionId = definition.id;
+		state.currentFactoryLocals = factoryLocals(declaration.factory, state);
 		walk(body, state);
 		// An inline `computed()` in the returned literal declares a factory-scoped
 		// node, so the definition stays current through return collection too.
@@ -1204,6 +1221,7 @@ export function collectSharedFactoryGraph(
 			state,
 		});
 		state.currentSharedDefinitionId = previousSharedDefinitionId;
+		state.currentFactoryLocals = new Map();
 		giveWidgetIdentityCell(definition, state);
 		reportUnnamedSharedReturn({ factory: declaration.factory, definition, state });
 		reportUnresolvedSharedSeeds({ factory: declaration.factory, definition, state });
@@ -1866,16 +1884,26 @@ function collectSharedReturnProperties(input: {
 }): SemanticSharedReturnProperty[] {
 	const returns = input.factory ? returnedExpressions(input.factory) : [];
 	if (returns.length === 0) return [];
+	if (returns.length > 1) {
+		const name = input.state.graph.sharedDefinitions.find(({ id }) => id === input.definitionId)?.name ?? '';
+		input.state.graph.diagnostics.push(
+			sharedReturnsTwiceDiagnostic(name, sourceSpan(returns[1]!, input.state.filename)),
+		);
+	}
 
 	const seeds = factorySeedObjects(input.factory, input.state);
+	const locals = input.state.currentFactoryLocals;
 	const properties: SemanticSharedReturnProperty[] = [];
-	for (const returned of returns) {
+	for (const argument of returns) {
+		const named = locals.get(getIdentifierName(argument) ?? '');
+		const returned = named?.kind === 'object' ? named.node : argument;
 		if (returned.type === 'ObjectExpression') {
 			properties.push(
 				...collectReturnedObjectProperties({
 					node: returned,
 					definitionId: input.definitionId,
 					seeds,
+					locals,
 					state: input.state,
 				}),
 			);
@@ -2058,6 +2086,7 @@ function collectReturnedObjectProperties(input: {
 	readonly node: ObjectExpression;
 	readonly definitionId: string;
 	readonly seeds: ReadonlyMap<string, ObjectExpression>;
+	readonly locals: ReadonlyMap<string, FactoryLocal>;
 	readonly state: WalkState;
 }): SemanticSharedReturnProperty[] {
 	const properties: SemanticSharedReturnProperty[] = [];
@@ -2082,27 +2111,87 @@ function collectReturnedObjectProperties(input: {
 		const name = propertyKey(property);
 		if (!name) continue;
 
-		const { value } = property;
-		const propertySource = expressionSource(property, input.state.source);
+		const authored = property.value;
 
-		if (isFunctionExpressionNode(value)) {
+		if (property.kind === 'set') {
+			input.state.graph.diagnostics.push(sharedSetterDiagnostic(name, property, input.state.filename));
+			continue;
+		}
+		const self = isFunctionExpressionNode(authored) ? readsOwnThis(authored.body) : undefined;
+		if (self) {
+			input.state.graph.diagnostics.push(
+				sharedThisDiagnostic(name, property.kind === 'get', self, input.state.filename),
+			);
+			continue;
+		}
+		if (property.kind === 'get' && isFunctionExpressionNode(authored)) {
+			if (!authored.body) continue;
+			const returned = onlyReturn(authored);
+			const path = returned && resolveGraphPath(expressionSource(returned, input.state.source), bindings, aliases);
+			properties.push(
+				path
+					? {
+							kind: 'graph',
+							name,
+							source: expressionSource(returned, input.state.source),
+							graphNodeId: path.binding.id,
+							path: path.path,
+							sourceSpan: sourceSpan(returned, input.state.filename),
+						}
+					: derivedProperty(name, authored.body, input),
+			);
+			continue;
+		}
+
+		const named = input.locals.get(getIdentifierName(authored) ?? '');
+		const value = named?.kind === 'function' || named?.kind === 'value' ? named.node : authored;
+		const propertySource = expressionSource(property, input.state.source);
+		const outside = named ? undefined : moduleFunctionName(authored, input.state);
+		if (outside === 'unknown') {
+			input.state.graph.diagnostics.push(
+				sharedImportUnknownDiagnostic(name, getIdentifierName(authored) ?? name, property, input.state.filename),
+			);
+			continue;
+		}
+		if (outside) {
+			properties.push({
+				kind: 'method',
+				name,
+				source: `${name}(...values) { return ${outside.name}(...values); }`,
+				sourceSpan: sourceSpan(property, input.state.filename),
+			});
+			continue;
+		}
+
+		if (isFunctionNode(value)) {
+			const used = localsUsedBy(value, input.locals, input.state);
+			const rewritten = used.length > 0 || named !== undefined || value.body?.type !== 'BlockStatement';
 			// A method is inlined into every handler that calls it, so every read
 			// in its body must resolve to a graph node. The generic walk only
 			// records reads at assignment sites, which leaves a method local
 			// (`const next = s.checked !== true`) closing over the factory local.
-			collectExpressionReads(value.body,input.state);
+			const reads = [value, ...used.map((entry) => entry.node)];
+			for (const node of reads)
+				collectExpressionReads(
+					isFunctionNode(node) ? node.body : node,
+					input.state,
+				);
 			const facts = NATIVE_FACTS ? input.state.nativeFacts : null;
 			const nativeStatements = facts ? nativeCollectors(facts).handlerStatements(value) : undefined;
-			const globalNames = unboundReferenceNames(input.state, value);
-			const factoryLocals = enclosingFunctionLocals(value, input.state);
+			const globalNames = [
+				...new Set(reads.flatMap((node) => unboundReferenceNames(input.state, node))),
+			].sort();
+			const unreachable = enclosingFunctionLocals(reads, input.state, used);
+			const usedSpans = used.flatMap((entry) => sourceSpan(entry.node, input.state.filename) ?? []);
 			properties.push({
 				kind: 'method',
 				name,
-				source: propertySource,
-				sourceSpan: sourceSpan(property, input.state.filename),
-				...(value.async ?{ async: true as const } : {}),
+				source: rewritten ? methodSource(name, value, used, input.state) : propertySource,
+				sourceSpan: sourceSpan(named ? value : property, input.state.filename),
+				...(usedSpans.length > 0 ? { usedSpans } : {}),
+				...(value.async ? { async: true as const } : {}),
 				...(globalNames.length > 0 ? { globalNames } : {}),
-				...(factoryLocals.length > 0 ? { factoryLocals } : {}),
+				...(unreachable.length > 0 ? { factoryLocals: unreachable } : {}),
 				...(nativeStatements
 					? { nativeStatements, parameters: nativeCollectors(facts!).parameterNames(value) }
 					: {}),
@@ -2145,7 +2234,11 @@ function collectReturnedObjectProperties(input: {
 		}
 
 		const resolved = resolveGraphPath(valueSource, bindings, aliases);
-		if (!resolved) continue;
+		if (!resolved) {
+			if (isConstantValue(value, input.locals, input.state) || collectGraphDependencies(value, input.state).length > 0)
+				properties.push(derivedProperty(name, value, input));
+			continue;
+		}
 
 		properties.push({
 			kind: 'graph',
@@ -2158,6 +2251,64 @@ function collectReturnedObjectProperties(input: {
 	}
 
 	return properties;
+}
+
+// `get total() { return count * 2; }` and `total: count * 2` follow the state they read, as a computed() does.
+function derivedProperty(
+	name: string,
+	value: Node,
+	input: {
+		readonly locals: ReadonlyMap<string, FactoryLocal>;
+		readonly definitionId: string;
+		readonly state: WalkState;
+	},
+): SemanticSharedReturnProperty {
+	const { state } = input;
+	const module = state.semantic();
+	// `get LIMIT() { return LIMIT; }` reads the file's name, not itself.
+	const taken =
+		state.graph.graphBindings.some(
+			(binding) => binding.sharedDefinitionId === input.definitionId && binding.name === name,
+		) ||
+		module.references.some(
+			({ binding, node }) =>
+				binding?.scope === module.rootScope &&
+				binding.name === name &&
+				node.start >= value.start &&
+				node.end <= value.end,
+		);
+	const used = localsUsedBy(value, input.locals, state);
+	const text = expressionSource(value, state.source);
+	const helpers = used.map(({ source }) => source).join(' ');
+	const binding = declareComputed({
+		name: taken ? `${name}$returned` : name,
+		functionSource:
+			value.type === 'BlockStatement'
+				? helpers && hidesNamesOf(value, used, state)
+					? `() => {${helpers} return (() => ${text})(); }`
+					: `() => {${helpers} ${text.slice(1)}`
+				: helpers
+					? `() => {${helpers} return (${text}); }`
+					: `() => (${text})`,
+		declarationKind: 'const',
+		reads: [value, ...used.map((entry) => entry.node)],
+		held: used,
+		state,
+	});
+	return {
+		kind: 'graph',
+		name,
+		source: text,
+		graphNodeId: binding.id,
+		path: [],
+		sourceSpan: sourceSpan(value, state.filename),
+	};
+}
+
+function onlyReturn({ body }: FunctionExpressionNode): Expression | null | undefined {
+	if (body?.type !== 'BlockStatement') return undefined;
+	const [statement, more] = body.body;
+	return statement?.type === 'ReturnStatement' && !more ? statement.argument : undefined;
 }
 
 /**

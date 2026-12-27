@@ -10,7 +10,7 @@ export type GuideSource = {
 };
 
 const CLASS_STATE_NOT_CAUGHT =
-	'What the build does not catch yet: an instance returned from a function or a static factory (`state(makeCart())`, `Cart.create()`), one nested in an array of arrays, inside an object in an array, behind a condition (`ok ? new Cart() : null`), as a Map value, under a computed key, made with `Object.create`, or assigned or pushed later in a handler (`cart = new Cart()`, `carts.push(new Cart())`). Those still build, then fail at server render or leave the page stale.';
+	'What the build does not catch yet: an instance returned from a function or a static factory (`state(makeCart())`, `Cart.create()`), one nested in an array of arrays, inside an object in an array, behind a condition (`ok ? new Cart() : null`), as a Map value, under a computed key, or made with `Object.create`. Those still build, then fail at server render or leave the page stale. An instance a handler puts in state (`cart = new Cart()`, `carts.push(new Cart())`) builds, and changing its fields updates the page.';
 
 export const guides: Readonly<Record<string, GuideSource>> = {
 	MARKLESS_SHARED_SUBTREE_ROOT_MISSING: {
@@ -95,7 +95,7 @@ export const guides: Readonly<Record<string, GuideSource>> = {
 	},
 	MARKLESS_STATE_CLASS_METHOD_CALL: {
 		summary: 'Code calls a method on a class instance held in state.',
-		what: `Markless cannot see what a method changes through \`this\`, so the page would not update, and a method named like a Map or Set method (\`add\`, \`set\`) is not treated as one. This comes with the refusal of the instance itself. ${CLASS_STATE_NOT_CAUGHT}`,
+		what: `Markless cannot see what a method changes through \`this\`, so the page would not update, and a method named like a Map or Set method (\`add\`, \`set\`) is not treated as one. For an instance in the starting value, this comes with the refusal of the instance itself. For one a handler puts in state (\`cart = new Cart()\`), only a method that changes the instance is refused: one that only reads works. A class from another file is checked by the method's name alone, so \`cart.fill()\` on it can still build and leave the page stale. ${CLASS_STATE_NOT_CAUGHT}`,
 		how: 'Turn the method into a function that takes the plain data, called as `add(cart, 1)`, or build the instance inside the handler and write the fields you need back to state.',
 	},
 	MARKLESS_STATE_CLASS_METHOD_UNBOUND: {
@@ -443,7 +443,23 @@ export const guides: Readonly<Record<string, GuideSource>> = {
 		summary:
 			'An event handler reads a local from the component body that the browser cannot rebuild.',
 		what: 'The handler reads a local from the component body. The body runs only for the first render, so the browser has no value for that local.',
-		how: 'Build the local only from props, state, and imported values. Or move it to the top of the file. Or make it `state()`.',
+		how: 'Build the local only from props, state, and imported values. Or move it to the top of the file. Or make it `state()`. If you know React: write `let count = state(0)` in place of `useState(0)`, and assign to `count` in place of calling a setter.',
+		example: [
+			"import { state } from '@markless/core';",
+			'',
+			'export function Counter() @{',
+			'\tlet count = state(0);',
+			'',
+			'\t<button onClick={() => count++}>{count}</button>',
+			'}',
+		],
+		before: [
+			'export function Counter() @{',
+			'\tlet count = 0;',
+			'',
+			'\t<button onClick={() => count++}>{count}</button>',
+			'}',
+		],
 	},
 	MARKLESS_HANDLER_WRITES_RENDER_LOCAL: {
 		summary:
@@ -454,6 +470,13 @@ export const guides: Readonly<Record<string, GuideSource>> = {
 			'let list = state([1, 2]);',
 			'<button onClick={() => (list = [...list, list.length + 1])}>Add</button>',
 		],
+	},
+	MARKLESS_COMPONENT_BLOCK_SPELLING: {
+		summary: 'A component starts with { instead of @{.',
+		what: 'The body of a component stands in `@{ }`. With a plain `{`, it is an ordinary function, and an ordinary function cannot show an element.',
+		how: 'Write `@{` instead of `{`. Put the element last and leave out `return`.',
+		example: ['export default function Home() @{', '\t<h1>Hello</h1>', '}'],
+		before: ['export default function Home() {', '\treturn <h1>Hello</h1>;', '}'],
 	},
 	MARKLESS_TEMPLATE_AS_VALUE: {
 		summary: 'Markup is stored in a variable, in state, or in an array.',
@@ -486,8 +509,8 @@ export const guides: Readonly<Record<string, GuideSource>> = {
 	},
 	MARKLESS_SHARED_FAMILY_SCOPE_IMPLICIT: {
 		summary: 'Several components share a shared() definition that has no scope.',
-		what: 'Several components in one file use the same `shared()` value, and it has no scope. So every copy of the widget on the page shares one value.',
-		how: "Pass `{ scope: 'subtree' }` to give each widget its own value. Pass `{ scope: 'app' }` if one value for the whole app is what you want.",
+		what: 'Several components in one file use the same `shared()` value, and it has no scope. So there is one value for the whole app. Markless asks whether you meant that.',
+		how: "Pass `{ scope: 'app' }` when the components should all see the same value, such as a score that one changes and another shows. It works as it does now. Pass `{ scope: 'subtree' }` when they are the parts inside one component, such as a menu's button and list, and each menu needs its own value. Components that stand side by side stop sharing with `'subtree'`.",
 	},
 	MARKLESS_SHARED_SCOPE_RENAMED: {
 		summary: 'A shared() uses a scope name that Markless renamed.',

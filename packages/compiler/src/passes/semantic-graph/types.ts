@@ -1,6 +1,7 @@
+import type { FactoryLocal } from './shared-factory-locals.ts';
 import type { DeviceTargetFacts } from '../../artifacts.ts';
 import type { BuildTarget } from '@markless/serializer/native-device';
-import type { FunctionDeclaration, Node } from '@markless/yuku/yuku';
+import type { ClassDeclaration, ClassExpression, FunctionDeclaration, Node } from '@markless/yuku/yuku';
 import type { SourceSpan } from '../../diagnostics.ts';
 import type {
 	NativeFactCollectors,
@@ -22,6 +23,7 @@ import type {
 	ModuleGraphInterfaceArtifact,
 	SemanticModuleImport,
 	SemanticSharedDefinition,
+	SemanticStateClassInstance,
 	SemanticSharedCallbackBinding,
 	SemanticSharedCallbackInvocation,
 	SemanticSharedInstance,
@@ -106,11 +108,13 @@ export type MutableSemanticGraphArtifact = {
 		readonly id: string;
 		readonly anchorOrder: number;
 		readonly parentBoundaryId?: string;
+		readonly parentBoundaryArm?: number;
 		readonly componentName?: string;
 		/** The name `@catch (name)` binds the rejection to. */
 		readonly errorName?: string;
 		errorGraphNodeId?: string;
 		readonly gateGraphNodeId?: string;
+		readonly waitsForInner?: true;
 		/** Where the `@try` keyword is written. */
 		readonly keywordSpan?: SourceSpan;
 	}>;
@@ -148,6 +152,20 @@ export type FormCandidate = {
 	readonly sourceSpan?: SourceSpan;
 	/** A `target`, `rel="external"` or another site's `action` asks for the browser's own submit. */
 	readonly leavesByDesign?: true;
+};
+
+/** What an imported name, or a member of an imported namespace, stands for. */
+export type ImportedExport = {
+	readonly type: 'ImportedExport';
+	readonly source: string;
+	readonly name: string;
+	/** The members read below it. */
+	readonly path: ReadonlyArray<string>;
+};
+
+export type AssignedClassInstance = SemanticStateClassInstance & {
+	/** The class when this module declares it, or the export it is imported as. */
+	readonly declaration: ClassDeclaration | ClassExpression | ImportedExport | null;
 };
 
 export type WalkState = {
@@ -202,8 +220,12 @@ export type WalkState = {
 	readonly behaviorCallbackComponentNames: Set<string>;
 	/** Template values already refused at their use site; the walk must not treat them as markup again. */
 	readonly handledTemplateValues: WeakSet<object>;
+	/** The functions refused for a missing `@` before their `{`. */
+	componentsWithoutBlock?: ReadonlySet<string>;
 	/** Analyzer symbol id of each state() declaration whose initializer holds a class instance, to its graph binding id. */
 	readonly stateClassBindings: Map<number, string>;
+	/** The class instances written to a state after it is created, by the state's graph node id. */
+	readonly assignedClassInstances: Map<string, ReadonlyArray<AssignedClassInstance>>;
 	currentComponentName: string | null;
 	currentComponentId: string | null;
 	/** Where the walked component's body starts: an offset its own names resolve from. */
@@ -233,6 +255,9 @@ export type WalkState = {
 	currentProjectionScope: {
 		readonly componentEdgeId: string;
 		readonly hostNodeId: string | null;
+		/** The arms open where the component is written: text inside its content belongs to it, not to them. */
+		readonly armScope: WalkState['currentArmScope'];
+		readonly asyncBoundaryId: string | null;
 	} | null;
 	currentTextTarget: SemanticTemplateBindingTarget | null;
 	currentAsyncBoundaryId: string | null;
@@ -243,6 +268,8 @@ export type WalkState = {
 	// The nearest `@try` with a `@catch` whose @try arm holds the current node.
 	currentCatchBoundaryId: string | null;
 	currentSharedDefinitionId: string | null;
+	/** What the shared() factory being walked declares. */
+	currentFactoryLocals: ReadonlyMap<string, FactoryLocal>;
 	// 'branch' is a plain `if` statement in the body; 'arm' is an @if/@switch arm, where a state() can be arm-local.
 	currentCreationSite: 'computed' | 'handler' | 'helper' | 'branch' | 'arm' | 'loop' | 'row' | null;
 	currentFunctionSite: 'computed' | 'handler' | 'helper' | null;
@@ -264,6 +291,8 @@ export type WalkState = {
 	// `checkbox.root` -> `CheckboxRoot` for module-scope objects that hold
 	// components, so a member tag can name the component every pass knows.
 	memberTagTargets: Map<string, string>;
+	/** The names of every component this module declares. */
+	moduleComponents: ReadonlySet<string>;
 	// Lazily created once per file: style attributes that reference same-file
 	// consts resolve through it.
 	styleConstResolver: StyleConstResolver | null;
@@ -416,6 +445,7 @@ export function createWalkState(input: {
 		behaviorCallbackComponentNames: new Set(),
 		handledTemplateValues: new WeakSet<object>(),
 		stateClassBindings: new Map(),
+		assignedClassInstances: new Map(),
 		currentComponentName: null,
 		currentComponentId: null,
 		currentComponentBodyStart: null,
@@ -437,6 +467,7 @@ export function createWalkState(input: {
 		currentAsyncArmHostNodeId: null,
 		currentCatchBoundaryId: null,
 		currentSharedDefinitionId: null,
+		currentFactoryLocals: new Map(),
 		currentCreationSite: null,
 		currentFunctionSite: null,
 		deferredComputedWrites: [],
@@ -451,6 +482,7 @@ export function createWalkState(input: {
 		currentHelperCall: null,
 		helperFunctions: new Map(),
 		memberTagTargets: new Map(),
+		moduleComponents: new Set(),
 		styleConstResolver: null,
 		computedBodies: new Map(),
 		pendingComputedDependencies: [],

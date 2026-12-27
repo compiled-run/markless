@@ -10,7 +10,7 @@ on:
         branches: [main]
         paths:
             - packages/mobile/src/adapters/android/libraries.lock.json
-            - packages/mobile/src/harness/android-libraries.ts
+            - packages/mobile/src/harness/android/libraries.ts
             - .github/workflows/android-maven-cache.yml
 
 permissions:
@@ -35,4 +35,4 @@ jobs:
                   key: android-maven-${{ hashFiles('packages/mobile/src/adapters/android/libraries.lock.json') }}
             - name: Download the locked libraries
               if: steps.maven.outputs.cache-hit != 'true'
-              run: node packages/mobile/src/harness/android-libraries.ts --download
+              run: node packages/mobile/src/harness/android/libraries.ts --download

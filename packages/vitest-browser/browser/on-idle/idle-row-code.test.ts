@@ -36,7 +36,9 @@ function countRowCodeLoads() {
 				counter.loads++;
 				return installed!(...args);
 			}),
-		set: (load: MintLoad) => (installed = load),
+		set: (load: MintLoad) => {
+			installed = load;
+		},
 	});
 	return Object.assign(counter, {
 		restore() {

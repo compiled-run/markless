@@ -13,8 +13,8 @@ import { vitestInstallCacheKey } from './scripts/test-utils/vitest-install-cache
 
 // Tests that build router apps and drive Chromium for the native ladder and the yardstick apps: their own lane (mobile-hosts.yml), not the unit shards.
 const NATIVE_WEB_TESTS = [
-	'packages/mobile/test/ladder-web.test.ts',
-	'packages/mobile/test/apps-web.test.ts',
+	'packages/mobile/test/apps/ladder-web.test.ts',
+	'packages/mobile/test/apps/apps-web.test.ts',
 ];
 
 // Tests of the compiler's own caches and parse counts: each needs a process no other file has compiled in.
@@ -235,6 +235,7 @@ const buildOrder: PackUserConfig[] = [
 			'vite/runtime/create-route-discovery': './src/vite/runtime/create-route-discovery.ts',
 			'vite/runtime/mdx-route': './src/vite/runtime/mdx-route.ts',
 			'vite/runtime/create-server-entry': './src/vite/runtime/create-server-entry.ts',
+			'vite/runtime/page-fetch': './src/vite/runtime/page-fetch.ts',
 			'vite/runtime/request-handler': './src/vite/runtime/request-handler.ts',
 			'vite/runtime/cached-request-handler': './src/vite/runtime/cached-request-handler.ts',
 			'vite/route-href': './src/vite/entries/route-href.ts',
@@ -375,7 +376,7 @@ export default defineConfig({
 		],
 	},
 	lint: {
-		// No lint.options.typeCheck: tsgolint disagrees with the tsc gate of
+		// No lint.options.typeCheck: vite-plus's checker disagrees with the tsc gate of
 		// record (1253 vs 0) because it applies strict-family defaults and lints
 		// outside this tsconfig's include/exclude. Raw tsc is the type gate.
 		ignorePatterns: [

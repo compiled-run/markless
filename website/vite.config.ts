@@ -84,6 +84,8 @@ export default {
 			],
 		},
 	},
+	// Found only when a block with a .ts file opens, and Vite's reload then breaks the page that asked.
+	optimizeDeps: { include: ['shiki/langs/typescript.mjs', 'shiki/langs/css.mjs'] },
 	plugins: [
 		brandFont(),
 		errors(),

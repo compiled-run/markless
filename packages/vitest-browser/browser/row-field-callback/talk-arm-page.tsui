@@ -1,0 +1,16 @@
+import { state } from '@markless/core';
+import TalkArm from './talk-arm.tsui';
+import { talk, type Talk } from './talks.ts';
+
+export default function Page() @{
+	let talks = state([talk('a')] as readonly Talk[]);
+	let last = state('none');
+
+	<div>
+		<button type="button" data-more onClick={() => { talks = [...talks, talk('b')]; }}>More</button>
+		<p data-last>{last}</p>
+		@for (const each of talks; key each.id) {
+			<TalkArm talk={each} onSaid={(id) => { last = id; }} />
+		}
+	</div>
+}

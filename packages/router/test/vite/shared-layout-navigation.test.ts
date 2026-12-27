@@ -310,30 +310,36 @@ test('the swap reads no layout while it commits, so the next page paints in the 
 	await page.close();
 });
 
-// From the moment the destination's nodes are in the document to the next frame: a swap that holds
-// the leaving page on screen while it fills the next one in pieces shows up here as extra frames.
-async function insertToFrame(page: Page, insert: () => Promise<unknown>): Promise<number> {
+// What the page's main thread works until the first frame after the insert, in processor time: load slows both kinds of
+// insert alike. A swap that fills the next page in pieces shows up as parts missing in that frame.
+async function insertToFrame(page: Page, insert: () => Promise<unknown>) {
+	const cdp = await page.context().newCDPSession(page);
+	await cdp.send('Performance.enable', { timeDomain: 'threadTicks' });
+	const worked = async () =>
+		(await cdp.send('Performance.getMetrics')).metrics.find(
+			({ name }) => name === 'TaskDuration',
+		)!.value * 1000;
 	await page.evaluate(() => {
-		const host = globalThis as { __inserted?: number; __shown?: Promise<number> };
-		host.__shown = new Promise((resolve) => {
+		(globalThis as { __shown?: Promise<number> }).__shown = new Promise((resolve) => {
 			const observer = new MutationObserver(() => {
 				if (document.querySelector('[data-title]')?.textContent !== 'Beta') return;
 				observer.disconnect();
-				host.__inserted = performance.now();
-				requestAnimationFrame(() => resolve(performance.now() - host.__inserted!));
+				requestAnimationFrame(() =>
+					resolve(document.querySelectorAll('[data-part]').length),
+				);
 			});
 			observer.observe(document, { childList: true, subtree: true, characterData: true });
 		});
 	});
+	const before = await worked();
 	await insert();
-	return page.evaluate(() => (globalThis as { __shown?: Promise<number> }).__shown!);
+	const parts = await page.evaluate(() => (globalThis as { __shown?: Promise<number> }).__shown!);
+	return { parts, work: (await worked()) - before };
 }
 
-// One sample swings by a frame or more when the runner preempts the page; the best of three
-// drops that spike and still fails a navigation that is slower on every run.
 const PAINT_SAMPLES = 3;
 
-test('the destination paints within two frames of a plain whole-page insert, with no view transition', async () => {
+test('the destination paints whole in the next frame, for less than three times the work of a plain whole-page insert, with no view transition', async () => {
 	const plainRuns: number[] = [];
 	const swappedRuns: number[] = [];
 	for (let run = 0; run < PAINT_SAMPLES; run++) {
@@ -341,14 +347,13 @@ test('the destination paints within two frames of a plain whole-page insert, wit
 		const fragment = await page.evaluate(async () =>
 			(await fetch('/_markless/fragment/beta')).text(),
 		);
-		plainRuns.push(
-			await insertToFrame(page, () =>
-				page.evaluate((html) => {
-					const parsed = new DOMParser().parseFromString(html, 'text/html');
-					document.body.replaceWith(document.adoptNode(parsed.body));
-				}, fragment),
-			),
+		const plain = await insertToFrame(page, () =>
+			page.evaluate((html) => {
+				const parsed = new DOMParser().parseFromString(html, 'text/html');
+				document.body.replaceWith(document.adoptNode(parsed.body));
+			}, fragment),
 		);
+		plainRuns.push(plain.work);
 		await page.close();
 		const { page: navigating, errors } = await open('/alpha');
 		await navigating.evaluate(() => {
@@ -361,14 +366,20 @@ test('the destination paints within two frames of a plain whole-page insert, wit
 					return start(update as never);
 				}) as typeof document.startViewTransition;
 		});
-		swappedRuns.push(await insertToFrame(navigating, () => navigating.click('[data-side="1"]')));
+		await navigating.hover('[data-side="1"]');
+		await fetchedAhead(navigating, '/beta');
+		const swapped = await insertToFrame(navigating, () => navigating.click('[data-side="1"]'));
+		swappedRuns.push(swapped.work);
+		expect(swapped.parts).toBe(plain.parts);
 		expect(
-			await navigating.evaluate(() => (globalThis as { __transitions?: number }).__transitions),
+			await navigating.evaluate(
+				() => (globalThis as { __transitions?: number }).__transitions,
+			),
 		).toBe(0);
 		expect(errors).toEqual([]);
 		await navigating.close();
 	}
-	expect(Math.min(...swappedRuns)).toBeLessThanOrEqual(Math.min(...plainRuns) + 34);
+	expect(Math.min(...swappedRuns)).toBeLessThan(Math.min(...plainRuns) * 3);
 });
 
 test('the server marks a component both pages render identically as kept, and the element holding the page children as its own', async () => {

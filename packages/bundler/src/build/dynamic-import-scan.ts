@@ -1,4 +1,3 @@
-import type { JavaScriptAstNode } from '@markless/compiler';
 import { chunkDynamicImports } from './chunk-ast.ts';
 import { dirname, join } from 'pathe';
 
@@ -16,42 +15,4 @@ export function scanEmittedDynamicImports(code: string, chunkFileName: string): 
 	for (const { specifier } of recorded ?? [])
 		if (specifier?.startsWith('.')) specifiers.add(join(dirname(chunkFileName), specifier));
 	return [...specifiers];
-}
-
-export function staticSpecifier(source: unknown): string | undefined {
-	const node = Array.isArray(source) ? (source[0] as JavaScriptAstNode) : source;
-	if (!node || typeof node !== 'object') return undefined;
-	const astNode = node as JavaScriptAstNode & {
-		value?: unknown;
-		quasis?: ReadonlyArray<{ cooked?: string; value?: { cooked?: string } }>;
-		expressions?: readonly unknown[];
-	};
-	if (astNode.type === 'Literal' || astNode.type === 'StringLiteral') {
-		return typeof astNode.value === 'string' ? astNode.value : undefined;
-	}
-	if (astNode.type === 'TemplateLiteral' && (astNode.expressions ?? []).length === 0) {
-		const quasi = astNode.quasis?.[0];
-		return quasi?.value?.cooked ?? quasi?.cooked;
-	}
-	return undefined;
-}
-
-export function childNodes(node: JavaScriptAstNode): JavaScriptAstNode[] {
-	const children: JavaScriptAstNode[] = [];
-	for (const key in node) {
-		const value = (node as Record<string, unknown>)[key];
-		if (key === 'loc' || key === 'span' || key === 'range') continue;
-		if (Array.isArray(value)) {
-			for (const item of value) {
-				if (isAstNode(item)) children.push(item);
-			}
-			continue;
-		}
-		if (isAstNode(value)) children.push(value);
-	}
-	return children;
-}
-
-function isAstNode(value: unknown): value is JavaScriptAstNode {
-	return !!value && typeof value === 'object' && 'type' in (value as object);
 }

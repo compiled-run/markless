@@ -85,7 +85,7 @@ export function marklessStoragePaint(slotKey: string, plan: StoragePaintPlan): v
 			if (value === null) element.removeAttribute(spot[2] as string);
 			else element.setAttribute(spot[2] as string, value as string);
 		} else if (spot[1] === 2)
-			(element as unknown as Record<string, unknown>)[spot[2] as string] = value;
+			(element as Element & Record<string, unknown>)[spot[2] as string] = value;
 		else if (spot[2] === null) element.textContent = value as string;
 		else {
 			const nodes = element.childNodes;
@@ -160,7 +160,7 @@ export function marklessStoragePaint(slotKey: string, plan: StoragePaintPlan): v
 		const type =
 			element.localName === 'script' && element.parentNode === container ? element.getAttribute('type') : null;
 		if (element.localName === 'script' && element.parentNode === container && element.hasAttribute(resumerName))
-			(element as unknown as Record<string, unknown>)[paintedName] = 1;
+			(element as Element & Record<string, unknown>)[paintedName] = 1;
 		if (type === stateType)
 			late.push([
 				element,

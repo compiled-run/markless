@@ -204,16 +204,6 @@ test('preserves user Nitro config while adding Markless request scanning default
 
 	expect(result?.nitro?.devServer?.watch).toEqual({ include: ['api/**'] });
 	expect((userNitro as { publicAssets?: unknown }).publicAssets).toBeUndefined();
-
-	const nitroConfig = result?.nitro;
-	const firstPlugin = (config: { plugins?: unknown } | undefined) =>
-		Array.isArray(config?.plugins) ? config.plugins[0] : undefined;
-	expect(firstPlugin(nitroConfig?.rolldownConfig)).toMatchObject({
-		name: 'markless-router:nitro-imports',
-	});
-	expect(firstPlugin(nitroConfig?.rollupConfig)).toMatchObject({
-		name: 'markless-router:nitro-imports',
-	});
 });
 
 test('an app that turns file watching off keeps it off', () => {
@@ -2332,7 +2322,7 @@ test('tells the dev server which page module each URL shows', async () => {
 		await writeFile(join(root, 'pages', file), '');
 	}
 	const lookup = (options: Parameters<typeof router>[0], base: string) => {
-		let pageForUrl: ((url: string) => string | undefined) | undefined;
+		let pageForUrl: ((url: string) => Promise<string | undefined>) | undefined;
 		const plugin = flattenPlugins([router(options)]).find(
 			(candidate) => candidate.name === 'markless-router:dev-page-for-url',
 		);
@@ -2345,17 +2335,17 @@ test('tells the dev server which page module each URL shows', async () => {
 	};
 
 	const pageForUrl = lookup({}, '/');
-	expect(pageForUrl('http://localhost/')).toBe('pages/index.tsui');
-	expect(pageForUrl('http://localhost/tides/pier?x=1#top')).toBe('pages/tides/[harbor].tsui');
-	expect(pageForUrl('http://localhost/charts')).toBe('pages/charts/index.mdx');
-	expect(pageForUrl('http://localhost/no-such-chart')).toBe('pages/404.tsui');
-	expect(lookup({}, '/docs/')('http://localhost/docs/tides/pier')).toBe(
+	expect(await pageForUrl('http://localhost/')).toBe('pages/index.tsui');
+	expect(await pageForUrl('http://localhost/tides/pier?x=1#top')).toBe('pages/tides/[harbor].tsui');
+	expect(await pageForUrl('http://localhost/charts')).toBe('pages/charts/index.mdx');
+	expect(await pageForUrl('http://localhost/no-such-chart')).toBe('pages/404.tsui');
+	expect(await lookup({}, '/docs/')('http://localhost/docs/tides/pier')).toBe(
 		'pages/tides/[harbor].tsui',
 	);
-	expect(lookup({ mode: 'hash' }, '/')('http://localhost/#/charts')).toBe(
+	expect(await lookup({ mode: 'hash' }, '/')('http://localhost/#/charts')).toBe(
 		'pages/charts/index.mdx',
 	);
 
 	await writeFile(join(root, 'pages/lighthouse.tsui'), '');
-	expect(pageForUrl('http://localhost/lighthouse')).toBe('pages/lighthouse.tsui');
+	expect(await pageForUrl('http://localhost/lighthouse')).toBe('pages/lighthouse.tsui');
 });

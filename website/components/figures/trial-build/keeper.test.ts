@@ -2,6 +2,8 @@ import { readFileSync } from 'node:fs';
 import { describe as group, expect, it } from 'vitest';
 import { clampAim, current, describe, MISTAKES, MOUTH, nextPoint, poseFor, PRESS_POINTS, shoot, START, steer, where } from './keeper-model.ts';
 import { drawing, FAR, GLOVE_R, POSES } from './keeper.ts';
+import { createBlockCompiler } from '../../docs/code/compile.ts';
+import { nodeSourceHost } from '../../docs/code/node-sources.ts';
 import { compactArt } from '../ink/compact-path.ts';
 import { spriteArt } from '../ink/sprite.ts';
 
@@ -26,16 +28,33 @@ function placed(x: number, y: number) {
 	return { name, dy, gloves, points, feet: skeleton.legs.map(([, foot]) => foot[1] + dy) };
 }
 
+const pageWith = (before: string, body: string) => `import { state } from '@markless/core';\n${before}\nexport default function Page() @{\n${body}\n}\n`;
+/** A page around each mistake's line, in the order of MISTAKES, and the error it stops with. */
+const PROGRAMS = [
+	{ around: (line: string) => pageWith('', `${line};\n<button onClick={() => { cart++; }}>{cart}</button>`), stops: 'MARKLESS_STATE_STALE_LOCAL_WRITE' },
+	{ around: (line: string) => pageWith('', `let votes = state(new Map([['ada', { n: 1 }]]));\n<button onClick={() => { const id = 'ada'; const n = 2; ${line}; }}>{votes.size}</button>`), stops: 'MARKLESS_' },
+	{ around: (line: string) => pageWith('', `let cart = state(0);\n<button onClick={() => { ${line}; cart = next; }}>{cart}</button>`), stops: 'MARKLESS_STATE_CREATION_SITE_UNSTABLE' },
+] as const;
+
 group('the goalkeeper', () => {
-	it('carries two one-line mistakes, plainest first, one per shot, each with its fix', () => {
-		expect(MISTAKES.map((m) => [m.before, m.after])).toEqual([
-			['let cart = 0', 'let cart = state(0)'],
-			["state(() => 'Ada')", "state('Ada')"],
+	it('carries three one-line mistakes, plainest first, one per shot, each with where it happens and its fix', () => {
+		expect(MISTAKES.map((m) => [m.where, m.before, m.after])).toEqual([
+			['Changed by a press', 'let cart = 0', 'let cart = state(0)'],
+			['A change inside a Map', 'votes.get(id).n++', 'votes.set(id, { n })'],
+			['state() made inside a press', 'let next = state(1)', 'let next = 1'],
 		]);
-		for (const m of MISTAKES) expect(Math.max(m.before.length, m.after.length)).toBeLessThanOrEqual(22);
+		for (const m of MISTAKES) expect(Math.max(m.before.length, m.after.length)).toBeLessThanOrEqual(20);
 		expect(current(START)).toBe(0);
-		expect([1, 2, 3, 4].map((n) => current(shots(n)))).toEqual([0, 1, 0, 1]);
-		expect(MISTAKES.some((m) => m.before.includes('new '))).toBe(false);
+		expect([1, 2, 3, 4, 5].map((n) => current(shots(n)))).toEqual([0, 1, 2, 0, 1]);
+	});
+
+	// The page promises that the build stops each of these, so each one is built, wrong and fixed.
+	it.each(MISTAKES.map((m, i) => [m.before, m, PROGRAMS[i]!] as const))('is right that the build stops %s and accepts its fix', async (_, m, { around, stops }) => {
+		const built = (line: string) => createBlockCompiler(nodeSourceHost(), 'keeper-test').compile([{ name: 'page.tsui', code: around(line) }]);
+		const wrong = await built(m.before);
+		expect(wrong.ok).toBe(false);
+		expect(wrong.ok ? '' : wrong.diagnostics.map((d) => d.message).join('\n')).toContain(stops);
+		expect(await built(m.after)).toMatchObject({ ok: true });
 	});
 
 	it('shoots at exactly the aimed point, clamped inside the frame, and restarts at once', () => {
@@ -77,7 +96,7 @@ group('the goalkeeper', () => {
 		expect(poseFor(130, 215, art.aimMap.poses)).toBe('left0');
 		expect(poseFor(430, 90, art.aimMap.poses)).toBe('right4');
 		expect([where(120, 85), where(440, 85), where(280, 85), where(120, 215), where(280, 160)]).toEqual(['into the top left corner', 'into the top right corner', 'just under the bar', 'low to the left', 'straight at him']);
-		expect(describe(shoot(START, 120, 215))).toBe('Saved, low to the left. let cart = 0 becomes let cart = state(0).');
+		expect(describe(shoot(START, 120, 215))).toBe('Saved, low to the left. Changed by a press: let cart = 0 becomes let cart = state(0).');
 		expect(describe(START)).toBe('Reset. The ball carries let cart = 0 again.');
 	});
 

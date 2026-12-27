@@ -721,7 +721,7 @@ test('a node-format manifest lets npm and pnpm install the vite-plus vite alias'
 });
 
 const MARKLESS_OXC = 'npm:@markless/oxc@0.27.0';
-const VITE = 'npm:@voidzero-dev/vite-plus-core@1.3.0';
+const VITE = 'npm:@voidzero-dev/vite-plus-core@8.4.5000';
 
 test('an app of its own names the .tsui linter where its package manager reads overrides, with no postinstall', async () => {
 	const linters = { oxfmt: MARKLESS_OXC, oxlint: MARKLESS_OXC };
@@ -742,6 +742,11 @@ test('an app of its own names the .tsui linter where its package manager reads o
 		) as Record<string, Record<string, string>>;
 		expect({ overrides, resolutions }, userAgent).toEqual(settings);
 		expect(scripts, userAgent).not.toHaveProperty('postinstall');
+		expect(scripts, userAgent).toMatchObject({ fmt: 'vp fmt', lint: 'vp lint' });
+		await expect(exists(join(root, 'app/scripts/oxc.mjs')), userAgent).resolves.toBe(false);
+		await expect(readFile(join(root, 'app/README.md'), 'utf-8'), userAgent).resolves.toContain(
+			'\nLint every `.ts` and `.tsui` file:\n',
+		);
 	}
 });
 
@@ -759,7 +764,22 @@ test('an app inside a workspace sets up the .tsui linter itself, because only th
 	) as { scripts: Record<string, string>; overrides: Record<string, string> };
 	expect(manifest.scripts.postinstall).toContain('setupCompatibility()');
 	expect(manifest.overrides).toEqual({ vite: VITE });
+	// `vp` there finds only the workspace's own linter and formatter, which skip .tsui.
+	expect(manifest.scripts).toMatchObject({
+		check: 'node scripts/oxc.mjs oxfmt --check && node scripts/oxc.mjs oxlint && vp run typecheck',
+		fmt: 'node scripts/oxc.mjs oxfmt',
+		lint: 'node scripts/oxc.mjs oxlint',
+	});
+	await expect(exists(join(root, 'packages/app/scripts/oxc.mjs'))).resolves.toBe(true);
+	await expect(readFile(join(root, 'packages/app/README.md'), 'utf-8')).resolves.toContain(
+		'\nLint every `.ts` and `.tsui` file (in this workspace, `vp lint` typed by hand skips `.tsui`):\n',
+	);
 });
+
+const exempts = (key: string, indent = '  ') =>
+	`${key}:\n${indent}- '@markless/*'\n${indent}- 'create-markless'\n`;
+const letsThrough = (manager: string, key: string, indent?: string) =>
+	`# ${manager} holds back packages released less than a day ago. Markless's own are let through, everything else still waits.\n${exempts(key, indent)}`;
 
 test('a pnpm app gets its own pnpm-workspace.yaml in the syntax the installing pnpm reads', async () => {
 	const cases = [
@@ -777,7 +797,7 @@ test('a pnpm app gets its own pnpm-workspace.yaml in the syntax the installing p
 			readFile(join(root, 'pnpm-app/pnpm-workspace.yaml'), 'utf-8'),
 			userAgent,
 		).resolves.toBe(
-			`overrides:\n  oxfmt: ${MARKLESS_OXC}\n  oxlint: ${MARKLESS_OXC}\n${settings}minimumReleaseAgeExclude:\n  - '@markless/*'\n  - create-markless\n`,
+			`overrides:\n  oxfmt: ${MARKLESS_OXC}\n  oxlint: ${MARKLESS_OXC}\n${settings}${letsThrough('pnpm', 'minimumReleaseAgeExclude')}`,
 		);
 	}
 
@@ -787,6 +807,65 @@ test('a pnpm app gets its own pnpm-workspace.yaml in the syntax the installing p
 		runtime(root, { env: { npm_config_user_agent: 'npm/11.6.2 node/v24.15.0' } }),
 	);
 	await expect(exists(join(root, 'npm-app/pnpm-workspace.yaml'))).resolves.toBe(false);
+	await expect(readFile(join(root, 'npm-app/README.md'), 'utf-8')).resolves.toContain(
+		`\`\`\`yaml\noverrides:\n    oxfmt: ${MARKLESS_OXC}\n    oxlint: ${MARKLESS_OXC}\n${letsThrough('pnpm', 'minimumReleaseAgeExclude', '    ')}\`\`\`\n`,
+	);
+});
+
+test('a Yarn app lets Markless releases through where its Yarn knows the setting', async () => {
+	const cases = [
+		['yarn/4.19.0 npm/? node/v24.15.0', letsThrough('Yarn', 'npmPreapprovedPackages', '    ')],
+		['yarn/4.10.0 npm/? node/v24.15.0', letsThrough('Yarn', 'npmPreapprovedPackages', '    ')],
+		['yarn/4.9.4 npm/? node/v24.15.0', null],
+		['yarn/1.22.22 npm/? node/v24.15.0', null],
+	] as const;
+	for (const [userAgent, settings] of cases) {
+		const root = await makeWorkspace();
+		await new CreateProgram().run(
+			['app', '--yes', '--no-install', '--no-git', '--agents', 'none'],
+			runtime(root, { env: { npm_config_user_agent: userAgent } }),
+		);
+		const file = join(root, 'app/.yarnrc.yml');
+		if (settings === null) await expect(exists(file), userAgent).resolves.toBe(false);
+		else await expect(readFile(file, 'utf-8'), userAgent).resolves.toBe(settings);
+	}
+});
+
+test('an app in a workspace prints the release-age lines its settings lack, and leaves the file alone', async () => {
+	const manifest = '{ "name": "host", "private": true, "workspaces": ["packages/*"] }\n';
+	const members = "packages:\n  - 'packages/*'\n";
+	const pnpm = 'minimumReleaseAgeExclude';
+	const yarn = 'npmPreapprovedPackages';
+	const cases = [
+		['pnpm/12.31.0', { 'pnpm-workspace.yaml': members }, pnpm],
+		['pnpm/12.31.0', { 'pnpm-workspace.yaml': `${members}${pnpm}:\n  - left-pad\n` }, pnpm],
+		['pnpm/12.31.0', { 'pnpm-workspace.yaml': `${members}${exempts(pnpm)}` }, null],
+		['yarn/4.19.0', { 'package.json': manifest, 'yarn.lock': '' }, yarn],
+		[
+			'yarn/4.19.0',
+			{ 'package.json': manifest, 'yarn.lock': '', '.yarnrc.yml': exempts(yarn) },
+			null,
+		],
+		['yarn/4.9.4', { 'package.json': manifest, 'yarn.lock': '' }, null],
+		['npm/12.0.0', { 'package.json': manifest }, null],
+	] as const;
+	for (const [userAgent, host, key] of cases) {
+		const root = await makeWorkspace();
+		await writeFiles(root, host);
+		const stdoutWrites: string[] = [];
+		await new CreateProgram().run(
+			['packages/app', '--yes', '--no-install', '--no-git', '--agents', 'none'],
+			runtime(root, { env: { npm_config_user_agent: userAgent }, stdoutWrites }),
+		);
+		const said = stdoutWrites.join('');
+		const label = `${userAgent} ${JSON.stringify(host)}`;
+		if (key === null) expect(said, label).not.toContain('released less than a day ago');
+		else expect(said, label).toContain(`\n\n${exempts(key)}\n`);
+		for (const [file, contents] of Object.entries(host)) {
+			await expect(readFile(join(root, file), 'utf-8'), label).resolves.toBe(contents);
+		}
+		await expect(exists(join(root, '.yarnrc.yml')), label).resolves.toBe('.yarnrc.yml' in host);
+	}
 });
 
 test('tells every package manager a dev command it accepts, in the output and the README', async () => {

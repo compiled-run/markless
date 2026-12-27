@@ -117,7 +117,7 @@ const handledSave = (message: HotMessage, file: string) =>
 
 test('dev server: removing and restoring a handler in a component that calls a shared helper renders each revision', async () => {
 	const root = await app();
-	const server = await startFixtureDev(root, { watch: true });
+	const server = await startFixtureDev(root);
 	const hot = await hotChannel(server.origin);
 	try {
 		const file = join(root, 'components/Composer.tsui');
@@ -128,6 +128,7 @@ test('dev server: removing and restoring a handler in a component that calls a s
 		const save = async (revision: number, withKeyHandler: boolean) => {
 			const handled = hot.messages.filter((message) => handledSave(message, file)).length;
 			await writeFile(file, composer(revision, withKeyHandler));
+			server.changed(file);
 			await vi.waitFor(
 				() =>
 					expect(hot.messages.filter((message) => handledSave(message, file)).length).toBeGreaterThan(
@@ -246,6 +247,74 @@ test.each([
 		expect(after).toContain('phase');
 		expect(after).not.toContain('turns');
 	} finally {
+		await server.close();
+	}
+});
+
+const listAt = (argument: string) => `import { computed } from '@markless/core';
+
+export default function List({ at }: { at: string }) @{
+	const items = computed(async ({ signal }) => {
+		const response = await fetch(new URL('/items', ${argument}), { signal });
+		return response.text();
+	});
+
+	<section>
+		@try {
+			<p>{items}</p>
+		} @pending {
+			<p>loading</p>
+		} @catch {
+			<p>no list</p>
+		}
+	</section>
+}
+`;
+const listPage = (at: string) => `import type { PageProps } from '@markless/router';
+import List from '../components/List.tsui';
+
+export default function Home({ http }: PageProps) @{
+	const title = http.request.method;
+
+	<main>
+		<h1>a page long enough that its own text has a line for every place in the list</h1>
+		<p>{title}</p>
+		<p>another line of the page, which the error must not show</p>
+		<List at={${at}} />
+	</main>
+}
+`;
+
+// Only the page and its component compiled together show that browser code reads the request.
+test('dev server: an error found across two files shows the code it names and does not reload the page until a file changes', async () => {
+	const root = await app({
+		'pages/index.tsui': listPage('http.request.url'),
+		'components/List.tsui': listAt('at'),
+	});
+	const server = await startFixtureDev(root);
+	const hot = await hotChannel(server.origin);
+	try {
+		const page = async () => await (await fetch(`${server.origin}/`)).text();
+		const failed = await page();
+		expect(failed).toContain('MARKLESS_SERVER_ONLY_PROP_BROWSER_READ');
+		const payload = JSON.parse(
+			failed.split('window.__MARKLESS_DEV_ERROR__ = ')[1]!.split(';</script>')[0]!,
+		) as { diagnostics: { filename: string; line: number; frame: string }[]; details: string };
+		const [shown] = payload.diagnostics;
+		expect(shown).toMatchObject({ filename: join(root, 'components/List.tsui'), line: 5 });
+		expect(shown!.frame).toContain("> 5 | 		const response = await fetch(new URL('/items', at)");
+		expect(payload.details).toContain('components/List.tsui:5:');
+
+		// The recheck of failed files runs every 300 ms.
+		await new Promise((done) => setTimeout(done, 1500));
+		expect(hot.messages.filter((message) => message.type === 'full-reload')).toEqual([]);
+
+		const file = join(root, 'pages/index.tsui');
+		await writeFile(file, listPage("'http://localhost'"));
+		server.changed(file);
+		await expect.poll(page, { timeout: 30_000 }).toContain('another line of the page');
+	} finally {
+		hot.close();
 		await server.close();
 	}
 });

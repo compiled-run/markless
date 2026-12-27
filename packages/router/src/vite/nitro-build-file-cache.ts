@@ -1,14 +1,17 @@
-import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'pathe';
 import { joinURL } from 'ufo';
-import { MARKLESS_BUILD_PREFIX } from '@markless/bundler/rolldown';
+import {
+	listFiles,
+	MARKLESS_BUILD_PREFIX,
+	readTextFiles,
+	writeFiles,
+} from '@markless/bundler/rolldown';
 import { isCloudflarePreset } from './nitro-compressed-assets.ts';
 
 interface BuildFileCacheNitro {
 	readonly options: {
 		readonly preset?: string;
 		readonly baseURL: string;
-		readonly buildDir: string;
 		readonly serveStatic?: boolean | string;
 		readonly output: { readonly dir: string; readonly publicDir: string };
 		readonly publicAssets: readonly { readonly baseURL?: string; readonly dir: string }[];
@@ -16,10 +19,13 @@ interface BuildFileCacheNitro {
 			Record<string, { readonly headers?: Readonly<Record<string, string>> }>
 		>;
 		readonly plugins: string[];
+		readonly virtual: Record<string, string>;
 		vercel?: { config?: { routes?: unknown[] } };
 	};
 	readonly hooks: { hook(name: 'compiled', handler: () => Promise<void>): unknown };
 }
+
+const SERVER_PLUGIN_ID = '#markless-router/build-file-cache';
 
 const IMMUTABLE = 'public, max-age=31536000, immutable';
 
@@ -67,11 +73,8 @@ export function buildFileCacheModule() {
 			} else if (isCloudflarePreset(preset) || preset.startsWith('netlify')) {
 				hooks.hook('compiled', () => addHeaderRules(options, folder, new Set(appFiles)));
 			} else if (options.serveStatic) {
-				const dir = join(options.buildDir, 'markless-router');
-				const plugin = join(dir, 'build-file-cache.mjs');
-				await mkdir(dir, { recursive: true });
-				await writeFile(plugin, serverPluginSource(folder, appFiles));
-				options.plugins.push(plugin);
+				options.virtual[SERVER_PLUGIN_ID] = serverPluginSource(folder, appFiles);
+				options.plugins.push(SERVER_PLUGIN_ID);
 			}
 		},
 	};
@@ -83,19 +86,12 @@ function appBuildCache(rules: BuildFileCacheNitro['options']['routeRules']): str
 	return Object.entries(headers).find(([name]) => name.toLowerCase() === 'cache-control')?.[1];
 }
 
-async function filesBelow(dir: string): Promise<string[]> {
-	const entries = await readdir(dir, { recursive: true, withFileTypes: true }).catch(() => []);
-	return entries
-		.filter((entry) => !entry.isDirectory())
-		.map((entry) => join(entry.parentPath, entry.name).slice(join(dir, '/').length));
-}
-
 async function publicFilesNamedLikeBuildFiles(
 	publicAssets: BuildFileCacheNitro['options']['publicAssets'],
 ): Promise<string[]> {
 	const roots = publicAssets.filter(({ baseURL }) => !baseURL || baseURL === '/');
 	const files = await Promise.all(
-		roots.map(({ dir }) => filesBelow(join(dir, MARKLESS_BUILD_PREFIX))),
+		roots.map(({ dir }) => listFiles(join(dir, MARKLESS_BUILD_PREFIX))),
 	);
 	return files.flat().filter((file) => NAME.test(file));
 }
@@ -105,7 +101,7 @@ async function addHeaderRules(
 	folder: string,
 	appFiles: ReadonlySet<string>,
 ): Promise<void> {
-	const files = await filesBelow(join(output.publicDir, MARKLESS_BUILD_PREFIX));
+	const files = await listFiles(join(output.publicDir, MARKLESS_BUILD_PREFIX));
 	const isOwn = (file: string) => NAME.test(file) && !appFiles.has(file);
 	const paths = HEADER_PATTERNS.flatMap(([start, end]) => {
 		const matched = files.filter((file) => file.startsWith(start) && file.endsWith(end));
@@ -115,28 +111,28 @@ async function addHeaderRules(
 		return own.length > MOST_NAMED_FILES ? [] : own;
 	});
 	if (paths.length === 0) return;
-	const file = await headersFile(output, baseURL);
-	const written = await readFile(file, 'utf8').catch(() => '');
+	const { folder: place, text: written } = await writtenHeaders(output, baseURL);
 	const rules = paths.map((path) => `${folder}${path}\n  cache-control: ${IMMUTABLE}\n`);
-	await writeFile(
-		file,
-		`${written}${written && !written.endsWith('\n') ? '\n' : ''}${rules.join('')}`,
-	);
+	const text = `${written}${written && !written.endsWith('\n') ? '\n' : ''}${rules.join('')}`;
+	await writeFiles(place, new Map([[HEADERS_FILE, text]]));
 }
 
+const HEADERS_FILE = '_headers';
+
 // Nitro writes the file beside the public folder, in it, or above the base path it ends in, by preset.
-async function headersFile(
+async function writtenHeaders(
 	{ dir, publicDir }: BuildFileCacheNitro['options']['output'],
 	baseURL: string,
-): Promise<string> {
+): Promise<{ readonly folder: string; readonly text: string }> {
 	const folder = join(publicDir, '/');
 	const base = join(baseURL, '/');
 	const root = folder.endsWith(base) ? folder.slice(0, -base.length) : folder;
 	for (const place of [dir, root, publicDir]) {
-		const file = join(place, '_headers');
-		if ((await readFile(file).catch(() => undefined)) !== undefined) return file;
+		const file = join(place, HEADERS_FILE);
+		const text = (await readTextFiles([file])).get(file);
+		if (text !== undefined) return { folder: place, text };
 	}
-	return join(root, '_headers');
+	return { folder: root, text: '' };
 }
 
 function serverPluginSource(folder: string, appFiles: readonly string[]): string {

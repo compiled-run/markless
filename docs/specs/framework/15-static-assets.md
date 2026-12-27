@@ -240,13 +240,11 @@ cache headers do not apply there; their packaging follows 2.4.
 - **Hashed names.**
   - A Markless file module is named `build/assets/<name>-<hash><ext>`, the hash
     taken from its bytes.
-    - Markless names it while loading the module, so client and server builds
-      agree.
-    - It links the file into the client output when the bundle is written,
-      copying only where links are not possible.
-    - Hashes are cached by path, size and modification time in
-      `node_modules/.cache/markless/file-hashes.json`, so an unchanged file is
-      read once.
+    - Vite reads and emits the file; Markless only names its folder. The name
+      comes from the bytes, so client and server builds agree, and files with
+      the same bytes ship once.
+    - A type on neither the list of source types nor the list of binary types
+      is read once as text to tell which it is.
     - These files fall under the immutable cache rule that already exists for
       `/build/**`.
   - Vite's asset types keep Vite's content names under `assets/`. They are not

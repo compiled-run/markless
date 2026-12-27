@@ -5,42 +5,37 @@ import { relative } from 'node:path';
 import { BaseSequencer, type TestSpecification } from 'vitest/node';
 import { UNIT_PROJECTS } from './unit-projects.mjs';
 
-const read = (name: string) => JSON.parse(readFileSync(new URL(name, import.meta.url), 'utf8'));
+const hash = (file: string) => createHash('sha1').update(file).digest('hex');
 
-// A file too short to be recorded: starting its process is most of its cost.
-const SHORT_FILE_MS = 300;
-
-/** Milliseconds a file may take: its recorded time, else the recorded mean if it builds an app or opens a browser. */
-export function expectedTimes(
-	recorded: Readonly<Record<string, number>>,
-	heavy: ReadonlySet<string>,
-): (file: string) => number {
-	const times = Object.entries(recorded).flatMap(([file, ms]) => (heavy.has(file) ? [ms] : []));
-	const heavyMean = times.reduce((sum, ms) => sum + ms, 0) / Math.max(1, times.length);
-	return (file) =>
-		recorded[file] ?? (heavy.has(file) ? Math.max(heavyMean, SHORT_FILE_MS) : SHORT_FILE_MS);
+/** The recorded files longest first, each to the job with the least work so far. */
+function recordedJobs(recorded: Readonly<Record<string, number>>, count: number): Map<string, number> {
+	const work = Array.from({ length: count }, () => 0);
+	const jobs = new Map<string, number>();
+	const order = Object.entries(recorded)
+		.map(([file, ms]) => ({ file, ms, tie: hash(file) }))
+		.sort((a, b) => b.ms - a.ms || (a.tie < b.tie ? -1 : 1));
+	for (const { file, ms } of order) {
+		const least = work.indexOf(Math.min(...work));
+		work[least]! += ms;
+		jobs.set(file, least);
+	}
+	return jobs;
 }
 
-/** Longest file first, each to the job with the least work so far. */
+/**
+ * Each file's job depends only on its own name and the recorded times, so adding, renaming or deleting a test file
+ * moves no other. A file's time depends on which files share its job, and the CPU budget compares runs by those times.
+ */
 export function divide(
 	files: readonly string[],
 	count: number,
-	expected: (file: string) => number,
+	recorded: Readonly<Record<string, number>>,
 ): string[][] {
-	const jobs = Array.from({ length: count }, () => ({ work: 0, files: [] as string[] }));
-	const order = files
-		.map((file) => ({
-			file,
-			ms: expected(file),
-			tie: createHash('sha1').update(file).digest('hex'),
-		}))
-		.sort((a, b) => b.ms - a.ms || (a.tie < b.tie ? -1 : 1));
-	for (const { file, ms } of order) {
-		const least = jobs.reduce((best, job) => (job.work < best.work ? job : best));
-		least.work += ms;
-		least.files.push(file);
-	}
-	return jobs.map((job) => job.files);
+	const known = recordedJobs(recorded, count);
+	const jobs = Array.from({ length: count }, () => [] as string[]);
+	for (const file of files)
+		jobs[known.get(file) ?? Number.parseInt(hash(file).slice(0, 8), 16) % count]!.push(file);
+	return jobs;
 }
 
 export class UnitSequencer extends BaseSequencer {
@@ -48,11 +43,9 @@ export class UnitSequencer extends BaseSequencer {
 		if (!specs.every((spec) => UNIT_PROJECTS.includes(spec.project.name)))
 			return super.shard(specs);
 		const { root, shard } = this.ctx.config;
-		const { tests, declared } = read('./heavy-tests.json');
-		const heavy = new Set<string>([...tests, ...declared.map((entry: { test: string }) => entry.test)]);
-		const expected = expectedTimes(read('./unit-times.json').files, heavy);
+		const times = JSON.parse(readFileSync(new URL('./unit-times.json', import.meta.url), 'utf8'));
 		const byFile = new Map(specs.map((spec) => [relative(root, spec.moduleId), spec]));
-		return divide([...byFile.keys()], shard!.count, expected)[shard!.index - 1]!.map(
+		return divide([...byFile.keys()], shard!.count, times.files)[shard!.index - 1]!.map(
 			(file) => byFile.get(file)!,
 		);
 	}

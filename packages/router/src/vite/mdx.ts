@@ -280,13 +280,24 @@ function parseMdxRoute(source: string, id: string): MdxRoute {
 	const importedComponents = new Map<string, MdxImportedComponent>();
 	const components: MdxComponent[] = [];
 
-	const handle = createMdxHastHandle(source);
+	const handle = mdxHandle(source, id);
 	let root: HastNode;
 	try {
+		root = materializeHastTree(new HastReader(serializeHandle(handle)));
+		const importNodes = ('children' in root ? root.children : []).filter(isMdxEsm);
 		const importCollector = defineHastPlugin({
 			name: 'markless-router-mdx-imports',
 			mdxjsEsm(node) {
-				for (const imported of tsrxImportsFromProgram(node.parseExpression(), id)) {
+				const start = importNodes.shift()?.position?.start;
+				const placeOf = (byte: number) =>
+					placeAt(id, start && positionAfter(textBefore(node.value, byte), start));
+				const program = node.parseExpression();
+				if (!program) {
+					throw new Error(
+						`Markless Router MDX could not parse the import at ${placeOf(0)}. Write it as \`import Name from './name.tsui';\`, on a line of its own.`,
+					);
+				}
+				for (const imported of tsrxImportsFromProgram(program, placeOf)) {
 					if (!importedComponents.has(imported.localName)) {
 						importedComponents.set(imported.localName, imported);
 						imports.push(
@@ -303,7 +314,6 @@ function parseMdxRoute(source: string, id: string): MdxRoute {
 			source,
 			undefined,
 		);
-		root = materializeHastTree(new HastReader(serializeHandle(handle)));
 	} finally {
 		dropHandle(handle);
 	}
@@ -317,16 +327,55 @@ function parseMdxRoute(source: string, id: string): MdxRoute {
 	return { imports, components, parts };
 }
 
-function tsrxImportsFromProgram(program: EstreeProgram | null, id: string): MdxImportedComponent[] {
-	const imports: MdxImportedComponent[] = [];
-	if (!program) {
-		throw new Error(`Markless Router MDX could not parse ESM import syntax: ${id}`);
-	}
+type Position = { readonly line: number; readonly column: number };
 
+/** `file:line:column`, or the file alone for a node without a position. */
+function placeAt(id: string, position: Position | undefined): string {
+	const file = id.replace(/[?#].*$/s, '');
+	return position ? `${file}:${position.line}:${position.column}` : file;
+}
+
+/** Where the character after `before` is, when `before` starts at `start`. */
+function positionAfter(before: string, start: Position = { line: 1, column: 1 }): Position {
+	const lines = before.split('\n');
+	const column = lines.at(-1)!.length;
+	return {
+		line: start.line + lines.length - 1,
+		column: lines.length === 1 ? start.column + column : column + 1,
+	};
+}
+
+// The parser counts bytes of the UTF-8 text.
+function textBefore(text: string, byte: number): string {
+	return new TextDecoder().decode(new TextEncoder().encode(text).subarray(0, byte));
+}
+
+// The parser says where it stopped, but never in which file.
+function mdxHandle(source: string, id: string) {
+	try {
+		return createMdxHastHandle(source);
+	} catch (error) {
+		const stop = /^(\d+):(\d+): (.*?)(?: \(\d+:\d+\))? \([\w:-]+\)$/s.exec(
+			(error as Error).message,
+		);
+		if (!stop) throw error;
+		const place = placeAt(id, { line: Number(stop[1]), column: Number(stop[2]) });
+		throw new Error(`Markless Router MDX could not read ${place}: ${stop[3]}`, {
+			cause: error,
+		});
+	}
+}
+
+function tsrxImportsFromProgram(
+	program: EstreeProgram,
+	placeOf: (byte: number) => string,
+): MdxImportedComponent[] {
+	const imports: MdxImportedComponent[] = [];
 	for (const statement of program.body) {
+		const place = placeOf('start' in statement ? Number(statement.start) : 0);
 		if (statement.type !== 'ImportDeclaration') {
 			throw new Error(
-				`Markless Router MDX only supports importing TSUI components before content: ${id}`,
+				`Markless Router MDX: move this code into a .tsui component and import that. An .mdx page holds text and imports of .tsui components, and no other JavaScript. (${place})`,
 			);
 		}
 
@@ -339,11 +388,11 @@ function tsrxImportsFromProgram(program: EstreeProgram | null, id: string): MdxI
 		if (typeof specifier === 'string') refuseOldEnding(specifier);
 		if (typeof specifier !== 'string' || !isMarklessSourceFile(specifier)) {
 			throw new Error(
-				`Markless Router MDX currently supports default imports from .tsui files only: ${id}`,
+				`Markless Router MDX: import a .tsui component instead of \`${String(specifier)}\`. An .mdx page can import nothing else: put state, handlers and other code in a component, for example \`import Counter from '../components/Counter.tsui';\`. (${place})`,
 			);
 		}
 		if (!defaultImport || statement.specifiers.length !== 1) {
-			throw new Error(tsrxImportShapeMessage(statement.specifiers, specifier, id));
+			throw new Error(tsrxImportShapeMessage(statement.specifiers, specifier, place));
 		}
 
 		imports.push({ localName: defaultImport.local.name, specifier });
@@ -356,9 +405,9 @@ function tsrxImportsFromProgram(program: EstreeProgram | null, id: string): MdxI
 function tsrxImportShapeMessage(
 	specifiers: EstreeImportDeclaration['specifiers'],
 	specifier: string,
-	id: string,
+	place: string,
 ): string {
-	const intro = `Markless Router MDX imports a .tsui component as that file's default export, one component per import: ${id}.`;
+	const intro = `Markless Router MDX imports a .tsui component as that file's default export, one component per import: ${place}.`;
 	const source = JSON.stringify(specifier).slice(1, -1);
 	const defaultImport = specifiers.find((entry) => entry.type === 'ImportDefaultSpecifier');
 	if (defaultImport) {
@@ -424,7 +473,7 @@ function componentPart(node: MdxJsxElementNode, context: RoutePartsContext): Mdx
 	const name = node.name;
 	const imported = name ? context.importedComponents.get(name) : undefined;
 	if (!imported) {
-		throw new Error(`Markless Router MDX component is not imported from .tsui: ${name}`);
+		throw notImportedError(node, context.id);
 	}
 
 	const componentIndex = context.components.length;
@@ -489,15 +538,19 @@ function normalizeStaticHastNode(node: HastNode, context: RoutePartsContext): St
 	}
 	if (isMdxJsxFlowElement(node) || isMdxJsxTextElement(node)) {
 		if (!isIntrinsicElement(node, context)) {
+			if (!node.name || !context.importedComponents.has(node.name))
+				throw notImportedError(node, id);
 			throw new Error(
-				`Markless Router MDX only supports imported TSUI components as route-level MDX elements or static markdown children: ${id}`,
+				`Markless Router MDX: put \`<${node.name}>\` on a line of its own, outside every other element and component. An .mdx page can show a component only there. (${placeAt(id, node.position?.start)})`,
 			);
 		}
 		return [intrinsicElement(node, context)];
 	}
 	if (isMdxExpression(node)) {
 		if (isEmptyMdxExpression(node.value)) return [];
-		const value = literalSafeExpressionValue(node.value, id);
+		const value = literalSafeExpressionValue(node.value, () =>
+			literalExpressionError(`{${node.value}}`, placeAt(id, node.position?.start)),
+		);
 		return [{ type: 'text', value: value == null ? '' : String(value) }];
 	}
 	if (node.type === 'root') {
@@ -534,7 +587,9 @@ function intrinsicElement(node: MdxJsxElementNode, context: RoutePartsContext): 
 	for (const { name, value } of componentProps(node, context.id)) {
 		if (value === false || value == null) continue;
 		if (typeof value !== 'string' && typeof value !== 'number' && value !== true)
-			throw literalExpressionError(context.id);
+			throw new Error(
+				`Markless Router MDX: give \`${name}\` on \`<${node.name}>\` text, a number, \`true\` or \`false\`. An HTML attribute cannot hold a list or an object; for \`style\`, write the CSS as text. (${placeAt(context.id, node.position?.start)})`,
+			);
 		properties[JSX_ATTRIBUTE_NAMES[name] ?? name.toLowerCase()] =
 			value === true ? true : String(value);
 	}
@@ -547,13 +602,17 @@ function intrinsicElement(node: MdxJsxElementNode, context: RoutePartsContext): 
 }
 
 function componentProps(node: MdxJsxElementNode, id: string): MdxProp[] {
-	return node.attributes.map((attribute) => componentProp(attribute, id));
+	return node.attributes.map((attribute) => componentProp(attribute, node, id));
 }
 
-function componentProp(attribute: MdxJsxAttributeNode, id: string): MdxProp {
+function componentProp(
+	attribute: MdxJsxAttributeNode,
+	node: MdxJsxElementNode,
+	id: string,
+): MdxProp {
 	if (attribute.type === 'mdxJsxExpressionAttribute') {
 		throw new Error(
-			`Markless Router MDX cannot lower spread attributes because they depend on MDX JavaScript scope that Markless does not execute during resume: ${id}`,
+			`Markless Router MDX: write each attribute of \`<${node.name}>\` out instead of \`{${attribute.value}}\`. An .mdx page does not run JavaScript, so it cannot know what is in there. (${placeAt(id, node.position?.start)})`,
 		);
 	}
 	const value = attribute.value;
@@ -563,28 +622,24 @@ function componentProp(attribute: MdxJsxAttributeNode, id: string): MdxProp {
 	if (typeof value === 'string') {
 		return { name: attribute.name, value, valueExpression: JSON.stringify(value) };
 	}
-	const literal = literalSafeExpressionValue(value.value, id);
+	const refuse = () =>
+		literalExpressionError(
+			`${attribute.name}={${value.value}}`,
+			placeAt(id, node.position?.start),
+		);
+	const literal = literalSafeExpressionValue(value.value, refuse);
 	return {
 		name: attribute.name,
 		value: literal,
-		valueExpression: literalValueExpression(literal, id),
+		valueExpression: literalValueExpression(literal, refuse),
 	};
 }
 
-function literalSafeExpressionValue(source: string, id: string): unknown {
+function literalSafeExpressionValue(source: string, refuse: () => Error): unknown {
 	const program = parseMdxExpressionValue(source);
-	if (!program) {
-		throw new Error(
-			`Markless Router MDX only supports literal-safe expressions in attributes and markdown: ${id}`,
-		);
-	}
-	const statement = program.body[0];
-	if (program.body.length !== 1 || statement?.type !== 'ExpressionStatement') {
-		throw new Error(
-			`Markless Router MDX only supports literal-safe expressions in attributes and markdown: ${id}`,
-		);
-	}
-	return evaluateLiteralExpression(statement.expression, id);
+	const statement = program?.body[0];
+	if (program?.body.length !== 1 || statement?.type !== 'ExpressionStatement') throw refuse();
+	return evaluateLiteralExpression(statement.expression, refuse);
 }
 
 // `{/* note */}` is how MDX writes a comment; it has no value to render.
@@ -632,9 +687,9 @@ function isEstreeNode(value: unknown): value is EstreeNode {
 	);
 }
 
-function evaluateLiteralExpression(node: unknown, id: string): unknown {
+function evaluateLiteralExpression(node: unknown, refuse: () => Error): unknown {
 	if (!isEstreeNode(node)) {
-		throw literalExpressionError(id);
+		throw refuse();
 	}
 	if (node.type === 'Literal') {
 		const value = node.value;
@@ -646,18 +701,18 @@ function evaluateLiteralExpression(node: unknown, id: string): unknown {
 		) {
 			return value;
 		}
-		throw literalExpressionError(id);
+		throw refuse();
 	}
 	if (node.type === 'UnaryExpression') {
-		const value = evaluateLiteralExpression(node.argument as EstreeNode, id);
+		const value = evaluateLiteralExpression(node.argument as EstreeNode, refuse);
 		if (node.operator === '-' && typeof value === 'number') return -value;
 		if (node.operator === '+' && typeof value === 'number') return value;
 		if (node.operator === '!') return !value;
-		throw literalExpressionError(id);
+		throw refuse();
 	}
 	if (node.type === 'ArrayExpression') {
 		return (node.elements as ReadonlyArray<EstreeNode | null>).map((element) =>
-			evaluateLiteralExpression(element ?? undefined, id),
+			evaluateLiteralExpression(element ?? undefined, refuse),
 		);
 	}
 	if (node.type === 'ObjectExpression') {
@@ -669,12 +724,12 @@ function evaluateLiteralExpression(node: unknown, id: string): unknown {
 				property.method ||
 				property.computed
 			) {
-				throw literalExpressionError(id);
+				throw refuse();
 			}
 			const key = property.key;
 			const name = isEstreeNode(key) ? literalPropertyName(key) : undefined;
-			if (!name) throw literalExpressionError(id);
-			value[name] = evaluateLiteralExpression(property.value, id);
+			if (!name) throw refuse();
+			value[name] = evaluateLiteralExpression(property.value, refuse);
 		}
 		return value;
 	}
@@ -685,23 +740,38 @@ function evaluateLiteralExpression(node: unknown, id: string): unknown {
 			.map((quasi) => quasi.value?.cooked ?? '')
 			.join('');
 	}
-	throw literalExpressionError(id);
+	throw refuse();
 }
 
-function literalValueExpression(value: unknown, id: string): string {
+function literalValueExpression(value: unknown, refuse: () => Error): string {
 	if (typeof value === 'number' && !Number.isFinite(value)) {
-		throw literalExpressionError(id);
+		throw refuse();
 	}
 	const json = JSON.stringify(value);
 	if (json === undefined) {
-		throw literalExpressionError(id);
+		throw refuse();
 	}
 	return json;
 }
 
-function literalExpressionError(id: string) {
+function literalExpressionError(written: string, place: string) {
+	const shown = written.length > 60 || written.includes('\n') ? 'this expression' : `\`${written}\``;
 	return new Error(
-		`Markless Router MDX only supports literal-safe expressions in attributes and markdown: ${id}`,
+		`Markless Router MDX: write a plain value instead of ${shown}: text in quotes, a number, \`true\`, \`false\`, \`null\`, or a list or object of those. An .mdx page does not run JavaScript; a value that has to be worked out belongs in a .tsui component the page imports. (${place})`,
+	);
+}
+
+function notImportedError({ name, position }: MdxJsxElementNode, id: string) {
+	const place = placeAt(id, position?.start);
+	if (!name) {
+		return new Error(
+			`Markless Router MDX: remove \`<>\` and \`</>\` and keep what is between them. An .mdx page needs no wrapper. (${place})`,
+		);
+	}
+	return new Error(
+		/^[A-Z][\w$]*$/.test(name)
+			? `Markless Router MDX: import \`${name}\` at the top of the page, for example \`import ${name} from '../components/${name}.tsui';\`. The page uses it without an import. (${place})`
+			: `Markless Router MDX: put \`<${name}>\` in a .tsui component and import that. An .mdx page can show plain HTML tags and components it imports by name. (${place})`,
 	);
 }
 

@@ -12,7 +12,9 @@ export type FixtureDevServer = {
 	output(): string;
 	/** Reports a file the test wrote to the dev server's watcher, as Vite's own watcher would. */
 	changed(file: string): void;
-	/** Resolves once the dev server's watcher has reported that this file is gone. */
+	/** The same for a file the test created. */
+	added(file: string): void;
+	/** The same for a file the test deleted; resolves once every listener has been told. */
 	removed(file: string): Promise<void>;
 	close(): Promise<void>;
 };
@@ -31,7 +33,7 @@ const freePort = () =>
 /** Starts a Vite dev server for a router fixture in a child process and resolves once it says where it listens. */
 export async function startFixtureDev(
 	root: string,
-	options: { readonly watch?: boolean; readonly env?: NodeJS.ProcessEnv } = {},
+	options: { readonly env?: NodeJS.ProcessEnv } = {},
 ): Promise<FixtureDevServer> {
 	const port = await freePort();
 	const proc = spawn(
@@ -41,7 +43,6 @@ export async function startFixtureDev(
 			resolve(import.meta.dirname, 'fixture-dev-child.ts'),
 			root,
 			String(port),
-			options.watch ? 'watch' : '',
 		],
 		{ stdio: ['pipe', 'pipe', 'pipe'], env: { ...process.env, ...options.env } },
 	);
@@ -64,9 +65,13 @@ export async function startFixtureDev(
 			done({
 				origin: line.slice(FIXTURE_DEV_READY.length + 1).trim(),
 				output: () => output,
-				changed: (file) => void proc.stdin.write(`${file}\n`),
+				changed: (file) => void proc.stdin.write(`change ${file}\n`),
+				added: (file) => void proc.stdin.write(`add ${file}\n`),
 				removed: (file) =>
-					new Promise((seen) => removals.set(`${FIXTURE_DEV_REMOVED} ${file}\n`, seen)),
+					new Promise((seen) => {
+						removals.set(`${FIXTURE_DEV_REMOVED} ${file}\n`, seen);
+						proc.stdin.write(`unlink ${file}\n`);
+					}),
 				close: async () => {
 					proc.stdin.end();
 					await exited;

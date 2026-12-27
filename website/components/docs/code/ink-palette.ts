@@ -1,6 +1,6 @@
 // An image reads prefers-color-scheme from the system, and WebKit ignores the page's theme; when they differ the site sets <html data-ink>.
-import { parse } from '../../../../packages/compiler/node_modules/yuku-css/dist/index.js';
-import { findAll, url } from '../../../../packages/compiler/node_modules/yuku-css/dist/ast.js';
+import { parse } from 'yuku-css';
+import { findAll, url } from 'yuku-css/ast';
 import { INK_PALETTES, inkFile } from './ink-paths.ts';
 
 type Span = { readonly start: number; readonly end: number };

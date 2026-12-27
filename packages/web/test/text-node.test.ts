@@ -1,4 +1,5 @@
 import { expect, test } from 'vitest';
+import { marklessMarkedText } from '../src/fns/marked-text.ts';
 import { marklessSiblingText } from '../src/fns/sibling-text.ts';
 import { marklessTextNode } from '../src/fns/text-node.ts';
 
@@ -67,4 +68,14 @@ test('an empty projected value served no node, so the first write puts one besid
 	marklessSiblingText(span, 'previous');
 	marklessSiblingText(span, 'next');
 	expect(parent.childNodes.map((node) => node.name)).toEqual(['b', '#new', 'span', '#new', 'i']);
+});
+
+test('a marked text is the node behind its comment, made there when an empty value rendered none', () => {
+	const at = (name: string, nodeType: number, data?: string) => ({ name, nodeType, data });
+	const served = host();
+	served.childNodes.push(at('i', 1), at('#mark', 8, 't:1'), at('#a', 3), at('#other', 8, 't:2'), at('b', 1));
+	expect(marklessMarkedText(served, 't:1')).toBe(served.childNodes[2]);
+	marklessMarkedText(served, 't:2');
+	expect(served.childNodes.map((node) => node.name)).toEqual(['i', '#mark', '#a', '#other', '#new', 'b']);
+	expect(() => marklessMarkedText(served, 't:3')).toThrow('MARKLESS_TEXT_MARK_MISSING');
 });

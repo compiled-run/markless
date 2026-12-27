@@ -1,3 +1,4 @@
+import type { Node } from '@markless/yuku/yuku';
 import { globalEventAlternative } from '../../ast/events.ts';
 import { expressionSource, sourceSpan, type SourceNode } from '../../ast/source.ts';
 import { DURABLE_ERROR_FIELDS, PROTOCOL_SHARED_SCOPES } from '@markless/serializer';
@@ -14,6 +15,7 @@ import type {
 	SourceSpan,
 } from '../../artifacts.ts';
 import type { FrameworkApiName } from './imports.ts';
+import type { UndeclaredCall } from './state-advice.ts';
 import type { UnwiredReason } from './static-repeat-lift.ts';
 import type { PendingElementHandleIdref, WalkState } from './types.ts';
 
@@ -209,6 +211,8 @@ export function handlerReadsRenderLocalDiagnostic(input: {
 	readonly filename: string;
 	// A handler named by the local itself, with the reason its function cannot be rebuilt.
 	readonly unroutable?: { readonly why: string; readonly rewrite: string };
+	/** `let count = state(0)` when the handler's variable is one that changes. */
+	readonly asState?: string | null;
 }): SemanticGraphDiagnostic {
 	return semanticGraphDiagnostic({
 		code: 'MARKLESS_HANDLER_READS_RENDER_LOCAL',
@@ -218,7 +222,27 @@ export function handlerReadsRenderLocalDiagnostic(input: {
 			input.unroutable?.why ??
 			'A handler runs in the browser from graph reads, props, and module values. A `const` local built only from those is recomputed in place; any other local has no value the browser can reach.',
 		span: sourceSpan(input.handler, input.filename),
-		suggestion: input.unroutable?.rewrite ?? `Declare \`${input.localName}\` as \`const ${input.localName} = ...\` built only from module values, props, and state; move it to module scope; or make it state: \`const ${input.localName} = state(...)\`.`,
+		suggestion: input.unroutable?.rewrite ?? (input.asState ? `Declare it as \`${input.asState}\`, with \`state\` from \`@markless/core\`. Assigning to \`${input.localName}\` then changes the page.` : `Declare \`${input.localName}\` as \`const ${input.localName} = ...\` built only from module values, props, and state; move it to module scope; or make it state: \`const ${input.localName} = state(...)\`.`),
+		docsUrl: 'https://markless.dev/errors/MARKLESS_HANDLER_READS_RENDER_LOCAL',
+	});
+}
+
+export function undeclaredCallDiagnostic(input: {
+	readonly handlerLabel: string;
+	readonly localName: string;
+	readonly undeclared: UndeclaredCall;
+	readonly filename: string;
+}): SemanticGraphDiagnostic {
+	const { call, callee, changes } = input.undeclared;
+	return semanticGraphDiagnostic({
+		code: 'MARKLESS_HANDLER_READS_RENDER_LOCAL',
+		title: 'A handler reads a component-body local the browser cannot recompute',
+		message: `This file neither declares nor imports \`${callee}\`, and the \`${input.handlerLabel}\` handler reads \`${input.localName}\` from its result.`,
+		why: 'The component body runs once, during the initial render. A handler runs later, in the browser, and reads state, props and module values.',
+		span: sourceSpan(call, input.filename),
+		suggestion: changes
+			? `For a value that changes, write \`${changes.spelled}\`, with \`state\` from \`@markless/core\`. Assign to \`${changes.name}\` where you call \`${changes.by}\`.`
+			: `Import \`${callee}\` or declare it in this file. If it is a global of the browser, call it inside the handler.`,
 		docsUrl: 'https://markless.dev/errors/MARKLESS_HANDLER_READS_RENDER_LOCAL',
 	});
 }
@@ -240,7 +264,7 @@ export function handlerWritesRenderLocalDiagnostic(input: {
 		message: `The \`${input.handlerLabel}\` handler ${how}. \`${input.localName}\` is a const of the component body, and the browser builds it again from its definition each time the handler runs, so any change would be lost before the next run.`,
 		why: 'The component body runs only during the initial render. A handler that reads a body const carries its definition and builds a fresh copy when it runs; only state() keeps a value between runs. A method the compiler cannot prove only reads the value counts as a change.',
 		span: sourceSpan(input.handler, input.filename),
-		suggestion: `Keep data that changes in state(): \`const ${input.localName} = state(...)\`, and assign a new value to it, for example a copy with the change applied.`,
+		suggestion: `Keep data that changes in state(): \`let ${input.localName} = state(...)\`, and assign a new value to it, for example a copy with the change applied.`,
 		docsUrl: 'https://markless.dev/errors/MARKLESS_HANDLER_WRITES_RENDER_LOCAL',
 	});
 }
@@ -301,6 +325,40 @@ export function templateExpressionUnsupportedDiagnostic(input: {
 	});
 }
 
+export function textUnplacedDiagnostic(input: {
+	readonly source: string;
+	readonly node: SourceNode;
+	readonly filename: string;
+}): SemanticGraphDiagnostic {
+	return semanticGraphDiagnostic({
+		code: 'MARKLESS_TEMPLATE_EXPRESSION_UNSUPPORTED',
+		title: 'This text stands where the page cannot find it again',
+		message: `\`{${input.source}}\` stands beside a component inside another component's content, and its value cannot be followed from there, so it would never change on the page.`,
+		why: 'Text there is written by the component that places it, which needs one value it can read again. This expression has none.',
+		span: sourceSpan(input.node, input.filename),
+		suggestion: `Give it an element of its own: \`<span>{${input.source}}</span>\`.`,
+		docsUrl: 'https://markless.dev/errors/MARKLESS_TEMPLATE_EXPRESSION_UNSUPPORTED',
+	});
+}
+
+export function rawTextFixedPartDiagnostic(input: {
+	readonly tagName: string;
+	readonly fixed: string;
+	readonly changing: string;
+	readonly node: SourceNode;
+	readonly filename: string;
+}): SemanticGraphDiagnostic {
+	return semanticGraphDiagnostic({
+		code: 'MARKLESS_TEMPLATE_EXPRESSION_UNSUPPORTED',
+		title: `This text would lose \`${input.fixed}\` when it changes`,
+		message: `\`{${input.changing}}\` changes, and \`<${input.tagName}>\` holds one single text, so the browser writes all of it again. It cannot work out \`{${input.fixed}}\`, which the component's body worked out once.`,
+		why: `Every other element keeps the two texts apart, but \`<${input.tagName}>\` can only hold one.`,
+		span: sourceSpan(input.node, input.filename),
+		suggestion: `Write the value of \`${input.fixed}\` itself in place of \`{${input.fixed}}\`, so that it can be read again.`,
+		docsUrl: 'https://markless.dev/errors/MARKLESS_TEMPLATE_EXPRESSION_UNSUPPORTED',
+	});
+}
+
 export function componentSpreadUnsupportedDiagnostic(input: {
 	readonly source: string;
 	readonly childComponentName: string;
@@ -317,6 +375,32 @@ export function componentSpreadUnsupportedDiagnostic(input: {
 			"Spread the rest binding of this component's own props (`function Part({ known, ...rest })` then `<Child {...rest} />`), or write the props you mean out by name on the tag.",
 		docsUrl: 'https://markless.dev/errors/MARKLESS_COMPONENT_SPREAD_UNSUPPORTED',
 	});
+}
+
+export function componentBlockSpellingDiagnostic(input: {
+	readonly name: string | null;
+	readonly spelled: string;
+	/** The name to use it by, where its own is in lower case. */
+	readonly tag: string | null;
+	readonly node: SourceNode;
+	readonly filename: string;
+}): SemanticGraphDiagnostic {
+	const use = input.tag ? ` Then write \`<${input.tag} />\` where it should show.` : '';
+	return {
+		code: 'MARKLESS_COMPONENT_BLOCK_SPELLING',
+		severity: 'error',
+		phase: 'semantic-graph',
+		title: 'A component is missing the `@` before its `{`',
+		message: `Write \`@{\` to make ${input.name ? `\`${input.name}\`` : 'this function'} a component. Without the \`@\` it is an ordinary function, which cannot show an element.`,
+		why: 'The body of a component stands in `@{ }`: first its code, then the one element it shows. That element is not returned.',
+		primarySpan: sourceSpan(input.node, input.filename),
+		passId: 'tsrx-semantic-graph',
+		artifactKeys: ['semanticGraph'],
+		suggestions: [
+			{ message: `Write \`${input.spelled}\`, with the element last and without \`return\`.${use}` },
+		],
+		docsUrl: 'https://markless.dev/errors/MARKLESS_COMPONENT_BLOCK_SPELLING',
+	};
 }
 
 export function componentTagUnresolvedDiagnostic(input: {
@@ -370,6 +454,42 @@ export function componentPropTagDiagnostic(input: {
 	});
 }
 
+export function componentPickedTagDiagnostic(input: {
+	readonly tagName: string;
+	readonly node: SourceNode;
+	readonly filename: string;
+}): SemanticGraphDiagnostic {
+	return semanticGraphDiagnostic({
+		code: 'MARKLESS_COMPONENT_TAG_UNRESOLVED',
+		title: 'Component tag must name one component, not one picked while the page renders',
+		message: `Cannot resolve \`<${input.tagName} />\` because \`${input.tagName}\` is picked while the page renders, so the build cannot tell which component it is.`,
+		why: 'The compiler links each tag to one component at build time, so the page loads only the code it draws. A choice or a lookup is only known when the code runs.',
+		span: sourceSpan(input.node, input.filename),
+		suggestion:
+			'Give each component its own tag and choose between the tags: `@if (wide) { <Card /> } @else { <Row /> }`, or `@switch` for more than two.',
+		docsUrl: 'https://markless.dev/errors/MARKLESS_COMPONENT_TAG_UNRESOLVED',
+	});
+}
+
+export function componentValueTagDiagnostic(input: {
+	readonly tagName: string;
+	readonly exportedFrom?: string;
+	readonly node: SourceNode;
+	readonly filename: string;
+}): SemanticGraphDiagnostic {
+	const holder = input.exportedFrom ? `\`${input.exportedFrom}\`` : 'this file';
+	return semanticGraphDiagnostic({
+		code: 'MARKLESS_COMPONENT_TAG_UNRESOLVED',
+		title: 'Component tag must name a component, not a value made from one',
+		message: `Cannot resolve \`<${input.tagName} />\` because ${holder} makes it with an expression, so the build cannot tell which component it is.`,
+		why: 'The compiler links each tag to one component at build time. The result of a function call, a choice or a lookup is only known when the code runs.',
+		span: sourceSpan(input.node, input.filename),
+		suggestion:
+			'Name the component itself (`export { Card as Row }` or `const Row = Card`), or write a component that renders it: `export function Row(props) @{ <Card {...props} /> }`.',
+		docsUrl: 'https://markless.dev/errors/MARKLESS_COMPONENT_TAG_UNRESOLVED',
+	});
+}
+
 // The module behind a member tag is linked, and it does not serve the part the
 // tag names. Emitting the tag anyway would compile to a named read off a module
 // that publishes no such export, which surfaces as a bundler MISSING_EXPORT or a
@@ -379,9 +499,12 @@ export function memberTagPartMissingDiagnostic(input: {
 	readonly partName: string;
 	readonly importSource: string;
 	readonly served: ReadonlyArray<string>;
+	readonly isOtherValue: boolean;
 	readonly node: SourceNode;
 	readonly filename: string;
 }): SemanticGraphDiagnostic {
+	if (input.isOtherValue)
+		return componentValueTagDiagnostic({ ...input, exportedFrom: input.importSource });
 	const served = input.served.length
 		? input.served.map((name) => `\`${name}\``).join(', ')
 		: 'no components';
@@ -1577,18 +1700,15 @@ export function implicitFamilyScopeDiagnostic(input: {
 		severity: 'warning',
 		phase: 'semantic-graph',
 		title: 'shared() family has no declared scope',
-		message: `${input.componentNames.length} components in this module resolve shared() "${input.definitionName}" (${components}), which is the shape of a widget family, but no scope is declared so it has one copy for the whole app.`,
-		why: 'An app-scoped family gives every widget of that family on one page the same graph, so two of them move together. That is a real choice, but silence makes it a surprise.',
+		message: `${input.componentNames.length} components in this file use shared() "${input.definitionName}" (${components}), and it has no scope, so there is one copy for the whole app.`,
+		why: 'One copy is right when these components show the same value. It is wrong when they are the parts of a widget that a page uses twice, because both widgets then change together.',
 		primarySpan: input.span,
 		passId: 'tsrx-semantic-graph',
 		artifactKeys: ['semanticGraph'],
 		source: input.definitionName,
 		suggestions: [
 			{
-				message: `Add { scope: 'subtree' } to give each rendered widget its own graph.`,
-			},
-			{
-				message: `Write { scope: 'app' } explicitly to keep one graph shared across the app.`,
+				message: `Write { scope: 'app' } to keep one value for the whole app, as it works now: right for a score that one component changes and another shows. Write { scope: 'subtree' } to give each widget its own value: right for the parts inside one component, such as a menu's button and list, and wrong for components that stand side by side, which then stop sharing.`,
 			},
 		],
 		docsUrl: 'https://markless.dev/errors/MARKLESS_SHARED_FAMILY_SCOPE_IMPLICIT',
@@ -2888,5 +3008,103 @@ export function catchErrorFieldLostDiagnostic(input: {
 					? `Pass <${child}> only what it shows, such as \`message={${binding}.message}\`, and put what the page needs into the message when you throw.`
 					: `Tell errors apart by \`${binding}.name\` instead, and set \`name\` in your error class.`,
 		docsUrl: 'https://markless.dev/errors/MARKLESS_CATCH_ERROR_FIELD_LOST',
+	});
+}
+
+export function sharedSetterDiagnostic(name: string, node: Node, filename: string): SemanticGraphDiagnostic {
+	return semanticGraphDiagnostic({
+		code: 'MARKLESS_SHARED_SETTER_UNSUPPORTED',
+		title: 'A shared() value cannot have a setter',
+		message: `This shared() returns \`set ${name}(…)\`, and assigning to it from a page would not run the setter.`,
+		why: 'A handler changes shared state through the state itself or through a method, which the build copies into the handler. An assignment has no call to copy.',
+		span: sourceSpan(node, filename),
+		suggestion: `Write a method instead, such as \`set${name[0]!.toUpperCase()}${name.slice(1)}(value) { … }\`, and call it. If the setter only assigns the state, return the state as \`${name}\` and assign that.`,
+		docsUrl: 'https://markless.dev/errors/MARKLESS_SHARED_SETTER_UNSUPPORTED',
+	});
+}
+
+export function sharedThisDiagnostic(
+	name: string,
+	getter: boolean,
+	node: Node,
+	filename: string,
+): SemanticGraphDiagnostic {
+	return semanticGraphDiagnostic({
+		code: 'MARKLESS_SHARED_THIS_UNSUPPORTED',
+		title: 'A shared() value has no this',
+		message: `\`${getter ? `get ${name}()` : `${name}()`}\` reads \`this\`, but its body is copied to where it is used, and there is no object there for \`this\` to be.`,
+		why: 'A page reads shared state by the names the shared() function declares. The object it returns is never made in the browser.',
+		span: sourceSpan(node, filename),
+		suggestion: 'Name the state itself: `count` for `this.count`, or a function declared in the shared() function for `this.add()`.',
+		docsUrl: 'https://markless.dev/errors/MARKLESS_SHARED_THIS_UNSUPPORTED',
+	});
+}
+
+export function sharedImportUnknownDiagnostic(
+	name: string,
+	imported: string,
+	node: Node,
+	filename: string,
+): SemanticGraphDiagnostic {
+	return semanticGraphDiagnostic({
+		code: 'MARKLESS_SHARED_IMPORT_UNKNOWN',
+		title: 'A shared() function returns an import the build knows no function for',
+		message: `This shared() returns the imported \`${imported}\`, and the build cannot tell whether it is a function to call or a value to show.`,
+		why: 'A returned function runs in a handler and a returned value is read by the page, so the two are built differently. The build sees the functions an imported file of the project exports itself, not those of a package or a file that passes them on.',
+		span: sourceSpan(node, filename),
+		suggestion: `For a function, write \`${name}: (...values) => ${imported}(...values)\`. For a value, write \`get ${name}() { return ${imported}; }\`.`,
+		docsUrl: 'https://markless.dev/errors/MARKLESS_SHARED_IMPORT_UNKNOWN',
+	});
+}
+
+export function sharedCallUnnamedDiagnostic(
+	name: string,
+	source: string,
+	span: SourceSpan | undefined,
+): SemanticGraphDiagnostic {
+	return semanticGraphDiagnostic({
+		code: 'MARKLESS_SHARED_CALL_UNBOUND',
+		title: 'a shared() call must be bound to a name',
+		message: `\`${source}\` is used where it is called, but a shared() value is followed only through a name of its own.`,
+		why: 'Reads and writes of a shared instance resolve through the name the call was bound to. A call used in place names nothing, so its page would fail when it is asked for.',
+		span,
+		suggestion: `Bind the call at the top of the component, \`const ${name}Instance = ${source};\`, and use \`${name}Instance\` here.`,
+		docsUrl: 'https://markless.dev/errors/MARKLESS_SHARED_CALL_UNBOUND',
+	});
+}
+
+export function sharedMethodInMarkupDiagnostic(
+	instance: string,
+	method: string,
+	where: 'body' | 'markup',
+	takesValues: boolean,
+	span: SourceSpan | undefined,
+): SemanticGraphDiagnostic {
+	return semanticGraphDiagnostic({
+		code: 'MARKLESS_SHARED_METHOD_IN_MARKUP',
+		title: 'Markup cannot call a method of a shared() value',
+		message: `${where === 'markup' ? 'Markup' : 'The component body'} calls \`${instance}.${method}(${takesValues ? '…' : ''})\`, but a method of a shared() value runs only from a handler.`,
+		why: 'The page has to know which state a value in its markup reads, so it can update that value alone. A call to a method does not say.',
+		span,
+		suggestion: takesValues
+			? `Declare \`${method}\` as a function outside shared() that takes the state it reads as well, and call that: \`${method}(${instance}.items, …)\`, with your own state for \`items\`.`
+			: `Return it as a getter, \`get ${method}() { … }\`, and read \`${instance}.${method}\` without calling it.`,
+		docsUrl: 'https://markless.dev/errors/MARKLESS_SHARED_METHOD_IN_MARKUP',
+	});
+}
+
+export function sharedReturnsTwiceDiagnostic(
+	name: string,
+	span: SourceSpan | undefined,
+): SemanticGraphDiagnostic {
+	return semanticGraphDiagnostic({
+		code: 'MARKLESS_SHARED_RETURNS_TWICE',
+		title: 'A shared() function must return in one place',
+		message: `shared() definition "${name}" returns in more than one place, and the build cannot tell which one a page gets.`,
+		why: 'What a shared() function returns is read while the page is built, so pages can be wired to its state and methods before any of it runs.',
+		span,
+		suggestion:
+			'Return one object at the end, and put the condition inside its methods or getters, where it is asked each time.',
+		docsUrl: 'https://markless.dev/errors/MARKLESS_SHARED_RETURNS_TWICE',
 	});
 }

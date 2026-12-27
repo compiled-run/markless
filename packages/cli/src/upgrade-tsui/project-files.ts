@@ -8,7 +8,7 @@ const NOT_TEXT =
 	/\.(?:avif|bin|br|bmp|cur|gif|gz|icns|ico|jpe?g|keystore|lockb|mov|mp3|mp4|node|ogg|otf|pdf|png|ttf|wasm|wav|webm|webp|woff2?|zip)$/i;
 const LOCKFILE =
 	/(?:^|\/)(?:bun\.lock|package-lock\.json|npm-shrinkwrap\.json|pnpm-lock\.yaml|yarn\.lock)$/;
-// Without git nothing says what a build wrote, so the folders Markless, Vite and Vitest write to are named here.
+// What Markless, Vite and Vitest write to: skipped without git, and in git unless the files are tracked.
 const BUILD_FOLDERS = [
 	'.cache',
 	'.output',
@@ -86,6 +86,7 @@ export function readGitState(root: string): GitState | null {
 }
 
 function listFiles(root: string, git: GitState | null): string[] {
+	const skipped = BUILD_FOLDERS.flatMap((folder) => ['--exclude', `${folder}/`]);
 	if (git)
 		return records(
 			runGit(root, [
@@ -95,13 +96,13 @@ function listFiles(root: string, git: GitState | null): string[] {
 				'--others',
 				'--exclude-standard',
 				'--deduplicate',
+				...skipped,
 			]),
 		);
 	// An empty repository outside the project makes git read the project's own ignore files.
 	const empty = mkdtempSync(join(tmpdir(), 'markless-upgrade-'));
 	try {
 		runGit(empty, ['init', '-q']);
-		const skipped = BUILD_FOLDERS.flatMap((folder) => ['--exclude', `${folder}/`]);
 		return records(
 			runGit(root, [
 				`--git-dir=${join(empty, '.git')}`,

@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import {
 	BROWSER_BROKER_ENV,
+	CONTEXT_CLOSE_GRACE_MS,
+	closeWithPages,
 	startBrowserBroker,
 	type BrowserLease,
 	type BrowserRequest,
@@ -113,6 +115,52 @@ test('releasing a lease twice, or one never given, is refused', async () => {
 	expect((await release(id)).status).toBe(200);
 	expect((await release(id)).status).toBe(500);
 	expect((await release('never-given')).status).toBe(500);
+});
+
+const sharedWith = async (steps: string[], ...closing: Array<() => Promise<void>>) => {
+	const { lease: id } = await lease();
+	const browser = {
+		contexts: () => closing.map((close) => ({ close })),
+		close: async () => void steps.push('disconnected'),
+	};
+	closeWithPages(browser, () => release(id));
+	return browser;
+};
+const browserIsFree = async () => {
+	vi.advanceTimersByTime(IDLE_MS);
+	await settle();
+	return launched[0]!.killed;
+};
+
+test('closing a shared browser ends its pages before it disconnects, so none sends a request afterwards', async () => {
+	const steps: string[] = [];
+	const ends = async () => {
+		await settle();
+		steps.push('context closed');
+	};
+	await (await sharedWith(steps, ends, ends)).close();
+	expect(steps).toEqual(['context closed', 'context closed', 'disconnected']);
+	expect(await browserIsFree()).toBe(true);
+});
+
+test('closing a shared browser that no longer answers disconnects after the grace and hands it back', async () => {
+	const steps: string[] = [];
+	const browser = await sharedWith(steps, () => new Promise(() => {}));
+	const closed = browser.close();
+	vi.advanceTimersByTime(CONTEXT_CLOSE_GRACE_MS - 1);
+	await settle();
+	expect(steps).toEqual([]);
+	vi.advanceTimersByTime(1);
+	await closed;
+	expect(steps).toEqual(['disconnected']);
+	expect(await browserIsFree()).toBe(true);
+});
+
+test('closing a shared browser that crashed does not fail and hands it back', async () => {
+	const steps: string[] = [];
+	await (await sharedWith(steps, () => Promise.reject(new Error('Browser closed')))).close();
+	expect(steps).toEqual(['disconnected']);
+	expect(await browserIsFree()).toBe(true);
 });
 
 test('stopping the broker kills every browser it holds and withdraws its address', async () => {

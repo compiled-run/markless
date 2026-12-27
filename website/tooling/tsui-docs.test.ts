@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { parse, walk } from '@markless/yuku/yuku';
 import { API } from 'typescript/sync';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { STRICT_OPTIONS } from '../../scripts/test-utils/typescript.ts';
 import { CONSTRUCT_DOCS, HANDLER_DOC, IDENTIFIER_DOCS, docForToken } from './tsui-docs.ts';
 
@@ -33,6 +33,12 @@ function exportsOf(entry: string): Set<string> {
 	return new Set(checker.getExportsOfModule(symbol).map((one) => one.name));
 }
 
+// Starting TypeScript belongs to no test, so each test keeps its own limit.
+const exported = new Map<string, Set<string>>();
+beforeAll(() => {
+	for (const entry of new Set(Object.values(PACKAGE_EXPORTS))) exported.set(entry, exportsOf(entry));
+}, 60_000);
+
 const TSUI_TYPES = parse(read('packages/compiler/src/markless-tsrx.d.ts'), { lang: 'dts' }).program;
 
 function membersOfTypeAlias(name: string): Set<string> {
@@ -62,11 +68,8 @@ describe('identifier hovers', () => {
 	});
 
 	it('names only real exports of @markless/core and @markless/router', () => {
-		const byEntry = new Map<string, Set<string>>();
-		for (const [name, entry] of Object.entries(PACKAGE_EXPORTS)) {
-			if (!byEntry.has(entry)) byEntry.set(entry, exportsOf(entry));
-			expect(byEntry.get(entry), `${name} in ${entry}`).toContain(name);
-		}
+		for (const [name, entry] of Object.entries(PACKAGE_EXPORTS))
+			expect(exported.get(entry), `${name} in ${entry}`).toContain(name);
 	});
 
 	it('names only attributes every element accepts', () => {
@@ -84,7 +87,7 @@ describe('identifier hovers', () => {
 	});
 
 	it('says children cannot be looked inside, which the compiler enforces as an error', () => {
-		expect(exportsOf('packages/core/src/index.ts')).toContain('Children');
+		expect(exported.get('packages/core/src/index.ts')).toContain('Children');
 		expect(read('packages/compiler/src/passes/public-render/diagnostics.ts')).toMatch(
 			/code: 'MARKLESS_CHILDREN_OPAQUE',\s+severity: 'error'/,
 		);

@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import type { BrowserServer, LaunchOptions } from '@playwright/test';
+import type { Browser, BrowserServer, LaunchOptions } from '@playwright/test';
 
 /** Names the variable holding the URL of the run's browser broker. */
 export const BROWSER_BROKER_ENV = 'MARKLESS_BROWSER_BROKER';
@@ -112,5 +112,26 @@ export async function startBrowserBroker(
 		await Promise.all(
 			launched.map((result) => (result.status === 'fulfilled' ? result.value.kill() : undefined)),
 		);
+	};
+}
+
+/** How long `close()` waits for a shared browser that answers nothing before it disconnects from it. */
+export const CONTEXT_CLOSE_GRACE_MS = 2_000;
+
+/** Makes `close()` of a connection to a shared browser end its pages, disconnect, and hand the lease back. */
+export function closeWithPages(
+	browser: Pick<Browser, 'close'> & { contexts(): ReadonlyArray<{ close(): Promise<void> }> },
+	release: () => Promise<unknown>,
+): void {
+	const disconnect = browser.close.bind(browser);
+	browser.close = async (options) => {
+		// Disconnecting alone returns while the pages still run and send requests.
+		let grace: ReturnType<typeof setTimeout> | undefined;
+		await Promise.race([
+			Promise.allSettled(browser.contexts().map((context) => context.close())),
+			new Promise<void>((done) => (grace = setTimeout(done, CONTEXT_CLOSE_GRACE_MS))),
+		]);
+		clearTimeout(grace);
+		await disconnect(options).finally(release);
 	};
 }

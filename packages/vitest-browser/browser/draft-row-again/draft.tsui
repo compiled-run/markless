@@ -1,0 +1,20 @@
+import { computed } from '@markless/core';
+import { desk } from './desk.tsui';
+
+export default function Draft({ place }: { readonly place: string }) @{
+	const store = desk();
+	const isEmpty = computed(() => store.words.trim() === '');
+	const label = computed(() => (isEmpty ? `${place}: none` : `${place}: ${store.words.length}`));
+
+	<div>
+		<textarea aria-label={place} value={store.words} onInput={(event) => store.write(event.currentTarget.value)} />
+		<p>{label}</p>
+		@if (!isEmpty) {
+			<b>ready</b>
+		}
+		@for (const word of store.words.split(' ').filter((each) => each !== ''); key word) {
+			<i>{word}</i>
+		}
+		<button data-add disabled={isEmpty}>add</button>
+	</div>
+}

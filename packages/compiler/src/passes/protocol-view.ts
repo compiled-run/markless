@@ -37,7 +37,7 @@ import {
 	type ArmHostPlacement,
 } from './arm-child-content.ts';
 import { rowsDecidedBy } from '../artifact-helpers/prop-deciders.ts';
-import { drawsRowArms, planRowChunk, type RowChunkPlan } from './row-chunk-plan.ts';
+import { drawsRowArms, holdsInnerBranch, planRowChunk, type RowChunkPlan } from './row-chunk-plan.ts';
 import {
 	constantInBrowser,
 	expressionSlotValue,
@@ -343,7 +343,7 @@ function domUpdateTargetKey(
 	if (target.kind === 'attribute') return `attribute:${target.name}`;
 	if (target.kind === 'property') return `property:${target.name}`;
 	if (target.kind === 'text') {
-		return `text:${target.prefix ?? ''}:${target.suffix ?? ''}:${target.trueValue ?? ''}:${target.falseValue ?? ''}:${target.textNode ?? ''}:${target.sibling ?? ''}`;
+		return `text:${target.prefix ?? ''}:${target.suffix ?? ''}:${target.trueValue ?? ''}:${target.falseValue ?? ''}:${target.textNode ?? ''}:${target.sibling ?? ''}:${target.mark ?? ''}`;
 	}
 	if (target.kind === 'class')
 		return `class:${target.trueValue ?? ''}:${target.falseValue ?? ''}`;
@@ -610,7 +610,8 @@ function servedAsRendered(
 	if (template?.branchSlots?.length || template?.componentName) return false;
 	const slots = [...(template?.textSlots ?? []), ...(template?.attributeSlots ?? [])];
 	if (slots.some((slot) => !('itemPath' in slot))) return false;
-	return !!record.collectionGraphNodeId && unchangedInBrowser(graph, record.collectionGraphNodeId);
+	const reads = [record.collectionGraphNodeId, ...(record.enclosingRow?.collection?.reads ?? []).map((read) => read.graphNodeId)];
+	return reads.every((graphNodeId) => !!graphNodeId && unchangedInBrowser(graph, graphNodeId));
 }
 
 // A state no write in its component reaches, or a value derived only from such values and props.
@@ -1028,9 +1029,12 @@ function enclosingRowField(
 	emitted: ReadonlySet<string>,
 ): NonNullable<NonNullable<ProtocolViewPayload['keyedRepeats']>[number]['enclosingRow']> | null {
 	if (!enclosing || !emitted.has(enclosing.repeatId)) return null;
-	const parentHostPath = hostPathsForChunk(input, enclosing.rowChunkId, true).get(
-		repeat.parentHostNodeId,
-	);
+	const parentHostPath =
+		enclosing.rowRange && repeat.parentHostNodeId === enclosing.parentHostNodeId
+			? []
+			: hostPathsForChunk(input, enclosing.rowChunkId, !enclosing.rowRange).get(
+					repeat.parentHostNodeId,
+				);
 	const inArm = parentHostPath ? undefined : rowArmParent(input, enclosing, repeat.parentHostNodeId);
 	if (!parentHostPath && !inArm) return null;
 	return {
@@ -1255,8 +1259,6 @@ function mintableRowTemplate(
 			branchSlots.push(branch);
 			continue;
 		}
-		// A minted option leaves its selection to the select's own `value` write.
-		if (slot.kind === 'attribute' && slot.selectedOption) continue;
 		// Every slot that is neither text nor an attribute is wiring the mint does
 		// not do, and a value only the render can produce has no channel at all.
 		if (slot.kind !== 'text' && slot.kind !== 'attribute') return {};
@@ -1370,7 +1372,6 @@ function rowBranchSlot(
 		for (const armSlot of chunk.slots) {
 			if (armSlot.kind === 'repeat' && nestedRepeatMints(input, render, armSlot.repeatId, chunkId))
 				continue;
-			if (armSlot.kind === 'attribute' && armSlot.selectedOption) continue;
 			if (armSlot.kind !== 'text' && armSlot.kind !== 'attribute') return null;
 			const value = slotValue(armSlot);
 			if (!value) return null;
@@ -1510,6 +1511,8 @@ function fixedRows(
 ): boolean {
 	const graph = input.semanticGraph;
 	const root = renderDataOf(input).root?.componentName;
+	// Ranged rows hold a list only when nothing can change either.
+	if (render.rowRange && graph?.keyedRepeats.some((each) => each.enclosingRepeatId === repeat.id)) return true;
 	if (input.source?.routeRoot !== true || !graph || graph.pageQueryInPlace || !root || repeat.enclosingRepeatId)
 		return false;
 	const semantic = graph.keyedRepeats.find((candidate) => candidate.id === repeat.id);
@@ -1598,7 +1601,13 @@ function rowComponentMint(
 	// A rebuilt row loses its elements, so a row a template can patch in place never takes the chunk mint.
 	if (mintableRowTemplate(input, render, null).rowTemplate) return null;
 	const plan = rowChunkPlan(input, render);
-	return plan && { componentName: plan.componentName, rowChunkId: plan.rowChunkId };
+	return (
+		plan && {
+			componentName: plan.componentName,
+			rowChunkId: plan.rowChunkId,
+			...(holdsInnerBranch(rowMintInput, render.rowChunkId) ? { swapsContent: true as const } : {}),
+		}
+	);
 }
 
 // The row names a component row shows where no patch reaches: a wrapper's own text and attributes are patched, a whole-chunk row's as its plan says.

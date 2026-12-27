@@ -1,6 +1,6 @@
 # Performance guards
 
-Deterministic checks that keep Markless's measured first-use and loading wins from quietly regressing. They build the interaction benchmark app (`demos/interaction-benchmark/apps/markless`) and the docs site (`website`), serve each production build locally, and inspect it with Chromium. They count bytes, fetch rounds, requests, and executed code. They never time anything, so they give the same answer on a busy CI machine.
+Deterministic checks that keep Markless's measured first-use and loading wins from quietly regressing. They build the interaction benchmark app (`demos/interaction-benchmark/apps/markless`), the docs site (`website`) and the router's small test app (`packages/router/fixtures/router`, for its MDX page with one counter), serve each production build locally, and inspect it with Chromium. They count bytes, fetch rounds, requests, and executed code. They never time anything, so they give the same answer on a busy CI machine.
 
 ```sh
 pnpm perf:guard          # the vitest lane CI's `perf-guards` job runs, also at the end of `pnpm test`
@@ -9,7 +9,7 @@ pnpm perf:guard:accept <guard> "<subject>" --reason "<one line>"   # re-anchor a
 pnpm bench:interaction:guard   # optional timing check against a saved baseline build (not in pnpm test)
 ```
 
-Ports 4221 (benchmark app) and 4222 (docs) must be free; `MARKLESS_PERF_GUARD_PORTS=<bench>,<docs>` picks others.
+Ports 4221 (benchmark app), 4222 (docs) and 4223 (MDX page) must be free; `MARKLESS_PERF_GUARD_PORTS=<bench>,<docs>,<mdx>` picks others, and the third is one above the second when left out.
 
 ## What is gated: framework overhead, never app size
 

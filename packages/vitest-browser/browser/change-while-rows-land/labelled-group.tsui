@@ -1,0 +1,12 @@
+type Row = { readonly id: string };
+
+export default function LabelledGroup({ group, label }: { readonly group: { readonly key: string; readonly rows: readonly Row[] }; readonly label: string }) @{
+	<section>
+		<h3>{label + ' ' + group.key}</h3>
+		<ul>
+			@for (const row of group.rows; key row.id) {
+				<li data-item>{label + ' ' + row.id}</li>
+			}
+		</ul>
+	</section>
+}

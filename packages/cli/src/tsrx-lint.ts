@@ -2,6 +2,10 @@ import type { PackageManager } from './index.ts';
 
 const SETUP = 'node -e "import(\'@markless/oxc/compat\').then((oxc) => oxc.setupCompatibility())"';
 
+// `vp` finds only the linter and formatter installed beside it, at the workspace root, so these run the app's own.
+const OWN_LINT = 'node scripts/oxc.mjs oxlint';
+const OWN_FMT = 'node scripts/oxc.mjs oxfmt';
+
 type Manifest = {
 	scripts: Record<string, string>;
 	devDependencies: Record<string, string>;
@@ -25,7 +29,14 @@ export function withTsrxLinters(
 	const { overrides, engines, ...manifest } = JSON.parse(contents) as Manifest;
 	const linters = tsrxLinters(contents);
 	// Every manager reads overrides from the workspace root only, which belongs to someone else.
-	if (!app.standsAlone) manifest.scripts.postinstall = SETUP;
+	if (!app.standsAlone) {
+		Object.assign(manifest.scripts, {
+			check: `${OWN_FMT} --check && ${OWN_LINT} && vp run typecheck`,
+			fmt: OWN_FMT,
+			lint: OWN_LINT,
+			postinstall: SETUP,
+		});
+	}
 	if (app.standsAlone && app.manager === 'yarn') manifest.resolutions = linters;
 	const readsOverrides = app.manager === 'npm' || app.manager === 'bun';
 	const merged = app.standsAlone && readsOverrides ? { ...linters, ...overrides } : overrides;

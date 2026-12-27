@@ -1,0 +1,8 @@
+import SignsFurther from './signs-further.tsui';
+
+export default function SaidFurther({ said, onSaid }: { readonly said: { readonly id: string; readonly words: string }; readonly onSaid: (id: string) => void }) @{
+	<article>
+		<p>{said.words}</p>
+		<SignsFurther name={said.words} onPick={(sign) => onSaid(`${said.id}:${sign}`)} />
+	</article>
+}

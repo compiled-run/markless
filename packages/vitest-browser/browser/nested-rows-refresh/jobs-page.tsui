@@ -1,4 +1,5 @@
 import { state } from '@markless/core';
+import { pressed } from './load.ts';
 
 type Job = { readonly id: number; readonly title: string; readonly notes: string[]; readonly tags: string[] };
 
@@ -14,14 +15,15 @@ function noteLines(job: Job): string[] {
 export default function JobsPage() @{
 	let jobs = state<Job[]>(seed);
 	<main>
-		<button id="same" onClick={() => (jobs = jobs.map((job) => ({ ...job, notes: [...job.notes], tags: [...job.tags] })))}>same</button>
+		<button id="same" onClick={() => { pressed(); jobs = jobs.map((job) => ({ ...job, notes: [...job.notes], tags: [...job.tags] })); }}>same</button>
 		<button
 			id="change"
-			onClick={() =>
-				(jobs = jobs.map((job) =>
+			onClick={() => {
+				pressed();
+				jobs = jobs.map((job) =>
 					job.id === 1 ? { ...job, notes: ['c', 'a', 'n'], tags: ['z', 'x', 'q'] } : { ...job, notes: [...job.notes], tags: [...job.tags] },
-				))
-			}
+				);
+			}}
 		>
 			change
 		</button>

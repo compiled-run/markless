@@ -25,31 +25,36 @@ export function marklessOwningSurface(
 	ownerHostNodeId?: string,
 ): OwningSurfaceReach | undefined {
 	const seen = new Set<PrerenderDataSurface>();
+	// An owner in a list's row has the row's key in its host id, which no prefix spells.
+	const ownerHost = ownerHostNodeId?.replace(/r:[^:]*:/g, '');
+	let owner: OwningSurfaceReach | undefined;
 	// Breadth-first, growing as it is walked: the shortest composition path is the one the page rendered.
 	const reaches: OwningSurfaceReach[] = [{ surface, hostPrefix: '', symbolPrefix: '' }];
 	for (const reach of reaches) {
-		if (seen.has(reach.surface)) continue;
-		seen.add(reach.surface);
-		for (const definition of Object.values(reach.surface.components))
-			for (const edge of definition.edges ?? [])
-				if (edge.importSource && reach.surface.imports[edge.importSource])
+		const { surface, hostPrefix, symbolPrefix } = reach;
+		const component = surface.components[componentName];
+		// Modules can share the name and islands the surface; the host the owner rendered tells them apart, or else the first owns it.
+		if (
+			component &&
+			(!owner ||
+				(ownerHost?.startsWith(hostPrefix) &&
+					component.hostNodeIds?.some((hostNodeId) => ownerHost.endsWith(hostNodeId))))
+		)
+			owner = reach;
+		if (seen.has(surface)) continue;
+		seen.add(surface);
+		for (const definition of Object.values(surface.components))
+			for (const edge of definition.edges ?? []) {
+				const imported = surface.imports[edge.importSource!];
+				if (imported)
 					reaches.push({
-						surface: reach.surface.imports[edge.importSource]!,
-						hostPrefix: reach.hostPrefix + edge.hostPrefix,
-						symbolPrefix: reach.symbolPrefix + edge.symbolPrefix,
+						surface: imported,
+						hostPrefix: hostPrefix + edge.hostPrefix,
+						symbolPrefix: symbolPrefix + edge.symbolPrefix,
 						edge,
-						edgePrefix: reach.symbolPrefix,
+						edgePrefix: symbolPrefix,
 					});
+			}
 	}
-	const owners = reaches.filter((reach) => reach.surface.components[componentName]);
-	// Modules can share the name and islands the surface; the host the owner rendered tells them apart.
-	return (
-		owners.findLast(
-			(reach) =>
-				ownerHostNodeId?.startsWith(reach.hostPrefix) &&
-				reach.surface.components[componentName]!.hostNodeIds?.some((hostNodeId) =>
-					ownerHostNodeId.endsWith(hostNodeId),
-				),
-		) ?? owners[0]
-	);
+	return owner;
 }

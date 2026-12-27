@@ -45,6 +45,7 @@ import {
 	LOAD_WEIGHT_CPU_SLOWDOWN,
 	LOAD_WEIGHT_PRELOAD_RACE_RERUNS,
 	LOAD_WEIGHT_RUNS,
+	MDX_APP_DIR,
 	NAVIGATIONS,
 	PORTS,
 	ROOT_DIR,
@@ -56,7 +57,7 @@ import {
 const exec = promisify(execFile);
 const require = createRequire(import.meta.url);
 const COMPILE_HINT = '//# allFunctionsCalledOnLoad';
-const APP_DIRS = { bench: BENCH_APP_DIR, docs: WEBSITE_DIR };
+const APP_DIRS = { bench: BENCH_APP_DIR, docs: WEBSITE_DIR, mdx: MDX_APP_DIR };
 
 export async function buildSite(site, log = () => {}) {
 	log(`building ${site} (${APP_DIRS[site]})`);
@@ -588,7 +589,7 @@ async function navigationRounds(browser, origin, nav, read) {
 	}
 }
 
-export async function measure({ build = true, sites = ['bench', 'docs'], log = () => {} } = {}) {
+export async function measure({ build = true, sites = Object.keys(SITES), log = () => {} } = {}) {
 	const { chromium } = require('@playwright/test');
 	const result = { platform: LOAD_PLATFORM, sites: {} };
 	for (const site of sites) {

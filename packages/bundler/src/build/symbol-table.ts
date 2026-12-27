@@ -1,10 +1,11 @@
 import { dirname, join, normalize, relative } from 'pathe';
-import { DEBUGGING_PLAYBOOK_HINT, type JavaScriptAstNode } from '@markless/compiler';
+import { DEBUGGING_PLAYBOOK_HINT } from '@markless/compiler';
+import type { Node, ObjectExpression } from '@markless/yuku/yuku';
+import { is } from '@markless/yuku/yuku/utils';
 import { rootRelativeId } from '../module-id.ts';
 import { MARKLESS_VIRTUAL_PREFIX } from '../transform.ts';
 import type { MarklessSymbolManifestEntry, MarklessTransformManifest } from '../types.ts';
-import { parseChunkCode, spansAnyOffset, textOffsets } from './chunk-ast.ts';
-import { childNodes, staticSpecifier } from './dynamic-import-scan.ts';
+import { parseChunkCode, staticSpecifier, textOffsets, walkOffsets } from './chunk-ast.ts';
 import { executionLogIdentityOffsets } from './execution-log-hooks.ts';
 import { PACK_LOADER_PREFIX } from './pack-loader-names.ts';
 
@@ -352,34 +353,20 @@ function loaderObjects(chunk: GeneratedChunk): LoaderObject[] {
 	const known = loaderObjectsByChunk.get(chunk);
 	if (known?.code === chunk.code) return known.objects;
 	const objects: LoaderObject[] = [];
-	const parsed = parseChunkCode(chunk.fileName, chunk.code);
+	const { program, errors } = parseChunkCode(chunk.fileName, chunk.code);
 	const imports = textOffsets(chunk.code, 'import');
-	const arrows = textOffsets(chunk.code, '=>');
-	const firstImport = (node: JavaScriptAstNode): string | undefined => {
-		if (node.type === 'ImportExpression')
-			return staticSpecifier((node as { source?: unknown }).source);
-		for (const child of childNodes(node))
-			if (spansAnyOffset(imports, child)) {
-				const found = firstImport(child);
-				if (found !== undefined) return found;
-			}
-		return undefined;
-	};
-	const loaderTarget = (property: unknown): [string, string] | undefined => {
-		const { type, key, value } = property as {
-			type: string;
-			key?: { type: string; value?: unknown };
-			value?: JavaScriptAstNode & { params?: readonly unknown[] };
-		};
+	const loaderTarget = (
+		property: ObjectExpression['properties'][number],
+	): [string, string] | undefined => {
+		if (property.type !== 'Property') return undefined;
+		const { key, value } = property;
 		if (
-			type !== 'Property' ||
-			key?.type !== 'Literal' ||
-			typeof key.value !== 'string' ||
-			value?.type !== 'ArrowFunctionExpression' ||
-			value.params?.length !== 0
+			!is.StringLiteral(key) ||
+			value.type !== 'ArrowFunctionExpression' ||
+			value.params.length !== 0
 		)
 			return undefined;
-		const specifier = firstImport(value);
+		const specifier = firstImport(value, imports);
 		return [
 			key.value,
 			specifier === undefined
@@ -387,21 +374,31 @@ function loaderObjects(chunk: GeneratedChunk): LoaderObject[] {
 				: resolveChunkSpecifier(chunk.fileName, specifier),
 		];
 	};
-	const visit = (node: JavaScriptAstNode): void => {
-		if (node.type === 'ObjectExpression') {
-			const targets = new Map<string, string>();
-			for (const property of (node as { properties?: readonly unknown[] }).properties ?? []) {
-				const target = loaderTarget(property);
-				if (target) targets.set(...target);
-			}
-			if (targets.size) objects.push({ start: (node as { start: number }).start, targets });
-		}
-		for (const child of childNodes(node)) if (spansAnyOffset(arrows, child)) visit(child);
-	};
-	if (!parsed.errors.length) visit(parsed.program as unknown as JavaScriptAstNode);
+	if (!errors.length)
+		walkOffsets(program, textOffsets(chunk.code, '=>'), {
+			ObjectExpression(node) {
+				const targets = new Map<string, string>();
+				for (const property of node.properties) {
+					const target = loaderTarget(property);
+					if (target) targets.set(...target);
+				}
+				if (targets.size) objects.push({ start: node.start, targets });
+			},
+		});
 	objects.sort((a, b) => a.start - b.start);
 	loaderObjectsByChunk.set(chunk, { code: chunk.code, objects });
 	return objects;
+}
+
+function firstImport(node: Node, imports: readonly number[]): string | undefined {
+	let found: string | undefined;
+	walkOffsets(node, imports, {
+		ImportExpression({ source }, context) {
+			found = staticSpecifier(source);
+			if (found !== undefined) context.stop();
+		},
+	});
+	return found;
 }
 
 function tableRouteClaim(
