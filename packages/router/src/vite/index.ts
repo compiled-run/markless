@@ -43,6 +43,7 @@ import {
 	plannedRevealFiles,
 	plannedStylesheetOrder,
 	plannedStylesheetRoutes,
+	stylesheetsOutsideRoutes,
 	isRecordsWriter,
 	recordsOwner,
 	resolverVirtualModuleSourceFile,
@@ -2093,8 +2094,17 @@ function routeModulePreloadsFromBundle(input: {
 			input.base,
 			(stylesheet) => stylesheetRoutes.get(stylesheet)?.has(routeFile) ?? true,
 			stylesheetOrder.get(routeFile),
+			[...stylesheetRoutes].flatMap(([sheet, routes]) => (routes.has(routeFile) ? [sheet] : [])),
 		);
 	}
+	// An import() waits for no stylesheet, so one no route's code reaches, a plain script's for example, is on every page.
+	const linked = new Set(Object.values(styles).flat());
+	const unlinked = stylesheetsOutsideRoutes(input.bundle)
+		.map((sheet) => joinURL(input.base, sheet))
+		.filter((href) => !linked.has(href));
+	if (unlinked.length)
+		for (const routeFile of Object.keys(styles))
+			styles[routeFile] = [...styles[routeFile]!, ...unlinked];
 	const record = trackedFilesFromBundle(input.bundle);
 	const files = routeFilePreloads(record, input.base);
 	const idleFiles = routeIdleFiles(record, input.base);
@@ -2122,6 +2132,8 @@ function routeStylesheetsForChunks(
 	rendered: (stylesheet: string) => boolean = () => true,
 	// The planner's order for this route's planned stylesheets; the rest keep discovery order ahead of them.
 	plannedOrder: readonly string[] = [],
+	// Every stylesheet the planner says this route reaches: a chunk the walk skips, deferred code pages share, may hold it.
+	reached: readonly string[] = [],
 ): readonly string[] {
 	const styles = new Set<string>();
 	const visited = new Set<string>();
@@ -2143,6 +2155,7 @@ function routeStylesheetsForChunks(
 	// Route-owned chunks the preload closure skips (the symbols-only chunk)
 	// still carry the route's scoped styles.
 	for (const chunk of routeFileChunks) visit(chunk);
+	for (const stylesheet of reached) styles.add(joinURL(base, stylesheet));
 	const planned = plannedOrder.map((stylesheet) => joinURL(base, stylesheet));
 	const ranked = new Set(planned);
 	return [
@@ -2285,7 +2298,7 @@ function routeResumeModulesFromBundle(
 	return modules;
 }
 
-// `"/pages/x.tsui":()=>import("./c.js")`, maybe inside Vite's CSS preload helper: a served page links its stylesheets.
+// `"/pages/x.tsui":()=>import("./c.js")`.
 function routeResumeLoaders(code: string) {
 	const found: { routeFile: string; specifier: string; evaluate?: readonly string[] }[] = [];
 	let imports = 0;

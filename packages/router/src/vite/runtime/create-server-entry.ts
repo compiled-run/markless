@@ -509,6 +509,7 @@ export function createServerEntry(options: ServerEntryOptions) {
 				: documentLoads
 					? options.routeSsrModulePreloads
 					: options.routeModulePreloads;
+		const pagePreloads = (fragment ? arrivalPreloads(options) : options.routeSsrModulePreloads)?.[file];
 		const pageArtifact = routedPageArtifact(
 			renderSsr,
 			baseArtifact,
@@ -554,6 +555,7 @@ export function createServerEntry(options: ServerEntryOptions) {
 			options.fragmentSwapModules && {
 				modules: options.fragmentSwapModules,
 				source: options.fragmentPressSource ?? fetchSwapModulesAtPress.toString(),
+				preloaded: pagePreloads?.map((preload) => (typeof preload === 'string' ? preload : preload.href)),
 			},
 			fragment ? undefined : options.routeIdleModulePreloads?.[file],
 			fragment || !options.routeIdleFiles?.[file]
@@ -607,9 +609,7 @@ export function createServerEntry(options: ServerEntryOptions) {
 			resumeModuleUrl: options.resumeEntryPath ?? baseArtifact?.resumeModuleUrl,
 			modulePreloads: (html: string, resumes: boolean) =>
 				landingModulePreloads(
-					resumes
-						? (fragment ? arrivalPreloads(options) : options.routeSsrModulePreloads)?.[file]
-						: undefined,
+					resumes ? pagePreloads : undefined,
 					linkBridges?.[html.includes('href="#/') ? 1 : 0],
 				),
 		};
@@ -890,7 +890,12 @@ function routedPageArtifact(
 	};
 }
 
-type SwapModulesAtPress = { readonly modules: FragmentSwapModules; readonly source: string };
+type SwapModulesAtPress = {
+	readonly modules: FragmentSwapModules;
+	readonly source: string;
+	// What the page loads anyway: a page that keeps state preloads the runtime the swap modules import.
+	readonly preloaded?: readonly string[] | undefined;
+};
 
 function updateQueryInPlaceScript(options: ServerEntryOptions): string {
 	const args = [
@@ -913,6 +918,7 @@ function swapModulesAtPress(output: RenderOutput, swap: SwapModulesAtPress): str
 			: []),
 		...((output as { readonly keptState?: true }).keptState ? kept : []),
 	]);
+	for (const file of swap.preloaded ?? []) files.delete(file);
 	if (files.size === 0) return '';
 	return `<script type="application/json" ${SWAP_MODULES_SCRIPT_ATTRIBUTE}>${escapeScriptJson([...files])}</script><script>(${swap.source})(document,${JSON.stringify(SWAP_MODULES_SCRIPT_ATTRIBUTE)},${FRAGMENT_HOVER_DWELL_MS})</script>`;
 }

@@ -19,18 +19,20 @@ const preloadDependenciesSource = (name: string) =>
 // A chunk named `.shared.js` is `.shared.js` relative to its importer, which a browser reads as a bare specifier.
 const isRelativeSpecifier = (path: string) => path.startsWith('./') || path.startsWith('../');
 
-/**
- * A helper name no identifier in the chunk uses, so no authored binding can collide with or shadow it;
- * undefined when the chunk binds one of the helper's globals anywhere, which leaves the chunk as it was.
- */
+/** The helper's name; undefined when the chunk binds one of its globals anywhere, which leaves the chunk as it was. */
 function unusedHelperName(fileName: string, code: string): string | undefined {
+	const { bindings } = parseChunkCode(fileName, code).file;
+	return bindings.some((binding) => HELPER_GLOBALS.includes(binding.name))
+		? undefined
+		: unusedName(fileName, code, PRELOAD_DEPENDENCIES);
+}
+
+/** `base`, or `base` with a number: a name no identifier in the chunk uses, so nothing collides with or shadows it. */
+export function unusedName(fileName: string, code: string, base: string): string {
 	const { bindings, references } = parseChunkCode(fileName, code).file;
-	const bound = new Set(bindings.map((binding) => binding.name));
-	if (HELPER_GLOBALS.some((global) => bound.has(global))) return undefined;
-	const used = new Set(references.map((reference) => reference.name));
-	let name = PRELOAD_DEPENDENCIES;
-	for (let suffix = 1; bound.has(name) || used.has(name); suffix++)
-		name = `${PRELOAD_DEPENDENCIES}${suffix}`;
+	const used = new Set([...bindings, ...references].map(({ name }) => name));
+	let name = base;
+	for (let suffix = 1; used.has(name); suffix++) name = `${base}${suffix}`;
 	return name;
 }
 

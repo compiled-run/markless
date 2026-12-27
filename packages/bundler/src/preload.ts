@@ -33,6 +33,7 @@ export {
 	plannedRevealFiles,
 	plannedStylesheetOrder,
 	plannedStylesheetRoutes,
+	stylesheetsOutsideRoutes,
 } from './build/planned-landing.ts';
 export { warmEvaluatedImports } from './build/warm-packs.ts';
 export { isExecutionLogChunk } from './execution-log.ts';
