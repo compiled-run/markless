@@ -2,9 +2,9 @@
 // the served one, with only the parts of it a served page can still draw. Each place asks for the form it needs, so a page
 // with both kinds of place would ship the component twice, although the full form holds all the served one does.
 import type { PluginContext } from 'rolldown';
-import { MARKLESS_VIRTUAL_PREFIX } from '../source-module.ts';
+import { MARKLESS_VIRTUAL_PREFIX, symbolVirtualModuleId } from '../source-module.ts';
 import { SERVED_RENDER_DATA_PREFIX } from '../served-render-data.ts';
-import type { MarklessVirtualModule } from '../types.ts';
+import type { MarklessTransformManifest, MarklessVirtualModule } from '../types.ts';
 import {
 	isClientRenderDataEntry,
 	isRouteNavigationSourceRequest,
@@ -31,8 +31,44 @@ export async function fullFormOfServed(
 	const calls = ctx.internalOptions.callerDecided;
 	if (!calls || !normalizedId.startsWith(SERVED_RENDER_DATA_PREFIX)) return undefined;
 	if (!calls.fullForms) await calls.gate.afterCallers(id, (source) => context.resolve(source));
-	calls.fullForms ??= servedFormsWithFullBeside(context, ctx.state.virtualModules);
+	calls.fullForms ??= servedFormsWithFullBeside(
+		context,
+		ctx.state.virtualModules,
+		handlersOfFirstUse(ctx.state.moduleMetadata.symbolClaimManifests()),
+	);
 	return calls.fullForms.get(normalizedId);
+}
+
+/**
+ * The handler modules a page loads ahead for the controls of the same file: each one a control's first use names, or all
+ * of them when it cannot be told. The markup an @if shows later is fetched after the rest, so a named one does not count.
+ */
+export function handlersOfFirstUse(manifests: Iterable<MarklessTransformManifest>): ReadonlySet<string> {
+	const compiles = new Map<string, Array<ReadonlySet<string>>>();
+	for (const { source, runtimeDemandMap: map, symbolGroups } of manifests) {
+		if (!map?.actions.length) continue;
+		const file = source.split('?')[0]!;
+		const unbounded = map.actions.some(({ firstUse }) => firstUse === 'unknown');
+		const named = new Set(
+			map.actions.flatMap(({ firstUse }) =>
+				firstUse && firstUse !== 'unknown' ? firstUse.symbolIds : [],
+			),
+		);
+		const handlers = new Set<string>();
+		for (const { symbolId, kind } of map.symbols) {
+			if (!unbounded && (kind === 'branch-update' || !named.has(symbolId))) continue;
+			handlers.add(symbolVirtualModuleId(file, symbolId));
+			const group = symbolGroups?.[symbolId];
+			if (group) handlers.add(symbolVirtualModuleId(file, group));
+		}
+		compiles.set(file, [...(compiles.get(file) ?? []), handlers]);
+	}
+	// A file is compiled once per use of it, and a page may get any of them.
+	return new Set(
+		[...compiles.values()].flatMap(([first, ...others]) =>
+			[...first!].filter((id) => others.every((handlers) => handlers.has(id))),
+		),
+	);
 }
 
 /**
@@ -42,6 +78,7 @@ export async function fullFormOfServed(
 export function servedFormsWithFullBeside(
 	graph: ModuleGraph,
 	generated: ReadonlyMap<string, MarklessVirtualModule>,
+	loadedAhead: ReadonlySet<string> = new Set(),
 ): ReadonlyMap<string, string> {
 	const pages = pageRoots(graph);
 	const roots = new Map(
@@ -69,11 +106,12 @@ export function servedFormsWithFullBeside(
 		const reached = new Set(ids);
 		for (const id of reached)
 			for (const imported of importsOf(id)) {
-				// Only a move to a page, or a page drawn without a server, runs these; a handler may load just then too.
+				// Only a move to a page, or a page drawn without a server, runs these; most handlers may load just then too.
 				if (
 					isRouteNavigationSourceRequest(imported) ||
 					isClientRenderDataEntry(imported) ||
-					sourceForSymbolVirtualImporter(imported) ||
+					(sourceForSymbolVirtualImporter(imported) &&
+						!loadedAhead.has(normalizeVirtualId(imported))) ||
 					sourceForTriggerGroupVirtualImporter(imported)
 				)
 					continue;
