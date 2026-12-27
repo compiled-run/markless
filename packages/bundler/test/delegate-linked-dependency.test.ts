@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'pathe';
 import { afterAll, beforeAll, expect, test, vi } from 'vitest';
 import { createBuildDelegateLoader } from '../src/build/delegate-loader.ts';
+import { bundledFile } from '../src/bundled-file.ts';
 import { moduleIdFor } from '../src/module-id.ts';
 import { marklessClient } from '../src/rolldown.ts';
 import { callBuildStart, callLoad, callTransform } from './helpers.ts';
@@ -121,6 +122,7 @@ test('the production delegate loader compiles the real select family with its to
 		realSelectSource,
 		async (specifier) => (specifier === '@markless/core' ? coreEntry : undefined),
 		resolve(import.meta.dirname, '../../..'),
+		(file) => bundledFile(file, 'text'),
 	)) as { SelectRoot?: { renderSsr?: unknown } };
 
 	expect(loaded.SelectRoot?.renderSsr).toEqual(expect.any(Function));

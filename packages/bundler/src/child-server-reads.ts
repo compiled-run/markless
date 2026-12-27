@@ -1,6 +1,5 @@
 // A server read in a child holds only while every caller passes values the server knows. Callers are complete once the
 // client graph is, so the check runs at its end; a read some caller breaks is compiled again as browser code.
-import { readFileSync } from 'node:fs';
 import { moduleNameUses, untracedReadIn, type ModuleNameUses } from '@markless/compiler';
 import { isAppModule } from './build/byte-attribution.ts';
 import { CALL_REACH_RESOLVE } from './hooks/call-reach.ts';
@@ -24,18 +23,19 @@ export async function refusedChildReads(
 	propFlow: PropFlowRegistry,
 	root: string | undefined,
 	/** False while the graph may still gain modules, so a component without a caller may yet get one. */
-	whole = true,
+	whole: boolean,
+	textOf: (file: string) => Promise<string | undefined>,
 ): Promise<ReadonlyArray<ChildReadRefusal>> {
 	const reads = propFlow.childReads();
 	if (reads.length === 0) return [];
-	const callers = callerSearch(context, propFlow, root);
+	const callers = callerSearch(context, propFlow, root, textOf);
 	const refused: ChildReadRefusal[] = [];
 	for (const read of reads) {
 		const proof = propFlow.childRead(read.source, read.graphNodeId, whole);
 		let reason = typeof proof === 'string' ? proof : undefined;
 		if (typeof proof !== 'string') {
 			for (const { source, where, passes, entries } of proof.computed) {
-				const name = untracedReadIn(entries, readFileSync(source, 'utf8'), source);
+				const name = untracedReadIn(entries, (await textOf(source)) ?? '', source);
 				if (name === undefined) continue;
 				reason = `${where} passes \`${passes}\` a value that reads \`${name}\`, which the build cannot trace to a constant, the page address or loaded data`;
 				break;
@@ -49,7 +49,12 @@ export async function refusedChildReads(
 }
 
 /** Finds code that could render a component without the build recording what it passes. */
-function callerSearch(context: ChildReadGraph, propFlow: PropFlowRegistry, root: string | undefined) {
+function callerSearch(
+	context: ChildReadGraph,
+	propFlow: PropFlowRegistry,
+	root: string | undefined,
+	textOf: (file: string) => Promise<string | undefined>,
+) {
 	const fileOf = (id: string) => marklessVirtualModuleSourceFile(normalizeVirtualId(id), root) ?? pathname(id);
 	const importersOf = new Map<string, Set<string>>();
 	// Files that import it in code of their own, not only in a module Markless generated for them.
@@ -66,19 +71,20 @@ function callerSearch(context: ChildReadGraph, propFlow: PropFlowRegistry, root:
 		importersOf.set(file, importers);
 		writtenImporters.set(file, written);
 	}
-	const usesByFile = new Map<string, ModuleNameUses | undefined>();
-	const usesOf = (file: string): ModuleNameUses | undefined => {
-		if (!usesByFile.has(file)) {
-			let uses: ModuleNameUses | undefined;
-			if (TSRX_SOURCE_FILE.test(file) || SCRIPT_FILE.test(file))
-				try {
-					uses = moduleNameUses(readFileSync(file, 'utf8'), file);
-				} catch {
-					uses = undefined;
-				}
-			usesByFile.set(file, uses);
+	const usesByFile = new Map<string, Promise<ModuleNameUses | undefined>>();
+	const readUses = async (file: string): Promise<ModuleNameUses | undefined> => {
+		if (!TSRX_SOURCE_FILE.test(file) && !SCRIPT_FILE.test(file)) return undefined;
+		try {
+			const text = await textOf(file);
+			return text === undefined ? undefined : moduleNameUses(text, file);
+		} catch {
+			return undefined;
 		}
-		return usesByFile.get(file);
+	};
+	const usesOf = (file: string): Promise<ModuleNameUses | undefined> => {
+		let uses = usesByFile.get(file);
+		if (!uses) usesByFile.set(file, (uses = readUses(file)));
+		return uses;
 	};
 	const resolvesTo = async (specifier: string, importer: string, file: string) => {
 		const resolved = await context.resolve(specifier, importer, {
@@ -100,7 +106,7 @@ function callerSearch(context: ChildReadGraph, propFlow: PropFlowRegistry, root:
 		seen.add(`${file}\0${name}`);
 		for (const importer of importersOf.get(file) ?? []) {
 			if (importer === file) continue;
-			const uses = usesOf(importer);
+			const uses = await usesOf(importer);
 			// A Markdown page records each component it renders.
 			if (!uses && propFlow.recorded(importer)) continue;
 			let named = false;
@@ -130,7 +136,7 @@ function callerSearch(context: ChildReadGraph, propFlow: PropFlowRegistry, root:
 
 	return {
 		async unseen(source: string, componentName: string): Promise<string | undefined> {
-			const uses = usesOf(source);
+			const uses = await usesOf(source);
 			const unseen = (why: string) => `<${componentName}> in ${source} may have a caller the build cannot see: ${why}`;
 			if (!uses) return unseen('its file could not be read');
 			if (uses.valueNames.includes(componentName)) return unseen(`${source} uses it outside markup`);
