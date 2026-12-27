@@ -1,25 +1,26 @@
 import { isMarklessSourceFile } from '@markless/compiler/source-files';
-import { basename, dirname, join, relative } from 'pathe';
-import type { BuildHost } from './build-host.ts';
+import { basename, dirname, join, relative, resolve } from 'pathe';
 
-const MOST_ENTRIES = 5000;
+/** Lists the files below a folder that Vite glob patterns name, by their path from there. */
+export type ListFiles = (folder: string, patterns: readonly string[]) => Promise<string[]>;
+
 const SCRIPT = /\.(?:tsui|[cm]?[jt]s|[jt]sx)$/;
 const ENDING = /\.\w+$/;
 
 /**
  * The import that most likely was meant by one that leads to no file: a file whose name is spelled nearly the same,
- * and of those the one whose path from the importer is. Walks `folders` in order, so only a failed import pays for it.
+ * and of those the one whose path from the importer is. Lists the project's files, so only a failed import pays for it.
  */
-export function nearestImport(
-	host: BuildHost,
+export async function nearestImport(
+	listFiles: ListFiles,
 	importer: string,
 	written: string,
-	folders: readonly string[],
-): string | undefined {
+	root: string | undefined,
+): Promise<string | undefined> {
 	const ending = ENDING.exec(basename(written))?.[0];
 	const name = withoutEnding(basename(written)).toLowerCase();
 	let nearest: { readonly specifier: string; readonly rank: readonly number[] } | undefined;
-	for (const file of filesUnder(host, folders)) {
+	for (const file of await projectFiles(listFiles, importer, written, root)) {
 		if (file === importer || !(SCRIPT.test(file) || (ending && file.endsWith(ending)))) continue;
 		const apart = editDistance(name, withoutEnding(basename(file)).toLowerCase());
 		if (apart > Math.floor(name.length / 3)) continue;
@@ -35,21 +36,29 @@ export function nearestImport(
 	return nearest?.specifier;
 }
 
-function* filesUnder(host: BuildHost, folders: readonly string[]): Generator<string> {
-	const waiting = [...folders];
-	const seen = new Set<string>();
-	let entries = 0;
-	for (const folder of waiting) {
-		if (seen.has(folder)) continue;
-		seen.add(folder);
-		for (const name of host.list(folder)) {
-			if (name.startsWith('.') || name === 'node_modules') continue;
-			if (++entries > MOST_ENTRIES) return;
-			const path = join(folder, name);
-			if (host.isFile(path)) yield path;
-			else waiting.push(path);
-		}
-	}
+async function projectFiles(
+	listFiles: ListFiles,
+	importer: string,
+	written: string,
+	root: string | undefined,
+): Promise<Set<string>> {
+	const own = dirname(importer);
+	const project = root ?? own;
+	const near = [dirname(resolve(own, written)), own];
+	// A glob walks everything below its folder, so one above the project could take minutes.
+	const outside = near.filter((folder) => !isBelow(folder, project) && !isBelow(project, folder));
+	const listed = await Promise.all(
+		[...new Set([...outside, project])].map(async (folder) =>
+			(await listFiles(folder, ['/**'])).map((file) => join(folder, file)),
+		),
+	);
+	return new Set(listed.flat());
+}
+
+/** Whether a path is the folder or lies below it. */
+function isBelow(path: string, folder: string): boolean {
+	const from = relative(folder, path);
+	return from !== '..' && !from.startsWith('../');
 }
 
 const withoutEnding = (path: string) => path.replace(ENDING, '');
