@@ -341,11 +341,12 @@ const ownerFilePathArgument = (input: { readonly takesOwnerFilePath: boolean }) 
 
 // Files the widgets an arm rooted in page space; emitted only where one can be, since a runtime module would ride page loads.
 const branchWidgetFiling = [
-	'\tconst qualify = context.graph.marklessQualifyGraphNodeId ?? ((graphNodeId) => graphNodeId);',
+	// The instance's own path: asked for a new widget's id, the graph answers with one above it.
+	"\tconst at = context.graph.marklessQualifyGraphNodeId?.('') ?? '';",
 	'\tconst widgets = marklessGraphWidgetRegistry(context.graph.marklessPageGraph ?? context.graph);',
 	"\tfor (const definition of rendered.sharedDefinitions ?? []) if (definition.scope === 'subtree') {",
-	'\t\tconst id = qualify(definition.id);',
-	'\t\tfor (const widgetId of [id, ...(definition.projectionIds ?? []).map(qualify)]) marklessNoteWidgetRoot(widgets, widgetId, marklessInstancePath(id));',
+	'\t\tconst id = at + definition.id;',
+	'\t\tfor (const widgetId of [id, ...(definition.projectionIds ?? []).map((projectionId) => at + projectionId)]) marklessNoteWidgetRoot(widgets, widgetId, marklessInstancePath(id));',
 	'\t}',
 ];
 
