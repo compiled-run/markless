@@ -99,6 +99,36 @@ const files = {
 		'\t}',
 		'}',
 	].join('\n'),
+	'middleware/visit.ts': [
+		"import type { MiddlewareHttpContext } from '@markless/router';",
+		'let visits = 0;',
+		'export default function visit(http: MiddlewareHttpContext) {',
+		"\tif (http.url.pathname === '/visit' && !http.request.headers.get('cookie')?.includes('visitor='))",
+		"\t\thttp.response.headers.append('set-cookie', `visitor=new${++visits}; Path=/`);",
+		"\tif (http.url.pathname === '/visit' && http.url.searchParams.has('leave'))",
+		"\t\thttp.response.headers.append('set-cookie', 'visitor=; Path=/; Max-Age=0');",
+		'}',
+	].join('\n'),
+	'pages/visit.tsui': [
+		"import { computed } from '@markless/core';",
+		"import { todosAt } from '../todos.ts';",
+		'export default function Visit() @{',
+		"\tconst first = computed(async () => await todosAt('/api/todos?part=first'));",
+		"\tconst late = computed(async () => await todosAt('/api/todos?part=late&wait=300'));",
+		'\t<main>',
+		'\t@try {',
+		'\t\t<b>{first[0].title}</b>',
+		'\t} @pending {',
+		'\t\t<b>pending</b>',
+		'\t}',
+		'\t@try {',
+		'\t\t<b>{late[0].title}</b>',
+		'\t} @pending {',
+		'\t\t<b>late pending</b>',
+		'\t}',
+		'\t</main>',
+		'}',
+	].join('\n'),
 	'package.json': '{ "name": "markless-page-relative-fetch", "private": true, "type": "module" }\n',
 };
 
@@ -153,9 +183,23 @@ test('each visitor gets a page holding the answers to its own requests, in the s
 	);
 });
 
+async function firstVisit(origin: string) {
+	const response = await fetch(`${origin}/visit`);
+	const visitor = /visitor=(\w+)/.exec(response.headers.getSetCookie().join())?.[1];
+	expect(visitor).toMatch(/^new\d+$/);
+	expect(titles(await response.text())).toEqual([`first for ${visitor}`, `late for ${visitor}`]);
+	const leaving = await fetch(`${origin}/visit?leave`, { headers: { cookie: 'visitor=ann' } });
+	expect(titles(await leaving.text())).toEqual(['first for nobody', 'late for nobody']);
+}
+
+test('on a first visit the page asks as the visitor middleware has just made', async () => {
+	await firstVisit(server!.origin);
+});
+
 test('the dev server answers a page the same way', async () => {
 	const dev = await startFixtureDev(root);
 	try {
+		await firstVisit(dev.origin);
 		const html = await (await fetch(dev.origin, { headers: { cookie: 'visitor=ann' } })).text();
 		expect(titles(html), dev.output()).toEqual([
 			'anonymous for nobody',
