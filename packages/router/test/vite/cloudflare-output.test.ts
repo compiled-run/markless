@@ -560,12 +560,12 @@ test('only the imports of a route table are taken for pages, also where a page s
 		'const pages = { "/pages/a.tsui": () => import("./a.js"), "/pages/b.tsui": () => import("./b.js").then((n) => n.t) };',
 		'const other = () => import("./a.js");',
 	].join('\n');
-	expect(
-		pageImports(code).map(({ page, start, end }) => [page, code.slice(start, end)]),
-	).toEqual([
-		['/pages/a.tsui', 'import("./a.js")'],
-		['/pages/b.tsui', 'import("./b.js")'],
-	]);
+	expect(pageImports(code).map(({ page, start, end }) => [page, code.slice(start, end)])).toEqual(
+		[
+			['/pages/a.tsui', 'import("./a.js")'],
+			['/pages/b.tsui', 'import("./b.js")'],
+		],
+	);
 });
 
 test('pages are left out only when every environment serves prerendered URLs from their files', () => {
@@ -674,6 +674,18 @@ test('CommonJS code that reads __filename as it loads runs in the Worker', async
 	const response = await get('/api/where');
 	expect(response.status).toBe(200);
 	expect(await response.json()).toEqual({ where: 'string:string' });
+});
+
+test('the Worker entry exports its handlers and nothing other files share, which Cloudflare refuses to start with', async () => {
+	const { body } = parseAst(await readFile(join(root, '.output/server/index.mjs'), 'utf8'));
+	const exported = body.flatMap((node) => {
+		if (node.type === 'ExportDefaultDeclaration') return ['default'];
+		if (node.type !== 'ExportNamedDeclaration') return [];
+		return node.specifiers.map(({ exported: name }) =>
+			name.type === 'Identifier' ? name.name : name.value,
+		);
+	});
+	expect(exported.sort()).toEqual(['$DurableObject', 'default']);
 });
 
 test('the Worker carries no list of the uploaded files, which Cloudflare serves before it runs', async () => {

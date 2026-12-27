@@ -113,12 +113,12 @@ export function cloudflareModule(
 			if (options.dev || !isCloudflarePreset(options.preset)) return;
 			Object.assign(state, cloudflareState(), { nitro });
 			if (!configured.autoSubfolderIndex) options.prerender.autoSubfolderIndex = false;
-			// Wrangler renames the entry of a Pages Worker, so a chunk that imports from the entry would find no file.
-			if (options.preset === 'cloudflare-pages')
-				options.rolldownConfig = {
-					...options.rolldownConfig,
-					preserveEntrySignatures: 'strict',
-				};
+			// Cloudflare reads every export of the entry as a handler, and Wrangler renames the entry of a Pages Worker:
+			// either way, code that other files share stays out of it.
+			options.rolldownConfig = {
+				...options.rolldownConfig,
+				preserveEntrySignatures: 'strict',
+			};
 			if (options.entry && options.preset !== 'cloudflare-pages') {
 				state.entry = options.entry;
 				options.entry = ENTRY_ID;
