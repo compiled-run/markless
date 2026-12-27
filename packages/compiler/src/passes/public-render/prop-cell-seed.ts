@@ -237,16 +237,7 @@ function edgeForwardedReads(
 	edge: PublicRenderModuleInput['semanticGraph']['componentEdges'][number],
 	derived: ReadonlyMap<string, DerivedProps>,
 ): ReadonlyArray<PropRead> {
-	const child =
-		edge.importSource === undefined
-			? derived.get(edge.childComponentName)
-			: importedDerivedProps(
-					input.source.importedModuleInterfaces?.[
-						edge.importSource
-					]?.render.components.find(
-						(component) => component.componentName === edge.childComponentName,
-					),
-				);
+	const child = childDerivedProps(input, edge, derived);
 	if (!child) return [];
 	// A component that places itself again reads its prop at every depth, so it forwards the prop whole.
 	const recursive =
@@ -263,6 +254,36 @@ function edgeForwardedReads(
 			path: [...prop.path, ...rest],
 		}));
 	});
+}
+
+function childDerivedProps(
+	input: PublicRenderModuleInput,
+	edge: PublicRenderModuleInput['semanticGraph']['componentEdges'][number],
+	derived: ReadonlyMap<string, DerivedProps>,
+): DerivedProps | undefined {
+	return edge.importSource === undefined
+		? derived.get(edge.childComponentName)
+		: importedDerivedProps(
+				input.source.importedModuleInterfaces?.[
+					edge.importSource
+				]?.render.components.find(
+					(component) => component.componentName === edge.childComponentName,
+				),
+			);
+}
+
+/** The computeds handed to a child that reads the prop back before anything they read is written. */
+export function readBackComputedPropGraphNodeIds(input: PublicRenderModuleInput): ReadonlyArray<string> {
+	const derived = moduleDerivedProps(input);
+	return input.semanticGraph.componentEdges.flatMap((edge) =>
+		edge.props.flatMap((prop) =>
+			prop.kind === 'graph-reference' &&
+			prop.graphBindingKind === 'computed' &&
+			childDerivedProps(input, edge, derived)?.has(prop.name)
+				? [prop.graphNodeId]
+				: [],
+		),
+	);
 }
 
 function importedDerivedProps(
