@@ -54,7 +54,7 @@ test('nested direct forwarding keeps each instance local and fires exactly once'
 	expect(firstOutput.textContent).toBe('1:Nested elm');
 });
 
-test('an imported child awaits its async callback before invoking the next callback', async () => {
+test('the next statement of an imported child runs before the async callback it did not await settles', async () => {
 	const container = containerFor(await render(ImportedPage));
 	const button = required<HTMLButtonElement>(container, '[data-imported-sequence]');
 	const output = required<HTMLOutputElement>(container, '[data-imported-order]');
@@ -62,6 +62,7 @@ test('an imported child awaits its async callback before invoking the next callb
 	expect(output.textContent).toBe('idle');
 	button.click();
 	await expect
-		.poll(() => output.textContent)
-		.toBe('Imported aurora:settled>child-finished');
+		.poll(() => required(container, '[data-imported-seen]').textContent)
+		.toBe('Imported aurora:started');
+	await expect.poll(() => output.textContent).toBe('Imported aurora:settled');
 });
