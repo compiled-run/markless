@@ -120,7 +120,7 @@ async function scopedDelegateMaterializations(
 	const barrelComponents = await sourceBarrelComponents(request, transformed);
 	const delegates = await materializeDelegateChildren(
 		pluginContext,
-		ctx.sources.host,
+		ctx.sources,
 		source,
 		transformed.artifactChildren,
 		{ ...delegateLoadOptions(ctx, pluginContext), interfaces: barrelComponents.interfaces },

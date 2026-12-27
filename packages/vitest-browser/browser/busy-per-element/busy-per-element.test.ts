@@ -9,6 +9,7 @@ import ForecastDesk from './forecast-desk.tsui';
 import InventoryPanel from './inventory-panel.tsui';
 import InventoryRows from './inventory-rows.tsui';
 import NestedInventory from './nested-inventory.tsui';
+import { finish } from './loads.ts';
 import NestedTryLedger from './nested-try-inventory.tsui';
 import OpenedInventory from './opened-inventory.tsui';
 import ProfileBoard from './profile-board.tsui';
@@ -74,10 +75,12 @@ async function twoValuesSettleApart(screen: Screen) {
 		.poll(() => busyMarks(container), poll)
 		.toBe('data-badge data-heading data-name data-posts');
 	expect(container.querySelector('[data-name]')?.textContent).toBe('User 1');
+	await finish('user');
 	await expect
 		.poll(() => container.querySelector('[data-name]')?.textContent, poll)
 		.toBe('User 2');
 	expect(busyMarks(container)).toBe('data-heading data-posts');
+	await finish('posts');
 	await expect.poll(() => container.querySelector('[data-posts]')?.textContent, poll).toBe('BA');
 	await expect.poll(() => busyMarks(container), poll).toBe('');
 	const frames = stop();
@@ -106,6 +109,7 @@ async function refreshesStartedApart(screen: Screen) {
 	await expect
 		.poll(() => busyMarks(container), poll)
 		.toBe('data-rows data-sky data-summary data-ticker');
+	await finish('weather');
 	await expect
 		.poll(() => container.querySelector('[data-sky]')?.textContent, poll)
 		.toBe('Sky Rome');
@@ -113,6 +117,7 @@ async function refreshesStartedApart(screen: Screen) {
 	expect(container.querySelector('[data-summary]')?.getAttribute('title')).toBe(
 		'Forecast: Sky Rome',
 	);
+	await finish('stocks');
 	await expect.poll(() => container.querySelector('[data-rows]')?.textContent, poll).toBe('z');
 	await expect.poll(() => busyMarks(container), poll).toBe('');
 	const frames = stop();
@@ -139,6 +144,7 @@ async function inventoryRefresh(
 	click(panel, '[data-shelf]');
 	await expect.poll(() => busyMarks(container), poll).toBe('data-caption data-items data-total');
 	expect(panel.querySelector('[data-caption]')?.textContent).toBe('Shelf north stock');
+	await finish('stock');
 	await expect.poll(() => panel.querySelector('[data-items]')?.textContent, poll).toBe('r');
 	await expect.poll(() => busyMarks(container), poll).toBe('');
 	expect(panel.querySelector('[data-total]')?.textContent).toBe('1');
@@ -167,6 +173,7 @@ async function rotaRefresh(screen: Screen) {
 		.poll(() => container.querySelector('[data-toggle]')?.textContent, poll)
 		.toBe('Show');
 	expect(busyMarks(container)).toBe('data-names data-tag data-when');
+	await finish('shift');
 	await expect.poll(() => container.querySelector('[data-names]')?.textContent, poll).toBe('cy');
 	await expect.poll(() => busyMarks(container), poll).toBe('');
 	expect(container.querySelector('[data-when]')?.getAttribute('datetime')).toBe('2026-02');
@@ -288,6 +295,7 @@ async function ledgerRefresh(screen: Screen) {
 	const stop = sampleBusy(container);
 	click(container, '[data-month]');
 	await expect.poll(() => busyMarks(container), poll).toBe('data-count data-entries');
+	await finish('entries');
 	await expect.poll(() => container.querySelector('[data-entries]')?.textContent, poll).toBe('o');
 	await expect.poll(() => busyMarks(container), poll).toBe('');
 	expect(container.querySelector('[data-count]')?.textContent).toBe('1 entries');
@@ -317,6 +325,7 @@ async function tallyRefresh(screen: Screen) {
 	const stop = sampleBusy(container);
 	click(container, '[data-round]');
 	await expect.poll(() => busyMarks(container), poll).toBe('data-label');
+	await finish('tally');
 	await expect
 		.poll(() => container.querySelector('[data-label]')?.textContent, poll)
 		.toBe('Total 20');

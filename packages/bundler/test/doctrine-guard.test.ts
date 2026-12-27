@@ -165,9 +165,9 @@ const POSTURE_CONDITIONAL_ALLOWLIST: Readonly<Record<string, string>> = {
 		'This file is the Vite environment-name resolver for client posture.',
 	"packages/bundler/src/vite/environment.ts :: if (environment === 'server') {":
 		'This file is the Vite environment-name resolver for server posture.',
-	"packages/bundler/src/vite/index.ts :: const prerender = process.env.MARKLESS_PRERENDER === '1';":
+	"packages/bundler/src/vite/index.ts :: const prerender = buildSetting('PRERENDER') === '1';":
 		'The Vite host adapter reads the process flag once at plugin construction.',
-	'packages/bundler/src/vite/index.ts :: const explicitPrerenderWake = process.env.MARKLESS_PRERENDER_WAKE;':
+	"packages/bundler/src/vite/index.ts :: const explicitPrerenderWake = buildSetting('PRERENDER_WAKE');":
 		'The Vite host adapter reads the wake-channel override once at plugin construction.',
 	"packages/bundler/src/vite/index.ts :: ...(environment === 'client'":
 		'Vite configuration projects the resolved client environment into module preload settings.',
@@ -219,6 +219,7 @@ describe('mechanical doctrine guard', () => {
 						source,
 						async () => undefined,
 						fixtureRoot,
+						(linked) => readFile(linked, 'utf8'),
 					),
 				});
 				return {
@@ -305,6 +306,7 @@ function assertSymbolsOnly(entries: readonly ClientGraphEntry[]): void {
 
 const postureConditionalPatterns = [
 	/process\.env\.MARKLESS_PRERENDER/,
+	/\bbuildSetting\(['"]PRERENDER/,
 	/\benvironment\s*[!=]==?\s*['"](?:client|server)['"]/,
 	/['"](?:client|server)['"]\s*[!=]==?\s*environment\b/,
 	/\bcurrentEnvironment\s*[!=]==?\s*['"](?:client|server)['"]/,
