@@ -26,6 +26,7 @@ export function spreadHostsField(chunks: ReadonlyArray<SemanticMarkupChunk>): {
 							excludeNames: slot.excludeNames,
 							destructuredNames: slot.destructuredNames ?? [],
 							...(slot.leadingClass ? { leadingClass: slot.leadingClass } : {}),
+							...(slot.showsValue ? { showsValue: true as const } : {}),
 						},
 					]
 				: [];

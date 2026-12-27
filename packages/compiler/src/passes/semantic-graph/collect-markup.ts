@@ -705,6 +705,15 @@ function emitNode(
 	let spreadClassResidue: SemanticMarkupResidue | null = null;
 	// A textarea ignores a value attribute: its text content is the value it shows.
 	let textareaValue: JSXAttribute | null = null;
+	// Nor does a select's name its option: a spread leaves the value of either to its content.
+	const tag = tagName.toLowerCase();
+	const showsSpreadValue =
+		!(NATIVE_FACTS && context.nativeFacts) &&
+		spreadCount === 1 &&
+		!declaredAttributeNames.includes('value') &&
+		(tag === 'select' ||
+			(tag === 'textarea' && node.children.every((child) => isIgnorableStaticTextNode(child))));
+	let spreadValue: Extract<MarkupValue, { readonly source: string }> | null = null;
 	const ownedGlobalEvents = globalEventOwnerValue(elementAttributes);
 	if (ownedGlobalEvents)
 		append(builder, ` ${PROTOCOL_GLOBAL_EVENT_OWNER_ATTRIBUTE}="${ownedGlobalEvents}"`);
@@ -729,6 +738,16 @@ function emitNode(
 				spreadClassResidue = memberResidue(residue, 'class');
 				if (spreadClassResidue && !excludeNames.includes('class')) excludeNames.push('class');
 			}
+			if (showsSpreadValue && !excludeNames.includes('value')) {
+				const value = memberResidue(residue, 'value');
+				if (value) {
+					excludeNames.push('value');
+					spreadValue = {
+						source: `(${expressionSource(attribute.argument, context.source)})?.value`,
+						...residueValue(value, repeat),
+					};
+				}
+			}
 			addSlot(builder, {
 				kind: 'spread-attributes',
 				coordinate: { kind: 'child-index', path },
@@ -741,6 +760,7 @@ function emitNode(
 				...(spreadClassResidue && context.styleScopeClass
 					? { leadingClass: context.styleScopeClass }
 					: {}),
+				...(spreadValue ? { showsValue: true as const } : {}),
 			});
 			continue;
 		}
@@ -846,13 +866,23 @@ function emitNode(
 		} else appendStaticAttribute(builder, path, 'class', context.styleScopeClass);
 	}
 	context.styleScopeClass = componentScopeClass;
-	const tag = tagName.toLowerCase();
 	if (tag === 'option' && !declaredAttributeNames.includes('selected'))
 		emitSelectedOption(node, elementAttributes, path, builder, context, repeat);
 	append(builder, '>');
 	const enclosingSelectValue = context.selectValue;
-	if (tag === 'select') context.selectValue = selectValue(elementAttributes, context, repeat, builder.componentName);
+	if (tag === 'select')
+		context.selectValue = spreadValue
+			? spreadValue
+			: selectValue(elementAttributes, context, repeat, builder.componentName);
 	if (textareaValue) emitTextareaValue(textareaValue, path, builder, context, repeat);
+	else if (spreadValue && tag === 'textarea')
+		addSlot(builder, {
+			kind: 'attribute',
+			name: 'value',
+			coordinate: { kind: 'child-index', path },
+			residue: spreadValue.residue,
+			alwaysPresent: true,
+		});
 	else if (tagName === 'script') emitScriptBody(node, path, builder, context, repeat);
 	else {
 		const enclosingDetached = context.inDetachedContent;
@@ -998,12 +1028,19 @@ function markupValue(
 			residue.kind === 'authored-expression'
 				? residue.source
 				: expressionSource(expression, context.source),
-		residue,
-		repeatId: repeat?.id ?? null,
-		readsRow: residue.kind !== 'graph-read',
-		...(repeat ? { itemName: repeat.itemName } : {}),
+		...residueValue(residue, repeat),
 	};
 }
+
+const residueValue = (
+	residue: SemanticMarkupResidue,
+	repeat: { readonly id: string; readonly itemName: string } | null,
+) => ({
+	residue,
+	repeatId: repeat?.id ?? null,
+	readsRow: residue.kind !== 'graph-read',
+	...(repeat ? { itemName: repeat.itemName } : {}),
+});
 
 // HTML names an option by its value attribute, else by its text with whitespace stripped and collapsed.
 function optionValue(

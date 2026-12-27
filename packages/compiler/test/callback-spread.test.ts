@@ -169,3 +169,37 @@ export default function Page() @{
 	expect(routes).toEqual([expect.objectContaining({ kind: 'callback-route' })]);
 	expect(result.captureAnalysis.diagnostics).toEqual([]);
 });
+
+const field = (tag: string) => `import { state } from '@markless/core';
+function Field({ label, ...rest }: { readonly label: string; readonly [name: string]: unknown }) @{ <label>{label}${tag}</label> }
+export default function Page() @{ let text = state('a'); let on = state(false); <main><Field label="n" value={text} checked={on} title={text} /></main> }`;
+
+test('a value or checked a consumer passes through a spread is updated as the property the field shows', async () => {
+	const result = await compileTsrxModule({ filename: 'src/Page.tsui', source: field('<input {...rest} />'), symbols: [] });
+	expect(result.protocolView.domUpdates.filter((update) => update.hostNodeId === 'c0:h1').map((update) => update.target)).toEqual([
+		{ kind: 'property', name: 'value' },
+		{ kind: 'property', name: 'checked' },
+		{ kind: 'attribute', name: 'title' },
+	]);
+});
+
+test.each([
+	['a textarea', '<textarea {...rest} />', 'value'],
+	['a select', '<select {...rest}><option value="a">A</option></select>', 'selected'],
+])('%s shows the value of a spread in its content, and still follows it', async (_, tag, name) => {
+	const result = await compileTsrxModule({ filename: 'src/Page.tsui', source: field(tag), symbols: [] });
+	const chunk = result.semanticGraph.markup.chunks.find((candidate) => candidate.componentName === 'Field');
+	expect(chunk?.slots).toEqual([
+		expect.objectContaining({ kind: 'text' }),
+		expect.objectContaining({ kind: 'spread-attributes', excludeNames: ['label', 'value'], showsValue: true }),
+		expect.objectContaining({ kind: 'attribute', name }),
+	]);
+	expect(result.protocolView.domUpdates).toContainEqual(
+		expect.objectContaining({ hostNodeId: 'c0:h1', target: { kind: 'property', name: 'value' } }),
+	);
+});
+
+test('a value written on the element wins over one in its spread', async () => {
+	const result = await compileTsrxModule({ filename: 'src/Page.tsui', source: field('<textarea {...rest} value={label} />'), symbols: [] });
+	expect(result.protocolView.domUpdates.filter((update) => update.hostNodeId === 'c0:h1' && 'name' in update.target! && update.target.name === 'value')).toEqual([]);
+});
