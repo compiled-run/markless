@@ -19,12 +19,24 @@ import type { WalkState } from './types.ts';
  * behind it: its definition's reads plus those of every local that definition
  * names, so a helper, a helper chain or a factory's closure wakes the row.
  */
-export function collectRowLocalReads(expression: Node, state: WalkState): void {
+export function collectRowLocalReads(
+	expression: Node,
+	state: WalkState,
+	followed = new Set<number>(),
+): void {
 	const componentName = state.currentComponentName;
 	if (state.currentKeyedRepeatScopeIds.length === 0 || !componentName) return;
 	if (state.currentSharedDefinitionId) return;
 	const entries = (state.graph.rowLocalReads ??= []);
+	const semantic = state.semantic();
 	for (const { name, symbolId } of bodyLocalsNamed(expression, state)) {
+		if (followed.has(symbolId)) continue;
+		followed.add(symbolId);
+		// A const of the row is replaced by its definition, so what that names needs entries of its own.
+		const [declared] = semantic.bindings[symbolId]!.declarations;
+		const definition = declared && definitionOf(declared, semantic);
+		const spliced = definition && definition !== 'row' && insideRowBody(definition, semantic);
+		if (spliced) collectRowLocalReads(definition, state, followed);
 		if (entries.some((entry) => entry.componentName === componentName && entry.name === name))
 			continue;
 		const reads: SemanticGraphDependency[] = [];
@@ -35,7 +47,7 @@ export function collectRowLocalReads(expression: Node, state: WalkState): void {
 			reads: unique(reads),
 			...(unfollowed ? { unfollowed: true as const } : {}),
 		});
-		if (unfollowed)
+		if (unfollowed && !spliced)
 			state.graph.diagnostics.push(
 				rowValueLocalUnfollowedDiagnostic({
 					localName: unfollowed,
