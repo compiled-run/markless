@@ -32,7 +32,7 @@ import {
 	throwLinkedModuleChildDiagnostics,
 	warnDelegateImportFailures,
 } from '../link-driver.ts';
-import { moduleIdFor, sourceForModuleId } from '../module-id.ts';
+import { learnModuleId, moduleIdFor, sourceForModuleId } from '../module-id.ts';
 import { transformTsrxModuleWithPrerenderWakeClosure } from '../transform.ts';
 import type {
 	MarklessModuleLinkArtifact,
@@ -227,6 +227,11 @@ export async function linkTransformChildren(
 		manifestSource,
 		transformed.manifest,
 		fallbackImportedSource,
+	);
+	await Promise.all(
+		resolvedChildren.map((child) =>
+			learnModuleId(child.source, ctx.getRoot(), (file) => ctx.sources.textOf(pluginContext, file)),
+		),
 	);
 	for (const child of resolvedChildren) {
 		linkedChildren.set(linkedModuleChildKey(child), child);

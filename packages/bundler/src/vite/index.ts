@@ -44,7 +44,7 @@ import { clearChunkFactCaches } from '../build/chunk-ast.ts';
 import { dropRepeatedStylesheetRules } from '../build/stylesheet-repeats.ts';
 import { prefetchChunkDynamicImports } from '../build/chunk-workers.ts';
 import { nativePackingPlugins } from '../build/native-packing.ts';
-import { fileModuleOf, fileModulesPlugins, isViteAssetModule } from './tracked-files-plugin.ts';
+import { fileModulesPlugins, isViteAssetModule } from './tracked-files-plugin.ts';
 import { DEPRECATED_NATIVE_PACKING_WARNING, nativePackingEnabled } from '../packing-option.ts';
 import {
 	excludeSourceShippedDeps,
@@ -272,7 +272,6 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 					basePlugin.api.unreachableChildren(files, roots, importers),
 				isCSSRequest,
 				(source) => basePlugin.api.styleOrder(source),
-				fileModuleOf,
 				isViteAssetModule,
 			)
 		: undefined;
