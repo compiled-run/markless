@@ -1,4 +1,5 @@
 import type { ProtocolViewPayload } from '@markless/serializer';
+import { limitsBeforeValue } from '../ast/tsrx.ts';
 import { isEventAttribute, normalizeEventName } from '../ast/events.ts';
 import type {
 	ModuleGraphInterfaceSpreadHost,
@@ -59,7 +60,7 @@ export function forwardedSpreadViewRecords(input: ProtocolViewPayloadInput): {
 
 	for (const { hostNodeId, edge, spread } of spreadHostsByEdge(input)) {
 		const before = events.length + elementHandles.length + domUpdates.length;
-		for (const prop of edge.props) {
+		for (const prop of limitsBeforeValue(edge.props, (prop) => prop.name)) {
 			if (spread.destructuredNames.includes(prop.name)) continue;
 			if (
 				prop.kind === 'graph-reference' &&

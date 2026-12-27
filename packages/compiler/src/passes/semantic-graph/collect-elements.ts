@@ -38,7 +38,9 @@ import { handlerMayReturnPromise } from './handler-returns-promise.ts';
 import { expressionSource, sourceSpan } from '../../ast/source.ts';
 import { NAME } from '../../artifact-helpers/names.ts';
 import {
+	attributeName,
 	getElementAttributes,
+	limitsBeforeValue,
 	getDynamicTagExpression,
 	getElementTagName,
 	isHostTagName,
@@ -163,7 +165,7 @@ import {
 	inlineRenderLocals,
 	liftRenderLocalComposite,
 	liftArmShownValue,
-	callsBodyFunction,
+	namesBodyFunction,
 	holdsMarkupOrWrite,
 	readsGraphRoot,
 	writesOutside,
@@ -206,10 +208,12 @@ const TEMPLATE_READ_OPTIONS: CompositeReadOptions = {
 	methodCalls: true,
 	unaryOperators: true,
 	throughTypeAssertions: true,
+	literalBranches: true,
+	arrowArguments: true,
+	workedOutMembers: true,
 };
 const BEHAVIOR_INPUT_READ_OPTIONS: CompositeReadOptions = {
 	...TEMPLATE_READ_OPTIONS,
-	literalBranches: true,
 	readsIntoProps: true,
 };
 
@@ -265,7 +269,7 @@ export function collectElement(node: JSXElement, state: WalkState, walk: Semanti
 	if (isHostElement && hostNodeId && resetLeavesValue(node, tagName)) state.resetLeavesValueHosts.push(hostNodeId);
 	const componentScopeClass = state.currentStyleScopeClass;
 	if (tagName && !takesStyleScopeClass(tagName)) state.currentStyleScopeClass = null;
-	for (const attribute of getElementAttributes(node)) {
+	for (const attribute of limitsBeforeValue(getElementAttributes(node), attributeName)) {
 		collectAttribute(
 			attribute,
 			state,
@@ -638,7 +642,7 @@ function directTextRoute(
 function joinedValue(value: Node,state: WalkState): ReturnType<typeof inlineRenderLocals> | null {
 	const opaque = !pureCompositeReadSources(value, state, TEMPLATE_READ_OPTIONS);
 	if (opaque && holdsMarkupOrWrite(value)) return null;
-	const inlineFunctions = opaque && callsBodyFunction(value, state);
+	const inlineFunctions = namesBodyFunction(value, state);
 	const inlined = inlineRenderLocals(value, state, { catchErrors: true, inlineFunctions });
 	return inlineFunctions &&
 		inlined.kind === 'inlined' &&
@@ -1897,7 +1901,7 @@ function collectAttribute(
 						span: handler?.span,
 					}),
 				);
-			const strayCancel = syncPolicy ? uncoveredSyncPolicyCall(handler?.node, state) : null;
+			const strayCancel = syncPolicy ? uncoveredSyncPolicyCall(attributeName, handler?.node, state) : null;
 			if (strayCancel) {
 				state.graph.diagnostics.push(
 					secondSyncPolicyCancelDiagnostic(attributeName, strayCancel, state),

@@ -2205,6 +2205,8 @@ function renderChunkParts(
 				continue;
 			}
 			if (slot.kind === 'repeat') {
+				// List ids count up per module, so an imported child's id would name one of this module's lists.
+				if (child?.imported) return refuse(`<${child.componentName}> shows a list`);
 				const repeat = renderData.repeats.find(
 					(candidate) => candidate.repeatId === slot.repeatId,
 				);
@@ -6219,6 +6221,7 @@ const EVENT_SCALAR_LEAF_MARKER = ' scalar leaf marker: context.graph.update({ ';
 const FIELD_AT_EVENT_FN = 'marklessFieldAtEvent';
 const SUBMIT_ONCE_FN = 'marklessSubmitOnce';
 const NOTE_FIELD_WRITES_FN = 'marklessNoteFieldWrites';
+const FIELD_FOLLOWS_FN = 'marklessFieldFollows';
 
 /** The one import a scalar-leaf module carries. */
 const EVENT_SCALAR_WRITE_IMPORT: SemanticModuleImport = {
@@ -6321,7 +6324,7 @@ export function buildEventHandlerEmission(
 	const isAsync =
 		!importedReference &&
 		(symbol.source.trimStart().startsWith('async ') ||
-			input.captureSlots.some(callbackCaptureSlot));
+			input.captureSlots.some((slot) => resolvedCallbackSlotRoute(slot) !== undefined));
 	const bodyStatements = !catchRunner
 		? carried.bodyStatements
 		: isAsync
@@ -6489,6 +6492,15 @@ export function buildEventHandlerEmission(
 							kind: 'named' as const,
 							localName: SUBMIT_ONCE_FN,
 							source: '@markless/web/fns/submit-once',
+						}),
+					]
+				: []),
+			...(symbol.kind === 'event-handler' && symbol.fieldFollows
+				? [
+						moduleImportNode({
+							kind: 'named' as const,
+							localName: FIELD_FOLLOWS_FN,
+							source: '@markless/web/fns/field-follows',
 						}),
 					]
 				: []),
@@ -6737,6 +6749,14 @@ function wrappedHandlerFunctionNode(
 	if (!symbol.seesFieldAtEvent && !submitsOnce)
 		return eventHandlerFunctionNode(name, isAsync, statements, symbol);
 	const context = identifierNode('context');
+	const follows = symbol.kind === 'event-handler' ? symbol.fieldFollows : undefined;
+	const followed = follows
+		? callNode(identifierNode(FIELD_FOLLOWS_FN), [
+				context,
+				literalNode(follows.property),
+				jsonValueNode(follows.graphNodeIds),
+			])
+		: context;
 	const handler = b.ArrowFunctionExpression({
 		async: isAsync,
 		params: [context],
@@ -6745,8 +6765,8 @@ function wrappedHandlerFunctionNode(
 	const atEvent = symbol.seesFieldAtEvent
 		? callNode(identifierNode(FIELD_AT_EVENT_FN), [
 				symbol.notesFieldWrites
-					? callNode(identifierNode(NOTE_FIELD_WRITES_FN), [context])
-					: context,
+					? callNode(identifierNode(NOTE_FIELD_WRITES_FN), [followed])
+					: followed,
 				handler,
 			])
 		: undefined;
@@ -6956,9 +6976,7 @@ function eventHandlerAuthoredStatements(
 	if (directCallbackSlot) {
 		return [
 			returnStatementNode(
-				awaitNode(
-					callbackSlotInvokeNode(directCallbackSlot, [memberChainNode('context.event')]),
-				),
+				callbackCallNode(directCallbackSlot, [memberChainNode('context.event')]),
 			),
 		];
 	}
@@ -7088,13 +7106,24 @@ function eventHandlerRewrite(
 	// A callback prop's parameters are its arguments, not a DOM event to read fields off.
 	const eventParameters =
 		takesArgumentVector(symbol) || input.parametersFrom === 'element' ? [] : parameters;
+	const callbackSlots = input.captureSlots.filter(callbackCaptureSlot);
+	const valueSlots = [
+		...input.captureSlots.filter((slot) => !callbackCaptureSlot(slot)),
+		// `if (onSave) onSave()`: no payload holds the function, so asking for it asks the slot the call goes through.
+		...(symbol.reads ?? []).flatMap((read) => {
+			const called = callbackSlots.find(
+				(slot) => slot.bindingId === read.bindingId && slot.source === read.source,
+			);
+			return called && read.sourceSpan ? [{ ...called, sourceSpan: read.sourceSpan }] : [];
+		}),
+	];
 
 	return {
 		source,
 		symbol,
 		reads: symbol.reads ?? [],
-		valueSlots: input.captureSlots.filter((slot) => !callbackCaptureSlot(slot)),
-		callbackSlots: input.captureSlots.filter(callbackCaptureSlot),
+		valueSlots,
+		callbackSlots,
 		unfilledCallbackSlotSources: input.unfilledCallbackSlotSources ?? new Set(),
 		eventParameters,
 		writeValueInput: {
@@ -7102,7 +7131,7 @@ function eventHandlerRewrite(
 			eventParameters,
 			graphReads: symbol.reads ?? [],
 			elementHandleReads: handleReads,
-			captureSlots: input.captureSlots.filter((slot) => !callbackCaptureSlot(slot)),
+			captureSlots: valueSlots,
 			moduleImports: symbol.moduleImports ?? [],
 			localNames: input.localNames,
 			sourceFileName: input.sourceFileName,
@@ -7475,11 +7504,9 @@ function captureInvocationNode(node: Node, rewrite: EventHandlerRewrite): Expres
 	const slot = rewrite.callbackSlots.find((candidate) => candidate.source === calleeText);
 	if (!slot) return null;
 
-	return awaitNode(
-		callbackSlotInvokeNode(
-			slot,
-			node.arguments.map((argument) => rewriteCaptureArgumentNode(argument, undefined, rewrite)),
-		),
+	return callbackCallNode(
+		slot,
+		node.arguments.map((argument) => rewriteCaptureArgumentNode(argument, undefined, rewrite)),
 	);
 }
 
@@ -7544,6 +7571,12 @@ function captureInvokeNode(
 		invocation,
 		identifierNode('undefined'),
 	);
+}
+
+// A callback a composing module bound answers in place; a slot this module resolved itself may still be loading.
+function callbackCallNode(slot: CaptureSlot, args: ReadonlyArray<Argument>): Expression {
+	const call = callbackSlotInvokeNode(slot, args);
+	return resolvedCallbackSlotRoute(slot) ? awaitNode(call) : call;
 }
 
 /**

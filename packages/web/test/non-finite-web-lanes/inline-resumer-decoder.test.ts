@@ -166,3 +166,18 @@ test('the inline resumer decodes a "__proto__" field as an own field, not as the
 	expect(Object.keys(profile)).toEqual(['__proto__', 'name']);
 	expect(({} as Record<string, unknown>).admin).toBeUndefined();
 });
+
+test('the inline resumer reads a worked-out value the server left plain', () => {
+	const shared = bootSharedGraphPolicy();
+	const page = {
+		querySelector: () => ({
+			textContent: JSON.stringify({
+				version: 1,
+				cells: [],
+				computed: [{ graphNodeId: 'computed:open', name: 'open', async: false, value: { version: 1, root: true } }],
+			}),
+		}),
+	};
+	expect(shared.read!(page, 'computed:open', [])).toBe(true);
+	expect(shared.read!(page, 'computed:closed', [])).toBeUndefined();
+});

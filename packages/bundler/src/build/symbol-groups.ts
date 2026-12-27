@@ -1,8 +1,9 @@
 // Rolldown spends a fixed ~90 KB of native memory and real time on every module, so a source's symbols that the
 // pack planner treats alike ship as one module. Members are chosen from the source's own demand map; a member the
 // page-wide planner would treat differently is caught there and loads on first use, never earlier.
-import { parseSync } from 'rolldown/utils';
+import { isIdentifierName } from '@markless/yuku/yuku/utils';
 import type { RuntimeDemandMapArtifact } from '@markless/compiler';
+import { moduleExportName, parseModule } from './chunk-ast.ts';
 import { FIELD_SPECIFIERS } from './page-own-runtime.ts';
 
 /** Symbols a module imports statically (render data imports derives and initializers) keep their own module. */
@@ -75,7 +76,10 @@ export function planSymbolGroups(
 	for (const { member, key, imports } of keyed) {
 		const reads = member.component !== undefined && readers.has(member.component);
 		const compared = reads
-			? [...imports.filter((from) => !FIELD_SPECIFIERS.includes(from)), `component ${member.component}`]
+			? [
+					...imports.filter((from) => !FIELD_SPECIFIERS.includes(from)),
+					`component ${member.component}`,
+				]
 			: imports;
 		const bucket = `${key}\n${compared.join('\n')}`;
 		const list = byKey.get(bucket);
@@ -167,7 +171,7 @@ function importStatements(bound: ReadonlyMap<string, Binding>): string[] {
 				named.push(
 					imported === local
 						? local
-						: `${/^[A-Za-z_$][\w$]*$/.test(imported) ? imported : JSON.stringify(imported)} as ${local}`,
+						: `${isIdentifierName(imported) ? imported : JSON.stringify(imported)} as ${local}`,
 				);
 		}
 		if (named.length) statements.push(`import { ${named.join(', ')} } from ${from};`);
@@ -175,54 +179,36 @@ function importStatements(bound: ReadonlyMap<string, Binding>): string[] {
 	return statements;
 }
 
-type Node = {
-	readonly type: string;
-	readonly start: number;
-	readonly end: number;
-	readonly [key: string]: unknown;
-};
-
 function parseMember(source: string): Parsed | undefined {
-	const { program, errors } = parseSync('symbol.js', source);
+	const { program, errors } = parseModule(source);
 	if (errors.length) return undefined;
 	const bindings: Binding[] = [];
 	const bare: string[] = [];
 	const declared: string[] = [];
 	const body: string[] = [];
-	for (const statement of program.body as unknown as Node[]) {
+	for (const statement of program.body) {
 		const text = source.slice(statement.start, statement.end);
 		if (statement.type === 'ImportDeclaration') {
-			if (
-				(statement.attributes as unknown[] | undefined)?.length ||
-				statement.importKind === 'type'
-			)
-				return undefined;
-			const from = (statement.source as { value: string }).value;
-			const specifiers = (statement.specifiers as Node[] | null) ?? [];
-			if (!specifiers.length) bare.push(text);
-			for (const specifier of specifiers) {
-				const local = (specifier.local as { name: string }).name;
-				const imported =
-					specifier.type === 'ImportNamespaceSpecifier'
-						? '*'
-						: specifier.type === 'ImportDefaultSpecifier'
-							? 'default'
-							: moduleExportName(
-									specifier.imported as Node & { name?: string; value?: string },
-								);
-				bindings.push({ source: from, imported, local });
-			}
+			if (statement.attributes.length) return undefined;
+			if (!statement.specifiers.length) bare.push(text);
+			for (const specifier of statement.specifiers)
+				bindings.push({
+					source: statement.source.value,
+					imported:
+						specifier.type === 'ImportNamespaceSpecifier'
+							? '*'
+							: specifier.type === 'ImportDefaultSpecifier'
+								? 'default'
+								: moduleExportName(specifier.imported),
+					local: specifier.local.name,
+				});
 			continue;
 		}
 		const declaration =
-			statement.type === 'ExportNamedDeclaration'
-				? (statement.declaration as Node | null)
-				: statement;
-		if (!declaration || (statement.type === 'ExportNamedDeclaration' && statement.source))
-			return undefined;
-		const names = declaredNames(declaration);
-		if (!names) return undefined;
-		declared.push(...names);
+			statement.type === 'ExportNamedDeclaration' ? statement.declaration : statement;
+		// Only function declarations: loading a group must run no member's top-level code but the one being loaded.
+		if (declaration?.type !== 'FunctionDeclaration' || !declaration.id) return undefined;
+		declared.push(declaration.id.name);
 		body.push(text);
 	}
 	return { bindings, bare, declared, body: body.join('\n') };
@@ -234,15 +220,4 @@ function groupIdOf(symbolIds: ReadonlyArray<string>): string {
 	for (let index = 0; index < key.length; index++)
 		hash = Math.imul(hash ^ key.charCodeAt(index), 0x01000193) >>> 0;
 	return `group:${hash.toString(36)}`;
-}
-
-function moduleExportName(node: { readonly name?: string; readonly value?: string }): string {
-	return node.name ?? node.value ?? '';
-}
-
-// Only function declarations: loading a group must run no member's top-level code but the one being loaded.
-function declaredNames(node: Node): string[] | undefined {
-	if (node.type !== 'FunctionDeclaration') return undefined;
-	const id = node.id as { name: string } | null;
-	return id ? [id.name] : undefined;
 }

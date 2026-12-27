@@ -1533,6 +1533,14 @@ export type SemanticEvent = {
 	readonly fieldReads?: ReadonlyArray<FieldProperty>;
 	/** This handler may write a state that field shows after its own run or only at times, so whose write it paints has to be noted. */
 	readonly notesFieldWrites?: true;
+	/** This handler writes states its own field shows, though perhaps not as typed: once it has, the field shows them again. */
+	readonly fieldFollows?: FieldFollows;
+};
+
+/** The property a field shows, and the states behind it that its handler writes. */
+export type FieldFollows = {
+	readonly property: 'value' | 'checked';
+	readonly graphNodeIds: ReadonlyArray<string>;
 };
 
 export type SemanticGraphDiagnostic = CompilerDiagnostic & {
@@ -1636,10 +1644,12 @@ export type SemanticGraphDiagnostic = CompilerDiagnostic & {
 		| 'MARKLESS_BRANCH_ELSE_SPELLING'
 		| 'MARKLESS_ASYNC_ARM_ORDER'
 		| 'MARKLESS_ASYNC_CATCH_WITHOUT_TRY'
+		| 'MARKLESS_HTML_COMMENT_SHOWN'
 		| 'MARKLESS_CATCH_ERROR_FIELD_LOST'
 		| 'MARKLESS_BARE_ARM_INTERPOLATION'
 		| 'MARKLESS_TEMPLATE_AS_VALUE'
 		| 'MARKLESS_SUBMODULE_UNSUPPORTED'
+		| 'MARKLESS_COMPONENT_BLOCK_SPELLING'
 		| 'MARKLESS_COMPONENT_TAG_UNRESOLVED'
 		| 'MARKLESS_COMPONENT_PROP_TAG_UNSUPPORTED'
 		| 'MARKLESS_ALLOW_ERROR_UNSUPPRESSIBLE'
@@ -3163,6 +3173,8 @@ export type PlannedSymbol =
 			readonly seesFieldAtEvent?: true;
 			/** And notes its event on the states it writes. */
 			readonly notesFieldWrites?: true;
+			/** Its field shows the states it writes again once it has run. */
+			readonly fieldFollows?: FieldFollows;
 			/** An async submit handler: a repeat of a submission it still runs is dropped. */
 			readonly submitsOnce?: true;
 	  }

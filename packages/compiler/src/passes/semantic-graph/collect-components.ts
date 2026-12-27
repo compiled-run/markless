@@ -209,6 +209,8 @@ export function collectComponentEdge(
 		state.graph.diagnostics.push(
 			componentTagUnresolvedDiagnostic({ tagName, node, filename: state.filename }),
 		);
+	} else if (!importSource.importSource && state.componentsWithoutBlock?.has(tagName)) {
+		// Already refused where it is written.
 	} else if (!importSource.importSource && !renderedProp && tagNamesValue(node, state)) {
 		state.graph.diagnostics.push(
 			moduleValueTag(node, state)
@@ -406,7 +408,7 @@ function componentPropBindings(
 				? hasSyncEventPolicyCandidate(callback) ||
 					Boolean(firstDetachedSyncPolicyReference(callback))
 				: false;
-			const strayCancel = syncPolicy ? uncoveredSyncPolicyCall(callback, state) : null;
+			const strayCancel = syncPolicy ? uncoveredSyncPolicyCall(name, callback, state) : null;
 			const misplacedCancel =
 				hasSyncPolicyCandidate && !syncPolicy
 					? unextractableSyncPolicyDiagnostic(name, callback, [callback], state)

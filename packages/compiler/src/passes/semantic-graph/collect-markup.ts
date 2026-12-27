@@ -29,7 +29,9 @@ import {
 	escapeAttribute,
 	escapeHtml,
 	getDynamicTagExpression,
+	attributeName,
 	getElementAttributes,
+	limitsBeforeValue,
 	getElementTagName,
 	isHostTagName,
 	isConstantTextNode,
@@ -64,6 +66,7 @@ import {
 	asyncArmOrderDiagnostic,
 	asyncCatchWithoutTryDiagnostic,
 	branchElseSpellingDiagnostic,
+	htmlCommentShownDiagnostic,
 	idrefElementHandleIdConflictDiagnostic,
 } from './diagnostics.ts';
 import { isCssAnchorAttribute, isIdrefAttribute } from './idref-attributes.ts';
@@ -510,6 +513,7 @@ function emitNode(
 	if (isStaticTextNode(node)) {
 		const text = staticTextValue(node);
 		if (!text) return 0;
+		if (node.type === 'JSXText') warnOfHtmlComments(node, context);
 		return appendText(builder, path, text);
 	}
 
@@ -708,7 +712,7 @@ function emitNode(
 	if (!takesStyleScopeClass(tagName)) context.styleScopeClass = null;
 	append(builder, `<${tagName}`);
 	let classSeen = false;
-	const elementAttributes = getElementAttributes(node);
+	const elementAttributes = limitsBeforeValue(getElementAttributes(node), attributeName);
 	// The element an IDREF names carries the minted id. It is written before the
 	// authored attributes so the pair is emitted from one record, never from an
 	// author-visible string.
@@ -1166,6 +1170,12 @@ function emitSelectedOption(
 				}
 			: {}),
 	});
+}
+
+// Read from the source: an author who writes `&lt;!--` means the characters.
+function warnOfHtmlComments({ start, end }: Node, { source, filename, graph }: CollectionContext): void {
+	for (let at = source.indexOf('<!--', start); at >= 0 && at < end; at = source.indexOf('<!--', at + 4))
+		graph.diagnostics.push(htmlCommentShownDiagnostic({ filename, start: at, end: at + 4 }));
 }
 
 // The parser hands a script body over as raw JSXText, braces and all: literal

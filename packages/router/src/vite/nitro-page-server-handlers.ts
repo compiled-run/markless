@@ -125,6 +125,7 @@ export function pageServerHandlerChunksPlugin(state: PageServerHandlersState): P
 	let build = false;
 	return {
 		name: 'markless-router:page-server-handler-chunks',
+		perEnvironmentWatchChangeDuringDev: true,
 		configResolved(config) {
 			build = config.command === 'build';
 		},
@@ -132,6 +133,13 @@ export function pageServerHandlerChunksPlugin(state: PageServerHandlersState): P
 			if (source === PAGE_SERVER_HANDLERS_ID) return RESOLVED_PAGE_SERVER_HANDLERS_ID;
 			if (source.startsWith(REQUEST_HANDLER_PREFIX)) return `\0${source}`;
 			return source.startsWith(HANDLER_ENTRY_PREFIX) ? source : null;
+		},
+		// Vite keeps the code of a module whose import was saved; the router's handler is written anew, so the saved file is checked again.
+		watchChange(file) {
+			if (this.environment?.mode !== 'dev') return;
+			const { moduleGraph } = this.environment;
+			const handler = moduleGraph.getModuleById(`\0${REQUEST_HANDLER_PREFIX}${file}`);
+			if (handler) moduleGraph.invalidateModule(handler);
 		},
 		async load(id) {
 			if (id.startsWith(`\0${REQUEST_HANDLER_PREFIX}`)) {

@@ -1,0 +1,33 @@
+import { thread } from '../lib/thread.tsui';
+import Box from './box.tsui';
+import Said from './said.tsui';
+
+export default function Talk({ id, wait }: { readonly id: string; readonly wait: number }) @{
+	const store = thread();
+
+	<div attach={() => store.start(id, wait)}>
+		@switch (store.view.phase) {
+			@case 'loading': {
+				<p>Loading</p>
+			}
+			@default: {
+				<div>
+					<h1>{store.view.title}</h1>
+					<Box>
+						<ol>
+							@for (const step of store.view.steps; key step.id) {
+								<li>
+									@if (step.kind === 'comment') {
+										<Said id={step.id} />
+									} @else {
+										<i>{step.id}</i>
+									}
+								</li>
+							}
+						</ol>
+					</Box>
+				</div>
+			}
+		}
+	</div>
+}

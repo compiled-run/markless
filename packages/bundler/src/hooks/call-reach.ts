@@ -76,7 +76,7 @@ export function callReachFactsOf(file: string, source: string): ModuleCallReach 
 	return facts;
 }
 
-const isScript = (file: string) => TSRX_SOURCE_FILE.test(file) || SCRIPT_FILE.test(file);
+export const isScript = (file: string) => TSRX_SOURCE_FILE.test(file) || SCRIPT_FILE.test(file);
 
 /**
  * The call reach of one export, read through the build's own resolver, dependency packages included. Runs only when
