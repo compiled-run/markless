@@ -1,0 +1,64 @@
+{
+	"changes": [
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /",
+				"jsGzipBytes"
+			],
+			"delta": 7,
+			"reason": "the combobox and select components name value as a prop their one-option select leaves out, so a value given through {...rest} cannot blank it; what scrolling adds is the playground compiler that learned the rules for {...rest} fields",
+			"date": "2026-12-27"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state",
+				"jsGzipBytes"
+			],
+			"delta": 7,
+			"reason": "the combobox and select components name value as a prop their one-option select leaves out, so a value given through {...rest} cannot blank it; what scrolling adds is the playground compiler that learned the rules for {...rest} fields",
+			"date": "2026-12-27"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /ui/accordion",
+				"jsGzipBytes"
+			],
+			"delta": 7,
+			"reason": "the combobox and select components name value as a prop their one-option select leaves out, so a value given through {...rest} cannot blank it; what scrolling adds is the playground compiler that learned the rules for {...rest} fields",
+			"date": "2026-12-27"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs / scroll",
+				"jsGzipBytes"
+			],
+			"delta": 338,
+			"reason": "the combobox and select components name value as a prop their one-option select leaves out, so a value given through {...rest} cannot blank it; what scrolling adds is the playground compiler that learned the rules for {...rest} fields",
+			"date": "2026-12-27"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state scroll",
+				"jsGzipBytes"
+			],
+			"delta": 341,
+			"reason": "the combobox and select components name value as a prop their one-option select leaves out, so a value given through {...rest} cannot blank it; what scrolling adds is the playground compiler that learned the rules for {...rest} fields",
+			"date": "2026-12-27"
+		}
+	]
+}
