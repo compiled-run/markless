@@ -201,7 +201,7 @@ export function Page() @{
 		.filter((update) => update.path[0] === 'children')
 		.map((update) => update.target);
 	expect(targets).toEqual([
-		{ kind: 'text', prefix: 'note: ' },
+		{ kind: 'text', textNode: 2 },
 		{ kind: 'text', textNode: 0 },
 	]);
 });
@@ -319,8 +319,8 @@ export function Joined() @{
 	);
 });
 
-// Text opening or closing mixed children beside a component has no element of the caller's to sit beside.
-test('text opening or closing children beside a component rides the projection route to the child', async () => {
+// Text beside a component in mixed children has no element of the caller's to sit beside.
+test('text beside a component in the children is marked, and rides the projection route to the child', async () => {
 	const result = await compile(`import { computed, state } from '@markless/core';
 export function Trigger(props) @{
 	<button type="button">{props.children}</button>
@@ -341,28 +341,45 @@ export function Picker() @{
 	const edges = result.semanticGraph.componentEdges.filter(
 		(edge) => edge.childComponentName === 'Trigger',
 	);
-	expect(edges.map((edge) => edge.children.endText?.at)).toEqual([
-		'start',
-		'end',
-		undefined,
-		undefined,
-	]);
-	expect(edges[0]!.children.endText).toMatchObject({ graphNodeId: 'computed:label', path: [] });
+	const [first, second] = [edges[0]!, edges[1]!].map((edge) => edge.children.markedTexts!);
+	expect(edges.map((edge) => edge.children.markedTexts?.length)).toEqual([1, 1, undefined, undefined]);
+	expect(first![0]).toMatchObject({ graphNodeId: 'computed:label', path: [] });
 	expect(edges[0]!.children.text).toBeUndefined();
 	const joined = result.semanticGraph.graphBindings.find(
-		(binding) => binding.id === edges[1]!.children.endText!.graphNodeId,
+		(binding) => binding.id === second![0]!.graphNodeId,
 	);
 	expect(new Function('value', `return (${joined?.functionSource})();`)('b')).toBe('Now b');
 	expect(componentEdgeGraphRoutes(edges[0], true)).toEqual([
 		{
 			name: 'children',
 			kind: 'projection',
-			text: { graphNodeId: 'computed:label', path: [], target: { kind: 'text', textNode: 0 } },
+			texts: [{ graphNodeId: 'computed:label', path: [], target: { kind: 'text', mark: first![0]!.mark } }],
 		},
 	]);
 });
 
-test('text beside passed-through children, which may open with text, routes nothing', async () => {
+test('each text between components has its own mark, and the markup holds it in front of the text', async () => {
+	const result = await compile(`import { state } from '@markless/core';
+export function Box({ children }) @{
+	<p>{children}</p>
+}
+export function Icon() @{
+	<b>x</b>
+}
+export function Row() @{
+	let a = state(1);
+	let b = state(2);
+	<Box>{a}<Icon /> of {b} <Icon /></Box>
+}`);
+	const marks = result.semanticGraph.componentEdges
+		.find((edge) => edge.childComponentName === 'Box')!
+		.children.markedTexts!.map((text) => text.mark);
+	expect(new Set(marks).size).toBe(2);
+	const content = result.semanticGraph.markup.chunks.find((chunk) => chunk.kind === 'component-projection')!;
+	for (const mark of marks) expect(JSON.stringify(content)).toContain(`<!--${mark}-->`);
+});
+
+test('text beside passed-through children, and those children, are two marked texts', async () => {
 	const result = await compile(`import { state } from '@markless/core';
 export function Box({ children }) @{
 	<p>{children}</p>
@@ -371,5 +388,7 @@ export function Relay({ children }) @{
 	let hits = state(1);
 	<Box>{hits}{children}</Box>
 }`);
-	expect(result.semanticGraph.componentEdges[0]!.children.endText).toBeUndefined();
+	expect(
+		result.semanticGraph.componentEdges[0]!.children.markedTexts!.map(({ graphNodeId, path }) => [graphNodeId, ...path]),
+	).toEqual([['state:hits'], ['prop:props', 'children']]);
 });

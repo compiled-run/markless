@@ -64,6 +64,8 @@ import type {
 	SemanticGraphInput,
 	SemanticMarkupChunk,
 	SemanticMarkupSlot,
+	SelectedOptionOperands,
+	SelectedOptionPart,
 	SemanticGraphDependency,
 	SemanticModuleImport,
 	BuildResultCall,
@@ -2167,8 +2169,13 @@ function renderChunkParts(
 		for (const slot of chunk.slots.filter(
 			(candidate) => candidate.staticIndex === staticIndex,
 		)) {
-			// A rebuilt select takes its value from its own `value` write, not from its options.
-			if (slot.kind === 'attribute' && slot.selectedOption) continue;
+			if (slot.kind === 'attribute' && slot.selectedOption) {
+				const selected = selectedOptionPart(slot.selectedOption, scope, asyncComputedNodeIds);
+				if (!selected || (child?.imported && selected.selected.some((operand) => 'read' in operand)))
+					return refuse('a <select> it holds compares its options with a value that cannot be recomputed');
+				parts.push(selected);
+				continue;
+			}
 			if (slot.kind === 'text' && slot.residue.kind === 'graph-read') {
 				const scoped = scopedPropPart(scope, slot.residue.graphNodeId, slot.residue.path);
 				if (scoped === 'unsupported')
@@ -2230,6 +2237,7 @@ function renderChunkParts(
 					| { text: string }
 					| { read: { graphNodeId: string; path: ReadonlyArray<string> } }
 					| { itemPath: ReadonlyArray<string> }
+					| SelectedPart
 					| RowAttributePart
 				> = [];
 				// A boundary's update module rebuilds row markup but wires no row handler.
@@ -2248,7 +2256,20 @@ function renderChunkParts(
 					for (const rowSlot of row.slots.filter(
 						(candidate) => candidate.staticIndex === rowIndex,
 					)) {
-						if (rowSlot.kind === 'attribute' && rowSlot.selectedOption) continue;
+						if (rowSlot.kind === 'attribute' && rowSlot.selectedOption) {
+							const selected = selectedOptionPart(
+								rowSlot.selectedOption,
+								scope,
+								asyncComputedNodeIds,
+							);
+							if (!selected)
+								return renderedHere(
+									'a <select> inside it compares its options with a value that cannot be recomputed',
+									'the @for block it holds',
+								);
+							rowParts.push(selected);
+							continue;
+						}
 						if (
 							rowAttributes &&
 							rowSlot.kind === 'attribute' &&
@@ -2422,6 +2443,42 @@ function renderChunkParts(
 		}
 	}
 	return parts;
+}
+
+/** What tells an option drawn with the arm that its select's value names it, or null when a flip cannot read one side. */
+function selectedOptionPart(
+	operands: SelectedOptionOperands,
+	scope: ArmPropScope | undefined,
+	asyncComputedNodeIds: ReadonlySet<string>,
+): SelectedPart | null {
+	const selected: SelectedOptionPart[] = [];
+	for (const operand of operands) {
+		if ('literal' in operand) {
+			selected.push(operand);
+			continue;
+		}
+		if (operand.kind === 'repeat-item') {
+			selected.push({ itemPath: operand.path });
+			continue;
+		}
+		if (operand.kind !== 'graph-read') return null;
+		const constant = scopedPropConstant(scope, operand.graphNodeId, operand.path);
+		if (constant) {
+			selected.push({ literal: String(constant.value) });
+			continue;
+		}
+		const scoped = scopedPropPart(scope, operand.graphNodeId, operand.path);
+		if (scoped !== null && (scoped === 'unsupported' || !('read' in scoped))) return null;
+		selected.push(
+			scoped ?? {
+				read: {
+					graphNodeId: operand.graphNodeId,
+					path: browserReadPath(operand.graphNodeId, operand.path, asyncComputedNodeIds),
+				},
+			},
+		);
+	}
+	return { selected };
 }
 
 // `el={handle}` alone leaves no slot behind and flips fine; what a flip cannot
@@ -2926,22 +2983,12 @@ export function buildDomBindingEmission(input: DomBindingEmissionInput): Emissio
 		symbolId: input.symbol.id,
 	};
 
+	const finder = input.symbol.target.kind === 'text' ? textNodeFinder(input.symbol.target) : null;
 	const body = isPlainTextUpdateLeaf(input.symbol.target)
 		? domTextLeafBody(exportName, input.symbol.hostNodeId)
 		: [
-				...(input.symbol.target.kind === 'text' &&
-				(input.symbol.target.textNode !== undefined || input.symbol.target.sibling !== undefined)
-					? [
-							moduleImportNode({
-								kind: 'named',
-								...(input.symbol.target.textNode !== undefined
-									? { localName: 'marklessTextNode', source: '@markless/web/fns/text-node' }
-									: {
-											localName: 'marklessSiblingText',
-											source: '@markless/web/fns/sibling-text',
-										}),
-							}),
-						]
+				...(finder
+					? [moduleImportNode({ kind: 'named', localName: finder.localName, source: finder.source })]
 					: []),
 				exportNamedDeclarationNode(
 					functionDeclarationNode(
@@ -2973,9 +3020,36 @@ function isPlainTextUpdateLeaf(target: DomUpdateTarget): boolean {
 		target.suffix === undefined &&
 		target.trueValue === undefined &&
 		target.falseValue === undefined &&
-		target.textNode === undefined &&
-		target.sibling === undefined
+		textNodeFinder(target) === null
 	);
+}
+
+/** The runtime helper that finds the one text node a write owns; absent when it owns its element's whole text. */
+function textNodeFinder(
+	target: DomTextTarget,
+): { readonly localName: string; readonly source: string; readonly argument: Expression } | null {
+	if (target.textNode !== undefined)
+		return {
+			localName: 'marklessTextNode',
+			source: '@markless/web/fns/text-node',
+			argument:
+				target.textNode < 0
+					? unaryNode('-', literalNode(-target.textNode))
+					: literalNode(target.textNode),
+		};
+	if (target.sibling !== undefined)
+		return {
+			localName: 'marklessSiblingText',
+			source: '@markless/web/fns/sibling-text',
+			argument: literalNode(target.sibling),
+		};
+	if (target.mark !== undefined)
+		return {
+			localName: 'marklessMarkedText',
+			source: '@markless/web/fns/marked-text',
+			argument: literalNode(target.mark),
+		};
+	return null;
 }
 
 function domTextLeafBody(exportName: string, hostNodeId: string): ProgramStatement[] {
@@ -3018,15 +3092,22 @@ function domJournalEntryNode(
 	const target = symbol.target;
 
 	if (target.kind === 'text') {
+		const finder = textNodeFinder(target);
 		return objectNode([
 			propertyNode('type', literalNode('setText')),
 			propertyNode('locator', locator),
 			propertyNode('value', textDomUpdateValueNode(target)),
-			...(target.textNode !== undefined
-				? [propertyNode('node', textNodeLocatorNode(target.textNode))]
-				: target.sibling !== undefined
-					? [propertyNode('node', siblingTextLocatorNode(target.sibling))]
-					: []),
+			...(finder
+				? [
+						propertyNode(
+							'node',
+							arrowFunctionNode(
+								['host'],
+								callNode(identifierNode(finder.localName), [identifierNode('host'), finder.argument]),
+							),
+						),
+					]
+				: []),
 		]);
 	}
 
@@ -3057,23 +3138,6 @@ function domJournalEntryNode(
 		propertyNode('name', literalNode(target.kind === 'style' ? 'style' : target.name)),
 		propertyNode('value', domUpdateValueNode()),
 	]);
-}
-
-/** `(host) => marklessTextNode(host, <textNode>)`. */
-function textNodeLocatorNode(textNode: number): Expression {
-	const at = textNode < 0 ? unaryNode('-', literalNode(-textNode)) : literalNode(textNode);
-	return arrowFunctionNode(
-		['host'],
-		callNode(identifierNode('marklessTextNode'), [identifierNode('host'), at]),
-	);
-}
-
-/** `(host) => marklessSiblingText(host, <side>)`. */
-function siblingTextLocatorNode(side: 'previous' | 'next'): Expression {
-	return arrowFunctionNode(
-		['host'],
-		callNode(identifierNode('marklessSiblingText'), [identifierNode('host'), literalNode(side)]),
-	);
 }
 
 /** `context.domUpdate?.hostNodeId ?? "<hostNodeId>"`. */
@@ -4962,9 +5026,11 @@ export function buildBranchUpdateEmission(input: BranchUpdateEmissionInput): Emi
 	const hasAttributeParts = arms.arms.some((arm) => arm.some((part) => 'attribute' in part));
 	const hasRowAttributeParts = armsHaveRowAttributeParts(arms.arms);
 	const hasRawParts = armsHaveRawParts(arms.arms);
+	const hasSelectedParts = armsHaveSelectedParts(arms.arms);
 
 	const body: ProgramStatement[] = [
 		...(hasRawParts ? [projectionHtmlImportNode()] : []),
+		...(hasSelectedParts ? [selectedHtmlImportNode()] : []),
 		...(hasAttributeParts || hasRowAttributeParts
 			? [
 					moduleImportNode({
@@ -5008,6 +5074,7 @@ export function buildBranchUpdateEmission(input: BranchUpdateEmissionInput): Emi
 							hasRepeatParts,
 							hasAttributeParts,
 							hasRawParts,
+							hasSelectedParts,
 						),
 					),
 					returnStatementNode(
@@ -5027,6 +5094,7 @@ export function buildBranchUpdateEmission(input: BranchUpdateEmissionInput): Emi
 						'marklessBranchText',
 						hasEmptyRepeatParts,
 						hasRowAttributeParts,
+						hasSelectedParts,
 					),
 				]
 			: []),
@@ -5095,8 +5163,10 @@ export function buildAsyncBoundaryUpdateEmission(
 		: armRecordsAt();
 	const hasRawParts = armsHaveRawParts(input.arms.arms);
 	const hasRowAttributeParts = armsHaveRowAttributeParts(input.arms.arms);
+	const hasSelectedParts = armsHaveSelectedParts(input.arms.arms);
 	const body: ProgramStatement[] = [
 		...(hasRawParts ? [projectionHtmlImportNode()] : []),
+		...(hasSelectedParts ? [selectedHtmlImportNode()] : []),
 		...(hasRowAttributeParts
 			? [
 					moduleImportNode({
@@ -5167,6 +5237,7 @@ export function buildAsyncBoundaryUpdateEmission(
 							hasRepeatParts,
 							false,
 							hasRawParts,
+							hasSelectedParts,
 						),
 					),
 					returnStatementNode(
@@ -5186,6 +5257,7 @@ export function buildAsyncBoundaryUpdateEmission(
 						'marklessBoundaryText',
 						hasEmptyRepeatParts,
 						hasRowAttributeParts,
+						hasSelectedParts,
 					),
 				]
 			: []),
@@ -5315,6 +5387,8 @@ function boundaryArmRecordsFunctionNode(): FunctionDeclaration {
  * paths are already character-identical apart from the escaper name; a shared
  * builder means a future change cannot drift them apart silently.
  */
+type SelectedPart = { selected: ReadonlyArray<SelectedOptionPart> };
+
 type RowAttributePart = {
 	attribute: {
 		name: string;
@@ -5334,11 +5408,46 @@ function armsHaveRowAttributeParts(
 	);
 }
 
+/** Whether an arm draws an option its select's value may choose, in a list or beside one. */
+function armsHaveSelectedParts(
+	arms: ReadonlyArray<ReadonlyArray<PublicRenderPlanBranchArmPart>>,
+): boolean {
+	return arms.some((arm) =>
+		arm.some(
+			(part) =>
+				'selected' in part ||
+				('repeat' in part && part.repeat.rowParts.some((row) => 'selected' in row)),
+		),
+	);
+}
+
+const selectedHtmlImportNode = () =>
+	moduleImportNode({
+		kind: 'named',
+		localName: 'marklessSelectedHtml',
+		source: '@markless/web/fns/selected-html',
+	});
+
+/** `part.selected ? marklessSelectedHtml(part.selected, graph) : otherwise` */
+function selectedOr(
+	part: string,
+	graph: Expression,
+	item: ReadonlyArray<Expression>,
+	otherwise: Expression,
+): Expression {
+	return conditionalNode(
+		memberChainNode(`${part}.selected`),
+		callNode(identifierNode('marklessSelectedHtml'), [memberChainNode(`${part}.selected`), graph, ...item]),
+		otherwise,
+	);
+}
+
 function armPartsHtmlExpression(
 	escaperName: string,
 	hasRepeatParts: boolean,
 	hasAttributeParts = false,
 	hasRawParts = false,
+	hasSelectedParts = false,
 ): Expression {
 	const partRead = (): Expression =>
 		callNode(memberChainNode('context.graph.read'), [
@@ -5373,7 +5482,7 @@ function armPartsHtmlExpression(
 			)
 		: escapedRead;
 
-	const nonTextPart = hasAttributeParts
+	const valuePart = hasAttributeParts
 		? conditionalNode(
 				binaryNode('!==', memberChainNode('part.attribute'), identifierNode('undefined')),
 				callNode(identifierNode('marklessAttributeHtml'), [
@@ -5387,6 +5496,9 @@ function armPartsHtmlExpression(
 				readOrRows,
 			)
 		: readOrRows;
+	const nonTextPart = hasSelectedParts
+		? selectedOr('part', memberChainNode('context.graph'), [], valuePart)
+		: valuePart;
 
 	return callNode(
 		memberNode(
@@ -5508,6 +5620,7 @@ function branchRowsFunctionNode(
 	escaperName = 'marklessBranchText',
 	withEmpty = false,
 	withAttributes = false,
+	withSelected = false,
 ): FunctionDeclaration {
 	const walkItem = (path: string): Expression =>
 		callNode(memberChainNode(`${path}.reduce`), [
@@ -5536,7 +5649,7 @@ function branchRowsFunctionNode(
 		),
 	);
 
-	const rowExpression = withAttributes
+	const attributeRow = withAttributes
 		? conditionalNode(
 				binaryNode('!==', memberChainNode('row.attribute'), identifierNode('undefined')),
 				callNode(identifierNode('marklessAttributeHtml'), [
@@ -5558,6 +5671,9 @@ function branchRowsFunctionNode(
 				valueRow,
 			)
 		: valueRow;
+	const rowExpression = withSelected
+		? selectedOr('row', identifierNode('graph'), [identifierNode('item')], attributeRow)
+		: attributeRow;
 	const rowHtml = callNode(
 		memberNode(
 			callNode(memberChainNode('repeat.rowParts.map'), [

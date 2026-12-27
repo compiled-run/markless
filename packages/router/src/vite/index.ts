@@ -1,11 +1,8 @@
-import { existsSync, readdirSync } from 'node:fs';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { nitro } from 'nitro/vite';
 import { dirname, isAbsolute, join, normalize, relative, resolve } from 'pathe';
 import {
 	type EnvironmentOptions,
 	minifySync,
-	parseAst,
 	sortUserPlugins,
 	type Plugin,
 	type PluginOption,
@@ -22,6 +19,15 @@ import {
 	stringifyQuery,
 	withoutLeadingSlash,
 } from 'ufo';
+import {
+	walk,
+	type BindingProperty,
+	type CallExpression,
+	type Expression,
+	type Node,
+	type ObjectProperty,
+} from '@markless/yuku/yuku';
+import { is, unwrap } from '@markless/yuku/yuku/utils';
 import {
 	isClientPrimarySourceRequest,
 	isExecutionLogChunk,
@@ -54,6 +60,9 @@ import {
 	marklessBuildManifestPath,
 	MARKLESS_IMPORT_MAP_ASSET,
 	importMapScript,
+	listFiles,
+	readTextFiles,
+	writeFiles,
 } from '@markless/bundler/rolldown';
 import { markFrameworkPlugins } from '@markless/bundler/vite';
 import { DOCUMENT_FILE, PAGE_ENDING_PATTERN, PAGE_FILE } from '../page-files.ts';
@@ -74,6 +83,7 @@ import { mdxTransformPlugin } from './mdx.ts';
 import { compactRoutePreloadData, routePreloadDecoderSource } from './route-preload-data.ts';
 import { discoverPageFiles, routeTypegenPlugin } from './route-typegen.ts';
 import { nitroOutsideVitest, outsideVitest } from './test-runs.ts';
+import { parseSource } from './tsrx-ast.ts';
 import { LINK_ATTRIBUTE, PREFETCH_ATTRIBUTE } from '../link-attributes.ts';
 import { NAVIGATION_POLYFILL_MODULE } from '../navigation-polyfill.ts';
 import { listenForLinkIntent } from './link-intent.ts';
@@ -385,7 +395,7 @@ function devPageForUrlPlugin(options: MarklessRouterOptions): Plugin {
 				| {
 						api: {
 							declarePageForUrl(
-								pageForUrl: (url: string) => string | undefined,
+								pageForUrl: (url: string) => Promise<string | undefined>,
 							): void;
 						};
 				  }
@@ -397,26 +407,22 @@ function devPageForUrlPlugin(options: MarklessRouterOptions): Plugin {
 	};
 }
 
-function devPageForUrl(
+async function devPageForUrl(
 	root: string,
 	base: string,
 	mode: MarklessRouterOptions['mode'],
 	href: string,
-): string | undefined {
+): Promise<string | undefined> {
 	let url: URL;
 	try {
 		url = new URL(href);
 	} catch {
 		return undefined;
 	}
-	const pagesDir = join(root, 'pages');
-	if (!existsSync(pagesDir)) return undefined;
-	const fileIds = readdirSync(pagesDir, { recursive: true, encoding: 'utf8' }).map((file) =>
-		join('pages', file),
-	);
 	let manifest: ReturnType<typeof buildRouteManifestFromFileIds>;
 	try {
-		manifest = buildRouteManifestFromFileIds(fileIds);
+		const files = await listFiles(join(root, 'pages'));
+		manifest = buildRouteManifestFromFileIds(files.map((file) => join('pages', file)));
 	} catch {
 		return undefined;
 	}
@@ -444,7 +450,7 @@ function devSourceModuleRequestPlugin(): Plugin {
 			root = config.root;
 		},
 		configureServer(server) {
-			server.middlewares.use((req, _res, next) => {
+			server.middlewares.use(async (req, _res, next) => {
 				const url = req.url ?? '';
 				const queryIndex = url.indexOf('?');
 				const pathname = queryIndex === -1 ? url : url.slice(0, queryIndex);
@@ -452,10 +458,16 @@ function devSourceModuleRequestPlugin(): Plugin {
 				if (
 					root !== '' &&
 					PAGE_ENDING.test(pathname) &&
-					/(?:^|&)(?:import(?:=|&|$)|markless-)/.test(query) &&
-					existsSync(join(root, decodePath(pathname)))
+					/(?:^|&)(?:import(?:=|&|$)|markless-)/.test(query)
 				) {
-					req.url = `/@fs${join(root, decodePath(pathname))}?${query}`;
+					const file = join(root, decodePath(pathname));
+					try {
+						if (await server.environments.client.pluginContainer.resolveId(file))
+							req.url = `/@fs${file}?${query}`;
+					} catch (error) {
+						next(error);
+						return;
+					}
 				}
 				next();
 			});
@@ -661,10 +673,7 @@ function routerConfigPlugin(
 			routePreloads.importMap = manifest.importMap;
 			routePreloads.compiledRecords =
 				clientBuildFact(MARKLESS_COMPILED_RECORDS) ??
-				(await readFile(
-					marklessBuildManifestPath(clientOutDir, MARKLESS_COMPILED_RECORDS),
-					'utf8',
-				).catch(() => undefined));
+				(await textOf(marklessBuildManifestPath(clientOutDir, MARKLESS_COMPILED_RECORDS)));
 			// Every component's module holds records; only these routes' pages name any.
 			const naming = routePreloads.compiledRecords
 				? (JSON.parse(routePreloads.compiledRecords) as CompiledRecordsAsset).routes
@@ -1369,13 +1378,17 @@ function stylesheetModules(state: RoutePreloadState) {
 	return table;
 }
 
+async function textOf(file: string): Promise<string | undefined> {
+	return (await readTextFiles([file])).get(file);
+}
+
 async function routerOptionsSource(
 	options: MarklessRouterOptions,
 	root: string,
 	watch: (file: string) => void,
 ): Promise<string> {
 	const documentFile = join(root, DOCUMENT_FILE);
-	const documentSource = await readFile(documentFile, 'utf8').catch(() => undefined);
+	const documentSource = await textOf(documentFile);
 	// Vite fails a module that watches a file the app does not have.
 	if (documentSource !== undefined) watch(documentFile);
 	const handlerError = documentHandlerError(documentSource, documentFile);
@@ -1446,9 +1459,7 @@ function linkBridgeFilesPlugin(
 					throw new Error(
 						'Markless Router built its server entry before its navigation entry.',
 					);
-				const documentSource = await readFile(join(root, DOCUMENT_FILE), 'utf8').catch(
-					() => undefined,
-				);
+				const documentSource = await textOf(join(root, DOCUMENT_FILE));
 				const headTexts = documentHeadCarriesText(documentSource);
 				const records = Object.keys(routePreloads.routes.records ?? {}).length > 0;
 				const built = routerLinkBridgeModules({
@@ -1481,11 +1492,10 @@ function linkBridgeFilesPlugin(
 		async writeBundle() {
 			if (this.environment?.name !== 'ssr' || modules.length === 0) return;
 			const prefix = base.replace(/\/?$/, '/');
-			for (const module of modules) {
-				const file = join(clientOutDir, module.path.slice(prefix.length));
-				await mkdir(dirname(file), { recursive: true });
-				await writeFile(file, module.source, 'utf8');
-			}
+			await writeFiles(
+				clientOutDir,
+				new Map(modules.map((module) => [module.path.slice(prefix.length), module.source])),
+			);
 		},
 	};
 }
@@ -1737,9 +1747,17 @@ async function clientStylesheetSources(
 	base: string,
 	hrefs: readonly string[],
 ): Promise<Record<string, string>> {
+	const files = new Map(
+		hrefs.map((href) => [href, join(clientOutDir, clientAssetFileName(href, base))]),
+	);
+	const texts = await readTextFiles([...files.values()]);
 	const sources: Record<string, string> = {};
-	for (const href of new Set(hrefs))
-		sources[href] = await readFile(join(clientOutDir, clientAssetFileName(href, base)), 'utf8');
+	for (const [href, file] of files) {
+		const text = texts.get(file);
+		if (text === undefined)
+			throw new Error(`Markless Router: the client build has no stylesheet ${file}.`);
+		sources[href] = text;
+	}
 	return sources;
 }
 
@@ -2265,74 +2283,73 @@ function routeResumeModulesFromBundle(
 	return modules;
 }
 
-type AstNode = { readonly type: string; readonly [key: string]: unknown };
-
 // `"/pages/x.tsui":()=>import("./c.js")`, maybe inside Vite's CSS preload helper: a served page links its stylesheets.
 function routeResumeLoaders(code: string) {
 	const found: { routeFile: string; specifier: string; evaluate?: readonly string[] }[] = [];
-	const evaluations = new Map<AstNode, readonly string[] | undefined>();
 	let imports = 0;
-	const visit = (node: unknown, route?: string): void => {
-		if (Array.isArray(node)) return node.forEach((child) => visit(child, route));
-		if (!node || typeof node !== 'object' || typeof (node as AstNode).type !== 'string') return;
-		const current = node as AstNode;
-		const key = current.type === 'Property' ? (current.key as AstNode) : undefined;
-		const routeFile =
-			typeof key?.value === 'string' && key.value.startsWith('/') && PAGE_FILE.test(key.value.slice(1))
-				? key.value.slice(1)
-				: route;
-		const then = current.type === 'CallExpression' ? (current.callee as AstNode) : undefined;
-		if (
-			then?.type === 'MemberExpression' &&
-			(then.object as AstNode).type === 'ImportExpression' &&
-			(then.property as AstNode).name === 'then'
-		)
-			evaluations.set(then.object as AstNode, packEvaluation(current));
-		if (current.type === 'ImportExpression') {
+	walk(parseSource(code, 'chunk.js').program, {
+		ImportExpression(node, context) {
 			imports++;
-			const specifier = staticString(current.source as AstNode);
-			if (routeFile && specifier)
-				found.push({
-					routeFile,
-					specifier,
-					evaluate: evaluations.has(current) ? evaluations.get(current) : [],
-				});
-		}
-		for (const [field, child] of Object.entries(current))
-			if (field !== 'type') visit(child, routeFile);
-	};
-	visit(parseAst(code));
+			const ancestors = context.ancestors();
+			const routeFile = ancestors
+				.map((ancestor) => (ancestor.type === 'Property' ? pageFileKey(ancestor) : undefined))
+				.findLast((file) => file !== undefined);
+			const specifier = staticString(node.source);
+			if (!routeFile || !specifier) return;
+			const then = ancestors.at(-1);
+			const call = ancestors.at(-2);
+			const evaluated =
+				then?.type === 'MemberExpression' &&
+				then.object === node &&
+				then.property.type === 'Identifier' &&
+				then.property.name === 'then' &&
+				call?.type === 'CallExpression' &&
+				call.callee === then;
+			found.push({ routeFile, specifier, evaluate: evaluated ? packEvaluation(call) : [] });
+		},
+	});
 	return { found, imports };
 }
 
-function staticString(node: AstNode | undefined): string | undefined {
-	if (node?.type === 'Literal' && typeof node.value === 'string') return node.value;
-	const quasis = node?.type === 'TemplateLiteral' ? (node.quasis as AstNode[]) : [];
-	return quasis.length === 1
-		? (quasis[0]!.value as { readonly cooked?: string }).cooked
+function pageFileKey({ key }: ObjectProperty | BindingProperty): string | undefined {
+	return is.StringLiteral(key) && key.value.startsWith('/') && PAGE_FILE.test(key.value.slice(1))
+		? key.value.slice(1)
+		: undefined;
+}
+
+function staticString(node: Expression): string | undefined {
+	if (is.StringLiteral(node)) return node.value;
+	return node.type === 'TemplateLiteral' && node.expressions.length === 0
+		? (node.quasis[0]?.value.cooked ?? undefined)
 		: undefined;
 }
 
 // A module packed with others evaluates on a call: `.then(e=>e.$ml1())` returns it, `.then(e=>(e.a(),e.b))` reads it after.
-function packEvaluation(then: AstNode): readonly string[] | undefined {
-	const [callback] = then.arguments as AstNode[];
-	const [param] = (callback?.params as AstNode[] | undefined) ?? [];
-	if (callback?.type !== 'ArrowFunctionExpression' || param?.type !== 'Identifier') return;
-	const member = (node: AstNode | undefined) =>
+function packEvaluation(then: CallExpression): readonly string[] | undefined {
+	const [callback] = then.arguments;
+	if (callback?.type !== 'ArrowFunctionExpression') return;
+	const [param] = callback.params;
+	if (param?.type !== 'Identifier') return;
+	const member = (node: Node | undefined) =>
 		node?.type === 'MemberExpression' &&
 		!node.computed &&
-		(node.object as AstNode).name === param.name
-			? ((node.property as AstNode).name as string)
+		node.object.type === 'Identifier' &&
+		node.object.name === param.name &&
+		node.property.type === 'Identifier'
+			? node.property.name
 			: undefined;
-	const call = (node: AstNode | undefined) =>
-		node?.type === 'CallExpression' && (node.arguments as AstNode[]).length === 0
-			? member(node.callee as AstNode)
+	const call = (node: Node | undefined) =>
+		node?.type === 'CallExpression' && node.arguments.length === 0
+			? member(node.callee)
 			: undefined;
-	const body = callback.body as AstNode;
-	const [first, second, ...rest] = (body.expressions as AstNode[] | undefined) ?? [];
-	const init = body.type === 'SequenceExpression' ? call(first) : call(body);
-	const read = body.type === 'SequenceExpression' && !rest.length ? member(second) : undefined;
-	if (body.type === 'SequenceExpression') return init && read ? [init, read] : undefined;
+	const body = unwrap(callback.body);
+	if (body.type === 'SequenceExpression') {
+		const [first, second, ...rest] = body.expressions;
+		const init = call(first);
+		const read = rest.length ? undefined : member(second);
+		return init && read ? [init, read] : undefined;
+	}
+	const init = call(body);
 	return init ? [init] : undefined;
 }
 
