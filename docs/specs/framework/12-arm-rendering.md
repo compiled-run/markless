@@ -497,7 +497,7 @@ across all three cases:
   check exists, because the analyzer has no fact for a fetch call site's
   method or for what a recipe reaches across functions. Validated by
   `packages/vitest-browser/browser/mutations-refresh` and the docs recipe
-  `async-recipes/mugs.tsui`; the marks from the send by
+  `async/recipes/mugs.tsui`; the marks from the send by
   `packages/vitest-browser/browser/save-busy`.
   A field the person changed after the save was sent keeps what they typed or
   chose, with its cursor and selection, when the refresh would write its value

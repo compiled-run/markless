@@ -1,5 +1,5 @@
 import { computed } from '@markless/core';
-import { loadPerson, save } from '../../../../../vitest-browser/browser/failed-save-keeps-typed/api.ts';
+import { loadPerson, save } from '../../../../../vitest-browser/browser/async/refresh/failed-save-keeps-typed/api.ts';
 
 export default function Page() @{
 	const person = computed(async () => loadPerson('a1'));

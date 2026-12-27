@@ -198,7 +198,7 @@ hidden by state (`hidden={!open}`, a style that reads state, a closed
 `<dialog>`) starts the first time it is shown. A zero-size host inside the
 viewport counts as on screen (Chromium reports it intersecting). Validated by
 `packages/compiler/test/semantic-diagnostics.test.ts`,
-`packages/vitest-browser/browser/attach-start/attach-start.test.ts` and
+`packages/vitest-browser/browser/handlers/attach-start/attach-start.test.ts` and
 `packages/router/test/vite/attach-idle-start.test.ts` (a production build: a
 direct load, an in-place navigation that runs the cleanup of the page it leaves
 and starts the page it reaches, and an arm opened later).
@@ -211,7 +211,7 @@ server drew starts each behavior on its host's own trigger. A row that leaves
 runs its cleanups once, in reverse order. A write that changes a row's
 arguments updates that row's behavior in place when it returned `update`, and
 otherwise cleans it up and runs it again. Validated by
-`packages/vitest-browser/browser/row-attach-resume.test.ts` (client-rendered,
+`packages/vitest-browser/browser/rows/callbacks/attach-resume.test.ts` (client-rendered,
 and server-rendered then resumed).
 
 `attach` is compiler-special on host elements. In `attach={chart(config)}`, the
@@ -292,7 +292,7 @@ row of a keyed `@for`. A behavior input that reads state marks the behavior as
 following state (`usesGraph` in its view record) at build time, so a
 client-rendered mount runs it through the graph and follows that state rather
 than running it once. Validated by
-`packages/vitest-browser/browser/attach-update/attach-update.test.ts`
+`packages/vitest-browser/browser/handlers/attach-update/attach-update.test.ts`
 (server-rendered and client-rendered).
 
 An inline behavior may call a callback its component was handed, or hand it to a
@@ -327,7 +327,7 @@ once and never reassigned; otherwise it is refused with
 (`attach={setup(value)}`) or write the behavior inline. Any factory call,
 `attach={setup()}` with no arguments included, runs the factory to get the
 behavior. Validated by `packages/compiler/test/attach-body-function.test.ts` and
-`packages/vitest-browser/browser/attach-body-function.test.ts` (CSR and SSR
+`packages/vitest-browser/browser/handlers/attach-body-function.test.ts` (CSR and SSR
 resume).
 
 A behavior or a factory named by a module-scope value of the same file
@@ -335,7 +335,7 @@ A behavior or a factory named by a module-scope value of the same file
 declared once and never reassigned, carries that declaration and what it names
 into its symbol, so the browser builds its own copy of the value. Validated by
 `packages/compiler/test/attach-module-scope-factory.test.ts`,
-`packages/vitest-browser/browser/attach-module-const-factory.test.ts` and
+`packages/vitest-browser/browser/shared/attach-module-const-factory/attach-module-const-factory.test.ts` and
 `packages/router/test/vite/found-defects/behaviour-in-module-const.ts`.
 
 ### `onVisible` — visibility as an event, not a lifecycle
@@ -685,7 +685,7 @@ Validated by `packages/compiler/test/global-events.test.ts` (records, the
 demand as an element event),
 `packages/web/test/global-events.test.ts` (owners, order, removal, passive
 registration, the policy inside the listener, each stop rule, `currentTarget`),
-`packages/vitest-browser/browser/global-events/global-events.test.ts` (CSR and
+`packages/vitest-browser/browser/handlers/global-events/global-events.test.ts` (CSR and
 SSR: Escape closes a served dialog with no framework module run before the key;
 an `@if` removal stops it and a re-inserted dialog listens; two owners;
 `onWindowResize`; element, document, window order; `currentTarget` and the
@@ -791,7 +791,7 @@ callback prop, so:
 
 Only a bare identifier naming a prop is rewritten. A `@for` row binding of the
 same name, a component-local function, or any other expression keeps its own
-meaning. Validated by `packages/vitest-browser/browser/direct-callback.test.ts`
+meaning. Validated by `packages/vitest-browser/browser/handlers/direct-callback/direct-callback.test.ts`
 (CSR and SSR resume) and `packages/compiler/test/direct-callback-prop.test.ts`.
 
 ### Callbacks a component hands on through its props
@@ -815,7 +815,7 @@ handler above. The family's module graph interface lists the props each root
 files into a slot (`callbackSlotProps`), which is how a consumer in another
 module knows to lower them. Each instance then runs the callback its own parent
 passed, and an instance whose parent passed none runs nothing. Validated by
-`packages/vitest-browser/browser/callback-spread.test.ts` (CSR and SSR resume) and
+`packages/vitest-browser/browser/projection/callback-spread/callback-spread.test.ts` (CSR and SSR resume) and
 `packages/compiler/test/callback-spread.test.ts`.
 
 A component that hands a received callback to a child (`<Choice onPick={onPick} />`)
@@ -843,7 +843,7 @@ down calls it: the caller names the callback's bound row, cut to the rows that
 row was placed by. A chain the compiler
 cannot describe (an inner collection that is not a static path off the enclosing
 item) stays the build error it is today. Validated by
-`packages/vitest-browser/browser/nested-row-components.test.ts` (CSR and SSR resume),
+`packages/vitest-browser/browser/rows/nested/row-components/row-components.test.ts` (CSR and SSR resume),
 `packages/compiler/test/nested-row-locals.test.ts` and
 `packages/web/test/row-bound-path.test.ts`.
 

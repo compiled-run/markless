@@ -179,7 +179,7 @@ handler's own widget. — CLOSED 2026-08-23.**
 *Both halves are fixed and the four-site conversion is landed: `select.contentEl`
 and `select.triggerEl` are read straight from the handler that needs them, the
 family's suite is 54/54 with two selects on one page, and
-`packages/vitest-browser/browser/handle-instance.test.ts` stays 9/9. The history
+`packages/vitest-browser/browser/shared/handle-instance.test.ts` stays 9/9. The history
 below is kept because the last cause was not where two rounds of measurement
 expected it.*
 
@@ -225,7 +225,7 @@ row red — for a new reason.** `subtree-scoped element() handle reads resolve p
 instance` (`packages/web/src/fns/instance-scope.ts` qualifying a subtree-scoped
 handle id with the rendered widget's root path, `resume-locators.ts` filing per
 key and refusing an ambiguous one) is on this tip, and its own suite,
-`packages/vitest-browser/browser/handle-instance.test.ts`, is 9/9 here. The
+`packages/vitest-browser/browser/shared/handle-instance.test.ts`, is 9/9 here. The
 family's suite is 54/54 before the conversion. With the conversion re-applied
 exactly as written above: 53 green, the same row red, and the wrong element is
 gone — the read now throws
@@ -310,7 +310,7 @@ The two that walk the options were wall 2, and are now converted too: they take
 (behaviour; one type-surface gap named below).**
 
 *Closed by array-typed `element()` handles, the capability the goal card calls
-C-prime, witnessed by `packages/vitest-browser/browser/array-element-handles.test.ts`
+C-prime, witnessed by `packages/vitest-browser/browser/elements/array-element-handles.test.ts`
 and `packages/compiler/test/array-element-handles.test.ts`. The conversion is
 landed: `optionEls` is declared `element<HTMLDivElement[]>()` on the shared
 factory, bound `el={select.optionEls}` on `select.item`, and read by all four

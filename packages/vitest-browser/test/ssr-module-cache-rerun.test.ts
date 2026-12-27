@@ -33,7 +33,7 @@ test('a renderSSR browser test passes again on a warm Vitest module cache', asyn
 				cacheDir!,
 				'--testTimeout',
 				'20000',
-				'browser/module-cache-rerun/served-counter.test.ts',
+				'browser/progressive/module-cache-rerun/served-counter.test.ts',
 			],
 			{ cwd: packageDir, env, timeout: 120_000 },
 		);

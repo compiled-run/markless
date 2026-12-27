@@ -1,4 +1,4 @@
-import StreamedChildTryPage from '../../../../../vitest-browser/browser/streamed-child-try/own-page.tsui';
+import StreamedChildTryPage from '../../../../../vitest-browser/browser/try/streamed-child-try/own-page.tsui';
 
 export default function Page() @{
 	<StreamedChildTryPage />
