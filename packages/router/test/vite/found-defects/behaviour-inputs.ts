@@ -14,7 +14,7 @@ export const behaviourInputs: FoundDefects = {
 	el.dataset.got = String(value);
 };
 `,
-		'lib/Badge.tsrx': `import { computed } from '@markless/core';
+		'lib/Badge.tsui': `import { computed } from '@markless/core';
 import { mark } from './behave.ts';
 
 export function Badge({ label, size }: { label?: string | null; size: number }) @{
@@ -27,7 +27,7 @@ export function Badge({ label, size }: { label?: string | null; size: number }) 
 	</p>
 }
 `,
-		'pages/factory-prop.tsrx': `import { Badge } from '../lib/Badge.tsrx';
+		'pages/factory-prop.tsui': `import { Badge } from '../lib/Badge.tsui';
 
 export default function FactoryProp() @{
 	const rows = [{ id: 1, name: 'one' }, { id: 2, name: 'two' }];
@@ -40,7 +40,7 @@ export default function FactoryProp() @{
 	</main>
 }
 `,
-		'pages/factory-local.tsrx': `import { computed, state } from '@markless/core';
+		'pages/factory-local.tsui': `import { computed, state } from '@markless/core';
 import { mark } from '../lib/behave.ts';
 
 export default function FactoryLocal() @{

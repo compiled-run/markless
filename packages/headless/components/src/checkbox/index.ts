@@ -8,7 +8,7 @@ export {
 	CheckboxTrigger as trigger,
 	checkboxState,
 	checkboxState as state,
-} from './checkbox.tsrx';
+} from './checkbox.tsui';
 export type {
 	CheckboxChecked,
 	CheckboxDescriptionProps,

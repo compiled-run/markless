@@ -8,12 +8,12 @@ import { afterEach, expect, test } from 'vitest';
 import { decodeProtocolPayloadLists } from '../../../serializer/src/protocol-record-templates.ts';
 import { deserializeGraphValue } from '../../../serializer/src/value-decode.ts';
 import { cleanup, renderServerHTML, renderStream } from '../../src/index.ts';
-import BrokenInShell from './broken-in-shell.tsrx';
-import DeepInShell from './deep-in-shell.tsrx';
+import BrokenInShell from './broken-in-shell.tsui';
+import DeepInShell from './deep-in-shell.tsui';
 import { browserLoads } from './load.ts';
-import OneInShell from './one-in-shell.tsrx';
-import RowsInChild from './rows-in-child.tsrx';
-import ThreeInShell from './three-in-shell.tsrx';
+import OneInShell from './one-in-shell.tsui';
+import RowsInChild from './rows-in-child.tsui';
+import ThreeInShell from './three-in-shell.tsui';
 
 // A component's async value answered on the server streams to the browser wherever the component sits:
 // inside a layout's children, two components down, or in a component row of a child. The browser never loads it again.

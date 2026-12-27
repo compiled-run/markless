@@ -88,11 +88,11 @@ const page = (title: string) => `export default function Page() @{ <h1>${title}<
 
 describe("a page below /build answers beside the build's own files", () => {
 	test.each<[string, Record<string, string>, string?]>([
-		['a folder', { 'pages/build/plans.tsrx': page('Plans') }],
+		['a folder', { 'pages/build/plans.tsui': page('Plans') }],
 		['a markdown page', { 'pages/build/plans.mdx': '# Plans\n' }],
 		['a page for the folder itself', { 'pages/build.mdx': '# Plans\n' }, '/build'],
-		['a first segment read from the address', { 'pages/[section]/[name].tsrx': page('Plans') }],
-		['a catch-all page', { 'pages/[...slug].tsrx': page('Plans') }],
+		['a first segment read from the address', { 'pages/[section]/[name].tsui': page('Plans') }],
+		['a catch-all page', { 'pages/[...slug].tsui': page('Plans') }],
 	])(
 		'%s',
 		async (_name, files, address = '/build/plans') => {

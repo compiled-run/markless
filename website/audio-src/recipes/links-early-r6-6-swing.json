@@ -1,0 +1,33 @@
+{
+	"event": "links-early-r6-6-swing",
+	"range": [
+		300,
+		500
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "The club swishing through the downswing: a real golf swing swoosh (aidansamuel)",
+			"vary": {
+				"pitch": 0.3,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/540142.mp3@90+460"
+					],
+					"env": {
+						"attack": 20,
+						"hold": 250,
+						"decay": 150
+					}
+				}
+			],
+			"bus": {
+				"tail": -45,
+				"fade": 60
+			}
+		}
+	]
+}

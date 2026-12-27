@@ -1,6 +1,6 @@
 import { expect, test, vi } from 'vitest';
 import { parseSync } from 'rolldown/utils';
-import { protocolIslandSegment } from '../../../serializer/src/protocol-constants.ts';
+import { protocolIslandSegment } from '../../../serializer/src/protocol/constants.ts';
 import { transformMdxRoute } from '../../src/vite/mdx.ts';
 import { mdxSymbolLoader } from '../../src/vite/runtime/mdx-route.ts';
 
@@ -32,8 +32,8 @@ async function loaders(source: string, load: (specifier: string) => Promise<Modu
 }
 
 test.each([
-	['Meter', './Meter.tsrx', 'step', 'c0:'],
-	['Reading', './Reading.tsrx', 'advance', 'c4:'],
+	['Meter', './Meter.tsui', 'step', 'c0:'],
+	['Reading', './Reading.tsui', 'advance', 'c4:'],
 ])(
 	'generated %s loaders share module demand while keeping symbols lazy',
 	async (name, file, symbol, scope) => {
@@ -82,7 +82,7 @@ test('a failed module request is shared in flight and a later request retries', 
 				}),
 		)
 		.mockResolvedValue({ loadSymbol: (id) => id });
-	const [loader] = await loaders("import Action from './Action.tsrx';\n\n<Action />", load);
+	const [loader] = await loaders("import Action from './Action.tsui';\n\n<Action />", load);
 	const first = loader!.loadSymbol(loader!.prefix + 'first');
 	const second = loader!.loadSymbol(loader!.prefix + 'second');
 	const settled = Promise.allSettled([first, second]);

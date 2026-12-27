@@ -65,7 +65,7 @@ function GaugeNeedle({ level = 0 }) @{
 `;
 
 async function compilePage(family: string, page: string) {
-	return compileTsrxModule({ filename: 'src/page.tsrx', source: family + page, symbols: [] });
+	return compileTsrxModule({ filename: 'src/page.tsui', source: family + page, symbols: [] });
 }
 
 // The props the emitted seed pass hands one placed part, as source text. A seed
@@ -179,7 +179,7 @@ test('a projection with an expression in it is refused rather than seeding undef
 	expect(refusal?.statePath).toBe('meter.ownLabel');
 	expect(refusal?.message).toContain('MeterLabel');
 	// The refusal points at the placement the consumer can fix, not at the family.
-	expect(refusal?.primarySpan?.filename).toBe('src/page.tsrx');
+	expect(refusal?.primarySpan?.filename).toBe('src/page.tsui');
 });
 
 test('a part that seeds from something other than children is left alone', async () => {

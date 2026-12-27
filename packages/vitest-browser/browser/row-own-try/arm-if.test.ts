@@ -1,9 +1,9 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderServerHTML, renderSSR, renderStream } from '../../src/index.ts';
-import ChildIfPage from './child-if-page.tsrx';
+import ChildIfPage from './child-if-page.tsui';
 import { forgetRequests } from './gate.ts';
-import ItemIfPage from './item-if-page.tsrx';
-import RowIfPage from './row-if-page.tsrx';
+import ItemIfPage from './item-if-page.tsui';
+import RowIfPage from './row-if-page.tsui';
 import { appendStreamed, counts, own, reply, settleInline } from './rows.ts';
 
 // An @if in a keyed row's @try arm opens and closes per row when the state its condition reads is written.

@@ -64,20 +64,20 @@ export function resolveBoundaryRunners(
 					reads: joined?.async ? [...reads, authored!] : reads,
 					derivedGraphNodeIds,
 					unresolvedSources,
-					waitsOnNothing: reads.length === 0 && !unresolvedInTryArm,
+					waitsOnNothing: reads.length === 0 && !unresolvedInTryArm && !boundary.waitsForInner,
 				},
 			] as const;
 		}),
 	);
 }
 
+type MintingGraph = Omit<SemanticGraphArtifact, 'graphBindings' | 'asyncBoundaries'> & {
+	graphBindings: SemanticGraphBinding[];
+	asyncBoundaries: Array<SemanticGraphArtifact['asyncBoundaries'][number]>;
+};
+
 /** A @try reading several async values settles on one minted sync computed over all of them, so every reader gates on the whole set. */
-export function mintAsyncBoundaryGates(
-	semanticGraph: Omit<SemanticGraphArtifact, 'graphBindings' | 'asyncBoundaries'> & {
-		graphBindings: SemanticGraphBinding[];
-		asyncBoundaries: Array<SemanticGraphArtifact['asyncBoundaries'][number]>;
-	},
-): void {
+export function mintAsyncBoundaryGates(semanticGraph: MintingGraph): void {
 	const bindingsById = new Map(
 		semanticGraph.graphBindings.map((binding) => [binding.id, binding]),
 	);
@@ -92,28 +92,50 @@ export function mintAsyncBoundaryGates(
 			const binding = bindingsById.get(read.graphNodeId);
 			return binding ? [binding] : [];
 		});
-		const index = boundary.id.slice(boundary.id.lastIndexOf(':') + 1);
-		const graphNodeId = `${ASYNC_GATE_GRAPH_NODE_PREFIX}${index}`;
-		const componentName =
-			gates.find((gate) => gate.componentName)?.componentName ?? boundary.componentName;
-		semanticGraph.graphBindings.push({
-			id: graphNodeId,
-			name: `marklessAsyncGate${index}`,
-			kind: 'computed',
-			writable: false,
-			async: ownGate,
-			asyncCapable: true,
-			functionSource: `${ownGate ? 'async ' : ''}() => [${gates.map((gate) => gate.name).join(', ')}]`,
-			dependencies: gates.map((gate) => ({
-				source: gate.name,
-				graphNodeId: gate.id,
-				path: [],
-				local: { name: gate.name, members: [] },
-			})),
-			...(componentName ? { componentName } : {}),
-		});
-		return { ...boundary, gateGraphNodeId: graphNodeId };
+		return withGate(semanticGraph, boundary, gates, ownGate);
 	});
+}
+
+/** A block that loads nothing shows its `@pending` for a @try inside it only when it has something to settle on. */
+export function mintGatesForInnerWaits(semanticGraph: MintingGraph, waiting: ReadonlySet<string>): void {
+	if (waiting.size === 0) return;
+	const runners = resolveBoundaryRunners(semanticGraph);
+	semanticGraph.asyncBoundaries = semanticGraph.asyncBoundaries.map((boundary) =>
+		waiting.has(boundary.id) && runners.get(boundary.id)!.waitsOnNothing
+			? {
+					...(boundary.gateGraphNodeId ? boundary : withGate(semanticGraph, boundary, [], true)),
+					waitsForInner: true as const,
+				}
+			: boundary,
+	);
+}
+
+function withGate(
+	semanticGraph: MintingGraph,
+	boundary: MintingGraph['asyncBoundaries'][number],
+	gates: ReadonlyArray<SemanticGraphBinding>,
+	async: boolean,
+): MintingGraph['asyncBoundaries'][number] {
+	const index = boundary.id.slice(boundary.id.lastIndexOf(':') + 1);
+	const graphNodeId = `${ASYNC_GATE_GRAPH_NODE_PREFIX}${index}`;
+	const componentName = gates.find((gate) => gate.componentName)?.componentName ?? boundary.componentName;
+	semanticGraph.graphBindings.push({
+		id: graphNodeId,
+		name: `marklessAsyncGate${index}`,
+		kind: 'computed',
+		writable: false,
+		async,
+		asyncCapable: true,
+		functionSource: `${async ? 'async ' : ''}() => [${gates.map((gate) => gate.name).join(', ')}]`,
+		dependencies: gates.map((gate) => ({
+			source: gate.name,
+			graphNodeId: gate.id,
+			path: [],
+			local: { name: gate.name, members: [] },
+		})),
+		...(componentName ? { componentName } : {}),
+	});
+	return { ...boundary, gateGraphNodeId: graphNodeId };
 }
 
 /** Boundaries whose `@catch` a handler, callback prop or child component inside their @try arm rejects into. */

@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
+import { parse } from 'yaml';
 import { holdsSlotForFile } from './in-worker-builds.ts';
 import {
 	anchorsKey,
@@ -277,6 +278,74 @@ describe('check', () => {
 		]);
 		expect(empty.status).toBe(1);
 		expect(empty.output).toContain('no anchors');
+	});
+});
+
+describe('a shard that skipped because another run went green meanwhile', () => {
+	const four = {
+		...anchored,
+		anchors: {
+			...anchored.anchors,
+			cpuS: 400,
+			shards: Object.fromEntries(['1/4', '2/4', '3/4', '4/4'].map((shard) => [shard, { cpuS: 100, peakRssMb: 2000 }])),
+		},
+	};
+	const measured = (cpuS: number, ...shards: string[]) => shards.map((shard) => ({ shard, cpuS, peakRssMb: 2000 }));
+	const checkWith = (marker: string | null, shards: Shard[]) => {
+		const dir = measurementsDir(shards);
+		const file = join(dir, 'unit-completed.txt');
+		if (marker !== null) writeFileSync(file, marker);
+		return run('check', '--budget', budgetFile(four), '--measurements', dir, '--marker', file);
+	};
+	const jobs = (
+		parse(readFileSync(resolve(import.meta.dirname, '../../.github/workflows/ci.yml'), 'utf8')) as {
+			jobs: Record<string, { steps: { run?: string; uses?: string; with?: Record<string, string> }[] }>;
+		}
+	).jobs;
+	/** What a job of ci.yml writes into the unit lane's marker, once the results it names are filled in. */
+	const markerOf = (job: string, results: Record<string, string>) => {
+		const line = jobs[job]!.steps.flatMap((step) => step.run?.split('\n') ?? []).find((each) => each.endsWith('> unit-completed.txt'))!;
+		const dir = mkdtempSync(join(tmpdir(), 'unit-marker-'));
+		scratch.push(dir);
+		spawnSync('bash', ['-c', line.replace(/\$\{\{ needs\.([a-z-]+)\.result \}\}/g, (_, name: string) => results[name]!)], { cwd: dir });
+		return readFileSync(join(dir, 'unit-completed.txt'), 'utf8');
+	};
+
+	test.each(['save-lane-markers', 'carry-queue-markers'])('passes on the marker %s saves, which shows the budget passed too', (job) => {
+		const result = checkWith(markerOf(job, { unit: 'success', 'unit-budget': 'success' }), measured(100, '1/4', '3/4', '4/4'));
+		expect(result.output).toContain('unit shard 2/4 uploaded no measurement: another run passed the unit tests and the unit budget');
+		expect(result.status).toBe(0);
+	});
+
+	test.each(['skipped', 'failure'])('fails on a marker whose unit budget was %s, naming the shard and the marker', (budget) => {
+		const result = checkWith(markerOf('save-lane-markers', { unit: 'success', 'unit-budget': budget }), measured(100, '1/4', '3/4', '4/4'));
+		expect(result.status).toBe(1);
+		expect(result.output).toContain('missing measurements: unit shard 2/4 uploaded no measurement');
+		expect(result.output).toContain(`it reads "unit=success unit-budget=${budget}" and does not show that the unit budget passed`);
+		expect(result.output).not.toContain('stale anchor');
+	});
+
+	test('fails with no marker, naming every missing shard', () => {
+		const result = checkWith(null, measured(100, '1/4', '4/4'));
+		expect(result.status).toBe(1);
+		expect(result.output).toContain('missing measurements: unit shards 2/4, 3/4 uploaded no measurement');
+		expect(result.output).toContain('have no green marker');
+		expect(result.output).not.toContain('stale anchor');
+	});
+
+	test('a full set over budget fails, green marker or not', () => {
+		const result = checkWith('unit=success unit-budget=success', measured(120, '1/4', '2/4', '3/4', '4/4'));
+		expect(result.status).toBe(1);
+		expect(result.output).toContain('over budget');
+	});
+
+	test('the job reads the marker under the key and path its lane saves', () => {
+		const cache = (job: string, action: string) =>
+			jobs[job]!.steps.find((step) => step.uses?.startsWith(`actions/cache/${action}@`) && step.with?.path === 'unit-completed.txt')?.with;
+		const read = cache('unit-budget', 'restore');
+		expect(read).toEqual({ key: '${{ needs.unit.outputs.key }}', path: 'unit-completed.txt' });
+		expect(cache('save-lane-markers', 'save')).toEqual(read);
+		expect(jobs['unit-budget']!.steps.some((step) => step.run?.includes(`--marker ${read!.path}`))).toBe(true);
 	});
 });
 
@@ -1136,6 +1205,33 @@ describe("the suite's own test files as the yardstick", () => {
 		});
 	});
 
+	test("the committed margin refuses a test set just heavier than it against main's median", () => {
+		const committed = JSON.parse(readFileSync(resolve(import.meta.dirname, 'unit-budget.json'), 'utf8'));
+		const { files } = committed.margin.suite;
+		const cpuModel = 'AMD EPYC 7763 64-Core Processor';
+		const anchors = committed.anchors.shards as Record<string, { suite: number; peakRssMb: number }>;
+		const heavier = (by: number): Shard[] =>
+			Object.entries(anchors).map(([shard, anchor]) => ({
+				shard,
+				cpuModel,
+				cpuS: anchor.suite * committed.suite.pace[cpuModel] * (1 + by),
+				calibrationS: committed.models.calibrationS[cpuModel],
+				peakRssMb: anchor.peakRssMb,
+				fileMs: committed.suite.files,
+			}));
+		const main = mainDir(Array.from({ length: 10 }, () => heavier(0)));
+
+		const passed = checkAgainstMain(committed, heavier(files - 0.001), main);
+		expect(passed.output).toContain("CPU by the shards' own test files");
+		expect(passed.output).toContain("against main's median");
+		expect(passed.status).toBe(0);
+		const refused = checkAgainstMain(committed, heavier(files + 0.001), main);
+		expect(refused.status).toBe(1);
+		expect(refused.output.match(/over budget: .*?(?= [\d.]+ CPU-s)/g)).toEqual([
+			"over budget: CPU by the shards' own test files",
+		]);
+	});
+
 	test('anchors accepted with another suite reference are stale', () => {
 		const result = check({ ...budget, suite: { ...suite, pace: { 'test cpu': 1.1 } } }, [
 			{ shard: '1/2', cpuS: 100, peakRssMb: 2000, fileMs: timed(1000) },
@@ -1145,6 +1241,36 @@ describe("the suite's own test files as the yardstick", () => {
 		expect(result.output).toContain(
 			'stale anchor: the suite reference changed after the anchors were accepted',
 		);
+	});
+
+	test('renamed test files keep the anchors, a changed, added or removed time does not', () => {
+		const key = suiteKey(budget);
+		const entries = Object.entries(suite.files);
+		const withFiles = (files: [string, number][]) =>
+			suiteKey({ suite: { ...suite, files: Object.fromEntries(files) } });
+		const [[first, ms], ...rest] = entries;
+		const mixed: [string, number][] = [[first, ms + 5], ...rest];
+		expect(withFiles([...rest, ['test/moved/renamed.test.ts', ms]])).toBe(key);
+		expect(withFiles([...rest, ['test/moved/renamed.test.ts', ms + 5]])).toBe(withFiles(mixed));
+		expect(withFiles(mixed)).not.toBe(key);
+		expect(withFiles(rest)).not.toBe(key);
+		expect(withFiles([...entries, ['test/added.test.ts', ms]])).not.toBe(key);
+	});
+
+	test('a new suite file name must name a file, one the base already had may not', () => {
+		const shards = measurementsDir([
+			{ shard: '1/2', cpuS: 100, peakRssMb: 2000 },
+			{ shard: '2/2', cpuS: 200, peakRssMb: 1500 },
+		]);
+		const named = (...names: string[]) =>
+			budgetFile({ ...budget, suite: { ...suite, files: Object.fromEntries(names.map((name) => [name, 1000])) } });
+		const against = (base: string, ...names: string[]) =>
+			run('check', '--budget', named(...names), '--measurements', shards, '--base-budget', named(base)).output;
+		const here = 'scripts/ci/unit-budget.test.ts';
+		const complaint = 'no such file exists';
+		expect(against('test/old.test.ts', 'test/typo.test.ts')).toContain(`::error::test/typo.test.ts is new`);
+		expect(against('test/old.test.ts', here)).not.toContain(complaint);
+		expect(against('test/old.test.ts', 'test/old.test.ts')).not.toContain(complaint);
 	});
 
 	test("suite fits each file's reference and each model's CPU-s per unit of pace; accept anchors each reading", () => {

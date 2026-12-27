@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
 import { labelLog, resetLoads, settleAll, subjectLog, waitingFor } from './api.ts';
-import HeldPicker from './held-panel.tsrx';
-import LabelPicker from './label-panel.tsrx';
-import SubjectPicker from './subject-panel.tsrx';
-import OpenSubjectPicker from './subject-picker-open.tsrx';
+import HeldPicker from './held-panel.tsui';
+import LabelPicker from './label-panel.tsui';
+import SubjectPicker from './subject-panel.tsui';
+import OpenSubjectPicker from './subject-picker-open.tsui';
 
 beforeEach(resetLoads);
 afterEach(cleanup);

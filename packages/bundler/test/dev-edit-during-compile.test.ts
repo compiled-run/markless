@@ -34,7 +34,7 @@ const twiceImport = "import { twice } from './twice.ts';\n";
 function childSource(options: { button?: string; extra?: string; imports?: string } = {}) {
 	return (
 		"import { state } from '@markless/core';\n" +
-		"import { Badge } from './badge.tsrx';\n" +
+		"import { Badge } from './badge.tsui';\n" +
 		(options.imports ?? '') +
 		'\nexport function Child({ label }) @{\n' +
 		'\tlet clicks = state(0);\n\tlet misses = state(0);\n\n' +
@@ -58,7 +58,7 @@ const importAndHandlerAdded = childSource({
 
 type CompileRequester = 'client symbols module' | 'client source module' | 'server render';
 
-describe('adding a handler to a .tsrx source while a compile of the old text is running', () => {
+describe('adding a handler to a .tsui source while a compile of the old text is running', () => {
 	test.each<CompileRequester>(['client symbols module', 'client source module', 'server render'])(
 		'serves one generation of symbol claims under a %s compile',
 		async (requester) => {
@@ -91,8 +91,8 @@ async function expectEditServedWhileCompiling(
 			? requestHtml(server)
 			: server.environments.client.transformRequest(
 					requester === 'client symbols module'
-						? '/src/child.tsrx?markless-symbols'
-						: '/src/child.tsrx',
+						? '/src/child.tsui?markless-symbols'
+						: '/src/child.tsui',
 				);
 	// A compile that started before the edit may fail or serve the old page; only what follows the edit is checked.
 	staleCompile.catch(() => undefined);
@@ -110,10 +110,10 @@ async function expectEditServedWhileCompiling(
 	expect(html.status).toBe(200);
 	expect(html.body).toContain('data-miss');
 	for (const url of [
-		'/src/child.tsrx?markless-symbols',
-		'/src/child.tsrx',
-		'/src/root.tsrx',
-		'/src/root.tsrx?markless-symbols',
+		'/src/child.tsui?markless-symbols',
+		'/src/child.tsui',
+		'/src/root.tsui',
+		'/src/root.tsui?markless-symbols',
 	]) {
 		await expect(server.environments.client.transformRequest(url)).resolves.toBeTruthy();
 	}
@@ -168,18 +168,18 @@ async function createFixture() {
 	const src = join(root, 'src');
 	await mkdir(src, { recursive: true });
 	await writeFile(join(root, 'index.html'), '<html><head></head><body></body></html>');
-	const badge = join(src, 'badge.tsrx');
+	const badge = join(src, 'badge.tsui');
 	await writeFile(badge, 'export function Badge() @{\n\t<b>badge</b>\n}\n');
 	await writeFile(
 		join(src, 'twice.ts'),
 		'export function twice(value: number) {\n\treturn value * 2;\n}\n',
 	);
-	const child = join(src, 'child.tsrx');
+	const child = join(src, 'child.tsui');
 	await writeFile(child, childSource());
-	const entry = join(src, 'root.tsrx');
+	const entry = join(src, 'root.tsui');
 	await writeFile(
 		entry,
-		"import { state } from '@markless/core';\nimport { Child } from './child.tsrx';\n\n" +
+		"import { state } from '@markless/core';\nimport { Child } from './child.tsui';\n\n" +
 			'export function App() @{\n\tlet count = state(0);\n\n' +
 			'\t<main>\n\t\t<button data-counter onClick={() => count++}>{count}</button>\n' +
 			'\t\t<Child label="child" />\n\t</main>\n}\n',

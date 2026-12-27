@@ -3,6 +3,8 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'pathe';
 import { afterAll, expect, test } from 'vitest';
 import { serverModuleImports } from '../src/hooks/server-module-imports.ts';
+import { createModuleSources } from '../src/module-sources.ts';
+import { runtimeHost } from '../src/runtime-host.ts';
 
 const roots: string[] = [];
 afterAll(async () => {
@@ -40,7 +42,7 @@ test('an import reaches server code through app modules, never through a dynamic
 		'.env': 'API_KEY=1\n',
 		'node_modules/pkg/index.js': 'export const key = process.env.API_KEY;\n',
 	});
-	const page = join(root, 'pages/index.tsrx');
+	const page = join(root, 'pages/index.tsui');
 	const found = await serverModuleImports(
 		resolver(root),
 		page,
@@ -52,9 +54,15 @@ test('an import reaches server code through app modules, never through a dynamic
 			{ localName: 'text', source: '../.env', kind: 'default' },
 			{ localName: 'packaged', source: 'pkg', kind: 'named' },
 			{ localName: 'Shape', source: '../lib/env.ts', kind: 'named', typeOnly: true },
-			{ localName: 'Child', source: './Child.tsrx', kind: 'default' },
+			{ localName: 'Child', source: './Child.tsui', kind: 'default' },
 		],
-		{ root, envDir: root, packages: new Map(), targets: new Map() },
+		{
+			root,
+			envDir: root,
+			packages: new Map(),
+			targets: new Map(),
+			sources: createModuleSources(runtimeHost),
+		},
 	);
 	expect(found.toSorted()).toEqual(['../.env', '../lib/node.ts', '../lib/through.ts']);
 });
@@ -74,14 +82,20 @@ test('a package that needs Node in the browser makes the module importing it ser
 	});
 	const found = await serverModuleImports(
 		resolver(root),
-		join(root, 'pages/index.tsrx'),
+		join(root, 'pages/index.tsui'),
 		[
 			{ localName: 'who', source: '../server/who.ts', kind: 'named' },
 			{ localName: 'size', source: '../lib/bytes.ts', kind: 'named' },
 			{ localName: 'wait', source: '../lib/later.ts', kind: 'named' },
 			{ localName: 'ask', source: 'host', kind: 'named' },
 		],
-		{ root, envDir: root, packages: new Map(), targets: new Map() },
+		{
+			root,
+			envDir: root,
+			packages: new Map(),
+			targets: new Map(),
+			sources: createModuleSources(runtimeHost),
+		},
 	);
 	expect(found.toSorted()).toEqual(['../server/who.ts', 'host']);
 });
@@ -96,6 +110,7 @@ test('a package is read once for a whole build, and again only when a workspace 
 	const app = join(root, 'app');
 	const packages = new Map();
 	const targets = new Map();
+	const sources = createModuleSources(runtimeHost);
 	const ask = async (source: string) => {
 		const resolved: string[] = [];
 		const watched: string[] = [];
@@ -111,9 +126,9 @@ test('a package is read once for a whole build, and again only when a workspace 
 					};
 				},
 			},
-			join(app, 'pages/index.tsrx'),
+			join(app, 'pages/index.tsui'),
 			[{ localName: 'x', source, kind: 'named' }],
-			{ root: app, envDir: app, packages, targets },
+			{ root: app, envDir: app, packages, targets, sources },
 		);
 		return { found, resolved, watched };
 	};
@@ -123,10 +138,12 @@ test('a package is read once for a whole build, and again only when a workspace 
 		watched: ['app/lib/a.ts', 'packages/linked/index.js', 'packages/linked/inner.js'],
 	});
 	expect((await ask('../lib/b.ts')).resolved).toEqual(['../lib/b.ts', 'linked']);
+	const edited = join(root, 'packages/linked/inner.js');
 	await writeFile(
-		join(root, 'packages/linked/inner.js'),
+		edited,
 		"import { AsyncLocalStorage } from 'node:async_hooks';\nexport const ask = () => new AsyncLocalStorage();\n",
 	);
+	sources.changed(edited);
 	expect((await ask('../lib/b.ts')).found).toEqual(['../lib/b.ts']);
 });
 
@@ -137,6 +154,11 @@ test('app modules many imports share are resolved once, and again when one is ed
 		'lib/shared.ts': "import './a.ts';\nimport './env.ts';\n",
 	});
 	const targets = new Map();
+	const sources = createModuleSources(runtimeHost);
+	const save = async (file: string, text: string) => {
+		await writeFile(join(root, file), text);
+		sources.changed(join(root, file));
+	};
 	const written = new Set<string>();
 	const ask = async (page: string) => {
 		const resolved: string[] = [];
@@ -155,25 +177,25 @@ test('app modules many imports share are resolved once, and again when one is ed
 				source,
 				kind: 'named' as const,
 			})),
-			{ root, envDir: root, packages: new Map(), targets },
+			{ root, envDir: root, packages: new Map(), targets, sources },
 		);
 		return { found, resolved };
 	};
 	const own = ['../lib/a.ts', '../lib/b.ts'];
-	expect(await ask('pages/one.tsrx')).toEqual({
+	expect(await ask('pages/one.tsui')).toEqual({
 		found: [],
 		resolved: [...own, './shared.ts', './a.ts', './env.ts', './shared.ts', './a.ts'],
 	});
-	expect(await ask('pages/two.tsrx')).toEqual({
+	expect(await ask('pages/two.tsui')).toEqual({
 		found: [],
 		resolved: [...own, './a.ts', './env.ts'],
 	});
 	written.add('./env.ts');
-	await writeFile(join(root, 'lib/env.ts'), 'export const rows = 3;\n');
-	expect((await ask('pages/three.tsrx')).resolved).toEqual([...own, './a.ts', './env.ts']);
-	expect((await ask('pages/four.tsrx')).resolved).toEqual(own);
-	await writeFile(join(root, 'lib/env.ts'), 'export const key = process.env.API_KEY;\n');
-	expect(await ask('pages/five.tsrx')).toEqual({ found: own, resolved: own });
-	await writeFile(join(root, 'lib/shared.ts'), "import './a.ts';\n");
-	expect(await ask('pages/six.tsrx')).toEqual({ found: [], resolved: [...own, './a.ts'] });
+	await save('lib/env.ts', 'export const rows = 3;\n');
+	expect((await ask('pages/three.tsui')).resolved).toEqual([...own, './a.ts', './env.ts']);
+	expect((await ask('pages/four.tsui')).resolved).toEqual(own);
+	await save('lib/env.ts', 'export const key = process.env.API_KEY;\n');
+	expect(await ask('pages/five.tsui')).toEqual({ found: own, resolved: own });
+	await save('lib/shared.ts', "import './a.ts';\n");
+	expect(await ask('pages/six.tsui')).toEqual({ found: [], resolved: [...own, './a.ts'] });
 });

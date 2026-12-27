@@ -1,20 +1,20 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
 import { asked, hold, release, reset } from './gates.ts';
-import { Convert } from './convert.tsrx';
-import { Freeze } from './freeze.tsrx';
-import { Groups } from './groups.tsrx';
-import { Narrow } from './narrow.tsrx';
-import { Pager } from './pager.tsrx';
-import { PagerShapes } from './pager-shapes.tsrx';
-import { Prices } from './prices.tsrx';
-import { Rates } from './rates.tsrx';
-import { RefreshCatch } from './refreshcatch.tsrx';
-import { Revenue } from './revenue.tsrx';
-import { Share } from './share.tsrx';
-import { Stock } from './stock.tsrx';
-import { Stores } from './stores.tsrx';
-import { Tabs } from './tabs.tsrx';
+import { Convert } from './convert.tsui';
+import { Freeze } from './freeze.tsui';
+import { Groups } from './groups.tsui';
+import { Narrow } from './narrow.tsui';
+import { Pager } from './pager.tsui';
+import { PagerShapes } from './pager-shapes.tsui';
+import { Prices } from './prices.tsui';
+import { Rates } from './rates.tsui';
+import { RefreshCatch } from './refreshcatch.tsui';
+import { Revenue } from './revenue.tsui';
+import { Share } from './share.tsui';
+import { Stock } from './stock.tsui';
+import { Stores } from './stores.tsui';
+import { Tabs } from './tabs.tsui';
 
 // While an async value refreshes, a reader sees its key inputs as the shown value was fetched; other inputs stay live.
 afterEach(() => {

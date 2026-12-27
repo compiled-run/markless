@@ -5,7 +5,7 @@ import { compileTsrxModule } from '../src/index.ts';
 // stays current with them, in text, attributes and child props alike.
 async function compile(markup: string) {
 	const result = await compileTsrxModule({
-		filename: 'src/Page.tsrx',
+		filename: 'src/Page.tsui',
 		source: `import { state } from '@markless/core';
 function Badge(props: { readonly label: string }) @{
 	<i>{props.label}</i>

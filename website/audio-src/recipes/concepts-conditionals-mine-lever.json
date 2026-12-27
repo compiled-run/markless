@@ -1,0 +1,81 @@
+{
+	"event": "concepts-conditionals-mine-lever",
+	"range": [
+		150,
+		650
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Lever thrown: a real metal lever's clunk, about 350 ms, as the knob swings over in 180 ms",
+			"vary": {
+				"pitch": 1,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/828131.mp3@265+360"
+					],
+					"env": {
+						"points": [
+							[
+								0,
+								1
+							],
+							[
+								250,
+								0.5
+							],
+							[
+								360,
+								0
+							]
+						]
+					},
+					"gain": 0
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 30
+			}
+		},
+		{
+			"take": "b",
+			"says": "Ratchet lever: a real lever pulled through its ratchet, longer, about 580 ms",
+			"vary": {
+				"pitch": 1,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/696746.mp3@0+580"
+					],
+					"env": {
+						"points": [
+							[
+								0,
+								1
+							],
+							[
+								480,
+								0.7
+							],
+							[
+								580,
+								0
+							]
+						]
+					},
+					"gain": 0
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 30
+			}
+		}
+	]
+}

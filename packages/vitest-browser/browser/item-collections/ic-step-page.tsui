@@ -1,0 +1,5 @@
+import { StepRoot } from './ic-step-widget.tsui';
+
+export default function IcStepPage() @{
+	<StepRoot />
+}

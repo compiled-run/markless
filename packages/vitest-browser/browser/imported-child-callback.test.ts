@@ -1,10 +1,10 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import ImportedClickPage from './imported-child-callback/imported-click.tsrx';
-import ImportedSpreadPage from './imported-child-callback/imported-spread.tsrx';
-import ImportedTimerPage from './imported-child-callback/imported-timer.tsrx';
-import ImportedTwoWrappersPage from './imported-child-callback/imported-two-wrappers.tsrx';
-import SameFilePage from './imported-child-callback/same-file.tsrx';
+import ImportedClickPage from './imported-child-callback/imported-click.tsui';
+import ImportedSpreadPage from './imported-child-callback/imported-spread.tsui';
+import ImportedTimerPage from './imported-child-callback/imported-timer.tsui';
+import ImportedTwoWrappersPage from './imported-child-callback/imported-two-wrappers.tsui';
+import SameFilePage from './imported-child-callback/same-file.tsui';
 
 // A callback prop handed to an imported child runs when it calls it, even when the child forwards it under another name.
 afterEach(() => cleanup());

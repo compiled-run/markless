@@ -1,5 +1,5 @@
-import type { ArrowFunctionExpression, CallExpression, Identifier, MemberExpression, Node } from 'yuku';
-import { is } from 'yuku/utils';
+import type { ArrowFunctionExpression, CallExpression, Identifier, MemberExpression, Node } from '@markless/yuku/yuku';
+import { is } from '@markless/yuku/yuku/utils';
 import { GLOBAL_CONVERSION_FUNCTIONS } from '../../ast/globals.ts';
 import {
 	asNodes,
@@ -34,6 +34,7 @@ import {
 	armShownGuard,
 	collectDefinitionReads,
 	markArmGuardDependencies,
+	spliceNestedRenames,
 } from './render-local-inline.ts';
 import type { WalkState } from './types.ts';
 import { rememberComputedBody, type ComputedBody } from './storage-lookup.ts';
@@ -84,6 +85,8 @@ export type CompositeReadOptions = {
 	/** A branch condition and a recombined expression say yes: `(a as T).b` reads `a.b`. Alone in a text such a read stays with
 	 * the server, which `{(http.locals as Locals).id}` depends on. */
 	readonly throughTypeAssertions?: boolean;
+	/** A branch condition says yes: `(rows ?? []).length` and `new Set(rows).size` read what the value before the member reads. */
+	readonly workedOutMembers?: boolean;
 };
 
 type ArrowReadOptions = CompositeReadOptions & {
@@ -109,6 +112,7 @@ export function isCompositeTemplateExpression(
 			((hasOptionalLink(node.expression) && !isDottedPath(node.expression)) ||
 				isCompositeTemplateExpression(node.expression, options))) ||
 		readsThroughDynamicKey(node) ||
+		(options.workedOutMembers === true && readsWorkedOutMember(node)) ||
 		(options.methodCalls === true &&
 			(isMethodCallExpression(node) || isNamedFunctionCall(node))) ||
 		// `delete` mutates rather than reads; the read collector already refuses it,
@@ -236,8 +240,14 @@ export function pureCompositeReadSources(
 	if (node.type === 'BinaryExpression') {
 		return joinReadSources([
 			pureCompositeReadSources(node.left, state, options),
-			pureCompositeReadSources(node.right, state, options),
+			branchReadSources(node.right, state, options),
 		]);
+	}
+	if (node.type === 'NewExpression' && options.workedOutMembers === true) {
+		if (node.callee.type !== 'Identifier' || !isModuleOrGlobal(node.callee, state)) return null;
+		return joinReadSources(
+			node.arguments.map((argument) => callOperandReadSources(argument, state, options)),
+		);
 	}
 	if (node.type === 'UnaryExpression') {
 		if (node.operator === 'delete') return null;
@@ -296,6 +306,8 @@ function callOperandReadSources(
 ): ReadonlyArray<GraphReadSource> | null {
 	// `({ live }).live(item.label)` stays an expression the render runs, with its imports.
 	const node = operand.type === 'ParenthesizedExpression' ? operand : unwrapTypeAssertion(operand);
+	if (node.type === 'SpreadElement' && options.workedOutMembers === true)
+		return callOperandReadSources(node.argument, state, options);
 	if (node.type === 'ObjectExpression') {
 		return joinReadSources(
 			node.properties.map((property) => {
@@ -344,6 +356,29 @@ function callsModuleFunction({ name, start }: Identifier, state: WalkState): boo
 	return semantic.bindings[symbolId]!.scope.kind === 'module';
 }
 
+function isModuleOrGlobal({ start }: Identifier, state: WalkState): boolean {
+	const semantic = state.semantic();
+	const symbolId = resolvedSymbolAt(semantic, start);
+	return symbolId === null || semantic.bindings[symbolId]!.scope.kind === 'module';
+}
+
+// A member of anything but a name: a call, a literal, a choice between values.
+function readsWorkedOutMember(node: Node): boolean {
+	if (node.type !== 'MemberExpression') return false;
+	let root: Node = node;
+	while (is.oneOf(root, VALUE_WRAPPERS)) root = root.type === 'MemberExpression' ? root.object : root.expression;
+	return !is.oneOf(root, ['Identifier', 'ThisExpression']);
+}
+
+const VALUE_WRAPPERS = [
+	'ChainExpression',
+	'MemberExpression',
+	'ParenthesizedExpression',
+	'TSAsExpression',
+	'TSNonNullExpression',
+	'TSSatisfiesExpression',
+] as const;
+
 // A member chain with a `[key]` whose key is not a literal: `LABELS[tone]`, `rows[index].label`.
 function readsThroughDynamicKey(node: Node): boolean {
 	for (let current = node; current.type === 'MemberExpression'; current = current.object)
@@ -357,6 +392,14 @@ function memberReadSources(
 	options: CompositeReadOptions,
 ): ReadonlyArray<GraphReadSource> | null {
 	const { object, property, computed } = node;
+	if (options.workedOutMembers === true && readsWorkedOutMember(node)) {
+		let value: Node = object;
+		while (value.type === 'ParenthesizedExpression') value = value.expression;
+		return joinReadSources([
+			callOperandReadSources(value, state, options),
+			computed ? pureCompositeReadSources(property, state, options) : [],
+		]);
+	}
 	// An optional link can short-circuit, so the read stops at the value before it, as a computed() body's does.
 	if (hasOptionalLink(node)) {
 		return computed
@@ -450,9 +493,10 @@ export function collectCompositeTemplateExpression(
 	const readSources = pureCompositeReadSources(node, state, options);
 	if (!readSources) return null;
 
+	const spliced = spliceNestedRenames(node, state);
 	return mintTemplateExpressionComputed(
-		expressionSource(node, state.source),
-		readSources,
+		spliced?.source ?? expressionSource(node, state.source),
+		spliced ? joinReadSources([readSources, spliced.reads])! : readSources,
 		state,
 		options.scope,
 		false,
@@ -472,9 +516,10 @@ export function collectLiteralTemplateExpression(
 	if (node.type !== 'ArrayExpression' && node.type !== 'ObjectExpression') return null;
 	const readSources = callOperandReadSources(node, state, options);
 	if (!readSources) return null;
+	const spliced = spliceNestedRenames(node, state);
 	return mintTemplateExpressionComputed(
-		expressionSource(node, state.source),
-		readSources,
+		spliced?.source ?? expressionSource(node, state.source),
+		spliced ? joinReadSources([readSources, spliced.reads])! : readSources,
 		state,
 		undefined,
 		false,

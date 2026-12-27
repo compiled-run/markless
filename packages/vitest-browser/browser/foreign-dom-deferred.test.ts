@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, renderServerHTML, renderSSRPhased } from '../src/index.ts';
-import App from './fixtures/foreign-dom-deferred.tsrx';
+import App from './fixtures/foreign-dom-deferred.tsui';
 
 const host = globalThis as typeof globalThis & { __foreignDeferLog?: string[] };
 afterEach(() => {

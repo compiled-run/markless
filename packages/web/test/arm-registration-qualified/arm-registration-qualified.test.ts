@@ -13,7 +13,7 @@ import type { ResumeDomElement } from '../../src/resume-types.ts';
 // the instance at registration, and a reader whose instance is named asks the
 // qualified key alone.
 
-const WIDGET = 'shared:/src/widget.tsrx#widgetState';
+const WIDGET = 'shared:/src/widget.tsui#widgetState';
 const PANEL = `${WIDGET}/element:panelEl`;
 
 // Only a composing page installs the qualifier, exactly as the runtime does.

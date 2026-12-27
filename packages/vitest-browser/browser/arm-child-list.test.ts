@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import Imported from './arm-child-list/imported.tsrx';
-import Local from './arm-child-list/local.tsrx';
+import Imported from './arm-child-list/imported.tsui';
+import Local from './arm-child-list/local.tsui';
 
 afterEach(() => cleanup());
 

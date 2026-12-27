@@ -5,7 +5,7 @@ import { lowerStateAccess } from '../src/passes/state-lowering.ts';
 test('lowerStateAccess preserves update expression operator and prefix metadata', () => {
 	const semanticGraph = {
 		passId: 'tsrx-semantic-graph',
-		filename: 'src/Counter.tsrx',
+		filename: 'src/Counter.tsui',
 		components: [{ name: 'Counter' }],
 		componentPropBindings: [],
 		componentEdges: [],

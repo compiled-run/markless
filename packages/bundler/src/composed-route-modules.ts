@@ -1,11 +1,26 @@
 import { readdir, readFile } from 'node:fs/promises';
+import {
+	MARKLESS_SOURCE_ENDING_PATTERN,
+	MARKLESS_SOURCE_ENDINGS,
+} from '@markless/compiler/source-files';
 import { extname, join } from 'pathe';
 
-const SCANNED = new Set(['.ts', '.tsx', '.mts', '.js', '.jsx', '.mjs', '.tsrx', '.mdx']);
+const SCANNED = new Set([
+	'.ts',
+	'.tsx',
+	'.mts',
+	'.js',
+	'.jsx',
+	'.mjs',
+	...MARKLESS_SOURCE_ENDINGS,
+	'.mdx',
+]);
 const SKIPPED_DIRS = new Set(['node_modules', 'dist', '.output', '.nitro', '.git']);
-// Only a specifier naming a .tsrx or .mdx module can reach a page, which is one of those.
-const SPECIFIER =
-	/(?:\bfrom|\bimport|\bimport\s*\()\s*['"]([^'"]*\.(?:tsrx|mdx)(?:\?[^'"]*)?)['"]/g;
+// Only a specifier naming a Markless or .mdx module can reach a page, which is one of those.
+const SPECIFIER = new RegExp(
+	`(?:\\bfrom|\\bimport|\\bimport\\s*\\()\\s*['"]([^'"]*\\.(?:${MARKLESS_SOURCE_ENDING_PATTERN}|mdx)(?:\\?[^'"]*)?)['"]`,
+	'g',
+);
 
 /**
  * The page modules some file in the app imports. A page nothing imports is

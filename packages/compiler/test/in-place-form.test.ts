@@ -29,7 +29,7 @@ export default function Shelf() @{
 
 async function compile(source: string) {
 	return compileTsrxModule({
-		filename: '/src/shelf.tsrx',
+		filename: '/src/shelf.tsui',
 		buildId: 'in-place',
 		resolverId: 'in-place',
 		symbols: [],
@@ -161,7 +161,7 @@ test('a hidden field or a button showing state still lets the form clear after a
 
 test('an authored aria-busy on a form sent in place is refused, as on a form whose handler returns a promise', () => {
 	const diagnostics = buildSemanticGraphSync({
-		filename: 'shelf.tsrx',
+		filename: 'shelf.tsui',
 		source: page(`<form method="post" action="/api/todos" aria-busy="false">${fields}</form>`),
 	}).diagnostics.filter((diagnostic) => diagnostic.code === 'MARKLESS_ASYNC_ARIA_BUSY_MANAGED');
 	expect(diagnostics.map((diagnostic) => diagnostic.message)).toEqual([
@@ -256,7 +256,7 @@ test('a form in another component stays the browser’s when that component can 
 // The full compile refuses a tag outside a component body as a syntax error; the pass itself must still not fail open.
 test('a tag the pass sees outside any component body counts as a place the component renders, so its form stays the browser’s', () => {
 	const inPlace = (source: string) =>
-		buildSemanticGraphSync({ filename: 'shelf.tsrx', source }).events.filter((event) => event.inPlaceSubmit);
+		buildSemanticGraphSync({ filename: 'shelf.tsui', source }).events.filter((event) => event.inPlaceSubmit);
 	const plain = `import { computed } from '@markless/core';
 function RowForm() @{
 	<form method="post" action="/api/todos"><button>Done</button></form>
@@ -272,7 +272,7 @@ export default function Shelf() @{
 });
 
 const leavesPage = (source: string) =>
-	buildSemanticGraphSync({ filename: 'shelf.tsrx', source }).diagnostics.filter(
+	buildSemanticGraphSync({ filename: 'shelf.tsui', source }).diagnostics.filter(
 		(diagnostic) => diagnostic.code === 'MARKLESS_ASYNC_POST_FORM_LEAVES_PAGE',
 	);
 

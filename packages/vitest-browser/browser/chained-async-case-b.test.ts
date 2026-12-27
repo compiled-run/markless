@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSRPhased } from '../src/index.ts';
-import ForwardForge from './fixtures/chained-async-forge-forward.tsrx';
+import ForwardForge from './fixtures/chained-async-forge-forward.tsui';
 
 afterEach(() => cleanup());
 

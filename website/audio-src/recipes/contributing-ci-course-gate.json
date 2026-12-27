@@ -1,0 +1,80 @@
+{
+	"event": "contributing-ci-course-gate",
+	"range": [
+		800,
+		1000
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "The merge gate opens: a real small padlock clicking open, then a real wooden door creaking as the gate swings",
+			"vary": {
+				"pitch": 0.5,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/391704.mp3@0+400"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 250
+						}
+					],
+					"env": {
+						"points": [
+							[
+								0,
+								1
+							],
+							[
+								250,
+								0.7
+							],
+							[
+								400,
+								0
+							]
+						]
+					},
+					"gain": 0
+				},
+				{
+					"at": 300,
+					"gain": -3,
+					"files": [
+						"freesound/244425.mp3@440+620"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 90
+						}
+					],
+					"env": {
+						"points": [
+							[
+								0,
+								1
+							],
+							[
+								450,
+								0.8
+							],
+							[
+								620,
+								0
+							]
+						]
+					}
+				}
+			],
+			"bus": {
+				"tail": -50,
+				"fade": 60
+			}
+		}
+	]
+}

@@ -1,5 +1,5 @@
-import { walk, type Node } from 'yuku';
-import { is } from 'yuku/utils';
+import { walk, type Node } from '@markless/yuku/yuku';
+import { is } from '@markless/yuku/yuku/utils';
 import type { MarklessCompileError, Program } from '../js-ast.ts';
 import type { MarklessCodeMapping } from '../type-service.ts';
 import { type DiagnosticDirective, IGNORE_ERRORS } from './protocol.ts';

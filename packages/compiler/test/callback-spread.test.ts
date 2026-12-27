@@ -21,7 +21,7 @@ function servedRenderData(source: string) {
 }
 
 test('a whole-props spread carries the props a consumer passes', async () => {
-	const result = await compileTsrxModule({ filename: 'src/Page.tsrx', source: WHOLE_PROPS, symbols: [] });
+	const result = await compileTsrxModule({ filename: 'src/Page.tsui', source: WHOLE_PROPS, symbols: [] });
 	const pad = result.moduleGraphInterface.render.components.find(
 		(component) => component.componentName === 'Pad',
 	);
@@ -36,7 +36,7 @@ test('a whole-props spread carries the props a consumer passes', async () => {
 
 // The child names nothing on its static button, so only a parent's forwarded record addresses it.
 test('render data keeps a props spread host located when only a consumer addresses it', async () => {
-	const result = await compileTsrxModule({ filename: 'src/Page.tsrx', source: WHOLE_PROPS, symbols: [] });
+	const result = await compileTsrxModule({ filename: 'src/Page.tsui', source: WHOLE_PROPS, symbols: [] });
 	const chunk = servedRenderData(result.publicRenderModule.renderDataModuleSource).chunks.find(
 		(candidate) => candidate.id === 'template:Pad',
 	);
@@ -72,14 +72,14 @@ export function FlipButton({ children }) @{
 
 async function compileConsumer(consumer: string) {
 	const [family, page] = await compileTsrxModulesWithInterfaces([
-		{ filename: 'src/flip.tsrx', source: FAMILY, importSource: './flip.tsrx' },
-		{ filename: 'src/Page.tsrx', source: consumer },
+		{ filename: 'src/flip.tsui', source: FAMILY, importSource: './flip.tsui' },
+		{ filename: 'src/Page.tsui', source: consumer },
 	]);
 	return { family: family!, page: page! };
 }
 
 const consumerOf = (signature: string, root: string) => `import { state } from '@markless/core';
-import { FlipButton, FlipRoot } from './flip.tsrx';
+import { FlipButton, FlipRoot } from './flip.tsui';
 function Switch(${signature}) @{
 	${root}
 		<FlipButton>f</FlipButton>
@@ -143,7 +143,7 @@ test('a rest binding that took the slot prop out hands the root no callback', as
 // A child's handler reads a prop its composer only spread onto it: the route continues to the prop the composer received.
 test('a capture through a props spread on a component tag routes to the composer', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/Page.tsrx',
+		filename: 'src/Page.tsui',
 		symbols: [],
 		source: `import { state } from '@markless/core';
 function Press({ onPress }: { readonly onPress: () => void }) @{

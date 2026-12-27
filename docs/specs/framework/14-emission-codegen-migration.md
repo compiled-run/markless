@@ -1,6 +1,6 @@
 # Emission Codegen Migration
 
-Emitted modules are built as syntax trees and printed by `@tsrx/yuku`, not
+Emitted modules are built as syntax trees and printed by `@markless/yuku`, not
 spliced together from authored text. Symbol modules are done: every emitter in
 `packages/compiler/src/passes/symbol-modules.ts` prints through
 `packages/compiler/src/passes/emit-codegen.ts`, and the string scanners are
@@ -10,13 +10,13 @@ deleted. This file holds what is still open, and the rules every stage keeps.
 
 `packages/compiler/src/passes/public-render/` still builds `ssrModuleSource` by
 splicing authored spans into a hand-written template (`authored-strip.ts` erases
-the types from those spans). It is built from trees that still contain TSRX
-nodes, which the printer prints as TSRX syntax, not JavaScript.
+the types from those spans). It is built from trees that still contain TSUI
+nodes, which the printer prints as TSUI syntax, not JavaScript.
 
-It may not start until a documented TSRX-to-TypeScript lowering exists that the
+It may not start until a documented TSUI-to-TypeScript lowering exists that the
 compiler can run before printing, shown by a recorded probe against the installed
-release. The other condition, a source map when TSRX is printed, holds since
-`@tsrx/yuku` 0.9.0 (checked 2026-12-24).
+release. The other condition, a source map when TSUI is printed, holds since
+`@markless/yuku` 0.9.0 (checked 2026-12-24).
 
 Still to settle then: the byte-equality policy for server render output, whose
 bytes change once a printer writes them, and whether the compiler should own the
@@ -40,7 +40,7 @@ Whether frameless and Markless share one emission module is decided then.
    explicitly owner-approved re-baseline, which changes goldens and nothing else.
 2. **Source maps.** Every printed module carries a source map that names the authored
    file. A null map is a failure, not an absent optional.
-3. **No TSRX node reaches the printer.** The tree is checked before printing, and
+3. **No TSUI node reaches the printer.** The tree is checked before printing, and
    emission fails with a compiler diagnostic if one is found.
 4. **Rewrites key on reference nodes.** Semantic tables are not re-read after a
    tree is changed: collect the facts first, or analyze again.

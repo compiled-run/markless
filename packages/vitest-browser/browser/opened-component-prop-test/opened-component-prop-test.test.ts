@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import ListedPage from './listed-page.tsrx';
-import Page from './page.tsrx';
+import ListedPage from './listed-page.tsui';
+import Page from './page.tsui';
 
 // A component reads the constants its own caller passes, not those another use in its file passes, each time it works out a value.
 const escaped: string[] = [];

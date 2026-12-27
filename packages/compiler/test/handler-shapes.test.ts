@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 import { compileTsrxModule } from '../src/index.ts';
 
 async function errorsOf(source: string) {
-	const result = await compileTsrxModule({ filename: 'src/page.tsrx', symbols: [], source });
+	const result = await compileTsrxModule({ filename: 'src/page.tsui', symbols: [], source });
 	return [
 		...result.semanticGraph.diagnostics,
 		...result.captureAnalysis.diagnostics,
@@ -158,7 +158,7 @@ for (const [childName, child] of Object.entries(children)) {
 
 test('a factory handler runs the call the factory returns, rebuilt each time the event runs', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/page.tsrx',
+		filename: 'src/page.tsui',
 		symbols: [],
 		source: page(children.host, routable.factory),
 	});

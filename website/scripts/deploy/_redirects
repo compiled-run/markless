@@ -1,0 +1,9 @@
+/start/first-app /start/new-app 308
+/build/existing-site /start/migrate 308
+/start/existing-site /start/migrate 308
+/start/migrate/alpinejs-dev /start/migrate 308
+/start/migrate/conduit /start/migrate 308
+/start/migrate/htmx-org /start/migrate 308
+/start/migrate/next-dashboard /start/migrate 308
+/start/migrate/remix-notes /start/migrate 308
+/start/migrate/shadcn-admin /start/migrate 308

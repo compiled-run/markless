@@ -16,7 +16,7 @@ import { compileTsrxModule } from '../../src/index.ts';
  */
 
 async function compile(source: string) {
-	return compileTsrxModule({ filename: 'src/Dial.tsrx', source, symbols: [] });
+	return compileTsrxModule({ filename: 'src/Dial.tsui', source, symbols: [] });
 }
 
 function eventSymbolSources(result: Awaited<ReturnType<typeof compile>>) {
@@ -103,7 +103,7 @@ test('every shape lowers the root handler read to the handle registry, so the re
 		expect(result.semanticGraph.diagnostics).toEqual([]);
 		expect(eventSymbolSources(result)).toEqual([
 			expect.stringContaining(
-				'context.getElementHandle("shared:src/Dial.tsrx#dial/element:markEls")',
+				'context.getElementHandle("shared:src/Dial.tsui#dial/element:markEls")',
 			),
 		]);
 	}

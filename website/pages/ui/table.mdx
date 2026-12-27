@@ -1,8 +1,8 @@
-import AnatomyTable from '../../components/docs/anatomy-table.tsrx';
-import ApiTable from '../../components/docs/api-table.tsrx';
-import Callout from '../../components/docs/callout.tsrx';
-import SiteNavbar from '../../components/docs/navbar/site-navbar.tsrx';
-import Sidebar from '../../components/docs/sidebar.tsrx';
+import AnatomyTable from '../../components/docs/anatomy-table.tsui';
+import ApiTable from '../../components/docs/api-table.tsui';
+import Callout from '../../components/docs/callout.tsui';
+import SiteNavbar from '../../components/docs/navbar/site-navbar.tsui';
+import Sidebar from '../../components/docs/sidebar.tsui';
 
 <SiteNavbar />
 <Sidebar />
@@ -58,7 +58,7 @@ Pressing a `table.coltrigger` calls `onSortChange` with that column's `value`. I
 direction. Your code decides the next direction, sorts the rows, and passes the result back as
 `sort`:
 
-```tsrx
+```tsui
 <table.root sort={{ column: 'jars', direction: 'descending' }} onSortChange={turn}>
 ```
 
@@ -71,7 +71,7 @@ Write `value`, `onChange` or `multiple`, and rows can be picked. `value` is the 
 values. `onChange` receives the whole new list each time it changes. With `multiple`, a person can
 pick more than one row.
 
-```tsrx
+```tsui
 <table.root multiple value={picked} onChange={keep}>
 ```
 

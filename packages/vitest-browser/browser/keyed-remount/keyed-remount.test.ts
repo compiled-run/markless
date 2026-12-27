@@ -1,9 +1,9 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import ArmRows from './krm-arm-rows.tsrx';
-import AsyncRekey from './krm-async-rekey.tsrx';
-import Generation from './krm-generation.tsrx';
-import Rekey from './krm-rekey.tsrx';
+import ArmRows from './krm-arm-rows.tsui';
+import AsyncRekey from './krm-async-rekey.tsui';
+import Generation from './krm-generation.tsui';
+import Rekey from './krm-rekey.tsui';
 
 afterEach(cleanup);
 

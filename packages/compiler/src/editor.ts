@@ -15,10 +15,10 @@ import {
 } from './js-ast.ts';
 
 /**
- * Compile Markless TSRX into the TSX and mappings consumed by Volar language tools.
+ * Compile Markless TSUI into the TSX and mappings consumed by Volar language tools.
  *
  * This module is the one the editor host actually invokes (through the tsconfig
- * `tsrx.compiler` declaration), so every Markless-only adjustment to how `.tsrx`
+ * `tsrx.compiler` declaration), so every Markless-only adjustment to how `.tsui`
  * becomes TypeScript has to happen here. The host turns any throw into a fatal file
  * with no virtual code at all - no completions, no hover, no diagnostics - so a
  * half-typed construct or a dangling member dot is recovered first and only an
@@ -56,7 +56,7 @@ function marklessTsxFor(
 	completeTypedTags = true,
 ): MarklessTsrxTypeServiceResult {
 	const result = selection.result;
-	// The TSRX tools read the tree at authored offsets, like the mappings, so a recovered tree's positions cross over here.
+	// The TSUI tools read the tree at authored offsets, like the mappings, so a recovered tree's positions cross over here.
 	if (selection.source !== source)
 		moveTreeToAuthoredOffsets(result.sourceAst, selection.toAuthoredOffset);
 	addImportClauseInteriorMappings(result, source);
@@ -101,7 +101,7 @@ export type EditorSourceSelection = {
 };
 
 /**
- * Compile authored or classifier TSRX without admitting a truncated loose parse.
+ * Compile authored or classifier TSUI without admitting a truncated loose parse.
  * Candidates are cumulative, and only the first candidate without parser diagnostics
  * may replace the original result.
  */
@@ -322,7 +322,7 @@ function mapEmptyImportBraces(
 }
 
 /**
- * A `<` that cannot open a tag is literal text in TSRX markup, but TSX has no such
+ * A `<` that cannot open a tag is literal text in TSUI markup, but TSX has no such
  * rule and reads it as a malformed tag, so the emitted document would not parse.
  * Rewrite each one to the `&lt;` entity and move the mappings that follow along by
  * the three characters it adds - the same generated-code edit `restoreTypedMemberAccess`
@@ -665,7 +665,7 @@ function openingNameOf(compiled: MarklessTsrxTypeServiceResult, closingStart: nu
 			return node.openingElement.name;
 }
 
-// The TSRX tools read `unclosed` to tell a tag the author still has to close from one already closed.
+// The TSUI tools read `unclosed` to tell a tag the author still has to close from one already closed.
 function markClosedTagsUnclosed(
 	compiled: MarklessTsrxTypeServiceResult,
 	edits: readonly RecoveryEdit[],

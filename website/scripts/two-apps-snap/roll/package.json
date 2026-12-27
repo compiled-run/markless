@@ -1,0 +1,11 @@
+{
+	"name": "@snap/roll",
+	"private": true,
+	"type": "module",
+	"exports": {
+		".": "./index.ts"
+	},
+	"publishConfig": {
+		"marklessShipsSource": true
+	}
+}

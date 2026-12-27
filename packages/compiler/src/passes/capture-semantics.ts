@@ -7,8 +7,8 @@ import {
 	type MemberExpression,
 	type NewExpression,
 	type Node,
-} from 'yuku';
-import { is, type Wrapper } from 'yuku/utils';
+} from '@markless/yuku/yuku';
+import { is, type Wrapper } from '@markless/yuku/yuku/utils';
 import { isFunctionNode, staticKey } from '../ast/nodes.ts';
 import { analyzeModule, findAll, unresolvedReferences, type AnalyzedModule as Module } from '../js-ast.ts';
 import { createSourceMemo } from './semantic-graph/shared-ast.ts';
@@ -24,7 +24,7 @@ import { createSourceMemo } from './semantic-graph/shared-ast.ts';
 // only has to avoid colliding with an authored binding.
 const SYMBOL_SOURCE_PREFIX = 'const __marklessCaptureSource = ';
 
-// Emitted symbol sources come from TSRX component bodies, so they may still
+// Emitted symbol sources come from TSUI component bodies, so they may still
 // carry TypeScript syntax such as `as` casts and annotated parameters.
 const SYMBOL_SOURCE_PATH = 'markless-capture-source.ts';
 

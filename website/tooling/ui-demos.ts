@@ -1,11 +1,12 @@
 // One import line per family instead of one per demo.
 //
-// `components/demos/ui/<family>/<example>.tsrx` is the whole convention:
-// `basic.tsrx` is the hero, every other file is a named example, and the
+// `components/demos/ui/<family>/<example>.tsui` is the whole convention:
+// `basic.tsui` is the hero, every other file is a named example, and the
 // exported name is the file name in PascalCase (`find` -> `Find`,
 // `until-found` -> `UntilFound`).
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { basename, dirname, join, relative, resolve } from 'node:path';
+import { dirname, join, relative, resolve } from 'node:path';
+import { isMarklessSourceFile, withoutMarklessEnding } from '@markless/compiler/source-files';
 import type { Plugin } from 'vite';
 import {
 	codePanelModule,
@@ -53,18 +54,18 @@ function readFamily(root: string, family: string): Demo[] {
 		entries = readdirSync(dir);
 	} catch {
 		throw new Error(
-			`ui-demos: no demo folder for '${family}'. Expected ${DEMOS_DIR}/${family}/ with one .tsrx per example.`,
+			`ui-demos: no demo folder for '${family}'. Expected ${DEMOS_DIR}/${family}/ with one .tsui per example.`,
 		);
 	}
 	const demos = entries
-		.filter((entry) => entry.endsWith('.tsrx'))
+		.filter(isMarklessSourceFile)
 		.sort()
 		.map((entry) => {
-			const stem = basename(entry, '.tsrx');
+			const stem = withoutMarklessEnding(entry);
 			return { stem, name: exportName(stem), file: join(dir, entry) };
 		});
 	if (demos.length === 0)
-		throw new Error(`ui-demos: ${DEMOS_DIR}/${family}/ holds no .tsrx demos.`);
+		throw new Error(`ui-demos: ${DEMOS_DIR}/${family}/ holds no .tsui demos.`);
 	return demos;
 }
 
@@ -138,7 +139,7 @@ function splitDemo(source: string): { readonly code: string; readonly css: strin
 }
 
 /**
- * Static imports and re-exports only. Each demo stays an ordinary .tsrx module
+ * Static imports and re-exports only. Each demo stays an ordinary .tsui module
  * the Markless compiler sees on its own, and the family module is nothing but
  * bindings pointing at them.
  */
@@ -150,7 +151,7 @@ function moduleSource(demos: readonly Demo[]): string {
 		`export { ${demos.map((demo, index) => `demo${index} as ${demo.name}`).join(', ')} };`,
 	);
 	// Inlined rather than imported with ?raw: the source text is what a page puts
-	// in a code fence, and reading it here keeps the demo a single .tsrx module in
+	// in a code fence, and reading it here keeps the demo a single .tsui module in
 	// the graph instead of two.
 	lines.push(
 		`export const source = {${demos
@@ -169,7 +170,7 @@ function moduleSource(demos: readonly Demo[]): string {
  *
  * This is a source rewrite and not virtual-module resolution because
  * @markless/router's MDX transform parses the page's own import statements and
- * accepts default imports from `.tsrx` specifiers only — a named import from a
+ * accepts default imports from `.tsui` specifiers only — a named import from a
  * bare specifier is refused before Vite resolution is ever reached.
  */
 function expandMdxImports(
@@ -252,7 +253,7 @@ function dropUnusedImport(code: string, name: string): string {
 function panesOf(family: string, demo: Demo): PanelPane[] {
 	const { code, css } = splitDemo(readFileSync(demo.file, 'utf8'));
 	const panes: PanelPane[] = [
-		{ value: 'source', label: `${demo.stem}.tsrx`, code, language: 'tsrx' },
+		{ value: 'source', label: `${demo.stem}.tsui`, code, language: 'tsui' },
 	];
 	if (css !== '')
 		panes.push({ value: 'css', label: `${family}.css`, code: css, language: 'css' });
@@ -288,13 +289,13 @@ async function injectScenarioTags(
 		const demo = readFamily(root, family).find((entry) => entry.stem === stem);
 		if (!demo)
 			throw new Error(
-				`ui-demos: ${DEMOS_DIR}/${family}/ has no '${stem}.tsrx' for the <${tag}> in ${id}.`,
+				`ui-demos: ${DEMOS_DIR}/${family}/ has no '${stem}.tsui' for the <${tag}> in ${id}.`,
 			);
 		watch(demo.file);
 		let file: string;
 		let local: string;
 		if (tag === 'PartsFigure') {
-			file = join(root, GENERATED_PARTS, `parts__${family}__${stem}.tsrx`);
+			file = join(root, GENERATED_PARTS, `parts__${family}__${stem}.tsui`);
 			local = partsFigureName(family, stem);
 			const facts = partFacts[family];
 			if (!facts) throw new Error(`ui-demos: components/docs/ui-parts/parts.data.ts has no '${family}'. Refresh it with tooling/ui-parts.test.ts -u.`);
@@ -305,7 +306,7 @@ async function injectScenarioTags(
 					stem,
 					file: demo.file,
 					facts,
-					inkScreen: specifierFrom(file, join(root, 'components/figures/ink/ink-screen.tsrx')),
+					inkScreen: specifierFrom(file, join(root, 'components/figures/ink/ink-screen.tsui')),
 					inkArt: specifierFrom(file, join(root, 'components/figures/ink/screen.art.ts')),
 				}),
 			);
@@ -357,7 +358,7 @@ async function playgroundSource(
 	const demo = readFamily(root, family).find((entry) => entry.stem === stem);
 	if (!demo)
 		throw new Error(
-			`ui-playground: ${DEMOS_DIR}/${family}/ has no '${stem}.tsrx' to build a playground from.`,
+			`ui-playground: ${DEMOS_DIR}/${family}/ has no '${stem}.tsui' to build a playground from.`,
 		);
 	watch(demo.file);
 	const analysis = await analyzeDemo(family, stem, demo.file);
@@ -367,7 +368,7 @@ async function playgroundSource(
 	const registry = new DocRegistry(`pg-${family}-${stem}`);
 	const colours = new ColourTable();
 	const sourceLines = paneLines(
-		await highlightHtml(displaySource(analysis, slots), 'tsrx'),
+		await highlightHtml(displaySource(analysis, slots), 'tsui'),
 		registry,
 		colours,
 	);
@@ -384,7 +385,7 @@ async function playgroundSource(
 		cssLines,
 		docs: registry.docs,
 		colourCss: colours.css(),
-		sourceLabel: `${stem}.tsrx`,
+		sourceLabel: `${stem}.tsui`,
 		cssLabel: `${family}.css`,
 		chromeCss: CHROME_CSS,
 	});
@@ -404,7 +405,7 @@ export function uiDemos(): Plugin {
 			const dir = resolve(root, DEMOS_DIR);
 			server.watcher.add(dir);
 			const invalidate = (file: string) => {
-				if (!file.startsWith(dir) || !file.endsWith('.tsrx')) return;
+				if (!file.startsWith(dir) || !isMarklessSourceFile(file)) return;
 				const family = relative(dir, file).split('/')[0];
 				for (const { moduleGraph } of Object.values(server.environments)) {
 					const virtual = moduleGraph.getModuleById(VIRTUAL + family);

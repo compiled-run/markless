@@ -1,6 +1,6 @@
-import type { JSXForExpression } from '@tsrx/yuku';
-import type { Node } from 'yuku';
-import { isIdentifierName } from 'yuku/utils';
+import type { JSXForExpression } from '@markless/yuku';
+import type { Node } from '@markless/yuku/yuku';
+import { isIdentifierName } from '@markless/yuku/yuku/utils';
 import { getIdentifierName } from '../../ast/nodes.ts';
 
 /** A name a destructured `@for` binds, and where on the row item its value sits. */
@@ -23,9 +23,14 @@ export function repeatItemBinding(node: JSXForExpression): RepeatItemBinding | n
 	if (!id) return null;
 	const name = getIdentifierName(id);
 	if (name) return { itemName: name, aliases: [] };
+	const aliases = patternPaths(id);
+	return aliases && { itemName: `marklessRowItem${id.start}`, aliases };
+}
+
+/** The path each name of a pattern reads, or null when the pattern has a default, a rest element or a computed key. */
+export function patternPaths(pattern: Node): ReadonlyArray<RepeatItemAlias> | null {
 	const aliases: RepeatItemAlias[] = [];
-	if (!collectAliases(id, [], aliases)) return null;
-	return { itemName: `marklessRowItem${id.start}`, aliases };
+	return collectAliases(pattern, [], aliases) ? aliases : null;
 }
 
 /** The binding target of a `@for` header: an identifier or a destructuring pattern. */

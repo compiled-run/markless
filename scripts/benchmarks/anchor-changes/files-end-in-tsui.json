@@ -1,0 +1,52 @@
+{
+	"changes": [
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /",
+				"jsGzipBytes"
+			],
+			"delta": 23,
+			"reason": "components, styles and shared code are named by a hash of their file's path, so every file that now ends in .tsui has new names, which compress a few bytes worse; the home page also loads the reading page's new section at idle",
+			"date": "2026-12-25"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state",
+				"jsGzipBytes"
+			],
+			"delta": 16,
+			"reason": "components, styles and shared code are named by a hash of their file's path, so every file that now ends in .tsui has new names, which compress a few bytes worse; the home page also loads the reading page's new section at idle",
+			"date": "2026-12-25"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs / playground",
+				"jsGzipBytes"
+			],
+			"delta": 137,
+			"reason": "the playground's compiler, sources and frame carry the same new names, and the compiler carries the message that refuses a .tsrx file",
+			"date": "2026-12-25"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state playground",
+				"jsGzipBytes"
+			],
+			"delta": 176,
+			"reason": "the playground's compiler, sources and frame carry the same new names, and the compiler carries the message that refuses a .tsrx file",
+			"date": "2026-12-25"
+		}
+	]
+}

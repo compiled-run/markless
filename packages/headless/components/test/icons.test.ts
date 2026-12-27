@@ -45,26 +45,26 @@ export function App() @{
 	<glyphs.arrowdown />
 }
 `;
-		const plain = await transform(source, '/src/App.tsrx');
-		const symbols = await transform(source, '/src/App.tsrx?markless-symbols');
-		const renderData = await transform(source, '/src/App.tsrx?markless-render-data');
+		const plain = await transform(source, '/src/App.tsui');
+		const symbols = await transform(source, '/src/App.tsui?markless-symbols');
+		const renderData = await transform(source, '/src/App.tsui?markless-render-data');
 		expect(plain?.code).toContain('<svg');
 		expect(symbols).toEqual(plain);
 		expect(renderData).toEqual(plain);
 		expect(warn).toHaveBeenCalledTimes(3);
 		expect(new Set(warn.mock.calls.map(([message]) => message)).size).toBe(1);
-		const edited = await transform(source.replace('<glyphs.arrowdown />', '<p />'), '/src/App.tsrx');
+		const edited = await transform(source.replace('<glyphs.arrowdown />', '<p />'), '/src/App.tsui');
 		expect(edited).toBeUndefined();
 	});
 
-	test('its native filter admits .tsrx and .mdx ids and their query variants only', () => {
-		for (const id of ['/a/App.tsrx', '/a/App.tsrx?markless-symbols', '/p/index.mdx', '/p/index.mdx?markless-route'])
+	test('its native filter admits .tsui and .mdx ids and their query variants only', () => {
+		for (const id of ['/a/App.tsui', '/a/App.tsui?markless-symbols', '/p/index.mdx', '/p/index.mdx?markless-route'])
 			expect(ICON_SOURCE_ID.test(id), id).toBe(true);
-		for (const id of ['/a/app.ts', '/a/App.tsrx.css', '/p/index.md', '\0virtual:markless:style:%2Fa%2FApp.tsrx.css'])
+		for (const id of ['/a/app.ts', '/a/App.tsui.css', '/p/index.md', '\0virtual:markless:style:%2Fa%2FApp.tsui.css'])
 			expect(ICON_SOURCE_ID.test(id), id).toBe(false);
 	});
 
-	test('rewrites TSRX member tags, aliases, attributes, children, and imports', async () => {
+	test('rewrites TSUI member tags, aliases, attributes, children, and imports', async () => {
 		const { transform } = transformer();
 		const source = `
 import { testpack as glyphs, retained } from '@markless/ui';
@@ -81,7 +81,7 @@ export function App() @{
 	</section>
 }
 `;
-		const result = await transform(source, '/src/App.tsrx');
+		const result = await transform(source, '/src/App.tsui');
 
 		// `glyphs` is still named by the untouched three-part tag, so its specifier stays.
 		expect(result?.code).toContain('import { testpack as glyphs, retained } from');
@@ -121,32 +121,32 @@ Text <i.downward title={"Down"} /> here.
 		const setup = transformer();
 		await setup.transform(
 			`import { testpack } from '@markless/ui'; export function A() @{ <><testpack.arrowdown/><testpack.downward/></> }`,
-			'/a.tsrx',
+			'/a.tsui',
 		);
 		expect(setup.loadCollection).toHaveBeenCalledTimes(1);
 		await expect(
 			setup.transform(
 				`import { testpack } from '@markless/ui'; export function A() @{ <testpack.arrowdwn/> }`,
-				'/bad.tsrx',
+				'/bad.tsui',
 			),
-		).rejects.toThrow('/bad.tsrx');
+		).rejects.toThrow('/bad.tsui');
 		// A namespace that is not a pack is a component family (accordion, select): left alone.
 		await expect(
 			setup.transform(
 				`import { missing } from '@markless/ui'; export function A() @{ <missing.arrowdown/> }`,
-				'/pack.tsrx',
+				'/pack.tsui',
 			),
 		).resolves.toBeUndefined();
 	});
 
-	test('the transformed TSRX compiles without an icon component runtime', async () => {
+	test('the transformed TSUI compiles without an icon component runtime', async () => {
 		const { transform } = transformer();
 		const transformed = await transform(
 			`import { testpack } from '@markless/ui'; export default function App() @{ <testpack.arrowdown aria-hidden="true"/> }`,
-			'/App.tsrx',
+			'/App.tsui',
 		);
 		const compiled = await compileTsrxModule({
-			filename: '/App.tsrx',
+			filename: '/App.tsui',
 			source: transformed!.code,
 			symbols: [],
 		});
@@ -186,18 +186,18 @@ Text <i.downward title={"Down"} /> here.
 		const setup = transformer(vi.fn(async () => unsafe));
 		const result = await setup.transform(
 			`import { testpack } from '@markless/ui'; export function A() @{ <testpack.unsafe/> }`,
-			'/unsafe.tsrx',
+			'/unsafe.tsui',
 		);
 		expect(result?.code).toContain('<path d="M0 0"/>');
 		expect(setup.warn).toHaveBeenCalledWith(
-			expect.stringMatching(/\/unsafe\.tsrx.*testpack\.unsafe.*unsafe/),
+			expect.stringMatching(/\/unsafe\.tsui.*testpack\.unsafe.*unsafe/),
 		);
 	});
 	test('a string title or description becomes a quoted child, an expression stays one', async () => {
 		const { transform } = transformer();
 		const result = await transform(
 			`import { testpack } from '@markless/ui'; export function A() @{ <><testpack.arrowdown title="a < b {x} & c" /><testpack.downward description={label} /></> }`,
-			'/label.tsrx',
+			'/label.tsui',
 		);
 
 		expect(result?.code).toContain('<title>{"a < b {x} & c"}</title>');
@@ -208,7 +208,7 @@ Text <i.downward title={"Down"} /> here.
 		const { transform } = transformer();
 		const result = await transform(
 			`import { testpack } from '@markless/ui'; export function A() @{ <><testpack.arrowdown title="Down" role="presentation" /><testpack.downward aria-hidden="false" /></> }`,
-			'/aria.tsrx',
+			'/aria.tsui',
 		);
 
 		expect(result?.code).toContain('role="presentation"');
@@ -221,7 +221,7 @@ Text <i.downward title={"Down"} /> here.
 		const { transform } = transformer();
 		const result = await transform(
 			`import { testpack as glyphs, retained } from '@markless/ui'; export function A() @{ <glyphs.arrowdown/> }`,
-			'/dropped.tsrx',
+			'/dropped.tsui',
 		);
 
 		expect(result?.code).toContain("import { retained } from '@markless/ui'");
@@ -232,7 +232,7 @@ Text <i.downward title={"Down"} /> here.
 		const { transform } = transformer();
 		const result = await transform(
 			`import { testpack } from '@markless/ui'; const fallback = testpack.arrowdown; export function A() @{ <testpack.arrowdown/> }`,
-			'/kept.tsrx',
+			'/kept.tsui',
 		);
 
 		expect(result?.code).toContain("import { testpack } from '@markless/ui'");
@@ -243,7 +243,7 @@ Text <i.downward title={"Down"} /> here.
 		const { transform } = transformer();
 		const result = await transform(
 			`import shared, { testpack } from '@markless/ui'; export function A() @{ <testpack.arrowdown/> }`,
-			'/default.tsrx',
+			'/default.tsui',
 		);
 
 		expect(result?.code).toContain("import shared from '@markless/ui'");
@@ -255,9 +255,9 @@ Text <i.downward title={"Down"} /> here.
 		await expect(
 			transform(
 				`import { testpack } from '@markless/ui'; export function A() @{ <testpack.arrowdown><testpack.downward/></testpack.arrowdown> }`,
-				'/nested.tsrx',
+				'/nested.tsui',
 			),
-		).rejects.toThrow(/\/nested\.tsrx.*<testpack\.downward> sits inside <testpack\.arrowdown>/);
+		).rejects.toThrow(/\/nested\.tsui.*<testpack\.downward> sits inside <testpack\.arrowdown>/);
 	});
 
 	test('the pre-check skips only sources no parse could rewrite', async () => {
@@ -304,7 +304,7 @@ Text <i.downward title={"Down"} /> here.
 
 	test('a source that fails the pre-check is not parsed', async () => {
 		const { transform, loadCollection } = transformer();
-		expect(await transform('export const broken = (;', '/broken.tsrx')).toBeUndefined();
+		expect(await transform('export const broken = (;', '/broken.tsui')).toBeUndefined();
 		expect(loadCollection).not.toHaveBeenCalled();
 	});
 

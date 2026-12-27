@@ -1,4 +1,4 @@
-import { PROTOCOL_VISIBLE_EVENT_NAME } from '../../serializer/src/protocol-event-names.ts';
+import { PROTOCOL_VISIBLE_EVENT_NAME } from '../../serializer/src/protocol/event-names.ts';
 import type { RuntimeGraph } from '@markless/runtime';
 import type { ProtocolViewPayload } from '@markless/serializer/protocol';
 import type { CsrRenderOutput } from './render.ts';
@@ -361,13 +361,13 @@ export function groupBehaviorRecords(
 }
 function defaultRemovalObserverFactory(): ResumeRemovalObserverFactory | undefined {
 	const observer = (
-		globalThis as unknown as { readonly MutationObserver?: RemovalObserverConstructor }
+		globalThis as { readonly MutationObserver?: RemovalObserverConstructor }
 	).MutationObserver;
 	return observer ? (callback) => new observer(callback) : undefined;
 }
 function defaultVisibilityObserverFactory(): ResumeVisibilityObserverFactory | undefined {
 	const observer = (
-		globalThis as unknown as { readonly IntersectionObserver?: VisibilityObserverConstructor }
+		globalThis as { readonly IntersectionObserver?: VisibilityObserverConstructor }
 	).IntersectionObserver;
 	return observer ? (callback) => new observer(callback) : undefined;
 }

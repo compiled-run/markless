@@ -62,7 +62,7 @@ export default function Card() @{
 };
 
 const page = (body: string) => `import { state } from '@markless/core';
-import Card from './card.tsrx';
+import Card from './card.tsui';
 export default function Page() @{
 	let shown = state(true);
 	<main>
@@ -73,13 +73,13 @@ export default function Page() @{
 `;
 
 test("a page's own @if beside a component without one does not count as a placed block", async () => {
-	const card = await moduleInterface('src/card.tsrx', plain);
+	const card = await moduleInterface('src/card.tsui', plain);
 	expect(holding(card)).toEqual([]);
 
 	const own = await moduleInterface(
-		'src/page.tsrx',
+		'src/page.tsui',
 		page('<Card title="A" /> @if (shown) { <p>shown</p> }'),
-		{ './card.tsrx': card },
+		{ './card.tsui': card },
 	);
 	expect(holding(own)).toEqual(['Page']);
 	expect(own).not.toHaveProperty('placedBlocks');
@@ -88,30 +88,30 @@ test("a page's own @if beside a component without one does not count as a placed
 test.each(Object.entries(blocks))(
 	'a page placing a component with an %s knows it, however deep the component sits',
 	async (_, source) => {
-		const card = await moduleInterface('src/card.tsrx', source);
+		const card = await moduleInterface('src/card.tsui', source);
 		expect(holding(card)).toEqual(['Card']);
 		expect(card).not.toHaveProperty('placedBlocks');
 
 		const shelf = await moduleInterface(
-			'src/shelf.tsrx',
-			`import { default as Item } from './card.tsrx';
+			'src/shelf.tsui',
+			`import { default as Item } from './card.tsui';
 export default function Shelf() @{
 	<section><Item /></section>
 }
 `,
-			{ './card.tsrx': card },
+			{ './card.tsui': card },
 		);
 		expect(holding(shelf)).toEqual(['Shelf']);
 		expect(shelf.placedBlocks).toBe(true);
 
-		const top = await moduleInterface('src/page.tsrx', page('<Card />'), { './card.tsrx': shelf });
+		const top = await moduleInterface('src/page.tsui', page('<Card />'), { './card.tsui': shelf });
 		expect(top.placedBlocks).toBe(true);
 	},
 );
 
 test('a component of the same file with an @if is a placed block', async () => {
 	const graph = await moduleInterface(
-		'src/page.tsrx',
+		'src/page.tsui',
 		`${blocks['@if'].replace('export default function', 'function')}
 export default function Page() @{
 	<main><Card /></main>
@@ -122,7 +122,7 @@ export default function Page() @{
 });
 
 test('a component nothing is known of may have a block', async () => {
-	const graph = await moduleInterface('src/page.tsrx', page('<Card title="A" />'));
+	const graph = await moduleInterface('src/page.tsui', page('<Card title="A" />'));
 	expect(graph.placedBlocks).toBe(true);
 	expect(holding(graph)).toEqual(['Page']);
 });

@@ -1,0 +1,19 @@
+{
+	"event": "links-navigate-r6-4-grind",
+	"range": [1000, 1400],
+	"loudness": -6,
+	"takes": [
+		{
+			"take": "a",
+			"says": "The stone lid dragged over the stone box: real stone slabs scraping (Rooms_Boxes, NahuelMartinez), 1.3 s crossfaded end to start; plays while the lid moves and stops a moment after it rests",
+			"vary": { "gain": 0 },
+			"layers": [
+				{
+					"files": ["freesound/424169.mp3@6000+1300", "freesound/844329.mp3@5600+1300", "freesound/424169.mp3@1000+1300"],
+					"filters": [{ "type": "highpass", "freq": 70 }, { "type": "lowpass", "freq": 6000 }]
+				}
+			],
+			"bus": { "tail": -90, "fade": 0, "loop": 80 }
+		}
+	]
+}

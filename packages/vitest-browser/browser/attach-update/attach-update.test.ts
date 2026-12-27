@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { userEvent } from 'vite-plus/test/browser';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import Page from './attach-update-page.tsrx';
+import Page from './attach-update-page.tsui';
 import { notes, type Note } from './behaviors.ts';
 
 const frames = globalThis as { __attachFrame?: number };

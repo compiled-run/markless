@@ -1,6 +1,6 @@
 import { cleanup, render, renderSSR } from '@markless/vitest-browser';
 import { afterEach, expect, test } from 'vitest';
-import ObjectCellWritePage from './page.tsrx';
+import ObjectCellWritePage from './page.tsui';
 
 // A state cell seeded with a plain object, written whole from a handler
 // (`s.own = { x, y }`). Readers keyed on its fields — a text binding on

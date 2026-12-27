@@ -23,7 +23,7 @@ async function refusal(specifier: string) {
 }
 
 test('a singular handle read in a part computed is refused', async () => {
-	const { status, body } = await refusal('./single.tsrx?import');
+	const { status, body } = await refusal('./single.tsui?import');
 
 	expect(status).toBe(500);
 	expect(body).toContain(CODE);
@@ -33,7 +33,7 @@ test('a singular handle read in a part computed is refused', async () => {
 });
 
 test('a plural handle read in a part computed is refused', async () => {
-	const { status, body } = await refusal('./plural.tsrx?import');
+	const { status, body } = await refusal('./plural.tsui?import');
 
 	expect(status).toBe(500);
 	expect(body).toContain(CODE);
@@ -43,7 +43,7 @@ test('a plural handle read in a part computed is refused', async () => {
 });
 
 test('a handle read in a shared factory computed is refused and names the factory', async () => {
-	const { status, body } = await refusal('./factory.tsrx?import');
+	const { status, body } = await refusal('./factory.tsui?import');
 
 	expect(status).toBe(500);
 	expect(body).toContain(CODE);
@@ -53,7 +53,7 @@ test('a handle read in a shared factory computed is refused and names the factor
 });
 
 test('a computed measuring a handle is refused instead of publishing undefined', async () => {
-	const { status, body } = await refusal('./width.tsrx?import');
+	const { status, body } = await refusal('./width.tsui?import');
 
 	expect(status).toBe(500);
 	expect(body).toContain(CODE);

@@ -15,7 +15,7 @@ import { createStyleConstResolver } from '../src/passes/semantic-graph/style-obj
 const HEADER = "import { state } from '@markless/core';\n";
 
 function resolverFor(source: string) {
-	return createStyleConstResolver(source, 'src/Scoped.tsrx');
+	return createStyleConstResolver(source, 'src/Scoped.tsui');
 }
 
 /** Offset of the `n`th occurrence of `needle`, counting from 1. */

@@ -58,7 +58,7 @@ goals/
 /output/
 docs/goals/
 # build facts of a client build whose output is dist/ rather than .output/public/
-markless/build/
+**/markless/build/
 
 # raw per-sample benchmark data stays local; results keep summary, run and results files
 demos/interaction-benchmark/results/**/raw.jsonl

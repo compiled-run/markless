@@ -16,7 +16,7 @@ import { compileTsrxModule } from '../../src/index.ts';
 
 const CODE = 'MARKLESS_ELEMENT_HANDLE_UNBOUND';
 
-const ROSTER_ID = 'shared:src/Ic.tsrx#ic/element:itemEls';
+const ROSTER_ID = 'shared:src/Ic.tsui#ic/element:itemEls';
 const MEMBER_ID = 'element:mine';
 
 const ADMITTED = `
@@ -57,7 +57,7 @@ function refusals(result: Awaited<ReturnType<typeof compile>>) {
 }
 
 test('the roster position compiles with no refusal and one recognised record', async () => {
-	const result = await compile('src/Ic.tsrx', ADMITTED);
+	const result = await compile('src/Ic.tsui', ADMITTED);
 
 	expect(result.semanticGraph.diagnostics).toEqual([]);
 	expect(result.semanticGraph.elementRosterPositions).toEqual([
@@ -71,7 +71,7 @@ test('the roster position compiles with no refusal and one recognised record', a
 			handleName: 'mine',
 			hostNodeId: 'h1',
 			source: 'w.itemEls.indexOf(mine as HTMLDivElement)',
-			sourceSpan: { filename: 'src/Ic.tsrx', start: 465, end: 506 },
+			sourceSpan: { filename: 'src/Ic.tsui', start: 465, end: 506 },
 		},
 	]);
 });
@@ -82,7 +82,7 @@ test('the roster position compiles with no refusal and one recognised record', a
  * answering side owns the lookup.
  */
 test('the derive symbol lowers the whole body to one position query', async () => {
-	const result = await compile('src/Ic.tsrx', ADMITTED);
+	const result = await compile('src/Ic.tsui', ADMITTED);
 
 	const derive = result.symbolModules.modules.find(
 		(module) => module.kind === 'sync-computed-derive',
@@ -106,7 +106,7 @@ test('the derive symbol lowers the whole body to one position query', async () =
  * inside the lowered call.
  */
 test('the computed protocol record names the roster binding and only it', async () => {
-	const result = await compile('src/Ic.tsrx', ADMITTED);
+	const result = await compile('src/Ic.tsui', ADMITTED);
 
 	const record = result.protocolState.computed.find(
 		(computed) => computed.graphNodeId === 'computed:pos',
@@ -122,7 +122,7 @@ test('the computed protocol record names the roster binding and only it', async 
  * number - every part would otherwise silently render position 0.
  */
 test('the SSR module asks the render context for the same two ids', async () => {
-	const result = await compile('src/Ic.tsrx', ADMITTED);
+	const result = await compile('src/Ic.tsui', ADMITTED);
 
 	expect(result.publicRenderModule.ssrModuleSource).toContain(
 		`const pos = (marklessSsrRenderContext?.rosterPosition ?? (()=>{throw new Error("MARKLESS_SSR_ROSTER_POSITION_UNANSWERED: computed:pos");}))("${ROSTER_ID}", "${MEMBER_ID}");`,
@@ -132,7 +132,7 @@ test('the SSR module asks the render context for the same two ids', async () => 
 });
 
 test('the rendered attribute still reads the computed node through its derive symbol', async () => {
-	const result = await compile('src/Ic.tsrx', ADMITTED);
+	const result = await compile('src/Ic.tsui', ADMITTED);
 
 	expect(result.publicRenderModule.renderDataModuleSource).toContain(
 		'{"graphNodeId":"computed:pos","value":{"kind":"symbol-function","symbolId":"symbol:3"}}',
@@ -154,7 +154,7 @@ test('the rendered attribute still reads the computed node through its derive sy
  */
 test('a roster read that is neither the position nor the count is still refused', async () => {
 	const result = await compile(
-		'src/RosterOnly.tsrx',
+		'src/RosterOnly.tsui',
 		ADMITTED.replace(
 			'const pos = computed(() => w.itemEls.indexOf(mine as HTMLDivElement));',
 			'const pos = computed(() => w.itemEls.at(0));',
@@ -170,7 +170,7 @@ test('a roster read that is neither the position nor the count is still refused'
 
 test('the position query plus anything else is refused, both reads', async () => {
 	const result = await compile(
-		'src/PlusOne.tsrx',
+		'src/PlusOne.tsui',
 		ADMITTED.replace(
 			'w.itemEls.indexOf(mine as HTMLDivElement)',
 			'w.itemEls.indexOf(mine as HTMLDivElement) + 1',
@@ -188,7 +188,7 @@ test('the position query plus anything else is refused, both reads', async () =>
  */
 test('a member handle bound on a different element is refused', async () => {
 	const result = await compile(
-		'src/SplitBinding.tsrx',
+		'src/SplitBinding.tsui',
 		ADMITTED.replace(
 			'<div data-ic-item el={[w.itemEls, mine]} ui-pos={pos}>{children}</div>',
 			'<div data-ic-item el={w.itemEls} ui-pos={pos}><span el={mine}>{children}</span></div>',
@@ -206,7 +206,7 @@ test('a member handle bound on a different element is refused', async () => {
  */
 test('a part-local plural roster is refused', async () => {
 	const result = await compile(
-		'src/LocalRoster.tsrx',
+		'src/LocalRoster.tsui',
 		`
 import { computed, element } from '@markless/core';
 
@@ -226,7 +226,7 @@ export default function Local({ children }) @{
 
 test('a position query in a shared factory computed is refused', async () => {
 	const result = await compile(
-		'src/FactoryQuery.tsrx',
+		'src/FactoryQuery.tsui',
 		`
 import { computed, element, shared, state } from '@markless/core';
 
@@ -260,7 +260,7 @@ export function IcItem({ children }) @{
  */
 test('a module without the shape carries no roster-position key', async () => {
 	const result = await compile(
-		'src/Plain.tsrx',
+		'src/Plain.tsui',
 		`import { computed, state } from '@markless/core'; export default function App() @{ const count = state(2); const doubled = computed(() => count * 2); <output>{doubled}</output> }`,
 	);
 

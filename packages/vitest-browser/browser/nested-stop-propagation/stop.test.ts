@@ -2,9 +2,9 @@ import { page, userEvent } from 'vite-plus/test/browser';
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR, renderServerHTML, renderStream } from '../../src/index.ts';
 import { parkPointerBeforeMount, settledCount } from '../demand-load-replay/counting.ts';
-import StopHtmlPage from './stop-html-page.tsrx';
-import StopPage from './stop-page.tsrx';
-import StopStreamPage from './stop-stream-page.tsrx';
+import StopHtmlPage from './stop-html-page.tsui';
+import StopPage from './stop-page.tsui';
+import StopStreamPage from './stop-stream-page.tsui';
 
 // A handler that calls stopPropagation() keeps its ancestors' handlers for the
 // same event from running, even when the walk runs after the browser's dispatch

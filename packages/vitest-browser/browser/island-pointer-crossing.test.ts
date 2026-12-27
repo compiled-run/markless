@@ -1,7 +1,7 @@
 import { page, userEvent } from 'vite-plus/test/browser';
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, renderCsrIslands, renderSSR, renderSSRIslands } from '../src/index.ts';
-import Controls from './fixtures/pointer-crossing-controls.tsrx';
+import Controls from './fixtures/pointer-crossing-controls.tsui';
 
 // A real pointer crossing the controls row raises pointerover/pointerout at
 // every element it passes. Only the tooltip root asked for those; the toggle

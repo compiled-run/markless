@@ -1,13 +1,24 @@
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { mkdir, mkdtemp, readdir, readFile, realpath, rm, writeFile } from 'node:fs/promises';
+import {
+	cp,
+	mkdir,
+	mkdtemp,
+	readdir,
+	readFile,
+	realpath,
+	rm,
+	symlink,
+	writeFile,
+} from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { delimiter, dirname, join, resolve } from 'pathe';
 import { afterAll, beforeAll, expect, test } from 'vitest';
-import { releasePackages } from '../../../scripts/release/release-packages.mjs';
+import { RELEASED_ELSEWHERE, releasePackages } from '../../../scripts/release/release-packages.mjs';
 import { STARTER_CHOICES, type Starter } from '../src/index.ts';
 import { startBuiltServer } from '../../../scripts/test-utils/built-server.ts';
 import { servePackedRegistry, type PackedPackage } from './support/packed-registry.ts';
+import { startWeight } from './support/start-weight.ts';
 
 // Packs every release package, then follows a visitor: create each starter, install again, add a package, run every script.
 const enabled = process.env.MARKLESS_STARTER_INSTALL === '1';
@@ -24,6 +35,7 @@ const ADD: Record<Manager, string> = { npm: 'install', pnpm: 'add', bun: 'add' }
 let root = '';
 let version = '';
 let registry: Awaited<ReturnType<typeof servePackedRegistry>> | undefined;
+let releaseDay: Awaited<ReturnType<typeof servePackedRegistry>> | undefined;
 
 // A visitor's shell: none of the variables or binaries this test's own package manager and vitest add.
 function visitorEnv(): NodeJS.ProcessEnv {
@@ -114,6 +126,7 @@ beforeAll(async () => {
 	const packed = await pack(destination);
 	version = packed.find((entry) => entry.name === 'create-markless')!.version;
 	registry = await servePackedRegistry(packed);
+	releaseDay = await servePackedRegistry(packed, new Date().toISOString());
 	// npm and bun unpack the CLI into one shared folder, where a case could read a package another is still writing.
 	await Promise.all(
 		(['npm', 'bun'] as const).map((manager) =>
@@ -136,6 +149,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
 	await registry?.close();
+	await releaseDay?.close();
 	if (root) await rm(root, { force: true, recursive: true });
 }, 300_000);
 
@@ -223,28 +237,28 @@ async function expectFirstInstallNote(install: Run): Promise<void> {
 }
 
 async function expectLintReadsPages(manager: Manager, app: string): Promise<void> {
-	const probe = join(app, 'pages/probe.tsrx');
+	const probe = join(app, 'pages/probe.tsui');
 	await writeFile(probe, 'export default function Probe() @{\n\tdebugger;\n\t<main />\n}\n');
 	const lint = await run(manager, ['run', 'lint'], app);
 	expect(lint.status, lint.output).not.toBe(0);
-	expect(lint.output).toContain('probe.tsrx');
+	expect(lint.output).toContain('probe.tsui');
 	expect(lint.output).toContain('no-debugger');
 	await rm(probe);
 }
 
 async function expectTypecheckRefusesWrongProp(manager: Manager, app: string): Promise<void> {
 	const files = {
-		'pages/probe-badge.tsrx':
+		'pages/probe-badge.tsui':
 			'export function Badge({ label }: { label: string }) @{\n\t<b>{label}</b>\n}\n',
-		'pages/probe.tsrx':
-			"import { Badge } from './probe-badge.tsrx';\n\nexport default function Probe() @{\n\t<Badge label={3} />\n}\n",
+		'pages/probe.tsui':
+			"import { Badge } from './probe-badge.tsui';\n\nexport default function Probe() @{\n\t<Badge label={3} />\n}\n",
 	};
 	for (const [file, text] of Object.entries(files)) await writeFile(join(app, file), text);
 	const typecheck = await run(manager, ['run', 'typecheck'], app);
 	for (const file of Object.keys(files)) await rm(join(app, file));
 	expect(typecheck.status, typecheck.output).not.toBe(0);
 	expect(typecheck.output).toContain(
-		"pages/probe.tsrx(4,9): error TS2322: Type 'number' is not assignable to type 'string'.",
+		"pages/probe.tsui(4,9): error TS2322: Type 'number' is not assignable to type 'string'.",
 	);
 }
 
@@ -267,7 +281,7 @@ test.skipIf(!enabled).concurrent.each(visits)(
 	'%s: a new %s app installs, installs again, takes another package and passes every script',
 	async (manager, starter) => {
 		const { app, install } = await create(manager, starter, join(root, 'apps', manager));
-		// The app's `check` type-checks its .tsrx markup, whose types must come from a package the app lists.
+		// The app's `check` type-checks its .tsui markup, whose types must come from a package the app lists.
 		expect(existsSync(join(app, 'node_modules/@markless/typescript-plugin'))).toBe(false);
 		if (manager === 'pnpm') await expectCleanPnpmInstall(starter, app, install);
 
@@ -284,6 +298,42 @@ test.skipIf(!enabled).concurrent.each(['npm', 'pnpm', 'bun'] as const)(
 		await useApp(manager, app);
 	},
 	STEP_TIMEOUT_MS * 3,
+);
+
+test.skipIf(!enabled)(
+	'pnpm: on a release day a new app installs where pnpm refuses young packages, and only because of its settings',
+	async () => {
+		const home = join(root, 'release-day');
+		await mkdir(home, { recursive: true });
+		const options = ['--yes', '--no-install', '--no-git', '--agents', 'none'];
+		await succeed(
+			'create',
+			run('pnpm', ['create', `markless@${version}`, 'app', ...options], home),
+		);
+		const app = join(home, 'app');
+		const settings = await readFile(join(app, 'pnpm-workspace.yaml'), 'utf8');
+		const env = {
+			...visitorEnv(),
+			npm_config_registry: releaseDay!.url,
+			pnpm_config_registry: releaseDay!.url,
+			pnpm_config_cache_dir: join(root, 'pnpm-cache-release-day'),
+			// pnpm refuses only under an age the user set; its default writes the exceptions itself.
+			pnpm_config_minimum_release_age: '1440',
+		};
+		const refused = join(home, 'refused');
+		await cp(app, refused, { recursive: true });
+		await writeFile(
+			join(refused, 'pnpm-workspace.yaml'),
+			settings.slice(0, settings.indexOf('minimumReleaseAgeExclude:')),
+		);
+		const without = await run('pnpm', ['install'], refused, env);
+		expect(without.status, without.output).not.toBe(0);
+		expect(without.output).toContain('ERR_PNPM_NO_MATURE_MATCHING_VERSION');
+
+		await succeed('install', run('pnpm', ['install'], app, env));
+		expect(await readFile(join(app, 'pnpm-workspace.yaml'), 'utf8')).toBe(settings);
+	},
+	STEP_TIMEOUT_MS * 2,
 );
 
 // CI installs nothing during a build, so what Nitro loads on demand has to come with @markless/router.
@@ -356,4 +406,68 @@ test.skipIf(!enabled).concurrent.each(['npm', 'pnpm', 'bun'] as const)(
 		expect(await readFile(join(app, 'package.json'), 'utf8')).toBe(manifest);
 	},
 	STEP_TIMEOUT_MS * 3,
+);
+
+// Our own size guards build from source files, an app builds from the packed ones. A build step that knows runtime
+// modules by their source path does nothing in an installed app, and only this comparison shows it.
+test.skipIf(!enabled)(
+	'an app on the packed packages loads no more than the same app on their source',
+	async () => {
+		const { app: packed } = await create('npm', 'minimal', join(root, 'same-start'));
+		await cp(join(import.meta.dirname, 'fixtures/same-start'), join(packed, 'pages'), {
+			recursive: true,
+		});
+		const source = join(root, 'same-start', 'source');
+		await cp(packed, source, { recursive: true, verbatimSymlinks: true });
+		const installed = await readdir(join(source, 'node_modules/@markless'));
+		const dirs = new Map(releasePackages().map((entry) => [entry.name, entry.packageDir]));
+		// The parser, the linter and their per-platform packages have no source in this repository.
+		const fromNpm = new Set<string>(RELEASED_ELSEWHERE);
+		for (const name of RELEASED_ELSEWHERE) {
+			const manifest = await readFile(
+				join(source, 'node_modules', name, 'package.json'),
+				'utf8',
+			);
+			const { optionalDependencies = {} } = JSON.parse(manifest);
+			for (const platform of Object.keys(optionalDependencies)) fromNpm.add(platform);
+		}
+		for (const folder of installed) {
+			const name = `@markless/${folder}`;
+			if (fromNpm.has(name)) continue;
+			const packageDir = dirs.get(name);
+			if (!packageDir) throw new Error(`${name} is installed but is not a release package`);
+			const link = join(source, 'node_modules/@markless', folder);
+			await rm(link, { recursive: true });
+			await symlink(packageDir, link, 'dir');
+		}
+		await Promise.all(
+			[packed, source].map((app) =>
+				succeed(`build ${app}`, run('npm', ['run', 'build'], app)),
+			),
+		);
+		const paths = ['/plain', '/form'];
+		const [ours, theirs] = await Promise.all([
+			startWeight(source, paths),
+			startWeight(packed, paths),
+		]);
+
+		// File names and the order of code differ a little, never by a percent.
+		const heavier = (theirSize: number, ourSize: number) => theirSize > ourSize * 1.01;
+		for (const path of paths) {
+			const report = JSON.stringify(
+				{ source: ours.modules[path], packed: theirs.modules[path] },
+				null,
+				2,
+			);
+			expect(
+				heavier(theirs.pages[path]!, ours.pages[path]!),
+				`${path} starts with ${theirs.pages[path]} bytes on the packed packages and ${ours.pages[path]} from source\n${report}`,
+			).toBe(false);
+		}
+		expect(
+			heavier(theirs.everything, ours.everything),
+			`all scripts: ${theirs.everything} bytes on the packed packages, ${ours.everything} from source`,
+		).toBe(false);
+	},
+	STEP_TIMEOUT_MS * 2,
 );

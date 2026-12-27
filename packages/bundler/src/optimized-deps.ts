@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, readdirSync, realpathSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 import type { AliasOptions, UserConfig } from 'vite';
 import { dirname, isAbsolute, join, normalize, resolve } from 'pathe';
+import { filePathFrom } from './file-url.ts';
 
 // Vite's `parent > dependency` include form: an app reaches @markless/web only through @markless/core.
 const NESTED_DEPENDENCY = ' > ';
@@ -52,7 +52,7 @@ export function runtimeFunctionSpecifiers(
 	if (!webEntry?.startsWith('file://')) return [];
 	let files: string[];
 	try {
-		files = readdirSync(join(dirname(fileURLToPath(webEntry)), 'fns'));
+		files = readdirSync(join(dirname(filePathFrom(webEntry)), 'fns'));
 	} catch {
 		return [];
 	}
@@ -66,7 +66,7 @@ export function runtimeFunctionSpecifiers(
 }
 
 // A package that ships Markless source (`publishConfig.marklessShipsSource`) is compiled by the
-// app's own pipeline; the optimizer would parse its `.tsrx` as JavaScript.
+// app's own pipeline; the optimizer would parse its `.tsui` as JavaScript.
 export function excludeSourceShippedDeps(config: UserConfig): void {
 	const root = resolve(config.root ?? '');
 	const appManifest = nearestManifest(root);

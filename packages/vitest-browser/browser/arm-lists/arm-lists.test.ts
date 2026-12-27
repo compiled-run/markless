@@ -1,17 +1,17 @@
 import { afterEach, expect, test } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import PlainIf from './plain-if.tsrx';
-import SwitchArm from './switch-arm.tsrx';
-import ComponentRows from './component-rows.tsrx';
-import NestedArms from './nested-arms.tsrx';
-import RowArms from './row-arms.tsrx';
-import DeepPage from './deep-page.tsrx';
-import TryChildIf from './try-child-if.tsrx';
-import TryRowIf from './try-row-if.tsrx';
-import EscalatedPage from './escalated-page.tsrx';
-import TryPlainIf from './try-plain-if.tsrx';
-import ChildList from './child-list.tsrx';
+import PlainIf from './plain-if.tsui';
+import SwitchArm from './switch-arm.tsui';
+import ComponentRows from './component-rows.tsui';
+import NestedArms from './nested-arms.tsui';
+import RowArms from './row-arms.tsui';
+import DeepPage from './deep-page.tsui';
+import TryChildIf from './try-child-if.tsui';
+import TryRowIf from './try-row-if.tsui';
+import EscalatedPage from './escalated-page.tsui';
+import TryPlainIf from './try-plain-if.tsui';
+import ChildList from './child-list.tsui';
 
 // A list inside an arm follows its data after the arm opens late, closes, and reopens over data changed while closed.
 afterEach(cleanup);

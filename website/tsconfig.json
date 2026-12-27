@@ -1,8 +1,5 @@
 {
-	"contentMappers": [{ "package": "@tsrx/content-mapper", "extensions": [".tsrx"] }],
-	"tsrx": {
-		"compiler": "@markless/compiler/editor"
-	},
+	"contentMappers": [{ "package": "@markless/compiler", "extensions": [".tsui"] }],
 	"compilerOptions": {
 		"target": "ES2023",
 		"module": "ESNext",
@@ -17,11 +14,13 @@
 	"include": [
 		".output/markless/types/routes.d.ts",
 		"brand-font-env.d.ts",
-		"document.tsrx",
+		"press-sounds-env.d.ts",
+		"document.tsui",
 		"pages",
 		"components",
 		"api",
 		"middleware",
 		"vite.config.ts"
-	]
+	],
+	"exclude": ["components/docs/code/generated", "components/docs/soundboard/trials.tsui"]
 }

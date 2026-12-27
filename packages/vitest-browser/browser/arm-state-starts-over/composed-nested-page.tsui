@@ -1,0 +1,12 @@
+import NestedArmState from './nested-arm-state.tsui';
+import NestedIf from './nested-if.tsui';
+import NestedSwitch from './nested-switch.tsui';
+
+export default function ComposedNestedPage() @{
+	<main>
+		<h1>Nested</h1>
+		<div data-case="nested-if"><NestedIf /></div>
+		<div data-case="nested-switch"><NestedSwitch /></div>
+		<div data-case="nested-arm-state"><NestedArmState /></div>
+	</main>
+}

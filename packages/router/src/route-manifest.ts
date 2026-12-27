@@ -3,7 +3,7 @@ import { decode, joinURL, withLeadingSlash, withoutLeadingSlash, withoutTrailing
 import { requestFileRoute } from './request-files.ts';
 
 const PAGES_DIR = 'pages';
-const PAGE_EXTENSIONS = new Set(['.tsrx', '.mdx']);
+export const PAGE_EXTENSIONS = new Set(['.tsui', '.mdx']);
 
 export interface RouteManifestRoute {
 	readonly pathname: string;

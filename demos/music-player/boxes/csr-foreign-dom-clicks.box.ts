@@ -1,6 +1,6 @@
 import { box } from '@async/witness';
 
-// Product truth: every control handler in App.tsrx calls `installYouTubeController`,
+// Product truth: every control handler in App.tsui calls `installYouTubeController`,
 // so the FIRST press starts it, and the YouTube IFrame API then replaces
 // `.youtube-player-target` with its own `<iframe>`. Every later control is a
 // different build-computed trigger group whose first wake re-resolves dom-order

@@ -23,7 +23,7 @@ import type { ComposeChild, ComposeStateDraft } from '../src/fns/composition.ts'
  * render's answer from what it is alone.
  */
 
-const DEFINITION = 'shared:src/widget.tsrx#widget';
+const DEFINITION = 'shared:src/widget.tsui#widget';
 const CELL = `${DEFINITION}/state:s`;
 
 const EDGE = protocolInstanceSegment(0);

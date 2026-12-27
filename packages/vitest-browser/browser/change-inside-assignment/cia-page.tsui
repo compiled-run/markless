@@ -1,0 +1,24 @@
+import { state } from '@markless/core';
+
+function takeLast(list: string[]) {
+	return list.pop() ?? '';
+}
+
+export default function Page() @{
+	let sent = state(['a', 'b', 'c', 'd', 'e', 'f']);
+	let kept = state<string[]>([]);
+	let draft = state('');
+	let box = state<{ text?: string }>({ text: 'boxed' });
+
+	<div>
+		<button data-case="assign" onClick={() => { draft = sent.pop() ?? ''; }}>Undo</button>
+		<button data-case="append" onClick={() => { draft += sent.pop(); }}>Append</button>
+		<button data-case="field" onClick={() => { box.text = sent.shift(); }}>Field</button>
+		<button data-case="argument" onClick={() => { kept.push(sent.pop()!); }}>Keep</button>
+		<button data-case="helper" onClick={() => { draft = takeLast(sent); }}>Helper</button>
+		<output data-draft>{draft}</output>
+		<output data-box>{box.text ?? 'none'}</output>
+		<ul data-sent>@for (const message of sent; key message) { <li>{message}</li> }</ul>
+		<ul data-kept>@for (const message of kept; key message) { <li>{message}</li> }</ul>
+	</div>
+}

@@ -9,10 +9,10 @@ import { parsedNodes } from './parsed-nodes.ts';
 test('module-scope collector reports state and computed creation diagnostics', () => {
 	const source = 'const count = state(0);';
 	const initStart = source.indexOf('state(0)');
-	const graph = createMutableSemanticGraphArtifact('src/App.tsrx');
+	const graph = createMutableSemanticGraphArtifact('src/App.tsui');
 	const state = createWalkState({
-		filename: 'src/App.tsrx',
-		moduleId: 'src/App.tsrx',
+		filename: 'src/App.tsui',
+		moduleId: 'src/App.tsui',
 		source,
 		graph,
 		frameworkApiImports: new Map([['state', 'state']]),
@@ -27,7 +27,7 @@ test('module-scope collector reports state and computed creation diagnostics', (
 			passId: 'tsrx-semantic-graph',
 			message: 'Cannot create "count" with state() at module scope.',
 			primarySpan: {
-				filename: 'src/App.tsrx',
+				filename: 'src/App.tsui',
 				start: initStart,
 				end: initStart + 'state(0)'.length,
 			},

@@ -1,8 +1,8 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderServerHTML, renderStreamShell } from '../src/index.ts';
-import Harbor from './fixtures/client-settled-arm.tsrx';
-import DockPage from './fixtures/client-settled-dock-page.tsrx';
-import Marina from './fixtures/client-settled-rows.tsrx';
+import Harbor from './fixtures/client-settled-arm.tsui';
+import DockPage from './fixtures/client-settled-dock-page.tsui';
+import Marina from './fixtures/client-settled-rows.tsui';
 
 // An arm the client settles comes back live: its handler fires and its own text follows, every settle.
 afterEach(() => cleanup());

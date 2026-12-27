@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import OnePage from './fixtures/rshi-one-page.tsrx';
-import TwoPage from './fixtures/rshi-two-page.tsrx';
+import OnePage from './fixtures/rshi-one-page.tsui';
+import TwoPage from './fixtures/rshi-two-page.tsui';
 
 // Defect 78. A subtree-scoped element() handle read from a METHOD of the shared
 // record, called by a part that binds no handle of its own: the carousel

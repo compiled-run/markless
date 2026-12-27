@@ -162,9 +162,9 @@
 			]
 		},
 		"suite": {
-			"files": 0.036,
+			"files": 0.049,
 			"everyFile": 0.083,
-			"anchored": "d620150db717",
+			"anchored": "d3e3f267b586",
 			"window": 10,
 			"readings": 145
 		}
@@ -202,31 +202,31 @@
 				"INTEL(R) XEON(R) PLATINUM 8573C": 0.83
 			}
 		},
-		"suite": "3c9affb05567",
+		"suite": "091cc8c3d825",
 		"shards": {
 			"1/4": {
-				"cpuS": 956.5,
+				"cpuS": 992.2,
 				"peakRssMb": 3474,
-				"suite": 957.7,
-				"typical": 964.3
+				"suite": 1006.6,
+				"typical": 994
 			},
 			"2/4": {
-				"cpuS": 977.8,
+				"cpuS": 886,
 				"peakRssMb": 3707,
-				"suite": 902.3,
-				"typical": 963.7
+				"suite": 894.3,
+				"typical": 899.1
 			},
 			"3/4": {
-				"cpuS": 887.6,
+				"cpuS": 979,
 				"peakRssMb": 3801,
-				"suite": 924.8,
-				"typical": 901.7
+				"suite": 967.2,
+				"typical": 990.3
 			},
 			"4/4": {
-				"cpuS": 915.2,
+				"cpuS": 879.9,
 				"peakRssMb": 3675,
-				"suite": 910.7,
-				"typical": 922.3
+				"suite": 856.7,
+				"typical": 890.3
 			}
 		},
 		"runs": [
@@ -1466,7 +1466,7 @@
 			"runs": [
 				"46113566297"
 			],
-			"reason": "test work merged since #1019: main's 10 green landed merge-queue runs from 2026-11-25 to 2026-11-28 (45698208989 to 46113566297) read a median of 3,165.8 CPU-s (+4.4%) and a largest shard peak of 3,990 MB (+5.6%) against 3,032.4 CPU-s and 3,779 MB, past half the margin, so pull requests failed the ceiling on ordinary noise (#1205, #1211). Against the anchor runs (44706606841 to 44823525942), 46 test files were added (+70 s of summed file time, the largest #982 mdx-arm-list, #949 first-write-keyed-rows, #907 prefetch-policy-browser, #1078 mobile app-server); the largest shard peak is shard 2 with packages/mobile/test/phone-runner.test.ts (1,724 to 1,793 MB in its worker, already a slot holder) beside the vitest main process and Chromium. page-http.test.ts rose from 6-9 s to 99-169 s of wall time since #985 while it waits for the build slot that slot holders keep for their whole run; that wait costs no CPU. Margin unchanged."
+			"reason": "test work merged since #1019: main's 10 green landed merge-queue runs from 2026-11-25 to 2026-11-28 (45698208989 to 46113566297) read a median of 3,165.8 CPU-s (+4.4%) and a largest shard peak of 3,990 MB (+5.6%) against 3,032.4 CPU-s and 3,779 MB, past half the margin, so pull requests failed the ceiling on ordinary noise (#1205, #1211). Against the anchor runs (44706606841 to 44823525942), 46 test files were added (+70 s of summed file time, the largest #982 mdx-arm-list, #949 first-write-keyed-rows, #907 prefetch-policy-browser, #1078 mobile app-server); the largest shard peak is shard 2 with packages/mobile/test/harness/phone-runner.test.ts (1,724 to 1,793 MB in its worker, already a slot holder) beside the vitest main process and Chromium. page-http.test.ts rose from 6-9 s to 99-169 s of wall time since #985 while it waits for the build slot that slot holders keep for their whole run; that wait costs no CPU. Margin unchanged."
 		},
 		{
 			"date": "2026-11-29",
@@ -3744,6 +3744,262 @@
 				"51850235900"
 			],
 			"reason": "the three-shard memory anchor of 4,030 MB stays, so the ceiling stays main's 4,348 MB: 3,801 MB came from two runs at the low end of what four shards peak at. These five runs peaked at 3,790, 3,812, 3,890, 4,067 and 4,410 MB, by which files run at the same moment; the last run was before fixture builds and dev servers kept a small young generation"
+		},
+		{
+			"date": "2026-12-25",
+			"change": "shard anchors",
+			"from": {
+				"pace7763": 0.985,
+				"shards": {
+					"1/4": {
+						"cpuS": 956.5,
+						"suite": 957.7,
+						"typical": 964.3
+					},
+					"2/4": {
+						"cpuS": 977.8,
+						"suite": 902.3,
+						"typical": 963.7
+					},
+					"3/4": {
+						"cpuS": 887.6,
+						"suite": 924.8,
+						"typical": 901.7
+					},
+					"4/4": {
+						"cpuS": 915.2,
+						"suite": 910.7,
+						"typical": 922.3
+					}
+				}
+			},
+			"to": {
+				"pace7763": 1.014,
+				"shards": {
+					"1/4": {
+						"cpuS": 992.2,
+						"suite": 1006.6,
+						"typical": 994
+					},
+					"2/4": {
+						"cpuS": 886,
+						"suite": 894.3,
+						"typical": 899.1
+					},
+					"3/4": {
+						"cpuS": 979,
+						"suite": 967.2,
+						"typical": 990.3
+					},
+					"4/4": {
+						"cpuS": 879.9,
+						"suite": 856.7,
+						"typical": 890.3
+					}
+				}
+			},
+			"runs": [
+				"51850235900",
+				"51855698657",
+				"51857387220",
+				"51857389480",
+				"51857392744",
+				"51857394608",
+				"51859457002",
+				"51859508324",
+				"51859548422",
+				"51859552689",
+				"51859574317",
+				"51859581017",
+				"51859610880",
+				"51859643180",
+				"51859650699",
+				"51859664401",
+				"51859666029",
+				"51859670170",
+				"51859687533",
+				"51860126173",
+				"51860151139",
+				"51860169081",
+				"51863175343",
+				"51863177537",
+				"51863180001",
+				"51863588720"
+			],
+			"ownFilesPercentBeforeAfter": {
+				"51855698657": [
+					1.9,
+					0.5
+				],
+				"51857389480": [
+					0.4,
+					-0.3
+				],
+				"51857394608": [
+					2.4,
+					1.7
+				],
+				"51859457002": [
+					0.6,
+					-0.7
+				],
+				"51859508324": [
+					0.7,
+					-0.8
+				],
+				"51859548422": [
+					2.8,
+					1.5
+				],
+				"51859552689": [
+					2.9,
+					0.8
+				],
+				"51859574317": [
+					0.8,
+					0.1
+				],
+				"51859581017": [
+					0.8,
+					0
+				],
+				"51859610880": [
+					2.5,
+					1.1
+				],
+				"51859643180": [
+					0.5,
+					-0.2
+				],
+				"51859664401": [
+					2.4,
+					0.1
+				],
+				"51859666029": [
+					0.3,
+					-0.5
+				],
+				"51859670170": [
+					3.1,
+					0.1
+				],
+				"51859687533": [
+					3.1,
+					-0.1
+				],
+				"51860126173": [
+					3.1,
+					1.7
+				],
+				"51860151139": [
+					3.5,
+					2
+				],
+				"51863175343": [
+					3.4,
+					0.9
+				],
+				"51863177537": [
+					3.7,
+					1.9
+				],
+				"51863180001": [
+					4.6,
+					0.7
+				],
+				"51863588720": [
+					3.8,
+					1.6
+				]
+			},
+			"reason": "recording the test times again (#2008) divided the files over the four shards anew, but the shard anchors still described the old division: shard 2/4 does 886 CPU-s, not 977.8, and 3/4 979, not 887.6. Each is now the median of every complete four-shard run since, with CPU-s and typical scaled so the total stays 3,737.1. The EPYC 7763 read 2.9% high by its own test files on average over the shards, so its pace goes from 0.985 to 1.014. CPU by the shards' own test files then reads -0.8% to +2% instead of +0.3% to +4.6%, and at most +2.1% for the later half of the runs when only the earlier half sets the numbers, so the 3.6% and 8.3% bands from landed runs stay"
+		},
+		{
+			"date": "2026-12-26",
+			"change": "suite margin",
+			"from": {
+				"files": 0.036,
+				"everyFile": 0.083
+			},
+			"to": {
+				"files": 0.049,
+				"everyFile": 0.083
+			},
+			"runs": [
+				"51900867174",
+				"51900881061",
+				"51901914510",
+				"51902349059",
+				"51903160570",
+				"51903721318",
+				"51903754945",
+				"51904558590",
+				"51904701333",
+				"51904884747",
+				"51904957948",
+				"51905731331",
+				"51905829516",
+				"51906145534",
+				"51906147165",
+				"51906180681",
+				"51907693596",
+				"51907695565",
+				"51907730535",
+				"51915656985",
+				"51917398284",
+				"51918632942",
+				"51919833981",
+				"51919956255",
+				"51921232394",
+				"51921242746",
+				"51921287777",
+				"51921341396",
+				"51921442055",
+				"51923473605",
+				"51923510153",
+				"51923717774",
+				"51924411550",
+				"51926706757",
+				"51926715334"
+			],
+			"ownFilesPercentOverMain": {
+				"51900867174": 2.6,
+				"51900881061": 3,
+				"51901914510": 1,
+				"51902349059": 2.2,
+				"51903160570": 2.4,
+				"51903721318": 4,
+				"51903754945": 4.1,
+				"51904558590": 1.8,
+				"51904701333": 4.9,
+				"51904884747": 2.2,
+				"51904957948": 0.4,
+				"51905731331": 1.3,
+				"51905829516": 2.1,
+				"51906145534": 1.2,
+				"51906147165": 1.4,
+				"51906180681": 2,
+				"51907693596": 0.1,
+				"51907695565": 0.8,
+				"51907730535": 2.1,
+				"51915656985": -0.5,
+				"51917398284": -0.8,
+				"51918632942": -0.1,
+				"51919833981": 3,
+				"51919956255": 2.3,
+				"51921232394": 1,
+				"51921242746": -0.4,
+				"51921287777": -0.2,
+				"51921341396": 2.7,
+				"51921442055": -0.5,
+				"51923473605": -1.3,
+				"51923510153": 2.6,
+				"51923717774": 1.4,
+				"51924411550": 1.6,
+				"51926706757": 2.2,
+				"51926715334": 0.3
+			},
+			"reason": "CPU by the shards' own test files failed 3 of these 35 runs at 3.6%, none with a known CPU cost: every four-shard run held to main's median from 2026-12-26 04:50Z to 09:15Z, without those that contain #1988 or #1952. They read 1.5% over main's median on average with a standard deviation of 1.46 points, so 1 run in 100 passes 4.9% (mean + 2.33 deviations; 90% range from resampling 4.1% to 5.6%). Two pull requests ran more than once and read 1.6%, 3% and 4.9%, and 0.3%, 1.3%, 2.2% and 4%. The old band was the largest rise of landed runs over the landings before them, which leaves out every run the check turned away. A test set 7% heavier still fails 35 of the 35, one 5% heavier 28. The anchors, the second reading's band and the memory margin are unchanged"
 		}
 	],
 	"models": {
@@ -3788,7 +4044,7 @@
 	"suite": {
 		"minimumMs": 100,
 		"pace": {
-			"AMD EPYC 7763 64-Core Processor": 0.985,
+			"AMD EPYC 7763 64-Core Processor": 1.014,
 			"AMD EPYC 9V45 96-Core Processor": 1.002,
 			"AMD EPYC 9V74 80-Core Processor": 0.996,
 			"Intel(R) Xeon(R) 6975P-C": 1.009,
@@ -3947,33 +4203,33 @@
 			"packages/compiler/test/perf/symbol-modules-parse-hoist.test.ts": 237,
 			"packages/core/test/storage-types.test.ts": 3714,
 			"packages/headless/icons/test/icons.test.ts": 121,
-			"packages/mobile/test/app-rungs.test.ts": 985,
-			"packages/mobile/test/app-server.test.ts": 8729,
-			"packages/mobile/test/app-warnings.test.ts": 125,
-			"packages/mobile/test/async-chain.test.ts": 161,
+			"packages/mobile/test/apps/rungs.test.ts": 985,
+			"packages/mobile/test/harness/app-server.test.ts": 8729,
+			"packages/mobile/test/apps/warnings.test.ts": 125,
+			"packages/mobile/test/script/async-chain.test.ts": 161,
 			"packages/mobile/test/conformance.test.ts": 4389,
-			"packages/mobile/test/device-build.test.ts": 307,
-			"packages/mobile/test/device-web-absence.test.ts": 272,
-			"packages/mobile/test/fetch-origin.test.ts": 189,
-			"packages/mobile/test/handler-paths.test.ts": 5384,
-			"packages/mobile/test/harness-host-tests-key.test.ts": 187,
-			"packages/mobile/test/icons.test.ts": 128,
-			"packages/mobile/test/ladder-flows.test.ts": 723,
-			"packages/mobile/test/ladder-native-reference.test.ts": 14297,
-			"packages/mobile/test/not-found-route.test.ts": 163,
-			"packages/mobile/test/page-scroll.test.ts": 116,
-			"packages/mobile/test/page-url.test.ts": 297,
-			"packages/mobile/test/phone-runner.test.ts": 9828,
-			"packages/mobile/test/pointer-recordings.test.ts": 446,
-			"packages/mobile/test/proof-app-shaper.test.ts": 210,
-			"packages/mobile/test/script-modules.test.ts": 393,
-			"packages/mobile/test/script-navigate.test.ts": 246,
-			"packages/mobile/test/select-value.test.ts": 126,
-			"packages/mobile/test/spread-callbacks.test.ts": 194,
-			"packages/mobile/test/style-export-cache.test.ts": 108,
-			"packages/mobile/test/style-input-fonts.test.ts": 143,
-			"packages/mobile/test/style-input-images.test.ts": 173,
-			"packages/mobile/test/style-input-sheets.test.ts": 419,
+			"packages/mobile/test/apps/device-build.test.ts": 307,
+			"packages/mobile/test/apps/device-web-absence.test.ts": 272,
+			"packages/mobile/test/script/fetch-origin.test.ts": 189,
+			"packages/mobile/test/script/handler-paths.test.ts": 5384,
+			"packages/mobile/test/harness/host-tests-key.test.ts": 187,
+			"packages/mobile/test/style/icons.test.ts": 128,
+			"packages/mobile/test/apps/ladder-flows.test.ts": 723,
+			"packages/mobile/test/apps/ladder-native-reference.test.ts": 14297,
+			"packages/mobile/test/apps/not-found-route.test.ts": 163,
+			"packages/mobile/test/apps/page-scroll.test.ts": 116,
+			"packages/mobile/test/script/page-url.test.ts": 297,
+			"packages/mobile/test/harness/phone-runner.test.ts": 9828,
+			"packages/mobile/test/harness/pointer-recordings.test.ts": 446,
+			"packages/mobile/test/harness/proof-app-shaper.test.ts": 210,
+			"packages/mobile/test/script/modules.test.ts": 393,
+			"packages/mobile/test/script/navigate.test.ts": 246,
+			"packages/mobile/test/apps/select-value.test.ts": 126,
+			"packages/mobile/test/script/spread-callbacks.test.ts": 194,
+			"packages/mobile/test/style/export-cache.test.ts": 108,
+			"packages/mobile/test/style/input-fonts.test.ts": 143,
+			"packages/mobile/test/style/input-images.test.ts": 173,
+			"packages/mobile/test/style/input-sheets.test.ts": 419,
 			"packages/router/test/navigate-promise.test.ts": 12578,
 			"packages/router/test/navigation-chunk.test.ts": 5216,
 			"packages/router/test/package-build.test.ts": 16336,
@@ -4080,8 +4336,8 @@
 			"packages/router/test/vite/yardstick-web-defects.test.ts": 24834,
 			"packages/runtime/test/graph-async/kept-answers.test.ts": 1512,
 			"packages/runtime/test/graph-async/node-characterisation.test.ts": 108,
-			"packages/serializer/test/record-templates.test.ts": 1104,
-			"packages/serializer/test/shared-records.test.ts": 137,
+			"packages/serializer/test/records/templates.test.ts": 1104,
+			"packages/serializer/test/records/shared.test.ts": 137,
 			"packages/typescript-plugin/test/language.test.ts": 13541,
 			"packages/typescript-plugin/test/markless-tsc.test.ts": 30897,
 			"packages/typescript-plugin/test/tsrx-resolution.test.ts": 9203,

@@ -1,0 +1,159 @@
+{
+	"event": "card-discard",
+	"range": [
+		40,
+		400
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Tossed on the pile: a real card slapped down, about 55 ms; the last card dropping out of the hand (350 ms fall)",
+			"vary": {
+				"pitch": 1,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/554208.mp3@140+150"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 150
+						}
+					],
+					"env": {
+						"attack": 0.2,
+						"hold": 10,
+						"decay": 130
+					}
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 20
+			}
+		},
+		{
+			"take": "b",
+			"says": "Pushed off: a real card shoved across the table, 240 to 255 ms, done before the 350 ms drop ends",
+			"vary": {
+				"pitch": 0.5,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"casino/card-shove-1.ogg@112+260",
+						"casino/card-shove-2.ogg@190+260",
+						"casino/card-shove-3.ogg@120+260"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 200
+						}
+					],
+					"env": {
+						"points": [
+							[
+								0,
+								1
+							],
+							[
+								180,
+								0.6
+							],
+							[
+								260,
+								0
+							]
+						]
+					}
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 20
+			}
+		},
+		{
+			"take": "c",
+			"says": "Flicked away: a real card flipped over, the flutter and its landing, about 300 ms",
+			"vary": {
+				"pitch": 1,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/84322.mp3@412+300"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 200
+						}
+					],
+					"env": {
+						"points": [
+							[
+								0,
+								0.7
+							],
+							[
+								90,
+								1
+							],
+							[
+								260,
+								0.6
+							],
+							[
+								300,
+								0
+							]
+						]
+					}
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 20
+			}
+		},
+		{
+			"take": "d",
+			"says": "Slipping out: the turn of a real paper page, its single flap, softer than the others, 80 to 120 ms",
+			"vary": {
+				"pitch": 0.5,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/828802.mp3@332+200",
+						"freesound/828802.mp3@36+200",
+						"freesound/828802.mp3@332+200"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 200
+						}
+					],
+					"env": {
+						"attack": 0.5,
+						"hold": 20,
+						"decay": 170
+					}
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 20
+			}
+		}
+	]
+}

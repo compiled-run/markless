@@ -6,7 +6,7 @@ const files: Record<string, string> = {
 	return Response.json(true);
 }
 `,
-	'pages/ahead/index.tsrx': `import { Link } from '@markless/router';
+	'pages/ahead/index.tsui': `import { Link } from '@markless/router';
 
 export default function Ahead() @{
 	<main>
@@ -16,7 +16,7 @@ export default function Ahead() @{
 	</main>
 }
 `,
-	'pages/ahead/next.tsrx': `import { Link } from '@markless/router';
+	'pages/ahead/next.tsui': `import { Link } from '@markless/router';
 
 export default function Next() @{
 	<main>

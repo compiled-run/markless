@@ -1,10 +1,10 @@
 import { cleanup, render, renderSSR } from '@markless/vitest-browser';
 import { afterEach, expect, test } from 'vitest';
-import TwoControlsPage from './two-controls-page.tsrx';
-import TwoDialsPage from './two-dials-page.tsrx';
-import TwoStaticControlsPage from './two-static-controls-page.tsrx';
-import TwoStaticPage from './two-static-page.tsrx';
-import TwoV2Page from './two-v2-page.tsrx';
+import TwoControlsPage from './two-controls-page.tsui';
+import TwoDialsPage from './two-dials-page.tsui';
+import TwoStaticControlsPage from './two-static-controls-page.tsui';
+import TwoStaticPage from './two-static-page.tsui';
+import TwoV2Page from './two-v2-page.tsui';
 
 // Whether a widget family's element() handles resolve per rendered instance,
 // held against two axes at once: how many components the family's MODULE

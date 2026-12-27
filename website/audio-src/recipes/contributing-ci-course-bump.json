@@ -1,0 +1,45 @@
+{
+	"event": "contributing-ci-course-bump",
+	"range": [
+		60,
+		200
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Walking into a crate: a real light wooden knock (Kenney), the commit bumping the crate's side",
+			"vary": {
+				"pitch": 0.5,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"impact/impactWood_light_000.ogg",
+						"impact/impactWood_light_002.ogg",
+						"impact/impactWood_light_004.ogg"
+					],
+					"trim": [
+						0,
+						150
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 150
+						}
+					],
+					"env": {
+						"attack": 0.3,
+						"decay": 140
+					},
+					"gain": 0
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 20
+			}
+		}
+	]
+}

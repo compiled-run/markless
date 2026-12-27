@@ -5,11 +5,12 @@ import { resolveBoundaryRunners } from '../src/passes/public-render/boundary-run
 // The child is declared first, so an unscoped lookup by name would find the child's binding instead of the page's.
 
 async function compile(source: string) {
-	const result = await compileTsrxModule({ filename: 'src/page.tsrx', symbols: [], source });
+	const result = await compileTsrxModule({ filename: 'src/page.tsui', symbols: [], source });
 	return {
 		graph: result.semanticGraph,
 		errors: [
 			...result.semanticGraph.diagnostics,
+			...result.captureAnalysis.diagnostics,
 			...result.publicRenderPlan.diagnostics,
 			...result.publicRenderModule.diagnostics,
 			...result.symbolModules.diagnostics,
@@ -126,5 +127,58 @@ export default function Page() @{
 	).toEqual([
 		['Inbox', 'computed:Inbox.data'],
 		['Outbox', 'computed:Outbox.data'],
+	]);
+});
+
+const DECLARED = {
+	function: ['', 'function held() { return true; }', "{held() ? 'yes' : 'no'}"],
+	arrow: ['', 'const held = () => true;', "{held() ? 'yes' : 'no'}"],
+	computed: ['', 'const held = computed(() => count > 1);', "{held ? 'yes' : 'no'}"],
+	state: ['', 'let held = state(true);', "{held ? 'yes' : 'no'}"],
+	prop: ['{ held }: { held: boolean }', '', "{held ? 'yes' : 'no'}"],
+} as const;
+type Declared = keyof typeof DECLARED;
+
+const component = (name: string, declared: Declared) => {
+	const [props, declaration, text] = DECLARED[declared];
+	return `export function ${name}(${props}) @{
+	let count = state(0);
+	${declaration}
+	<section>
+		<p>${text}</p>
+		<button onClick={() => { count = count + 1;${declared === 'state' ? ' held = false;' : ''} }}>{count}</button>
+	</section>
+}
+`;
+};
+
+for (const own of ['function', 'arrow'] as const)
+	for (const other of ['computed', 'state', 'prop'] as const)
+		for (const order of [[own, other], [other, own]] as const)
+			test(`a ${order[0]} in one component and a ${order[1]} of that name in the next both build`, async () => {
+				const { errors } = await compile(
+					`import { computed, state } from '@markless/core';\n${component('First', order[0])}${component('Second', order[1])}`,
+				);
+				expect(errors).toEqual([]);
+			});
+
+test('a component is still refused its own local that cannot wait for a press', async () => {
+	const result = await compileTsrxModule({
+		filename: 'src/page.tsui',
+		symbols: [],
+		source: `import { state } from '@markless/core';
+export function First() @{
+	const held = 'text';
+	<p>{held}</p>
+}
+export function Second() @{
+	let count = state(0);
+	const held = new WeakMap();
+	<button onClick={(event) => { count = held.has(event) ? 1 : 2; }}>{count}</button>
+}
+`,
+	});
+	expect(result.captureAnalysis.diagnostics.map((diagnostic) => diagnostic.code)).toEqual([
+		'MARKLESS_EVENT_HANDLER_EMIT_UNSUPPORTED',
 	]);
 });

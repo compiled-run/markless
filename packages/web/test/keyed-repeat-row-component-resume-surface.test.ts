@@ -9,7 +9,7 @@ import {
 import {
 	protocolIslandSegment,
 	protocolRowSegment,
-} from '../../serializer/src/protocol-constants.ts';
+} from '../../serializer/src/protocol/constants.ts';
 import { marklessRowComponentMint } from '../src/fns/row-component-mint.ts';
 import type { PrerenderDataSurface } from '../src/prerender/evaluator.ts';
 import { renderRepeatRowComponent } from '../src/prerender/row-component-render.ts';
@@ -20,7 +20,7 @@ const ISLAND = protocolIslandSegment(0);
 
 test('a composed route resumes its container with the page render-data surface', async () => {
 	const route = await transformMdxRoute(
-		'import Island from "./island.tsrx";\n\n<Island />\n',
+		'import Island from "./island.tsui";\n\n<Island />\n',
 		'/src/pages/demo.mdx',
 	);
 	expect(route).toMatch(

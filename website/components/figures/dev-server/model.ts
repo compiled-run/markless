@@ -5,7 +5,7 @@ import { dependencies } from '../../../../packages/cli/templates/formats/node/pa
 
 export { tidy };
 export const TARGET = 'my-markless-app';
-export const PAGE_FILE = 'pages/index.tsrx';
+export const PAGE_FILE = 'pages/index.tsui';
 /** Nitro's dev server takes port 3000 unless it is busy. */
 export const PORT = 3000;
 /** The Vite+ banner names the vite-plus version the starter pins. */
@@ -15,7 +15,7 @@ export const URL_LINE = `http://${HOST}/`;
 /** The commands that run the dev script with each manager. */
 export const devCommands = (manager: ManagerId): readonly string[] => [scriptCommand(manager, 'dev')];
 
-/** The starter page from packages/cli/templates/starters/minimal/pages/index.tsrx. */
+/** The starter page from packages/cli/templates/starters/minimal/pages/index.tsui. */
 export const HEADING = 'Markless Router';
 export const LABEL = 'Count';
 

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import Page from './page.tsrx';
+import Page from './page.tsui';
 
 afterEach(() => cleanup());
 
@@ -8,7 +8,7 @@ describe.each([
 	['CSR', () => render(Page)],
 	['SSR', () => renderSSR(Page)],
 ])('%s', (_, show) => {
-	describe.each(['own component', 'around'])('the @if in the way "%s"', (way) => {
+	describe.each(['children', 'own component', 'around'])('the @if in the way "%s"', (way) => {
 		const open = async (shape: string) => {
 			const { container } = await show();
 			const list = container.querySelector(`[data-way="${way}"] [data-shape="${shape}"]`)!;
@@ -65,9 +65,9 @@ describe.each([
 		});
 	});
 
-	test('an @if in a component of its own leaves the state of the component around it alone', async () => {
+	test.each(['children', 'own component'])('an @if in the way "%s" leaves the state of the component around it alone', async (way) => {
 		const { container } = await show();
-		const first = container.querySelector('[data-way="own component"] [data-shape="page state"] li')!;
+		const first = container.querySelector(`[data-way="${way}"] [data-shape="page state"] li`)!;
 		first.querySelector<HTMLElement>('[data-frame]')!.click();
 		await expect.poll(() => first.textContent).toBe('1shut');
 		container.querySelector<HTMLElement>('[data-all]')!.click();

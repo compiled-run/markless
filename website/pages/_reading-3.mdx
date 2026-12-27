@@ -1,0 +1,144 @@
+import SiteNavbar from '../components/docs/navbar/site-navbar.tsui';
+import Sidebar from '../components/docs/sidebar.tsui';
+
+<SiteNavbar />
+<Sidebar />
+
+[← Reading a .tsui file](/start/reading-tsui)
+
+# 3. The bog choir
+
+[1. Midnight catch](/_reading-variants) · [2. One more scoop](/_reading-2) · **3. The bog choir** · [4. Unidentified flying cow](/_reading-4) · [5. The last train](/_reading-5) · [6. Say boo!](/_reading-6)
+
+## Text, attributes and handlers
+
+The whole pond is asleep. For now. Who sings bass?
+
+<Code bleed resultSize={40} lines={14} steps={[{ label: "Tap Start singing. Watch the picture and the button label change.", shows: "Quiet, please" }, { label: "Change `state(false)` to `state(true)` to start at the end.", source: "state(true)" }]}>
+```tsui title="choir.tsui"
+import { state } from '@markless/core';
+import './style.css';
+
+export default function Choir() @{
+	let singing = state(false);
+
+	<button
+		class="band"
+		aria-pressed={singing}
+		onClick={() => singing = !singing}
+	>
+		{singing ? 'Quiet, please' : 'Start singing'}
+	</button>
+}
+```
+```css title="style.css"
+.band {
+	display: grid;
+	justify-items: center;
+	width: 100%;
+	margin: 4% auto;
+	border: 0;
+	padding: 0;
+	color: inherit;
+	background: none;
+	font: 700 1.05rem 'Shantell Sans', sans-serif;
+	cursor: pointer;
+}
+
+.band::before {
+	content: '';
+	width: 100%;
+	aspect-ratio: 320 / 216;
+	background: url(/examples/ink/reading-band.svg)
+		left center / 400% 100% no-repeat;
+}
+
+.band[aria-pressed=true]::before {
+	background-position-x: 100%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.band[aria-pressed=true]::before {
+		animation: band-play .5s steps(3);
+	}
+	@keyframes band-play {
+		from { background-position-x: 0%; }
+		to { background-position-x: 100%; }
+	}
+}
+```
+</Code>
+
+## Instructions, one step at a time
+
+Bring in one voice at a time. The inner block counts who’s still asleep.
+
+<Code bleed resultSize={40} lines={17} steps={[{ label: "Wake the three frogs one by one. Tap again for silence.", shows: "Trio · 0 asleep" }, { label: "Try `state(2)` to start one tap from the end.", source: "state(2)" }]}>
+```tsui title="rehearsal.tsui"
+import { state } from '@markless/core';
+import { voices } from './voices.ts';
+import './style.css';
+
+export default function Rehearsal() @{
+	let singers = state(0);
+	const lastStep = voices.length - 1;
+
+	<section>
+		@{
+			const act = voices[singers];
+			const asleep = 3 - singers;
+			const done = singers === lastStep;
+			<button
+				class="band-steps"
+				style={'--step:' + singers}
+				onClick={() => {
+					singers = done ? 0 : singers + 1;
+				}}
+			>
+				{act} · {asleep} asleep
+				<span>{done ? 'Start over' : 'Wake a frog'}</span>
+			</button>
+		}
+	</section>
+}
+```
+```ts title="voices.ts"
+export const voices = [
+	'Silence',
+	'Solo',
+	'Duet',
+	'Trio',
+];
+```
+```css title="style.css"
+.band-steps {
+	display: grid;
+	justify-items: center;
+	width: 100%;
+	margin: 4% auto;
+	border: 0;
+	padding: 0;
+	color: inherit;
+	background: none;
+	font: 700 1.05rem 'Shantell Sans', sans-serif;
+	cursor: pointer;
+}
+
+.band-steps::before {
+	content: '';
+	width: 100%;
+	aspect-ratio: 320 / 216;
+	background: url(/examples/ink/reading-band.svg)
+		left center / 400% 100% no-repeat;
+	background-position-x: calc(var(--step) * 100% / 3);
+}
+
+.band-steps span {
+	margin-top: .3em;
+	font-size: .85em;
+	font-weight: 500;
+}
+```
+</Code>
+
+[1. Midnight catch](/_reading-variants) · [2. One more scoop](/_reading-2) · **3. The bog choir** · [4. Unidentified flying cow](/_reading-4) · [5. The last train](/_reading-5) · [6. Say boo!](/_reading-6)

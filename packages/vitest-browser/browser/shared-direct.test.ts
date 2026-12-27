@@ -1,10 +1,10 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import BasketPage from './shared-direct/basket.tsrx';
-import PlainPage from './shared-direct/plain-page.tsrx';
-import ReadersPage from './shared-direct/readers-page.tsrx';
-import SeededPage from './shared-direct/seeded-page.tsrx';
-import TabsPage from './shared-direct/tabs-page.tsrx';
+import BasketPage from './shared-direct/basket.tsui';
+import PlainPage from './shared-direct/plain-page.tsui';
+import ReadersPage from './shared-direct/readers-page.tsui';
+import SeededPage from './shared-direct/seeded-page.tsui';
+import TabsPage from './shared-direct/tabs-page.tsui';
 
 // A shared() value read by its own name, with no call, in every place a component reads it.
 afterEach(() => cleanup());

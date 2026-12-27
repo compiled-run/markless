@@ -1,6 +1,6 @@
 import { DURABLE_ERROR_FIELDS } from '@markless/serializer';
 import type { SemanticGraphBinding, SemanticGraphDependency } from '../../artifacts.ts';
-import type { BinaryExpression, Node } from 'yuku';
+import type { BinaryExpression, Node } from '@markless/yuku/yuku';
 import { expressionSource } from '../../ast/source.ts';
 import { catchErrorFieldLostDiagnostic } from './diagnostics.ts';
 import type { GraphReadScope } from './composite-reads.ts';

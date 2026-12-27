@@ -3,7 +3,7 @@ import type { FoundDefects, SharedApp } from '../shared-app.ts';
 
 // The component that holds the state is placed by another component of its file, and hands the state on through two more.
 const files = {
-	'lib/same-file-owner/panel.tsrx': `import type { Children } from '@markless/core';
+	'lib/same-file-owner/panel.tsui': `import type { Children } from '@markless/core';
 
 export function Panel({ open, id, children }: { readonly open: boolean; readonly id: string; readonly children?: Children }) @{
 	<section data-panel={id} hidden={!open}>{children}</section>
@@ -13,8 +13,8 @@ export function Confirm({ open, id, onClose }: { readonly open: boolean; readonl
 	<Panel open={open} id={id}><button data-close={id} onClick={onClose}>close</button></Panel>
 }
 `,
-	'lib/same-file-owner/settings.tsrx': `import { state } from '@markless/core';
-import { Confirm } from './panel.tsrx';
+	'lib/same-file-owner/settings.tsui': `import { state } from '@markless/core';
+import { Confirm } from './panel.tsui';
 
 export function Settings({ name }: { readonly name: string }) @{
 	<div><h2>{name}</h2><Remove name={name} /></div>
@@ -28,15 +28,15 @@ function Remove({ name }: { readonly name: string }) @{
 	</div>
 }
 `,
-	'pages/same-file-owner-start.tsrx': `import { Link } from '@markless/router';
+	'pages/same-file-owner-start.tsui': `import { Link } from '@markless/router';
 
 export default function Start() @{
 	<main><Link href="/same-file-owner">there</Link></main>
 }
 `,
-	'pages/same-file-owner.tsrx': `import { state } from '@markless/core';
+	'pages/same-file-owner.tsui': `import { state } from '@markless/core';
 import { Link } from '@markless/router';
-import { Settings } from '../lib/same-file-owner/settings.tsrx';
+import { Settings } from '../lib/same-file-owner/settings.tsui';
 
 export default function SameFileOwner() @{
 	const name = state('first');

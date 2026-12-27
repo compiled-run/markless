@@ -13,7 +13,7 @@ const place = {
 };
 
 const files = {
-	'lib/default-prop/field.tsrx': `import { computed, state } from '@markless/core';
+	'lib/default-prop/field.tsui': `import { computed, state } from '@markless/core';
 
 export function Field({ kind = '' }: { readonly kind?: string }) @{
 	let opened = state(false);
@@ -30,13 +30,13 @@ export function Field({ kind = '' }: { readonly kind?: string }) @{
 	</section>
 }
 `,
-	'lib/default-prop/outer.tsrx': `import { Field } from './field.tsrx';
+	'lib/default-prop/outer.tsui': `import { Field } from './field.tsui';
 
 export function Outer({ kind }: { readonly kind: string }) @{
 	<article><Field kind={kind} /></article>
 }
 `,
-	'pages/default-prop/index.tsrx': `import { Link } from '@markless/router';
+	'pages/default-prop/index.tsui': `import { Link } from '@markless/router';
 
 export default function Start() @{
 	<main>${shapes.map((shape) => `<p><Link href="/default-prop/${shape}">${shape}</Link></p>`).join('')}</main>
@@ -44,11 +44,11 @@ export default function Start() @{
 `,
 	...Object.fromEntries(
 		shapes.map((shape) => [
-			`pages/default-prop/${shape}.tsrx`,
+			`pages/default-prop/${shape}.tsui`,
 			`import { computed, state } from '@markless/core';
 import { Link } from '@markless/router';
-import { Field } from '../../lib/default-prop/field.tsrx';
-import { Outer } from '../../lib/default-prop/outer.tsrx';
+import { Field } from '../../lib/default-prop/field.tsui';
+import { Outer } from '../../lib/default-prop/outer.tsui';
 
 export default function Page() @{
 	const rows = state([{ id: 'only' }]);

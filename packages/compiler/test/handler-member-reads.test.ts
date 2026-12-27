@@ -6,7 +6,7 @@ import { compileTsrxModule } from '../src/index.ts';
 // used as a computed key inside a member chain rooted at a non-graph value.
 
 async function compile(source: string) {
-	return compileTsrxModule({ filename: 'src/Reads.tsrx', source, symbols: [] });
+	return compileTsrxModule({ filename: 'src/Reads.tsui', source, symbols: [] });
 }
 
 function errors(result: Awaited<ReturnType<typeof compile>>) {

@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import FlatPage from './fixtures/dpd-flat-page.tsrx';
-import NestedPage from './fixtures/dpd-nested-page.tsrx';
+import FlatPage from './fixtures/dpd-flat-page.tsui';
+import NestedPage from './fixtures/dpd-nested-page.tsui';
 
 // Defect 72, reduced to its smallest shape: a click record on a part three
 // projections under its widget root (`Root > Layer > Surface > Close`).

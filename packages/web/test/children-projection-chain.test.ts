@@ -6,7 +6,7 @@ import {
 import type { PrerenderDataSurface } from '../src/prerender/evaluator.ts';
 
 const DEPTH = 12;
-const FAMILY = 'shared:src/box.tsrx#box';
+const FAMILY = 'shared:src/box.tsui#box';
 
 // Each component places two others around fixed text, and its own children inside `around` nested ones.
 function surface(around: number) {

@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import AppendRows from './append-rows.tsrx';
-import ReorderRows from './reorder-rows.tsrx';
+import AppendRows from './append-rows.tsui';
+import ReorderRows from './reorder-rows.tsui';
 
 afterEach(() => cleanup());
 

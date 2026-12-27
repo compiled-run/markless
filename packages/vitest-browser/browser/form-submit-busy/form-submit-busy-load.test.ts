@@ -2,9 +2,9 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
 import { deferred, poll, shows } from '../back-revalidate/support.ts';
 import { installServer, resetServer, server } from '../mutations-refresh/server.ts';
-import { SeveralForms } from '../form-in-place/several-forms.tsrx';
-import { NoteForm } from './note-form.tsrx';
-import { SyncForm } from './sync-form.tsrx';
+import { SeveralForms } from '../form-in-place/several-forms.tsui';
+import { NoteForm } from './note-form.tsui';
+import { SyncForm } from './sync-form.tsui';
 
 // The hold's module is held back here, so a press can land while it is still on its way, as on a slow first load.
 const arrival = vi.hoisted(() => {
@@ -32,8 +32,7 @@ test('a submit whose handler returns no promise never asks for the hold', async 
 	expect(arrival.asked).toBe(0);
 });
 
-// Known gap: a press is held only once its handler has returned a promise and the hold has loaded, so a repeat before that is sent.
-test.fails('a repeat pressed while the hold is still loading is not sent (known gap: the hold starts after its module arrives)', async () => {
+test('a repeat pressed while the hold is still loading is not sent', async () => {
 	const container = (await render(NoteForm)).container as HTMLElement;
 	await shows(container, '[data-names]', 'Ada');
 	const submitter = container.querySelector<HTMLButtonElement>('[data-submit]')!;
@@ -43,7 +42,7 @@ test.fails('a repeat pressed while the hold is still loading is not sent (known 
 	await expect.poll(() => server.posts.length, poll).toBe(1);
 	submitter.click();
 	try {
-		await expect.poll(() => server.posts.length, { timeout: 300, interval: 10 }).toBe(2);
+		await new Promise((resolve) => setTimeout(resolve, 300));
 		expect(server.posts).toHaveLength(1);
 	} finally {
 		answer.resolve();

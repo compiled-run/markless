@@ -1,0 +1,7 @@
+import Caption from '../components/caption.tsui';
+
+export default function Page() @{
+	<main>
+		<Caption text="A caption that explains a" word="word" />
+	</main>
+}

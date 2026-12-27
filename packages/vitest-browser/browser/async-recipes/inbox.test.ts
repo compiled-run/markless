@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
 import { answer, answerAt, calls, requested, resetCalls } from './gate.ts';
-import Inbox from './inbox.tsrx';
+import Inbox from './inbox.tsui';
 import { frames, restoreTab, setTabHidden, settles } from './support.ts';
 
 afterEach(async () => {

@@ -1,6 +1,6 @@
 import { afterEach, expect, test, vi } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import Page from './same-name-behaviour-input/page.tsrx';
+import Page from './same-name-behaviour-input/page.tsui';
 
 // Every component of one file names a value `label` and hands it to a behaviour; each behaviour gets its own component's.
 

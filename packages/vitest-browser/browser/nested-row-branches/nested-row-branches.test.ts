@@ -1,8 +1,8 @@
 import { cleanup, render, renderSSR } from '@markless/vitest-browser';
 import { afterEach, expect, test } from 'vitest';
-import NestedBranchPage from './nested-branch-page.tsrx';
-import NestedComponentArmPage from './nested-component-arm-page.tsrx';
-import NestedRepeatBranchPage from './nested-repeat-branch-page.tsrx';
+import NestedBranchPage from './nested-branch-page.tsui';
+import NestedComponentArmPage from './nested-component-arm-page.tsui';
+import NestedRepeatBranchPage from './nested-repeat-branch-page.tsui';
 
 // A nested @for whose rows hold an @if builds, flips, moves and removes rows written after load.
 afterEach(() => cleanup());

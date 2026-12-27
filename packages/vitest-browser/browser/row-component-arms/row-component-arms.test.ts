@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import DirectPage from './direct-page.tsrx';
-import RowComponentArmsPage from './page.tsrx';
+import DirectPage from './direct-page.tsui';
+import RowComponentArmsPage from './page.tsui';
 
 // Rows of a component whose child draws a list inside an @if/@else arm, over a refreshed @try value:
 // a row rebuilt because its item changed, a row added after load, and an arm flipped in a built row.

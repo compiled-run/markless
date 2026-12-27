@@ -1,10 +1,10 @@
 
 import { expect, test } from 'vitest';
-import { PROTOCOL_LOCATOR_PATHS_ATTRIBUTE } from '../../serializer/src/protocol-locator-paths.ts';
+import { PROTOCOL_LOCATOR_PATHS_ATTRIBUTE } from '../../serializer/src/protocol/locator-paths.ts';
 import {
 	PROTOCOL_CONTAINER_END_COMMENT,
 	PROTOCOL_CONTAINER_START_COMMENT,
-} from '../../serializer/src/protocol-page-markers.ts';
+} from '../../serializer/src/protocol/page-markers.ts';
 import { marklessRepairCensus } from '../src/fns/served-census-repair.ts';
 import { marklessServedCensus } from '../src/inline/served-census.ts';
 import { servedElementTree, servedLocatorPaths } from '../src/locator-paths.ts';

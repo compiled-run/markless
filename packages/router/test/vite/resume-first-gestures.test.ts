@@ -12,7 +12,7 @@ import { buildFixture } from '../support/fixture-build.ts';
 const packagesRoot = resolve(import.meta.dirname, '../../..');
 
 const files: Record<string, string> = {
-	'document.tsrx': [
+	'document.tsui': [
 		"import type { Children } from '@markless/core';",
 		"import { Html } from '@markless/router';",
 		'export default function Document({ children }: { readonly children?: Children }) @{',
@@ -42,7 +42,7 @@ const files: Record<string, string> = {
 		'\t}',
 		'});',
 	].join('\n'),
-	'pages/absent.tsrx': [
+	'pages/absent.tsui': [
 		"import { state } from '@markless/core';",
 		'export default function Absent() @{',
 		'\tlet open = state(false);',
@@ -52,7 +52,7 @@ const files: Record<string, string> = {
 		'\t</div>',
 		'}',
 	].join('\n'),
-	'pages/edit-row.tsrx': [
+	'pages/edit-row.tsui': [
 		"import { state } from '@markless/core';",
 		'type Contact = { readonly id: number; readonly name: string; readonly email: string; readonly editing: boolean };',
 		'export default function EditRowDemoPage() @{',
@@ -124,7 +124,7 @@ const files: Record<string, string> = {
 		'\t</div>',
 		'}',
 	].join('\n'),
-	'pages/rows.tsrx': [
+	'pages/rows.tsui': [
 		"import { computed, state } from '@markless/core';",
 		"const ITEMS = ['foo', 'bar', 'baz'];",
 		'export default function Rows() @{',
@@ -140,7 +140,7 @@ const files: Record<string, string> = {
 		'\t</div>',
 		'}',
 	].join('\n'),
-	'parts/demos.tsrx': [
+	'parts/demos.tsui': [
 		"import { computed, state } from '@markless/core';",
 		"const ITEMS = ['foo', 'bar', 'baz'];",
 		'export function CounterDemo() @{',
@@ -177,8 +177,8 @@ const files: Record<string, string> = {
 		'\t</div>',
 		'}',
 	].join('\n'),
-	'pages/demos.tsrx': [
-		"import { CounterDemo, DropdownDemo, SearchDemo } from '../parts/demos.tsrx';",
+	'pages/demos.tsui': [
+		"import { CounterDemo, DropdownDemo, SearchDemo } from '../parts/demos.tsui';",
 		'export default function Demos() @{',
 		'\t<div style="display: contents">',
 		'\t\t<main>',
@@ -191,7 +191,7 @@ const files: Record<string, string> = {
 		'\t</div>',
 		'}',
 	].join('\n'),
-	'pages/row-class.tsrx': [
+	'pages/row-class.tsui': [
 		"import { computed, state } from '@markless/core';",
 		"const ITEMS = ['foo', 'bar', 'baz'];",
 		'export default function RowClass() @{',
@@ -207,7 +207,7 @@ const files: Record<string, string> = {
 		'\t</div>',
 		'}',
 	].join('\n'),
-	'pages/row-handler.tsrx': [
+	'pages/row-handler.tsui': [
 		"import { state } from '@markless/core';",
 		'export default function RowHandler() @{',
 		"\tlet items = state([{ id: 'a', label: 'A' }]);",
@@ -221,7 +221,7 @@ const files: Record<string, string> = {
 		'\t</div>',
 		'}',
 	].join('\n'),
-	'pages/foreign.tsrx': [
+	'pages/foreign.tsui': [
 		"import { state } from '@markless/core';",
 		'export default function Foreign() @{',
 		'\tlet count = state(0);',
@@ -236,7 +236,7 @@ const files: Record<string, string> = {
 		'\t</main>',
 		'}',
 	].join('\n'),
-	'pages/owned.tsrx': [
+	'pages/owned.tsui': [
 		"import { state } from '@markless/core';",
 		'export default function Owned() @{',
 		'\tlet count = state(0);',
@@ -249,16 +249,16 @@ const files: Record<string, string> = {
 		'\t</main>',
 		'}',
 	].join('\n'),
-	'parts/aside.tsrx': [
+	'parts/aside.tsui': [
 		"import { state } from '@markless/core';",
 		'export default function Aside({ label }: { readonly label: string }) @{',
 		'\tlet open = state(false);',
 		'\t<aside><button type="button" data-aside onClick={() => (open = !open)}>{label}</button>@if (open) {<p>Aside</p>}</aside>',
 		'}',
 	].join('\n'),
-	'pages/tabs.tsrx': [
+	'pages/tabs.tsui': [
 		"import { state } from '@markless/core';",
-		"import Aside from '../parts/aside.tsrx';",
+		"import Aside from '../parts/aside.tsui';",
 		'const SHOWN = true;',
 		'export default function Tabs() @{',
 		'\tlet tab = state(0);',
@@ -274,7 +274,7 @@ const files: Record<string, string> = {
 		'\t</main>}</>',
 		'}',
 	].join('\n'),
-	'pages/wake.tsrx': [
+	'pages/wake.tsui': [
 		"import { state } from '@markless/core';",
 		'export default function Wake() @{',
 		"\tlet seen = state('no');",

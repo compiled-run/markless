@@ -14,7 +14,7 @@ const parentBody = `	let blocked = state(false);
 
 async function compileChild() {
 	return compileTsrxModule({
-		filename: 'src/checkbox/checkbox-trigger.tsrx',
+		filename: 'src/checkbox/checkbox-trigger.tsui',
 		source: trigger,
 		symbols: [],
 	});
@@ -30,7 +30,7 @@ function barrelInterface(
 		linkedComponents: [
 			{
 				exportPath: ['trigger'],
-				source: './checkbox/checkbox-trigger.tsrx',
+				source: './checkbox/checkbox-trigger.tsui',
 				importKind: 'default',
 				componentName: child.render.components[0]?.componentName ?? '',
 			},
@@ -45,7 +45,7 @@ async function compileParent(
 	importedModuleInterfaces: Record<string, ModuleGraphInterfaceArtifact>,
 ) {
 	return compileTsrxModule({
-		filename: 'src/App.tsrx',
+		filename: 'src/App.tsui',
 		source: `import { state } from '@markless/core';
 ${importLine}
 export function App() @{
@@ -61,15 +61,15 @@ test('a barrel-reached child edge carries the same prop routes as a direct impor
 	const childInterface = child.moduleGraphInterface;
 
 	const direct = await compileParent(
-		`import Part from './checkbox/checkbox-trigger.tsrx';`,
+		`import Part from './checkbox/checkbox-trigger.tsui';`,
 		'Part',
-		{ './checkbox/checkbox-trigger.tsrx': childInterface },
+		{ './checkbox/checkbox-trigger.tsui': childInterface },
 	);
 	const barrel = await compileParent(
 		`import * as checkbox from './checkbox/index.ts';`,
 		'checkbox.trigger',
 		{
-			'./checkbox/checkbox-trigger.tsrx': childInterface,
+			'./checkbox/checkbox-trigger.tsui': childInterface,
 			'./checkbox/index.ts': barrelInterface(childInterface),
 		},
 	);
@@ -79,7 +79,7 @@ test('a barrel-reached child edge carries the same prop routes as a direct impor
 
 	const directEdge = direct.semanticGraph.componentEdges[0];
 	const barrelEdge = barrel.semanticGraph.componentEdges[0];
-	// Both edges name the component the .tsrx module declares, not the local tag.
+	// Both edges name the component the .tsui module declares, not the local tag.
 	expect(barrelEdge?.childComponentName).toBe(directEdge?.childComponentName);
 
 	const directRoutes = componentEdgeGraphRoutes(directEdge, true);

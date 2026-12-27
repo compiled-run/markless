@@ -1,10 +1,10 @@
 import { renderToString } from '@markless/web';
 import { ESCAPE_SENTINEL } from './data.mjs';
-import EscapeHeavy from './escape.tsrx';
-import News50 from './news-50.tsrx';
-import News500 from './news-500.tsrx';
-import ParallelAsync from './parallel.tsrx';
-import NestedWaterfall from './waterfall.tsrx';
+import EscapeHeavy from './escape.tsui';
+import News50 from './news-50.tsui';
+import News500 from './news-500.tsui';
+import ParallelAsync from './parallel.tsui';
+import NestedWaterfall from './waterfall.tsui';
 
 const render = (artifact) => renderToString(artifact, { executionLog: 'never' });
 

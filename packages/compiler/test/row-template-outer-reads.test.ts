@@ -4,7 +4,7 @@ import { KEYED_REPEAT_ROW_MINT_UNSUPPORTED_CODE } from '../src/passes/public-ren
 import { repeatLocalSource } from '../src/passes/public-render/residue-reader.ts';
 
 async function repeats(source: string) {
-	const result = await compileTsrxModule({ filename: '/rows/page.tsrx', source, symbols: [] });
+	const result = await compileTsrxModule({ filename: '/rows/page.tsui', source, symbols: [] });
 	return result.protocolView.keyedRepeats ?? [];
 }
 
@@ -69,7 +69,7 @@ export default function Page() @{
 		]);
 	}
 	const compiled = await compileTsrxModule({
-		filename: '/rows/page.tsrx',
+		filename: '/rows/page.tsui',
 		source: `
 import { state } from '@markless/core';
 export default function Page() @{

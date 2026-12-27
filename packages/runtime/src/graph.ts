@@ -28,7 +28,7 @@ import type {
 	RuntimeGraphReconcileOptions,
 } from './graph-reconcile.ts';
 import { appendJournalResult, type DirtyPath } from './graph/scheduler.ts';
-import { createSharedGraphPlane } from './graph/shared.ts';
+import type { createSharedGraphPlane } from './graph/shared.ts';
 
 declare const __MARKLESS_DEBUG_ENABLED__: boolean;
 
@@ -251,11 +251,15 @@ export type DomJournalListener = {
 	readonly code?: (entries: ReadonlyArray<DomJournalEntry>) => unknown;
 };
 
+export type SharedGraphPlaneFactory = typeof createSharedGraphPlane;
+
 export type RuntimeGraphInput = {
 	readonly cells: ReadonlyArray<RuntimeGraphCell>;
 	readonly computed?: ReadonlyArray<RuntimeGraphComputed | RuntimeGraphComputedDependencyNode>;
 	readonly asyncComputed?: ReadonlyArray<RuntimeGraphAsyncComputed>;
 	readonly sharedDefinitions?: ProtocolStatePayload['sharedDefinitions'];
+	/** Required when `sharedDefinitions` is non-empty; `@markless/runtime/graph-shared`. */
+	readonly shared?: SharedGraphPlaneFactory;
 	/**
 	 * Installs derived reconciliation, from
 	 * `@markless/runtime/graph-reconcile`. Without it a computed invalidation
@@ -272,6 +276,8 @@ export type RuntimeGraphWrite = {
 	readonly graphNodeId: string;
 	readonly path?: ReadonlyArray<string>;
 	readonly value: unknown;
+	/** The value of an expression, not of a state; a graph does not list the expressions of a component drawn later. */
+	readonly derived?: true;
 };
 
 export type RuntimeGraphSharedWrite = {
@@ -376,6 +382,7 @@ export type RuntimeGraph = {
 	readonly peekFlushPhase?: () => number;
 	/** Debug builds only: throws when the flush scheduler could not move from its phase now to `to`; moves nothing. */
 	readonly checkFlushMove?: (to: number) => void;
+	// The shared() methods exist only on a graph given `shared`; the two optional ones are asked of any page's graph.
 	readonly readShared: (
 		definitionId: string,
 		propertyName: string,
@@ -385,8 +392,8 @@ export type RuntimeGraph = {
 	readonly getSharedDefinition: (
 		definitionId: string,
 	) => NonNullable<ProtocolStatePayload['sharedDefinitions']>[number] | undefined;
-	readonly listSharedDefinitions: () => NonNullable<ProtocolStatePayload['sharedDefinitions']>;
-	readonly takeSharedPatches: () => RuntimeGraphSharedPatch[];
+	readonly listSharedDefinitions?: () => NonNullable<ProtocolStatePayload['sharedDefinitions']>;
+	readonly takeSharedPatches?: () => RuntimeGraphSharedPatch[];
 	readonly applySharedPatch: (patch: RuntimeGraphSharedPatch) => boolean;
 	/** Answers the value written, as the assignment it lowers from does. */
 	readonly write: (write: RuntimeGraphWrite) => unknown;
@@ -798,7 +805,9 @@ export function createRuntimeGraph(input: RuntimeGraphInput): RuntimeGraph {
 	};
 	installAsync(input.async, input.held);
 
-	const sharedGraph = createSharedGraphPlane({
+	if (input.sharedDefinitions?.length && !input.shared)
+		throw new Error('MARKLESS_SHARED_PLANE_MISSING: not installed');
+	const sharedGraph = input.shared?.({
 		cells,
 		sharedDefinitionsInput: input.sharedDefinitions,
 		readGraph,
@@ -933,18 +942,14 @@ export function createRuntimeGraph(input: RuntimeGraphInput): RuntimeGraph {
 					checkFlushMove: (to: number) => assertFlushMove(flushPhase, to as FlushPhase),
 				}
 			: {}),
-		readShared: sharedGraph.readShared,
-		writeShared: sharedGraph.writeShared,
-		getSharedDefinition: sharedGraph.getSharedDefinition,
-		listSharedDefinitions: sharedGraph.listSharedDefinitions,
-		takeSharedPatches: sharedGraph.takeSharedPatches,
-		applySharedPatch: sharedGraph.applySharedPatch,
+		...(sharedGraph as ReturnType<SharedGraphPlaneFactory>),
 		write(write) {
 			const path = write.path ?? [];
 			const current = cells.get(write.graphNodeId);
 			// Map presence separates an unseeded node from one holding undefined; computeds
 			// carry no payload value, so their first derive to undefined must not read as a no-op.
-			const seeded = cells.has(write.graphNodeId);
+			// A state without an entry holds undefined.
+			const seeded = cells.has(write.graphNodeId) || !(write.derived || computedNodes.has(write.graphNodeId));
 			if (
 				!seeded ||
 				!(
@@ -1005,9 +1010,12 @@ export function createRuntimeGraph(input: RuntimeGraphInput): RuntimeGraph {
 			return true;
 		},
 		subscribe(subscription) {
+			// An @if that closed left its derived values `undefined`. What it draws as it opens again shows what
+			// that render worked out, so the next `undefined` one of them derives to is a change (see `write`).
+			if (cells.get(subscription.graphNodeId) === undefined) cells.delete(subscription.graphNodeId);
 			internals.addSubscription(subscription);
 			// Disposal contract: removed scopes unsubscribe their graph wiring
-			// (spec 01-tsrx-host-contract "branch scope disposal").
+			// (spec 01-tsui-host-contract "branch scope disposal").
 			// The release forgets the subscription, so a list still holding the release keeps nothing it bound alive.
 			let held: RuntimeGraphSubscription | undefined = subscription;
 			return () => {

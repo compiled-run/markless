@@ -1,3 +1,4 @@
+import { builtinModules } from 'node:module';
 import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'pathe';
@@ -9,7 +10,7 @@ import {
 	type InlineConfig,
 	type Plugin,
 } from 'vite';
-import { afterEach, describe, expect, test } from 'vitest';
+import { afterEach, beforeAll, describe, expect, test } from 'vitest';
 import {
 	browserNodeGuard,
 	importChain,
@@ -216,14 +217,19 @@ describe('a browser build fails on Node code', () => {
 });
 
 describe('a browser build still passes', () => {
-	test("a page that uses one constant from a CLI barrel ships none of the CLI's Node code", async () => {
+	let output: { output: Array<{ type: string; fileName: string; code?: string }> };
+	// Builds a whole app from its own config file, which loads the plugins and the compiler.
+	beforeAll(async () => {
 		const fixture = join(import.meta.dirname, '../fixtures/vite-node-in-browser');
-		const output = (await build({
+		output = (await build({
 			root: fixture,
 			configFile: join(fixture, 'vite.config.ts'),
 			logLevel: 'silent',
 			build: { write: false },
-		})) as { output: Array<{ type: string; fileName: string; code?: string }> };
+		})) as typeof output;
+	}, 60_000);
+
+	test("a page that uses one constant from a CLI barrel ships none of the CLI's Node code", () => {
 		const chunks = output.output.filter((file) => file.type === 'chunk');
 		expect(chunks.length).toBeGreaterThan(0);
 		for (const chunk of chunks) expect(scanBrowserFile(chunk.code!), chunk.fileName).toEqual([]);
@@ -340,7 +346,7 @@ test('a dev server refuses the request with the chain it was reached through', a
 		root,
 		configFile: false,
 		logLevel: 'silent',
-		server: { middlewareMode: true, ws: false },
+		server: { middlewareMode: true, ws: false, watch: null },
 		optimizeDeps: { noDiscovery: true, include: [] },
 		plugins: [browserNodeGuard()],
 	});
@@ -495,9 +501,9 @@ test('a chain through browser-run code names that code, what runs it, and how to
 		'client',
 		[{ kind: 'server-env', importer: '/app/server/reads.ts', names: ['API_KEY'] }],
 		() => [
-			{ id: '/app/pages/report.tsrx', dynamic: false },
+			{ id: '/app/pages/report.tsui', dynamic: false },
 			{
-				id: '\0virtual:markless:symbol:%2Fapp%2Fpages%2Freport.tsrx:symbol%3A2',
+				id: '\0virtual:markless:symbol:%2Fapp%2Fpages%2Freport.tsui:symbol%3A2',
 				dynamic: true,
 			},
 			{ id: '/app/server/reads.ts', dynamic: false },
@@ -655,7 +661,7 @@ describe('the dev server', () => {
 			root,
 			configFile: false,
 			logLevel: 'silent',
-			server: { host: '127.0.0.1', port: 0, ws: false },
+			server: { host: '127.0.0.1', port: 0, ws: false, watch: null },
 			optimizeDeps: { noDiscovery: true, include: [] },
 			plugins: [browserNodeGuard()],
 		});
@@ -799,7 +805,7 @@ describe('the guard judges what the browser keeps, through any shape of re-expor
 			root,
 			configFile: false,
 			logLevel: 'silent',
-			server: { host: '127.0.0.1', port: 0, ws: false },
+			server: { host: '127.0.0.1', port: 0, ws: false, watch: null },
 			optimizeDeps: { noDiscovery: true, include: [] },
 			plugins: [guard],
 		});
@@ -851,4 +857,11 @@ describe('the guard judges what the browser keeps, through any shape of re-expor
 						else expectFailure(message, rule, shape);
 					});
 		}
+});
+
+test('every module Node offers without a `node:` prefix counts as a Node built-in, and no other bare name does', () => {
+	const bare = builtinModules.filter((name) => !name.includes(':'));
+	expect(bare.filter((name) => !isNodeBuiltinSpecifier(name))).toEqual([]);
+	for (const name of ['node:sqlite', 'bun:test']) expect(isNodeBuiltinSpecifier(name)).toBe(true);
+	for (const name of ['fsevents', 'events-lite', 'url-join', './fs']) expect(isNodeBuiltinSpecifier(name)).toBe(false);
 });

@@ -1,0 +1,19 @@
+{
+	"event": "router-data-cleaver-ember",
+	"range": [300, 650],
+	"takes": [
+		{
+			"take": "a",
+			"says": "The ember rune catches: a real flame burst igniting (kyles), short",
+			"vary": { "pitch": 0.6, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/637533.mp3@6+520"],
+					"env": { "attack": 2, "decay": 480 },
+					"filters": [{ "type": "highpass", "freq": 120 }]
+				}
+			],
+			"bus": { "tail": -46, "fade": 40 }
+		}
+	]
+}

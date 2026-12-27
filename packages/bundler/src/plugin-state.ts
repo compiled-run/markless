@@ -344,7 +344,7 @@ function publishesVirtualModule(
 			throw new MarklessCompileError(
 				createCompileErrorPayload({
 					filename: source,
-					source: '',
+					sourceOf: () => undefined,
 					diagnostics: [diagnostic],
 					details: `${diagnostic.code}: ${diagnostic.message} Resolver: ${next.id}`,
 				}),

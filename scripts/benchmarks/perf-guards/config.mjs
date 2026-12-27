@@ -9,12 +9,15 @@ export const GUARD_DIR = join(ROOT_DIR, 'scripts/benchmarks/perf-guards');
 export const ANCHORS_PATH = join(GUARD_DIR, 'anchors.json');
 export const BENCH_APP_DIR = join(ROOT_DIR, 'demos/interaction-benchmark/apps/markless');
 export const WEBSITE_DIR = join(ROOT_DIR, 'website');
+export const MDX_APP_DIR = join(ROOT_DIR, 'packages/router/fixtures/router');
 export const RUNNER_DIR = join(ROOT_DIR, 'demos/interaction-benchmark/runner');
 
-const [benchPort, docsPort] = (process.env.MARKLESS_PERF_GUARD_PORTS ?? '4221,4222')
+const [benchPort, docsPort, mdxPort = docsPort + 1] = (
+	process.env.MARKLESS_PERF_GUARD_PORTS ?? '4221,4222'
+)
 	.split(',')
 	.map(Number);
-export const PORTS = { bench: benchPort, docs: docsPort };
+export const PORTS = { bench: benchPort, docs: docsPort, mdx: mdxPort };
 
 // Constrained-profile cost model fitted by the interaction-benchmark granularity sweep.
 export const COST_MODEL = {
@@ -38,6 +41,7 @@ export const BUDGETS = {
 	// Gzip is not additive: a PR's download growth measured up to 48 B more in the merge queue than on its own run (42 queue runs, 2026-10-30 to 11-11).
 	loadDownloadCompositionBytes: 48,
 	// The <Code> playground's prefetch moves with every compiler, bundler and runtime change: 24 open PRs on 2026-11-17 moved docs / by -71 to +1,713 B each, about 6 KB together.
+	// What scrolling a docs page downloads is the same playground's code, so it has the same room.
 	loadPlaygroundGrowthBytes: 16 * 1024,
 	runtimeModuleGrowthBytes: 128,
 	constructGlueGrowthBytes: 24,
@@ -77,12 +81,18 @@ export const SITES = {
 		// The build's list of what a <Code> block downloads before a reader opens it; G16 weighs it apart from the page's own code.
 		playgroundPrefetch: CODE_PREFETCH_FILE,
 	},
+	// Every docs page loads the page runtime for its navbar; this page has one counter, so runtime code that lands early shows.
+	mdx: {
+		label: 'small app with an MDX page',
+		base: '/',
+		routes: ['/docs/getting-started'],
+	},
 };
 
 export const BENCH_ROUTE_SOURCES = {
-	'/': 'pages/index.tsrx',
-	'/records': 'pages/records.tsrx',
-	'/settings': 'pages/settings.tsrx',
+	'/': 'pages/index.tsui',
+	'/records': 'pages/records.tsui',
+	'/settings': 'pages/settings.tsui',
 };
 
 // First-use actions measured for execution cost: runner contract case ids (runner/cases.mjs).

@@ -4,7 +4,7 @@ import { planBoundSymbolResolver, planSymbolResolver } from '../src/passes/symbo
 
 const source = `
 import { state, computed } from '@markless/core';
-import { Child } from './Child.tsrx';
+import { Child } from './Child.tsui';
 import { chart, resizeCanvas } from './behaviors';
 import { clamp } from './math';
 
@@ -45,7 +45,7 @@ export function App() @{
 
 test('planSymbolResolver assigns lazy symbols while resolver owns import boundaries', async () => {
 	const semanticGraph = await buildSemanticGraph({
-		filename: 'src/App.tsrx',
+		filename: 'src/App.tsui',
 		source,
 	});
 	const stateLowering = lowerStateAccess({ semanticGraph });
@@ -160,7 +160,7 @@ test('planBoundSymbolResolver derives bound rows from edge paths and recorded an
 	const artifact = planBoundSymbolResolver({
 		semanticGraph: {
 			passId: 'tsrx-semantic-graph',
-			filename: 'src/App.tsrx',
+			filename: 'src/App.tsui',
 			components: [],
 			componentPropBindings: [],
 			componentEdges: [
@@ -208,7 +208,7 @@ test('planBoundSymbolResolver derives bound rows from edge paths and recorded an
 			asyncBoundaries: [],
 			moduleGraphInterface: {
 				passId: 'module-graph-interface',
-				filename: 'src/App.tsrx',
+				filename: 'src/App.tsui',
 				exports: [],
 			},
 			diagnostics: [],
@@ -286,7 +286,7 @@ test('planBoundSymbolResolver derives bound rows from edge paths and recorded an
 
 test('planSymbolResolver assigns derive symbols for sync computed records', async () => {
 	const semanticGraph = await buildSemanticGraph({
-		filename: 'src/SyncComputed.tsrx',
+		filename: 'src/SyncComputed.tsui',
 		source: `
 import { state, computed } from '@markless/core';
 
@@ -333,7 +333,7 @@ export function App() @{
 
 test('planSymbolResolver keeps compound and binary assignment writes with their own handlers', async () => {
 	const semanticGraph = await buildSemanticGraph({
-		filename: 'src/Assignments.tsrx',
+		filename: 'src/Assignments.tsui',
 		source: `
 import { state } from '@markless/core';
 
@@ -392,7 +392,7 @@ export function App() @{
 
 test('planSymbolResolver ignores module import names that only appear in event string literals', async () => {
 	const semanticGraph = await buildSemanticGraph({
-		filename: 'src/EventImportString.tsrx',
+		filename: 'src/EventImportString.tsui',
 		source: `
 import { state } from '@markless/core';
 import { clamp } from './math';

@@ -1,0 +1,20 @@
+{
+	"event": "diagnostics-warn-lair-pin",
+	"range": [60, 320],
+	"takes": [
+		{
+			"take": "a",
+			"says": "The card pinned back on the board: one real thumbtack pushed into a board (Nicolas4677), about 300 ms, the moment the card lands in its column",
+			"vary": { "pitch": 0.5, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/446634.mp3@150+300"],
+					"filters": [{ "type": "highpass", "freq": 150 }],
+					"env": { "attack": 1, "hold": 150, "decay": 140 },
+					"gain": 0
+				}
+			],
+			"bus": { "tail": -46, "fade": 20 }
+		}
+	]
+}
