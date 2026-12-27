@@ -2977,7 +2977,8 @@ function bindingTargetForAttribute(
 	};
 }
 
-function isDomPropertyBindingName(attributeName: string): boolean {
+/** A name whose attribute only sets where a control starts: what it shows later is its property. */
+export function isDomPropertyBindingName(attributeName: string): boolean {
 	return attributeName === 'value' || attributeName === 'checked' || attributeName === 'selected';
 }
 

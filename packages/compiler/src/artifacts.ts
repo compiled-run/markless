@@ -1097,6 +1097,8 @@ export type ModuleGraphInterfaceSpreadHost = {
 	readonly destructuredNames: ReadonlyArray<string>;
 	/** The class the element writes ahead of a spread-carried `class`: its module's style scope. */
 	readonly leadingClass?: string;
+	/** The element shows a spread-carried `value` in its content: a textarea its text, a select its option. */
+	readonly showsValue?: true;
 };
 
 /**
@@ -2453,6 +2455,8 @@ export type SemanticMarkupSlot = SemanticMarkupLocatedSlot &
 				// The component's hash class, when the element writes it ahead of the
 				// spread's `class` in one attribute (which is why `class` is excluded).
 				readonly leadingClass?: string;
+				// The element shows the spread's `value` in its content, not in an attribute (which is why `value` is excluded).
+				readonly showsValue?: true;
 		  }
 		| {
 				readonly kind: 'child-component';
