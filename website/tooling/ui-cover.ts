@@ -16,7 +16,7 @@ export function coverUiPage(source: string, file: string, on: boolean = UI_WORK_
 }
 
 /** Pages a deploy shows the sign for; a checkout shows them as written. */
-const UNFINISHED = ['router/deploying.mdx', 'tooling/', 'how-it-works/', 'contributing/', 'reference/', 'mascot.mdx'];
+const UNFINISHED = ['tooling/', 'how-it-works/', 'contributing/', 'reference/', 'mascot.mdx'];
 const FINISHED = ['contributing/history.mdx'];
 const PAGES = '/pages/';
 

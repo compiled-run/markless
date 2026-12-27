@@ -1,0 +1,40 @@
+// The two files a host needs changed, in one folder: the config that names the host, and the command that sends the app there.
+import { computed, element, state } from '@markless/core';
+import { carousel } from '@markless/ui';
+import { easeHeight } from './ease-height.ts';
+import GuideAbout from './guide-about.tsui';
+import GuideCode from './guide-code.tsui';
+import GuideManagers from './guide-managers.tsui';
+import GuideSide from './guide-side.tsui';
+import GuideStep from './guide-step.tsui';
+import { STEPS } from './steps.ts';
+
+const FILES = ['vite.config.ts', 'package.json'];
+const OTHERS = ['pages/', 'public/', 'document.tsui'];
+const RUNS: string[] = [];
+const NAMES = [...FILES, ...RUNS];
+
+export default function GuideSetup() @{
+	let showing = state('vite.config.ts');
+	const setupPaper = element<HTMLDivElement | undefined>();
+	const at = computed(() => NAMES.indexOf(showing) + 1);
+
+	<carousel.root class="guide-steps" data-code-stage="" aria-label={STEPS['cloudflare-setup'].label} value="vite.config.ts" draggable={false} onChange={(name) => {
+		if (setupPaper) easeHeight(setupPaper, 220);
+		showing = name;
+	}}>
+		<GuideSide files={FILES} others={OTHERS} runs={RUNS} at={at} />
+		<div class="window" el={setupPaper}>
+			<carousel.scrollarea>
+				<GuideStep name="vite.config.ts" says={STEPS['cloudflare-setup'].steps[0].says}>
+					<GuideCode name="vite.config.ts" add="2-7" />
+					<GuideAbout word="nitro" />
+				</GuideStep>
+				<GuideStep name="package.json" says="Then add the command that sends it there.">
+					<GuideManagers />
+					<GuideAbout word="wrangler" />
+				</GuideStep>
+			</carousel.scrollarea>
+		</div>
+	</carousel.root>
+}

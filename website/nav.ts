@@ -174,10 +174,18 @@ export const nav: readonly NavSection[] = [
 		stroke: 'green',
 		entries: [
 			{
+				title: 'Go live',
+				href: '/router/deploying',
+				icon: 'cloud-up',
+				number: '1',
+				description:
+					'Put your app on the internet and get a link to share. Deploy it to any of 24 hosts, or run it on your own server.',
+			},
+			{
 				title: 'Pages',
 				href: '/router/pages',
 				icon: 'folder',
-				number: '1',
+				number: '2',
 				description:
 					'A file under pages/ is a URL, brackets in the file name are parameters, and the path on disk is the path in the address bar.',
 			},
@@ -185,7 +193,7 @@ export const nav: readonly NavSection[] = [
 				title: 'Links',
 				href: '/router/links',
 				icon: 'chain',
-				number: '2',
+				number: '3',
 				description:
 					'Link to a route pattern and pass its params, and the build checks both, so a link with a typo stops the build instead of shipping a 404.',
 			},
@@ -193,25 +201,25 @@ export const nav: readonly NavSection[] = [
 				title: 'API routes',
 				href: '/router/api-routes',
 				icon: 'braces',
-				number: '3',
+				number: '4',
 				description:
 					'A file in api/ is an endpoint: the address comes from the path, the HTTP method from the file name, and the file default-exports one function.',
+			},
+			{
+				title: 'Databases',
+				href: '/router/databases',
+				icon: 'database',
+				number: '5',
+				description:
+					'Save what people do and show it to everyone. Ask any database from a computed: Cloudflare D1, or a Postgres you already have.',
 			},
 			{
 				title: 'Middleware',
 				href: '/router/middleware',
 				icon: 'gate',
-				number: '4',
+				number: '6',
 				description:
 					'A file in middleware/ runs before every page and endpoint: return a Response to answer in its place, or store what it found in http.locals.',
-			},
-			{
-				title: 'Deploying',
-				href: '/router/deploying',
-				icon: 'cloud-up',
-				number: '5',
-				description:
-					'Build once into .output/ for a Node server, or pick another host with a Nitro preset. Your files stay the same.',
 			},
 		],
 	},

@@ -1,0 +1,81 @@
+{
+	"event": "guide-pizza-toss",
+	"range": [
+		500,
+		1200
+	],
+	"loudness": -3,
+	"takes": [
+		{
+			"take": "a",
+			"says": "The pizza is thrown up to the cloud: a real whoosh through the air (qubodup), then one soft pizza box pat as it lands, 700 ms in",
+			"vary": {
+				"pitch": 0.4,
+				"gain": 0.8
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/60013.mp3"
+					],
+					"pitch": -3,
+					"env": {
+						"points": [
+							[
+								0,
+								0.3
+							],
+							[
+								60,
+								1
+							],
+							[
+								430,
+								0.4
+							],
+							[
+								560,
+								0
+							]
+						]
+					}
+				},
+				{
+					"files": [
+						"freesound/789631.mp3@61+220",
+						"freesound/789631.mp3@1718+220",
+						"freesound/789631.mp3@3145+220"
+					],
+					"at": 690,
+					"gain": -5,
+					"filters": [
+						{
+							"type": "lowpass",
+							"freq": 2600
+						}
+					],
+					"env": {
+						"points": [
+							[
+								0,
+								1
+							],
+							[
+								80,
+								0.6
+							],
+							[
+								220,
+								0
+							]
+						]
+					}
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 40
+			}
+		}
+	]
+}

@@ -1,0 +1,121 @@
+{
+	"event": "guide-live-kalimba",
+	"range": [
+		900,
+		2200
+	],
+	"loudness": 0,
+	"takes": [
+		{
+			"take": "a",
+			"says": "You're live: one real kalimba (kalimba C-note), three notes going up and the last one left to ring",
+			"vary": {
+				"pitch": 0,
+				"gain": 0.6,
+				"at": 6
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/331047.mp3@40+1500"
+					],
+					"pitch": 0,
+					"at": 0,
+					"gain": -3,
+					"env": {
+						"points": [
+							[
+								0,
+								1
+							],
+							[
+								500,
+								0.7
+							],
+							[
+								1100,
+								0
+							]
+						]
+					}
+				},
+				{
+					"files": [
+						"freesound/331047.mp3@40+1500"
+					],
+					"pitch": 4,
+					"at": 115,
+					"gain": -3,
+					"env": {
+						"points": [
+							[
+								0,
+								1
+							],
+							[
+								500,
+								0.7
+							],
+							[
+								1000,
+								0
+							]
+						]
+					}
+				},
+				{
+					"files": [
+						"freesound/331047.mp3@40+1800"
+					],
+					"pitch": 7,
+					"at": 230,
+					"gain": -1,
+					"env": {
+						"points": [
+							[
+								0,
+								1
+							],
+							[
+								500,
+								0.7
+							],
+							[
+								1050,
+								0
+							]
+						]
+					}
+				},
+				{
+					"files": [
+						"freesound/331047.mp3@40+2600"
+					],
+					"pitch": 12,
+					"at": 365,
+					"gain": -1,
+					"env": {
+						"points": [
+							[
+								0,
+								1
+							],
+							[
+								500,
+								0.6
+							],
+							[
+								1250,
+								0
+							]
+						]
+					}
+				}
+			],
+			"bus": {
+				"tail": -50,
+				"fade": 120
+			}
+		}
+	]
+}

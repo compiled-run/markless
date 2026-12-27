@@ -42,7 +42,6 @@
 	addEventListener('scroll', ask, { passive: true });
 	addEventListener('resize', ask);
 	document.addEventListener('marklessrouterrendered', () => {
-		ask();
 		const hash = location.hash;
 		const target = hash && document.getElementById(hash.slice(1));
 		if (!target) return;
@@ -60,7 +59,17 @@
 			if (target.isConnected && location.hash === hash && scrollY === y) target.scrollIntoView({ behavior: 'instant' });
 		});
 	});
-	if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ask);
-	else ask();
-	addEventListener('load', ask, { once: true });
+	// Until a page has settled, every frame is marked before it is painted and without a fade, so a refresh shows the same dimming at once.
+	const settle = () => {
+		root.removeAttribute('data-reading-fades');
+		let left = 3;
+		const mark = () => {
+			read();
+			if (document.readyState !== 'complete' || left--) requestAnimationFrame(mark);
+			else root.setAttribute('data-reading-fades', '');
+		};
+		mark();
+	};
+	document.addEventListener('marklessrouterrendered', settle);
+	settle();
 })();

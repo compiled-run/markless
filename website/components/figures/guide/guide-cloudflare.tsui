@@ -1,0 +1,92 @@
+// More things Cloudflare has, each drawn as a thing, where the guide gets to them.
+import RedrawFilters, { redrawSteps } from '../ink/redraw.tsui';
+import { CLOUDFLARE_PARTS } from './cloudflare-parts.ts';
+
+export default function GuideCloudflare({ of }: { readonly of: keyof typeof CLOUDFLARE_PARTS }) @{
+	<div class="parts" style={redrawSteps(`parts-${of}`)}>
+		<ul style={`--many: ${CLOUDFLARE_PARTS[of].length}`}>
+			@for (const each of CLOUDFLARE_PARTS[of]; key each.art) {
+				<li>
+					<a href={each.href} target={each.href.startsWith('/') ? undefined : '_blank'} rel="noopener">
+						<i style={`--art: url(/examples/ink/guide-cf-${each.art}.svg)`} aria-hidden="true" />
+						<b>{each.job}</b>
+						<span>{each.name}</span>
+					</a>
+				</li>
+			}
+		</ul>
+		<RedrawFilters id={`parts-${of}`} scale={5} grain={0.035} />
+		<style>
+			ul {
+				display: grid;
+				grid-template-columns: repeat(var(--many), minmax(0, calc((100% - 3.2rem) / 3)));
+				justify-content: center;
+				gap: 1.6rem;
+				margin: var(--guide-above) 0 var(--guide-below);
+				padding: 0;
+				list-style: none;
+
+				@media (max-width: 40rem) {
+					gap: 0.7rem;
+				}
+			}
+
+			li {
+				margin: 0;
+				padding: 0;
+			}
+
+			li::before {
+				content: none;
+			}
+
+			a {
+				display: grid;
+				justify-items: center;
+				gap: 0.3rem;
+				color: var(--ink);
+				text-align: center;
+				text-decoration: none;
+			}
+
+			i {
+				width: min(100%, 10.4rem);
+				aspect-ratio: 44 / 46;
+				margin-bottom: 0.4rem;
+				background: var(--art) 0 0 / 100% 100% no-repeat;
+			}
+
+			b {
+				font: 700 1.1rem/1.25 'Joy Elia', sans-serif;
+				text-wrap: balance;
+
+				@media (max-width: 40rem) {
+					font-size: 0.98rem;
+				}
+			}
+
+			span {
+				font: 500 0.95rem/1.3 'Shantell Sans', sans-serif;
+				opacity: 0.7;
+			}
+
+			@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+				a:is(:hover, :focus-visible) i {
+					animation: part-redraw 0.48s steps(1) infinite;
+				}
+			}
+
+			@keyframes part-redraw {
+				0% {
+					filter: var(--redraw-1);
+				}
+				33% {
+					filter: var(--redraw-2);
+				}
+				66% {
+					filter: var(--redraw-3);
+				}
+			}
+		</style>
+	</div>
+}

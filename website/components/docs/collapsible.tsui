@@ -146,7 +146,8 @@ export default function Collapsible({
 
 			.collapsible-note::details-content {
 				min-block-size: 0;
-				overflow: clip;
+				/* Only its height is animated; code inside reaches past both sides on a phone. */
+				overflow: visible clip;
 				content-visibility: visible;
 				visibility: hidden;
 				opacity: 0;

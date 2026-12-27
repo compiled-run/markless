@@ -1,0 +1,161 @@
+// What other people add to the group chat: their photos and their messages, each with the name of what on Cloudflare keeps it.
+import { state } from '@markless/core';
+import GuideChatSaid from './guide-chat-said.tsui';
+import GuideWindow from './guide-window.tsui';
+
+const PHOTOS = ['photo-ice-cream', 'photo-boat', 'photo'];
+
+export default function GuideSaved({ url }: { readonly url: string }) @{
+	let added = state(0);
+
+	<GuideWindow url={url} label="A beach trip's group chat: R2 keeps everyone's photos, and D1 their messages">
+		<div class="saved">
+			<div class="photos">
+				@for (const photo of PHOTOS; key photo) {
+					<i
+						style={`background-image: url(/examples/ink/guide-chat-${photo}.svg)`}
+						data-under={(added + 2 - PHOTOS.indexOf(photo) + 3) % 3}
+						aria-hidden="true"
+					/>
+				}
+				<b class="tag">R2</b>
+			</div>
+			<div class="talk">
+				<div class="album">
+					<p class="count" role="status">{214 + added} photos</p>
+					<button type="button" onClick={() => added++}>Add yours</button>
+				</div>
+				<div class="messages">
+					<GuideChatSaid who="ben" name="Ben" says="Best day ever" />
+					<GuideChatSaid who="ana" name="Ana" says="Same time next year?" />
+					<b class="tag">D1</b>
+				</div>
+			</div>
+		</div>
+		<style>
+			.saved {
+				display: grid;
+				justify-items: center;
+				align-items: center;
+				gap: 1.6rem;
+
+				@container (min-width: 34rem) {
+					grid-template-columns: 35cqw max-content;
+					gap: 7cqw;
+				}
+			}
+
+			.photos {
+				position: relative;
+				width: 44cqw;
+				aspect-ratio: 80 / 64;
+
+				@container (min-width: 34rem) {
+					width: 100%;
+				}
+			}
+
+			i {
+				position: absolute;
+				inset: 0;
+				z-index: 2;
+				background: 0 0 / 100% 100% no-repeat;
+				rotate: -2deg;
+			}
+
+			i[data-under='1'] {
+				z-index: 1;
+				rotate: 5deg;
+			}
+
+			i[data-under='2'] {
+				z-index: 0;
+				rotate: -9deg;
+			}
+
+			@media (prefers-reduced-motion: no-preference) {
+				i[data-under='0'] {
+					animation: photo-lands 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+				}
+			}
+
+			@keyframes photo-lands {
+				from {
+					opacity: 0;
+					scale: 1.2;
+				}
+			}
+
+			.tag {
+				display: inline-grid;
+				place-items: center;
+				width: 3.7rem;
+				aspect-ratio: 33 / 15;
+				padding-left: 0.5rem;
+				background: url(/examples/ink/guide-chat-tag.svg) 0 0 / 100% 100% no-repeat;
+				color: #2d2a24;
+				font: 700 1rem/1 'Shantell Sans', sans-serif;
+			}
+
+			.photos > .tag {
+				position: absolute;
+				z-index: 3;
+				right: -7%;
+				bottom: 2%;
+				rotate: 5deg;
+			}
+
+			.talk {
+				display: grid;
+				justify-items: start;
+				gap: 0.6rem;
+			}
+
+			.album {
+				display: flex;
+				align-items: center;
+				gap: 0.6rem 1rem;
+
+				@container (min-width: 34rem) {
+					display: grid;
+				}
+			}
+
+			.count {
+				white-space: nowrap;
+				margin: 0;
+				font: 700 clamp(1.4rem, 3.8cqw, 2rem) / 1.1 'Joy Elia', sans-serif;
+			}
+
+			button {
+				width: 8.6rem;
+				aspect-ratio: 36 / 13;
+				padding: 0 0.5rem 0.45rem 0;
+				border: 0;
+				background: url(/examples/ink/guide-button.svg) 0 0 / 100% 100% no-repeat;
+				color: inherit;
+				font: 500 1.1rem/1 'Shantell Sans', sans-serif;
+				cursor: pointer;
+			}
+
+			button:focus-visible {
+				outline: 2px dashed currentColor;
+				outline-offset: 3px;
+			}
+
+			.messages {
+				position: relative;
+				display: grid;
+				gap: 0.4rem;
+			}
+
+			.messages > .tag {
+				position: absolute;
+				left: 8.4rem;
+				top: 1.2rem;
+				background-image: url(/examples/ink/guide-chat-tag-blue.svg);
+				rotate: -4deg;
+			}
+		</style>
+	</GuideWindow>
+}

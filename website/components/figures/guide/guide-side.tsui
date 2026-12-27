@@ -1,0 +1,142 @@
+// Beside a guide's steps: the app's folder to pick a file from, what to run, and two arrows. It sits inside a carousel.root.
+import { computed } from '@markless/core';
+import { carousel } from '@markless/ui';
+import HOST_INK from '../hosts/hosts.ink.svg?url';
+import GuideTree, { GuideTreeRow } from './guide-tree.tsui';
+
+export default function GuideSide({
+	files,
+	others,
+	runs,
+	at,
+}: {
+	/** The steps that are a file, in order. */
+	readonly files: readonly string[];
+	/** What else is in the folder, listed first; a name ending in `/` is a folder. */
+	readonly others: readonly string[];
+	/** The steps after them that are something to run. */
+	readonly runs: readonly string[];
+	/** Which step is showing, from 1. */
+	readonly at: number;
+}) @{
+	const first = computed(() => (at === 1 ? 'yes' : 'no'));
+	const last = computed(() => (at === files.length + runs.length ? 'yes' : 'no'));
+
+	<div class="side">
+		<carousel.navlist aria-label="Choose a step">
+			<GuideTree>
+				@for (const other of others; key other) {
+					<GuideTreeRow folder={other.endsWith('/')} open={false}>{other.replace(/\/$/, '')}</GuideTreeRow>
+				}
+				@for (const file of files; key file) {
+					<GuideTreeRow><carousel.navtrigger class="pick" value={file}>{file}</carousel.navtrigger></GuideTreeRow>
+				}
+			</GuideTree>
+			@for (const run of runs; key run) {
+				<div class="run">
+					<carousel.navtrigger class="pick" value={run}>
+						<svg class="mark" data-run={run} aria-hidden="true"><use href={HOST_INK + '#cloudflare'} width="100%" height="100%" /></svg>{run}
+					</carousel.navtrigger>
+				</div>
+			}
+		</carousel.navlist>
+		<div class="turn">
+			<carousel.backtrigger class="arrow" data-end={first}>
+				<svg viewBox="0 0 40 24" aria-hidden="true"><path d="M38 12 C28 9 18 14 5 12 M13 5 L4 12 L12 19" /></svg>
+			</carousel.backtrigger>
+			<span>{at} of {files.length + runs.length}</span>
+			<carousel.forwardtrigger class="arrow" data-end={last}>
+				<svg viewBox="0 0 40 24" aria-hidden="true"><path d="M2 12 C12 9 22 14 35 12 M27 5 L36 12 L28 19" /></svg>
+			</carousel.forwardtrigger>
+		</div>
+		<style>
+			.run {
+				display: flex;
+				align-items: center;
+				height: 2.3rem;
+				font: 600 0.92rem/1 var(--font-mono);
+			}
+
+			.pick {
+				padding: 0.4rem 0.3rem 0.4rem 0;
+				border: 0;
+				background: none;
+				color: inherit;
+				font: inherit;
+				opacity: 0.75;
+				cursor: pointer;
+			}
+
+			.pick:hover {
+				opacity: 1;
+			}
+
+			.pick[ui-active] {
+				font-weight: 800;
+				opacity: 1;
+			}
+
+			.mark {
+				--history-tone: #f6821f;
+				--history-tone-opacity: 0.85;
+				display: inline-block;
+				width: 1.9rem;
+				height: 1.7rem;
+				margin: 0 0.2rem 0 1.35rem;
+				overflow: visible;
+				color: var(--ink);
+				vertical-align: middle;
+			}
+
+			html.dark .mark {
+				--history-tone-opacity: 1;
+			}
+
+			.mark[data-run='Try it'] {
+				background: url(/examples/ink/guide-run-try.svg) 50% 50% / 1.3rem 1.3rem no-repeat;
+
+				use {
+					display: none;
+				}
+			}
+
+			.turn {
+				display: flex;
+				align-items: center;
+				gap: 0.5rem;
+				margin-top: 0.9rem;
+				font: 500 1rem/1 'Shantell Sans', sans-serif;
+				white-space: nowrap;
+			}
+
+			.arrow {
+				padding: 0.6rem 0.4rem 0.6rem 0;
+				border: 0;
+				background: none;
+				color: var(--ink);
+				cursor: pointer;
+			}
+
+			.arrow[data-end='yes'] {
+				opacity: 0.25;
+				cursor: default;
+			}
+
+			.pick:focus-visible,
+			.arrow:focus-visible {
+				outline: 2px dashed currentColor;
+			}
+
+			.arrow svg {
+				display: block;
+				width: 2.3rem;
+				height: 1.4rem;
+				fill: none;
+				stroke: currentColor;
+				stroke-width: 2.8;
+				stroke-linecap: round;
+				stroke-linejoin: round;
+			}
+		</style>
+	</div>
+}

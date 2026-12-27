@@ -138,7 +138,7 @@ export const ENTRIES: readonly GlossaryEntry[] = [
 				"title": "The compiler"
 			}
 		],
-		"key": 5
+		"key": 4
 	},
 	{
 		"id": "compiler",
@@ -163,7 +163,7 @@ export const ENTRIES: readonly GlossaryEntry[] = [
 				"title": "The compiler"
 			}
 		],
-		"key": 6
+		"key": 5
 	},
 	{
 		"id": "component",
@@ -197,7 +197,7 @@ export const ENTRIES: readonly GlossaryEntry[] = [
 				"title": "Reading a .tsui file"
 			}
 		],
-		"key": 7
+		"key": 6
 	},
 	{
 		"id": "computed",
@@ -226,7 +226,7 @@ export const ENTRIES: readonly GlossaryEntry[] = [
 				"title": "The state graph"
 			}
 		],
-		"key": 8
+		"key": 7
 	},
 	{
 		"id": "container",
@@ -251,7 +251,7 @@ export const ENTRIES: readonly GlossaryEntry[] = [
 				"title": "The payload"
 			}
 		],
-		"key": 9
+		"key": 8
 	},
 	{
 		"id": "diagnostic",
@@ -271,7 +271,7 @@ export const ENTRIES: readonly GlossaryEntry[] = [
 				"title": "Diagnostics"
 			}
 		],
-		"key": 10
+		"key": 9
 	},
 	{
 		"id": "direct-module",
@@ -291,7 +291,7 @@ export const ENTRIES: readonly GlossaryEntry[] = [
 				"title": "The compiler"
 			}
 		],
-		"key": 11
+		"key": 10
 	},
 	{
 		"id": "element-handle",
@@ -321,7 +321,7 @@ export const ENTRIES: readonly GlossaryEntry[] = [
 				"title": "Elements"
 			}
 		],
-		"key": 12
+		"key": 11
 	},
 	{
 		"id": "elements",
@@ -345,7 +345,7 @@ export const ENTRIES: readonly GlossaryEntry[] = [
 				"title": "Testing"
 			}
 		],
-		"key": 13
+		"key": 12
 	},
 	{
 		"id": "events",
@@ -365,7 +365,7 @@ export const ENTRIES: readonly GlossaryEntry[] = [
 				"title": "Events"
 			}
 		],
-		"key": 14
+		"key": 13
 	},
 	{
 		"id": "fallback-runtime",
@@ -388,6 +388,26 @@ export const ENTRIES: readonly GlossaryEntry[] = [
 			{
 				"href": "/how-it-works/compiler",
 				"title": "The compiler"
+			}
+		],
+		"key": 14
+	},
+	{
+		"id": "host",
+		"term": "host",
+		"icon": "cloud-up",
+		"sketch": "",
+		"parts": [
+			{
+				"prose": "A service that keeps your app running on its computers, so anyone with the link can open it.",
+				"code": "",
+				"key": 0
+			}
+		],
+		"usedIn": [
+			{
+				"href": "/router/deploying",
+				"title": "Go live"
 			}
 		],
 		"key": 15
@@ -489,7 +509,7 @@ export const ENTRIES: readonly GlossaryEntry[] = [
 				"title": "Middleware"
 			}
 		],
-		"key": 43
+		"key": 19
 	},
 	{
 		"id": "multi-page-app",
@@ -518,7 +538,7 @@ export const ENTRIES: readonly GlossaryEntry[] = [
 				"title": "The big idea"
 			}
 		],
-		"key": 19
+		"key": 20
 	},
 	{
 		"id": "native-host",
@@ -543,7 +563,7 @@ export const ENTRIES: readonly GlossaryEntry[] = [
 				"title": "Native targets"
 			}
 		],
-		"key": 20
+		"key": 21
 	},
 	{
 		"id": "packing",
@@ -568,7 +588,7 @@ export const ENTRIES: readonly GlossaryEntry[] = [
 				"title": "Lazy chunks"
 			}
 		],
-		"key": 21
+		"key": 22
 	},
 	{
 		"id": "payload",
@@ -598,7 +618,7 @@ export const ENTRIES: readonly GlossaryEntry[] = [
 				"title": "The payload"
 			}
 		],
-		"key": 22
+		"key": 23
 	},
 	{
 		"id": "prerender",
@@ -624,11 +644,11 @@ export const ENTRIES: readonly GlossaryEntry[] = [
 		],
 		"usedIn": [
 			{
-				"href": "/router/deploying",
-				"title": "Deploying"
+				"href": "/how-it-works/the-big-idea",
+				"title": "The big idea"
 			}
 		],
-		"key": 23
+		"key": 24
 	},
 	{
 		"id": "preset",
@@ -645,10 +665,10 @@ export const ENTRIES: readonly GlossaryEntry[] = [
 		"usedIn": [
 			{
 				"href": "/router/deploying",
-				"title": "Deploying"
+				"title": "Go live"
 			}
 		],
-		"key": 24
+		"key": 25
 	},
 	{
 		"id": "prop",
@@ -668,7 +688,7 @@ export const ENTRIES: readonly GlossaryEntry[] = [
 				"title": "Components"
 			}
 		],
-		"key": 25
+		"key": 26
 	},
 	{
 		"id": "resume",
@@ -688,7 +708,7 @@ export const ENTRIES: readonly GlossaryEntry[] = [
 				"title": "Resuming"
 			}
 		],
-		"key": 26
+		"key": 27
 	},
 	{
 		"id": "resumer",
@@ -708,7 +728,7 @@ export const ENTRIES: readonly GlossaryEntry[] = [
 				"title": "Resuming"
 			}
 		],
-		"key": 27
+		"key": 28
 	},
 	{
 		"id": "route",
@@ -728,7 +748,7 @@ export const ENTRIES: readonly GlossaryEntry[] = [
 				"title": "Pages"
 			}
 		],
-		"key": 28
+		"key": 29
 	},
 	{
 		"id": "scope",
@@ -768,7 +788,7 @@ export const ENTRIES: readonly GlossaryEntry[] = [
 				"title": "Shared"
 			}
 		],
-		"key": 29
+		"key": 30
 	},
 	{
 		"id": "server-render",
@@ -802,7 +822,7 @@ export const ENTRIES: readonly GlossaryEntry[] = [
 				"title": "Resuming"
 			}
 		],
-		"key": 30
+		"key": 31
 	},
 	{
 		"id": "shared",
@@ -827,7 +847,7 @@ export const ENTRIES: readonly GlossaryEntry[] = [
 				"title": "Shared"
 			}
 		],
-		"key": 31
+		"key": 32
 	},
 	{
 		"id": "slug",
@@ -847,7 +867,7 @@ export const ENTRIES: readonly GlossaryEntry[] = [
 				"title": "Links"
 			}
 		],
-		"key": 32
+		"key": 33
 	},
 	{
 		"id": "state",
@@ -881,7 +901,7 @@ export const ENTRIES: readonly GlossaryEntry[] = [
 				"title": "The state graph"
 			}
 		],
-		"key": 33
+		"key": 34
 	},
 	{
 		"id": "state-graph",
@@ -901,7 +921,7 @@ export const ENTRIES: readonly GlossaryEntry[] = [
 				"title": "The state graph"
 			}
 		],
-		"key": 34
+		"key": 35
 	},
 	{
 		"id": "storage",
@@ -926,7 +946,7 @@ export const ENTRIES: readonly GlossaryEntry[] = [
 				"title": "Storage"
 			}
 		],
-		"key": 35
+		"key": 36
 	},
 	{
 		"id": "stream",
@@ -946,7 +966,7 @@ export const ENTRIES: readonly GlossaryEntry[] = [
 				"title": "The big idea"
 			}
 		],
-		"key": 36
+		"key": 37
 	},
 	{
 		"id": "streamed-render",
@@ -971,7 +991,7 @@ export const ENTRIES: readonly GlossaryEntry[] = [
 				"title": "The big idea"
 			}
 		],
-		"key": 37
+		"key": 38
 	},
 	{
 		"id": "symbol",
@@ -1000,7 +1020,7 @@ export const ENTRIES: readonly GlossaryEntry[] = [
 				"title": "Lazy chunks"
 			}
 		],
-		"key": 38
+		"key": 39
 	},
 	{
 		"id": "test-render",
@@ -1035,7 +1055,7 @@ export const ENTRIES: readonly GlossaryEntry[] = [
 				"title": "Testing"
 			}
 		],
-		"key": 39
+		"key": 40
 	},
 	{
 		"id": "ts91001",
@@ -1060,7 +1080,7 @@ export const ENTRIES: readonly GlossaryEntry[] = [
 				"title": "Dev setup"
 			}
 		],
-		"key": 40
+		"key": 41
 	},
 	{
 		"id": "tsui",
@@ -1099,7 +1119,7 @@ export const ENTRIES: readonly GlossaryEntry[] = [
 				"title": "Editor setup"
 			}
 		],
-		"key": 41
+		"key": 42
 	},
 	{
 		"id": "values",
@@ -1119,9 +1139,9 @@ export const ENTRIES: readonly GlossaryEntry[] = [
 				"title": "Reading a .tsui file"
 			}
 		],
-		"key": 42
+		"key": 43
 	}
 ];
 
 /** The A to Z rail: each letter and the card it jumps to, or empty when no word starts with it. */
-export const LETTERS: readonly { readonly letter: string; readonly to: string }[] = [{"letter": "A", "to": "analyzer"}, {"letter": "B", "to": "browser-only"}, {"letter": "C", "to": "chunk"}, {"letter": "D", "to": "diagnostic"}, {"letter": "E", "to": "element-handle"}, {"letter": "F", "to": "fallback-runtime"}, {"letter": "G", "to": ""}, {"letter": "H", "to": ""}, {"letter": "I", "to": "instructions"}, {"letter": "J", "to": ""}, {"letter": "K", "to": "key"}, {"letter": "L", "to": ""}, {"letter": "M", "to": "markless-allow"}, {"letter": "N", "to": "native-host"}, {"letter": "O", "to": ""}, {"letter": "P", "to": "packing"}, {"letter": "Q", "to": ""}, {"letter": "R", "to": "resume"}, {"letter": "S", "to": "scope"}, {"letter": "T", "to": "test-render"}, {"letter": "U", "to": ""}, {"letter": "V", "to": "values"}, {"letter": "W", "to": ""}, {"letter": "X", "to": ""}, {"letter": "Y", "to": ""}, {"letter": "Z", "to": ""}];
+export const LETTERS: readonly { readonly letter: string; readonly to: string }[] = [{"letter": "A", "to": "analyzer"}, {"letter": "B", "to": "browser-only"}, {"letter": "C", "to": "chunk"}, {"letter": "D", "to": "diagnostic"}, {"letter": "E", "to": "element-handle"}, {"letter": "F", "to": "fallback-runtime"}, {"letter": "G", "to": ""}, {"letter": "H", "to": "host"}, {"letter": "I", "to": "instructions"}, {"letter": "J", "to": ""}, {"letter": "K", "to": "key"}, {"letter": "L", "to": ""}, {"letter": "M", "to": "markless-allow"}, {"letter": "N", "to": "native-host"}, {"letter": "O", "to": ""}, {"letter": "P", "to": "packing"}, {"letter": "Q", "to": ""}, {"letter": "R", "to": "resume"}, {"letter": "S", "to": "scope"}, {"letter": "T", "to": "test-render"}, {"letter": "U", "to": ""}, {"letter": "V", "to": "values"}, {"letter": "W", "to": ""}, {"letter": "X", "to": ""}, {"letter": "Y", "to": ""}, {"letter": "Z", "to": ""}];

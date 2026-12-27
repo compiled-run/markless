@@ -66,7 +66,7 @@ export default function Document({
 			<script defer src={asset('mascot.js')}></script>
 			<script type="module" src={asset('outline.js')}></script>
 			<script type="module" src={asset('navbar.js')}></script>
-			<script type="module" src={asset('reading.js')}></script>
+			<script src={asset('reading.js')}></script>
 			<script type="module" src={asset('warm.js')}></script>
 			@if (examplePage) {
 				<script type="module" src={asset('accordion-preview.js')}></script>;

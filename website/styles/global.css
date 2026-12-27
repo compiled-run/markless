@@ -901,7 +901,8 @@ html.dark .shiki span:not(.tsui-tip):not(.tsui-tip-title):not(.tsui-tip-body) {
 	font-family: var(--font-mono);
 }
 
-.prose > * {
+/* Only once public/reading.js has settled a page, so a refresh does not fade into its dimming. */
+html[data-reading-fades] .prose > * {
 	transition: opacity 200ms;
 }
 
@@ -940,7 +941,7 @@ html[data-page-mode='working'] .prose > .site-navbar .nav-pill:not([ui-open]) {
 }
 
 @media (prefers-reduced-motion: reduce) {
-	.prose > * {
+	html[data-reading-fades] .prose > * {
 		transition: none;
 	}
 }
@@ -1107,10 +1108,102 @@ html {
 	rotate: 0.3deg;
 }
 
+/* A guide is mostly drawings: each stands alone, and a new step starts well below the last. */
+.prose:has(> :is(.guide-top, .guide-slices)) {
+	--guide-above: 3.2rem;
+	--guide-below: 4rem;
+
+	> h2 {
+		margin-block-start: 11rem;
+	}
+
+	> h2 + p,
+	> h3 + p {
+		margin-block-start: 1.4rem;
+	}
+
+	> h3 {
+		margin-block-start: 8rem;
+	}
+
+	> h2 + p + h3 {
+		margin-block-start: 4.5rem;
+	}
+
+	@media (max-width: 48rem) {
+		--guide-above: 2.2rem;
+		--guide-below: 2.8rem;
+
+		> h2 {
+			margin-block-start: 7rem;
+		}
+
+		> h3 {
+			margin-block-start: 5rem;
+		}
+	}
+}
+
+/* Text for one package manager: the one saved on <html>, or npm. */
+html:not([data-package-manager='pnpm'], [data-package-manager='yarn'], [data-package-manager='bun'], [data-package-manager='nub'], [data-package-manager='vlt']) [data-for-manager]:not([data-for-manager='npm']),
+html[data-package-manager='pnpm'] [data-for-manager]:not([data-for-manager='pnpm']),
+html[data-package-manager='yarn'] [data-for-manager]:not([data-for-manager='yarn']),
+html[data-package-manager='bun'] [data-for-manager]:not([data-for-manager='bun']),
+html[data-package-manager='nub'] [data-for-manager]:not([data-for-manager='nub']),
+html[data-package-manager='vlt'] [data-for-manager]:not([data-for-manager='vlt']) {
+	display: none;
+}
+
+/* In a guide's file, the lines to add stay dark and the rest fade. */
+.prose [data-add='2'] .torn-strip .line:not(:nth-child(2)),
+.prose [data-add='2-7'] .torn-strip .line:not(:nth-child(n + 2):nth-child(-n + 7)),
+.prose [data-add='4-9'] .torn-strip .line:not(:nth-child(n + 4):nth-child(-n + 9)) {
+	opacity: 0.5;
+}
+
+.guide-steps {
+	display: grid;
+	gap: 1.4rem 2.6rem;
+	align-items: start;
+	margin: var(--guide-above) 0 var(--guide-below);
+
+	@media (min-width: 48rem) {
+		grid-template-columns: 11.4rem minmax(0, 1fr);
+	}
+
+	/* The papers' shadows hang past their right edge and a step drifts in from either side, so the window is wider than both. */
+	> .window {
+		align-self: stretch;
+		min-width: 0;
+		margin-inline: -1.1rem -1.8rem;
+		overflow-x: clip;
+
+		@media (max-width: 40rem) {
+			margin-inline: calc(-1 * var(--space-s-l));
+		}
+	}
+}
+
+/* The steps of a guide lie on one spot, so the carousel has nothing to slide and the next one fades in where the last one was. */
+.guide-steps [ui-track] {
+	position: relative;
+	/* The step fading out can be taller than the one that replaces it, and the carousel hides overflow in its own style attribute. */
+	overflow: visible !important;
+	display: grid;
+	align-items: start;
+}
+
 /* The cast shadow hangs 26px past the right edge; a phone's gutter is narrower. */
 @media (max-width: 48rem) {
 	.prose .torn-strip {
 		margin-inline-end: 10px;
+	}
+}
+
+/* On a phone the paper runs from edge to edge, and its shadow falls off the screen. */
+@media (max-width: 40rem) {
+	.prose .torn-strip {
+		margin-inline-end: 0;
 	}
 }
 
@@ -1532,6 +1625,11 @@ html.dark .prose .torn-strip {
 .ink-sheet[data-ink='term-analyzer']::before,
 .ink-sheet[data-ink='term-analyzer']::after {
 	mask-image: url(/card-ink/term-analyzer.svg);
+}
+
+.ink-sheet[data-ink='term-host']::before,
+.ink-sheet[data-ink='term-host']::after {
+	mask-image: url(/card-ink/term-host.svg);
 }
 
 .ink-sheet[data-ink='term-preset']::before,

@@ -1,0 +1,73 @@
+// An app worth a secret key: it asks Google for a map with the pizza place and home on it.
+import GuideWindow from './guide-window.tsui';
+
+export default function GuideDelivery({ url }: { readonly url: string }) @{
+	<GuideWindow url={url} label="An app that shows where your pizza is on a map" again>
+		<div class="delivery">
+			<b>Where is my pizza?</b>
+			<div class="map">
+				<span class="street" style="--x: 30.9; --y: 16; --turn: 74deg" aria-hidden="true">Basil Ave</span>
+				<span class="street" style="--x: 75.4; --y: 70.4; --turn: -11.5deg" aria-hidden="true">Olive Park</span>
+				<i class="home" aria-hidden="true" />
+				<i class="pizza" aria-hidden="true" />
+			</div>
+		</div>
+		<style>
+			.delivery {
+				display: grid;
+				justify-items: center;
+				gap: 0.8rem;
+			}
+
+			.map {
+				position: relative;
+				width: 84cqw;
+				aspect-ratio: 416 / 264;
+				background: url(/examples/ink/guide-delivery-map.svg) 0 0 / 100% 100% no-repeat;
+
+				@container (min-width: 34rem) {
+					width: 45cqw;
+				}
+			}
+
+			.map > :is(i, .street) {
+				position: absolute;
+				left: calc(var(--x) * 1%);
+				top: calc(var(--y) * 1%);
+			}
+
+			i {
+				width: 10.5%;
+				aspect-ratio: 40 / 52;
+				translate: -50% -94%;
+				background: 0 0 / 100% 100% no-repeat;
+			}
+
+			.home {
+				--x: 88.4;
+				--y: 43;
+				background-image: url(/examples/ink/guide-delivery-home.svg);
+			}
+
+			.pizza {
+				--x: 9.8;
+				--y: 63.6;
+				background-image: url(/examples/ink/guide-delivery-pizza.svg);
+			}
+
+			.street {
+				translate: -50% -50%;
+				rotate: var(--turn);
+				color: #2d2a24;
+				font-size: clamp(0.62rem, 1.9cqw, 0.9rem);
+				font-weight: 600;
+				line-height: 1;
+				white-space: nowrap;
+			}
+
+			b {
+				font: 700 clamp(1.4rem, 3.6cqw, 1.8rem) / 1.1 'Joy Elia', sans-serif;
+			}
+		</style>
+	</GuideWindow>
+}

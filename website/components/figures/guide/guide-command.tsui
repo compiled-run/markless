@@ -1,0 +1,10 @@
+// A command inside a sentence, as the reader's own package manager runs it.
+import { commandFor, MANAGERS } from './managers.ts';
+
+export default function GuideCommand({ run }: { /** Written for npm. */ readonly run: string }) @{
+	<span>
+		@for (const manager of MANAGERS; key manager.id) {
+			<code data-for-manager={manager.id}>{commandFor(manager, run)}</code>
+		}
+	</span>
+}

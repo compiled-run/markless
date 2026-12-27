@@ -1,0 +1,73 @@
+// The browser at one step of a guide, drawn with the sign-up page's pen.
+import type { Children } from '@markless/core';
+
+export default function GuideWindow({
+	url,
+	label,
+	again,
+	children,
+}: {
+	readonly url: string;
+	readonly label: string;
+	/** The page has shown this window before: a second drawing of it, so the two are not copies. */
+	readonly again?: boolean;
+	readonly children?: Children;
+}) @{
+	<figure class="guide-window" aria-label={label}>
+		<div class="window" data-again={again ? 'yes' : 'no'}>
+			<p class="url">{url}</p>
+			<div class="view">{children}</div>
+		</div>
+		<style>
+			.guide-window {
+				container-type: inline-size;
+				margin: var(--guide-above) 0 var(--guide-below);
+				font-family: 'Shantell Sans', sans-serif;
+			}
+
+			.window {
+				--u: calc(100cqw / 98);
+				position: relative;
+				aspect-ratio: 98 / 122;
+				background: url(/examples/ink/guide-window-phone.svg) 0 0 / 100% 100% no-repeat;
+			}
+
+			.window[data-again='yes'] {
+				background-image: url(/examples/ink/guide-window-again-phone.svg);
+			}
+
+			.url {
+				position: absolute;
+				left: calc(23.2 * var(--u));
+				top: calc(3.7 * var(--u));
+				width: calc(64 * var(--u));
+				margin: 0;
+				overflow: hidden;
+				font-size: calc(3.3 * var(--u));
+				line-height: calc(5.9 * var(--u));
+				white-space: nowrap;
+				text-overflow: ellipsis;
+			}
+
+			.view {
+				position: absolute;
+				inset: calc(12.5 * var(--u)) calc(4 * var(--u)) calc(4 * var(--u));
+				display: grid;
+				place-content: center;
+				justify-items: center;
+			}
+
+			@container (min-width: 34rem) {
+				.window {
+					--u: calc(100cqw / 188);
+					aspect-ratio: 188 / 88;
+					background-image: url(/examples/ink/guide-window.svg);
+				}
+
+				.window[data-again='yes'] {
+					background-image: url(/examples/ink/guide-window-again.svg);
+				}
+			}
+		</style>
+	</figure>
+}

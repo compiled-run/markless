@@ -1,0 +1,101 @@
+// What the reader sees at their link: the pizza app, ready to be ordered from.
+import { computed, state } from '@markless/core';
+import GuideWindow from './guide-window.tsui';
+
+const TOPPINGS = ['pepperoni', 'mushrooms', 'basil'];
+const PRESSES = [...TOPPINGS.map((each) => `Add ${each}`), 'Order it', 'Order again'];
+
+export default function GuideOrder({ url }: { readonly url: string }) @{
+	let pressed = state(0);
+	const says = computed(() => (pressed === PRESSES.length - 1 ? "It's on its way!" : 'Pizza night'));
+
+	<GuideWindow url={url} label="Your app at its link">
+		<div class="order" data-boxed={pressed === PRESSES.length - 1 ? 'yes' : 'no'}>
+			<div class="art" aria-hidden="true">
+				<i style="background-image: url(/examples/ink/guide-order-pizza.svg)" />
+				@for (const topping of TOPPINGS; key topping) {
+					<i class="topping" style={`background-image: url(/examples/ink/guide-order-${topping}.svg)`} data-on={TOPPINGS.indexOf(topping) < pressed ? 'yes' : 'no'} />
+				}
+				<i class="box" />
+			</div>
+			<div class="words">
+				<b role="status">{says}</b>
+				<button type="button" onClick={() => (pressed = (pressed + 1) % PRESSES.length)}>{PRESSES[pressed]}</button>
+			</div>
+		</div>
+		<style>
+			.order {
+				display: grid;
+				justify-items: center;
+				align-items: center;
+				gap: 1.2rem;
+
+				@container (min-width: 34rem) {
+					grid-template-columns: 36cqw max-content;
+					gap: 6cqw;
+				}
+			}
+
+			.art {
+				position: relative;
+				width: 62cqw;
+				aspect-ratio: 1;
+
+				@container (min-width: 34rem) {
+					width: 36cqw;
+				}
+			}
+
+			i {
+				position: absolute;
+				inset: 0;
+				background: 0 0 / 100% 100% no-repeat;
+			}
+
+			.box {
+				background-image: url(/examples/ink/guide-order-box.svg);
+			}
+
+			.topping[data-on='no'],
+			.order[data-boxed='no'] .box {
+				opacity: 0;
+				scale: 1.35;
+			}
+
+			@media (prefers-reduced-motion: no-preference) {
+				.topping[data-on='yes'],
+				.order[data-boxed='yes'] .box {
+					transition: opacity 0.1s, scale 0.32s cubic-bezier(0.34, 1.56, 0.64, 1);
+				}
+			}
+
+			.words {
+				display: grid;
+				justify-items: center;
+				gap: 0.8rem;
+			}
+
+			b {
+				min-width: 7.4em;
+				font: 700 clamp(1.6rem, 4.4cqw, 2.3rem) / 1.1 'Joy Elia', sans-serif;
+				text-align: center;
+			}
+
+			button {
+				width: 12.4rem;
+				aspect-ratio: 43 / 13;
+				padding: 0 0.5rem 0.45rem 0;
+				border: 0;
+				background: url(/examples/ink/guide-button-wide.svg) 0 0 / 100% 100% no-repeat;
+				color: inherit;
+				font: 500 1.2rem/1 'Shantell Sans', sans-serif;
+				cursor: pointer;
+			}
+
+			button:focus-visible {
+				outline: 2px dashed currentColor;
+				outline-offset: 3px;
+			}
+		</style>
+	</GuideWindow>
+}

@@ -1,0 +1,151 @@
+// A host's sign-up page, redrawn by hand over the real one: the same boxes and words in the same places.
+import HOST_INK from '../hosts/hosts.ink.svg?url';
+import { HOSTS } from '../hosts/hosts.ts';
+import INK from './marks.ink.svg?url';
+import { SIGN_UPS } from './sign-ups.ts';
+
+export default function GuideSignUp({ host, url }: { readonly host: keyof typeof SIGN_UPS; readonly url: string }) @{
+	const { tone } = HOSTS.map((entry) => ({ art: entry.art, tone: 'tone' in entry ? entry.tone : 'var(--ink)' })).find((entry) => entry.art === host)!;
+	const words = SIGN_UPS[host].map((each, at) => ({
+		says: each.says,
+		look: 'look' in each ? each.look : 'plain',
+		from: 'from' in each ? 'right' : 'form',
+		place: `--x: ${each.x}; --y: ${each.y}; --turn: ${((at * 7) % 5) * 0.25 - 0.5}deg`,
+	}));
+
+	<figure class="guide-sign-up" aria-label="The sign-up page, drawn">
+		<div class="page">
+			<p class="url">{url}</p>
+			@for (const mark of ['corner', 'badge']; key mark) {
+				<svg class={mark} style={{ '--history-tone': tone }} aria-hidden="true">
+					<use href={HOST_INK + '#' + host} width="100%" height="100%" />
+				</svg>
+			}
+			@for (const mark of ['apple', 'github']; key mark) {
+				<svg class={mark} aria-hidden="true">
+					<use href={INK + '#' + mark} width="100%" height="100%" />
+				</svg>
+			}
+			@for (const each of words; key each.says) {
+				<p class="words" data-look={each.look} data-from={each.from} style={each.place}>{each.says}</p>
+			}
+		</div>
+		<style>
+			.guide-sign-up {
+				container-type: inline-size;
+				margin: var(--guide-above) 0 var(--guide-below);
+				font-family: 'Shantell Sans', sans-serif;
+			}
+
+			.page {
+				--history-tone-opacity: 0.85;
+				--wide: 530;
+				--form: 36.5;
+				--edge: 18.5;
+				--u: calc(100cqw / var(--wide));
+				position: relative;
+				aspect-ratio: 530 / 940;
+				background: url(/examples/ink/guide-sign-up-cloudflare-phone.svg) 0 0 / 100% 100% no-repeat;
+			}
+
+			.page > * {
+				position: absolute;
+				margin: 0;
+			}
+
+			.url {
+				left: calc(116 * var(--u));
+				top: calc(18.5 * var(--u));
+				font-size: calc(16 * var(--u));
+				line-height: calc(29.5 * var(--u));
+			}
+
+			.words {
+				left: calc((var(--form) + var(--x)) * var(--u));
+				top: calc((var(--y) + 58) * var(--u));
+				font-size: calc(17 * var(--u));
+				font-weight: 500;
+				line-height: 1;
+				white-space: nowrap;
+				translate: 0 -50%;
+				rotate: var(--turn);
+				transform-origin: 0 50%;
+			}
+
+			.words[data-from='right'] {
+				left: calc((var(--wide) - var(--edge) - var(--x)) * var(--u));
+			}
+
+			.words[data-look='title'] {
+				font-size: calc(26.5 * var(--u));
+				font-weight: 800;
+				rotate: calc(var(--turn) / 2);
+			}
+
+			.words[data-look='quiet'] {
+				opacity: 0.65;
+			}
+
+			.words[data-look='send'] {
+				color: var(--on-accent);
+				font-size: calc(19 * var(--u));
+				font-weight: 700;
+			}
+
+			.words[data-look='tiny'] {
+				font-size: calc(12 * var(--u));
+				font-weight: 800;
+			}
+
+			svg {
+				overflow: visible;
+				color: var(--ink);
+			}
+
+			html.dark :is(.corner, .badge) {
+				--history-tone-opacity: 1;
+			}
+
+			.corner {
+				left: calc((var(--form) - 3) * var(--u));
+				top: calc(66 * var(--u));
+				width: calc(60 * var(--u));
+				height: calc(54 * var(--u));
+			}
+
+			.badge {
+				left: calc((var(--form) + 382) * var(--u));
+				top: calc(668 * var(--u));
+				width: calc(42 * var(--u));
+				height: calc(38 * var(--u));
+			}
+
+			.apple,
+			.github {
+				--history-tone: var(--ink);
+				left: calc((var(--form) + 128) * var(--u));
+				top: calc(290 * var(--u));
+				width: calc(24 * var(--u));
+				height: calc(24 * var(--u));
+			}
+
+			.github {
+				top: calc(346 * var(--u));
+			}
+
+			@container (min-width: 34rem) {
+				.page {
+					--wide: 940;
+					--form: 246;
+					--edge: 0;
+					aspect-ratio: 940 / 940;
+					background-image: url(/examples/ink/guide-sign-up-cloudflare.svg);
+				}
+
+				.corner {
+					left: calc(18 * var(--u));
+				}
+			}
+		</style>
+	</figure>
+}

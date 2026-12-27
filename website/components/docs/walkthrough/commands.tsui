@@ -69,6 +69,7 @@ export default function Commands({ kind, only, copy }: { readonly kind: CommandK
 
 			/* One selector per manager in facts.ts MANAGERS; walkthrough.test.ts checks none is missing. */
 			html:not([data-package-manager]) .variant[data-package-manager='npm'],
+			html:is([data-package-manager='nub'], [data-package-manager='vlt']) .variant[data-package-manager='npm'],
 			html[data-package-manager='npm'] .variant[data-package-manager='npm'],
 			html[data-package-manager='pnpm'] .variant[data-package-manager='pnpm'],
 			html[data-package-manager='yarn'] .variant[data-package-manager='yarn'],

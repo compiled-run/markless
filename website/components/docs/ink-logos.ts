@@ -273,7 +273,12 @@ function thickness(r: P[]): number {
 }
 
 function draw(mark: Mark, seed: number): Logo {
-	const rs = rings(SOURCES[mark]).map((r) => r.map(([x, y]) => [PAD + x * SCALE, PAD + y * SCALE] as P));
+	return inkPath(SOURCES[mark], seed, mark in ICONS);
+}
+
+/** Inks a mark drawn on the 24-unit grid. A `fine` one keeps its thin parts thin. */
+export function inkPath(d: string, seed: number, fine = false): Logo {
+	const rs = rings(d).map((r) => r.map(([x, y]) => [PAD + x * SCALE, PAD + y * SCALE] as P));
 	const pen = { w: 4.2, heavy: 0.5, wobble: 0.5, over: 1.2, seed };
 	const ink = rs
 		.map((r, k) => {
@@ -281,7 +286,7 @@ function draw(mark: Mark, seed: number): Logo {
 			const ys = r.map((p) => p[1]);
 			const span = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
 			const w = span < 6 * SCALE ? 2.4 : pen.w;
-			return outline(r, { ...pen, w: mark in ICONS ? Math.min(w, Math.max(1.8, 0.35 * thickness(r))) : w, seed: seed * 17 + k });
+			return outline(r, { ...pen, w: fine ? Math.min(w, Math.max(1.8, 0.35 * thickness(r))) : w, seed: seed * 17 + k });
 		})
 		.join('');
 	const rnd = seeded(seed);

@@ -226,7 +226,7 @@ const steps = {
 			`removed ${stripped.pages} trial pages, ${stripped.tables.cut} trial sound tables (${stripped.tables.deleted} files deleted, the rest still imported by a page's table), ${stripped.sounds.removed} unpicked sound files (kept ${stripped.sounds.kept})`,
 		);
 		writeFileSync(join(SITE, 'tooling/deploy-cover.ts'), 'export const DEPLOYED = true;\n');
-		say('covered Deploying and every section after it with the work in progress sign');
+		say('covered every section after the router with the work in progress sign');
 		rmSync(join(SITE, '.output'), { recursive: true, force: true });
 		const fresh = !existsSync(join(SITE, 'components/docs/code/generated'));
 		let log = await buildSite();
