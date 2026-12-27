@@ -14,6 +14,7 @@ import {
 	walkNode,
 	type FunctionNode,
 } from '../../ast/nodes.ts';
+import { GLOBAL_CONVERSION_FUNCTIONS } from '../../ast/globals.ts';
 import { tsrxNode } from '../../ast/tsrx.ts';
 import { expressionSource, sourceSpan } from '../../ast/source.ts';
 import type { SemanticGraphDependency } from '../../artifacts.ts';
@@ -460,7 +461,7 @@ export function bodyLocalTest(
 		reads,
 		indexOf,
 		state,
-		{ inlineFunctions: reads.some((read) => callsBodyFunction(read, state)) },
+		{ inlineFunctions: reads.some((read) => namesBodyFunction(read, state)) },
 		(definitions, dependencies) =>
 			definitions.length > 0 &&
 			// Nothing the browser can change decides it, so the server's render of it stands.
@@ -608,14 +609,17 @@ export function liftRenderLocalComposite(
 	if (state.currentKeyedRepeatScopeIds.length > 0 || state.currentSharedDefinitionId) return null;
 	if (
 		!isCompositeTemplateExpression(expression, options) &&
+		expression.type !== 'CallExpression' &&
 		!namesNestedTemplateLocal(expression, state)
 	)
 		return null;
 	const readSources = pureCompositeReadSources(expression, state, options);
-	const inlineFunctions = !readSources && callsBodyFunction(expression, state);
-	if (!readSources && !inlineFunctions) return null;
+	if (!readSources && (holdsMarkupOrWrite(expression) || callsUnseenFunction(expression, state))) return null;
+	const inlineFunctions = !readSources || namesBodyFunction(expression, state);
 	const inlined = inlineRenderLocals(expression, state, { inlineFunctions });
-	if (inlined.kind !== 'inlined' || inlined.definitions.length === 0) return null;
+	if (inlined.kind !== 'inlined') return null;
+	// Nothing to splice and readable as it is: the composite reader has already answered for it.
+	if (readSources && inlined.definitions.length === 0) return null;
 	if (
 		inlineFunctions &&
 		inlined.definitions.some((definition) => writesOutside(definition, state))
@@ -632,7 +636,9 @@ export function liftRenderLocalComposite(
 		for (const definition of new Set(inlined.definitions))
 			collectDefinitionReads(definition, state);
 	// A spliced function has no body to run in, so the update record carries the spliced call.
-	return lifted && inlineFunctions ? { ...lifted, splicedSource: inlined.source } : lifted;
+	return lifted && inlineFunctions && inlined.definitions.length > 0
+		? { ...lifted, splicedSource: inlined.source }
+		: lifted;
 }
 
 /** Markup values and writes each have their own diagnostic. */
@@ -646,15 +652,29 @@ export const holdsMarkupOrWrite = (expression: Node): boolean =>
 			(node.type === 'UnaryExpression' && node.operator === 'delete'),
 	);
 
-// `label(count)` naming a function declared in the component body: the call runs its spliced definition.
-export function callsBodyFunction(expression: Node, state: WalkState): boolean {
+// `label(count)` calls a function declared in the component body and `rows.filter(isDone)` hands one over: its definition is spliced.
+export function namesBodyFunction(expression: Node, state: WalkState): boolean {
 	let found = false;
 	walkNode(expression, (candidate) => {
-		if (candidate.type !== 'CallExpression' || candidate.callee.type !== 'Identifier') return;
-		const binding = bindingAt(candidate.callee, state);
-		if (binding && binding.scope.kind !== 'module') found = true;
+		if (found || candidate.type !== 'Identifier') return;
+		const binding = bindingAt(candidate, state);
+		found =
+			!!binding && binding.scope.kind !== 'module' && declaredFunction(binding, state.semantic()) !== null;
 	});
 	return found;
+}
+
+// `board.actions[0]()` runs a function held in a value, and an undeclared name could be any function: either may read anything.
+function callsUnseenFunction(expression: Node, state: WalkState): boolean {
+	return hasNode(expression, (node) => {
+		if (node.type !== 'CallExpression') return false;
+		let callee = unwrapTypeAssertion(node.callee);
+		while (callee.type === 'ParenthesizedExpression') callee = unwrapTypeAssertion(callee.expression);
+		if (isFunctionNode(callee)) return false;
+		if (callee.type === 'Identifier')
+			return bindingAt(callee, state) === null && !GLOBAL_CONVERSION_FUNCTIONS.has(callee.name);
+		return callee.type !== 'MemberExpression' || callee.computed;
+	});
 }
 
 // A spliced function that assigns a name it did not declare would write from inside a render.

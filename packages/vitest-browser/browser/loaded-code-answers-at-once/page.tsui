@@ -1,0 +1,22 @@
+import { state } from '@markless/core';
+
+type Item = { readonly id: number; n: number };
+
+function Row({ item }: { item: Item }) @{
+	let opened = state(0);
+	<li><b data-row>{item.n}</b><button type="button" onClick={() => opened++}>{opened}</button></li>
+}
+
+function Fresh({ item }: { item: Item }) @{
+	<li>{item.n}</li>
+}
+
+export default function Page() @{
+	let items = state<Item[]>([{ id: 1, n: 1 }]);
+	<main>
+		<button type="button" data-more onClick={() => (items = items.map((item) => ({ ...item, n: item.n + 1 })))}>more</button>
+		<output>{items[0].n}</output>
+		<ul>@for (const item of items; key item.id) { <Row item={item} /> }</ul>
+		<ul>@for (const item of items; key item.id) { <Fresh item={item} /> }</ul>
+	</main>
+}
