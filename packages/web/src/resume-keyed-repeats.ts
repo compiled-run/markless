@@ -778,7 +778,7 @@ function elementChildren(element: ResumeDomElement): ResumeDomElement[] {
 	return elementsOf(pageNodes(element));
 }
 // An unserializable value compares by identity.
-export function textOf(value: unknown) {
+function textOf(value: unknown) {
 	try {
 		return JSON.stringify(value, (_, v) => (typeof v === 'bigint' ? `${v}n` : v instanceof Map || v instanceof Set ? [...v] : v));
 	} catch {
@@ -814,6 +814,6 @@ function slotReadGroups(repeat: ResumeKeyedRepeatRecord): SlotRead[][] {
 		),
 	);
 }
-export function rowSlotReads(repeat: ResumeKeyedRepeatRecord) {
+function rowSlotReads(repeat: ResumeKeyedRepeatRecord) {
 	return slotReadGroups(repeat).flat();
 }

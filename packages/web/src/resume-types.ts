@@ -174,12 +174,11 @@ export type ResumeArmRange = Pick<ResumeAsyncBoundaryRecord, 'id' | 'startAnchor
 export type ResumeRowRoot = ResumeDomElement | ResumeDomComment;
 export type ResumeBehaviorRecord = ProtocolViewPayload['behaviors'][number];
 export type ResumeKeyedRepeatRecord = NonNullable<ProtocolViewPayload['keyedRepeats']>[number] & {
-	/** What an arm's render read for these rows, by position, so it survives the ids being spelled for the page (fns/drawn-rows.ts). */
-	drawn?: {
-		readonly items?: ReadonlyArray<unknown> | undefined;
-		readonly slots: ReadonlyArray<unknown>;
-		readonly painted: typeof import('./fns/drawn-rows.ts').paintedAsDrawn;
-	};
+	/** The state an arm's render drew this list and those in its rows from; answers once (fns/drawn-rows.ts). */
+	readonly drawn?: (
+		graph: Pick<RuntimeGraph, 'read'>,
+		records: ReadonlyArray<ResumeKeyedRepeatRecord>,
+	) => PaintSnapshot | undefined;
 };
 /** A row's element, or what a ranged row holds between its comments. */
 export type ResumeRowContent = Pick<ResumeDomElement, 'nodeType' | 'childNodes'>;

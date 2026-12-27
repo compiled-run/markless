@@ -55,12 +55,15 @@ for (const [when, wait] of Object.entries(waits)) {
 			test(`${name}: a press ${when} again changes ${what}`, async () => {
 				const container = (await draw()).container as HTMLElement;
 				// One press ahead, so the next one writes in its own task.
+				const drawn = texts(container);
 				press(container, button);
-				await pause(100);
+				await expect.poll(() => texts(container)).not.toEqual(drawn);
 				const hidden = landing(container, () => texts(container).length === 0);
 				press(container, '[data-again]');
 				await hidden;
-				await landing(container, () => texts(container).length > 0);
+				const landed = landing(container, () => texts(container).length > 0);
+				press(container, '[data-ready]');
+				await landed;
 				await wait();
 				press(container, button);
 				await expect.poll(() => texts(container)).toEqual(want);

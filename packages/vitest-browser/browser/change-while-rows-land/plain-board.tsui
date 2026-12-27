@@ -6,10 +6,8 @@ export default function PlainBoard() @{
 	let groups = state([{ key: 'one', rows: [{ id: 'a' }] }]);
 
 	<section>
-		<button type="button" data-again onClick={() => {
-			phase = 'loading';
-			setTimeout(() => (phase = 'ready'), 20);
-		}}>Load again</button>
+		<button type="button" data-again onClick={() => (phase = 'loading')}>Load again</button>
+		<button type="button" data-ready onClick={() => (phase = 'ready')}>Show the rows</button>
 		<button type="button" data-relabel onClick={() => (label = label + '!')}>Relabel</button>
 		<button type="button" data-change onClick={() => (groups = [{ key: 'one', rows: [...groups[0]!.rows, { id: 'more ' + groups[0]!.rows.length }] }])}>Change</button>
 		@switch (phase) {

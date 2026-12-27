@@ -1,15 +1,14 @@
 import type { RuntimeGraph } from '@markless/runtime';
-import { rowSlotReads, textOf } from '../resume-keyed-repeats.ts';
-import type { PaintSnapshot, ResumeArmRecordSet, ResumeKeyedRepeatRecord, SlotRead } from '../resume-types.ts';
+import { itemCopy, movedSincePaint } from '../resume-keyed-repeats.ts';
+import type { ResumeArmRecordSet, ResumeKeyedRepeatRecord } from '../resume-types.ts';
 
 type Graph = Pick<RuntimeGraph, 'read'>;
 type Owned = ReadonlyArray<{ readonly graphNodeId: string }>;
+type Drawn = NonNullable<ResumeKeyedRepeatRecord['drawn']>;
+/** What one list's rows show, in the order its slots read it, since its ids are spelled for the page only later. */
+type Note = { readonly shown: ReadonlyArray<unknown>; readonly items?: ReadonlyArray<unknown> | undefined };
 
-function readText(graph: Graph, { graphNodeId, path }: SlotRead) {
-	try {
-		return textOf(graph.read(graphNodeId, path));
-	} catch {}
-}
+const notes = new WeakMap<Drawn, Note>();
 
 /** Notes on each list an `@if` or `@switch` arm drew what its rows show, so a write made before they are wired reaches them. */
 export function marklessNoteDrawnRows<
@@ -19,34 +18,47 @@ export function marklessNoteDrawnRows<
 	if (!armRecords?.keyedRepeats) return rendered;
 	// The arm's own values are absent or stale until it registers.
 	const owned = new Set([...cells, ...computed].map((each) => each.graphNodeId));
+	const drawn = paintedAsDrawn();
 	const keyedRepeats = armRecords.keyedRepeats.map((repeat) => {
 		const { collectionGraphNodeId: node, collectionPath, enclosingRow } = repeat;
 		const items = node && !enclosingRow && !owned.has(node) && graph.read(node, collectionPath);
-		return {
-			...repeat,
-			drawn: {
-				slots: rowSlotReads(repeat).map((read) => readText(graph, read)),
-				items: Array.isArray(items) ? items : undefined,
-				painted: paintedAsDrawn,
-			},
-		};
+		const own: Drawn = (...input) => drawn(...input);
+		notes.set(own, { shown: shownBy(repeat, graph), items: Array.isArray(items) ? items : undefined });
+		return { ...repeat, drawn: own };
 	});
 	return { ...rendered, armRecords: { ...armRecords, keyedRepeats } };
 }
 
-/** The state `records` were drawn from. Taken once: rows wired again later stand as the page then shows them. */
-export function paintedAsDrawn(graph: Graph, records: ReadonlyArray<ResumeKeyedRepeatRecord>): PaintSnapshot {
-	const slots = new Map<string, unknown>();
-	const collections = new Map<string, ReadonlyArray<unknown>>();
-	for (const record of records) {
-		const { drawn } = record;
-		if (!drawn) continue;
-		if (drawn.items) collections.set(record.id, drawn.items);
-		rowSlotReads(record).forEach((read, at) => slots.set(JSON.stringify(read), drawn.slots[at]));
-		delete record.drawn;
-	}
-	return {
-		moved: (read) => slots.has(JSON.stringify(read)) && slots.get(JSON.stringify(read)) !== readText(graph, read),
-		collections,
+function shownBy(repeat: ResumeKeyedRepeatRecord, graph: Graph): ReadonlyArray<unknown> {
+	const shown: unknown[] = [];
+	const read: Graph['read'] = (graphNodeId, path) => {
+		let value: unknown;
+		try {
+			value = itemCopy(graph.read(graphNodeId, path));
+		} catch {}
+		shown.push(value);
+		return value;
+	};
+	movedSincePaint({ read }, [repeat]);
+	return shown;
+}
+
+/** Answers once: rows wired again later stand as the page then shows them. */
+function paintedAsDrawn(): Drawn {
+	let taken = false;
+	return (graph, records) => {
+		if (taken) return;
+		taken = true;
+		const noted = records.flatMap((record) => {
+			const note = record.drawn && notes.get(record.drawn);
+			return note ? [{ record, note }] : [];
+		});
+		const shown = noted.flatMap(({ note }) => note.shown);
+		// The first read of each slot answers what the rows show, every later one what the page holds.
+		const read: Graph['read'] = (...at) => (shown.length ? shown.shift() : graph.read(...at));
+		return {
+			moved: movedSincePaint({ read }, noted.map(({ record }) => record)),
+			collections: new Map(noted.flatMap(({ record, note }) => (note.items ? [[record.id, note.items] as const] : []))),
+		};
 	};
 }
