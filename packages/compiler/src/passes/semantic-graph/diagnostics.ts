@@ -2848,6 +2848,24 @@ export function asyncCatchWithoutTryDiagnostic(input: {
 	};
 }
 
+export function htmlCommentShownDiagnostic(primarySpan: SourceSpan): SemanticGraphDiagnostic {
+	return {
+		code: 'MARKLESS_HTML_COMMENT_SHOWN',
+		severity: 'warning',
+		phase: 'semantic-graph',
+		title: 'An HTML comment shows on the page as text',
+		message: 'HTML comments show on the page as text. Write `{/* note */}`.',
+		why: 'A .tsui file has no HTML comments: `<!--` between elements is ordinary text, and the elements and `{}` inside it are still used. Everyone who opens the page can read the note.',
+		primarySpan,
+		passId: 'tsrx-semantic-graph',
+		artifactKeys: ['semanticGraph'],
+		suggestions: [
+			{ message: "To show `<!--` on the page on purpose, write `{'<!--'}`." },
+		],
+		docsUrl: 'https://markless.dev/errors/MARKLESS_HTML_COMMENT_SHOWN',
+	};
+}
+
 // A braced plain `else` after an @if arm stops the parser (TSUI1009), so it is named at the parse.
 export function branchElseSpellingParseDiagnostic(input: {
 	readonly span: SourceSpan | undefined;
