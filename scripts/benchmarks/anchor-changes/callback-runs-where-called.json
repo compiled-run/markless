@@ -103,24 +103,14 @@
 		{
 			"surface": "perf-guards",
 			"path": [
-				"runtimeModules",
-				"web/ssr-data/renderer"
-			],
-			"delta": 57,
-			"reason": "a callback prop runs where it is called, so the press that calls it carries the caller's captures with it; the module that calls back loads only where a callback is bound",
-			"date": "2026-12-24"
-		},
-		{
-			"surface": "perf-guards",
-			"path": [
 				"loadWeight",
 				"linux-x64",
 				"bench /",
 				"jsGzipBytes"
 			],
-			"delta": 36,
+			"delta": 41,
 			"reason": "a callback prop runs where it is called, so the press that calls it carries the caller's captures with it; the module that calls back loads only where a callback is bound",
-			"date": "2026-12-24"
+			"date": "2026-12-27"
 		},
 		{
 			"surface": "perf-guards",
@@ -130,9 +120,9 @@
 				"bench /records",
 				"jsGzipBytes"
 			],
-			"delta": 36,
+			"delta": 41,
 			"reason": "a callback prop runs where it is called, so the press that calls it carries the caller's captures with it; the module that calls back loads only where a callback is bound",
-			"date": "2026-12-24"
+			"date": "2026-12-27"
 		},
 		{
 			"surface": "perf-guards",
@@ -142,9 +132,9 @@
 				"bench /settings",
 				"jsGzipBytes"
 			],
-			"delta": 36,
+			"delta": 41,
 			"reason": "a callback prop runs where it is called, so the press that calls it carries the caller's captures with it; the module that calls back loads only where a callback is bound",
-			"date": "2026-12-24"
+			"date": "2026-12-27"
 		},
 		{
 			"surface": "perf-guards",
@@ -154,9 +144,9 @@
 				"docs /",
 				"jsGzipBytes"
 			],
-			"delta": -286,
+			"delta": -151,
 			"reason": "a callback prop runs where it is called, so the press that calls it carries the caller's captures with it; the module that calls back loads only where a callback is bound",
-			"date": "2026-12-24"
+			"date": "2026-12-27"
 		},
 		{
 			"surface": "perf-guards",
@@ -166,9 +156,9 @@
 				"docs /concepts/state",
 				"jsGzipBytes"
 			],
-			"delta": -900,
+			"delta": -317,
 			"reason": "a callback prop runs where it is called, so the press that calls it carries the caller's captures with it; the module that calls back loads only where a callback is bound",
-			"date": "2026-12-24"
+			"date": "2026-12-27"
 		},
 		{
 			"surface": "perf-guards",
@@ -178,33 +168,45 @@
 				"docs /ui/accordion",
 				"jsGzipBytes"
 			],
-			"delta": 862,
+			"delta": 932,
 			"reason": "a callback prop runs where it is called, so the press that calls it carries the caller's captures with it; the module that calls back loads only where a callback is bound",
-			"date": "2026-12-24"
+			"date": "2026-12-27"
 		},
 		{
 			"surface": "perf-guards",
 			"path": [
 				"loadWeight",
 				"linux-x64",
-				"docs / playground",
+				"docs / scroll",
 				"jsGzipBytes"
 			],
-			"delta": 270,
+			"delta": 173,
 			"reason": "a callback prop runs where it is called, so the press that calls it carries the caller's captures with it; the module that calls back loads only where a callback is bound",
-			"date": "2026-12-24"
+			"date": "2026-12-27"
 		},
 		{
 			"surface": "perf-guards",
 			"path": [
 				"loadWeight",
 				"linux-x64",
-				"docs /concepts/state playground",
+				"docs /concepts/state scroll",
 				"jsGzipBytes"
 			],
-			"delta": 115,
+			"delta": 175,
 			"reason": "a callback prop runs where it is called, so the press that calls it carries the caller's captures with it; the module that calls back loads only where a callback is bound",
-			"date": "2026-12-24"
+			"date": "2026-12-27"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"mdx /docs/getting-started",
+				"jsGzipBytes"
+			],
+			"delta": 45,
+			"reason": "a callback prop runs where it is called, so the press that calls it carries the caller's captures with it; the module that calls back loads only where a callback is bound",
+			"date": "2026-12-27"
 		}
 	]
 }
