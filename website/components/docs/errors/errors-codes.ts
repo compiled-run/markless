@@ -1685,6 +1685,17 @@ export const errorCodes: Readonly<
 		allow: false,
 		load: () => import('./entries/MARKLESS_MDX_RENDER_DATA_ROOT_MISSING.ts'),
 	},
+	MARKLESS_MIXED_VERSIONS: {
+		description: 'A Markless build tooling warning from @markless/bundler.',
+		internal: true,
+		guide: false,
+		before: false,
+		example: false,
+		why: false,
+		suggestion: false,
+		allow: false,
+		load: () => import('./entries/MARKLESS_MIXED_VERSIONS.ts'),
+	},
 	MARKLESS_MODULE_INSTANCE_DIVERGENT_HANDLERS: {
 		description:
 			'This module-scope instance would become one instance per handler: a Markless build error.',

@@ -2,7 +2,7 @@
 import type { ErrorIndex } from './types.ts';
 
 export const errorIndex: ErrorIndex = {
-	total: 382,
+	total: 383,
 	guided: 72,
 	groups: [
 		{
@@ -2714,6 +2714,14 @@ export const errorIndex: ErrorIndex = {
 					kind: 'runtime error',
 					guided: false,
 					words: 'markless failed while the page ran markless_runtime_error a markless runtime error from @markless/web.',
+				},
+				{
+					code: 'MARKLESS_MIXED_VERSIONS',
+					title: 'Markless packages of different versions are installed',
+					chip: 'warning',
+					kind: 'build warning',
+					guided: false,
+					words: 'markless packages of different versions are installed markless_mixed_versions a markless build tooling warning from @markless/bundler.',
 				},
 				{
 					code: 'MARKLESS_CATCH_ERROR_FIELD_LOST',
