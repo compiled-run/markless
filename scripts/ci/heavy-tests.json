@@ -200,6 +200,7 @@
 		"packages/router/test/vite/handler-saves-and-prop-branches.test.ts",
 		"packages/router/test/vite/handles-after-navigation.test.ts",
 		"packages/router/test/vite/hash-route-settle.test.ts",
+		"packages/router/test/vite/idle-link-speed-built.test.ts",
 		"packages/router/test/vite/idle-links-at-once-built.test.ts",
 		"packages/router/test/vite/idle-wake-refresh.test.ts",
 		"packages/router/test/vite/if-arm-guard.test.ts",

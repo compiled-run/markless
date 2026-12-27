@@ -508,6 +508,12 @@ A network is fast when the browser reports no slower link than
 `effectiveType: '4g'` (or reports nothing) and the page's own downloads
 crossed it at Slow 4G speed (250 kB/s) or better; with too few bytes measured
 to tell, only a browser reporting `'4g'` counts as fast.
+It is measured again at the first idle moment of each page shown, from what
+arrived since the last look, with no request of its own. After the landing only
+code, styles and images can show it slow: a streamed page or an app's own
+request takes the server's time too. Under 64 KB, a later page's downloads show
+it fast only when they reach that speed with their wait for the server counted.
+With too few bytes to tell, the last measured answer stands.
 `prefetch: false` (or `'none'`) fetches nothing early.
 
 Never early, whatever the config says: under Save-Data, in a hidden tab, to an
