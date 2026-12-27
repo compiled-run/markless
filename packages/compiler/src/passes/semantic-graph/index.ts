@@ -41,7 +41,6 @@ import {
 } from './response-statements.ts';
 import {
 	componentsWithBehaviorCallbacks, componentsWithBehaviors,
-	componentsWithBlockingTry,
 	componentsWithBlocks,
 	componentsWithEditRecords,
 	componentsWithRowBehaviors,
@@ -54,7 +53,8 @@ import {
 	componentsSeedingShared,
 	componentsWithWidgets,
 	placesComponentWithBlocks,
-	tryHoldsBlockingTry,
+	innerWaits,
+	type InnerWaits,
 } from './idle-records.ts';
 import { collectComponentPropSpends, collectElementRosterCounts } from './roster-count.ts';
 import { collectElementRosterPositions } from './roster-position.ts';
@@ -136,7 +136,7 @@ import { inlineNestedTemplateLocals } from './render-local-inline.ts';
 import { collectDirectEvalDiagnostics } from './direct-eval.ts';
 import { collectRenderPropCallDiagnostics } from './render-prop-calls.ts';
 import { parameterPropertyDiagnostics } from './parameter-properties.ts';
-import { mintAsyncBoundaryGates, resolveBoundaryRunners } from '../public-render/boundary-runner.ts';
+import { mintAsyncBoundaryGates, mintGatesForInnerWaits, resolveBoundaryRunners } from '../public-render/boundary-runner.ts';
 import { pairRowCollectionsWithRowValues } from './row-collection-pairs.ts';
 import { componentsWithRejectingHandlers, keepRejectingChildCatches } from './rejecting-handlers.ts';
 import {
@@ -359,6 +359,8 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 		absentComponents,
 		scriptRenderedExports: input.scriptRenderedExports,
 	});
+	const waits = innerWaits(graph, input.importedModuleInterfaces);
+	mintGatesForInnerWaits(graph, waits.showing);
 	collectSubtreeRootDiagnostics(state);
 	collectSplitSubtreeDiagnostics(state);
 	const childrenAlways = childrenAlwaysFacts({
@@ -410,13 +412,12 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 	const propSpends = collectComponentPropSpends(state);
 	const handlerProps = moduleHandlerProps(state);
 	const rejectingHandlers = componentsWithRejectingHandlers(graph, input.importedModuleInterfaces);
-	const planes = moduleAsyncPlanes(graph, input.importedModuleInterfaces);
+	const planes = moduleAsyncPlanes(graph, input.importedModuleInterfaces, waits);
 	const idleComponents = componentsWithIdleRecords(graph, input.importedModuleInterfaces);
 	const editComponents = componentsWithEditRecords(graph, input.importedModuleInterfaces);
 	const overlayComponents = componentsWithOverlays(graph, input.importedModuleInterfaces);
 	const blockComponents = componentsWithBlocks(graph, input.importedModuleInterfaces);
 	const pendingArmComponents = componentsWithPendingArms(graph, input.importedModuleInterfaces);
-	const blockingTryComponents = componentsWithBlockingTry(graph, input.importedModuleInterfaces);
 	const behaviorComponents = componentsWithBehaviors(graph, state.attachComponentNames, input.importedModuleInterfaces);
 	const rowBehaviorComponents = componentsWithRowBehaviors(graph, state.rowAttachComponentNames, input.importedModuleInterfaces);
 	const behaviorCallbackComponents = componentsWithBehaviorCallbacks(
@@ -537,7 +538,7 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 						...(editComponents.has(component.name) ? { editRecords: true as const } : {}),
 						...(overlayComponents.has(component.name) ? { overlayRecords: true as const } : {}),
 						...(pendingArmComponents.has(component.name) ? { pendingArms: true as const } : {}),
-						...(blockingTryComponents.has(component.name) ? { blockingTry: true as const } : {}),
+						...(waits.components.has(component.name) ? { blockingTry: true as const } : {}),
 						...(blockComponents.has(component.name) ? { blocks: true as const } : {}),
 						...(behaviorComponents.has(component.name) ? { behaviorRecords: true as const } : {}),
 						...(rowBehaviorComponents.has(component.name) ? { rowBehaviors: true as const } : {}),
@@ -1105,6 +1106,7 @@ function addressStepsField(steps: ModuleGraphInterfaceElementCount): {
 function moduleAsyncPlanes(
 	graph: SemanticGraphArtifact,
 	imported: Readonly<Record<string, ModuleGraphInterfaceArtifact>> | undefined,
+	waits: InnerWaits,
 ): ModuleAsyncPlanes | undefined {
 	const computed = graph.graphBindings.filter((binding) => binding.kind === 'computed');
 	const fromImports = Object.values(imported ?? {}).map((module) => module?.asyncPlanes ?? {});
@@ -1124,7 +1126,7 @@ function moduleAsyncPlanes(
 		[...resolveBoundaryRunners(graph).values()].some((runner) =>
 			showsAsyncChain(bindings, runner.reads.map((read) => read.graphNodeId)),
 		);
-	const blocking = fromImports.some((planes) => planes.blocking) || tryHoldsBlockingTry(graph, imported);
+	const blocking = fromImports.some((planes) => planes.blocking) || waits.boundaryIds.size > 0;
 	const unsent =
 		fromImports.some((planes) => planes.unsent) ||
 		graph.componentEdges.some(
