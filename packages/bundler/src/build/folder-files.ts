@@ -30,10 +30,14 @@ async function run(entry: string, plugins: Plugin[], writeTo?: string): Promise<
 	}
 }
 
-/** Every file below a folder, sorted, by its path from there; none when there is no such folder. */
-export async function listFiles(folder: string): Promise<string[]> {
+/**
+ * Every file below a folder, sorted, by its path from there; none when there is no such folder.
+ * With Vite glob patterns only what they name, without node_modules and hidden files.
+ */
+export async function listFiles(folder: string, patterns?: readonly string[]): Promise<string[]> {
 	let listed = '';
-	await run("export default import.meta.glob('/**', { exhaustive: true });", [
+	const glob = patterns ? JSON.stringify(patterns) : "'/**', { exhaustive: true }";
+	await run(`export default import.meta.glob(${glob});`, [
 		{ name: 'markless:listed', resolveId: (id) => (id === ENTRY ? null : { id, external: true }) },
 		viteImportGlobPlugin({ root: resolve(folder) }),
 		{
@@ -87,6 +91,20 @@ export async function readTextFiles(files: readonly string[]): Promise<Map<strin
 		if (text !== undefined) texts.set(file, text);
 	}
 	return texts;
+}
+
+/** Like `readTextFiles`, but leaves out a file that is not readable text instead of failing. */
+export async function readableTextFiles(
+	files: readonly string[],
+): Promise<ReadonlyMap<string, string>> {
+	try {
+		return await readTextFiles(files);
+	} catch {
+		const alone = await Promise.all(
+			files.map((file) => readTextFiles([file]).catch(() => new Map<string, string>())),
+		);
+		return new Map(alone.flatMap((texts) => [...texts]));
+	}
 }
 
 /** Writes files into a folder, by their path from there. */
