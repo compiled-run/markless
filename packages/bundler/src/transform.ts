@@ -1230,7 +1230,7 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 		ownerFilePathSymbols,
 		closurePlanRoutes,
 	});
-	const positions = input.dev ? takeAuthoredMarks(emittedSource) : undefined;
+	const positions = input.authoredPositions ? takeAuthoredMarks(emittedSource) : undefined;
 	const placed =
 		positions &&
 		positions.origins.length > 0 &&
@@ -1971,6 +1971,7 @@ type CompiledTransformInput = Pick<
 	| 'routeModule'
 	| 'buildResults'
 	| 'dev'
+	| 'authoredPositions'
 >;
 
 /** The compiler input a transform compiles; anything else that only needs a module's interface asks for the same one. */
@@ -2005,7 +2006,7 @@ export function transformCompileInput(input: CompiledTransformInput): CompileTsr
 		// 'never' is the consumer posture (MARKLESS_CONSUMER_BUILD); the lab
 		// default 'auto' keeps the authored-source strings for dev tooling.
 		omitAuthoredSource: normalizeExecutionLogMode(input.executionLog) === 'never',
-		...(input.dev ? { authoredPositions: true } : {}),
+		...(input.authoredPositions ? { authoredPositions: true } : {}),
 	};
 }
 

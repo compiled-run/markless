@@ -105,7 +105,10 @@ export interface TransformTsrxModuleInput {
 	source: string;
 	/** The text of another module, for an error that points into it. */
 	textOf?: (file: string) => Promise<string | undefined>;
+	/** Development-shaped output, which a build asks for too, for the page it renders. */
 	dev?: boolean;
+	/** Keeps the lines the code was written on. Only a dev server asks: a build would compile each page again for it. */
+	authoredPositions?: boolean;
 	importedModuleInterfaces?: SemanticGraphInput['importedModuleInterfaces'];
 	importedModuleConstants?: SemanticGraphInput['importedModuleConstants'];
 	importedFunctionWrites?: SemanticGraphInput['importedFunctionWrites'];
