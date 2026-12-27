@@ -25,7 +25,7 @@ import type {
 	ResumeRuntimeInput,
 	PaintSnapshot,
 } from './resume-types.ts';
-import { PROTOCOL_PROPS_GRAPH_NODE_ID, type ProtocolStatePayload } from '@markless/serializer';
+import { PROTOCOL_PROPS_GRAPH_NODE_ID, protocolInstancePath, type ProtocolStatePayload } from '@markless/serializer';
 
 // D1 tier 4: commitArm replaces the DOM range between an async boundary's
 // comment-anchor pair with freshly rendered arm content and re-registers the
@@ -344,11 +344,13 @@ function assertNativeArmRecordHosts(update: ArmCommitUpdate): void {
 		for (const record of records)
 			if (!elements.has(record.hostNodeId))
 				throw armRecordHostMissingError(record.hostNodeId, 'native');
-	// A list whose parent an @if arm renders is its branch's to wire.
-	const armLists = (update.armRecords.branches ?? []).flatMap((branch) => (branch.armRecords ?? []).flatMap((arm) => arm.repeatParents ?? []));
-	const repeat = (update.armRecords.keyedRepeats ?? []).find(
-		(record) => !elements.has(record.parentHostNodeId) && !armLists.some((list) => list.repeatId === record.id),
-	);
+	const branches = update.armRecords.branches ?? [];
+	// A list whose parent an @if arm renders is its branch's to wire; an arm that has to run brings its own records when it shows.
+	const armLists = branches.flatMap((branch) => (branch.armRecords ?? []).flatMap((arm) => arm.repeatParents ?? []));
+	const waits = ({ id }: ResumeKeyedRepeatRecord) =>
+		armLists.some((list) => list.repeatId === id) ||
+		branches.some((branch) => branch.escalates && protocolInstancePath(branch.id) === protocolInstancePath(id));
+	const repeat = (update.armRecords.keyedRepeats ?? []).find((record) => !elements.has(record.parentHostNodeId) && !waits(record));
 	if (repeat) throw armRecordHostMissingError(repeat.parentHostNodeId, 'keyed repeat');
 }
 

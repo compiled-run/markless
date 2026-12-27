@@ -1,0 +1,5 @@
+import type { Children } from '@markless/core';
+
+export default function Panel({ children }: { readonly children: Children }) @{
+	<ul>{children}</ul>
+}
