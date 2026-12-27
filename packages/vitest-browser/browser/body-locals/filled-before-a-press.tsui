@@ -1,0 +1,39 @@
+import { state } from '@markless/core';
+
+const numbers = () => [4, 6];
+
+export default function FilledBeforeAPress() @{
+	let open = state(false);
+	let extra = state(1);
+	let seen = state('-');
+
+	const items = numbers();
+	const list: number[] = [];
+	list.push(3);
+	const early = list.length;
+	for (const item of items) if (items.includes(item)) list.push(item);
+	list.push(extra);
+	const sorted = [...list];
+	sorted.sort((a, b) => a - b);
+	const names = new Map<string, number>();
+	names.set('a', 8);
+	const box: { value?: number } = {};
+	if (list.length > 2) box.value = 7;
+	const readByName = () => (seen = `${early} ${list.join()} ${sorted.join()}`);
+
+	<main>
+		<button data-extra onClick={() => extra++}>more</button>
+		<button data-open onClick={() => (open = !open)}>open</button>
+		<button data-name onClick={readByName}>name</button>
+		<button data-inline onClick={() => (seen = `${names.get('a')} ${box.value} ${list.length}`)}>inline</button>
+		<b data-seen>{seen}</b>
+		@if (open) {
+			<section>
+				<b data-late title={list.join()}>{list.length}</b>
+				<button data-arm onClick={() => (seen = list.join())}>arm</button>
+			</section>
+		} @else {
+			<b data-closed>{list.join()}</b>
+		}
+	</main>
+}

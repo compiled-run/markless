@@ -68,6 +68,7 @@ import type {
 import {
 	MARKLESS_VIRTUAL_PREFIX,
 	PLAIN_EXPORT_IMPORTS_META,
+	SERVER_ONLY_PROP_READS_META,
 	SMALL_SYMBOL_DIRECT_LOAD_LIMIT,
 	demandsOverlay,
 	emitOverlayLoaderInstall,
@@ -1132,6 +1133,13 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 			binding.initialValue,
 		);
 	});
+	const serverOnlyPropReads = compiled.semanticGraph.serverOnlyProps?.flatMap(
+		({ propName, reads, wholeRead, watchedCall }) =>
+			reads.length > 0 || wholeRead
+				? [{ propName, reads, ...(wholeRead && { wholeRead }), ...(watchedCall && { watchedCall }) }]
+				: [],
+	);
+	const plainExportImports = compiled.publicRenderModule.plainExports?.importSources;
 	const emittedSource = emitSourceModule({
 		filename: input.filename,
 		dev: input.dev,
@@ -1157,12 +1165,7 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 		executionLog: input.executionLog,
 		headInjections: headInjections.length > 0 ? headInjections : undefined,
 		storageSeeds: storageSeeds.length > 0 ? storageSeeds : undefined,
-		serverOnlyPropReads: compiled.semanticGraph.serverOnlyProps?.flatMap(
-			({ propName, reads, wholeRead }) =>
-				reads.length > 0 || wholeRead
-					? [{ propName, reads, ...(wholeRead && { wholeRead }) }]
-					: [],
-		),
+		serverOnlyPropReads,
 		storageSeedImports: importedStorageSeedSources(
 			compiled.semanticGraph.componentEdges,
 			input.importedModuleInterfaces,
@@ -1245,10 +1248,11 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 	return {
 		code: placed ? placed.source : styleImport + (await stripEmittedTypes(emittedSource, input.filename)),
 		map: placed ? placed.map : null,
-		...(compiled.publicRenderModule.plainExports?.importSources.length
+		...(plainExportImports?.length || serverOnlyPropReads?.length
 			? {
 					meta: {
-						[PLAIN_EXPORT_IMPORTS_META]: compiled.publicRenderModule.plainExports.importSources,
+						...(plainExportImports?.length && { [PLAIN_EXPORT_IMPORTS_META]: plainExportImports }),
+						...(serverOnlyPropReads?.length && { [SERVER_ONLY_PROP_READS_META]: serverOnlyPropReads }),
 					},
 				}
 			: {}),
@@ -1571,6 +1575,7 @@ async function prerenderDataModuleSource(
 	const rowHostImports = new Set<keyof typeof ROW_HOST_MODULES>();
 	let namesAttributes = false;
 	let routesSpreads = false;
+	let filesRowSpreads = false;
 	let readsShared = false;
 	for (const definition of compiled.publicRenderModule.componentDefinitions) {
 		const {
@@ -1584,12 +1589,14 @@ async function prerenderDataModuleSource(
 			passesRowValues,
 			spreadsAttributes,
 			spreadsProps,
+			spreadsInRows,
 			...record
 		} = definition as Readonly<Record<string, unknown>> & {
 			readonly projectsIntoRows?: boolean;
 			readonly passesRowValues?: boolean;
 			readonly spreadsAttributes?: boolean;
 			readonly spreadsProps?: boolean;
+			readonly spreadsInRows?: boolean;
 			readonly residueReaderSource?: string;
 			readonly residueReaderImports?: ReadonlyArray<{
 				readonly source: string;
@@ -1659,6 +1666,7 @@ async function prerenderDataModuleSource(
 		if (rowHosts) rowHostImports.add(rowHosts);
 		if (spreadsAttributes) namesAttributes = true;
 		if (spreadsProps) routesSpreads = true;
+		if (spreadsInRows) filesRowSpreads = true;
 		const functions = [
 			...(place === undefined
 				? []
@@ -1667,6 +1675,7 @@ async function prerenderDataModuleSource(
 			...(rowHosts ? [`rowHosts:${rowHosts}`] : []),
 			...(spreadsAttributes ? ['attributeName:marklessAttributeName'] : []),
 			...(spreadsProps ? ['spreadRoutes:marklessSpreadRoutes'] : []),
+			...(spreadsInRows ? ['rowSpreads:marklessRowSpreads'] : []),
 			...(initializers.size
 				? [
 						`initializers:{${[...initializers].map(([id, local]) => `${JSON.stringify(id)}:${local}`).join(',')}}`,
@@ -1733,6 +1742,7 @@ async function prerenderDataModuleSource(
 		...(namesAttributes
 			? ["import { marklessAttributeName } from '@markless/web/fns/attribute-name';"]
 			: []),
+		...(filesRowSpreads ? ["import { marklessRowSpreads } from '@markless/web/fns/row-spreads';"] : []),
 		...(routesSpreads
 			? ["import { marklessSpreadRoutes } from '@markless/web/fns/spread-routes';"]
 			: []),

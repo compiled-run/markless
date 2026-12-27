@@ -197,9 +197,10 @@ export interface TransformTsrxModuleResult {
 	importedFunctionWriteRequests?: ReadonlyArray<string>;
 	/** Refusals a `linkPending` compile held; a compile with every component interface decides them. */
 	linkPendingDiagnostics?: ReadonlyArray<CompilerDiagnostic>;
-	/** Module meta: each import the file's plain exports reach, for the browser build's server-code guard. */
+	/** Module meta: each import the file's plain exports reach, for the browser build's server-code guard, and what the page reads of its host's props. */
 	meta?: {
-		readonly marklessPlainExportImports: import('@markless/compiler').PlainExportsArtifact['importSources'];
+		readonly marklessPlainExportImports?: import('@markless/compiler').PlainExportsArtifact['importSources'];
+		readonly marklessServerOnlyPropReads?: ReadonlyArray<import('./source-module.ts').ServerOnlyPropReads>;
 	};
 }
 
@@ -370,6 +371,7 @@ export type MarklessRolldownPluginApi = {
 	unbuiltRows: () => boolean;
 	armWidgets: (linksNext?: boolean) => boolean;
 	blockCancels: () => boolean;
+	closedRowLists: () => boolean;
 	changingProps: () => ReadonlyMap<string, ChangingProps>;
 	runtimeDemandSources: () => Iterable<{
 		readonly source: string;
@@ -407,6 +409,7 @@ export type ClientBuildHandoff = {
 	readonly settleModuleUrls: ReadonlyArray<readonly [string, string]>;
 	readonly prerenderWakeCapabilities: ReadonlyArray<readonly [string, boolean]>;
 	readonly styleClosures: ReadonlyArray<readonly [string, ReadonlyArray<string>]>;
-	readonly changingProps: ReadonlyArray<readonly [string, ChangingProps]>;
+	/** Absent when the client build did not look at its callers. */
+	readonly changingProps?: ReadonlyArray<readonly [string, ChangingProps]>;
 	readonly printedWarnings: import('./compiler-warnings.ts').PrintedCompilerWarnings;
 };

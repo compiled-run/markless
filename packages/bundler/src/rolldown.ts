@@ -212,6 +212,12 @@ export function createMarklessRolldownPlugin(input: {
 		return false;
 	}
 
+	// Some compiled module of this build draws rows with a component that can start with an @if closed around a list.
+	function closedRowLists() {
+		for (const map of runtimeDemandMaps()) if (map?.closedRowLists) return true;
+		return false;
+	}
+
 	// The props some caller of this build changes that decide an @if only the browser can render, by file.
 	function changingProps() {
 		return state.moduleMetadata.propFlow.changingProps();
@@ -301,6 +307,7 @@ export function createMarklessRolldownPlugin(input: {
 			unbuiltRows,
 			armWidgets,
 			blockCancels,
+			closedRowLists,
 			changingProps,
 			unreachableChildren,
 			relinkCallerDecided: (busy: boolean, prepare: () => Promise<string | undefined>) =>
@@ -354,7 +361,7 @@ export function createMarklessRolldownPlugin(input: {
 				settleModuleUrls: [...(internalOptions.productionSettleModuleUrls ?? [])],
 				prerenderWakeCapabilities: [...state.prerenderWakeCapabilities],
 				styleClosures: [...state.styleClosures].map(([source, ids]) => [source, [...ids]]),
-				changingProps: [...(internalOptions.changingProps ?? [])],
+				...(internalOptions.joinedKeysRebuild && { changingProps: [...(internalOptions.changingProps ?? [])] }),
 				printedWarnings: state.compilerWarnings.printed(),
 			}),
 			adoptClientBuildHandoff: (handoff: ClientBuildHandoff) => {
@@ -384,7 +391,7 @@ export function createMarklessRolldownPlugin(input: {
 				for (const [source, ids] of handoff.styleClosures)
 					state.styleClosures.set(source, new Set(ids));
 				// The server's records must say which arms the client renders in the browser.
-				if (handoff.changingProps.length)
+				if (handoff.changingProps)
 					internalOptions.changingProps = new Map(handoff.changingProps);
 				state.compilerWarnings.adopt(handoff.printedWarnings);
 			},
@@ -644,6 +651,7 @@ export const refuseMissingImports = (
 	importer: Omit<Parameters<typeof throwMissingImports>[0], 'host'>,
 ): Promise<void> => throwMissingImports({ ...importer, host: runtimeHost });
 export { listFiles, readTextFiles, writeFiles } from './build/folder-files.ts';
+export { browserExternalId } from './vite/browser-node-guard.ts';
 export {
 	MARKLESS_CHUNK_SPECIFIER_PREFIX,
 	MARKLESS_IMPORT_MAP_ASSET,

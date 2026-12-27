@@ -1,0 +1,81 @@
+import { state } from '@markless/core';
+import Badge from './badge.tsui';
+
+const twice = (value: number) => value * 2;
+
+function Count({ value }: { value: number }) @{
+	let presses = state(0);
+	<b data-count onClick={() => presses++}>{String(value)}{'!'.repeat(presses)}</b>
+}
+
+export default function Page() @{
+	let unit = state(1);
+	let items = state([
+		{ id: 1, size: 7 },
+		{ id: 2, size: 8 },
+	]);
+	<main>
+		<button data-add onClick={() => (items = [...items, { id: 3, size: 9 }])}>add</button>
+		<button data-change onClick={() => (items = items.map((item) => (item.id === 1 ? { ...item, size: 70 } : item)))}>
+			change
+		</button>
+		<button data-unit onClick={() => unit++}>unit</button>
+		<ul data-at="plain">
+			@for (const item of items; key item.id) {
+				const size = item.size;
+				<li><Count value={size} /></li>
+			}
+		</ul>
+		<ul data-at="page">
+			@for (const item of items; key item.id) {
+				const next = unit + 1;
+				<li><Count value={next} /></li>
+			}
+		</ul>
+		<ul data-at="chain">
+			@for (const item of items; key item.id) {
+				const size = item.size;
+				const more = twice(size) + 1;
+				<li><Count value={more} /></li>
+			}
+		</ul>
+		<ul data-at="parts">
+			@for (const item of items; key item.id) {
+				const { size: wide, id = 0 } = item;
+				<li><Count value={wide + id} /></li>
+			}
+		</ul>
+		<ul data-at="around">
+			@for (const item of items; key item.id) {
+				const more = item.size + 1;
+				<li>
+					@if (item.size > 0) {
+						<Count value={more} />
+					}
+				</li>
+			}
+		</ul>
+		<ul data-at="inside">
+			@for (const item of items; key item.id) {
+				<li>
+					@if (item.size > 0) {
+						const more = item.size + 1;
+						<Count value={more} />
+					}
+				</li>
+			}
+		</ul>
+		<ul data-at="imported">
+			@for (const item of items; key item.id) {
+				const more = item.size + 1;
+				<li><Badge value={more} /></li>
+			}
+		</ul>
+		<ul data-at="bare">
+			@for (const item of items; key item.id) {
+				const more = item.size + 1;
+				<Badge value={more} />
+			}
+		</ul>
+	</main>
+}

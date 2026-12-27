@@ -1,0 +1,64 @@
+{
+	"changes": [
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /",
+				"jsGzipBytes"
+			],
+			"delta": -3,
+			"reason": "#2233: a cast, satisfies, ! or parentheses around a value in markup is taken off before the analysis; the compiler ships in the playground, which these pages fetch on scroll",
+			"date": "2026-12-27"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state",
+				"jsGzipBytes"
+			],
+			"delta": -3,
+			"reason": "#2233: a cast, satisfies, ! or parentheses around a value in markup is taken off before the analysis; the compiler ships in the playground, which these pages fetch on scroll",
+			"date": "2026-12-27"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /ui/accordion",
+				"jsGzipBytes"
+			],
+			"delta": -3,
+			"reason": "#2233: a cast, satisfies, ! or parentheses around a value in markup is taken off before the analysis; the compiler ships in the playground, which these pages fetch on scroll",
+			"date": "2026-12-27"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs / scroll",
+				"jsGzipBytes"
+			],
+			"delta": 120,
+			"reason": "#2233: a cast, satisfies, ! or parentheses around a value in markup is taken off before the analysis; the compiler ships in the playground, which these pages fetch on scroll",
+			"date": "2026-12-27"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state scroll",
+				"jsGzipBytes"
+			],
+			"delta": 121,
+			"reason": "#2233: a cast, satisfies, ! or parentheses around a value in markup is taken off before the analysis; the compiler ships in the playground, which these pages fetch on scroll",
+			"date": "2026-12-27"
+		}
+	]
+}

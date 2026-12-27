@@ -29,6 +29,8 @@ export {
 } from './symbol-module-id.ts';
 
 export const PLAIN_EXPORT_IMPORTS_META = 'marklessPlainExportImports';
+/** What a page's code reads of its host's server-only props, for the host's own build steps. */
+export const SERVER_ONLY_PROP_READS_META = 'marklessServerOnlyPropReads';
 
 /** On a symbol module that runs in the browser and reaches a server module import: what it is and what runs it. */
 export const BROWSER_RUN_SITE_META = 'marklessBrowserRunSite';
@@ -192,14 +194,15 @@ export function withoutFirstUse(runtimeDemandMap: unknown): unknown {
 				readonly armActions?: unknown;
 				readonly firstUsePage?: unknown;
 				readonly propDecidedRows?: unknown;
+				readonly rowStandIns?: unknown;
 		  }
 		| undefined;
 	if (
 		!map?.actions?.some((action) => 'firstUse' in action) &&
-		!(map && ('firstUsePage' in map || 'armActions' in map || 'propDecidedRows' in map))
+		!(map && ('firstUsePage' in map || 'armActions' in map || 'propDecidedRows' in map || 'rowStandIns' in map))
 	)
 		return runtimeDemandMap;
-	const { firstUsePage: _firstUsePage, armActions: _armActions, propDecidedRows: _propDecidedRows, ...rest } = map;
+	const { firstUsePage: _firstUsePage, armActions: _armActions, propDecidedRows: _propDecidedRows, rowStandIns: _rowStandIns, ...rest } = map;
 	return {
 		...rest,
 		...(map.actions
