@@ -794,6 +794,21 @@ same name, a component-local function, or any other expression keeps its own
 meaning. Validated by `packages/vitest-browser/browser/direct-callback.test.ts`
 (CSR and SSR resume) and `packages/compiler/test/direct-callback-prop.test.ts`.
 
+### What a callback prop is handed
+
+A call of a callback prop is an ordinary call, whichever files the caller and the
+callback are written in. It runs where it is called: a statement after the call
+reads the state it wrote. Its return value, or a promise of it from an `async`
+callback, is the value of the call, and an error it throws is thrown there. The
+code of the callbacks a handler may call loads before the handler starts.
+Validated by `packages/router/test/vite/found-defects/ordinary-code/callback-props.ts`
+and `packages/web/test/read-after-write.test.ts`.
+
+A handler may ask whether an optional callback was passed (`if (onSave) onSave()`,
+`onSave && onSave()`, `if (!onSave) return`). No payload holds a function, so the
+question goes to the same capture slot the call goes through: it answers the function
+for a caller that passed one and `undefined` for a caller that did not.
+
 ### Callbacks a component hands on through its props
 
 A component's props reach a child through a spread in either signature form:
@@ -912,6 +927,13 @@ runtime imports it. If the cancellation/propagation condition cannot be proven
 from graph state, constants/props, and event fields, compilation fails with a
 diagnostic rather than silently emitting a handler whose default action is too
 late to matter.
+
+A guard on a prop is answered by what the caller passed, wherever the component is
+placed. A prop backed by the caller's state or computed value reads that node. A prop
+with no such source (a constant, a `@for` row's item) reads the value stored for that
+copy of the component, which its composers carry when the prop is handed down. A
+function the caller wrote counts as present. A computed value a guard reads is served
+with its value where the inline boot can read it before any decoder loads.
 
 A served element whose event record carries a sync policy names it in its `m:on`
 event host attribute (`05-resumability-payload.md`, "Event host attribute"), in

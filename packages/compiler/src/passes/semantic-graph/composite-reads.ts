@@ -10,6 +10,7 @@ import {
 	walkNode,
 } from '../../ast/nodes.ts';
 import { expressionSource } from '../../ast/source.ts';
+import { placeAuthored, rememberAuthored } from '../../authored-positions.ts';
 import type {
 	SemanticGraphAlias,
 	SemanticGraphBinding,
@@ -28,7 +29,7 @@ import {
 	rootBindsInsideRegion,
 	resolvedSymbolAt,
 } from './collect-expressions.ts';
-import { repeatRowBindsName } from './collect-repeat.ts';
+import { repeatRowBindsName, staticRootIdentifier } from './collect-repeat.ts';
 import { resolveSharedInstanceGraphPath } from './collect-shared.ts';
 import {
 	armShownGuard,
@@ -85,7 +86,7 @@ export type CompositeReadOptions = {
 	/** A branch condition and a recombined expression say yes: `(a as T).b` reads `a.b`. Alone in a text such a read stays with
 	 * the server, which `{(http.locals as Locals).id}` depends on. */
 	readonly throughTypeAssertions?: boolean;
-	/** A branch condition says yes: `(rows ?? []).length` and `new Set(rows).size` read what the value before the member reads. */
+	/** `(rows ?? []).length` and `new Set(rows).size` read what the value before the member reads. */
 	readonly workedOutMembers?: boolean;
 };
 
@@ -112,7 +113,7 @@ export function isCompositeTemplateExpression(
 			((hasOptionalLink(node.expression) && !isDottedPath(node.expression)) ||
 				isCompositeTemplateExpression(node.expression, options))) ||
 		readsThroughDynamicKey(node) ||
-		(options.workedOutMembers === true && readsWorkedOutMember(node)) ||
+		(options.workedOutMembers === true && (node.type === 'NewExpression' || readsWorkedOutMember(node))) ||
 		(options.methodCalls === true &&
 			(isMethodCallExpression(node) || isNamedFunctionCall(node))) ||
 		// `delete` mutates rather than reads; the read collector already refuses it,
@@ -244,7 +245,8 @@ export function pureCompositeReadSources(
 		]);
 	}
 	if (node.type === 'NewExpression' && options.workedOutMembers === true) {
-		if (node.callee.type !== 'Identifier' || !isModuleOrGlobal(node.callee, state)) return null;
+		const constructor = staticRootIdentifier(node.callee);
+		if (!constructor || !isModuleOrGlobal(constructor, state)) return null;
 		return joinReadSources(
 			node.arguments.map((argument) => callOperandReadSources(argument, state, options)),
 		);
@@ -302,7 +304,7 @@ function methodCallReadSources(
 function callOperandReadSources(
 	operand: Node,
 	state: WalkState,
-	options: CompositeReadOptions,
+	options: ArrowReadOptions,
 ): ReadonlyArray<GraphReadSource> | null {
 	// `({ live }).live(item.label)` stays an expression the render runs, with its imports.
 	const node = operand.type === 'ParenthesizedExpression' ? operand : unwrapTypeAssertion(operand);
@@ -343,7 +345,7 @@ export function arrowReadSources(
 	options: ArrowReadOptions,
 ): ReadonlyArray<GraphReadSource> | null {
 	if (options.arrowArguments !== true || async || body.type === 'BlockStatement') return null;
-	return pureCompositeReadSources(body, state, {
+	return callOperandReadSources(body, state, {
 		...options,
 		arrowRegions: [...(options.arrowRegions ?? []), { start, end }],
 	});
@@ -613,6 +615,19 @@ export function mintTemplateExpressionComputed(
 	const graphNodeId = `computed:templateExpression:${index}`;
 	const nativeExpression =
 		NATIVE_FACTS && node && state.nativeFacts ? nativeCollectors(state.nativeFacts).expression(node) : undefined;
+	const functionSource = (value: string, shown: string | undefined) =>
+		shown
+			? `() => (${shown}) ? ${value} : undefined`
+			: `() => ${node && opensWithObjectLiteral(node) ? `(${value})` : value}`;
+	const { authoredTexts } = state.graph;
+	const writtenAt = node?.start ?? state.currentComponentBodyStart;
+	if (authoredTexts && writtenAt !== null)
+		rememberAuthored(
+			authoredTexts,
+			functionSource(expression, guard?.source),
+			writtenAt,
+			functionSource(placeAuthored(authoredTexts, expression, writtenAt, state.source), guard?.source),
+		);
 	const binding: SemanticGraphBinding = {
 		id: graphNodeId,
 		name: `marklessTemplateExpression${index}`,
@@ -620,10 +635,8 @@ export function mintTemplateExpressionComputed(
 		writable: false,
 		async: false,
 		asyncCapable: false,
-		functionSource: guard
-			? `() => (${guard.source}) ? ${expression} : undefined`
-			: `() => ${node && opensWithObjectLiteral(node) ? `(${expression})` : expression}`,
-		...writtenAtField(node?.start ?? state.currentComponentBodyStart),
+		functionSource: functionSource(expression, guard?.source),
+		...writtenAtField(writtenAt),
 		dependencies: uniqueDependencies(guard ? [...dependencies, ...guard.reads] : dependencies),
 		...(nativeExpression ? { nativeExpression } : {}),
 		...(joinsText ? { joinsText: true as const } : {}),

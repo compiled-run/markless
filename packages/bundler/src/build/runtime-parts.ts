@@ -82,6 +82,7 @@ export function createClientGraphGate(
 	const askedExternal = new Set<string>();
 	let round = deferred<void>();
 	let relinking = false;
+	let gaveUp = false;
 	let closed = false;
 	let entriesKnown: Promise<void> | undefined;
 	let entriesPending = true;
@@ -178,18 +179,30 @@ export function createClientGraphGate(
 		if (pending.size <= EXTERNAL_CHECK_LIMIT) dropExternals(resolve);
 	};
 
+	/** Lets everything go once the build is over, a failed one included. */
+	const close = () => {
+		closed = true;
+		clearInterval(watch);
+		settle();
+		round.resolve();
+		lastRound.resolve();
+	};
+
+	/** Lets everything go once the build is sure to fail: its error shows only once nothing waits. Half an app decides no parts. */
+	const fail = () => {
+		gaveUp = true;
+		if (!decided) parts.resolve((decided = NO_RUNTIME_PARTS));
+		close();
+	};
+
 	return {
 		expect,
 		decided: () => decided,
 		settle,
-		/** Lets everything go once the build is over, a failed one included. */
-		close() {
-			closed = true;
-			clearInterval(watch);
-			settle();
-			round.resolve();
-			lastRound.resolve();
-		},
+		close,
+		fail,
+		/** Whether the build was taken for failed; one that succeeds after all was decided from half an app. */
+		gaveUp: () => gaveUp,
 		/** Entries are named before they are resolved, so nothing is settled until each has its module id. */
 		enter(entries: readonly string[], resolve: Resolve) {
 			entriesKnown ??= Promise.all(entries.map((entry) => resolve(entry).catch(() => null))).then(
@@ -204,6 +217,9 @@ export function createClientGraphGate(
 			compiling++;
 			try {
 				return await run();
+			} catch (error) {
+				fail();
+				throw error;
 			} finally {
 				compiling--;
 				news++;

@@ -3,18 +3,28 @@ import {
 	MARKLESS_SOURCE_ENDING_PATTERN,
 	MARKLESS_SOURCE_ENDINGS,
 } from '@markless/compiler/source-files';
-import { parseTsrxModule } from './tsrx-ast.ts';
+import {
+	walk,
+	type Expression,
+	type JSXAttribute,
+	type JSXOpeningElement,
+	type Node,
+	type ObjectExpression,
+	type Program,
+	type PropertyKey,
+	type Span,
+} from '@markless/yuku/yuku';
+import { is, unwrap } from '@markless/yuku/yuku/utils';
+import { jsxName, parseSource } from './tsrx-ast.ts';
 import type { RouteManifestRoute } from '../route-manifest.ts';
 import { buildRouteManifestFromFileIds } from '../route-manifest.ts';
 import type { Plugin } from 'vite';
 import { __marklessRouteHref } from './entries/route-href.ts';
-import { discoverPageFiles, type RouteTypegenFileSystem } from './route-typegen.ts';
 import {
 	LINK_ATTRIBUTE,
 	PREFETCH_ATTRIBUTE,
 	PREFETCH_LINK_CHOICES,
 	REPLACE_ATTRIBUTE,
-	type PrefetchLinkChoice,
 	SCROLL_ATTRIBUTE,
 } from '../link-attributes.ts';
 
@@ -30,33 +40,28 @@ const ROUTER_IMPORT_SOURCES = new Set(['@markless/router', '@markless/core/route
 type RouteParam = RouteManifestRoute['params'][number];
 export type RoutePatternMap = ReadonlyMap<string, readonly RouteParam[]>;
 
-type Node = {
-	readonly type?: string;
-	readonly start?: number;
-	readonly end?: number;
-	readonly range?: readonly [number, number];
-	readonly [key: string]: unknown;
-};
-
 type Edit = {
 	readonly start: number;
 	readonly end: number;
 	readonly text: string;
 };
 
-export function anchorTransformPlugin(): Plugin {
+/** Takes the page files' lister, since the docs' in-browser compiler shares this file and has no folders to list. */
+export function anchorTransformPlugin(
+	discoverPageFiles: (root: string) => Promise<string[]>,
+): Plugin {
 	let root = '';
 	let routePatterns: RoutePatternMap = new Map();
-	let routesLoaded = false;
+	// The latest listing of the pages; a transform waits for it.
+	let listed: Promise<void> | undefined;
 	let routeFingerprint = '';
 	// Query variants and both environments hand the same text through here; the rewrite is pure in it.
 	const rewrites = new Map<string, string>();
 
-	const refreshRoutes = async (fs: RouteTypegenFileSystem) => {
+	const refreshRoutes = async () => {
 		routePatterns = routePatternMap(
-			buildRouteManifestFromFileIds(await discoverPageFiles(fs, root)),
+			buildRouteManifestFromFileIds(await discoverPageFiles(root)),
 		);
-		routesLoaded = true;
 		const fingerprint = JSON.stringify([...routePatterns]);
 		if (fingerprint !== routeFingerprint) rewrites.clear();
 		routeFingerprint = fingerprint;
@@ -75,28 +80,20 @@ export function anchorTransformPlugin(): Plugin {
 					return;
 				}
 
-				if (!routesLoaded) {
-					await refreshRoutes(this.fs);
-				}
+				await (listed ??= refreshRoutes());
 
 				const key = `${isMarklessModule(id) ? 'tsrx' : id.includes('.jsx') ? 'jsx' : 'tsx'}\0${code}`;
 				let transformed = rewrites.get(key);
 				if (transformed === undefined) {
-					const ast = parseTransformAst(code, id, (source, options) =>
-						this.parse(source, options),
-					);
+					const program = parseModule(code, id);
 					// The compiler reads the file next and reports the mistake with its code, line and fix.
-					if (!ast) return;
-					transformed = transformAnchorSource(code, ast, routePatterns, id);
+					if (!program) return;
+					transformed = transformAnchorSource(code, program, routePatterns, id);
 					if (isMarklessModule(id)) {
-						const linkedAst =
-							transformed === code
-								? ast
-								: parseTransformAst(transformed, id, (source, options) =>
-										this.parse(source, options),
-									);
-						if (!linkedAst) return;
-						transformed = lowerRouterLinks(transformed, linkedAst);
+						const linked =
+							transformed === code ? program : parseModule(transformed, id);
+						if (!linked) return;
+						transformed = lowerRouterLinks(transformed, linked);
 					}
 					if (rewrites.size >= REWRITE_CACHE_LIMIT)
 						rewrites.delete(rewrites.keys().next().value!);
@@ -110,52 +107,56 @@ export function anchorTransformPlugin(): Plugin {
 			root = config.root;
 		},
 		async buildStart() {
-			await refreshRoutes(this.fs);
+			await (listed = refreshRoutes());
 		},
-		async watchChange() {
-			// The route types plugin reports a refused page file; links keep the routes known before it.
-			await refreshRoutes(this.fs).catch(() => {});
+		// Vite serves a deleted page until this hook is done, so it does not wait for the listing.
+		watchChange(_file, { event }) {
+			if (event === 'update') return;
+			// A page file the router refuses is reported by the route types plugin; links keep the pages known so far.
+			listed = Promise.resolve(listed)
+				.catch(() => {})
+				.then(refreshRoutes)
+				.catch(() => {});
 		},
 	};
 }
 
-function lowerRouterLinks(code: string, ast: Node): string {
-	const linkNames = marklessRouterLinkImportNames(ast);
+function lowerRouterLinks(code: string, program: Program): string {
+	const linkNames = marklessRouterLinkImportNames(program);
 	const edits: Edit[] = [];
-	walk(ast, (current) => {
-		if (current.type !== 'JSXElement') return;
-		const opening = node(current.openingElement);
-		const name = opening && node(opening.name);
-		if (!name || !linkNames.has(jsxName(name) ?? '')) {
-			lowerElementPrefetch(code, opening, name, edits);
-			return;
-		}
-		const attributes = nodes(opening?.attributes);
-		if (attributes.some((attribute) => attribute.type === 'JSXSpreadAttribute')) return;
-		if (findJsxAttribute(attributes, 'children')) return;
-		// Link.renderSsr writes href="#" for a link without one.
-		const href = findJsxAttribute(attributes, 'href') ? '' : ' href="#"';
-		edits.push({ ...rangeOf(name), text: `a ${LINK_ATTRIBUTE}${href}` });
-		const closingName = node(node(current.closingElement)?.name);
-		if (closingName) edits.push({ ...rangeOf(closingName), text: 'a' });
-		for (const attribute of attributes) {
-			const attributeName = jsxName(node(attribute.name));
-			if (attributeName === 'params') {
-				edits.push({ ...attributeRemovalRange(code, attribute), text: '' });
-			} else if (attributeName === 'prefetch') {
-				edits.push(prefetchEdit(code, attribute));
-			} else if (attributeName === 'replace' || attributeName === 'scroll') {
-				const value = node(attribute.value);
-				const expression = value ? slice(code, jsxExpression(value) ?? value) : 'true';
-				edits.push({
-					...rangeOf(attribute),
-					text:
-						attributeName === 'replace'
-							? `${REPLACE_ATTRIBUTE}={(${expression}) ? '' : undefined}`
-							: `${SCROLL_ATTRIBUTE}={(${expression}) === false ? 'manual' : undefined}`,
-				});
+	walk(program, {
+		JSXElement({ openingElement, closingElement }) {
+			const { name, attributes } = openingElement;
+			if (!linkNames.has(jsxName(name) ?? '')) {
+				lowerElementPrefetch(code, openingElement, edits);
+				return;
 			}
-		}
+			if (attributes.some((attribute) => attribute.type === 'JSXSpreadAttribute')) return;
+			if (findJsxAttribute(openingElement, 'children')) return;
+			// Link.renderSsr writes href="#" for a link without one.
+			const href = findJsxAttribute(openingElement, 'href') ? '' : ' href="#"';
+			edits.push({ ...rangeOf(name), text: `a ${LINK_ATTRIBUTE}${href}` });
+			if (closingElement) edits.push({ ...rangeOf(closingElement.name), text: 'a' });
+			for (const attribute of attributes) {
+				if (attribute.type !== 'JSXAttribute') continue;
+				const attributeName = jsxName(attribute.name);
+				if (attributeName === 'params') {
+					edits.push({ ...attributeRemovalRange(code, attribute), text: '' });
+				} else if (attributeName === 'prefetch') {
+					edits.push(prefetchEdit(code, attribute));
+				} else if (attributeName === 'replace' || attributeName === 'scroll') {
+					const { value } = attribute;
+					const expression = value ? slice(code, jsxExpression(value) ?? value) : 'true';
+					edits.push({
+						...rangeOf(attribute),
+						text:
+							attributeName === 'replace'
+								? `${REPLACE_ATTRIBUTE}={(${expression}) ? '' : undefined}`
+								: `${SCROLL_ATTRIBUTE}={(${expression}) === false ? 'manual' : undefined}`,
+					});
+				}
+			}
+		},
 	});
 	const lowered = applyEdits(code, edits);
 	// No line break, so every line the build reports in this file is the line written.
@@ -169,15 +170,10 @@ function lowerRouterLinks(code: string, ast: Node): string {
  * to one (the attribute is declared element-only), lowers the way it does on <Link>.
  * On any other element nothing would act on it, so the build stops here.
  */
-function lowerElementPrefetch(
-	code: string,
-	opening: Node | undefined,
-	name: Node | undefined,
-	edits: Edit[],
-) {
-	const attribute = findJsxAttribute(nodes(opening?.attributes), 'prefetch');
-	if (!attribute || !name) return;
-	const tag = jsxName(name);
+function lowerElementPrefetch(code: string, opening: JSXOpeningElement, edits: Edit[]) {
+	const attribute = findJsxAttribute(opening, 'prefetch');
+	if (!attribute) return;
+	const tag = jsxName(opening.name);
 	if (tag !== undefined && tag !== 'a' && /^[a-z]/.test(tag)) {
 		fail(
 			`${ELEMENT_ONLY_ATTRIBUTE_MISPLACED_CODE}: \`${slice(code, attribute)}\` on <${tag}> does nothing: only an <a>, or a component that spreads its props onto one, acts on prefetch. Put it on the link itself.`,
@@ -186,43 +182,31 @@ function lowerElementPrefetch(
 	edits.push(prefetchEdit(code, attribute));
 }
 
-function prefetchEdit(code: string, attribute: Node): Edit {
-	if (!attribute.value) return { ...attributeRemovalRange(code, attribute), text: '' };
-	const value = node(attribute.value)!;
+function prefetchEdit(code: string, attribute: JSXAttribute): Edit {
+	const { value } = attribute;
+	if (!value) return { ...attributeRemovalRange(code, attribute), text: '' };
 	const literal = jsxExpression(value) ?? value;
-	if (['Literal', 'StringLiteral', 'BooleanLiteral'].includes(literal.type ?? '')) {
+	if (literal.type === 'Literal') {
 		if (literal.value === false)
 			return { ...rangeOf(attribute), text: `${PREFETCH_ATTRIBUTE}="none"` };
-		if (PREFETCH_LINK_CHOICES.includes(literal.value as PrefetchLinkChoice))
-			return { ...rangeOf(attribute), text: `${PREFETCH_ATTRIBUTE}="${literal.value}"` };
+		const choice = PREFETCH_LINK_CHOICES.find((name) => name === literal.value);
+		if (choice) return { ...rangeOf(attribute), text: `${PREFETCH_ATTRIBUTE}="${choice}"` };
 		return { ...attributeRemovalRange(code, attribute), text: '' };
 	}
 	return {
 		...rangeOf(attribute),
-		text: `${PREFETCH_ATTRIBUTE}={${PREFETCH_HELPER}(${slice(code, jsxExpression(value) ?? value)})}`,
+		text: `${PREFETCH_ATTRIBUTE}={${PREFETCH_HELPER}(${slice(code, literal)})}`,
 	};
 }
 
 /** The module's tree; undefined for a Markless module that does not parse. */
-function parseTransformAst(
-	code: string,
-	id: string,
-	parse: (source: string, options: Record<string, unknown>) => unknown,
-): Node | undefined {
-	if (isMarklessModule(id)) {
-		try {
-			return parseTsrxModule(code) as unknown as Node;
-		} catch (error) {
-			if (error instanceof SyntaxError) return undefined;
-			throw error;
-		}
+function parseModule(code: string, id: string): Program | undefined {
+	try {
+		return parseSource(code, id).program;
+	} catch (error) {
+		if (isMarklessModule(id) && error instanceof SyntaxError) return undefined;
+		throw error;
 	}
-
-	return parse(code, {
-		astType: 'ts',
-		lang: id.includes('.jsx') ? 'jsx' : 'tsx',
-		range: true,
-	}) as unknown as Node;
 }
 
 function isTransformCandidateCode(code: string) {
@@ -236,81 +220,68 @@ function isTransformCandidateCode(code: string) {
 /** Lowers route-pattern links to addresses; `file` puts the link's place on an error. */
 export function transformAnchorSource(
 	code: string,
-	astInput: unknown,
+	program: Program,
 	routePatterns: RoutePatternMap,
 	file?: string,
 ) {
-	const ast = node(astInput);
-	if (!ast) {
-		return code;
-	}
-
 	const edits: Edit[] = [];
 	let needsHrefHelper = false;
-	const linkNames = marklessRouterLinkImportNames(ast);
+	const linkNames = marklessRouterLinkImportNames(program);
 
-	walk(ast, (current) => {
-		if (current.type !== 'JSXOpeningElement') {
-			return;
-		}
+	walk(program, {
+		JSXOpeningElement(opening) {
+			const name = jsxName(opening.name);
+			if (name !== 'a' && (!name || !linkNames.has(name))) return;
 
-		const name = jsxName(node(current.name));
-		if (name !== 'a' && (!name || !linkNames.has(name))) {
-			return;
-		}
+			const href = findJsxAttribute(opening, 'href');
+			const written = is.StringLiteral(href?.value) ? href.value.value : undefined;
+			// A query after the pattern is kept as written; only the path names a route.
+			const queryAt = written?.indexOf('?') ?? -1;
+			const hrefValue = queryAt === -1 ? written : written!.slice(0, queryAt);
+			const query = queryAt === -1 ? '' : written!.slice(queryAt);
+			if (!href || !hrefValue || !isRoutePatternHref(hrefValue)) return;
 
-		const attributes = nodes(current.attributes);
-		const href = findJsxAttribute(attributes, 'href');
-		const written = href ? stringLiteralValue(node(href.value)) : undefined;
-		// A query after the pattern is kept as written; only the path names a route.
-		const queryAt = written?.indexOf('?') ?? -1;
-		const hrefValue = queryAt === -1 ? written : written!.slice(0, queryAt);
-		const query = queryAt === -1 ? '' : written!.slice(queryAt);
-		if (!href || !hrefValue || !isRoutePatternHref(hrefValue)) {
-			return;
-		}
+			const refuse = (message: string, at: Span): never =>
+				fail(file ? `${message}\nat ${placeOf(code, at, file)}` : message);
+			const routeParams = routePatterns.get(hrefValue);
+			if (!routeParams) {
+				const nearest = nearestRoute(hrefValue, routePatterns.keys());
+				return refuse(
+					`Typed route error: ${hrefValue} does not match any route in pages/.${nearest ? ` Did you mean ${nearest}?` : ''}`,
+					href,
+				);
+			}
 
-		const refuse = (message: string, at: Node): never =>
-			fail(file ? `${message}\nat ${placeOf(code, at, file)}` : message);
-		const routeParams = routePatterns.get(hrefValue);
-		if (!routeParams) {
-			const nearest = nearestRoute(hrefValue, routePatterns.keys());
-			return refuse(
-				`Typed route error: ${hrefValue} does not match any route in pages/.${nearest ? ` Did you mean ${nearest}?` : ''}`,
-				href,
-			);
-		}
+			const params = findJsxAttribute(opening, 'params');
+			if (!params) return refuse(missingParamsMessage(hrefValue, routeParams), href);
+			const paramsExpression = params.value && jsxExpression(params.value);
+			if (!paramsExpression)
+				return refuse(missingParamsMessage(hrefValue, routeParams), params);
 
-		const params = findJsxAttribute(attributes, 'params');
-		if (!params) {
-			return refuse(missingParamsMessage(hrefValue, routeParams), href);
-		}
+			const literal = unwrap(paramsExpression);
+			const problem =
+				literal.type === 'ObjectExpression' &&
+				objectLiteralParamsProblem(hrefValue, routeParams, literal);
+			if (problem) return refuse(problem, params);
 
-		const paramsExpression = jsxExpression(node(params.value));
-		if (!paramsExpression) {
-			return refuse(missingParamsMessage(hrefValue, routeParams), params);
-		}
-
-		const problem = objectLiteralParamsProblem(hrefValue, routeParams, paramsExpression);
-		if (problem) return refuse(problem, params);
-
-		const staticParams = staticObjectValue(paramsExpression);
-		if (staticParams) {
-			edits.push({
-				...rangeOf(href),
-				text: `href=${JSON.stringify(__marklessRouteHref(hrefValue, staticParams) + query)}`,
-			});
-		} else {
-			needsHrefHelper = true;
-			edits.push({
-				...rangeOf(href),
-				text: `href={__marklessRouteHref(${JSON.stringify(hrefValue)}, ${slice(
-					code,
-					paramsExpression,
-				)})${query ? ` + ${JSON.stringify(query)}` : ''}}`,
-			});
-		}
-		edits.push({ ...attributeRemovalRange(code, params), text: '' });
+			const staticParams = staticObjectValue(literal);
+			if (staticParams) {
+				edits.push({
+					...rangeOf(href),
+					text: `href=${JSON.stringify(__marklessRouteHref(hrefValue, staticParams) + query)}`,
+				});
+			} else {
+				needsHrefHelper = true;
+				edits.push({
+					...rangeOf(href),
+					text: `href={__marklessRouteHref(${JSON.stringify(hrefValue)}, ${slice(
+						code,
+						paramsExpression,
+					)})${query ? ` + ${JSON.stringify(query)}` : ''}}`,
+				});
+			}
+			edits.push({ ...attributeRemovalRange(code, params), text: '' });
+		},
 	});
 
 	if (edits.length === 0) {
@@ -320,59 +291,48 @@ export function transformAnchorSource(
 	return `${needsHrefHelper ? helperImport() : ''}${applyEdits(code, edits)}`;
 }
 
-function staticObjectValue(expression: Node): Readonly<Record<string, unknown>> | undefined {
+function staticObjectValue(expression: Expression): Readonly<Record<string, unknown>> | undefined {
 	if (expression.type !== 'ObjectExpression') return undefined;
 	const value: Record<string, unknown> = {};
-	for (const property of nodes(expression.properties)) {
-		if (property.type !== 'Property' || property.computed === true) return undefined;
-		const key = node(property.key);
-		const name = key?.type === 'Identifier' ? string(key.name) : literalString(key);
-		const propertyValue = staticExpressionValue(node(property.value));
+	for (const property of expression.properties) {
+		if (property.type !== 'Property' || property.computed) return undefined;
+		const name = keyName(property.key);
+		const propertyValue = staticExpressionValue(property.value);
 		if (!name || !propertyValue.known) return undefined;
 		value[name] = propertyValue.value;
 	}
 	return value;
 }
 
-function staticExpressionValue(expression: Node | undefined): { known: boolean; value?: unknown } {
-	if (!expression) return { known: false };
-	if (expression.type === 'Literal') return { known: true, value: expression.value };
-	if (expression.type === 'ArrayExpression') {
-		const values: unknown[] = [];
-		for (const element of nodes(expression.elements)) {
-			const value = staticExpressionValue(element);
-			if (!value.known) return { known: false };
-			values.push(value.value);
-		}
-		return { known: true, value: values };
+function staticExpressionValue(expression: Node | null): { known: boolean; value?: unknown } {
+	if (expression?.type === 'Literal') return { known: true, value: expression.value };
+	if (expression?.type !== 'ArrayExpression') return { known: false };
+	const values: unknown[] = [];
+	for (const element of expression.elements) {
+		const value = staticExpressionValue(element);
+		if (!value.known) return { known: false };
+		values.push(value.value);
 	}
-	return { known: false };
+	return { known: true, value: values };
 }
 
-function marklessRouterLinkImportNames(ast: Node) {
+function keyName(key: PropertyKey): string | undefined {
+	if (key.type === 'Identifier') return key.name;
+	return is.StringLiteral(key) ? key.value : undefined;
+}
+
+function marklessRouterLinkImportNames(program: Program) {
 	const names = new Set<string>();
-
-	walk(ast, (current) => {
+	for (const statement of program.body) {
 		if (
-			current.type !== 'ImportDeclaration' ||
-			!ROUTER_IMPORT_SOURCES.has(literalString(node(current.source)) ?? '')
-		) {
-			return;
-		}
-
-		for (const specifier of nodes(current.specifiers)) {
-			if (
-				specifier.type === 'ImportSpecifier' &&
-				identifierName(node(specifier.imported)) === 'Link'
-			) {
-				const localName = identifierName(node(specifier.local));
-				if (localName) {
-					names.add(localName);
-				}
-			}
-		}
-	});
-
+			statement.type !== 'ImportDeclaration' ||
+			!ROUTER_IMPORT_SOURCES.has(statement.source.value)
+		)
+			continue;
+		for (const specifier of statement.specifiers)
+			if (specifier.type === 'ImportSpecifier' && keyName(specifier.imported) === 'Link')
+				names.add(specifier.local.name);
+	}
 	return names;
 }
 
@@ -385,7 +345,7 @@ function routePatternMap(manifest: { routes: readonly RouteManifestRoute[] }) {
 }
 
 /** `file:line:column` of a node in the module `id`. */
-function placeOf(code: string, at: Node, id: string) {
+function placeOf(code: string, at: Span, id: string) {
 	const lines = code.slice(0, rangeOf(at).start).split('\n');
 	return `${id.replace(/[?#].*$/s, '')}:${lines.length}:${lines.at(-1)!.length + 1}`;
 }
@@ -421,12 +381,8 @@ function editDistance(left: string, right: string) {
 function objectLiteralParamsProblem(
 	pattern: string,
 	routeParams: readonly RouteParam[],
-	paramsExpression: Node,
+	paramsExpression: ObjectExpression,
 ): string | undefined {
-	if (paramsExpression.type !== 'ObjectExpression') {
-		return undefined;
-	}
-
 	const expected = new Set(routeParams.map((param) => param.name));
 	const actual = objectLiteralKeys(paramsExpression);
 	const unknown = actual.filter((param) => !expected.has(param));
@@ -443,14 +399,9 @@ function objectLiteralParamsProblem(
 	return undefined;
 }
 
-function objectLiteralKeys(expression: Node) {
-	return nodes(expression.properties).flatMap((property) => {
-		if (property.type !== 'Property') {
-			return [];
-		}
-
-		const key = node(property.key);
-		const name = key?.type === 'Identifier' ? string(key.name) : literalString(key);
+function objectLiteralKeys(expression: ObjectExpression) {
+	return expression.properties.flatMap((property) => {
+		const name = property.type === 'Property' ? keyName(property.key) : undefined;
 		return name ? [name] : [];
 	});
 }
@@ -470,38 +421,24 @@ function list(items: readonly string[]) {
 	return items.map((item) => `- ${item}`).join('\n');
 }
 
-function findJsxAttribute(attributes: readonly Node[], name: string) {
-	return attributes.find(
-		(attr) => attr.type === 'JSXAttribute' && jsxName(node(attr.name)) === name,
+function findJsxAttribute(opening: JSXOpeningElement, name: string): JSXAttribute | undefined {
+	return opening.attributes.find(
+		(attribute): attribute is JSXAttribute =>
+			attribute.type === 'JSXAttribute' && jsxName(attribute.name) === name,
 	);
 }
 
-function stringLiteralValue(value: Node | undefined) {
-	return value?.type === 'Literal' ? string(value.value) : undefined;
-}
-
-function literalString(value: Node | undefined) {
-	return value?.type === 'Literal' ? string(value.value) : undefined;
-}
-
-function identifierName(value: Node | undefined) {
-	return value?.type === 'Identifier' ? string(value.name) : undefined;
-}
-
-function jsxExpression(value: Node | undefined) {
-	if (value?.type !== 'JSXExpressionContainer') {
-		return undefined;
-	}
-
-	const expression = node(value.expression);
-	return expression?.type === 'JSXEmptyExpression' ? undefined : expression;
+function jsxExpression(value: NonNullable<JSXAttribute['value']>) {
+	return value.type === 'JSXExpressionContainer' && value.expression.type !== 'JSXEmptyExpression'
+		? value.expression
+		: undefined;
 }
 
 function isRoutePatternHref(href: string) {
 	return href.includes('[') && href.includes(']');
 }
 
-function attributeRemovalRange(code: string, attribute: Node) {
+function attributeRemovalRange(code: string, attribute: Span) {
 	const range = rangeOf(attribute);
 	let start = range.start;
 
@@ -523,55 +460,12 @@ function applyEdits(code: string, edits: readonly Edit[]) {
 	return transformed;
 }
 
-function walk(root: Node, visit: (node: Node) => void) {
-	const stack: unknown[] = [root];
-
-	while (stack.length > 0) {
-		const current = node(stack.pop());
-		if (!current) {
-			continue;
-		}
-
-		visit(current);
-
-		for (const child of Object.values(current)) {
-			if (Array.isArray(child)) {
-				stack.push(...child);
-			} else {
-				stack.push(child);
-			}
-		}
-	}
+function slice(code: string, { start, end }: Span) {
+	return code.slice(start, end);
 }
 
-function jsxName(name: Node | undefined): string | undefined {
-	return name?.type === 'JSXIdentifier' ? string(name.name) : undefined;
-}
-
-function slice(code: string, value: Node) {
-	const range = rangeOf(value);
-	return code.slice(range.start, range.end);
-}
-
-function rangeOf(value: Node) {
-	const range = value.range;
-	if (range) {
-		return { start: range[0], end: range[1] };
-	}
-
-	return { start: value.start!, end: value.end! };
-}
-
-function nodes(value: unknown): Node[] {
-	return Array.isArray(value) ? value.filter((item): item is Node => !!node(item)) : [];
-}
-
-function node(value: unknown): Node | undefined {
-	return typeof value === 'object' && value !== null ? (value as Node) : undefined;
-}
-
-function string(value: unknown) {
-	return typeof value === 'string' ? value : undefined;
+function rangeOf({ start, end }: Span) {
+	return { start, end };
 }
 
 function fail(message: string): never {

@@ -1,5 +1,6 @@
 import { componentCatchErrorNames } from './boundary-runner.ts';
 import { parseModule } from '../../js-ast.ts';
+import { authoredPlace, componentPlace, definitionPlace } from './authored-place.ts';
 import { stripAuthoredExpression, stripAuthoredStatements } from './authored-strip.ts';
 import {
 	protocolElementHandleReadId,
@@ -77,12 +78,12 @@ import {
 	SSR_CALLBACKS_PROP_NAME,
 	stateEntries,
 	staticHostLocators,
-	moduleScopeLines,
 	objectPropertyName,
 	ssrComposedPayloadView,
 	projectsElementsIntoRows,
 	rendersTryInRows,
 	spreadsAttributes,
+	moduleScopeDeclarations,
 } from './shared.ts';
 import { ssrComposeStateExpression } from './prop-cell-seed.ts';
 import { rowValueChildren } from './row-values.ts';
@@ -285,7 +286,11 @@ function responseStatementLines(input: PublicRenderModuleInput, componentName: s
 		if (statement.componentName !== componentName) return [];
 		const source = stripAuthoredStatements(
 			input.source.source.slice(statement.sourceSpan.start, statement.sourceSpan.end),
-			{ filename: input.source.filename, what: 'a page-body statement that sets the response' },
+			{
+				filename: input.source.filename,
+				what: 'a page-body statement that sets the response',
+				...authoredPlace(input, statement.sourceSpan.start),
+			},
 		);
 		const locals = statement.asyncGraphNodeIds.map((graphNodeId) => names.get(graphNodeId)).join(', ');
 		return [
@@ -311,10 +316,11 @@ export function emitPublicSsrRenderModule(
 	);
 	// The SSR module is loaded as JavaScript, so a carried module-scope
 	// declaration is reprinted without its types rather than spliced verbatim.
-	const moduleScope = moduleScopeLines(input.source.source, input.source.filename).map((line) =>
-		stripAuthoredStatements(line, {
+	const moduleScope = moduleScopeDeclarations(input.source.source, input.source.filename).map((declaration) =>
+		stripAuthoredStatements(declaration.source, {
 			filename: input.source.filename,
 			what: 'a module-scope declaration carried into the SSR module',
+			...authoredPlace(input, declaration.start),
 		}),
 	);
 	// A factory expression copied out of another file arrives with that file's
@@ -476,6 +482,7 @@ export function emitPublicSsrRenderModule(
 		.filter((part): part is string => part !== null && part !== '')
 		.join('\n')
 		.replaceAll('readMarklessPublicPath', 'marklessSsrReadPublicPath');
+	const placedBody = componentPlace(input, rootInfo.component, bodySource);
 	const helperReferenceSource = [...sameModuleComponents, bodySource].join('\n');
 	return [
 		...references.filter(hasComponentImportSource).map(emitComponentImport),
@@ -553,7 +560,7 @@ export function emitPublicSsrRenderModule(
 		...foreignScope.declarations,
 		...sameModuleComponents,
 		...selfBindings,
-		bodySource,
+		placedBody,
 	]
 		.filter((part): part is string => part !== null && part !== '')
 		.join('\n');
@@ -913,7 +920,7 @@ function emitSsrDataLines(
 		),
 	];
 	const stripSpan = (what: string) => (span: string) =>
-		stripAuthoredExpression(span, { filename: input.source.filename, what });
+		stripAuthoredExpression(span, { filename: input.source.filename, what, ...authoredPlace(input) });
 	const deferredCounts = deferredRosterCountCases(
 		input,
 		componentName,
@@ -1234,6 +1241,7 @@ function emitSsrDataLines(
 						`${objectPropertyName(prop.name)}:(${stripAuthoredExpression(prop.source, {
 							filename: input.source.filename,
 							what: "a child component's authored prop value",
+							...authoredPlace(input, prop.sourceSpan?.start),
 						})})`,
 					]
 				: [];
@@ -1289,6 +1297,7 @@ function emitSsrDataLines(
 				edge,
 				hasProjection,
 				asyncComputedGraphNodeIds(input.semanticGraph),
+				callbacks,
 			),
 			boundSymbols: boundSymbolsForEdge(edge, callbacks),
 			// A child inside an @try arm files its @if records with that arm, so a streamed arm carries them.
@@ -1407,7 +1416,7 @@ function emitSsrDataLines(
 					(projectionChunkId !== undefined && !childrenRootEdgeIds.includes(edge.id))
 						? ',sharedSeeds:marklessSsrDataContext.sharedSeeds'
 						: ''
-				}});if(!marklessSsrChildOutput)throw new Error('MARKLESS_SSR_DATA_CHILD_RENDER_MISSING: ${edge.id}');${refusal}marklessSsrChildren.push({...marklessSsrPlacedChild,output:marklessSsrChildOutput,callbackProps:marklessSsrChildProps.__marklessSsrCallbacks??{}});return marklessSsrChildOutput;}`,
+				}});if(!marklessSsrChildOutput)throw new Error('MARKLESS_SSR_DATA_CHILD_RENDER_MISSING: <${edge.childComponentName} /> has nothing to show. The file it comes from exports no component with an @{ ... } body.');${refusal}marklessSsrChildren.push({...marklessSsrPlacedChild,output:marklessSsrChildOutput,callbackProps:marklessSsrChildProps.__marklessSsrCallbacks??{}});return marklessSsrChildOutput;}`,
 		];
 	});
 	// U-H: every part of one widget instance seeds before any part renders, so a
@@ -1605,7 +1614,7 @@ function emitSsrDataLines(
 		if (!source) return [];
 		derivedComputedIds.push(initial.graphNodeId);
 		return [
-			`marklessSsrRenderStateValues.set(${JSON.stringify(initial.graphNodeId)},(${source})());`,
+			`marklessSsrRenderStateValues.set(${JSON.stringify(initial.graphNodeId)},(${definitionPlace(input, initial.graphNodeId).place?.(source) ?? source})());`,
 		];
 	});
 	const composedRootEdgeIds = childrenRootEdgeIds.filter((edgeId) => !rowScopedEdges.has(edgeId));
@@ -1671,7 +1680,7 @@ function emitSsrDataLines(
 		"const marklessSsrIdPrefix=marklessSsrRenderContext?.idPrefix??'';",
 		...outerRowNameAliasLines(input, componentName, rowNames),
 		...deferLine,
-		`const marklessSsrReadData=(marklessResidue,marklessSsrDataContext)=>{${mintCase}if(marklessResidue.kind==='graph-read')return marklessSsrReadPublicPath(marklessSsrRenderStateValues.get(marklessResidue.graphNodeId),marklessResidue.path);if(marklessResidue.kind==='repeat-item')return marklessSsrReadPublicPath(marklessSsrDataContext.repeatItem,marklessResidue.path);${localLines.join('')}switch(marklessResidue.source){${readCases.join('')}default:throw new Error('MARKLESS_SSR_DATA_RESIDUE_MISSING: '+marklessResidue.source);}};`,
+		`const marklessSsrReadData=(marklessResidue,marklessSsrDataContext)=>{${mintCase}${textOnlyChildrenCase(chunks)}if(marklessResidue.kind==='graph-read')return marklessSsrReadPublicPath(marklessSsrRenderStateValues.get(marklessResidue.graphNodeId),marklessResidue.path);if(marklessResidue.kind==='repeat-item')return marklessSsrReadPublicPath(marklessSsrDataContext.repeatItem,marklessResidue.path);${localLines.join('')}switch(marklessResidue.source){${readCases.join('')}default:throw new Error('MARKLESS_SSR_DATA_RESIDUE_MISSING: '+marklessResidue.source);}};`,
 		// A component placed inside a widget root renders that widget's parts from
 		// its own template, and their seed pass reads this context, not the values map.
 		`const marklessSsrRendered=await renderSsrData({renderData:{...marklessRenderData,root:{componentName:${JSON.stringify(componentName)},templateId:${JSON.stringify(`template:${componentName}`)}}},idPrefix:marklessSsrIdPrefix,${
@@ -1687,4 +1696,15 @@ function emitSsrDataLines(
 		}renderChild:async(marklessSsrDataSlot,marklessSsrDataContext)=>{${localLines.join('')}switch(marklessSsrDataSlot.componentEdgeId){${childCases.join('')}default:throw new Error('MARKLESS_SSR_DATA_CHILD_MISSING: '+marklessSsrDataSlot.componentEdgeId);}}});`,
 		],
 	};
+}
+
+// A <title> shows a comment as text, so the children it holds come without the ones in front of their texts.
+function textOnlyChildrenCase(chunks: ReadonlyArray<SemanticMarkupChunk>): string {
+	return chunks.some((chunk) =>
+		chunk.slots.some(
+			(slot) => slot.kind === 'text' && slot.residue.kind === 'graph-read' && slot.residue.textOnly,
+		),
+	)
+		? `if(marklessResidue.textOnly)return String(marklessSsrReadPublicPath(marklessSsrRenderStateValues.get(marklessResidue.graphNodeId),marklessResidue.path)??'').replace(/<!--(?:t:[0-9a-z]+)?-->/g,'');`
+		: '';
 }

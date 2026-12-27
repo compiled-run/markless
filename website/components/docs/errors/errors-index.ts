@@ -2,8 +2,8 @@
 import type { ErrorIndex } from './types.ts';
 
 export const errorIndex: ErrorIndex = {
-	total: 376,
-	guided: 69,
+	total: 380,
+	guided: 71,
 	groups: [
 		{
 			area: 'state',
@@ -1172,6 +1172,14 @@ export const errorIndex: ErrorIndex = {
 					words: 'a component calls a function prop while it renders markless_component_prop_called_in_render a component calls a function it received as a prop while it renders.',
 				},
 				{
+					code: 'MARKLESS_COMPONENT_BLOCK_SPELLING',
+					title: 'A component is missing its @',
+					chip: 'error',
+					kind: 'compile error',
+					guided: true,
+					words: 'a component is missing its @ markless_component_block_spelling a component starts with { instead of @{.',
+				},
+				{
 					code: 'MARKLESS_COMPONENT_ROOT_CONDITIONAL',
 					title: 'A component returns markup from two places',
 					chip: 'error',
@@ -1322,6 +1330,14 @@ export const errorIndex: ErrorIndex = {
 					kind: 'compile error',
 					guided: false,
 					words: 'a prop expression that reads state needs a route the child can follow markless_component_prop_expression_unsupported a prop expression that reads state needs a route the child can follow: a markless build error.',
+				},
+				{
+					code: 'MARKLESS_HTML_COMMENT_SHOWN',
+					title: 'An HTML comment shows on the page as text',
+					chip: 'warning',
+					kind: 'compile warning',
+					guided: false,
+					words: 'an html comment shows on the page as text markless_html_comment_shown an html comment shows on the page as text: a markless build warning.',
 				},
 				{
 					code: 'MARKLESS_ATTRIBUTE_OBJECT_VALUE',
@@ -1578,6 +1594,14 @@ export const errorIndex: ErrorIndex = {
 					kind: 'build error',
 					guided: true,
 					words: 'a server env value reaches the browser markless_server_in_browser code the browser loads reads a server env value or imports an env file.',
+				},
+				{
+					code: 'MARKLESS_IMPORT_NOT_FOUND',
+					title: 'An import leads to no file',
+					chip: 'error',
+					kind: 'build error',
+					guided: true,
+					words: 'an import leads to no file markless_import_not_found an import names a file that is not there.',
 				},
 				{
 					code: 'MARKLESS_ALLOW_ERROR_UNSUPPRESSIBLE',
@@ -2930,6 +2954,14 @@ export const errorIndex: ErrorIndex = {
 					kind: 'runtime error',
 					guided: false,
 					words: 'the page has a different element than the server sent markless_resume_locator_mismatch a markless runtime error from @markless/web.',
+				},
+				{
+					code: 'MARKLESS_TEXT_MARK_MISSING',
+					title: 'The page has lost the place of a text',
+					chip: 'error',
+					kind: 'runtime error',
+					guided: false,
+					words: 'the page has lost the place of a text markless_text_mark_missing a markless runtime error from @markless/web.',
 				},
 				{
 					code: 'MARKLESS_PROTOCOL_VERSION_MISMATCH',

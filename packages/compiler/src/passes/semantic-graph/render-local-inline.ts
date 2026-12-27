@@ -1,4 +1,5 @@
 import type { BinaryExpression, Node } from '@markless/yuku/yuku';
+import { changedLocalAsState, undeclaredCallOf } from './state-advice.ts';
 import { is } from '@markless/yuku/yuku/utils';
 import {
 	PROTOCOL_PROP_GRAPH_NODE_PREFIX,
@@ -14,9 +15,11 @@ import {
 	walkNode,
 	type FunctionNode,
 } from '../../ast/nodes.ts';
+import { GLOBAL_CONVERSION_FUNCTIONS } from '../../ast/globals.ts';
 import { tsrxNode } from '../../ast/tsrx.ts';
 import { expressionSource, sourceSpan } from '../../ast/source.ts';
 import type { SemanticGraphDependency } from '../../artifacts.ts';
+import { markAuthored, rememberAuthored } from '../../authored-positions.ts';
 import type { SourceSpan } from '../../diagnostics.ts';
 import {
 	graphBindingMap,
@@ -38,6 +41,7 @@ import {
 } from './composite-reads.ts';
 import {
 	handlerReadsRenderLocalDiagnostic,
+	undeclaredCallDiagnostic,
 	handlerWritesRenderLocalDiagnostic,
 } from './diagnostics.ts';
 import { rebuiltLocalWrite, type RebuiltLocalWrite } from './rebuilt-local-writes.ts';
@@ -92,7 +96,13 @@ export type RenderLocalInline =
 /** The field each read of a `@catch (error)` binding takes, `null` where the whole error is used. */
 export type CatchErrorFields = ReadonlyMap<string, ReadonlyArray<string | null>>;
 
-type Replacement = { readonly start: number; readonly end: number; readonly text: string };
+type Replacement = {
+	readonly start: number;
+	readonly end: number;
+	readonly text: string;
+	/** `text` with where its authored pieces were written. */
+	readonly marked?: string;
+};
 
 export function inlineRenderLocals(
 	node: Node,
@@ -132,6 +142,8 @@ export function inlineRenderLocals(
 		refuseLets: options.refuseLets === true,
 		catchErrors: options.catchErrors === true,
 	});
+	if ('source' in result && state.graph.authoredTexts)
+		rememberAuthored(state.graph.authoredTexts, result.source, node.start, result.marked);
 	return 'source' in result
 		? { kind: 'inlined', source: result.source, definitions, names, ...catches }
 		: result;
@@ -160,7 +172,7 @@ function inlineWithin(
 		readonly catchErrors: boolean;
 	},
 ):
-	| { readonly source: string; readonly freeNames: ReadonlySet<string> }
+	| { readonly source: string; readonly marked: string; readonly freeNames: ReadonlySet<string> }
 	| Exclude<RenderLocalInline, { readonly kind: 'inlined' }> {
 	const source = expressionSource(node, state.source);
 	const region = { start: node.start, end: node.end };
@@ -284,6 +296,9 @@ function inlineWithin(
 							refusal = { kind: 'render-local', name };
 						} else {
 							const spliced = value ?? inner.source;
+							const marked = local.pattern
+								? (patternValue(name, inner.marked, local.pattern, state) ?? spliced)
+								: inner.marked;
 							for (const free of inner.freeNames) {
 								freeNames.add(free);
 								splicedNames.add(free);
@@ -298,6 +313,7 @@ function inlineWithin(
 								text: shorthand
 									? `${name}: (${spliced})`
 									: `(${spliced})`,
+								marked: shorthand ? `${name}: (${marked})` : `(${marked})`,
 							});
 						}
 					}
@@ -317,13 +333,22 @@ function inlineWithin(
 	for (const name of splicedNames)
 		if (boundInside.has(name)) return { kind: 'render-local', name };
 
-	let text = source;
-	for (const replacement of [...replacements].sort((left, right) => right.start - left.start))
-		text =
-			text.slice(0, replacement.start - region.start) +
-			replacement.text +
-			text.slice(replacement.end - region.start);
-	return { source: text, freeNames };
+	let text = '';
+	let marked = '';
+	let copied = region.start;
+	const copyUntil = (end?: number) => {
+		const piece = source.slice(copied - region.start, end && end - region.start);
+		text += piece;
+		if (state.graph.authoredTexts) marked += markAuthored(piece, copied, state.source);
+	};
+	for (const replacement of [...replacements].sort((left, right) => left.start - right.start)) {
+		copyUntil(replacement.start);
+		text += replacement.text;
+		marked += replacement.marked ?? replacement.text;
+		copied = replacement.end;
+	}
+	copyUntil();
+	return { source: text, marked, freeNames };
 }
 
 // What a destructuring `const` gives one of its names, from the source of the value it takes apart.
@@ -460,7 +485,7 @@ export function bodyLocalTest(
 		reads,
 		indexOf,
 		state,
-		{ inlineFunctions: reads.some((read) => callsBodyFunction(read, state)) },
+		{ inlineFunctions: reads.some((read) => namesBodyFunction(read, state)) },
 		(definitions, dependencies) =>
 			definitions.length > 0 &&
 			// Nothing the browser can change decides it, so the server's render of it stands.
@@ -561,10 +586,23 @@ export function inlineHandlerRenderLocals(
 		return null;
 	}
 	if (inlined.kind !== 'inlined') {
+		const undeclared = undeclaredCallOf(inlined.name, node, state);
+		if (undeclared) {
+			const refused = undeclaredCallDiagnostic({
+				handlerLabel,
+				localName: inlined.name,
+				undeclared,
+				filename: state.filename,
+			});
+			const { diagnostics } = state.graph;
+			if (!diagnostics.some(({ message }) => message === refused.message)) diagnostics.push(refused);
+			return null;
+		}
 		state.graph.diagnostics.push(
 			handlerReadsRenderLocalDiagnostic({
 				handlerLabel,
 				localName: inlined.name,
+				asState: changedLocalAsState(inlined.name, node, state),
 				handler: node,
 				filename: state.filename,
 				...(inlined.kind === 'stateful-factory' && { unroutable: inlined }),
@@ -608,14 +646,17 @@ export function liftRenderLocalComposite(
 	if (state.currentKeyedRepeatScopeIds.length > 0 || state.currentSharedDefinitionId) return null;
 	if (
 		!isCompositeTemplateExpression(expression, options) &&
+		expression.type !== 'CallExpression' &&
 		!namesNestedTemplateLocal(expression, state)
 	)
 		return null;
 	const readSources = pureCompositeReadSources(expression, state, options);
-	const inlineFunctions = !readSources && callsBodyFunction(expression, state);
-	if (!readSources && !inlineFunctions) return null;
+	if (!readSources && (holdsMarkupOrWrite(expression) || callsUnseenFunction(expression, state))) return null;
+	const inlineFunctions = !readSources || namesBodyFunction(expression, state);
 	const inlined = inlineRenderLocals(expression, state, { inlineFunctions });
-	if (inlined.kind !== 'inlined' || inlined.definitions.length === 0) return null;
+	if (inlined.kind !== 'inlined') return null;
+	// Nothing to splice and readable as it is: the composite reader has already answered for it.
+	if (readSources && inlined.definitions.length === 0) return null;
 	if (
 		inlineFunctions &&
 		inlined.definitions.some((definition) => writesOutside(definition, state))
@@ -632,7 +673,9 @@ export function liftRenderLocalComposite(
 		for (const definition of new Set(inlined.definitions))
 			collectDefinitionReads(definition, state);
 	// A spliced function has no body to run in, so the update record carries the spliced call.
-	return lifted && inlineFunctions ? { ...lifted, splicedSource: inlined.source } : lifted;
+	return lifted && inlineFunctions && inlined.definitions.length > 0
+		? { ...lifted, splicedSource: inlined.source }
+		: lifted;
 }
 
 /** Markup values and writes each have their own diagnostic. */
@@ -646,15 +689,29 @@ export const holdsMarkupOrWrite = (expression: Node): boolean =>
 			(node.type === 'UnaryExpression' && node.operator === 'delete'),
 	);
 
-// `label(count)` naming a function declared in the component body: the call runs its spliced definition.
-export function callsBodyFunction(expression: Node, state: WalkState): boolean {
+// `label(count)` calls a function declared in the component body and `rows.filter(isDone)` hands one over: its definition is spliced.
+export function namesBodyFunction(expression: Node, state: WalkState): boolean {
 	let found = false;
 	walkNode(expression, (candidate) => {
-		if (candidate.type !== 'CallExpression' || candidate.callee.type !== 'Identifier') return;
-		const binding = bindingAt(candidate.callee, state);
-		if (binding && binding.scope.kind !== 'module') found = true;
+		if (found || candidate.type !== 'Identifier') return;
+		const binding = bindingAt(candidate, state);
+		found =
+			!!binding && binding.scope.kind !== 'module' && declaredFunction(binding, state.semantic()) !== null;
 	});
 	return found;
+}
+
+// `board.actions[0]()` runs a function held in a value, and an undeclared name could be any function: either may read anything.
+function callsUnseenFunction(expression: Node, state: WalkState): boolean {
+	return hasNode(expression, (node) => {
+		if (node.type !== 'CallExpression') return false;
+		let callee = unwrapTypeAssertion(node.callee);
+		while (callee.type === 'ParenthesizedExpression') callee = unwrapTypeAssertion(callee.expression);
+		if (isFunctionNode(callee)) return false;
+		if (callee.type === 'Identifier')
+			return bindingAt(callee, state) === null && !GLOBAL_CONVERSION_FUNCTIONS.has(callee.name);
+		return callee.type !== 'MemberExpression' || callee.computed;
+	});
 }
 
 // A spliced function that assigns a name it did not declare would write from inside a render.

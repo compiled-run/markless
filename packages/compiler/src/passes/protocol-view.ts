@@ -33,6 +33,7 @@ import type {
 import {
 	armChildBehaviorInputs,
 	armChildRead,
+	armChildSyncPolicy,
 	armHostPaths,
 	type ArmHostPlacement,
 } from './arm-child-content.ts';
@@ -343,7 +344,7 @@ function domUpdateTargetKey(
 	if (target.kind === 'attribute') return `attribute:${target.name}`;
 	if (target.kind === 'property') return `property:${target.name}`;
 	if (target.kind === 'text') {
-		return `text:${target.prefix ?? ''}:${target.suffix ?? ''}:${target.trueValue ?? ''}:${target.falseValue ?? ''}:${target.textNode ?? ''}:${target.sibling ?? ''}`;
+		return `text:${target.prefix ?? ''}:${target.suffix ?? ''}:${target.trueValue ?? ''}:${target.falseValue ?? ''}:${target.textNode ?? ''}:${target.sibling ?? ''}:${target.mark ?? ''}`;
 	}
 	if (target.kind === 'class')
 		return `class:${target.trueValue ?? ''}:${target.falseValue ?? ''}`;
@@ -610,7 +611,8 @@ function servedAsRendered(
 	if (template?.branchSlots?.length || template?.componentName) return false;
 	const slots = [...(template?.textSlots ?? []), ...(template?.attributeSlots ?? [])];
 	if (slots.some((slot) => !('itemPath' in slot))) return false;
-	return !!record.collectionGraphNodeId && unchangedInBrowser(graph, record.collectionGraphNodeId);
+	const reads = [record.collectionGraphNodeId, ...(record.enclosingRow?.collection?.reads ?? []).map((read) => read.graphNodeId)];
+	return reads.every((graphNodeId) => !!graphNodeId && unchangedInBrowser(graph, graphNodeId));
 }
 
 // A state no write in its component reaches, or a value derived only from such values and props.
@@ -1258,8 +1260,6 @@ function mintableRowTemplate(
 			branchSlots.push(branch);
 			continue;
 		}
-		// A minted option leaves its selection to the select's own `value` write.
-		if (slot.kind === 'attribute' && slot.selectedOption) continue;
 		// Every slot that is neither text nor an attribute is wiring the mint does
 		// not do, and a value only the render can produce has no channel at all.
 		if (slot.kind !== 'text' && slot.kind !== 'attribute') return {};
@@ -1373,7 +1373,6 @@ function rowBranchSlot(
 		for (const armSlot of chunk.slots) {
 			if (armSlot.kind === 'repeat' && nestedRepeatMints(input, render, armSlot.repeatId, chunkId))
 				continue;
-			if (armSlot.kind === 'attribute' && armSlot.selectedOption) continue;
 			if (armSlot.kind !== 'text' && armSlot.kind !== 'attribute') return null;
 			const value = slotValue(armSlot);
 			if (!value) return null;
@@ -2101,7 +2100,7 @@ function branchArmRecords(input: ProtocolViewPayloadInput, branchSiteId: string)
 				.map((event) => ({
 					hostPath: hostIds.get(event.hostNodeId)!.path,
 					eventName: event.eventName,
-					syncPolicy: event.syncPolicy,
+					syncPolicy: armChildSyncPolicy(hostIds.get(event.hostNodeId)!, event.syncPolicy),
 					symbolIds: (eventSymbols.get(`${event.hostNodeId}:${event.eventName}`) ?? []).map(
 						(symbolId) => eventSymbolIdOn(event.hostNodeId, symbolId),
 					),

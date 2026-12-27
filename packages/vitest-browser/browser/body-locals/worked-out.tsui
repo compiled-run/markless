@@ -1,0 +1,55 @@
+import { state } from '@markless/core';
+
+const numbers = () => [4, 6];
+const double = (list: number[]) => {
+	list.forEach((value, index) => (list[index] = value * 2));
+};
+
+export default function WorkedOut({ long = true }: { long?: boolean }) @{
+	let size = 'short';
+	if (long) size = 'long';
+
+	let sum = 0;
+	for (const number of numbers()) sum += number;
+
+	let step = 1;
+	const before = step;
+	step = twice() + before;
+	const after = step;
+	function twice() {
+		return step * 2;
+	}
+
+	const list: number[] = [];
+	list.push(3);
+	for (const number of numbers()) list.push(number);
+	const largest = [...list].sort((a, b) => b - a);
+	largest.reverse();
+	double(list);
+
+	const names = new Map<string, number>().set('b', 1);
+	names.set('a', 8);
+	const box: { value?: number } = {};
+	box.value = 7;
+
+	let count = state(sum);
+	let rows = state([1]);
+
+	<main>
+		<b title={size}>{size}</b>
+		<b>{sum}</b>
+		<b>{`${before} ${step} ${after}`}</b>
+		<b>{list.join()}</b>
+		<b>{largest.join()}</b>
+		<b>{names.get('a')! + names.size}</b>
+		<b>{box.value}</b>
+		@if (sum > 9) {
+			<b>big</b>
+		}
+		@for (const row of rows; key row) {
+			<b>{row + sum}</b>
+		}
+		<button data-count onClick={() => count++}>{count}</button>
+		<button data-add onClick={() => (rows = [...rows, 2])}>add</button>
+	</main>
+}

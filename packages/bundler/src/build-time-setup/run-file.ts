@@ -1,4 +1,4 @@
-import { isAbsolute } from 'node:path';
+import { isAbsolute } from 'pathe';
 import type { Plugin } from 'rolldown';
 import type { LinkResolveContext } from '../link-driver.ts';
 import { isNodeBuiltinSpecifier } from '../vite/browser-node-guard.ts';
@@ -11,7 +11,6 @@ export type RunFileInput = {
 	readonly virtualSources: ReadonlyMap<string, string>;
 	/** `import.meta.env`, as the app's build fills it in. */
 	readonly env: Readonly<Record<string, unknown>>;
-	readonly outFile: string;
 };
 
 /**
@@ -22,7 +21,7 @@ export type RunFileInput = {
 export async function bundleRunFile(
 	context: LinkResolveContext,
 	input: RunFileInput,
-): Promise<void> {
+): Promise<string> {
 	const { rolldown } = await import('rolldown');
 	const build = await rolldown({
 		input: input.entry,
@@ -36,7 +35,8 @@ export async function bundleRunFile(
 		],
 	});
 	try {
-		await build.write({ file: input.outFile, format: 'esm', codeSplitting: false });
+		const { output } = await build.generate({ format: 'esm', codeSplitting: false });
+		return output[0].code;
 	} finally {
 		await build.close();
 	}

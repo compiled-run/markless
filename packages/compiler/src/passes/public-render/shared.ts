@@ -59,7 +59,9 @@ export function callbackSymbolIds(input: PublicRenderModuleInput): ReadonlyMap<s
 		...input.symbolResolver.symbols.flatMap((symbol) =>
 			symbol.kind === 'callback-prop'
 				? [[`${symbol.componentEdgeId}:${symbol.propName}`, symbol.id] as const]
-				: [],
+				: symbol.kind === 'dom-update' && symbol.contentOfEdgeId && symbol.target.kind === 'text'
+					? [[`${symbol.contentOfEdgeId}:text:${symbol.target.mark}`, symbol.id] as const]
+					: [],
 		),
 		...componentEdgeBoundSymbolEntries(input.captureAnalysis).map(
 			(entry) => [`bound:${entry.edgeId}:${entry.key}`, entry.rowId] as const,
@@ -74,6 +76,7 @@ export function moduleScopeLines(source: string, filename: string): string[] {
 export type ModuleScopeDeclaration = {
 	readonly names: ReadonlyArray<string>;
 	readonly source: string;
+	readonly start: number;
 };
 
 // Asked once per emitted symbol module and once per residue read, all from the
@@ -120,7 +123,7 @@ function collectModuleScopeDeclarations(
 			!lowered.trimEnd().endsWith(';')
 				? `${lowered};`
 				: lowered;
-		return sourceText ? [{ names: declaredNames(declaration), source: sourceText }] : [];
+		return sourceText ? [{ names: declaredNames(declaration), source: sourceText, start: declaration.start }] : [];
 	});
 }
 

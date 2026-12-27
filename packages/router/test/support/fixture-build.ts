@@ -37,7 +37,8 @@ const child = resolve(import.meta.dirname, 'fixture-build-child.ts');
 const failure = (build: FixtureBuild, report: string, output: string, exit: string) => {
 	if (!report) return new Error(`fixture build of ${build.root} failed (${exit}):\n${output}`);
 	const { message, errors } = JSON.parse(report) as { message: string; errors?: string[] };
-	return Object.assign(new Error(message), {
+	const printed = output.trim() && new Error(`the build printed:\n${output.trim()}`);
+	return Object.assign(new Error(message, printed ? { cause: printed } : undefined), {
 		...(errors && { errors: errors.map((entry) => new Error(entry)) }),
 	}) as FixtureBuildError;
 };

@@ -11,9 +11,10 @@ import { startFixtureDev, type FixtureDevServer } from '../support/fixture-dev.t
 import { emptyList } from './rows-in-browser/empty-list.ts';
 import { rowUpdates } from './rows-in-browser/row-updates.ts';
 import { readComputed } from './rows-in-browser/read-computed.ts';
+import { selectOptions } from './rows-in-browser/select-options.ts';
 import { pollIn, type BrowserName, type Mode, type RowSet } from './rows-in-browser/rows-app.ts';
 
-const rowSets: readonly RowSet[] = [emptyList, readComputed, rowUpdates];
+const rowSets: readonly RowSet[] = [emptyList, readComputed, selectOptions, rowUpdates];
 
 // A keyed row that no row template or single-component build covers is rendered in the browser whole when the list gains it: it lands in place, wires its handlers and bindings, and its nested rows grow.
 const packagesRoot = resolve(import.meta.dirname, '../../..');

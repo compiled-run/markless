@@ -47,6 +47,7 @@ import type {
 	MarklessHookContext,
 } from './hooks/hook-context.ts';
 import { loadHook, resolveIdHook } from './hooks/resolve-load.ts';
+import { throwMissingImports } from './hooks/missing-imports.ts';
 import { resolvePageScript } from './hooks/script-rendered-exports.ts';
 import { transformHook } from './hooks/transform-hook.ts';
 import { fallbackImportedSource } from './link-driver.ts';
@@ -181,6 +182,7 @@ export function createMarklessRolldownPlugin(input: {
 	// What the last client build wrote, so a build driven twice can remove what only the first pass wrote.
 	let writtenClientOutput: { readonly dir: string; readonly files: ReadonlyArray<string> } | undefined;
 	let clientBuildFacts: ReadonlyMap<string, string> = new Map();
+	const handedOnFacts = new Map<string, string>();
 
 	// Some arm of this build that the browser renders, or with `linksNext` will in the next pass, holds a component that seeds a shared() instance.
 	function freshSharedSeeds(linksNext = false) {
@@ -339,8 +341,12 @@ export function createMarklessRolldownPlugin(input: {
 				declaredPacks = packs;
 			},
 			writtenClientOutput: () => writtenClientOutput,
-			clientBuildFact: (file: string) => clientBuildFacts.get(file),
+			clientBuildFact: (file: string) => clientBuildFacts.get(file) ?? handedOnFacts.get(file),
+			handOnClientBuildFact: (file: string, source: string) => {
+				handedOnFacts.set(file, source);
+			},
 			clientBuildHandoff: () => ({
+				buildFacts: [...factsForLaterEnvironments(clientBuildFacts), ...handedOnFacts],
 				resumeModuleUrls: [...(internalOptions.productionResumeModuleUrls ?? [])],
 				prerenderWakeModuleUrls: [
 					...(internalOptions.productionPrerenderWakeModuleUrls ?? []),
@@ -349,10 +355,10 @@ export function createMarklessRolldownPlugin(input: {
 				prerenderWakeCapabilities: [...state.prerenderWakeCapabilities],
 				styleClosures: [...state.styleClosures].map(([source, ids]) => [source, [...ids]]),
 				changingProps: [...(internalOptions.changingProps ?? [])],
-				buildFacts: [...factsForLaterEnvironments(clientBuildFacts)],
 				printedWarnings: state.compilerWarnings.printed(),
 			}),
 			adoptClientBuildHandoff: (handoff: ClientBuildHandoff) => {
+				clientBuildFacts = new Map(handoff.buildFacts);
 				const fill = (
 					target: Map<string, string> | undefined,
 					rows: ClientBuildHandoff['resumeModuleUrls'],
@@ -380,7 +386,6 @@ export function createMarklessRolldownPlugin(input: {
 				// The server's records must say which arms the client renders in the browser.
 				if (handoff.changingProps.length)
 					internalOptions.changingProps = new Map(handoff.changingProps);
-				clientBuildFacts = new Map(handoff.buildFacts);
 				state.compilerWarnings.adopt(handoff.printedWarnings);
 			},
 		},
@@ -481,6 +486,7 @@ export function createMarklessRolldownPlugin(input: {
 			} else internalOptions.unimportedRouteModule = undefined;
 			if (getEnvironment(this) === 'client') {
 				clientBuildFacts = new Map();
+				handedOnFacts.clear();
 				for (const source of clientSymbolEntries(input.input, currentRoot)) {
 					clientSymbolEntrySources.add(source);
 				}
@@ -631,7 +637,13 @@ export {
 	marklessBuildManifestDir,
 	marklessBuildManifestPath,
 	marklessImportMapPath,
+	writeBuildFacts,
 } from './build/build-manifests.ts';
+/** The missing-import check over the real disk, for a plugin that compiles its own kind of page. */
+export const refuseMissingImports = (
+	importer: Omit<Parameters<typeof throwMissingImports>[0], 'host'>,
+): Promise<void> => throwMissingImports({ ...importer, host: runtimeHost });
+export { listFiles, readTextFiles, writeFiles } from './build/folder-files.ts';
 export {
 	MARKLESS_CHUNK_SPECIFIER_PREFIX,
 	MARKLESS_IMPORT_MAP_ASSET,

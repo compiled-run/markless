@@ -2,6 +2,8 @@ import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
 import Panel from './body-locals/arms.tsui';
 import People from './body-locals/rows.tsui';
+import TakenApart from './body-locals/taken-apart.tsui';
+import WorkedOut from './body-locals/worked-out.tsui';
 
 afterEach(() => cleanup());
 
@@ -58,4 +60,39 @@ test('CSR: an arm reads every kind of local its body declares', async () => {
 
 test('SSR: an arm reads every kind of local its body declares', async () => {
 	await armsReadTheirLocals((await renderSSR(Panel)).container);
+});
+
+async function variablesTakenApart(root: ParentNode) {
+	const button = root.querySelector('button')!;
+	expect(words(root)).toBe('11 3 Oslo 3 9 7 8 10 41 hi yes 3 4 5');
+	expect(root.querySelector('[title]')!.getAttribute('title')).toBe('Oslo');
+	expect(button.textContent).toBe('6');
+	button.click();
+	await expect.poll(() => button.textContent).toBe('7');
+}
+
+test('CSR: a page shows variables taken out of a list or an object, and a let nothing changes', async () => {
+	await variablesTakenApart((await render(TakenApart)).container);
+});
+
+test('SSR: a page shows variables taken out of a list or an object, and a let nothing changes', async () => {
+	await variablesTakenApart((await renderSSR(TakenApart)).container);
+});
+
+async function valuesTheBodyWorksOut(root: ParentNode) {
+	const shown = 'long 10 1 3 3 6,8,12 3,4,6 10 7 big 11';
+	expect(words(root)).toBe(shown);
+	expect(root.querySelector('[title]')!.getAttribute('title')).toBe('long');
+	press(root, 'count');
+	await expect.poll(() => root.querySelector('[data-count]')!.textContent).toBe('11');
+	press(root, 'add');
+	await expect.poll(() => words(root)).toBe(`${shown} 12`);
+}
+
+test('CSR: a page shows variables its body goes on to change', async () => {
+	await valuesTheBodyWorksOut((await render(WorkedOut)).container);
+});
+
+test('SSR: a page shows variables its body goes on to change', async () => {
+	await valuesTheBodyWorksOut((await renderSSR(WorkedOut)).container);
 });

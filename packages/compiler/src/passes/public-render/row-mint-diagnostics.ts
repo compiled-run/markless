@@ -736,7 +736,6 @@ function rowMintRefusal(input: {
 	if (composes && chunk.slots.some((slot) => slot.kind === 'repeat' && slot.emptyTemplateId))
 		return { kind: 'nested-construct', label: 'a nested @for with an @empty block' };
 	for (const slot of chunk.slots) {
-		if (slot.kind === 'attribute' && slot.selectedOption) continue;
 		if (slot.kind === 'text' || slot.kind === 'attribute') {
 			if (stepsAfterNestedRows(chunk, slot.coordinate.path, slot.kind === 'text') === null)
 				return { kind: 'between-lists' };

@@ -57,35 +57,35 @@ export function marklessRowBoundPath(
 }
 
 /**
- * The id a bound row's callback prop answers to, in the row the dispatch sits in.
+ * The id a bound row's callback prop answers to, or its value is read from, in the row the dispatch sits in.
  *
- * The callback was written by a component this row's edges pass through, so its
- * row-free path is a prefix of the row's own; the rows above that component's
- * edge are the ones its captures were rendered with.
+ * It belongs to a component this row's edges pass through, so its row-free path
+ * is a prefix of the row's own; the rows above that component's edge are the
+ * ones it was rendered with. A page-wide id stays as it is.
  */
-export function marklessRowBoundCallbackId(
+export function marklessRowBoundId(
 	bound: RowBoundRow,
 	graph:
 		| { readonly marklessRowHostPath?: string; readonly marklessInstancePath?: string }
 		| undefined,
-	callbackSymbolId: string,
+	id: string,
 ): string {
 	const outer = graph?.marklessInstancePath ?? '';
-	const callbackPath = marklessInstancePath(callbackSymbolId);
+	const path = marklessInstancePath(id);
 	// Rows ending the composer's own path are its @for rows, which own no nodes: the row item reaches the callback as a local.
-	if (!callbackPath) return outer.replace(/(r:[^:]*:)+$/, '') + callbackSymbolId;
+	if (!path || marklessPageSpaceId(id)) return outer.replace(/(r:[^:]*:)+$/, '') + id;
 	const rowed = outer.includes('r:') ? '' : marklessRowBoundPath(bound, graph);
-	if (!rowed.includes('r:')) return outer + callbackSymbolId;
+	if (!rowed.includes('r:')) return outer + id;
 	let rowFree = '';
 	let withRows = '';
 	for (const segment of marklessInstanceSegments(rowed)) {
-		if (rowFree === callbackPath) break;
+		if (rowFree === path) break;
 		withRows += segment;
 		if (!segment.startsWith('r:')) rowFree += segment;
 	}
-	return rowFree === callbackPath
-		? outer + withRows + callbackSymbolId.slice(callbackPath.length)
-		: outer + callbackSymbolId;
+	return rowFree === path
+		? outer + withRows + id.slice(path.length)
+		: outer + id;
 }
 
 /**

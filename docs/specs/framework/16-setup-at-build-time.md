@@ -81,9 +81,13 @@ workers or load native add-ons. `fetch` answers only with the app's own public f
 
 - One module's calls share one bundle and one process per run. A call whose reach writes module state imports a fresh
   instance of the bundle, so no call sees module state another left; the others share one instance.
-- When a shared process fails as a whole (a crash, a timeout, running out of memory), each of its calls runs again in a
-  process of its own, so a failing call declines only itself.
-- A build runs at most four such processes at once.
+- When a shared process fails as a whole (a crash, a timeout, running out of memory, a promise that fails with nobody
+  waiting for it), each of its calls runs again in a process of its own, so a failing call declines only itself. The
+  process is what makes this possible: in the build's own process, such a promise would end the build.
+- The build names a call still running after 3 seconds, and a call it stopped, with why: over the time or memory limit,
+  or waiting on a promise that nothing settles.
+- A build runs at most four such processes at once. `run-process.ts` starts them and keeps their files; no other build
+  code for these calls needs more than web standards.
 - A second run seeds `Math.random` differently and moves the clock by 2.5 hours. It is made only for a call whose first
   run the cost model would store (see Cost): a call the first run already declines needs no check.
 - The run file counts the work each call does in it, the **work count**: one unit each time a function body is

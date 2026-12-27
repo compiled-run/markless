@@ -1,0 +1,10 @@
+import { state } from '@markless/core';
+
+export default function Pick({ id, price }: { readonly id: string; readonly price: string }) @{
+	let said = state('');
+
+	<p>
+		<button type="button" onClick={() => (said = `${id} ${price}`)}>{price}</button>
+		<output>{said}</output>
+	</p>
+}
