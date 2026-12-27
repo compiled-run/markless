@@ -41,8 +41,8 @@ function leaving(outgoing: Iterable<unknown>): ((incoming: Iterable<unknown>) =>
 			// A chosen file cannot be written.
 			if (!to || to.type === 'file') continue;
 			if (to.localName === 'select') {
-				const chosen = Array.from((field as unknown as HTMLSelectElement).selectedOptions, (option) => option.value);
-				const options = [...(to as unknown as HTMLSelectElement).options];
+				const chosen = Array.from((field as Element as HTMLSelectElement).selectedOptions, (option) => option.value);
+				const options = [...(to as Element as HTMLSelectElement).options];
 				if (options.some((option) => chosen.includes(option.value)))
 					for (const option of options) option.selected = chosen.includes(option.value);
 			} else if (to.type === 'checkbox' || to.type === 'radio') to.checked = field.checked;

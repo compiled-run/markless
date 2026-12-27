@@ -677,7 +677,7 @@ function applyStreamedArmSyncPolicy(
 					: condition.type === 'constant-truthy'
 						? !!condition.value
 						: condition.type === 'event-equals' &&
-							(event as unknown as Record<string, unknown>)[condition.field] ===
+							(event as Event & Record<string, unknown>)[condition.field] ===
 								condition.value;
 	for (const branch of branches) {
 		if (!matches(branch.when)) continue;

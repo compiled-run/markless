@@ -117,7 +117,7 @@ declare global {
 	}
 }
 
-type InteractionInput =
+export type InteractionInput =
 	| Omit<MarklessDebugInlineResumerInteraction, keyof MarklessDebugInteractionBase>
 	| Omit<MarklessDebugResumeRecordInteraction, keyof MarklessDebugInteractionBase>
 	| Omit<MarklessDebugRowRecordInteraction, keyof MarklessDebugInteractionBase>

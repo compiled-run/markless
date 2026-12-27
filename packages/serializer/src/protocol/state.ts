@@ -159,7 +159,7 @@ export function serializeRuntimeAsyncSnapshots(
 	computed: ProtocolStatePayload['computed'],
 ): ProtocolStatePayload['computed'] {
 	return computed.map((record) =>
-		serializeComputedSnapshot(record as never),
+		serializeComputedSnapshot(record),
 	) as ProtocolStatePayload['computed'];
 }
 

@@ -3,9 +3,9 @@ import type { RuntimeGraph } from '@markless/runtime';
 
 type Range = Pick<ResumeAsyncBoundaryRecord, 'startAnchor' | 'endAnchor'>;
 const holds = (range: Range, node: unknown) =>
-	(range.startAnchor as unknown as Node).isConnected &&
-	!!((range.startAnchor as unknown as Node).compareDocumentPosition(node as Node) & 4) &&
-	!!((range.endAnchor as unknown as Node).compareDocumentPosition(node as Node) & 2);
+	range.startAnchor.isConnected &&
+	!!(range.startAnchor.compareDocumentPosition(node as Node) & 4) &&
+	!!(range.endAnchor.compareDocumentPosition(node as Node) & 2);
 
 // The innermost `@try` around the element whose `@catch` takes handlers and is not already showing.
 export function marklessInnermostCatch(

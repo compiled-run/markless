@@ -1,4 +1,4 @@
-import { markupNodes, type MarkupParent } from '../markup-nodes.ts';
+import { markupNodes } from '../markup-nodes.ts';
 import type { ResumeDomElement, ResumeDomNode, ResumeKeyedRepeatRecord } from '../resume-types.ts';
 import type { ArmPatch } from './row-arm-mint.ts';
 import { nodeAtPath, patchRow } from './row-mint.ts';
@@ -10,10 +10,6 @@ export function marklessRowTextRuns() {
 
 type TextSlot = { readonly path: ReadonlyArray<number>; readonly fromEnd?: ReadonlyArray<number> };
 type TextNode = ResumeDomNode & { data?: string; remove?: () => void };
-type TextParent = {
-	readonly ownerDocument?: { createTextNode?: (data: string) => ResumeDomNode };
-	insertBefore?: (node: ResumeDomNode, before: ResumeDomNode | null) => unknown;
-};
 
 function childElements(node: ResumeDomNode | undefined): ResumeDomNode[] {
 	return Array.from(node?.childNodes ?? []).filter((child) => child.nodeType === 1);
@@ -49,7 +45,7 @@ function textPlace(
 	const markup = markupNodes<ResumeDomNode>(
 		host,
 		repeat.rowTemplate!.html,
-		(row as { readonly parentNode?: MarkupParent }).parentNode,
+		row.parentNode,
 	);
 	// The component stands in the markup as a marker, and in the row as one element.
 	const component = nodeAtPath(markup, repeat.rowComponent?.slotPath ?? []);
@@ -78,7 +74,7 @@ function writeText(parent: ResumeDomNode, following: number, text: string): void
 		.filter((kid) => kid.nodeType === 3) as TextNode[];
 	if (first) first.data = text;
 	else if (text) {
-		const owner = parent as unknown as TextParent;
+		const owner = parent;
 		owner.insertBefore?.(owner.ownerDocument!.createTextNode!(text), next ?? null);
 	}
 	for (const node of rest) node.remove?.();
