@@ -1156,11 +1156,11 @@ function ownText(element: ResumeDomElement, without?: ReadonlySet<ResumeDomNode>
 // The owner's own elements a row projects, down through the parts it projects into; the row's own are wired as row events.
 function projectionHostIds(
 	chunks: ReadonlyArray<PrerenderRenderData['chunks'][number]>,
-	fromChunkId: string,
+	fromChunkId: string | undefined,
 	rowChunkId: string | undefined,
 ): ReadonlySet<string> {
 	const hosts = new Set<string>();
-	const visit = (chunkId: string): void => {
+	const visit = (chunkId: string | undefined): void => {
 		const chunk = chunks.find((candidate) => candidate.id === chunkId);
 		if (!chunk) return;
 		if (chunkId !== rowChunkId) for (const host of chunk.hosts) hosts.add(host.hostNodeId);
