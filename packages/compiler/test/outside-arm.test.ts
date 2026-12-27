@@ -43,15 +43,15 @@ export function App() @{
 test('an @if with no component and no list beside it draws from the page as it is', async () => {
 	const [source] = await armModules(page('<p title={open}>text</p>'));
 	expect(source).toContain('renderPrerenderBranch(marklessPrerenderData,');
-	expect(source).not.toContain('arm-alone');
+	expect(source).not.toContain('marklessOutside');
 });
 
 test('an @if beside a component or a list draws its arm without them', async () => {
 	for (const beside of ['<Panel />', '<div>@for (const name of names; key name) { <p>{name}</p> }</div>', '@if (names.length) { <Panel /> }']) {
 		const sources = await armModules(page(beside));
 		const source = sources.at(-1);
-		expect(source).toContain("import { marklessArmAlone } from '@markless/web/fns/arm-alone';");
-		expect(source).toContain('renderPrerenderBranch(marklessArmAlone(marklessPrerenderData, {');
+		expect(source).toMatch(/const marklessOutside = \{"template:App":\[\d+\]\};/);
+		expect(source).toContain('renderPrerenderBranch({ ...marklessPrerenderData, keepsShown: true,');
 	}
 });
 
@@ -67,7 +67,7 @@ export function App({ depth }: { depth: number }) @{
 	</main>
 }
 `);
-	expect(source).not.toContain('arm-alone');
+	expect(source).not.toContain('marklessOutside');
 });
 
 test('parts that ask their place in a list are drawn with an arm that holds one', async () => {
