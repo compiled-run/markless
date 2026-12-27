@@ -209,6 +209,8 @@ export function collectComponentEdge(
 		state.graph.diagnostics.push(
 			componentTagUnresolvedDiagnostic({ tagName, node, filename: state.filename }),
 		);
+	} else if (!importSource.importSource && state.componentsWithoutBlock?.has(tagName)) {
+		// Already refused where it is written.
 	} else if (!importSource.importSource && !renderedProp && tagNamesValue(node, state)) {
 		state.graph.diagnostics.push(
 			moduleValueTag(node, state)

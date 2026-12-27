@@ -529,7 +529,9 @@ Hidden **copy** and <kbd data-key={"c"}>Ctrl</kbd>.
 `,
 				'/project/pages/docs/[...slug].mdx',
 			),
-		).rejects.toThrow('only supports imported TSUI components as route-level MDX elements');
+		).rejects.toThrow(
+			'put `<Callout>` on a line of its own, outside every other element and component. An .mdx page can show a component only there. (/project/pages/docs/[...slug].mdx:4:1)',
+		);
 	});
 
 	it('rejects MDX spread attributes because Markless cannot preserve their scope safely', async () => {
@@ -541,7 +543,9 @@ Hidden **copy** and <kbd data-key={"c"}>Ctrl</kbd>.
 `,
 				'/project/pages/docs/[...slug].mdx',
 			),
-		).rejects.toThrow('Markless Router MDX cannot lower spread attributes');
+		).rejects.toThrow(
+			'write each attribute of `<Callout>` out instead of `{...props}`. An .mdx page does not run JavaScript, so it cannot know what is in there. (/project/pages/docs/[...slug].mdx:3:1)',
+		);
 	});
 
 	it('rejects non-literal MDX expressions instead of executing route JavaScript', async () => {
@@ -553,7 +557,9 @@ Hidden **copy** and <kbd data-key={"c"}>Ctrl</kbd>.
 `,
 				'/project/pages/docs/[...slug].mdx',
 			),
-		).rejects.toThrow('Markless Router MDX only supports literal-safe expressions');
+		).rejects.toThrow(
+			/write a plain value instead of `count=\{props\.count\}`: .* \(\/project\/pages\/docs\/\[\.\.\.slug\]\.mdx:3:1\)$/,
+		);
 	});
 
 	it('diagnoses non-.tsui MDX component imports explicitly', async () => {
@@ -565,7 +571,9 @@ Hidden **copy** and <kbd data-key={"c"}>Ctrl</kbd>.
 `,
 				'/project/pages/docs/[...slug].mdx',
 			),
-		).rejects.toThrow('default imports from .tsui files only');
+		).rejects.toThrow(
+			/import a \.tsui component instead of `\.\.\/\.\.\/components\/Callout\.ts`\. .* \(\/project\/pages\/docs\/\[\.\.\.slug\]\.mdx:1:1\)$/,
+		);
 	});
 
 	it.each([
@@ -574,6 +582,25 @@ Hidden **copy** and <kbd data-key={"c"}>Ctrl</kbd>.
 		["# Hi\n\nimport { x from './x.tsui';\n", 'could not parse the import at /pages/notes.mdx:3:1.'],
 	])('names the file, line and column of what does not parse in %j', async (source, message) => {
 		await expect(transformMdxRoute(source, '/pages/notes.mdx?markless-route')).rejects.toThrow(message);
+	});
+
+	const box = "import Box from './Box.tsui';\n";
+	it.each([
+		['# é\n\n<Nav />\n', "import `Nav` at the top of the page, for example `import Nav from '../components/Nav.tsui';`", '3:1'],
+		['é <Nav /> here\n', 'import `Nav` at the top of the page', '1:3'],
+		['---\ntitle: é\n---\n\n# Hé {name}\n', 'write a plain value instead of `{name}`', '5:6'],
+		[`${box}\n<Box title={'Gui' + 'de'} />\n`, "write a plain value instead of `title={'Gui' + 'de'}`", '3:1'],
+		['{[1].map((x) =>\n\tx)}\n', 'write a plain value instead of this expression', '1:1'],
+		[`${box}import { state } from '@markless/core';\n`, 'import a .tsui component instead of `@markless/core`. An .mdx page can import nothing else', '2:1'],
+		[`import É from './É.tsui';\nexport const count = 0;\n`, 'move this code into a .tsui component and import that', '2:1'],
+		[`# Hi\n\n${box}import { Nav } from './Nav.tsui';\n`, "Write `import Nav from './Nav.tsui';`", '4:1'],
+		['Hi\n\n<>\n\ntext\n\n</>\n', 'remove `<>` and `</>`', '3:1'],
+		['<Docs.Nav />\n', 'put `<Docs.Nav>` in a .tsui component and import that', '1:1'],
+		["<p style={{ color: 'red' }}>x</p>\n", 'give `style` on `<p>` text, a number, `true` or `false`', '1:1'],
+	])('says what to write, and where, for %j', async (source, advice, place) => {
+		const refused = transformMdxRoute(source, '/pages/notes.mdx?markless-route');
+		await expect(refused).rejects.toThrow(advice);
+		await expect(refused).rejects.toThrow(`/pages/notes.mdx:${place}`);
 	});
 
 	it('tells the author the default import to write for a named .tsui import', async () => {

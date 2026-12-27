@@ -1,0 +1,9 @@
+import Draft from './draft.tsui';
+
+export default function Spot({ spot }: { readonly spot: { readonly key: string; readonly draft: string } }) @{
+	<div>
+		@if (spot.draft !== '') {
+			<Draft place={spot.draft} />
+		}
+	</div>
+}

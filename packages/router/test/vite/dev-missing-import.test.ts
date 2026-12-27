@@ -82,7 +82,7 @@ test.each([
 	['sheet', 'pages/sheet.tsui:1:8', 'Did you mean "../lib/look.css"?'],
 	['nested', 'components/Outer.tsui:1:18', 'Did you mean "./Card.tsui"?'],
 	['words', 'pages/words.mdx:3:18', 'Did you mean "../components/Card.tsui"?'],
-	['bare', 'pages/bare.mdx:3:18', 'needs the ending: write "../components/Card.tsui".'],
+	['bare', 'pages/bare.mdx:3:1', 'needs the ending: write "../components/Card.tsui".'],
 ])('the page and the terminal say where %s imports a missing file, and what is near', async (path, place, advice) => {
 	const { status, text } = await open(path);
 	expect(status).toBe(500);
