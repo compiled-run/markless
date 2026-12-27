@@ -274,6 +274,7 @@ export function armRange(
 	branch: BranchSlot,
 ): ArmRange | undefined {
 	const template = repeat.rowTemplate!;
+	if (!branch.path.length) return handedRange(row, anchorId(repeat, branch));
 	if (rowIsBranch(template)) return { childNodes: [row] };
 	let address = markerParents.get(branch);
 	if (!address) {
@@ -282,8 +283,21 @@ export function armRange(
 		if (!address) return;
 		markerParents.set(branch, address);
 	}
-	const id = anchorId(repeat, branch),
-		children = Array.from(marklessElementAt({ childNodes: [row] }, address)?.childNodes ?? []),
+	return rangeBetween(marklessElementAt({ childNodes: [row] }, address), anchorId(repeat, branch));
+}
+
+// A branch the row hands a component as children stands wherever that component puts it.
+function handedRange(within: ResumeDomElement, id: string): ArmRange | undefined {
+	const own = rangeBetween(within, id);
+	if (own) return own;
+	for (const node of Array.from(within.childNodes ?? [])) {
+		const found = node.nodeType === 1 && handedRange(node as ResumeDomElement, id);
+		if (found) return found;
+	}
+}
+
+function rangeBetween(holder: Partial<Holder> | undefined, id: string): ArmRange | undefined {
+	const children = Array.from(holder?.childNodes ?? []),
 		start = children.findIndex((node) => isAnchor(node, `markless:branch:${id}`)),
 		end = children.findIndex((node, at) => at > start && isAnchor(node, `/markless:branch:${id}`));
 	if (start < 0 || end < 0) return;

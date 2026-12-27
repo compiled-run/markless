@@ -637,10 +637,10 @@ export function renderComponentRow(input: ComponentRowInput): Awaitable<Rendered
 					withOwnerComputeds(input.graph, input.registration.runtimeInput.state?.computed ?? [], deriveUnsent(input), (graphRead) => {
 						const composer = composerOver(graphRead);
 						return renderRepeatRowComponent({
-						projectedView: (view, chunks, projectionChunkId, structure, idPrefix) =>
+						projectedView: (view, chunks, projectionChunkIds, structure, idPrefix) =>
 							marklessSsrRowQualifiedView(
 								structure,
-								ownerProjectionView(view, projectionHostIds(chunks, projectionChunkId)),
+								ownerProjectionView(view, projectionHostIds(chunks, projectionChunkIds)),
 								idPrefix,
 							),
 						surface: input.renders?.(owner.surface) ?? owner.surface,
@@ -1117,7 +1117,7 @@ function ownText(element: ComparableElement, without?: ReadonlySet<ResumeDomNode
 // The owner's own elements a row projects, down through the parts it projects into.
 function projectionHostIds(
 	chunks: ReadonlyArray<PrerenderRenderData['chunks'][number]>,
-	projectionChunkId: string,
+	projectionChunkIds: ReadonlyArray<string>,
 ): ReadonlySet<string> {
 	const hosts = new Set<string>();
 	const visit = (chunkId: string): void => {
@@ -1127,7 +1127,7 @@ function projectionHostIds(
 		for (const slot of chunk.slots)
 			if (slot.kind === 'child-component' && slot.projectionChunkId) visit(slot.projectionChunkId);
 	};
-	visit(projectionChunkId);
+	projectionChunkIds.forEach(visit);
 	return hosts;
 }
 
