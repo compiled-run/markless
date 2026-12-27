@@ -390,8 +390,8 @@ test('a route request prints no warning about a write its unlinked compile could
 // The router renders a page anew instead of changing its props, so a page reading into them is not stale.
 const PAGE_SOURCE = (name: string) => `export default function ${name}({ params, url }) @{
 	<main>
-		<a href={((id) => '/jobs/' + id + '/edit?')(params.id) + url.searchParams}>Edit</a>
-		<p>{((id) => id.toUpperCase())(params.id)}</p>
+		<a href={params.hrefs[0](params.id) + url.pathname}>Edit</a>
+		<p>{params.names[0](params.id)}</p>
 	</main>
 }
 `;
@@ -434,8 +434,8 @@ test('the dev server prints no stale-read warning for a page reading its own pro
 
 const PAGE_CALLING_GLOBALS = (name: string) => `export default function ${name}({ params }) @{
 	<main>
-		<a href={((id) => '/jobs/' + encodeURIComponent(id))(params.id) + '?page=' + (Number(params.page) + 1)}>Next</a>
-		<p>{((id) => String(id).trim())(params.id)}</p>
+		<a href={params.hrefs[0](encodeURIComponent(params.id)) + '?page=' + (Number(params.page) + 1)}>Next</a>
+		<p>{params.names[0](String(params.id).trim())}</p>
 	</main>
 }
 `;

@@ -301,20 +301,21 @@ test('precompression stays off where the host compresses at its edge, inlines as
 			output: { publicDir: string };
 			compressPublicAssets?: unknown;
 		},
+		hooks: { hook: vi.fn() },
 	});
 	const node = options(true);
 	compressedAssetsModule(false).setup(node);
-	expect(node.options.compressPublicAssets).toEqual({
-		gzip: true,
-		brotli: { quality: PUBLIC_BROTLI_QUALITY },
-	});
+	expect(node.options.compressPublicAssets).toBe(false);
+	expect(node.hooks.hook).toHaveBeenCalledOnce();
 	for (const nitro of [options(false), options('inline')]) {
 		compressedAssetsModule(false).setup(nitro);
 		expect(nitro.options.compressPublicAssets).toBeUndefined();
+		expect(nitro.hooks.hook).not.toHaveBeenCalled();
 	}
 	const chosen = options(true);
 	compressedAssetsModule(true).setup(chosen);
 	expect(chosen.options.compressPublicAssets).toBeUndefined();
+	expect(chosen.hooks.hook).not.toHaveBeenCalled();
 });
 
 test('the prerenderer a build starts leaves the deployed output to the host preset', () => {
@@ -326,6 +327,7 @@ test('the prerenderer a build starts leaves the deployed output to the host pres
 			plugins: [],
 			virtual: {},
 		},
+		hooks: { hook: vi.fn() },
 	};
 	const prerender = {
 		options: {
@@ -342,6 +344,7 @@ test('the prerenderer a build starts leaves the deployed output to the host pres
 			output: { publicDir: string };
 			compressPublicAssets?: unknown;
 		},
+		hooks: { hook: vi.fn() },
 	};
 	module.setup(deployed);
 	module.setup(prerender);
