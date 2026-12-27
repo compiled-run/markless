@@ -339,6 +339,26 @@ test('a loader reads each export from its own binding when one local is exported
 	expect(bundle['pack.js'].code).toContain('get "y"(){return bar}');
 });
 
+test('a constant written in place of an export is not exported from the pack as a name', () => {
+	const bundle = namespaceBundle(
+		[
+			'import { __esmMin, __exportAll } from "./rt.js";',
+			'var a_exports = /* @__PURE__ */ __exportAll({',
+			'\ton: () => true,',
+			'\tnone: () => null,',
+			'\tbar: () => bar',
+			'});',
+			'var bar = 2;',
+			'function init_a() {}',
+			'export { a_exports, init_a };',
+		].join('\n'),
+		'export const load = () => import("./pack.js").then((n) => (n.init_a(), n.a_exports));',
+	);
+	collapseLazyModuleFacades(bundle, undefined, { namespaceLoads: () => true });
+	expect(bundle['pack.js'].code).toContain('get "on"(){return true}');
+	expect(parseSync('pack.js', bundle['pack.js'].code).errors).toEqual([]);
+});
+
 test('text that only reads like a same-pack namespace load stays as written', () => {
 	const bundle = namespaceBundle(
 		[
