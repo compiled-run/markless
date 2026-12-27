@@ -1,10 +1,10 @@
 import { chromium, type Browser, type BrowserType, type LaunchOptions } from '@playwright/test';
-import { BROWSER_BROKER_ENV, type BrowserLease, type BrowserRequest } from './browser-broker.ts';
+import { BROWSER_BROKER_ENV, closeWithPages, type BrowserLease, type BrowserRequest } from './browser-broker.ts';
 
 /**
  * Opens a browser for one test file or test. Under a run with the browser broker, it connects to
- * the browser the run's workers share; `close()` disconnects, which closes every context the
- * connection opened, and hands the lease back. Otherwise it launches a browser whose `close()`
+ * the browser the run's workers share; `close()` closes every context the connection opened,
+ * disconnects and hands the lease back. Otherwise it launches a browser whose `close()`
  * kills its process group instead of asking it to shut down: a graceful shutdown waits for the
  * browser to tear down its own processes, which under CPU contention outlasts a hook's budget.
  */
@@ -24,11 +24,7 @@ export async function launchBrowser(
 			await release();
 			throw error;
 		});
-		const disconnect = browser.close.bind(browser);
-		browser.close = async (options) => {
-			await disconnect(options);
-			await release();
-		};
+		closeWithPages(browser, release);
 		return browser;
 	}
 	const server = await type.launchServer(options);

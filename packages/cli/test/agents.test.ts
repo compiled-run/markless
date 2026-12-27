@@ -284,6 +284,55 @@ test('uses only the four exact personal-skill targets and never global instructi
 	}
 });
 
+test('the printed ways to add and remove agents run this package, not another one on npm', async () => {
+	const root = await workspace();
+	const { name } = JSON.parse(
+		await readFile(new URL('../package.json', import.meta.url), 'utf-8'),
+	) as { name: string };
+	const setup = async (home: string) => {
+		const printed: string[] = [];
+		await new CreateProgram().run(
+			['agents', 'add'],
+			runtime(root, {
+				homeDir: home,
+				isTTY: true,
+				stdout: printed,
+				prompts: {
+					intro() {},
+					note: (message) => void printed.push(message),
+					async select() {
+						throw new Error('Nothing to select.');
+					},
+					multiselect: async (options) => [...(options.initialValues ?? [])],
+					async text() {
+						throw new Error('Nothing to type.');
+					},
+					outro() {},
+					cancel() {},
+				},
+			}),
+		);
+		return printed.join('\n');
+	};
+	const found = join(root, 'found');
+	await mkdir(join(found, '.codex'), { recursive: true });
+	const skillPath = join(found, '.codex/skills/markless/SKILL.md');
+	const command = (printed: string) => printed.match(/npx .*?(?=[)\n]|$)/)?.[0].split(' ');
+
+	expect(command(await setup(join(root, 'none')))).toEqual([
+		'npx',
+		`${name}@latest`,
+		'agents',
+		'add',
+	]);
+
+	const remove = command(await setup(found));
+	expect(remove).toEqual(['npx', `${name}@latest`, 'agents', 'remove']);
+	await expect(stat(skillPath)).resolves.toBeTruthy();
+	await new CreateProgram().run(remove!.slice(2), runtime(root, { homeDir: found }));
+	await expect(stat(skillPath)).rejects.toThrow();
+});
+
 test('agents add and remove subcommands share the managed writer and safe remover', async () => {
 	const root = await workspace();
 	const home = join(root, 'home');

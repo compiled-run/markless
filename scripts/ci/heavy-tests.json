@@ -128,6 +128,7 @@
 		"packages/mobile/test/harness/android-release-build.test.ts",
 		"packages/mobile/test/harness/release-build.test.ts",
 		"packages/router/test/navigate-promise.test.ts",
+		"packages/router/test/page-fetch-build.test.ts",
 		"packages/router/test/vite/api-pages.test.ts",
 		"packages/router/test/vite/app-found-defects.test.ts",
 		"packages/router/test/vite/app-needs-no-nitro.test.ts",
@@ -219,6 +220,7 @@
 		"packages/router/test/vite/own-element-built.test.ts",
 		"packages/router/test/vite/page-http.test.ts",
 		"packages/router/test/vite/page-region.test.ts",
+		"packages/router/test/vite/page-relative-fetch.test.ts",
 		"packages/router/test/vite/page-state-after-navigation.test.ts",
 		"packages/router/test/vite/page-url-prop.test.ts",
 		"packages/router/test/vite/palette-port.test.ts",
@@ -280,6 +282,7 @@
 		"packages/router/test/vite/stream-arm-adopted.test.ts",
 		"packages/router/test/vite/stream-settle-failure.test.ts",
 		"packages/router/test/vite/streamed-select-after-navigation.test.ts",
+		"packages/router/test/vite/submit-arm-wiring.test.ts",
 		"packages/router/test/vite/submit-hold-preload.test.ts",
 		"packages/router/test/vite/tabs-streamed-arm-built.test.ts",
 		"packages/router/test/vite/top-level-control-flow.test.ts",
@@ -416,6 +419,10 @@
 			{
 				"test": "packages/bundler/test/transform-memos-released.test.ts",
 				"why": "reads the compiler's in-process transform memos from a plugin"
+			},
+			{
+				"test": "packages/router/test/page-fetch-build.test.ts",
+				"why": "reads what the plugin decided in the state it was given, which cannot cross a process boundary; each build holds a few one-line files"
 			}
 		]
 	},

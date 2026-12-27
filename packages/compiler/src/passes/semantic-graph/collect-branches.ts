@@ -21,7 +21,7 @@ import {
 import { readRoot } from './collect-expressions.ts';
 import { readsShadowingRowItem } from './collect-repeat.ts';
 import { elseIfLink, ifChainOf } from './if-chain.ts';
-import { inlineNestedTemplateLocals, nestedLocalTest } from './render-local-inline.ts';
+import { bodyScopedSource, inlineNestedTemplateLocals, nestedLocalTest } from './render-local-inline.ts';
 import { propTestOf, startTestOf } from './prop-test.ts';
 import {
 	stateWriteInTemplateDiagnostic,
@@ -186,8 +186,6 @@ type TestSourceReader = (test: Node, state: WalkState) => string | null;
 const nestedLocalSource = (test: Node, state: WalkState) =>
 	inlineNestedTemplateLocals(test, state, state.currentKeyedRepeatScopeIds.length > 0);
 const namesNestedLocal = (test: Node, state: WalkState) => nestedLocalSource(test, state) !== null;
-const evaluatedSource = (test: Node, state: WalkState) =>
-	nestedLocalSource(test, state) ?? expressionSource(test, state.source);
 
 // Records @if/@switch sites as first-class branch records sharing the unified
 // document-order comment-anchor allocator with async boundaries. The
@@ -283,7 +281,7 @@ function collectIfChainSite(node: JSXIfExpression, state: WalkState): void {
 			.map((test, index) => `(${sourceOf(test, state)}) ? ${index} : `)
 			.join('')
 			.concat(String(chain.tests.length));
-	const indexSource = indexOf(evaluatedSource);
+	const indexSource = indexOf(bodyScopedSource);
 	state.graph.branchSites.push({
 		id: `branch-site:${state.nextBranchSiteId++}`,
 		kind: 'if',
@@ -341,7 +339,7 @@ function switchArmIndexTest(
 			.concat(String(fallback));
 	return {
 		testSource: discriminantSource,
-		armIndexSource: indexOf(evaluatedSource),
+		armIndexSource: indexOf(bodyScopedSource),
 		...armIndexTest(
 			[discriminant, ...tests.map(({ test }) => test)],
 			indexOf,
@@ -384,7 +382,7 @@ function armIndexTest(
 		readSources.push(...sources);
 	}
 	const minted = mintTemplateExpressionComputed(
-		indexOf(evaluatedSource),
+		indexOf(bodyScopedSource),
 		readSources,
 		state,
 		undefined,

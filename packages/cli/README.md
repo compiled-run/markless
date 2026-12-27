@@ -41,6 +41,10 @@ Both flags do nothing when no enclosing workspace was found. Without
 that already matches a member declaration is left alone entirely: no question,
 no config change, and a normal workspace install.
 
+pnpm 11 and later, and Yarn 4 since it turned the rule on, hold back packages released less
+than a day ago. For an app inside your workspace the CLI prints the lines that let Markless
+packages through, and never adds them to your settings itself.
+
 npm before 11.6 stops with an error on the first install of Vite+ in a workspace
 ([npm/cli#9787](https://github.com/npm/cli/issues/9787)). There the CLI says so and runs
 that one install as `npx npm@11.21.3 install`. Your own npm works after it, as long as
@@ -56,8 +60,12 @@ npx create-markless@latest upgrade tsui
 The first command shows the plan, and the second carries it out. It renames every `.tsrx` file
 of the project and fixes the imports, exports, `import.meta.glob` patterns and `new URL` paths
 that name one. It also updates `tsconfig.json`, lint, format and editor settings, `package.json`
-and `.gitattributes`. Strings, comments and prose that name a `.tsrx` file stay as they are, and
-the command lists each one with its line.
+and `.gitattributes`. An app that still uses `@markless/typescript-plugin` gets
+`@markless/compiler` and TypeScript 7.1 in its place.
+
+At the end the command lists every line that still names `.tsrx`, `@tsrx` or the old plugin.
+Scripts come first, because they can fail without an error: one that removes unused CSS would
+find no pages and take out styles your pages use. Comments and documents come last.
 
 The command reads your code with the parser that comes with your Markless packages, so run
 `npm install` first. It needs Markless 0.17 or newer.

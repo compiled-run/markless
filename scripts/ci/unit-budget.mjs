@@ -38,7 +38,7 @@ const ARTIFACT_PATTERN = 'unit-budget-*';
 export const MAIN_RUNS = 10;
 
 const USAGE = `usage: node scripts/ci/unit-budget.mjs measure -- <command...>
-       node scripts/ci/unit-budget.mjs check --measurements <dir> [--main <dir>] [--budget <file>] [--heavy <file>] [--changed <file>] [--marker <file>]
+       node scripts/ci/unit-budget.mjs check --measurements <dir> [--main <dir>] [--budget <file>] [--heavy <file>] [--changed <file>] [--marker <file>] [--base-budget <file>]
        node scripts/ci/unit-budget.mjs main --out <dir> [--ref <git ref>]
        node scripts/ci/unit-budget.mjs drift --main <dir> [--budget <file>]
        node scripts/ci/unit-budget.mjs accept --from <run id | dir>... --reason "<why>" [--budget <file>]
@@ -55,6 +55,7 @@ const USAGE = `usage: node scripts/ci/unit-budget.mjs measure -- <command...>
            the ceiling, the committed anchor plus the margin. With no main, above the ceiling. Under main's band only warns. It
            reports test files over the build-slot line and fails for one only when --changed lists it.
            With measurements missing it passes only when --marker shows these inputs passed the tests and this check
+           With --base-budget (the file before this change) it fails for a new suite file name that names no file
   main     downloads the unit budget measurements of main's last ${MAIN_RUNS} landed merge-queue runs (gh, GH_TOKEN)
   drift    warns when main's median has moved more than half the margin from the committed anchors
   accept   takes new anchors from CI artifacts (the median per shard over every attempt of the runs)
@@ -536,11 +537,21 @@ const correctionOf = (budget) => ({
 const sameCorrection = (recorded, budget) =>
 	JSON.stringify(correctionOf({ models: recorded })) === JSON.stringify(correctionOf(budget));
 
-/** Which suite reference anchors were accepted with; null when the budget has none. */
-export const suiteKey = (budget) =>
-	budget.suite
-		? createHash('sha256').update(JSON.stringify(budget.suite)).digest('hex').slice(0, 12)
-		: null;
+/** Which suite reference's numbers anchors were accepted with, file names left out so a rename keeps it; null when the budget has none. */
+export const suiteKey = (budget) => {
+	if (!budget.suite) return null;
+	const files = Object.values(budget.suite.files ?? {}).sort((a, b) => a - b);
+	return createHash('sha256')
+		.update(JSON.stringify({ ...budget.suite, files }))
+		.digest('hex')
+		.slice(0, 12);
+};
+
+/** The suite reference's names that `base` did not have and that name no file. */
+export const newNamesWithoutFile = (budget, base, exists) =>
+	Object.keys(budget.suite?.files ?? {}).filter(
+		(file) => !Object.hasOwn(base.suite?.files ?? {}, file) && !exists(file),
+	);
 
 const MINIMUM_PACE_FILES = 20;
 const OWN_FILES = "CPU by the shards' own test files";
@@ -1575,6 +1586,14 @@ async function main(argv) {
 			changed,
 			mainDir ? readMainRuns(mainDir) : null,
 		);
+		const baseFile = flags(args, '--base-budget')[0];
+		if (baseFile)
+			for (const file of newNamesWithoutFile(budget, readBudget(resolve(baseFile)), (name) =>
+				existsSync(join(repoRoot, name)),
+			))
+				result.failures.push(
+					`${file} is new under "suite.files" in scripts/ci/unit-budget.json but no such file exists; give the test file's new path`,
+				);
 		console.log(result.report);
 		for (const warning of result.warnings) console.log(`::warning::${warning}`);
 		if (process.env.GITHUB_STEP_SUMMARY)
