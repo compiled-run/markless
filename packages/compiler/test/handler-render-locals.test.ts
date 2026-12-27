@@ -463,3 +463,34 @@ export function Dial() @{
 		}
 	}
 });
+
+async function saidAfterAPress(body: string, said: string, head = '') {
+	const { values } = await runHandler(
+		`${preamble}${head}
+export function Tale() @{
+	let said = state('');
+	${body}
+	<button onClick={() => (said = ${said})}>{said}</button>
+}`,
+		{ said: '' },
+	);
+	return values.get('state:said');
+}
+
+test.each([
+	['calls that fill it', 'const list = []; list.push(3); for (const tale of TALES) list.push(tale.key);', 'list.join()', '3,a,b'],
+	['a value read between two changes', 'const list = []; list.push(3); const early = list.length; list.push(4);', '`${early}/${list.length}`', '1/2'],
+	['a loop that counts in a let', 'const list = []; let at = 0; while (at < 3) { list.push(at); at++; }', 'list.join()', '0,1,2'],
+	['another value of the body', 'const first = TALES[0]; const list = []; if (first.key === "a") list.push(first.title);', 'list.join()', 'Ay'],
+])('a handler sees a body value after %s', async (_what, body, said, expected) => {
+	expect(await saidAfterAPress(body, said)).toBe(expected);
+});
+
+test('a press never repeats a change to a value the body did not make', async () => {
+	const kept: number[] = [];
+	Object.assign(globalThis, { keptByTheTest: kept });
+	const head = 'const make = () => ({ kept: globalThis.keptByTheTest });';
+	const body = 'const box = make(); const list = []; if (TALES.length) { list.push(3); box.kept.push(1); }';
+	await saidAfterAPress(body, 'String(list.length)', head);
+	expect(kept).toEqual([]);
+});
