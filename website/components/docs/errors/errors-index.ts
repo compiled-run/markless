@@ -2,7 +2,7 @@
 import type { ErrorIndex } from './types.ts';
 
 export const errorIndex: ErrorIndex = {
-	total: 377,
+	total: 378,
 	guided: 69,
 	groups: [
 		{
@@ -1322,6 +1322,14 @@ export const errorIndex: ErrorIndex = {
 					kind: 'compile error',
 					guided: false,
 					words: 'a prop expression that reads state needs a route the child can follow markless_component_prop_expression_unsupported a prop expression that reads state needs a route the child can follow: a markless build error.',
+				},
+				{
+					code: 'MARKLESS_HTML_COMMENT_SHOWN',
+					title: 'An HTML comment shows on the page as text',
+					chip: 'warning',
+					kind: 'compile warning',
+					guided: false,
+					words: 'an html comment shows on the page as text markless_html_comment_shown an html comment shows on the page as text: a markless build warning.',
 				},
 				{
 					code: 'MARKLESS_ATTRIBUTE_OBJECT_VALUE',
