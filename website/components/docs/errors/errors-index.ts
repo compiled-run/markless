@@ -2,7 +2,7 @@
 import type { ErrorIndex } from './types.ts';
 
 export const errorIndex: ErrorIndex = {
-	total: 381,
+	total: 384,
 	guided: 72,
 	groups: [
 		{
@@ -420,14 +420,6 @@ export const errorIndex: ErrorIndex = {
 					words: 'an array-typed element() handle cannot fill this position markless_element_handle_plural_idref an array-typed element() handle cannot fill this position: a markless build error.',
 				},
 				{
-					code: 'MARKLESS_ELEMENT_HANDLE_IDREF_ID_CONFLICT',
-					title: 'An element named by an IDREF cannot also declare an id',
-					chip: 'error',
-					kind: 'compile error',
-					guided: false,
-					words: 'an element named by an idref cannot also declare an id markless_element_handle_idref_id_conflict an element named by an idref cannot also declare an id: a markless build error.',
-				},
-				{
 					code: 'MARKLESS_ELEMENT_HANDLE_ARRAY_OPTIONAL',
 					title: 'An element() array handle cannot be undefined',
 					chip: 'error',
@@ -660,6 +652,14 @@ export const errorIndex: ErrorIndex = {
 					words: 'the exported function "<name>" resolves a shared() definition at module scope markless_shared_instance_exported_function the exported function "<name>" resolves a shared() definition at module scope: a markless build error.',
 				},
 				{
+					code: 'MARKLESS_ELEMENT_HANDLE_IDREF_ID_CONFLICT',
+					title: 'The id of an element that another one names is worked out in place',
+					chip: 'error',
+					kind: 'compile error',
+					guided: false,
+					words: 'the id of an element that another one names is worked out in place markless_element_handle_idref_id_conflict the id of an element that another one names is worked out in place: a markless build error.',
+				},
+				{
 					code: 'MARKLESS_SEED_CHILDREN_UNAVAILABLE',
 					title: 'These children cannot be seeded into shared state',
 					chip: 'error',
@@ -674,6 +674,30 @@ export const errorIndex: ErrorIndex = {
 					kind: 'compile error',
 					guided: false,
 					words: 'this call is assumed to change the state it is passed markless_call_writes_assumed this call is assumed to change the state it is passed: a markless build error.',
+				},
+				{
+					code: 'MARKLESS_ELEMENT_OWN_ID_PER_ARM',
+					title: 'This id is not used, because another branch does not give it',
+					chip: 'warning',
+					kind: 'compile warning',
+					guided: false,
+					words: 'this id is not used, because another branch does not give it markless_element_own_id_per_arm this id is not used, because another branch does not give it: a markless build warning.',
+				},
+				{
+					code: 'MARKLESS_ELEMENT_OWN_ID_HIDDEN',
+					title: 'This id is not used, because its caller cannot read it',
+					chip: 'warning',
+					kind: 'compile warning',
+					guided: false,
+					words: 'this id is not used, because its caller cannot read it markless_element_own_id_hidden this id is not used, because its caller cannot read it: a markless build warning.',
+				},
+				{
+					code: 'MARKLESS_ELEMENT_OWN_ID_CHANGES',
+					title: 'This id is read once, but it can change',
+					chip: 'warning',
+					kind: 'compile warning',
+					guided: false,
+					words: 'this id is read once, but it can change markless_element_own_id_changes this id is read once, but it can change: a markless build warning.',
 				},
 				{
 					code: 'MARKLESS_MODULE_INSTANCE_DIVERGENT_HANDLERS',

@@ -829,6 +829,14 @@ export type ModuleGraphInterfaceSharedDefinition = {
 	readonly composedDefinitions?: ReadonlyArray<ModuleGraphInterfaceSharedDefinition>;
 };
 
+/** The id an author gives the element of a shared() handle: a text, or the path it is read by from the component's props. */
+export type ModuleGraphInterfaceOwnId = readonly [
+	handle: string,
+	from: string | ReadonlyArray<string>,
+	/** The element stands in a branch that is drawn again while what names it is not. */
+	redrawn?: true,
+];
+
 export type ModuleGraphInterfaceArtifact = {
 	readonly passId: 'module-graph-interface';
 	readonly filename: string;
@@ -906,6 +914,12 @@ export type ModuleGraphInterfaceArtifact = {
 			readonly editRecords?: true;
 			/** This component or one it renders carries an `overlay` mark. */
 			readonly overlayRecords?: true;
+			/** The ids it puts on elements a shared() handle names, in its own markup or through a child it places. */
+			readonly ownIds?: ReadonlyArray<ModuleGraphInterfaceOwnId>;
+			/** The elements a shared() handle names that it puts a made-up id on, whatever its caller hands it. */
+			readonly withoutOwnId?: ReadonlyArray<string>;
+			/** The subtree shared() definitions every rendered instance of this component starts anew. */
+			readonly startsWidgets?: ReadonlyArray<string>;
 			/** This component or one it renders has a `@pending`. */
 			readonly pendingArms?: true;
 			/** This component or one it renders has a @try that loads something and that no `@pending` of theirs covers. */
@@ -1619,6 +1633,9 @@ export type SemanticGraphDiagnostic = CompilerDiagnostic & {
 		| 'MARKLESS_ELEMENT_HANDLE_IDREF_ROW_OWNED'
 		| 'MARKLESS_ELEMENT_HANDLE_IDREF_WIDGET_ROOT'
 		| 'MARKLESS_ELEMENT_HANDLE_IDREF_ID_CONFLICT'
+		| 'MARKLESS_ELEMENT_OWN_ID_CHANGES'
+		| 'MARKLESS_ELEMENT_OWN_ID_HIDDEN'
+		| 'MARKLESS_ELEMENT_OWN_ID_PER_ARM'
 		| 'MARKLESS_CSS_ANCHOR_ATTRIBUTE'
 		| 'MARKLESS_ATTACH_HOST_ELEMENT_REQUIRED'
 		| 'MARKLESS_DETACHED_CONTENT_DYNAMIC'
@@ -2381,6 +2398,11 @@ export type SemanticMarkupSlotCoordinate =
 	| { readonly kind: 'child-index'; readonly path: ReadonlyArray<number> }
 	| { readonly kind: 'comment-anchor'; readonly path: ReadonlyArray<number> };
 
+/** The id an author gives an element a handle names: written in the markup, or handed in as a prop. */
+export type ElementOwnId =
+	| { readonly value: string }
+	| { readonly graphNodeId: string; readonly path: ReadonlyArray<string> };
+
 export type SemanticMarkupResidue =
 	| {
 			readonly kind: 'graph-read';
@@ -2406,6 +2428,8 @@ export type SemanticMarkupResidue =
 			// must then write no attribute at all; the id-carrying side renders with
 			// its own element or not at all.
 			readonly idref?: true;
+			// The id the author gave the element, on the id-carrying side only.
+			readonly ownId?: ElementOwnId;
 	  }
 	// The space-joined ids of several handles named by one IDREF position that
 	// HTML defines as a list. Referencing side only, and each entry is omitted on

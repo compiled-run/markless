@@ -1103,7 +1103,7 @@ export const errorCodes: Readonly<
 	},
 	MARKLESS_ELEMENT_HANDLE_IDREF_ID_CONFLICT: {
 		description:
-			'An element named by an IDREF cannot also declare an id: a Markless build error.',
+			'The id of an element that another one names is worked out in place: a Markless build error.',
 		internal: false,
 		guide: false,
 		before: false,
@@ -1259,6 +1259,41 @@ export const errorCodes: Readonly<
 		suggestion: true,
 		allow: false,
 		load: () => import('./entries/MARKLESS_ELEMENT_ONLY_ATTRIBUTE_MISPLACED.ts'),
+	},
+	MARKLESS_ELEMENT_OWN_ID_CHANGES: {
+		description: 'This id is read once, but it can change: a Markless build warning.',
+		internal: false,
+		guide: false,
+		before: false,
+		example: false,
+		why: true,
+		suggestion: true,
+		allow: true,
+		load: () => import('./entries/MARKLESS_ELEMENT_OWN_ID_CHANGES.ts'),
+	},
+	MARKLESS_ELEMENT_OWN_ID_HIDDEN: {
+		description:
+			'This id is not used, because its caller cannot read it: a Markless build warning.',
+		internal: false,
+		guide: false,
+		before: false,
+		example: false,
+		why: true,
+		suggestion: true,
+		allow: true,
+		load: () => import('./entries/MARKLESS_ELEMENT_OWN_ID_HIDDEN.ts'),
+	},
+	MARKLESS_ELEMENT_OWN_ID_PER_ARM: {
+		description:
+			'This id is not used, because another branch does not give it: a Markless build warning.',
+		internal: false,
+		guide: false,
+		before: false,
+		example: false,
+		why: true,
+		suggestion: true,
+		allow: true,
+		load: () => import('./entries/MARKLESS_ELEMENT_OWN_ID_PER_ARM.ts'),
 	},
 	MARKLESS_ELEMENT_UNADDRESSABLE: {
 		description: 'The browser cannot find this element: a Markless build error.',
