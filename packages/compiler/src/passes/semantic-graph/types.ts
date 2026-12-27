@@ -200,6 +200,8 @@ export type WalkState = {
 	readonly deviceTarget: DeviceTargetFacts | null;
 	/** `{expr}` containers whose value the target's constants decide, as the text they render. */
 	readonly foldedTexts: Map<Node, string>;
+	/** `<textarea>{text}</textarea>` elements whose own handler writes what the text shows, so the text is their value. */
+	readonly valueTextareas: Set<Node>;
 	/** Props the host provides only while rendering on the server, by component export. */
 	readonly serverOnlyProps: ReadonlyArray<{
 		readonly exportName: string;
@@ -438,6 +440,7 @@ export function createWalkState(input: {
 		foldedIfs: new Map(),
 		deviceTarget: input.deviceTargetFacts ?? null,
 		foldedTexts: new Map(),
+		valueTextareas: new Set(),
 		hostIds: new WeakMap<object, string>(),
 		relayCancelRefusals: [],
 		hostParents: new Map(),

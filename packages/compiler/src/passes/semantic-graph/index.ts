@@ -373,6 +373,7 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 		nativeFacts: NATIVE_FACTS ? state.nativeFacts : null,
 		foldedIfs: state.foldedIfs,
 		foldedTexts: state.foldedTexts,
+		valueTextareas: state.valueTextareas,
 		absentComponents,
 		scriptRenderedExports: input.scriptRenderedExports,
 	});
