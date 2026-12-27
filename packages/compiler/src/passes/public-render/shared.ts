@@ -1062,16 +1062,47 @@ export function rendersTryInRows(chunks: ReadonlyArray<RenderDataChunk>): boolea
 	);
 }
 
+type ChildComponentSlot = Extract<RenderDataChunk['slots'][number], { readonly kind: 'child-component' }>;
+
+// Whether a keyed row, or anything nested in it, holds such a component.
+function rowHoldsComponent(
+	chunks: ReadonlyArray<RenderDataChunk>,
+	matches: (slot: ChildComponentSlot) => boolean,
+): boolean {
+	const byId = new Map(chunks.map((chunk) => [chunk.id, chunk]));
+	const holds = (chunkId: string, seen: Set<string>): boolean => {
+		const chunk = byId.get(chunkId);
+		if (!chunk || seen.has(chunkId)) return false;
+		seen.add(chunkId);
+		return chunk.slots.some(
+			(slot) =>
+				(slot.kind === 'child-component' && matches(slot)) ||
+				nestedChunkIds(slot).some((id) => holds(id, seen)),
+		);
+	};
+	return chunks.some((chunk) =>
+		chunk.slots.some((slot) => slot.kind === 'repeat' && holds(slot.rowTemplateId, new Set())),
+	);
+}
+
+// The owner files its records for the element a row's component spreads the props it was given onto by that component's edge.
+export function spreadsInRows(
+	chunks: ReadonlyArray<RenderDataChunk>,
+	view: { readonly locators: ReadonlyArray<object> },
+): boolean {
+	const edgeIds = new Set(
+		view.locators.flatMap((locator) => ('componentEdgeId' in locator ? [locator.componentEdgeId] : [])),
+	);
+	return edgeIds.size > 0 && rowHoldsComponent(chunks, (slot) => edgeIds.has(slot.componentEdgeId));
+}
+
 // A keyed row renders its projected elements under the row's segment, so the owner's records for them are filed per row; so
-// are its records for the element a row's component spreads the props it was given onto.
+// are its records for the element a row's component spreads its props onto.
 export function projectsElementsIntoRows(
 	chunks: ReadonlyArray<RenderDataChunk>,
 	view: { readonly locators: ReadonlyArray<object> },
 ): boolean {
 	const byId = new Map(chunks.map((chunk) => [chunk.id, chunk]));
-	const spreadEdgeIds = new Set(
-		view.locators.flatMap((locator) => ('componentEdgeId' in locator ? [locator.componentEdgeId] : [])),
-	);
 	const placesElements = (chunkId: string, seen: Set<string>): boolean => {
 		const chunk = byId.get(chunkId);
 		if (!chunk || seen.has(chunkId)) return false;
@@ -1085,21 +1116,11 @@ export function projectsElementsIntoRows(
 			)
 		);
 	};
-	const projectsInRow = (chunkId: string, seen: Set<string>): boolean => {
-		const chunk = byId.get(chunkId);
-		if (!chunk || seen.has(chunkId)) return false;
-		seen.add(chunkId);
-		return chunk.slots.some((slot) =>
-			(slot.kind === 'child-component' &&
-				(spreadEdgeIds.has(slot.componentEdgeId) ||
-					(slot.projectionChunkId && placesElements(slot.projectionChunkId, new Set())))) ||
-			nestedChunkIds(slot).some((id) => projectsInRow(id, seen)),
-		);
-	};
-	return chunks.some((chunk) =>
-		chunk.slots.some(
-			(slot) => slot.kind === 'repeat' && projectsInRow(slot.rowTemplateId, new Set()),
-		),
+	return (
+		rowHoldsComponent(
+			chunks,
+			(slot) => !!slot.projectionChunkId && placesElements(slot.projectionChunkId, new Set()),
+		) || spreadsInRows(chunks, view)
 	);
 }
 

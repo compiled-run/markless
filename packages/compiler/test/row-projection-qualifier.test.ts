@@ -35,20 +35,22 @@ export default function List() @{
 	return {
 		ssr: result.publicRenderModule.ssrModuleSource,
 		projectsIntoRows: definition?.projectsIntoRows === true,
+		spreadsInRows: definition?.spreadsInRows === true,
 	};
 }
 
 test('an owner whose rows project elements names the per-row qualifier', async () => {
-	for (const rowBody of [
-		'<Slot label={row.id}><i onClick={() => taps = taps + 1}>{row.id}</i></Slot>',
-		'<Slot label={row.id}><section><b>{taps}</b></section></Slot>',
+	for (const [rowBody, spreads] of [
+		['<Slot label={row.id}><i onClick={() => taps = taps + 1}>{row.id}</i></Slot>', false],
+		['<Slot label={row.id}><section><b>{taps}</b></section></Slot>', false],
 		// The owner files the record for the button these spread their props onto.
-		'<Btn label={row.id} onClick={() => taps = taps + 1} />',
-		'<Btn label={row.id} title={taps} />',
-		'<Slot label={row.id}><Btn label={row.id} onClick={() => taps = taps + 1} /></Slot>',
-	]) {
+		['<Btn label={row.id} onClick={() => taps = taps + 1} />', true],
+		['<Btn label={row.id} title={taps} />', true],
+		['<Slot label={row.id}><Btn label={row.id} onClick={() => taps = taps + 1} /></Slot>', true],
+	] as const) {
 		const compiled = await compile(rowBody);
 		expect(compiled.projectsIntoRows).toBe(true);
+		expect(compiled.spreadsInRows).toBe(spreads);
 		expect(compiled.ssr).toContain('marklessSsrRowQualifiedView(marklessSsrRendered.structure, payloadView');
 		expect(compiled.ssr).toContain('projectionSegment:marklessRowProjectionSegment');
 		expect(compiled.ssr).toContain("from '@markless/web/fns/row-qualified-view'");

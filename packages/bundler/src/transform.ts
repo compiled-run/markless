@@ -1525,6 +1525,7 @@ async function prerenderDataModuleSource(
 	const rowHostImports = new Set<keyof typeof ROW_HOST_MODULES>();
 	let namesAttributes = false;
 	let routesSpreads = false;
+	let filesRowSpreads = false;
 	let readsShared = false;
 	for (const definition of compiled.publicRenderModule.componentDefinitions) {
 		const {
@@ -1538,12 +1539,14 @@ async function prerenderDataModuleSource(
 			passesRowValues,
 			spreadsAttributes,
 			spreadsProps,
+			spreadsInRows,
 			...record
 		} = definition as Readonly<Record<string, unknown>> & {
 			readonly projectsIntoRows?: boolean;
 			readonly passesRowValues?: boolean;
 			readonly spreadsAttributes?: boolean;
 			readonly spreadsProps?: boolean;
+			readonly spreadsInRows?: boolean;
 			readonly residueReaderSource?: string;
 			readonly residueReaderImports?: ReadonlyArray<{
 				readonly source: string;
@@ -1613,6 +1616,7 @@ async function prerenderDataModuleSource(
 		if (rowHosts) rowHostImports.add(rowHosts);
 		if (spreadsAttributes) namesAttributes = true;
 		if (spreadsProps) routesSpreads = true;
+		if (spreadsInRows) filesRowSpreads = true;
 		const functions = [
 			...(place === undefined
 				? []
@@ -1621,6 +1625,7 @@ async function prerenderDataModuleSource(
 			...(rowHosts ? [`rowHosts:${rowHosts}`] : []),
 			...(spreadsAttributes ? ['attributeName:marklessAttributeName'] : []),
 			...(spreadsProps ? ['spreadRoutes:marklessSpreadRoutes'] : []),
+			...(spreadsInRows ? ['rowSpreads:marklessRowSpreads'] : []),
 			...(initializers.size
 				? [
 						`initializers:{${[...initializers].map(([id, local]) => `${JSON.stringify(id)}:${local}`).join(',')}}`,
@@ -1687,6 +1692,7 @@ async function prerenderDataModuleSource(
 		...(namesAttributes
 			? ["import { marklessAttributeName } from '@markless/web/fns/attribute-name';"]
 			: []),
+		...(filesRowSpreads ? ["import { marklessRowSpreads } from '@markless/web/fns/row-spreads';"] : []),
 		...(routesSpreads
 			? ["import { marklessSpreadRoutes } from '@markless/web/fns/spread-routes';"]
 			: []),
