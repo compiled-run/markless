@@ -1,0 +1,30 @@
+import { state } from '@markless/core';
+
+export default function Page() @{
+	let on = state(false);
+	let ready = state(true);
+	let name = state('a');
+	let order = state<{ paid: boolean } | null>(null);
+	let rows = state([{ id: 'b' }]);
+	const open = () => on;
+	const chosen = (id: string) => id === name;
+	const mark = on ? 'x' : '';
+	<main>
+		<section>
+			<b data-at="helper" class={open() ? 'yes' : 'no'}>x</b>
+			<b data-at="not" class={!open() ? 'no' : 'yes'}>x</b>
+			<b data-at="both" class={open() && ready ? 'yes' : 'no'}>x</b>
+			<b data-at="argument" class={chosen('b') ? 'yes' : 'no'}>x</b>
+			<b data-at="maybe" class={order?.paid ? 'yes' : 'no'}>x</b>
+			<b data-at="sure" class={on! ? 'yes' : 'no'}>x</b>
+			<b data-at="const" class={mark ? 'yes' : 'no'}>x</b>
+			<b data-at="direct" class={on ? 'yes' : 'no'}>x</b>
+		</section>
+		<ul>
+			@for (const row of rows; key row.id) {
+				<li data-at="row" class={chosen(row.id) ? 'yes' : 'no'}>x</li>
+			}
+		</ul>
+		<button data-turn onClick={() => { on = !on; name = on ? 'b' : 'a'; order = on ? { paid: true } : null; }}>Turn</button>
+	</main>
+}
