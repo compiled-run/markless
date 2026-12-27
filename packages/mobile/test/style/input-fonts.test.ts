@@ -1,14 +1,23 @@
 import { join } from 'node:path';
-import { expect, test } from 'vitest';
+import { beforeAll, expect, test } from 'vitest';
 import { appStyleFonts, nativeAppStyle, type DragonStyleExport } from '../../src/style/app.ts';
 import { compileRungApp } from '../../src/harness/rung.ts';
 import { nativeStyleInputAt, stylesheetFonts } from '../../src/style/input.ts';
 
 const rung = 'packages/mobile/proofs/s9-web-font';
+const proof = (name: string) => compileRungApp(join(import.meta.dirname, '../../proofs', name));
 
-test("an app's @font-face files reach its style input: each url as the CSS spells it, resolved against its stylesheet", async () => {
-	const build = await compileRungApp(join(import.meta.dirname, '../../proofs/s9-web-font'));
-	const [page] = build.styleInputs;
+let webFont: Awaited<ReturnType<typeof compileRungApp>>;
+let servedFont: Awaited<ReturnType<typeof compileRungApp>>;
+
+// Each compiles a whole app, the first one starting the compiler and the second one Vite.
+beforeAll(async () => {
+	webFont = await proof('s9-web-font');
+	servedFont = await proof('s76-vite-css-plugin');
+}, 60_000);
+
+test("an app's @font-face files reach its style input: each url as the CSS spells it, resolved against its stylesheet", () => {
+	const [page] = webFont.styleInputs;
 	expect(page!.input.fonts).toEqual([
 		{ url: './fonts/Lato-Regular.ttf', file: `${rung}/styles/fonts/Lato-Regular.ttf` },
 		{ url: './fonts/Lato-Bold.ttf', file: `${rung}/styles/fonts/Lato-Bold.ttf` },
@@ -106,9 +115,8 @@ test('pages at different depths that share one web font give one face: Dragon de
 	]);
 });
 
-test('a root-relative url names the file the app serves there: the font in its public folder', async () => {
-	const build = await compileRungApp(join(import.meta.dirname, '../../proofs/s76-vite-css-plugin'));
-	const [page] = build.styleInputs;
+test('a root-relative url names the file the app serves there: the font in its public folder', () => {
+	const [page] = servedFont.styleInputs;
 	expect(page!.input.fonts).toEqual([
 		{
 			url: '/fonts/Lato-Regular.ttf',
