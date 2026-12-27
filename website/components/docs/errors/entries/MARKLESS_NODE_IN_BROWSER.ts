@@ -9,8 +9,9 @@ export const entry: ErrorEntry = {
 	stage: 'build',
 	severity: 'error',
 	description: 'Code that only runs in Node is reachable from code the browser loads.',
-	printed: ['MARKLESS_NODE_IN_BROWSER: <browserRunCause>.'],
-	structured: false,
+	printed: [],
+	structured: true,
+	why: 'A browser cannot run Node code: Vite would ship an empty stand-in that breaks when it is used.',
 	guide: {
 		summary: 'Code that only runs in Node is reachable from code the browser loads.',
 		what: [
