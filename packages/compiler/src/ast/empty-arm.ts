@@ -1,7 +1,7 @@
 import type { JSXIfExpression } from '@markless/yuku';
 import type { Expression, Node, NodeType, Program } from '@markless/yuku/yuku';
 import { is } from '@markless/yuku/yuku/utils';
-import { isEventAttribute } from './events.ts';
+import { isEventAttribute } from './event-attribute.ts';
 import { fragmentAround } from './fragment.ts';
 import { isNode } from './nodes.ts';
 import { expressionSource } from './source.ts';
