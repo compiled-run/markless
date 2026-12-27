@@ -825,7 +825,10 @@ visibility 200 ms, reveal-train cadence 300 ms); the server's first-flush deadli
 renderer. The timing state machine is pure and tested under a fake clock
 across sweeps of settle times. Reveal choreography is
 tier-aware: value-slot commits are layout-safe and commit immediately; range
-commits join dependency-ordered reveal trains. All timing behavior is
+commits join dependency-ordered reveal trains. A streamed train whose waits are
+already over leaves in the next frame, before the browser lays out the rest of a
+long page; a background tab draws no frames, so there it leaves from a timer.
+All timing behavior is
 structural or latency-decided — never per-block configuration. TSUI syntax is
 unchanged.
 

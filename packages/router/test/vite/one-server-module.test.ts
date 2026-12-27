@@ -101,7 +101,7 @@ describe('one server module instance per server', () => {
 
 	test('dev server: an edited api route answers with its new code and keeps the shared count', async () => {
 		const root = await app();
-		const server = await startFixtureDev(root, { watch: true });
+		const server = await startFixtureDev(root);
 		try {
 			const { origin } = server;
 			expect(await json(origin, '/api/bump', { method: 'POST' })).toEqual({ count: 1 });
@@ -113,6 +113,7 @@ describe('one server module instance per server', () => {
 					'{ count: bumpCount(), edited: true }',
 				),
 			);
+			server.changed(route);
 			await expect
 				.poll(async () => json(origin, '/api/bump', { method: 'POST' }), {
 					timeout: 20_000,

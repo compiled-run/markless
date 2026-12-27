@@ -84,6 +84,8 @@ Every starter also gets `package.json`, `tsconfig.json`, `vite.config.ts`, `READ
 | `fmt` | `vp fmt` | Formats the code. |
 | `test` | `vp test run` | Runs Vitest. |
 
+Inside a workspace, `check` and `fmt` run the app's own formatter and linter through `scripts/oxc.mjs`, because `vp fmt` and `vp lint` skip `.tsui` files there.
+
 `vp` is the Vite+ command line, so run `vp build`, not `vite build`. `node .output/server/index.mjs` runs the built server and reads the `PORT` variable.
 
 ## Exit codes and the environment

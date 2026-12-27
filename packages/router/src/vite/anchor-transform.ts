@@ -85,6 +85,8 @@ export function anchorTransformPlugin(): Plugin {
 					const ast = parseTransformAst(code, id, (source, options) =>
 						this.parse(source, options),
 					);
+					// The compiler reads the file next and reports the mistake with its code, line and fix.
+					if (!ast) return;
 					transformed = transformAnchorSource(code, ast, routePatterns, id);
 					if (isMarklessModule(id)) {
 						const linkedAst =
@@ -93,6 +95,7 @@ export function anchorTransformPlugin(): Plugin {
 								: parseTransformAst(transformed, id, (source, options) =>
 										this.parse(source, options),
 									);
+						if (!linkedAst) return;
 						transformed = lowerRouterLinks(transformed, linkedAst);
 					}
 					if (rewrites.size >= REWRITE_CACHE_LIMIT)
@@ -200,13 +203,19 @@ function prefetchEdit(code: string, attribute: Node): Edit {
 	};
 }
 
+/** The module's tree; undefined for a Markless module that does not parse. */
 function parseTransformAst(
 	code: string,
 	id: string,
 	parse: (source: string, options: Record<string, unknown>) => unknown,
-): Node {
+): Node | undefined {
 	if (isMarklessModule(id)) {
-		return parseTsrxModule(code) as unknown as Node;
+		try {
+			return parseTsrxModule(code) as unknown as Node;
+		} catch (error) {
+			if (error instanceof SyntaxError) return undefined;
+			throw error;
+		}
 	}
 
 	return parse(code, {

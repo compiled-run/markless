@@ -136,10 +136,15 @@ describe('TSUI Rolldown plugin structure', () => {
 				},
 			},
 		};
-		expect(callOptions(marklessServer(), {})).toEqual({
-			experimental: { attachDebugInfo: 'none' },
+		// Server chunks stay as grouped, so Rolldown has no folding to warn about.
+		const serverBuild = {
+			experimental: {
+				attachDebugInfo: 'none',
+				chunkOptimization: { mergeCommonChunks: true, avoidRedundantChunkLoads: false },
+			},
 			...serverDefine,
-		});
+		};
+		expect(callOptions(marklessServer(), {})).toEqual(serverBuild);
 		expect(callOptions(marklessLib(), {})).toEqual({});
 		expect(callOptions(marklessClient(), {})).toMatchObject({
 			transform: {
@@ -156,18 +161,20 @@ describe('TSUI Rolldown plugin structure', () => {
 		const warn = vi.fn();
 		expect(
 			callOptions(marklessServer(), { experimental: { attachDebugInfo: 'simple' } }, { warn }),
-		).toEqual({ experimental: { attachDebugInfo: 'none' }, ...serverDefine });
+		).toEqual(serverBuild);
 		expect(warn).toHaveBeenCalledWith(expect.stringContaining('attachDebugInfo'));
-		const routeBuild = marklessClient();
-		(routeBuild as { api: { declareRouteModules(isRoute: () => boolean): void } }).api.declareRouteModules(
-			() => true,
-		);
-		expect(callOptions(routeBuild, {})).toMatchObject({
+		const packedBuild = {
 			experimental: {
 				attachDebugInfo: 'none',
 				chunkOptimization: { mergeCommonChunks: true, avoidRedundantChunkLoads: false },
 			},
-		});
+		};
+		expect(callOptions(marklessClient(), {})).toMatchObject(packedBuild);
+		// Vite runs the packing plugins itself and only declares them here.
+		const viteBuild = marklessClient({ experimentalNativePacking: false });
+		expect(callOptions(viteBuild, {})).not.toMatchObject(packedBuild);
+		(viteBuild as { api: { declarePackOwnership(packs: object): void } }).api.declarePackOwnership({});
+		expect(callOptions(viteBuild, {})).toMatchObject(packedBuild);
 	});
 
 	test('transformTsrxModule produces virtual payload, resolver, and symbol modules', async () => {

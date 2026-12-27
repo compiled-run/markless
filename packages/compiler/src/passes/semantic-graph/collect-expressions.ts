@@ -35,6 +35,7 @@ import { getFrameworkApiForCall } from './imports.ts';
 import { assignedInstanceMethodCall, stateClassInstanceAt } from './state-class-instance.ts';
 import type {
 	FunctionParameterWrites,
+	ModuleFunctionWrites,
 	ParameterWrite,
 	SemanticGraphBinding,
 	SemanticStateWrite,
@@ -254,15 +255,22 @@ function calleeWrites(node: CallExpression, state: WalkState): CalleeWrites {
 		return { kind: 'call', facts: moduleFunctionWrites(state).ofBinding(binding) };
 	}
 	const imported = importedExport(callee, state);
-	if (!imported) return UNSEEN;
+	if (!imported || imported.path.length > 0) return UNSEEN;
 	const facts = importedExportFacts(imported, state);
-	return facts === undefined ? UNSEEN_QUIETLY : { kind: 'call', facts };
+	if (facts === undefined) return UNSEEN_QUIETLY;
+	return { kind: 'call', facts: facts && 'members' in facts ? null : facts };
 }
 
-/** The export an imported name or a member of an imported namespace stands for. */
+/** The export an imported name, or a member read below one, stands for. */
 export function importedExport(node: Node, state: WalkState): ImportedExport | null {
-	const member = node.type === 'MemberExpression' ? node : null;
-	const root = member ? unwrapValueWrappers(member.object) : node;
+	const path: string[] = [];
+	let root = node;
+	while (root.type === 'MemberExpression') {
+		const key = memberKey(root);
+		if (key === null) return null;
+		path.unshift(key);
+		root = unwrapValueWrappers(root.object);
+	}
 	if (root.type !== 'Identifier') return null;
 	const semantic = state.semantic();
 	const symbolId = resolvedSymbolAt(semantic, root.start);
@@ -271,21 +279,34 @@ export function importedExport(node: Node, state: WalkState): ImportedExport | n
 	const moduleImport = state.graph.moduleImports.find(
 		(candidate) => candidate.localName === binding.name && candidate.typeOnly !== true,
 	);
-	if (!moduleImport || (moduleImport.kind === 'namespace') !== (member !== null)) return null;
-	const name = member ? memberKey(member) : (moduleImport.importedName ?? 'default');
-	return name === null ? null : { type: 'ImportedExport', source: moduleImport.source, name };
+	if (!moduleImport) return null;
+	const name =
+		moduleImport.kind === 'namespace' ? path.shift() : (moduleImport.importedName ?? 'default');
+	return name === undefined
+		? null
+		: { type: 'ImportedExport', source: moduleImport.source, name, path };
 }
 
-/** What the build read of an imported function or class: `null` for any other export, `undefined` until it has been asked. */
+/** What the build read of an imported function or class, or of a value that holds one: `null` for any other export, `undefined` until it has been asked. */
 export function importedExportFacts(
-	{ source, name }: ImportedExport,
+	{ source, name, path }: ImportedExport,
 	state: WalkState,
-): FunctionParameterWrites | null | undefined {
+): ModuleFunctionWrites[string] | null | undefined {
 	const facts = state.importedFunctionWrites[source];
-	if (facts) return Object.hasOwn(facts, name) ? facts[name]! : null;
+	if (facts) return heldFunction(facts, [name, ...path]);
 	const requests = (state.graph.importedFunctionWriteRequests ??= []);
 	if (!requests.includes(source)) requests.push(source);
 	return undefined;
+}
+
+/** The function, class or holder of one that `path` leads to. */
+function heldFunction(
+	facts: ModuleFunctionWrites,
+	[name, ...path]: ReadonlyArray<string>,
+): ModuleFunctionWrites[string] | null {
+	const found = name !== undefined && Object.hasOwn(facts, name) ? facts[name]! : null;
+	if (!found || path.length === 0) return found;
+	return 'members' in found ? heldFunction(found.members, path) : null;
 }
 
 function calleeRoot(callee: Node): Identifier | null {

@@ -718,7 +718,7 @@ test('a node-format manifest lets npm and pnpm install the vite-plus vite alias'
 });
 
 const MARKLESS_OXC = 'npm:@markless/oxc@0.27.0';
-const VITE = 'npm:@voidzero-dev/vite-plus-core@1.3.0';
+const VITE = 'npm:@voidzero-dev/vite-plus-core@8.4.5000';
 
 test('an app of its own names the .tsui linter where its package manager reads overrides, with no postinstall', async () => {
 	const linters = { oxfmt: MARKLESS_OXC, oxlint: MARKLESS_OXC };
@@ -739,6 +739,11 @@ test('an app of its own names the .tsui linter where its package manager reads o
 		) as Record<string, Record<string, string>>;
 		expect({ overrides, resolutions }, userAgent).toEqual(settings);
 		expect(scripts, userAgent).not.toHaveProperty('postinstall');
+		expect(scripts, userAgent).toMatchObject({ fmt: 'vp fmt', lint: 'vp lint' });
+		await expect(exists(join(root, 'app/scripts/oxc.mjs')), userAgent).resolves.toBe(false);
+		await expect(readFile(join(root, 'app/README.md'), 'utf-8'), userAgent).resolves.toContain(
+			'\nLint every `.ts` and `.tsui` file:\n',
+		);
 	}
 });
 
@@ -756,6 +761,16 @@ test('an app inside a workspace sets up the .tsui linter itself, because only th
 	) as { scripts: Record<string, string>; overrides: Record<string, string> };
 	expect(manifest.scripts.postinstall).toContain('setupCompatibility()');
 	expect(manifest.overrides).toEqual({ vite: VITE });
+	// `vp` there finds only the workspace's own linter and formatter, which skip .tsui.
+	expect(manifest.scripts).toMatchObject({
+		check: 'node scripts/oxc.mjs oxfmt --check && node scripts/oxc.mjs oxlint && vp run typecheck',
+		fmt: 'node scripts/oxc.mjs oxfmt',
+		lint: 'node scripts/oxc.mjs oxlint',
+	});
+	await expect(exists(join(root, 'packages/app/scripts/oxc.mjs'))).resolves.toBe(true);
+	await expect(readFile(join(root, 'packages/app/README.md'), 'utf-8')).resolves.toContain(
+		'\nLint every `.ts` and `.tsui` file (in this workspace, `vp lint` typed by hand skips `.tsui`):\n',
+	);
 });
 
 const exempts = (key: string, indent = '  ') =>
