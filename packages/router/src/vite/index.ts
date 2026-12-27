@@ -1535,6 +1535,7 @@ function serverEntrySource(
 		`const entry = createServerEntry({`,
 		// The dev server's own entry shows error details; a build never does, whatever NODE_ENV says.
 		`  dev: ${serving},`,
+		...(serving ? [`  root: ${JSON.stringify(root)},`] : []),
 		`  linkBridgePaths: linkBridgePathsJson === ${JSON.stringify(LINK_BRIDGE_PATHS_PLACEHOLDER)} ? undefined : JSON.parse(linkBridgePathsJson),`,
 		`  base: import.meta.env.BASE_URL,`,
 		`  resumeEntryPath,`,

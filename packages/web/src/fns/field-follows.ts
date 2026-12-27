@@ -1,4 +1,4 @@
-import { marklessControlWriteHeld, written } from '../control-edit-hold.ts';
+import { marklessControlWriteHeld } from '../control-edit-hold.ts';
 import type { FieldEvent } from './field-capture.ts';
 
 type WritingGraph = Partial<
@@ -55,8 +55,8 @@ export function marklessFieldFollows<Context extends FollowingContext>(
 }
 
 // What a flush last wrote to the field, or else what it was drawn with.
-function shownIn(field: HTMLInputElement, property: 'value' | 'checked'): unknown {
-	const last = written.get(field);
+function shownIn(field: HTMLInputElement & { __mW?: Map<string, unknown> }, property: 'value' | 'checked'): unknown {
+	const last = field.__mW;
 	return last?.has(property) ? last.get(property) : field[property === 'value' ? 'defaultValue' : 'defaultChecked'];
 }
 

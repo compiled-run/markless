@@ -1,5 +1,6 @@
 import type { PublicRenderModuleInput } from '../../artifacts.ts';
 import { asyncComputedGraphNodeIds } from '../../artifact-helpers/graph-paths.ts';
+import { definitionPlace } from './authored-place.ts';
 import { stripAuthoredExpression } from './authored-strip.ts';
 import { resolveBoundaryRunners, TEMPLATE_EXPRESSION_GRAPH_NODE_PREFIX } from './boundary-runner.ts';
 
@@ -99,7 +100,7 @@ export function collectSsrAsyncRunnerDefinitions(
 								source: ssrAsyncRunnerSource(
 										symbol,
 										registeredGraphNodeIds,
-										input.source.filename,
+										input,
 										sharedGraphNodeIds,
 										asyncComputedIds,
 									),
@@ -170,7 +171,7 @@ function ssrAsyncRunnerSource(
 		{ readonly kind: 'async-computed-runner' | 'sync-computed-derive' }
 	>,
 	registeredGraphNodeIds: ReadonlySet<string>,
-	filename: string,
+	input: PublicRenderModuleInput,
 	stateGraphNodeIds: ReadonlySet<string> = new Set(),
 	asyncComputedIds: ReadonlySet<string> = new Set(),
 ): string {
@@ -213,8 +214,9 @@ function ssrAsyncRunnerSource(
 		return [`const ${name}={${[...spread, ...members].join(',')}};`];
 	});
 	const authored = stripAuthoredExpression(symbol.source, {
-		filename,
+		filename: input.source.filename,
 		what: 'a computed runner carried into the SSR module',
+		...definitionPlace(input, symbol.graphNodeId),
 	});
 	if (symbol.kind === 'sync-computed-derive') {
 		return `({read})=>{${declarations.join('')}const derive=${authored};return derive()}`;
@@ -241,7 +243,7 @@ export function collectSsrSharedComputedSources(
 				? ([
 						[
 							symbol.graphNodeId,
-							ssrAsyncRunnerSource(symbol, sharedGraphNodeIds, input.source.filename),
+							ssrAsyncRunnerSource(symbol, sharedGraphNodeIds, input),
 						],
 					] as const)
 				: [],
@@ -276,7 +278,7 @@ export function collectSsrTemplateComputedSources(
 				? ([
 						[
 							symbol.graphNodeId,
-							ssrAsyncRunnerSource(symbol, sharedGraphNodeIds, input.source.filename),
+							ssrAsyncRunnerSource(symbol, sharedGraphNodeIds, input),
 						],
 					] as const)
 				: [],

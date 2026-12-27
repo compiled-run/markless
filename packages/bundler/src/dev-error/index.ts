@@ -1,4 +1,4 @@
-import { joinURL } from 'ufo';
+import { joinURL, withTrailingSlash } from 'ufo';
 import type { CompilerDiagnostic, SourceSpan } from '@markless/compiler';
 
 export const MARKLESS_DEV_ERROR_EVENT = 'markless:dev-error';
@@ -98,7 +98,11 @@ export function createCompileErrorPayload(input: {
 
 export function normalizeMarklessDevError(
 	error: unknown,
-	options: { readonly id?: string } = {},
+	options: {
+		readonly id?: string;
+		/** The app's folder: an error is placed at the first line of it on the stack. */
+		readonly root?: string;
+	} = {},
 ): MarklessDevErrorPayload {
 	if (error instanceof MarklessCompileError) return error.payload;
 	if (isObject(error) && isPayload(error.payload)) return error.payload;
@@ -116,10 +120,33 @@ export function normalizeMarklessDevError(
 		version: 1,
 		id: options.id ?? 'navigation:unknown',
 		kind: 'runtime',
-		diagnostics: [{ code, message: details }],
+		diagnostics: [
+			{
+				code,
+				message: details,
+				...(error instanceof Error && options.root ? appFrame(error.stack, options.root) : {}),
+			},
+		],
 		details,
 		...(error instanceof Error && error.stack ? { stack: error.stack } : {}),
 	};
+}
+
+/** The first place on a stack that is in the app itself, not in a package it installed. */
+function appFrame(
+	stack: string | undefined,
+	root: string,
+): Pick<MarklessDevDiagnostic, 'filename' | 'line' | 'column'> | undefined {
+	const folder = withTrailingSlash(root.replaceAll('\\', '/'));
+	for (const frame of (stack ?? '').split('\n')) {
+		// `at name (file:9:14)`, or `at file:9:14` for code outside a function; the path may hold brackets itself.
+		const called = /^\s*at (?:.*? \((.+)\)|(?:async )?(.+))$/.exec(frame);
+		const place = /^(?:file:\/\/(?:\/(?=[a-z]:))?)?(.+):(\d+):(\d+)$/i.exec(called?.[1] ?? called?.[2] ?? '');
+		const filename = place?.[1]!.replaceAll('\\', '/');
+		if (!filename?.startsWith(folder) || filename.includes('/node_modules/')) continue;
+		return { filename, line: Number(place![2]), column: Number(place![3]) };
+	}
+	return undefined;
 }
 
 export function serializeMarklessDevError(payload: MarklessDevErrorPayload): string {

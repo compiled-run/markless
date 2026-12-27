@@ -225,3 +225,36 @@ test('names taken out of one call share one run of it in each render', async () 
 	expect(calls).toBe(1);
 	expect(reader({ source: 'first' }, context())).toBe(2);
 });
+
+async function readerOf(body: string, element: string, head = '') {
+	const result = await compileTsrxModule({
+		filename: 'src/Page.tsui',
+		source: `${head}export function Page({ make }) @{\n${body}\n<p>${element}</p>\n}`,
+		symbols: [],
+	});
+	return result.publicRenderModule.componentDefinitions[0]?.residueReaderSource ?? '';
+}
+
+test('statements that change a shown variable run once in each render, in their order', async () => {
+	const source = await readerOf(
+		'let total = 1; const first = total; total += make(); const list = []; list.push(total); list.push(first);',
+		'{total}{list.length}{first}',
+	);
+	const reader = new Function(`return (${source});`)();
+	let calls = 0;
+	const context = () => ({ read: () => () => ++calls });
+	const page = context();
+	expect(['total', 'list.length', 'first'].map((read) => reader({ source: read }, page))).toEqual([2, 2, 1]);
+	expect(calls).toBe(1);
+	expect(reader({ source: 'total' }, context())).toBe(3);
+});
+
+test.each([
+	['nothing shown depends on it', 'const name = make(); const seen = []; seen.push(name);', '{name}', ''],
+	['it only reads', 'const list = [2, 1]; list.join(); console.log(list);', '{list.length}', ''],
+	['a sorted list came from elsewhere', 'const list = make().sort(); list.reverse();', '{list.length}', ''],
+	['the value was made elsewhere', 'const look = make(); look.name = "ink"; look.list.push(1);', '{look.name}', ''],
+	['it belongs to state', 'const box = state({ a: 1 }); const { a } = box; const own = make();', '{own}', "import { state } from '@markless/core';\n"],
+])('the browser runs no statement when %s', async (_why, body, element, head) => {
+	expect(await readerOf(body, element, head)).not.toContain('marklessScript');
+});

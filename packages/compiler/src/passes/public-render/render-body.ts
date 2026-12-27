@@ -9,6 +9,7 @@ import { leadingName, namesIn } from '../../artifact-helpers/names.ts';
 import { childNodes, getIdentifierName, type FunctionNode } from '../../ast/nodes.ts';
 import { patternIdentifiers } from '../../ast/patterns.ts';
 import { expressionSource } from '../../ast/source.ts';
+import { authoredPlace, definitionPlace } from './authored-place.ts';
 import {
 	stripAuthoredExpression,
 	stripAuthoredStatements,
@@ -122,7 +123,7 @@ export function renderBodyLines(
 			stateValueFunctionName,
 			stateValuesName,
 			statePayloadName,
-			input.source.filename,
+			input,
 		);
 		if (stateLine) {
 			lines.push(stateLine);
@@ -136,7 +137,7 @@ export function renderBodyLines(
 			stateValueFunctionName,
 			stateValuesName,
 			statePayloadName,
-			input.source.filename,
+			input,
 		);
 		if (helperLine) {
 			lines.push(helperLine);
@@ -192,6 +193,7 @@ export function renderBodyLines(
 				stripAuthoredStatements(source, {
 					filename: input.source.filename,
 					what: 'a component-body statement carried into the SSR module',
+					...authoredPlace(input, statement.start),
 				}),
 			);
 	}
@@ -233,6 +235,7 @@ function sharedStateSeedLine(
 	const value = strippedExpressionSource(assignment.right,input.source.source, {
 		filename: input.source.filename,
 		what: 'a shared-state seed value',
+		...authoredPlace(input, assignment.right.start),
 	});
 	const read = `${stateValuesName}.get(${JSON.stringify(resolved.binding.id)})`;
 	// The seed writes the served payload too: resume never re-runs the body, so a
@@ -365,6 +368,7 @@ function computedDeclarationLine(
 	const derive = stripAuthoredExpression(binding.functionSource, {
 		filename: input.source.filename,
 		what: 'a computed derive carried into the SSR module',
+		...definitionPlace(input, binding.id),
 	});
 	if (prelude.length === 0) {
 		return `${declarationKind} ${binding.name} = (${derive})();`;
@@ -417,7 +421,7 @@ function stateDeclarationLine(
 	stateValueFunctionName: string,
 	stateValuesName: string,
 	statePayloadName: string,
-	filename: string,
+	input: PublicRenderModuleInput,
 ): string | null {
 	const declaration = soleDeclarator(statement);
 	const name = getIdentifierName(declaration?.id);
@@ -435,8 +439,9 @@ function stateDeclarationLine(
 		: authoredInitializer === undefined
 			? undefined
 			: stripAuthoredExpression(authoredInitializer, {
-					filename,
+					filename: input.source.filename,
 					what: 'a state initializer',
+					...authoredPlace(input, firstArgumentStart(init)),
 				});
 	const args = [
 		stateValuesName,
@@ -457,7 +462,7 @@ function helperStateDeclarationLine(
 	stateValueFunctionName: string,
 	stateValuesName: string,
 	statePayloadName: string,
-	filename: string,
+	input: PublicRenderModuleInput,
 ): string | null {
 	const declaration = soleDeclarator(statement);
 	const name = getIdentifierName(declaration?.id);
@@ -478,9 +483,16 @@ function helperStateDeclarationLine(
 		JSON.stringify(binding.id),
 		initializer === undefined
 			? undefined
-			: stripAuthoredExpression(initializer, { filename, what: 'a helper state initializer' }),
+			: stripAuthoredExpression(initializer, {
+					filename: input.source.filename,
+					what: 'a helper state initializer',
+				}),
 	].filter((arg): arg is string => arg !== undefined);
 	return `let ${binding.name} = ${stateValueFunctionName}(${args.join(', ')});`;
+}
+
+function firstArgumentStart(call: Expression | null | undefined): number | undefined {
+	return call?.type === 'CallExpression' ? call.arguments[0]?.start : undefined;
 }
 
 function soleDeclarator(statement: Node): VariableDeclarator | undefined {
@@ -588,8 +600,9 @@ function frameworkCallName(node: Expression | null | undefined): string | null {
 	return node?.type === 'CallExpression' ? getIdentifierName(node.callee) : null;
 }
 
+// Only where a line starts: a tab inside authored code would become part of a template string that spans lines.
 function indentLines(lines: ReadonlyArray<string>): string[] {
-	return lines.flatMap((line) => line.split('\n').map((part) => `	${part}`));
+	return lines.map((line) => `	${line}`);
 }
 
 export function hasExecutableBodyStatements(

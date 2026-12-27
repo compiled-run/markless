@@ -12,7 +12,8 @@
 
 const EDITED_PROPERTIES = ['value', 'checked'] as const;
 
-type ControlLike = Record<string, unknown>;
+// `__mW` is what the control last took from a flush, which tells a person's edit from an event that replays nothing.
+type ControlLike = Record<string, unknown> & { __mW?: Map<string, unknown> };
 
 const EDITABLE_TAG = /^(?:input|textarea|select)$/i;
 
@@ -65,8 +66,6 @@ function noRelease(): void {}
 // Edit events no handler has read yet, per control: a write that changes the control would rewind their text, so it is held.
 const arrived = new WeakMap<object, ControlLike>();
 const unread = new WeakMap<ControlLike, Set<object>>();
-// What each control last took from a flush, which tells a person's edit from an event that replays nothing.
-export const written = new WeakMap<object, Map<string, unknown>>();
 
 export function marklessNoteArrivingControlEdits(event: {
 	readonly type?: string;
@@ -86,7 +85,7 @@ export function marklessControlEditsRead(event: object): void {
 }
 
 function edited(element: ControlLike): boolean {
-	const last = written.get(element);
+	const last = element.__mW;
 	return EDITED_PROPERTIES.some((name) => {
 		const live = element[name];
 		const settled = last?.has(name)
@@ -139,6 +138,6 @@ export const savedEdits: {
 function heldForUnread(target: ControlLike, name: string, value: unknown): boolean {
 	if (unread.get(target)?.size && target[name] !== value) return true;
 	if ((EDITED_PROPERTIES as ReadonlyArray<string>).includes(name))
-		(written.get(target) ?? written.set(target, new Map()).get(target)!).set(name, value);
+		(target.__mW ??= new Map()).set(name, value);
 	return false;
 }
