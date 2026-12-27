@@ -637,12 +637,12 @@ export function renderComponentRow(input: ComponentRowInput): Awaitable<Rendered
 					withOwnerComputeds(input.graph, input.registration.runtimeInput.state?.computed ?? [], deriveUnsent(input), (graphRead) => {
 						const composer = composerOver(graphRead);
 						return renderRepeatRowComponent({
-						projectedView: (view, chunks, projectionChunkId, structure, idPrefix) =>
-							marklessSsrRowQualifiedView(
-								structure,
-								ownerProjectionView(view, projectionHostIds(chunks, projectionChunkId)),
-								idPrefix,
-							),
+						projectedView: (view, chunks, chunkId, structure, idPrefix) => {
+							const hosts = projectionHostIds(chunks, chunkId, rowComponent.rowChunkId);
+							return hosts.size
+								? marklessSsrRowQualifiedView(structure, ownerProjectionView(view, hosts), idPrefix)
+								: undefined;
+						},
 						surface: input.renders?.(owner.surface) ?? owner.surface,
 						ownerComponentName: rowComponent.componentName,
 						...(rowComponent.rowChunkId
@@ -1114,20 +1114,21 @@ function ownText(element: ComparableElement, without?: ReadonlySet<ResumeDomNode
 	return text;
 }
 
-// The owner's own elements a row projects, down through the parts it projects into.
+// The owner's own elements a row projects, down through the parts it projects into; the row's own are wired as row events.
 function projectionHostIds(
 	chunks: ReadonlyArray<PrerenderRenderData['chunks'][number]>,
-	projectionChunkId: string,
+	fromChunkId: string,
+	rowChunkId: string | undefined,
 ): ReadonlySet<string> {
 	const hosts = new Set<string>();
 	const visit = (chunkId: string): void => {
 		const chunk = chunks.find((candidate) => candidate.id === chunkId);
 		if (!chunk) return;
-		for (const host of chunk.hosts) hosts.add(host.hostNodeId);
+		if (chunkId !== rowChunkId) for (const host of chunk.hosts) hosts.add(host.hostNodeId);
 		for (const slot of chunk.slots)
 			if (slot.kind === 'child-component' && slot.projectionChunkId) visit(slot.projectionChunkId);
 	};
-	visit(projectionChunkId);
+	visit(fromChunkId);
 	return hosts;
 }
 

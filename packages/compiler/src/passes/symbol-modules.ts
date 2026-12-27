@@ -2700,7 +2700,7 @@ function renderChunkHostIds(
 								(candidate): candidate is string => candidate !== undefined,
 							)
 						: slot.kind === 'child-component'
-							? [slot.childTemplateId]
+							? [slot.childTemplateId, ...(slot.projectionChunkId ? [slot.projectionChunkId] : [])]
 							: slot.kind === 'dynamic-host'
 								? [slot.childChunkId]
 								: [];

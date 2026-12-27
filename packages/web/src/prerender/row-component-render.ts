@@ -135,10 +135,10 @@ export type RepeatRowComponentInput = {
 	readonly projectedView?: (
 		view: import('@markless/serializer').ProtocolViewPayload,
 		chunks: ReadonlyArray<PrerenderRenderData['chunks'][number]>,
-		projectionChunkId: string,
+		chunkId: string,
 		structure: SsrDataStructure,
 		idPrefix: string,
-	) => import('@markless/serializer').ProtocolViewPayload;
+	) => import('@markless/serializer').ProtocolViewPayload | undefined;
 };
 
 export function renderRepeatRowComponent(
@@ -607,7 +607,13 @@ function renderRowChunk(
 			const composition = marklessSsrComposeView(
 				rendered.structure,
 				{
-					...emptyRowView(),
+					...(input.projectedView?.(
+						definition.view,
+						scope.ownerChunks,
+						rowChunkId,
+						rendered.structure,
+						scope.ownerIdPrefix,
+					) ?? emptyRowView()),
 					asyncBoundaries: definition.view.asyncBoundaries,
 				} as unknown as SsrComposableView,
 				definition.rowHosts?.follow?.(scope.projected) ?? scope.projected,

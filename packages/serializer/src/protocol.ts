@@ -479,6 +479,7 @@ export type ProtocolRowTemplateArm = {
 };
 
 export type ProtocolRowTemplateBranchSlot = {
+	/** Empty for a branch the row hands a component as children: it is found by its markers, wherever the component puts it. */
 	readonly path: ReadonlyArray<number>;
 	readonly branchId: string;
 	readonly armTests?: ReadonlyArray<unknown>;
