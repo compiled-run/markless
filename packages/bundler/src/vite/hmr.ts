@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { MARKLESS_SOURCE_ID } from '@markless/compiler/source-files';
-import { isAbsolute } from 'pathe';
+import { dirname, isAbsolute, resolve } from 'pathe';
 import { joinURL, parsePath } from 'ufo';
 import {
 	normalizePath,
@@ -755,10 +755,13 @@ export function createViteHmr(options: ViteHmrOptions) {
 		}
 		// Adding or removing a file changes what every environment's glob imports list, the router's page table among them.
 		const listingModules = new Map<DevEnvironment, Set<EnvironmentModuleNode>>();
+		let awaited = false;
 		if (ctx.type !== 'update') {
 			listingModules.set(environment, new Set(ctx.modules ?? []));
 			for (const target of targets.keys()) {
-				for (const module of await globImporters(target, ctx)) {
+				const awaiting = importersAwaiting(target, ctx);
+				if (awaiting.length > 0) awaited = true;
+				for (const module of [...(await globImporters(target, ctx)), ...awaiting]) {
 					const listed = listingModules.get(target) ?? new Set<EnvironmentModuleNode>();
 					listed.add(module);
 					listingModules.set(target, listed);
@@ -789,9 +792,11 @@ export function createViteHmr(options: ViteHmrOptions) {
 		if (!files.size) {
 			const serverOnly = ctx.type === 'update' && loadedOnlyByServer(targets, ctx.file);
 			if (!announce || serverOnly) invalidateFile();
-			if (!announce || !serverOnly) return undefined;
-			reloadModuleRunner(runnerFiles);
-			announceEdit(hot, ctx, '', editedPages(targets, ctx.file));
+			// Only modules between a page and the added file import it, so no page's own file is named above.
+			if (awaited) reloadModuleRunner();
+			else if (announce && serverOnly) reloadModuleRunner(runnerFiles);
+			if (announce && (awaited || serverOnly))
+				announceEdit(hot, ctx, '', awaited ? 'all' : editedPages(targets, ctx.file));
 			return undefined;
 		}
 
@@ -929,6 +934,29 @@ async function globImporters(environment: DevEnvironment, ctx: HotUpdateOptions)
 	if (!handler) return [];
 	const modules = await handler.call({ environment } as never, { ...ctx, modules: [] });
 	return Array.isArray(modules) ? (modules as EnvironmentModuleNode[]) : [];
+}
+
+// A server module keeps an import that found no file as it was written, and its compile passes;
+// only compiling it again gives the import the address of the file that has now been added.
+function importersAwaiting(environment: DevEnvironment, ctx: HotUpdateOptions) {
+	const importers: EnvironmentModuleNode[] = [];
+	if (ctx.type !== 'create') return importers;
+	for (const module of environment.moduleGraph?.idToModuleMap?.values() ?? []) {
+		const { file, transformResult } = module;
+		if (!file || !transformResult) continue;
+		const imports = [...(transformResult.deps ?? []), ...(transformResult.dynamicDeps ?? [])];
+		const names = (url: string) => {
+			if (!url.startsWith('.')) return false;
+			const path = resolve(dirname(file), parsePath(url).pathname);
+			// The import may leave out the file's ending, or name the folder of an index file.
+			return (
+				ctx.file.startsWith(path) &&
+				/^(?:(?:\/index)?\.\w+)?$/.test(ctx.file.slice(path.length))
+			);
+		};
+		if (imports.some(names)) importers.push(module);
+	}
+	return importers;
 }
 
 // The runner asks by request URL; the pending set holds resolved module ids.
