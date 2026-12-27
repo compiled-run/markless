@@ -220,7 +220,7 @@ for (const [name, type] of [
 		let context: BrowserContext;
 
 		beforeAll(async () => {
-			browser = await launchBrowser(type, name === 'chromium' ? { args: ['--mute-audio'] } : undefined);
+			browser = await launchBrowser(type);
 		}, 60_000);
 		afterAll(async () => {
 			await browser?.close();
@@ -399,7 +399,7 @@ test('a page without storage() fetches no storage code and keeps no saved-value 
 			'utf8',
 		),
 	) as { readonly chunks: Record<string, { readonly modules: ReadonlyArray<readonly [string, string, number]> }> };
-	const browser = await launchBrowser(chromium, { args: ['--mute-audio'] });
+	const browser = await launchBrowser(chromium);
 	try {
 		const context = await browser.newContext({ baseURL: app.origin });
 		const [tab] = await openTabs(context, '/none', 1);

@@ -205,3 +205,23 @@ export function ${name}() @{
 		expect(reader({ source }, context(1))).toBe('top');
 	},
 );
+
+test('names taken out of one call share one run of it in each render', async () => {
+	const result = await compileTsrxModule({
+		filename: 'src/Pair.tsui',
+		source: `export function Pair({ make }) @{
+	const [first, { at: second = 4 }, ...rest] = make();
+	<p title={first}>{second}{first + second}{rest.length}</p>
+}`,
+		symbols: [],
+	});
+	const source = result.publicRenderModule.componentDefinitions[0]?.residueReaderSource;
+	const reader = new Function(`return (${source});`)();
+	let calls = 0;
+	const make = () => [++calls, {}, 'a', 'b'];
+	const context = () => ({ read: () => make });
+	const page = context();
+	expect(['first', 'second', 'first + second', 'rest.length'].map((read) => reader({ source: read }, page))).toEqual([1, 4, 5, 2]);
+	expect(calls).toBe(1);
+	expect(reader({ source: 'first' }, context())).toBe(2);
+});

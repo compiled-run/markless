@@ -153,6 +153,7 @@ export const TITLES: Readonly<Record<string, string>> = {
 	MARKLESS_EVENT_HANDLER_NOT_A_FUNCTION: 'onClick gets a value, not a function',
 	MARKLESS_HANDLER_READS_RENDER_LOCAL: 'A handler reads a value the browser cannot rebuild',
 	MARKLESS_HANDLER_WRITES_RENDER_LOCAL: 'A handler changes a value that is not state',
+	MARKLESS_COMPONENT_BLOCK_SPELLING: 'A component is missing its @',
 	MARKLESS_TEMPLATE_AS_VALUE: 'Markup is stored in a variable',
 	MARKLESS_COMPONENT_ROOT_CONDITIONAL: 'A component returns markup from two places',
 	MARKLESS_BRANCH_ELSE_SPELLING: 'else is missing its @',
