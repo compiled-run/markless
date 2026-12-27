@@ -121,3 +121,25 @@ test.each([
 	for (const handler of ['() => (picked = row.id)', '() => picked = row.id'])
 		expect(await rowPlan(rowSource(handler, rowReads, extra))).toBeUndefined();
 });
+
+test.each([
+	["'it\\'s'", { value: "it's" }],
+	['"a\\nb"', { value: 'a\nb' }],
+	['-2.5', { value: -2.5 }],
+	['null', { value: null }],
+	['undefined', { valueKind: 'undefined' }],
+	["'[' + String(status) + ']'", null],
+	["'a' + 'b'", null],
+	['"a" === "b"', null],
+])('the plan of a handler that writes %s holds its value, or there is none', async (written, value) => {
+	const compiled = await compileTsrxModule({
+		filename: '/src/Order.tsui',
+		buildId: 'scalar-values',
+		resolverId: 'scalar-values',
+		symbols: [],
+		source: `import { state } from '@markless/core'; export default function Order() @{ let status = state('-'); <section><p>{status}</p><button onClick={() => (status = ${written})}>Go</button></section> }`,
+	});
+	const plan = compiled.runtimeDemandMaps['plain-ssr'].actions[0]?.plan;
+	if (value) expect(plan).toMatchObject({ kind: 'scalar', write: { kind: 'assign', ...value } });
+	else expect(plan?.kind).not.toBe('scalar');
+});

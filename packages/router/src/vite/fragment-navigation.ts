@@ -1,6 +1,7 @@
 import type {
 	FragmentEntryModule,
 	FragmentPreload,
+	FragmentRoute,
 	FragmentFetched,
 	FragmentNavigationConfig,
 	FragmentNavigationState,
@@ -58,7 +59,7 @@ export function startFragmentNavigation(
 	// A later page's bridge adds its table to the one the first page started.
 	if (host.__marklessFragmentTables) return host.__marklessFragmentTables();
 	const read = new WeakSet<Element>();
-	const table: Record<string, readonly FragmentPreload[]> = {};
+	const table: Record<string, FragmentRoute> = {};
 	let unread = true;
 	host.__marklessFragmentTables = () => void (unread = true);
 	const fill = () => {
@@ -73,6 +74,9 @@ export function startFragmentNavigation(
 			];
 			for (const path in destinations)
 				table[path] = destinations[path]!.map((at) => preloads[at]!);
+			if (typeof __MARKLESS_COOKIE_PAGES__ === 'undefined' || __MARKLESS_COOKIE_PAGES__)
+				for (const path of (JSON.parse(script.textContent!) as [unknown, unknown, string[]?])[2] ?? [])
+					table[path] = Object.assign([...table[path]!], { waits: true as const });
 		}
 		return table;
 	};
@@ -214,6 +218,11 @@ export function startFragmentNavigation(
 		const url = followed(anchor);
 		const code = url && routes[url.pathname];
 		if (!code || here(url)) return;
+		if ((typeof __MARKLESS_COOKIE_PAGES__ === 'undefined' || __MARKLESS_COOKIE_PAGES__) && code.waits) {
+			for (const item of [...intent.code, ...code])
+				if (typeof item === 'string' || !('records' in item)) preload(item, clicking);
+			return;
+		}
 		const target = new URL(url.href);
 		target.hash = '';
 		target.pathname = intent.requestPrefix + target.pathname;
@@ -401,6 +410,8 @@ export function startFragmentNavigation(
 declare const __MARKLESS_HEAD_TEXTS__: boolean | undefined;
 // False in the run half of an app no route of which names records.
 declare const __MARKLESS_RECORDS__: boolean | undefined;
+// False in the link script of an app none of whose pages sets a cookie.
+declare const __MARKLESS_COOKIE_PAGES__: boolean | undefined;
 
 /** The name of an inline head script's or style's text. The run half carries its own copy, being served as source. */
 export function headTextName(text: string): string {
@@ -943,6 +954,8 @@ export function runFragmentNavigation(
 			const maxAge = Number(/(?:^|,)\s*max-age\s*=\s*"?(\d+)/i.exec(cacheControl)?.[1]);
 			if (/(?:^|,)\s*no-store\b/i.test(cacheControl)) entry.expires = w.performance.now();
 			else if (maxAge > 0) entry.expires = entry.at + maxAge * 1000;
+			if ((typeof __MARKLESS_COOKIE_PAGES__ === 'undefined' || __MARKLESS_COOKIE_PAGES__) && speculative && response.status === 204)
+				declined.add(url.pathname);
 			const type = response.headers.get('content-type') ?? '';
 			if (!response.ok || !type.includes('text/html') || !response.body)
 				throw new Error(`MARKLESS_ROUTER_FRAGMENT_UNAVAILABLE: ${response.status}`);
@@ -1067,10 +1080,17 @@ export function runFragmentNavigation(
 		}
 		return arrived;
 	};
+	// Paths whose page the server would not run ahead of a click: links the table does not list, and every one in development.
+	const declined = new Set<string>();
 	const prefetch = (url: URL, code = true, started?: FragmentEarly, idle = false) => {
 		const key = pageKey(url);
 		// A hover timer can fire after its link's page is already shown.
 		if (!config.prefetch || key === state.shown) return;
+		if (
+			(typeof __MARKLESS_COOKIE_PAGES__ === 'undefined' || __MARKLESS_COOKIE_PAGES__) &&
+			(state.routes[url.pathname]?.waits || declined.has(url.pathname))
+		)
+			return code ? preloadCode(url, false) : undefined;
 		const existing = state.prefetches.get(key);
 		// An idle-fetched page still needs its code on intent, or the swap fetches it a round late.
 		if (existing && fresh(existing, w.performance.now())) {

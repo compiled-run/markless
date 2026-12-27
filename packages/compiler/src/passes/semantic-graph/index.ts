@@ -158,6 +158,7 @@ import { reportSharedCallSites } from './shared-call-sites.ts';
 import { collectInPlaceForms } from './in-place-forms.ts';
 import { buildResultImports, collectBuildResultCalls } from './build-results.ts';
 import { serverOnlyPropReads } from './server-only-prop-reads.ts';
+import { makesWatchedCall } from './watched-prop-calls.ts';
 import { chunkRootIsOneElement } from '../row-range.ts';
 import { NATIVE_FACTS, nativeCollectors } from './native-facts-flag.ts';
 import { pageReadsQueryOnlyInComputedsAndMarkup } from './page-query-reads.ts';
@@ -611,6 +612,10 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 				componentName: component.name,
 				propName: declared.propName,
 				...serverOnlyPropReads(state.semantic(), declarations, declared.propName),
+				...(declared.watchedCalls &&
+				makesWatchedCall(state.semantic(), declarations, declared.propName, declared.watchedCalls)
+					? { watchedCall: true as const }
+					: {}),
 			},
 		];
 	});

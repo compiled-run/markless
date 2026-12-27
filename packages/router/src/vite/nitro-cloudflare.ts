@@ -16,6 +16,7 @@ interface CloudflareNitro {
 		readonly dev?: boolean;
 		entry?: string;
 		readonly rootDir: string;
+		rolldownConfig?: { readonly preserveEntrySignatures?: 'strict' };
 		cloudflare?: { deployConfig?: boolean; wrangler?: WranglerConfig };
 		prerender: { autoSubfolderIndex?: boolean };
 	};
@@ -112,6 +113,12 @@ export function cloudflareModule(
 			if (options.dev || !isCloudflarePreset(options.preset)) return;
 			Object.assign(state, cloudflareState(), { nitro });
 			if (!configured.autoSubfolderIndex) options.prerender.autoSubfolderIndex = false;
+			// Cloudflare reads every export of the entry as a handler, and Wrangler renames the entry of a Pages Worker:
+			// either way, code that other files share stays out of it.
+			options.rolldownConfig = {
+				...options.rolldownConfig,
+				preserveEntrySignatures: 'strict',
+			};
 			if (options.entry && options.preset !== 'cloudflare-pages') {
 				state.entry = options.entry;
 				options.entry = ENTRY_ID;

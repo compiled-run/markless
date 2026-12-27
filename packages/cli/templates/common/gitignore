@@ -1,4 +1,8 @@
 node_modules/
 .output/
+.netlify/
+.vercel/
+.wrangler/
 .env
+.env.local
 .DS_Store
