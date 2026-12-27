@@ -1,0 +1,6 @@
+export default function ServerError() @{
+	<main>
+		<h1>Something broke</h1>
+		<p>Try again in a minute.</p>
+	</main>
+}
