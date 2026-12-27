@@ -162,6 +162,8 @@ export type PrerenderDataDefinition = {
 		readonly follow?: typeof import('../fns/row-value-arms.ts').marklessSsrFollowRowValues;
 		readonly segment?: NonNullable<RenderSsrDataInput['projectionSegment']>;
 	};
+	// Attached only to a component whose keyed rows hold a component that spreads the props it is given.
+	readonly rowSpreads?: typeof import('../fns/row-spreads.ts').marklessRowSpreads;
 	// Attached only to a component that spreads props on another one.
 	readonly spreadRoutes?: typeof import('../fns/spread-routes.ts').marklessSpreadRoutes;
 	// Compiled by the same producer as the server module's reader; the browser

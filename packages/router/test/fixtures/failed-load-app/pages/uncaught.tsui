@@ -1,0 +1,14 @@
+import { computed } from '@markless/core';
+import { loadOrders } from '../lib/orders.ts';
+
+export default function Page() @{
+	const orders = computed(async () => loadOrders('uncaught'));
+	<main>
+		<h1>Orders</h1>
+		@try {
+			<p>{orders}</p>
+		} @pending {
+			<p>loading</p>
+		}
+	</main>
+}

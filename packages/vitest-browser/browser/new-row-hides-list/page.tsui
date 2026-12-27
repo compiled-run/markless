@@ -1,0 +1,13 @@
+import { state } from '@markless/core';
+import Order from './Order.tsui';
+
+export default function Page() @{
+	let open = state(['fig']);
+
+	<main>
+		@for (const id of open; key id) {
+			<Order id={id} />
+		}
+		<button type="button" class="next" onClick={() => (open = ['pear'])}>Next</button>
+	</main>
+}
