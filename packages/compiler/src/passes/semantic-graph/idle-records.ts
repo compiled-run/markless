@@ -10,7 +10,7 @@ type ImportedInterfaces = Readonly<Record<string, ModuleGraphInterfaceArtifact>>
 type InterfaceComponent = ModuleGraphInterfaceArtifact['render']['components'][number];
 
 /** `own`, plus every component that renders one of them or an imported component `imported` accepts. */
-function componentsRenderingAny(
+export function componentsRenderingAny(
 	graph: Pick<SemanticGraphArtifact, 'componentEdges'>,
 	own: Iterable<string>,
 	importedModuleInterfaces: ImportedInterfaces,

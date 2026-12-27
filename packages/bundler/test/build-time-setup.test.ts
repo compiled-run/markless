@@ -12,7 +12,6 @@ import {
 import { unpackStoredValue } from '../src/build-time-setup/stored-setup-runtime.ts';
 import type { LinkResolveContext } from '../src/link-driver.ts';
 import { createModuleSources } from '../src/module-sources.ts';
-import { runtimeHost } from '../src/runtime-host.ts';
 
 // The build runs a call ahead of time only when the analysis finds nothing of the page in its reach and two runs,
 // clock and randomness moved between them, agree byte for byte; storing then pays only if the result is smaller than
@@ -55,7 +54,7 @@ const options = {
 	publicDir,
 	workDir: join(app, 'work'),
 	display: (path: string) => path,
-	sources: createModuleSources(runtimeHost),
+	sources: createModuleSources(),
 };
 const importer = join(app, 'page.ts');
 

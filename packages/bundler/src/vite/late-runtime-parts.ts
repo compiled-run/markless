@@ -3,7 +3,6 @@ import { transform } from 'rolldown/utils';
 import type { Plugin } from 'vite';
 import {
 	createClientGraphGate,
-	NO_RUNTIME_PARTS,
 	RUNTIME_PARTS,
 	runtimePartDefines,
 	runtimePartNames,
@@ -22,18 +21,18 @@ type GraphContext = {
 	): Promise<{ readonly id: string; readonly external?: unknown } | null>;
 };
 
+/** `compiled` says which parts the client build that just ran compiled into its runtime. */
+type LatePartsApi = { compiled(): RuntimeParts };
+
 type LateRuntimeParts = {
-	/** `compiled` says which parts the client build that just ran compiled into its runtime. */
-	readonly plugin: Plugin<{ compiled(): RuntimeParts }>;
+	readonly plugin: Plugin<LatePartsApi> & { readonly api: LatePartsApi };
 	/** `waitOut`: an import nobody found ends no wait, for a build that succeeded although one was missing. */
 	begin(waitOut?: boolean): ClientGraphGate;
 	end(): void;
 	/** Runs a compile the graph waits for. */
 	compile<T>(run: () => Promise<T>): Promise<T>;
 	expect(id: string): void;
-	/** The parts the last build's runtime was compiled with. */
-	shipped(): RuntimeParts;
-	/** Whether the last build was taken for failed, so if it succeeded it has to run again. */
+	/** Whether the build running now, or the last one, was taken for failed, so if it succeeds it has to run again. */
 	gaveUp(): boolean;
 };
 
@@ -45,12 +44,11 @@ export function lateRuntimeParts(
 	warn: (message: string) => void,
 ): LateRuntimeParts {
 	let gate: ClientGraphGate | undefined;
-	let shipped = NO_RUNTIME_PARTS;
 	let gaveUp = false;
 	let waitsOut = false;
 	const transformed = new Set<string>();
 	const resolver = (context: GraphContext) => (id: string) => context.resolve(id);
-	const plugin: Plugin<{ compiled(): RuntimeParts }> = {
+	const plugin: LateRuntimeParts['plugin'] = {
 		name: 'markless:late-runtime-parts',
 		apply: 'build',
 		enforce: 'post',
@@ -110,7 +108,6 @@ export function lateRuntimeParts(
 		plugin,
 		begin(waitOut = false) {
 			waitsOut = waitOut;
-			shipped = NO_RUNTIME_PARTS;
 			transformed.clear();
 			gate = createClientGraphGate(needed, relink, (error) =>
 				warn(
@@ -121,14 +118,12 @@ export function lateRuntimeParts(
 		},
 		end() {
 			gate?.close();
-			shipped = gate?.decided() ?? NO_RUNTIME_PARTS;
 			gaveUp = gate?.gaveUp() ?? false;
 			gate = undefined;
 		},
 		compile: (run) => (gate ? gate.compile(run) : run()),
 		expect: (id) => gate?.expect(id),
-		shipped: () => shipped,
-		gaveUp: () => gaveUp,
+		gaveUp: () => gate?.gaveUp() ?? gaveUp,
 	};
 }
 
