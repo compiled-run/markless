@@ -35,7 +35,6 @@ import {
 	mintRowNodes,
 	nodeAtPath,
 	patchRow,
-	readPath,
 	refocus,
 	renderEmptyArm,
 	servedEmptyArm,
@@ -55,7 +54,6 @@ import {
 import { PROTOCOL_PROP_GRAPH_NODE_PREFIX as PROP } from '../../../serializer/src/protocol/prop-prefix.ts';
 import type {
 	ElementHandleRegistry,
-	PaintSnapshot,
 	ResumeArmRegistration,
 	ResumeArmBranchRecord,
 	ResumeArmRecordSet,
@@ -63,6 +61,7 @@ import type {
 	ResumeDomComment,
 	ResumeDomElement,
 	ResumeDomNode,
+	PaintSnapshot,
 	ResumeKeyedRepeatRecord,
 	ResumeRenderDataThunk,
 	ResumeRowRoot,
@@ -72,6 +71,7 @@ import type {
 // False when no @for of the app joins its key from fields, so each joined-key branch folds away.
 declare const __MARKLESS_JOINED_KEYS__: boolean;
 declare const __MARKLESS_ROW_PROP_VALUES__: boolean;
+const rowProps = typeof __MARKLESS_ROW_PROP_VALUES__ === 'undefined' || __MARKLESS_ROW_PROP_VALUES__;
 
 /**
  * The row a resumed client builds when the row IS a component.
@@ -119,7 +119,7 @@ export type MintedRow = {
 	/** The nodes of the row this one replaced under the same key. */
 	replaced?: ReadonlyArray<ResumeDomNode>;
 	/** Its `propSlots` values. */
-	propValues?: ReadonlyArray<unknown>;
+	propValues?: RowPropValues;
 };
 
 /** A row built and not registered yet. */
@@ -202,7 +202,35 @@ export type RowComponentMintApi = {
 		painted?: PaintedReads,
 	): Awaitable<() => Promise<void>>;
 };
+
 type PaintedReads = NonNullable<PaintSnapshot['moved']['values']>;
+/** What a row's `propSlots` hold, by source; a value only a closed @if arm of the row shows may not be readable and is left out. */
+type RowPropValues = ReadonlyMap<string, unknown>;
+/** Those values for an item, now or as `painted` had the page state. */
+type RowPropReader = (item: unknown, index: number, painted?: PaintedReads) => RowPropValues;
+
+function rowPropReader(repeat: ResumeKeyedRepeatRecord, graph: RuntimeGraph, read: RowSlotReader): RowPropReader {
+	return (item, index, painted) => {
+		const from: RowMintGraph = painted
+			? {
+					read(graphNodeId, path = []) {
+						for (const [at, value] of painted)
+							if (at.graphNodeId === graphNodeId && (at.path ?? []).every((step, depth) => step === path[depth]))
+								return path
+									.slice(at.path?.length ?? 0)
+									.reduce<unknown>((held, key) => Object(held)[key], value);
+						return graph.read(graphNodeId, path);
+					},
+				}
+			: graph;
+		const values = new Map<string, unknown>();
+		for (const { source } of repeat.rowTemplate!.propSlots!)
+			try {
+				values.set(source, read(source, item, index, from));
+			} catch {}
+		return values;
+	};
+}
 
 export function marklessRowComponentMint(
 	renderData: ResumeRenderDataThunk | undefined,
@@ -299,7 +327,8 @@ export function marklessRowComponentMint(
 				return mintTemplateRow(parent, repeat, item, rowMintGraph ?? graph, values, wrapRange);
 			const rowKey = rowKeyOf(item, repeat),
 				row = prepared.get(listOf(repeat))?.get(rowKey);
-			if (row) renderedFor(repeat).set(rowKey, [itemCopy(item), row.rowIndex, itemCopy(outerRead(repeat)), row.propValues]);
+			if (row) renderedFor(repeat).set(rowKey, [itemCopy(item), row.rowIndex, itemCopy(outerRead(repeat))]);
+			if (rowProps && row) renderedFor(repeat).get(rowKey)![3] = row.propValues;
 			return row?.rowRoot;
 		},
 		slotReader: (repeat, rowGraph) => marklessRowSlotReader(renderData, repeat, rowGraph),
@@ -307,14 +336,14 @@ export function marklessRowComponentMint(
 			// A refusal answers as a rejection, the shape every caller already has;
 			// only a warm build skips the wait.
 			try {
-				if (typeof __MARKLESS_ROW_PROP_VALUES__ === 'undefined' || __MARKLESS_ROW_PROP_VALUES__) {
+				if (rowProps) {
 					const reader = propReader(repeat);
 					if (marklessIsThenable(reader))
 						return (reader as Promise<RowPropReader>).then(() =>
 							mint.rows(repeat, parent, live, servedItems, registerRow, painted),
 						);
 				}
-				const valuesOf = typeof __MARKLESS_ROW_PROP_VALUES__ === 'undefined' || __MARKLESS_ROW_PROP_VALUES__ ? (propReaders.get(repeat) as RowPropReader | undefined) : undefined;
+				const valuesOf = rowProps ? (propReaders.get(repeat) as RowPropReader | undefined) : undefined;
 				const preparedRows = new Map<unknown, MintedRow>();
 				const built = new Map<unknown, WaitingRow | undefined>();
 				prepared.set(listOf(repeat), preparedRows);
@@ -326,20 +355,22 @@ export function marklessRowComponentMint(
 				let wrapperRead: RowSlotReader | undefined;
 				const outer = outerRead(repeat);
 				// Rows the list took over as it was wired replace what it knew from the last time it was shown.
-				for (const [rowKey, [item, rowIndex]] of servedItems ?? [])
-					rendered.set(rowKey, [item, rowIndex, outer && (repeat as NestedRecord).servedOuter, valuesOf?.(item, rowIndex, painted ?? [])]);
+				for (const [rowKey, [item, rowIndex]] of servedItems ?? []) {
+					rendered.set(rowKey, [item, rowIndex, outer && (repeat as NestedRecord).servedOuter]);
+					if (rowProps) rendered.get(rowKey)![3] = valuesOf?.(item, rowIndex, painted ?? []);
+				}
 				servedItems?.clear();
 				const sameOuter = (from: RenderedFrom | undefined) => !outer || sameItem(from?.[2], outer, 0);
 				// A row that shows its index, or the row around it, is stale once that changes, even under the same item.
 				const current = (item: unknown, rowIndex: number) => {
 					const rowKey = rowKeyOf(item, repeat),
 						from = rendered.get(rowKey);
+					if (rowProps && valuesOf && !sameItem(from?.[3], valuesOf(item, rowIndex), 0)) return false;
 					return (
 						live.has(rowKey) &&
 						sameItem(from?.[0], item, 0) &&
 						(!repeat.indexName || from?.[1] === rowIndex) &&
-						sameOuter(from) &&
-						(!valuesOf || sameItem(from?.[3], valuesOf(item, rowIndex), 0))
+						sameOuter(from)
 					);
 				};
 				const building =
@@ -390,7 +421,7 @@ export function marklessRowComponentMint(
 												),
 											};
 											const liveRow = live.get(rowKey);
-											const drawnValues = valuesOf && (itemCopy(valuesOf(item, rowIndex)) as ReadonlyArray<unknown>);
+											const drawnValues = valuesOf && (itemCopy(valuesOf(item, rowIndex)) as RowPropValues);
 											return marklessThen(renderComponentRow(rowInput), (after) => {
 												const wait = (next: WaitingRow | undefined): void => {
 													built.set(rowKey, next);
@@ -412,9 +443,16 @@ export function marklessRowComponentMint(
 												return marklessThen(
 													moved
 														? after
-														: renderedIfRenderable({ ...rowInput, ...asDrawn(repeat, from, rowIndex) }),
+														: renderedIfRenderable({
+																...rowInput,
+																item: from?.[0],
+																rowIndex: from?.[1] ?? rowIndex,
+																outer: from?.[2],
+																...(rowProps && { propValues: from?.[3] }),
+															}),
 													(before) => marklessThen(before && from && !moved && withoutArms?.(rowInput, from, liveRow, before, after, rowWrites), (still) => {
-														rendered.set(rowKey, [itemCopy(item), rowIndex, itemCopy(outer), drawnValues]);
+														rendered.set(rowKey, [itemCopy(item), rowIndex, itemCopy(outer)]);
+														if (rowProps) rendered.get(rowKey)![3] = drawnValues;
 														const writes =
 															!unregistered && before && (moved ? [] : still ? still[1] : rowWrites(rowGraph, parent, repeat, before, after, liveRow));
 														if (writes) {
@@ -475,50 +513,6 @@ export function marklessRowComponentMint(
 		},
 	};
 	return mint;
-}
-
-/** What a row's `propSlots` hold for an item, now or as `painted` had the page state. */
-type RowPropReader = (item: unknown, index: number, painted?: PaintedReads) => ReadonlyArray<unknown>;
-const UNREADABLE = Symbol();
-
-function rowPropReader(repeat: ResumeKeyedRepeatRecord, graph: RuntimeGraph, read: RowSlotReader): RowPropReader {
-	return (item, index, painted) => {
-		const from: RowMintGraph = painted
-			? {
-					read(graphNodeId, path = []) {
-						for (const [at, value] of painted)
-							if (at.graphNodeId === graphNodeId && (at.path ?? []).every((step, depth) => step === path[depth]))
-								return readPath(value, path.slice(at.path?.length ?? 0));
-						return graph.read(graphNodeId, path);
-					},
-				}
-			: graph;
-		return repeat.rowTemplate!.propSlots!.map(({ source }) => {
-			try {
-				return read(source, item, index, from);
-			} catch {
-				// A value only a closed @if arm of the row shows need not be readable.
-				return UNREADABLE;
-			}
-		});
-	};
-}
-
-/** What a live row was last drawn from, as its render takes it. */
-export function asDrawn(repeat: ResumeKeyedRepeatRecord, from: RenderedFrom | undefined, rowIndex: number) {
-	return {
-		item: from?.[0],
-		rowIndex: from?.[1] ?? rowIndex,
-		outer: from?.[2],
-		...((typeof __MARKLESS_ROW_PROP_VALUES__ === 'undefined' || __MARKLESS_ROW_PROP_VALUES__) &&
-			from?.[3] && {
-				propValues: new Map(
-					repeat.rowTemplate!.propSlots!.flatMap(({ source }, at) =>
-						from[3]![at] === UNREADABLE ? [] : [[source, from[3]![at]] as const],
-					),
-				),
-			}),
-	};
 }
 
 /**
@@ -615,7 +609,8 @@ function oneRowRenderAtATime<T>(render: () => Awaitable<T>): Awaitable<T> {
 	return answered;
 }
 
-type RenderedFrom = readonly [item: unknown, rowIndex: number, outer?: unknown, propValues?: ReadonlyArray<unknown>];
+/** What a live row was last drawn from. */
+export type RenderedFrom = [item: unknown, rowIndex: number, outer?: unknown, propValues?: RowPropValues];
 
 // The enclosing row, for a list whose rows are drawn again when it changes.
 function outerRead(repeat: ResumeKeyedRepeatRecord): unknown {

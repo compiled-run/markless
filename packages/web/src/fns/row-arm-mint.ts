@@ -11,7 +11,6 @@ import { marklessThen, type Awaitable } from '../ssr-data/awaitable.ts';
 import { armRange, branchValues, flatCount, replaceArm } from './row-branch-mint.ts';
 import { marklessRowSlotReader, type RowSlotReader } from './row-slot-mint.ts';
 import {
-	asDrawn,
 	assertRowWidgetsResolved,
 	commitMintedRow,
 	enclosingWidgetsFor,
@@ -29,6 +28,9 @@ import {
 	type RowWithoutArms,
 } from './row-component-mint.ts';
 import { withoutPlainContent } from './row-plain-content.ts';
+
+declare const __MARKLESS_ROW_PROP_VALUES__: boolean;
+const rowProps = typeof __MARKLESS_ROW_PROP_VALUES__ === 'undefined' || __MARKLESS_ROW_PROP_VALUES__;
 
 type Render = Awaited<ReturnType<typeof renderComponentRow>>;
 type Row = ResumeDomElement & { readonly __marklessRowLocals?: () => Record<string, unknown> };
@@ -87,11 +89,15 @@ export function marklessRowArmMint(
 		if (live.nodeType !== 1 || !repeat.rowTemplate?.branchSlots) return undefined;
 		return marklessThen(readers.get(repeat) ?? marklessRowSlotReader(renderData, repeat, graph!), (read) => {
 			const branches: ReadonlyArray<Branch> = repeat.rowTemplate!.branchSlots!,
-				drawn = asDrawn(repeat, from, from[1]),
+				drawn = rowProps && from[3],
 				// Page state may have moved since, so a test the row was drawn by is asked for its value then.
-				readDrawn: RowSlotReader = (source, ...row) =>
-					drawn.propValues?.has(source) ? drawn.propValues.get(source) : read!(source, ...row),
-				old = branchValues(repeat, from[0], from[1], graph, read && readDrawn),
+				old = branchValues(
+					repeat,
+					from[0],
+					from[1],
+					graph,
+					drawn && read ? (source, ...row) => (drawn.has(source) ? drawn.get(source) : read(source, ...row)) : read,
+				),
 				next = branchValues(repeat, input.item, input.rowIndex, graph, read),
 				moved = branches.filter((branch, at) => branch.drawnArms && old[at]![0] !== next[at]![0]);
 			if (moved.length === 0) return undefined;
@@ -110,7 +116,13 @@ export function marklessRowArmMint(
 				}),
 			};
 			return marklessThen(
-				renderComponentRow({ ...bare, ...drawn }),
+				renderComponentRow({
+					...bare,
+					item: from[0],
+					rowIndex: from[1],
+					outer: from[2],
+					...(rowProps && { propValues: from[3] }),
+				}),
 				(before) =>
 					marklessThen(renderComponentRow(bare), (after) => [
 						before,
