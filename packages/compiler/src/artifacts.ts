@@ -1374,6 +1374,8 @@ export type SemanticKeyedRepeat = {
 	readonly itemPattern?: string;
 	readonly indexName?: string;
 	readonly collectionSource: string;
+	/** The collection as the author wrote it, when `collectionSource` has the locals of a row or branch replaced by their definitions. */
+	readonly writtenCollectionSource?: string;
 	readonly collectionGraphNodeId?: string;
 	readonly collectionPath: ReadonlyArray<string>;
 	/** The collection as a tree (native builds only). */

@@ -88,7 +88,12 @@ import { propsRestSignature } from './spread-event-guard.ts';
 import type { MutableSemanticGraphArtifact } from './types.ts';
 import { rawElementText } from '../../ast/raw-text.ts';
 import { detachedContentMode } from './detached-content.ts';
-import { aliasedItemPath, repeatItemBinding, type RepeatItemAlias } from './repeat-item-binding.ts';
+import {
+	aliasedItemPath,
+	repeatItemBinding,
+	type RepeatItemAlias,
+	writtenCollection,
+} from './repeat-item-binding.ts';
 import { memberReadPath } from './composite-reads.ts';
 import { NATIVE_FACTS, nativeCollectors, type NativeFactsHandle } from './native-facts-flag.ts';
 
@@ -568,7 +573,7 @@ function emitNode(
 			(candidate) =>
 				!context.usedRepeatIds.has(candidate.id) &&
 				candidate.itemName === itemName &&
-				candidate.collectionSource === collectionSource &&
+				writtenCollection(candidate) === collectionSource &&
 				candidate.keySource === keySource,
 		);
 		if (semanticRepeat) context.usedRepeatIds.add(semanticRepeat.id);
