@@ -4,7 +4,7 @@ import { parseModule } from '../../js-ast.ts';
 import type { FunctionDeclaration, Node, Program, ProgramStatement } from '@markless/yuku/yuku';
 import type { JSXCodeBlock } from '@markless/yuku';
 import { childNodes, getIdentifierName, isFunctionNode } from '../../ast/nodes.ts';
-import { componentExportNames, moduleExportName, renamedComponent } from '../../ast/component-exports.ts';
+import { componentExportNames, renamedComponent } from '../../ast/component-exports.ts';
 import { expressionSource, sourceSpan } from '../../ast/source.ts';
 import type {
 	ModuleAsyncPlanes,
@@ -99,7 +99,10 @@ import {
 	collectWritesIn,
 } from './collect-expressions.ts';
 import { collectModuleScopeGraphCreation } from './collect-module-scope.ts';
-import { bareArmInterpolationDiagnostic, submoduleUnsupportedDiagnostic } from './diagnostics.ts';
+import {
+	bareArmInterpolationDiagnostic,
+	submoduleUnsupportedDiagnostic,
+} from './diagnostics.ts';
 import {
 	collectDirectSharedReferences,
 	collectDirectSharedReferencesOutsideComponents,
@@ -238,7 +241,6 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 	const absentComponents =
 		state.deviceTarget?.componentsAbsentOnTarget(program, state) ?? new Set<string>();
 	const bodyStatementReads: BodyStatementReads[] = [];
-	const laterExportNames = namesExportedLater(statements);
 	const componentNames = componentExportNames(program);
 	for (const componentFunction of moduleComponents(program)) {
 		if (absentComponents.has(componentFunction.name)) continue;
@@ -449,8 +451,10 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 		...graph.components.flatMap((component) => [component.exportName, ...(component.otherExportNames ?? [])]),
 		...graph.moduleGraphInterface.exports.map((entry) => entry.exportName),
 	]);
-	const otherExports = [...laterExportNames.values(), exportedVariableNames(statements)]
-		.flat()
+	const otherExports = state
+		.semantic()
+		.exports.filter((entry) => !entry.typeOnly && !entry.specifier)
+		.map((entry) => entry.name ?? 'default')
 		.filter((name) => !listedExports.has(name));
 	graph.moduleGraphInterface = {
 		...graph.moduleGraphInterface,
@@ -923,39 +927,15 @@ function walk(node: Node | null | undefined, state: WalkState): void {
 	}
 }
 
-function exportedVariableNames(statements: ReadonlyArray<ProgramStatement>): ReadonlyArray<string> {
-	return statements.flatMap((statement) =>
-		statement.type === 'ExportNamedDeclaration' &&
-		statement.declaration?.type === 'VariableDeclaration'
-			? statement.declaration.declarations.flatMap(({ id }) => getIdentifierName(id) ?? [])
-			: [],
-	);
-}
-
-function namesExportedLater(
-	statements: ReadonlyArray<ProgramStatement>,
-): ReadonlyMap<string, ReadonlyArray<string>> {
-	const names = new Map<string, string[]>();
-	const add = (local: Node, exported: string | null | undefined) => {
-		const name = getIdentifierName(local);
-		if (name && exported) names.set(name, [...(names.get(name) ?? []), exported]);
-	};
-	for (const statement of statements) {
-		if (statement.type === 'ExportDefaultDeclaration') add(statement.declaration, 'default');
-		if (statement.type !== 'ExportNamedDeclaration' || statement.source) continue;
-		for (const { local, exported } of statement.specifiers)
-			add(local, moduleExportName(exported));
-	}
-	return names;
-}
-
 // `const checkbox = { root: CheckboxRoot }` lets <checkbox.root /> collapse to CheckboxRoot.
 function collectMemberTagTargets(program: Program, state: WalkState): void {
 	const components = new Set(moduleComponents(program).map(({ name }) => name));
+	state.moduleComponents = components;
+	const nameable = new Set([...components, ...state.graph.moduleImports.map(({ localName }) => localName)]);
 	for (const statement of program.body) {
 		const declaration = declarationOf(statement);
 		if (declaration.type !== 'VariableDeclaration') continue;
-		const renamed = renamedComponent(declaration, components);
+		const renamed = renamedComponent(declaration, nameable);
 		if (renamed) state.memberTagTargets.set(renamed.name, renamed.component);
 
 		for (const { id, init } of declaration.declarations) {

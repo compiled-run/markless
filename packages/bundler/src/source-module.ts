@@ -15,6 +15,7 @@ import type {
 	PlainExportsArtifact,
 	RuntimeDemandMapArtifact,
 	SemanticGraphArtifact,
+	SsrComponentValue,
 } from '@markless/compiler';
 import { emitScalarPlanLoader } from './scalar-plan-loader.ts';
 import { scalarPlanSourceReference } from './scalar-plan-source.ts';
@@ -287,6 +288,7 @@ export function emitSourceModule(input: {
 	readonly publicRenderSsrComponentExports?: ReadonlyArray<{
 		readonly exportName: string;
 		readonly ssrFunctionName: string;
+		readonly asValue?: SsrComponentValue;
 	}>;
 	readonly renderDataId?: string;
 	/** This module or a component it renders has an `attach` or `onVisible` (the analyzer's `behaviorRecords`). */
@@ -509,6 +511,12 @@ export function emitSourceModule(input: {
 					executionLogEnabled: input.executionLog !== 'never',
 					rootExportName: input.publicRenderRootExportName,
 				}),
+		// Code of the module can hold a component before the module's end, where the component is filled in.
+		...(emitsSsrBody ? (input.publicRenderSsrComponentExports ?? []) : []).flatMap((component) =>
+			component.asValue
+				? [`${component.asValue === 'exported' ? 'export ' : ''}const ${component.exportName} = {};`]
+				: [],
+		),
 		emitsSsrBody ? input.publicSsrModuleSource : '',
 		routeSymbols
 			? emitLazySymbolRouteFunction(
@@ -542,6 +550,7 @@ export function emitSourceModule(input: {
 					symbolLoaderName: routeSymbols ? 'marklessSsrLoadSymbolRoute' : 'loadSymbol',
 					ssrExportName: input.publicRenderSsrExportName,
 					ssrComponents: input.publicRenderSsrComponentExports ?? [],
+					servesModuleCode: emitsSsrBody,
 					canonicalRenderData,
 					...(canonicalRenderData && !emitsSsrBody && input.lazyFullRenderDataId
 						? { lazyFullRenderDataId: input.lazyFullRenderDataId }
@@ -1593,7 +1602,10 @@ function emitCompiledAppDefault(input: {
 	readonly ssrComponents: ReadonlyArray<{
 		readonly exportName: string;
 		readonly ssrFunctionName: string;
+		readonly asValue?: SsrComponentValue;
 	}>;
+	/** The module's own declarations are in this variant. */
+	readonly servesModuleCode: boolean;
 	readonly canonicalRenderData: boolean;
 	readonly lazyFullRenderDataId?: string;
 	readonly prerenderRecords?: boolean;
@@ -1720,6 +1732,7 @@ function emitCompiledAppDefault(input: {
 				(component) => component.ssrFunctionName === input.ssrExportName,
 			)?.exportName,
 			servesSsr: !!servesSsr,
+			servesModuleCode: input.servesModuleCode,
 		}),
 	].join('\n');
 }
@@ -1781,32 +1794,41 @@ function emitComponentExports(input: {
 	readonly ssrComponents: ReadonlyArray<{
 		readonly exportName: string;
 		readonly ssrFunctionName: string;
+		readonly asValue?: SsrComponentValue;
 	}>;
 	readonly rootExportName: string | undefined;
 	readonly servesSsr: boolean;
+	readonly servesModuleCode: boolean;
 }): ReadonlyArray<string> {
-	return input.ssrComponents.map((component) => {
+	return input.ssrComponents.flatMap((component) => {
+		if (component.asValue === 'private' && !input.servesModuleCode) return [];
 		if (RESERVED_MODULE_BINDINGS.has(component.exportName)) {
 			throw new Error(`MARKLESS_COMPONENT_EXPORT_NAME_RESERVED: ${component.exportName}`);
 		}
 		const part = `marklessCompiledApp.renderSsrComponents[${JSON.stringify(component.exportName)}]`;
 		const isRoot = component.exportName === input.rootExportName;
 		const brand = `${MARKLESS_COMPONENT_PART_BRAND}: ${JSON.stringify(component.exportName)}`;
+		const declared = (value: string) =>
+			component.asValue && input.servesModuleCode
+				? `Object.assign(${component.exportName}, ${value});`
+				: `export const ${component.exportName} = ${value};`;
 		if (input.servesSsr) {
-			return `export const ${component.exportName} = ${
+			return declared(
 				isRoot
 					? `{ ...marklessCompiledApp, renderSsr: ${part}.renderSsr }`
-					: `{ ...${part}, ${brand} }`
-			};`;
+					: `{ ...${part}, ${brand} }`,
+			);
 		}
 		// SSR dropped (a client production CSR build): the surface carries the
 		// root's client render path and nothing per-part. The root still answers
 		// `render()`; a non-root name has to link, but binding it to the surface
 		// would render the ROOT wherever a part was asked for. It is published
 		// inert instead, so composing or rendering it fails loudly.
-		return isRoot
-			? `export const ${component.exportName} = marklessCompiledApp;`
-			: `export const ${component.exportName} = { marklessCsrOnlyPart: ${JSON.stringify(component.exportName)}, ${brand} };`;
+		return declared(
+			isRoot
+				? 'marklessCompiledApp'
+				: `{ marklessCsrOnlyPart: ${JSON.stringify(component.exportName)}, ${brand} }`,
+		);
 	});
 }
 

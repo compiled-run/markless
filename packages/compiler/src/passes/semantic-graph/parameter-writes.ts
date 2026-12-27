@@ -190,9 +190,9 @@ export class FunctionWritesAnalysis {
 		}
 	}
 
-	/** Whether any code of the module changes, or may change, the value `binding` is declared with; `flat` when nothing it holds can change. */
-	changesValue(binding: Binding, flat: boolean): boolean {
-		const out = new WriteSet();
+	/** Whether any code of the module changes, or may change, the value `binding` is declared with; `flat` when nothing it holds can change; `certain` leaves out what only may. */
+	changesValue(binding: Binding, flat: boolean, certain = false): boolean {
+		const out = new WriteSet(certain);
 		const seen = new Set<string>();
 		for (const { inTypePosition, isWrite, node } of binding.references) {
 			if (inTypePosition || isWrite) continue;
@@ -509,7 +509,15 @@ export function argumentWrites(
 class WriteSet {
 	readonly #writes = new Map<string, ParameterWrite>();
 
+	readonly #certain: boolean;
+
+	/** `certain` keeps only what surely is written. */
+	constructor(certain = false) {
+		this.#certain = certain;
+	}
+
 	add(path: Path, assumed?: true | boolean): void {
+		if (assumed && this.#certain) return;
 		const key = JSON.stringify(path);
 		const known = this.#writes.get(key);
 		if (known && (known.assumed || !assumed)) return;
