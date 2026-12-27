@@ -2059,7 +2059,7 @@ function moduleDiagnostics(compiled: Parameters<typeof collectTsrxModuleDiagnost
 
 type BlockedInput = Pick<TransformTsrxModuleInput, 'filename' | 'source' | 'textOf'>;
 
-async function throwIfBlocked(
+export async function throwIfBlocked(
 	input: BlockedInput,
 	blockingDiagnostics: readonly CompilerDiagnostic[],
 ): Promise<void> {
