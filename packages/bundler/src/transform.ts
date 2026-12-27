@@ -279,7 +279,7 @@ function typeStripError(moduleId: string, message: string): MarklessCompileError
 	return new MarklessCompileError(
 		createCompileErrorPayload({
 			filename: moduleId,
-			source: '',
+			sourceOf: () => undefined,
 			diagnostics: [],
 			details: `MARKLESS_TYPE_STRIP_FAILED: ${moduleId} could not have its TypeScript syntax stripped. ${message}`,
 		}),
@@ -377,7 +377,7 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 		compiledForAllClasses,
 		blockingDiagnostics,
 	);
-	throwIfBlocked(
+	await throwIfBlocked(
 		input,
 		blockingDiagnostics.filter((diagnostic) => !linkPendingDiagnostics.includes(diagnostic)),
 	);
@@ -1251,11 +1251,11 @@ function linkPendingRefusals(
 }
 
 /** Throws the refusals a `linkPending` compile held when no compile against linked imports replaced it. */
-export function throwIfLinkPending(
-	input: Pick<TransformTsrxModuleInput, 'filename' | 'source'>,
+export async function throwIfLinkPending(
+	input: BlockedInput,
 	result: Pick<TransformTsrxModuleResult, 'linkPendingDiagnostics'>,
-): void {
-	throwIfBlocked(input, result.linkPendingDiagnostics ?? []);
+): Promise<void> {
+	await throwIfBlocked(input, result.linkPendingDiagnostics ?? []);
 }
 
 // A relative specifier in the render-data virtual module would resolve against
@@ -1851,7 +1851,7 @@ export async function preflightTsrxModuleDiagnostics(
 		!sameModuleImports(linkedImports, compiled.semanticGraph.moduleImports)
 	)
 		return;
-	throwIfBlocked(input, blockingDiagnostics);
+	await throwIfBlocked(input, blockingDiagnostics);
 }
 
 export function sameModuleImports(
@@ -1904,6 +1904,7 @@ type CompiledTransformInput = Pick<
 	| 'filename'
 	| 'moduleId'
 	| 'source'
+	| 'textOf'
 	| 'buildId'
 	| 'symbols'
 	| 'importedModuleInterfaces'
@@ -2007,34 +2008,57 @@ function moduleDiagnostics(compiled: Parameters<typeof collectTsrxModuleDiagnost
 	return diagnostics;
 }
 
-function throwIfBlocked(
-	input: Pick<TransformTsrxModuleInput, 'filename' | 'source'>,
+type BlockedInput = Pick<TransformTsrxModuleInput, 'filename' | 'source' | 'textOf'>;
+
+async function throwIfBlocked(
+	input: BlockedInput,
 	blockingDiagnostics: readonly CompilerDiagnostic[],
-) {
+): Promise<void> {
 	if (blockingDiagnostics.length === 0) return;
-	const details = formatBlockedCompileError(input, blockingDiagnostics);
+	const sourceOf = await diagnosticSources(input, blockingDiagnostics);
+	const details = formatBlockedCompileError(input.filename, sourceOf, blockingDiagnostics);
 	throw new MarklessCompileError(
 		createCompileErrorPayload({
 			filename: input.filename,
-			source: input.source,
+			sourceOf,
 			diagnostics: blockingDiagnostics,
 			details,
 		}),
 	);
 }
 
+// A page's compile can refuse code in a component it renders, whose span counts in that component's file.
+async function diagnosticSources(
+	{ filename, source, textOf }: BlockedInput,
+	diagnostics: readonly CompilerDiagnostic[],
+) {
+	const sources = new Map<string, string | undefined>([[filename, source]]);
+	for (const { primarySpan } of diagnostics)
+		if (primarySpan && !sources.has(primarySpan.filename))
+			// Without the text the message names the file alone.
+			sources.set(
+				primarySpan.filename,
+				await textOf?.(primarySpan.filename).catch(() => undefined),
+			);
+	return (file: string) => sources.get(file);
+}
+
 function formatBlockedCompileError(
-	input: Pick<TransformTsrxModuleInput, 'filename' | 'source'>,
+	filename: string,
+	sourceOf: (filename: string) => string | undefined,
 	diagnostics: readonly CompilerDiagnostic[],
 ): string {
-	const summary = `MARKLESS_COMPILE_BLOCKED: ${input.filename} has ${diagnostics.length} compiler error(s).`;
+	const summary = `MARKLESS_COMPILE_BLOCKED: ${filename} has ${diagnostics.length} compiler error(s).`;
 	const blocks = diagnostics.map((diagnostic) => {
-		const position = diagnostic.primarySpan
-			? formatSourcePosition(input.source, diagnostic.primarySpan.start)
-			: undefined;
+		const span = diagnostic.primarySpan;
+		const source = span && sourceOf(span.filename);
+		const position =
+			source === undefined ? undefined : formatSourcePosition(source, span!.start);
 		const location = position
-			? ` (${diagnostic.primarySpan!.filename}:${position.line}:${position.column})`
-			: '';
+			? ` (${span!.filename}:${position.line}:${position.column})`
+			: span
+				? ` (${span.filename})`
+				: '';
 		return [
 			`${diagnostic.code}: ${diagnostic.message}${location}`,
 			diagnostic.why,
