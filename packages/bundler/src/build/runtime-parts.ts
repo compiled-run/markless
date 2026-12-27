@@ -7,6 +7,7 @@ export const RUNTIME_PARTS = {
 	unbuiltRows: '__MARKLESS_UNBUILT_ROWS__',
 	armWidgets: '__MARKLESS_ARM_WIDGETS__',
 	blockCancels: '__MARKLESS_BLOCK_CANCELS__',
+	closedRowLists: '__MARKLESS_CLOSED_ROW_LISTS__',
 } as const;
 
 export type RuntimePart = keyof typeof RUNTIME_PARTS;

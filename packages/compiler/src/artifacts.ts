@@ -862,6 +862,8 @@ export type ModuleGraphInterfaceArtifact = {
 	readonly updateMoments?: true;
 	/** The events that can lose the page and that a handler cancels, or that send a form through the runtime, from inside an `@if`, `@try` or `@for` row of this module or of a component it renders. */
 	readonly blockCancels?: ReadonlyArray<string>;
+	/** A list of this module draws for its rows a component with a `@for` inside an `@if`, or that renders one with it. */
+	readonly closedRowLists?: true;
 	/** A component of this module resolves a shared() instance that outlives the page, itself or through a component it renders. */
 	readonly liveShared?: true;
 	/** A page of this module can hold a shared() definition: of this module, or of one it renders a component of. */
@@ -935,6 +937,10 @@ export type ModuleGraphInterfaceArtifact = {
 			readonly liveShared?: true;
 			/** This component or one it renders has a `@for`. */
 			readonly rows?: true;
+			/** This component or one it renders has a `@for` inside an `@if`. */
+			readonly closedLists?: true;
+			/** This component shows the children it is handed in the rows of a list, or hands them to one that does. */
+			readonly childrenInRows?: true;
 			/** This component's module, or the module of one it renders, has a shared() definition, or may have one. */
 			readonly holdsShared?: true;
 			/** This component or one it renders has an async value the page asks its own address for after a save. */
@@ -3937,6 +3943,8 @@ export type RuntimeDemandMapArtifact = {
 	readonly armWidgets?: ReadonlyArray<string>;
 	/** An `@if`, a `@try` or a row of this module, or of one it renders, holds a handler that cancels an event which can lose the page, so a page the browser draws must be found from its root at the press; absent otherwise. */
 	readonly blockCancels?: true;
+	/** A list of this module draws for its rows a component with a `@for` inside an `@if`, or that renders one with it, so a new row must leave such a list to its `@if`; absent otherwise. */
+	readonly closedRowLists?: true;
 	/** Component rows whose list only props decide: `map` holds in place of this one while no caller changes the props `owners` name, which the build checks across every caller. Only the build-time pack planner reads it; absent otherwise. */
 	readonly propDecidedRows?: {
 		readonly owners: ReadonlyArray<{ readonly componentName: string; readonly props: ReadonlyArray<string> }>;
