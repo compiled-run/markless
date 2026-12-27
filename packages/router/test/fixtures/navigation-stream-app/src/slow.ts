@@ -2,7 +2,10 @@
 export async function slow(tag: string): Promise<{ text: string; side: string }> {
 	const side = typeof window === 'undefined' ? 'server' : 'browser';
 	console.log(`slow() ${side} ${tag}`);
-	await new Promise((resolve) => setTimeout(resolve, 600));
+	const gate = side === 'server' ? process.env.SLOW_GATE : undefined;
+	// With a gate the test says when the data is ready.
+	if (gate) await fetch(gate);
+	else await new Promise((resolve) => setTimeout(resolve, 600));
 	return { text: `loaded ${tag}`, side };
 }
 
