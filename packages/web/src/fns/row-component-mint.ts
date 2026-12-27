@@ -45,13 +45,11 @@ import {
 	type RowRangeWrap,
 } from './row-mint.ts';
 import { rowRangeNodes, wrapRowRange } from './served-row-ranges.ts';
-import { marklessTextNode } from './text-node.ts';
 import { marklessRowSlotReader, type RowSlotReader } from './row-slot-mint.ts';
 import {
 	PROTOCOL_PAGE_SPACE_ID_PREFIXES,
 	PROTOCOL_PROPS_GRAPH_NODE_ID as PROPS,
 	protocolBoundSymbolBase,
-	protocolInstancePath,
 } from '../../../serializer/src/protocol/constants.ts';
 import { PROTOCOL_PROP_GRAPH_NODE_PREFIX as PROP } from '../../../serializer/src/protocol/prop-prefix.ts';
 import type {
@@ -386,7 +384,7 @@ export function marklessRowComponentMint(
 																rowIndex: from?.[1] ?? rowIndex,
 																outer: from?.[2],
 															}),
-													(before) => marklessThen(before && from && !moved && withoutArms?.(rowInput, from, liveRow, before, after, rowWrites), (still) => {
+													(before) => marklessThen(before && from && !moved && withoutArms?.(rowInput, from, liveRow, before, after), (still) => {
 														rendered.set(rowKey, [itemCopy(item), rowIndex, itemCopy(outer)]);
 														const writes =
 															!unregistered && before && (moved ? [] : still ? still[1] : rowWrites(rowGraph, parent, repeat, before, after, liveRow));
@@ -581,7 +579,6 @@ export type RowWithoutArms = (
 	live: ResumeRowRoot,
 	before: RenderedComponentRow,
 	after: RenderedComponentRow,
-	writesOf: typeof rowWrites,
 ) => Awaitable<readonly [after: RenderedComponentRow, writes: ReturnType<typeof rowWrites>] | undefined>;
 
 // A wrapper slot that reads page state is answered by the owning component's reader, as a template row's is.
@@ -800,7 +797,7 @@ function renderedPropCell(render: RenderedComponentRow): ProtocolStatePayload['c
 }
 
 // The live row child's prop cell, which its sites read; absent for a child that was served keeping nothing.
-function rowPropCell(
+export function rowPropCell(
 	graph: RuntimeGraph,
 	render: RenderedComponentRow,
 ): ProtocolStatePayload['cells'][number] | undefined {
@@ -880,128 +877,102 @@ function rowWrites(
 	before: RenderedComponentRow,
 	after: RenderedComponentRow,
 	live: ResumeRowRoot,
-	shown?: ReadonlyArray<ResumeDomNode>,
 ): Array<() => void> | undefined {
-	// Two arms can look the same and hold different handlers.
-	const arms = ({ rendered }: RenderedComponentRow) =>
-		(rendered.view.branches as ReadonlyArray<ResumeArmBranchRecord> | undefined)?.map(({ testReads, takenArm }) => testReads?.length || takenArm);
-	if (before.rendered.html === after.rendered.html) return sameItem(arms(before), arms(after), 0) ? [] : undefined;
-	const propCell = rowPropCell(graph, after);
-	const { follows, misses } = propFollower(propCell, after);
-	const parsed = (render: RenderedComponentRow) => {
-		const nodes = render.nodes ?? parseRowNodes(parent, repeat, render.rendered.html);
-		const elements = rowElements(nodes);
-		const lists = (render.rendered.view.keyedRepeats ?? []).filter(({ collectionGraphNodeId }) => !collectionGraphNodeId || !misses(collectionGraphNodeId));
-		const branches = resolveRowBranches(repeat, rowComments(nodes), render.rendered.view);
-		return {
-			nodes,
-			elements,
-			repeatParents: [
-				...nestedRepeatParents(elements, render.rendered.view, lists),
-				...branches.flatMap((branch) =>
-					(branch.armRecords?.[branch.takenArm!]?.repeatParents ?? []).flatMap(({ repeatId, parentHostPath }) =>
-						lists.some(({ id }) => id === repeatId) ? [marklessElementAt({ childNodes: armNodes(branch) }, parentHostPath)!] : [],
-					),
-				),
-			],
-			branches,
-		};
-	};
-	const old = parsed(before),
-		next = parsed(after),
-		writes: Array<() => void> = [];
+	if (before.rendered.html === after.rendered.html) return [];
+	const old = parsedRow(parent, repeat, before),
+		next = parsedRow(parent, repeat, after),
+		propCell = rowPropCell(graph, after);
 	// An @if the child flips itself draws its new arm from the new item.
-	const flipped = new Set<ResumeDomNode>(shown);
+	const flipped = new Set<ResumeDomNode>();
 	if (propCell)
 		for (const branch of next.branches) {
 			const was = old.branches.find(({ id }) => id === branch.id);
-			if (!was || was.takenArm === branch.takenArm || !branch.testReads.some((read) => follows(read.graphNodeId))) continue;
-			for (const node of [...armNodes(was), ...armNodes(branch), ...shownBetween(live, branch)]) flipped.add(node);
+			if (!was || was.takenArm === branch.takenArm || !branch.testReads.some((read) => read.graphNodeId === propCell.graphNodeId)) continue;
+			for (const node of [...armNodes(was), ...armNodes(branch)]) flipped.add(node);
 		}
-	const own = followedSites(follows, next, after, flipped);
+	return comparedWrites(parent, repeat, live, old, next, followedSites(propCell, next), flipped, wholeTextsDiffer);
+}
+
+export type ParsedRow = ReturnType<typeof parsedRow>;
+
+export function parsedRow(parent: ResumeDomElement, repeat: ResumeKeyedRepeatRecord, render: RenderedComponentRow) {
+	const nodes = render.nodes ?? parseRowNodes(parent, repeat, render.rendered.html),
+		elements = rowElements(nodes);
+	return {
+		render,
+		nodes,
+		elements,
+		repeatParents: nestedRepeatParents(elements, render.rendered.view),
+		branches: resolveRowBranches(repeat, rowComments(nodes), render.rendered.view),
+	};
+}
+
+// The writes that turn what the row shows from one render into the other, but for the sites its child writes itself; nothing when it has to be built again.
+export function comparedWrites(
+	parent: ResumeDomElement,
+	repeat: ResumeKeyedRepeatRecord,
+	live: ResumeRowRoot,
+	old: ParsedRow,
+	next: ParsedRow,
+	own: FollowedSites,
+	flipped: ReadonlySet<ResumeDomNode>,
+	textsDiffer: TextsDiffer,
+): Array<() => void> | undefined {
+	const writes: Array<() => void> = [];
+	const listed = (element: ResumeDomElement) => old.repeatParents.has(element) || next.repeatParents.has(element);
+	const elementsIn = (element: ResumeDomElement | undefined) =>
+		Array.from(element?.childNodes ?? []).filter((node): node is ResumeDomElement => node.nodeType === 1 && !flipped.has(node));
+	const differs = (before: ResumeDomElement, after: ResumeDomElement, live: ResumeDomElement | undefined): boolean => {
+		const written = own.get(after);
+		if (before.tagName !== after.tagName) return true;
+		for (const { name } of [...Array.from(before.attributes ?? []), ...Array.from(after.attributes ?? [])]) {
+			const value = after.getAttribute?.(name) ?? null,
+				was = before.getAttribute?.(name) ?? null;
+			if (was === value || written?.has(name)) continue;
+			if (live?.tagName !== after.tagName) return true;
+			const shown = live.getAttribute?.(name) ?? null;
+			if (shown === value) continue;
+			// Something else wrote this attribute since the row was drawn, or will.
+			if (shown !== was) return true;
+			writes.push(() => writeAttribute(live, name, value, null));
+		}
+		const holdsList = listed(before) || listed(after);
+		if (textsDiffer([before, after, live], written, flipped, writes, holdsList)) return true;
+		if (holdsList) return false;
+		const [olds, news, shown] = [before, after, live].map(elementsIn) as [ResumeDomElement[], ResumeDomElement[], ResumeDomElement[]];
+		return (
+			olds.length !== news.length ||
+			olds.some((child, at) => differs(child, news[at]!, shown.length === news.length ? shown[at] : undefined))
+		);
+	};
 	// Only its children are compared: a row's nodes have no element of their own around them.
 	const around = (childNodes: Iterable<ResumeDomNode>) =>
 		({ childNodes: childNodes as NodeListOf<ResumeDomNode> }) as ResumeDomElement;
-	const rebuilds = renderedSitesDiffer(
-		around(old.nodes),
-		around(next.nodes),
-		around(liveChildNodes(parent, repeat, live, old.nodes.length)),
-		new Set([...old.repeatParents, ...next.repeatParents]),
-		own,
-		flipped,
-		// A site the child's own live update writes too has two writers, which can disagree while a change is held.
-		(node, name) => !!own.get(node)?.size && (name === undefined || own.get(node)!.has(name)),
-		writes,
-	);
-	return rebuilds || (writes.length > 0 && !sameRecords(before, after)) ? undefined : writes;
+	const rebuilds = differs(around(old.nodes), around(next.nodes), around(liveChildNodes(parent, repeat, live, old.nodes.length)));
+	return rebuilds || (writes.length > 0 && !sameRecords(old.render, next.render)) ? undefined : writes;
 }
 
 // Whether everything the row registers beside its markup is the same for both items, but for the prop cell: a kept row follows it, or holds none.
-function sameRecords(
-	before: RenderedComponentRow,
-	after: RenderedComponentRow,
-): boolean {
-	const records = (render: RenderedComponentRow) => {
-		const { state, view } = render.rendered,
-			followed = renderedPropCell(render);
-		// The locators name the hosts of the arm it shows, so two arms of one shape still differ.
-		return [state.cells.filter((cell) => cell !== followed), view];
-	};
+function sameRecords(before: RenderedComponentRow, after: RenderedComponentRow): boolean {
+	const records = (render: RenderedComponentRow) => [
+		render.rendered.state.cells.filter((cell) => cell !== renderedPropCell(render)),
+		// Its locators name the hosts of the arm it shows, so two arms of one shape still differ.
+		render.rendered.view,
+	];
 	return sameItem(records(before), records(after), 0);
 }
 
 // The nodes a rendered @if shows, between its comments.
-function armNodes({ startAnchor, endAnchor }: ResumeArmBranchRecord): ResumeDomNode[] {
+export function armNodes({ startAnchor, endAnchor }: ResumeArmBranchRecord): ResumeDomNode[] {
 	const siblings = Array.from((startAnchor as ResumeDomComment).parentNode?.childNodes ?? []);
 	return siblings.slice(siblings.indexOf(startAnchor as ResumeDomNode) + 1, siblings.indexOf(endAnchor as ResumeDomNode));
 }
 
-// The nodes the live row shows for a rendered @if.
-function shownBetween(live: ResumeRowRoot, { startAnchor, endAnchor }: ResumeArmBranchRecord): ResumeDomNode[] {
-	const comments = rowComments(live.nodeType === 1 ? [live] : rowRangeNodes(live));
-	const [start, end] = [startAnchor, endAnchor].map((anchor) =>
-		comments.find((comment) => comment.data === (anchor as ResumeDomComment).data),
-	);
-	return start && end ? armNodes({ startAnchor: start, endAnchor: end } as ResumeArmBranchRecord) : [];
-}
-
-type FollowedSites = ReadonlyMap<ResumeDomNode, ReadonlySet<string | number>>;
+export type FollowedSites = ReadonlyMap<ResumeDomNode, ReadonlySet<string | number>>;
 const WHOLE_TEXT = '#text';
 
-// Shared state only seeded from a prop does not follow it, so a site counts when what it reads derives from the cell.
-function propFollower(cell: ReturnType<typeof rowPropCell>, render: RenderedComponentRow) {
-	const computed = new Map(render.rendered.state.computed.map((node) => [node.graphNodeId, node]));
-	const reads = (graphNodeId: string, live: boolean): boolean => {
-		if (!cell || graphNodeId === cell.graphNodeId) return !!cell;
-		const node = computed.get(graphNodeId);
-		return (
-			(!live || !node?.deriveSymbolId || finds(node.graphNodeId, node.deriveSymbolId)) &&
-			!!node?.dependencies?.some((dependency) => reads(dependency.graphNodeId, live))
-		);
-	};
-	// A component further down finds the cell only through a bound symbol; its own symbol looks for props of its own.
-	const finds = (graphNodeId: string, symbolId: string) =>
-		protocolBoundSymbolBase(symbolId.slice(protocolInstancePath(symbolId).length)) !== undefined || protocolInstancePath(graphNodeId) + PROPS === cell!.graphNodeId;
-	return {
-		follows: (graphNodeId: string) => reads(graphNodeId, true),
-		misses: (graphNodeId: string) => reads(graphNodeId, false) && !reads(graphNodeId, true),
-	};
-}
-
-const isText = (node: ResumeDomNode): boolean => node.nodeType === 3;
-// The attributes and texts, by element, a row child writes itself once its prop cell holds the new item. A text is named by how many nodes stand before it.
-function followedSites(
-	follows: (graphNodeId: string) => boolean,
-	{ elements, branches }: {
-		readonly elements: ReadonlyArray<ResumeDomElement>;
-		readonly branches: ReadonlyArray<ResumeArmBranchRecord>;
-	},
-	render: RenderedComponentRow,
-	without: ReadonlySet<ResumeDomNode>,
-): FollowedSites {
-	const between = (nodes: ReadonlyArray<ResumeDomNode>) =>
-		nodes.filter((node) => !isText(node) && !without.has(node)).length;
-	const sites = new Map<ResumeDomNode, Set<string | number>>();
+// Every update the row's own code makes, with the element it writes.
+export function rowUpdates({ render, elements, branches }: ParsedRow) {
 	type Update = Pick<ProtocolViewPayload['domUpdates'][number], 'hostNodeId' | 'graphNodeId' | 'target'>;
 	const hosted = (
 		within: ReadonlyArray<ResumeDomElement>,
@@ -1010,7 +981,7 @@ function followedSites(
 		const hosts = new Map((locators ?? []).map((locator) => [locator.hostNodeId, within[locator.index]]));
 		return (domUpdates ?? []).map((update) => [hosts.get(update.hostNodeId), update] as const);
 	};
-	const updates = [
+	return [
 		...hosted(elements, render.rendered.view),
 		...branches.flatMap((branch) => {
 			const shown = armNodes(branch);
@@ -1023,49 +994,57 @@ function followedSites(
 			];
 		}),
 	];
-	for (const [element, { graphNodeId, target }] of updates) {
+}
+
+// The attributes and texts, by element, a row child writes itself once its prop cell holds the new item.
+function followedSites(
+	cell: ReturnType<typeof rowPropCell>,
+	row: ParsedRow,
+): FollowedSites {
+	const sites = new Map<ResumeDomNode, Set<string | number>>();
+	if (!cell) return sites;
+	const computed = new Map(row.render.rendered.state.computed.map((node) => [node.graphNodeId, node]));
+	// Shared state only seeded from a prop does not follow it, so a site counts when what it reads derives from the cell.
+	const follows = (graphNodeId: string): boolean =>
+		graphNodeId === cell.graphNodeId ||
+		!!computed.get(graphNodeId)?.dependencies?.some((dependency) => follows(dependency.graphNodeId));
+	for (const [element, { graphNodeId, target }] of rowUpdates(row)) {
 		if (!element || !target || !follows(graphNodeId)) continue;
-		if (target.kind === 'text' && target.mark) continue;
-		const host = target.kind === 'text' && target.sibling ? element.parentElement : element;
-		if (!host) continue;
-		const nodes = Array.from(host.childNodes ?? []);
-		const site =
-			target.kind !== 'text'
-				? 'name' in target
-					? target.name.toLowerCase()
-					: target.kind
-				: target.sibling
-					? between(nodes.slice(0, nodes.indexOf(element) + (target.sibling === 'next' ? 1 : 0)))
-					: target.textNode === undefined
-						? WHOLE_TEXT
-						: target.textNode < 0
-							? between(nodes) - between(nodes.slice(nodes.length + target.textNode + 1))
-							: between(nodes.slice(0, target.textNode));
-		sites.set(host, (sites.get(host) ?? new Set()).add(site));
+		if (target.kind === 'text' && (target.sibling || target.mark)) continue;
+		const written = sites.get(element) ?? new Set();
+		sites.set(
+			element,
+			written.add(
+				target.kind === 'text'
+					? (target.textNode ?? WHOLE_TEXT)
+					: 'name' in target
+						? target.name.toLowerCase()
+						: target.kind,
+			),
+		);
 	}
 	return sites;
 }
 
-// The text before, between and after an element's other nodes.
-function textRuns(element: ResumeDomElement, without: ReadonlySet<ResumeDomNode>): string[] {
-	const runs = [''];
-	for (const node of element.childNodes ?? [])
-		if (without.has(node)) continue;
-		else if (isText(node)) runs[runs.length - 1] += (node as { readonly data?: string }).data ?? '';
-		else runs.push('');
-	return runs;
-}
-
-function writeTextRun(element: ResumeDomElement, at: number, text: string, without: ReadonlySet<ResumeDomNode>): void {
-	const all = Array.from(element.childNodes ?? []),
-		nodes = all.filter((node) => !without.has(node));
-	let passed = 0;
-	const run = nodes.filter((node) => (isText(node) ? passed === at : (passed++, false)));
-	if (run.length === 0) {
-		const next = nodes.filter((node) => !isText(node))[at];
-		run.push(marklessTextNode(element, next ? all.indexOf(next) : all.length) as ResumeDomNode);
-	}
-	for (const [index, node] of run.entries()) (node as { data?: string }).data = index === 0 ? text : '';
+// Whether every text that differs belongs to a node the child writes.
+function followsText(
+	before: ResumeDomElement,
+	after: ResumeDomElement,
+	written: ReadonlySet<string | number> | undefined,
+): boolean {
+	if (!written || written.has(WHOLE_TEXT)) return !!written;
+	const old = Array.from(before.childNodes ?? []),
+		next = Array.from(after.childNodes ?? []);
+	return (
+		old.length === next.length &&
+		next.every(
+			(node, at) =>
+				node.nodeType !== 3 ||
+				(node as { readonly data?: string }).data === (old[at] as { readonly data?: string }).data ||
+				written.has(at) ||
+				written.has(at - next.length),
+		)
+	);
 }
 
 // The child's nodes stand where the wrapper's marker stood; text before it is one served node, or none when empty.
@@ -1115,9 +1094,8 @@ function rowElements(nodes: ReadonlyArray<ResumeDomNode>): ResumeDomElement[] {
 function nestedRepeatParents(
 	elements: ReadonlyArray<ResumeDomNode>,
 	view: ProtocolViewPayload,
-	lists: NonNullable<ProtocolViewPayload['keyedRepeats']>,
 ): ReadonlySet<ResumeDomNode> {
-	const parentHostIds = new Set(lists.map((nested) => nested.parentHostNodeId));
+	const parentHostIds = new Set((view.keyedRepeats ?? []).map((nested) => nested.parentHostNodeId));
 	if (parentHostIds.size === 0) return new Set();
 	return new Set(
 		view.locators.flatMap((locator) =>
@@ -1128,68 +1106,33 @@ function nestedRepeatParents(
 	);
 }
 
-function renderedSitesDiffer(
-	before: ResumeDomElement | undefined,
-	after: ResumeDomElement | undefined,
-	live: ResumeDomElement | undefined,
-	repeatParents: ReadonlySet<ResumeDomNode>,
-	followed: FollowedSites,
+// Whether the texts of an element need the row built again; a write that brings them about is added instead.
+export type TextsDiffer = (
+	sites: readonly [before: ResumeDomElement, after: ResumeDomElement, live: ResumeDomElement | undefined],
+	written: ReadonlySet<string | number> | undefined,
 	flipped: ReadonlySet<ResumeDomNode>,
-	ownSite: (node: ResumeDomNode, attribute?: string) => boolean,
 	writes: Array<() => void>,
-): boolean {
-	if (!before || !after) return before !== after;
-	const written = followed.get(after);
-	if (before.tagName !== after.tagName) return true;
-	const names = new Set(
-		[...Array.from(before.attributes ?? []), ...Array.from(after.attributes ?? [])].map(
-			(attribute) => attribute.name,
-		),
-	);
-	for (const name of names) {
-		const next = after.getAttribute?.(name) ?? null;
-		if ((before.getAttribute?.(name) ?? null) === next || written?.has(name)) continue;
-		if (live?.tagName !== after.tagName) return true;
-		const shown = live.getAttribute?.(name) ?? null;
-		if (shown === next) continue;
-		// Something else wrote this attribute since the row was drawn, or will.
-		if (shown !== (before.getAttribute?.(name) ?? null) || ownSite(after, name)) return true;
-		writes.push(() => writeAttribute(live, name, next, null));
-	}
-	const [oldTexts, texts, shownTexts] = [before, after, live].map((element) => (element ? textRuns(element, flipped) : [])) as [string[], string[], string[]];
-	const listed = repeatParents.has(before) || repeatParents.has(after);
-	// A list that gained or lost a row has more or fewer stretches, and its own text is the same.
-	if (listed && oldTexts.join('') === texts.join('')) return false;
-	for (let at = 0; at < texts.length || at < oldTexts.length; at++) {
-		const text = texts[at];
-		if (oldTexts[at] === text || shownTexts[at] === text || written?.has(WHOLE_TEXT) || written?.has(at)) continue;
-		if (text === undefined || oldTexts.length !== texts.length || shownTexts.length !== texts.length || shownTexts[at] !== oldTexts[at]) return true;
-		writes.push(() => writeTextRun(live!, at, text, flipped));
-	}
-	if (listed) return false;
-	const beforeChildren = childElements(before, flipped),
-		afterChildren = childElements(after, flipped),
-		liveChildren = live ? childElements(live, flipped) : [];
-	if (beforeChildren.length !== afterChildren.length) return true;
-	const aligned = liveChildren.length === afterChildren.length;
-	return beforeChildren.some((child, at) =>
-		renderedSitesDiffer(
-			child,
-			afterChildren[at],
-			aligned ? liveChildren[at] : undefined,
-			repeatParents,
-			followed,
-			flipped,
-			ownSite,
-			writes,
-		),
-	);
+	listed: boolean,
+) => boolean;
+
+const wholeTextsDiffer: TextsDiffer = (sites, written, flipped, writes) => {
+	const [was, text, shown] = sites.map((element) => element && ownText(element, flipped)),
+		[before, after, live] = sites;
+	if (was === text || shown === text || followsText(before, after, written)) return false;
+	if (!sites.every(holdsOnlyText) || shown !== was || written?.size) return true;
+	writes.push(() => ((live!.childNodes![0] as { data?: string }).data = text));
+	return false;
+};
+
+function holdsOnlyText(element: ResumeDomElement | undefined): boolean {
+	return element?.nodeType === 1 && element.childNodes?.length === 1 && element.childNodes[0]!.nodeType === 3;
 }
 
-function childElements(element: ResumeDomElement, without?: ReadonlySet<ResumeDomNode>): ResumeDomElement[] {
-	return Array.from(element.childNodes ?? []).filter(
-		(node): node is ResumeDomElement => node.nodeType === 1 && !without?.has(node),
-	);
+function ownText(element: ResumeDomElement, without: ReadonlySet<ResumeDomNode>): string {
+	let text = '';
+	for (const node of element.childNodes ?? [])
+		if (node.nodeType === 3 && !without.has(node)) text += (node as { readonly data?: string }).data ?? '';
+	return text;
 }
 
 // The owner's own elements a row projects, down through the parts it projects into; the row's own are wired as row events.

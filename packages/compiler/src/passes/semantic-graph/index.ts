@@ -64,7 +64,7 @@ import { moduleRelayedProps, relayCancelDiagnostics } from './relayed-props.ts';
 import { callbackSlotPropsField, relayWidgetCallbackProps } from './widget-callback-relays.ts';
 import { elementOnlyAttributeDiagnostics } from './element-only-attributes.ts';
 import { armMaterialField } from './arm-material.ts';
-import { componentConstructReach, componentRootBoundary } from '../construct-reach.ts';
+import { componentConstructReach, componentRootBoundary, rowHolds } from '../construct-reach.ts';
 import { componentEdgeReads, pairedAsyncValues, showsAsyncChain } from '../paired-async-values.ts';
 import {
 	chunkElementCount,
@@ -410,9 +410,14 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 			? { importedModuleInterfaces: input.importedModuleInterfaces }
 			: {}),
 	};
-	for (const [at, repeat] of graph.keyedRepeats.entries())
-		if (!chunkRootIsOneElement(constructReachInput, `repeat:${repeat.id}:row`))
-			graph.keyedRepeats[at] = { ...repeat, rowRange: true };
+	for (const [at, repeat] of graph.keyedRepeats.entries()) {
+		const rowChunkId = `repeat:${repeat.id}:row`;
+		graph.keyedRepeats[at] = {
+			...repeat,
+			...(chunkRootIsOneElement(constructReachInput, rowChunkId) ? {} : { rowRange: true as const }),
+			...rowHoldsField(rowHolds(constructReachInput, rowChunkId)),
+		};
+	}
 	// Published for a module that routes a roster count into one of these props:
 	// the count is a placeholder until the page composes, and only this module
 	// knows what its own components do with the value once it lands.
@@ -525,6 +530,7 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 							}),
 						),
 						constructReach: componentConstructReach(constructReachInput, root.id),
+						...rowHoldsField(rowHolds(constructReachInput, root.id, 'any')),
 						...(componentRootBoundary(constructReachInput, root.id)
 							? { rootBoundary: true as const }
 							: {}),
@@ -1132,3 +1138,5 @@ function moduleAsyncPlanes(
 		...(unsent ? { unsent: true as const } : {}),
 	};
 }
+
+const rowHoldsField = (holds: ReturnType<typeof rowHolds>) => (holds ? { rowHolds: holds } : {});

@@ -92,7 +92,8 @@ export type SemanticGraphInput = {
 	/**
 	 * Props of this module's components that some caller passes a value that changes, by component name, as the
 	 * build found across every caller; `true` when the compile cannot know its callers (a dev server). An `@if` such
-	 * a prop decides, whose content only running it can produce, renders that content in the browser.
+	 * a prop decides, whose content only running it can produce, renders that content in the browser. Left out when no
+	 * build looks, so a list drawn from an exported component's props counts as one that changes.
 	 */
 	readonly changingProps?: true | Readonly<Record<string, ReadonlyArray<string>>>;
 	/**
@@ -879,6 +880,8 @@ export type ModuleGraphInterfaceArtifact = {
 			readonly addressSteps?: ModuleGraphInterfaceElementCount;
 			// Absent on an interface built before this field existed, which reads as 'unknown'.
 			readonly constructReach?: ModuleGraphInterfaceConstructReach;
+			/** This component or one it renders holds a form field, or else an `@if` or `@switch`, which a row that draws it keeps while the rest changes. */
+			readonly rowHolds?: 'field' | 'branches';
 			/** A @try stands at the component's top level, outside every element it renders. */
 			readonly rootBoundary?: true;
 			readonly projection?: ModuleGraphInterfaceProjection;
@@ -1383,6 +1386,8 @@ export type SemanticKeyedRepeat = {
 	readonly enclosingItemPath?: ReadonlyArray<string>;
 	// Set when a row's top level is not exactly one element: the browser tracks each row between row comments.
 	readonly rowRange?: true;
+	/** The row holds a form field, or else an `@if` or `@switch` below its own ones, itself or in a component. */
+	readonly rowHolds?: 'field' | 'branches';
 };
 
 // A reactive branch site (@if or @switch) sharing the unified document-order
@@ -2509,6 +2514,8 @@ export type SemanticMarkupChunk = {
 	readonly hosts: ReadonlyArray<{
 		readonly hostNodeId: string;
 		readonly tagName: string;
+		/** A person can edit its content: it is written `contentEditable`. */
+		readonly editable?: true;
 		readonly coordinate: { readonly kind: 'child-index'; readonly path: ReadonlyArray<number> };
 		/** Where the element is written; collected only for native builds, which name it in build errors. */
 		readonly sourceSpan?: SourceSpan;
@@ -3893,6 +3900,8 @@ export type RuntimeDemandMapArtifact = {
 		readonly owners: ReadonlyArray<{ readonly componentName: string; readonly props: ReadonlyArray<string> }>;
 		readonly map: RuntimeDemandMapArtifact;
 	};
+	/** Row code this module's start code has every list on the page load in place of `replaces`. Only the build-time pack planner reads it; absent otherwise. */
+	readonly rowStandIns?: ReadonlyArray<{ readonly replaces: string; readonly loads: string }>;
 };
 
 export type RuntimeDemandMapsArtifact = Record<RuntimeDemandClass, RuntimeDemandMapArtifact>;

@@ -27,6 +27,7 @@ import {
 	type RowComponentMintHost,
 	type RowWithoutArms,
 } from './row-component-mint.ts';
+import { keptRowWrites } from './row-kept-writes.ts';
 import { withoutPlainContent, type SwappedContent } from './row-plain-content.ts';
 
 type Render = Awaited<ReturnType<typeof renderComponentRow>>;
@@ -61,20 +62,20 @@ export function marklessRowArmMint(
 	const readers = new WeakMap<ResumeKeyedRepeatRecord, RowSlotReader>();
 	// What each kept row still has to swap once its new item lands.
 	const swaps = new WeakMap<ResumeRowRoot, NonNullable<ReturnType<typeof withoutPlainContent>>['swap']>();
-	const withoutArms: RowWithoutArms = (input, from, live, before, after, writesOf) => {
+	const withoutArms: RowWithoutArms = (input, from, live, before, after) => {
 		swaps.delete(live);
 		return marklessThen(withoutDrawnArms(input, from, live), (bare) => {
 			const { graph: rowGraph, parent, repeat } = input,
 				swapsContent = repeat.rowComponent?.swapsContent;
 			if (!bare && !swapsContent) return undefined;
 			const [was, now, shown] = bare ?? [before, after, []],
-				writes = writesOf(rowGraph, parent, repeat, was, now, live, shown);
+				writes = keptRowWrites(rowGraph, parent, repeat, was, now, live, shown);
 			// Most changes need no content swapped, so the row is taken apart only when the plain writes do not do.
 			const plain = !writes && swapsContent && withoutPlainContent(parent, repeat, [was, now], live);
 			if (!plain) return [now, writes];
 			assertRowWidgetsResolved(repeat, after.rendered.state, input.enclosing);
 			swaps.set(live, plain.swap);
-			return [plain.renders[1], writesOf(rowGraph, parent, repeat, ...plain.renders, live, [...shown, ...plain.shown])];
+			return [plain.renders[1], keptRowWrites(rowGraph, parent, repeat, ...plain.renders, live, [...shown, ...plain.shown])];
 		});
 	};
 	const withoutDrawnArms = (
