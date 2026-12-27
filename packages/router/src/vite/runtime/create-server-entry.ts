@@ -439,6 +439,15 @@ export function createServerEntry(options: ServerEntryOptions) {
 		request: Request,
 	) {
 		if (!file) {
+			// The dev server adds its client to a document, so an open tab shows the page once its file is made.
+			if (options.dev && !fragment) {
+				return new Response(
+					`<!doctype html><html><head><meta charset="utf-8"><title>${fallbackText}</title></head><body><p>${fallbackText}</p></body></html>`,
+					createPageHttp(request, url).commit(status, {
+						'content-type': 'text/html;charset=utf-8',
+					}),
+				);
+			}
 			return new Response(fallbackText, createPageHttp(request, url).commit(status, {}));
 		}
 
