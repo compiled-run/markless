@@ -657,6 +657,9 @@ function defaultRunnableCompilerPasses(): ReadonlyArray<RunnableCompilerPassDefi
 						blockCancels:
 							(inputs.semanticGraph as SemanticGraphArtifact).moduleGraphInterface
 								.blockCancels !== undefined,
+						closedRowLists:
+							(inputs.semanticGraph as SemanticGraphArtifact).moduleGraphInterface
+								.closedRowLists === true,
 						blockingTry:
 							(inputs.semanticGraph as SemanticGraphArtifact).moduleGraphInterface
 								.asyncPlanes?.blocking === true,

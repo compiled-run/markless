@@ -1,0 +1,56 @@
+import { state } from '@markless/core';
+
+const numbers = () => [4, 6];
+
+export default function FilledInABranch() @{
+	let open = state(false);
+	let step = state(1);
+	let seen = state('-');
+	let rows = state([1, 2]);
+	const base: number[] = [];
+	base.push(8);
+
+	<main>
+		<button data-open onClick={() => (open = !open)}>open</button>
+		<button data-step onClick={() => step++}>step</button>
+		<button data-add onClick={() => (rows = [...rows, 3])}>add</button>
+		<b data-seen>{seen}</b>
+		@if (open) {
+			const list: number[] = [];
+			for (const number of numbers()) list.push(number);
+			list.push(base[0]!);
+			let size = 'short';
+			if (list.length > 2) size = 'long';
+			<section>
+				<b data-shown title={size}>{list.join()}</b>
+				<button data-read onClick={() => (seen = list.join())}>read</button>
+			</section>
+		} @else {
+			const closed = new Map<string, number>();
+			closed.set('a', 5);
+			<b data-shown>{closed.get('a')}</b>
+		}
+		<ul>
+			@for (const row of rows; key row) {
+				const parts: number[] = [];
+				parts.push(row);
+				if (row > 1) parts.push(row * 10);
+				let kind = 'one';
+				if (parts.length > 1) kind = 'more';
+				<li class={kind} onClick={() => (seen = parts.join('+'))}>{parts.join()}</li>
+			}
+		</ul>
+		@switch (step) {
+			@case 1: {
+				const first: string[] = [];
+				first.push('first');
+				<b data-step-text>{first.join()}</b>
+			}
+			@default: {
+				const later: number[] = [];
+				later.push(step);
+				<b data-step-text>{later.join()}</b>
+			}
+		}
+	</main>
+}
