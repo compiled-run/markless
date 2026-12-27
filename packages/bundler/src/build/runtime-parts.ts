@@ -74,6 +74,9 @@ export function createClientGraphGate(
 	const pending = new Set<string>();
 	const held = new Set<string>();
 	const delayed = new Set<string>();
+	const last = new Set<string>();
+	const lastRound = deferred<void>();
+	let lastReleased = false;
 	const published = new Map<string, ReturnType<typeof deferred<void>>>();
 	const askedExternal = new Set<string>();
 	let round = deferred<void>();
@@ -100,9 +103,9 @@ export function createClientGraphGate(
 	};
 	/** Names a module the graph will parse. */
 	const expect = (id: string) => {
-		if (!parsed.has(id) && !held.has(id) && !delayed.has(id)) pending.add(id);
+		if (!parsed.has(id) && !held.has(id) && !delayed.has(id) && !last.has(id)) pending.add(id);
 	};
-	const waiting = () => delayed.size > 0 || (held.size > 0 && !decided);
+	const waiting = () => delayed.size > 0 || last.size > 0 || (held.size > 0 && !decided);
 	const publication = (id: string) => {
 		const known = published.get(id) ?? deferred<void>();
 		published.set(id, known);
@@ -128,8 +131,13 @@ export function createClientGraphGate(
 		check(resolve);
 	};
 	const proceed = (resolve: Resolve) => {
-		if (delayed.size > 0) void release(resolve);
-		else settle();
+		if (delayed.size > 0) return void release(resolve);
+		if (last.size === 0) return settle();
+		lastReleased = true;
+		const ids = [...last];
+		last.clear();
+		ids.forEach(expect);
+		lastRound.resolve();
 	};
 	const dropExternals = (resolve: Resolve) => {
 		for (const id of pending) {
@@ -179,6 +187,7 @@ export function createClientGraphGate(
 			clearInterval(watch);
 			settle();
 			round.resolve();
+			lastRound.resolve();
 		},
 		/** Entries are named before they are resolved, so nothing is settled until each has its module id. */
 		enter(entries: readonly string[], resolve: Resolve) {
@@ -229,6 +238,16 @@ export function createClientGraphGate(
 			} finally {
 				if (options.compiled) compiling++;
 			}
+		},
+		/** Waits until no module but these and the runtime's is left to parse. Only the first such wait holds anything. */
+		async afterCallers(id: string, resolve: Resolve): Promise<void> {
+			if (lastReleased || closed) return;
+			last.add(id);
+			pending.delete(id);
+			news++;
+			watchForQuiet(resolve);
+			check(resolve);
+			await lastRound.promise;
 		},
 		/** Settles once a delayed module's first compile is registered, although the graph has no code of it yet. */
 		published: (id: string) => publication(id).promise,

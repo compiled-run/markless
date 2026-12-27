@@ -30,6 +30,8 @@ export type CallerDecided = {
 	/** Files with a compile that waits, or did. */
 	readonly waited: Set<string>;
 	readonly decided: Set<string>;
+	/** The served render data every page loads beside its full form; known once the graph is. */
+	fullForms?: ReadonlyMap<string, string>;
 };
 
 export const createCallerDecided = (gate: ClientGraphGate): CallerDecided => ({

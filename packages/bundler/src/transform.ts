@@ -85,7 +85,12 @@ import {
 import type { PrerenderSettleBoundMap } from '@markless/web/inline/resumer';
 import { injectExecutionLogModuleHook, normalizeExecutionLogMode } from './execution-log.ts';
 import { sharedInlineSourcesModuleId } from './shared-inline-sources.ts';
-import { COMPILED_RECORDS_PREFIX, SHARED_RECORDS_PREFIX, servedRenderDataSourceReference } from './served-render-data.ts';
+import {
+	COMPILED_RECORDS_PREFIX,
+	SERVED_RENDER_DATA_PREFIX,
+	SHARED_RECORDS_PREFIX,
+	servedRenderDataSourceReference,
+} from './served-render-data.ts';
 import {
 	compileInlineResumerSources,
 	compilePrerenderInlineResumerSources,
@@ -296,7 +301,7 @@ export async function transformTsrxModule(
 // Reads back the owner of `virtual:markless:<kind>:<encoded source>[:<detail>]`,
 // the shape every generated id above is minted in; style ids append `.css`.
 function servedRenderDataId(encodedModuleId: string): string {
-	return `${MARKLESS_VIRTUAL_PREFIX}render-data-served:${encodedModuleId}`;
+	return `${SERVED_RENDER_DATA_PREFIX}${encodedModuleId}`;
 }
 
 export function renderDataModuleId(moduleId: string): string {
@@ -799,6 +804,7 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 						type: 'render-data' as const,
 						...(canonicalRenderData ? { canonicalRenderData: true } : {}),
 						wiring: moduleWiring(compiled, input),
+						...(canonicalRenderData ? { renderDataChildren: childRenderDataSources(compiled, input) } : {}),
 						// Prerender emission requires every imported child's linked
 						// render-data interface. An incomplete set is an ELIGIBILITY
 						// boundary, not a failure: the pre-link pass defers to the
@@ -836,6 +842,7 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 						id: servedRenderDataId(encodedModuleId),
 						type: 'render-data-served' as const,
 						canonicalRenderData: true,
+						renderDataChildren: childRenderDataSources(compiled, input, servedRenderData),
 						source: await prerenderDataModuleSource(
 							compiled,
 							input.environment,
@@ -1471,6 +1478,9 @@ function childRenderData(
 	}
 	return children;
 }
+
+const childRenderDataSources = (...of: Parameters<typeof childRenderData>) =>
+	[...childRenderData(...of).values()].map(({ source }) => source);
 
 async function prerenderDataModuleSource(
 	compiled: CompileTsrxModuleResult,

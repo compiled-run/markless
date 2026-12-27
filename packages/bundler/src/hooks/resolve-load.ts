@@ -37,6 +37,7 @@ import {
 	virtualModuleSourceForLoad,
 } from '../virtual-ids.ts';
 import { awaitCallers } from './caller-decided.ts';
+import { fullFormOfServed } from './render-data-forms.ts';
 import type { MarklessHookContext } from './hook-context.ts';
 
 export async function resolveIdHook(
@@ -160,6 +161,8 @@ export async function loadHook(ctx: MarklessHookContext, pluginContext: PluginCo
 	}
 	if (ctx.internalOptions.callerDecided)
 		await awaitCallers(ctx, pluginContext, id, marklessVirtualModuleSourceFile(normalizedId, ctx.getRoot()));
+	const fullForm = await fullFormOfServed(ctx, pluginContext, id, normalizedId);
+	if (fullForm) return `export * from ${JSON.stringify(fullForm)};`;
 	if (
 		resolverSource &&
 		ctx.getEnvironment(pluginContext) === 'client' &&
