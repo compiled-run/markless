@@ -85,7 +85,7 @@ import {
 	valuesAddress,
 	visitPage,
 } from './asked-values.ts';
-import { createPageHttp, pageReadsVisitor } from './page-http.ts';
+import { createPageHttp, pageReadsVisitor, pageSetsCookies, type PagePropReads } from './page-http.ts';
 import {
 	MARKLESS_NAV_SETTLE_DEADLINE_MS,
 	MARKLESS_NAV_SWAP_DEADLINE_MS,
@@ -118,7 +118,7 @@ import {
 	watchViewport,
 	type FragmentNavigationConfig,
 } from '../fragment-navigation.ts';
-import type { FragmentPreload, FragmentSwapModules } from '../entries/fragment-entry.ts';
+import type { FragmentPreload, FragmentRoute, FragmentSwapModules } from '../entries/fragment-entry.ts';
 import { fetchSwapModulesAtPress, SWAP_MODULES_SCRIPT_ATTRIBUTE } from '../swap-modules-at-press.ts';
 import { updateQueryInPlace } from '../query-in-place.ts';
 import { PAGE_URL_FOLLOW_EXPORT } from '../../../../serializer/src/page-url-follow.ts';
@@ -199,6 +199,8 @@ export interface ServerEntryOptions {
 	readonly idleFilesSource?: string;
 	// The link bridge files the build wrote into the client output; without them the entry derives the paths itself.
 	readonly linkBridgePaths?: readonly [withoutHashLinks: string, withHashLinks: string];
+	// The page files the build found setting cookies: links to them wait for the click.
+	readonly cookiePages?: readonly string[];
 }
 
 interface RenderOutput {
@@ -216,7 +218,7 @@ interface SsrArtifact {
 	readonly inlineResumerSources?: SsrRenderArtifact['inlineResumerSources'];
 	readonly headInjections?: ReadonlyArray<RenderHeadInjection>;
 	readonly storageSeeds?: SsrRenderArtifact['storageSeeds'];
-	readonly serverOnlyPropReads?: Parameters<typeof pageReadsVisitor>[0];
+	readonly serverOnlyPropReads?: PagePropReads;
 }
 
 /** The page module export, added by the build, holding the text of the stylesheets its route links. */
@@ -464,6 +466,13 @@ export function createServerEntry(options: ServerEntryOptions) {
 		const cookie = request.headers.get('cookie');
 		const pageModule = (await loadPageModule()) as PageModule;
 		const http = createPageHttp(request, url);
+		// Nobody has clicked yet: the browser loads this page's files and asks again on the click.
+		if (
+			fragment &&
+			request.headers.get('purpose') === 'prefetch' &&
+			pageSetsCookies(pageModule.default?.serverOnlyPropReads)
+		)
+			return new Response(null, http.commit(204, { 'cache-control': 'no-store' }));
 		const pageProps: PageComponentProps = {
 			http: http.context,
 			params,
@@ -537,6 +546,7 @@ export function createServerEntry(options: ServerEntryOptions) {
 							manifest,
 							destinationPreloads,
 							fragmentNavigation,
+							options.cookiePages,
 							fragmentNavigation
 								? (destination, match) =>
 										requestedStylesheetsAt(
@@ -824,7 +834,7 @@ function routedPageArtifact(
 	navigationEntryPath: string | undefined,
 	stylesheetInjections: ReadonlyArray<RenderHeadInjection>,
 	documentHeadInjections: ReadonlyArray<RenderHeadInjection> = [],
-	intentPreloads?: (html: string) => Promise<Record<string, readonly FragmentPreload[]>>,
+	intentPreloads?: (html: string) => Promise<Record<string, FragmentRoute>>,
 	documentLoads = false,
 	fragment?: FragmentBridge,
 	linkBridgePaths?: readonly [string, string],
@@ -986,9 +996,10 @@ async function linkIntentPreloads(
 	manifest: ReturnType<typeof buildRouteManifestFromFileIds>,
 	routes: ServerEntryOptions['routeModulePreloads'],
 	plainAnchors = false,
+	cookiePages: readonly string[] = [],
 	stylesheetsOf?: StylesheetsOf,
-): Promise<Record<string, readonly FragmentPreload[]>> {
-	const destinations: Record<string, readonly FragmentPreload[]> = Object.create(null);
+): Promise<Record<string, FragmentRoute>> {
+	const destinations: Record<string, FragmentRoute> = Object.create(null);
 	const here = new URL(baseHref);
 	const herePage = stylesheetsOf && matchRouteManifest(here.pathname, manifest);
 	const have = new Set(herePage ? await stylesheetsOf(here, herePage) : []);
@@ -1007,9 +1018,12 @@ async function linkIntentPreloads(
 		const styles = stylesheetsOf
 			? (await stylesheetsOf(url, match)).filter((href) => !have.has(href))
 			: [];
-		destinations[url.pathname] = styles.length
+		const needed = styles.length
 			? [...preloads, ...styles.map((href) => ({ href, as: 'style' as const }))]
 			: preloads;
+		destinations[url.pathname] = cookiePages.includes(match.route.file)
+			? Object.assign([...needed], { waits: true as const })
+			: needed;
 	}
 	return destinations;
 }
@@ -1021,9 +1035,10 @@ function stylesheetHrefs(html: string): string[] {
 	return [...html.matchAll(STYLESHEET_LINK)].map((match) => unescapeHtmlAttribute(match[1]!));
 }
 
-function indexedPreloads(intentPreloads: Record<string, readonly FragmentPreload[]>): {
+function indexedPreloads(intentPreloads: Record<string, FragmentRoute>): {
 	readonly preloads: FragmentPreload[];
 	readonly destinations: Record<string, number[]>;
+	readonly waiting: string[];
 } {
 	const preloads: ModulePreloadInput[] = [];
 	const indexes = new Map<string, number>();
@@ -1038,7 +1053,8 @@ function indexedPreloads(intentPreloads: Record<string, readonly FragmentPreload
 			}
 			return index;
 		});
-	return { preloads, destinations };
+	const waiting = Object.keys(intentPreloads).filter((pathname) => intentPreloads[pathname]!.waits);
+	return { preloads, destinations, waiting };
 }
 
 function parseSameOriginUrl(href: string, base: string): URL | undefined {
@@ -1355,7 +1371,7 @@ function renderIdleFiles(
 
 // Per page: the destinations this page links, and whether it links a '#/' route.
 interface LinkBridgePage {
-	readonly intentPreloads?: Record<string, readonly FragmentPreload[]>;
+	readonly intentPreloads?: Record<string, FragmentRoute>;
 	readonly hashLinks: boolean;
 }
 
@@ -1529,7 +1545,7 @@ function contentHash(text: string): string {
 
 function renderLinkBridgeScript(
 	resumeEntryPath: string,
-	intentPreloads?: Record<string, readonly FragmentPreload[]>,
+	intentPreloads?: Record<string, FragmentRoute>,
 	documentLoads = false,
 	fragment?: FragmentBridge,
 	hashLinks = false,
@@ -1549,8 +1565,8 @@ function renderLinkBridgeScript(
 	// Inert JSON, each preload once: parsed at idle or on the first link intent, never evaluated at load.
 	const table =
 		fragment && intentPreloads && Object.keys(intentPreloads).length
-			? (({ preloads, destinations }) =>
-					`<script type="application/json" ${LINK_TABLE_SCRIPT_ATTRIBUTE}>${escapeScriptJson([preloads, destinations])}</script>`)(
+			? (({ preloads, destinations, waiting }) =>
+					`<script type="application/json" ${LINK_TABLE_SCRIPT_ATTRIBUTE}>${escapeScriptJson([preloads, destinations, ...(waiting.length ? [waiting] : [])])}</script>`)(
 					indexedPreloads(intentPreloads),
 				)
 			: '';
