@@ -514,7 +514,19 @@ Never early, whatever the config says: under Save-Data, in a hidden tab, to an
 endpoint path, or to a link marked `prefetch={false}`. A mouse press is the
 click starting, not a guess, so with intent on (any level) it fetches its page
 even under Save-Data or on a slow link; a touch does not, since it may begin a
-scroll. A link marked
+scroll.
+
+A page that sets a cookie or clears the browser's data runs on the click alone;
+before it only its files are fetched. The compiler marks a page that calls
+`http.response.headers.set` or `append` with `set-cookie`, `clear-site-data` or
+a name it cannot read, or that hands `http`, `http.response` or its headers to
+code it does not follow (`watchedCalls`). The build writes the marked pages
+beside each page's links; the server answers an early fetch of one with 204 and
+does not run it, which covers links added later and development. Cookies that
+middleware or `document.tsui` set are not seen: such a link needs
+`prefetch={false}`.
+
+A link marked
 `prefetch="intent"` is left out of the viewport and idle triggers; one marked
 `prefetch="viewport"` is fetched on screen even with the viewport trigger off
 (on fast links then). A click, Back or Forward cancels every early fetch still
