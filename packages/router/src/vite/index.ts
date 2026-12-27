@@ -5,7 +5,6 @@ import { dirname, isAbsolute, join, normalize, relative, resolve } from 'pathe';
 import {
 	type EnvironmentOptions,
 	minifySync,
-	parseAst,
 	sortUserPlugins,
 	type Plugin,
 	type PluginOption,
@@ -22,6 +21,15 @@ import {
 	stringifyQuery,
 	withoutLeadingSlash,
 } from 'ufo';
+import {
+	walk,
+	type BindingProperty,
+	type CallExpression,
+	type Expression,
+	type Node,
+	type ObjectProperty,
+} from '@markless/yuku/yuku';
+import { is, unwrap } from '@markless/yuku/yuku/utils';
 import {
 	isClientPrimarySourceRequest,
 	isExecutionLogChunk,
@@ -74,6 +82,7 @@ import { mdxTransformPlugin } from './mdx.ts';
 import { compactRoutePreloadData, routePreloadDecoderSource } from './route-preload-data.ts';
 import { discoverPageFiles, routeTypegenPlugin } from './route-typegen.ts';
 import { nitroOutsideVitest, outsideVitest } from './test-runs.ts';
+import { parseSource } from './tsrx-ast.ts';
 import { LINK_ATTRIBUTE, PREFETCH_ATTRIBUTE } from '../link-attributes.ts';
 import { NAVIGATION_POLYFILL_MODULE } from '../navigation-polyfill.ts';
 import { listenForLinkIntent } from './link-intent.ts';
@@ -2264,74 +2273,73 @@ function routeResumeModulesFromBundle(
 	return modules;
 }
 
-type AstNode = { readonly type: string; readonly [key: string]: unknown };
-
 // `"/pages/x.tsui":()=>import("./c.js")`, maybe inside Vite's CSS preload helper: a served page links its stylesheets.
 function routeResumeLoaders(code: string) {
 	const found: { routeFile: string; specifier: string; evaluate?: readonly string[] }[] = [];
-	const evaluations = new Map<AstNode, readonly string[] | undefined>();
 	let imports = 0;
-	const visit = (node: unknown, route?: string): void => {
-		if (Array.isArray(node)) return node.forEach((child) => visit(child, route));
-		if (!node || typeof node !== 'object' || typeof (node as AstNode).type !== 'string') return;
-		const current = node as AstNode;
-		const key = current.type === 'Property' ? (current.key as AstNode) : undefined;
-		const routeFile =
-			typeof key?.value === 'string' && key.value.startsWith('/') && PAGE_FILE.test(key.value.slice(1))
-				? key.value.slice(1)
-				: route;
-		const then = current.type === 'CallExpression' ? (current.callee as AstNode) : undefined;
-		if (
-			then?.type === 'MemberExpression' &&
-			(then.object as AstNode).type === 'ImportExpression' &&
-			(then.property as AstNode).name === 'then'
-		)
-			evaluations.set(then.object as AstNode, packEvaluation(current));
-		if (current.type === 'ImportExpression') {
+	walk(parseSource(code, 'chunk.js').program, {
+		ImportExpression(node, context) {
 			imports++;
-			const specifier = staticString(current.source as AstNode);
-			if (routeFile && specifier)
-				found.push({
-					routeFile,
-					specifier,
-					evaluate: evaluations.has(current) ? evaluations.get(current) : [],
-				});
-		}
-		for (const [field, child] of Object.entries(current))
-			if (field !== 'type') visit(child, routeFile);
-	};
-	visit(parseAst(code));
+			const ancestors = context.ancestors();
+			const routeFile = ancestors
+				.map((ancestor) => (ancestor.type === 'Property' ? pageFileKey(ancestor) : undefined))
+				.findLast((file) => file !== undefined);
+			const specifier = staticString(node.source);
+			if (!routeFile || !specifier) return;
+			const then = ancestors.at(-1);
+			const call = ancestors.at(-2);
+			const evaluated =
+				then?.type === 'MemberExpression' &&
+				then.object === node &&
+				then.property.type === 'Identifier' &&
+				then.property.name === 'then' &&
+				call?.type === 'CallExpression' &&
+				call.callee === then;
+			found.push({ routeFile, specifier, evaluate: evaluated ? packEvaluation(call) : [] });
+		},
+	});
 	return { found, imports };
 }
 
-function staticString(node: AstNode | undefined): string | undefined {
-	if (node?.type === 'Literal' && typeof node.value === 'string') return node.value;
-	const quasis = node?.type === 'TemplateLiteral' ? (node.quasis as AstNode[]) : [];
-	return quasis.length === 1
-		? (quasis[0]!.value as { readonly cooked?: string }).cooked
+function pageFileKey({ key }: ObjectProperty | BindingProperty): string | undefined {
+	return is.StringLiteral(key) && key.value.startsWith('/') && PAGE_FILE.test(key.value.slice(1))
+		? key.value.slice(1)
+		: undefined;
+}
+
+function staticString(node: Expression): string | undefined {
+	if (is.StringLiteral(node)) return node.value;
+	return node.type === 'TemplateLiteral' && node.expressions.length === 0
+		? (node.quasis[0]?.value.cooked ?? undefined)
 		: undefined;
 }
 
 // A module packed with others evaluates on a call: `.then(e=>e.$ml1())` returns it, `.then(e=>(e.a(),e.b))` reads it after.
-function packEvaluation(then: AstNode): readonly string[] | undefined {
-	const [callback] = then.arguments as AstNode[];
-	const [param] = (callback?.params as AstNode[] | undefined) ?? [];
-	if (callback?.type !== 'ArrowFunctionExpression' || param?.type !== 'Identifier') return;
-	const member = (node: AstNode | undefined) =>
+function packEvaluation(then: CallExpression): readonly string[] | undefined {
+	const [callback] = then.arguments;
+	if (callback?.type !== 'ArrowFunctionExpression') return;
+	const [param] = callback.params;
+	if (param?.type !== 'Identifier') return;
+	const member = (node: Node | undefined) =>
 		node?.type === 'MemberExpression' &&
 		!node.computed &&
-		(node.object as AstNode).name === param.name
-			? ((node.property as AstNode).name as string)
+		node.object.type === 'Identifier' &&
+		node.object.name === param.name &&
+		node.property.type === 'Identifier'
+			? node.property.name
 			: undefined;
-	const call = (node: AstNode | undefined) =>
-		node?.type === 'CallExpression' && (node.arguments as AstNode[]).length === 0
-			? member(node.callee as AstNode)
+	const call = (node: Node | undefined) =>
+		node?.type === 'CallExpression' && node.arguments.length === 0
+			? member(node.callee)
 			: undefined;
-	const body = callback.body as AstNode;
-	const [first, second, ...rest] = (body.expressions as AstNode[] | undefined) ?? [];
-	const init = body.type === 'SequenceExpression' ? call(first) : call(body);
-	const read = body.type === 'SequenceExpression' && !rest.length ? member(second) : undefined;
-	if (body.type === 'SequenceExpression') return init && read ? [init, read] : undefined;
+	const body = unwrap(callback.body);
+	if (body.type === 'SequenceExpression') {
+		const [first, second, ...rest] = body.expressions;
+		const init = call(first);
+		const read = rest.length ? undefined : member(second);
+		return init && read ? [init, read] : undefined;
+	}
+	const init = call(body);
 	return init ? [init] : undefined;
 }
 
