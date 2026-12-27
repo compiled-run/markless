@@ -537,7 +537,10 @@ export function createViteHmr(options: ViteHmrOptions) {
 			const hot = clientHot(server, options, environment);
 			if (!hot?.send) return;
 			const payload = normalizeMarklessDevError(error);
-			markSourceFailed(payload, environment ?? server?.environments?.[options.clientEnvironment]);
+			markSourceFailed(
+				payload,
+				environment ?? server?.environments?.[options.clientEnvironment],
+			);
 			hot.send({ type: 'custom', event: MARKLESS_DEV_ERROR_EVENT, data: payload });
 			compileErrorsReported += 1;
 		},
@@ -604,6 +607,31 @@ export function createViteHmr(options: ViteHmrOptions) {
 			pending.push(...importers);
 		}
 		return pages;
+	}
+
+	// An endpoint, a middleware and what only they import: no browser module, so Vite tells no page.
+	function loadedOnlyByServer(targets: Map<DevEnvironment, MarklessEnvironment>, file: string) {
+		const path = parsePath(file).pathname;
+		let server = false;
+		for (const [target, scope] of targets) {
+			if (!target.moduleGraph?.getModulesByFile?.(path)?.size) continue;
+			if (scope !== 'server') return false;
+			server = true;
+		}
+		return server;
+	}
+
+	function announceEdit(
+		hot: DevEnvironment['hot'],
+		ctx: HotUpdateOptions,
+		source: string,
+		pages: EditedPages,
+		path?: string,
+	) {
+		const edit = recordEdit(`${ctx.file}\0${ctx.timestamp}\0${source}`, pages);
+		if (edit === undefined) return;
+		if (pages === 'all') hot.send({ type: 'full-reload', path, triggeredBy: ctx.file });
+		else hot.send({ type: 'custom', event: MARKLESS_DEV_PAGE_EDIT_EVENT, data: { edit } });
 	}
 
 	// Vite calls no hotUpdate hook with its hmr off. One pass refreshes every environment.
@@ -759,7 +787,11 @@ export function createViteHmr(options: ViteHmrOptions) {
 			);
 		}
 		if (!files.size) {
-			if (!announce) invalidateFile();
+			const serverOnly = ctx.type === 'update' && loadedOnlyByServer(targets, ctx.file);
+			if (!announce || serverOnly) invalidateFile();
+			if (!announce || !serverOnly) return undefined;
+			reloadModuleRunner(runnerFiles);
+			announceEdit(hot, ctx, '', editedPages(targets, ctx.file));
 			return undefined;
 		}
 
@@ -774,7 +806,9 @@ export function createViteHmr(options: ViteHmrOptions) {
 						? [ctx.file]
 						: hmrCandidates(
 								sourceId,
-								ctx.file && MARKLESS_SOURCE_ID.test(ctx.file) ? ctx.file : undefined,
+								ctx.file && MARKLESS_SOURCE_ID.test(ctx.file)
+									? ctx.file
+									: undefined,
 							);
 				for (const candidate of candidates) {
 					for (const scope of invalidationScopes) {
@@ -876,16 +910,7 @@ export function createViteHmr(options: ViteHmrOptions) {
 		if (!announce) return [];
 		const pages = ctx.type === 'update' && ctx.file ? editedPages(targets, ctx.file) : 'all';
 		// Each environment's pass reads the file again, so a later one can be the first to see a newer save.
-		const edit = recordEdit(`${ctx.file}\0${ctx.timestamp}\0${editedSource ?? ''}`, pages);
-		if (pages === 'all') {
-			hot.send({
-				type: 'full-reload',
-				path: firstChangedFile(files),
-				triggeredBy: ctx.file,
-			});
-		} else if (edit !== undefined) {
-			hot.send({ type: 'custom', event: MARKLESS_DEV_PAGE_EDIT_EVENT, data: { edit } });
-		}
+		announceEdit(hot, ctx, editedSource ?? '', pages, firstChangedFile(files));
 
 		return [];
 	}
