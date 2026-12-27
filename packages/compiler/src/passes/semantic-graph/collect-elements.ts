@@ -2935,6 +2935,7 @@ function carriedBehaviorFunction(
 		leaveCaptureOwned: true,
 		leaveRowItems: true,
 		inlineFunctions: true,
+		refuseLets: true,
 	});
 	if (inlined.kind !== 'inlined') {
 		if (ownReadsLower) refuseBehaviorRenderLocal(fn, inlined.name, state);

@@ -109,7 +109,8 @@ for (const [mode, mount] of [
 			await answer(saveRequest('a'));
 			await answer(boardRequest('a', 0));
 			await expect.poll(() => lines(), poll).toContain('row: a saved 1');
-			expect(lines()).not.toContain('saving: a');
+			// The handler closes its arm once the save has answered, which can be after the saved row shows.
+			await expect.poll(() => lines(), poll).not.toContain('saving: a');
 		}));
 }
 

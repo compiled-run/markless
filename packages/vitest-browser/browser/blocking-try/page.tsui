@@ -1,0 +1,27 @@
+import { state } from '@markless/core';
+import { ChildPanel, InlinePanel, PatientPanel } from './panels.tsui';
+
+export default function Page() @{
+	let inline = state(false);
+	let child = state(false);
+	let patient = state(false);
+	let id = state(1);
+	let presses = state(0);
+
+	<main>
+		<button type="button" data-inline onClick={() => (inline = !inline)}>Inline</button>
+		<button type="button" data-child onClick={() => (child = !child)}>Child</button>
+		<button type="button" data-patient onClick={() => (patient = !patient)}>Patient</button>
+		<button type="button" data-next onClick={() => id++}>Next</button>
+		<button type="button" data-press onClick={() => presses++}>Pressed {presses}</button>
+		@if (inline) {
+			<InlinePanel id={id} />
+		}
+		@if (child) {
+			<ChildPanel id={id} />
+		}
+		@if (patient) {
+			<PatientPanel id={id} />
+		}
+	</main>
+}

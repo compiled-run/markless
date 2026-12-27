@@ -7185,20 +7185,29 @@ function asyncIfAwaited(fn: FunctionNode): FunctionNode {
 	return awaits ? { ...fn, async: true } : fn;
 }
 
+function passesStateTo(
+	call: CallExpression,
+	passedTo: NonNullable<LoweredStateWrite['passedTo']>,
+	source: string,
+): boolean {
+	const argument = call.arguments[passedTo.argumentIndex];
+	return (
+		!!argument &&
+		valueNodeText(argument, source) === passedTo.argument &&
+		valueNodeText(call.callee, source) === passedTo.callee
+	);
+}
+
 // The call runs as authored, then each path it wrote is marked changed before the handler reads on.
 function passedStateCallNode(node: Node, rewrite: EventHandlerRewrite): Expression | null {
 	const chain = node.type === 'ChainExpression' ? node : null;
 	const call = chain ? chain.expression : node;
 	if (call.type !== 'CallExpression') return null;
-	const args = call.arguments;
 	const claimed = new Set<string>();
 	const writes = (rewrite.symbol.writes ?? []).filter((write) => {
 		const passedTo = write.passedTo;
 		if (!passedTo || rewrite.claimedWrites.has(write)) return false;
-		const argument = args[passedTo.argumentIndex];
-		if (!argument || valueNodeText(argument, rewrite.source) !== passedTo.argument)
-			return false;
-		if (valueNodeText(call.callee, rewrite.source) !== passedTo.callee) return false;
+		if (!passesStateTo(call, passedTo, rewrite.source)) return false;
 		const key = `${passedTo.argumentIndex}:${write.graphNodeId}:${JSON.stringify(write.path)}:${JSON.stringify(write.row?.itemPath ?? null)}`;
 		if (claimed.has(key)) return false;
 		claimed.add(key);
@@ -8213,7 +8222,11 @@ function eventWriteArgumentNodes(node: CallExpression, rewrite: EventHandlerRewr
  * every value routed here was already falling through to the read rewrite.
  */
 function eventWriteValueNode(node: Expression, rewrite: EventHandlerRewrite): Expression {
-	if (hasNode(node, isFunctionNode) || containsWriteExpression(node))
+	if (
+		hasNode(node, isFunctionNode) ||
+		containsWriteExpression(node) ||
+		containsRecordedCall(node, rewrite)
+	)
 		return rewriteEventHandlerNode(node, undefined, rewrite);
 
 	return (
@@ -8235,6 +8248,21 @@ function containsWriteExpression(root: Node): boolean {
 	return hasNode(
 		root,
 		({ type }) => type === 'AssignmentExpression' || type === 'UpdateExpression',
+	);
+}
+
+// Whether a value changes state by a call or a `delete`, as in `draft = sent.pop()`. An updater's own call runs on the value handed to it.
+function containsRecordedCall(root: Node, rewrite: EventHandlerRewrite): boolean {
+	if (rewrite.writeValueInput.updaterRead) return false;
+	return (rewrite.symbol.writes ?? []).some(
+		(write) =>
+			(write.operation === 'call' || write.operation === 'delete' || write.passedTo) &&
+			hasNode(root, (node) =>
+				write.passedTo
+					? node.type === 'CallExpression' &&
+						passesStateTo(node, write.passedTo, rewrite.source)
+					: eventWriteNodeMatches(node, write, rewrite.source),
+			),
 	);
 }
 

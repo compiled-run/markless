@@ -1,0 +1,214 @@
+import type { RuntimeGraph } from '@markless/runtime';
+import { marklessControlEditsRead } from '../control-edit-hold.ts';
+import { runSyncPolicyActions } from '../inline/sync-policy-core.ts';
+import { getAlreadyResumedPayload } from '../payload-resume-registry.ts';
+import { marklessElementAt, pageCommentCensus } from '../resume-anchor-census.ts';
+import { boundaryArmRecordSet, materializeArmRecords } from '../resume-arm-records.ts';
+import type {
+	ResumeArmRange,
+	ResumeArmRecordSet,
+	ResumeArmRegistration,
+	ResumeBranchRecord,
+	ResumeDomElement,
+	ResumeDomNode,
+	ResumeEventRecord,
+	ResumeKeyedRepeatRecord,
+} from '../resume-types.ts';
+
+type Policy = ResumeEventRecord['syncPolicy'];
+type Resumed = NonNullable<ReturnType<typeof getAlreadyResumedPayload>>;
+type Press = {
+	readonly target: ResumeDomElement;
+	readonly eventName: string;
+	readonly root: Root;
+	readonly graph: RuntimeGraph;
+	readonly runtime: Resumed['runtime'];
+};
+type Root = ResumeDomElement & { __marklessArmRegistering?: Set<ResumeArmRegistration> };
+type ArmRecords = ReturnType<typeof materializeArmRecords>;
+type Addressed = Pick<ResumeEventRecord, 'eventName' | 'syncPolicy'> & {
+	readonly hostPath: ReadonlyArray<number>;
+	readonly arm?: unknown;
+};
+
+const cancelled = new Set<string>();
+
+/**
+ * Cancels a press in a block at the press itself, when the block's handlers are wired only after it returned.
+ * Only a page whose analysis found such a handler names this module; it hears the press before the page's root does.
+ */
+export function hearLateCancels(eventNames: ReadonlyArray<string>): void {
+	for (const eventName of eventNames)
+		if (!cancelled.has(eventName)) {
+			cancelled.add(eventName);
+			addEventListener(eventName, hear, true);
+		}
+}
+
+function hear(event: Event): void {
+	const { target } = event;
+	if (!isElement(target)) return;
+	// The page's root is the element the runtime has a resumed page for.
+	let root: Root | null | undefined = target;
+	let resumed: ReturnType<typeof getAlreadyResumedPayload>;
+	while (root && !(resumed = getAlreadyResumedPayload(root))) root = root.parentElement;
+	if (!root || !resumed) return;
+	const { graph, runtime } = resumed;
+	const { asyncBoundaries, branches = [], keyedRepeats = [] } = resumed.decoded.view;
+	const press: Press = { target, eventName: event.type, root, graph, runtime };
+	const shown = branches.flatMap(({ id }) => runtime.getBranch(id) ?? []);
+	holdFlip(root, shown, target, graph.pendingFlush?.());
+	const policy =
+		first(shown, (branch) => branchCancel(branch, keyedRepeats, press)) ??
+		first(keyedRepeats, (repeat) => rowCancel(runtime.getElement(repeat.parentHostNodeId), repeat, press)) ??
+		first([...shown, ...asyncBoundaries.flatMap(({ id }) => runtime.getAsyncBoundary(id) ?? [])], (range) =>
+			armCancel(range, undefined, press),
+		);
+	if (!policy) return;
+	marklessControlEditsRead(event);
+	runSyncPolicyActions(cancelsOf(policy), graph, event as never);
+}
+
+/** Only the cancels: a press stopped here, above the page's root, would never reach the handler that stops it. */
+function cancelsOf(policy: NonNullable<Policy>): NonNullable<Policy> {
+	if ('branches' in policy) return { branches: policy.branches.map(cancelOf) };
+	return policy.when.type === 'submits-in-place' ? policy : cancelOf(policy);
+}
+
+const cancelOf = <Branch extends { readonly actions: ReadonlyArray<string> }>(branch: Branch): Branch => ({
+	...branch,
+	actions: branch.actions.filter((action) => action === 'preventDefault'),
+});
+
+const isElement = (target: unknown): target is ResumeDomElement => target instanceof Element;
+
+/** A press in an `@if` this pass is showing waits for the pass, which wires the handlers and the lists in it. */
+function holdFlip(
+	root: Root,
+	branches: ReadonlyArray<ResumeBranchRecord>,
+	target: ResumeDomElement,
+	landing: Promise<void> | undefined,
+): void {
+	const holds = (node: unknown) =>
+		branches.some((branch) =>
+			nodesBetween(branch).some((own) => own.nodeType === 1 && (own as ResumeDomElement).contains?.(node as ResumeDomElement)),
+		);
+	if (!landing || !holds(target)) return;
+	const registering = (root.__marklessArmRegistering ??= new Set());
+	const done = () => {
+		registering.delete(entry);
+		return true;
+	};
+	const entry: ResumeArmRegistration = { settled: landing.then(done, done), holds };
+	registering.add(entry);
+}
+
+/** The cancel at a press for a row, a nested `@if` or a nested `@try` of the arm this range shows, wired or not. */
+function armCancel(range: ResumeArmRange | undefined, served: ResumeArmRecordSet | null | undefined, press: Press): Policy {
+	if (!range) return undefined;
+	// The runtime leaves an arm's hosts on its start anchor in the step that draws it; an arm it has not reached yet still holds its addresses.
+	const arm =
+		(range.startAnchor as { readonly __marklessArmRecords?: ArmRecords }).__marklessArmRecords ??
+		(served && materializeArmRecords({ root: press.root, ...range, armRecords: served }));
+	if (!arm) return undefined;
+	const branches = (arm.branches as ReadonlyArray<ResumeBranchRecord>).filter(
+		(branch) =>
+			(branch.takenArm !== undefined || branch.testReads?.length) && branch.startAnchor && 'nodeType' in branch.startAnchor,
+	);
+	return (
+		first(arm.events, (event) => {
+			const host = event.syncPolicy && event.eventName === press.eventName && arm.elementsByHostId.get(event.hostNodeId);
+			return host && host.contains?.(press.target) ? event.syncPolicy : undefined;
+		}) ??
+		first(arm.keyedRepeats, (repeat) => rowCancel(arm.elementsByHostId.get(repeat.parentHostNodeId), repeat, press)) ??
+		first(branches, (branch) => branchCancel(branch, arm.keyedRepeats, press, branch.takenArm)) ??
+		first(branches, (branch) => (branch.servedArmRecords ? armCancel(branch, branch.servedArmRecords, press) : undefined)) ??
+		first(arm.asyncBoundaries ?? [], (nested) =>
+			armCancel(
+				press.runtime.getAsyncBoundary(nested.id) ?? nestedRange(range, nested),
+				boundaryArmRecordSet(nested.armRecords),
+				press,
+			),
+		)
+	);
+}
+
+/** A nested `@try` the runtime has not registered yet, found as registering it does: by its place among the arm's comments. */
+function nestedRange(range: ResumeArmRange, nested: NonNullable<ArmRecords['asyncBoundaries']>[number]): ResumeArmRange | undefined {
+	const comments = pageCommentCensus({ childNodes: nodesBetween(range) });
+	const startAnchor = comments[nested.startAnchor.index];
+	const endAnchor = comments[nested.endAnchor.index];
+	return startAnchor && endAnchor && { id: nested.id, startAnchor, endAnchor };
+}
+
+function first<Item>(items: Iterable<Item>, policyOf: (item: Item) => Policy): Policy {
+	for (const item of items) {
+		const policy = policyOf(item);
+		if (policy) return policy;
+	}
+	return undefined;
+}
+
+function rowCancel(
+	parent: ResumeDomElement | undefined,
+	repeat: ResumeKeyedRepeatRecord | undefined,
+	{ target, eventName }: Press,
+): Policy {
+	let row: ResumeDomElement | null | undefined = parent && target;
+	while (row && row.parentElement !== parent) row = row.parentElement;
+	return row && repeat ? addressedCancel(row, repeat.rowEvents, target, eventName) : undefined;
+}
+
+function branchCancel(
+	branch: ResumeBranchRecord,
+	lists: ReadonlyArray<ResumeKeyedRepeatRecord>,
+	press: Press,
+	arm = readBranchArm(press.graph, branch),
+): Policy {
+	const shown = branch.armRecords?.[arm];
+	if (!shown) return undefined;
+	const content = { childNodes: nodesBetween(branch) };
+	return (
+		addressedCancel(content, shown.events, press.target, press.eventName) ??
+		first(shown.repeatParents ?? [], ({ repeatId, parentHostPath }) =>
+			rowCancel(
+				marklessElementAt(content, parentHostPath),
+				lists.find((repeat) => repeat.id === repeatId),
+				press,
+			),
+		)
+	);
+}
+
+function addressedCancel(
+	from: unknown,
+	events: ReadonlyArray<Addressed>,
+	target: ResumeDomElement,
+	eventName: string,
+): Policy {
+	return events.find((event) => {
+		// A row's own @if spells its addresses from inside that arm.
+		if (!event.syncPolicy || event.arm || event.eventName !== eventName) return false;
+		const host = marklessElementAt(from, event.hostPath);
+		return !!host?.contains?.(target);
+	})?.syncPolicy;
+}
+
+// The helpers below restate small ones of the runtime: exporting those would cost every page that loads it.
+
+function readBranchArm(graph: RuntimeGraph, branch: ResumeBranchRecord): number {
+	const read = branch.testReads[0];
+	if (!read) return -1;
+	const value = graph.read(read.graphNodeId, read.path);
+	if (!branch.armTests) return value ? 0 : 1;
+	const matched = branch.armTests.findIndex((test) => test !== null && test === value);
+	return matched < 0 ? branch.armTests.indexOf(null) : matched;
+}
+
+type Linked = ResumeDomNode & { readonly nextSibling?: Linked | null };
+
+function nodesBetween({ startAnchor, endAnchor }: Pick<ResumeArmRange, 'startAnchor' | 'endAnchor'>): ResumeDomNode[] {
+	const nodes: ResumeDomNode[] = [];
+	for (let node = (startAnchor as Linked).nextSibling; node && node !== endAnchor; node = node.nextSibling) nodes.push(node);
+	return nodes;
+}

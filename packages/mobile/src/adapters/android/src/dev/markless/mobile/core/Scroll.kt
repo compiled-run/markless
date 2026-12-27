@@ -1,6 +1,6 @@
 package dev.markless.mobile.core
 
-// scrollIntoView() and focus() as Chrome scrolls, the same function as packages/mobile/src/scroll.ts (vectors: conformance/scroll).
+// scrollIntoView() and focus() as Chrome scrolls, the same function as packages/mobile/src/page/scroll.ts (vectors: conformance/scroll).
 
 enum class ScrollAlign(val css: String) {
 	Start("start"), Center("center"), End("end"), Nearest("nearest"),

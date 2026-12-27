@@ -153,11 +153,8 @@ export function createArmCommitter(
 				update.html!,
 				(boundary.startAnchor as { readonly parentNode?: ResumeDomNode | null }).parentNode,
 			);
-		const outgoing = elementsBetweenAnchors(
-			deps.root,
-			boundary.startAnchor,
-			boundary.endAnchor,
-		);
+		const inRange = () => elementsBetweenAnchors(deps.root, boundary.startAnchor, boundary.endAnchor);
+		const outgoing = inRange();
 		const captured = captureFocusScroll(deps, outgoing);
 		const carryEdits = savedEdits.leaving?.(outgoing);
 		installArmEventTypes(update.armRecords, installEventType);
@@ -165,13 +162,12 @@ export function createArmCommitter(
 			deps.disposeHost(hostNodeId);
 		}
 		replaceAnchorRange(boundary, fresh);
-		carryEdits?.(elementsBetweenAnchors(deps.root, boundary.startAnchor, boundary.endAnchor));
+		carryEdits?.(inRange());
 		spliceDomOrderCensus(deps.root, outgoing, fresh);
 		// Arm content is in the DOM before its records; a press inside this range waits on this entry.
 		const pending = ((deps.root as { __marklessArmRegistering?: Set<ResumeArmRegistration> })
 			.__marklessArmRegistering ??= new Set());
 		const registering = registerArmRecordSet(deps, installEventType, boundary, update, true);
-		const inRange = () => elementsBetweenAnchors(deps.root, boundary.startAnchor, boundary.endAnchor);
 		const entry: ResumeArmRegistration = {
 			// A half-registered arm runs no handler: its hosts take no further events.
 			settled: registering.then(
@@ -302,12 +298,12 @@ function registerArmNow(
 		}
 		if (materialized.branches.length)
 			await deps.registerArmBranches?.(boundary.id, materialized.branches, update.armRecords.keyedRepeats, deferred.computed);
-		if (update.armRecords.asyncBoundaries?.length)
+		if (materialized.asyncBoundaries?.length)
 			await registerNestedAsyncBoundaries(
 				deps,
 				installEventType,
 				update.comments ?? commentsBetween(boundary.startAnchor, boundary.endAnchor),
-				update.armRecords.asyncBoundaries,
+				materialized.asyncBoundaries,
 				deferred.computed,
 				!update.comments,
 			);
