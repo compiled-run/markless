@@ -213,8 +213,14 @@ export async function loadHook(ctx: MarklessHookContext, pluginContext: PluginCo
 			authoringSource && root
 				? rewriteTemplateDynamicImports(code, authoringSource, root)
 				: code;
-		return module.browserRunSite
-			? { code: loaded, meta: { [BROWSER_RUN_SITE_META]: module.browserRunSite } }
+		// The map is of the module's own code; an edited import or another module's code would shift under it.
+		const map = loaded === module.source ? module.map?.() : undefined;
+		return module.browserRunSite || map
+			? {
+					code: loaded,
+					...(map ? { map } : {}),
+					...(module.browserRunSite ? { meta: { [BROWSER_RUN_SITE_META]: module.browserRunSite } } : {}),
+				}
 			: loaded;
 	}
 	throwIfChildSymbolMissing(ctx.state.importedChildSources, normalizedId);

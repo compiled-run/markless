@@ -146,7 +146,6 @@ export type RepeatRowComponentInput = {
 		chunkId: string | undefined,
 		structure: SsrDataStructure,
 		idPrefix: string,
-		row: Pick<RepeatRowComponentInput, 'rowChunkId' | 'componentEdgeId'>,
 	) => import('@markless/serializer').ProtocolViewPayload | undefined;
 };
 

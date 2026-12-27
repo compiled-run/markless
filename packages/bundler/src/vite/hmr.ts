@@ -12,6 +12,7 @@ import {
 } from 'vite';
 import type { FetchFunctionOptions } from 'vite/module-runner';
 import type { MarklessEnvironment } from '../types.ts';
+import { endsWaitForFile } from '../hooks/missing-imports.ts';
 import { preflightTsrxModuleDiagnostics } from '../transform.ts';
 import { createDevErrorClientAsset } from '../dev-error/client-asset.ts';
 import {
@@ -739,7 +740,7 @@ export function createViteHmr(options: ViteHmrOptions) {
 		}
 		// Adding or removing a file changes what every environment's glob imports list, the router's page table among them.
 		const listingModules = new Map<DevEnvironment, Set<EnvironmentModuleNode>>();
-		let awaited = false;
+		let awaited = ctx.type === 'create' && Boolean(ctx.file) && endsWaitForFile(ctx.file);
 		if (ctx.type !== 'update') {
 			listingModules.set(environment, new Set(ctx.modules ?? []));
 			for (const target of targets.keys()) {
@@ -754,7 +755,7 @@ export function createViteHmr(options: ViteHmrOptions) {
 			}
 		}
 		// A file no environment loaded (a generated code-block file, a new unimported component) is no page's business.
-		if (modules.size === 0 && ctx.file && !loadedOrInvalid(targets.keys(), ctx.file)) return [];
+		if (!awaited && modules.size === 0 && ctx.file && !loadedOrInvalid(targets.keys(), ctx.file)) return [];
 		for (const [target, listed] of listingModules) {
 			for (const module of listed) {
 				const invalidated = new Set<EnvironmentModuleNode>();

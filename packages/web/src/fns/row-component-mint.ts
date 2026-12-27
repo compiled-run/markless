@@ -2,7 +2,7 @@ import { markupNodes, type MarkupParent } from '../markup-nodes.ts';
 import type { ProtocolStatePayload, ProtocolViewPayload } from '@markless/serializer';
 import type { RuntimeGraph } from '@markless/runtime';
 import type { SerializedGraphPayload } from '../../../serializer/src/value-decode-client.ts';
-import type { PrerenderDataSurface, PrerenderRead } from '../prerender/evaluator.ts';
+import type { PrerenderDataSurface, PrerenderRead, PrerenderRenderData } from '../prerender/evaluator.ts';
 import {
 	marklessIsThenable,
 	marklessThen,
@@ -21,7 +21,6 @@ import {
 	type OwnerPlacedBy,
 } from '../prerender/owner-props.ts';
 import { marklessOwningSurface, type OwningSurfaceReach } from '../prerender/owning-surface.ts';
-import { ownerProjectionView, projectionHostIds } from './row-owner-view.ts';
 import { marklessSsrRowQualifiedView } from './row-qualified-view.ts';
 import {
 	marklessDomUpdateSymbolId,
@@ -1152,6 +1151,44 @@ function ownText(element: ResumeDomElement, without?: ReadonlySet<ResumeDomNode>
 	for (const node of element.childNodes ?? [])
 		if (node.nodeType === 3 && !without?.has(node)) text += (node as { readonly data?: string }).data ?? '';
 	return text;
+}
+
+// The owner's own elements a row projects, down through the parts it projects into; the row's own are wired as row events.
+function projectionHostIds(
+	chunks: ReadonlyArray<PrerenderRenderData['chunks'][number]>,
+	fromChunkId: string | undefined,
+	rowChunkId: string | undefined,
+): ReadonlySet<string> {
+	const hosts = new Set<string>();
+	const visit = (chunkId: string | undefined): void => {
+		const chunk = chunks.find((candidate) => candidate.id === chunkId);
+		if (!chunk) return;
+		if (chunkId !== rowChunkId) for (const host of chunk.hosts) hosts.add(host.hostNodeId);
+		for (const slot of chunk.slots)
+			if (slot.kind === 'child-component' && slot.projectionChunkId) visit(slot.projectionChunkId);
+	};
+	visit(fromChunkId);
+	return hosts;
+}
+
+// The owner's records for those elements; composition files one copy per row that rendered them.
+function ownerProjectionView(
+	view: ProtocolViewPayload,
+	hosts: ReadonlySet<string>,
+): ProtocolViewPayload {
+	const own = <R extends { readonly hostNodeId: string }>(records: ReadonlyArray<R>): R[] =>
+		records.flatMap((record) => (hosts.has(record.hostNodeId) ? [{ ...record }] : []));
+	return {
+		...view,
+		locators: own(view.locators),
+		events: own(view.events),
+		domUpdates: own(view.domUpdates),
+		behaviors: own(view.behaviors),
+		elementHandles: own(view.elementHandles),
+		asyncBoundaries: [],
+		keyedRepeats: [],
+		branches: [],
+	};
 }
 
 type OwnerRecords = Pick<ProtocolViewPayload, 'events' | 'behaviors' | 'elementHandles' | 'keyedRepeats' | 'branches'> & {

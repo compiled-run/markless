@@ -201,6 +201,7 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 		...(input.deviceTargetFacts ? { deviceTargetFacts: input.deviceTargetFacts } : {}),
 	});
 	state.walk = walk;
+	if (input.authoredPositions) graph.authoredTexts = {};
 	const withoutBlock = collectComponentsWithoutBlock(program, input.source, input.filename);
 	state.componentsWithoutBlock = withoutBlock.names;
 	graph.diagnostics.push(...withoutBlock.diagnostics);

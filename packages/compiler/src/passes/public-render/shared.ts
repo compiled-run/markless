@@ -76,6 +76,7 @@ export function moduleScopeLines(source: string, filename: string): string[] {
 export type ModuleScopeDeclaration = {
 	readonly names: ReadonlyArray<string>;
 	readonly source: string;
+	readonly start: number;
 };
 
 // Asked once per emitted symbol module and once per residue read, all from the
@@ -122,7 +123,7 @@ function collectModuleScopeDeclarations(
 			!lowered.trimEnd().endsWith(';')
 				? `${lowered};`
 				: lowered;
-		return sourceText ? [{ names: declaredNames(declaration), source: sourceText }] : [];
+		return sourceText ? [{ names: declaredNames(declaration), source: sourceText, start: declaration.start }] : [];
 	});
 }
 

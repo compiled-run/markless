@@ -1,26 +1,26 @@
 import type { ProtocolViewPayload } from '@markless/serializer';
 import type { RepeatRowComponentInput } from '../prerender/row-component-render.ts';
-import { ownerProjectionView, projectionHostIds } from './row-owner-view.ts';
-import { marklessSsrRowQualifiedView } from './row-qualified-view.ts';
 
+type ProjectedView = NonNullable<RepeatRowComponentInput['projectedView']>;
 type EdgeRecord = { readonly hostNodeId: string; readonly componentEdgeId?: string; readonly forwarded?: true };
 
 /**
- * The owner's records for the elements a row projects, and for those its components spread their props onto. The owner
- * files the latter by the edge it placed the component through.
+ * A list's owner files the records for the element a row's component spreads its props onto by the edge it placed that
+ * component through. This row's are marked as such, and their elements join the ones the row projects.
  */
-export const marklessRowSpreads: NonNullable<RepeatRowComponentInput['projectedView']> = (
-	view,
-	chunks,
-	chunkId,
-	structure,
-	idPrefix,
-	{ rowChunkId, componentEdgeId },
-) => {
+export function marklessRowSpreads(
+	view: ProtocolViewPayload,
+	chunks: Parameters<ProjectedView>[1],
+	chunkId: string | undefined,
+	structure: Parameters<ProjectedView>[3],
+	idPrefix: string,
+	{ componentEdgeId, rowChunkId, projectedView }: RepeatRowComponentInput,
+): ReturnType<ProjectedView> {
 	const edges = new Set<unknown>([componentEdgeId]),
-		hosts = projectionHostIds(chunks, chunkId, rowChunkId);
+		spreadOnto: string[] = [],
+		chunkOf = (id: string | undefined) => chunks.find((chunk) => chunk.id === id);
 	const visit = (from: string | undefined): void => {
-		for (const slot of chunks.find((chunk) => chunk.id === from)?.slots ?? []) {
+		for (const slot of chunkOf(from)?.slots ?? []) {
 			if (slot.kind !== 'child-component') continue;
 			edges.add(slot.componentEdgeId);
 			if (slot.projectionChunkId) visit(slot.projectionChunkId);
@@ -31,10 +31,10 @@ export const marklessRowSpreads: NonNullable<RepeatRowComponentInput['projectedV
 		records.flatMap(({ componentEdgeId: edgeId, ...record }) => {
 			if (edgeId === undefined) return [record as R];
 			if (!edges.has(edgeId)) return [];
-			hosts.add(record.hostNodeId);
+			spreadOnto.push(record.hostNodeId);
 			return [{ ...record, forwarded: true } as R];
 		});
-	const filed: ProtocolViewPayload = {
+	const filed = {
 		...view,
 		locators: own(view.locators),
 		events: own(view.events),
@@ -42,5 +42,12 @@ export const marklessRowSpreads: NonNullable<RepeatRowComponentInput['projectedV
 		behaviors: own(view.behaviors),
 		elementHandles: own(view.elementHandles),
 	};
-	return hosts.size ? marklessSsrRowQualifiedView(structure, ownerProjectionView(filed, hosts), idPrefix) : undefined;
-};
+	const row = chunkOf(chunkId);
+	// The row's own elements are wired as row events, so only a projected chunk's count.
+	const hosts = [
+		...((chunkId !== rowChunkId && row?.hosts) || []),
+		...spreadOnto.map((hostNodeId) => ({ hostNodeId, tagName: '', coordinate: { kind: 'child-index' as const, path: [] } })),
+	];
+	const reached = { ...chunks[0]!, id: 'spread', hosts, slots: row?.slots ?? [] };
+	return projectedView?.(filed, [...chunks, reached], reached.id, structure, idPrefix);
+}

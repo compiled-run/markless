@@ -2,6 +2,7 @@ import type { Node } from '@markless/yuku/yuku';
 import type { PlainExportsArtifact, PublicRenderModuleInput } from '../../artifacts.ts';
 import { moduleSemantics } from '../semantic-graph/shared-ast.ts';
 import { valueModuleImports } from '../semantic-graph/imports.ts';
+import { authoredPlace } from './authored-place.ts';
 import { stripAuthoredStatements } from './authored-strip.ts';
 import {
 	emitValueImport,
@@ -109,6 +110,7 @@ export function collectPlainExports(
 				stripAuthoredStatements(declaration.source, {
 					filename,
 					what: 'a module-scope declaration an export of the file reaches',
+					...authoredPlace(input, declaration.start),
 				}),
 			),
 	};

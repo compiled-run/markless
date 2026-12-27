@@ -19,6 +19,7 @@ import { GLOBAL_CONVERSION_FUNCTIONS } from '../../ast/globals.ts';
 import { tsrxNode } from '../../ast/tsrx.ts';
 import { expressionSource, sourceSpan } from '../../ast/source.ts';
 import type { SemanticGraphDependency } from '../../artifacts.ts';
+import { markAuthored, rememberAuthored } from '../../authored-positions.ts';
 import type { SourceSpan } from '../../diagnostics.ts';
 import {
 	graphBindingMap,
@@ -95,7 +96,13 @@ export type RenderLocalInline =
 /** The field each read of a `@catch (error)` binding takes, `null` where the whole error is used. */
 export type CatchErrorFields = ReadonlyMap<string, ReadonlyArray<string | null>>;
 
-type Replacement = { readonly start: number; readonly end: number; readonly text: string };
+type Replacement = {
+	readonly start: number;
+	readonly end: number;
+	readonly text: string;
+	/** `text` with where its authored pieces were written. */
+	readonly marked?: string;
+};
 
 export function inlineRenderLocals(
 	node: Node,
@@ -135,6 +142,8 @@ export function inlineRenderLocals(
 		refuseLets: options.refuseLets === true,
 		catchErrors: options.catchErrors === true,
 	});
+	if ('source' in result && state.graph.authoredTexts)
+		rememberAuthored(state.graph.authoredTexts, result.source, node.start, result.marked);
 	return 'source' in result
 		? { kind: 'inlined', source: result.source, definitions, names, ...catches }
 		: result;
@@ -163,7 +172,7 @@ function inlineWithin(
 		readonly catchErrors: boolean;
 	},
 ):
-	| { readonly source: string; readonly freeNames: ReadonlySet<string> }
+	| { readonly source: string; readonly marked: string; readonly freeNames: ReadonlySet<string> }
 	| Exclude<RenderLocalInline, { readonly kind: 'inlined' }> {
 	const source = expressionSource(node, state.source);
 	const region = { start: node.start, end: node.end };
@@ -287,6 +296,9 @@ function inlineWithin(
 							refusal = { kind: 'render-local', name };
 						} else {
 							const spliced = value ?? inner.source;
+							const marked = local.pattern
+								? (patternValue(name, inner.marked, local.pattern, state) ?? spliced)
+								: inner.marked;
 							for (const free of inner.freeNames) {
 								freeNames.add(free);
 								splicedNames.add(free);
@@ -301,6 +313,7 @@ function inlineWithin(
 								text: shorthand
 									? `${name}: (${spliced})`
 									: `(${spliced})`,
+								marked: shorthand ? `${name}: (${marked})` : `(${marked})`,
 							});
 						}
 					}
@@ -320,13 +333,22 @@ function inlineWithin(
 	for (const name of splicedNames)
 		if (boundInside.has(name)) return { kind: 'render-local', name };
 
-	let text = source;
-	for (const replacement of [...replacements].sort((left, right) => right.start - left.start))
-		text =
-			text.slice(0, replacement.start - region.start) +
-			replacement.text +
-			text.slice(replacement.end - region.start);
-	return { source: text, freeNames };
+	let text = '';
+	let marked = '';
+	let copied = region.start;
+	const copyUntil = (end?: number) => {
+		const piece = source.slice(copied - region.start, end && end - region.start);
+		text += piece;
+		if (state.graph.authoredTexts) marked += markAuthored(piece, copied, state.source);
+	};
+	for (const replacement of [...replacements].sort((left, right) => left.start - right.start)) {
+		copyUntil(replacement.start);
+		text += replacement.text;
+		marked += replacement.marked ?? replacement.text;
+		copied = replacement.end;
+	}
+	copyUntil();
+	return { source: text, marked, freeNames };
 }
 
 // What a destructuring `const` gives one of its names, from the source of the value it takes apart.

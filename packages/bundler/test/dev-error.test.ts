@@ -4,6 +4,7 @@ import {
 	MARKLESS_DEV_ERROR_CLEAR_EVENT,
 	MARKLESS_DEV_ERROR_CLIENT_ID,
 	MARKLESS_DEV_ERROR_EVENT,
+	normalizeMarklessDevError,
 	renderMarklessDevErrorDocument,
 	renderMarklessDevErrorPlainText,
 	type MarklessDevErrorPayload,
@@ -128,4 +129,26 @@ describe('development error surface', () => {
 			expect(source).not.toContain(forbidden);
 		}
 	});
+});
+
+test('a runtime error is placed at the first line of the app on its stack', () => {
+	const error = new TypeError('no name');
+	const placed = (stack: string, root: string) => {
+		error.stack = `TypeError: no name\n${stack}`;
+		const { filename, line, column } = normalizeMarklessDevError(error, { root }).diagnostics[0]!;
+		return { filename, line, column };
+	};
+	expect(
+		placed(
+			[
+				'    at read (/app/node_modules/pack/index.js:1:2)',
+				'    at helper (/app-two/lib.ts:3:4)',
+				'    at async Object.save [as run] (/app/pages/(shop)/index.tsui:9:14)',
+			].join('\n'),
+			'/app',
+		),
+	).toEqual({ filename: '/app/pages/(shop)/index.tsui', line: 9, column: 14 });
+	expect(placed('    at file:///C:/app/lib/a.ts:5:6', 'C:\\app')).toEqual({ filename: 'C:/app/lib/a.ts', line: 5, column: 6 });
+	expect(placed('    at async file:///app/lib/a.ts:5:6', '/app')).toEqual({ filename: '/app/lib/a.ts', line: 5, column: 6 });
+	expect(placed('    at read (node:fs:1:2)', '/app')).toEqual({});
 });
