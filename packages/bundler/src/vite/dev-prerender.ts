@@ -97,7 +97,10 @@ export function createDevPrerender(input: {
 					| DevEnvironment
 					| undefined;
 				input.reportError(environment, error);
-				const payload = normalizeMarklessDevError(error, { id: input.entry });
+				const payload = normalizeMarklessDevError(error, {
+					id: input.entry,
+					root: server?.config.root,
+				});
 				return injectDevClients(
 					renderMarklessDevErrorDocument(payload, { base: input.base }),
 					input.base,

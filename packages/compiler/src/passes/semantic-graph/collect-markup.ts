@@ -25,6 +25,7 @@ import { globalEventAttribute, isEventAttribute, normalizeEventName } from '../.
 import { getIdentifierName, ownReturns, type FunctionNode } from '../../ast/nodes.ts';
 import { componentExportNames } from '../../ast/component-exports.ts';
 import { expressionSource, sourceSpan } from '../../ast/source.ts';
+import { markAuthored, rememberAuthored } from '../../authored-positions.ts';
 import {
 	escapeAttribute,
 	escapeHtml,
@@ -1554,6 +1555,14 @@ function expressionResidue(
 	attributeName?: string,
 ): SemanticMarkupResidue {
 	const source = expressionSource(expression, context.source);
+	const { authoredTexts } = context.graph;
+	if (authoredTexts)
+		rememberAuthored(
+			authoredTexts,
+			source,
+			expression.start,
+			markAuthored(source, expression.start, context.source),
+		);
 	const residue = sourceResidue(
 		source,
 		sourceSpan(expression, context.filename),

@@ -58,6 +58,7 @@ function compileKey(input: CompileTsrxModuleInput): CompileKey | null {
 			input.buildId ?? null,
 			input.resolverId ?? null,
 			input.omitAuthoredSource === true,
+			input.authoredPositions === true,
 			input.additionalFrameworkApiSources ?? null,
 			input.serverOnlyProps ?? null,
 			input.pageAddressProps ?? null,
