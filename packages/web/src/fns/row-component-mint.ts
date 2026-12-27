@@ -637,9 +637,10 @@ export function renderComponentRow(input: ComponentRowInput): Awaitable<Rendered
 						const composer = composerOver(graphRead);
 						return renderRepeatRowComponent({
 						projectedView: (view, chunks, chunkId, structure, idPrefix) => {
-							const hosts = projectionHostIds(chunks, chunkId, rowComponent.rowChunkId);
-							return hosts.size
-								? marklessSsrRowQualifiedView(structure, ownerProjectionView(view, hosts), idPrefix)
+							const owned = projectedOwners(chunks, chunkId, rowComponent);
+							const records = ownerProjectionView(view, owned);
+							return records.locators.length
+								? marklessSsrRowQualifiedView(structure, records, idPrefix)
 								: undefined;
 						},
 						surface: input.renders?.(owner.surface) ?? owner.surface,
@@ -1111,30 +1112,47 @@ function ownText(element: ResumeDomElement, without?: ReadonlySet<ResumeDomNode>
 }
 
 // The owner's own elements a row projects, down through the parts it projects into; the row's own are wired as row events.
-function projectionHostIds(
+// And the edges it places its components through: the owner also files records for what those spread their props onto.
+function projectedOwners(
 	chunks: ReadonlyArray<PrerenderRenderData['chunks'][number]>,
-	fromChunkId: string,
-	rowChunkId: string | undefined,
-): ReadonlySet<string> {
-	const hosts = new Set<string>();
+	fromChunkId: string | undefined,
+	{ rowChunkId, componentEdgeId }: { readonly rowChunkId?: string; readonly componentEdgeId?: string },
+): ProjectedOwners {
+	const hosts = new Set<string>(),
+		edges = new Set<unknown>([componentEdgeId]);
 	const visit = (chunkId: string): void => {
 		const chunk = chunks.find((candidate) => candidate.id === chunkId);
 		if (!chunk) return;
 		if (chunkId !== rowChunkId) for (const host of chunk.hosts) hosts.add(host.hostNodeId);
-		for (const slot of chunk.slots)
-			if (slot.kind === 'child-component' && slot.projectionChunkId) visit(slot.projectionChunkId);
+		for (const slot of chunk.slots) {
+			if (slot.kind !== 'child-component') continue;
+			edges.add(slot.componentEdgeId);
+			if (slot.projectionChunkId) visit(slot.projectionChunkId);
+		}
 	};
-	visit(fromChunkId);
-	return hosts;
+	if (fromChunkId) visit(fromChunkId);
+	return { hosts, edges };
 }
+
+type ProjectedOwners = { readonly hosts: ReadonlySet<string>; readonly edges: ReadonlySet<unknown> };
 
 // The owner's records for those elements; composition files one copy per row that rendered them.
 function ownerProjectionView(
 	view: ProtocolViewPayload,
-	hosts: ReadonlySet<string>,
+	{ hosts, edges }: ProjectedOwners,
 ): ProtocolViewPayload {
-	const own = <R extends { readonly hostNodeId: string }>(records: ReadonlyArray<R>): R[] =>
-		records.flatMap((record) => (hosts.has(record.hostNodeId) ? [{ ...record }] : []));
+	const own = <R extends { readonly hostNodeId: string; readonly componentEdgeId?: string; readonly forwarded?: true }>(
+		records: ReadonlyArray<R>,
+	): R[] =>
+		records.flatMap(({ componentEdgeId, ...record }) =>
+			componentEdgeId === undefined
+				? hosts.has(record.hostNodeId)
+					? [record as R]
+					: []
+				: edges.has(componentEdgeId)
+					? [{ ...record, forwarded: true } as R]
+					: [],
+		);
 	return {
 		...view,
 		locators: own(view.locators),

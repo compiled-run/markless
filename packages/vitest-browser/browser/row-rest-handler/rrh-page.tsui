@@ -1,0 +1,43 @@
+import { computed, state } from '@markless/core';
+import { Btn, Counted, Plain } from './rrh-parts.tsui';
+
+export default function RowRestHandlerPage() @{
+	let rows = state([{ id: 1, n: 1 }, { id: 2, n: 1 }]);
+	let off = state(false);
+	const groups = state([{ id: 'a', rows: [{ id: 1, n: 1 }] }, { id: 'b', rows: [{ id: 1, n: 1 }] }]);
+	const seen = computed(() => rows.map((row) => row.id + ':' + row.n).join(' '));
+	const inside = computed(() => groups.map((group) => group.rows[0].n).join(' '));
+
+	<main>
+		<section>
+			@for (const row of rows; key row.id) {
+				<Btn label="+" data-add={row.id} disabled={off} onClick={() => (row.n += 1)} />
+			}
+		</section>
+		<section>
+			@for (const row of rows; key row.id) {
+				<Plain>
+					<Btn label="x" data-remove={row.id} onClick={() => (rows = rows.filter((one) => one.id !== row.id))} />
+				</Plain>
+			}
+		</section>
+		<section>
+			@for (const row of rows; key row.id) {
+				<Counted data-both={row.id} onClick={() => (row.n += 1)} />
+			}
+		</section>
+		<section>
+			@for (const group of groups; key group.id) {
+				<p>
+					@for (const row of group.rows; key row.id) {
+						<Btn label="+" data-in={group.id} onClick={() => (row.n += 1)} />
+					}
+				</p>
+			}
+		</section>
+		<button type="button" data-new onClick={() => rows.unshift({ id: 3, n: 1 })}>new</button>
+		<button type="button" data-off onClick={() => (off = !off)}>off</button>
+		<output data-seen>{seen}</output>
+		<output data-inside>{inside}</output>
+	</main>
+}

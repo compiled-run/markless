@@ -135,7 +135,7 @@ export type RepeatRowComponentInput = {
 	readonly projectedView?: (
 		view: import('@markless/serializer').ProtocolViewPayload,
 		chunks: ReadonlyArray<PrerenderRenderData['chunks'][number]>,
-		chunkId: string,
+		chunkId: string | undefined,
 		structure: SsrDataStructure,
 		idPrefix: string,
 	) => import('@markless/serializer').ProtocolViewPayload | undefined;
@@ -526,14 +526,13 @@ function renderRowComponentEdge(
 					// row's: view composition first, then state, the order composition requires.
 					const composition = marklessSsrComposeView(
 						output.structure!,
-						((projectionChunkId &&
-							input.projectedView?.(
+						(input.projectedView?.(
 								definition.view,
 								ownerChunks,
 								projectionChunkId,
 								output.structure!,
 								ownerIdPrefix,
-							)) ??
+							) ??
 							emptyRowView()) as SsrComposableView,
 						definition.rowHosts?.follow?.(children) ?? children,
 						asyncSnapshots,

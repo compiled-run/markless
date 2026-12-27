@@ -1062,9 +1062,16 @@ export function rendersTryInRows(chunks: ReadonlyArray<RenderDataChunk>): boolea
 	);
 }
 
-// A keyed row renders its projected elements under the row's segment, so the owner's records for them are filed per row.
-export function projectsElementsIntoRows(chunks: ReadonlyArray<RenderDataChunk>): boolean {
+// A keyed row renders its projected elements under the row's segment, so the owner's records for them are filed per row; so
+// are its records for the element a row's component spreads the props it was given onto.
+export function projectsElementsIntoRows(
+	chunks: ReadonlyArray<RenderDataChunk>,
+	view: { readonly locators: ReadonlyArray<object> },
+): boolean {
 	const byId = new Map(chunks.map((chunk) => [chunk.id, chunk]));
+	const spreadEdgeIds = new Set(
+		view.locators.flatMap((locator) => ('componentEdgeId' in locator ? [locator.componentEdgeId] : [])),
+	);
 	const placesElements = (chunkId: string, seen: Set<string>): boolean => {
 		const chunk = byId.get(chunkId);
 		if (!chunk || seen.has(chunkId)) return false;
@@ -1083,9 +1090,10 @@ export function projectsElementsIntoRows(chunks: ReadonlyArray<RenderDataChunk>)
 		if (!chunk || seen.has(chunkId)) return false;
 		seen.add(chunkId);
 		return chunk.slots.some((slot) =>
-			slot.kind === 'child-component' && slot.projectionChunkId
-				? placesElements(slot.projectionChunkId, new Set())
-				: nestedChunkIds(slot).some((id) => projectsInRow(id, seen)),
+			(slot.kind === 'child-component' &&
+				(spreadEdgeIds.has(slot.componentEdgeId) ||
+					(slot.projectionChunkId && placesElements(slot.projectionChunkId, new Set())))) ||
+			nestedChunkIds(slot).some((id) => projectsInRow(id, seen)),
 		);
 	};
 	return chunks.some((chunk) =>
@@ -1102,6 +1110,7 @@ export function ssrComposedPayloadView(
 ): string {
 	return projectsElementsIntoRows(
 		input.renderData.chunks.filter((chunk) => chunk.componentName === componentName),
+		input.protocolView,
 	)
 		? 'marklessSsrRowQualifiedView(marklessSsrRendered.structure, payloadView, marklessSsrIdPrefix)'
 		: 'payloadView';
