@@ -561,6 +561,29 @@ export function splicedNestedValue(
 	};
 }
 
+/** `item.tags` for a row's `const tags = item.tags`; null when a step is more than a plain member read. */
+export function nestedLocalPath(expression: Node, state: WalkState): string | null {
+	const value = unwrapTypeAssertion(expression);
+	if (is.StaticMemberExpression(value)) {
+		const base = nestedLocalPath(value.object, state);
+		return base && graphMemberSource(base, value.property.name);
+	}
+	if (value.type !== 'Identifier') return null;
+	const { name } = value;
+	const symbolId = resolvedSymbolAt(state.semantic(), value.start);
+	if (symbolId === null) return name;
+	const declared = state.semantic().bindings[symbolId]!.declarations[0];
+	if (!declared || !inNestedTemplate(declared.start, state)) return name;
+	const local = classifyLocal(symbolId, name, state);
+	if (local.kind === 'row-binding') return name;
+	if (local.kind !== 'definition' || scriptOf(symbolId, state)) return null;
+	const path = local.pattern
+		? patternPaths(local.pattern)?.find((alias) => alias.name === name)?.path
+		: [];
+	const base = path && nestedLocalPath(local.init, state);
+	return base ? path.reduce(graphMemberSource, base) : null;
+}
+
 /** An expression as the component's own body can evaluate it. */
 export const bodyScopedSource = (node: Node, state: WalkState): string =>
 	inlineNestedTemplateLocals(node, state, true) ?? expressionSource(node, state.source);
