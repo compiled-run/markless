@@ -77,6 +77,36 @@ export default function MarkInIf() @{
 	</section>
 }
 `,
+	'lib/ask.tsui': `import { computed, state } from '@markless/core';
+
+export default function Ask() @{
+	let asked = state(0);
+	const answer = computed(async () => ({ words: 'answer ' + asked, tone: 'kind' }));
+
+	<section>
+		@try {
+			<p id="answer" style={'--tone: ' + answer.tone}>{answer.words}</p>
+		} @pending {
+			<p>wait</p>
+		}
+		<button type="button" id="ask" onClick={() => asked++}>ask</button>
+	</section>
+}
+`,
+	'lib/told.tsui': `import { computed } from '@markless/core';
+
+export default function Told() @{
+	const answer = computed(async () => ({ words: 'told', tone: 'kind' }));
+
+	<section>
+		@try {
+			<p style={'--tone: ' + answer.tone}>{answer.words}</p>
+		} @pending {
+			<p>wait</p>
+		}
+	</section>
+}
+`,
 	'pages/both.mdx': `import InIf from '../lib/in-if.tsui';
 import InList from '../lib/in-list.tsui';
 import Mark from '../lib/mark.tsui';
@@ -91,6 +121,18 @@ import MarkInIf from '../lib/mark-in-if.tsui';
 <Mark name="alone" />
 
 <MarkInIf />
+`,
+	'pages/ask.mdx': `import Ask from '../lib/ask.tsui';
+
+# Ask
+
+<Ask />
+`,
+	'pages/told.mdx': `import Told from '../lib/told.tsui';
+
+# Told
+
+<Told />
 `,
 	'pages/mark.mdx': `import Mark from '../lib/mark.tsui';
 
@@ -143,6 +185,9 @@ test('a component every page loads whole ships once, and one a page needs only i
 			.sort();
 	expect(forms('tip.tsui')).toEqual(['render-data']);
 	expect(forms('mark.tsui')).toEqual(['render-data', 'render-data-served']);
+	// Only its own handler loads the whole of these two; a page loads that ahead for a button, and told.tsui has none.
+	expect(forms('ask.tsui')).toEqual(['render-data']);
+	expect(forms('told.tsui')).toEqual(['render-data', 'render-data-served']);
 });
 
 test('the component works in both places', async () => {
@@ -163,6 +208,11 @@ test('the component works in both places', async () => {
 		await page.click('.branch button');
 		await page.waitForSelector('.branch p');
 		expect(await page.locator('.two p').count()).toBe(1);
+		await page.goto(new URL('/ask', server!.origin).href);
+		expect(await page.textContent('#answer')).toBe('answer 0');
+		await page.click('#ask');
+		await page.getByText('answer 1').waitFor();
+		expect(await page.getAttribute('#answer', 'style')).toContain('--tone: kind');
 		expect(errors).toEqual([]);
 	} finally {
 		await browser.close();

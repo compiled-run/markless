@@ -1878,16 +1878,12 @@ function collectAttribute(
 	if (conditionalClass) {
 		// A test that is not a plain graph read resolves to no graph node later, so
 		// without this computed the whole record is dropped and the class never moves.
-		const composite = collectCompositeTemplateExpression(
-			conditionalClass.test,
-			state,
-			TEMPLATE_READ_OPTIONS,
-		);
+		const composite = attributeComposite(conditionalClass.test, state);
 		if (expressionValue) collectRowLocalReads(expressionValue, state);
 		state.graph.templateReads.push({
 			...rowScope(state),
 			hostNodeId,
-			source: expressionSource(conditionalClass.test, state.source),
+			...templateReadSource(composite, conditionalClass.test, state),
 			...(NATIVE_FACTS ? expressionField(conditionalClass.test, state) : {}),
 			sourceSpan: sourceSpan(conditionalClass.test, state.filename),
 			target: conditionalClass.target,
@@ -1949,11 +1945,7 @@ function collectAttribute(
 			return;
 		}
 		// A recombined value resolves to no graph node, so without this nothing subscribes it.
-		const composite =
-			collectCompositeTemplateExpression(expressionValue, state, TEMPLATE_READ_OPTIONS) ??
-			liftArmModuleValue(expressionValue, state) ??
-			liftArmShownValue(expressionValue, state) ??
-			liftRenderLocalComposite(expressionValue, state, TEMPLATE_READ_OPTIONS);
+		const composite = attributeComposite(expressionValue, state);
 		if (
 			!composite &&
 			refuseUnroutedExpression(expressionValue, `Attribute \`${attributeName}\``, state)
@@ -1976,6 +1968,15 @@ function collectAttribute(
 		});
 		walk(expressionValue, state);
 	}
+}
+
+function attributeComposite(value: Node, state: WalkState) {
+	return (
+		collectCompositeTemplateExpression(value, state, TEMPLATE_READ_OPTIONS) ??
+		liftArmModuleValue(value, state) ??
+		liftArmShownValue(value, state) ??
+		liftRenderLocalComposite(value, state, TEMPLATE_READ_OPTIONS)
+	);
 }
 
 /**
