@@ -44,13 +44,7 @@ import { marklessSerializeGraphValue } from './state-serialize.ts';
 import type { SsrDataStructure } from '../ssr-data/renderer.ts';
 
 declare const __MARKLESS_ROW_BEHAVIORS__: boolean;
-import {
-	ASYNC_BOUNDARY_ARM,
-	serializeGraphValue,
-	snapshotAlongReads,
-	valueAlongPaths,
-	type ServedValueRead,
-} from '@markless/serializer';
+import { ASYNC_BOUNDARY_ARM, serializeGraphValue, valueAlongPaths } from '@markless/serializer';
 import type {
 	ProtocolBranchArmSeed,
 	ProtocolBranchIdrefSite,
@@ -918,17 +912,6 @@ export function marklessSsrAttachSnapshots<T extends ComposeStateDraft>(
 				? { ...computed, snapshot: byId.get(computed.graphNodeId) }
 				: computed,
 		),
-	});
-}
-/** Each settled value with only what this page's code reads of it. */
-export function marklessSsrServedSnapshots(
-	snapshots: ReadonlyArray<SsrAsyncSnapshotEntry>,
-	reads: ReadonlyArray<ServedValueRead>,
-): SsrAsyncSnapshotEntry[] {
-	const readOf = new Map(reads.map((read) => [read[0], read]));
-	return snapshots.map((entry) => {
-		const read = readOf.get(entry.graphNodeId);
-		return read ? { ...entry, snapshot: snapshotAlongReads(entry.snapshot, read) } : entry;
 	});
 }
 export function marklessSsrMergeBranches<Branch extends { readonly id: string }>(
