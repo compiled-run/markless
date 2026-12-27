@@ -996,6 +996,28 @@ test.each([
 	},
 );
 
+test('a click names no update of a text that reads only module constants', async () => {
+	const { compileTsrxModule } = await import('../src/index.ts');
+	const result = await compileTsrxModule({
+		filename: '/workspace/src/Order.tsui',
+		symbols: [],
+		source: `
+			import { state } from '@markless/core';
+			import { PROMPT } from './links.ts';
+			export default function Order({ short }: { readonly short?: boolean }) @{
+				let copied = state('no');
+				<figure>@if (!short) { <p>{'Your order: ' + PROMPT}</p> }<button data-copied={copied} onClick={() => (copied = 'yes')}>Copy</button></figure>
+			}
+		`,
+	});
+	const map = result.runtimeDemandMaps.prerender;
+	const click = map.actions.find((action) => action.eventName === 'click')!;
+	const { symbolIds } = click.firstUse as { readonly symbolIds: ReadonlyArray<string> };
+	const updates = map.symbols.filter((symbol) => symbol.kind === 'dom-update');
+	expect(updates).toHaveLength(2);
+	expect(updates.filter((symbol) => symbolIds.includes(symbol.symbolId))).toHaveLength(1);
+});
+
 // A row rooted by a component, or an arm that runs one, renders records its own component declared in this
 // module, so this module's view enumerates them; an imported child's records are its own module's map.
 test.each([

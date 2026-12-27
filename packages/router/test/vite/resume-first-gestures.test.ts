@@ -258,9 +258,10 @@ const files: Record<string, string> = {
 	].join('\n'),
 	'parts/badge.tsui': [
 		"import { state } from '@markless/core';",
+		"const MAKER = 'Ink';",
 		"export default function Badge({ kind }: { readonly kind: 'card' | 'form' }) @{",
 		"\tlet name = state('Lalo');",
-		"\t<figure>@if (kind === 'card') {<button type=\"button\" data-rename data-name={name === 'Lalo' ? 'own' : 'other'} onClick={() => (name = 'Jorge')}>{name}</button>} @else {<p>{name}</p>}</figure>",
+		"\t<figure>@if (kind === 'card') {<div><button type=\"button\" data-rename data-name={name === 'Lalo' ? 'own' : 'other'} onClick={() => (name = 'Jorge')}>{name}</button><small>{'Made by ' + MAKER}</small></div>} @else {<p>{name}</p>}</figure>",
 		'}',
 	].join('\n'),
 	'pages/badge.tsui': [

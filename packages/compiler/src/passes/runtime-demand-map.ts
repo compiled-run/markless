@@ -2019,10 +2019,18 @@ function consequenceReach(
 		edge.keyedRepeatScopeIds.every((id) => scope.staticRepeatIds.has(id));
 	let mountsLocalChild = false;
 	if (affected.size > 0) {
+		// The state records drop an empty dependency list; the graph keeps it, and such a value reads only module constants.
+		const constant = new Set(
+			scope.graphBindings.flatMap((binding) =>
+				binding.kind === 'computed' && !binding.async && binding.dependencies?.length === 0
+					? [binding.id]
+					: [],
+			),
+		);
 		for (let grew = true; grew;) {
 			grew = false;
 			for (const node of [...state.computed, ...(state.sharedSeeds ?? [])]) {
-				if (affected.has(node.graphNodeId)) continue;
+				if (affected.has(node.graphNodeId) || constant.has(node.graphNodeId)) continue;
 				if (node.dependencies !== undefined && !reads(node.dependencies)) continue;
 				affected.set(node.graphNodeId, null);
 				grew = true;
