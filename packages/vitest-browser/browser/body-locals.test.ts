@@ -2,6 +2,7 @@ import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
 import Panel from './body-locals/arms.tsui';
 import People from './body-locals/rows.tsui';
+import FilledBeforeAPress from './body-locals/filled-before-a-press.tsui';
 import TakenApart from './body-locals/taken-apart.tsui';
 import WorkedOut from './body-locals/worked-out.tsui';
 
@@ -95,4 +96,30 @@ test('CSR: a page shows variables its body goes on to change', async () => {
 
 test('SSR: a page shows variables its body goes on to change', async () => {
 	await valuesTheBodyWorksOut((await renderSSR(WorkedOut)).container);
+});
+
+async function filledValuesAfterAPress(root: ParentNode) {
+	const text = (name: string) => root.querySelector(`[data-${name}]`)?.textContent;
+	press(root, 'name');
+	await expect.poll(() => text('seen')).toBe('1 3,4,6,1 1,3,4,6');
+	press(root, 'inline');
+	await expect.poll(() => text('seen')).toBe('8 7 4');
+	press(root, 'open');
+	await expect.poll(() => text('late')).toBe('4');
+	expect(root.querySelector('[data-late]')!.getAttribute('title')).toBe('3,4,6,1');
+	press(root, 'arm');
+	await expect.poll(() => text('seen')).toBe('3,4,6,1');
+	press(root, 'extra');
+	press(root, 'open');
+	await expect.poll(() => text('closed')).toBe('3,4,6,2');
+	press(root, 'name');
+	await expect.poll(() => text('seen')).toBe('1 3,4,6,2 2,3,4,6');
+}
+
+test('CSR: a handler and a branch that appears later see a list the body filled', async () => {
+	await filledValuesAfterAPress((await render(FilledBeforeAPress)).container);
+});
+
+test('SSR: a handler and a branch that appears later see a list the body filled', async () => {
+	await filledValuesAfterAPress((await renderSSR(FilledBeforeAPress)).container);
 });

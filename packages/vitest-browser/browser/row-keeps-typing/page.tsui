@@ -1,0 +1,33 @@
+import { state } from '@markless/core';
+import {
+	If, IfElse, IfFirst, IfHandler, IfInside, IfNot, IfPart, IfPartText, IfReads, IfText, IfThenText, IfTwins, IfTwo, Part, Switch, TextAfter, TextBefore, TextBetween,
+} from './rows.tsui';
+
+export function Page() @{
+	let rows = state([{ id: 1, name: 'ann', on: false }, { id: 2, name: 'bob', on: true }]);
+	let said = state('');
+	<main>
+		<output>{said}</output>
+		<button data-flip onClick={() => { rows = rows.map((row) => ({ ...row, on: !row.on })); }}>flip</button>
+		<button data-rename onClick={() => { rows = rows.map((row) => (row.id === 1 ? { ...row, name: 'amy' } : row)); }}>rename</button>
+		<button data-both onClick={() => { rows = rows.map((row) => ({ ...row, name: row.id === 1 ? 'amy' : row.name, on: !row.on })); }}>both</button>
+		<section data-at="text-after">@for (const row of rows; key row.id) { <TextAfter name={row.name} on={row.on} /> }</section>
+		<section data-at="text-before">@for (const row of rows; key row.id) { <TextBefore name={row.name} on={row.on} /> }</section>
+		<section data-at="text-between">@for (const row of rows; key row.id) { <TextBetween name={row.name} on={row.on} /> }</section>
+		<section data-at="if">@for (const row of rows; key row.id) { <If name={row.name} on={row.on} /> }</section>
+		<section data-at="if-first">@for (const row of rows; key row.id) { <IfFirst name={row.name} on={row.on} /> }</section>
+		<section data-at="if-not">@for (const row of rows; key row.id) { <IfNot name={row.name} on={row.on} /> }</section>
+		<section data-at="if-else">@for (const row of rows; key row.id) { <IfElse name={row.name} on={row.on} /> }</section>
+		<section data-at="if-reads">@for (const row of rows; key row.id) { <IfReads name={row.name} on={row.on} /> }</section>
+		<section data-at="if-text">@for (const row of rows; key row.id) { <IfText name={row.name} on={row.on} /> }</section>
+		<section data-at="if-then-text">@for (const row of rows; key row.id) { <IfThenText name={row.name} on={row.on} /> }</section>
+		<section data-at="if-two">@for (const row of rows; key row.id) { <IfTwo name={row.name} on={row.on} /> }</section>
+		<section data-at="if-inside">@for (const row of rows; key row.id) { <IfInside name={row.name} on={row.on} /> }</section>
+		<section data-at="if-handler">@for (const row of rows; key row.id) { <IfHandler name={row.name} on={row.on} onPress={() => { rows = rows.map((one) => (one.id === row.id ? { ...one, on: false } : one)); }} /> }</section>
+		<section data-at="if-part">@for (const row of rows; key row.id) { <IfPart name={row.name} on={row.on} /> }</section>
+		<section data-at="if-part-text">@for (const row of rows; key row.id) { <IfPartText name={row.name} on={row.on} /> }</section>
+		<section data-at="if-twins">@for (const row of rows; key row.id) { <IfTwins name={row.name} on={row.on} onPress={() => { said += row.name + ' on '; }} onOther={() => { said += row.name + ' off '; }} /> }</section>
+		<section data-at="part">@for (const row of rows; key row.id) { <Part name={row.name} on={row.on} /> }</section>
+		<section data-at="switch">@for (const row of rows; key row.id) { <Switch name={row.name} on={row.on} /> }</section>
+	</main>
+}

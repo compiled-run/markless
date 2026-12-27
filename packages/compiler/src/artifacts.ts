@@ -94,7 +94,8 @@ export type SemanticGraphInput = {
 	/**
 	 * Props of this module's components that some caller passes a value that changes, by component name, as the
 	 * build found across every caller; `true` when the compile cannot know its callers (a dev server). An `@if` such
-	 * a prop decides, whose content only running it can produce, renders that content in the browser.
+	 * a prop decides, whose content only running it can produce, renders that content in the browser. Left out when no
+	 * build looks, so a list drawn from an exported component's props counts as one that changes.
 	 */
 	readonly changingProps?: true | Readonly<Record<string, ReadonlyArray<string>>>;
 	/**
@@ -325,6 +326,12 @@ export type ServerOnlyProp = {
 	readonly propName: string;
 	/** What the prop holds, in a reader's words; the diagnostic names it. */
 	readonly description: string;
+	/** Calls the host must know of: a method of the object at `path` in the prop, called with one of `names` (lower case) first. */
+	readonly watchedCalls?: {
+		readonly path: ReadonlyArray<string>;
+		readonly methods: ReadonlyArray<string>;
+		readonly names: ReadonlyArray<string>;
+	};
 };
 
 export type ServerOnlyPropsDiagnostic = CompilerDiagnostic & {
@@ -881,6 +888,8 @@ export type ModuleGraphInterfaceArtifact = {
 			readonly addressSteps?: ModuleGraphInterfaceElementCount;
 			// Absent on an interface built before this field existed, which reads as 'unknown'.
 			readonly constructReach?: ModuleGraphInterfaceConstructReach;
+			/** This component or one it renders holds a form field, or else an `@if` or `@switch`, which a row that draws it keeps while the rest changes. */
+			readonly rowHolds?: 'field' | 'branches';
 			/** A @try stands at the component's top level, outside every element it renders. */
 			readonly rootBoundary?: true;
 			readonly projection?: ModuleGraphInterfaceProjection;
@@ -1387,6 +1396,8 @@ export type SemanticKeyedRepeat = {
 	readonly enclosingItemPath?: ReadonlyArray<string>;
 	// Set when a row's top level is not exactly one element: the browser tracks each row between row comments.
 	readonly rowRange?: true;
+	/** The row holds a form field, or else an `@if` or `@switch` below its own ones, itself or in a component. */
+	readonly rowHolds?: 'field' | 'branches';
 };
 
 // A reactive branch site (@if or @switch) sharing the unified document-order
@@ -1725,6 +1736,9 @@ export type PassedStateWrite = {
 /** `+=` and the like: an assignment that reads what it replaces. */
 export type CompoundAssignmentOperator = Exclude<AssignmentOperator, '='>;
 
+/** The plain value an expression is written as; no `value` for `undefined`. */
+export type PlainValue = { readonly value?: string | number | boolean | null };
+
 export type SemanticStateWrite = {
 	readonly target: string;
 	readonly sharedDefinitionId?: string;
@@ -1734,6 +1748,8 @@ export type SemanticStateWrite = {
 	readonly operation: 'assign' | 'update' | 'call' | 'delete';
 	readonly assignmentOperator?: CompoundAssignmentOperator;
 	readonly valueSource?: string;
+	/** Set when the assigned value is written out as a plain value. */
+	readonly plainValue?: PlainValue;
 	readonly valueSpan?: SourceSpan;
 	readonly optional?: boolean;
 	readonly prefix?: boolean;
@@ -2527,6 +2543,8 @@ export type SemanticMarkupChunk = {
 	readonly hosts: ReadonlyArray<{
 		readonly hostNodeId: string;
 		readonly tagName: string;
+		/** A person can edit its content: it is written `contentEditable`. */
+		readonly editable?: true;
 		readonly coordinate: { readonly kind: 'child-index'; readonly path: ReadonlyArray<number> };
 		/** Where the element is written; collected only for native builds, which name it in build errors. */
 		readonly sourceSpan?: SourceSpan;
@@ -2600,6 +2618,8 @@ export type SemanticGraphArtifact = {
 		readonly reads: ReadonlyArray<string>;
 		/** The code hands the prop on or reads it where no member can be named, so it may read any member. */
 		readonly wholeRead?: true;
+		/** The code makes a call the host watches, or one may be made where the code cannot be followed. */
+		readonly watchedCall?: true;
 	}>;
 	/** Body statements that read async values and write a server-only prop: the server runs each once those values settle, before the response starts. */
 	readonly responseStatements?: ReadonlyArray<SemanticResponseStatement>;
@@ -2869,6 +2889,7 @@ export type LoweredStateWrite = {
 	readonly operation: SemanticStateWrite['operation'];
 	readonly assignmentOperator?: CompoundAssignmentOperator;
 	readonly valueSource?: string;
+	readonly plainValue?: PlainValue;
 	readonly prefix?: boolean;
 	readonly updateOperator?: SemanticStateWrite['updateOperator'];
 	readonly method?: string;
@@ -3919,6 +3940,8 @@ export type RuntimeDemandMapArtifact = {
 		readonly owners: ReadonlyArray<{ readonly componentName: string; readonly props: ReadonlyArray<string> }>;
 		readonly map: RuntimeDemandMapArtifact;
 	};
+	/** Row code this module's start code has every list on the page load in place of `replaces`. Only the build-time pack planner reads it; absent otherwise. */
+	readonly rowStandIns?: ReadonlyArray<{ readonly replaces: string; readonly loads: string }>;
 };
 
 export type RuntimeDemandMapsArtifact = Record<RuntimeDemandClass, RuntimeDemandMapArtifact>;

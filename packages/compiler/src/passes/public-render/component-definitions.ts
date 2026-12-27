@@ -37,6 +37,7 @@ import {
 	componentOwnedInitialValues,
 	componentOwnedStateNodes,
 	projectsElementsIntoRows,
+	spreadsInRows,
 	spreadsAttributes,
 	sameModuleComponentMap,
 	staticHostLocators,
@@ -392,7 +393,8 @@ export function collectPublicRenderComponentDefinitions(
 					? { cellLessWidgetRoots: cellLessWidgetRoots(componentName) }
 					: {}),
 				// A build-time gate: the render-data module attaches the per-row record qualifier only here.
-				...(projectsElementsIntoRows(chunks) ? { projectsIntoRows: true } : {}),
+				...(projectsElementsIntoRows(chunks, input.protocolView) ? { projectsIntoRows: true } : {}),
+				...(spreadsInRows(chunks, input.protocolView) ? { spreadsInRows: true } : {}),
 				...(passesRowValues(input, componentName) ? { passesRowValues: true } : {}),
 				// A build-time gate: only a component that spreads props on another one routes them by name.
 				...(edges.some((edge) => edge.props.some((prop) => prop.kind === 'spread')) ? { spreadsProps: true } : {}),

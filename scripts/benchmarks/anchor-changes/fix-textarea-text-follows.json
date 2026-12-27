@@ -1,0 +1,28 @@
+{
+	"changes": [
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs / scroll",
+				"jsGzipBytes"
+			],
+			"delta": 431,
+			"reason": "the playground compiler, which scrolling to a playground loads, has the rule that a textarea whose own handler writes its text follows that state; nothing else on the page grows",
+			"date": "2026-12-27"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state scroll",
+				"jsGzipBytes"
+			],
+			"delta": 431,
+			"reason": "the playground compiler, which scrolling to a playground loads, has the rule that a textarea whose own handler writes its text follows that state; nothing else on the page grows",
+			"date": "2026-12-27"
+		}
+	]
+}

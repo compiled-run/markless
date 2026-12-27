@@ -330,7 +330,7 @@ function parseMdxRoute(source: string, id: string): MdxRoute {
 			importCollector,
 			resolveHastSubscriptions(importCollector),
 			source,
-			id,
+			undefined,
 		);
 	} finally {
 		dropHandle(handle);
@@ -384,15 +384,19 @@ function textBefore(text: string, byte: number): string {
 	return new TextDecoder().decode(new TextEncoder().encode(text).subarray(0, byte));
 }
 
-// The parser says where it stopped only as a byte, and never in which file.
+// The parser says where it stopped, but never in which file.
 function mdxHandle(source: string, id: string) {
 	try {
 		return createMdxHastHandle(source);
 	} catch (error) {
-		const stop = /^MDX parse error at byte (\d+): (.*?)(?: \(\d+:\d+\))?$/s.exec((error as Error).message);
+		const stop = /^(\d+):(\d+): (.*?)(?: \(\d+:\d+\))? \([\w:-]+\)$/s.exec(
+			(error as Error).message,
+		);
 		if (!stop) throw error;
-		const place = placeAt(id, positionAfter(textBefore(source, Number(stop[1]))));
-		throw new Error(`Markless Router MDX could not read ${place}: ${stop[2]}`, { cause: error });
+		const place = placeAt(id, { line: Number(stop[1]), column: Number(stop[2]) });
+		throw new Error(`Markless Router MDX could not read ${place}: ${stop[3]}`, {
+			cause: error,
+		});
 	}
 }
 
@@ -582,7 +586,7 @@ function normalizeStaticHastNode(node: HastNode, context: RoutePartsContext): St
 	}
 	if (isMdxExpression(node)) {
 		if (isEmptyMdxExpression(node.value)) return [];
-		const value = literalSafeExpressionValue(node.value, id, () =>
+		const value = literalSafeExpressionValue(node.value, () =>
 			literalExpressionError(`{${node.value}}`, placeAt(id, node.position?.start)),
 		);
 		return [{ type: 'text', value: value == null ? '' : String(value) }];
@@ -661,7 +665,7 @@ function componentProp(
 			`${attribute.name}={${value.value}}`,
 			placeAt(id, node.position?.start),
 		);
-	const literal = literalSafeExpressionValue(value.value, id, refuse);
+	const literal = literalSafeExpressionValue(value.value, refuse);
 	return {
 		name: attribute.name,
 		value: literal,
@@ -669,8 +673,8 @@ function componentProp(
 	};
 }
 
-function literalSafeExpressionValue(source: string, id: string, refuse: () => Error): unknown {
-	const program = parseMdxExpressionValue(source, id);
+function literalSafeExpressionValue(source: string, refuse: () => Error): unknown {
+	const program = parseMdxExpressionValue(source);
 	const statement = program?.body[0];
 	if (program?.body.length !== 1 || statement?.type !== 'ExpressionStatement') throw refuse();
 	return evaluateLiteralExpression(statement.expression, refuse);
@@ -681,7 +685,7 @@ function isEmptyMdxExpression(source: string): boolean {
 	return source.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, '').trim() === '';
 }
 
-function parseMdxExpressionValue(source: string, id: string): EstreeProgram | null {
+function parseMdxExpressionValue(source: string): EstreeProgram | null {
 	const handle = createMdxHastHandle(`{${source}}`);
 	let program: EstreeProgram | null = null;
 	try {
@@ -699,7 +703,7 @@ function parseMdxExpressionValue(source: string, id: string): EstreeProgram | nu
 			expressionParser,
 			resolveHastSubscriptions(expressionParser),
 			`{${source}}`,
-			id,
+			undefined,
 		);
 		return program;
 	} finally {

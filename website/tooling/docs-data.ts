@@ -132,7 +132,7 @@ export async function prepareDocsData(
 				});
 		}
 	}
-	const points = Array.from(code),
+	const points = code.split(''),
 		edits: { start: number; end: number; text: string }[] = [],
 		imports: string[] = [],
 		used = new Set<string>();

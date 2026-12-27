@@ -84,6 +84,7 @@ import {
 	inlineHandlerRenderLocals,
 	liftArmRenderLocalValue,
 	resetRelay,
+	splicedNestedValue,
 } from './render-local-inline.ts';
 import {
 	extractSyncPolicy,
@@ -635,10 +636,12 @@ function componentPropBindings(
 		}
 		// A class no computed could carry - a `@for` row read, a local the graph
 		// does not own - still owes the scope, so it rides the expression itself.
+		const spliced = expression ? splicedNestedValue(expression, state) : null;
+		const valueSource = spliced ? `(${spliced.source})` : source;
 		const opaqueSource =
 			name === 'class' && state.currentStyleScopeClass
-				? scopedClassSource(source, state.currentStyleScopeClass)
-				: source;
+				? scopedClassSource(valueSource, state.currentStyleScopeClass)
+				: valueSource;
 		if (literal.known) {
 			props.push({
 				name,
@@ -650,11 +653,12 @@ function componentPropBindings(
 			continue;
 		}
 		const constant =
-			expression && opaqueSource === source ? constantPropValue(expression as Node, state) : null;
+			expression && opaqueSource === valueSource ? constantPropValue(expression as Node, state) : null;
 		const lifted =
-			expression && opaqueSource === source && !constant?.value.ok
+			expression && opaqueSource === valueSource && !constant?.value.ok
 				? (liftArmModuleValue(expression, state) ??
-					liftArmRenderLocalValue(expression, state))
+					liftArmRenderLocalValue(expression, state) ??
+					spliced?.computed())
 				: null;
 		if (lifted) {
 			props.push({
@@ -670,7 +674,7 @@ function componentPropBindings(
 			continue;
 		}
 		const rowRead =
-			expression && opaqueSource === source ? rowItemRead(expression as Node, state) : null;
+			expression && opaqueSource === valueSource ? rowItemRead(expression as Node, state) : null;
 		const fixedValue =
 			!rowRead && !constant?.value.ok && expression ? fixedPropValue(expression, state) : null;
 		props.push({
@@ -679,7 +683,8 @@ function componentPropBindings(
 			kind: 'opaque',
 			sourceSpan: span,
 			...(rowRead ? { rowRead } : {}),
-			...(!rowRead && expression && readsRowItem(expression as Node, state)
+			...(!rowRead &&
+			[...(expression ? [expression] : []), ...(spliced?.definitions ?? [])].some((read) => readsRowItem(read, state))
 				? { readsRow: true as const }
 				: {}),
 			...(fixedValue ? { fixedValue: true as const, ...fixedValue } : {}),
