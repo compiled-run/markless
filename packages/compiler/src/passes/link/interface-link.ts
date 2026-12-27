@@ -346,6 +346,8 @@ const branchWidgetFiling = [
 	'\tconst widgets = marklessGraphWidgetRegistry(context.graph.marklessPageGraph ?? context.graph);',
 	"\tfor (const definition of rendered.sharedDefinitions ?? []) if (definition.scope === 'subtree') {",
 	'\t\tconst id = at + definition.id;',
+	// Spelled bare, it is rooted above the arm or nowhere: the arm only looks for it.
+	'\t\tif (at && marklessInstancePath(id) === at) continue;',
 	'\t\tfor (const widgetId of [id, ...(definition.projectionIds ?? []).map((projectionId) => at + projectionId)]) marklessNoteWidgetRoot(widgets, widgetId, marklessInstancePath(id));',
 	'\t}',
 ];
