@@ -17,6 +17,8 @@ from SPEC's established set:
   (not a labelable element).
 - `tokenbox.input` — the editing surface. `contenteditable`, `role="textbox"`,
   and the element that renders the value.
+  Its children sit in one `<span contenteditable="false">` after the value, so
+  they are never read as typed text or removed with it.
 - `tokenbox.description`, `tokenbox.error` — the usual two, error named first.
 - `tokenbox.field` — one hidden input carrying the whole value as JSON.
 
