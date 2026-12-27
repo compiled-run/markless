@@ -401,3 +401,13 @@ export function Panel({ info }: { readonly info: { readonly 'tag-name': string }
 		'const t={"doubled":marklessSsrReadPublicPath(marklessSsrRenderStateValues.get("shared:src/panel.tsui#tally/computed:doubled"),[])};',
 	);
 });
+
+test("a prop a handler's guard reads is one a component handing it down has to carry", async () => {
+	const inner = await compile(
+		'src/inner.tsui',
+		`export function Inner({ on, off, name }: { on: boolean; off: boolean; name: string }) @{
+			<a href="/x" title={name} onClick={(event) => { if (on && !off) event.preventDefault(); }}>go</a>
+		}`,
+	);
+	expect(derivedProps(inner, 'Inner')).toEqual(['on', 'off']);
+});

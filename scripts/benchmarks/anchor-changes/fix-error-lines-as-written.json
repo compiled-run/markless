@@ -1,0 +1,28 @@
+{
+	"changes": [
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs / scroll",
+				"jsGzipBytes"
+			],
+			"delta": 2559,
+			"reason": "the compiler in the docs playground can keep where each piece of a page was written, so a dev error names the line as written",
+			"date": "2026-12-27"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state scroll",
+				"jsGzipBytes"
+			],
+			"delta": 2559,
+			"reason": "the compiler in the docs playground can keep where each piece of a page was written, so a dev error names the line as written",
+			"date": "2026-12-27"
+		}
+	]
+}

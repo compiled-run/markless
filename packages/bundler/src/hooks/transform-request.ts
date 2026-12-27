@@ -136,6 +136,7 @@ export function planTransformHookRequest(
 		...(scriptRenderedExports ? { scriptRenderedExports } : {}),
 		changingProps: changingPropsOf(ctx, source),
 		dev: plan.dev,
+		authoredPositions: internalOptions.dev === true,
 		buildId: internalOptions.buildId,
 		executionLog: normalizeExecutionLogMode(internalOptions.executionLog),
 		executionLogModuleHooks:
@@ -255,6 +256,7 @@ export function interfaceCompileInput(ctx: MarklessHookContext) {
 			deviceTargetFacts: internalOptions.deviceTargetFacts,
 			routeRoot: internalOptions.unimportedRouteModule?.(moduleId) === true,
 			changingProps: changingPropsOf(ctx, filename),
+			authoredPositions: internalOptions.dev === true,
 			executionLog: normalizeExecutionLogMode(internalOptions.executionLog),
 		});
 	};

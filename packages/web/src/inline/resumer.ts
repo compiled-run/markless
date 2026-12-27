@@ -1235,7 +1235,9 @@ function runInlineResumer(
 					let at = 0;
 					return read(state[list]).map((record) => record ?? rows[at++]);
 				}) as [ProtocolStatePayload['cells'], ReadonlyArray<SerializedRecord>];
-				for (const cell of cells) {
+				const { computed } = state;
+				// The server leaves worked-out values plain when a guard reads one.
+				for (const cell of [...cells, ...(Array.isArray(computed) ? computed : [])]) {
 					if (!cell.value || graph.has(cell.graphNodeId)) continue;
 					const payload = cell.value as {
 						readonly root: unknown;
@@ -1331,10 +1333,16 @@ function runInlineResumer(
 				if (code.includes('s')) event.stopPropagation();
 				return;
 			}
-			const policy = (table ||= JSON.parse(
-				root.querySelector(`script[type="${__MARKLESS_INLINE_POLICY_TYPE__}"]`)
-					?.textContent || '[]',
-			))[Number(code)];
+			if (!table) {
+				const served = JSON.parse(
+					root.querySelector(`script[type="${__MARKLESS_INLINE_POLICY_TYPE__}"]`)
+						?.textContent || '[]',
+				) as ProtocolServedRecords;
+				table = (
+					__MARKLESS_INLINE_GRAPH_SYNC_POLICY__ ? __MARKLESS_INLINE_EXPAND__(served) : served
+				) as ReadonlyArray<ProtocolSyncPolicy>;
+			}
+			const policy = table[Number(code)];
 			if (!policy) return;
 			if (__MARKLESS_INLINE_GRAPH_SYNC_POLICY__) {
 				globalScope.__marklessInlineSyncPolicy!.run!(policy, event, root);

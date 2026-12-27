@@ -22,6 +22,11 @@ const files: Record<string, string> = {
 	'pages/part.tsui': page("import Part from '../components/Part.tsui';", '<Part />'),
 	'components/Part.tsui': 'export default function Part() @{\n\t<b>Part</b>\n}\n',
 	'pages/leaving.tsui': page('', 'Leaving'),
+	'pages/nested.tsui': page("import Outer from '../lib/Outer.tsui';", '<Outer />'),
+	'lib/Outer.tsui':
+		"import { inner } from './inner.ts';\n\nexport default function Outer() @{\n\t<b>{inner}</b>\n}\n",
+	'pages/component.tsui': page("import Late from '../lib/Late.tsui';", '<Late />'),
+	'pages/words.mdx': "import Words from '../lib/Words.tsui';\n\n<Words />\n",
 	'pages/style.tsui': page("import './style.css';", 'Styled'),
 };
 let root = '';
@@ -94,6 +99,27 @@ test.each([
 		"export const near = 'Near';\n",
 		'Near',
 	],
+	[
+		'a script that a component imports',
+		'/nested',
+		'lib/inner.ts',
+		"export const inner = 'Inner';\n",
+		'Inner',
+	],
+	[
+		'a component',
+		'/component',
+		'lib/Late.tsui',
+		'export default function Late() @{\n\t<b>Late</b>\n}\n',
+		'Late',
+	],
+	[
+		'a component that an MDX page imports',
+		'/words',
+		'lib/Words.tsui',
+		'export default function Words() @{\n\t<h1>Words</h1>\n}\n',
+		'Words',
+	],
 	['a stylesheet', '/style', 'pages/style.css', 'h1 { color: rgb(1, 2, 3); }\n', 'Styled'],
 ])(
 	'dev server: %s made after its import reaches the open page',
@@ -104,12 +130,12 @@ test.each([
 			await tab.goto(dev.origin + path);
 			await ready;
 			expect(await tab.locator('body').innerText()).toMatch(
-				/Failed to load url|Cannot find module/,
+				/Failed to load url|Cannot find module|leads to no file/,
 			);
 
 			await write(file, source);
 			dev.added(join(root, file));
-			const title = tab.locator('main h1', { hasText: new RegExp(`^${text}$`) });
+			const title = tab.locator('h1', { hasText: new RegExp(`^${text}$`) });
 			await title.waitFor({ timeout: 20_000 });
 			if (file.endsWith('.css'))
 				await expect
@@ -138,7 +164,7 @@ test('dev server: a page made after its address was opened shows in the open tab
 });
 
 test.each([
-	['a component', '/part', 'components/Part.tsui', 'Part', 'Failed to load url'],
+	['a component', '/part', 'components/Part.tsui', 'Part', 'leads to no file'],
 	['the open page', '/leaving', 'pages/leaving.tsui', 'Leaving', 'Not found'],
 ])(
 	'dev server: %s deleted and made again, twice, returns to the open tab',

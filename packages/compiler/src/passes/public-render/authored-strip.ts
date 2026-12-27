@@ -74,6 +74,8 @@ type StripSite = {
 	readonly filename: string;
 	/** What is being stripped, named in a refusal: `a state initializer`. */
 	readonly what: string;
+	/** Puts where the text was written around it, in a build that serves source maps. The print of the whole module erases its types. */
+	readonly place?: (text: string) => string;
 };
 
 const strippedMemo = createSourceMemo<string | null>(4096);
@@ -120,6 +122,8 @@ export function stripAuthoredExpression(span: string, site: StripSite): string {
 	// splitting into two declarators. `preserveParens: false` drops the node
 	// again, and the printer re-derives whatever parentheses the text needs.
 	const printed = printStripped(`${EXPRESSION_PREFIX}(${trimmed}\n);`, site, trimmed);
+	const placed = site.place?.(trimmed) ?? trimmed;
+	if (placed !== trimmed) return placed;
 	if (printed === null) return span;
 	if (!printed.startsWith(EXPRESSION_PREFIX) || !printed.endsWith(';')) {
 		throw new SsrStripError(
@@ -144,6 +148,8 @@ export function stripAuthoredStatements(span: string, site: StripSite): string {
 	if (trimmed === '') return span;
 
 	const printed = printStripped(trimmed, site, trimmed);
+	const placed = site.place?.(trimmed) ?? trimmed;
+	if (placed !== trimmed) return placed;
 	if (printed !== null) return printed.replace(/\n+$/, '');
 
 	const inBody = printStripped(`${BODY_PREFIX}${trimmed}${BODY_SUFFIX}`, site, trimmed);

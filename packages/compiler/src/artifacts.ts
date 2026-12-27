@@ -38,6 +38,8 @@ export type SemanticGraphInput = {
 	 */
 	readonly moduleId?: string;
 	readonly source: string;
+	/** Development: emitted modules say where their authored code was written, for the source maps it serves. */
+	readonly authoredPositions?: boolean;
 	readonly importedModuleInterfaces?: Readonly<Record<string, ModuleGraphInterfaceArtifact>>;
 	/**
 	 * Build-time values of plain-data `const` exports, by import specifier and
@@ -1642,6 +1644,7 @@ export type SemanticGraphDiagnostic = CompilerDiagnostic & {
 		| 'MARKLESS_BRANCH_ELSE_SPELLING'
 		| 'MARKLESS_ASYNC_ARM_ORDER'
 		| 'MARKLESS_ASYNC_CATCH_WITHOUT_TRY'
+		| 'MARKLESS_HTML_COMMENT_SHOWN'
 		| 'MARKLESS_CATCH_ERROR_FIELD_LOST'
 		| 'MARKLESS_BARE_ARM_INTERPOLATION'
 		| 'MARKLESS_TEMPLATE_AS_VALUE'
@@ -2669,6 +2672,8 @@ export type SemanticGraphArtifact = {
 	}>;
 	readonly branchSites: ReadonlyArray<SemanticBranchSite>;
 	readonly markup: SemanticMarkupArtifact;
+	/** With `authoredPositions` only. */
+	readonly authoredTexts?: import('./authored-positions.ts').AuthoredTexts;
 	readonly moduleGraphInterface: ModuleGraphInterfaceArtifact;
 	readonly diagnostics: ReadonlyArray<SemanticGraphDiagnostic>;
 };
@@ -3637,6 +3642,8 @@ export type GeneratedSymbolModule = {
 	readonly kind: PlannedSymbol['kind'];
 	readonly exportName: string;
 	readonly source: string;
+	/** Where `source` was written; with `authoredPositions` only. */
+	readonly written?: import('./authored-positions.ts').PrintedPositions;
 	/** Exports of this module's other symbols the source names; the bundler imports each under `localName`. */
 	readonly symbolImports?: ReadonlyArray<{
 		readonly symbolId: string;
