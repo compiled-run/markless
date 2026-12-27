@@ -15,7 +15,6 @@ import { afterAll, beforeAll, expect, test, vi } from 'vitest';
 import { MARKLESS_BUILD_PREFIX } from '@markless/bundler/rolldown';
 import {
 	compressedAssetsModule,
-	compressedAssetsState,
 	PUBLIC_BROTLI_QUALITY,
 } from '../../src/vite/nitro-compressed-assets.ts';
 import { startBuiltServer } from '../../../../scripts/test-utils/built-server.ts';
@@ -25,6 +24,7 @@ vi.setConfig({ testTimeout: 30_000 });
 
 const packagesRoot = resolve(import.meta.dirname, '../../..');
 let root = '';
+let otherHosts = '';
 let origin = '';
 let close: (() => void) | undefined;
 
@@ -69,14 +69,18 @@ beforeAll(async () => {
 		].join('\n'),
 	);
 	await cp(join(root, 'pages/large.tsui'), join(root, 'pages/cached.tsui'));
-	await mkdir(join(root, 'node_modules/@markless'), { recursive: true });
-	for (const pkg of ['core', 'router'])
-		await symlink(join(packagesRoot, pkg), join(root, 'node_modules/@markless', pkg), 'dir');
-	await symlink(
-		resolve(packagesRoot, 'router/node_modules/nitro'),
-		join(root, 'node_modules/nitro'),
-		'dir',
-	);
+	otherHosts = `${root}-other-hosts`;
+	await cp(root, otherHosts, { recursive: true });
+	for (const app of [root, otherHosts]) {
+		await mkdir(join(app, 'node_modules/@markless'), { recursive: true });
+		for (const pkg of ['core', 'router'])
+			await symlink(join(packagesRoot, pkg), join(app, 'node_modules/@markless', pkg), 'dir');
+		await symlink(
+			resolve(packagesRoot, 'router/node_modules/nitro'),
+			join(app, 'node_modules/nitro'),
+			'dir',
+		);
+	}
 	const nodeEnv = process.env.NODE_ENV;
 	process.env.NODE_ENV = 'production';
 	try {
@@ -99,7 +103,7 @@ afterAll(async () => {
 	close?.();
 	releaseGate();
 	gate.close();
-	if (root) await rm(root, { recursive: true, force: true });
+	for (const app of [root, otherHosts]) if (app) await rm(app, { recursive: true, force: true });
 });
 
 function get(path: string, acceptEncoding?: string) {
@@ -133,6 +137,37 @@ async function largestScript(): Promise<string> {
 	);
 	return `/${MARKLESS_BUILD_PREFIX}${sized.sort((a, b) => b.size - a.size)[0]!.file}`;
 }
+
+async function filesImportingZlib(serverDir: string): Promise<string[]> {
+	const files = (await readdir(serverDir, { recursive: true })).filter((file) =>
+		/\.m?js$/.test(file),
+	);
+	expect(files.length).toBeGreaterThan(0);
+	const importing: string[] = [];
+	for (const file of files)
+		if (/['"](?:node:)?zlib['"]/.test(await readFile(join(serverDir, file), 'utf8')))
+			importing.push(file);
+	return importing;
+}
+
+test('the node server compresses its pages with node:zlib', async () => {
+	expect(await filesImportingZlib(join(root, '.output/server'))).not.toEqual([]);
+});
+
+test.each([
+	['bun', '.output/server'],
+	['deno-server', '.output/server'],
+	['cloudflare-module', '.output/server'],
+	['vercel', '.vercel/output/functions'],
+	['netlify', '.netlify/v1/functions'],
+])(
+	'a server built for %s never imports node:zlib',
+	async (preset, serverDir) => {
+		await buildFixture({ root: otherHosts, nitro: { preset, compatibilityDate: '2026-10-01' } });
+		expect(await filesImportingZlib(join(otherHosts, serverDir))).toEqual([]);
+	},
+	120_000,
+);
 
 test('the node server answers a script with its precompressed brotli or gzip copy, and the file itself otherwise', async () => {
 	const path = await largestScript();
@@ -254,42 +289,54 @@ test('every file with a gzip copy has a brotli copy written at the public brotli
 
 test('precompression stays off where the host compresses at its edge, inlines assets, or the app chose', () => {
 	const options = (serveStatic: boolean | string) => ({
-		options: { serveStatic, output: { publicDir: '/out/public' } } as {
+		options: {
+			serveStatic,
+			output: { publicDir: '/out/public' },
+			plugins: [],
+			virtual: {},
+		} as {
+			plugins: string[];
+			virtual: Record<string, string>;
 			serveStatic: boolean | string;
 			output: { publicDir: string };
 			compressPublicAssets?: unknown;
 		},
 	});
 	const node = options(true);
-	const nodeState = compressedAssetsState();
-	compressedAssetsModule(false, nodeState).setup(node);
-	expect(node.options.compressPublicAssets).toEqual({ gzip: true });
-	expect(nodeState.brotliDir).toBe('/out/public');
+	compressedAssetsModule(false).setup(node);
+	expect(node.options.compressPublicAssets).toEqual({
+		gzip: true,
+		brotli: { quality: PUBLIC_BROTLI_QUALITY },
+	});
 	for (const nitro of [options(false), options('inline')]) {
-		const state = compressedAssetsState();
-		compressedAssetsModule(false, state).setup(nitro);
+		compressedAssetsModule(false).setup(nitro);
 		expect(nitro.options.compressPublicAssets).toBeUndefined();
-		expect(state.brotliDir).toBeUndefined();
 	}
 	const chosen = options(true);
-	const chosenState = compressedAssetsState();
-	compressedAssetsModule(true, chosenState).setup(chosen);
+	compressedAssetsModule(true).setup(chosen);
 	expect(chosen.options.compressPublicAssets).toBeUndefined();
-	expect(chosenState.brotliDir).toBeUndefined();
 });
 
 test('the prerenderer a build starts leaves the deployed output to the host preset', () => {
-	const state = compressedAssetsState();
-	const module = compressedAssetsModule(false, state);
+	const module = compressedAssetsModule(false);
 	const deployed = {
-		options: { preset: 'vercel', output: { publicDir: '/app/.vercel/output/static' } },
+		options: {
+			preset: 'vercel',
+			output: { publicDir: '/app/.vercel/output/static' },
+			plugins: [],
+			virtual: {},
+		},
 	};
 	const prerender = {
 		options: {
 			preset: 'nitro-prerender',
 			serveStatic: true,
 			output: { publicDir: '/app/.output/public' },
+			plugins: [],
+			virtual: {},
 		} as {
+			plugins: string[];
+			virtual: Record<string, string>;
 			preset: string;
 			serveStatic: boolean;
 			output: { publicDir: string };
@@ -298,6 +345,5 @@ test('the prerenderer a build starts leaves the deployed output to the host pres
 	};
 	module.setup(deployed);
 	module.setup(prerender);
-	expect(state.brotliDir).toBeUndefined();
 	expect(prerender.options.compressPublicAssets).toBeUndefined();
 });
