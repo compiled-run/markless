@@ -77,17 +77,17 @@ export const entry: ErrorEntry = {
 				runs: [
 					{
 						id: 'r0',
-						text: 'let',
+						text: 'import',
 						style: 'color:#d73a49;--shiki-dark:var(--syntax-kw)',
 					},
 					{
 						id: 'r1',
-						text: ' count ',
+						text: ' { state } ',
 						style: 'color:var(--ink);--shiki-dark:var(--ink)',
 					},
 					{
 						id: 'r2',
-						text: '=',
+						text: 'from',
 						style: 'color:#d73a49;--shiki-dark:var(--syntax-kw)',
 					},
 					{
@@ -97,120 +97,8 @@ export const entry: ErrorEntry = {
 					},
 					{
 						id: 'r4',
-						text: 'state',
-						style: 'color:#6f42c1;--shiki-dark:var(--syntax-fn)',
-					},
-					{
-						id: 'r5',
-						text: '(',
-						style: 'color:var(--ink);--shiki-dark:var(--ink)',
-					},
-					{
-						id: 'r6',
-						text: '0',
-						style: 'color:#005cc5;--shiki-dark:var(--syntax-num)',
-					},
-					{
-						id: 'r7',
-						text: ');',
-						style: 'color:var(--ink);--shiki-dark:var(--ink)',
-					},
-				],
-			},
-			{
-				id: 'l1',
-				runs: [
-					{
-						id: 'r0',
-						text: '<',
-						style: 'color:var(--ink);--shiki-dark:var(--ink)',
-					},
-					{
-						id: 'r1',
-						text: 'button',
-						style: 'color:#22863a;--shiki-dark:var(--syntax-tag)',
-					},
-					{
-						id: 'r2',
-						text: ' ',
-						style: 'color:var(--ink);--shiki-dark:var(--ink)',
-					},
-					{
-						id: 'r3',
-						text: 'onClick',
-						style: 'color:#6f42c1;--shiki-dark:var(--syntax-fn)',
-					},
-					{
-						id: 'r4',
-						text: '=',
-						style: 'color:#d73a49;--shiki-dark:var(--syntax-kw)',
-					},
-					{
-						id: 'r5',
-						text: '{() ',
-						style: 'color:var(--ink);--shiki-dark:var(--ink)',
-					},
-					{
-						id: 'r6',
-						text: '=>',
-						style: 'color:#d73a49;--shiki-dark:var(--syntax-kw)',
-					},
-					{
-						id: 'r7',
-						text: ' count',
-						style: 'color:var(--ink);--shiki-dark:var(--ink)',
-					},
-					{
-						id: 'r8',
-						text: '++',
-						style: 'color:#d73a49;--shiki-dark:var(--syntax-kw)',
-					},
-					{
-						id: 'r9',
-						text: '}>{count}</',
-						style: 'color:var(--ink);--shiki-dark:var(--ink)',
-					},
-					{
-						id: 'r10',
-						text: 'button',
-						style: 'color:#22863a;--shiki-dark:var(--syntax-tag)',
-					},
-					{
-						id: 'r11',
-						text: '>',
-						style: 'color:var(--ink);--shiki-dark:var(--ink)',
-					},
-				],
-			},
-		],
-		before: [
-			{
-				id: 'l0',
-				runs: [
-					{
-						id: 'r0',
-						text: 'let',
-						style: 'color:#d73a49;--shiki-dark:var(--syntax-kw)',
-					},
-					{
-						id: 'r1',
-						text: ' count ',
-						style: 'color:var(--ink);--shiki-dark:var(--ink)',
-					},
-					{
-						id: 'r2',
-						text: '=',
-						style: 'color:#d73a49;--shiki-dark:var(--syntax-kw)',
-					},
-					{
-						id: 'r3',
-						text: ' ',
-						style: 'color:var(--ink);--shiki-dark:var(--ink)',
-					},
-					{
-						id: 'r4',
-						text: '0',
-						style: 'color:#005cc5;--shiki-dark:var(--syntax-num)',
+						text: "'@markless/core'",
+						style: 'color:#032f62;--shiki-dark:var(--syntax-str)',
 					},
 					{
 						id: 'r5',
@@ -221,10 +109,108 @@ export const entry: ErrorEntry = {
 			},
 			{
 				id: 'l1',
+				runs: [],
+			},
+			{
+				id: 'l2',
 				runs: [
 					{
 						id: 'r0',
-						text: '<',
+						text: 'export',
+						style: 'color:#d73a49;--shiki-dark:var(--syntax-kw)',
+					},
+					{
+						id: 'r1',
+						text: ' ',
+						style: 'color:var(--ink);--shiki-dark:var(--ink)',
+					},
+					{
+						id: 'r2',
+						text: 'function',
+						style: 'color:#d73a49;--shiki-dark:var(--syntax-kw)',
+					},
+					{
+						id: 'r3',
+						text: ' ',
+						style: 'color:var(--ink);--shiki-dark:var(--ink)',
+					},
+					{
+						id: 'r4',
+						text: 'Counter',
+						style: 'color:#6f42c1;--shiki-dark:var(--syntax-fn)',
+					},
+					{
+						id: 'r5',
+						text: '() ',
+						style: 'color:var(--ink);--shiki-dark:var(--ink)',
+					},
+					{
+						id: 'r6',
+						text: '@{',
+						style: 'color:#d73a49;--shiki-dark:var(--syntax-kw)',
+					},
+				],
+			},
+			{
+				id: 'l3',
+				runs: [
+					{
+						id: 'r0',
+						text: '\t',
+						style: 'color:var(--ink);--shiki-dark:var(--ink)',
+					},
+					{
+						id: 'r1',
+						text: 'let',
+						style: 'color:#d73a49;--shiki-dark:var(--syntax-kw)',
+					},
+					{
+						id: 'r2',
+						text: ' count ',
+						style: 'color:var(--ink);--shiki-dark:var(--ink)',
+					},
+					{
+						id: 'r3',
+						text: '=',
+						style: 'color:#d73a49;--shiki-dark:var(--syntax-kw)',
+					},
+					{
+						id: 'r4',
+						text: ' ',
+						style: 'color:var(--ink);--shiki-dark:var(--ink)',
+					},
+					{
+						id: 'r5',
+						text: 'state',
+						style: 'color:#6f42c1;--shiki-dark:var(--syntax-fn)',
+					},
+					{
+						id: 'r6',
+						text: '(',
+						style: 'color:var(--ink);--shiki-dark:var(--ink)',
+					},
+					{
+						id: 'r7',
+						text: '0',
+						style: 'color:#005cc5;--shiki-dark:var(--syntax-num)',
+					},
+					{
+						id: 'r8',
+						text: ');',
+						style: 'color:var(--ink);--shiki-dark:var(--ink)',
+					},
+				],
+			},
+			{
+				id: 'l4',
+				runs: [],
+			},
+			{
+				id: 'l5',
+				runs: [
+					{
+						id: 'r0',
+						text: '\t<',
 						style: 'color:var(--ink);--shiki-dark:var(--ink)',
 					},
 					{
@@ -281,6 +267,177 @@ export const entry: ErrorEntry = {
 						id: 'r11',
 						text: '>',
 						style: 'color:var(--ink);--shiki-dark:var(--ink)',
+					},
+				],
+			},
+			{
+				id: 'l6',
+				runs: [
+					{
+						id: 'r0',
+						text: '}',
+						style: 'color:#d73a49;--shiki-dark:var(--syntax-kw)',
+					},
+				],
+			},
+		],
+		before: [
+			{
+				id: 'l0',
+				runs: [
+					{
+						id: 'r0',
+						text: 'export',
+						style: 'color:#d73a49;--shiki-dark:var(--syntax-kw)',
+					},
+					{
+						id: 'r1',
+						text: ' ',
+						style: 'color:var(--ink);--shiki-dark:var(--ink)',
+					},
+					{
+						id: 'r2',
+						text: 'function',
+						style: 'color:#d73a49;--shiki-dark:var(--syntax-kw)',
+					},
+					{
+						id: 'r3',
+						text: ' ',
+						style: 'color:var(--ink);--shiki-dark:var(--ink)',
+					},
+					{
+						id: 'r4',
+						text: 'Counter',
+						style: 'color:#6f42c1;--shiki-dark:var(--syntax-fn)',
+					},
+					{
+						id: 'r5',
+						text: '() ',
+						style: 'color:var(--ink);--shiki-dark:var(--ink)',
+					},
+					{
+						id: 'r6',
+						text: '@{',
+						style: 'color:#d73a49;--shiki-dark:var(--syntax-kw)',
+					},
+				],
+			},
+			{
+				id: 'l1',
+				runs: [
+					{
+						id: 'r0',
+						text: '\t',
+						style: 'color:var(--ink);--shiki-dark:var(--ink)',
+					},
+					{
+						id: 'r1',
+						text: 'let',
+						style: 'color:#d73a49;--shiki-dark:var(--syntax-kw)',
+					},
+					{
+						id: 'r2',
+						text: ' count ',
+						style: 'color:var(--ink);--shiki-dark:var(--ink)',
+					},
+					{
+						id: 'r3',
+						text: '=',
+						style: 'color:#d73a49;--shiki-dark:var(--syntax-kw)',
+					},
+					{
+						id: 'r4',
+						text: ' ',
+						style: 'color:var(--ink);--shiki-dark:var(--ink)',
+					},
+					{
+						id: 'r5',
+						text: '0',
+						style: 'color:#005cc5;--shiki-dark:var(--syntax-num)',
+					},
+					{
+						id: 'r6',
+						text: ';',
+						style: 'color:var(--ink);--shiki-dark:var(--ink)',
+					},
+				],
+			},
+			{
+				id: 'l2',
+				runs: [],
+			},
+			{
+				id: 'l3',
+				runs: [
+					{
+						id: 'r0',
+						text: '\t<',
+						style: 'color:var(--ink);--shiki-dark:var(--ink)',
+					},
+					{
+						id: 'r1',
+						text: 'button',
+						style: 'color:#22863a;--shiki-dark:var(--syntax-tag)',
+					},
+					{
+						id: 'r2',
+						text: ' ',
+						style: 'color:var(--ink);--shiki-dark:var(--ink)',
+					},
+					{
+						id: 'r3',
+						text: 'onClick',
+						style: 'color:#6f42c1;--shiki-dark:var(--syntax-fn)',
+					},
+					{
+						id: 'r4',
+						text: '=',
+						style: 'color:#d73a49;--shiki-dark:var(--syntax-kw)',
+					},
+					{
+						id: 'r5',
+						text: '{() ',
+						style: 'color:var(--ink);--shiki-dark:var(--ink)',
+					},
+					{
+						id: 'r6',
+						text: '=>',
+						style: 'color:#d73a49;--shiki-dark:var(--syntax-kw)',
+					},
+					{
+						id: 'r7',
+						text: ' count',
+						style: 'color:var(--ink);--shiki-dark:var(--ink)',
+					},
+					{
+						id: 'r8',
+						text: '++',
+						style: 'color:#d73a49;--shiki-dark:var(--syntax-kw)',
+					},
+					{
+						id: 'r9',
+						text: '}>{count}</',
+						style: 'color:var(--ink);--shiki-dark:var(--ink)',
+					},
+					{
+						id: 'r10',
+						text: 'button',
+						style: 'color:#22863a;--shiki-dark:var(--syntax-tag)',
+					},
+					{
+						id: 'r11',
+						text: '>',
+						style: 'color:var(--ink);--shiki-dark:var(--ink)',
+					},
+				],
+			},
+			{
+				id: 'l4',
+				runs: [
+					{
+						id: 'r0',
+						text: '}',
+						style: 'color:#d73a49;--shiki-dark:var(--syntax-kw)',
 					},
 				],
 			},
