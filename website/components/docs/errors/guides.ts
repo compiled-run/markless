@@ -443,7 +443,23 @@ export const guides: Readonly<Record<string, GuideSource>> = {
 		summary:
 			'An event handler reads a local from the component body that the browser cannot rebuild.',
 		what: 'The handler reads a local from the component body. The body runs only for the first render, so the browser has no value for that local.',
-		how: 'Build the local only from props, state, and imported values. Or move it to the top of the file. Or make it `state()`.',
+		how: 'Build the local only from props, state, and imported values. Or move it to the top of the file. Or make it `state()`. If you know React: write `let count = state(0)` in place of `useState(0)`, and assign to `count` in place of calling a setter.',
+		example: [
+			"import { state } from '@markless/core';",
+			'',
+			'export function Counter() @{',
+			'\tlet count = state(0);',
+			'',
+			'\t<button onClick={() => count++}>{count}</button>',
+			'}',
+		],
+		before: [
+			'export function Counter() @{',
+			'\tlet count = 0;',
+			'',
+			'\t<button onClick={() => count++}>{count}</button>',
+			'}',
+		],
 	},
 	MARKLESS_HANDLER_WRITES_RENDER_LOCAL: {
 		summary:
@@ -627,6 +643,11 @@ export const guides: Readonly<Record<string, GuideSource>> = {
 		summary: 'Markless could not read a .tsui file.',
 		what: 'Markless could not read this file. The text after "reported:" names the problem.',
 		how: 'Fix the syntax at the line in the message. The page on [reading a .tsui file](/start/reading-tsui) shows the rules.',
+	},
+	MARKLESS_IMPORT_NOT_FOUND: {
+		summary: 'An import names a file that is not there.',
+		what: 'A file imports another file of the project by a path that leads to no file. The message names the importing file, the line and, when one is close, the file you may have meant.',
+		how: 'Correct the path in the import. An import of a `.tsui` file needs the ending: `./card.tsui`, not `./card`. Upper and lower case count too, on some computers and not on others.',
 	},
 	MARKLESS_TSRX_FILE_UNSUPPORTED: {
 		summary: 'A file still ends in .tsrx. Markless files end in .tsui.',

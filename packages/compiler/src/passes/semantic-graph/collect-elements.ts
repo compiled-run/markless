@@ -1901,7 +1901,7 @@ function collectAttribute(
 						span: handler?.span,
 					}),
 				);
-			const strayCancel = syncPolicy ? uncoveredSyncPolicyCall(handler?.node, state) : null;
+			const strayCancel = syncPolicy ? uncoveredSyncPolicyCall(attributeName, handler?.node, state) : null;
 			if (strayCancel) {
 				state.graph.diagnostics.push(
 					secondSyncPolicyCancelDiagnostic(attributeName, strayCancel, state),
@@ -2962,7 +2962,8 @@ function bindingTargetForAttribute(
 	};
 }
 
-function isDomPropertyBindingName(attributeName: string): boolean {
+/** A name whose attribute only sets where a control starts: what it shows later is its property. */
+export function isDomPropertyBindingName(attributeName: string): boolean {
 	return attributeName === 'value' || attributeName === 'checked' || attributeName === 'selected';
 }
 

@@ -2,8 +2,8 @@
 import type { ErrorIndex } from './types.ts';
 
 export const errorIndex: ErrorIndex = {
-	total: 379,
-	guided: 71,
+	total: 381,
+	guided: 72,
 	groups: [
 		{
 			area: 'state',
@@ -1332,6 +1332,14 @@ export const errorIndex: ErrorIndex = {
 					words: 'a prop expression that reads state needs a route the child can follow markless_component_prop_expression_unsupported a prop expression that reads state needs a route the child can follow: a markless build error.',
 				},
 				{
+					code: 'MARKLESS_HTML_COMMENT_SHOWN',
+					title: 'An HTML comment shows on the page as text',
+					chip: 'warning',
+					kind: 'compile warning',
+					guided: false,
+					words: 'an html comment shows on the page as text markless_html_comment_shown an html comment shows on the page as text: a markless build warning.',
+				},
+				{
 					code: 'MARKLESS_ATTRIBUTE_OBJECT_VALUE',
 					title: 'An on* attribute is plain HTML, not a handler',
 					chip: 'error',
@@ -1594,6 +1602,14 @@ export const errorIndex: ErrorIndex = {
 					kind: 'compile error',
 					guided: true,
 					words: 'an element stands in braces or under a plain if markless_control_flow_spelling an element is shown or repeated with javascript instead of @if or @for.',
+				},
+				{
+					code: 'MARKLESS_IMPORT_NOT_FOUND',
+					title: 'An import leads to no file',
+					chip: 'error',
+					kind: 'build error',
+					guided: true,
+					words: 'an import leads to no file markless_import_not_found an import names a file that is not there.',
 				},
 				{
 					code: 'MARKLESS_ALLOW_ERROR_UNSUPPRESSIBLE',

@@ -1,5 +1,6 @@
 import type { Node } from '@markless/yuku/yuku';
 import { rowDrawnBranchIds } from '../row-chunk-plan.ts';
+import { bodyScripts } from './body-script.ts';
 import { componentCatchErrorNames } from './boundary-runner.ts';
 import { parseModule } from '../../js-ast.ts';
 import { createResidueDependencyReader, residueReferences } from './residue-dependencies.ts';
@@ -16,6 +17,7 @@ import {
 	sharedInstanceVisibleFrom,
 } from '../semantic-graph/collect-shared.ts';
 import { moduleSemantics } from '../semantic-graph/shared-ast.ts';
+import { propsRestSignature } from '../semantic-graph/spread-event-guard.ts';
 import {
 	componentEdgesFor,
 	componentPropNames,
@@ -760,6 +762,59 @@ export function componentInitializerResidues(
 	return residues;
 }
 
+const bodyScriptCache = new WeakMap<
+	PublicRenderModuleInput,
+	Map<string, ReturnType<typeof bodyScripts>>
+>();
+
+function componentBodyScripts(
+	input: PublicRenderModuleInput,
+	componentName: string,
+	body: ReadonlyArray<Node>,
+	isPlain: (name: string) => boolean,
+): ReturnType<typeof bodyScripts> {
+	let cache = bodyScriptCache.get(input);
+	if (!cache) bodyScriptCache.set(input, (cache = new Map()));
+	let scripts = cache.get(componentName);
+	if (scripts) return scripts;
+	const linked = new Set(
+		input.semanticGraph.aliases.flatMap((alias) =>
+			alias.componentName === componentName ? [alias.name] : [],
+		),
+	);
+	scripts = bodyScripts(
+		body,
+		moduleSemantics(input.source.source, input.source.filename),
+		(name) => isPlain(name) && !linked.has(name),
+		(statement) =>
+			nodeSourceWithBuildResults(
+				statement,
+				input.source.source,
+				input.semanticGraph.buildResultCalls,
+			),
+	);
+	cache.set(componentName, scripts);
+	return scripts;
+}
+
+/** The same values, each after the ones it reads: a value can read a script and a script can read a value. */
+function readersLast<Value extends { readonly name: string; readonly source: string }>(
+	values: ReadonlyArray<Value>,
+	readDependencies: ReturnType<typeof createResidueDependencyReader>,
+): Value[] {
+	const placed = new Set<Value>();
+	const sorted: Value[] = [];
+	const place = (value: Value) => {
+		if (placed.has(value)) return;
+		placed.add(value);
+		const dependencies = readDependencies(value.source, 'expression');
+		for (const other of values) if (residueReferences(dependencies, other.name)) place(other);
+		sorted.push(value);
+	};
+	values.forEach(place);
+	return sorted;
+}
+
 function componentResidueLocals(
 	input: PublicRenderModuleInput,
 	componentName: string,
@@ -787,7 +842,13 @@ function componentResidueLocals(
 				.find(({ declarations }) => declarations.some((id) => id.start === local.start))
 				?.references.some((reference) => reference.isWrite),
 		);
-	const candidates = body.flatMap(
+	const scripts = componentBodyScripts(input, componentName, body, (name) => !graphNames.has(name) && !sharedNames.has(name));
+	const scripted = new Set(scripts.flatMap(({ names }) => names));
+	const fromScripts = scripts.flatMap(({ names, source }, index) => [
+		{ name: `marklessScript${index}`, source },
+		...names.map((name) => ({ name, source: `marklessScript${index}.${name}` })),
+	]);
+	const declared = body.flatMap(
 		(statement) => {
 			if (statement.type === 'FunctionDeclaration') {
 				const name = getIdentifierName(statement.id);
@@ -836,6 +897,10 @@ function componentResidueLocals(
 			});
 		},
 	);
+	const candidates = [
+		...declared.filter(({ name }) => !scripted.has(name)),
+		...fromScripts,
+	];
 	const needed = new Set<string>();
 	let changed = true;
 	while (changed) {
@@ -847,7 +912,10 @@ function componentResidueLocals(
 			changed = true;
 		}
 	}
-	const declarations = candidates.filter((declaration) => needed.has(declaration.name));
+	const inOrder = candidates.filter((declaration) => needed.has(declaration.name));
+	const declarations = fromScripts.some(({ name }) => needed.has(name))
+		? readersLast(inOrder, readDependencies)
+		: inOrder;
 	return {
 		declarations,
 		reads,
@@ -997,9 +1065,15 @@ export function emitClientResidueReader(
 		bound.add(binding.name);
 		lines.push(`const ${binding.name}=${CONTEXT}.read(${JSON.stringify(binding.id)});`);
 	}
+	const rest = componentAst?.params[0]?.type === 'ObjectPattern' ? propsRestSignature(componentAst) : undefined;
 	for (const propName of componentPropNames(componentAst)) {
 		if (bound.has(propName) || !reads(propName)) continue;
 		bound.add(propName);
+		if (propName === rest?.restName) {
+			const taken = [...rest.destructuredNames].map((name, at) => `${JSON.stringify(name)}:_${String(at)},`);
+			lines.push(`const ${propName}=(({${taken.join('')}...rest})=>rest)(${CONTEXT}.read("prop:props")??{});`);
+			continue;
+		}
 		lines.push(`const ${propName}=${CONTEXT}.read(${JSON.stringify(`prop:${propName}`)});`);
 	}
 	lines.push(

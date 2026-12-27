@@ -25,6 +25,7 @@ import { globalEventAttribute, isEventAttribute, normalizeEventName } from '../.
 import { getIdentifierName, ownReturns, type FunctionNode } from '../../ast/nodes.ts';
 import { componentExportNames } from '../../ast/component-exports.ts';
 import { expressionSource, sourceSpan } from '../../ast/source.ts';
+import { markAuthored, rememberAuthored } from '../../authored-positions.ts';
 import {
 	escapeAttribute,
 	escapeHtml,
@@ -66,6 +67,7 @@ import {
 	asyncArmOrderDiagnostic,
 	asyncCatchWithoutTryDiagnostic,
 	branchElseSpellingDiagnostic,
+	htmlCommentShownDiagnostic,
 	idrefElementHandleIdConflictDiagnostic,
 } from './diagnostics.ts';
 import { isCssAnchorAttribute, isIdrefAttribute } from './idref-attributes.ts';
@@ -512,6 +514,7 @@ function emitNode(
 	if (isStaticTextNode(node)) {
 		const text = staticTextValue(node);
 		if (!text) return 0;
+		if (node.type === 'JSXText') warnOfHtmlComments(node, context);
 		return appendText(builder, path, text);
 	}
 
@@ -734,6 +737,20 @@ function emitNode(
 	let spreadClassResidue: SemanticMarkupResidue | null = null;
 	// A textarea ignores a value attribute: its text content is the value it shows.
 	let textareaValue: JSXAttribute | null = null;
+	// Nor does a select's name its option: a spread leaves the value of either to its content.
+	const tag = tagName.toLowerCase();
+	const showsOnlyOption =
+		tag === 'select' &&
+		!(NATIVE_FACTS && context.nativeFacts) &&
+		!declaredAttributeNames.includes('multiple') &&
+		holdsOnePlainOption(node);
+	const showsSpreadValue =
+		!(NATIVE_FACTS && context.nativeFacts) &&
+		spreadCount === 1 &&
+		!declaredAttributeNames.includes('value') &&
+		((tag === 'select' && !showsOnlyOption) ||
+			(tag === 'textarea' && node.children.every((child) => isIgnorableStaticTextNode(child))));
+	let spreadValue: Extract<MarkupValue, { readonly source: string }> | null = null;
 	const ownedGlobalEvents = globalEventOwnerValue(elementAttributes);
 	if (ownedGlobalEvents)
 		append(builder, ` ${PROTOCOL_GLOBAL_EVENT_OWNER_ATTRIBUTE}="${ownedGlobalEvents}"`);
@@ -758,6 +775,17 @@ function emitNode(
 				spreadClassResidue = memberResidue(residue, 'class');
 				if (spreadClassResidue && !excludeNames.includes('class')) excludeNames.push('class');
 			}
+			if (showsOnlyOption && !excludeNames.includes('value')) excludeNames.push('value');
+			else if (showsSpreadValue && !excludeNames.includes('value')) {
+				const value = memberResidue(residue, 'value');
+				if (value) {
+					excludeNames.push('value');
+					spreadValue = {
+						source: `(${expressionSource(attribute.argument, context.source)})?.value`,
+						...residueValue(value, repeat),
+					};
+				}
+			}
 			addSlot(builder, {
 				kind: 'spread-attributes',
 				coordinate: { kind: 'child-index', path },
@@ -770,6 +798,7 @@ function emitNode(
 				...(spreadClassResidue && context.styleScopeClass
 					? { leadingClass: context.styleScopeClass }
 					: {}),
+				...(spreadValue ? { showsValue: true as const } : {}),
 			});
 			continue;
 		}
@@ -875,13 +904,23 @@ function emitNode(
 		} else appendStaticAttribute(builder, path, 'class', context.styleScopeClass);
 	}
 	context.styleScopeClass = componentScopeClass;
-	const tag = tagName.toLowerCase();
 	if (tag === 'option' && !declaredAttributeNames.includes('selected'))
 		emitSelectedOption(node, elementAttributes, path, builder, context, repeat);
 	append(builder, '>');
 	const enclosingSelectValue = context.selectValue;
-	if (tag === 'select') context.selectValue = selectValue(elementAttributes, context, repeat, builder.componentName);
+	if (tag === 'select')
+		context.selectValue = spreadValue
+			? spreadValue
+			: selectValue(elementAttributes, context, repeat, builder.componentName);
 	if (textareaValue) emitTextareaValue(textareaValue, path, builder, context, repeat);
+	else if (spreadValue && tag === 'textarea')
+		addSlot(builder, {
+			kind: 'attribute',
+			name: 'value',
+			coordinate: { kind: 'child-index', path },
+			residue: spreadValue.residue,
+			alwaysPresent: true,
+		});
 	else if (tagName === 'script') emitScriptBody(node, path, builder, context, repeat);
 	else {
 		const enclosingDetached = context.inDetachedContent;
@@ -1027,11 +1066,30 @@ function markupValue(
 			residue.kind === 'authored-expression'
 				? residue.source
 				: expressionSource(expression, context.source),
-		residue,
-		repeatId: repeat?.id ?? null,
-		readsRow: residue.kind !== 'graph-read',
-		...(repeat ? { itemName: repeat.itemName } : {}),
+		...residueValue(residue, repeat),
 	};
+}
+
+const residueValue = (
+	residue: SemanticMarkupResidue,
+	repeat: { readonly id: string; readonly itemName: string } | null,
+) => ({
+	residue,
+	repeatId: repeat?.id ?? null,
+	readsRow: residue.kind !== 'graph-read',
+	...(repeat ? { itemName: repeat.itemName } : {}),
+});
+
+// A select with nothing else to show shows its only option, whatever value it is given. Written while that option's
+// text is still the old one, the value would leave the select blank.
+function holdsOnePlainOption(select: JSXElement): boolean {
+	const [option, ...others] = select.children.filter((child) => !isIgnorableStaticTextNode(child));
+	return (
+		others.length === 0 &&
+		option?.type === 'JSXElement' &&
+		getElementTagName(option) === 'option' &&
+		option.openingElement.attributes.length === 0
+	);
 }
 
 // HTML names an option by its value attribute, else by its text with whitespace stripped and collapsed.
@@ -1113,6 +1171,12 @@ function emitSelectedOption(
 				}
 			: {}),
 	});
+}
+
+// Read from the source: an author who writes `&lt;!--` means the characters.
+function warnOfHtmlComments({ start, end }: Node, { source, filename, graph }: CollectionContext): void {
+	for (let at = source.indexOf('<!--', start); at >= 0 && at < end; at = source.indexOf('<!--', at + 4))
+		graph.diagnostics.push(htmlCommentShownDiagnostic({ filename, start: at, end: at + 4 }));
 }
 
 // The parser hands a script body over as raw JSXText, braces and all: literal
@@ -1546,6 +1610,14 @@ function expressionResidue(
 	attributeName?: string,
 ): SemanticMarkupResidue {
 	const source = expressionSource(expression, context.source);
+	const { authoredTexts } = context.graph;
+	if (authoredTexts)
+		rememberAuthored(
+			authoredTexts,
+			source,
+			expression.start,
+			markAuthored(source, expression.start, context.source),
+		);
 	const residue = sourceResidue(
 		source,
 		sourceSpan(expression, context.filename),

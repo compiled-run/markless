@@ -8,17 +8,24 @@ import { expect, test, vi } from 'vitest';
 import { writeCompressedCopies } from '../../src/vite/compress-host.ts';
 import { PUBLIC_BROTLI_QUALITY } from '../../src/vite/nitro-compressed-assets.ts';
 
-const brotlis = vi.hoisted(() => ({ running: 0, most: 0 }));
+// With `together` set, each brotli is held until that many run; then one more has time to start before they go on.
+const brotlis = vi.hoisted(() => ({ running: 0, most: 0, together: 0, held: [] as (() => void)[] }));
 vi.mock('node:zlib', async (original) => {
 	const zlib = await original<{ brotliCompress: typeof brotliCompress }>();
 	return {
 		...zlib,
 		brotliCompress: (bytes: InputType, options: BrotliOptions, done: CompressCallback) => {
 			brotlis.most = Math.max(brotlis.most, ++brotlis.running);
-			zlib.brotliCompress(bytes, options, (error, copy) => {
-				brotlis.running--;
-				done(error, copy);
-			});
+			const compress = () =>
+				zlib.brotliCompress(bytes, options, (error, copy) => {
+					brotlis.running--;
+					done(error, copy);
+				});
+			if (brotlis.most > brotlis.together) return compress();
+			if (brotlis.held.push(compress) === brotlis.together)
+				setTimeout(() => {
+					for (const go of brotlis.held.splice(0)) go();
+				}, 50);
 		},
 	};
 });
@@ -103,14 +110,16 @@ test('the copies are the ones Nitro writes itself, for every kind of file', asyn
 test('no more files are compressed at once than the machine has cores', async () => {
 	const folder = await mkdtemp(join(tmpdir(), 'markless-at-once-'));
 	const cores = vi.spyOn(navigator, 'hardwareConcurrency', 'get').mockReturnValue(3);
-	brotlis.most = 0;
+	Object.assign(brotlis, { most: 0, together: 3 });
 	try {
-		for (let n = 0; n < 40; n++) await writeFile(join(folder, `${n}.js`), 'x'.repeat(2048));
+		// A multiple of three, so every group fills up.
+		for (let n = 0; n < 9; n++) await writeFile(join(folder, `${n}.js`), 'x'.repeat(2048));
 		await writeCompressedCopies(folder, PUBLIC_BROTLI_QUALITY);
 		expect(brotlis.most).toBe(3);
-		expect((await readdir(folder)).length).toBe(120);
+		expect((await readdir(folder)).length).toBe(27);
 	} finally {
 		cores.mockRestore();
+		brotlis.together = 0;
 		await rm(folder, { recursive: true, force: true });
 	}
 });
