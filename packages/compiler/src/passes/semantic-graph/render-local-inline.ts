@@ -296,7 +296,9 @@ function inlineWithin(
 						const next = new Set([...inlining, symbolId]);
 						const inner =
 							scriptValue(symbolId, state, definitions, names, catches, next, options) ??
-							inlineWithin(definition, state, definitions, names, catches, next, options);
+							(local.rewritten
+								? ({ kind: 'render-local', name } as const)
+								: inlineWithin(definition, state, definitions, names, catches, next, options));
 						const value =
 							'source' in inner && local.pattern
 								? patternValue(name, inner.source, local.pattern, state)
@@ -364,16 +366,22 @@ function inlineWithin(
 
 const scriptsByBody = new WeakMap<Node, ReadonlyArray<BodyScript>>();
 
-// The script behind a body local that changes after it is declared.
+const isStatementBlock = (node: Node) =>
+	node.type === 'JSXCodeBlock' || node.type === 'BlockStatement';
+
+// A branch or a row holds the element it draws among its statements.
+const isDrawn = (statement: Node): boolean =>
+	is.JSX(statement.type === 'ExpressionStatement' ? statement.expression : statement);
+
+// The script behind a local of a component, branch or row that changes after it is declared.
 function scriptOf(symbolId: number, state: WalkState): BodyScript | undefined {
 	const semantic = state.semantic();
 	const binding = semantic.bindings[symbolId]!;
 	const declared = binding.declarations[0]!;
-	if (inNestedTemplate(declared.start, state)) return undefined;
-	const block = [...semantic.ancestors(declared)].find((node) => node.type === 'JSXCodeBlock');
+	const block = [...semantic.ancestors(declared)].find(isStatementBlock);
 	if (!block) return undefined;
 	let scripts = scriptsByBody.get(block);
-	if (!scripts) scriptsByBody.set(block, (scripts = bodyScripts(block.body, semantic)));
+	if (!scripts) scriptsByBody.set(block, (scripts = bodyScripts(block.body.filter((node) => !isDrawn(node)), semantic)));
 	return scripts.find(({ declares }) => declares.includes(binding));
 }
 
@@ -1040,6 +1048,8 @@ type LocalKind =
 			readonly init: Node;
 			readonly named?: boolean;
 			readonly pattern?: Node;
+			/** Written again after its declaration, so only the script behind it gives its value. */
+			readonly rewritten?: true;
 	  };
 
 // What a component-body local is, from its declaration: a graph cell declared later in the
@@ -1126,7 +1136,10 @@ function classifyDeclaration(
 	if (inlineFunctions && constant && isFunctionNode(init)) return { kind: 'definition', init };
 	if (isFunctionNode(init) || isClassInstanceValue(init, state.semantic))
 		return { kind: 'capture-owned' };
-	return constant ? { kind: 'definition', init: declaring.init } : { kind: 'opaque' };
+	if (constant) return { kind: 'definition', init: declaring.init };
+	return nested && !refuseLets && scriptOf(binding.id, state)
+		? { kind: 'definition', init: declaring.init, rewritten: true }
+		: { kind: 'opaque' };
 }
 
 const contains = (outer: Node, inner: Node): boolean =>
