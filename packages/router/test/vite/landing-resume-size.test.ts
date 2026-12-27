@@ -114,6 +114,10 @@ describe('the code a landing page loads to resume', () => {
 			const browser = await browserType.launch();
 			try {
 				const page = await browser.newPage();
+				// WebKit reports no connection, so files that arrive slowly on a busy machine would turn loading ahead off.
+				await page.addInitScript(() =>
+					Object.defineProperty(navigator, 'connection', { value: { effectiveType: '4g' } }),
+				);
 				const scripts: string[] = [];
 				page.on('request', (request) => {
 					if (request.resourceType() === 'script') scripts.push(request.url());
