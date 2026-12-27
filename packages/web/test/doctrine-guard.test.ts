@@ -72,8 +72,6 @@ const RUNTIME_MOUNT_SCAN_ALLOWLIST: Readonly<Record<string, string>> = {
 		'The pinned locator census walks elements in the compiler-recorded DOM order fns/dom-order shares.',
 	'packages/web/src/resume-stream-patches.ts :: const query = root.ownerDocument?.querySelectorAll?.bind(root.ownerDocument);':
 		'Streamed-patch adoption selects inert patch scripts emitted by the server.',
-	'packages/web/src/resume-types.ts :: readonly querySelectorAll?: (selector: string) => Iterable<ResumeDomHostElement>;':
-		'The resume host-document surface declares the narrow script-query capability it consumes.',
 	'packages/web/src/resume.ts :: const live = start?.nodeType === 8 && end?.nodeType === 8;':
 		'Async-boundary adoption validates caller-supplied live comment anchors.',
 	'packages/web/src/fns/dom-order.ts :: const w = document.createTreeWalker(r, 129);':

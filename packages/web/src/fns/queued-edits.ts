@@ -14,7 +14,9 @@ export function installMarklessQueuedEdits(): void {
 	fieldLands = savedEdits.lands;
 	Object.defineProperty(savedEdits, 'lands', {
 		get: () => landsBesideQueued,
-		set: (lands: Lands) => (fieldLands = lands),
+		set: (lands: Lands) => {
+			fieldLands = lands;
+		},
 	});
 }
 

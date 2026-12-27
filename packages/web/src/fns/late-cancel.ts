@@ -1,9 +1,10 @@
 import type { RuntimeGraph } from '@markless/runtime';
 import { marklessControlEditsRead } from '../control-edit-hold.ts';
-import { runSyncPolicyActions } from '../inline/sync-policy-core.ts';
+import { runSyncPolicyActions, type SyncPolicyGraph } from '../inline/sync-policy-core.ts';
 import { getAlreadyResumedPayload } from '../payload-resume-registry.ts';
 import { marklessElementAt, pageCommentCensus } from '../resume-anchor-census.ts';
 import { boundaryArmRecordSet, materializeArmRecords } from '../resume-arm-records.ts';
+import type { SsrRenderOutput } from '../render-to-string.ts';
 import type {
 	ResumeArmRange,
 	ResumeArmRecordSet,
@@ -24,7 +25,25 @@ type Press = {
 	readonly graph: RuntimeGraph;
 	readonly runtime: Resumed['runtime'];
 };
-type Root = ResumeDomElement & { __marklessArmRegistering?: Set<ResumeArmRegistration> };
+type View = Pick<Resumed['decoded']['view'], 'asyncBoundaries' | 'branches' | 'keyedRepeats'>;
+/** What a page the browser drew leaves on its root: how it was drawn until its runtime starts, then the runtime. */
+type Drawn =
+	| {
+			readonly view: View;
+			readonly graph: RuntimeGraph;
+			readonly runtime: Resumed['runtime'];
+			/** Makes the page's root listen for an event type, which it otherwise does once the block is wired. */
+			readonly listen?: (eventName: string) => void;
+	  }
+	| {
+			readonly view: View;
+			readonly graph: SyncPolicyGraph;
+			readonly runtime?: undefined;
+			readonly anchors: NonNullable<SsrRenderOutput['structure']>['anchors'] | undefined;
+	  };
+export type BrowserDrawnRoot = { __marklessDrawn?: Drawn };
+type Root = ResumeDomElement &
+	BrowserDrawnRoot & { __marklessArmRegistering?: Set<ResumeArmRegistration> };
 type ArmRecords = ReturnType<typeof materializeArmRecords>;
 type Addressed = Pick<ResumeEventRecord, 'eventName' | 'syncPolicy'> & {
 	readonly hostPath: ReadonlyArray<number>;
@@ -48,13 +67,15 @@ export function hearLateCancels(eventNames: ReadonlyArray<string>): void {
 function hear(event: Event): void {
 	const { target } = event;
 	if (!isElement(target)) return;
-	// The page's root is the element the runtime has a resumed page for.
+	// The page's root is the element that holds what the runtime resumed or the browser drew.
 	let root: Root | null | undefined = target;
-	let resumed: ReturnType<typeof getAlreadyResumedPayload>;
-	while (root && !(resumed = getAlreadyResumedPayload(root))) root = root.parentElement;
-	if (!root || !resumed) return;
-	const { graph, runtime } = resumed;
-	const { asyncBoundaries, branches = [], keyedRepeats = [] } = resumed.decoded.view;
+	let page: Drawn | undefined;
+	while (root && !(page = pageAt(root))) root = root.parentElement;
+	if (!root || !page) return;
+	if (!page.runtime)
+		return cancel(drawnRowCancel(root, page, target, event.type), page.graph, event);
+	const { graph, runtime } = page;
+	const { asyncBoundaries, branches = [], keyedRepeats = [] } = page.view;
 	const press: Press = { target, eventName: event.type, root, graph, runtime };
 	const shown = branches.flatMap(({ id }) => runtime.getBranch(id) ?? []);
 	holdFlip(root, shown, target, graph.pendingFlush?.());
@@ -64,9 +85,52 @@ function hear(event: Event): void {
 		first([...shown, ...asyncBoundaries.flatMap(({ id }) => runtime.getAsyncBoundary(id) ?? [])], (range) =>
 			armCancel(range, undefined, press),
 		);
+	// The press is still on its way down to the root.
+	if (policy) page.listen?.(event.type);
+	cancel(policy, graph, event);
+}
+
+function pageAt(root: Root): Drawn | undefined {
+	if (root.__marklessDrawn) return root.__marklessDrawn;
+	const resumed = getAlreadyResumedPayload(root);
+	return (
+		resumed && { view: resumed.decoded.view, graph: resumed.graph, runtime: resumed.runtime }
+	);
+}
+
+function cancel(policy: Policy, graph: SyncPolicyGraph, event: Event): void {
 	if (!policy) return;
 	marklessControlEditsRead(event);
 	runSyncPolicyActions(cancelsOf(policy), graph, event as never);
+}
+
+/** The cancel in the `@if` of a row as the browser first drew it: the render noted which arm each row shows, in page order. */
+function drawnRowCancel(
+	root: Root,
+	{ view, anchors = [] }: Extract<Drawn, { readonly runtime?: undefined }>,
+	target: ResumeDomElement,
+	eventName: string,
+): Policy {
+	const comments = pageCommentCensus({ childNodes: root.childNodes });
+	return first(view.keyedRepeats ?? [], ({ id, rowEvents, rowTemplate }) =>
+		first(rowEvents, ({ arm, hostPath, syncPolicy, ...event }) => {
+			const branch = arm && rowTemplate?.branchSlots?.[arm.slot];
+			if (!branch || !syncPolicy || event.eventName !== eventName) return undefined;
+			const anchorId = id.slice(0, id.lastIndexOf('repeat:')) + branch.branchId;
+			const drawn = anchors.filter((anchor) => anchor.id === anchorId);
+			const starts = comments.filter(({ data }) => data === `markless:branch:${anchorId}`);
+			const ends = comments.filter(({ data }) => data === `/markless:branch:${anchorId}`);
+			for (const [at, startAnchor] of starts.entries()) {
+				if (drawn[at]?.arm !== arm.arm) continue;
+				const host = marklessElementAt(
+					{ childNodes: nodesBetween({ startAnchor, endAnchor: ends[at]! }) },
+					hostPath,
+				);
+				if (host?.contains?.(target)) return syncPolicy;
+			}
+			return undefined;
+		}),
+	);
 }
 
 /** Only the cancels: a press stopped here, above the page's root, would never reach the handler that stops it. */

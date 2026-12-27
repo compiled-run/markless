@@ -155,6 +155,26 @@ export function soleDefinition(
 		: null;
 }
 
+type ModuleOrigin = { readonly specifier: string; readonly name: string };
+
+/** The module an export passes on a name of, and that name: `*` for the whole module; undefined for one this module declares. */
+export function exportOrigin(
+	{ fromName, kind, local, specifier }: ModuleSemantics['exports'][number],
+	semantic: ModuleSemantics,
+): ModuleOrigin | undefined {
+	if (specifier !== null) return { specifier, name: kind === 'reExport' ? (fromName ?? '*') : '*' };
+	return local ? importOrigin(local, semantic) : undefined;
+}
+
+/** The module a name is imported from, and what it is called there: `*` for the whole module. */
+export function importOrigin(
+	binding: ModuleBinding,
+	semantic: ModuleSemantics,
+): ModuleOrigin | undefined {
+	const entry = semantic.imports.find(({ local, typeOnly }) => local === binding && !typeOnly);
+	return entry && { specifier: entry.specifier, name: entry.kind === 'named' ? (entry.name ?? '*') : '*' };
+}
+
 /** The class declaration a name stands for; null for any other binding. */
 export function declaredClass(
 	{ declarations: [name] }: ModuleBinding,

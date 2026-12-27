@@ -237,6 +237,9 @@ const virtualEntryFiles = {
 	[ROUTE_HREF_ID]: 'route-href.ts',
 } as const;
 
+// Loads Nitro's typing of `nitro` in the app's Vite config: the type build drops an import that names nothing.
+export type { NitroPluginConfig } from 'nitro/vite';
+
 export interface MarklessRouterOptions {
 	// 'hash' routes by location.hash paths (#/r/x -> route /r/x) for apps whose
 	// URLs live in the fragment; 'path' (default) routes by pathname.

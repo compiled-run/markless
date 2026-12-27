@@ -517,7 +517,7 @@ function patchFetch(): void {
 		const url = request?.url ?? String(input);
 		if (READS.has(method) || !sameOrigin(url)) return response;
 		if (typeof __MARKLESS_PAGE_SAVES__ !== 'undefined' && __MARKLESS_PAGE_SAVES__) {
-			const page = document as unknown as Record<string, Promise<unknown>>;
+			const page = document as Document & Record<string, Promise<unknown>>;
 			page[PAGE_SAVES] = Promise.allSettled([page[PAGE_SAVES], response]).then(() => {});
 		}
 		if (recipe) writerRuns.add(recipe);

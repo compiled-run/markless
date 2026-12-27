@@ -59,7 +59,9 @@ function el(tagName: string, children: Node[] = []): Node {
 	adopt(node, children);
 	Object.defineProperty(node, 'textContent', {
 		get: () => textOf(node),
-		set: (data: string) => adopt(node, [txt(data)]),
+		set: (data: string) => {
+			adopt(node, [txt(data)]);
+		},
 	});
 	node.getAttribute = (name) => node.attributes![name] ?? null;
 	node.setAttribute = (name, value) => (node.attributes![name] = value);

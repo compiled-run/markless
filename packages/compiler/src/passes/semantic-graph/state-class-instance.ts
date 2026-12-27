@@ -20,9 +20,9 @@ import {
 import { isClassInstanceValue } from './collect-state.ts';
 import { rowItemRead } from './row-item-read.ts';
 import { bindingDeclaredAt, declaredClass, soleDefinition, type ModuleBinding, type ModuleSemantics } from './shared-ast.ts';
-import type { AssignedClassInstance, WalkState } from './types.ts';
+import type { AssignedClassInstance, ImportedExport, WalkState } from './types.ts';
 
-type ClassNode = ClassDeclaration | ClassExpression;
+export type ClassNode = ClassDeclaration | ClassExpression;
 
 /** The class instances a state() initializer spells: the whole value, root array elements, and object fields. */
 export function stateClassInstances(
@@ -100,10 +100,19 @@ export function assignedInstanceMethodCall(
 				({ declaration }) =>
 					isMutatingCollectionMethod(method) ||
 					(declaration?.type === 'ImportedExport'
-						? importedExportFacts(declaration, state)?.changingMethods?.includes(method) === true
+						? importedMethodChangesInstance(declaration, method, state)
 						: declaration !== null && methodChangesInstance(declaration, method, state.semantic())),
 			),
 	);
+}
+
+function importedMethodChangesInstance(
+	declaration: ImportedExport,
+	method: string,
+	state: WalkState,
+): boolean {
+	const facts = importedExportFacts(declaration, state);
+	return !!facts && 'changingMethods' in facts && facts.changingMethods?.includes(method) === true;
 }
 
 type InstancesOf<Instance> = (binding: SemanticGraphBinding) => ReadonlyArray<Instance> | undefined;

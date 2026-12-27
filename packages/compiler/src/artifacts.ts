@@ -922,6 +922,8 @@ export type ModuleGraphInterfaceArtifact = {
 			readonly blockCancels?: ReadonlyArray<string>;
 			/** This component or one it renders resolves a shared() instance that outlives the page. */
 			readonly liveShared?: true;
+			/** This component or one it renders has a `@for`. */
+			readonly rows?: true;
 			/** This component's module, or the module of one it renders, has a shared() definition, or may have one. */
 			readonly holdsShared?: true;
 			/** This component or one it renders has an async value the page asks its own address for after a save. */
@@ -1669,7 +1671,32 @@ export type FunctionParameterWrites = {
 	readonly changingMethods?: ReadonlyArray<string>;
 };
 
-export type ModuleFunctionWrites = Readonly<Record<string, FunctionParameterWrites>>;
+/** The functions and classes an exported object or list holds, by the name each is read under. */
+export type HeldFunctions = { readonly members: ModuleFunctionWrites };
+
+export type ModuleFunctionWrites = {
+	readonly [name: string]: FunctionParameterWrites | HeldFunctions;
+};
+
+/** An export that stands for one of another module: `name` is `*` for all of it, `path` the members read below it. */
+export type PassedOnExport = {
+	readonly from: { readonly specifier: string; readonly name: string };
+	readonly path?: ReadonlyArray<string>;
+};
+
+export type UnlinkedFunctionExport =
+	| FunctionParameterWrites
+	| PassedOnExport
+	| { readonly members: { readonly [name: string]: UnlinkedFunctionExport } };
+
+/** The functions and classes a module exports, as far as its own source tells. */
+export type ModuleFunctionExports = {
+	readonly writes: ModuleFunctionWrites;
+	/** Exports that are, or hold, something another module declares. */
+	readonly passedOn: { readonly [name: string]: UnlinkedFunctionExport };
+	/** The modules of each `export *`. */
+	readonly passedOnWhole: ReadonlyArray<string>;
+};
 
 /** State handed to a function call that changes it in place before the call returns. */
 export type PassedStateWrite = {
@@ -3631,6 +3658,8 @@ export type ArmEscalationCandidate = {
 	readonly seedsShared?: true;
 	/** An arm shows an async value that outlives it, which a save made while the arm is closed leaves to ask again when it opens. */
 	readonly showsKeptAsync?: true;
+	/** An arm draws `@for` rows, which the flip notes the state of until they are wired. */
+	readonly drawsRows?: true;
 	/** The arms with no content, which the flip shows without rendering the page. */
 	readonly emptyArms?: ReadonlyArray<number>;
 	/** The test reads only props, so the flip runs for whichever instance's caller changed one, in a keyed row included. */
@@ -3846,6 +3875,8 @@ export type RuntimeDemandMapArtifact = {
 	readonly unbuiltRows?: true;
 	/** The components of this module with an `@if` arm that the browser renders and that can root a component with `shared()` state: where a caller hands one a value it follows, the flip must still reach the page's graph; absent otherwise. */
 	readonly armWidgets?: ReadonlyArray<string>;
+	/** An `@if`, a `@try` or a row of this module, or of one it renders, holds a handler that cancels an event which can lose the page, so a page the browser draws must be found from its root at the press; absent otherwise. */
+	readonly blockCancels?: true;
 	/** Component rows whose list only props decide: `map` holds in place of this one while no caller changes the props `owners` name, which the build checks across every caller. Only the build-time pack planner reads it; absent otherwise. */
 	readonly propDecidedRows?: {
 		readonly owners: ReadonlyArray<{ readonly componentName: string; readonly props: ReadonlyArray<string> }>;

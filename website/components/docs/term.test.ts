@@ -3,8 +3,9 @@ import { renderToString, type SsrRenderable } from '@markless/core';
 import { describe, expect, it } from 'vitest';
 import Subtitle from './subtitle.tsui';
 import Term from './term.tsui';
-import TermParagraph from './term-paragraph.tsui';
-import { GLOSSARY, PICTURES, PLACES } from './term-glossary.ts';
+import PinballLine from './pinball-line.tsui';
+import { PINBALL } from './pinball-terms.ts';
+import { GLOSSARY, PLACES } from './term-glossary.ts';
 import { drawing } from './term-ink.ts';
 import { splitTerms } from './term-split.ts';
 import { spriteArt } from '../figures/ink/sprite.ts';
@@ -27,7 +28,7 @@ describe('Term', () => {
 	});
 
 	it('defines every glossary word in one plain sentence', () => {
-		const pictured = Object.entries(PICTURES).map(([word, entry]) => [word, entry.caption] as const);
+		const pictured = Object.entries(PINBALL).map(([word, entry]) => [word, entry.caption] as const);
 		for (const [word, caption] of [...Object.entries(GLOSSARY), ...pictured]) {
 			expect(caption.length, word).toBeLessThan(120);
 			expect(caption.trim().endsWith('.'), word).toBe(true);
@@ -79,9 +80,9 @@ describe('Term', () => {
 	});
 
 	it('shows a word from an example with that example\'s own drawing, in each of its poses, and no glossary link', async () => {
-		for (const [word, { caption, picture }] of Object.entries(PICTURES)) {
+		for (const [word, { caption, picture }] of Object.entries(PINBALL)) {
 			expect(readFileSync(new URL('../../public' + picture.src, import.meta.url), 'utf8'), word).toMatch(/^<svg/);
-			const html = await render(Term, { word });
+			const html = await render(Term, { word, caption, picture });
 			expect(html).toContain(caption);
 			expect(html.match(new RegExp(`<img[^>]*src="${picture.src}"`, 'g')), word).toHaveLength(picture.poses.length);
 			for (const pose of picture.poses) expect(html).toContain(`>${pose.label}</span>`);
@@ -96,9 +97,9 @@ describe('Term', () => {
 
 	it('names the plunger and the flipper on the pinball table', async () => {
 		const elements = readFileSync(new URL('../../pages/build/elements.mdx', import.meta.url), 'utf8');
-		expect(elements).toContain('<TermParagraph text="Pull the plunger, then press a flipper as the ball reaches it." terms="plunger flipper" />');
-		for (const word of ['plunger', 'flipper']) expect(elements).toContain(`url(${PICTURES[word]!.picture.src})`);
-		const html = await render(TermParagraph, { text: 'Pull the plunger, then press a flipper as the ball reaches it.', terms: 'plunger flipper' });
+		expect(elements).toContain('<PinballLine />');
+		for (const word of ['plunger', 'flipper']) expect(elements).toContain(`url(${PINBALL[word]!.picture.src})`);
+		const html = await render(PinballLine, {});
 		expect(html).toContain('role="paragraph"');
 		expect(html.match(/aria-controls=/g)).toHaveLength(2);
 		expect(html.replace(/<div[^>]*hidden[\s\S]*?<\/div>/g, '').replace(/<[^>]*>/g, '')).toContain('Pull the plunger, then press a flipper as the ball reaches it.');
@@ -108,7 +109,7 @@ describe('Term', () => {
 		const html = await render(Term, { word: 'resume' });
 		expect(html).toMatch(/<span class="ink-sheet[^"]*" data-ink="term-resume" aria-hidden="true"><\/span>/);
 		expect(html).toMatch(/class="sketch none[" ]/);
-		expect(await render(Term, { word: 'plunger' })).not.toContain('ink-sheet');
+		expect(await render(Term, { word: 'plunger', ...PINBALL.plunger })).not.toContain('ink-sheet');
 	});
 
 	it('underlines the word with a dotted ink line', () => {
@@ -126,7 +127,7 @@ describe('Term', () => {
 	it('draws with filled ink only: no filters, patterns, hrefs or dy', () => {
 		const drawing = source.slice(source.indexOf('<svg'), source.indexOf('</svg>'));
 		expect(drawing.length).toBeGreaterThan(100);
-		expect(drawing).not.toMatch(/<(filter|pattern)\b|\bhref=(?!\{INK \+ )|\bdy=/);
+		expect(drawing).not.toMatch(/<(filter|pattern)\b|\bhref=(?!\{sheet \+ )|\bdy=/);
 		for (const sketch of [sketches.elements, sketches.events]) {
 			expect(sketch.ink.length).toBeGreaterThan(500);
 			expect(sketch.pink).toMatch(/^M/);
