@@ -1,8 +1,8 @@
 // The components some caller decides otherwise compile again inside the client build, and nothing else does.
 // Apart from the transform's half: the docs site compiles in the browser, where nothing here can run.
-import { isDeepStrictEqual } from 'node:util';
 import { refusedChildReads } from '../child-server-reads.ts';
 import type { ChangingProps, ChildReadRefusal } from '../prop-flow.ts';
+import { sameValue } from '../same-value.ts';
 import type { CallerDecided, ClientCompile, CompiledRequest } from './caller-decided.ts';
 import type { MarklessHookContext } from './hook-context.ts';
 
@@ -24,7 +24,9 @@ export async function relinkCallerDecided(
 	const context = compiles.find((compile) => !compile.delivered)?.context;
 	while (!busy && context) {
 		const changing = propFlow.changingProps();
-		const refused = await refusedChildReads(context, propFlow, ctx.getRoot(), false);
+		const refused = await refusedChildReads(context, propFlow, ctx.getRoot(), false, (file) =>
+			ctx.sources.textOf(context, file),
+		);
 		const affected = new Set([...changing.keys(), ...refused.map((read) => read.source)]);
 		const { changingProps, childServerReads } = internalOptions;
 		const known = { changingProps: new Map(changingProps), refused: childServerReads?.refused ?? [] };
@@ -33,7 +35,7 @@ export async function relinkCallerDecided(
 			refused: mergeRefusals(known.refused, refused),
 		};
 		// What a compile did not settle, another one of the same input will not either.
-		if (affected.size === 0 || isDeepStrictEqual(known, next)) break;
+		if (affected.size === 0 || sameValue(known, next)) break;
 		internalOptions.changingProps = next.changingProps;
 		internalOptions.childServerReads = { refused: next.refused };
 		const derived = changing.size > 0 ? await prepare() : undefined;
@@ -62,8 +64,8 @@ async function compileAgain(
 		for (const compile of compiles) {
 			const before = compile.result;
 			compile.result = await compile.again();
-			if (affected.has(source) || !isDeepStrictEqual(facts(before), facts(compile.result))) changed.add(source);
-			if (compile.delivered && !isDeepStrictEqual(shipped(before), shipped(compile.result))) kept = false;
+			if (affected.has(source) || !sameValue(facts(before), facts(compile.result))) changed.add(source);
+			if (compile.delivered && !sameValue(shipped(before), shipped(compile.result))) kept = false;
 		}
 	}
 	return kept;
