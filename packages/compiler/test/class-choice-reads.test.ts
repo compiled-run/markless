@@ -11,7 +11,6 @@ export default function Page() @{
 	let order = state({ paid: false });
 	const open = () => on;
 	const named = (name) => name + on;
-	const mark = on ? 'x' : '';
 	<main><b ${attribute}>x</b><button onClick={() => { on = !on; order = { paid: on }; }}>Turn</button></main>
 }
 `,
@@ -30,15 +29,9 @@ for (const chosen of ['open()', '!open()', 'open() && on', "named('a')", 'order?
 		});
 	});
 
-test('a class chosen by a const over state is updated as a whole value', async () => {
-	const { diagnostics, targets } = await compile("class={mark ? 'yes' : 'no'}");
-	expect(diagnostics).toEqual([]);
-	expect(targets).toEqual([{ kind: 'class' }]);
-});
-
 for (const attribute of ['title', 'style', 'hidden', 'data-open', 'aria-label'])
 	test(`${attribute} follows the same tests`, async () => {
-		for (const chosen of ['open()', 'order?.paid', 'mark']) {
+		for (const chosen of ['open()', 'order?.paid']) {
 			const { diagnostics, targets } = await compile(`${attribute}={${chosen} ? 'yes' : 'no'}`);
 			expect(diagnostics).toEqual([]);
 			expect(targets).toHaveLength(1);

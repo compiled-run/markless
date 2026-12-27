@@ -1876,24 +1876,18 @@ function collectAttribute(
 	if (conditionalClass) {
 		// A test that is not a plain graph read resolves to no graph node later, so
 		// without this computed the whole record is dropped and the class never moves.
-		const testComposite = attributeComposite(conditionalClass.test, state);
-		// A const over state is put in place only inside a larger expression.
-		const whole = testComposite ? null : liftRenderLocalComposite(expressionValue!, state, TEMPLATE_READ_OPTIONS);
-		const composite = testComposite ?? whole;
-		const read = whole ? expressionValue! : conditionalClass.test;
-		collectRowLocalReads(expressionValue!, state);
+		const composite = attributeComposite(conditionalClass.test, state);
+		if (expressionValue) collectRowLocalReads(expressionValue, state);
 		state.graph.templateReads.push({
 			...rowScope(state),
 			hostNodeId,
-			...templateReadSource(composite, read, state),
-			...(NATIVE_FACTS ? expressionField(read, state) : {}),
-			sourceSpan: sourceSpan(read, state.filename),
-			target: whole
-				? bindingTargetForAttribute(attributeName, state.currentStyleScopeClass)
-				: conditionalClass.target,
+			...templateReadSource(composite, conditionalClass.test, state),
+			...(NATIVE_FACTS ? expressionField(conditionalClass.test, state) : {}),
+			sourceSpan: sourceSpan(conditionalClass.test, state.filename),
+			target: conditionalClass.target,
 			asyncBoundaryId: state.currentAsyncBoundaryId ?? undefined,
 			computedGraphNodeId: composite?.graphNodeId,
-			...unroutedReadNames(read, composite, state),
+			...unroutedReadNames(conditionalClass.test, composite, state),
 			componentName: state.currentComponentName ?? undefined,
 		});
 		walk(expressionValue, state);

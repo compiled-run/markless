@@ -8,7 +8,6 @@ export default function Page() @{
 	let rows = state([{ id: 'b' }]);
 	const open = () => on;
 	const chosen = (id: string) => id === name;
-	const mark = on ? 'x' : '';
 	<main>
 		<section>
 			<b data-at="helper" class={open() ? 'yes' : 'no'}>x</b>
@@ -17,7 +16,6 @@ export default function Page() @{
 			<b data-at="argument" class={chosen('b') ? 'yes' : 'no'}>x</b>
 			<b data-at="maybe" class={order?.paid ? 'yes' : 'no'}>x</b>
 			<b data-at="sure" class={on! ? 'yes' : 'no'}>x</b>
-			<b data-at="const" class={mark ? 'yes' : 'no'}>x</b>
 			<b data-at="direct" class={on ? 'yes' : 'no'}>x</b>
 		</section>
 		<ul>

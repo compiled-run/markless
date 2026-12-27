@@ -8,7 +8,7 @@ const shown = () =>
 	Object.fromEntries(
 		[...document.querySelectorAll<HTMLElement>('[data-at]')].map((place) => [place.dataset.at, place.className]),
 	);
-const PLACES = ['helper', 'not', 'both', 'argument', 'maybe', 'sure', 'const', 'direct', 'row'];
+const PLACES = ['helper', 'not', 'both', 'argument', 'maybe', 'sure', 'direct', 'row'];
 const every = (value: string) => Object.fromEntries(PLACES.map((place) => [place, value]));
 
 for (const [mode, open] of [
