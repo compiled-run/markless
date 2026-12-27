@@ -42,6 +42,7 @@ import {
 	repeatItemPattern,
 	rowBoundNames,
 } from './repeat-item-binding.ts';
+import { bodyHidesName, readsHidingName } from './row-body-names.ts';
 import type { WalkState } from './types.ts';
 import { NATIVE_FACTS, nativeCollectors } from './native-facts-flag.ts';
 
@@ -476,6 +477,11 @@ function itemKeyParts(
  * a child's prop and the text beside it read the row's name the same way.
  */
 export function repeatRowBindsName(source: string, state: WalkState): boolean {
+	return bodyHidesName(source, state) || repeatItemBindsName(source, state);
+}
+
+/** An enclosing `@for` names its item, its index or a destructured part of the item so. */
+export function repeatItemBindsName(source: string, state: WalkState): boolean {
 	if (state.currentKeyedRepeatScopeIds.length === 0) return false;
 
 	return state.currentKeyedRepeatScopeIds.some((scopeId) => {
@@ -505,7 +511,7 @@ export function readsShadowingRowItem(expression: Node, state: WalkState): boole
 		if (node.type !== 'Identifier') return;
 		const { name } = node;
 		if (resolvedSymbolAt(semantic, node.start) === null || !bindings.has(name)) return;
-		if (repeatRowBindsName(name, state)) shadowed = true;
+		if (readsHidingName(node, state) || repeatItemBindsName(name, state)) shadowed = true;
 		else graphBound = true;
 	});
 	return shadowed && !graphBound;
