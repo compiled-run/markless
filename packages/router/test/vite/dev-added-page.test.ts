@@ -26,7 +26,7 @@ beforeAll(async () => {
 	for (const pkg of ['core', 'router'])
 		await symlink(join(packagesRoot, pkg), join(root, 'node_modules/@markless', pkg), 'dir');
 	await symlink(resolve(packagesRoot, 'router/node_modules/nitro'), join(root, 'node_modules/nitro'), 'dir');
-	dev = await startFixtureDev(root, { watch: true });
+	dev = await startFixtureDev(root);
 });
 
 afterAll(async () => {
@@ -49,6 +49,7 @@ test('a page added while the dev server runs opens, also after a page file the r
 			const path = `/${file.replace(/\.\w+$/, '')}`;
 			expect(await status(path)).toBe(404);
 			await writeFile(join(root, 'pages', file), source);
+			dev.added(join(root, 'pages', file));
 			await expect.poll(() => status(path), { timeout: 15_000, message: dev.output() }).toBe(200);
 			const page = await browser.newPage();
 			await page.goto(dev.origin + path);
@@ -59,6 +60,7 @@ test('a page added while the dev server runs opens, also after a page file the r
 		await opens('component.tsui', component('Component'), 'Component');
 
 		await writeFile(join(root, 'pages/old.tsrx'), component('Old'));
+		dev.added(join(root, 'pages/old.tsrx'));
 		await expect.poll(() => dev.output(), { timeout: 15_000 }).toContain('MARKLESS_TSRX_FILE_UNSUPPORTED: pages/old.tsrx');
 		await opens('later.mdx', '# Later\n', 'Later');
 		await opens('later-component.tsui', component('Later component'), 'Later component');
@@ -72,9 +74,8 @@ test.each([
 	['a page', 'pages/leaving.tsui', '/leaving'],
 ])('%s deleted while the dev server runs answers 404 from the next request', async (_, file, path) => {
 	expect(await status(path)).toBe(200);
-	const removed = dev.removed(join(root, file));
 	await rm(join(root, file));
-	await removed;
+	await dev.removed(join(root, file));
 	expect(await status(path), dev.output()).toBe(404);
 	expect(await status('/api/staying')).toBe(200);
 	expect(await status('/')).toBe(200);

@@ -1,0 +1,5 @@
+import type { Children } from '@markless/core';
+
+export default function Box({ children }: { readonly children: Children }) @{
+	<div>{children}</div>
+}
