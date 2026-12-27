@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'pathe';
 import { afterAll, expect, test } from 'vitest';
 import { moduleNameUses } from '@markless/compiler';
+import { bundledFile } from '../src/bundled-file.ts';
 import { refusedChildReads, type ChildReadGraph } from '../src/child-server-reads.ts';
 import { PropFlowRegistry } from '../src/prop-flow.ts';
 import { moduleServerReads } from '../src/server-read-branches.ts';
@@ -93,7 +94,9 @@ async function verdict(
 		getModuleInfo: (id) => ({ importers: importers.get(id) ?? [], dynamicImporters: [] }),
 		resolve: async (specifier, importer) => ({ id: resolve(dirname(importer!), specifier) }) as never,
 	};
-	const refused = await refusedChildReads(graph, registry, root);
+	const refused = await refusedChildReads(graph, registry, root, true, (file) =>
+		bundledFile(file, 'text'),
+	);
 	return refused.length === 0 ? 'asks the page' : refused[0]!.reason.replaceAll(`${root}/`, '');
 }
 
