@@ -518,6 +518,7 @@ export function emitPublicSsrRenderModule(
 					'marklessSsrAttachSnapshots',
 					'marklessSsrMergeBranches',
 					'marklessSsrAsyncArm',
+					'marklessSsrUncaughtArm',
 					'marklessSsrArmHost',
 					'marklessSsrHost',
 					'marklessSsrCallbacks',
@@ -1063,7 +1064,7 @@ function emitSsrDataLines(
 				? `if(marklessSsrSnapshot.status==='rejected')marklessSsrCatchError(marklessSsrRenderStateValues,marklessSsrPayloadState,${JSON.stringify(boundary.errorGraphNodeId)},marklessSsrSnapshot.error,marklessSsrRenderContext,${JSON.stringify(boundary.boundaryId)});`
 				: '';
 			return [
-				`case ${JSON.stringify(boundary.boundaryId)}:{const marklessSsrSnapshot=await marklessSsrRunAsyncComputed(marklessSsrAsyncSnapshots,${JSON.stringify(runner.graphNodeId)},${runner.source},marklessSsrRenderContext,${String(!!boundary.armChunkIds.pending)}${extra});if(marklessSsrSnapshot.status==='fulfilled')${derived ? `{${settled}${derived}}` : settled}${showsError}return {arm:marklessSsrAsyncArm(marklessSsrSnapshot),error:marklessSsrSnapshot.error};}`,
+				`case ${JSON.stringify(boundary.boundaryId)}:{const marklessSsrSnapshot=await marklessSsrRunAsyncComputed(marklessSsrAsyncSnapshots,${JSON.stringify(runner.graphNodeId)},${runner.source},marklessSsrRenderContext,${String(!!boundary.armChunkIds.pending)}${extra});if(marklessSsrSnapshot.status==='fulfilled')${derived ? `{${settled}${derived}}` : settled}${showsError}return {arm:${boundary.armChunkIds.catch ? 'marklessSsrAsyncArm(marklessSsrSnapshot)' : 'marklessSsrUncaughtArm(marklessSsrSnapshot,marklessSsrRenderContext)'},error:marklessSsrSnapshot.error};}`,
 			];
 		});
 	const edges = componentEdgesFor(input, componentName);

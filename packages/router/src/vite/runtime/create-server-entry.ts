@@ -62,6 +62,7 @@ import {
 } from '@markless/web/fns/keep-parts';
 import {
 	MARKLESS_DEV_STALE_CODE_PROPERTY,
+	MARKLESS_DEV_ERROR_EVENT,
 	normalizeMarklessDevError,
 	renderMarklessDevErrorDocument,
 } from '@markless/bundler/dev-error';
@@ -408,17 +409,47 @@ export function createServerEntry(options: ServerEntryOptions) {
 		}
 	}
 
+	// Every failed load reaches the log once; in dev, one no @catch shows is also kept for the error page.
+	function watchLoads(url: URL) {
+		const logged = new Set<unknown>();
+		let uncaught: { readonly error: unknown } | undefined;
+		return {
+			reports: {
+				loadFailed(error: unknown) {
+					if (logged.has(error)) return;
+					logged.add(error);
+					console.error(`[markless-router] a load failed on ${url.pathname}${url.search}:`, error);
+				},
+				loadUncaught(error: unknown) {
+					if (options.dev) uncaught ??= { error };
+				},
+			},
+			takeUncaught() {
+				const taken = uncaught;
+				uncaught = undefined;
+				return taken;
+			},
+		};
+	}
+
+	function developmentErrorPayload(url: URL, error: unknown) {
+		return normalizeMarklessDevError(error, {
+			id: `navigation:${url.pathname}`,
+			root: options.root,
+		});
+	}
+
+	function developmentErrorScript(url: URL, error: unknown): string {
+		return `<script>window.__MARKLESS_DEV_ERROR__=${escapeScriptJson(developmentErrorPayload(url, error))};dispatchEvent(new Event(${JSON.stringify(MARKLESS_DEV_ERROR_EVENT)}))</script>`;
+	}
+
 	function renderDevelopmentError(url: URL, error: unknown): Response {
 		const headers = {
 			'cache-control': 'no-store',
 			'content-type': 'text/html;charset=utf-8',
 		};
 		try {
-			const payload = normalizeMarklessDevError(error, {
-				id: `navigation:${url.pathname}`,
-				root: options.root,
-			});
-			return new Response(renderMarklessDevErrorDocument(payload), {
+			return new Response(renderMarklessDevErrorDocument(developmentErrorPayload(url, error)), {
 				status: 500,
 				headers,
 			});
@@ -470,13 +501,14 @@ export function createServerEntry(options: ServerEntryOptions) {
 			url: new URL(url),
 			status,
 		};
+		const loads = watchLoads(url);
 		const values = valuesAddress(new URL(request.url));
 		if (values) {
 			const renderSsr = pageModule.default?.renderSsr ?? pageModule.marklessRenderSsr;
 			const graphNodeIds = askedGraphNodeIds(values.names);
 			if (!renderSsr || !graphNodeIds) return new Response('Bad request', http.commit(400, {}));
 			// The page's own load with the same request: it answers only what that load would put in the payload.
-			const settled = await renderPageValues((pageModule.default?.renderSsr ? pageModule.default : { renderSsr }) as never, { cookie, props: pageProps, graphNodeIds });
+			const settled = await renderPageValues((pageModule.default?.renderSsr ? pageModule.default : { renderSsr }) as never, { cookie, props: pageProps, graphNodeIds, loadReports: loads.reports });
 			const build = (await options.compiledRecords?.())?.builds[file];
 			const answer: PageValues = {
 				address: pageProps.url.pathname + pageProps.url.search,
@@ -598,6 +630,7 @@ export function createServerEntry(options: ServerEntryOptions) {
 		if (holdsRecords) varyOn(RECORDS_HEADER);
 		const renderOptions = {
 			cookie,
+			loadReports: loads.reports,
 			arrives: fragment,
 			holds: heldTexts,
 			compiledRecords: holdsRecords ? await routeCompiledRecords(options, file) : undefined,
@@ -635,6 +668,8 @@ export function createServerEntry(options: ServerEntryOptions) {
 			const pageHtml = splitPageHtml(
 				await renderToString(routedArtifact as never, renderOptions),
 			);
+			const uncaught = loads.takeUncaught();
+			if (uncaught) return renderDevelopmentError(url, uncaught.error);
 			const shell = await renderDocumentShell(
 				documentModule,
 				pageProps,
@@ -654,6 +689,11 @@ export function createServerEntry(options: ServerEntryOptions) {
 		// deadline render inline; the rest flush @pending and settle on the
 		// same open response.
 		const stream = await renderToStream(routedArtifact as never, renderOptions);
+		const uncaught = loads.takeUncaught();
+		if (uncaught) {
+			stream.cancel();
+			return renderDevelopmentError(url, uncaught.error);
+		}
 		const pageHtml = splitPageHtml(stream.shell);
 		const shell = await renderDocumentShell(
 			documentModule,
@@ -686,7 +726,9 @@ export function createServerEntry(options: ServerEntryOptions) {
 				try {
 					for await (const chunk of stream.appends()) {
 						if (cancelled) return;
-						controller.enqueue(encoder.encode(chunk + appendEnd));
+						const late = loads.takeUncaught();
+						const shown = late ? developmentErrorScript(url, late.error) : '';
+						controller.enqueue(encoder.encode(chunk + shown + appendEnd));
 					}
 				} catch (error) {
 					if (cancelled) return;
