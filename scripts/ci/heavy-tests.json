@@ -267,6 +267,7 @@
 		"packages/router/test/vite/served-answer-kept.test.ts",
 		"packages/router/test/vite/served-arm-events.test.ts",
 		"packages/router/test/vite/server-boundary.test.ts",
+		"packages/router/test/vite/server-code-in-browser-dev.test.ts",
 		"packages/router/test/vite/server-half-loader.test.ts",
 		"packages/router/test/vite/server-lifecycle.test.ts",
 		"packages/router/test/vite/server-module-reload.test.ts",

@@ -759,7 +759,10 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 		browserSourceMaps(),
 		emptyClosedServer(),
 		...fileModulesPlugins(),
-		browserNodeGuard(() => brokenChildReads.length > 0),
+		browserNodeGuard(
+			() => brokenChildReads.length > 0,
+			(error) => hmr.reportError(undefined, error),
+		),
 		callReachResolver(),
 		lateParts.plugin,
 		constantSlicesPlugin(sources),
