@@ -930,6 +930,8 @@ export type ModuleGraphInterfaceArtifact = {
 			readonly rows?: true;
 			/** This component or one it renders has a `@for` inside an `@if`. */
 			readonly closedLists?: true;
+			/** This component shows the children it is handed in the rows of a list, or hands them to one that does. */
+			readonly childrenInRows?: true;
 			/** This component's module, or the module of one it renders, has a shared() definition, or may have one. */
 			readonly holdsShared?: true;
 			/** This component or one it renders has an async value the page asks its own address for after a save. */
@@ -1101,6 +1103,8 @@ export type ModuleGraphInterfaceSpreadHost = {
 	readonly destructuredNames: ReadonlyArray<string>;
 	/** The class the element writes ahead of a spread-carried `class`: its module's style scope. */
 	readonly leadingClass?: string;
+	/** The element shows a spread-carried `value` in its content: a textarea its text, a select its option. */
+	readonly showsValue?: true;
 };
 
 /**
@@ -2455,6 +2459,8 @@ export type SemanticMarkupSlot = SemanticMarkupLocatedSlot &
 				// The component's hash class, when the element writes it ahead of the
 				// spread's `class` in one attribute (which is why `class` is excluded).
 				readonly leadingClass?: string;
+				// The element shows the spread's `value` in its content, not in an attribute (which is why `value` is excluded).
+				readonly showsValue?: true;
 		  }
 		| {
 				readonly kind: 'child-component';
@@ -4538,8 +4544,10 @@ export type LinkedBoundarySymbolsInput = {
 	readonly compiled: Pick<
 		CompileTsrxModuleResult,
 		| 'boundSymbolResolver'
+		| 'moduleGraphInterface'
 		| 'protocolView'
 		| 'publicRenderModule'
+		| 'renderData'
 		| 'semanticGraph'
 		| 'symbolModules'
 		| 'symbolResolver'

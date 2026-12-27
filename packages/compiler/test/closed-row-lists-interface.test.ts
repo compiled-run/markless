@@ -44,6 +44,15 @@ export function Rows({ children }: { readonly children?: Children }) @{
 	let ids = state(['a']);
 	<div onClick={() => (ids = ['a', 'b'])}>@for (const id of ids; key id) { <p>{id}{children}</p> }</div>
 }
+
+export function Beside({ children }: { readonly children?: Children }) @{
+	let ids = state(['a']);
+	<div onClick={() => (ids = ['a', 'b'])}>@for (const id of ids; key id) { <p>{id}</p> } {children}</div>
+}
+
+export function Passes({ children }: { readonly children?: Children }) @{
+	<Rows><Panel>{children}</Panel></Rows>
+}
 `;
 
 const told = async (markup: string) => {
@@ -51,7 +60,7 @@ const told = async (markup: string) => {
 	const compiled = await compile(
 		'/w/src/page.tsui',
 		`import { state } from '@markless/core';
-import { Around, Open, Order, Panel, Rows, Shut } from './parts.tsui';
+import { Around, Beside, Open, Order, Panel, Passes, Rows, Shut } from './parts.tsui';
 
 function Here({ id }: { readonly id: string }) @{
 	let sizes = state<readonly string[]>([]);
@@ -76,7 +85,8 @@ test.each([
 	['a component of the same file', row('<Here id={id} />')],
 	['a component that renders one', row('<Around id={id} />')],
 	['a component passed as children to another', row('<Panel><Order id={id} /></Panel>')],
-	['a component passed as children to one with a list', '<Rows><Order id="a" /></Rows>'],
+	['a component passed as children to one that shows them in its rows', '<Rows><Order id="a" /></Rows>'],
+	['a component passed as children to one that hands them to rows', '<Passes><Order id="a" /></Passes>'],
 ])('a row drawn with a list in an @if is told to the build: %s', async (_shape, markup) => {
 	expect(await told(markup)).toBe(true);
 });
@@ -85,6 +95,7 @@ test.each([
 	['a component with such a list outside every row', '<Order id="a" />'],
 	['a row whose component always shows its list', row('<Open id={id} />')],
 	['a row whose component has an @if without a list', row('<Shut id={id} />')],
+	['a component passed as children to one that shows them beside its list', '<Beside><Order id="a" /></Beside>'],
 	['a component without such a list, handed to one with a list', '<Rows><Shut id="a" /></Rows>'],
 ])('no other shape is: %s', async (_shape, markup) => {
 	expect(await told(markup)).toBeUndefined();

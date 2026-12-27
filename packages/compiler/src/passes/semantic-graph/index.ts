@@ -440,7 +440,7 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 	const blockCancels = blockCancelFacts(graph, childrenAlways, input.importedModuleInterfaces);
 	const liveSharedComponents = componentsWithLiveShared(graph, input.importedModuleInterfaces);
 	const rowComponents = componentsWithRows(graph, input.importedModuleInterfaces);
-	const closedRowLists = closedRowListFacts(graph, rowComponents, input.importedModuleInterfaces);
+	const closedRowLists = closedRowListFacts(graph, input.importedModuleInterfaces);
 	const sharedRecordComponents = componentsWithSharedRecords(graph, input.importedModuleInterfaces);
 	const widgetComponents = componentsWithWidgets(graph, input.importedModuleInterfaces);
 	const seedingComponents = componentsSeedingShared(graph, input.importedModuleInterfaces);
@@ -573,6 +573,7 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 						...(liveSharedComponents.has(component.name) ? { liveShared: true as const } : {}),
 						...(rowComponents.has(component.name) ? { rows: true as const } : {}),
 						...(closedRowLists.components.has(component.name) ? { closedLists: true as const } : {}),
+						...(closedRowLists.childrenInRows.has(component.name) ? { childrenInRows: true as const } : {}),
 						...(sharedRecordComponents.has(component.name) ? { holdsShared: true as const } : {}),
 						...(widgetComponents.has(component.name) ? { widgets: true as const } : {}),
 						...(seedingComponents.has(component.name) ? { sharedSeeds: true as const } : {}),
