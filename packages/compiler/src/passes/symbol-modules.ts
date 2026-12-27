@@ -113,7 +113,7 @@ import {
 import { isClassInstanceValue } from './semantic-graph/collect-state.ts';
 import { memberReadPath } from './semantic-graph/composite-reads.ts';
 import { asyncRunnerScopeNames } from './capture-semantics.ts';
-import { componentsSeedingShared, componentsWithLiveShared, componentsWithWidgets } from './semantic-graph/idle-records.ts';
+import { componentsSeedingShared, componentsWithLiveShared, componentsWithRows, componentsWithWidgets } from './semantic-graph/idle-records.ts';
 import { importedEdgeComponent } from './link/component-target.ts';
 import { readRoot } from './semantic-graph/collect-expressions.ts';
 import { createSourceMemo, moduleSemantics } from './semantic-graph/shared-ast.ts';
@@ -1726,6 +1726,7 @@ function renderBranchArms(
 					symbolId: symbol.id,
 					...(armSeedsShared(input, branch) && { seedsShared: true as const }),
 					...(armShowsKeptAsync(input, branch) && { showsKeptAsync: true as const }),
+					...(armDrawsRows(input, branch) && { drawsRows: true as const }),
 				});
 				const warning =
 					site && input.semanticGraph
@@ -1827,6 +1828,7 @@ function renderBranchArms(
 						}),
 						...(seedsShared && { seedsShared: true as const }),
 						...(armShowsKeptAsync(input, branch) && { showsKeptAsync: true as const }),
+						...(armDrawsRows(input, branch) && { drawsRows: true as const }),
 						...(emptyArms.length > 0 && { emptyArms }),
 						...(rendersForCaller && { decidedByProps: true as const }),
 					});
@@ -1899,6 +1901,17 @@ function armShowsKeptAsync(input: SymbolModulesInput, branch: RenderDataBranch):
 	return (
 		[...armSlots(input.renderData?.chunks ?? [], branch.armChunkIds)].some((slot) => slot.kind === 'async') ||
 		armRenders(input, branch, live, (component) => component.liveShared === true)
+	);
+}
+
+// Whether any arm draws a list, itself or through a component it renders.
+function armDrawsRows(input: SymbolModulesInput, branch: RenderDataBranch): boolean {
+	const semanticGraph = input.semanticGraph;
+	if (!semanticGraph) return false;
+	const drawing = componentsWithRows(semanticGraph, input.source?.importedModuleInterfaces);
+	return (
+		[...armSlots(input.renderData?.chunks ?? [], branch.armChunkIds)].some((slot) => slot.kind === 'repeat') ||
+		armRenders(input, branch, drawing, (component) => component.rows === true)
 	);
 }
 

@@ -1184,14 +1184,15 @@ function composedBoundaryArmRecords(
 	// space, exactly as the repeat's collection id does; a slot reading the item
 	// carries no graph id and rides through untouched.
 	const qualifyRowSlot = <S extends RowTemplateSlot>(slot: S): S => {
-		const loose = slot as unknown as Record<string, unknown> & {
+		const loose = slot as S & {
+			graphNodeId?: string;
 			reads?: ReadonlyArray<{ graphNodeId: string; path: ReadonlyArray<string> }>;
 			graphPath?: ReadonlyArray<string>;
 		};
-		if (loose.reads) return { ...loose, reads: loose.reads.map(qualifyRead) } as unknown as S;
+		if (loose.reads) return { ...loose, reads: loose.reads.map(qualifyRead) };
 		if (typeof loose.graphNodeId !== 'string') return slot;
 		const read = qualifyRead({ graphNodeId: loose.graphNodeId, path: loose.graphPath ?? [] });
-		return { ...loose, graphNodeId: read.graphNodeId, graphPath: read.path } as unknown as S;
+		return { ...loose, graphNodeId: read.graphNodeId, graphPath: read.path };
 	};
 	const qualifySlots = <
 		T extends {
@@ -1249,9 +1250,10 @@ function composedBoundaryArmRecords(
 				)),
 			instancePath: instancePath + (repeat.instancePath ?? ''),
 			rowElementHandles: repeat.rowElementHandles?.map(ownHandle),
-			...(routes.length > 0 && {
-				propRoutes: routes.map((route) => ({ ...route, path: route.path ?? [] })),
-			}),
+			// A list inside a row's component has routes of its own, which name nodes of this module.
+			propRoutes:
+				repeat.propRoutes?.map(qualifyRead) ??
+				(routes[0] && routes.map((route) => ({ ...route, path: route.path ?? [] }))),
 			...(repeat.rowTemplate && { rowTemplate: qualifyRowTemplate(repeat.rowTemplate) }),
 			...(repeat.emptyArm && { emptyArm: qualifySlots(repeat.emptyArm) }),
 			rowEvents: repeat.rowEvents.map((event) => ({

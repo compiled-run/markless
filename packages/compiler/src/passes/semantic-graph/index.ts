@@ -44,6 +44,7 @@ import {
 	componentsWithBlocks,
 	componentsWithEditRecords,
 	componentsWithRowBehaviors,
+	componentsWithRows,
 	componentsWithIdleRecords,
 	componentsWithLiveShared,
 	componentsWithSharedRecords,
@@ -430,6 +431,7 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 	const momentComponents = componentsWithUpdateMoments(graph, input.importedModuleInterfaces);
 	const blockCancels = blockCancelFacts(graph, childrenAlways, input.importedModuleInterfaces);
 	const liveSharedComponents = componentsWithLiveShared(graph, input.importedModuleInterfaces);
+	const rowComponents = componentsWithRows(graph, input.importedModuleInterfaces);
 	const sharedRecordComponents = componentsWithSharedRecords(graph, input.importedModuleInterfaces);
 	const widgetComponents = componentsWithWidgets(graph, input.importedModuleInterfaces);
 	const seedingComponents = componentsSeedingShared(graph, input.importedModuleInterfaces);
@@ -559,6 +561,7 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 							? { blockCancels: [...blockCancels.inBlock.get(component.name)!].sort() }
 							: {}),
 						...(liveSharedComponents.has(component.name) ? { liveShared: true as const } : {}),
+						...(rowComponents.has(component.name) ? { rows: true as const } : {}),
 						...(sharedRecordComponents.has(component.name) ? { holdsShared: true as const } : {}),
 						...(widgetComponents.has(component.name) ? { widgets: true as const } : {}),
 						...(seedingComponents.has(component.name) ? { sharedSeeds: true as const } : {}),

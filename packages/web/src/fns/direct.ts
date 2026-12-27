@@ -531,7 +531,7 @@ function markDirectRepeatEvents(
 	repeat.eventControls.forEach((_event, eventIndex) => {
 		const target = record.eventTargets[eventIndex];
 		if (target)
-			(target as unknown as DirectExpandoElement)[
+			(target as typeof target & DirectExpandoElement)[
 				`__marklessDirectRepeat${repeatIndex}Event${eventIndex}`
 			] = record;
 	});
@@ -547,8 +547,8 @@ function attachDirectRepeatEvents(
 	sync: () => void,
 ) {
 	const marker = `__marklessDirectRepeat${repeatIndex}Delegated`;
-	if ((parent as unknown as DirectExpandoElement)[marker] || !parent.addEventListener) return;
-	(parent as unknown as DirectExpandoElement)[marker] = true;
+	if ((parent as typeof parent & DirectExpandoElement)[marker] || !parent.addEventListener) return;
+	(parent as typeof parent & DirectExpandoElement)[marker] = true;
 	const eventNames = new Set(repeat.eventControls.map((event) => event.eventName));
 	for (const eventName of eventNames) {
 		parent.addEventListener(eventName, async (event) => {
@@ -556,7 +556,7 @@ function attachDirectRepeatEvents(
 			// delegated listener is the only one the DOM sees: stopImmediatePropagation
 			// leaves no flag to read here, so the call itself is what ends the list.
 			let stopped = false;
-			const host = event as unknown as Record<string, unknown>;
+			const host = event as Event & Record<string, unknown>;
 			const native = host.stopImmediatePropagation as (...args: unknown[]) => unknown;
 			host.stopImmediatePropagation = (...args: unknown[]) => {
 				stopped = true;
@@ -573,7 +573,7 @@ function attachDirectRepeatEvents(
 					) {
 						const eventControl = repeat.eventControls[eventIndex];
 						if (eventControl.eventName !== eventName) continue;
-						const record = (target as unknown as DirectExpandoElement)[
+						const record = (target as typeof target & DirectExpandoElement)[
 							`__marklessDirectRepeat${repeatIndex}Event${eventIndex}`
 						] as DirectRowRecord | undefined;
 						if (!record || record.removed) continue;
