@@ -20,7 +20,6 @@ for (const mode of ['SSR', 'CSR'] as const) {
 		['computed', '100', '10', '1000'],
 		['inline', '100', '10', '1000'],
 		['word', 'b ', 'b', 'b  '],
-		['waits', 'yz', 'y', 'yzz'],
 		['row-1', '100', '10', '1000'],
 		['row-2', '100', '10', '1000'],
 	])(`${mode}: a field shows its state again: %s`, async (name, first, shown, again) => {
@@ -42,7 +41,7 @@ for (const mode of ['SSR', 'CSR'] as const) {
 		const { field, type, out } = await open();
 		type('refused', 'abcd');
 		type('clamped', '7');
-		await expect.poll(out).toBe('7 5 a abc x true');
+		await expect.poll(out).toBe('7 5 a abc true');
 		type('clamped', '7.');
 		await new Promise((done) => setTimeout(done, 50));
 		expect(field('refused').value).toBe('abcd');

@@ -175,6 +175,8 @@ export function writesFieldAsTyped(semantic: ModuleSemantics, target: number): b
 		parent = semantic.parentOf(node);
 	}
 	if (parent?.type !== 'AssignmentExpression' || parent.left !== node || parent.operator !== '=') return false;
+	const isFieldProperty = ({ key, computed }: { readonly key: Node; readonly computed: boolean }) =>
+		(FIELD_PROPERTIES as ReadonlyArray<string>).includes(staticKey(key, computed) ?? '');
 	const asTyped = (value: Node | null | undefined): boolean => {
 		const read = unwrapTypeAssertion(value);
 		if (read?.type === 'CallExpression')
@@ -187,11 +189,11 @@ export function writesFieldAsTyped(semantic: ModuleSemantics, target: number): b
 		if (read?.type === 'Identifier') {
 			const [declared, ...others] = semantic.referenceOf(read)?.binding?.declarations ?? [];
 			const declarator = declared && others.length === 0 ? semantic.parentOf(declared) : undefined;
+			if (declarator?.type === 'Property' && declarator.value === declared) return isFieldProperty(declarator);
 			return declarator?.type === 'VariableDeclarator' && declarator.id === declared && asTyped(declarator.init);
 		}
 		return (
-			read?.type === 'MemberExpression' &&
-			(FIELD_PROPERTIES as ReadonlyArray<string>).includes(staticKey(read.property, read.computed) ?? '')
+			read?.type === 'MemberExpression' && isFieldProperty({ key: read.property, computed: read.computed })
 		);
 	};
 	return asTyped(parent.right);

@@ -478,15 +478,30 @@ const FOLLOWED_EVENTS: ReadonlySet<string> = new Set(['input', 'change']);
 /**
  * A handler that writes the state its own field shows, where what is shown may differ from what was typed: a value worked
  * out from it, or one the handler changes first. The write may leave the state as it was, and then nothing paints the field.
+ * A write beside what the field shows is a draft of its own, and one after an `await` may answer older text: both leave it.
  */
 export function markFieldFollows(
 	graph: Omit<RefreshGraph, 'events'> & Pick<MutableSemanticGraphArtifact, 'events'>,
 	semantic: () => ModuleSemantics,
 ): void {
 	if (!graph.events.some((event) => event.fieldReads)) return;
-	const { hostsById, readNodes, inputsOf } = refreshContext(graph);
+	const { hostsById, bindingsById, readNodes } = refreshContext(graph);
 	const rowNodes = rowReadNodes(graph, semantic, readNodes);
+	const statesBehind = (node: string, path: ReadonlyArray<string>, seen: ReadonlySet<string> = new Set()): ReadonlyArray<ShownPart> => {
+		const binding = bindingsById.get(node);
+		if (binding?.kind !== 'computed') return [{ node, path }];
+		return seen.has(node)
+			? []
+			: (binding.dependencies ?? []).flatMap((read) => statesBehind(read.graphNodeId, read.path, new Set([...seen, node])));
+	};
+	const shownBy = (read: SemanticTemplateRead): ReadonlyArray<ShownPart> => {
+		const [root, ...path] = splitStaticGraphPath(read.source);
+		const row = rowNodes(read);
+		if (row) return root ? row.map((node) => ({ node, path })) : [];
+		return readNodes(read).flatMap((node) => statesBehind(node, read.computedGraphNodeId ? [] : path));
+	};
 	graph.events = graph.events.map((event) => {
+		if (event.handlerIsAsync || event.handlerReturnsPromise) return event;
 		if (!event.fieldReads || !event.handlerSpan || !FOLLOWED_EVENTS.has(event.eventName)) return event;
 		if (!FOLLOWED_TAGS.has(hostsById.get(event.hostNodeId)?.tagName ?? '')) return event;
 		const spans = reachedFunctionSpans(semantic(), event.handlerSpan);
@@ -496,20 +511,24 @@ export function markFieldFollows(
 			const node = write.rowRepeatId
 				? graph.keyedRepeats.find((repeat) => repeat.id === write.rowRepeatId)?.collectionGraphNodeId
 				: writtenNode(graph, write);
-			return node ? [{ node, write, at }] : [];
+			return node ? [{ node, path: splitStaticGraphPath(write.target).slice(1), write, at }] : [];
 		});
 		for (const read of graph.templateReads) {
 			if (read.hostNodeId !== event.hostNodeId || read.target.kind !== 'property') continue;
 			const property = read.target.name;
 			if (property !== 'value' && property !== 'checked') continue;
-			const nodes = new Set((rowNodes(read) ?? readNodes(read)).flatMap((node) => [node, ...inputsOf(node)]));
-			const shown = writes.filter(({ node }) => nodes.has(node));
+			const parts = shownBy(read);
+			const shown = writes.filter(({ node, path }) =>
+				parts.some((part) => part.node === node && path.every((name, at) => (part.path[at] ?? name) === name)),
+			);
 			if (shown.every(({ write, at }) => write.target === read.source && writesFieldAsTyped(semantic(), at))) continue;
 			return { ...event, fieldFollows: { property, graphNodeIds: [...new Set(shown.map(({ node }) => node))] } };
 		}
 		return event;
 	});
 }
+
+type ShownPart = { readonly node: string; readonly path: ReadonlyArray<string> };
 
 // A select offers only its options, so nothing in it is refused.
 const FOLLOWED_TAGS: ReadonlySet<string> = new Set(['input', 'textarea']);

@@ -31,7 +31,7 @@ export function marklessFieldFollows<Context extends FollowingContext>(
 	let number = field.type === 'number';
 	const follow = async () => {
 		await undefined;
-		await graph.pendingFlush?.();
+		for (let flush; (flush = graph.pendingFlush?.()); ) await flush;
 		waiting = false;
 		// Edited or painted since, or half of a number or a date, which reads as no value yet.
 		if (field[property] !== typed || later() || field.validity?.badInput) return;
