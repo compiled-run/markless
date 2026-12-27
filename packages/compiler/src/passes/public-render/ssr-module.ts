@@ -497,6 +497,7 @@ export function emitPublicSsrRenderModule(
 			},
 			{ module: 'row-value-arms', names: ['marklessSsrFollowRowValues'] },
 			{ module: 'spread-routes', names: ['marklessSpreadRoutes'] },
+			{ module: 'uncaught-arm', names: ['marklessSsrUncaughtArm'] },
 			{
 				module: 'ssr-static-rows',
 				names: ['marklessSsrStaticProps', 'marklessSsrStaticRows', 'marklessSsrStaticRowCells'],
@@ -518,7 +519,6 @@ export function emitPublicSsrRenderModule(
 					'marklessSsrAttachSnapshots',
 					'marklessSsrMergeBranches',
 					'marklessSsrAsyncArm',
-					'marklessSsrUncaughtArm',
 					'marklessSsrArmHost',
 					'marklessSsrHost',
 					'marklessSsrCallbacks',

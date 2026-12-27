@@ -1,4 +1,4 @@
-import type { SsrLoadReports } from './fns/ssr.ts';
+import { reportedRuns, type LoadReports } from './load-reports.ts';
 import {
 	createStorageCookieReader,
 	escapeScriptJson,
@@ -189,7 +189,7 @@ export type RenderToStringOptions = {
 	/** The compiled records the page's own code holds: it serves references to them. */
 	readonly compiledRecords?: CompiledRecordTable;
 	/** Told of every value that fails to load while the page renders. */
-	readonly loadReports?: SsrLoadReports;
+	readonly loadReports?: LoadReports;
 };
 
 export type ModulePreloadInput =
@@ -212,7 +212,7 @@ export async function renderToString(
 	options: RenderToStringOptions = {},
 ): Promise<string> {
 	// Start every value the page reaches before waiting on any, so separate blocks load side by side.
-	const runs = new Map<string, { readonly promise?: Promise<unknown> }>();
+	const runs = reportedRuns<{ readonly promise?: Promise<unknown> }>(options.loadReports);
 	const storage = storageRenderContext(options.cookie);
 	const discovered = await renderSsrOutput(component, options.props, {
 		...storage,

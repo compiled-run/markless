@@ -40,7 +40,7 @@ import {
 } from './render-to-string.ts';
 import { __marklessDebugBootstrapSource } from './debug-channel.ts';
 import { RESUME_MODULE_ATTRIBUTE } from './fns/container-region.ts';
-import type { SsrLoadReports } from './fns/ssr.ts';
+import { reportedRuns, type LoadReports } from './load-reports.ts';
 import { boundariesInside } from './prerender/records.ts';
 
 // D5/D6 out-of-order streaming (T107, owner-ratified three-layer semantics):
@@ -99,7 +99,7 @@ type StreamRenderContext = ReturnType<typeof storageRenderContext> & {
 		readonly prestart?: boolean;
 		// The cell each @catch this render showed writes its error to, by page boundary id.
 		readonly caughtErrors?: Map<string, string>;
-	} & SsrLoadReports;
+	} & Partial<LoadReports>;
 };
 
 type PendingArm = {
@@ -121,8 +121,8 @@ export async function renderToStream(
 	component: SsrRenderable,
 	options: RenderToStreamOptions = {},
 ): Promise<MarklessSsrStream> {
-	const runs = new Map<string, StreamRunEntry>();
 	const settleController = new AbortController();
+	const runs = reportedRuns<StreamRunEntry>(options.loadReports, settleController.signal);
 	const deadline = new Promise<void>((resolve) =>
 		setTimeout(resolve, MARKLESS_STREAM_FIRST_FLUSH_DEADLINE_MS),
 	);

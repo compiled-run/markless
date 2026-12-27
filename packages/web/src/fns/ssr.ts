@@ -270,14 +270,7 @@ type SsrRenderContext = SsrRecord & {
 		readonly signal?: AbortSignal;
 		readonly prestart?: boolean;
 		readonly deadline?: Promise<unknown>;
-	} & SsrLoadReports;
-};
-/** What a render tells its host about values that fail to load. */
-export type SsrLoadReports = {
-	/** A value's own load threw; a value that only reads a failed one is not reported again. */
-	readonly loadFailed?: (error: unknown) => void;
-	/** A @try without @catch took a failure, so the page shows nothing in its place. */
-	readonly loadUncaught?: (error: unknown) => void;
+	};
 };
 // The SSR locator array doubles as the counter for elements that render
 // without a locator of their own (repeat rows, async arm hosts).
@@ -642,7 +635,7 @@ export async function marklessSsrRunAsyncComputed(
 		runs,
 		snapshots,
 		new Set(),
-		streaming,
+		streaming?.signal,
 	);
 	if (!entry) {
 		const snapshot: SsrAsyncSnapshot = {
@@ -765,7 +758,7 @@ function marklessSsrEnsureAsyncComputedRun(
 	runs: SsrAsyncRuns,
 	snapshots: ReadonlyArray<SsrAsyncSnapshotEntry>,
 	visiting: ReadonlySet<string> = new Set(),
-	streaming?: SsrRenderContext['streaming'],
+	signal?: AbortSignal,
 ): SsrAsyncRunEntry | undefined {
 	if (visiting.has(graphNodeId)) {
 		const snapshot: SsrAsyncSnapshot = {
@@ -800,7 +793,7 @@ function marklessSsrEnsureAsyncComputedRun(
 						runs,
 						snapshots,
 						dependencyPath,
-						streaming,
+						signal,
 					);
 					return dependency ? [dependency] : [];
 				},
@@ -823,9 +816,8 @@ function marklessSsrEnsureAsyncComputedRun(
 				definition.run,
 				(readGraphNodeId, path) =>
 					marklessSsrReadAsyncComputedSnapshot(readGraphNodeId, path, runs, snapshots),
-				streaming?.signal,
+				signal,
 				definition.key,
-				streaming?.loadFailed,
 			);
 		})
 		.then((settledSnapshot) => {
@@ -893,7 +885,6 @@ async function marklessSsrSettleAsyncComputed(
 	read: SsrAsyncRead,
 	signal: AbortSignal = new AbortController().signal,
 	keyValues?: SsrAsyncRunnerDefinition['key'],
-	loadFailed?: SsrLoadReports['loadFailed'],
 ): Promise<SsrAsyncSnapshot> {
 	let key: unknown = null;
 	try {
@@ -903,8 +894,6 @@ async function marklessSsrSettleAsyncComputed(
 		const value = await run({ key, signal, read });
 		return { status: 'fulfilled', version: 1, key, value };
 	} catch (error) {
-		// A visitor who left cancels the loads, which is no failure.
-		if (!signal.aborted) loadFailed?.(error);
 		return { status: 'rejected', version: 1, key, error };
 	}
 }
@@ -943,14 +932,6 @@ export function marklessSsrAsyncArm(snapshot?: { readonly status?: string } | nu
 		: snapshot?.status === 'rejected'
 			? ASYNC_BOUNDARY_ARM.catch
 			: ASYNC_BOUNDARY_ARM.pending;
-}
-/** The arm of a @try written without @catch: a failure leaves its place empty, so the host is told. */
-export function marklessSsrUncaughtArm(
-	snapshot: SsrAsyncSnapshot,
-	renderContext: SsrRenderContext | undefined,
-) {
-	if (snapshot.status === 'rejected') renderContext?.streaming?.loadUncaught?.(snapshot.error);
-	return marklessSsrAsyncArm(snapshot);
 }
 export function marklessSsrArmHost(hostLocators: MarklessSsrHostLocators) {
 	hostLocators.marklessSsrExtraElements = (hostLocators.marklessSsrExtraElements ?? 0) + 1;

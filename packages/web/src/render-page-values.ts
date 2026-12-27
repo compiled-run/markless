@@ -1,6 +1,6 @@
 import { prepareSsrResumeRecords } from './prerender/records.ts';
 import { renderSsrOutput, storageRenderContext, type SsrRenderable } from './render-to-string.ts';
-import type { SsrLoadReports } from './fns/ssr.ts';
+import { reportedRuns, type LoadReports } from './load-reports.ts';
 import type { PageValues } from './fns/page-values-protocol.ts';
 
 /**
@@ -9,9 +9,9 @@ import type { PageValues } from './fns/page-values-protocol.ts';
  */
 export async function renderPageValues(
 	component: SsrRenderable,
-	options: { readonly props?: unknown; readonly cookie?: string | null; readonly graphNodeIds: ReadonlySet<string>; readonly loadReports?: SsrLoadReports },
+	options: { readonly props?: unknown; readonly cookie?: string | null; readonly graphNodeIds: ReadonlySet<string>; readonly loadReports?: LoadReports },
 ): Promise<PageValues['values']> {
-	const runs = new Map<string, { readonly promise?: Promise<unknown> }>();
+	const runs = reportedRuns<{ readonly promise?: Promise<unknown> }>(options.loadReports);
 	const storage = storageRenderContext(options.cookie);
 	let output = await renderSsrOutput(component, options.props, { ...storage, streaming: { runs, prestart: true, ...options.loadReports } });
 	if (runs.size > 0) {
