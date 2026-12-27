@@ -12,7 +12,6 @@ import type {
 } from 'vite';
 import { isCSSRequest } from 'vite';
 import type { OutputOptions } from 'rolldown';
-import { rmSync, writeFileSync } from 'node:fs';
 import { resolve } from 'pathe';
 import { useCompileRunner, usePersistentCompileStore } from '@markless/compiler';
 import { MARKLESS_SOURCE_ID } from '@markless/compiler/source-files';
@@ -84,6 +83,7 @@ import {
 	transformMarklessRequest,
 	viteEnvironmentName,
 } from './environment.ts';
+import { buildSetting } from './build-settings.ts';
 import { createViteHmr } from './hmr.ts';
 import { installDevRuntimeImportResolution } from './dev-runtime-imports.ts';
 import { buildTimeSetup, type BuildResultsFor } from '../build-time-setup/plugin.ts';
@@ -102,9 +102,7 @@ import { lateRuntimeParts } from './late-runtime-parts.ts';
 import { browserSourceMaps } from './browser-source-maps.ts';
 import { emptyClosedServer } from './closed-server.ts';
 import { constantSlicesPlugin } from '../constant-slices.ts';
-import type { BuildHost } from '../build-host.ts';
 import { createModuleSources, type ModuleSources } from '../module-sources.ts';
-import { runtimeHost } from '../runtime-host.ts';
 import { buildTextLoader } from './text-loader.ts';
 import {
 	buildClientInChildProcess,
@@ -167,7 +165,6 @@ type InternalMarklessRolldownOptions = MarklessRolldownOptions & {
 	callerDecided?: CallerDecided;
 	finalClientBuild?: boolean;
 	clientBuildRunsAgain?: () => boolean;
-	host?: BuildHost;
 	sources?: ModuleSources;
 };
 type RolldownInputConfig = string | readonly string[] | Record<string, string> | undefined;
@@ -188,10 +185,10 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 		packing: nativePackingEnabled(options),
 		chunkImportMap: options.experimentalNativePacking === true,
 	};
-	const sources = createModuleSources(rolldownOptions.host ?? runtimeHost, buildTextLoader);
+	const sources = createModuleSources(buildTextLoader);
 	rolldownOptions.sources = sources;
-	const prerender = process.env.MARKLESS_PRERENDER === '1';
-	const explicitPrerenderWake = process.env.MARKLESS_PRERENDER_WAKE;
+	const prerender = buildSetting('PRERENDER') === '1';
+	const explicitPrerenderWake = buildSetting('PRERENDER_WAKE');
 	rolldownOptions.prerender = false;
 	rolldownOptions.prerenderWakeChannel = prerender
 		? explicitPrerenderWake !== '0'
@@ -329,35 +326,48 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 		(message) => clientLogger?.warn(message),
 	);
 	rolldownOptions.graphChunkEmitted = lateParts.expect;
+	// Settled once a pass has every module: another pass replaces this one, so it writes nothing.
+	let replacedPass: { readonly needed: RuntimeParts; readonly missedProps: ReturnType<typeof basePlugin.api.changingProps> } | undefined;
+	const replacement = () => replacedPass;
+	let firstPass = false;
+	const passIsReplaced = () => {
+		if (!firstPass) return brokenChildReads.length > 0;
+		const needed = neededRuntimeParts();
+		const shipped = lateParts.plugin.api.compiled();
+		const missedProps = basePlugin.api.changingProps();
+		if (
+			runtimePartNames.some((part) => needed[part] !== shipped[part]) ||
+			missedProps.size > 0 ||
+			brokenChildReads.length > 0
+		)
+			replacedPass = { needed, missedProps };
+		return replacedPass !== undefined;
+	};
 	const buildClient = async (builder: ViteBuilder, client: BuildEnvironment) => {
 		clientLogger = builder.config?.logger;
 		rolldownOptions.joinedKeysRebuild = true;
 		rolldownOptions.childServerReads = { refused: [] };
 		rolldownOptions.changingProps = undefined;
 		rolldownOptions.finalClientBuild = false;
+		replacedPass = undefined;
+		firstPass = true;
 		for (const part of runtimePartNames) rolldownOptions[part] = undefined;
 		rolldownOptions.callerDecided = createCallerDecided(lateParts.begin());
 		try {
 			await builder.build(client);
 		} finally {
 			rolldownOptions.callerDecided = undefined;
+			firstPass = false;
 			lateParts.end();
 		}
-		const needed = neededRuntimeParts();
-		const shipped = lateParts.shipped();
-		const missedProps = basePlugin.api.changingProps();
-		if (
-			runtimePartNames.every((part) => needed[part] === shipped[part]) &&
-			missedProps.size === 0 &&
-			brokenChildReads.length === 0
-		)
-			return;
+		const replaced = replacement();
+		if (!replaced) return;
+		const { needed, missedProps } = replaced;
 		for (const part of runtimePartNames) rolldownOptions[part] = needed[part];
 		// Set even when empty: no later pass links more, so every later pass refuses what is left.
 		const changingProps = mergeChangingProps(rolldownOptions.changingProps, missedProps);
 		rolldownOptions.changingProps = changingProps;
 		rolldownOptions.finalClientBuild = true;
-		const replaced = [basePlugin.api.writtenClientOutput()];
 		let refused = rolldownOptions.childServerReads.refused;
 		do {
 			refused = mergeRefusals(refused, brokenChildReads);
@@ -366,16 +376,7 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 			if (changingProps.size > 0) await prepareClientBuild();
 			client.isBuilt = false;
 			await builder.build(client);
-			replaced.push(basePlugin.api.writtenClientOutput());
 		} while (brokenChildReads.length > 0);
-		// Vite empties an environment's outDir once per process, so an earlier pass's files stay unless removed here.
-		const final = replaced.pop();
-		if (!final) return;
-		const kept = new Set(final.files);
-		for (const pass of replaced)
-			if (pass?.dir === final.dir)
-				for (const file of pass.files)
-					if (!kept.has(file)) rmSync(resolve(pass.dir, file), { force: true });
 	};
 
 	const marklessPlugin = {
@@ -398,7 +399,7 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 			registerDevInjection: (injection: GlobalInjections) => devTags.register(injection),
 			registerPreloadGraphEntries: (adder: PreloadGraphEntriesAdder) =>
 				bundleGraphAdders.add(createPreloadGraphAdder(adder)),
-			buildClientOnly: async (builder: ViteBuilder, handoffFile: string) => {
+			buildClientOnly: async (builder: ViteBuilder) => {
 				await prepareClientBuild();
 				const client = builder.environments[viteEnvironmentName('client', options)];
 				if (!client) throw new Error('The reloaded config has no client environment.');
@@ -409,7 +410,7 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 					throw error;
 				}
 				await flushCompileCache();
-				writeFileSync(handoffFile, JSON.stringify(basePlugin.api.clientBuildHandoff()));
+				return basePlugin.api.clientBuildHandoff();
 			},
 		},
 		config(config, env) {
@@ -456,28 +457,21 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 			};
 			if (!devEnabled) bundlerTimingsOffUnlessChosen(config);
 			configDefaults(config, options, rolldownOptions);
-			if (devEnabled) {
-				includeOptimizedDeps(config, [
-					RESUME_ENTRY_SPECIFIER,
-					STORAGE_FREE_RESUME_ENTRY_SPECIFIER,
-					...runtimeFunctionSpecifiers(),
-				]);
-				excludeSourceShippedDeps(config);
-			}
 			// MARKLESS_PRERENDER apps keep their entry regardless of the wake
 			// channel; only the shell prerender itself stays MARKLESS_PRERENDER's.
 			if (prerender || stagePrerenderWake) {
 				prerenderEntry = ssrTsrxInput(config, options);
 				rolldownOptions.prerender = prerender && prerenderEntry !== null;
 			}
+			return devEnabled ? prepareDevDependencies(config) : undefined;
 		},
 		async buildEnd(error) {
+			if (!error && rolldownOptions.childServerReads && command === 'build' && this.environment?.config.consumer === 'client')
+				brokenChildReads = await basePlugin.api.refusedChildReads(this);
 			const hook = basePlugin.buildEnd;
 			await (typeof hook === 'function' ? hook : hook?.handler)?.call(this, error);
 			// A build Vite runs without `buildApp`, such as `build()`, never flushes the store, so it settles here.
 			await compileCache?.settle();
-			if (!error && rolldownOptions.childServerReads && command === 'build' && this.environment?.config.consumer === 'client')
-				brokenChildReads = await basePlugin.api.refusedChildReads(this);
 			const rebuildMissing =
 				!error && !rolldownOptions.joinedKeysRebuild && this.environment?.config.consumer === 'client';
 			if (rebuildMissing && !rolldownOptions.joinedRepeatKeys && basePlugin.api.joinedRepeatKeys())
@@ -612,6 +606,7 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 						root: clientEnvironment?.config.root ?? resolvedRoot,
 						entry: resolve(resolvedRoot, prerenderEntry),
 						outDir: clientEnvironment?.config.build?.outDir ?? clientOutDir,
+						html: basePlugin.api.indexHtml() ?? '',
 						resumeModuleUrl: rolldownOptions.productionResumeModuleUrls?.get(source),
 						prerenderWakeModuleUrl:
 							rolldownOptions.productionPrerenderWakeModuleUrls?.get(source),
@@ -815,7 +810,30 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 						},
 					} satisfies Plugin,
 				]),
+		{
+			name: 'markless:replaced-client-pass',
+			apply: 'build',
+			enforce: 'post',
+			sharedDuringBuild: true,
+			applyToEnvironment: (environment) => environment.config.consumer === 'client',
+			generateBundle: {
+				order: 'post',
+				handler(_options, bundle) {
+					if (!passIsReplaced()) return;
+					for (const fileName of Object.keys(bundle)) delete bundle[fileName];
+				},
+			},
+		} satisfies Plugin,
 	]);
+}
+
+async function prepareDevDependencies(config: UserConfig): Promise<void> {
+	includeOptimizedDeps(config, [
+		RESUME_ENTRY_SPECIFIER,
+		STORAGE_FREE_RESUME_ENTRY_SPECIFIER,
+		...(await runtimeFunctionSpecifiers()),
+	]);
+	await excludeSourceShippedDeps(config);
 }
 
 async function buildMarklessEnvironments(builder: ViteBuilder, options: MarklessViteOptions) {
@@ -1087,8 +1105,10 @@ type MarklessVitePluginApi = {
 	registerBundleGraphAdder?: (adder: BundleGraphAdder) => void;
 	registerDevInjection?: (injection: GlobalInjections) => void;
 	registerPreloadGraphEntries?: (adder: PreloadGraphEntriesAdder) => void;
-	/** Builds the client environment alone and writes what the later environments read; a build's child process calls it. */
-	buildClientOnly?: (builder: ViteBuilder, handoffFile: string) => Promise<void>;
+	/** Builds the client environment alone and gives what the later environments read; a build's child process calls it. */
+	buildClientOnly?: (
+		builder: ViteBuilder,
+	) => Promise<ReturnType<MarklessRolldownPluginApi['clientBuildHandoff']>>;
 };
 
 function getBuildEnvironment(context: unknown): MarklessEnvironment {

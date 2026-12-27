@@ -7,7 +7,6 @@ import type { ScriptRenderedExportsFor } from './script-rendered-exports.ts';
 import type { serverModuleImports } from './server-module-imports.ts';
 import type { moduleServerReads } from '../server-read-branches.ts';
 import type { ChildReadRefusal } from '../prop-flow.ts';
-import type { BuildHost } from '../build-host.ts';
 import type { ModuleSources } from '../module-sources.ts';
 import type { BuiltPrerenderRecords } from '../build/prerender.ts';
 import type { createMarklessDevGraph } from '../dev.ts';
@@ -79,8 +78,6 @@ export type InternalMarklessRolldownOptions = MarklessRolldownOptions & {
 	finalClientBuild?: boolean;
 	// Whether this client build's output is about to be replaced by another run, so its verdicts on it are moot.
 	clientBuildRunsAgain?: () => boolean;
-	/** The machine the build runs on; the runtime's own file functions when left out. */
-	host?: BuildHost;
 	// Set by the Vite plugin, whose own plugin list then loads each text.
 	sources?: ModuleSources;
 };

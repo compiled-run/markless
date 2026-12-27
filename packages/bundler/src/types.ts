@@ -355,7 +355,8 @@ export type MarklessRolldownPluginApi = {
 	nestedRowCollections: () => boolean;
 	rowBehaviors: () => boolean;
 	freshSharedSeeds: (linksNext?: boolean) => boolean;
-	writtenClientOutput: () => { readonly dir: string; readonly files: ReadonlyArray<string> } | undefined;
+	/** The `index.html` the last client build wrote. */
+	indexHtml: () => string | undefined;
 	/** A fact of the last client build by asset name, such as `build/compiled-records.json`, for a later environment to read. */
 	clientBuildFact: (file: string) => string | undefined;
 	/** Keeps a fact of another plugin's with the client build's own, also when the client is built in a process of its own. */
@@ -402,4 +403,6 @@ export type ClientBuildHandoff = {
 	readonly styleClosures: ReadonlyArray<readonly [string, ReadonlyArray<string>]>;
 	readonly changingProps: ReadonlyArray<readonly [string, ChangingProps]>;
 	readonly printedWarnings: import('./compiler-warnings.ts').PrintedCompilerWarnings;
+	/** The `index.html` the client build wrote, for an app that has one. */
+	readonly indexHtml?: string;
 };

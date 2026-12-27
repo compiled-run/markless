@@ -2,6 +2,7 @@ import { nitro } from 'nitro/vite';
 import { dirname, isAbsolute, join, normalize, relative, resolve } from 'pathe';
 import {
 	type EnvironmentOptions,
+	loadEnv,
 	minifySync,
 	sortUserPlugins,
 	type Plugin,
@@ -266,7 +267,8 @@ export interface MarklessRouterOptions {
 export function router(options: MarklessRouterOptions = {}): PluginOption[] {
 	// Captured at factory time so config wrappers can scope the env var to the
 	// plugin construction, mirroring the MARKLESS_PRERENDER pattern.
-	prerenderWakeChannelCaptured = process.env.MARKLESS_PRERENDER_WAKE === '1';
+	prerenderWakeChannelCaptured =
+		loadEnv('', false, 'MARKLESS_').MARKLESS_PRERENDER_WAKE === '1';
 	if (options.nitro === false) {
 		return markFrameworkPlugins([
 			pageServerOnlyPropsPlugin(),
@@ -926,7 +928,7 @@ function createNitroConfig(
 		apiDir: nitroConfig?.apiDir ?? 'api',
 		devServer: nitroConfig?.devServer,
 		// Vite's `base` names where browser files load from; pages answer at the addresses their files name.
-		baseURL: nitroConfig?.baseURL ?? (process.env.NITRO_APP_BASE_URL || '/'),
+		baseURL: nitroConfig?.baseURL ?? (loadEnv('', false, 'NITRO_').NITRO_APP_BASE_URL || '/'),
 		publicAssets: [
 			// In dev Nitro answers 404 for every address under these that its folders lack, which hides the app's own files there.
 			...(isBuild

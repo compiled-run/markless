@@ -5,7 +5,6 @@ import type { PluginContext } from 'rolldown';
 import { withQuery } from 'ufo';
 import { marklessRuntimeSpecifierId } from '../build/delegate-loader.ts';
 import { MARKLESS_EXECUTION_SIZES } from '../build/execution-sizes.ts';
-import { RUNTIME_FUNCTIONS_PREFIX } from '../optimized-deps.ts';
 import {
 	MARKLESS_EXECUTION_LOG_MODULE_ID,
 	executionLogVirtualModuleSource,
@@ -25,6 +24,7 @@ import { rewriteTemplateDynamicImports } from '../template-dynamic-imports.ts';
 import { marklessVirtualModuleSourceFile } from '../transform.ts';
 import type { MarklessEnvironment } from '../types.ts';
 import {
+	RUNTIME_FUNCTIONS_PREFIX,
 	TSRX_SOURCE_FILE,
 	normalizeVirtualId,
 	resolveVirtualId,

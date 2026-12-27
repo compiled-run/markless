@@ -3,7 +3,6 @@ import { transform } from 'rolldown/utils';
 import type { Plugin } from 'vite';
 import {
 	createClientGraphGate,
-	NO_RUNTIME_PARTS,
 	RUNTIME_PARTS,
 	runtimePartDefines,
 	runtimePartNames,
@@ -22,16 +21,16 @@ type GraphContext = {
 	): Promise<{ readonly id: string; readonly external?: unknown } | null>;
 };
 
+/** `compiled` says which parts the client build that just ran compiled into its runtime. */
+type LatePartsApi = { compiled(): RuntimeParts };
+
 type LateRuntimeParts = {
-	/** `compiled` says which parts the client build that just ran compiled into its runtime. */
-	readonly plugin: Plugin<{ compiled(): RuntimeParts }>;
+	readonly plugin: Plugin<LatePartsApi> & { readonly api: LatePartsApi };
 	begin(): ClientGraphGate;
 	end(): void;
 	/** Runs a compile the graph waits for. */
 	compile<T>(run: () => Promise<T>): Promise<T>;
 	expect(id: string): void;
-	/** The parts the last build's runtime was compiled with. */
-	shipped(): RuntimeParts;
 };
 
 /** Decides the runtime's optional parts inside the one client build, once every module of the app is compiled. */
@@ -42,9 +41,8 @@ export function lateRuntimeParts(
 	warn: (message: string) => void,
 ): LateRuntimeParts {
 	let gate: ClientGraphGate | undefined;
-	let shipped = NO_RUNTIME_PARTS;
 	const resolver = (context: GraphContext) => (id: string) => context.resolve(id);
-	const plugin: Plugin<{ compiled(): RuntimeParts }> = {
+	const plugin: LateRuntimeParts['plugin'] = {
 		name: 'markless:late-runtime-parts',
 		apply: 'build',
 		enforce: 'post',
@@ -90,7 +88,6 @@ export function lateRuntimeParts(
 	return {
 		plugin,
 		begin() {
-			shipped = NO_RUNTIME_PARTS;
 			gate = createClientGraphGate(needed, relink, (error) =>
 				warn(
 					`markless: which optional runtime parts this app needs could not be decided while its modules were read, so the client may build twice: ${error instanceof Error ? (error.stack ?? error.message) : String(error)}`,
@@ -100,12 +97,10 @@ export function lateRuntimeParts(
 		},
 		end() {
 			gate?.close();
-			shipped = gate?.decided() ?? NO_RUNTIME_PARTS;
 			gate = undefined;
 		},
 		compile: (run) => (gate ? gate.compile(run) : run()),
 		expect: (id) => gate?.expect(id),
-		shipped: () => shipped,
 	};
 }
 

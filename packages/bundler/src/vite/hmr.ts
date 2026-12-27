@@ -1,4 +1,3 @@
-import { readFile } from 'node:fs/promises';
 import { MARKLESS_SOURCE_ID } from '@markless/compiler/source-files';
 import { dirname, isAbsolute, resolve } from 'pathe';
 import { joinURL, parsePath } from 'ufo';
@@ -11,6 +10,7 @@ import {
 	type ViteDevServer,
 } from 'vite';
 import type { FetchFunctionOptions } from 'vite/module-runner';
+import { bundledFile } from '../bundled-file.ts';
 import type { MarklessEnvironment } from '../types.ts';
 import { preflightTsrxModuleDiagnostics } from '../transform.ts';
 import { createDevErrorClientAsset } from '../dev-error/client-asset.ts';
@@ -24,6 +24,7 @@ import {
 	normalizeMarklessDevError,
 	type MarklessDevErrorPayload,
 } from '../dev-error/index.ts';
+import { buildSetting } from './build-settings.ts';
 import {
 	fetchableDevEnvironment,
 	hasInProcessModuleRunner,
@@ -261,7 +262,7 @@ export function createViteHmr(options: ViteHmrOptions) {
 	}
 
 	function settledHotUpdate() {
-		if (process.env.MARKLESS_NO_BARRIER) return undefined;
+		if (buildSetting('NO_BARRIER')) return undefined;
 		return hotUpdateCycle?.settled;
 	}
 
@@ -448,13 +449,14 @@ export function createViteHmr(options: ViteHmrOptions) {
 			let recovered = false;
 			for (const [id, state] of sources) {
 				if (!isInvalidSource(state)) continue;
-				let source: string;
+				let source: string | undefined;
 				try {
-					source = await readFile(id, 'utf8');
-				} catch (error) {
-					if (hasErrorCode(error, 'ENOENT') || hasErrorCode(error, 'EISDIR')) {
-						if (updateSource(id, { type: 'deleted' })) sendClear(id);
-					}
+					source = await bundledFile(id, 'text');
+				} catch {
+					continue;
+				}
+				if (source === undefined) {
+					if (updateSource(id, { type: 'deleted' })) sendClear(id);
 					continue;
 				}
 
@@ -622,7 +624,11 @@ export function createViteHmr(options: ViteHmrOptions) {
 					file,
 					timestamp: Date.now(),
 					modules: [...(environment.moduleGraph.getModulesByFile(file) ?? [])],
-					read: () => readFile(file, 'utf8'),
+					read: async () => {
+						const text = await bundledFile(file, 'text');
+						if (text === undefined) throw new Error(`${file} is gone`);
+						return text;
+					},
 					server: nextServer,
 				};
 				beginHotUpdatePass();
@@ -953,15 +959,6 @@ async function fetchedModuleNode(environment: DevEnvironment, id: string) {
 
 function isTrackedSource(id: string) {
 	return isAbsolute(id) && MARKLESS_SOURCE_ID.test(id);
-}
-
-function hasErrorCode(error: unknown, code: string) {
-	return (
-		typeof error === 'object' &&
-		error !== null &&
-		'code' in error &&
-		(error as { code?: unknown }).code === code
-	);
 }
 
 function installFetchViteClient(

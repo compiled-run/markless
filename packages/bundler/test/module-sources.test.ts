@@ -9,7 +9,8 @@ import {
 	waitForBuildSlotBeforeEachTest,
 	withBuildSlot,
 } from '../../router/test/support/fixture-build.ts';
-import { runtimeHost } from '../src/runtime-host.ts';
+import { bundledFile } from '../src/bundled-file.ts';
+import { createModuleSources } from '../src/module-sources.ts';
 import { normalizeVirtualId } from '../src/virtual-ids.ts';
 import { appInMemory, root } from './helpers/in-memory-app.ts';
 
@@ -30,16 +31,15 @@ async function build() {
 	const { stdout } = await withBuildSlot(() =>
 		promisify(execFile)(process.execPath, [buildScript], { maxBuffer: 32 * 1024 * 1024 }),
 	);
-	return JSON.parse(stdout) as Record<'asked' | 'read' | 'modules', string[]> & {
+	return JSON.parse(stdout) as Record<'asked' | 'modules', string[]> & {
 		readonly code: string;
 	};
 }
 
-test('a build takes every source it looks at from its plugins, and looking at one adds no module to it', async () => {
-	const { asked, read, modules, code } = await build();
+test('a build of an app on no disk takes every source it looks at from its plugins, and looking at one adds no module to it', async () => {
+	const { asked, modules, code } = await build();
 	expect(code).toContain('calm-tone');
 	expect(code).toContain('from the package');
-	expect(read).toEqual(['node_modules/@acme/kit/package.json']);
 	expect(modules).toEqual([
 		'node_modules/@acme/kit/frame.tsui?markless-symbols',
 		'src/app.tsui',
@@ -89,19 +89,24 @@ test('a dev server works the page out from the same files, and again after one o
 	await expect.poll(async () => symbolCode().catch(String)).not.toContain('/src/total.ts');
 });
 
-test('the runtime host answers for a disk, and a missing file or folder is an ordinary answer', async () => {
-	const folder = await mkdtemp(join(tmpdir(), 'markless-host-'));
+test('outside a Vite build the bundler reads a file by path, and a missing one is an ordinary answer', async () => {
+	const folder = await mkdtemp(join(tmpdir(), 'markless-sources-'));
 	folders.push(folder);
 	await mkdir(join(folder, 'inner'));
-	await writeFile(join(folder, 'b.ts'), 'text');
-	await writeFile(join(folder, 'a.ts'), '');
-	expect(runtimeHost.readText(join(folder, 'b.ts'))).toBe('text');
-	expect(runtimeHost.readText(join(folder, 'a.ts'))).toBe('');
-	expect(runtimeHost.list(folder)).toEqual(['a.ts', 'b.ts', 'inner']);
-	expect(runtimeHost.isFile(join(folder, 'inner'))).toBe(false);
-	for (const missing of [join(folder, 'none.ts'), join(folder, 'b.ts/under-a-file')]) {
-		expect(runtimeHost.isFile(missing)).toBe(false);
-		expect(runtimeHost.readText(missing)).toBeUndefined();
-		expect(runtimeHost.list(missing)).toEqual([]);
+	const text = 'export const a: string = `é ${1} \\ "quoted"`;\r\n';
+	await writeFile(join(folder, 'a.ts'), text);
+	await writeFile(join(folder, 'empty.ts'), '');
+	await writeFile(join(folder, 'package.json'), '{ "name": "x" }\n');
+	const bytes = Buffer.from([0, 255, 128, 10]);
+	await writeFile(join(folder, 'dot.png'), bytes);
+	const sources = createModuleSources();
+	expect(await sources.textOf({}, join(folder, 'a.ts'))).toBe(text);
+	expect(await sources.textOf({}, join(folder, 'empty.ts'))).toBe('');
+	expect(await sources.textOf({}, join(folder, 'package.json'))).toBe('{ "name": "x" }\n');
+	expect(await sources.has({}, join(folder, 'dot.png'))).toBe(true);
+	expect(await bundledFile(join(folder, 'dot.png'), 'base64')).toBe(bytes.toString('base64'));
+	for (const missing of ['none.ts', 'a.ts/under-a-file.ts', 'inner.ts']) {
+		expect(await sources.has({}, join(folder, missing))).toBe(false);
+		expect(await sources.textOf({}, join(folder, missing))).toBeUndefined();
 	}
 });
