@@ -1,0 +1,13 @@
+import Panel from './Panel.tsui';
+
+export default function Sizes({ sizes }: { readonly sizes: readonly string[] }) @{
+	<div>
+		@if (sizes.length > 1) {
+			<Panel>
+				@for (const size of sizes; key size) {
+					<li class="size">{size}</li>
+				}
+			</Panel>
+		}
+	</div>
+}

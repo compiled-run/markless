@@ -1,0 +1,33 @@
+import { state } from '@markless/core';
+import Panel from './Panel.tsui';
+import Sizes from './Sizes.tsui';
+
+export default function Order({ id }: { readonly id: string }) @{
+	let sizes = state<readonly string[]>([]);
+	let colours = state<readonly string[]>([]);
+	let notes = state<readonly string[]>([]);
+
+	<section>
+		<h2>{id}</h2>
+		<button type="button" class="sizes" onClick={() => (sizes = ['small', 'large'])}>Sizes</button>
+		<button type="button" class="colours" onClick={() => (colours = [...colours, `colour ${colours.length}`])}>Colours</button>
+		<button type="button" class="notes" onClick={() => (notes = ['wrapped'])}>Notes</button>
+		<Sizes sizes={sizes} />
+		<div>
+			@if (colours.length > 0) {
+				<Panel>
+					@for (const colour of colours; key colour) {
+						<li class="colour">{colour}</li>
+					}
+					@if (notes.length > 0) {
+						<Panel>
+							@for (const note of notes; key note) {
+								<li class="note">{note}</li>
+							}
+						</Panel>
+					}
+				</Panel>
+			}
+		</div>
+	</section>
+}

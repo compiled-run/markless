@@ -2,7 +2,7 @@
 import type { ErrorIndex } from './types.ts';
 
 export const errorIndex: ErrorIndex = {
-	total: 381,
+	total: 382,
 	guided: 72,
 	groups: [
 		{
@@ -2146,6 +2146,14 @@ export const errorIndex: ErrorIndex = {
 					kind: 'runtime error',
 					guided: false,
 					words: 'a new list row is empty markless_repeat_row_mint_empty a markless runtime error from @markless/web.',
+				},
+				{
+					code: 'MARKLESS_CLOSED_ROW_LISTS_REBUILD_UNAVAILABLE',
+					title: 'A new row with a list in a closed @if needs Vite’s app builder to work',
+					chip: 'warning',
+					kind: 'build warning',
+					guided: false,
+					words: 'a new row with a list in a closed @if needs vite’s app builder to work markless_closed_row_lists_rebuild_unavailable a markless build tooling warning from @markless/bundler.',
 				},
 				{
 					code: 'MARKLESS_COMPILED_RECORDS_MISSING',

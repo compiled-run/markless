@@ -28,7 +28,7 @@ import {
 } from './public-render/residue-dependencies.ts';
 import { childRootIsOneElement } from './row-range.ts';
 import { rowBoundNames } from './semantic-graph/repeat-item-binding.ts';
-import { slotChunkIds } from './symbol-modules.ts';
+import { slotChunkIds } from './semantic-graph/slot-chunks.ts';
 
 export type RowComponentMint = {
 	/** Absent when `rowChunkId` names the row's own markup instead of one edge. */

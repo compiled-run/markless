@@ -212,6 +212,12 @@ export function createMarklessRolldownPlugin(input: {
 		return false;
 	}
 
+	// Some compiled module of this build draws rows with a component that can start with an @if closed around a list.
+	function closedRowLists() {
+		for (const map of runtimeDemandMaps()) if (map?.closedRowLists) return true;
+		return false;
+	}
+
 	// The props some caller of this build changes that decide an @if only the browser can render, by file.
 	function changingProps() {
 		return state.moduleMetadata.propFlow.changingProps();
@@ -301,6 +307,7 @@ export function createMarklessRolldownPlugin(input: {
 			unbuiltRows,
 			armWidgets,
 			blockCancels,
+			closedRowLists,
 			changingProps,
 			unreachableChildren,
 			relinkCallerDecided: (busy: boolean, prepare: () => Promise<string | undefined>) =>

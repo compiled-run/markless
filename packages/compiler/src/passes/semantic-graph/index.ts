@@ -87,6 +87,7 @@ import {
 	collectTemplateExpression,
 } from './collect-elements.ts';
 import { blockCancelFacts } from './block-cancels.ts';
+import { closedRowListFacts } from './closed-row-lists.ts';
 import { childrenAlwaysFacts } from './children-always.ts';
 import {
 	collectAssignment,
@@ -453,6 +454,7 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 	const blockCancels = blockCancelFacts(graph, childrenAlways, input.importedModuleInterfaces);
 	const liveSharedComponents = componentsWithLiveShared(graph, input.importedModuleInterfaces);
 	const rowComponents = componentsWithRows(graph, input.importedModuleInterfaces);
+	const closedRowLists = closedRowListFacts(graph, input.importedModuleInterfaces);
 	const sharedRecordComponents = componentsWithSharedRecords(graph, input.importedModuleInterfaces);
 	const widgetComponents = componentsWithWidgets(graph, input.importedModuleInterfaces);
 	const seedingComponents = componentsSeedingShared(graph, input.importedModuleInterfaces);
@@ -496,6 +498,7 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 		...(blockCancels.inBlock.size > 0
 			? { blockCancels: [...new Set([...blockCancels.inBlock.values()].flatMap((names) => [...names]))].sort() }
 			: {}),
+		...(closedRowLists.inRow ? { closedRowLists: true as const } : {}),
 		...(liveSharedComponents.size > 0 ? { liveShared: true as const } : {}),
 		...(sharedRecordComponents.size > 0 ? { holdsShared: true as const } : {}),
 		render: {
@@ -586,6 +589,8 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 							: {}),
 						...(liveSharedComponents.has(component.name) ? { liveShared: true as const } : {}),
 						...(rowComponents.has(component.name) ? { rows: true as const } : {}),
+						...(closedRowLists.components.has(component.name) ? { closedLists: true as const } : {}),
+						...(closedRowLists.childrenInRows.has(component.name) ? { childrenInRows: true as const } : {}),
 						...(sharedRecordComponents.has(component.name) ? { holdsShared: true as const } : {}),
 						...(widgetComponents.has(component.name) ? { widgets: true as const } : {}),
 						...(seedingComponents.has(component.name) ? { sharedSeeds: true as const } : {}),

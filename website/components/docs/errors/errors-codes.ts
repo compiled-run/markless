@@ -568,6 +568,17 @@ export const errorCodes: Readonly<
 		allow: false,
 		load: () => import('./entries/MARKLESS_CLIENT_BUILD_STALLED.ts'),
 	},
+	MARKLESS_CLOSED_ROW_LISTS_REBUILD_UNAVAILABLE: {
+		description: 'A Markless build tooling warning from @markless/bundler.',
+		internal: true,
+		guide: false,
+		before: false,
+		example: false,
+		why: false,
+		suggestion: false,
+		allow: false,
+		load: () => import('./entries/MARKLESS_CLOSED_ROW_LISTS_REBUILD_UNAVAILABLE.ts'),
+	},
 	MARKLESS_COMPILE_BLOCKED: {
 		description: 'A .tsui file has errors, so the build stopped.',
 		internal: false,

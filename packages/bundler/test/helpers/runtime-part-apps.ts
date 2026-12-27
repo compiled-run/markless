@@ -44,6 +44,37 @@ export function App() @{
 }
 `;
 
+export const closedLists = `import { state } from '@markless/core';
+
+function Note() @{
+	let read = state(false);
+	<button onClick={() => (read = true)}>{read ? 'read' : 'new'}</button>
+}
+
+function Order({ id }: { readonly id: string }) @{
+	let sizes = state<readonly string[]>([]);
+	<section>
+		<button onClick={() => (sizes = ['small'])}>{id}</button>
+		@if (sizes.length > 0) {
+			<div>
+				<Note />
+				<ul>@for (const size of sizes; key size) { <li>{size}</li> }</ul>
+			</div>
+		}
+	</section>
+}
+
+export function App() @{
+	let orders = state(['fig']);
+	<main>
+		@for (const id of orders; key id) {
+			<Order id={id} />
+		}
+		<button onClick={() => (orders = [...orders, 'pear'])}>add</button>
+	</main>
+}
+`;
+
 export const page = (key: string) => `import { state } from '@markless/core';
 
 export function App() @{
