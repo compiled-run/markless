@@ -44,7 +44,7 @@ beforeAll(async () => {
 		configFile: false,
 		logLevel: 'error',
 		appType: 'custom',
-		server: { middlewareMode: true },
+		server: { middlewareMode: true, watch: null },
 		plugins: [
 			{
 				name: 'field-capture-fixture',

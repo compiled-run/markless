@@ -6,6 +6,7 @@ export const RUNTIME_PARTS = {
 	freshSharedSeeds: '__MARKLESS_FRESH_SHARED_SEEDS__',
 	unbuiltRows: '__MARKLESS_UNBUILT_ROWS__',
 	armWidgets: '__MARKLESS_ARM_WIDGETS__',
+	blockCancels: '__MARKLESS_BLOCK_CANCELS__',
 } as const;
 
 export type RuntimePart = keyof typeof RUNTIME_PARTS;

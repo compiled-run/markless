@@ -52,6 +52,7 @@
 	"tests": [
 		"packages/bundler/test/arm-flip-same-task.test.ts",
 		"packages/bundler/test/browser-node-guard.test.ts",
+		"packages/bundler/test/browser-only-late-cancel.test.ts",
 		"packages/bundler/test/build-directory-independence.test.ts",
 		"packages/bundler/test/build-emit-burst.test.ts",
 		"packages/bundler/test/build-host.test.ts",
