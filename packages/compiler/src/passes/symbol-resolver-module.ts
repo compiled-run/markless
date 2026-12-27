@@ -1,4 +1,4 @@
-import { ASYNC_PROTOCOL_VERSION, protocolInstanceQualifies } from '@markless/serializer';
+import { ASYNC_PROTOCOL_VERSION, protocolInstancePath, protocolInstanceQualifies } from '@markless/serializer';
 import { MARKLESS_SYMBOL_UNKNOWN } from '@markless/web/fns/symbol-unknown';
 import type { SymbolResolverModuleInput, SymbolResolverModuleManifest } from '../artifacts.ts';
 import { memberStep } from '../artifact-helpers/names.ts';
@@ -119,6 +119,7 @@ type BoundResolverShape = {
 	readonly scopesHostHandles: boolean;
 	readonly placesRowHandles: boolean;
 	readonly placesOwnRowHandles: boolean;
+	readonly placesRowValues: boolean;
 };
 
 function boundResolverShape(input: SymbolResolverModuleInput): BoundResolverShape | undefined {
@@ -179,7 +180,21 @@ function boundResolverShape(input: SymbolResolverModuleInput): BoundResolverShap
 		placesOwnRowHandles: (input.boundSymbols ?? []).some(
 			(row) => row.rowPieces && row.readsElementHandle === 'own',
 		),
+		placesRowValues: (input.boundSymbols ?? []).some(readsValueInRow),
 	};
+}
+
+// Reads a node of a component in the row, where element ids spell another path than instance ids do.
+function readsValueInRow(row: NonNullable<SymbolResolverModuleInput['boundSymbols']>[number]): boolean {
+	return (
+		row.rowPieces?.some(([host, instance]) => host !== instance) === true &&
+		row.captureSlots.some(
+			({ route }) =>
+				route.kind === 'graph-reference' &&
+				protocolInstanceQualifies(route.graphNodeId) !== false &&
+				protocolInstancePath(route.graphNodeId) !== '',
+		)
+	);
 }
 
 function boundResolverHelperNames(shape: BoundResolverShape): string[] {
@@ -205,6 +220,7 @@ function boundResolverImports({
 	scopesHostHandles,
 	placesRowHandles,
 	placesOwnRowHandles,
+	placesRowValues,
 }: BoundResolverShape): string[] {
 	const rowHandleImports = [
 		...(placesOwnRowHandles ? ['marklessRowBoundHostScope'] : []),
@@ -225,7 +241,7 @@ function boundResolverImports({
 			: []),
 		...(rowed
 			? [
-					`import { marklessRowBoundCallbackId, marklessRowBoundGraphNodeId, marklessRowBoundPath${keyedRowLocals ? ', marklessRowLocal' : ''}${keyedCallbackRows ? ', marklessRowBoundCallbackGraph' : ''}${callbackRowItems ? ', marklessRowItems' : ''}${callbackWriters ? ', marklessRowWriterGraph' : ''} } from '@markless/web/fns/row-bound-path';`,
+					`import { marklessRowBoundCallbackId, marklessRowBoundGraphNodeId, marklessRowBoundPath${keyedRowLocals ? ', marklessRowLocal' : ''}${keyedCallbackRows ? ', marklessRowBoundCallbackGraph' : ''}${callbackRowItems ? ', marklessRowItems' : ''}${callbackWriters ? ', marklessRowWriterGraph' : ''}${placesRowValues ? ', marklessRowBoundRouteId' : ''} } from '@markless/web/fns/row-bound-path';`,
 					...(rowHandleImports.length > 0
 						? [`import { ${rowHandleImports.join(', ')} } from '@markless/web/fns/row-bound-handle';`]
 						: []),
@@ -249,6 +265,7 @@ function boundResolverHelperLines({
 	scopesHostHandles,
 	placesRowHandles,
 	placesOwnRowHandles,
+	placesRowValues,
 }: BoundResolverShape): string[] {
 	const caller = callbackRowItems ? 'caller' : 'context';
 	return [
@@ -267,7 +284,7 @@ function boundResolverHelperLines({
 		// is the only place the live element lives.
 		'			if (route.kind === "graph-reference") {',
 		'				const handle = elementHandleRoute(context, route);',
-		'				return handle ? handle.value : context.graph.read(route.graphNodeId, route.path ?? []);',
+		`				return handle ? handle.value : context.graph.read(${placesRowValues ? 'marklessRowBoundRouteId(bound, context.graph, route.graphNodeId)' : 'route.graphNodeId'}, route.path ?? []);`,
 		'			}',
 		// A prop the root forwarded from its own props: the root's props are the page-space `prop:props` cell.
 		'			if (route.kind === "passthrough-route") return context.graph.read("prop:props", [route.propName, ...(route.path ?? []), ...(slot.path ?? [])]);',

@@ -76,16 +76,30 @@ export function marklessRowBoundCallbackId(
 	if (!callbackPath) return outer.replace(/(r:[^:]*:)+$/, '') + callbackSymbolId;
 	const rowed = outer.includes('r:') ? '' : marklessRowBoundPath(bound, graph);
 	if (!rowed.includes('r:')) return outer + callbackSymbolId;
+	return outer + withRowsOf(rowed, callbackPath) + callbackSymbolId.slice(callbackPath.length);
+}
+
+// A path the rowed one starts with, spelled with the rows on its way; any other path as it was.
+function withRowsOf(rowed: string, path: string): string {
 	let rowFree = '';
 	let withRows = '';
 	for (const segment of marklessInstanceSegments(rowed)) {
-		if (rowFree === callbackPath) break;
+		if (rowFree === path) break;
 		withRows += segment;
 		if (!segment.startsWith('r:')) rowFree += segment;
 	}
-	return rowFree === callbackPath
-		? outer + withRows + callbackSymbolId.slice(callbackPath.length)
-		: outer + callbackSymbolId;
+	return rowFree === path ? withRows : path;
+}
+
+/** The node a bound row's prop reads, in the row the dispatch sits in: a component written into another's content has a path its host ids do not share. */
+export function marklessRowBoundRouteId(
+	bound: RowBoundRow,
+	graph: { readonly marklessRowHostPath?: string } | undefined,
+	graphNodeId: string,
+): string {
+	const path = marklessInstancePath(graphNodeId);
+	if (!path || marklessPageSpaceId(graphNodeId)) return graphNodeId;
+	return withRowsOf(marklessRowBoundPath(bound, graph), path) + graphNodeId.slice(path.length);
 }
 
 /**

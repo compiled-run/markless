@@ -3,6 +3,7 @@ import {
 	marklessRowBoundCallbackId,
 	marklessRowBoundGraphNodeId,
 	marklessRowBoundPath,
+	marklessRowBoundRouteId,
 	marklessRowBoundCallbackGraph,
 	marklessRowLocal,
 } from '../src/fns/row-bound-path.ts';
@@ -220,4 +221,20 @@ test('a host path the handler row does not describe is handed on unchanged', () 
 	const graph = { marklessRowHostPath: 'r:b:c0:c1:c4:' };
 	expect(marklessRowBoundCallbackGraph(pressRow, graph, 2)).toBe(graph);
 	expect(marklessRowBoundCallbackGraph({ instancePath: 'c3:' }, graph, 0)).toBe(graph);
+});
+
+test('a value of a component in the row is read in that row; one above the rows, and a page-wide one, are not', () => {
+	const graph = { marklessRowHostPath: 'c1:r:5:c0:' };
+	expect(marklessRowBoundRouteId(bound, graph, 'c1:p2:c0:computed:price')).toBe(
+		'c1:p2:r:5:c0:computed:price',
+	);
+	expect(marklessRowBoundRouteId(bound, graph, 'c1:p2:computed:list')).toBe('c1:p2:computed:list');
+	expect(marklessRowBoundRouteId(bound, graph, 'computed:page')).toBe('computed:page');
+	expect(marklessRowBoundRouteId(bound, graph, 'c1:p2:c0:shared:family/open')).toBe(
+		'c1:p2:c0:shared:family/open',
+	);
+	expect(marklessRowBoundRouteId(bound, graph, 'c7:state:other')).toBe('c7:state:other');
+	expect(marklessRowBoundRouteId(bound, undefined, 'c1:p2:c0:computed:price')).toBe(
+		'c1:p2:c0:computed:price',
+	);
 });
