@@ -14,6 +14,9 @@ import { factorRenderDataLiterals } from '../src/render-data-literals.ts';
 import { marklessClient, marklessServer } from '../src/rolldown.ts';
 import { serverSharedSourceRequest } from '../src/virtual-ids.ts';
 
+// Rolldown opens each module with `// src/a.ts`, and before 1.5 with `//#region src/a.ts`.
+const MODULE_COMMENT = /^\s*\/\/(?:#region)? ?\S*\.\w+/m;
+
 describe('module-record readers answer without the chunk tree', () => {
 	test('dynamic imports carry their literal specifier and whether they take options', () => {
 		clearParsedChunkCode();
@@ -238,7 +241,7 @@ test('a production build carries no debug region comments', async () => {
 			const { output } = await build.generate({ format: 'es' });
 			const code = output.map((item) => (item.type === 'chunk' ? item.code : '')).join('\n');
 			expect(code).toContain('hello');
-			expect(code).not.toContain('//#region');
+			expect(code).not.toMatch(MODULE_COMMENT);
 		} finally {
 			await build.close();
 		}
@@ -270,7 +273,7 @@ test('an unminified client build that asks for simple debug info writes no check
 				minify: false,
 			});
 			const code = output.map((item) => (item.type === 'chunk' ? item.code : '')).join('\n');
-			expect(code).not.toContain('//#region');
+			expect(code).not.toMatch(MODULE_COMMENT);
 		} finally {
 			await build.close();
 		}
