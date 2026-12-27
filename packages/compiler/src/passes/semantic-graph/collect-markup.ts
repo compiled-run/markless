@@ -53,6 +53,7 @@ import type {
 	SemanticMarkupChunk,
 	SemanticMarkupResidue,
 	SemanticMarkupSlot,
+	SelectedOptionOperands,
 	SemanticTextNeighbor,
 	SemanticTextRun,
 	SourceSpan,
@@ -956,7 +957,13 @@ function emitTextareaValue(
 
 type MarkupValue = { readonly native?: SemanticExpression } & (
 	| { readonly literal: string }
-	| { readonly source: string; readonly repeatId: string | null; readonly readsRow: boolean }
+	| {
+			readonly source: string;
+			readonly residue: SemanticMarkupResidue;
+			readonly repeatId: string | null;
+			readonly readsRow: boolean;
+			readonly itemName?: string;
+	  }
 );
 
 function selectValue(
@@ -991,8 +998,10 @@ function markupValue(
 			residue.kind === 'authored-expression'
 				? residue.source
 				: expressionSource(expression, context.source),
+		residue,
 		repeatId: repeat?.id ?? null,
 		readsRow: residue.kind !== 'graph-read',
+		...(repeat ? { itemName: repeat.itemName } : {}),
 	};
 }
 
@@ -1033,6 +1042,10 @@ function valueSource(value: MarkupValue): string {
 	return 'literal' in value ? JSON.stringify(value.literal) : `(${value.source})`;
 }
 
+function selectedOperand(value: MarkupValue): SelectedOptionOperands[number] {
+	return 'literal' in value ? { literal: value.literal } : value.residue;
+}
+
 function emitSelectedOption(
 	node: JSXElement,
 	attributes: ReadonlyArray<JSXAttributeItem>,
@@ -1043,8 +1056,8 @@ function emitSelectedOption(
 ): void {
 	const select = context.selectValue;
 	if (select === null) return;
-	// A value read off a row only answers inside that row.
-	if ('source' in select && select.readsRow && select.repeatId !== (repeat?.id ?? null)) return;
+	// The options' own list names its item as the select's row does, so the row is out of reach here.
+	if ('source' in select && select.readsRow && select.repeatId !== (repeat?.id ?? null) && select.itemName === repeat?.itemName) return;
 	const option = optionValue(node, attributes, context, repeat, builder.componentName);
 	if (option === null) return;
 	if ('literal' in select && 'literal' in option) {
@@ -1059,7 +1072,7 @@ function emitSelectedOption(
 			kind: 'authored-expression',
 			source: `String(${valueSource(select)})===String(${valueSource(option)})`,
 		},
-		selectedOption: true,
+		selectedOption: [selectedOperand(select), selectedOperand(option)],
 		...(select.native && option.native
 			? {
 					nativeExpression: {
