@@ -90,7 +90,7 @@ import Window from '../lib/Window.tsui';
 };
 
 beforeAll(async () => {
-	browser = await launchBrowser(chromium, { args: ['--mute-audio'] });
+	browser = await launchBrowser(chromium);
 	root = await mkdtemp(join(tmpdir(), 'markless-storage-siblings-'));
 	const all: Record<string, string> = {
 		'package.json': '{ "type": "module" }\n',

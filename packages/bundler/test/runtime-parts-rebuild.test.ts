@@ -5,6 +5,7 @@ import { build as viteBuild, createLogger, type Plugin } from 'vite';
 import { markless } from '../src/vite/index.ts';
 import { marklessSourceAliases } from './helpers.ts';
 import {
+	attached,
 	build,
 	builtOnce,
 	notedPanel,
@@ -59,6 +60,41 @@ const externalScript = builtOnce(async () => {
 	await writeFile(join(root, 'src/main.ts'), `import 'https://example.test/x.js';\n${await readFile(join(root, 'src/main.ts'), 'utf8')}`);
 	return { decided: await build([], { root }), told: await build([], { root, told: ['joinedRepeatKeys'] }) };
 });
+// Packages nobody finds in builds that succeed all the same, so taking the build for failed is wrong.
+const PACKAGE = 'gone-package';
+const missingPackages: Record<string, { readonly plugins?: Plugin[]; readonly after?: Plugin[] }> = {
+	'a plugin tells the bundler to ignore': {
+		plugins: [{ name: 'ignores', onLog: (_level, log) => (log.code === 'UNRESOLVED_IMPORT' ? false : undefined) }],
+	},
+	'a plugin after every other one answers': {
+		after: [
+			{
+				name: 'answers-late',
+				enforce: 'post',
+				resolveId: { order: 'post', handler: (id) => (id === PACKAGE ? `\0${PACKAGE}` : null) },
+				load: (id) => (id === `\0${PACKAGE}` ? 'export {};' : null),
+			},
+		],
+	},
+	'a function marks external': {
+		plugins: [{ name: 'marks', config: () => ({ build: { rolldownOptions: { external: (id: string) => id === PACKAGE } } }) }],
+	},
+};
+const succeedsWithout = builtOnce(async () => {
+	const built = new Map<string, { decided: Awaited<ReturnType<typeof build>>; told: Awaited<ReturnType<typeof build>>; plain: number }>();
+	for (const [name, extra] of Object.entries(missingPackages)) {
+		const root = await writeApp(unbuildable, joined, attached);
+		const plain = await writeApp(page('seat.row'));
+		for (const app of [root, plain])
+			await writeFile(join(app, 'src/main.ts'), `import '${PACKAGE}';\n${await readFile(join(app, 'src/main.ts'), 'utf8')}`);
+		built.set(name, {
+			decided: await build([], { root, ...extra, write: true }),
+			told: await build([], { root, ...extra, told: ['unbuiltRows', 'joinedRepeatKeys', 'rowBehaviors'] }),
+			plain: (await build([], { root: plain, ...extra })).builds,
+		});
+	}
+	return built;
+});
 const warningsOfOneBuild = async (app: string) => {
 	const warnings: string[] = [];
 	const customLogger = createLogger('silent');
@@ -111,6 +147,19 @@ test('an import the build leaves external does not keep the runtime waiting', as
 	const pair = await externalScript();
 	expect(pair.decided.builds).toBe(1);
 	shipsWhatItWasTold(pair);
+});
+
+test.each([
+	['a plugin tells the bundler to ignore', 2],
+	['a plugin after every other one answers', 2],
+	['a function marks external', 1],
+])('an app with a package %s ships every part it needs', async (name, builds) => {
+	const app = (await succeedsWithout()).get(name)!;
+	shipsWhatItWasTold(app);
+	expect(app.decided.builds).toBe(builds);
+	expect(app.decided.unaccounted).toEqual([]);
+	// An app that needs no part is built again too: what it shipped was decided from half of it.
+	expect(app.plain).toBe(builds);
 });
 
 test('an app whose lists can all build their rows ships the same bytes as a runtime without the row skip', async () => {

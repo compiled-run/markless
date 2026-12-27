@@ -537,10 +537,7 @@ export function createViteHmr(options: ViteHmrOptions) {
 			const hot = clientHot(server, options, environment);
 			if (!hot?.send) return;
 			const payload = normalizeMarklessDevError(error);
-			markSourceFailed(
-				payload,
-				environment ?? server?.environments?.[options.clientEnvironment],
-			);
+			markSourceFailed(payload, environment ?? server?.environments?.[options.clientEnvironment]);
 			hot.send({ type: 'custom', event: MARKLESS_DEV_ERROR_EVENT, data: payload });
 			compileErrorsReported += 1;
 		},
@@ -619,19 +616,6 @@ export function createViteHmr(options: ViteHmrOptions) {
 			server = true;
 		}
 		return server;
-	}
-
-	function announceEdit(
-		hot: DevEnvironment['hot'],
-		ctx: HotUpdateOptions,
-		source: string,
-		pages: EditedPages,
-		path?: string,
-	) {
-		const edit = recordEdit(`${ctx.file}\0${ctx.timestamp}\0${source}`, pages);
-		if (edit === undefined) return;
-		if (pages === 'all') hot.send({ type: 'full-reload', path, triggeredBy: ctx.file });
-		else hot.send({ type: 'custom', event: MARKLESS_DEV_PAGE_EDIT_EVENT, data: { edit } });
 	}
 
 	// Vite calls no hotUpdate hook with its hmr off. One pass refreshes every environment.
@@ -789,15 +773,34 @@ export function createViteHmr(options: ViteHmrOptions) {
 					: ctx.file,
 			);
 		}
+		// Tells the open pages the edit reached.
+		const announceEdit = (source: string, once = false) => {
+			const pages = ctx.type === 'update' && ctx.file ? editedPages(targets, ctx.file) : 'all';
+			// Each environment's pass reads the file again, so a later one can be the first to see a newer save.
+			const edit = recordEdit(`${ctx.file}\0${ctx.timestamp}\0${source}`, pages);
+			if (once && edit === undefined) return;
+			if (pages === 'all') {
+				hot.send({
+					type: 'full-reload',
+					path: firstChangedFile(files),
+					triggeredBy: ctx.file,
+				});
+			} else if (edit !== undefined) {
+				hot.send({ type: 'custom', event: MARKLESS_DEV_PAGE_EDIT_EVENT, data: { edit } });
+			}
+		};
 		if (!files.size) {
+			// A page written in another language, such as .mdx, has no Markless source to compile or check.
+			const page = ctx.file && root ? moduleIdFor(ctx.file, root) : undefined;
+			const editsPage = page !== undefined && options.isPage?.(page) === true;
 			const serverOnly = ctx.type === 'update' && loadedOnlyByServer(targets, ctx.file);
-			if (!announce || serverOnly) invalidateFile();
-			// Only modules between a page and the added file import it, so no page's own file is named above.
-			if (awaited) reloadModuleRunner();
-			else if (announce && serverOnly) reloadModuleRunner(runnerFiles);
-			if (announce && (awaited || serverOnly))
-				announceEdit(hot, ctx, '', awaited ? 'all' : editedPages(targets, ctx.file));
-			return undefined;
+			if (!announce || editsPage || serverOnly) invalidateFile();
+			// An added file may be imported only by modules between it and a page.
+			if (!editsPage && !awaited && !(announce && serverOnly)) return undefined;
+			reloadModuleRunner(ctx.type === 'update' ? runnerFiles : undefined);
+			if (!announce) return undefined;
+			announceEdit('', serverOnly);
+			return editsPage ? [] : undefined;
 		}
 
 		// Vite has dropped the saved file's own modules by now; the facts and generated modules of its old text go with them.
@@ -811,9 +814,7 @@ export function createViteHmr(options: ViteHmrOptions) {
 						? [ctx.file]
 						: hmrCandidates(
 								sourceId,
-								ctx.file && MARKLESS_SOURCE_ID.test(ctx.file)
-									? ctx.file
-									: undefined,
+								ctx.file && MARKLESS_SOURCE_ID.test(ctx.file) ? ctx.file : undefined,
 							);
 				for (const candidate of candidates) {
 					for (const scope of invalidationScopes) {
@@ -913,10 +914,7 @@ export function createViteHmr(options: ViteHmrOptions) {
 
 		if (!dropped) await dropOldCompiles(editedSource);
 		if (!announce) return [];
-		const pages = ctx.type === 'update' && ctx.file ? editedPages(targets, ctx.file) : 'all';
-		// Each environment's pass reads the file again, so a later one can be the first to see a newer save.
-		announceEdit(hot, ctx, editedSource ?? '', pages, firstChangedFile(files));
-
+		announceEdit(editedSource ?? '');
 		return [];
 	}
 }
