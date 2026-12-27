@@ -20,6 +20,7 @@ import {
 	rowComments,
 	rowPropCell,
 	rowUpdates,
+	sameItem,
 	type FollowedSites,
 	type ParsedRow,
 	type renderComponentRow,
@@ -45,9 +46,10 @@ export function keptRowWrites(
 	// Two arms can look the same and hold different handlers.
 	const arms = ({ rendered }: RenderedComponentRow) =>
 		(rendered.view.branches as ReadonlyArray<ResumeArmBranchRecord> | undefined)?.map(({ testReads, takenArm }) => testReads?.length || takenArm).join();
-	if (before.rendered.html === after.rendered.html) return arms(before) === arms(after) ? [] : undefined;
+	const { seeded, writes: seeds } = sharedSeedWrites(graph, before, after);
+	if (before.rendered.html === after.rendered.html) return arms(before) === arms(after) ? seeds : undefined;
 	const propCell = rowPropCell(graph, after);
-	const { follows, misses } = propFollower(propCell, after);
+	const { follows, misses } = propFollower(propCell, after, seeded);
 	const parsed = (render: RenderedComponentRow): ParsedRow => {
 		const { view } = render.rendered,
 			lists = (view.keyedRepeats ?? []).filter(({ collectionGraphNodeId }) => !collectionGraphNodeId || !misses(collectionGraphNodeId)),
@@ -57,7 +59,12 @@ export function keptRowWrites(
 				lists.some(({ id }) => id === repeatId) ? [marklessElementAt({ childNodes: armNodes(branch) }, parentHostPath)!] : [],
 			),
 		);
-		return { ...row, render, repeatParents: new Set([...row.repeatParents, ...inArms]) };
+		const { state } = render.rendered;
+		return {
+			...row,
+			render: { ...render, rendered: { ...render.rendered, state: { ...state, cells: state.cells.filter((cell) => !seeded.has(cell.graphNodeId)) } } },
+			repeatParents: new Set([...row.repeatParents, ...inArms]),
+		};
 	};
 	const old = parsed(before),
 		next = parsed(after);
@@ -69,7 +76,34 @@ export function keptRowWrites(
 			if (!was || was.takenArm === branch.takenArm || !branch.testReads.some((read) => follows(read.graphNodeId))) continue;
 			for (const node of [...armNodes(was), ...armNodes(branch), ...shownBetween(live, branch)]) flipped.add(node);
 		}
-	return comparedWrites(parent, repeat, live, old, next, followedSites(follows, next, flipped), flipped, stretchesDiffer);
+	const writes = comparedWrites(parent, repeat, live, old, next, followedSites(follows, next, flipped), flipped, stretchesDiffer);
+	return writes && [...writes, ...seeds];
+}
+
+/** The shared() state a component in the row fills from its props: it takes the new item's values, as it follows a prop outside a list. */
+function sharedSeedWrites(graph: RuntimeGraph, before: RenderedComponentRow, after: RenderedComponentRow) {
+	const seeded = new Set<string>(),
+		writes: Array<() => void> = [];
+	const old = new Map(before.rendered.state.cells.map((cell) => [cell.graphNodeId, fieldsOf(cell)]));
+	for (const cell of after.rendered.state.cells) {
+		const id = cell.graphNodeId,
+			was = old.get(id),
+			value = fieldsOf(cell);
+		if (!id.slice(protocolInstancePath(id).length).startsWith('shared:') || !was || !value || graph.read(id, []) === undefined) continue;
+		const changed = [...new Set([...was.keys(), ...value.keys()])].filter((name) => !sameItem(was.get(name), value.get(name), 0));
+		if (changed.length === 0) continue;
+		seeded.add(id);
+		writes.push(() => {
+			for (const name of changed)
+				if (!sameItem(graph.read(id, [name]), value.get(name), 0)) graph.write({ graphNodeId: id, path: [name], value: value.get(name) });
+		});
+	}
+	return { seeded, writes };
+}
+
+function fieldsOf(cell: RenderedComponentRow['rendered']['state']['cells'][number]): ReadonlyMap<string, unknown> | undefined {
+	const value = 'directValue' in cell ? cell.directValue : undefined;
+	return value && typeof value === 'object' && !Array.isArray(value) ? new Map(Object.entries(value)) : undefined;
 }
 
 // The nodes the live row shows for a rendered @if.
@@ -81,11 +115,13 @@ function shownBetween(live: ResumeRowRoot, { startAnchor, endAnchor }: ResumeArm
 	return start && end ? armNodes({ startAnchor: start, endAnchor: end } as ResumeArmBranchRecord) : [];
 }
 
-// Shared state only seeded from a prop does not follow it, so a site counts when what it reads derives from the cell.
-function propFollower(cell: ReturnType<typeof rowPropCell>, render: RenderedComponentRow) {
+// A site counts when what it reads derives from the prop cell, or from shared state that takes the new item with it.
+function propFollower(cell: ReturnType<typeof rowPropCell>, render: RenderedComponentRow, seeded: ReadonlySet<string>) {
 	const computed = new Map(render.rendered.state.computed.map((node) => [node.graphNodeId, node]));
+	const takesItem = (graphNodeId: string): boolean =>
+		seeded.has(graphNodeId) || !!computed.get(graphNodeId)?.dependencies?.some((dependency) => takesItem(dependency.graphNodeId));
 	const reads = (graphNodeId: string, live: boolean): boolean => {
-		if (!cell || graphNodeId === cell.graphNodeId) return !!cell;
+		if (graphNodeId === cell?.graphNodeId || takesItem(graphNodeId)) return true;
 		const node = computed.get(graphNodeId);
 		return (
 			(!live || !node?.deriveSymbolId || finds(node.graphNodeId, node.deriveSymbolId)) &&
@@ -94,7 +130,7 @@ function propFollower(cell: ReturnType<typeof rowPropCell>, render: RenderedComp
 	};
 	// A component further down finds the cell only through a bound symbol; its own symbol looks for props of its own.
 	const finds = (graphNodeId: string, symbolId: string) =>
-		protocolBoundSymbolBase(symbolId.slice(protocolInstancePath(symbolId).length)) !== undefined || protocolInstancePath(graphNodeId) + PROPS === cell!.graphNodeId;
+		protocolBoundSymbolBase(symbolId.slice(protocolInstancePath(symbolId).length)) !== undefined || protocolInstancePath(graphNodeId) + PROPS === cell?.graphNodeId;
 	return {
 		follows: (graphNodeId: string) => reads(graphNodeId, true),
 		misses: (graphNodeId: string) => reads(graphNodeId, false) && !reads(graphNodeId, true),
@@ -113,22 +149,25 @@ function followedSites(
 	const sites = new Map<ResumeDomNode, Set<string | number>>();
 	for (const [element, { graphNodeId, target }] of rowUpdates(row)) {
 		if (!element || !target || !follows(graphNodeId)) continue;
-		if (target.kind === 'text' && target.mark) continue;
 		const host = target.kind === 'text' && target.sibling ? element.parentElement : element;
 		if (!host) continue;
 		const nodes = Array.from(host.childNodes ?? []);
+		const mark = target.kind === 'text' && target.mark ? nodes.findIndex((node) => (node as Partial<ResumeDomComment>).data === target.mark) : undefined;
+		if (mark === -1) continue;
 		const site =
 			target.kind !== 'text'
 				? 'name' in target
 					? target.name.toLowerCase()
 					: target.kind
-				: target.sibling
-					? between(nodes.slice(0, nodes.indexOf(element) + (target.sibling === 'next' ? 1 : 0)))
-					: target.textNode === undefined
-						? WHOLE_TEXT
-						: target.textNode < 0
-							? between(nodes) - between(nodes.slice(nodes.length + target.textNode + 1))
-							: between(nodes.slice(0, target.textNode));
+				: mark !== undefined
+					? between(nodes.slice(0, mark + 1))
+					: target.sibling
+						? between(nodes.slice(0, nodes.indexOf(element) + (target.sibling === 'next' ? 1 : 0)))
+						: target.textNode === undefined
+							? WHOLE_TEXT
+							: target.textNode < 0
+								? between(nodes) - between(nodes.slice(nodes.length + target.textNode + 1))
+								: between(nodes.slice(0, target.textNode));
 		sites.set(host, (sites.get(host) ?? new Set()).add(site));
 	}
 	return sites;
