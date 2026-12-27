@@ -1226,6 +1226,7 @@ export function resumeModule(input: {
 			input.updateMoments === true,
 			!!input.compiledRecordsId,
 		),
+		{ holdsEdits: input.handlesEdits },
 	);
 	const fillsRecords = resumeContainerEvent.includes(`${FILL_COMPILED_RECORDS_EXPORT}(`);
 	const closureImports = [
@@ -1282,7 +1283,7 @@ export function resumeModule(input: {
 		input.hasIdleEvents ? emitIdleTriggerInstall() : null,
 		input.handlesEdits
 			? [
-					"import { installMarklessQueuedEdits } from '@markless/web/fns/queued-edits';",
+					"import { installMarklessQueuedEdits, marklessNoteQueuedEdit } from '@markless/web/fns/queued-edits';",
 					'installMarklessQueuedEdits();',
 				].join('\n')
 			: null,
@@ -1392,7 +1393,10 @@ function emitBoundSymbolDescriptors(descriptors: BoundSymbolDescriptorMap): stri
 // `censusRepair: false` is for sources loaded where a bare import cannot resolve (data: URLs).
 export function emitQueuedResumeContainerEvent(
 	source: string,
-	{ censusRepair = true }: { readonly censusRepair?: boolean } = {},
+	{
+		censusRepair = true,
+		holdsEdits = false,
+	}: { readonly censusRepair?: boolean; readonly holdsEdits?: boolean } = {},
 ): string {
 	const implementation = source.replace(
 		'export async function resumeContainerEvent',
@@ -1431,6 +1435,7 @@ export function emitQueuedResumeContainerEvent(
 		'\t\t\tconst run = () => root.__mL === life ? (root.__marklessReleaseDispatch = release, handler(next)) : release();',
 		'\t\t\tdone = tail.then(run, run);',
 		'\t\t\tdone.then(release, release);',
+		...(holdsEdits ? ['\t\t\tmarklessNoteQueuedEdit(event, done);'] : []),
 		'\t\t\ttail = started;',
 		'\t\t\treturn done;',
 		'\t\t};',
