@@ -2,7 +2,7 @@ import { markupNodes, type MarkupParent } from '../markup-nodes.ts';
 import type { ProtocolStatePayload, ProtocolViewPayload } from '@markless/serializer';
 import type { RuntimeGraph } from '@markless/runtime';
 import type { SerializedGraphPayload } from '../../../serializer/src/value-decode-client.ts';
-import type { PrerenderDataSurface, PrerenderRead, PrerenderRenderData } from '../prerender/evaluator.ts';
+import type { PrerenderDataSurface, PrerenderRead } from '../prerender/evaluator.ts';
 import {
 	marklessIsThenable,
 	marklessThen,
@@ -21,7 +21,6 @@ import {
 	type OwnerPlacedBy,
 } from '../prerender/owner-props.ts';
 import { marklessOwningSurface, type OwningSurfaceReach } from '../prerender/owning-surface.ts';
-import { marklessSsrRowQualifiedView } from './row-qualified-view.ts';
 import {
 	marklessDomUpdateSymbolId,
 	marklessReboundSymbolId,
@@ -636,13 +635,6 @@ export function renderComponentRow(input: ComponentRowInput): Awaitable<Rendered
 					withOwnerComputeds(input.graph, input.registration.runtimeInput.state?.computed ?? [], deriveUnsent(input), (graphRead) => {
 						const composer = composerOver(graphRead);
 						return renderRepeatRowComponent({
-						projectedView: (view, chunks, chunkId, structure, idPrefix) => {
-							const owned = projectedOwners(chunks, chunkId, rowComponent);
-							const records = ownerProjectionView(view, owned);
-							return records.locators.length
-								? marklessSsrRowQualifiedView(structure, records, idPrefix)
-								: undefined;
-						},
 						surface: input.renders?.(owner.surface) ?? owner.surface,
 						ownerComponentName: rowComponent.componentName,
 						...(rowComponent.rowChunkId
@@ -1109,61 +1101,6 @@ function ownText(element: ResumeDomElement, without?: ReadonlySet<ResumeDomNode>
 	for (const node of element.childNodes ?? [])
 		if (node.nodeType === 3 && !without?.has(node)) text += (node as { readonly data?: string }).data ?? '';
 	return text;
-}
-
-// The owner's own elements a row projects, down through the parts it projects into; the row's own are wired as row events.
-// And the edges it places its components through: the owner also files records for what those spread their props onto.
-function projectedOwners(
-	chunks: ReadonlyArray<PrerenderRenderData['chunks'][number]>,
-	fromChunkId: string | undefined,
-	{ rowChunkId, componentEdgeId }: { readonly rowChunkId?: string; readonly componentEdgeId?: string },
-): ProjectedOwners {
-	const hosts = new Set<string>(),
-		edges = new Set<unknown>([componentEdgeId]);
-	const visit = (chunkId: string): void => {
-		const chunk = chunks.find((candidate) => candidate.id === chunkId);
-		if (!chunk) return;
-		if (chunkId !== rowChunkId) for (const host of chunk.hosts) hosts.add(host.hostNodeId);
-		for (const slot of chunk.slots) {
-			if (slot.kind !== 'child-component') continue;
-			edges.add(slot.componentEdgeId);
-			if (slot.projectionChunkId) visit(slot.projectionChunkId);
-		}
-	};
-	if (fromChunkId) visit(fromChunkId);
-	return { hosts, edges };
-}
-
-type ProjectedOwners = { readonly hosts: ReadonlySet<string>; readonly edges: ReadonlySet<unknown> };
-
-// The owner's records for those elements; composition files one copy per row that rendered them.
-function ownerProjectionView(
-	view: ProtocolViewPayload,
-	{ hosts, edges }: ProjectedOwners,
-): ProtocolViewPayload {
-	const own = <R extends { readonly hostNodeId: string; readonly componentEdgeId?: string; readonly forwarded?: true }>(
-		records: ReadonlyArray<R>,
-	): R[] =>
-		records.flatMap(({ componentEdgeId, ...record }) =>
-			componentEdgeId === undefined
-				? hosts.has(record.hostNodeId)
-					? [record as R]
-					: []
-				: edges.has(componentEdgeId)
-					? [{ ...record, forwarded: true } as R]
-					: [],
-		);
-	return {
-		...view,
-		locators: own(view.locators),
-		events: own(view.events),
-		domUpdates: own(view.domUpdates),
-		behaviors: own(view.behaviors),
-		elementHandles: own(view.elementHandles),
-		asyncBoundaries: [],
-		keyedRepeats: [],
-		branches: [],
-	};
 }
 
 type OwnerRecords = Pick<ProtocolViewPayload, 'events' | 'behaviors' | 'elementHandles' | 'keyedRepeats' | 'branches'> & {

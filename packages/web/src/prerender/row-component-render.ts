@@ -6,7 +6,6 @@ import {
 	type SsrDataResidue,
 	type SsrDataRow,
 	type SsrDataSlot,
-	type SsrDataStructure,
 } from '../ssr-data/renderer.ts';
 import type { ProtocolStatePayload } from '@markless/serializer';
 import {
@@ -131,14 +130,6 @@ export type RepeatRowComponentInput = {
 	 * said only `r:file-1:` would be one row to every reader on the page.
 	 */
 	readonly enclosingInstancePath?: string;
-	/** The owner's records for the elements the row projects, which composition files per row. */
-	readonly projectedView?: (
-		view: import('@markless/serializer').ProtocolViewPayload,
-		chunks: ReadonlyArray<PrerenderRenderData['chunks'][number]>,
-		chunkId: string | undefined,
-		structure: SsrDataStructure,
-		idPrefix: string,
-	) => import('@markless/serializer').ProtocolViewPayload | undefined;
 };
 
 export function renderRepeatRowComponent(
@@ -526,13 +517,14 @@ function renderRowComponentEdge(
 					// row's: view composition first, then state, the order composition requires.
 					const composition = marklessSsrComposeView(
 						output.structure!,
-						(input.projectedView?.(
-								definition.view,
-								ownerChunks,
-								projectionChunkId,
-								output.structure!,
-								ownerIdPrefix,
-							) ??
+						(definition.rowHosts?.ownerView?.(
+							definition.view,
+							ownerChunks,
+							projectionChunkId,
+							input,
+							output.structure!,
+							ownerIdPrefix,
+						) ??
 							emptyRowView()) as SsrComposableView,
 						definition.rowHosts?.follow?.(children) ?? children,
 						asyncSnapshots,
@@ -606,10 +598,11 @@ function renderRowChunk(
 			const composition = marklessSsrComposeView(
 				rendered.structure,
 				{
-					...(input.projectedView?.(
+					...(definition.rowHosts?.ownerView?.(
 						definition.view,
 						scope.ownerChunks,
 						rowChunkId,
+						input,
 						rendered.structure,
 						scope.ownerIdPrefix,
 					) ?? emptyRowView()),

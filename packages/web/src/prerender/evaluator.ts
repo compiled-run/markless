@@ -156,11 +156,12 @@ export type PrerenderDataDefinition = {
 		readonly eventName: string;
 		readonly propName: string;
 	}>;
-	// Attached only to a component whose keyed rows project elements or pass their values to a child.
+	// Attached only to a component whose keyed rows project elements, hold a component that spreads its props, or pass their values to a child.
 	readonly rowHosts?: {
 		readonly compose: typeof marklessSsrComposeView;
 		readonly follow?: typeof import('../fns/row-value-arms.ts').marklessSsrFollowRowValues;
 		readonly segment?: NonNullable<RenderSsrDataInput['projectionSegment']>;
+		readonly ownerView?: typeof import('../fns/row-owner-view.ts').marklessRowOwnerView;
 	};
 	// Attached only to a component that spreads props on another one.
 	readonly spreadRoutes?: typeof import('../fns/spread-routes.ts').marklessSpreadRoutes;
