@@ -2,6 +2,7 @@ import { expect, test } from 'vitest';
 import { marklessMarkedText } from '../src/fns/marked-text.ts';
 import { marklessSiblingText } from '../src/fns/sibling-text.ts';
 import { marklessTextNode } from '../src/fns/text-node.ts';
+import { marklessTryText } from '../src/fns/try-text.ts';
 
 type FakeNode = { nodeType: number; name: string };
 
@@ -39,6 +40,27 @@ test('an empty value served no node, so the first write puts one in its place', 
 	const last = host('i');
 	marklessTextNode(last, -1);
 	expect(last.childNodes.map((node) => node.name)).toEqual(['i', '#new']);
+});
+
+test('a write to text inside a @try that is not showing its content stays off the page', () => {
+	const page = (away: boolean, ...inside: string[]) => {
+		const made = host('b', '<!--', ...inside, '-->', '#after');
+		for (const node of made.childNodes)
+			if (node.name === '<!--' || node.name === '-->') Object.assign(node, { nodeType: 8, marklessTryAway: away });
+		return made;
+	};
+	const names = (made: ReturnType<typeof host>) => made.childNodes.map((node) => node.name);
+	for (const at of [3, -3]) {
+		const waiting = page(true);
+		expect(marklessTryText(waiting, at)).toMatchObject({ name: '#new' });
+		expect(names(waiting)).toEqual(['b', '<!--', '-->', '#after']);
+	}
+	const caught = page(true, 'i', '#sorry');
+	expect(marklessTryText(caught, 3)).not.toBe(caught.childNodes[3]);
+	const shown = page(false, 'i', '#text');
+	expect(marklessTryText(shown, 3)).toBe(shown.childNodes[3]);
+	expect(marklessTryText(shown, -3)).toBe(shown.childNodes[3]);
+	expect(marklessTryText(page(true), -1)).toMatchObject({ name: '#after' });
 });
 
 function siblings(...names: string[]) {

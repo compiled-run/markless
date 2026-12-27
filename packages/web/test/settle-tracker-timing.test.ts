@@ -23,6 +23,8 @@ function boundaryRecord(
 ): ResumeAsyncBoundaryRecord {
 	return {
 		id,
+		startAnchor: { nodeType: 8 },
+		endAnchor: { nodeType: 8 },
 		runnerGraphNodeId: `computed:${id}`,
 		initiallyServedArm,
 		updateSymbolId,

@@ -2923,7 +2923,7 @@ export function buildDomBindingEmission(input: DomBindingEmissionInput): Emissio
 		symbolId: input.symbol.id,
 	};
 
-	const finder = input.symbol.target.kind === 'text' ? textNodeFinder(input.symbol.target) : null;
+	const finder = input.symbol.target.kind === 'text' ? textNodeFinder(input.symbol.target, input.symbol.placedInTry) : null;
 	const body = isPlainTextUpdateLeaf(input.symbol.target)
 		? domTextLeafBody(exportName, input.symbol.hostNodeId)
 		: [
@@ -2967,11 +2967,13 @@ function isPlainTextUpdateLeaf(target: DomUpdateTarget): boolean {
 /** The runtime helper that finds the one text node a write owns; absent when it owns its element's whole text. */
 function textNodeFinder(
 	target: DomTextTarget,
+	placedInTry?: true,
 ): { readonly localName: string; readonly source: string; readonly argument: Expression } | null {
 	if (target.textNode !== undefined)
 		return {
-			localName: 'marklessTextNode',
-			source: '@markless/web/fns/text-node',
+			...(placedInTry
+				? { localName: 'marklessTryText', source: '@markless/web/fns/try-text' }
+				: { localName: 'marklessTextNode', source: '@markless/web/fns/text-node' }),
 			argument:
 				target.textNode < 0
 					? unaryNode('-', literalNode(-target.textNode))
@@ -3032,7 +3034,7 @@ function domJournalEntryNode(
 	const target = symbol.target;
 
 	if (target.kind === 'text') {
-		const finder = textNodeFinder(target);
+		const finder = textNodeFinder(target, symbol.placedInTry);
 		return objectNode([
 			propertyNode('type', literalNode('setText')),
 			propertyNode('locator', locator),

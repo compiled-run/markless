@@ -75,6 +75,26 @@ export default function Page() @{
 	expect(module?.source).toContain('@markless/web/fns/text-node');
 });
 
+test('only text placed straight inside a @try asks whether the block shows its content', async () => {
+	const result = await compileTsrxModule({
+		filename: 'src/Page.tsui',
+		source: `import { computed, state } from '@markless/core';
+export default function Page() @{
+	let count = state(0);
+	const name = computed(async () => 'a' + count);
+	<main>
+		<p>@try { <><b>!</b> {name}</> } @pending {} @catch {}</p>
+		<p>{count}<b>!</b><button onClick={() => count++}>go</button></p>
+	</main>
+}
+`,
+		symbols: [],
+	});
+	const sources = result.symbolModules.modules.map((module) => module.source).filter((source) => source.includes('setText'));
+	expect(sources.filter((source) => source.includes('marklessTryText(host, 2)'))).toHaveLength(1);
+	expect(sources.filter((source) => source.includes('marklessTextNode(host, 0)'))).toHaveLength(1);
+});
+
 test('several holes sharing one text node beside elements update as one joined text', async () => {
 	expect(await textTargets('<p>{count} and {other}<b>!</b></p>')).toEqual([
 		{ kind: 'text', textNode: 0 },

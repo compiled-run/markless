@@ -1,0 +1,38 @@
+import { computed, state } from '@markless/core';
+
+const after = (ms: number, value: string) => new Promise<string>((resolve) => setTimeout(resolve, ms, value));
+const answer = async (id: number) => {
+	await after(20, '');
+	if (id < 0) throw new Error('no such note');
+	return `note ${id}`;
+};
+
+export default function Page() @{
+	let id = state(0);
+
+	<main>
+		<button data-open onClick={() => (id = 1)}>Open</button>
+		<button data-missing onClick={() => (id = -1)}>Missing</button>
+		<button data-missing-next onClick={() => id--}>Next missing</button>
+		@if (id !== 0) {
+			<Note id={id} />
+		}
+	</main>
+}
+
+function Note({ id }: { id: number }) @{
+	const title = computed(async () => answer(id));
+	const author = computed(async () => after(300, `author ${id}`));
+
+	<section>
+		<div data-head>
+			@try {
+				<><b>Note</b> {title} (#{id}) <i>{author}</i></>
+			} @pending {
+				<><b>Wait</b> loading</>
+			} @catch {
+				<><b>Sorry</b> not found</>
+			}
+		</div>
+	</section>
+}

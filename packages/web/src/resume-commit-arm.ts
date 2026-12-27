@@ -67,6 +67,8 @@ type CommitAnchor = ResumeDomNode & {
 	readonly parentElement?: CommitParent | null;
 	// Busy marks read the records an arm registered.
 	__marklessArmRecords?: unknown;
+	// Set on a @try's anchors only: whether its content is not shown.
+	marklessTryAway?: boolean;
 };
 type FocusableElement = ResumeDomElement & {
 	readonly focus?: () => void;
@@ -164,6 +166,9 @@ export function createArmCommitter(
 			deps.disposeHost(hostNodeId);
 		}
 		replaceAnchorRange(boundary, fresh);
+		const start = boundary.startAnchor as CommitAnchor;
+		// The @try arm is 0; an @if's comments carry no mark.
+		if ('marklessTryAway' in start) start.marklessTryAway = (boundary.endAnchor as CommitAnchor).marklessTryAway = !!update.arm;
 		carryEdits?.(inRange());
 		spliceDomOrderCensus(deps.root, outgoing, fresh);
 		// Arm content is in the DOM before its records; a press inside this range waits on this entry.

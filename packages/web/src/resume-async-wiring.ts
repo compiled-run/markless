@@ -171,6 +171,7 @@ export function wireAsyncBoundariesWithoutLoadingCapability(input: {
 		// A served @catch keeps its error through a retry, whose pending snapshot drops it.
 		if (boundary.initiallyServedArm === ASYNC_BOUNDARY_ARM.catch && read && !shownArms.has(boundary))
 			shownArms.set(boundary, shownFor(boundaryGateSnapshot(input.graph, boundary, read.graphNodeId, input.graph.read(read.graphNodeId, []))));
+		markTryAway(boundary);
 		const painted = new Map(shown);
 		// A settle that resolves after disposal claims nothing, so it commits nothing.
 		const claimFor = (graphNodeId: string, snapshot: unknown) => {
@@ -218,6 +219,7 @@ export function wireAsyncBoundariesWithoutLoadingCapability(input: {
 							(asyncPlanes.busy?.set ?? setBoundaryBusy)(boundary, false);
 						}
 						shownArms.set(boundary, shownFor(snapshot));
+						markTryAway(boundary);
 						return boundaryRangeJournal(boundary.id, {
 							type: 'async-boundary-snapshot',
 							boundaryId: boundary.id,
@@ -362,6 +364,12 @@ const shownArms = new WeakMap<ResumeAsyncBoundaryRecord, ShownAsyncArm>();
 const shownArm = (boundary: ResumeAsyncBoundaryRecord): ShownAsyncArm => {
 	const shown = shownArms.get(boundary) ?? boundary.initiallyServedArm;
 	return shown === SHOWN_TRY_KEPT || shown === SHOWN_TRY_PLAIN ? ASYNC_BOUNDARY_ARM.try : shown;
+};
+type TryAnchor = { marklessTryAway?: boolean };
+// On both comments, where a write to a text inside the block looks before it counts its place.
+const markTryAway = (boundary: ResumeAsyncBoundaryRecord): void => {
+	const { startAnchor: start, endAnchor: end } = boundary as { startAnchor: TryAnchor; endAnchor: TryAnchor };
+	start.marklessTryAway = end.marklessTryAway = shownArm(boundary) !== ASYNC_BOUNDARY_ARM.try;
 };
 const showsTry = (boundary: ResumeAsyncBoundaryRecord): boolean => {
 	const shown = shownArms.get(boundary) ?? boundary.initiallyServedArm;
@@ -582,6 +590,7 @@ async function prepareBoundarySettle(
 	// Plain .html updates (cheap parts tier) keep the journal string path.
 	const fragment = input.renderBranchHtml ? input.renderBranchHtml(update.html) : update.html;
 	shownArms.set(boundary, arm === ASYNC_BOUNDARY_ARM.try ? SHOWN_TRY_PLAIN : shownFor(snapshot));
+	markTryAway(boundary);
 	input.settleTracker?.markSettled(boundary.id);
 	return boundaryRangeJournal(boundary.id, fragment);
 }
