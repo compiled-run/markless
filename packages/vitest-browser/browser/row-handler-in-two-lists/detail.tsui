@@ -1,0 +1,9 @@
+import Talk from './talk.tsui';
+
+export default function Detail({ talks }: { readonly talks: readonly string[] }) @{
+	<div>
+		@for (const each of talks; key each) {
+			<Talk id={each} />
+		}
+	</div>
+}
