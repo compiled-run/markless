@@ -1297,15 +1297,17 @@ function ownerRecordsInPageSpace<R extends { readonly state: ProtocolStatePayloa
 			})),
 		}),
 	});
+	const derive = <T extends Partial<Pick<(typeof state.computed)[number], 'dependencies' | 'deriveSymbolId'>>>(record: T): T => ({
+		...record,
+		...(record.dependencies && { dependencies: record.dependencies.map(route) }),
+		...(record.deriveSymbolId && { deriveSymbolId: symbol(record.deriveSymbolId) }),
+	});
 	return {
 		...rendered,
 		state: {
 			...state,
-			computed: state.computed.map((computed) => ({
-				...computed,
-				...(computed.dependencies && { dependencies: computed.dependencies.map(route) }),
-				...(computed.deriveSymbolId && { deriveSymbolId: symbol(computed.deriveSymbolId) }),
-			})),
+			computed: state.computed.map(derive),
+			...(state.sharedSeeds && { sharedSeeds: state.sharedSeeds.map(derive) }),
 		},
 		view: { ...view, ...ownRecords(view) },
 	};
@@ -1544,6 +1546,7 @@ export async function commitMintedRow(
 			armRecords,
 			elementsByHostId,
 			computed: rendered.state.computed,
+			...(rendered.state.sharedSeeds && { sharedSeeds: rendered.state.sharedSeeds }),
 			comments: row.comments,
 		},
 	);
