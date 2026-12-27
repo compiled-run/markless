@@ -156,7 +156,7 @@ import {
 	inlineRenderLocals,
 	liftRenderLocalComposite,
 	liftArmShownValue,
-	callsBodyFunction,
+	namesBodyFunction,
 	holdsMarkupOrWrite,
 	readsGraphRoot,
 	writesOutside,
@@ -199,10 +199,12 @@ const TEMPLATE_READ_OPTIONS: CompositeReadOptions = {
 	methodCalls: true,
 	unaryOperators: true,
 	throughTypeAssertions: true,
+	literalBranches: true,
+	arrowArguments: true,
+	workedOutMembers: true,
 };
 const BEHAVIOR_INPUT_READ_OPTIONS: CompositeReadOptions = {
 	...TEMPLATE_READ_OPTIONS,
-	literalBranches: true,
 	readsIntoProps: true,
 };
 
@@ -607,7 +609,7 @@ function directTextRoute(
 function joinedValue(value: Node,state: WalkState): ReturnType<typeof inlineRenderLocals> | null {
 	const opaque = !pureCompositeReadSources(value, state, TEMPLATE_READ_OPTIONS);
 	if (opaque && holdsMarkupOrWrite(value)) return null;
-	const inlineFunctions = opaque && callsBodyFunction(value, state);
+	const inlineFunctions = namesBodyFunction(value, state);
 	const inlined = inlineRenderLocals(value, state, { catchErrors: true, inlineFunctions });
 	return inlineFunctions &&
 		inlined.kind === 'inlined' &&
