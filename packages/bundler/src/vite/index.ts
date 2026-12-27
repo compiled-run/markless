@@ -330,19 +330,41 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 		(message) => clientLogger?.warn(message),
 	);
 	rolldownOptions.graphChunkEmitted = lateParts.expect;
-	const buildClient = async (builder: ViteBuilder, client: BuildEnvironment) => {
+	const buildDecidingClient = async (builder: ViteBuilder, client: BuildEnvironment, waitOut: boolean) => {
 		clientLogger = builder.config?.logger;
 		rolldownOptions.joinedKeysRebuild = true;
 		rolldownOptions.childServerReads = { refused: [] };
 		rolldownOptions.changingProps = undefined;
 		rolldownOptions.finalClientBuild = false;
 		for (const part of runtimePartNames) rolldownOptions[part] = undefined;
-		rolldownOptions.callerDecided = createCallerDecided(lateParts.begin());
+		rolldownOptions.callerDecided = createCallerDecided(lateParts.begin(waitOut));
 		try {
 			await builder.build(client);
 		} finally {
 			rolldownOptions.callerDecided = undefined;
 			lateParts.end();
+		}
+	};
+	const removeReplaced = (
+		replaced: ReadonlyArray<ReturnType<typeof basePlugin.api.writtenClientOutput>>,
+		final: ReturnType<typeof basePlugin.api.writtenClientOutput>,
+	) => {
+		if (!final) return;
+		const kept = new Set(final.files);
+		for (const pass of replaced)
+			if (pass?.dir === final.dir)
+				for (const file of pass.files)
+					if (!kept.has(file)) rmSync(resolve(pass.dir, file), { force: true });
+	};
+	const buildClient = async (builder: ViteBuilder, client: BuildEnvironment) => {
+		await buildDecidingClient(builder, client, false);
+		// Taken for failed, yet it succeeded: whatever it decided, it decided from half an app.
+		if (lateParts.gaveUp()) {
+			const wrong = basePlugin.api.writtenClientOutput();
+			client.isBuilt = false;
+			brokenChildReads = [];
+			await buildDecidingClient(builder, client, true);
+			removeReplaced([wrong], basePlugin.api.writtenClientOutput());
 		}
 		const needed = neededRuntimeParts();
 		const shipped = lateParts.shipped();
@@ -359,7 +381,7 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 		rolldownOptions.changingProps = changingProps;
 		rolldownOptions.finalClientBuild = true;
 		const replaced = [basePlugin.api.writtenClientOutput()];
-		let refused = rolldownOptions.childServerReads.refused;
+		let refused = rolldownOptions.childServerReads?.refused ?? [];
 		do {
 			refused = mergeRefusals(refused, brokenChildReads);
 			rolldownOptions.childServerReads = { refused };
@@ -371,12 +393,7 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 		} while (brokenChildReads.length > 0);
 		// Vite empties an environment's outDir once per process, so an earlier pass's files stay unless removed here.
 		const final = replaced.pop();
-		if (!final) return;
-		const kept = new Set(final.files);
-		for (const pass of replaced)
-			if (pass?.dir === final.dir)
-				for (const file of pass.files)
-					if (!kept.has(file)) rmSync(resolve(pass.dir, file), { force: true });
+		removeReplaced(replaced, final);
 	};
 
 	const marklessPlugin = {
