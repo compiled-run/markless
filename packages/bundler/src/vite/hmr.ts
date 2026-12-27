@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
-import { isAbsolute } from 'node:path';
 import { MARKLESS_SOURCE_ID } from '@markless/compiler/source-files';
+import { isAbsolute } from 'pathe';
 import { joinURL, parsePath } from 'ufo';
 import {
 	normalizePath,
