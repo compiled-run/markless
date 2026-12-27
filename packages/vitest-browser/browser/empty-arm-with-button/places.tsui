@@ -1,0 +1,27 @@
+import { computed, state } from '@markless/core';
+
+type Item = { readonly id: number; readonly name: string };
+type Group = { readonly id: number; items: Item[] };
+
+export default function Places() @{
+	let items = state<Item[]>([{ id: 1, name: 'A' }]);
+	let bag = state(new Set(['A']));
+	let later = state<{ items: Item[] } | null>(null);
+	let groups = state<Group[]>([{ id: 1, items: [{ id: 1, name: 'A' }] }]);
+	let open = state(true);
+	const shown = computed(() => items.filter((item) => item.id > 0));
+	function refill() { items = [{ id: 2, name: 'B' }]; }
+	<main>
+		<button type="button" data-clear onClick={() => { items = []; bag.clear(); groups[0].items = []; }}>clear</button>
+		<button type="button" data-group onClick={() => groups.push({ id: groups.length + 1, items: [] })}>group</button>
+		<button type="button" data-open onClick={() => (open = !open)}>open</button>
+		<ul data-list="computed">@for (const item of shown; key item.id) { <li>{item.name}</li> } @empty { <li><button type="button" onClick={refill}>None</button></li> }</ul>
+		<ul data-list="set">@for (const name of bag; key name) { <li>{name}</li> } @empty { <li><button type="button" onClick={() => bag.add('B')}>None</button></li> }</ul>
+		<ul data-list="missing">@for (const item of later?.items ?? []; key item.id) { <li>{item.name}</li> } @empty { <li><button type="button" onClick={() => (later = { items: [{ id: 1, name: 'B' }] })}>None</button></li> }</ul>
+		<div data-list="bare">@for (const item of items; key item.id) { <p>{item.name}</p> } @empty { <button type="button" onClick={refill}>None</button> }</div>
+		<div>@if (open) { <ul data-list="in an @if">@for (const item of items; key item.id) { <li>{item.name}</li> } @empty { <li><button type="button" onClick={refill}>None</button></li> }</ul> }</div>
+		<ol>@for (const group of groups; key group.id) {
+			<li><ul data-list={'group ' + group.id}>@for (const item of group.items; key item.id) { <li>{item.name}</li> } @empty { <li><button type="button" onClick={() => group.items.push({ id: 1, name: 'B' })}>None</button></li> }</ul></li>
+		}</ol>
+	</main>
+}
