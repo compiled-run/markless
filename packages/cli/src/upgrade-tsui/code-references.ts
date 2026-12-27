@@ -371,7 +371,7 @@ function mdxSnippets(
 	} catch {
 		return { snippets, broken: true };
 	}
-	const utf16 = codePointOffsets(source);
+	const utf16 = countsWholeCharacters(mdxToMdast) ? codePointOffsets(source) : (at: number) => at;
 	let broken = false;
 	const place = (value: string, node: MdastNode) => {
 		if (!value.includes('tsrx')) return;
@@ -429,7 +429,10 @@ function endOfSameCode(source: string, at: number, value: string): number | null
 	return position;
 }
 
-/** satteri counts whole characters; JavaScript strings count an emoji as two. */
+/** Older satteri versions count an emoji as one; newer ones count it as two, as JavaScript strings do. */
+const countsWholeCharacters = (mdxToMdast: MdxReader['mdxToMdast']) =>
+	mdxToMdast('😀').position?.end.offset === 1;
+
 function codePointOffsets(source: string): (offset: number) => number {
 	const wide: number[] = [];
 	let points = 0;

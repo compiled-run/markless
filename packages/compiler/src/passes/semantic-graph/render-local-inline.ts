@@ -1,4 +1,4 @@
-import type { BinaryExpression, Node } from '@markless/yuku/yuku';
+import type { BinaryExpression, Identifier, Node } from '@markless/yuku/yuku';
 import { changedLocalAsState, undeclaredCallOf } from './state-advice.ts';
 import { is } from '@markless/yuku/yuku/utils';
 import {
@@ -44,7 +44,8 @@ import {
 	undeclaredCallDiagnostic,
 	handlerWritesRenderLocalDiagnostic,
 } from './diagnostics.ts';
-import { rebuiltLocalWrite, type RebuiltLocalWrite } from './rebuilt-local-writes.ts';
+import { bodyScripts, bodyScriptSource, type BodyScript } from './body-script.ts';
+import { mayChangeAgain, rebuiltLocalWrite, type RebuiltLocalWrite } from './rebuilt-local-writes.ts';
 import { findSharedInstance, resolveSharedInstanceGraphPath } from './collect-shared.ts';
 import { repeatRowBindsName } from './collect-repeat.ts';
 import { patternPaths } from './repeat-item-binding.ts';
@@ -52,6 +53,7 @@ import { getCallName, getFrameworkApiForCall, isFrameworkApiName } from './impor
 import {
 	constInitializer,
 	ownedProgram,
+	soleDefinition,
 	type ModuleBinding,
 	type ModuleSemantics,
 } from './shared-ast.ts';
@@ -141,6 +143,7 @@ export function inlineRenderLocals(
 		inlineNestedFunctions: options.inlineNestedFunctions === true,
 		refuseLets: options.refuseLets === true,
 		catchErrors: options.catchErrors === true,
+		forScript: false,
 	});
 	if ('source' in result && state.graph.authoredTexts)
 		rememberAuthored(state.graph.authoredTexts, result.source, node.start, result.marked);
@@ -148,6 +151,8 @@ export function inlineRenderLocals(
 		? { kind: 'inlined', source: result.source, definitions, names, ...catches }
 		: result;
 }
+
+type ScriptArguments = Parameters<typeof inlineWithin> extends [Node, WalkState, ...infer Rest] ? Rest : never;
 
 function inlineWithin(
 	node: Node,
@@ -170,7 +175,11 @@ function inlineWithin(
 		readonly inlineNestedFunctions: boolean;
 		readonly refuseLets: boolean;
 		readonly catchErrors: boolean;
+		// Everything a body script needs has to come with it: an instance, a handle or an await cannot.
+		readonly forScript: boolean;
 	},
+	// The locals of the body script `node` is a statement of.
+	script: ReadonlySet<number> = new Set(),
 ):
 	| { readonly source: string; readonly marked: string; readonly freeNames: ReadonlySet<string> }
 	| Exclude<RenderLocalInline, { readonly kind: 'inlined' }> {
@@ -195,8 +204,13 @@ function inlineWithin(
 				const { scope, declarations } = semantic.bindings[symbolId]!;
 				const declaredAt = declarations[0]?.start ?? -1;
 				const renamesRead = scope.kind !== 'module' && readsGraph(name, state);
-				if (scope.node.start >= region.start && scope.node.end <= region.end) {
+				if (
+					script.has(symbolId) ||
+					(scope.node.start >= region.start && scope.node.end <= region.end)
+				) {
 					boundInside.add(name);
+				} else if (script.size > 0 && changesOutside(candidate, symbolId, ancestors, state)) {
+					refusal = { kind: 'render-local', name };
 				} else if (options.inlineFunctions && state.catchResetBoundaries.has(declaredAt)) {
 					const boundaryId = state.catchResetBoundaries.get(declaredAt)!;
 					const known = catches.catchResets.get(name);
@@ -242,7 +256,7 @@ function inlineWithin(
 					} else if (local.kind === 'definition' && local.named && inlining.has(symbolId)) {
 						// A function declaration is spliced as a named function expression, which binds its own name.
 					} else if (
-						local.kind === 'graph' ||
+						(local.kind === 'graph' && !options.forScript) ||
 						(local.kind === 'capture-owned' && options.leaveCaptureOwned) ||
 						(local.kind === 'row-binding' && options.leaveRowItems)
 					) {
@@ -251,6 +265,7 @@ function inlineWithin(
 						refusal = { kind: 'row-item', name };
 					} else if (
 						local.kind === 'definition' &&
+						!options.forScript &&
 						state.deviceTarget?.deviceObjectOf(local.init, state)
 					) {
 						// A device object belongs to its component; a handler uses that one, never a rebuilt copy.
@@ -264,6 +279,7 @@ function inlineWithin(
 						refusal = { kind: 'stateful-factory', name, ...stateful };
 					} else if (
 						options.inlineFunctions &&
+						script.size === 0 &&
 						!isFunctionNode(local.init) &&
 						(write = rebuiltLocalWrite(candidate, ancestors, local.init, state.source))
 					) {
@@ -277,15 +293,10 @@ function inlineWithin(
 						const definition = local.init;
 						definitions.push(definition);
 						names.add(name);
-						const inner = inlineWithin(
-							definition,
-							state,
-							definitions,
-							names,
-							catches,
-							new Set([...inlining, symbolId]),
-							options,
-						);
+						const next = new Set([...inlining, symbolId]);
+						const inner =
+							scriptValue(symbolId, state, definitions, names, catches, next, options) ??
+							inlineWithin(definition, state, definitions, names, catches, next, options);
 						const value =
 							'source' in inner && local.pattern
 								? patternValue(name, inner.source, local.pattern, state)
@@ -349,6 +360,71 @@ function inlineWithin(
 	}
 	copyUntil();
 	return { source: text, marked, freeNames };
+}
+
+const scriptsByBody = new WeakMap<Node, ReadonlyArray<BodyScript>>();
+
+// The script behind a body local that changes after it is declared.
+function scriptOf(symbolId: number, state: WalkState): BodyScript | undefined {
+	const semantic = state.semantic();
+	const binding = semantic.bindings[symbolId]!;
+	const declared = binding.declarations[0]!;
+	if (inNestedTemplate(declared.start, state)) return undefined;
+	const block = [...semantic.ancestors(declared)].find((node) => node.type === 'JSXCodeBlock');
+	if (!block) return undefined;
+	let scripts = scriptsByBody.get(block);
+	if (!scripts) scriptsByBody.set(block, (scripts = bodyScripts(block.body, semantic)));
+	return scripts.find(({ declares }) => declares.includes(binding));
+}
+
+/** The local's value after the statements that change it; null when it has none, or when they cannot run again here. */
+function scriptValue(
+	symbolId: number,
+	state: WalkState,
+	...[definitions, names, catches, inlining, options]: ScriptArguments
+): { readonly source: string; readonly marked: string; readonly freeNames: ReadonlySet<string> } | null {
+	const script = scriptOf(symbolId, state);
+	if (!script || script.declares.some(({ name }) => readsGraph(name, state))) return null;
+	const portable = { ...options, leaveCaptureOwned: false, forScript: true };
+	const own = new Set(script.declares.map(({ id }) => id));
+	const within: Node[] = [];
+	const spliced = new Set<string>();
+	const freeNames = new Set<string>();
+	const inlined = new Map<Node, { readonly source: string; readonly marked: string }>();
+	for (const statement of script.statements) {
+		const inner = inlineWithin(statement, state, within, spliced, catches, new Set([...inlining, ...own]), portable, own);
+		if (!('source' in inner)) return null;
+		inlined.set(statement, inner);
+		for (const name of inner.freeNames) freeNames.add(name);
+	}
+	const namesUnportable = [...freeNames].some((name) => {
+		const binding = graphPathOfName(name, state)?.binding;
+		return binding?.kind === 'element' || binding?.asyncCapable;
+	});
+	if (namesUnportable || within.some(awaits) || script.declares.some(({ name }) => freeNames.has(name)))
+		return null;
+	definitions.push(...script.statements, ...within);
+	for (const name of spliced) names.add(name);
+	const { name } = state.semantic().bindings[symbolId]!;
+	const written = (form: 'source' | 'marked') =>
+		`${bodyScriptSource(script, (statement) => inlined.get(statement)![form])}.${name}`;
+	return { source: written('source'), marked: written('marked'), freeNames };
+}
+
+const awaits = (node: Node) =>
+	hasNode(node, ({ type }) => type === 'AwaitExpression', isFunctionNode);
+
+function changesOutside(
+	reference: Identifier,
+	symbolId: number,
+	ancestors: ReadonlyArray<Node>,
+	state: WalkState,
+): boolean {
+	const semantic = state.semantic();
+	const binding = semantic.bindings[symbolId]!;
+	if (binding.references.some(({ node, isWrite }) => isWrite && node.start === reference.start)) return true;
+	const init = soleDefinition(binding, semantic);
+	return Boolean(init && !isFunctionNode(init) && mayChangeAgain(reference, ancestors, init, state.source));
 }
 
 // What a destructuring `const` gives one of its names, from the source of the value it takes apart.
@@ -942,13 +1018,16 @@ function readKey(read: { readonly source: string; readonly sourceSpan?: SourceSp
 	return `${read.source}@${read.sourceSpan?.start ?? ''}:${read.sourceSpan?.end ?? ''}`;
 }
 
+const graphPathOfName = (name: string, state: WalkState) =>
+	resolveGraphPath(
+		name,
+		graphBindingMap(state.graph, state.currentSharedDefinitionId, state.currentComponentName ?? undefined),
+		semanticAliasMap(state.graph, state.currentSharedDefinitionId, state.currentComponentName ?? undefined),
+	);
+
 function readsGraph(name: string, state: WalkState): boolean {
 	return Boolean(
-		resolveGraphPath(
-			name,
-			graphBindingMap(state.graph, state.currentSharedDefinitionId, state.currentComponentName ?? undefined),
-			semanticAliasMap(state.graph, state.currentSharedDefinitionId, state.currentComponentName ?? undefined),
-		) ??
+		graphPathOfName(name, state) ??
 		resolveSharedInstanceGraphPath(name, state.graph, state.currentComponentName) ??
 		findSharedInstance(name, state.graph, state.currentComponentName),
 	);

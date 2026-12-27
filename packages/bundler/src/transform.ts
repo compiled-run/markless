@@ -68,6 +68,7 @@ import type {
 import {
 	MARKLESS_VIRTUAL_PREFIX,
 	PLAIN_EXPORT_IMPORTS_META,
+	SERVER_ONLY_PROP_READS_META,
 	SMALL_SYMBOL_DIRECT_LOAD_LIMIT,
 	demandsOverlay,
 	emitOverlayLoaderInstall,
@@ -1132,6 +1133,13 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 			binding.initialValue,
 		);
 	});
+	const serverOnlyPropReads = compiled.semanticGraph.serverOnlyProps?.flatMap(
+		({ propName, reads, wholeRead, watchedCall }) =>
+			reads.length > 0 || wholeRead
+				? [{ propName, reads, ...(wholeRead && { wholeRead }), ...(watchedCall && { watchedCall }) }]
+				: [],
+	);
+	const plainExportImports = compiled.publicRenderModule.plainExports?.importSources;
 	const emittedSource = emitSourceModule({
 		filename: input.filename,
 		dev: input.dev,
@@ -1157,12 +1165,7 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 		executionLog: input.executionLog,
 		headInjections: headInjections.length > 0 ? headInjections : undefined,
 		storageSeeds: storageSeeds.length > 0 ? storageSeeds : undefined,
-		serverOnlyPropReads: compiled.semanticGraph.serverOnlyProps?.flatMap(
-			({ propName, reads, wholeRead }) =>
-				reads.length > 0 || wholeRead
-					? [{ propName, reads, ...(wholeRead && { wholeRead }) }]
-					: [],
-		),
+		serverOnlyPropReads,
 		storageSeedImports: importedStorageSeedSources(
 			compiled.semanticGraph.componentEdges,
 			input.importedModuleInterfaces,
@@ -1245,10 +1248,11 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 	return {
 		code: placed ? placed.source : styleImport + (await stripEmittedTypes(emittedSource, input.filename)),
 		map: placed ? placed.map : null,
-		...(compiled.publicRenderModule.plainExports?.importSources.length
+		...(plainExportImports?.length || serverOnlyPropReads?.length
 			? {
 					meta: {
-						[PLAIN_EXPORT_IMPORTS_META]: compiled.publicRenderModule.plainExports.importSources,
+						...(plainExportImports?.length && { [PLAIN_EXPORT_IMPORTS_META]: plainExportImports }),
+						...(serverOnlyPropReads?.length && { [SERVER_ONLY_PROP_READS_META]: serverOnlyPropReads }),
 					},
 				}
 			: {}),
