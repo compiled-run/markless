@@ -443,7 +443,23 @@ export const guides: Readonly<Record<string, GuideSource>> = {
 		summary:
 			'An event handler reads a local from the component body that the browser cannot rebuild.',
 		what: 'The handler reads a local from the component body. The body runs only for the first render, so the browser has no value for that local.',
-		how: 'Build the local only from props, state, and imported values. Or move it to the top of the file. Or make it `state()`.',
+		how: 'Build the local only from props, state, and imported values. Or move it to the top of the file. Or make it `state()`. If you know React: write `let count = state(0)` in place of `useState(0)`, and assign to `count` in place of calling a setter.',
+		example: [
+			"import { state } from '@markless/core';",
+			'',
+			'export function Counter() @{',
+			'\tlet count = state(0);',
+			'',
+			'\t<button onClick={() => count++}>{count}</button>',
+			'}',
+		],
+		before: [
+			'export function Counter() @{',
+			'\tlet count = 0;',
+			'',
+			'\t<button onClick={() => count++}>{count}</button>',
+			'}',
+		],
 	},
 	MARKLESS_HANDLER_WRITES_RENDER_LOCAL: {
 		summary:
