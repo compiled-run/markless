@@ -1,0 +1,21 @@
+import { shared, state } from '@markless/core';
+
+type View = { readonly phase: string; readonly title: string; readonly steps: readonly { readonly id: string; readonly kind: string }[] };
+
+export const thread = shared(
+	() => {
+		let view = state<View>({ phase: 'loading', title: '', steps: [] });
+		return {
+			view,
+			start(id: string, wait: number) {
+				view = { phase: 'loading', title: '', steps: [] };
+				const answer = () => {
+					view = { phase: 'ready', title: id, steps: ['1', '2'].map((n) => ({ id: `${id}${n}`, kind: 'comment' })) };
+				};
+				if (wait < 0) queueMicrotask(answer);
+				else setTimeout(answer, wait);
+			},
+		};
+	},
+	{ scope: 'app' },
+);

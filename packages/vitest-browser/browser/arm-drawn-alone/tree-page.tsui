@@ -1,0 +1,20 @@
+import { state } from '@markless/core';
+import { Counter } from './parts.tsui';
+
+function Branch({ depth }: { depth: number }) @{
+	let open = state(false);
+
+	<div data-branch={depth}>
+		<button type="button" data-open={depth} onClick={() => (open = !open)}>Open</button>
+		<Counter name="own" />
+		@if (open) {
+			<Branch depth={depth + 1} />
+		}
+	</div>
+}
+
+export default function TreePage() @{
+	<main>
+		<Branch depth={1} />
+	</main>
+}

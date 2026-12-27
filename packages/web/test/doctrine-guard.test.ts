@@ -22,6 +22,8 @@ const RUNTIME_MOUNT_SCAN_ALLOWLIST: Readonly<Record<string, string>> = {
 		'Lean scalar payload decoding accepts innerHTML only as a legacy script-text fallback.',
 	'packages/web/src/event-resume.ts :: const text = script?.textContent ?? script?.text ?? script?.innerHTML;':
 		'Event payload decoding accepts innerHTML only as a legacy script-text fallback.',
+	'packages/web/src/fns/marked-text.ts :: if (node.nodeType !== 8 || node.data !== mark) return [];':
+		"A text beside parts of varying length is found behind its own compiler-emitted comment, among one known element's children.",
 	'packages/web/src/fns/row-component-mint.ts :: if (node.nodeType === 8 && !isUncountedComment(node as ResumeDomComment))':
 		'A client-minted row censuses the compiler-emitted branch anchors in the fragment it just built, before the row joins the page.',
 	'packages/web/src/fns/row-branch-mint.ts :: return node.nodeType === 8 && (node as { readonly data?: string }).data === data;':
@@ -72,8 +74,6 @@ const RUNTIME_MOUNT_SCAN_ALLOWLIST: Readonly<Record<string, string>> = {
 		'The pinned locator census walks elements in the compiler-recorded DOM order fns/dom-order shares.',
 	'packages/web/src/resume-stream-patches.ts :: const query = root.ownerDocument?.querySelectorAll?.bind(root.ownerDocument);':
 		'Streamed-patch adoption selects inert patch scripts emitted by the server.',
-	'packages/web/src/resume-types.ts :: readonly querySelectorAll?: (selector: string) => Iterable<ResumeDomHostElement>;':
-		'The resume host-document surface declares the narrow script-query capability it consumes.',
 	'packages/web/src/resume.ts :: const live = start?.nodeType === 8 && end?.nodeType === 8;':
 		'Async-boundary adoption validates caller-supplied live comment anchors.',
 	'packages/web/src/fns/dom-order.ts :: const w = document.createTreeWalker(r, 129);':

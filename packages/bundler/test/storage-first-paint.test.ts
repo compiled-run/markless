@@ -60,7 +60,7 @@ beforeAll(async () => {
 		configFile: false,
 		logLevel: 'error',
 		appType: 'custom',
-		server: { middlewareMode: true },
+		server: { middlewareMode: true, watch: null },
 		plugins: [
 			{
 				name: 'storage-first-paint-fixture',

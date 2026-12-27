@@ -7,11 +7,15 @@ export const MOUTH = { x0: 118, x1: 442, y0: 80, y1: 220 } as const;
 /** The standing keeper's column: shots here are caught with both hands; outside it he dives. */
 export const CENTRE_HALF = 46;
 
-/** Each mistake as one short line of code, then its fix. Plainest first. */
+/** Each mistake: where it goes wrong, the line as written, then its fix. keeper.test.ts builds every one. Only what no other spelling gets past the build. Plainest first. */
 export const MISTAKES = [
-	{ before: 'let cart = 0', after: 'let cart = state(0)', fix: 'let cart = 0 becomes let cart = state(0).' },
-	{ before: "state(() => 'Ada')", after: "state('Ada')", fix: "state(() => 'Ada') becomes state('Ada')." },
+	{ where: 'Changed by a press', before: 'let cart = 0', after: 'let cart = state(0)' },
+	{ where: 'A change inside a Map', before: 'votes.get(id).n++', after: 'votes.set(id, { n })' },
+	{ where: 'state() made inside a press', before: 'let next = state(1)', after: 'let next = 1' },
 ] as const;
+
+/** One mistake and its fix, said aloud. */
+export const fixOf = ({ where, before, after }: (typeof MISTAKES)[number]) => `${where}: ${before} becomes ${after}.`;
 
 /** A press without aiming shoots at these in turn, so each plain press looks different. */
 export const PRESS_POINTS: readonly (readonly [number, number])[] = [
@@ -26,7 +30,7 @@ export const PRESS_POINTS: readonly (readonly [number, number])[] = [
 ];
 
 export interface View {
-	/** Shots taken; the last one carried mistake (shots - 1) % 2. */
+	/** Shots taken; the last one carried mistake (shots - 1) % 3. */
 	readonly shots: number;
 	readonly x: number;
 	readonly y: number;
@@ -82,5 +86,5 @@ export function where(x: number, y: number): string {
 
 export function describe(view: View): string {
 	if (view.shots === 0) return 'Reset. The ball carries let cart = 0 again.';
-	return `Saved, ${where(view.x, view.y)}. ${MISTAKES[current(view)].fix}`;
+	return `Saved, ${where(view.x, view.y)}. ${fixOf(MISTAKES[current(view)]!)}`;
 }

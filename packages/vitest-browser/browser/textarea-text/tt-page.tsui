@@ -1,0 +1,27 @@
+import { state } from '@markless/core';
+
+export default function TextareaTextPage() @{
+	let note = state('A');
+	let form = state({ text: 'A', other: '' });
+	let named = state('A');
+	let first = state('A');
+	let draft = state('');
+	let rows = state([{ id: 1, text: 'A' }]);
+	const save = (event: InputEvent) => {
+		named = (event.currentTarget as HTMLTextAreaElement).value;
+	};
+
+	<section>
+		<textarea data-case="own" onInput={(event) => (note = event.currentTarget.value)}>{note}</textarea>
+		<textarea data-case="part" onInput={(event) => (form.text = event.currentTarget.value)}>{form.text}</textarea>
+		<textarea data-case="named" onInput={save}>{named}</textarea>
+		<textarea data-case="first">{first}</textarea>
+		<textarea data-case="draft" onInput={(event) => (draft = event.currentTarget.value)}>{first}</textarea>
+		<textarea data-case="beside" onInput={(event) => (form.other = event.currentTarget.value)}>{form.text}</textarea>
+		@for (const row of rows; key row.id) {
+			<textarea data-case="row" onInput={(event) => (row.text = event.currentTarget.value)}>{row.text}</textarea>
+		}
+		<button type="button" onClick={() => { note = 'Zed'; form.text = 'Zed'; named = 'Zed'; first = 'Zed'; rows[0].text = 'Zed'; }}>set</button>
+		<output>{first}</output>
+	</section>
+}

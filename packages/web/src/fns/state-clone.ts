@@ -5,7 +5,6 @@ export type MarklessCloneableState = {
 	readonly computed?: ReadonlyArray<unknown>;
 	readonly sharedDefinitions?: ReadonlyArray<unknown>;
 	readonly sharedSeeds?: ReadonlyArray<unknown>;
-	readonly [key: string]: unknown;
 };
 
 // A module's served payload holds every component declared in it. Each render

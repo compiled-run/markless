@@ -1,0 +1,25 @@
+import { state } from '@markless/core';
+import { Counter, Frame } from './parts.tsui';
+import { Seat } from './seat.tsui';
+
+export default function SeatsPage() @{
+	let view = state({ isReading: false, isBusy: false, names: ['one'] });
+
+	<main>
+		<button type="button" data-ask onClick={() => (view = { ...view, isBusy: true, isReading: true })}>Ask</button>
+		<button type="button" data-answered onClick={() => (view = { ...view, isReading: false, names: ['two', 'three'] })}>Answered</button>
+		<button type="button" data-done onClick={() => (view = { ...view, isBusy: false })}>Done</button>
+		<Frame name="frame">
+			@if (view.isReading) {
+				<Counter name="reading" />
+			} @else {
+				<Counter name="read" />
+			}
+			<div>
+				@for (const name of view.names; key name) {
+					<Seat name={name} off={view.isBusy} />
+				}
+			</div>
+		</Frame>
+	</main>
+}

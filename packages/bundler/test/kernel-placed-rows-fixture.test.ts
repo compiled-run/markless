@@ -69,8 +69,6 @@ const BASE64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/
 function decodeMappings(mappings: string) {
 	const lines: Array<Array<readonly [column: number, source: number]>> = [];
 	let source = 0;
-	let originalLine = 0;
-	let originalColumn = 0;
 	for (const line of mappings.split(';')) {
 		const segments: Array<readonly [number, number]> = [];
 		let column = 0;
@@ -92,8 +90,6 @@ function decodeMappings(mappings: string) {
 			column += fields[0]!;
 			if (fields.length >= 4) {
 				source += fields[1]!;
-				originalLine += fields[2]!;
-				originalColumn += fields[3]!;
 				segments.push([column, source]);
 			}
 		}

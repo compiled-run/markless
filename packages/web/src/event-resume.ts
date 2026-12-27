@@ -27,27 +27,13 @@ import type {
 	RuntimeGraphUpdate,
 	RuntimeGraphWrite,
 } from '@markless/runtime';
+import type { ResumeDomElement, ResumeDomEvent, ResumeDomNode } from './resume-types.ts';
 
-export type EventResumeDomNode = {
-	readonly nodeType: number;
-	readonly childNodes?: ArrayLike<EventResumeDomNode>;
-};
+export type EventResumeDomNode = ResumeDomNode;
 
-export type EventResumeDomElement = EventResumeDomNode & {
-	readonly nodeType: 1;
-	readonly tagName: string;
-	readonly parentElement?: EventResumeDomElement | null;
-	textContent?: string | null;
-	setAttribute?: (name: string, value: string) => void;
-	removeAttribute?: (name: string) => void;
-	readonly [name: string]: unknown;
-};
+export type EventResumeDomElement = ResumeDomElement;
 
-export type EventResumeDomEvent = {
-	readonly type: string;
-	readonly target: EventResumeDomElement | null;
-	readonly [key: string]: unknown;
-};
+export type EventResumeDomEvent = ResumeDomEvent;
 
 export type EventResumePayloadScriptElement = {
 	readonly textContent?: string | null;
@@ -102,7 +88,13 @@ export type EventResumeSymbolContext = {
 	readonly invokeSymbol?: (
 		symbolId: string,
 		context: EventResumeSymbolContext,
-	) => Promise<unknown>;
+	) => unknown;
+	readonly loadSymbol?: ResumeEventFromPayloadDocumentInput['loadSymbol'];
+	readonly callSymbol?: (
+		symbol: EventResumeSymbol,
+		symbolId: string,
+		context: EventResumeSymbolContext,
+	) => unknown;
 };
 
 export type EventResumeSymbol = (
@@ -453,15 +445,17 @@ async function runEventRecord(
 		) => {
 			const loaded = ready ?? input.loadSymbol(symbolId);
 			const symbol = isPromiseLike(loaded) ? await loaded : loaded;
-			const result = marklessRunAtCurrentTarget(context.event, element, symbol, {
-				...context,
-				invokeCallback,
-				invokeSymbol,
-			});
+			const result = callSymbol(symbol, symbolId, context);
 			return isPromiseLike(result) ? await result : result;
 		};
+		const callSymbol = (
+			symbol: EventResumeSymbol,
+			_symbolId: string,
+			context: EventResumeSymbolContext,
+		) => marklessRunAtCurrentTarget(context.event, element, symbol, context);
 		const invokeCallback = (symbolId: string, args: ReadonlyArray<unknown>) =>
-			invokeSymbol(symbolId, { ...baseContext, args, invokeCallback, invokeSymbol });
+			invokeSymbol(symbolId, { ...baseContext, args });
+		Object.assign(baseContext, { invokeCallback, invokeSymbol, callSymbol, loadSymbol: input.loadSymbol });
 		for (const symbolId of eventRecord.symbolIds) {
 			const loaded = input.loadSymbol(symbolId);
 			const symbol = isPromiseLike(loaded) ? await loaded : loaded;
@@ -569,7 +563,7 @@ function applyDomJournalEntry(
 	}
 	if (entry.type === 'setProp') {
 		if (marklessControlWriteHeld(target, entry)) return;
-		(target as Record<string, unknown>)[entry.name] = entry.value;
+		(target as EventResumeDomElement & Record<string, unknown>)[entry.name] = entry.value;
 	}
 }
 
@@ -667,7 +661,7 @@ function trackPropagationStops(event: EventResumeDomEvent): {
 	readonly stoppedImmediate: () => boolean;
 	readonly release: () => void;
 } {
-	const host = event as unknown as Record<string, unknown>;
+	const host = event as EventResumeDomEvent & Record<string, unknown>;
 	// An entry capture may have applied the innermost record's stopPropagation
 	// policy before this walk started; the DOM flag is the only trace it leaves.
 	let stopped = host.cancelBubble === true;

@@ -20,6 +20,7 @@ export function followBranchArm(
 	adopt: (rows: ReadonlyArray<ResumeDomNode>, items: ReadonlyArray<unknown>) => void,
 	// The list's items, read by the caller so this module, loaded on its own, imports none of the repeat runtime.
 	readItems: () => ReadonlyArray<unknown>,
+	catchUp: () => void,
 ): {
 	readonly showing: (rows?: ReadonlyMap<unknown, ResumeRowRoot>) => boolean;
 	readonly end: () => ResumeDomNode | undefined;
@@ -47,18 +48,33 @@ export function followBranchArm(
 		},
 	};
 	const sources = ((shown as { rowSources?: Set<typeof source> }).rowSources ??= new Set()).add(source);
+	// The list can move while an arm's code loads, and the arm still lands with the rows it was drawn with.
+	let drawn: ReadonlyArray<unknown> | undefined;
+	const holds = ((shown as { holds?: Set<typeof hold> }).holds ??= new Set());
+	const hold = (arm: number | undefined) => {
+		const items = arm === repeat.branchArm!.arm ? [...readItems()] : undefined;
+		return () => void (drawn = items);
+	};
+	shown.hold ??= (arm) => {
+		const held = [...holds].map((each) => each(arm));
+		return () => held.forEach((give) => give());
+	};
 	const paint = () => {
 		if (shown.start) (shown.start as ArmRowsAnchor).__marklessArmRows = sources;
 		const nodes = showing() ? rowNodes(parent, shown, repeat) : [],
-			items = nodes.length ? readItems() : [],
+			items = nodes.length ? (drawn ?? readItems()) : [],
 			rows = nodes.filter((node) => node.nodeType === 1);
 		arm.mounted = nodes.length > 0 && items.length === 0;
 		arm.nodes = arm.mounted ? nodes : [];
 		tail = arm.mounted ? undefined : rows[items.length];
 		adopt(arm.mounted ? [] : rows.slice(0, items.length), items);
+		const now = drawn && readItems();
+		drawn = undefined;
+		if (now && (now.length !== items.length || now.some((item, index) => item !== items[index]))) catchUp();
 	};
 	shown.listeners.add(paint);
-	input.storeContainerSubscription(() => (shown.listeners.delete(paint), sources.delete(source)));
+	holds.add(hold);
+	input.storeContainerSubscription(() => (shown.listeners.delete(paint), holds.delete(hold), sources.delete(source)));
 	paint();
 	return { showing, end: () => tail ?? shown.end };
 }

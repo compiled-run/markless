@@ -1862,3 +1862,9 @@ For the whispering tower on Reading a .tsui file:
 Reused for it, listed above: craigsmith's `freesound/479814` (reading-tsui-new-5-shout a), baidonovan's `freesound/187354` (reading-tsui-new-5-snap a) and Kenney's medium soft impacts (reading-tsui-new-5-land a).
 Reused for the king under three pins on Reading a .tsui file (2026-12-25), nothing new fetched, recordings listed above: qubodup's `freesound/743259` (reading-tsui-new-4-pin a), harrisonlace's `freesound/829499` (-home a), Dvideoguy's `freesound/207781` (-water a), LilMati's `freesound/506505` (-lava a), ekfink's `freesound/235487` (-gold a) and Ekrcoaster's `freesound/666290` (-steam a).
 Reused for the puppet strings on Reading a .tsui file, nothing new fetched, recordings listed above: the drums and crash `reading-tsui-steps-6-*`, `reading-tsui-mat-1-foot` a, `reading-tsui-mat-1-wings` a and `concepts-computed-level-creak` c.
+
+Fetched for the flamingo's cheer on Reading a .tsui file, licence read on the page:
+
+| File | Title | Page | Author | Licence | Date | Used |
+| --- | --- | --- | --- | --- | --- | --- |
+| `freesound/752709/752709.mp3` | Voice_Crowd_Small_Expression_Applause_Cheer_Stereo | https://freesound.org/people/Nox_Sound/sounds/752709/ | Nox_Sound | CC0 1.0 | 2026-12-26 | start-reading-tsui-dance-cheer a |

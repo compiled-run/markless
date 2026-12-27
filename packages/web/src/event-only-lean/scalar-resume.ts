@@ -12,7 +12,7 @@ import { isScalarRowLeanResumeShape } from './row.ts';
 
 export async function resumeScalarEventFromPayloadDocument(
 	input: ResumeEventOnlyFromPayloadDocumentInput,
-): Promise<EventOnlyResumeContainer> {
+): Promise<EventOnlyResumeContainer | undefined> {
 	if (input.eventRecord) {
 		const { resumeScalarCoreEventFromPayloadDocument } = await import('./scalar-core.ts');
 		return resumeScalarCoreEventFromPayloadDocument(input);

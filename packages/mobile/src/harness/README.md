@@ -113,10 +113,10 @@ pnpm --filter @markless/mobile proof --host stub src/harness/fixture/00-harness-
 `.github/workflows/native-proofs.yml` (pull requests into main that change this package, and by hand) runs iOS on a
 macOS runner and Android on a Linux runner with KVM, since GitHub's Apple silicon runners cannot run the Android emulator.
 Each job runs `--platform <ios|android> --report <dir>`, which exits on its own platform's result but says it is not a
-proof; the `verdict` job runs `node src/harness/verdict.ts ios.json android.json`, which fails unless both reports exist,
+proof; the `verdict` job runs `node src/harness/checks/verdict.ts ios.json android.json`, which fails unless both reports exist,
 cover the same rungs and passed every one.
 
-On a pull request push, a Linux job first prints the iOS job's pass key (`node src/harness/ios-proof-key.ts <rungs>`):
+On a pull request push, a Linux job first prints the iOS job's pass key (`node src/harness/ios/proof-key.ts <rungs>`):
 each rung bundled as the phone runner bundles it, the iOS host, the rest of `src` but Android's sources and the runner,
 the rung folders, `proofs/ladder.ts`, `dragon.json`, the lockfile and the workflow. When an earlier push of the same pull
 request passed on iOS with that key, the macOS job does not run and the verdict reads that run's iOS report, naming the

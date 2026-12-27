@@ -6,9 +6,9 @@ import {
 } from '../../serializer/src/protocol/page-markers.ts';
 import type { ResumeDomComment, ResumeDomElement, ResumeDomNode } from './resume-types.ts';
 
-export const isUncountedComment = (comment: ResumeDomComment): boolean =>
+export const isUncountedComment = (comment: Partial<Comment>): boolean =>
 	PROTOCOL_UNCOUNTED_COMMENT.test(
-		comment.data ?? (comment as { readonly textContent?: string }).textContent ?? '',
+		comment.data ?? comment.textContent ?? '',
 	);
 
 // The page's children: between the markers an author's element as the container carries.
@@ -26,7 +26,10 @@ export function pageNodes<N extends { nodeType?: number }>(root: {
 }
 
 // Indexes count the served page: a streamed arm's comments are skipped unless `live` asks for them.
-export function pageCommentCensus(root: ResumeDomNode, live?: boolean): ResumeDomComment[] {
+export function pageCommentCensus(
+	root: { readonly childNodes?: ArrayLike<ResumeDomNode>; readonly __marklessComments?: ResumeDomComment[] },
+	live?: boolean,
+): ResumeDomComment[] {
 	const comments: ResumeDomComment[] = [];
 	(function visit(nodes: ArrayLike<ResumeDomNode>): void {
 		for (const node of Array.from(nodes)) {
@@ -34,7 +37,7 @@ export function pageCommentCensus(root: ResumeDomNode, live?: boolean): ResumeDo
 				comments.push(node as ResumeDomComment);
 			visit(node.childNodes ?? []);
 		}
-	})((!live && (root as ResumeDomElement).__marklessComments) || pageNodes(root));
+	})((!live && root.__marklessComments) || pageNodes(root));
 	return comments;
 }
 

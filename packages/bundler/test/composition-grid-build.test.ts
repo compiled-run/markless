@@ -186,6 +186,8 @@ class Run {
 
 	async settled(requests: ReadonlyArray<string>) {
 		await this.shows(this.expected());
+		// A page may show nothing of the answer, so only its busy mark going tells it has landed.
+		await expect.poll(() => busy(this.visit.page), { ...poll, message: 'busy marks with nothing loading' }).toBe(0);
 		await quiet(this.visit.page);
 		expect(await lines(this.visit.page), 'content after the page went quiet').toEqual(this.expected());
 		expect(this.visit.api.log.slice(this.from), 'requests this step').toEqual(requests);

@@ -1,0 +1,13 @@
+import { computed } from '@markless/core';
+import SizeMenu from './size-menu.tsui';
+import TwoIfs from './two-ifs.tsui';
+
+export default function Panel({ name }: { readonly name: string }) @{
+	const shown = computed(() => [{ id: name }]);
+
+	<aside>
+		@for (const one of shown; key one.id) {
+			<section title={one.id}><SizeMenu /><TwoIfs /></section>
+		}
+	</aside>
+}

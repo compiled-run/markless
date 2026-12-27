@@ -1,0 +1,44 @@
+import { computed, element, shared, state } from '@markless/core';
+import type { Children } from '@markless/core';
+import { drew } from './api.ts';
+
+const dial = shared(
+	() => {
+		const s = state({ code: '' });
+		const members = element<HTMLElement[]>();
+		return { ...s, members };
+	},
+	{ scope: 'subtree' },
+);
+
+export function DialRoot({ code, children }: { code: string; children: Children }) @{
+	const w = dial();
+	w.code = code;
+
+	<div data-dial>{children}</div>
+}
+
+export function DialMember({ name }: { name: string }) @{
+	const w = dial();
+	const label = drew(name);
+	const own = element<HTMLElement>();
+	const at = computed(() => w.members.indexOf(own as HTMLElement));
+	let hits = state(0);
+
+	<p data-member el={[w.members, own]} ui-pos={at} onClick={() => (hits = hits + 1)}>{label} {w.code} {hits}</p>
+}
+
+/** Stands in the list without asking where. */
+export function DialPlain({ name }: { name: string }) @{
+	const w = dial();
+	const label = drew(name);
+
+	<p data-plain el={w.members}>{label}</p>
+}
+
+export function DialTotal() @{
+	const w = dial();
+	const total = computed(() => w.members.length);
+
+	<output data-total>{total}</output>
+}

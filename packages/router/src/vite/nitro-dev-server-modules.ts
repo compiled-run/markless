@@ -31,10 +31,11 @@ export function devServerModulesPlugin(): RolldownPlugin {
 }
 
 // Nitro's dev worker drops an edited module's evaluation straight from Vite's module runner, which never runs its disposer.
-export const devServerModulesSource = `const watched = new WeakSet();
+export const devServerModulesSource = `// The mark is on the runner because a reload can evaluate this module again beside it.
+const WATCHED = Symbol.for('markless.dev-server-modules.watched');
 export function disposeReplacedModules(runner) {
-	if (!runner?.hmrClient || watched.has(runner)) return;
-	watched.add(runner);
+	if (!runner?.hmrClient || runner[WATCHED]) return;
+	runner[WATCHED] = true;
 	const { disposeMap, dataMap } = runner.hmrClient;
 	const modules = runner.evaluatedModules;
 	let disposed = Promise.resolve();
@@ -42,6 +43,7 @@ export function disposeReplacedModules(runner) {
 		(disposed = disposed.then(() => disposer(dataMap.get(url))).catch((error) => console.error(error)));
 	// Two runs of one module can overlap, and Vite holds one disposer per URL, so each run holds its own.
 	const runs = new WeakMap();
+	const ranBefore = new WeakSet(modules.idToModuleMap.values());
 	const settle = (run) => {
 		if (!run.replaced || !run.ended || !run.disposer) return;
 		const { disposer } = run;
@@ -55,7 +57,8 @@ export function disposeReplacedModules(runner) {
 			run.replaced = true;
 			return settle(run);
 		}
-		// It ran before this did.
+		// Any other module without a run never ran: the disposer under its URL is another run's.
+		if (!ranBefore.delete(mod)) return;
 		const disposer = disposeMap.get(mod.url);
 		if (disposeMap.delete(mod.url)) return close(mod.url, disposer);
 	};
@@ -73,13 +76,16 @@ export function disposeReplacedModules(runner) {
 				enumerable: true,
 				get() {
 					if (hot) return hot;
-					hot = meta.hot;
-					const register = hot.dispose.bind(hot);
-					hot.dispose = (disposer) => {
-						register(disposer);
-						run.disposer = disposer;
-						settle(run);
-					};
+					// Vite may hand every run of a module the same object, so each run gets its own on top of it.
+					hot = Object.create(meta.hot, {
+						dispose: {
+							value(disposer) {
+								meta.hot.dispose(disposer);
+								run.disposer = disposer;
+								settle(run);
+							},
+						},
+					});
 					return hot;
 				},
 			},

@@ -45,6 +45,7 @@ import { constantPropValue } from './constant-props.ts';
 import { repeatRowBindsName } from './collect-repeat.ts';
 import { readsRowItem, rowItemRead } from './row-item-read.ts';
 import { tagRenderedProp } from './prop-tag.ts';
+import { tagNamesValue, tagTarget } from './tag-target.ts';
 import { resolveSharedInstanceGraphPath } from './collect-shared.ts';
 import {
 	type GraphReadScope,
@@ -67,6 +68,8 @@ import {
 	memberTagPartMissingDiagnostic,
 	memberTagUnresolvedDiagnostic,
 	componentTagUnresolvedDiagnostic,
+	componentPickedTagDiagnostic,
+	componentValueTagDiagnostic,
 	componentPropTagDiagnostic,
 } from './diagnostics.ts';
 import type { SemanticGraphWalk, WalkState } from './types.ts';
@@ -81,6 +84,7 @@ import {
 	inlineHandlerRenderLocals,
 	liftArmRenderLocalValue,
 	resetRelay,
+	splicedNestedValue,
 } from './render-local-inline.ts';
 import {
 	extractSyncPolicy,
@@ -169,6 +173,14 @@ function bodyMaterializedReads(block: JSXCodeBlock, state: WalkState): ReadonlyA
 const tagNamesBinding = (node: ElementNode, state: WalkState): boolean =>
 	resolvedSymbolAt(state.semantic(), getElementTagNode(node).start) !== null;
 
+/** Whether the tag names a constant of the module. */
+function moduleValueTag(node: ElementNode, state: WalkState): boolean {
+	const tagName = getElementTagName(node);
+	const module = state.semantic();
+	const declared = tagName ? module.rootScope.find(tagName)?.id : undefined;
+	return declared !== undefined && resolvedSymbolAt(module, getElementTagNode(node).start) === declared;
+}
+
 /** Records the edge a component tag opens and returns its id; null for a host tag. */
 export function collectComponentEdge(
 	node: ElementNode,
@@ -180,10 +192,11 @@ export function collectComponentEdge(
 	if (!state.currentComponentName) return null;
 
 	// A member tag off a local object names that object's component directly.
-	const localTarget = state.memberTagTargets.get(tagName) ?? tagName;
+	const localTarget = tagTarget(node, tagName, state);
 	const link = resolveImportedChildComponent(localTarget, state);
 	const childComponentName = link.childComponentName;
 	const importSource = link.importSource;
+	const renderedProp = importSource.importSource ? undefined : tagRenderedProp(getElementTagNode(node), state);
 	if (isMemberTagName(childComponentName) && !importSource.importSource) {
 		state.graph.diagnostics.push(
 			memberTagUnresolvedDiagnostic({
@@ -197,18 +210,27 @@ export function collectComponentEdge(
 		state.graph.diagnostics.push(
 			componentTagUnresolvedDiagnostic({ tagName, node, filename: state.filename }),
 		);
-	} else if (link.missingPart && (isMemberTagName(tagName) || link.missingPart.certain)) {
+	} else if (!importSource.importSource && state.componentsWithoutBlock?.has(tagName)) {
+		// Already refused where it is written.
+	} else if (!importSource.importSource && !renderedProp && tagNamesValue(node, state)) {
+		state.graph.diagnostics.push(
+			moduleValueTag(node, state)
+				? componentValueTagDiagnostic({ tagName, node, filename: state.filename })
+				: componentPickedTagDiagnostic({ tagName, node, filename: state.filename }),
+		);
+	} else if (link.missingPart && (isMemberTagName(localTarget) || link.missingPart.certain)) {
 		state.graph.diagnostics.push(
 			memberTagPartMissingDiagnostic({
 				tagName,
 				partName: link.missingPart.partName,
 				importSource: link.missingPart.importSource,
 				served: link.missingPart.served,
+				isOtherValue: link.missingPart.isOtherValue,
 				node,
 				filename: state.filename,
 			}),
 		);
-	} else if (isMemberTagName(tagName) && link.nestedPart) {
+	} else if (isMemberTagName(localTarget) && link.nestedPart) {
 		state.graph.diagnostics.push(
 			memberTagNestedPartDiagnostic({
 				tagName,
@@ -221,7 +243,6 @@ export function collectComponentEdge(
 		);
 	}
 
-	const renderedProp = importSource.importSource ? undefined : tagRenderedProp(getElementTagNode(node), state);
 	if (renderedProp?.[0] !== undefined)
 		state.graph.diagnostics.push(
 			componentPropTagDiagnostic({
@@ -388,7 +409,7 @@ function componentPropBindings(
 				? hasSyncEventPolicyCandidate(callback) ||
 					Boolean(firstDetachedSyncPolicyReference(callback))
 				: false;
-			const strayCancel = syncPolicy ? uncoveredSyncPolicyCall(callback, state) : null;
+			const strayCancel = syncPolicy ? uncoveredSyncPolicyCall(name, callback, state) : null;
 			const misplacedCancel =
 				hasSyncPolicyCandidate && !syncPolicy
 					? unextractableSyncPolicyDiagnostic(name, callback, [callback], state)
@@ -615,10 +636,12 @@ function componentPropBindings(
 		}
 		// A class no computed could carry - a `@for` row read, a local the graph
 		// does not own - still owes the scope, so it rides the expression itself.
+		const spliced = expression ? splicedNestedValue(expression, state) : null;
+		const valueSource = spliced ? `(${spliced.source})` : source;
 		const opaqueSource =
 			name === 'class' && state.currentStyleScopeClass
-				? scopedClassSource(source, state.currentStyleScopeClass)
-				: source;
+				? scopedClassSource(valueSource, state.currentStyleScopeClass)
+				: valueSource;
 		if (literal.known) {
 			props.push({
 				name,
@@ -630,11 +653,12 @@ function componentPropBindings(
 			continue;
 		}
 		const constant =
-			expression && opaqueSource === source ? constantPropValue(expression as Node, state) : null;
+			expression && opaqueSource === valueSource ? constantPropValue(expression as Node, state) : null;
 		const lifted =
-			expression && opaqueSource === source && !constant?.value.ok
+			expression && opaqueSource === valueSource && !constant?.value.ok
 				? (liftArmModuleValue(expression, state) ??
-					liftArmRenderLocalValue(expression, state))
+					liftArmRenderLocalValue(expression, state) ??
+					spliced?.computed())
 				: null;
 		if (lifted) {
 			props.push({
@@ -650,7 +674,7 @@ function componentPropBindings(
 			continue;
 		}
 		const rowRead =
-			expression && opaqueSource === source ? rowItemRead(expression as Node, state) : null;
+			expression && opaqueSource === valueSource ? rowItemRead(expression as Node, state) : null;
 		const fixedValue =
 			!rowRead && !constant?.value.ok && expression ? fixedPropValue(expression, state) : null;
 		props.push({
@@ -659,7 +683,8 @@ function componentPropBindings(
 			kind: 'opaque',
 			sourceSpan: span,
 			...(rowRead ? { rowRead } : {}),
-			...(!rowRead && expression && readsRowItem(expression as Node, state)
+			...(!rowRead &&
+			[...(expression ? [expression] : []), ...(spliced?.definitions ?? [])].some((read) => readsRowItem(read, state))
 				? { readsRow: true as const }
 				: {}),
 			...(fixedValue ? { fixedValue: true as const, ...fixedValue } : {}),
@@ -796,6 +821,8 @@ export function resolveImportedChildComponent(
 		readonly importSource: string;
 		readonly served: ReadonlyArray<string>;
 		readonly certain: boolean;
+		/** The module does export this name, as a value that is not a component it declares. */
+		readonly isOtherValue: boolean;
 	};
 	readonly nestedPart?: {
 		readonly surfacePath: ReadonlyArray<string>;
@@ -822,6 +849,18 @@ export function resolveImportedChildComponent(
 		};
 	}
 
+	const missingPart = (partName: string) => ({
+		partName,
+		importSource: importSource.importSource!,
+		served: servedComponentNames(moduleInterface),
+		isOtherValue:
+			moduleInterface.otherExports?.includes(exportPath.length > 1 ? 'default' : partName) === true,
+		// A plain module can export a component this compiler never sees; one that serves components of its own cannot.
+		certain:
+			moduleInterface.render.components.length > 0 &&
+			!moduleInterface.exports.some((entry) => entry.exportName === partName) &&
+			!moduleInterface.reexports?.some((entry) => ['*', partName].includes(entry.exportName)),
+	});
 	if (exportPath.length !== 1) {
 		// The module surface IS the default export, so a default import spends its
 		// first segment reaching the surface rather than walking into it.
@@ -839,7 +878,11 @@ export function resolveImportedChildComponent(
 				},
 			};
 		}
-		return unresolved;
+		// `export default { Row: Card }` stands where the surface would, and names no component to the build.
+		const [partName] = surfacePath;
+		return surfacePath.length === 1 && moduleInterface.otherExports?.includes('default')
+			? { ...unresolved, missingPart: missingPart(partName!) }
+			: unresolved;
 	}
 	const declared = componentExportedAs(moduleInterface, exportPath[0]!);
 	if (declared)
@@ -855,17 +898,7 @@ export function resolveImportedChildComponent(
 	// rather than a link that has not happened yet.
 	return {
 		...unresolved,
-		missingPart: {
-			partName: exportPath[0]!,
-			importSource: importSource.importSource,
-			served: servedComponentNames(moduleInterface),
-			// A plain module can export a component this compiler never sees; one that serves components of its own cannot.
-			certain:
-				moduleInterface.render.components.length > 0 &&
-				!moduleInterface.otherExports?.includes(exportPath[0]!) &&
-				!moduleInterface.exports.some((entry) => entry.exportName === exportPath[0]) &&
-				!moduleInterface.reexports?.some((entry) => ['*', exportPath[0]].includes(entry.exportName)),
-		},
+		missingPart: missingPart(exportPath[0]!),
 	};
 }
 

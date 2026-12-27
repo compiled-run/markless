@@ -8,6 +8,7 @@ import { authoredExpressionReads } from '../row-mint.ts';
 import { rowBoundNames } from '../semantic-graph/repeat-item-binding.ts';
 import { callerOpenedBranches, slotChunkIds } from '../symbol-modules.ts';
 import { componentDeriveGraphNodeIds, computedDependencyEdges } from './derive-set.ts';
+import { guardPropReads } from './guard-prop-reads.ts';
 import { PROJECTION_PROP_NAME } from './shared-seed-pass.ts';
 import { componentPropCellId } from './shared.ts';
 import { staticRowRepeats } from './static-rows.ts';
@@ -83,6 +84,10 @@ function derivePropReads(
 	const queue = input.protocolView.domUpdates.flatMap((update) =>
 		hosts.has(update.hostNodeId) ? [update.graphNodeId] : [],
 	);
+	// Text this component puts straight into another one is written there, but re-derives from here.
+	for (const { parentComponentName, children } of input.semanticGraph.componentEdges)
+		if (parentComponentName === componentName)
+			for (const text of [children.text, ...(children.markedTexts ?? [])]) if (text) queue.push(text.graphNodeId);
 	while (queue.length > 0) {
 		const id = queue.pop()!;
 		if (!edges.has(id) || reachable.has(id)) continue;
@@ -350,6 +355,7 @@ function moduleDerivedProps(input: PublicRenderModuleInput): ReadonlyMap<string,
 			...drawnRowPropReads(input, componentName),
 			...openedArmPropReads(input, componentName),
 			...collectionPropReads(input, componentName),
+			...guardPropReads(input, componentName),
 		]);
 	}
 	for (let grew = true; grew;) {

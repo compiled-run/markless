@@ -1,0 +1,8 @@
+import Signs from './signs.tsui';
+
+export default function Comment({ step }: { readonly step: { readonly id: string; readonly given: readonly { readonly name: string }[] } }) @{
+	<article>
+		<h2>{step.id}</h2>
+		<Signs on={step.id} given={step.given} />
+	</article>
+}

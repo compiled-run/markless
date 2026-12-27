@@ -6,6 +6,7 @@ import {
 	isGlob,
 	NEW_ENDING,
 	OLD_ENDING,
+	oldNames,
 	renamedGlob,
 	renamedPackageSpecifier,
 	splitQuery,
@@ -168,6 +169,13 @@ function readModule(
 
 	const named = (text: string) => pathEndings.has(text.replace(/^[./]+/, ''));
 
+	/** Notes each place in a text of several lines, so every line is listed. */
+	const mention = (kind: MentionKind, start: number, text: string) => {
+		const places = oldNames(text);
+		for (const place of places.length ? places : [Math.max(0, text.indexOf('tsrx'))])
+			mentions.push({ kind, offset: start + place });
+	};
+
 	const visit = (node: Node, text: string, context: WalkContext) => {
 		if (!namesOldFiles(text)) return;
 		const reference = referenceOf(node, context, isConfig);
@@ -183,7 +191,7 @@ function readModule(
 		else
 			mentions.push({
 				kind:
-					reference && reference !== 'path'
+					reference && reference !== 'path' && text.includes(OLD_ENDING)
 						? 'missing'
 						: named(text)
 							? 'file-string'
@@ -202,26 +210,24 @@ function readModule(
 		TemplateLiteral(node, context) {
 			const [first] = node.quasis;
 			if (node.quasis.length === 1 && first) {
-				visit(node, first.value.cooked ?? first.value.raw, context);
+				const text = first.value.cooked ?? first.value.raw;
+				if (!text.includes('\n')) visit(node, text, context);
+				else if (namesOldFiles(text)) mention('string', first.start, first.value.raw);
 				return;
 			}
 			const kind = referenceOf(node, context, isConfig) ? 'computed' : 'string';
 			for (const quasi of node.quasis) {
 				const text = quasi.value.raw;
 				if (namesOldFiles(text))
-					mentions.push({
-						kind: endsAPath(node, text) ? 'computed' : kind,
-						offset: quasi.start + namedAt(text),
-					});
+					mention(endsAPath(node, text) ? 'computed' : kind, quasi.start, text);
 			}
 		},
 		JSXText(node) {
-			if (namesOldFiles(node.value))
-				mentions.push({ kind: 'text', offset: node.start + namedAt(node.value) });
+			if (namesOldFiles(node.value)) mention('text', node.start, node.value);
 		},
 	});
 	for (const comment of file.comments)
-		if (namesOldFiles(comment.value)) mentions.push({ kind: 'comment', offset: comment.start });
+		if (namesOldFiles(comment.value)) mention('comment', comment.start, comment.value);
 	return { edits, mentions, formatsPages };
 }
 
@@ -230,11 +236,8 @@ const endsAPath = (node: Node, text: string) =>
 	!/\s/.test(text) &&
 	node.quasis.every((quasi) => !/[\s;<>]/.test(quasi.value.raw));
 
-const namedAt = (text: string) => Math.max(0, text.search(/tsrx/));
-
 const namesOldFiles = (text: string) =>
-	/\.tsrx(?![\w-])|@tsrx\/|^tsrx$/.test(text) ||
-	(text.includes('tsrx') && renamedGlob(text) !== undefined);
+	text === 'tsrx' || oldNames(text).length > 0 || renamedGlob(text) !== undefined;
 
 function decoded(path: string): string {
 	try {
@@ -368,7 +371,7 @@ function mdxSnippets(
 	} catch {
 		return { snippets, broken: true };
 	}
-	const utf16 = codePointOffsets(source);
+	const utf16 = countsWholeCharacters(mdxToMdast) ? codePointOffsets(source) : (at: number) => at;
 	let broken = false;
 	const place = (value: string, node: MdastNode) => {
 		if (!value.includes('tsrx')) return;
@@ -426,7 +429,10 @@ function endOfSameCode(source: string, at: number, value: string): number | null
 	return position;
 }
 
-/** satteri counts whole characters; JavaScript strings count an emoji as two. */
+/** Older satteri versions count an emoji as one; newer ones count it as two, as JavaScript strings do. */
+const countsWholeCharacters = (mdxToMdast: MdxReader['mdxToMdast']) =>
+	mdxToMdast('😀').position?.end.offset === 1;
+
 function codePointOffsets(source: string): (offset: number) => number {
 	const wide: number[] = [];
 	let points = 0;

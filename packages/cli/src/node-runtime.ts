@@ -134,10 +134,13 @@ export function createNodeRuntime(options: NodeRuntimeOptions = {}): ProgramRunt
 		stderr: options.stderr ?? process.stderr,
 		spawn(command, args, spawnOptions) {
 			const target = spawnTarget(command, args, process.platform);
-			return spawnSync(target.command, [...target.args], {
+			const result = spawnSync(target.command, [...target.args], {
 				...spawnOptions,
 				shell: target.shell,
 			});
+			if (errorCode(result.error) !== 'ENOEXEC') return result;
+			// With install scripts blocked, pnpm stays a script with no first line saying what runs it, which only a shell starts.
+			return spawnSync('/bin/sh', ['-c', '"$0" "$@"', target.command, ...target.args], spawnOptions);
 		},
 		async sha256(contents) {
 			return createHash('sha256').update(contents).digest('hex');

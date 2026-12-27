@@ -117,6 +117,7 @@ export function planTransformHookRequest(
 		filename: source,
 		moduleId: moduleIdFor(source, ctx.getRoot()),
 		source: code,
+		textOf: (file) => ctx.sources.textOf(pluginContext, file),
 		serverOnlyProps: internalOptions.serverOnlyProps?.(moduleIdFor(source, ctx.getRoot())),
 		pageAddressProps: internalOptions.pageAddressProps?.(moduleIdFor(source, ctx.getRoot())),
 		...(currentEnvironment === 'client' && { serverReadFacts: internalOptions.serverReadFacts }),
@@ -135,6 +136,7 @@ export function planTransformHookRequest(
 		...(scriptRenderedExports ? { scriptRenderedExports } : {}),
 		changingProps: changingPropsOf(ctx, source),
 		dev: plan.dev,
+		authoredPositions: internalOptions.dev === true,
 		buildId: internalOptions.buildId,
 		executionLog: normalizeExecutionLogMode(internalOptions.executionLog),
 		executionLogModuleHooks:
@@ -254,6 +256,7 @@ export function interfaceCompileInput(ctx: MarklessHookContext) {
 			deviceTargetFacts: internalOptions.deviceTargetFacts,
 			routeRoot: internalOptions.unimportedRouteModule?.(moduleId) === true,
 			changingProps: changingPropsOf(ctx, filename),
+			authoredPositions: internalOptions.dev === true,
 			executionLog: normalizeExecutionLogMode(internalOptions.executionLog),
 		});
 	};

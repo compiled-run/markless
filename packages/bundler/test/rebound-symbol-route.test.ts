@@ -25,7 +25,7 @@ async function pageCode(root = fixtureRoot): Promise<string> {
 		configFile: false,
 		logLevel: 'error',
 		appType: 'custom',
-		server: { middlewareMode: true, hmr: false, preTransformRequests: false },
+		server: { middlewareMode: true, hmr: false, preTransformRequests: false, watch: null },
 		plugins: [markless() as never],
 	});
 	try {

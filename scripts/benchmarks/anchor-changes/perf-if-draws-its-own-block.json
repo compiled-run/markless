@@ -1,0 +1,64 @@
+{
+	"changes": [
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /",
+				"jsGzipBytes"
+			],
+			"delta": 73,
+			"reason": "the home page's flight figure opens an @if without drawing what stands around it: that @if's own module says what to leave out",
+			"date": "2026-12-27"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state",
+				"jsGzipBytes"
+			],
+			"delta": 111,
+			"reason": "the code of the linked /concepts/async page, fetched ahead: its corridor example opens an @if without drawing what stands around it, and that @if's own module says what to leave out",
+			"date": "2026-12-27"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /ui/accordion",
+				"jsGzipBytes"
+			],
+			"delta": -12,
+			"reason": "the page renderer is a few bytes shorter",
+			"date": "2026-12-27"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs / scroll",
+				"jsGzipBytes"
+			],
+			"delta": 554,
+			"reason": "the playground's compiler worker works out what an @if can leave undrawn around it",
+			"date": "2026-12-27"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state scroll",
+				"jsGzipBytes"
+			],
+			"delta": 554,
+			"reason": "the playground's compiler worker works out what an @if can leave undrawn around it",
+			"date": "2026-12-27"
+		}
+	]
+}

@@ -1,13 +1,14 @@
-import { mkdir, writeFile } from 'node:fs/promises';
 import { runtimeDir } from 'nitro/meta';
 import { join } from 'pathe';
 
 /** The module Nitro's own server imports its request context from. */
 export const NITRO_CONTEXT_MODULE = join(runtimeDir, 'internal/context.mjs');
 
+const PLUGIN_ID = '#markless-router/request-context';
+
 interface RequestContextNitro {
 	readonly options: {
-		readonly buildDir: string;
+		readonly virtual: Record<string, string>;
 		readonly experimental?: { readonly asyncContext?: boolean };
 		plugins: string[];
 	};
@@ -17,13 +18,10 @@ interface RequestContextNitro {
 export function requestContextModule() {
 	return {
 		name: 'markless-router:request-context',
-		async setup(nitro: RequestContextNitro) {
-			if (!nitro.options.experimental?.asyncContext) return;
-			const dir = join(nitro.options.buildDir, 'markless-router');
-			const plugin = join(dir, 'request-context.mjs');
-			await mkdir(dir, { recursive: true });
-			await writeFile(plugin, requestContextPluginSource(NITRO_CONTEXT_MODULE));
-			nitro.options.plugins.push(plugin);
+		setup({ options }: RequestContextNitro) {
+			if (!options.experimental?.asyncContext) return;
+			options.virtual[PLUGIN_ID] = requestContextPluginSource(NITRO_CONTEXT_MODULE);
+			options.plugins.push(PLUGIN_ID);
 		},
 	};
 }

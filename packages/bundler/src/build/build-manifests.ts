@@ -1,6 +1,6 @@
 import { basename, join } from 'pathe';
-import { rolldown } from 'rolldown';
 import { marklessBuildManifestDir } from '../output-layout.ts';
+import { writeFiles } from './folder-files.ts';
 import {
 	MARKLESS_BUILD_METADATA_FILES,
 	MARKLESS_COMPILED_RECORDS,
@@ -91,34 +91,13 @@ export function bundleWithBuildFacts(
 	return complete;
 }
 
-const FACTS_ENTRY = '\0markless-build-facts';
-
 /** Writes the facts beside the client output. Rolldown refuses a file outside its output folder, so they get a write of their own. */
 export async function writeBuildFacts(
 	clientOutDir: string,
 	facts: ReadonlyMap<string, string>,
 ): Promise<void> {
-	if (facts.size === 0) return;
-	const build = await rolldown({
-		input: FACTS_ENTRY,
-		logLevel: 'silent',
-		tsconfig: false,
-		plugins: [
-			{
-				name: 'markless:build-facts',
-				resolveId: (id) => (id === FACTS_ENTRY ? id : null),
-				load: (id) => (id === FACTS_ENTRY ? 'export {};' : null),
-				generateBundle(_output, bundle) {
-					for (const fileName of Object.keys(bundle)) delete bundle[fileName];
-					for (const [fact, source] of facts)
-						this.emitFile({ type: 'asset', fileName: buildFactFileName(fact), source });
-				},
-			},
-		],
-	});
-	try {
-		await build.write({ dir: marklessBuildManifestDir(clientOutDir) });
-	} finally {
-		await build.close();
-	}
+	await writeFiles(
+		marklessBuildManifestDir(clientOutDir),
+		new Map([...facts].map(([fact, source]) => [buildFactFileName(fact), source])),
+	);
 }

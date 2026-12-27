@@ -21,6 +21,7 @@ import { symbolVirtualModuleId } from '../src/source-module.ts';
 import { triggerGroupVirtualModuleId } from '../src/trigger-groups.ts';
 import { RESIDENT_LOAD_MODULE } from '../src/rebound-symbol-route.ts';
 import { marklessWhenLoaded } from '@markless/web/fns/resident-load';
+import { withCallbackCalls } from '../../compiler/test/support/callback-calls-url.ts';
 import {
 	callBuildStart,
 	callGenerateBundle,
@@ -123,7 +124,7 @@ describe('TSUI Rolldown plugin structure', () => {
 		).toMatchObject({
 			preserveEntrySignatures: 'strict',
 		});
-		// The server serves every page, so it always joins row keys, works out nested lists read from an expression, runs row attach, reads a fresh widget's seeds and skips rows it cannot build.
+		// The server serves every page, so it always joins row keys, works out nested lists read from an expression, runs row attach, reads a fresh widget's seeds, skips rows it cannot build and cancels in time from a block.
 		const serverDefine = {
 			transform: {
 				define: {
@@ -133,13 +134,19 @@ describe('TSUI Rolldown plugin structure', () => {
 					__MARKLESS_FRESH_SHARED_SEEDS__: 'true',
 					__MARKLESS_UNBUILT_ROWS__: 'true',
 					__MARKLESS_ARM_WIDGETS__: 'true',
+					__MARKLESS_BLOCK_CANCELS__: 'true',
 				},
 			},
 		};
-		expect(callOptions(marklessServer(), {})).toEqual({
-			experimental: { attachDebugInfo: 'none' },
+		// Server chunks stay as grouped, so Rolldown has no folding to warn about.
+		const serverBuild = {
+			experimental: {
+				attachDebugInfo: 'none',
+				chunkOptimization: { mergeCommonChunks: true, avoidRedundantChunkLoads: false },
+			},
 			...serverDefine,
-		});
+		};
+		expect(callOptions(marklessServer(), {})).toEqual(serverBuild);
 		expect(callOptions(marklessLib(), {})).toEqual({});
 		expect(callOptions(marklessClient(), {})).toMatchObject({
 			transform: {
@@ -150,24 +157,27 @@ describe('TSUI Rolldown plugin structure', () => {
 					__MARKLESS_FRESH_SHARED_SEEDS__: 'false',
 					__MARKLESS_UNBUILT_ROWS__: 'false',
 					__MARKLESS_ARM_WIDGETS__: 'false',
+					__MARKLESS_BLOCK_CANCELS__: 'false',
 				},
 			},
 		});
 		const warn = vi.fn();
 		expect(
 			callOptions(marklessServer(), { experimental: { attachDebugInfo: 'simple' } }, { warn }),
-		).toEqual({ experimental: { attachDebugInfo: 'none' }, ...serverDefine });
+		).toEqual(serverBuild);
 		expect(warn).toHaveBeenCalledWith(expect.stringContaining('attachDebugInfo'));
-		const routeBuild = marklessClient();
-		(routeBuild as { api: { declareRouteModules(isRoute: () => boolean): void } }).api.declareRouteModules(
-			() => true,
-		);
-		expect(callOptions(routeBuild, {})).toMatchObject({
+		const packedBuild = {
 			experimental: {
 				attachDebugInfo: 'none',
 				chunkOptimization: { mergeCommonChunks: true, avoidRedundantChunkLoads: false },
 			},
-		});
+		};
+		expect(callOptions(marklessClient(), {})).toMatchObject(packedBuild);
+		// Vite runs the packing plugins itself and only declares them here.
+		const viteBuild = marklessClient({ experimentalNativePacking: false });
+		expect(callOptions(viteBuild, {})).not.toMatchObject(packedBuild);
+		(viteBuild as { api: { declarePackOwnership(packs: object): void } }).api.declarePackOwnership({});
+		expect(callOptions(viteBuild, {})).toMatchObject(packedBuild);
 	});
 
 	test('transformTsrxModule produces virtual payload, resolver, and symbol modules', async () => {
@@ -1032,7 +1042,12 @@ export default function LiveFeed() @{
 		callBuildStart(plugin, { cwd: '/workspace/app' });
 		await callTransform(plugin, source, filename);
 		const symbolId = `virtual:markless:symbol:${encodeURIComponent(filename)}:${encodeURIComponent('symbol:0')}`;
-		const symbolSource = (await callLoad(plugin, `\0${symbolId}`)) as string;
+		// In development a symbol module comes with the map to its written lines.
+		const { code: symbolSource, map } = (await callLoad(plugin, `\0${symbolId}`)) as {
+			code: string;
+			map: { sources: string[] };
+		};
+		expect(map.sources).toEqual([filename]);
 		const logSource = (await callLoad(plugin, '\0virtual:markless:dev-log')) as string;
 		const loggedId = `virtual:markless:symbol:${encodeURIComponent('src/App.tsui')}:${encodeURIComponent('symbol:0')}`;
 
@@ -1970,7 +1985,7 @@ export function App() @{
 		)!;
 		const childHandlerUrl = `data:text/javascript,${encodeURIComponent(childHandlerModule.source)}`;
 		const resolverUrl = `data:text/javascript,${encodeURIComponent(
-			resolver.source
+			withCallbackCalls(resolver.source)
 				.split(childHandlerModule.id)
 				.join(childHandlerUrl)
 				.split(RESIDENT_LOAD_MODULE)

@@ -1,32 +1,53 @@
-import { existsSync, realpathSync } from 'node:fs';
 import { dirname, join, normalize } from 'pathe';
+
+/** The file at an absolute path, spelled with its links followed; undefined when there is none. */
+export type FileLookup = (file: string) => Promise<string | undefined>;
 
 const rootsByBuildRoot = new Map<string, string[]>();
 
-// The checkout's absolute paths: the build root and the workspace it sits in, as spelled and as resolved.
+/** The checkout's absolute paths: the build root and the workspace it sits in, as spelled and as resolved. */
 export function machinePathRoots(root: string): string[] {
-	const cached = rootsByBuildRoot.get(root);
-	if (cached) return cached;
+	return rootsByBuildRoot.get(root) ?? [normalize(root)].filter((path) => path !== '/');
+}
+
+/** Asks the bundler where the checkout starts, before anything spells a path; answers the root with its links followed. */
+export async function learnMachinePathRoots(root: string, lookup: FileLookup): Promise<string> {
+	const spelled = normalize(root);
+	const resolved = await resolvedFolder(spelled, lookup);
 	const roots = new Set<string>();
-	for (const start of [normalize(root), realpathOrSelf(root)]) {
+	for (const start of new Set([spelled, resolved])) {
 		roots.add(start);
-		for (
-			let directory = start;
-			dirname(directory) !== directory;
-			directory = dirname(directory)
-		) {
-			if (
-				existsSync(join(directory, 'pnpm-workspace.yaml')) ||
-				existsSync(join(directory, '.git'))
-			) {
-				roots.add(directory);
-				break;
-			}
-		}
+		const checkout = await checkoutAbove(start, lookup);
+		if (checkout) roots.add(checkout);
 	}
-	const found = [...roots].filter((path) => path !== '/');
-	rootsByBuildRoot.set(root, found);
-	return found;
+	rootsByBuildRoot.set(
+		root,
+		[...roots].filter((path) => path !== '/'),
+	);
+	return resolved;
+}
+
+// `.git` is a folder in a clone and a file in a worktree; a lookup answers for files.
+const CHECKOUT_FILES = ['pnpm-workspace.yaml', '.git', '.git/HEAD'];
+
+async function checkoutAbove(start: string, lookup: FileLookup): Promise<string | undefined> {
+	for (const folder of foldersFrom(start))
+		for (const file of CHECKOUT_FILES) if (await lookup(join(folder, file))) return folder;
+	return undefined;
+}
+
+// A folder is resolved through a file in it, or in the nearest folder above that has one.
+async function resolvedFolder(folder: string, lookup: FileLookup): Promise<string> {
+	for (const above of foldersFrom(folder))
+		for (const file of ['package.json', ...CHECKOUT_FILES]) {
+			const found = await lookup(join(above, file));
+			if (found) return `${found.slice(0, -file.length - 1)}${folder.slice(above.length)}`;
+		}
+	return folder;
+}
+
+function* foldersFrom(start: string): Generator<string> {
+	for (let folder = start; dirname(folder) !== folder; folder = dirname(folder)) yield folder;
 }
 
 /** `text` with every checkout path removed, as spelled raw, URI-encoded, or as a bundler-minted identifier. */
@@ -69,7 +90,7 @@ export function machinePathLeaks(
 	roots: readonly string[],
 	moduleIds: Iterable<string>,
 ): string[] {
-	const spells = spellingSearch(machinePathSpellings(moduleIds, roots), roots);
+	const { spells, needles } = spellingSearch(machinePathSpellings(moduleIds, roots), roots);
 	const leaks: string[] = [];
 	for (const [fileName, output] of Object.entries(bundle)) {
 		const item = output as {
@@ -85,12 +106,27 @@ export function machinePathLeaks(
 				? item.code
 				: typeof item.source === 'string'
 					? item.source
-					: item.source instanceof Uint8Array
+					: item.source instanceof Uint8Array && holdsAny(item.source, needles)
 						? new TextDecoder().decode(item.source)
 						: undefined;
 		if (contents && spells(contents)) leaks.push(fileName);
 	}
 	return leaks.sort();
+}
+
+const WINDOW_BYTES = 1 << 20;
+
+// Decoding a large binary file as one text costs seconds and twice its size in memory, so its bytes are searched in windows first.
+function holdsAny(bytes: Uint8Array, needles: readonly string[]): boolean {
+	const oneCharacterPerByte = new TextDecoder('latin1');
+	const encoder = new TextEncoder();
+	const spelled = needles.map((needle) => oneCharacterPerByte.decode(encoder.encode(needle)));
+	const overlap = Math.max(0, ...spelled.map((needle) => needle.length - 1));
+	for (let at = 0; at < bytes.length; at += WINDOW_BYTES) {
+		const text = oneCharacterPerByte.decode(bytes.subarray(at, at + WINDOW_BYTES + overlap));
+		if (spelled.some((needle) => text.includes(needle))) return true;
+	}
+	return false;
 }
 
 function machinePathSpellings(moduleIds: Iterable<string>, roots: readonly string[]): Spelling[] {
@@ -140,7 +176,7 @@ interface AnchoredSpellings {
 function spellingSearch(
 	spellings: readonly Spelling[],
 	roots: readonly string[],
-): (text: string) => boolean {
+): { readonly spells: (text: string) => boolean; readonly needles: readonly string[] } {
 	const anchors = [
 		...new Set(
 			roots.flatMap((root) => {
@@ -171,7 +207,7 @@ function spellingSearch(
 		if (insides) insides.push(spelling.inside);
 		else texts.set(spelling.text, [spelling.inside]);
 	}
-	return (text) => {
+	const spells = (text: string) => {
 		for (const { anchor, offset, byLength } of groups.values())
 			for (let hit = text.indexOf(anchor); hit !== -1; hit = text.indexOf(anchor, hit + 1)) {
 				const at = hit - offset;
@@ -183,6 +219,12 @@ function spellingSearch(
 			}
 		return unanchored.some((spelling) => spellsAt(text, spelling));
 	};
+	// Every spelling contains one of these.
+	const needles = [
+		...new Set([...groups.values()].map(({ anchor }) => anchor)),
+		...unanchored.map(({ text }) => text),
+	];
+	return { spells, needles };
 }
 
 function spellsAt(text: string, { text: spelling, inside }: Spelling): boolean {
@@ -227,13 +269,5 @@ function decodedOrSelf(value: string): string {
 		return decodeURIComponent(value);
 	} catch {
 		return value;
-	}
-}
-
-function realpathOrSelf(path: string): string {
-	try {
-		return normalize(realpathSync(path));
-	} catch {
-		return normalize(path);
 	}
 }

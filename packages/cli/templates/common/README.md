@@ -33,7 +33,7 @@ Type-check every `.ts` and `.tsui` file:
 {{run}} typecheck
 ```
 
-Lint every `.ts` and `.tsui` file:
+Lint every `.ts` and `.tsui` file{{lintNote}}:
 
 ```sh
 {{run}} lint

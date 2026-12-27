@@ -96,7 +96,7 @@ test('a refusal held for the link throws if nothing linked replaces the compile'
 	expect(unlinked.linkPendingDiagnostics?.map((diagnostic) => diagnostic.code)).toEqual([
 		'MARKLESS_ELEMENT_UNADDRESSABLE',
 	]);
-	expect(() => throwIfLinkPending(input, unlinked)).toThrow(/MARKLESS_ELEMENT_UNADDRESSABLE/);
+	await expect(throwIfLinkPending(input, unlinked)).rejects.toThrow(/MARKLESS_ELEMENT_UNADDRESSABLE/);
 	await expect(transformTsrxModule({ ...input, linkPending: false })).rejects.toThrow(
 		/MARKLESS_ELEMENT_UNADDRESSABLE/,
 	);

@@ -4,6 +4,8 @@ import { fileURLToPath } from 'node:url';
 import { join } from 'pathe';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { applyPlan } from '../src/upgrade-tsui/apply.ts';
+import { TYPESCRIPT_VERSION } from '../src/upgrade-tsui/config-files.ts';
+import { readJson } from '../src/upgrade-tsui/json.ts';
 import { planUpgrade, toolsOf } from '../src/upgrade-tsui/plan.ts';
 import { readProject } from '../src/upgrade-tsui/project-files.ts';
 import {
@@ -75,6 +77,20 @@ describe('moving files', () => {
 				'pages/index.tsui',
 			]);
 		}
+	});
+
+	it('leaves build output git does not ignore, unless it is tracked', async () => {
+		const root = createApp({ 'pages/a.tsrx': PAGE, 'dist/kept.tsrx': PAGE });
+		const built = { '.output/public/page.js': "const page = 'pages/a.tsrx';\n" };
+		writeFiles(root, built);
+		const output = await upgrade(root, '--allow-dirty');
+		expect(readFiles(root)).toEqual({
+			'.gitattributes': ATTRIBUTES,
+			...built,
+			'dist/kept.tsui': PAGE,
+			'pages/a.tsui': PAGE,
+		});
+		expect(output).not.toContain('.output');
 	});
 
 	it('upgrades one folder of a repository and keeps the rest', async () => {
@@ -285,7 +301,7 @@ export default defineConfig({
 		);
 		expect(after['.prettierignore']).toBe('# *.tsrx\n*.tsui\n');
 		expect(after['.editorconfig']).toBe('[*.{ts,tsui}]\nindent_style = tab\n');
-		expect(output).toContain('  vite.config.ts:7\n');
+		expect(output).toContain("  vite.config.ts:7  other: resolve('a.tsrx'),\n");
 	});
 
 	it("lets the formatter read the pages, and drops the starter's reason not to", async () => {
@@ -392,13 +408,98 @@ ${comment}
 		expect(output).toContain('install your packages again');
 	});
 
+	it('puts the compiler and TypeScript 7.1 in the place of the TypeScript 5 plugin', async () => {
+		const { after, output } = await upgraded({
+			'a.tsrx': PAGE,
+			'package.json': `{
+	"scripts": {
+		"check": "vp check && markless-tsc --noEmit"
+	},
+	"dependencies": {
+		"@markless/core": "^0.27.0"
+	},
+	"devDependencies": {
+		"@markless/typescript-plugin": "^0.26.0",
+		"typescript": "^5.9.3"
+	},
+	"overrides": {
+		"@markless/typescript-plugin": "0.26.0",
+		"vite": "$vite"
+	}
+}
+`,
+			'tsconfig.json': `{
+	"tsrx": {
+		"compiler": "@markless/typescript-plugin/volar"
+	},
+	"compilerOptions": {
+		"strict": true,
+		"plugins": [
+			{ "name": "@markless/typescript-plugin", "partHints": false },
+			{ "name": "@markless/router/typescript-plugin" }
+		]
+	},
+	"include": ["pages"]
+}
+`,
+			'other/tsconfig.json':
+				'{ "compilerOptions": { "plugins": [{ "name": "@markless/typescript-plugin" }, { "name": "next" }] } }\n',
+		});
+		expect(after['package.json']).toBe(`{
+	"scripts": {
+		"check": "vp check && tsc --runExternalCode --noEmit"
+	},
+	"dependencies": {
+		"@markless/core": "^0.27.0"
+	},
+	"devDependencies": {
+		"@markless/compiler": "^0.27.0",
+		"typescript": "^${TYPESCRIPT_VERSION}"
+	},
+	"overrides": {
+		"vite": "$vite"
+	}
+}
+`);
+		expect(after['tsconfig.json']).toBe(`{
+	"contentMappers": [{ "package": "@markless/compiler", "extensions": [".tsui"] }],
+	"compilerOptions": {
+		"strict": true
+	},
+	"include": ["pages"]
+}
+`);
+		expect(readJson(after['other/tsconfig.json']!)).toEqual({
+			contentMappers: [{ package: '@markless/compiler', extensions: ['.tsui'] }],
+			compilerOptions: { plugins: [{ name: 'next' }] },
+		});
+		expect(output).not.toContain('need your hand');
+	});
+
+	it('gives an app the TypeScript a new app gets', () => {
+		const template = new URL('../templates/formats/node/package.json', import.meta.url);
+		expect(readJson(readFileSync(template, 'utf8'))).toMatchObject({
+			devDependencies: { typescript: TYPESCRIPT_VERSION },
+		});
+	});
+
+	it('changes the linter in a script that does more than set it up', async () => {
+		const setUp = (name: string) =>
+			`node -e "import('${name}/compat').then((oxc) => oxc.setupCompatibility())" && npm run generate`;
+		const manifest = (name: string) =>
+			`${JSON.stringify({ scripts: { postinstall: setUp(name) } }, null, '\t')}\n`;
+		expect(await upgradedFile('package.json', manifest('@tsrx/oxc'))).toBe(
+			manifest('@markless/oxc'),
+		);
+	});
+
 	it('says when the type checker needs @markless/compiler as a dependency', async () => {
 		const { output } = await upgraded({
 			'a.tsrx': PAGE,
 			'package.json': '{ "devDependencies": { "@tsrx/content-mapper": "0.1.2" } }',
 		});
 		expect(output).toContain(
-			'Packages that need @markless/compiler as a dependency now, for type checking (1 file)\n  package.json:1',
+			'Packages that need @markless/compiler as a dependency now, for type checking (1 file)\n  package.json:1  ',
 		);
 	});
 
@@ -425,32 +526,75 @@ it('lists what it cannot decide and changes none of it', async () => {
 			'',
 		].join('\n'),
 		'README.md': '# App\n\nEdit `pages/index.tsrx`.\n',
+		'scripts/doctor.mjs':
+			'const fix = \'add "tsrx": { "compiler": "@markless/typescript-plugin/volar" }\';\n',
+		'scripts/lint.sh': 'npx @tsrx/oxc lint "pages/**/*.{ts,tsrx}"\n',
+		'scripts/trim-css.mjs':
+			"import { globSync } from 'node:fs';\nconst pages = globSync(['pages/**/*.tsrx']);\n",
 	};
 	const { after, output } = await upgraded({ ...files, 'pages/index.tsrx': PAGE });
 	expect(after).toMatchObject(files);
-	expect(output.slice(output.indexOf('Left as they are')))
-		.toBe(`Left as they are, for you to look at:
+	expect(output.slice(output.indexOf('These still name')))
+		.toBe(`These still name .tsrx, @tsrx or a package that is gone, and need your hand. A script that
+writes or looks for .tsrx files can fail without an error: one that removes unused CSS
+finds no pages, and takes out styles your pages use.
 
 Paths to a .tsrx file that is not in the project (1 file)
-  a.ts:1
+  a.ts:1  import './gone.tsrx';
 
 Paths put together at run time (1 file)
-  a.ts:2
+  a.ts:2  export const load = (name: string) => import(\`./pages/\${name}.tsrx\`);
 
 Strings that match the name of a renamed file (1 file)
-  a.ts:3
+  a.ts:3  export const path = 'pages/index.tsrx';
 
-Other strings that name .tsrx (1 file)
-  a.ts:4
+Other strings in code (3 files)
+  a.ts:4  export const isPage = (file: string) => file.endsWith('.tsrx') || /\\.(?:tsx|tsrx)$/.test(file);
+  scripts/doctor.mjs:1  const fix = 'add "tsrx": { "compiler": "@markless/typescript-plugin/volar" }';
+  scripts/trim-css.mjs:2  const pages = globSync(['pages/**/*.tsrx']);
 
-Other files that name .tsrx (1 file)
+Scripts, styles, workflows and settings (1 file)
+  scripts/lint.sh:1  npx @tsrx/oxc lint "pages/**/*.{ts,tsrx}"
+
+Only words, which nothing runs:
+
+Documents (1 file)
   README.md:3
 
-Comments that name .tsrx (1 file)
+Comments (1 file)
   a.ts:5
 
 The renames are staged. Commit them first and the other changes after, and git keeps each file's history.
 `);
+});
+
+it('lists every line of a text that names old files more than once', async () => {
+	const { output } = await upgraded({
+		'pages/index.tsrx': PAGE,
+		'scripts/import.mjs': [
+			'const page = (body) => `',
+			"import A from './a.tsrx';",
+			"import B from './b.tsrx';",
+			'${body}`;',
+			'const plain = `',
+			"import C from './c.tsrx';",
+			"import D from './d.tsrx';",
+			'`;',
+			'/* Writes e.tsrx',
+			'   and f.tsrx. */',
+			'',
+		].join('\n'),
+	});
+	for (const [line, name] of [
+		[2, 'A'],
+		[3, 'B'],
+		[6, 'C'],
+		[7, 'D'],
+	])
+		expect(output).toContain(
+			`  scripts/import.mjs:${line}  import ${name} from './${String(name).toLowerCase()}.tsrx';\n`,
+		);
+	expect(output).toContain('  scripts/import.mjs:9, 10\n');
 });
 
 describe('planning first', () => {
@@ -523,6 +667,33 @@ describe('planning first', () => {
 		const root = createApp(files, { installed: false });
 		await expect(upgrade(root)).rejects.toThrow('Update your Markless packages first.');
 		expect(readFiles(root)['main.ts']).toBe(app['main.ts']);
+	});
+
+	it('says to update a Markless that cannot read .tsui files', async () => {
+		const withMarkless = (version: string) =>
+			createApp({
+				...app,
+				'.gitignore': 'node_modules\n',
+				'node_modules/@markless/core/package.json': `{ "version": "${version}" }`,
+			});
+		const old = withMarkless('0.26.0');
+		for (const args of [['--dry'], []]) {
+			const output = await upgrade(old, ...args);
+			expect(output).toContain('Update Markless first: 0.26.0 is installed');
+			expect(output).not.toContain('Next: install');
+		}
+		const output = await upgrade(withMarkless('0.27.0'));
+		expect(output).not.toContain('Update Markless first');
+		expect(output).toContain('Next: install');
+	});
+
+	it('says to format the pages where the formatter starts reading them', async () => {
+		const hint = 'Run it once, with vp fmt';
+		const root = createApp(app);
+		expect(await upgrade(root)).toContain(hint);
+		commitAll(root, 'after');
+		expect(await upgrade(root)).not.toContain(hint);
+		expect(await upgrade(createApp({ 'a.tsrx': PAGE }))).not.toContain(hint);
 	});
 
 	it('refuses uncommitted changes unless told otherwise', async () => {

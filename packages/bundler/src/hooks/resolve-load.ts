@@ -37,6 +37,7 @@ import {
 	virtualModuleSourceForLoad,
 } from '../virtual-ids.ts';
 import { awaitCallers } from './caller-decided.ts';
+import { fullFormOfServed } from './render-data-forms.ts';
 import type { MarklessHookContext } from './hook-context.ts';
 
 export async function resolveIdHook(
@@ -160,6 +161,8 @@ export async function loadHook(ctx: MarklessHookContext, pluginContext: PluginCo
 	}
 	if (ctx.internalOptions.callerDecided)
 		await awaitCallers(ctx, pluginContext, id, marklessVirtualModuleSourceFile(normalizedId, ctx.getRoot()));
+	const fullForm = await fullFormOfServed(ctx, pluginContext, id, normalizedId);
+	if (fullForm) return `export * from ${JSON.stringify(fullForm)};`;
 	if (
 		resolverSource &&
 		ctx.getEnvironment(pluginContext) === 'client' &&
@@ -210,8 +213,14 @@ export async function loadHook(ctx: MarklessHookContext, pluginContext: PluginCo
 			authoringSource && root
 				? rewriteTemplateDynamicImports(code, authoringSource, root)
 				: code;
-		return module.browserRunSite
-			? { code: loaded, meta: { [BROWSER_RUN_SITE_META]: module.browserRunSite } }
+		// The map is of the module's own code; an edited import or another module's code would shift under it.
+		const map = loaded === module.source ? module.map?.() : undefined;
+		return module.browserRunSite || map
+			? {
+					code: loaded,
+					...(map ? { map } : {}),
+					...(module.browserRunSite ? { meta: { [BROWSER_RUN_SITE_META]: module.browserRunSite } } : {}),
+				}
 			: loaded;
 	}
 	throwIfChildSymbolMissing(ctx.state.importedChildSources, normalizedId);

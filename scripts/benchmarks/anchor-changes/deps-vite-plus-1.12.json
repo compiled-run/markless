@@ -1,0 +1,776 @@
+{
+	"changes": [
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"runtime/graph/core"
+			],
+			"delta": -23,
+			"reason": "Vite 8.4 adds a 32-character hash to its preload placeholder at each import(); the placeholder is replaced before the file is written",
+			"date": "2026-12-26"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"serializer/value-decode-client"
+			],
+			"delta": 32,
+			"reason": "Vite 8.4 adds a 32-character hash to its preload placeholder at each import(); the placeholder is replaced before the file is written",
+			"date": "2026-12-26"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/dom-journal-load"
+			],
+			"delta": 32,
+			"reason": "Vite 8.4 adds a 32-character hash to its preload placeholder at each import(); the placeholder is replaced before the file is written",
+			"date": "2026-12-26"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/payload-graph-construct"
+			],
+			"delta": 64,
+			"reason": "Vite 8.4 adds a 32-character hash to its preload placeholder at each import(); the placeholder is replaced before the file is written",
+			"date": "2026-12-26"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/render"
+			],
+			"delta": 128,
+			"reason": "Vite 8.4 adds a 32-character hash to its preload placeholder at each import(); the placeholder is replaced before the file is written",
+			"date": "2026-12-26"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/render-canonical"
+			],
+			"delta": 32,
+			"reason": "Vite 8.4 adds a 32-character hash to its preload placeholder at each import(); the placeholder is replaced before the file is written",
+			"date": "2026-12-26"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/render-csr"
+			],
+			"delta": 160,
+			"reason": "Vite 8.4 adds a 32-character hash to its preload placeholder at each import(); the placeholder is replaced before the file is written",
+			"date": "2026-12-26"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/resume"
+			],
+			"delta": 32,
+			"reason": "Vite 8.4 adds a 32-character hash to its preload placeholder at each import(); the placeholder is replaced before the file is written",
+			"date": "2026-12-26"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/resume-arm-keyed-repeats"
+			],
+			"delta": 32,
+			"reason": "Vite 8.4 adds a 32-character hash to its preload placeholder at each import(); the placeholder is replaced before the file is written",
+			"date": "2026-12-26"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/resume-arm-lists"
+			],
+			"delta": 32,
+			"reason": "Vite 8.4 adds a 32-character hash to its preload placeholder at each import(); the placeholder is replaced before the file is written",
+			"date": "2026-12-26"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/resume-async-wiring"
+			],
+			"delta": 64,
+			"reason": "Vite 8.4 adds a 32-character hash to its preload placeholder at each import(); the placeholder is replaced before the file is written",
+			"date": "2026-12-26"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/resume-branches"
+			],
+			"delta": 416,
+			"reason": "Vite 8.4 adds a 32-character hash to its preload placeholder at each import(); the placeholder is replaced before the file is written; the rest is the region releases kept off the container's list",
+			"date": "2026-12-26"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/resume-commit-arm"
+			],
+			"delta": 32,
+			"reason": "Vite 8.4 adds a 32-character hash to its preload placeholder at each import(); the placeholder is replaced before the file is written",
+			"date": "2026-12-26"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/resume-events"
+			],
+			"delta": 192,
+			"reason": "Vite 8.4 adds a 32-character hash to its preload placeholder at each import(); the placeholder is replaced before the file is written",
+			"date": "2026-12-26"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/resume-keyed-repeats"
+			],
+			"delta": 96,
+			"reason": "Vite 8.4 adds a 32-character hash to its preload placeholder at each import(); the placeholder is replaced before the file is written",
+			"date": "2026-12-26"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/resume-runtime"
+			],
+			"delta": 256,
+			"reason": "Vite 8.4 adds a 32-character hash to its preload placeholder at each import(); the placeholder is replaced before the file is written",
+			"date": "2026-12-26"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/resume-runtime-shared"
+			],
+			"delta": 32,
+			"reason": "Vite 8.4 adds a 32-character hash to its preload placeholder at each import(); the placeholder is replaced before the file is written",
+			"date": "2026-12-26"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/resume-runtime-start"
+			],
+			"delta": 160,
+			"reason": "Vite 8.4 adds a 32-character hash to its preload placeholder at each import(); the placeholder is replaced before the file is written",
+			"date": "2026-12-26"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/resume-shared-patch"
+			],
+			"delta": 64,
+			"reason": "Vite 8.4 adds a 32-character hash to its preload placeholder at each import(); the placeholder is replaced before the file is written",
+			"date": "2026-12-26"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/resume-sync-computed"
+			],
+			"delta": 32,
+			"reason": "Vite 8.4 adds a 32-character hash to its preload placeholder at each import(); the placeholder is replaced before the file is written",
+			"date": "2026-12-26"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/resume-sync-demand"
+			],
+			"delta": 64,
+			"reason": "Vite 8.4 adds a 32-character hash to its preload placeholder at each import(); the placeholder is replaced before the file is written",
+			"date": "2026-12-26"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"walls",
+				"@fixtures/vite-csr",
+				"maxEmittedRuntimeGzipBytes",
+				"measured"
+			],
+			"delta": -34,
+			"reason": "Vite 8.4 adds a 32-character hash to its preload placeholder at each import(); the placeholder is replaced before the file is written",
+			"date": "2026-12-26"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"walls",
+				"@fixtures/vite-ssr",
+				"maxEmittedRuntimeGzipBytes",
+				"measured"
+			],
+			"delta": -2,
+			"reason": "Vite 8.4 adds a 32-character hash to its preload placeholder at each import(); the placeholder is replaced before the file is written",
+			"date": "2026-12-26"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"walls",
+				"@fixtures/vite-ssr",
+				"maxRuntimeChunkGzipBytes",
+				"measured"
+			],
+			"delta": -2,
+			"reason": "Vite 8.4 adds a 32-character hash to its preload placeholder at each import(); the placeholder is replaced before the file is written",
+			"date": "2026-12-26"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"runtime/graph/core"
+			],
+			"delta": -23,
+			"reason": "Vite 8.4 adds a 32-character hash to its preload placeholder at each import(); the placeholder is replaced before the file is written",
+			"date": "2026-12-26"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"serializer/value-decode-client"
+			],
+			"delta": 32,
+			"reason": "Vite 8.4 adds a 32-character hash to its preload placeholder at each import(); the placeholder is replaced before the file is written",
+			"date": "2026-12-26"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/dom-journal-load"
+			],
+			"delta": 32,
+			"reason": "Vite 8.4 adds a 32-character hash to its preload placeholder at each import(); the placeholder is replaced before the file is written",
+			"date": "2026-12-26"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/payload-graph-construct"
+			],
+			"delta": 64,
+			"reason": "Vite 8.4 adds a 32-character hash to its preload placeholder at each import(); the placeholder is replaced before the file is written",
+			"date": "2026-12-26"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/render"
+			],
+			"delta": 128,
+			"reason": "Vite 8.4 adds a 32-character hash to its preload placeholder at each import(); the placeholder is replaced before the file is written",
+			"date": "2026-12-26"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/render-canonical"
+			],
+			"delta": 32,
+			"reason": "Vite 8.4 adds a 32-character hash to its preload placeholder at each import(); the placeholder is replaced before the file is written",
+			"date": "2026-12-26"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/render-csr"
+			],
+			"delta": 160,
+			"reason": "Vite 8.4 adds a 32-character hash to its preload placeholder at each import(); the placeholder is replaced before the file is written",
+			"date": "2026-12-26"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/resume"
+			],
+			"delta": 32,
+			"reason": "Vite 8.4 adds a 32-character hash to its preload placeholder at each import(); the placeholder is replaced before the file is written",
+			"date": "2026-12-26"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/resume-arm-keyed-repeats"
+			],
+			"delta": 32,
+			"reason": "Vite 8.4 adds a 32-character hash to its preload placeholder at each import(); the placeholder is replaced before the file is written",
+			"date": "2026-12-26"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/resume-arm-lists"
+			],
+			"delta": 32,
+			"reason": "Vite 8.4 adds a 32-character hash to its preload placeholder at each import(); the placeholder is replaced before the file is written",
+			"date": "2026-12-26"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/resume-async-wiring"
+			],
+			"delta": 64,
+			"reason": "Vite 8.4 adds a 32-character hash to its preload placeholder at each import(); the placeholder is replaced before the file is written",
+			"date": "2026-12-26"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/resume-branches"
+			],
+			"delta": 416,
+			"reason": "Vite 8.4 adds a 32-character hash to its preload placeholder at each import(); the placeholder is replaced before the file is written; the rest is the region releases kept off the container's list",
+			"date": "2026-12-26"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/resume-commit-arm"
+			],
+			"delta": 32,
+			"reason": "Vite 8.4 adds a 32-character hash to its preload placeholder at each import(); the placeholder is replaced before the file is written",
+			"date": "2026-12-26"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/resume-events"
+			],
+			"delta": 192,
+			"reason": "Vite 8.4 adds a 32-character hash to its preload placeholder at each import(); the placeholder is replaced before the file is written",
+			"date": "2026-12-26"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/resume-keyed-repeats"
+			],
+			"delta": 96,
+			"reason": "Vite 8.4 adds a 32-character hash to its preload placeholder at each import(); the placeholder is replaced before the file is written",
+			"date": "2026-12-26"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/resume-runtime"
+			],
+			"delta": 256,
+			"reason": "Vite 8.4 adds a 32-character hash to its preload placeholder at each import(); the placeholder is replaced before the file is written",
+			"date": "2026-12-26"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/resume-runtime-shared"
+			],
+			"delta": 32,
+			"reason": "Vite 8.4 adds a 32-character hash to its preload placeholder at each import(); the placeholder is replaced before the file is written",
+			"date": "2026-12-26"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/resume-runtime-start"
+			],
+			"delta": 160,
+			"reason": "Vite 8.4 adds a 32-character hash to its preload placeholder at each import(); the placeholder is replaced before the file is written",
+			"date": "2026-12-26"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/resume-shared-patch"
+			],
+			"delta": 64,
+			"reason": "Vite 8.4 adds a 32-character hash to its preload placeholder at each import(); the placeholder is replaced before the file is written",
+			"date": "2026-12-26"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/resume-sync-computed"
+			],
+			"delta": 32,
+			"reason": "Vite 8.4 adds a 32-character hash to its preload placeholder at each import(); the placeholder is replaced before the file is written",
+			"date": "2026-12-26"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/resume-sync-demand"
+			],
+			"delta": 64,
+			"reason": "Vite 8.4 adds a 32-character hash to its preload placeholder at each import(); the placeholder is replaced before the file is written",
+			"date": "2026-12-26"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"walls",
+				"@fixtures/vite-plus",
+				"maxEmittedRuntimeGzipBytes",
+				"measured"
+			],
+			"delta": -36,
+			"reason": "Vite 8.4 adds a 32-character hash to its preload placeholder at each import(); the placeholder is replaced before the file is written",
+			"date": "2026-12-26"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"walls",
+				"@fixtures/vite-plus",
+				"maxRuntimeChunkGzipBytes",
+				"measured"
+			],
+			"delta": -32,
+			"reason": "Vite 8.4 adds a 32-character hash to its preload placeholder at each import(); the placeholder is replaced before the file is written",
+			"date": "2026-12-26"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"router/vite/entries/client-entry"
+			],
+			"delta": 96,
+			"reason": "Rolldown 1.5 writes a 32-character placeholder per import() where Vite 8.4 fills in the preload list; the build replaces it before writing, so no page grows",
+			"date": "2026-12-26"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"router/vite/entries/resume-modules"
+			],
+			"delta": 96,
+			"reason": "Rolldown 1.5 writes a 32-character placeholder per import() where Vite 8.4 fills in the preload list; the build replaces it before writing, so no page grows",
+			"date": "2026-12-26"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"serializer/value-decode-client"
+			],
+			"delta": 32,
+			"reason": "Rolldown 1.5 writes a 32-character placeholder per import() where Vite 8.4 fills in the preload list; the build replaces it before writing, so no page grows",
+			"date": "2026-12-26"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"web/dom-journal-load"
+			],
+			"delta": 32,
+			"reason": "Rolldown 1.5 writes a 32-character placeholder per import() where Vite 8.4 fills in the preload list; the build replaces it before writing, so no page grows",
+			"date": "2026-12-26"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"web/fns/closure-action"
+			],
+			"delta": 32,
+			"reason": "Rolldown 1.5 writes a 32-character placeholder per import() where Vite 8.4 fills in the preload list; the build replaces it before writing, so no page grows",
+			"date": "2026-12-26"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"web/payload-full-storage-free"
+			],
+			"delta": 32,
+			"reason": "Rolldown 1.5 writes a 32-character placeholder per import() where Vite 8.4 fills in the preload list; the build replaces it before writing, so no page grows",
+			"date": "2026-12-26"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"web/payload-graph-construct"
+			],
+			"delta": 64,
+			"reason": "Rolldown 1.5 writes a 32-character placeholder per import() where Vite 8.4 fills in the preload list; the build replaces it before writing, so no page grows",
+			"date": "2026-12-26"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"web/payload-resume"
+			],
+			"delta": 32,
+			"reason": "Rolldown 1.5 writes a 32-character placeholder per import() where Vite 8.4 fills in the preload list; the build replaces it before writing, so no page grows",
+			"date": "2026-12-26"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"web/render"
+			],
+			"delta": 128,
+			"reason": "Rolldown 1.5 writes a 32-character placeholder per import() where Vite 8.4 fills in the preload list; the build replaces it before writing, so no page grows",
+			"date": "2026-12-26"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"web/render-canonical"
+			],
+			"delta": 32,
+			"reason": "Rolldown 1.5 writes a 32-character placeholder per import() where Vite 8.4 fills in the preload list; the build replaces it before writing, so no page grows",
+			"date": "2026-12-26"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"web/render-csr"
+			],
+			"delta": 160,
+			"reason": "Rolldown 1.5 writes a 32-character placeholder per import() where Vite 8.4 fills in the preload list; the build replaces it before writing, so no page grows",
+			"date": "2026-12-26"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"web/resume"
+			],
+			"delta": 32,
+			"reason": "Rolldown 1.5 writes a 32-character placeholder per import() where Vite 8.4 fills in the preload list; the build replaces it before writing, so no page grows",
+			"date": "2026-12-26"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"web/resume-arm-keyed-repeats"
+			],
+			"delta": 32,
+			"reason": "Rolldown 1.5 writes a 32-character placeholder per import() where Vite 8.4 fills in the preload list; the build replaces it before writing, so no page grows",
+			"date": "2026-12-26"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"web/resume-arm-lists"
+			],
+			"delta": 32,
+			"reason": "Rolldown 1.5 writes a 32-character placeholder per import() where Vite 8.4 fills in the preload list; the build replaces it before writing, so no page grows",
+			"date": "2026-12-26"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"web/resume-async-wiring"
+			],
+			"delta": 64,
+			"reason": "Rolldown 1.5 writes a 32-character placeholder per import() where Vite 8.4 fills in the preload list; the build replaces it before writing, so no page grows",
+			"date": "2026-12-26"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"web/resume-branches"
+			],
+			"delta": 416,
+			"reason": "Rolldown 1.5 writes a 32-character placeholder per import() where Vite 8.4 fills in the preload list; the build replaces it before writing, so no page grows; and a removed branch lets go of its regions, so its memory is freed",
+			"date": "2026-12-26"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"web/resume-commit-arm"
+			],
+			"delta": 32,
+			"reason": "Rolldown 1.5 writes a 32-character placeholder per import() where Vite 8.4 fills in the preload list; the build replaces it before writing, so no page grows",
+			"date": "2026-12-26"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"web/resume-events"
+			],
+			"delta": 192,
+			"reason": "Rolldown 1.5 writes a 32-character placeholder per import() where Vite 8.4 fills in the preload list; the build replaces it before writing, so no page grows",
+			"date": "2026-12-26"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"web/resume-keyed-repeats"
+			],
+			"delta": 96,
+			"reason": "Rolldown 1.5 writes a 32-character placeholder per import() where Vite 8.4 fills in the preload list; the build replaces it before writing, so no page grows",
+			"date": "2026-12-26"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"web/resume-runtime"
+			],
+			"delta": 256,
+			"reason": "Rolldown 1.5 writes a 32-character placeholder per import() where Vite 8.4 fills in the preload list; the build replaces it before writing, so no page grows",
+			"date": "2026-12-26"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"web/resume-runtime-shared"
+			],
+			"delta": 32,
+			"reason": "Rolldown 1.5 writes a 32-character placeholder per import() where Vite 8.4 fills in the preload list; the build replaces it before writing, so no page grows",
+			"date": "2026-12-26"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"web/resume-runtime-start"
+			],
+			"delta": 160,
+			"reason": "Rolldown 1.5 writes a 32-character placeholder per import() where Vite 8.4 fills in the preload list; the build replaces it before writing, so no page grows",
+			"date": "2026-12-26"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"web/resume-shared-patch"
+			],
+			"delta": 64,
+			"reason": "Rolldown 1.5 writes a 32-character placeholder per import() where Vite 8.4 fills in the preload list; the build replaces it before writing, so no page grows",
+			"date": "2026-12-26"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"web/resume-sync-computed"
+			],
+			"delta": 32,
+			"reason": "Rolldown 1.5 writes a 32-character placeholder per import() where Vite 8.4 fills in the preload list; the build replaces it before writing, so no page grows",
+			"date": "2026-12-26"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"web/resume-sync-demand"
+			],
+			"delta": 64,
+			"reason": "Rolldown 1.5 writes a 32-character placeholder per import() where Vite 8.4 fills in the preload list; the build replaces it before writing, so no page grows",
+			"date": "2026-12-26"
+		}
+	]
+}

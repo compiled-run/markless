@@ -5,6 +5,7 @@ import type {
 	ResumeDomElement,
 	ResumeDomNode,
 	ResumeKeyedRepeatRecord,
+	ResumeRowContent,
 } from '../resume-types.ts';
 
 // Loaded only by a page with a list whose rows are not one element each.
@@ -26,11 +27,9 @@ export function rowRangeNodes(start: ResumeDomNode): ResumeDomNode[] {
 	return nodes;
 }
 
-/** What the row renders between its comments, shaped as the parent an element address walks from. */
-export function rowRangeContent(start: ResumeDomNode): {
-	readonly childNodes: ReadonlyArray<ResumeDomNode>;
-} {
-	return { childNodes: rowRangeNodes(start).slice(1, -1) };
+/** What the row renders between its comments, shaped as the element an address walks from: a list straight in the row has it as its parent. */
+export function rowRangeContent(start: ResumeDomNode): ResumeRowContent {
+	return { nodeType: 1, childNodes: rowRangeNodes(start).slice(1, -1) };
 }
 
 /** The served rows of a repeat whose rows are ranges, by start comment, found from the elements around them. */
