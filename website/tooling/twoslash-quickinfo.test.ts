@@ -110,6 +110,24 @@ export default function Thermometer() @{
 	expect(await second.queryFence(source, 'tsui')).toEqual(expected);
 });
 
+test('examples asked for together get the tips each gets alone, also around one that needs none', async () => {
+	const lamp = `import { state } from '@markless/core';
+export default function Lamp() @{
+	let lit = state(false);
+	<button>{lit}</button>
+}`;
+	const alone = createQuickInfoService(),
+		together = createQuickInfoService();
+	const expected = [await alone.queryFence(cups, 'tsui'), [], await alone.queryFence(lamp, 'tsui')];
+	const asked = [cups, '<weather.reading degrees={temperature}>', lamp];
+	expect(await Promise.all(asked.map((code) => together.queryFence(code, 'tsui')))).toEqual(expected);
+});
+
+test('an example that stops half way renders, though no name in it has a type', async () => {
+	const infos = await createQuickInfoService().queryFence('@for (const item of items; index i; key i) {', 'tsui');
+	expect(infos.every((info) => info.length > 0)).toBe(true);
+});
+
 test('a previous synthetic root cannot supply a global to another fence', async () => {
 	const first = createQuickInfoService(),
 		second = createQuickInfoService();
