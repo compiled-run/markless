@@ -157,6 +157,8 @@ export type ImportedExport = {
 	readonly type: 'ImportedExport';
 	readonly source: string;
 	readonly name: string;
+	/** The members read below it. */
+	readonly path: ReadonlyArray<string>;
 };
 
 export type AssignedClassInstance = SemanticStateClassInstance & {

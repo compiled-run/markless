@@ -91,6 +91,7 @@ import { rememberComputedBody } from './storage-lookup.ts';
 import type { WalkState } from './types.ts';
 import { collectSharedInstance, resolveSharedCall } from './collect-shared.ts';
 import { collectStorageBinding } from './collect-storage.ts';
+import { HeldFunctionValues } from './parameter-writes.ts';
 import {
 	rememberAssignedClassInstances,
 	rememberStateClassBinding,
@@ -1532,6 +1533,10 @@ function findFunctionStateValue(
 	if (is.Wrapper(node)) return inside(node.expression);
 	const imported = importedExport(node, state);
 	if (imported) return importedExportFacts(imported, state) ? node : null;
+	if (node.type === 'MemberExpression') {
+		const held = new HeldFunctionValues(state.semantic()).of(node);
+		return held && !('from' in held) ? node : null;
+	}
 	if (node.type === 'Identifier') {
 		const semantic = state.semantic();
 		const symbolId = resolvedSymbolAt(semantic, node.start);
