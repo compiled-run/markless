@@ -1,0 +1,3 @@
+export default function Broken() @{
+	<h1>Never shown</h1>
+}

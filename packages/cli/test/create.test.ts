@@ -55,7 +55,8 @@ const makeWorkspace = async () => {
 };
 
 // Installs, the build and generated types, local secrets Vite reads, and macOS folder metadata.
-const GITIGNORE = 'node_modules/\n.output/\n.env\n.DS_Store\n';
+const GITIGNORE =
+	'node_modules/\n.output/\n.netlify/\n.vercel/\n.wrangler/\n.env\n.env.local\n.DS_Store\n';
 
 const exists = async (path: string) =>
 	stat(path)
@@ -425,6 +426,7 @@ test('creates a minimal Markless Router app with TSUI pages and Nitro-backed dep
 		fmt: 'vp fmt',
 		lint: 'vp lint',
 		preview: 'vp preview',
+		start: 'node .output/server/index.mjs',
 		test: 'vp test run',
 		'test:watch': 'vp test',
 		typecheck: 'node scripts/route-types.mjs && tsc --runExternalCode',
@@ -438,6 +440,7 @@ test('creates a minimal Markless Router app with TSUI pages and Nitro-backed dep
 	expect(Object.keys(packageJson.devDependencies ?? {}).toSorted()).toEqual([
 		'@markless/compiler',
 		'@markless/oxc',
+		'@types/node',
 		'typescript',
 		'vite',
 	]);
@@ -489,7 +492,7 @@ test('creates a minimal Markless Router app with TSUI pages and Nitro-backed dep
 		noEmit: true,
 		allowImportingTsExtensions: true,
 		skipLibCheck: true,
-		types: ['vite/client'],
+		types: ['vite/client', 'node'],
 	});
 	expect(tsconfig.include).toEqual([
 		'.output/markless/types/routes.d.ts',

@@ -162,6 +162,8 @@ export type PrerenderDataDefinition = {
 		readonly follow?: typeof import('../fns/row-value-arms.ts').marklessSsrFollowRowValues;
 		readonly segment?: NonNullable<RenderSsrDataInput['projectionSegment']>;
 	};
+	// Attached only to a component whose keyed rows hold a component that spreads the props it is given.
+	readonly rowSpreads?: typeof import('../fns/row-spreads.ts').marklessRowSpreads;
 	// Attached only to a component that spreads props on another one.
 	readonly spreadRoutes?: typeof import('../fns/spread-routes.ts').marklessSpreadRoutes;
 	// Compiled by the same producer as the server module's reader; the browser
@@ -199,6 +201,8 @@ export type PrerenderDataDefinition = {
 };
 
 export type PrerenderDataSurface = {
+	/** Set when only an `@if`'s arm is drawn: the instances around it stay on the page. */
+	readonly keepsShown?: boolean;
 	readonly rootComponentName: string | null;
 	/** Leads every element() id this page mints, so two roots rendered on one document never mint the same id. */
 	readonly elementIdScope?: string;
@@ -524,7 +528,7 @@ export async function renderPrerenderBranch(
 		const ownerName = branchOwnerName(page, branchSiteId);
 		owner = branchOwnerPlacement(page, ownerName, graph, ownerFilePath);
 		if (!owner && ownerName && ownerName !== page.rootComponentName) throw unplacedOwnerError(pageBranchId ?? branchSiteId);
-		const arm = armRender(page, graph, owner, { rootName: ownerName, branchSiteId, drawnAt, shownAsyncArm });
+		const arm = armRender(page, graph, owner, { rootName: ownerName, branchSiteId, drawnAt, shownAsyncArm, keepsShown: page.keepsShown });
 		cellIds = arm.cellIds;
 		output = await evaluatePrerenderDataSurface(
 			page,
@@ -934,10 +938,7 @@ function settlesFirst(graph: RuntimeGraph, boundaryId: string): boolean {
 
 function inMintedRow(graph: RuntimeGraph, instancePrefix: string): boolean {
 	const rows = mintedRows.get(pageGraphOf(graph));
-	if (!rows) return false;
-	const pagePrefix = onPage(graph, instancePrefix);
-	for (const row of rows) if (pagePrefix.startsWith(row)) return true;
-	return false;
+	return !!rows && [...rows].some((row) => onPage(graph, instancePrefix).startsWith(row));
 }
 
 // An instance the last re-render did not place (or, before any, whose cells the graph holds nothing for) starts fresh.
@@ -1005,8 +1006,8 @@ type ArmParts = {
 	readonly branchSiteId?: string;
 	/** Where the render root stands on the page, so its ids are spelled as the server spelled them. */
 	readonly drawnAt: string;
-	/** A @catch drawn after shown @try content: the instances that content placed stay on the page. */
-	readonly keepsShown?: boolean;
+	/** Instances this render does not draw stay on the page: a @catch after shown @try content, or an arm drawn alone. */
+	readonly keepsShown?: boolean | undefined;
 	readonly settling?: string | undefined;
 	/** The @try settling now has not shown anything since an arm placed its owner. */
 	readonly settlesFirst?: boolean;
@@ -1077,11 +1078,10 @@ export function armRender(
 			if (definition.propCellId) cellIds.add(symbolPrefix + definition.propCellId);
 		},
 		drawn() {
-			const shown = mountedInstances.get(graph);
 			if (!parts.keepsShown) {
 				mountedInstances.set(graph, mounted);
 				mintedRows.delete(pageGraphOf(graph));
-			} else if (shown) for (const instance of mounted) shown.add(instance);
+			} else for (const instance of mounted) mountedInstances.get(graph)?.add(instance);
 		},
 	};
 }

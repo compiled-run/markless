@@ -27,6 +27,7 @@ const linkedDependencies = [
 	['@markless/compiler', join(repoRoot, 'packages/compiler')],
 	['@markless/core', join(repoRoot, 'packages/core')],
 	['@markless/router', join(repoRoot, 'packages/router')],
+	['@types/node', join(repoRoot, 'node_modules/@types/node')],
 	['typescript', join(repoRoot, 'node_modules/typescript')],
 	['vite-plus', join(repoRoot, 'node_modules/vite-plus')],
 	['vite', join(repoRoot, 'node_modules/vite')],

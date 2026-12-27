@@ -1,3 +1,4 @@
+import { isProjectedChildren } from './attach-start.ts';
 import { PROTOCOL_GLOBAL_EVENT_OWNER_ATTRIBUTE } from '@markless/serializer/protocol-global-events';
 import { protocolTextMark } from '@markless/serializer';
 import {
@@ -80,7 +81,7 @@ import {
 	type StyleObjectLowering,
 } from './style-object.ts';
 import { componentMarkupRoot } from '../public-render/component-markup-root.ts';
-import { hostChildren, isTextSeparator, textMark } from './collect-elements.ts';
+import { fragmentChildren, hostChildren, isTextSeparator, textMark } from './collect-elements.ts';
 import { collectStyleScopes, takesStyleScopeClass } from '../public-render/style-scopes.ts';
 import { PROJECTION_PROP_NAME } from '../public-render/shared-seed-pass.ts';
 import { propsRestSignature } from './spread-event-guard.ts';
@@ -142,6 +143,7 @@ type CollectionContext = {
 	/** `@if` chains the build's target constants decide: the kept arm is emitted in place, the others not at all. */
 	readonly foldedIfs: ReadonlyMap<Node, number | null>;
 	readonly foldedTexts: ReadonlyMap<Node, string>;
+	readonly valueTextareas: ReadonlySet<Node>;
 };
 
 type ChunkBuilder = {
@@ -191,6 +193,7 @@ export function collectSemanticMarkup(input: {
 	readonly nativeFacts?: NativeFactsHandle | null;
 	readonly foldedIfs?: ReadonlyMap<Node, number | null>;
 	readonly foldedTexts?: ReadonlyMap<Node, string>;
+	readonly valueTextareas?: ReadonlySet<Node>;
 	/** Components the build's target never renders (named only by removed arms): not collected. */
 	readonly absentComponents?: ReadonlySet<string>;
 	readonly scriptRenderedExports?: readonly string[];
@@ -217,6 +220,7 @@ export function collectSemanticMarkup(input: {
 		nativeFacts: NATIVE_FACTS ? (input.nativeFacts ?? null) : null,
 		foldedIfs: input.foldedIfs ?? new Map(),
 		foldedTexts: input.foldedTexts ?? new Map(),
+		valueTextareas: input.valueTextareas ?? new Set(),
 	};
 	const components: Array<{
 		readonly name: string;
@@ -531,7 +535,7 @@ function emitNode(
 	if (interpolated) return emitTextSlot(interpolated, path, builder, context, repeat);
 
 	if (node.type === 'JSXFragment')
-		return emitNodes(node.children, path, builder, context, repeat);
+		return emitNodes(fragmentChildren(node), path, builder, context, repeat);
 
 	if (node.type === 'JSXIfExpression') {
 		const folded = context.foldedIfs.get(node);
@@ -736,7 +740,7 @@ function emitNode(
 	const spreadCount = elementAttributes.filter(isSpreadAttribute).length;
 	let spreadClassResidue: SemanticMarkupResidue | null = null;
 	// A textarea ignores a value attribute: its text content is the value it shows.
-	let textareaValue: JSXAttribute | null = null;
+	let textareaValue: Node | null | undefined = context.valueTextareas.has(node) ? textareaHole(node) : null;
 	// Nor does a select's name its option: a spread leaves the value of either to its content.
 	const tag = tagName.toLowerCase();
 	const showsOnlyOption =
@@ -840,7 +844,7 @@ function emitNode(
 			continue;
 		}
 		if (name === 'value' && tagName.toLowerCase() === 'textarea') {
-			textareaValue = attribute;
+			textareaValue = unwrapExpressionContainer(attribute.value);
 			continue;
 		}
 		if (name === 'class') classSeen = true;
@@ -996,14 +1000,23 @@ function emitDetachedStyle(node: JSXStyleElement, builder: ChunkBuilder): void {
 	append(builder, `>${rawElementText(node) ?? ''}</style>`);
 }
 
+// The one expression a textarea holds, with no other text around it and no `value` of its own.
+export function textareaHole(node: JSXElement): Node | null {
+	const [only, ...others] = node.children.filter((child) => !isIgnorableStaticTextNode(child));
+	if (!only || others.length > 0 || only.type !== 'JSXExpressionContainer') return null;
+	if (literalContainerText(only) !== null || isProjectedChildren(only.expression)) return null;
+	return getElementAttributes(node).some((attribute) => !isSpreadAttribute(attribute) && getIdentifierName(attribute.name) === 'value')
+		? null
+		: only.expression;
+}
+
 function emitTextareaValue(
-	attribute: JSXAttribute,
+	expression: Node,
 	path: ReadonlyArray<number>,
 	builder: ChunkBuilder,
 	context: CollectionContext,
 	repeat: { readonly id: string; readonly itemName: string } | null,
 ): void {
-	const expression = unwrapExpressionContainer(attribute.value);
 	const literal = staticAttributeValue('value', expression);
 	if (literal) {
 		const text = attributeText('value', literal.value);
@@ -1013,7 +1026,6 @@ function emitTextareaValue(
 			builder.texts?.push({ coordinate: { kind: 'child-index', path: [...path, 0] }, text });
 		return;
 	}
-	if (!expression) return;
 	addSlot(builder, {
 		kind: 'attribute',
 		name: 'value',

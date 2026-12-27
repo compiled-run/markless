@@ -6,6 +6,7 @@
 		"dev": "vp dev",
 		"build": "vp build",
 		"preview": "vp preview",
+		"start": "bun .output/server/index.mjs",
 		"check": "vp check && vp run typecheck",
 		"fmt": "vp fmt",
 		"lint": "vp lint",
@@ -21,6 +22,7 @@
 	"devDependencies": {
 		"@markless/compiler": "{{marklessVersion}}",
 		"@markless/oxc": "0.27.0",
+		"@types/node": "24.12.2",
 		"typescript": "7.1.2",
 		"vite": "npm:@voidzero-dev/vite-plus-core@8.4.5000"
 	},

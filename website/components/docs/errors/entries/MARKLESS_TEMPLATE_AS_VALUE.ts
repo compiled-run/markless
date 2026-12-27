@@ -59,6 +59,10 @@ export const entry: ErrorEntry = {
 			id: 'f0',
 			file: 'packages/compiler/src/passes/semantic-graph/diagnostics.ts',
 		},
+		{
+			id: 'f1',
+			file: 'packages/compiler/src/compile-module.ts',
+		},
 	],
 	moreSources: 0,
 };

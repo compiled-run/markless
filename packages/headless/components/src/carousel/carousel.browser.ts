@@ -303,8 +303,8 @@ test('the pointer arriving over the carousel stops the rotation', async () => {
 	await userEvent.click(el(PlayTrigger));
 	await expect.poll(() => el(Root).getAttribute('aria-live')).toBe('off');
 
-	// A rotating slide can leave before the pointer reaches it; the area that holds the slides stands still.
-	await userEvent.hover(el(ScrollArea));
+	// The slides move; a pointer needs a target that stands still.
+	await userEvent.hover(el(Root));
 	await expect.poll(() => el(Root).getAttribute('aria-live')).toBe('polite');
 });
 
@@ -315,7 +315,8 @@ test('the pointer leaving the carousel resumes a rotation it paused', async () =
 
 	await userEvent.click(el(PlayTrigger));
 	await expect.poll(() => el(Root).getAttribute('aria-live')).toBe('off');
-	await userEvent.hover(el(ScrollArea));
+	// The slides move; a pointer needs a target that stands still.
+	await userEvent.hover(el(Root));
 	await expect.poll(() => el(Root).getAttribute('aria-live')).toBe('polite');
 	expect(el(PlayTrigger).getAttribute('aria-label')).toBe('stop automatic slide show');
 

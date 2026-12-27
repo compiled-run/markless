@@ -48,6 +48,7 @@ import {
 	resolverVirtualModuleSourceFile,
 	routeFilePreloads,
 	routeIdleFiles,
+	SERVER_ONLY_PROP_READS_META,
 	type CompiledRecordsAsset,
 	trackedFilesFromBundle,
 	warmEvaluatedImports,
@@ -116,6 +117,7 @@ import {
 	type CompressedAssetsState,
 } from './nitro-compressed-assets.ts';
 import { devWorkerGapPlugin } from './nitro-dev-worker-gap.ts';
+import { pageErrorsModule } from './nitro-page-errors.ts';
 import { removedHandlersPlugin } from './nitro-removed-handlers.ts';
 import { devServerModulesModule, devServerModulesPlugin } from './nitro-dev-server-modules.ts';
 import { devProxyPrecedencePlugin } from './nitro-dev-proxy.ts';
@@ -156,7 +158,7 @@ import {
 } from './runtime/create-server-entry.ts';
 import { LINK_BRIDGE_DIR } from './runtime/link-bridge-module.ts';
 import type { PageProps } from '../index.ts';
-import { PAGE_HTTP_PROP } from './runtime/page-http.ts';
+import { PAGE_HTTP_PROP, pageSetsCookies, type PagePropReads } from './runtime/page-http.ts';
 
 export {
 	PREFETCH_DEFAULTS,
@@ -178,6 +180,11 @@ const PAGE_SERVER_ONLY_PROPS = [
 		propName: PAGE_HTTP_PROP,
 		description:
 			'the request with its cookies and headers, the locals middleware set, and the response being written',
+		watchedCalls: {
+			path: ['response', 'headers'],
+			methods: ['set', 'append'],
+			names: ['set-cookie', 'clear-site-data'],
+		},
 	},
 ] as const;
 
@@ -962,7 +969,7 @@ function createNitroConfig(
 				},
 				cloudflare,
 			),
-			...(isBuild ? [buildFileCacheModule()] : []),
+			...(isBuild ? [buildFileCacheModule(), pageErrorsModule()] : []),
 			pageServerHandlersModule(pageServerHandlers),
 			...(isBuild
 				? [
@@ -1464,14 +1471,26 @@ function linkBridgeFilesPlugin(
 				const documentSource = await textOf(join(root, DOCUMENT_FILE));
 				const headTexts = documentHeadCarriesText(documentSource);
 				const records = Object.keys(routePreloads.routes.records ?? {}).length > 0;
+				const pageFiles = bundledPageFiles(chunks, root);
+				const cookiePages = [...pageFiles].flatMap(([file, ids]) =>
+					ids.some((id) => {
+						const meta = this.getModuleInfo(id)?.meta as
+							| { readonly [SERVER_ONLY_PROP_READS_META]?: PagePropReads }
+							| undefined;
+						return pageSetsCookies(meta?.[SERVER_ONLY_PROP_READS_META]);
+					})
+						? [file]
+						: [],
+				);
+				const linkSource = (source: (...args: never[]) => unknown) =>
+					minifiedFragmentNavigationSource(source, headTexts, records, cookiePages.length > 0);
 				const built = routerLinkBridgeModules({
 					base,
 					navigationEntryPath: entryPath(navigationEntry, NAVIGATION_ENTRY_ID, root),
 					fragmentEntryPath: entryPath(fragmentEntry, FRAGMENT_ENTRY_ID, root),
 					fragmentEntryImports: fragmentEntry.imports,
-					fragmentNavigationSource: minifiedFragmentNavigationSource(),
-					fragmentNavigationRunSource:
-						minifiedFragmentNavigationSource(runFragmentNavigation, headTexts, records),
+					fragmentNavigationSource: linkSource(startFragmentNavigation),
+					fragmentNavigationRunSource: linkSource(runFragmentNavigation),
 					headTexts,
 					records,
 					fragmentStateShape: FRAGMENT_STATE_SHAPE,
@@ -1479,14 +1498,17 @@ function linkBridgeFilesPlugin(
 						minifiedFragmentNavigationSource(watchViewport),
 					prefetch: options.prefetch,
 					documentNavigation: documentNavigationFor(documentSource),
-					routeFileIds: bundledPageFileIds(chunks, root),
+					routeFileIds: [...pageFiles.keys()],
 					debug,
 				})!;
 				modules = built;
 				target.code = target.code!.replace(
 					LINK_BRIDGE_PATHS_PLACEHOLDER,
 					jsStringLiteralContent(
-						JSON.stringify(built.slice(0, 2).map((module) => module.path)),
+						JSON.stringify({
+							paths: built.slice(0, 2).map((module) => module.path),
+							cookiePages,
+						}),
 					),
 				);
 			},
@@ -1502,17 +1524,17 @@ function linkBridgeFilesPlugin(
 	};
 }
 
-function bundledPageFileIds(chunks: readonly OutputChunkLike[], root: string): string[] {
-	const files = new Set<string>();
+function bundledPageFiles(chunks: readonly OutputChunkLike[], root: string): Map<string, string[]> {
+	const files = new Map<string, string[]>();
 	for (const chunk of chunks)
 		for (const id of chunk.moduleIds ?? []) {
 			if (id.startsWith('\0')) continue;
 			const pathname = decodePath(parseURL(id).pathname);
 			if (!isAbsolute(pathname)) continue;
 			const file = normalizeRouteFileId(relative(root, pathname));
-			if (isPageModuleFile(file)) files.add(file);
+			if (isPageModuleFile(file)) files.set(file, [...(files.get(file) ?? []), id]);
 		}
-	return [...files];
+	return files;
 }
 
 function serverEntrySource(
@@ -1532,11 +1554,13 @@ function serverEntrySource(
 		`import { documentNavigation } from ${JSON.stringify(`${ROUTER_OPTIONS_ID}${query}`)};`,
 		`const documentModuleLoaders = import.meta.glob(${JSON.stringify([`/${DOCUMENT_FILE}`])});`,
 		`const linkBridgePathsJson = globalThis.__marklessRouterLinkBridgePathsJson ?? ${JSON.stringify(LINK_BRIDGE_PATHS_PLACEHOLDER)};`,
+		`const linkBridge = linkBridgePathsJson === ${JSON.stringify(LINK_BRIDGE_PATHS_PLACEHOLDER)} ? undefined : JSON.parse(linkBridgePathsJson);`,
 		`const entry = createServerEntry({`,
 		// The dev server's own entry shows error details; a build never does, whatever NODE_ENV says.
 		`  dev: ${serving},`,
 		...(serving ? [`  root: ${JSON.stringify(root)},`] : []),
-		`  linkBridgePaths: linkBridgePathsJson === ${JSON.stringify(LINK_BRIDGE_PATHS_PLACEHOLDER)} ? undefined : JSON.parse(linkBridgePathsJson),`,
+		`  linkBridgePaths: linkBridge?.paths,`,
+		`  cookiePages: linkBridge?.cookiePages,`,
 		`  base: import.meta.env.BASE_URL,`,
 		`  resumeEntryPath,`,
 		`  prerenderWakeEntryPath,`,
@@ -1589,10 +1613,11 @@ function minifiedFragmentNavigationSource(
 	source: (...args: never[]) => unknown = startFragmentNavigation,
 	headTexts = true,
 	records = true,
+	cookiePages = true,
 ): string {
 	const result = minifySync(
 		'markless-fragment-navigation.js',
-		`const __MARKLESS_HEAD_TEXTS__ = ${headTexts}, __MARKLESS_RECORDS__ = ${records}; export default (${source.toString()});`,
+		`const __MARKLESS_HEAD_TEXTS__ = ${headTexts}, __MARKLESS_RECORDS__ = ${records}, __MARKLESS_COOKIE_PAGES__ = ${cookiePages}; export default (${source.toString()});`,
 		{ compress: true, mangle: true, module: true },
 	);
 	const prefix = 'export default';

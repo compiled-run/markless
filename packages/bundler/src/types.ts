@@ -197,9 +197,10 @@ export interface TransformTsrxModuleResult {
 	importedFunctionWriteRequests?: ReadonlyArray<string>;
 	/** Refusals a `linkPending` compile held; a compile with every component interface decides them. */
 	linkPendingDiagnostics?: ReadonlyArray<CompilerDiagnostic>;
-	/** Module meta: each import the file's plain exports reach, for the browser build's server-code guard. */
+	/** Module meta: each import the file's plain exports reach, for the browser build's server-code guard, and what the page reads of its host's props. */
 	meta?: {
-		readonly marklessPlainExportImports: import('@markless/compiler').PlainExportsArtifact['importSources'];
+		readonly marklessPlainExportImports?: import('@markless/compiler').PlainExportsArtifact['importSources'];
+		readonly marklessServerOnlyPropReads?: ReadonlyArray<import('./source-module.ts').ServerOnlyPropReads>;
 	};
 }
 

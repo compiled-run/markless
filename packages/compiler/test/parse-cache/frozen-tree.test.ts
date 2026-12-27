@@ -60,6 +60,26 @@ test.for(TEMPLATE_AS_VALUE_FIXTURES)(
 	},
 );
 
+test('text in the parts of a @try block is named once, however often the file is read', async () => {
+	const input = {
+		filename: 'src/ParseCacheTryText.tsui',
+		source: `import { computed, state } from '@markless/core';
+export default function Page() @{
+	let count = state(0);
+	const name = computed(async () => 'a' + count);
+	<p>@try { <><b>!</b> {name} <i /> n={count}</> } @pending { <><b>!</b> n={count}</> } @catch {}</p>
+}
+`,
+	};
+	const first = await buildSemanticGraph(input);
+	const second = await buildSemanticGraph(input);
+	const compiled = await compileTsrxModule({ ...input, symbols: [] });
+
+	expect(first.markup.chunks.flatMap((chunk) => chunk.statics).join('').match(/<!--t:/g)).toHaveLength(3);
+	expect(second.markup).toEqual(first.markup);
+	expect(compiled.semanticGraph.markup).toEqual(first.markup);
+});
+
 // Without this the pins above would pass on a freeze that never took hold.
 test('the freeze bites: writing to a node of a shared tree throws', () => {
 	resetParseCache();

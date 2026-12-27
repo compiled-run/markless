@@ -644,6 +644,7 @@ export const refuseMissingImports = (
 	importer: Omit<Parameters<typeof throwMissingImports>[0], 'host'>,
 ): Promise<void> => throwMissingImports({ ...importer, host: runtimeHost });
 export { listFiles, readTextFiles, writeFiles } from './build/folder-files.ts';
+export { browserExternalId } from './vite/browser-node-guard.ts';
 export {
 	MARKLESS_CHUNK_SPECIFIER_PREFIX,
 	MARKLESS_IMPORT_MAP_ASSET,
