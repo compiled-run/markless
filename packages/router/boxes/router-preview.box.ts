@@ -92,6 +92,8 @@ export default box(
 			const settledAfterRequestCount =
 				(await page.networkRequests()).length - beforeNavigation;
 			const beforeMdxCounter = await page.networkRequests();
+			// A press drops a page still being fetched ahead, so the link in view has its page first.
+			await waitForFetchedPage(page, '/');
 			await page.click(MDX_COUNTER, WAIT);
 			await expect.page.text(page, MDX_COUNTER, 'MDX Count 1', WAIT);
 			const afterMdxCounter = await page.networkRequests();
@@ -255,12 +257,15 @@ async function waitForFetchedPage(page: NetworkRequestPage, path: string): Promi
 	while (Date.now() < deadline) {
 		const requests = await page.networkRequests();
 		const fetched = requests.some(
-			(request) => request.status === 200 && new URL(request.url).pathname === FRAGMENT_PATH_PREFIX + path,
+			(request) =>
+				request.status === 200 &&
+				request.failedReason === null &&
+				new URL(request.url).pathname === FRAGMENT_PATH_PREFIX + path,
 		);
 		if (fetched && requests.every((request) => request.endTimeMs !== null || request.failedReason !== null)) return;
 		await new Promise((resolve) => setTimeout(resolve, 50));
 	}
-	throw new Error(`Expected ${path} to be fetched when the pointer rests on its link.`);
+	throw new Error(`Expected ${path} to be fetched ahead of a press on its link.`);
 }
 
 function jsBuildRequests(

@@ -1,0 +1,52 @@
+{
+	"changes": [
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs / scroll",
+				"jsGzipBytes"
+			],
+			"delta": 291,
+			"reason": "the playground compiles and runs a @try around one without @pending, so it carries the code for that",
+			"date": "2026-12-26"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"darwin-arm64",
+				"docs / scroll",
+				"jsGzipBytes"
+			],
+			"delta": 291,
+			"reason": "the playground compiles and runs a @try around one without @pending, so it carries the code for that",
+			"date": "2026-12-26"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state scroll",
+				"jsGzipBytes"
+			],
+			"delta": 291,
+			"reason": "the playground compiles and runs a @try around one without @pending, so it carries the code for that",
+			"date": "2026-12-26"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"darwin-arm64",
+				"docs /concepts/state scroll",
+				"jsGzipBytes"
+			],
+			"delta": 291,
+			"reason": "the playground compiles and runs a @try around one without @pending, so it carries the code for that",
+			"date": "2026-12-26"
+		}
+	]
+}

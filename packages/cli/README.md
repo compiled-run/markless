@@ -41,6 +41,10 @@ Both flags do nothing when no enclosing workspace was found. Without
 that already matches a member declaration is left alone entirely: no question,
 no config change, and a normal workspace install.
 
+pnpm 11 and later, and Yarn 4 since it turned the rule on, hold back packages released less
+than a day ago. For an app inside your workspace the CLI prints the lines that let Markless
+packages through, and never adds them to your settings itself.
+
 npm before 11.6 stops with an error on the first install of Vite+ in a workspace
 ([npm/cli#9787](https://github.com/npm/cli/issues/9787)). There the CLI says so and runs
 that one install as `npx npm@11.21.3 install`. Your own npm works after it, as long as

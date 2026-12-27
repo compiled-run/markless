@@ -851,6 +851,8 @@ export type ModuleGraphInterfaceArtifact = {
 	readonly behaviorCallbacks?: true;
 	/** A component of this module renders an element with onBeforeUpdate, onAfterUpdate or onBeforeRemove, itself or through a component it renders. */
 	readonly updateMoments?: true;
+	/** The events that can lose the page and that a handler cancels, or that send a form through the runtime, from inside an `@if`, `@try` or `@for` row of this module or of a component it renders. */
+	readonly blockCancels?: ReadonlyArray<string>;
 	/** A component of this module resolves a shared() instance that outlives the page, itself or through a component it renders. */
 	readonly liveShared?: true;
 	/** A page of this module can hold a shared() definition: of this module, or of one it renders a component of. */
@@ -898,6 +900,8 @@ export type ModuleGraphInterfaceArtifact = {
 			readonly overlayRecords?: true;
 			/** This component or one it renders has a `@pending`. */
 			readonly pendingArms?: true;
+			/** This component or one it renders has a @try without a `@pending`. */
+			readonly blockingTry?: true;
 			/** This component or one it renders has an @if, @switch or @try, or may have one. */
 			readonly blocks?: true;
 			/** This component or one it renders has an `attach` or `onVisible`. */
@@ -908,6 +912,12 @@ export type ModuleGraphInterfaceArtifact = {
 			readonly behaviorCallbacks?: true;
 			/** This component or one it renders has an element with onBeforeUpdate, onAfterUpdate or onBeforeRemove. */
 			readonly updateMoments?: true;
+			/** The events that can lose the page and that a handler of this component or one it renders cancels, or that send a form through the runtime. */
+			readonly cancels?: ReadonlyArray<string>;
+			/** The events inside an `@if`, `@try` or `@for` row that this component or one it renders hands to a prop; `*` for one named after the prop. */
+			readonly blockRelays?: ReadonlyArray<string>;
+			/** The events of `cancels` that sit inside such a block of this component or one it renders. */
+			readonly blockCancels?: ReadonlyArray<string>;
 			/** This component or one it renders resolves a shared() instance that outlives the page. */
 			readonly liveShared?: true;
 			/** This component's module, or the module of one it renders, has a shared() definition, or may have one. */
@@ -1120,6 +1130,8 @@ export type ModuleAsyncPlanes = {
 	readonly async?: true;
 	readonly held?: true;
 	readonly chain?: true;
+	/** A @try holds one without a `@pending`, and waits for it. */
+	readonly blocking?: true;
 	/** A component hands a sync computed the page does not send to a child that has async values. */
 	readonly unsent?: true;
 };
@@ -1188,6 +1200,8 @@ export type SemanticSharedReturnProperty =
 			readonly sourceSpan?: SourceSpan;
 			/** Written `async`, so the inlined body is an async function. */
 			readonly async?: true;
+			/** Where the factory's own functions the source holds a copy of stand. */
+			readonly usedSpans?: ReadonlyArray<SourceSpan>;
 			/** Names the body reads that nothing in its own file binds, so they are globals wherever the body is copied. */
 			readonly globalNames?: ReadonlyArray<string>;
 			/** Names the body reads that are declared in the `shared()` factory around it. */
@@ -1626,7 +1640,12 @@ export type SemanticGraphDiagnostic = CompilerDiagnostic & {
 		| 'MARKLESS_ALLOW_REASON_REQUIRED'
 		| 'MARKLESS_ALLOW_STALE'
 		| 'MARKLESS_CALL_WRITES_ASSUMED'
-		| 'MARKLESS_ROW_VALUE_LOCAL_UNFOLLOWED';
+		| 'MARKLESS_ROW_VALUE_LOCAL_UNFOLLOWED'
+		| 'MARKLESS_SHARED_SETTER_UNSUPPORTED'
+		| 'MARKLESS_SHARED_THIS_UNSUPPORTED'
+		| 'MARKLESS_SHARED_IMPORT_UNKNOWN'
+		| 'MARKLESS_SHARED_METHOD_IN_MARKUP'
+		| 'MARKLESS_SHARED_RETURNS_TWICE';
 	// The external TSUI parser fails before the graph pass runs; that diagnostic carries phase 'parse'.
 	readonly phase: 'parse' | 'semantic-graph' | 'sync-policy';
 	readonly passId: 'tsrx-semantic-graph';
@@ -1644,6 +1663,8 @@ export type FunctionParameterWrites = {
 	readonly parameters: ReadonlyArray<ReadonlyArray<ParameterWrite>>;
 	/** Every argument from `parameters.length` on, when the last parameter is a rest parameter. */
 	readonly rest?: ReadonlyArray<ParameterWrite>;
+	/** Set only for a class: the methods that change the instance they are called on. */
+	readonly changingMethods?: ReadonlyArray<string>;
 };
 
 export type ModuleFunctionWrites = Readonly<Record<string, FunctionParameterWrites>>;
@@ -2580,7 +2601,7 @@ export type SemanticGraphArtifact = {
 	/** Graph reads behind each component-body local a @for row value names, followed through helper definitions. */
 	readonly rowLocalReads?: ReadonlyArray<SemanticRowLocalReads>;
 	readonly stateWrites: ReadonlyArray<SemanticStateWrite>;
-	/** Imported modules whose function write facts this compile was not given. */
+	/** Imported modules whose functions and classes this compile was not told about. */
 	readonly importedFunctionWriteRequests?: ReadonlyArray<string>;
 	readonly asyncBoundaries: ReadonlyArray<{
 		readonly id: string;

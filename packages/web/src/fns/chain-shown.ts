@@ -6,7 +6,7 @@ import type {
 	ResumePreparedCore,
 	ResumeRuntimeInput,
 } from '../resume-types.ts';
-import { asyncPlanes } from '../reconcile-plane-slot.ts';
+import { addSettleHook } from './settle-hooks.ts';
 
 type ChainSnapshot = { readonly status?: unknown; readonly value?: unknown } | undefined;
 type ShownArmRecords = {
@@ -79,5 +79,5 @@ export function keepChainMatched(
 }
 
 export function installMarklessShownChain(): void {
-	asyncPlanes.chain = keepChainMatched;
+	addSettleHook(keepChainMatched);
 }

@@ -1,8 +1,8 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { parse } from '../../../../packages/compiler/node_modules/yuku-css/dist/index.js';
-import { findAll } from '../../../../packages/compiler/node_modules/yuku-css/dist/ast.js';
+import { parse } from 'yuku-css';
+import { findAll } from 'yuku-css/ast';
 import { findCodeBlocks } from '../../../tooling/code-blocks.ts';
 import { PAGES_DIR, shippedPages } from '../../../tooling/docs-pages.ts';
 import { inkSheet } from './ink-palette.ts';

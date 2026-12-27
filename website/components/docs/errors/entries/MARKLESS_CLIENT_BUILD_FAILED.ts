@@ -9,9 +9,7 @@ export const entry: ErrorEntry = {
 	stage: 'build',
 	severity: 'error',
 	description: 'A Markless build tooling error from @markless/bundler.',
-	printed: [
-		'MARKLESS_CLIENT_BUILD_FAILED: the client build failed in its own process (<exit>); its error is printed above. Set MARKLESS_CLIENT_BUILD_PROCESS=0 to build every environment in one process.',
-	],
+	printed: ['MARKLESS_CLIENT_BUILD_FAILED: the client build failed. <reason>'],
 	structured: false,
 	sources: [
 		{

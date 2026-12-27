@@ -39,6 +39,8 @@ beforeAll(async () => {
 	});
 	await dev.listen();
 	origin = `http://127.0.0.1:${(dev.httpServer!.address() as AddressInfo).port}`;
+	// The first page also waits for the server's first compile.
+	await (await fetch(`${origin}/`, { headers: { accept: 'text/html' } })).text();
 }, 120_000);
 
 afterAll(async () => {

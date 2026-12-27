@@ -1243,6 +1243,36 @@ describe("the suite's own test files as the yardstick", () => {
 		);
 	});
 
+	test('renamed test files keep the anchors, a changed, added or removed time does not', () => {
+		const key = suiteKey(budget);
+		const entries = Object.entries(suite.files);
+		const withFiles = (files: [string, number][]) =>
+			suiteKey({ suite: { ...suite, files: Object.fromEntries(files) } });
+		const [[first, ms], ...rest] = entries;
+		const mixed: [string, number][] = [[first, ms + 5], ...rest];
+		expect(withFiles([...rest, ['test/moved/renamed.test.ts', ms]])).toBe(key);
+		expect(withFiles([...rest, ['test/moved/renamed.test.ts', ms + 5]])).toBe(withFiles(mixed));
+		expect(withFiles(mixed)).not.toBe(key);
+		expect(withFiles(rest)).not.toBe(key);
+		expect(withFiles([...entries, ['test/added.test.ts', ms]])).not.toBe(key);
+	});
+
+	test('a new suite file name must name a file, one the base already had may not', () => {
+		const shards = measurementsDir([
+			{ shard: '1/2', cpuS: 100, peakRssMb: 2000 },
+			{ shard: '2/2', cpuS: 200, peakRssMb: 1500 },
+		]);
+		const named = (...names: string[]) =>
+			budgetFile({ ...budget, suite: { ...suite, files: Object.fromEntries(names.map((name) => [name, 1000])) } });
+		const against = (base: string, ...names: string[]) =>
+			run('check', '--budget', named(...names), '--measurements', shards, '--base-budget', named(base)).output;
+		const here = 'scripts/ci/unit-budget.test.ts';
+		const complaint = 'no such file exists';
+		expect(against('test/old.test.ts', 'test/typo.test.ts')).toContain(`::error::test/typo.test.ts is new`);
+		expect(against('test/old.test.ts', here)).not.toContain(complaint);
+		expect(against('test/old.test.ts', 'test/old.test.ts')).not.toContain(complaint);
+	});
+
 	test("suite fits each file's reference and each model's CPU-s per unit of pace; accept anchors each reading", () => {
 		// Model B spends 1.5 times A's CPU-s on a shard while its files run 1.2 times slower: 1.25 times the CPU-s per unit of pace.
 		const runs = Array.from({ length: 6 }, (_, index) => [
