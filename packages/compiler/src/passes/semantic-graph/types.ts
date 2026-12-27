@@ -108,11 +108,13 @@ export type MutableSemanticGraphArtifact = {
 		readonly id: string;
 		readonly anchorOrder: number;
 		readonly parentBoundaryId?: string;
+		readonly parentBoundaryArm?: number;
 		readonly componentName?: string;
 		/** The name `@catch (name)` binds the rejection to. */
 		readonly errorName?: string;
 		errorGraphNodeId?: string;
 		readonly gateGraphNodeId?: string;
+		readonly waitsForInner?: true;
 		/** Where the `@try` keyword is written. */
 		readonly keywordSpan?: SourceSpan;
 	}>;
@@ -282,6 +284,8 @@ export type WalkState = {
 	// `checkbox.root` -> `CheckboxRoot` for module-scope objects that hold
 	// components, so a member tag can name the component every pass knows.
 	memberTagTargets: Map<string, string>;
+	/** The names of every component this module declares. */
+	moduleComponents: ReadonlySet<string>;
 	// Lazily created once per file: style attributes that reference same-file
 	// consts resolve through it.
 	styleConstResolver: StyleConstResolver | null;
@@ -471,6 +475,7 @@ export function createWalkState(input: {
 		currentHelperCall: null,
 		helperFunctions: new Map(),
 		memberTagTargets: new Map(),
+		moduleComponents: new Set(),
 		styleConstResolver: null,
 		computedBodies: new Map(),
 		pendingComputedDependencies: [],

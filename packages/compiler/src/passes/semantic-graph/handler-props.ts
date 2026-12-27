@@ -17,12 +17,14 @@ import {
 	isHostTagName,
 	isSpreadAttribute,
 	unwrapExpressionContainer,
+	type ElementNode,
 } from '../../ast/tsrx.ts';
 import { resolveImportedChildComponent } from './collect-components.ts';
 import { resolveSharedCall, sharedCallbackSlotNames } from './collect-shared.ts';
 import { resolvedSymbolAt } from './collect-expressions.ts';
 import { repeatItemPattern } from './repeat-item-binding.ts';
 import { soleDefinition, type ModuleBinding, type ModuleSemantics } from './shared-ast.ts';
+import { tagTarget } from './tag-target.ts';
 import type { WalkState } from './types.ts';
 
 /** Every prop: a handler that reads the props object whole, or hands it on, reads them all. */
@@ -69,7 +71,7 @@ export function moduleHandlerProps(state: WalkState): ReadonlyMap<string, Readon
 			const tagName = getElementTagName(element);
 			if (!tagName) return;
 			const host = isHostTagName(tagName);
-			const child = host ? undefined : childComponent(tagName, state);
+			const child = host ? undefined : childComponent(element, tagName, state);
 			for (const attribute of getElementAttributes(element)) {
 				if (isSpreadAttribute(attribute)) {
 					// A spread hands the child every prop it carries, under the child's own names.
@@ -135,8 +137,8 @@ export function childHandlerProps(
 }
 
 // A member tag off a local object names that object's component, as component edges resolve it.
-function childComponent(tagName: string, state: WalkState) {
-	return resolveImportedChildComponent(state.memberTagTargets.get(tagName) ?? tagName, state);
+function childComponent(element: ElementNode, tagName: string, state: WalkState) {
+	return resolveImportedChildComponent(tagTarget(element, tagName, state), state);
 }
 
 function childTarget(child: ReturnType<typeof childComponent>) {
@@ -325,7 +327,7 @@ export function rowChildHandlerName(
 	visitMarkup(forNode.body, (element) => {
 		const tagName = getElementTagName(element);
 		if (found || !tagName || isHostTagName(tagName)) return;
-		const child = childComponent(tagName, state);
+		const child = childComponent(element, tagName, state);
 		const reads = childHandlerProps(state, child.childComponentName, child.importSource.importSource);
 		if (!reads) return;
 		for (const attribute of getElementAttributes(element)) {

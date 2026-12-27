@@ -3,6 +3,7 @@ import { isUpdateMomentEvent } from '@markless/web/fns/update-moment-names';
 import type { ModuleGraphInterfaceArtifact, SemanticGraphArtifact } from '../../artifacts.ts';
 import { normalizeEventName } from '../../ast/events.ts';
 import { importedEdgeComponent } from '../link/component-target.ts';
+import { resolveBoundaryRunners } from '../public-render/boundary-runner.ts';
 import { componentSharedSeedWrite } from './collect-shared.ts';
 
 type ImportedInterfaces = Readonly<Record<string, ModuleGraphInterfaceArtifact>> | undefined;
@@ -179,50 +180,66 @@ export function componentsWithPendingArms(
 	);
 }
 
-const withoutPending = (slot: SemanticGraphArtifact['markup']['chunks'][number]['slots'][number]) =>
-	slot.kind === 'async' && slot.armTemplateIds.pending === undefined;
+/**
+ * Where a @try with no `@pending` is waited for: `boundaryIds` holds the blocks around one, up to the nearest that shows
+ * a `@pending`; `showing` those nearest ones; `components` those with one that no `@pending` of their own covers.
+ */
+export type InnerWaits = {
+	readonly boundaryIds: ReadonlySet<string>;
+	readonly showing: ReadonlySet<string>;
+	readonly components: ReadonlySet<string>;
+};
 
-/** The @try blocks with no `@pending`: each blocks what is around it until its answer is in. */
-function blockingBoundaryIds(graph: Pick<SemanticGraphArtifact, 'markup'>): ReadonlySet<string> {
-	return new Set(
+export function innerWaits(graph: SemanticGraphArtifact, importedModuleInterfaces: ImportedInterfaces): InnerWaits {
+	const withPending = new Set(
 		graph.markup.chunks.flatMap((chunk) =>
-			chunk.slots.flatMap((slot) => (slot.kind === 'async' && withoutPending(slot) ? [slot.boundaryId] : [])),
+			chunk.slots.flatMap((slot) =>
+				slot.kind === 'async' && slot.armTemplateIds.pending !== undefined ? [slot.boundaryId] : [],
+			),
 		),
 	);
-}
-
-/** Components with a @try that has no `@pending` themselves, or that render a component with one. */
-export function componentsWithBlockingTry(
-	graph: Pick<SemanticGraphArtifact, 'markup' | 'componentEdges'>,
-	importedModuleInterfaces: ImportedInterfaces,
-): ReadonlySet<string> {
-	return componentsRenderingAny(
-		graph,
-		graph.markup.chunks.flatMap((chunk) =>
-			chunk.componentName && chunk.slots.some(withoutPending) ? [chunk.componentName] : [],
-		),
+	const boundaries = new Map(graph.asyncBoundaries.map((boundary) => [boundary.id, boundary]));
+	const around = (id: string | undefined, arm: number | undefined) => {
+		const ids: string[] = [];
+		while (id !== undefined && !arm) {
+			ids.push(id);
+			if (withPending.has(id)) return { ids, showing: id };
+			const boundary = boundaries.get(id);
+			id = boundary?.parentBoundaryId;
+			arm = boundary?.parentBoundaryArm;
+		}
+		return { ids, showing: undefined };
+	};
+	const runners = resolveBoundaryRunners(graph);
+	const waiting = graph.asyncBoundaries
+		.filter((boundary) => !withPending.has(boundary.id) && !runners.get(boundary.id)!.waitsOnNothing)
+		.map((boundary) => ({
+			componentName: boundary.componentName,
+			...around(boundary.parentBoundaryId, boundary.parentBoundaryArm),
+		}));
+	const edges = graph.componentEdges.map((edge) => ({
+		edge,
+		...around(edge.asyncBoundaryId, edge.asyncBoundaryArm),
+	}));
+	const components = componentsRenderingAny(
+		{ componentEdges: edges.flatMap(({ edge, showing }) => (showing === undefined ? [edge] : [])) },
+		waiting.flatMap(({ componentName, showing }) => (componentName && showing === undefined ? [componentName] : [])),
 		importedModuleInterfaces,
 		(component) => component.blockingTry === true,
 	);
-}
-
-/** Whether a @try of this module holds one that has no `@pending`, itself or through what it renders. */
-export function tryHoldsBlockingTry(
-	graph: Pick<SemanticGraphArtifact, 'markup' | 'componentEdges' | 'asyncBoundaries'>,
-	importedModuleInterfaces: ImportedInterfaces,
-): boolean {
-	const blocking = blockingBoundaryIds(graph);
-	const holding = componentsWithBlockingTry(graph, importedModuleInterfaces);
-	return (
-		graph.asyncBoundaries.some((boundary) => !!boundary.parentBoundaryId && blocking.has(boundary.id)) ||
-		graph.componentEdges.some(
-			(edge) =>
-				edge.asyncBoundaryId !== undefined &&
-				(edge.importSource
-					? importedEdgeComponent(edge, importedModuleInterfaces?.[edge.importSource])?.blockingTry === true
-					: holding.has(edge.childComponentName)),
-		)
-	);
+	const held = [
+		...waiting,
+		...edges.filter(({ edge }) =>
+			edge.importSource
+				? importedEdgeComponent(edge, importedModuleInterfaces?.[edge.importSource])?.blockingTry === true
+				: components.has(edge.childComponentName),
+		),
+	];
+	return {
+		boundaryIds: new Set(held.flatMap(({ ids }) => ids)),
+		showing: new Set(held.flatMap(({ showing }) => showing ?? [])),
+		components,
+	};
 }
 
 type BlockGraph = Pick<SemanticGraphArtifact, 'branchSites' | 'asyncBoundaries' | 'components' | 'componentEdges'>;

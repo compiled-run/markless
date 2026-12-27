@@ -147,6 +147,53 @@ export function Shelf() @{
 	expect(await parentPlanes(`${block('{mug.name}', PENDING)}<Price />`)).toEqual({ async: true });
 });
 
+test('a @try that loads nothing itself waits for one inside its own content, and only then', async () => {
+	const waits = async (markup: string, statement = '') => {
+		const compiled = await compileTsrxModule({
+			filename: 'src/Shelf.tsui',
+			source: `import { computed } from '@markless/core';
+
+function Price() @{
+	const price = computed(async () => ({ euros: 4 }));
+	${block('{price.euros}')}
+}
+
+function Covered() @{
+	const price = computed(async () => ({ euros: 4 }));
+	${block(block('{price.euros}'), PENDING)}
+}
+
+export function Shelf() @{
+	const mug = computed(async () => ({ name: 'mug' }));
+	${statement}
+	<main>${markup}</main>
+}
+`,
+			symbols: [],
+		});
+		const own = compiled.semanticGraph.asyncBoundaries.find((boundary) => boundary.componentName === 'Shelf')!;
+		const arm = compiled.renderData.boundaries.find((boundary) => boundary.boundaryId === own.id)!;
+		return { waits: own.waitsForInner === true, shows: arm.initiallyServedArm === 0 ? 'content' : 'pending' };
+	};
+	const waiting = { waits: true, shows: 'pending' };
+	const atOnce = { waits: false, shows: 'content' };
+	expect(await waits(block(block('{mug.name}'), PENDING))).toEqual(waiting);
+	expect(await waits(block('<Price />', PENDING))).toEqual(waiting);
+	expect(await waits(block('<h2>Mugs</h2>', PENDING))).toEqual(atOnce);
+	expect(await waits(block('<Price />'))).toEqual(atOnce);
+	expect(await waits(block(block('{mug.name}', PENDING), PENDING))).toEqual(atOnce);
+	expect(await waits(block('<h2>Mugs</h2>', ' @pending {\n\t\t<Price />\n\t}'))).toEqual(atOnce);
+
+	expect(await waits(block(block('<h2>Mugs</h2>'), PENDING))).toEqual(atOnce);
+	expect(await waits(block(block('<Price />'), PENDING))).toEqual(waiting);
+	expect(await waits(block('<Covered />', PENDING))).toEqual(atOnce);
+
+	const failing = "const save = async () => { await null; throw new Error('not saved'); };";
+	const button = '<button onClick={save}>Save</button>';
+	expect(await waits(block(button, PENDING), failing)).toEqual(atOnce);
+	expect(await waits(block(`${button}<Price />`, PENDING), failing)).toEqual(waiting);
+});
+
 // The page sends no value for a computed only a child's prop reads. Content the child loads later derives it, with code only such a page names.
 test('a computed handed to a child with async values names the plane for values the page does not send', async () => {
 	const child = await compileTsrxModule({

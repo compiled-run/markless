@@ -1,0 +1,17 @@
+import { state } from '@markless/core';
+import ColourMenu from './colour-menu.tsui';
+import SizeMenu from './size-menu.tsui';
+
+export default function Tools() @{
+	let hasColour = state(false);
+
+	<section>
+		<button type="button" onClick={() => (hasColour = true)}>More</button>
+		<div>
+			@if (hasColour) {
+				<ColourMenu />
+			}
+		</div>
+		<div><SizeMenu /></div>
+	</section>
+}

@@ -66,10 +66,21 @@ export function createResumeRuntime(
 	const eventTypes = new Set<string>(),
 		addEventType = eventTypes.add.bind(eventTypes),
 		disposedHosts = new Set<string>();
-	// The startup script stays the only listener, so a type registered after serve is handed to it.
+	// The startup script stays the only one that dispatches, so a type registered after serve is handed to it.
 	Object.defineProperty(eventTypes, 'add', {
-		value: (type: string) => (input.root.__marklessListen?.(type), addEventType(type)),
+		value: (type: string) => {
+			if (listening && !eventTypes.has(type)) listen(type);
+			input.root.__marklessListen?.(type);
+			return addEventType(type);
+		},
 	});
+	let listening = false;
+	// Another listener that dispatches forwards after an await, so the cancel runs from one of the runtime's own.
+	const listen = (type: string) => {
+		const listener = input.root.__marklessDelegatedDispatch ? events!.applySyncPolicy : dispatchCaptured;
+		input.root.addEventListener?.(type, listener, { capture: true });
+		storeContainerSubscription(() => input.root.removeEventListener?.(type, listener, { capture: true }));
+	};
 	const ignoredDisposedEventTargets = new WeakSet<ResumeDomElement>();
 	const rowComponentHost: import('./fns/row-component-mint.ts').RowComponentMintHost = {
 		runtimeInput: input,
@@ -272,7 +283,6 @@ export function createResumeRuntime(
 	async function buildBranchRuntime(): Promise<BranchRuntime> {
 		// Wired once; a retry after a failed startup activation only activates.
 		if (!branchRuntime) {
-			const eventTypesBefore = new Set(eventTypes);
 			if (!behaviorRuntime && branchesHaveArmBehaviors(input.view.branches)) await loadBehaviorRuntime();
 			const { wireBranches } = await import('./resume-branches.ts');
 			const eventWiring = await getEvents();
@@ -301,14 +311,6 @@ export function createResumeRuntime(
 					registerServedArmRecords: registerServedBranchArmRecords,
 				}),
 			);
-			const listener = input.root.__marklessDelegatedDispatch ? eventWiring.applySyncPolicy : dispatchCaptured;
-			for (const eventType of eventTypes) {
-				if (eventTypesBefore.has(eventType)) continue;
-				input.root.addEventListener?.(eventType, listener, { capture: true });
-				storeContainerSubscription(() =>
-					input.root.removeEventListener?.(eventType, listener, { capture: true }),
-				);
-			}
 		}
 		const startupHostIds = await branchRuntime.startupArmBehaviorHostIds;
 		for (const hostNodeId of startupHostIds)
@@ -419,8 +421,6 @@ export function createResumeRuntime(
 		eventTypes.add(eventType);
 		// Arm rows paint before they register, so the delegated container listens for them first.
 		if (input.root.__marklessDelegatedDispatch) input.delegatedTriggers?.registerRowEventName(eventType);
-		else if (phase === 1)
-			input.root.addEventListener?.(eventType, dispatchCaptured, { capture: true });
 	}
 	// The branch runtime files and disposes hosts only through this pair.
 	function fileHost(hostNodeId: string, element: ResumeDomElement): void {
@@ -454,8 +454,6 @@ export function createResumeRuntime(
 	function dispose(): void {
 		if (phase === 2) return;
 		phase = 2;
-		for (const eventType of eventTypes)
-			input.root.removeEventListener?.(eventType, dispatchCaptured, { capture: true });
 		behaviorRuntime?.disconnect();
 		for (const hostNodeId of Array.from(elementsByHostId.keys()))
 			disposeHost(hostNodeId, { ignoreFutureEvents: true });
@@ -499,7 +497,6 @@ export function createResumeRuntime(
 		).startResumeRuntime({
 			runtimeInput: input,
 			prepared,
-			eventTypes,
 			getEvents,
 			loadBehaviorRuntime,
 			loadBranchRuntime,
@@ -520,6 +517,10 @@ export function createResumeRuntime(
 			sharedPatchEventType: SHARED_PATCH_EVENT_TYPE,
 			armRegistrationDeps,
 			installArmEventType,
+			listenForEvents: () => {
+				listening = true;
+				eventTypes.forEach(listen);
+			},
 			rowComponentHost,
 		});
 		// Each storage cell's first read commits its saved value; only now is every computed, branch and list subscribed to follow it.
