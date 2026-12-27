@@ -28,7 +28,7 @@ pages/docs.mdx            -> /docs
 pages/blog/[slug].tsui    -> /blog/:slug
 pages/docs/[...slug].mdx  -> /docs/**
 pages/404.tsui or .mdx    -> unmatched page requests, status 404
-pages/500.tsui or .mdx    -> unhandled page rendering errors, status 500
+pages/500.tsui or .mdx    -> unhandled errors in a page or its middleware, status 500
 ```
 
 A page's `params` hold the address decoded, as React Router and TanStack Router

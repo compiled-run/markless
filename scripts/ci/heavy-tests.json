@@ -217,6 +217,7 @@
 		"packages/router/test/vite/many-interactions.test.ts",
 		"packages/router/test/vite/mdx-arm-list.test.ts",
 		"packages/router/test/vite/mdx-row-arm-popover.test.ts",
+		"packages/router/test/vite/middleware-error.test.ts",
 		"packages/router/test/vite/migration-defects.test.ts",
 		"packages/router/test/vite/migration-shapes.test.ts",
 		"packages/router/test/vite/native-packing-build.test.ts",
