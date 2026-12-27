@@ -307,7 +307,6 @@ export default function FilesAnatomy() @{
 				gap: 0.2rem;
 				touch-action: none;
 				cursor: ew-resize;
-				outline: none;
 				border-radius: 4px;
 			}
 

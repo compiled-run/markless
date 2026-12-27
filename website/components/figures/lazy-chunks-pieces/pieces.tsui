@@ -99,11 +99,6 @@ export default function LazyPieces() @{
 				}
 			}
 
-			.lazy-pieces .mat:focus-visible {
-				outline: 2px solid var(--ink);
-				outline-offset: 3px;
-			}
-
 			.lazy-pieces .mat :is(.title, .line, .strip) {
 				margin: 0;
 				padding: 0;

@@ -177,12 +177,6 @@ export default function DocsExplorerFigure() @{
 				outline: 2px dashed currentColor;
 			}
 
-			.folder:focus-visible,
-			.file:focus-visible {
-				outline: 2px dashed currentColor;
-				outline-offset: 1px;
-			}
-
 			.hint {
 				margin-left: auto;
 				font-family: 'Joy Elia', system-ui, sans-serif;

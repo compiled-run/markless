@@ -519,11 +519,6 @@ export default function ResumeAnatomy() @{
 				border-radius: 12px;
 			}
 
-			.stage:focus-visible {
-				outline: 2px dashed var(--ink);
-				outline-offset: 4px;
-			}
-
 			.scene {
 				touch-action: pan-y;
 				display: block;

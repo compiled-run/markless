@@ -92,11 +92,6 @@ export default function Files() @{
 				margin-block-end: 0.4em;
 			}
 
-			.list:focus-visible {
-				outline: 2px solid var(--ink);
-				outline-offset: 4px;
-			}
-
 			.caption {
 				font-family: 'Joy Elia', system-ui, sans-serif;
 				font-size: var(--step-0);
@@ -105,7 +100,6 @@ export default function Files() @{
 			.row {
 				border: 1px solid var(--ink);
 				border-radius: 6px;
-				outline: none;
 				cursor: pointer;
 				transition: background 140ms ease;
 			}
@@ -126,11 +120,6 @@ export default function Files() @{
 					--ink: var(--on-accent);
 					color: var(--on-accent);
 				}
-			}
-
-			.row:focus-visible {
-				outline: 2px solid var(--ink);
-				outline-offset: 3px;
 			}
 
 			.row[ui-disabled] {
@@ -196,11 +185,6 @@ export default function Files() @{
 					--ink: var(--on-accent);
 					color: var(--on-accent);
 				}
-			}
-
-			.action:focus-visible {
-				outline: 2px solid var(--ink);
-				outline-offset: 2px;
 			}
 
 			.action:disabled {

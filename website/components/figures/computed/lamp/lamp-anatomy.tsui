@@ -122,26 +122,9 @@ export default function LampAnatomy() @{
 
 			.lamp {
 				cursor: ew-resize;
-				outline: none;
 				touch-action: none;
 				transform: translate(var(--x), var(--y));
 				transition: transform 160ms ease-out;
-			}
-
-			.lamp:focus-visible .grip {
-				stroke: var(--ink);
-				stroke-dasharray: 4 4;
-				stroke-width: 1.5;
-			}
-
-			.shadow {
-				outline: none;
-			}
-
-			.shadow:focus-visible .shade {
-				stroke: var(--ink);
-				stroke-dasharray: 4 4;
-				stroke-width: 1.2;
 			}
 
 			.ink {

@@ -270,7 +270,6 @@ export default function CaddieClean() @{
 				border: 0;
 				background: none;
 				cursor: pointer;
-				outline: none;
 				pointer-events: none;
 				-webkit-tap-highlight-color: transparent;
 			}

@@ -107,8 +107,6 @@ function TermTip({ word, caption, sketch, picture, children }: { readonly word: 
 
 			.word:focus-visible {
 				border-radius: 3px;
-				outline: 2px solid var(--ink);
-				outline-offset: 2px;
 			}
 
 			.tip {

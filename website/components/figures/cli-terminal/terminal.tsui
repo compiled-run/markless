@@ -163,11 +163,6 @@ export default function CliTerminal() @{
 					translate: 0 calc(2.4 * var(--u));
 				}
 
-				&:focus-visible {
-					outline: 2px dashed var(--ink);
-					outline-offset: 2px;
-				}
-
 				& .label {
 					display: block;
 					padding: 0 calc(3 * var(--u));

@@ -76,11 +76,6 @@ export default function PaginationBasic() @{
 				}
 			}
 
-			.page-box:focus-visible {
-				outline: 2px solid var(--ink);
-				outline-offset: 2px;
-			}
-
 			.page-box:disabled,
 			.page-box[aria-disabled='true'] {
 				cursor: not-allowed;

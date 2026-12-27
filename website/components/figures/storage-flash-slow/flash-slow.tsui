@@ -240,11 +240,6 @@ export default function FlashSlow() @{
 				border-radius: 18px;
 			}
 
-			.hit:focus-visible {
-				outline: 2.5px dashed var(--ink);
-				outline-offset: 2px;
-			}
-
 			.ink,
 			.mark {
 				fill: var(--ink);

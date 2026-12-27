@@ -221,7 +221,6 @@ export default function IdCardAnatomy() @{
 
 			.field,
 			.candle {
-				outline: none;
 				transform-box: fill-box;
 				transform-origin: center;
 				transition: transform 160ms ease;
@@ -230,13 +229,6 @@ export default function IdCardAnatomy() @{
 			.field:hover,
 			.field:focus-visible {
 				transform: translate(-2px, -3px);
-			}
-
-			.field:focus-visible .box,
-			.candle:focus-visible .wax {
-				stroke: var(--ink);
-				stroke-dasharray: 4 4;
-				stroke-width: 1.4;
 			}
 
 			.name-field,

@@ -44,12 +44,6 @@ export default function EditAddress() @{
 				}
 			}
 
-			.open:focus-visible,
-			.close:focus-visible {
-				outline: 2px solid var(--ink);
-				outline-offset: 4px;
-			}
-
 			.backdrop:not([hidden]) {
 				position: fixed;
 				inset: 0;

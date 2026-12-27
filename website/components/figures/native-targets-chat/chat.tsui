@@ -581,13 +581,6 @@ export default function SameChat() @{
 				opacity: 0.3;
 			}
 
-			.same-chat .back:focus-visible,
-			.same-chat .row:focus-visible,
-			.same-chat .composer:focus-visible {
-				outline: 2px dashed var(--ink);
-				outline-offset: 2px;
-			}
-
 			.same-chat .finger {
 				position: absolute;
 				left: 50%;

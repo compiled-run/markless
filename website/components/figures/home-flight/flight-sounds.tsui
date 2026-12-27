@@ -60,7 +60,6 @@ export default function FlightSounds() @{
 			button:hover { background: color-mix(in oklch, var(--paper) 78%, #ffc6a2); }
 			button[aria-pressed="true"] { background: #ffc6a2; color: #442517; font-weight: 700; }
 			button:active { translate: 0 2px; box-shadow: none; }
-			button:focus-visible { outline: 2px dashed var(--ink); outline-offset: 3px; }
 			@container (max-width: 36rem) {
 				[role="group"] { grid-template-columns: 1fr; }
 			}

@@ -174,10 +174,14 @@ export default function ZooMap() @{
 				user-select: text;
 				-webkit-user-select: text;
 			}
+			.zoo-map .address:focus-visible {
+				outline: none !important;
+				box-shadow: none !important;
+			}
 
 			.zoo-map .bar:focus-within {
-				outline: 2px dashed;
-				outline-offset: calc(2 * var(--u));
+				outline: var(--focus-line);
+				box-shadow: var(--focus-gap);
 				border-radius: calc(5 * var(--u));
 			}
 

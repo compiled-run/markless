@@ -258,11 +258,6 @@ export default function WishCounterAnatomy() @{
 				touch-action: manipulation;
 			}
 
-			.press:focus-visible {
-				outline: 2px dashed var(--ink);
-				outline-offset: 2px;
-			}
-
 			html.dark .on {
 				fill: var(--on-accent);
 			}

@@ -76,11 +76,6 @@ export default function Username() @{
 				}
 			}
 
-			.input:focus-visible {
-				outline: 2px solid var(--ink);
-				outline-offset: 3px;
-			}
-
 			.field[ui-disabled] .input {
 				opacity: 0.55;
 				cursor: not-allowed;

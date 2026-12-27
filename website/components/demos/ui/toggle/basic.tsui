@@ -111,11 +111,6 @@ export default function ToggleBasic() @{
 				translate: 1.35em 0;
 			}
 
-			.track:focus-visible {
-				outline: 2px solid var(--ink);
-				outline-offset: 4px;
-			}
-
 			.row[ui-disabled] {
 				opacity: 0.55;
 			}

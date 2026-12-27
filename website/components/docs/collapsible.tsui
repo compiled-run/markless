@@ -76,11 +76,6 @@ export default function Collapsible({
 				display: none;
 			}
 
-			.collapsible-summary:focus-visible {
-				outline: 2px dashed currentColor;
-				outline-offset: 2px;
-			}
-
 			.collapsible-summary:hover .collapsible-wash {
 				opacity: 0.9;
 			}

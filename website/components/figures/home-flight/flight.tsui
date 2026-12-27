@@ -171,7 +171,6 @@ export default function Flight({
 				padding:0; margin:0; background:none; border:0; cursor:pointer;
 				-webkit-tap-highlight-color:transparent;
 			}
-			button:focus-visible { outline: 2px dashed var(--ink); outline-offset: 2px; }
 			.sky {
 				position:absolute; top:15%; left:1.7%; width:93.7%; height:75.8%; border-radius:0 0 2.4% 2.4% / 0 0 4.7% 4.7%;
 				overflow:hidden; touch-action:manipulation; background:var(--sky);

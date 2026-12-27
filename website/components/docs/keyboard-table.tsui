@@ -141,7 +141,6 @@ export default function KeyboardTable({family,rows}: {readonly family?: string;r
    .platform-trigger > svg { width: 1em; height: 1em; opacity: .65; transition: transform 140ms ease; }
    .platform-trigger[ui-open] > svg { transform: rotate(180deg); }
    .platform-trigger > span:not(.platform-icon) { flex: 1; text-align: left; }
-   .platform-trigger:focus-visible { outline: 2px solid var(--ink); outline-offset: 4px; }
    .keyboard-drawing { position: relative; padding: .85rem 0 0; }
    .keyboard-meta { position: relative; color: var(--muted-ink); font: var(--step--1) 'Shantell Sans', system-ui, sans-serif; margin: 0 0 .6rem .25rem; }
    .keyboard-layout { position: relative; padding: 12px 18px 24px; }
@@ -158,8 +157,6 @@ export default function KeyboardTable({family,rows}: {readonly family?: string;r
    .keyboard-key[data-actionable] { --key-opacity: 1; cursor: pointer; }
    .keyboard-key[data-actionable]:hover .key-top, .keyboard-key:focus-visible .key-top { transform: translateY(-5px); }
    .keyboard-key[data-actionable]:active .key-top { transform: translateY(4px); }
-   .keyboard-key:focus-visible { outline: none; }
-   .keyboard-key:focus-visible .key-face { stroke: var(--ink); stroke-width: 3; }
    .key-face { fill: var(--key-fill); stroke: var(--key-stroke); stroke-width: 1.4; stroke-linejoin: round; transition: fill 120ms ease-out, stroke 120ms ease-out; }
    .keyboard-key text { fill: var(--ink); font: 12px 'Shantell Sans', system-ui, sans-serif; pointer-events: none; }
    .platform-view { display: none; }
@@ -184,7 +181,6 @@ export default function KeyboardTable({family,rows}: {readonly family?: string;r
    .platform-option { display: flex; align-items: center; gap: .6em; padding: .3em .6em; border-radius: 4px; font: inherit; cursor: pointer; }
    .platform-option:hover { background: color-mix(in oklch, var(--ink) var(--hover-wash), transparent); }
    .platform-option[ui-selected] { background: var(--picker-wash); }
-   .platform-option:focus-visible { outline: 2px solid var(--ink); outline-offset: 4px; }
    .keyboard-instruction { margin: .6rem .25rem 0; color: var(--muted-ink); }
    .keyboard-study[data-inspected] .keyboard-action { opacity: .3; }
    .keyboard-study[data-inspected] .keyboard-key { --key-opacity: .25; }

@@ -84,11 +84,6 @@ export default function WindowTake() @{
 				user-select: none;
 			}
 
-			.step:focus-visible {
-				outline: 2px solid var(--ink);
-				outline-offset: 2px;
-			}
-
 			.sr {
 				position: absolute;
 				width: 1px;
@@ -145,8 +140,8 @@ export default function WindowTake() @{
 			}
 
 			.slot:focus-within {
-				outline: 2px solid var(--ink);
-				outline-offset: 4px;
+				outline: var(--focus-line);
+				box-shadow: var(--focus-gap);
 			}
 
 			.mirror,
@@ -182,6 +177,10 @@ export default function WindowTake() @{
 				background: transparent;
 				color: var(--ink);
 				outline: none;
+			}
+			.slot input:focus-visible {
+				outline: none !important;
+				box-shadow: none !important;
 			}
 
 			.frame {

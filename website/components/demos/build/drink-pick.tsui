@@ -77,11 +77,6 @@ export default function DrinkPick() @{
 				}
 			}
 
-			button:focus-visible {
-				outline: 2px solid var(--ink);
-				outline-offset: 4px;
-			}
-
 			button.tea {
 				html[data-docs-drink='tea'] & {
 					background: color-mix(in srgb, var(--purple) 26%, var(--cream));

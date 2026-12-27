@@ -97,8 +97,6 @@ export default function MethodButton({
 			}
 
 			.method:focus-visible {
-				outline: 2px dashed var(--ink);
-				outline-offset: 3px;
 				border-radius: 10px;
 			}
 		</style>

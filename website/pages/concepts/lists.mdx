@@ -170,11 +170,6 @@ export function glide(change: () => void) {
 	touch-action: manipulation;
 }
 
-.feed :focus-visible {
-	outline: 2px dashed currentColor;
-	outline-offset: 2px;
-}
-
 /* The app's pill: the arrow, the new poster's
    face, then the words. */
 .feed .pill {
@@ -636,11 +631,6 @@ const glide = (row: HTMLElement, by: number) =>
 
 .race .snail:active {
 	--cheer: 1;
-}
-
-.race button:focus-visible {
-	outline: 2px dashed currentColor;
-	outline-offset: 2px;
 }
 
 /* The race clock: each beat moves them on. */
@@ -1204,11 +1194,6 @@ export function tip(
 	touch-action: none;
 }
 
-.sorter > .shape:focus-visible {
-	outline: 2px dashed;
-	outline-offset: 2px;
-}
-
 .sorter > .held {
 	z-index: 1;
 	cursor: grabbing;
@@ -1228,11 +1213,6 @@ export function tip(
 	color: inherit;
 	font: inherit;
 	cursor: pointer;
-}
-
-.sorter .tip:focus-visible {
-	outline: 2px dashed;
-	outline-offset: 2px;
 }
 
 .sorter .tip:disabled {

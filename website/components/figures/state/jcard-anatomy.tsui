@@ -426,7 +426,6 @@ export default function JCardAnatomy() @{
 			}
 
 			.row {
-				outline: none;
 				cursor: grab;
 				touch-action: none;
 			}
@@ -442,12 +441,6 @@ export default function JCardAnatomy() @{
 
 			.held .song {
 				font-weight: 700;
-			}
-
-			.row:focus-visible .grab {
-				stroke: var(--ink);
-				stroke-dasharray: 4 4;
-				stroke-width: 1.2;
 			}
 
 			.grab {
@@ -488,7 +481,6 @@ export default function JCardAnatomy() @{
 
 			.tool {
 				cursor: pointer;
-				outline: none;
 				transform-box: fill-box;
 				transform-origin: center;
 				transition: transform 160ms ease;
@@ -497,11 +489,6 @@ export default function JCardAnatomy() @{
 			.tool:hover,
 			.tool:focus-visible {
 				transform: rotate(-4deg) translateY(-2px);
-			}
-
-			.tool:focus-visible .grab {
-				stroke: var(--ink);
-				stroke-dasharray: 4 4;
 			}
 
 			.pen-body {

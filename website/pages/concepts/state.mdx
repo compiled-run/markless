@@ -852,11 +852,6 @@ export const tonight = [
 	cursor: default;
 }
 
-.seats div button:focus-visible {
-	outline: 2px solid;
-	outline-offset: 2px;
-}
-
 /* The key: a small seat in each state. */
 .seats .key {
 	display: flex;
@@ -1169,8 +1164,8 @@ export function take() {
 }
 
 .vink button:focus-visible {
-	outline: 2px dashed currentColor;
-	outline-offset: -2px;
+	outline-offset: -0.375rem;
+	box-shadow: var(--focus-gap-inside) !important;
 }
 
 /* A stocked slot: the whole cell buys. */
@@ -1854,8 +1849,6 @@ export function land(
 }
 
 .gauntlet .pile button:focus-visible {
-	outline: 2px solid;
-	outline-offset: 2px;
 	border-radius: 50%;
 }
 

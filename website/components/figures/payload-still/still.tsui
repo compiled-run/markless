@@ -92,11 +92,6 @@ export default function PayloadStill() @{
 				-webkit-tap-highlight-color: transparent;
 			}
 
-			.payload-still .sticker:focus-visible {
-				outline: calc(1.2 * var(--u)) solid #2d2a24;
-				outline-offset: calc(1.5 * var(--u));
-			}
-
 			.payload-still[data-stuck='no'] .sticker {
 				rotate: 16deg;
 			}

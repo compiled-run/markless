@@ -59,6 +59,10 @@ for (const [name, colour, seed] of [['you', '#a9c8fa', 54001], ['ana', '#f6b3cd'
 		});
 	save('guide-chat-photo-ice-cream', thin(finish(s, '0 0 80 64', [], marks)));
 }
+{
+	const s = sheet(54801);
+	save('guide-chat-play', thin(finish(s, '0 0 24 24', [], solid(s, ellipse(12, 12, 10, 9.8, 24), '#fbf3df', 0.8) + solid(s, [[9, 7], [17.2, 12], [9.2, 17]], '#e0533f', 0.7))));
+}
 for (const [name, colour] of [['guide-chat-tag', '#f6a04a'], ['guide-chat-tag-blue', '#7fb2e8']] as const) {
 	const s = sheet(54501);
 	const tag = solid(s, [[1.6, 7], [7, 1.8], [31, 1.4], [31.4, 12.6], [7, 12.8]], colour, 0.8) + bare(s, () => curve(s, [[5.6, 7.2], [6.4, 6.4], [7.2, 7.2], [6.4, 8], [5.6, 7.2]], 0.5));

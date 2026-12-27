@@ -92,11 +92,6 @@ export default function TerminalFigure() @{
 				touch-action: pan-y;
 			}
 
-			.first-hour:focus-visible {
-				outline: 2px dashed var(--ink);
-				outline-offset: 4px;
-			}
-
 			.stage {
 				display: grid;
 				gap: 0.8rem;
@@ -215,11 +210,6 @@ export default function TerminalFigure() @{
 
 			.slip-fix:hover {
 				text-decoration: line-through;
-			}
-
-			.slip-fix:focus-visible {
-				outline: 2px dashed currentColor;
-				outline-offset: 2px;
 			}
 
 			.controls {

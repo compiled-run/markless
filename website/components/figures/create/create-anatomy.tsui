@@ -554,10 +554,6 @@ export default function CreateAnatomy() @{
 				opacity: 0.32;
 			}
 
-			.slip {
-				outline: none;
-			}
-
 			.slip[data-on='yes'] {
 				cursor: pointer;
 			}

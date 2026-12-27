@@ -1867,7 +1867,6 @@ export default function MugStudio() @{
  .stage-top { display: flex; align-items: start; justify-content: end; gap: 8px; }
  button { font: inherit; color: inherit; cursor: pointer; border: 1px solid var(--ink); background: color-mix(in srgb, var(--paper) 85%, transparent); border-radius: 3px; box-shadow: 0 2px 0 var(--lilac); touch-action: manipulation; }
  button:hover { background: color-mix(in srgb, var(--lilac) 14%, var(--paper)); }
- button:focus-visible { outline: 1px dashed var(--ink); outline-offset: 4px; }
  button[aria-pressed='true'] { background: color-mix(in srgb, var(--lilac) 48%, var(--paper)); border-color: var(--ink); box-shadow: none; }
  .pause { padding: 6px 8px; font-size: 12px; white-space: nowrap; }
  .drawing { --mug-width:min(100%,275px); --mug-height:320px; position: relative; min-height: 300px; flex: 1; display: grid; place-items: center; }

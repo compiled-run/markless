@@ -506,10 +506,10 @@ export default function TickedAnatomy() @{
 				opacity: 0.7;
 			}
 
-			.grip:focus-visible,
-			.job:has(:focus-visible) {
-				outline: 1.5px dashed var(--ink);
-				outline-offset: -3px;
+			.job:has(input:focus-visible) {
+				outline: var(--focus-line);
+				outline-offset: -0.375rem;
+				box-shadow: var(--focus-gap-inside);
 				border-radius: 6px;
 			}
 

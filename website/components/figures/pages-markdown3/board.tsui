@@ -130,11 +130,6 @@ export default function MarkdownBoard() @{
 				--glow: var(--pink);
 			}
 
-			.markdown3-board .volcano:focus-visible {
-				outline: 2px dashed var(--cream);
-				outline-offset: 2px;
-			}
-
 			.markdown3-board .volcano i {
 				position: absolute;
 				inset: 0;
@@ -179,7 +174,6 @@ export default function MarkdownBoard() @{
 				color: var(--ink);
 				font: calc(6 * var(--u)) / calc(8.9 * var(--u)) var(--font-mono);
 				resize: none;
-				outline: none;
 			}
 
 			.markdown3-board textarea:focus-visible {

@@ -230,7 +230,6 @@ export default function WatchAnatomy() @{
 			}
 
 			.readout {
-				outline: none;
 				transform-box: fill-box;
 				transform-origin: center;
 			}
@@ -249,8 +248,7 @@ export default function WatchAnatomy() @{
 				stroke: none;
 			}
 
-			.readout:hover .grab,
-			.readout:focus-visible .grab {
+			.readout:hover .grab {
 				stroke: var(--ink);
 				stroke-width: 1.2;
 				stroke-dasharray: 5 5;

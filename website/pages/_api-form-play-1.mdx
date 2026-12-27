@@ -164,11 +164,6 @@ export default function Clean({
 	text-decoration: none;
 }
 
-.chomp-check :is(button, a):focus-visible {
-	outline: 2px dashed var(--ink);
-	outline-offset: 2px;
-}
-
 @media (prefers-reduced-motion: no-preference) {
 	.chomp-check:has(.refused) .croc {
 		animation: chomp-snap .38s ease-out;

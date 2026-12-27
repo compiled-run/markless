@@ -98,13 +98,6 @@ export default function ModalBasic() @{
 				}
 			}
 
-			.button:focus-visible,
-			.field:focus-visible,
-			.dialog:focus-visible {
-				outline: 2px solid var(--ink);
-				outline-offset: 4px;
-			}
-
 			.icon {
 				width: 1em;
 				height: 1em;

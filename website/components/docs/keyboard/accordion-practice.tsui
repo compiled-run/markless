@@ -81,7 +81,6 @@ export default function AccordionPractice({ platform }: { readonly platform: str
    .entry-key { display: grid; place-content: center; gap: .2rem; flex: none; width: 80px; height: 80px; border: 1.5px solid var(--ink); border-radius: 10px 7px 11px 8px; background: color-mix(in srgb, var(--yellow) 75%, var(--paper)); color: var(--ink); box-shadow: 3px 3px 0 color-mix(in srgb, var(--ink) 18%, var(--paper)); cursor: pointer; }
    .entry-key kbd { font: 500 32px var(--font-mono); }
    .entry-key span { font: 14px 'Shantell Sans', system-ui, sans-serif; }
-   .entry-key:focus-visible { outline: 2px solid var(--ink); outline-offset: 5px; }
    .entry-key:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 color-mix(in srgb, var(--ink) 18%, var(--paper)); }
    .trick-task { display: flex; align-items: center; justify-content: flex-start; gap: .8rem; }
    .trick-copy { flex: 0 1 auto; min-width: 0; }
@@ -104,7 +103,11 @@ export default function AccordionPractice({ platform }: { readonly platform: str
    .trick-help kbd { padding: .1rem .3rem; border: 1px solid var(--code-edge); border-radius: 3px; color: var(--ink); font: 12px var(--font-mono); }
    .practice-heading { margin: 0; font-size: var(--step--1); }
    .practice-trigger { display: flex; align-items: center; justify-content: space-between; gap: .7rem; width: 100%; border: 0; background: none; color: var(--ink); padding: .9rem .7rem; font-family: inherit; font-size: 15px; line-height: 1.4; text-align: left; cursor: pointer; }
-   .practice-trigger:focus { outline: 1px dashed var(--ink); outline-offset: -4px; background: var(--marker-wash); }
+   .practice-trigger:focus { background: var(--marker-wash); }
+   .practice-trigger:focus-visible {
+   	outline-offset: -0.375rem;
+   	box-shadow: var(--focus-gap-inside) !important;
+   }
    .practice-trigger > svg { flex: none; transition: transform 140ms ease-out; }
    .practice-trigger[aria-expanded='true'] > svg { transform: rotate(180deg); }
    .practice-content { font-size: var(--step--1); line-height: 1.4; }

@@ -110,15 +110,15 @@ In a group chat, everyone should see a message the moment it's sent. And after a
 
 ### Save things
 
-Your own pictures just go in your app's `public` folder. But say your friends want to keep all their photos in one album online, for anyone to see:
+Files you add yourself go in your app's `public` folder. R2 is for files other people add once your app is live. After a trip, 30 friends can upload their videos from their phones:
 
 <GuideSaved url="my-app.your-name.workers.dev" />
 
 <GuideCloudflare of="save" />
 
-<Collapsible sprite="bulb" summary="Do Cloudflare's docs mention wrangler.toml?">
+<Collapsible sprite="bulb" summary="You don't need wrangler.toml">
 
-You don't need that file. Put its settings in `vite.config.ts`, under `wrangler`:
+When Cloudflare's docs tell you to put something in that file, put it in `vite.config.ts` instead:
 
 ```ts
 nitro: {

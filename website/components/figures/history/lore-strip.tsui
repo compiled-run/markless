@@ -117,8 +117,6 @@ export default function LoreStrip({
 			}
 
 			.stop:focus-visible {
-				outline: 2px solid var(--ink);
-				outline-offset: 4px;
 				border-radius: 8px;
 			}
 

@@ -118,8 +118,8 @@ export default function KeyChoice({
 			}
 
 			.option:has(:focus-visible) {
-				outline: 2px dashed var(--ink);
-				outline-offset: 3px;
+				outline: var(--focus-line);
+				box-shadow: var(--focus-gap);
 				border-radius: 10px;
 			}
 

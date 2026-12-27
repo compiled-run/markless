@@ -192,11 +192,6 @@ export default function RepoMap() @{
 				}
 			}
 
-			.pkg:focus-visible {
-				outline: 2px solid var(--ink);
-				outline-offset: 4px;
-			}
-
 
 			.board[data-picked='compiler'] .compiler {
 				background: color-mix(in srgb, var(--purple) 26%, var(--cream));

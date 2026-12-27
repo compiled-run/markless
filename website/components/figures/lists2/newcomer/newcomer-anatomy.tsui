@@ -304,8 +304,6 @@ export default function NewcomerAnatomy() @{
 
 			.door:focus-visible,
 			.number:focus-visible {
-				outline: 2px dashed var(--ink);
-				outline-offset: 2px;
 				border-radius: 6px;
 			}
 

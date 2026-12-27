@@ -323,11 +323,6 @@ export default function ChecksFigure() @{
 				}
 			}
 
-			.toy:focus-visible {
-				outline: 2px dashed var(--ink);
-				outline-offset: 4px;
-			}
-
 			.scene {
 				display: block;
 				width: 100%;

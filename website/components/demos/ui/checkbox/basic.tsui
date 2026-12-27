@@ -69,11 +69,6 @@ export default function CheckboxBasic() @{
 				}
 			}
 
-			.box:focus-visible {
-				outline: 2px solid var(--ink);
-				outline-offset: 4px;
-			}
-
 			.box:disabled {
 				cursor: not-allowed;
 			}

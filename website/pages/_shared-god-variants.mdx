@@ -705,11 +705,6 @@ export function step(body: Body, seconds: number) {
 	-webkit-tap-highlight-color: transparent;
 }
 
-.god-hands button:focus-visible {
-	outline: 2px dashed;
-	outline-offset: 2px;
-}
-
 /* The sky: the sun, and a cloud you tap for rain. */
 .god-hands .sun {
 	left: calc(8 * var(--u));
@@ -1734,7 +1729,8 @@ export function next(one: One) {
 }
 
 .night-isle .body:focus-visible + .figure {
-	outline: 2px dashed;
+	outline: var(--focus-line);
+	box-shadow: var(--focus-gap);
 }
 
 .night-isle .look {

@@ -1,20 +1,20 @@
-// What other people add to the group chat: their photos and their messages, each with the name of what on Cloudflare keeps it.
+// What other people add to the group chat: their videos and their messages, each with the name of what on Cloudflare keeps it.
 import { state } from '@markless/core';
 import GuideChatSaid from './guide-chat-said.tsui';
 import GuideWindow from './guide-window.tsui';
 
-const PHOTOS = ['photo-ice-cream', 'photo-boat', 'photo'];
+const CLIPS = ['photo-ice-cream', 'photo-boat', 'photo'];
 
 export default function GuideSaved({ url }: { readonly url: string }) @{
 	let added = state(0);
 
-	<GuideWindow url={url} label="A beach trip's group chat: R2 keeps everyone's photos, and D1 their messages">
+	<GuideWindow url={url} label="A beach trip's group chat: R2 keeps everyone's videos, and D1 their messages">
 		<div class="saved">
-			<div class="photos">
-				@for (const photo of PHOTOS; key photo) {
+			<div class="clips">
+				@for (const clip of CLIPS; key clip) {
 					<i
-						style={`background-image: url(/examples/ink/guide-chat-${photo}.svg)`}
-						data-under={(added + 2 - PHOTOS.indexOf(photo) + 3) % 3}
+						style={`background-image: url(/examples/ink/guide-chat-${clip}.svg)`}
+						data-under={(added + 2 - CLIPS.indexOf(clip) + 3) % 3}
 						aria-hidden="true"
 					/>
 				}
@@ -22,7 +22,7 @@ export default function GuideSaved({ url }: { readonly url: string }) @{
 			</div>
 			<div class="talk">
 				<div class="album">
-					<p class="count" role="status">{214 + added} photos</p>
+					<p class="count" role="status">{38 + added} videos <small>{52 + added * 2} GB</small></p>
 					<button type="button" onClick={() => added++}>Add yours</button>
 				</div>
 				<div class="messages">
@@ -45,7 +45,7 @@ export default function GuideSaved({ url }: { readonly url: string }) @{
 				}
 			}
 
-			.photos {
+			.clips {
 				position: relative;
 				width: 44cqw;
 				aspect-ratio: 80 / 64;
@@ -63,6 +63,15 @@ export default function GuideSaved({ url }: { readonly url: string }) @{
 				rotate: -2deg;
 			}
 
+			i::after {
+				content: '';
+				position: absolute;
+				inset: auto auto 21% 13%;
+				width: 21%;
+				aspect-ratio: 1;
+				background: url(/examples/ink/guide-chat-play.svg) 50% / contain no-repeat;
+			}
+
 			i[data-under='1'] {
 				z-index: 1;
 				rotate: 5deg;
@@ -75,11 +84,11 @@ export default function GuideSaved({ url }: { readonly url: string }) @{
 
 			@media (prefers-reduced-motion: no-preference) {
 				i[data-under='0'] {
-					animation: photo-lands 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+					animation: clip-lands 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
 				}
 			}
 
-			@keyframes photo-lands {
+			@keyframes clip-lands {
 				from {
 					opacity: 0;
 					scale: 1.2;
@@ -97,7 +106,7 @@ export default function GuideSaved({ url }: { readonly url: string }) @{
 				font: 700 1rem/1 'Shantell Sans', sans-serif;
 			}
 
-			.photos > .tag {
+			.clips > .tag {
 				position: absolute;
 				z-index: 3;
 				right: -7%;
@@ -127,6 +136,12 @@ export default function GuideSaved({ url }: { readonly url: string }) @{
 				font: 700 clamp(1.4rem, 3.8cqw, 2rem) / 1.1 'Joy Elia', sans-serif;
 			}
 
+			small {
+				display: block;
+				margin-top: 0.3rem;
+				font: 500 1.05rem/1 'Shantell Sans', sans-serif;
+			}
+
 			button {
 				width: 8.6rem;
 				aspect-ratio: 36 / 13;
@@ -136,11 +151,6 @@ export default function GuideSaved({ url }: { readonly url: string }) @{
 				color: inherit;
 				font: 500 1.1rem/1 'Shantell Sans', sans-serif;
 				cursor: pointer;
-			}
-
-			button:focus-visible {
-				outline: 2px dashed currentColor;
-				outline-offset: 3px;
 			}
 
 			.messages {

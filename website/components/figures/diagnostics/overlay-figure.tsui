@@ -90,11 +90,6 @@ export default function OverlayFigure() @{
 				border-radius: 12px;
 			}
 
-			.overlay-toy:focus-visible {
-				outline: 2px dashed var(--ink);
-				outline-offset: 4px;
-			}
-
 			.editor {
 				padding: 0.5rem 0.6rem 0.8rem;
 			}
@@ -169,11 +164,6 @@ export default function OverlayFigure() @{
 			.edit.on {
 				background: color-mix(in oklch, var(--pink) 70%, transparent);
 				color: oklch(28% 0.015 90);
-			}
-
-			.edit:focus-visible {
-				outline: 2px dashed currentColor;
-				outline-offset: 2px;
 			}
 
 			.page {

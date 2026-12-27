@@ -437,11 +437,6 @@ export default function PassAnatomy() @{
 				touch-action: manipulation;
 			}
 
-			.menu button:focus-visible {
-				outline: 2px dashed var(--ink);
-				outline-offset: 3px;
-			}
-
 			.sr {
 				position: absolute;
 				width: 1px;

@@ -161,11 +161,6 @@ export default function TourTypo() @{
 				cursor: text;
 			}
 
-			.tour-typo .name:focus-visible {
-				outline: 2px dashed;
-				outline-offset: 2px;
-			}
-
 			.tour-typo .answers {
 				position: absolute;
 				left: calc(8 * var(--u));

@@ -210,11 +210,6 @@ export default function SaveAs() @{
 				cursor: not-allowed;
 			}
 
-			.save-as :focus-visible {
-				outline: 2px dashed;
-				outline-offset: 2px;
-			}
-
 			.save-as .bar {
 				position: absolute;
 				top: calc(6.5 * var(--u));

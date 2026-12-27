@@ -243,11 +243,6 @@ export default function WishDeskAnatomy() @{
 				touch-action: manipulation;
 			}
 
-			.snap:focus-visible {
-				outline: 2px dashed var(--ink);
-				outline-offset: 2px;
-			}
-
 			html.dark .wish-desk {
 				--packet-red: color-mix(in oklch, var(--figure-error) 72%, var(--on-accent));
 				--on-line: var(--on-accent);

@@ -273,7 +273,6 @@ export default function FormAnatomy() @{
 			.join,
 			.switch {
 				cursor: pointer;
-				outline: none;
 			}
 
 			.field:hover .field-fill,
@@ -294,12 +293,6 @@ export default function FormAnatomy() @{
 
 			.join:active {
 				transform: translateY(1px);
-			}
-
-			:is(.field, .join, .switch):focus-visible :is(.field-fill, .button-fill, .track) {
-				stroke: var(--ink);
-				stroke-dasharray: 4 4;
-				stroke-width: 1.4;
 			}
 
 			.reload {

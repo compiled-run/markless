@@ -947,8 +947,6 @@ export default function ObjectAnatomy({
 			}
 
 			.press:focus-visible {
-				outline: 2px dashed var(--ink);
-				outline-offset: 4px;
 				border-radius: 10px;
 			}
 

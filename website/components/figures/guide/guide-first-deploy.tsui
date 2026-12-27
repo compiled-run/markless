@@ -168,11 +168,6 @@ export default function GuideFirstDeploy() @{
 				cursor: pointer;
 			}
 
-			button:focus-visible {
-				outline: 2px dashed currentColor;
-				outline-offset: 3px;
-			}
-
 			.turn > p {
 				@media (max-width: 40rem) {
 					grid-row: 2;

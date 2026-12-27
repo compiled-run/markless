@@ -119,11 +119,6 @@ export default function SelectBasic() @{
 				cursor: not-allowed;
 			}
 
-			.trigger:focus-visible {
-				outline: 2px solid var(--ink);
-				outline-offset: 4px;
-			}
-
 			.caret {
 				width: 1em;
 				height: 1em;
@@ -178,14 +173,16 @@ export default function SelectBasic() @{
 			}
 
 			.option:focus {
-				outline: 2px solid var(--ink);
-				outline-offset: -2px;
 				background: color-mix(in srgb, var(--purple) 16%, var(--cream));
 
 				html.dark & {
 					--ink: var(--on-accent);
 					color: var(--on-accent);
 				}
+			}
+			.option:focus-visible {
+				outline-offset: -0.375rem;
+				box-shadow: var(--focus-gap-inside) !important;
 			}
 
 			.option[ui-disabled] {

@@ -82,11 +82,6 @@ export default function CopyButton({
 				background: color-mix(in oklch, var(--ink) var(--hover-wash), transparent);
 			}
 
-			.copy:focus-visible {
-				outline: 2px dashed currentColor;
-				outline-offset: 3px;
-			}
-
 			.icon {
 				display: grid;
 				width: 2em;

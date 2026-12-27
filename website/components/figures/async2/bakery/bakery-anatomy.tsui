@@ -255,11 +255,6 @@ export default function BakeryAnatomy() @{
 				touch-action: manipulation;
 			}
 
-			.oven:focus-visible {
-				outline: 2px dashed var(--ink);
-				outline-offset: 2px;
-			}
-
 			@keyframes bakery-glow {
 				0% {
 					opacity: 0.15;

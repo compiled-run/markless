@@ -261,6 +261,10 @@ function SearchBox({ onOpen }: { readonly onOpen: () => void }) @{
 				border: 0;
 				outline: none;
 			}
+			.input:focus-visible {
+				outline: none !important;
+				box-shadow: none !important;
+			}
 
 			.input::placeholder {
 				color: color-mix(in oklch, var(--ink) 50%, transparent);
@@ -279,11 +283,6 @@ function SearchBox({ onOpen }: { readonly onOpen: () => void }) @{
 
 			.close:hover {
 				background: color-mix(in oklch, var(--ink) var(--hover-wash), transparent);
-			}
-
-			.close:focus-visible {
-				outline: 2px solid var(--ink);
-				outline-offset: 2px;
 			}
 
 			.results {

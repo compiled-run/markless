@@ -459,12 +459,6 @@ export function mood(brush: Brush, foam: Dab[]) {
 	translate: 0 calc(1 * var(--u));
 }
 
-.barber-chair .brush:focus-visible,
-.barber-chair .card:focus-visible {
-	outline: calc(0.8 * var(--u)) solid var(--pink);
-	outline-offset: calc(0.6 * var(--u));
-}
-
 /* One frame per cut, on the hair and its card. */
 .barber-chair [data-cut='mohawk'],
 .barber-chair .card:nth-child(2) {
@@ -804,7 +798,6 @@ function nudge(event: KeyboardEvent) {
 }
 
 .sarcophagus:focus-visible {
-	outline: 0.6cqw dashed var(--pink);
 	outline-offset: 0.5cqw;
 }
 
@@ -882,7 +875,6 @@ function nudge(event: KeyboardEvent) {
 
 .tomb .door:hover,
 .tomb .door:focus-visible {
-	outline: none;
 	filter: drop-shadow(0 0 4px var(--pink));
 }
 

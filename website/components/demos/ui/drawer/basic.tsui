@@ -119,14 +119,10 @@ export default function DrawerBasic() @{
 				}
 			}
 
-			.button:focus-visible,
 			.sheet:focus-visible {
-				outline: 2px solid var(--ink);
-				outline-offset: 4px;
-			}
-
-			.sheet:focus-visible {
-				outline-offset: -6px;
+				outline: var(--focus-line);
+				outline-offset: -0.375rem;
+				box-shadow: var(--focus-gap-inside) !important;
 			}
 
 			.icon {

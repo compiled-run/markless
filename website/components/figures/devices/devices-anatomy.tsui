@@ -169,11 +169,6 @@ export default function DevicesAnatomy() @{
 				border-radius: 12px;
 			}
 
-			.stage:focus-visible {
-				outline: 2px dashed var(--ink);
-				outline-offset: 4px;
-			}
-
 			.scene {
 				display: block;
 				width: 100%;

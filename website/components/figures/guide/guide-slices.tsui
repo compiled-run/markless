@@ -56,11 +56,6 @@ function Pizza({ eaten, onTake }: { readonly eaten: number; readonly onTake: () 
 				font: 500 clamp(1rem, 0.055 * var(--w), 1.2rem) / 1 'Shantell Sans', sans-serif;
 				cursor: pointer;
 			}
-
-			button:focus-visible {
-				outline: 2px dashed currentColor;
-				outline-offset: 3px;
-			}
 		</style>
 	</div>
 }

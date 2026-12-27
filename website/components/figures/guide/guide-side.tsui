@@ -122,11 +122,6 @@ export default function GuideSide({
 				cursor: default;
 			}
 
-			.pick:focus-visible,
-			.arrow:focus-visible {
-				outline: 2px dashed currentColor;
-			}
-
 			.arrow svg {
 				display: block;
 				width: 2.3rem;

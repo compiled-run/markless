@@ -18,6 +18,10 @@
 
 	/* Accents keep their light values in both themes, so anything printed on one is the dark ink. */
 	--on-accent: oklch(28% 0.015 90);
+	/* The one focus ring: black, white, black, so part of it shows on any background. */
+	--focus-line: 0.375rem double black;
+	--focus-gap: 0 0 0 0.25rem white;
+	--focus-gap-inside: inset 0 0 0 0.25rem white;
 	--mark: var(--yellow);
 	--on-mark: var(--on-accent);
 	/* Raised surfaces: the playground frame, the callout, the collapsible. */
@@ -222,7 +226,14 @@
 
 /* Body copy lands at about 20-21px on a desktop viewport: a step above the
    default text step, well under the 25px --step-1 the page used to carry. */
-body {
+:where(:focus-visible) { border-radius: 0.125rem; }
+/* Important, or a component's reset or own shadow wins. A panel that takes focus as it opens shows no ring; what is inside it does. */
+:focus-visible:not([role='dialog'], [role='listbox']) {
+	outline: var(--focus-line) !important;
+	box-shadow: var(--focus-gap) !important;
+}
+/* Shapes in a drawing take no box-shadow, so the lines follow the theme. */
+svg :focus-visible { outline-color: var(--ink) !important; }body {
 	background: var(--paper);
 	color: var(--ink);
 	font-size: calc(var(--step-0) * 1.08);
@@ -495,7 +506,7 @@ markless-outline { display: contents; }
 .on-this-page-link[aria-current='location'] { color: var(--ink); }
 .on-this-page-link:hover { background: color-mix(in srgb, var(--ink) 5%, transparent); }
 .on-this-page-link[aria-current='location']::before { width: 1.5rem; opacity: 1; }
-.on-this-page-link:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+.on-this-page-link:focus-visible { outline-offset: -0.375rem; box-shadow: var(--focus-gap-inside) !important; }
 
 .prose :is(h2, h3)[id] { scroll-margin-top: calc(var(--navbar-clear) + var(--space-s)); }
 
@@ -571,7 +582,6 @@ markless-outline { display: contents; }
 		transition: transform 200ms ease;
 	}
 	.on-this-page-fold[open] .on-this-page-title::after { transform: translateY(25%) rotate(225deg); }
-	.on-this-page-title:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; border-radius: 0.25rem; }
 	.prose .on-this-page-list { padding-block-end: var(--space-xs); }
 	.on-this-page-link { min-height: 2.75rem; padding-block: 0; }
 }
@@ -1372,12 +1382,6 @@ html.dark .prose .torn-strip {
 	position: relative;
 	border-bottom: 1px dashed color-mix(in oklch, currentColor 32%, transparent);
 	cursor: help;
-	outline-offset: 2px;
-}
-
-.tsui-hover:focus-visible {
-	border-radius: 3px;
-	outline: 2px solid var(--ink);
 }
 
 /* A code chip in prose that explains itself stays a chip, marked like a glossary word. */

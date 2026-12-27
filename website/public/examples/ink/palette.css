@@ -1446,6 +1446,7 @@
 :root[data-ink='light'] img[src='/examples/ink/guide-chat-photo.svg'] { content: url(/examples/ink/guide-chat-photo.light.svg); }
 :root[data-ink='light'] img[src='/examples/ink/guide-chat-photo-boat.svg'] { content: url(/examples/ink/guide-chat-photo-boat.light.svg); }
 :root[data-ink='light'] img[src='/examples/ink/guide-chat-photo-ice-cream.svg'] { content: url(/examples/ink/guide-chat-photo-ice-cream.light.svg); }
+:root[data-ink='light'] img[src='/examples/ink/guide-chat-play.svg'] { content: url(/examples/ink/guide-chat-play.light.svg); }
 :root[data-ink='light'] img[src='/examples/ink/guide-chat-tag.svg'] { content: url(/examples/ink/guide-chat-tag.light.svg); }
 :root[data-ink='light'] img[src='/examples/ink/guide-chat-tag-blue.svg'] { content: url(/examples/ink/guide-chat-tag-blue.light.svg); }
 :root[data-ink='light'] img[src='/examples/ink/guide-chat-you.svg'] { content: url(/examples/ink/guide-chat-you.light.svg); }
@@ -5163,6 +5164,7 @@
 :root[data-ink='dark'] img[src='/examples/ink/guide-chat-photo.svg'] { content: url(/examples/ink/guide-chat-photo.dark.svg); }
 :root[data-ink='dark'] img[src='/examples/ink/guide-chat-photo-boat.svg'] { content: url(/examples/ink/guide-chat-photo-boat.dark.svg); }
 :root[data-ink='dark'] img[src='/examples/ink/guide-chat-photo-ice-cream.svg'] { content: url(/examples/ink/guide-chat-photo-ice-cream.dark.svg); }
+:root[data-ink='dark'] img[src='/examples/ink/guide-chat-play.svg'] { content: url(/examples/ink/guide-chat-play.dark.svg); }
 :root[data-ink='dark'] img[src='/examples/ink/guide-chat-tag.svg'] { content: url(/examples/ink/guide-chat-tag.dark.svg); }
 :root[data-ink='dark'] img[src='/examples/ink/guide-chat-tag-blue.svg'] { content: url(/examples/ink/guide-chat-tag-blue.dark.svg); }
 :root[data-ink='dark'] img[src='/examples/ink/guide-chat-you.svg'] { content: url(/examples/ink/guide-chat-you.dark.svg); }

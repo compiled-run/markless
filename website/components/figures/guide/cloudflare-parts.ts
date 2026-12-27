@@ -9,12 +9,12 @@ export const CLOUDFLARE_PARTS = {
 	],
 	save: [
 		{ art: 'd1', job: 'Keep messages and people', name: 'D1', href: '/router/databases' },
-		{ art: 'r2', job: 'Keep photos people upload', name: 'R2', href: DOCS + 'r2/' },
+		{ art: 'r2', job: 'Keep videos people upload', name: 'R2', href: DOCS + 'r2/' },
 	],
 	background: [
 		{ art: 'queues', job: 'Email all 30 friends', name: 'Queues', href: DOCS + 'queues/' },
 		{ art: 'cron', job: 'Remind everyone the night before', name: 'Cron Triggers', href: DOCS + 'workers/configuration/cron-triggers/' },
-		{ art: 'containers', job: 'Turn the photos into a video', name: 'Containers', href: DOCS + 'containers/' },
+		{ art: 'containers', job: 'Cut the videos into one film', name: 'Containers', href: DOCS + 'containers/' },
 	],
 	next: [
 		{ art: 'pages', job: 'Turn files into pages', name: 'The next guide', href: '/router/pages' },

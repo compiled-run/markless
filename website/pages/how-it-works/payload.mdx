@@ -254,10 +254,6 @@ export function placeOf(stop: Stop, at: string) {
 	translate: calc(-250 * var(--u)) 0;
 }
 
-.freighter .stop:focus-visible {
-	outline: calc(14 * var(--u)) solid #ffd84d;
-}
-
 /* A planet whose crate is off the ship is fed. */
 .freighter:has([data-ice='0'])
 	[data-wants='ice'],

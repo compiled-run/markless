@@ -43,11 +43,6 @@ export default function HovercardBasic() @{
 				}
 			}
 
-			.link:focus-visible {
-				outline: 2px solid var(--ink);
-				outline-offset: 3px;
-			}
-
 			.card {
 				z-index: 5;
 				display: grid;

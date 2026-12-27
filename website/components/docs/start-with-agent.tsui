@@ -312,12 +312,6 @@ export default function StartWithAgent({ reusePrompt }: { reusePrompt?: boolean 
 				filter: none;
 			}
 
-			.stamp:focus-visible,
-			.stub:focus-visible {
-				outline: 2px dashed var(--slip-ink);
-				outline-offset: 3px;
-			}
-
 			.mark {
 				position: relative;
 				width: calc(var(--u) * 22);

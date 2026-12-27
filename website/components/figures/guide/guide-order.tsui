@@ -91,11 +91,6 @@ export default function GuideOrder({ url }: { readonly url: string }) @{
 				font: 500 1.2rem/1 'Shantell Sans', sans-serif;
 				cursor: pointer;
 			}
-
-			button:focus-visible {
-				outline: 2px dashed currentColor;
-				outline-offset: 3px;
-			}
 		</style>
 	</GuideWindow>
 }

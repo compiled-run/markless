@@ -317,13 +317,6 @@ export default function NightStreetAnatomy() @{
 
 			.switch {
 				cursor: pointer;
-				outline: none;
-			}
-
-			.switch:focus-visible .hit {
-				stroke: var(--ink);
-				stroke-width: 0.5;
-				stroke-dasharray: 1.6 1.6;
 			}
 
 			@media (prefers-reduced-motion: no-preference) {

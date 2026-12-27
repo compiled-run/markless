@@ -27,13 +27,16 @@ export default function AnatomyBranch({ part, label, name, shapeId, level, leaf,
 		</tree.itemcontent>
 		<style>
 			.structure-node { outline: none; }
+			.structure-node:focus-visible {
+				outline: none !important;
+				box-shadow: none !important;
+			}
 			.structure-row { display: flex; align-items: center; gap: 6px; height: 30px; box-sizing: border-box; padding: 0 10px 0 calc(6px + (var(--layer-level) - 1) * 12px); color: var(--ink); cursor: default; }
 			.structure-row:hover { --ink: var(--on-accent); background: color-mix(in srgb, var(--purple) 12%, var(--cream)); }
-			.structure-node:focus-visible > .structure-row { outline: 2px solid var(--ink); outline-offset: -2px; }
+			.structure-node:focus-visible > .structure-row { outline: var(--focus-line); outline-offset: -0.375rem; box-shadow: var(--focus-gap-inside); }
 			.structure-trigger { display: grid; place-items: center; flex: none; width: 12px; height: 24px; padding: 0; border: 0; background: none; color: inherit; cursor: pointer; }
 			.structure-trigger[ui-open] { transform: rotate(90deg); }
 			.structure-trigger[hidden], .structure-leaf[hidden], .structure-node[ui-leaf] > .structure-children { display: none; }
-			.structure-trigger:focus-visible { outline: 2px solid var(--ink); }
 			.structure-leaf { width: 12px; flex: none; }
 			.structure-icon { flex: none; fill: none; stroke: currentColor; stroke-width: 1.2; stroke-linecap: round; stroke-linejoin: round; }
 			.structure-row[data-part='root'] .structure-icon { color: color-mix(in srgb, var(--purple) 60%, var(--ink)); }

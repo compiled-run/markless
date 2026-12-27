@@ -429,7 +429,6 @@ export default function TaxiAnatomy() @{
 
 			.pin {
 				cursor: grab;
-				outline: none;
 				touch-action: none;
 			}
 
@@ -439,12 +438,6 @@ export default function TaxiAnatomy() @{
 
 			.reach {
 				fill: transparent;
-			}
-
-			.pin:focus-visible .reach {
-				stroke: var(--ink);
-				stroke-width: 0.8;
-				stroke-dasharray: 2 2;
 			}
 
 			@media (prefers-reduced-motion: no-preference) {

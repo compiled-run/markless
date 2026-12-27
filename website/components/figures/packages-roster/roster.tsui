@@ -222,9 +222,13 @@ export default function PackagesRoster() @{
 				font-size: 1rem;
 				outline: none;
 			}
+			.packages-roster .search input:focus-visible {
+				outline: none !important;
+				box-shadow: none !important;
+			}
 			.packages-roster .search:focus-within {
-				outline: 2px dashed var(--ink);
-				outline-offset: 3px;
+				outline: var(--focus-line);
+				box-shadow: var(--focus-gap);
 			}
 			.packages-roster .chips {
 				display: flex;
@@ -251,10 +255,6 @@ export default function PackagesRoster() @{
 			.packages-roster .chip[aria-pressed='true'] {
 				background: var(--yellow);
 				color: var(--on-accent);
-			}
-			.packages-roster .chip:focus-visible {
-				outline: 2px dashed var(--ink);
-				outline-offset: 2px;
 			}
 			@container (max-width: 429px) {
 				.packages-roster .legend {
@@ -312,8 +312,6 @@ export default function PackagesRoster() @{
 				perspective: 900px;
 			}
 			.packages-roster .turn:focus-visible {
-				outline: 2px dashed var(--ink);
-				outline-offset: 4px;
 				border-radius: 0.7rem;
 			}
 			.packages-roster .faces {
@@ -488,12 +486,6 @@ export default function PackagesRoster() @{
 				margin-top: 0.3rem;
 				padding: 0.2rem 0.8rem;
 				font-size: 0.9rem;
-			}
-			.packages-roster .everyone:focus-visible,
-			.packages-roster .copy:focus-visible,
-			.packages-roster .more:focus-visible {
-				outline: 2px dashed var(--ink);
-				outline-offset: 2px;
 			}
 			.packages-roster .nobody {
 				display: none;

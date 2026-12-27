@@ -57,11 +57,6 @@ export default function KitchenPass() @{
 				background-image: url(/examples/ink/compiler-passes-scene.dark.svg);
 			}
 
-			.kitchen-pass .pass:focus-visible {
-				outline: 2px solid var(--ink);
-				outline-offset: 3px;
-			}
-
 			.kitchen-pass .pass > i {
 				position: absolute;
 				background-position: 0 0;

@@ -44,11 +44,6 @@ export default function FailingTestFigure() @{
 				background-image: url(/examples/ink/first-pr-failing-test-scene.dark.svg);
 			}
 
-			.first-pr-tube .scene:focus-visible {
-				outline: 2px solid var(--ink);
-				outline-offset: 3px;
-			}
-
 			.first-pr-tube .bubbles {
 				position: absolute;
 				inset: 0;

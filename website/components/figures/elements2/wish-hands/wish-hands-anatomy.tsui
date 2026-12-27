@@ -446,11 +446,6 @@ export default function WishHandsAnatomy() @{
 				cursor: grabbing;
 			}
 
-			.grip:focus-visible {
-				outline: 2px dashed var(--ink);
-				outline-offset: 2px;
-			}
-
 			html.dark .on {
 				fill: var(--on-accent);
 			}

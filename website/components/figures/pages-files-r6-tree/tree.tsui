@@ -448,18 +448,12 @@ export default function PagesTree() @{
 				border-radius: calc(1.5 * var(--u));
 				cursor: grab;
 				touch-action: none;
-				outline: none;
 				-webkit-tap-highlight-color: transparent;
 			}
 
 			.pages-tree .file[data-place='loose'] {
 				width: calc(26 * var(--u));
 				height: calc(24 * var(--u));
-			}
-
-			.pages-tree .file:focus-visible {
-				outline: 2px dashed var(--ink);
-				outline-offset: 1px;
 			}
 
 			.pages-tree .file[data-picked='yes']:not([data-place='loose']) {
@@ -544,6 +538,10 @@ export default function PagesTree() @{
 				user-select: text;
 				-webkit-user-select: text;
 			}
+			.pages-tree .rename input:focus-visible {
+				outline: none !important;
+				box-shadow: none !important;
+			}
 
 			.pages-tree .note {
 				z-index: 4;
@@ -607,8 +605,8 @@ export default function PagesTree() @{
 			}
 
 			.pages-tree .bar:focus-within {
-				outline: 2px solid var(--ink);
-				outline-offset: 2px;
+				outline: var(--focus-line);
+				box-shadow: var(--focus-gap);
 			}
 
 			.pages-tree .host {
@@ -623,6 +621,10 @@ export default function PagesTree() @{
 				outline: none;
 				user-select: text;
 				-webkit-user-select: text;
+			}
+			.pages-tree .bar input:focus-visible {
+				outline: none !important;
+				box-shadow: none !important;
 			}
 
 			.pages-tree .view {

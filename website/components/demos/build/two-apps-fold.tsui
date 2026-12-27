@@ -127,17 +127,18 @@ export default function TwoAppsFold(props: { readonly pair?: keyof typeof HOSTS;
 			}
 
 			.fold-slider input:focus-visible {
-				outline: none;
+				outline: none !important;
+				box-shadow: none !important;
 			}
 
 			.fold-slider input:focus-visible::-webkit-slider-thumb {
-				outline: 2px solid var(--ink);
-				outline-offset: 3px;
+				outline: var(--focus-line);
+				box-shadow: var(--focus-gap);
 			}
 
 			.fold-slider input:focus-visible::-moz-range-thumb {
-				outline: 2px solid var(--ink);
-				outline-offset: 3px;
+				outline: var(--focus-line);
+				box-shadow: var(--focus-gap);
 			}
 		</style>
 	</figure>

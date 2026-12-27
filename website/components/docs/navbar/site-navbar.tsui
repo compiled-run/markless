@@ -194,11 +194,6 @@ function DesktopNav({ pathname }: { readonly pathname: string }) @{
 				background: color-mix(in oklch, var(--ink) var(--hover-wash), transparent);
 			}
 
-			:is(.brand-link, .tool-link):focus-visible {
-				outline: 2px solid var(--ink);
-				outline-offset: 2px;
-			}
-
 			@media (prefers-reduced-motion: reduce) {
 				.nav-pill,
 				.nav-shade::before {
@@ -279,8 +274,8 @@ function NavDropdown({ panel, pathname }: { readonly panel: NavPanel; readonly p
 			}
 
 			.nav-trigger:focus-visible {
-				outline: 2px solid var(--ink);
-				outline-offset: -0.9rem;
+				outline-offset: -0.375rem;
+				box-shadow: var(--focus-gap-inside) !important;
 				border-radius: 8px;
 			}
 
@@ -449,11 +444,6 @@ function NavCardLink({ card, pathname }: { readonly card: NavCard; readonly path
 				scale: 1.05;
 			}
 
-			.card:focus-visible {
-				outline: 2px solid var(--ink);
-				outline-offset: 3px;
-			}
-
 			/* QDS's overlay: one gradient over the whole card, clear at the top and deepening to the text, measured in rem so every card size darkens alike. */
 			.card-scrim {
 				position: absolute;
@@ -563,11 +553,6 @@ function SearchButton() @{
 
 			.search-button:hover {
 				background: color-mix(in oklch, var(--ink) var(--hover-wash), transparent);
-			}
-
-			.search-button:focus-visible {
-				outline: 2px solid var(--ink);
-				outline-offset: 1px;
 			}
 
 			.search-icon {
@@ -961,11 +946,6 @@ function MobileMenu({ pathname }: { readonly pathname: string }) @{
 			.menu-link:hover {
 				border-bottom-color: var(--pink);
 			}
-
-			:is(.bar-button, .bar-brand, .menu-link):focus-visible {
-				outline: 2px solid var(--ink);
-				outline-offset: 2px;
-			}
 		</style>
 	</div>
 }
@@ -1046,11 +1026,6 @@ function ThemeButton({ to }: { readonly to: 'dark' | 'light' }) @{
 
 			.theme-toggle:hover {
 				background: color-mix(in oklch, var(--ink) var(--hover-wash), transparent);
-			}
-
-			.theme-toggle:focus-visible {
-				outline: 2px solid var(--ink);
-				outline-offset: 1px;
 			}
 
 			/* The button offered is the one for the palette not painted: theme.js
@@ -1157,11 +1132,6 @@ function SoundButton({ to, bar }: { readonly to: 'on' | 'off'; readonly bar: str
 
 			.sound-toggle:hover {
 				background: color-mix(in oklch, var(--ink) var(--hover-wash), transparent);
-			}
-
-			.sound-toggle:focus-visible {
-				outline: 2px solid var(--ink);
-				outline-offset: 1px;
 			}
 
 			.sound-toggle-icon {

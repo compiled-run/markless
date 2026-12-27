@@ -106,15 +106,14 @@ export default function Files() @{
 				color: var(--ink);
 			}
 
-			.files:focus-visible {
-				outline: 2px solid var(--ink);
-				outline-offset: 3px;
-			}
-
 			.row {
 				display: grid;
 				gap: 0.2em;
 				outline: none;
+			}
+			.row:focus-visible {
+				outline: none !important;
+				box-shadow: none !important;
 			}
 
 			.line {
@@ -150,8 +149,9 @@ export default function Files() @{
 			}
 
 			.row:focus-visible > .line {
-				outline: 2px solid var(--ink);
-				outline-offset: -2px;
+				outline: var(--focus-line);
+				outline-offset: -0.375rem;
+				box-shadow: var(--focus-gap-inside);
 			}
 
 			.row[ui-disabled] > .line {

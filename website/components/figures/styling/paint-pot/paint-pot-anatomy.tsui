@@ -322,7 +322,6 @@ export default function PaintPotAnatomy() @{
 			.brush {
 				cursor: grab;
 				touch-action: none;
-				outline: none;
 			}
 
 			.paint-pot[data-drag='moving'] .brush {
@@ -331,12 +330,6 @@ export default function PaintPotAnatomy() @{
 
 			.hit {
 				fill: transparent;
-			}
-
-			.brush:focus-visible .hit {
-				stroke: var(--ink);
-				stroke-width: 0.8;
-				stroke-dasharray: 2 2;
 			}
 
 			.handle {

@@ -284,11 +284,6 @@ export function RobotCheck({ verify }: Props) @{
 		cursor: default;
 	}
 
-	&:focus-visible {
-		outline: 2px dashed var(--pink);
-		outline-offset: 2px;
-	}
-
 	/* Ticked: smaller, with a tick */
 	&[aria-pressed='true'] {
 		scale: 0.84;
@@ -397,11 +392,6 @@ export function RobotCheck({ verify }: Props) @{
 	&:disabled {
 		opacity: 0.45;
 		cursor: default;
-	}
-
-	&:focus-visible {
-		outline: 2px dashed var(--pink);
-		outline-offset: 2px;
 	}
 }
 
@@ -653,11 +643,6 @@ export default function Clean({
 	border-radius: 0.5em;
 	color: inherit;
 	text-decoration: none;
-}
-
-.chomp-check :is(button, a):focus-visible {
-	outline: 2px dashed var(--ink);
-	outline-offset: 2px;
 }
 
 @media (prefers-reduced-motion: no-preference) {

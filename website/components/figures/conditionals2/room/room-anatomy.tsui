@@ -212,13 +212,6 @@ export default function RoomAnatomy() @{
 
 			.door {
 				cursor: pointer;
-				outline: none;
-			}
-
-			.door:focus-visible .hit {
-				stroke: var(--ink);
-				stroke-dasharray: 2 2;
-				stroke-width: 0.6;
 			}
 
 			.hero {
@@ -291,8 +284,8 @@ export default function RoomAnatomy() @{
 			}
 
 			.pot:has(:focus-visible) svg {
-				outline: 1.5px dashed var(--ink);
-				outline-offset: 2px;
+				outline: var(--focus-line);
+				box-shadow: var(--focus-gap);
 				border-radius: 50%;
 			}
 

@@ -444,11 +444,6 @@ export function next(fight: Fight) {
 	touch-action: manipulation;
 }
 
-.boss button:focus-visible {
-	outline: 2px dashed currentColor;
-	outline-offset: 2px;
-}
-
 /* While a turn plays the menu waits, and so does
    Run once they have run. Last is Try again. */
 .boss:not([data-turn='menu'])
@@ -1059,11 +1054,6 @@ export function again(fight: Fight) {
 	text-transform: capitalize;
 	cursor: pointer;
 	touch-action: manipulation;
-}
-
-.battle button:focus-visible {
-	outline: 2px dashed currentColor;
-	outline-offset: 2px;
 }
 
 /* While a turn plays out, the menu waits. */

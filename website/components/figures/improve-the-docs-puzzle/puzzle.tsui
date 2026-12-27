@@ -46,11 +46,6 @@ export default function PuzzleFigure() @{
 				background-image: url(/examples/ink/improve-the-docs-puzzle-scene.dark.svg);
 			}
 
-			.itd-puzzle .scene:focus-visible {
-				outline: 2px solid var(--ink);
-				outline-offset: 3px;
-			}
-
 			.itd-puzzle .piece {
 				position: absolute;
 				inset: 0;

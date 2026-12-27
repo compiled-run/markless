@@ -100,8 +100,6 @@ export default function InkButton({
 			}
 
 			.ink-button:focus-visible {
-				outline: 2px dashed currentColor;
-				outline-offset: 3px;
 				border-radius: 10px;
 			}
 		</style>

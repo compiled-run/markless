@@ -316,11 +316,6 @@ export function Hint({ title, text }: { readonly title: string; readonly text: s
 					margin-block: 0.35em;
 				}
 			}
-
-			.pg-dot:focus-visible {
-				outline: 2px solid var(--ink);
-				outline-offset: 4px;
-			}
 		</style>
 	</tooltip.root>
 }
@@ -430,18 +425,6 @@ export function Switch({
 
 			.pg-switch[ui-checked] .pg-knob {
 				margin-inline-start: calc(100% - 1.65em);
-			}
-
-			.pg-switch:focus-visible,
-			.pg-dot:focus-visible,
-			.pg-showall:focus-visible,
-			.pg-pick-trigger:focus-visible,
-			.pg-pick-item:focus-visible,
-			.pg-field:focus-visible,
-			.pg-tab:focus-visible,
-			.pg-expand:focus-visible {
-				outline: 2px solid var(--ink);
-				outline-offset: 4px;
 			}
 
 			.pg-name,
@@ -616,8 +599,8 @@ export function Choice({
 			.pv-seg-item:has(:focus-visible) .pv-seg-label {
 				position: relative;
 				z-index: 1;
-				outline: 2px solid var(--ink);
-				outline-offset: 2px;
+				outline: var(--focus-line);
+				box-shadow: var(--focus-gap);
 			}
 
 			@media (prefers-reduced-motion: reduce) {
@@ -672,11 +655,6 @@ export function Action({
 			.pv-action:disabled {
 				cursor: not-allowed;
 				opacity: 0.55;
-			}
-
-			.pv-action:focus-visible {
-				outline: 2px solid var(--ink);
-				outline-offset: 4px;
 			}
 		</style>
 	</button>

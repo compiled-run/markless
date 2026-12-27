@@ -179,7 +179,6 @@ export default function FenceAnatomy() @{
 			.sun,
 			.sprinkler {
 				pointer-events: all;
-				outline: none;
 			}
 
 			.sun {
@@ -198,13 +197,6 @@ export default function FenceAnatomy() @{
 
 			.hit {
 				fill: transparent;
-			}
-
-			.sun:focus-visible .hit,
-			.sprinkler:focus-visible .hit {
-				stroke: var(--ink);
-				stroke-width: 1;
-				stroke-dasharray: 3 3;
 			}
 
 			.air {

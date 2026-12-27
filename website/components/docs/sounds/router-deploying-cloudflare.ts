@@ -65,7 +65,7 @@ export default {
 		},
 		{ control: '.saved button', ui: THINGS.webButton },
 		{
-			control: '.saved .photos i[data-under="0"]',
+			control: '.saved .clips i[data-under="0"]',
 			fx: 'build-shared-twice-photo-slide',
 			take: 'a',
 			when: { attribute: 'data-under' },

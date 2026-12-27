@@ -385,11 +385,6 @@ export default function DevServer() @{
 				cursor: default;
 			}
 
-			.hit:focus-visible {
-				outline: 2px dashed var(--ink);
-				outline-offset: 4px;
-			}
-
 			.scene {
 				display: block;
 				width: 100%;

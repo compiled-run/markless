@@ -180,11 +180,6 @@ export default function RunnerFigure() @{
 				border-radius: 12px;
 			}
 
-			.runner-toy:focus-visible {
-				outline: 2px dashed var(--ink);
-				outline-offset: 4px;
-			}
-
 			.pair {
 				display: grid;
 				gap: 0 0.6rem;
@@ -230,10 +225,6 @@ export default function RunnerFigure() @{
 			button.line:hover,
 			button.line:focus-visible {
 				background: color-mix(in oklch, var(--yellow) 30%, transparent);
-			}
-
-			button.line:focus-visible {
-				outline: 2px dashed currentColor;
 			}
 
 			.hot {

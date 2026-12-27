@@ -212,11 +212,6 @@ export default function PlantShop() @{
 				font-weight: 700;
 			}
 
-			.plant-shop .file:focus-visible {
-				outline: 2px dashed;
-				outline-offset: 1px;
-			}
-
 			.plant-shop .bar {
 				position: absolute;
 				top: calc(6.5 * var(--u));

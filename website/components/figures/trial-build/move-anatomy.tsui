@@ -331,7 +331,6 @@ export default function MoveAnatomy() @{
 
 			.line {
 				cursor: grab;
-				outline: none;
 				touch-action: none;
 				transition: transform 260ms cubic-bezier(0.3, 0.7, 0.4, 1);
 			}

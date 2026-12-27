@@ -118,11 +118,6 @@ export default function Soundboard() @{
 				background: color-mix(in oklch, var(--ink) var(--hover-wash), transparent);
 			}
 
-			.take:focus-visible {
-				outline: 2px dashed currentColor;
-				outline-offset: 3px;
-			}
-
 			span {
 				font-size: var(--step--1);
 			}

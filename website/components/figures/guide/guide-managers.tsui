@@ -126,11 +126,6 @@ export default function GuideManagers() @{
 				}
 			}
 
-			.manager:focus-visible {
-				outline: 2px dashed currentColor;
-				outline-offset: 3px;
-			}
-
 			html:not([data-package-manager]) .manager[data-manager='npm'],
 			html[data-package-manager='npm'] .manager[data-manager='npm'],
 			html[data-package-manager='pnpm'] .manager[data-manager='pnpm'],

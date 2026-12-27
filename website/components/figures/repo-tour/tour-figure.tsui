@@ -156,11 +156,6 @@ export default function TourFigure() @{
 				}
 			}
 
-			.toy:focus-visible {
-				outline: 2px dashed var(--ink);
-				outline-offset: 4px;
-			}
-
 			.scene {
 				display: block;
 				width: 100%;
@@ -387,12 +382,6 @@ export default function TourFigure() @{
 			.next:active {
 				translate: 1px 2px;
 				box-shadow: none;
-			}
-
-			.dot:focus-visible,
-			.next:focus-visible {
-				outline: 2px dashed var(--ink);
-				outline-offset: 2px;
 			}
 
 			.caption {
