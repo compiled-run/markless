@@ -4514,8 +4514,10 @@ export type LinkedBoundarySymbolsInput = {
 	readonly compiled: Pick<
 		CompileTsrxModuleResult,
 		| 'boundSymbolResolver'
+		| 'moduleGraphInterface'
 		| 'protocolView'
 		| 'publicRenderModule'
+		| 'renderData'
 		| 'semanticGraph'
 		| 'symbolModules'
 		| 'symbolResolver'

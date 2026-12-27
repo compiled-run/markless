@@ -6,6 +6,7 @@
 import { protocolBoundSymbolBase } from '@markless/serializer';
 import { compileTsrxModule } from '../../compile-module.ts';
 import { prerenderInterfacesComplete } from './interfaces-complete.ts';
+import { outsideArm, type OutsideArm } from './outside-arm.ts';
 import {
 	componentEdgeSymbolRoutes,
 	entersPlacementPartway,
@@ -293,6 +294,7 @@ function linkedBranchEscalationSymbols(
 							rootsWidgets: candidate.rootsWidgets === true,
 							showsKeptAsync: candidate.showsKeptAsync === true,
 							drawsRows: candidate.drawsRows === true,
+							outside: outsideArm(input, candidate.branchSiteId),
 							emptyArms: candidate.emptyArms ?? [],
 							decidedByProps: candidate.decidedByProps === true,
 							forwarded: candidate.decidedByProps ? forwardingHandlers(input) : {},
@@ -372,6 +374,7 @@ function linkedRenderDataBranchSymbolSource(input: {
 	readonly rootsWidgets: boolean;
 	readonly showsKeptAsync: boolean;
 	readonly drawsRows: boolean;
+	readonly outside: OutsideArm | undefined;
 	readonly emptyArms: ReadonlyArray<number>;
 	readonly decidedByProps: boolean;
 	readonly forwarded: ForwardingHandlers;
@@ -393,6 +396,7 @@ function linkedRenderDataBranchSymbolSource(input: {
 			? ["import { marklessPlacedBranchArm } from '@markless/web/fns/placed-branch';"]
 			: []),
 		...(input.drawsRows ? ["import { marklessNoteDrawnRows } from '@markless/web/fns/drawn-rows';"] : []),
+		...(input.outside ? ["import { marklessArmAlone } from '@markless/web/fns/arm-alone';"] : []),
 		`export async function ${input.exportName}(context) {`,
 		// Before the empty arm's return: closing is what hides the values a save then passes over.
 		...(input.showsKeptAsync ? ['\tmarklessAskAgainWhenShown(context.graph);'] : []),
@@ -401,7 +405,7 @@ function linkedRenderDataBranchSymbolSource(input: {
 					`\tif (${JSON.stringify(input.emptyArms)}.includes(context.arm)) return { arm: context.arm, html: '', resolved: true };`,
 				]
 			: []),
-		`\t${input.decidedByProps ? 'let' : 'const'} rendered = await renderPrerenderBranch(marklessPrerenderData, ${JSON.stringify(input.branchSiteId)}, context.graph, marklessLoadLinkedSymbol, context.composedBranchId, context.element${ownerFilePathArgument(input)});`,
+		`\t${input.decidedByProps ? 'let' : 'const'} rendered = await renderPrerenderBranch(${input.outside ? `marklessArmAlone(marklessPrerenderData, ${JSON.stringify(input.outside)})` : 'marklessPrerenderData'}, ${JSON.stringify(input.branchSiteId)}, context.graph, marklessLoadLinkedSymbol, context.composedBranchId, context.element${ownerFilePathArgument(input)});`,
 		...(input.decidedByProps ? [`\trendered = marklessPlacedBranchArm(rendered, context.graph, ${JSON.stringify(input.forwarded)});`] : []),
 		...(input.rootsWidgets ? branchWidgetFiling : []),
 		// `resolved` marks the render authoritative: an arm that legitimately shows

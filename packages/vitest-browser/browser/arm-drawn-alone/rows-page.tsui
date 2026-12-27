@@ -1,0 +1,24 @@
+import { state } from '@markless/core';
+import { Counter } from './parts.tsui';
+
+export default function RowsPage() @{
+	let openId = state('');
+	const names = state(['one', 'two']);
+
+	<main>
+		<button type="button" data-open onClick={() => (openId = openId === 'two' ? '' : 'two')}>Open</button>
+		<Counter name="above" />
+		<ul>
+			@for (const name of names; key name) {
+				<li data-row={name}>
+					<Counter name={name} />
+					@if (openId === name) {
+						<Counter name="inside" />
+					} @else {
+						<Counter name="closed" />
+					}
+				</li>
+			}
+		</ul>
+	</main>
+}
