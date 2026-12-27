@@ -1,0 +1,27 @@
+{
+	"event": "build-shared-heist-wake",
+	"range": [700, 1000],
+	"loudness": -3,
+	"takes": [
+		{
+			"take": "a",
+			"says": "The guard wakes: the end of one real snore cut short into a snort, then a real wooden chair scraping back as he stands, about 900 ms; plays once when a beam is tripped",
+			"vary": { "pitch": 0.4, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/739758.mp3@4430+430", "freesound/739758.mp3@980+430", "freesound/739758.mp3@4430+430"],
+					"filters": [{ "type": "highpass", "freq": 90 }],
+					"env": { "attack": 8, "hold": 300, "decay": 110 }
+				},
+				{
+					"files": ["freesound/219677.mp3@2270+620", "freesound/219677.mp3@330+620", "freesound/219677.mp3@4520+620"],
+					"at": 260,
+					"gain": -3,
+					"filters": [{ "type": "highpass", "freq": 120 }],
+					"env": { "attack": 20, "hold": 420, "decay": 180 }
+				}
+			],
+			"bus": { "tail": -50, "fade": 60 }
+		}
+	]
+}

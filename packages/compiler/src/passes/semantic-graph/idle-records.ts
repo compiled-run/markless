@@ -1,6 +1,7 @@
 import { PROTOCOL_IDLE_EVENT_NAME, PROTOCOL_VISIBLE_EVENT_NAME } from '@markless/serializer';
 import { isUpdateMomentEvent } from '@markless/web/fns/update-moment-names';
 import type { ModuleGraphInterfaceArtifact, SemanticGraphArtifact } from '../../artifacts.ts';
+import { normalizeEventName } from '../../ast/events.ts';
 import { importedEdgeComponent } from '../link/component-target.ts';
 import { componentSharedSeedWrite } from './collect-shared.ts';
 
@@ -46,6 +47,33 @@ export function componentsWithIdleRecords(
 	);
 }
 
+/**
+ * Components that handle `input` or `change` themselves, or render a component that does. A callback prop named
+ * like one of them that reads its event's field is meant for the child's element.
+ */
+export function componentsWithEditRecords(
+	graph: Pick<SemanticGraphArtifact, 'events' | 'componentEdges'>,
+	importedModuleInterfaces: ImportedInterfaces,
+): ReadonlySet<string> {
+	return componentsRenderingAny(
+		graph,
+		[
+			...graph.events.flatMap((event) =>
+				event.componentName && isEditEvent(event.eventName) ? [event.componentName] : [],
+			),
+			...graph.componentEdges.flatMap((edge) =>
+				edge.props.some((prop) => prop.kind === 'callback' && prop.fieldReads?.length && isEditEvent(normalizeEventName(prop.name)))
+					? [edge.parentComponentName]
+					: [],
+			),
+		],
+		importedModuleInterfaces,
+		(component) => component.editRecords === true,
+	);
+}
+
+const isEditEvent = (eventName: string) => eventName === 'input' || eventName === 'change';
+
 /** Components that own an `attach` or `onVisible` themselves (the behavior runtime runs both), or render a component that does. */
 export function componentsWithBehaviors(
 	graph: Pick<SemanticGraphArtifact, 'events' | 'componentEdges'>,
@@ -62,6 +90,20 @@ export function componentsWithBehaviors(
 		],
 		importedModuleInterfaces,
 		(component) => component.behaviorRecords === true,
+	);
+}
+
+/** Components with an `attach` in a `@for` row, or that render a component with one. */
+export function componentsWithRowBehaviors(
+	graph: Pick<SemanticGraphArtifact, 'componentEdges'>,
+	rowAttachComponents: Iterable<string>,
+	importedModuleInterfaces: ImportedInterfaces,
+): ReadonlySet<string> {
+	return componentsRenderingAny(
+		graph,
+		rowAttachComponents,
+		importedModuleInterfaces,
+		(component) => component.rowBehaviors === true,
 	);
 }
 
@@ -134,6 +176,52 @@ export function componentsWithPendingArms(
 		),
 		importedModuleInterfaces,
 		(component) => component.pendingArms === true,
+	);
+}
+
+const withoutPending = (slot: SemanticGraphArtifact['markup']['chunks'][number]['slots'][number]) =>
+	slot.kind === 'async' && slot.armTemplateIds.pending === undefined;
+
+/** The @try blocks with no `@pending`: each blocks what is around it until its answer is in. */
+function blockingBoundaryIds(graph: Pick<SemanticGraphArtifact, 'markup'>): ReadonlySet<string> {
+	return new Set(
+		graph.markup.chunks.flatMap((chunk) =>
+			chunk.slots.flatMap((slot) => (slot.kind === 'async' && withoutPending(slot) ? [slot.boundaryId] : [])),
+		),
+	);
+}
+
+/** Components with a @try that has no `@pending` themselves, or that render a component with one. */
+export function componentsWithBlockingTry(
+	graph: Pick<SemanticGraphArtifact, 'markup' | 'componentEdges'>,
+	importedModuleInterfaces: ImportedInterfaces,
+): ReadonlySet<string> {
+	return componentsRenderingAny(
+		graph,
+		graph.markup.chunks.flatMap((chunk) =>
+			chunk.componentName && chunk.slots.some(withoutPending) ? [chunk.componentName] : [],
+		),
+		importedModuleInterfaces,
+		(component) => component.blockingTry === true,
+	);
+}
+
+/** Whether a @try of this module holds one that has no `@pending`, itself or through what it renders. */
+export function tryHoldsBlockingTry(
+	graph: Pick<SemanticGraphArtifact, 'markup' | 'componentEdges' | 'asyncBoundaries'>,
+	importedModuleInterfaces: ImportedInterfaces,
+): boolean {
+	const blocking = blockingBoundaryIds(graph);
+	const holding = componentsWithBlockingTry(graph, importedModuleInterfaces);
+	return (
+		graph.asyncBoundaries.some((boundary) => !!boundary.parentBoundaryId && blocking.has(boundary.id)) ||
+		graph.componentEdges.some(
+			(edge) =>
+				edge.asyncBoundaryId !== undefined &&
+				(edge.importSource
+					? importedEdgeComponent(edge, importedModuleInterfaces?.[edge.importSource])?.blockingTry === true
+					: holding.has(edge.childComponentName)),
+		)
 	);
 }
 
@@ -236,6 +324,28 @@ export function asyncArmsSeedShared(
 			(edge.importSource
 				? importedEdgeComponent(edge, importedModuleInterfaces?.[edge.importSource])?.sharedSeeds === true
 				: seeding.has(edge.childComponentName)),
+	);
+}
+
+/** Components whose served records can hold a shared() definition: a module writes all of its own, whoever reads them. */
+export function componentsWithSharedRecords(
+	graph: Pick<SemanticGraphArtifact, 'sharedDefinitions' | 'components' | 'componentEdges'>,
+	importedModuleInterfaces: ImportedInterfaces,
+): ReadonlySet<string> {
+	const names = new Set(graph.components.map((component) => component.name));
+	return componentsRenderingAny(
+		graph,
+		graph.sharedDefinitions.length > 0
+			? names
+			: graph.componentEdges.flatMap((edge) =>
+					(edge.importSource
+						? importedEdgeComponent(edge, importedModuleInterfaces?.[edge.importSource])
+						: names.has(edge.childComponentName))
+						? []
+						: [edge.parentComponentName],
+				),
+		importedModuleInterfaces,
+		(component) => component.holdsShared === true,
 	);
 }
 

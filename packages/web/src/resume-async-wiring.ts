@@ -110,6 +110,9 @@ export type AsyncBoundaryWiring = {
 	// A boundary an arm commit rendered: rewires it against its fresh anchors.
 	// `shown` names, per async read, the settled snapshot version the arm already shows.
 	readonly add: (boundary: ResumeAsyncBoundaryRecord, shown?: ReadonlyMap<string, unknown>) => void;
+	// Resolves once every @try the page shows has settled.
+	readonly whenSettled: () => Promise<void>;
+	readonly holdSettleCommitsFor: (minVisibleMs: number) => void;
 	// A handler's rejection reaches the @catch around its element; false when none takes it.
 	readonly failEnclosingCatch: (element: ResumeDomElement, error: unknown) => Promise<boolean>;
 };
@@ -296,6 +299,11 @@ export function wireAsyncBoundariesWithoutLoadingCapability(input: {
 			const settled = input.settleTracker?.hasSettledContent(boundary.id) === true;
 			wire(boundary, !settled, !settled, settled && shown ? new Map(shown) : undefined);
 		},
+		async whenSettled() {
+			await input.settleTracker?.whenAllSettled();
+			await input.graph.flush();
+		},
+		holdSettleCommitsFor: (minVisibleMs) => input.settleTracker?.holdSettleCommitsFor(minVisibleMs),
 		async failEnclosingCatch(element, error) {
 			return (await import('./fns/enclosing-catch.ts')).marklessFailEnclosingCatch(
 				input.asyncBoundariesById.values(),
@@ -339,6 +347,8 @@ export function startAsyncBoundaries(
 	const settleTracker = createAsyncBoundarySettleTracker({
 		boundaries: input.asyncBoundariesById.values(),
 	});
+	if (typeof __MARKLESS_DEBUG_ENABLED__ !== 'undefined' && __MARKLESS_DEBUG_ENABLED__)
+		input.root.__marklessDebugSettledContent = settleTracker.hasSettledContent;
 	return {
 		settleTracker,
 		...wireAsyncBoundariesWithoutLoadingCapability({ ...input, settleTracker }),
@@ -485,6 +495,7 @@ async function prepareBoundarySettle(
 		const rows = update.armRecords.keyedRepeats;
 		// Read before the first await, so a write landing while the arm loads is applied over these rows; the arm's own values are absent or stale until it registers.
 		const collections: PaintSnapshot['collections'] = new Map();
+		const drawn = input.root.__marklessBranchArms?.get(boundary.id)?.hold?.(arm);
 		const owned = new Set([...(update.cells ?? []), ...(update.computed ?? [])].map((each) => each.graphNodeId));
 		for (const { id, collectionGraphNodeId: node, collectionPath, enclosingRow } of rows ?? []) {
 			const items = node && !enclosingRow && !owned.has(node) && input.graph.read(node, collectionPath);
@@ -508,7 +519,7 @@ async function prepareBoundarySettle(
 			input,
 			boundary,
 			after ? SHOWN_TRY_KEPT : arm === ASYNC_BOUNDARY_ARM.catch ? shownFor(snapshot) : ownRecords ? arm : SHOWN_TRY_PLAIN,
-			land,
+			() => (drawn?.(), land()),
 		);
 	};
 	// A composed child's arm records arrive in its own id space; installMarklessComposedArmRecords re-spells them.

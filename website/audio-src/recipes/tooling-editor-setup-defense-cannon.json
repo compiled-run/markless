@@ -1,0 +1,20 @@
+{
+	"event": "tooling-editor-setup-defense-cannon",
+	"range": [150, 400],
+	"loudness": -3,
+	"takes": [
+		{
+			"take": "a",
+			"says": "The little field cannon fires at a balloon: the hit of a real sharp explosion, darkened and kept short to a hollow boom, about 320 ms",
+			"vary": { "pitch": 0.8, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/336011.mp3@0+340"],
+					"filters": [{ "type": "lowpass", "freq": 2400 }, { "type": "lowshelf", "freq": 140, "gain": 3 }],
+					"env": { "points": [[0, 1], [120, 0.45], [320, 0]] }
+				}
+			],
+			"bus": { "tail": -46, "fade": 40 }
+		}
+	]
+}

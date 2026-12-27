@@ -1,0 +1,63 @@
+{
+	"event": "how-it-works-state-graph-piece-place",
+	"range": [
+		60,
+		300
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Paper cut-out set down: the snap of a real playing card laid on a table (Kenney), cut so the snap lands at once",
+			"vary": {
+				"pitch": 1,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"casino/card-place-1.ogg@115+150",
+						"casino/card-place-4.ogg@275+130",
+						"casino/card-place-2.ogg@160+90"
+					],
+					"env": {
+						"attack": 1,
+						"hold": 40,
+						"decay": 90
+					},
+					"gain": 0
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 20
+			}
+		},
+		{
+			"take": "b",
+			"says": "Paper slid into place: Kenney's real card slide, the slide and its stop",
+			"vary": {
+				"pitch": 1,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"casino/card-slide-1.ogg@100+160",
+						"casino/card-slide-3.ogg@20+170",
+						"casino/card-slide-5.ogg@20+220"
+					],
+					"env": {
+						"attack": 1,
+						"hold": 60,
+						"decay": 100
+					},
+					"gain": 0
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 20
+			}
+		}
+	]
+}

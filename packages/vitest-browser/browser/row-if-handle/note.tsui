@@ -1,0 +1,13 @@
+import { element, state } from '@markless/core';
+
+export default function Note({ text, onRead }: { readonly text: string; readonly onRead: (text: string) => void }) @{
+	const box = element<HTMLDivElement | undefined>();
+	let isLong = state(false);
+
+	<article>
+		<div el={box} attach={() => { isLong = true; }}>{text}</div>
+		@if (isLong) {
+			<button type="button" onClick={() => { if (box) box.title = 'read'; onRead(text); }}>{`More ${text}`}</button>
+		}
+	</article>
+}

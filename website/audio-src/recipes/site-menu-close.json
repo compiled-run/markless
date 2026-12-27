@@ -1,0 +1,146 @@
+{
+	"event": "site-menu-close",
+	"range": [
+		25,
+		320
+	],
+	"loudness": -6,
+	"takes": [
+		{
+			"take": "a",
+			"says": "Menu close: Button Sounds' tonal off, the press and a short release, as the panel goes",
+			"vary": {
+				"pitch": 0,
+				"gain": 0.5
+			},
+			"layers": [
+				{
+					"files": [
+						"buttons/tonal-off#down1",
+						"buttons/tonal-off#down2",
+						"buttons/tonal-off#down3"
+					],
+					"gain": 0
+				},
+				{
+					"files": [
+						"buttons/tonal-off#up1",
+						"buttons/tonal-off#up2",
+						"buttons/tonal-off#up3"
+					],
+					"at": 80,
+					"trim": [
+						0,
+						160
+					],
+					"gain": -6
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 20
+			}
+		},
+		{
+			"take": "b",
+			"says": "Menu close: the same soft thump's release, lighter",
+			"vary": {
+				"pitch": 0,
+				"gain": 0.5
+			},
+			"layers": [
+				{
+					"files": [
+						"buttons/low-thumps#up1",
+						"buttons/low-thumps#up2",
+						"buttons/low-thumps#up3"
+					],
+					"gain": -3
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 20
+			}
+		},
+		{
+			"take": "c",
+			"says": "Menu close: Button Sounds' lock closing",
+			"vary": {
+				"pitch": 0,
+				"gain": 0.5
+			},
+			"layers": [
+				{
+					"files": [
+						"buttons/lock-closed#down1",
+						"buttons/lock-closed#down2",
+						"buttons/lock-closed#down3"
+					],
+					"gain": 0
+				},
+				{
+					"files": [
+						"buttons/lock-closed#up1",
+						"buttons/lock-closed#up2",
+						"buttons/lock-closed#up3"
+					],
+					"at": 80,
+					"trim": [
+						0,
+						160
+					],
+					"gain": -6
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 20
+			}
+		},
+		{
+			"take": "d",
+			"says": "Menu close: a short real paper crinkle as the sheet goes back",
+			"vary": {
+				"pitch": 0,
+				"gain": 0.5
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/367683.mp3@1950+160",
+						"freesound/367683.mp3@2940+160",
+						"freesound/367683.mp3@6320+160"
+					],
+					"gain": -3
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 20
+			}
+		},
+		{
+			"take": "e",
+			"says": "Menu close: the soft keyboard key coming back up",
+			"vary": {
+				"pitch": 0,
+				"gain": 0.5
+			},
+			"layers": [
+				{
+					"files": [
+						"buttons/uhk-soft#up1",
+						"buttons/uhk-soft#up2",
+						"buttons/uhk-soft#up3"
+					],
+					"gain": -3
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 20
+			}
+		}
+	]
+}

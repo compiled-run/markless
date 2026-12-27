@@ -671,7 +671,7 @@ export type SemanticGraphBinding = {
 	readonly functionSource?: string;
 	/** Computed only: an offset in the source whose scope the names in `functionSource` resolve from; its own name when it has one. */
 	readonly writtenAt?: number;
-	/** A `shared()` computed only: names its function reads that are declared in the factory around it. */
+	/** Inside `shared()` only: names a computed's function or a state's start value reads that are declared in the factory around it. */
 	readonly factoryLocals?: ReadonlyArray<string>;
 	/** Published shared() values only: the page asks its own address for this one after a save. */
 	readonly asksPage?: true;
@@ -835,6 +835,8 @@ export type ModuleGraphInterfaceArtifact = {
 	readonly asyncPlanes?: ModuleAsyncPlanes;
 	/** A component of this module renders an `onIdle` record, itself or through a component it renders, rows and arms included. */
 	readonly idleRecords?: true;
+	/** A component of this module handles a field's `input` or `change`, itself or through a component it renders. */
+	readonly editRecords?: true;
 	/** A component of this module renders an `overlay` mark, itself or through a component it renders. */
 	readonly overlayRecords?: true;
 	/** A component of this module has a `@pending`, itself or through a component it renders. */
@@ -843,12 +845,18 @@ export type ModuleGraphInterfaceArtifact = {
 	readonly placedBlocks?: true;
 	/** A component of this module renders an `attach` or `onVisible`, itself or through a component it renders, rows and arms included. */
 	readonly behaviorRecords?: true;
+	/** A component of this module has an `attach` in a `@for` row, itself or through a component it renders. */
+	readonly rowBehaviors?: true;
 	/** A component of this module has an `attach` or `onVisible` that calls one of its props, itself or through a component it renders. */
 	readonly behaviorCallbacks?: true;
 	/** A component of this module renders an element with onBeforeUpdate, onAfterUpdate or onBeforeRemove, itself or through a component it renders. */
 	readonly updateMoments?: true;
+	/** The events that can lose the page and that a handler cancels, or that send a form through the runtime, from inside an `@if`, `@try` or `@for` row of this module or of a component it renders. */
+	readonly blockCancels?: ReadonlyArray<string>;
 	/** A component of this module resolves a shared() instance that outlives the page, itself or through a component it renders. */
 	readonly liveShared?: true;
+	/** A page of this module can hold a shared() definition: of this module, or of one it renders a component of. */
+	readonly holdsShared?: true;
 	readonly render: {
 		readonly version: 1;
 		readonly components: ReadonlyArray<{
@@ -886,20 +894,34 @@ export type ModuleGraphInterfaceArtifact = {
 			readonly rejectingHandlers?: true;
 			/** This component or one it renders has an `onIdle` record. */
 			readonly idleRecords?: true;
+			/** This component or one it renders handles a field's `input` or `change`. */
+			readonly editRecords?: true;
 			/** This component or one it renders carries an `overlay` mark. */
 			readonly overlayRecords?: true;
 			/** This component or one it renders has a `@pending`. */
 			readonly pendingArms?: true;
+			/** This component or one it renders has a @try without a `@pending`. */
+			readonly blockingTry?: true;
 			/** This component or one it renders has an @if, @switch or @try, or may have one. */
 			readonly blocks?: true;
 			/** This component or one it renders has an `attach` or `onVisible`. */
 			readonly behaviorRecords?: true;
+			/** This component or one it renders has an `attach` in a `@for` row. */
+			readonly rowBehaviors?: true;
 			/** This component or one it renders has an `attach` or `onVisible` that calls one of its props. */
 			readonly behaviorCallbacks?: true;
 			/** This component or one it renders has an element with onBeforeUpdate, onAfterUpdate or onBeforeRemove. */
 			readonly updateMoments?: true;
+			/** The events that can lose the page and that a handler of this component or one it renders cancels, or that send a form through the runtime. */
+			readonly cancels?: ReadonlyArray<string>;
+			/** The events inside an `@if`, `@try` or `@for` row that this component or one it renders hands to a prop; `*` for one named after the prop. */
+			readonly blockRelays?: ReadonlyArray<string>;
+			/** The events of `cancels` that sit inside such a block of this component or one it renders. */
+			readonly blockCancels?: ReadonlyArray<string>;
 			/** This component or one it renders resolves a shared() instance that outlives the page. */
 			readonly liveShared?: true;
+			/** This component's module, or the module of one it renders, has a shared() definition, or may have one. */
+			readonly holdsShared?: true;
 			/** This component or one it renders has an async value the page asks its own address for after a save. */
 			readonly asksPage?: true;
 			/** This component or one it renders resolves a subtree-scoped shared() instance: a widget. */
@@ -1104,7 +1126,15 @@ export type ModuleGraphInterfaceElementCount = number | 'unknown';
  * importer that cannot see a component's tree must refuse rather than assume -
  * an unseen chunk could hold a boundary, so `'unknown'` outranks `'branches'`.
  */
-export type ModuleAsyncPlanes = { readonly async?: true; readonly held?: true; readonly chain?: true };
+export type ModuleAsyncPlanes = {
+	readonly async?: true;
+	readonly held?: true;
+	readonly chain?: true;
+	/** A @try holds one without a `@pending`, and waits for it. */
+	readonly blocking?: true;
+	/** A component hands a sync computed the page does not send to a child that has async values. */
+	readonly unsent?: true;
+};
 
 export type ModuleGraphInterfaceConstructReach =
 	| 'free'
@@ -1170,6 +1200,8 @@ export type SemanticSharedReturnProperty =
 			readonly sourceSpan?: SourceSpan;
 			/** Written `async`, so the inlined body is an async function. */
 			readonly async?: true;
+			/** Where the factory's own functions the source holds a copy of stand. */
+			readonly usedSpans?: ReadonlyArray<SourceSpan>;
 			/** Names the body reads that nothing in its own file binds, so they are globals wherever the body is copied. */
 			readonly globalNames?: ReadonlyArray<string>;
 			/** Names the body reads that are declared in the `shared()` factory around it. */
@@ -1377,6 +1409,8 @@ export type SemanticBranchSite = {
 	readonly armTestExpressions?: ReadonlyArray<SemanticExpression | null>;
 	// An `@else if` chain or a non-literal-case `@switch` answers its arm index here, evaluated in place of `testSource`.
 	readonly armIndexSource?: string;
+	/** An `@else if` chain inside another branch's arm: its index has no answer while that arm is off. */
+	readonly insideArm?: true;
 	// The test reads an enclosing row's item, whose name shadows a graph binding.
 	readonly testReadsRowItem?: true;
 	// The innermost keyed @for whose row holds the site: each row takes its own arm.
@@ -1606,7 +1640,12 @@ export type SemanticGraphDiagnostic = CompilerDiagnostic & {
 		| 'MARKLESS_ALLOW_REASON_REQUIRED'
 		| 'MARKLESS_ALLOW_STALE'
 		| 'MARKLESS_CALL_WRITES_ASSUMED'
-		| 'MARKLESS_ROW_VALUE_LOCAL_UNFOLLOWED';
+		| 'MARKLESS_ROW_VALUE_LOCAL_UNFOLLOWED'
+		| 'MARKLESS_SHARED_SETTER_UNSUPPORTED'
+		| 'MARKLESS_SHARED_THIS_UNSUPPORTED'
+		| 'MARKLESS_SHARED_IMPORT_UNKNOWN'
+		| 'MARKLESS_SHARED_METHOD_IN_MARKUP'
+		| 'MARKLESS_SHARED_RETURNS_TWICE';
 	// The external TSUI parser fails before the graph pass runs; that diagnostic carries phase 'parse'.
 	readonly phase: 'parse' | 'semantic-graph' | 'sync-policy';
 	readonly passId: 'tsrx-semantic-graph';
@@ -3262,6 +3301,8 @@ export type BoundSymbolResolverRow = {
 	>;
 	// The base symbol reads or writes a page-space node (`shared:`, `storage:`), which no instance path qualifies.
 	readonly touchesPageSpaceGraph?: true;
+	// The base symbol reads element() handles: its component's own, or only those of a widget.
+	readonly readsElementHandle?: 'own' | 'shared';
 	// An attach behavior: its result is its cleanup, so nothing waits for the callbacks it runs.
 	readonly behavior?: true;
 	readonly componentEdgePath: ReadonlyArray<string>;
@@ -3489,6 +3530,8 @@ export type ExtractedCaptureSymbol = {
 	// storage slot). A composing module that instance-scopes it must ask the
 	// runtime which space an id belongs to instead of prefixing the path.
 	readonly touchesPageSpaceGraph?: true;
+	/** Whose element() handles the symbol reads. For its component's own, a composer has to say which instance it runs in; a widget's are named by the widget. */
+	readonly readsElementHandle?: 'own' | 'shared';
 	/** A handler or callback in a keyed row of its own component: its event brings that row's item, and no item of a row around the component. */
 	readonly inOwnRow?: true;
 	/** Where the symbol's component sits below the edge that binds it, for a claim a child republished from its own child. */

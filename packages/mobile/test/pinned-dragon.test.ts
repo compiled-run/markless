@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, afterEach, beforeEach, describe, expect, test } from 'vitest';
-import { ensurePinnedDragon, pinnedDragonDir, prepareDragonDir, WORKTREE_LOCK, WORKTREE_LOCK_STALE_MS } from '../src/style-export.ts';
+import { ensurePinnedDragon, pinnedDragonDir, prepareDragonDir, WORKTREE_LOCK, WORKTREE_LOCK_STALE_MS } from '../src/style/export.ts';
 
 const scratch = mkdtempSync(join(tmpdir(), 'pinned-dragon-'));
 afterAll(() => rmSync(scratch, { recursive: true, force: true }));

@@ -94,3 +94,104 @@ export function Shelf() @{
 	expect(child.moduleGraphInterface.asyncPlanes).toEqual({ async: true });
 	expect(parent.moduleGraphInterface.asyncPlanes).toEqual({ async: true });
 });
+
+const block =(inner: string, pending = '') => `@try {
+		<div>${inner}</div>
+	}${pending} @catch (error) {
+		<p>{error.message}</p>
+	}`;
+const PENDING = ` @pending {
+		<p>Loading</p>
+	}`;
+
+test('only a @try that holds one without @pending names the plane that waits for it', async () => {
+	const values = `
+	const mug = computed(async () => ({ name: 'mug' }));
+	const price = computed(async () => ({ euros: 4 }));`;
+	const planesOf = async (markup: string) => (await compile(`${values}\n	<main>${markup}</main>`)).planes;
+	expect(await planesOf(block(`{mug.name}${block('{price.euros}')}`, PENDING))).toEqual({ async: true, blocking: true });
+	expect(await planesOf(block(`{mug.name}${block('{price.euros}', PENDING)}`))).toEqual({ async: true });
+	expect(await planesOf(`${block('{mug.name}', PENDING)}${block('{price.euros}')}`)).toEqual({ async: true });
+});
+
+test('a @try around a component of another file waits for the @try without @pending in it', async () => {
+	const child = await compileTsrxModule({
+		filename: 'src/Price.tsui',
+		source: `import { computed } from '@markless/core';
+
+export function Price() @{
+	const price = computed(async () => ({ euros: 4 }));
+	${block('{price.euros}')}
+}
+`,
+		symbols: [],
+	});
+	const parentPlanes = async (markup: string) =>
+		(
+			await compileTsrxModule({
+				filename: 'src/Shelf.tsui',
+				source: `import { computed } from '@markless/core';
+import { Price } from './Price.tsui';
+
+export function Shelf() @{
+	const mug = computed(async () => ({ name: 'mug' }));
+	<section>${markup}</section>
+}
+`,
+				symbols: [],
+				importedModuleInterfaces: { './Price.tsui': child.moduleGraphInterface },
+			})
+		).moduleGraphInterface.asyncPlanes;
+	expect(child.moduleGraphInterface.asyncPlanes).toEqual({ async: true });
+	expect(await parentPlanes(block('{mug.name}<Price />', PENDING))).toEqual({ async: true, blocking: true });
+	expect(await parentPlanes(`${block('{mug.name}', PENDING)}<Price />`)).toEqual({ async: true });
+});
+
+// The page sends no value for a computed only a child's prop reads. Content the child loads later derives it, with code only such a page names.
+test('a computed handed to a child with async values names the plane for values the page does not send', async () => {
+	const child = await compileTsrxModule({
+		filename: 'src/Ticket.tsui',
+		source: `import { computed } from '@markless/core';
+
+export function Ticket({ address }: { readonly address: string }) @{
+	const job = computed(async () => ({ title: 'Job' }));
+	@try {
+		<a href={address}>{job.title}</a>
+	} @pending {
+		<i>Loading</i>
+	}
+}
+
+export function Plain({ address }: { readonly address: string }) @{
+	<a href={address}>Open</a>
+}
+`,
+		symbols: [],
+	});
+	const page = async (body: string, imported = child.moduleGraphInterface) =>
+		(
+			await compileTsrxModule({
+				filename: 'src/Page.tsui',
+				source: `import { computed, state } from '@markless/core';
+import { Ticket } from './Ticket.tsui';
+
+export function Page() @{
+	let open = state('7');
+	const address = computed(() => '/jobs?open=' + open);
+	${body}
+}
+`,
+				symbols: [],
+				importedModuleInterfaces: { './Ticket.tsui': imported },
+			})
+		).moduleGraphInterface.asyncPlanes;
+
+	expect(child.moduleGraphInterface.asyncPlanes).toEqual({ async: true });
+	expect(await page('<main><Ticket address={address} /></main>')).toEqual({ async: true, unsent: true });
+	// Sent as it is: a state, a fixed text, or a computed shown only beside the child.
+	expect(await page('<main><Ticket address={open} /></main>')).toEqual({ async: true });
+	expect(await page('<main><p>{address}</p><Ticket address="/jobs" /></main>')).toEqual({ async: true });
+	// A child without async values settles nothing.
+	const { asyncPlanes: _planes, ...still } = child.moduleGraphInterface;
+	expect(await page('<main><Ticket address={address} /></main>', still)).toBeUndefined();
+});

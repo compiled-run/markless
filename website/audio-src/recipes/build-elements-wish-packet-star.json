@@ -1,0 +1,20 @@
+{
+	"event": "build-elements-wish-packet-star",
+	"range": [300, 900],
+	"takes": [
+		{
+			"take": "a",
+			"says": "A short real sparkle of little chimes as the printed eye opens and the star drops onto the card; one recording per variation, fading out by about 650 ms",
+			"vary": { "pitch": 0.6, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/462095.mp3@0+680", "freesound/462096.mp3@0+700", "freesound/584244.mp3@170+680"],
+					"filters": [{ "type": "highpass", "freq": 500 }],
+					"env": { "points": [[0, 1], [300, 0.7], [680, 0]] },
+					"gain": 0
+				}
+			],
+			"bus": { "tail": -46, "fade": 60 }
+		}
+	]
+}

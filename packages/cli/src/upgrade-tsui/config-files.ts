@@ -5,9 +5,12 @@ import {
 	applyEdits,
 	OLD_ENDING,
 	REMOVED_PACKAGE,
+	REMOVED_PLUGIN,
+	REMOVED_PLUGINS,
 	renamedAlias,
 	renamedGlob,
 	renamedPackage,
+	renamedPackageSpecifier,
 	renamedVersion,
 	type Edit,
 } from './endings.ts';
@@ -29,19 +32,23 @@ const MAPPER = '{ "package": "@markless/compiler", "extensions": [".tsui"] }';
 const OLD_EXTENSION = 'tsrx.tsrx-vscode-plugin';
 const NEW_EXTENSION = 'compiled.tsui';
 const CLOSING_TAGS = 'tsrx.autoClosingTags.enabled';
-// The postinstall script `npm create markless` wrote into apps inside a workspace.
-const LINT_SETUP = 'node -e "import(\'@tsrx/oxc/compat\').then((oxc) => oxc.setupCompatibility())"';
-const DEPENDENCY_LISTS = [
+/** The first TypeScript that reads pages through a content mapper is 7.1. */
+export const TYPESCRIPT_VERSION = '7.1.2';
+const INSTALLED_LISTS = [
 	['dependencies'],
 	['devDependencies'],
 	['peerDependencies'],
 	['optionalDependencies'],
+] as const;
+const DEPENDENCY_LISTS = [
+	...INSTALLED_LISTS,
 	['peerDependenciesMeta'],
 	['overrides'],
 	['resolutions'],
 	['pnpm', 'overrides'],
 ] as const;
 
+type DependencyList = (typeof DEPENDENCY_LISTS)[number];
 type Rewrite = (source: string, path: string, resolve: Resolver) => ConfigResult;
 
 /** How each kind of config file changes; a file no rule knows is only read for mentions. */
@@ -67,7 +74,8 @@ export function configRewrite(path: string): Rewrite | undefined {
 const json =
 	(rewrite: (source: string, tree: Node, path: string, resolve: Resolver) => string): Rewrite =>
 	(source, path, resolve) => {
-		if (!source.includes('tsrx') && !source.includes('TSRX')) return { text: source };
+		if (!/tsrx/i.test(source) && !REMOVED_PLUGINS.some((name) => source.includes(name)))
+			return { text: source };
 		const tree = jsonTree(source);
 		return tree
 			? { text: rewrite(source, tree, path, resolve) }
@@ -85,7 +93,25 @@ function inSteps(
 }
 
 function rewriteTsconfig(source: string): string {
+	const hadPlugin = pluginEntries(jsonTree(source)!).length > 0;
 	return inSteps(source, [
+		(tree, text) => {
+			const plugins = nodeAt(tree, 'compilerOptions', 'plugins');
+			const [first] = pluginEntries(tree);
+			if (!first) return [];
+			// With only our plugins in it, the whole list goes.
+			return pluginEntries(tree).length === plugins?.children?.length
+				? removeEntry(text, plugins.parent!)
+				: removeEntry(text, first);
+		},
+		(tree, text) => {
+			const [first] = pluginEntries(tree);
+			return first ? removeEntry(text, first) : [];
+		},
+		(tree) =>
+			hadPlugin && !nodeAt(tree, 'contentMappers')
+				? [{ start: tree.offset + 1, end: tree.offset + 1, text: firstEntry(source, tree) }]
+				: [],
 		(tree) =>
 			(nodeAt(tree, 'contentMappers')?.children ?? [])
 				.filter(readsOldEnding)
@@ -104,6 +130,19 @@ function rewriteTsconfig(source: string): string {
 			...propertiesOf(nodeAt(tree, 'compilerOptions', 'paths')).flatMap(renameGlobKey),
 		],
 	]);
+}
+
+const pluginEntries = (tree: Node): Node[] =>
+	(nodeAt(tree, 'compilerOptions', 'plugins')?.children ?? []).filter((entry) =>
+		REMOVED_PLUGINS.includes(String(nodeAt(entry, 'name')?.value)),
+	);
+
+/** The content mapper as the first entry of a tsconfig, with the file's own indentation. */
+function firstEntry(source: string, tree: Node): string {
+	const newline = source.includes('\r\n') ? '\r\n' : '\n';
+	const indent = /\n([ \t]+)\S/.exec(source)?.[1] ?? '\t';
+	const comma = tree.children?.length ? ',' : '';
+	return `${newline}${indent}"contentMappers": [${MAPPER}]${comma}`;
 }
 
 function readsOldEnding(mapper: Node): boolean {
@@ -204,7 +243,22 @@ function rewriteZedSettings(source: string, tree: Node): string {
 		const renamed = text === 'tsrx' ? 'tsui' : renamedGlob(text);
 		return renamed ? [replaceString(node, renamed)] : [];
 	});
-	return applyEdits(source, edits);
+	const globalPlugins = [
+		'lsp',
+		'vtsls',
+		'settings',
+		'vtsls',
+		'tsserver',
+		'globalPlugins',
+	] as const;
+	return inSteps(applyEdits(source, edits), [
+		(after, text) => {
+			const plugin = nodeAt(after, ...globalPlugins)?.children?.find(
+				(entry) => nodeAt(entry, 'name')?.value === REMOVED_PLUGIN,
+			);
+			return plugin ? removeEntry(text, plugin) : [];
+		},
+	]);
 }
 
 const LINT_LISTS = new Set([
@@ -228,17 +282,21 @@ function rewriteLintConfig(source: string, tree: Node): string {
 	return applyEdits(source, edits);
 }
 
-function rewritePackage(source: string, _: Node, path: string, resolve: Resolver): string {
+function rewritePackage(source: string, before: Node, path: string, resolve: Resolver): string {
+	const hadPlugin = INSTALLED_LISTS.some((list) => nodeAt(before, ...list, REMOVED_PLUGIN));
 	return inSteps(source, [
+		...DEPENDENCY_LISTS.map(
+			(list) => (tree: Node, text: string) => replacePlugin(tree, text, list),
+		),
+		(tree) => (hadPlugin ? INSTALLED_LISTS.flatMap((list) => newTypeScript(tree, list)) : []),
 		...DEPENDENCY_LISTS.map(
 			(list) => (tree: Node, text: string) => renameDependencies(text, nodeAt(tree, ...list)),
 		),
 		(tree) =>
 			propertiesOf(nodeAt(tree, 'scripts'))
-				.filter(({ value }) => value.value === LINT_SETUP)
-				.map(({ value }) =>
-					replaceString(value, LINT_SETUP.replace('@tsrx/oxc', '@markless/oxc')),
-				),
+				.map(({ value }) => ({ value, script: renamedScript(String(value.value)) }))
+				.filter(({ value, script }) => script !== value.value)
+				.map(({ value, script }) => replaceString(value, script)),
 		(tree) => {
 			const places = [
 				...[
@@ -261,6 +319,40 @@ function rewritePackage(source: string, _: Node, path: string, resolve: Resolver
 			]);
 		},
 	]);
+}
+
+/** A package.json script with the renamed packages and the TypeScript that replaced `markless-tsc`. */
+const renamedScript = (script: string) =>
+	script
+		.replace(/@tsrx\/[\w./-]+(?![\w./@-])/g, (name) => renamedPackageSpecifier(name) ?? name)
+		.replace(/(?<=^|[\s;&|(])markless-tsc(?=$|[\s;&|)])/g, 'tsc --runExternalCode');
+
+/** Puts `@markless/compiler` in the plugin's place, or takes the plugin out where the compiler is known already. */
+function replacePlugin(tree: Node, text: string, list: DependencyList): Edit[] {
+	const plugin = propertiesOf(nodeAt(tree, ...list)).find(({ key }) => key === REMOVED_PLUGIN);
+	if (!plugin) return [];
+	const has = (name: string) =>
+		INSTALLED_LISTS.map((each) => nodeAt(tree, ...each, name)).find(Boolean);
+	const version = [has('@markless/core'), has('@markless/router'), plugin.value]
+		.map((node) => String(node?.value))
+		.find((spec) => /^[~^]?\d/.test(spec));
+	const isInstalled = INSTALLED_LISTS.some((each) => each === list);
+	if (!isInstalled || !version || has('@markless/compiler'))
+		return removeEntry(text, plugin.node);
+	const { offset, length } = plugin.node;
+	return [
+		{
+			start: offset,
+			end: offset + length,
+			text: `"@markless/compiler": ${JSON.stringify(version)}`,
+		},
+	];
+}
+
+function newTypeScript(tree: Node, list: DependencyList): Edit[] {
+	const node = nodeAt(tree, ...list, 'typescript');
+	const old = /^([~^]?)[1-6](?:\.|$)/.exec(String(node?.value));
+	return node && old ? [replaceString(node, old[1]! + TYPESCRIPT_VERSION)] : [];
 }
 
 function renamePaths(node: Node | undefined, path: string, resolve: Resolver): Edit[] {

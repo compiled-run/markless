@@ -16,10 +16,12 @@
 	"sideEffects": false,
 	"exports": {
 		".": "./src/index.ts",
+		"./client": "./src/client.ts",
 		"./vite": "./src/vite/index.ts",
 		"./vite/runtime/create-route-discovery": "./src/vite/runtime/create-route-discovery.ts",
 		"./vite/runtime/mdx-route": "./src/vite/runtime/mdx-route.ts",
 		"./vite/runtime/create-server-entry": "./src/vite/runtime/create-server-entry.ts",
+		"./vite/runtime/page-fetch": "./src/vite/runtime/page-fetch.ts",
 		"./vite/runtime/request-handler": "./src/vite/runtime/request-handler.ts",
 		"./vite/runtime/cached-request-handler": "./src/vite/runtime/cached-request-handler.ts",
 		"./vite/route-href": "./src/vite/entries/route-href.ts",
@@ -31,6 +33,10 @@
 			".": {
 				"types": "./dist/index.d.ts",
 				"default": "./dist/index.js"
+			},
+			"./client": {
+				"types": "./dist/client.d.ts",
+				"default": "./dist/client.js"
 			},
 			"./vite": {
 				"types": "./dist/vite.d.ts",
@@ -47,6 +53,10 @@
 			"./vite/runtime/create-server-entry": {
 				"types": "./dist/vite/runtime/create-server-entry.d.ts",
 				"default": "./dist/vite/runtime/create-server-entry.js"
+			},
+			"./vite/runtime/page-fetch": {
+				"types": "./dist/vite/runtime/page-fetch.d.ts",
+				"default": "./dist/vite/runtime/page-fetch.js"
 			},
 			"./vite/runtime/request-handler": {
 				"types": "./dist/vite/runtime/request-handler.d.ts",

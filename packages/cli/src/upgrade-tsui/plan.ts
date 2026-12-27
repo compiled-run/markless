@@ -1,13 +1,22 @@
 import { basename, dirname, join } from 'pathe';
 import { findCodeReferences, isCodeFile, isMdxFile, type MentionKind } from './code-references.ts';
 import { configRewrite, withGitAttributes } from './config-files.ts';
-import { applyEdits, NEW_ENDING, OLD_ENDING, REMOVED_PACKAGE, withNewEnding } from './endings.ts';
+import {
+	applyEdits,
+	NEW_ENDING,
+	OLD_ENDING,
+	oldNames,
+	REMOVED_PACKAGE,
+	REMOVED_PLUGIN,
+	withNewEnding,
+} from './endings.ts';
 import { loadTools, type Tools } from './installed-parser.ts';
 import { isRecord, readJson } from './json.ts';
 import type { ProjectFiles } from './project-files.ts';
 import { createResolver } from './resolver.ts';
 
-export type LeftKind = MentionKind | 'prose' | 'unread' | 'missing-compiler';
+export type LeftKind = MentionKind | 'file' | 'prose' | 'unread' | 'missing-compiler';
+export type LeftLine = { readonly line: number; readonly text: string };
 
 export type Change = {
 	/** Where the file is before the run. */
@@ -22,11 +31,14 @@ export type Plan = {
 	readonly moves: ReadonlyMap<string, string>;
 	readonly changes: readonly Change[];
 	/** What the run leaves alone, by the file's new path and its lines after the run. */
-	readonly left: ReadonlyMap<LeftKind, ReadonlyMap<string, readonly number[]>>;
+	readonly left: ReadonlyMap<LeftKind, ReadonlyMap<string, readonly LeftLine[]>>;
 	readonly problems: readonly string[];
+	/** The formatter covers the pages from now on, so they may need one run of it. */
+	readonly formatsPages: boolean;
 };
 
 const DECLARATION = '.d.ts';
+const PROSE_FILE = /(?:\.(?:mdx?|markdown|rst|txt)|(?:^|\/)(?:CHANGELOG|LICENSE|NOTICE|README))$/;
 
 /** The parser and MDX reader the project's own packages bring, wherever in the project they are installed. */
 export function toolsOf(root: string, { paths, texts }: ProjectFiles): Promise<Tools> {
@@ -47,17 +59,24 @@ export function planUpgrade(
 	const moves = planMoves(paths, problems);
 	const resolve = createResolver(texts, paths);
 	const changes: Change[] = [];
-	const left = new Map<LeftKind, Map<string, number[]>>();
-	const leave = (kind: LeftKind, path: string, lines: readonly number[]) => {
+	const left = new Map<LeftKind, Map<string, readonly LeftLine[]>>();
+	const leave = (kind: LeftKind, path: string, after: string, lines: readonly number[]) => {
 		if (!lines.length) return;
 		let files = left.get(kind);
 		if (!files) left.set(kind, (files = new Map()));
-		const shown = moves.get(path) ?? path;
+		const texts = after.split('\n');
 		files.set(
-			shown,
-			[...new Set([...(files.get(shown) ?? []), ...lines])].toSorted((a, b) => a - b),
+			moves.get(path) ?? path,
+			[...new Set(lines)].map((line) => ({ line, text: texts[line - 1]!.trim() })),
 		);
 	};
+	const leaveNames = (path: string, after: string) =>
+		leave(
+			PROSE_FILE.test(path) ? 'prose' : 'file',
+			path,
+			after,
+			linesOf(after, oldNames(after)),
+		);
 
 	const code = findCodeReferences({ files: texts, resolve, moves, tools });
 	for (const [path, before] of texts) {
@@ -70,14 +89,15 @@ export function planUpgrade(
 				leave(
 					kind,
 					path,
+					after,
 					linesOf(
 						before,
 						mentions.map((mention) => mention.offset),
 					),
 				);
 			}
-			if (found.broken && namedOffsets(after).length) leave('unread', path, [1]);
-			if (!isCodeFile(path)) leave('prose', path, linesOf(after, namedOffsets(after)));
+			if (found.broken && oldNames(after).length) leave('unread', path, after, [1]);
+			if (!isCodeFile(path)) leaveNames(path, after);
 			continue;
 		}
 		const result = configRewrite(path)?.(before, path, resolve) ?? { text: before };
@@ -86,13 +106,13 @@ export function planUpgrade(
 			continue;
 		}
 		if (result.text !== before) changes.push({ path, before, after: result.text });
-		leave('prose', path, linesOf(result.text, namedOffsets(result.text)));
+		leaveNames(path, result.text);
 		if (
 			basename(path) === 'package.json' &&
-			before.includes(REMOVED_PACKAGE) &&
+			[REMOVED_PACKAGE, REMOVED_PLUGIN].some((name) => before.includes(`"${name}"`)) &&
 			!hasCompiler(result.text)
 		)
-			leave('missing-compiler', path, [1]);
+			leave('missing-compiler', path, result.text, [1]);
 	}
 
 	const hasPages = moves.size > 0 || [...paths].some((path) => path.endsWith(NEW_ENDING));
@@ -104,7 +124,8 @@ export function planUpgrade(
 		if (known !== -1) changes.splice(known, 1);
 		if (after !== before) changes.push({ path, before, after });
 	}
-	return { moves, changes, left, problems };
+	const formatsPages = [...code.values()].some((result) => result.formatsPages);
+	return { moves, changes, left, problems, formatsPages };
 }
 
 function planMoves(paths: ReadonlySet<string>, problems: string[]): Map<string, string> {
@@ -134,12 +155,6 @@ function hasCompiler(manifest: string): boolean {
 			return isRecord(packages) && '@markless/compiler' in packages;
 		},
 	);
-}
-
-function namedOffsets(text: string): number[] {
-	return text.includes('tsrx')
-		? Array.from(text.matchAll(/\.tsrx(?![\w-])|@tsrx\/|"tsrx"/g), (match) => match.index)
-		: [];
 }
 
 function linesOf(text: string, offsets: readonly number[]): number[] {

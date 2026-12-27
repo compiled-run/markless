@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { compileTsrxModule } from '../../../../packages/compiler/src/index.ts';
 import { drawing } from './inspector.ts';
 import { EDGES, NODES, type NodeKey, PLAYER_SOURCE, reachOf, shownNodes } from './model.ts';
+import { compactArt } from '../ink/compact-path.ts';
 
 const sceneArt = drawing();
 const page = readFileSync(new URL('../../../pages/how-it-works/state-graph.mdx', import.meta.url), 'utf8');
@@ -71,7 +72,7 @@ describe('frozen art', () => {
 		const module = `// Written by inspector.test.ts from inspector.ts. Run the figure test with -u to refresh.
 import type { drawing } from './inspector.ts';
 
-export const art: ReturnType<typeof drawing> = ${JSON.stringify(sceneArt, null, '\t')};
+export const art: ReturnType<typeof drawing> = ${JSON.stringify(compactArt(sceneArt), null, '\t')};
 `;
 		await expect(module).toMatchFileSnapshot('./inspector.art.ts');
 	});

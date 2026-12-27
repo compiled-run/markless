@@ -10,6 +10,8 @@ export type ResumeArmRegistration = {
 	readonly settled: Promise<boolean>;
 	readonly holds: (node: unknown) => boolean;
 };
+// Arms and rows whose content shows before their records do.
+export type ArmRegisteringRoot = { readonly __marklessArmRegistering?: ReadonlySet<ResumeArmRegistration> };
 // `element<T[]>()` answers every live element it is bound to, in document
 // order; every other handle answers the one element or undefined.
 export type ResumeElementHandleValue =
@@ -61,6 +63,8 @@ export type ResumeDomElement = ResumeDomNode & {
 	// The arm each flipping branch shows, for rows written straight into an arm.
 	__marklessBranchArms?: Map<string, ResumeBranchArmEntry>;
 	__marklessShownAsyncArm?: (boundaryId: string) => ShownAsyncArm | undefined;
+	/** Set in debug builds: whether a @try has settled once. */
+	__marklessDebugSettledContent?: (boundaryId: string) => boolean;
 	// Set on a keyed row's root when its repeat wires the row: the items that row names, read at dispatch.
 	__marklessRowLocals?: () => Record<string, unknown>;
 	__marklessRepeatRows?: Map<string, () => ReadonlyArray<ResumeRowRoot>>;
@@ -96,6 +100,8 @@ export type ResumeBranchArmEntry = {
 	start?: ResumeDomComment;
 	end?: ResumeDomComment;
 	readonly listeners: Set<() => void>;
+	/** Keeps the items an arm being prepared was drawn from; the returned call hands them to the rows it is about to show. */
+	hold?: (arm: number | undefined) => () => void;
 };
 export type ResumeDomEvent = {
 	readonly type: string;
@@ -168,10 +174,13 @@ export type ResumeArmRange = Pick<ResumeAsyncBoundaryRecord, 'id' | 'startAnchor
 export type ResumeRowRoot = ResumeDomElement | ResumeDomComment;
 export type ResumeBehaviorRecord = ProtocolViewPayload['behaviors'][number];
 export type ResumeKeyedRepeatRecord = NonNullable<ProtocolViewPayload['keyedRepeats']>[number];
+/** A row's element, or what a ranged row holds between its comments. */
+export type ResumeRowContent = Pick<ResumeDomElement, 'nodeType' | 'childNodes'>;
+
 /** Wires the nested repeats inside one row a keyed repeat registered. */
 export type ResumeRepeatRowHook = (
 	repeat: ResumeKeyedRepeatRecord,
-	rowRoot: ResumeDomElement,
+	rowRoot: ResumeRowContent,
 	rowKey: unknown,
 	/** The element an arm-relative address names while the row shows that arm. */
 	armHost?: (at: ResumeKeyedRepeatRecord['rowEvents'][number]) => ResumeDomElement | undefined,

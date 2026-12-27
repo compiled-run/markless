@@ -165,7 +165,7 @@ export type RowComponentMintApi = {
 		repeat: ResumeKeyedRepeatRecord,
 		parent: ResumeDomElement,
 		live: Map<unknown, ResumeRowRoot>,
-		servedItems?: ReadonlyMap<unknown, readonly [unknown, number, unknown?]>,
+		servedItems?: Map<unknown, readonly [unknown, number, unknown?]>,
 		registerRow?: (rowRoot: ResumeRowRoot, rowKey: unknown, arms?: true) => void,
 	): Awaitable<() => Promise<void>>;
 };
@@ -265,18 +265,15 @@ export function marklessRowComponentMint(
 				if (repeat.rowComponent && rowGraph && rowHost && !renderData) pageSurface(repeat);
 				let wrapperRead: RowSlotReader | undefined;
 				const outer = outerRead(repeat);
-				const renderedFrom = (rowKey: unknown): RenderedFrom | undefined => {
-					const served = servedItems?.get(rowKey);
-					return (
-						rendered.get(rowKey) ??
-						(served && [served[0], served[1], outer && (repeat as NestedRecord).servedOuter])
-					);
-				};
+				// Rows the list took over as it was wired replace what it knew from the last time it was shown.
+				for (const [rowKey, [item, rowIndex]] of servedItems ?? [])
+					rendered.set(rowKey, [item, rowIndex, outer && (repeat as NestedRecord).servedOuter]);
+				servedItems?.clear();
 				const sameOuter = (from: RenderedFrom | undefined) => !outer || sameItem(from?.[2], outer, 0);
 				// A row that shows its index, or the row around it, is stale once that changes, even under the same item.
 				const current = (item: unknown, rowIndex: number) => {
 					const rowKey = rowKeyOf(item, repeat),
-						from = renderedFrom(rowKey);
+						from = rendered.get(rowKey);
 					return (
 						live.has(rowKey) &&
 						sameItem(from?.[0], item, 0) &&
@@ -340,7 +337,7 @@ export function marklessRowComponentMint(
 												if (!liveRow) return wait({ row: placeMintedRow(rowInput, after) });
 												const earlier = uncommitted.get(live)?.rows.get(rowKey);
 												const unregistered = !!earlier && (!earlier.place || earlier.unregistered);
-												const from = uncommitted.get(live)?.kept.get(liveRow)?.from ?? (earlier?.place ? earlier.from : renderedFrom(rowKey));
+												const from = uncommitted.get(live)?.kept.get(liveRow)?.from ?? (earlier?.place ? earlier.from : rendered.get(rowKey));
 												// A row that is one component and only moved changes only the props that read its index: a child with state follows them and keeps it.
 												const moved =
 													!unregistered &&
@@ -357,14 +354,13 @@ export function marklessRowComponentMint(
 																rowIndex: from?.[1] ?? rowIndex,
 																outer: from?.[2],
 															}),
-													(before) => marklessThen(before && from && !moved && withoutArms?.(rowInput, from, liveRow), (still) => {
+													(before) => marklessThen(before && from && !moved && withoutArms?.(rowInput, from, liveRow, before, after, rowWrites), (still) => {
 														rendered.set(rowKey, [itemCopy(item), rowIndex, itemCopy(outer)]);
-														const [was, now, shown] = still || [before, after];
 														const writes =
-															!unregistered && was && (moved ? [] : rowWrites(rowGraph, parent, repeat, was, now, liveRow, shown));
+															!unregistered && before && (moved ? [] : still ? still[1] : rowWrites(rowGraph, parent, repeat, before, after, liveRow));
 														if (writes) {
 															wait(undefined);
-															return marklessThen(followRowItem(rowInput, now, from?.[0]), (write) => {
+															return marklessThen(followRowItem(rowInput, still ? still[0] : after, from?.[0]), (write) => {
 																uncommittedOf(live).kept.set(liveRow, { from, writes: write ? [...writes, write] : writes });
 															});
 														}
@@ -543,15 +539,15 @@ type ComponentRowInput = {
 	readonly renders?: (owner: PrerenderDataSurface) => PrerenderDataSurface;
 };
 
-/** A row's old and new render without the arms that are drawn by themselves, and the nodes those arms show now. */
+/** A row's new render without the @if content that changes by itself, and what brings the rest of the row to it, if anything does. */
 export type RowWithoutArms = (
 	input: ComponentRowInput,
 	from: RenderedFrom,
 	live: ResumeRowRoot,
-) => Awaitable<
-	| readonly [before: RenderedComponentRow, after: RenderedComponentRow, shown: ReadonlyArray<ResumeDomNode>]
-	| undefined
->;
+	before: RenderedComponentRow,
+	after: RenderedComponentRow,
+	writesOf: typeof rowWrites,
+) => Awaitable<readonly [after: RenderedComponentRow, writes: ReturnType<typeof rowWrites>] | undefined>;
 
 // A wrapper slot that reads page state is answered by the owning component's reader, as a template row's is.
 function wrapperSlotReader(
@@ -579,6 +575,8 @@ function wrapperSlotValues(
 }
 
 type RenderedComponentRow = {
+	/** The markup already parsed, without what the comparison leaves out. */
+	readonly nodes?: ReadonlyArray<ResumeDomNode>;
 	readonly rowSegment: string;
 	readonly rendered: {
 		readonly html: string;
@@ -840,7 +838,7 @@ function rowWrites(
 ): Array<() => void> | undefined {
 	if (before.rendered.html === after.rendered.html) return [];
 	const parsed = (render: RenderedComponentRow) => {
-		const nodes = parseRowNodes(parent, repeat, render.rendered.html);
+		const nodes = render.nodes ?? parseRowNodes(parent, repeat, render.rendered.html);
 		const elements = rowElements(nodes);
 		return {
 			nodes,
@@ -876,18 +874,17 @@ function rowWrites(
 		(node, name) => !!own.get(node)?.size && (name === undefined || own.get(node)!.has(name)),
 		writes,
 	);
-	return rebuilds || (writes.length > 0 && !sameRecords(graph, before, after)) ? undefined : writes;
+	return rebuilds || (writes.length > 0 && !sameRecords(propCell, before, after)) ? undefined : writes;
 }
 
 // Whether everything the row registers beside its markup is the same for both items, but for the prop cell a kept row follows.
 function sameRecords(
-	graph: RuntimeGraph,
+	followed: ReturnType<typeof rowPropCell>,
 	before: RenderedComponentRow,
 	after: RenderedComponentRow,
 ): boolean {
-	const followed = rowPropCell(graph, after)?.graphNodeId;
 	const records = ({ rendered: { state, view } }: RenderedComponentRow) => [
-		state.cells.filter(({ graphNodeId }) => graphNodeId !== followed),
+		state.cells.filter(({ graphNodeId }) => graphNodeId !== followed?.graphNodeId),
 		// Its locators name the hosts of the arm it shows, so two arms of one shape still differ.
 		view,
 	];
@@ -1792,7 +1789,8 @@ async function deserializeGraphValue(payload: SerializedGraphPayload): Promise<u
  * carries that child's prefix on every host it declares, and the record's
  * `parentHostNodeId` is the same host spelled in page space. A projected repeat
  * is the exception: its parent host belongs to the CHILD it renders into, and
- * `ownerHostNodeId` is the owner-space host that question has to be asked of.
+ * `ownerHostNodeId` is the owner-space host that question has to be asked of. An
+ * owner whose root is that child has no host at all; the repeat's id still names it.
  */
 function ownerIdPrefix(
 	surface: PrerenderDataSurface,
@@ -1805,7 +1803,7 @@ function ownerIdPrefix(
 		if (hostNodeId.length <= longest.length) continue;
 		if (ownerHost.endsWith(hostNodeId)) longest = hostNodeId;
 	}
-	return longest ? ownerHost.slice(0, -longest.length) : '';
+	return longest ? ownerHost.slice(0, -longest.length) : (instanceScopeModule?.marklessInstancePath(repeat.id) ?? '');
 }
 
 export function parseRowNodes(

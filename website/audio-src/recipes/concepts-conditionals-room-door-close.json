@@ -1,0 +1,49 @@
+{
+	"event": "concepts-conditionals-room-door-close",
+	"range": [
+		250,
+		700
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Door shuts: a real light wooden door closing, the swing and its thud, about 450 ms, as the hero steps back out and the room goes",
+			"vary": {
+				"pitch": 1,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/873140.mp3@290+480"
+					],
+					"env": {
+						"points": [
+							[
+								0,
+								0.6
+							],
+							[
+								50,
+								1
+							],
+							[
+								300,
+								0.5
+							],
+							[
+								480,
+								0
+							]
+						]
+					},
+					"gain": 0
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 50
+			}
+		}
+	]
+}

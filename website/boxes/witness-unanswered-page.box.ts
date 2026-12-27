@@ -1,4 +1,5 @@
 import { box } from '@async/witness';
+import { unwatched } from '../../scripts/test-utils/unwatched-box.ts';
 
 const fixture = `<!doctype html><html><body>
 <button id="freeze">Freeze</button>
@@ -14,26 +15,26 @@ export default box(
 	{ name: 'a page that stops answering fails its assertion', tags: ['browser'], modes: ['dev'] },
 	async ({ pipeline, browser, expect }) => {
 		await pipeline.dev({
-			config: (config) => ({
-				...config,
-				server: { ...config.server, watch: null },
-				plugins: [
-					...(config.plugins ?? []),
-					{
-						name: 'unanswered-page-fixture',
-						configureServer: {
-							order: 'pre',
-							handler(server) {
-								server.middlewares.use((request, response, next) => {
-									if (request.url !== '/__unanswered-fixture') return next();
-									response.setHeader('Content-Type', 'text/html');
-									response.end(fixture);
-								});
+			config: (config) =>
+				unwatched({
+					...config,
+					plugins: [
+						...(config.plugins ?? []),
+						{
+							name: 'unanswered-page-fixture',
+							configureServer: {
+								order: 'pre',
+								handler(server) {
+									server.middlewares.use((request, response, next) => {
+										if (request.url !== '/__unanswered-fixture') return next();
+										response.setHeader('Content-Type', 'text/html');
+										response.end(fixture);
+									});
+								},
 							},
 						},
-					},
-				],
-			}),
+					],
+				}),
 		});
 		const page = await browser.visit('/__unanswered-fixture');
 		await page.click('#freeze', { timeoutMs: 3000 });

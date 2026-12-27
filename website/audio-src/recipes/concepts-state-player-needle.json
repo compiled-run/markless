@@ -1,0 +1,20 @@
+{
+	"event": "concepts-state-player-needle",
+	"range": [900, 1800],
+	"loudness": -6,
+	"takes": [
+		{
+			"take": "a",
+			"says": "Needle drop: a real stylus landing on a spinning record, then a moment of its crackle fading out under the bed; plays when Play starts the record",
+			"vary": { "pitch": 0.4, "gain": 0 },
+			"layers": [
+				{
+					"files": ["freesound/556722.mp3@80+1500", "freesound/556722.mp3@80+1300", "freesound/556722.mp3@80+1700"],
+					"filters": [{ "type": "highpass", "freq": 90 }],
+					"env": { "points": [[0, 1], [500, 1], [1300, 0.15], [1700, 0]] }
+				}
+			],
+			"bus": { "tail": -60, "fade": 120 }
+		}
+	]
+}

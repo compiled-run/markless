@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { CHECKS, drawing, HOME } from './checks.ts';
+import { compactArt } from '../ink/compact-path.ts';
 
 const art = drawing();
 const workflow = readFileSync(new URL('../../../../.github/workflows/ci.yml', import.meta.url), 'utf8');
@@ -14,7 +15,7 @@ describe('ci checks figure', () => {
 		const module = `// Written by ci.test.ts from checks.ts. Refresh with the figure tests and -u.
 import type { drawing } from './checks.ts';
 
-export const art: ReturnType<typeof drawing> = ${JSON.stringify(art, null, '\t')};
+export const art: ReturnType<typeof drawing> = ${JSON.stringify(compactArt(art), null, '\t')};
 `;
 		await expect(module).toMatchFileSnapshot('./checks.art.ts');
 	});

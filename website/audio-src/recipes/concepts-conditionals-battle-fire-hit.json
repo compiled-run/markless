@@ -1,0 +1,45 @@
+{
+	"event": "concepts-conditionals-battle-fire-hit",
+	"range": [
+		300,
+		800
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Fireball lands: a real fireball explosion, the burst and its tail, about 600 ms, as the orange star bursts on Sprig",
+			"vary": {
+				"pitch": 1,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/431174.mp3@0+650"
+					],
+					"env": {
+						"points": [
+							[
+								0,
+								1
+							],
+							[
+								350,
+								0.7
+							],
+							[
+								650,
+								0
+							]
+						]
+					},
+					"gain": 0
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 50
+			}
+		}
+	]
+}

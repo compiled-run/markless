@@ -1,6 +1,7 @@
+import type { FactoryLocal } from './shared-factory-locals.ts';
 import type { DeviceTargetFacts } from '../../artifacts.ts';
 import type { BuildTarget } from '@markless/serializer/native-device';
-import type { FunctionDeclaration, Node } from '@markless/yuku/yuku';
+import type { ClassDeclaration, ClassExpression, FunctionDeclaration, Node } from '@markless/yuku/yuku';
 import type { SourceSpan } from '../../diagnostics.ts';
 import type {
 	NativeFactCollectors,
@@ -22,6 +23,7 @@ import type {
 	ModuleGraphInterfaceArtifact,
 	SemanticModuleImport,
 	SemanticSharedDefinition,
+	SemanticStateClassInstance,
 	SemanticSharedCallbackBinding,
 	SemanticSharedCallbackInvocation,
 	SemanticSharedInstance,
@@ -150,6 +152,11 @@ export type FormCandidate = {
 	readonly leavesByDesign?: true;
 };
 
+export type AssignedClassInstance = SemanticStateClassInstance & {
+	/** The class, when this module declares it. */
+	readonly declaration: ClassDeclaration | ClassExpression | null;
+};
+
 export type WalkState = {
 	readonly filename: string;
 	readonly moduleId: string;
@@ -198,11 +205,14 @@ export type WalkState = {
 	readonly hostParents: Map<string, string>;
 	/** Components whose own markup holds an `attach`. */
 	readonly attachComponentNames: Set<string>;
+	readonly rowAttachComponentNames: Set<string>;
 	readonly behaviorCallbackComponentNames: Set<string>;
 	/** Template values already refused at their use site; the walk must not treat them as markup again. */
 	readonly handledTemplateValues: WeakSet<object>;
 	/** Analyzer symbol id of each state() declaration whose initializer holds a class instance, to its graph binding id. */
 	readonly stateClassBindings: Map<number, string>;
+	/** The class instances written to a state after it is created, by the state's graph node id. */
+	readonly assignedClassInstances: Map<string, ReadonlyArray<AssignedClassInstance>>;
 	currentComponentName: string | null;
 	currentComponentId: string | null;
 	/** Where the walked component's body starts: an offset its own names resolve from. */
@@ -242,6 +252,8 @@ export type WalkState = {
 	// The nearest `@try` with a `@catch` whose @try arm holds the current node.
 	currentCatchBoundaryId: string | null;
 	currentSharedDefinitionId: string | null;
+	/** What the shared() factory being walked declares. */
+	currentFactoryLocals: ReadonlyMap<string, FactoryLocal>;
 	// 'branch' is a plain `if` statement in the body; 'arm' is an @if/@switch arm, where a state() can be arm-local.
 	currentCreationSite: 'computed' | 'handler' | 'helper' | 'branch' | 'arm' | 'loop' | 'row' | null;
 	currentFunctionSite: 'computed' | 'handler' | 'helper' | null;
@@ -413,9 +425,11 @@ export function createWalkState(input: {
 		relayCancelRefusals: [],
 		hostParents: new Map(),
 		attachComponentNames: new Set(),
+		rowAttachComponentNames: new Set(),
 		behaviorCallbackComponentNames: new Set(),
 		handledTemplateValues: new WeakSet<object>(),
 		stateClassBindings: new Map(),
+		assignedClassInstances: new Map(),
 		currentComponentName: null,
 		currentComponentId: null,
 		currentComponentBodyStart: null,
@@ -437,6 +451,7 @@ export function createWalkState(input: {
 		currentAsyncArmHostNodeId: null,
 		currentCatchBoundaryId: null,
 		currentSharedDefinitionId: null,
+		currentFactoryLocals: new Map(),
 		currentCreationSite: null,
 		currentFunctionSite: null,
 		deferredComputedWrites: [],

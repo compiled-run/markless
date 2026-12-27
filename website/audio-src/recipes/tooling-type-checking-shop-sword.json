@@ -1,0 +1,40 @@
+{
+	"event": "tooling-type-checking-shop-sword",
+	"range": [
+		100,
+		450
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "The sword laid on the wooden counter or hung back on its pegs: a real machete set down on a wooden table (rsellick), a metal-on-wood clank, about 400 ms",
+			"vary": {
+				"pitch": 0.3,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/545549.mp3@620+400"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 120
+						}
+					],
+					"env": {
+						"attack": 1,
+						"hold": 150,
+						"decay": 230
+					},
+					"gain": 0
+				}
+			],
+			"bus": {
+				"tail": -50,
+				"fade": 30
+			}
+		}
+	]
+}

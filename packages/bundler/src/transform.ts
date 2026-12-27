@@ -1,7 +1,9 @@
 import { protocolGlobalEvent } from '@markless/serializer/protocol-global-events';
 import { factorRenderDataLiterals } from './render-data-literals.ts';
 import { dirname, isAbsolute, resolve } from 'pathe';
-import { parseSync, transformSync } from 'rolldown/utils';
+import { transformSync } from 'rolldown/utils';
+import { parse, walk, type Node, type Program } from '@markless/yuku/yuku';
+import { is } from '@markless/yuku/yuku/utils';
 import { sourceForModuleId } from './module-id.ts';
 import {
 	artifactChildCandidates,
@@ -213,37 +215,59 @@ async function fragmentCarriesTypeScript(code: string): Promise<boolean> {
 // A tree that will not parse as TypeScript is answered `true`, not `false`: the
 // verdict then belongs to the fail-closed strip, never to a silent pass-through.
 async function fragmentCarriesTypeScriptUncached(code: string): Promise<boolean> {
-	try {
-		const parsed = parseSync('markless-emitted.ts', code, { lang: 'ts' });
-		if ((parsed.errors?.length ?? 0) > 0) return true;
-		return carriesTypeScript(parsed.program);
-	} catch {
-		return true;
-	}
+	const { program, diagnostics } = parse(code, { lang: 'ts' });
+	return diagnostics.some(({ severity }) => severity === 'error') || carriesTypeScript(program);
 }
 
-// The node fields that spell TypeScript on a node type JavaScript also has;
-// every purely type-level node already answers to the `TS` type-name prefix.
-const TYPESCRIPT_FLAGS = ['declare', 'abstract', 'definite', 'override', 'accessibility'] as const;
+function carriesTypeScript(program: Program): boolean {
+	let found = false;
+	walk(program, {
+		enter(node, context) {
+			if (!isTypeScript(node)) return;
+			found = true;
+			context.stop();
+		},
+	});
+	return found;
+}
 
-function carriesTypeScript(node: unknown): boolean {
-	if (!node || typeof node !== 'object') return false;
-	if (Array.isArray(node)) return node.some((child) => carriesTypeScript(child));
-
-	const record = node as Record<string, unknown>;
-	if (typeof record.type === 'string' && record.type.startsWith('TS')) return true;
-	if (record.importKind === 'type' || record.exportKind === 'type') return true;
-	if (TYPESCRIPT_FLAGS.some((flag) => record[flag])) return true;
-	// `readonly` is TypeScript-only on a class member; an ordinary node never
-	// carries the field at all.
-	if (record.readonly === true) return true;
-	if (Array.isArray(record.implements) && record.implements.length > 0) return true;
-
-	for (const [key, value] of Object.entries(record)) {
-		if (key === 'type' || key === 'loc' || key === 'range' || key === 'parent') continue;
-		if (carriesTypeScript(value)) return true;
+function isTypeScript(node: Node): boolean {
+	if (node.type.startsWith('TS')) return true;
+	switch (node.type) {
+		case 'ImportDeclaration':
+		case 'ImportSpecifier':
+			return node.importKind === 'type';
+		case 'ExportNamedDeclaration':
+		case 'ExportAllDeclaration':
+		case 'ExportSpecifier':
+			return node.exportKind === 'type';
+		case 'VariableDeclaration':
+			return !!node.declare;
+		case 'VariableDeclarator':
+			return !!node.definite;
+		case 'ClassDeclaration':
+		case 'ClassExpression':
+			return !!(node.abstract || node.declare || node.implements?.length);
+		case 'MethodDefinition':
+			return !!(node.override || node.optional || node.accessibility);
+		case 'PropertyDefinition':
+		case 'AccessorProperty':
+			return !!(
+				node.declare ||
+				node.override ||
+				node.optional ||
+				node.definite ||
+				node.readonly ||
+				node.accessibility
+			);
+		case 'Identifier':
+		case 'ObjectPattern':
+		case 'ArrayPattern':
+		case 'AssignmentPattern':
+			return 'optional' in node && !!node.optional;
+		default:
+			return is.Function(node) && 'declare' in node && !!node.declare;
 	}
-	return false;
 }
 
 function typeStripError(moduleId: string, message: string): MarklessCompileError {
@@ -584,6 +608,8 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 		compiled.moduleGraphInterface.asyncPlanes,
 		compiled.payloadScripts.view,
 	);
+	const knowsShared = (compiled.payloadScripts.state.sharedDefinitions?.length ?? 0) > 0;
+	const holdsShared = knowsShared || compiled.moduleGraphInterface.holdsShared === true;
 	const hasLiveSharedState =
 		hasLiveSharedDefinitions(compiled.payloadScripts.state) ||
 		compiled.moduleGraphInterface.liveShared === true;
@@ -699,12 +725,16 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 		resolverId,
 		payloadState: compiled.payloadScripts.state,
 		asyncPlanes,
+		holdsShared,
 		payloadView: containerScopedResumeView(compiled.payloadScripts.view),
 		hasIdleEvents: compiled.moduleGraphInterface.idleRecords === true,
+		handlesEdits: compiled.moduleGraphInterface.editRecords === true,
 		rendersOverlay: compiled.moduleGraphInterface.overlayRecords === true,
 		rendersBehaviors: compiled.moduleGraphInterface.behaviorRecords === true,
+		rendersRowBehaviors: compiled.moduleGraphInterface.rowBehaviors === true,
 		behaviorCallbacks: compiled.moduleGraphInterface.behaviorCallbacks === true,
 		updateMoments: compiled.moduleGraphInterface.updateMoments === true,
+		blockCancels: compiled.moduleGraphInterface.blockCancels,
 		placedBlocks: compiled.moduleGraphInterface.placedBlocks === true,
 		streamsArms: compiled.moduleGraphInterface.pendingArms === true,
 		runtimeDemandMap: compiled.runtimeDemandMap,
@@ -871,12 +901,16 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 							resolverId,
 							payloadState: compiled.payloadScripts.state,
 							asyncPlanes,
+							holdsShared,
 							payloadView: containerScopedResumeView(compiled.payloadScripts.view),
 							hasIdleEvents: compiled.moduleGraphInterface.idleRecords === true,
+							handlesEdits: compiled.moduleGraphInterface.editRecords === true,
 							rendersOverlay: compiled.moduleGraphInterface.overlayRecords === true,
 							rendersBehaviors: compiled.moduleGraphInterface.behaviorRecords === true,
+							rendersRowBehaviors: compiled.moduleGraphInterface.rowBehaviors === true,
 							behaviorCallbacks: compiled.moduleGraphInterface.behaviorCallbacks === true,
 							updateMoments: compiled.moduleGraphInterface.updateMoments === true,
+							blockCancels: compiled.moduleGraphInterface.blockCancels,
 							placedBlocks: compiled.moduleGraphInterface.placedBlocks === true,
 							runtimeDemandMap: compiled.runtimeDemandMap,
 							executionLog: input.executionLog,
@@ -1065,6 +1099,7 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 					renderDataId,
 					environment: input.environment ?? 'lib',
 					rendersBehaviors: compiled.moduleGraphInterface.behaviorRecords === true,
+					rendersRowBehaviors: compiled.moduleGraphInterface.rowBehaviors === true,
 					behaviorCallbacks: compiled.moduleGraphInterface.behaviorCallbacks === true,
 					linkedRowSlotReaders: importedRowSlotReaders(input.importedModuleInterfaces),
 					linkedRowComponents: importedRowComponentMints(input.importedModuleInterfaces),
@@ -1110,6 +1145,8 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 					hasComputedState: compiled.payloadScripts.state.computed.length > 0,
 					rosterDerivation,
 					asyncPlanes,
+					// A page drawn in the browser builds its graph before a child that knows the definition has loaded; a served page's resume module installs the code.
+					holdsShared: input.directCsr === true ? holdsShared : knowsShared,
 					hasOverlayMarks: compiled.runtimeDemandMap.payloadRecords.some(
 						(record) => record.kind === 'overlay',
 					),

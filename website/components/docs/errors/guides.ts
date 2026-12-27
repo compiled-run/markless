@@ -10,7 +10,7 @@ export type GuideSource = {
 };
 
 const CLASS_STATE_NOT_CAUGHT =
-	'What the build does not catch yet: an instance returned from a function or a static factory (`state(makeCart())`, `Cart.create()`), one nested in an array of arrays, inside an object in an array, behind a condition (`ok ? new Cart() : null`), as a Map value, under a computed key, made with `Object.create`, or assigned or pushed later in a handler (`cart = new Cart()`, `carts.push(new Cart())`). Those still build, then fail at server render or leave the page stale.';
+	'What the build does not catch yet: an instance returned from a function or a static factory (`state(makeCart())`, `Cart.create()`), one nested in an array of arrays, inside an object in an array, behind a condition (`ok ? new Cart() : null`), as a Map value, under a computed key, or made with `Object.create`. Those still build, then fail at server render or leave the page stale. An instance a handler puts in state (`cart = new Cart()`, `carts.push(new Cart())`) builds, and changing its fields updates the page.';
 
 export const guides: Readonly<Record<string, GuideSource>> = {
 	MARKLESS_SHARED_SUBTREE_ROOT_MISSING: {
@@ -95,7 +95,7 @@ export const guides: Readonly<Record<string, GuideSource>> = {
 	},
 	MARKLESS_STATE_CLASS_METHOD_CALL: {
 		summary: 'Code calls a method on a class instance held in state.',
-		what: `Markless cannot see what a method changes through \`this\`, so the page would not update, and a method named like a Map or Set method (\`add\`, \`set\`) is not treated as one. This comes with the refusal of the instance itself. ${CLASS_STATE_NOT_CAUGHT}`,
+		what: `Markless cannot see what a method changes through \`this\`, so the page would not update, and a method named like a Map or Set method (\`add\`, \`set\`) is not treated as one. For an instance in the starting value, this comes with the refusal of the instance itself. For one a handler puts in state (\`cart = new Cart()\`), only a method that changes the instance is refused: one that only reads works. A class from another file is checked by the method's name alone, so \`cart.fill()\` on it can still build and leave the page stale. ${CLASS_STATE_NOT_CAUGHT}`,
 		how: 'Turn the method into a function that takes the plain data, called as `add(cart, 1)`, or build the instance inside the handler and write the fields you need back to state.',
 	},
 	MARKLESS_STATE_CLASS_METHOD_UNBOUND: {
@@ -496,9 +496,25 @@ export const guides: Readonly<Record<string, GuideSource>> = {
 		before: [
 			"import { shared, state } from '@markless/core';",
 			'',
-			"export const menu = shared(() => state({ open: false }), { scope: 'widget' });",
+			'export const menu = shared(',
+			'\t() => {',
+			'\t\tconst status = state({ open: false });',
+			'\t\treturn status;',
+			'\t},',
+			"\t{ scope: 'widget' },",
+			');',
 		],
-		example: ["export const menu = shared(() => state({ open: false }), { scope: 'subtree' });"],
+		example: [
+			"import { shared, state } from '@markless/core';",
+			'',
+			'export const menu = shared(',
+			'\t() => {',
+			'\t\tconst status = state({ open: false });',
+			'\t\treturn status;',
+			'\t},',
+			"\t{ scope: 'subtree' },",
+			');',
+		],
 	},
 	MARKLESS_SERIALIZE_UNSUPPORTED_VALUE: {
 		summary: 'State holds a value that Markless cannot send from the server to the browser.',

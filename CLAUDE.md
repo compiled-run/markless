@@ -27,13 +27,18 @@ Do the work at runtime only when deciding at build time is seriously impractical
 Markless does not depend on Node, in apps or at build time. Code in `packages/*/src` imports no `node:` module and uses no Node global (`process`, `Buffer`, `__dirname`).
 In the bundler and router, do not read or write the disk yourself: get modules through `this.load` and `this.resolve`, keep build facts in memory or in the bundle, and hand output to Vite with `this.emitFile` and `generateBundle`. `this.fs` is no way out: it is Node's `fs` under another name and throws in Rolldown's browser build. For the rest use web standards (`URL`, `crypto.subtle`, `CompressionStream`) and `pathe` for paths.
 Work that only makes a build faster, such as extra processes, threads or a cache on disk, may use the host's own features behind one small host file, and a build without that file gives the same output.
-Older files still import `node:`; add no new ones, and remove the import when you change such a file if the replacement is in scope. Tests, scripts and the `create-markless` command may use Node. An experimental Vite or Rolldown API is fine; a deprecated one is not.
+No file is exempt: the ones that still import `node:` are being cleaned now, and a change that touches one finishes it. Tests, scripts and the `create-markless` command may use Node. An experimental Vite or Rolldown API is fine; a deprecated one is not.
 
-## Strict types, above all for syntax trees
+## Strict types
 
-A syntax tree keeps the types its parser gives it: Yuku's `Node` and its members, with the TSUI nodes `@markless/yuku` adds. Narrow on `node.type` and let the compiler check each field.
-Never describe a node with a home-made shape such as `{ type?: string; [key: string]: unknown }`, and never cast one with `as unknown as`. Write a union of literal names where a value has a known set of values, not `string`. `unknown` is for data from outside, checked once where it enters.
-Older code still has loose trees (`AnyNode` in the compiler, `Syntax` in the bundler): add no new uses, and type what you change. A cast that has to stay says why in one line.
+Write the type that is true, so that a typo or a wrong field fails the typecheck. In `packages/*/src`:
+
+- No `any`, no `as unknown as`, no `[key: string]: unknown` shape for data whose fields are known. A cast that has to stay says why in one line.
+- A value with a known set of values is a union of literals, not `string`. States that exclude each other are a union of shapes, not a set of optional fields.
+- `unknown` is for data from outside, checked once where it enters; after that check it has a real type.
+- A type another package owns is imported from it: the browser's own `Element` and `Event`, the protocol's records, Yuku's nodes. Never write a second version by hand.
+
+No file is exempt. Before changing code that reads a syntax tree (compiler, analyzer, bundler, router's Vite plugin), read `docs/rules/syntax-trees.md`.
 
 ## No library-specific code in the framework
 

@@ -1,17 +1,18 @@
-// A calendar page beside its View Source, sharing colours: the Booked line with its value and view entry, each day button with its event. Press a day and only then does the click code arrive.
+// A calendar page beside its View Source, sharing colours: the Booked line with its value and view entry, each day button with its event. The click code downloads with the page and runs on the first press.
 import { computed, state } from '@markless/core';
 import { describeDay, NOTES, START_DAY, START_SAID } from './model.ts';
 import { art } from './source.art.ts';
+import { THINGS } from '../../docs/sound.ts';
 
 export default function SourceAnatomy() @{
 	let day = state<number>(START_DAY);
-	let fetched = state(false);
+	let ran = state(false);
 	let said = state(START_SAID);
 	let hover = state('');
 	const caption = computed(() => NOTES[hover] ?? 'Hover the page or its source, then press a day.');
 	const pick = (next: number) => {
-		const first = !fetched;
-		fetched = true;
+		const first = !ran;
+		ran = true;
 		day = next;
 		said = describeDay(next, first);
 	};
@@ -25,7 +26,7 @@ export default function SourceAnatomy() @{
 			if (event.key === 'ArrowLeft') pick(day === 13 ? 15 : day - 1);
 			if (event.key === 'Escape') {
 				day = START_DAY;
-				fetched = false;
+				ran = false;
 				hover = '';
 				said = START_SAID;
 			}
@@ -54,9 +55,9 @@ export default function SourceAnatomy() @{
 					<h3 class="month" data-key="heading">March</h3>
 					<p class="booked" data-key="booked">Booked: March {day}</p>
 					<div class="days" data-key="day" role="group" aria-label="Pick a day; left and right arrows move it, Escape starts again">
-						<button type="button" class="day" aria-pressed={day === 13 ? 'true' : 'false'} onClick={() => pick(13)}>13</button>
-						<button type="button" class="day stage" aria-pressed={day === 14 ? 'true' : 'false'} onClick={() => pick(14)}>14</button>
-						<button type="button" class="day" aria-pressed={day === 15 ? 'true' : 'false'} onClick={() => pick(15)}>15</button>
+						<button type="button" class="day" data-sound={THINGS.paperTap} aria-pressed={day === 13 ? 'true' : 'false'} onClick={() => pick(13)}>13</button>
+						<button type="button" class="day stage" data-sound={THINGS.paperTap} aria-pressed={day === 14 ? 'true' : 'false'} onClick={() => pick(14)}>14</button>
+						<button type="button" class="day" data-sound={THINGS.paperTap} aria-pressed={day === 15 ? 'true' : 'false'} onClick={() => pick(15)}>15</button>
 					</div>
 				</div>
 			</div>
@@ -66,11 +67,11 @@ export default function SourceAnatomy() @{
 					<span class="name">calendar</span>
 					<span class="type">document</span>
 				</p>
-				<p class="row chunk" data-key="chunk" data-on={fetched ? 'yes' : 'no'}>
+				<p class="row chunk" data-key="chunk" data-on={ran ? 'yes' : 'no'}>
 					<span class="name">chunk-….js</span>
 					<span class="type">click code</span>
 				</p>
-				<p class="row empty" data-on={fetched ? 'no' : 'yes'}>no code yet</p>
+				<p class="row empty" data-key="chunk">{ran ? 'ran on the first press' : 'downloaded, not run yet'}</p>
 			</div>
 		</div>
 		<div class="ink-card sheet">
@@ -89,7 +90,7 @@ export default function SourceAnatomy() @{
 			the server sent: the heading, the Booked line and a button with an m:on attribute, then two data blocks. markless/state holds
 			the values, state:day is 13. markless/view says who does what: element h3's click runs symbol:0, and element h2 shows state:day.
 			The Booked line, its value and its view entry share one colour; the day buttons and their event share another; the heading is
-			plain HTML. Press a day: only then does one small chunk of click code appear in the network panel.
+			plain HTML. The network panel lists a small chunk of click code, downloaded while the page loaded. Press a day: only then does it run.
 		</figcaption>
 		<p class="sr" aria-live="polite">{said}</p>
 		<style>
@@ -238,12 +239,11 @@ export default function SourceAnatomy() @{
 
 			.chunk {
 				background: color-mix(in oklch, var(--day) 55%, transparent);
-				transition: opacity 300ms ease;
+				transition: background 300ms ease;
 			}
 
-			.chunk[data-on='no'],
-			.empty[data-on='no'] {
-				display: none;
+			.chunk[data-on='no'] {
+				background: none;
 			}
 
 			.empty {

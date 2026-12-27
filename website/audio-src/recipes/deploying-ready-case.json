@@ -1,0 +1,41 @@
+{
+	"event": "deploying-ready-case",
+	"range": [
+		60,
+		220
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "A game box lands on the library shelf: one plastic clack from a real recording of DVD cases being handled (Tigermave), about 140 ms",
+			"vary": {
+				"pitch": 0.4,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/69493.mp3@6000+150",
+						"freesound/69493.mp3@10400+160",
+						"freesound/69493.mp3@14950+150"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 120
+						}
+					],
+					"env": {
+						"attack": 1,
+						"hold": 70,
+						"decay": 70
+					}
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 20
+			}
+		}
+	]
+}

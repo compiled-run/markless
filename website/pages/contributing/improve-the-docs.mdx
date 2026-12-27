@@ -2,79 +2,580 @@ import Subtitle from '../../components/docs/subtitle.tsui';
 import InkCards from '../../components/docs/ink-cards.tsui';
 import SubtitlesNotes from '../../components/figures/docs-guide/subtitles-notes.tsui';
 import DocsExplorerFigure from '../../components/figures/docs-guide/explorer-figure.tsui';
-import CompareFigure from '../../components/figures/docs-guide/compare-figure.tsui';
+import PuzzleFigure from '../../components/figures/improve-the-docs-puzzle/puzzle.tsui';
 import PageMeta from '../../components/page-meta.tsui';
 import SiteNavbar from '../../components/docs/navbar/site-navbar.tsui';
 import Sidebar from '../../components/docs/sidebar.tsui';
+import Collapsible from '../../components/docs/collapsible.tsui';
 
 <SiteNavbar />
 <Sidebar />
 
 # Improve the docs
 
-<PageMeta time="3 min" assumes="nothing" />
+<PageMeta time="4 min" assumes="nothing" />
 
-<Subtitle text="This site is a Markless app in website/, and every page is one file you can open, change and preview." />
+<Subtitle text="Every page on this site is one file you can change and preview." />
 
 ```bash title="terminal"
 pnpm install
 pnpm docs:dev
 ```
 
-**`pnpm install`** sets up the repo once, and **`pnpm docs:dev`** serves the site at the address it prints. Edit a page and it updates as you save.
+**`pnpm install`** sets up the repo once. **`pnpm docs:dev`** starts the site at the address it prints. Save a page's file and the page updates.
 
 ## Any size of help counts
 
-A fixed typo is welcome. So is a clearer sentence, a missing example, or a whole new figure. You don't need to know Markless well; if a page confused you, that's exactly the page to fix.
+A fixed typo, a clearer sentence or a missing example each make a page better. You don't need to know Markless well.
 
-## Readers come here to see how things work
+<PuzzleFigure />
 
-People already get text answers from AI. They open the docs to *see* the idea move. So every idea gets a picture they can play with, and only a few words around it.
+A page that confused you is the best page to fix.
 
 ## A page's path is its address
 
-A *page file* is an `.mdx` file in `website/pages/`. Move `state.mdx`, or click it to rename it:
+Each docs page is an `.mdx` file in `website/pages/`. Press a folder to move `state.mdx` there, or press the file to rename it.
 
 <DocsExplorerFigure />
 
-A new page also needs an entry in `website/nav.ts`.
+A new page also needs an entry in `website/nav.ts`, so it shows in the sidebar.
 
 ## Every page has the same shape
 
-Open `pages/start/reading-tsui.mdx` beside your page and match it:
+A reader who has learned one page knows where to look on the next. Open `website/pages/start/reading-tsui.mdx` beside your page and match its shape:
 
-- a plain title, then a subtitle that says what the thing is
+- a plain title, then a subtitle that says what the thing does
 - a small, real example first, with its parts in **bold**
-- headings that state an idea, not "Overview"
-- a `<Code>` block the reader can change and break
+- headings that say an idea, not "Overview"
 
-Press **CC** to see a textbook column, one of the visuals a page can use:
+## Every idea gets something to play with
 
-<SubtitlesNotes />
+Readers open the docs to see an idea work, so each one gets a toy with one line that teaches. Tap to run, swipe up or press ↑ to jump a gap, and swipe down or press ↓ to duck a washing line.
+
+<Code bleed resultSize={40} lines={12} entry="roof-run.tsui" steps={[{ label: 'Run 100 m. Jump the gaps, duck the washing lines.', shows: '100 m' }, { label: 'Make it faster: in style.css, change `--beat: 0.5s` to `0.35s`.', source: '--beat: 0.35s' }, { label: 'Try breaking it: delete `state<Move>(` and its `)`, so `move` is a plain variable.', fails: 'MARKLESS_HANDLER_READS_RENDER_LOCAL' }]}>
+```tsui title="roof-run.tsui"
+import { state } from '@markless/core';
+import { Rooftops } from './rooftops.tsui';
+import {
+	after, check, crashed, pressed,
+	type Move,
+} from './run.ts';
+
+export default function RoofRun() @{
+	let move = state<Move>('ready');
+	let meters = state(0);
+
+	function control(event: Event) {
+		move = pressed(event, move);
+		if (move === 'ready') meters = 0;
+	}
+
+	function nextRoof() {
+		move = check(move, meters + 10);
+		if (!crashed(move)) meters += 10;
+	}
+
+	const land = () => (move = after(move));
+
+	<section
+		class="roof-run" data-move={move}
+		tabIndex={0} aria-label="Roof run"
+		onPointerDown={control}
+		onPointerUp={control}
+		onKeyDown={control}
+		onTransitionEnd={nextRoof}
+		onAnimationEnd={land}
+	>
+		<Rooftops move={move} meters={meters} />
+	</section>
+}
+```
+```tsui title="rooftops.tsui"
+import {
+	near, say, tileAt, type Move,
+} from './run.ts';
+
+type Props = { move: Move; meters: number };
+
+export function Rooftops({
+	move,
+	meters,
+}: Props) @{
+	<div
+		class="city"
+		style={{ '--meters': meters }}
+	>
+		@for (const x of near(meters); key x) {
+			<i
+				class="roof"
+				data-tile={tileAt(x)}
+				style={{ '--x': x }}
+			/>
+		}
+		<i class="courier" />
+		<i class="cap" />
+		<output>{say(move, meters)}</output>
+	</div>
+}
+```
+```ts title="run.ts"
+export type Move =
+	| 'ready' | 'run' | 'jump' | 'duck'
+	| 'fall' | 'fallen' | 'snag' | 'snagged';
+
+type Tile = 'roof' | 'tank' | 'gap' | 'line';
+
+// Ten meters a letter, then round again:
+// - a roof, T a roof with a water tank,
+// G a gap, L a washing line.
+const course = '---T-G--L-T-G-L--GT--L-G--LT-L-G';
+
+const tiles: Record<string, Tile> = {
+	'-': 'roof', T: 'tank', G: 'gap', L: 'line',
+};
+
+export function tileAt(meters: number): Tile {
+	const at = (meters / 10) % course.length;
+	return tiles[course[at] ?? '-'] ?? 'roof';
+}
+
+// One roof behind him and five ahead.
+export const near = (meters: number) =>
+	[-1, 0, 1, 2, 3, 4, 5].map(
+		(ahead) => meters + ahead * 10,
+	);
+
+// The roof he reaches decides if he makes it.
+export function check(move: Move, at: number) {
+	const tile = tileAt(at);
+	if (tile === 'gap' && move !== 'jump') {
+		return 'fall';
+	}
+	if (tile === 'line' && move !== 'duck') {
+		return 'snag';
+	}
+	return move;
+}
+
+export const crashed = (move: Move) =>
+	move === 'fall' || move === 'snag';
+
+const ends: Partial<Record<Move, Move>> = {
+	jump: 'run', duck: 'run',
+	fall: 'fallen', snag: 'snagged',
+};
+
+export const after = (move: Move) =>
+	ends[move] ?? move;
+
+let downAt = 0;
+
+// A tap, a swipe up, Space or the up arrow
+// jumps; a swipe down or the down arrow ducks.
+function asked(event: Event): Move | null {
+	if (event instanceof PointerEvent) {
+		if (event.type === 'pointerdown') {
+			downAt = event.clientY;
+			return null;
+		}
+		const down = event.clientY - downAt > 20;
+		return down ? 'duck' : 'jump';
+	}
+	if (!(event instanceof KeyboardEvent)) {
+		return null;
+	}
+	if (event.key === 'ArrowDown') return 'duck';
+	if (event.key === 'ArrowUp') return 'jump';
+	return event.key === ' ' ? 'jump' : null;
+}
+
+export function pressed(
+	event: Event,
+	move: Move,
+): Move {
+	const wanted = asked(event);
+	if (!wanted) return move;
+	event.preventDefault();
+	if (move === 'ready') return 'run';
+	if (move === 'fallen') return 'ready';
+	if (move === 'snagged') return 'ready';
+	return move === 'run' ? wanted : move;
+}
+
+export function say(move: Move, meters: number) {
+	if (move === 'ready') return 'Tap to run';
+	if (move === 'fallen') {
+		return `Fell at ${meters} m`;
+	}
+	if (move === 'snagged') {
+		return `Washed out at ${meters} m`;
+	}
+	return `${meters} m`;
+}
+```
+```css title="style.css"
+/* The scene is 240 x 240 units: the roofs'
+   top edge at y 150, the courier at x 32. */
+@property --at {
+	syntax: '<number>';
+	inherits: true;
+	initial-value: 0;
+}
+
+@property --pose {
+	syntax: '<integer>';
+	inherits: false;
+	initial-value: 0;
+}
+
+.roof-run {
+	--beat: 0.5s;
+	--u: calc(100cqw / 240);
+	container-type: inline-size;
+	position: relative;
+	display: block;
+	aspect-ratio: 1;
+	overflow: clip;
+	background-image:
+		url(/examples/ink/itd-run-sky.svg);
+	background-size: 100% 62.5%;
+	background-repeat: no-repeat;
+	font-family: 'Shantell Sans', sans-serif;
+	cursor: pointer;
+	user-select: none;
+	-webkit-user-select: none;
+	-webkit-tap-highlight-color: transparent;
+	touch-action: manipulation;
+	outline: none;
+}
+
+.roof-run:focus-visible {
+	outline: 2px solid var(--pink);
+	outline-offset: -3px;
+}
+
+.roof-run:is(
+	[data-move='run'],
+	[data-move='jump'],
+	[data-move='duck']
+) {
+	touch-action: none;
+}
+
+.roof-run .city {
+	--at: var(--meters);
+	position: absolute;
+	inset: 0;
+}
+
+/* While he runs, the roofs slide one roof a
+   beat, and each slide's end is the next. */
+.roof-run:not([data-move='ready']) .city {
+	--at: calc(var(--meters) + 10);
+	transition: --at var(--beat) step-end;
+}
+
+.roof-run .city::before {
+	content: '';
+	position: absolute;
+	inset: 0 0 37.5% 0;
+	background-image:
+		url(/examples/ink/itd-run-skyline.svg);
+	background-size: calc(480 * var(--u)) 100%;
+	background-position-x:
+		calc(var(--at) * -1.2 * var(--u));
+	background-repeat: repeat-x;
+	opacity: 0.6;
+}
+
+.roof-run .roof,
+.roof-run .courier,
+.roof-run .cap {
+	position: absolute;
+	background-repeat: no-repeat;
+}
+
+/* Five roofs, 60 x 160 each: plain, a water
+   tank, a gap, a washing line, and that line
+   once its shorts are on his face. */
+.roof-run .roof {
+	top: calc(90 * var(--u));
+	left: calc(32 * var(--u));
+	width: calc(60.5 * var(--u));
+	height: calc(160 * var(--u));
+	translate:
+		calc((var(--x) - var(--at)) * 6 * var(--u))
+		0;
+	background-image:
+		url(/examples/ink/itd-run-roofs.svg);
+	background-size: 500% 100%;
+}
+
+.roof-run [data-tile='tank'] {
+	background-position-x: 25%;
+}
+
+.roof-run [data-tile='gap'] {
+	background-position-x: 50%;
+}
+
+.roof-run [data-tile='line'] {
+	background-position-x: 75%;
+}
+
+/* The third roof is the one under him. */
+.roof-run:is(
+	[data-move='snag'],
+	[data-move='snagged']
+) .roof:nth-child(3) {
+	background-position-x: 100%;
+}
+
+/* His sheet, 60 x 70 a pose: ready, four
+   strides, jump, slide, look down, drop,
+   shorts in the face, flat on his back. */
+.roof-run .courier {
+	--pose: 0;
+	top: calc(84 * var(--u));
+	left: calc(32 * var(--u));
+	width: calc(60 * var(--u));
+	height: calc(70 * var(--u));
+	background-image:
+		url(/examples/ink/itd-run-courier.svg);
+	background-size: 1100% 100%;
+	background-position-x:
+		calc(var(--pose) * 10%);
+}
+
+.roof-run[data-move='run'] .courier {
+	--pose: 1;
+}
+
+.roof-run[data-move='jump'] .courier {
+	--pose: 5;
+	translate: 0 calc(-36 * var(--u));
+	animation: roof-run-hold
+		calc(var(--beat) * 1.6);
+}
+
+.roof-run[data-move='duck'] .courier {
+	--pose: 6;
+	animation: roof-run-hold
+		calc(var(--beat) * 1.6);
+}
+
+.roof-run[data-move='fall'] .courier {
+	animation: roof-run-gone 0.9s forwards;
+}
+
+.roof-run[data-move='fallen'] .courier {
+	visibility: hidden;
+}
+
+.roof-run:is(
+	[data-move='snag'],
+	[data-move='snagged']
+) .courier {
+	--pose: 10;
+	translate: calc(-10 * var(--u)) 0;
+}
+
+.roof-run[data-move='snag'] .courier {
+	animation: roof-run-snag 0.8s;
+}
+
+/* His cap, left on the ledge. */
+.roof-run .cap {
+	top: calc(140.5 * var(--u));
+	left: calc(27 * var(--u));
+	width: calc(24 * var(--u));
+	height: calc(12 * var(--u));
+	background-image:
+		url(/examples/ink/itd-run-cap.svg);
+	background-size: 100% 100%;
+	opacity: 0;
+}
+
+.roof-run[data-move='fallen'] .cap {
+	opacity: 1;
+}
+
+@keyframes roof-run-hold {
+	to { opacity: 1; }
+}
+
+@keyframes roof-run-gone {
+	0%, 40% { --pose: 7; }
+	41%, 90% { --pose: 8; opacity: 1; }
+	100% { --pose: 8; opacity: 0; }
+}
+
+@keyframes roof-run-snag {
+	0%, 35% { --pose: 9; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.roof-run:not([data-move='ready']) .city {
+		transition-timing-function: linear;
+	}
+
+	.roof-run[data-move='run'] .courier {
+		animation: roof-run-stride var(--beat)
+			steps(4) infinite;
+	}
+
+	.roof-run[data-move='jump'] .courier {
+		translate: 0 0;
+		animation-name: roof-run-leap;
+	}
+
+	.roof-run[data-move='fall'] .courier {
+		animation-name: roof-run-fall;
+		animation-timing-function: ease-in;
+	}
+
+	.roof-run[data-move='snag'] .courier {
+		animation-name: roof-run-knock;
+	}
+
+	.roof-run:is(
+		[data-move='fall'],
+		[data-move='fallen']
+	) .cap {
+		animation: roof-run-cap 1.9s both;
+	}
+}
+
+@keyframes roof-run-stride {
+	from { --pose: 1; }
+	to { --pose: 5; }
+}
+
+@keyframes roof-run-leap {
+	from {
+		animation-timing-function: ease-out;
+	}
+	50% {
+		translate: 0 calc(-40 * var(--u));
+		animation-timing-function: ease-in;
+	}
+}
+
+@keyframes roof-run-fall {
+	0%, 40% {
+		--pose: 7;
+		translate: 0 0;
+		clip-path: inset(-50%);
+	}
+	41% {
+		--pose: 8;
+		translate: 0 0;
+		clip-path: inset(-50% 20%);
+	}
+	100% {
+		--pose: 8;
+		translate: 0 calc(170 * var(--u));
+		clip-path: inset(-50% 20%);
+	}
+}
+
+@keyframes roof-run-knock {
+	0%, 35% { --pose: 9; translate: 0 0; }
+}
+
+/* Off his head as he drops, onto the ledge. */
+@keyframes roof-run-cap {
+	0%, 19% {
+		opacity: 0;
+		translate: calc(21 * var(--u))
+			calc(-56 * var(--u));
+	}
+	20% {
+		opacity: 1;
+		translate: calc(21 * var(--u))
+			calc(-56 * var(--u));
+		animation-timing-function: ease-out;
+	}
+	35% {
+		translate: calc(18 * var(--u))
+			calc(-70 * var(--u));
+		rotate: -25deg;
+	}
+	55% {
+		translate: calc(6 * var(--u))
+			calc(-46 * var(--u));
+		rotate: 20deg;
+	}
+	75% {
+		translate: calc(12 * var(--u))
+			calc(-22 * var(--u));
+		rotate: -15deg;
+	}
+	90% {
+		translate: calc(2 * var(--u))
+			calc(-3 * var(--u));
+		rotate: 8deg;
+	}
+	to { opacity: 1; }
+}
+
+.roof-run output {
+	position: absolute;
+	top: calc(6 * var(--u));
+	left: calc(10 * var(--u));
+	color: var(--ink);
+	font-size: calc(13 * var(--u));
+	font-weight: 700;
+}
+```
+</Code>
+
+The line that teaches is `let move = state<Move>('ready')`. Each press changes `move`, and the page shows the courier in that pose.
+
+Under the toy, **steps** ask the reader to play it, change it and break it. Each one ticks when the reader does it.
+
+<Collapsible sprite="bulb" summary="How do I write the steps under a <Code> block?">
+
+Give `<Code>` a `steps` list. Each step has a `label` and one check, and ticks when that check passes:
+
+```mdx title="improve-the-docs.mdx"
+<Code steps={[
+  { label: 'Run 100 m.', shows: '100 m' },
+  { label: 'Make it faster…', source: '--beat: 0.35s' },
+  { label: 'Try breaking it…',
+    fails: 'MARKLESS_HANDLER_READS_RENDER_LOCAL' },
+]}>
+```
+
+- **`shows`** ticks when the result shows exactly that text.
+- **`source`** ticks when the reader's edit puts that text in the code.
+- **`fails`** ticks when the build stops with that error code.
+
+</Collapsible>
 
 ## A good figure plays
 
-Hover each sketch, then click the knight:
+A figure shows one idea on the real thing, and it answers when the reader touches it. Press **CC**:
 
-<CompareFigure />
+<SubtitlesNotes />
 
-The chess board is a real object you can move. The boarding pass made readers decode stamps first, so it was redrawn. See the real chess figure on [Resuming](/how-it-works/resuming).
+Each press rewrites only the line marked 1. The notes name the code that does it.
 
 <InkCards cards={[
-	{ icon: 'bulb', name: 'One idea', line: 'One belief per figure, and two or three objects to show it.' },
-	{ icon: 'wrench', name: 'The real thing', line: 'Draw the editor, terminal or page itself when one exists. No counters.' },
-	{ icon: 'click', name: 'Playable', line: 'Hover, drag, keys and touch all answer, with one small surprise that teaches.' },
-	{ icon: 'pencil', name: 'Words under it', line: 'Captions sit under the drawing, never on it. A reader gets it in two seconds.' },
+	{ icon: 'bulb', name: 'One idea', line: 'One idea per figure, and two or three objects to show it.' },
+	{ icon: 'wrench', name: 'The real thing', line: 'Draw the editor, terminal or page itself when one exists.' },
+	{ icon: 'palette', name: 'Painted', line: 'Any other scene gets solid color edge to edge and one big subject.' },
+	{ icon: 'click', name: 'Playable', line: 'Hover, tap and keys each start one short motion. Nothing moves before that.' },
 ]} />
 
-Before you draw, write four lines: what the reader must believe, the objects, the one action and what changes, and the wrong idea it prevents. The `markless-anatomy` skill in `.ruler/skills/` has the full recipe.
+The `markless-anatomy` skill in `.ruler/skills/` has the full recipe.
 
 ## Write like you're talking to a friend
 
 - Plain words, short sentences, and "you".
+- One or two sentences before a demo. Say the rest after it, about what the reader just saw.
 - Define a word the first time you use it.
-- No error codes in sentences; a live example shows them.
-- Cards or a short list, not a table, unless it's a lookup grid.
+- No tables or error codes in the text. A short list or cards instead.
 
 ## Spotted a missing picture?
 
@@ -82,7 +583,7 @@ Open an issue, even if you can't draw it. Paste these four lines and fill them i
 
 ```text title="issue"
 Page:      /concepts/computed
-Believe:   the total follows the price without being told
+Believe:   the total updates when the price changes
 Objects:   a price tag and a receipt
 Change:    drag the price; only the total moves
 ```
@@ -93,7 +594,9 @@ Check your page in light and dark, wide and phone-sized. Then run the checks:
 
 ```bash title="terminal"
 pnpm --dir website run typecheck
-pnpm ci:local --fast
+pnpm ci:local --affected
 ```
 
-Open a pull request. Macroscope, the review bot, leaves its findings; answer each one. When the checks are green, it joins the merge queue. [Your first PR](/contributing/first-pr) walks through it.
+The first checks the types in the site's files. The second runs the checks GitHub runs on every pull request, with only the tests your change can reach.
+
+Then open a pull request, your change sent for review. Macroscope, the review bot, leaves comments, and each one needs a fix or a reply. [Your first PR](/contributing/first-pr) walks through it.

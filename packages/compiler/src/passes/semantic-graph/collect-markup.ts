@@ -130,7 +130,7 @@ type CollectionContext = {
 	restName: string | null;
 	// The value of the `<select>` being emitted, which its options are matched against.
 	selectValue: MarkupValue | null;
-	readonly nestedLocalSource: ((expression: Node) => string | null) | null;
+	readonly nestedLocalSource: ((expression: Node, inRow: boolean) => string | null) | null;
 	readonly nativeFacts: NativeFactsHandle | null;
 	/** `@if` chains the build's target constants decide: the kept arm is emitted in place, the others not at all. */
 	readonly foldedIfs: ReadonlyMap<Node, number | null>;
@@ -180,7 +180,7 @@ export function collectSemanticMarkup(input: {
 	readonly moduleId: string;
 	readonly graph: MutableSemanticGraphArtifact;
 	readonly hostIds: WeakMap<object, string>;
-	readonly nestedLocalSource?: (expression: Node) => string | null;
+	readonly nestedLocalSource?: (expression: Node, inRow: boolean) => string | null;
 	readonly nativeFacts?: NativeFactsHandle | null;
 	readonly foldedIfs?: ReadonlyMap<Node, number | null>;
 	readonly foldedTexts?: ReadonlyMap<Node, string>;
@@ -1517,9 +1517,9 @@ function expressionResidue(
 	if (residue.kind !== 'authored-expression' || residue.source !== source) return residue;
 	// No computed stands behind it, so the render writes the object's CSS text itself.
 	const styleSource =
-		attributeName === 'style' ? styleObjectCssSource(expression, context) : null;
+		attributeName === 'style' ? styleObjectCssSource(expression, context, repeat !== null) : null;
 	if (styleSource !== null) return { kind: 'authored-expression', source: styleSource };
-	const inlined = context.nestedLocalSource?.(expression);
+	const inlined = context.nestedLocalSource?.(expression, repeat !== null);
 	return inlined ? { kind: 'authored-expression', source: inlined } : residue;
 }
 
@@ -1703,11 +1703,15 @@ function staticStyleObjectCss(
 	return lowering?.kind === 'static' ? lowering.css : null;
 }
 
-function styleObjectCssSource(expression: Node, context: CollectionContext): string | null {
+function styleObjectCssSource(
+	expression: Node,
+	context: CollectionContext,
+	inRow: boolean,
+): string | null {
 	const lowering = styleObjectLowering(
 		expression,
 		context,
-		(value) => context.nestedLocalSource?.(value) ?? null,
+		(value) => context.nestedLocalSource?.(value, inRow) ?? null,
 	);
 	return lowering?.kind === 'dynamic' ? lowering.expressionSource : null;
 }

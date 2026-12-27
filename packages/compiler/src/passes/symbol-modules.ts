@@ -1135,14 +1135,17 @@ function unresolvedGraphReferences(
 					: {}),
 			}));
 
-		// A module binding of the same name hides the gap: the copy would read that one instead.
+		// A module binding of the same name, or a local of the handler a method is copied into, hides the gap: the copy would read that one instead.
 		const factoryLocals = factoryLocalsOf(symbol, semanticGraph).filter(
 			(name) =>
 				!functionLocals.has(name) &&
 				!graphNames.has(name) &&
 				!aliasNames.has(name) &&
 				!sharedInstanceNames.has(name) &&
-				(free.has(name) || moduleDeclaredNames.has(name) || moduleImportNames.has(name)),
+				(free.has(name) ||
+					moduleDeclaredNames.has(name) ||
+					moduleImportNames.has(name) ||
+					copiesSharedMethods(symbol)),
 		);
 		if (factoryLocals.length > 0)
 			return [
@@ -1205,7 +1208,11 @@ function unresolvedGraphReferences(
 	});
 }
 
-/** The factory locals a symbol's `shared()` code reads: a method copied into a handler, or a computed of the factory. */
+function copiesSharedMethods(symbol: PlannedSymbol | undefined): boolean {
+	return symbol?.kind === 'event-handler' || symbol?.kind === 'callback-prop' || symbol?.kind === 'behavior';
+}
+
+/** The factory locals a symbol's `shared()` code reads: a method copied into a handler, or a computed or start value of the factory. */
 function factoryLocalsOf(
 	symbol: PlannedSymbol | undefined,
 	semanticGraph: SymbolModulesInput['semanticGraph'],
@@ -1213,7 +1220,12 @@ function factoryLocalsOf(
 	if (symbol?.kind === 'event-handler' || symbol?.kind === 'callback-prop')
 		return symbol.inlinedFactoryLocals ?? [];
 	if (symbol?.kind === 'behavior') return symbol.graphAccess?.inlinedFactoryLocals ?? [];
-	if (symbol?.kind !== 'sync-computed-derive' && symbol?.kind !== 'async-computed-runner') return [];
+	if (
+		symbol?.kind !== 'sync-computed-derive' &&
+		symbol?.kind !== 'async-computed-runner' &&
+		symbol?.kind !== 'state-initializer'
+	)
+		return [];
 	return semanticGraph?.graphBindings.find(({ id }) => id === symbol.graphNodeId)?.factoryLocals ?? [];
 }
 
@@ -1321,15 +1333,16 @@ function unresolvedGraphReferenceDiagnostic(
 
 function factoryLocalReferenceDiagnostic(reference: UnresolvedGraphReference): SymbolModulesDiagnostic {
 	const name = reference.name;
+	const reader = reference.kind === 'state-initializer' ? 'start value' : 'method or computed';
 	return {
 		code: SYMBOL_MODULE_UNRESOLVED_GRAPH_REFERENCE_CODE,
 		severity: 'error',
 		phase: 'public-render',
 		passId: 'symbol-modules',
 		artifactKeys: ['symbolModules'],
-		title: `A shared() method or computed reads "${name}", a local of the shared() callback`,
+		title: `A shared() ${reader} reads "${name}", a local of the shared() callback`,
 		message: `The emitted ${reference.kind} module for ${reference.symbolId} runs code of a shared() callback that reads "${name}", a local of that callback. The callback itself does not run again in the browser, so "${name}" has no value there.`,
-		why: 'A method or computed of a shared() definition runs in the browser from state, props of its call and module values. A plain local of the callback exists only while the callback runs.',
+		why: 'A method, computed or start value of a shared() definition runs in the browser from state, props of its call and module values. A plain local of the callback exists only while the callback runs.',
 		suggestions: [
 			{
 				message: `Move "${name}" to module scope if it never changes, or keep it in state() if it does.`,
@@ -7172,20 +7185,29 @@ function asyncIfAwaited(fn: FunctionNode): FunctionNode {
 	return awaits ? { ...fn, async: true } : fn;
 }
 
+function passesStateTo(
+	call: CallExpression,
+	passedTo: NonNullable<LoweredStateWrite['passedTo']>,
+	source: string,
+): boolean {
+	const argument = call.arguments[passedTo.argumentIndex];
+	return (
+		!!argument &&
+		valueNodeText(argument, source) === passedTo.argument &&
+		valueNodeText(call.callee, source) === passedTo.callee
+	);
+}
+
 // The call runs as authored, then each path it wrote is marked changed before the handler reads on.
 function passedStateCallNode(node: Node, rewrite: EventHandlerRewrite): Expression | null {
 	const chain = node.type === 'ChainExpression' ? node : null;
 	const call = chain ? chain.expression : node;
 	if (call.type !== 'CallExpression') return null;
-	const args = call.arguments;
 	const claimed = new Set<string>();
 	const writes = (rewrite.symbol.writes ?? []).filter((write) => {
 		const passedTo = write.passedTo;
 		if (!passedTo || rewrite.claimedWrites.has(write)) return false;
-		const argument = args[passedTo.argumentIndex];
-		if (!argument || valueNodeText(argument, rewrite.source) !== passedTo.argument)
-			return false;
-		if (valueNodeText(call.callee, rewrite.source) !== passedTo.callee) return false;
+		if (!passesStateTo(call, passedTo, rewrite.source)) return false;
 		const key = `${passedTo.argumentIndex}:${write.graphNodeId}:${JSON.stringify(write.path)}:${JSON.stringify(write.row?.itemPath ?? null)}`;
 		if (claimed.has(key)) return false;
 		claimed.add(key);
@@ -8200,7 +8222,11 @@ function eventWriteArgumentNodes(node: CallExpression, rewrite: EventHandlerRewr
  * every value routed here was already falling through to the read rewrite.
  */
 function eventWriteValueNode(node: Expression, rewrite: EventHandlerRewrite): Expression {
-	if (hasNode(node, isFunctionNode) || containsWriteExpression(node))
+	if (
+		hasNode(node, isFunctionNode) ||
+		containsWriteExpression(node) ||
+		containsRecordedCall(node, rewrite)
+	)
 		return rewriteEventHandlerNode(node, undefined, rewrite);
 
 	return (
@@ -8222,6 +8248,21 @@ function containsWriteExpression(root: Node): boolean {
 	return hasNode(
 		root,
 		({ type }) => type === 'AssignmentExpression' || type === 'UpdateExpression',
+	);
+}
+
+// Whether a value changes state by a call or a `delete`, as in `draft = sent.pop()`. An updater's own call runs on the value handed to it.
+function containsRecordedCall(root: Node, rewrite: EventHandlerRewrite): boolean {
+	if (rewrite.writeValueInput.updaterRead) return false;
+	return (rewrite.symbol.writes ?? []).some(
+		(write) =>
+			(write.operation === 'call' || write.operation === 'delete' || write.passedTo) &&
+			hasNode(root, (node) =>
+				write.passedTo
+					? node.type === 'CallExpression' &&
+						passesStateTo(node, write.passedTo, rewrite.source)
+					: eventWriteNodeMatches(node, write, rewrite.source),
+			),
 	);
 }
 

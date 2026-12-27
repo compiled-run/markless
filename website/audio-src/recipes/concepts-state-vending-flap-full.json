@@ -1,0 +1,50 @@
+{
+	"event": "concepts-state-vending-flap-full",
+	"range": [
+		900,
+		1300
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Flap pushed in and swinging shut: a real letterbox flap opening on the push, then its clack 895 ms later when the drawn flap falls closed at the end of its 900 ms swing",
+			"vary": {
+				"pitch": 0.4,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/365503.mp3@195+230",
+						"freesound/365503.mp3@195+230",
+						"freesound/365503.mp3@2255+200"
+					],
+					"env": {
+						"attack": 0.3,
+						"hold": 20,
+						"decay": 200
+					},
+					"gain": -5
+				},
+				{
+					"files": [
+						"freesound/365503.mp3@1095+260",
+						"freesound/365503.mp3@2335+260",
+						"freesound/365503.mp3@1095+260"
+					],
+					"at": 895,
+					"env": {
+						"attack": 0.3,
+						"hold": 30,
+						"decay": 220
+					},
+					"gain": 0
+				}
+			],
+			"bus": {
+				"tail": -50,
+				"fade": 25
+			}
+		}
+	]
+}
