@@ -98,6 +98,11 @@
 				"styled": true
 			},
 			{
+				"id": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors",
+				"name": "numberbox.errors",
+				"initial": 0
+			},
+			{
 				"id": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name",
 				"name": "numberbox.name",
 				"initial": ""
@@ -227,6 +232,7 @@
 										"required": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.required",
 										"invalidProp": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.invalidProp",
 										"errored": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored",
+										"errors": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors",
 										"name": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name",
 										"spoken": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.spoken",
 										"repeater": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.repeater",
@@ -372,6 +378,7 @@
 											"required": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.required",
 											"invalidProp": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.invalidProp",
 											"errored": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored",
+											"errors": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors",
 											"name": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name",
 											"spoken": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.spoken",
 											"repeater": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.repeater",
@@ -428,6 +435,7 @@
 											"required": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.required",
 											"invalidProp": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.invalidProp",
 											"errored": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored",
+											"errors": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors",
 											"name": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name",
 											"spoken": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.spoken",
 											"repeater": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.repeater",
@@ -512,6 +520,7 @@
 										"required": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.required",
 										"invalidProp": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.invalidProp",
 										"errored": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored",
+										"errors": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors",
 										"name": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name",
 										"spoken": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.spoken",
 										"repeater": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.repeater",
@@ -630,6 +639,7 @@
 											"required": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.required",
 											"invalidProp": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.invalidProp",
 											"errored": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored",
+											"errors": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors",
 											"name": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name",
 											"spoken": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.spoken",
 											"repeater": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.repeater",
@@ -686,6 +696,7 @@
 											"required": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.required",
 											"invalidProp": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.invalidProp",
 											"errored": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored",
+											"errors": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors",
 											"name": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name",
 											"spoken": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.spoken",
 											"repeater": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.repeater",
@@ -1294,6 +1305,9 @@
 									"errored": {
 										"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored"
 									},
+									"errors": {
+										"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors"
+									},
 									"name": {
 										"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name"
 									},
@@ -1350,6 +1364,7 @@
 														"required": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.required",
 														"invalidProp": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.invalidProp",
 														"errored": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored",
+														"errors": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors",
 														"name": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name",
 														"spoken": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.spoken",
 														"repeater": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.repeater",
@@ -1381,6 +1396,7 @@
 														"required": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.required",
 														"invalidProp": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.invalidProp",
 														"errored": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored",
+														"errors": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors",
 														"name": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name",
 														"spoken": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.spoken",
 														"repeater": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.repeater",
@@ -1412,6 +1428,7 @@
 														"required": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.required",
 														"invalidProp": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.invalidProp",
 														"errored": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored",
+														"errors": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors",
 														"name": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name",
 														"spoken": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.spoken",
 														"repeater": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.repeater",
@@ -1443,6 +1460,7 @@
 														"required": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.required",
 														"invalidProp": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.invalidProp",
 														"errored": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored",
+														"errors": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors",
 														"name": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name",
 														"spoken": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.spoken",
 														"repeater": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.repeater",
@@ -1474,6 +1492,7 @@
 														"required": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.required",
 														"invalidProp": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.invalidProp",
 														"errored": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored",
+														"errors": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors",
 														"name": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name",
 														"spoken": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.spoken",
 														"repeater": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.repeater",
@@ -1560,6 +1579,7 @@
 														"required": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.required",
 														"invalidProp": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.invalidProp",
 														"errored": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored",
+														"errors": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors",
 														"name": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name",
 														"spoken": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.spoken",
 														"repeater": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.repeater",
@@ -1591,6 +1611,7 @@
 														"required": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.required",
 														"invalidProp": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.invalidProp",
 														"errored": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored",
+														"errors": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors",
 														"name": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name",
 														"spoken": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.spoken",
 														"repeater": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.repeater",
@@ -1650,6 +1671,9 @@
 													},
 													"errored": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored"
+													},
+													"errors": {
+														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors"
 													},
 													"name": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name"
@@ -1731,6 +1755,9 @@
 													"errored": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored"
 													},
+													"errors": {
+														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors"
+													},
 													"name": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name"
 													},
@@ -1810,6 +1837,9 @@
 													},
 													"errored": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored"
+													},
+													"errors": {
+														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors"
 													},
 													"name": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name"
@@ -1891,6 +1921,9 @@
 													"errored": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored"
 													},
+													"errors": {
+														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors"
+													},
 													"name": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name"
 													},
@@ -1970,6 +2003,9 @@
 													},
 													"errored": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored"
+													},
+													"errors": {
+														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors"
 													},
 													"name": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name"
@@ -2055,6 +2091,9 @@
 													"errored": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored"
 													},
+													"errors": {
+														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors"
+													},
 													"name": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name"
 													},
@@ -2139,6 +2178,9 @@
 													},
 													"errored": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored"
+													},
+													"errors": {
+														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors"
 													},
 													"name": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name"
@@ -2236,6 +2278,9 @@
 									"errored": {
 										"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored"
 									},
+									"errors": {
+										"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors"
+									},
 									"name": {
 										"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name"
 									},
@@ -2292,6 +2337,7 @@
 														"required": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.required",
 														"invalidProp": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.invalidProp",
 														"errored": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored",
+														"errors": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors",
 														"name": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name",
 														"spoken": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.spoken",
 														"repeater": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.repeater",
@@ -2323,6 +2369,7 @@
 														"required": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.required",
 														"invalidProp": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.invalidProp",
 														"errored": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored",
+														"errors": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors",
 														"name": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name",
 														"spoken": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.spoken",
 														"repeater": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.repeater",
@@ -2354,6 +2401,7 @@
 														"required": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.required",
 														"invalidProp": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.invalidProp",
 														"errored": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored",
+														"errors": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors",
 														"name": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name",
 														"spoken": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.spoken",
 														"repeater": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.repeater",
@@ -2385,6 +2433,7 @@
 														"required": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.required",
 														"invalidProp": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.invalidProp",
 														"errored": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored",
+														"errors": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors",
 														"name": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name",
 														"spoken": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.spoken",
 														"repeater": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.repeater",
@@ -2416,6 +2465,7 @@
 														"required": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.required",
 														"invalidProp": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.invalidProp",
 														"errored": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored",
+														"errors": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors",
 														"name": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name",
 														"spoken": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.spoken",
 														"repeater": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.repeater",
@@ -2502,6 +2552,7 @@
 														"required": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.required",
 														"invalidProp": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.invalidProp",
 														"errored": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored",
+														"errors": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors",
 														"name": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name",
 														"spoken": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.spoken",
 														"repeater": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.repeater",
@@ -2533,6 +2584,7 @@
 														"required": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.required",
 														"invalidProp": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.invalidProp",
 														"errored": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored",
+														"errors": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors",
 														"name": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name",
 														"spoken": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.spoken",
 														"repeater": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.repeater",
@@ -2592,6 +2644,9 @@
 													},
 													"errored": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored"
+													},
+													"errors": {
+														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors"
 													},
 													"name": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name"
@@ -2673,6 +2728,9 @@
 													"errored": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored"
 													},
+													"errors": {
+														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors"
+													},
 													"name": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name"
 													},
@@ -2752,6 +2810,9 @@
 													},
 													"errored": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored"
+													},
+													"errors": {
+														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors"
 													},
 													"name": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name"
@@ -2833,6 +2894,9 @@
 													"errored": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored"
 													},
+													"errors": {
+														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors"
+													},
 													"name": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name"
 													},
@@ -2912,6 +2976,9 @@
 													},
 													"errored": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored"
+													},
+													"errors": {
+														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors"
 													},
 													"name": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name"
@@ -2997,6 +3064,9 @@
 													"errored": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored"
 													},
+													"errors": {
+														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors"
+													},
 													"name": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name"
 													},
@@ -3081,6 +3151,9 @@
 													},
 													"errored": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored"
+													},
+													"errors": {
+														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors"
 													},
 													"name": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name"
@@ -3178,6 +3251,9 @@
 									"errored": {
 										"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored"
 									},
+									"errors": {
+										"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors"
+									},
 									"name": {
 										"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name"
 									},
@@ -3234,6 +3310,7 @@
 														"required": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.required",
 														"invalidProp": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.invalidProp",
 														"errored": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored",
+														"errors": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors",
 														"name": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name",
 														"spoken": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.spoken",
 														"repeater": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.repeater",
@@ -3265,6 +3342,7 @@
 														"required": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.required",
 														"invalidProp": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.invalidProp",
 														"errored": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored",
+														"errors": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors",
 														"name": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name",
 														"spoken": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.spoken",
 														"repeater": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.repeater",
@@ -3296,6 +3374,7 @@
 														"required": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.required",
 														"invalidProp": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.invalidProp",
 														"errored": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored",
+														"errors": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors",
 														"name": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name",
 														"spoken": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.spoken",
 														"repeater": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.repeater",
@@ -3327,6 +3406,7 @@
 														"required": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.required",
 														"invalidProp": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.invalidProp",
 														"errored": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored",
+														"errors": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors",
 														"name": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name",
 														"spoken": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.spoken",
 														"repeater": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.repeater",
@@ -3358,6 +3438,7 @@
 														"required": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.required",
 														"invalidProp": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.invalidProp",
 														"errored": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored",
+														"errors": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors",
 														"name": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name",
 														"spoken": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.spoken",
 														"repeater": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.repeater",
@@ -3444,6 +3525,7 @@
 														"required": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.required",
 														"invalidProp": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.invalidProp",
 														"errored": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored",
+														"errors": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors",
 														"name": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name",
 														"spoken": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.spoken",
 														"repeater": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.repeater",
@@ -3475,6 +3557,7 @@
 														"required": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.required",
 														"invalidProp": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.invalidProp",
 														"errored": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored",
+														"errors": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors",
 														"name": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name",
 														"spoken": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.spoken",
 														"repeater": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.repeater",
@@ -3534,6 +3617,9 @@
 													},
 													"errored": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored"
+													},
+													"errors": {
+														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors"
 													},
 													"name": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name"
@@ -3615,6 +3701,9 @@
 													"errored": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored"
 													},
+													"errors": {
+														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors"
+													},
 													"name": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name"
 													},
@@ -3694,6 +3783,9 @@
 													},
 													"errored": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored"
+													},
+													"errors": {
+														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors"
 													},
 													"name": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name"
@@ -3775,6 +3867,9 @@
 													"errored": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored"
 													},
+													"errors": {
+														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors"
+													},
 													"name": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name"
 													},
@@ -3854,6 +3949,9 @@
 													},
 													"errored": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored"
+													},
+													"errors": {
+														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors"
 													},
 													"name": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name"
@@ -3939,6 +4037,9 @@
 													"errored": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored"
 													},
+													"errors": {
+														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors"
+													},
 													"name": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name"
 													},
@@ -4023,6 +4124,9 @@
 													},
 													"errored": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored"
+													},
+													"errors": {
+														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors"
 													},
 													"name": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name"
@@ -4120,6 +4224,9 @@
 									"errored": {
 										"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored"
 									},
+									"errors": {
+										"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors"
+									},
 									"name": {
 										"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name"
 									},
@@ -4176,6 +4283,7 @@
 														"required": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.required",
 														"invalidProp": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.invalidProp",
 														"errored": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored",
+														"errors": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors",
 														"name": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name",
 														"spoken": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.spoken",
 														"repeater": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.repeater",
@@ -4207,6 +4315,7 @@
 														"required": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.required",
 														"invalidProp": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.invalidProp",
 														"errored": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored",
+														"errors": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors",
 														"name": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name",
 														"spoken": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.spoken",
 														"repeater": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.repeater",
@@ -4238,6 +4347,7 @@
 														"required": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.required",
 														"invalidProp": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.invalidProp",
 														"errored": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored",
+														"errors": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors",
 														"name": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name",
 														"spoken": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.spoken",
 														"repeater": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.repeater",
@@ -4269,6 +4379,7 @@
 														"required": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.required",
 														"invalidProp": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.invalidProp",
 														"errored": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored",
+														"errors": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors",
 														"name": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name",
 														"spoken": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.spoken",
 														"repeater": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.repeater",
@@ -4300,6 +4411,7 @@
 														"required": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.required",
 														"invalidProp": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.invalidProp",
 														"errored": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored",
+														"errors": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors",
 														"name": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name",
 														"spoken": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.spoken",
 														"repeater": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.repeater",
@@ -4386,6 +4498,7 @@
 														"required": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.required",
 														"invalidProp": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.invalidProp",
 														"errored": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored",
+														"errors": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors",
 														"name": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name",
 														"spoken": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.spoken",
 														"repeater": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.repeater",
@@ -4417,6 +4530,7 @@
 														"required": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.required",
 														"invalidProp": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.invalidProp",
 														"errored": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored",
+														"errors": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors",
 														"name": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name",
 														"spoken": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.spoken",
 														"repeater": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.repeater",
@@ -4476,6 +4590,9 @@
 													},
 													"errored": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored"
+													},
+													"errors": {
+														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors"
 													},
 													"name": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name"
@@ -4557,6 +4674,9 @@
 													"errored": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored"
 													},
+													"errors": {
+														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors"
+													},
 													"name": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name"
 													},
@@ -4636,6 +4756,9 @@
 													},
 													"errored": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored"
+													},
+													"errors": {
+														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors"
 													},
 													"name": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name"
@@ -4717,6 +4840,9 @@
 													"errored": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored"
 													},
+													"errors": {
+														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors"
+													},
 													"name": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name"
 													},
@@ -4796,6 +4922,9 @@
 													},
 													"errored": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored"
+													},
+													"errors": {
+														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors"
 													},
 													"name": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name"
@@ -4881,6 +5010,9 @@
 													"errored": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored"
 													},
+													"errors": {
+														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors"
+													},
 													"name": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name"
 													},
@@ -4965,6 +5097,9 @@
 													},
 													"errored": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored"
+													},
+													"errors": {
+														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors"
 													},
 													"name": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name"
@@ -5174,6 +5309,9 @@
 													"errored": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored"
 													},
+													"errors": {
+														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors"
+													},
 													"name": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name"
 													},
@@ -5284,6 +5422,9 @@
 															},
 															"errored": {
 																"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored"
+															},
+															"errors": {
+																"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors"
 															},
 															"name": {
 																"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name"
@@ -5396,6 +5537,9 @@
 																	"errored": {
 																		"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored"
 																	},
+																	"errors": {
+																		"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors"
+																	},
 																	"name": {
 																		"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name"
 																	},
@@ -5506,6 +5650,9 @@
 																			},
 																			"errored": {
 																				"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored"
+																			},
+																			"errors": {
+																				"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors"
 																			},
 																			"name": {
 																				"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name"
@@ -5629,6 +5776,9 @@
 																					},
 																					"errored": {
 																						"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored"
+																					},
+																					"errors": {
+																						"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors"
 																					},
 																					"name": {
 																						"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name"
@@ -5759,6 +5909,9 @@
 																							"errored": {
 																								"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored"
 																							},
+																							"errors": {
+																								"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors"
+																							},
 																							"name": {
 																								"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name"
 																							},
@@ -5876,6 +6029,9 @@
 																									"errored": {
 																										"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored"
 																									},
+																									"errors": {
+																										"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors"
+																									},
 																									"name": {
 																										"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name"
 																									},
@@ -5990,6 +6146,9 @@
 									"errored": {
 										"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored"
 									},
+									"errors": {
+										"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors"
+									},
 									"name": {
 										"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name"
 									},
@@ -6046,6 +6205,7 @@
 														"required": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.required",
 														"invalidProp": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.invalidProp",
 														"errored": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored",
+														"errors": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors",
 														"name": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name",
 														"spoken": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.spoken",
 														"repeater": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.repeater",
@@ -6077,6 +6237,7 @@
 														"required": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.required",
 														"invalidProp": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.invalidProp",
 														"errored": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored",
+														"errors": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors",
 														"name": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name",
 														"spoken": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.spoken",
 														"repeater": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.repeater",
@@ -6108,6 +6269,7 @@
 														"required": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.required",
 														"invalidProp": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.invalidProp",
 														"errored": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored",
+														"errors": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors",
 														"name": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name",
 														"spoken": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.spoken",
 														"repeater": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.repeater",
@@ -6139,6 +6301,7 @@
 														"required": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.required",
 														"invalidProp": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.invalidProp",
 														"errored": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored",
+														"errors": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors",
 														"name": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name",
 														"spoken": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.spoken",
 														"repeater": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.repeater",
@@ -6170,6 +6333,7 @@
 														"required": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.required",
 														"invalidProp": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.invalidProp",
 														"errored": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored",
+														"errors": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors",
 														"name": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name",
 														"spoken": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.spoken",
 														"repeater": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.repeater",
@@ -6256,6 +6420,7 @@
 														"required": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.required",
 														"invalidProp": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.invalidProp",
 														"errored": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored",
+														"errors": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors",
 														"name": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name",
 														"spoken": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.spoken",
 														"repeater": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.repeater",
@@ -6287,6 +6452,7 @@
 														"required": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.required",
 														"invalidProp": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.invalidProp",
 														"errored": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored",
+														"errors": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors",
 														"name": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name",
 														"spoken": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.spoken",
 														"repeater": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.repeater",
@@ -6346,6 +6512,9 @@
 													},
 													"errored": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored"
+													},
+													"errors": {
+														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors"
 													},
 													"name": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name"
@@ -6427,6 +6596,9 @@
 													"errored": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored"
 													},
+													"errors": {
+														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors"
+													},
 													"name": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name"
 													},
@@ -6506,6 +6678,9 @@
 													},
 													"errored": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored"
+													},
+													"errors": {
+														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors"
 													},
 													"name": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name"
@@ -6587,6 +6762,9 @@
 													"errored": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored"
 													},
+													"errors": {
+														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors"
+													},
 													"name": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name"
 													},
@@ -6666,6 +6844,9 @@
 													},
 													"errored": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored"
+													},
+													"errors": {
+														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors"
 													},
 													"name": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name"
@@ -6751,6 +6932,9 @@
 													"errored": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored"
 													},
+													"errors": {
+														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors"
+													},
 													"name": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name"
 													},
@@ -6835,6 +7019,9 @@
 													},
 													"errored": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored"
+													},
+													"errors": {
+														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors"
 													},
 													"name": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name"
@@ -6932,6 +7119,9 @@
 									"errored": {
 										"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored"
 									},
+									"errors": {
+										"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors"
+									},
 									"name": {
 										"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name"
 									},
@@ -6988,6 +7178,7 @@
 														"required": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.required",
 														"invalidProp": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.invalidProp",
 														"errored": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored",
+														"errors": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors",
 														"name": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name",
 														"spoken": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.spoken",
 														"repeater": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.repeater",
@@ -7019,6 +7210,7 @@
 														"required": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.required",
 														"invalidProp": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.invalidProp",
 														"errored": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored",
+														"errors": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors",
 														"name": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name",
 														"spoken": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.spoken",
 														"repeater": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.repeater",
@@ -7050,6 +7242,7 @@
 														"required": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.required",
 														"invalidProp": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.invalidProp",
 														"errored": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored",
+														"errors": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors",
 														"name": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name",
 														"spoken": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.spoken",
 														"repeater": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.repeater",
@@ -7081,6 +7274,7 @@
 														"required": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.required",
 														"invalidProp": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.invalidProp",
 														"errored": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored",
+														"errors": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors",
 														"name": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name",
 														"spoken": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.spoken",
 														"repeater": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.repeater",
@@ -7112,6 +7306,7 @@
 														"required": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.required",
 														"invalidProp": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.invalidProp",
 														"errored": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored",
+														"errors": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors",
 														"name": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name",
 														"spoken": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.spoken",
 														"repeater": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.repeater",
@@ -7198,6 +7393,7 @@
 														"required": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.required",
 														"invalidProp": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.invalidProp",
 														"errored": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored",
+														"errors": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors",
 														"name": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name",
 														"spoken": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.spoken",
 														"repeater": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.repeater",
@@ -7229,6 +7425,7 @@
 														"required": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.required",
 														"invalidProp": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.invalidProp",
 														"errored": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored",
+														"errors": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors",
 														"name": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name",
 														"spoken": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.spoken",
 														"repeater": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.repeater",
@@ -7288,6 +7485,9 @@
 													},
 													"errored": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored"
+													},
+													"errors": {
+														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors"
 													},
 													"name": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name"
@@ -7369,6 +7569,9 @@
 													"errored": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored"
 													},
+													"errors": {
+														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors"
+													},
 													"name": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name"
 													},
@@ -7448,6 +7651,9 @@
 													},
 													"errored": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored"
+													},
+													"errors": {
+														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors"
 													},
 													"name": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name"
@@ -7529,6 +7735,9 @@
 													"errored": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored"
 													},
+													"errors": {
+														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors"
+													},
 													"name": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name"
 													},
@@ -7608,6 +7817,9 @@
 													},
 													"errored": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored"
+													},
+													"errors": {
+														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors"
 													},
 													"name": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name"
@@ -7693,6 +7905,9 @@
 													"errored": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored"
 													},
+													"errors": {
+														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors"
+													},
 													"name": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name"
 													},
@@ -7777,6 +7992,9 @@
 													},
 													"errored": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored"
+													},
+													"errors": {
+														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors"
 													},
 													"name": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name"
@@ -7874,6 +8092,9 @@
 									"errored": {
 										"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored"
 									},
+									"errors": {
+										"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors"
+									},
 									"name": {
 										"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name"
 									},
@@ -7930,6 +8151,7 @@
 														"required": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.required",
 														"invalidProp": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.invalidProp",
 														"errored": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored",
+														"errors": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors",
 														"name": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name",
 														"spoken": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.spoken",
 														"repeater": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.repeater",
@@ -7961,6 +8183,7 @@
 														"required": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.required",
 														"invalidProp": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.invalidProp",
 														"errored": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored",
+														"errors": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors",
 														"name": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name",
 														"spoken": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.spoken",
 														"repeater": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.repeater",
@@ -7992,6 +8215,7 @@
 														"required": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.required",
 														"invalidProp": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.invalidProp",
 														"errored": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored",
+														"errors": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors",
 														"name": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name",
 														"spoken": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.spoken",
 														"repeater": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.repeater",
@@ -8023,6 +8247,7 @@
 														"required": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.required",
 														"invalidProp": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.invalidProp",
 														"errored": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored",
+														"errors": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors",
 														"name": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name",
 														"spoken": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.spoken",
 														"repeater": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.repeater",
@@ -8054,6 +8279,7 @@
 														"required": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.required",
 														"invalidProp": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.invalidProp",
 														"errored": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored",
+														"errors": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors",
 														"name": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name",
 														"spoken": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.spoken",
 														"repeater": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.repeater",
@@ -8140,6 +8366,7 @@
 														"required": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.required",
 														"invalidProp": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.invalidProp",
 														"errored": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored",
+														"errors": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors",
 														"name": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name",
 														"spoken": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.spoken",
 														"repeater": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.repeater",
@@ -8171,6 +8398,7 @@
 														"required": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.required",
 														"invalidProp": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.invalidProp",
 														"errored": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored",
+														"errors": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors",
 														"name": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name",
 														"spoken": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.spoken",
 														"repeater": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.repeater",
@@ -8230,6 +8458,9 @@
 													},
 													"errored": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored"
+													},
+													"errors": {
+														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors"
 													},
 													"name": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name"
@@ -8311,6 +8542,9 @@
 													"errored": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored"
 													},
+													"errors": {
+														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors"
+													},
 													"name": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name"
 													},
@@ -8390,6 +8624,9 @@
 													},
 													"errored": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored"
+													},
+													"errors": {
+														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors"
 													},
 													"name": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name"
@@ -8471,6 +8708,9 @@
 													"errored": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored"
 													},
+													"errors": {
+														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors"
+													},
 													"name": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name"
 													},
@@ -8550,6 +8790,9 @@
 													},
 													"errored": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored"
+													},
+													"errors": {
+														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors"
 													},
 													"name": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name"
@@ -8635,6 +8878,9 @@
 													"errored": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored"
 													},
+													"errors": {
+														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors"
+													},
 													"name": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name"
 													},
@@ -8719,6 +8965,9 @@
 													},
 													"errored": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored"
+													},
+													"errors": {
+														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors"
 													},
 													"name": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name"
@@ -8816,6 +9065,9 @@
 									"errored": {
 										"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored"
 									},
+									"errors": {
+										"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors"
+									},
 									"name": {
 										"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name"
 									},
@@ -8872,6 +9124,7 @@
 														"required": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.required",
 														"invalidProp": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.invalidProp",
 														"errored": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored",
+														"errors": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors",
 														"name": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name",
 														"spoken": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.spoken",
 														"repeater": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.repeater",
@@ -8903,6 +9156,7 @@
 														"required": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.required",
 														"invalidProp": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.invalidProp",
 														"errored": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored",
+														"errors": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors",
 														"name": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name",
 														"spoken": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.spoken",
 														"repeater": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.repeater",
@@ -8934,6 +9188,7 @@
 														"required": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.required",
 														"invalidProp": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.invalidProp",
 														"errored": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored",
+														"errors": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors",
 														"name": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name",
 														"spoken": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.spoken",
 														"repeater": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.repeater",
@@ -8965,6 +9220,7 @@
 														"required": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.required",
 														"invalidProp": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.invalidProp",
 														"errored": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored",
+														"errors": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors",
 														"name": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name",
 														"spoken": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.spoken",
 														"repeater": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.repeater",
@@ -8996,6 +9252,7 @@
 														"required": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.required",
 														"invalidProp": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.invalidProp",
 														"errored": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored",
+														"errors": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors",
 														"name": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name",
 														"spoken": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.spoken",
 														"repeater": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.repeater",
@@ -9082,6 +9339,7 @@
 														"required": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.required",
 														"invalidProp": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.invalidProp",
 														"errored": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored",
+														"errors": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors",
 														"name": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name",
 														"spoken": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.spoken",
 														"repeater": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.repeater",
@@ -9113,6 +9371,7 @@
 														"required": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.required",
 														"invalidProp": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.invalidProp",
 														"errored": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored",
+														"errors": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors",
 														"name": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name",
 														"spoken": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.spoken",
 														"repeater": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.repeater",
@@ -9172,6 +9431,9 @@
 													},
 													"errored": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored"
+													},
+													"errors": {
+														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors"
 													},
 													"name": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name"
@@ -9253,6 +9515,9 @@
 													"errored": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored"
 													},
+													"errors": {
+														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors"
+													},
 													"name": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name"
 													},
@@ -9332,6 +9597,9 @@
 													},
 													"errored": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored"
+													},
+													"errors": {
+														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors"
 													},
 													"name": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name"
@@ -9413,6 +9681,9 @@
 													"errored": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored"
 													},
+													"errors": {
+														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors"
+													},
 													"name": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name"
 													},
@@ -9492,6 +9763,9 @@
 													},
 													"errored": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored"
+													},
+													"errors": {
+														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors"
 													},
 													"name": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name"
@@ -9577,6 +9851,9 @@
 													"errored": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored"
 													},
+													"errors": {
+														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors"
+													},
 													"name": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name"
 													},
@@ -9661,6 +9938,9 @@
 													},
 													"errored": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored"
+													},
+													"errors": {
+														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors"
 													},
 													"name": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name"
@@ -9758,6 +10038,9 @@
 									"errored": {
 										"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored"
 									},
+									"errors": {
+										"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors"
+									},
 									"name": {
 										"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name"
 									},
@@ -9814,6 +10097,7 @@
 														"required": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.required",
 														"invalidProp": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.invalidProp",
 														"errored": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored",
+														"errors": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors",
 														"name": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name",
 														"spoken": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.spoken",
 														"repeater": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.repeater",
@@ -9845,6 +10129,7 @@
 														"required": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.required",
 														"invalidProp": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.invalidProp",
 														"errored": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored",
+														"errors": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors",
 														"name": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name",
 														"spoken": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.spoken",
 														"repeater": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.repeater",
@@ -9876,6 +10161,7 @@
 														"required": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.required",
 														"invalidProp": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.invalidProp",
 														"errored": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored",
+														"errors": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors",
 														"name": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name",
 														"spoken": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.spoken",
 														"repeater": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.repeater",
@@ -9907,6 +10193,7 @@
 														"required": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.required",
 														"invalidProp": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.invalidProp",
 														"errored": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored",
+														"errors": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors",
 														"name": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name",
 														"spoken": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.spoken",
 														"repeater": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.repeater",
@@ -9938,6 +10225,7 @@
 														"required": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.required",
 														"invalidProp": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.invalidProp",
 														"errored": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored",
+														"errors": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors",
 														"name": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name",
 														"spoken": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.spoken",
 														"repeater": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.repeater",
@@ -10024,6 +10312,7 @@
 														"required": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.required",
 														"invalidProp": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.invalidProp",
 														"errored": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored",
+														"errors": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors",
 														"name": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name",
 														"spoken": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.spoken",
 														"repeater": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.repeater",
@@ -10055,6 +10344,7 @@
 														"required": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.required",
 														"invalidProp": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.invalidProp",
 														"errored": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored",
+														"errors": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors",
 														"name": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name",
 														"spoken": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.spoken",
 														"repeater": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.repeater",
@@ -10114,6 +10404,9 @@
 													},
 													"errored": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored"
+													},
+													"errors": {
+														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors"
 													},
 													"name": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name"
@@ -10195,6 +10488,9 @@
 													"errored": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored"
 													},
+													"errors": {
+														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors"
+													},
 													"name": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name"
 													},
@@ -10274,6 +10570,9 @@
 													},
 													"errored": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored"
+													},
+													"errors": {
+														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors"
 													},
 													"name": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name"
@@ -10355,6 +10654,9 @@
 													"errored": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored"
 													},
+													"errors": {
+														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors"
+													},
 													"name": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name"
 													},
@@ -10434,6 +10736,9 @@
 													},
 													"errored": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored"
+													},
+													"errors": {
+														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors"
 													},
 													"name": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name"
@@ -10519,6 +10824,9 @@
 													"errored": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored"
 													},
+													"errors": {
+														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors"
+													},
 													"name": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name"
 													},
@@ -10603,6 +10911,9 @@
 													},
 													"errored": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored"
+													},
+													"errors": {
+														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors"
 													},
 													"name": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name"
@@ -10700,6 +11011,9 @@
 									"errored": {
 										"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored"
 									},
+									"errors": {
+										"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors"
+									},
 									"name": {
 										"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name"
 									},
@@ -10756,6 +11070,7 @@
 														"required": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.required",
 														"invalidProp": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.invalidProp",
 														"errored": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored",
+														"errors": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors",
 														"name": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name",
 														"spoken": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.spoken",
 														"repeater": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.repeater",
@@ -10787,6 +11102,7 @@
 														"required": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.required",
 														"invalidProp": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.invalidProp",
 														"errored": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored",
+														"errors": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors",
 														"name": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name",
 														"spoken": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.spoken",
 														"repeater": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.repeater",
@@ -10818,6 +11134,7 @@
 														"required": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.required",
 														"invalidProp": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.invalidProp",
 														"errored": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored",
+														"errors": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors",
 														"name": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name",
 														"spoken": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.spoken",
 														"repeater": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.repeater",
@@ -10849,6 +11166,7 @@
 														"required": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.required",
 														"invalidProp": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.invalidProp",
 														"errored": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored",
+														"errors": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors",
 														"name": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name",
 														"spoken": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.spoken",
 														"repeater": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.repeater",
@@ -10880,6 +11198,7 @@
 														"required": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.required",
 														"invalidProp": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.invalidProp",
 														"errored": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored",
+														"errors": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors",
 														"name": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name",
 														"spoken": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.spoken",
 														"repeater": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.repeater",
@@ -10966,6 +11285,7 @@
 														"required": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.required",
 														"invalidProp": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.invalidProp",
 														"errored": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored",
+														"errors": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors",
 														"name": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name",
 														"spoken": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.spoken",
 														"repeater": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.repeater",
@@ -10997,6 +11317,7 @@
 														"required": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.required",
 														"invalidProp": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.invalidProp",
 														"errored": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored",
+														"errors": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors",
 														"name": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name",
 														"spoken": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.spoken",
 														"repeater": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.repeater",
@@ -11056,6 +11377,9 @@
 													},
 													"errored": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored"
+													},
+													"errors": {
+														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors"
 													},
 													"name": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name"
@@ -11137,6 +11461,9 @@
 													"errored": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored"
 													},
+													"errors": {
+														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors"
+													},
 													"name": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name"
 													},
@@ -11216,6 +11543,9 @@
 													},
 													"errored": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored"
+													},
+													"errors": {
+														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors"
 													},
 													"name": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name"
@@ -11297,6 +11627,9 @@
 													"errored": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored"
 													},
+													"errors": {
+														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors"
+													},
 													"name": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name"
 													},
@@ -11376,6 +11709,9 @@
 													},
 													"errored": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored"
+													},
+													"errors": {
+														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors"
 													},
 													"name": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name"
@@ -11461,6 +11797,9 @@
 													"errored": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored"
 													},
+													"errors": {
+														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors"
+													},
 													"name": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name"
 													},
@@ -11545,6 +11884,9 @@
 													},
 													"errored": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored"
+													},
+													"errors": {
+														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors"
 													},
 													"name": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name"
@@ -11642,6 +11984,9 @@
 									"errored": {
 										"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored"
 									},
+									"errors": {
+										"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors"
+									},
 									"name": {
 										"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name"
 									},
@@ -11698,6 +12043,7 @@
 														"required": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.required",
 														"invalidProp": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.invalidProp",
 														"errored": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored",
+														"errors": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors",
 														"name": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name",
 														"spoken": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.spoken",
 														"repeater": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.repeater",
@@ -11729,6 +12075,7 @@
 														"required": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.required",
 														"invalidProp": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.invalidProp",
 														"errored": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored",
+														"errors": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors",
 														"name": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name",
 														"spoken": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.spoken",
 														"repeater": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.repeater",
@@ -11760,6 +12107,7 @@
 														"required": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.required",
 														"invalidProp": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.invalidProp",
 														"errored": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored",
+														"errors": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors",
 														"name": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name",
 														"spoken": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.spoken",
 														"repeater": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.repeater",
@@ -11791,6 +12139,7 @@
 														"required": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.required",
 														"invalidProp": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.invalidProp",
 														"errored": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored",
+														"errors": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors",
 														"name": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name",
 														"spoken": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.spoken",
 														"repeater": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.repeater",
@@ -11822,6 +12171,7 @@
 														"required": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.required",
 														"invalidProp": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.invalidProp",
 														"errored": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored",
+														"errors": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors",
 														"name": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name",
 														"spoken": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.spoken",
 														"repeater": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.repeater",
@@ -11908,6 +12258,7 @@
 														"required": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.required",
 														"invalidProp": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.invalidProp",
 														"errored": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored",
+														"errors": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors",
 														"name": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name",
 														"spoken": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.spoken",
 														"repeater": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.repeater",
@@ -11939,6 +12290,7 @@
 														"required": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.required",
 														"invalidProp": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.invalidProp",
 														"errored": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored",
+														"errors": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors",
 														"name": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name",
 														"spoken": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.spoken",
 														"repeater": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.repeater",
@@ -11998,6 +12350,9 @@
 													},
 													"errored": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored"
+													},
+													"errors": {
+														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors"
 													},
 													"name": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name"
@@ -12079,6 +12434,9 @@
 													"errored": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored"
 													},
+													"errors": {
+														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors"
+													},
 													"name": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name"
 													},
@@ -12158,6 +12516,9 @@
 													},
 													"errored": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored"
+													},
+													"errors": {
+														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors"
 													},
 													"name": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name"
@@ -12239,6 +12600,9 @@
 													"errored": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored"
 													},
+													"errors": {
+														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors"
+													},
 													"name": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name"
 													},
@@ -12318,6 +12682,9 @@
 													},
 													"errored": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored"
+													},
+													"errors": {
+														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors"
 													},
 													"name": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name"
@@ -12402,6 +12769,9 @@
 													},
 													"errored": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored"
+													},
+													"errors": {
+														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors"
 													},
 													"name": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name"
@@ -12488,6 +12858,9 @@
 													"errored": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored"
 													},
+													"errors": {
+														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors"
+													},
 													"name": {
 														"cell": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name"
 													},
@@ -12571,6 +12944,7 @@
 									"required": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.required",
 									"invalidProp": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.invalidProp",
 									"errored": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored",
+									"errors": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors",
 									"name": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name",
 									"spoken": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.spoken",
 									"repeater": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.repeater",
@@ -12627,6 +13001,7 @@
 									"required": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.required",
 									"invalidProp": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.invalidProp",
 									"errored": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errored",
+									"errors": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors",
 									"name": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.name",
 									"spoken": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.spoken",
 									"repeater": "component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.repeater",
@@ -12812,6 +13187,18 @@
 					]
 				},
 				"component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.currency": {
+					"nodes": [
+						"component-edge:0/h0",
+						"component-edge:2/h4",
+						"component-edge:3/h3",
+						"component-edge:4/h5"
+					],
+					"cases": [
+						"case:component-edge:2/h4#disabled",
+						"case:component-edge:4/h5#disabled"
+					]
+				},
+				"component-edge:0/shared:packages/headless/components/src/numberbox/numberbox.tsui#numberboxState/state:numberbox.errors": {
 					"nodes": [
 						"component-edge:0/h0",
 						"component-edge:2/h4",

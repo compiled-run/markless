@@ -122,6 +122,8 @@ export type NumberboxInstanceState = {
 	required: boolean;
 	invalidProp: boolean;
 	errored: boolean;
+	/** How many error parts the browser has in the page. */
+	errors: number;
 	name: string;
 	spoken: string;
 	repeater: number;

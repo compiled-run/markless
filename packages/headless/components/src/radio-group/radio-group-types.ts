@@ -34,7 +34,7 @@ export type RadioGroupRootProps = Omit<PropsOf<'div'>, 'onChange'> & {
 
 /**
  * The shared instance every group part reads and writes: the root's seeded
- * fields, plus what no prop carries - `invalid`, set by a mounted error part;
+ * fields, plus what no prop carries - `invalid` and `errors`, set by the error parts;
  * `tabbable`, the option holding the group's single tab stop while nothing is
  * chosen; and the consumer's `onChange`, stored by the root for `choose()`.
  */
@@ -43,6 +43,8 @@ export type RadioGroupInstanceState = Seeded<
 	'value' | 'orientation' | 'loop' | 'disabled' | 'name' | 'required'
 > & {
 	invalid: boolean;
+	/** How many error parts the browser has in the page. */
+	errors: number;
 	tabbable: string;
 	onChange?: RadioGroupRootProps['onChange'];
 };
