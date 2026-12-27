@@ -76,6 +76,7 @@ import {
 	LINK_TABLE_SCRIPT_ATTRIBUTE,
 	linkBridgeModulePath,
 } from './link-bridge-module.ts';
+import { requestFailed } from './failed-request.ts';
 import { documentHandlersMessage } from './document-handlers.ts';
 import { fetchFilesAtIdle } from './idle-files.ts';
 import {
@@ -362,6 +363,7 @@ export function createServerEntry(options: ServerEntryOptions) {
 		const values = valuesAddress(requestUrl);
 		if (values && !asksForValues(request)) return visitPage(values.page);
 		const url = values?.page ?? fragmentUrl ?? requestUrl;
+		if (requestFailed(request)) return renderErrorPage(url, fragment, request);
 		const match = matchRouteManifest(url.pathname, manifest);
 		// Under the endpoint prefix only a page file in pages/api/ answers; a root catch-all never does.
 		if (
@@ -389,22 +391,26 @@ export function createServerEntry(options: ServerEntryOptions) {
 			if (options.dev) {
 				return renderDevelopmentError(url, error);
 			}
-			try {
-				return await renderStatusPage(
-					url,
-					manifest.statusPages.error,
-					500,
-					'Internal Server Error',
-					fragment,
-					request,
-				);
-			} catch (errorPageError) {
-				console.error('[markless-router] error page render failed:', errorPageError);
-				return new Response('Internal Server Error', {
-					status: 500,
-					headers: { 'content-type': 'text/plain;charset=utf-8' },
-				});
-			}
+			return renderErrorPage(url, fragment, request);
+		}
+	}
+
+	async function renderErrorPage(url: URL, fragment: boolean, request: Request): Promise<Response> {
+		try {
+			return await renderStatusPage(
+				url,
+				manifest.statusPages.error,
+				500,
+				'Internal Server Error',
+				fragment,
+				request,
+			);
+		} catch (errorPageError) {
+			console.error('[markless-router] error page render failed:', errorPageError);
+			return new Response('Internal Server Error', {
+				status: 500,
+				headers: { 'content-type': 'text/plain;charset=utf-8' },
+			});
 		}
 	}
 
@@ -442,6 +448,15 @@ export function createServerEntry(options: ServerEntryOptions) {
 		request: Request,
 	) {
 		if (!file) {
+			// The dev server adds its client to a document, so an open tab shows the page once its file is made.
+			if (options.dev && !fragment) {
+				return new Response(
+					`<!doctype html><html><head><meta charset="utf-8"><title>${fallbackText}</title></head><body><p>${fallbackText}</p></body></html>`,
+					createPageHttp(request, url).commit(status, {
+						'content-type': 'text/html;charset=utf-8',
+					}),
+				);
+			}
 			return new Response(fallbackText, createPageHttp(request, url).commit(status, {}));
 		}
 
