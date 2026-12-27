@@ -98,6 +98,7 @@ import {
 	createInlineGlobalRelaySource,
 	globalEventNames,
 } from './inline/global-relay.ts';
+import { createInlineDragDataSource } from './inline/drag-data.ts';
 import { CONTAINER_REASK_PROPERTY } from './resume-return-reask.ts';
 import {
 	servedElementAt,
@@ -381,6 +382,7 @@ export async function assembleSsrContainer(
 					overlayPrimer,
 					deferredTriggerSource(view) +
 						createInlineGlobalRelaySource(browserEventNames(view), artifactSources?.globalRelay) +
+						dragDataSource(browserEventNames(view), artifactSources) +
 						storageWakeSource(state, selectedResumeModuleUrl, artifactSources?.wakes, selfWake ? false : storageWake) +
 						sharedWakeSource(state) +
 						returnWakeSource(view, selectedResumeModuleUrl, artifactSources?.wakes) +
@@ -551,6 +553,7 @@ export async function assemblePrerenderPageParts(
 							eventNames,
 							artifactInlineResumerSources(component)?.globalRelay,
 						) +
+						dragDataSource(eventNames, artifactInlineResumerSources(component)) +
 						storageWakeSource(state, resumeModuleUrl, wakes, !selfWake) +
 						sharedWakeSource(state) +
 						returnWakeSource(view, resumeModuleUrl, wakes) +
@@ -1021,6 +1024,19 @@ export function armGlobalRelaySource(
 	sources: InlineResumerSourceVariants | undefined,
 ): string {
 	return createInlineGlobalRelaySource(armEventNames(armRecords), sources?.globalRelay);
+}
+
+const dragDataSource = (
+	eventNames: ReadonlyArray<string>,
+	sources: InlineResumerSourceVariants | undefined,
+) => createInlineDragDataSource(eventNames, sources?.dragData, sources?.wakes?.moduleLoader);
+
+// A streamed arm can bring the page's first drag.
+export function armDragDataSource(
+	armRecords: ProtocolArmRecordSet,
+	sources: InlineResumerSourceVariants | undefined,
+): string {
+	return dragDataSource(armEventNames(armRecords), sources);
 }
 
 // A streamed arm can bring the page's first handler that reads its field.

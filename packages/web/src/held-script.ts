@@ -46,6 +46,7 @@ function eachSource(
 			storagePaint: wakes.storagePaint,
 		},
 		globalRelay: optional(sources.globalRelay),
+		dragData: optional(sources.dragData),
 		fieldCapture: optional(sources.fieldCapture),
 		inPlaceCheck: optional(sources.inPlaceCheck),
 		inPlaceNavigation: optional(sources.inPlaceNavigation),
