@@ -11,16 +11,16 @@ const root = '/workspace/server-chunk-order';
 const padding = (letter: string) => letter.repeat(Math.ceil(MARKLESS_SERVER_CHUNK_MAX_BYTES * 0.6));
 const messages = `${root}/a-core/messages.ts`;
 const labels = `${root}/z-labels/panel-labels.ts`;
-const pageFiles = [`${root}/home.tsrx`, `${root}/about.tsrx`];
+const pageFiles = [`${root}/home.tsui`, `${root}/about.tsui`];
 
-const pageSource = `import Panel from './a-core/Panel.tsrx';
+const pageSource = `import Panel from './a-core/Panel.tsui';
 export default function Page() @{ <main><Panel /></main> }`;
 
 // Rolldown splits an oversized group by module path, so the panel and the state it reads land on one side and the labels on the other.
 const sources: Record<string, string> = {
 	[pageFiles[0]!]: pageSource,
 	[pageFiles[1]!]: pageSource,
-	[`${root}/a-core/Panel.tsrx`]: `import { panelTitle, panelText } from '../z-labels/panel-labels.ts';
+	[`${root}/a-core/Panel.tsui`]: `import { panelTitle, panelText } from '../z-labels/panel-labels.ts';
 import { messageText } from './messages.ts';
 export default function Panel() @{
 	<section><h2>{panelTitle}</h2><p>{panelText.length + messageText.length}</p></section>

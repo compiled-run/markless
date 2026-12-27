@@ -6,7 +6,7 @@ import { compileTsrxModule } from '../src/index.ts';
 // elements names the qualifier; every other page ships none of it.
 async function compile(rowBody: string) {
 	const result = await compileTsrxModule({
-		filename: '/w/src/list.tsrx',
+		filename: '/w/src/list.tsui',
 		source: `
 import { state } from '@markless/core';
 

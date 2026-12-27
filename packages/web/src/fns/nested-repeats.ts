@@ -1,6 +1,6 @@
 import type { RuntimeGraph } from '@markless/runtime';
 import { marklessElementAt } from '../resume-anchor-census.ts';
-import { protocolRowSegment } from '../../../serializer/src/protocol-instance-path.ts';
+import { protocolRowSegment } from '../../../serializer/src/protocol/instance-path.ts';
 import {
 	findRepeatItemByKey,
 	itemCopy,
@@ -9,7 +9,6 @@ import {
 	wireKeyedRepeats,
 } from '../resume-keyed-repeats.ts';
 import type {
-	ResumeDomElement,
 	ResumeKeyedRepeatRecord,
 	ResumeRepeatRowHook,
 } from '../resume-types.ts';
@@ -52,7 +51,7 @@ export function wireNestedRepeats(
 		!input.rowCollection &&
 		[...(input.pageRepeats ?? []), ...repeats].some((repeat) => repeat.enclosingRow?.collection)
 	)
-		return (globalThis as unknown as { readonly __marklessNestedRowCollections: RowCollections })
+		return (globalThis as typeof globalThis & { readonly __marklessNestedRowCollections: RowCollections })
 			.__marklessNestedRowCollections(input, rowComponentHost)
 			.then((rowCollection) => wireNestedRepeats({ ...input, rowCollection }, rowComponentHost));
 	// An arm wires its lists one at a time: the lists nested in their rows are found among the page's.
@@ -86,15 +85,16 @@ export function wireNestedRepeats(
 	const onRow: ResumeRepeatRowHook = (enclosing, rowRoot, rowKey, armHost, armsOnly, built) => {
 		const records = nested.get(enclosing.id);
 		if (!records) return;
-		const wireRows = (
-			rows: Map<unknown, () => void>,
-			parentOf: (record: ResumeKeyedRepeatRecord) => ResumeDomElement | undefined,
-		) => {
+		const wireRows = (rows: Map<unknown, () => void>, inArm: boolean) => {
 			// A rebuilt row's new root, or a flipped arm, replaces the instances it carried.
 			rows.get(rowKey)?.();
 			const releases: Array<() => void> = [];
 			for (const record of records) {
-				const parent = parentOf(record);
+				const { arm, parentHostPath } = record.enclosingRow!;
+				if (!arm === inArm) continue;
+				const parent = arm
+					? armHost?.({ hostPath: parentHostPath, arm, eventName: '', symbolIds: [] })
+					: marklessElementAt(rowRoot, parentHostPath);
 				if (!parent) continue;
 				const item = () => findRepeatItemByKey(input.graph, enclosing, rowKey);
 				const instance = nestedInstance(input.graph, record, enclosing, rowKey, item);
@@ -128,22 +128,8 @@ export function wireNestedRepeats(
 				for (const release of releases.splice(0)) release();
 			});
 		};
-		if (!armsOnly)
-			wireRows(rowsOf(wired, enclosing), (record) =>
-				record.enclosingRow!.arm
-					? undefined
-					: marklessElementAt(rowRoot, record.enclosingRow!.parentHostPath),
-			);
-		wireRows(rowsOf(armWired, enclosing), (record) =>
-			record.enclosingRow!.arm
-				? armHost?.({
-						hostPath: record.enclosingRow!.parentHostPath,
-						arm: record.enclosingRow!.arm,
-						eventName: '',
-						symbolIds: [],
-					})
-				: undefined,
-		);
+		if (!armsOnly) wireRows(rowsOf(wired, enclosing), false);
+		wireRows(rowsOf(armWired, enclosing), true);
 	};
 	const topLevel = repeats.filter((repeat) => !repeat.enclosingRow);
 	const settled = () =>

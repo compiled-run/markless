@@ -1,4 +1,4 @@
-// Turns one compile of a .tsrx file into the pieces the compiler figure lists: each with its stable ID, a short label, and the source span it came from.
+// Turns one compile of a .tsui file into the pieces the compiler figure lists: each with its stable ID, a short label, and the source span it came from.
 import type { CompileTsrxModuleResult } from '../../../../packages/compiler/src/artifacts.ts';
 
 export type PieceKind = 'state' | 'handler' | 'update';
@@ -24,7 +24,7 @@ export function piecesOf(result: CompileTsrxModuleResult, source: string): Explo
 	for (const binding of graph.graphBindings) {
 		if (binding.kind !== 'state') continue;
 		const found = new RegExp(`\\b(let|const)\\s+${binding.name}\\b[^;\\n]*`).exec(code);
-		pieces.push({ id: binding.id, kind: 'state', what: 'a watched value', ...place(source, found ? found.index : -1, found ? found.index + found[0].length : -1) });
+		pieces.push({ id: binding.id, kind: 'state', what: 'keeps a value', ...place(source, found ? found.index : -1, found ? found.index + found[0].length : -1) });
 	}
 	for (const symbol of result.symbolResolver.symbols) {
 		if (symbol.kind === 'event-handler') {

@@ -1,0 +1,5 @@
+import { PropArmPage } from './owner.tsui';
+
+export default function Page() @{
+	<PropArmPage start={false} />
+}

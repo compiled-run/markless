@@ -1,0 +1,20 @@
+{
+	"event": "build-shared-heist-lift-painting",
+	"range": [300, 500],
+	"loudness": -2,
+	"takes": [
+		{
+			"take": "a",
+			"says": "The painting comes off its hook: a real picture frame knocking and sliding against a wall, about 400 ms",
+			"vary": { "pitch": 0.6, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/444433.mp3@2340+420", "freesound/444433.mp3@3330+420", "freesound/444433.mp3@2340+420"],
+					"filters": [{ "type": "highpass", "freq": 150 }],
+					"env": { "attack": 2, "hold": 260, "decay": 150 }
+				}
+			],
+			"bus": { "tail": -50, "fade": 40 }
+		}
+	]
+}

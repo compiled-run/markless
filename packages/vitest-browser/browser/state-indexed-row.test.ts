@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import { Nested } from './state-indexed-row/nested.tsrx';
-import { Plain } from './state-indexed-row/plain.tsrx';
+import { Nested } from './state-indexed-row/nested.tsui';
+import { Plain } from './state-indexed-row/plain.tsui';
 
 // A row attribute over a module-constant list that indexes page state by a row value (status[row.key]) repaints when that state changes.
 

@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, renderSSR } from '../src/index.ts';
-import { App } from './fixtures/static-prop-rows.tsrx';
+import { App } from './fixtures/static-prop-rows.tsui';
 
 afterEach(cleanup);
 
@@ -19,7 +19,9 @@ test('a click answers while the row code of a list over a constant prop is still
 			installed &&
 			((...args: unknown[]) =>
 				new Promise((resolve) => releases.push(() => resolve(installed!(...args))))),
-		set: (load: MintLoad) => (installed = load),
+		set: (load: MintLoad) => {
+			installed = load;
+		},
 	});
 	try {
 		container.querySelector<HTMLButtonElement>('[data-increment]')!.click();

@@ -5,7 +5,7 @@ import { collectTsrxModuleDiagnostics, compileTsrxModule } from '../src/index.ts
 // object literal becomes a computed that follows the caller's value, as a plain `{job.title}` does.
 
 const card = (markup: string) => `import { format, hrefFor } from './job.ts';
-import Badge from './badge.tsrx';
+import Badge from './badge.tsui';
 
 export default function JobCard({ job, open }: { readonly job: { readonly id: number; readonly state: string; readonly createdAt: number; readonly tags: string[] }; readonly open: boolean }) @{
 	<article>
@@ -15,7 +15,7 @@ export default function JobCard({ job, open }: { readonly job: { readonly id: nu
 `;
 
 async function compileCard(markup: string) {
-	const result = await compileTsrxModule({ filename: '/app/job-card.tsrx', source: card(markup), symbols: [] });
+	const result = await compileTsrxModule({ filename: '/app/job-card.tsui', source: card(markup), symbols: [] });
 	return {
 		result,
 		diagnostics: collectTsrxModuleDiagnostics(result).map((diagnostic) => diagnostic.code),
@@ -64,7 +64,7 @@ test('a child prop built from a field of an object prop builds and follows it', 
 
 test("a page's own props never change, so an expression reading into them stays its first render", async () => {
 	const result = await compileTsrxModule({
-		filename: '/app/pages/jobs/[id].tsrx',
+		filename: '/app/pages/jobs/[id].tsui',
 		source: `export default function Job({ params }: { readonly params: { readonly id: string } }) @{
 	<a href={'/jobs/' + String(params.id) + '/edit'}>{params.id}</a>
 }

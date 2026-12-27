@@ -41,7 +41,7 @@ order — the divider finds the panel it takes from by walking its group's roste
 
 **The consequence to know:** panel names must be unique in the page, because they
 become element ids. Two widgets on one page name their panels apart
-(`scenarios/two-groups.tsrx` is the witness). A consumer who writes their own
+(`scenarios/two-groups.tsui` is the witness). A consumer who writes their own
 `id` on a panel owes themselves the matching `aria-controls` on the divider.
 
 ## Constraints live on the divider
@@ -80,7 +80,7 @@ many panels its group has.
 
 ## The divider carries no name of its own
 
-Attributes in a `.tsrx` resolve **first-wins**: a spread that follows an
+Attributes in a `.tsui` resolve **first-wins**: a spread that follows an
 attribute never overrides it. A family-written `aria-label` on the divider
 therefore silenced every consumer's, which is what the ui rows caught on their
 first run. It is gone, and nothing replaced it — the navbar rule. Two dividers

@@ -30,7 +30,7 @@ export function BoxRoot({ checked = false, disabled = false, children }: { check
 function parentSource(checkedExpression: string) {
 	return `
 import { shared, state } from '@markless/core';
-import { BoxRoot } from './child.tsrx';
+import { BoxRoot } from './child.tsui';
 
 export const listState = shared(() => {
 	const list = state({ value: [] as readonly string[], disabled: false });
@@ -56,8 +56,8 @@ export function ListItem({ value, disabled, children }: { value: string; disable
 
 async function compileParent(checkedExpression: string) {
 	const results = await compileTsrxModulesWithInterfaces([
-		{ filename: 'src/child.tsrx', source: CHILD, importSource: './child.tsrx' },
-		{ filename: 'src/parent.tsrx', source: parentSource(checkedExpression) },
+		{ filename: 'src/child.tsui', source: CHILD, importSource: './child.tsui' },
+		{ filename: 'src/parent.tsui', source: parentSource(checkedExpression) },
 	]);
 	return results[results.length - 1]!;
 }
@@ -142,7 +142,7 @@ test('an opaque call that reads no state stays an opaque prop', async () => {
 test('an edge expression over props alone lifts to a computed', async () => {
 	const results = await compileTsrxModulesWithInterfaces([
 		{
-			filename: 'src/tree-node.tsrx',
+			filename: 'src/tree-node.tsui',
 			source: `
 import { state } from '@markless/core';
 
@@ -183,11 +183,11 @@ export default function TreeNode({ depth }) @{
 // reaches the element the composed child spreads onto.
 test('a rest spread on a component tag crosses the edge as one prop binding', async () => {
 	const results = await compileTsrxModulesWithInterfaces([
-		{ filename: 'src/child.tsrx', source: CHILD, importSource: './child.tsrx' },
+		{ filename: 'src/child.tsui', source: CHILD, importSource: './child.tsui' },
 		{
-			filename: 'src/parent.tsrx',
+			filename: 'src/parent.tsui',
 			source: `
-import { BoxRoot } from './child.tsrx';
+import { BoxRoot } from './child.tsui';
 
 export function Wrapper({ disabled, children, ...rest }) @{
 	<BoxRoot {...rest} disabled={disabled}>{children}</BoxRoot>
@@ -214,11 +214,11 @@ export function Wrapper({ disabled, children, ...rest }) @{
 // build-time contents, so the child would silently render without them.
 test('a spread of anything but the props rest binding is refused', async () => {
 	const results = await compileTsrxModulesWithInterfaces([
-		{ filename: 'src/child.tsrx', source: CHILD, importSource: './child.tsrx' },
+		{ filename: 'src/child.tsui', source: CHILD, importSource: './child.tsui' },
 		{
-			filename: 'src/parent.tsrx',
+			filename: 'src/parent.tsui',
 			source: `
-import { BoxRoot } from './child.tsrx';
+import { BoxRoot } from './child.tsui';
 
 export function Wrapper({ children }) @{
 	const extra = { 'data-kind': 'card' };
@@ -243,7 +243,7 @@ export function Wrapper({ children }) @{
 test('the edge computed is selected from structure, not from names', async () => {
 	const results = await compileTsrxModulesWithInterfaces([
 		{
-			filename: 'src/panel.tsrx',
+			filename: 'src/panel.tsui',
 			source: `
 import { shared, state } from '@markless/core';
 
@@ -259,13 +259,13 @@ export function PanelRoot({ open = false, children }: { open?: boolean; children
 	<section ui-open={panel.open}>{children}</section>
 }
 `,
-			importSource: './panel.tsrx',
+			importSource: './panel.tsui',
 		},
 		{
-			filename: 'src/tabs.tsrx',
+			filename: 'src/tabs.tsui',
 			source: `
 import { shared, state } from '@markless/core';
-import { PanelRoot } from './panel.tsrx';
+import { PanelRoot } from './panel.tsui';
 
 export const tabsState = shared(() => {
 	const tabs = state({ opened: [] as readonly string[] });

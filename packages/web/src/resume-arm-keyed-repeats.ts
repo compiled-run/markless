@@ -3,9 +3,9 @@ import type {
 	ResumeDomElement,
 	ResumeKeyedRepeatRecord,
 	ResumeRuntimeInput,
+	PaintSnapshot,
 } from './resume-types.ts';
 import type { ResumeEventWiring } from './resume-events.ts';
-import type { PaintSnapshot } from './resume-keyed-repeats.ts';
 import type { BuiltRowRepeats, RowBehaviorsRoot } from './fns/row-behaviors.ts';
 
 declare const __MARKLESS_ROW_BEHAVIORS__: boolean;
@@ -29,6 +29,7 @@ export async function wireArmKeyedRepeats(
 ): Promise<void> {
 	const { primeKeyedRepeatCollections, wireKeyedRepeats, readKeyedRepeatCollection } =
 		await import('./resume-keyed-repeats-lazy.ts');
+	painted ??= records[0]?.drawn?.(runtime.graph, records);
 	await primeKeyedRepeatCollections({
 		graph: runtime.graph,
 		repeats: records,

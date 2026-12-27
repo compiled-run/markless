@@ -174,7 +174,7 @@ async function forceProgramReload(server: ViteDevServer, fetches: ModuleFetchLog
 	const before = fetches.ids.length;
 	server.environments.ssr.hot.send({ type: 'full-reload' });
 	await vi.waitFor(() => {
-		expect(fetches.ids.slice(before).some((id) => id.includes('root.tsrx'))).toBe(true);
+		expect(fetches.ids.slice(before).some((id) => id.includes('root.tsui'))).toBe(true);
 	});
 }
 
@@ -190,7 +190,7 @@ async function createSsrFixture() {
 		'\t<section>\n\t\t<button data-counter onClick={() => count++}>{count}</button>\n' +
 		'\t\t<span>hello</span>\n\t</section>\n}\n';
 	await writeFile(join(root, 'index.html'), '<html><head></head><body></body></html>');
-	const entry = join(src, 'root.tsrx');
+	const entry = join(src, 'root.tsui');
 	await writeFile(entry, source);
 	return { entry, root, source };
 }
@@ -210,17 +210,17 @@ async function createComponentSsrFixture() {
 		'\t\t<p>{label}</p>\n' +
 		'\t\t<button data-child-button onClick={() => clicks++}>{clicks}</button>\n' +
 		'\t</section>\n}\n';
-	const child = join(src, 'child.tsrx');
+	const child = join(src, 'child.tsui');
 	await writeFile(child, childSource);
 
 	const source =
 		"import { state } from '@markless/core';\n" +
-		"import { Child } from './child.tsrx';\n\n" +
+		"import { Child } from './child.tsui';\n\n" +
 		'export function App() @{\n' +
 		'\tlet count = state(0);\n\n' +
 		'\t<main>\n\t\t<button data-counter onClick={() => count++}>{count}</button>\n' +
 		'\t\t<Child label="child original" />\n\t</main>\n}\n';
-	const entry = join(src, 'root.tsrx');
+	const entry = join(src, 'root.tsui');
 	await writeFile(entry, source);
 
 	return { child, entry, root };

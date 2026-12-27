@@ -270,7 +270,7 @@ submits the identical string with none of that.
    four parts, resolved to one symbol: CSR ran one body and SSR another, failing
    as `TypeError: Cannot read properties of undefined (reading 'trim')` and
    `ReferenceError: swatch is not defined` out of the same `symbol:143`. Every
-   computed in `colorpicker.tsrx` now has a name unique to the whole module —
+   computed in `colorpicker.tsui` now has a name unique to the whole module —
    `boxAriaInvalid`, `fieldAriaInvalid`, `thumbNamed`, `swatchPainted`. This is
    the single largest shape constraint the family met and it is invisible in the
    finished source, which is why it is first here.

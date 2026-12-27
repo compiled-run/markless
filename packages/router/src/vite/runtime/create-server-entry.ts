@@ -17,6 +17,7 @@ import {
 	matchRouteManifest,
 	normalizeRouteFileId,
 } from '../../route-manifest.ts';
+import { PAGE_FILE } from '../../page-files.ts';
 import {
 	renderToString,
 	splitEarlyEventCapture,
@@ -48,9 +49,9 @@ import {
 import {
 	createCompiledRecordTable,
 	type CompiledRecordTable,
-} from '../../../../serializer/src/protocol-compiled-records-encode.ts';
-import type { CompiledRecordSource } from '../../../../serializer/src/protocol-compiled-records.ts';
-import { hasLiveSharedDefinitions } from '../../../../serializer/src/protocol-shared-instances.ts';
+} from '../../../../serializer/src/records/compiled-encode.ts';
+import type { CompiledRecordSource } from '../../../../serializer/src/records/compiled.ts';
+import { hasLiveSharedDefinitions } from '../../../../serializer/src/protocol/shared-instances.ts';
 import {
 	installKeepParts,
 	PROTOCOL_KEEP_ATTRIBUTE,
@@ -128,7 +129,6 @@ import {
 	type RouterPrefetch,
 } from '../prefetch-policy.ts';
 
-
 // Nitro marks each request its prerenderer makes with this header.
 const NITRO_PRERENDER_HEADER = 'x-nitro-prerender';
 export interface ServerEntryOptions {
@@ -164,7 +164,7 @@ export interface ServerEntryOptions {
 	// `<script type="importmap">` resolving the chunk specifiers built chunks import each other by.
 	readonly importMap?: string;
 	readonly documentModuleLoader: (() => Promise<unknown>) | undefined;
-	// 'document' when document.tsrx renders from the request URL: Links then load a fresh document.
+	// 'document' when document.tsui renders from the request URL: Links then load a fresh document.
 	readonly documentNavigation?: 'client' | 'document';
 	readonly pageModuleLoaders: Record<string, () => Promise<unknown>>;
 	readonly routeFileIds: readonly string[];
@@ -189,6 +189,8 @@ export interface ServerEntryOptions {
 	readonly fragmentNavigationSource?: string;
 	// The half of fragment navigation the bridge loads on the first link intent or at idle, minified the same way.
 	readonly fragmentNavigationRunSource?: string;
+	// The swap module's state shape, read by the plugin outside the bundle so the server never bundles the swap module.
+	readonly fragmentStateShape?: number;
 	// The viewport tier, a file of its own the run half loads only when the app or a link asks for links in view.
 	readonly fragmentNavigationViewportSource?: string;
 	// fetchFilesAtIdle, minified by the build; dev writes its own source.
@@ -246,6 +248,7 @@ export type LinkBridgeOptions = Pick<
 	| 'fragmentEntryImports'
 	| 'fragmentNavigationSource'
 	| 'fragmentNavigationRunSource'
+	| 'fragmentStateShape'
 	| 'fragmentNavigationViewportSource'
 	| 'routeFileIds'
 > & {
@@ -267,6 +270,7 @@ function fragmentBridgeFor(
 				entryImports: options.fragmentEntryImports ?? [],
 				source: options.fragmentNavigationSource ?? startFragmentNavigation.toString(),
 				runSource: options.fragmentNavigationRunSource ?? runFragmentNavigation.toString(),
+				stateShape: options.fragmentStateShape ?? 0,
 				viewportSource:
 					options.fragmentNavigationViewportSource ?? watchViewport.toString(),
 				prefetch: prefetchPolicy(options.prefetch),
@@ -730,7 +734,7 @@ function assertCurrentRouteAssets(options: ServerEntryOptions): void {
 		['style', options.routeStylesheets],
 	] as const;
 	const expected = [...new Set(options.routeFileIds.map(normalizeRouteFileId))]
-		.filter((file) => /^pages\/.+\.(?:tsrx|mdx)$/.test(file))
+		.filter((file) => PAGE_FILE.test(file))
 		.toSorted();
 	for (const [label, routes] of routeMaps) {
 		const actual = Object.keys(routes).toSorted();
@@ -1065,7 +1069,7 @@ function addModulePreloads(
 	}
 }
 
-// A document.tsrx that writes <html> itself (rather than <Html>) renders the root element.
+// A document.tsui that writes <html> itself (rather than <Html>) renders the root element.
 const AUTHORED_HTML_ROOT = /^\s*<html[\s>]/i;
 
 // The document with the children placeholder INTACT: blocking responses fill
@@ -1575,6 +1579,7 @@ interface FragmentBridge {
 	readonly entry: string;
 	readonly source: string;
 	readonly runSource: string;
+	readonly stateShape: number;
 	readonly viewportSource: string;
 	readonly entryImports: readonly string[];
 	readonly prefetch: PrefetchPolicy;
@@ -1634,6 +1639,7 @@ function fragmentConfig(
 		retireProperty: CONTAINER_RETIRE_PROPERTY,
 		handlingProperty: CONTAINER_HANDLING_PROPERTY,
 		reaskProperty: CONTAINER_REASK_PROPERTY,
+		stateShape: fragment.stateShape,
 		editedProperty: EDITED_FIELDS,
 		savesProperty: PAGE_SAVES,
 		builtAttribute: LINK_BRIDGE_BUILT_ATTRIBUTE,

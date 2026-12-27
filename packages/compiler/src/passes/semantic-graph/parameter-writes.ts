@@ -1,24 +1,30 @@
-import type { CallExpression, ChainExpression, MemberExpression, Node } from 'yuku';
-import { is, type Wrapper } from 'yuku/utils';
+import type { CallExpression, ChainExpression, MemberExpression, Node } from '@markless/yuku/yuku';
+import { is, type Wrapper } from '@markless/yuku/yuku/utils';
 import {
 	isFunctionExpressionNode,
 	isFunctionNode,
 	memberKey,
+	propertyKey,
 	type FunctionNode,
 } from '../../ast/nodes.ts';
 import { patternIdentifiers } from '../../ast/patterns.ts';
 import type {
 	FunctionParameterWrites,
+	ModuleFunctionExports,
 	ModuleFunctionWrites,
 	ParameterWrite,
+	UnlinkedFunctionExport,
 } from '../../artifacts.ts';
-import { isMutatingCollectionMethod } from './collect-expressions.ts';
+import { isMutatingCollectionMethod, resolvedSymbolAt } from './collect-expressions.ts';
 import {
+	exportOrigin,
+	importOrigin,
 	moduleSemantics,
 	soleDefinition,
 	type ModuleBinding as Binding,
 	type ModuleSemantics,
 } from './shared-ast.ts';
+import { changingMethods, classOfBinding, type ClassNode } from './state-class-instance.ts';
 import {
 	COPYING_METHODS,
 	ELEMENT_CALLBACK_METHODS,
@@ -129,27 +135,121 @@ export function isReadingGlobalCallName(name: string): boolean {
 	return READING_GLOBAL_CALLS.has(name);
 }
 
-/** The write facts of every function a plain module exports, read from its source alone. */
-export function analyzeModuleFunctionWrites(input: {
+/** The write facts of every function and class a plain module exports or an export of it holds, read from its source alone. */
+export function analyzeModuleFunctionExports(input: {
 	readonly filename: string;
 	readonly source: string;
-}): ModuleFunctionWrites {
+}): ModuleFunctionExports {
+	const none: ModuleFunctionExports = { writes: {}, passedOn: {}, passedOnWhole: [] };
 	let module: ModuleSemantics;
 	try {
 		module = moduleSemantics(input.source, input.filename);
 	} catch {
-		return {};
+		return none;
 	}
-	if (module.diagnostics.some((diagnostic) => diagnostic.severity === 'error')) return {};
-	const writes: Record<string, FunctionParameterWrites> = {};
-	const analysis = new FunctionWritesAnalysis(module);
+	if (module.diagnostics.some((diagnostic) => diagnostic.severity === 'error')) return none;
+	const writes: Record<string, ModuleFunctionWrites[string]> = {};
+	const passedOn: Record<string, UnlinkedFunctionExport> = {};
+	const passedOnWhole: string[] = [];
+	const values = new HeldFunctionValues(module);
 	for (const exported of module.exports) {
-		if (exported.kind !== 'named' || exported.typeOnly || !exported.name || !exported.local)
-			continue;
-		const facts = analysis.ofBinding(exported.local);
-		if (facts) writes[exported.name] = facts;
+		if (exported.typeOnly) continue;
+		const from = exportOrigin(exported, module);
+		if (exported.kind === 'star' && from) passedOnWhole.push(from.specifier);
+		if (!exported.name) continue;
+		const facts = from
+			? { from }
+			: exported.local
+				? values.ofBinding(exported.local)
+				: exported.node.type === 'ExportDefaultDeclaration'
+					? values.of(exported.node.declaration)
+					: null;
+		if (!facts) continue;
+		if (isLinked(facts)) writes[exported.name] = facts;
+		else passedOn[exported.name] = facts;
 	}
-	return writes;
+	return { writes, passedOn, passedOnWhole };
+}
+
+function isLinked(facts: UnlinkedFunctionExport): facts is ModuleFunctionWrites[string] {
+	return !('from' in facts) && (!('members' in facts) || Object.values(facts.members).every(isLinked));
+}
+
+/** Which functions and classes the values of one module are or hold. */
+export class HeldFunctionValues {
+	readonly #module: ModuleSemantics;
+	readonly #functions: FunctionWritesAnalysis;
+	readonly #visiting = new Set<Binding>();
+
+	constructor(module: ModuleSemantics) {
+		this.#module = module;
+		this.#functions = new FunctionWritesAnalysis(module);
+	}
+
+	ofBinding(binding: Binding): UnlinkedFunctionExport | null {
+		const from = importOrigin(binding, this.#module);
+		if (from) return { from };
+		const declared = classOfBinding(binding, this.#module);
+		if (declared) return this.#ofClass(declared);
+		const definition = soleDefinition(binding, this.#module);
+		if (!definition || this.#visiting.has(binding)) return null;
+		this.#visiting.add(binding);
+		const facts = this.of(definition);
+		this.#visiting.delete(binding);
+		return facts;
+	}
+
+	of(value: Node): UnlinkedFunctionExport | null {
+		const node = unwrap(value);
+		if (isFunctionNode(node)) return this.#functions.ofFunction(node);
+		if (is.Class(node)) return this.#ofClass(node);
+		if (node.type === 'Identifier') {
+			const symbolId = resolvedSymbolAt(this.#module, node.start);
+			return symbolId === null ? null : this.ofBinding(this.#module.bindings[symbolId]!);
+		}
+		if (node.type === 'MemberExpression') {
+			const key = memberKey(node);
+			const holder = key === null ? null : this.of(node.object);
+			if (key === null || !holder) return null;
+			if ('from' in holder) return { ...holder, path: [...(holder.path ?? []), key] };
+			return 'members' in holder && Object.hasOwn(holder.members, key) ? holder.members[key]! : null;
+		}
+		if (node.type === 'ArrayExpression')
+			return held(node.elements.map((element, at) => element && this.#part(element, String(at))));
+		return node.type === 'ObjectExpression'
+			? held(
+					node.properties.map((property, at) =>
+						this.#part(
+							property,
+							(property.type === 'Property' && propertyKey(property)) || `[${at}]`,
+						),
+					),
+				)
+			: null;
+	}
+
+	// A name no member can be read by keeps the parts whose own name is not known here.
+	#part(part: Node, name: string): readonly [string, UnlinkedFunctionExport] | null {
+		const facts = this.of(
+			part.type === 'SpreadElement' ? part.argument : part.type === 'Property' ? part.value : part,
+		);
+		return facts && [part.type === 'SpreadElement' ? `...${name}` : name, facts];
+	}
+
+	#ofClass(declaration: ClassNode): FunctionParameterWrites {
+		return {
+			parameters: [],
+			rest: WHOLE_ASSUMED,
+			changingMethods: changingMethods(declaration, this.#module),
+		};
+	}
+}
+
+function held(
+	parts: ReadonlyArray<readonly [string, UnlinkedFunctionExport] | null>,
+): UnlinkedFunctionExport | null {
+	const members = Object.fromEntries(parts.flatMap((part) => (part ? [part] : [])));
+	return Object.keys(members).length > 0 ? { members } : null;
 }
 
 /** Write facts for functions declared in one analyzed module, memoized per function. */
@@ -182,9 +282,9 @@ export class FunctionWritesAnalysis {
 		}
 	}
 
-	/** Whether any code of the module changes, or may change, the value `binding` is declared with; `flat` when nothing it holds can change. */
-	changesValue(binding: Binding, flat: boolean): boolean {
-		const out = new WriteSet();
+	/** Whether any code of the module changes, or may change, the value `binding` is declared with; `flat` when nothing it holds can change; `certain` leaves out what only may. */
+	changesValue(binding: Binding, flat: boolean, certain = false): boolean {
+		const out = new WriteSet(certain);
 		const seen = new Set<string>();
 		for (const { inTypePosition, isWrite, node } of binding.references) {
 			if (inTypePosition || isWrite) continue;
@@ -501,7 +601,15 @@ export function argumentWrites(
 class WriteSet {
 	readonly #writes = new Map<string, ParameterWrite>();
 
+	readonly #certain: boolean;
+
+	/** `certain` keeps only what surely is written. */
+	constructor(certain = false) {
+		this.#certain = certain;
+	}
+
 	add(path: Path, assumed?: true | boolean): void {
+		if (assumed && this.#certain) return;
 		const key = JSON.stringify(path);
 		const known = this.#writes.get(key);
 		if (known && (known.assumed || !assumed)) return;

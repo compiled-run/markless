@@ -1,9 +1,9 @@
 import { cleanup, render, renderSSR } from '@markless/vitest-browser';
 import { afterEach, beforeEach, expect, test } from 'vitest';
-import NestedPage from './nested-page.tsrx';
-import OutsidePage from './outside-page.tsrx';
-import RowsPage from './rows-page.tsrx';
-import SiblingsPage from './siblings-page.tsrx';
+import NestedPage from './nested-page.tsui';
+import OutsidePage from './outside-page.tsui';
+import RowsPage from './rows-page.tsui';
+import SiblingsPage from './siblings-page.tsui';
 
 // A handler that reads a SINGULAR element() handle of a subtree-scoped family
 // must reach the element of the instance the handler is running in, however many

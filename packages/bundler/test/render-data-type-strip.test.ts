@@ -137,7 +137,7 @@ test.each([
 
 async function virtualModules(name: string, source: string) {
 	const result = await transformTsrxModule({
-		filename: `/workspace/app/src/${name}.tsrx`,
+		filename: `/workspace/app/src/${name}.tsui`,
 		source,
 		environment: 'client',
 	});
@@ -283,7 +283,7 @@ test.each(['server', 'client'] as const)(
 	'sibling top-level elements build as an implicit fragment in the %s environment',
 	async (environment) => {
 		const result = await transformTsrxModule({
-			filename: '/workspace/app/src/siblingRoots.tsrx',
+			filename: '/workspace/app/src/siblingRoots.tsui',
 			source: SIBLING_ROOTS_SOURCE,
 			environment,
 		});
@@ -320,7 +320,7 @@ test.each(['server', 'client'] as const)(
 	'a callback prop with an optional typed parameter builds, its symbol binding the argument (%s)',
 	async (environment) => {
 		const result = await transformTsrxModule({
-			filename: '/workspace/app/src/optionalParameter.tsrx',
+			filename: '/workspace/app/src/optionalParameter.tsui',
 			source: OPTIONAL_CALLBACK_PARAMETER_SOURCE,
 			environment,
 		});
@@ -333,3 +333,11 @@ test.each(['server', 'client'] as const)(
 		expect(javaScriptParseErrors(callback!)).toEqual([]);
 	},
 );
+
+test.each([
+	['const read = (row?) => row;', 'const read = (row) => row;'],
+	['class Row { cells?; }', 'class Row {\n\tcells;\n}'],
+	['const read = (row) => row?.cells;', 'const read = (row) => row?.cells;'],
+])('a fragment whose only TypeScript is an optional mark loses it: %s', async (code, stripped) => {
+	expect(await stripEmittedTypesFromFragment(code, 'row.tsrx')).toBe(stripped);
+});

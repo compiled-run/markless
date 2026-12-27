@@ -1,9 +1,9 @@
-import { PROTOCOL_VISIBLE_EVENT_NAME } from '../../serializer/src/protocol-event-names.ts';
+import { PROTOCOL_VISIBLE_EVENT_NAME } from '../../serializer/src/protocol/event-names.ts';
 import type { DomJournalResult } from '@markless/runtime';
 import type { ProtocolStatePayload } from '@markless/serializer';
-import type { AsyncBoundarySettleTracker } from './resume-async-wiring.ts';
-import type { ArmCommitUpdate, ArmRegistrationDeps } from './resume-commit-arm.ts';
+import type { ArmCommitUpdate, ArmRegistrationDeps, ArmRegistrationRecords } from './resume-commit-arm.ts';
 import type {
+	ArmRegisteringRoot,
 	ResumeArmRange,
 	ResumeArmRecordSet,
 	ResumeDispatchOptions,
@@ -51,7 +51,7 @@ export function createResumeRuntime(
 		debugModule: typeof import('./debug-channel.ts') | undefined;
 	const debugRoot =
 		typeof __MARKLESS_DEBUG_ENABLED__ !== 'undefined' && __MARKLESS_DEBUG_ENABLED__
-			? new WeakRef(input.root as unknown as Element)
+			? new WeakRef(input.root)
 			: undefined;
 	const debugReady = debugRoot
 		? import('./debug-channel.ts')
@@ -66,10 +66,21 @@ export function createResumeRuntime(
 	const eventTypes = new Set<string>(),
 		addEventType = eventTypes.add.bind(eventTypes),
 		disposedHosts = new Set<string>();
-	// The startup script stays the only listener, so a type registered after serve is handed to it.
+	// The startup script stays the only one that dispatches, so a type registered after serve is handed to it.
 	Object.defineProperty(eventTypes, 'add', {
-		value: (type: string) => (input.root.__marklessListen?.(type), addEventType(type)),
+		value: (type: string) => {
+			if (listening && !eventTypes.has(type)) listen(type);
+			input.root.__marklessListen?.(type);
+			return addEventType(type);
+		},
 	});
+	let listening = false;
+	// Another listener that dispatches forwards after an await, so the cancel runs from one of the runtime's own.
+	const listen = (type: string) => {
+		const listener = input.root.__marklessDelegatedDispatch ? events!.applySyncPolicy : dispatchCaptured;
+		input.root.addEventListener?.(type, listener, { capture: true });
+		storeContainerSubscription(() => input.root.removeEventListener?.(type, listener, { capture: true }));
+	};
 	const ignoredDisposedEventTargets = new WeakSet<ResumeDomElement>();
 	const rowComponentHost: import('./fns/row-component-mint.ts').RowComponentMintHost = {
 		runtimeInput: input,
@@ -81,7 +92,8 @@ export function createResumeRuntime(
 	const hostSubscriptionReleases = new Map<string, Array<() => void>>(),
 		containerSubscriptionReleases: Array<() => void> = [];
 	const asyncBoundariesById = prepared.asyncBoundariesById;
-	let settleTracker: () => AsyncBoundarySettleTracker | undefined = () => undefined;
+	// Only a page that shows a @try has its code.
+	const shownBoundaryWiring = async () => (asyncBoundariesById.size ? asyncBoundaryWiring?.() : undefined);
 	let asyncBoundaryWiring:
 		| (() => Promise<import('./resume-async-wiring.ts').AsyncBoundaryWiring>)
 		| undefined;
@@ -192,13 +204,8 @@ export function createResumeRuntime(
 			asyncBoundaries() {
 				return asyncBoundariesById.values();
 			},
-			async failEnclosingCatch(element, error) {
-				return (
-					asyncBoundariesById.size > 0 &&
-					!!asyncBoundaryWiring &&
-					(await asyncBoundaryWiring()).failEnclosingCatch(element, error)
-				);
-			},
+			failEnclosingCatch: async (element, error) =>
+				(await shownBoundaryWiring())?.failEnclosingCatch(element, error),
 		});
 		for (const eventRecord of input.view.events) {
 			if (eventRecord.eventName === PROTOCOL_VISIBLE_EVENT_NAME) continue;
@@ -276,7 +283,6 @@ export function createResumeRuntime(
 	async function buildBranchRuntime(): Promise<BranchRuntime> {
 		// Wired once; a retry after a failed startup activation only activates.
 		if (!branchRuntime) {
-			const eventTypesBefore = new Set(eventTypes);
 			if (!behaviorRuntime && branchesHaveArmBehaviors(input.view.branches)) await loadBehaviorRuntime();
 			const { wireBranches } = await import('./resume-branches.ts');
 			const eventWiring = await getEvents();
@@ -305,14 +311,6 @@ export function createResumeRuntime(
 					registerServedArmRecords: registerServedBranchArmRecords,
 				}),
 			);
-			const listener = input.root.__marklessDelegatedDispatch ? eventWiring.applySyncPolicy : dispatchCaptured;
-			for (const eventType of eventTypes) {
-				if (eventTypesBefore.has(eventType)) continue;
-				input.root.addEventListener?.(eventType, listener, { capture: true });
-				storeContainerSubscription(() =>
-					input.root.removeEventListener?.(eventType, listener, { capture: true }),
-				);
-			}
 		}
 		const startupHostIds = await branchRuntime.startupArmBehaviorHostIds;
 		for (const hostNodeId of startupHostIds)
@@ -343,7 +341,7 @@ export function createResumeRuntime(
 		return () => (phase === 2 ? Promise.resolve() : commit(boundary, update));
 	}
 	async function armRegistrationDeps(
-		records: ArmCommitUpdate['armRecords'],
+		records: ArmRegistrationRecords,
 		servedBehaviors?: string[],
 	): Promise<ArmRegistrationDeps> {
 		const eventWiring = await getEvents();
@@ -423,8 +421,6 @@ export function createResumeRuntime(
 		eventTypes.add(eventType);
 		// Arm rows paint before they register, so the delegated container listens for them first.
 		if (input.root.__marklessDelegatedDispatch) input.delegatedTriggers?.registerRowEventName(eventType);
-		else if (phase === 1)
-			input.root.addEventListener?.(eventType, dispatchCaptured, { capture: true });
 	}
 	// The branch runtime files and disposes hosts only through this pair.
 	function fileHost(hostNodeId: string, element: ResumeDomElement): void {
@@ -445,7 +441,7 @@ export function createResumeRuntime(
 				if (root && debugModule)
 					debugModule.__marklessDebugInvalidateElement(
 						root,
-						element as unknown as Element,
+						element,
 					);
 			}
 			elementsByHostId.delete(hostNodeId);
@@ -458,8 +454,6 @@ export function createResumeRuntime(
 	function dispose(): void {
 		if (phase === 2) return;
 		phase = 2;
-		for (const eventType of eventTypes)
-			input.root.removeEventListener?.(eventType, dispatchCaptured, { capture: true });
 		behaviorRuntime?.disconnect();
 		for (const hostNodeId of Array.from(elementsByHostId.keys()))
 			disposeHost(hostNodeId, { ignoreFutureEvents: true });
@@ -498,12 +492,11 @@ export function createResumeRuntime(
 			});
 		await registerComputedRefreshes(input.state?.computed ?? [], input.state?.sharedSeeds);
 		const servedBehaviors: string[] = [];
-		settleTracker = await (
+		await (
 			await import('./resume-runtime-start.ts')
 		).startResumeRuntime({
 			runtimeInput: input,
 			prepared,
-			eventTypes,
 			getEvents,
 			loadBehaviorRuntime,
 			loadBranchRuntime,
@@ -524,6 +517,10 @@ export function createResumeRuntime(
 			sharedPatchEventType: SHARED_PATCH_EVENT_TYPE,
 			armRegistrationDeps,
 			installArmEventType,
+			listenForEvents: () => {
+				listening = true;
+				eventTypes.forEach(listen);
+			},
 			rowComponentHost,
 		});
 		// Each storage cell's first read commits its saved value; only now is every computed, branch and list subscribed to follow it.
@@ -580,7 +577,7 @@ export function createResumeRuntime(
 					status: 'missing' as const,
 					runVersion: null,
 					pendingSince: null,
-					hasSettledContent: settleTracker()?.hasSettledContent(boundary.id) === true,
+					hasSettledContent: input.root.__marklessDebugSettledContent?.(boundary.id) === true,
 					missingReason,
 				});
 				let snapshot: { readonly status?: unknown; readonly version?: unknown } | undefined;
@@ -612,7 +609,7 @@ export function createResumeRuntime(
 					hasSettledContent:
 						status === 'fulfilled' ||
 						status === 'rejected' ||
-						settleTracker()?.hasSettledContent(boundary.id) === true,
+						input.root.__marklessDebugSettledContent?.(boundary.id) === true,
 				};
 			}),
 		);
@@ -627,14 +624,12 @@ export function createResumeRuntime(
 		activateBehaviors: async (hostNodeId: string) =>
 			(await loadBehaviorRuntime()).activateBehaviors(hostNodeId),
 		whenAsyncBoundariesSettled: async () => {
-			const tracker = settleTracker();
-			if (!tracker) return;
-			await tracker.whenAllSettled();
-			await input.graph.flush();
+			// Content still being set up can hold a @try, which joins the page's others once that is done.
+			for (const arm of (input.root as ArmRegisteringRoot).__marklessArmRegistering ?? []) await arm.settled;
+			await (await shownBoundaryWiring())?.whenSettled();
 		},
-		holdPendingSettleCommits: (minVisibleMs: number) => {
-			settleTracker()?.holdSettleCommitsFor(minVisibleMs);
-		},
+		holdPendingSettleCommits: async (minVisibleMs: number) =>
+			(await shownBoundaryWiring())?.holdSettleCommitsFor(minVisibleMs),
 		getElement: (hostNodeId: string) =>
 			connectedElement(input.root, elementsByHostId.get(hostNodeId)),
 		getAsyncBoundary: (boundaryId: string) => asyncBoundariesById.get(boundaryId),

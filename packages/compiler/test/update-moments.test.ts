@@ -5,7 +5,7 @@ const MOMENTS = 'web/fns/update-moments';
 async function compile(markup: string) {
 	const { compileTsrxModule } = await import('../src/index.ts');
 	return compileTsrxModule({
-		filename: '/workspace/src/Shelf.tsrx',
+		filename: '/workspace/src/Shelf.tsui',
 		symbols: [],
 		source: `import { state } from '@markless/core';
 		import { measure, settle } from './measure.ts';
@@ -55,7 +55,7 @@ test('a module without update moments never names the module', async () => {
 async function compileRow(leaving: string) {
 	const { compileTsrxModule } = await import('../src/index.ts');
 	return compileTsrxModule({
-		filename: '/workspace/src/Shelf.tsrx',
+		filename: '/workspace/src/Shelf.tsui',
 		symbols: [],
 		source: `import { state } from '@markless/core';
 		import { fade } from './fade.ts';
@@ -99,7 +99,7 @@ test('a before moment declaring a second parameter is an ordinary before moment 
 async function compileChildAndPage(childMarkup: string) {
 	const { compileTsrxModule } = await import('../src/index.ts');
 	const child = await compileTsrxModule({
-		filename: '/workspace/src/Strip.tsrx',
+		filename: '/workspace/src/Strip.tsui',
 		symbols: [],
 		source: `import { state } from '@markless/core';
 		import { measure } from './measure.ts';
@@ -112,19 +112,19 @@ async function compileChildAndPage(childMarkup: string) {
 		}`,
 	});
 	const wrapper = await compileTsrxModule({
-		filename: '/workspace/src/Frame.tsrx',
+		filename: '/workspace/src/Frame.tsui',
 		symbols: [],
-		source: `import { Strip } from './Strip.tsrx';
+		source: `import { Strip } from './Strip.tsui';
 		export function Frame() @{
 			<div><Strip /></div>
 		}`,
-		importedModuleInterfaces: { './Strip.tsrx': child.moduleGraphInterface },
+		importedModuleInterfaces: { './Strip.tsui': child.moduleGraphInterface },
 	});
 	const page = await compileTsrxModule({
-		filename: '/workspace/src/Page.tsrx',
+		filename: '/workspace/src/Page.tsui',
 		symbols: [],
 		source: `import { state } from '@markless/core';
-		import { Frame } from './Frame.tsrx';
+		import { Frame } from './Frame.tsui';
 		export default function Page() @{
 			let count = state(0);
 			<main>
@@ -132,7 +132,7 @@ async function compileChildAndPage(childMarkup: string) {
 				<Frame />
 			</main>
 		}`,
-		importedModuleInterfaces: { './Frame.tsrx': wrapper.moduleGraphInterface },
+		importedModuleInterfaces: { './Frame.tsui': wrapper.moduleGraphInterface },
 	});
 	return { child, wrapper, page };
 }
@@ -159,7 +159,7 @@ test('a page rendering no component with update moments does not carry the fact'
 async function momentWriteErrors(body: string, markup: string) {
 	const { compileTsrxModule, collectTsrxModuleDiagnostics } = await import('../src/index.ts');
 	const result = await compileTsrxModule({
-		filename: '/workspace/src/Tally.tsrx',
+		filename: '/workspace/src/Tally.tsui',
 		symbols: [],
 		source: `import { state } from '@markless/core';
 		import { settle } from './settle.ts';

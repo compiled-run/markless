@@ -4,13 +4,13 @@ export type GuideSource = {
 	readonly summary: string;
 	readonly what: string;
 	readonly how: string;
-	/** A whole .tsrx file that raises this code, so the page can show the broken version above the fix. */
+	/** A whole .tsui file that raises this code, so the page can show the broken version above the fix. */
 	readonly before?: readonly string[];
 	readonly example?: readonly string[];
 };
 
 const CLASS_STATE_NOT_CAUGHT =
-	'What the build does not catch yet: an instance returned from a function or a static factory (`state(makeCart())`, `Cart.create()`), one nested in an array of arrays, inside an object in an array, behind a condition (`ok ? new Cart() : null`), as a Map value, under a computed key, made with `Object.create`, or assigned or pushed later in a handler (`cart = new Cart()`, `carts.push(new Cart())`). Those still build, then fail at server render or leave the page stale.';
+	'What the build does not catch yet: an instance returned from a function or a static factory (`state(makeCart())`, `Cart.create()`), one nested in an array of arrays, inside an object in an array, behind a condition (`ok ? new Cart() : null`), as a Map value, under a computed key, or made with `Object.create`. Those still build, then fail at server render or leave the page stale. An instance a handler puts in state (`cart = new Cart()`, `carts.push(new Cart())`) builds, and changing its fields updates the page.';
 
 export const guides: Readonly<Record<string, GuideSource>> = {
 	MARKLESS_SHARED_SUBTREE_ROOT_MISSING: {
@@ -47,10 +47,10 @@ export const guides: Readonly<Record<string, GuideSource>> = {
 	MARKLESS_SHARED_SUBTREE_SPLIT: {
 		summary: 'A part of a subtree shared() widget sits in another file and would start a second copy inside the widget.',
 		what: 'A subtree value defined in a file with no component of its own is rooted separately in each file that uses it. A part rendered from another file therefore starts its own copy instead of joining the widget around it.',
-		how: 'Move the part into the file of the component that renders it, so both are parts of one widget. For example, a `Panel` that `Tabs` rendered from `panel.tsrx` moves into `tabs-ui.tsrx`:',
+		how: 'Move the part into the file of the component that renders it, so both are parts of one widget. For example, a `Panel` that `Tabs` rendered from `panel.tsui` moves into `tabs-ui.tsui`:',
 		example: [
-			'// tabs-ui.tsrx',
-			"import { tabs } from './tabs.tsrx';",
+			'// tabs-ui.tsui',
+			"import { tabs } from './tabs.tsui';",
 			'',
 			'export function Tabs() @{',
 			'\t<div><button onClick={() => (tabs.open = tabs.open + 1)}>Next</button><Panel /></div>',
@@ -95,7 +95,7 @@ export const guides: Readonly<Record<string, GuideSource>> = {
 	},
 	MARKLESS_STATE_CLASS_METHOD_CALL: {
 		summary: 'Code calls a method on a class instance held in state.',
-		what: `Markless cannot see what a method changes through \`this\`, so the page would not update, and a method named like a Map or Set method (\`add\`, \`set\`) is not treated as one. This comes with the refusal of the instance itself. ${CLASS_STATE_NOT_CAUGHT}`,
+		what: `Markless cannot see what a method changes through \`this\`, so the page would not update, and a method named like a Map or Set method (\`add\`, \`set\`) is not treated as one. For an instance in the starting value, this comes with the refusal of the instance itself. For one a handler puts in state (\`cart = new Cart()\`), only a method that changes the instance is refused: one that only reads works. A class from another file is checked by the method's name alone, so \`cart.fill()\` on it can still build and leave the page stale. ${CLASS_STATE_NOT_CAUGHT}`,
 		how: 'Turn the method into a function that takes the plain data, called as `add(cart, 1)`, or build the instance inside the handler and write the fields you need back to state.',
 	},
 	MARKLESS_STATE_CLASS_METHOD_UNBOUND: {
@@ -105,7 +105,7 @@ export const guides: Readonly<Record<string, GuideSource>> = {
 	},
 	MARKLESS_TYPE_STRIP_PARAMETER_PROPERTY: {
 		summary: 'A class constructor declares a field in its parameter list (`constructor(public sku: string)`).',
-		what: 'Markless turns .tsrx code into JavaScript only by removing types. A TypeScript parameter property declares a field and assigns it; with only the types removed it would be an ordinary parameter and the field would be gone.',
+		what: 'Markless turns .tsui code into JavaScript only by removing types. A TypeScript parameter property declares a field and assigns it; with only the types removed it would be an ordinary parameter and the field would be gone.',
 		how: 'Declare the field in the class body and assign it in the constructor.',
 		example: [
 			'class Item {',
@@ -187,8 +187,8 @@ export const guides: Readonly<Record<string, GuideSource>> = {
 		],
 	},
 	MARKLESS_FRAMEWORK_IMPORT_REQUIRED: {
-		summary: 'A .tsrx file calls state() or another Markless function without importing it.',
-		what: 'In a `.tsrx` file, Markless treats `state`, `computed`, `element`, `shared`, and `storage` as its own names. This call uses one of those names, but the name does not come from an import of `@markless/core`.',
+		summary: 'A .tsui file calls state() or another Markless function without importing it.',
+		what: 'In a `.tsui` file, Markless treats `state`, `computed`, `element`, `shared`, and `storage` as its own names. This call uses one of those names, but the name does not come from an import of `@markless/core`.',
 		how: 'If you meant the Markless function, import it. If you wrote your own helper with that name, rename the helper.',
 		example: ["import { state } from '@markless/core';"],
 		before: [
@@ -202,7 +202,7 @@ export const guides: Readonly<Record<string, GuideSource>> = {
 	MARKLESS_FRAMEWORK_API_RUNTIME_CALL: {
 		summary: 'A Markless function like state() ran without Markless rewriting it first.',
 		what: 'Functions like `state()` and `computed()` only work after Markless rewrites them while it builds your app. This call ran as plain JavaScript, so it threw.',
-		how: 'Move the call into a `.tsrx` file. Do not call these functions from a plain `.ts` or `.js` file.',
+		how: 'Move the call into a `.tsui` file. Do not call these functions from a plain `.ts` or `.js` file.',
 	},
 	MARKLESS_FRAMEWORK_API_ALIAS_UNSUPPORTED: {
 		summary: 'A Markless function was copied into a variable or passed around as a value.',
@@ -486,8 +486,8 @@ export const guides: Readonly<Record<string, GuideSource>> = {
 	},
 	MARKLESS_SHARED_FAMILY_SCOPE_IMPLICIT: {
 		summary: 'Several components share a shared() definition that has no scope.',
-		what: 'Several components in one file use the same `shared()` value, and it has no scope. So every copy of the widget on the page shares one value.',
-		how: "Pass `{ scope: 'subtree' }` to give each widget its own value. Pass `{ scope: 'app' }` if one value for the whole app is what you want.",
+		what: 'Several components in one file use the same `shared()` value, and it has no scope. So there is one value for the whole app. Markless asks whether you meant that.',
+		how: "Pass `{ scope: 'app' }` when the components should all see the same value, such as a score that one changes and another shows. It works as it does now. Pass `{ scope: 'subtree' }` when they are the parts inside one component, such as a menu's button and list, and each menu needs its own value. Components that stand side by side stop sharing with `'subtree'`.",
 	},
 	MARKLESS_SHARED_SCOPE_RENAMED: {
 		summary: 'A shared() uses a scope name that Markless renamed.',
@@ -496,9 +496,25 @@ export const guides: Readonly<Record<string, GuideSource>> = {
 		before: [
 			"import { shared, state } from '@markless/core';",
 			'',
-			"export const menu = shared(() => state({ open: false }), { scope: 'widget' });",
+			'export const menu = shared(',
+			'\t() => {',
+			'\t\tconst status = state({ open: false });',
+			'\t\treturn status;',
+			'\t},',
+			"\t{ scope: 'widget' },",
+			');',
 		],
-		example: ["export const menu = shared(() => state({ open: false }), { scope: 'subtree' });"],
+		example: [
+			"import { shared, state } from '@markless/core';",
+			'',
+			'export const menu = shared(',
+			'\t() => {',
+			'\t\tconst status = state({ open: false });',
+			'\t\treturn status;',
+			'\t},',
+			"\t{ scope: 'subtree' },",
+			');',
+		],
 	},
 	MARKLESS_SERIALIZE_UNSUPPORTED_VALUE: {
 		summary: 'State holds a value that Markless cannot send from the server to the browser.',
@@ -513,7 +529,7 @@ export const guides: Readonly<Record<string, GuideSource>> = {
 	MARKLESS_COMPONENT_IMPORT_CYCLE: {
 		summary: "Two or more files render each other's components.",
 		what: 'Markless compiles each file against what the files it renders publish once they are compiled. When files render each other, like a comment that renders its replies from another file and replies that render comments, neither can finish first, so the build stops instead of waiting forever.',
-		how: "Move the components that render each other into one `.tsrx` file. Inside one file a component can render itself, or another component of the same file, at any depth. A component that holds `@try` has to be that file's default export.",
+		how: "Move the components that render each other into one `.tsui` file. Inside one file a component can render itself, or another component of the same file, at any depth. A component that holds `@try` has to be that file's default export.",
 		example: [
 			'export default function Comment({ item }) @{',
 			'\t<div>{item.text}<Replies items={item.replies} /></div>',
@@ -553,7 +569,7 @@ export const guides: Readonly<Record<string, GuideSource>> = {
 			'}',
 		],
 		example: [
-			"import { basket } from './basket.tsrx';",
+			"import { basket } from './basket.tsui';",
 			'',
 			'export function Row({ ink }: { ink: string }) @{',
 			"\t<li>{basket.inks.includes(ink) ? 'In basket' : ink}</li>",
@@ -576,9 +592,14 @@ export const guides: Readonly<Record<string, GuideSource>> = {
 		],
 	},
 	MARKLESS_PARSE_ERROR: {
-		summary: 'Markless could not read a .tsrx file.',
+		summary: 'Markless could not read a .tsui file.',
 		what: 'Markless could not read this file. The text after "reported:" names the problem.',
-		how: 'Fix the syntax at the line in the message. The page on [reading a .tsrx file](/start/reading-tsrx) shows the rules.',
+		how: 'Fix the syntax at the line in the message. The page on [reading a .tsui file](/start/reading-tsui) shows the rules.',
+	},
+	MARKLESS_TSRX_FILE_UNSUPPORTED: {
+		summary: 'A file still ends in .tsrx. Markless files end in .tsui.',
+		what: 'Markless reads `.tsui` files. The file in the message has the ending they had before, so the dev server, the build and the type check stop at it. The syntax inside the file is the same.',
+		how: 'Commit your work, then run `npx create-markless upgrade tsui` in the project. It renames each file and updates the imports and settings that name it. When the message names an installed package, update that package instead.',
 	},
 	MARKLESS_ELEMENT_HANDLE_REQUIRED: {
 		summary: 'The el prop gets something other than an element() handle.',
@@ -669,8 +690,8 @@ export const guides: Readonly<Record<string, GuideSource>> = {
 		how: 'Delete the `markless-allow` comment.',
 	},
 	MARKLESS_COMPILE_BLOCKED: {
-		summary: 'A .tsrx file has errors, so the build stopped.',
-		what: 'This line is a summary. The build found errors in one `.tsrx` file and stopped.',
+		summary: 'A .tsui file has errors, so the build stopped.',
+		what: 'This line is a summary. The build found errors in one `.tsui` file and stopped.',
 		how: 'Read the blocks under this line. Each block starts with its own code, and each code has its own page.',
 	},
 	MARKLESS_SERVER_ONLY_PROP_BROWSER_READ: {

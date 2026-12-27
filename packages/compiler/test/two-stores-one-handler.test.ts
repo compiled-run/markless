@@ -15,11 +15,11 @@ async function pageHandler(body: string, page: string) {
 			symbols: [],
 			importedModuleInterfaces,
 		});
-	const box = await compile('box.tsrx', store('box', body));
-	const jar = await compile('jar.tsrx', store('jar', body));
-	const compiled = await compile('page.tsrx', page, {
-		'./box.tsrx': box.moduleGraphInterface,
-		'./jar.tsrx': jar.moduleGraphInterface,
+	const box = await compile('box.tsui', store('box', body));
+	const jar = await compile('jar.tsui', store('jar', body));
+	const compiled = await compile('page.tsui', page, {
+		'./box.tsui': box.moduleGraphInterface,
+		'./jar.tsui': jar.moduleGraphInterface,
 	});
 	expect(
 		collectTsrxModuleDiagnostics(compiled).filter((diagnostic) => diagnostic.severity === 'error'),
@@ -31,8 +31,8 @@ const changed = (source: string) =>
 	[...source.matchAll(/context\.graph\.(?:write|update)\(\{ graphNodeId: "([^"]+)"/g)].map(([, id]) => id);
 
 const page = (press: string, own = '') => `import { state } from '@markless/core';
-import { box } from './box.tsrx';
-import { jar } from './jar.tsrx';
+import { box } from './box.tsui';
+import { jar } from './jar.tsui';
 export default function Page() @{
 	${own}
 	const a = box();
@@ -46,8 +46,8 @@ const COUNTER = 'let count = state(1); return { count, add() { count = count + 1
 test('two stores whose state has the same name each change their own in one handler', async () => {
 	const source = await pageHandler(COUNTER, page('a.add(); b.add();'));
 	expect(changed(source)).toEqual([
-		'shared:/app/box.tsrx#box/state:count',
-		'shared:/app/jar.tsrx#jar/state:count',
+		'shared:/app/box.tsui#box/state:count',
+		'shared:/app/jar.tsui#jar/state:count',
 	]);
 	expect(source).not.toContain('count$');
 });
@@ -57,7 +57,7 @@ test("a handler's own state keeps its name beside a store's state of the same na
 		COUNTER,
 		page('count = count + 5; a.add();', 'let count = state(40);'),
 	);
-	expect(changed(source)).toEqual(['state:count', 'shared:/app/box.tsrx#box/state:count']);
+	expect(changed(source)).toEqual(['state:count', 'shared:/app/box.tsui#box/state:count']);
 	expect(source).not.toContain('count$');
 });
 
@@ -67,13 +67,13 @@ test('two stores whose element handles have the same name each reach their own e
 		page('a.go(); b.go();').replace('<b>', '<b ref={a.node}>').replace('<i>', '<i ref={b.node}>'),
 	);
 	for (const file of ['box', 'jar'])
-		expect(source).toContain(`getElementHandle("shared:/app/${file}.tsrx#${file}/element:node")?.focus()`);
+		expect(source).toContain(`getElementHandle("shared:/app/${file}.tsui#${file}/element:node")?.focus()`);
 	expect(source).not.toContain('node$');
 });
 
 test('a store kept in a local named like its own state keeps its callback and its state', async () => {
 	const family = await compileTsrxModule({
-		filename: 'src/box.tsrx',
+		filename: 'src/box.tsui',
 		symbols: [],
 		source: `import { shared, state } from '@markless/core';
 export const boxState = shared(() => {
@@ -101,7 +101,7 @@ export function BoxTrigger() @{
 
 const oneFile = async (page: string) => {
 	const compiled = await compileTsrxModule({
-		filename: 'src/page.tsrx',
+		filename: 'src/page.tsui',
 		symbols: [],
 		source: `import { shared, state } from '@markless/core';
 export const cartStore = shared(() => { let count = state(1); return { count, add() { count = count + 1; } }; });
@@ -135,8 +135,8 @@ test('a local that only calls its store leaves its name to the state of another 
 	expect(source).toContain('marklessInvokeCallbackSlot');
 	expect(source).not.toMatch(/\bmenu\b[.$]/);
 	expect(changed(source)).toEqual([
-		'shared:src/page.tsrx#cartStore/state:count',
-		'shared:src/page.tsrx#menuState/state:menu',
+		'shared:src/page.tsui#cartStore/state:count',
+		'shared:src/page.tsui#menuState/state:menu',
 	]);
 });
 
@@ -148,5 +148,5 @@ test("a store's callback is still called where its state's name is taken by the 
 }`);
 	expect(source).toContain('marklessInvokeCallbackSlot');
 	expect(source).not.toMatch(/\bmenu\b[.$]/);
-	expect(changed(source)).toEqual(['state:menu', 'shared:src/page.tsrx#menuState/state:menu']);
+	expect(changed(source)).toEqual(['state:menu', 'shared:src/page.tsui#menuState/state:menu']);
 });

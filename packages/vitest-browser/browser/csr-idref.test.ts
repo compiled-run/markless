@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render } from '../src/index.ts';
-import ModalPage from './fixtures/csr-idref-modal-page.tsrx';
+import ModalPage from './fixtures/csr-idref-modal-page.tsui';
 
 // Defect 65, CSR half. A part that BINDS a shared element() handle, rendered
 // inside the projection of the part that READS it as an IDREF, minted an id the

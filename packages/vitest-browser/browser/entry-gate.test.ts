@@ -1,6 +1,6 @@
 import { cleanup, render, renderSSR } from '@markless/vitest-browser';
 import { afterEach, expect, test } from 'vitest';
-import App from './fixtures/entry-gate.tsrx';
+import App from './fixtures/entry-gate.tsui';
 
 // Entry gate: lowercase compound tags reached through this package's own
 // barrel must render inside @markless/ui, not only in the compiler fixtures.

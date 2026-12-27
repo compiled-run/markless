@@ -1,4 +1,4 @@
-import type { JSXIfExpression } from '@tsrx/yuku';
+import type { JSXIfExpression } from '@markless/yuku';
 import type {
 	JSXAttribute,
 	JSXAttributeItem,
@@ -7,8 +7,8 @@ import type {
 	JSXSpreadAttribute,
 	Node,
 	ObjectExpression,
-} from 'yuku';
-import { is } from 'yuku/utils';
+} from '@markless/yuku/yuku';
+import { is } from '@markless/yuku/yuku/utils';
 import { shortHash } from '../../artifact-helpers/short-hash.ts';
 import {
 	PROTOCOL_PROP_GRAPH_NODE_PREFIX,
@@ -807,7 +807,7 @@ function refuseUnroutedExpression(expression: Node, target: string, state: WalkS
 	walkNode(expression, (node) => {
 		// Markup values and writes each have their own diagnostic.
 		if (
-			/^(?:JSX|Element$|Fragment$|TSRX|AssignmentExpression$|UpdateExpression$)/.test(
+			/^(?:JSX|Element$|Fragment$|TSUI|AssignmentExpression$|UpdateExpression$)/.test(
 				String(node.type),
 			)
 		)
@@ -1994,7 +1994,10 @@ function collectAttribute(
 
 	if (attributeName === 'attach') {
 		if (expressionValue) {
-			if (state.currentComponentName) state.attachComponentNames.add(state.currentComponentName);
+			if (state.currentComponentName) {
+				state.attachComponentNames.add(state.currentComponentName);
+				if (state.currentKeyedRepeatScopeIds.length > 0) state.rowAttachComponentNames.add(state.currentComponentName);
+			}
 			const readsBefore = state.graph.stateReads.length;
 			collectExpressionReads(expressionValue, state);
 			const behaviors = behaviorExpressions(expressionValue).map((behavior) => ({
@@ -3160,6 +3163,7 @@ function carriedBehaviorFunction(
 		leaveCaptureOwned: true,
 		leaveRowItems: true,
 		inlineFunctions: true,
+		refuseLets: true,
 	});
 	if (inlined.kind !== 'inlined') {
 		if (ownReadsLower) refuseBehaviorRenderLocal(fn, inlined.name, state);

@@ -75,8 +75,8 @@ async function compileChain(shape: {
 
 test('a callback forwarded through a middle module is bound by the module that owns it', async () => {
 	for (const [leafName, middleName, prop, marker, leafFile, middleFile, topFile] of [
-		['Picker', 'Relay', 'onPick', '!', '/w/src/picker.tsrx', '/w/src/relay.tsrx', '/w/src/page.tsrx'],
-		['Chip', 'Tray', 'onChoose', '?', '/x/parts/chip.tsrx', '/x/parts/tray.tsrx', '/x/app.tsrx'],
+		['Picker', 'Relay', 'onPick', '!', '/w/src/picker.tsui', '/w/src/relay.tsui', '/w/src/page.tsui'],
+		['Chip', 'Tray', 'onChoose', '?', '/x/parts/chip.tsui', '/x/parts/tray.tsui', '/x/app.tsui'],
 	] as const) {
 		const { middle, top, topLinked } = await compileChain({
 			leaf: {
@@ -141,8 +141,8 @@ export function Top() @{
 
 test("a leaf's own function handed to a ui part, calling a callback a middle module forwards, is bound by the module that owns the callback", async () => {
 	for (const [leafName, middleName, prop, family, leafFile, middleFile, topFile] of [
-		['Pick', 'Filters', 'onChoose', 'select', '/w/src/pick.tsrx', '/w/src/filters.tsrx', '/w/src/page.tsrx'],
-		['Choice', 'Bar', 'onPress', 'listbox', '/x/parts/choice.tsrx', '/x/parts/bar.tsrx', '/x/app.tsrx'],
+		['Pick', 'Filters', 'onChoose', 'select', '/w/src/pick.tsui', '/w/src/filters.tsui', '/w/src/page.tsui'],
+		['Choice', 'Bar', 'onPress', 'listbox', '/x/parts/choice.tsui', '/x/parts/bar.tsui', '/x/app.tsui'],
 	] as const) {
 		const { middle, top, topLinked } = await compileChain({
 			leaf: {
@@ -215,7 +215,7 @@ export function Top() @{
 test('a forwarded claim that also reads the middle module state reads it under the middle instance', async () => {
 	const { middle, top } = await compileChain({
 		leaf: {
-			file: '/w/src/leaf.tsrx',
+			file: '/w/src/leaf.tsui',
 			source: `
 export function Leaf({ onPick, label }) @{
 	<button type="button" onClick={() => onPick(label)}>{label}</button>
@@ -223,10 +223,10 @@ export function Leaf({ onPick, label }) @{
 `,
 		},
 		middle: {
-			file: '/w/src/holder.tsrx',
+			file: '/w/src/holder.tsui',
 			source: `
 import { state } from '@markless/core';
-import { Leaf } from '/w/src/leaf.tsrx';
+import { Leaf } from '/w/src/leaf.tsui';
 
 export function Holder({ onPick }) @{
 	let label = state('held');
@@ -235,9 +235,9 @@ export function Holder({ onPick }) @{
 `,
 		},
 		top: {
-			file: '/w/src/top.tsrx',
+			file: '/w/src/top.tsui',
 			source: `
-import { Holder } from '/w/src/holder.tsrx';
+import { Holder } from '/w/src/holder.tsui';
 
 export function Top() @{
 	<Holder onPick={(mark) => console.log(mark)} />
@@ -265,7 +265,7 @@ test('a member of a prop the top module forwards keeps its field when the middle
 		['Badge', 'Heading', 'Job', 'state', 'state', 'job'],
 		['Tag', 'Title', 'Card', 'tone', 'kind', 'item'],
 	] as const) {
-		const files = { leaf: `/w/src/${leaf}.tsrx`, middle: `/w/src/${middle}.tsrx`, top: `/w/src/${top}.tsrx` };
+		const files = { leaf: `/w/src/${leaf}.tsui`, middle: `/w/src/${middle}.tsui`, top: `/w/src/${top}.tsui` };
 		const { middle: middleResult, top: topResult, topLinked } = await compileChain({
 			leaf: {
 				file: files.leaf,
@@ -325,7 +325,7 @@ export function ${top}({ ${outer} }) @{
 test('a forwarded claim that also runs a middle module callback is bound by the top module, which asks for that callback under the middle instance', async () => {
 	const { middle, top } = await compileChain({
 		leaf: {
-			file: '/w/src/pair.tsrx',
+			file: '/w/src/pair.tsui',
 			source: `
 export function Pair({ onPick, onDone }) @{
 	<button type="button" onClick={() => { onPick('a'); onDone(); }}>pair</button>
@@ -333,10 +333,10 @@ export function Pair({ onPick, onDone }) @{
 `,
 		},
 		middle: {
-			file: '/w/src/pairs.tsrx',
+			file: '/w/src/pairs.tsui',
 			source: `
 import { state } from '@markless/core';
-import { Pair } from '/w/src/pair.tsrx';
+import { Pair } from '/w/src/pair.tsui';
 
 export function Pairs({ onPick }) @{
 	let done = state(0);
@@ -345,9 +345,9 @@ export function Pairs({ onPick }) @{
 `,
 		},
 		top: {
-			file: '/w/src/top.tsrx',
+			file: '/w/src/top.tsui',
 			source: `
-import { Pairs } from '/w/src/pairs.tsrx';
+import { Pairs } from '/w/src/pairs.tsui';
 
 export function Top() @{
 	<Pairs onPick={(mark) => console.log(mark)} />
@@ -370,7 +370,7 @@ test('claim ids spell sources through the caller spelling and still bind republi
 	const root = '/checkout/app/';
 	const { middle, top, topLinked } = await compileChain({
 		leaf: {
-			file: `${root}src/picker.tsrx`,
+			file: `${root}src/picker.tsui`,
 			source: `
 export function Picker({ onPick, label }) @{
 	<button type="button" onClick={() => onPick('!')}>{label}</button>
@@ -378,9 +378,9 @@ export function Picker({ onPick, label }) @{
 `,
 		},
 		middle: {
-			file: `${root}src/relay.tsrx`,
+			file: `${root}src/relay.tsui`,
 			source: `
-import { Picker } from '${root}src/picker.tsrx';
+import { Picker } from '${root}src/picker.tsui';
 
 export function Relay({ onPick }) @{
 	<div><Picker label="inner" onPick={onPick} /></div>
@@ -388,10 +388,10 @@ export function Relay({ onPick }) @{
 `,
 		},
 		top: {
-			file: `${root}src/page.tsrx`,
+			file: `${root}src/page.tsui`,
 			source: `
 import { state } from '@markless/core';
-import { Relay } from '${root}src/relay.tsrx';
+import { Relay } from '${root}src/relay.tsui';
 
 export function Top() @{
 	let forwarded = state('');
@@ -410,8 +410,8 @@ export function Top() @{
 		row.captureSlots.some((slot) => slot.route.kind === 'passthrough-route'),
 	)!;
 	const republished = topLinked.symbols.find((symbol) => symbol.componentEdgeId === 'component-edge:0')!;
-	expect(republished.id).toBe(`imported:${encodeURIComponent('src/relay.tsrx')}:${middleRow.id}`);
-	expect(republished.chunk).toContain(`${root}src/picker.tsrx`);
+	expect(republished.id).toBe(`imported:${encodeURIComponent('src/relay.tsui')}:${middleRow.id}`);
+	expect(republished.chunk).toContain(`${root}src/picker.tsui`);
 	expect(JSON.stringify(topLinked.symbols.map((symbol) => symbol.id))).not.toContain('checkout');
 	expect(top.captureAnalysis.diagnostics.filter((d) => d.severity === 'error')).toEqual([]);
 });
@@ -422,18 +422,18 @@ test('an async recipe reading a prop its middle module forwards is bound by the 
 			'Detail',
 			'List',
 			'reload',
-			'/w/src/detail.tsrx',
-			'/w/src/list.tsrx',
-			'/w/src/page.tsrx',
+			'/w/src/detail.tsui',
+			'/w/src/list.tsui',
+			'/w/src/page.tsui',
 			false,
 		],
 		[
 			'Quote',
 			'Board',
 			'round',
-			'/x/parts/quote.tsrx',
-			'/x/parts/board.tsrx',
-			'/x/app.tsrx',
+			'/x/parts/quote.tsui',
+			'/x/parts/board.tsui',
+			'/x/app.tsui',
 			true,
 		],
 	] as const) {
@@ -510,8 +510,8 @@ export function Top() @{
 
 test('a value a leaf module hands on to its own inner component reaches it through a middle module', async () => {
 	for (const [outer, inner, middleName, prop, leafFile, middleFile, topFile] of [
-		['Group', 'GroupRow', 'Queue', 'selectedKey', '/w/src/rows.tsrx', '/w/src/queue.tsrx', '/w/src/page.tsrx'],
-		['Panel', 'PanelLine', 'Board', 'current', '/x/parts/panel.tsrx', '/x/parts/board.tsrx', '/x/app.tsrx'],
+		['Group', 'GroupRow', 'Queue', 'selectedKey', '/w/src/rows.tsui', '/w/src/queue.tsui', '/w/src/page.tsui'],
+		['Panel', 'PanelLine', 'Board', 'current', '/x/parts/panel.tsui', '/x/parts/board.tsui', '/x/app.tsui'],
 	] as const) {
 		const { leaf, top, topLinked } = await compileChain({
 			leaf: {
@@ -572,7 +572,7 @@ export function Top() @{
 test('an async recipe reading a prop that a row item hands its middle module stays with the middle module', async () => {
 	const { topLinked, top } = await compileChain({
 		leaf: {
-			file: '/w/src/figure.tsrx',
+			file: '/w/src/figure.tsui',
 			source: `
 import { computed } from '@markless/core';
 
@@ -589,10 +589,10 @@ export function Figure({ range, reload }) @{
 `,
 		},
 		middle: {
-			file: '/w/src/board.tsrx',
+			file: '/w/src/board.tsui',
 			source: `
 import { state } from '@markless/core';
-import { Figure } from '/w/src/figure.tsrx';
+import { Figure } from '/w/src/figure.tsui';
 
 export function Board({ reload }) @{
 	let range = state('7d');
@@ -601,10 +601,10 @@ export function Board({ reload }) @{
 `,
 		},
 		top: {
-			file: '/w/src/card.tsrx',
+			file: '/w/src/card.tsui',
 			source: `
 import { computed, state } from '@markless/core';
-import { Board } from '/w/src/board.tsrx';
+import { Board } from '/w/src/board.tsui';
 
 export function Card() @{
 	let run = state(0);
@@ -635,8 +635,8 @@ export function Card() @{
 
 test('a callback a middle module forwards into its keyed rows is bound by the module that owns it', async () => {
 	for (const [leafName, middleName, prop, leafFile, middleFile, topFile] of [
-		['ItemRow', 'ItemList', 'onOpen', '/w/src/item-row.tsrx', '/w/src/item-list.tsrx', '/w/src/page.tsrx'],
-		['Card', 'Lane', 'onChoose', '/x/parts/card.tsrx', '/x/parts/lane.tsrx', '/x/board.tsrx'],
+		['ItemRow', 'ItemList', 'onOpen', '/w/src/item-row.tsui', '/w/src/item-list.tsui', '/w/src/page.tsui'],
+		['Card', 'Lane', 'onChoose', '/x/parts/card.tsui', '/x/parts/lane.tsui', '/x/board.tsui'],
 	] as const) {
 		const { middle, top, topLinked } = await compileChain({
 			leaf: {
@@ -704,7 +704,7 @@ export function Top() @{
 test("a callback handed on into the keyed rows of a module's second component is bound by its composer", async () => {
 	const { top } = await compileChain({
 		leaf: {
-			file: '/w/src/choice.tsrx',
+			file: '/w/src/choice.tsui',
 			source: `
 export function Choice({ id, onPick }) @{
 	<button type="button" onClick={() => onPick(id)}>{id}</button>
@@ -712,9 +712,9 @@ export function Choice({ id, onPick }) @{
 `,
 		},
 		middle: {
-			file: '/w/src/choices.tsrx',
+			file: '/w/src/choices.tsui',
 			source: `
-import { Choice } from '/w/src/choice.tsrx';
+import { Choice } from '/w/src/choice.tsui';
 
 export function Lead() @{
 	<b><Choice id="lead" onPick={() => {}} /></b>
@@ -730,10 +730,10 @@ export function Choices({ items, onPick }) @{
 `,
 		},
 		top: {
-			file: '/w/src/page.tsrx',
+			file: '/w/src/page.tsui',
 			source: `
 import { state } from '@markless/core';
-import { Choices } from '/w/src/choices.tsrx';
+import { Choices } from '/w/src/choices.tsui';
 
 export function Top() @{
 	let log = state('');
@@ -761,18 +761,18 @@ test("the edge to a middle module routes the row it answers for a forwarded call
 			'List',
 			'onSave',
 			'onSave',
-			'/w/src/panel.tsrx',
-			'/w/src/list.tsrx',
-			'/w/src/page.tsrx',
+			'/w/src/panel.tsui',
+			'/w/src/list.tsui',
+			'/w/src/page.tsui',
 		],
 		[
 			'Slot',
 			'Tray',
 			'onTake',
 			'onPress',
-			'/x/parts/slot.tsrx',
-			'/x/parts/tray.tsrx',
-			'/x/app.tsrx',
+			'/x/parts/slot.tsui',
+			'/x/parts/tray.tsui',
+			'/x/app.tsui',
 		],
 	] as const) {
 		const { middle, top } = await compileChain({
@@ -836,7 +836,7 @@ export function Top() @{
 test('a value handed on by a middle module is named under the component of the top module that holds it', async () => {
 	const { top } = await compileChain({
 		leaf: {
-			file: '/w/src/toggle.tsrx',
+			file: '/w/src/toggle.tsui',
 			source: `
 export function Toggle({ on, report }) @{
 	<button type="button" onClick={() => report(on)}>toggle</button>
@@ -844,19 +844,19 @@ export function Toggle({ on, report }) @{
 `,
 		},
 		middle: {
-			file: '/w/src/holder.tsrx',
+			file: '/w/src/holder.tsui',
 			source: `
-import { Toggle } from './toggle.tsrx';
+import { Toggle } from './toggle.tsui';
 export function Holder({ on, report }) @{
 	<div><Toggle on={on} report={report} /></div>
 }
 `,
 		},
 		top: {
-			file: '/w/src/page.tsrx',
+			file: '/w/src/page.tsui',
 			source: `
 import { state } from '@markless/core';
-import { Holder } from './holder.tsrx';
+import { Holder } from './holder.tsui';
 export default function Page() @{
 	<main><Owner /></main>
 }

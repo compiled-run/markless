@@ -4,7 +4,7 @@ import { compileTsrxModule } from '../src/index.ts';
 // What the compiler works out ahead of time has to be what the page would work out itself.
 async function graphOf(source: string) {
 	const { semanticGraph } = await compileTsrxModule({
-		filename: 'src/form.tsrx',
+		filename: 'src/form.tsui',
 		source: `import { shared, state } from '@markless/core';\nconst field = 'name';\n${source}`,
 		symbols: [],
 	});

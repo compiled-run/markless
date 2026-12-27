@@ -46,7 +46,7 @@ async function computedImports(
 
 test('an import used only inside an interpolation reaches the computed symbol', async () => {
 	const imports = await computedImports(
-		'src/QrCode.tsrx',
+		'src/QrCode.tsui',
 		`
 import { computed, state } from '@markless/core';
 import { qrSize } from './qr-encode';
@@ -66,7 +66,7 @@ export function QrCode() @{
 
 test('an import that only appears in the literal text is still not collected', async () => {
 	const imports = await computedImports(
-		'src/QrCodeText.tsrx',
+		'src/QrCodeText.tsui',
 		`
 import { computed, state } from '@markless/core';
 import { qrSize, moduleCount } from './qr-encode';
@@ -86,7 +86,7 @@ export function QrCodeText() @{
 
 test('a nested template keeps its inner interpolation and blanks its inner text', async () => {
 	const imports = await computedImports(
-		'src/QrCodeNested.tsrx',
+		'src/QrCodeNested.tsui',
 		`
 import { computed, state } from '@markless/core';
 import { formatCell, innerOnly } from './qr-encode';
@@ -106,7 +106,7 @@ export function QrCodeNested() @{
 
 test('an escaped backtick does not end the literal, and an escaped dollar is text', async () => {
 	const imports = await computedImports(
-		'src/QrCodeEscapes.tsrx',
+		'src/QrCodeEscapes.tsui',
 		`
 import { computed, state } from '@markless/core';
 import { wrap, escapedOnly, notInterpolated } from './qr-encode';
@@ -128,7 +128,7 @@ export function QrCodeEscapes() @{
 
 test('a plain string inside an interpolation still hides the names in it', async () => {
 	const imports = await computedImports(
-		'src/QrCodeStringInside.tsrx',
+		'src/QrCodeStringInside.tsui',
 		`
 import { computed, state } from '@markless/core';
 import { pick, quotedOnly } from './qr-encode';

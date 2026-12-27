@@ -10,7 +10,7 @@ export {
 	menuItemState as itemstate,
 	menuState,
 	menuState as state,
-} from './menu.tsrx';
+} from './menu.tsui';
 export type {
 	MenuContentProps,
 	MenuContextareaProps,

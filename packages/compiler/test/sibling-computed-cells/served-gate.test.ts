@@ -98,7 +98,7 @@ function attributeNodeId(
 }
 
 test('SSR: a row that is both leaf and open is served no aria-expanded', async () => {
-	const compiled = await compileModule('src/tree.tsrx', TREE);
+	const compiled = await compileModule('src/tree.tsui', TREE);
 	const expanded = attributeNodeId(compiled, 'TreeItem', 'aria-expanded');
 
 	expect(servedValue(compiled, 'marklessRenderSsr', { open: true, leaf: true }, expanded)).toBe(
@@ -110,7 +110,7 @@ test('SSR: a row that is both leaf and open is served no aria-expanded', async (
 });
 
 test('SSR: the group part keeps its own leaf-blind formula', async () => {
-	const compiled = await compileModule('src/tree.tsrx', TREE);
+	const compiled = await compileModule('src/tree.tsui', TREE);
 	const open = attributeNodeId(compiled, 'TreeItemContent', 'ui-open');
 
 	expect(

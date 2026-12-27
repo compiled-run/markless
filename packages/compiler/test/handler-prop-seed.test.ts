@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 import { compileTsrxModule } from '../src/compile-module.ts';
 
 async function seedCall(source: string) {
-	const result = await compileTsrxModule({ filename: 'src/Region.tsrx', source, symbols: [] });
+	const result = await compileTsrxModule({ filename: 'src/Region.tsui', source, symbols: [] });
 	return /marklessSsrSeedPropCells\([^\n]*?(\[\{"graphNodeId"[^\n]*?\}\])\)/.exec(
 		result.publicRenderModule.ssrModuleSource,
 	)?.[1];

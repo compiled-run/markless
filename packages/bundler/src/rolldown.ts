@@ -5,6 +5,7 @@ import type { InputOptions, Plugin } from 'rolldown';
 import {
 	DEBUGGING_PLAYBOOK_HINT,
 	clearCompileCache,
+	forgetSource,
 	computeExecutionAttribution,
 	resetParseCache,
 	type LinkedModuleChildResolution,
@@ -15,10 +16,12 @@ import { clearModuleSpecifiers } from './hooks/transform-emit.ts';
 import { clearFactoredRenderDataLiterals } from './render-data-literals.ts';
 import { clearStrippedCode } from './transform.ts';
 import {
-	moveBuildMetadataOutOfClientOutput,
-	moveImportMapOutOfClientOutput,
-	removeLegacyBuildManifestDir,
+	bundleWithBuildFacts,
+	createBuildFacts,
+	factsForLaterEnvironments,
+	writeBuildFacts,
 } from './build/build-manifests.ts';
+import { removeLegacyBuildManifestDir, removeStaleBuildFacts } from './build/old-build-facts.ts';
 import { executionLogActivationInjection } from './execution-log.ts';
 import { outputDefaults } from './build/chunking.ts';
 import { nativePackingPlugins, type PackOwnership } from './build/native-packing.ts';
@@ -34,7 +37,6 @@ import { generateBundleHook } from './hooks/generate-bundle.ts';
 import { runtimePartDefines } from './build/runtime-parts.ts';
 import { machinePathLeaks, machinePathRoots } from './build/machine-paths.ts';
 import {
-	MARKLESS_IMPORT_MAP_ASSET,
 	staleChunkNamesMessage,
 	staleContentHashNames,
 	unmappedChunkSpecifiers,
@@ -48,9 +50,11 @@ import { loadHook, resolveIdHook } from './hooks/resolve-load.ts';
 import { resolvePageScript } from './hooks/script-rendered-exports.ts';
 import { transformHook } from './hooks/transform-hook.ts';
 import { fallbackImportedSource } from './link-driver.ts';
+import { createModuleSources } from './module-sources.ts';
 import { createPluginState } from './plugin-state.ts';
+import { runtimeHost } from './runtime-host.ts';
 import { encodedSymbolSource } from './source-module.ts';
-import { moduleIdFor } from './module-id.ts';
+import { learnModuleIds, moduleIdFor } from './module-id.ts';
 import { importedRouteModules } from './composed-route-modules.ts';
 import type {
 	ClientBuildHandoff,
@@ -58,6 +62,7 @@ import type {
 	MarklessRolldownOptions,
 	MarklessRolldownPluginApi,
 	MarklessTransformManifest,
+	RuntimeDemandMapManifest,
 } from './types.ts';
 import { clientSymbolEntries } from './virtual-ids.ts';
 import { relinkCallerDecided } from './hooks/caller-relink.ts';
@@ -103,6 +108,7 @@ export function createMarklessRolldownPlugin(input: {
 	const internalOptions = (input.options ?? {}) as InternalMarklessRolldownOptions;
 	// A build compiles for the web: `@markless/device` folds to its constants and its features are absent.
 	internalOptions.deviceTargetFacts ??= DEVICE_TARGET_FACTS;
+	const sources = internalOptions.sources ?? createModuleSources(internalOptions.host ?? runtimeHost);
 	const state = createPluginState();
 	const { importedChildren, clientSymbolEntrySources } = state;
 	const dev = createMarklessDevGraph();
@@ -174,6 +180,7 @@ export function createMarklessRolldownPlugin(input: {
 
 	// What the last client build wrote, so a build driven twice can remove what only the first pass wrote.
 	let writtenClientOutput: { readonly dir: string; readonly files: ReadonlyArray<string> } | undefined;
+	let clientBuildFacts: ReadonlyMap<string, string> = new Map();
 
 	// Some arm of this build that the browser renders, or with `linksNext` will in the next pass, holds a component that seeds a shared() instance.
 	function freshSharedSeeds(linksNext = false) {
@@ -212,11 +219,22 @@ export function createMarklessRolldownPlugin(input: {
 		return compiled;
 	}
 
+	// A list drawn from props that no caller of this build changes never gets a new row, so nothing plans the code that builds one.
+	function plannedDemandMap(source: string, map: RuntimeDemandMapManifest | undefined) {
+		const rows = map?.propDecidedRows;
+		const { propFlow } = state.moduleMetadata;
+		return rows?.owners.every(({ componentName, props }) =>
+			propFlow.neverChanges(source.split('?')[0]!, componentName, props),
+		)
+			? rows.map
+			: map;
+	}
+
 	function* runtimeDemandSources() {
 		for (const manifest of state.moduleMetadata.symbolClaimManifests())
 			yield {
 				source: manifest.source,
-				map: manifest.runtimeDemandMap,
+				map: plannedDemandMap(manifest.source, manifest.runtimeDemandMap),
 				...(manifest.symbolGroups
 					? { symbolGroups: new Map(Object.entries(manifest.symbolGroups)) }
 					: {}),
@@ -238,6 +256,7 @@ export function createMarklessRolldownPlugin(input: {
 	const context: MarklessHookContext = {
 		state,
 		internalOptions,
+		sources,
 		dev,
 		environment,
 		linkedChildren,
@@ -313,6 +332,7 @@ export function createMarklessRolldownPlugin(input: {
 				declaredPacks = packs;
 			},
 			writtenClientOutput: () => writtenClientOutput,
+			clientBuildFact: (file: string) => clientBuildFacts.get(file),
 			clientBuildHandoff: () => ({
 				resumeModuleUrls: [...(internalOptions.productionResumeModuleUrls ?? [])],
 				prerenderWakeModuleUrls: [
@@ -322,6 +342,7 @@ export function createMarklessRolldownPlugin(input: {
 				prerenderWakeCapabilities: [...state.prerenderWakeCapabilities],
 				styleClosures: [...state.styleClosures].map(([source, ids]) => [source, [...ids]]),
 				changingProps: [...(internalOptions.changingProps ?? [])],
+				buildFacts: [...factsForLaterEnvironments(clientBuildFacts)],
 				printedWarnings: state.compilerWarnings.printed(),
 			}),
 			adoptClientBuildHandoff: (handoff: ClientBuildHandoff) => {
@@ -352,6 +373,7 @@ export function createMarklessRolldownPlugin(input: {
 				// The server's records must say which arms the client renders in the browser.
 				if (handoff.changingProps.length)
 					internalOptions.changingProps = new Map(handoff.changingProps);
+				clientBuildFacts = new Map(handoff.buildFacts);
 				state.compilerWarnings.adopt(handoff.printedWarnings);
 			},
 		},
@@ -388,27 +410,26 @@ export function createMarklessRolldownPlugin(input: {
 							...defined,
 							experimental: { ...defined.experimental, attachDebugInfo: 'none' },
 						};
+			const withoutChunkFolding: InputOptions = {
+				...withoutRegions,
+				experimental: {
+					...withoutRegions.experimental,
+					chunkOptimization: { mergeCommonChunks: true, avoidRedundantChunkLoads: false },
+				},
+			};
 			if (currentEnvironment !== 'client') {
-				return withoutRegions;
+				// That pass spares a browser a second download. On a server it saves nothing, and it warns that the runtime's
+				// re-exports leave it nothing to fold.
+				return internalOptions.dev === true ? withoutRegions : withoutChunkFolding;
 			}
 
 			return {
-				...withoutRegions,
+				// Packs decide what loads together. The pass gives up with a warning when two of them import each other, and
+				// changes no byte of a packed build otherwise; facade merging stays on.
+				...(packing || declaredPacks ? withoutChunkFolding : withoutRegions),
 				preserveEntrySignatures: packing
 					? 'allow-extension'
 					: (input.preserveEntrySignatures ?? 'allow-extension'),
-				// Leaves off the pass a route build never ran while its page modules awaited; facade merging stays on.
-				...(packing && internalOptions.routeModules
-					? {
-							experimental: {
-								...withoutRegions.experimental,
-								chunkOptimization: {
-									mergeCommonChunks: true,
-									avoidRedundantChunkLoads: false,
-								},
-							},
-						}
-					: {}),
 			};
 		},
 		async buildStart(input) {
@@ -418,12 +439,20 @@ export function createMarklessRolldownPlugin(input: {
 				root = internalOptions.rootDir ?? input.cwd;
 			}
 			state.reset();
+			sources.forget(this);
 			// A dev server starts from no files.
 			state.scripts.entries = Object.values(input.input ?? {});
 			dev.reset();
 			clearParsedChunkCode();
 
 			const currentRoot = getRoot();
+			if (currentRoot)
+				await learnModuleIds(
+					currentRoot,
+					async (file) =>
+						(await this.resolve(file, undefined, { skipSelf: true }).catch(() => null))?.id,
+					(file) => sources.textOf(this, file),
+				);
 			const isRoute = internalOptions.routeModules;
 			// Dev and build decide which pages only the router renders from the same importer scan, so both reach one verdict.
 			if (isRoute && currentRoot) {
@@ -444,6 +473,7 @@ export function createMarklessRolldownPlugin(input: {
 					isRoute(moduleId) && !importedIds.has(moduleId);
 			} else internalOptions.unimportedRouteModule = undefined;
 			if (getEnvironment(this) === 'client') {
+				clientBuildFacts = new Map();
 				for (const source of clientSymbolEntries(input.input, currentRoot)) {
 					clientSymbolEntrySources.add(source);
 				}
@@ -457,6 +487,7 @@ export function createMarklessRolldownPlugin(input: {
 			if (internalOptions.dev !== true) {
 				state.linkedTransformCache.clear();
 				internalOptions.callerDecided?.compiles.clear();
+				sources.forget(this);
 				releaseTransformMemos();
 				await retireCompileWorkers();
 			}
@@ -488,13 +519,29 @@ export function createMarklessRolldownPlugin(input: {
 				const hook = facades?.generateBundle;
 				const handler = typeof hook === 'function' ? hook : hook?.handler;
 				await handler?.call(this, output, bundle, isWrite);
+				// A build that writes nothing hands its caller the facts in the bundle.
+				const facts =
+					isWrite && getEnvironment(this) === 'client'
+						? createBuildFacts({
+								executionLogActive:
+									executionLogActivationInjection(internalOptions.executionLog) !==
+									null,
+							})
+						: undefined;
 				await generateBundleHook(
 					context,
 					this,
 					bundle,
 					{ hashCharacters: output.hashCharacters, assetFileNames: output.assetFileNames },
 					packing?.api ?? declaredPacks,
+					(asset) => {
+						if (facts?.keep(asset) ?? true) this.emitFile(asset);
+					},
 				);
+				if (facts) {
+					facts.takeFrom(bundle);
+					clientBuildFacts = facts.sources;
+				}
 				// Each cached tree holds its parser's native buffer; a large site's chunks outgrew the heap held together.
 				clearParsedChunkCode();
 			},
@@ -503,9 +550,10 @@ export function createMarklessRolldownPlugin(input: {
 			if (getEnvironment(this) !== 'client') return;
 			if (output.dir) writtenClientOutput = { dir: output.dir, files: Object.keys(bundle) };
 			if (internalOptions.clientBuildRunsAgain?.()) return;
+			const complete = bundleWithBuildFacts(bundle, clientBuildFacts);
 			const root = getRoot();
 			const leaks = root
-				? machinePathLeaks(bundle, machinePathRoots(root), this.getModuleIds())
+				? machinePathLeaks(complete,machinePathRoots(root), this.getModuleIds())
 				: [];
 			if (leaks.length > 0)
 				this.error(
@@ -516,22 +564,17 @@ export function createMarklessRolldownPlugin(input: {
 				assetFileNames: output.assetFileNames,
 			});
 			if (stale.length > 0) this.error(staleChunkNamesMessage(stale));
-			const unmapped = unmappedChunkSpecifiers(bundle);
+			const unmapped = unmappedChunkSpecifiers(complete);
 			if (unmapped.length > 0)
 				this.error(
 					`Markless emitted chunks that import specifiers its import map does not resolve to an emitted chunk: ${unmapped.join(', ')}. A plugin changed chunk code or file names after the Markless finalize pass. ${DEBUGGING_PLAYBOOK_HINT}`,
 				);
 			if (output.dir) {
 				await removeLegacyBuildManifestDir(output.dir);
-				await moveImportMapOutOfClientOutput(
-					output.dir,
-					MARKLESS_IMPORT_MAP_ASSET in bundle,
-				);
-				await moveBuildMetadataOutOfClientOutput(output.dir, new Set(Object.keys(bundle)), {
-					executionLogActive:
-						executionLogActivationInjection(internalOptions.executionLog) !== null,
-				});
+				await removeStaleBuildFacts(output.dir, clientBuildFacts);
+				await writeBuildFacts(output.dir, clientBuildFacts);
 			}
+			clientBuildFacts = factsForLaterEnvironments(clientBuildFacts);
 		},
 	} satisfies Plugin & { api: MarklessRolldownPluginApi };
 
@@ -543,9 +586,19 @@ export function createMarklessRolldownPlugin(input: {
 function releaseTransformMemos(): void {
 	clearCompileCache();
 	resetParseCache();
+	clearEmittedCodeMemos();
+}
+
+function clearEmittedCodeMemos(): void {
 	clearStrippedCode();
 	clearModuleSpecifiers();
 	clearFactoredRenderDataLiterals();
+}
+
+/** A dev session outlives every version of a file, so each save drops what was remembered about the one it replaced. */
+export function forgetReplacedSource(source: string): void {
+	forgetSource(source);
+	clearEmittedCodeMemos();
 }
 
 function pluginName(environment: Environment) {

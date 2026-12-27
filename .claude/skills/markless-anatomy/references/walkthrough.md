@@ -27,7 +27,7 @@ shows it, so **Add to cart** redraws the cart badge and the cart line, and nothi
 Plain values and pure functions only: `START = 3`, `add(cart)` (wraps after 99), `bags(cart)`,
 the shop strings, `SLOTS` (where the crossed-out and live numbers sit on the cart line, in page
 millimetres), `flip(beat)`, `describe(cart, added)` for the live region, and `TOUR`
-(`add, add, rest, rest, reset`). The `.tsrx` and the test both read from here.
+(`add, add, rest, rest, reset`). The `.tsui` and the test both read from here.
 
 ## 3. Scene (`wired.ts`)
 
@@ -76,7 +76,7 @@ Render the frozen art with no motion and judge it against the brief before writi
 animation: does the wire read as going to exactly two spots? Do the shop name and price look
 obviously unwired? Can you read every number at 390 px? Fix the drawing, not the prose.
 
-## 6. Markup and motion (`state-anatomy.tsrx`)
+## 6. Markup and motion (`state-anatomy.tsui`)
 
 - The whole drawing is one `<button class="stage" aria-label="Add to cart">` inside a
   `<figure>`. The `<svg>` is `aria-hidden`; a visually hidden `<figcaption>` describes the scene

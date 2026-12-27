@@ -1,5 +1,5 @@
-import type { Node } from 'yuku';
-import { unwrap } from 'yuku/utils';
+import type { Node } from '@markless/yuku/yuku';
+import { unwrap } from '@markless/yuku/yuku/utils';
 import { isNode } from '../../ast/nodes.ts';
 import type { AnalyzedModule } from '../../js-ast.ts';
 

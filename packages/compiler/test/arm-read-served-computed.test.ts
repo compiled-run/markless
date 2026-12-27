@@ -39,7 +39,7 @@ export function Panel() @{
 
 async function compile(source: string) {
 	const compiled = await compileTsrxModule({
-		filename: 'src/Arm.tsrx',
+		filename: 'src/Arm.tsui',
 		source,
 		buildId: 'build',
 		resolverId: 'resolver',

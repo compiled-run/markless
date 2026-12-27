@@ -71,7 +71,7 @@ import {
 	hasLiveSharedDefinitions,
 	PROTOCOL_SHARED_INSTANCES_PROPERTY,
 	PROTOCOL_SHARED_INSTANCES_VERSION,
-} from '../../serializer/src/protocol-shared-instances.ts';
+} from '../../serializer/src/protocol/shared-instances.ts';
 import {
 	marklessSsrRosterCounted,
 	marklessSsrRosterPositionContext,
@@ -128,6 +128,8 @@ export type SsrRenderOutput = {
 			readonly elementStart: number;
 			/** How many page elements precede the anchor's end. */
 			readonly elementEnd: number;
+			/** The arm a branch painted. */
+			readonly arm?: number;
 			/** A @try in a keyed row: the boundary's own id, which `id` qualifies with the row. */
 			readonly site?: string;
 		}>;
@@ -651,7 +653,7 @@ async function renderSsrOutputWithLookups(
 			),
 		);
 	}
-	throw new TypeError('renderToString(App) requires a compiled TSRX artifact.');
+	throw new TypeError('renderToString(App) requires a compiled TSUI artifact.');
 }
 
 /**
@@ -1048,7 +1050,7 @@ function boundaryArmBranches(
 						(branch as { readonly servedArmRecords?: unknown }).servedArmRecords,
 				)
 			: [];
-	}) as unknown as NonNullable<ProtocolViewPayload['branches']>;
+	}) as NonNullable<ProtocolViewPayload['branches']>;
 }
 
 type PaintedArmBranch = {
@@ -1152,16 +1154,11 @@ function addEventHostEntry(marks: EventHostMarks, index: number, entry: Protocol
 	};
 }
 
-type ServedRepeat = {
-	readonly parentHostNodeId: string;
-	readonly rowStartOffset?: number;
-	readonly rowEndOffset?: number;
-	readonly rowEvents: ReadonlyArray<{
-		readonly hostPath: ReadonlyArray<number>;
-		readonly eventName: string;
-		readonly syncPolicy?: ProtocolSyncPolicy;
-	}>;
-};
+type ServedRepeat = Pick<
+	NonNullable<ProtocolViewPayload['keyedRepeats']>[number],
+	'id' | 'parentHostNodeId' | 'rowStartOffset' | 'rowEndOffset' | 'rowEvents' | 'rowTemplate'
+>;
+type ServedAnchors = NonNullable<SsrRenderOutput['structure']>['anchors'];
 
 const childLists = new WeakMap<object, number[][]>();
 
@@ -1172,13 +1169,27 @@ function addRowPolicyMarks(
 	parent: number,
 	repeat: ServedRepeat,
 	policyTable: ReturnType<typeof createSyncPolicyTable>,
+	anchors: ServedAnchors,
 ) {
-	if (repeat.rowEndOffset === undefined) return;
-	const events = repeat.rowEvents.flatMap((event) => {
+	const cancelling = repeat.rowEvents.flatMap((event) => {
 		const policy = policyTable.entry(event.syncPolicy);
 		return policy === undefined ? [] : [{ ...event, policy }];
 	});
-	if (!events.length) return;
+	for (const { arm, hostPath, eventName, policy } of cancelling) {
+		const branch = arm && repeat.rowTemplate?.branchSlots?.[arm.slot];
+		if (!branch) continue;
+		// The render left one anchor per row, with the arm that row shows.
+		const id = repeat.id.slice(0, repeat.id.lastIndexOf('repeat:')) + branch.branchId;
+		for (const anchor of anchors) {
+			if (anchor.id !== id || anchor.arm !== arm.arm) continue;
+			const painted = servedElementTree(anchor.html);
+			const host = servedElementAt(painted, painted.addressSteps[0], hostPath);
+			if (host !== undefined)
+				addEventHostEntry(marks, anchor.elementStart + host, { name: eventName, policy });
+		}
+	}
+	const events = cancelling.filter((event) => !event.arm);
+	if (repeat.rowEndOffset === undefined || !events.length) return;
 	const rows = servedChildren(tree, parent);
 	for (const row of rows.slice(repeat.rowStartOffset ?? 0, rows.length - repeat.rowEndOffset))
 		for (const event of events) {
@@ -1244,7 +1255,7 @@ export function withEventHostMarks(
 	>,
 	html: string,
 	policyTable: ReturnType<typeof createSyncPolicyTable>,
-	anchors: NonNullable<SsrRenderOutput['structure']>['anchors'] = [],
+	anchors: ServedAnchors = [],
 ): string {
 	const tree = servedElementTree(html);
 	const marks: EventHostMarks = new Map();
@@ -1270,7 +1281,7 @@ export function withEventHostMarks(
 		if (index === undefined) continue;
 		for (const event of repeat.rowEvents)
 			addEventHostEntry(marks, index, { name: event.eventName });
-		addRowPolicyMarks(marks, tree, index, repeat, policyTable);
+		addRowPolicyMarks(marks, tree, index, repeat, policyTable, anchors);
 	}
 	for (const [anchor, records] of [
 		...view.asyncBoundaries.map(
@@ -1294,7 +1305,7 @@ export function withEventHostMarks(
 		for (const repeat of set.keyedRepeats ?? []) {
 			const index = arm.get(repeat.parentHostNodeId);
 			if (index !== undefined)
-				addRowPolicyMarks(marks, tree, offset + index, repeat, policyTable);
+				addRowPolicyMarks(marks, tree, offset + index, repeat, policyTable, anchors);
 		}
 	}
 	// Placed from where the render put the @if within its arm, counted from the arm's own anchor.

@@ -29,9 +29,9 @@ export function differingFiles(first: Map<string, string>, second: Map<string, s
 }
 
 // Nitro lists the public files it serves with their mtimes, in filesystem order; the files themselves are compared above.
+// Rolldown names each module in a comment above it, so the table ends where the next module's comment starts.
 function withoutNitroAssetTable(code: string): string {
-	return code.replace(
-		/\/\/#region #nitro\/virtual\/public-assets-data\n[\s\S]*?\/\/#endregion\n/,
-		'',
-	);
+	const table = /^\/\/ #nitro\/virtual\/public-assets-data\n[\s\S]*?(?=^\/\/ \S+\n)/m;
+	if (!table.test(code)) throw new Error("Nitro's table of public files was not found in server/index.mjs.");
+	return code.replace(table, '');
 }

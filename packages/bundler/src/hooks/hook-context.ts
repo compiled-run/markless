@@ -7,6 +7,8 @@ import type { ScriptRenderedExportsFor } from './script-rendered-exports.ts';
 import type { serverModuleImports } from './server-module-imports.ts';
 import type { moduleServerReads } from '../server-read-branches.ts';
 import type { ChildReadRefusal } from '../prop-flow.ts';
+import type { BuildHost } from '../build-host.ts';
+import type { ModuleSources } from '../module-sources.ts';
 import type { BuiltPrerenderRecords } from '../build/prerender.ts';
 import type { createMarklessDevGraph } from '../dev.ts';
 import type { ExecutionAttributionTables } from '../execution-log.ts';
@@ -63,7 +65,7 @@ export type InternalMarklessRolldownOptions = MarklessRolldownOptions & {
 	graphChunkEmitted?: (id: string) => void;
 	/** Builds only: the calls in a module the build ran ahead of time, each with the module that reads its result. */
 	buildResults?: BuildResultsFor;
-	/** Builds only: the exports of a `.tsrx` source that the plain scripts importing it render. */
+	/** Builds only: the exports of a `.tsui` source that the plain scripts importing it render. */
 	scriptRenderedExports?: ScriptRenderedExportsFor;
 	// Set by the Vite plugin: the page imports that reach server-only code; without it every page is drawn in the browser.
 	serverModuleImports?: typeof serverModuleImports;
@@ -76,11 +78,16 @@ export type InternalMarklessRolldownOptions = MarklessRolldownOptions & {
 	finalClientBuild?: boolean;
 	// Whether this client build's output is about to be replaced by another run, so its verdicts on it are moot.
 	clientBuildRunsAgain?: () => boolean;
+	/** The machine the build runs on; the runtime's own file functions when left out. */
+	host?: BuildHost;
+	// Set by the Vite plugin, whose own plugin list then loads each text.
+	sources?: ModuleSources;
 };
 
 export type MarklessHookContext = {
 	readonly state: MarklessPluginState;
 	readonly internalOptions: InternalMarklessRolldownOptions;
+	readonly sources: ModuleSources;
 	readonly dev: ReturnType<typeof createMarklessDevGraph>;
 	// The configured environment, read only where a call arrives without one.
 	readonly environment: Environment;

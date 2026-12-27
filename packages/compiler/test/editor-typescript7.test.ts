@@ -32,7 +32,7 @@ test.each([
 ])(
 	'TypeScript 7.1 completes members right after a dot typed at the end of %s',
 	async (_, markup) => {
-		const file = join(project, 'member-dot.tsrx');
+		const file = join(project, 'member-dot.tsui');
 		const { text, position } = cursorAt(`export function Row({ job }: { job?: ${job} }) @{
 	<section>
 		${markup}

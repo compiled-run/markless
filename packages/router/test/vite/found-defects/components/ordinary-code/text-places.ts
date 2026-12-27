@@ -30,7 +30,7 @@ export function Bare({ children }: Props) @{ <><Icon />{children}</> }
 const page = (body: string) => `import { state } from '@markless/core';
 import {
 	Bare, Choice, Entry, Has, Headed, Heading, Hint, Icon, Marked, Note, PassedLamp, Plain, Seen, Through, Twice, TwicePassedLamp,
-} from './parts.tsrx';
+} from './parts.tsui';
 
 export default function Page() @{
 	let word = state('a');
@@ -51,7 +51,7 @@ export const textPlaces: readonly OrdinaryPage[] = [
 	{
 		id: 'text-around-children',
 		says: "a component's own text around its children stays when they change",
-		files: { 'parts.tsrx': parts },
+		files: { 'parts.tsui': parts },
 		page: page(
 			'<Seen>{word}</Seen><Seen title={word}>{word}<b>x</b>{word}</Seen><Has>{word}<b>x</b></Has><Has><Has>{word}<b>x</b></Has></Has>',
 		),
@@ -64,7 +64,7 @@ export const textPlaces: readonly OrdinaryPage[] = [
 	{
 		id: 'text-passed-on',
 		says: 'children a component passes on to another one keep their text current',
-		files: { 'parts.tsrx': parts },
+		files: { 'parts.tsui': parts },
 		page: page('<Through title="t">{count} of {word}</Through>'),
 		shows: 't1 of a',
 		presses: [
@@ -75,7 +75,7 @@ export const textPlaces: readonly OrdinaryPage[] = [
 	{
 		id: 'text-beside-components',
 		says: 'text beside components, in an element and in children, changes alone',
-		files: { 'parts.tsrx': parts },
+		files: { 'parts.tsui': parts },
 		page: page('<p><Icon />of {count}<Icon /></p><Plain>{count}<Icon /> of {word} <Icon /></Plain>'),
 		shows: '*of 1* 1* of a *',
 		presses: [
@@ -86,7 +86,7 @@ export const textPlaces: readonly OrdinaryPage[] = [
 	{
 		id: 'text-in-fragments',
 		says: 'a fragment inside an element or children leaves the text around it alone',
-		files: { 'parts.tsrx': parts },
+		files: { 'parts.tsui': parts },
 		page: page('<p>x<>{count}</>y{word}</p><p><><b>q</b>{count}:</>{word}</p><Plain><>{count}</>{word}</Plain>'),
 		shows: 'x1ya q1:a 1a',
 		presses: [
@@ -97,7 +97,7 @@ export const textPlaces: readonly OrdinaryPage[] = [
 	{
 		id: 'text-passed-into-closed-block',
 		says: 'children passed on into a block that opens later are shown when it opens',
-		files: { 'parts.tsrx': parts },
+		files: { 'parts.tsui': parts },
 		page: page(
 			'<PassedLamp>one</PassedLamp> <TwicePassedLamp>two</TwicePassedLamp> <PassedLamp><b>three</b></PassedLamp>',
 		),
@@ -112,7 +112,7 @@ export const textPlaces: readonly OrdinaryPage[] = [
 	{
 		id: 'children-in-attributes',
 		says: 'a component whose class, title or @if reads its children keeps its own markup when they change',
-		files: { 'parts.tsrx': parts },
+		files: { 'parts.tsui': parts },
 		page: page('<Note>{word}</Note><Hint>{word}</Hint><Choice>{word}</Choice>'),
 		reads: `[...document.querySelectorAll('main p, main abbr')].map((at) => at.className + '[' + at.title + ']' + at.textContent).join(' ')`,
 		shows: 'full[]*a [a]* []Yes',
@@ -125,7 +125,7 @@ export const textPlaces: readonly OrdinaryPage[] = [
 	{
 		id: 'mixed-children-in-attributes',
 		says: 'a component whose class reads its children takes text beside a component as children',
-		files: { 'parts.tsrx': parts },
+		files: { 'parts.tsui': parts },
 		page: page('<Marked>{count} <Icon /></Marked><Note>{count} <Icon /></Note><p>{count}</p>'),
 		reads: `[...document.querySelectorAll('main p')].map((at) => at.className + at.textContent).join(' ')`,
 		shows: 'full1* full*1* 1',
@@ -134,7 +134,7 @@ export const textPlaces: readonly OrdinaryPage[] = [
 	{
 		id: 'text-in-title',
 		says: 'text beside text in a title or a textarea is only text',
-		files: { 'parts.tsrx': parts },
+		files: { 'parts.tsui': parts },
 		page: page('<Heading>{word}</Heading><Entry>{word}</Entry><textarea>{site} (home)</textarea><title>{word} of {count}</title>'),
 		reads: `[...document.querySelectorAll('main title, main textarea')].map((at) => at.textContent).join(' / ')`,
 		shows: 'a | Site / a and more / Home (home) / a of 1',
@@ -146,7 +146,7 @@ export const textPlaces: readonly OrdinaryPage[] = [
 	{
 		id: 'passed-on-into-title',
 		says: 'children that reach a title through components are only text there',
-		files: { 'parts.tsrx': parts },
+		files: { 'parts.tsui': parts },
 		page: page('<Headed title="Shop">{word}</Headed><Heading>{site} ({count})</Heading><p>{count}</p>'),
 		reads: `[...document.querySelectorAll('main title, main p')].map((at) => at.textContent).join(' / ')`,
 		shows: 'a of Shop | Site / Home (1) | Site / 1',
@@ -155,9 +155,9 @@ export const textPlaces: readonly OrdinaryPage[] = [
 	{
 		id: 'children-twice',
 		says: 'children shown twice in one element change in both places',
-		files: { 'parts.tsrx': parts },
+		files: { 'parts.tsui': parts },
 		page: `import { state } from '@markless/core';
-import { Icon, Twice } from './parts.tsrx';
+import { Icon, Twice } from './parts.tsui';
 export default function Page() @{
 	let word = state('a');
 	<main>
@@ -173,14 +173,14 @@ export default function Page() @{
 		id: 'root-children',
 		says: 'text in a component that is the whole page changes',
 		files: {
-			'parts.tsrx': parts,
-			'frame.tsrx': `import type { Children } from '@markless/core';
+			'parts.tsui': parts,
+			'frame.tsui': `import type { Children } from '@markless/core';
 export function Frame({ children }: { readonly children?: Children }) @{ <main>{children}</main> }
 `,
 		},
 		page: `import { state } from '@markless/core';
-import { Icon } from './parts.tsrx';
-import { Frame } from './frame.tsrx';
+import { Icon } from './parts.tsui';
+import { Frame } from './frame.tsui';
 const shout = (text: string) => text.toUpperCase();
 const list = ['x', 'y'];
 

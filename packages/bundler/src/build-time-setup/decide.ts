@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import type { LinkResolveContext } from '../link-driver.ts';
+import type { ModuleSources } from '../module-sources.ts';
 import { planCall, setupCallLabel, sha256, type PlannedCall } from './call-plan.ts';
 import { callRuns, runResultFiles, type CallRuns, type CallRunsOptions } from './call-runs.ts';
 import type { SetupCall } from './candidates.ts';
@@ -30,7 +31,10 @@ export type SetupDecision = {
 	readonly inputs?: { readonly modules: readonly string[]; readonly files: readonly string[] };
 };
 
-export type SetupDecideOptions = CallRunsOptions & { readonly display: (path: string) => string };
+export type SetupDecideOptions = CallRunsOptions & {
+	readonly display: (path: string) => string;
+	readonly sources: ModuleSources;
+};
 
 /**
  * Decides each call of one module on its own: the analysis first, then two runs, then the cost model. Anything that
@@ -45,7 +49,7 @@ export async function decideSetupCalls(
 	const labels = calls.map((call) => setupCallLabel(call, options.display(importer)));
 	const plans = await Promise.all(
 		calls.map((call, index) =>
-			safely(labels[index]!, () => planCall(context, importer, call, options.display)),
+			safely(labels[index]!, () => planCall(context, options.sources, importer, call, options.display)),
 		),
 	);
 	const runnable = plans.filter(isPlanned).filter((plan) => !boundedRefusal(plan));

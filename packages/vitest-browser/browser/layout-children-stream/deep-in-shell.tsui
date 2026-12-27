@@ -1,0 +1,10 @@
+import Panel from './panel.tsui';
+import Shell from './shell.tsui';
+
+export default function DeepInShell() @{
+	<Shell>
+		<main>
+			<Panel label="deep" />
+		</main>
+	</Shell>
+}

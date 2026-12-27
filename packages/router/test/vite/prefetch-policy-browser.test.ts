@@ -91,6 +91,7 @@ function config(setup: Setup): FragmentNavigationConfig {
 		retireProperty: 'x',
 		handlingProperty: 'x',
 		reaskProperty: 'x',
+		stateShape: 1,
 		editedProperty: '__edited',
 		sharedInstances: ['x', 'x'],
 		streamExecutorGlobal: 'x',

@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import { compileTsrxModule } from '../src/index.ts';
 
-const compile = (source: string) => compileTsrxModule({ filename: 'src/watch.tsrx', source, symbols: [] });
+const compile = (source: string) => compileTsrxModule({ filename: 'src/watch.tsui', source, symbols: [] });
 
 const page = `
 export function Page() @{
@@ -58,4 +58,16 @@ export function Page() @{ <main><Watch onSeen={makeSeen('page')} /></main> }
 	expect(result.captureAnalysis.diagnostics.map((diagnostic) => diagnostic.code)).toEqual([
 		'MARKLESS_CAPTURE_OPAQUE_PROP',
 	]);
+});
+
+test('a component that renders one with an attach in a row says so, for the page that resumes from it', async () => {
+	const rows = await compile(`
+import { state } from '@markless/core';
+function Rows() @{ let ids = state<string[]>([]); <ul>@for (const id of ids; key id) { <li attach={(el) => { el.title = id; }}>{id}</li> }</ul> }
+export function Page() @{ <main><Rows /></main> }`);
+	expect(rows.moduleGraphInterface.rowBehaviors).toBe(true);
+	expect(rows.moduleGraphInterface.render?.components.find(({ componentName }) => componentName === 'Page')?.rowBehaviors).toBe(true);
+	const plain = await compile(`
+export function Page() @{ <main attach={(el) => { el.title = 'a'; }}>a</main> }`);
+	expect(plain.moduleGraphInterface.rowBehaviors).toBeUndefined();
 });

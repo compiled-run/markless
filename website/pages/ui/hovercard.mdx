@@ -1,7 +1,7 @@
-import AnatomyTable from '../../components/docs/anatomy-table.tsrx';
-import SiteNavbar from '../../components/docs/navbar/site-navbar.tsrx';
-import Sidebar from '../../components/docs/sidebar.tsrx';
-import Callout from '../../components/docs/callout.tsrx';
+import AnatomyTable from '../../components/docs/anatomy-table.tsui';
+import SiteNavbar from '../../components/docs/navbar/site-navbar.tsui';
+import Sidebar from '../../components/docs/sidebar.tsui';
+import Callout from '../../components/docs/callout.tsui';
 
 <SiteNavbar />
 <Sidebar />
@@ -36,7 +36,7 @@ row of links does not flash a card at each one.
 The card also waits before it hides. `closeDelay` is how long it stays after the pointer leaves.
 The default is 300 milliseconds. That gives the pointer time to cross the gap between link and card.
 
-```tsrx
+```tsui
 <hovercard.root delay={400} closeDelay={500}>
 ```
 

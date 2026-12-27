@@ -76,7 +76,7 @@ async function build(
 }
 
 test('a router page module adds no chunk of its own for each module a page loads lazily', async () => {
-	const page = '/pages/home.tsrx';
+	const page = '/pages/home.tsui';
 	const sources: Record<string, string> = {
 		entry: `export const pages = { home: () => import(${JSON.stringify(`${page}?markless-route`)}) };`,
 		[`${page}?markless-route`]: clientRouteArtifactReference(page),
@@ -165,7 +165,7 @@ test.each([undefined, '/workspace/app'])(
 	async (root) => {
 		// A virtual module's bundler-minted names spell the root they were built under.
 		const virtual =
-			root && `\0virtual:markless:symbol:${encodeURIComponent(`${root}/page.tsrx`)}`;
+			root && `\0virtual:markless:symbol:${encodeURIComponent(`${root}/page.tsui`)}`;
 		const rename = (sources: Record<string, string>) =>
 			virtual
 				? Object.fromEntries(
@@ -192,8 +192,10 @@ test.each([undefined, '/workspace/app'])(
 test('a lazily loaded module may export true, false and null', async () => {
 	const { chunks } = await build(
 		{
-			entry: 'export const load = () => import("flags");',
+			// A second lazy module: Rolldown loads a pack of one straight as that module, with no namespace to rewrite.
+			entry: 'export const load = () => import("flags"); export const other = () => import("other");',
 			flags: 'globalThis.trace?.push("flags"); export const on = true, off = false, none = null; export const read = () => on;',
+			other: 'globalThis.trace?.push("other"); export const word = Math.max(1, 0);',
 		},
 		lazyPack,
 	);
@@ -335,6 +337,26 @@ test('a loader reads each export from its own binding when one local is exported
 	collapseLazyModuleFacades(bundle, undefined, { namespaceLoads: () => true });
 	expect(bundle['pack.js'].code).toContain('get "x"(){return foo}');
 	expect(bundle['pack.js'].code).toContain('get "y"(){return bar}');
+});
+
+test('a constant written in place of an export is not exported from the pack as a name', () => {
+	const bundle = namespaceBundle(
+		[
+			'import { __esmMin, __exportAll } from "./rt.js";',
+			'var a_exports = /* @__PURE__ */ __exportAll({',
+			'\ton: () => true,',
+			'\tnone: () => null,',
+			'\tbar: () => bar',
+			'});',
+			'var bar = 2;',
+			'function init_a() {}',
+			'export { a_exports, init_a };',
+		].join('\n'),
+		'export const load = () => import("./pack.js").then((n) => (n.init_a(), n.a_exports));',
+	);
+	collapseLazyModuleFacades(bundle, undefined, { namespaceLoads: () => true });
+	expect(bundle['pack.js'].code).toContain('get "on"(){return true}');
+	expect(parseSync('pack.js', bundle['pack.js'].code).errors).toEqual([]);
 });
 
 test('text that only reads like a same-pack namespace load stays as written', () => {

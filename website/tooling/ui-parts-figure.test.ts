@@ -4,7 +4,7 @@ import { parts } from '../components/docs/ui-parts/parts.data.ts';
 import { decorate, partsFigureModule, planParts } from './ui-parts-figure.ts';
 import { readFileSync } from 'node:fs';
 
-const demo = (family: string) => new URL(`../components/demos/ui/${family}/basic.tsrx`, import.meta.url).pathname;
+const demo = (family: string) => new URL(`../components/demos/ui/${family}/basic.tsui`, import.meta.url).pathname;
 const withDemo = Object.keys(parts).filter((family) => existsSync(demo(family)));
 
 describe('parts figure', () => {
@@ -22,7 +22,7 @@ describe('parts figure', () => {
 	});
 
 	it.each(withDemo)('builds a figure for %s that names every part and rings no hidden one', async (family) => {
-		const module = await partsFigureModule({ family, stem: 'basic', file: demo(family), facts: parts[family]!, inkScreen: './s.tsrx', inkArt: './a.ts' });
+		const module = await partsFigureModule({ family, stem: 'basic', file: demo(family), facts: parts[family]!, inkScreen: './s.tsui', inkArt: './a.ts' });
 		for (const fact of parts[family]!) expect(module).toContain(`<code>${family}.${fact.part}</code>`);
 		const plan = await planParts(family, readFileSync(demo(family), 'utf8'), demo(family), parts[family]!);
 		expect(plan.rings.some((ring) => parts[family]!.find((fact) => fact.part === ring.part)?.hidden)).toBe(false);

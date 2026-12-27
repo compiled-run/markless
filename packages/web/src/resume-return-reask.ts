@@ -1,5 +1,5 @@
 import type { AsyncComputedPlane, PaintHoldInternals, PaintHoldPlane, RuntimeGraph } from '@markless/runtime';
-import { setDataField } from '../../serializer/src/value-own-field.ts';
+import { setDataField } from '../../serializer/src/value/own-field.ts';
 import type { RuntimeAsyncComputedNode } from '@markless/runtime/graph-async-load';
 import { savedEdits } from './control-edit-hold.ts';
 import { currentDispatch, dispatchSpans, holdBusy, type DispatchSpan } from './event-current-target.ts';
@@ -172,7 +172,7 @@ export function createPaintHold(
 		asShown: paint,
 		derived(graph, graphNodeId, value, run, skip) {
 			const land = (painted: unknown) => {
-				graph.write({ graphNodeId, value });
+				graph.write({ graphNodeId, value, derived: true });
 				if (painted === skip) return;
 				if (shownCells.size > 0) shownDerived.set(graphNodeId, painted);
 				else if (shownDerived.delete(graphNodeId)) markDirtyPath(graphNodeId, []);
@@ -517,7 +517,7 @@ function patchFetch(): void {
 		const url = request?.url ?? String(input);
 		if (READS.has(method) || !sameOrigin(url)) return response;
 		if (typeof __MARKLESS_PAGE_SAVES__ !== 'undefined' && __MARKLESS_PAGE_SAVES__) {
-			const page = document as unknown as Record<string, Promise<unknown>>;
+			const page = document as Document & Record<string, Promise<unknown>>;
 			page[PAGE_SAVES] = Promise.allSettled([page[PAGE_SAVES], response]).then(() => {});
 		}
 		if (recipe) writerRuns.add(recipe);

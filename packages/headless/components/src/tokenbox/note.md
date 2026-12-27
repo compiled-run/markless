@@ -69,7 +69,7 @@ state object and hand back exactly what `onChange` gave you.** The root passes a
 array over when it is the one this family emitted (identity, then structural
 equality against the last emit), so an echo does not re-render the surface under
 the caret. A genuinely different array does re-render — that is what controlling
-it is for, and `scenarios/controlled.tsrx` witnesses both halves.
+it is for, and `scenarios/controlled.tsui` witnesses both halves.
 
 The comparison is made against a plain closure mirror, deliberately not a cell:
 a reactive read in the root body would re-run the root on every keystroke.
@@ -103,7 +103,7 @@ Caret placement is always at a **node boundary** — `selectNodeContents` plus a
 collapse, or `setStartAfter` — never at a character offset, so nothing has to
 name a text node the browser may have split or merged.
 
-Nothing in `tokenbox.tsrx`, `token-walk.ts` or `token-range.ts` queries the DOM.
+Nothing in `tokenbox.tsui`, `token-walk.ts` or `token-range.ts` queries the DOM.
 The one containment predicate is `surface.contains(node)` on the family's own
 handle, asking whether a node the platform named (`Selection.focusNode`) sits
 inside the part.
@@ -192,7 +192,7 @@ here, and it belongs in a witness rather than in a patch to this family.
 ## Landmine found while building this
 
 A `{/* … */}` JSX comment written as a child of an `@if` block fails to parse:
-`TS91001 Markless TSRX parse error: Expected '</' to close the JSX element, but
+`TS91001 Markless TSUI parse error: Expected '</' to close the JSX element, but
 found '@'`, reported at the enclosing `@for` rather than at the comment. The same
 comment one line above the `@for` parses. Worked around here by moving the
 comment out; it is a compiler defect worth its own witness.

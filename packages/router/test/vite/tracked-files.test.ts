@@ -17,7 +17,7 @@ import { buildFixture } from '../support/fixture-build.ts';
 const packagesRoot = resolve(import.meta.dirname, '../../..');
 
 const FILES: Record<string, string> = {
-	'pages/index.tsrx': [
+	'pages/index.tsui': [
 		'import { state } from "@markless/core";',
 		'export default function Home() @{',
 		'\tlet count = state(0);',
@@ -26,7 +26,7 @@ const FILES: Record<string, string> = {
 		'\t</main>',
 		'}',
 	].join('\n'),
-	'pages/files.tsrx': [
+	'pages/files.tsui': [
 		'import { state } from "@markless/core";',
 		'import photo from "../media/photo.png";',
 		'import { loadLevel } from "../lib/level.ts";',
@@ -40,6 +40,14 @@ const FILES: Record<string, string> = {
 		'\t</main>',
 		'}',
 	].join('\n'),
+	'pages/data.tsui': [
+		'import table from "../media/table.zzz";',
+		'import north from "/maps/north.zzz";',
+		'import tree from "../media/tree.glb";',
+		'import { said } from "../lib/words.es6";',
+		'export default function Data() @{ <p><a href={table}>{said}</a><a href={north}>North</a><a href={tree}>Tree</a></p> }',
+	].join('\n'),
+	'lib/words.es6': 'export const said = "a \\0 in source";\n',
 	'lib/level.ts': [
 		'import level from "../media/level.glb";',
 		'export function loadLevel(canvas: HTMLCanvasElement) {',
@@ -60,13 +68,16 @@ const MEDIA: Record<string, number> = {
 	'media/photo.png': 6000,
 	'media/level.glb': 9000,
 	'media/chime.mp3': 7000,
+	'media/table.zzz': 5000,
+	'media/tree.glb': 8000,
+	'public/maps/north.zzz': 4000,
 };
 
 type App = { readonly root: string; readonly server: BuiltServer };
 
 async function buildApp(): Promise<App> {
 	const root = await mkdtemp(join(tmpdir(), 'markless-tracked-files-'));
-	for (const dir of ['pages', 'lib', 'media', 'node_modules/@markless'])
+	for (const dir of ['pages', 'lib', 'media', 'public/maps', 'node_modules/@markless'])
 		await mkdir(join(root, dir), { recursive: true });
 	for (const name of ['core', 'router'])
 		await symlink(join(packagesRoot, name), join(root, 'node_modules/@markless', name), 'dir');
@@ -123,18 +134,18 @@ describe('files an app imports', () => {
 		for (const file of [level, chime, photo]) {
 			expect(file.emitted).toMatch(/^(build\/)?assets\/[a-z]+-[\w-]{8,10}\.[a-z0-9]+$/);
 			expect(file.bytes).toBe(MEDIA[file.file]);
-			expect(Object.keys(file.fetched)).toEqual(['pages/files.tsrx']);
+			expect(Object.keys(file.fetched)).toEqual(['pages/files.tsui']);
 			expect(await readFile(join(app!.root, '.output/public', file.emitted))).toEqual(
 				await readFile(join(app!.root, file.file)),
 			);
 		}
 		expect(level.emitted).toMatch(/^build\/assets\/level-/);
 		expect(chime.emitted).toMatch(/^assets\/chime-/);
-		expect(level.fetched['pages/files.tsrx']).toEqual([FILE_FETCHED.headPreload]);
-		expect(level.firstLoadBytes['pages/files.tsrx']).toBe(MEDIA['media/level.glb']);
+		expect(level.fetched['pages/files.tsui']).toEqual([FILE_FETCHED.headPreload]);
+		expect(level.firstLoadBytes['pages/files.tsui']).toBe(MEDIA['media/level.glb']);
 		const control = chime.usedBy.find(({ kind }) => kind === 'action')!;
 		expect(control.consumer).toMatch(/:click$/);
-		expect(chime.fetched['pages/files.tsrx']).toEqual(
+		expect(chime.fetched['pages/files.tsui']).toEqual(
 			expect.arrayContaining([
 				`${FILE_FETCHED.intent}${control.consumer}`,
 				FILE_FETCHED.idle,
@@ -142,8 +153,20 @@ describe('files an app imports', () => {
 		);
 		expect(photo).toMatchObject({
 			as: 'image',
-			fetched: { 'pages/files.tsrx': [FILE_FETCHED.byBrowser] },
+			fetched: { 'pages/files.tsui': [FILE_FETCHED.byBrowser] },
 		});
+	});
+
+	test('a file of a type nobody listed is a file too, from public/ as well, and a text file stays code', async () => {
+		const records = await buildRecords(app!);
+		for (const source of ['media/table.zzz', 'media/tree.glb', 'public/maps/north.zzz']) {
+			const file = records.file(source);
+			expect(file.emitted).toMatch(/^build\/assets\/[a-z]+-[\w-]{10}\.(?:zzz|glb)$/);
+			expect(file.bytes).toBe(MEDIA[source]);
+			expect(await readFile(join(app!.root, '.output/public', file.emitted))).toEqual(await readFile(join(app!.root, source)));
+			expect(await (await fetch(`${app!.server.origin}/data`)).text()).toContain(`href="/${file.emitted}"`);
+		}
+		expect(records.file('lib/words.es6')).toBeUndefined();
 	});
 
 	test('the page preloads only the file the first render reads, after the code; only that page carries an idle list', async () => {

@@ -1,4 +1,4 @@
-import type { CallExpression, Node } from 'yuku';
+import type { CallExpression, Node } from '@markless/yuku/yuku';
 import { sourceSpan } from '../../ast/source.ts';
 import type { SemanticGraphBinding } from '../../artifacts.ts';
 import {

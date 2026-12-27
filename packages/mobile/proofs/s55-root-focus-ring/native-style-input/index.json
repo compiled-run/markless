@@ -8,7 +8,7 @@
 			"element": "main",
 			"parent": null,
 			"attributes": {
-				"class": "home mk-wgvluz"
+				"class": "home mk-1tgdopn"
 			}
 		},
 		{
@@ -17,7 +17,7 @@
 			"element": "h1",
 			"parent": "h0",
 			"attributes": {
-				"class": "heading mk-wgvluz"
+				"class": "heading mk-1tgdopn"
 			}
 		},
 		{
@@ -32,7 +32,7 @@
 			"element": "a",
 			"parent": "h0",
 			"attributes": {
-				"class": "card mk-wgvluz",
+				"class": "card mk-1tgdopn",
 				"href": "/notes/[id]"
 			}
 		},
@@ -43,6 +43,6 @@
 			"text": "Open the note"
 		}
 	],
-	"css": "body {\n\tmargin: 0;\n\tfont-family: sans-serif;\n}\n\n/* The notes app's page-wide focus ring: it reaches html and body too, which a phone never focuses. */\n:focus-visible {\n\toutline: 2px solid #1d4ed8;\n\toutline-offset: 2px;\n}\n\na {\n\tcolor: #1d4ed8;\n\ttext-decoration: none;\n}\n\n.home.mk-wgvluz {\n\t\t\t\tpadding: 24px;\n\t\t\t\tbackground: #f4f1ea;\n\t\t\t\tcolor: #1d1b16;\n\t\t\t\tfont-size: 18px;\n\t\t\t}\n\t\t\t.heading.mk-wgvluz {\n\t\t\t\tmargin: 0 0 16px;\n\t\t\t\tfont-size: 28px;\n\t\t\t\tfont-weight: 700;\n\t\t\t}\n\t\t\t.card.mk-wgvluz {\n\t\t\t\tdisplay: block;\n\t\t\t\tpadding: 12px 16px;\n\t\t\t\tborder: 1px solid #ced4da;\n\t\t\t\tborder-radius: 10px;\n\t\t\t\tbackground: #ffffff;\n\t\t\t}",
+	"css": "body {\n\tmargin: 0;\n\tfont-family: sans-serif;\n}\n\n/* The notes app's page-wide focus ring: it reaches html and body too, which a phone never focuses. */\n:focus-visible {\n\toutline: 2px solid #1d4ed8;\n\toutline-offset: 2px;\n}\n\na {\n\tcolor: #1d4ed8;\n\ttext-decoration: none;\n}\n\n.home.mk-1tgdopn {\n\t\t\t\tpadding: 24px;\n\t\t\t\tbackground: #f4f1ea;\n\t\t\t\tcolor: #1d1b16;\n\t\t\t\tfont-size: 18px;\n\t\t\t}\n\t\t\t.heading.mk-1tgdopn {\n\t\t\t\tmargin: 0 0 16px;\n\t\t\t\tfont-size: 28px;\n\t\t\t\tfont-weight: 700;\n\t\t\t}\n\t\t\t.card.mk-1tgdopn {\n\t\t\t\tdisplay: block;\n\t\t\t\tpadding: 12px 16px;\n\t\t\t\tborder: 1px solid #ced4da;\n\t\t\t\tborder-radius: 10px;\n\t\t\t\tbackground: #ffffff;\n\t\t\t}",
 	"states": []
 }

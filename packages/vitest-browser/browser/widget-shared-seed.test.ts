@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR, renderSSRPhased } from '../src/index.ts';
-import Page from './fixtures/chk-page.tsrx';
-import TallyPage from './fixtures/chk-session.tsrx';
+import Page from './fixtures/chk-page.tsui';
+import TallyPage from './fixtures/chk-session.tsui';
 
 // A `shared(factory, { scope: 'subtree' })` family whose factory returns two
 // computeds — `isChecked` as a named const, `label` written inline in the

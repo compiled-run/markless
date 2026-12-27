@@ -1,0 +1,5 @@
+import Root from './lists.tsui';
+
+export default function Page() @{
+	<Root />
+}

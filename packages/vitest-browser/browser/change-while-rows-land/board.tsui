@@ -1,0 +1,32 @@
+import { state } from '@markless/core';
+import LabelledGroup from './labelled-group.tsui';
+
+export default function Board() @{
+	let phase = state<'loading' | 'ready'>('ready');
+	let label = state('old');
+	let groups = state([{ key: 'one', rows: [{ id: 'a' }] }]);
+
+	<section>
+		<button type="button" data-again onClick={() => (phase = 'loading')}>Load again</button>
+		<button type="button" data-ready onClick={() => (phase = 'ready')}>Show the rows</button>
+		<button type="button" data-relabel onClick={() => (label = label + '!')}>Relabel</button>
+		<button type="button" data-change onClick={() => (groups = [{ key: 'one', rows: [...groups[0]!.rows, { id: 'more ' + groups[0]!.rows.length }] }])}>Change</button>
+		@switch (phase) {
+			@case 'loading': {
+				<p>Loading</p>
+			}
+			@default: {
+				<div>
+					@for (const group of groups; key group.key) {
+						<LabelledGroup group={group} label={label} />
+					}
+					<ul>
+						@for (const group of groups; key group.key) {
+							<li data-item>{label + ' ' + group.key + ' ' + group.rows.length}</li>
+						}
+					</ul>
+				</div>
+			}
+		}
+	</section>
+}

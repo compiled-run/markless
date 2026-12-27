@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import Page from './fixtures/seedchk-page.tsrx';
+import Page from './fixtures/seedchk-page.tsui';
 
 // U-L: a widget root seeds its shared instance from its own prop, and the seed
 // has to survive an SSR resume. The "on" widget is seeded `true`, which is NOT

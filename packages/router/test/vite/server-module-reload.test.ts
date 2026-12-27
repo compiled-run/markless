@@ -76,7 +76,7 @@ function expectOneLiveInstance({ ledger, id }: ResourceAnswer): void {
 describe('a server module value across dev edits', () => {
 	test('each edit of the server module closes the instance it replaces', async () => {
 		const root = await app();
-		const server = await startFixtureDev(root, { watch: true });
+		const server = await startFixtureDev(root);
 		try {
 			const { origin } = server;
 			const first = await resource(origin);
@@ -108,9 +108,37 @@ describe('a server module value across dev edits', () => {
 		}
 	});
 
+	test('an edit after a route file was added closes the instance it replaces once', async () => {
+		const root = await app();
+		const server = await startFixtureDev(root);
+		try {
+			const { origin } = server;
+			let previous = (await resource(origin)).id;
+			await writeFile(join(root, 'api/added.ts'), "export default () => new Response('added');\n");
+			server.added(join(root, 'api/added.ts'));
+			await expect
+				.poll(async () => (await fetch(`${origin}/api/added`)).text(), { timeout: 20_000 })
+				.toBe('added');
+			for (const edition of [1, 2]) {
+				await appendFile(join(root, 'server/resource.ts'), `// edit ${edition}\n`);
+				server.changed(join(root, 'server/resource.ts'));
+				await expect
+					.poll(async () => (await resource(origin)).id, { timeout: 20_000 })
+					.not.toBe(previous);
+				const answer = await resource(origin);
+				expectOneLiveInstance(answer);
+				previous = answer.id;
+			}
+		} catch (error) {
+			throw withServerOutput(server, error);
+		} finally {
+			await server.close();
+		}
+	});
+
 	test('an edit of a module the server module imports closes the instance it replaces', async () => {
 		const root = await app();
-		const server = await startFixtureDev(root, { watch: true });
+		const server = await startFixtureDev(root);
 		try {
 			const { origin } = server;
 			expect((await resource(origin)).name).toBe('jobs');
@@ -128,12 +156,12 @@ describe('a server module value across dev edits', () => {
 
 	test('an edit of a page keeps the server module instance its server render reads', async () => {
 		const root = await app();
-		const server = await startFixtureDev(root, { watch: true });
+		const server = await startFixtureDev(root);
 		try {
 			const { origin } = server;
 			const before = await resource(origin);
 			expect(await page(origin)).toContain(shown(before));
-			await edit(server, root, 'pages/index.tsrx', '<main>', '<main data-edited>');
+			await edit(server, root, 'pages/index.tsui', '<main>', '<main data-edited>');
 			await expect
 				.poll(async () => page(origin), { timeout: 20_000 })
 				.toContain('data-edited');

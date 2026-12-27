@@ -1,6 +1,6 @@
 import { cleanup, render, renderSSR } from '../src/index.ts';
 import { afterEach, expect, test } from 'vitest';
-import App from './fixtures/arm-imported-flip.tsrx';
+import App from './fixtures/arm-imported-flip.tsui';
 
 // The component in the flippable arm comes from another file: its module
 // publishes its markup, and the flip rebuilds the arm from it with the caller's

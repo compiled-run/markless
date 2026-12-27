@@ -4,8 +4,8 @@ import {
 	type MdxScalarAction,
 	type MdxScalarRoot,
 } from '../../src/vite/runtime/mdx-scalar.ts';
-import { createProtocolStatePayload } from '../../../serializer/src/protocol-state.ts';
-import { ASYNC_PROTOCOL_VERSION } from '../../../serializer/src/protocol-constants.ts';
+import { createProtocolStatePayload } from '../../../serializer/src/protocol/state.ts';
+import { ASYNC_PROTOCOL_VERSION } from '../../../serializer/src/protocol/constants.ts';
 import type { ProtocolViewPayload } from '../../../serializer/src/protocol.ts';
 import { marklessInstanceScopedLoadSymbol } from '../../../web/src/fns/instance-scope.ts';
 import { createRuntimeGraphFromResumePayload } from '../../../web/src/payload-graph-construct.ts';

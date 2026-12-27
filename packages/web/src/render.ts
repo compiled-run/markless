@@ -3,11 +3,12 @@ import type { EventOnlyResumeContainer } from './event-only-resume.ts';
 import type { RuntimeGraph } from '@markless/runtime';
 import type { ResumeDomElement, ResumeRuntime, ResumeRuntimeInput } from './resume.ts';
 import type { PrerenderDataSurface } from './prerender/evaluator.ts';
-import type { STORAGE_RENDER_CONTEXT_READER } from '../../serializer/src/storage-slot.ts';
+import type { STORAGE_RENDER_CONTEXT_READER } from '../../serializer/src/storage/slot.ts';
 
 // A mount target is a real DOM element in the browser and a structural stand-in in tests,
 // so the child parameter names both worlds.
 export type RenderTarget = {
+	readonly ownerDocument?: Document;
 	readonly replaceChildren?: (
 		...children: ReadonlyArray<ResumeDomElement | Node | string>
 	) => void;
@@ -173,7 +174,7 @@ async function renderCsr(
 			: undefined;
 		const mounted = fragment.fragmentOutput(
 			output,
-			holder ?? (options.target as unknown as ResumeDomElement),
+			holder ?? (options.target as ResumeDomElement),
 		);
 		if (holder) {
 			mountRoot(holder as RenderTarget, output.root);

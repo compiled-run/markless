@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import Page from './twb-page.tsrx';
-import Repro from './twb-repro.tsrx';
+import Page from './twb-page.tsui';
+import Repro from './twb-repro.tsui';
 
 afterEach(cleanup);
 

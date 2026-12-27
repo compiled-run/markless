@@ -6,7 +6,7 @@ Measures realistic Markless apps that nobody tuned the delivery work against, so
 | ----------------- | --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
 | `sr-app`          | `packages/headless/sr-app`        | Client-only render, every shipped `@markless/ui` family on one page                                                                    |
 | `live-feed-ssr`   | `demos/live-feed-ssr`             | SSR + router, async computed behind `@try`/`@pending`, keyed list                                                                      |
-| `router-app`      | `packages/router/fixtures/router` | SSR + router across three routes: TSRX pages, an MDX page with an interactive component, a streamed `@pending` page, `Link` navigation |
+| `router-app`      | `packages/router/fixtures/router` | SSR + router across three routes: TSUI pages, an MDX page with an interactive component, a streamed `@pending` page, `Link` navigation |
 
 ## Running
 

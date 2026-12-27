@@ -1,7 +1,7 @@
 import { page } from 'vite-plus/test/browser';
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import MethodReadPage from './method-read-page.tsrx';
+import MethodReadPage from './method-read-page.tsui';
 
 /**
  * A template read spelled as a method call - `{box.items.join('|')}` in text,

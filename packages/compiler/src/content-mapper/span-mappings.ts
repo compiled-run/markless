@@ -1,4 +1,4 @@
-import { isIdentifierChar, isIdentifierName } from 'yuku/utils';
+import { isIdentifierChar, isIdentifierName } from '@markless/yuku/yuku/utils';
 import type { MarklessCodeMapping, MarklessMappingData } from '../type-service.ts';
 import { SpanFeature, SpanKind, type SpanMapping } from './protocol.ts';
 

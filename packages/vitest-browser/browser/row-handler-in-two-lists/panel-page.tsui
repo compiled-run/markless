@@ -1,0 +1,18 @@
+import { state } from '@markless/core';
+import Detail from './detail.tsui';
+import Panel from './panel.tsui';
+
+export default function PanelPage() @{
+	let talks = state(['a'] as readonly string[]);
+	let shown = state([] as readonly string[]);
+
+	<div>
+		<button type="button" data-show onClick={() => { shown = ['one']; }}>Show</button>
+		<button type="button" data-more onClick={() => { talks = [...talks, 'b']; }}>More</button>
+		<Panel>
+			@for (const each of shown; key each) {
+				<Detail talks={talks} />
+			}
+		</Panel>
+	</div>
+}

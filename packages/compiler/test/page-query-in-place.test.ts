@@ -11,7 +11,7 @@ async function inPlace(
 ): Promise<boolean> {
 	const source = `import { computed, state } from '@markless/core';
 import { load, describe } from './helpers.ts';
-import Child from './child.tsrx';
+import Child from './child.tsui';
 
 export default function Page(${params}) @{
 	const trade = computed(() => url.searchParams.get('trade') ?? 'all');
@@ -23,7 +23,7 @@ ${code}
 }
 `;
 	const result = await compileTsrxModule({
-		filename: 'pages/page.tsrx',
+		filename: 'pages/page.tsui',
 		source,
 		symbols: [],
 		serverOnlyProps: [{ exportName: 'default', propName: 'http' }],
@@ -50,7 +50,7 @@ test('a page reading the query only in a computed and in markup qualifies', asyn
 
 test('the same reads under other names and prop shapes qualify', async () => {
 	const props = await compileTsrxModule({
-		filename: 'pages/other.tsrx',
+		filename: 'pages/other.tsui',
 		source: `import { computed } from '@markless/core';
 
 export default function Listing(props) @{
@@ -63,7 +63,7 @@ export default function Listing(props) @{
 	});
 	expect(props.semanticGraph.pageQueryInPlace).toBe(true);
 	const renamed = await compileTsrxModule({
-		filename: 'pages/renamed.tsrx',
+		filename: 'pages/renamed.tsui',
 		source: `import { computed as derive } from '@markless/core';
 
 export default function Renamed({ url: address }) @{
@@ -79,7 +79,7 @@ export default function Renamed({ url: address }) @{
 
 test('a page that does not read its query, or is not a route root, does not', async () => {
 	const pathOnly = await compileTsrxModule({
-		filename: 'pages/path.tsrx',
+		filename: 'pages/path.tsui',
 		source: `export default function Path({ url }) @{
 	<h1>{url.pathname}</h1>
 }
@@ -124,7 +124,7 @@ test("the request's headers and method, read by name, carry no address", async (
 
 test('a call named computed that is not the framework one is a plain call', async () => {
 	const result = await compileTsrxModule({
-		filename: 'pages/shadow.tsrx',
+		filename: 'pages/shadow.tsui',
 		source: `import { computed as frameworkComputed } from '@markless/core';
 const computed = (fn: () => unknown) => fn();
 

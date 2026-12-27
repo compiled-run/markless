@@ -2,7 +2,7 @@ import { render } from '@markless/vitest-browser';
 import { afterEach, expect, test } from 'vitest';
 import { missingFacts, readUntil, type Conveys } from '../../test-support/driver.ts';
 import { virtualDriver } from '../../test-support/virtual-driver.ts';
-import Nested from './scenarios/nested.tsrx';
+import Nested from './scenarios/nested.tsui';
 
 // Rows assert the facts an announcement must convey - role, name, state - never a reader product's wording.
 // Grouped into few rows on purpose: this lane runs files in parallel, and a row-per-sequence version pushed three other families past their poll ceiling.
@@ -50,7 +50,7 @@ test('reading a closed tree conveys the container, the closed parent and the end
 	// The children of the closed folder were never on screen, so the walk passed over them rather than through them.
 	const spoken = (await sr.spokenPhraseLog()).join(' | ');
 	expect(spoken).not.toContain('index.ts');
-	expect(spoken).not.toContain('app.tsrx');
+	expect(spoken).not.toContain('app.tsui');
 });
 
 // The level change is the point: a tree whose aria-level does not increment announces a flat list.

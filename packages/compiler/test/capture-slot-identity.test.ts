@@ -30,7 +30,7 @@ function Row({ onPress }) @{
 }
 `;
 
-async function compile(source: string, filename = 'src/forwarder.tsrx') {
+async function compile(source: string, filename = 'src/forwarder.tsui') {
 	return compileTsrxModule({ filename, source, symbols: [] });
 }
 
@@ -74,7 +74,7 @@ function familyModules(): ReadonlyArray<{ readonly name: string; readonly source
 	for (const directory of readdirSync(FAMILY_ROOT, { withFileTypes: true })) {
 		if (!directory.isDirectory()) continue;
 		for (const entry of readdirSync(join(FAMILY_ROOT, directory.name), { withFileTypes: true })) {
-			if (!entry.isFile() || !entry.name.endsWith('.tsrx')) continue;
+			if (!entry.isFile() || !entry.name.endsWith('.tsui')) continue;
 			modules.push({
 				name: `${directory.name}/${entry.name}`,
 				source: readFileSync(join(FAMILY_ROOT, directory.name, entry.name), 'utf8'),
@@ -89,7 +89,7 @@ function familyModules(): ReadonlyArray<{ readonly name: string; readonly source
 // what keeps reads that agree on component, prop, and path apart.
 // One compile per shipped family: the budget scales with the catalog.
 test('across the shipped families, no symbol carries two capture slots under one id', async () => {
-	const modules = [{ name: 'forwarder.tsrx', source: FORWARDER }, ...familyModules()];
+	const modules = [{ name: 'forwarder.tsui', source: FORWARDER }, ...familyModules()];
 	expect(modules.length).toBeGreaterThan(10);
 
 	const collisions: string[] = [];

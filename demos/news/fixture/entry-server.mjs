@@ -1,5 +1,5 @@
 import { renderToString } from '@markless/web';
-import News from './app.tsrx';
+import News from './app.tsui';
 
 // resumeModuleUrl makes renderToString emit the real inline-resumer bootstrap
 // (early event capture + resume module load); without it the document carries

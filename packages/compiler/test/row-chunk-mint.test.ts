@@ -5,7 +5,7 @@ import { UNLINKED_RENDER } from './support/unlinked-render.ts';
 const ROW_MINT_UNSUPPORTED = 'MARKLESS_KEYED_REPEAT_ROW_MINT_UNSUPPORTED';
 
 async function compile(source: string) {
-	const result = await compileTsrxModule({ filename: 'src/Page.tsrx', source, symbols: [] });
+	const result = await compileTsrxModule({ filename: 'src/Page.tsui', source, symbols: [] });
 	return {
 		repeat: result.protocolView.keyedRepeats?.[0],
 		rowMintCodes: result.publicRenderPlan.diagnostics
@@ -42,7 +42,7 @@ test.each([
 ])('a row of %s names the arms the browser draws when page state or a changing item picks a component', async (_name, list, itemsChange) => {
 	const compileRow = (row: string) =>
 		compileTsrxModule({
-			filename: 'src/Page.tsrx',
+			filename: 'src/Page.tsui',
 			source: `import { state } from '@markless/core';
 
 const FIXED = [{ id: 'a', on: true }];
@@ -83,9 +83,39 @@ export function Board() @{
 	expect(drawsArms(byKey)).toBe(false);
 });
 
+test.each([
+	['an @if in a component', '<li><Count /><Shut item={item} /></li>', true],
+	['an @if inside another', '<li><Count />@if (all) { <p>@if (item.on) { <b>on</b> }</p> }</li>', true],
+	["only the row's own @if", '<li><Count />@if (item.on) { <b>on</b> }</li>', false],
+	['no @if', '<li><Count /><Count /></li>', false],
+])('a row says whether an @if stands below its own ones: %s', async (_name, row, swaps) => {
+	const { repeat } = await compile(`
+import { state } from '@markless/core';
+
+function Count() @{
+	let count = state(0);
+	<b onClick={() => count++}>{count}</b>
+}
+
+function Shut({ item }) @{
+	<i>@if (item.on) { <b>on</b> }</i>
+}
+
+export function App() @{
+	let items = state([{ id: 'a', on: true }]);
+	let all = state(true);
+	<ul onClick={() => { items = items.map((item) => ({ ...item, on: !item.on })); all = !all; }}>
+		@for (const item of items; key item.id) { ${row} }
+	</ul>
+}
+`);
+	expect(repeat?.rowComponent?.rowChunkId).toBeDefined();
+	expect(repeat?.rowComponent?.swapsContent).toBe(swaps || undefined);
+});
+
 test('a nested @for whose rows hold an @if gives the enclosing row markup to build from', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/Page.tsrx',
+		filename: 'src/Page.tsui',
 		source: `
 import { state } from '@markless/core';
 
@@ -109,7 +139,7 @@ export function Lists() @{
 
 test('a nested @for whose row @if holds a component still gives the enclosing row markup', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/Page.tsrx',
+		filename: 'src/Page.tsui',
 		source: `
 import { state } from '@markless/core';
 
@@ -140,7 +170,7 @@ export function Lists() @{
 test('a nested @for whose rows hold an @if inside an @if arm runs in the browser, or is refused, never dropped', async () => {
 	const compilePage = (unlinked: string) =>
 		compileTsrxModule({
-			filename: 'src/Page.tsrx',
+			filename: 'src/Page.tsui',
 			source: `
 import { state } from '@markless/core';
 
@@ -204,7 +234,7 @@ export function Board() @{
 
 test('a row whose @if reads page state grows and flips from its row template', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/Page.tsrx',
+		filename: 'src/Page.tsui',
 		source: `
 import { state } from '@markless/core';
 
@@ -326,7 +356,7 @@ test.each([
 	'a row holding %s renders in the browser, so the list warns about nothing',
 	async (_shape, row) => {
 		const result = await compileTsrxModule({
-			filename: 'src/Page.tsrx',
+			filename: 'src/Page.tsui',
 			source: `import { state } from '@markless/core';
 
 function Icon({ name }) @{
@@ -386,7 +416,7 @@ test.each([
 	],
 ])('a row holding %s is refused by name', async (_shape, row, reason) => {
 	const result = await compileTsrxModule({
-		filename: 'src/Page.tsrx',
+		filename: 'src/Page.tsui',
 		source: `import { state } from '@markless/core';
 
 function Icon({ name }) @{
@@ -426,7 +456,7 @@ test.each([
 	['its own outer text', '<li>@for (const tag of item.tags; key tag) { <p><b>{item.id}</b><Icon /><Icon /></p> }</li>', {}],
 ])('a component row records its place only when it shows it where no patch reaches: %s', async (_name, row, expected) => {
 	const { protocolView } = await compileTsrxModule({
-		filename: 'src/Page.tsrx',
+		filename: 'src/Page.tsui',
 		source: `import { state } from '@markless/core';
 function Icon({ name }) @{ <i>{name}</i> }
 function Box({ children }) @{ <em>{children}</em> }

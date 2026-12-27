@@ -12,7 +12,7 @@ function errorCodes(result: Awaited<ReturnType<typeof compileTsrxModule>>) {
 }
 
 async function compile(source: string) {
-	return compileTsrxModule({ filename: 'src/helpers.tsrx', source, symbols: [], importedModuleInterfaces: {} });
+	return compileTsrxModule({ filename: 'src/helpers.tsui', source, symbols: [], importedModuleInterfaces: {} });
 }
 
 const plainHelpers = `

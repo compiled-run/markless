@@ -1,7 +1,12 @@
 import { dirname, extname, join, relative } from 'pathe';
 import type { Plugin } from 'vite';
 import { withLeadingSlash } from 'ufo';
-import { assertNoEndpointConflicts, buildRouteManifestFromFileIds } from '../route-manifest.ts';
+import { refuseOldEnding } from '@markless/compiler/source-files';
+import {
+	assertNoEndpointConflicts,
+	buildRouteManifestFromFileIds,
+	PAGE_EXTENSIONS,
+} from '../route-manifest.ts';
 import { API_DIR, REQUEST_FILE_EXTENSION } from '../request-files.ts';
 import { createRouteTypesDeclaration, routeTypesOutputPath } from '../route-types.ts';
 
@@ -11,7 +16,7 @@ export type RouteTypegenFileSystem = {
 	mkdir(path: string, options?: { recursive?: boolean }): Promise<unknown>;
 	readdir(path: string, options?: { withFileTypes?: true }): Promise<RouteTypegenDirent[]>;
 	readFile(path: string, options: { encoding: 'utf8' }): Promise<string>;
-	writeFile(path: string, data: string, options?: { encoding?: 'utf8' }): Promise<void>;
+	writeFile(path: string, data: string, options?: { encoding?: 'utf8'; flag?: 'r+' }): Promise<void>;
 };
 
 export type RouteTypegenDirent = {
@@ -20,7 +25,6 @@ export type RouteTypegenDirent = {
 	isFile(): boolean;
 };
 
-const PAGE_EXTENSIONS = new Set(['.tsrx', '.mdx']);
 const ENDPOINT_EXTENSIONS = new Set([REQUEST_FILE_EXTENSION]);
 
 export function routeTypegenPlugin(): Plugin {
@@ -35,24 +39,57 @@ export function routeTypegenPlugin(): Plugin {
 			await writeRouteTypes(this.fs, root);
 		},
 		async watchChange() {
-			await writeRouteTypes(this.fs, root);
+			// Thrown here, one refused page file would stop Vite from handling the change, and later pages with it.
+			try {
+				await updateRouteTypes(this.fs, root);
+			} catch (error) {
+				this.environment.logger.error(error instanceof Error ? error.message : String(error), {
+					timestamp: true,
+				});
+			}
 		},
 	};
 }
 
 export async function writeRouteTypes(fs: RouteTypegenFileSystem, root: string): Promise<void> {
-	const pageFiles = await discoverPageFiles(fs, root);
+	const path = join(root, routeTypesOutputPath);
+	const contents = await routeTypesOf(fs, root);
+	if ((await readExistingText(fs, path)) === contents) return;
+	await fs.mkdir(dirname(path), { recursive: true });
+	await fs.writeFile(path, contents, { encoding: 'utf8' });
+}
+
+// Only a file that is there: a build may be emptying the output folder, and it writes the types itself afterwards.
+async function updateRouteTypes(fs: RouteTypegenFileSystem, root: string): Promise<void> {
+	const path = join(root, routeTypesOutputPath);
+	const contents = await routeTypesOf(fs, root);
+	const current = await readExistingText(fs, path);
+	if (current === undefined || current.trimEnd() === contents.trimEnd()) return;
+	// 'r+' never creates the file, but keeps what is past the new end: line breaks cover it.
+	const uncovered = Math.max(0, byteLength(current) - byteLength(contents));
+	try {
+		await fs.writeFile(path, contents + '\n'.repeat(uncovered), { encoding: 'utf8', flag: 'r+' });
+	} catch (error) {
+		if (!isNotFoundError(error)) throw error;
+	}
+}
+
+function byteLength(text: string): number {
+	return new TextEncoder().encode(text).length;
+}
+
+async function routeTypesOf(fs: RouteTypegenFileSystem, root: string): Promise<string> {
+	const [pageFiles, beside] = await Promise.all([
+		discoverPageFiles(fs, root),
+		readdirIfExists(fs, root),
+	]);
+	if (beside.some(({ name }) => name === 'document.tsrx')) refuseOldEnding('document.tsrx');
 	const manifest = buildRouteManifestFromFileIds(pageFiles);
 	assertNoEndpointConflicts(
 		manifest,
 		await discoverFiles(fs, root, API_DIR, ENDPOINT_EXTENSIONS),
 	);
-
-	await writeIfChanged(
-		fs,
-		join(root, routeTypesOutputPath),
-		createRouteTypesDeclaration(manifest),
-	);
+	return createRouteTypesDeclaration(manifest);
 }
 
 export function discoverPageFiles(fs: RouteTypegenFileSystem, root: string): Promise<string[]> {
@@ -85,8 +122,10 @@ async function collectFiles(
 		entries.map(async (entry) => {
 			const path = join(dir, entry.name);
 			if (entry.isDirectory()) await collectFiles(fs, root, path, extensions, files);
-			else if (entry.isFile() && extensions.has(extname(path)))
-				files.push(withLeadingSlash(relative(root, path)));
+			else if (entry.isFile()) {
+				refuseOldEnding(relative(root, path));
+				if (extensions.has(extname(path))) files.push(withLeadingSlash(relative(root, path)));
+			}
 		}),
 	);
 }
@@ -104,20 +143,6 @@ async function readdirIfExists(
 
 		throw error;
 	}
-}
-
-async function writeIfChanged(
-	fs: RouteTypegenFileSystem,
-	path: string,
-	contents: string,
-): Promise<void> {
-	const currentContents = await readExistingText(fs, path);
-	if (currentContents === contents) {
-		return;
-	}
-
-	await fs.mkdir(dirname(path), { recursive: true });
-	await fs.writeFile(path, contents, { encoding: 'utf8' });
 }
 
 async function readExistingText(

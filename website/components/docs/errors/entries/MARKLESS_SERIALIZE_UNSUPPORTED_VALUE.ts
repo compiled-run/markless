@@ -57,11 +57,11 @@ export const entry: ErrorEntry = {
 	sources: [
 		{
 			id: 'f0',
-			file: 'packages/serializer/src/protocol-state.ts',
+			file: 'packages/serializer/src/protocol/state.ts',
 		},
 		{
 			id: 'f1',
-			file: 'packages/serializer/src/value.ts',
+			file: 'packages/serializer/src/value/value.ts',
 		},
 	],
 	moreSources: 0,

@@ -1,6 +1,6 @@
 {
 	"name": "@markless/analyzer",
-	"version": "0.26.0",
+	"version": "0.28.0",
 	"description": "Portable browser QA analysis contracts with an optional Playwright driver.",
 	"license": "MIT",
 	"repository": {
@@ -37,6 +37,7 @@
 		"prepublishOnly": "node ../../scripts/release/verify-publish-ready.mjs"
 	},
 	"dependencies": {
+		"@markless/compiler": "workspace:*",
 		"ufo": "catalog:"
 	},
 	"devDependencies": {

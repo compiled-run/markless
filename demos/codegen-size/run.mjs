@@ -98,7 +98,7 @@ export function validateCodegenSizeResult(result, expectedCorpus) {
 function readCorpus() {
 	return fs
 		.readdirSync(corpusRoot)
-		.filter((file) => file.endsWith('.tsrx'))
+		.filter((file) => file.endsWith('.tsui'))
 		.sort()
 		.map((file) => {
 			const source = fs.readFileSync(path.join(corpusRoot, file), 'utf8');

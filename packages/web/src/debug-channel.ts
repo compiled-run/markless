@@ -1,4 +1,4 @@
-import { setDataField } from '../../serializer/src/value-own-field.ts';
+import { setDataField } from '../../serializer/src/value/own-field.ts';
 
 declare const __MARKLESS_DEBUG_ENABLED__: boolean;
 
@@ -117,7 +117,7 @@ declare global {
 	}
 }
 
-type InteractionInput =
+export type InteractionInput =
 	| Omit<MarklessDebugInlineResumerInteraction, keyof MarklessDebugInteractionBase>
 	| Omit<MarklessDebugResumeRecordInteraction, keyof MarklessDebugInteractionBase>
 	| Omit<MarklessDebugRowRecordInteraction, keyof MarklessDebugInteractionBase>

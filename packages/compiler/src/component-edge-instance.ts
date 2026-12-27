@@ -132,7 +132,7 @@ export function entersPlacementPartway(
 ): boolean {
 	const exported = new Set(
 		graph.components.flatMap((component) =>
-			component.exportName !== undefined || component.laterExportNames ? [component.name] : [],
+			component.exportName !== undefined || component.otherExportNames ? [component.name] : [],
 		),
 	);
 	return componentPlacementChains(componentName, graph.componentEdges).some((chain) =>

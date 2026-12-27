@@ -5,7 +5,7 @@ import { compileTsrxModule } from '../src/index.ts';
 vi.setConfig({ testTimeout: 30_000 });
 
 function compile(source: string) {
-	return compileTsrxModule({ filename: '/workspace/app/src/Tabs.tsrx', source, symbols: [] });
+	return compileTsrxModule({ filename: '/workspace/app/src/Tabs.tsui', source, symbols: [] });
 }
 
 function panel(name: string, rows: number): string {

@@ -3,11 +3,11 @@ import {
 	type BinaryExpression,
 	type BindingPattern,
 	type BlockStatement,
+	type ExportNamedDeclaration,
 	type Expression,
 	type FunctionDeclaration,
 	type Identifier,
 	type MemberExpression,
-	type ModuleExportName,
 	type Node,
 	type ObjectExpression,
 	type ObjectPattern,
@@ -15,8 +15,8 @@ import {
 	type TSType,
 	type UnaryExpression,
 	type VariableDeclaration,
-} from 'yuku';
-import { is } from 'yuku/utils';
+} from '@markless/yuku/yuku';
+import { is } from '@markless/yuku/yuku/utils';
 import {
 	asNodes,
 	childNodes,
@@ -29,9 +29,11 @@ import {
 	unwrapTypeAssertion,
 	walkNode,
 } from '../../ast/nodes.ts';
+import { moduleExportName } from '../../ast/component-exports.ts';
 import { SERIALIZABLE_BUILT_IN_CONSTRUCTORS } from '@markless/serializer';
 import { expressionSource, sourceSpan } from '../../ast/source.ts';
 import { parseModule } from '../../js-ast.ts';
+import { isMarklessSourceFile } from '../../source-files.ts';
 import { getComponentFunction } from '../../ast/tsrx.ts';
 import type {
 	ModuleGraphInterfaceArtifact,
@@ -56,6 +58,8 @@ import { collectAsyncComputedPostAwaitReads, collectGraphDependencies } from './
 import {
 	collectExpressionReads,
 	findTemplateValue,
+	importedExport,
+	importedExportFacts,
 	markTemplateValueHandled,
 	resolvedSymbolAt,
 } from './collect-expressions.ts';
@@ -77,12 +81,23 @@ import {
 } from './diagnostics.ts';
 import { computedSource, localsUsedBy, type FactoryLocal } from './shared-factory-locals.ts';
 import { inlineRenderLocals, writesOutside } from './render-local-inline.ts';
-import { bindingDeclaredAt, constInitializer, type ModuleSemantics } from './shared-ast.ts';
+import {
+	bindingDeclaredAt,
+	constInitializer,
+	declaredClass,
+	soleDefinition,
+	type ModuleSemantics,
+} from './shared-ast.ts';
 import { rememberComputedBody } from './storage-lookup.ts';
 import type { WalkState } from './types.ts';
 import { collectSharedInstance, resolveSharedCall } from './collect-shared.ts';
 import { collectStorageBinding } from './collect-storage.ts';
-import { rememberStateClassBinding, stateClassInstances } from './state-class-instance.ts';
+import { HeldFunctionValues } from './parameter-writes.ts';
+import {
+	rememberAssignedClassInstances,
+	rememberStateClassBinding,
+	stateClassInstances,
+} from './state-class-instance.ts';
 import { NATIVE_FACTS, nativeCollectors } from './native-facts-flag.ts';
 
 export function collectVariableDeclaration(node: VariableDeclaration, state: WalkState): void {
@@ -268,7 +283,7 @@ export function collectVariableDeclaration(node: VariableDeclaration, state: Wal
 			const partialInitial = evaluatedInitial.ok
 				? null
 				: partialInitialStateValue(initial, state);
-			const storedFunction = findFunctionStateValue(initial);
+			const storedFunction = findFunctionStateValue(initial, state);
 			if (storedFunction)
 				state.graph.diagnostics.push(
 					stateFunctionValueUnsupportedDiagnostic({
@@ -289,6 +304,10 @@ export function collectVariableDeclaration(node: VariableDeclaration, state: Wal
 				);
 			}
 			const classInstances = stateClassInstances(initial, state);
+			const factoryLocals =
+				initial && !evaluatedInitial.ok && state.currentSharedDefinitionId
+					? enclosingFunctionLocals([initial], state, [])
+					: [];
 			const binding: SemanticGraphBinding & {
 				readonly initialValueKnown?: boolean;
 				readonly initializerSource?: string;
@@ -315,9 +334,11 @@ export function collectVariableDeclaration(node: VariableDeclaration, state: Wal
 							}
 						: {}),
 				...(classInstances.length > 0 ? { classInstances } : {}),
+				...(factoryLocals.length > 0 ? { factoryLocals } : {}),
 			};
 			state.graph.graphBindings.push(binding);
 			rememberStateClassBinding(id, binding, state);
+			rememberAssignedClassInstances(id, binding, state);
 			if (initial && binding.initializerSource !== undefined)
 				state.stateInitializerReads.push({
 					graphNodeId: binding.id,
@@ -651,7 +672,7 @@ export function collectModuleGraphInterface(input: {
 		});
 	}
 
-	const reexports = collectModuleReexports(input.statements);
+	const reexports = collectModuleReexports(input.statements, input.state.graph.moduleImports);
 	return {
 		passId: 'module-graph-interface',
 		filename: input.state.filename,
@@ -662,13 +683,38 @@ export function collectModuleGraphInterface(input: {
 	};
 }
 
-// `export { default as root } from './x.tsrx'`, `export * as ns from './y.ts'` and `export * from './z.ts'`.
+function exportedLocalNames(
+	statement: ExportNamedDeclaration,
+): ReadonlyArray<readonly [exportName: string | null, localName: string | null]> {
+	const { declaration, specifiers } = statement;
+	return [
+		...specifiers.map(({ exported, local }) => [moduleExportName(exported), getIdentifierName(local)] as const),
+		...(declaration?.type === 'VariableDeclaration' && declaration.kind === 'const'
+			? declaration.declarations
+			: []
+		).map(({ id, init }) => [getIdentifierName(id), getIdentifierName(init)] as const),
+	];
+}
+
+// `export { default as root } from './x.tsui'`, `import { Card } from './x.tsui'; export { Card }`, `export * as ns from './y.ts'` and `export * from './z.ts'`.
 // A linker follows these to reach the module that declares the component.
 function collectModuleReexports(
 	statements: ReadonlyArray<ProgramStatement>,
+	moduleImports: WalkState['graph']['moduleImports'],
 ): ReadonlyArray<ModuleGraphInterfaceReexport> {
 	const reexports: ModuleGraphInterfaceReexport[] = [];
 	for (const statement of statements) {
+		if (statement.type === 'ExportNamedDeclaration' && !statement.source)
+			for (const [exportName, localName] of exportedLocalNames(statement)) {
+				const imported = moduleImports.find((entry) => entry.localName === localName && !entry.typeOnly);
+				if (exportName && imported)
+					reexports.push({
+						exportName,
+						source: imported.source,
+						importedName:
+							imported.kind === 'namespace' ? '*' : (imported.importedName ?? 'default'),
+					});
+			}
 		if (statement.type === 'ExportAllDeclaration') {
 			const { exported, source } = statement;
 			const exportName = exported ? moduleExportName(exported) : '*';
@@ -684,10 +730,6 @@ function collectModuleReexports(
 	}
 	return reexports;
 }
-
-/** A name of an import or export list: `a`, or `'a name'` in quotes. */
-export const moduleExportName = (node: ModuleExportName): string =>
-	node.type === 'Literal' ? node.value : node.name;
 
 function reportImportedModuleScopeGraphBindings(state: WalkState): void {
 	for (const moduleImport of state.graph.moduleImports) {
@@ -874,7 +916,7 @@ function collectHelperReturnAlias(
 	if (!state.currentComponentName || state.currentHelperCall) return false;
 	const helperName = getCallName(init);
 	if (!helperName) return false;
-	// An imported `.tsrx` name that IS a shared definition is the shared
+	// An imported `.tsui` name that IS a shared definition is the shared
 	// resolver's call, not a helper this collector can claim and refuse.
 	if (resolveSharedCall(init, state)) return false;
 
@@ -937,7 +979,7 @@ function collectHelperReturnAlias(
 
 /**
  * Whether a function this module declares can hand graph state back to its caller: its body calls a framework API,
- * a shared() definition, a function imported from a .tsrx module, or another such function of this module.
+ * a shared() definition, a function imported from a .tsui module, or another such function of this module.
  * A function that does none of these returns a plain value, and its caller keeps an ordinary local.
  */
 function sameModuleStateHelper(
@@ -1144,7 +1186,7 @@ function moduleImportForHelper(helperName: string, state: WalkState): SemanticMo
 	const imported = state.graph.moduleImports.find(
 		(moduleImport) =>
 			moduleImport.localName === helperName &&
-			moduleImport.source.endsWith('.tsrx') &&
+			isMarklessSourceFile(moduleImport.source) &&
 			(!moduleImport.importedName || moduleImport.importedName === moduleImport.localName),
 	);
 	return imported ?? null;
@@ -1492,22 +1534,44 @@ function containsNonSerializableConstantValue(node: Node, state: WalkState): boo
 	return isNonSerializableConstantValue(node, state);
 }
 
-// A literal's own values only: a function that returns data is a value that never reaches state.
-function findFunctionStateValue(node: Node | undefined): Node | null {
+// The values a literal spells and what its names stand for: a function that returns data is a value that never reaches state.
+function findFunctionStateValue(
+	node: Node | undefined,
+	state: WalkState,
+	named: ReadonlySet<Node> = new Set(),
+): Node | null {
 	if (!node) return null;
+	const inside = (value: Node) => findFunctionStateValue(value, state, named);
 	if (isFunctionExpressionNode(node) || node.type === 'ClassExpression') return node;
-	if (is.Wrapper(node)) return findFunctionStateValue(node.expression);
+	if (is.Wrapper(node)) return inside(node.expression);
+	const imported = importedExport(node, state);
+	if (imported) return importedExportFacts(imported, state) ? node : null;
+	if (node.type === 'MemberExpression') {
+		const held = new HeldFunctionValues(state.semantic()).of(node);
+		return held && !('from' in held) ? node : null;
+	}
+	if (node.type === 'Identifier') {
+		const semantic = state.semantic();
+		const symbolId = resolvedSymbolAt(semantic, node.start);
+		if (symbolId === null) return null;
+		const binding = semantic.bindings[symbolId]!;
+		const definition = soleDefinition(binding, semantic) ?? declaredClass(binding, semantic);
+		if (!definition || named.has(definition)) return null;
+		const holds =
+			isFunctionNode(definition) ||
+			definition.type === 'ClassDeclaration' ||
+			findFunctionStateValue(definition, state, new Set([...named, definition]));
+		return holds ? node : null;
+	}
 	if (node.type === 'ObjectExpression')
 		for (const property of node.properties) {
 			if (property.type === 'Property' && property.method) return property;
-			const found = findFunctionStateValue(
-				property.type === 'SpreadElement' ? property.argument : property.value,
-			);
+			const found = inside(property.type === 'SpreadElement' ? property.argument : property.value);
 			if (found) return found;
 		}
 	if (node.type === 'ArrayExpression')
 		for (const element of asNodes(node.elements)) {
-			const found = findFunctionStateValue(element);
+			const found = inside(element.type === 'SpreadElement' ? element.argument : element);
 			if (found) return found;
 		}
 	return null;

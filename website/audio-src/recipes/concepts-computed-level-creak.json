@@ -1,0 +1,329 @@
+{
+	"event": "concepts-computed-level-creak",
+	"range": [
+		55,
+		320
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Board creak: the sharp front of a real single wood creak, about 200 ms, one per 1.5\u00b0 step as the board end is lifted or lowered",
+			"vary": {
+				"pitch": 1.5,
+				"gain": 1.5
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/506665.mp3@45+200",
+						"freesound/506665.mp3@45+200",
+						"freesound/506665.mp3@45+200"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 250
+						}
+					],
+					"env": {
+						"points": [
+							[
+								0,
+								1
+							],
+							[
+								130,
+								0.6
+							],
+							[
+								200,
+								0
+							]
+						]
+					},
+					"gain": 0
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 25
+			}
+		},
+		{
+			"take": "b",
+			"says": "Floor-board creak: a short slice of a real wooden floor creak, about 170 ms, lower and drier than a",
+			"vary": {
+				"pitch": 1.5,
+				"gain": 1.5
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/572645.mp3@70+170",
+						"freesound/572645.mp3@110+170",
+						"freesound/572645.mp3@570+150"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 200
+						}
+					],
+					"env": {
+						"points": [
+							[
+								0,
+								0.4
+							],
+							[
+								20,
+								1
+							],
+							[
+								120,
+								0.7
+							],
+							[
+								170,
+								0
+							]
+						]
+					},
+					"gain": 0
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 25
+			}
+		},
+		{
+			"take": "c",
+			"says": "Plank knock: one short dry knock of a real wooden board, about 150 ms, one per 1.5\u00b0 step as the board end is set a notch up or down; the three hits rise in pitch, low tilt to high",
+			"layers": [
+				{
+					"files": [
+						"freesound/676730.mp3@30159+150",
+						"freesound/676730.mp3@32033+150",
+						"freesound/676730.mp3@36395+150"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 120
+						}
+					],
+					"env": {
+						"points": [
+							[
+								0,
+								1
+							],
+							[
+								80,
+								0.45
+							],
+							[
+								150,
+								0
+							]
+						]
+					},
+					"gain": 0
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 20
+			}
+		},
+		{
+			"take": "d",
+			"says": "Board end on the ground: a short real wood scrape that stops in a soft plank tap on earth, about 170 ms, lowpassed so it stays soft; the taps rise in pitch, low tilt to high",
+			"layers": [
+				{
+					"files": [
+						"freesound/482636.mp3@255+90"
+					],
+					"filters": [
+						{
+							"type": "lowpass",
+							"freq": 3000
+						}
+					],
+					"env": {
+						"points": [
+							[
+								0,
+								0.3
+							],
+							[
+								60,
+								1
+							],
+							[
+								90,
+								0
+							]
+						]
+					},
+					"gain": -9
+				},
+				{
+					"files": [
+						"freesound/857862.mp3@8764+110",
+						"freesound/857862.mp3@17776+110",
+						"freesound/857862.mp3@20046+110"
+					],
+					"at": 70,
+					"filters": [
+						{
+							"type": "lowpass",
+							"freq": 4000
+						}
+					],
+					"env": {
+						"points": [
+							[
+								0,
+								1
+							],
+							[
+								60,
+								0.4
+							],
+							[
+								110,
+								0
+							]
+						]
+					},
+					"gain": 0
+				}
+			],
+			"bus": {
+				"filters": [
+					{
+						"type": "lowpass",
+						"freq": 4500
+					}
+				],
+				"tail": -46,
+				"fade": 20
+			}
+		},
+		{
+			"take": "e",
+			"says": "Hollow plank thunk: a real thump on a large hollow wooden surface, about 170 ms, lower and rounder than c; the three thumps rise in pitch, low tilt to high",
+			"layers": [
+				{
+					"files": [
+						"freesound/481106.mp3@12081+170",
+						"freesound/481106.mp3@9176+170",
+						"freesound/481106.mp3@14874+170"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 60
+						},
+						{
+							"type": "lowpass",
+							"freq": 5000
+						}
+					],
+					"env": {
+						"points": [
+							[
+								0,
+								1
+							],
+							[
+								100,
+								0.4
+							],
+							[
+								170,
+								0
+							]
+						]
+					},
+					"gain": 0
+				}
+			],
+			"bus": {
+				"tail": -44,
+				"fade": 25
+			}
+		},
+		{
+			"take": "f",
+			"says": "Two light wood ticks: a light Kenney wood tap for the plank, then a smaller dry wooden tick about 50 ms later for the level shifting on it, about 120 ms in all; both rise in pitch, low tilt to high",
+			"layers": [
+				{
+					"files": [
+						"impact/impactWood_light_003.ogg@0+90",
+						"impact/impactWood_light_002.ogg@0+90",
+						"impact/impactWood_light_004.ogg@0+90"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 120
+						}
+					],
+					"env": {
+						"points": [
+							[
+								0,
+								1
+							],
+							[
+								50,
+								0.4
+							],
+							[
+								90,
+								0
+							]
+						]
+					},
+					"gain": 0
+				},
+				{
+					"files": [
+						"freesound/676730.mp3@26131+60",
+						"freesound/676730.mp3@23999+60",
+						"freesound/676730.mp3@27277+60"
+					],
+					"at": [
+						52,
+						50,
+						48
+					],
+					"env": {
+						"points": [
+							[
+								0,
+								1
+							],
+							[
+								30,
+								0.3
+							],
+							[
+								60,
+								0
+							]
+						]
+					},
+					"gain": -7
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 15
+			}
+		}
+	]
+}

@@ -9,7 +9,6 @@ const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf
 const json = (path: string) => JSON.parse(read(path));
 
 const root = json('../../../package.json');
-const typescript7 = json('../../../scripts/typescript-7/package.json');
 
 interface Manifest {
 	name: string;
@@ -63,18 +62,23 @@ function unmetPeers(app: Manifest): string[] {
 	return unmet;
 }
 
-test('every starter format pins the vite-plus, vite alias, TypeScript 7 and content mapper the workspace checks with, and leaves nitro to the router', () => {
+test('every starter format pins the vite-plus, vite alias and TypeScript 7 the workspace checks with, lists its content mapper, and leaves nitro to the router', () => {
+	const tsconfig: { contentMappers: { package: string }[] } = json(
+		'../templates/common/tsconfig.json',
+	);
+	expect(tsconfig.contentMappers).toHaveLength(1);
 	for (const format of ['node', 'bun']) {
 		const manifest = json(`../templates/formats/${format}/package.json`);
 		expect(manifest.dependencies['vite-plus'], format).toBe(root.devDependencies['vite-plus']);
 		expect(manifest.devDependencies.vite, format).toBe(root.devDependencies.vite);
 		expect(manifest.dependencies.nitro, format).toBeUndefined();
 		expect(manifest.devDependencies.typescript, format).toBe(
-			typescript7.devDependencies.typescript,
+			root.devDependencies.typescript,
 		);
-		expect(manifest.devDependencies['@tsrx/content-mapper'], format).toBe(
-			root.devDependencies['@tsrx/content-mapper'],
-		);
+		expect(manifest.devDependencies['@markless/compiler'], format).toBe('{{marklessVersion}}');
+		for (const mapper of tsconfig.contentMappers) {
+			expect(manifest.devDependencies, format).toHaveProperty([mapper.package]);
+		}
 	}
 });
 

@@ -1,10 +1,10 @@
 /**
- * A fragment arm renders text with no element of its own to bind to. Its
- * refresh must replace the arm's own marker range and nothing else: bound to
- * the element around the branch it would set that element's text, erasing both
- * markers and whatever the sibling arm had rendered. These pin that a content
- * read re-renders the served arm in place, that it addresses only the branch's
- * anchor pair, and that a branch without such reads wires no subscription.
+ * A fragment arm renders text with no element of its own to bind to. Its refresh
+ * writes that text and nothing else: bound to the element around the branch it
+ * would set that element's text, erasing both markers and whatever the sibling arm
+ * had rendered. These pin that a content read draws the served arm again and takes
+ * over only its text, that a drawn arm with other nodes replaces the branch's own
+ * range, and that a branch without such reads wires no subscription.
  */
 import { createRuntimeGraph } from '@markless/runtime';
 import { expect, test } from 'vitest';
@@ -28,16 +28,26 @@ function element(tagName: string, childNodes: unknown[] = []) {
 	};
 }
 
+// The nodes a commit moves know their parent, as a page's do.
+function placed<T extends { childNodes: unknown[] }>(root: T): T & { insertBefore(node: object, before: object): void } {
+	for (const child of root.childNodes) Object.assign(child as object, { parentNode: root });
+	return Object.assign(root, {
+		insertBefore(node: object, before: object) {
+			root.childNodes.splice(root.childNodes.indexOf(before), 0, Object.assign(node, { parentNode: root }));
+		},
+	});
+}
+
 type GraphRead = { readonly source: string; readonly graphNodeId: string; readonly path: [] };
 
 function countRead(): GraphRead {
 	return { source: 'count', graphNodeId: 'state:count', path: [] };
 }
 
-function branchRuntime(contentReads: ReadonlyArray<GraphRead>) {
+function branchRuntime(contentReads: ReadonlyArray<GraphRead>, drawn: 'text' | 'element' = 'text') {
 	const start = { nodeType: 8, data: 'markless:branch:branch-site:0' };
 	const end = { nodeType: 8, data: '/markless:branch:branch-site:0' };
-	const root = element('DIV', [start, end]);
+	const root = placed(element('DIV', [start, { nodeType: 3, textContent: 'Count 1' }, end]));
 	const graph = createRuntimeGraph({
 		cells: [
 			{ graphNodeId: 'state:count', value: 1 },
@@ -68,47 +78,47 @@ function branchRuntime(contentReads: ReadonlyArray<GraphRead>) {
 				},
 			],
 		},
-		loadSymbol: () => (context: { arm: number }) => {
+		loadSymbol: () => (context: { arm: number; graph: { read(id: string): unknown } }) => {
 			armCalls.push(context.arm);
-			return { arm: context.arm, html: '' };
+			return { arm: context.arm, html: `Count ${context.graph.read('state:count')}` };
 		},
-		renderBranchHtml: () => [],
+		renderBranchHtml: (html: string) =>
+			drawn === 'text' ? [{ nodeType: 3, nodeValue: html, textContent: html }] : [{ nodeType: 1, nodeName: 'P' }],
 		applyDomJournal(entries: Array<{ readonly type: string; readonly locator: string }>) {
 			journal.push(...entries);
 		},
 	} as never);
-	return { resume, graph, journal, armCalls };
+	const shown = () => root.childNodes.map((node) => (node as { textContent?: string }).textContent);
+	return { resume, graph, journal, armCalls, shown };
 }
 
-test('a content read re-renders the served arm inside its own markers', async () => {
-	const { resume, graph, journal, armCalls } = branchRuntime([countRead()]);
+test('a content read writes the served arm text between its own markers', async () => {
+	const { resume, graph, journal, armCalls, shown } = branchRuntime([countRead()]);
 	await resume.start();
 
 	await graph.write({ graphNodeId: 'state:count', value: 2 });
 	await settled();
 
 	expect(armCalls).toEqual([0]);
-	expect(journal).toEqual([
-		{ type: 'removeRange', locator: 'branch:branch-site:0' },
-		{ type: 'insertRange', locator: 'branch:branch-site:0:start', fragment: [] },
-	]);
+	expect(shown()).toEqual([undefined, 'Count 2', undefined]);
+	expect(journal).toEqual([]);
 });
 
-// Everything the refresh touches is addressed by the branch's own anchor pair.
-test('the refresh addresses only the branch range, never the enclosing element', async () => {
-	const { resume, graph, journal } = branchRuntime([countRead()]);
+test('an arm drawn with other nodes than it shows replaces the branch range, never the enclosing element', async () => {
+	const { resume, graph, journal } = branchRuntime([countRead()], 'element');
 	await resume.start();
 
 	await graph.write({ graphNodeId: 'state:count', value: 3 });
 	await settled();
 
-	expect(journal.length).toBe(2);
-	expect(journal.every((entry) => entry.locator.startsWith('branch:branch-site:0'))).toBe(true);
-	expect(journal.some((entry) => entry.type === 'setText')).toBe(false);
+	expect(journal.map((entry) => [entry.type, entry.locator])).toEqual([
+		['removeRange', 'branch:branch-site:0'],
+		['insertRange', 'branch:branch-site:0:start'],
+	]);
 });
 
 test('the content read follows the arm the branch has flipped to', async () => {
-	const { resume, graph, journal, armCalls } = branchRuntime([countRead()]);
+	const { resume, graph, journal, armCalls, shown } = branchRuntime([countRead()]);
 	await resume.start();
 
 	await graph.write({ graphNodeId: 'computed:test', value: false });
@@ -118,7 +128,8 @@ test('the content read follows the arm the branch has flipped to', async () => {
 	await settled();
 
 	expect(armCalls).toEqual([1, 1]);
-	expect(journal.length).toBe(afterFlip + 2);
+	expect(shown()).toContain('Count 9');
+	expect(journal.length).toBe(afterFlip);
 });
 
 test('a branch with no content reads wires no extra subscription', async () => {

@@ -6,7 +6,7 @@ export const START: Explored = {
 		{
 			"id": "state:draft",
 			"kind": "state",
-			"what": "a watched value",
+			"what": "keeps a value",
 			"line": 3,
 			"from": 1,
 			"to": 24
@@ -25,7 +25,7 @@ export const START: Explored = {
 			"what": "runs on input",
 			"line": 8,
 			"from": 3,
-			"to": 44
+			"to": 59
 		}
 	],
 	"errors": []

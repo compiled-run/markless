@@ -1,0 +1,29 @@
+{
+	"event": "reading-tsui-steps-6-kick",
+	"range": [
+		90,
+		300
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Down arrow: one real kick drum (johnnydekk's acoustic kit), as the flamingo drops into his squat",
+			"vary": {
+				"pitch": 0.25,
+				"gain": 0.8
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/581461.mp3@4+260"
+					],
+					"gain": 0
+				}
+			],
+			"bus": {
+				"tail": -44,
+				"fade": 20
+			}
+		}
+	]
+}

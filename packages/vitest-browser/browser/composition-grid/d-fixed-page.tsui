@@ -1,0 +1,11 @@
+import FixedCard from './fixed-card.tsui';
+import LayoutFrame from './layout-frame.tsui';
+
+export default function FixedInLayoutPage() @{
+	<LayoutFrame>
+		<div>
+			<h1>A child's own value inside a layout's children</h1>
+			<FixedCard />
+		</div>
+	</LayoutFrame>
+}

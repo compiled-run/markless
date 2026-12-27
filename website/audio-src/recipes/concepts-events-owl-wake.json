@@ -1,0 +1,46 @@
+{
+	"event": "concepts-events-owl-wake",
+	"range": [800, 1500],
+	"loudness": -4,
+	"takes": [
+		{
+			"take": "a",
+			"says": "The owl wakes: a real owl hooting at night, two low hoots about 380 Hz, one of three cuts per play",
+			"vary": { "pitch": 0.3, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/558396.mp3@1000+1350", "freesound/558397.mp3@1310+1300", "freesound/558398.mp3@2280+1100"],
+					"filters": [{ "type": "highpass", "freq": 120 }, { "type": "lowpass", "freq": 6000 }],
+					"env": { "attack": 10, "hold": 900, "decay": 300 }
+				}
+			],
+			"bus": { "tail": -50, "fade": 80 }
+		},
+		{
+			"take": "b",
+			"says": "The owl wakes: a real owl hooting, recorded close on a phone, a higher hoot about 800 Hz",
+			"vary": { "pitch": 0.4, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/465697.mp3@200+1000", "freesound/465697.mp3@2740+1350", "freesound/465697.mp3@200+1000"],
+					"filters": [{ "type": "highpass", "freq": 150 }, { "type": "lowpass", "freq": 6000 }],
+					"env": { "attack": 10, "hold": 800, "decay": 250 }
+				}
+			],
+			"bus": { "tail": -50, "fade": 80 }
+		},
+		{
+			"take": "c",
+			"says": "The owl wakes: a large owl hooting high in a tree in a Vermont forest, one long hoot",
+			"vary": { "pitch": 0.4, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/528623.mp3@5600+1400"],
+					"filters": [{ "type": "highpass", "freq": 150 }, { "type": "lowpass", "freq": 6000 }],
+					"env": { "attack": 10, "hold": 1000, "decay": 300 }
+				}
+			],
+			"bus": { "tail": -50, "fade": 80 }
+		}
+	]
+}

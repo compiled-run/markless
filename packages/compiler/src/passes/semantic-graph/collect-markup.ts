@@ -9,7 +9,7 @@ import type {
 	JSXIfExpression,
 	JSXStyleElement,
 	JSXSwitchExpression,
-} from '@tsrx/yuku';
+} from '@markless/yuku';
 import type {
 	JSXAttribute,
 	JSXAttributeItem,
@@ -18,11 +18,12 @@ import type {
 	Node,
 	NodeType,
 	Program,
-} from 'yuku';
-import { is, isIdentifierName } from 'yuku/utils';
+} from '@markless/yuku/yuku';
+import { is, isIdentifierName } from '@markless/yuku/yuku/utils';
 import { mentionsName } from '../../artifact-helpers/names.ts';
 import { globalEventAttribute, isEventAttribute, normalizeEventName } from '../../ast/events.ts';
 import { getIdentifierName, ownReturns, type FunctionNode } from '../../ast/nodes.ts';
+import { componentExportNames } from '../../ast/component-exports.ts';
 import { expressionSource, sourceSpan } from '../../ast/source.ts';
 import {
 	escapeAttribute,
@@ -131,7 +132,7 @@ type CollectionContext = {
 	restName: string | null;
 	// The value of the `<select>` being emitted, which its options are matched against.
 	selectValue: MarkupValue | null;
-	readonly nestedLocalSource: ((expression: Node) => string | null) | null;
+	readonly nestedLocalSource: ((expression: Node, inRow: boolean) => string | null) | null;
 	readonly nativeFacts: NativeFactsHandle | null;
 	/** `@if` chains the build's target constants decide: the kept arm is emitted in place, the others not at all. */
 	readonly foldedIfs: ReadonlyMap<Node, number | null>;
@@ -149,6 +150,8 @@ type ChunkBuilder = {
 	readonly texts?: NonNullable<SemanticMarkupChunk['texts']>[number][] | null;
 	readonly attributes?: NonNullable<SemanticMarkupChunk['attributes']>[number][] | null;
 	noscriptContents?: NonNullable<SemanticMarkupChunk['noscriptContents']>[number][];
+	/** Inside a `<style>`, where a browser reads text as written: `&gt;` there is no `>`. */
+	inStyle?: boolean;
 	/** The children written so far in the element being emitted. */
 	pieces: ChildPiece[];
 };
@@ -164,7 +167,7 @@ type NewSlot = WithoutStaticIndex<SemanticMarkupSlot>;
 type WithoutCoordinate<Slot> = Slot extends unknown ? Omit<Slot, 'coordinate'> : never;
 type NewAnchorSlot = WithoutCoordinate<NewSlot>;
 
-// Captures native markup while the semantic pass still owns the parsed TSRX
+// Captures native markup while the semantic pass still owns the parsed TSUI
 // tree. Consumers receive strings and direct coordinates, never a structure
 // of element/tag/children records that could become a runtime walker.
 /** Whether a chunk id names a `@for` row or its `@empty` arm, spelled below. */
@@ -179,7 +182,7 @@ export function collectSemanticMarkup(input: {
 	readonly moduleId: string;
 	readonly graph: MutableSemanticGraphArtifact;
 	readonly hostIds: WeakMap<object, string>;
-	readonly nestedLocalSource?: (expression: Node) => string | null;
+	readonly nestedLocalSource?: (expression: Node, inRow: boolean) => string | null;
 	readonly nativeFacts?: NativeFactsHandle | null;
 	readonly foldedIfs?: ReadonlyMap<Node, number | null>;
 	readonly foldedTexts?: ReadonlyMap<Node, string>;
@@ -214,12 +217,12 @@ export function collectSemanticMarkup(input: {
 		readonly name: string;
 		readonly node: FunctionNode;
 		readonly root: Node;
-		readonly exported: boolean;
-		readonly defaultExport: boolean;
+		readonly exportNames: ReadonlyArray<string>;
 		readonly rootEligible: boolean;
 	}> = [];
 
-	for (const { name, node, block, statement } of moduleComponents(input.ast)) {
+	const exportNames = componentExportNames(input.ast);
+	for (const { name, node, block } of moduleComponents(input.ast)) {
 		if (input.absentComponents?.has(name)) continue;
 		const root = componentMarkupRoot(node);
 		if (!root) continue;
@@ -228,10 +231,7 @@ export function collectSemanticMarkup(input: {
 			node,
 			root,
 			rootEligible: isPublicRoot(root) && isPublicComponentBody(block, root),
-			exported:
-				statement.type === 'ExportNamedDeclaration' ||
-				statement.type === 'ExportDefaultDeclaration',
-			defaultExport: statement.type === 'ExportDefaultDeclaration',
+			exportNames: exportNames.get(name) ?? [],
 		});
 	}
 
@@ -254,12 +254,11 @@ export function collectSemanticMarkup(input: {
 
 	const rootCandidates = components.filter((component) => component.rootEligible);
 	const selected = rootRenderedByScript(
-		rootCandidates.find((component) => component.defaultExport) ??
-			rootCandidates.find((component) => component.exported) ??
+		rootCandidates.find((component) => component.exportNames[0] === 'default') ??
+			rootCandidates.find((component) => component.exportNames.length > 0) ??
 			rootCandidates[0],
 		rootCandidates,
-		(component) =>
-			component.defaultExport ? 'default' : component.exported ? component.name : undefined,
+		(component) => component.exportNames,
 		input.scriptRenderedExports,
 	);
 	return {
@@ -295,7 +294,7 @@ function createChunk(
 }
 
 function finishChunk(builder: ChunkBuilder): SemanticMarkupChunk {
-	const { texts, attributes, pieces: _pieces, ...chunk } = builder;
+	const { texts, attributes, pieces: _pieces, inStyle: _inStyle, ...chunk } = builder;
 	if (!NATIVE_FACTS) return chunk as SemanticMarkupChunk;
 	return {
 		...chunk,
@@ -327,10 +326,16 @@ function writtenTo(builder: ChunkBuilder): SemanticTextRun['end'] {
 	return { staticIndex: builder.statics.length - 1, offset: builder.statics.at(-1)!.length };
 }
 
+// CSS as written, but for a `<` that could begin or end an element (in an <svg> a <style> is markup too): only a string
+// or a comment has one, and `\3c ` is that character there.
+function escapeStyleText(text: string): string {
+	return text.replace(/<(?=[a-z/!?])/gi, '\\3c ');
+}
+
 /** Writes fixed text and answers how many child nodes it adds: right after other fixed text the parser reads both as one. */
 function appendText(builder: ChunkBuilder, path: ReadonlyArray<number>, text: string): 0 | 1 {
 	const start = writtenTo(builder);
-	append(builder, escapeHtml(text));
+	append(builder, builder.inStyle ? escapeStyleText(text) : escapeHtml(text));
 	const before = builder.pieces.at(-1);
 	if (
 		typeof before === 'object' &&
@@ -437,7 +442,7 @@ function emitTextSlot(
 				raw && context.inDetachedContent && residue.kind === 'graph-read'
 					? { ...residue, textOnly: true as const }
 					: residue,
-			...(raw ? { raw: true } : {}),
+			...(raw ? { raw: true } : builder.inStyle ? { inStyle: true } : {}),
 			...(NATIVE_FACTS && context.nativeFacts
 				? {
 						nativeExpression: nativeCollectors(context.nativeFacts).expression(expression),
@@ -878,6 +883,7 @@ function emitNode(
 	else {
 		const enclosingDetached = context.inDetachedContent;
 		if (detachedContentMode(tag)) context.inDetachedContent = true;
+		builder.inStyle = tag === 'style';
 		const staticIndex = builder.statics.length - 1;
 		const start = builder.statics[staticIndex]!.length;
 		const slotCount = builder.slots.length;
@@ -890,6 +896,7 @@ function emitNode(
 				: [];
 		if (runs.length > 0) (context.rowTextRuns[builder.id] ??= []).push(...runs);
 		builder.pieces = siblings;
+		builder.inStyle = false;
 		if (repeat && nodes === 1 && builder.slots[slotCount]?.kind === 'text')
 			(context.loneTextPaths[builder.id] ??= []).push([...path, 0]);
 		context.inDetachedContent = enclosingDetached;
@@ -1537,9 +1544,9 @@ function expressionResidue(
 	if (residue.kind !== 'authored-expression' || residue.source !== source) return residue;
 	// No computed stands behind it, so the render writes the object's CSS text itself.
 	const styleSource =
-		attributeName === 'style' ? styleObjectCssSource(expression, context) : null;
+		attributeName === 'style' ? styleObjectCssSource(expression, context, repeat !== null) : null;
 	if (styleSource !== null) return { kind: 'authored-expression', source: styleSource };
-	const inlined = context.nestedLocalSource?.(expression);
+	const inlined = context.nestedLocalSource?.(expression, repeat !== null);
 	return inlined ? { kind: 'authored-expression', source: inlined } : residue;
 }
 
@@ -1723,11 +1730,15 @@ function staticStyleObjectCss(
 	return lowering?.kind === 'static' ? lowering.css : null;
 }
 
-function styleObjectCssSource(expression: Node, context: CollectionContext): string | null {
+function styleObjectCssSource(
+	expression: Node,
+	context: CollectionContext,
+	inRow: boolean,
+): string | null {
 	const lowering = styleObjectLowering(
 		expression,
 		context,
-		(value) => context.nestedLocalSource?.(value) ?? null,
+		(value) => context.nestedLocalSource?.(value, inRow) ?? null,
 	);
 	return lowering?.kind === 'dynamic' ? lowering.expressionSource : null;
 }

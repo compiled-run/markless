@@ -18,6 +18,7 @@ import {
 	isLean,
 	LOAD_PLATFORM,
 	playgroundKey,
+	scrollKey,
 	routeKey,
 } from './evaluate.mjs';
 import { measure } from './measure.mjs';
@@ -25,7 +26,7 @@ import { measure } from './measure.mjs';
 export const LAST_MEASUREMENT = join(tmpdir(), 'markless-perf-guards', 'last-measurement.json');
 const GUARDS = ['runtime', 'construct', 'execution', 'lean', 'resume', 'load', 'all'];
 const USAGE = `usage:
-  node scripts/benchmarks/perf-guards/cli.mjs check [--no-build] [--sites bench,docs] [--from <measurement.json>]
+  node scripts/benchmarks/perf-guards/cli.mjs check [--no-build] [--sites bench,docs,mdx] [--from <measurement.json>]
   node scripts/benchmarks/perf-guards/cli.mjs measure [--no-build] [--out <file>]
   node scripts/benchmarks/perf-guards/cli.mjs accept <${GUARDS.join('|')}> <subject|*> --reason "<why>" [--from-last | --from <file>] [--base <file>] [--no-build]
     accept records this tree's measurement minus its merge-base's; without --base it measures the merge-base in a throwaway checkout.
@@ -112,7 +113,8 @@ export function accept(
 			for (const [route, result] of Object.entries(siteResult.routes)) {
 				const key = routeKey(site, route);
 				const playground = playgroundKey(key);
-				if (!result.load || !(pick(key) || pick(playground))) continue;
+				const scroll = scrollKey(key);
+				if (!result.load || !(pick(key) || pick(playground) || pick(scroll))) continue;
 				next.loadWeight ??= {};
 				const platform = measurement.platform ?? LOAD_PLATFORM;
 				const anchors = (next.loadWeight[platform] ??= {});
@@ -125,11 +127,16 @@ export function accept(
 					anchors[key] = value;
 					matched++;
 				}
-				if (!result.load.playground) continue;
-				const prefetched = { jsGzipBytes: result.load.playground.jsGzipBytes };
-				log('load', `${playground} (${platform})`, anchors[playground], prefetched);
-				anchors[playground] = prefetched;
-				matched++;
+				for (const [part, load] of [
+					[playground, result.load.playground],
+					[scroll, result.load.scroll?.files.length ? result.load.scroll : undefined],
+				]) {
+					if (!load || !(pick(key) || pick(part))) continue;
+					const ahead = { jsGzipBytes: load.jsGzipBytes };
+					log('load', `${part} (${platform})`, anchors[part], ahead);
+					anchors[part] = ahead;
+					matched++;
+				}
 			}
 	for (const [, siteResult] of Object.entries(measurement.sites)) {
 		if ((guard === 'runtime' || guard === 'all') && siteResult.runtimeModules) {

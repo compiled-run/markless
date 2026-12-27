@@ -4,7 +4,7 @@ import {
 	PROTOCOL_RAW_TEXT_TAGS,
 	PROTOCOL_TEMPLATE_CONTENT_TAG,
 } from '@markless/serializer/protocol';
-import type { Node } from 'yuku';
+import type { Node } from '@markless/yuku/yuku';
 import { getIdentifierName } from '../../ast/nodes.ts';
 import { rawElementText } from '../../ast/raw-text.ts';
 import {

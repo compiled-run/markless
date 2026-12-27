@@ -4,8 +4,8 @@ import {
 	evaluateModuleLocalConstants,
 	type AnalyzedModule,
 } from '@markless/compiler';
-import { walk, type Argument, type CallExpression, type Node } from 'yuku';
-import { is } from 'yuku/utils';
+import { walk, type Argument, type CallExpression, type Node } from '@markless/yuku/yuku';
+import { is } from '@markless/yuku/yuku/utils';
 import { TSRX_SOURCE_FILE } from '../virtual-ids.ts';
 import {
 	insideFunction,

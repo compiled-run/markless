@@ -1,4 +1,5 @@
 import type { ProgramRuntime } from './index.ts';
+import { FORMATTED_INDENT, pnpmReleaseAgeExemption } from './release-age.ts';
 
 // pnpm 12.17 added `:peer` override selectors, pnpm 10 rejects them, and pnpm 12.28 warns on `peerDependencyRules`.
 const PEER_SELECTOR_SINCE = [12, 17] as const;
@@ -22,8 +23,24 @@ export function pnpmWorkspaceYaml(
 	env: ProgramRuntime['env'],
 	overrides: Readonly<Record<string, string>>,
 ): string {
-	const entries = Object.entries(overrides).map(([name, spec]) => `  ${name}: ${spec}\n`);
-	const block = `overrides:\n${entries.join('')}`;
-	if (readsPeerSelectors(env)) return `${block}  'vite:peer': '*'\n`;
-	return `${block}peerDependencyRules:\n  allowAny:\n    - vite\n`;
+	const block = overridesYaml(overrides);
+	if (readsPeerSelectors(env)) return `${block}  'vite:peer': '*'\n${pnpmReleaseAgeExemption()}`;
+	return `${block}peerDependencyRules:\n  allowAny:\n    - vite\n${pnpmReleaseAgeExemption()}`;
+}
+
+function overridesYaml(overrides: Readonly<Record<string, string>>, indent = '  '): string {
+	const entries = Object.entries(overrides).map(([name, spec]) => `${indent}${name}: ${spec}\n`);
+	return `overrides:\n${entries.join('')}`;
+}
+
+/** Vite+ takes an app with a `pnpm-workspace.yaml` for a pnpm app, so an npm app only says what to put in one. */
+export function switchToPnpmReadme(overrides: Readonly<Record<string, string>>): string {
+	return `
+## Use pnpm instead of npm
+
+pnpm doesn't read the \`overrides\` in \`package.json\`. Before the first \`pnpm install\`, create \`pnpm-workspace.yaml\` with these lines, or \`lint\` skips every \`.tsui\` file:
+
+\`\`\`yaml
+${overridesYaml(overrides, FORMATTED_INDENT)}${pnpmReleaseAgeExemption(FORMATTED_INDENT)}\`\`\`
+`;
 }

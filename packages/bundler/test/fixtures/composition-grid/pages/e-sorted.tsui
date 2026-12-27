@@ -1,0 +1,5 @@
+import SortedPage from '../../../../../vitest-browser/browser/composition-grid/e-sorted-page.tsui';
+
+export default function Page() @{
+	<SortedPage />
+}

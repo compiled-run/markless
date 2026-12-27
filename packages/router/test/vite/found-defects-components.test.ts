@@ -3,7 +3,9 @@ import { join } from 'pathe';
 import { expect, test, vi } from 'vitest';
 import { marklessBuildManifestPath } from '../../../bundler/src/build/build-manifests.ts';
 import { MARKLESS_BUILD_PREFIX, MARKLESS_BYTE_ATTRIBUTION } from '../../../bundler/src/build/chunking.ts';
+import { behaviourInChildRows } from './found-defects/components/behaviour-in-child-rows.ts';
 import { choicesAndNumbers } from './found-defects/components/choices-and-numbers.ts';
+import { exportedNames } from './found-defects/components/exported-names.ts';
 import { ordinaryCode } from './found-defects/components/ordinary-code.ts';
 import { rowsAndProps } from './found-defects/components/rows-and-props.ts';
 import { stateThroughSameFileOwner } from './found-defects/components/state-through-same-file-owner.ts';
@@ -17,8 +19,10 @@ vi.setConfig({ testTimeout: 60_000 });
 const app = serveFoundDefects('markless-found-defects-components-', [
 	widgetInArm,
 	choicesAndNumbers,
+	exportedNames,
 	ordinaryCode,
 	rowsAndProps,
+	behaviourInChildRows,
 	stateThroughSameFileOwner,
 ]);
 

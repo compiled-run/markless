@@ -1,7 +1,7 @@
 import { cleanup, render, renderSSR } from '@markless/vitest-browser';
 import { afterEach, expect, test } from 'vitest';
-import BoundaryPage from './boundary-page.tsrx';
-import ControlPage from './control-page.tsrx';
+import BoundaryPage from './boundary-page.tsui';
+import ControlPage from './control-page.tsui';
 
 // A composed part projects its own `children` from inside an `@if` arm. Outside an
 // async boundary that arm follows the caller's write, because the served branch

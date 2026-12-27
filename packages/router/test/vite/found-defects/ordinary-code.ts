@@ -11,7 +11,7 @@ const shown = (text: string) => text.replace(/\s+/g, '');
 export const ordinaryCode: FoundDefects = {
 	files: Object.fromEntries(
 		pages.flatMap(({ id, page, files }) => [
-			[`pages/ordinary/${id}.tsrx`, page.replaceAll("'./", `'../../lib/ordinary/${id}/`)],
+			[`pages/ordinary/${id}.tsui`, page.replaceAll("'./", `'../../lib/ordinary/${id}/`)],
 			...Object.entries(files ?? {}).map(([path, source]) => [`lib/ordinary/${id}/${path}`, source]),
 		]),
 	),

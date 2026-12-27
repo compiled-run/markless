@@ -38,7 +38,7 @@ export function Page() @{
 `;
 
 const compile = (source: string) =>
-	compileTsrxModule({ filename: 'src/RowSlots.tsrx', source, symbols: [] });
+	compileTsrxModule({ filename: 'src/RowSlots.tsui', source, symbols: [] });
 
 test('a computed only row slots read is served, so rows know what they painted', async () => {
 	const compiled = await compile(COMPUTED_ROWS);
@@ -58,7 +58,7 @@ test('a row slot reading a shared() member follows that member’s graph node', 
 	);
 	expect(slot).toMatchObject({
 		source: "chosen.name === item.name ? 'on' : 'off'",
-		reads: [{ graphNodeId: 'shared:src/RowSlots.tsrx#choice/state:chosen', path: ['name'] }],
+		reads: [{ graphNodeId: 'shared:src/RowSlots.tsui#choice/state:chosen', path: ['name'] }],
 	});
 });
 
@@ -87,7 +87,7 @@ test('a row slot whose string names the shared() local still follows its graph n
 	);
 	expect(compiled.protocolView.keyedRepeats?.[0]?.rowTemplate?.textSlots).toEqual([
 		expect.objectContaining({
-			reads: [{ graphNodeId: 'shared:src/RowSlots.tsrx#basket/state:held', path: ['names'] }],
+			reads: [{ graphNodeId: 'shared:src/RowSlots.tsui#basket/state:held', path: ['names'] }],
 		}),
 	]);
 });
@@ -123,7 +123,7 @@ test('a same-module child seeds the shared() cell its row expression reads', asy
 	const compiled = await compile(SHARED_ROWS);
 	const ssr = compiled.publicRenderModule.ssrModuleSource;
 	const childValues = /const marklessSsrStateValuesRows = new Map\(\[([^]*?)\]\);/.exec(ssr)?.[1];
-	expect(childValues).toContain('"shared:src/RowSlots.tsrx#choice/state:chosen"');
+	expect(childValues).toContain('"shared:src/RowSlots.tsui#choice/state:chosen"');
 });
 
 const CONSTANT_ROWS_WITH_INNER_LISTS = (row: string) => `

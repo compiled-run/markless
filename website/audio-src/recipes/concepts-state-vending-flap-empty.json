@@ -1,0 +1,45 @@
+{
+	"event": "concepts-state-vending-flap-empty",
+	"range": [
+		100,
+		600
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Flap nudged, nothing there: a real plastic flap click as it is pushed, and a quieter tap 440 ms later as the 450 ms wobble settles",
+			"vary": {
+				"pitch": 0.4,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/635649.mp3@135+180"
+					],
+					"env": {
+						"attack": 0.3,
+						"hold": 10,
+						"decay": 150
+					},
+					"gain": 0
+				},
+				{
+					"files": [
+						"freesound/635649.mp3@1275+120"
+					],
+					"at": 440,
+					"env": {
+						"attack": 0.3,
+						"decay": 100
+					},
+					"gain": -9
+				}
+			],
+			"bus": {
+				"tail": -50,
+				"fade": 20
+			}
+		}
+	]
+}

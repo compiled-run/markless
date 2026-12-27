@@ -1,5 +1,5 @@
 // Imported only by the resume module of a page the build found reads its query only in computed values and markup.
-import { PROTOCOL_PROPS_GRAPH_NODE_ID } from '../../../serializer/src/protocol-constants.ts';
+import { PROTOCOL_PROPS_GRAPH_NODE_ID } from '../../../serializer/src/protocol/constants.ts';
 import { getAlreadyResumedPayload } from '../payload-resume-registry.ts';
 import type { ResumeDomElement } from '../resume-types.ts';
 
@@ -14,7 +14,7 @@ export async function marklessFollowPageUrl(
 	href: string,
 	resumeContainerEvent: ResumeContainerEvent,
 ): Promise<void> {
-	const page = root as unknown as ResumeDomElement;
+	const page = root as ResumeDomElement;
 	if (!getAlreadyResumedPayload(page)) {
 		(root as { __marklessDelegatedDispatch?: boolean }).__marklessDelegatedDispatch = true;
 		await resumeContainerEvent({ root, event: 0 });

@@ -5,13 +5,17 @@ import { devServerModulesSource } from '../../src/vite/nitro-dev-server-modules.
 // Vite's own module runner, as Nitro's dev worker holds it, over a server that hands out one module.
 
 type Opened = { readonly id: number; closed: number };
-type World = { opened: Opened[]; started: (() => void)[]; gates: Promise<void>[] };
+type World = { opened: Opened[]; started: (() => void)[]; gates: Promise<void>[]; endings: Promise<void>[] };
 type Dev = { disposeReplacedModules(runner: ModuleRunner): void };
 
 const world = globalThis as unknown as { __resources?: World };
-const { disposeReplacedModules } = (await import(
-	`data:text/javascript,${encodeURIComponent(devServerModulesSource)}`
-)) as Dev;
+let evaluations = 0;
+// Each call evaluates the module again, as Nitro's worker does when a reload drops every evaluation.
+const evaluate = async () =>
+	(await import(
+		`data:text/javascript,${encodeURIComponent(`${devServerModulesSource}// ${++evaluations}`)}`
+	)) as Dev;
+const { disposeReplacedModules } = await evaluate();
 
 afterEach(() => {
 	delete world.__resources;
@@ -24,10 +28,11 @@ world.opened.push(own);
 world.started.shift()?.();
 await world.gates.shift();
 __vite_ssr_import_meta__.hot.dispose(() => { own.closed++; });
+await world.endings.shift();
 __vite_ssr_exportName__('id', () => own.id);`;
 
 function devServer() {
-	world.__resources = { opened: [], started: [], gates: [] };
+	world.__resources = { opened: [], started: [], gates: [], endings: [] };
 	const evaluatedModules = new EvaluatedModules();
 	let changed = false;
 	const runner = new ModuleRunner({
@@ -63,6 +68,13 @@ function devServer() {
 			const started = new Promise<void>((done) => world.__resources!.started.push(done));
 			return { release, started };
 		},
+		// Holds the next run of the module after it said how to close.
+		holdEnd: () => {
+			let release!: () => void;
+			world.__resources!.endings.push(new Promise((done) => (release = done)));
+			return release;
+		},
+		watchAgain: async () => (await evaluate()).disposeReplacedModules(runner),
 		closed: () => world.__resources!.opened.map(({ closed }) => closed),
 	};
 }
@@ -100,5 +112,28 @@ describe('a dev edit closes what the server module it replaces opened', () => {
 			expect(await dev.load()).toBe(3);
 			expect(dev.closed()).toEqual([1, 1, 0]);
 		}
+	});
+
+	test('a module is closed once after a reload evaluated this module again', async () => {
+		const dev = devServer();
+		expect(await dev.load()).toBe(1);
+		await dev.watchAgain();
+		for (const id of [2, 3]) {
+			dev.reload();
+			expect(await dev.load()).toBe(id);
+		}
+		expect(dev.closed()).toEqual([1, 1, 0]);
+	});
+
+	test('a run that said how to close but has not ended is closed once when everything reloads', async () => {
+		const dev = devServer();
+		const end = dev.holdEnd();
+		const first = dev.load();
+		await expect.poll(() => world.__resources!.opened.length).toBe(1);
+		dev.reloadAll();
+		expect(await dev.load()).toBe(2);
+		end();
+		expect(await first).toBe(1);
+		await expect.poll(dev.closed).toEqual([1, 0]);
 	});
 });

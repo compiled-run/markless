@@ -2,12 +2,12 @@ import { render } from '@markless/vitest-browser';
 import { afterEach, expect, test } from 'vitest';
 import { missingFacts, readUntil, type Conveys } from '../../test-support/driver.ts';
 import { virtualDriver } from '../../test-support/virtual-driver.ts';
-import Basic from './scenarios/basic.tsrx';
-import Invalid from './scenarios/invalid.tsrx';
-import PartialSelection from './scenarios/partial-selection.tsrx';
-import SettingsList from './scenarios/settings-list.tsrx';
-import UnavailableOptions from './scenarios/unavailable-options.tsrx';
-import WithHelp from './scenarios/with-help.tsrx';
+import Basic from './scenarios/basic.tsui';
+import Invalid from './scenarios/invalid.tsui';
+import PartialSelection from './scenarios/partial-selection.tsui';
+import SettingsList from './scenarios/settings-list.tsui';
+import UnavailableOptions from './scenarios/unavailable-options.tsui';
+import WithHelp from './scenarios/with-help.tsui';
 
 // Rows assert the facts an announcement must convey - role, name, state - never a reader product's wording.
 const sr = virtualDriver;

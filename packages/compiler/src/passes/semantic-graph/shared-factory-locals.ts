@@ -1,5 +1,5 @@
 // What a shared() factory declares beside its state: functions and fixed values its methods and returned object use.
-import type { Expression, Node, ObjectExpression, VariableDeclarator } from 'yuku';
+import type { Expression, Node, ObjectExpression, VariableDeclarator } from '@markless/yuku/yuku';
 import { asNodes, childNodes, getIdentifierName, isFunctionExpressionNode, isFunctionNode, type FunctionNode } from '../../ast/nodes.ts';
 import { expressionSource } from '../../ast/source.ts';
 import { moduleFunctionWrites } from './collect-expressions.ts';
@@ -220,7 +220,9 @@ function importedFunction(name: string, state: WalkState): { readonly name: stri
 		if (!requests.includes(imported.source)) requests.push(imported.source);
 		return { name };
 	}
-	return imported.kind !== 'namespace' && Object.hasOwn(facts, imported.importedName ?? 'default') ? { name } : 'unknown';
+	const exported = imported.importedName ?? 'default';
+	const known = imported.kind !== 'namespace' && Object.hasOwn(facts, exported) && !('members' in facts[exported]!);
+	return known ? { name } : 'unknown';
 }
 
 /** Whether `node` declares a name that the copies of `used` declare or read. */

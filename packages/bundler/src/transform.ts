@@ -1,7 +1,9 @@
 import { protocolGlobalEvent } from '@markless/serializer/protocol-global-events';
 import { factorRenderDataLiterals } from './render-data-literals.ts';
 import { dirname, isAbsolute, resolve } from 'pathe';
-import { parseSync, transformSync } from 'rolldown/utils';
+import { transformSync } from 'rolldown/utils';
+import { parse, walk, type Node, type Program } from '@markless/yuku/yuku';
+import { is } from '@markless/yuku/yuku/utils';
 import { sourceForModuleId } from './module-id.ts';
 import {
 	artifactChildCandidates,
@@ -83,7 +85,12 @@ import {
 import type { PrerenderSettleBoundMap } from '@markless/web/inline/resumer';
 import { injectExecutionLogModuleHook, normalizeExecutionLogMode } from './execution-log.ts';
 import { sharedInlineSourcesModuleId } from './shared-inline-sources.ts';
-import { COMPILED_RECORDS_PREFIX, SHARED_RECORDS_PREFIX, servedRenderDataSourceReference } from './served-render-data.ts';
+import {
+	COMPILED_RECORDS_PREFIX,
+	SERVED_RENDER_DATA_PREFIX,
+	SHARED_RECORDS_PREFIX,
+	servedRenderDataSourceReference,
+} from './served-render-data.ts';
 import {
 	compileInlineResumerSources,
 	compilePrerenderInlineResumerSources,
@@ -213,44 +220,66 @@ async function fragmentCarriesTypeScript(code: string): Promise<boolean> {
 // A tree that will not parse as TypeScript is answered `true`, not `false`: the
 // verdict then belongs to the fail-closed strip, never to a silent pass-through.
 async function fragmentCarriesTypeScriptUncached(code: string): Promise<boolean> {
-	try {
-		const parsed = parseSync('markless-emitted.ts', code, { lang: 'ts' });
-		if ((parsed.errors?.length ?? 0) > 0) return true;
-		return carriesTypeScript(parsed.program);
-	} catch {
-		return true;
-	}
+	const { program, diagnostics } = parse(code, { lang: 'ts' });
+	return diagnostics.some(({ severity }) => severity === 'error') || carriesTypeScript(program);
 }
 
-// The node fields that spell TypeScript on a node type JavaScript also has;
-// every purely type-level node already answers to the `TS` type-name prefix.
-const TYPESCRIPT_FLAGS = ['declare', 'abstract', 'definite', 'override', 'accessibility'] as const;
+function carriesTypeScript(program: Program): boolean {
+	let found = false;
+	walk(program, {
+		enter(node, context) {
+			if (!isTypeScript(node)) return;
+			found = true;
+			context.stop();
+		},
+	});
+	return found;
+}
 
-function carriesTypeScript(node: unknown): boolean {
-	if (!node || typeof node !== 'object') return false;
-	if (Array.isArray(node)) return node.some((child) => carriesTypeScript(child));
-
-	const record = node as Record<string, unknown>;
-	if (typeof record.type === 'string' && record.type.startsWith('TS')) return true;
-	if (record.importKind === 'type' || record.exportKind === 'type') return true;
-	if (TYPESCRIPT_FLAGS.some((flag) => record[flag])) return true;
-	// `readonly` is TypeScript-only on a class member; an ordinary node never
-	// carries the field at all.
-	if (record.readonly === true) return true;
-	if (Array.isArray(record.implements) && record.implements.length > 0) return true;
-
-	for (const [key, value] of Object.entries(record)) {
-		if (key === 'type' || key === 'loc' || key === 'range' || key === 'parent') continue;
-		if (carriesTypeScript(value)) return true;
+function isTypeScript(node: Node): boolean {
+	if (node.type.startsWith('TS')) return true;
+	switch (node.type) {
+		case 'ImportDeclaration':
+		case 'ImportSpecifier':
+			return node.importKind === 'type';
+		case 'ExportNamedDeclaration':
+		case 'ExportAllDeclaration':
+		case 'ExportSpecifier':
+			return node.exportKind === 'type';
+		case 'VariableDeclaration':
+			return !!node.declare;
+		case 'VariableDeclarator':
+			return !!node.definite;
+		case 'ClassDeclaration':
+		case 'ClassExpression':
+			return !!(node.abstract || node.declare || node.implements?.length);
+		case 'MethodDefinition':
+			return !!(node.override || node.optional || node.accessibility);
+		case 'PropertyDefinition':
+		case 'AccessorProperty':
+			return !!(
+				node.declare ||
+				node.override ||
+				node.optional ||
+				node.definite ||
+				node.readonly ||
+				node.accessibility
+			);
+		case 'Identifier':
+		case 'ObjectPattern':
+		case 'ArrayPattern':
+		case 'AssignmentPattern':
+			return 'optional' in node && !!node.optional;
+		default:
+			return is.Function(node) && 'declare' in node && !!node.declare;
 	}
-	return false;
 }
 
 function typeStripError(moduleId: string, message: string): MarklessCompileError {
 	return new MarklessCompileError(
 		createCompileErrorPayload({
 			filename: moduleId,
-			source: '',
+			sourceOf: () => undefined,
 			diagnostics: [],
 			details: `MARKLESS_TYPE_STRIP_FAILED: ${moduleId} could not have its TypeScript syntax stripped. ${message}`,
 		}),
@@ -272,7 +301,7 @@ export async function transformTsrxModule(
 // Reads back the owner of `virtual:markless:<kind>:<encoded source>[:<detail>]`,
 // the shape every generated id above is minted in; style ids append `.css`.
 function servedRenderDataId(encodedModuleId: string): string {
-	return `${MARKLESS_VIRTUAL_PREFIX}render-data-served:${encodedModuleId}`;
+	return `${SERVED_RENDER_DATA_PREFIX}${encodedModuleId}`;
 }
 
 export function renderDataModuleId(moduleId: string): string {
@@ -348,7 +377,7 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 		compiledForAllClasses,
 		blockingDiagnostics,
 	);
-	throwIfBlocked(
+	await throwIfBlocked(
 		input,
 		blockingDiagnostics.filter((diagnostic) => !linkPendingDiagnostics.includes(diagnostic)),
 	);
@@ -584,6 +613,8 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 		compiled.moduleGraphInterface.asyncPlanes,
 		compiled.payloadScripts.view,
 	);
+	const knowsShared = (compiled.payloadScripts.state.sharedDefinitions?.length ?? 0) > 0;
+	const holdsShared = knowsShared || compiled.moduleGraphInterface.holdsShared === true;
 	const hasLiveSharedState =
 		hasLiveSharedDefinitions(compiled.payloadScripts.state) ||
 		compiled.moduleGraphInterface.liveShared === true;
@@ -699,12 +730,16 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 		resolverId,
 		payloadState: compiled.payloadScripts.state,
 		asyncPlanes,
+		holdsShared,
 		payloadView: containerScopedResumeView(compiled.payloadScripts.view),
 		hasIdleEvents: compiled.moduleGraphInterface.idleRecords === true,
+		handlesEdits: compiled.moduleGraphInterface.editRecords === true,
 		rendersOverlay: compiled.moduleGraphInterface.overlayRecords === true,
 		rendersBehaviors: compiled.moduleGraphInterface.behaviorRecords === true,
+		rendersRowBehaviors: compiled.moduleGraphInterface.rowBehaviors === true,
 		behaviorCallbacks: compiled.moduleGraphInterface.behaviorCallbacks === true,
 		updateMoments: compiled.moduleGraphInterface.updateMoments === true,
+		blockCancels: compiled.moduleGraphInterface.blockCancels,
 		placedBlocks: compiled.moduleGraphInterface.placedBlocks === true,
 		streamsArms: compiled.moduleGraphInterface.pendingArms === true,
 		runtimeDemandMap: compiled.runtimeDemandMap,
@@ -769,6 +804,7 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 						type: 'render-data' as const,
 						...(canonicalRenderData ? { canonicalRenderData: true } : {}),
 						wiring: moduleWiring(compiled, input),
+						...(canonicalRenderData ? { renderDataChildren: childRenderDataSources(compiled, input) } : {}),
 						// Prerender emission requires every imported child's linked
 						// render-data interface. An incomplete set is an ELIGIBILITY
 						// boundary, not a failure: the pre-link pass defers to the
@@ -806,6 +842,7 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 						id: servedRenderDataId(encodedModuleId),
 						type: 'render-data-served' as const,
 						canonicalRenderData: true,
+						renderDataChildren: childRenderDataSources(compiled, input, servedRenderData),
 						source: await prerenderDataModuleSource(
 							compiled,
 							input.environment,
@@ -871,12 +908,16 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 							resolverId,
 							payloadState: compiled.payloadScripts.state,
 							asyncPlanes,
+							holdsShared,
 							payloadView: containerScopedResumeView(compiled.payloadScripts.view),
 							hasIdleEvents: compiled.moduleGraphInterface.idleRecords === true,
+							handlesEdits: compiled.moduleGraphInterface.editRecords === true,
 							rendersOverlay: compiled.moduleGraphInterface.overlayRecords === true,
 							rendersBehaviors: compiled.moduleGraphInterface.behaviorRecords === true,
+							rendersRowBehaviors: compiled.moduleGraphInterface.rowBehaviors === true,
 							behaviorCallbacks: compiled.moduleGraphInterface.behaviorCallbacks === true,
 							updateMoments: compiled.moduleGraphInterface.updateMoments === true,
+							blockCancels: compiled.moduleGraphInterface.blockCancels,
 							placedBlocks: compiled.moduleGraphInterface.placedBlocks === true,
 							runtimeDemandMap: compiled.runtimeDemandMap,
 							executionLog: input.executionLog,
@@ -1065,6 +1106,7 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 					renderDataId,
 					environment: input.environment ?? 'lib',
 					rendersBehaviors: compiled.moduleGraphInterface.behaviorRecords === true,
+					rendersRowBehaviors: compiled.moduleGraphInterface.rowBehaviors === true,
 					behaviorCallbacks: compiled.moduleGraphInterface.behaviorCallbacks === true,
 					linkedRowSlotReaders: importedRowSlotReaders(input.importedModuleInterfaces),
 					linkedRowComponents: importedRowComponentMints(input.importedModuleInterfaces),
@@ -1110,6 +1152,8 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 					hasComputedState: compiled.payloadScripts.state.computed.length > 0,
 					rosterDerivation,
 					asyncPlanes,
+					// A page drawn in the browser builds its graph before a child that knows the definition has loaded; a served page's resume module installs the code.
+					holdsShared: input.directCsr === true ? holdsShared : knowsShared,
 					hasOverlayMarks: compiled.runtimeDemandMap.payloadRecords.some(
 						(record) => record.kind === 'overlay',
 					),
@@ -1207,11 +1251,11 @@ function linkPendingRefusals(
 }
 
 /** Throws the refusals a `linkPending` compile held when no compile against linked imports replaced it. */
-export function throwIfLinkPending(
-	input: Pick<TransformTsrxModuleInput, 'filename' | 'source'>,
+export async function throwIfLinkPending(
+	input: BlockedInput,
 	result: Pick<TransformTsrxModuleResult, 'linkPendingDiagnostics'>,
-): void {
-	throwIfBlocked(input, result.linkPendingDiagnostics ?? []);
+): Promise<void> {
+	await throwIfBlocked(input, result.linkPendingDiagnostics ?? []);
 }
 
 // A relative specifier in the render-data virtual module would resolve against
@@ -1434,6 +1478,9 @@ function childRenderData(
 	}
 	return children;
 }
+
+const childRenderDataSources = (...of: Parameters<typeof childRenderData>) =>
+	[...childRenderData(...of).values()].map(({ source }) => source);
 
 async function prerenderDataModuleSource(
 	compiled: CompileTsrxModuleResult,
@@ -1804,7 +1851,7 @@ export async function preflightTsrxModuleDiagnostics(
 		!sameModuleImports(linkedImports, compiled.semanticGraph.moduleImports)
 	)
 		return;
-	throwIfBlocked(input, blockingDiagnostics);
+	await throwIfBlocked(input, blockingDiagnostics);
 }
 
 export function sameModuleImports(
@@ -1857,6 +1904,7 @@ type CompiledTransformInput = Pick<
 	| 'filename'
 	| 'moduleId'
 	| 'source'
+	| 'textOf'
 	| 'buildId'
 	| 'symbols'
 	| 'importedModuleInterfaces'
@@ -1960,34 +2008,57 @@ function moduleDiagnostics(compiled: Parameters<typeof collectTsrxModuleDiagnost
 	return diagnostics;
 }
 
-function throwIfBlocked(
-	input: Pick<TransformTsrxModuleInput, 'filename' | 'source'>,
+type BlockedInput = Pick<TransformTsrxModuleInput, 'filename' | 'source' | 'textOf'>;
+
+async function throwIfBlocked(
+	input: BlockedInput,
 	blockingDiagnostics: readonly CompilerDiagnostic[],
-) {
+): Promise<void> {
 	if (blockingDiagnostics.length === 0) return;
-	const details = formatBlockedCompileError(input, blockingDiagnostics);
+	const sourceOf = await diagnosticSources(input, blockingDiagnostics);
+	const details = formatBlockedCompileError(input.filename, sourceOf, blockingDiagnostics);
 	throw new MarklessCompileError(
 		createCompileErrorPayload({
 			filename: input.filename,
-			source: input.source,
+			sourceOf,
 			diagnostics: blockingDiagnostics,
 			details,
 		}),
 	);
 }
 
+// A page's compile can refuse code in a component it renders, whose span counts in that component's file.
+async function diagnosticSources(
+	{ filename, source, textOf }: BlockedInput,
+	diagnostics: readonly CompilerDiagnostic[],
+) {
+	const sources = new Map<string, string | undefined>([[filename, source]]);
+	for (const { primarySpan } of diagnostics)
+		if (primarySpan && !sources.has(primarySpan.filename))
+			// Without the text the message names the file alone.
+			sources.set(
+				primarySpan.filename,
+				await textOf?.(primarySpan.filename).catch(() => undefined),
+			);
+	return (file: string) => sources.get(file);
+}
+
 function formatBlockedCompileError(
-	input: Pick<TransformTsrxModuleInput, 'filename' | 'source'>,
+	filename: string,
+	sourceOf: (filename: string) => string | undefined,
 	diagnostics: readonly CompilerDiagnostic[],
 ): string {
-	const summary = `MARKLESS_COMPILE_BLOCKED: ${input.filename} has ${diagnostics.length} compiler error(s).`;
+	const summary = `MARKLESS_COMPILE_BLOCKED: ${filename} has ${diagnostics.length} compiler error(s).`;
 	const blocks = diagnostics.map((diagnostic) => {
-		const position = diagnostic.primarySpan
-			? formatSourcePosition(input.source, diagnostic.primarySpan.start)
-			: undefined;
+		const span = diagnostic.primarySpan;
+		const source = span && sourceOf(span.filename);
+		const position =
+			source === undefined ? undefined : formatSourcePosition(source, span!.start);
 		const location = position
-			? ` (${diagnostic.primarySpan!.filename}:${position.line}:${position.column})`
-			: '';
+			? ` (${span!.filename}:${position.line}:${position.column})`
+			: span
+				? ` (${span.filename})`
+				: '';
 		return [
 			`${diagnostic.code}: ${diagnostic.message}${location}`,
 			diagnostic.why,

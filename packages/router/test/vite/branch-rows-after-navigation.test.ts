@@ -23,7 +23,7 @@ import { router } from '@markless/router/vite';
 
 export default { plugins: [markless(), router()] };
 `,
-	'document.tsrx': `import type { Children } from '@markless/core';
+	'document.tsui': `import type { Children } from '@markless/core';
 import { Html } from '@markless/router';
 
 export default function Document({ children }: { readonly children?: Children }) @{
@@ -46,7 +46,7 @@ export async function loadEntries(count: number): Promise<Entry[]> {
 	}));
 }
 `,
-	'pages/index.tsrx': `import { state } from '@markless/core';
+	'pages/index.tsui': `import { state } from '@markless/core';
 
 export default function Start() @{
 	let names = state<string[]>([]);
@@ -65,7 +65,7 @@ export default function Start() @{
 	</main>
 }
 `,
-	'pages/throws.tsrx': `import { computed, state } from '@markless/core';
+	'pages/throws.tsui': `import { computed, state } from '@markless/core';
 import { loadEntries } from '../src/entries.ts';
 
 function label(id: number): string {
@@ -91,7 +91,7 @@ export default function Throws() @{
 	</main>
 }
 `,
-	'pages/plain.tsrx': `import { state } from '@markless/core';
+	'pages/plain.tsui': `import { state } from '@markless/core';
 
 export default function Plain() @{
 	let names = state<string[]>(['a']);
@@ -107,13 +107,13 @@ export default function Plain() @{
 	</main>
 }
 `,
-	'pages/middle.tsrx': `export default function Middle() @{
+	'pages/middle.tsui': `export default function Middle() @{
 	<main data-page="middle">
 		<a data-to-entries href="/entries">entries</a>
 	</main>
 }
 `,
-	'pages/entries.tsrx': `import { computed, state } from '@markless/core';
+	'pages/entries.tsui': `import { computed, state } from '@markless/core';
 import { loadEntries } from '../src/entries.ts';
 
 type Task = { readonly id: number; readonly done: boolean; readonly title: string };

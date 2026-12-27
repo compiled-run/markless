@@ -2,7 +2,10 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { resolve as pathResolve } from 'node:path';
 import { defineConfig } from 'vite-plus';
 import type { PackUserConfig } from 'vite-plus/pack';
-import { packedModulesPlugin } from './scripts/release/packed-modules.ts';
+import {
+	packedModulesPlugin,
+	publishedDependencyFilesPlugin,
+} from './scripts/release/packed-modules.ts';
 
 import { UnitSequencer } from './scripts/ci/unit-shards.ts';
 import { useNodeCompileCache } from './scripts/test-utils/node-compile-cache.ts';
@@ -10,8 +13,8 @@ import { vitestInstallCacheKey } from './scripts/test-utils/vitest-install-cache
 
 // Tests that build router apps and drive Chromium for the native ladder and the yardstick apps: their own lane (mobile-hosts.yml), not the unit shards.
 const NATIVE_WEB_TESTS = [
-	'packages/mobile/test/ladder-web.test.ts',
-	'packages/mobile/test/apps-web.test.ts',
+	'packages/mobile/test/apps/ladder-web.test.ts',
+	'packages/mobile/test/apps/apps-web.test.ts',
 ];
 
 // Tests of the compiler's own caches and parse counts: each needs a process no other file has compiled in.
@@ -61,6 +64,13 @@ const externalPackageImports = (packageName: string, options?: { devDependencies
 	];
 };
 
+// The packer picks TypeScript's own emitter only for a version that starts with 7.0, so it is named here.
+const DECLARATIONS = {
+	generator: 'tsgo',
+	tsgo: { path: pathResolve(rootDir, 'node_modules/typescript/bin/tsc') },
+	tsconfig: pathResolve(rootDir, 'tsconfig.pack.json'),
+} satisfies PackUserConfig['dts'];
+
 const buildToolImportPatterns = ['rolldown', 'vite', 'vitest'].map(packageImportPattern);
 
 const marklessPack = (options: {
@@ -69,7 +79,7 @@ const marklessPack = (options: {
 	entry: Record<string, string>;
 	platform?: 'neutral' | 'node';
 	devDependencies?: boolean;
-	dts?: PackUserConfig['dts'];
+	dts?: { eager: true };
 	copy?: PackUserConfig['copy'];
 	plugins?: PackUserConfig['plugins'];
 }): PackUserConfig => ({
@@ -82,7 +92,7 @@ const marklessPack = (options: {
 	// ESM-only output: keep plain .js/.d.ts extensions even for the node
 	// platform (cli) so publishConfig.exports stays uniform across packages.
 	fixedExtension: false,
-	dts: options.dts ?? true,
+	dts: { ...DECLARATIONS, ...options.dts },
 	clean: true,
 	...(options.copy ? { copy: options.copy } : {}),
 	...(options.plugins ? { plugins: options.plugins } : {}),
@@ -140,11 +150,15 @@ const buildOrder: PackUserConfig[] = [
 			'graph-async-refresh': './src/graph-async-refresh.ts',
 			'graph-held': './src/graph-held.ts',
 			'graph-kept': './src/graph-kept.ts',
+			'graph-shared': './src/graph/shared.ts',
 		},
 	}),
 	marklessPack({
 		packageName: 'web',
-		plugins: [packedModulesPlugin(pathResolve(packageDir('web'), 'src'))],
+		plugins: [
+			packedModulesPlugin(pathResolve(packageDir('web'), 'src')),
+			publishedDependencyFilesPlugin(packageDir('web')),
+		],
 		entry: {
 			index: './src/index.ts',
 			'dom-attribute': './src/dom-attribute.ts',
@@ -181,6 +195,7 @@ const buildOrder: PackUserConfig[] = [
 			editor: './src/editor.ts',
 			'editor-strict': './src/editor-strict.ts',
 			'content-mapper': './src/content-mapper/host.ts',
+			'source-files': './src/source-files.ts',
 		},
 		// The markup types behind `./jsx-runtime`.
 		copy: [
@@ -215,10 +230,12 @@ const buildOrder: PackUserConfig[] = [
 		dts: { eager: true },
 		entry: {
 			index: './src/index.ts',
+			client: './src/client.ts',
 			vite: './src/vite/index.ts',
 			'vite/runtime/create-route-discovery': './src/vite/runtime/create-route-discovery.ts',
 			'vite/runtime/mdx-route': './src/vite/runtime/mdx-route.ts',
 			'vite/runtime/create-server-entry': './src/vite/runtime/create-server-entry.ts',
+			'vite/runtime/page-fetch': './src/vite/runtime/page-fetch.ts',
 			'vite/runtime/request-handler': './src/vite/runtime/request-handler.ts',
 			'vite/runtime/cached-request-handler': './src/vite/runtime/cached-request-handler.ts',
 			'vite/route-href': './src/vite/entries/route-href.ts',
@@ -316,7 +333,10 @@ export default defineConfig({
 						'packages/compiler/test/*.test.ts',
 						`packages/compiler/test/!(${COMPILER_CACHE_TESTS.join('|')})/**`,
 					],
-					globalSetup: ['scripts/test-utils/run-temp-dir.ts', 'scripts/test-utils/browser-broker-setup.ts'],
+					globalSetup: [
+						'scripts/test-utils/run-temp-dir.ts',
+						'scripts/test-utils/browser-broker-setup.ts',
+					],
 					setupFiles: [
 						'scripts/ci/in-worker-build-slot.ts',
 						...unitBudgetSetup,
@@ -356,7 +376,7 @@ export default defineConfig({
 		],
 	},
 	lint: {
-		// No lint.options.typeCheck: tsgolint disagrees with the tsc gate of
+		// No lint.options.typeCheck: vite-plus's checker disagrees with the tsc gate of
 		// record (1253 vs 0) because it applies strict-family defaults and lints
 		// outside this tsconfig's include/exclude. Raw tsc is the type gate.
 		ignorePatterns: [

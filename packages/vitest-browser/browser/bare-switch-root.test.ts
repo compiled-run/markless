@@ -1,6 +1,6 @@
 import { cleanup, render, renderSSR } from '../src/index.ts';
 import { afterEach, expect, test } from 'vitest';
-import Page from './fixtures/bare-switch-root.tsrx';
+import Page from './fixtures/bare-switch-root.tsui';
 
 // A template that is one bare @switch renders its case and flips like the same switch inside <>...</>.
 

@@ -1,0 +1,20 @@
+{
+	"event": "links-navigate-r6-4-snag",
+	"range": [300, 700],
+	"loudness": -6,
+	"takes": [
+		{
+			"take": "a",
+			"says": "The mummy's bandage, caught in the door, pulls tight: real cloth tearing (melle_teich), one short rip",
+			"vary": { "pitch": 0.5, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/565970.mp3@60+520"],
+					"filters": [{ "type": "highpass", "freq": 150 }],
+					"env": { "attack": 2, "hold": 220, "decay": 280 }
+				}
+			],
+			"bus": { "tail": -50, "fade": 60 }
+		}
+	]
+}

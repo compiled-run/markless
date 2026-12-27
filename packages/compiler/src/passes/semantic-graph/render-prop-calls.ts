@@ -1,4 +1,4 @@
-import type { CallExpression, Node } from 'yuku';
+import type { CallExpression, Node } from '@markless/yuku/yuku';
 import { isFunctionNode, staticKey, type FunctionNode } from '../../ast/nodes.ts';
 import { sourceSpan } from '../../ast/source.ts';
 import { getComponentFunction } from '../../ast/tsrx.ts';

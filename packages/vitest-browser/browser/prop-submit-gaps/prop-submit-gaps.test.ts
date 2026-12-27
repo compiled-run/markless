@@ -1,9 +1,9 @@
 import { cleanup, render, renderSSR } from '@markless/vitest-browser';
 import { afterEach, expect, test } from 'vitest';
-import ArmPage from './arm-page.tsrx';
-import MiddlePage from './middle-page.tsrx';
-import RowPage from './row-page.tsrx';
-import SameFileMiddlePage from './same-file-middle-page.tsrx';
+import ArmPage from './arm-page.tsui';
+import MiddlePage from './middle-page.tsui';
+import RowPage from './row-page.tsui';
+import SameFileMiddlePage from './same-file-middle-page.tsui';
 
 // A parent's cancelling submit handler, passed through a middle component or onto a form in an @if arm or @for row, cancels every submit during the dispatch.
 afterEach(() => cleanup());

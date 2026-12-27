@@ -6,7 +6,7 @@ compiler could not lower to data runs as JavaScript in JavaScriptCore (a system 
 rendering stays native.
 
 - `Sources/MarklessCore` (Foundation only, so `swift test` runs on macOS): the strict JSON reader, the payload decoder, the op
-  interpreter (`NativeRuntime`, the same meaning as `packages/mobile/src/runtime.ts`, including JavaScript `String(value)`
+  interpreter (`NativeRuntime`, the same meaning as `packages/mobile/src/engine/runtime.ts`, including JavaScript `String(value)`
   for numbers) and the reader for Dragon's `dragon.native-style-export/0`, which it resolves to points. An unknown version,
   field, node kind, op, event or style write is an error, never skipped.
 - `Sources/MarklessMobile` (UIKit): the view factory and journal applier (`ViewTree`) and the entry point,
@@ -48,6 +48,6 @@ or built with `swiftc` alone as `shell/build.sh` does (no Xcode project).
   `JSON.stringify` text, plus decoder refusals, JavaScript number formatting and style resolution of Dragon's counter export.
 - `TEST_RUNNER_MARKLESS_DRAGON_DIR=<dragon checkout> xcodebuild test -scheme MarklessMobile-Package -destination id=<simulator>`:
   the same tests and the UIKit ones (traits, labels, journal application, painted frames, borders and fonts) on a simulator.
-- `shell/run.sh <simulator> <flow.yaml> <component.tsrx|payload.json> [style.json fonts-dir]`: a throwaway app shell built with
+- `shell/run.sh <simulator> <flow.yaml> <component.tsui|payload.json> [style.json fonts-dir]`: a throwaway app shell built with
   `swiftc`, installed with `simctl`, driven by Maestro. The proof harness owns the real shell and flows; this one exists
   only so the host can prove rungs before that lands.

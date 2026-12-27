@@ -4,9 +4,12 @@ import {
 	type Diagnostic,
 	type Expression,
 	type ImportExpression,
+	type ModuleExportName,
+	type Node,
 	type Program,
 	type SourceFile,
-} from 'yuku';
+	type Visitors,
+} from '@markless/yuku/yuku';
 
 export type ParsedChunk = {
 	readonly file: SourceFile;
@@ -72,17 +75,22 @@ function remember(fileName: string, code: string, result: ParsedChunk): void {
 	cachedEntries++;
 }
 
-export function parseChunkCode(fileName: string, code: string): ParsedChunk {
-	const cached = parsedFor(fileName).get(code);
-	if (cached) return cached;
+// Uncached, for text that is read once.
+export function parseModule(code: string, fileName = UNNAMED_CHUNK): ParsedChunk {
 	const file = parse(code, { path: fileName, analyze: true });
-	const result: ParsedChunk = {
+	return {
 		file,
 		errors: file.diagnostics.filter(({ severity }) => severity === 'error'),
 		get program() {
 			return file.program;
 		},
 	};
+}
+
+export function parseChunkCode(fileName: string, code: string): ParsedChunk {
+	const cached = parsedFor(fileName).get(code);
+	if (cached) return cached;
+	const result = parseModule(code, fileName);
 	if (admits(fileName, code)) remember(fileName, code, result);
 	return result;
 }
@@ -206,6 +214,20 @@ export function spansAnyOffset(offsets: readonly number[], node: object): boolea
 	return low < offsets.length && offsets[low]! < end;
 }
 
+// Visits only the subtrees whose source range holds one of the offsets.
+export function walkOffsets(
+	root: Node,
+	offsets: readonly number[],
+	visitors: Omit<Visitors, 'enter'>,
+): void {
+	walk(root, {
+		...visitors,
+		enter(node, context) {
+			if (!spansAnyOffset(offsets, node)) context.skip();
+		},
+	});
+}
+
 export type ChunkDynamicImport = {
 	readonly start: number;
 	readonly end: number;
@@ -270,10 +292,7 @@ function importExpressions(file: SourceFile): ImportExpression[] {
 	const offsets = dynamicImportOffsets(file.source);
 	if (offsets.every((offset) => starts.has(offset))) return listed;
 	const found: ImportExpression[] = [];
-	walk(file.program, {
-		enter(node, context) {
-			if (!spansAnyOffset(offsets, node)) context.skip();
-		},
+	walkOffsets(file.program, offsets, {
 		ImportExpression(node) {
 			found.push(node);
 		},
@@ -287,6 +306,10 @@ export function staticSpecifier(source: Expression): string | undefined {
 	if (source.type === 'TemplateLiteral' && source.expressions.length === 0)
 		return source.quasis[0]?.value.cooked ?? undefined;
 	return undefined;
+}
+
+export function moduleExportName(node: ModuleExportName): string {
+	return node.type === 'Identifier' ? node.name : node.value;
 }
 
 // `export { local as exported }` bindings without a source, read from the parser's export list.

@@ -7,7 +7,7 @@ test('codegen-size rejects a corpus hash mismatch', () => {
 	assert.throws(
 		() =>
 			validateCodegenSizeResult({ cases: [codegenCase()] }, [
-				{ file: 'events.tsrx', sha256: 'b'.repeat(64) },
+				{ file: 'events.tsui', sha256: 'b'.repeat(64) },
 			]),
 		/corpus hash mismatch/,
 	);
@@ -44,7 +44,7 @@ function codegenCase() {
 					symbols: { raw: 15, minified: 10, gzip: 8 },
 				},
 			},
-			corpus: [{ file: 'events.tsrx', sha256: 'a'.repeat(64) }],
+			corpus: [{ file: 'events.tsui', sha256: 'a'.repeat(64) }],
 			files: [],
 		},
 	};

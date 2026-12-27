@@ -1,0 +1,41 @@
+{
+	"event": "deploying-ready-peel",
+	"range": [
+		100,
+		350
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "The sticker peeled off the shelf: a short real tape peel (383856), about 300 ms",
+			"vary": {
+				"pitch": 0.4,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/383856.mp3@3310+300",
+						"freesound/383856.mp3@3640+300",
+						"freesound/383856.mp3@3900+300"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 80
+						}
+					],
+					"env": {
+						"attack": 4,
+						"hold": 160,
+						"decay": 120
+					}
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 20
+			}
+		}
+	]
+}

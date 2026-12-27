@@ -1,8 +1,8 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import KeyedRemount from './keyed-remount.tsrx';
-import PropRecipe from './prop-recipe.tsrx';
-import RowsAdded from './rows-added.tsrx';
+import KeyedRemount from './keyed-remount.tsui';
+import PropRecipe from './prop-recipe.tsui';
+import RowsAdded from './rows-added.tsui';
 
 afterEach(cleanup);
 

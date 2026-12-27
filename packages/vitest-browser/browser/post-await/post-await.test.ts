@@ -1,18 +1,18 @@
 import { decodePayloadScriptsFromDocument } from '@markless/web/payload';
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSRPhased } from '../../src/index.ts';
-import { AllE } from './all-e.tsrx';
-import { AllP } from './all-p.tsrx';
-import { DependentE } from './dependent-e.tsrx';
-import { HelperE } from './helper-e.tsrx';
-import { HelperP } from './helper-p.tsrx';
+import { AllE } from './all-e.tsui';
+import { AllP } from './all-p.tsui';
+import { DependentE } from './dependent-e.tsui';
+import { HelperE } from './helper-e.tsui';
+import { HelperP } from './helper-p.tsui';
 import { count, entries, release, resetLog } from './loader.ts';
-import { LocaleE } from './locale-e.tsrx';
-import { LocaleP } from './locale-p.tsrx';
-import { ObjectE } from './object-e.tsrx';
-import { ObjectP } from './object-p.tsrx';
-import { SequentialE } from './sequential-e.tsrx';
-import { SequentialP } from './sequential-p.tsrx';
+import { LocaleE } from './locale-e.tsui';
+import { LocaleP } from './locale-p.tsui';
+import { ObjectE } from './object-e.tsui';
+import { ObjectP } from './object-p.tsui';
+import { SequentialE } from './sequential-e.tsui';
+import { SequentialP } from './sequential-p.tsui';
 
 // Each scenario runs twice: reads after the await (captured by the compiler) and the
 // same body with those reads copied into a const before the await. Both must agree.

@@ -1,0 +1,9 @@
+import { QuoteReader } from '../components/quote-reader.tsui';
+import { SavingButton } from '../components/saving-button.tsui';
+
+export default function ReaderBesideSavingSibling() @{
+	<main>
+		<QuoteReader />
+		<SavingButton />
+	</main>
+}
