@@ -1,0 +1,24 @@
+import { shared, state } from '@markless/core';
+
+export const desk = shared(() => {
+	let words = state('');
+	let spots = state<readonly { readonly key: string; readonly draft: string }[]>([]);
+
+	return {
+		words,
+		spots,
+		begin(draft: string) {
+			spots = [{ key: 'a', draft }];
+		},
+		drop() {
+			spots = [];
+			words = '';
+		},
+		leave() {
+			spots = [];
+		},
+		write(next: string) {
+			words = next;
+		},
+	};
+});

@@ -64,6 +64,7 @@ const SHARED_INSTANCE_NODE = /^(?:shared|storage):/;
  * paints from an empty queue and joins the DOM wrong, with a follow-up refresh to
  * correct it. A subtree-scoped id is instance-prefixed in page space, so only a
  * app-scoped instance answers here; what the graph lacks keeps its factory.
+ * The components inside this one read the same seeds, so theirs are added here.
  */
 function liveSharedInstanceSeeds(
 	surface: PrerenderDataSurface,
@@ -72,15 +73,22 @@ function liveSharedInstanceSeeds(
 	seeded: ReadonlyMap<string, unknown> | undefined,
 ): ReadonlyMap<string, unknown> | undefined {
 	let merged: Map<string, unknown> | undefined;
-	for (const initial of surface.components[componentName]?.initialValues ?? []) {
-		const graphNodeId = initial.graphNodeId;
-		if (!SHARED_INSTANCE_NODE.test(graphNodeId)) continue;
-		if (seeded?.has(graphNodeId) || merged?.has(graphNodeId)) continue;
+	const add = (graphNodeId: string) => {
+		if (seeded?.has(graphNodeId) || merged?.has(graphNodeId)) return;
 		const live = read(graphNodeId, []);
-		if (live === undefined) continue;
-		merged ??= new Map(seeded ?? []);
-		merged.set(graphNodeId, live);
-	}
+		if (live !== undefined) (merged ??= new Map(seeded ?? [])).set(graphNodeId, live);
+	};
+	for (const { graphNodeId } of surface.components[componentName]?.initialValues ?? [])
+		if (SHARED_INSTANCE_NODE.test(graphNodeId)) add(graphNodeId);
+	const seen = new Set<PrerenderDataDefinition>();
+	const addInside = (within: PrerenderDataSurface | undefined, name: string): void => {
+		const definition = within?.components[name];
+		if (!definition || seen.has(definition)) return;
+		seen.add(definition);
+		for (const graphNodeId of definition.pageCellIds ?? []) add(graphNodeId);
+		for (const edge of definition.edges ?? []) addInside(childEdgeSurface(within!, edge), edge.childComponentName);
+	};
+	addInside(surface, componentName);
 	return merged ?? seeded;
 }
 

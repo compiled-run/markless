@@ -1,0 +1,47 @@
+import { state } from '@markless/core';
+
+type Item = { readonly id: number; n: number };
+
+function Pressed({ item, bump }: { item: Item; bump: () => void }) @{
+	<li><input /><button type="button" onClick={bump}>{item.n}</button></li>
+}
+
+function Shown({ item }: { item: Item }) @{
+	<li><input /><b>{item.n}</b></li>
+}
+
+function Field({ n }: { n: number }) @{
+	<li><input /><b>{n}</b></li>
+}
+
+function Badge({ n }: { n: number }) @{ <b title={'n' + n}>{n}</b> }
+
+function Nested({ item }: { item: Item }) @{
+	<li class={item.n > 2 ? 'big' : 'small'}><input /><Badge n={item.n} /></li>
+}
+
+function Tells({ item, told }: { item: Item; told: (n: number) => void }) @{
+	<li><input /><button type="button" data-tell onClick={() => told(item.n)}>{item.n}</button></li>
+}
+
+function Mixed({ item, unit }: { item: Item; unit: string }) @{
+	const twice = item.n * 2;
+	<li><input />{item.n} {unit} {twice}</li>
+}
+
+export default function Page() @{
+	let items = state<Item[]>([{ id: 1, n: 1 }]);
+	let told = state(0);
+	<main>
+		<button type="button" data-write onClick={() => items.forEach((item) => item.n++)}>write</button>
+		<button type="button" data-replace onClick={() => (items = items.map((item) => ({ ...item, n: item.n + 1 })))}>replace</button>
+		<button type="button" data-add onClick={() => items.unshift({ id: items.length + 1, n: 1 })}>add</button>
+		<output>{told}</output>
+		<ul data-list="pressed">@for (const item of items; key item.id) { <Pressed item={item} bump={() => item.n++} /> }</ul>
+		<ul data-list="shown">@for (const item of items; key item.id) { <Shown item={item} /> }</ul>
+		<ul data-list="field">@for (const item of items; key item.id) { <Field n={item.n} /> }</ul>
+		<ul data-list="nested">@for (const item of items; key item.id) { <Nested item={item} /> }</ul>
+		<ul data-list="tells">@for (const item of items; key item.id) { <Tells item={item} told={(n) => (told = n)} /> }</ul>
+		<ul data-list="mixed">@for (const item of items; key item.id) { <Mixed item={item} unit="pcs" /> }</ul>
+	</main>
+}

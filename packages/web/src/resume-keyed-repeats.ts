@@ -505,9 +505,7 @@ function applyKeyedRepeatRowOrder(
 		nextRows.push(rowRoot);
 	}
 	const mutableParent = parent as MutableRepeatParent;
-	const currentRows = pageNodes(parent).filter((child) =>
-		knownRows.has(child as ResumeRowRoot),
-	) as ResumeRowRoot[];
+	const currentRows = (pageNodes(parent) as ResumeRowRoot[]).filter((child) => knownRows.has(child));
 	// Taken while every row is attached: a detached row comment no longer reaches its end.
 	const currentNodes = currentRows.flatMap(rowNodes);
 	if (
@@ -536,6 +534,7 @@ function applyKeyedRepeatRowOrder(
 			(repeat as RowScopedRepeat).rowPath ?? '',
 			[...rowRootsByKey].flatMap(([rowKey, rowRoot]) => (leaving.has(rowRoot) ? [rowKey] : [])),
 		);
+	mint?.releaseRows?.(leftRows, staying);
 	if (mint && rowSource)
 		for (const [rowKey, rowRoot] of rowRootsByKey)
 			if (!staying.has(rowRoot)) {
@@ -726,7 +725,7 @@ function rowSlotValues(
 function firstDuplicateRepeatKey(
 	repeat: ResumeKeyedRepeatRecord,
 	items: ReadonlyArray<unknown>,
-): { readonly key: unknown } | undefined {
+) {
 	const seen = new Set<unknown>();
 	for (const [index, item] of items.entries()) {
 		const key = repeatItemKey(item, repeat, index);
