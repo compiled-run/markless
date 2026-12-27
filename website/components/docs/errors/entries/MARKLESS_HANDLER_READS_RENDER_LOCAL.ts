@@ -13,13 +13,13 @@ export const entry: ErrorEntry = {
 	printed: [
 		'MARKLESS_HANDLER_READS_RENDER_LOCAL: The `<handlerLabel>` handler reads `<localName>`, a local of the component body. The body runs only during the initial render, so the browser copy of this handler would name a variable that does not exist there.',
 		'A handler runs in the browser from graph reads, props, and module values. A `const` local built only from those is recomputed in place; any other local has no value the browser can reach.',
-		'Declare `<localName>` as `const <localName> = ...` built only from module values, props, and state; move it to module scope; or make it state: `const <localName> = state(...)`.',
+		'Declare it as `<asState>`, with `state` from `@markless/core`. Assigning to `<localName>` then changes the page.',
 		'https://markless.dev/errors/MARKLESS_HANDLER_READS_RENDER_LOCAL',
 	],
 	structured: true,
 	why: 'A handler runs in the browser from graph reads, props, and module values. A `const` local built only from those is recomputed in place; any other local has no value the browser can reach.',
 	suggestion:
-		'Declare `<localName>` as `const <localName> = ...` built only from module values, props, and state; move it to module scope; or make it state: `const <localName> = state(...)`.',
+		'Declare it as `<asState>`, with `state` from `@markless/core`. Assigning to `<localName>` then changes the page.',
 	guide: {
 		summary:
 			'An event handler reads a local from the component body that the browser cannot rebuild.',
@@ -41,11 +41,250 @@ export const entry: ErrorEntry = {
 			},
 			{
 				id: 's2',
-				text: '.',
+				text: '. If you know React: write ',
+			},
+			{
+				id: 's3',
+				text: 'let count = state(0)',
+				code: true,
+			},
+			{
+				id: 's4',
+				text: ' in place of ',
+			},
+			{
+				id: 's5',
+				text: 'useState(0)',
+				code: true,
+			},
+			{
+				id: 's6',
+				text: ', and assign to ',
+			},
+			{
+				id: 's7',
+				text: 'count',
+				code: true,
+			},
+			{
+				id: 's8',
+				text: ' in place of calling a setter.',
 			},
 		],
-		example: [],
-		before: [],
+		example: [
+			{
+				id: 'l0',
+				runs: [
+					{
+						id: 'r0',
+						text: 'let',
+						style: 'color:#d73a49;--shiki-dark:var(--syntax-kw)',
+					},
+					{
+						id: 'r1',
+						text: ' count ',
+						style: 'color:var(--ink);--shiki-dark:var(--ink)',
+					},
+					{
+						id: 'r2',
+						text: '=',
+						style: 'color:#d73a49;--shiki-dark:var(--syntax-kw)',
+					},
+					{
+						id: 'r3',
+						text: ' ',
+						style: 'color:var(--ink);--shiki-dark:var(--ink)',
+					},
+					{
+						id: 'r4',
+						text: 'state',
+						style: 'color:#6f42c1;--shiki-dark:var(--syntax-fn)',
+					},
+					{
+						id: 'r5',
+						text: '(',
+						style: 'color:var(--ink);--shiki-dark:var(--ink)',
+					},
+					{
+						id: 'r6',
+						text: '0',
+						style: 'color:#005cc5;--shiki-dark:var(--syntax-num)',
+					},
+					{
+						id: 'r7',
+						text: ');',
+						style: 'color:var(--ink);--shiki-dark:var(--ink)',
+					},
+				],
+			},
+			{
+				id: 'l1',
+				runs: [
+					{
+						id: 'r0',
+						text: '<',
+						style: 'color:var(--ink);--shiki-dark:var(--ink)',
+					},
+					{
+						id: 'r1',
+						text: 'button',
+						style: 'color:#22863a;--shiki-dark:var(--syntax-tag)',
+					},
+					{
+						id: 'r2',
+						text: ' ',
+						style: 'color:var(--ink);--shiki-dark:var(--ink)',
+					},
+					{
+						id: 'r3',
+						text: 'onClick',
+						style: 'color:#6f42c1;--shiki-dark:var(--syntax-fn)',
+					},
+					{
+						id: 'r4',
+						text: '=',
+						style: 'color:#d73a49;--shiki-dark:var(--syntax-kw)',
+					},
+					{
+						id: 'r5',
+						text: '{() ',
+						style: 'color:var(--ink);--shiki-dark:var(--ink)',
+					},
+					{
+						id: 'r6',
+						text: '=>',
+						style: 'color:#d73a49;--shiki-dark:var(--syntax-kw)',
+					},
+					{
+						id: 'r7',
+						text: ' count',
+						style: 'color:var(--ink);--shiki-dark:var(--ink)',
+					},
+					{
+						id: 'r8',
+						text: '++',
+						style: 'color:#d73a49;--shiki-dark:var(--syntax-kw)',
+					},
+					{
+						id: 'r9',
+						text: '}>{count}</',
+						style: 'color:var(--ink);--shiki-dark:var(--ink)',
+					},
+					{
+						id: 'r10',
+						text: 'button',
+						style: 'color:#22863a;--shiki-dark:var(--syntax-tag)',
+					},
+					{
+						id: 'r11',
+						text: '>',
+						style: 'color:var(--ink);--shiki-dark:var(--ink)',
+					},
+				],
+			},
+		],
+		before: [
+			{
+				id: 'l0',
+				runs: [
+					{
+						id: 'r0',
+						text: 'let',
+						style: 'color:#d73a49;--shiki-dark:var(--syntax-kw)',
+					},
+					{
+						id: 'r1',
+						text: ' count ',
+						style: 'color:var(--ink);--shiki-dark:var(--ink)',
+					},
+					{
+						id: 'r2',
+						text: '=',
+						style: 'color:#d73a49;--shiki-dark:var(--syntax-kw)',
+					},
+					{
+						id: 'r3',
+						text: ' ',
+						style: 'color:var(--ink);--shiki-dark:var(--ink)',
+					},
+					{
+						id: 'r4',
+						text: '0',
+						style: 'color:#005cc5;--shiki-dark:var(--syntax-num)',
+					},
+					{
+						id: 'r5',
+						text: ';',
+						style: 'color:var(--ink);--shiki-dark:var(--ink)',
+					},
+				],
+			},
+			{
+				id: 'l1',
+				runs: [
+					{
+						id: 'r0',
+						text: '<',
+						style: 'color:var(--ink);--shiki-dark:var(--ink)',
+					},
+					{
+						id: 'r1',
+						text: 'button',
+						style: 'color:#22863a;--shiki-dark:var(--syntax-tag)',
+					},
+					{
+						id: 'r2',
+						text: ' ',
+						style: 'color:var(--ink);--shiki-dark:var(--ink)',
+					},
+					{
+						id: 'r3',
+						text: 'onClick',
+						style: 'color:#6f42c1;--shiki-dark:var(--syntax-fn)',
+					},
+					{
+						id: 'r4',
+						text: '=',
+						style: 'color:#d73a49;--shiki-dark:var(--syntax-kw)',
+					},
+					{
+						id: 'r5',
+						text: '{() ',
+						style: 'color:var(--ink);--shiki-dark:var(--ink)',
+					},
+					{
+						id: 'r6',
+						text: '=>',
+						style: 'color:#d73a49;--shiki-dark:var(--syntax-kw)',
+					},
+					{
+						id: 'r7',
+						text: ' count',
+						style: 'color:var(--ink);--shiki-dark:var(--ink)',
+					},
+					{
+						id: 'r8',
+						text: '++',
+						style: 'color:#d73a49;--shiki-dark:var(--syntax-kw)',
+					},
+					{
+						id: 'r9',
+						text: '}>{count}</',
+						style: 'color:var(--ink);--shiki-dark:var(--ink)',
+					},
+					{
+						id: 'r10',
+						text: 'button',
+						style: 'color:#22863a;--shiki-dark:var(--syntax-tag)',
+					},
+					{
+						id: 'r11',
+						text: '>',
+						style: 'color:var(--ink);--shiki-dark:var(--ink)',
+					},
+				],
+			},
+		],
 	},
 	sources: [
 		{

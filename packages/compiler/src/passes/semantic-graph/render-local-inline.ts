@@ -1,4 +1,5 @@
 import type { BinaryExpression, Node } from '@markless/yuku/yuku';
+import { changedLocalAsState, undeclaredCallOf } from './state-advice.ts';
 import { is } from '@markless/yuku/yuku/utils';
 import {
 	PROTOCOL_PROP_GRAPH_NODE_PREFIX,
@@ -38,6 +39,7 @@ import {
 } from './composite-reads.ts';
 import {
 	handlerReadsRenderLocalDiagnostic,
+	undeclaredCallDiagnostic,
 	handlerWritesRenderLocalDiagnostic,
 } from './diagnostics.ts';
 import { rebuiltLocalWrite, type RebuiltLocalWrite } from './rebuilt-local-writes.ts';
@@ -561,10 +563,23 @@ export function inlineHandlerRenderLocals(
 		return null;
 	}
 	if (inlined.kind !== 'inlined') {
+		const undeclared = undeclaredCallOf(inlined.name, node, state);
+		if (undeclared) {
+			const refused = undeclaredCallDiagnostic({
+				handlerLabel,
+				localName: inlined.name,
+				undeclared,
+				filename: state.filename,
+			});
+			const { diagnostics } = state.graph;
+			if (!diagnostics.some(({ message }) => message === refused.message)) diagnostics.push(refused);
+			return null;
+		}
 		state.graph.diagnostics.push(
 			handlerReadsRenderLocalDiagnostic({
 				handlerLabel,
 				localName: inlined.name,
+				asState: changedLocalAsState(inlined.name, node, state),
 				handler: node,
 				filename: state.filename,
 				...(inlined.kind === 'stateful-factory' && { unroutable: inlined }),
