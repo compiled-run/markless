@@ -782,15 +782,18 @@ function symbolCaptureSlots(
 	// resume time: it rendered once, and the value has no live graph route that
 	// could schedule it again. Keep callback captures fail-closed above, but drop
 	// opaque routes (and empty slots) for update-only symbols.
-	return slots.flatMap((slot) => {
-		const routed = slot.routes.filter(
+	const routedOf = (slot: CaptureSlot) =>
+		slot.routes.filter(
 			(route) =>
 				(route.kind !== 'unsupported-opaque' && route.kind !== 'row-local') ||
 				behaviorCallsOpaque(symbol.kind, symbolSource(symbol), slot, route, semantics),
 		);
-		if (routed.length === 0) return [];
-		// One emitted body serves every use, so a use with no live route still answers the slot: from its own instance's props.
+	const bound = slots.some((slot) => routedOf(slot).length > 0);
+	return slots.flatMap((slot) => {
+		const routed = routedOf(slot);
+		// One emitted body serves every use and every slot, so what has no live route is still answered: from its own instance's props.
 		const ownRead = ownPropRead(symbol.kind, slot);
+		if (routed.length === 0 && !(bound && ownRead)) return [];
 		const routes = ownRead
 			? slot.routes.map((route) =>
 					routed.includes(route) || !route.componentEdgeId

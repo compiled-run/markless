@@ -216,6 +216,7 @@ function rowSlotReadGraphNodeIds(input: PublicRenderModuleInput): ReadonlyArray<
 			? []
 			: [
 					...slotsOf(rowTemplate),
+					...(rowTemplate.propSlots ?? []),
 					...(rowTemplate.branchSlots ?? []).flatMap((branch) => [
 						branch,
 						...branch.arms.flatMap(slotsOf),

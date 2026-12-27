@@ -1,6 +1,7 @@
 import type { ProtocolRowTemplateSlotValue } from '@markless/serializer';
 import type {
 	SemanticComponentEdge,
+	SemanticComponentPropBinding,
 	SemanticGraphArtifact,
 	SemanticMarkupChunk,
 	SemanticMarkupSlot,
@@ -126,6 +127,24 @@ export function resolveRowComponentMint(
 		...(itemProps.length === 1 ? { itemPropName: itemProps[0]!.name } : {}),
 		...(wraps ? { slotPath: slot.coordinate.path } : {}),
 	};
+}
+
+/** The props of a row's components whose value mixes the row's item with something the browser can change, and those reads; null where one cannot be named. */
+export function rowFollowedProps(graph: SemanticGraphArtifact, repeatId: string): ReadonlyArray<{
+	readonly edge: SemanticComponentEdge;
+	readonly prop: Extract<SemanticComponentPropBinding, { readonly rowFollows?: unknown }>;
+	readonly reads: ReturnType<typeof authoredExpressionReads>;
+}> {
+	const rowNames = new Set(rowBoundNames(graph.keyedRepeats.find((candidate) => candidate.id === repeatId)));
+	return graph.componentEdges.flatMap((edge) =>
+		edge.props.flatMap((prop): ReturnType<typeof rowFollowedProps> => {
+			if (prop.kind !== 'opaque' || prop.rowFollows?.repeatId !== repeatId) return [];
+			const reads = authoredExpressionReads(prop.source, graph, edge.parentComponentName, rowNames);
+			if (reads?.some((read) => !constantInBrowser(graph, edge.parentComponentName, read.graphNodeId)))
+				return [{ edge, prop, reads }];
+			return !reads || prop.rowFollows.readsState ? [{ edge, prop, reads: null }] : [];
+		}),
+	);
 }
 
 /** Whether an authored expression reads one of these row names. */

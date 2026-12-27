@@ -170,7 +170,10 @@ export type RowBehaviorsLoader = {
 export type SlotRead = { readonly graphNodeId: string; readonly path?: ReadonlyArray<string> };
 /** The state a list's rows were painted from. */
 export type PaintSnapshot = {
-	readonly moved: (read: SlotRead) => boolean;
+	readonly moved: ((read: SlotRead) => boolean) & {
+		/** What the values rows hand their components read, as the rows were painted. */
+		values?: ReadonlyArray<readonly [SlotRead, unknown]>;
+	};
 	readonly collections?: Map<string, ReadonlyArray<unknown>>;
 };
 export type ResumeNestedRepeatsHost = {

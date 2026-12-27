@@ -129,6 +129,7 @@ describe('TSUI Rolldown plugin structure', () => {
 				define: {
 					__MARKLESS_JOINED_KEYS__: 'true',
 					__MARKLESS_ROW_COLLECTIONS__: 'true',
+					__MARKLESS_ROW_PROP_VALUES__: 'true',
 					__MARKLESS_ROW_BEHAVIORS__: 'true',
 					__MARKLESS_FRESH_SHARED_SEEDS__: 'true',
 					__MARKLESS_UNBUILT_ROWS__: 'true',
@@ -152,6 +153,7 @@ describe('TSUI Rolldown plugin structure', () => {
 				define: {
 					__MARKLESS_JOINED_KEYS__: 'false',
 					__MARKLESS_ROW_COLLECTIONS__: 'false',
+					__MARKLESS_ROW_PROP_VALUES__: 'false',
 					__MARKLESS_ROW_BEHAVIORS__: 'false',
 					__MARKLESS_FRESH_SHARED_SEEDS__: 'false',
 					__MARKLESS_UNBUILT_ROWS__: 'false',

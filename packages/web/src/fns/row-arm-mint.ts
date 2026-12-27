@@ -11,6 +11,7 @@ import { marklessThen, type Awaitable } from '../ssr-data/awaitable.ts';
 import { armRange, branchValues, flatCount, replaceArm } from './row-branch-mint.ts';
 import { marklessRowSlotReader, type RowSlotReader } from './row-slot-mint.ts';
 import {
+	asDrawn,
 	assertRowWidgetsResolved,
 	commitMintedRow,
 	enclosingWidgetsFor,
@@ -105,7 +106,7 @@ export function marklessRowArmMint(
 				}),
 			};
 			return marklessThen(
-				renderComponentRow({ ...bare, item: from[0], rowIndex: from[1], outer: from[2] }),
+				renderComponentRow({ ...bare, ...asDrawn(repeat, from, from[1]) }),
 				(before) =>
 					marklessThen(renderComponentRow(bare), (after) => [
 						before,
@@ -233,8 +234,8 @@ export function marklessRowArmMint(
 	};
 
 	// Page state and an item can move together and leave the same arm picked, which no patch then draws.
-	const rows: RowComponentMintApi['rows'] = (repeat, parent, live, served, registerRow) =>
-		marklessThen(mint.rows(repeat, parent, live, served, registerRow), (commit) => async () => {
+	const rows: RowComponentMintApi['rows'] = (repeat, parent, live, served, registerRow, painted) =>
+		marklessThen(mint.rows(repeat, parent, live, served, registerRow, painted), (commit) => async () => {
 			await commit();
 			for (const [rowKey, row] of live) {
 				swaps.get(row)?.();

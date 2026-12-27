@@ -2817,6 +2817,17 @@ export const errorCodes: Readonly<
 		allow: false,
 		load: () => import('./entries/MARKLESS_ROW_ITEM_MISSING.ts'),
 	},
+	MARKLESS_ROW_PROP_VALUES_REBUILD_UNAVAILABLE: {
+		description: 'A Markless build tooling error from @markless/bundler.',
+		internal: false,
+		guide: false,
+		before: false,
+		example: false,
+		why: false,
+		suggestion: false,
+		allow: false,
+		load: () => import('./entries/MARKLESS_ROW_PROP_VALUES_REBUILD_UNAVAILABLE.ts'),
+	},
 	MARKLESS_ROW_SKIP_REBUILD_UNAVAILABLE: {
 		description: 'A Markless build tooling warning from @markless/bundler.',
 		internal: false,

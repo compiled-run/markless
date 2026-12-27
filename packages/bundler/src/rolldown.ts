@@ -171,6 +171,12 @@ export function createMarklessRolldownPlugin(input: {
 		return false;
 	}
 
+	// Some compiled module of this build hands a component in a @for row a value that also reads page state.
+	function rowPropValues() {
+		for (const map of runtimeDemandMaps()) if (map?.rowPropValues) return true;
+		return false;
+	}
+
 	// Some compiled module of this build has attach on an element in a @for row.
 	function rowBehaviors() {
 		for (const manifest of state.moduleMetadata.symbolClaimManifests())
@@ -294,6 +300,7 @@ export function createMarklessRolldownPlugin(input: {
 			directCsrOnly,
 			joinedRepeatKeys,
 			nestedRowCollections,
+			rowPropValues,
 			rowBehaviors,
 			freshSharedSeeds,
 			unbuiltRows,

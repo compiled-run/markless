@@ -387,6 +387,7 @@ function rowExpressionPropKeys(input: PublicRenderModuleInput, componentName: st
 		template?.componentName !== componentName
 			? []
 			: [
+					...(template.propSlots ?? []),
 					...(template.branchSlots ?? []),
 					...[template, ...(template.branchSlots ?? []).flatMap((branch) => branch.arms)].flatMap((markup) => [
 						...(markup.textSlots ?? []),

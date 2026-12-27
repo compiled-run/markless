@@ -64,6 +64,8 @@ let armRows: typeof import('./resume-repeat-branch-arm.ts') | undefined;
 // Loaded only on a page with a list whose rows are not one element each.
 let rowRanges: typeof import('./fns/served-row-ranges.ts') | undefined;
 declare const __MARKLESS_ROW_BEHAVIORS__: boolean;
+// False when no component in a @for row is handed a value that also reads page state.
+declare const __MARKLESS_ROW_PROP_VALUES__: boolean;
 let rowBehaviors: typeof import('./fns/row-behaviors.ts') | undefined;
 const rowNodes = (row: ResumeRowRoot): ResumeDomNode[] =>
 	row.nodeType === 1 ? [row] : rowRanges!.rowRangeNodes(row);
@@ -258,7 +260,11 @@ export function wireKeyedRepeats(
 		const builds = repeat.rowTemplate ?? repeat.emptyArm ?? repeat.rowComponent,
 			cell = builds ? rowMintCell(input.graph) : undefined;
 		const stale = () => slotReadGroups(repeat).map((reads) => reads.some(painted.moved));
+		let paint: PaintSnapshot['moved'] | undefined;
 		const adopt = (rows: ReadonlyArray<ResumeDomNode>, from: ReadonlyArray<unknown>): void => {
+			// Rows taken over again show the page as it is now.
+			if ((typeof __MARKLESS_ROW_PROP_VALUES__ === 'undefined' || __MARKLESS_ROW_PROP_VALUES__) && repeat.rowTemplate?.propSlots)
+				paint = paint ? movedSincePaint(input.graph, [repeat]) : painted.moved;
 			const moved = slots.ready ? stale() : [];
 			rowRootsByKey.clear();
 			slots.values.clear();
@@ -348,16 +354,20 @@ export function wireKeyedRepeats(
 			if (!builds || repeat.lazy) return;
 			loading = readyMint();
 			// Rows adopted from these very items: a reconcile would only undo the browser's own edit, as in a contenteditable.
-			void loading
-				?.then(
-					(mint) =>
-						(!slots.moved &&
-							items.length &&
-							served.size === items.length &&
-							readKeyedRepeatCollection(input.graph, repeat) === items) ||
-						apply(mint),
-				)
-				.catch(() => {});
+			const applied = loading?.then(
+				(mint) =>
+					(!slots.moved &&
+						items.length &&
+						served.size === items.length &&
+						readKeyedRepeatCollection(input.graph, repeat) === items) ||
+					apply(mint),
+			);
+			void (typeof __MARKLESS_ROW_PROP_VALUES__ === 'undefined' || __MARKLESS_ROW_PROP_VALUES__
+				? applied?.then(async () => {
+						if (rowPropReads(repeat).some(painted.moved)) (await redraw())?.();
+					})
+				: applied
+			)?.catch(() => {});
 		};
 		// No gesture changes a fixed prop list, so its row code loads when idle.
 		const propCollection = !rowsChange && isProp(repeat.collectionGraphNodeId);
@@ -367,12 +377,30 @@ export function wireKeyedRepeats(
 		if (repeat.rowTemplate?.branchSlots && loading) armsWired.push(loading.catch(() => undefined));
 		let pending: ReturnType<NonNullable<RowMint['rows']>> | undefined;
 		const drawRows = (mint: RowMint) =>
-			mint.rows?.(repeat, parent, rowRootsByKey, served, registerRowEvents);
+			mint.rows?.(
+				repeat,
+				parent,
+				rowRootsByKey,
+				served,
+				registerRowEvents,
+				typeof __MARKLESS_ROW_PROP_VALUES__ === 'undefined' || __MARKLESS_ROW_PROP_VALUES__ ? paint?.values : undefined,
+			);
 		const settledMint = (): { mint?: RowMint } | undefined => {
 			if (!builds) return {};
 			if (!cell?.mint || !(slots.ready || slots.settled)) return;
 			if (repeat.rowComponent && typeof pending !== 'object') pending = drawRows(cell.mint);
 			if (!repeat.rowComponent || typeof pending === 'function') return cell;
+		};
+		// Placed as the pass's commit, so the rows land with the journal beside them.
+		const redraw = () => {
+			const settled = settledMint(),
+				held = pending;
+			pending = undefined;
+			if (settled) return () => (apply(settled.mint), (held as (() => Promise<void>) | undefined)?.());
+			return readyMint()?.then(async (mint) => {
+				const commit = await (held ?? drawRows(mint));
+				return () => (apply(mint), commit?.());
+			});
 		};
 		// Rows mint AT the write, so the handler's next statement sees them through an element() handle.
 		const observeWrites = input.graph.subscribeWrite?.({
@@ -401,11 +429,7 @@ export function wireKeyedRepeats(
 						id: `keyed-repeat:${repeat.id}:read:${at}`,
 						graphNodeId: read.graphNodeId,
 						path: read.path,
-						run() {
-							const settled = settledMint();
-							if (settled) return () => apply(settled.mint);
-							return readyMint()?.then((mint) => () => apply(mint));
-						},
+						run: redraw,
 					}),
 				);
 		input.storeContainerSubscription(
@@ -415,18 +439,7 @@ export function wireKeyedRepeats(
 				path: repeat.collectionPath,
 				run() {
 					validateOneRepeat(input.graph, repeat);
-					// Placed as the pass's commit, so the rows land with the journal beside them.
-					const settled = settledMint(),
-						held = pending;
-					pending = undefined;
-					if (settled)
-						return () => (apply(settled.mint), (held as (() => Promise<void>) | undefined)?.());
-					return (
-						readyMint()?.then(async (mint) => {
-							const commit = await (held ?? drawRows(mint));
-							return () => (apply(mint), commit?.());
-						}) ?? apply(undefined)
-					);
+					return redraw() ?? apply(undefined);
 				},
 			}),
 		);
@@ -787,13 +800,20 @@ function textOf(value: unknown) {
 }
 // Row code can arrive after a gesture's write, so a slot read is compared with the state its row was painted from.
 export function movedSincePaint(graph: Pick<RuntimeGraph, 'read'>, repeats: ReadonlyArray<ResumeKeyedRepeatRecord>) {
-	const text = ({ graphNodeId, path }: SlotRead) => {
+	const values: Array<readonly [SlotRead, unknown]> = [];
+	const kept = typeof __MARKLESS_ROW_PROP_VALUES__ === 'undefined' || __MARKLESS_ROW_PROP_VALUES__ ? new Set(repeats.flatMap(rowPropReads)) : undefined;
+	const text = (from: SlotRead) => {
 		try {
-			return textOf(graph.read(graphNodeId, path));
+			const value = graph.read(from.graphNodeId, from.path);
+			if ((typeof __MARKLESS_ROW_PROP_VALUES__ === 'undefined' || __MARKLESS_ROW_PROP_VALUES__) && kept!.delete(from))
+				values.push([from, itemCopy(value)]);
+			return textOf(value);
 		} catch {}
 	};
 	const served = new Map(repeats.flatMap(rowSlotReads).map((read) => [JSON.stringify(read), text(read)]));
-	return (read: SlotRead) => served.has(JSON.stringify(read)) && served.get(JSON.stringify(read)) !== text(read);
+	const moved: PaintSnapshot['moved'] = (read) => served.has(JSON.stringify(read)) && served.get(JSON.stringify(read)) !== text(read);
+	if (typeof __MARKLESS_ROW_PROP_VALUES__ === 'undefined' || __MARKLESS_ROW_PROP_VALUES__) moved.values = values;
+	return moved;
 }
 type SlotOwner = Pick<NonNullable<ResumeKeyedRepeatRecord['rowTemplate']>, 'textSlots' | 'attributeSlots'>;
 function templateSlots(repeat: ResumeKeyedRepeatRecord) {
@@ -814,6 +834,11 @@ function slotReadGroups(repeat: ResumeKeyedRepeatRecord): SlotRead[][] {
 		),
 	);
 }
-function rowSlotReads(repeat: ResumeKeyedRepeatRecord) {
-	return slotReadGroups(repeat).flat();
+function rowSlotReads(repeat: ResumeKeyedRepeatRecord): SlotRead[] {
+	return typeof __MARKLESS_ROW_PROP_VALUES__ === 'undefined' || __MARKLESS_ROW_PROP_VALUES__
+		? [...slotReadGroups(repeat).flat(), ...rowPropReads(repeat)]
+		: slotReadGroups(repeat).flat();
+}
+function rowPropReads(repeat: ResumeKeyedRepeatRecord): ReadonlyArray<SlotRead> {
+	return repeat.rowTemplate?.propSlots?.flatMap((slot) => slot.reads) ?? [];
 }

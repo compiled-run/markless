@@ -44,6 +44,7 @@ import { getFrameworkApiForCall } from './imports.ts';
 import { constantPropValue } from './constant-props.ts';
 import { repeatRowBindsName } from './collect-repeat.ts';
 import { readsRowItem, rowItemRead } from './row-item-read.ts';
+import { collectRowLocalReads } from './row-local-reads.ts';
 import { tagRenderedProp } from './prop-tag.ts';
 import { tagNamesValue, tagTarget } from './tag-target.ts';
 import { resolveSharedInstanceGraphPath } from './collect-shared.ts';
@@ -84,6 +85,7 @@ import {
 	bodyLocalReads,
 	collectDefinitionReads,
 	factoryHandlerSource,
+	holdsMarkupOrWrite,
 	inlineHandlerRenderLocals,
 	liftArmRenderLocalValue,
 	liftRenderLocalComposite,
@@ -628,13 +630,15 @@ function componentPropBindings(
 			!expression || expression.type === 'Identifier' || isFunctionNode(expression)
 				? 'first-value'
 				: bodyLocalReads(expression, state);
-		if (
+		const unrouted =
 			!literal.known &&
 			expression &&
 			name !== 'attach' &&
 			(locals === 'live' ||
-				readsUnroutedGraphCell(expression, state, scope, options, locals !== 'first-value'))
-		) {
+				readsUnroutedGraphCell(expression, state, scope, options, locals !== 'first-value'));
+		const rowFollows =
+			expression && !literal.known && !caught && name !== 'attach' ? rowFollowing(expression, state, unrouted === true) : undefined;
+		if (unrouted && !rowFollows) {
 			state.graph.diagnostics.push(
 				componentPropExpressionUnsupportedDiagnostic({
 					propName: name,
@@ -695,6 +699,7 @@ function componentPropBindings(
 			...(!rowRead && expression && readsRowItem(expression as Node, state)
 				? { readsRow: true as const }
 				: {}),
+			...(rowFollows ? { rowFollows } : {}),
 			...(fixedValue ? { fixedValue: true as const, ...fixedValue } : {}),
 			...(NATIVE_FACTS ? nativeExpressionOf(expression, state) : {}),
 			...(constant?.value.ok ? { buildTimeValue: { value: constant.value.value } } : {}),
@@ -705,6 +710,20 @@ function componentPropBindings(
 	}
 
 	return props;
+}
+
+/** The `@for` whose rows are drawn again when this value of theirs (`selectedId === item.id`) changes, if its record can say so. */
+function rowFollowing(
+	expression: Node,
+	state: WalkState,
+	readsState: boolean,
+): { readonly repeatId: string; readonly readsState?: true } | undefined {
+	const repeatId = state.currentKeyedRepeatScopeIds.at(-1);
+	if (!repeatId || (NATIVE_FACTS && state.nativeFacts)) return undefined;
+	if (rowItemRead(expression, state) || !readsRowItem(expression, state)) return undefined;
+	if (holdsFunctionValue(expression) || holdsMarkupOrWrite(expression)) return undefined;
+	collectRowLocalReads(expression, state, false);
+	return { repeatId, ...(readsState ? { readsState: true } : {}) };
 }
 
 const PROP_READ_OPTIONS: CompositeReadOptions = {

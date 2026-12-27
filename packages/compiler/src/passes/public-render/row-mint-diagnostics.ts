@@ -26,6 +26,7 @@ import {
 	mintableSlotValue,
 	resolveRowComponentMint,
 	rowBranchMints,
+	rowFollowedProps,
 	rowValueDecidedBy,
 	staleChildrenBranch,
 	stepsAfterNestedRows,
@@ -36,6 +37,7 @@ import {
 import { unplacedRowValue } from '../row-chunk-plan.ts';
 import { repeatRowsUnplaceable } from '../render-data/row-position.ts';
 import { rowRangeRefusal } from '../row-range.ts';
+import { componentPropExpressionUnsupportedDiagnostic } from '../semantic-graph/diagnostics.ts';
 import { staticTemplateReadDiagnostic } from '../state-lowering.ts';
 import {
 	joinDeciders,
@@ -89,6 +91,18 @@ export function collectKeyedRepeatRowMintDiagnostics(input: {
 		const repeat = pairedRepeat(node, input.semanticGraph, input.source, paired);
 		if (!repeat) return;
 		paired.add(repeat.id);
+		const followed = input.records?.find((candidate) => candidate.id === repeat.id)?.rowTemplate?.propSlots;
+		for (const { edge, prop } of rowFollowedProps(input.semanticGraph, repeat.id))
+			if (prop.rowFollows!.readsState && !followed?.some((slot) => slot.source === prop.source))
+				diagnostics.push(
+					componentPropExpressionUnsupportedDiagnostic({
+						propName: prop.name,
+						source: prop.source,
+						childComponentName: edge.childComponentName,
+						node: prop.sourceSpan ?? node,
+						filename: input.filename,
+					}),
+				);
 		// A list nothing can change never builds or moves a row; one decided by props is checked against every caller.
 		const shapeDecidedBy = rowsDecidedBy(repeat, input.semanticGraph);
 		if (

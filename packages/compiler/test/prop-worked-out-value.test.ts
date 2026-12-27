@@ -62,6 +62,6 @@ for (const [where, place] of places) {
 }
 
 for (const prop of ['name + box.id', '{ name, box: box.id }', 'label(box.id)'])
-	test(`in a row, value={${prop}} mixes the row's item with outside state, so it stops the build`, async () => {
+	test(`in a row, value={${prop}} mixes the row's item with outside state; a child whose module was not read cannot be drawn again, so it stops the build`, async () => {
 		expect((await compile(prop, places[1][1])).errors).toEqual(['MARKLESS_COMPONENT_PROP_EXPRESSION_UNSUPPORTED']);
 	});

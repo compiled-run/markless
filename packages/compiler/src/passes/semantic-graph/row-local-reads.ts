@@ -18,7 +18,7 @@ import type { WalkState } from './types.ts';
  * behind it: its definition's reads plus those of every local that definition
  * names, so a helper, a helper chain or a factory's closure wakes the row.
  */
-export function collectRowLocalReads(expression: Node, state: WalkState): void {
+export function collectRowLocalReads(expression: Node, state: WalkState, report = true): void {
 	const componentName = state.currentComponentName;
 	if (state.currentKeyedRepeatScopeIds.length === 0 || !componentName) return;
 	if (state.currentSharedDefinitionId) return;
@@ -34,7 +34,7 @@ export function collectRowLocalReads(expression: Node, state: WalkState): void {
 			reads: unique(reads),
 			...(unfollowed ? { unfollowed: true as const } : {}),
 		});
-		if (unfollowed)
+		if (unfollowed && report)
 			state.graph.diagnostics.push(
 				rowValueLocalUnfollowedDiagnostic({
 					localName: unfollowed,

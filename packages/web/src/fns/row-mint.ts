@@ -432,7 +432,7 @@ export type AttributableNode = ResumeDomNode &
 		selected?: unknown;
 		value?: unknown;
 	};
-function readPath(value: unknown, path: ReadonlyArray<string>): unknown {
+export function readPath(value: unknown, path: ReadonlyArray<string>): unknown {
 	let cursor = value as Record<string, unknown> | null | undefined;
 	for (const key of path) {
 		if (cursor == null) return undefined;
