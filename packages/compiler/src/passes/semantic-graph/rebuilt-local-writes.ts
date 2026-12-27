@@ -1,7 +1,7 @@
 import { walk, type Identifier, type Node, type ObjectExpression } from '@markless/yuku/yuku';
 import { is } from '@markless/yuku/yuku/utils';
 import { getIdentifierName, staticKey } from '../../ast/nodes.ts';
-import { COPYING_METHODS } from './write-through-locals.ts';
+import { COPYING_METHODS } from './array-methods.ts';
 
 // A body const a handler reads is rebuilt from its definition for every run, so any change made to it is lost.
 // Fail closed: a method is a read only when the receiver's kind is known and the method is on that kind's read list.
