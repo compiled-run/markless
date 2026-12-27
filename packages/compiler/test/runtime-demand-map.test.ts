@@ -1018,6 +1018,31 @@ test('a click names no update of a text that reads only module constants', async
 	expect(updates.filter((symbol) => symbolIds.includes(symbol.symbolId))).toHaveLength(1);
 });
 
+test('a click that opens an @if names the values shown in it, also one that reads only module constants', async () => {
+	const { compileTsrxModule } = await import('../src/index.ts');
+	const result = await compileTsrxModule({
+		filename: '/workspace/src/Bill.tsui',
+		symbols: [],
+		source: `
+			import { computed, state } from '@markless/core';
+			import { art } from './art.ts';
+			export default function Bill() @{
+				let open = state(false);
+				let price = state(2);
+				const total = computed(() => price * 3);
+				<main><button onClick={() => (open = !open)}>Open</button>@if (open) { <p title={art.ink}>{total}</p> }</main>
+			}
+		`,
+	});
+	const map = result.runtimeDemandMaps.prerender;
+	const { symbolIds } = map.actions.find((action) => action.eventName === 'click')!.firstUse as {
+		readonly symbolIds: ReadonlyArray<string>;
+	};
+	const derives = result.protocolState.computed.flatMap((node) => node.deriveSymbolId ?? []);
+	expect(derives).toHaveLength(2);
+	expect(symbolIds).toEqual(expect.arrayContaining(derives));
+});
+
 // A row rooted by a component, or an arm that runs one, renders records its own component declared in this
 // module, so this module's view enumerates them; an imported child's records are its own module's map.
 test.each([
