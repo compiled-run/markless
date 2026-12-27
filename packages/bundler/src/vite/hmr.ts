@@ -59,7 +59,7 @@ interface ViteHmrOptions {
 	invalidSourceRecheckMs?: number;
 	// Both come from the host that routes pages; without them every edit reloads every open page.
 	isPage?: (moduleId: string) => boolean;
-	pageForUrl?: (url: string) => string | undefined;
+	pageForUrl?: (url: string) => string | undefined | Promise<string | undefined>;
 }
 
 // The root-relative page module ids one edit reached, or every page.
@@ -222,13 +222,13 @@ export function createViteHmr(options: ViteHmrOptions) {
 	}
 
 	// A page reports the edit count it was served after and its URL; it is stale when a later edit reached it.
-	function servedPageIsStale(data: { reloads?: unknown; href?: unknown } | undefined) {
+	async function servedPageIsStale(data: { reloads?: unknown; href?: unknown } | undefined) {
 		const since = typeof data?.reloads === 'number' ? data.reloads : edits.length;
 		const later = edits.slice(Math.max(0, since));
 		if (later.length === 0) return false;
 		const page =
 			typeof data?.href === 'string' && options.pageForUrl
-				? options.pageForUrl(data.href)
+				? await options.pageForUrl(data.href)
 				: undefined;
 		return later.some((pages) => pages === 'all' || page === undefined || pages.has(page));
 	}
@@ -516,8 +516,8 @@ export function createViteHmr(options: ViteHmrOptions) {
 				});
 				nextServer.environments?.[options.clientEnvironment]?.hot?.on?.(
 					MARKLESS_DEV_RELOADS_EVENT,
-					(data: { reloads?: unknown; href?: unknown } | undefined, client) => {
-						if (servedPageIsStale(data)) client.send({ type: 'full-reload' });
+					async (data: { reloads?: unknown; href?: unknown } | undefined, client) => {
+						if (await servedPageIsStale(data)) client.send({ type: 'full-reload' });
 					},
 				);
 			}

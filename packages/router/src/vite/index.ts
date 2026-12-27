@@ -1,5 +1,3 @@
-import { existsSync, readdirSync } from 'node:fs';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { nitro } from 'nitro/vite';
 import { dirname, isAbsolute, join, normalize, relative, resolve } from 'pathe';
 import {
@@ -54,6 +52,9 @@ import {
 	marklessBuildManifestPath,
 	MARKLESS_IMPORT_MAP_ASSET,
 	importMapScript,
+	listFiles,
+	readTextFiles,
+	writeFiles,
 } from '@markless/bundler/rolldown';
 import { markFrameworkPlugins } from '@markless/bundler/vite';
 import { DOCUMENT_FILE, PAGE_ENDING_PATTERN, PAGE_FILE } from '../page-files.ts';
@@ -385,7 +386,7 @@ function devPageForUrlPlugin(options: MarklessRouterOptions): Plugin {
 				| {
 						api: {
 							declarePageForUrl(
-								pageForUrl: (url: string) => string | undefined,
+								pageForUrl: (url: string) => Promise<string | undefined>,
 							): void;
 						};
 				  }
@@ -397,26 +398,22 @@ function devPageForUrlPlugin(options: MarklessRouterOptions): Plugin {
 	};
 }
 
-function devPageForUrl(
+async function devPageForUrl(
 	root: string,
 	base: string,
 	mode: MarklessRouterOptions['mode'],
 	href: string,
-): string | undefined {
+): Promise<string | undefined> {
 	let url: URL;
 	try {
 		url = new URL(href);
 	} catch {
 		return undefined;
 	}
-	const pagesDir = join(root, 'pages');
-	if (!existsSync(pagesDir)) return undefined;
-	const fileIds = readdirSync(pagesDir, { recursive: true, encoding: 'utf8' }).map((file) =>
-		join('pages', file),
-	);
 	let manifest: ReturnType<typeof buildRouteManifestFromFileIds>;
 	try {
-		manifest = buildRouteManifestFromFileIds(fileIds);
+		const files = await listFiles(join(root, 'pages'));
+		manifest = buildRouteManifestFromFileIds(files.map((file) => join('pages', file)));
 	} catch {
 		return undefined;
 	}
@@ -444,7 +441,7 @@ function devSourceModuleRequestPlugin(): Plugin {
 			root = config.root;
 		},
 		configureServer(server) {
-			server.middlewares.use((req, _res, next) => {
+			server.middlewares.use(async (req, _res, next) => {
 				const url = req.url ?? '';
 				const queryIndex = url.indexOf('?');
 				const pathname = queryIndex === -1 ? url : url.slice(0, queryIndex);
@@ -452,10 +449,16 @@ function devSourceModuleRequestPlugin(): Plugin {
 				if (
 					root !== '' &&
 					PAGE_ENDING.test(pathname) &&
-					/(?:^|&)(?:import(?:=|&|$)|markless-)/.test(query) &&
-					existsSync(join(root, decodePath(pathname)))
+					/(?:^|&)(?:import(?:=|&|$)|markless-)/.test(query)
 				) {
-					req.url = `/@fs${join(root, decodePath(pathname))}?${query}`;
+					const file = join(root, decodePath(pathname));
+					try {
+						if (await server.environments.client.pluginContainer.resolveId(file))
+							req.url = `/@fs${file}?${query}`;
+					} catch (error) {
+						next(error);
+						return;
+					}
 				}
 				next();
 			});
@@ -661,10 +664,7 @@ function routerConfigPlugin(
 			routePreloads.importMap = manifest.importMap;
 			routePreloads.compiledRecords =
 				clientBuildFact(MARKLESS_COMPILED_RECORDS) ??
-				(await readFile(
-					marklessBuildManifestPath(clientOutDir, MARKLESS_COMPILED_RECORDS),
-					'utf8',
-				).catch(() => undefined));
+				(await textOf(marklessBuildManifestPath(clientOutDir, MARKLESS_COMPILED_RECORDS)));
 			// Every component's module holds records; only these routes' pages name any.
 			const naming = routePreloads.compiledRecords
 				? (JSON.parse(routePreloads.compiledRecords) as CompiledRecordsAsset).routes
@@ -1369,13 +1369,17 @@ function stylesheetModules(state: RoutePreloadState) {
 	return table;
 }
 
+async function textOf(file: string): Promise<string | undefined> {
+	return (await readTextFiles([file])).get(file);
+}
+
 async function routerOptionsSource(
 	options: MarklessRouterOptions,
 	root: string,
 	watch: (file: string) => void,
 ): Promise<string> {
 	const documentFile = join(root, DOCUMENT_FILE);
-	const documentSource = await readFile(documentFile, 'utf8').catch(() => undefined);
+	const documentSource = await textOf(documentFile);
 	// Vite fails a module that watches a file the app does not have.
 	if (documentSource !== undefined) watch(documentFile);
 	const handlerError = documentHandlerError(documentSource, documentFile);
@@ -1446,9 +1450,7 @@ function linkBridgeFilesPlugin(
 					throw new Error(
 						'Markless Router built its server entry before its navigation entry.',
 					);
-				const documentSource = await readFile(join(root, DOCUMENT_FILE), 'utf8').catch(
-					() => undefined,
-				);
+				const documentSource = await textOf(join(root, DOCUMENT_FILE));
 				const headTexts = documentHeadCarriesText(documentSource);
 				const records = Object.keys(routePreloads.routes.records ?? {}).length > 0;
 				const built = routerLinkBridgeModules({
@@ -1481,11 +1483,10 @@ function linkBridgeFilesPlugin(
 		async writeBundle() {
 			if (this.environment?.name !== 'ssr' || modules.length === 0) return;
 			const prefix = base.replace(/\/?$/, '/');
-			for (const module of modules) {
-				const file = join(clientOutDir, module.path.slice(prefix.length));
-				await mkdir(dirname(file), { recursive: true });
-				await writeFile(file, module.source, 'utf8');
-			}
+			await writeFiles(
+				clientOutDir,
+				new Map(modules.map((module) => [module.path.slice(prefix.length), module.source])),
+			);
 		},
 	};
 }
@@ -1736,9 +1737,17 @@ async function clientStylesheetSources(
 	base: string,
 	hrefs: readonly string[],
 ): Promise<Record<string, string>> {
+	const files = new Map(
+		hrefs.map((href) => [href, join(clientOutDir, clientAssetFileName(href, base))]),
+	);
+	const texts = await readTextFiles([...files.values()]);
 	const sources: Record<string, string> = {};
-	for (const href of new Set(hrefs))
-		sources[href] = await readFile(join(clientOutDir, clientAssetFileName(href, base)), 'utf8');
+	for (const [href, file] of files) {
+		const text = texts.get(file);
+		if (text === undefined)
+			throw new Error(`Markless Router: the client build has no stylesheet ${file}.`);
+		sources[href] = text;
+	}
 	return sources;
 }
 
