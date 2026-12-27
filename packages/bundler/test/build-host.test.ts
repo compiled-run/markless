@@ -98,6 +98,8 @@ test('the runtime host answers for a disk, and a missing file or folder is an or
 	expect(runtimeHost.readText(join(folder, 'b.ts'))).toBe('text');
 	expect(runtimeHost.readText(join(folder, 'a.ts'))).toBe('');
 	expect(runtimeHost.list(folder)).toEqual(['a.ts', 'b.ts', 'inner']);
+	// How a plugin names a module of its own.
+	expect(runtimeHost.isFile('\0page.tsui')).toBe(false);
 	expect(runtimeHost.isFile(join(folder, 'inner'))).toBe(false);
 	for (const missing of [join(folder, 'none.ts'), join(folder, 'b.ts/under-a-file')]) {
 		expect(runtimeHost.isFile(missing)).toBe(false);

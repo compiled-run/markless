@@ -1,4 +1,6 @@
 import { optimizedDepsToInclude } from '@markless/bundler/preload';
+import { refuseMissingImports } from '@markless/bundler/rolldown';
+import { importSpecifierSpans, type SourceSpan } from '@markless/compiler';
 import { isMarklessSourceFile, refuseOldEnding } from '@markless/compiler/source-files';
 import { toHtml } from 'hast-util-to-html';
 import type { Plugin } from 'vite';
@@ -40,6 +42,7 @@ type LiteralInstanceRecorder = (
 
 export function mdxTransformPlugin(): Plugin {
 	let recordInstances: LiteralInstanceRecorder | undefined;
+	let root: string | undefined;
 	return {
 		name: 'markless-router:mdx',
 		enforce: 'pre',
@@ -49,6 +52,7 @@ export function mdxTransformPlugin(): Plugin {
 			return include.length > 0 ? { optimizeDeps: { include } } : undefined;
 		},
 		configResolved(config) {
+			root = config.root;
 			const markless = config.plugins.find(
 				(plugin) =>
 					typeof (plugin as { api?: { recordLiteralComponentInstances?: unknown } }).api
@@ -64,6 +68,15 @@ export function mdxTransformPlugin(): Plugin {
 					return;
 				}
 				const route = parseMdxRoute(code, id);
+				const filename = decodePath(parseURL(id).pathname);
+				await refuseMissingImports({
+					filename,
+					source: code,
+					root,
+					specifiers: route.specifiers.keys(),
+					spans: () => mdxImportSpans(code, filename, route.specifiers),
+					resolve: (specifier) => this.resolve(specifier, id, { skipSelf: true }),
+				});
 				// An MDX page passes only literals, so the bundler can tell which arms each component it renders shows.
 				if (recordInstances) {
 					const instances = [];
@@ -75,7 +88,7 @@ export function mdxTransformPlugin(): Plugin {
 							props: Object.fromEntries(component.props.map((prop) => [prop.name, prop.value])),
 						});
 					}
-					recordInstances(decodePath(parseURL(id).pathname), instances);
+					recordInstances(filename, instances);
 				}
 
 				return {
@@ -119,6 +132,8 @@ export async function transformMdxRoute(
 
 type MdxRoute = {
 	readonly imports: ReadonlyArray<string>;
+	/** Each imported file, with the import lines that first name it. */
+	readonly specifiers: ReadonlyMap<string, string>;
 	readonly components: ReadonlyArray<MdxComponent>;
 	readonly parts: ReadonlyArray<MdxPart>;
 };
@@ -277,6 +292,7 @@ function isMdxFile(id: string) {
 
 function parseMdxRoute(source: string, id: string): MdxRoute {
 	const imports: string[] = [];
+	const specifiers = new Map<string, string>();
 	const importedComponents = new Map<string, MdxImportedComponent>();
 	const components: MdxComponent[] = [];
 
@@ -292,7 +308,18 @@ function parseMdxRoute(source: string, id: string): MdxRoute {
 						`Markless Router MDX could not parse the import at ${placeAfter(source.slice(0, Math.max(0, source.indexOf(node.value))), id)}. Write it as \`import Name from './name.tsui';\`, on a line of its own.`,
 					);
 				}
-				for (const imported of tsrxImportsFromProgram(program, id)) {
+				const placeOf = (specifier: string) =>
+					placeAfter(
+						source.slice(
+							0,
+							Math.max(0, source.indexOf(node.value)) +
+								(importSpecifierSpans(node.value, 'imports.ts').get(specifier)?.start ?? 0),
+						),
+						id,
+					);
+				for (const imported of tsrxImportsFromProgram(program, id, placeOf)) {
+					if (!specifiers.has(imported.specifier))
+						specifiers.set(imported.specifier, node.value);
 					if (!importedComponents.has(imported.localName)) {
 						importedComponents.set(imported.localName, imported);
 						imports.push(
@@ -320,7 +347,23 @@ function parseMdxRoute(source: string, id: string): MdxRoute {
 		importedComponents,
 	});
 
-	return { imports, components, parts };
+	return { imports, specifiers, components, parts };
+}
+
+function mdxImportSpans(
+	source: string,
+	filename: string,
+	specifiers: MdxRoute['specifiers'],
+): ReadonlyMap<string, SourceSpan> {
+	return new Map(
+		[...specifiers].flatMap(([specifier, lines]) => {
+			const span = importSpecifierSpans(lines, 'imports.ts').get(specifier);
+			const from = source.indexOf(lines);
+			return span && from !== -1
+				? [[specifier, { filename, start: from + span.start, end: from + span.end }] as const]
+				: [];
+		}),
+	);
 }
 
 /** `file:line:column` of the character that follows `before` in the page `id`. */
@@ -345,7 +388,11 @@ function mdxHandle(source: string, id: string) {
 	}
 }
 
-function tsrxImportsFromProgram(program: EstreeProgram, id: string): MdxImportedComponent[] {
+function tsrxImportsFromProgram(
+	program: EstreeProgram,
+	id: string,
+	placeOf: (specifier: string) => string,
+): MdxImportedComponent[] {
 	const imports: MdxImportedComponent[] = [];
 	for (const statement of program.body) {
 		if (statement.type !== 'ImportDeclaration') {
@@ -362,8 +409,13 @@ function tsrxImportsFromProgram(program: EstreeProgram, id: string): MdxImported
 
 		if (typeof specifier === 'string') refuseOldEnding(specifier);
 		if (typeof specifier !== 'string' || !isMarklessSourceFile(specifier)) {
+			const place = typeof specifier === 'string' ? placeOf(specifier) : id;
+			const ending =
+				typeof specifier === 'string' && !extname(specifier)
+					? ` An import of a .tsui file needs the ending: write ${JSON.stringify(`${specifier}.tsui`)}.`
+					: '';
 			throw new Error(
-				`Markless Router MDX currently supports default imports from .tsui files only: ${id}`,
+				`Markless Router MDX currently supports default imports from .tsui files only: ${place}.${ending}`,
 			);
 		}
 		if (!defaultImport || statement.specifiers.length !== 1) {

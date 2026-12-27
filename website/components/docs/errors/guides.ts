@@ -596,6 +596,11 @@ export const guides: Readonly<Record<string, GuideSource>> = {
 		what: 'Markless could not read this file. The text after "reported:" names the problem.',
 		how: 'Fix the syntax at the line in the message. The page on [reading a .tsui file](/start/reading-tsui) shows the rules.',
 	},
+	MARKLESS_IMPORT_NOT_FOUND: {
+		summary: 'An import names a file that is not there.',
+		what: 'A file imports another file of the project by a path that leads to no file. The message names the importing file, the line and, when one is close, the file you may have meant.',
+		how: 'Correct the path in the import. An import of a `.tsui` file needs the ending: `./card.tsui`, not `./card`. Upper and lower case count too, on some computers and not on others.',
+	},
 	MARKLESS_TSRX_FILE_UNSUPPORTED: {
 		summary: 'A file still ends in .tsrx. Markless files end in .tsui.',
 		what: 'Markless reads `.tsui` files. The file in the message has the ending they had before, so the dev server, the build and the type check stop at it. The syntax inside the file is the same.',

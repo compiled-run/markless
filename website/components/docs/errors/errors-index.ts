@@ -2,8 +2,8 @@
 import type { ErrorIndex } from './types.ts';
 
 export const errorIndex: ErrorIndex = {
-	total: 377,
-	guided: 69,
+	total: 378,
+	guided: 70,
 	groups: [
 		{
 			area: 'state',
@@ -1578,6 +1578,14 @@ export const errorIndex: ErrorIndex = {
 					kind: 'build error',
 					guided: true,
 					words: 'a server env value reaches the browser markless_server_in_browser code the browser loads reads a server env value or imports an env file.',
+				},
+				{
+					code: 'MARKLESS_IMPORT_NOT_FOUND',
+					title: 'An import leads to no file',
+					chip: 'error',
+					kind: 'build error',
+					guided: true,
+					words: 'an import leads to no file markless_import_not_found an import names a file that is not there.',
 				},
 				{
 					code: 'MARKLESS_ALLOW_ERROR_UNSUPPRESSIBLE',

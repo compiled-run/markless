@@ -1,4 +1,4 @@
-import { NavButton } from './src/parts.tsui';
+import { NavButton } from '../src/parts.tsui';
 
 export default function Misplaced() @{
 	<section data-page="misplaced">
