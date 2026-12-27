@@ -60,8 +60,7 @@ export function CodeTabs({ panes, children }: { readonly panes: readonly CodePan
 	}
 
 	/* The strip and the page clip what is outside them. */
-	.tab:focus-visible,
-	.pane:focus-visible { outline-offset: -0.375rem; --focus-gap: var(--focus-gap-inside); }
+	.tab:focus-visible { outline-offset: -0.375rem; --focus-gap: var(--focus-gap-inside); }
 
 	.tab + .tab {
 		margin-inline-start: -0.3rem;
@@ -161,6 +160,8 @@ export default function CodeFiles({ panes }: { readonly panes: readonly CodePane
 		flex: 1;
 		min-height: 0;
 	}
+
+	.pane:focus-visible { outline-offset: -0.375rem; --focus-gap: var(--focus-gap-inside); }
 
 	.pane[hidden] {
 		display: none;

@@ -168,6 +168,11 @@ export function aim(
 	height: 100%;
 }
 
+.chalk-alley .roof:focus-visible {
+	outline-offset: -0.375rem;
+	--focus-gap: var(--focus-gap-inside);
+}
+
 /* Feet on the left roof, or 14 up on the right. */
 .chalk-alley :is(.kid, .chalk) {
 	--roof: clamp(0, (var(--x) - 100) * 99, 1);
