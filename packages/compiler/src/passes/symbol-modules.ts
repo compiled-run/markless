@@ -31,6 +31,7 @@ import {
 	protocolGlobalEvent,
 } from '@markless/serializer/protocol-global-events';
 import type {
+	PlainExportsArtifact,
 	ArmEscalationCandidate,
 	PropDecidedBranch,
 	CaptureSlot,
@@ -93,6 +94,7 @@ import {
 } from '../ast/nodes.ts';
 import { patternIdentifiers } from '../ast/patterns.ts';
 import { analyzeModule, unresolvedReferences, type AnalyzedModule } from '../js-ast.ts';
+import { changesModuleScope, keptModuleScopeNames, moduleScopeExports } from './module-scope-kept.ts';
 import {
 	asyncComputedGraphNodeIds,
 	mayComeFromLoadedValue,
@@ -110,7 +112,6 @@ import {
 	type CarriedForeignScope,
 	type ForeignScopeRefusal,
 } from './foreign-scope.ts';
-import { isClassInstanceValue } from './semantic-graph/collect-state.ts';
 import { memberReadPath } from './semantic-graph/composite-reads.ts';
 import { asyncRunnerScopeNames } from './capture-semantics.ts';
 import { componentsSeedingShared, componentsWithLiveShared, componentsWithRows, componentsWithWidgets } from './semantic-graph/idle-records.ts';
@@ -238,7 +239,6 @@ export function callerOpenedBranches(
 }
 
 export function emitSymbolModules(input: SymbolModulesInput): SymbolModulesArtifact {
-	const moduleDeclarations = sourceModuleScopeLines(input.source);
 	const liveSettledReads = valuesChangingBetweenSettles(input.semanticGraph);
 	const localNamesBySymbol = rowLocalNamesBySymbol(
 		input.renderData,
@@ -315,8 +315,8 @@ export function emitSymbolModules(input: SymbolModulesInput): SymbolModulesArtif
 	const sourceFileName = input.source?.filename ?? 'markless-module.tsui';
 	const authoredSource = input.source?.source ?? '';
 	const timerGlobals = quietTurnGlobals(input.source);
-	const emittedModules: GeneratedSymbolModule[] = input.symbolResolver.symbols.flatMap(
-		(symbol) => {
+	const emitModules = (moduleDeclarations: readonly string[]): GeneratedSymbolModule[] =>
+		input.symbolResolver.symbols.flatMap((symbol) => {
 			if (unsupportedCaptureSymbolIds.has(symbol.id)) return [];
 			if (symbol.kind === 'branch-update') {
 				const arms = branchArms.armsBySite.get(symbol.branchSiteId);
@@ -379,8 +379,8 @@ export function emitSymbolModules(input: SymbolModulesInput): SymbolModulesArtif
 				sourceFileName,
 				timerGlobals,
 			);
-		},
-	);
+		});
+	const { modules: emittedModules, moduleScope } = withOneModuleScope(input, emitModules);
 
 	const foreignScope = foreignFactoryScopeCarry(input, emittedModules, captureSlotsBySymbol);
 	const modules = foreignScope.modules;
@@ -390,6 +390,7 @@ export function emitSymbolModules(input: SymbolModulesInput): SymbolModulesArtif
 	return {
 		passId: 'symbol-modules',
 		modules,
+		...(moduleScope ? { moduleScope } : {}),
 		...(branchArms.escalationCandidates.length > 0
 			? { armEscalationCandidates: branchArms.escalationCandidates }
 			: {}),
@@ -407,7 +408,6 @@ export function emitSymbolModules(input: SymbolModulesInput): SymbolModulesArtif
 			...withoutAcceptedArmRefusals(branchArms.diagnostics, escalated),
 			...unaddressableElementDiagnostics(input),
 			...foreignScope.diagnostics,
-			...divergentModuleInstanceCarries(modules).map(divergentModuleInstanceDiagnostic),
 			...sharedResolvingExportedFunctions(input.source).map(
 				sharedInstanceExportedFunctionDiagnostic,
 			),
@@ -417,7 +417,11 @@ export function emitSymbolModules(input: SymbolModulesInput): SymbolModulesArtif
 				graphBindingLocalNames(input.semanticGraph),
 				sharedInstanceLocalNames(input.semanticGraph),
 				localNamesBySymbol,
-				sourceModuleScopeDeclaredNames(input.source),
+				new Set(
+					[...sourceModuleScopeDeclaredNames(input.source)].filter(
+						(name) => !moduleScope?.names.some((entry) => entry.localName === name),
+					),
+				),
 				new Set(
 					(input.semanticGraph?.moduleImports ?? []).map(
 						(moduleImport) => moduleImport.localName,
@@ -436,6 +440,60 @@ export function emitSymbolModules(input: SymbolModulesInput): SymbolModulesArtif
 				)
 				.map(unresolvedGraphReferenceDiagnostic),
 		],
+	};
+}
+
+/**
+ * Each symbol module is loaded on its own and copies the declarations it names.
+ * Where a copy would drift from the others, all of them import one module instead.
+ */
+function withOneModuleScope(
+	input: SymbolModulesInput,
+	emitModules: (moduleDeclarations: readonly string[]) => GeneratedSymbolModule[],
+): {
+	readonly modules: GeneratedSymbolModule[];
+	readonly moduleScope?: PlainExportsArtifact;
+} {
+	const { source } = input;
+	const lines = sourceModuleScopeLines(source);
+	const copied = () => ({ modules: emitModules(lines) });
+	if (!source || lines.length === 0 || !changesModuleScope(source.source, source.filename))
+		return copied();
+	const declarations = moduleScopeDeclarations(source.source, source.filename);
+	const freeNames = (module: GeneratedSymbolModule) =>
+		new Set(
+			unresolvedReferences(analyzeModule(module.source, { path: 'symbol.ts' })).flatMap(
+				(reference) => (reference.inTypePosition ? [] : [reference.name]),
+			),
+		);
+	const exported = new Set(
+		input.publicRenderModule?.plainExports?.names.map((entry) => entry.localName) ?? [],
+	);
+	const kept = keptModuleScopeNames(
+		source.source,
+		source.filename,
+		emitModules([]).map(freeNames),
+		exported,
+	);
+	if (kept.size === 0) return copied();
+	const used = new Set([...exported].filter((name) => kept.has(name)));
+	const modules = emitModules(
+		declarations.flatMap((declaration) =>
+			declaration.names.some((name) => kept.has(name)) ? [] : [declaration.source],
+		),
+	).map((module) => {
+		const names = [...freeNames(module)].filter((name) => kept.has(name));
+		for (const name of names) used.add(name);
+		return names.length > 0 ? { ...module, moduleScopeNames: names } : module;
+	});
+	return {
+		modules,
+		moduleScope: moduleScopeExports(
+			source.source,
+			source.filename,
+			input.semanticGraph?.moduleImports ?? [],
+			[...used].map((name) => ({ exportName: name, localName: name })),
+		),
 	};
 }
 
@@ -743,50 +801,6 @@ function foreignFactoryScopeDiagnostic(
 	};
 }
 
-// ---------------------------------------------------------------------------
-// One authored instance, one instance per handler module.
-//
-// A handler symbol module is fetched and evaluated on its own, so a same-file
-// module-scope declaration the handler still names is copied into every handler
-// module that names it. With one handler that is exactly the intent — the
-// instance is built browser-side, inside the module that uses it. With two it
-// stops being one instance: each module runs its own `new`, and whatever the
-// methods accumulate diverges with nothing to say so.
-//
-// The carry is read back off the modules that were actually emitted rather than
-// recorded during emission, so what this reports is what shipped. The fact and
-// the refusal are deliberately separate: `divergentModuleInstanceCarries` is the
-// measurement, `divergentModuleInstanceDiagnostic` is the current policy on it.
-// Relaxing refusal to recording is swapping the second, not rewriting the first.
-// ---------------------------------------------------------------------------
-
-// This pass owns the code; readers import it rather than restating the string.
-export const MODULE_INSTANCE_DIVERGENT_HANDLERS_CODE =
-	'MARKLESS_MODULE_INSTANCE_DIVERGENT_HANDLERS' as const;
-
-type DivergentModuleInstance = {
-	readonly name: string;
-	readonly symbolIds: ReadonlyArray<string>;
-};
-
-function divergentModuleInstanceCarries(
-	modules: ReadonlyArray<GeneratedSymbolModule>,
-): ReadonlyArray<DivergentModuleInstance> {
-	const symbolIdsByName = new Map<string, string[]>();
-	for (const emitted of modules) {
-		if (emitted.kind !== 'event-handler' && emitted.kind !== 'callback-prop') continue;
-		for (const name of moduleScopeInstanceNames(emitted)) {
-			const seen = symbolIdsByName.get(name);
-			if (seen) seen.push(emitted.symbolId);
-			else symbolIdsByName.set(name, [emitted.symbolId]);
-		}
-	}
-
-	return [...symbolIdsByName]
-		.filter(([, symbolIds]) => symbolIds.length > 1)
-		.map(([name, symbolIds]) => ({ name, symbolIds }));
-}
-
 const printedModules = new WeakMap<GeneratedSymbolModule, AnalyzedModule | null>();
 
 /** A module this pass printed, analyzed once: as TypeScript when a method inlined into it kept its annotations, null when it cannot be read back. */
@@ -804,49 +818,6 @@ function printedModule(emitted: GeneratedSymbolModule): AnalyzedModule | null {
 	return read;
 }
 
-const moduleScopeInstanceNamesMemo = createSourceMemo<ReadonlyArray<string>>(2048);
-
-/** Module-scope bindings this emitted module initializes with a class instance. */
-function moduleScopeInstanceNames(emitted: GeneratedSymbolModule): ReadonlyArray<string> {
-	return moduleScopeInstanceNamesMemo('', emitted.source, () =>
-		collectModuleScopeInstanceNames(emitted),
-	);
-}
-
-function collectModuleScopeInstanceNames(emitted: GeneratedSymbolModule): ReadonlyArray<string> {
-	return (printedModule(emitted)?.program.body ?? []).flatMap((statement) =>
-		statement.type === 'VariableDeclaration'
-			? statement.declarations.flatMap(({ id, init }) =>
-					id.type === 'Identifier' && init && isClassInstanceValue(init) ? [id.name] : [],
-				)
-			: [],
-	);
-}
-
-function divergentModuleInstanceDiagnostic(
-	carry: DivergentModuleInstance,
-): SymbolModulesDiagnostic {
-	return {
-		code: MODULE_INSTANCE_DIVERGENT_HANDLERS_CODE,
-		severity: 'error',
-		phase: 'public-render',
-		passId: 'symbol-modules',
-		artifactKeys: ['symbolModules'],
-		title: 'This module-scope instance would become one instance per handler',
-		message: `Module-scope instance "${carry.name}" is carried into ${carry.symbolIds.length} handler modules (${carry.symbolIds.join(', ')}). Each of those modules runs its own constructor, so they hold ${carry.symbolIds.length} separate instances and anything one of them records is invisible to the others.`,
-		why: 'Every handler symbol module is loaded on its own when its handler first fires, so a declaration in the authoring file has to be copied into each one that names it. One handler gets the intended browser-side instance. Two or more get a copy each, and nothing at runtime reveals that they have drifted apart.',
-		suggestions: [
-			{
-				message: `Move "${carry.name}" and its class into their own module and import it. An import resolves to one module instance that every handler module shares, so the handlers agree.`,
-			},
-			{
-				message: `Or hold the data in shared() or state() instead, so the graph owns it and the payload carries it. Use this when the value has to survive resume or be read during the server render; the imported-module route keeps it browser-only.`,
-			},
-		],
-		docsUrl: `https://markless.dev/errors/${MODULE_INSTANCE_DIVERGENT_HANDLERS_CODE}`,
-	};
-}
-
 // ---------------------------------------------------------------------------
 // A graph binding that survived lowering as a bare name.
 //
@@ -858,8 +829,7 @@ function divergentModuleInstanceDiagnostic(
 // value bands are written to decline a shape they cannot lower and let the
 // authored text through as-is.
 //
-// The check is a read-back over the modules that were actually emitted, in the
-// same shape as `divergentModuleInstanceCarries` above and for the same reason:
+// The check is a read-back over the modules that were actually emitted:
 // what it reports is what shipped, not what some band intended. It flags only
 // names that are graph bindings in this file, so a global the author legitimately
 // calls is never mistaken for one — and it goes quiet on its own the day a band

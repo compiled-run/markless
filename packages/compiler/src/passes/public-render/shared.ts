@@ -1,9 +1,10 @@
 import type { Declaration, Node, ProgramStatement } from '@markless/yuku/yuku';
-import { isIdentifierName } from '@markless/yuku/yuku/utils';
+import { is, isIdentifierName } from '@markless/yuku/yuku/utils';
 import { mentionsName } from '../../artifact-helpers/names.ts';
 import { parseModule, type Program } from '../../js-ast.ts';
 import { MARKLESS_SOURCE_ID } from '../../source-files.ts';
-import { createSourceMemo, ownedProgram } from '../semantic-graph/shared-ast.ts';
+import { createSourceMemo, moduleSemantics, ownedProgram } from '../semantic-graph/shared-ast.ts';
+import { hostReadKind } from '../semantic-graph/call-reach-host-reads.ts';
 import { valueModuleImports } from '../semantic-graph/imports.ts';
 import {
 	deserializeGraphValue,
@@ -17,6 +18,7 @@ import {
 	childNodes,
 	getIdentifierName,
 	isFunctionNode,
+	walkNode,
 	type FunctionNode,
 } from '../../ast/nodes.ts';
 import { patternIdentifiers } from '../../ast/patterns.ts';
@@ -72,8 +74,11 @@ export function moduleScopeLines(source: string, filename: string): string[] {
 }
 
 export type ModuleScopeDeclaration = {
+	/** Empty for a top-level statement that touches a declared name. */
 	readonly names: ReadonlyArray<string>;
 	readonly source: string;
+	readonly start: number;
+	readonly end: number;
 };
 
 // Asked once per emitted symbol module and once per residue read, all from the
@@ -89,6 +94,99 @@ export function moduleScopeDeclarations(
 	);
 }
 
+const TOP_LEVEL_STATEMENTS: ReadonlySet<ProgramStatement['type']> = new Set([
+	'ExpressionStatement',
+	'IfStatement',
+	'ForStatement',
+	'ForInStatement',
+	'ForOfStatement',
+	'WhileStatement',
+	'DoWhileStatement',
+	'SwitchStatement',
+	'TryStatement',
+	'BlockStatement',
+	'LabeledStatement',
+]);
+
+/** Why a top-level statement stops the build; `name` is what it uses that it cannot. */
+export type TopLevelStatementRefusal = {
+	readonly reason: 'touches-nothing' | 'component' | 'shared' | 'import' | 'host';
+	readonly name?: string;
+};
+
+// Top-level code runs in the server too and may load late in the browser, so it may only use the file's own values and the language.
+function topLevelStatementRefusal(
+	statement: { readonly start: number; readonly end: number },
+	source: string,
+	filename: string,
+): TopLevelStatementRefusal | null {
+	const module = moduleSemantics(source, filename);
+	const { body } = module.program;
+	const sharedImports = frameworkApiImportNames(module.program, 'shared');
+	const seen = new Set<object>();
+	const ranges: { readonly start: number; readonly end: number }[] = [statement];
+	let touchesOwnName = false;
+	for (const range of ranges) {
+		for (const { binding, node, name, inTypePosition } of module.references) {
+			if (inTypePosition || node.start < range.start || node.end > range.end) continue;
+			if (!binding) {
+				const kind = name === 'globalThis' ? 'page' : hostReadKind(name, null, false);
+				if (kind && kind !== 'console' && kind !== 'locale' && kind !== 'memory')
+					return { reason: 'host', name };
+				continue;
+			}
+			if (binding.scope !== module.rootScope || seen.has(binding)) continue;
+			seen.add(binding);
+			if (binding.import) return { reason: 'import', name };
+			touchesOwnName = true;
+			for (const declared of body) {
+				const span = { start: declared.start, end: declared.end };
+				if (!binding.declarations.some((id) => span.start <= id.start && id.end <= span.end)) continue;
+				if (getComponentFunction(declared)) return { reason: 'component', name };
+				const declaration = declaredBy(declared);
+				if (declaration && isSharedDefinitionDeclaration(declaration, sharedImports)) return { reason: 'shared', name };
+				ranges.push(span);
+			}
+		}
+		const loaded = loadedByNode(body, range);
+		if (loaded) return loaded;
+	}
+	return touchesOwnName ? null : { reason: 'touches-nothing' };
+}
+
+// `import('./x.ts')` and `import.meta.env` name no binding.
+function loadedByNode(
+	body: ReadonlyArray<ProgramStatement>,
+	range: { readonly start: number; readonly end: number },
+): TopLevelStatementRefusal | null {
+	let found: TopLevelStatementRefusal | null = null;
+	for (const statement of body)
+		if (statement.start === range.start)
+			walkNode(statement, (node) => {
+				if (node.type === 'ImportExpression') found ??= { reason: 'import', name: 'import()' };
+				if (node.type === 'MetaProperty' && node.meta.name === 'import')
+					found ??= { reason: 'host', name: 'import.meta' };
+			});
+	return found;
+}
+
+/** The top-level statements no emitted module may hold. */
+export function refusedTopLevelStatements(
+	statements: ReadonlyArray<ProgramStatement>,
+	source: string,
+	filename: string,
+): ReadonlyArray<{ readonly statement: ProgramStatement; readonly refusal: TopLevelStatementRefusal }> {
+	return statements.flatMap((statement) => {
+		if (!TOP_LEVEL_STATEMENTS.has(statement.type) || is.Directive(statement)) return [];
+		const refusal = topLevelStatementRefusal(
+			{ start: statement.start, end: statement.end },
+			source,
+			filename,
+		);
+		return refusal ? [{ statement, refusal }] : [];
+	});
+}
+
 function collectModuleScopeDeclarations(
 	source: string,
 	filename: string,
@@ -99,6 +197,11 @@ function collectModuleScopeDeclarations(
 	const components = new Set(sameModuleComponentMap(ast).keys());
 	return ast.body.flatMap((statement) => {
 		if (statement.type === 'ImportDeclaration' || getComponentFunction(statement)) return [];
+		const span = { start: statement.start, end: statement.end };
+		if (TOP_LEVEL_STATEMENTS.has(statement.type))
+			return topLevelStatementRefusal(span, source, filename)
+				? []
+				: [{ names: [], source: source.slice(span.start, span.end), ...span }];
 		const declaration = declaredBy(statement);
 		if (
 			declaration?.type !== 'VariableDeclaration' &&
@@ -120,7 +223,9 @@ function collectModuleScopeDeclarations(
 			!lowered.trimEnd().endsWith(';')
 				? `${lowered};`
 				: lowered;
-		return sourceText ? [{ names: declaredNames(declaration), source: sourceText }] : [];
+		return sourceText
+			? [{ names: declaredNames(declaration), source: sourceText, ...span }]
+			: [];
 	});
 }
 

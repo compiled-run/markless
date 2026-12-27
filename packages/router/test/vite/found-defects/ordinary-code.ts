@@ -3,12 +3,10 @@ import { sharedForms } from './ordinary-code/shared-forms.ts';
 import type { OrdinaryPage } from './ordinary-code/page.ts';
 import type { FoundDefects } from './shared-app.ts';
 
-// Pages of ordinary code: what each shows, at load and after every press, is what plain JavaScript says it should.
-const pages: readonly OrdinaryPage[] = [...sharedForms];
-
 const shown = (text: string) => text.replace(/\s+/g, '');
 
-export const ordinaryCode: FoundDefects = {
+// Pages of ordinary code: what each shows, at load and after every press, is what plain JavaScript says it should.
+export const ordinaryPages = (pages: readonly OrdinaryPage[]): FoundDefects => ({
 	files: Object.fromEntries(
 		pages.flatMap(({ id, page, files }) => [
 			[`pages/ordinary/${id}.tsui`, page.replaceAll("'./", `'../../lib/ordinary/${id}/`)],
@@ -28,4 +26,6 @@ export const ordinaryCode: FoundDefects = {
 				});
 			});
 	},
-};
+});
+
+export const ordinaryCode = ordinaryPages(sharedForms);
