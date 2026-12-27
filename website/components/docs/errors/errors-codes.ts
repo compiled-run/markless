@@ -1453,6 +1453,17 @@ export const errorCodes: Readonly<
 		allow: true,
 		load: () => import('./entries/MARKLESS_HTML_COMMENT_SHOWN.ts'),
 	},
+	MARKLESS_IMPORT_NOT_FOUND: {
+		description: 'An import names a file that is not there.',
+		internal: false,
+		guide: true,
+		before: false,
+		example: false,
+		why: true,
+		suggestion: false,
+		allow: false,
+		load: () => import('./entries/MARKLESS_IMPORT_NOT_FOUND.ts'),
+	},
 	MARKLESS_IMPORTED_SYMBOL_CLAIMS_MISSING: {
 		description: 'Imported child has no published symbol claims: a Markless build error.',
 		internal: true,

@@ -591,7 +591,7 @@ Hidden **copy** and <kbd data-key={"c"}>Ctrl</kbd>.
 		['---\ntitle: é\n---\n\n# Hé {name}\n', 'write a plain value instead of `{name}`', '5:6'],
 		[`${box}\n<Box title={'Gui' + 'de'} />\n`, "write a plain value instead of `title={'Gui' + 'de'}`", '3:1'],
 		['{[1].map((x) =>\n\tx)}\n', 'write a plain value instead of this expression', '1:1'],
-		[`${box}import { state } from '@markless/core';\n`, 'import a .tsui component instead of `@markless/core`', '2:1'],
+		[`${box}import { state } from '@markless/core';\n`, 'import a .tsui component instead of `@markless/core`. An .mdx page can import nothing else', '2:1'],
 		[`import É from './É.tsui';\nexport const count = 0;\n`, 'move this code into a .tsui component and import that', '2:1'],
 		[`# Hi\n\n${box}import { Nav } from './Nav.tsui';\n`, "Write `import Nav from './Nav.tsui';`", '4:1'],
 		['Hi\n\n<>\n\ntext\n\n</>\n', 'remove `<>` and `</>`', '3:1'],
