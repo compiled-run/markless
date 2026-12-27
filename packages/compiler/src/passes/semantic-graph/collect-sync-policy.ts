@@ -768,7 +768,7 @@ function staticExpressionPath(input: Node): ReadonlyArray<string> | null {
 	return parent && property ? [...parent, property] : null;
 }
 
-function readStaticPath(value: unknown, path: ReadonlyArray<string>): unknown {
+export function readStaticPath(value: unknown, path: ReadonlyArray<string>): unknown {
 	let current = value;
 
 	for (const segment of path) {
