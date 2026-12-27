@@ -933,7 +933,7 @@ function staleLocalWriteDiagnostic(
 		source: write.target,
 		suggestions: [
 			{
-				message: `Move "${name}" into state(), then write ${name}++ so Markless can serialize the cell and update subscribed DOM.`,
+				message: `Declare it as \`let ${name} = state(...)\`. Assigning to \`${name}\` then changes the page.`,
 			},
 		],
 		docsUrl: 'https://markless.dev/errors/MARKLESS_STATE_STALE_LOCAL_WRITE',

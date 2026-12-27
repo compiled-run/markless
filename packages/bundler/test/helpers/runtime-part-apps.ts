@@ -247,7 +247,7 @@ export async function writeApp(...sources: readonly string[]): Promise<string> {
 
 export async function build(
 	source: string | readonly string[],
-	{ root, plugins = [], write = false, oneBuild = false, told }: { readonly root?: string; readonly plugins?: Plugin[]; readonly write?: boolean; readonly oneBuild?: boolean; readonly told?: readonly RuntimePart[] } = {},
+	{ root, plugins = [], after = [], write = false, oneBuild = false, told }: { readonly root?: string; readonly plugins?: Plugin[]; readonly after?: Plugin[]; readonly write?: boolean; readonly oneBuild?: boolean; readonly told?: readonly RuntimePart[] } = {},
 ) {
 	const folder = root ?? (await writeApp(...[source].flat()));
 	let builds = 0;
@@ -266,7 +266,7 @@ export async function build(
 		configFile: false,
 		root: folder,
 		logLevel: 'silent',
-		plugins: [...plugins, markless({ executionLog: 'never', ...Object.fromEntries((told ?? []).map((part) => [part, true])) }), watch],
+		plugins: [...plugins, markless({ executionLog: 'never', ...Object.fromEntries((told ?? []).map((part) => [part, true])) }), ...after, watch],
 		resolve: { alias: marklessSourceAliases(repoRoot) },
 		build: { write },
 	});

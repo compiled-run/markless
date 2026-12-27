@@ -1,10 +1,11 @@
 import { expect, test } from 'vitest';
+import { callbackProps } from './ordinary-code/callback-props.ts';
 import type { OrdinaryPage } from './ordinary-code/page.ts';
 import { textPlaces } from './ordinary-code/text-places.ts';
 import type { FoundDefects } from '../shared-app.ts';
 
 // Pages of ordinary code: what each shows, at load and after every press, is what plain JavaScript says it should.
-const pages: readonly OrdinaryPage[] = [...textPlaces];
+const pages: readonly OrdinaryPage[] = [...callbackProps, ...textPlaces];
 
 const shown = (text: string) => text.replace(/\s+/g, '');
 

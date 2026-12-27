@@ -1,0 +1,100 @@
+{
+	"changes": [
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /",
+				"jsGzipBytes"
+			],
+			"delta": 232,
+			"reason": "these pages show lists of components at load; the added code ends a leaving row's subscriptions without walking the page (10,000 rows: 10.5 ms to 0.3 ms), and without it a kept row shows another row's text",
+			"date": "2026-12-26"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs / scroll",
+				"jsGzipBytes"
+			],
+			"delta": 151,
+			"reason": "these pages show lists of components at load; the added code ends a leaving row's subscriptions without walking the page (10,000 rows: 10.5 ms to 0.3 ms), and without it a kept row shows another row's text",
+			"date": "2026-12-26"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state",
+				"jsGzipBytes"
+			],
+			"delta": 232,
+			"reason": "these pages show lists of components at load; the added code ends a leaving row's subscriptions without walking the page (10,000 rows: 10.5 ms to 0.3 ms), and without it a kept row shows another row's text",
+			"date": "2026-12-26"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state scroll",
+				"jsGzipBytes"
+			],
+			"delta": 151,
+			"reason": "these pages show lists of components at load; the added code ends a leaving row's subscriptions without walking the page (10,000 rows: 10.5 ms to 0.3 ms), and without it a kept row shows another row's text",
+			"date": "2026-12-26"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /ui/accordion",
+				"jsGzipBytes"
+			],
+			"delta": 232,
+			"reason": "these pages show lists of components at load; the added code ends a leaving row's subscriptions without walking the page (10,000 rows: 10.5 ms to 0.3 ms), and without it a kept row shows another row's text",
+			"date": "2026-12-26"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /",
+				"jsGzipBytes"
+			],
+			"delta": 38,
+			"reason": "these pages show lists of components at load; the added code ends a leaving row's subscriptions without walking the page (10,000 rows: 10.5 ms to 0.3 ms), and without it a kept row shows another row's text",
+			"date": "2026-12-27"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /records",
+				"jsGzipBytes"
+			],
+			"delta": 38,
+			"reason": "these pages show lists of components at load; the added code ends a leaving row's subscriptions without walking the page (10,000 rows: 10.5 ms to 0.3 ms), and without it a kept row shows another row's text",
+			"date": "2026-12-27"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /settings",
+				"jsGzipBytes"
+			],
+			"delta": 38,
+			"reason": "these pages show lists of components at load; the added code ends a leaving row's subscriptions without walking the page (10,000 rows: 10.5 ms to 0.3 ms), and without it a kept row shows another row's text",
+			"date": "2026-12-27"
+		}
+	]
+}

@@ -1,0 +1,8 @@
+import Answer from './answer.tsui';
+
+export default function Said({ id }: { readonly id: string }) @{
+	<div>
+		<b data-said>{id}</b>
+		<Answer id={id} />
+	</div>
+}

@@ -6,6 +6,7 @@ import {
 	readTextFiles,
 	writeFiles,
 } from '@markless/bundler/rolldown';
+import { writeCompressedCopies } from './compress-host.ts';
 
 type EdgeRoute = {
 	readonly src: string;
@@ -30,6 +31,9 @@ type CompressedAssetsNitro = {
 		output: { publicDir: string };
 		compressPublicAssets?: boolean | { gzip?: boolean; brotli?: boolean | { quality: number }; zstd?: boolean };
 		vercel?: { config?: { routes?: EdgeRoute[] } };
+	};
+	hooks: {
+		hook(name: 'vite:compile:before' | 'compiled', handler: () => Promise<void>): unknown;
 	};
 };
 
@@ -167,10 +171,23 @@ export function compressedAssetsModule(
 				nitro.options.plugins.push(COMPRESS_RENDERED_ID);
 			}
 			if (configured) return;
-			nitro.options.compressPublicAssets = {
-				gzip: true,
-				brotli: { quality: PUBLIC_BROTLI_QUALITY },
-			};
+			if (nitro.options.dev) {
+				nitro.options.compressPublicAssets = {
+					gzip: true,
+					brotli: { quality: PUBLIC_BROTLI_QUALITY },
+				};
+				return;
+			}
+			// Nitro compresses every file at once, holding about 3 MB for each: a site with thousands runs out of memory.
+			nitro.options.compressPublicAssets = false;
+			const compress = () =>
+				writeCompressedCopies(nitro.options.output.publicDir, PUBLIC_BROTLI_QUALITY);
+			// All public files and prerendered pages are written, and the server's list of files is not made yet.
+			nitro.hooks.hook('vite:compile:before', async () => {
+				await compress();
+				// Registered last, so it also finds what another module writes once the server is built.
+				nitro.hooks.hook('compiled', compress);
+			});
 		},
 	};
 }
