@@ -472,6 +472,16 @@ Data that's ready within 10 milliseconds is already on the page when it opens, s
 
 </Collapsible>
 
+<Collapsible sprite="bulb" summary="Which parts of the data reach the browser?">
+
+Only the fields your page's code reads. A page that shows `review.text` sends `text` and leaves the other columns on the server.
+
+Sometimes the build can't tell which fields are read: you pass the value to a function, spread it, or read it with a key held in a variable. Then it sends the whole value.
+
+An [API route](/router/api-routes) always sends what it returns, so return only what visitors may see.
+
+</Collapsible>
+
 <Collapsible sprite="bulb" summary="What does a click do while the next page loads?">
 
 The page you're on stays, and keeps working, for up to a quarter of a second. If the next page's data arrives in that time, it appears complete. If not, it appears with its `@pending`, and the data shows when it arrives. Click a second link before the first page has appeared, and only the second one shows.
