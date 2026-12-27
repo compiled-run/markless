@@ -1,6 +1,7 @@
 import type { ChangingProps } from '../prop-flow.ts';
 import type {
 	BuildEnvironment,
+	DevEnvironment,
 	Environment,
 	EnvironmentOptions,
 	HotUpdateOptions,
@@ -214,6 +215,10 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 		) => marklessPlugin.api.invalidateGeneratedModules(parent, environment, nextSource),
 		preflightSource: (id: string, source: string) =>
 			marklessPlugin.api.preflightSourceEdit(id, source),
+		texts: {
+			textOf: (environment: DevEnvironment, file: string) => sources.textOf({ environment }, file),
+			changed: sources.changed,
+		},
 		invalidatePrerenderSnapshots: undefined as
 			| ((renderDataIds: readonly string[]) => void)
 			| undefined,

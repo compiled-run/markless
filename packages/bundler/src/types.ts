@@ -98,6 +98,8 @@ export interface TransformTsrxModuleInput {
 	/** Root-relative id the compiler spells every minted id from; defaults to `filename`. */
 	moduleId?: string;
 	source: string;
+	/** The text of another module, for an error that points into it. */
+	textOf?: (file: string) => Promise<string | undefined>;
 	dev?: boolean;
 	importedModuleInterfaces?: SemanticGraphInput['importedModuleInterfaces'];
 	importedModuleConstants?: SemanticGraphInput['importedModuleConstants'];

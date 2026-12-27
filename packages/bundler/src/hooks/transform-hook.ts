@@ -196,7 +196,7 @@ async function runTransformSteps(request: TransformRequest): Promise<CompiledReq
 		linkedTransformInput,
 		linked.linkedChildHasBrowserTriggers,
 	);
-	throwIfLinkPending(request.transformInput, transformed);
+	await throwIfLinkPending(request.transformInput, transformed);
 	registerFinalTransformArtifacts(request, transformed);
 	reportCompilerWarnings(request, transformed);
 	recordLinkedTransform(request, transformed, linkedTransformInput, linked);

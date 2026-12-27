@@ -75,7 +75,8 @@ export class MarklessCompileError extends Error {
 
 export function createCompileErrorPayload(input: {
 	readonly filename: string;
-	readonly source: string;
+	/** The text of a file a diagnostic points into, or undefined when it cannot be read. */
+	readonly sourceOf: (filename: string) => string | undefined;
 	readonly diagnostics: readonly CompilerDiagnostic[];
 	readonly details: string;
 	readonly stack?: string;
@@ -85,7 +86,10 @@ export function createCompileErrorPayload(input: {
 		id: input.filename,
 		kind: 'compile',
 		diagnostics: input.diagnostics.map((diagnostic) =>
-			compilerDiagnostic(input.source, diagnostic),
+			compilerDiagnostic(
+				diagnostic.primarySpan && input.sourceOf(diagnostic.primarySpan.filename),
+				diagnostic,
+			),
 		),
 		details: input.details,
 		...(input.stack ? { stack: input.stack } : {}),
@@ -189,8 +193,11 @@ export function renderMarklessDevErrorPlainText(payload: MarklessDevErrorPayload
 	return [payload.details, payload.stack].filter(Boolean).join('\n\n');
 }
 
-function compilerDiagnostic(source: string, diagnostic: CompilerDiagnostic): MarklessDevDiagnostic {
-	const position = diagnostic.primarySpan
+function compilerDiagnostic(
+	source: string | undefined,
+	diagnostic: CompilerDiagnostic,
+): MarklessDevDiagnostic {
+	const position = diagnostic.primarySpan && source !== undefined
 		? sourcePosition(source, diagnostic.primarySpan.start)
 		: undefined;
 	return {
@@ -203,7 +210,7 @@ function compilerDiagnostic(source: string, diagnostic: CompilerDiagnostic): Mar
 			? { suggestion: diagnostic.suggestions[0].message }
 			: {}),
 		...(diagnostic.docsUrl ? { docsUrl: diagnostic.docsUrl } : {}),
-		...(diagnostic.primarySpan
+		...(diagnostic.primarySpan && source !== undefined
 			? { frame: formatMarklessSourceFrame(source, diagnostic.primarySpan) }
 			: {}),
 	};
