@@ -159,6 +159,6 @@ function pageRouteSource(built: string | undefined): string {
 		`import answer from ${JSON.stringify(NITRO_PAGE_ROUTE)};`,
 		'const server = { serverFetch, pages: new AsyncLocalStorage() };',
 		'export default async (event) =>',
-		`\t(await ${pageServer}).renderWithPageFetch(server, event.req, event.url, () => answer(event));`,
+		`\t(await ${pageServer}).renderWithPageFetch(server, event.req, event.url, event.res.headers.getSetCookie(), () => answer(event));`,
 	].join('\n');
 }

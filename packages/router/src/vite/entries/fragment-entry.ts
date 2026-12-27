@@ -111,7 +111,9 @@ export type FragmentPreload =
 	| ModulePreloadInput
 	| { readonly href: string; readonly as: 'style' }
 	| { readonly href: string; readonly records: true };
-export type FragmentRouteCode = Record<string, readonly FragmentPreload[]>;
+/** `waits`: the page sets cookies, so its answer is fetched on the click and only its files before it. */
+export type FragmentRoute = readonly FragmentPreload[] & { readonly waits?: true };
+export type FragmentRouteCode = Record<string, FragmentRoute>;
 
 export type FragmentFetched = {
 	readonly url: string;

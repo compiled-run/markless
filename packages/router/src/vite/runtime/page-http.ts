@@ -9,17 +9,24 @@ export const PAGE_HTTP_PROP = 'http';
 // The members that differ per visitor: the request with its cookies and headers, and what middleware set for it.
 const VISITOR_MEMBERS: ReadonlyArray<keyof HttpContext> = ['locals', 'request'];
 
+/** What the build found a page's code doing with its server-only props. */
+export type PagePropReads = ReadonlyArray<{
+	readonly propName: string;
+	readonly reads: ReadonlyArray<string>;
+	readonly wholeRead?: true;
+	readonly watchedCall?: true;
+}>;
+
+const httpReads = (reads: PagePropReads | undefined) =>
+	reads?.find((entry) => entry.propName === PAGE_HTTP_PROP);
+
+/** Whether the page may set a cookie or clear the browser's data: a fetch ahead of the visitor's click would do it unasked. */
+export const pageSetsCookies = (reads: PagePropReads | undefined): boolean =>
+	httpReads(reads)?.watchedCall === true;
+
 /** Whether the build found the page's code reading a member of `http` that differs per visitor. */
-export function pageReadsVisitor(
-	reads:
-		| ReadonlyArray<{
-				readonly propName: string;
-				readonly reads: ReadonlyArray<string>;
-				readonly wholeRead?: true;
-		  }>
-		| undefined,
-): boolean {
-	const http = reads?.find((entry) => entry.propName === PAGE_HTTP_PROP);
+export function pageReadsVisitor(reads: PagePropReads | undefined): boolean {
+	const http = httpReads(reads);
 	return (
 		!!http &&
 		(http.wholeRead === true || VISITOR_MEMBERS.some((member) => http.reads.includes(member)))

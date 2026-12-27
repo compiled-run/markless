@@ -157,6 +157,7 @@ export const TITLES: Readonly<Record<string, string>> = {
 	MARKLESS_TEMPLATE_AS_VALUE: 'Markup is stored in a variable',
 	MARKLESS_COMPONENT_ROOT_CONDITIONAL: 'A component returns markup from two places',
 	MARKLESS_BRANCH_ELSE_SPELLING: 'else is missing its @',
+	MARKLESS_CONTROL_FLOW_SPELLING: 'An element stands in braces or under a plain if',
 	MARKLESS_SHARED_FAMILY_SCOPE_IMPLICIT: 'A shared() has no scope',
 	MARKLESS_SHARED_SUBTREE_ROOT_MISSING: 'A subtree shared() widget has no root',
 	MARKLESS_SHARED_SUBTREE_SPLIT: 'A subtree shared() widget is split across files',
