@@ -6,7 +6,7 @@ type Lands = NonNullable<typeof savedEdits.lands>;
 /** The rule of handlers that read their field, whenever their code loads. */
 let fieldLands: Lands | undefined;
 
-const waiting = new WeakMap<object, Set<Event>>();
+const waiting = new Set<Event>();
 
 /** On a served page the events behind the first one wait in front of the runtime, so text typed meanwhile is only known there. */
 export function installMarklessQueuedEdits(): void {
@@ -20,11 +20,9 @@ export function installMarklessQueuedEdits(): void {
 
 /** Called by the page's event queue for each event it takes in, also one on an element the server did not send. */
 export function marklessNoteQueuedEdit(event: Event, handled: Promise<unknown>): void {
-	const field = event?.target;
-	if (!field || !/^(?:input|change)$/.test(event.type)) return;
-	const events = waiting.get(field) ?? new Set();
-	waiting.set(field, events.add(event));
-	const done = () => events.delete(event);
+	if (!/^(?:input|change)$/.test(event?.type)) return;
+	waiting.add(event);
+	const done = () => waiting.delete(event);
 	handled.then(done, done);
 }
 
@@ -35,8 +33,9 @@ const landsBesideQueued: Lands = (target, name, notes) => {
 			? field.value !== field.defaultValue
 			: name === 'checked' && field.checked !== field.defaultChecked
 	)
-		for (const event of waiting.get(field) ?? [])
+		for (const event of waiting)
 			if (
+				event.target === field &&
 				// What a handler of the field writes lands under the later text (field-at-event.ts).
 				!notes?.some((note) => {
 					const handled = note.get('event') as FieldEvent | undefined;
