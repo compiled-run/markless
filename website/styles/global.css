@@ -1215,6 +1215,12 @@ html[data-package-manager='vlt'] [data-for-manager]:not([data-for-manager='vlt']
 	.prose .torn-strip {
 		margin-inline-end: 0;
 	}
+
+	/* Its sides are off the screen too, so their pencil guides would only leave stray ends. */
+	.prose .torn-strip > .torn-art::before,
+	.prose .torn-strip > .torn-art > .torn-ends {
+		display: none;
+	}
 }
 
 html.dark .prose .torn-strip {

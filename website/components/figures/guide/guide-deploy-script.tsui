@@ -64,10 +64,13 @@ export default function GuideDeployScript({ manager }: { readonly manager: Manag
 				color: var(--ink);
 			}
 
-			/* pnpm's line is wider than a phone. */
+			/* The line wraps on a phone, short of the copy button. */
 			@media (max-width: 40rem) {
 				.line {
-					max-width: calc(100vw - 2.6rem);
+					box-sizing: border-box;
+					max-width: calc(100vw - 5rem);
+					padding-inline-start: 4ch;
+					text-indent: -4ch;
 					white-space: pre-wrap;
 				}
 			}

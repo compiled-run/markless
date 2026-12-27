@@ -837,7 +837,7 @@ Each recording's own Freesound page says Creative Commons 0. Freesound serves a 
 | `freesound/530699/530699.mp3` | Water wave Beach Field-recording 200815_0036.wav | https://freesound.org/people/szegvari/sounds/530699/ | szegvari | CC0 1.0 | 2026-11-30 | shared-god-isle-swell a, shared-god-isle-surf a |
 | `freesound/683788/683788.mp3` | Hard Impact on Sand | https://freesound.org/people/Elements-Library/sounds/683788/ | Elements-Library | CC0 1.0 | 2026-11-30 | shared-god-isle-thud a, shared-god-rock-land a, how-it-works-compiler-bend-earth a |
 | `freesound/340307/340307.mp3` | OsVaDuThDustThrowThud.wav | https://freesound.org/people/The_Sean_/sounds/340307/ | The_Sean_ | CC0 1.0 | 2026-11-30 | shared-god-rock-land a, links-routed-mine-dig-dirt a, how-it-works-compiler-bend-earth a |
-| `freesound/60013/60013.mp3` | Whoosh | https://freesound.org/people/qubodup/sounds/60013/ | qubodup | CC0 1.0 | 2026-11-30 | shared-god-rock-lift a, shared-god-orb-star a, shared-god-orb-spin a, guide-pizza-toss a |
+| `freesound/60013/60013.mp3` | Whoosh | https://freesound.org/people/qubodup/sounds/60013/ | qubodup | CC0 1.0 | 2026-11-30 | shared-god-rock-lift a, shared-god-orb-star a, shared-god-orb-spin a |
 | `freesound/683101/683101.mp3` | quick woosh | https://freesound.org/people/florianreichelt/sounds/683101/ | florianreichelt | CC0 1.0 | 2026-11-30 | shared-god-orb-star a |
 | `freesound/129799/129799.mp3` | balloon.wav | https://freesound.org/people/frosthardr/sounds/129799/ | frosthardr | CC0 1.0 | 2026-11-30 | shared-god-rock-balloon a |
 | `freesound/235535/235535.mp3` | balloon rub.wav | https://freesound.org/people/simosco/sounds/235535/ | simosco | CC0 1.0 | 2026-11-30 | shared-god-rock-balloon a |
@@ -1871,8 +1871,9 @@ Fetched for the flamingo's cheer on Reading a .tsui file, licence read on each p
 | `freesound/267249/267249.mp3` | BerlinGameScene.com Crowd Cheer 1 | https://freesound.org/people/BerlinGameScene/sounds/267249/ | BerlinGameScene | CC0 1.0 | 2026-12-26 | start-reading-tsui-dance-cheer b |
 | `freesound/182571/182571.mp3` | Short Crowd Cheer.flac | https://freesound.org/people/qubodup/sounds/182571/ | qubodup | CC0 1.0 | 2026-12-26 | start-reading-tsui-dance-cheer c |
 | `freesound/665089/665089.mp3` | Flamingoes and Ducks Lagoon | https://freesound.org/people/ambiphonic/sounds/665089/ | ambiphonic | CC0 1.0 | 2026-12-26 | start-reading-tsui-dance-cheer d |
-| `freesound/789631/789631.mp3` | Pizzabox hit Multi-take Raw-MS | https://freesound.org/people/Sadiquecat/sounds/789631/ | Sadiquecat | CC0 1.0 | 2026-12-27 | guide-pizza-toss a, guide-pizza-box a |
-| `freesound/331047/331047.mp3` | Kalimba (C-note) | https://freesound.org/people/foochie_foochie/sounds/331047/ | foochie_foochie | CC0 1.0 | 2026-12-27 | guide-live-kalimba a |
+| `freesound/789631/789631.mp3` | Pizzabox hit Multi-take Raw-MS | https://freesound.org/people/Sadiquecat/sounds/789631/ | Sadiquecat | CC0 1.0 | 2026-12-27 | guide-pizza-box a |
 | `freesound/360790/360790.mp3` | snijden_champignons.wav | https://freesound.org/people/dutchlady/sounds/360790/ | dutchlady | CC0 1.0 | 2026-12-27 | guide-order-topping b |
 | `freesound/106131/106131.mp3` | leafrustle.wav | https://freesound.org/people/j1987/sounds/106131/ | j1987 | CC0 1.0 | 2026-12-27 | guide-order-topping c |
 | `freesound/364740/364740.mp3` | open-cardboard-box-compartment.wav | https://freesound.org/people/newagesoup/sounds/364740/ | newagesoup | CC0 1.0 | 2026-12-27 | guide-pizza-box b |
+| `freesound/818930/818930.mp3` | Open or Uncork Champagne Bottle 1 | https://freesound.org/people/Centraca/sounds/818930/ | Centraca | CC0 1.0 | 2026-12-27 | guide-live-cork a |
+| `freesound/579105/579105.mp3` | champagne fizz.WAV | https://freesound.org/people/jonsept/sounds/579105/ | jonsept | CC0 1.0 | 2026-12-27 | guide-live-cork a |

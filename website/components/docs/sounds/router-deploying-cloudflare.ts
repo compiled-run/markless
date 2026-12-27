@@ -13,15 +13,8 @@ export default {
 		},
 		{ control: '.first-deploy .turn button', ui: THINGS.terminalKey },
 		{
-			control: '.first-deploy[data-sent="yes"]',
-			fx: 'guide-pizza-toss',
-			take: 'a',
-			when: { attribute: 'data-sent' },
-			motionOnly: true,
-		},
-		{
 			control: '.first-deploy[data-live="yes"]',
-			fx: 'guide-live-kalimba',
+			fx: 'guide-live-cork',
 			take: 'a',
 			when: { attribute: 'data-live', after: 120 },
 		},

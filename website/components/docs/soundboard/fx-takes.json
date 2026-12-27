@@ -7062,39 +7062,6 @@
 			]
 		},
 		{
-			"event": "guide-live-kalimba",
-			"range": [
-				900,
-				2200
-			],
-			"takes": [
-				{
-					"take": "a",
-					"says": "You're live: one real kalimba (kalimba C-note), three notes going up and the last one left to ring",
-					"variations": [
-						{
-							"file": "guide-live-kalimba-a-1.mp3",
-							"ms": 1402,
-							"lufs": -31,
-							"dbtp": -21.8
-						},
-						{
-							"file": "guide-live-kalimba-a-2.mp3",
-							"ms": 1396,
-							"lufs": -31,
-							"dbtp": -21.2
-						},
-						{
-							"file": "guide-live-kalimba-a-3.mp3",
-							"ms": 1402,
-							"lufs": -31,
-							"dbtp": -20.9
-						}
-					]
-				}
-			]
-		},
-		{
 			"event": "guide-order-topping",
 			"range": [
 				80,
@@ -7227,39 +7194,6 @@
 							"ms": 445,
 							"lufs": -32,
 							"dbtp": -12.9
-						}
-					]
-				}
-			]
-		},
-		{
-			"event": "guide-pizza-toss",
-			"range": [
-				500,
-				1200
-			],
-			"takes": [
-				{
-					"take": "a",
-					"says": "The pizza is thrown up to the cloud: a real whoosh through the air (qubodup), then one soft pizza box pat as it lands, 700 ms in",
-					"variations": [
-						{
-							"file": "guide-pizza-toss-a-1.mp3",
-							"ms": 816,
-							"lufs": -34,
-							"dbtp": -22
-						},
-						{
-							"file": "guide-pizza-toss-a-2.mp3",
-							"ms": 784,
-							"lufs": -34,
-							"dbtp": -22
-						},
-						{
-							"file": "guide-pizza-toss-a-3.mp3",
-							"ms": 805,
-							"lufs": -34,
-							"dbtp": -21.9
 						}
 					]
 				}
@@ -15312,6 +15246,39 @@
 							"ms": 961,
 							"lufs": -31,
 							"dbtp": -9.9
+						}
+					]
+				}
+			]
+		},
+		{
+			"event": "guide-live-cork",
+			"range": [
+				700,
+				1800
+			],
+			"takes": [
+				{
+					"take": "a",
+					"says": "You're live: a real champagne cork pops (Centraca), then the fizz of a real glass (champagne fizz) rises and dies away under the sparkles",
+					"variations": [
+						{
+							"file": "guide-live-cork-a-1.mp3",
+							"ms": 1353,
+							"lufs": -31,
+							"dbtp": -15
+						},
+						{
+							"file": "guide-live-cork-a-2.mp3",
+							"ms": 1369,
+							"lufs": -31,
+							"dbtp": -15.3
+						},
+						{
+							"file": "guide-live-cork-a-3.mp3",
+							"ms": 1363,
+							"lufs": -31,
+							"dbtp": -20.1
 						}
 					]
 				}
