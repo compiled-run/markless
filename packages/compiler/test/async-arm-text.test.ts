@@ -33,11 +33,11 @@ async function view(source: string) {
 	};
 }
 
-test('text written straight into a @try arm writes its own text node, past the start anchor', async () => {
+test('text written straight into a @try arm writes its own text node, past the start anchor and its own comment', async () => {
 	const payload = await view(ARM_TEXT);
 	const section = payload.locators.find((locator) => locator.tagName === 'section')?.hostNodeId;
 	expect(payload.domUpdates.map((update) => [update.hostNodeId, update.target])).toEqual([
-		[section, { kind: 'text', prefix: 'Editing "', suffix: '"', textNode: 1 }],
+		[section, { kind: 'text', prefix: 'Editing "', suffix: '"', textNode: 2 }],
 	]);
 	expect(payload.asyncBoundaries.map((boundary) => boundary.rerendersOnRefresh)).toEqual([undefined]);
 });

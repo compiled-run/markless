@@ -1,7 +1,7 @@
 import type { Node } from '@markless/yuku/yuku';
 import { hasNode, isFunctionNode } from '../../ast/nodes.ts';
-import { changesOwnValue, rebuiltLocalWrite } from '../semantic-graph/rebuilt-local-writes.ts';
-import type { ModuleBinding, ModuleSemantics } from '../semantic-graph/shared-ast.ts';
+import { changesOwnValue, rebuiltLocalWrite } from './rebuilt-local-writes.ts';
+import type { ModuleBinding, ModuleSemantics } from './shared-ast.ts';
 
 type Uses = { readonly reads: Set<ModuleBinding>; readonly changes: Set<ModuleBinding> };
 
@@ -14,7 +14,17 @@ type Statement = {
 	readonly runsOnlyInBody: boolean;
 };
 
-export type BodyScript = { readonly names: ReadonlyArray<string>; readonly source: string };
+export type BodyScript = {
+	readonly declares: ReadonlyArray<ModuleBinding>;
+	readonly statements: ReadonlyArray<Node>;
+};
+
+/** One expression that runs the statements and gives an object of the names they declare. */
+export const bodyScriptSource = (
+	{ declares, statements }: BodyScript,
+	sourceOf: (statement: Node) => string,
+): string =>
+	`(()=>{${statements.map(sourceOf).join('\n')}\nreturn {${declares.map(({ name }) => name).join(',')}};})()`;
 
 /**
  * The body statements behind each local that changes after it is declared, in their order.
@@ -23,8 +33,6 @@ export type BodyScript = { readonly names: ReadonlyArray<string>; readonly sourc
 export function bodyScripts(
 	body: ReadonlyArray<Node>,
 	semantics: ModuleSemantics,
-	isPlain: (name: string) => boolean,
-	sourceOf: (statement: Node) => string,
 ): ReadonlyArray<BodyScript> {
 	const locals = new Set(
 		semantics.bindings.filter(({ declarations }) =>
@@ -63,15 +71,11 @@ export function bodyScripts(
 	}
 	return scripts.flatMap((script) => {
 		const ordered = statements.filter((statement) => script.has(statement));
-		const names = ordered.flatMap(({ declares }) => [...declares].map(({ name }) => name));
+		const declares = ordered.flatMap((statement) => [...statement.declares]);
 		const runnable = ordered.every(({ runsOnlyInBody }) => !runsOnlyInBody);
-		if (!runnable || names.length === 0 || !names.every(isPlain)) return [];
-		return [
-			{
-				names,
-				source: `(()=>{${ordered.map(({ node }) => sourceOf(node)).join('\n')}\nreturn {${names.join(',')}};})()`,
-			},
-		];
+		return runnable && declares.length > 0
+			? [{ declares, statements: ordered.map(({ node }) => node) }]
+			: [];
 	});
 }
 

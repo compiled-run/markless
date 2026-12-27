@@ -50,3 +50,9 @@ describe('syntax tips in prose', () => {
 		expect(tree).toContain('"tagName":"em"');
 	});
 });
+
+it('wraps the same words when an emoji comes before them', async () => {
+	const source = 'Use `@if` here.\n';
+	expect(await tips(`🎉 Done\n\n${source}`)).toBe(`🎉 Done\n\n${await tips(source)}`);
+	expect(await tips(source)).not.toBe(source);
+});

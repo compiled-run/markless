@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { MARKLESS_SOURCE_ID } from '@markless/compiler/source-files';
-import { dirname, isAbsolute, resolve } from 'pathe';
+import { basename, isAbsolute, parse } from 'pathe';
 import { joinURL, parsePath } from 'ufo';
 import {
 	normalizePath,
@@ -142,8 +142,10 @@ export function transitionSourceState(state: SourceState, event: SourceEvent): S
 		}
 		case 'failed':
 			return withShownError(state, event.error);
-		case 'passed':
+		// The same text in a file made again is a new file, not a save that changed nothing.
 		case 'deleted':
+			return CLEAN_SOURCE;
+		case 'passed':
 		case 'cleanup':
 			return withShownError(state, undefined);
 	}
@@ -686,6 +688,9 @@ export function createViteHmr(options: ViteHmrOptions) {
 			return undefined;
 		}
 
+		if (ctx.type === 'delete' && ctx.file && updateSource(ctx.file, { type: 'deleted' }))
+			sendClear(ctx.file);
+
 		const targets = invalidationTargets(server, options, environment, env);
 
 		// The dev worker's module runner only drops evaluated modules when the reload
@@ -744,7 +749,7 @@ export function createViteHmr(options: ViteHmrOptions) {
 		if (ctx.type !== 'update') {
 			listingModules.set(environment, new Set(ctx.modules ?? []));
 			for (const target of targets.keys()) {
-				const awaiting = importersAwaiting(target, ctx);
+				const awaiting = await importersAwaiting(target, ctx);
 				if (awaiting.length > 0) awaited = true;
 				for (const module of [...(await globImporters(target, ctx)), ...awaiting]) {
 					const listed = listingModules.get(target) ?? new Set<EnvironmentModuleNode>();
@@ -937,23 +942,23 @@ async function globImporters(environment: DevEnvironment, ctx: HotUpdateOptions)
 
 // A server module keeps an import that found no file as it was written, and its compile passes;
 // only compiling it again gives the import the address of the file that has now been added.
-function importersAwaiting(environment: DevEnvironment, ctx: HotUpdateOptions) {
+async function importersAwaiting(environment: DevEnvironment, ctx: HotUpdateOptions) {
 	const importers: EnvironmentModuleNode[] = [];
 	if (ctx.type !== 'create') return importers;
+	const added = parse(ctx.file);
 	for (const module of environment.moduleGraph?.idToModuleMap?.values() ?? []) {
 		const { file, transformResult } = module;
 		if (!file || !transformResult) continue;
 		const imports = [...(transformResult.deps ?? []), ...(transformResult.dynamicDeps ?? [])];
-		const names = (url: string) => {
-			if (!url.startsWith('.')) return false;
-			const path = resolve(dirname(file), parsePath(url).pathname);
-			// The import may leave out the file's ending, or name the folder of an index file.
-			return (
-				ctx.file.startsWith(path) &&
-				/^(?:(?:\/index)?\.\w+)?$/.test(ctx.file.slice(path.length))
-			);
-		};
-		if (imports.some(names)) importers.push(module);
+		for (const url of imports) {
+			// The import may leave out the file's ending, name the folder of an index file or start with an alias.
+			const name = parse(parsePath(url).pathname).name;
+			if (url.startsWith('/') || (name !== added.name && name !== basename(added.dir))) continue;
+			const found = await environment.pluginContainer.resolveId(url, file).catch(() => null);
+			if (!found || parsePath(found.id).pathname !== ctx.file) continue;
+			importers.push(module);
+			break;
+		}
 	}
 	return importers;
 }

@@ -1,6 +1,6 @@
 import type { Node } from '@markless/yuku/yuku';
 import { rowDrawnBranchIds } from '../row-chunk-plan.ts';
-import { bodyScripts } from './body-script.ts';
+import { bodyScripts, bodyScriptSource } from '../semantic-graph/body-script.ts';
 import { componentCatchErrorNames } from './boundary-runner.ts';
 import { parseModule } from '../../js-ast.ts';
 import { createResidueDependencyReader, residueReferences } from './residue-dependencies.ts';
@@ -762,9 +762,11 @@ export function componentInitializerResidues(
 	return residues;
 }
 
+type ResidueScript = { readonly names: ReadonlyArray<string>; readonly source: string };
+
 const bodyScriptCache = new WeakMap<
 	PublicRenderModuleInput,
-	Map<string, ReturnType<typeof bodyScripts>>
+	Map<string, ReadonlyArray<ResidueScript>>
 >();
 
 function componentBodyScripts(
@@ -772,7 +774,7 @@ function componentBodyScripts(
 	componentName: string,
 	body: ReadonlyArray<Node>,
 	isPlain: (name: string) => boolean,
-): ReturnType<typeof bodyScripts> {
+): ReadonlyArray<ResidueScript> {
 	let cache = bodyScriptCache.get(input);
 	if (!cache) bodyScriptCache.set(input, (cache = new Map()));
 	let scripts = cache.get(componentName);
@@ -782,17 +784,19 @@ function componentBodyScripts(
 			alias.componentName === componentName ? [alias.name] : [],
 		),
 	);
-	scripts = bodyScripts(
-		body,
-		moduleSemantics(input.source.source, input.source.filename),
-		(name) => isPlain(name) && !linked.has(name),
-		(statement) =>
+	const semantics = moduleSemantics(input.source.source, input.source.filename);
+	scripts = bodyScripts(body, semantics).flatMap((script) => {
+		const names = script.declares.map(({ name }) => name);
+		if (!names.every((name) => isPlain(name) && !linked.has(name))) return [];
+		const source = bodyScriptSource(script, (statement) =>
 			nodeSourceWithBuildResults(
 				statement,
 				input.source.source,
 				input.semanticGraph.buildResultCalls,
 			),
-	);
+		);
+		return [{ names, source }];
+	});
 	cache.set(componentName, scripts);
 	return scripts;
 }

@@ -325,6 +325,12 @@ export type ServerOnlyProp = {
 	readonly propName: string;
 	/** What the prop holds, in a reader's words; the diagnostic names it. */
 	readonly description: string;
+	/** Calls the host must know of: a method of the object at `path` in the prop, called with one of `names` (lower case) first. */
+	readonly watchedCalls?: {
+		readonly path: ReadonlyArray<string>;
+		readonly methods: ReadonlyArray<string>;
+		readonly names: ReadonlyArray<string>;
+	};
 };
 
 export type ServerOnlyPropsDiagnostic = CompilerDiagnostic & {
@@ -1644,6 +1650,7 @@ export type SemanticGraphDiagnostic = CompilerDiagnostic & {
 		| 'MARKLESS_REPEAT_ROWS_FROZEN'
 		| 'MARKLESS_REPEAT_ROW_HANDLERS_UNWIRED'
 		| 'MARKLESS_BRANCH_ELSE_SPELLING'
+		| 'MARKLESS_CONTROL_FLOW_SPELLING'
 		| 'MARKLESS_ASYNC_ARM_ORDER'
 		| 'MARKLESS_ASYNC_CATCH_WITHOUT_TRY'
 		| 'MARKLESS_HTML_COMMENT_SHOWN'
@@ -2091,6 +2098,8 @@ export type SemanticTemplateRead = {
 	readonly armScopeBranchSiteId?: string;
 	// The @try whose arm body holds this read with no host of its own; the arm re-renders on refresh.
 	readonly armScopeBoundaryId?: string;
+	// Text straight inside a part of a @try block: the comment in front of it, on the page only while the block shows that part.
+	readonly asyncArmMark?: string;
 	// The component edge whose children hold this read directly. It is projected
 	// into that child, so this module owns no element for it to write.
 	readonly projectedComponentEdgeId?: string;
@@ -2597,6 +2606,8 @@ export type SemanticGraphArtifact = {
 		readonly reads: ReadonlyArray<string>;
 		/** The code hands the prop on or reads it where no member can be named, so it may read any member. */
 		readonly wholeRead?: true;
+		/** The code makes a call the host watches, or one may be made where the code cannot be followed. */
+		readonly watchedCall?: true;
 	}>;
 	/** Body statements that read async values and write a server-only prop: the server runs each once those values settle, before the response starts. */
 	readonly responseStatements?: ReadonlyArray<SemanticResponseStatement>;
@@ -3221,6 +3232,8 @@ export type PlannedSymbol =
 			readonly target: PayloadArenaArtifact['view']['domUpdates'][number]['target'];
 			/** The edge whose content holds this text: the child's element shows it, and the record says which one. */
 			readonly contentOfEdgeId?: string;
+			/** The text stands straight inside a part of a @try block, behind this comment while that part shows. */
+			readonly asyncArmMark?: string;
 	  }
 	| {
 			readonly id: string;
