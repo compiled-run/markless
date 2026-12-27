@@ -136,6 +136,7 @@ type CollectionContext = {
 	/** `@if` chains the build's target constants decide: the kept arm is emitted in place, the others not at all. */
 	readonly foldedIfs: ReadonlyMap<Node, number | null>;
 	readonly foldedTexts: ReadonlyMap<Node, string>;
+	readonly valueTextareas: ReadonlySet<Node>;
 };
 
 type ChunkBuilder = {
@@ -185,6 +186,7 @@ export function collectSemanticMarkup(input: {
 	readonly nativeFacts?: NativeFactsHandle | null;
 	readonly foldedIfs?: ReadonlyMap<Node, number | null>;
 	readonly foldedTexts?: ReadonlyMap<Node, string>;
+	readonly valueTextareas?: ReadonlySet<Node>;
 	/** Components the build's target never renders (named only by removed arms): not collected. */
 	readonly absentComponents?: ReadonlySet<string>;
 	readonly scriptRenderedExports?: readonly string[];
@@ -211,6 +213,7 @@ export function collectSemanticMarkup(input: {
 		nativeFacts: NATIVE_FACTS ? (input.nativeFacts ?? null) : null,
 		foldedIfs: input.foldedIfs ?? new Map(),
 		foldedTexts: input.foldedTexts ?? new Map(),
+		valueTextareas: input.valueTextareas ?? new Set(),
 	};
 	const components: Array<{
 		readonly name: string;
@@ -704,10 +707,7 @@ function emitNode(
 	const spreadCount = elementAttributes.filter(isSpreadAttribute).length;
 	let spreadClassResidue: SemanticMarkupResidue | null = null;
 	// A textarea ignores a value attribute: its text content is the value it shows.
-	let textareaValue: Node | null | undefined =
-		tagName.toLowerCase() === 'textarea' && !(NATIVE_FACTS && context.nativeFacts)
-			? textareaHole(node, elementAttributes)
-			: null;
+	let textareaValue: Node | null | undefined = context.valueTextareas.has(node) ? textareaHole(node) : null;
 	const ownedGlobalEvents = globalEventOwnerValue(elementAttributes);
 	if (ownedGlobalEvents)
 		append(builder, ` ${PROTOCOL_GLOBAL_EVENT_OWNER_ATTRIBUTE}="${ownedGlobalEvents}"`);
@@ -855,16 +855,7 @@ function emitNode(
 	append(builder, '>');
 	const enclosingSelectValue = context.selectValue;
 	if (tag === 'select') context.selectValue = selectValue(elementAttributes, context, repeat, builder.componentName);
-	const rowText = tag === 'textarea' && repeat && !textareaValue ? textareaRowText(node, context) : null;
 	if (textareaValue) emitTextareaValue(textareaValue, path, builder, context, repeat);
-	else if (rowText)
-		addSlot(builder, {
-			kind: 'attribute',
-			name: 'value',
-			coordinate: { kind: 'child-index', path },
-			residue: { kind: 'authored-expression', source: rowText },
-			alwaysPresent: true,
-		});
 	else if (tagName === 'script') emitScriptBody(node, path, builder, context, repeat);
 	else {
 		const enclosingDetached = context.inDetachedContent;
@@ -940,29 +931,14 @@ function emitDetachedStyle(node: JSXStyleElement, builder: ChunkBuilder): void {
 	append(builder, `>${rawElementText(node) ?? ''}</style>`);
 }
 
-// `<textarea>{text}</textarea>` is `<textarea value={text} />`.
-function textareaHole(node: JSXElement, attributes: ReadonlyArray<JSXAttributeItem>): Node | null {
+// The one expression a textarea holds, with no other text around it and no `value` of its own.
+export function textareaHole(node: JSXElement): Node | null {
 	const [only, ...others] = node.children.filter((child) => !isIgnorableStaticTextNode(child));
 	if (!only || others.length > 0 || only.type !== 'JSXExpressionContainer') return null;
 	if (literalContainerText(only) !== null || isProjectedChildren(only.expression)) return null;
-	return attributeNamed(attributes, 'value') ? null : only.expression;
-}
-
-// A row writes a value whole, so the text beside a textarea's holes belongs to it.
-function textareaRowText(node: JSXElement, context: CollectionContext): string | null {
-	if (NATIVE_FACTS && context.nativeFacts) return null;
-	let holes = 0;
-	const parts: string[] = [];
-	for (const child of node.children) {
-		if (isIgnorableStaticTextNode(child)) continue;
-		const text = isStaticTextNode(child) ? staticTextValue(child) : literalContainerText(child);
-		if (text !== null) parts.push(JSON.stringify(text));
-		else if (child.type === 'JSXExpressionContainer') {
-			holes++;
-			parts.push(`((${expressionSource(child.expression, context.source)})??"")`);
-		} else return null;
-	}
-	return holes > 0 ? `""+${parts.join('+')}` : null;
+	return getElementAttributes(node).some((attribute) => !isSpreadAttribute(attribute) && getIdentifierName(attribute.name) === 'value')
+		? null
+		: only.expression;
 }
 
 function emitTextareaValue(

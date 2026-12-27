@@ -41,20 +41,27 @@ test('an input keeps value as its attribute', async () => {
 	expect(chunk.statics.join('|')).toBe('<main><input|></main>');
 });
 
+const own = 'onInput={(event) => (draft = event.target.value)}';
 test.each([
-	['its one value', '<textarea>{draft}</textarea>', 'state:draft'],
-	['a value with text around it', '<textarea>Dear {draft}, hi</textarea>', 'computed:templateExpression:0'],
-	['two values', '<textarea>{draft} and {draft.length}</textarea>', 'computed:templateExpression:0'],
-])('text written inside a textarea is updated as its value: %s', async (_, markup, node) => {
+	['its own handler writes it', `<textarea ${own}>{draft}</textarea>`, 'property'],
+	['a function its handler calls writes it', '<textarea onInput={(event) => save(event.target.value)}>{draft}</textarea>', 'property'],
+	['nothing writes it', '<textarea>{draft}</textarea>', 'text'],
+	['its handler writes another state', '<textarea onInput={(event) => (other = event.target.value)}>{draft}</textarea>', 'text'],
+	['another field writes it', `<label><input ${own} /><textarea>{draft}</textarea></label>`, 'text'],
+	['other text stands around it', `<textarea ${own}>Dear {draft}</textarea>`, 'text'],
+])('text inside a textarea is updated as its value only when its own handler writes it: %s', async (_, markup, kind) => {
 	const { protocolView } = await compileTsrxModule({
 		filename: 'src/Notes.tsui',
 		source: `import { state } from '@markless/core';
-export default function Notes() @{ let draft = state('Hello'); <main>${markup}</main> }`,
+export default function Notes() @{
+	let draft = state('Hello');
+	let other = state('');
+	const save = (text: string) => { draft = text; };
+	<main>${markup}</main>
+}`,
 		symbols: [],
 	});
-	expect(protocolView.domUpdates).toEqual([
-		expect.objectContaining({ graphNodeId: node, target: { kind: 'property', name: 'value' } }),
-	]);
+	expect(protocolView.domUpdates.map((update) => update.target.kind)).toEqual([kind]);
 });
 
 test('text beside a value attribute stays text', async () => {

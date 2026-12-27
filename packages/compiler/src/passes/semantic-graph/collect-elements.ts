@@ -27,8 +27,11 @@ import {
 	unwrapTypeAssertion,
 	walkNode,
 	type FunctionNode,
+	staticKey,
 } from '../../ast/nodes.ts';
-import { eventFieldReadsField } from './event-field-reads.ts';
+import { eventFieldReadsField, reachedFunctionSpans } from './event-field-reads.ts';
+import { textareaHole } from './collect-markup.ts';
+import { splitStaticGraphPath } from '../../artifact-helpers/graph-paths.ts';
 import { handlerMayReturnPromise } from './handler-returns-promise.ts';
 import { expressionSource, sourceSpan } from '../../ast/source.ts';
 import { NAME } from '../../artifact-helpers/names.ts';
@@ -270,6 +273,8 @@ export function collectElement(node: JSXElement, state: WalkState, walk: Semanti
 	}
 	state.currentStyleScopeClass = componentScopeClass;
 
+	if (hostNodeId && tagName?.toLowerCase() === 'textarea' && writesItsText(node, hostNodeId, state))
+		state.valueTextareas.add(node);
 	if (isHostElement) {
 		joinHostText(node, state);
 		if (hostNodeId) collectAttachDefaultStart(node,hostNodeId, state);
@@ -289,7 +294,9 @@ export function collectElement(node: JSXElement, state: WalkState, walk: Semanti
 		}
 		state.currentTextTarget =
 			isHostElement && isTemplateExpressionChild(child)
-				? textExpressionTarget(node, child, state)
+				? state.valueTextareas.has(node)
+					? { kind: 'property', name: 'value' }
+					: textExpressionTarget(node, child)
 				: null;
 		if (isHostElement && child.type === 'JSXTryExpression') placeAsyncBoundary(node, child);
 		walk(child, state);
@@ -437,6 +444,36 @@ const joinedTextExpressions = new WeakMap<
 >();
 
 // A text write replaces the host's whole text, so several interpolations update as one joined derive.
+/**
+ * The text inside a textarea is its first value, and nothing follows it once someone types. A textarea whose own handler
+ * writes the state that text shows is that state's field, so its value follows.
+ */
+function writesItsText(host: JSXElement, hostNodeId: string, state: WalkState): boolean {
+	const hole = NATIVE_FACTS && state.nativeFacts ? null : textareaHole(host);
+	if (!hole) return false;
+	const semantic = state.semantic();
+	const spans = state.graph.events.flatMap((event) =>
+		event.hostNodeId === hostNodeId && event.handlerSpan ? reachedFunctionSpans(semantic, event.handlerSpan) : [],
+	);
+	const within = (at: number, span: { readonly start: number; readonly end: number }) => at >= span.start && at < span.end;
+	const written = state.graph.stateWrites.flatMap(({ target, targetSpan }) => {
+		if (!targetSpan || !spans.some((span) => within(targetSpan.start, span))) return [];
+		const binding = semantic.references.find(({ node }) => node.start === targetSpan.start)?.binding;
+		return binding ? [{ binding, path: splitStaticGraphPath(target).slice(1) }] : [];
+	});
+	return semantic.references.some(({ node, binding }) => {
+		if (!within(node.start, hole)) return false;
+		const path: string[] = [];
+		for (let at: Node | null = node, parent = semantic.parentOf(node); parent?.type === 'MemberExpression' && parent.object === at; parent = semantic.parentOf(at)) {
+			const key = staticKey(parent.property, parent.computed);
+			if (key === null) break;
+			path.push(key);
+			at = parent;
+		}
+		return written.some((write) => write.binding === binding && write.path.every((name, at) => (path[at] ?? name) === name));
+	});
+}
+
 function joinHostText(host: JSXElement, state: WalkState): void {
 	const children = renderedChildren(host);
 	const shapes = children.map(hostChildShape);
@@ -451,19 +488,7 @@ function joinHostText(host: JSXElement, state: WalkState): void {
 				);
 		return;
 	}
-	// A property has no text around its value, so a textarea's value is one derive with the text beside it.
-	joinTextParts(children, state, showsTextAsValue(host, state) && shapes.includes('text') ? 1 : 2);
-}
-
-/** What a textarea shows follows its text only until someone types in it; its value is what it shows from then on. */
-function showsTextAsValue(host: JSXElement, state: WalkState): boolean {
-	return (
-		!(NATIVE_FACTS && state.nativeFacts) &&
-		getElementTagName(host)?.toLowerCase() === 'textarea' &&
-		!getElementAttributes(host).some(
-			(attribute) => !isSpreadAttribute(attribute) && getIdentifierName(attribute.name) === 'value',
-		)
-	);
+	joinTextParts(children, state);
 }
 
 // Where a projected text run sits beside an element of the same children: the element and the target beside it.
@@ -826,7 +851,6 @@ function textPartValue(node: Node): string {
 function textExpressionTarget(
 	host: JSXElement,
 	expressionChild: Node,
-	state: WalkState,
 ): SemanticTemplateBindingTarget {
 	const children = renderedChildren(host);
 	// Projected children update only when an edge routes them as text, so their own hole is text.
@@ -836,12 +860,6 @@ function textExpressionTarget(
 	});
 	if (shapes.some((shape) => shape === 'node' || shape === 'dynamic'))
 		return textNodeTarget(children, shapes, children.indexOf(expressionChild));
-	if (
-		showsTextAsValue(host, state) &&
-		isTemplateExpressionChild(expressionChild) &&
-		(joinedTextExpressions.has(expressionChild.expression) || !shapes.includes('text'))
-	)
-		return { kind: 'property', name: 'value' };
 	const expressionChildren = children.filter(isTemplateExpressionChild);
 	if (expressionChildren.length !== 1 || expressionChildren[0] !== expressionChild) {
 		return { kind: 'text' };
