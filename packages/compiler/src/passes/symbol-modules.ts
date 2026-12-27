@@ -2959,6 +2959,8 @@ export type DomBindingEmissionInput = {
 	readonly mayBeLoaded: boolean;
 };
 
+const NUMBER_HELD_FN = 'marklessNumberHeld';
+
 type DomUpdateTarget = Extract<PlannedSymbol, { readonly kind: 'dom-update' }>['target'];
 type DomTextTarget = Extract<DomUpdateTarget, { readonly kind: 'text' }>;
 
@@ -2985,11 +2987,24 @@ export function buildDomBindingEmission(input: DomBindingEmissionInput): Emissio
 				...(finder
 					? [moduleImportNode({ kind: 'named', localName: finder.localName, source: finder.source })]
 					: []),
+				...(input.symbol.numberField
+					? [moduleImportNode({ kind: 'named', localName: NUMBER_HELD_FN, source: '@markless/web/fns/number-field' })]
+					: []),
 				exportNamedDeclarationNode(
 					functionDeclarationNode(
 						exportName,
 						['context'],
-						[returnStatementNode(domJournalEntryNode(input.symbol, input.mayBeLoaded))],
+						[
+							...(input.symbol.numberField
+								? [
+										ifStatementNode(
+											callNode(identifierNode(NUMBER_HELD_FN), [memberChainNode('context.element'), memberChainNode('context.value')]),
+											returnStatementNode(null),
+										),
+									]
+								: []),
+							returnStatementNode(domJournalEntryNode(input.symbol, input.mayBeLoaded)),
+						],
 					),
 				),
 			];
@@ -6284,6 +6299,7 @@ const FIELD_AT_EVENT_FN = 'marklessFieldAtEvent';
 const SUBMIT_ONCE_FN = 'marklessSubmitOnce';
 const NOTE_FIELD_WRITES_FN = 'marklessNoteFieldWrites';
 const FIELD_FOLLOWS_FN = 'marklessFieldFollows';
+const ROW_NUMBER_FIELD_FN = 'marklessRowNumberField';
 
 /** The one import a scalar-leaf module carries. */
 const EVENT_SCALAR_WRITE_IMPORT: SemanticModuleImport = {
@@ -6557,6 +6573,15 @@ export function buildEventHandlerEmission(
 						}),
 					]
 				: []),
+			...(symbol.kind === 'event-handler' && symbol.rowNumberField
+				? [
+						moduleImportNode({
+							kind: 'named' as const,
+							localName: ROW_NUMBER_FIELD_FN,
+							source: '@markless/web/fns/number-field',
+						}),
+					]
+				: []),
 			...(symbol.kind === 'event-handler' && symbol.fieldFollows
 				? [
 						moduleImportNode({
@@ -6819,6 +6844,10 @@ function wrappedHandlerFunctionNode(
 				jsonValueNode(follows.graphNodeIds),
 			])
 		: context;
+	const typed =
+		symbol.kind === 'event-handler' && symbol.rowNumberField
+			? callNode(identifierNode(ROW_NUMBER_FIELD_FN), [followed])
+			: followed;
 	const handler = b.ArrowFunctionExpression({
 		async: isAsync,
 		params: [context],
@@ -6827,8 +6856,8 @@ function wrappedHandlerFunctionNode(
 	const atEvent = symbol.seesFieldAtEvent
 		? callNode(identifierNode(FIELD_AT_EVENT_FN), [
 				symbol.notesFieldWrites
-					? callNode(identifierNode(NOTE_FIELD_WRITES_FN), [followed])
-					: followed,
+					? callNode(identifierNode(NOTE_FIELD_WRITES_FN), [typed])
+					: typed,
 				handler,
 			])
 		: undefined;

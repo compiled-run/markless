@@ -309,6 +309,7 @@
 		"packages/router/test/vite/tsrx-function-import.test.ts",
 		"packages/router/test/vite/tsui-app.test.ts",
 		"packages/router/test/vite/typed-stays.test.ts",
+		"packages/router/test/vite/typing-into-fields.test.ts",
 		"packages/router/test/vite/unminified-build.test.ts",
 		"packages/router/test/vite/vercel-isr-navigation.test.ts",
 		"packages/router/test/vite/vercel-output.test.ts",

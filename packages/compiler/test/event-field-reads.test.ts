@@ -184,3 +184,42 @@ test('only a handler that reads its field is compiled to run with it as it was',
 		'marklessFieldAtEvent',
 	);
 });
+
+// Only an input that may show a number carries the code that keeps `12.` while it is typed.
+test.each([
+	['a number field', `<input type="number" value={text} onInput={(event) => { text = event.currentTarget.value; }} />`, true],
+	['a type known only on the page', `<input type={last} value={text} />`, true],
+	['a spread that may bring a type', `<input {...form} value={text} />`, true],
+	['a written type beside a spread', `<input {...form} type="text" value={text} />`, false],
+	['a text field over a number', `<input value={count} />`, true],
+	['a text field over a computed that adds a number', `<input value={added} />`, true],
+	['a text field over text joined to text', `<input value={shown} />`, false],
+	['a text field over a computed of a computed text', `<input value={louder} />`, false],
+	['a text field over a template', '<input value={`${count} kg`} />', false],
+	['a text field over text in capitals', `<input value={text.toUpperCase()} />`, false],
+	['a text field over part of a text', `<input value={text.slice(0, 3)} />`, false],
+	['a text field over part of something unknown', `<input value={form.rest.slice(0, 3)} />`, true],
+	['a text field over a list as text', `<input value={form.rest.join(', ')} />`, false],
+	['a text field over a number as text', `<input value={String(count)} />`, false],
+	['a text field over text or a number', `<input value={last ? text : count} />`, true],
+	['a text field over text or text', `<input value={text || 'none'} />`, false],
+	['a text field a number is stored for', `<input value={text} onInput={(event) => { text = Number(event.currentTarget.value) as never; }} />`, true],
+	['a text field over text', `<input value={text} onInput={(event) => { text = event.currentTarget.value; }} />`, false],
+	['a text field over text in an object', `<input value={form.name} onInput={(event) => { form.name = event.currentTarget.value.trim(); }} />`, false],
+	['a password', `<input type="password" value={shown} />`, false],
+	['a textarea', `<textarea value={shown} />`, false],
+])('%s: the write of its value may be left out: %s', async (_shape, markup, held) => {
+	const { symbolModules } = await compile(
+		markup,
+		"let count = state(0); let form = state({ name: '', rest: [] as string[] }); const shown = computed(() => text + last); const louder = computed(() => { if (last) return 'last'; return shown; }); const added = computed(() => count + 1);",
+	);
+	const writes = symbolModules.modules.filter(({ source }) => source.includes('"setProp"'));
+	expect(writes.map(({ source }) => source.includes('@markless/web/fns/number-field'))).toEqual([held]);
+});
+
+test('the type of an input stays in the build: no page is sent it', async () => {
+	const { semanticGraph, publicRenderModule: { renderDataModuleSource } } = await compile('<input type="checkbox" checked={on} />', 'let on = state(false);');
+	expect(semanticGraph.hostNodes).toContainEqual(expect.objectContaining({ inputType: 'checkbox' }));
+	expect(renderDataModuleSource).toContain('checkbox');
+	expect(renderDataModuleSource).not.toContain('inputType');
+});

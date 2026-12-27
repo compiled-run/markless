@@ -1347,6 +1347,8 @@ export type SemanticGraphReadLocal = {
 export type SemanticHostNode = {
 	readonly id: string;
 	readonly tagName: string;
+	/** An input's type in lower case when it is written and not `text`; `unknown` when only the page knows it. */
+	readonly inputType?: string;
 	/** Where the element is written; native builds name it in their refusals. */
 	readonly sourceSpan?: SourceSpan;
 	// Present when the element renders inside an @try/@pending/@catch arm:
@@ -2102,6 +2104,8 @@ export type SemanticHandlerStatement =
 	| { readonly kind: 'unsupported'; readonly construct: string };
 
 export type SemanticTemplateRead = {
+	/** The `value` of an input that may show a number, whose text can say the same number in other ways while it is typed. */
+	readonly numberField?: true;
 	readonly source: string;
 	/** The read's value as a tree (for a conditional class, its test). */
 	readonly expression?: SemanticExpression;
@@ -3207,6 +3211,8 @@ export type PlannedSymbol =
 			readonly seesFieldAtEvent?: true;
 			/** And notes its event on the states it writes. */
 			readonly notesFieldWrites?: true;
+			/** Its field shows a number in a list row, whose value the row's own code writes: the field itself then leaves out what it already says. */
+			readonly rowNumberField?: true;
 			/** Its field shows the states it writes again once it has run. */
 			readonly fieldFollows?: FieldFollows;
 			/** An async submit handler: a repeat of a submission it still runs is dropped. */
@@ -3253,6 +3259,8 @@ export type PlannedSymbol =
 			readonly contentOfEdgeId?: string;
 			/** The text stands straight inside a part of a @try block, behind this comment while that part shows. */
 			readonly asyncArmMark?: string;
+			/** Writes the `value` of an input that may show a number. */
+			readonly numberField?: true;
 	  }
 	| {
 			readonly id: string;
