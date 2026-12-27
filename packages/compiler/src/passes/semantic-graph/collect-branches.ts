@@ -21,7 +21,7 @@ import {
 import { readRoot } from './collect-expressions.ts';
 import { readsShadowingRowItem } from './collect-repeat.ts';
 import { elseIfLink, ifChainOf } from './if-chain.ts';
-import { bodyScopedSource, inlineNestedTemplateLocals, nestedLocalTest } from './render-local-inline.ts';
+import { bodyLocalTest, bodyScopedSource, inlineNestedTemplateLocals, nestedLocalTest } from './render-local-inline.ts';
 import { propTestOf, startTestOf } from './prop-test.ts';
 import {
 	stateWriteInTemplateDiagnostic,
@@ -82,6 +82,8 @@ function branchTest(
 		BRANCH_CONDITION_READ_OPTIONS,
 	);
 	if (composite) return { testSource, testComputedGraphNodeId: composite.graphNodeId };
+	const local = bodyLocalTest([test], (sourceOf) => `(${sourceOf(test, state)})`, state);
+	if (local.testComputedGraphNodeId) return { testSource, ...local };
 	refuseUnreadableFunctionCondition([test], state);
 	const testReadPath = memberReadPath(test, BRANCH_CONDITION_READ_OPTIONS);
 	return testReadPath && testReadPath !== testSource ? { testSource, testReadPath } : { testSource };
@@ -376,6 +378,8 @@ function armIndexTest(
 	for (const read of reads) {
 		const sources = pureCompositeReadSources(read, state, BRANCH_CONDITION_READ_OPTIONS);
 		if (!sources) {
+			const local = bodyLocalTest(reads, indexOf, state);
+			if (local.testComputedGraphNodeId) return local;
 			refuseUnreadableFunctionCondition(reads, state);
 			return {};
 		}
@@ -394,6 +398,8 @@ function armIndexTest(
 		indexTree,
 	);
 	if (minted) return { testComputedGraphNodeId: minted.graphNodeId };
+	const local = bodyLocalTest(reads, indexOf, state);
+	if (local.testComputedGraphNodeId) return local;
 	refuseUnreadableFunctionCondition(reads, state);
 	return {};
 }
