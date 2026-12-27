@@ -875,7 +875,8 @@ export function createViteHmr(options: ViteHmrOptions) {
 		if (!dropped) await dropOldCompiles(editedSource);
 		if (!announce) return [];
 		const pages = ctx.type === 'update' && ctx.file ? editedPages(targets, ctx.file) : 'all';
-		const edit = recordEdit(`${ctx.file}\0${ctx.timestamp}`, pages);
+		// Each environment's pass reads the file again, so a later one can be the first to see a newer save.
+		const edit = recordEdit(`${ctx.file}\0${ctx.timestamp}\0${editedSource ?? ''}`, pages);
 		if (pages === 'all') {
 			hot.send({
 				type: 'full-reload',

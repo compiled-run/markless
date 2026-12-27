@@ -117,7 +117,7 @@ const handledSave = (message: HotMessage, file: string) =>
 
 test('dev server: removing and restoring a handler in a component that calls a shared helper renders each revision', async () => {
 	const root = await app();
-	const server = await startFixtureDev(root, { watch: true });
+	const server = await startFixtureDev(root);
 	const hot = await hotChannel(server.origin);
 	try {
 		const file = join(root, 'components/Composer.tsui');
@@ -128,6 +128,7 @@ test('dev server: removing and restoring a handler in a component that calls a s
 		const save = async (revision: number, withKeyHandler: boolean) => {
 			const handled = hot.messages.filter((message) => handledSave(message, file)).length;
 			await writeFile(file, composer(revision, withKeyHandler));
+			server.changed(file);
 			await vi.waitFor(
 				() =>
 					expect(hot.messages.filter((message) => handledSave(message, file)).length).toBeGreaterThan(
