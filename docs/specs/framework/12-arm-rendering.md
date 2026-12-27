@@ -174,8 +174,8 @@ a caller passing a value that changes is refused with `MARKLESS_ROW_BRANCH_FLIP_
 
 When a field of the row's item changes under its key, the text and attributes that show it are
 written in place, whether or not the row's component keeps state, so the row's elements stay and
-fields keep typed text (`packages/vitest-browser/browser/row-field-keeps-row`). A row that is itself
-a component without state is still built again when that component holds an `@if`, a `@switch` or a list.
+fields keep typed text (`packages/vitest-browser/browser/row-field-keeps-row`). A row
+that is itself a component without state is still built again when an `@if` in it changes its arm (D2).
 
 The same goes for an arm the row's item picks (`@if (item.open) { ... }`) in a row that
 holds a component: when the item changes under its key, the browser draws the new arm alone,
