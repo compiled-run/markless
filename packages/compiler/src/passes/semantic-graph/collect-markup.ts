@@ -1,3 +1,4 @@
+import { isProjectedChildren } from './attach-start.ts';
 import { PROTOCOL_GLOBAL_EVENT_OWNER_ATTRIBUTE } from '@markless/serializer/protocol-global-events';
 import {
 	ENUMERATED_BOOLEAN_ATTRIBUTE,
@@ -703,7 +704,10 @@ function emitNode(
 	const spreadCount = elementAttributes.filter(isSpreadAttribute).length;
 	let spreadClassResidue: SemanticMarkupResidue | null = null;
 	// A textarea ignores a value attribute: its text content is the value it shows.
-	let textareaValue: JSXAttribute | null = null;
+	let textareaValue: Node | null | undefined =
+		tagName.toLowerCase() === 'textarea' && !(NATIVE_FACTS && context.nativeFacts)
+			? textareaHole(node, elementAttributes)
+			: null;
 	const ownedGlobalEvents = globalEventOwnerValue(elementAttributes);
 	if (ownedGlobalEvents)
 		append(builder, ` ${PROTOCOL_GLOBAL_EVENT_OWNER_ATTRIBUTE}="${ownedGlobalEvents}"`);
@@ -781,7 +785,7 @@ function emitNode(
 			continue;
 		}
 		if (name === 'value' && tagName.toLowerCase() === 'textarea') {
-			textareaValue = attribute;
+			textareaValue = unwrapExpressionContainer(attribute.value);
 			continue;
 		}
 		if (name === 'class') classSeen = true;
@@ -851,7 +855,16 @@ function emitNode(
 	append(builder, '>');
 	const enclosingSelectValue = context.selectValue;
 	if (tag === 'select') context.selectValue = selectValue(elementAttributes, context, repeat, builder.componentName);
+	const rowText = tag === 'textarea' && repeat && !textareaValue ? textareaRowText(node, context) : null;
 	if (textareaValue) emitTextareaValue(textareaValue, path, builder, context, repeat);
+	else if (rowText)
+		addSlot(builder, {
+			kind: 'attribute',
+			name: 'value',
+			coordinate: { kind: 'child-index', path },
+			residue: { kind: 'authored-expression', source: rowText },
+			alwaysPresent: true,
+		});
 	else if (tagName === 'script') emitScriptBody(node, path, builder, context, repeat);
 	else {
 		const enclosingDetached = context.inDetachedContent;
@@ -927,14 +940,38 @@ function emitDetachedStyle(node: JSXStyleElement, builder: ChunkBuilder): void {
 	append(builder, `>${rawElementText(node) ?? ''}</style>`);
 }
 
+// `<textarea>{text}</textarea>` is `<textarea value={text} />`.
+function textareaHole(node: JSXElement, attributes: ReadonlyArray<JSXAttributeItem>): Node | null {
+	const [only, ...others] = node.children.filter((child) => !isIgnorableStaticTextNode(child));
+	if (!only || others.length > 0 || only.type !== 'JSXExpressionContainer') return null;
+	if (literalContainerText(only) !== null || isProjectedChildren(only.expression)) return null;
+	return attributeNamed(attributes, 'value') ? null : only.expression;
+}
+
+// A row writes a value whole, so the text beside a textarea's holes belongs to it.
+function textareaRowText(node: JSXElement, context: CollectionContext): string | null {
+	if (NATIVE_FACTS && context.nativeFacts) return null;
+	let holes = 0;
+	const parts: string[] = [];
+	for (const child of node.children) {
+		if (isIgnorableStaticTextNode(child)) continue;
+		const text = isStaticTextNode(child) ? staticTextValue(child) : literalContainerText(child);
+		if (text !== null) parts.push(JSON.stringify(text));
+		else if (child.type === 'JSXExpressionContainer') {
+			holes++;
+			parts.push(`((${expressionSource(child.expression, context.source)})??"")`);
+		} else return null;
+	}
+	return holes > 0 ? `""+${parts.join('+')}` : null;
+}
+
 function emitTextareaValue(
-	attribute: JSXAttribute,
+	expression: Node,
 	path: ReadonlyArray<number>,
 	builder: ChunkBuilder,
 	context: CollectionContext,
 	repeat: { readonly id: string; readonly itemName: string } | null,
 ): void {
-	const expression = unwrapExpressionContainer(attribute.value);
 	const literal = staticAttributeValue('value', expression);
 	if (literal) {
 		const text = attributeText('value', literal.value);
@@ -944,7 +981,6 @@ function emitTextareaValue(
 			builder.texts?.push({ coordinate: { kind: 'child-index', path: [...path, 0] }, text });
 		return;
 	}
-	if (!expression) return;
 	addSlot(builder, {
 		kind: 'attribute',
 		name: 'value',

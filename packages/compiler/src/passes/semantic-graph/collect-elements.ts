@@ -289,7 +289,7 @@ export function collectElement(node: JSXElement, state: WalkState, walk: Semanti
 		}
 		state.currentTextTarget =
 			isHostElement && isTemplateExpressionChild(child)
-				? textExpressionTarget(node, child)
+				? textExpressionTarget(node, child, state)
 				: null;
 		if (isHostElement && child.type === 'JSXTryExpression') placeAsyncBoundary(node, child);
 		walk(child, state);
@@ -451,7 +451,19 @@ function joinHostText(host: JSXElement, state: WalkState): void {
 				);
 		return;
 	}
-	joinTextParts(children, state);
+	// A property has no text around its value, so a textarea's value is one derive with the text beside it.
+	joinTextParts(children, state, showsTextAsValue(host, state) && shapes.includes('text') ? 1 : 2);
+}
+
+/** What a textarea shows follows its text only until someone types in it; its value is what it shows from then on. */
+function showsTextAsValue(host: JSXElement, state: WalkState): boolean {
+	return (
+		!(NATIVE_FACTS && state.nativeFacts) &&
+		getElementTagName(host)?.toLowerCase() === 'textarea' &&
+		!getElementAttributes(host).some(
+			(attribute) => !isSpreadAttribute(attribute) && getIdentifierName(attribute.name) === 'value',
+		)
+	);
 }
 
 // Where a projected text run sits beside an element of the same children: the element and the target beside it.
@@ -814,6 +826,7 @@ function textPartValue(node: Node): string {
 function textExpressionTarget(
 	host: JSXElement,
 	expressionChild: Node,
+	state: WalkState,
 ): SemanticTemplateBindingTarget {
 	const children = renderedChildren(host);
 	// Projected children update only when an edge routes them as text, so their own hole is text.
@@ -823,6 +836,12 @@ function textExpressionTarget(
 	});
 	if (shapes.some((shape) => shape === 'node' || shape === 'dynamic'))
 		return textNodeTarget(children, shapes, children.indexOf(expressionChild));
+	if (
+		showsTextAsValue(host, state) &&
+		isTemplateExpressionChild(expressionChild) &&
+		(joinedTextExpressions.has(expressionChild.expression) || !shapes.includes('text'))
+	)
+		return { kind: 'property', name: 'value' };
 	const expressionChildren = children.filter(isTemplateExpressionChild);
 	if (expressionChildren.length !== 1 || expressionChildren[0] !== expressionChild) {
 		return { kind: 'text' };

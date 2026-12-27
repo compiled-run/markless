@@ -1,0 +1,27 @@
+import { state } from '@markless/core';
+
+function Box({ text }: { readonly text: string }) @{
+	<textarea data-case="prop">{text}</textarea>
+}
+
+export default function TextareaTextPage() @{
+	let note = state('A');
+	let name = state('B');
+	let rows = state([{ id: 1, text: 'A', by: 'B' }]);
+
+	<section>
+		<textarea data-case="one" onInput={(event) => (note = event.currentTarget.value)}>{note}</textarea>
+		<textarea data-case="around">Dear {note}, hi</textarea>
+		<textarea data-case="two">{note} and {name}</textarea>
+		<Box text={note} />
+		@for (const row of rows; key row.id) {
+			<div>
+				<textarea data-case="row">{row.text}</textarea>
+				<textarea data-case="row-around">Dear {row.text}, hi</textarea>
+				<textarea data-case="row-two">{row.text} and {row.by}</textarea>
+			</div>
+		}
+		<button type="button" onClick={() => { note = 'Zed'; rows[0].text = 'Zed'; }}>set</button>
+		<output>{note}</output>
+	</section>
+}
