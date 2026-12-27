@@ -325,6 +325,12 @@ export type ServerOnlyProp = {
 	readonly propName: string;
 	/** What the prop holds, in a reader's words; the diagnostic names it. */
 	readonly description: string;
+	/** Calls the host must know of: a method of the object at `path` in the prop, called with one of `names` (lower case) first. */
+	readonly watchedCalls?: {
+		readonly path: ReadonlyArray<string>;
+		readonly methods: ReadonlyArray<string>;
+		readonly names: ReadonlyArray<string>;
+	};
 };
 
 export type ServerOnlyPropsDiagnostic = CompilerDiagnostic & {
@@ -2600,6 +2606,8 @@ export type SemanticGraphArtifact = {
 		readonly reads: ReadonlyArray<string>;
 		/** The code hands the prop on or reads it where no member can be named, so it may read any member. */
 		readonly wholeRead?: true;
+		/** The code makes a call the host watches, or one may be made where the code cannot be followed. */
+		readonly watchedCall?: true;
 	}>;
 	/** Body statements that read async values and write a server-only prop: the server runs each once those values settle, before the response starts. */
 	readonly responseStatements?: ReadonlyArray<SemanticResponseStatement>;

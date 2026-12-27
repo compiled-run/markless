@@ -783,7 +783,7 @@ A sign-in page works like the gate.
 
 Yes. It runs for a [link in your app](/router/links) and before an [API route](/router/api-routes) answers.
 
-Markless loads a page before the click, so middleware can run before the click too. Give a link **`prefetch={false}`** when its page or its middleware changes something, like signing the visitor out:
+Markless loads a page before the click, so middleware can run before the click too. A page that sets a cookie itself waits for the click on its own. When middleware changes something, like signing the visitor out, give the link **`prefetch={false}`**:
 
 ```tsui
 <Link href="/logout" prefetch={false}>Log out</Link>
