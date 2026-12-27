@@ -2343,6 +2343,12 @@ export type SemanticSyncPolicyConstant = {
 	readonly value: unknown;
 };
 
+/** The select's value and the option's, each written out or read. */
+export type SelectedOptionOperands = readonly [
+	select: { readonly literal: string } | SemanticMarkupResidue,
+	option: { readonly literal: string } | SemanticMarkupResidue,
+];
+
 export type SemanticMarkupSlotCoordinate =
 	| { readonly kind: 'child-index'; readonly path: ReadonlyArray<number> }
 	| { readonly kind: 'comment-anchor'; readonly path: ReadonlyArray<number> };
@@ -2408,9 +2414,9 @@ export type SemanticMarkupSlot = SemanticMarkupLocatedSlot &
 				// The name and quotes are already in the statics: this value can
 				// never be absent, so the slot renders the value alone.
 				readonly alwaysPresent?: true;
-				// An option's `selected`, true when its select's value names it: written by the
-				// server render only, since the browser writes `select.value` itself.
-				readonly selectedOption?: true;
+				// An option's `selected`, true when its select's value names it: read once as the
+				// option is drawn, since a later change writes `select.value` itself.
+				readonly selectedOption?: SelectedOptionOperands;
 				/** That comparison as a tree, for native builds only (`nativeFacts`). */
 				readonly nativeExpression?: SemanticExpression;
 				readonly directClassMatch?: {
@@ -4131,8 +4137,15 @@ export type PublicRenderPlanKeyedRepeat = {
 	}>;
 };
 
+/** What an arm's option compares to know whether it is the chosen one. */
+export type SelectedOptionPart =
+	| { readonly literal: string }
+	| { readonly itemPath: ReadonlyArray<string> }
+	| { readonly read: { readonly graphNodeId: string; readonly path: ReadonlyArray<string> } };
+
 export type PublicRenderPlanBranchArmPart =
 	| { readonly text: string }
+	| { readonly selected: ReadonlyArray<SelectedOptionPart> }
 	| {
 			readonly read: {
 				readonly graphNodeId: string;
@@ -4161,6 +4174,7 @@ export type PublicRenderPlanBranchArmPart =
 							};
 					  }
 					| { readonly itemPath: ReadonlyArray<string> }
+					| { readonly selected: ReadonlyArray<SelectedOptionPart> }
 					| {
 							readonly attribute: {
 								readonly name: string;
