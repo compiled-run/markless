@@ -201,6 +201,13 @@ function renderRowComponentEdge(
 			? (graphNodeId, path) =>
 					input.read(marklessEnclosingWidgetGraphNodeId(graphNodeId, enclosingRoots), path)
 			: input.read;
+	// A component further down reads the row component's props by its place in the module.
+	const composer: PrerenderBoundComposer = {
+		symbolPrefix: ownerSymbolPrefix,
+		module: { rootPrefix: ownerSymbolPrefix, instanceReads: new Map([[ownerSymbolPrefix, read]]) },
+		...input.composer,
+		read,
+	};
 	const readDecision = (source: string | undefined, context: SsrDataReadContext | undefined) =>
 		source &&
 		definition.readResidue?.(
@@ -295,8 +302,8 @@ function renderRowComponentEdge(
 				elementIdScope: input.elementIdScope,
 				symbolPrefix: ownerSymbolPrefix + rowSegment + projectedEdge.symbolPrefix,
 				boundSymbols: projectedEdge.boundSymbols,
-				composer: { symbolPrefix: ownerSymbolPrefix, ...input.composer, read },
-				...(partSurface === input.surface && { module: input.composer?.module }),
+				composer,
+				...(partSurface === input.surface && { module: composer.module }),
 				graphProps: edgeRoutes(definition, projectedEdge, read),
 				loadSymbol: input.loadSymbol,
 				graph: undefined,
@@ -472,8 +479,8 @@ function renderRowComponentEdge(
 					elementIdScope: input.elementIdScope,
 					symbolPrefix: ownerSymbolPrefix + symbolPrefix,
 					boundSymbols: edge.boundSymbols,
-					composer: { symbolPrefix: ownerSymbolPrefix, ...input.composer, read },
-					...(childSurface === input.surface && { module: input.composer?.module }),
+					composer,
+					...(childSurface === input.surface && { module: composer.module }),
 					graphProps: edgeRoutes(definition, edge, read),
 					loadSymbol: input.loadSymbol,
 					graph: undefined,

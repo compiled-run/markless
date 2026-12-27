@@ -113,6 +113,26 @@ export function App() @{
 	expect(repeat?.rowComponent?.swapsContent).toBe(swaps || undefined);
 });
 
+test.each([
+	['@if (on) { <b>on</b> }', true],
+	["{on ? 'on' : ''}", false],
+])('a row that is one component says whether it holds an @if: %s', async (content, swaps) => {
+	const { repeat } = await compile(`
+import { state } from '@markless/core';
+
+function Field({ on }) @{ <div><input />${content}</div> }
+
+export function App() @{
+	let items = state([{ id: 'a', on: true }]);
+	<ul onClick={() => { items = items.map((item) => ({ ...item, on: !item.on })); }}>
+		@for (const item of items; key item.id) { <Field on={item.on} /> }
+	</ul>
+}
+`);
+	expect(repeat?.rowComponent?.rowChunkId).toBeUndefined();
+	expect(repeat?.rowComponent?.swapsContent).toBe(swaps || undefined);
+});
+
 test('a nested @for whose rows hold an @if gives the enclosing row markup to build from', async () => {
 	const result = await compileTsrxModule({
 		filename: 'src/Page.tsui',

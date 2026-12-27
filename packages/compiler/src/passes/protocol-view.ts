@@ -1597,7 +1597,10 @@ function rowComponentMint(
 		itemName: render.itemName,
 		...(semanticRepeat?.indexName ? { indexName: semanticRepeat.indexName } : {}),
 	});
-	if (componentRow) return componentRow;
+	const swapsContent = holdsInnerBranch(rowMintInput, render.rowChunkId)
+		? { swapsContent: true as const }
+		: {};
+	if (componentRow) return { ...componentRow, ...swapsContent };
 	// A rebuilt row loses its elements, so a row a template can patch in place never takes the chunk mint.
 	if (mintableRowTemplate(input, render, null).rowTemplate) return null;
 	const plan = rowChunkPlan(input, render);
@@ -1605,7 +1608,7 @@ function rowComponentMint(
 		plan && {
 			componentName: plan.componentName,
 			rowChunkId: plan.rowChunkId,
-			...(holdsInnerBranch(rowMintInput, render.rowChunkId) ? { swapsContent: true as const } : {}),
+			...swapsContent,
 		}
 	);
 }
