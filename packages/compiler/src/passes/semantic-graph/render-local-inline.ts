@@ -49,6 +49,7 @@ import { mayChangeAgain, rebuiltLocalWrite, type RebuiltLocalWrite } from './reb
 import { findSharedInstance, resolveSharedInstanceGraphPath } from './collect-shared.ts';
 import { repeatRowBindsName } from './collect-repeat.ts';
 import { patternPaths } from './repeat-item-binding.ts';
+import { readsRowItem } from './row-item-read.ts';
 import { getCallName, getFrameworkApiForCall, isFrameworkApiName } from './imports.ts';
 import {
 	constInitializer,
@@ -512,6 +513,42 @@ export function inlineNestedTemplateLocals(
 	return inlined.kind === 'inlined' && inlined.source !== expressionSource(node, state.source)
 		? inlined.source
 		: null;
+}
+
+/** A prop value naming a const of its row or arm, written with the definitions behind it; null when it names none. */
+export function splicedNestedValue(
+	expression: Node,
+	state: WalkState,
+): {
+	readonly source: string;
+	readonly definitions: ReadonlyArray<Node>;
+	/** A computed of the value, when it reads page state and no row; null otherwise. */
+	readonly computed: () => { readonly graphNodeId: string } | null;
+} | null {
+	if (!inNestedTemplate(expression.start, state)) return null;
+	const inlined = inlineRenderLocals(expression, state, {
+		leaveCaptureOwned: true,
+		leaveRowItems: true,
+		inlineAliases: true,
+		inlineNestedFunctions: true,
+		inlineOnly: (start) => inNestedTemplate(start, state),
+	});
+	if (inlined.kind !== 'inlined' || inlined.definitions.length === 0) return null;
+	const { source, definitions } = inlined;
+	return {
+		source,
+		definitions,
+		computed: () => {
+			const read = [expression, ...definitions];
+			if (read.some((node) => readsRowItem(node, state))) return null;
+			const sources = joinReadSources(
+				read.map((node) =>
+					collectGraphDependencies(node, state).filter((each) => readsGraphRoot(each.source, state)),
+				),
+			);
+			return sources?.length ? mintTemplateExpressionComputed(source, sources, state) : null;
+		},
+	};
 }
 
 /** An expression as the component's own body can evaluate it. */

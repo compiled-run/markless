@@ -1,0 +1,3 @@
+export default function Badge({ value }: { value: number }) @{
+	<b>{String(value)}</b>
+}
