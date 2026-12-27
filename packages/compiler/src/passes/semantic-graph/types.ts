@@ -67,6 +67,7 @@ export type MutableSemanticGraphArtifact = {
 	components: SemanticComponent[];
 	componentPropBindings: SemanticComponentPropDeclaration[];
 	pageQueryInPlace?: true;
+	authoredTexts?: import('../../authored-positions.ts').AuthoredTexts;
 	responseStatements?: ReadonlyArray<import('../../artifacts.ts').SemanticResponseStatement>;
 	componentEdges: SemanticComponentEdge[];
 	moduleImports: SemanticModuleImport[];

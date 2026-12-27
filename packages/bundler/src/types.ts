@@ -2,6 +2,7 @@ import type { PackOwnership } from './build/native-packing.ts';
 import type { ChangingProps } from './prop-flow.ts';
 import type {
 	ArtifactChildMaterialization,
+	AuthoredSourceMap,
 	BrowserRunSite,
 	CompilerDiagnostic,
 	ModuleGraphInterfaceArtifact,
@@ -70,6 +71,8 @@ export interface MarklessVirtualModule {
 	id: string;
 	type: MarklessVirtualModuleType;
 	source: string;
+	/** Development: works out the lines of the authored file `source` came from, once the module is asked for. */
+	map?: () => AuthoredSourceMap;
 	symbolId?: string;
 	exportName?: string;
 	canonicalRenderData?: boolean;
@@ -164,7 +167,8 @@ export interface TransformTsrxModuleInput {
 
 export interface TransformTsrxModuleResult {
 	code: string;
-	map: null;
+	/** Development, on the server: the lines of the authored file `code` came from. */
+	map: AuthoredSourceMap | null;
 	virtualModules: MarklessVirtualModule[];
 	manifest: MarklessTransformManifest;
 	/** Warning diagnostics this compile raised that no `markless-allow` comment suppressed. */

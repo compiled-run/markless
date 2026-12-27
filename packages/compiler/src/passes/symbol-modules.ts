@@ -1,4 +1,12 @@
 import {
+	joinedOrigins,
+	movedOrigin,
+	placeAuthored,
+	takeAuthoredMarks,
+	type AuthoredPositions,
+	type AuthoredTexts,
+} from '../authored-positions.ts';
+import {
 	b,
 	walk,
 	type Argument,
@@ -315,6 +323,14 @@ export function emitSymbolModules(input: SymbolModulesInput): SymbolModulesArtif
 	const sourceFileName = input.source?.filename ?? 'markless-module.tsui';
 	const authoredSource = input.source?.source ?? '';
 	const timerGlobals = quietTurnGlobals(input.source);
+	const written: WrittenModule | undefined = input.semanticGraph?.authoredTexts && {
+		source: authoredSource,
+		texts: input.semanticGraph.authoredTexts,
+		starts: new Map(input.semanticGraph.graphBindings.map((binding) => [binding.id, binding.writtenAt])),
+		declarations: moduleScopeDeclarations(authoredSource, input.semanticGraph.filename).map(
+			({ source, start }) => ({ text: source, start }),
+		),
+	};
 	const emittedModules: GeneratedSymbolModule[] = input.symbolResolver.symbols.flatMap(
 		(symbol) => {
 			if (unsupportedCaptureSymbolIds.has(symbol.id)) return [];
@@ -378,6 +394,7 @@ export function emitSymbolModules(input: SymbolModulesInput): SymbolModulesArtif
 				input.omitAuthoredSource === true,
 				sourceFileName,
 				timerGlobals,
+				written,
 			);
 		},
 	);
@@ -467,6 +484,15 @@ function readOnlyRowWriteNames(graph: SemanticGraphArtifact | undefined): Readon
 // nothing here: the lowering turns `other` into a graph read, and the sibling's
 // own derive module gets this carry in its own right.
 
+function withCodeAbove(module: GeneratedSymbolModule, lines: ReadonlyArray<string>): GeneratedSymbolModule {
+	const above = `${lines.join('\n')}\n`;
+	return {
+		...module,
+		source: above + module.source,
+		...(module.written ? { written: { ...module.written, above: module.written.above + above.length } } : {}),
+	};
+}
+
 function foreignFactoryScopeCarry(
 	input: SymbolModulesInput,
 	modules: ReadonlyArray<GeneratedSymbolModule>,
@@ -502,10 +528,7 @@ function foreignFactoryScopeCarry(
 				diagnostics.push(foreignMethodScopeDiagnostic(refusal, module, mark, definitions));
 			return carry.scope.importLines.length === 0 && carry.scope.declarations.length === 0
 				? module
-				: {
-						...module,
-						source: [...carry.scope.importLines, ...carry.scope.declarations, '', module.source].join('\n'),
-					};
+				: withCodeAbove(module, [...carry.scope.importLines, ...carry.scope.declarations, '']);
 		}
 		if (
 			symbol?.kind !== 'sync-computed-derive' &&
@@ -547,10 +570,7 @@ function foreignFactoryScopeCarry(
 			diagnostics.push(foreignFactoryScopeDiagnostic(refusal, module));
 		if (scope.importLines.length === 0 && scope.declarations.length === 0) return module;
 
-		return {
-			...module,
-			source: [...scope.importLines, ...scope.declarations, '', module.source].join('\n'),
-		};
+		return withCodeAbove(module, [...scope.importLines, ...scope.declarations, '']);
 	});
 
 	return { modules: carried, diagnostics, methodScopeNames };
@@ -697,7 +717,7 @@ function unboundForeignBodyNames(
 			true,
 			[],
 			[],
-		),
+		).printed.code,
 	};
 	return new Set([...freeIdentifierNames(bare)].filter((name) => !isPlatformGlobal(name)));
 }
@@ -2737,26 +2757,33 @@ function emitSymbolModule(
 	omitAuthoredSource: boolean,
 	sourceFileName: string,
 	quietTurnGlobals: ReadonlySet<string>,
+	written: WrittenModule | undefined,
 ): GeneratedSymbolModule[] {
+	const placed = (emission: EmissionPrintInput, printed: EmittedModule, above = 0) => {
+		const from = written && symbolPositions(symbol, emission, written);
+		return from ? { written: { mappings: printed.map.mappings, from, above } } : {};
+	};
 	if (symbol.kind === 'sync-computed-derive') {
+		const derive = emitSyncComputedDeriveModule(
+			symbol,
+			captureSlots,
+			omitAuthoredSource,
+			moduleDeclarations,
+			moduleImports,
+			semanticGraph?.buildResultCalls,
+		);
 		return [
 			{
 				symbolId: symbol.id,
 				kind: symbol.kind,
 				exportName: symbolExportName(symbol.id),
-				source: emitSyncComputedDeriveModule(
-					symbol,
-					captureSlots,
-					omitAuthoredSource,
-					moduleDeclarations,
-					moduleImports,
-					semanticGraph?.buildResultCalls,
-				),
+				source: derive.above + derive.printed.code + '\n',
+				...placed(derive.emission, derive.printed, derive.above.length),
 			},
 		];
 	}
 
-	const emitted = emitSymbolModuleNodes({
+	const emission = buildSymbolModuleEmission({
 		symbol,
 		moduleDeclarations,
 		moduleImports,
@@ -2769,7 +2796,8 @@ function emitSymbolModule(
 		usesArgumentVector,
 		quietTurnGlobals,
 	});
-	if (!emitted) return [];
+	if (!emission) return [];
+	const emitted = printEmittedModule(emission);
 
 	return [
 		{
@@ -2777,6 +2805,7 @@ function emitSymbolModule(
 			kind: symbol.kind,
 			exportName: symbolExportName(symbol.id),
 			source: emitted.code,
+			...placed(emission, emitted),
 			...('readsAfterWrite' in symbol && symbol.readsAfterWrite
 				? {
 						symbolImports: symbol.readsAfterWrite.map(({ deriveSymbolId }) => ({
@@ -2787,6 +2816,39 @@ function emitSymbolModule(
 				: {}),
 		},
 	];
+}
+
+/** What places the symbols of one module, gathered once for all of them. */
+type WrittenModule = {
+	readonly source: string;
+	readonly texts: AuthoredTexts;
+	readonly starts: ReadonlyMap<string, number | undefined>;
+	readonly declarations: ReadonlyArray<{ readonly text: string; readonly start: number }>;
+};
+
+/** Where the text a symbol is printed from was written: its own code, and the module declarations carried in above it. */
+function symbolPositions(
+	symbol: PlannedSymbol,
+	emission: EmissionPrintInput,
+	written: WrittenModule,
+): AuthoredPositions | undefined {
+	if (!('source' in symbol)) return undefined;
+	const start =
+		'graphNodeId' in symbol
+			? written.starts.get(symbol.graphNodeId)
+			: 'sourceSpan' in symbol
+				? symbol.sourceSpan?.start
+				: undefined;
+	const own = symbol.source.trim();
+	// The declarations stand first and the symbol's own code last, inside the parentheses that make it an expression.
+	const at = emission.source.replace(/\s*\);$/, '').length - own.length;
+	if (!emission.source.startsWith(own, at)) return undefined;
+	const placed = takeAuthoredMarks(placeAuthored(written.texts, own, start, written.source));
+	const origins = [
+		...joinedOrigins(emission.source, written.declarations, written.source),
+		...placed.origins.map((origin) => movedOrigin(origin, at)),
+	];
+	return origins.length > 0 ? { code: emission.source, origins } : undefined;
 }
 
 function callbackCaptureSlot(slot: CaptureSlot): boolean {
@@ -4147,7 +4209,7 @@ function emitSyncComputedDeriveModule(
 	moduleDeclarations: readonly string[],
 	moduleImports: readonly SemanticModuleImport[],
 	buildResultCalls: ReadonlyArray<BuildResultCall> = [],
-): string {
+): { readonly above: string; readonly printed: EmittedModule; readonly emission: EmissionPrintInput } {
 	const emission = syncComputedDeriveEmission(
 		symbol,
 		captureSlots,
@@ -4170,14 +4232,14 @@ function emitSyncComputedDeriveModule(
 		].filter((moduleImport) => referenced.has(moduleImport.localName)),
 	);
 
-	return [
+	const above = [
 		...imports.map(emitModuleImport),
 		...(imports.length > 0 ? [''] : []),
 		...authoredSourceLines(symbol.source, omitAuthoredSource),
 		'',
-		printed.code,
 		'',
 	].join('\n');
+	return { above, printed, emission: emission.input };
 }
 
 /** The fields holding a node's types, which name nothing at runtime. */

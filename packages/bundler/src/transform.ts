@@ -14,6 +14,12 @@ import {
 	importedNestedPartRows,
 	importedRowArmMints,
 	importedNestedRepeats,
+	mapToAuthored,
+	movedOrigin,
+	printedOrigins,
+	takeAuthoredMarks,
+	type AuthoredPositions,
+	type AuthoredSourceMap,
 	importedNestedRowCollections,
 	importedEmptyArmSlots,
 	importedRowBranchMints,
@@ -140,7 +146,7 @@ export async function stripEmittedTypes(
 		strippedCode.set(key, cached);
 		return cached;
 	}
-	const stripped = await stripEmittedTypesUncached(code, moduleId, onlyRemoveTypeImports);
+	const stripped = printWithoutTypes(code, moduleId, { onlyRemoveTypeImports }).code;
 	persistentStrippedCode?.set(key, stripped);
 	strippedCode.set(key, stripped);
 	if (strippedCode.size > STRIPPED_CODE_LIMIT) {
@@ -152,18 +158,17 @@ export async function stripEmittedTypes(
 
 // Returning the raw code on failure ships TypeScript to a JS parser, so every
 // exit here is loud: a silent pass-through is the defect this guards.
-async function stripEmittedTypesUncached(
+function printWithoutTypes(
 	code: string,
 	moduleId: string,
-	onlyRemoveTypeImports: boolean,
-): Promise<string> {
+	options: { readonly onlyRemoveTypeImports?: boolean; readonly sourcemap?: boolean },
+): ReturnType<typeof transformSync> {
 	let out: ReturnType<typeof transformSync>;
 	try {
-		out = transformSync(
-			'markless-emitted.ts',
-			code,
-			onlyRemoveTypeImports ? { typescript: { onlyRemoveTypeImports: true } } : undefined,
-		);
+		out = transformSync('markless-emitted.ts', code, {
+			...(options.onlyRemoveTypeImports ? { typescript: { onlyRemoveTypeImports: true } } : {}),
+			...(options.sourcemap ? { sourcemap: true } : {}),
+		});
 	} catch (error) {
 		throw typeStripError(moduleId, error instanceof Error ? error.message : String(error));
 	}
@@ -175,7 +180,29 @@ async function stripEmittedTypesUncached(
 			errors.map((error) => error.message).join('; ') || 'oxc produced no output.',
 		);
 	}
-	return out.code;
+	return out;
+}
+
+/** Strips types as `stripEmittedTypes` does, and maps what comes out to the lines the author wrote. */
+function stripPlacedTypes(
+	positions: AuthoredPositions,
+	moduleId: string,
+	authored: { readonly filename: string; readonly source: string },
+	above = '',
+	otherwise?: number,
+): { readonly source: string; readonly map: AuthoredSourceMap } {
+	const { code, map } = printWithoutTypes(positions.code, moduleId, { sourcemap: true });
+	return {
+		source: above + code,
+		map: mapToAuthored({
+			mappings: map!.mappings,
+			positions,
+			filename: authored.filename,
+			source: authored.source,
+			linesAbove: above.split('\n').length - 1,
+			...(otherwise === undefined ? {} : { otherwise }),
+		}),
+	};
 }
 
 // An authored slice spliced into generated code. Reprinting one that carries no
@@ -408,7 +435,7 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 					if (beforeShown.has(module.symbolId)) return [];
 					const reload = pageReloads.get(module.symbolId);
 					return reload
-						? [{ ...module, source: emitPageReloadRunnerModule(reload.symbolId, reload.graphNodeId) }]
+						? [{ ...module, written: undefined, source: emitPageReloadRunnerModule(reload.symbolId, reload.graphNodeId) }]
 						: [module];
 				}),
 			},
@@ -431,20 +458,31 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 				return `import { ${symbolExportNames[index]} as ${localName} } from ${JSON.stringify(symbolVirtualModuleId(input.filename, symbolId))};\n`;
 			})
 			.join('');
-	const symbolModuleSource = async (module: (typeof compiled.symbolModules.modules)[number]) =>
-		injectExecutionLogModuleHook(
-			siblingSymbolImports(module) +
-				(await stripEmittedTypes(
-					rewriteSymbolModuleExport(
-						module.source,
-						module.exportName,
-						scopedSymbolExportName(input.moduleId ?? input.filename, module.exportName),
-					),
-					symbolVirtualModuleId(input.filename, module.symbolId),
-				)),
+	const symbolModuleSource = async (
+		module: (typeof compiled.symbolModules.modules)[number],
+	): Promise<Pick<MarklessVirtualModule, 'source' | 'map'>> => {
+		const exportName = scopedSymbolExportName(input.moduleId ?? input.filename, module.exportName);
+		const renamed = rewriteSymbolModuleExport(module.source, module.exportName, exportName);
+		const moduleId = symbolVirtualModuleId(input.filename, module.symbolId);
+		const above = injectExecutionLogModuleHook(
+			siblingSymbolImports(module),
 			`symbol:${module.symbolId}`,
 			executionLogModuleHookMode,
 		);
+		const source = above + (await stripEmittedTypes(renamed, moduleId));
+		const { written } = module;
+		if (!written) return { source };
+		const map = () => {
+			const renamedAt = module.source.indexOf(`function ${module.exportName}`);
+			const origins = printedOrigins(module.source, written).map((origin) =>
+				origin.from > renamedAt
+					? movedOrigin(origin, renamed.length - module.source.length)
+					: origin,
+			);
+			return stripPlacedTypes({ code: renamed, origins }, moduleId, input, above).map;
+		};
+		return { source, map };
+	};
 	const symbolSources = await Promise.all(compiled.symbolModules.modules.map(symbolModuleSource));
 	const childServerReads = new Map(
 		await Promise.all(
@@ -453,7 +491,7 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 				return reload?.needs
 					? [
 							symbolModuleSource(module).then(
-								(browserSource) =>
+								({ source: browserSource }) =>
 									[module.symbolId, { source: input.filename, graphNodeId: reload.graphNodeId, browserSource }] as const,
 							),
 						]
@@ -476,7 +514,7 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 				compiled.symbolModules.modules.map((module, index) => ({
 					symbolId: module.symbolId,
 					kind: module.kind,
-					source: symbolSources[index]!,
+					source: symbolSources[index]!.source,
 					component: handlerComponents?.get(module.symbolId),
 				})),
 				(member) =>
@@ -1021,7 +1059,7 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 							type: 'symbol',
 							symbolId: module.symbolId,
 							exportName: symbolExportNames[index]!,
-							source: symbolSources[index]!,
+							...symbolSources[index]!,
 							...(browserRunSites.has(module.symbolId) && {
 								browserRunSite: browserRunSites.get(module.symbolId),
 							}),
@@ -1094,111 +1132,119 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 			binding.initialValue,
 		);
 	});
+	const emittedSource = emitSourceModule({
+		filename: input.filename,
+		dev: input.dev,
+		payloadId,
+		resolverId,
+		renderDataId,
+		environment: input.environment ?? 'lib',
+		rendersBehaviors: compiled.moduleGraphInterface.behaviorRecords === true,
+		rendersRowBehaviors: compiled.moduleGraphInterface.rowBehaviors === true,
+		behaviorCallbacks: compiled.moduleGraphInterface.behaviorCallbacks === true,
+		blockCancels: compiled.moduleGraphInterface.blockCancels,
+		linkedRowSlotReaders: importedRowSlotReaders(input.importedModuleInterfaces),
+		linkedRowComponents: importedRowComponentMints(input.importedModuleInterfaces),
+		linkedRowTemplates: importedRowTemplateMints(input.importedModuleInterfaces),
+		linkedNestedRepeats: importedNestedRepeats(input.importedModuleInterfaces),
+		linkedNestedPartRows: importedNestedPartRows(input.importedModuleInterfaces),
+		linkedRowArms: importedRowArmMints(input.importedModuleInterfaces),
+		linkedNestedRowCollections: importedNestedRowCollections(input.importedModuleInterfaces),
+		linkedRowBranches: importedRowBranchMints(input.importedModuleInterfaces),
+		linkedRowTextRuns: importedRowTextRuns(input.importedModuleInterfaces),
+		linkedEmptyArmSlots: importedEmptyArmSlots(input.importedModuleInterfaces),
+		clientOutput: input.clientOutput ?? 'full',
+		executionLog: input.executionLog,
+		headInjections: headInjections.length > 0 ? headInjections : undefined,
+		storageSeeds: storageSeeds.length > 0 ? storageSeeds : undefined,
+		serverOnlyPropReads: compiled.semanticGraph.serverOnlyProps?.flatMap(
+			({ propName, reads, wholeRead }) =>
+				reads.length > 0 || wholeRead
+					? [{ propName, reads, ...(wholeRead && { wholeRead }) }]
+					: [],
+		),
+		storageSeedImports: importedStorageSeedSources(
+			compiled.semanticGraph.componentEdges,
+			input.importedModuleInterfaces,
+		),
+		inlineResumerSources,
+		prerenderBoot,
+		...(input.environment === 'server'
+			? {
+					sharedInlineSourcesModuleId: sharedInlineSourcesModuleId({
+						debug: input.inlineResumerDebug === true,
+						executionLog: input.executionLog ?? 'never',
+					}),
+				}
+			: {}),
+		devResumeReexport: input.devResumeReexport === true,
+		// The container-event route serves linked children too, so the
+		// closure verdict, not the page-only one, decides its emission.
+		needsFullResume: prerenderClosureNeedsWake,
+		prerenderRecords: input.prerenderRecords,
+		directCsr: input.directCsr,
+		placedBlocks: compiled.moduleGraphInterface.placedBlocks === true,
+		hasComputedState: compiled.payloadScripts.state.computed.length > 0,
+		rosterDerivation,
+		asyncPlanes,
+		// A page drawn in the browser builds its graph before a child that knows the definition has loaded; a served page's resume module installs the code.
+		holdsShared: input.directCsr === true ? holdsShared : knowsShared,
+		hasOverlayMarks: compiled.runtimeDemandMap.payloadRecords.some(
+			(record) => record.kind === 'overlay',
+		),
+		hasLiveSharedState,
+		storageCells,
+		hasIdleEvents: moduleHasIdleEvents(compiled.semanticGraph),
+		globalEventNames: moduleGlobalEventNames(compiled.semanticGraph),
+		fieldReads: moduleFieldReads(compiled.semanticGraph),
+		runtimeDemandMap: compiled.runtimeDemandMap,
+		resumeModuleUrl: input.resumeModuleUrl,
+		scalarActions: input.includeScalarActionPlans
+			? compiled.runtimeDemandMaps?.['plain-ssr'].actions
+			: undefined,
+		closureActions: (
+			servedScalarPlans ?? (runtimeDemandClass === 'plain-ssr' ? classDemandMap : undefined)
+		)?.actions,
+		prerenderWakeModuleUrl: input.prerenderWakeModuleUrl,
+		publicRenderModuleSource: compiled.publicRenderModule.moduleSource,
+		publicRenderRootExportName: compiled.publicRenderModule.rootExportName,
+		publicSsrModuleSource: compiled.publicRenderModule.ssrModuleSource,
+		publicRenderSsrExportName: compiled.publicRenderModule.ssrExportName,
+		publicRenderSsrComponentExports:
+			compiled.publicRenderModule.ssrComponentExports,
+		canonicalRenderData: prerenderInterfacesComplete(compiled, input),
+		...(servedRenderData && input.serverRenderedPages && !input.dev
+			? { lazyFullRenderDataId: clientRenderDataEntryId(encodedModuleId) }
+			: {}),
+		// The interface publishes exactly the shared definitions this
+		// module owns AND exports, each under the name it exports it as,
+		// so the emitted module keeps the binding a `.ts` barrel links.
+		sharedDefinitionExports: compiled.moduleGraphInterface?.sharedDefinitions?.map(
+			(published) => published.exportName,
+		),
+		plainExports: compiled.publicRenderModule.plainExports,
+		hasBoundSymbols: compiled.boundSymbolResolver.rows.length > 0,
+		symbols: symbolRows,
+		behaviorSymbols,
+		symbolRoutes,
+		ownerFilePathSymbols,
+		closurePlanRoutes,
+	});
+	const positions = input.dev ? takeAuthoredMarks(emittedSource) : undefined;
+	const placed =
+		positions &&
+		positions.origins.length > 0 &&
+		stripPlacedTypes(
+			positions,
+			input.filename,
+			input,
+			styleImport,
+			// The page's component is emitted last; the code around it runs for it.
+			positions.origins.findLast((origin) => !origin.copied)?.start,
+		);
 	return {
-		code:
-			styleImport +
-			(await stripEmittedTypes(
-				emitSourceModule({
-					filename: input.filename,
-					dev: input.dev,
-					payloadId,
-					resolverId,
-					renderDataId,
-					environment: input.environment ?? 'lib',
-					rendersBehaviors: compiled.moduleGraphInterface.behaviorRecords === true,
-					rendersRowBehaviors: compiled.moduleGraphInterface.rowBehaviors === true,
-					behaviorCallbacks: compiled.moduleGraphInterface.behaviorCallbacks === true,
-					blockCancels: compiled.moduleGraphInterface.blockCancels,
-					linkedRowSlotReaders: importedRowSlotReaders(input.importedModuleInterfaces),
-					linkedRowComponents: importedRowComponentMints(input.importedModuleInterfaces),
-				linkedRowTemplates: importedRowTemplateMints(input.importedModuleInterfaces),
-				linkedNestedRepeats: importedNestedRepeats(input.importedModuleInterfaces),
-				linkedNestedPartRows: importedNestedPartRows(input.importedModuleInterfaces),
-				linkedRowArms: importedRowArmMints(input.importedModuleInterfaces),
-				linkedNestedRowCollections: importedNestedRowCollections(input.importedModuleInterfaces),
-				linkedRowBranches: importedRowBranchMints(input.importedModuleInterfaces),
-				linkedRowTextRuns: importedRowTextRuns(input.importedModuleInterfaces),
-				linkedEmptyArmSlots: importedEmptyArmSlots(input.importedModuleInterfaces),
-					clientOutput: input.clientOutput ?? 'full',
-					executionLog: input.executionLog,
-					headInjections: headInjections.length > 0 ? headInjections : undefined,
-					storageSeeds: storageSeeds.length > 0 ? storageSeeds : undefined,
-					serverOnlyPropReads: compiled.semanticGraph.serverOnlyProps?.flatMap(
-						({ propName, reads, wholeRead }) =>
-							reads.length > 0 || wholeRead
-								? [{ propName, reads, ...(wholeRead && { wholeRead }) }]
-								: [],
-					),
-					storageSeedImports: importedStorageSeedSources(
-						compiled.semanticGraph.componentEdges,
-						input.importedModuleInterfaces,
-					),
-					inlineResumerSources,
-					prerenderBoot,
-					...(input.environment === 'server'
-						? {
-								sharedInlineSourcesModuleId: sharedInlineSourcesModuleId({
-									debug: input.inlineResumerDebug === true,
-									executionLog: input.executionLog ?? 'never',
-								}),
-							}
-						: {}),
-					devResumeReexport: input.devResumeReexport === true,
-					// The container-event route serves linked children too, so the
-					// closure verdict, not the page-only one, decides its emission.
-					needsFullResume: prerenderClosureNeedsWake,
-					prerenderRecords: input.prerenderRecords,
-					directCsr: input.directCsr,
-					placedBlocks: compiled.moduleGraphInterface.placedBlocks === true,
-					hasComputedState: compiled.payloadScripts.state.computed.length > 0,
-					rosterDerivation,
-					asyncPlanes,
-					// A page drawn in the browser builds its graph before a child that knows the definition has loaded; a served page's resume module installs the code.
-					holdsShared: input.directCsr === true ? holdsShared : knowsShared,
-					hasOverlayMarks: compiled.runtimeDemandMap.payloadRecords.some(
-						(record) => record.kind === 'overlay',
-					),
-					hasLiveSharedState,
-					storageCells,
-					hasIdleEvents: moduleHasIdleEvents(compiled.semanticGraph),
-					globalEventNames: moduleGlobalEventNames(compiled.semanticGraph),
-					fieldReads: moduleFieldReads(compiled.semanticGraph),
-					runtimeDemandMap: compiled.runtimeDemandMap,
-					resumeModuleUrl: input.resumeModuleUrl,
-					scalarActions: input.includeScalarActionPlans
-						? compiled.runtimeDemandMaps?.['plain-ssr'].actions
-						: undefined,
-					closureActions: (
-						servedScalarPlans ?? (runtimeDemandClass === 'plain-ssr' ? classDemandMap : undefined)
-					)?.actions,
-					prerenderWakeModuleUrl: input.prerenderWakeModuleUrl,
-					publicRenderModuleSource: compiled.publicRenderModule.moduleSource,
-					publicRenderRootExportName: compiled.publicRenderModule.rootExportName,
-					publicSsrModuleSource: compiled.publicRenderModule.ssrModuleSource,
-					publicRenderSsrExportName: compiled.publicRenderModule.ssrExportName,
-					publicRenderSsrComponentExports:
-						compiled.publicRenderModule.ssrComponentExports,
-					canonicalRenderData: prerenderInterfacesComplete(compiled, input),
-					...(servedRenderData && input.serverRenderedPages && !input.dev
-						? { lazyFullRenderDataId: clientRenderDataEntryId(encodedModuleId) }
-						: {}),
-					// The interface publishes exactly the shared definitions this
-					// module owns AND exports, each under the name it exports it as,
-					// so the emitted module keeps the binding a `.ts` barrel links.
-					sharedDefinitionExports: compiled.moduleGraphInterface?.sharedDefinitions?.map(
-						(published) => published.exportName,
-					),
-					plainExports: compiled.publicRenderModule.plainExports,
-					hasBoundSymbols: compiled.boundSymbolResolver.rows.length > 0,
-					symbols: symbolRows,
-					behaviorSymbols,
-					symbolRoutes,
-					ownerFilePathSymbols,
-					closurePlanRoutes,
-				}),
-				input.filename,
-			)),
-		map: null,
+		code: placed ? placed.source : styleImport + (await stripEmittedTypes(emittedSource, input.filename)),
+		map: placed ? placed.map : null,
 		...(compiled.publicRenderModule.plainExports?.importSources.length
 			? {
 					meta: {
@@ -1959,6 +2005,7 @@ export function transformCompileInput(input: CompiledTransformInput): CompileTsr
 		// 'never' is the consumer posture (MARKLESS_CONSUMER_BUILD); the lab
 		// default 'auto' keeps the authored-source strings for dev tooling.
 		omitAuthoredSource: normalizeExecutionLogMode(input.executionLog) === 'never',
+		...(input.dev ? { authoredPositions: true } : {}),
 	};
 }
 

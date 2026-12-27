@@ -199,6 +199,7 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 		...(input.deviceTargetFacts ? { deviceTargetFacts: input.deviceTargetFacts } : {}),
 	});
 	state.walk = walk;
+	if (input.authoredPositions) graph.authoredTexts = {};
 	if (
 		state.routeRoot &&
 		pageReadsQueryOnlyInComputedsAndMarkup(state.semantic(), {
