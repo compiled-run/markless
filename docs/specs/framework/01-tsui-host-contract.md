@@ -51,6 +51,11 @@ The rules, as the parser applies them:
   suggestion.
 - A plain `} else {` after an `@if` body is a parse error (TSUI1009), which
   Markless reports as `MARKLESS_BRANCH_ELSE_SPELLING`.
+- Markup stands only as the child of an element or a fragment, or as the one
+  node a code block or a control-flow body renders. Markup in a component's
+  JavaScript is refused: under a condition, a loop or `.map()`, inside braces or
+  as a statement, as `MARKLESS_CONTROL_FLOW_SPELLING`, which names the `@if`,
+  `@for` or `@switch` to write; anywhere else as `MARKLESS_TEMPLATE_AS_VALUE`.
 - `@if (a) { … } @else if (b) { … } @else { … }` is one conditional with one arm
   per test plus the final `@else`; the parser nests each `@else if` in the
   previous arm's `alternate`, and Markless flattens that nesting into a single

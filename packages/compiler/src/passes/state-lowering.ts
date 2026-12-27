@@ -720,6 +720,7 @@ export function staticTemplateReadDiagnostic(
 ): StateLoweringDiagnostic | null {
 	if (read.computedGraphNodeId) return null;
 	if (callsPropInRender(semanticGraph, read.sourceSpan)) return null;
+	if (standsInRefusedMarkup(semanticGraph, read.sourceSpan)) return null;
 	const lookup = {
 		bindings: graphBindingMap(semanticGraph, null, read.componentName),
 		aliases: semanticAliasMap(semanticGraph, null, read.componentName),
@@ -743,6 +744,23 @@ export function staticTemplateReadDiagnostic(
 	return decided
 		? { ...diagnostic, decidedByProps: { componentName: read.componentName!, ...decided } }
 		: diagnostic;
+}
+
+// Braces that hold a condition or a list around markup are refused whole.
+function standsInRefusedMarkup(
+	semanticGraph: StateLoweringInput['semanticGraph'],
+	span: SourceSpan | undefined,
+): boolean {
+	return (
+		!!span &&
+		semanticGraph.diagnostics.some(
+			({ code, primarySpan }) =>
+				code === 'MARKLESS_CONTROL_FLOW_SPELLING' &&
+				!!primarySpan &&
+				primarySpan.start <= span.start &&
+				primarySpan.end >= span.end,
+		)
+	);
 }
 
 // The read holds a prop call the semantic graph already refused, so its staleness is beside the point.

@@ -803,6 +803,17 @@ export const errorCodes: Readonly<
 		allow: false,
 		load: () => import('./entries/MARKLESS_COMPUTED_ROW_WRITE.ts'),
 	},
+	MARKLESS_CONTROL_FLOW_SPELLING: {
+		description: 'An element is shown or repeated with JavaScript instead of @if or @for.',
+		internal: false,
+		guide: true,
+		before: true,
+		example: true,
+		why: true,
+		suggestion: true,
+		allow: false,
+		load: () => import('./entries/MARKLESS_CONTROL_FLOW_SPELLING.ts'),
+	},
 	MARKLESS_CSR_BEHAVIOR_HOST_MISSING: {
 		description: 'A Markless runtime error from @markless/web.',
 		internal: true,

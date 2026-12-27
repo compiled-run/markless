@@ -1208,8 +1208,9 @@ Yes. Write `true` as the value, and each `@case` becomes a question of its own:
 
 <Collapsible sprite="bulb" summary="What does the build stop?">
 
-Three mistakes, each with a message that says how to fix it:
+Four mistakes, each with a message that says how to fix it:
 
+- An element in braces, as in React, or under an `if` without its `@`: [`MARKLESS_CONTROL_FLOW_SPELLING`](/errors/MARKLESS_CONTROL_FLOW_SPELLING).
 - `else` written without its `@`: [`MARKLESS_BRANCH_ELSE_SPELLING`](/errors/MARKLESS_BRANCH_ELSE_SPELLING).
 - Two elements side by side in one `@if` or `@case`: [`MARKLESS_BLOCK_SIBLING_NODES`](/errors/MARKLESS_BLOCK_SIBLING_NODES). Wrap them in `<>` and `</>`.
 - `computed()` written inside an `@if`: [`MARKLESS_STATE_CREATION_SITE_UNSTABLE`](/errors/MARKLESS_STATE_CREATION_SITE_UNSTABLE). Declare it above.

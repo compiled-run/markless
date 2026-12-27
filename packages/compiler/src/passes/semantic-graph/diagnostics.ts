@@ -2748,6 +2748,30 @@ export function branchElseSpellingDiagnostic(input: {
 	};
 }
 
+export function controlFlowSpellingDiagnostic(input: {
+	/** The block to write, as `@if (open) { ... }` in backticks. */
+	readonly spelled: string;
+	readonly node: SourceNode;
+	readonly filename: string;
+}): SemanticGraphDiagnostic {
+	return {
+		code: 'MARKLESS_CONTROL_FLOW_SPELLING',
+		severity: 'error',
+		phase: 'semantic-graph',
+		title: 'An element is shown or repeated with JavaScript instead of an `@` block',
+		message:
+			'Use `@if` to show an element on a condition and `@for` to repeat it. This element stands in JavaScript, which cannot show it.',
+		why: 'Markless builds elements into the page. They are not values that `&&`, `? :` or `.map()` could return. An `if` or a `for` without its `@` is ordinary code above the elements, and plain text between them.',
+		primarySpan: sourceSpan(input.node, input.filename),
+		passId: 'tsrx-semantic-graph',
+		artifactKeys: ['semanticGraph'],
+		suggestions: [
+			{ message: `Write ${input.spelled} where the element should show, without braces around it.` },
+		],
+		docsUrl: 'https://markless.dev/errors/MARKLESS_CONTROL_FLOW_SPELLING',
+	};
+}
+
 // TSUI reads arms in the order @try, @pending, @catch: an @pending after @catch ends the @try and parses as text plus a stray block.
 export function asyncArmOrderDiagnostic(input: {
 	readonly node: SourceNode;
