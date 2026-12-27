@@ -220,7 +220,9 @@ function importedFunction(name: string, state: WalkState): { readonly name: stri
 		if (!requests.includes(imported.source)) requests.push(imported.source);
 		return { name };
 	}
-	return imported.kind !== 'namespace' && Object.hasOwn(facts, imported.importedName ?? 'default') ? { name } : 'unknown';
+	const exported = imported.importedName ?? 'default';
+	const known = imported.kind !== 'namespace' && Object.hasOwn(facts, exported) && !('members' in facts[exported]!);
+	return known ? { name } : 'unknown';
 }
 
 /** Whether `node` declares a name that the copies of `used` declare or read. */

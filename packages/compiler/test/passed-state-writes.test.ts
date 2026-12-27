@@ -1,5 +1,8 @@
 import { expect, test } from 'vitest';
-import { analyzeModuleFunctionWrites, compileTsrxModule } from '../src/index.ts';
+import { analyzeModuleFunctionExports, compileTsrxModule } from '../src/index.ts';
+
+const writesOf = (input: Parameters<typeof analyzeModuleFunctionExports>[0]) =>
+	analyzeModuleFunctionExports(input).writes;
 import type { ModuleFunctionWrites } from '../src/artifacts.ts';
 
 // A handler that hands state to a function which changes it in place marks the
@@ -35,7 +38,7 @@ export function handOff(holder: { part: object; other: number }) {
 `;
 
 test('a module function is read for the paths it writes below each argument', () => {
-	expect(analyzeModuleFunctionWrites({ filename: 'src/helpers.ts', source: helpers })).toEqual({
+	expect(writesOf({ filename: 'src/helpers.ts', source: helpers })).toEqual({
 		setLabel: { parameters: [[{ path: ['label'] }], []] },
 		append: { parameters: [[{ path: [] }], []] },
 		describe: { parameters: [[]] },
@@ -47,7 +50,7 @@ test('a module function is read for the paths it writes below each argument', ()
 });
 
 test('a copy into a new object or array, or a value handed back, is followed rather than counted as a write', () => {
-	const facts = analyzeModuleFunctionWrites({
+	const facts = writesOf({
 		filename: 'src/lists.ts',
 		source: `export function asList(input: string | readonly string[]) {
 	if (typeof input !== 'string') return input;
@@ -91,7 +94,7 @@ export function tally(seed: Record<string, number>, keys: string[]) {
 });
 
 test('a value stored somewhere the analysis cannot follow is assumed written whole', () => {
-	const facts = analyzeModuleFunctionWrites({
+	const facts = writesOf({
 		filename: 'src/keep.ts',
 		source: `const kept: object[] = [];
 export function keep(value: object) { kept.push(value); }
@@ -146,7 +149,7 @@ function diagnostics(result: Compiled, code: string) {
 }
 
 const facts = {
-	'./helpers.ts': analyzeModuleFunctionWrites({ filename: 'src/helpers.ts', source: helpers }),
+	'./helpers.ts': writesOf({ filename: 'src/helpers.ts', source: helpers }),
 };
 
 test('a call to an imported helper marks exactly the paths the helper writes', async () => {
@@ -274,7 +277,7 @@ test('a handler local, a scalar and a reading platform call are left alone', asy
 });
 
 test('a callback handed by name, the array a callback is handed, and an alias of two paths are all followed', () => {
-	const facts = analyzeModuleFunctionWrites({
+	const facts = writesOf({
 		filename: 'src/walk.ts',
 		source: `function stamp(entry: { seen: boolean }) {
 	entry.seen = true;
@@ -362,7 +365,7 @@ export function Board() @{
 });
 
 test('a mapped array, a seedless reduce, and an argument after a spread inside a helper are followed', () => {
-	const facts = analyzeModuleFunctionWrites({
+	const facts = writesOf({
 		filename: 'src/more.ts',
 		source: `export function bumpFirst(rows: { hits: number }[]) {
 	const kept = rows.map((row) => row);
@@ -403,7 +406,7 @@ test('state handed through a type assertion is still marked', async () => {
 });
 
 test('a loop target, a value changed through the object it was stored in, and an unknown reader method are caught', () => {
-	const facts = analyzeModuleFunctionWrites({
+	const facts = writesOf({
 		filename: 'src/edges.ts',
 		source: `export function cycle(slot: { current: string }, items: string[]) {
 	for (slot.current of items);
@@ -430,7 +433,7 @@ export function firstLines(view: { size: number }, lines: string[]) {
 });
 
 test('a toSorted comparator that changes the elements it compares is followed', () => {
-	const facts = analyzeModuleFunctionWrites({
+	const facts = writesOf({
 		filename: 'src/sorted.ts',
 		source: `export function rankInline(rows: { seen: boolean }[]) {
 	return rows.toSorted((a, b) => {

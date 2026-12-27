@@ -1671,7 +1671,32 @@ export type FunctionParameterWrites = {
 	readonly changingMethods?: ReadonlyArray<string>;
 };
 
-export type ModuleFunctionWrites = Readonly<Record<string, FunctionParameterWrites>>;
+/** The functions and classes an exported object or list holds, by the name each is read under. */
+export type HeldFunctions = { readonly members: ModuleFunctionWrites };
+
+export type ModuleFunctionWrites = {
+	readonly [name: string]: FunctionParameterWrites | HeldFunctions;
+};
+
+/** An export that stands for one of another module: `name` is `*` for all of it, `path` the members read below it. */
+export type PassedOnExport = {
+	readonly from: { readonly specifier: string; readonly name: string };
+	readonly path?: ReadonlyArray<string>;
+};
+
+export type UnlinkedFunctionExport =
+	| FunctionParameterWrites
+	| PassedOnExport
+	| { readonly members: { readonly [name: string]: UnlinkedFunctionExport } };
+
+/** The functions and classes a module exports, as far as its own source tells. */
+export type ModuleFunctionExports = {
+	readonly writes: ModuleFunctionWrites;
+	/** Exports that are, or hold, something another module declares. */
+	readonly passedOn: { readonly [name: string]: UnlinkedFunctionExport };
+	/** The modules of each `export *`. */
+	readonly passedOnWhole: ReadonlyArray<string>;
+};
 
 /** State handed to a function call that changes it in place before the call returns. */
 export type PassedStateWrite = {

@@ -317,7 +317,13 @@ async function runFirstPassTransform(
 			cached.importedInterfaceHashes === cachedLink.signature &&
 			cached.importedSymbolClaims === cachedLink.claimSignature &&
 			(await importedConstantsUnchanged(pluginContext, ctx.sources, manifestSource, cached.input)) &&
-			(await importedFunctionWritesUnchanged(pluginContext, ctx.sources, manifestSource, cached.input)) &&
+			(await importedFunctionWritesUnchanged(
+				pluginContext,
+				ctx.sources,
+				manifestSource,
+				cached.input,
+				cached.result.moduleImports,
+			)) &&
 			(currentEnvironment !== 'client' ||
 				(await serverImportsOf(request, cached.result.moduleImports)).join('\n') ===
 					(cached.input.serverModuleImports ?? []).join('\n')) &&
@@ -430,7 +436,13 @@ async function runFirstPassTransform(
 				...linkedTransformInput,
 				importedFunctionWrites: {
 					...linkedTransformInput.importedFunctionWrites,
-					...(await importedFunctionWrites(pluginContext, ctx.sources, manifestSource, missingWrites)),
+					...(await importedFunctionWrites(
+						pluginContext,
+						ctx.sources,
+						manifestSource,
+						missingWrites,
+						linkedTransformResult.moduleImports,
+					)),
 				},
 			};
 			linkedTransformResult = await transformTsrxModule(linkedTransformInput);
@@ -492,9 +504,16 @@ async function importedFunctionWritesUnchanged(
 	sources: ModuleSources,
 	importer: string,
 	input: TransformTsrxModuleInput,
+	moduleImports: TransformTsrxModuleResult['moduleImports'],
 ): Promise<boolean> {
 	const known = input.importedFunctionWrites;
 	if (!known || Object.keys(known).length === 0) return true;
-	const current = await importedFunctionWrites(pluginContext, sources, importer, Object.keys(known));
+	const current = await importedFunctionWrites(
+		pluginContext,
+		sources,
+		importer,
+		Object.keys(known),
+		moduleImports,
+	);
 	return JSON.stringify(current) === JSON.stringify(known);
 }
