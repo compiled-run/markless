@@ -19,6 +19,7 @@ import {
 } from './served-render-data.ts';
 
 export const TSRX_SOURCE_FILE = MARKLESS_SOURCE_ID;
+export const RUNTIME_FUNCTIONS_PREFIX = '@markless/web/fns/';
 /** A request that exports its file as a string or URL (`?raw`, `?url`, `?inline`), never runs it. */
 export const STRING_EXPORT_QUERY = /[?&](?:raw|url|inline)(?:&|=|$)/;
 const MARKLESS_SYMBOL_SOURCE_QUERY_RE = /[?&]markless-symbols(?:[&#]|$)/;

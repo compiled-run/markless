@@ -1,8 +1,8 @@
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join, resolve } from 'pathe';
+import { resolve } from 'pathe';
 import type { Plugin } from 'rolldown';
-import { fileUrlFor } from '../file-url.ts';
+import { buildSetting } from '../vite/build-settings.ts';
+import { evaluateModule } from './evaluate-module.ts';
+import { writeFiles } from './folder-files.ts';
 import {
 	assemblePrerenderPageParts,
 	renderSsrOutput,
@@ -42,6 +42,8 @@ export async function emitPrerenderedPage(input: {
 	readonly root: string;
 	readonly entry: string;
 	readonly outDir: string;
+	/** The built `index.html`. */
+	readonly html: string;
 	readonly serverPlugin: Plugin;
 	readonly resumeModuleUrl?: string;
 	readonly prerenderWakeModuleUrl?: string;
@@ -58,15 +60,17 @@ export async function emitPrerenderedPage(input: {
 			armEmission: emission?.html,
 		});
 	});
-	const htmlFile = resolve(input.root, input.outDir, 'index.html');
-	const html = await readFile(htmlFile, 'utf8');
+	const { html } = input;
 	const placeholder = '<div id="app"></div>';
 	if (!html.includes(placeholder)) {
 		throw new Error(
 			'MARKLESS_PRERENDER_CONTAINER_MISSING: expected exact #app build placeholder',
 		);
 	}
-	await writeFile(htmlFile, pageInHtml(html, placeholder, page));
+	await writeFiles(
+		resolve(input.root, input.outDir),
+		new Map([['index.html', pageInHtml(html, placeholder, page)]]),
+	);
 }
 
 export function pageInHtml(
@@ -258,7 +262,7 @@ export async function deriveArmFillPlan(
 		);
 		return buildArmFillEmission(probes, context);
 	} catch (error) {
-		if (process.env.MARKLESS_ARM_PLAN_DEBUG) throw error;
+		if (buildSetting('ARM_PLAN_DEBUG')) throw error;
 		return undefined;
 	}
 }
@@ -779,26 +783,27 @@ export async function withBuiltPrerenderPage<T>(
 	input: { readonly entry: string; readonly serverPlugin: Plugin },
 	read: (page: SsrRenderable) => Promise<T>,
 ): Promise<T> {
-	const temporaryDirectory = await mkdtemp(join(tmpdir(), 'markless-prerender-'));
+	const { rolldown } = await import('rolldown');
+	const build = await rolldown({
+		input: { prerender: input.entry },
+		plugins: [
+			input.serverPlugin,
+			{
+				name: 'markless:prerender-in-one-chunk',
+				// The server plugin asks for its own chunks, so this has to come after it.
+				outputOptions: (options) => ({ ...options, codeSplitting: false }),
+			},
+		],
+	});
 	try {
-		const { rolldown } = await import('rolldown');
-		const build = await rolldown({
-			input: { prerender: input.entry },
-			plugins: [input.serverPlugin],
-		});
-		await build.write({
-			dir: temporaryDirectory,
-			format: 'esm',
-			entryFileNames: '[name].js',
-			chunkFileNames: 'chunk-[hash].js',
-		});
-		await build.close();
-
-		const moduleUrl = `${fileUrlFor(join(temporaryDirectory, 'prerender.js'))}?build=${Date.now()}`;
-		const built = (await import(moduleUrl)) as { readonly default?: SsrRenderable };
+		const { output } = await build.generate({ format: 'esm' });
+		const built = await evaluateModule<{ readonly default: SsrRenderable }>(
+			output[0].code,
+			(specifier) => import(specifier),
+		);
 		if (!built.default) throw new Error('MARKLESS_PRERENDER_ENTRY_MISSING');
 		return await read(built.default);
 	} finally {
-		await rm(temporaryDirectory, { force: true, recursive: true });
+		await build.close();
 	}
 }
