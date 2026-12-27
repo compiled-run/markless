@@ -140,6 +140,7 @@ import { moduleIdOf } from '../../module-id.ts';
 import { inlineNestedTemplateLocals } from './render-local-inline.ts';
 import { collectComponentsWithoutBlock } from './component-without-block.ts';
 import { collectDirectEvalDiagnostics } from './direct-eval.ts';
+import { collectMarkupInCode, holdsMarkup } from './markup-in-code.ts';
 import { collectRenderPropCallDiagnostics } from './render-prop-calls.ts';
 import { parameterPropertyDiagnostics } from './parameter-properties.ts';
 import { mintAsyncBoundaryGates, mintGatesForInnerWaits, resolveBoundaryRunners } from '../public-render/boundary-runner.ts';
@@ -288,6 +289,12 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 				component,
 				componentName: componentFunction.name,
 				filename: input.filename,
+			}),
+			...collectMarkupInCode({
+				block,
+				source: state.source,
+				filename: input.filename,
+				reported: state.handledTemplateValues,
 			}),
 		);
 		mergeComponentLocalDeclarations(state);
@@ -1018,13 +1025,15 @@ function walkMarkupStatement(node: Node | undefined, state: WalkState): void {
 	if (!node) return;
 	const interpolated = markupInterpolationExpression(node);
 	if (interpolated) {
-		state.graph.diagnostics.push(
-			bareArmInterpolationDiagnostic({
-				expressionSource: expressionSource(interpolated, state.source),
-				node: interpolated,
-				filename: state.filename,
-			}),
-		);
+		// An arm that is markup in braces is told to drop the braces, not to wrap them in a fragment.
+		if (!holdsMarkup(interpolated))
+			state.graph.diagnostics.push(
+				bareArmInterpolationDiagnostic({
+					expressionSource: expressionSource(interpolated, state.source),
+					node: interpolated,
+					filename: state.filename,
+				}),
+			);
 		collectTemplateExpression(interpolated, state);
 		walk(interpolated, state);
 		return;

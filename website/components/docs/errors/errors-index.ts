@@ -2,8 +2,8 @@
 import type { ErrorIndex } from './types.ts';
 
 export const errorIndex: ErrorIndex = {
-	total: 381,
-	guided: 71,
+	total: 382,
+	guided: 72,
 	groups: [
 		{
 			area: 'state',
@@ -1594,6 +1594,14 @@ export const errorIndex: ErrorIndex = {
 					kind: 'build error',
 					guided: true,
 					words: 'a server env value reaches the browser markless_server_in_browser code the browser loads reads a server env value or imports an env file.',
+				},
+				{
+					code: 'MARKLESS_CONTROL_FLOW_SPELLING',
+					title: 'An element stands in braces or under a plain if',
+					chip: 'error',
+					kind: 'compile error',
+					guided: true,
+					words: 'an element stands in braces or under a plain if markless_control_flow_spelling an element is shown or repeated with javascript instead of @if or @for.',
 				},
 				{
 					code: 'MARKLESS_IMPORT_NOT_FOUND',
