@@ -3,6 +3,7 @@ import {
 	type BinaryExpression,
 	type BindingPattern,
 	type BlockStatement,
+	type ExportNamedDeclaration,
 	type Expression,
 	type FunctionDeclaration,
 	type Identifier,
@@ -681,6 +682,19 @@ export function collectModuleGraphInterface(input: {
 	};
 }
 
+function exportedLocalNames(
+	statement: ExportNamedDeclaration,
+): ReadonlyArray<readonly [exportName: string | null, localName: string | null]> {
+	const { declaration, specifiers } = statement;
+	return [
+		...specifiers.map(({ exported, local }) => [moduleExportName(exported), getIdentifierName(local)] as const),
+		...(declaration?.type === 'VariableDeclaration' && declaration.kind === 'const'
+			? declaration.declarations
+			: []
+		).map(({ id, init }) => [getIdentifierName(id), getIdentifierName(init)] as const),
+	];
+}
+
 // `export { default as root } from './x.tsui'`, `import { Card } from './x.tsui'; export { Card }`, `export * as ns from './y.ts'` and `export * from './z.ts'`.
 // A linker follows these to reach the module that declares the component.
 function collectModuleReexports(
@@ -690,12 +704,11 @@ function collectModuleReexports(
 	const reexports: ModuleGraphInterfaceReexport[] = [];
 	for (const statement of statements) {
 		if (statement.type === 'ExportNamedDeclaration' && !statement.source)
-			for (const { exported, local } of statement.specifiers) {
-				const localName = getIdentifierName(local);
+			for (const [exportName, localName] of exportedLocalNames(statement)) {
 				const imported = moduleImports.find((entry) => entry.localName === localName && !entry.typeOnly);
-				if (imported)
+				if (exportName && imported)
 					reexports.push({
-						exportName: moduleExportName(exported),
+						exportName,
 						source: imported.source,
 						importedName:
 							imported.kind === 'namespace' ? '*' : (imported.importedName ?? 'default'),

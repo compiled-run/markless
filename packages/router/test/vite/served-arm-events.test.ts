@@ -73,11 +73,11 @@ async function open(path: string): Promise<{ page: Page; errors: string[] }> {
 	return { page, errors };
 }
 
-async function navigateTo(path: string): Promise<{ page: Page; errors: string[] }> {
+async function navigateTo(path: string, shows = '[data-press]'): Promise<{ page: Page; errors: string[] }> {
 	const { page, errors } = await open('/');
 	await page.click(`[data-to="${path}"]`);
 	await page.waitForFunction((target) => location.pathname === target, path);
-	await page.waitForSelector('[data-press]');
+	await page.waitForSelector(shows);
 	return { page, errors };
 }
 
@@ -112,6 +112,65 @@ for (const [way, load] of Object.entries(ways))
 			await page.click('[data-press]');
 			await page.waitForSelector('[data-done]');
 			expect(errors).toEqual([]);
+			await page.close();
+		});
+	});
+
+// The browser reads whether a press was cancelled the moment it returns, long before a handler's file has loaded.
+const rowWays = {
+	'rendered on the server': open,
+	'rendered in the browser after a link': (path: string) => navigateTo(path, 'main button'),
+};
+for (const [way, load] of Object.entries(rowWays))
+	describe(`a list row, ${way}`, () => {
+		const last = (page: Page) => page.textContent('[data-last]');
+		const formsSent = (page: Page) => {
+			const sent: string[] = [];
+			page.on('request', (request) => {
+				if (request.method() === 'POST' && request.isNavigationRequest())
+					sent.push(new URL(request.url()).pathname);
+			});
+			return sent;
+		};
+
+		test('the first press on a form in its open @if is cancelled by its handler', async () => {
+			const { page } = await load('/row-open');
+			const sent = formsSent(page);
+			await page.getByTestId('skip-b').click();
+			await expect.poll(() => last(page)).toBe('skipped');
+			expect(sent).toEqual([]);
+			await page.close();
+		});
+
+		test('the first press on a link in its open @if is cancelled by its handler', async () => {
+			const { page } = await load('/row-open');
+			await page.getByTestId('held-b').click();
+			await expect.poll(() => last(page)).toBe('stayed');
+			expect(new URL(page.url()).hash).toBe('');
+			await page.close();
+		});
+
+		test('a link beside its @if is followed', async () => {
+			const { page } = await load('/row-open');
+			await page.getByTestId('free-b').click();
+			expect(new URL(page.url()).hash).toBe('#free-b');
+			await page.close();
+		});
+
+		test.each([
+			['a row whose @if opened later', '/row-closed', 'open-a', 'skip-a'],
+			['a component row added later', '/row-added', 'add', 'added'],
+		])('a form in %s is cancelled when code sends it', async (_when, path, opener, form) => {
+			const { page } = await load(path);
+			const sent = formsSent(page);
+			await page.getByTestId(opener).click();
+			await page.getByTestId(form).waitFor();
+			await page.waitForLoadState('networkidle');
+			await page
+				.getByTestId(form)
+				.evaluate((button: HTMLButtonElement) => button.form!.requestSubmit());
+			await expect.poll(() => last(page)).toBe('skipped');
+			expect(sent).toEqual([]);
 			await page.close();
 		});
 	});

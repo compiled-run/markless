@@ -213,10 +213,16 @@ export function analyzeCaptures(input: CaptureAnalysisInput): CaptureAnalysisArt
 	};
 }
 
-function writtenInOwnRow(symbol: PlannedSymbol, input: CaptureAnalysisInput): true | undefined {
+function writtenInOwnRow(
+	symbol: PlannedSymbol,
+	input: CaptureAnalysisInput,
+	seen: ReadonlySet<string> = new Set(),
+): true | undefined {
 	if (symbol.kind === 'callback-prop') {
 		const edge = input.semanticGraph.componentEdges.find((each) => each.id === symbol.componentEdgeId);
-		return edge && edge.keyedRepeatScopeIds.length > 0 ? true : undefined;
+		return edge && (edge.keyedRepeatScopeIds.length > 0 || calledFromOwnRow(symbol, edge, input, seen))
+			? true
+			: undefined;
 	}
 	return symbol.kind === 'event-handler'
 		? input.semanticGraph.events.find(
@@ -248,6 +254,52 @@ function componentWrittenIn(symbol: PlannedSymbol, graph: CaptureAnalysisInput['
 		default:
 			return graph.graphBindings.find((binding) => binding.id === symbol.graphNodeId)?.componentName;
 	}
+}
+
+// Whether the component that gets this callback calls it from a keyed row of its own.
+function calledFromOwnRow(
+	symbol: CallbackPropSymbol,
+	edge: SemanticComponentEdge,
+	input: CaptureAnalysisInput,
+	seen: ReadonlySet<string>,
+): boolean {
+	const claimed = (input.symbols ?? []).some(
+		({ componentEdgeId, captureSymbol }) =>
+			componentEdgeId === edge.id &&
+			captureSymbol?.inOwnRow === true &&
+			captureSymbol.captureSlots.some(
+				(slot) =>
+					slot.propName === symbol.propName ||
+					slot.routes.some(
+						(route) => route.kind === 'passthrough-route' && route.propName === symbol.propName,
+					),
+			),
+	);
+	return (
+		claimed ||
+		input.symbolResolver.symbols.some(
+			(caller) =>
+				!seen.has(caller.id) &&
+				(caller.kind === 'event-handler' || caller.kind === 'callback-prop') &&
+				lazySymbolReads(caller, input).some(
+					(read) =>
+						read.graphNodeId.startsWith('prop:') &&
+						read.path[0] === symbol.propName &&
+						readComponentName(read, input) === edge.childComponentName,
+				) &&
+				writtenInOwnRow(caller, input, new Set([...seen, symbol.id])) === true,
+		)
+	);
+}
+
+function readComponentName(read: LoweredStateRead, input: CaptureAnalysisInput): string | undefined {
+	return propDeclaration(read, input)?.componentName ?? read.componentName;
+}
+
+function propDeclaration(read: LoweredStateRead, input: CaptureAnalysisInput) {
+	return read.bindingId
+		? input.semanticGraph.componentPropBindings.find(({ bindingId }) => bindingId === read.bindingId)
+		: undefined;
 }
 
 // A component's symbol cannot close over a local of another component's body.
@@ -395,7 +447,9 @@ function importedCaptureSymbols(
 												undefined,
 												route.path,
 											);
-											return republished ? placedAtOwner(answered, path, input) : answered;
+											return republished
+												? calledBelow(placedAtOwner(answered, path, input), captureSymbol.innerRowPieces?.length ?? 0)
+												: answered;
 										})
 									: [],
 							)
@@ -489,6 +543,13 @@ function importedCaptureSymbols(
 			},
 		];
 	});
+}
+
+// A republished claim's caller stands further down than this module's edges reach.
+function calledBelow(route: CaptureSlotRoute, innerEdges: number): CaptureSlotRoute {
+	return route.kind === 'callback-route' && route.callerEdges !== undefined
+		? { ...route, callerEdges: route.callerEdges + innerEdges }
+		: route;
 }
 
 // The resolver takes a republished claim's node ids as they are, so a value another component of this module holds is named under that component's place here.
@@ -589,6 +650,7 @@ function republishedCallbackRoute(
 			componentEdgeInstancePath(path, input.semanticGraph.componentEdges) +
 			(route.composerPath ?? '') +
 			route.callbackSymbolId,
+		...(route.callerEdges === undefined ? {} : { callerEdges: route.callerEdges }),
 	};
 }
 
@@ -1251,11 +1313,7 @@ function captureSlot(
 	semantics: SymbolSourceSemanticsReader,
 	ordinals: Map<string, number>,
 ): CaptureSlot {
-	const declaration = read.bindingId
-		? input.semanticGraph.componentPropBindings.find(
-				(binding) => binding.bindingId === read.bindingId,
-			)
-		: undefined;
+	const declaration = propDeclaration(read, input);
 	const componentName = declaration?.componentName ?? read.componentName;
 	const propName = read.graphNodeId.startsWith('prop:') ? read.path[0] : undefined;
 	const routePath = propName ? read.path.slice(1) : read.path;
@@ -1537,6 +1595,9 @@ function resolvePropCaptureRoute(
 				...(edge.keyedRepeatScopeIds.length > 0 && usesOwnInstance(callbackSymbol)
 					? { writerPieces: edgeIndex }
 					: {}),
+				...(input.inOwnRow && edge.keyedRepeatScopeIds.length === 0 && readsProps(callbackSymbol)
+					? { callerEdges: componentEdgePath.length - edgeIndex }
+					: {}),
 				...callbackRowItems(callbackSymbol.source, edge, input),
 			};
 		}
@@ -1578,6 +1639,10 @@ function usesOwnInstance(symbol: CallbackPropSymbol): boolean {
 	return [...(symbol.reads ?? []), ...(symbol.writes ?? [])].some(
 		({ graphNodeId }) => protocolInstanceQualifies(graphNodeId) === true,
 	);
+}
+
+function readsProps(symbol: CallbackPropSymbol): boolean {
+	return (symbol.reads ?? []).some(({ graphNodeId }) => graphNodeId.startsWith('prop:'));
 }
 
 function callbackRowItems(

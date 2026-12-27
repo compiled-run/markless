@@ -1,0 +1,28 @@
+{
+	"changes": [
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /",
+				"jsGzipBytes"
+			],
+			"delta": 58,
+			"reason": "A press in a list inside another list's row could read the outer row as undefined; finding the writer's row is one short function in the module every keyed row handler loads, and these pages load it for their own rows.",
+			"date": "2026-12-27"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /ui/accordion",
+				"jsGzipBytes"
+			],
+			"delta": 54,
+			"reason": "A press in a list inside another list's row could read the outer row as undefined; finding the writer's row is one short function in the module every keyed row handler loads, and these pages load it for their own rows.",
+			"date": "2026-12-27"
+		}
+	]
+}

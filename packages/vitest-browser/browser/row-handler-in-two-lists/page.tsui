@@ -1,0 +1,13 @@
+import { state } from '@markless/core';
+import Detail from './detail.tsui';
+
+export default function Page() @{
+	let talks = state(['a'] as readonly string[]);
+
+	<div>
+		<button type="button" data-more onClick={() => { talks = [...talks, 'b']; }}>More</button>
+		@for (const shown of ['one']; key shown) {
+			<Detail talks={talks} />
+		}
+	</div>
+}

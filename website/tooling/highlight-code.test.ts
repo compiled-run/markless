@@ -1,4 +1,4 @@
-import { expect, test } from 'vitest';
+import { beforeAll, expect, test } from 'vitest';
 import {
 	addQuickInfoHovers,
 	addTsuiHovers,
@@ -10,6 +10,11 @@ import {
 import { LIGHT_THEME } from './shiki-surface.ts';
 import { plainDoc } from './twoslash-quickinfo.ts';
 import { ColourTable, DocRegistry, paneLines } from './ui-code-runs.ts';
+
+// Starting the highlighter takes up to 5 s on CI and belongs to no test, so each test keeps its own limit.
+beforeAll(async () => {
+	await getHighlighter();
+}, 60_000);
 
 test('dark code is painted only in the site palette, never in a theme hex colour', async () => {
 	const html = (await renderFence("const x = 'a'; // note\nfunction f(n: number) { return <div class={n}>{1}</div>; }", 'tsx'))!;
