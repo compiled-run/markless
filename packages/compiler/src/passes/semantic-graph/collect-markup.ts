@@ -28,7 +28,9 @@ import {
 	escapeAttribute,
 	escapeHtml,
 	getDynamicTagExpression,
+	attributeName,
 	getElementAttributes,
+	limitsBeforeValue,
 	getElementTagName,
 	isHostTagName,
 	isConstantTextNode,
@@ -680,7 +682,7 @@ function emitNode(
 	if (!takesStyleScopeClass(tagName)) context.styleScopeClass = null;
 	append(builder, `<${tagName}`);
 	let classSeen = false;
-	const elementAttributes = getElementAttributes(node);
+	const elementAttributes = limitsBeforeValue(getElementAttributes(node), attributeName);
 	// The element an IDREF names carries the minted id. It is written before the
 	// authored attributes so the pair is emitted from one record, never from an
 	// author-visible string.
