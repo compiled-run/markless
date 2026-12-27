@@ -7,8 +7,9 @@ import { clearCompileCache, compileCacheSize } from '../../compiler/src/compile-
 import { parseCacheStats, resetParseCache } from '../../compiler/src/js-ast.ts';
 import { markless } from '../src/vite/index.ts';
 
+// A title a function works out stays in the component's own module, where the test can read which version is served.
 const component = (revision: number) =>
-	`export function Word() @{\n\t<p title={${revision} as number}>revision ${revision}</p>\n}\n`;
+	`const titled = (revision: number) => \`saved \${revision}\`;\nexport function Word() @{\n\t<p title={titled(${revision})}>revision ${revision}</p>\n}\n`;
 
 test('a dev server remembers one version of a component, however often it is saved', async () => {
 	const root = await realpath(await mkdtemp(join(tmpdir(), 'markless-old-source-')));
@@ -40,7 +41,7 @@ test('a dev server remembers one version of a component, however often it is sav
 	const { client } = server.environments;
 	const served = async (revision: number) => {
 		const module = await client.transformRequest('/word.tsui');
-		expect(module?.code).toContain(`${revision} as number`);
+		expect(module?.code).toContain(`titled(${revision})`);
 		return { revision, compiles: compileCacheSize(), trees: parseCacheStats().size };
 	};
 	const save = async (revision: number) => {

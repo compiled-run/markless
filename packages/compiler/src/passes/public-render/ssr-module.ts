@@ -497,6 +497,7 @@ export function emitPublicSsrRenderModule(
 			},
 			{ module: 'row-value-arms', names: ['marklessSsrFollowRowValues'] },
 			{ module: 'spread-routes', names: ['marklessSpreadRoutes'] },
+			{ module: 'uncaught-arm', names: ['marklessSsrUncaughtArm'] },
 			{
 				module: 'ssr-static-rows',
 				names: ['marklessSsrStaticProps', 'marklessSsrStaticRows', 'marklessSsrStaticRowCells'],
@@ -1063,7 +1064,7 @@ function emitSsrDataLines(
 				? `if(marklessSsrSnapshot.status==='rejected')marklessSsrCatchError(marklessSsrRenderStateValues,marklessSsrPayloadState,${JSON.stringify(boundary.errorGraphNodeId)},marklessSsrSnapshot.error,marklessSsrRenderContext,${JSON.stringify(boundary.boundaryId)});`
 				: '';
 			return [
-				`case ${JSON.stringify(boundary.boundaryId)}:{const marklessSsrSnapshot=await marklessSsrRunAsyncComputed(marklessSsrAsyncSnapshots,${JSON.stringify(runner.graphNodeId)},${runner.source},marklessSsrRenderContext,${String(!!boundary.armChunkIds.pending)}${extra});if(marklessSsrSnapshot.status==='fulfilled')${derived ? `{${settled}${derived}}` : settled}${showsError}return {arm:marklessSsrAsyncArm(marklessSsrSnapshot),error:marklessSsrSnapshot.error};}`,
+				`case ${JSON.stringify(boundary.boundaryId)}:{const marklessSsrSnapshot=await marklessSsrRunAsyncComputed(marklessSsrAsyncSnapshots,${JSON.stringify(runner.graphNodeId)},${runner.source},marklessSsrRenderContext,${String(!!boundary.armChunkIds.pending)}${extra});if(marklessSsrSnapshot.status==='fulfilled')${derived ? `{${settled}${derived}}` : settled}${showsError}return {arm:${boundary.armChunkIds.catch ? 'marklessSsrAsyncArm(marklessSsrSnapshot)' : 'marklessSsrUncaughtArm(marklessSsrSnapshot,marklessSsrRenderContext)'},error:marklessSsrSnapshot.error};}`,
 			];
 		});
 	const edges = componentEdgesFor(input, componentName);
@@ -1685,7 +1686,7 @@ function emitSsrDataLines(
 		// its own template, and their seed pass reads this context, not the values map.
 		`const marklessSsrRendered=await renderSsrData({renderData:{...marklessRenderData,root:{componentName:${JSON.stringify(componentName)},templateId:${JSON.stringify(`template:${componentName}`)}}},idPrefix:marklessSsrIdPrefix,${
 			childCases.length > 0 ? 'sharedSeeds:marklessSsrRenderContext?.sharedSeeds,' : ''
-		}${projectsElementsIntoRows(chunks) ? 'projectionSegment:marklessRowProjectionSegment,' : ''}${rendersTryInRows(chunks) ? 'rowSegment:marklessSsrRowSegment,' : ''}${spreadsAttributes(input.renderData.chunks) ? 'attributeName:marklessAttributeName,' : ''}read:marklessSsrReadData,selectBranchArm:(marklessSsrDataSlot,marklessSsrDataContext)=>{${localLines.join('')}switch(marklessSsrDataSlot.branchSiteId){${branchCases.join('')}default:throw new Error('MARKLESS_SSR_DATA_BRANCH_MISSING: '+marklessSsrDataSlot.branchSiteId);}},${
+		}${projectsElementsIntoRows(chunks, input.protocolView) ? 'projectionSegment:marklessRowProjectionSegment,' : ''}${rendersTryInRows(chunks) ? 'rowSegment:marklessSsrRowSegment,' : ''}${spreadsAttributes(input.renderData.chunks) ? 'attributeName:marklessAttributeName,' : ''}read:marklessSsrReadData,selectBranchArm:(marklessSsrDataSlot,marklessSsrDataContext)=>{${localLines.join('')}switch(marklessSsrDataSlot.branchSiteId){${branchCases.join('')}default:throw new Error('MARKLESS_SSR_DATA_BRANCH_MISSING: '+marklessSsrDataSlot.branchSiteId);}},${
 			repeatCases.length > 0
 				? `repeatItems:(marklessSsrDataSlot,marklessSsrDataContext)=>{${localLines.join('')}switch(marklessSsrDataSlot.repeatId){${repeatCases.join('')}default:throw new Error('MARKLESS_SSR_DATA_REPEAT_MISSING: '+marklessSsrDataSlot.repeatId);}},`
 				: ''

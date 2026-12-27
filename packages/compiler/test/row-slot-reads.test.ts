@@ -207,6 +207,6 @@ test('a row holding a list read per row from a module value ships a template tha
 	expect(outer?.rowTemplate).toBeDefined();
 	expect(inner?.enclosingRow?.collection).toEqual({
 		componentName: 'Page',
-		source: 'SHAPES[row.key + 1]!',
+		source: 'SHAPES[row.key + 1]',
 	});
 });

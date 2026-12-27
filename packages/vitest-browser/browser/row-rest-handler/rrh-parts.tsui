@@ -1,0 +1,16 @@
+import { state } from '@markless/core';
+
+type Rest = { readonly [name: string]: unknown };
+
+export function Btn({ label, ...rest }: { readonly label: string } & Rest) @{
+	<button type="button" {...rest}>{label}</button>
+}
+
+export function Counted({ ...rest }: Rest) @{
+	let own = state(0);
+	<button type="button" {...rest} onClick={() => (own += 1)}>{own}</button>
+}
+
+export function Plain({ children }: { readonly children?: unknown }) @{
+	<div>{children}</div>
+}
