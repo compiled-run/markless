@@ -16,7 +16,7 @@ import {
 import { asyncKeyInputs, asyncReach } from '../paired-async-values.ts';
 import { TEMPLATE_EXPRESSION_GRAPH_NODE_PREFIX } from '../public-render/boundary-runner.ts';
 import { asyncInputBesideValueDiagnostic, managedAriaBusyDiagnostic } from './diagnostics.ts';
-import { FIELD_TAGS, FOCUSED_FIELD_EVENTS, reachedFunctionSpans, writesEachRun } from './event-field-reads.ts';
+import { FIELD_TAGS, FOCUSED_FIELD_EVENTS, reachedFunctionSpans, writesEachRun, writesFieldAsTyped } from './event-field-reads.ts';
 import { spreadHostsField } from './spread-hosts.ts';
 import type { ModuleSemantics } from './shared-ast.ts';
 import type { AuthoredAriaBusy, MutableSemanticGraphArtifact } from './types.ts';
@@ -389,28 +389,13 @@ export function markBoundFieldWrites(
 	});
 }
 
-/**
- * A handler notes what it writes unless each write to a state its field shows is made in its first run, every time: then
- * what the field paints answers the handler that ran last. What a prop, a shared value or a spread brings is out of sight.
- */
-export function markNotedFieldWrites(
-	graph: Omit<RefreshGraph, 'events'> & Pick<MutableSemanticGraphArtifact, 'events' | 'markup'>,
-	hostParents: ReadonlyMap<string, string>,
+// What an expression over a keyed row names, which is not one graph path; a name from elsewhere leaves it out of sight.
+function rowReadNodes(
+	graph: RefreshGraph,
 	semantic: () => ModuleSemantics,
-): void {
-	if (!graph.events.some((event) => event.fieldReads)) return;
-	const { hostsById, bindingsById, readNodes, inputsOf } = refreshContext(graph);
-	const spreads = new Set(spreadHostsField(graph.markup.chunks).spreadHosts?.map((host) => host.hostNodeId));
-	const inSight = (node: string) => {
-		const binding = bindingsById.get(node);
-		return (
-			(binding?.kind === 'state' || (binding?.kind === 'computed' && !binding.async)) &&
-			!binding.sharedDefinitionId &&
-			!binding.storage
-		);
-	};
-	// What an expression over a keyed row names, which is not one graph path; a name from elsewhere leaves it out of sight.
-	const rowNodes = (read: SemanticTemplateRead): ReadonlyArray<string> | undefined => {
+	readNodes: (read: SemanticTemplateRead) => ReadonlyArray<string>,
+): (read: SemanticTemplateRead) => ReadonlyArray<string> | undefined {
+	return (read: SemanticTemplateRead): ReadonlyArray<string> | undefined => {
 		const span = read.sourceSpan;
 		if (read.computedGraphNodeId || !span || readNodes(read).length > 0) return undefined;
 		const bindings = graphBindingMap(graph, null, read.componentName);
@@ -431,6 +416,29 @@ export function markNotedFieldWrites(
 		}
 		return nodes;
 	};
+}
+
+/**
+ * A handler notes what it writes unless each write to a state its field shows is made in its first run, every time: then
+ * what the field paints answers the handler that ran last. What a prop, a shared value or a spread brings is out of sight.
+ */
+export function markNotedFieldWrites(
+	graph: Omit<RefreshGraph, 'events'> & Pick<MutableSemanticGraphArtifact, 'events' | 'markup'>,
+	hostParents: ReadonlyMap<string, string>,
+	semantic: () => ModuleSemantics,
+): void {
+	if (!graph.events.some((event) => event.fieldReads)) return;
+	const { hostsById, bindingsById, readNodes, inputsOf } = refreshContext(graph);
+	const spreads = new Set(spreadHostsField(graph.markup.chunks).spreadHosts?.map((host) => host.hostNodeId));
+	const inSight = (node: string) => {
+		const binding = bindingsById.get(node);
+		return (
+			(binding?.kind === 'state' || (binding?.kind === 'computed' && !binding.async)) &&
+			!binding.sharedDefinitionId &&
+			!binding.storage
+		);
+	};
+	const rowNodes = rowReadNodes(graph, semantic, readNodes);
 	const runsAtOnce = (event: RefreshGraph['events'][number]): boolean => {
 		if (!FIELD_TAGS.has(hostsById.get(event.hostNodeId)?.tagName ?? '') || spreads.has(event.hostNodeId)) return false;
 		const shown = graph.templateReads.flatMap((read) =>
@@ -464,3 +472,44 @@ export function markNotedFieldWrites(
 		event.fieldReads && !runsAtOnce(event) ? { ...event, notesFieldWrites: true as const } : event,
 	);
 }
+
+const FOLLOWED_EVENTS: ReadonlySet<string> = new Set(['input', 'change']);
+
+/**
+ * A handler that writes the state its own field shows, where what is shown may differ from what was typed: a value worked
+ * out from it, or one the handler changes first. The write may leave the state as it was, and then nothing paints the field.
+ */
+export function markFieldFollows(
+	graph: Omit<RefreshGraph, 'events'> & Pick<MutableSemanticGraphArtifact, 'events'>,
+	semantic: () => ModuleSemantics,
+): void {
+	if (!graph.events.some((event) => event.fieldReads)) return;
+	const { hostsById, readNodes, inputsOf } = refreshContext(graph);
+	const rowNodes = rowReadNodes(graph, semantic, readNodes);
+	graph.events = graph.events.map((event) => {
+		if (!event.fieldReads || !event.handlerSpan || !FOLLOWED_EVENTS.has(event.eventName)) return event;
+		if (!FOLLOWED_TAGS.has(hostsById.get(event.hostNodeId)?.tagName ?? '')) return event;
+		const spans = reachedFunctionSpans(semantic(), event.handlerSpan);
+		const writes = graph.stateWrites.flatMap((write) => {
+			const at = write.targetSpan?.start;
+			if (at === undefined || !spans.some((span) => at >= span.start && at <= span.end)) return [];
+			const node = write.rowRepeatId
+				? graph.keyedRepeats.find((repeat) => repeat.id === write.rowRepeatId)?.collectionGraphNodeId
+				: writtenNode(graph, write);
+			return node ? [{ node, write, at }] : [];
+		});
+		for (const read of graph.templateReads) {
+			if (read.hostNodeId !== event.hostNodeId || read.target.kind !== 'property') continue;
+			const property = read.target.name;
+			if (property !== 'value' && property !== 'checked') continue;
+			const nodes = new Set((rowNodes(read) ?? readNodes(read)).flatMap((node) => [node, ...inputsOf(node)]));
+			const shown = writes.filter(({ node }) => nodes.has(node));
+			if (shown.every(({ write, at }) => write.target === read.source && writesFieldAsTyped(semantic(), at))) continue;
+			return { ...event, fieldFollows: { property, graphNodeIds: [...new Set(shown.map(({ node }) => node))] } };
+		}
+		return event;
+	});
+}
+
+// A select offers only its options, so nothing in it is refused.
+const FOLLOWED_TAGS: ReadonlySet<string> = new Set(['input', 'textarea']);

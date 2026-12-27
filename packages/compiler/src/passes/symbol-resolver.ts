@@ -194,6 +194,7 @@ export function planSymbolResolver(input: SymbolResolverInput): SymbolResolverPl
 			...(event.eventName === 'submit' && (event.handlerReturnsPromise || event.handlerMayReject)
 				? { submitsOnce: true as const }
 				: {}),
+			...(event.fieldFollows && !event.relayedPropName ? { fieldFollows: event.fieldFollows } : {}),
 			...(event.fieldReads && !event.relayedPropName
 				? { seesFieldAtEvent: true as const, ...(event.notesFieldWrites && { notesFieldWrites: true as const }) }
 				: {}),

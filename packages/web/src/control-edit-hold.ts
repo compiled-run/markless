@@ -79,6 +79,14 @@ export function marklessNoteArrivingControlEdits(event: {
 	return () => marklessControlEditsRead(event);
 }
 
+/** What the page last showed in a control: what a flush wrote, or else what it was drawn with. */
+export function marklessShownInControl(control: object, name: 'value' | 'checked'): unknown {
+	const last = written.get(control as ControlLike);
+	return last?.has(name)
+		? last.get(name)
+		: (control as ControlLike)[name === 'value' ? 'defaultValue' : 'defaultChecked'];
+}
+
 export function marklessControlEditsRead(event: object): void {
 	const element = arrived.get(event);
 	const events = element && unread.get(element);

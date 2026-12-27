@@ -166,6 +166,37 @@ export function writesEachRun(semantic: ModuleSemantics, handler: Span, target: 
 	return isFunctionNode(run) && run.start === handler.start && run.end === handler.end && !run.async;
 }
 
+/** Whether the assignment whose target starts at `target` stores the event's field just as it reads, or that as a number. */
+export function writesFieldAsTyped(semantic: ModuleSemantics, target: number): boolean {
+	let node: Node | undefined = semantic.references.find((reference) => reference.node.start === target)?.node;
+	let parent = node && semantic.parentOf(node);
+	while (parent?.type === 'MemberExpression' && parent.object === node) {
+		node = parent;
+		parent = semantic.parentOf(node);
+	}
+	if (parent?.type !== 'AssignmentExpression' || parent.left !== node || parent.operator !== '=') return false;
+	const asTyped = (value: Node | null | undefined): boolean => {
+		const read = unwrapTypeAssertion(value);
+		if (read?.type === 'CallExpression')
+			return (
+				read.callee.type === 'Identifier' &&
+				read.callee.name === 'Number' &&
+				!semantic.referenceOf(read.callee)?.binding &&
+				asTyped(read.arguments[0])
+			);
+		if (read?.type === 'Identifier') {
+			const [declared, ...others] = semantic.referenceOf(read)?.binding?.declarations ?? [];
+			const declarator = declared && others.length === 0 ? semantic.parentOf(declared) : undefined;
+			return declarator?.type === 'VariableDeclarator' && declarator.id === declared && asTyped(declarator.init);
+		}
+		return (
+			read?.type === 'MemberExpression' &&
+			(FIELD_PROPERTIES as ReadonlyArray<string>).includes(staticKey(read.property, read.computed) ?? '')
+		);
+	};
+	return asTyped(parent.right);
+}
+
 // The function a name stands for: declared once in this file and never given another value.
 function functionNamed(semantic: ModuleSemantics, name: Node): FunctionNode | null {
 	if (name.type !== 'Identifier') return null;
