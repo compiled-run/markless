@@ -143,6 +143,7 @@ export function inlineRenderLocals(
 		inlineNestedFunctions: options.inlineNestedFunctions === true,
 		refuseLets: options.refuseLets === true,
 		catchErrors: options.catchErrors === true,
+		forScript: false,
 	});
 	if ('source' in result && state.graph.authoredTexts)
 		rememberAuthored(state.graph.authoredTexts, result.source, node.start, result.marked);
@@ -174,6 +175,8 @@ function inlineWithin(
 		readonly inlineNestedFunctions: boolean;
 		readonly refuseLets: boolean;
 		readonly catchErrors: boolean;
+		// Everything a body script needs has to come with it: an instance, a handle or an await cannot.
+		readonly forScript: boolean;
 	},
 	// The locals of the body script `node` is a statement of.
 	script: ReadonlySet<number> = new Set(),
@@ -253,7 +256,7 @@ function inlineWithin(
 					} else if (local.kind === 'definition' && local.named && inlining.has(symbolId)) {
 						// A function declaration is spliced as a named function expression, which binds its own name.
 					} else if (
-						local.kind === 'graph' ||
+						(local.kind === 'graph' && !options.forScript) ||
 						(local.kind === 'capture-owned' && options.leaveCaptureOwned) ||
 						(local.kind === 'row-binding' && options.leaveRowItems)
 					) {
@@ -262,6 +265,7 @@ function inlineWithin(
 						refusal = { kind: 'row-item', name };
 					} else if (
 						local.kind === 'definition' &&
+						!options.forScript &&
 						state.deviceTarget?.deviceObjectOf(local.init, state)
 					) {
 						// A device object belongs to its component; a handler uses that one, never a rebuilt copy.
@@ -381,18 +385,24 @@ function scriptValue(
 ): { readonly source: string; readonly marked: string; readonly freeNames: ReadonlySet<string> } | null {
 	const script = scriptOf(symbolId, state);
 	if (!script || script.declares.some(({ name }) => readsGraph(name, state))) return null;
+	const portable = { ...options, leaveCaptureOwned: false, forScript: true };
 	const own = new Set(script.declares.map(({ id }) => id));
 	const within: Node[] = [];
 	const spliced = new Set<string>();
 	const freeNames = new Set<string>();
 	const inlined = new Map<Node, { readonly source: string; readonly marked: string }>();
 	for (const statement of script.statements) {
-		const inner = inlineWithin(statement, state, within, spliced, catches, new Set([...inlining, ...own]), options, own);
+		const inner = inlineWithin(statement, state, within, spliced, catches, new Set([...inlining, ...own]), portable, own);
 		if (!('source' in inner)) return null;
 		inlined.set(statement, inner);
 		for (const name of inner.freeNames) freeNames.add(name);
 	}
-	if (script.declares.some(({ name }) => freeNames.has(name))) return null;
+	const namesUnportable = [...freeNames].some((name) => {
+		const binding = graphPathOfName(name, state)?.binding;
+		return binding?.kind === 'element' || binding?.asyncCapable;
+	});
+	if (namesUnportable || within.some(awaits) || script.declares.some(({ name }) => freeNames.has(name)))
+		return null;
 	definitions.push(...script.statements, ...within);
 	for (const name of spliced) names.add(name);
 	const { name } = state.semantic().bindings[symbolId]!;
@@ -400,6 +410,9 @@ function scriptValue(
 		`${bodyScriptSource(script, (statement) => inlined.get(statement)![form])}.${name}`;
 	return { source: written('source'), marked: written('marked'), freeNames };
 }
+
+const awaits = (node: Node) =>
+	hasNode(node, ({ type }) => type === 'AwaitExpression', isFunctionNode);
 
 function changesOutside(
 	reference: Identifier,
@@ -1005,13 +1018,16 @@ function readKey(read: { readonly source: string; readonly sourceSpan?: SourceSp
 	return `${read.source}@${read.sourceSpan?.start ?? ''}:${read.sourceSpan?.end ?? ''}`;
 }
 
+const graphPathOfName = (name: string, state: WalkState) =>
+	resolveGraphPath(
+		name,
+		graphBindingMap(state.graph, state.currentSharedDefinitionId, state.currentComponentName ?? undefined),
+		semanticAliasMap(state.graph, state.currentSharedDefinitionId, state.currentComponentName ?? undefined),
+	);
+
 function readsGraph(name: string, state: WalkState): boolean {
 	return Boolean(
-		resolveGraphPath(
-			name,
-			graphBindingMap(state.graph, state.currentSharedDefinitionId, state.currentComponentName ?? undefined),
-			semanticAliasMap(state.graph, state.currentSharedDefinitionId, state.currentComponentName ?? undefined),
-		) ??
+		graphPathOfName(name, state) ??
 		resolveSharedInstanceGraphPath(name, state.graph, state.currentComponentName) ??
 		findSharedInstance(name, state.graph, state.currentComponentName),
 	);

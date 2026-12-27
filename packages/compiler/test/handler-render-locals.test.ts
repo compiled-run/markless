@@ -494,3 +494,28 @@ test('a press never repeats a change to a value the body did not make', async ()
 	await saidAfterAPress(body, 'String(list.length)', head);
 	expect(kept).toEqual([]);
 });
+
+test.each([
+	['an awaited value', 'const got = await later(); list.push(got);'],
+	['an awaited value under another name', 'const got = await later(); const next = got + 1; list.push(next);'],
+	['a class instance', 'const counter = new Counter(); list.push(counter.count);'],
+	['an element handle', 'const box = element(); list.push(box);'],
+])('a list the body fills from %s does not stop the build', async (_what, body) => {
+	const result = await compile(`import { element, state } from '@markless/core';
+const later = async () => 3;
+class Counter { count = 1; }
+export async function Tale() @{
+	let open = state(false);
+	let said = state(0);
+	const list = [];
+	${body}
+	<main${body.includes('box') ? ' el={box}' : ''}>
+		<button onClick={() => (said = list.length)}>{said}</button>
+		@if (open) {
+			<b>{list.length}</b>
+		}
+	</main>
+}`);
+	expect(result.semanticGraph.diagnostics).toEqual([]);
+	expect(result.captureAnalysis.diagnostics).toEqual([]);
+});
