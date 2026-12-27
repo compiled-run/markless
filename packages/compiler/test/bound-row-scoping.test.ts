@@ -132,11 +132,11 @@ test('only a resolver holding a keyed bound row places rows per dispatch', () =>
 	const flat = emitSymbolResolverModule({ symbols, boundSymbols: [row] });
 
 	expect(keyed).toContain(
-		"import { marklessRowBoundCallbackId, marklessRowBoundGraphNodeId, marklessRowBoundPath } from '@markless/web/fns/row-bound-path';",
+		"import { marklessRowBoundId, marklessRowBoundGraphNodeId, marklessRowBoundPath } from '@markless/web/fns/row-bound-path';",
 	);
 	expect(keyed).toContain('marklessRowBoundPath(bound, context.graph)');
 	expect(keyed).toContain(
-		'marklessRowBoundCallbackId(bound, context.graph, route.callbackSymbolId)',
+		'marklessRowBoundId(bound, context.graph, route.callbackSymbolId)',
 	);
 	expect(flat).toContain('(context.graph?.marklessInstancePath || "") + route.callbackSymbolId');
 	expect(keyed).toContain('"rowPieces":[["c1:","c1:p2:",0],["c0:","c0:",1]]');

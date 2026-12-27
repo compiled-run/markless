@@ -21,6 +21,7 @@ import {
 import { protocolIslandSegment } from '../../serializer/src/protocol/constants.ts';
 // The per-root FIFO a composed route's resume entry dispatches through.
 import { emitQueuedResumeContainerEvent } from '../../bundler/src/source-module.ts';
+import { residentLoads } from './resident-loads-plugin.ts';
 import { serverModuleRunner } from '../../bundler/src/vite/environment.ts';
 
 // Node-side vitest plugin for SSR/resume browser tests. It rewrites
@@ -275,7 +276,11 @@ declare module 'vitest/browser' {
 	}
 }
 
-export function testSSR(): Plugin {
+export function testSSR(): Plugin[] {
+	return [residentLoads(), ssrMarkers()];
+}
+
+function ssrMarkers(): Plugin {
 	return {
 		name: 'markless:vitest-ssr-transform',
 		enforce: 'pre',
