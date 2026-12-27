@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
-import { flatNav, siteOrigin } from '../nav.ts';
+import { findGuide, guides } from '../guides.ts';
+import { flatNav, headFor, siteOrigin } from '../nav.ts';
 import { seoFileContents, seoFiles } from './seo-files.ts';
 
 test('llms.txt and the sitemap list every sidebar page, and llms.txt names the version', () => {
@@ -52,4 +53,13 @@ test('the dev server answers the three files under the base path and passes ever
 	expect(request('/docs/sitemap.xml').type).toBe('application/xml; charset=utf-8');
 	expect(request('/llms.txt').passed).toBe(true);
 	expect(request('/docs/concepts/state').passed).toBe(true);
+});
+
+test('a guide outside the sidebar has its own title and a line in the sitemap', () => {
+	const { 'sitemap.xml': sitemap } = seoFileContents('1.2.3');
+	expect(guides.length).toBeGreaterThan(0);
+	for (const guide of guides) {
+		expect(headFor(guide.href, undefined, undefined, findGuide).title).toBe(`${guide.title} | Markless`);
+		expect(sitemap).toContain(`<loc>${siteOrigin}${guide.href}</loc>`);
+	}
 });

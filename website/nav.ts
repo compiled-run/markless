@@ -463,8 +463,9 @@ export function headFor(
 		code: string,
 	) => { readonly code: string; readonly description: string } | undefined,
 	migratedAppFor?: (slug: string) => { readonly name: string; readonly builtWith: string } | undefined,
+	guideFor?: (pathname: string) => NavEntry | undefined,
 ): Head {
-	const entry = allFlat.find((one) => one.href === pathname);
+	const entry = allFlat.find((one) => one.href === pathname) ?? guideFor?.(pathname);
 	if (!entry) {
 		const error = pathname.startsWith('/errors/')
 			? errorFor?.(pathname.slice('/errors/'.length))

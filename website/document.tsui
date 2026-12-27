@@ -1,5 +1,6 @@
 import type { Children } from '@markless/core';
 import { headFor, siteOrigin } from './nav.ts';
+import { findGuide } from './guides.ts';
 import { findError } from './components/docs/errors/lookup.ts';
 import { findApp } from './components/docs/showcase/view.ts';
 import { asset } from './site-base.ts';
@@ -19,7 +20,7 @@ export default function Document({
 	readonly children?: Children;
 }) @{
 	const pathname = (url?.pathname ?? '/').replace(/\/+$/, '') || '/';
-	const head = headFor(pathname, findError, findApp);
+	const head = headFor(pathname, findError, findApp, findGuide);
 	const canonical = `${siteOrigin}${pathname}`;
 	const examplePage = pathname.startsWith('/examples/accordion/');
 	const previewTheme = examplePage ? 'light' : undefined;
