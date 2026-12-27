@@ -356,6 +356,52 @@ export default () => <Link href="/missing/[slug]" params={{ slug: "x" }} />;`,
 		).toThrow('Typed route error: /missing/[slug] does not match any route in pages/.');
 	});
 
+	it.each([
+		['a letter swapped', '/blgo/[slug]', ' Did you mean /blog/[slug]?'],
+		['another parameter name', '/blog/[id]', ' Did you mean /blog/[slug]?'],
+		['one segment for a catch-all', '/docs/[slug]', ' Did you mean /docs/[...slug]?'],
+		['nothing like it', '/missing/[slug]', ''],
+	])('suggests the nearest route for a mistyped link: %s', (_, href, suggestion) => {
+		const message = `Typed route error: ${href} does not match any route in pages/.${suggestion}`;
+		expect(() =>
+			transform(`export default () => <a href="${href}" params={{ slug: "x" }} />;`),
+		).toThrow(new Error(message));
+	});
+
+	it.each([
+		[
+			'an unknown route',
+			`href="/blgo/[slug]" params={{ slug: 'x' }}`,
+			'Typed route error: /blgo/[slug] does not match any route in pages/. Did you mean /blog/[slug]?\nat /project/pages/index.tsui:4:6',
+		],
+		[
+			'no params',
+			`href="/blog/[slug]"`,
+			'Typed route error: /blog/[slug] requires params:\n- slug\nat /project/pages/index.tsui:4:6',
+		],
+		[
+			'a wrong param',
+			`href="/blog/[slug]" params={{ id: 'x' }}`,
+			'Typed route error: /blog/[slug] does not define param:\n- id\nat /project/pages/index.tsui:4:26',
+		],
+	])('names the file and line of a refused link: %s', async (_, attributes, message) => {
+		const plugin = anchorTransformPlugin(discoverPageFiles);
+		(plugin.configResolved as Function)({ root: project });
+		await expect(
+			(plugin.transform as { handler: Function }).handler.call(
+				{ parse: parseAst },
+				`export default function Home() @{
+	<main>
+		<h1>Home</h1>
+		<a ${attributes}>Post</a>
+	</main>
+}
+`,
+				'/project/pages/index.tsui?markless-symbols',
+			),
+		).rejects.toThrow(new Error(message));
+	});
+
 	it('rejects route-pattern anchors without params', () => {
 		expect(() => transform(`export default () => <a href="/blog/[slug]">Blog</a>;`)).toThrow(
 			'Typed route error: /blog/[slug] requires params:\n- slug',

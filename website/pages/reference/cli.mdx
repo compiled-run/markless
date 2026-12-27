@@ -105,6 +105,8 @@ Whichever one runs the CLI also installs the app. Only npm needs the `--`.
 
 Inside a workspace, a run with `--yes` keeps the app out of it unless you pass `--workspace`. Bun and Yarn 1 can't install one member of their own workspace by itself, so when you keep a declared member out, the CLI skips the install and says so.
 
+pnpm 11 and later hold back packages released less than a day ago, so on a release day `pnpm create markless` makes an app from the previous version. To get the new one, name its version, as in `pnpm create markless@0.28.0 my-app`. The app's own settings let Markless packages through. For an app inside your workspace, the CLI prints the lines to add.
+
 npm before 11.6 stops with an error (`Cannot read properties of null (reading 'edgesOut')`) on the first install of Vite+ in a workspace. The CLI says so and runs that one install as `npx npm@11.21.3 install`. Your own npm works after it, as long as you keep `package-lock.json`. If you delete that file, run the same command again.
 
 ## Coding agents
@@ -116,5 +118,5 @@ npm before 11.6 stops with an error (`Cannot read properties of null (reading 'e
 Cursor's rules apply to every project, so the CLI doesn't write one. To add or remove the skill files later, without making an app, run the `agents` command:
 
 ```txt title="Usage"
-create-markless agents <add|remove> [--agents <list|none>]
+npx create-markless@latest agents <add|remove> [--agents <list|none>]
 ```

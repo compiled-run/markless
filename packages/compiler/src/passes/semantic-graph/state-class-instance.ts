@@ -1,4 +1,4 @@
-import type { NewExpression, Node } from '@markless/yuku/yuku';
+import type { ClassDeclaration, ClassExpression, NewExpression, Node } from '@markless/yuku/yuku';
 import { is } from '@markless/yuku/yuku/utils';
 import {
 	asNodes,
@@ -11,11 +11,18 @@ import {
 } from '../../ast/nodes.ts';
 import { expressionSource, sourceSpan } from '../../ast/source.ts';
 import type { SemanticGraphBinding, SemanticStateClassInstance } from '../../artifacts.ts';
-import { isMutatingCollectionMethod, resolvedSymbolAt } from './collect-expressions.ts';
+import {
+	importedExport,
+	importedExportFacts,
+	isMutatingCollectionMethod,
+	resolvedSymbolAt,
+} from './collect-expressions.ts';
 import { isClassInstanceValue } from './collect-state.ts';
 import { rowItemRead } from './row-item-read.ts';
-import { bindingDeclaredAt, declaredClass, soleDefinition, type ModuleSemantics } from './shared-ast.ts';
+import { bindingDeclaredAt, declaredClass, soleDefinition, type ModuleBinding, type ModuleSemantics } from './shared-ast.ts';
 import type { AssignedClassInstance, WalkState } from './types.ts';
+
+type ClassNode = ClassDeclaration | ClassExpression;
 
 /** The class instances a state() initializer spells: the whole value, root array elements, and object fields. */
 export function stateClassInstances(
@@ -92,7 +99,9 @@ export function assignedInstanceMethodCall(
 			?.filter(
 				({ declaration }) =>
 					isMutatingCollectionMethod(method) ||
-					(declaration !== null && methodChangesInstance(declaration, method, state.semantic())),
+					(declaration?.type === 'ImportedExport'
+						? importedExportFacts(declaration, state)?.changingMethods?.includes(method) === true
+						: declaration !== null && methodChangesInstance(declaration, method, state.semantic())),
 			),
 	);
 }
@@ -184,7 +193,7 @@ export function rememberAssignedClassInstances(
 	const assigned = symbol.references.flatMap((reference) =>
 		writtenInstances(reference.node, state).map(({ instance, value }) => ({
 			...instance,
-			declaration: instanceClass(value, semantic),
+			declaration: instanceClass(value, state),
 		})),
 	);
 	if (assigned.length === 0) return;
@@ -230,19 +239,48 @@ function outsideWrappers(node: Node, semantic: ModuleSemantics): Node {
 	}
 }
 
-// The class `new X()` names, when this module declares it.
-function instanceClass({ callee }: NewExpression, semantic: ModuleSemantics): NonNullable<AssignedClassInstance['declaration']> | null {
+// The class `new X()` names, or the export it is imported as.
+function instanceClass({ callee }: NewExpression, state: WalkState): AssignedClassInstance['declaration'] {
+	const semantic = state.semantic();
 	const binding = callee.type === 'Identifier' ? semantic.referenceOf(callee)?.binding : null;
-	if (!binding) return null;
+	return (binding && classOfBinding(binding, semantic)) ?? importedExport(callee, state);
+}
+
+/** The class a name of its own module stands for. */
+export function classOfBinding(binding: ModuleBinding, semantic: ModuleSemantics): ClassNode | null {
 	const definition = declaredClass(binding, semantic) ?? soleDefinition(binding, semantic);
 	return definition?.type === 'ClassDeclaration' || definition?.type === 'ClassExpression'
 		? definition
 		: null;
 }
 
+/** The methods of a class, and of the classes it extends in the same module, that change their instance. */
+export function changingMethods(declaration: ClassNode, semantic: ModuleSemantics): string[] {
+	const names = new Set<string>();
+	const classes = new Set<ClassNode>();
+	for (let at: ClassNode | null = declaration; at && !classes.has(at); at = parentClass(at, semantic)) {
+		classes.add(at);
+		for (const entry of at.body.body)
+			if (
+				(entry.type === 'MethodDefinition' && entry.kind !== 'constructor') ||
+				entry.type === 'PropertyDefinition'
+			) {
+				const name = staticKey(entry.key, entry.computed);
+				if (name !== null) names.add(name);
+			}
+	}
+	return [...names].filter((name) => methodChangesInstance(declaration, name, semantic));
+}
+
+function parentClass({ superClass }: ClassNode, semantic: ModuleSemantics): ClassNode | null {
+	const inherited =
+		superClass?.type === 'Identifier' ? semantic.referenceOf(superClass)?.binding : undefined;
+	return inherited ? declaredClass(inherited, semantic) : null;
+}
+
 // Whether a method of a class writes below `this`, itself or through another method it calls.
 function methodChangesInstance(
-	declaration: NonNullable<AssignedClassInstance['declaration']>,
+	declaration: ClassNode,
 	name: string,
 	semantic: ModuleSemantics,
 	seen: Set<Node> = new Set(),
@@ -256,10 +294,7 @@ function methodChangesInstance(
 	const method =
 		member?.type === 'MethodDefinition' || member?.type === 'PropertyDefinition' ? member.value : null;
 	if (!isFunctionNode(method)) {
-		const base = declaration.superClass;
-		const inherited =
-			base?.type === 'Identifier' ? semantic.referenceOf(base)?.binding : undefined;
-		const parent = inherited && declaredClass(inherited, semantic);
+		const parent = parentClass(declaration, semantic);
 		return !!parent && parent !== declaration && methodChangesInstance(parent, name, semantic, seen);
 	}
 	if (seen.has(method)) return false;

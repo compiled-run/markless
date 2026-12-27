@@ -235,6 +235,7 @@ const buildOrder: PackUserConfig[] = [
 			'vite/runtime/create-route-discovery': './src/vite/runtime/create-route-discovery.ts',
 			'vite/runtime/mdx-route': './src/vite/runtime/mdx-route.ts',
 			'vite/runtime/create-server-entry': './src/vite/runtime/create-server-entry.ts',
+			'vite/runtime/page-fetch': './src/vite/runtime/page-fetch.ts',
 			'vite/runtime/request-handler': './src/vite/runtime/request-handler.ts',
 			'vite/runtime/cached-request-handler': './src/vite/runtime/cached-request-handler.ts',
 			'vite/route-href': './src/vite/entries/route-href.ts',
