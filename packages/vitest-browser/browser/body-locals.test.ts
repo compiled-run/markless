@@ -2,6 +2,7 @@ import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
 import Panel from './body-locals/arms.tsui';
 import People from './body-locals/rows.tsui';
+import TakenApart from './body-locals/taken-apart.tsui';
 
 afterEach(() => cleanup());
 
@@ -58,4 +59,21 @@ test('CSR: an arm reads every kind of local its body declares', async () => {
 
 test('SSR: an arm reads every kind of local its body declares', async () => {
 	await armsReadTheirLocals((await renderSSR(Panel)).container);
+});
+
+async function variablesTakenApart(root: ParentNode) {
+	const button = root.querySelector('button')!;
+	expect(words(root)).toBe('11 3 Oslo 3 9 7 8 10 41 hi yes 3 4 5');
+	expect(root.querySelector('[title]')!.getAttribute('title')).toBe('Oslo');
+	expect(button.textContent).toBe('6');
+	button.click();
+	await expect.poll(() => button.textContent).toBe('7');
+}
+
+test('CSR: a page shows variables taken out of a list or an object, and a let nothing changes', async () => {
+	await variablesTakenApart((await render(TakenApart)).container);
+});
+
+test('SSR: a page shows variables taken out of a list or an object, and a let nothing changes', async () => {
+	await variablesTakenApart((await renderSSR(TakenApart)).container);
 });

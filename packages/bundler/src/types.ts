@@ -2,6 +2,7 @@ import type { PackOwnership } from './build/native-packing.ts';
 import type { ChangingProps } from './prop-flow.ts';
 import type {
 	ArtifactChildMaterialization,
+	AuthoredSourceMap,
 	BrowserRunSite,
 	CompilerDiagnostic,
 	ModuleGraphInterfaceArtifact,
@@ -70,6 +71,8 @@ export interface MarklessVirtualModule {
 	id: string;
 	type: MarklessVirtualModuleType;
 	source: string;
+	/** Development: works out the lines of the authored file `source` came from, once the module is asked for. */
+	map?: () => AuthoredSourceMap;
 	symbolId?: string;
 	exportName?: string;
 	canonicalRenderData?: boolean;
@@ -102,7 +105,10 @@ export interface TransformTsrxModuleInput {
 	source: string;
 	/** The text of another module, for an error that points into it. */
 	textOf?: (file: string) => Promise<string | undefined>;
+	/** Development-shaped output, which a build asks for too, for the page it renders. */
 	dev?: boolean;
+	/** Keeps the lines the code was written on. Only a dev server asks: a build would compile each page again for it. */
+	authoredPositions?: boolean;
 	importedModuleInterfaces?: SemanticGraphInput['importedModuleInterfaces'];
 	importedModuleConstants?: SemanticGraphInput['importedModuleConstants'];
 	importedFunctionWrites?: SemanticGraphInput['importedFunctionWrites'];
@@ -164,7 +170,8 @@ export interface TransformTsrxModuleInput {
 
 export interface TransformTsrxModuleResult {
 	code: string;
-	map: null;
+	/** Development, on the server: the lines of the authored file `code` came from. */
+	map: AuthoredSourceMap | null;
 	virtualModules: MarklessVirtualModule[];
 	manifest: MarklessTransformManifest;
 	/** Warning diagnostics this compile raised that no `markless-allow` comment suppressed. */

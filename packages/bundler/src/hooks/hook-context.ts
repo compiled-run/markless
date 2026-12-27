@@ -8,6 +8,7 @@ import type { serverModuleImports } from './server-module-imports.ts';
 import type { moduleServerReads } from '../server-read-branches.ts';
 import type { ChildReadRefusal } from '../prop-flow.ts';
 import type { ModuleSources } from '../module-sources.ts';
+import type { ListFiles } from '../nearest-file.ts';
 import type { BuiltPrerenderRecords } from '../build/prerender.ts';
 import type { createMarklessDevGraph } from '../dev.ts';
 import type { ExecutionAttributionTables } from '../execution-log.ts';
@@ -86,6 +87,7 @@ export type MarklessHookContext = {
 	readonly state: MarklessPluginState;
 	readonly internalOptions: InternalMarklessRolldownOptions;
 	readonly sources: ModuleSources;
+	readonly listFiles: ListFiles;
 	readonly dev: ReturnType<typeof createMarklessDevGraph>;
 	// The configured environment, read only where a call arrives without one.
 	readonly environment: Environment;

@@ -133,6 +133,8 @@ import {
 const NITRO_PRERENDER_HEADER = 'x-nitro-prerender';
 export interface ServerEntryOptions {
 	readonly dev?: boolean;
+	// In development, the app's folder: an error page names the reader's own line of it.
+	readonly root?: string;
 	// The app's public base path; the shared link bridge module sits under it.
 	readonly base?: string;
 	readonly navigationEntryPath?: string;
@@ -414,6 +416,7 @@ export function createServerEntry(options: ServerEntryOptions) {
 		try {
 			const payload = normalizeMarklessDevError(error, {
 				id: `navigation:${url.pathname}`,
+				root: options.root,
 			});
 			return new Response(renderMarklessDevErrorDocument(payload), {
 				status: 500,
@@ -494,7 +497,7 @@ export function createServerEntry(options: ServerEntryOptions) {
 		const renderSsr = baseArtifact?.renderSsr ?? pageModule.marklessRenderSsr;
 		if (!renderSsr) {
 			const shell = await renderDocumentShell(documentModule, pageProps, '');
-			const message = `Page module must export a Markless compiled artifact: ${escapeHtml(file)}`;
+			const message = `Page module must export a Markless compiled artifact: ${escapeHtml(file)} has no component to show. Write one in it: export default function Page() @{ ... }`;
 			return new Response(fillDocumentChildren(shell, message), http.commit(status, headers));
 		}
 		const documentLoads = options.documentNavigation === 'document';

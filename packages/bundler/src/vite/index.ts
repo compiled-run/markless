@@ -84,6 +84,7 @@ import {
 	viteEnvironmentName,
 } from './environment.ts';
 import { buildSetting } from './build-settings.ts';
+import { handlerFrames } from './handler-frames.ts';
 import { createViteHmr } from './hmr.ts';
 import { installDevRuntimeImportResolution } from './dev-runtime-imports.ts';
 import { buildTimeSetup, type BuildResultsFor } from '../build-time-setup/plugin.ts';
@@ -332,6 +333,7 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 	let firstPass = false;
 	const passIsReplaced = () => {
 		if (!firstPass) return brokenChildReads.length > 0;
+		if (lateParts.gaveUp()) return true;
 		const needed = neededRuntimeParts();
 		const shipped = lateParts.plugin.api.compiled();
 		const missedProps = basePlugin.api.changingProps();
@@ -343,7 +345,7 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 			replacedPass = { needed, missedProps };
 		return replacedPass !== undefined;
 	};
-	const buildClient = async (builder: ViteBuilder, client: BuildEnvironment) => {
+	const buildDecidingClient = async (builder: ViteBuilder, client: BuildEnvironment, waitOut: boolean) => {
 		clientLogger = builder.config?.logger;
 		rolldownOptions.joinedKeysRebuild = true;
 		rolldownOptions.childServerReads = { refused: [] };
@@ -352,13 +354,22 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 		replacedPass = undefined;
 		firstPass = true;
 		for (const part of runtimePartNames) rolldownOptions[part] = undefined;
-		rolldownOptions.callerDecided = createCallerDecided(lateParts.begin());
+		rolldownOptions.callerDecided = createCallerDecided(lateParts.begin(waitOut));
 		try {
 			await builder.build(client);
 		} finally {
 			rolldownOptions.callerDecided = undefined;
 			firstPass = false;
 			lateParts.end();
+		}
+	};
+	const buildClient = async (builder: ViteBuilder, client: BuildEnvironment) => {
+		await buildDecidingClient(builder, client, false);
+		// Taken for failed, yet it succeeded: whatever it decided, it decided from half an app.
+		if (lateParts.gaveUp()) {
+			client.isBuilt = false;
+			brokenChildReads = [];
+			await buildDecidingClient(builder, client, true);
 		}
 		const replaced = replacement();
 		if (!replaced) return;
@@ -368,7 +379,7 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 		const changingProps = mergeChangingProps(rolldownOptions.changingProps, missedProps);
 		rolldownOptions.changingProps = changingProps;
 		rolldownOptions.finalClientBuild = true;
-		let refused = rolldownOptions.childServerReads.refused;
+		let refused = rolldownOptions.childServerReads?.refused ?? [];
 		do {
 			refused = mergeRefusals(refused, brokenChildReads);
 			rolldownOptions.childServerReads = { refused };
@@ -741,6 +752,7 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 		lateParts.plugin,
 		constantSlicesPlugin(sources),
 		setupAtBuildTime,
+		handlerFrames(viteEnvironmentName('client', options)),
 		{
 			name: 'markless:shared-render-data-reach',
 			// Ahead of Vite's own resolver, which would otherwise keep the route root in the id.

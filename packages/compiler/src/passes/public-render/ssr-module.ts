@@ -1,5 +1,6 @@
 import { componentCatchErrorNames } from './boundary-runner.ts';
 import { parseModule } from '../../js-ast.ts';
+import { authoredPlace, componentPlace, definitionPlace } from './authored-place.ts';
 import { stripAuthoredExpression, stripAuthoredStatements } from './authored-strip.ts';
 import {
 	protocolElementHandleReadId,
@@ -77,12 +78,12 @@ import {
 	SSR_CALLBACKS_PROP_NAME,
 	stateEntries,
 	staticHostLocators,
-	moduleScopeLines,
 	objectPropertyName,
 	ssrComposedPayloadView,
 	projectsElementsIntoRows,
 	rendersTryInRows,
 	spreadsAttributes,
+	moduleScopeDeclarations,
 } from './shared.ts';
 import { ssrComposeStateExpression } from './prop-cell-seed.ts';
 import { rowValueChildren } from './row-values.ts';
@@ -285,7 +286,11 @@ function responseStatementLines(input: PublicRenderModuleInput, componentName: s
 		if (statement.componentName !== componentName) return [];
 		const source = stripAuthoredStatements(
 			input.source.source.slice(statement.sourceSpan.start, statement.sourceSpan.end),
-			{ filename: input.source.filename, what: 'a page-body statement that sets the response' },
+			{
+				filename: input.source.filename,
+				what: 'a page-body statement that sets the response',
+				...authoredPlace(input, statement.sourceSpan.start),
+			},
 		);
 		const locals = statement.asyncGraphNodeIds.map((graphNodeId) => names.get(graphNodeId)).join(', ');
 		return [
@@ -311,10 +316,11 @@ export function emitPublicSsrRenderModule(
 	);
 	// The SSR module is loaded as JavaScript, so a carried module-scope
 	// declaration is reprinted without its types rather than spliced verbatim.
-	const moduleScope = moduleScopeLines(input.source.source, input.source.filename).map((line) =>
-		stripAuthoredStatements(line, {
+	const moduleScope = moduleScopeDeclarations(input.source.source, input.source.filename).map((declaration) =>
+		stripAuthoredStatements(declaration.source, {
 			filename: input.source.filename,
 			what: 'a module-scope declaration carried into the SSR module',
+			...authoredPlace(input, declaration.start),
 		}),
 	);
 	// A factory expression copied out of another file arrives with that file's
@@ -476,6 +482,7 @@ export function emitPublicSsrRenderModule(
 		.filter((part): part is string => part !== null && part !== '')
 		.join('\n')
 		.replaceAll('readMarklessPublicPath', 'marklessSsrReadPublicPath');
+	const placedBody = componentPlace(input, rootInfo.component, bodySource);
 	const helperReferenceSource = [...sameModuleComponents, bodySource].join('\n');
 	return [
 		...references.filter(hasComponentImportSource).map(emitComponentImport),
@@ -553,7 +560,7 @@ export function emitPublicSsrRenderModule(
 		...foreignScope.declarations,
 		...sameModuleComponents,
 		...selfBindings,
-		bodySource,
+		placedBody,
 	]
 		.filter((part): part is string => part !== null && part !== '')
 		.join('\n');
@@ -913,7 +920,7 @@ function emitSsrDataLines(
 		),
 	];
 	const stripSpan = (what: string) => (span: string) =>
-		stripAuthoredExpression(span, { filename: input.source.filename, what });
+		stripAuthoredExpression(span, { filename: input.source.filename, what, ...authoredPlace(input) });
 	const deferredCounts = deferredRosterCountCases(
 		input,
 		componentName,
@@ -1234,6 +1241,7 @@ function emitSsrDataLines(
 						`${objectPropertyName(prop.name)}:(${stripAuthoredExpression(prop.source, {
 							filename: input.source.filename,
 							what: "a child component's authored prop value",
+							...authoredPlace(input, prop.sourceSpan?.start),
 						})})`,
 					]
 				: [];
@@ -1408,7 +1416,7 @@ function emitSsrDataLines(
 					(projectionChunkId !== undefined && !childrenRootEdgeIds.includes(edge.id))
 						? ',sharedSeeds:marklessSsrDataContext.sharedSeeds'
 						: ''
-				}});if(!marklessSsrChildOutput)throw new Error('MARKLESS_SSR_DATA_CHILD_RENDER_MISSING: ${edge.id}');${refusal}marklessSsrChildren.push({...marklessSsrPlacedChild,output:marklessSsrChildOutput,callbackProps:marklessSsrChildProps.__marklessSsrCallbacks??{}});return marklessSsrChildOutput;}`,
+				}});if(!marklessSsrChildOutput)throw new Error('MARKLESS_SSR_DATA_CHILD_RENDER_MISSING: <${edge.childComponentName} /> has nothing to show. The file it comes from exports no component with an @{ ... } body.');${refusal}marklessSsrChildren.push({...marklessSsrPlacedChild,output:marklessSsrChildOutput,callbackProps:marklessSsrChildProps.__marklessSsrCallbacks??{}});return marklessSsrChildOutput;}`,
 		];
 	});
 	// U-H: every part of one widget instance seeds before any part renders, so a
@@ -1606,7 +1614,7 @@ function emitSsrDataLines(
 		if (!source) return [];
 		derivedComputedIds.push(initial.graphNodeId);
 		return [
-			`marklessSsrRenderStateValues.set(${JSON.stringify(initial.graphNodeId)},(${source})());`,
+			`marklessSsrRenderStateValues.set(${JSON.stringify(initial.graphNodeId)},(${definitionPlace(input, initial.graphNodeId).place?.(source) ?? source})());`,
 		];
 	});
 	const composedRootEdgeIds = childrenRootEdgeIds.filter((edgeId) => !rowScopedEdges.has(edgeId));

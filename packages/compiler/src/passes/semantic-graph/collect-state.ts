@@ -32,6 +32,7 @@ import {
 import { moduleExportName } from '../../ast/component-exports.ts';
 import { SERIALIZABLE_BUILT_IN_CONSTRUCTORS } from '@markless/serializer';
 import { expressionSource, sourceSpan } from '../../ast/source.ts';
+import { placeAuthored, rememberAuthored } from '../../authored-positions.ts';
 import { parseModule } from '../../js-ast.ts';
 import { isMarklessSourceFile } from '../../source-files.ts';
 import { getComponentFunction } from '../../ast/tsrx.ts';
@@ -544,6 +545,14 @@ export function collectComputedBinding(input: {
 		...(NATIVE_FACTS ? nativeComputed(body, state) : {}),
 	};
 	state.graph.graphBindings.push(binding);
+	const { authoredTexts } = state.graph;
+	if (authoredTexts && body && binding.functionSource)
+		rememberAuthored(
+			authoredTexts,
+			binding.functionSource,
+			binding.writtenAt!,
+			placeAuthored(authoredTexts, binding.functionSource, body.start, state.source),
+		);
 	if (body && definitions.length === 0 && !isAsync) rememberComputedBody(state, binding, body);
 	for (const read of [body, ...definitions])
 		state.pendingComputedDependencies.push({

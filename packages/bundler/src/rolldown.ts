@@ -11,6 +11,7 @@ import {
 	type LinkedModuleChildResolution,
 } from '@markless/compiler';
 import { clearParsedChunkCode } from './build/chunk-ast.ts';
+import { listFiles } from './build/folder-files.ts';
 import { retireCompileWorkers } from './build-workers.ts';
 import { clearModuleSpecifiers } from './hooks/transform-emit.ts';
 import { clearFactoredRenderDataLiterals } from './render-data-literals.ts';
@@ -47,6 +48,7 @@ import type {
 	MarklessHookContext,
 } from './hooks/hook-context.ts';
 import { loadHook, resolveIdHook } from './hooks/resolve-load.ts';
+import { throwMissingImports } from './hooks/missing-imports.ts';
 import { resolvePageScript } from './hooks/script-rendered-exports.ts';
 import { transformHook } from './hooks/transform-hook.ts';
 import { fallbackImportedSource } from './link-driver.ts';
@@ -262,6 +264,7 @@ export function createMarklessRolldownPlugin(input: {
 		state,
 		internalOptions,
 		sources,
+		listFiles,
 		dev,
 		environment,
 		linkedChildren,
@@ -641,6 +644,15 @@ export {
 	marklessImportMapPath,
 	writeBuildFacts,
 } from './build/build-manifests.ts';
+/** The missing-import check for a plugin that compiles its own kind of page. */
+export const refuseMissingImports = (
+	importer: Omit<Parameters<typeof throwMissingImports>[0], 'listFiles' | 'exists'>,
+): Promise<void> =>
+	throwMissingImports({
+		...importer,
+		listFiles,
+		exists: async () => Boolean(await importer.resolve(importer.filename)),
+	});
 export { listFiles, readTextFiles, writeFiles } from './build/folder-files.ts';
 export {
 	MARKLESS_CHUNK_SPECIFIER_PREFIX,

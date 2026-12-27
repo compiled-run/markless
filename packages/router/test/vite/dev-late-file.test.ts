@@ -17,6 +17,11 @@ const files: Record<string, string> = {
 	'pages/deep.tsui': page("import { one } from '../lib/one.ts';", '{one}'),
 	'lib/one.ts': "import { two } from './two.ts';\nexport const one = `${two}`;\n",
 	'lib/two.ts': "import { three } from './three.ts';\nexport const two = `${three}`;\n",
+	'pages/nested.tsui': page("import Outer from '../lib/Outer.tsui';", '<Outer />'),
+	'lib/Outer.tsui':
+		"import { inner } from './inner.ts';\n\nexport default function Outer() @{\n\t<b>{inner}</b>\n}\n",
+	'pages/component.tsui': page("import Late from '../lib/Late.tsui';", '<Late />'),
+	'pages/words.mdx': "import Words from '../lib/Words.tsui';\n\n<Words />\n",
 	'pages/style.tsui': page("import './style.css';", 'Styled'),
 };
 let root = '';
@@ -65,6 +70,27 @@ test.each([
 		"export const three = 'Three';\n",
 		'Three',
 	],
+	[
+		'a script that a component imports',
+		'/nested',
+		'lib/inner.ts',
+		"export const inner = 'Inner';\n",
+		'Inner',
+	],
+	[
+		'a component',
+		'/component',
+		'lib/Late.tsui',
+		'export default function Late() @{\n\t<b>Late</b>\n}\n',
+		'Late',
+	],
+	[
+		'a component that an MDX page imports',
+		'/words',
+		'lib/Words.tsui',
+		'export default function Words() @{\n\t<h1>Words</h1>\n}\n',
+		'Words',
+	],
 	['a stylesheet', '/style', 'pages/style.css', 'h1 { color: rgb(1, 2, 3); }\n', 'Styled'],
 ])(
 	'dev server: %s made after its import reaches the open page',
@@ -80,11 +106,13 @@ test.each([
 				);
 			await tab.goto(dev.origin + path);
 			await listening;
-			expect(await tab.locator('body').innerText()).toContain('Failed to load url');
+			expect(await tab.locator('body').innerText()).toMatch(
+				/Failed to load url|leads to no file/,
+			);
 
 			await write(file, source);
 			dev.added(join(root, file));
-			const title = tab.locator('main h1', { hasText: new RegExp(`^${text}$`) });
+			const title = tab.locator('h1', { hasText: new RegExp(`^${text}$`) });
 			await title.waitFor({ timeout: 20_000 });
 			if (file.endsWith('.css'))
 				await expect

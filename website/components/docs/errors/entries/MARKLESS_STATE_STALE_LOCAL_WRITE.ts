@@ -13,13 +13,13 @@ export const entry: ErrorEntry = {
 	printed: [
 		'MARKLESS_STATE_STALE_LOCAL_WRITE: Cannot write to "<target>" from a handler because the template reads the component local "<name>" only during initial render.',
 		'Component bodies run for initial render only. Template reads re-render after events only when they subscribe through state(), so this handler write would leave the UI stale after resume.',
-		'Move "<name>" into state(), then write <name>++ so Markless can serialize the cell and update subscribed DOM.',
+		'Declare it as `let <name> = state(...)`. Assigning to `<name>` then changes the page.',
 		'https://markless.dev/errors/MARKLESS_STATE_STALE_LOCAL_WRITE',
 	],
 	structured: true,
 	why: 'Component bodies run for initial render only. Template reads re-render after events only when they subscribe through state(), so this handler write would leave the UI stale after resume.',
 	suggestion:
-		'Move "<name>" into state(), then write <name>++ so Markless can serialize the cell and update subscribed DOM.',
+		'Declare it as `let <name> = state(...)`. Assigning to `<name>` then changes the page.',
 	guide: {
 		summary:
 			'An event handler writes a plain variable that the markup reads, so the page never changes.',

@@ -38,7 +38,9 @@ import { handlerMayReturnPromise } from './handler-returns-promise.ts';
 import { expressionSource, sourceSpan } from '../../ast/source.ts';
 import { NAME } from '../../artifact-helpers/names.ts';
 import {
+	attributeName,
 	getElementAttributes,
+	limitsBeforeValue,
 	getDynamicTagExpression,
 	getElementTagName,
 	isHostTagName,
@@ -267,7 +269,7 @@ export function collectElement(node: JSXElement, state: WalkState, walk: Semanti
 	if (isHostElement && hostNodeId && resetLeavesValue(node, tagName)) state.resetLeavesValueHosts.push(hostNodeId);
 	const componentScopeClass = state.currentStyleScopeClass;
 	if (tagName && !takesStyleScopeClass(tagName)) state.currentStyleScopeClass = null;
-	for (const attribute of getElementAttributes(node)) {
+	for (const attribute of limitsBeforeValue(getElementAttributes(node), attributeName)) {
 		collectAttribute(
 			attribute,
 			state,
@@ -1899,7 +1901,7 @@ function collectAttribute(
 						span: handler?.span,
 					}),
 				);
-			const strayCancel = syncPolicy ? uncoveredSyncPolicyCall(handler?.node, state) : null;
+			const strayCancel = syncPolicy ? uncoveredSyncPolicyCall(attributeName, handler?.node, state) : null;
 			if (strayCancel) {
 				state.graph.diagnostics.push(
 					secondSyncPolicyCancelDiagnostic(attributeName, strayCancel, state),

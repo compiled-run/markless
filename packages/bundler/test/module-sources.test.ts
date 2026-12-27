@@ -105,6 +105,8 @@ test('outside a Vite build the bundler reads a file by path, and a missing one i
 	expect(await sources.textOf({}, join(folder, 'package.json'))).toBe('{ "name": "x" }\n');
 	expect(await sources.has({}, join(folder, 'dot.png'))).toBe(true);
 	expect(await bundledFile(join(folder, 'dot.png'), 'base64')).toBe(bytes.toString('base64'));
+	// How a plugin names a module of its own.
+	expect(await sources.has({}, '\0page.tsui')).toBe(false);
 	for (const missing of ['none.ts', 'a.ts/under-a-file.ts', 'inner.ts']) {
 		expect(await sources.has({}, join(folder, missing))).toBe(false);
 		expect(await sources.textOf({}, join(folder, missing))).toBeUndefined();

@@ -135,6 +135,8 @@ export function createBlockBuilder(host: SourceHost, buildId: string): BlockBuil
 			changed() {},
 			forget() {},
 		},
+		// A block's import always leads somewhere, so no near name is ever looked for.
+		listFiles: async () => [],
 		environment: 'client',
 		linkedChildren: state.importedChildren as MarklessHookContext['linkedChildren'],
 		getEnvironment: () => 'client',

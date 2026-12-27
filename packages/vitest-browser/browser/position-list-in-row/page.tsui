@@ -1,0 +1,26 @@
+import { state } from '@markless/core';
+
+export default function Page() @{
+	let boxes = state([{ id: 1 }, { id: 2 }]);
+	let name = state('ab');
+	let names = state(['tea', 'jam']);
+	<main>
+		<button type="button" data-name onClick={() => (name = 'xyz')}>name</button>
+		<button type="button" data-names onClick={() => (names[0] = 'rye')}>names</button>
+		<button type="button" data-fewer onClick={() => { name = 'q'; names = ['oat']; }}>fewer</button>
+		@for (const box of boxes; key box.id) {
+			<section>
+				<p data-at="letters">
+					@for (const letter of name.split(''); index n; key n) {
+						<b>{letter}</b>
+					}
+				</p>
+				<p data-at="names">
+					@for (const each of names.map((text) => text.toUpperCase()); index n; key n) {
+						<b>{each}</b>
+					}
+				</p>
+			</section>
+		}
+	</main>
+}

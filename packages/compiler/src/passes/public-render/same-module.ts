@@ -36,6 +36,7 @@ import {
 	type ComponentReference,
 	ssrComposedPayloadView,
 } from './shared.ts';
+import { componentPlace } from './authored-place.ts';
 import { componentSeedCellIndexes } from './derive-set.ts';
 import { ssrComposeStateExpression } from './prop-cell-seed.ts';
 import { rowValueChildren } from './row-values.ts';
@@ -122,7 +123,7 @@ export function emitSameModuleSsrComponents(
 		const localName = localNames.get(componentName);
 		const dataLines = componentDataLines(componentName);
 		const payloadStateExpression = `marklessSelectStateNodes(marklessCloneState(payloadState), ${selectedStateNodeArguments(owned)})`;
-		return [
+		const lines = [
 			`const ${valuesName} = new Map([`,
 			stateEntries(input, componentSeedCellIndexes(input, componentName, owned)).join(',\n'),
 			']);',
@@ -191,6 +192,7 @@ export function emitSameModuleSsrComponents(
 				functionName,
 				dataLines.importedChildSurfaceArgs,
 			),
-		].filter((line): line is string => line !== null);
+		].filter((line): line is string => line !== null && line !== '');
+		return [componentPlace(input, component, lines.join('\n'))];
 	});
 }
