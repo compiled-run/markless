@@ -7,6 +7,7 @@ import InvalidField from './scenarios/invalid.tsui';
 import LockedField from './scenarios/locked.tsui';
 import OwnIds from './scenarios/own-id.tsui';
 import OwnIdBranches from './scenarios/own-id-branches.tsui';
+import OwnIdOpens from './scenarios/own-id-opens.tsui';
 import PartRestrictions from './scenarios/part-restrictions.tsui';
 import PrefilledField from './scenarios/prefilled.tsui';
 import SignupForm from './scenarios/signup-form.tsui';
@@ -555,6 +556,24 @@ test('CSR: a field drawn later by a file of its own keeps the id it was handed',
 });
 
 for (const mode of MODES) {
+	test(`${mode}: a field drawn first names the help that opens later by its own id`, async () => {
+		if (mode === 'CSR') await render(OwnIdOpens);
+		else await renderSSR(OwnIdOpens);
+		const describes = () =>
+			['opens-help', 'opens-note', 'opens-made'].map((name) => {
+				const field = document.querySelector(`[data-testid=${name}]`)!;
+				const help = document.querySelector(`[data-testid=${name}-text]`);
+				return help && [help.id, field.getAttribute('aria-describedby')?.split(' ').includes(help.id)];
+			});
+		for (let turn = 0; turn < 2; turn++) {
+			document.querySelector<HTMLElement>('[data-testid=open]')!.click();
+			await expect.poll(() => describes().map((seen) => seen?.[1])).toEqual([true, true, true]);
+			expect(describes().slice(0, 2).map((seen) => seen?.[0])).toEqual(['opens-help-text', 'opens-note-text']);
+			document.querySelector<HTMLElement>('[data-testid=open]')!.click();
+			await expect.poll(describes).toEqual([null, null, null]);
+		}
+	});
+
 	test(`${mode}: a part's own id is its id, and what names the part writes it`, async () => {
 		if (mode === 'CSR') await render(OwnIds);
 		else await renderSSR(OwnIds);

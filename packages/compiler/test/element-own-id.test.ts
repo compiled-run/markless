@@ -213,3 +213,22 @@ export function Page({ first, given }) @{
 	expect(await drawn(root(arms('<Input id={given} />', '<b>none</b>')))).toEqual([2, 0]);
 	expect(await drawn(arms(root('<Input id={which} />'), '<b>none</b>'))).toEqual([2, 0]);
 });
+
+test('an id on a part of a closed block is kept where it is known before the block opens, else left out with a warning', async () => {
+	const inRow = async (id: string, key = 'row.id') => {
+		const compiled = await compile(`${family}
+export function Page({ first }) @{
+	const rows = state([{ id: 'a', slug: 'x', error: null }]);
+	<main onClick={() => (rows[0].slug = 'y')}>
+		@for (const row of rows; key ${key}) { <Root><Label>A</Label>${arms(`<Input id={${id}} />`, '<b>none</b>')}</Root> }
+	</main>
+}`);
+		return [
+			placedOwnIds(compiled).flat().length,
+			compiled.semanticGraph.diagnostics.filter(({ message }) => message.includes('gets its id from')).length,
+		];
+	};
+	for (const id of ['row.id', '`in-${row.id}`', "'in-' + row.id"]) expect(await inRow(id), id).toEqual([1, 0]);
+	for (const id of ['row.slug', '`in-${row.slug}`', '`in-${row.error.code}`']) expect(await inRow(id), id).toEqual([0, 1]);
+	expect(await inRow('row.id', 'row.slug')).toEqual([0, 1]);
+});

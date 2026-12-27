@@ -18,8 +18,14 @@ export const marklessFileOwnIds: NonNullable<PrerenderDataDefinition['fileOwnIds
 			const id =
 				typeof from === 'string'
 					? from
-					: readPath(edgeChildProps(context, context.surface, edge, read), from);
+					: readPath(edgeChildProps(context, context.surface, givingId(edge, from[0]!), read), from);
 			const key = marklessElementBoundKey(widgetInstanceTokenOf(seeds, handle), handle);
 			if (id && !seeds.has(key)) seeds.set(key, id);
 		}
 };
+
+/** The placement with only what its id is read from: a block that is still closed is asked too, and its other props may need it open. */
+const givingId = (edge: Parameters<typeof edgeChildProps>[2], name: string): typeof edge => ({
+	...edge,
+	props: edge.props.filter((prop) => prop.kind === 'spread' || prop.name === name),
+});

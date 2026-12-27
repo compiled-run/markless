@@ -1251,7 +1251,7 @@ function emitSsrDataLines(
 	const childCases = edges.flatMap((edge, index) => {
 		const component = referenceByName.get(edgeReferenceKey(edge));
 		if (!component) return [];
-		const props = edge.props.flatMap((prop) => {
+		const propSource = (prop: (typeof edge.props)[number]): string[] => {
 			if (prop.kind === 'callback') return [];
 			if (prop.kind === 'spread')
 				return [`...marklessSsrSpreadProps(marklessSsrReadPublicPath(marklessSsrRenderStateValues.get(${JSON.stringify(prop.graphNodeId)}),${JSON.stringify(prop.path)}),${JSON.stringify(prop.excludeNames)})`];
@@ -1274,7 +1274,8 @@ function emitSsrDataLines(
 						})})`,
 					]
 				: [];
-		});
+		};
+		const props = edge.props.flatMap(propSource);
 		const projectionChunkId = chunks.flatMap((chunk) =>
 			chunk.slots.flatMap((slot) =>
 				slot.kind === 'child-component' &&
@@ -1349,7 +1350,7 @@ function emitSsrDataLines(
 			: componentSharedSeeds(input, edge.childComponentName).length > 0
 				? `await ${childSurface}?.renderSsr?.(marklessSsrChildProps,{...marklessSsrRenderContext,marklessSharedSeeds:marklessSsrSeeds});`
 				: '';
-		const seedBlock = (lines: string) => `{const marklessSsrChildProps={${seedProps.join(',')}};${lines}}`;
+		const seedBlock = (lines: string, given = seedProps) => `{const marklessSsrChildProps={${given.join(',')}};${lines}}`;
 		if (seedCall) seedBlockByEdgeId.set(edge.id, seedBlock(seedCall));
 		const edgeOwnIds = ownIdFacts.ofEdge(edge);
 		if (edgeOwnIds.length > 0)
@@ -1366,6 +1367,10 @@ function emitSsrDataLines(
 								}]`,
 						)
 						.join(',')}])if(marklessSsrOwnId)${fileElementHandleSource('marklessSsrOwnId')}`,
+					// Only what the ids are read from: a block that is still closed files them too, and the rest may need it open.
+					edge.props
+						.filter((prop) => prop.kind === 'spread' || edgeOwnIds.some(([, from]) => typeof from !== 'string' && from[0] === prop.name))
+						.flatMap(propSource),
 				),
 			);
 		// Static registration before descent: the widget root's instance token
@@ -1500,7 +1505,7 @@ function emitSsrDataLines(
 			projectionChunkId === undefined
 				? []
 				: armScopedSeedRefsUnder(input.renderData.chunks, projectionChunkId);
-		const partBlocks = (blockByEdgeId: ReadonlyMap<string, string>): string[] => [
+		const partBlocks = (blockByEdgeId: ReadonlyMap<string, string>, everyArm = false): string[] => [
 			...parts.flatMap((part) => {
 				const block = blockByEdgeId.get(part.edgeId);
 				return block ? [guarded(boundaryGuard(part), block)] : [];
@@ -1513,14 +1518,14 @@ function emitSsrDataLines(
 					const arm = branchArmSources.get(guard.branchSiteId);
 					return arm?.readable ? [`(${arm.source})===${String(guard.armIndex)}`] : [];
 				});
-				return block && guards.length === ref.armGuards.length
-					? [guarded([...guards, ...boundaryGuard(ref)], block)]
+				return block && (everyArm || guards.length === ref.armGuards.length)
+					? [guarded([...(everyArm ? [] : guards), ...boundaryGuard(ref)], block)]
 					: [];
 			}),
 		];
 		const rootBlock = projectionChunkId === undefined ? undefined : seedBlockByEdgeId.get(edgeId);
 		const blocks = [...(rootBlock ? [rootBlock] : []), ...partBlocks(seedBlockByEdgeId)];
-		const ownIdBlocks = [ownIdBlockByEdgeId.get(edgeId) ?? [], partBlocks(ownIdBlockByEdgeId)].flat();
+		const ownIdBlocks = [ownIdBlockByEdgeId.get(edgeId) ?? [], partBlocks(ownIdBlockByEdgeId, true)].flat();
 		// Which element() handles this instance will have an element for, filed
 		// before any part renders so an IDREF written on the FIRST part can be
 		// answered. Every part the projection can reach counts, arms and rows

@@ -166,7 +166,9 @@ export function collectOwnIds(graph: Graph, importedModuleInterfaces: ImportedIn
 		const [, from] = id;
 		if (typeof from === 'string' || !redrawnApart(edge, id)) return undefined;
 		const prop = edge.props.findLast((candidate) => givesProp(candidate, from[0]!));
-		return prop?.kind === 'graph-reference' && changes(prop.graphNodeId) ? prop.source : undefined;
+		// What names the element is drawn before a block that is still closed, so the id has to be known by then.
+		const known = prop?.kind === 'graph-reference' ? !changes(prop.graphNodeId) : prop?.kind !== 'opaque' || prop.rowKeyText || prop.buildTimeValue;
+		return known ? undefined : prop!.source;
 	};
 	const changes = (graphNodeId: string, seen = new Set<string>()): boolean => {
 		if (graphNodeId.startsWith(PROTOCOL_PROP_GRAPH_NODE_PREFIX) || seen.has(graphNodeId)) return false;

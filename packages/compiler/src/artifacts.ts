@@ -512,6 +512,8 @@ export type SemanticComponentPropBinding =
 			readonly rowRead?: SemanticComponentRowRead;
 			// The value is worked out from an enclosing `@for` row's item or index (`at={i + 1}`).
 			readonly readsRow?: true;
+			// The value is a text made of the row's key alone, the same for as long as the row stands.
+			readonly rowKeyText?: true;
 			// The value reads nothing the browser can change, so the child keeps the one it rendered with.
 			readonly fixedValue?: true;
 			/** What a fixed value reads of the page's props, and its code with the body locals written out. */

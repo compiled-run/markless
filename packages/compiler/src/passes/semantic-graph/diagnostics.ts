@@ -2195,7 +2195,7 @@ export function elementOwnIdRedrawnDiagnostic(input: {
 		code: 'MARKLESS_ELEMENT_OWN_ID_CHANGES',
 		severity: 'warning',
 		title: 'This id is not used, because it can change',
-		message: `${input.part} gets its id from ${input.source}, which can change, so Markless gives it one of its own.`,
+		message: `${input.part} gets its id from ${input.source}, which can change or is only known once the part is drawn, so Markless gives it one of its own.`,
 		why: 'What names the part, such as its label, writes its id once, when the page is drawn. The branch the part stands in can be drawn again after the change, and the label would then name nothing.',
 		span: input.span,
 		suggestion: `Pass \`id\` an id that stays the same.`,

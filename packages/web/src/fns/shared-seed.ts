@@ -111,7 +111,13 @@ const seedProjectingChild: SharedSeedPass = (context, definition, slot, read, in
 				seedEdgeAndOwnTemplate(context, projected[index]!, read, seeded),
 			),
 			() => {
-				definition.fileOwnIds?.(context, [rootEdge, ...projected], read, seeded);
+				// What names an element is drawn before a block that is still closed, so every arm's ids are filed.
+				definition.fileOwnIds?.(
+					context,
+					[rootEdge, ...projectedEdges(context.surface, definition, componentEdgeId, read, true)],
+					read,
+					seeded,
+				);
 				return roster(seeded);
 			},
 		);
@@ -269,6 +275,7 @@ function projectedEdges(
 	definition: PrerenderDataDefinition,
 	componentEdgeId: string,
 	read: PrerenderReadSeed,
+	everyArm = false,
 ): SeedEdge[] {
 	const chunks = surface.renderData.chunks.filter(
 		(chunk) => chunk.componentName === definition.name,
@@ -322,8 +329,8 @@ function projectedEdges(
 		walked.add(chunkId);
 		for (const slot of byId.get(chunkId)?.slots ?? []) {
 			if (slot.kind === 'branch') {
-				const armChunkId = slot.armTemplateIds[takenArm(definition, slot.branchSiteId, read)];
-				if (armChunkId) walk(armChunkId);
+				const taken = everyArm ? slot.armTemplateIds : [slot.armTemplateIds[takenArm(definition, slot.branchSiteId, read)]];
+				for (const armChunkId of taken) if (armChunkId) walk(armChunkId);
 				continue;
 			}
 			if (slot.kind !== 'child-component') continue;
