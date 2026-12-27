@@ -761,17 +761,32 @@ export function createViteHmr(options: ViteHmrOptions) {
 					: ctx.file,
 			);
 		}
-		if (!files.size) {
-			if (!announce) invalidateFile();
-			// Only modules between a page and the added file import it, so no page's own file is named above.
-			if (awaited) {
-				reloadModuleRunner();
-				if (announce) {
-					recordEdit(`${ctx.file}\0${ctx.timestamp}\0`, 'all');
-					hot.send({ type: 'full-reload', triggeredBy: ctx.file });
-				}
+		// Tells the open pages the edit reached.
+		const announceEdit = (source: string) => {
+			const pages = ctx.type === 'update' && ctx.file ? editedPages(targets, ctx.file) : 'all';
+			// Each environment's pass reads the file again, so a later one can be the first to see a newer save.
+			const edit = recordEdit(`${ctx.file}\0${ctx.timestamp}\0${source}`, pages);
+			if (pages === 'all') {
+				hot.send({
+					type: 'full-reload',
+					path: firstChangedFile(files),
+					triggeredBy: ctx.file,
+				});
+			} else if (edit !== undefined) {
+				hot.send({ type: 'custom', event: MARKLESS_DEV_PAGE_EDIT_EVENT, data: { edit } });
 			}
-			return undefined;
+		};
+		if (!files.size) {
+			// A page written in another language, such as .mdx, has no Markless source to compile or check.
+			const page = ctx.file && root ? moduleIdFor(ctx.file, root) : undefined;
+			const editsPage = page !== undefined && options.isPage?.(page) === true;
+			if (!announce || editsPage) invalidateFile();
+			// An added file may be imported only by modules between it and a page.
+			if (!editsPage && !awaited) return undefined;
+			reloadModuleRunner(ctx.type === 'update' ? runnerFiles : undefined);
+			if (!announce) return undefined;
+			announceEdit('');
+			return editsPage ? [] : undefined;
 		}
 
 		// Vite has dropped the saved file's own modules by now; the facts and generated modules of its old text go with them.
@@ -885,19 +900,7 @@ export function createViteHmr(options: ViteHmrOptions) {
 
 		if (!dropped) await dropOldCompiles(editedSource);
 		if (!announce) return [];
-		const pages = ctx.type === 'update' && ctx.file ? editedPages(targets, ctx.file) : 'all';
-		// Each environment's pass reads the file again, so a later one can be the first to see a newer save.
-		const edit = recordEdit(`${ctx.file}\0${ctx.timestamp}\0${editedSource ?? ''}`, pages);
-		if (pages === 'all') {
-			hot.send({
-				type: 'full-reload',
-				path: firstChangedFile(files),
-				triggeredBy: ctx.file,
-			});
-		} else if (edit !== undefined) {
-			hot.send({ type: 'custom', event: MARKLESS_DEV_PAGE_EDIT_EVENT, data: { edit } });
-		}
-
+		announceEdit(editedSource ?? '');
 		return [];
 	}
 }
