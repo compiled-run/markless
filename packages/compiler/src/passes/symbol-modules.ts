@@ -6088,6 +6088,7 @@ export type EventHandlerEmissionInput = {
 const EVENT_SCALAR_LEAF_MARKER = ' scalar leaf marker: context.graph.update({ ';
 
 const FIELD_AT_EVENT_FN = 'marklessFieldAtEvent';
+const SUBMIT_ONCE_FN = 'marklessSubmitOnce';
 const NOTE_FIELD_WRITES_FN = 'marklessNoteFieldWrites';
 
 /** The one import a scalar-leaf module carries. */
@@ -6353,6 +6354,15 @@ export function buildEventHandlerEmission(
 						}),
 					]
 				: []),
+			...(symbol.kind === 'event-handler' && symbol.submitsOnce
+				? [
+						moduleImportNode({
+							kind: 'named' as const,
+							localName: SUBMIT_ONCE_FN,
+							source: '@markless/web/fns/submit-once',
+						}),
+					]
+				: []),
 			...(symbol.notesFieldWrites
 				? [
 						moduleImportNode({
@@ -6363,7 +6373,7 @@ export function buildEventHandlerEmission(
 					]
 				: []),
 			exportNamedDeclarationNode(
-				fieldAtEventFunctionNode(exportName, isAsync, [
+				wrappedHandlerFunctionNode(exportName, isAsync, [
 					...(navigation ? [afterNavigateStatement(navigation.localName)] : []),
 					...(readsAfterWrite
 						? [readsAfterWriteStatement(readsAfterWrite, input.captureSlots)]
@@ -6587,32 +6597,37 @@ function eventHandlerFunctionNode(
 	});
 }
 
-// `function name(context) { return marklessFieldAtEvent(context, (context) => { ... }) }`.
-function fieldAtEventFunctionNode(
+// `function name(context) { return marklessFieldAtEvent(context, (context) => { ... }) }`, inside `marklessSubmitOnce` for an async submit.
+function wrappedHandlerFunctionNode(
 	name: string,
 	isAsync: boolean,
 	statements: ReadonlyArray<BodyStatement>,
 	symbol: EventHandlerSymbol,
 ): FunctionDeclaration {
-	if (!symbol.seesFieldAtEvent) return eventHandlerFunctionNode(name, isAsync, statements, symbol);
-	return functionDeclarationNode(
-		name,
-		['context'],
-		[
-			returnStatementNode(
-				callNode(identifierNode(FIELD_AT_EVENT_FN), [
-					symbol.notesFieldWrites
-						? callNode(identifierNode(NOTE_FIELD_WRITES_FN), [identifierNode('context')])
-						: identifierNode('context'),
-					b.ArrowFunctionExpression({
-						async: isAsync,
-						params: [identifierNode('context')],
-						body: blockStatementNode(eventHandlerBody(statements, symbol)),
-					}),
-				]),
-			),
-		],
-	);
+	const submitsOnce = symbol.kind === 'event-handler' && symbol.submitsOnce;
+	if (!symbol.seesFieldAtEvent && !submitsOnce)
+		return eventHandlerFunctionNode(name, isAsync, statements, symbol);
+	const context = identifierNode('context');
+	const handler = b.ArrowFunctionExpression({
+		async: isAsync,
+		params: [context],
+		body: blockStatementNode(eventHandlerBody(statements, symbol)),
+	});
+	const atEvent = symbol.seesFieldAtEvent
+		? callNode(identifierNode(FIELD_AT_EVENT_FN), [
+				symbol.notesFieldWrites
+					? callNode(identifierNode(NOTE_FIELD_WRITES_FN), [context])
+					: context,
+				handler,
+			])
+		: undefined;
+	const call = submitsOnce
+		? callNode(identifierNode(SUBMIT_ONCE_FN), [
+				context,
+				atEvent ? b.ArrowFunctionExpression({ params: [context], body: atEvent }) : handler,
+			])
+		: atEvent!;
+	return functionDeclarationNode(name, ['context'], [returnStatementNode(call)]);
 }
 
 // The relay's carrier says whether this owner still hears the browser's event; the handler then runs on that event.

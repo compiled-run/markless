@@ -3124,6 +3124,8 @@ export type PlannedSymbol =
 			readonly seesFieldAtEvent?: true;
 			/** And notes its event on the states it writes. */
 			readonly notesFieldWrites?: true;
+			/** An async submit handler: a repeat of a submission it still runs is dropped. */
+			readonly submitsOnce?: true;
 	  }
 	| {
 			readonly id: string;
