@@ -11,8 +11,8 @@ type Importer = {
 	readonly source: string;
 	readonly root?: string;
 	readonly listFiles: ListFiles;
-	/** Whether the bundler finds the importing file itself. */
-	readonly exists: () => Promise<boolean>;
+	/** Whether a file is stored there; far cheaper to ask than `resolve`, which goes through every plugin. */
+	readonly isFile: (path: string) => boolean;
 	/** Where the bundler finds what this file imports, or nothing. */
 	readonly resolve: (specifier: string) => Promise<unknown>;
 };
@@ -38,11 +38,17 @@ export async function throwMissingImports(
 		readonly spans: () => ReadonlyMap<string, SourceSpan>;
 	},
 ): Promise<void> {
-	const { filename, source } = importer;
-	// The bundler says nothing about the neighbours of a file it does not find.
-	if (!(await importer.exists())) return;
+	const { filename, source, isFile } = importer;
+	// The disk says nothing about the neighbours of a file it does not hold.
+	if (!isFile(filename)) return;
 	const relative = [...new Set(importer.specifiers)].filter(isRelativeImport);
-	const found = await Promise.all(relative.map((specifier) => importer.resolve(specifier)));
+	const found = await Promise.all(
+		relative.map(
+			async (specifier) =>
+				isFile(resolve(dirname(filename), pathname(specifier))) ||
+				Boolean(await importer.resolve(specifier)),
+		),
+	);
 	const unfound = relative.filter((_, index) => !found[index]);
 	const spans = unfound.length > 0 ? importer.spans() : new Map<string, SourceSpan>();
 	// A name used only as a type is dropped with its import, so nothing asks for the file.
@@ -74,13 +80,12 @@ export async function throwMissingImports(
 }
 
 async function suggestion(
-	{ filename, root, listFiles, resolve: find }: Importer,
+	{ filename, root, listFiles, isFile }: Importer,
 	specifier: string,
 ): Promise<string> {
-	const endings = await Promise.all(
-		MARKLESS_SOURCE_ENDINGS.map((ending) => find(`${specifier}${ending}`)),
+	const ending = MARKLESS_SOURCE_ENDINGS.find((candidate) =>
+		isFile(resolve(dirname(filename), `${specifier}${candidate}`)),
 	);
-	const ending = MARKLESS_SOURCE_ENDINGS.find((_, index) => endings[index]);
 	if (ending)
 		return `Write ${JSON.stringify(`${specifier}${ending}`)}: an import of a ${ending} file needs the ending.`;
 	const written = pathname(specifier);

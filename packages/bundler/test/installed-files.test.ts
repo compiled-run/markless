@@ -2,7 +2,8 @@ import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from 'node:fs/promis
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'pathe';
 import { expect, onTestFinished, test, vi } from 'vitest';
-import { createInstalledFiles } from '../src/installed-files.ts';
+import { createInstalledFiles, forgetStoredFiles, isStoredFile } from '../src/installed-files.ts';
+import { createModuleSources } from '../src/module-sources.ts';
 
 async function folderWith(files: readonly string[]): Promise<string> {
 	const root = await realpath(await mkdtemp(join(tmpdir(), 'markless-installed-files-')));
@@ -21,6 +22,17 @@ test('finds a file that is there, and never takes a folder for one', async () =>
 	expect(installed.file(join(root, 'kit/gone.json'))).toBeUndefined();
 	expect(installed.file(join(root, 'kit'))).toBeUndefined();
 	expect(installed.folder(join(root, 'kit'))).toBe(join(root, 'kit'));
+});
+
+test('says whether a file is stored, and says it anew once an edit is reported', async () => {
+	const root = await folderWith(['kit/index.js', 'kit/a.ts']);
+	const [there, late] = [join(root, 'kit/a.ts'), join(root, 'kit/late.ts')];
+	forgetStoredFiles();
+	expect([there, late, join(root, 'kit'), `\0${there}`].map(isStoredFile)).toEqual([true, false, false, false]);
+	await rm(there);
+	await writeFile(late, '');
+	createModuleSources().changed(late);
+	expect([there, late].map(isStoredFile)).toEqual([false, true]);
 });
 
 test('finds a package only in node_modules folders, never through NODE_PATH', async () => {

@@ -88,6 +88,7 @@ export type MarklessHookContext = {
 	readonly internalOptions: InternalMarklessRolldownOptions;
 	readonly sources: ModuleSources;
 	readonly listFiles: ListFiles;
+	readonly isFile: (path: string) => boolean;
 	readonly dev: ReturnType<typeof createMarklessDevGraph>;
 	// The configured environment, read only where a call arrives without one.
 	readonly environment: Environment;

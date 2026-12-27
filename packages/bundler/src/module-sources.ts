@@ -2,6 +2,7 @@ import { basename } from 'pathe';
 import { parseSync } from 'rolldown/experimental';
 import type { BuildEnvironment, DevEnvironment, Plugin } from 'vite';
 import { bundledFile } from './bundled-file.ts';
+import { forgetStoredFiles } from './installed-files.ts';
 import { pathname } from './virtual-ids.ts';
 
 /** The original text of the modules a compile looks at beyond its own, each read once per build. */
@@ -82,6 +83,7 @@ export function createModuleSources(
 		return defaultExportText(typeof loaded === 'string' ? loaded : loaded.code);
 	};
 	const changed = (file: string) => {
+		forgetStoredFiles();
 		for (const texts of textsByEnvironment.values()) texts.delete(file);
 	};
 
@@ -103,6 +105,7 @@ export function createModuleSources(
 		},
 		changed,
 		forget(context) {
+			forgetStoredFiles();
 			textsByEnvironment.delete(environmentOf(context));
 		},
 		plugin: {

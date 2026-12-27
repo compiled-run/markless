@@ -15,5 +15,16 @@ export function createInstalledFiles(preserveSymlinks = false) {
 		folder: (path: string) => found(folders, '/', path),
 		/** The folder of a package, from the nearest node_modules at or above `from`. */
 		packageFolder: (name: string, from: string) => found(folders, from, name),
+		/** Forgets what was found, so a file made or removed since is seen. */
+		forget() {
+			files.clearCache();
+			folders.clearCache();
+		},
 	};
 }
+
+const stored = createInstalledFiles(true);
+
+/** Whether a file is stored at exactly this path. Remembered until `forgetStoredFiles`. */
+export const isStoredFile = (path: string): boolean => stored.file(path) === path;
+export const forgetStoredFiles = (): void => stored.forget();

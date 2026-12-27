@@ -12,6 +12,7 @@ import {
 } from '@markless/compiler';
 import { clearParsedChunkCode } from './build/chunk-ast.ts';
 import { listFiles } from './build/folder-files.ts';
+import { isStoredFile } from './installed-files.ts';
 import { retireCompileWorkers } from './build-workers.ts';
 import { clearModuleSpecifiers } from './hooks/transform-emit.ts';
 import { clearFactoredRenderDataLiterals } from './render-data-literals.ts';
@@ -265,6 +266,7 @@ export function createMarklessRolldownPlugin(input: {
 		internalOptions,
 		sources,
 		listFiles,
+		isFile: isStoredFile,
 		dev,
 		environment,
 		linkedChildren,
@@ -462,6 +464,13 @@ export function createMarklessRolldownPlugin(input: {
 			clearParsedChunkCode();
 
 			const currentRoot = getRoot();
+			if (getEnvironment(this) === 'client') {
+				clientBuildFacts = new Map();
+				handedOnFacts.clear();
+				for (const source of clientSymbolEntries(input.input, currentRoot)) {
+					clientSymbolEntrySources.add(source);
+				}
+			}
 			if (currentRoot)
 				await learnModuleIds(
 					currentRoot,
@@ -488,13 +497,6 @@ export function createMarklessRolldownPlugin(input: {
 				internalOptions.unimportedRouteModule = (moduleId) =>
 					isRoute(moduleId) && !importedIds.has(moduleId);
 			} else internalOptions.unimportedRouteModule = undefined;
-			if (getEnvironment(this) === 'client') {
-				clientBuildFacts = new Map();
-				handedOnFacts.clear();
-				for (const source of clientSymbolEntries(input.input, currentRoot)) {
-					clientSymbolEntrySources.add(source);
-				}
-			}
 		},
 		async buildEnd(error) {
 			state.compilerWarnings.flush(this);
@@ -646,12 +648,12 @@ export {
 } from './build/build-manifests.ts';
 /** The missing-import check for a plugin that compiles its own kind of page. */
 export const refuseMissingImports = (
-	importer: Omit<Parameters<typeof throwMissingImports>[0], 'listFiles' | 'exists'>,
+	importer: Omit<Parameters<typeof throwMissingImports>[0], 'listFiles' | 'isFile'>,
 ): Promise<void> =>
 	throwMissingImports({
 		...importer,
 		listFiles,
-		exists: async () => Boolean(await importer.resolve(importer.filename)),
+		isFile: isStoredFile,
 	});
 export { listFiles, readTextFiles, writeFiles } from './build/folder-files.ts';
 export {

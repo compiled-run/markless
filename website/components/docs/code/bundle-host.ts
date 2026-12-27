@@ -135,8 +135,9 @@ export function createBlockBuilder(host: SourceHost, buildId: string): BlockBuil
 			changed() {},
 			forget() {},
 		},
-		// A block's import always leads somewhere, so no near name is ever looked for.
+		// A block is stored on no disk, so its imports are not checked against one.
 		listFiles: async () => [],
+		isFile: () => false,
 		environment: 'client',
 		linkedChildren: state.importedChildren as MarklessHookContext['linkedChildren'],
 		getEnvironment: () => 'client',
