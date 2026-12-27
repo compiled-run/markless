@@ -1,0 +1,208 @@
+{
+	"changes": [
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /",
+				"jsGzipBytes"
+			],
+			"delta": 22,
+			"reason": "#2210: a row the browser adds keeps its shared state following its props, so a menu item added while busy does not stay disabled; code tabs and accordion items on these pages are such rows",
+			"date": "2026-12-27"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state",
+				"jsGzipBytes"
+			],
+			"delta": 22,
+			"reason": "#2210: a row the browser adds keeps its shared state following its props, so a menu item added while busy does not stay disabled; code tabs and accordion items on these pages are such rows",
+			"date": "2026-12-27"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /ui/accordion",
+				"jsGzipBytes"
+			],
+			"delta": 22,
+			"reason": "#2210: a row the browser adds keeps its shared state following its props, so a menu item added while busy does not stay disabled; code tabs and accordion items on these pages are such rows",
+			"date": "2026-12-27"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs / scroll",
+				"jsGzipBytes"
+			],
+			"delta": 154,
+			"reason": "#2201: the playground's compiler writes a range's limit before its value, so both arrive when they change together",
+			"date": "2026-12-27"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state scroll",
+				"jsGzipBytes"
+			],
+			"delta": 149,
+			"reason": "#2201: the playground's compiler writes a range's limit before its value, so both arrive when they change together",
+			"date": "2026-12-27"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs / scroll",
+				"jsGzipBytes"
+			],
+			"delta": -226,
+			"reason": "#2204: a win: the bundler in the playground's compile worker lost two untyped helpers nothing else used",
+			"date": "2026-12-27"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state scroll",
+				"jsGzipBytes"
+			],
+			"delta": -226,
+			"reason": "#2204: a win: the bundler in the playground's compile worker lost two untyped helpers nothing else used",
+			"date": "2026-12-27"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs / scroll",
+				"jsGzipBytes"
+			],
+			"delta": 148,
+			"reason": "#2209: the playground's compiler keeps variables taken out of a list or an object when the browser draws the page",
+			"date": "2026-12-27"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state scroll",
+				"jsGzipBytes"
+			],
+			"delta": 148,
+			"reason": "#2209: the playground's compiler keeps variables taken out of a list or an object when the browser draws the page",
+			"date": "2026-12-27"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs / scroll",
+				"jsGzipBytes"
+			],
+			"delta": 917,
+			"reason": "#2198: the playground's compiler tells a component written with { instead of @{ what to write, with its line",
+			"date": "2026-12-27"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state scroll",
+				"jsGzipBytes"
+			],
+			"delta": 917,
+			"reason": "#2198: the playground's compiler tells a component written with { instead of @{ what to write, with its line",
+			"date": "2026-12-27"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs / scroll",
+				"jsGzipBytes"
+			],
+			"delta": 41,
+			"reason": "#2047: the playground's compiler lets a component shown by @if draw its own list and read its own props",
+			"date": "2026-12-27"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state scroll",
+				"jsGzipBytes"
+			],
+			"delta": 41,
+			"reason": "#2047: the playground's compiler lets a component shown by @if draw its own list and read its own props",
+			"date": "2026-12-27"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs / scroll",
+				"jsGzipBytes"
+			],
+			"delta": 746,
+			"reason": "#2203: the playground's compiler tells a counter in a plain variable to be let count = state(0)",
+			"date": "2026-12-27"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state scroll",
+				"jsGzipBytes"
+			],
+			"delta": 746,
+			"reason": "#2203: the playground's compiler tells a counter in a plain variable to be let count = state(0)",
+			"date": "2026-12-27"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs / scroll",
+				"jsGzipBytes"
+			],
+			"delta": 887,
+			"reason": "#2191: the playground's compiler finds the fields whose handler clamps or filters, so they show what was stored",
+			"date": "2026-12-27"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state scroll",
+				"jsGzipBytes"
+			],
+			"delta": 887,
+			"reason": "#2191: the playground's compiler finds the fields whose handler clamps or filters, so they show what was stored",
+			"date": "2026-12-27"
+		}
+	]
+}
