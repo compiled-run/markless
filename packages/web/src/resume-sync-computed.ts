@@ -149,7 +149,7 @@ function writeDerived(
 export function deriveSyncComputedNow(
 	input: RefreshInput,
 	symbol: ResumeSymbol,
-): boolean | Promise<unknown> {
+): boolean | typeof HELD | Promise<unknown> {
 	const load = (globalThis as RosterResumeHost).__marklessRosterResume;
 	const roster = load && rosters.get(load);
 	if (
@@ -157,8 +157,8 @@ export function deriveSyncComputedNow(
 		(input.byNode && asyncPlanes.awaitsAncestor?.(input.computed, input.byNode, input.graph))
 	)
 		return false;
-	const write = (value: unknown): boolean | Promise<unknown> =>
-		value === HELD || (writeDerived(input, symbol, roster || undefined, value) ?? true);
+	const write = (value: unknown): boolean | typeof HELD | Promise<unknown> =>
+		value === HELD ? HELD : (writeDerived(input, symbol, roster || undefined, value) ?? true);
 	const value = derive(input, symbol, roster || undefined);
 	if (typeof (value as PromiseLike<unknown> | null)?.then === 'function')
 		return Promise.resolve(value as unknown).then(write);
@@ -178,7 +178,7 @@ export async function refreshSyncComputed(
 		readonly byNode?: RecordsByNode;
 	},
 	deriving = new Set<string>(),
-): Promise<void> {
+): Promise<unknown> {
 	const byNode = input.byNode ?? indexRecordsByNode(input.records ?? []);
 	// No value is served for a computed only other computeds read: derive it before its reader.
 	deriving.add(input.computed.graphNodeId);
@@ -195,7 +195,8 @@ export async function refreshSyncComputed(
 	const roster = await loadRosterResume(input.computed);
 	const symbol = input.derive ?? (await loadDerive(input.loadSymbol, input.computed));
 	const result = await derive(input, symbol, roster);
-	const written = result === HELD ? undefined : writeDerived(input, symbol, roster, result);
+	if (result === HELD) return HELD;
+	const written = writeDerived(input, symbol, roster, result);
 	if (written) await written;
 }
 
@@ -320,8 +321,9 @@ export async function refreshWhenShown(
 	const refresh = async (node: OnReadNode) => {
 		const version = node.version;
 		await prepare(node);
-		await refreshSyncComputed(at(node.record, node.derive));
-		if (node.version === version) node.stale = false;
+		// Held back, it wrote nothing: the next read derives it.
+		const held = (await refreshSyncComputed(at(node.record, node.derive))) === HELD;
+		if (!held && node.version === version) node.stale = false;
 	};
 	const pull = (node: OnReadNode) => {
 		if (!node.stale) return;
@@ -337,6 +339,8 @@ export async function refreshWhenShown(
 		// A derive the page already loaded answers this read.
 		const derived = !waits.some(Boolean) && deriveSyncComputedNow(at(node.record), node.derive!);
 		if (derived === true) node.stale = false;
+		// Held back, it wrote nothing: the next read derives it.
+		else if (derived === HELD) graph.pullBeforeRead!(id, () => pull(node));
 		else if (derived) {
 			const version = node.version;
 			// A rejected derive wrote nothing, so the node stays stale for its next read.
@@ -346,7 +350,7 @@ export async function refreshWhenShown(
 				else graph.pullBeforeRead!(id, () => pull(node));
 			};
 			node.pending = derived.then(
-				() => settled(true),
+				(value) => settled(value !== HELD),
 				() => settled(false),
 			);
 		} else {
