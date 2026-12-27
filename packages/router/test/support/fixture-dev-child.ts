@@ -16,7 +16,8 @@ const server = await createServer({
 		host: '127.0.0.1',
 		port,
 		strictPort: true,
-		watch: process.argv[4] === 'watch' ? {} : null,
+		// A busy Mac reports changes many seconds late, so the test names each file it changed instead.
+		watch: null,
 		fs: { allow: [root, resolve(import.meta.dirname, '../../../..')] },
 	},
 });
@@ -26,7 +27,7 @@ process.stdout.write(`${FIXTURE_DEV_READY} http://127.0.0.1:${port}\n`);
 const close = () => void server.close().then(() => process.exit(0));
 process.once('SIGTERM', close);
 process.stdin.once('end', close);
-// Each stdin line is a watcher event and the file the test changed or added, so an edit does not depend on the OS watcher delivering it.
+// Each stdin line is a watcher event and the file the test changed, added or deleted, so an edit does not depend on the OS watcher delivering it.
 let pending = '';
 process.stdin.setEncoding('utf8');
 process.stdin.on('data', (chunk: string) => {
