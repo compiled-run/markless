@@ -26,7 +26,10 @@ export function pageNodes<N extends { nodeType?: number }>(root: {
 }
 
 // Indexes count the served page: a streamed arm's comments are skipped unless `live` asks for them.
-export function pageCommentCensus(root: ResumeDomNode, live?: boolean): ResumeDomComment[] {
+export function pageCommentCensus(
+	root: { readonly childNodes?: ArrayLike<ResumeDomNode>; readonly __marklessComments?: ResumeDomComment[] },
+	live?: boolean,
+): ResumeDomComment[] {
 	const comments: ResumeDomComment[] = [];
 	(function visit(nodes: ArrayLike<ResumeDomNode>): void {
 		for (const node of Array.from(nodes)) {
@@ -34,7 +37,7 @@ export function pageCommentCensus(root: ResumeDomNode, live?: boolean): ResumeDo
 				comments.push(node as ResumeDomComment);
 			visit(node.childNodes ?? []);
 		}
-	})((!live && (root as ResumeDomElement).__marklessComments) || pageNodes(root));
+	})((!live && root.__marklessComments) || pageNodes(root));
 	return comments;
 }
 

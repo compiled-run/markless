@@ -77,12 +77,22 @@ import {
 	unstableStateCreationSiteDiagnostic,
 } from './diagnostics.ts';
 import { inlineRenderLocals, writesOutside } from './render-local-inline.ts';
-import { bindingDeclaredAt, constInitializer, type ModuleSemantics } from './shared-ast.ts';
+import {
+	bindingDeclaredAt,
+	constInitializer,
+	declaredClass,
+	soleDefinition,
+	type ModuleSemantics,
+} from './shared-ast.ts';
 import { rememberComputedBody } from './storage-lookup.ts';
 import type { WalkState } from './types.ts';
 import { collectSharedInstance, resolveSharedCall } from './collect-shared.ts';
 import { collectStorageBinding } from './collect-storage.ts';
-import { rememberStateClassBinding, stateClassInstances } from './state-class-instance.ts';
+import {
+	rememberAssignedClassInstances,
+	rememberStateClassBinding,
+	stateClassInstances,
+} from './state-class-instance.ts';
 import { NATIVE_FACTS, nativeCollectors } from './native-facts-flag.ts';
 
 export function collectVariableDeclaration(node: VariableDeclaration, state: WalkState): void {
@@ -268,7 +278,7 @@ export function collectVariableDeclaration(node: VariableDeclaration, state: Wal
 			const partialInitial = evaluatedInitial.ok
 				? null
 				: partialInitialStateValue(initial, state);
-			const storedFunction = findFunctionStateValue(initial);
+			const storedFunction = findFunctionStateValue(initial, state.semantic);
 			if (storedFunction)
 				state.graph.diagnostics.push(
 					stateFunctionValueUnsupportedDiagnostic({
@@ -323,6 +333,7 @@ export function collectVariableDeclaration(node: VariableDeclaration, state: Wal
 			};
 			state.graph.graphBindings.push(binding);
 			rememberStateClassBinding(id, binding, state);
+			rememberAssignedClassInstances(id, binding, state);
 			if (initial && binding.initializerSource !== undefined)
 				state.stateInitializerReads.push({
 					graphNodeId: binding.id,
@@ -1458,22 +1469,37 @@ function containsNonSerializableConstantValue(node: Node, state: WalkState): boo
 	return isNonSerializableConstantValue(node, state);
 }
 
-// A literal's own values only: a function that returns data is a value that never reaches state.
-function findFunctionStateValue(node: Node | undefined): Node | null {
+// The values a literal spells and what its names stand for: a function that returns data is a value that never reaches state.
+function findFunctionStateValue(
+	node: Node | undefined,
+	semantic: () => ModuleSemantics,
+	named: ReadonlySet<Node> = new Set(),
+): Node | null {
 	if (!node) return null;
+	const inside = (value: Node) => findFunctionStateValue(value, semantic, named);
 	if (isFunctionExpressionNode(node) || node.type === 'ClassExpression') return node;
-	if (is.Wrapper(node)) return findFunctionStateValue(node.expression);
+	if (is.Wrapper(node)) return inside(node.expression);
+	if (node.type === 'Identifier') {
+		const symbolId = resolvedSymbolAt(semantic(), node.start);
+		if (symbolId === null) return null;
+		const binding = semantic().bindings[symbolId]!;
+		const definition = soleDefinition(binding, semantic()) ?? declaredClass(binding, semantic());
+		if (!definition || named.has(definition)) return null;
+		const holds =
+			isFunctionNode(definition) ||
+			definition.type === 'ClassDeclaration' ||
+			findFunctionStateValue(definition, semantic, new Set([...named, definition]));
+		return holds ? node : null;
+	}
 	if (node.type === 'ObjectExpression')
 		for (const property of node.properties) {
 			if (property.type === 'Property' && property.method) return property;
-			const found = findFunctionStateValue(
-				property.type === 'SpreadElement' ? property.argument : property.value,
-			);
+			const found = inside(property.type === 'SpreadElement' ? property.argument : property.value);
 			if (found) return found;
 		}
 	if (node.type === 'ArrayExpression')
 		for (const element of asNodes(node.elements)) {
-			const found = findFunctionStateValue(element);
+			const found = inside(element.type === 'SpreadElement' ? element.argument : element);
 			if (found) return found;
 		}
 	return null;

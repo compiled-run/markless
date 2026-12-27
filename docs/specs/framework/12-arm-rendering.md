@@ -175,9 +175,11 @@ a caller passing a value that changes is refused with `MARKLESS_ROW_BRANCH_FLIP_
 The same goes for an arm the row's item picks (`@if (item.open) { ... }`) in a row that
 holds a component: when the item changes under its key, the browser draws the new arm alone,
 so the components beside it keep their state and fields keep typed text
-(`packages/vitest-browser/browser/row-own-if-keeps-row`). The row is still built again when
-the `@if` stands inside another `@if`, when an arm holds an `@for` or `@try`, or when
-something else in the row changes that the browser cannot write in place.
+(`packages/vitest-browser/browser/row-own-if-keeps-row`). An `@if` further down, inside
+another one or in a component that keeps no state, is swapped alone too, as long as neither
+its old nor its new content holds a handler, state or a value of its own
+(`packages/vitest-browser/browser/row-inner-if-keeps-row`). Otherwise the row is built
+again, as when something else in the row changes that the browser cannot write in place.
 
 ## D4. Author vocabulary in diagnostics
 
@@ -242,7 +244,11 @@ decide):
    (it is the waiting UI). A @try without @pending (if the grammar permits one)
    HOLDS the stream — the structural deferStream equivalent. A value a page-body
    statement sets the response from also HOLDS the stream, whatever arms read
-   it (docs/specs/router/routing.md, page `http`).
+   it (docs/specs/router/routing.md, page `http`). In the browser a @try
+   without @pending holds the @try around it the same way: that one keeps what
+   it shows until both answers are in. This covers an outer @try that has a
+   value of its own to wait for; one that loads nothing still shows the place
+   empty until the inner answer arrives.
 3. Per-request: a first-flush deadline renders fast-settling boundaries inline
    (no pending flash, no template bytes); only boundaries still pending at
    flush time stream out of order. Latency decides, not configuration.

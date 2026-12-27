@@ -1,4 +1,4 @@
-import type { Expression, Node } from '@markless/yuku/yuku';
+import type { ClassDeclaration, Expression, Node } from '@markless/yuku/yuku';
 import { is } from '@markless/yuku/yuku/utils';
 import {
 	analyzeModule,
@@ -153,6 +153,15 @@ export function soleDefinition(
 	return declared && declarations.length === 1 && !references.some(({ isWrite }) => isWrite)
 		? declaredValue(declared, semantic)
 		: null;
+}
+
+/** The class declaration a name stands for; null for any other binding. */
+export function declaredClass(
+	{ declarations: [name] }: ModuleBinding,
+	semantic: ModuleSemantics,
+): ClassDeclaration | null {
+	const parent = name && semantic.parentOf(name);
+	return parent?.type === 'ClassDeclaration' && parent.id === name ? parent : null;
 }
 
 /** A node with the casts and parentheses around it, which leave it the same value, and what holds the result. */

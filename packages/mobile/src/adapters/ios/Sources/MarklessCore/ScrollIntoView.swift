@@ -1,4 +1,4 @@
-// scrollIntoView() and focus() as Chrome scrolls, the same function as packages/mobile/src/scroll.ts (vectors: conformance/scroll).
+// scrollIntoView() and focus() as Chrome scrolls, the same function as packages/mobile/src/page/scroll.ts (vectors: conformance/scroll).
 
 public enum ScrollAlign: String, Sendable {
 	case start, center, end, nearest

@@ -26,7 +26,7 @@ import { measure } from './measure.mjs';
 export const LAST_MEASUREMENT = join(tmpdir(), 'markless-perf-guards', 'last-measurement.json');
 const GUARDS = ['runtime', 'construct', 'execution', 'lean', 'resume', 'load', 'all'];
 const USAGE = `usage:
-  node scripts/benchmarks/perf-guards/cli.mjs check [--no-build] [--sites bench,docs] [--from <measurement.json>]
+  node scripts/benchmarks/perf-guards/cli.mjs check [--no-build] [--sites bench,docs,mdx] [--from <measurement.json>]
   node scripts/benchmarks/perf-guards/cli.mjs measure [--no-build] [--out <file>]
   node scripts/benchmarks/perf-guards/cli.mjs accept <${GUARDS.join('|')}> <subject|*> --reason "<why>" [--from-last | --from <file>] [--base <file>] [--no-build]
     accept records this tree's measurement minus its merge-base's; without --base it measures the merge-base in a throwaway checkout.

@@ -6,7 +6,7 @@ import { allRungFolders, PHONE_REFUSED_RUNGS } from '../../proofs/ladder.ts';
 import { PROOF_PLATFORMS, type ProofPlatform } from '../harness/proof-app.ts';
 import { backMenuLine, type ProofReport } from '../harness/report.ts';
 import { affectedRungs, changedPaths, defaultBase } from './affected.ts';
-import { buildAppServer } from '../harness/app-server.ts';
+import { buildAppServer } from '../harness/servers/app-server.ts';
 import { type BundledRung, rungDir, writeBundle } from './bundle.ts';
 import { findReused } from './reuse.ts';
 import { DEFAULT_POOL, parsePhone, phoneId, type PhoneSpec } from './pool.ts';
@@ -31,7 +31,7 @@ import {
 } from './store.ts';
 import { checkoutFacts, commitsBehind, describeCheckout } from './refresh.ts';
 import { spawnRunner } from './spawn-runner.ts';
-import { prepareDragonDir } from '../style-export.ts';
+import { prepareDragonDir } from '../style/export.ts';
 
 const REFUSED = new Set(Object.keys(PHONE_REFUSED_RUNGS));
 const USAGE = `usage: phones <command>

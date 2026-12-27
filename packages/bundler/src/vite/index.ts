@@ -99,6 +99,7 @@ import { serverModuleImports } from '../hooks/server-module-imports.ts';
 import { moduleServerReads } from '../server-read-branches.ts';
 import { lateRuntimeParts } from './late-runtime-parts.ts';
 import { browserSourceMaps } from './browser-source-maps.ts';
+import { emptyClosedServer } from './closed-server.ts';
 import { constantSlicesPlugin } from '../constant-slices.ts';
 import {
 	buildClientInChildProcess,
@@ -715,6 +716,7 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 		marklessPlugin,
 		appPluginTimingsPlugin(),
 		browserSourceMaps(),
+		emptyClosedServer(),
 		...fileModulesPlugins(),
 		browserNodeGuard(() => brokenChildReads.length > 0),
 		callReachResolver(),

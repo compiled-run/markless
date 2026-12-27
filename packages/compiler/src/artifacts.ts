@@ -835,6 +835,8 @@ export type ModuleGraphInterfaceArtifact = {
 	readonly asyncPlanes?: ModuleAsyncPlanes;
 	/** A component of this module renders an `onIdle` record, itself or through a component it renders, rows and arms included. */
 	readonly idleRecords?: true;
+	/** A component of this module handles a field's `input` or `change`, itself or through a component it renders. */
+	readonly editRecords?: true;
 	/** A component of this module renders an `overlay` mark, itself or through a component it renders. */
 	readonly overlayRecords?: true;
 	/** A component of this module has a `@pending`, itself or through a component it renders. */
@@ -849,6 +851,8 @@ export type ModuleGraphInterfaceArtifact = {
 	readonly behaviorCallbacks?: true;
 	/** A component of this module renders an element with onBeforeUpdate, onAfterUpdate or onBeforeRemove, itself or through a component it renders. */
 	readonly updateMoments?: true;
+	/** The events that can lose the page and that a handler cancels, or that send a form through the runtime, from inside an `@if`, `@try` or `@for` row of this module or of a component it renders. */
+	readonly blockCancels?: ReadonlyArray<string>;
 	/** A component of this module resolves a shared() instance that outlives the page, itself or through a component it renders. */
 	readonly liveShared?: true;
 	/** A page of this module can hold a shared() definition: of this module, or of one it renders a component of. */
@@ -890,10 +894,14 @@ export type ModuleGraphInterfaceArtifact = {
 			readonly rejectingHandlers?: true;
 			/** This component or one it renders has an `onIdle` record. */
 			readonly idleRecords?: true;
+			/** This component or one it renders handles a field's `input` or `change`. */
+			readonly editRecords?: true;
 			/** This component or one it renders carries an `overlay` mark. */
 			readonly overlayRecords?: true;
 			/** This component or one it renders has a `@pending`. */
 			readonly pendingArms?: true;
+			/** This component or one it renders has a @try without a `@pending`. */
+			readonly blockingTry?: true;
 			/** This component or one it renders has an @if, @switch or @try, or may have one. */
 			readonly blocks?: true;
 			/** This component or one it renders has an `attach` or `onVisible`. */
@@ -904,6 +912,12 @@ export type ModuleGraphInterfaceArtifact = {
 			readonly behaviorCallbacks?: true;
 			/** This component or one it renders has an element with onBeforeUpdate, onAfterUpdate or onBeforeRemove. */
 			readonly updateMoments?: true;
+			/** The events that can lose the page and that a handler of this component or one it renders cancels, or that send a form through the runtime. */
+			readonly cancels?: ReadonlyArray<string>;
+			/** The events inside an `@if`, `@try` or `@for` row that this component or one it renders hands to a prop; `*` for one named after the prop. */
+			readonly blockRelays?: ReadonlyArray<string>;
+			/** The events of `cancels` that sit inside such a block of this component or one it renders. */
+			readonly blockCancels?: ReadonlyArray<string>;
 			/** This component or one it renders resolves a shared() instance that outlives the page. */
 			readonly liveShared?: true;
 			/** This component's module, or the module of one it renders, has a shared() definition, or may have one. */
@@ -1116,6 +1130,8 @@ export type ModuleAsyncPlanes = {
 	readonly async?: true;
 	readonly held?: true;
 	readonly chain?: true;
+	/** A @try holds one without a `@pending`, and waits for it. */
+	readonly blocking?: true;
 	/** A component hands a sync computed the page does not send to a child that has async values. */
 	readonly unsent?: true;
 };
@@ -1391,6 +1407,8 @@ export type SemanticBranchSite = {
 	readonly armTestExpressions?: ReadonlyArray<SemanticExpression | null>;
 	// An `@else if` chain or a non-literal-case `@switch` answers its arm index here, evaluated in place of `testSource`.
 	readonly armIndexSource?: string;
+	/** An `@else if` chain inside another branch's arm: its index has no answer while that arm is off. */
+	readonly insideArm?: true;
 	// The test reads an enclosing row's item, whose name shadows a graph binding.
 	readonly testReadsRowItem?: true;
 	// The innermost keyed @for whose row holds the site: each row takes its own arm.

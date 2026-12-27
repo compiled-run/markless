@@ -100,6 +100,8 @@ export type ResumeBranchArmEntry = {
 	start?: ResumeDomComment;
 	end?: ResumeDomComment;
 	readonly listeners: Set<() => void>;
+	/** Keeps the items an arm being prepared was drawn from; the returned call hands them to the rows it is about to show. */
+	hold?: (arm: number | undefined) => () => void;
 };
 export type ResumeDomEvent = {
 	readonly type: string;
@@ -172,10 +174,13 @@ export type ResumeArmRange = Pick<ResumeAsyncBoundaryRecord, 'id' | 'startAnchor
 export type ResumeRowRoot = ResumeDomElement | ResumeDomComment;
 export type ResumeBehaviorRecord = ProtocolViewPayload['behaviors'][number];
 export type ResumeKeyedRepeatRecord = NonNullable<ProtocolViewPayload['keyedRepeats']>[number];
+/** A row's element, or what a ranged row holds between its comments. */
+export type ResumeRowContent = Pick<ResumeDomElement, 'nodeType' | 'childNodes'>;
+
 /** Wires the nested repeats inside one row a keyed repeat registered. */
 export type ResumeRepeatRowHook = (
 	repeat: ResumeKeyedRepeatRecord,
-	rowRoot: ResumeDomElement,
+	rowRoot: ResumeRowContent,
 	rowKey: unknown,
 	/** The element an arm-relative address names while the row shows that arm. */
 	armHost?: (at: ResumeKeyedRepeatRecord['rowEvents'][number]) => ResumeDomElement | undefined,
