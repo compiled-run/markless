@@ -1,6 +1,10 @@
+import { cookieHeaderAfter } from './set-cookies.ts';
+
 interface RenderingPage {
 	readonly request: Request;
 	readonly url: URL;
+	/** The Set-Cookie headers middleware put on this page's answer. */
+	readonly setCookies: readonly string[];
 }
 interface PageFetchHost {
 	readonly serverFetch: (url: string, init: RequestInit, context: Request) => Promise<Response>;
@@ -22,10 +26,11 @@ export function renderWithPageFetch<Result>(
 	server: PageFetchHost,
 	request: Request,
 	url: URL,
+	setCookies: readonly string[],
 	render: () => Result,
 ): Result {
 	host = server;
-	return server.pages.run({ request, url }, render);
+	return server.pages.run({ request, url, setCookies }, render);
 }
 
 /** What `fetch` means in the app's own modules on the page server. */
@@ -52,7 +57,7 @@ async function fetchFromPage(
 		const answer = await pages.run(undefined, () =>
 			serverFetch(
 				url.href,
-				{ ...init, headers: visitorHeaders(page.request, init) },
+				{ ...init, headers: visitorHeaders(page, url, init) },
 				page.request,
 			),
 		);
@@ -66,12 +71,14 @@ async function fetchFromPage(
 	}
 }
 
-function visitorHeaders(request: Request, init: RequestInit): Headers {
+function visitorHeaders(page: RenderingPage, to: URL, init: RequestInit): Headers {
 	const headers = new Headers(init.headers);
 	headers.set('sec-fetch-site', 'same-origin');
 	if (init.credentials === 'omit') return headers;
 	for (const name of VISITOR_HEADERS) {
-		const value = request.headers.get(name);
+		const sent = page.request.headers.get(name);
+		// The visitor's browser would send the cookies this answer sets with its next request.
+		const value = name === 'cookie' ? cookieHeaderAfter(sent, page.setCookies, page.url, to) : sent;
 		if (value !== null && !headers.has(name)) headers.set(name, value);
 	}
 	return headers;
