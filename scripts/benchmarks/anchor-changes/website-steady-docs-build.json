@@ -1,0 +1,11 @@
+{
+	"changes": [
+		{
+			"surface": "perf-guards",
+			"path": ["loadWeight", "linux-x64", "docs /concepts/state", "jsGzipBytes"],
+			"delta": 13,
+			"reason": "every build now has every type tooltip; the reference before was a build in which some code examples had lost theirs or shown another example's",
+			"date": "2026-12-27"
+		}
+	]
+}
