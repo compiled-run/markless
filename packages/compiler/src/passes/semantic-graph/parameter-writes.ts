@@ -15,6 +15,7 @@ import type {
 	ParameterWrite,
 	UnlinkedFunctionExport,
 } from '../../artifacts.ts';
+import { COPYING_METHODS, ELEMENT_CALLBACK_METHODS, ELEMENT_RETURNING_METHODS } from './array-methods.ts';
 import { isMutatingCollectionMethod, resolvedSymbolAt } from './collect-expressions.ts';
 import {
 	exportOrigin,
@@ -25,11 +26,6 @@ import {
 	type ModuleSemantics,
 } from './shared-ast.ts';
 import { changingMethods, classOfBinding, type ClassNode } from './state-class-instance.ts';
-import {
-	COPYING_METHODS,
-	ELEMENT_CALLBACK_METHODS,
-	ELEMENT_RETURNING_METHODS,
-} from './write-through-locals.ts';
 
 type Path = ReadonlyArray<string>;
 

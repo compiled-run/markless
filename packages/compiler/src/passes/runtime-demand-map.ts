@@ -279,6 +279,8 @@ type RuntimeDemandInput = {
 	readonly loadsValues?: boolean;
 	/** An `@if`, a `@try` or a row of this module or one it renders holds a handler that cancels (the analyzer's `blockCancels`). */
 	readonly blockCancels?: boolean;
+	/** A list draws for its rows a component with a `@for` inside an `@if` (the analyzer's `closedRowLists`). */
+	readonly closedRowLists?: boolean;
 	/** A @try of this module or one it imports holds a @try without a `@pending`. */
 	readonly blockingTry?: boolean;
 	/** Whether the handler that starts at this source offset can send a request. */
@@ -291,7 +293,11 @@ export function createRuntimeDemandMap(
 	input: RuntimeDemandInput,
 	demandClass: RuntimeDemandClass,
 ): RuntimeDemandMapArtifact {
-	const map = demandMapOf(input, demandClass);
+	// The start code installs one row loader for the page, so every list there that builds rows loads this one.
+	const rowStandIns = (input.protocolView.keyedRepeats ?? []).some(drawsRowArms)
+		? { rowStandIns: [{ replaces: ROW_COMPONENT_MINT[0]!, loads: ROW_ARM_MINT[0]! }] }
+		: {};
+	const map = { ...demandMapOf(input, demandClass), ...rowStandIns };
 	const { owners, view } = propDecidedRows(input);
 	if (owners.length === 0) return map;
 	const served = demandMapOf({ ...input, protocolView: view }, demandClass);
@@ -302,7 +308,11 @@ export function createRuntimeDemandMap(
 		...map,
 		propDecidedRows: {
 			owners,
-			map: { ...served, unknownRecordModuleIds: unique([...served.unknownRecordModuleIds, ...unasked]) },
+			map: {
+				...served,
+				unknownRecordModuleIds: unique([...served.unknownRecordModuleIds, ...unasked]),
+				...rowStandIns,
+			},
 		},
 	};
 }
@@ -480,6 +490,7 @@ function demandMapOf(
 			: {}),
 		...(armWidgets.length > 0 ? { armWidgets } : {}),
 		...(input.blockCancels ? { blockCancels: true as const } : {}),
+		...(input.closedRowLists ? { closedRowLists: true as const } : {}),
 		recordKinds: recordKindPhases({ scalarEvents, scalarRows }),
 		symbols,
 		payloadRecords,

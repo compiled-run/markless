@@ -61,7 +61,7 @@ export async function moduleCallReachOf(
 	sources: ModuleSources,
 	file: string,
 ): Promise<ModuleCallReach | undefined> {
-	if (!isScript(file)) return sources.host.isFile(file) ? FILE_MODULE : undefined;
+	if (!isScript(file)) return (await sources.has(context, file)) ? FILE_MODULE : undefined;
 	const source = await sources.textOf(context, file);
 	return source === undefined ? undefined : callReachFactsOf(file, source);
 }

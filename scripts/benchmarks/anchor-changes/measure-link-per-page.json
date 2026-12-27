@@ -1,0 +1,100 @@
+{
+	"changes": [
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /",
+				"jsGzipBytes"
+			],
+			"delta": 125,
+			"reason": "the router measures how fast the link is on each page shown, not once per visit, so one slow start no longer stops loading ahead in Safari and Firefox",
+			"date": "2026-12-27"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /records",
+				"executedChars"
+			],
+			"delta": 116,
+			"reason": "the router measures how fast the link is on each page shown, not once per visit, so one slow start no longer stops loading ahead in Safari and Firefox",
+			"date": "2026-12-27"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /records",
+				"jsGzipBytes"
+			],
+			"delta": 125,
+			"reason": "the router measures how fast the link is on each page shown, not once per visit, so one slow start no longer stops loading ahead in Safari and Firefox",
+			"date": "2026-12-27"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /settings",
+				"jsGzipBytes"
+			],
+			"delta": 125,
+			"reason": "the router measures how fast the link is on each page shown, not once per visit, so one slow start no longer stops loading ahead in Safari and Firefox",
+			"date": "2026-12-27"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /",
+				"jsGzipBytes"
+			],
+			"delta": 118,
+			"reason": "the router measures how fast the link is on each page shown, not once per visit, so one slow start no longer stops loading ahead in Safari and Firefox",
+			"date": "2026-12-27"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state",
+				"jsGzipBytes"
+			],
+			"delta": 118,
+			"reason": "the router measures how fast the link is on each page shown, not once per visit, so one slow start no longer stops loading ahead in Safari and Firefox",
+			"date": "2026-12-27"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /ui/accordion",
+				"jsGzipBytes"
+			],
+			"delta": 118,
+			"reason": "the router measures how fast the link is on each page shown, not once per visit, so one slow start no longer stops loading ahead in Safari and Firefox",
+			"date": "2026-12-27"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"mdx /docs/getting-started",
+				"jsGzipBytes"
+			],
+			"delta": 124,
+			"reason": "the router measures how fast the link is on each page shown, not once per visit, so one slow start no longer stops loading ahead in Safari and Firefox",
+			"date": "2026-12-27"
+		}
+	]
+}

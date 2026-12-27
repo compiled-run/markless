@@ -179,17 +179,17 @@ a caller passing a value that changes is refused with `MARKLESS_ROW_BRANCH_FLIP_
 
 When a field of the row's item changes under its key, the text and attributes that show it are
 written in place, whether or not the row's component keeps state, so the row's elements stay and
-fields keep typed text (`packages/vitest-browser/browser/row-field-keeps-row`). A row
-that is itself a component without state is still built again when an `@if` in it changes its arm (D2).
+fields keep typed text (`packages/vitest-browser/browser/row-field-keeps-row`).
 
 The same goes for an arm the row's item picks (`@if (item.open) { ... }`) in a row that
 holds a component: when the item changes under its key, the browser draws the new arm alone,
 so the components beside it keep their state and fields keep typed text
 (`packages/vitest-browser/browser/row-own-if-keeps-row`). An `@if` further down, inside
-another one or in a component that keeps no state, is swapped alone too, as long as neither
-its old nor its new content holds a handler, state or a value of its own
-(`packages/vitest-browser/browser/row-inner-if-keeps-row`). Otherwise the row is built
-again, as when something else in the row changes that the browser cannot write in place.
+another one or in a component that keeps no state, is swapped alone too, together with the
+handlers and state its content holds
+(`packages/vitest-browser/browser/row-inner-if-keeps-row`,
+`packages/vitest-browser/browser/row-keeps-typing`). The row is still built again when it
+holds an `@try`, or when something else in it changes that the browser cannot write in place.
 
 ## D4. Author vocabulary in diagnostics
 
