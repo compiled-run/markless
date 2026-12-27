@@ -22,6 +22,11 @@ export declare function descendants(
 	pageSize: number,
 ): Array<{ readonly pid: number; readonly ppid: number; readonly rss: number }>;
 export declare function suiteKey(budget: { readonly suite?: unknown }): string | null;
+export declare function newNamesWithoutFile(
+	budget: { readonly suite?: { readonly files?: object } },
+	base: { readonly suite?: { readonly files?: object } },
+	exists: (file: string) => boolean,
+): string[];
 export declare function anchorsKey(budget: { readonly anchors?: { readonly shards?: unknown } | null }): string | null;
 export declare function deriveSuite(
 	budget: object,

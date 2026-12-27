@@ -1080,6 +1080,46 @@ export function App() @{
 		expect(report({ reloads: 2, href: 'http://localhost/quay' })).toEqual([]);
 	});
 
+	test('a file saved again between two environments of one edit announces both saves', async () => {
+		const root = '/workspace/docks';
+		const send = vi.fn();
+		const client = {
+			config: { consumer: 'client' },
+			hot: { send },
+			moduleGraph: { getModuleById: vi.fn(), invalidateModule: vi.fn() },
+		};
+		const ssr = { name: 'ssr', config: { consumer: 'server' }, moduleGraph: pageGraph(root) };
+		const hmr = createViteHmr({
+			base: '/',
+			clientEnvironment: 'client',
+			enabled: true,
+			isPage: (moduleId) => moduleId.startsWith('pages/'),
+			pageForUrl: () => 'pages/harbor.tsui',
+		});
+		hmr.configureServer({ config: { root }, environments: { client, ssr } } as never);
+		let saved = source.replace('{count}', '{count + 1}');
+		const update = {
+			file: `${root}/parts/badge.tsui`,
+			modules: [],
+			read: async () => saved,
+			timestamp: 1,
+			type: 'update',
+		};
+		const announced = () => send.mock.calls.map(([message]) => message.data);
+
+		await hmr.hotUpdate(client as never, update as never);
+		expect(announced()).toEqual([{ edit: 0 }]);
+		saved = source.replace('{count}', '{count + 2}');
+		await hmr.hotUpdate(ssr as never, update as never);
+		expect(announced()).toEqual([{ edit: 0 }, { edit: 1 }]);
+
+		// The second save's own event finds its text handled.
+		const next = { ...update, timestamp: 2 };
+		await hmr.hotUpdate(client as never, next as never);
+		await hmr.hotUpdate(ssr as never, next as never);
+		expect(announced()).toEqual([{ edit: 0 }, { edit: 1 }]);
+	});
+
 	test('an edit reloads only the edited file and its importers in a server runner, so server modules keep their values', async () => {
 		const root = '/workspace/docks';
 		const send = vi.fn();

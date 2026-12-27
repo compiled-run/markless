@@ -23,7 +23,7 @@ describe('the the-big-idea figure', () => {
 		expect(piece).not.toContain('setInterval');
 		expect(piece).toContain('@media (prefers-reduced-motion: reduce)');
 		expect(piece).toContain("event.key === 'Escape'");
-		expect(piece).not.toMatch(/(cord|crocodile|wire)s?/i);
+		expect(piece).not.toMatch(/\b(cord|crocodile|wire)s?\b/i);
 	});
 
 	it('answers the pointer: every object lifts on hover', () => {

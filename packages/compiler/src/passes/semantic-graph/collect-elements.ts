@@ -1766,7 +1766,10 @@ function collectAttribute(
 
 	if (attributeName === 'attach') {
 		if (expressionValue) {
-			if (state.currentComponentName) state.attachComponentNames.add(state.currentComponentName);
+			if (state.currentComponentName) {
+				state.attachComponentNames.add(state.currentComponentName);
+				if (state.currentKeyedRepeatScopeIds.length > 0) state.rowAttachComponentNames.add(state.currentComponentName);
+			}
 			const readsBefore = state.graph.stateReads.length;
 			collectExpressionReads(expressionValue, state);
 			const behaviors = behaviorExpressions(expressionValue).map((behavior) => ({
@@ -2932,6 +2935,7 @@ function carriedBehaviorFunction(
 		leaveCaptureOwned: true,
 		leaveRowItems: true,
 		inlineFunctions: true,
+		refuseLets: true,
 	});
 	if (inlined.kind !== 'inlined') {
 		if (ownReadsLower) refuseBehaviorRenderLocal(fn, inlined.name, state);

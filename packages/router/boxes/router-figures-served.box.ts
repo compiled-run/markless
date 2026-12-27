@@ -1,5 +1,6 @@
 import { box } from '@async/witness';
 import type { UserConfig } from 'vite';
+import { fetchAhead } from './fetched-ahead.ts';
 
 const WAIT = { timeoutMs: 10_000 };
 const NITRO_BUILD_DIR = 'node_modules/.nitro-router-figures';
@@ -36,6 +37,8 @@ export default box(
 
 			const page = await preview.browser.visit('/');
 			await expect.page.exists(page, '[data-drawing][data-beat="rest"]', WAIT);
+			// A press cancels a page the router is still fetching as a guess.
+			await fetchAhead(page, '/second');
 			await page.click('[data-beat-button]', WAIT);
 			await expect.page.exists(page, '[data-drawing][data-beat="press"]', WAIT);
 			// A row the graph adds renders in the browser, with the slice of data it reads.
@@ -49,6 +52,7 @@ export default box(
 			await page.click('a[href="/second"]', WAIT);
 			await expect.page.text(page, 'h1', 'Second', WAIT);
 			await expect.page.exists(page, '[data-second][data-stamped="no"]', WAIT);
+			await fetchAhead(page, '/');
 			await page.click('[data-stamp]', WAIT);
 			await expect.page.exists(page, '[data-second][data-stamped="Stamped"]', WAIT);
 

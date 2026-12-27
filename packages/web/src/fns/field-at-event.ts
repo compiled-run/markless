@@ -65,7 +65,7 @@ function editField(field: FieldElement, first: FieldSnapshot): EditedField {
 	const entry: EditedField = {
 		running: [],
 		restore() {
-			for (const name in shadows) delete (field as unknown as Record<string, unknown>)[name];
+			for (const name in shadows) delete (field as typeof field & Record<string, unknown>)[name];
 			edited.delete(field);
 		},
 	};

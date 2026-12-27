@@ -25,6 +25,14 @@ async function reply(key: string, failure?: string) {
 	answer(key, failure);
 }
 
+// The table before the restart stays, with its rows and its switch, until the new one takes its place.
+async function restart() {
+	const before = usd();
+	button('restart').click();
+	await reply('site:1:0');
+	await expect.poll(() => before.isConnected).toBe(false);
+}
+
 // The rows show a moment before the pager's own code puts its enabled button in place.
 async function press(name: string) {
 	await expect.poll(() => (button(name) as HTMLButtonElement).disabled).toBe(false);
@@ -164,8 +172,7 @@ test('SSR: the site demo follows its switch after a failed refresh after resume'
 
 test('SSR: the restarted site demo follows its switch after a failed refresh', async () => {
 	await renderSSR(SitePage);
-	button('restart').click();
-	await reply('site:1:0');
+	await restart();
 	await expect.poll(() => texts('[data-amount]').length).toBe(4);
 	await demo();
 });
@@ -184,8 +191,7 @@ test('SSR: the site demo inside its card follows its switch after a failed refre
 
 test('SSR: the restarted site demo inside its card follows its switch after a failed refresh', async () => {
 	await renderSSR(SiteCardPage);
-	button('restart').click();
-	await reply('site:1:0');
+	await restart();
 	await expect.poll(() => texts('[data-amount]').length).toBe(4);
 	await demo();
 });

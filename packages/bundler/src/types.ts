@@ -76,6 +76,8 @@ export interface MarklessVirtualModule {
 	/** `render-data-records` only: the records themselves, for the build to list. */
 	compiledRecords?: ReadonlyArray<import('@markless/serializer').CompiledRecordSource>;
 	/** `render-data` only: what a route's build is known by, so a page can tell that its server runs another one. */
+	/** The render data of each child this render data imports, in the form it imports. */
+	renderDataChildren?: ReadonlyArray<string>;
 	wiring?: { readonly key: string; readonly children: ReadonlyArray<string>; readonly asksPage: boolean };
 	symbolClaims?: ReadonlyArray<string>;
 	/** A grouped symbol module: the symbols whose code it holds. */
@@ -98,6 +100,8 @@ export interface TransformTsrxModuleInput {
 	/** Root-relative id the compiler spells every minted id from; defaults to `filename`. */
 	moduleId?: string;
 	source: string;
+	/** The text of another module, for an error that points into it. */
+	textOf?: (file: string) => Promise<string | undefined>;
 	dev?: boolean;
 	importedModuleInterfaces?: SemanticGraphInput['importedModuleInterfaces'];
 	importedModuleConstants?: SemanticGraphInput['importedModuleConstants'];
@@ -356,6 +360,7 @@ export type MarklessRolldownPluginApi = {
 	clientBuildFact: (file: string) => string | undefined;
 	unbuiltRows: () => boolean;
 	armWidgets: (linksNext?: boolean) => boolean;
+	blockCancels: () => boolean;
 	changingProps: () => ReadonlyMap<string, ChangingProps>;
 	runtimeDemandSources: () => Iterable<{
 		readonly source: string;

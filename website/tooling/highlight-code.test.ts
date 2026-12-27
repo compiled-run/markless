@@ -1,13 +1,20 @@
-import { expect, test } from 'vitest';
+import { beforeAll, expect, test } from 'vitest';
 import {
 	addQuickInfoHovers,
 	addTsuiHovers,
+	disposeHighlighter,
 	getHighlighter,
 	renderFence,
 	signaturePainter,
 } from './highlight-code.ts';
+import { LIGHT_THEME } from './shiki-surface.ts';
 import { plainDoc } from './twoslash-quickinfo.ts';
 import { ColourTable, DocRegistry, paneLines } from './ui-code-runs.ts';
+
+// Starting the highlighter takes up to 5 s on CI and belongs to no test, so each test keeps its own limit.
+beforeAll(async () => {
+	await getHighlighter();
+}, 60_000);
 
 test('dark code is painted only in the site palette, never in a theme hex colour', async () => {
 	const html = (await renderFence("const x = 'a'; // note\nfunction f(n: number) { return <div class={n}>{1}</div>; }", 'tsx'))!;
@@ -128,4 +135,12 @@ test('a doc pointed at twice keeps one copy of its title runs', () => {
 		{ id: 's0', text: 'state', class: 'tsui-tip-code' },
 		{ id: 's1', text: ' · Watched value' },
 	]);
+});
+
+test('a closed dev server gives its highlighter back, and the next fence gets a working one', async () => {
+	const closed = await getHighlighter();
+	await disposeHighlighter();
+	expect(() => closed.codeToHtml('let a = 1', { lang: 'tsui', theme: LIGHT_THEME })).toThrow('disposed');
+	const next = await getHighlighter();
+	expect(next.codeToHtml('let a = 1', { lang: 'tsui', theme: LIGHT_THEME })).toContain('let');
 });

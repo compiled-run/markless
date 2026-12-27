@@ -84,6 +84,24 @@ first. The check runs only on the server and adds nothing to the browser.
 There is no option to trust another origin: such a site writes through its own
 server.
 
+A relative address a page gives to `fetch` while it renders on the server, as in
+`computed(async () => (await fetch('/api/todos')).json())`, resolves against the
+page's address, as in the browser. The server answers it from its own routes
+without a network request, also while a page streams, is rendered at build time
+or runs on the dev server. The visitor's `Cookie`, `Authorization` and
+`Accept-Language` headers go along, unless the call sets them itself or asks for
+`credentials: 'omit'`; no other header of the visitor does, and none goes to
+another origin. A `Set-Cookie` in the answer does not reach the visitor. Inside
+an endpoint or middleware, and in an app without Nitro, a relative address is
+refused as Node refuses it.
+
+The build decides this from the analysis. In each of the app's own modules that
+uses the global `fetch`, the page server binds that name to the router's; the
+global itself is not replaced. So `globalThis.fetch('/…')` and a `fetch` inside
+an installed package are refused as before. Only when a page reaches such a
+module do pages render inside the router's `fetch`; an app whose endpoints alone
+fetch, or that never does, gets nothing. The dev server always has it.
+
 ## Page placement
 
 The page's markup lands where the document's `{children}` sits, with no element

@@ -21,6 +21,7 @@ import {
 import { readRoot } from './collect-expressions.ts';
 import { readsShadowingRowItem } from './collect-repeat.ts';
 import { elseIfLink, ifChainOf } from './if-chain.ts';
+import { bodyLocalTest, bodyScopedSource, inlineNestedTemplateLocals, nestedLocalTest } from './render-local-inline.ts';
 import { propTestOf, startTestOf } from './prop-test.ts';
 import {
 	stateWriteInTemplateDiagnostic,
@@ -44,6 +45,9 @@ import { NATIVE_FACTS, nativeCollectors } from './native-facts-flag.ts';
  * wake set, so the served payload dropped the branch and the child's arm never
  * re-decided when the parent's cell moved. That holds for a condition reading into
  * an object or array prop (`opened.includes(post.id)`) too.
+ *
+ * So does a member of a value worked out on the spot, as in
+ * `(order?.lines ?? []).length` or `rows.filter((row) => row.on).length`.
  */
 const BRANCH_CONDITION_READ_OPTIONS: CompositeReadOptions = {
 	throughTypeAssertions: true,
@@ -51,6 +55,8 @@ const BRANCH_CONDITION_READ_OPTIONS: CompositeReadOptions = {
 	methodCalls: true,
 	readsIntoProps: true,
 	arrowArguments: true,
+	literalBranches: true,
+	workedOutMembers: true,
 };
 
 /**
@@ -81,6 +87,8 @@ function branchTest(
 		BRANCH_CONDITION_READ_OPTIONS,
 	);
 	if (composite) return { testSource, testComputedGraphNodeId: composite.graphNodeId };
+	const local = bodyLocalTest([test], (sourceOf) => `(${sourceOf(test, state)})`, state);
+	if (local.testComputedGraphNodeId) return { testSource, ...local };
 	refuseUnreadableFunctionCondition([test], state);
 	const testReadPath = memberReadPath(test, BRANCH_CONDITION_READ_OPTIONS);
 	return testReadPath && testReadPath !== testSource ? { testSource, testReadPath } : { testSource };
@@ -179,6 +187,13 @@ const branchKeywordSpan = ({ start }: Node, keyword: string, { filename }: WalkS
 	keywordSpan: { filename, start, end: start + keyword.length },
 });
 
+type TestSourceReader = (test: Node, state: WalkState) => string | null;
+
+// A const declared in a row or an arm is not in scope where the test runs, so the test carries its definition.
+const nestedLocalSource = (test: Node, state: WalkState) =>
+	inlineNestedTemplateLocals(test, state, state.currentKeyedRepeatScopeIds.length > 0);
+const namesNestedLocal = (test: Node, state: WalkState) => nestedLocalSource(test, state) !== null;
+
 // Records @if/@switch sites as first-class branch records sharing the unified
 // document-order comment-anchor allocator with async boundaries. The
 // public-render plan gates which sites become reactive; ungated sites keep
@@ -189,7 +204,7 @@ export function collectBranchSite(
 ): void {
 	if (node.type === 'JSXIfExpression') {
 		const { test } = node;
-		if (elseIfLink(node)) {
+		if (elseIfLink(node) || namesNestedLocal(test, state)) {
 			collectIfChainSite(node, state);
 			return;
 		}
@@ -228,7 +243,7 @@ export function collectBranchSite(
 		`@switch (${expressionSource(discriminant, state.source)})`,
 		state,
 	);
-	const literalArmTests = switchArmTests(cases);
+	const literalArmTests = namesNestedLocal(discriminant, state) ? null : switchArmTests(cases);
 	const switchTest = literalArmTests
 		? branchTest(discriminant, state)
 		: switchArmIndexTest(node, state);
@@ -268,10 +283,12 @@ function collectIfChainSite(node: JSXIfExpression, state: WalkState): void {
 			state,
 		);
 	const sources = chain.tests.map((test) => expressionSource(test, state.source));
-	const indexSource = sources
-		.map((source, index) => `(${source}) ? ${index} : `)
-		.join('')
-		.concat(String(chain.tests.length));
+	const indexOf = (sourceOf: TestSourceReader) =>
+		chain.tests
+			.map((test, index) => `(${sourceOf(test, state)}) ? ${index} : `)
+			.join('')
+			.concat(String(chain.tests.length));
+	const indexSource = indexOf(bodyScopedSource);
 	state.graph.branchSites.push({
 		id: `branch-site:${state.nextBranchSiteId++}`,
 		kind: 'if',
@@ -280,7 +297,7 @@ function collectIfChainSite(node: JSXIfExpression, state: WalkState): void {
 		armIndexSource: indexSource,
 		...armIndexTest(
 			chain.tests,
-			indexSource,
+			indexOf,
 			state,
 			armIndexTree(
 				chain.tests.map((test, index) => ({ index, test })),
@@ -288,6 +305,7 @@ function collectIfChainSite(node: JSXIfExpression, state: WalkState): void {
 			),
 		),
 		armTests: chain.arms.map((_, index) => index),
+		...(state.currentArmGuards.length ? { insideArm: true as const } : {}),
 		...(NATIVE_FACTS && state.nativeFacts
 			? {
 					armTestExpressions: nativeCollectors(state.nativeFacts).ifArmTests(
@@ -318,19 +336,20 @@ function switchArmIndexTest(
 	const defaultIndex = cases.findIndex((switchCase) => !switchCase.test);
 	const fallback = defaultIndex === -1 ? cases.length : defaultIndex;
 	const tests = cases.flatMap(({ test }, index) => (test ? [{ index, test }] : []));
-	const indexSource = tests
-		.map(
-			({ index, test }) =>
-				`(${discriminantSource}) === (${expressionSource(test, state.source)}) ? ${index} : `,
-		)
-		.join('')
-		.concat(String(fallback));
+	const indexOf = (sourceOf: TestSourceReader) =>
+		tests
+			.map(
+				({ index, test }) =>
+					`(${sourceOf(discriminant, state)}) === (${sourceOf(test, state)}) ? ${index} : `,
+			)
+			.join('')
+			.concat(String(fallback));
 	return {
 		testSource: discriminantSource,
-		armIndexSource: indexSource,
+		armIndexSource: indexOf(bodyScopedSource),
 		...armIndexTest(
 			[discriminant, ...tests.map(({ test }) => test)],
-			indexSource,
+			indexOf,
 			state,
 			armIndexTree(
 				tests.map(({ index, test }) => ({
@@ -353,23 +372,26 @@ function switchArmIndexTest(
 // The index computed over every read the arm decision makes, or the row-item mark when a test reads the row.
 function armIndexTest(
 	reads: ReadonlyArray<Node>,
-	indexSource: string,
+	indexOf: (sourceOf: TestSourceReader) => string,
 	state: WalkState,
 	// The index as one expression tree over the authored tests, for the value table a saved value shows from.
 	indexTree: Expression,
 ): { readonly testComputedGraphNodeId?: string; readonly testReadsRowItem?: true } {
 	if (reads.some((read) => readsShadowingRowItem(read, state))) return { testReadsRowItem: true };
+	if (reads.some((read) => namesNestedLocal(read, state))) return nestedLocalTest(reads, indexOf, state);
 	const readSources: GraphReadSource[] = [];
 	for (const read of reads) {
 		const sources = pureCompositeReadSources(read, state, BRANCH_CONDITION_READ_OPTIONS);
 		if (!sources) {
+			const local = bodyLocalTest(reads, indexOf, state);
+			if (local.testComputedGraphNodeId) return local;
 			refuseUnreadableFunctionCondition(reads, state);
 			return {};
 		}
 		readSources.push(...sources);
 	}
 	const minted = mintTemplateExpressionComputed(
-		indexSource,
+		indexOf(bodyScopedSource),
 		readSources,
 		state,
 		undefined,
@@ -381,6 +403,8 @@ function armIndexTest(
 		indexTree,
 	);
 	if (minted) return { testComputedGraphNodeId: minted.graphNodeId };
+	const local = bodyLocalTest(reads, indexOf, state);
+	if (local.testComputedGraphNodeId) return local;
 	refuseUnreadableFunctionCondition(reads, state);
 	return {};
 }

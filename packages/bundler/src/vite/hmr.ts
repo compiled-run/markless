@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
-import { isAbsolute } from 'node:path';
 import { MARKLESS_SOURCE_ID } from '@markless/compiler/source-files';
+import { isAbsolute } from 'pathe';
 import { joinURL, parsePath } from 'ufo';
 import {
 	normalizePath,
@@ -50,6 +50,11 @@ interface ViteHmrOptions {
 	) => string[] | Promise<string[]>;
 	// Without it an edit is checked alone, so a call into another module it imports may be refused.
 	preflightSource?: (id: string, source: string) => Promise<void>;
+	/** The text of a file as the environment's last compile was given it. */
+	texts?: {
+		textOf(environment: DevEnvironment, file: string): Promise<string | undefined>;
+		changed(file: string): void;
+	};
 	invalidatePrerenderSnapshots?: (renderDataIds: readonly string[]) => void;
 	invalidSourceRecheckMs?: number;
 	// Both come from the host that routes pages; without them every edit reloads every open page.
@@ -328,6 +333,8 @@ export function createViteHmr(options: ViteHmrOptions) {
 	}
 
 	const sources = new Map<string, SourceState>();
+	// The text each reported file failed with. An error only a linked compile finds is not in the file's own check.
+	const failedTexts = new Map<string, Promise<string | undefined>>();
 	let recheck: RecheckState = { kind: 'idle' };
 	let compileErrorsReported = 0;
 
@@ -367,6 +374,7 @@ export function createViteHmr(options: ViteHmrOptions) {
 		commitSource(id, before, after);
 		const wasInvalid = isInvalidSource(before);
 		const isInvalid = isInvalidSource(after);
+		if (!isInvalid) failedTexts.delete(id);
 		if (!wasInvalid && isInvalid && !recheckInterval(recheck)) {
 			setRecheck({ type: 'first-invalid', interval: startRecheckInterval() });
 		} else if (wasInvalid && !isInvalid && !someSourceInvalid()) {
@@ -375,9 +383,23 @@ export function createViteHmr(options: ViteHmrOptions) {
 		return wasInvalid && !isInvalid;
 	}
 
-	function markSourceFailed(error: MarklessDevErrorPayload) {
+	function markSourceFailed(
+		error: MarklessDevErrorPayload,
+		environment: DevEnvironment | undefined,
+	) {
 		if (!isTrackedSource(error.id)) return;
 		updateSource(error.id, { type: 'failed', error });
+		const text =
+			environment && options.texts?.textOf(environment, error.id).catch(() => undefined);
+		if (text) failedTexts.set(error.id, text);
+	}
+
+	// A file that failed for what another file gives it compiles again once that file is fixed.
+	function compiledSince(id: string) {
+		const modules = Object.values(server?.environments ?? {}).flatMap((environment) => [
+			...(environment.moduleGraph?.getModulesByFile?.(id) ?? []),
+		]);
+		return modules.length > 0 && modules.every((module) => module.transformResult);
 	}
 
 	function preflightSource(id: string, source: string) {
@@ -436,6 +458,11 @@ export function createViteHmr(options: ViteHmrOptions) {
 					continue;
 				}
 
+				if (source === (await failedTexts.get(id))) {
+					if (compiledSince(id) && updateSource(id, { type: 'passed' })) sendClear(id);
+					continue;
+				}
+
 				try {
 					await preflightSource(id, source);
 				} catch {
@@ -443,6 +470,8 @@ export function createViteHmr(options: ViteHmrOptions) {
 				}
 
 				if (!updateSource(id, { type: 'passed' })) continue;
+				// No save told the compiler of this text.
+				options.texts?.changed(id);
 				sendClear(id);
 				recovered = true;
 			}
@@ -508,7 +537,7 @@ export function createViteHmr(options: ViteHmrOptions) {
 			const hot = clientHot(server, options, environment);
 			if (!hot?.send) return;
 			const payload = normalizeMarklessDevError(error);
-			markSourceFailed(payload);
+			markSourceFailed(payload, environment ?? server?.environments?.[options.clientEnvironment]);
 			hot.send({ type: 'custom', event: MARKLESS_DEV_ERROR_EVENT, data: payload });
 			compileErrorsReported += 1;
 		},
@@ -824,7 +853,7 @@ export function createViteHmr(options: ViteHmrOptions) {
 					}
 					// The compile's own error is the one shown.
 					if (reported) return [];
-					if (!inFlight || !ownError) markSourceFailed(error);
+					if (!inFlight || !ownError) markSourceFailed(error, environment);
 					hot.send({ type: 'custom', event: MARKLESS_DEV_ERROR_EVENT, data: error });
 					return [];
 				}
@@ -846,7 +875,8 @@ export function createViteHmr(options: ViteHmrOptions) {
 		if (!dropped) await dropOldCompiles(editedSource);
 		if (!announce) return [];
 		const pages = ctx.type === 'update' && ctx.file ? editedPages(targets, ctx.file) : 'all';
-		const edit = recordEdit(`${ctx.file}\0${ctx.timestamp}`, pages);
+		// Each environment's pass reads the file again, so a later one can be the first to see a newer save.
+		const edit = recordEdit(`${ctx.file}\0${ctx.timestamp}\0${editedSource ?? ''}`, pages);
 		if (pages === 'all') {
 			hot.send({
 				type: 'full-reload',

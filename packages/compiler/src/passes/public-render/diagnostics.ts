@@ -395,11 +395,7 @@ function refusalCause(
 				message: refusal.lastRowChanges
 					? `When \`${testSource}\` changes, only the last row of this @for over ${itemName} changes, and the other rows keep showing ${content}.`
 					: `When \`${testSource}\` or a value it shows changes, every row of this @for over ${itemName} keeps showing ${content}.`,
-				suggestion: `Move the ${branchLabel} into a component of its own, pass it what it reads as props, and render that component inside <${componentName}>.${
-					refusal.worksAround
-						? ` Or put the ${branchLabel} around <${componentName}>, with a <${componentName}> in each arm, which starts fresh each time the arm changes.`
-						: ''
-				}`,
+				suggestion: `Move the ${branchLabel} into a component of its own, pass it what it reads as props, and render that component inside <${componentName}>.`,
 			};
 		}
 		case 'component-root-boundary':

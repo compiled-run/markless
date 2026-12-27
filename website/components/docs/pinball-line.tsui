@@ -1,0 +1,7 @@
+import TermParagraph from './term-paragraph.tsui';
+import { PINBALL } from './pinball-terms.ts';
+
+/** The elements page's sentence about its pinball table. A component because the page cannot import the table's two pictures itself. */
+export default function PinballLine() @{
+	<TermParagraph text="Pull the plunger, then press a flipper as the ball reaches it." terms="plunger flipper" cards={PINBALL} />
+}

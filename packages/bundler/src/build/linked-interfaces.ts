@@ -8,7 +8,7 @@ import {
 	type ModuleGraphInterfaceArtifact,
 } from '@markless/compiler';
 import { isMarklessSourceFile } from '@markless/compiler/source-files';
-import { moduleIdFor } from '../module-id.ts';
+import { learnModuleId, moduleIdFor } from '../module-id.ts';
 import { isRelativeImport as isRelative, pathname } from '../virtual-ids.ts';
 
 // Resolves one of a module's own import specifiers, normally the build's
@@ -30,6 +30,8 @@ export type LinkedModuleInterfaces = {
 	clear(): void;
 };
 
+const textOf = (file: string) => readFile(file, 'utf8').catch(() => undefined);
+
 export function createLinkedModuleInterfaces(): LinkedModuleInterfaces {
 	let interfaces = new Map<string, Promise<ModuleGraphInterfaceArtifact>>();
 
@@ -38,14 +40,15 @@ export function createLinkedModuleInterfaces(): LinkedModuleInterfaces {
 		const known = interfaces.get(sourceFile);
 		if (known) return known;
 		const started = readFile(sourceFile, 'utf8').then(
-			async (source) =>
-				(
-					await compileTsrxModuleLinkArtifact({
-						filename: sourceFile,
-						moduleId: moduleIdFor(sourceFile, root),
-						source,
-					})
-				).moduleGraphInterface,
+			async (source) => {
+				await learnModuleId(sourceFile, root, textOf);
+				const linked = await compileTsrxModuleLinkArtifact({
+					filename: sourceFile,
+					moduleId: moduleIdFor(sourceFile, root),
+					source,
+				});
+				return linked.moduleGraphInterface;
+			},
 		);
 		interfaces.set(sourceFile, started);
 		return started;
@@ -54,6 +57,7 @@ export function createLinkedModuleInterfaces(): LinkedModuleInterfaces {
 	return {
 		interfaceFor,
 		async importedInterfacesFor(file, source, resolve, root) {
+			await learnModuleId(file, root, textOf);
 			const linked = await compileTsrxModuleLinkArtifact({
 				filename: file,
 				moduleId: moduleIdFor(file, root),

@@ -1,0 +1,7 @@
+import SignList from './sign-list.tsui';
+
+export default function SignsFurther({ name, onPick }: { readonly name: string; readonly onPick: (sign: string) => void }) @{
+	<section>
+		<SignList choices={['up']} name={name} onPick={onPick} />
+	</section>
+}
