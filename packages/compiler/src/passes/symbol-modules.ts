@@ -7106,13 +7106,24 @@ function eventHandlerRewrite(
 	// A callback prop's parameters are its arguments, not a DOM event to read fields off.
 	const eventParameters =
 		takesArgumentVector(symbol) || input.parametersFrom === 'element' ? [] : parameters;
+	const callbackSlots = input.captureSlots.filter(callbackCaptureSlot);
+	const valueSlots = [
+		...input.captureSlots.filter((slot) => !callbackCaptureSlot(slot)),
+		// `if (onSave) onSave()`: no payload holds the function, so asking for it asks the slot the call goes through.
+		...(symbol.reads ?? []).flatMap((read) => {
+			const called = callbackSlots.find(
+				(slot) => slot.bindingId === read.bindingId && slot.source === read.source,
+			);
+			return called && read.sourceSpan ? [{ ...called, sourceSpan: read.sourceSpan }] : [];
+		}),
+	];
 
 	return {
 		source,
 		symbol,
 		reads: symbol.reads ?? [],
-		valueSlots: input.captureSlots.filter((slot) => !callbackCaptureSlot(slot)),
-		callbackSlots: input.captureSlots.filter(callbackCaptureSlot),
+		valueSlots,
+		callbackSlots,
 		unfilledCallbackSlotSources: input.unfilledCallbackSlotSources ?? new Set(),
 		eventParameters,
 		writeValueInput: {
@@ -7120,7 +7131,7 @@ function eventHandlerRewrite(
 			eventParameters,
 			graphReads: symbol.reads ?? [],
 			elementHandleReads: handleReads,
-			captureSlots: input.captureSlots.filter((slot) => !callbackCaptureSlot(slot)),
+			captureSlots: valueSlots,
 			moduleImports: symbol.moduleImports ?? [],
 			localNames: input.localNames,
 			sourceFileName: input.sourceFileName,

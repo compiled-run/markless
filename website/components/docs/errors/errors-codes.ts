@@ -1442,6 +1442,17 @@ export const errorCodes: Readonly<
 		allow: false,
 		load: () => import('./entries/MARKLESS_HANDLER_WRITES_RENDER_LOCAL.ts'),
 	},
+	MARKLESS_HTML_COMMENT_SHOWN: {
+		description: 'An HTML comment shows on the page as text: a Markless build warning.',
+		internal: false,
+		guide: false,
+		before: false,
+		example: false,
+		why: true,
+		suggestion: true,
+		allow: true,
+		load: () => import('./entries/MARKLESS_HTML_COMMENT_SHOWN.ts'),
+	},
 	MARKLESS_IMPORTED_SYMBOL_CLAIMS_MISSING: {
 		description: 'Imported child has no published symbol claims: a Markless build error.',
 		internal: true,
