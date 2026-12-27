@@ -2093,12 +2093,7 @@ function consequenceReach(
 		}
 		return true;
 	};
-	const readsNothing = (branch: {
-		readonly symbolId?: string;
-		readonly testReads?: ReadonlyArray<unknown>;
-		readonly contentReads?: ReadonlyArray<unknown>;
-	}) => fixed(branch) || (!branch.testReads?.length && !branch.contentReads?.length);
-	// A branch that reads nothing never flips, so its served arm stays wired and a write reaches that arm's records like the page's own.
+	// A branch this write does not flip keeps its arm on screen, so the write reaches that arm's records like the page's own.
 	const liveArmReach = (set: ArmRecordSetLike | undefined): boolean => {
 		if (!set) return true;
 		for (const update of (set.domUpdates ?? []) as NonNullable<
@@ -2116,8 +2111,7 @@ function consequenceReach(
 		}
 		for (const branch of set.branches ?? []) {
 			if (fixed(branch) || !(reads(branch.testReads) || reads(branch.contentReads))) {
-				if (readsNothing(branch))
-					for (const arm of branch.armRecords ?? []) if (!liveArmReach(arm)) return false;
+				for (const arm of branch.armRecords ?? []) if (!liveArmReach(arm)) return false;
 				continue;
 			}
 			if (!branch.symbolId) return false;
@@ -2134,8 +2128,7 @@ function consequenceReach(
 				if (typeof symbolId === 'string') symbolIds.add(symbolId);
 			}
 		if (!branchFlips(branch)) {
-			if (readsNothing(branch))
-				for (const arm of branch.armRecords ?? []) if (!liveArmReach(arm)) return 'unknown';
+			for (const arm of branch.armRecords ?? []) if (!liveArmReach(arm)) return 'unknown';
 			continue;
 		}
 		if (branch.escalates || !branch.symbolId) return 'unknown';

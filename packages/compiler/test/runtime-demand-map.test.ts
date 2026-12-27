@@ -953,8 +953,31 @@ test.each([
 		`,
 		updates: 2,
 	},
+	{
+		name: 'text and an attribute inside an @if on a prop',
+		source: `
+			import { state } from '@markless/core';
+			export default function Card({ kind }: { readonly kind: string }) @{
+				let name = state('a');
+				<figure>@if (kind === 'card') { <button data-name={name === 'a' ? 'own' : 'other'} onClick={() => (name = 'b')}>{name}</button> }</figure>
+			}
+		`,
+		updates: 2,
+	},
+	{
+		name: 'text inside an @if on a prop, inside an @if on a state this click leaves alone',
+		source: `
+			import { state } from '@markless/core';
+			export default function Panel({ big }: { readonly big: boolean }) @{
+				let open = state(true);
+				let count = state(0);
+				<div onKeyDown={() => (open = false)}>@if (open) { <section>@if (big) { <button onClick={() => count++}>{count}</button> }</section> }</div>
+			}
+		`,
+		updates: 1,
+	},
 ])(
-	'a control inside a branch that never flips takes the updates its write reaches into its first use: $name',
+	'a control inside a branch its write does not flip takes the updates its write reaches into its first use: $name',
 	async ({ source, updates }) => {
 		const { compileTsrxModule } = await import('../src/index.ts');
 		const result = await compileTsrxModule({ filename: '/workspace/src/Page.tsui', symbols: [], source });

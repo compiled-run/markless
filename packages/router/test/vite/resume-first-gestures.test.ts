@@ -256,6 +256,19 @@ const files: Record<string, string> = {
 		'\t<aside><button type="button" data-aside onClick={() => (open = !open)}>{label}</button>@if (open) {<p>Aside</p>}</aside>',
 		'}',
 	].join('\n'),
+	'parts/badge.tsui': [
+		"import { state } from '@markless/core';",
+		"export default function Badge({ kind }: { readonly kind: 'card' | 'form' }) @{",
+		"\tlet name = state('Lalo');",
+		"\t<figure>@if (kind === 'card') {<button type=\"button\" data-rename data-name={name === 'Lalo' ? 'own' : 'other'} onClick={() => (name = 'Jorge')}>{name}</button>} @else {<p>{name}</p>}</figure>",
+		'}',
+	].join('\n'),
+	'pages/badge.tsui': [
+		"import Badge from '../parts/badge.tsui';",
+		'export default function BadgePage() @{',
+		'\t<main><Badge kind="card" /></main>',
+		'}',
+	].join('\n'),
 	'pages/tabs.tsui': [
 		"import { state } from '@markless/core';",
 		"import Aside from '../parts/aside.tsui';",
@@ -491,6 +504,23 @@ test('once the page is idle, the first click on a tab fetches no code and shows 
 			document.querySelector('[data-tab="1"]')?.getAttribute('aria-selected') === 'true' &&
 			!!document.querySelector('[data-panel="1"]') &&
 			!document.querySelector('[data-panel="0"]'),
+	);
+	expect(fetched).toEqual([]);
+	expect(errors).toEqual([]);
+	await page.close();
+}, 30_000);
+
+test('once the page is idle, the first click on a button inside an @if on a prop fetches no code and shows its change', async () => {
+	const { page, errors } = await open('/badge');
+	await page.waitForLoadState('networkidle');
+	const fetched: string[] = [];
+	page.on('request', (request) => {
+		if (request.resourceType() === 'script' || request.url().endsWith('.js'))
+			fetched.push(new URL(request.url()).pathname);
+	});
+	await page.click('[data-rename]');
+	await page.waitForFunction(
+		() => document.querySelector('[data-rename][data-name="other"]')?.textContent === 'Jorge',
 	);
 	expect(fetched).toEqual([]);
 	expect(errors).toEqual([]);
