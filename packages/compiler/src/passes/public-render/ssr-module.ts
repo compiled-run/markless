@@ -518,6 +518,7 @@ export function emitPublicSsrRenderModule(
 					'marklessSsrWidgetPlaces',
 					'marklessSsrSettledValues',
 					'marklessSsrAttachSnapshots',
+					'marklessSsrServedSnapshots',
 					'marklessSsrMergeBranches',
 					'marklessSsrAsyncArm',
 					'marklessSsrArmHost',
@@ -541,7 +542,6 @@ export function emitPublicSsrRenderModule(
 					'marklessSsrPrefixAnchorHtml',
 				],
 			},
-			{ module: 'ssr-served', names: ['marklessSsrServedSnapshots'] },
 			stateRuntimeImports,
 			{
 				module: 'html',

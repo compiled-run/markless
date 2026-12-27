@@ -32,6 +32,7 @@ export {
 	PROTOCOL_EVERY_ITEM,
 	snapshotAlongReads,
 	valueAlongPaths,
+	valueAlongReads,
 	type ServedValueRead,
 } from './value/paths.ts';
 export { setDataField } from './value/own-field.ts';
