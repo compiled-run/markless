@@ -80,3 +80,20 @@ test.each([
 	expect(await status('/api/staying')).toBe(200);
 	expect(await status('/')).toBe(200);
 });
+
+test('an address no page answers names the file in pages that was meant', async () => {
+	await writeFile(join(root, 'pages/shop.tsx'), 'export default () => null;\n');
+	await writeFile(join(root, 'pages/Cart.tsui'), component('Cart'));
+	dev.added(join(root, 'pages/Cart.tsui'));
+	await expect.poll(() => status('/Cart'), { timeout: 15_000, message: dev.output() }).toBe(200);
+	expect(dev.output()).not.toMatch(/shop\.tsx|Capital letters/);
+
+	expect(await status('/shop')).toBe(404);
+	await expect
+		.poll(() => dev.output())
+		.toContain('`pages/shop.tsx` is not a page. Pages end in `.tsui` or `.mdx`; rename it to `pages/shop.tsui`.');
+	expect(await status('/cart')).toBe(404);
+	await expect
+		.poll(() => dev.output())
+		.toContain('`pages/Cart.tsui` answers at `/Cart`. Capital letters count; for `/cart`, rename it to `cart.tsui`.');
+});

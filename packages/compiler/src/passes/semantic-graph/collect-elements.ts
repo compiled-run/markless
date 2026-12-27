@@ -1901,7 +1901,7 @@ function collectAttribute(
 						span: handler?.span,
 					}),
 				);
-			const strayCancel = syncPolicy ? uncoveredSyncPolicyCall(handler?.node, state) : null;
+			const strayCancel = syncPolicy ? uncoveredSyncPolicyCall(attributeName, handler?.node, state) : null;
 			if (strayCancel) {
 				state.graph.diagnostics.push(
 					secondSyncPolicyCancelDiagnostic(attributeName, strayCancel, state),
