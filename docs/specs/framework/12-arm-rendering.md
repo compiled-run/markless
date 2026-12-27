@@ -72,6 +72,11 @@ runs); the flip still replaces only the `@if`'s own range. The
 sharp edge (a toggle wiping sibling DOM state) may only exist where a
 diagnostic already said so. Silent failure is a defect class.
 
+A test that names a `const` of the component body holding no state or prop
+(`level >= bossLevel`), or that calls a function declared there, carries that
+definition, so it follows the state beside it or inside the function. A `const`
+over state or a prop is left as written.
+
 An `@if` or `@switch` whose test reads only its component's props is the caller's
 to change, so what ships depends on the callers. Two reads of props do not count
 as that, so their `@if` escalates like one over `state()` whoever calls: an async
