@@ -354,7 +354,7 @@ export function createMarklessRolldownPlugin(input: {
 				settleModuleUrls: [...(internalOptions.productionSettleModuleUrls ?? [])],
 				prerenderWakeCapabilities: [...state.prerenderWakeCapabilities],
 				styleClosures: [...state.styleClosures].map(([source, ids]) => [source, [...ids]]),
-				changingProps: [...(internalOptions.changingProps ?? [])],
+				...(internalOptions.joinedKeysRebuild && { changingProps: [...(internalOptions.changingProps ?? [])] }),
 				printedWarnings: state.compilerWarnings.printed(),
 			}),
 			adoptClientBuildHandoff: (handoff: ClientBuildHandoff) => {
@@ -384,7 +384,7 @@ export function createMarklessRolldownPlugin(input: {
 				for (const [source, ids] of handoff.styleClosures)
 					state.styleClosures.set(source, new Set(ids));
 				// The server's records must say which arms the client renders in the browser.
-				if (handoff.changingProps.length)
+				if (handoff.changingProps)
 					internalOptions.changingProps = new Map(handoff.changingProps);
 				state.compilerWarnings.adopt(handoff.printedWarnings);
 			},

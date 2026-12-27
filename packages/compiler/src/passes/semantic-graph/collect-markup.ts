@@ -709,6 +709,9 @@ function emitNode(
 			hostNodeId,
 			tagName,
 			coordinate: { kind: 'child-index', path },
+			...(attributeNames(getElementAttributes(node)).some((name) => name.toLowerCase() === 'contenteditable')
+				? { editable: true as const }
+				: {}),
 			...(hostSpan ? { sourceSpan: hostSpan } : {}),
 		});
 	}
