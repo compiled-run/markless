@@ -161,3 +161,23 @@ test('after a save, only a loaded value is kept off a field typed in meanwhile',
 	void typed;
 	await landed();
 });
+
+test.each(['invoke', 'read'] as const)("text typed after an event stays when the component's callback writes the state (%s)", async (route) => {
+	const { field, graph, typed, draft } = page('A');
+	const events = ['Ab', 'Abc'].map(typed);
+	const seen: string[] = [];
+	for (const event of events) {
+		const release = marklessNoteControlEdits(field, event);
+		const invoke = (_: string, [text]: ReadonlyArray<unknown>) => draft({ graph }, text as string);
+		const capture = { invoke, read: () => (text: string) => invoke('onText', [text]) };
+		marklessFieldAtEvent(marklessNoteFieldWrites({ event, graph, capture }), (context) => {
+			if (route === 'invoke') context.capture.invoke('onText', [field.value]);
+			else context.capture.read()(field.value);
+		});
+		await graph.pendingFlush?.();
+		release();
+		seen.push(field.live);
+	}
+	expect(seen).toEqual(['Abc', 'Abc']);
+	expect(graph.read('state:draft')).toBe('Abc');
+});

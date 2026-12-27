@@ -162,6 +162,18 @@ describe.each([
 		await page.close();
 	});
 
+	test("letters typed into a component's field before its code is there all reach the state its callback writes", async () => {
+		const page = await browser!.newPage();
+		const scripts = await hold(page, (url) => url.pathname.endsWith('.js'));
+		await page.goto(`${server!.origin}/field`, { waitUntil: 'commit' });
+		await page.focus('[data-name]');
+		await page.keyboard.type('Anna');
+		await scripts.release();
+		await expect.poll(() => page.textContent('[data-kept]')).toBe('Anna');
+		expect(await page.inputValue('[data-name]')).toBe('Anna');
+		await page.close();
+	});
+
 	test('another page starts fresh', async () => {
 		const page = await browser!.newPage();
 		const answers = await hold(page, pages);

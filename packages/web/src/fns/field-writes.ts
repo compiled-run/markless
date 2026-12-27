@@ -17,6 +17,11 @@ type NotingContext = {
 	readonly graph?: object;
 	readonly invokeSymbol?: (symbolId: string, context: NotingContext) => unknown;
 	readonly invokeCallback?: (symbolId: string, args: ReadonlyArray<unknown>) => unknown;
+	/** The props of the component the handler stands in, its callbacks among them. */
+	readonly capture?: {
+		readonly read: (slotId: string) => unknown;
+		readonly invoke: (slotId: string, args: ReadonlyArray<unknown>) => unknown;
+	};
 };
 /** A state a handler wrote that the page has not painted yet, with the event it ran for. */
 type UnpaintedWrite = { readonly event: FieldEvent; readonly stands: () => boolean };
@@ -71,10 +76,20 @@ export function marklessNoteFieldWrites<Context extends NotingContext>(context: 
 			named.delete(event);
 			return invoke(...args);
 		};
-	const { invokeCallback, invokeSymbol } = context;
+	const { capture, invokeCallback, invokeSymbol } = context;
 	return {
 		...context,
 		graph: noting,
+		...(capture && {
+			capture: {
+				...capture,
+				read: (slotId: string) => {
+					const value = capture.read(slotId);
+					return typeof value === 'function' ? handOn(value as (...args: unknown[]) => unknown) : value;
+				},
+				invoke: handOn(capture.invoke),
+			},
+		}),
 		...(invokeCallback && { invokeCallback: handOn(invokeCallback) }),
 		...(invokeSymbol && {
 			invokeSymbol: handOn((symbolId: string, called: NotingContext) =>
