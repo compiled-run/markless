@@ -241,23 +241,17 @@ export function wireKeyedRepeats(
 				cell?.mint?.armEventHost?.(rowRoot as ResumeDomElement, repeat, at, slots.values.get(rowKey));
 			if (typeof __MARKLESS_ROW_BEHAVIORS__ === 'undefined' || __MARKLESS_ROW_BEHAVIORS__)
 				rowBehaviors?.row(input, repeat, rowRoot, rowKey, arms, built, armHost);
-			// A ranged row holds no @if and no nested list: its events address the nodes between its comments.
-			if (rowRoot.nodeType !== 1) {
-				for (const rowEvent of repeat.rowEvents) {
-					const host = marklessElementAt(rowRanges!.rowRangeContent(rowRoot), rowEvent.hostPath);
-					if (host) input.events.addRowEvent(host, { repeat, parent, rowRoot, rowKey, rowEvent });
-				}
-				return;
-			}
+			// A ranged row's addresses start at the nodes between its comments.
+			const content = rowRoot.nodeType === 1 ? rowRoot : rowRanges!.rowRangeContent(rowRoot);
 			for (const rowEvent of repeat.rowEvents) {
 				if (arms && !rowEvent.arm) continue;
 				const host = rowEvent.arm
 					? armHost(rowEvent)
-					: marklessElementAt(rowRoot, rowEvent.hostPath);
+					: marklessElementAt(content, rowEvent.hostPath);
 				if (!host) continue;
 				input.events.addRowEvent(host, { repeat, parent, rowRoot, rowKey, rowEvent });
 			}
-			onRow?.(repeat, rowRoot, rowKey, armHost, arms, built);
+			onRow?.(repeat, content, rowKey, armHost, arms, built);
 		};
 		// A server-painted `@empty` arm is not this runtime's to remove.
 		const arm: MountedEmptyArm = { mounted: false, nodes: [] };
@@ -284,8 +278,14 @@ export function wireKeyedRepeats(
 				rowBehaviors?.sync(input, repeat, rowRootsByKey);
 		};
 		const follow = repeat.branchArm
-			? armRows!.followBranchArm(parent, repeat, input, arm, adopt, () =>
-					readKeyedRepeatCollection(input.graph, repeat),
+			? armRows!.followBranchArm(
+					parent,
+					repeat,
+					input,
+					arm,
+					adopt,
+					() => readKeyedRepeatCollection(input.graph, repeat),
+					() => void readyMint()?.then(apply),
 				)
 			: undefined;
 		if (!follow) {
@@ -541,6 +541,7 @@ function applyKeyedRepeatRowOrder(
 				rowRootsByKey.delete(rowKey);
 				slots.values.delete(rowKey);
 			}
+	const left = currentRows.filter((rowRoot) => !staying.has(rowRoot)).flatMap(rowNodes);
 	for (const rowRoot of currentRows)
 		if (staying.has(rowRoot)) continue;
 		else if (rowRoot.nodeType !== 1)
@@ -565,17 +566,21 @@ function applyKeyedRepeatRowOrder(
 		(pageNodes(parent).at(-1) as Sibling | undefined)?.nextSibling ??
 		undefined;
 	// A row already in place stays attached: re-inserting a focused row drops its focus.
-	let after = anchor;
+	let after = anchor,
+		placed = false;
 	for (let at = nextRows.length; at--; after = nextRows[at]) {
 		const nodes = rowNodes(nextRows[at]!);
 		let next = (nodes.at(-1) as Sibling).nextSibling;
 		while (next && next !== after && next.nodeType !== 1) next = next.nextSibling;
-		if ((nextRows[at] as ResumeDomElement).parentElement !== parent || next != after)
+		if ((nextRows[at] as ResumeDomElement).parentElement !== parent || next != after) {
+			placed = true;
 			for (const node of nodes) insertRepeatNode(mutableParent, node, after);
+		}
 	}
 	mint?.refocus?.(parent, focused);
-	if (census && (currentRows.length > 0 || nextRows.length > 0))
-		spliceDomOrderCensus(census, currentNodes, nextRows.flatMap(rowNodes));
+	// Rows that only left take their own elements along; the rows that stayed keep their places.
+	if (census)
+		spliceDomOrderCensus(census, placed ? currentNodes : left, placed ? nextRows.flatMap(rowNodes) : []);
 	if (nextRows.length > 0 || arm.mounted || !repeat.emptyArm || !mint) return;
 	const nodes = mint.renderEmptyArm(parent, repeat, graph, arm);
 	const armAnchor =
@@ -612,32 +617,29 @@ function insertRepeatNode(
 }
 // A local copy of resume-locators' census splice: importing it breaks this closure's source wall.
 function spliceDomOrderCensus(
-	root: ResumeDomElement,
-	removed: Iterable<ResumeDomNode>,
+	{ __marklessCensus: census = [] }: ResumeDomElement,
+	removed: ReadonlyArray<ResumeDomNode>,
 	inserted: ReadonlyArray<ResumeDomNode>,
 ): void {
-	const census = root.__marklessCensus;
-	if (!census) return;
-	for (const node of removed) {
-		const at = census.indexOf(node as ResumeDomElement);
-		if (at >= 0) census.splice(at, censusBlockEnd(census, at) - at);
-	}
+	// One pass however many leave: a cut for each would move the rest of a long page every time.
+	const gone = new Set(censusElements(removed));
+	let kept = 0;
+	for (const element of census) if (!gone.has(element)) census[kept++] = element;
+	census.length = kept;
 	if (inserted.length)
 		census.splice(censusInsertionSlot(census, inserted[0]!), 0, ...censusElements(inserted));
-}
-function censusBlockEnd(census: ResumeDomElement[], at: number): number {
-	const inside = new Set<ResumeDomNode>(censusElements([census[at]!]));
-	let end = at + 1;
-	while (end < census.length && inside.has(census[end]!)) end++;
-	return end;
 }
 function censusInsertionSlot(census: ResumeDomElement[], first: ResumeDomNode): number {
 	const parent = (first as ResumeDomElement).parentElement;
 	if (!parent) return census.length;
 	const nodes = Array.from(parent.childNodes ?? []);
 	for (let index = nodes.indexOf(first); index-- > 0; ) {
-		const at = census.indexOf(nodes[index] as ResumeDomElement);
-		if (at >= 0) return censusBlockEnd(census, at);
+		let at = census.indexOf(nodes[index] as ResumeDomElement);
+		if (at < 0) continue;
+		const inside = new Set(censusElements([nodes[index]!]));
+		do at++;
+		while (inside.has(census[at]!));
+		return at;
 	}
 	const at = census.indexOf(parent);
 	return at >= 0 ? at + 1 : census.length;

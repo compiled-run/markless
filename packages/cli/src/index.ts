@@ -27,7 +27,8 @@ import {
 	workspaceJoinNote,
 	type EnclosingWorkspace,
 } from './workspace.ts';
-import { pnpmWorkspaceYaml } from './pnpm-settings.ts';
+import { pnpmWorkspaceYaml, switchToPnpmReadme } from './pnpm-settings.ts';
+import { YARN_SETTINGS_FILE, releaseAgeNote, yarnReadsReleaseAge } from './release-age.ts';
 import { tsrxLinters, withTsrxLinters } from './tsrx-lint.ts';
 import { STARTER_DEV_PORTS } from './starter-ports.ts';
 
@@ -451,6 +452,10 @@ export class CreateProgram {
 		if (enclosing && joinsWorkspace({ enclosing, workspace: options.workspace })) {
 			await joinEnclosingWorkspace(enclosing, runtime);
 		}
+		if (enclosing && !standsAlone({ enclosing, workspace: options.workspace })) {
+			const note = await releaseAgeNote(enclosing, runtime);
+			if (note) runtime.stdout?.write(note);
+		}
 
 		if (options.install) {
 			await installDependencies(options, targetDir, runtime);
@@ -833,6 +838,16 @@ async function writeStarter(
 			path: 'pnpm-workspace.yaml',
 			contents: pnpmWorkspaceYaml(runtime.env, tsrxLinters(manifest.contents)),
 		});
+	}
+	if (manager === 'yarn' && alone && yarnReadsReleaseAge(runtime.env)) {
+		files.push(YARN_SETTINGS_FILE);
+	}
+	if (manager === 'npm' && alone) {
+		const readme = files.find((file) => file.path === 'README.md')!;
+		files[files.indexOf(readme)] = {
+			...readme,
+			contents: readme.contents + switchToPnpmReadme(tsrxLinters(manifest.contents)),
+		};
 	}
 	files[files.indexOf(manifest)] = {
 		...manifest,

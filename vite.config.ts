@@ -13,8 +13,8 @@ import { vitestInstallCacheKey } from './scripts/test-utils/vitest-install-cache
 
 // Tests that build router apps and drive Chromium for the native ladder and the yardstick apps: their own lane (mobile-hosts.yml), not the unit shards.
 const NATIVE_WEB_TESTS = [
-	'packages/mobile/test/ladder-web.test.ts',
-	'packages/mobile/test/apps-web.test.ts',
+	'packages/mobile/test/apps/ladder-web.test.ts',
+	'packages/mobile/test/apps/apps-web.test.ts',
 ];
 
 // Tests of the compiler's own caches and parse counts: each needs a process no other file has compiled in.

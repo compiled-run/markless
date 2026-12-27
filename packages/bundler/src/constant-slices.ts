@@ -9,6 +9,7 @@ import { moduleExportName, parseModule } from './parse-module.ts';
 import { isWriteTarget } from './write-target.ts';
 import { PACK_COST_MODEL } from './build/pack-cost-model.ts';
 import { MARKLESS_VIRTUAL_PREFIX } from './source-module.ts';
+import { normalizeVirtualId } from './virtual-ids.ts';
 
 const SLICE_PREFIX = `${MARKLESS_VIRTUAL_PREFIX}constant-slice:`;
 const SLICED_MODULE =
@@ -268,9 +269,10 @@ export function constantSlicesPlugin(): Plugin {
 			if (this.environment?.mode !== 'dev') evaluated.clear();
 		},
 		resolveId: {
-			filter: { id: /^virtual:markless:constant-slice:/ },
+			// A dev request names the resolved id, partly decoded.
+			filter: { id: /^\0?virtual:markless:constant-slice:/ },
 			handler(source) {
-				return `\0${source}`;
+				return `\0${normalizeVirtualId(source)}`;
 			},
 		},
 		load: {

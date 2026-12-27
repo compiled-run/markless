@@ -1,4 +1,5 @@
 import { computed, state } from '@markless/core';
+import { loaded } from './poll-load.ts';
 
 function delay(ms: number): Promise<void> {
 	return new Promise((resolve) => setTimeout(resolve, ms));
@@ -54,7 +55,7 @@ export function PollThroughNestedProps() @{
 	let poll = state(0);
 	const orders = computed(async () => {
 		const key = poll;
-		await delay(300);
+		await loaded();
 		return 100 + key;
 	});
 

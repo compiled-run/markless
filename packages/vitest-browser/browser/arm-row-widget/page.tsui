@@ -1,0 +1,12 @@
+import { state } from '@markless/core';
+import Detail from './detail.tsui';
+
+export default function Page() @{
+	let shown = state([{ id: 'a' }]);
+
+	<main>
+		@for (const one of shown; key one.id) {
+			<Detail id={one.id} />
+		}
+	</main>
+}

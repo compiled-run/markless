@@ -10,7 +10,7 @@ import {
 	type NativeAction,
 	type NativeRuntime,
 	type NativeScriptHost,
-} from './runtime.ts';
+} from './engine/runtime.ts';
 
 export { nativeRoutePath };
 

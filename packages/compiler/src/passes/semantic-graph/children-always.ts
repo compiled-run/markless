@@ -13,6 +13,8 @@ import type {
 export type ChildrenAlwaysFacts = {
 	readonly component: (componentName: string) => boolean;
 	readonly projectedThrough: (componentEdgeId: string) => boolean;
+	/** Whether the chunk shows whenever its component renders, outside every block. */
+	readonly chunk: (chunk: SemanticMarkupChunk) => boolean;
 };
 
 type ChildSlot = Extract<SemanticMarkupSlot, { readonly kind: 'child-component' }>;
@@ -71,6 +73,7 @@ export function childrenAlwaysFacts(input: {
 	};
 	return {
 		component,
+		chunk: climb,
 		projectedThrough(componentEdgeId) {
 			const found = slotByEdge.get(componentEdgeId);
 			return !!found && childAlways(found.slot) && climb(found.chunk);

@@ -1,0 +1,60 @@
+import { state } from '@markless/core';
+
+const rows = [0, 1];
+const columns = [0, 1, 2];
+const groups = [
+	{ name: 'fruit', items: ['apple', 'pear'] },
+	{ name: 'none', items: [] },
+	{ name: 'herbs', items: ['basil', 'mint', 'thyme'] },
+];
+
+function Cell({ name, onPick }: { name: string; onPick: () => void }) @{
+	<button data-cell={name} onClick={() => onPick()}>{name}</button>
+}
+
+export default function Page() @{
+	let picked = state('');
+
+	<section>
+		<div data-pairs>
+			<i>before</i>
+			@for (const row of rows; key row) {
+				@for (const column of columns; key column) {
+					<button data-cell={column + ',' + row} data-on={picked === column + ',' + row} onClick={() => (picked = column + ',' + row)}>{column + ',' + row}</button>
+				}
+			}
+			<i>after</i>
+		</div>
+		<div data-groups>
+			@for (const group of groups; key group.name) {
+				<>
+					<h3 data-cell={group.name} onClick={() => (picked = group.name)}>{group.name}</h3>
+					@for (const item of group.items; key item) {
+						<button data-cell={group.name + '/' + item} data-on={picked === group.name + '/' + item} onClick={() => (picked = group.name + '/' + item)}>{item}</button>
+					}
+					<hr />
+				</>
+			}
+		</div>
+		<div data-twins>
+			@for (const row of rows; key row) {
+				<>
+					@for (const column of columns; key column) {
+						<button data-cell={'left' + column + row} data-on={picked === 'left' + column + row} onClick={() => (picked = 'left' + column + row)}>left</button>
+					}
+					@for (const column of columns; key column) {
+						<button data-cell={'right' + column + row} data-on={picked === 'right' + column + row} onClick={() => (picked = 'right' + column + row)}>right</button>
+					}
+				</>
+			}
+		</div>
+		<div data-parts>
+			@for (const row of rows; key row) {
+				@for (const column of columns; key column) {
+					<Cell name={'part' + column + row} onPick={() => (picked = 'part' + column + row)} />
+				}
+			}
+		</div>
+		<output>{picked}</output>
+	</section>
+}

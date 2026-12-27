@@ -9,7 +9,7 @@ import {
 	nativeStyleInput,
 } from '../src/index.ts';
 import { APP_CONFORMANCE_CASES, CONFORMANCE_CASES } from './conformance-cases.ts';
-import { scrollVectors } from '../src/scroll.ts';
+import { scrollVectors } from '../src/page/scroll.ts';
 import { SCROLL_CASES } from './scroll-cases.ts';
 import { appCaseVector, caseVector, CONFORMANCE_ENGINE_FILES, withoutReaders } from './conformance-build.ts';
 import type { NativeViewPayload } from '@markless/serializer';

@@ -2,8 +2,8 @@
 import { core, type JSXCodeBlock, type JSXForExpression, type JSXIfExpression, type JSXSwitchExpression, type JSXTryExpression } from '@markless/yuku';
 import { BindingFlags, Project, type Binding, type Node, type SourceFile as Module } from '@markless/yuku/yuku';
 import { analyzeModule as analyze, findAll } from '../../../../packages/compiler/src/js-ast.ts';
-import { findAll as findAllCss } from '../../../../packages/compiler/node_modules/yuku-css/dist/ast.js';
-import { parse as parseCss } from '../../../../packages/compiler/node_modules/yuku-css/dist/index.js';
+import { findAll as findAllCss } from 'yuku-css/ast';
+import { parse as parseCss } from 'yuku-css';
 import { VOID_TAG_NAMES } from '../../../../packages/compiler/src/passes/semantic-graph/collect-markup.ts';
 import coreEntry from '../../../../packages/core/src/index.browser.ts?raw';
 import uiEntry from '../../../../packages/headless/components/src/index.ts?raw';
