@@ -4,7 +4,6 @@ import { dirname, join, resolve } from 'pathe';
 import { afterAll, expect, test } from 'vitest';
 import { serverModuleImports } from '../src/hooks/server-module-imports.ts';
 import { createModuleSources } from '../src/module-sources.ts';
-import { runtimeHost } from '../src/runtime-host.ts';
 
 const roots: string[] = [];
 afterAll(async () => {
@@ -61,7 +60,7 @@ test('an import reaches server code through app modules, never through a dynamic
 			envDir: root,
 			packages: new Map(),
 			targets: new Map(),
-			sources: createModuleSources(runtimeHost),
+			sources: createModuleSources(),
 		},
 	);
 	expect(found.toSorted()).toEqual(['../.env', '../lib/node.ts', '../lib/through.ts']);
@@ -94,7 +93,7 @@ test('a package that needs Node in the browser makes the module importing it ser
 			envDir: root,
 			packages: new Map(),
 			targets: new Map(),
-			sources: createModuleSources(runtimeHost),
+			sources: createModuleSources(),
 		},
 	);
 	expect(found.toSorted()).toEqual(['../server/who.ts', 'host']);
@@ -110,7 +109,7 @@ test('a package is read once for a whole build, and again only when a workspace 
 	const app = join(root, 'app');
 	const packages = new Map();
 	const targets = new Map();
-	const sources = createModuleSources(runtimeHost);
+	const sources = createModuleSources();
 	const ask = async (source: string) => {
 		const resolved: string[] = [];
 		const watched: string[] = [];
@@ -154,7 +153,7 @@ test('app modules many imports share are resolved once, and again when one is ed
 		'lib/shared.ts': "import './a.ts';\nimport './env.ts';\n",
 	});
 	const targets = new Map();
-	const sources = createModuleSources(runtimeHost);
+	const sources = createModuleSources();
 	const save = async (file: string, text: string) => {
 		await writeFile(join(root, file), text);
 		sources.changed(join(root, file));

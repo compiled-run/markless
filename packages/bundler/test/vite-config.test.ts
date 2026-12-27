@@ -45,10 +45,10 @@ describe('Vite config integration', () => {
 		},
 	);
 
-	test('pre-bundles the resume entries emitted code imports on the dev server', () => {
+	test('pre-bundles the resume entries emitted code imports on the dev server', async () => {
 		const plugin = getMarklessPlugin();
 		const config: UserConfig = { root: installedCoreRoot('installed') };
-		callConfig(plugin, config, { command: 'serve' });
+		await callConfig(plugin, config, { command: 'serve' });
 
 		expect(config.optimizeDeps?.include).toEqual([
 			RESUME_ENTRY_SPECIFIER,
@@ -56,13 +56,13 @@ describe('Vite config integration', () => {
 		]);
 	});
 
-	test('keeps a consumer optimizeDeps include and does not duplicate an entry', () => {
+	test('keeps a consumer optimizeDeps include and does not duplicate an entry', async () => {
 		const plugin = getMarklessPlugin();
 		const config: UserConfig = {
 			root: installedCoreRoot('installed-consumer'),
 			optimizeDeps: { include: ['some-dep', RESUME_ENTRY_SPECIFIER] },
 		};
-		callConfig(plugin, config, { command: 'serve' });
+		await callConfig(plugin, config, { command: 'serve' });
 
 		expect(config.optimizeDeps?.include).toEqual([
 			'some-dep',
@@ -71,21 +71,21 @@ describe('Vite config integration', () => {
 		]);
 	});
 
-	test('serves a linked @markless/core from source instead of pre-bundling it', () => {
+	test('serves a linked @markless/core from source instead of pre-bundling it', async () => {
 		const plugin = getMarklessPlugin();
 		const config: UserConfig = { root: linkedCoreRoot('linked') };
-		callConfig(plugin, config, { command: 'serve' });
+		await callConfig(plugin, config, { command: 'serve' });
 
 		expect(config.optimizeDeps).toBeUndefined();
 	});
 
-	test('pre-bundles a linked @markless/core when the consumer preserves symlinks', () => {
+	test('pre-bundles a linked @markless/core when the consumer preserves symlinks', async () => {
 		const plugin = getMarklessPlugin();
 		const config: UserConfig = {
 			root: linkedCoreRoot('linked-preserve'),
 			resolve: { preserveSymlinks: true },
 		};
-		callConfig(plugin, config, { command: 'serve' });
+		await callConfig(plugin, config, { command: 'serve' });
 
 		expect(config.optimizeDeps?.include).toEqual([
 			RESUME_ENTRY_SPECIFIER,
@@ -93,7 +93,7 @@ describe('Vite config integration', () => {
 		]);
 	});
 
-	test('keeps a dependency that ships Markless source out of the dev pre-bundle', () => {
+	test('keeps a dependency that ships Markless source out of the dev pre-bundle', async () => {
 		const plugin = getMarklessPlugin();
 		const root = installedCoreRoot('installed-ships-source');
 		writeFileSync(
@@ -106,7 +106,7 @@ describe('Vite config integration', () => {
 			JSON.stringify({ name: '@acme/kit', publishConfig: { marklessShipsSource: true } }),
 		);
 		const config: UserConfig = { root };
-		callConfig(plugin, config, { command: 'serve' });
+		await callConfig(plugin, config, { command: 'serve' });
 
 		expect(config.optimizeDeps?.exclude).toEqual(['@acme/kit']);
 	});

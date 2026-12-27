@@ -221,15 +221,15 @@ function appWith(
 const SHIPS_SOURCE = { publishConfig: { marklessShipsSource: true }, exports: './src/index.ts' };
 
 describe('excludeSourceShippedDeps', () => {
-	test('excludes a dependency that declares it ships Markless source', () => {
+	test('excludes a dependency that declares it ships Markless source', async () => {
 		const config: UserConfig = {
 			root: appWith('ships-flat', { '@acme/kit': SHIPS_SOURCE, destr: {} }),
 		};
-		excludeSourceShippedDeps(config);
+		await excludeSourceShippedDeps(config);
 		expect(config.optimizeDeps?.exclude).toEqual(['@acme/kit']);
 	});
 
-	test('reads the declaration through a pnpm store link and from devDependencies', () => {
+	test('reads the declaration through a pnpm store link and from devDependencies', async () => {
 		const config: UserConfig = {
 			root: appWith(
 				'ships-pnpm',
@@ -237,11 +237,11 @@ describe('excludeSourceShippedDeps', () => {
 				{ layout: 'pnpm', dev: ['widgets-src'] },
 			),
 		};
-		excludeSourceShippedDeps(config);
+		await excludeSourceShippedDeps(config);
 		expect(config.optimizeDeps?.exclude).toEqual(['widgets-src']);
 	});
 
-	test('excludes a source-shipping dependency of a source-shipping dependency', () => {
+	test('excludes a source-shipping dependency of a source-shipping dependency', async () => {
 		const root = appWith('ships-nested', {
 			'@acme/kit': { ...SHIPS_SOURCE, dependencies: { '@acme/parts': '1.0.0' } },
 		});
@@ -252,33 +252,33 @@ describe('excludeSourceShippedDeps', () => {
 			JSON.stringify({ name: '@acme/parts', ...SHIPS_SOURCE }),
 		);
 		const config: UserConfig = { root };
-		excludeSourceShippedDeps(config);
+		await excludeSourceShippedDeps(config);
 		expect(config.optimizeDeps?.exclude).toEqual(['@acme/kit', '@acme/parts']);
 	});
 
-	test('keeps a consumer exclude and does not duplicate an entry', () => {
+	test('keeps a consumer exclude and does not duplicate an entry', async () => {
 		const config: UserConfig = {
 			root: appWith('ships-consumer', { '@acme/kit': SHIPS_SOURCE }),
 			optimizeDeps: { exclude: ['other', '@acme/kit'] },
 		};
-		excludeSourceShippedDeps(config);
+		await excludeSourceShippedDeps(config);
 		expect(config.optimizeDeps?.exclude).toEqual(['other', '@acme/kit']);
 	});
 
-	test('leaves optimizeDeps untouched when no dependency ships source', () => {
+	test('leaves optimizeDeps untouched when no dependency ships source', async () => {
 		const config: UserConfig = { root: appWith('ships-none', { destr: {} }) };
-		excludeSourceShippedDeps(config);
+		await excludeSourceShippedDeps(config);
 		expect(config.optimizeDeps).toBeUndefined();
 	});
 
-	test('skips a dependency that is named but not installed', () => {
+	test('skips a dependency that is named but not installed', async () => {
 		const root = appWith('ships-missing', {});
 		writeFileSync(
 			join(root, 'package.json'),
 			JSON.stringify({ dependencies: { ghost: '1.0.0' } }),
 		);
 		const config: UserConfig = { root };
-		excludeSourceShippedDeps(config);
+		await excludeSourceShippedDeps(config);
 		expect(config.optimizeDeps).toBeUndefined();
 	});
 });
@@ -291,16 +291,16 @@ describe('runtimeFunctionSpecifiers', () => {
 		return pathToFileURL(join(directory, name, 'index.js')).href;
 	};
 
-	test('names each built runtime function module through @markless/core', () => {
+	test('names each built runtime function module through @markless/core', async () => {
 		const entry = webPackage('web-dist', ['instance-scope.js', 'instance-scope.d.ts', 'row-mint.js']);
-		expect(runtimeFunctionSpecifiers(entry).sort()).toEqual([
+		expect((await runtimeFunctionSpecifiers(entry)).sort()).toEqual([
 			'@markless/core > @markless/web/fns/instance-scope',
 			'@markless/core > @markless/web/fns/row-mint',
 		]);
 	});
 
-	test('names nothing for a source checkout, which the dev server serves as it is', () => {
-		expect(runtimeFunctionSpecifiers(webPackage('web-src', ['instance-scope.ts']))).toEqual([]);
+	test('names nothing for a source checkout, which the dev server serves as it is', async () => {
+		expect(await runtimeFunctionSpecifiers(webPackage('web-src', ['instance-scope.ts']))).toEqual([]);
 	});
 
 	test('keeps the nested form only while @markless/core is installed', () => {

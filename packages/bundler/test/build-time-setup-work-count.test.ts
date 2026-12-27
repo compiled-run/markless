@@ -15,7 +15,6 @@ import { unpackStoredValue } from '../src/build-time-setup/stored-setup-runtime.
 import { WORK_COUNT_EXPORT, workCountExport } from '../src/build-time-setup/work-count.ts';
 import type { LinkResolveContext } from '../src/link-driver.ts';
 import { createModuleSources } from '../src/module-sources.ts';
-import { runtimeHost } from '../src/runtime-host.ts';
 import { packedCircles } from './fixtures/work-count/packing.ts';
 import { settledRope } from './fixtures/work-count/rope.ts';
 import { relaxedPoints } from './fixtures/work-count/stipple.ts';
@@ -31,7 +30,7 @@ const options = {
 	publicDir,
 	workDir: join(app, 'work'),
 	display: (path: string) => path,
-	sources: createModuleSources(runtimeHost),
+	sources: createModuleSources(),
 };
 
 // Resolves as a build does for these fixtures: relative files, and packages from the importer's own node_modules.
