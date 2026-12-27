@@ -106,7 +106,7 @@ export default function AccordionPractice({ platform }: { readonly platform: str
    .practice-trigger:focus { background: var(--marker-wash); }
    .practice-trigger:focus-visible {
    	outline-offset: -0.375rem;
-   	box-shadow: var(--focus-gap-inside) !important;
+   	--focus-gap: var(--focus-gap-inside);
    }
    .practice-trigger > svg { flex: none; transition: transform 140ms ease-out; }
    .practice-trigger[aria-expanded='true'] > svg { transform: rotate(180deg); }

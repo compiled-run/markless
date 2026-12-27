@@ -87,7 +87,7 @@ export default function CollapsibleBasic() @{
 
 			.trigger:focus-visible {
 				outline-offset: -0.375rem;
-				box-shadow: var(--focus-gap-inside) !important;
+				--focus-gap: var(--focus-gap-inside);
 			}
 
 			.trigger:disabled {

@@ -115,7 +115,7 @@ export default function ModeSelect({ mode }: { readonly mode: Mode }) @{
 			}
 			.mode-select-item:focus-visible {
 				outline-offset: -0.375rem;
-				box-shadow: var(--focus-gap-inside) !important;
+				--focus-gap: var(--focus-gap-inside);
 			}
 
 			.mode-select-item[ui-selected]:focus {

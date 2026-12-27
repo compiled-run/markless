@@ -151,7 +151,7 @@ export default function UrlPicker() @{
 
 			.row:focus-visible {
 				outline-offset: -0.375rem;
-				box-shadow: var(--focus-gap-inside) !important;
+				--focus-gap: var(--focus-gap-inside);
 			}
 
 			.files {

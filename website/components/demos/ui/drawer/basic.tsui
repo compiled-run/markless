@@ -122,7 +122,7 @@ export default function DrawerBasic() @{
 			.sheet:focus-visible {
 				outline: var(--focus-line);
 				outline-offset: -0.375rem;
-				box-shadow: var(--focus-gap-inside) !important;
+				box-shadow: var(--focus-gap-inside);
 			}
 
 			.icon {

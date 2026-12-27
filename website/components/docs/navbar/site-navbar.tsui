@@ -275,7 +275,7 @@ function NavDropdown({ panel, pathname }: { readonly panel: NavPanel; readonly p
 
 			.nav-trigger:focus-visible {
 				outline-offset: -0.375rem;
-				box-shadow: var(--focus-gap-inside) !important;
+				--focus-gap: var(--focus-gap-inside);
 				border-radius: 8px;
 			}
 

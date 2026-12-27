@@ -331,7 +331,7 @@ export default function ExplorerAnatomy() @{
 			}
 
 			.lines,
-			.code-edit:focus-visible { outline-offset: -0.375rem; box-shadow: var(--focus-gap-inside) !important; }
+			.code-edit:focus-visible { outline-offset: -0.375rem; --focus-gap: var(--focus-gap-inside); }
 			.code-edit {
 				margin: 0;
 				padding: 0;

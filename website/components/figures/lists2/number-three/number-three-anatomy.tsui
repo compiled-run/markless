@@ -269,8 +269,8 @@ export default function NumberThreeAnatomy() @{
 			}
 
 			.number-three:focus {
-				outline: none !important;
-				box-shadow: none !important;
+				--focus-line: none;
+				--focus-gap: none;
 			}
 
 			.scene {
@@ -427,7 +427,7 @@ export default function NumberThreeAnatomy() @{
 
 			.grip:focus-visible {
 				outline-offset: -0.375rem;
-				box-shadow: var(--focus-gap-inside) !important;
+				--focus-gap: var(--focus-gap-inside);
 				border-radius: 6px;
 			}
 
