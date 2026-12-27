@@ -297,6 +297,18 @@ export const errorCodes: Readonly<
 		allow: false,
 		load: () => import('./entries/MARKLESS_BLOCK_SIBLING_NODES.ts'),
 	},
+	MARKLESS_BODY_CHANGE_NOT_REPEATED: {
+		description:
+			'The component changes a value in a statement the browser cannot run again, so the value can show without that change.',
+		internal: false,
+		guide: true,
+		before: true,
+		example: true,
+		why: true,
+		suggestion: false,
+		allow: true,
+		load: () => import('./entries/MARKLESS_BODY_CHANGE_NOT_REPEATED.ts'),
+	},
 	MARKLESS_BRANCH_ARM_EMPTY: {
 		description: 'A Markless runtime error from @markless/web.',
 		internal: true,

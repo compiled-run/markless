@@ -2,8 +2,8 @@
 import type { ErrorIndex } from './types.ts';
 
 export const errorIndex: ErrorIndex = {
-	total: 382,
-	guided: 72,
+	total: 383,
+	guided: 73,
 	groups: [
 		{
 			area: 'state',
@@ -1594,6 +1594,14 @@ export const errorIndex: ErrorIndex = {
 					kind: 'build error',
 					guided: true,
 					words: 'a server env value reaches the browser markless_server_in_browser code the browser loads reads a server env value or imports an env file.',
+				},
+				{
+					code: 'MARKLESS_BODY_CHANGE_NOT_REPEATED',
+					title: 'A value can show without a later change',
+					chip: 'warning',
+					kind: 'compile warning',
+					guided: true,
+					words: 'a value can show without a later change markless_body_change_not_repeated the component changes a value in a statement the browser cannot run again, so the value can show without that change.',
 				},
 				{
 					code: 'MARKLESS_CONTROL_FLOW_SPELLING',

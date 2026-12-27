@@ -167,6 +167,7 @@ export const TITLES: Readonly<Record<string, string>> = {
 	MARKLESS_COMPONENT_IMPORT_CYCLE: 'Two files render each other',
 	MARKLESS_COMPUTED_READ_CALLED: 'A computed() is called like a function',
 	MARKLESS_TEMPLATE_EXPRESSION_STATIC: 'This text never updates',
+	MARKLESS_BODY_CHANGE_NOT_REPEATED: 'A value can show without a later change',
 	MARKLESS_PARSE_ERROR: 'A .tsui file does not parse',
 	MARKLESS_IMPORT_NOT_FOUND: 'An import leads to no file',
 	MARKLESS_TSRX_FILE_UNSUPPORTED: 'A file still ends in .tsrx',

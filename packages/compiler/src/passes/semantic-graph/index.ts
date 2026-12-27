@@ -137,7 +137,7 @@ import {
 } from './types.ts';
 import { collectSemanticMarkup, componentStyleScopeClass } from './collect-markup.ts';
 import { moduleIdOf } from '../../module-id.ts';
-import { inlineNestedTemplateLocals } from './render-local-inline.ts';
+import { inlineNestedTemplateLocals, reportShownChangesNotRepeated } from './render-local-inline.ts';
 import { collectComponentsWithoutBlock } from './component-without-block.ts';
 import { collectDirectEvalDiagnostics } from './direct-eval.ts';
 import { collectMarkupInCode, holdsMarkup } from './markup-in-code.ts';
@@ -283,6 +283,7 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 		collectComponentProps(componentFunction, state);
 		collectDirectSharedReferences(component, state);
 		walk(block, state);
+		reportShownChangesNotRepeated(component, state);
 		bodyStatementReads.push(...collectBodyStatementReads(component, state));
 		graph.diagnostics.push(
 			...collectDirectEvalDiagnostics({
