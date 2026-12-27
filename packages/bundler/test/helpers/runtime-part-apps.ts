@@ -33,6 +33,17 @@ export function App() @{
 }
 `;
 
+export const cancelling = `import { state } from '@markless/core';
+
+export function App() @{
+	let open = state(false);
+	<main>
+		<button onClick={() => (open = true)}>open</button>
+		@if (open) { <form action="/seat" onSubmit={(event) => event.preventDefault()}><button>take</button></form> }
+	</main>
+}
+`;
+
 export const page = (key: string) => `import { state } from '@markless/core';
 
 export function App() @{

@@ -3875,6 +3875,8 @@ export type RuntimeDemandMapArtifact = {
 	readonly unbuiltRows?: true;
 	/** The components of this module with an `@if` arm that the browser renders and that can root a component with `shared()` state: where a caller hands one a value it follows, the flip must still reach the page's graph; absent otherwise. */
 	readonly armWidgets?: ReadonlyArray<string>;
+	/** An `@if`, a `@try` or a row of this module, or of one it renders, holds a handler that cancels an event which can lose the page, so a page the browser draws must be found from its root at the press; absent otherwise. */
+	readonly blockCancels?: true;
 	/** Component rows whose list only props decide: `map` holds in place of this one while no caller changes the props `owners` name, which the build checks across every caller. Only the build-time pack planner reads it; absent otherwise. */
 	readonly propDecidedRows?: {
 		readonly owners: ReadonlyArray<{ readonly componentName: string; readonly props: ReadonlyArray<string> }>;
