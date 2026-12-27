@@ -1,6 +1,6 @@
 import type { CallReachResult } from '@markless/compiler';
 import { sha256Hex } from '../content-hash.ts';
-import { callReachWithFacts, isScript } from '../hooks/call-reach.ts';
+import { callReachWithFacts } from '../hooks/call-reach.ts';
 import type { LinkResolveContext } from '../link-driver.ts';
 import type { ModuleSources } from '../module-sources.ts';
 import { TSRX_SOURCE_FILE } from '../virtual-ids.ts';
@@ -30,13 +30,14 @@ const hashByText = new WeakMap<Promise<string | undefined>, Promise<string>>();
 
 // Many calls reach the same modules; a module's text is one promise until it changes, so its hash is worked out once.
 function moduleHash(context: object, sources: ModuleSources, module: string): Promise<string> {
-	// A file that is not script is no module of the build's own, and one that is not text fails the run it is part of.
-	if (!isScript(module)) return sha256Hex(sources.host.readText(module) ?? '');
 	const text = sources.textOf(context, module);
 	let hash = hashByText.get(text);
-	if (!hash) hashByText.set(text, (hash = text.then((read) => sha256Hex(read ?? ''))));
+	if (!hash) hashByText.set(text, (hash = text.then((read) => sha256Hex(read ?? ''), unreadable)));
 	return hash;
 }
+
+// A file that is not text, such as an image, fails the run it is part of.
+const unreadable = () => sha256Hex('');
 
 export function setupCallLabel(call: SetupCall, place: string): string {
 	const name = 'local' in call ? call.local.name : call.exportName;

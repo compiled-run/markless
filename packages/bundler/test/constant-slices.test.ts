@@ -7,8 +7,8 @@ import {
 	constantSlicesPlugin,
 	narrowConstantImports,
 } from '../src/constant-slices.ts';
+import { bundledFile } from '../src/bundled-file.ts';
 import { createModuleSources } from '../src/module-sources.ts';
-import { runtimeHost } from '../src/runtime-host.ts';
 
 const dir = mkdtempSync(join(tmpdir(), 'markless-constant-slices-'));
 const dataFile = join(dir, 'drawing.ts');
@@ -20,7 +20,7 @@ export const later = Date.now();
 `,
 );
 const resolve = async (specifier: string) => (specifier === './drawing.ts' ? dataFile : null);
-const readText = async (file: string) => runtimeHost.readText(file);
+const readText = (file: string) => bundledFile(file, 'text');
 
 test('a module that reads slices of an imported constant imports those slices alone', async () => {
 	const narrowed = await narrowConstantImports(
@@ -101,7 +101,7 @@ test('a slice bigger than the chunk size warning limit loads as its parts, each 
 		bigFile,
 		`export const art = { views: [{ ink: '${'a'.repeat(800)}' }, { ink: '${'b'.repeat(800)}' }], note: 'x' };\n`,
 	);
-	const plugin = constantSlicesPlugin(createModuleSources(runtimeHost));
+	const plugin = constantSlicesPlugin(createModuleSources());
 	const load = (plugin.load as { handler: (id: string) => Promise<string> }).handler;
 	const context = {
 		addWatchFile() {},
@@ -119,7 +119,7 @@ test('a slice bigger than the chunk size warning limit loads as its parts, each 
 test('the full render data a client render loads is narrowed too', () => {
 	const filter = (plugin: ReturnType<typeof constantSlicesPlugin>) =>
 		(plugin.transform as { filter: { id: RegExp } }).filter.id;
-	const id = filter(constantSlicesPlugin(createModuleSources(runtimeHost)));
+	const id = filter(constantSlicesPlugin(createModuleSources()));
 	expect(id.test('/app/components/figure.tsui?markless-render-data')).toBe(true);
 	expect(id.test('/app/components/figure.tsui?markless-render-data&markless-served')).toBe(true);
 	expect(id.test('/app/components/figure.tsui?markless-symbols')).toBe(false);

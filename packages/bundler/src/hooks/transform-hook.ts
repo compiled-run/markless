@@ -283,7 +283,8 @@ function refuseMissingImports(
 		filename: source,
 		source: code,
 		root: ctx.getRoot(),
-		host: ctx.sources.host,
+		listFiles: ctx.listFiles,
+		isFile: ctx.isFile,
 		specifiers: [
 			...moduleImports.flatMap((entry) => (entry.typeOnly ? [] : [entry.source])),
 			// Imports for effect alone bind no name; a stylesheet that was not found keeps its specifier.
