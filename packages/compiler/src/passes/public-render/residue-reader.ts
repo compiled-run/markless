@@ -17,6 +17,7 @@ import {
 	sharedInstanceVisibleFrom,
 } from '../semantic-graph/collect-shared.ts';
 import { moduleSemantics } from '../semantic-graph/shared-ast.ts';
+import { propsRestSignature } from '../semantic-graph/spread-event-guard.ts';
 import {
 	componentEdgesFor,
 	componentPropNames,
@@ -1064,9 +1065,15 @@ export function emitClientResidueReader(
 		bound.add(binding.name);
 		lines.push(`const ${binding.name}=${CONTEXT}.read(${JSON.stringify(binding.id)});`);
 	}
+	const rest = componentAst?.params[0]?.type === 'ObjectPattern' ? propsRestSignature(componentAst) : undefined;
 	for (const propName of componentPropNames(componentAst)) {
 		if (bound.has(propName) || !reads(propName)) continue;
 		bound.add(propName);
+		if (propName === rest?.restName) {
+			const taken = [...rest.destructuredNames].map((name, at) => `${JSON.stringify(name)}:_${String(at)},`);
+			lines.push(`const ${propName}=(({${taken.join('')}...rest})=>rest)(${CONTEXT}.read("prop:props")??{});`);
+			continue;
+		}
 		lines.push(`const ${propName}=${CONTEXT}.read(${JSON.stringify(`prop:${propName}`)});`);
 	}
 	lines.push(
