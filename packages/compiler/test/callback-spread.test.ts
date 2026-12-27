@@ -186,17 +186,29 @@ test('a value or checked a consumer passes through a spread is updated as the pr
 test.each([
 	['a textarea', '<textarea {...rest} />', 'value'],
 	['a select', '<select {...rest}><option value="a">A</option></select>', 'selected'],
+	['a select of several', '<select {...rest} multiple><option>A</option></select>', 'selected'],
 ])('%s shows the value of a spread in its content, and still follows it', async (_, tag, name) => {
 	const result = await compileTsrxModule({ filename: 'src/Page.tsui', source: field(tag), symbols: [] });
 	const chunk = result.semanticGraph.markup.chunks.find((candidate) => candidate.componentName === 'Field');
 	expect(chunk?.slots).toEqual([
 		expect.objectContaining({ kind: 'text' }),
-		expect.objectContaining({ kind: 'spread-attributes', excludeNames: ['label', 'value'], showsValue: true }),
+		expect.objectContaining({ kind: 'spread-attributes', excludeNames: expect.arrayContaining(['label', 'value']), showsValue: true }),
 		expect.objectContaining({ kind: 'attribute', name }),
 	]);
 	expect(result.protocolView.domUpdates).toContainEqual(
 		expect.objectContaining({ hostNodeId: 'c0:h1', target: { kind: 'property', name: 'value' } }),
 	);
+});
+
+test('a select with one plain option shows it whatever a spread gives, so it carries nothing to choose with', async () => {
+	const result = await compileTsrxModule({ filename: 'src/Page.tsui', source: field('<select {...rest}><option>{label}</option></select>'), symbols: [] });
+	const chunk = result.semanticGraph.markup.chunks.find((candidate) => candidate.componentName === 'Field');
+	expect(chunk?.slots.map((slot) => slot.kind)).toEqual(['text', 'spread-attributes', 'text']);
+	expect(result.protocolView.domUpdates.filter((update) => update.hostNodeId === 'c0:h1').map((update) => update.target)).toEqual([
+		{ kind: 'property', name: 'checked' },
+		{ kind: 'attribute', name: 'title' },
+	]);
+	expect(result.publicRenderModule.componentDefinitions.find((entry) => entry.name === 'Field')?.residueReaderSource ?? '').not.toContain('rest');
 });
 
 test('a value written on the element wins over one in its spread', async () => {

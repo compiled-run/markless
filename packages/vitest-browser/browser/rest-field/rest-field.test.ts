@@ -34,6 +34,13 @@ for (const mode of ['SSR', 'CSR'] as const) {
 		await expect.poll(() => field('pick').value).toBe('Zed');
 	});
 
+	test(`${mode}: a select with one option shows it, and follows its text`, async () => {
+		const { field, set } = await open();
+		expect(field('one').value).toBe('B');
+		await set();
+		await expect.poll(() => field('one').value).toBe('Zed');
+	});
+
 	test(`${mode}: a checkbox given its state through ...rest follows it after a press`, async () => {
 		const { field, set } = await open();
 		expect(field('check').checked).toBe(false);

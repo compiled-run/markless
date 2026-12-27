@@ -21,6 +21,12 @@ function Pick({ label, ...rest }: Rest) @{
 	</label>
 }
 
+function One({ label, ...rest }: Rest) @{
+	<select {...rest}>
+		<option>{label}</option>
+	</select>
+}
+
 function Card({ 'data-kind': kind, label: name, ...rest }: { readonly 'data-kind': string; readonly label: string; readonly [name: string]: unknown }) @{
 	<p data-card class={rest.big ? 'big' : 'small'}>{kind + name + String(rest.title)}</p>
 }
@@ -33,6 +39,7 @@ export default function RestFieldPage() @{
 		<Field label="Text" data-case="field" value={text} />
 		<Area label="Area" data-case="area" value={text} />
 		<Pick label="Pick" data-case="pick" value={text} />
+		<One label={text} data-case="one" value={text} />
 		<Field label="On" data-case="check" type="checkbox" checked={on} />
 		<Area label="Empty" data-case="empty" title={text} />
 		<Card data-kind="k" label="l" big={true} title={text} />

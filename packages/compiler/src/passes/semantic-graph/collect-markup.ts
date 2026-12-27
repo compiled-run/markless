@@ -734,11 +734,16 @@ function emitNode(
 	let textareaValue: JSXAttribute | null = null;
 	// Nor does a select's name its option: a spread leaves the value of either to its content.
 	const tag = tagName.toLowerCase();
+	const showsOnlyOption =
+		tag === 'select' &&
+		!(NATIVE_FACTS && context.nativeFacts) &&
+		!declaredAttributeNames.includes('multiple') &&
+		holdsOnePlainOption(node);
 	const showsSpreadValue =
 		!(NATIVE_FACTS && context.nativeFacts) &&
 		spreadCount === 1 &&
 		!declaredAttributeNames.includes('value') &&
-		(tag === 'select' ||
+		((tag === 'select' && !showsOnlyOption) ||
 			(tag === 'textarea' && node.children.every((child) => isIgnorableStaticTextNode(child))));
 	let spreadValue: Extract<MarkupValue, { readonly source: string }> | null = null;
 	const ownedGlobalEvents = globalEventOwnerValue(elementAttributes);
@@ -765,7 +770,8 @@ function emitNode(
 				spreadClassResidue = memberResidue(residue, 'class');
 				if (spreadClassResidue && !excludeNames.includes('class')) excludeNames.push('class');
 			}
-			if (showsSpreadValue && !excludeNames.includes('value')) {
+			if (showsOnlyOption && !excludeNames.includes('value')) excludeNames.push('value');
+			else if (showsSpreadValue && !excludeNames.includes('value')) {
 				const value = memberResidue(residue, 'value');
 				if (value) {
 					excludeNames.push('value');
@@ -1068,6 +1074,18 @@ const residueValue = (
 	readsRow: residue.kind !== 'graph-read',
 	...(repeat ? { itemName: repeat.itemName } : {}),
 });
+
+// A select with nothing else to show shows its only option, whatever value it is given. Written while that option's
+// text is still the old one, the value would leave the select blank.
+function holdsOnePlainOption(select: JSXElement): boolean {
+	const [option, ...others] = select.children.filter((child) => !isIgnorableStaticTextNode(child));
+	return (
+		others.length === 0 &&
+		option?.type === 'JSXElement' &&
+		getElementTagName(option) === 'option' &&
+		option.openingElement.attributes.length === 0
+	);
+}
 
 // HTML names an option by its value attribute, else by its text with whitespace stripped and collapsed.
 function optionValue(
