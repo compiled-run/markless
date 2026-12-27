@@ -26,6 +26,14 @@ test('a same-pack namespace object is built on first read, once', () => {
 	expect(next).toContain('({ lazy_exports:lazy_exports$namespace() })');
 });
 
+test('a class field and a computed member name read the namespace through its getter', () => {
+	const code =
+		'import { __exportAll } from "./runtime.js";\nvar lazy_exports = __exportAll({ key: () => "k" });\nexport class Holder { all = lazy_exports; [lazy_exports.key] = 1; lazy_exports = 2; }';
+	expect(apply(code)).toContain(
+		'class Holder { all = lazy_exports$namespace(); [lazy_exports$namespace().key] = 1; lazy_exports = 2; }',
+	);
+});
+
 test('a namespace re-exported inside another namespace is read through its own getter', () => {
 	const code =
 		'import { __exportAll } from "./runtime.js";\nvar a_exports = __exportAll({ kind: () => kind });\nvar kind = "a";\nvar index_exports = __exportAll({ A: () => a_exports });\nexport const load = () => Object.values(index_exports);';

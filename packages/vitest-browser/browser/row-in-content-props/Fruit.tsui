@@ -1,0 +1,12 @@
+import { computed, state } from '@markless/core';
+import Pick from './Pick.tsui';
+
+export default function Fruit({ id }: { readonly id: string }) @{
+	let count = state(id.length);
+	const price = computed(() => `${count} each`);
+
+	<li>
+		<Pick id={id} price={price} />
+		<button type="button" class="more" onClick={() => count++}>More</button>
+	</li>
+}

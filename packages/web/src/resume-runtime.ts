@@ -397,7 +397,8 @@ export function createResumeRuntime(
 				: undefined,
 			asyncBoundaryWiring: () => asyncBoundaryWiring?.(),
 			registerArmBranches: async (boundaryId, records, armLists, armComputed) => {
-				const branches = await loadBranchRuntime();
+				// An @if the wiring's own first flush opens would otherwise wait for that flush.
+				const branches = branchRuntime ?? (await loadBranchRuntime());
 				if (branchesHaveArmBehaviors(records)) await loadBehaviorRuntime();
 				for (const hostNodeId of await branches.registerArmBranches(boundaryId, records as never, armLists, armComputed))
 					await behaviorRuntime?.activateBehaviors(hostNodeId, { flush: false });
