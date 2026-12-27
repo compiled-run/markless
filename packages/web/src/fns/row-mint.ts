@@ -70,6 +70,43 @@ export function renderEmptyArm(
 	return nodes;
 }
 
+/** Where the first row goes when no row stays. Between two texts, an emptied list leaves the mark that a list served empty has. */
+export function firstRowPlace(
+	parent: ResumeDomElement,
+	{ rowStartOffset, rowEndOffset, textBeside }: ResumeKeyedRepeatRecord,
+	last: ResumeDomNode | undefined,
+): ResumeDomNode | undefined {
+	if (!textBeside) return undefined;
+	if (last) {
+		let next = (last as Linked).nextSibling;
+		// A served row that is an @if leaves together with the comment that ends it.
+		if (next?.nodeType === 8 && next.data?.startsWith('/')) next = next.nextSibling;
+		if (textBeside !== 'around' || next?.nodeType !== 3) return next ?? undefined;
+		const mark = (parent as MarkedParent).ownerDocument.createComment('');
+		(parent as MarkedParent).insertBefore(mark, next);
+		return mark;
+	}
+	const nodes = pageNodes(parent);
+	let at = nodes.length;
+	if (rowEndOffset === undefined) {
+		if (textBeside === 'around') return undefined;
+		const before = nodes.filter((node) => node.nodeType === 1)[(rowStartOffset ?? 0) - 1];
+		return nodes[before ? nodes.indexOf(before) + 1 : 0];
+	}
+	for (let left = rowEndOffset; at--; ) {
+		const { nodeType } = nodes[at]!;
+		if (nodeType === 1 && left-- > 0) continue;
+		if (left <= 0 && nodeType !== 3) break;
+	}
+	return nodes[textBeside === 'around' ? at : at + 1];
+}
+
+type Linked = ResumeDomNode & { readonly data?: string; readonly nextSibling?: Linked | null };
+type MarkedParent = ResumeDomElement & {
+	readonly ownerDocument: { readonly createComment: (data: string) => ResumeDomNode };
+	readonly insertBefore: (node: ResumeDomNode, before: ResumeDomNode) => unknown;
+};
+
 // The server painted the arm without markers, so its nodes are found by matching the arm's own markup at the row span.
 export function servedEmptyArm(
 	parent: ResumeDomElement,

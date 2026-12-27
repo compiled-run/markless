@@ -377,6 +377,7 @@ function repeatRecord(
 		...(rowRange ? { rowRange: true as const } : {}),
 		...(rowStartOffset === 0 ? {} : { rowStartOffset }),
 		...(typeof rowEndOffset === 'number' ? { rowEndOffset } : {}),
+		...(slot?.textBeside ? { textBeside: slot.textBeside } : {}),
 		...(parent ? { parentPath: relativePath(parent.coordinate.path) } : {}),
 		...(classWrites.length > 0 ? { classWrites } : {}),
 		...(eventControls.length > 0 ? { eventControls } : {}),

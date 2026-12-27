@@ -40,6 +40,7 @@ import {
 	servedEmptyArm,
 	shownRowGraph,
 	slotValue,
+	firstRowPlace,
 	writeAttribute,
 	type RowMintGraph,
 	type RowRangeWrap,
@@ -165,6 +166,7 @@ export type RowComponentMintApi = {
 	readonly releaseRows: (rows: ReadonlyArray<ResumeRowRoot>, staying: ReadonlySet<ResumeRowRoot>) => void;
 	readonly renderEmptyArm: typeof renderEmptyArm;
 	readonly servedEmptyArm: typeof servedEmptyArm;
+	readonly firstRowPlace: typeof firstRowPlace;
 	readonly focusPath: typeof focusPath;
 	readonly refocus: typeof refocus;
 	readonly patchRow: typeof patchRow;
@@ -269,6 +271,7 @@ export function marklessRowComponentMint(
 		},
 		renderEmptyArm,
 		servedEmptyArm,
+		firstRowPlace,
 		focusPath,
 		patchRow,
 		refocus,

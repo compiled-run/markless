@@ -1241,6 +1241,11 @@ function runShape(node: Node): HostChildShape {
 	return projectsChildren(node) ? 'hole' : hostChildShape(node);
 }
 
+export function isTextChild(node: Node): boolean {
+	const shape = runShape(node);
+	return shape === 'text' || shape === 'hole';
+}
+
 export function isTextSeparator(node: Node): boolean {
 	return textSeparators.has(node);
 }

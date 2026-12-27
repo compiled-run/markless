@@ -2498,6 +2498,8 @@ export type SemanticMarkupSlot = SemanticMarkupLocatedSlot &
 				readonly repeatId: string;
 				readonly rowTemplateId: string;
 				readonly emptyTemplateId?: string;
+				/** Text follows the list, alone or with text in front of the list too. */
+				readonly textBeside?: 'after' | 'around';
 		  }
 		| {
 				readonly kind: 'async';
@@ -2767,6 +2769,7 @@ export type RenderDataRepeat = {
 	readonly rowStartOffset?: number | 'unknown';
 	// Set only when the start is unknown: how many element children of the parent follow the rows.
 	readonly rowEndOffset?: number;
+	readonly textBeside?: 'after' | 'around';
 	readonly parentPath?: ReadonlyArray<number>;
 	readonly classWrites?: ReadonlyArray<PublicRenderPlanClassWrite>;
 	readonly eventControls?: ReadonlyArray<PublicRenderPlanEventControl>;

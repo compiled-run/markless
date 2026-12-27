@@ -518,7 +518,13 @@ function applyKeyedRepeatRowOrder(
 	)
 		return;
 	// Every attach and detach is reported to the pinned census, or later indexes shift.
-	const census = censusRoot(parent);
+	const census = censusRoot(parent),
+		staying = new Set(nextRows),
+		lastStaying = currentRows.findLast((row) => staying.has(row)),
+		// Asked while the rows that leave still show where they stood.
+		place = lastStaying
+			? undefined
+			: mint?.firstRowPlace?.(parent, repeat, currentNodes.at(-1) ?? arm.nodes.at(-1));
 	if (arm.mounted && nextRows.length > 0 && arm.nodes.length > 0) {
 		for (const node of arm.nodes) mutableParent.removeChild?.(node);
 		if (census) spliceDomOrderCensus(census, arm.nodes, []);
@@ -526,8 +532,7 @@ function applyKeyedRepeatRowOrder(
 		arm.nodes = [];
 	}
 	// A key that left returns as a fresh row where one can be built; the old row keeps its parent for an in-flight dispatch.
-	const staying = new Set(nextRows),
-		leaving = asyncPlanes.dropRows && new Set(currentRows.filter((rowRoot) => !staying.has(rowRoot)));
+	const leaving = asyncPlanes.dropRows && new Set(currentRows.filter((rowRoot) => !staying.has(rowRoot)));
 	if (leaving?.size)
 		asyncPlanes.dropRows!(
 			graph,
@@ -553,9 +558,9 @@ function applyKeyedRepeatRowOrder(
 			mutableParent.removeChild?.(rowRoot);
 			(rowRoot as DisposedRepeatRow).__marklessRowParent = parent;
 		}
-	const lastStaying = currentRows.findLast((row) => staying.has(row));
 	const anchor =
 		rangeEnd ??
+		place ??
 		rowsAnchor(parent, repeat, lastStaying && rowNodes(lastStaying).at(-1)) ??
 		// Counted from the start, the elements past the offset are a ranged row's own.
 		(repeat.rowRange && repeat.rowEndOffset === undefined
@@ -593,7 +598,8 @@ function applyKeyedRepeatRowOrder(
 }
 // Rows counted from the start go right after the last row or the elements before them, ahead of an @if after them.
 function rowsAnchor(parent: ResumeDomElement, repeat: ResumeKeyedRepeatRecord, last?: ResumeDomNode) {
-	if (repeat.rowEndOffset !== undefined) return;
+	if (repeat.rowEndOffset !== undefined)
+		return (repeat.textBeside && (last as Sibling)?.nextSibling) || undefined;
 	const offset = rowsFrom(parent, repeat);
 	let node = (last ?? elementChildren(parent)[offset - 1]) as Sibling | null | undefined;
 	node = node ? node.nextSibling : (pageNodes(parent)[0] as Sibling | undefined);
