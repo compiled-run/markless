@@ -610,7 +610,8 @@ function servedAsRendered(
 	if (template?.branchSlots?.length || template?.componentName) return false;
 	const slots = [...(template?.textSlots ?? []), ...(template?.attributeSlots ?? [])];
 	if (slots.some((slot) => !('itemPath' in slot))) return false;
-	return !!record.collectionGraphNodeId && unchangedInBrowser(graph, record.collectionGraphNodeId);
+	const reads = [record.collectionGraphNodeId, ...(record.enclosingRow?.collection?.reads ?? []).map((read) => read.graphNodeId)];
+	return reads.every((graphNodeId) => !!graphNodeId && unchangedInBrowser(graph, graphNodeId));
 }
 
 // A state no write in its component reaches, or a value derived only from such values and props.
