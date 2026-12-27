@@ -1,4 +1,4 @@
-import { marklessControlWriteHeld, marklessShownInControl } from '../control-edit-hold.ts';
+import { marklessControlWriteHeld, written } from '../control-edit-hold.ts';
 import type { FieldEvent } from './field-capture.ts';
 
 type WritingGraph = Partial<
@@ -35,7 +35,7 @@ export function marklessFieldFollows<Context extends FollowingContext>(
 		waiting = false;
 		// Edited or painted since, or half of a number or a date, which reads as no value yet.
 		if (field[property] !== typed || later() || field.validity?.badInput) return;
-		const shown = marklessShownInControl(field, property) ?? '';
+		const shown = shownIn(field, property) ?? '';
 		if (reads(property, typed, shown, number)) return;
 		if (!marklessControlWriteHeld(field, { name: property, value: shown }))
 			(field as { [name in 'value' | 'checked']: unknown })[property] = shown;
@@ -52,6 +52,12 @@ export function marklessFieldFollows<Context extends FollowingContext>(
 			return result;
 		};
 	return { ...context, graph: following };
+}
+
+// What a flush last wrote to the field, or else what it was drawn with.
+function shownIn(field: HTMLInputElement, property: 'value' | 'checked'): unknown {
+	const last = written.get(field);
+	return last?.has(property) ? last.get(property) : field[property === 'value' ? 'defaultValue' : 'defaultChecked'];
 }
 
 // `1.` and `1.0` are ways to type the number 1, so they stay.

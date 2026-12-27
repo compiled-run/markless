@@ -177,8 +177,15 @@ export function writesFieldAsTyped(semantic: ModuleSemantics, target: number): b
 	if (parent?.type !== 'AssignmentExpression' || parent.left !== node || parent.operator !== '=') return false;
 	const isFieldProperty = ({ key, computed }: { readonly key: Node; readonly computed: boolean }) =>
 		(FIELD_PROPERTIES as ReadonlyArray<string>).includes(staticKey(key, computed) ?? '');
+	const text = (part: Node) => semantic.source.slice(part.start, part.end);
+	// A toggle always changes its state, so the page paints it.
+	const flipped = unwrapTypeAssertion(parent.right);
+	if (flipped?.type === 'UnaryExpression' && flipped.operator === '!' && text(flipped.argument) === text(parent.left)) return true;
 	const asTyped = (value: Node | null | undefined): boolean => {
 		const read = unwrapTypeAssertion(value);
+		if (read?.type === 'ChainExpression') return asTyped(read.expression);
+		// A field always has a value, so what stands after `??` is never stored.
+		if (read?.type === 'LogicalExpression' && read.operator === '??') return asTyped(read.left);
 		if (read?.type === 'CallExpression')
 			return (
 				read.callee.type === 'Identifier' &&

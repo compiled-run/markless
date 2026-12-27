@@ -66,7 +66,7 @@ function noRelease(): void {}
 const arrived = new WeakMap<object, ControlLike>();
 const unread = new WeakMap<ControlLike, Set<object>>();
 // What each control last took from a flush, which tells a person's edit from an event that replays nothing.
-const written = new WeakMap<ControlLike, Map<string, unknown>>();
+export const written = new WeakMap<object, Map<string, unknown>>();
 
 export function marklessNoteArrivingControlEdits(event: {
 	readonly type?: string;
@@ -77,14 +77,6 @@ export function marklessNoteArrivingControlEdits(event: {
 	arrived.set(event, element);
 	unread.set(element, (unread.get(element) ?? new Set()).add(event));
 	return () => marklessControlEditsRead(event);
-}
-
-/** What the page last showed in a control: what a flush wrote, or else what it was drawn with. */
-export function marklessShownInControl(control: object, name: 'value' | 'checked'): unknown {
-	const last = written.get(control as ControlLike);
-	return last?.has(name)
-		? last.get(name)
-		: (control as ControlLike)[name === 'value' ? 'defaultValue' : 'defaultChecked'];
 }
 
 export function marklessControlEditsRead(event: object): void {
