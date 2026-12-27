@@ -2205,6 +2205,8 @@ function renderChunkParts(
 				continue;
 			}
 			if (slot.kind === 'repeat') {
+				// List ids count up per module, so an imported child's id would name one of this module's lists.
+				if (child?.imported) return refuse(`<${child.componentName}> shows a list`);
 				const repeat = renderData.repeats.find(
 					(candidate) => candidate.repeatId === slot.repeatId,
 				);
@@ -6219,6 +6221,7 @@ const EVENT_SCALAR_LEAF_MARKER = ' scalar leaf marker: context.graph.update({ ';
 const FIELD_AT_EVENT_FN = 'marklessFieldAtEvent';
 const SUBMIT_ONCE_FN = 'marklessSubmitOnce';
 const NOTE_FIELD_WRITES_FN = 'marklessNoteFieldWrites';
+const FIELD_FOLLOWS_FN = 'marklessFieldFollows';
 
 /** The one import a scalar-leaf module carries. */
 const EVENT_SCALAR_WRITE_IMPORT: SemanticModuleImport = {
@@ -6492,6 +6495,15 @@ export function buildEventHandlerEmission(
 						}),
 					]
 				: []),
+			...(symbol.kind === 'event-handler' && symbol.fieldFollows
+				? [
+						moduleImportNode({
+							kind: 'named' as const,
+							localName: FIELD_FOLLOWS_FN,
+							source: '@markless/web/fns/field-follows',
+						}),
+					]
+				: []),
 			...(symbol.notesFieldWrites
 				? [
 						moduleImportNode({
@@ -6737,6 +6749,14 @@ function wrappedHandlerFunctionNode(
 	if (!symbol.seesFieldAtEvent && !submitsOnce)
 		return eventHandlerFunctionNode(name, isAsync, statements, symbol);
 	const context = identifierNode('context');
+	const follows = symbol.kind === 'event-handler' ? symbol.fieldFollows : undefined;
+	const followed = follows
+		? callNode(identifierNode(FIELD_FOLLOWS_FN), [
+				context,
+				literalNode(follows.property),
+				jsonValueNode(follows.graphNodeIds),
+			])
+		: context;
 	const handler = b.ArrowFunctionExpression({
 		async: isAsync,
 		params: [context],
@@ -6745,8 +6765,8 @@ function wrappedHandlerFunctionNode(
 	const atEvent = symbol.seesFieldAtEvent
 		? callNode(identifierNode(FIELD_AT_EVENT_FN), [
 				symbol.notesFieldWrites
-					? callNode(identifierNode(NOTE_FIELD_WRITES_FN), [context])
-					: context,
+					? callNode(identifierNode(NOTE_FIELD_WRITES_FN), [followed])
+					: followed,
 				handler,
 			])
 		: undefined;
