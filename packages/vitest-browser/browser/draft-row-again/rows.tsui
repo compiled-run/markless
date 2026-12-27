@@ -1,0 +1,16 @@
+import { desk } from './desk.tsui';
+import Spot from './spot.tsui';
+
+export default function Page() @{
+	const store = desk();
+
+	<main>
+		<button data-begin onClick={() => store.begin('line 3')}>begin</button>
+		<button data-other onClick={() => store.begin('line 9')}>other</button>
+		<button data-drop onClick={() => store.drop()}>drop</button>
+		<button data-leave onClick={() => store.leave()}>leave</button>
+		<div>
+			@for (const spot of store.spots; key spot.key) { <div><Spot spot={spot} /></div> }
+		</div>
+	</main>
+}
