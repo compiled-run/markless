@@ -1,4 +1,5 @@
 import { PROTOCOL_GLOBAL_EVENT_OWNER_ATTRIBUTE } from '@markless/serializer/protocol-global-events';
+import { protocolTextMark } from '@markless/serializer';
 import {
 	ENUMERATED_BOOLEAN_ATTRIBUTE,
 	marklessAttributeValue as attributeText,
@@ -74,6 +75,7 @@ import {
 	type StyleObjectLowering,
 } from './style-object.ts';
 import { componentMarkupRoot } from '../public-render/component-markup-root.ts';
+import { hostChildren, isTextSeparator, textMark } from './collect-elements.ts';
 import { collectStyleScopes, takesStyleScopeClass } from '../public-render/style-scopes.ts';
 import { PROJECTION_PROP_NAME } from '../public-render/shared-seed-pass.ts';
 import { propsRestSignature } from './spread-event-guard.ts';
@@ -330,9 +332,28 @@ function escapeStyleText(text: string): string {
 	return text.replace(/<(?=[a-z/!?])/gi, '\\3c ');
 }
 
-function appendText(builder: ChunkBuilder, path: ReadonlyArray<number>, text: string): void {
+/** Writes fixed text and answers how many child nodes it adds: right after other fixed text the parser reads both as one. */
+function appendText(builder: ChunkBuilder, path: ReadonlyArray<number>, text: string): 0 | 1 {
 	const start = writtenTo(builder);
 	append(builder, builder.inStyle ? escapeStyleText(text) : escapeHtml(text));
+	const before = builder.pieces.at(-1);
+	if (
+		typeof before === 'object' &&
+		'value' in before &&
+		!before.value &&
+		before.end.staticIndex === start.staticIndex &&
+		before.end.offset === start.offset
+	) {
+		builder.pieces[builder.pieces.length - 1] = {
+			...before,
+			source: `${before.source}+${JSON.stringify(text)}`,
+			end: writtenTo(builder),
+		};
+		const own = NATIVE_FACTS ? builder.texts?.pop() : undefined;
+		if (own) builder.texts!.push({ ...own, text: own.text + text });
+		return 0;
+	}
+	if (NATIVE_FACTS) builder.texts?.push({ coordinate: { kind: 'child-index', path }, text });
 	builder.pieces.push({
 		index: path.at(-1)!,
 		value: false,
@@ -340,6 +361,7 @@ function appendText(builder: ChunkBuilder, path: ReadonlyArray<number>, text: st
 		start,
 		end: writtenTo(builder),
 	});
+	return 1;
 }
 
 // The runs of text in an element whose children are all written.
@@ -416,7 +438,10 @@ function emitTextSlot(
 		builder,
 		{
 			kind: 'text',
-			residue,
+			residue:
+				raw && context.inDetachedContent && residue.kind === 'graph-read'
+					? { ...residue, textOnly: true as const }
+					: residue,
 			...(raw ? { raw: true } : builder.inStyle ? { inStyle: true } : {}),
 			...(NATIVE_FACTS && context.nativeFacts
 				? {
@@ -464,6 +489,12 @@ function emitNode(
 	context: CollectionContext,
 	repeat: { readonly id: string; readonly itemName: string } | null,
 ): number {
+	if (isTextSeparator(node)) {
+		append(builder, protocolTextMark(textMark(node)));
+		builder.pieces.push('other');
+		return 1;
+	}
+
 	// The parser wraps the first of several sibling elements in a block as a statement.
 	if (node.type === 'ExpressionStatement') {
 		return node.expression.type.startsWith('JSX')
@@ -478,17 +509,13 @@ function emitNode(
 	if (isStaticTextNode(node)) {
 		const text = staticTextValue(node);
 		if (!text) return 0;
-		appendText(builder, path, text);
-		if (NATIVE_FACTS) builder.texts?.push({ coordinate: { kind: 'child-index', path }, text });
-		return 1;
+		return appendText(builder, path, text);
 	}
 
 	const literal = context.foldedTexts.get(node) ?? literalContainerText(node);
 	if (literal !== null) {
 		if (!literal) return 0;
-		appendText(builder, path, literal);
-		if (NATIVE_FACTS) builder.texts?.push({ coordinate: { kind: 'child-index', path }, text: literal });
-		return 1;
+		return appendText(builder, path, literal);
 	}
 
 	if (node.type === 'JSXExpressionContainer')
@@ -630,7 +657,7 @@ function emitNode(
 		const edge = context.graph.componentEdges.find(
 			(candidate) => candidate.sourceSpan?.start === span?.start,
 		);
-		const projected = node.children.filter((child) => !isIgnorableStaticTextNode(child));
+		const projected = hostChildren(node).filter((child) => !isIgnorableStaticTextNode(child));
 		const projectionChunkId =
 			projected.length > 0
 				? `projection:${edge?.id ?? `${tagName}:${span?.start ?? 0}`}`
@@ -862,7 +889,7 @@ function emitNode(
 		const slotCount = builder.slots.length;
 		const siblings = builder.pieces;
 		builder.pieces = [];
-		const nodes = emitNodes(node.children, [...path, 0], builder, context, repeat);
+		const nodes = emitNodes(hostChildren(node), [...path, 0], builder, context, repeat);
 		const runs =
 			builder.kind === 'repeat-row' && builder.pieces.length === nodes
 				? textRunsOf(builder.pieces, path)
