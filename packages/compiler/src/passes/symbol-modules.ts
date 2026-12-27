@@ -228,7 +228,8 @@ export function callerOpenedBranches(
 	readonly symbolIds: ReadonlySet<string>;
 	readonly armChunks: ReadonlyArray<RenderDataArtifact['chunks'][number]>;
 } {
-	if (!input.source?.changingProps) return { symbolIds: new Set(), armChunks: [] };
+	const changing = input.source?.changingProps;
+	if (!changing || (changing !== true && Object.keys(changing).length === 0)) return { symbolIds: new Set(), armChunks: [] };
 	const opened = renderBranchArms(
 		input as SymbolModulesInput,
 		asyncComputedGraphNodeIds(input.semanticGraph),

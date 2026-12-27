@@ -291,7 +291,11 @@ export function createRuntimeDemandMap(
 	input: RuntimeDemandInput,
 	demandClass: RuntimeDemandClass,
 ): RuntimeDemandMapArtifact {
-	const map = demandMapOf(input, demandClass);
+	// The start code installs one row loader for the page, so every list there that builds rows loads this one.
+	const rowStandIns = (input.protocolView.keyedRepeats ?? []).some(drawsRowArms)
+		? { rowStandIns: [{ replaces: ROW_COMPONENT_MINT[0]!, loads: ROW_ARM_MINT[0]! }] }
+		: {};
+	const map = { ...demandMapOf(input, demandClass), ...rowStandIns };
 	const { owners, view } = propDecidedRows(input);
 	if (owners.length === 0) return map;
 	const served = demandMapOf({ ...input, protocolView: view }, demandClass);
@@ -302,7 +306,11 @@ export function createRuntimeDemandMap(
 		...map,
 		propDecidedRows: {
 			owners,
-			map: { ...served, unknownRecordModuleIds: unique([...served.unknownRecordModuleIds, ...unasked]) },
+			map: {
+				...served,
+				unknownRecordModuleIds: unique([...served.unknownRecordModuleIds, ...unasked]),
+				...rowStandIns,
+			},
 		},
 	};
 }

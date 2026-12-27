@@ -55,6 +55,8 @@ export function undemandedRuntimeModules(input: {
 		])
 			for (const id of entry.runtimeModuleIds) demanded.add(id);
 	}
+	for (const { replaces, loads } of maps.flatMap((map) => map!.rowStandIns ?? []))
+		if (demanded.has(replaces)) demanded.add(loads);
 	if (!fullDispatch || (unlisted && !capabilitiesEnumerated)) return new Set();
 	const undemanded = new Set<string>();
 	for (const moduleId of input.moduleIds) {

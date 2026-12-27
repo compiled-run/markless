@@ -7,7 +7,6 @@ import type {
 	SemanticMarkupSlot,
 } from '../artifacts.ts';
 import { propsDeciding } from '../artifact-helpers/prop-deciders.ts';
-import { childConstructReach, type ConstructReachInput } from './construct-reach.ts';
 import {
 	childPartMints,
 	constantInBrowser,
@@ -58,29 +57,7 @@ export type RowChunkPlanInput = RowMintInput & {
 	readonly servedRowsOnly?: true;
 };
 
-/** Whether an @if or @switch stands in a row's markup below its own ones: inside one of them, or inside a component the row renders. */
-export function holdsInnerBranch(input: ConstructReachInput, rowChunkId: string): boolean {
-	const chunkOf = (id: string | undefined) => input.chunks.find((candidate) => candidate.id === id);
-	const seen = new Set<string>();
-	const holds = (id: string | undefined, top: boolean): boolean => {
-		if (!id || seen.has(id)) return false;
-		seen.add(id);
-		return (chunkOf(id)?.slots ?? []).some((slot) => {
-			if (slot.kind === 'branch') return !top || slot.armTemplateIds.some((arm) => holds(arm, false));
-			if (slot.kind !== 'child-component') return false;
-			const edge = input.componentEdges.find((candidate) => candidate.id === slot.componentEdgeId);
-			return (
-				holds(slot.projectionChunkId, false) ||
-				(edge?.importSource
-					? childConstructReach(input, edge, slot.childTemplateId, new Set()) === 'branches'
-					: holds(slot.childTemplateId, false))
-			);
-		});
-	};
-	return holds(rowChunkId, true);
-}
-
-/** Whether the browser changes an @if in the row while the rest of the row stays. */
+/** Whether the browser changes a part of the row, such as an @if in it, while the rest of the row stays. */
 export const drawsRowArms = (row: {
 	readonly rowTemplate?: RowTemplate;
 	readonly rowComponent?: { readonly swapsContent?: true };

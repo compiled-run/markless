@@ -49,7 +49,9 @@ export function App() @{
 }
 `;
 
-async function build(root: string, sources: Readonly<Record<string, string>> = {}) {
+const PLACED_ARM = 'marklessPlacedBranchArm(';
+
+async function build(root: string, sources: Readonly<Record<string, string>> = {}, shipped = PLACED_ARM) {
 	const directory = await realpath(await mkdtemp(join(tmpdir(), 'markless-prop-decided-build-')));
 	roots.push(directory);
 	await mkdir(join(directory, 'src'), { recursive: true });
@@ -63,7 +65,7 @@ async function build(root: string, sources: Readonly<Record<string, string>> = {
 	);
 	for (const [file, source] of Object.entries({ ...files, ...sources, 'root.tsui': root }))
 		await writeFile(join(directory, 'src', file), source);
-	// Whether each client pass shipped the flip that renders a prop-decided arm.
+	// Whether each client pass shipped the named code: the flip that renders a prop-decided arm unless a test asks for other.
 	const passes: boolean[] = [];
 	const watch: Plugin = {
 		name: 'client-passes',
@@ -74,7 +76,7 @@ async function build(root: string, sources: Readonly<Record<string, string>> = {
 			handler(_options, bundle) {
 				passes.push(
 					Object.values(bundle).some(
-						(file) => file.type === 'chunk' && file.code.includes('marklessPlacedBranchArm('),
+						(file) => file.type === 'chunk' && file.code.includes(shipped),
 					),
 				);
 			},
@@ -190,4 +192,48 @@ test('a component none of whose changed props decide an @if compiles to the same
 	expect(await code({ Other: ['open'] })).toBe(alone);
 	expect(await code({ Panel: ['tone'] })).toBe(alone);
 	expect(await code({ Panel: ['open'] })).not.toBe(alone);
+});
+
+const lines = {
+	'lines.tsui': `import type { Line } from './line.ts';
+
+function Row({ line }: { readonly line: Line }) @{
+	<label><input />@if (line.missing) { <em>required</em> }</label>
+}
+
+export function Lines({ lines }: { readonly lines: readonly Line[] }) @{
+	<form>@for (const line of lines; key line.id) { <Row line={line} /> }</form>
+}
+`,
+	'line.ts': `export type Line = { readonly id: number; readonly missing: boolean };
+export const LINES: readonly Line[] = [{ id: 1, missing: true }];
+`,
+	'middle.tsui': `import type { Line } from './line.ts';
+import { Lines } from './lines.tsui';
+
+export function Middle({ all }: { readonly all: readonly Line[] }) @{
+	<div><Lines lines={all} /></div>
+}
+`,
+};
+const form = (body: string) => `import { state } from '@markless/core';
+${body.startsWith('<Middle') ? "import { Middle } from './middle.tsui'" : "import { Lines } from './lines.tsui'"};
+import { LINES } from './line.ts';
+
+export function App() @{
+	let lines = state([{ id: 1, missing: true }]);
+	<main>
+		<button onClick={() => { lines = lines.map((line) => ({ ...line, missing: !line.missing })); }}>flip</button>
+		${body}
+	</main>
+}
+`;
+
+test.each([
+	['a constant', '<Lines lines={LINES} />', false],
+	['a constant through another file', '<Middle all={LINES} />', false],
+	['state', '<Lines lines={lines} />', true],
+	['state through another file', '<Middle all={lines} />', true],
+])('rows that hold a field ship the code that keeps it only when a caller changes the list, in one client build: %s', async (_, body, ships) => {
+	expect(await build(form(body), lines, 'marklessRowArmMint(')).toEqual([ships]);
 });
