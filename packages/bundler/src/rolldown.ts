@@ -47,6 +47,7 @@ import type {
 	MarklessHookContext,
 } from './hooks/hook-context.ts';
 import { loadHook, resolveIdHook } from './hooks/resolve-load.ts';
+import { throwMissingImports } from './hooks/missing-imports.ts';
 import { resolvePageScript } from './hooks/script-rendered-exports.ts';
 import { transformHook } from './hooks/transform-hook.ts';
 import { fallbackImportedSource } from './link-driver.ts';
@@ -645,6 +646,10 @@ export {
 	marklessImportMapPath,
 	writeBuildFacts,
 } from './build/build-manifests.ts';
+/** The missing-import check over the real disk, for a plugin that compiles its own kind of page. */
+export const refuseMissingImports = (
+	importer: Omit<Parameters<typeof throwMissingImports>[0], 'host'>,
+): Promise<void> => throwMissingImports({ ...importer, host: runtimeHost });
 export { listFiles, readTextFiles, writeFiles } from './build/folder-files.ts';
 export {
 	MARKLESS_CHUNK_SPECIFIER_PREFIX,

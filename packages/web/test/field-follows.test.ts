@@ -1,0 +1,104 @@
+import { createRuntimeGraph } from '@markless/runtime';
+import { afterEach, expect, test } from 'vitest';
+import { savedEdits } from '../src/control-edit-hold.ts';
+import { applyDirectJournalEntries } from '../src/dom-journal-direct.ts';
+import { marklessFieldFollows } from '../src/fns/field-follows.ts';
+
+// A handler that writes the state its field shows puts the field right, also when the state stays as it was.
+
+afterEach(() => {
+	savedEdits.fields = undefined;
+	savedEdits.hold = undefined;
+});
+
+type Context = { readonly graph: { write(write: { graphNodeId: string; value: unknown }): unknown } };
+
+/** A field that shows `state:shown`, and one run of its handler after `text` was typed. */
+function page(start: unknown, field: { value: string; type?: string; validity?: { badInput: boolean } }) {
+	const control = { tagName: 'INPUT', type: 'text', defaultValue: String(start), ...field };
+	const graph = createRuntimeGraph({
+		cells: [
+			{ graphNodeId: 'state:shown', value: start },
+			{ graphNodeId: 'state:other', value: 0 },
+		],
+	});
+	graph.subscribe({
+		id: 'field',
+		graphNodeId: 'state:shown',
+		path: [],
+		run: (value) => ({ type: 'setProp', locator: 'field', name: 'value', value, graphNodeId: 'state:shown' }),
+	});
+	graph.subscribeJournal((entries) => void applyDirectJournalEntries(entries, () => control));
+	const handle = (event: object = {}) =>
+		marklessFieldFollows({ event: { target: control, ...event }, element: control, graph } as never, 'value', [
+			'state:shown',
+		]) as Context;
+	return { control, graph, handle };
+}
+const settled = () => new Promise((resolve) => setTimeout(resolve));
+const store = (context: Context, value: unknown, graphNodeId = 'state:shown') => context.graph.write({ graphNodeId, value });
+
+test('a write that leaves the state as it was puts the field back', async () => {
+	const { control, handle } = page('10', { value: '100' });
+	store(handle(), '10');
+	await settled();
+	expect(control.value).toBe('10');
+});
+
+test('it goes back to what was painted last, not to what the page was drawn with', async () => {
+	const { control, graph, handle } = page('a', { value: 'a' });
+	graph.write({ graphNodeId: 'state:shown', value: 'b' });
+	await settled();
+	control.value = 'b ';
+	store(handle(), 'b');
+	await settled();
+	expect(control.value).toBe('b');
+});
+
+test('a write after a wait counts too', async () => {
+	const { control, handle } = page('10', { value: '100' });
+	const context = handle();
+	await settled();
+	expect(control.value).toBe('100');
+	store(context, '10');
+	await settled();
+	expect(control.value).toBe('10');
+});
+
+test.each([
+	['nothing', () => {}],
+	['another state', (context: Context) => void store(context, 1, 'state:other')],
+])('what was typed stays when the handler writes %s', async (_, run) => {
+	const { control, handle } = page('10', { value: '100' });
+	run(handle());
+	await settled();
+	expect(control.value).toBe('100');
+});
+
+test('text typed since stays', async () => {
+	const { control, handle } = page('a', { value: 'a ' });
+	store(handle(), 'a');
+	control.value = 'a b';
+	await settled();
+	expect(control.value).toBe('a b');
+});
+
+test('text a later event of the same field carries stays', async () => {
+	const { control, handle } = page('a', { value: 'a b' });
+	store(handle({ __mF: { at: { value: 'a ' }, next: { at: { value: 'a b' } } } }), 'a');
+	await settled();
+	expect(control.value).toBe('a b');
+});
+
+test.each([
+	['text an input method is composing', 'a', { value: 'ab' }, { isComposing: true }],
+	['half a number', 5, { value: '', type: 'number', validity: { badInput: true } }, {}],
+	['another spelling of the number', 1, { value: '1.0', type: 'number' }, {}],
+	['another spelling of a number in a text field', 1, { value: '1.' }, {}],
+	['an empty field for no number', NaN, { value: '', type: 'number' }, {}],
+] as const)('%s stays', async (_, start, field, event) => {
+	const { control, handle } = page(start, field);
+	store(handle(event), start);
+	await settled();
+	expect(control.value).toBe(field.value);
+});

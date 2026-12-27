@@ -1044,7 +1044,12 @@ export default function LiveFeed() @{
 		callBuildStart(plugin, { cwd: '/workspace/app' });
 		await callTransform(plugin, source, filename);
 		const symbolId = `virtual:markless:symbol:${encodeURIComponent(filename)}:${encodeURIComponent('symbol:0')}`;
-		const symbolSource = (await callLoad(plugin, `\0${symbolId}`)) as string;
+		// In development a symbol module comes with the map to its written lines.
+		const { code: symbolSource, map } = (await callLoad(plugin, `\0${symbolId}`)) as {
+			code: string;
+			map: { sources: string[] };
+		};
+		expect(map.sources).toEqual([filename]);
 		const logSource = (await callLoad(plugin, '\0virtual:markless:dev-log')) as string;
 		const loggedId = `virtual:markless:symbol:${encodeURIComponent('src/App.tsui')}:${encodeURIComponent('symbol:0')}`;
 

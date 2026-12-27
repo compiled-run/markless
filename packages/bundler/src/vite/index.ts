@@ -84,6 +84,7 @@ import {
 	transformMarklessRequest,
 	viteEnvironmentName,
 } from './environment.ts';
+import { handlerFrames } from './handler-frames.ts';
 import { createViteHmr } from './hmr.ts';
 import { installDevRuntimeImportResolution } from './dev-runtime-imports.ts';
 import { buildTimeSetup, type BuildResultsFor } from '../build-time-setup/plugin.ts';
@@ -769,6 +770,7 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 		lateParts.plugin,
 		constantSlicesPlugin(sources),
 		setupAtBuildTime,
+		handlerFrames(viteEnvironmentName('client', options)),
 		{
 			name: 'markless:shared-render-data-reach',
 			// Ahead of Vite's own resolver, which would otherwise keep the route root in the id.

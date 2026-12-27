@@ -63,6 +63,7 @@ import { planServerModuleReach } from './passes/server-module-reach.ts';
 import { createTriggerGroups } from './passes/trigger-groups.ts';
 import { buildSemanticGraph } from './passes/semantic-graph/index.ts';
 import { branchElseSpellingParseDiagnostic } from './passes/semantic-graph/diagnostics.ts';
+import { unclosedBrace } from './js-ast.ts';
 import { createMutableSemanticGraphArtifact } from './passes/semantic-graph/types.ts';
 import { moduleIdOf } from './module-id.ts';
 import { lowerStateAccess } from './passes/state-lowering.ts';
@@ -775,17 +776,22 @@ function parseErrorDiagnostic(
 			parserMessage: message,
 		});
 	if (message.startsWith('TSUI2011')) return blockSiblingNodesDiagnostic(error, source);
-	const rule = templateRuleBroken(message, error, source);
+	const brace = unclosedBrace(source.source, source.filename);
+	const rule = brace ? unclosedBraceRule(brace) : templateRuleBroken(message, error, source);
 	return {
 		code: 'MARKLESS_PARSE_ERROR',
 		severity: 'error',
 		phase: 'parse',
 		title: rule?.title ?? 'TSUI parser rejected this source',
 		message: rule
-			? `${rule.message} (@markless/yuku reported: ${message})`
+			? brace
+				? rule.message
+				: `${rule.message} (@markless/yuku reported: ${message})`
 			: `@markless/yuku reported: ${message}`,
 		why: 'The source could not enter the Markless compiler because the @markless/yuku parser failed at phase parse. Markless preserves the parser message and adapts its source location into the compiler diagnostic.',
-		primarySpan: parserErrorSpan(error, source),
+		primarySpan: brace
+			? { filename: source.filename, start: brace.offset, end: brace.offset + 1 }
+			: parserErrorSpan(error, source),
 		passId: 'tsrx-semantic-graph',
 		artifactKeys: ['semanticGraph'],
 		suggestions: [
@@ -797,6 +803,13 @@ function parseErrorDiagnostic(
 		],
 		docsUrl: 'https://markless.dev/errors/MARKLESS_PARSE_ERROR',
 	};
+}
+
+function unclosedBraceRule(brace: NonNullable<ReturnType<typeof unclosedBrace>>) {
+	const fix = brace.attribute
+		? 'Add `}` where its value ends.'
+		: `Add \`}\` before \`${brace.closingTag}\`.`;
+	return { title: 'A `{` is never closed', message: `The \`{\` is never closed. ${fix}`, fix };
 }
 
 function parserErrorLine(error: SyntaxError, source: CompileTsrxModuleInput): number | null {

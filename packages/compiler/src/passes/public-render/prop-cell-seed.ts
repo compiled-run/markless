@@ -9,6 +9,7 @@ import { rowBoundNames } from '../semantic-graph/repeat-item-binding.ts';
 import { slotChunkIds } from '../semantic-graph/slot-chunks.ts';
 import { callerOpenedBranches } from '../symbol-modules.ts';
 import { componentDeriveGraphNodeIds, computedDependencyEdges } from './derive-set.ts';
+import { guardPropReads } from './guard-prop-reads.ts';
 import { PROJECTION_PROP_NAME } from './shared-seed-pass.ts';
 import { componentPropCellId } from './shared.ts';
 import { staticRowRepeats } from './static-rows.ts';
@@ -355,6 +356,7 @@ function moduleDerivedProps(input: PublicRenderModuleInput): ReadonlyMap<string,
 			...drawnRowPropReads(input, componentName),
 			...openedArmPropReads(input, componentName),
 			...collectionPropReads(input, componentName),
+			...guardPropReads(input, componentName),
 		]);
 	}
 	for (let grew = true; grew;) {

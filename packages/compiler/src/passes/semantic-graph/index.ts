@@ -148,6 +148,7 @@ import { componentsWithRejectingHandlers, keepRejectingChildCatches } from './re
 import {
 	collectAsyncInputBesideValueDiagnostics,
 	markBoundFieldWrites,
+	markFieldFollows,
 	markNotedFieldWrites,
 	markControlWrittenInputs,
 	collectManagedAriaBusyDiagnostics,
@@ -201,6 +202,7 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 		...(input.deviceTargetFacts ? { deviceTargetFacts: input.deviceTargetFacts } : {}),
 	});
 	state.walk = walk;
+	if (input.authoredPositions) graph.authoredTexts = {};
 	const withoutBlock = collectComponentsWithoutBlock(program, input.source, input.filename);
 	state.componentsWithoutBlock = withoutBlock.names;
 	graph.diagnostics.push(...withoutBlock.diagnostics);
@@ -381,6 +383,7 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 	});
 	collectMaybeAbsentElementHandles(graph, elementHandleFacts, childrenAlways);
 	if (state.target === 'web') markNotedFieldWrites(graph, state.hostParents, state.semantic);
+	if (state.target === 'web') markFieldFollows(graph, state.semantic);
 	// Needs the chunks, so it runs after them: a repeat inside a child's
 	// `{children}` renders into that child's markup, not the enclosing element of
 	// the tag that projected it.

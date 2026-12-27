@@ -206,15 +206,14 @@ export default function PagesTree() @{
 	}
 
 	function keys(event: KeyboardEvent) {
+		if (event.key !== 'Enter' && event.key !== ' ' && event.key !== 'F2' && event.key !== 'Delete' && event.key !== 'Backspace' && event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
 		if (!(event.currentTarget instanceof HTMLElement)) return;
 		const id = tree.IDS.find((one) => one === (event.currentTarget as HTMLElement).dataset.id);
 		if (!id || renaming) return;
 		const file = tree.fileById(files, id);
 		const out = event.key === 'Delete' || event.key === 'Backspace';
-		const step = event.key === 'ArrowRight' || event.key === 'ArrowLeft';
 		if (event.key === 'Enter' || event.key === ' ') press(id);
 		else if (event.key === 'F2') rename(id);
-		else if (!out && !step) return;
 		else {
 			const place = out ? 'loose' : tree.stepPlace(file.place, event.key === 'ArrowRight');
 			const spot = place === 'loose' ? tree.freeSpot(files) : { x: 0, y: 0 };
