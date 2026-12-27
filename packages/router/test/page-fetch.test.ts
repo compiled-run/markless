@@ -6,7 +6,9 @@ import { pageFetch, renderWithPageFetch } from '../src/vite/runtime/page-fetch.t
 
 const asked: { url: string; headers: Record<string, string> }[] = [];
 const host = {
-	pages: new AsyncLocalStorage<{ request: Request; url: URL } | undefined>(),
+	pages: new AsyncLocalStorage<
+		{ request: Request; url: URL; setCookies: readonly string[] } | undefined
+	>(),
 	serverFetch: async (url: string, init: RequestInit) => {
 		asked.push({ url, headers: Object.fromEntries(new Headers(init.headers)) });
 		if (url.endsWith('/nested'))
@@ -40,8 +42,10 @@ beforeEach(() => {
 
 const page = new URL('https://shop.test/orders/7');
 const request = new Request(page, { headers: { cookie: 'visitor=ann', 'x-internal': 'secret' } });
-const fromPage = async (address: string, init?: RequestInit) =>
-	(await renderWithPageFetch(host, request, page, () => pageFetch(address, init))).text();
+const fromPage = async (address: string, init?: RequestInit, setCookies: string[] = []) =>
+	(
+		await renderWithPageFetch(host, request, page, setCookies, () => pageFetch(address, init))
+	).text();
 
 test('a relative address is asked of this server with the visitor cookie and no other header of theirs', async () => {
 	expect(await fromPage('/api/todos')).toBe('own');
@@ -79,4 +83,17 @@ test('another origin gets an ordinary request without the visitor headers', asyn
 test('outside a page, in an endpoint too, a relative address is still refused', async () => {
 	await expect(pageFetch('/api/todos')).rejects.toThrow('Failed to parse URL');
 	expect(await fromPage('/nested')).toBe('refused');
+});
+
+test('the cookies middleware set on this answer go along, to this app only', async () => {
+	const set = ['cart=9; Path=/; HttpOnly'];
+	await fromPage('/api/cart', {}, set);
+	await fromPage('/away', {}, set);
+	await fromPage('/api/cart', { credentials: 'omit' }, set);
+	expect(asked.map(({ headers }) => headers.cookie)).toEqual([
+		'visitor=ann; cart=9',
+		'visitor=ann; cart=9',
+		undefined,
+	]);
+	expect(network.mock.calls.map(([, init]) => init?.headers)).toEqual([undefined]);
 });
