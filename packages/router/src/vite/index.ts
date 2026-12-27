@@ -116,6 +116,7 @@ import {
 	type CompressedAssetsState,
 } from './nitro-compressed-assets.ts';
 import { devWorkerGapPlugin } from './nitro-dev-worker-gap.ts';
+import { pageErrorsModule } from './nitro-page-errors.ts';
 import { removedHandlersPlugin } from './nitro-removed-handlers.ts';
 import { devServerModulesModule, devServerModulesPlugin } from './nitro-dev-server-modules.ts';
 import { devProxyPrecedencePlugin } from './nitro-dev-proxy.ts';
@@ -962,7 +963,7 @@ function createNitroConfig(
 				},
 				cloudflare,
 			),
-			...(isBuild ? [buildFileCacheModule()] : []),
+			...(isBuild ? [buildFileCacheModule(), pageErrorsModule()] : []),
 			pageServerHandlersModule(pageServerHandlers),
 			...(isBuild
 				? [

@@ -1,0 +1,28 @@
+import { computed, state } from '@markless/core';
+import { later } from './api.ts';
+import { Counter } from './parts.tsui';
+
+export default function TryPage() @{
+	let open = state(false);
+	let asked = state('a');
+	const answer = computed(async () => await later(asked));
+
+	<main>
+		<button type="button" data-open onClick={() => (open = !open)}>Open</button>
+		<button type="button" data-ask onClick={() => (asked = asked + 'a')}>Ask</button>
+		<Counter name="above" />
+		@try {
+			<div data-shown>
+				<p data-answer>{answer}</p>
+				<Counter name="beside" />
+				@if (open) {
+					<Counter name="inside" />
+				} @else {
+					<Counter name="closed" />
+				}
+			</div>
+		} @pending {
+			<p data-waiting>waiting</p>
+		}
+	</main>
+}

@@ -81,7 +81,7 @@ import {
 	type StyleObjectLowering,
 } from './style-object.ts';
 import { componentMarkupRoot } from '../public-render/component-markup-root.ts';
-import { hostChildren, isTextSeparator, textMark } from './collect-elements.ts';
+import { fragmentChildren, hostChildren, isTextSeparator, textMark } from './collect-elements.ts';
 import { collectStyleScopes, takesStyleScopeClass } from '../public-render/style-scopes.ts';
 import { PROJECTION_PROP_NAME } from '../public-render/shared-seed-pass.ts';
 import { propsRestSignature } from './spread-event-guard.ts';
@@ -535,7 +535,7 @@ function emitNode(
 	if (interpolated) return emitTextSlot(interpolated, path, builder, context, repeat);
 
 	if (node.type === 'JSXFragment')
-		return emitNodes(node.children, path, builder, context, repeat);
+		return emitNodes(fragmentChildren(node), path, builder, context, repeat);
 
 	if (node.type === 'JSXIfExpression') {
 		const folded = context.foldedIfs.get(node);
