@@ -84,11 +84,13 @@ test('the open page names the file that needs Node, how it was reached and what 
 		expect(text).toContain('fetch an API route');
 		expect(dev.output()).toContain('imports "node:fs/promises", a Node built-in module');
 
+		const reloaded = page.waitForEvent('load');
 		await writeFile(
 			join(root, 'lots.ts'),
 			'export const lotsLike = async (word: string): Promise<string[]> => [word];',
 		);
 		dev.changed(join(root, 'lots.ts'));
+		await reloaded;
 		await expect.poll(() => shown.count(), { timeout: 20_000 }).toBe(0);
 		await page.getByRole('button', { name: 'Chairs' }).click();
 		await page.getByText('chair', { exact: true }).waitFor();
