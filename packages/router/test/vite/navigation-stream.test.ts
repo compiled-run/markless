@@ -1,8 +1,10 @@
 import { cp, mkdir, mkdtemp, rm, symlink } from 'node:fs/promises';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'pathe';
 import { chromium, webkit, type Browser, type BrowserType, type Page } from '@playwright/test';
-import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, test, vi } from 'vitest';
 import { fragmentPageUrl } from '../../src/vite/fragment-navigation.ts';
 import { MARKLESS_ROUTER_RENDERED_EVENT } from '../../src/route-state.ts';
 import { startBuiltServer, type BuiltServer } from '../../../../scripts/test-utils/built-server.ts';
@@ -17,6 +19,23 @@ const packagesRoot = resolve(import.meta.dirname, '../../..');
 let root = '';
 let server: BuiltServer | undefined;
 
+// The server's data asks here before it is ready: 600 ms, or for as long as a test holds it.
+let held: Promise<void> | undefined;
+let releaseData = () => {};
+const holdData = () => {
+	held = new Promise((done) => {
+		releaseData = () => {
+			held = undefined;
+			done();
+		};
+	});
+};
+const gate = createServer(async (_, response) => {
+	await (held ?? new Promise((done) => setTimeout(done, 600)));
+	response.end();
+});
+afterEach(() => releaseData());
+
 beforeAll(async () => {
 	root = await mkdtemp(join(tmpdir(), 'markless-navigation-stream-app-'));
 	await cp(resolve(import.meta.dirname, '../fixtures/navigation-stream-app'), root, {
@@ -28,13 +47,19 @@ beforeAll(async () => {
 	await buildFixture({
 		root,
 	});
+	await new Promise<void>((done) => gate.listen(0, '127.0.0.1', done));
 	server = await startBuiltServer(join(root, '.output/server/index.mjs'), {
-		env: { PATH: process.env.PATH, HOST: '127.0.0.1' },
+		env: {
+			PATH: process.env.PATH,
+			HOST: '127.0.0.1',
+			SLOW_GATE: `http://127.0.0.1:${(gate.address() as AddressInfo).port}/`,
+		},
 	});
 }, 240_000);
 
 afterAll(async () => {
 	await server?.close();
+	gate.close();
 	if (root) await rm(root, { recursive: true, force: true });
 });
 
@@ -442,13 +467,15 @@ for (const [name, browserType] of [
 		for (const leave of ['link', 'back'] as const)
 			test(`leaving by ${leave} while the page's @try still streams never runs its recipe in the browser`, async () => {
 				const { page, errors, logs } = await open(browser, '/');
+				holdData();
 				await page.locator('[data-to-recipe]').click();
 				await landedOn(page, 'recipe');
 				await page.locator('[data-pending]').waitFor();
 				if (leave === 'link') await page.locator('[data-leave]').click();
 				else await page.goBack();
 				await landedOn(page, leave === 'link' ? 'quick' : 'start');
-				await page.waitForTimeout(900);
+				releaseData();
+				await page.waitForTimeout(300);
 				expect(logs.filter((line) => line.startsWith('slow() browser'))).toEqual([]);
 				expect(errors).toEqual([]);
 				await page.close();
@@ -456,6 +483,7 @@ for (const [name, browserType] of [
 
 		for (const arrival of ['landing', 'in-place arrival'] as const)
 			test(`after a click woke the page before its data streamed in (${arrival}), the streamed link still runs its handler`, async () => {
+				holdData();
 				const { page, errors } = await open(
 					browser,
 					arrival === 'landing' ? '/toggle' : '/',
@@ -466,8 +494,10 @@ for (const [name, browserType] of [
 					await landedOn(page, 'toggle');
 				}
 				await page.locator('[data-pending]').waitFor();
-				await page.locator('[data-wake]').click();
+				// Playwright's own click waits in WebKit until a page that is still streaming has loaded.
+				await page.locator('[data-wake]').evaluate((button) => (button as HTMLElement).click());
 				await expect.poll(() => page.locator('[data-wake]').textContent()).toBe('woke 1');
+				releaseData();
 				await page.locator('[data-answer]').waitFor();
 				await page.locator('[data-open]').click();
 				await expect.poll(() => page.locator('[data-open]').textContent()).toBe('Close');
