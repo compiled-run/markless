@@ -1226,6 +1226,7 @@ export function resumeModule(input: {
 			input.updateMoments === true,
 			!!input.compiledRecordsId,
 		),
+		{ holdsEdits: input.handlesEdits },
 	);
 	const fillsRecords = resumeContainerEvent.includes(`${FILL_COMPILED_RECORDS_EXPORT}(`);
 	const closureImports = [
@@ -1281,10 +1282,7 @@ export function resumeModule(input: {
 			: null,
 		input.hasIdleEvents ? emitIdleTriggerInstall() : null,
 		input.handlesEdits
-			? [
-					"import { installMarklessQueuedEdits } from '@markless/web/fns/queued-edits';",
-					'installMarklessQueuedEdits();',
-				].join('\n')
+			? "import { marklessNoteQueuedEdit } from '@markless/web/fns/queued-edits';"
 			: null,
 		input.followsPageUrl
 			? [
@@ -1392,7 +1390,10 @@ function emitBoundSymbolDescriptors(descriptors: BoundSymbolDescriptorMap): stri
 // `censusRepair: false` is for sources loaded where a bare import cannot resolve (data: URLs).
 export function emitQueuedResumeContainerEvent(
 	source: string,
-	{ censusRepair = true }: { readonly censusRepair?: boolean } = {},
+	{
+		censusRepair = true,
+		holdsEdits = false,
+	}: { readonly censusRepair?: boolean; readonly holdsEdits?: boolean } = {},
 ): string {
 	const implementation = source.replace(
 		'export async function resumeContainerEvent',
@@ -1426,11 +1427,13 @@ export function emitQueuedResumeContainerEvent(
 		'\t\t\tif (Object(event) === event) seen.set(event, eventTime);',
 		'\t\t\tlastEvent = event;',
 		'\t\t\tlastEventTime = eventTime;',
+		...(holdsEdits ? ['\t\t\tconst read = event && marklessNoteQueuedEdit(event);'] : []),
 		'\t\t\tlet release;',
 		'\t\t\tconst started = new Promise(resolve => release = resolve);',
 		'\t\t\tconst run = () => root.__mL === life ? (root.__marklessReleaseDispatch = release, handler(next)) : release();',
 		'\t\t\tdone = tail.then(run, run);',
 		'\t\t\tdone.then(release, release);',
+		...(holdsEdits ? ['\t\t\tif (read) done.then(read, read);'] : []),
 		'\t\t\ttail = started;',
 		'\t\t\treturn done;',
 		'\t\t};',

@@ -1,13 +1,12 @@
 import { expect, test } from 'vitest';
+import { emitQueuedResumeContainerEvent } from '../../bundler/src/source-module.ts';
 import {
 	marklessControlEditsRead,
 	marklessControlWriteHeld,
 	marklessNoteArrivingControlEdits,
 	marklessNoteControlEdits,
-	savedEdits,
 } from '../src/control-edit-hold.ts';
-import { CONTAINER_HANDLING_PROPERTY } from '../src/event-current-target.ts';
-import { installMarklessQueuedEdits } from '../src/fns/queued-edits.ts';
+import { marklessNoteQueuedEdit } from '../src/fns/queued-edits.ts';
 
 function field(value: string, defaultValue = '') {
 	return { tagName: 'INPUT', value, defaultValue };
@@ -60,57 +59,63 @@ test('releasing the event lets the write through', () => {
 	expect(marklessControlWriteHeld(input, { name: 'value', value: '' })).toBe(false);
 });
 
-installMarklessQueuedEdits();
-
-/** A served field with events its page has heard but not handed to the runtime yet. */
-function queuedOn(value: string, types: ReadonlyArray<string>) {
-	const handling = new Map<object, unknown>();
-	const input = { ...field(value), closest: () => ({ [CONTAINER_HANDLING_PROPERTY]: handling }) };
-	const events = types.map((type) => ({ type, target: input }));
-	for (const event of events) handling.set(event, []);
-	return { input, events };
+/** The event queue of a served page whose first press is still handled, and the handler's turn for what waits behind it. */
+function servedQueue() {
+	const source = emitQueuedResumeContainerEvent(
+		'export async function resumeContainerEvent(input) { return handle(input.event); }',
+		{ censusRepair: false, holdsEdits: true },
+	).replace('export function resumeContainerEvent', 'return function resumeContainerEvent');
+	let finish!: () => void;
+	const first = new Promise<void>((resolve) => (finish = resolve));
+	const press = { type: 'click', target: {}, timeStamp: 1 };
+	const handled: object[] = [];
+	const enter = new Function('handle', 'marklessNoteQueuedEdit', source)(
+		(event: object) => (event === press ? first : void handled.push(event)),
+		marklessNoteQueuedEdit,
+	) as (input: { root: object; event: object }) => Promise<void>;
+	const root = {};
+	let at = 1;
+	void enter({ root, event: press });
+	return {
+		handled,
+		finish,
+		queue: (type: string, target: object) => enter({ root, event: { type, target, timeStamp: ++at } }),
+	};
 }
+const emptied = { name: 'value', value: '' };
 
-test('text whose input event still waits in front of the runtime is held', () => {
-	const { input } = queuedOn('typed', ['input']);
+test('text whose input event waits behind the first press of a served page is held until its handler ran', async () => {
+	const page = servedQueue();
+	const input = field('typed');
+	const done = page.queue('input', input);
 
-	expect(marklessControlWriteHeld(input, { name: 'value', value: '' })).toBe(true);
+	expect(marklessControlWriteHeld(input, emptied)).toBe(true);
+	expect(page.handled).toEqual([]);
+	page.finish();
+	await done;
+	expect(page.handled).toHaveLength(1);
+	await Promise.resolve();
+	expect(marklessControlWriteHeld(input, emptied)).toBe(false);
 });
 
 test('the key press ahead of a waiting input event does not let a write through', () => {
-	const { input, events } = queuedOn('typed', ['keydown', 'input']);
-	const release = marklessNoteControlEdits(input, events[0]);
+	const page = servedQueue();
+	const input = field('typed');
+	void page.queue('keydown', input);
+	void page.queue('input', input);
+	const release = marklessNoteControlEdits(input, { type: 'keydown', target: input });
 
-	expect(marklessControlWriteHeld(input, { name: 'value', value: '' })).toBe(true);
-	release();
-});
-
-test('an input event the runtime has read holds nothing while its handler still waits', () => {
-	const { input, events } = queuedOn('typed', ['input']);
-	const release = marklessNoteControlEdits(input, events[0]);
-	marklessNoteArrivingControlEdits(events[0]!);
-	marklessControlEditsRead(events[0]!);
-
-	expect(marklessControlWriteHeld(input, { name: 'value', value: '' })).toBe(false);
+	expect(marklessControlWriteHeld(input, emptied)).toBe(true);
 	release();
 });
 
 test('a waiting event of another kind or of an untouched field holds nothing', () => {
-	expect(
-		marklessControlWriteHeld(queuedOn('typed', ['click']).input, { name: 'value', value: '' }),
-	).toBe(false);
-	expect(
-		marklessControlWriteHeld(queuedOn('', ['input']).input, { name: 'value', value: 'a' }),
-	).toBe(false);
-});
+	const page = servedQueue();
+	const typed = field('typed');
+	const untouched = field('');
+	void page.queue('click', typed);
+	void page.queue('input', untouched);
 
-test('the rule of handlers that read their field still decides when nothing waits, also when their code loads later', () => {
-	const asked: string[] = [];
-	savedEdits.lands = (_target, name) => (asked.push(name), false);
-	installMarklessQueuedEdits();
-
-	expect(marklessControlWriteHeld(field('a', 'a'), { name: 'value', value: 'b' })).toBe(true);
-	expect(asked).toEqual(['value']);
-	savedEdits.lands = undefined;
-	expect(marklessControlWriteHeld(field('a', 'a'), { name: 'value', value: 'b' })).toBe(false);
+	expect(marklessControlWriteHeld(typed, emptied)).toBe(false);
+	expect(marklessControlWriteHeld(untouched, { name: 'value', value: 'a' })).toBe(false);
 });
