@@ -1559,6 +1559,10 @@ export async function commitMintedRow(
 	for (const [hostNodeId, element] of deps.elementsByHostId)
 		if (gone.some((node) => node === element || (node as ResumeDomElement).contains?.(element)))
 			deps.disposeHost(hostNodeId);
+	// Content an author moved out of its row outlives it, still under the names this row takes.
+	for (const [hostNodeId, element] of elementsByHostId)
+		if ((deps.elementsByHostId.get(hostNodeId) ?? element) !== element) deps.disposeHost(hostNodeId);
+	const returning = rendered.state.computed.filter(({ async, graphNodeId }) => !async && deps.graph?.holds?.(graphNodeId));
 	await seedMintedGraphNodes(deps, rendered.state);
 	if (deps.graph) evaluatorModule?.marklessNoteMintedRow(deps.graph, row.rowSegment);
 	await mergeMintedWidgetRoots(deps, rendered.state, repeat, row.rowSegment);
@@ -1575,6 +1579,8 @@ export async function commitMintedRow(
 			comments: row.comments,
 		},
 	);
+	// Until the row's own @if was registered, the one it had before it left held these back.
+	for (const { graphNodeId } of returning) deps.graph!.read(graphNodeId, []);
 }
 
 type EnclosingWidgets = {
