@@ -110,6 +110,10 @@ export function secondSyncPolicyCancelDiagnostic(
 			message: `This ${stray.action}() for ${attributeName} is guarded by state that an earlier statement in the handler can change, and the cancels run before the handler does, so the guard would be read before that change.`,
 			fix: `Guard it with event fields only (\`if (${stray.eventParam}.key === 'ArrowUp') ${call}\`), or move it above the statement that changes the state.`,
 		},
+		'takes-typing': {
+			message: `This condition decides whether ${call} runs for ${attributeName}, but it cannot be read before the handler loads. Without it the cancel would also take keys people type, so a letter would never reach the field it is typed into.`,
+			fix: `Compare \`${stray.eventParam}.key\` with what the handler answers to first, and write the rest from modifier flags, state, props and constants, e.g. \`if (${stray.eventParam}.key !== 'b' || !${stray.eventParam}.metaKey) return;\`. Keep what a helper or the page decides in state.`,
+		},
 		'shadowed-event-name': {
 			message: `This ${stray.action}() for ${attributeName} is called on a \`${stray.eventParam}\` that a nested function, block or catch declares again, so the compiler cannot tell whether it is the event, and a cancel that is would run after the event has finished.`,
 			fix: `Rename the inner \`${stray.eventParam}\` so it no longer shares the event parameter's name, or cancel the event itself in a top-level statement, \`if (condition) ${call}\`.`,
@@ -151,6 +155,7 @@ export function extractSyncPolicy(
 const eventParameter = ({ params }: FunctionNode): string => getIdentifierName(params[0]) ?? 'event';
 
 export function uncoveredSyncPolicyCall(
+	attributeName: string,
 	node: Node | undefined,
 	state: Pick<WalkState, 'graph' | 'source' | 'currentComponentName'>,
 ): StraySyncPolicyCall | null {
@@ -160,6 +165,8 @@ export function uncoveredSyncPolicyCall(
 	const { body } = node;
 	const located = locateSyncPolicy(body, eventParam, state);
 	if (!located) return null;
+	if (located.looseTyping && /key/i.test(attributeName))
+		return { action: 'preventDefault', node: located.looseTyping, eventParam, reason: 'takes-typing' };
 
 	const covered = new Set(located.calls);
 	const stray = syncActionCallNodes(body, eventParam, ALL_SYNC_POLICY_ACTIONS).find(
@@ -276,12 +283,14 @@ type SyncPolicyLocation = {
 	readonly policy: SemanticSyncPolicy;
 	readonly calls: ReadonlyArray<Node>;
 	readonly refused: ReadonlyMap<Node, SyncPolicyRefusal>;
+	readonly looseTyping: Node | undefined;
 };
 
 export type SyncPolicyRefusal =
 	| 'unextractable-guard'
 	| 'guard-reads-written-state'
 	| 'not-a-guard'
+	| 'takes-typing'
 	| 'shadowed-event-name';
 
 type SyncPolicyScan = {
@@ -290,6 +299,10 @@ type SyncPolicyScan = {
 	readonly branches: SemanticSyncPolicyBranch[];
 	readonly calls: Node[];
 	readonly refused: Map<Node, SyncPolicyRefusal>;
+	/** The parts of the guards so far that no rule can hold. */
+	readonly leftOut: Node[];
+	/** The first of them behind a cancel that would then take a key people type. */
+	looseTyping?: Node;
 	mayHaveWritten: boolean;
 };
 
@@ -309,6 +322,7 @@ function locateSyncPolicy(
 		branches: [],
 		calls: [],
 		refused: new Map(),
+		leftOut: [],
 		mayHaveWritten: false,
 	};
 	// A cancel after `if (guard) return;` runs only where every guard before it is false.
@@ -320,20 +334,80 @@ function locateSyncPolicy(
 			const expression = statementExpression(statement);
 			const action = syncActionCall(expression, eventParam);
 			if (action) {
-				scan.branches.push({
-					when: guardedCondition(guards, { type: 'constant-truthy', value: true }),
-					actions: [action],
-				});
+				addBranch(scan, guardedCondition(guards, { type: 'constant-truthy', value: true }), [action]);
 				scan.calls.push(unwrapParens(expression));
 				continue;
 			}
+			if (mayExitEarly(statement)) scan.leftOut.push(statement);
 		}
 		if (mayWrite(statement, eventParam)) scan.mayHaveWritten = true;
 	}
 
 	if (scan.branches.length === 0) return undefined;
-	return { policy: foldedPolicy(scan.branches), calls: scan.calls, refused: scan.refused };
+	return {
+		policy: foldedPolicy(scan.branches),
+		calls: scan.calls,
+		refused: scan.refused,
+		looseTyping: scan.looseTyping,
+	};
 }
+
+function addBranch(
+	scan: SyncPolicyScan,
+	when: SemanticSyncPolicyCondition,
+	actions: ReadonlyArray<SemanticSyncPolicyAction>,
+): void {
+	scan.branches.push({ when, actions });
+	if (scan.leftOut.length > 0 && actions.includes('preventDefault') && mayTakeTyping(when))
+		scan.looseTyping ??= scan.leftOut[0];
+}
+
+/** Whether the rule could hold for a key that types a letter, digit or sign, whatever the state is. */
+function mayTakeTyping(when: SemanticSyncPolicyCondition): boolean {
+	return [TYPED_BY_NONE, ...typedKeys(when)].some((key) => holds(when, key) !== false);
+}
+
+// Stands for every key the rule does not name.
+const TYPED_BY_NONE = '';
+
+function typedKeys(condition: SemanticSyncPolicyCondition): string[] {
+	if (condition.type === 'and' || condition.type === 'or')
+		return condition.conditions.flatMap(typedKeys);
+	if (condition.type === 'not') return typedKeys(condition.condition);
+	return condition.type === 'event-equals' &&
+		condition.field === 'key' &&
+		typeof condition.value === 'string' &&
+		condition.value !== ' ' &&
+		[...condition.value].length === 1
+		? [condition.value]
+		: [];
+}
+
+// Null where the state, or what the event holds besides its key, decides.
+function holds(condition: SemanticSyncPolicyCondition, key: string): boolean | null {
+	switch (condition.type) {
+		case 'constant-truthy':
+			return Boolean(condition.value);
+		case 'not': {
+			const inner = holds(condition.condition, key);
+			return inner === null ? null : !inner;
+		}
+		case 'and':
+		case 'or': {
+			const decides = condition.type === 'or';
+			const parts = condition.conditions.map((part) => holds(part, key));
+			if (parts.includes(decides)) return decides;
+			return parts.includes(null) ? null : !decides;
+		}
+		case 'event-equals':
+			if (condition.field === 'key') return condition.value === key;
+			return HELD_BACK_WHILE_TYPING.has(condition.field) ? condition.value === false : null;
+		default:
+			return null;
+	}
+}
+
+const HELD_BACK_WHILE_TYPING: ReadonlySet<string> = new Set(['ctrlKey', 'metaKey']);
 
 function scanIfStatement(
 	statement: IfStatement,
@@ -345,10 +419,14 @@ function scanIfStatement(
 	const actions = extractSyncActions(consequent, scan.eventParam);
 	const alternateCancels = extractSyncActions(alternate, scan.eventParam).length > 0;
 	if (actions.length === 0 && !alternateCancels) {
-		if (!topLevel || alternate || !exitsAtEnd(consequent)) return;
+		if (!topLevel) return;
+		if (alternate || !exitsAtEnd(consequent)) {
+			if (mayExitEarly(statement)) scan.leftOut.push(statement);
+			return;
+		}
 		// What the policy cannot read before the handler loads is taken as not leaving, so the cancel is never narrower than authored.
 		guards.push(
-			negatedCondition(approximateCondition(test, scan.eventParam, scan.state, false)),
+			negatedCondition(approximateCondition(test, scan.eventParam, scan.state, false, scan.leftOut)),
 		);
 		return;
 	}
@@ -366,7 +444,7 @@ function scanIfStatement(
 	}
 
 	if (actions.length > 0) {
-		scan.branches.push({ when: guardedCondition(guards, when), actions });
+		addBranch(scan, guardedCondition(guards, when), actions);
 		scan.calls.push(...syncActionCallNodes(consequent, scan.eventParam, new Set(actions)));
 	}
 	if (alternateCancels) {
@@ -375,10 +453,7 @@ function scanIfStatement(
 			scanIfStatement(alternate, otherwise, scan, false);
 		} else {
 			const alternateActions = extractSyncActions(alternate, scan.eventParam);
-			scan.branches.push({
-				when: guardedCondition(otherwise, { type: 'constant-truthy', value: true }),
-				actions: alternateActions,
-			});
+			addBranch(scan, guardedCondition(otherwise, { type: 'constant-truthy', value: true }), alternateActions);
 			scan.calls.push(
 				...syncActionCallNodes(alternate, scan.eventParam, new Set(alternateActions)),
 			);
@@ -464,23 +539,44 @@ function negatedCondition(condition: SemanticSyncPolicyCondition): SemanticSyncP
 	return condition.type === 'not' ? condition.condition : { type: 'not', condition };
 }
 
+// `test ? a : b` is `(test && a) || (!test && b)`.
+const chosenCondition = (
+	test: SemanticSyncPolicyCondition,
+	otherwise: SemanticSyncPolicyCondition,
+	consequent: SemanticSyncPolicyCondition,
+	alternate: SemanticSyncPolicyCondition,
+): SemanticSyncPolicyCondition =>
+	combinedCondition('or', [
+		combinedCondition('and', [test, consequent]),
+		combinedCondition('and', [otherwise, alternate]),
+	]);
+
 // The readable part of a guard, with every unreadable piece taken as `unreadable`.
 function approximateCondition(
 	input: Node,
 	eventParam: string,
 	state: Pick<WalkState, 'graph' | 'source' | 'currentComponentName'>,
 	unreadable: boolean,
+	leftOut: Node[],
 ): SemanticSyncPolicyCondition {
 	const exact = extractSyncCondition(input, eventParam, state);
 	if (exact) return exact;
 	const node = unwrapParens(input);
 	if (node.type === 'LogicalExpression' && node.operator !== '??')
 		return combinedCondition(node.operator === '&&' ? 'and' : 'or', [
-			approximateCondition(node.left, eventParam, state, unreadable),
-			approximateCondition(node.right, eventParam, state, unreadable),
+			approximateCondition(node.left, eventParam, state, unreadable, leftOut),
+			approximateCondition(node.right, eventParam, state, unreadable, leftOut),
 		]);
 	if (node.type === 'UnaryExpression' && node.operator === '!')
-		return negatedCondition(approximateCondition(node.argument, eventParam, state, !unreadable));
+		return negatedCondition(approximateCondition(node.argument, eventParam, state, !unreadable, leftOut));
+	if (node.type === 'ConditionalExpression')
+		return chosenCondition(
+			approximateCondition(node.test, eventParam, state, unreadable, leftOut),
+			negatedCondition(approximateCondition(node.test, eventParam, state, !unreadable, leftOut)),
+			approximateCondition(node.consequent, eventParam, state, unreadable, leftOut),
+			approximateCondition(node.alternate, eventParam, state, unreadable, leftOut),
+		);
+	if (!leftOut.includes(node)) leftOut.push(node);
 	return { type: 'constant-truthy', value: unreadable };
 }
 
@@ -648,6 +744,15 @@ function extractSyncCondition(
 		if (node.operator !== '!') return undefined;
 		const condition = extractSyncCondition(node.argument, eventParam, state);
 		return condition && { type: 'not', condition };
+	}
+
+	if (node.type === 'ConditionalExpression') {
+		const test = extractSyncCondition(node.test, eventParam, state);
+		const consequent = extractSyncCondition(node.consequent, eventParam, state);
+		const alternate = extractSyncCondition(node.alternate, eventParam, state);
+		return test && consequent && alternate
+			? chosenCondition(test, negatedCondition(test), consequent, alternate)
+			: undefined;
 	}
 
 	const field = eventFieldName(node, eventParam);

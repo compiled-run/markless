@@ -406,7 +406,7 @@ function componentPropBindings(
 				? hasSyncEventPolicyCandidate(callback) ||
 					Boolean(firstDetachedSyncPolicyReference(callback))
 				: false;
-			const strayCancel = syncPolicy ? uncoveredSyncPolicyCall(callback, state) : null;
+			const strayCancel = syncPolicy ? uncoveredSyncPolicyCall(name, callback, state) : null;
 			const misplacedCancel =
 				hasSyncPolicyCandidate && !syncPolicy
 					? unextractableSyncPolicyDiagnostic(name, callback, [callback], state)
