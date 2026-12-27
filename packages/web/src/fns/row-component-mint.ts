@@ -68,6 +68,7 @@ import type {
 } from '../resume-types.ts';
 
 // False when no @for of the app joins its key from fields, so each joined-key branch folds away.
+declare const __MARKLESS_CLOSED_ROW_LISTS__: boolean;
 declare const __MARKLESS_JOINED_KEYS__: boolean;
 
 /**
@@ -1536,22 +1537,29 @@ export async function commitMintedRow(
 		readonly outgoing?: ReadonlyArray<ResumeDomNode>;
 	},
 ): Promise<void> {
+	const { branches } = row;
+	let lists = rendered.view.keyedRepeats ?? [];
+	if (
+		(typeof __MARKLESS_CLOSED_ROW_LISTS__ === 'undefined' || __MARKLESS_CLOSED_ROW_LISTS__) &&
+		branches.some((branch) => branch.escalates)
+	) {
+		const { marklessInstancePath: at } = await loadInstanceScope();
+		// A list in an @if that has to run comes with that @if's own render, once it shows.
+		lists = lists.filter(
+			(list) =>
+				elementsByHostId.has(list.parentHostNodeId) ||
+				!branches.some((branch) => branch.escalates && at(branch.id) === at(list.id)),
+		);
+	}
 	const armRecords: ResumeArmRecordSet = {
 		locators: [],
 		events: rendered.view.events,
 		domUpdates: rendered.view.domUpdates,
 		behaviors: rendered.view.behaviors,
 		elementHandles: rendered.view.elementHandles,
-		...(rendered.view.keyedRepeats?.length
-			? { keyedRepeats: rendered.view.keyedRepeats }
-			: {}),
-		...(row.branches.length ? { branches: row.branches } : {}),
-		...(rendered.view.asyncBoundaries.length
-			? {
-					asyncBoundaries: rendered.view
-						.asyncBoundaries as ResumeArmRecordSet['asyncBoundaries'],
-				}
-			: {}),
+		keyedRepeats: lists,
+		branches,
+		asyncBoundaries: rendered.view.asyncBoundaries as ResumeArmRecordSet['asyncBoundaries'],
 	};
 	const deps = await registration.armRegistrationDeps(armRecords);
 	// A row built again under its key releases every host its old row registered.
