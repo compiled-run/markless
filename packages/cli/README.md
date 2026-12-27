@@ -68,7 +68,11 @@ Scripts come first, because they can fail without an error: one that removes unu
 find no pages and take out styles your pages use. Comments and documents come last.
 
 The command reads your code with the parser that comes with your Markless packages, so run
-`npm install` first. It needs Markless 0.17 or newer.
+`npm install` first. It needs Markless 0.17 or newer. The renamed files need Markless 0.27 or
+newer, and the command says so when an older one is installed.
+
+The formatter that comes with a new app did not read `.tsrx` files, but it reads `.tsui`. Run
+`vp fmt` once afterwards, or your check may report your pages.
 
 `--skip <folder>` leaves a folder alone, such as an app of another framework. Repeat it for more.
 

@@ -1,5 +1,7 @@
 import PageMeta from '../../components/page-meta.tsui';
 import Subtitle from '../../components/docs/subtitle.tsui';
+import BracePlaces from '../../components/docs/brace-places.tsui';
+import ExpressionLine from '../../components/docs/expression-line.tsui';
 import Collapsible from '../../components/docs/collapsible.tsui';
 import SiteNavbar from '../../components/docs/navbar/site-navbar.tsui';
 import Sidebar from '../../components/docs/sidebar.tsui';
@@ -35,7 +37,7 @@ Hover any line of this file, or tap it. It shows whether the line is a value or 
 
 ## `{ }` holds a value
 
-A value is an *expression*: anything that produces a result. Whatever fits after `let x =` is one. Each pair of braces holds one.
+<ExpressionLine />
 
 Whatever you write between the braces, the page shows its result. Step through four of them:
 
@@ -43,7 +45,7 @@ Whatever you write between the braces, the page shows its result. Step through f
 
 ### Text, attributes and handlers
 
-Braces go in three places: in text, in an attribute, and as a handler. All three below use one number, `cool`.
+<BracePlaces number="cool" />
 
 Pump. Every push changes `cool`, so the words and the balloon change together.
 
@@ -1463,8 +1465,10 @@ Here the markup is written straight in the body, with no `return`, and `@if` and
 
 </Collapsible>
 
-- [Two elements at the end](/errors/MARKLESS_BLOCK_SIBLING_NODES) stop the build. So does [a statement after the element](/errors/MARKLESS_PARSE_ERROR).
-- A nested `@{ }` doesn't work straight inside a top-level `<>` yet.
+Two rules for the end of a `@{ }`:
+
+- **One element goes last.** To show two, put them between `<>` and `</>`. Without that, [the build stops](/errors/MARKLESS_BLOCK_SIBLING_NODES).
+- **No code goes below it.** Move a line like `let steps = 0` above the element, or [the build stops](/errors/MARKLESS_PARSE_ERROR) too.
 
 ## Blocks that start with @
 

@@ -9,6 +9,7 @@ import { expect, onTestFinished, test } from 'vitest';
 import { generateBuildScaleApp } from '../../../scripts/benchmarks/build-scale/generate.mjs';
 import {
 	buildClientInChildProcess,
+	clientBuildFailureReason,
 	clientBuildRequest,
 	clientConfigDiffersMessage,
 	configDifferences,
@@ -85,6 +86,31 @@ async function comparable(name: string, path: string): Promise<string> {
 		.join('\n');
 }
 
+// First: once this process has built an app itself, a child no longer resolves the same config.
+test('a failed client build ends with the error itself, once per file', { timeout: 120_000 }, async () => {
+	const scratch = await realpath(await mkdtemp(join(tmpdir(), 'markless-client-failure-')));
+	try {
+		const app = join(scratch, 'app');
+		await generateBuildScaleApp({ dir: app, pages: 2, components: 2, perPage: 1, layers: 1 });
+		await writeConfig(app, join(scratch, 'pids.txt'));
+		await writeFile(
+			join(app, 'pages/broken.tsui'),
+			'export default function Broken() @{\n\t<p>one</p>\n\t<p>two</p>\n}\n',
+		);
+		const failure = await build(app, join(scratch, 'pids.txt'), true).then(
+			() => undefined,
+			(error: Error) => error,
+		);
+		expect(failure?.message).toMatch(/^MARKLESS_CLIENT_BUILD_FAILED: the client build failed\.\n\n/);
+		expect(failure?.message.match(/MARKLESS_BLOCK_SIBLING_NODES: /g)).toHaveLength(1);
+		expect(failure?.message).toContain(join(app, 'pages/broken.tsui'));
+		expect(failure?.message).not.toContain(SEPARATE_CLIENT_BUILD_ENV);
+		expect(failure?.stack).toBe(failure?.message);
+	} finally {
+		await rm(scratch, { recursive: true, force: true });
+	}
+});
+
 // Rolldown frees a build's native memory only when its process exits, so the client graph builds in a child process.
 test(
 	'a config-file build runs the client environment in its own process and ships the same files',
@@ -120,6 +146,16 @@ test(
 		}
 	},
 );
+
+test('a build failure names a file its message leaves out, and a long list is cut short', () => {
+	const loc = { line: 3, column: 4 };
+	expect(
+		clientBuildFailureReason({ message: 'all', errors: [{ message: 'bad link', id: '/app/a.tsui?x', loc }] }),
+	).toBe('/app/a.tsui:3:4: bad link');
+	expect(clientBuildFailureReason(new Error('no config'))).toBe('no config');
+	const errors = Array.from({ length: 7 }, (_, index) => ({ message: `error ${index}` }));
+	expect(clientBuildFailureReason({ errors })).toMatch(/error 4\n\n2 more errors are printed above\.$/);
+});
 
 const fakeBuilder = (inlineConfig: Record<string, unknown>, build: Record<string, unknown> = {}) =>
 	({

@@ -11,12 +11,12 @@ import type {
 import type {
 	EventOnlyResumeContainer,
 	EventOnlyResumeDomElement,
-	EventOnlyResumeDomNode,
 	EventOnlyResumeRecord,
 	EventOnlyResumeSymbol,
 	ResumeEventOnlyFromPayloadDocumentInput,
 } from './types.ts';
 import { marklessUpdateText } from '../fns/update-text.ts';
+import type { ResumeDomNode } from '../resume-types.ts';
 import { pageNodes } from '../resume-anchor-census.ts';
 import { marklessWriteScalar } from '../fns/write-scalar.ts';
 
@@ -210,7 +210,7 @@ export function readLeanComputedEntries(computed: unknown): ReadonlyArray<unknow
 
 export async function resumeFullEventOnly(
 	input: ResumeEventOnlyFromPayloadDocumentInput,
-): Promise<EventOnlyResumeContainer> {
+): Promise<EventOnlyResumeContainer | undefined> {
 	if (import.meta.env?.DEV)
 		console.warn('markless: lean resume fell back to full event container');
 	if (input.loadFullResume) {
@@ -219,12 +219,12 @@ export async function resumeFullEventOnly(
 			await import('../debug-channel.ts')
 				.then((debug) =>
 					debug.__marklessDebugStartContainer(
-						input.root as unknown as Element,
+						input.root,
 						'ssr-resume',
 					),
 				)
 				.catch(() => {});
-		return undefined as unknown as EventOnlyResumeContainer;
+		return undefined;
 	}
 	input.root.__asyncResumeRuntimeStarted = true;
 	const { resumeFromPayloadDocument } = await import('../payload.ts');
@@ -245,7 +245,7 @@ export async function resumeFullEventOnly(
 		// capture's broad sweep and passes through the live listener the same way.
 		ignoreUnmatched: input.eventRecord == null,
 	});
-	return undefined as unknown as EventOnlyResumeContainer;
+	return undefined;
 }
 
 export async function resolveSymbol(
@@ -327,7 +327,7 @@ function findElementAtDomOrderIndex(
 	if (index < counted) return root;
 	let currentIndex = counted;
 	let found: EventOnlyResumeDomElement | undefined;
-	const visit = (node: EventOnlyResumeDomNode): void => {
+	const visit = (node: ResumeDomNode): void => {
 		if (found) return;
 		if (node.nodeType === 1) {
 			if (currentIndex === index) {

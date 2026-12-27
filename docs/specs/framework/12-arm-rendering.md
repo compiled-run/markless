@@ -72,6 +72,11 @@ runs); the flip still replaces only the `@if`'s own range. The
 sharp edge (a toggle wiping sibling DOM state) may only exist where a
 diagnostic already said so. Silent failure is a defect class.
 
+A test that names a `const` of the component body holding no state or prop
+(`level >= bossLevel`), or that calls a function declared there, carries that
+definition, so it follows the state beside it or inside the function. A `const`
+over state or a prop is left as written.
+
 An `@if` or `@switch` whose test reads only its component's props is the caller's
 to change, so what ships depends on the callers. Two reads of props do not count
 as that, so their `@if` escalates like one over `state()` whoever calls: an async
@@ -251,9 +256,10 @@ decide):
    statement sets the response from also HOLDS the stream, whatever arms read
    it (docs/specs/router/routing.md, page `http`). In the browser a @try
    without @pending holds the @try around it the same way: that one keeps what
-   it shows until both answers are in. This covers an outer @try that has a
-   value of its own to wait for; one that loads nothing still shows the place
-   empty until the inner answer arrives.
+   it shows until both answers are in. An outer @try that loads nothing itself
+   keeps its @pending the same way: the compiler gives it a value that is ready
+   at once, so it has something to settle on. One without a @pending shows its
+   content at once.
 3. Per-request: a first-flush deadline renders fast-settling boundaries inline
    (no pending flash, no template bytes); only boundaries still pending at
    flush time stream out of order. Latency decides, not configuration.
@@ -824,7 +830,10 @@ visibility 200 ms, reveal-train cadence 300 ms); the server's first-flush deadli
 renderer. The timing state machine is pure and tested under a fake clock
 across sweeps of settle times. Reveal choreography is
 tier-aware: value-slot commits are layout-safe and commit immediately; range
-commits join dependency-ordered reveal trains. All timing behavior is
+commits join dependency-ordered reveal trains. A streamed train whose waits are
+already over leaves in the next frame, before the browser lays out the rest of a
+long page; a background tab draws no frames, so there it leaves from a timer.
+All timing behavior is
 structural or latency-decided — never per-block configuration. TSUI syntax is
 unchanged.
 

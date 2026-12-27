@@ -2,7 +2,15 @@ import { realpathSync } from 'node:fs';
 import { resolve } from 'pathe';
 import type { ProgramRuntime } from '../index.ts';
 import { applyPlan, hasStoppedRun, undoStoppedRun } from './apply.ts';
-import { planUpgrade, toolsOf, type LeftKind, type LeftLine, type Plan } from './plan.ts';
+import {
+	FIRST_VERSION,
+	planUpgrade,
+	tooOldMarkless,
+	toolsOf,
+	type LeftKind,
+	type LeftLine,
+	type Plan,
+} from './plan.ts';
 import { readGitState, readProject } from './project-files.ts';
 
 export const UPGRADE_USAGE =
@@ -106,7 +114,12 @@ export async function runUpgradeCommand(
 		print(
 			"\nThe renames are staged. Commit them first and the other changes after, and git keeps each file's history.",
 		);
-	if (
+	const old = plan.moves.size ? tooOldMarkless(root, project) : null;
+	if (old)
+		print(
+			`\nUpdate Markless first: ${old} is installed, and .tsui files need ${FIRST_VERSION} or newer. Set @markless/core, and every package with the same version, to a newer one and install again.`,
+		);
+	else if (
 		!options.dry &&
 		plan.changes.some(({ path }) =>
 			/(?:^|\/)(?:package\.json|pnpm-workspace\.yaml)$/.test(path),
@@ -115,7 +128,7 @@ export async function runUpgradeCommand(
 		print('\nNext: install your packages again, since package.json changed.');
 	if (plan.formatsPages)
 		print(
-			`\nThe formatter ${options.dry ? 'will read' : 'reads'} your .tsui files from now on. Run it once, or your check may report them.`,
+			`\nThe formatter ${options.dry ? 'will read' : 'reads'} your .tsui files from now on. Run it once, with vp fmt or your own format script, or your check may report them.`,
 		);
 }
 

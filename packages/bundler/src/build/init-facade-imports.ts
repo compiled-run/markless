@@ -1,10 +1,14 @@
 import { dirname, join, normalize, relative } from 'pathe';
+import type { ImportExpression, ModuleExportName, SourceFile } from '@markless/yuku/yuku';
+import { is, isIdentifierName } from '@markless/yuku/yuku/utils';
 import {
 	chunkDynamicImports,
 	mayContainDynamicImport,
+	moduleExportName,
 	parseChunkCode,
-	spansAnyOffset,
+	staticSpecifier,
 	textOffsets,
+	walkOffsets,
 } from './chunk-ast.ts';
 
 type Chunk = {
@@ -18,14 +22,17 @@ type Chunk = {
 	readonly isEntry?: boolean;
 	readonly facadeModuleId?: string | null;
 };
-type Syntax = { type?: string; start: number; end: number; [key: string]: unknown };
 type Facade = {
 	readonly target: Chunk;
 	readonly calls: readonly string[];
 	readonly exports: ReadonlyMap<string, string>;
 };
-type Key = { readonly node: Syntax; readonly name: string; readonly shorthand: boolean };
-type Site = { readonly node: Syntax; readonly facade: string; readonly keys: readonly Key[] };
+type Key = { readonly node: ModuleExportName; readonly name: string; readonly shorthand: boolean };
+type Site = {
+	readonly node: ImportExpression;
+	readonly facade: string;
+	readonly keys: readonly Key[];
+};
 type Edit = { readonly start: number; readonly end: number; readonly text: string };
 
 /**
@@ -69,32 +76,31 @@ export function collapseInitFacadeImports(bundle: Record<string, unknown>): Read
 				continue;
 			}
 		}
-		const program = mayContainDynamicImport(chunk.code)
-			? parse(chunk.fileName, chunk.code)
-			: undefined;
-		if (!program) {
+		const file = mayContainDynamicImport(chunk.code) ? parse(chunk) : undefined;
+		if (!file) {
 			for (const target of chunk.dynamicImports) refused.add(target);
 			continue;
 		}
 		const found: Site[] = [];
 		const resolved = new Set<string>();
-		walk(program, [], textOffsets(chunk.code, 'import'), (node, parents) => {
-			if (node.type !== 'ImportExpression') return;
-			const specifier = importSource(node);
-			if (typeof specifier !== 'string' || !specifier.startsWith('.')) return;
-			const fileName = normalize(join(dirname(chunk.fileName), specifier));
-			resolved.add(fileName);
-			const facade = facadeAt(fileName);
-			if (!facade) return;
-			const keys = destructuredKeys(node, parents);
-			if (
-				node.options ||
-				facade.target === chunk ||
-				!keys ||
-				keys.some((key) => !facade.exports.has(key.name))
-			)
-				refused.add(fileName);
-			else found.push({ node, facade: fileName, keys });
+		walkOffsets(file.program, textOffsets(chunk.code, 'import'), {
+			ImportExpression(node) {
+				const specifier = staticSpecifier(node.source);
+				if (!specifier?.startsWith('.')) return;
+				const fileName = normalize(join(dirname(chunk.fileName), specifier));
+				resolved.add(fileName);
+				const facade = facadeAt(fileName);
+				if (!facade) return;
+				const keys = destructuredKeys(node, file);
+				if (
+					node.options ||
+					facade.target === chunk ||
+					!keys ||
+					keys.some((key) => !facade.exports.has(key.name))
+				)
+					refused.add(fileName);
+				else found.push({ node, facade: fileName, keys });
+			},
 		});
 		for (const target of chunk.dynamicImports) if (!resolved.has(target)) refused.add(target);
 		if (found.length) sites.set(chunk, found);
@@ -153,7 +159,7 @@ export function collapseInitFacadeImports(bundle: Record<string, unknown>): Read
 function requestSource(importer: Chunk, facade: Facade, keys: readonly Key[]): string {
 	const path = relative(dirname(importer.fileName), facade.target.fileName);
 	const member = (name: string) =>
-		IDENTIFIER.test(name) ? `m.${name}` : `m[${JSON.stringify(name)}]`;
+		isIdentifierName(name) ? `m.${name}` : `m[${JSON.stringify(name)}]`;
 	const calls = facade.calls.map((name) => `${member(name)}(),`).join('');
 	const getters = [...new Set(keys.map((key) => facade.exports.get(key.name)!))]
 		.map((name) => `get ${propertyKey(name)}(){return ${member(name)}}`)
@@ -161,32 +167,27 @@ function requestSource(importer: Chunk, facade: Facade, keys: readonly Key[]): s
 	return `import(${JSON.stringify(path.startsWith('.') ? path : `./${path}`)}).then(m=>(${calls}{${getters}}))`;
 }
 
-const IDENTIFIER = /^[$A-Z_a-z][$\w]*$/;
-
 function propertyKey(name: string): string {
-	return IDENTIFIER.test(name) ? name : JSON.stringify(name);
+	return isIdentifierName(name) ? name : JSON.stringify(name);
 }
 
 // `let{a:x}=await import(...)`: the only reads are the named ones, taken at once.
-function destructuredKeys(node: Syntax, parents: readonly Syntax[]): Key[] | undefined {
-	const awaited = parents.at(-1);
-	const declarator = parents.at(-2);
-	const pattern = declarator?.id as Syntax | undefined;
+function destructuredKeys(node: ImportExpression, file: SourceFile): Key[] | undefined {
+	const awaited = file.parentOf(node);
+	const declarator = awaited && file.parentOf(awaited);
 	if (
 		awaited?.type !== 'AwaitExpression' ||
-		awaited.argument !== node ||
 		declarator?.type !== 'VariableDeclarator' ||
 		declarator.init !== awaited ||
-		pattern?.type !== 'ObjectPattern'
+		declarator.id.type !== 'ObjectPattern'
 	)
 		return undefined;
 	const keys: Key[] = [];
-	for (const property of pattern.properties as Syntax[]) {
+	for (const property of declarator.id.properties) {
 		if (property.type !== 'Property' || property.computed) return undefined;
-		const key = property.key as Syntax;
-		const name = propertyName(key);
-		if (name === undefined) return undefined;
-		keys.push({ node: key, name, shorthand: property.shorthand === true });
+		const { key, shorthand } = property;
+		if (key.type !== 'Identifier' && !is.StringLiteral(key)) return undefined;
+		keys.push({ node: key, name: moduleExportName(key), shorthand });
 	}
 	return keys;
 }
@@ -204,51 +205,46 @@ function readFacade(
 		staticallyImported.has(chunk.fileName)
 	)
 		return undefined;
-	const program = parse(chunk.fileName, chunk.code);
-	if (!program) return undefined;
+	const file = parse(chunk);
+	if (!file) return undefined;
 	const bindings = new Map<string, string>();
 	const sideEffects: string[] = [];
 	const calls: string[] = [];
 	const exports = new Map<string, string>();
 	let target: Chunk | undefined;
-	for (const node of program.body as Syntax[]) {
+	for (const node of file.program.body) {
 		if (node.type === 'ImportDeclaration') {
-			if ((node.attributes as unknown[] | undefined)?.length) return undefined;
-			const source = (node.source as Syntax).value;
-			if (typeof source !== 'string' || !source.startsWith('.')) return undefined;
+			if (node.attributes.length) return undefined;
+			const source = node.source.value;
+			if (!source.startsWith('.')) return undefined;
 			const fileName = normalize(join(dirname(chunk.fileName), source));
-			const specifiers = node.specifiers as Syntax[];
-			if (specifiers.length === 0) {
+			if (node.specifiers.length === 0) {
 				sideEffects.push(fileName);
 				continue;
 			}
 			if (target && target.fileName !== fileName) return undefined;
 			target = chunks.get(fileName);
 			if (!target) return undefined;
-			for (const specifier of specifiers) {
+			for (const specifier of node.specifiers) {
 				if (specifier.type !== 'ImportSpecifier') return undefined;
-				const imported = propertyName(specifier.imported as Syntax);
-				if (imported === undefined) return undefined;
-				bindings.set((specifier.local as Syntax).name as string, imported);
+				bindings.set(specifier.local.name, moduleExportName(specifier.imported));
 			}
 		} else if (node.type === 'ExpressionStatement') {
-			const call = node.expression as Syntax;
-			const callee = call.callee as Syntax | undefined;
+			const call = node.expression;
 			const imported =
 				call.type === 'CallExpression' &&
 				!call.optional &&
-				(call.arguments as unknown[]).length === 0 &&
-				callee?.type === 'Identifier'
-					? bindings.get(callee.name as string)
+				call.arguments.length === 0 &&
+				call.callee.type === 'Identifier'
+					? bindings.get(call.callee.name)
 					: undefined;
 			if (imported === undefined) return undefined;
 			calls.push(imported);
 		} else if (node.type === 'ExportNamedDeclaration' && !node.declaration && !node.source) {
-			for (const specifier of node.specifiers as Syntax[]) {
-				const imported = bindings.get(propertyName(specifier.local as Syntax) ?? '');
-				const exported = propertyName(specifier.exported as Syntax);
-				if (imported === undefined || exported === undefined) return undefined;
-				exports.set(exported, imported);
+			for (const specifier of node.specifiers) {
+				const imported = bindings.get(moduleExportName(specifier.local));
+				if (imported === undefined) return undefined;
+				exports.set(moduleExportName(specifier.exported), imported);
 			}
 		} else if (node.type !== 'EmptyStatement') return undefined;
 	}
@@ -274,55 +270,9 @@ function staticClosure(root: Chunk, chunks: ReadonlyMap<string, Chunk>): Set<str
 	return seen;
 }
 
-function importSource(node: Syntax): unknown {
-	const source = node.source as Syntax;
-	return source.type === 'Literal'
-		? source.value
-		: source.type === 'TemplateLiteral' && (source.expressions as unknown[]).length === 0
-			? ((source.quasis as Syntax[])[0]?.value as { cooked?: string })?.cooked
-			: undefined;
-}
-
-function propertyName(node: Syntax | undefined): string | undefined {
-	if (node?.type === 'Identifier') return node.name as string;
-	if (node?.type === 'Literal' && typeof node.value === 'string') return node.value;
-	return undefined;
-}
-
-function parse(fileName: string, code: string): Syntax | undefined {
-	try {
-		const parsed = parseChunkCode(fileName, code);
-		return parsed.errors.length ? undefined : (parsed.program as unknown as Syntax);
-	} catch {
-		return undefined;
-	}
-}
-
-function walk(
-	node: Syntax,
-	parents: Syntax[],
-	offsets: readonly number[],
-	visit: (node: Syntax, parents: readonly Syntax[]) => void,
-): void {
-	visit(node, parents);
-	parents.push(node);
-	const descend = (child: unknown) => {
-		if (isSyntax(child) && spansAnyOffset(offsets, child)) walk(child, parents, offsets, visit);
-	};
-	for (const key in node) {
-		const value = (node as Record<string, unknown>)[key];
-		if (key === 'parent') continue;
-		if (Array.isArray(value)) {
-			for (const item of value) descend(item);
-		} else descend(value);
-	}
-	parents.pop();
-}
-
-function isSyntax(value: unknown): value is Syntax {
-	return (
-		typeof value === 'object' && value !== null && typeof (value as Syntax).type === 'string'
-	);
+function parse({ fileName, code }: Chunk): SourceFile | undefined {
+	const { file, errors } = parseChunkCode(fileName, code);
+	return errors.length ? undefined : file;
 }
 
 function isChunk(value: unknown): value is Chunk {

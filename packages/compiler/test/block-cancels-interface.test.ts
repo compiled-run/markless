@@ -24,6 +24,14 @@ export function Page() @{
 		last = 'skipped';
 	}
 
+	function keep(event: KeyboardEvent) {
+		if (event.key === 'Enter') event.preventDefault();
+	}
+
+	function shut(event: KeyboardEvent) {
+		if (event.key === 'Escape') event.preventDefault();
+	}
+
 	<main>
 		<button type="button" onClick={() => (open = !open)}>{last}</button>
 		${markup}
@@ -57,6 +65,18 @@ export function Closing({ show }: { readonly show: boolean }) @{
 	<div>@if (show) { <input onKeyDown={(event: KeyboardEvent) => { if (event.key === 'Enter') event.preventDefault(); }} /> }</div>
 }
 
+export function Field({ onKeyDown }: { readonly onKeyDown: (event: KeyboardEvent) => void }) @{
+	<label><input name="a" onKeyDown={onKeyDown} /></label>
+}
+
+export function SpreadField({ ...rest }: { readonly onKeyDown: (event: KeyboardEvent) => void }) @{
+	<label><input name="a" {...rest} /></label>
+}
+
+export function Item({ onKeyDown }: { readonly onKeyDown: (event: KeyboardEvent) => void }) @{
+	<li tabindex="0" onKeyDown={onKeyDown}>x</li>
+}
+
 export function Spread({ show, ...rest }: { readonly show: boolean; readonly onSubmit: (event: SubmitEvent) => void }) @{
 	<div>@if (show) { <form {...rest}><button type="submit">Send</button></form> }</div>
 }
@@ -70,7 +90,7 @@ const holds = async (markup: string) => {
 	const imported = await compile('/w/src/parts.tsui', parts);
 	const compiled = await compile(
 		'/w/src/page.tsui',
-		page(markup, `import { Around, Box, Closing, Maybe, Plain, Relay, Sending, Spread } from './parts.tsui';\n`),
+		page(markup, `import { Around, Box, Closing, Field, Item, Maybe, Plain, Relay, Sending, Spread, SpreadField } from './parts.tsui';\n`),
 		{ './parts.tsui': imported.moduleGraphInterface },
 	);
 	return compiled.moduleGraphInterface.blockCancels;
@@ -113,6 +133,30 @@ test.each([
 });
 
 test('a page names only the cancelled events that can lose it', async () => {
-	expect(await holds(`<Closing show={open} />@if (open) { ${form} }`)).toEqual(['submit']);
-	expect(await holds('<Closing show={open} />')).toBeUndefined();
+	expect(await holds(`@if (open) { <section>${form}<ul tabindex="0" onKeyDown={keep}><li>x</li></ul></section> }`)).toEqual(['submit']);
+});
+
+// Enter in a field sends its form, so a cancel of it that comes late loses the page.
+test.each([
+	['on a field in an @if', '@if (open) { <input onKeyDown={keep} /> }'],
+	['on a form in a list row', '@for (const stop of stops; key stop.id) { <form onKeyDown={keep}><input name="a" /></form> }'],
+	['of every key', '@if (open) { <input onKeyDown={(event: KeyboardEvent) => event.preventDefault()} /> }'],
+	['of every key but Escape', `@if (open) { <input onKeyDown={(event: KeyboardEvent) => { if (event.key !== 'Escape') event.preventDefault(); }} /> }`],
+	['of Enter among other keys', `@if (open) { <input onKeyDown={(event: KeyboardEvent) => { if (event.key === 'ArrowDown' || event.key === 'Enter') event.preventDefault(); }} /> }`],
+	['of a component that shows its field in an @if', '<Closing show={open} />'],
+	['handed to a component in an @if that puts it on a field', '@if (open) { <Field onKeyDown={keep} /> }'],
+	['handed to a component in a list row that spreads it on a field', '@for (const stop of stops; key stop.id) { <SpreadField onKeyDown={keep} /> }'],
+])('a cancel of Enter %s is told to the build', async (_where, markup) => {
+	expect(await holds(markup)).toContain('keydown');
+});
+
+test.each([
+	['Escape on a field', '@if (open) { <input onKeyDown={shut} /> }'],
+	['Enter on a list', '@if (open) { <ul tabindex="0" onKeyDown={keep}><li>x</li></ul> }'],
+	['Enter in a text area, where it only adds a line', '@if (open) { <textarea onKeyDown={keep} /> }'],
+	['Enter on a field outside every block', '<input onKeyDown={keep} />@if (open) { <Plain /> }'],
+	['Enter handed to a component that puts it on a list item', '@if (open) { <Item onKeyDown={keep} /> }'],
+	['Escape handed to a component that puts it on a field', '@if (open) { <Field onKeyDown={shut} /> }'],
+])('a page that cancels %s says nothing', async (_what, markup) => {
+	expect(await holds(markup)).toBeUndefined();
 });

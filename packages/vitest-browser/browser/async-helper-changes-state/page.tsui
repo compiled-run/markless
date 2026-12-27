@@ -1,0 +1,16 @@
+import { state } from '@markless/core';
+import { count, refresh, refuse, ship, type Order } from './orders.ts';
+
+export default function Page() @{
+	let orders = state<Order[]>([{ id: 1, status: 'new' }, { id: 2, status: 'new' }]);
+	let note = state('');
+	<main>
+		<button type="button" data-refresh onClick={() => refresh(orders)}>refresh</button>
+		<button type="button" data-awaited onClick={async () => { await refresh(orders); note = orders[1].status; }}>awaited</button>
+		<button type="button" data-refuse onClick={async () => { try { await refuse(orders); } catch (error) { note = (error as Error).message; } }}>refuse</button>
+		<button type="button" data-count onClick={async () => { note = `${await count(orders)}`; }}>count</button>
+		<button type="button" data-turn onClick={() => orders.reverse()}>turn</button>
+		<output>{note}</output>
+		<ul>@for (const order of orders; key order.id) { <li><button type="button" data-ship={order.id} onClick={() => ship(order)}>{order.id} {order.status}</button></li> }</ul>
+	</main>
+}

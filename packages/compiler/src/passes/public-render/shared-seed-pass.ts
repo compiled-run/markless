@@ -10,6 +10,16 @@ import { MARKLESS_WIDGET_INSTANCE_KEY } from './residue-reader.ts';
 /** The prop a projection is written as, whichever way the consumer spells it. */
 export const PROJECTION_PROP_NAME = 'children' as const;
 
+/** Whether a read is the component's own `{children}`, whole. */
+export function readsProjectedChildren(read: {
+	readonly graphNodeId: string;
+	readonly path: ReadonlyArray<string>;
+}): boolean {
+	return read.graphNodeId === 'prop:props'
+		? read.path.length === 1 && read.path[0] === PROJECTION_PROP_NAME
+		: read.graphNodeId === `prop:${PROJECTION_PROP_NAME}` && read.path.length === 0;
+}
+
 /**
  * The text content a projection already has BEFORE it renders. The seed pass
  * runs ahead of the projection, so a part that seeds from `children` normally

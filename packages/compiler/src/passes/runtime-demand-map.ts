@@ -277,6 +277,8 @@ type RuntimeDemandInput = {
 	readonly asyncArmsSeedShared?: boolean;
 	/** This module or one it imports has async values (the analyzer's `asyncPlanes`), which a save asks again. */
 	readonly loadsValues?: boolean;
+	/** An `@if`, a `@try` or a row of this module or one it renders holds a handler that cancels (the analyzer's `blockCancels`). */
+	readonly blockCancels?: boolean;
 	/** A @try of this module or one it imports holds a @try without a `@pending`. */
 	readonly blockingTry?: boolean;
 	/** Whether the handler that starts at this source offset can send a request. */
@@ -477,6 +479,7 @@ function demandMapOf(
 			? { freshSharedSeeds: true as const }
 			: {}),
 		...(armWidgets.length > 0 ? { armWidgets } : {}),
+		...(input.blockCancels ? { blockCancels: true as const } : {}),
 		recordKinds: recordKindPhases({ scalarEvents, scalarRows }),
 		symbols,
 		payloadRecords,
@@ -956,7 +959,8 @@ function isScalarTextUpdateSymbol(
 		target.trueValue === undefined &&
 		target.falseValue === undefined &&
 		target.textNode === undefined &&
-		target.sibling === undefined
+		target.sibling === undefined &&
+		target.mark === undefined
 	);
 }
 

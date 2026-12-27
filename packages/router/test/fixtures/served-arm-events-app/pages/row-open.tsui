@@ -1,0 +1,36 @@
+import { state } from '@markless/core';
+
+export default function Rows() @{
+	let stops = state([{ id: 'a', open: false }, { id: 'b', open: true }]);
+	let last = state('');
+
+	function skip(event: SubmitEvent) {
+		event.preventDefault();
+		last = 'skipped';
+	}
+
+	function stay(event: MouseEvent) {
+		event.preventDefault();
+		last = 'stayed';
+	}
+
+	<main>
+		<output data-last>{last}</output>
+		<ul>
+			@for (const stop of stops; key stop.id) {
+				<li>
+					<a href={'#free-' + stop.id} data-testid={'free-' + stop.id}>Free</a>
+					<button type="button" data-testid={'open-' + stop.id} onClick={() => (stop.open = true)}>Open</button>
+					@if (stop.open) {
+						<>
+							<a href={'#held-' + stop.id} data-testid={'held-' + stop.id} onClick={stay}>Held</a>
+							<form method="post" action="/parcels/row" onSubmit={skip}>
+								<button type="submit" data-testid={'skip-' + stop.id}>Skip</button>
+							</form>
+						</>
+					}
+				</li>
+			}
+		</ul>
+	</main>
+}

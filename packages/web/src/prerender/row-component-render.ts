@@ -135,10 +135,10 @@ export type RepeatRowComponentInput = {
 	readonly projectedView?: (
 		view: import('@markless/serializer').ProtocolViewPayload,
 		chunks: ReadonlyArray<PrerenderRenderData['chunks'][number]>,
-		projectionChunkId: string,
+		chunkId: string,
 		structure: SsrDataStructure,
 		idPrefix: string,
-	) => import('@markless/serializer').ProtocolViewPayload;
+	) => import('@markless/serializer').ProtocolViewPayload | undefined;
 };
 
 export function renderRepeatRowComponent(
@@ -545,8 +545,8 @@ function renderRowComponentEdge(
 					);
 					return {
 						html: output.html,
-						state: state as unknown as ProtocolStatePayload,
-						view: composition.view as unknown as import('@markless/serializer').ProtocolViewPayload,
+						state: state,
+						view: composition.view,
 					};
 					},
 				),
@@ -607,9 +607,15 @@ function renderRowChunk(
 			const composition = marklessSsrComposeView(
 				rendered.structure,
 				{
-					...emptyRowView(),
+					...(input.projectedView?.(
+						definition.view,
+						scope.ownerChunks,
+						rowChunkId,
+						rendered.structure,
+						scope.ownerIdPrefix,
+					) ?? emptyRowView()),
 					asyncBoundaries: definition.view.asyncBoundaries,
-				} as unknown as SsrComposableView,
+				} as SsrComposableView,
 				definition.rowHosts?.follow?.(scope.projected) ?? scope.projected,
 				asyncSnapshots,
 				scope.ownerIdPrefix,
@@ -619,8 +625,8 @@ function renderRowChunk(
 				state: marklessSsrAttachSnapshots(
 					marklessComposeState(emptyRowState(), scope.projected),
 					asyncSnapshots,
-				) as unknown as ProtocolStatePayload,
-				view: composition.view as unknown as import('@markless/serializer').ProtocolViewPayload,
+				),
+				view: composition.view,
 			};
 		},
 	);

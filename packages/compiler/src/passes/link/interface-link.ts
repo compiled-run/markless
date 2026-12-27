@@ -292,6 +292,7 @@ function linkedBranchEscalationSymbols(
 							branchSiteId: candidate.branchSiteId,
 							rootsWidgets: candidate.rootsWidgets === true,
 							showsKeptAsync: candidate.showsKeptAsync === true,
+							drawsRows: candidate.drawsRows === true,
 							emptyArms: candidate.emptyArms ?? [],
 							decidedByProps: candidate.decidedByProps === true,
 							forwarded: candidate.decidedByProps ? forwardingHandlers(input) : {},
@@ -341,11 +342,14 @@ const ownerFilePathArgument = (input: { readonly takesOwnerFilePath: boolean }) 
 
 // Files the widgets an arm rooted in page space; emitted only where one can be, since a runtime module would ride page loads.
 const branchWidgetFiling = [
-	'\tconst qualify = context.graph.marklessQualifyGraphNodeId ?? ((graphNodeId) => graphNodeId);',
+	// The instance's own path: asked for a new widget's id, the graph answers with one above it.
+	"\tconst at = context.graph.marklessQualifyGraphNodeId?.('') ?? '';",
 	'\tconst widgets = marklessGraphWidgetRegistry(context.graph.marklessPageGraph ?? context.graph);',
 	"\tfor (const definition of rendered.sharedDefinitions ?? []) if (definition.scope === 'subtree') {",
-	'\t\tconst id = qualify(definition.id);',
-	'\t\tfor (const widgetId of [id, ...(definition.projectionIds ?? []).map(qualify)]) marklessNoteWidgetRoot(widgets, widgetId, marklessInstancePath(id));',
+	'\t\tconst id = at + definition.id;',
+	// Spelled bare, it is rooted above the arm or nowhere: the arm only looks for it.
+	'\t\tif (at && marklessInstancePath(id) === at) continue;',
+	'\t\tfor (const widgetId of [id, ...(definition.projectionIds ?? []).map((projectionId) => at + projectionId)]) marklessNoteWidgetRoot(widgets, widgetId, marklessInstancePath(id));',
 	'\t}',
 ];
 
@@ -367,6 +371,7 @@ function linkedRenderDataBranchSymbolSource(input: {
 	readonly branchSiteId: string;
 	readonly rootsWidgets: boolean;
 	readonly showsKeptAsync: boolean;
+	readonly drawsRows: boolean;
 	readonly emptyArms: ReadonlyArray<number>;
 	readonly decidedByProps: boolean;
 	readonly forwarded: ForwardingHandlers;
@@ -387,6 +392,7 @@ function linkedRenderDataBranchSymbolSource(input: {
 		...(input.decidedByProps
 			? ["import { marklessPlacedBranchArm } from '@markless/web/fns/placed-branch';"]
 			: []),
+		...(input.drawsRows ? ["import { marklessNoteDrawnRows } from '@markless/web/fns/drawn-rows';"] : []),
 		`export async function ${input.exportName}(context) {`,
 		// Before the empty arm's return: closing is what hides the values a save then passes over.
 		...(input.showsKeptAsync ? ['\tmarklessAskAgainWhenShown(context.graph);'] : []),
@@ -400,7 +406,7 @@ function linkedRenderDataBranchSymbolSource(input: {
 		...(input.rootsWidgets ? branchWidgetFiling : []),
 		// `resolved` marks the render authoritative: an arm that legitimately shows
 		// nothing must not be mistaken for a module that found no parts.
-		'\treturn { ...rendered, arm: context.arm, resolved: true };',
+		`\treturn { ...${input.drawsRows ? 'marklessNoteDrawnRows(rendered, context.graph)' : 'rendered'}, arm: context.arm, resolved: true };`,
 		'}',
 	].join('\n');
 }

@@ -26,7 +26,7 @@ export async function nestedRowCollections(
 ): Promise<(enclosing: ResumeKeyedRepeatRecord, record: ResumeKeyedRepeatRecord, item: () => unknown) => RuntimeGraph> {
 	const graph = wire.graph;
 	const surface = await wire.renderData?.();
-	const { slotReader } = await (globalThis as unknown as RowMintHost).__marklessRowMint(
+	const { slotReader } = await (globalThis as typeof globalThis & RowMintHost).__marklessRowMint(
 		() => surface,
 		graph,
 		rowComponentHost,

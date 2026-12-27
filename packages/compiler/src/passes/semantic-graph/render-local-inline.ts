@@ -446,22 +446,53 @@ export function nestedLocalTest(
 	state: WalkState,
 ): { readonly testComputedGraphNodeId?: string } {
 	if (state.currentKeyedRepeatScopeIds.length > 0 || state.currentSharedDefinitionId) return {};
-	const inlined = new Map(
-		reads.map((read) => [
-			read,
-			inlineRenderLocals(read, state, { inlineNestedFunctions: true }),
-		]),
+	return splicedTest(reads, indexOf, state, { inlineNestedFunctions: true });
+}
+
+/** The same for tests that name a const or call a function of the component body, which the browser cannot find. */
+export function bodyLocalTest(
+	reads: ReadonlyArray<Node>,
+	indexOf: (sourceOf: (test: Node, state: WalkState) => string | null) => string,
+	state: WalkState,
+): { readonly testComputedGraphNodeId?: string } {
+	if (state.currentKeyedRepeatScopeIds.length > 0 || state.currentSharedDefinitionId) return {};
+	return splicedTest(
+		reads,
+		indexOf,
+		state,
+		{ inlineFunctions: reads.some((read) => callsBodyFunction(read, state)) },
+		(definitions, dependencies) =>
+			definitions.length > 0 &&
+			// Nothing the browser can change decides it, so the server's render of it stands.
+			!dependencies.every((dependency) => readsServerOnlyProp(dependency, state)) &&
+			definitions.every((definition) =>
+				isFunctionNode(definition)
+					? !writesOutside(definition, state)
+					: // A const over state or a prop keeps the value it had when the component ran.
+						collectGraphDependencies(definition, state).length === 0,
+			),
 	);
+}
+
+function splicedTest(
+	reads: ReadonlyArray<Node>,
+	indexOf: (sourceOf: (test: Node, state: WalkState) => string | null) => string,
+	state: WalkState,
+	options: Parameters<typeof inlineRenderLocals>[2],
+	followed: (definitions: ReadonlyArray<Node>, dependencies: ReadonlyArray<SemanticGraphDependency>) => boolean = () =>
+		true,
+): { readonly testComputedGraphNodeId?: string } {
+	const inlined = new Map(reads.map((read) => [read, inlineRenderLocals(read, state, options)]));
 	const definitions: Node[] = [];
 	for (const read of inlined.values()) {
 		if (read.kind !== 'inlined') return {};
 		definitions.push(...read.definitions);
 	}
-	const sources = joinReadSources(
-		[...reads, ...definitions].map((node) =>
-			collectGraphDependencies(node, state).filter((read) => readsGraphRoot(read.source, state)),
-		),
-	)!;
+	const dependencies = [...reads, ...definitions].flatMap((node) =>
+		collectGraphDependencies(node, state).filter((read) => readsGraphRoot(read.source, state)),
+	);
+	if (!followed(definitions, dependencies)) return {};
+	const sources = joinReadSources([dependencies])!;
 	const indexSource = indexOf((test) => {
 		const read = inlined.get(test);
 		return read?.kind === 'inlined' ? read.source : null;

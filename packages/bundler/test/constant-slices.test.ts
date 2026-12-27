@@ -7,6 +7,8 @@ import {
 	constantSlicesPlugin,
 	narrowConstantImports,
 } from '../src/constant-slices.ts';
+import { createModuleSources } from '../src/module-sources.ts';
+import { runtimeHost } from '../src/runtime-host.ts';
 
 const dir = mkdtempSync(join(tmpdir(), 'markless-constant-slices-'));
 const dataFile = join(dir, 'drawing.ts');
@@ -18,12 +20,14 @@ export const later = Date.now();
 `,
 );
 const resolve = async (specifier: string) => (specifier === './drawing.ts' ? dataFile : null);
+const readText = async (file: string) => runtimeHost.readText(file);
 
 test('a module that reads slices of an imported constant imports those slices alone', async () => {
 	const narrowed = await narrowConstantImports(
 		`import { art, helper } from './drawing.ts';
 export function symbol_0(context) { return helper(art.shots.boxes[context.at].length) + art.note.file.left + Object.keys(art.note.file).length; }`,
 		resolve,
+		readText,
 	);
 	expect(narrowed?.files).toEqual([dataFile]);
 	const code = narrowed!.code;
@@ -49,7 +53,7 @@ test.each([
 	['a local of the same name', `export const s = (art) => art.views;`],
 ])('a constant read as %s stays whole', async (_label, body) => {
 	expect(
-		await narrowConstantImports(`import { art } from './drawing.ts';\n${body}`, resolve),
+		await narrowConstantImports(`import { art } from './drawing.ts';\n${body}`, resolve, readText),
 	).toBeNull();
 });
 
@@ -57,6 +61,7 @@ test('a read through parentheses is replaced with its parentheses', async () => 
 	const narrowed = await narrowConstantImports(
 		`import { art } from './drawing.ts';\nexport const read = () => ((art.note).file).left;`,
 		resolve,
+		readText,
 	);
 	expect(narrowed?.code).toContain('read = () => marklessConstantSlice0;');
 });
@@ -67,6 +72,7 @@ test('another binding of the same name elsewhere does not stop the slices', asyn
 export const read = () => art.note.file.left;
 export const other = (art) => art.push(art);`,
 		resolve,
+		readText,
 	);
 	expect(narrowed?.code).toContain('export const other = (art) => art.push(art);');
 	expect(narrowed?.code).toMatch(/read = \(\) => marklessConstantSlice0/);
@@ -77,12 +83,14 @@ test('an export that is not plain data, or a module that is not a script file, i
 		await narrowConstantImports(
 			`import { later } from './drawing.ts';\nexport const s = () => later.valueOf();`,
 			resolve,
+			readText,
 		),
 	).toBeNull();
 	expect(
 		await narrowConstantImports(
 			`import { art } from './elsewhere.css';\nexport const s = () => art.views;`,
 			resolve,
+			readText,
 		),
 	).toBeNull();
 });
@@ -93,17 +101,17 @@ test('a slice bigger than the chunk size warning limit loads as its parts, each 
 		bigFile,
 		`export const art = { views: [{ ink: '${'a'.repeat(800)}' }, { ink: '${'b'.repeat(800)}' }], note: 'x' };\n`,
 	);
-	const plugin = constantSlicesPlugin();
-	const load = (plugin.load as { handler: (id: string) => string }).handler;
+	const plugin = constantSlicesPlugin(createModuleSources(runtimeHost));
+	const load = (plugin.load as { handler: (id: string) => Promise<string> }).handler;
 	const context = {
 		addWatchFile() {},
 		environment: { config: { build: { chunkSizeWarningLimit: 1 } } },
 	};
-	const views = load.call(context, `\0${constantSliceId(bigFile, 'art', ['views'])}`);
+	const views = await load.call(context, `\0${constantSliceId(bigFile, 'art', ['views'])}`);
 	expect(views).toContain(JSON.stringify(constantSliceId(bigFile, 'art', ['views', 0])));
 	expect(views).toContain(JSON.stringify(constantSliceId(bigFile, 'art', ['views', 1])));
 	expect(views).toMatch(/export default \[marklessSlicePart0,marklessSlicePart1\];/);
-	expect(load.call(context, `\0${constantSliceId(bigFile, 'art', ['views', 0])}`)).toBe(
+	expect(await load.call(context, `\0${constantSliceId(bigFile, 'art', ['views', 0])}`)).toBe(
 		`export default ${JSON.stringify({ ink: 'a'.repeat(800) })};`,
 	);
 });
@@ -111,7 +119,7 @@ test('a slice bigger than the chunk size warning limit loads as its parts, each 
 test('the full render data a client render loads is narrowed too', () => {
 	const filter = (plugin: ReturnType<typeof constantSlicesPlugin>) =>
 		(plugin.transform as { filter: { id: RegExp } }).filter.id;
-	const id = filter(constantSlicesPlugin());
+	const id = filter(constantSlicesPlugin(createModuleSources(runtimeHost)));
 	expect(id.test('/app/components/figure.tsui?markless-render-data')).toBe(true);
 	expect(id.test('/app/components/figure.tsui?markless-render-data&markless-served')).toBe(true);
 	expect(id.test('/app/components/figure.tsui?markless-symbols')).toBe(false);
@@ -123,6 +131,7 @@ test('a constant whose slices would ship more bytes than the whole value stays w
 	const narrowed = await narrowConstantImports(
 		`import { words } from './small.ts';\nexport const s = () => words.a + words.b;`,
 		async (specifier) => (specifier === './small.ts' ? smallFile : null),
+		readText,
 	);
 	expect(narrowed).toBeNull();
 });
@@ -136,8 +145,8 @@ test('a constant too big for one chunk is sliced even when its slices cover all 
 	const read = `import { art } from './whole.ts';\nexport const s = () => [art.ink, art.views];`;
 	const resolveWhole = async (specifier: string) =>
 		specifier === './whole.ts' ? wholeFile : null;
-	expect(await narrowConstantImports(read, resolveWhole)).toBeNull();
-	expect((await narrowConstantImports(read, resolveWhole, 1000))?.code).toContain(
+	expect(await narrowConstantImports(read, resolveWhole, readText)).toBeNull();
+	expect((await narrowConstantImports(read, resolveWhole, readText, 1000))?.code).toContain(
 		JSON.stringify(constantSliceId(wholeFile, 'art', ['ink'])),
 	);
 });

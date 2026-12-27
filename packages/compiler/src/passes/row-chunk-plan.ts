@@ -19,6 +19,7 @@ import {
 	sourceReads,
 	type RowMintInput,
 } from './row-mint.ts';
+import { childRootIsOneElement } from './row-range.ts';
 import { elementAddress } from './semantic-graph/projection-placement.ts';
 
 type RowTemplate = NonNullable<
@@ -101,9 +102,13 @@ export function planRowChunk(input: RowChunkPlanInput): RowChunkPlan | null {
 		)
 	)
 		return null;
+	const patched = new Set<SemanticMarkupSlot>();
+	const handed = handedBranches(input, chunk, patched);
 	// One row element holds everything, so the row's root is that element whichever arm renders.
-	if (chunk.hosts.filter((host) => host.coordinate.path.length === 1).length !== 1) return null;
+	const whole = handed.length > 0 && isOnePart(input, chunk);
+	if (!whole && chunk.hosts.filter((host) => host.coordinate.path.length === 1).length !== 1) return null;
 	if (
+		!whole &&
 		!chunk.slots.every(
 			(slot) =>
 				slot.coordinate.path[0] === 0 &&
@@ -111,19 +116,21 @@ export function planRowChunk(input: RowChunkPlanInput): RowChunkPlan | null {
 		)
 	)
 		return null;
-	const patched = new Set<SemanticMarkupSlot>();
-	const row = liveContent(input, chunk, patched);
+	const row = liveContent({ ...input, drawnBranchIds: new Set(handed.map((branch) => branch.branchId)) }, chunk, patched);
 	if (!row) return null;
 	const branchSlots: BranchSlot[] = [];
 	let live = row.live;
-	let flips = false;
+	let flips = handed.length > 0;
 	for (const slot of chunk.slots) {
 		if (slot.kind !== 'branch') continue;
-		const branch = rowBranch(input, chunk, slot, row.markup, patched);
+		const parent = addressOf(input, chunk.id, slot.coordinate.path);
+		const place = { path: row.markup.at(slot.coordinate.path) };
+		const branch = rowBranch(input, chunk, slot, place, parent?.every((step) => step >= 0) === true, patched);
 		if (!branch) return null;
 		flips ||= branch.live;
 		branchSlots.push(branch.slot);
 	}
+	branchSlots.push(...handed);
 	live ||= flips;
 	const counted = !input.servedRowsOnly || flips || followsPart(chunk, row);
 	return {
@@ -144,6 +151,37 @@ export function planRowChunk(input: RowChunkPlanInput): RowChunkPlan | null {
 				}
 			: {}),
 	};
+}
+
+// A row that is one component showing one element.
+function isOnePart(input: RowChunkPlanInput, chunk: SemanticMarkupChunk): boolean {
+	const [part, ...beside] = chunk.slots;
+	if (part?.kind !== 'child-component' || beside.length > 0 || chunk.hosts.length > 0) return false;
+	const edge = input.componentEdges.find((candidate) => candidate.id === part.componentEdgeId);
+	return !!edge && childRootIsOneElement(input, edge, part.childTemplateId);
+}
+
+// The @ifs among what the row hands its components as children, each found again by its own markers wherever the component puts it.
+function handedBranches(
+	input: RowChunkPlanInput,
+	chunk: SemanticMarkupChunk,
+	patched: Set<SemanticMarkupSlot>,
+): BranchSlot[] {
+	return chunk.slots.flatMap((part) => {
+		const children =
+			part.kind === 'child-component' && part.projectionChunkId !== undefined
+				? input.chunks.find((candidate) => candidate.id === part.projectionChunkId)
+				: undefined;
+		if (!children?.componentName) return [];
+		return [
+			...children.slots.flatMap((slot) => {
+				if (slot.kind !== 'branch') return [];
+				const branch = rowBranch(input, children, slot, { path: [] }, true, patched);
+				return branch?.live ? [branch.slot] : [];
+			}),
+			...handedBranches(input, children, patched),
+		];
+	});
 }
 
 // Whether a live value stands after something whose element count the row's branch code works out.
@@ -167,12 +205,10 @@ function rowBranch(
 	input: RowChunkPlanInput,
 	rowChunk: SemanticMarkupChunk,
 	slot: RowBranch,
-	markup: CountedMarkup,
+	place: Pick<BranchSlot, 'path'>,
+	addressed: boolean,
 	patched: Set<SemanticMarkupSlot>,
 ): { readonly slot: BranchSlot; readonly live: boolean } | null {
-	const parent = addressOf(input, rowChunk.id, slot.coordinate.path);
-	const addressed = parent?.every((step) => step >= 0) === true;
-	const place = { path: markup.at(slot.coordinate.path) };
 	const plain = input.plainBranch(slot);
 	const armIsWired = slot.armTemplateIds.some((id) =>
 		input.chunks
@@ -574,6 +610,7 @@ export function rowDrawnBranchIds(
 	const drawn = new Set<string>();
 	const visit = (chunkId: string): void => {
 		for (const slot of chunks.find((candidate) => candidate.id === chunkId)?.slots ?? []) {
+			if (slot.kind === 'child-component' && slot.projectionChunkId) visit(slot.projectionChunkId);
 			if (slot.kind !== 'branch') continue;
 			drawn.add(slot.branchSiteId);
 			slot.armTemplateIds.forEach(visit);

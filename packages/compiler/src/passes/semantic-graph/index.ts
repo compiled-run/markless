@@ -4,7 +4,7 @@ import { parseModule } from '../../js-ast.ts';
 import type { FunctionDeclaration, Node, Program, ProgramStatement } from '@markless/yuku/yuku';
 import type { JSXCodeBlock } from '@markless/yuku';
 import { childNodes, getIdentifierName, isFunctionNode } from '../../ast/nodes.ts';
-import { componentExportNames, moduleExportName, renamedComponent } from '../../ast/component-exports.ts';
+import { componentExportNames, renamedComponent } from '../../ast/component-exports.ts';
 import { expressionSource, sourceSpan } from '../../ast/source.ts';
 import type {
 	ModuleAsyncPlanes,
@@ -41,10 +41,10 @@ import {
 } from './response-statements.ts';
 import {
 	componentsWithBehaviorCallbacks, componentsWithBehaviors,
-	componentsWithBlockingTry,
 	componentsWithBlocks,
 	componentsWithEditRecords,
 	componentsWithRowBehaviors,
+	componentsWithRows,
 	componentsWithIdleRecords,
 	componentsWithLiveShared,
 	componentsWithSharedRecords,
@@ -54,7 +54,8 @@ import {
 	componentsSeedingShared,
 	componentsWithWidgets,
 	placesComponentWithBlocks,
-	tryHoldsBlockingTry,
+	innerWaits,
+	type InnerWaits,
 } from './idle-records.ts';
 import { collectComponentPropSpends, collectElementRosterCounts } from './roster-count.ts';
 import { collectElementRosterPositions } from './roster-position.ts';
@@ -99,7 +100,10 @@ import {
 	collectWritesIn,
 } from './collect-expressions.ts';
 import { collectModuleScopeGraphCreation } from './collect-module-scope.ts';
-import { bareArmInterpolationDiagnostic, submoduleUnsupportedDiagnostic } from './diagnostics.ts';
+import {
+	bareArmInterpolationDiagnostic,
+	submoduleUnsupportedDiagnostic,
+} from './diagnostics.ts';
 import {
 	collectDirectSharedReferences,
 	collectDirectSharedReferencesOutsideComponents,
@@ -136,7 +140,7 @@ import { inlineNestedTemplateLocals } from './render-local-inline.ts';
 import { collectDirectEvalDiagnostics } from './direct-eval.ts';
 import { collectRenderPropCallDiagnostics } from './render-prop-calls.ts';
 import { parameterPropertyDiagnostics } from './parameter-properties.ts';
-import { mintAsyncBoundaryGates, resolveBoundaryRunners } from '../public-render/boundary-runner.ts';
+import { mintAsyncBoundaryGates, mintGatesForInnerWaits, resolveBoundaryRunners } from '../public-render/boundary-runner.ts';
 import { pairRowCollectionsWithRowValues } from './row-collection-pairs.ts';
 import { componentsWithRejectingHandlers, keepRejectingChildCatches } from './rejecting-handlers.ts';
 import {
@@ -147,6 +151,7 @@ import {
 	collectManagedAriaBusyDiagnostics,
 } from './async-refresh-facts.ts';
 import { collectSubmitHoldFacts } from './submit-hold-marks.ts';
+import { reportSharedCallSites } from './shared-call-sites.ts';
 import { collectInPlaceForms } from './in-place-forms.ts';
 import { buildResultImports, collectBuildResultCalls } from './build-results.ts';
 import { serverOnlyPropReads } from './server-only-prop-reads.ts';
@@ -237,7 +242,6 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 	const absentComponents =
 		state.deviceTarget?.componentsAbsentOnTarget(program, state) ?? new Set<string>();
 	const bodyStatementReads: BodyStatementReads[] = [];
-	const laterExportNames = namesExportedLater(statements);
 	const componentNames = componentExportNames(program);
 	for (const componentFunction of moduleComponents(program)) {
 		if (absentComponents.has(componentFunction.name)) continue;
@@ -288,6 +292,7 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 
 	graph.diagnostics.push(...collectRenderPropCallDiagnostics(state));
 	collectDirectSharedReferencesOutsideComponents(statements, state);
+	reportSharedCallSites(statements, state);
 	collectSharedCallbackBindings(state);
 	relayWidgetCallbackProps({
 		componentEdges: graph.componentEdges,
@@ -357,6 +362,8 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 		absentComponents,
 		scriptRenderedExports: input.scriptRenderedExports,
 	});
+	const waits = innerWaits(graph, input.importedModuleInterfaces);
+	mintGatesForInnerWaits(graph, waits.showing);
 	collectSubtreeRootDiagnostics(state);
 	collectSplitSubtreeDiagnostics(state);
 	const childrenAlways = childrenAlwaysFacts({
@@ -408,13 +415,12 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 	const propSpends = collectComponentPropSpends(state);
 	const handlerProps = moduleHandlerProps(state);
 	const rejectingHandlers = componentsWithRejectingHandlers(graph, input.importedModuleInterfaces);
-	const planes = moduleAsyncPlanes(graph, input.importedModuleInterfaces);
+	const planes = moduleAsyncPlanes(graph, input.importedModuleInterfaces, waits);
 	const idleComponents = componentsWithIdleRecords(graph, input.importedModuleInterfaces);
 	const editComponents = componentsWithEditRecords(graph, input.importedModuleInterfaces);
 	const overlayComponents = componentsWithOverlays(graph, input.importedModuleInterfaces);
 	const blockComponents = componentsWithBlocks(graph, input.importedModuleInterfaces);
 	const pendingArmComponents = componentsWithPendingArms(graph, input.importedModuleInterfaces);
-	const blockingTryComponents = componentsWithBlockingTry(graph, input.importedModuleInterfaces);
 	const behaviorComponents = componentsWithBehaviors(graph, state.attachComponentNames, input.importedModuleInterfaces);
 	const rowBehaviorComponents = componentsWithRowBehaviors(graph, state.rowAttachComponentNames, input.importedModuleInterfaces);
 	const behaviorCallbackComponents = componentsWithBehaviorCallbacks(
@@ -425,6 +431,7 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 	const momentComponents = componentsWithUpdateMoments(graph, input.importedModuleInterfaces);
 	const blockCancels = blockCancelFacts(graph, childrenAlways, input.importedModuleInterfaces);
 	const liveSharedComponents = componentsWithLiveShared(graph, input.importedModuleInterfaces);
+	const rowComponents = componentsWithRows(graph, input.importedModuleInterfaces);
 	const sharedRecordComponents = componentsWithSharedRecords(graph, input.importedModuleInterfaces);
 	const widgetComponents = componentsWithWidgets(graph, input.importedModuleInterfaces);
 	const seedingComponents = componentsSeedingShared(graph, input.importedModuleInterfaces);
@@ -446,8 +453,10 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 		...graph.components.flatMap((component) => [component.exportName, ...(component.otherExportNames ?? [])]),
 		...graph.moduleGraphInterface.exports.map((entry) => entry.exportName),
 	]);
-	const otherExports = [...laterExportNames.values(), exportedVariableNames(statements)]
-		.flat()
+	const otherExports = state
+		.semantic()
+		.exports.filter((entry) => !entry.typeOnly && !entry.specifier)
+		.map((entry) => entry.name ?? 'default')
 		.filter((name) => !listedExports.has(name));
 	graph.moduleGraphInterface = {
 		...graph.moduleGraphInterface,
@@ -535,7 +544,7 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 						...(editComponents.has(component.name) ? { editRecords: true as const } : {}),
 						...(overlayComponents.has(component.name) ? { overlayRecords: true as const } : {}),
 						...(pendingArmComponents.has(component.name) ? { pendingArms: true as const } : {}),
-						...(blockingTryComponents.has(component.name) ? { blockingTry: true as const } : {}),
+						...(waits.components.has(component.name) ? { blockingTry: true as const } : {}),
 						...(blockComponents.has(component.name) ? { blocks: true as const } : {}),
 						...(behaviorComponents.has(component.name) ? { behaviorRecords: true as const } : {}),
 						...(rowBehaviorComponents.has(component.name) ? { rowBehaviors: true as const } : {}),
@@ -547,10 +556,12 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 						...(blockCancels.relays.has(component.name)
 							? { blockRelays: [...blockCancels.relays.get(component.name)!].sort() }
 							: {}),
+						...(blockCancels.takesFieldKeys.has(component.name) ? { takesFieldKeys: true as const } : {}),
 						...(blockCancels.inBlock.has(component.name)
 							? { blockCancels: [...blockCancels.inBlock.get(component.name)!].sort() }
 							: {}),
 						...(liveSharedComponents.has(component.name) ? { liveShared: true as const } : {}),
+						...(rowComponents.has(component.name) ? { rows: true as const } : {}),
 						...(sharedRecordComponents.has(component.name) ? { holdsShared: true as const } : {}),
 						...(widgetComponents.has(component.name) ? { widgets: true as const } : {}),
 						...(seedingComponents.has(component.name) ? { sharedSeeds: true as const } : {}),
@@ -919,39 +930,15 @@ function walk(node: Node | null | undefined, state: WalkState): void {
 	}
 }
 
-function exportedVariableNames(statements: ReadonlyArray<ProgramStatement>): ReadonlyArray<string> {
-	return statements.flatMap((statement) =>
-		statement.type === 'ExportNamedDeclaration' &&
-		statement.declaration?.type === 'VariableDeclaration'
-			? statement.declaration.declarations.flatMap(({ id }) => getIdentifierName(id) ?? [])
-			: [],
-	);
-}
-
-function namesExportedLater(
-	statements: ReadonlyArray<ProgramStatement>,
-): ReadonlyMap<string, ReadonlyArray<string>> {
-	const names = new Map<string, string[]>();
-	const add = (local: Node, exported: string | null | undefined) => {
-		const name = getIdentifierName(local);
-		if (name && exported) names.set(name, [...(names.get(name) ?? []), exported]);
-	};
-	for (const statement of statements) {
-		if (statement.type === 'ExportDefaultDeclaration') add(statement.declaration, 'default');
-		if (statement.type !== 'ExportNamedDeclaration' || statement.source) continue;
-		for (const { local, exported } of statement.specifiers)
-			add(local, moduleExportName(exported));
-	}
-	return names;
-}
-
 // `const checkbox = { root: CheckboxRoot }` lets <checkbox.root /> collapse to CheckboxRoot.
 function collectMemberTagTargets(program: Program, state: WalkState): void {
 	const components = new Set(moduleComponents(program).map(({ name }) => name));
+	state.moduleComponents = components;
+	const nameable = new Set([...components, ...state.graph.moduleImports.map(({ localName }) => localName)]);
 	for (const statement of program.body) {
 		const declaration = declarationOf(statement);
 		if (declaration.type !== 'VariableDeclaration') continue;
-		const renamed = renamedComponent(declaration, components);
+		const renamed = renamedComponent(declaration, nameable);
 		if (renamed) state.memberTagTargets.set(renamed.name, renamed.component);
 
 		for (const { id, init } of declaration.declarations) {
@@ -1102,6 +1089,7 @@ function addressStepsField(steps: ModuleGraphInterfaceElementCount): {
 function moduleAsyncPlanes(
 	graph: SemanticGraphArtifact,
 	imported: Readonly<Record<string, ModuleGraphInterfaceArtifact>> | undefined,
+	waits: InnerWaits,
 ): ModuleAsyncPlanes | undefined {
 	const computed = graph.graphBindings.filter((binding) => binding.kind === 'computed');
 	const fromImports = Object.values(imported ?? {}).map((module) => module?.asyncPlanes ?? {});
@@ -1121,7 +1109,7 @@ function moduleAsyncPlanes(
 		[...resolveBoundaryRunners(graph).values()].some((runner) =>
 			showsAsyncChain(bindings, runner.reads.map((read) => read.graphNodeId)),
 		);
-	const blocking = fromImports.some((planes) => planes.blocking) || tryHoldsBlockingTry(graph, imported);
+	const blocking = fromImports.some((planes) => planes.blocking) || waits.boundaryIds.size > 0;
 	const unsent =
 		fromImports.some((planes) => planes.unsent) ||
 		graph.componentEdges.some(

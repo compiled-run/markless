@@ -214,6 +214,7 @@ function partsOf(envelope: Envelope, texts: Map<string, number>): ReadonlyMap<nu
 			}
 			return part?.name ?? '';
 		};
+		// Names stand in for the ids: this copy is only written out as text to compare.
 		const { id: _id, ...shape } = mapRecordSlots(record, (child) => nameOf(child) as never);
 		if (cyclic) return undefined;
 		const once = onceOf.get(id) ?? [];

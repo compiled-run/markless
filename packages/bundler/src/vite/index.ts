@@ -1,6 +1,7 @@
 import type { ChangingProps } from '../prop-flow.ts';
 import type {
 	BuildEnvironment,
+	DevEnvironment,
 	Environment,
 	EnvironmentOptions,
 	HotUpdateOptions,
@@ -44,7 +45,7 @@ import { clearChunkFactCaches } from '../build/chunk-ast.ts';
 import { dropRepeatedStylesheetRules } from '../build/stylesheet-repeats.ts';
 import { prefetchChunkDynamicImports } from '../build/chunk-workers.ts';
 import { nativePackingPlugins } from '../build/native-packing.ts';
-import { fileModuleOf, fileModulesPlugins, isViteAssetModule } from './tracked-files-plugin.ts';
+import { fileModulesPlugins, isViteAssetModule } from './tracked-files-plugin.ts';
 import { DEPRECATED_NATIVE_PACKING_WARNING, nativePackingEnabled } from '../packing-option.ts';
 import {
 	excludeSourceShippedDeps,
@@ -101,6 +102,10 @@ import { lateRuntimeParts } from './late-runtime-parts.ts';
 import { browserSourceMaps } from './browser-source-maps.ts';
 import { emptyClosedServer } from './closed-server.ts';
 import { constantSlicesPlugin } from '../constant-slices.ts';
+import type { BuildHost } from '../build-host.ts';
+import { createModuleSources, type ModuleSources } from '../module-sources.ts';
+import { runtimeHost } from '../runtime-host.ts';
+import { buildTextLoader } from './text-loader.ts';
 import {
 	buildClientInChildProcess,
 	clientBuildRequest,
@@ -150,6 +155,7 @@ type InternalMarklessRolldownOptions = MarklessRolldownOptions & {
 	freshSharedSeeds?: boolean;
 	unbuiltRows?: boolean;
 	armWidgets?: boolean;
+	blockCancels?: boolean;
 	changingProps?: ReadonlyMap<string, ChangingProps>;
 	joinedKeysRebuild?: boolean;
 	graphChunkEmitted?: (id: string) => void;
@@ -161,10 +167,14 @@ type InternalMarklessRolldownOptions = MarklessRolldownOptions & {
 	callerDecided?: CallerDecided;
 	finalClientBuild?: boolean;
 	clientBuildRunsAgain?: () => boolean;
+	host?: BuildHost;
+	sources?: ModuleSources;
 };
 type RolldownInputConfig = string | readonly string[] | Record<string, string> | undefined;
 const ROW_SKIP_REBUILD_WARNING =
 	'MARKLESS_ROW_SKIP_REBUILD_UNAVAILABLE: a @for here can change but cannot build a new row in the browser. Once a new item arrives, that list stops removing and reordering its other rows, unless a second client build adds the runtime that keeps them updating, and this build ran without the builder that runs it. Build with `vite build` (or createBuilder().buildApp()).';
+const LATE_CANCEL_REBUILD_WARNING =
+	'MARKLESS_BLOCK_CANCELS_REBUILD_UNAVAILABLE: a handler here cancels an event from inside an @if, a @try or a list row. In a page the browser draws itself, a press that comes right after the block opens is cancelled too late, unless a second client build adds the runtime that cancels it in time, and this build ran without the builder that runs it. Build with `vite build` (or createBuilder().buildApp()).';
 const MARKLESS_SKIP_DUPLICATE_BUILDS = Symbol('markless-skip-duplicate-builds');
 
 export function markless(options: MarklessViteOptions = {}): Plugin[] {
@@ -178,6 +188,8 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 		packing: nativePackingEnabled(options),
 		chunkImportMap: options.experimentalNativePacking === true,
 	};
+	const sources = createModuleSources(rolldownOptions.host ?? runtimeHost, buildTextLoader);
+	rolldownOptions.sources = sources;
 	const prerender = process.env.MARKLESS_PRERENDER === '1';
 	const explicitPrerenderWake = process.env.MARKLESS_PRERENDER_WAKE;
 	rolldownOptions.prerender = false;
@@ -206,6 +218,10 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 		) => marklessPlugin.api.invalidateGeneratedModules(parent, environment, nextSource),
 		preflightSource: (id: string, source: string) =>
 			marklessPlugin.api.preflightSourceEdit(id, source),
+		texts: {
+			textOf: (environment: DevEnvironment, file: string) => sources.textOf({ environment }, file),
+			changed: sources.changed,
+		},
 		invalidatePrerenderSnapshots: undefined as
 			| ((renderDataIds: readonly string[]) => void)
 			| undefined,
@@ -264,14 +280,13 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 					basePlugin.api.unreachableChildren(files, roots, importers),
 				isCSSRequest,
 				(source) => basePlugin.api.styleOrder(source),
-				fileModuleOf,
 				isViteAssetModule,
 			)
 		: undefined;
 	const packOwnership = packingPlugins?.[0]?.api;
 	if (packOwnership) basePlugin.api.declarePackOwnership(packOwnership);
 	const hmr = createViteHmr(hmrOptions);
-	const setupAtBuildTime = buildTimeSetup();
+	const setupAtBuildTime = buildTimeSetup(sources);
 	/** Derives what the client build reads of the prerendered entry; returns that entry. */
 	const prepareClientBuild = async (): Promise<string | undefined> => {
 		if (!(prerender || stagePrerenderWake) || !prerenderEntry) return undefined;
@@ -303,6 +318,7 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 		freshSharedSeeds: basePlugin.api.freshSharedSeeds(true),
 		unbuiltRows: basePlugin.api.unbuiltRows(),
 		armWidgets: basePlugin.api.armWidgets(true),
+		blockCancels: basePlugin.api.blockCancels(),
 	});
 	const lateParts = lateRuntimeParts(
 		neededRuntimeParts,
@@ -480,6 +496,8 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 				this.error(
 					'MARKLESS_ROW_BEHAVIORS_REBUILD_UNAVAILABLE: an element in a @for row here has attach, which needs a second client build with the runtime that runs row behaviors, and this build ran without the builder that runs it. Build with `vite build` (or createBuilder().buildApp()).',
 				);
+			if (rebuildMissing && !rolldownOptions.blockCancels && basePlugin.api.blockCancels())
+				this.warn(LATE_CANCEL_REBUILD_WARNING);
 			if (rebuildMissing && !rolldownOptions.unbuiltRows && basePlugin.api.unbuiltRows())
 				this.warn(ROW_SKIP_REBUILD_WARNING);
 		},
@@ -714,6 +732,7 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 
 	return markFrameworkPlugins([
 		marklessPlugin,
+		sources.plugin,
 		appPluginTimingsPlugin(),
 		browserSourceMaps(),
 		emptyClosedServer(),
@@ -721,7 +740,7 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 		browserNodeGuard(() => brokenChildReads.length > 0),
 		callReachResolver(),
 		lateParts.plugin,
-		constantSlicesPlugin(),
+		constantSlicesPlugin(sources),
 		setupAtBuildTime,
 		{
 			name: 'markless:shared-render-data-reach',
