@@ -1,0 +1,82 @@
+import { state } from '@markless/core';
+
+function Badge({ level }: { level: number }) @{
+	const needed = 2;
+
+	@if (level >= needed) {
+		<p data-badge>gold</p>
+	} @else {
+		<p data-badge>none</p>
+	}
+}
+
+export default function Raid() @{
+	const bossLevel = 3;
+	const titles = { low: 2, high: 4 };
+	const crew = ['Ann', 'Bo'];
+	let level = state(1);
+	let pack = state([{ name: 'key', packed: false }]);
+	let open = state(false);
+	function has(name: string) {
+		return pack.some((thing) => thing.name === name && thing.packed);
+	}
+	const strong = () => level > bossLevel;
+
+	<main>
+		<button data-train onClick={() => level++}>{level}</button>
+		<button data-pack onClick={() => (pack[0].packed = !pack[0].packed)}>Pack</button>
+		<button data-open onClick={() => (open = !open)}>Open</button>
+
+		@if (level >= bossLevel) {
+			<p data-const>fight</p>
+		} @else {
+			<p data-const>run</p>
+		}
+
+		@if (!has('key')) {
+			<p data-function>no key</p>
+		} @else {
+			<p data-function>key</p>
+		}
+
+		@if (level >= titles.high) {
+			<p data-chain>high</p>
+		} @else if (level >= titles.low) {
+			<p data-chain>low</p>
+		} @else {
+			<p data-chain>new</p>
+		}
+
+		@switch (level - bossLevel) {
+			@case 0: {
+				<p data-switch>even</p>
+			}
+			@default: {
+				<p data-switch>uneven</p>
+			}
+		}
+
+		@if (open) {
+			<div>
+				@if (strong()) {
+					<p data-inner>strong</p>
+				} @else {
+					<p data-inner>weak</p>
+				}
+			</div>
+		}
+
+		<Badge level={level} />
+
+		<ul>
+			@for (const name of crew; key name) {
+				<li>
+					{name}
+					@if (level >= bossLevel) {
+						<b data-ready>ready</b>
+					}
+				</li>
+			}
+		</ul>
+	</main>
+}

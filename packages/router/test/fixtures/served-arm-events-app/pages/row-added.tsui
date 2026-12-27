@@ -1,0 +1,30 @@
+import { state } from '@markless/core';
+
+function Added({ id }: { readonly id: string }) @{
+	let last = state('');
+
+	function skip(event: SubmitEvent) {
+		event.preventDefault();
+		last = 'skipped';
+	}
+
+	<li>
+		<form method="post" action="/parcels/added" onSubmit={skip}>
+			<button type="submit" data-testid={id}>Skip</button>
+		</form>
+		<output data-last>{last}</output>
+	</li>
+}
+
+export default function List() @{
+	let stops = state<{ id: string }[]>([]);
+
+	<main>
+		<button type="button" data-testid="add" onClick={() => stops.push({ id: 'added' })}>Add</button>
+		<ul>
+			@for (const stop of stops; key stop.id) {
+				<Added id={stop.id} />
+			}
+		</ul>
+	</main>
+}

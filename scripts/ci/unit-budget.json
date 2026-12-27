@@ -202,7 +202,7 @@
 				"INTEL(R) XEON(R) PLATINUM 8573C": 0.83
 			}
 		},
-		"suite": "882146360902",
+		"suite": "091cc8c3d825",
 		"shards": {
 			"1/4": {
 				"cpuS": 992.2,

@@ -1,3 +1,4 @@
+import type { FactoryLocal } from './shared-factory-locals.ts';
 import type { DeviceTargetFacts } from '../../artifacts.ts';
 import type { BuildTarget } from '@markless/serializer/native-device';
 import type { ClassDeclaration, ClassExpression, FunctionDeclaration, Node } from '@markless/yuku/yuku';
@@ -107,11 +108,13 @@ export type MutableSemanticGraphArtifact = {
 		readonly id: string;
 		readonly anchorOrder: number;
 		readonly parentBoundaryId?: string;
+		readonly parentBoundaryArm?: number;
 		readonly componentName?: string;
 		/** The name `@catch (name)` binds the rejection to. */
 		readonly errorName?: string;
 		errorGraphNodeId?: string;
 		readonly gateGraphNodeId?: string;
+		readonly waitsForInner?: true;
 		/** Where the `@try` keyword is written. */
 		readonly keywordSpan?: SourceSpan;
 	}>;
@@ -151,9 +154,16 @@ export type FormCandidate = {
 	readonly leavesByDesign?: true;
 };
 
+/** What an imported name, or a member of an imported namespace, stands for. */
+export type ImportedExport = {
+	readonly type: 'ImportedExport';
+	readonly source: string;
+	readonly name: string;
+};
+
 export type AssignedClassInstance = SemanticStateClassInstance & {
-	/** The class, when this module declares it. */
-	readonly declaration: ClassDeclaration | ClassExpression | null;
+	/** The class when this module declares it, or the export it is imported as. */
+	readonly declaration: ClassDeclaration | ClassExpression | ImportedExport | null;
 };
 
 export type WalkState = {
@@ -251,6 +261,8 @@ export type WalkState = {
 	// The nearest `@try` with a `@catch` whose @try arm holds the current node.
 	currentCatchBoundaryId: string | null;
 	currentSharedDefinitionId: string | null;
+	/** What the shared() factory being walked declares. */
+	currentFactoryLocals: ReadonlyMap<string, FactoryLocal>;
 	// 'branch' is a plain `if` statement in the body; 'arm' is an @if/@switch arm, where a state() can be arm-local.
 	currentCreationSite: 'computed' | 'handler' | 'helper' | 'branch' | 'arm' | 'loop' | 'row' | null;
 	currentFunctionSite: 'computed' | 'handler' | 'helper' | null;
@@ -272,6 +284,8 @@ export type WalkState = {
 	// `checkbox.root` -> `CheckboxRoot` for module-scope objects that hold
 	// components, so a member tag can name the component every pass knows.
 	memberTagTargets: Map<string, string>;
+	/** The names of every component this module declares. */
+	moduleComponents: ReadonlySet<string>;
 	// Lazily created once per file: style attributes that reference same-file
 	// consts resolve through it.
 	styleConstResolver: StyleConstResolver | null;
@@ -446,6 +460,7 @@ export function createWalkState(input: {
 		currentAsyncArmHostNodeId: null,
 		currentCatchBoundaryId: null,
 		currentSharedDefinitionId: null,
+		currentFactoryLocals: new Map(),
 		currentCreationSite: null,
 		currentFunctionSite: null,
 		deferredComputedWrites: [],
@@ -460,6 +475,7 @@ export function createWalkState(input: {
 		currentHelperCall: null,
 		helperFunctions: new Map(),
 		memberTagTargets: new Map(),
+		moduleComponents: new Set(),
 		styleConstResolver: null,
 		computedBodies: new Map(),
 		pendingComputedDependencies: [],

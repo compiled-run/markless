@@ -52,6 +52,7 @@ export function collectAsyncBoundary(
 		id: boundaryId,
 		anchorOrder: state.nextAnchorOrder++,
 		...(previousBoundaryId ? { parentBoundaryId: previousBoundaryId } : {}),
+		...(previousBoundaryId && previousArm ? { parentBoundaryArm: previousArm } : {}),
 		...(state.currentComponentName ? { componentName: state.currentComponentName } : {}),
 		...(errorParam?.type === 'Identifier' ? { errorName: errorParam.name } : {}),
 		keywordSpan: {

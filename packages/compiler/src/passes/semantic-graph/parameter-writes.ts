@@ -19,6 +19,7 @@ import {
 	type ModuleBinding as Binding,
 	type ModuleSemantics,
 } from './shared-ast.ts';
+import { changingMethods, classOfBinding } from './state-class-instance.ts';
 import {
 	COPYING_METHODS,
 	ELEMENT_CALLBACK_METHODS,
@@ -129,7 +130,7 @@ export function isReadingGlobalCallName(name: string): boolean {
 	return READING_GLOBAL_CALLS.has(name);
 }
 
-/** The write facts of every function a plain module exports, read from its source alone. */
+/** The write facts of every function and class a plain module exports, read from its source alone. */
 export function analyzeModuleFunctionWrites(input: {
 	readonly filename: string;
 	readonly source: string;
@@ -146,10 +147,17 @@ export function analyzeModuleFunctionWrites(input: {
 	for (const exported of module.exports) {
 		if (exported.kind !== 'named' || exported.typeOnly || !exported.name || !exported.local)
 			continue;
-		const facts = analysis.ofBinding(exported.local);
+		const facts = analysis.ofBinding(exported.local) ?? classWrites(exported.local, module);
 		if (facts) writes[exported.name] = facts;
 	}
 	return writes;
+}
+
+function classWrites(binding: Binding, module: ModuleSemantics): FunctionParameterWrites | null {
+	const declaration = classOfBinding(binding, module);
+	return declaration
+		? { parameters: [], rest: WHOLE_ASSUMED, changingMethods: changingMethods(declaration, module) }
+		: null;
 }
 
 /** Write facts for functions declared in one analyzed module, memoized per function. */
@@ -180,6 +188,30 @@ export class FunctionWritesAnalysis {
 		} finally {
 			this.#visiting.delete(fn);
 		}
+	}
+
+	/** Whether any code of the module changes, or may change, the value `binding` is declared with; `flat` when nothing it holds can change; `certain` leaves out what only may. */
+	changesValue(binding: Binding, flat: boolean, certain = false): boolean {
+		const out = new WriteSet(certain);
+		const seen = new Set<string>();
+		for (const { inTypePosition, isWrite, node } of binding.references) {
+			if (inTypePosition || isWrite) continue;
+			if (flat && this.#readsMember(node)) continue;
+			this.#use(node, [], true, out, seen);
+		}
+		return out.list().length > 0;
+	}
+
+	#readsMember(node: Node): boolean {
+		const member = this.#module.parentOf(node);
+		if (member?.type !== 'MemberExpression' || member.object !== node) return false;
+		const parent = this.#module.parentOf(member);
+		return (
+			(parent?.type !== 'CallExpression' || parent.callee !== member) &&
+			(parent?.type !== 'AssignmentExpression' || parent.left !== member) &&
+			parent?.type !== 'UpdateExpression' &&
+			(parent?.type !== 'UnaryExpression' || parent.operator !== 'delete')
+		);
 	}
 
 	#analyze(fn: FunctionNode): FunctionParameterWrites {
@@ -477,7 +509,15 @@ export function argumentWrites(
 class WriteSet {
 	readonly #writes = new Map<string, ParameterWrite>();
 
+	readonly #certain: boolean;
+
+	/** `certain` keeps only what surely is written. */
+	constructor(certain = false) {
+		this.#certain = certain;
+	}
+
 	add(path: Path, assumed?: true | boolean): void {
+		if (assumed && this.#certain) return;
 		const key = JSON.stringify(path);
 		const known = this.#writes.get(key);
 		if (known && (known.assumed || !assumed)) return;
