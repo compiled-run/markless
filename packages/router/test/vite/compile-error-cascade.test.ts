@@ -145,3 +145,19 @@ test('an error written after a Link over several lines names its own line', asyn
 	expect(errors).toHaveLength(1);
 	expect(errors[0]).toMatch(/^MARKLESS_TEMPLATE_EXPRESSION_STATIC: \S*components\/Broken\.tsui:12:\d+: <Other>: /);
 }, 120_000);
+
+test('a page with a link reports a mistake the parser stops on with its code and line', async () => {
+	const page = (lines: ReadonlyArray<string>) =>
+		['export default function Page() @{', ...lines, '}'].join('\n');
+	const errors = await buildErrors(page(['\t<p>fine</p>']).replace('default function Page', 'function Broken'), {
+		'pages/two.tsui': page(['\t<a href="/">Home</a>', '\t<p>Second</p>']),
+		'pages/late.tsui': page(['\t<a href="/">Home</a>', '\tconst late = 1;']),
+		'pages/open.tsui': page(['\t<main>', '\t\t<a href="/">Home', '\t</main>']),
+		'pages/script.tsui': page(['\tconst = 1;', '\t<a href="/">Home</a>']),
+	});
+	const reported = errors.join('\n');
+	expect(reported).toMatch(/MARKLESS_BLOCK_SIBLING_NODES: `<p>` on line 3 .*pages\/two\.tsui:3:\d+/);
+	expect(reported).toMatch(/MARKLESS_PARSE_ERROR: The statement on line 3 .*pages\/late\.tsui:3:\d+/);
+	expect(reported).toMatch(/MARKLESS_PARSE_ERROR: .*pages\/open\.tsui:4:\d+/);
+	expect(reported).toMatch(/MARKLESS_PARSE_ERROR: .*pages\/script\.tsui:2:\d+/);
+}, 120_000);

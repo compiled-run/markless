@@ -8,7 +8,6 @@ import type { RouteManifestRoute } from '../route-manifest.ts';
 import { buildRouteManifestFromFileIds } from '../route-manifest.ts';
 import type { Plugin } from 'vite';
 import { __marklessRouteHref } from './entries/route-href.ts';
-import { discoverPageFiles, type RouteTypegenFileSystem } from './route-typegen.ts';
 import {
 	LINK_ATTRIBUTE,
 	PREFETCH_ATTRIBUTE,
@@ -44,19 +43,22 @@ type Edit = {
 	readonly text: string;
 };
 
-export function anchorTransformPlugin(): Plugin {
+/** Takes the page files' lister, since the docs' in-browser compiler shares this file and has no folders to list. */
+export function anchorTransformPlugin(
+	discoverPageFiles: (root: string) => Promise<string[]>,
+): Plugin {
 	let root = '';
 	let routePatterns: RoutePatternMap = new Map();
-	let routesLoaded = false;
+	// The latest listing of the pages; a transform waits for it.
+	let listed: Promise<void> | undefined;
 	let routeFingerprint = '';
 	// Query variants and both environments hand the same text through here; the rewrite is pure in it.
 	const rewrites = new Map<string, string>();
 
-	const refreshRoutes = async (fs: RouteTypegenFileSystem) => {
+	const refreshRoutes = async () => {
 		routePatterns = routePatternMap(
-			buildRouteManifestFromFileIds(await discoverPageFiles(fs, root)),
+			buildRouteManifestFromFileIds(await discoverPageFiles(root)),
 		);
-		routesLoaded = true;
 		const fingerprint = JSON.stringify([...routePatterns]);
 		if (fingerprint !== routeFingerprint) rewrites.clear();
 		routeFingerprint = fingerprint;
@@ -75,9 +77,7 @@ export function anchorTransformPlugin(): Plugin {
 					return;
 				}
 
-				if (!routesLoaded) {
-					await refreshRoutes(this.fs);
-				}
+				await (listed ??= refreshRoutes());
 
 				const key = `${isMarklessModule(id) ? 'tsrx' : id.includes('.jsx') ? 'jsx' : 'tsx'}\0${code}`;
 				let transformed = rewrites.get(key);
@@ -85,6 +85,8 @@ export function anchorTransformPlugin(): Plugin {
 					const ast = parseTransformAst(code, id, (source, options) =>
 						this.parse(source, options),
 					);
+					// The compiler reads the file next and reports the mistake with its code, line and fix.
+					if (!ast) return;
 					transformed = transformAnchorSource(code, ast, routePatterns, id);
 					if (isMarklessModule(id)) {
 						const linkedAst =
@@ -93,6 +95,7 @@ export function anchorTransformPlugin(): Plugin {
 								: parseTransformAst(transformed, id, (source, options) =>
 										this.parse(source, options),
 									);
+						if (!linkedAst) return;
 						transformed = lowerRouterLinks(transformed, linkedAst);
 					}
 					if (rewrites.size >= REWRITE_CACHE_LIMIT)
@@ -107,11 +110,16 @@ export function anchorTransformPlugin(): Plugin {
 			root = config.root;
 		},
 		async buildStart() {
-			await refreshRoutes(this.fs);
+			await (listed = refreshRoutes());
 		},
-		async watchChange() {
-			// The route types plugin reports a refused page file; links keep the routes known before it.
-			await refreshRoutes(this.fs).catch(() => {});
+		// Vite serves a deleted page until this hook is done, so it does not wait for the listing.
+		watchChange(_file, { event }) {
+			if (event === 'update') return;
+			// A page file the router refuses is reported by the route types plugin; links keep the pages known so far.
+			listed = Promise.resolve(listed)
+				.catch(() => {})
+				.then(refreshRoutes)
+				.catch(() => {});
 		},
 	};
 }
@@ -200,13 +208,19 @@ function prefetchEdit(code: string, attribute: Node): Edit {
 	};
 }
 
+/** The module's tree; undefined for a Markless module that does not parse. */
 function parseTransformAst(
 	code: string,
 	id: string,
 	parse: (source: string, options: Record<string, unknown>) => unknown,
-): Node {
+): Node | undefined {
 	if (isMarklessModule(id)) {
-		return parseTsrxModule(code) as unknown as Node;
+		try {
+			return parseTsrxModule(code) as unknown as Node;
+		} catch (error) {
+			if (error instanceof SyntaxError) return undefined;
+			throw error;
+		}
 	}
 
 	return parse(code, {

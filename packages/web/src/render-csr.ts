@@ -27,8 +27,10 @@ import type {
 } from './resume-types.ts';
 import type { ResumeRuntime, ResumeRuntimeInput, ResumeSymbol } from './resume.ts';
 import type { RowBehaviorsRoot } from './fns/row-behaviors.ts';
+import type { BrowserDrawnRoot } from './fns/late-cancel.ts';
 
 declare const __MARKLESS_ROW_BEHAVIORS__: boolean;
+declare const __MARKLESS_BLOCK_CANCELS__: boolean;
 import { reportRuntimeErrorToHost } from './runtime-error-reporting.ts';
 import {
 	marklessControlEditsRead,
@@ -152,6 +154,13 @@ export async function renderCsrRuntime(input: {
 				dispatchHandler = (event, dispatchOptions) =>
 					runtime!.dispatch(event, dispatchOptions);
 				if (disposed) runtime.dispose();
+				else if (typeof __MARKLESS_BLOCK_CANCELS__ === 'undefined' || __MARKLESS_BLOCK_CANCELS__)
+					(output.root as BrowserDrawnRoot).__marklessDrawn = {
+						view,
+						graph,
+						runtime,
+						listen: delegatedTriggers.registerRowEventName,
+					};
 				return runtime;
 			})();
 		return starting;
@@ -184,6 +193,8 @@ export async function renderCsrRuntime(input: {
 			delegatedTriggers.dispose();
 			for (const release of cleanup.splice(0).reverse()) release();
 			runtime?.dispose();
+			if (typeof __MARKLESS_BLOCK_CANCELS__ === 'undefined' || __MARKLESS_BLOCK_CANCELS__)
+				(output.root as BrowserDrawnRoot).__marklessDrawn = undefined;
 		},
 		// Without a served @try or a started runtime nothing can be settling, so a route swap stays demand-loaded.
 		whenAsyncBoundariesSettled: async () => {
@@ -195,20 +206,27 @@ export async function renderCsrRuntime(input: {
 			await (await demandRuntime()).holdPendingSettleCommits?.(ms);
 		},
 	};
+	const syncPolicyGraph: SyncPolicyGraph = {
+		// The graph is demand-loaded, so a policy read before the first dispatch
+		// answers off the values the mount seeded its cells with.
+		read: (graphNodeId, path) =>
+			graph
+				? graph.read(graphNodeId, path)
+				: readSeededStateValue(state, graphNodeId, path),
+	};
 	const delegatedTriggers = installDelegatedTriggers(
 		output,
 		view,
 		dispatchQueued,
-		{
-			// The graph is demand-loaded, so a policy read before the first dispatch
-			// answers off the values the mount seeded its cells with.
-			read: (graphNodeId, path) =>
-				graph
-					? graph.read(graphNodeId, path)
-					: readSeededStateValue(state, graphNodeId, path),
-		},
+		syncPolicyGraph,
 		loadSymbol,
 	);
+	if (typeof __MARKLESS_BLOCK_CANCELS__ === 'undefined' || __MARKLESS_BLOCK_CANCELS__)
+		(output.root as BrowserDrawnRoot).__marklessDrawn = {
+			view,
+			graph: syncPolicyGraph,
+			anchors: output.structure?.anchors,
+		};
 	const claimPaintedArm = registerServedArmEventRecords(
 		output.root,
 		view.asyncBoundaries as ReadonlyArray<ResumeAsyncBoundaryPayload>,
@@ -395,10 +413,12 @@ function installDelegatedTriggers(
 	const rowPolicy = (row: RowNode, type: string, path: ReadonlyArray<unknown>) => {
 		for (const repeat of rowEventRepeats(view))
 			if (row.parentElement === output.liveHostNodes?.get(repeat.parentHostNodeId))
-				for (const { eventName, hostPath, syncPolicy } of repeat.rowEvents) {
+				for (const { arm, eventName, hostPath, syncPolicy } of repeat.rowEvents) {
 					let host: RowNode | undefined = row;
 					for (const index of hostPath) host = host?.childNodes?.[index];
-					if (syncPolicy && eventName === type && path.includes(host)) return syncPolicy;
+					// With an arm the path counts from the row's @if, not from the row.
+					if (!arm && syncPolicy && eventName === type && path.includes(host))
+						return syncPolicy;
 				}
 	};
 	const releases: Array<() => void> = [];

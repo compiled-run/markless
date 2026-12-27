@@ -12,6 +12,8 @@ export type FixtureDevServer = {
 	output(): string;
 	/** Reports a file the test wrote to the dev server's watcher, as Vite's own watcher would. */
 	changed(file: string): void;
+	/** The same for a file the test created. */
+	added(file: string): void;
 	/** Resolves once the dev server's watcher has reported that this file is gone. */
 	removed(file: string): Promise<void>;
 	close(): Promise<void>;
@@ -64,7 +66,8 @@ export async function startFixtureDev(
 			done({
 				origin: line.slice(FIXTURE_DEV_READY.length + 1).trim(),
 				output: () => output,
-				changed: (file) => void proc.stdin.write(`${file}\n`),
+				changed: (file) => void proc.stdin.write(`change ${file}\n`),
+				added: (file) => void proc.stdin.write(`add ${file}\n`),
 				removed: (file) =>
 					new Promise((seen) => removals.set(`${FIXTURE_DEV_REMOVED} ${file}\n`, seen)),
 				close: async () => {

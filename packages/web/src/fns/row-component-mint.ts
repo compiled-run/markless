@@ -1509,15 +1509,22 @@ export async function commitMintedRow(
 		readonly outgoing?: ReadonlyArray<ResumeDomNode>;
 	},
 ): Promise<void> {
+	let lists = rendered.view.keyedRepeats ?? [];
+	const running = row.branches.filter((branch) => branch.escalates);
+	if (running.length && lists.some((list) => !elementsByHostId.has(list.parentHostNodeId))) {
+		const { marklessInstancePath: at } = await loadInstanceScope();
+		// A list in an @if that has to run comes with that @if's own render, once it shows.
+		lists = lists.filter(
+			(list) => elementsByHostId.has(list.parentHostNodeId) || !running.some(({ id }) => at(id) === at(list.id)),
+		);
+	}
 	const armRecords: ResumeArmRecordSet = {
 		locators: [],
 		events: rendered.view.events,
 		domUpdates: rendered.view.domUpdates,
 		behaviors: rendered.view.behaviors,
 		elementHandles: rendered.view.elementHandles,
-		...(rendered.view.keyedRepeats?.length
-			? { keyedRepeats: rendered.view.keyedRepeats }
-			: {}),
+		...(lists.length ? { keyedRepeats: lists } : {}),
 		...(row.branches.length ? { branches: row.branches } : {}),
 		...(rendered.view.asyncBoundaries.length
 			? {

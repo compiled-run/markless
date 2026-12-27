@@ -1671,7 +1671,32 @@ export type FunctionParameterWrites = {
 	readonly changingMethods?: ReadonlyArray<string>;
 };
 
-export type ModuleFunctionWrites = Readonly<Record<string, FunctionParameterWrites>>;
+/** The functions and classes an exported object or list holds, by the name each is read under. */
+export type HeldFunctions = { readonly members: ModuleFunctionWrites };
+
+export type ModuleFunctionWrites = {
+	readonly [name: string]: FunctionParameterWrites | HeldFunctions;
+};
+
+/** An export that stands for one of another module: `name` is `*` for all of it, `path` the members read below it. */
+export type PassedOnExport = {
+	readonly from: { readonly specifier: string; readonly name: string };
+	readonly path?: ReadonlyArray<string>;
+};
+
+export type UnlinkedFunctionExport =
+	| FunctionParameterWrites
+	| PassedOnExport
+	| { readonly members: { readonly [name: string]: UnlinkedFunctionExport } };
+
+/** The functions and classes a module exports, as far as its own source tells. */
+export type ModuleFunctionExports = {
+	readonly writes: ModuleFunctionWrites;
+	/** Exports that are, or hold, something another module declares. */
+	readonly passedOn: { readonly [name: string]: UnlinkedFunctionExport };
+	/** The modules of each `export *`. */
+	readonly passedOnWhole: ReadonlyArray<string>;
+};
 
 /** State handed to a function call that changes it in place before the call returns. */
 export type PassedStateWrite = {
@@ -3850,6 +3875,8 @@ export type RuntimeDemandMapArtifact = {
 	readonly unbuiltRows?: true;
 	/** The components of this module with an `@if` arm that the browser renders and that can root a component with `shared()` state: where a caller hands one a value it follows, the flip must still reach the page's graph; absent otherwise. */
 	readonly armWidgets?: ReadonlyArray<string>;
+	/** An `@if`, a `@try` or a row of this module, or of one it renders, holds a handler that cancels an event which can lose the page, so a page the browser draws must be found from its root at the press; absent otherwise. */
+	readonly blockCancels?: true;
 	/** Component rows whose list only props decide: `map` holds in place of this one while no caller changes the props `owners` name, which the build checks across every caller. Only the build-time pack planner reads it; absent otherwise. */
 	readonly propDecidedRows?: {
 		readonly owners: ReadonlyArray<{ readonly componentName: string; readonly props: ReadonlyArray<string> }>;

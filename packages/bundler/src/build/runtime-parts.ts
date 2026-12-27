@@ -6,6 +6,7 @@ export const RUNTIME_PARTS = {
 	freshSharedSeeds: '__MARKLESS_FRESH_SHARED_SEEDS__',
 	unbuiltRows: '__MARKLESS_UNBUILT_ROWS__',
 	armWidgets: '__MARKLESS_ARM_WIDGETS__',
+	blockCancels: '__MARKLESS_BLOCK_CANCELS__',
 } as const;
 
 export type RuntimePart = keyof typeof RUNTIME_PARTS;
@@ -177,18 +178,20 @@ export function createClientGraphGate(
 		if (pending.size <= EXTERNAL_CHECK_LIMIT) dropExternals(resolve);
 	};
 
+	/** Lets everything go once the build is over, a failed one included. */
+	const close = () => {
+		closed = true;
+		clearInterval(watch);
+		settle();
+		round.resolve();
+		lastRound.resolve();
+	};
+
 	return {
 		expect,
 		decided: () => decided,
 		settle,
-		/** Lets everything go once the build is over, a failed one included. */
-		close() {
-			closed = true;
-			clearInterval(watch);
-			settle();
-			round.resolve();
-			lastRound.resolve();
-		},
+		close,
 		/** Entries are named before they are resolved, so nothing is settled until each has its module id. */
 		enter(entries: readonly string[], resolve: Resolve) {
 			entriesKnown ??= Promise.all(entries.map((entry) => resolve(entry).catch(() => null))).then(
@@ -203,6 +206,11 @@ export function createClientGraphGate(
 			compiling++;
 			try {
 				return await run();
+			} catch (error) {
+				// The build has failed, and its error shows only once nothing waits. Half an app decides no parts.
+				if (!decided) parts.resolve((decided = NO_RUNTIME_PARTS));
+				close();
+				throw error;
 			} finally {
 				compiling--;
 				news++;

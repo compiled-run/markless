@@ -1108,6 +1108,7 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 					rendersBehaviors: compiled.moduleGraphInterface.behaviorRecords === true,
 					rendersRowBehaviors: compiled.moduleGraphInterface.rowBehaviors === true,
 					behaviorCallbacks: compiled.moduleGraphInterface.behaviorCallbacks === true,
+					blockCancels: compiled.moduleGraphInterface.blockCancels,
 					linkedRowSlotReaders: importedRowSlotReaders(input.importedModuleInterfaces),
 					linkedRowComponents: importedRowComponentMints(input.importedModuleInterfaces),
 				linkedRowTemplates: importedRowTemplateMints(input.importedModuleInterfaces),

@@ -45,6 +45,9 @@ import { NATIVE_FACTS, nativeCollectors } from './native-facts-flag.ts';
  * wake set, so the served payload dropped the branch and the child's arm never
  * re-decided when the parent's cell moved. That holds for a condition reading into
  * an object or array prop (`opened.includes(post.id)`) too.
+ *
+ * So does a member of a value worked out on the spot, as in
+ * `(order?.lines ?? []).length` or `rows.filter((row) => row.on).length`.
  */
 const BRANCH_CONDITION_READ_OPTIONS: CompositeReadOptions = {
 	throughTypeAssertions: true,
@@ -52,6 +55,8 @@ const BRANCH_CONDITION_READ_OPTIONS: CompositeReadOptions = {
 	methodCalls: true,
 	readsIntoProps: true,
 	arrowArguments: true,
+	literalBranches: true,
+	workedOutMembers: true,
 };
 
 /**

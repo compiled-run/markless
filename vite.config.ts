@@ -376,7 +376,7 @@ export default defineConfig({
 		],
 	},
 	lint: {
-		// No lint.options.typeCheck: tsgolint disagrees with the tsc gate of
+		// No lint.options.typeCheck: vite-plus's checker disagrees with the tsc gate of
 		// record (1253 vs 0) because it applies strict-family defaults and lints
 		// outside this tsconfig's include/exclude. Raw tsc is the type gate.
 		ignorePatterns: [
