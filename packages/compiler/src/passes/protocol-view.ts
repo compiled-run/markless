@@ -33,6 +33,7 @@ import type {
 import {
 	armChildBehaviorInputs,
 	armChildRead,
+	armChildSyncPolicy,
 	armHostPaths,
 	type ArmHostPlacement,
 } from './arm-child-content.ts';
@@ -2103,7 +2104,7 @@ function branchArmRecords(input: ProtocolViewPayloadInput, branchSiteId: string)
 				.map((event) => ({
 					hostPath: hostIds.get(event.hostNodeId)!.path,
 					eventName: event.eventName,
-					syncPolicy: event.syncPolicy,
+					syncPolicy: armChildSyncPolicy(hostIds.get(event.hostNodeId)!, event.syncPolicy),
 					symbolIds: (eventSymbols.get(`${event.hostNodeId}:${event.eventName}`) ?? []).map(
 						(symbolId) => eventSymbolIdOn(event.hostNodeId, symbolId),
 					),

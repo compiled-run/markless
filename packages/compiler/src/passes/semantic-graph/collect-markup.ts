@@ -25,6 +25,7 @@ import { globalEventAttribute, isEventAttribute, normalizeEventName } from '../.
 import { getIdentifierName, ownReturns, type FunctionNode } from '../../ast/nodes.ts';
 import { componentExportNames } from '../../ast/component-exports.ts';
 import { expressionSource, sourceSpan } from '../../ast/source.ts';
+import { markAuthored, rememberAuthored } from '../../authored-positions.ts';
 import {
 	escapeAttribute,
 	escapeHtml,
@@ -66,6 +67,7 @@ import {
 	asyncArmOrderDiagnostic,
 	asyncCatchWithoutTryDiagnostic,
 	branchElseSpellingDiagnostic,
+	htmlCommentShownDiagnostic,
 	idrefElementHandleIdConflictDiagnostic,
 } from './diagnostics.ts';
 import { isCssAnchorAttribute, isIdrefAttribute } from './idref-attributes.ts';
@@ -512,6 +514,7 @@ function emitNode(
 	if (isStaticTextNode(node)) {
 		const text = staticTextValue(node);
 		if (!text) return 0;
+		if (node.type === 'JSXText') warnOfHtmlComments(node, context);
 		return appendText(builder, path, text);
 	}
 
@@ -1118,6 +1121,12 @@ function emitSelectedOption(
 	});
 }
 
+// Read from the source: an author who writes `&lt;!--` means the characters.
+function warnOfHtmlComments({ start, end }: Node, { source, filename, graph }: CollectionContext): void {
+	for (let at = source.indexOf('<!--', start); at >= 0 && at < end; at = source.indexOf('<!--', at + 4))
+		graph.diagnostics.push(htmlCommentShownDiagnostic({ filename, start: at, end: at + 4 }));
+}
+
 // The parser hands a script body over as raw JSXText, braces and all: literal
 // runs go out verbatim (escaping would corrupt the JS), each `{...}` run interpolates.
 function emitScriptBody(
@@ -1549,6 +1558,14 @@ function expressionResidue(
 	attributeName?: string,
 ): SemanticMarkupResidue {
 	const source = expressionSource(expression, context.source);
+	const { authoredTexts } = context.graph;
+	if (authoredTexts)
+		rememberAuthored(
+			authoredTexts,
+			source,
+			expression.start,
+			markAuthored(source, expression.start, context.source),
+		);
 	const residue = sourceResidue(
 		source,
 		sourceSpan(expression, context.filename),
