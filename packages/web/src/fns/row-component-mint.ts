@@ -701,7 +701,7 @@ export function renderComponentRow(input: ComponentRowInput): Awaitable<Rendered
 				(rendered) => ({
 					// Page space, like the widget ids the row files: an island prefix belongs in front.
 					rowSegment: owner.symbolPrefix + rowSegment,
-					rendered: ownerRecordsInPageSpace(rendered, owner, found.symbolPrefix, hostPrefix, instanceScopeModule, input.graph),
+					rendered: ownerRecordsInPageSpace(rendered, owner, owner.placed?.root ?? found.symbolPrefix, hostPrefix, instanceScopeModule, input.graph),
 				}),
 			);
 		},

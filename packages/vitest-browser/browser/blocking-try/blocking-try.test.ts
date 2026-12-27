@@ -70,6 +70,73 @@ for (const [name, open] of pages) {
 		await expect.poll(() => text('[data-cheer]')).toBe('Cheer 2');
 		expect(asked).toEqual(['team 1', 'crew of Reds']);
 	});
+
+	test(`${name}: an outer block that loads nothing itself waits for the one inside, and opens again`, async () => {
+		await open();
+		for (const members of ['Ann', 'Bo']) {
+			press('[data-frame]');
+			await loading('members 1');
+			await new Promise((resolve) => setTimeout(resolve, 50));
+			expect(shown()).toEqual({ wait: 'Loading', team: undefined });
+			answer('members 1', members);
+			await expect.poll(() => text('[data-members]')).toBe(members);
+			expect(shown()).toEqual({ wait: undefined, team: 'Team' });
+			press('[data-frame]');
+			await expect.poll(() => text('[data-panel]')).toBeUndefined();
+		}
+	});
+
+	test(`${name}: an outer block that loads nothing itself waits for one in a child component`, async () => {
+		await open();
+		press('[data-child-frame]');
+		await loading('crew of team 1');
+		await new Promise((resolve) => setTimeout(resolve, 50));
+		expect(shown()).toEqual({ wait: 'Loading', team: undefined });
+		answer('crew of team 1', 'Cy');
+		await expect.poll(() => text('[data-crew]')).toBe('Cy');
+		expect(shown()).toEqual({ wait: undefined, team: 'Team' });
+		press('[data-cheer]');
+		await expect.poll(() => text('[data-cheer]')).toBe('Cheer 2');
+		expect(asked).toEqual(['crew of team 1']);
+	});
+
+	test(`${name}: each row waits for the block inside it`, async () => {
+		await open();
+		press('[data-rows]');
+		await loading('crew of red 1');
+		await loading('crew of blue 1');
+		await new Promise((resolve) => setTimeout(resolve, 50));
+		expect(shown()).toEqual({ wait: 'Loading', team: undefined });
+		answer('crew of blue 1', 'Cy');
+		await expect.poll(() => text('[data-crew]')).toBe('Cy');
+		expect(shown()).toEqual({ wait: 'Loading', team: 'Crew' });
+		answer('crew of red 1', 'Di');
+		await expect.poll(() => text('[data-wait]')).toBeUndefined();
+		expect([...document.querySelectorAll('[data-crew]')].map((crew) => crew.textContent)).toEqual(['Di', 'Cy']);
+	});
+
+	test(`${name}: a block two levels down is waited for`, async () => {
+		await open();
+		press('[data-deep]');
+		await loading('members 1');
+		await new Promise((resolve) => setTimeout(resolve, 50));
+		expect(shown()).toEqual({ wait: 'Loading', team: undefined });
+		answer('members 1', 'Ann');
+		await expect.poll(() => text('[data-members]')).toBe('Ann');
+		expect(shown()).toEqual({ wait: undefined, team: 'Team' });
+	});
+
+	test(`${name}: a block that also catches a handler's error waits, then catches it`, async () => {
+		await open();
+		press('[data-saving]');
+		await loading('crew of team 1');
+		await new Promise((resolve) => setTimeout(resolve, 50));
+		expect(shown()).toEqual({ wait: 'Loading', team: undefined });
+		answer('crew of team 1', 'Cy');
+		await expect.poll(() => text('[data-crew]')).toBe('Cy');
+		press('[data-save]');
+		await expect.poll(() => text('[data-failed]')).toBe('not saved');
+	});
 }
 
 test('a block inside that fails shows its own @catch in the content around it', async () => {
@@ -131,4 +198,13 @@ test('a panel closed while the block inside loads stays closed, and opens again 
 	answer('crew of Greens', 'Ed');
 	await expect.poll(() => text('[data-crew]')).toBe('Ed');
 	expect(text('h2')).toBe('Greens');
+});
+
+test('an outer block that loads nothing itself shows its content when the one inside fails', async () => {
+	await render(Page);
+	press('[data-frame]');
+	await loading('members 1');
+	fail('members 1', 'no members');
+	await expect.poll(() => text('[data-members-failed]')).toBe('no members');
+	expect(shown()).toEqual({ wait: undefined, team: 'Team' });
 });

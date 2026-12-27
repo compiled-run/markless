@@ -1,0 +1,50 @@
+{
+	"changes": [
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"web/fns/submit-once"
+			],
+			"set": 782,
+			"reason": "new module, loaded only with an async onSubmit handler: drops a repeat pressed before the form's hold has loaded",
+			"date": "2026-12-26"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /",
+				"jsGzipBytes"
+			],
+			"delta": 198,
+			"reason": "/settings holds a form with an async onSubmit and its handler file carries the check against a repeated press; / and /records run none of it and only fetch that file ahead, because they link to /settings",
+			"date": "2026-12-27"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /records",
+				"jsGzipBytes"
+			],
+			"delta": 198,
+			"reason": "/settings holds a form with an async onSubmit and its handler file carries the check against a repeated press; / and /records run none of it and only fetch that file ahead, because they link to /settings",
+			"date": "2026-12-27"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /settings",
+				"jsGzipBytes"
+			],
+			"delta": 198,
+			"reason": "/settings holds a form with an async onSubmit and its handler file carries the check against a repeated press; / and /records run none of it and only fetch that file ahead, because they link to /settings",
+			"date": "2026-12-27"
+		}
+	]
+}

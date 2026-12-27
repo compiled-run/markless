@@ -50,7 +50,7 @@ test.each(['export function Counter()', 'export const Counter = () =>'])(
 			source: `import { state } from '@markless/core';
 ${head} @{
 	const count = state(1);
-	const step = 3;
+	const step = Math.max(count, 3);
 	<div><button onClick={() => { count++; }}>Add</button>@if (count + step > 5) { <p>Many</p> }</div>
 }`,
 			symbols: [],

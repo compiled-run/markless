@@ -71,3 +71,103 @@ export function ChildPanel({ id }: { id: number }) @{
 		}
 	</section>
 }
+
+export function FramePanel({ id }: { id: number }) @{
+	const members = computed(async () => await ask('members ' + id));
+
+	<section data-panel>
+		@try {
+			<div>
+				<h2>Team</h2>
+				@try {
+					<p data-members>{members.text}</p>
+				} @catch (error) {
+					<p data-members-failed>{error.message}</p>
+				}
+			</div>
+		} @pending {
+			<p data-wait>Loading</p>
+		}
+	</section>
+}
+
+export function ChildFramePanel({ id }: { id: number }) @{
+	<section data-panel>
+		@try {
+			<div>
+				<h2>Team</h2>
+				<Crew team={'team ' + id} />
+			</div>
+		} @pending {
+			<p data-wait>Loading</p>
+		}
+	</section>
+}
+
+export function RowFramesPanel({ id }: { id: number }) @{
+	const names = ['red ' + id, 'blue ' + id];
+
+	<section data-panel>
+		<ul>
+			@for (const name of names; key name) {
+				<li>
+					@try {
+						<div>
+							<h2>Crew</h2>
+							<Crew team={name} />
+						</div>
+					} @pending {
+						<p data-wait>Loading</p>
+					}
+				</li>
+			}
+		</ul>
+	</section>
+}
+
+export function DeepFramePanel({ id }: { id: number }) @{
+	const members = computed(async () => await ask('members ' + id));
+
+	<section data-panel>
+		@try {
+			<div>
+				<h2>Team</h2>
+				@try {
+					<div>
+						<h3>Members</h3>
+						@try {
+							<p data-members>{members.text}</p>
+						} @catch (error) {
+							<p>{error.message}</p>
+						}
+					</div>
+				} @catch {
+					<p>Failed</p>
+				}
+			</div>
+		} @pending {
+			<p data-wait>Loading</p>
+		}
+	</section>
+}
+
+export function SavingPanel({ id }: { id: number }) @{
+	const save = async () => {
+		await Promise.resolve();
+		throw new Error('not saved');
+	};
+
+	<section data-panel>
+		@try {
+			<div>
+				<h2>Team</h2>
+				<button type="button" data-save onClick={save}>Save</button>
+				<Crew team={'team ' + id} />
+			</div>
+		} @pending {
+			<p data-wait>Loading</p>
+		} @catch (error) {
+			<p data-failed>{error.message}</p>
+		}
+	</section>
+}

@@ -669,6 +669,33 @@ describe('planning first', () => {
 		expect(readFiles(root)['main.ts']).toBe(app['main.ts']);
 	});
 
+	it('says to update a Markless that cannot read .tsui files', async () => {
+		const withMarkless = (version: string) =>
+			createApp({
+				...app,
+				'.gitignore': 'node_modules\n',
+				'node_modules/@markless/core/package.json': `{ "version": "${version}" }`,
+			});
+		const old = withMarkless('0.26.0');
+		for (const args of [['--dry'], []]) {
+			const output = await upgrade(old, ...args);
+			expect(output).toContain('Update Markless first: 0.26.0 is installed');
+			expect(output).not.toContain('Next: install');
+		}
+		const output = await upgrade(withMarkless('0.27.0'));
+		expect(output).not.toContain('Update Markless first');
+		expect(output).toContain('Next: install');
+	});
+
+	it('says to format the pages where the formatter starts reading them', async () => {
+		const hint = 'Run it once, with vp fmt';
+		const root = createApp(app);
+		expect(await upgrade(root)).toContain(hint);
+		commitAll(root, 'after');
+		expect(await upgrade(root)).not.toContain(hint);
+		expect(await upgrade(createApp({ 'a.tsrx': PAGE }))).not.toContain(hint);
+	});
+
 	it('refuses uncommitted changes unless told otherwise', async () => {
 		const root = createApp(app);
 		writeFiles(root, { 'new.ts': "import './side.tsrx';\n" });

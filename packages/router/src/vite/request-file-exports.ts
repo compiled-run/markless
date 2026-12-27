@@ -32,14 +32,22 @@ type ExportOrigin =
 function parseRequestModule(
 	fileId: string,
 	sourceText: string,
-): { readonly request: RequestFileParseResult; readonly origin: ExportOrigin } {
+): {
+	readonly request: RequestFileParseResult;
+	readonly origin: ExportOrigin;
+	readonly syntaxError?: string;
+} {
 	const route = requestFileRoute(fileId);
 	if (route.kind === 'none')
 		return { request: { ...route, diagnostics: [] }, origin: { kind: 'refused', why: '' } };
 
 	const module = analyzeModule(sourceText, { path: route.file });
 	const origin = exportOrigin(module, 'default');
-	return { request: requestFileFacts(route, module, origin), origin };
+	return {
+		request: requestFileFacts(route, module, origin),
+		origin,
+		syntaxError: syntaxErrorOf(module, sourceText, route.file),
+	};
 }
 
 function requestFileFacts(
@@ -135,7 +143,7 @@ export async function requestFileModule(
 	sourceText: string,
 	modules: RequestFileModules,
 ): Promise<{ readonly source: string } | { readonly error: string }> {
-	const { request, origin } = parseRequestModule(fileId, sourceText);
+	const { request, origin, syntaxError } = parseRequestModule(fileId, sourceText);
 	if (request.kind === 'none') return { source: requestHandlerModuleSource(request, file) };
 	const handler = await followExport(origin, file, undefined, new Set(), modules);
 	const others = request.diagnostics.filter((entry) => entry.code !== 'missing-default-function');
@@ -143,7 +151,14 @@ export async function requestFileModule(
 		return {
 			error: `Markless Router: ${request.file}: ${others.map((entry) => entry.message).join(' ')}`,
 		};
-	if (handler.kind === 'refused') return { error: refusedDefaultMessage(request.file, handler) };
+	if (handler.kind === 'refused') {
+		const unread = syntaxError ?? handler.syntaxError;
+		return {
+			error: unread
+				? `Markless Router: ${unread}`
+				: refusedDefaultMessage(request.file, handler),
+		};
+	}
 	if (handler.kind === 'nitro')
 		return { source: `export { default } from ${JSON.stringify(file)};\n` };
 	return {
@@ -160,7 +175,12 @@ export async function requestFileModule(
 
 type FollowedExport =
 	| Extract<ExportOrigin, { kind: 'function' | 'nitro' }>
-	| { readonly kind: 'refused'; readonly subject: string | undefined; readonly why: string };
+	| {
+			readonly kind: 'refused';
+			readonly subject: string | undefined;
+			readonly why: string;
+			readonly syntaxError?: string;
+	  };
 
 async function followExport(
 	origin: ExportOrigin,
@@ -195,14 +215,25 @@ async function followExport(
 	if (followed.has(key))
 		return { kind: 'refused', subject, why: 'leads back to an export already followed' };
 	followed.add(key);
-	const module = analyzeModule(await modules.read(target), { path: target });
-	return followExport(
+	const text = await modules.read(target);
+	const module = analyzeModule(text, { path: target });
+	const found = await followExport(
 		exportOrigin(module, origin.name),
 		target,
 		`${origin.name} in ${target}`,
 		followed,
 		modules,
 	);
+	const syntaxError = found.kind === 'refused' && syntaxErrorOf(module, text, target);
+	return syntaxError ? { ...found, syntaxError } : found;
+}
+
+/** Where and why a module does not parse: what it exports cannot be told, so nothing is said about that. */
+function syntaxErrorOf(module: AnalyzedModule, text: string, file: string): string | undefined {
+	const error = module.diagnostics.find((diagnostic) => diagnostic.severity === 'error');
+	if (!error) return undefined;
+	const lines = text.slice(0, error.start).split('\n');
+	return `${file}:${lines.length}:${lines.at(-1)!.length + 1} has a syntax error: ${error.message}`;
 }
 
 function refusedDefaultMessage(

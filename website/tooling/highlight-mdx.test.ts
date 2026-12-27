@@ -1,8 +1,14 @@
-import { expect, test } from 'vitest';
+import { beforeAll, expect, test } from 'vitest';
 import { transformMdxRoute } from '../../packages/router/src/vite/mdx.ts';
 import { readFileSync } from 'node:fs';
 import { parseAst } from 'vite';
+import { highlightFences } from './highlight-code.ts';
 import { OUTLINE_RESTORE_SCRIPT, OUTLINE_STORAGE_KEY, highlightMdx, stackTables } from './highlight-mdx.ts';
+
+// The first fence starts a worker with shiki and a TypeScript server, up to 3 s on CI; paid here so each test keeps its own limit.
+beforeAll(async () => {
+	await highlightFences('<pre><code class="language-ts">const count: number = 1;</code></pre>');
+}, 60_000);
 
 test('the outline keeps native heading links inside an independently mounted reader', async () => {
 	const code = await transformMdxRoute(

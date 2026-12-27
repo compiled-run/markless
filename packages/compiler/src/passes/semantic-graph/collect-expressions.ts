@@ -39,7 +39,7 @@ import type {
 	SemanticGraphBinding,
 	SemanticStateWrite,
 } from '../../artifacts.ts';
-import type { DeferredComputedWrite, WalkState } from './types.ts';
+import type { DeferredComputedWrite, ImportedExport, WalkState } from './types.ts';
 import type { ModuleBinding, ModuleSemantics } from './shared-ast.ts';
 import { isComponentFunction, writeThroughLocal } from './write-through-locals.ts';
 import {
@@ -230,22 +230,39 @@ function calleeWrites(node: CallExpression, state: WalkState): CalleeWrites {
 		if (callee !== root) return UNSEEN;
 		return { kind: 'call', facts: moduleFunctionWrites(state).ofBinding(binding) };
 	}
-	const exportName =
-		moduleImport.kind === 'namespace'
-			? callee.type === 'MemberExpression' && unwrapValueWrappers(callee.object) === root
-				? memberKey(callee)
-				: null
-			: callee === root
-				? (moduleImport.importedName ?? 'default')
-				: null;
-	if (!exportName) return UNSEEN;
-	const facts = state.importedFunctionWrites[moduleImport.source];
-	if (!facts) {
-		const requests = (state.graph.importedFunctionWriteRequests ??= []);
-		if (!requests.includes(moduleImport.source)) requests.push(moduleImport.source);
-		return UNSEEN_QUIETLY;
-	}
-	return { kind: 'call', facts: Object.hasOwn(facts, exportName) ? facts[exportName]! : null };
+	const imported = importedExport(callee, state);
+	if (!imported) return UNSEEN;
+	const facts = importedExportFacts(imported, state);
+	return facts === undefined ? UNSEEN_QUIETLY : { kind: 'call', facts };
+}
+
+/** The export an imported name or a member of an imported namespace stands for. */
+export function importedExport(node: Node, state: WalkState): ImportedExport | null {
+	const member = node.type === 'MemberExpression' ? node : null;
+	const root = member ? unwrapValueWrappers(member.object) : node;
+	if (root.type !== 'Identifier') return null;
+	const semantic = state.semantic();
+	const symbolId = resolvedSymbolAt(semantic, root.start);
+	const binding = symbolId === null ? undefined : semantic.bindings[symbolId];
+	if (!binding || bindingOwner(binding) !== 'module') return null;
+	const moduleImport = state.graph.moduleImports.find(
+		(candidate) => candidate.localName === binding.name && candidate.typeOnly !== true,
+	);
+	if (!moduleImport || (moduleImport.kind === 'namespace') !== (member !== null)) return null;
+	const name = member ? memberKey(member) : (moduleImport.importedName ?? 'default');
+	return name === null ? null : { type: 'ImportedExport', source: moduleImport.source, name };
+}
+
+/** What the build read of an imported function or class: `null` for any other export, `undefined` until it has been asked. */
+export function importedExportFacts(
+	{ source, name }: ImportedExport,
+	state: WalkState,
+): FunctionParameterWrites | null | undefined {
+	const facts = state.importedFunctionWrites[source];
+	if (facts) return Object.hasOwn(facts, name) ? facts[name]! : null;
+	const requests = (state.graph.importedFunctionWriteRequests ??= []);
+	if (!requests.includes(source)) requests.push(source);
+	return undefined;
 }
 
 function calleeRoot(callee: Node): Identifier | null {
@@ -277,7 +294,7 @@ function globalCallName(callee: Node): string | null {
 
 const moduleFunctionWritesByState = new WeakMap<WalkState, FunctionWritesAnalysis>();
 
-function moduleFunctionWrites(state: WalkState): FunctionWritesAnalysis {
+export function moduleFunctionWrites(state: WalkState): FunctionWritesAnalysis {
 	let analysis = moduleFunctionWritesByState.get(state);
 	if (!analysis) {
 		analysis = new FunctionWritesAnalysis(state.semantic());

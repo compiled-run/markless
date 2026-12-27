@@ -1,4 +1,5 @@
 import { basename, dirname, join } from 'pathe';
+import { lt } from 'semver';
 import { findCodeReferences, isCodeFile, isMdxFile, type MentionKind } from './code-references.ts';
 import { configRewrite, withGitAttributes } from './config-files.ts';
 import {
@@ -10,7 +11,7 @@ import {
 	REMOVED_PLUGIN,
 	withNewEnding,
 } from './endings.ts';
-import { loadTools, type Tools } from './installed-parser.ts';
+import { loadTools, oldestInstalled, type Tools } from './installed-parser.ts';
 import { isRecord, readJson } from './json.ts';
 import type { ProjectFiles } from './project-files.ts';
 import { createResolver } from './resolver.ts';
@@ -37,18 +38,28 @@ export type Plan = {
 	readonly formatsPages: boolean;
 };
 
+/** The first Markless that reads .tsui files. */
+export const FIRST_VERSION = '0.27.0';
+const FORMATTER = '@markless/oxc';
 const DECLARATION = '.d.ts';
 const PROSE_FILE = /(?:\.(?:mdx?|markdown|rst|txt)|(?:^|\/)(?:CHANGELOG|LICENSE|NOTICE|README))$/;
 
 /** The parser and MDX reader the project's own packages bring, wherever in the project they are installed. */
 export function toolsOf(root: string, { paths, texts }: ProjectFiles): Promise<Tools> {
+	const needsMdx = [...texts].some(([path, text]) => isMdxFile(path) && text.includes('tsrx'));
+	return loadTools(packageFolders(root, paths), needsMdx);
+}
+
+/** The installed Markless when it is too old to read .tsui files. */
+export function tooOldMarkless(root: string, { paths }: ProjectFiles): string | null {
+	const version = oldestInstalled('@markless/core', packageFolders(root, paths));
+	return version && lt(version, FIRST_VERSION) ? version : null;
+}
+
+function packageFolders(root: string, paths: ReadonlySet<string>): string[] {
 	const packages = [...paths].filter((path) => basename(path) === 'package.json');
 	const folders = new Set(['.', ...packages.map((path) => dirname(path))]);
-	const needsMdx = [...texts].some(([path, text]) => isMdxFile(path) && text.includes('tsrx'));
-	return loadTools(
-		[...folders].map((folder) => join(root, folder)),
-		needsMdx,
-	);
+	return [...folders].map((folder) => join(root, folder));
 }
 
 export function planUpgrade(
@@ -78,6 +89,7 @@ export function planUpgrade(
 			linesOf(after, oldNames(after)),
 		);
 
+	let hasFormatter = false;
 	const code = findCodeReferences({ files: texts, resolve, moves, tools });
 	for (const [path, before] of texts) {
 		const found = code.get(path);
@@ -110,9 +122,11 @@ export function planUpgrade(
 		if (
 			basename(path) === 'package.json' &&
 			[REMOVED_PACKAGE, REMOVED_PLUGIN].some((name) => before.includes(`"${name}"`)) &&
-			!hasCompiler(result.text)
+			!dependsOn(result.text, '@markless/compiler')
 		)
 			leave('missing-compiler', path, result.text, [1]);
+		if (basename(path) === 'package.json' && dependsOn(result.text, FORMATTER))
+			hasFormatter = true;
 	}
 
 	const hasPages = moves.size > 0 || [...paths].some((path) => path.endsWith(NEW_ENDING));
@@ -124,7 +138,9 @@ export function planUpgrade(
 		if (known !== -1) changes.splice(known, 1);
 		if (after !== before) changes.push({ path, before, after });
 	}
-	const formatsPages = [...code.values()].some((result) => result.formatsPages);
+	const formatsPages =
+		(hasFormatter && moves.size > 0) ||
+		[...code.values()].some((result) => result.formatsPages);
 	return { moves, changes, left, problems, formatsPages };
 }
 
@@ -146,13 +162,13 @@ function planMoves(paths: ReadonlySet<string>, problems: string[]): Map<string, 
 	return moves;
 }
 
-function hasCompiler(manifest: string): boolean {
+function dependsOn(manifest: string, name: string): boolean {
 	const value = readJson(manifest);
 	if (!isRecord(value)) return false;
 	return ['dependencies', 'devDependencies', 'peerDependencies', 'optionalDependencies'].some(
 		(list) => {
 			const packages = value[list];
-			return isRecord(packages) && '@markless/compiler' in packages;
+			return isRecord(packages) && name in packages;
 		},
 	);
 }
