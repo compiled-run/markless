@@ -244,7 +244,7 @@ statement. That is the only shape the compiler can lift into the synchronous
 policy the resumer applies in its own capture listener, which is what cancels
 the browser's own menu on a served page _before_ the handler module has been
 fetched. Measured both ways in
-`packages/vitest-browser/browser/menu-gates/context-gate.test.ts`: the cancel
+`packages/vitest-browser/browser/focus/menu-gates/context-gate.test.ts`: the cancel
 lands inside the dispatch on served and client-rendered pages alike, while the
 handler itself runs at `eventPhase` 0, long after. One graph read in front of
 that `preventDefault()` and the first right-click shows the browser's menu.
@@ -362,7 +362,7 @@ exactly a dismissal. An outside press reaches only the topmost surface, so a
 1. **A repeat row may not read the menu's shared state.** A keyed `@for` whose
    row body reads the enclosing widget's shared instance mints **zero rows**,
    silently, with no diagnostic - measured on this tip and pinned in
-   `menu-gates/nested-scope.test.ts`. This is why items are parts. A part
+   `focus/menu-gates/nested-scope.test.ts`. This is why items are parts. A part
    rendered from a loop variable is fine; a plain row reading menu state is not.
 2. **A seed may only read its own component's props.** `menu.item` cannot report
    its own initial checked state to the root: the emitted shared-seed module

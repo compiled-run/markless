@@ -1,4 +1,4 @@
-import StreamedChildTryNestPage from '../../../../../vitest-browser/browser/streamed-child-try/nest-page.tsui';
+import StreamedChildTryNestPage from '../../../../../vitest-browser/browser/try/streamed-child-try/nest-page.tsui';
 
 export default function Page() @{
 	<StreamedChildTryNestPage />

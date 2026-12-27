@@ -1,8 +1,8 @@
 import { computed } from '@markless/core';
 import { Link, type PageProps } from '@markless/router';
-import { loadPerson } from '../../../../../../vitest-browser/browser/failed-save-url-wrapper/api.ts';
-import ChildForm from '../../../../../../vitest-browser/browser/failed-save-url-wrapper/child-form.tsui';
-import ComputedShell from '../../../../../../vitest-browser/browser/failed-save-url-wrapper/computed-shell.tsui';
+import { loadPerson } from '../../../../../../vitest-browser/browser/async/refresh/failed-save-url-wrapper/api.ts';
+import ChildForm from '../../../../../../vitest-browser/browser/async/refresh/failed-save-url-wrapper/child-form.tsui';
+import ComputedShell from '../../../../../../vitest-browser/browser/async/refresh/failed-save-url-wrapper/computed-shell.tsui';
 
 export default function Page({ params, url }: PageProps<{ id: string }>) @{
 	const person = computed(async () => loadPerson(params.id));

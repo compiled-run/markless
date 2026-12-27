@@ -216,7 +216,7 @@ id with the rendered widget's root path, and `0de21164` gives the **bound**
 symbol dispatch path the same scoping the graph already had. The second half is
 what this family needed: the trigger forwards a consumer callback
 (`onKeydown?.(event)`), so its handler is a bound symbol, and a bound symbol's id
-names only its component edge. `packages/vitest-browser/browser/handle-instance.test.ts`
+names only its component edge. `packages/vitest-browser/browser/shared/handle-instance.test.ts`
 pins both.
 
 Each `tabs.trigger` roots its own `tabsPartState` instance, so `tab.el` is one

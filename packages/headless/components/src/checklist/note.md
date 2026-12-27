@@ -48,7 +48,7 @@ the SSR render context already carried them.
 The anatomy renders. Every part resolves to one instance, `checklist.label`'s
 `for` equals the select-all trigger's minted `id`, and each item mints its own
 (`c0:p4:c6:`, `c0:p8:c6:`, ...). The framework witnesses are
-`packages/vitest-browser/browser/projection-into-composed-root.test.ts`.
+`packages/vitest-browser/browser/projection/into-composed-root.test.ts`.
 
 **What still stops every row of this suite:** a spread onto a COMPONENT tag
 contributes no edge prop. `componentPropBindings`
@@ -103,7 +103,7 @@ shared definition now has `projectionIds`, and resume registers those the way it
 already registers the definition's own id.
 
 Six more rows of this suite flipped, and
-`packages/vitest-browser/browser/projection-into-composed-root.test.ts` is green
+`packages/vitest-browser/browser/projection/into-composed-root.test.ts` is green
 on every row including the keyed one and SSR resume.
 
 Three rows that used to pass went honestly red. They passed because every
@@ -142,8 +142,8 @@ The artifact now says which one it is: `indexKey` is set only for a position key
 and an empty key path means the item itself is the identity — which
 `readValuePath(item, [])` already answered correctly. The two readers ask
 `indexKey` instead of the path length. Witnesses:
-`packages/vitest-browser/browser/widget-token-scalar-rows.test.ts` (the T074 row
-shape keyed by the scalar item) and `widget-token-row-scoping.test.ts` (that loop
+`packages/vitest-browser/browser/widgets/token-scalar-rows.test.ts` (the T074 row
+shape keyed by the scalar item) and `browser/widgets/token-row-scoping.test.ts` (that loop
 written inside an enclosing root's projected children, the checklist anatomy);
 `packages/compiler/test/keyed-repeat-item-key.test.ts` pins the artifact fact.
 
@@ -162,7 +162,7 @@ tree: the emit snapshot passes unchanged and the wall measures exactly 65,162.
 
 **A widget callback slot's dispatch still never leaves the widget**, and the
 reason is structural rather than a missing case. The minimal shape is witnessed
-at `packages/vitest-browser/browser/widget-callback-escape.test.ts` (pinned) with
+at `packages/vitest-browser/browser/focus/widget-callback-escape.test.ts` (pinned) with
 `fixtures/wcb.tsui`, `wcb-group.tsui`, `wcb-page.tsui`, and measured at the
 artifact boundary in `packages/compiler/test/widget-callback-composed-root.test.ts`.
 
@@ -302,7 +302,7 @@ while `applySharedSeeds` appends that segment again, so a composer that wraps it
 children in a SECOND pure composer before the family root asks the first link's
 module for a symbol only the second one owns (`Unknown async symbol c0:symbol:7`).
 One link deep the double-count is invisible. Witness:
-`packages/vitest-browser/browser/projection-chain-depth.test.ts` (pinned), with
+`packages/vitest-browser/browser/projection/chain-depth.test.ts` (pinned), with
 `fixtures/pwr-deep-group.tsui` and `pwr-deep-page.tsui`. The fix is prefix
 arithmetic in `packages/web/src/fns/shared-seed.ts`, not a change to the declared
 chain.
@@ -311,7 +311,7 @@ chain.
 
 **The return leg was not what the red rows were pinned on.** T075d landed the
 callback-slot graph node and its minimal witness
-(`packages/vitest-browser/browser/widget-callback-escape.test.ts`) is green, but
+(`packages/vitest-browser/browser/focus/widget-callback-escape.test.ts`) is green, but
 five rows of this family that were green before it went red. Measured on the
 running page rather than reasoned about: clicking the select-all produced NO
 writes at all. Its own `checkbox.checked` never moved, `checklist.setAll` never
@@ -453,7 +453,7 @@ refresh hands the symbol a graph whose `read` answers that one declared read fro
 the route. Nothing is sensed, no path arithmetic is added, and the child's own
 toggle still writes the same cell: last write wins.
 
-Witness: `packages/vitest-browser/browser/widget-seed-follows-props.test.ts`
+Witness: `packages/vitest-browser/browser/widgets/seed-follows-props.test.ts`
 (CSR and SSR resume, both channels, two sibling groups) with
 `fixtures/wsf-group.tsui` and `wsf-page.tsui`; the artifact fact is pinned at
 `packages/compiler/test/shared-seed-follows-props.test.ts`.

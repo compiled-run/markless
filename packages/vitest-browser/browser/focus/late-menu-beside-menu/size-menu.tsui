@@ -1,0 +1,15 @@
+import { computed, state } from '@markless/core';
+import { menu } from '../../../../headless/components/src/index.ts';
+
+export default function SizeMenu() @{
+	let size = state('small');
+	const ticked = computed(() => [size]);
+
+	<menu.root radio checked={ticked} onChange={(value: string) => (size = value)}>
+		<menu.trigger>Size</menu.trigger>
+		<menu.content aria-label="Size">
+			<menu.item value="small">Small</menu.item>
+			<menu.item value="large">Large</menu.item>
+		</menu.content>
+	</menu.root>
+}

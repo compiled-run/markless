@@ -5,7 +5,7 @@ import { KEYED_REPEAT_ROW_MINT_UNSUPPORTED_CODE } from '../src/passes/public-ren
 // The build-time half of "can a widget family root be authored inside a keyed
 // `@for`?". The compile is accepted, and the artifact it produces is what the
 // two render paths then fail on. The browser witness is
-// packages/vitest-browser/browser/widget-in-repeat.test.ts.
+// packages/vitest-browser/browser/widgets/in-repeat.test.ts.
 
 const pageSource = `
 import { state } from '@markless/core';

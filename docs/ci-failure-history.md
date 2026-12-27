@@ -73,11 +73,11 @@ Tests that failed and then passed on a later run of equivalent code.
 
 | Test                                                                                 | Red runs | Last seen | Mechanism                                          |
 | ------------------------------------------------------------------------------------ | -------- | --------- | -------------------------------------------------- |
-| `browser/capture-slot-binding.test.ts` "an imported child awaits its async callback" | 18       | 08-20     | `expect.poll` window too short under parallel load |
+| `browser/state/capture-slot-binding.test.ts` "an imported child awaits its async callback" | 18       | 08-20     | `expect.poll` window too short under parallel load |
 | `packages/typescript-plugin/test/language.test.ts` (5 s timeout)                     | 12       | 08-20     | cold TypeScript language service on a busy runner  |
-| `browser/chained-async-broadcast-diamond.test.ts`                                    | 9        | 08-19     | timing-dependent settle order                      |
+| `browser/async/chained/broadcast-diamond.test.ts`                                    | 9        | 08-19     | timing-dependent settle order                      |
 | Box and SSR server teardown `close timed out after 10000ms`                          | 8        | 09-06     | open connections kept alive at close               |
-| `browser/arm-branch-flip.test.ts` ("west crews")                                     | 6        | 08-06     | real escalation gap, then flaky after partial fix  |
+| `browser/arms/branch-flip.test.ts` ("west crews")                                     | 6        | 08-06     | real escalation gap, then flaky after partial fix  |
 | completion-matrix `Timeout terminating forks worker`                                 | 5        | 08-20     | fork pool teardown under load                      |
 | `benchmark-guard` timing rows (`07_create10k` etc.)                                  | several  | 09-06     | two-speed timing on runners, see note below        |
 
